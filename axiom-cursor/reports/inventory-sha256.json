@@ -3,12 +3,12 @@
   "files": [
     {
       "path": ".cursor-plugin/plugin.json",
-      "sha256": "fd9338d5651695fcf2e1882b390ae8db31aaf0118243bda47719a1258583672f",
+      "sha256": "17f1a856631a6a9a83dcec421cf96d15cf824f3fc48d7a5f3979e697b7e99ff1",
       "bytes": 578
     },
     {
       "path": "README.md",
-      "sha256": "b4c6d4cd3f5d03348ca6f0f5e5fe60fe9e203ace313642d7318d2f6f627ba678",
+      "sha256": "2d518e1f7ee6acded6a4fae5dab696156c2005e7484f196d00a139bc735aef17",
       "bytes": 4374
     },
     {
