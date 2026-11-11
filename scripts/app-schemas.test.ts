@@ -662,6 +662,20 @@ describe("atContentFloor and floorText", () => {
   it("gives a tag at the floor and a tag raised to it the same form", () =>
     assert.equal(atContentFloor("OS26", "26"), atContentFloor("iOS 18+, macOS 15+, visionOS 2+", "26")));
   it("escapes every dot of a multi-part floor", () => assert.equal(floorText("iOS 2.6x1+", "2.6.1"), "iOS 2.6x1+"));
+  it("floors the availability printed in a substitution note", () => {
+    const census: Census = {
+      xcode: "X", sdk: "S", unconfirmed: [],
+      types: { "Kit.Place": "iOS 26.2+, macOS 15+, visionOS 26+" },
+      domains: [{
+        name: "journal", tier: "shortcuts", enums: [], singleCase: {}, unions: {},
+        intents: [{ name: "a", available: "iOS 18+, macOS 15+, visionOS 2+",
+          parameters: [{ name: "p", type: "Kit.Place", optional: true, alsoAccepts: "CLPlacemark", alsoAcceptsFrom: "iOS 18.0" }] }],
+        entities: [],
+      }],
+    };
+    const note = renderSchemaReference(census, "26").split("\n").find((l) => l.includes("CLPlacemark"));
+    assert.match(note ?? "", /\(iOS 26\.2\+, macOS, visionOS\) is unavailable/);
+  });
 });
 
 /** No content floor, so fixtures can exercise narrowing between any two releases. */
