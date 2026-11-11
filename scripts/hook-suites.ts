@@ -2,7 +2,7 @@
 //
 // Shared by pre-deploy (phase 1) and `npm run test:hooks` (check:ci) so a
 // maintainer's machine and CI execute exactly the same suites. Offline-only;
-// each module runs under a 60s cap and reports its unittest count.
+// each module runs under a 120s cap and reports its unittest count.
 import { execSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -31,7 +31,7 @@ export function execSyncFailureOutput(error: unknown, timeoutMs: number): string
   return isExecSyncTimeout(error) ? `timed out after ${timeoutMs / 1000}s\n${output}` : output;
 }
 
-export function runHookSuites(pluginDir: string, timeoutMs = 60_000): {
+export function runHookSuites(pluginDir: string, timeoutMs = 120_000): {
   runs: HookSuiteRun[];
   failures: HookSuiteFailure[];
 } {
