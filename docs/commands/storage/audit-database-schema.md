@@ -18,6 +18,7 @@ Launches the **database-schema-auditor** agent to flag dangerous SQL patterns in
 3. **Missing idempotency** – migrations that fail on re-run rather than being safely repeatable
 4. **Foreign-key misuse** – `REFERENCES` without `ON DELETE` policy, or cascade rules that delete more than intended
 5. **Transaction safety** – multi-statement migrations not wrapped in `BEGIN`/`COMMIT`
+6. **Merged migrations** – GRDB `merging:` registrations that skip schema steps for partly upgraded databases, rely on GRDB 7.8.0, or check migration state before migrating
 
 ## Related Agent
 

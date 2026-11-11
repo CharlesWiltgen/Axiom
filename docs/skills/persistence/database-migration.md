@@ -31,6 +31,7 @@ Questions you can ask your assistant that will draw from this skill:
 - "Users are crashing after update. I changed a migration but it's already in production."
 - "How do I test migrations before shipping?"
 - "What's the safe pattern for renaming a column?"
+- "We have 200 GRDB migrations. Can we squash the old ones into one?"
 
 ## What This Skill Provides
 
@@ -59,6 +60,7 @@ Never do these with user data:
 
 ### Framework-Specific
 - GRDB `DatabaseMigrator` setup and checking which migrations have run
+- Merging old GRDB migrations into one (GRDB 7.9+): which names are safe, what reports wrongly until the merge runs, and a test that proves the merge matches the old chain
 - SwiftData `VersionedSchema` and `SchemaMigrationPlan`
 
 ## Key Pattern

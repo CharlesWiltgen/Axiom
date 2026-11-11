@@ -43,6 +43,8 @@ Grep for:
   - `DatabaseMigrator` — GRDB migrator
   - `registerMigration` — migration registrations
   - `eraseDatabaseOnSchemaChange` — destructive flag
+  - `merging:` — merged migrations (API from GRDB 7.8; require 7.9)
+  - `hasBeenSuperseded` — downgrade guards
   - `ALTER TABLE`, `CREATE TABLE`, `CREATE INDEX`, `DROP TABLE`, `DROP COLUMN` — raw schema DDL
   - `alter(table:)` with `add(column:)`, `rename(column:to:)`, `drop(column:)`, `drop(table:)` — GRDB alteration DSL
   - `try db.execute(sql:` — raw SQL execution
@@ -70,7 +72,7 @@ Present this map in the output before proceeding.
 
 ## Phase 2: Detect Known Anti-Patterns
 
-Run all 10 detection patterns. For every grep match, use Read to verify the surrounding context before reporting — grep patterns have high recall but need contextual verification.
+Run all 11 detection patterns. For every grep match, use Read to verify the surrounding context before reporting — grep patterns have high recall but need contextual verification.
 
 ### Pattern 1: ADD COLUMN NOT NULL Without DEFAULT (CRITICAL/HIGH)
 
@@ -143,6 +145,17 @@ Run all 10 detection patterns. For every grep match, use Read to verify the surr
 **Note**: Inside `registerMigration` runs once by design, but IF NOT EXISTS still recommended for safety.
 **Fix**: `CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`.
 
+### Pattern 11: Unsafe Merged Migration (CRITICAL/HIGH)
+
+**Issue**: `registerMigration(_:merging:)` replaces shipped migrations. Each of these fails on real upgrade paths:
+- **Closure ignores its second parameter** (the applied-IDs set, whatever it is named: `_`, or no `.contains` guards on it) and has no reset strategy → a database that ran some merged migrations reruns their DDL and fails `table … already exists`. This is safe only when the closure throws for a non-empty `appliedIDs` and the caller erases and re-migrates.
+- **Migration's own ID inside its merge set** (`"v3", merging: ["v1", "v2", "v3"]`) on GRDB 7.8.0 → deletes its own row; the next launch fails. 7.9.0 fixed this.
+- **ID reused from an EARLIER migration** than other members of the set (`"v1", merging: ["v2", "v3"]`) → a database that stopped before the last merged ID skips the rest, and `migrate()` still succeeds. Only the last merged ID or a brand-new ID is safe.
+- **`hasBeenSuperseded` guard that refuses to open before `migrate()`** → it returns true for every database still holding merged IDs, so every upgrading user is locked out. Do not flag `hasCompletedMigrations`/`completedMigrations`: with a new ID they undercount until `migrate()`, which only costs an extra migrate call.
+**Search**: `merging:`, then `hasBeenSuperseded`
+**Verify**: Read each merged registration and its closure. Read `Package.resolved` for the GRDB version — SQLiteData only requires 7.6.0. For a reused ID, judge the old order from the ID scheme (numbers, dates) or the surviving registrations; report MEDIUM confidence when the order can't be established. For `hasBeenSuperseded`, check whether it gates opening before the app's `migrate()` call.
+**Fix**: Guard each replayed step with `if !appliedIDs.contains(…)`, or throw and erase. Require GRDB `from: "7.9.0"`. Rename the merge to the last merged ID, or to a new ID whose closure also guards the old last ID. Move the superseded check after `migrate()`. Add the legacy-chain equivalence test from `axiom-data (skills/database-migration.md)`.
+
 ## Phase 3: Reason About Schema Completeness
 
 Using the Schema Map from Phase 1 and your domain knowledge, check for what's *missing* — not just what's wrong.
@@ -152,12 +165,13 @@ Using the Schema Map from Phase 1 and your domain knowledge, check for what's *m
 | Given that FK constraints exist, is enforcement left on (`foreignKeysEnabled` at its default) — and turned on explicitly for a raw-SQLite stack? | Silent FK enforcement bypass | Constraints declared but ignored — orphaned rows accumulate without error |
 | Does every schema-changing migration handle existing rows (DEFAULT, NULL, backfill)? | Production-data crashes | Migration that works on empty DB crashes on a populated one |
 | Is there an upgrade path from the oldest supported app version to current? | Unreachable schema state | Users on old versions skip intermediate migrations or crash |
-| Are migrations append-only, or do later migrations modify earlier ones? | Migration corruption | Modifying past migrations changes the schema for users who already ran them |
+| Are migrations append-only, or do later migrations modify earlier ones? (A `merging:` registration is the sanctioned exception; audit it under Pattern 11.) | Migration corruption | Modifying past migrations changes the schema for users who already ran them |
 | Is there an `eraseDatabaseOnSchemaChange = false` (or equivalent) commitment in production builds? | Accidental data wipe | The convenience flag wipes user data on dev schema mismatches |
 | Are FK-constrained tables protected from `INSERT OR REPLACE`? | Cascading silent deletes | UPSERT semantics needed but REPLACE used |
 | Do batch operations live inside `db.write` / `inTransaction`? | Performance + atomicity gaps | Loops outside transactions are slow AND non-atomic on failure |
 | Are RENAME COLUMN migrations paired with a codebase grep for the old name? | Stale raw SQL references | Renamed column → broken queries that pass type-checking |
 | If multiple processes touch the DB (extensions, widgets, watch), is the journal mode WAL? | Cross-process write conflicts | Default rollback mode serializes processes; WAL allows concurrent reads |
+| If migrations were merged, does a test migrate from every merged point and compare the schema with the legacy chain? (Tests are excluded above — for this question, Grep `*Tests.swift` for `upTo:` or `legacyMigrator`.) | Silent schema drift after a merge | A merged closure that skips or misorders a step passes every fresh-install test |
 | Is there a smoke-test or sanity check after each migration completes? | Mid-migration corruption | Crash mid-migration leaves DB in inconsistent state with no detection |
 
 Require evidence from the Phase 1 map — don't speculate without reading the code.
@@ -174,6 +188,7 @@ Bump severity for these combinations:
 | DROP TABLE | No data-preserving migration before it | Permanent data loss on update | CRITICAL |
 | ALTER TABLE without idempotency | DDL that runs outside the migrator | Fails on every launch after the first, not just for testers | HIGH |
 | FK added by table recreation | No `PRAGMA foreign_key_check` beforehand | Either the migration fails at commit or orphans land in a constrained table | HIGH |
+| Merged migration | `hasBeenSuperseded` guard that refuses to open before `migrate()` | Every user upgrading across the merge is locked out | CRITICAL |
 | RENAME COLUMN | Raw SQL strings elsewhere in codebase | Runtime SQL errors at the renamed call site | HIGH |
 | Batch insert outside transaction | Loop > 100 items | UI hang on slow disk + non-atomic on crash | MEDIUM |
 | CREATE without IF NOT EXISTS | Migration replayability scenario (test fixtures, recovery) | Crash on re-run of an already-applied migration | MEDIUM |
@@ -293,4 +308,4 @@ Explicit command: Users can also invoke this agent directly with `/axiom:audit d
 
 ## Scope
 
-Automatically scans database migration and schema code for the 10 most critical violations - unsafe ALTER TABLE patterns, DROP operations, missing idempotency, foreign key misuse, and transaction safety - prevents data loss, migration crashes, and silent corruption.
+Automatically scans database migration and schema code for the 11 most critical violations - unsafe ALTER TABLE patterns, DROP operations, missing idempotency, foreign key misuse, transaction safety, and unsafe merged migrations - prevents data loss, migration crashes, and silent corruption.
