@@ -5,7 +5,7 @@ description: Use when adding/modifying database columns, encountering "FOREIGN K
 
 # Database Migration
 
-Safe schema evolution for production apps that hold user data. Additive, idempotent migration patterns keep upgrades from losing data.
+Safe schema evolution for production apps that hold user data. Additive migration patterns, run through a migrator, keep upgrades from losing data.
 
 ## When to Use
 
@@ -18,7 +18,7 @@ Use this skill when you're:
 - Adding relationships between tables
 - Planning schema migrations before release
 
-**Core principle** Migrations are immutable once shipped. Make them additive and idempotent.
+**Core principle** Migrations are immutable once shipped. Make them additive, and make any schema code that runs outside the migrator idempotent.
 
 ## Example Prompts
 
@@ -54,7 +54,7 @@ Never do these with user data:
 - `STRICT` tables for new tables where type integrity matters
 
 ### Testing Workflows
-- Three tests against the migrator you ship: the upgrade path (data preservation), a fresh install, and running the migrations twice
+- Two tests against the migrator you ship: the upgrade path (data preservation) and a fresh install
 - Manual testing before TestFlight
 - Why tvOS migrations must also work against a fresh database
 

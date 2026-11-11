@@ -3,7 +3,7 @@
 
 ## Overview
 
-Safe database schema evolution for production apps with user data. **Core principle** Migrations are immutable after shipping. Make them additive, idempotent, and thoroughly tested.
+Safe database schema evolution for production apps with user data. **Core principle** Migrations are immutable after shipping. Make them additive, run them through a migrator, and test them thoroughly.
 
 ## Example Prompts
 
@@ -37,7 +37,7 @@ These are real questions developers ask that this skill is designed to answer:
 ❌ **NEVER modify shipped migrations** (create new one instead) — the one sanctioned rewrite is GRDB's `merging:` (see Merging Old Migrations)
 ❌ **NEVER drop a table before copying its rows** into the replacement — the rebuild order is create new → copy → drop old → rename, and it is the supported way to add NOT NULL, CHECK and FOREIGN KEY constraints
 ❌ **NEVER add NOT NULL column** without DEFAULT value
-❌ **NEVER delete columns** without retiring them in code first — `DROP COLUMN` has existed since SQLite 3.35.0, but it refuses PRIMARY KEY, UNIQUE, indexed, CHECK, generated-column and trigger-referenced columns, and the data is gone for that release either way
+❌ **NEVER delete columns** without retiring them in code first — `DROP COLUMN` has existed since SQLite 3.35.0, but it refuses a column that is a PRIMARY KEY, UNIQUE, indexed, named in a partial index's WHERE, used in a foreign key, named in another column's or the table's CHECK, or used in a generated column, trigger or view, and the data is gone for that release either way
 
 #### If you're tempted to do any of these, STOP and use the safe patterns below.
 
@@ -46,13 +46,15 @@ These are real questions developers ask that this skill is designed to answer:
 #### ALWAYS follow these
 
 1. **Additive only** Add new columns/tables, never delete
-2. **Idempotent** Check existence before creating (safe to run twice)
+2. **Idempotent outside the migrator** DDL that can run more than once — on every launch, or in a hand-rolled migration runner — checks existence first. Inside GRDB's `registerMigration` each migration runs once, so skip the guards there: `IF NOT EXISTS` against an existing table of a different shape does nothing and hides the drift
 3. **Transactional** Wrap entire migration in single transaction (GRDB's migrator does). Connection PRAGMAs — `foreign_keys`, `journal_mode` — are set before it opens; inside a transaction `PRAGMA foreign_keys` is silently ignored
 4. **Test both paths** Fresh install AND migration from previous version
 5. **Nullable first** Add columns as NULL, backfill later if needed
 6. **Immutable** Once shipped to users, migrations cannot be changed
 
 ## Safe Patterns
+
+These are written for a hand-rolled runner (DDL inside `database.write`), which can run them more than once and so needs the existence guards. In GRDB's `registerMigration`, use the same SQL without the guards (see GRDB-Specific Patterns).
 
 ### Adding Column (Most Common)
 
@@ -342,24 +344,6 @@ func makeMigrator() -> DatabaseMigrator {
 }
 ```
 
-#### Test 3 — Idempotency (run migrations twice, should not throw)
-```swift
-@Test func migrationsAreIdempotent() async throws {
-    let dbQueue = try DatabaseQueue()
-    let migrator = makeMigrator()
-
-    // Run migrations twice
-    try migrator.migrate(dbQueue)
-    try migrator.migrate(dbQueue)  // Should not throw
-
-    // Verify still correct
-    try await dbQueue.read { db in
-        let count = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM tableName")
-        #expect(count == 0)  // No duplicate data
-    }
-}
-```
-
 #### Manual testing (before TestFlight)
 1. Install v(n-1) build on device → add real user data
 2. Install v(n) build (with new migration)
@@ -396,8 +380,8 @@ What are you trying to do?
 | `FOREIGN KEY constraint failed` | Parent row is missing, or a declared FK is now being enforced. `PRAGMA foreign_keys` is a no-op inside a transaction — use `PRAGMA defer_foreign_keys = ON` (scoped to the current transaction) or GRDB's `registerMigration(_:foreignKeyChecks:)`, and set `PRAGMA foreign_keys` before `BEGIN` |
 | `no such column: columnName` | Add migration to create column |
 | `Cannot add a NOT NULL column with default value NULL` | Give the column a non-NULL `DEFAULT`, or add it nullable and backfill in a second migration |
-| `table tableName already exists` | Add `IF NOT EXISTS` clause. Right after merging migrations: the closure ignores `appliedIDs`, GRDB is 7.8.0 with the migration in its own merge set, or an older build opened the merged database |
-| `duplicate column name` | Check if column exists before adding (idempotency) |
+| `table tableName already exists` | Outside the migrator, add `IF NOT EXISTS`. Inside a migration, find the other code that creates the table and remove the duplicate. Right after merging migrations: the closure ignores `appliedIDs`, GRDB is 7.8.0 with the migration in its own merge set, or an older build opened the merged database |
+| `duplicate column name` | Outside the migrator, check that the column exists before adding it. Inside a migration, two migrations add the same column — remove the duplicate |
 
 ## Common Mistakes
 
@@ -416,7 +400,7 @@ UPDATE albums SET rating = 0 WHERE rating IS NULL;
 
 A `DEFAULT` also satisfies the constraint in one step — `ADD COLUMN rating INTEGER NOT NULL DEFAULT 0` — but every existing row gets `0`, so nullable plus an explicit backfill is what you want whenever "never set" differs from "set to the default".
 
-❌ **Forgetting to check for existence** — `IF NOT EXISTS` exists for `CREATE TABLE` and `CREATE INDEX`; `ALTER TABLE ADD COLUMN` has no such clause, so guard it with the `db.columns(in:)` check
+❌ **Forgetting to check for existence in DDL that can rerun** — `IF NOT EXISTS` exists for `CREATE TABLE` and `CREATE INDEX`; `ALTER TABLE ADD COLUMN` has no such clause, so guard it with the `db.columns(in:)` check. Not needed inside `registerMigration`
 
 ❌ **Modifying shipped migrations** — Create new migration instead
 
@@ -429,27 +413,18 @@ A `DEFAULT` also satisfies the constraint in one step — `ADD COLUMN rating INT
 ```swift
 var migrator = DatabaseMigrator()
 
-// Migration 1
+// Each migration runs once, so its DDL needs no existence guards
 migrator.registerMigration("v1") { db in
     try db.execute(sql: """
-        CREATE TABLE IF NOT EXISTS users (
+        CREATE TABLE users (
             id TEXT NOT NULL PRIMARY KEY,
             name TEXT NOT NULL
         )
     """)
 }
 
-// Migration 2
 migrator.registerMigration("v2") { db in
-    let hasColumn = try db.columns(in: "users")
-        .contains { $0.name == "email" }
-
-    if !hasColumn {
-        try db.execute(sql: """
-            ALTER TABLE users
-            ADD COLUMN email TEXT
-        """)
-    }
+    try db.execute(sql: "ALTER TABLE users ADD COLUMN email TEXT")
 }
 
 // Apply migrations
@@ -658,7 +633,7 @@ enum MyAppMigrationPlan: SchemaMigrationPlan {
 **tvOS migrations may run against a fresh database.** Every local directory is purgeable between launches, so your app may launch with no database at all. Migrations must handle this gracefully — they effectively become both "create" and "upgrade" operations.
 
 **Key implications**:
-- Migrations must be idempotent (already a best practice, but critical here)
+- A migrator handles a missing database by running every migration from the start; DDL that runs outside the migrator must be idempotent
 - Don't assume previous data exists for backfill operations
 - Test the "fresh install" path as often as the "upgrade" path
 

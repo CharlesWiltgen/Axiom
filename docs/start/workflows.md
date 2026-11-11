@@ -64,6 +64,6 @@ When you see actor isolation or Sendable errors:
 When adding database columns or changing schema:
 
 1. Use `axiom:database-migration` skill
-2. Follow safe patterns (additive, idempotent, transactional)
+2. Follow safe patterns (additive, transactional, and idempotent outside the migrator)
 3. Write tests for both fresh install and migration paths
 4. Test manually on device before shipping

@@ -753,17 +753,17 @@ migrator.registerMigration("v2_add_plays") { db in
 
 // GRDB guarantees:
 // - Each migration runs exactly ONCE
-// - In order (v1, then v2)
+// - Unapplied migrations run in registration order
 // - Safe to call migrate() multiple times
 try migrator.migrate(dbQueue)
 ```
 
-#### You don't need defensive SQL (IF NOT EXISTS)
-- GRDB tracks which migrations have run
-- Running `migrate()` twice only executes new ones
-- Over-engineering adds complexity without benefit
+A migration that is missing from a database runs even when later ones are already applied — a database with `v1` and `v3` from merged branches gets `v2` next, after `v3`. That is by design, and it is why two branches' migrations must not depend on each other's order.
 
-#### Trust it.
+#### Don't guard DDL inside `registerMigration`
+- GRDB records each applied migration, so its DDL never runs twice
+- `CREATE TABLE IF NOT EXISTS` inside a migration is worse than unnecessary: against an existing table of a different shape it does nothing, so schema drift passes silently
+- Guards belong only on DDL that runs outside the migrator (see `skills/database-migration.md`)
 
 ---
 

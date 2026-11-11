@@ -89,15 +89,16 @@ Run all 11 detection patterns. For every grep match, use Read to verify the surr
 
 ### Pattern 3: DROP COLUMN (CRITICAL/HIGH)
 
-**Issue**: SQLite supports DROP COLUMN from 3.35.0 (iOS 15+). On older OS the statement fails to prepare — a thrown database error, not a crash. Even where it is supported it is restricted: the column must not be a PRIMARY KEY, carry UNIQUE, be indexed, or be referenced by a trigger, view, or generated column.
+**Issue**: The column's data is gone for every user on update. SQLite also refuses DROP COLUMN for a column that is a PRIMARY KEY, carries UNIQUE, is indexed, is named in a partial index's WHERE, is used in a foreign key, is named in another column's or the table's CHECK, or is used in a generated column, trigger or view — the migration throws.
 **Search**: `DROP\s+COLUMN`, `drop\(column:`
-**Fix**: Use 12-step table recreation pattern: create new, copy data, drop old, rename new.
+**Verify**: Read matching files; check that app code no longer reads or writes the column (grep its name in raw SQL and record types), and that none of the restrictions above applies.
+**Fix**: Retire the column in code first, and drop it in a later release. When a restriction applies, rebuild the table instead: create new, copy data, drop old, rename new.
 
 ### Pattern 4: ALTER TABLE Without Idempotency Check (CRITICAL/HIGH)
 
-**Issue**: `ADD COLUMN` on a column that already exists fails with "duplicate column name". A migration registered through `DatabaseMigrator` runs at most once per identifier, so this cannot happen inside `registerMigration`. The real triggers are DDL executed outside the migrator on every launch, one column added by two different migrations, and stores created by an older app version with ad-hoc schema.
+**Issue**: `ADD COLUMN` on a column that already exists fails with "duplicate column name". A migration registered through `DatabaseMigrator` runs at most once per identifier, so a migration never collides with itself. The real triggers are DDL executed outside the migrator on every launch, one column added by two different migrations, and stores created by an older app version with ad-hoc schema.
 **Search**: `ADD\s+COLUMN`, `addColumn`, `add\(column:`
-**Verify**: Read matching files; check for an existence guard (`db.columns(in:)`, `PRAGMA table_info`) or a do-catch. DDL inside `registerMigration` needs no guard.
+**Verify**: Read matching files. Outside the migrator, check for an existence guard (`db.columns(in:)`, `PRAGMA table_info`) or a do-catch. Inside `registerMigration`, do not ask for a guard; flag only a column added by more than one migration, whose fix is removing the duplicate.
 **Fix**: Guard on introspection — `let exists = try db.columns(in: "users").contains { $0.name == "email" }`, then alter only when `exists` is false. `PRAGMA table_info` or a do-catch around the ALTER also works. There is no `addColumn(ifNotExists:)` in GRDB: `ifNotExists` is a creation-time option (`create(table:ifNotExists:)`, `TableOptions.ifNotExists`), and SQLite's ADD COLUMN has no such clause.
 
 ### Pattern 5: INSERT OR REPLACE Breaks Foreign Keys (HIGH/HIGH)
@@ -123,7 +124,7 @@ Run all 11 detection patterns. For every grep match, use Read to verify the surr
 
 ### Pattern 8: RENAME COLUMN Without Migration Strategy (MEDIUM/MEDIUM)
 
-**Issue**: RENAME COLUMN (SQLite 3.25.0+, iOS 13+) works but doesn't update Swift code. Raw SQL using the old name silently breaks.
+**Issue**: RENAME COLUMN works but doesn't update Swift code. Raw SQL using the old name silently breaks.
 **Search**: `RENAME\s+COLUMN`, `rename\(column:`
 **Verify**: Read matching files; grep the codebase for the old column name in raw SQL strings.
 **Fix**: Update all raw SQL references to the new name.
@@ -139,10 +140,10 @@ Run all 11 detection patterns. For every grep match, use Read to verify the surr
 
 ### Pattern 10: CREATE TABLE/INDEX Without IF NOT EXISTS (MEDIUM/LOW)
 
-**Issue**: CREATE without IF NOT EXISTS crashes if the object already exists. Breaks idempotency for re-run scenarios.
+**Issue**: CREATE without IF NOT EXISTS fails if the object already exists — a problem only for DDL that can run more than once (every launch, a hand-rolled runner).
 **Search**: `CREATE\s+TABLE\s+(?!IF)`, `CREATE\s+INDEX\s+(?!IF)`, `CREATE\s+UNIQUE\s+INDEX\s+(?!IF)`
-**Note**: Inside `registerMigration` runs once by design, but IF NOT EXISTS still recommended for safety.
-**Fix**: `CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`.
+**Verify**: Read matching files; report only DDL outside `registerMigration`. Inside a migration it runs once, and `IF NOT EXISTS` there is the riskier choice: against an existing table of a different shape it does nothing and hides the drift.
+**Fix**: Outside the migrator, `CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS` — or move the DDL into a registered migration.
 
 ### Pattern 11: Unsafe Merged Migration (CRITICAL/HIGH)
 
@@ -190,7 +191,7 @@ Bump severity for these combinations:
 | Merged migration | `hasBeenSuperseded` guard that refuses to open before `migrate()` | Every user upgrading across the merge is locked out | CRITICAL |
 | RENAME COLUMN | Raw SQL strings elsewhere in codebase | Runtime SQL errors at the renamed call site | HIGH |
 | Batch insert outside transaction | Loop > 100 items | UI hang on slow disk + non-atomic on crash | MEDIUM |
-| CREATE without IF NOT EXISTS | Migration replayability scenario (test fixtures, recovery) | Crash on re-run of an already-applied migration | MEDIUM |
+| CREATE without IF NOT EXISTS | DDL that runs outside the migrator (launch-time setup, recovery code) | Fails on every launch after the first | MEDIUM |
 
 Cross-auditor overlap notes:
 - SwiftData-backed migrations → compound with `swiftdata-auditor`
@@ -262,7 +263,7 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details.
 - `DROP TABLE` behind `#if DEBUG`
 - `ADD COLUMN` wrapped in do-catch or `try?` (implicit idempotency)
 - `INSERT OR REPLACE` on tables without FK constraints
-- `CREATE TABLE` inside `registerMigration` (runs once by design — IF NOT EXISTS still preferred)
+- `CREATE TABLE` / `CREATE INDEX` without IF NOT EXISTS inside `registerMigration` (runs once by design)
 - Batch inserts of < 10 items (transaction overhead not worth it)
 - Tests that intentionally use `eraseDatabaseOnSchemaChange = true`
 

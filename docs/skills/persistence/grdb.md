@@ -65,7 +65,7 @@ Questions you can ask your assistant that will draw from this skill:
 ### DatabaseMigrator
 - Registering migrations in order
 - Transforming data during a migration
-- What the migrator guarantees: each migration runs exactly once, in order, so defensive `IF NOT EXISTS` SQL is unnecessary
+- What the migrator guarantees: each migration runs exactly once, and unapplied migrations run in registration order. `IF NOT EXISTS` inside a migration is not just unnecessary — it hides a table whose shape differs
 
 ### Performance
 - Batching writes in a single transaction
