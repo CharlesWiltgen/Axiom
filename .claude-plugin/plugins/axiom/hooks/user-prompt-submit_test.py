@@ -1146,11 +1146,16 @@ class TestNegativeRouting(unittest.TestCase):
     """Known false-positive traps must NOT trigger."""
 
     def test_merging_migrations_is_gated(self):
-        """Squashing migrations is everyday Rails/Django vocabulary; the non_ios gate
-        must keep those out, and a singular non-database "migration" must not match."""
+        """Squashing migrations is everyday server-side ORM vocabulary; the non_ios
+        gate must keep those out, and a singular non-database "migration" must not match."""
         for prompt in (
             "How do I squash my Rails migrations?",
             "Can Django squash migrations across apps?",
+            "squash my Prisma migrations",
+            "How do I squash Alembic migrations?",
+            "consolidate our Flyway migrations",
+            "merge EF Core migrations into one",
+            "My Liquibase migration failed on the staging database",
         ):
             self.assertEqual(set(), routed_skills(prompt), prompt)
         self.assertNotIn("axiom-data", routed_skills(
