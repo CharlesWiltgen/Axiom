@@ -321,7 +321,7 @@ operation.perRecordSaveBlock = { recordID, result in
 
 **Cause**: A single change batch exceeded the server's **250-record cap (saves + deletes combined)**.
 
-**Fix**: Never hand-assemble a batch. In `nextRecordZoneChangeBatch(_:syncEngine:)` use `CKSyncEngine.RecordZoneChangeBatch(pendingChanges:recordProvider:)` — its failable async init stops at the cap and leaves the remainder in `pendingRecordZoneChanges`. Applies on every CKSyncEngine OS version (iOS 17+); the cap was undocumented before 27. See `cloud-sync` → "CKSyncEngine change-batch cap".
+**Fix**: Never hand-assemble a batch. In `nextRecordZoneChangeBatch(_:syncEngine:)` use `CKSyncEngine.RecordZoneChangeBatch(pendingChanges:recordProvider:)` — its failable async init stops at the cap and leaves the remainder in `pendingRecordZoneChanges`. Applies on every OS version; the cap was undocumented before 27. See `cloud-sync` → "CKSyncEngine change-batch cap".
 
 ### Server-side asset import errors `OS27`
 

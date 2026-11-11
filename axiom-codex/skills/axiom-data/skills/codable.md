@@ -14,7 +14,7 @@ Has your type...
 ├─ Needs to exclude properties? → CodingKeys customization
 ├─ Enum with associated values? → Check enum synthesis patterns
 ├─ Needs structural transformation? → Manual implementation + bridge types
-├─ Needs data not in JSON? → DecodableWithConfiguration (iOS 15+)
+├─ Needs data not in JSON? → DecodableWithConfiguration
 └─ Complex nested JSON? → Manual implementation + nested containers
 ```
 
@@ -520,7 +520,7 @@ struct FlexibleValue: Codable {
 
 ## Part 6: Advanced Patterns
 
-### DecodableWithConfiguration (iOS 15+)
+### DecodableWithConfiguration
 
 For types that need data unavailable in JSON:
 
@@ -542,41 +542,13 @@ struct User: Encodable, DecodableWithConfiguration {
     }
 }
 
-// Usage (iOS 17+)
+// Usage
 let favorites = try await fetchFavorites()
 let user = try JSONDecoder().decode(
     User.self,
     from: data,
     configuration: favorites
 )
-```
-
-### userInfo Workaround (iOS 15-16)
-
-```swift
-extension JSONDecoder {
-    private struct ConfigurationDecodingWrapper<T: DecodableWithConfiguration>: Decodable {
-        var wrapped: T
-
-        init(from decoder: Decoder) throws {
-            let config = decoder.userInfo[configurationUserInfoKey] as! T.DecodingConfiguration
-            wrapped = try T(from: decoder, configuration: config)
-        }
-    }
-
-    func decode<T: DecodableWithConfiguration>(
-        _ type: T.Type,
-        from data: Data,
-        configuration: T.DecodingConfiguration
-    ) throws -> T {
-        let decoder = JSONDecoder()
-        decoder.userInfo[configurationUserInfoKey] = configuration
-        let wrapper = try decoder.decode(ConfigurationDecodingWrapper<T>.self, from: data)
-        return wrapper.wrapped
-    }
-}
-
-private let configurationUserInfoKey = CodingUserInfoKey(rawValue: "configuration")!
 ```
 
 ### Partial Decoding

@@ -384,7 +384,7 @@ Reminder.where { $0.createdAt > .now(.startOfDay.days(-7)) }
 Reminder.select { $0.dueDate(.startOfMonth) }
 ```
 
-`DateTimeModifier` chains: `years(_:)`, `months(_:)`, `days(_:)`, `hours(_:)`, `minutes(_:)`, `seconds(_:)`, `milliseconds(_:)`, `weekday(_:)`, `startOfDay`, `startOfMonth`, `startOfYear`. The current date is a *separate* expression, `.now`, which takes the same modifiers — `.now(.days(-7))` — and is what you compare a column against. The `years(_:_:)` / `months(_:_:)` overloads taking an `Overflow` are gated `@available(iOS 26, macOS 26, tvOS 26, watchOS 26, *)`; the rest are ungated.
+`DateTimeModifier` chains: `years(_:)`, `months(_:)`, `days(_:)`, `hours(_:)`, `minutes(_:)`, `seconds(_:)`, `milliseconds(_:)`, `weekday(_:)`, `startOfDay`, `startOfMonth`, `startOfYear`. The current date is a *separate* expression, `.now`, which takes the same modifiers — `.now(.days(-7))` — and is what you compare a column against. `years(_:_:)` / `months(_:_:)` also take an `Overflow` argument.
 
 Extract components without a round trip through `Date`:
 
@@ -719,7 +719,7 @@ let itemsJson = try Store.group(by: \.id)
     .fetchAll(db)
 ```
 
-Options: `.groupConcat(distinct: true)`, `.groupConcat(order: $0.title.asc())` (iOS 26+/macOS 26+ — the `SuppressPlatformSQLiteAvailability` trait removes the gate), `.jsonGroupArray(filter: $1.isActive)`, and `$0.jsonObject()` on a `@Selection`/`@Table` value, which builds a JSON object from its columns (`jsonObject()` takes no arguments).
+Options: `.groupConcat(distinct: true)`, `.groupConcat(order: $0.title.asc())`, `.jsonGroupArray(filter: $1.isActive)`, and `$0.jsonObject()` on a `@Selection`/`@Table` value, which builds a JSON object from its columns (`jsonObject()` takes no arguments).
 
 For storing a Codable value in a JSON column (`@Column(as: [T].JSONRepresentation.self)`), extracting fields, and indexing them, see `sql-json-ref.md`.
 
@@ -1098,5 +1098,4 @@ let shared = try Customer.select(\.email).intersect(Supplier.select(\.email)).fe
 
 ---
 
-**Targets:** Axiom floor — iOS 18+/macOS 15+
 **Framework:** SQLiteData 1.12+ (StructuredQueries 0.39.1+, GRDB 7.6+)

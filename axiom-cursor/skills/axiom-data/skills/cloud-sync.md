@@ -15,9 +15,9 @@ Two fundamentally different sync approaches:
 What needs syncing?
 
 ├─ Structured data (records, relationships)?
-│  ├─ Using SwiftData? → SwiftData + CloudKit (easiest, iOS 17+)
+│  ├─ Using SwiftData? → SwiftData + CloudKit (easiest)
 │  ├─ Need shared/public database? → CKSyncEngine or raw CloudKit
-│  └─ Custom persistence (GRDB, SQLite)? → CKSyncEngine (iOS 17+)
+│  └─ Custom persistence (GRDB, SQLite)? → CKSyncEngine
 │
 ├─ Documents/files users expect in Files app?
 │  └─ iCloud Drive (UIDocument or FileManager)
@@ -431,7 +431,7 @@ func nextRecordZoneChangeBatch(
 }
 ```
 
-This cap is a server-side limit (applies on every CKSyncEngine OS version, iOS 17+), not new-in-27 API — it was merely undocumented before. The 200-record `resultsLimit` in the initial-sync **query** above is a fetch limit on a different axis; it sits under 250 by coincidence, not because one bound implies the other.
+This cap is a server-side limit (applies on every OS version), not new-in-27 API — it was merely undocumented before. The 200-record `resultsLimit` in the initial-sync **query** above is a fetch limit on a different axis; it sits under 250 by coincidence, not because one bound implies the other.
 
 ### Performance Guidelines
 

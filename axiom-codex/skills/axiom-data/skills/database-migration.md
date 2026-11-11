@@ -246,7 +246,7 @@ func migration012_AddIndexes() throws {
 
 ## Modern schema choices
 
-When designing new tables (or rewriting old ones during a migration), consider these SQLite 3.37+ features. All are available on Axiom's iOS 18+/macOS 15+ floor.
+When designing new tables (or rewriting old ones during a migration), consider these SQLite 3.37+ features, all in the system SQLite at the OS 26 floor.
 
 ### STRICT tables
 
@@ -581,7 +581,7 @@ func mergedMigratorMatchesLegacyChain(startingAt legacyID: String?) async throws
 
 ## SwiftData Migrations
 
-For SwiftData (iOS 17+), use `VersionedSchema` and `SchemaMigrationPlan`:
+For SwiftData, use `VersionedSchema` and `SchemaMigrationPlan`:
 
 ```swift
 // Define schema versions

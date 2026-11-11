@@ -268,5 +268,4 @@ Consequence worth knowing: SQLiteData depends on swift-sharing 2.3.0+, so a proj
 
 ---
 
-**Targets:** iOS 26+/18, macOS 26+/15
 **Framework:** Sharing 2.10+ (manifest swift-tools-version 6.4; 2.9: 6.1; 2.8: 6.0; ≤2.7.4: 5.9; traits need 6.1+)

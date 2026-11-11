@@ -389,7 +389,7 @@ struct ItemsList: View {
 - Automatically subscribes to database changes
 - Updates when any `Item` changes
 - Runs on the main thread
-- Cancels observation when view disappears (iOS 17+)
+- Cancels observation when view disappears
 
 ### @FetchOne for Aggregates
 
@@ -1032,5 +1032,4 @@ SQLiteData with CloudKit SyncEngine is the **recommended tvOS data solution**. t
 
 ---
 
-**Targets:** Axiom floor — iOS 18+/macOS 15+
 **Framework:** SQLiteData 1.12+ (StructuredQueries 0.39.1+, GRDB 7.6+)

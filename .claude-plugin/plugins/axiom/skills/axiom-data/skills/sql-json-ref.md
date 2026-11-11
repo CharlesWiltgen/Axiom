@@ -16,7 +16,7 @@ Use this reference when:
 - Deciding between a TEXT JSON column, a JSONB BLOB column, a real column, or a child table
 - Making a JSON field fast to query (generated column + index)
 - Reshaping JSON in a migration (rename a key, extract a field to its own column)
-- Choosing JSONB and needing the iOS version floor
+- Choosing JSONB, or a SQLCipher/vendored build whose SQLite differs from the system one
 
 If the question is "how do I make my type Codable for an API payload," start in `codable.md`. If it's GRDB record types or SQLiteData query-builder syntax in general, start in `grdb.md` / `sqlitedata-ref.md` and return here for the JSON specifics.
 
@@ -34,29 +34,26 @@ If the question is "how do I make my type Codable for an API payload," start in 
 | Reshape or extract JSON in a migration | §8 |
 | Avoid the common traps | §9 |
 
-## 1 — Version floor
+## 1 — SQLite versions
 
-JSON1 functions arrived in SQLite 3.9.0 (2015) and have been compiled into Apple's SQLite since at least iOS 10.2. The `->`/`->>` operators arrived in 3.38.0, and that is also the version that made the JSON functions built in by default (no compile flag). JSONB arrived in SQLite 3.45.0. The system SQLite that GRDB and SQLiteData link against is the one Apple ships with the OS, so feature availability tracks the OS version.
+JSON1 functions arrived in SQLite 3.9.0 (2015). The `->`/`->>` operators arrived in 3.38.0, and that is also the version that made the JSON functions built in by default (no compile flag). JSONB arrived in SQLite 3.45.0. The system SQLite that GRDB and SQLiteData link against is the one Apple ships with the OS, so feature availability tracks the OS version.
 
-| Feature | SQLite | OS floor |
-|---|---|---|
-| `json_extract`, `json_set`, `json_each`, all JSON1 functions | 3.9 | iOS 10.2 or earlier |
-| `->` and `->>` path operators | 3.38 | iOS 16 / macOS 13 |
-| JSONB binary format, `jsonb()` / `jsonb_extract()` family | 3.45 | **iOS 26 / macOS 26** |
+| Feature | SQLite |
+|---|---|
+| `json_extract`, `json_set`, `json_each`, all JSON1 functions | 3.9 |
+| `->` and `->>` path operators | 3.38 |
+| JSONB binary format, `jsonb()` / `jsonb_extract()` family | 3.45 |
 
-**JSONB is a 26-cycle feature, not an 18-cycle one.** Apple's SQLite went 3.43.2 — shipped unchanged from iOS 17.2 all the way through 18.x — straight to 3.51.0 in the 26 cycle, skipping 3.44 through 3.50 entirely. There is no intermediate OS to target. Point-Free states it outright: *"the JSONB family of functions requires SQLite 3.45, which first shipped with iOS 26, macOS 26, tvOS 26, and watchOS 26."*
+| OS | Bundled SQLite |
+|---|---|
+| OS 26 | 3.51.0 |
+| OS 27 | 3.54.0 |
 
-| OS | Bundled SQLite | JSONB |
-|---|---|---|
-| iOS 17.2 – 18.x / macOS 14.x – 15 | 3.43.2 | No |
-| iOS 26.x / macOS 26.x | 3.51.0 | Yes |
-| iOS 27 / macOS 27 | 3.54.0 | Yes |
+Every OS Axiom covers ships SQLite 3.51 or later, so JSON1 (§2) and JSONB (§3) are both available with no runtime checks.
 
-So on Axiom's iOS 18+ / macOS 15+ floor, the JSON1 surface (§2) is available everywhere with no runtime checks — but **JSONB (§3) is not**. Gate it with `@available(iOS 26, macOS 26, *)` and keep the TEXT-JSON path as the fallback, or accept an iOS 26 floor for that feature.
+**What the library layer still enforces.** StructuredQueries annotates its JSONB API at 26, with a few members at 27 (see §6) — the 27 ones need a gate. GRDB's `Database.jsonb*` helpers (added in GRDB 7) are compiled only when GRDB is built against a vendored SQLite (`GRDBCUSTOMSQLITE`, SQLCipher, a static build); against the system SQLite they do not exist and the call does not compile, so use raw SQL or the StructuredQueries API there. The `SuppressPlatformSQLiteAvailability` trait removes StructuredQueries' compile-time gates and is **only** correct when you link your own SQLite (SQLCipher, a vendored static build).
 
-**The library layer enforces this for you.** StructuredQueries annotates its JSONB API `@available(iOS 26, macOS 26, tvOS 26, watchOS 26, *)`, with a few members at 27 (see §6) — so the query builder refuses to compile a call the deployed SQLite could not answer. GRDB is stricter still, in a way that is easy to misread: its `Database.jsonb*` helpers (added in GRDB 7) are compiled only when GRDB is built against a vendored SQLite (`GRDBCUSTOMSQLITE`, SQLCipher, a static build), so against the system SQLite they do not exist and the call does not compile. That leaves raw SQL as the only ungated path — a `jsonb_extract` in a `#sql` string or `db.execute(sql:)` compiles fine and fails at runtime on iOS 18 with `no such function: jsonb_extract`. The `SuppressPlatformSQLiteAvailability` trait removes the compile-time gate and is **only** correct when you link your own SQLite (SQLCipher, a vendored static build).
-
-> The floor is the *system* SQLite. A wrapper built against a vendored SQLite (e.g. GRDB-SQLCipher, or a custom static build) ships its own version — check that build's SQLite, not the OS table above.
+> These are the *system* SQLite versions. A wrapper built against a vendored SQLite (e.g. GRDB-SQLCipher, or a custom static build) ships its own version — check that build's SQLite, not the OS table above.
 
 ## 2 — JSON1 functions and operators
 
@@ -125,8 +122,6 @@ json_group_object(key, value)                    -- aggregate rows -> JSON objec
 
 ## 3 — JSONB (binary format)
 
-**Requires iOS 26 / macOS 26** (SQLite 3.45; see §1). On iOS 18 these functions do not exist — raw SQL fails at runtime with `no such function: jsonb_extract`. Everything in this section needs an availability gate unless your deployment target is already 26.
-
 JSONB stores SQLite's parsed representation as a BLOB, skipping the re-parse that every TEXT-JSON function pays on every call. `jsonb_*` mirrors the JSON1 set (`jsonb_extract`, `jsonb_set`, `jsonb_insert`, …) but returns/consumes BLOBs.
 
 ```sql
@@ -142,9 +137,8 @@ JSONB is *not* human-readable and is not a stable wire format — it is an on-di
 | Readable in a DB browser | yes | no (`json()` to read) |
 | Repeated `*_extract` on the same column | re-parses each call | parsed once on write |
 | Storage size | larger | ~5–10% smaller |
-| Floor | iOS 16 | **iOS 26** |
 
-Default to **TEXT** — it is debuggable, the difference is invisible at small scale, and it works on every OS Axiom targets. Switch a column to **JSONB** only when profiling (`xcprof` / `EXPLAIN QUERY PLAN`) shows JSON parsing is a measured hot path — typically many extracts per row over a large table — **and** your deployment target is iOS 26 / macOS 26 or you can gate the feature. Store one or the other consistently per column; `CHECK (json_valid(col, 0x08))` validates JSONB (the `0x08` flag is strict JSONB — plain `json_valid(col)` checks TEXT JSON).
+Default to **TEXT** — it is debuggable and the difference is invisible at small scale. Switch a column to **JSONB** only when profiling (`xcprof` / `EXPLAIN QUERY PLAN`) shows JSON parsing is a measured hot path — typically many extracts per row over a large table. Store one or the other consistently per column; `CHECK (json_valid(col, 0x08))` validates JSONB (the `0x08` flag is strict JSONB — plain `json_valid(col)` checks TEXT JSON).
 
 ## 4 — Indexing JSON [load-bearing]
 
@@ -171,7 +165,7 @@ If you index more than one or two fields of a JSON column, that is the signal th
 |---|---|
 | You filter / sort / join on the field | a real column |
 | Whole-value read/write; rarely query inside | TEXT JSON column |
-| Same as above, large table, extract is a measured hot path | JSONB column (§3) — iOS 26+ only |
+| Same as above, large table, extract is a measured hot path | JSONB column (§3) |
 | One row owns many of these, queried independently | a child table |
 | A handful of JSON fields are queried hot | generated columns + index (§4) |
 
@@ -213,10 +207,9 @@ let byStore = try Store.group(by: \.id)
 
 ### JSONB storage and typed access
 
-`JSONRepresentation` stores TEXT. Its binary sibling stores a `BLOB` — smaller and cheaper to parse, at the cost of an availability gate:
+`JSONRepresentation` stores TEXT. Its binary sibling stores a `BLOB` — smaller and cheaper to parse:
 
 ```swift
-@available(iOS 26, macOS 26, tvOS 26, watchOS 26, *)
 @Table struct Profile {
     let id: UUID
     @Column(as: Author.JSONBRepresentation.self)
@@ -243,9 +236,8 @@ Verified against StructuredQueries 0.39.2.
 
 | API | Gate |
 |---|---|
-| `JSONRepresentation`, most `json*` functions, `jsonEach()` | None |
-| `JSONBRepresentation`, most `jsonb*` functions | iOS 26 / macOS 26 / tvOS 26 / watchOS 26 |
-| `jsonArrayInsert`, `jsonbArrayInsert`, `jsonbEach()` | iOS 27 / macOS 27 / tvOS 27 / watchOS 27 |
+| `JSONRepresentation`, `JSONBRepresentation`, most `json*` / `jsonb*` functions, `jsonEach()` | None at the OS 26 floor |
+| `jsonArrayInsert`, `jsonbArrayInsert`, `jsonbEach()` | `OS27` — iOS 27 / macOS 27 / tvOS 27 / watchOS 27 |
 
 Apps embedding their own SQLite (SQLCipher, a vendored build) can enable the `SuppressPlatformSQLiteAvailability` trait to drop these gates.
 
@@ -279,7 +271,7 @@ let players = try Player
 // .jsonGroupArray(_:filter:), .jsonGroupObject(key:value:filter:), .jsonIsValid(_:)
 ```
 
-**JSONB** support through GRDB's query interface (`Database.jsonb*`, added in **GRDB 7**) is compiled away unless GRDB is built against a vendored SQLite (`GRDBCUSTOMSQLITE`, SQLCipher, a static build) — against the system SQLite the helpers do not exist and the call does not compile, so they are not an availability question at all. Raw SQL has no such guard: the *system SQLite* is the binding constraint, and it carries no JSONB before iOS 26 / macOS 26 (§1), so a `jsonb_extract` in a `#sql` string compiles and then fails at runtime on iOS 18. As elsewhere, index a hot field with a generated column (§4) rather than filtering on an extract.
+**JSONB** support through GRDB's query interface (`Database.jsonb*`, added in **GRDB 7**) is compiled away unless GRDB is built against a vendored SQLite (`GRDBCUSTOMSQLITE`, SQLCipher, a static build) — against the system SQLite the helpers do not exist and the call does not compile, so they are not an availability question at all. As elsewhere, index a hot field with a generated column (§4) rather than filtering on an extract.
 
 ```swift
 // Raw SQL escape hatch — always bind, never interpolate user input
@@ -318,7 +310,7 @@ Backfill in one `UPDATE` for small tables; batch by rowid range for large ones t
 | Indexing many fields of one JSON column | the fields are really columns | promote them (§5) |
 | JSON array you search by element | each element is unindexable | child table, or FTS5 |
 | Concurrent `json_set` on different keys | read-modify-write of the whole blob; last write wins | separate columns |
-| JSONB to "save space" by default | unreadable, ties data to SQLite version, gain is tiny, and it needs iOS 26 | TEXT until profiling says otherwise |
+| JSONB to "save space" by default | unreadable, ties data to SQLite version, and the gain is tiny | TEXT until profiling says otherwise |
 | Foreign key "into" a JSON field | not enforceable | a real column with a real FK |
 | Interpolating a user value into a JSON SQL string | injection | bind parameters (`?` / `#bind`) |
 | `json_set(data, '$.new', data ->> '$.old')` | `->>` yields TEXT, so a nested object is stored as a quoted string and `true` as `1` | use `->` in value position (§2) |

@@ -6,7 +6,7 @@
 **Core principle**: Core Data is a mature object graph and persistence framework. Use it when needing features SwiftData doesn't support, or when targeting older iOS versions.
 
 **When to use Core Data vs SwiftData**:
-- **SwiftData** (iOS 17+) — New apps, simpler API, Swift-native
+- **SwiftData** — New apps, simpler API, Swift-native
 - **Core Data** — Features SwiftData lacks (public CloudKit database, custom migration logic), existing codebases
 
 ## Quick Decision Tree
@@ -159,7 +159,7 @@ func importData(_ items: [ImportItem]) async throws {
 // Changes automatically merge to viewContext if configured
 ```
 
-### Async/Await (iOS 15+)
+### Async/Await
 
 ```swift
 // Modern async context operations
@@ -384,7 +384,7 @@ context.automaticallyMergesChangesFromParent = true
 
 ### Scenario 1: "SwiftData is simpler, let's migrate now"
 
-**Situation**: New iOS 17 features available, temptation to migrate mid-project.
+**Situation**: SwiftData looks simpler, temptation to migrate mid-project.
 
 **Risk**: Migration is complex. Mixed Core Data + SwiftData has sharp edges.
 
@@ -407,6 +407,6 @@ context.automaticallyMergesChangesFromParent = true
 ## Related Skills
 
 - `skills/core-data-diag.md` — Debugging migrations, thread errors, N+1 queries
-- `skills/swiftdata.md` — Modern alternative for iOS 17+
+- `skills/swiftdata.md` — Modern alternative
 - `skills/database-migration.md` — Safe schema evolution patterns
 - `axiom-concurrency` — Async/await patterns for Core Data

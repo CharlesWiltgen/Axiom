@@ -2,7 +2,6 @@
 # iOS Storage Guide
 
 **Purpose**: Navigation hub for ALL storage decisions — database vs files, local vs cloud, specific locations
-**iOS Version**: iOS 18+ (iOS 26+ for latest features)
 **Context**: Complete storage decision framework integrating SwiftData (WWDC 2023), CKSyncEngine (WWDC 2023), and file management best practices
 
 ## When to Use This Skill
@@ -60,7 +59,7 @@ What is the shape of your data?
 
 ## Structured Data Path
 
-### Modern Apps (iOS 17+)
+### SwiftData (new apps)
 
 ```swift
 // ✅ CORRECT: SwiftData for modern structured persistence
@@ -121,7 +120,7 @@ let results = try Row.fetchAll(statement)
 - Type-safe query builders
 - **Use skill**: `skills/grdb.md` for advanced patterns
 
-### Legacy Apps (iOS 16 and earlier)
+### Core Data (existing apps)
 
 ```swift
 // ❌ LEGACY: Core Data (avoid for new projects)
@@ -309,7 +308,7 @@ Does this data need to sync across user's devices?
 ### CloudKit Path (Structured Data Sync)
 
 ```swift
-// ✅ CORRECT: SwiftData with CloudKit sync (iOS 17+)
+// ✅ CORRECT: SwiftData with CloudKit sync
 import SwiftData
 
 let container = try ModelContainer(
@@ -322,13 +321,13 @@ let container = try ModelContainer(
 
 **Three approaches to CloudKit**:
 
-1. **SwiftData + CloudKit** (Recommended, iOS 17+):
+1. **SwiftData + CloudKit** (Recommended):
    - Automatic sync for SwiftData models
    - Private database only
    - Easiest approach
    - **Use skill**: `skills/swiftdata.md` for details
 
-2. **CKSyncEngine** (Custom persistence, iOS 17+):
+2. **CKSyncEngine** (Custom persistence):
    - For SQLite, GRDB, or custom stores
    - Manages sync automatically
    - Modern replacement for manual CloudKit
@@ -428,7 +427,7 @@ try jsonData.write(to: appSupportURL.appendingPathComponent("tasks.json"))
 // - Entire file loaded into memory
 // - Concurrent access issues
 
-// ✅ CORRECT: Use SwiftData instead — the Task @Model declared under "Modern Apps (iOS 17+)"
+// ✅ CORRECT: Use SwiftData instead — the Task @Model declared under "SwiftData (new apps)"
 ```
 
 ### ❌ DON'T: Store Re-downloadable Content in Documents

@@ -3,7 +3,6 @@
 
 **Purpose**: Complete migration path from Realm to SwiftData
 **Swift Version**: Swift 5.9+ (Swift 6 with strict concurrency recommended)
-**iOS Version**: iOS 17+ (iOS 26+ recommended)
 **Context**: Realm Device Sync shut down on September 30, 2025. This guide is for apps still holding a Realm database that have to move to SwiftData.
 
 ---
@@ -165,7 +164,7 @@ final class Track {
 }
 ```
 
-**Key difference**: Realm marks indexes per-property with `@Persisted(indexed: true)`. SwiftData has no `@Attribute(.indexed)` option — use the freestanding `#Index` macro (macOS 15 / iOS 18+) inside the `@Model` class instead.
+**Key difference**: Realm marks indexes per-property with `@Persisted(indexed: true)`. SwiftData has no `@Attribute(.indexed)` option — use the freestanding `#Index` macro inside the `@Model` class instead.
 
 ---
 

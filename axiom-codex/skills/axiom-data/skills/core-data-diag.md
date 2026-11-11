@@ -246,7 +246,7 @@ An `@NSManaged` property cannot carry an initial value — the model backs it, n
 
 ### Pattern 1b: Custom Migration (Complex Schema Changes)
 
-**PRINCIPLE** When lightweight migration can't infer the change, use staged migration (iOS 17+) for custom transformation logic.
+**PRINCIPLE** When lightweight migration can't infer the change, use staged migration for custom transformation logic.
 
 #### Use when
 - Changing field types (String → Date) — NEVER inferable, always custom
@@ -254,7 +254,7 @@ An `@NSManaged` property cannot carry an initial value — the model backs it, n
 - Complex relationship restructuring
 - Custom data transformations (e.g., split "firstName lastName" into separate fields)
 
-#### Modern path (iOS 17+) — NSStagedMigrationManager
+#### Staged migration — NSStagedMigrationManager
 
 `NSStagedMigrationManager` replaces hand-authored mapping models. Express each hop between model versions as a stage: `NSLightweightMigrationStage` for inferable changes, `NSCustomMigrationStage` for code-driven transforms. Stages chain across multiple versions automatically and run inside a single transaction.
 
@@ -295,7 +295,7 @@ An attribute type change can NEVER be inferred and NEVER edited in place — Cor
 
 1. **Rename** the old attribute (e.g. `createdAt` → `createdAt_str`, keep its original `String` type). Use a renaming identifier so Core Data maps the column, not drops it.
 2. **Add** the new attribute with the target type (`createdAt: Date`), optional or with a default.
-3. **Backfill** in code — in a `NSCustomMigrationStage.didMigrateHandler` (iOS 17+) or a guarded one-shot on first launch:
+3. **Backfill** in code — in a `NSCustomMigrationStage.didMigrateHandler` or a guarded one-shot on first launch:
 
 ```swift
 // Guarded one-shot fallback (works on any iOS version)
@@ -382,9 +382,9 @@ backgroundContext.perform {
 
 **PRINCIPLE** Use NSPersistentContainer or NSManagedObjectContext async methods for Swift Concurrency compatibility.
 
-#### ✅ CORRECT (async APIs, iOS 15+)
+#### ✅ CORRECT (async APIs)
 ```swift
-// iOS 15+: the value-returning overload of `perform` is the async one
+// The value-returning overload of `perform` is the async one
 let users = try await viewContext.perform {
     try viewContext.fetch(userRequest)
 }
@@ -703,7 +703,7 @@ If you've spent >30 minutes and the Core Data issue persists:
 
 ❌ **Assuming default values protect against data loss**
 - Default values only work for new records, not existing data
-- Fix: Backfill existing rows via a staged migration (iOS 17+) or one-shot — see Pattern 1b
+- Fix: Backfill existing rows via a staged migration or one-shot — see Pattern 1b
 
 ❌ **Accessing Core Data objects across threads without conversion**
 - Objects are thread-confined, can't cross thread boundaries

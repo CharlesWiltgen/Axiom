@@ -164,7 +164,6 @@ try dbQueue.write { db in
 
 `upsert` writes a row that may or may not already exist, in a single statement. It is the right primitive for sync, import, and cache-fill code — no fetch-then-branch race window, and none of the data loss `INSERT OR REPLACE` causes.
 
-**Requires SQLite 3.35+** (iOS 15+/macOS 12+) — satisfied on Axiom's floor.
 
 ```swift
 // On conflict, overwrite every column with the inserted values
@@ -811,5 +810,4 @@ The write case *is* a mistake, and it's the first entry above: N inserts outside
 
 ---
 
-**Targets:** Axiom floor — iOS 18+/macOS 15+
 **Framework:** GRDB.swift 7.9+ (current 7.11.1), Swift 6.1+, Xcode 16.3+

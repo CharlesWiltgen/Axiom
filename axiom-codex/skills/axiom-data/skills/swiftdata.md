@@ -7,8 +7,6 @@ Apple's native persistence framework using `@Model` classes and declarative quer
 
 **Core principle** Reference types (`class`) + `@Model` macro + declarative `@Query` for reactive SwiftUI integration.
 
-**Requires** iOS 17+, Swift 5.9+
-**Target** iOS 26+ (this skill focuses on latest features)
 **License** Proprietary (Apple)
 
 ## When to Use SwiftData
@@ -17,7 +15,7 @@ Apple's native persistence framework using `@Model` classes and declarative quer
 - ✅ Native Apple integration with SwiftUI
 - ✅ Simple CRUD operations
 - ✅ Automatic UI updates with `@Query`
-- ✅ CloudKit sync (iOS 17+)
+- ✅ CloudKit sync
 - ✅ Reference types (classes) with relationships
 
 #### Use SQLiteData instead when
@@ -58,7 +56,7 @@ These are real questions developers ask that this skill is designed to answer:
 → The skill shows monitoring sync status with notifications, detecting network connectivity, and offline-aware UI patterns
 
 #### 7. "I need to share a playlist with other users. How do I implement CloudKit record sharing?"
-→ The skill covers CloudKit record sharing patterns (iOS 26+) with owner/permission tracking and sharing metadata
+→ The skill covers CloudKit record sharing patterns with owner/permission tracking and sharing metadata
 
 #### Performance & Optimization
 
@@ -266,11 +264,11 @@ final class Trip {
 
 For types you *do* own, model them as `@Model` or supported value types so you can filter against values. (`.codable` is the modern cousin of transformable attributes.)
 
-## Class Inheritance (iOS 26+)
+## Class Inheritance
 
 SwiftData supports class inheritance for hierarchical models. Use when you have a clear IS-A relationship (e.g., `BusinessTrip` IS-A `Trip`) and need both broad queries (all trips) and type-specific queries.
 
-**Unusable below iOS 26.** A `PersistentModel` subclass must carry `@available(anyAppleOS 26, *)`; anything narrower is rejected (`A PersistentModel Subclass requires iOS 26.0 or greater`), and without an availability stamp the macro reports `A PersistentModel Subclass is required to have platform availability specified`. On the iOS 17/18 floor, take the enum/flag alternative in the table below instead.
+**A subclass needs an availability stamp even at a 26 deployment target.** Without one the macro reports `A PersistentModel Subclass is required to have platform availability specified`. `@available(anyAppleOS 26, *)` or `@available(iOS 26, *)` satisfies it on iOS and macOS; keep the stamp on the base class and every subclass.
 
 ### Base and Subclass Pattern
 
@@ -881,7 +879,7 @@ let container = try ModelContainer(for: schema, configurations: testConfig)
 
 ## Relationship, Transient and History Features
 
-### Enhanced Relationship Handling (iOS 17+)
+### Enhanced Relationship Handling
 
 `minimumModelCount`/`maximumModelCount` express cardinality bounds on a relationship.
 
@@ -900,7 +898,7 @@ final class Track {
 }
 ```
 
-### Transient Properties (iOS 17+)
+### Transient Properties
 
 ```swift
 @Model
@@ -926,7 +924,7 @@ final class Track {
 
 ### History Tracking
 
-SwiftData records persistent history automatically — there is no `isHistoryEnabled` flag on `ModelConfiguration`. Query the change history with `ModelContext.fetchHistory(_:)` using a `HistoryDescriptor` (iOS 18+):
+SwiftData records persistent history automatically — there is no `isHistoryEnabled` flag on `ModelConfiguration`. Query the change history with `ModelContext.fetchHistory(_:)` using a `HistoryDescriptor`:
 
 ```swift
 var descriptor = HistoryDescriptor<DefaultHistoryTransaction>()
@@ -1049,7 +1047,7 @@ for track in largeDataset {
 try modelContext.save()  // Once for entire batch
 ```
 
-### Index Optimization (iOS 18+)
+### Index Optimization
 
 Create indexes on frequently queried properties with the freestanding `#Index` macro (there is no `@Attribute(.indexed)` option). Each array argument is one index — pass multiple arrays for multiple single-column indexes, or one array of several key paths for a compound index:
 

@@ -6,7 +6,7 @@ Performant, idiomatic SQLite + GRDB for Swift on Apple platforms. Use SQLite del
 
 **Core principle** GRDB is a SQLite *toolkit*, not an ORM. Performance comes from understanding how SQLite actually works, then choosing GRDB idioms that don't fight it.
 
-**Requires** Swift 6.1+, Xcode 16.3+, GRDB 7.9+ (current 7.11.1). All SQLite features in this skill are available on Axiom's iOS 18+/macOS 15+ floor. Guidance that needs a later 7.x is marked at the point of use.
+**Requires** Swift 6.1+, Xcode 16.3+, GRDB 7.9+ (current 7.11.1). Every SQLite feature in this skill ships in the system SQLite at the OS 26 floor. Guidance that needs a later 7.x is marked at the point of use.
 
 ## When to Use
 
@@ -134,7 +134,7 @@ For very large bulk-load transactions (gigabytes), WAL can be slower than delete
 
 > "The PRAGMA optimize command should be applied periodically." — sqlite.org/lang_analyze
 
-`PRAGMA optimize` tells SQLite to refresh its query planner statistics. Without it, SQLite uses stale statistics or none at all, and chooses indexes poorly. As of **SQLite 3.46.0** (May 2024; bundled in iOS 18+/macOS 15+), the pragma self-throttles so it completes quickly even on huge databases.
+`PRAGMA optimize` tells SQLite to refresh its query planner statistics. Without it, SQLite uses stale statistics or none at all, and chooses indexes poorly. As of **SQLite 3.46.0** (May 2024; the system SQLite is 3.51.0 from OS 26), the pragma self-throttles so it completes quickly even on huge databases.
 
 ### The pattern
 

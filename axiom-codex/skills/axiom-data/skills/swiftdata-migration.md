@@ -5,9 +5,6 @@
 
 SwiftData schema migrations move your data safely when models change. **Core principle** SwiftData's `willMigrate` sees only OLD models, `didMigrate` sees only NEW models—you can never access both simultaneously. This limitation shapes all migration strategies.
 
-**Requires** iOS 17+ (SwiftData migration APIs — `VersionedSchema`, `SchemaMigrationPlan`, `MigrationStage` — all ship from iOS 17)
-**Target** iOS 26+ (Axiom version floor; note `propertiesToFetch`/`relationshipKeyPathsForPrefetching` are iOS 17, not 26-specific)
-
 ## When Custom Migrations Are Required
 
 ### Lightweight Migrations (Automatic)
@@ -40,7 +37,7 @@ These are real questions developers ask that this skill is designed to answer:
 → The skill explains relationship prefetching and maintaining inverse relationships across schema versions
 
 #### 3. "I have a many-to-many relationship between Tags and Notes. The migration is failing with 'Expected only Arrays for Relationships'. What's wrong?"
-→ The skill covers explicit inverse relationship requirements and iOS 17.0 alphabetical naming bug
+→ The skill covers explicit inverse relationship requirements
 
 #### 4. "I need to rename a model but keep all its relationships intact."
 → The skill shows `@Attribute(originalName:)` patterns for lightweight migration
@@ -356,7 +353,6 @@ struct NotesApp: App {
 
 1. **Explicit inverse relationships** SwiftData won't infer many-to-many
 2. **Arrays on both sides** Not optional, must be arrays
-3. **iOS 17.0 bug workaround** Alphabetical naming issue
 
 ```swift
 enum SchemaV1: VersionedSchema {
@@ -396,19 +392,6 @@ enum SchemaV1: VersionedSchema {
     }
 }
 ```
-
-#### iOS 17.0 Alphabetical Bug Workaround
-
-In iOS 17.0, many-to-many relationships could fail if model names were in alphabetical order (e.g., Actor ↔ Movie works, but Movie ↔ Person fails).
-
-**Workaround** Provide default values for relationship arrays:
-
-```swift
-@Relationship(deleteRule: .nullify, inverse: \Movie.actors)
-var actors: [Actor] = []  // ✅ Default value prevents bug
-```
-
-**Fixed in** iOS 17.1+
 
 #### Adding Junction Table Metadata
 
@@ -486,10 +469,10 @@ static let migrateV1toV2 = MigrationStage.custom(
     willMigrate: { context in
         var fetchDesc = FetchDescriptor<SchemaV1.Note>()
 
-        // Prefetch relationships (iOS 17+)
+        // Prefetch relationships
         fetchDesc.relationshipKeyPathsForPrefetching = [\.folder, \.tags]
 
-        // Only fetch properties you need (iOS 17+)
+        // Only fetch properties you need
         fetchDesc.propertiesToFetch = [\.title, \.content]
 
         let notes = try context.fetch(fetchDesc)
@@ -1021,6 +1004,5 @@ let container = try ModelContainer(
 
 ---
 
-**Targets** iOS 17+ (focus on iOS 26+ features)
 **Framework** SwiftData (Apple)
 **Swift** 5.9+

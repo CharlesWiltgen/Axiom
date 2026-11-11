@@ -603,53 +603,53 @@
     },
     {
       "path": "skills/axiom-data/skills/cloud-sync-diag.md",
-      "sha256": "55b5371fda79b1444053dfcc56782aaaea0336facc86dc1b711e4c926ff26dc6",
-      "bytes": 22818
+      "sha256": "6e1f18f8d30027df00c074dddd727828a94102a4c7571b7084c1f90643b1ec7e",
+      "bytes": 22795
     },
     {
       "path": "skills/axiom-data/skills/cloud-sync.md",
-      "sha256": "f05c41e03fb886e3763c6c30fb4499451d92d815cc3ba1acf65c9277b0a13071",
-      "bytes": 15637
+      "sha256": "d4cb3e69133deb1b446a9c02c73ff5b1818ce75a9f8f06dcaee38d96577c5307",
+      "bytes": 15596
     },
     {
       "path": "skills/axiom-data/skills/cloudkit-ref.md",
-      "sha256": "703b9f2acebf32afb3328a05ed4e1444034432a005185053744dca935315f068",
-      "bytes": 24117
+      "sha256": "fe9ed1428b1072fab9d3f2c7deda861cf110d5188896757569ab2178808b9320",
+      "bytes": 23834
     },
     {
       "path": "skills/axiom-data/skills/codable.md",
-      "sha256": "a4aff250958a06f51351b6d29da24498886c13938cf29113997d08f3fbdab808",
-      "bytes": 24851
+      "sha256": "6469cccb4956077d64e536c1234a47b94e88df6379240dfcd1469f6227f8bd3e",
+      "bytes": 23923
     },
     {
       "path": "skills/axiom-data/skills/core-data-diag.md",
-      "sha256": "032c13ccd23a9ec44cebd7384f89813fcc0b20348d0b76ac3af13c7db902b105",
-      "bytes": 39186
+      "sha256": "11a1a7b29f98734bc72e6bee5a567151493d4e1881ab931067cd11fe03090724",
+      "bytes": 39133
     },
     {
       "path": "skills/axiom-data/skills/core-data.md",
-      "sha256": "21943d6754941f39f7870fe57737e337b7bdcd19e22e56628c74c1f454cc7cb8",
-      "bytes": 12808
+      "sha256": "9d1eaf0869ce5d097bd48d7af36d2e074e5de109d750723e20b88597916931ce",
+      "bytes": 12770
     },
     {
       "path": "skills/axiom-data/skills/database-migration.md",
-      "sha256": "cf35b306b41a73e68ef0bbefd3d145ddd895e5e5c66a47b646eb003206de116f",
-      "bytes": 29040
+      "sha256": "227549a151fcbeaef2b7c83cff2b54393cc453d5fb8bc0729d829a37839e72bd",
+      "bytes": 29021
     },
     {
       "path": "skills/axiom-data/skills/grdb-app-groups.md",
-      "sha256": "76ff9cda140e8a729b72f7813c7f8f2bb0e50c1f9a2df8f6cf04e1524b2ba74f",
-      "bytes": 25506
+      "sha256": "402069b8d6e5d72fbbd27dde964853b86e5afcd704558cfab9659de661dfc9df",
+      "bytes": 25493
     },
     {
       "path": "skills/axiom-data/skills/grdb-performance.md",
-      "sha256": "3e00f696c79322202e55fa52f8b388b89680565ffff65447117e23b8c824d3e9",
-      "bytes": 31212
+      "sha256": "1c12d2d5080ef323d3c68892e4fe07b87ba3eec6f37f5e66ad6028547165447f",
+      "bytes": 31220
     },
     {
       "path": "skills/axiom-data/skills/grdb.md",
-      "sha256": "af3c3403d6a522d4b9e2865acac57ba2be2ad09fe1fc5bd9961c7877ee012f7c",
-      "bytes": 27110
+      "sha256": "66d6036e6dfba9bfddd6b8df75c8d926cefc48692f42b2941e252338ce755176",
+      "bytes": 26985
     },
     {
       "path": "skills/axiom-data/skills/icloud-drive-ref.md",
@@ -658,13 +658,13 @@
     },
     {
       "path": "skills/axiom-data/skills/realm-migration-ref.md",
-      "sha256": "85bdf03294131546d12cffd812630573ca5b2d9c6cef03296ef99f55774e97ca",
-      "bytes": 24663
+      "sha256": "fc416d1369c7c8c7b7087b3364f5f039ae6dd7eef7c4597d353130184a1a8dc6",
+      "bytes": 24595
     },
     {
       "path": "skills/axiom-data/skills/sql-json-ref.md",
-      "sha256": "e79b27e722d5c72cb36913e2412b20fd0a713942bd2059f59b7e2375803c350d",
-      "bytes": 20975
+      "sha256": "61ff25c10dcbf7213dee3b667d88e7b1f4bf15f1d92814a57415335ebf74d356",
+      "bytes": 19118
     },
     {
       "path": "skills/axiom-data/skills/sqlite-fts-ref.md",
@@ -678,13 +678,13 @@
     },
     {
       "path": "skills/axiom-data/skills/sqlitedata-ref.md",
-      "sha256": "fb408c09d5a6b218b790f4ff6ce91292c6e908b18161bc3e6714e1e4d9c02dbd",
-      "bytes": 36109
+      "sha256": "415bd4496bd416131d578b2e7dbd3ba9fd49ffff58624a456cf3af0092f0df2d",
+      "bytes": 35885
     },
     {
       "path": "skills/axiom-data/skills/sqlitedata.md",
-      "sha256": "2852649d3cde14a722fa23c35880a771d77d2b54f03f502815edff2a53721285",
-      "bytes": 33259
+      "sha256": "21cbc490afc29bfb90c5ebb52e70b55716ede67359c5e47a3d5d61c39fc1e9bb",
+      "bytes": 33202
     },
     {
       "path": "skills/axiom-data/skills/storage-diag.md",
@@ -698,28 +698,28 @@
     },
     {
       "path": "skills/axiom-data/skills/storage.md",
-      "sha256": "99e55d6175177cd83dd4b7e5016c3d38091e40caa36661f0ec43352231273ca7",
-      "bytes": 17958
+      "sha256": "f75c1767480a811a40d6f0f29a79a5ebb5f290a5d8806d280f09f58e3febabc4",
+      "bytes": 17866
     },
     {
       "path": "skills/axiom-data/skills/swift-sharing.md",
-      "sha256": "b8caacb087d99f93f4f9578534b2f2a7141fd72c05afb03d51b1bbbd4c4bdb15",
-      "bytes": 12939
+      "sha256": "1ce78a15f8a17b76ef28ee0a74d68272f5628a2d39c4388b9d77a320a585b7ef",
+      "bytes": 12901
     },
     {
       "path": "skills/axiom-data/skills/swiftdata-migration-diag.md",
-      "sha256": "db5bc60f64fb4212b57714ec890a06173af7d64ad523abc03d2562a78e36844b",
-      "bytes": 19277
+      "sha256": "7c78c3345cf5bbb32cdb14a9549da37ac147f61d1cea862ab8c614a87a05309d",
+      "bytes": 18184
     },
     {
       "path": "skills/axiom-data/skills/swiftdata-migration.md",
-      "sha256": "e482d8e530a89aa20df1c69462e33a04e8926bc708e91534b09317b4518f1eac",
-      "bytes": 29835
+      "sha256": "456f4bed4475a45fab342532497c4ab0db007963fdc7572ea7c82fb39e43fa48",
+      "bytes": 28986
     },
     {
       "path": "skills/axiom-data/skills/swiftdata.md",
-      "sha256": "8dd908192ae43fcc12e09e950cd159f662da94adf3627fa646a3ac16532a842e",
-      "bytes": 46009
+      "sha256": "2b79876c88063ae80fc9007efd8d905c7e7d57dbce2f8578e245d660786732b0",
+      "bytes": 45769
     },
     {
       "path": "skills/axiom-design/SKILL.md",
@@ -1974,7 +1974,7 @@
   ],
   "totals": {
     "files": 394,
-    "bytes": 8229587
+    "bytes": 8223554
   },
   "excludedMirrors": 32,
   "classes": {

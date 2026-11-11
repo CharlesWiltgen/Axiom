@@ -181,9 +181,7 @@ See patterns below for specific fixes.
 SwiftData migration problem suspected?
 ├─ Error: "Expected only Arrays for Relationships"?
 │  └─ YES → Relationship inverse missing
-│     ├─ Many-to-many relationship? → Pattern 1a (explicit inverse)
-│     ├─ One-to-many relationship? → Pattern 1b (verify both sides)
-│     └─ iOS 17.0 alphabetical bug? → Pattern 1c (default value workaround)
+│     └─ Many-to-many or one-to-many relationship? → Pattern 1a (explicit inverse on both sides)
 │
 ├─ Error: "incompatible model" or crash on launch?
 │  └─ YES → Schema version mismatch
@@ -249,47 +247,6 @@ final class Tag {
 **Why this works** SwiftData requires explicit inverse for many-to-many to create junction table correctly.
 
 **Time cost** 2 minutes to add inverse declarations
-
----
-
-### Pattern 1b: iOS 17.0 Alphabetical Bug Workaround
-
-**PRINCIPLE** In iOS 17.0, many-to-many relationships could fail if model names were in alphabetical order.
-
-#### ❌ WRONG (Crashes in iOS 17.0)
-```swift
-@Model
-final class Actor {
-    @Relationship(deleteRule: .nullify, inverse: \Movie.actors)
-    var movies: [Movie]  // ❌ No default value
-}
-
-@Model
-final class Movie {
-    @Relationship(deleteRule: .nullify, inverse: \Actor.movies)
-    var actors: [Actor]  // ❌ No default value
-}
-// Crashes if "Actor" < "Movie" alphabetically
-```
-
-#### ✅ CORRECT (Works in iOS 17.0+)
-```swift
-@Model
-final class Actor {
-    @Relationship(deleteRule: .nullify, inverse: \Movie.actors)
-    var movies: [Movie] = []  // ✅ Default value
-}
-
-@Model
-final class Movie {
-    @Relationship(deleteRule: .nullify, inverse: \Actor.movies)
-    var actors: [Actor] = []  // ✅ Default value
-}
-```
-
-**Fixed in** iOS 17.1+
-
-**Time cost** 1 minute to add default values
 
 ---
 
