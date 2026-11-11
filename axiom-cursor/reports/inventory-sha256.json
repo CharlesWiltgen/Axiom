@@ -378,8 +378,8 @@
     },
     {
       "path": "scripts/user-prompt-submit.py",
-      "sha256": "119f0a574829676b29942e2cb079bc98c0a6f12e7a798aa066ad65f100cba526",
-      "bytes": 52803
+      "sha256": "330165bcfba7c566a25a45fc41954027dc17f9c6e9b2f8913de6020d0da9f3a0",
+      "bytes": 52873
     },
     {
       "path": "scripts/version_context.py",
@@ -613,8 +613,8 @@
     },
     {
       "path": "skills/axiom-data/skills/cloudkit-ref.md",
-      "sha256": "2f649d2478c9e8b677eea5f2332b88668ecc2167c0892f8f5b308ff587afb347",
-      "bytes": 24081
+      "sha256": "fe9ed1428b1072fab9d3f2c7deda861cf110d5188896757569ab2178808b9320",
+      "bytes": 23834
     },
     {
       "path": "skills/axiom-data/skills/codable.md",
@@ -1108,8 +1108,8 @@
     },
     {
       "path": "skills/axiom-integration/skills/storekit-ref.md",
-      "sha256": "c82cbee356044350426c7cdca2247bf2d38a0f3cb14054c104c54ddbddc13c78",
-      "bytes": 58140
+      "sha256": "97f6929980878cb603968e7bf9b568cdbdfb4ef95ef5dcd17d2ac22035308dce",
+      "bytes": 58127
     },
     {
       "path": "skills/axiom-integration/skills/timer-patterns-ref.md",
@@ -1243,8 +1243,8 @@
     },
     {
       "path": "skills/axiom-media/skills/camera-capture-diag.md",
-      "sha256": "9ebb303028f359fdda46989399e107b1c561a438c35e853589b3cc0d6e5d3f7d",
-      "bytes": 25030
+      "sha256": "22d2b4a4e55c6a2f78b8926791f7b85af242049c829fa6e88a20a19e470caa42",
+      "bytes": 24985
     },
     {
       "path": "skills/axiom-media/skills/camera-capture-ref.md",
@@ -1508,8 +1508,8 @@
     },
     {
       "path": "skills/axiom-security/SKILL.md",
-      "sha256": "3650caf7635577bb91019449ec564bccfb8d754df88183aea5184a0f6745f5b3",
-      "bytes": 13797
+      "sha256": "52c2848f1410cdeac1bf83ba4b8383b04822b635bc4325d4d89f8e2c2057d297",
+      "bytes": 13833
     },
     {
       "path": "skills/axiom-security/skills/agentic-security.md",
@@ -1974,7 +1974,7 @@
   ],
   "totals": {
     "files": 394,
-    "bytes": 8165176
+    "bytes": 8164977
   },
   "excludedMirrors": 32,
   "classes": {

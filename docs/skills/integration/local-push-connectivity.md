@@ -8,7 +8,7 @@ apple_platforms: iOS, iPadOS
 
 # Local Push Connectivity
 
-Local Push Connectivity delivers call, Push to Talk, and message notifications on networks where APNs is unreachable — cruise ships, hospitals, hotels, and industrial sites with firewalled or offline networks. A NetworkExtension provider keeps a persistent connection to your local server, and the system runs it whenever the device joins a network you declared, even when your app isn't running. iOS 26 extends it to Ethernet; iOS 27 adds carrier-cellular support via Mission Critical Services (MCX) 5G network slices.
+Local Push Connectivity delivers call, Push to Talk, and message notifications on networks where APNs is unreachable — cruise ships, hospitals, hotels, and industrial sites with firewalled or offline networks. A NetworkExtension provider keeps a persistent connection to your local server, and the system runs it whenever the device joins a network you declared, even when your app isn't running. It also covers Ethernet; iOS 27 adds carrier-cellular support via Mission Critical Services (MCX) 5G network slices.
 
 Part of the **axiom-integration** suite (`skills/local-push-connectivity.md`).
 

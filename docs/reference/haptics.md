@@ -138,7 +138,7 @@ Otherwise, stick with **UIFeedbackGenerator** for simplicity.
 
 **Check**: Are you testing on a physical device?
 - Simulator doesn't support haptics
-- Some older devices don't have Taptic Engine
+- iPad has no Taptic Engine; check `CHHapticEngine.capabilitiesForHardware().supportsHaptics` rather than the device model
 
 **Check**: Is the ringer/silent switch on?
 - Device must not be in silent mode (check Settings → Sounds & Haptics → System Haptics)

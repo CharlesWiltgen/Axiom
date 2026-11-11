@@ -13,7 +13,7 @@ Use this skill when:
 - Replacing `UIScreen.main`, interface idiom, or orientation checks with adaptive equivalents
 - Adopting iOS 27 additive APIs — tab bar sidebar/prominent tab, nav bar minimization, menu image visibility, CoreMotion/CoreLocation Body protocols
 - Fixing behavior that breaks in iPhone Mirroring — dead custom gestures, failing Face ID prompts, layouts stuck in portrait
-- Adding a navigation bar subtitle (`subtitle`, `largeSubtitleView`) or styling one with attributed strings (iOS 26)
+- Adding a navigation bar subtitle (`subtitle`, `largeSubtitleView`) or styling one with attributed strings
 - Adding pointer effects (`UIPointerInteraction`) or hardware-keyboard commands (`UIKeyCommand`, the hold-⌘ HUD) to a UIKit app
 - Planning a UIKit → scene-lifecycle migration
 
@@ -52,7 +52,7 @@ Use this skill when:
 - **iPhone Mirroring compatibility** – the always-portrait orientation trap, indirect trackpad/mouse input reaching custom gesture recognizers (`UIApplicationSupportsIndirectInputEvents`, scroll-type masks), companion Face ID approval on the Mac, and cross-device drag and drop
 - **Orientation as a preference** – lock is a request, not a guarantee, and on iPad `requestGeometryUpdate` is refused outright under the windowing model (the error handler is the only signal)
 - **Desktop-class input** – `UIPointerInteraction` pointer effects, `UIHoverGestureRecognizer`, `UIKeyCommand` with `discoverabilityTitle` for the hold-⌘ shortcut HUD, and Scribble (`UIScribbleInteraction` / `UIIndirectScribbleInteraction`) for Pencil handwriting
-- **Navigation bar titles and subtitles (iOS 26)** – `attributedTitle`, `subtitle`, `attributedSubtitle`, `subtitleView`, and the large-title slots (`largeTitle`, `largeSubtitle`, `largeAttributedSubtitle`, `largeSubtitleView`), which property wins, the two-line `titleView` fallback for apps that keep `UIDesignRequiresCompatibility` (where subtitles don't render), and behavior verified on iOS 26.5 and 27 (ignored `largeSubtitleTextAttributes`, `largeSubtitleView` hidden when the title collapses, empty custom views hiding the text subtitle)
+- **Navigation bar titles and subtitles** – `attributedTitle`, `subtitle`, `attributedSubtitle`, `subtitleView`, and the large-title slots (`largeTitle`, `largeSubtitle`, `largeAttributedSubtitle`, `largeSubtitleView`), which property wins, the two-line `titleView` fallback for apps that keep `UIDesignRequiresCompatibility` (where subtitles don't render), and behavior verified on iOS 26.5 and 27 (ignored `largeSubtitleTextAttributes`, `largeSubtitleView` hidden when the title collapses, empty custom views hiding the text subtitle)
 - **Navigation title alignment (iOS 27.2)** – `navigationItem.titleAlignment`, the `navigationTitleAlignment` trait for custom title views, and gating the iOS-only setter in shared tvOS and visionOS code
 - Apple Intelligence touchpoints (menu "Ask Siri", View Annotations, drag-and-drop resource loading)
 - How to let Xcode 27's app-modernization agent do the mechanical rewrites

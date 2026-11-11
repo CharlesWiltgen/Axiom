@@ -71,7 +71,7 @@ subsystem:com.apple.backgroundtasks
 4. **Missing setTaskCompleted** – Must call in ALL code paths including errors
 5. **Task keeps getting postponed** – Each submit replaces the pending request, so resubmitting from silent-push or other task handlers delays the start
 
-## Related Skills
+## Related
 
 - [Background Processing Diagnostics](/diagnostic/background-processing-diag) – Symptom-based troubleshooting
 - [Background Processing Reference](/reference/background-processing-ref) – Complete API reference

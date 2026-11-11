@@ -11,7 +11,7 @@ Use this reference when:
 - Setting up `MKDirections` for routing
 - Working with Look Around scenes
 - Converting between addresses and coordinates with the geocoding APIs
-- Checking iOS version requirements for MapKit features
+- Choosing between SwiftUI `Map` and `MKMapView`, for example when you need annotation clustering
 
 ## Example Prompts
 
@@ -21,7 +21,7 @@ Questions you can ask your assistant that will draw from this reference:
 - "How do I use `MapCameraPosition`?"
 - "What's the `MKLocalSearchCompleter` API for autocomplete?"
 - "How do I calculate directions between two points?"
-- "What iOS version added the SwiftUI `Map` content builder?"
+- "Do I need `MKMapView` to cluster thousands of annotations?"
 - "How do I create a map snapshot image?"
 - "How do I turn an address into coordinates with `MKGeocodingRequest`?"
 

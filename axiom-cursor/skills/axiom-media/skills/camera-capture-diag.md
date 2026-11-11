@@ -650,16 +650,15 @@ If that fires before the preview should have gone black, this is your bug and no
 
 | Symptom | Check First | Likely Pattern |
 |---------|-------------|----------------|
-| Black preview | Step 1 (session state) | 1, 2, 3, or 18 |
-| Black preview, no error at all | Add `deinit` print to the controller | 18 |
+| Black preview | Step 1 (session state) | 1, 2, 3, or 17 |
+| Black preview, no error at all | Add `deinit` print to the controller | 17 |
 | UI freezes | Step 2 (threading) | 4 |
 | Freezes on call | Step 4 (interruptions) | 5 |
 | Wrong rotation | Print rotation angle | 8 or 9 |
 | Slow capture | Print quality setting | 11 |
-| Slow launch | Time launch-to-preview | 16 |
-| Recording drops frames | hardwareCost + pressure state | 17 |
+| Slow launch | Time launch-to-preview | 15 |
+| Recording drops frames | hardwareCost + pressure state | 16 |
 | Denied access | Step 3 (permissions) | 14 |
-| Crash on old iOS | Check @available | 15 |
 
 ## Checklist
 

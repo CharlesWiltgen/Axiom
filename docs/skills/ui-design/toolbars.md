@@ -5,7 +5,7 @@ description: Use when adding, customizing, or debugging SwiftUI toolbars on iOS 
 
 # SwiftUI Toolbars
 
-Guidance for SwiftUI toolbar content (`.toolbar`) on iOS, iPadOS, macOS, watchOS, and visionOS. Covers choosing a placement, customizable toolbars, the `ToolbarSpacer`, the HIG rules for sheet buttons, and the mistakes that silently break toolbars.
+Guidance for SwiftUI toolbar content (`.toolbar`) on iOS, iPadOS, macOS, watchOS, and visionOS. Covers choosing a placement, customizable toolbars, `ToolbarSpacer` for visual breaks, the HIG rules for sheet buttons, and the mistakes that silently break toolbars.
 
 ## When to Use
 
