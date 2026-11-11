@@ -1165,6 +1165,11 @@ class TestNegativeRouting(unittest.TestCase):
             "Can I consolidate our Drizzle migrations into one?",
             "merge EF migrations into one",
             "Ecto migrations keep failing on deploy",
+            "How do I squash migrations in Drizzle?",
+            "squash old migrations in our Alembic project",
+            "Can I merge all migrations for EF into one?",
+            "consolidate my migrations, we use Drizzle ORM",
+            "Our Alembic\nmigration crashes on upgrade",
         ):
             self.assertNotIn("axiom-data", routed_skills(prompt), prompt)
         self.assertNotIn("axiom-data", routed_skills(
@@ -1173,7 +1178,7 @@ class TestNegativeRouting(unittest.TestCase):
     def test_server_stack_tokens_do_not_swallow_apple_prompts(self):
         """The non-iOS gate must not fire on Apple vocabulary that contains a stack name."""
         self.assertIn("axiom-graphics", routed_skills(
-            "USD stage loads but my Alembic export is missing prims in RealityKit"))
+            "Alembic cache is missing prims in my USD stage"))
         self.assertIn("axiom-swiftui", routed_skills(
             "prismatic refraction animation not working on my button"))
 
