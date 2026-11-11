@@ -24,6 +24,9 @@ These are real questions developers ask that this skill is designed to answer:
 #### 5. "Users are reporting crashes after the last update. I changed a migration but the app is already in production. What do I do?"
 → The skill explains migrations are immutable after shipping; shows how to create a new migration to fix the issue rather than modifying the old one
 
+#### 6. "We have 200 GRDB migrations. Can we squash the old ones into one?"
+→ The skill covers GRDB's merged migrations: the safe naming forms, the 7.9 version floor, the APIs that misreport before `migrate()`, and the test that proves the merge matches the old chain
+
 ---
 
 ## ⛔ NEVER Do These (Data Loss Risk)
@@ -31,7 +34,7 @@ These are real questions developers ask that this skill is designed to answer:
 #### These actions DESTROY user data in production
 
 ❌ **NEVER use DROP TABLE** with user data
-❌ **NEVER modify shipped migrations** (create new one instead)
+❌ **NEVER modify shipped migrations** (create new one instead) — the one sanctioned rewrite is GRDB's `merging:` (see Merging Old Migrations)
 ❌ **NEVER drop a table before copying its rows** into the replacement — the rebuild order is create new → copy → drop old → rename, and it is the supported way to add NOT NULL, CHECK and FOREIGN KEY constraints
 ❌ **NEVER add NOT NULL column** without DEFAULT value
 ❌ **NEVER delete columns** without retiring them in code first — `DROP COLUMN` has existed since SQLite 3.35.0, but it refuses PRIMARY KEY, UNIQUE, indexed, CHECK, generated-column and trigger-referenced columns, and the data is gone for that release either way
@@ -380,8 +383,10 @@ What are you trying to do?
 │  ├─ New nullable column? → ADD COLUMN … REFERENCES → Populate with UPDATE → Done
 │  ├─ App-level relationship? → Add column → Populate data → Add index → Done
 │  └─ Declared constraint on an existing or NOT NULL column? → Rebuild the table (create new → copy → drop old → rename) → Done
-└─ Complex refactor?
-   └─ Break into multiple migrations → Test each step → Done
+├─ Complex refactor?
+│  └─ Break into multiple migrations → Test each step → Done
+└─ Too many old migrations?
+   └─ Measure fresh setup first → GRDB 7.9+ `merging:` → Test from every merged point → Done
 ```
 
 ## Common Errors
@@ -391,7 +396,7 @@ What are you trying to do?
 | `FOREIGN KEY constraint failed` | Parent row is missing, or a declared FK is now being enforced. `PRAGMA foreign_keys` is a no-op inside a transaction — use `PRAGMA defer_foreign_keys = ON` (scoped to the current transaction) or GRDB's `registerMigration(_:foreignKeyChecks:)`, and set `PRAGMA foreign_keys` before `BEGIN` |
 | `no such column: columnName` | Add migration to create column |
 | `Cannot add a NOT NULL column with default value NULL` | Give the column a non-NULL `DEFAULT`, or add it nullable and backfill in a second migration |
-| `table tableName already exists` | Add `IF NOT EXISTS` clause |
+| `table tableName already exists` | Add `IF NOT EXISTS` clause. Right after merging migrations: the closure ignores `appliedIDs`, GRDB is 7.8.0 with the migration in its own merge set, or an older build opened the merged database |
 | `duplicate column name` | Check if column exists before adding (idempotency) |
 
 ## Common Mistakes
@@ -463,6 +468,139 @@ print("Applied migrations: \(appliedMigrations)")
 // Check whether every registered migration has run
 let hasCompletedMigrations = try dbQueue.read { db in
     try migrator.hasCompletedMigrations(db)
+}
+```
+
+### Merging Old Migrations (GRDB 7.9+)
+
+`registerMigration(_:merging:)` replaces a run of shipped migrations with one registration. Merging shortens the registration list; it does not remove upgrade work. A database created partway through the history still needs the steps it missed, so the merged closure replays them, guarded by `appliedIDs`.
+
+Measure before merging: a long chain is not by itself a problem. The case that prompted the API was 193 migrations at 300–500 ms per fresh database (GRDB discussion #1817).
+
+```swift
+// Before: v1, v2, v3, v4 shipped. After: v1 and v2 are deleted, v3 is redefined to merge them.
+migrator.registerMigration("v3", merging: ["v1", "v2"]) { db, appliedIDs in
+    if !appliedIDs.contains("v1") {
+        try db.execute(sql: "CREATE TABLE tracks (id TEXT NOT NULL PRIMARY KEY, title TEXT NOT NULL)")
+    }
+    if !appliedIDs.contains("v2") {
+        try db.execute(sql: "ALTER TABLE tracks ADD COLUMN duration REAL")
+    }
+    // v3's original body
+    try db.execute(sql: """
+        CREATE TABLE plays (id INTEGER PRIMARY KEY, trackId TEXT NOT NULL REFERENCES tracks(id));
+        CREATE INDEX plays_trackId ON plays(trackId)
+        """)
+}
+migrator.registerMigration("v4") { db in
+    try db.execute(sql: "CREATE TABLE playlists (id TEXT NOT NULL PRIMARY KEY)")
+}
+```
+
+Behavior, measured against GRDB 7.8.0 and 7.11.1 from every point in the old history:
+- `appliedIDs` is the subset of the merged IDs this database already ran — empty on a fresh install.
+- A database that already ran `v3` does not run the closure; GRDB only deletes the `v1`/`v2` rows.
+- After `migrate()`, `grdb_migrations` holds `v3` and `v4`, and the query APIs are accurate again.
+
+#### Naming the merged migration
+
+| Registration | Result |
+|---|---|
+| `"v3", merging: ["v1", "v2"]` — reuse the LAST merged ID | ✅ Preferred by GRDB's author: same schema, same name |
+| `"v3-new", merging: ["v1", "v2", "v3"]` — new ID | ✅ The closure must also guard `v3` |
+| `"v3", merging: ["v1", "v2", "v3"]` — ID inside its own set | ✅ 7.9+ ignores the self-reference. ❌ 7.8.0 deletes `v3`'s own row; the next launch reruns the closure with empty `appliedIDs` and fails `table … already exists` |
+| `"v1", merging: ["v2", "v3"]` — reuse an EARLIER ID | ❌ A database that stopped before the last merged ID treats the merge as done and skips the rest: `migrate()` succeeds, `hasCompletedMigrations` is true, and tables or columns are missing |
+
+**Require GRDB 7.9.0.** SQLiteData declares GRDB `from: "7.6.0"`, so a SQLiteData app can resolve 7.8.0. Read `Package.resolved` and raise the requirement before merging.
+
+#### What misreports until `migrate()` runs
+
+- `hasBeenSuperseded(_:)` returns `true` for any database still holding merged IDs. A guard that refuses superseded databases *before* migrating — the usual downgrade check — locks out every upgrading user. Run it after `migrate()`.
+- With a new ID, `completedMigrations(_:)` / `hasCompletedMigrations(_:)` also undercount a fully migrated database until `migrate()` runs; with the reused last ID they stay accurate. An undercount only costs an extra `migrate()` call.
+- `eraseDatabaseOnSchemaChange` sees the merged IDs as unknown and erases each development database once, on the first launch after the merge.
+- An **older build** opening a merged database reruns the deleted migrations and fails `table … already exists`. Reusing the last ID leaves the old build's `hasBeenSuperseded` false, so its guard does not catch it; a new ID makes it true. This matters wherever builds go backwards — TestFlight to App Store, switching branches.
+
+#### Dropping support for partially migrated databases
+
+To delete the replay branches entirely, throw when `appliedIDs` is non-empty and rebuild the database (pattern from GRDB PR #1818). This **erases user data** on every device that is mid-history, so use it only where the data can be re-fetched or re-synced.
+
+```swift
+struct MergedMigrationRequiresReset: Error {}
+
+migrator.registerMigration("v3", merging: ["v1", "v2"]) { db, appliedIDs in
+    guard appliedIDs.isEmpty else { throw MergedMigrationRequiresReset() }
+    try db.execute(sql: """
+        CREATE TABLE tracks (id TEXT NOT NULL PRIMARY KEY, title TEXT NOT NULL, duration REAL);
+        CREATE TABLE plays (id INTEGER PRIMARY KEY, trackId TEXT NOT NULL REFERENCES tracks(id));
+        CREATE INDEX plays_trackId ON plays(trackId)
+        """)
+}
+
+do {
+    try migrator.migrate(dbQueue)
+} catch is MergedMigrationRequiresReset {
+    try dbQueue.erase()
+    try migrator.migrate(dbQueue)
+}
+```
+
+The throw rolls the migration back, and a database that already ran `v3` never reaches the closure.
+
+#### Test: the merged migrator must match the old chain
+
+Keep the deleted registrations in the test target as `legacyMigrator()`; `makeMigrator()` is the app's production migrator. Migrate from every point of the old history and compare against the full old chain. Compare table structure rather than `CREATE TABLE` text: equivalent tables written with different formatting differ as text. `schemaShape` covers columns, defaults, primary keys, foreign keys with their `ON DELETE`/`ON UPDATE` actions, indexes (including partial-index `WHERE` clauses), views and triggers. It does not see `CHECK` constraints, `COLLATE` or generated-column expressions — if the schema uses them, also compare whitespace-normalized `CREATE TABLE` text for those tables.
+
+```swift
+func schemaShape(_ db: Database) throws -> [String] {
+    let normalized = { (sql: String) in sql.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+    var shape = try Row.fetchAll(db, sql: """
+        SELECT type, name, sql FROM sqlite_master
+        WHERE type IN ('view', 'trigger', 'index') AND sql IS NOT NULL ORDER BY name
+        """).map { row in "\(row["type"] as String) \(row["name"] as String): \(normalized(row["sql"]))" }
+    let tables = try String.fetchAll(db, sql: """
+        SELECT name FROM sqlite_master
+        WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> 'grdb_migrations'
+        ORDER BY name
+        """)
+    for table in tables {
+        for c in try db.columns(in: table) {
+            shape.append("\(table).\(c.name) \(c.type) notNull=\(c.isNotNull) pk=\(c.primaryKeyIndex) default=\(c.defaultValueSQL ?? "-")")
+        }
+        for i in try db.indexes(on: table) {
+            shape.append("\(table) index \(i.name) \(i.columns) unique=\(i.isUnique)")
+        }
+        for fk in try Row.fetchAll(db, sql: "PRAGMA foreign_key_list(\(table.quotedDatabaseIdentifier))") {
+            let from: String = fk["from"], target: String = fk["table"], to: String? = fk["to"]
+            let onDelete: String = fk["on_delete"], onUpdate: String = fk["on_update"]
+            shape.append("\(table) fk \(from) -> \(target).\(to ?? "<pk>") onDelete=\(onDelete) onUpdate=\(onUpdate)")
+        }
+    }
+    return shape
+}
+
+@Test(arguments: [nil, "v1", "v2", "v3", "v4"])
+func mergedMigratorMatchesLegacyChain(startingAt legacyID: String?) async throws {
+    let reference = try DatabaseQueue()
+    try legacyMigrator().migrate(reference)
+    let expectedShape = try await reference.read(schemaShape)
+
+    let dbQueue = try DatabaseQueue()
+    if let legacyID {
+        try legacyMigrator().migrate(dbQueue, upTo: legacyID)
+        try await dbQueue.write { db in
+            try db.execute(sql: "INSERT INTO tracks (id, title) VALUES ('control', 'Control')")
+        }
+    }
+    let migrator = makeMigrator()
+    try migrator.migrate(dbQueue)
+
+    try await dbQueue.read { db in
+        #expect(try schemaShape(db) == expectedShape)
+        #expect(try migrator.hasCompletedMigrations(db))
+        #expect(try !migrator.hasBeenSuperseded(db))
+        let controlRows = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM tracks WHERE id = 'control'")
+        #expect(controlRows == (legacyID == nil ? 0 : 1))
+    }
 }
 ```
 

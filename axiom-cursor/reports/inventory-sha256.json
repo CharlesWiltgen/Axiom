@@ -53,8 +53,8 @@
     },
     {
       "path": "agents/database-schema-auditor.md",
-      "sha256": "dd34847a1492603f77a955ef6fb44782c3d4b3fc7b80d626173e1b71be54a022",
-      "bytes": 17637
+      "sha256": "fd9b5687bf485c75a0e0bec6d5efe60900842dc25400e02ee9e359fc5f05ec4f",
+      "bytes": 20438
     },
     {
       "path": "agents/energy-auditor.md",
@@ -378,8 +378,8 @@
     },
     {
       "path": "scripts/user-prompt-submit.py",
-      "sha256": "5e9cb3371189d6ebab9dbfd7563796252ba31f2bd3115fddbba22ceef2547ff6",
-      "bytes": 52533
+      "sha256": "4508a852fde720ca90e6ebaf07c2198762d4aa3ad1bf7422e25bec658f92fac4",
+      "bytes": 52598
     },
     {
       "path": "scripts/version_context.py",
@@ -633,8 +633,8 @@
     },
     {
       "path": "skills/axiom-data/skills/database-migration.md",
-      "sha256": "884f00816e94911f43a0c14abf11edbaca6b700cce771847b086463b2838c489",
-      "bytes": 20153
+      "sha256": "b719f79e6fa37d365bc3a96eca3f6749d6bd75f4e1e29a8016931ece5726234d",
+      "bytes": 28734
     },
     {
       "path": "skills/axiom-data/skills/grdb-app-groups.md",
@@ -648,8 +648,8 @@
     },
     {
       "path": "skills/axiom-data/skills/grdb.md",
-      "sha256": "f1a0246142adb0656c042107a29247c1d2bb3d30dbcd419a6aa127e6a01cac6a",
-      "bytes": 26419
+      "sha256": "d3708643653ec00f88d0ff6d0f5a2f98b42afe9b6f90adbce468fa1d1413b392",
+      "bytes": 26639
     },
     {
       "path": "skills/axiom-data/skills/icloud-drive-ref.md",
@@ -1974,7 +1974,7 @@
   ],
   "totals": {
     "files": 394,
-    "bytes": 8213360
+    "bytes": 8225027
   },
   "excludedMirrors": 32,
   "classes": {

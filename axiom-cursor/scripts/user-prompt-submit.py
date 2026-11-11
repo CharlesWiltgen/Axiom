@@ -308,7 +308,7 @@ if re.search(r'swiftdata|core\s*data|@model\b|@query\b|@relationship\b|modelcont
     matches.append("axiom-data")
 
 # Data — generic terms gated
-if not non_ios and "axiom-data" not in matches and re.search(r'migration.{0,10}(crash|fail|data|schema|version)|sqlite\b|sqlitedata|@table\b.{0,10}(macro|column|model)|realm|schema.{0,5}(change|evolv|version)|foreign key constraint|no such column', prompt_lower):
+if not non_ios and "axiom-data" not in matches and re.search(r'migration.{0,10}(crash|fail|data|schema|version)|(squash|collaps|merg|consolidat|flatten)\w*.{0,40}\bmigrations\b|sqlite\b|sqlitedata|@table\b.{0,10}(macro|column|model)|realm|schema.{0,5}(change|evolv|version)|foreign key constraint|no such column', prompt_lower):
     matches.append("axiom-data")
 
 # Concurrency

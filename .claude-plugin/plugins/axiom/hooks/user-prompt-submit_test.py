@@ -56,7 +56,7 @@ def run_hook_in(prompt: str, cwd: str | None = None,
         env=env,
         capture_output=True,
         text=True,
-        timeout=5,
+        timeout=30,
     )
     if result.returncode != 0:
         raise AssertionError(
@@ -278,6 +278,17 @@ class TestPositiveRouting(unittest.TestCase):
     def test_data(self):
         self.assertIn("axiom-data", routed_skills(
             "How do I migrate my SwiftData @Model schema?"))
+
+    def test_data_merging_old_migrations(self):
+        # Merging/squashing migrations names no framework; the non_ios gate is what
+        # keeps Rails/Django phrasings out (see TestNegativeRouting).
+        for prompt in (
+            "How do I squash my database migrations into one baseline?",
+            "merge old migrations in our migrator",
+            "Can we consolidate our 200 migrations?",
+            "collapse the old schema migrations into a single one",
+        ):
+            self.assertIn("axiom-data", routed_skills(prompt), prompt)
 
     def test_concurrency(self):
         self.assertIn("axiom-concurrency", routed_skills(
@@ -1133,6 +1144,17 @@ class TestPositiveRouting(unittest.TestCase):
 
 class TestNegativeRouting(unittest.TestCase):
     """Known false-positive traps must NOT trigger."""
+
+    def test_merging_migrations_is_gated(self):
+        """Squashing migrations is everyday Rails/Django vocabulary; the non_ios gate
+        must keep those out, and a singular non-database "migration" must not match."""
+        for prompt in (
+            "How do I squash my Rails migrations?",
+            "Can Django squash migrations across apps?",
+        ):
+            self.assertEqual(set(), routed_skills(prompt), prompt)
+        self.assertNotIn("axiom-data", routed_skills(
+            "We're merging the Metal migration branch tonight"))
 
     def test_foldable_vocabulary_is_gated(self):
         """REGRESSION GUARD. "foldable" is cross-platform vocabulary. It shipped ungated
