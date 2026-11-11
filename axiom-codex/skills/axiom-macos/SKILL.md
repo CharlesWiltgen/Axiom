@@ -33,7 +33,7 @@ license: MIT
 | Automated touch-readiness scan (mouseDown overrides, tracking loops, hover-only controls, custom recognizers) | `axiom-audit-touch` |
 | Screen recording, sharing, or capture (ScreenCaptureKit) | See `skills/screencapturekit.md` |
 | SCStream / SCContentFilter / screenshots / file recording API, clip buffering, recording editor (`OS27`) | See `skills/screencapturekit-ref.md` |
-| Bring an iOS app to Mac: Catalyst adoption, Designed for iPad, Mac availability opt-out | See `skills/ios-apps-on-mac.md` |
+| Bring an iOS app to Mac: Catalyst adoption, Designed for iPad, Mac availability opt-out, TestFlight and Mac App Store for the Mac build | See `skills/ios-apps-on-mac.md` |
 | Apple Pay on Mac / Catalyst | See `axiom-payments/skills/apple-pay.md` (Catalyst section) |
 
 ## Cross-Suite Routes

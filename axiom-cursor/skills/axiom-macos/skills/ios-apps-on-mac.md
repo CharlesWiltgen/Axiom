@@ -22,7 +22,7 @@ For new cross-platform code, a SwiftUI multiplatform target usually beats both p
 
 ## Designed for iPad / Designed for iPhone (run unmodified)
 
-Compatible iOS apps are **automatically offered on the Mac App Store** for Apple Silicon Macs — availability is opt-out, not opt-in. Manage it in App Store Connect ("Make this app available on Mac"); turning it off stops new downloads but existing users keep the app.
+Compatible iOS apps are **automatically offered on the Mac App Store** for Apple Silicon Macs — availability is opt-out, not opt-in. Manage it in App Store Connect's availability settings; the choice is app-level and applies to every version. Releasing a macOS version of the app (Catalyst or native) replaces the iOS app on the Mac App Store — existing users are updated to the Mac app — and once it is there, the iOS-on-Mac option goes away.
 
 The app runs on the Mac Catalyst infrastructure but stays an iOS app:
 
@@ -32,6 +32,8 @@ The app runs on the Mac Catalyst infrastructure but stays an iOS app:
 - Multi-window on the Mac requires the same `UIApplicationSupportsMultipleScenes` declaration as iPad multi-window.
 
 Opt out only when the app genuinely cannot work (heavy iOS-exclusive hardware reliance, essential multifinger interactions) or a real Mac version already exists. "The absence of specific hardware on a Mac doesn't always require you to opt out" — gate features, not the whole app.
+
+**TestFlight on the Mac** — testing the unmodified iOS build on Apple silicon Macs is enabled per tester group ("Test iPhone and iPad apps on Apple silicon Macs" → Enable) and applies to every build in that group. It works even when the app is opted out of the Mac App Store; the minimum macOS then comes from the build's `LSMinimumSystemVersion`. Testers install through the TestFlight app for Mac.
 
 ## Mac Catalyst
 
@@ -57,7 +59,17 @@ A Catalyst app that ships the raw iPad layout in a Mac window reads as a port. T
 - **Printing** — Mac users expect ⌘P wherever printable content appears. `UIPrintInteractionController` + the `UIPrintFormatter` family (`UIViewPrintFormatter`, `UIMarkupTextPrintFormatter`) work in Catalyst and present the system print panel; wire File > Print to it — a `UIKeyCommand` for ⌘P in the menu builder, or `CommandGroup(replacing: .printItem)` in a SwiftUI-lifecycle app. An app with visible documents and a dead ⌘P reads as a port.
 - **AppKit where needed** — Catalyst apps may call AppKit APIs marked available in Mac Catalyst; bridge patterns live in skills/appkit-interop.md.
 
-Distribution is normal Mac distribution — Mac App Store, or Developer ID + notarization (skills/direct-distribution.md).
+#### Shipping the Mac build (TestFlight and the Mac App Store)
+
+One app record, two builds. Add the **macOS platform** to the iOS app's record in App Store Connect, then archive the Mac version separately with **My Mac** as the run destination (CLI: `-destination 'generic/platform=macOS,variant=Mac Catalyst'`). The Mac build goes through TestFlight and App Review on its own. App Store Connect's help says platform builds come "from a separate Xcode target" — that does not apply to Catalyst, which is the same target with a second destination.
+
+- **Bundle ID** — keep the iOS bundle ID: the macOS platform shares the record's bundle ID, which is what makes universal purchase work. Leave "Derive Mac Catalyst Product Bundle Identifier" (`DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER`, default NO) off; a derived ID is a different app to App Store Connect.
+- **Signing** — the distribution profile type is "Mac App Store Connect", which covers Catalyst; automatic signing creates it. App Sandbox is required for the Mac App Store. Xcode adds the App Sandbox and Hardened Runtime capabilities to the macOS target when Mac Catalyst is enabled — confirm both under Signing & Capabilities for the Mac destination before archiving, and add the entitlements the Mac build needs (file access, network client).
+- **Build numbers** — the Mac build may carry a different version and build string from the iOS build, but Mac build strings must keep increasing across all versions. Restarting at 1 for a new version, which iOS allows, is not allowed on the Mac. The export option `manageAppVersionAndBuildNumber` (default YES) lets Xcode assign them at upload.
+- **Before upload** — set the app category in the target (macOS apps carry one in the project, matching the primary category in App Store Connect). Xcode excludes incompatible frameworks from the Mac build where it can; for the rest, select only iOS under Filters in Frameworks, Libraries, and Embedded Content.
+- **Testers** — the TestFlight app for Mac (builds made with Xcode 13 or later). Review applies to external testing: the first build added to an external group goes to App Review, and later builds may not need a full review. Export with `testFlightInternalTestingOnly` to keep a build internal-only.
+
+Outside the Mac App Store: Developer ID + notarization (skills/direct-distribution.md).
 
 ## Don't confuse the three runtime checks
 

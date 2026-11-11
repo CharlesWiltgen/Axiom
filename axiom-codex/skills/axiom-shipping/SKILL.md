@@ -68,6 +68,7 @@ Use this skill when you encounter:
 | Automate App Store Connect | See `skills/asc-mcp.md` |
 | Submit build programmatically | See `skills/asc-mcp.md` |
 | Manage TestFlight via MCP | See `skills/asc-mcp.md` |
+| TestFlight or Mac App Store for the Mac build of an iOS app (Catalyst, or the iPad app on Apple silicon Macs) | See axiom-macos (skills/ios-apps-on-mac.md) |
 | ITMS signing error on upload | See axiom-security (skills/code-signing-diag.md) |
 | Certificate/profile mismatch | See axiom-security (skills/code-signing-diag.md) |
 | Code signing setup | See axiom-security (skills/code-signing.md) |

@@ -1163,8 +1163,8 @@
     },
     {
       "path": "skills/axiom-macos/SKILL.md",
-      "sha256": "0cf7e43db0f343c7792c9a7904db7cc1c8be0e96f02ca52e897b36fa48c280fc",
-      "bytes": 5579
+      "sha256": "816deb6c2b9b6b61aec3b8364c4f103f9690ad37baad29da98d612cd1cdc8e2a",
+      "bytes": 5627
     },
     {
       "path": "skills/axiom-macos/skills/appkit-interop.md",
@@ -1183,8 +1183,8 @@
     },
     {
       "path": "skills/axiom-macos/skills/ios-apps-on-mac.md",
-      "sha256": "f5cf951d682da652312b004e8da7b3ddae2ff745b0d307bfe1156b5738b11400",
-      "bytes": 6364
+      "sha256": "65a9da83d56794ba9dbdeaee955bbc3cd67e961e29b44a09906577672a49e7fa",
+      "bytes": 9192
     },
     {
       "path": "skills/axiom-macos/skills/menus-and-commands.md",
@@ -1573,8 +1573,8 @@
     },
     {
       "path": "skills/axiom-shipping/SKILL.md",
-      "sha256": "0977545d03667fe3952f0271f9aabe485c56129c27941fc53c0a7a7130390cf3",
-      "bytes": 23269
+      "sha256": "04c38ab5b47cf042d4052b2dd9fbfaf86504698f33444386be6d461cdc576c64",
+      "bytes": 23429
     },
     {
       "path": "skills/axiom-shipping/skills/app-clips-ref.md",
@@ -1974,7 +1974,7 @@
   ],
   "totals": {
     "files": 394,
-    "bytes": 8226551
+    "bytes": 8229587
   },
   "excludedMirrors": 32,
   "classes": {
