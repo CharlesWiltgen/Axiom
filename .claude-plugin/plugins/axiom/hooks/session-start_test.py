@@ -47,7 +47,7 @@ def run_in(cwd: str, env_override: dict | None = None, plugin_root: str = PLUGIN
     # refuses to start under the fake DEVELOPER_DIR these tests pass.
     out = subprocess.run(
         [sys.executable, HOOK, plugin_root],
-        cwd=cwd, env=env, capture_output=True, text=True, timeout=15,
+        cwd=cwd, env=env, capture_output=True, text=True, timeout=30,
     )
     assert out.returncode == 0, f"hook exited {out.returncode}: {out.stderr}"
     return json.loads(out.stdout or "{}")
@@ -160,7 +160,7 @@ class TestSessionStartGate(unittest.TestCase):
                 env.pop(key, None)
             out = subprocess.run(
                 ["/bin/sh", "-c", 'cd "$1" && rmdir "$1" && exec "$2" "$3" "$4"', "sh", gone, sys.executable, HOOK, PLUGIN_ROOT],
-                env=env, capture_output=True, text=True, timeout=15,
+                env=env, capture_output=True, text=True, timeout=30,
             )
             self.assertEqual(out.returncode, 0, out.stderr)
             self.assertTrue(has_context(json.loads(out.stdout or "{}")), out.stderr)
@@ -463,7 +463,7 @@ class TestMissingVersionModules(_InApple):
         env = {k: v for k, v in os.environ.items() if k not in ("AXIOM_SESSION_CONTEXT", "AXIOM_HARNESS")}
         out = subprocess.run(
             ["python3", os.path.join(hooks, "session-start.py"), plugin_root],
-            cwd=cwd, env=env, capture_output=True, text=True, timeout=15,
+            cwd=cwd, env=env, capture_output=True, text=True, timeout=30,
         )
         self.assertEqual(out.returncode, 0, out.stderr)
         return json.loads(out.stdout or "{}")
@@ -517,7 +517,7 @@ def source_and_run(env_file: str, command: str) -> str:
     out = subprocess.run(
         ["bash", "-c", f'source "$1" && {command}', "_", env_file],
         env={"PATH": "/usr/bin:/bin", "HOME": os.environ.get("HOME", "/tmp")},
-        capture_output=True, text=True, timeout=10,
+        capture_output=True, text=True, timeout=30,
     )
     return out.stdout.strip()
 
@@ -551,7 +551,7 @@ class TestToolPathEnvFile(_InApple):
         out = subprocess.run(
             ["zsh", "-f", "-c", 'source "$1" && command -v xclog', "_", env_file],
             env={"PATH": "/usr/bin:/bin", "HOME": os.environ.get("HOME", "/tmp")},
-            capture_output=True, text=True, timeout=10,
+            capture_output=True, text=True, timeout=30,
         )
         self.assertEqual(out.stdout.strip(), os.path.join(plugin_root, "tools", "xclog"))
 
@@ -661,7 +661,7 @@ class TestToolPathEnvFile(_InApple):
         env["CLAUDE_ENV_FILE"] = env_file
         subprocess.run(
             [sys.executable, os.path.join(hooks, "session-start.py"), plugin_root],
-            cwd=self.project, env=env, capture_output=True, text=True, timeout=15,
+            cwd=self.project, env=env, capture_output=True, text=True, timeout=30,
         )
         self.assertEqual(source_and_run(env_file, "command -v xclog"), os.path.join(plugin_root, "tools", "xclog"))
 

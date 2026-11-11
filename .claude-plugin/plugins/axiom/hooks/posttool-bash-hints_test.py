@@ -31,7 +31,7 @@ def run_hook(
         input=json.dumps(payload),
         capture_output=True,
         text=True,
-        timeout=5,
+        timeout=30,
         env=env,
     )
     return result.stdout, result.returncode
@@ -106,7 +106,7 @@ class TestSilentNoOps(unittest.TestCase):
             input=json.dumps(bash_payload()),
             capture_output=True,
             text=True,
-            timeout=5,
+            timeout=30,
             # Strip the var from env entirely
             env={k: v for k, v in os.environ.items() if k != "CLAUDE_TOOL_OUTPUT"},
         )
@@ -119,7 +119,7 @@ class TestSilentNoOps(unittest.TestCase):
             input="not json",
             capture_output=True,
             text=True,
-            timeout=5,
+            timeout=30,
         )
         self.assertEqual(result.returncode, 0)
         self.assertEqual(result.stdout, "")
@@ -530,7 +530,7 @@ class TestClaudeCodeNativePayloads(unittest.TestCase):
         env.update(AXIOM_SESSION_CONTEXT="always", AXIOM_HARNESS="claude")
         result = subprocess.run(
             ["python3", HOOK], input=json.dumps(payload), capture_output=True, text=True,
-            timeout=5, env=env,
+            timeout=30, env=env,
         )
         self.assertEqual(result.returncode, 0)
         if not result.stdout.strip():

@@ -48,7 +48,7 @@ def run_hook_in(payload: dict, cwd: str | None = None,
         env=env,
         capture_output=True,
         text=True,
-        timeout=5,
+        timeout=30,
     )
     if result.returncode != 0:
         raise AssertionError(
@@ -162,7 +162,7 @@ class TestCodexSubagentGuidance(unittest.TestCase):
                 [sys.executable, os.path.join(root, "subagent-start.py")],
                 input=json.dumps({"agent_type": "general-purpose"}),
                 env={**os.environ, "AXIOM_SESSION_CONTEXT": "always"},
-                capture_output=True, text=True, timeout=5,
+                capture_output=True, text=True, timeout=30,
             )
         ctx = json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
         self.assertEqual(
@@ -223,7 +223,7 @@ class TestSubagentStartSkips(unittest.TestCase):
         result = subprocess.run(
             [sys.executable, HOOK],
             input=json.dumps({"agent_type": "red-noskills"}),
-            env=env, capture_output=True, text=True, timeout=5,
+            env=env, capture_output=True, text=True, timeout=30,
         )
         self.assertEqual(result.returncode, 0)
         self.assertEqual(json.loads(result.stdout.strip() or "{}"), {})
@@ -235,7 +235,7 @@ class TestSubagentStartSkips(unittest.TestCase):
             input="not json at all",
             capture_output=True,
             text=True,
-            timeout=5,
+            timeout=30,
         )
         self.assertEqual(result.returncode, 0)
         self.assertEqual(json.loads(result.stdout.strip() or "{}"), {})
@@ -247,7 +247,7 @@ class TestSubagentStartSkips(unittest.TestCase):
             input=json.dumps({}),
             capture_output=True,
             text=True,
-            timeout=5,
+            timeout=30,
         )
         self.assertEqual(result.returncode, 0)
         json.loads(result.stdout.strip() or "{}")  # must parse

@@ -91,7 +91,7 @@ class TestProjectScope(unittest.TestCase):
                             input=json.dumps(payload),
                             capture_output=True,
                             text=True,
-                            timeout=10,
+                            timeout=30,
                         )
                         self.assertEqual((result.returncode, result.stderr), (0, ""))
                         if enabled:

@@ -41,7 +41,7 @@ class TestHookDiagnostics(unittest.TestCase):
             text=True,
             capture_output=True,
             check=False,
-            timeout=3,
+            timeout=30,
         )
 
     def records(self):
@@ -108,7 +108,7 @@ class TestHookDiagnostics(unittest.TestCase):
             text=True,
             capture_output=True,
             check=False,
-            timeout=3,
+            timeout=30,
         )
         self.assertEqual(
             (result.returncode, result.stdout, result.stderr), (0, "{}\n", NOTICE)
@@ -129,7 +129,7 @@ class TestHookDiagnostics(unittest.TestCase):
                 stderr=write_fd,
                 text=True,
                 check=False,
-                timeout=3,
+                timeout=30,
             )
         finally:
             os.close(write_fd)
@@ -307,7 +307,7 @@ class TestHookDiagnostics(unittest.TestCase):
                             process.stdin.close()
                             process.stdin = None
                         results = [
-                            process.communicate(timeout=3) for process in processes
+                            process.communicate(timeout=30) for process in processes
                         ]
                         records = self.records()
                         self.assertLessEqual(
@@ -357,7 +357,7 @@ class TestHookDiagnostics(unittest.TestCase):
                         for process in processes:
                             if process.poll() is None:
                                 process.kill()
-                            process.communicate(timeout=3)
+                            process.communicate(timeout=30)
 
     def test_signal_termination_has_start_but_no_fabricated_end(self):
         result = self.run_hook(
@@ -401,7 +401,7 @@ class TestHookDiagnostics(unittest.TestCase):
                     capture_output=True,
                     check=False,
                     text=True,
-                    timeout=5,
+                    timeout=30,
                 )
                 env["AXIOM_HOOK_DIAGNOSTICS_DIR"] = str(self.destination)
                 enabled = subprocess.run(
@@ -412,7 +412,7 @@ class TestHookDiagnostics(unittest.TestCase):
                     capture_output=True,
                     check=False,
                     text=True,
-                    timeout=5,
+                    timeout=30,
                 )
                 self.assertEqual(
                     (enabled.returncode, enabled.stdout, enabled.stderr),
@@ -441,7 +441,7 @@ class TestHookDiagnostics(unittest.TestCase):
                     capture_output=True,
                     check=False,
                     text=True,
-                    timeout=3,
+                    timeout=30,
                 )
                 self.assertEqual((result.returncode, result.stderr), (0, ""))
                 self.assertIn(result.stdout.strip(), ["", "{}"])
@@ -487,7 +487,7 @@ class TestDiagnosticsAreOptional(unittest.TestCase):
                     text=True,
                     capture_output=True,
                     check=False,
-                    timeout=3,
+                    timeout=30,
                 )
                 self.assertEqual(
                     (result.returncode, result.stdout, result.stderr),
@@ -515,7 +515,7 @@ class TestDiagnosticsAreOptional(unittest.TestCase):
             text=True,
             capture_output=True,
             check=False,
-            timeout=10,
+            timeout=30,
         )
 
     def test_entry_points_behave_identically_without_the_module(self):

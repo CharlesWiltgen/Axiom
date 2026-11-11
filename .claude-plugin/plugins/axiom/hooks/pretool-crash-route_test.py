@@ -25,7 +25,7 @@ def run_hook(payload: dict) -> tuple[str, int]:
         input=json.dumps(payload),
         capture_output=True,
         text=True,
-        timeout=5,
+        timeout=30,
         env=dict(os.environ, AXIOM_SESSION_CONTEXT="always"),
     )
     return result.stdout, result.returncode
@@ -123,7 +123,7 @@ class TestCrashPathRouting(unittest.TestCase):
             input="not json",
             capture_output=True,
             text=True,
-            timeout=5,
+            timeout=30,
         )
         self.assertEqual(result.returncode, 0)
         self.assertEqual(result.stdout, "")

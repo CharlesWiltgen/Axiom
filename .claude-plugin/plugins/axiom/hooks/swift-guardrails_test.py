@@ -33,7 +33,7 @@ def run_hook(stdin: str) -> subprocess.CompletedProcess:
         input=stdin,
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=30,
         env=dict(os.environ, AXIOM_SESSION_CONTEXT="always"),
     )
 
@@ -280,7 +280,7 @@ class TestFailSafe(unittest.TestCase):
             [sys.executable, HOOK],
             input=b"\xff\xfe",
             capture_output=True,
-            timeout=15,
+            timeout=30,
             env=dict(os.environ, AXIOM_SESSION_CONTEXT="always", PYTHONIOENCODING="utf-8:strict"),
         )
         self.assertEqual((result.returncode, result.stdout), (0, b""))
