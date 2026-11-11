@@ -17,14 +17,14 @@ Part of the **axiom-integration** suite (`skills/local-push-connectivity.md`).
 Use this skill when you're:
 - Receiving VoIP calls or messages on a network with no internet or APNs reachability
 - Building Push to Talk over a 3GPP Mission Critical Services (MCX) cellular slice (iOS 27)
-- Supporting wired, Ethernet-docked iPads or iPhones (iOS 26)
+- Supporting wired, Ethernet-docked iPads or iPhones
 - Deciding between APNs and a persistent local connection for a managed-network app
 
 ## Example Prompts
 
 - "Our app must receive calls on a ship network with no internet"
 - "How do I get push notifications on an isolated hospital Wi-Fi?"
-- "How do I run my push provider on Ethernet-docked iPads? (iOS 26)"
+- "How do I run my push provider on Ethernet-docked iPads?"
 - "How do I receive Push to Talk over a Mission Critical 5G slice? (iOS 27)"
 - "What entitlements does NEAppPushProvider need?"
 - "Why doesn't my NEAppPushDelegate receive incoming calls?"
@@ -51,7 +51,7 @@ Ship both channels; your server picks by which connection is active. Devices off
 | Setting the delegate lazily | Incoming call reports dropped | Load managers and set (and retain) delegates at launch |
 | Skipping the APNs path | No messages off the managed network | Run both channels; switch server-side |
 | Custom heartbeat timers in the provider | Provider terminated | Use `handleTimerEvent()` (called every 60 seconds) |
-| Assuming Ethernet networks can be allowlisted | Provider runs on unusable networks | Probe your server; call `unmatchEthernet()` to opt out (iOS 26) |
+| Assuming Ethernet networks can be allowlisted | Provider runs on unusable networks | Probe your server; call `unmatchEthernet()` to opt out |
 
 ## Related
 

@@ -27,7 +27,7 @@ Skip: `*Tests.swift`, `*Previews.swift`, `*/Pods/*`, `*/Carthage/*`, `*/.build/*
 ```
 Glob: **/*.swift, **/*.xcdatamodeld (excluding test/vendor paths)
 Grep for:
-  - `NSPersistentContainer` — Modern stack (iOS 10+)
+  - `NSPersistentContainer` — Modern stack
   - `NSPersistentCloudKitContainer` — CloudKit-synced stack
   - `NSPersistentStoreCoordinator` — Legacy stack setup
   - `NSManagedObjectModel` — Model loading

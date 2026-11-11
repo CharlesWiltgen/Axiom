@@ -110,11 +110,16 @@ func migration00X_AddColumnWithDefault() throws {
 // ✅ Safe pattern for type change
 func migration00X_ChangeColumnType() throws {
     try database.write { db in
-        // Step 1: Add new column with new type
-        try db.execute(sql: """
-            ALTER TABLE users
-            ADD COLUMN age_new INTEGER
-        """)
+        // Step 1: Add new column with new type (guarded so a rerun doesn't fail)
+        let hasColumn = try db.columns(in: "users")
+            .contains { $0.name == "age_new" }
+
+        if !hasColumn {
+            try db.execute(sql: """
+                ALTER TABLE users
+                ADD COLUMN age_new INTEGER
+            """)
+        }
 
         // Step 2: Migrate existing data
         try db.execute(sql: """
@@ -150,11 +155,16 @@ When the column must be `NOT NULL`, or the constraint belongs on a column that a
 // ✅ Safe pattern for foreign keys
 func migration00X_AddForeignKey() throws {
     try database.write { db in
-        // Step 1: Add new column (nullable initially)
-        try db.execute(sql: """
-            ALTER TABLE tracks
-            ADD COLUMN album_id TEXT
-        """)
+        // Step 1: Add new column (nullable initially), guarded so a rerun doesn't fail
+        let hasColumn = try db.columns(in: "tracks")
+            .contains { $0.name == "album_id" }
+
+        if !hasColumn {
+            try db.execute(sql: """
+                ALTER TABLE tracks
+                ADD COLUMN album_id TEXT
+            """)
+        }
 
         // Step 2: Populate the data
         try db.execute(sql: """

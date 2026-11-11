@@ -55,7 +55,7 @@ Save `drawing.dataRepresentation()` (a versioned binary blob) and restore with `
 
 ### Apple Pencil features are gated by hardware
 
-Double-tap is Apple Pencil 2nd gen; squeeze, barrel roll, and hover-with-roll are Apple Pencil **Pro** only. `UITouch.rollAngle` returns `0` on pencils without the sensor, and a device preference can route squeeze to a system shortcut so your app never sees it. Treat these as enhancements.
+Double-tap is Apple Pencil 2nd gen or Pro; squeeze, barrel roll, and hover-with-roll are Apple Pencil **Pro** only. `UITouch.rollAngle` returns `0` on pencils without the sensor, and a device preference can route squeeze to a system shortcut so your app never sees it. Treat these as enhancements.
 
 ### PaperKit is built from three pieces
 

@@ -31,7 +31,7 @@ Questions you can ask your assistant that will draw from this reference:
 - "What's the difference between the action sheet and alert templates?"
 - "How do I configure the Now Playing template's custom buttons?"
 - "Which templates support pinned elements?"
-- "What are the iOS version requirements for the new image row styles?"
+- "Which image row styles can a list template use?"
 
 ## What's Covered
 
@@ -44,7 +44,7 @@ Questions you can ask your assistant that will draw from this reference:
 - **Information template (`CPInformationTemplate`)** – single or two-column static labels with optional footer actions, all except Audio and Video, with nav bar buttons
 - **List template (`CPListTemplate`)** – the most-used template: sections, standard items, image row items (row, card, condensed, grid, and image grid styles), message items, the assistant cell, pinned elements, limited list mode (12-item dynamic cap), and the `completion()` spinner pattern for async handlers
 - **Map template (`CPMapTemplate`)** – control layer over the navigation base view, up to 2 leading + 2 trailing nav bar buttons and 4 map buttons, multitouch callbacks, Navigation only
-- **Now Playing template (`CPNowPlayingTemplate`)** – shared instance, configured at scene connection because iOS can show it before you push it; `isAlbumArtistButtonEnabled` and `isUpNextButtonEnabled` toggles, `updateNowPlayingButtons` with `CPNowPlayingPlaybackRateButton`, `CPNowPlayingShuffleButton`, `CPNowPlayingRepeatButton`, `CPNowPlayingAddToLibraryButton`, `CPNowPlayingMoreButton`, plus sports mode and the `allowsMiniPlayer` MiniPlayer opt-out (iOS 27); Audio and Video, Communication (iOS 17+), Public Safety, iOS 14+
+- **Now Playing template (`CPNowPlayingTemplate`)** – shared instance, configured at scene connection because iOS can show it before you push it; `isAlbumArtistButtonEnabled` and `isUpNextButtonEnabled` toggles, `updateNowPlayingButtons` with `CPNowPlayingPlaybackRateButton`, `CPNowPlayingShuffleButton`, `CPNowPlayingRepeatButton`, `CPNowPlayingAddToLibraryButton`, `CPNowPlayingMoreButton`, plus sports mode and the `allowsMiniPlayer` MiniPlayer opt-out (iOS 27); Audio and Video, Communication, Public Safety
 - **Point of interest template (`CPPointOfInterestTemplate`)** – MapKit-backed map with up to 12 location overlays, customizable pins, larger pin for the selected location, Driving Task/EV/Fueling/Parking/Public Safety/QSR
 - **Search template (`CPSearchTemplate`)** – search field with async results through `updatedSearchText(_:completionHandler:)` and `selectedResult(_:completionHandler:)`; Navigation, plus Audio/Video, EV charging, Fueling, Parking, and Public Safety from iOS 27 (never quick food ordering)
 - **Tab bar template (`CPTabBarTemplate`)** – top-level navigation with up to 4 tabs for audio apps and 5 for other categories (read the system maximum rather than hard-coding it), tab icons (24×24 pt; prefer SF Symbols), all categories

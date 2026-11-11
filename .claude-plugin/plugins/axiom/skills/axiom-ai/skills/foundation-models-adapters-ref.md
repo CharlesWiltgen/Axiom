@@ -687,4 +687,4 @@ For server-hosted delivery (`BADownloaderExtension`), see `axiom-integration (sk
 ---
 
 **Toolkit Version**: 26.0.0
-**Platforms**: iOS / iPadOS / macOS / visionOS **26.0–26.x only** (runtime deprecated 26.4, obsoleted 27.0; never watchOS/tvOS); Apple Silicon Mac ≥32 GB or Linux GPU (training)
+**Platforms**: iOS / iPadOS / macOS / visionOS **26.0–26.x only** (runtime deprecated 26.4, obsoleted 27.0; never watchOS/tvOS); macOS 14+ Apple Silicon ≥32 GB or Linux GPU (training)

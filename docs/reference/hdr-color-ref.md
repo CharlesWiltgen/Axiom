@@ -31,7 +31,7 @@ Questions you can ask your assistant that will draw from this reference:
 
 ### Tone Mapping at Draw Time
 
-- `CGContentToneMappingInfo` – the Swift-native enum set on the context's graphics state (the 26 releases), and its six cases
+- `CGContentToneMappingInfo` – the Swift-native enum set on the context's graphics state, and its six cases
 - `CGToneMapping` – the C-imported method argument that overrides that graphics state for a single draw
 - `CGContextDrawImageApplyingToneMapping` / `CGContext.draw(_:in:by:options:)`
 - Why the newer Swift enum is the *narrower* of the two

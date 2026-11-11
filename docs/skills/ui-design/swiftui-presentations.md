@@ -32,6 +32,10 @@ Use this skill when:
 - **Popover anchoring and adaptation** – `attachmentAnchor`/`arrowEdge` mechanics, default iPhone sheet adaptation, `presentationCompactAdaptation`, and why a wide iPhone window at iOS 27 still adapts like an iPhone
 - **Adaptation discipline** – one state model with system adaptation, modifiers on the presented content, and why system containers beat custom overlay presentations for indirect input
 
+## Documentation Scope
+
+This page documents the `presentations` skill (in the `axiom-swiftui` suite), which your assistant draws on when you choose, size, or debug sheets, popovers, and full-screen covers.
+
 ## Related
 
 - [Toolbars](/skills/ui-design/toolbars) – Cancel/Done placement rules for sheet toolbars

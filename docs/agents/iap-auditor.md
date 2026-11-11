@@ -2,7 +2,7 @@
 
 Automatically audits in-app purchase code to find both known anti-patterns and missing/incomplete patterns that cause revenue loss, App Store rejections, and customer support load.
 
-## How to Use This Agent
+## How to Use
 
 **Natural language (automatic triggering):**
 - "Can you review my in-app purchase implementation?"

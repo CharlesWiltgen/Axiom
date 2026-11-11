@@ -49,7 +49,7 @@ Authority: Apple ships its on-device foundation model at **2 bits per weight usi
 | int4 or `per_block` quantization | Mac GPUs |
 | joint: sparse + palettized/quantized | Neural Engine |
 
-All three need `minimum_deployment_target` ≥ `ct.target.iOS18`, as do vector palettization (`cluster_dim > 1`) and `enable_per_channel_scale`. Below iOS 18 the compression call raises `ValueError`, e.g. `The per_grouped_channel palettization is supported since iOS18. Please re-convert your model with minimum_deployment_target set to at least ct.target.iOS18.` (same shape for vector palettization, 4-bit, `per_block`, joint; `enable_per_channel_scale` reads `Palettization with per-channel-scale is only supported since iOS18…`). Fix at conversion: `ct.target.iOS26` → `coreml-conversion.md`. Per-tensor palettization, per-channel int8 and sparsity need only `ct.target.iOS16`; what a lower target loses → `coreml-ref.md` Part 9.
+All three need `minimum_deployment_target` ≥ `ct.target.iOS18`, as do vector palettization (`cluster_dim > 1`) and `enable_per_channel_scale`. Below iOS 18 the compression call raises `ValueError`, e.g. `The per_grouped_channel palettization is supported since iOS18. Please re-convert your model with minimum_deployment_target set to at least ct.target.iOS18.` (same shape for vector palettization, 4-bit, `per_block`, joint; `enable_per_channel_scale` reads `Palettization with per-channel-scale is only supported since iOS18…`). Fix at conversion: `ct.target.iOS26` → `coreml-conversion.md`. Per-tensor palettization, per-channel int8 and sparsity need only `ct.target.iOS16`; activation quantization (W8A8) needs `ct.target.iOS17`; what a lower target loses → `coreml-ref.md` Part 9.
 
 ## Always Re-Measure After Compressing
 

@@ -179,11 +179,11 @@ Decisions (format, trace vs export, parity) → `coreml-conversion.md`.
 |---|---|
 | `ct.convert(model, source=, inputs=, outputs=, classifier_config=, minimum_deployment_target=, convert_to=, compute_precision=, skip_model_load=, compute_units=, package_dir=, debug=, pass_pipeline=, states=)` | 9.0 signature |
 | `ct.TensorType(name=, shape=, dtype=, default_value=)` | |
-| `ct.ImageType(name=, shape=, scale=, bias=, color_layout=, channel_first=, grayscale_use_uint8=)` | |
+| `ct.ImageType(name=, shape=, scale=, bias=, color_layout=, channel_first=, grayscale_use_uint8=)` | `grayscale_use_uint8` needs iOS 17 target |
 | `ct.RangeDim(lower_bound=1, upper_bound=-1, default=None, symbol=None)` | bounded dynamic dim |
 | `ct.EnumeratedShapes(shapes, default=None)` | fixed set of shapes |
 | `ct.StateType(wrapped_type=ct.TensorType(shape=, dtype=np.float16), name=)` | rules → `coreml-conversion.md` (Stateful models) |
-| `ct.target.iOS26` | the target to convert with → Part 9 |
+| `ct.target.iOS16` … `iOS18`, `iOS26` | what each unlocks → Part 9 |
 | `ct.precision.FLOAT16` / `FLOAT32` | |
 | `ct.ComputeUnit.ALL` / `CPU_AND_GPU` / `CPU_ONLY` / `CPU_AND_NE` | Python-side load/predict |
 | `ct.models.MLModel(path, skip_model_load=, compute_units=, function_name=, optimization_hints=)` | `function_name` picks a multifunction function |
@@ -292,7 +292,16 @@ NeuralNetwork models: `case .neuralNetwork(let network)` → `network.layers` �
 
 Every Core ML Swift API above is available at 26. The 27 cycle adds no CoreML Swift API, only the background-inference entitlement `OS27` (`coreml-deployment.md`).
 
-The conversion target is a separate setting baked into the model file: convert with `minimum_deployment_target=ct.target.iOS26`. A model converted with a lower target lacks what that target gates — `StateType`, fused SDPA, `per_grouped_channel` palettization, `per_block` and int4 quantization, joint compression and multifunction need `ct.target.iOS18` or later; int8 model inputs/outputs need `ct.target.iOS26`. Re-convert an older model rather than shipping it as is.
+The conversion target is a separate setting baked into the model file: convert with `minimum_deployment_target=ct.target.iOS26`. A model converted with a lower target lacks what that target gates:
+
+| `ct.target` | Unlocks |
+|---|---|
+| `iOS16` | weight compression ops: per-tensor palettization, per-channel int8 quantization, sparsity |
+| `iOS17` | activation quantization (W8A8), uint8 grayscale image input (`ImageType(grayscale_use_uint8=)`) |
+| `iOS18` | `StateType`, fused SDPA, `per_grouped_channel` palettization, `per_block` and int4 quantization, joint compression, multifunction |
+| `iOS26` | int8 model inputs/outputs |
+
+Re-convert an older model rather than shipping it as is.
 
 ## Part 10 — Conversion Pass Pipelines
 

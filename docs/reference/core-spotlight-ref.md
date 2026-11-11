@@ -1,6 +1,6 @@
 ---
 name: core-spotlight-ref
-description: Reference — Core Spotlight and NSUserActivity guide for indexing app content, Spotlight search, Siri predictions, and Handoff for iOS 9+
+description: Reference — Core Spotlight and NSUserActivity guide for indexing app content, Spotlight search, Siri predictions, and Handoff
 ---
 
 # Core Spotlight & NSUserActivity

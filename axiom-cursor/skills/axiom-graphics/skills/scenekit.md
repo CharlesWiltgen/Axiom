@@ -2,7 +2,7 @@
 # SceneKit Development Guide
 
 **Purpose**: Maintain existing SceneKit code safely and plan migration to RealityKit
-**Xcode**: Xcode 15+
+**Xcode**: Xcode 26+
 
 ## When to Use This Skill
 

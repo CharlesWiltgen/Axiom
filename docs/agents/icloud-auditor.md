@@ -4,7 +4,7 @@ Scans for iCloud integration issues — both known anti-patterns like missing NS
 
 ## What It Does
 
-- Detects 6 known anti-patterns (missing NSFileCoordinator on ubiquitous I/O, missing CKError handling, missing entitlement / availability checks, SwiftData @Attribute(.unique) silently disabling CloudKit sync, missing conflict resolution, legacy CKDatabase APIs where `CKSyncEngine` fits)
+- Detects 8 known anti-patterns (missing NSFileCoordinator on ubiquitous I/O, missing CKError handling, missing entitlement / availability checks, SwiftData @Attribute(.unique) silently disabling CloudKit sync, missing conflict resolution, legacy CKDatabase APIs where `CKSyncEngine` fits, `CKSyncEngine` change batches over the 250-record cap, persisted or shipped `ExportedAssetID` values)
 - Identifies architectural gaps (per-access vs once-at-launch availability checks, incomplete CKError matrix coverage across `.quotaExceeded`/`.networkUnavailable`/`.serverRecordChanged`/`.notAuthenticated`/`.zoneNotFound`/`.partialFailure`, missing `NSUbiquityIdentityDidChange` observation, polling instead of CKSubscriptions, missing fallback UX when iCloud is unavailable, sync telemetry blind spots)
 - Correlates findings that compound into higher severity (uncoordinated I/O + multi-process access via extension/widget, CKError gaps + automated retry loops, `@Attribute(.unique)` + CloudKit-bound model)
 - Produces an iCloud Health Score (SAFE / FRAGILE / DANGEROUS)

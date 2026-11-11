@@ -58,7 +58,7 @@ Model fails to load, slow first load or every prediction, memory growth, differs
 
 ## Speech-to-Text → `speech.md`
 
-`SpeechAnalyzer` / `SpeechTranscriber` / `DictationTranscriber`, `AssetInventory`, the ~2-analyzer `insufficientResources` cap on iOS/visionOS (no limit on macOS), `OS27` capture/asset input providers, Swift 6 mic-tap isolation → **`speech.md`**. `SFSpeechRecognizer` only below 26 or for server-only locales.
+`SpeechAnalyzer` / `SpeechTranscriber` / `DictationTranscriber`, `AssetInventory`, the ~2-analyzer `insufficientResources` cap on iOS/visionOS (no limit on macOS), `OS27` capture/asset input providers, Swift 6 mic-tap isolation → **`speech.md`**. `SFSpeechRecognizer` only for server-only locales.
 
 ## Anti-Rationalization
 

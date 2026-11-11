@@ -220,7 +220,7 @@ struct DonutLabel: View {
 
 ### `@State` is a macro now (Xcode 27) — lazy initial value, three source-compat breaks
 
-Xcode 27 reimplements `@State` as a Swift **macro**. A declaration-site initial value is now evaluated at most once for the lifetime of the view's identity instead of on every re-instantiation — provided the declaration takes the deferred path, which needs `private` (or `fileprivate`) (see "The access-level gate"). Apple's stated motivation is reference types: a `@State` object used to heap-allocate on every view init. The `private` is load-bearing.
+Xcode 27 reimplements `@State` as a Swift **macro**. A declaration-site initial value is now evaluated at most once for the lifetime of the view's identity instead of on every re-instantiation — provided the declaration takes the deferred path, which needs `private` or `fileprivate` (see "The access-level gate"). Apple's stated motivation is reference types: a `@State` object used to heap-allocate on every view init. The `private` is load-bearing.
 
 The cost is that `@State` "now participates in initialization the same way any stored property does" (TN3211), so the compiler diagnoses patterns it used to accept. Those breaks are build-time behavior of the Xcode 27 toolchain — they bite the moment you build with the 27 SDK, at any deployment target.
 

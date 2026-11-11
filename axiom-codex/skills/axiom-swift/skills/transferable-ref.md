@@ -443,7 +443,7 @@ PasteButton(payloadType: String.self) { strings in
 
 Platform difference: PasteButton auto-validates pasteboard changes on iOS but not on macOS.
 
-**Availability**: `.copyable`, `.pasteDestination`, and `.cuttable` are **iOS 27+** (available on macOS at the floor) — unavailable on tvOS, watchOS, and visionOS. On iOS 26, use `PasteButton` for paste, and standard context menus or `UIPasteboard` for programmatic copy/cut. `PasteButton` is available on iOS, macOS, and visionOS; unavailable on tvOS and watchOS.
+**Availability**: `.copyable`, `.pasteDestination`, and `.cuttable` are **iOS 27+** (no gate needed on macOS) — unavailable on tvOS, watchOS, and visionOS. On iOS 26, use `PasteButton` for paste, and standard context menus or `UIPasteboard` for programmatic copy/cut. `PasteButton` is available on iOS, macOS, and visionOS; unavailable on tvOS and watchOS.
 
 ---
 

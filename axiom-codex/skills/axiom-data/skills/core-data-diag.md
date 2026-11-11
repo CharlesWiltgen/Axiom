@@ -298,7 +298,7 @@ An attribute type change can NEVER be inferred and NEVER edited in place — Cor
 3. **Backfill** in code — in a `NSCustomMigrationStage.didMigrateHandler` or a guarded one-shot on first launch:
 
 ```swift
-// Guarded one-shot fallback (works on any iOS version)
+// Guarded one-shot fallback
 func backfillCreatedAtOnce(_ context: NSManagedObjectContext) throws {
     let key = "didBackfillCreatedAt_v2"
     guard !UserDefaults.standard.bool(forKey: key) else { return }

@@ -11,7 +11,8 @@ Uncompressed App Clip binary, after app thinning, per variant:
 |---------------------------|-------|------------|
 | Digital only | 100 MB | Reliable-internet contexts |
 | Any physical (App Clip Code, QR, NFC) | 15 MB | — |
- Authoritative source: App Store Connect ▸ Reference ▸ Maximum build file sizes.
+
+Authoritative source: App Store Connect ▸ Reference ▸ Maximum build file sizes.
 
 Exception (testing only): the App Store Connect-generated App Clip **demo link** can use the 100 MB limit even with physical invocations. This is a demo/preview affordance — production physical invocations still cap at 15 MB.
 

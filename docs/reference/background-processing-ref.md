@@ -1,6 +1,6 @@
 ---
 name: background-processing-ref
-description: Complete background task API reference for BGTaskScheduler, BGAppRefreshTask, BGProcessingTask, BGContinuedProcessingTask (iOS 26), beginBackgroundTask, and background URLSession
+description: Complete background task API reference for BGTaskScheduler, BGAppRefreshTask, BGProcessingTask, BGContinuedProcessingTask, beginBackgroundTask, and background URLSession
 ---
 
 # Background Processing Reference
@@ -25,7 +25,7 @@ Questions you can ask your assistant that will draw from this reference:
 
 - "How do I register a BGTaskScheduler handler correctly?"
 - "What's the difference between BGAppRefreshTask and BGProcessingTask?"
-- "How do I use BGContinuedProcessingTask in iOS 26 for photo export?"
+- "How do I use BGContinuedProcessingTask for photo export?"
 - "How do I set up a background URLSession that continues after app termination?"
 - "What's the correct AppDelegate handler for background URLSession events?"
 - "How do I use the SwiftUI backgroundTask modifier?"

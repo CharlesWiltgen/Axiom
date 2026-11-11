@@ -33,7 +33,7 @@ Questions you can ask your assistant that will draw from this skill:
 
 ### URLSession Over Everything
 - The TN3135 policy: `NWConnection`, `NWPathMonitor`, `URLSessionStreamTask`, `URLSessionWebSocketTask`, `NWBrowser`, `NetService`, and BSD sockets are blocked for normal apps
-- The three narrow exceptions (background audio, VoIP with CallKit, tvOS pairing) and their minimum versions
+- The three narrow exceptions (background audio, VoIP with CallKit, tvOS pairing)
 - Why the simulator doesn't enforce the rule, which masks failures you'll only see on a device
 
 ### URLSession Configuration Matrix

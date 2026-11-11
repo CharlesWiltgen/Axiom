@@ -193,7 +193,7 @@ Separate groups of ordinary items with `ToolbarSpacer(.fixed)` between `ToolbarI
 
 ### Pattern 8: Hand-Pinned Bars Over Scrolling Content (MEDIUM/MEDIUM)
 
-**Opportunity**: A custom bar pinned over a `ScrollView`, `List`, or `Form` with `.overlay` or a `ZStack` doesn't inset the safe area, so the last rows can't scroll clear of the bar. `.safeAreaInset(edge:)` fixes the inset, but rows scrolling under the bar stay sharp, with no edge effect. `safeAreaBar(edge:)` insets the safe area the same way and also extends the scroll view's edge effect under the bar — the separation system bars get on iOS 26 (`axiom-design (skills/liquid-glass.md)`, Scroll Edge Effects).
+**Opportunity**: A custom bar pinned over a `ScrollView`, `List`, or `Form` with `.overlay` or a `ZStack` doesn't inset the safe area, so the last rows can't scroll clear of the bar. `.safeAreaInset(edge:)` fixes the inset, but rows scrolling under the bar stay sharp, with no edge effect. `safeAreaBar(edge:)` insets the safe area the same way and also extends the scroll view's edge effect under the bar — the separation system bars get (`axiom-design (skills/liquid-glass.md)`, Scroll Edge Effects).
 **Search**:
 - `\.overlay\(alignment:\s*\.(bottom|top)` — overlays pinned to a vertical edge
 - `ZStack\(alignment:\s*\.(bottom|top)` — a scroll view and a bar stacked together
@@ -261,7 +261,7 @@ Cross-auditor overlap notes:
 | **Adoption** | **ADOPTED / PARTIAL / NOT ADOPTED** |
 
 Scoring (adoption progress, not danger):
-- **ADOPTED**: Glass surfaces present on app chrome (toolbars, tabs, sidebars, primary containers), variant discipline followed (Regular for content, Clear for media), no glass-on-glass nesting, commit and dismiss actions use semantic toolbar placements, search uses `Tab(role: .search)` or split-view `.searchable`, custom bars over scrolling content use `safeAreaBar`, no compatibility opt-out. The app reads as a native iOS 26 app.
+- **ADOPTED**: Glass surfaces present on app chrome (toolbars, tabs, sidebars, primary containers), variant discipline followed (Regular for content, Clear for media), no glass-on-glass nesting, commit and dismiss actions use semantic toolbar placements, search uses `Tab(role: .search)` or split-view `.searchable`, custom bars over scrolling content use `safeAreaBar`, no compatibility opt-out. The app reads as a native app.
 - **PARTIAL**: Some adoption (a few glass surfaces) but inconsistent — some toolbars modern and some legacy, mixed variants, some nesting. The app reads as "in transition."
 - **NOT ADOPTED**: No `.glassEffect` adoption, no toolbar modernization, no `Tab(role: .search)`. Custom surfaces still use materials; only system chrome has glass, which it got automatically. With `UIDesignRequiresCompatibility` = YES, iOS 26 users don't see even that.
 

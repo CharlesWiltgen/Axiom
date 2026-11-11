@@ -21,7 +21,7 @@ This skill covers both simple haptics (`UIFeedbackGenerator`) and advanced custo
 
 ## System Requirements
 
-- **iPhone 8+** for Core Haptics hardware support
+- Core Haptics hardware support (check `CHHapticEngine.capabilitiesForHardware().supportsHaptics`)
 - **Physical device required** - haptics cannot be felt in Simulator
 
 ---
@@ -704,7 +704,7 @@ func handleServerResponse(_ result: Result<Data, Error>) {
 - No warnings or errors
 - Code runs normally
 
-**Solution**: Always test on physical device (iPhone 8 or newer).
+**Solution**: Always test on a physical device.
 
 ### Device Testing Checklist
 
@@ -747,7 +747,7 @@ func playHaptic() {
 **Symptom**: `CHHapticEngine.start()` throws error
 
 **Causes**:
-1. Device doesn't support Core Haptics (< iPhone 8)
+1. Device doesn't support Core Haptics (`supportsHaptics` is false)
 2. Haptics disabled in Settings
 3. Low Power Mode enabled
 
@@ -776,7 +776,7 @@ func safelyStartEngine() {
 **Debug steps**:
 1. Check Settings → Sounds & Haptics → System Haptics is ON
 2. Check Low Power Mode is OFF
-3. Verify device is iPhone 8 or newer
+3. Verify `CHHapticEngine.capabilitiesForHardware().supportsHaptics` is true
 4. Check that intensity is not clamped at 0 — Core Haptics values are normalized 0.0–1.0, so a low value is a legitimate mix decision, not a bug
 5. Test with UIFeedbackGenerator to isolate Core Haptics vs system issue
 

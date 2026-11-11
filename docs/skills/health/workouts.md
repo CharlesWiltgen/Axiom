@@ -1,6 +1,6 @@
 ---
 name: workouts
-description: Use when building live workout tracking with HKWorkoutSession and HKLiveWorkoutBuilder — session state machine, end sequence, recovery after termination, multi-device mirroring, multi-activity workouts, iOS 26 iPhone origination, Always On, and workout zones (iOS 27, watchOS 27).
+description: Use when building live workout tracking with HKWorkoutSession and HKLiveWorkoutBuilder — session state machine, end sequence, recovery after termination, multi-device mirroring, multi-activity workouts, iPhone origination, Always On, and workout zones (iOS 27, watchOS 27).
 ---
 
 # HealthKit Workouts
@@ -14,7 +14,7 @@ Use this skill when you're:
 - Deciding between a live session (`HKWorkoutSession`) and logging a finished workout after the fact
 - Implementing pause and resume, multi-activity triathlons, or watch-to-iPhone mirroring
 - Recovering an active workout after an app or process termination
-- Adopting iOS 26's ability to start sessions on iPhone (previously watch-only)
+- Starting sessions on iPhone
 - Supporting Always On display while a workout is running
 - Querying historical `HKWorkout` and `HKWorkoutActivity` data
 - Reading or tracking workout zones, the heart-rate and cycling-power effort bands, live or after the workout (OS 27)

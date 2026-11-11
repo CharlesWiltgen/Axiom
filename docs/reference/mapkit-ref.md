@@ -10,7 +10,7 @@ Use this reference when:
 - Implementing `MKLocalSearch` or `MKLocalSearchCompleter`
 - Setting up `MKDirections` for routing
 - Working with Look Around scenes
-- Converting between addresses and coordinates with the iOS 26 geocoding APIs
+- Converting between addresses and coordinates with the geocoding APIs
 - Checking iOS version requirements for MapKit features
 
 ## Example Prompts
@@ -29,15 +29,14 @@ Questions you can ask your assistant that will draw from this reference:
 
 - SwiftUI vs. `MKMapView` feature comparison
 - SwiftUI `Map` API: content builder, `MapCameraPosition`, selection, camera change callbacks, styles, interaction modes
-- Map content: `Marker`, `Annotation`, `UserAnnotation`, shape overlays, clustering
-- `MKMapView` in SwiftUI and key `MKMapViewDelegate` methods
+- Map content: `Marker`, `Annotation`, `UserAnnotation`, shape overlays
+- `MKMapView` in SwiftUI, clustering, and key `MKMapViewDelegate` methods
 - Annotation views: `MKMarkerAnnotationView`, `MKAnnotationView`, custom callouts, reuse
 - `MKLocalSearch` and `MKLocalSearchCompleter`, result types, rate limiting, and the 11 point-of-interest categories new in the 27 releases
 - `MKDirections` and `MKRoute`: transport types, ETA-only requests, turn-by-turn steps
 - Look Around: `MKLookAroundScene`, `LookAroundPreview`, static snapshots
 - Overlays and renderers, overlay levels, gradient polylines
 - Map snapshots with `MKMapSnapshotter`
-- iOS version feature matrix
 - GeoToolbox and `PlaceDescriptor`
 - `MKGeocodingRequest`, `MKReverseGeocodingRequest`, and `MKAddress`
 - Choosing between geocoding and `MKLocalSearch`

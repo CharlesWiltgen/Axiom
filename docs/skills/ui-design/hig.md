@@ -135,7 +135,7 @@ This page documents the `hig` skill (in the `axiom-design` suite), which your as
 ## Related
 
 - [hig-ref](/reference/hig-ref) – The comprehensive HIG reference, with code examples
-- [liquid-glass](/skills/ui-design/liquid-glass) – The iOS 26 Liquid Glass material, and supporting both the old and new designs in one app
+- [liquid-glass](/skills/ui-design/liquid-glass) – The Liquid Glass material, and supporting both the old and new designs in one app
 - [typography-ref](/reference/typography-ref) – Text styles, Dynamic Type, and font details beyond the weight rules here
 - [sf-symbols](/skills/ui-design/sf-symbols) – Rendering modes and effects once you've chosen SF Symbols over custom icons
 - [accessibility-diag](/diagnostic/accessibility-diag) – Fixing the contrast, touch-target, and VoiceOver problems the checklists catch

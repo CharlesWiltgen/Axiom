@@ -3,7 +3,7 @@
 
 ## Overview
 
-**Core principle**: Core Data is a mature object graph and persistence framework. Use it when needing features SwiftData doesn't support, or when targeting older iOS versions.
+**Core principle**: Core Data is a mature object graph and persistence framework. Use it when needing features SwiftData doesn't support.
 
 **When to use Core Data vs SwiftData**:
 - **SwiftData** — New apps, simpler API, Swift-native

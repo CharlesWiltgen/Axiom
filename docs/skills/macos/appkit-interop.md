@@ -18,8 +18,8 @@ Use this skill when you're:
 - Diagnosing responder chain or focus behavior that breaks when mixing frameworks
 - Optimizing SwiftUI cells inside `NSCollectionView` or `NSTableView` for scroll performance
 - Updating `NSView`s automatically from `@Observable` models (observation tracking, no SwiftUI required)
-- Reusing an existing `NSGestureRecognizer` in a SwiftUI view (`NSGestureRecognizerRepresentable`, macOS 26)
-- Building main-menu items in SwiftUI (`NSHostingMenu`) or adding SwiftUI scenes like `MenuBarExtra` and `Settings` to an AppKit app delegate (`NSHostingSceneRepresentation`, macOS 26)
+- Reusing an existing `NSGestureRecognizer` in a SwiftUI view (`NSGestureRecognizerRepresentable`)
+- Building main-menu items in SwiftUI (`NSHostingMenu`) or adding SwiftUI scenes like `MenuBarExtra` and `Settings` to an AppKit app delegate (`NSHostingSceneRepresentation`)
 
 ## Example Prompts
 
@@ -64,7 +64,7 @@ Questions you can ask your assistant that will draw from this skill:
 ### Incremental SwiftUI Adoption
 - Automatic observation tracking: AppKit redraws an `NSView` when `@Observable` properties read in its draw or layout methods change; on by default with the 2026 SDKs
 - `NSGestureRecognizerRepresentable` for existing gesture recognizers, and `NSHostingMenu` for SwiftUI-built menus
-- `NSHostingSceneRepresentation` and `addSceneRepresentation` for `MenuBarExtra` and `Settings` scenes in an app-delegate app (macOS 26)
+- `NSHostingSceneRepresentation` and `addSceneRepresentation` for `MenuBarExtra` and `Settings` scenes in an app-delegate app
 
 ### Bridging Other AppKit APIs
 - `NSToolbar` for capabilities `.toolbar` doesn't cover (item validation, user customization, centered groups)

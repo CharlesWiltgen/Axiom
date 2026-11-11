@@ -242,7 +242,7 @@ Source: *CarPlay Developer Guide*, Jun 2026, p.7.
 
 ## Widgets & Live Activities in CarPlay
 
-Added in iOS 26. Source: *Developer Guide* p.9-10, *WWDC25-216* @ 2:14 (widgets) and 5:07 (Live Activities).
+Source: *Developer Guide* p.9-10, *WWDC25-216* @ 2:14 (widgets) and 5:07 (Live Activities).
 
 ### Widgets
 

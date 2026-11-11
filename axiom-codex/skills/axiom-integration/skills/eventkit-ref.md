@@ -526,7 +526,6 @@ Embed schema.org JSON-LD or Microdata in HTML for Safari and Mail:
 
 # Part 10: Location-Based Reminders
 
-
 **Required permissions**: Location When In Use + Full Reminders Access
 
 ```swift
@@ -595,16 +594,16 @@ The ordinals come from `EKError.h`, which declares `EKErrorCode` with no explici
 
 | API | iOS | macOS | watchOS | visionOS |
 |-----|-----|-------|---------|----------|
-| EKEventStore | 4.0+ | 10.8+ | 2.0+ | 1.0+ |
-| Write-only access | 17.0+ | 14.0+ | 10.0+ | 1.0+ |
-| Full access (new API) | 17.0+ | 14.0+ | 10.0+ | 1.0+ |
-| EKEventEditViewController | 4.0+ | (Catalyst 13.1+) | — | 1.0+ |
-| EKEventViewController | 4.0+ | (Catalyst 13.1+) | — | 1.0+ |
-| EKCalendarChooser | 4.0+ | (Catalyst 13.0+) | — | 1.0+ |
-| EKVirtualConferenceProvider | 15.0+ | 12.0+ | 8.0+ | 1.0+ |
-| Location-based reminders | 6.0+ | 10.8+ | — | — |
-| Siri Event Suggestions | 13.0+ | 11.0+ (Catalyst) | — | — |
-| Schema.org markup | 14.0+ | 11.0+ (Safari/Mail) | — | — |
+| EKEventStore | ✓ | ✓ | ✓ | ✓ |
+| Write-only access | ✓ | ✓ | ✓ | ✓ |
+| Full access (new API) | ✓ | ✓ | ✓ | ✓ |
+| EKEventEditViewController | ✓ | Catalyst only | — | ✓ |
+| EKEventViewController | ✓ | Catalyst only | — | ✓ |
+| EKCalendarChooser | ✓ | Catalyst only | — | ✓ |
+| EKVirtualConferenceProvider | ✓ | ✓ | ✓ | ✓ |
+| Location-based reminders | ✓ | ✓ | — | — |
+| Siri Event Suggestions | ✓ | Catalyst only | — | — |
+| Schema.org markup | ✓ | ✓ (Safari/Mail) | — | — |
 
 ---
 

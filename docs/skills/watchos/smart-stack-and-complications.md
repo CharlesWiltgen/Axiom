@@ -1,6 +1,6 @@
 ---
 name: smart-stack-and-complications
-description: Use when building watch complications, adopting RelevanceKit for Smart Stack placement, choosing between timeline and relevant widgets, making widgets configurable, or adding APNs push updates on watchOS 26.
+description: Use when building watch complications, adopting RelevanceKit for Smart Stack placement, choosing between timeline and relevant widgets, making widgets configurable, or adding APNs push updates on watchOS.
 ---
 
 # Smart Stack and Complications
@@ -11,10 +11,10 @@ Watch complications, Smart Stack widgets, and the RelevanceKit signals that surf
 
 Use this skill when you're:
 - Building a watch complication in `accessoryCircular`, `accessoryRectangular`, `accessoryInline`, `accessoryCorner`, or `AccessoryWidgetGroup`
-- Deciding between a timeline widget and a watchOS 26 relevant widget for Smart Stack placement
+- Deciding between a timeline widget and a relevant widget for Smart Stack placement
 - Adopting RelevanceKit's `RelevantContext` together with WidgetKit's `WidgetRelevance` and `WidgetRelevanceAttribute`
 - Making a widget or control configurable from the watch face or Smart Stack
-- Sending APNs push updates to watch widgets on watchOS 26
+- Sending APNs push updates to watch widgets
 - Deduplicating Smart Stack cards when a timeline widget and a relevant widget cover the same event
 - Planning a ClockKit-to-WidgetKit complication migration
 
@@ -25,7 +25,7 @@ Questions you can ask your assistant that will draw from this skill:
 - "How do I make my complication show up in the Smart Stack only when the user is near a beach?"
 - "Should I use a timeline widget or a relevant widget for a calendar of upcoming surf sessions?"
 - "My Smart Stack shows two cards for the same event — how do I deduplicate them?"
-- "How do I make my watchOS 26 widget user-configurable?"
+- "How do I make my widget user-configurable?"
 - "My ClockKit complication stopped updating after I added a WidgetKit complication. Why?"
 
 ## What This Skill Provides
@@ -35,8 +35,8 @@ Questions you can ask your assistant that will draw from this skill:
 - The four watchOS complication families plus `AccessoryWidgetGroup`, with placement and content guidance
 - Why `accessoryCorner` appears only on the Infograph face, so you offer the other three families too
 
-### RelevanceKit and Relevant Widgets on watchOS 26
-- `RelevantContext` types, including the watchOS 26 date and MapKit point-of-interest contexts
+### RelevanceKit and Relevant Widgets
+- `RelevantContext` types, including the date and MapKit point-of-interest contexts
 - Why RelevanceKit takes effect only on watchOS: it compiles on iOS and iPadOS but doesn't affect their Smart Stacks
 - Which parts are RelevanceKit (`RelevantContext`) and which are WidgetKit (`WidgetRelevance`, `WidgetRelevanceAttribute`)
 - The roles of `RelevanceEntry`, `RelevanceEntriesProvider`, and `RelevanceConfiguration`, compared with their timeline-widget equivalents
@@ -46,11 +46,11 @@ Questions you can ask your assistant that will draw from this skill:
 ### Timeline vs Relevant Widgets
 - When each type fits (steady content vs multiple simultaneous cards)
 - `associatedKind(_:)` for deduplicating overlapping timeline and relevant widgets in the Smart Stack
-- Configurable widgets and controls on watchOS 26 — an empty recommendations array opts a widget in, and `AppIntentControlConfiguration` makes a control configurable
+- Configurable widgets and controls — an empty recommendations array opts a widget in, and `AppIntentControlConfiguration` makes a control configurable
 
 ### Watch-Aware Integrations
 - Free Smart Stack suggestions for HealthKit-recording workout apps (activity type, accurate times, `HKWorkoutRouteBuilder`)
-- APNs widget push updates on watchOS 26 and when to prefer them over Watch Connectivity's 50/day complication budget
+- APNs widget push updates and when to prefer them over Watch Connectivity's 50/day complication budget
 - A summary of the ClockKit-to-WidgetKit partial-migration trap (the full workflow is in the modernization skill)
 
 ## Key Pattern

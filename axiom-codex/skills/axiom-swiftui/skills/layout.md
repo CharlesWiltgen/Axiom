@@ -488,7 +488,7 @@ Regular width doesn't guarantee a visible sidebar. Measured: a tab bar at 402 po
 
 **Temptation:** `if UIDevice.current.userInterfaceIdiom == .phone`
 
-**Response:** "I'll implement these as 'compact' and 'regular' layouts that switch based on available space. The iPhone layout will appear on iPad when the window is narrow. This future-proofs us for Stage Manager and iOS 26."
+**Response:** "I'll implement these as 'compact' and 'regular' layouts that switch based on available space. The iPhone layout will appear on iPad when the window is narrow. This future-proofs us for Stage Manager and free-form window resizing."
 
 ### "Just use GeometryReader, it's fine"
 

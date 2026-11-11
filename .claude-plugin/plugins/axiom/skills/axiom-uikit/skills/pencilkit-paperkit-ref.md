@@ -233,7 +233,7 @@ let interaction = UIPencilInteraction()
 interaction.delegate = self
 view.addInteraction(interaction)
 
-// Apple Pencil 2nd gen
+// Apple Pencil 2nd gen or Pro
 func pencilInteraction(_ i: UIPencilInteraction, didReceiveTap tap: UIPencilInteraction.Tap) {
     // tap.hoverPose (UIPencilHoverPose?) on supported hardware
 }

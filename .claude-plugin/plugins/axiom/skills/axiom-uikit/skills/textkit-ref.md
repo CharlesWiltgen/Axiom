@@ -440,7 +440,7 @@ attributedString.addAttribute(
 
 #### Per-edge block borders `OS27`
 
-Per-edge border color and width were **AppKit-only** before 27 — `setBorderColor:forEdge:` / `widthForLayer:edge:`, taking `NSRectEdge`, back to macOS 10.0 — while UIKit could set only **all four edges at once**. 27 adds a `CGRectEdge`-based `rectEdge:` variant of each on all platforms, watchOS included. On macOS these replace the old `NSRectEdge` family, which the 27 SDK marks to-be-deprecated (`API_TO_BE_DEPRECATED` with a named replacement, no compiler warning yet); on iOS/tvOS/visionOS/watchOS they are genuinely new capability:
+Per-edge border color and width were **AppKit-only** before 27 — `setBorderColor:forEdge:` / `widthForLayer:edge:`, taking `NSRectEdge` — while UIKit could set only **all four edges at once**. 27 adds a `CGRectEdge`-based `rectEdge:` variant of each on all platforms, watchOS included. On macOS these replace the old `NSRectEdge` family, which the 27 SDK marks to-be-deprecated (`API_TO_BE_DEPRECATED` with a named replacement, no compiler warning yet); on iOS/tvOS/visionOS/watchOS they are genuinely new capability:
 
 ```swift
 block.setBorderColor(.gray, rectEdge: .minYEdge)

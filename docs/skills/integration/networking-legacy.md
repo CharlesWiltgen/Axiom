@@ -11,7 +11,6 @@ description: NWConnection patterns with completion handlers, UDP batching, NWLis
 
 Use this skill when you're:
 - Maintaining a codebase that hasn't adopted async/await
-- Building a library that needs backward compatibility
 - Batching UDP sends for real-time streaming
 - Accepting incoming connections with `NWListener`
 - Discovering Bonjour services with `NWBrowser`
@@ -36,7 +35,7 @@ Questions you can ask your assistant that will draw from this skill:
 - **`NWListener`** – Accepting incoming connections, with Bonjour advertising and security basics (TLS, client validation, connection limits)
 - **`NWBrowser`** – Discovering services on the local network without hardcoded IP addresses
 - **Migration pointers** – The `NetworkConnection` replacements for TLS connections and Bonjour discovery
-- **When-to-use guidance** – Real-time streaming, peer-to-peer apps, and backward-compatible libraries
+- **When-to-use guidance** – Real-time streaming and peer-to-peer apps
 
 ## Key Differences from NetworkConnection
 

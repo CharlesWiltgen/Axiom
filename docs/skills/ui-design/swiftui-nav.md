@@ -56,7 +56,7 @@ Questions you can ask your assistant that will draw from this skill:
 ### Review and Pressure
 - Anti-patterns, such as pushing onto the presenting stack from inside a sheet
 - A code review checklist and a troubleshooting table
-- Pressure scenarios: pushing back on an over-engineered "make it like Instagram" design, and on keeping `NavigationView` for backward compatibility
+- Pressure scenarios: pushing back on an over-engineered "make it like Instagram" design
 
 ## Key Pattern
 
@@ -94,7 +94,7 @@ struct ContentView: View {
 
 This page documents the `nav` skill (in the `axiom-swiftui` suite), which your assistant draws on when you design, implement, or review SwiftUI navigation.
 
-- For the full API reference, including tab customization and iOS 26 features, see [swiftui-nav-ref](/reference/swiftui-nav-ref)
+- For the full API reference, including tab customization and Liquid Glass navigation, see [swiftui-nav-ref](/reference/swiftui-nav-ref)
 - For automated scanning, use [swiftui-nav-auditor](/agents/swiftui-nav-auditor), or run [/axiom:audit-swiftui-nav](/commands/ui-design/audit-swiftui-nav)
 
 ## Related

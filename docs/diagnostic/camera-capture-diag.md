@@ -23,7 +23,6 @@ Use when you're experiencing:
 - ProRes or high-bitrate recording drops frames
 - "Camera in use by another app" errors
 - Camera stops working after prolonged use (thermal pressure)
-- Crash on devices running an OS older than an API the app calls
 - Camera permission denied or never requested
 
 ## Example Prompts
@@ -77,7 +76,7 @@ A clean console doesn't mean capture is working. `AVCaptureSession` reports most
 
 ## Diagnostic Patterns
 
-The skill covers 18 diagnostic patterns. Common symptoms and their fixes:
+The skill covers 17 diagnostic patterns. Common symptoms and their fixes:
 
 | Symptom | Check First | Likely Fix |
 |---------|-------------|------------|
@@ -90,14 +89,13 @@ The skill covers 18 diagnostic patterns. Common symptoms and their fixes:
 | Slow launch | Launch-to-preview time | Adopt deferred start |
 | Recording drops frames | `hardwareCost` and system pressure | Lower the format or frame rate; use Pro Video Storage for ProRes (iOS 27) |
 | Denied access | Permissions | Show a prompt to open Settings |
-| Crash on an older OS | `@available` check | Gate APIs newer than the deployment target |
 | Random stops | Thermal state | Reduce quality and show a cooling message |
 | iPad Split View | Multitasking | Show an "unavailable in Split View" message |
 | Front camera "bug" | Mirroring | Expected: the preview mirrors and the photo doesn't (Apple's standard) |
 
 ## Documentation Scope
 
-This page documents the `camera-capture-diag` diagnostic skill (in the `axiom-media` suite). It runs the checks above before your assistant debugs any code, and each of its 18 patterns includes specific symptoms, diagnostic steps, fixes, and an estimated time to fix.
+This page documents the `camera-capture-diag` diagnostic skill (in the `axiom-media` suite). It runs the checks above before your assistant debugs any code, and each of its 17 patterns includes specific symptoms, diagnostic steps, fixes, and an estimated time to fix.
 
 ## Related
 

@@ -4,7 +4,7 @@
 **Purpose**: Prevent the 4 most common Now Playing issues: info not appearing, commands not working, artwork problems, and state sync issues
 
 **Swift Version**: Swift 6.0+
-**Xcode**: Xcode 16+
+**Xcode**: Xcode 26+
 
 ## Core Philosophy
 

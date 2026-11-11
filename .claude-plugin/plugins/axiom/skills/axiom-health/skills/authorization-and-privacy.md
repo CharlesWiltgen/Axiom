@@ -206,7 +206,7 @@ let start = max(requestedStart, floor ?? requestedStart, store.earliestPermitted
 guard start < end else { return [] }   // limited access can begin today or later
 ```
 
-`earliestPermittedSampleDate()` is the store-wide floor — non-optional, iOS 9, no gate — and is your only *guaranteed* lower bound. It is unrelated to per-type authorization; use both.
+`earliestPermittedSampleDate()` is the store-wide floor — non-optional, no gate — and is your only *guaranteed* lower bound. It is unrelated to per-type authorization; use both.
 
 Re-fetch on foreground. HealthKit posts no authorization-change notification, and the user can edit limited-access dates in the Health app while your app is suspended.
 

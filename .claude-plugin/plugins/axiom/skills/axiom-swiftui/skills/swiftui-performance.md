@@ -49,9 +49,9 @@ These are real questions developers ask that this skill is designed to answer:
 
 ---
 
-## iOS 26 Framework Performance Improvements
+## Framework Performance Improvements
 
-SwiftUI in iOS 26 includes major performance wins that benefit all apps automatically. These improvements work alongside the new profiling tools to make SwiftUI faster out of the box.
+SwiftUI 26 includes major performance wins that benefit all apps automatically, with no code changes beyond building with Xcode 26. These improvements work alongside the new profiling tools to make SwiftUI faster out of the box.
 
 **Source**: WWDC25 256 — What's new in SwiftUI.
 
@@ -68,7 +68,7 @@ SwiftUI in iOS 26 includes major performance wins that benefit all apps automati
 List(trips) { trip in // 100k+ items
     TripRow(trip: trip)
 }
-// iOS 26: Loads 6x faster, updates 16x faster on macOS
+// Loads 6x faster, updates 16x faster on macOS
 // All platforms benefit from performance improvements
 ```
 
@@ -1054,21 +1054,6 @@ var body: some View {
 // ✅ Direct parameter or model
 ChildView(scrollPosition: scrollPosition)
 ```
-
----
-
-## iOS 26 Performance Improvements
-
-**Automatic improvements** when building with Xcode 26 (no code changes needed):
-
-### Lists
-- Update up to **16× faster**
-- Large lists on macOS load **6× faster**
-
-### SwiftUI Instrument
-- Next-generation performance analysis
-- Captures detailed cause-and-effect information
-- Makes it easier than ever to understand when and why views update
 
 ---
 

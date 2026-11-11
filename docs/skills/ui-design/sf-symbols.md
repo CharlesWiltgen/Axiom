@@ -37,7 +37,7 @@ Questions you can ask your assistant that will draw from this skill:
 - **Effect selection guide** – discrete, indefinite, transition, and content-transition effects mapped to UX purposes (tap feedback, loading, show and hide, symbol swap)
 - **SF Symbols 7 Draw animations** – Draw On and Draw Off, playback modes, Variable Draw, and gradient rendering
 - **Custom symbol authoring** – Draw annotation with guide points in the SF Symbols app
-- **Anti-patterns and troubleshooting** – the wrong mode, effects that don't play, weight mismatches, missing version checks, and accessibility gaps
+- **Anti-patterns and troubleshooting** – the wrong mode, effects that don't play, weight mismatches, and accessibility gaps
 - **Pressure scenarios** – pushing back on "just use PNGs" and "we'll add animations later"
 
 ## Key Pattern
@@ -66,7 +66,7 @@ Image(systemName: "checkmark.circle")
 
 This page documents the `sf-symbols` skill (in the `axiom-design` suite), which your assistant draws on when you choose a rendering mode, pick a symbol effect, or troubleshoot a symbol.
 
-- For every modifier, the UIKit equivalents, the platform availability matrix, and the `sfsymbols` command-line tool, see [sf-symbols-ref](/reference/sf-symbols-ref)
+- For every modifier, the UIKit equivalents, the effect categories, and the `sfsymbols` command-line tool, see [sf-symbols-ref](/reference/sf-symbols-ref)
 
 ## Related
 

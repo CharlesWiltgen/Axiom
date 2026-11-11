@@ -200,8 +200,8 @@ Q4: Overlays with many coordinates?
 └─ NO → Check next
 
 Q5: Geocoding in a loop?
-├─ YES → CLGeocoder has rate limit (~1/second)
-│   Fix: Batch geocoding, throttle requests, cache results
+├─ YES → MKGeocodingRequest is rate-limited per app, one request in flight at a time
+│   Fix: Await each request before starting the next, throttle, cache results
 │   Use MKLocalSearch for batch lookups instead of per-item geocoding
 │
 └─ NO → Profile with Instruments → Time Profiler for CPU, Allocations for memory

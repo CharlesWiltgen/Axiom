@@ -61,7 +61,7 @@ Questions you can ask your assistant that will draw from this reference:
 - Background mode capability requirements and the background indicator
 - App lifecycle through suspension and termination, and session recovery on relaunch
 
-### Legacy APIs
+### CLLocationManager APIs
 - `CLLocationManager` delegate pattern
 - Accuracy constants
 - Region monitoring (deprecated)
@@ -78,7 +78,7 @@ Questions you can ask your assistant that will draw from this reference:
 - Task cancellation, `MainActor` considerations, error handling
 
 ### Geocoding
-- `CLGeocoder` forward and reverse geocoding, `CLPlacemark` properties, rate limits
+- `MKGeocodingRequest` and `MKReverseGeocodingRequest` forward and reverse geocoding, `MKMapItem` address properties, rate limits
 
 ### Heading
 - Compass heading updates (`CLHeading`)

@@ -5,7 +5,7 @@ description: Use when adding, customizing, or debugging SwiftUI toolbars on iOS 
 
 # SwiftUI Toolbars
 
-Guidance for SwiftUI toolbar content (`.toolbar`) on iOS, iPadOS, macOS, watchOS, and visionOS. Covers choosing a placement, customizable toolbars, the iOS 26 `ToolbarSpacer`, the HIG rules for sheet buttons, and the mistakes that silently break toolbars.
+Guidance for SwiftUI toolbar content (`.toolbar`) on iOS, iPadOS, macOS, watchOS, and visionOS. Covers choosing a placement, customizable toolbars, the `ToolbarSpacer`, the HIG rules for sheet buttons, and the mistakes that silently break toolbars.
 
 ## When to Use
 
@@ -15,8 +15,8 @@ Use this skill when you're:
 - Picking a `ToolbarItemPlacement` (semantic, like `.primaryAction`, or positional, like `.topBarTrailing`)
 - Building a customizable toolbar where users can rearrange items
 - Setting toolbar visibility, background material, or color scheme
-- Adopting `ToolbarSpacer` for visual breaks (iOS 26, macOS 26)
-- Adding a navigation subtitle or custom content under the large title (iOS 26)
+- Adopting `ToolbarSpacer` for visual breaks (iOS and macOS only)
+- Adding a navigation subtitle or custom content under the large title
 - Controlling overflow and bar minimization (OS 27)
 - Giving each of two stacked `NavigationStack`s its own bar inside a split view (iOS 27.3)
 - Migrating from the deprecated `.navigationBarLeading` and `.navigationBarTrailing`
@@ -38,7 +38,7 @@ Questions you can ask your assistant that will draw from this skill:
 - "Which toolbar items stay visible in iPhone Duo's vertical bar?"
 - "How do I make the navigation bar minimize as the user scrolls?" (iOS 27)
 - "How do I wire up EditButton and editMode for my List?"
-- "How do I show an unread count under my navigation title?" (iOS 26)
+- "How do I show an unread count under my navigation title?"
 - "Why is my `.largeSubtitle` content centered instead of aligned with the title?"
 - "Two `NavigationStack`s in my split view's detail column share one toolbar. How do I give each its own?" (iOS 27.3)
 
@@ -55,7 +55,7 @@ Questions you can ask your assistant that will draw from this skill:
 - A basic toolbar with one primary action (Save, Done, or Add)
 - The sheet `.confirmationAction` and `.cancellationAction` pair, with the HIG button-placement rules (updated 2026-03-24)
 - Separate `ToolbarItem`s versus a `ToolbarItemGroup`, and when each is correct
-- `ToolbarSpacer(.fixed)` and `ToolbarSpacer(.flexible)` for visual breaks (iOS 26, macOS 26)
+- `ToolbarSpacer(.fixed)` and `ToolbarSpacer(.flexible)` for visual breaks (iOS and macOS only)
 - Customizable toolbars with `.toolbar(id:)`, a per-item `id:`, and `customizationBehavior`
 - `.toolbarRole(.editor)` for three-column `NavigationSplitView` layouts
 - `.toolbarContainerBehavior(.local)` for separate bars on stacked `NavigationStack`s inside a split view (iOS 27.3; `.local` is iOS only)
@@ -66,7 +66,7 @@ Questions you can ask your assistant that will draw from this skill:
 - Bar minimization on scroll with `toolbarMinimizationBehavior`, safe-area adjustment, and restoration, per `ToolbarPlacement` (OS 27)
 - `EditButton` and `editMode` wiring for `List` editing, and the direct-manipulation alternatives on the Mac
 - Navigation title alignment (iOS 27.2): `toolbarTitleAlignment(_:)` with `.automatic`, `.leading`, or `.center`, reading the resolved alignment from the environment in a custom title, and the `#if os(iOS)` gate for shared code
-- Navigation subtitles (iOS 26): `navigationSubtitle` and the `.title`, `.subtitle`, `.largeTitle`, and `.largeSubtitle` placements, what happens when the title collapses, alignment, and the fallback for apps that keep `UIDesignRequiresCompatibility`, where subtitles don't render
+- Navigation subtitles: `navigationSubtitle` and the `.title`, `.subtitle`, `.largeTitle`, and `.largeSubtitle` placements, what happens when the title collapses, alignment, and the fallback for apps that keep `UIDesignRequiresCompatibility`, where subtitles don't render
 
 ### HIG Sheet Button Rules
 
@@ -87,7 +87,7 @@ Questions you can ask your assistant that will draw from this skill:
 
 ### Review and Troubleshooting
 
-A pre-merge checklist covering navigation containers, deprecations, sheet button placements, primary-action count, conditional content, spacers, customization setup, bottom-bar specifics, editor-role layouts, Liquid Glass in iOS 26 apps, iOS 27 overflow gating, and navigation subtitles, plus a symptom-to-fix troubleshooting table.
+A pre-merge checklist covering navigation containers, deprecations, sheet button placements, primary-action count, conditional content, spacers, customization setup, bottom-bar specifics, editor-role layouts, Liquid Glass, iOS 27 overflow gating, and navigation subtitles, plus a symptom-to-fix troubleshooting table.
 
 ## Key Pattern
 
@@ -119,7 +119,7 @@ This page documents the `toolbars` skill (in the `axiom-swiftui` suite), which y
 ## Related
 
 - [swiftui-nav](/skills/ui-design/swiftui-nav) – The `NavigationStack` or `NavigationSplitView` a toolbar needs to appear at all
-- [liquid-glass](/skills/ui-design/liquid-glass) – How iOS 26 renders toolbar backgrounds; read it before customizing background materials
+- [liquid-glass](/skills/ui-design/liquid-glass) – How Liquid Glass renders toolbar backgrounds; read it before customizing background materials
 - [windows](/skills/macos/windows) – The macOS `windowToolbarStyle` choice, `MenuBarExtra`, and window-toolbar integration
 - [menus-and-commands](/skills/macos/menus-and-commands) – Menu bar commands and keyboard shortcuts, the Mac's other home for actions
 - [iphone-duo](/skills/ui-design/iphone-duo) – iPhone Duo's vertical bars, where these placements and visibility priorities set item order and overflow

@@ -45,6 +45,7 @@ digraph {
     "Need map in app?" [shape=diamond];
     "Need custom tile overlay?" [shape=diamond];
     "Need fine-grained delegate control?" [shape=diamond];
+    "Need clustering?" [shape=diamond];
     "Use SwiftUI Map" [shape=box];
     "Use MKMapView\nvia UIViewRepresentable" [shape=box];
 
@@ -52,7 +53,9 @@ digraph {
     "Need custom tile overlay?" -> "Use MKMapView\nvia UIViewRepresentable" [label="yes"];
     "Need custom tile overlay?" -> "Need fine-grained delegate control?" [label="no"];
     "Need fine-grained delegate control?" -> "Use MKMapView\nvia UIViewRepresentable" [label="yes"];
-    "Need fine-grained delegate control?" -> "Use SwiftUI Map" [label="no"];
+    "Need fine-grained delegate control?" -> "Need clustering?" [label="no"];
+    "Need clustering?" -> "Use MKMapView\nvia UIViewRepresentable" [label="yes"];
+    "Need clustering?" -> "Use SwiftUI Map" [label="no"];
 }
 ```
 
@@ -80,7 +83,7 @@ Annotation count?
 ├─ < 100 → Use Marker/Annotation directly in Map {} content builder
 │   Simple, declarative, no performance concern
 │
-├─ 100-1000 → Enable clustering
+├─ 100-1000 → Enable clustering (MKMapView only)
 │   Set .clusteringIdentifier on annotation views
 │   MKMapView: view.clusteringIdentifier = "poi"
 │

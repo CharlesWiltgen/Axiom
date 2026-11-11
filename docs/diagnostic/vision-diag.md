@@ -6,13 +6,14 @@ Systematic troubleshooting for Vision framework issues: subjects not detected, m
 
 When Vision doesn't work, the problem is usually:
 
-1. **Environment** (lighting, occlusion, edge of frame) - 40%
-2. **Confidence threshold** (ignoring low confidence data) - 30%
-3. **Threading** (blocking main thread causes frozen UI) - 15%
-4. **Coordinates** (mixing lower-left and top-left origins) - 10%
-5. **API availability** (calling an API newer than the deployment target without a gate) - 5%
+1. **Environment** (lighting, occlusion, edge of frame) - 30%
+2. **Confidence threshold** (ignoring low confidence data) - 25%
+3. **Orientation** (handler defaults to `.up`; rotated photos look sideways) - 15%
+4. **Threading** (blocking main thread causes frozen UI) - 15%
+5. **Coordinates** (mixing lower-left and top-left origins) - 10%
+6. **API availability** (calling an API newer than the deployment target without a gate, downloadable models not yet downloaded) - 5%
 
-**Always check environment and confidence BEFORE debugging code.**
+**Always check environment, confidence, AND orientation BEFORE debugging code.** "Nothing detected" on a photo that obviously contains the subject is almost always orientation, not lighting.
 
 ## Example Prompts
 

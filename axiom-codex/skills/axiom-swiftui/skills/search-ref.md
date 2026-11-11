@@ -17,7 +17,7 @@ The 26 cycle added bottom-aligned search, `.searchToolbarBehavior(.minimize)` an
 - Controlling search focus programmatically
 - Debugging "search field doesn't appear" issues
 
-For iOS 26 search features (bottom-aligned, minimized toolbar, search tab role), see `skills/26-ref.md`.
+For the 26 search features (bottom-aligned, minimized toolbar), see `skills/26-ref.md`. For the search tab role (`Tab(role: .search)`), see swiftui-nav-ref Section 5.7.
 
 ---
 
@@ -673,7 +673,7 @@ List { ... }
     }
 ```
 
-### 6. iOS 26 Refinements
+### 6. Liquid Glass Refinements
 
 For bottom-aligned search, `.searchToolbarBehavior(.minimize)`, and `DefaultToolbarItem(kind: .search)`, see `skills/26-ref.md`. These build on the foundational APIs documented here.
 

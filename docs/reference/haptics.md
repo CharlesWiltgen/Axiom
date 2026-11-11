@@ -136,7 +136,7 @@ Otherwise, stick with **UIFeedbackGenerator** for simplicity.
 
 ### Haptics not working
 
-**Check**: Are you testing on a physical device (iPhone 8+)?
+**Check**: Are you testing on a physical device?
 - Simulator doesn't support haptics
 - Some older devices don't have Taptic Engine
 

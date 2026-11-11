@@ -600,11 +600,7 @@ Custom catalogs don't need it, but Shazam catalog matching silently fails withou
 
 ## Platform Support
 
-`SHSession`, `SHManagedSession`, `SHCustomCatalog` and `SHLibrary` are available on every platform: iOS, iPadOS, macOS, tvOS, watchOS and visionOS.
-| SHMediaLibrary | 15+ | 15+ | 12+ | 15+ | 8+ | 1+ |
-| Shazam CLI | — | — | 13+ | — | — | — |
-| signatureFromAsset | 16+ | 16+ | 13+ | 16+ | 9+ | 1+ |
-| Timed media items | 16+ | 16+ | 13+ | 16+ | 9+ | 1+ |
+`SHSession`, `SHManagedSession`, `SHCustomCatalog` and `SHLibrary` are available on every platform: iOS, iPadOS, macOS, tvOS, watchOS and visionOS. `SHMediaLibrary` is deprecated; use `SHLibrary`. The `shazam` CLI is macOS-only.
 
 ---
 

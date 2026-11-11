@@ -51,7 +51,7 @@ digraph design {
     what -> "skills/liquid-glass.md" [label="Liquid Glass effects,\nmigrate from blur,\nRegular vs Clear,\nopt-out key"];
     what -> "skills/liquid-glass-ref.md" [label="app-wide Liquid Glass plan,\nplatform differences"];
     what -> "skills/sf-symbols.md" [label="rendering mode choice,\nsymbol effects/animations,\ncustom symbols"];
-    what -> "skills/sf-symbols-ref.md" [label="SF Symbols API syntax,\nUIKit equivalents,\navailability matrix"];
+    what -> "skills/sf-symbols-ref.md" [label="SF Symbols API syntax,\nUIKit equivalents"];
     what -> "skills/typography-ref.md" [label="font selection,\nDynamic Type,\ntext styles, tracking"];
     what -> "skills/app-composition.md" [label="@main entry point,\nauth flow, root view,\nscene lifecycle"];
 }
@@ -70,7 +70,7 @@ digraph design {
 6. SwiftUI view implementation? → `/skill axiom-swiftui`
 7. TextKit / rich text editing / Writing Tools? → `/skill axiom-uikit`
 8. Accessibility compliance (VoiceOver, contrast, touch targets)? → `/skill axiom-accessibility`
-9. Audit UI for Liquid Glass adoption? → liquid-glass-auditor (Agent — surfaces migration opportunities AND adoption-completeness gaps: variant discipline, nesting hygiene, unstyled pre-26 fallbacks, semantic toolbar placement, the `UIDesignRequiresCompatibility` opt-out, accessibility re-check; scores ADOPTED / PARTIAL / NOT ADOPTED)
+9. Audit UI for Liquid Glass adoption? → liquid-glass-auditor (Agent — surfaces migration opportunities AND adoption-completeness gaps: variant discipline, nesting hygiene, semantic toolbar placement, the `UIDesignRequiresCompatibility` opt-out, accessibility re-check; scores ADOPTED / PARTIAL / NOT ADOPTED)
 10. CarPlay app design, categories, driver-distraction rules? → `/skill axiom-media` (carplay-hig.md)
 
 #### Platform-specific HIG
@@ -135,7 +135,6 @@ digraph design {
 **SF Symbols API** (`skills/sf-symbols-ref.md`):
 - Exact API signatures for rendering modes and effects
 - UIKit/AppKit equivalents for every SwiftUI symbol API
-- Platform availability matrix
 - Configuration options (weight, scale, variable values)
 
 **Typography** (`skills/typography-ref.md`):

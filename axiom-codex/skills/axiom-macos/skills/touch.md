@@ -108,7 +108,7 @@ These change how existing mouse code behaves, not just touch.
 
 Pass them as launch arguments or set them as `UserDefaults`; they take effect on relaunch. Remove both before shipping — otherwise the shipped app crashes where it would have recovered.
 
-**`currentEvent` in action methods.** Control actions arrive through recognizers, so `NSApp.currentEvent` may not be the event that triggered them. Read `NSEvent.modifierFlags` and `NSEvent.pressedMouseButtons` (current state, not event state) instead. In a recognizer's action method, read `recognizer.modifierFlags` (macOS 26), the flags in effect for that gesture. A touch never appears in `pressedMouseButtons`.
+**`currentEvent` in action methods.** Control actions arrive through recognizers, so `NSApp.currentEvent` may not be the event that triggered them. Read `NSEvent.modifierFlags` and `NSEvent.pressedMouseButtons` (current state, not event state) instead. In a recognizer's action method, read `recognizer.modifierFlags`, the flags in effect for that gesture. A touch never appears in `pressedMouseButtons`.
 
 **Swipes.** AppKit doesn't translate touch into `trackSwipeEvent(options:dampenAmountThresholdMin:max:usingHandler:)` swipes — implement your own. For back/forward page swipes, check `NSEvent.isTouchSwipeNavigationEnabled` first; people can turn touch swipe navigation off.
 

@@ -5,7 +5,7 @@ description: On-device speech-to-text with SpeechAnalyzer — file and live tran
 
 # Speech-to-Text
 
-How to add on-device speech-to-text with Apple's `SpeechAnalyzer` (iOS 26 and later), the framework behind transcription in Notes and Voice Memos, from choosing a module to showing live results and stopping cleanly.
+How to add on-device speech-to-text with Apple's `SpeechAnalyzer`, the framework behind transcription in Notes and Voice Memos, from choosing a module to showing live results and stopping cleanly.
 
 ## When to Use
 

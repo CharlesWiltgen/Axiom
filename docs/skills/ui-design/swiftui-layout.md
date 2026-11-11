@@ -1,6 +1,6 @@
 ---
 name: swiftui-layout
-description: Use when layouts need to adapt to different screen sizes, iPad multitasking, or iOS 26 free-form windows — decision trees for ViewThatFits vs AnyLayout vs onGeometryChange
+description: Use when layouts need to adapt to different screen sizes, iPad multitasking, or iPad free-form windows — decision trees for ViewThatFits vs AnyLayout vs onGeometryChange
 ---
 
 # SwiftUI Adaptive Layout
@@ -9,7 +9,7 @@ Discipline-enforcing skill for building layouts that respond to available space 
 
 ## Overview
 
-Covers tool selection (ViewThatFits vs AnyLayout vs onGeometryChange), size class limitations on iPad, iOS 26 free-form windows, and common anti-patterns that break in multitasking.
+Covers tool selection (ViewThatFits vs AnyLayout vs onGeometryChange), size class limitations on iPad, iPad free-form windows, and common anti-patterns that break in multitasking.
 
 ## When to Use
 
@@ -18,7 +18,7 @@ Covers tool selection (ViewThatFits vs AnyLayout vs onGeometryChange), size clas
 - "My layout breaks in Split View / Stage Manager"
 - "Size classes aren't giving me what I need"
 - "Designer wants different layout for portrait vs landscape"
-- "Preparing app for iOS 26 window resizing"
+- "Preparing app for iPad window resizing"
 - "Should my iPhone app look like iPad in a wide window?" (iOS 27)
 - "What size classes does iPhone Duo report on its outer and inner displays?"
 - "My scroll position / selection / draft is lost when the window resizes"
@@ -48,7 +48,7 @@ Covers tool selection (ViewThatFits vs AnyLayout vs onGeometryChange), size clas
 - Injecting `.regular` to fake iPad on a wide iPhone window — a wide resizable iPhone window already reports `.regular`, and forcing it hides the tabs of a sidebar-adaptable tab view set to prefer a sidebar in narrow windows
 - Separate phone/tablet state trees — crossing the size-class boundary abandons scroll, selection, focus, and drafts; the skill maps each state type to the mechanism that survives adaptation
 
-## iOS 26 Changes
+## iPad Free-Form Windows
 
 - **Free-form window resizing** – Users can drag to resize windows anywhere
 - **`UIRequiresFullScreen` deprecated** – Apps must handle resizing

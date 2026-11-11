@@ -37,7 +37,7 @@ Questions you can ask your assistant that will draw from this reference:
 ### SQLite Versions
 - JSON1 functions → SQLite 3.9; `->`/`->>` operators → SQLite 3.38; JSONB → SQLite 3.45
 - Bundled SQLite by OS: OS 26 ships 3.51.0; OS 27 ships 3.54.0, so JSON1 and JSONB both work with no runtime checks
-- What the library layer still enforces: StructuredQueries gates a few JSONB members at 27, and GRDB `Database.jsonb*` compiles only against a vendored SQLite
+- What the library layer still enforces: StructuredQueries gates a few JSON/JSONB members at 27, and GRDB `Database.jsonb*` compiles only against a vendored SQLite
 - The system-vs-vendored SQLite caveat (SQLCipher, custom builds, and the `SuppressPlatformSQLiteAvailability` trait)
 
 ### JSON1 Functions and Operators

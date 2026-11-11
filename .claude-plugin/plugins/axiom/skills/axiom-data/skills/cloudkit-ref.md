@@ -369,6 +369,7 @@ Data-safety edges (from the SDK doc comments — absent from the web docs):
 | Imported asset's `fileURL` is `nil` | Read it back via the fetched record, not a local URL. |
 | Source asset gone from server | `CKError.unknownItem` (11) |
 | ID invalid or expired | `CKError.assetNotAvailable` (35) |
+| Reader OS floor: needs iOS 17 / macOS 14 / tvOS 17 / watchOS 10 / visionOS 1 to download | A writer on this path can mint an asset an older peer CANNOT fetch — a silent cross-version data-availability hazard in a shared or synced container. |
 | Producer needs network + a cloud-enabled library | Local-only library → `PHPhotosError.requestNotSupportedForAsset` (3306); honors cancellation → `CancellationError`. |
 
 **Availability trap**: `CKAsset(importing:)` is callable on watchOS 27, but its only input producer (`exportedAssetID(for:)`) is watchOS-**unavailable** — there is no supported way to obtain an `ExportedAssetID` on watchOS. The producer side (`exportedAssetID(for:)`, `PHAssetResource.dataSize`) is documented in axiom-media `photo-library-ref`.

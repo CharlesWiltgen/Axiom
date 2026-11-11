@@ -1579,12 +1579,12 @@ Apple groups the domains in three tiers. It documents the primary domains as mak
 | Tier | Domains | Availability |
 |---|---|---|
 | Primary — Apple Intelligence and Siri | Audio, Calendar, Clock, Maps, Messages, Notes, Phone, Reminders | `OS27` |
-| | Camera | — |
+| | Camera | iOS, macOS, visionOS |
 | | Mail, Photos, System (in-app search) | schemas added in `OS27` |
 | | Video (play, trailers, watch list) | iOS 27.3+, tvOS 27.3+, visionOS 27.3+; not macOS |
-| Single-purpose | Visual Intelligence (camera search results) | `macOS27`; not visionOS |
+| Single-purpose | Visual Intelligence (camera search results) | iOS; `macOS27`; not visionOS |
 | | Assistant (side-button launch of a voice app, Japan) | iOS 26.2+; not macOS/visionOS |
-| Shortcuts-specific | Books, Files, Journal, Presentation, Reader, Spreadsheet, Whiteboard, WordProcessor | — |
+| Shortcuts-specific | Books, Files, Journal, Presentation, Reader, Spreadsheet, Whiteboard, WordProcessor | iOS, macOS, visionOS |
 | | Browser | schemas added in `OS27` |
 
 No domain exists on watchOS; Video, from 27.3, is the only one on tvOS. Every schema's required members, parameters, return types, enum cases and deprecations, plus the schema build errors and their fixes: `skills/app-schemas-ref.md`. Moving a SiriKit Lists/Notes app to the Notes and Reminders domains: `skills/siri-notes-reminders.md`.

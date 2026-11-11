@@ -760,13 +760,7 @@ let isVisible = CGRect(origin: .zero, size: snapshot.image.size).contains(point)
 
 ---
 
-## Part 11: 27-Cycle Additions `OS27`
-
-11 new `MKPointOfInterestCategory` values (airportTerminal, scenicView, restArea, …).
-
----
-
-## Part 12: GeoToolbox and Geocoding
+## Part 11: GeoToolbox and Geocoding
 
 ### GeoToolbox Framework
 

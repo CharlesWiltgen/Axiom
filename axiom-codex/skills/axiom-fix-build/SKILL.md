@@ -176,7 +176,7 @@ xcode-select -s /Applications/Xcode.app
 xcodebuild -runFirstLaunch
 
 # 3. Import platform (if downloaded to custom location)
-xcodebuild -importPlatform "~/Downloads/iOS 26 Simulator Runtime.dmg"
+xcodebuild -importPlatform ~/"Downloads/iOS 26 Simulator Runtime.dmg"
 
 # Check for newer components between releases
 xcodebuild -runFirstLaunch -checkForNewerComponents

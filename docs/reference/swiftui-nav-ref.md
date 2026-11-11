@@ -88,11 +88,8 @@ Questions you can ask your assistant that will draw from this reference:
 - When a coordinator earns its keep, and when built-in navigation is enough
 - A simple `Router`, a `Coordinator` protocol, and unit-testing navigation
 
-### API Evolution
+### Deprecated APIs
 - `NavigationView` (soft-deprecated, with no compiler warning)
-- `NavigationStack` and `NavigationSplitView`
-- Tab and sidebar unification
-- Liquid Glass design
 
 ## Key Patterns
 

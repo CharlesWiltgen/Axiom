@@ -6,7 +6,7 @@ Scans database migration and schema code for safety violations and architectural
 
 - Detects 11 known anti-patterns (NOT NULL without DEFAULT, DROP TABLE/COLUMN, ALTER without idempotency outside the migrator, INSERT OR REPLACE on FK-referenced tables, missing `PRAGMA foreign_keys`, RENAME COLUMN drift, batch inserts outside transactions, CREATE without IF NOT EXISTS outside the migrator, FK addition without validation, unsafe GRDB merged migrations)
 - Identifies architectural gaps (missing upgrade path from oldest supported version, FKs declared but not enforced, batch operations outside transactions, RENAME without raw-SQL grep, missing WAL mode for multi-process access, no post-migration sanity check)
-- Correlates findings that compound into higher severity (FK constraints + PRAGMA off, INSERT OR REPLACE + ON DELETE CASCADE, ADD COLUMN NOT NULL + production user base)
+- Correlates findings that compound into higher severity (FK constraints + PRAGMA off, INSERT OR REPLACE + ON DELETE CASCADE, ADD COLUMN NOT NULL + production user base, merged migration + a `hasBeenSuperseded` guard that refuses to open before `migrate()`)
 - Produces a Schema Health Score (SAFE / FRAGILE / DANGEROUS)
 
 ## How to Use

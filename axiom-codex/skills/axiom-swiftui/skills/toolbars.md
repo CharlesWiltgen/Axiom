@@ -46,7 +46,7 @@ Use when:
 |---|---|---|
 | Toolbar items don't appear | `.toolbar` on a View not inside NavigationStack/SplitView | Move `.toolbar` to the navigation container's content, or wrap in `NavigationStack` |
 | Customization sheet has nothing to customize | Used `.toolbar { }` instead of `.toolbar(id:)` | Switch to `.toolbar(id:)` and give each `ToolbarItem` an `id:` |
-| "…requires that 'Spacer' conform to 'ToolbarContent'" compile error | `Spacer()` placed between separate `ToolbarItem`s | Use `ToolbarSpacer(.fixed)` or `ToolbarSpacer(.flexible)`, or put `Spacer()` inside a `ToolbarItemGroup` |
+| "…requires that 'Spacer' conform to 'ToolbarContent'" compile error | `Spacer()` placed between separate `ToolbarItem`s | Use `ToolbarSpacer(.fixed)` or `ToolbarSpacer(.flexible)` (iOS and macOS only); on visionOS, tvOS and watchOS put `Spacer()` inside a `ToolbarItemGroup` |
 | Two `.primaryAction` items render side by side in the trailing group | iOS HIG: one primary action per surface | Demote one to `.secondaryAction` or `.topBarTrailing` |
 | Toolbar items flicker when state changes | Conditional `if` inside `.toolbar` rebuilds the whole toolbar | Use `.disabled()` / `.opacity()` modifiers on stable items instead |
 | Bottom bar doesn't appear on iOS | `.bottomBar` requires `.toolbar(.visible, for: .bottomBar)` or items present | Verify visibility AND content; bottom bar hides when empty |
@@ -204,7 +204,7 @@ Use `ToolbarItemGroup` when 2+ items share placement AND should be treated as a 
 
 ---
 
-## Pattern 5: Visual Breaks with ToolbarSpacer
+## Pattern 5: Visual Breaks with ToolbarSpacer (iOS and macOS only)
 
 `ToolbarSpacer` creates visual gaps between separate `ToolbarItem`s and integrates with the customization system. Two variants: `.fixed` (consistent gap) and `.flexible` (expands).
 
@@ -225,6 +225,8 @@ Use `ToolbarItemGroup` when 2+ items share placement AND should be treated as a 
 ```
 
 **Why not regular Spacer** A `Spacer()` between separate `ToolbarItem`s doesn't compile: `Spacer` is a `View`, not `ToolbarContent`, and toolbar layout isn't an HStack. `ToolbarSpacer` is the toolbar-aware equivalent and is also customizable (users can add/remove instances).
+
+**visionOS, tvOS and watchOS fallback** `ToolbarSpacer` is unavailable there. Group items into `ToolbarItemGroup` and use regular `Spacer()` inside the group.
 
 ---
 
@@ -683,7 +685,7 @@ struct DetailView: View {
 
 **Why** Toolbar content is `ToolbarContent`, not a `View` stack. `Spacer()` is only valid inside a `ToolbarItem` or `ToolbarItemGroup`, whose content is a view.
 
-**Fix** Use `ToolbarSpacer(.flexible)`, or group both items in a `ToolbarItemGroup` (where Spacer works) or use placements to force separation.
+**Fix** On iOS and macOS use `ToolbarSpacer(.flexible)`. On visionOS, tvOS and watchOS group both items in a `ToolbarItemGroup` (where Spacer works) or use placements to force separation.
 
 ### ❌ Forgetting `.toolbar(id:)` for customization
 
@@ -709,7 +711,7 @@ Before merging toolbar code:
 - [ ] Sheet confirm/cancel use `.confirmationAction` / `.cancellationAction` (not topBar placements)
 - [ ] At most one `.primaryAction` per surface
 - [ ] No conditional `if` inside `.toolbar` — use stable items with conditional label/action
-- [ ] If using `Spacer()` between toolbar items, it's inside a `ToolbarItemGroup` (or replaced with `ToolbarSpacer`)
+- [ ] If using `Spacer()` between toolbar items, it's inside a `ToolbarItemGroup` (or replaced with `ToolbarSpacer` on iOS and macOS)
 - [ ] Customizable toolbars use `.toolbar(id:)` AND every `ToolbarItem` has an `id:`
 - [ ] Bottom bar items use `.bottomBar` placement (iOS, tvOS, watchOS — not on macOS)
 - [ ] Editor-style three-column layouts use `.toolbarRole(.editor)`
@@ -726,6 +728,7 @@ Before merging toolbar code:
 |---|---|
 | Toolbar items invisible | Not inside navigation container |
 | Customization sheet empty | Missing `.toolbar(id:)` on parent |
+| `ToolbarSpacer` not recognized | Building for visionOS, tvOS or watchOS — it is unavailable there; use `ToolbarItemGroup` + Spacer fallback |
 | Items flicker on state change | Conditional `if` inside `.toolbar` |
 | Bottom bar empty | No items OR `.toolbar(.hidden, for: .bottomBar)` somewhere upstream |
 | Toolbar background ignores material | Set on a child View; use `.toolbarBackground(_:for:)` |

@@ -4,8 +4,6 @@ Running a converted Core ML model in an app: asset handling, load/cache/pre-warm
 
 Scope: produce → `coreml-conversion.md`; shrink → `coreml-compression.md`; train/personalize → `coreml-training.md`; LLM-scale on the 27 runtime → `core-ai.md`; Apple's built-in LLM → `foundation-models.md`; signatures/availability → `coreml-ref.md`.
 
-Versions are iOS; same APIs on macOS/tvOS/watchOS/visionOS at the matching release unless noted. At a 26/27 deployment target every iOS ≤18 API here is unconditional — no `#available`.
-
 ## Red Flags
 
 - `MLModel` built at launch, in an `init`, or with `try!` on the main actor

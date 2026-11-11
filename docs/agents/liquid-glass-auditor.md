@@ -15,7 +15,7 @@ Unlike safety-oriented auditors, this agent surfaces **adoption opportunities**,
 - Detects 8 known adoption patterns: legacy `UIBlurEffect`/`NSVisualEffectView`/`.material` on floating surfaces; sheet toolbars that place Save/Cancel by position instead of `.confirmationAction`/`.cancellationAction`; custom floating views without glass; search (`.searchable` outside `NavigationSplitView`, or no `Tab(role: .search)`); nested glass-on-glass layering; prominent buttons that need a semantic tint; custom tappable glass without `.glassEffect(.regular.interactive())`; and custom bars pinned over scrolling content with `.overlay`, a `ZStack`, or `.safeAreaInset` instead of `safeAreaBar`
 - Flags an app-wide `UIDesignRequiresCompatibility` opt-out, which hides adoption from iOS 26 users and stops applying on iOS 27 once the app builds with the 27 SDK
 - Identifies adoption-completeness gaps (Clear variant chosen for media-overlay surfaces, accessibility contrast re-check after glass adoption, flattened nesting, `Tab(role: .search)` for tab apps, semantic placement of commit and dismiss actions, mixed `.material` + `.glassEffect()` reviewed for consistency, interactive glass on tappable surfaces, glass-adoption rubric for consistency)
-- Correlates findings that compound priority (legacy `.material` = ship-ready migration, glass over media + Regular variant = color distortion, glass adoption + no accessibility re-check = potential WCAG regression, nested glass = visual mud, compatibility opt-out + any opportunity = unreviewed design change on the first 27-SDK build)
+- Correlates findings that compound priority (glass over media + Regular variant = color distortion, glass adoption + no accessibility re-check = potential WCAG regression, nested glass = visual mud, compatibility opt-out + any opportunity = unreviewed design change on the first 27-SDK build)
 - Produces a Liquid Glass Adoption Health Score (ADOPTED / PARTIAL / NOT ADOPTED — adoption progress, not danger)
 
 ## How to Use
@@ -41,5 +41,4 @@ Unlike safety-oriented auditors, this agent surfaces **adoption opportunities**,
 - **swiftui-performance-analyzer** agent – overlaps on nested-glass frame-time impact on older devices
 - **modernization-helper** agent – overlaps on adjacent modernization (`ObservableObject` → `Observable`, `@StateObject` → `@State`)
 - **axiom-build** skills – overlaps on deployment-target and availability gating
-- **axiom-shipping** skills – overlaps on submission requirements when raising deployment target
 - **health-check** agent – includes liquid-glass-auditor in project-wide scans

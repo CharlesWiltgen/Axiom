@@ -32,7 +32,7 @@ Questions you can ask your assistant that will draw from this reference:
 
 ## What's Covered
 
-### Writing and export engine (baseline)
+### Writing and export engine (available before iOS 27)
 
 These APIs predate iOS 27. They replace the calls iOS 27 deprecates in Swift, and they work on an iOS 26 deployment target, so migrating to them needs no availability check.
 

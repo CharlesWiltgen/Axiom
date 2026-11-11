@@ -116,7 +116,7 @@ NavigationSplitView {
 ```
 
 - `searchToolbarBehavior(.minimize)` — Compact search that expands on tap
-- `Tab(role: .search)` — Dedicated search tab; search field replaces tab bar. See swiftui-nav-ref Section 5.7
+- Search tab (`Tab(role: .search)`) — see swiftui-nav-ref Section 5.7
 
 #### Known Issue: `.onGeometryChange` breaks `Tab(role: .search)` morph on first activation
 

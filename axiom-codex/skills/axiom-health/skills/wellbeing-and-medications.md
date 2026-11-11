@@ -110,8 +110,6 @@ struct MoodView: View {
 
 ## Medications API
 
-**Platforms**: not tvOS
-
 Three types form the model:
 
 | Type | Role | Sample? |

@@ -207,7 +207,7 @@ Conform with the **async** variants. A `@MainActor` type conforming via the `com
 
 ## Local multi-player coordination
 
-`AVPlaybackCoordinationMedium` (26.0) synchronizes several **local** players in one process — multiview, camera angles, commentary tracks.
+`AVPlaybackCoordinationMedium` synchronizes several **local** players in one process — multiview, camera angles, commentary tracks.
 
 It is **not** a general transport, and two constraints matter:
 

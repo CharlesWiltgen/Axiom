@@ -1,6 +1,6 @@
 ---
 name: sf-symbols-ref
-description: Complete SF Symbols API reference — rendering modes, symbol effects, configuration options, UIKit equivalents, custom symbols, and platform availability matrix
+description: Complete SF Symbols API reference — rendering modes, symbol effects, configuration options, UIKit equivalents, custom symbols, and effect categories
 ---
 
 # SF Symbols Reference
@@ -36,10 +36,10 @@ Questions you can ask your assistant that will draw from this reference:
 - **Symbol display** – SwiftUI, UIKit, and AppKit configuration APIs (weight, scale, variable value)
 - **Rendering modes** – monochrome, hierarchical, palette, and multicolor, with SwiftUI and UIKit signatures
 - **Symbol effects** – Bounce, Pulse, Variable Color, Scale, Wiggle, Rotate, Breathe, Appear, Disappear, and Replace, with `SymbolEffectOptions` and the effect protocols
-- **Draw and gradients (iOS 26)** – Draw On, Draw Off, Variable Draw (`symbolVariableValueMode(.draw)`), gradient rendering (`SymbolColorRenderingMode`)
+- **Draw and gradients** – Draw On, Draw Off, Variable Draw (`symbolVariableValueMode(.draw)`), gradient rendering (`SymbolColorRenderingMode`)
 - **UIKit reference** – `addSymbolEffect()`, `removeSymbolEffect()`, `setSymbolImage()`, completion handlers, `UIBarButtonItem` effects
 - **Custom symbols** – template structure, Draw annotation, weight interpolation, importing to Xcode
-- **Platform availability matrix** – when each rendering mode and effect arrived on iOS, macOS, watchOS, tvOS, and visionOS
+- **Effect categories** – which category each effect belongs to (discrete, indefinite, transition, content transition) and how each is triggered
 - **The `sfsymbols` CLI** – `search` and `export`; where the binary lives (inside the SF Symbols app, not in Xcode and not on your `PATH`); per-symbol, per-rendering-mode availability via `--json`; `--min-platform` deployment-target filtering; and why a zero-result search still exits 0
 - **Accessibility** – labels, Reduce Motion, Bold Text, Dynamic Type
 - **Common patterns** – notification badge, Wi-Fi strength, animated play/pause toggle, download progress, multi-state symbol with Draw

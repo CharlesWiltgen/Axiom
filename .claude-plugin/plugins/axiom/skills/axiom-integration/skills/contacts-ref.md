@@ -606,10 +606,10 @@ Error `userInfo` provides: `affectedRecords`, `affectedRecordIdentifiers`, `keyP
 | CNContactPickerViewController | ✓ | Catalyst only | — | ✓ |
 | CNContactViewController | ✓ | Catalyst only | — | ✓ |
 | ContactAccessButton | ✓ | — | — | — |
-| contactAccessPicker | 18.0+ | — | — | — |
-| ContactProvider | 18.0+ | — | — | — |
-| CNChangeHistoryFetchRequest | 13.0+ | 10.15+ | 6.0+ | 1.0+ |
-| CNSaveRequest | 9.0+ | 10.11+ | — | 1.0+ |
+| contactAccessPicker | ✓ | — | — | — |
+| ContactProvider | ✓ | — | — | — |
+| CNChangeHistoryFetchRequest | ✓ | ✓ | ✓ | ✓ |
+| CNSaveRequest | ✓ | ✓ | — | ✓ |
 
 ---
 

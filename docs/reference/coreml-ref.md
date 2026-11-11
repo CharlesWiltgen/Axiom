@@ -15,7 +15,7 @@ Use this reference when you need:
 - Which prediction overload to call, and which Core ML types are Sendable under Swift 6
 - `MLState` and `MLTensor` operations
 - `MLComputePlan` for per-operation device placement
-- Which deployment target an API or `coremltools` feature requires
+- Which `ct.target` a `coremltools` feature requires
 - The right `coremltools` function or config class for a conversion or compression step
 
 ## Example Prompts
@@ -59,7 +59,7 @@ Creating tensors, shape and scalar type, math (`softmax(alongAxis:)`, `squareRoo
 `MLComputePlan`, `MLModelStructure`, `deviceUsage(for:)`, `estimatedCost(of:)`, the Xcode Core ML performance report, the Core ML instrument
 
 ### Deployment Targets and Conversion Passes
-The per-OS matrix of Core ML APIs and `coremltools` features, and conversion pass pipelines
+What each `ct.target` conversion target unlocks in `coremltools`, and conversion pass pipelines
 
 ## Documentation Scope
 

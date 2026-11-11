@@ -602,6 +602,7 @@ Customize: preset's `transcriptionOptions` / `reportingOptions` / `attributeOpti
 
 ## SFSpeechRecognizer — the Gaps
 
+- **Authorization**: `requestAuthorization` (`NSSpeechRecognitionUsageDescription` required; missing key crashes the app). Check `supportsOnDeviceRecognition`, then set `requiresOnDeviceRecognition` — honored only when supported.
 - **Server-only locales**: `DictationTranscriber` excludes locales `SFSpeechRecognizer` supports only over the network. Server recognition: tasks >1 minute stopped; rate-limited per device and per app.
 - Unavailable on tvOS (there `SpeechTranscriber` is the only option); absent on watchOS.
 

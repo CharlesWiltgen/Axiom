@@ -6,7 +6,7 @@
 **Purpose**: Guide robust, testable in-app purchase implementation
 **StoreKit Version**: StoreKit 2
 **iOS Version**: 26.4+ for commitment billing plans
-**Xcode**: Xcode 13+ (Xcode 16+ recommended)
+**Xcode**: Xcode 26+
 **Context**: WWDC 2025-241, 2025-249, 2023-10013, 2021-10114, 2026-210, 2026-378
 
 ## When to Use This Skill

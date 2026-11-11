@@ -5,7 +5,7 @@ description: Apple platform typography reference with San Francisco fonts, text 
 
 # Typography Reference
 
-Reference for typography on Apple platforms through iOS 26. It covers the San Francisco font system, text styles, Dynamic Type, tracking and leading, and international text.
+Reference for typography on Apple platforms. It covers the San Francisco font system, text styles, Dynamic Type, tracking and leading, and international text.
 
 ## When to Use This Reference
 

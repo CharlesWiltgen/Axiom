@@ -58,7 +58,7 @@ struct GroupActivityMetadata: Equatable, Sendable {
     var previewImage: CGImage?
     var fallbackURL: URL?
     var supportsContinuationOnTV: Bool
-    var preferredBroadcastOptions: BroadcastOptions          // no availability floor
+    var preferredBroadcastOptions: BroadcastOptions
     var sceneAssociationBehavior: SceneAssociationBehavior
     var lifetimePolicy: LifetimePolicy
 }

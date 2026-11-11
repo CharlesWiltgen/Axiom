@@ -47,7 +47,7 @@ Vision provides computer vision algorithms for still images and video. This refe
 ### Body Pose Detection
 
 - **VNDetectHumanBodyPoseRequest**
-  - 18 body landmarks (2D)
+  - 19 body landmarks (2D)
   - Normalized coordinates
 
 - **VNDetectHumanBodyPose3DRequest**
@@ -64,7 +64,7 @@ Vision provides computer vision algorithms for still images and video. This refe
 
 ### Visual Intelligence
 
-- **Visual Intelligence system integration** (iPadOS and macOS from the 27 releases)
+- **Visual Intelligence system integration** (iPhone; iPad and Mac from the 27 releases)
   - System-level visual analysis integration
   - System store integrations: events, contacts, and medical-device readings captured by Visual Intelligence reach your app via EventKit, Contacts, and HealthKit
 
@@ -172,7 +172,7 @@ let output = filter.outputImage
 | API | Landmarks | Coordinates |
 |-----|-----------|-------------|
 | `VNDetectHumanHandPoseRequest` | 21 per hand | 2D normalized |
-| `VNDetectHumanBodyPoseRequest` | 18 body joints | 2D normalized |
+| `VNDetectHumanBodyPoseRequest` | 19 body joints | 2D normalized |
 | `VNDetectHumanBodyPose3DRequest` | 17 body joints | 3D meters |
 
 ### Observation Types

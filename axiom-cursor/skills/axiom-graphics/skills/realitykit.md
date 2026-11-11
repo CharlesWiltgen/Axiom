@@ -2,7 +2,7 @@
 # RealityKit Development Guide
 
 **Purpose**: Build 3D content, AR experiences, and spatial computing apps using RealityKit's Entity-Component-System architecture
-**Xcode**: Xcode 15+
+**Xcode**: Xcode 26+
 
 ## When to Use This Skill
 

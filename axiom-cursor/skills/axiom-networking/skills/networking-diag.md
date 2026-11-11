@@ -900,7 +900,7 @@ Updates: I'll notify you every 30 minutes.
 
 **Time cost** 5-15 minutes
 
-ATS enforces HTTPS for all connections by default (iOS 9+). ATS failures are silent — connections fail with generic errors, no ATS-specific message in console.
+ATS enforces HTTPS for all connections by default. ATS failures are silent — connections fail with generic errors, no ATS-specific message in console.
 
 ### Pattern 6a: HTTP Blocked by ATS
 

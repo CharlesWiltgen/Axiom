@@ -186,26 +186,26 @@ SwiftData migration problem suspected?
 ├─ Error: "incompatible model" or crash on launch?
 │  └─ YES → Schema version mismatch
 │     ├─ Latest schema not in plan? → Pattern 2a (add to schemas array)
-│     ├─ Migration stage missing? → Pattern 2b (add stage)
-│     └─ Container using wrong schema? → Pattern 2c (verify version)
+│     ├─ Migration stage missing? → Pattern 2a (add stage to `stages`)
+│     └─ Container using wrong schema? → Debugging Checklist (verify container's latest schema)
 │
 ├─ Migration runs but data missing?
 │  └─ YES → Data loss during migration
 │     ├─ Used didMigrate to access old models? → Pattern 3a (use willMigrate)
-│     ├─ Forgot to save in willMigrate? → Pattern 3b (add context.save())
-│     └─ Custom migration logic wrong? → Pattern 3c (debug transformation)
+│     ├─ Forgot to save in willMigrate? → Pattern 3a (add context.save() in willMigrate)
+│     └─ Custom migration logic wrong? → Pattern 3a (transform in willMigrate)
 │
 ├─ Works in simulator but crashes on device?
 │  └─ YES → Untested migration path
 │     ├─ Never tested on real device? → Pattern 4a (real device testing)
-│     ├─ Never tested upgrade path? → Pattern 4b (test v1 → v2 upgrade)
-│     └─ Production data differs from test? → Pattern 4c (test with prod data)
+│     ├─ Never tested upgrade path? → Pattern 4a (test v1 → v2 upgrade over existing install)
+│     └─ Production data differs from test? → Pattern 4a (test with realistic data)
 │
 └─ Relationships nil after migration?
    └─ YES → Relationship integrity broken
       ├─ Forgot to prefetch relationships? → Pattern 5a (add prefetching)
-      ├─ Inverse relationship wrong? → Pattern 5b (fix inverse)
-      └─ Delete rule caused cascade? → Pattern 5c (check delete rules)
+      ├─ Inverse relationship wrong? → Pattern 1a (fix inverse)
+      └─ Delete rule caused cascade? → Verifying Migration Completed Successfully (orphan check for delete rules)
 ```
 
 ---

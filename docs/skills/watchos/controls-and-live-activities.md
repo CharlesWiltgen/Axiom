@@ -5,7 +5,7 @@ description: Use when building watch controls for Control Center, Smart Stack, o
 
 # Controls and Live Activities on Apple Watch
 
-Controls (buttons and toggles) and Live Activities on watchOS 26: where they appear, how to wire them, and how the watch relays an action to the iPhone when needed.
+Controls (buttons and toggles) and Live Activities on watchOS: where they appear, how to wire them, and how the watch relays an action to the iPhone when needed.
 
 ## When to Use
 
@@ -36,7 +36,7 @@ Questions you can ask your assistant that will draw from this skill:
 
 ### Control Anatomy
 - `ControlWidget`, plus `StaticControlConfiguration` or `AppIntentControlConfiguration`, plus an `AppIntent` or `SetValueIntent`
-- Worked examples for a static toggle (with a system-managed `value`), a fire-and-forget button, and a watchOS 26 configurable control with `.promptsForUserConfiguration()`
+- Worked examples for a static toggle (with a system-managed `value`), a fire-and-forget button, and a configurable control with `.promptsForUserConfiguration()`
 - `WidgetBundle` order as gallery order, and why every control belongs in the one `@main` bundle
 - Keeping control state in an App Group and calling `ControlCenter.shared.reloadControls(ofKind:)`, because the control runs in the widget extension's process, not the app's
 - Intent files that need both the app and the extension in their target membership

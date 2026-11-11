@@ -92,7 +92,7 @@ Use these instead of rolling your own subscription billing. Without `PKRecurring
 WWDC23 introduced two complementary surfaces for Apple Pay Later:
 
 - **Pre-checkout merchandising** via `PKPayLaterView` (UIKit) / `PayLaterView` (SwiftUI). Place on product / cart pages to indicate "Pay Later available" *before* the customer initiates checkout. Gate display with the free `PKPayLaterValidateAmount(_:currencyCode:completion:)` function from PassKit's `PKPayLaterValidator.h` (iOS-only); the completion block receives a `BOOL eligible`.
-- **Per-request gating** via `applePayLaterAvailability` (current and supported on iOS, macOS and watchOS — not deprecated in the iOS 26.5 SDK). When you set it, `.unavailable` requires an associated `Reason`:
+- **Per-request gating** via `applePayLaterAvailability` (current and supported on iOS, macOS, watchOS and visionOS — not deprecated in the iOS 26.5 SDK). When you set it, `.unavailable` requires an associated `Reason`:
 
 ```swift
 request.applePayLaterAvailability = .unavailable(.itemIneligible)

@@ -25,7 +25,7 @@ For the full type/property surface, see `skills/pencilkit-paperkit-ref.md`. For 
 | API | Requirement |
 |-----|-------------|
 | `PKCanvasView`, `PKToolPicker` | iOS, iPadOS, Mac Catalyst, visionOS — **no native macOS** |
-| Double-tap (`pencilInteraction(_:didReceiveTap:)`, `.onPencilDoubleTap`) | Apple Pencil 2nd gen |
+| Double-tap (`pencilInteraction(_:didReceiveTap:)`, `.onPencilDoubleTap`) | Apple Pencil 2nd gen or Pro |
 | Squeeze + hover pose (`didReceiveSqueeze:`, `.onPencilSqueeze`), `UITouch.rollAngle` | Apple Pencil Pro |
 | PaperKit (`PaperMarkupViewController`, `PaperMarkup`, `MarkupEditViewController`, `MarkupToolbarViewController`, `FeatureSet`) | iOS, iPadOS, Mac Catalyst, visionOS, and native macOS |
 

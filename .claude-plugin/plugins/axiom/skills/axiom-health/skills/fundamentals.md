@@ -51,7 +51,7 @@ final class HealthStore {
 
 `HKHealthStore` conforms to `Sendable`, so reuse across actors is safe.
 
-**Gate on device availability first.** HealthKit compiles on all Apple platforms but is read/write-capable only on iOS, iPadOS, watchOS, and visionOS. Check `isHealthDataAvailable()` before touching the store:
+**Gate on device availability first.** HealthKit compiles on every platform except tvOS, and is read/write-capable only on iOS, iPadOS, watchOS, and visionOS. Check `isHealthDataAvailable()` before touching the store:
 
 ```swift
 guard HKHealthStore.isHealthDataAvailable() else {

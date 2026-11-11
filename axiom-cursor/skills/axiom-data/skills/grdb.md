@@ -164,6 +164,7 @@ try dbQueue.write { db in
 
 `upsert` writes a row that may or may not already exist, in a single statement. It is the right primitive for sync, import, and cache-fill code — no fetch-then-branch race window, and none of the data loss `INSERT OR REPLACE` causes.
 
+**Requires SQLite 3.35+**
 
 ```swift
 // On conflict, overwrite every column with the inserted values
@@ -481,7 +482,7 @@ try migrator.migrate(dbQueue)
 
 **For migration safety patterns** See the `skills/database-migration.md` skill.
 
-**Merging old migrations** (`registerMigration(_:merging:)`) needs GRDB 7.9+, and some of its naming forms silently skip schema steps. Read "Merging Old Migrations" in `skills/database-migration.md` before writing one.
+**Merging old migrations** (`registerMigration(_:merging:)`) is API from GRDB 7.8 (require 7.9), and some of its naming forms silently skip schema steps. Read "Merging Old Migrations" in `skills/database-migration.md` before writing one.
 
 ### Migration with Data Transform
 

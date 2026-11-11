@@ -10,7 +10,7 @@ Background execution is a privilege, not a right. iOS actively limits background
 
 ## Key Features
 
-- **7 Common Patterns** – BGAppRefreshTask, BGProcessingTask, BGContinuedProcessingTask (iOS 26), Background URLSession, beginBackgroundTask, Silent Push, SwiftUI backgroundTask modifier
+- **7 Common Patterns** – BGAppRefreshTask, BGProcessingTask, BGContinuedProcessingTask, Background URLSession, beginBackgroundTask, Silent Push, SwiftUI backgroundTask modifier
 - **Debugging Decision Trees** – "Task never runs", "Task terminates early", "Works in dev not prod"
 - **The 7 Scheduling Factors** – Why iOS may not run your task, and which factors gate which background mode
 - **Swift 6 Cancellation Integration** – withTaskCancellationHandler for expiration
@@ -24,6 +24,16 @@ Background execution is a privilege, not a right. iOS actively limits background
 - Testing background execution in simulator
 - Integrating Swift Concurrency with task expiration
 - Understanding why background work stops when users haven't opened the app for a while
+
+## Example Prompts
+
+- "My background task never runs. I register it, schedule it, but nothing happens."
+- "How do I test background tasks? They don't seem to trigger in the simulator."
+- "My task gets terminated before it completes. How do I extend the time?"
+- "Should I use BGAppRefreshTask or BGProcessingTask?"
+- "How do I integrate Swift 6 concurrency with background task expiration?"
+- "My background task works in development but not in production."
+- "Background sync stops after users haven't opened the app for a week or two."
 
 ## Task Types
 
@@ -63,13 +73,9 @@ subsystem:com.apple.backgroundtasks
 
 ## Related Skills
 
-- **background-processing-diag** – Symptom-based troubleshooting
-- **background-processing-ref** – Complete API reference
-- **energy** – Battery optimization patterns
-
-## Requirements
-
-- Xcode 15+
+- [Background Processing Diagnostics](/diagnostic/background-processing-diag) – Symptom-based troubleshooting
+- [Background Processing Reference](/reference/background-processing-ref) – Complete API reference
+- [Energy](/skills/debugging/energy) – Battery optimization patterns
 
 ## Resources
 

@@ -97,7 +97,7 @@ Based on answers, recommend 3-5 skills using this matrix:
 **Platform features**:
 - liquid-glass (material design system)
 - foundation-models (on-device AI)
-- axiom-swiftui (iOS 26 reference — complete iOS 26 guide)
+- axiom-swiftui (SwiftUI feature reference)
 
 **Navigation patterns**:
 - axiom-swiftui (navigation reference — Tab/Sidebar, deep linking)
@@ -188,7 +188,7 @@ Include this reference section in every response for browsing:
 - **liquid-glass-ref** — Complete app-wide adoption guide (icons, controls, navigation, windows)
 
 **Layout & Navigation**
-- **axiom-swiftui** (layout reference) — ViewThatFits vs AnyLayout vs onGeometryChange, decision trees, iOS 26 free-form windows
+- **axiom-swiftui** (layout reference) — ViewThatFits vs AnyLayout vs onGeometryChange, decision trees, free-form windows
 - **axiom-swiftui** (navigation reference) — NavigationStack vs NavigationSplitView, deep links, coordinator patterns, Tab/Sidebar
 - **axiom-swiftui** (navigation diagnostics) — Navigation not responding, unexpected pops, deep link failures, state loss
 
@@ -198,7 +198,7 @@ Include this reference section in every response for browsing:
 ### Persistence
 
 **Frameworks**
-- **swiftdata** — @Model, @Query, @Relationship, CloudKit, iOS 26 features, Swift 6 concurrency
+- **swiftdata** — @Model, @Query, @Relationship, CloudKit, Swift 6 concurrency
 - **sqlitedata** — Point-Free SQLiteData, @Table, FTS5, CTEs, JSON aggregation, CloudKit sync
 - **grdb** — Raw SQL, complex joins, ValueObservation, DatabaseMigrator, performance
 - **database-migration** — Safe schema evolution for SQLite/GRDB, additive migrations, prevents data loss
@@ -223,8 +223,8 @@ Include this reference section in every response for browsing:
 
 ### Integrations
 - **app-intents-ref** — Siri, Apple Intelligence, Shortcuts, Spotlight
-- **axiom-swiftui** (iOS 26 reference) — iOS 26 SwiftUI features, @Animatable, 3D layout, WebView, AttributedString
-- **avfoundation-ref** — Audio APIs, bit-perfect DAC, iOS 26 spatial audio, ASAF/APAC
+- **axiom-swiftui** (feature reference) — SwiftUI features, @Animatable, 3D layout, WebView, AttributedString
+- **avfoundation-ref** — Audio APIs, bit-perfect DAC, spatial audio, ASAF/APAC
 
 ### Diagnostics (Systematic Troubleshooting)
 - **accessibility-diag** — VoiceOver, Dynamic Type, color contrast, WCAG compliance, App Store defense

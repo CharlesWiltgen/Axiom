@@ -25,7 +25,7 @@ NOT for ordinary push — that's `skills/push-notifications.md`. Apple grants th
 
 `matchMissionCriticalService` (MCX cellular slice) is `iOS27`. `reportPushToTalkMessage(userInfo:)` (the PushToTalk framework hand-off) is not on Mac Catalyst.
 
-No macOS, watchOS, or tvOS — the whole API is `API_UNAVAILABLE(macos, watchos, tvos)`. The base API carries to visionOS, but Ethernet and MCX matching are unavailable there. Apple's Local Push Connectivity overview article still describes the feature as Wi-Fi-only — the prose lags the SDK; the headers above are authoritative.
+No macOS, watchOS, or tvOS — the whole API is `API_UNAVAILABLE(macos, watchos, tvos)`. The base API carries to visionOS, but Ethernet and MCX matching are unavailable there. Apple's Local Push Connectivity overview article still describes the feature as Wi-Fi-only — the prose lags the SDK; the SDK headers are authoritative — they also declare `matchPrivateLTENetworks`, `matchEthernet` and `matchMissionCriticalService`.
 
 ## Entitlements
 

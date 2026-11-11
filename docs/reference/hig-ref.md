@@ -57,7 +57,7 @@ Questions you can ask your assistant that will draw from this reference:
 - Custom fonts and leading
 
 ### Shapes & Geometry
-- The three shape types (fixed, capsule, concentric) in iOS 26
+- The three shape types (fixed, capsule, concentric)
 - Concentricity principle for nested containers
 - Platform-specific corner radius guidance
 - Optical centering
@@ -171,7 +171,7 @@ This page documents the `hig-ref` skill (in the `axiom-design` suite), the HIG d
 ## Related
 
 - [hig](/skills/ui-design/hig) – Quick decision trees and checklists built on this reference
-- [liquid-glass](/skills/ui-design/liquid-glass) – Implementing the iOS 26 Liquid Glass material
+- [liquid-glass](/skills/ui-design/liquid-glass) – Implementing the Liquid Glass material
 - [liquid-glass-ref](/reference/liquid-glass-ref) – App-wide Liquid Glass adoption, including sheets and popovers
 - [accessibility-auditor](/agents/accessibility-auditor) – Scans your code for the accessibility issues this reference describes
 

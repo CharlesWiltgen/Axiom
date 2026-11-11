@@ -15,7 +15,7 @@ Use this skill when you're:
 - Adding full-color or gradient backgrounds that flow through navigation bars and toolbars
 - Designing screens for Always On without exposing sensitive data
 - Reviewing a screen for glanceability and vertical scrolling
-- Auditing a watchOS app for consistency with the watchOS 26 Liquid Glass materials
+- Auditing a watchOS app for consistency with the Liquid Glass materials
 
 **Core principle:** Glanceable first, vertical by default, and the fewest taps to the destination. Design for two seconds of attention; anything that needs a third tap probably belongs on the iPhone.
 
@@ -48,7 +48,7 @@ Questions you can ask your assistant that will draw from this skill:
 ### Materials and Liquid Glass
 - Letting system materials supply vibrancy and blur instead of hand-rolled effects
 - The four-step text hierarchy (`.primary` through `.quaternary`) and `.buttonStyle(.borderedProminent)` for prominent buttons
-- What watchOS 26's refreshed toolbar and control styles change by default, and which custom styles need an audit
+- What the refreshed toolbar and control styles change by default, and which custom styles need an audit
 
 ### Always On
 - How the display behaves when your app is frontmost, inactive, running a background session, or suspended
@@ -58,7 +58,7 @@ Questions you can ask your assistant that will draw from this skill:
 - Previewing both appearances in Xcode, and why opting out with `WKSupportsAlwaysOnDisplay` is rare and usually wrong
 
 ### Common Mistakes
-- A table of mistakes and fixes, from more than five vertical-page tabs to custom button styles that assume the watchOS 9 material
+- A table of mistakes and fixes, from more than five vertical-page tabs to custom button styles that assume pre-Liquid Glass materials
 
 ## Key Pattern
 

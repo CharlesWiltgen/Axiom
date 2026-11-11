@@ -185,7 +185,7 @@ With no companion nearby it behaves exactly like `.deviceOwnerAuthenticationWith
 
 #### Drag and drop crosses devices
 
-Standard drag interactions (`UIDragInteraction`/`UIDropInteraction`, SwiftUI `Transferable`) participate in iPhone↔Mac drag and drop automatically. No Mirroring-specific API exists — apps that already implement standard drag and drop get the cross-device behavior for free. See axiom-swift (skills/transferable-ref.md).
+Standard drag interactions (`UIDragInteraction`/`UIDropInteraction`, SwiftUI `Transferable`) participate in iPhone↔Mac drag and drop automatically (the Mac needs macOS 15.1 or later). No Mirroring-specific API exists — apps that already implement standard drag and drop get the cross-device behavior for free. See axiom-swift (skills/transferable-ref.md).
 
 #### Test it for real
 
