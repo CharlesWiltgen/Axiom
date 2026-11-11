@@ -14,16 +14,17 @@ function pluginWithSuite(name: string, body: string): string {
   return plugin;
 }
 
-test("runHookSuites reports a suite that exceeds its time limit as timed out", () => {
+test("runHookSuites reports a suite that exceeds its time limit as timed out, keeping what it printed", () => {
   // execSync never sets `killed`; a timeout surfaces as code ETIMEDOUT, and was
   // reported as an ordinary FAILED with partial output.
   const plugin = pluginWithSuite(
     "slow_test.py",
-    "import time, unittest\n\nclass T(unittest.TestCase):\n    def test_slow(self):\n        time.sleep(3)\n",
+    "import sys, time, unittest\n\nclass T(unittest.TestCase):\n    def test_slow(self):\n        print('BEFORE-HANG', file=sys.stderr, flush=True)\n        time.sleep(3)\n",
   );
   try {
-    const { failures } = runHookSuites(plugin, 300);
-    assert.deepEqual(failures.map((f) => f.message), ["slow_test.py timed out after 0.3s"]);
+    const { failures } = runHookSuites(plugin, 1500);
+    assert.equal(failures.length, 1);
+    assert.match(failures[0].message, /^slow_test\.py timed out after 1\.5s\n[\s\S]*BEFORE-HANG/);
   } finally {
     fs.rmSync(plugin, { recursive: true, force: true });
   }

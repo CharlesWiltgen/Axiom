@@ -507,7 +507,10 @@ const membersOfSchema = (s: Schema): Member[] => ("parameters" in s ? s.paramete
 const namedTypes = (s: Schema) =>
   [...membersOfSchema(s).filter((m) => !m.alsoAccepts).map((m) => m.type), ("returns" in s && s.returns) || ""];
 
-/** Axiom's content floor: a version at or below it is baseline and is not written out. */
+/**
+ * Axiom's content floor: a version at or below it is baseline and is not written out.
+ * Policy: .claude/rules/os-version-notation.md, "Content floor". Change both together.
+ */
 export const CONTENT_FLOOR = "26";
 
 /** An availability tag cut to the platforms schemas exist on. */
@@ -517,19 +520,19 @@ function onSchemaPlatforms(tag: string): string {
   return normalizeAvailability([`${introduced.join(", ")}, *`, ...versions.filter(([, v]) => v === "unavailable").map(([p]) => `${p}, unavailable`)]);
 }
 
-/** `tag` with every version older than the content floor raised to it. */
+/** `tag` with every version at or below the content floor written as the floor, so equal availability has one form. */
 export function atContentFloor(tag: string, floor = CONTENT_FLOOR): string {
   const versions = [...platformVersions(tag)];
-  if (!versions.some(([, v]) => v !== "unavailable" && newerVersion(floor, v))) return tag;
-  const raised = versions.map(([p, v]): [string, string] =>
-    v !== "unavailable" && newerVersion(floor, v) ? [p, floor] : [p, v]);
+  const atOrBelow = (v: string) => v !== "unavailable" && !newerVersion(v, floor);
+  if (!versions.some(([, v]) => atOrBelow(v))) return tag;
+  const raised = versions.map(([p, v]): [string, string] => (atOrBelow(v) ? [p, floor] : [p, v]));
   const introduced = raised.filter(([, v]) => v !== "unavailable").map(([p, v]) => `${p} ${v}`);
   return normalizeAvailability([`${introduced.join(", ")}, *`, ...raised.filter(([, v]) => v === "unavailable").map(([p]) => `${p}, unavailable`)]);
 }
 
 /** A tag as the reference prints it: platforms at the floor lose their version (`iOS 26+` → `iOS`). */
 export function floorText(tag: string, floor = CONTENT_FLOOR): string {
-  return tag.replace(new RegExp(`\\b(\\w+) ${floor.replace(".", "\\.")}\\+`, "g"), "$1");
+  return tag.replace(new RegExp(`\\b(\\w+) ${floor.replace(/\./g, "\\.")}\\+`, "g"), "$1");
 }
 
 export function renderSchemaReference(census: Census, floor = CONTENT_FLOOR): string {
@@ -622,7 +625,7 @@ export function renderSchemaReference(census: Census, floor = CONTENT_FLOOR): st
     for (const [k, list] of substituted) {
       const [type, substitute, from] = k.split("\0");
       const named = list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`;
-      out.push(`${named} also build${list.length === 1 ? "s" : ""} as \`${substitute}\` (measured at an ${from} deployment target), the type to declare where \`${type}\` (${floorText(onSchemaPlatforms(census.types![type]), floor)}) is unavailable.`, "");
+      out.push(`${named} also build${list.length === 1 ? "s" : ""} as \`${substitute}\` (measured at an ${from} deployment target), the type to declare where \`${type}\` (${floorText(atContentFloor(onSchemaPlatforms(census.types![type]), floor), floor)}) is unavailable.`, "");
     }
     const warned = domain.intents.filter((i) => i.warnings?.length);
     if (warned.length > 0) {

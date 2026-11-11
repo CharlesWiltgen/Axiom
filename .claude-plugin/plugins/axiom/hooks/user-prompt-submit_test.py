@@ -1160,6 +1160,22 @@ class TestNegativeRouting(unittest.TestCase):
             self.assertEqual(set(), routed_skills(prompt), prompt)
         self.assertNotIn("axiom-data", routed_skills(
             "We're merging the Metal migration branch tonight"))
+        for prompt in (
+            "How do I squash my Supabase migrations?",
+            "Can I consolidate our Drizzle migrations into one?",
+            "merge EF migrations into one",
+            "Ecto migrations keep failing on deploy",
+        ):
+            self.assertNotIn("axiom-data", routed_skills(prompt), prompt)
+        self.assertNotIn("axiom-data", routed_skills(
+            "emerging best practices for zero-downtime migrations"))
+
+    def test_server_stack_tokens_do_not_swallow_apple_prompts(self):
+        """The non-iOS gate must not fire on Apple vocabulary that contains a stack name."""
+        self.assertIn("axiom-graphics", routed_skills(
+            "USD stage loads but my Alembic export is missing prims in RealityKit"))
+        self.assertIn("axiom-swiftui", routed_skills(
+            "prismatic refraction animation not working on my button"))
 
     def test_foldable_vocabulary_is_gated(self):
         """REGRESSION GUARD. "foldable" is cross-platform vocabulary. It shipped ungated

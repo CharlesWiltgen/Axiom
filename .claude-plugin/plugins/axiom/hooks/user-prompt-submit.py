@@ -188,7 +188,7 @@ matches = []
 # token (e.g. "code sign" + "python") stays gated here; on Claude Code the
 # description layer still routes it. When adding a new router token below, only add
 # it here too if it clears the inclusion criterion.
-non_ios_keyword = re.search(r'typescript|react(?!\s*native)|angular|vue\.js|django|flask|rails|node\.js|nodejs|npm |yarn |webpack|docker|kubernetes|python\b|java\b(?!script)|kotlin|android|flutter|unreal|godot|steam\s*deck|shopify|woocommerce|\bsaas\b|\brust\b|golang|\bgo\s+(module|routine)|electron|deno|\bphp\b|laravel|symfony|\bruby\b|\brails\b|elixir|dotnet|\.net\b|asp\.net|\bc#|csharp|svelte|nuxt|next\.js|nextjs|express\.js|expressjs|spring\s*boot|alembic|prisma|flyway|liquibase|\bknex|sequelize|typeorm|sqlalchemy|entity\s*framework|\bef\s*core', prompt_lower)
+non_ios_keyword = re.search(r'typescript|react(?!\s*native)|angular|vue\.js|django|flask|rails|node\.js|nodejs|npm |yarn |webpack|docker|kubernetes|python\b|java\b(?!script)|kotlin|android|flutter|unreal|godot|steam\s*deck|shopify|woocommerce|\bsaas\b|\brust\b|golang|\bgo\s+(module|routine)|electron|deno|\bphp\b|laravel|symfony|\bruby\b|\brails\b|elixir|dotnet|\.net\b|asp\.net|\bc#|csharp|svelte|nuxt|next\.js|nextjs|express\.js|expressjs|spring\s*boot|\balembic\b(?=.{0,40}migrat)|\bprisma\b|flyway|liquibase|\bknex\b|sequelize|typeorm|sqlalchemy|\bentity\s+framework\b|\bef\s*core\b|\bef\b(?=.{0,20}migrat)|supabase|\bdrizzle\b(?=.{0,40}migrat)|\becto\b', prompt_lower)
 ios_signal = re.search(r'\bswift\b|swiftui|swiftdata|\bxcode|xcworkspace|xcodeproj|\bobjective-c\b|\bobjc\b|\bios\b|ipados|watchos|tvos|visionos|\biphone|\bipad|apple\s*(watch|tv)|vision\s*pro|uikit|appkit|cocoapod|swift\s*package|testflight|app\s*store\s*connect|provisioning\s*profile|\bxcrun\b|\blldb\b', prompt_lower)
 non_ios = bool(non_ios_keyword) and not ios_signal
 
@@ -308,7 +308,7 @@ if re.search(r'swiftdata|core\s*data|@model\b|@query\b|@relationship\b|modelcont
     matches.append("axiom-data")
 
 # Data — generic terms gated
-if not non_ios and "axiom-data" not in matches and re.search(r'migration.{0,10}(crash|fail|data|schema|version)|(squash|collaps|merg|consolidat|flatten)\w*.{0,40}\bmigrations\b|sqlite\b|sqlitedata|@table\b.{0,10}(macro|column|model)|realm|schema.{0,5}(change|evolv|version)|foreign key constraint|no such column', prompt_lower):
+if not non_ios and "axiom-data" not in matches and re.search(r'migration.{0,10}(crash|fail|data|schema|version)|\b(squash|collaps|merg|consolidat|flatten)\w*.{0,40}\bmigrations\b|sqlite\b|sqlitedata|@table\b.{0,10}(macro|column|model)|realm|schema.{0,5}(change|evolv|version)|foreign key constraint|no such column', prompt_lower):
     matches.append("axiom-data")
 
 # Concurrency

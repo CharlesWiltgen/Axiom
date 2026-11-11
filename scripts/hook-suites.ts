@@ -55,12 +55,11 @@ export function runHookSuites(pluginDir: string, timeoutMs = 120_000): {
       }).toString();
       runs.push({ file: testFile, ran: out.match(/Ran \d+ tests?/)?.[0] ?? "ran" });
     } catch (e: unknown) {
-      const err = e as { stdout?: Buffer; stderr?: Buffer };
       failures.push({
         file: testFile,
         message: isExecSyncTimeout(e)
-          ? `${testFile} timed out after ${timeoutMs / 1000}s`
-          : `${testFile} FAILED:\n${err.stdout?.toString() || err.stderr?.toString() || ""}`,
+          ? `${testFile} ${execSyncFailureOutput(e, timeoutMs)}`
+          : `${testFile} FAILED:\n${execSyncFailureOutput(e, timeoutMs)}`,
       });
     }
   }

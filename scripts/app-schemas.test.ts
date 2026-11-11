@@ -29,6 +29,8 @@ import {
   processorType,
   REFERENCE_FILE,
   renderSchemaReference,
+  atContentFloor,
+  floorText,
   readUnionNames,
   replaceGeneratedSection,
   schemaIds,
@@ -644,6 +646,24 @@ const SMALL: Census = {
   unconfirmed: [],
 };
 
+describe("atContentFloor and floorText", () => {
+  for (const [tag, printed] of [
+    ["iOS 18+, macOS 15+, visionOS 2+", "iOS, macOS, visionOS"],
+    ["OS26", "iOS, macOS, visionOS"],
+    ["iOS 26+, macOS 26+, visionOS 26+", "iOS, macOS, visionOS"],
+    ["iOS 18+, macOS 27+, visionOS 2+", "iOS, macOS 27+, visionOS"],
+    ["iOS 26.2+, macOS 26+, visionOS 26+", "iOS 26.2+, macOS, visionOS"],
+    ["anyAppleOS 25.4+; not visionOS", "iOS, macOS; not visionOS"],
+    ["OS27", "OS27"],
+    ["anyAppleOS 27.3+", "anyAppleOS 27.3+"],
+  ]) {
+    it(`prints ${tag} as ${printed}`, () => assert.equal(floorText(atContentFloor(tag, "26"), "26"), printed));
+  }
+  it("gives a tag at the floor and a tag raised to it the same form", () =>
+    assert.equal(atContentFloor("OS26", "26"), atContentFloor("iOS 18+, macOS 15+, visionOS 2+", "26")));
+  it("escapes every dot of a multi-part floor", () => assert.equal(floorText("iOS 2.6x1+", "2.6.1"), "iOS 2.6x1+"));
+});
+
 /** No content floor, so fixtures can exercise narrowing between any two releases. */
 const NO_FLOOR = "0";
 
@@ -785,7 +805,7 @@ describe("renderSchemaReference", () => {
         entities: [{ name: "entry", available: old, properties: [location] }],
       }],
     };
-    const lines = renderSchemaReference(census).split("\n");
+    const lines = renderSchemaReference(census, "26").split("\n");
     assert.deepEqual(lines.filter((l) => l.startsWith("| `") || l.startsWith("**Tier**") || l.includes("CLPlacemark")), [
       "**Tier**: Shortcuts-specific. **Platforms**: iOS, macOS, visionOS",
       "| `createEntry` | `location: GeoToolbox.PlaceDescriptor?` | `.journal.entry` |",
