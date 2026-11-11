@@ -644,10 +644,13 @@ const SMALL: Census = {
   unconfirmed: [],
 };
 
+/** No content floor, so fixtures can exercise narrowing between any two releases. */
+const NO_FLOOR = "0";
+
 describe("renderSchemaReference", () => {
   it("renders each domain as tier and platform lines plus one table per schema kind, tagging a row by the newest type it references", () => {
     assert.equal(
-      renderSchemaReference(SMALL),
+      renderSchemaReference(SMALL, NO_FLOOR),
       [
         "Census: Xcode 27.1 (27A9275), iphoneos 27.1 SDK. A control build adopting every schema exactly as listed produced no errors.",
         "",
@@ -724,7 +727,7 @@ describe("renderSchemaReference", () => {
         ],
       }],
     };
-    const rows = renderSchemaReference(census).split("\n").filter((l) => l.startsWith("| `"));
+    const rows = renderSchemaReference(census, NO_FLOOR).split("\n").filter((l) => l.startsWith("| `"));
     assert.deepEqual(rows.map((r) => r.split(" | ")[0]), [
       "| `search` (iOS 26+, macOS 26+, visionOS 26+)",
       "| `share` (iOS 26+; not macOS)",
@@ -754,12 +757,41 @@ describe("renderSchemaReference", () => {
         entities: [{ name: "entry", available: old, properties: [location] }],
       }],
     };
-    const lines = renderSchemaReference(census).split("\n");
+    const lines = renderSchemaReference(census, NO_FLOOR).split("\n");
     assert.deepEqual(lines.filter((l) => l.startsWith("| `") || l.includes("CLPlacemark")), [
       "| `createEntry` | `location: GeoToolbox.PlaceDescriptor?` | `.journal.entry` |",
       "| `pinEntry` `OS27` | `location: GeoToolbox.PlaceDescriptor?` | — |",
       "| `entry` | `location: GeoToolbox.PlaceDescriptor?` |",
       "`createEntry.location` and `entry.location` also build as `CLPlacemark` (measured at an iOS 18.0 deployment target), the type to declare where `GeoToolbox.PlaceDescriptor` (iOS 26+, macOS 26+, visionOS 26+) is unavailable.",
+    ]);
+  });
+
+  it("at the content floor, prints floor versions as bare platforms and drops substitutes only older releases needed", () => {
+    const old = "iOS 18+, macOS 15+, visionOS 2+";
+    const location = { name: "location", type: "GeoToolbox.PlaceDescriptor", optional: true, alsoAccepts: "CLPlacemark", alsoAcceptsFrom: "iOS 18.0" };
+    const census: Census = {
+      xcode: "X", sdk: "S", unconfirmed: [],
+      types: {
+        "GeoToolbox.PlaceDescriptor": "iOS 26+, macOS 26+, visionOS 26+, watchOS 26+, tvOS 26+",
+        "Kit.New": "iOS 27+, macOS 27+, visionOS 27+",
+      },
+      domains: [{
+        name: "journal", tier: "shortcuts", enums: [], singleCase: {}, unions: {},
+        intents: [
+          { name: "createEntry", available: old, parameters: [location], returns: ".journal.entry" },
+          { name: "pinEntry", available: "OS27", parameters: [location] },
+          { name: "useNew", available: old, parameters: [{ name: "n", type: "Kit.New", optional: false }] },
+        ],
+        entities: [{ name: "entry", available: old, properties: [location] }],
+      }],
+    };
+    const lines = renderSchemaReference(census).split("\n");
+    assert.deepEqual(lines.filter((l) => l.startsWith("| `") || l.startsWith("**Tier**") || l.includes("CLPlacemark")), [
+      "**Tier**: Shortcuts-specific. **Platforms**: iOS, macOS, visionOS",
+      "| `createEntry` | `location: GeoToolbox.PlaceDescriptor?` | `.journal.entry` |",
+      "| `pinEntry` `OS27` | `location: GeoToolbox.PlaceDescriptor?` | — |",
+      "| `useNew` (iOS 27+, macOS 27+, visionOS 27+) | `n: Kit.New` | — |",
+      "| `entry` | `location: GeoToolbox.PlaceDescriptor?` |",
     ]);
   });
 
@@ -777,7 +809,7 @@ describe("renderSchemaReference", () => {
         entities: [],
       }],
     };
-    const rows = renderSchemaReference(census).split("\n").filter((l) => l.startsWith("| `"));
+    const rows = renderSchemaReference(census, NO_FLOOR).split("\n").filter((l) => l.startsWith("| `"));
     assert.deepEqual(rows.map((r) => r.split(" | ")[0]), ["| `a` (iOS 26+, macOS 26+; not visionOS)", "| `b`", "| `c`"]);
   });
 
@@ -791,7 +823,7 @@ describe("renderSchemaReference", () => {
         entities: [],
       }],
     };
-    assert.throws(() => renderSchemaReference(census), /a: iOS 26\+, macOS 26\+ says nothing about visionOS, where the row is available/);
+    assert.throws(() => renderSchemaReference(census, NO_FLOOR), /a: iOS 26\+, macOS 26\+ says nothing about visionOS, where the row is available/);
   });
 
   it("asks for a new census when the census file predates recording type availability", () => {
@@ -802,7 +834,7 @@ describe("renderSchemaReference", () => {
         intents: [{ name: "a", available: "OS27", parameters: [{ name: "t", type: "Kit.Thing", optional: false }] }],
       }],
     } as unknown as Census;
-    assert.throws(() => renderSchemaReference(census), /records no type availability.*run node scripts\/app-schemas\.ts census/);
+    assert.throws(() => renderSchemaReference(census, NO_FLOOR), /records no type availability.*run node scripts\/app-schemas\.ts census/);
   });
 
   it("carries a module type's availability through every schema that names the schema naming it", () => {
@@ -827,7 +859,7 @@ describe("renderSchemaReference", () => {
         ],
       }],
     };
-    const rows = renderSchemaReference(census).split("\n").filter((l) => l.startsWith("| `"));
+    const rows = renderSchemaReference(census, NO_FLOOR).split("\n").filter((l) => l.startsWith("| `"));
     assert.deepEqual(rows.map((r) => r.split(" | ")[0]), [
       "| `delete` (iOS 26+, macOS 26+, visionOS 26+)",
       "| `open` (iOS 26+, macOS 26+, visionOS 26+)",
@@ -866,7 +898,7 @@ describe("renderSchemaReference", () => {
         }],
       }],
     };
-    assert.throws(() => renderSchemaReference(census), /entry\.location builds as CLPlacemark at no recorded deployment target; run node scripts\/app-schemas\.ts census/);
+    assert.throws(() => renderSchemaReference(census, NO_FLOOR), /entry\.location builds as CLPlacemark at no recorded deployment target; run node scripts\/app-schemas\.ts census/);
   });
 });
 

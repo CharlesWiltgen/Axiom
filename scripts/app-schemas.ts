@@ -507,6 +507,9 @@ const membersOfSchema = (s: Schema): Member[] => ("parameters" in s ? s.paramete
 const namedTypes = (s: Schema) =>
   [...membersOfSchema(s).filter((m) => !m.alsoAccepts).map((m) => m.type), ("returns" in s && s.returns) || ""];
 
+/** Axiom's content floor: a version at or below it is baseline and is not written out. */
+export const CONTENT_FLOOR = "26";
+
 /** An availability tag cut to the platforms schemas exist on. */
 function onSchemaPlatforms(tag: string): string {
   const versions = [...platformVersions(tag)].filter(([p]) => SCHEMA_PLATFORMS.includes(p));
@@ -514,7 +517,22 @@ function onSchemaPlatforms(tag: string): string {
   return normalizeAvailability([`${introduced.join(", ")}, *`, ...versions.filter(([, v]) => v === "unavailable").map(([p]) => `${p}, unavailable`)]);
 }
 
-export function renderSchemaReference(census: Census): string {
+/** `tag` with every version older than the content floor raised to it. */
+export function atContentFloor(tag: string, floor = CONTENT_FLOOR): string {
+  const versions = [...platformVersions(tag)];
+  if (!versions.some(([, v]) => v !== "unavailable" && newerVersion(floor, v))) return tag;
+  const raised = versions.map(([p, v]): [string, string] =>
+    v !== "unavailable" && newerVersion(floor, v) ? [p, floor] : [p, v]);
+  const introduced = raised.filter(([, v]) => v !== "unavailable").map(([p, v]) => `${p} ${v}`);
+  return normalizeAvailability([`${introduced.join(", ")}, *`, ...raised.filter(([, v]) => v === "unavailable").map(([p]) => `${p}, unavailable`)]);
+}
+
+/** A tag as the reference prints it: platforms at the floor lose their version (`iOS 26+` → `iOS`). */
+export function floorText(tag: string, floor = CONTENT_FLOOR): string {
+  return tag.replace(new RegExp(`\\b(\\w+) ${floor.replace(".", "\\.")}\\+`, "g"), "$1");
+}
+
+export function renderSchemaReference(census: Census, floor = CONTENT_FLOOR): string {
   const out: string[] = [];
   const confirmed = census.unconfirmed.length === 0
     ? "A control build adopting every schema exactly as listed produced no errors."
@@ -536,7 +554,7 @@ export function renderSchemaReference(census: Census): string {
     const named = namedTypes(s).flatMap((t) => [t, ...[...t.matchAll(/\b[A-Z]\w*\b/g)].flatMap((u) => unions.get(u[0]) ?? [])]);
     const schemaTags = named.flatMap((t) => [...t.matchAll(/\.[a-z]\w*\.\w+/g)].map((m) => availability.get(m[0]) ?? s.available));
     const typeTags = named.flatMap((t) => [...t.matchAll(/\b([A-Z]\w+)\.[A-Z]\w+/g)].filter((m) => !NOT_MODULES.includes(m[1])).map((m) => typeTag(s.name, m[0])));
-    return availableWith(s.name, s.available, [...schemaTags, ...typeTags], schemaTags);
+    return atContentFloor(availableWith(s.name, s.available, [...schemaTags, ...typeTags], schemaTags), floor);
   };
   // Through schemas too: an intent taking `.photos.asset` needs what the asset's own properties need.
   const settle = census.domains.flatMap((d) => [...d.entities, ...d.enums].map((s): [string, Schema] => [`.${d.name}.${s.name}`, s]));
@@ -556,11 +574,11 @@ export function renderSchemaReference(census: Census): string {
       let cell = `\`${s.name}\``;
       if ("conformance" in s && s.conformance) cell += ` (${s.conformance})`;
       const available = effective(s);
-      if (available !== platforms) cell += available.startsWith("OS") ? ` ${available.replace(/^OS\d+/, "`$&`")}` : ` (${available})`;
+      if (available !== platforms) cell += available.startsWith("OS") ? ` ${available.replace(/^OS\d+/, "`$&`")}` : ` (${floorText(available, floor)})`;
       if (s.deprecated) cell += `, deprecated in ${s.deprecated.replace(/(\.[a-z]\w*\.\w+)/g, "`$1`")}`;
       return cell;
     };
-    out.push(`## ${upperFirst(domain.name)}`, "", `**Tier**: ${TIER_TEXT[domain.tier]}. **Platforms**: ${platforms}`, "");
+    out.push(`## ${upperFirst(domain.name)}`, "", `**Tier**: ${TIER_TEXT[domain.tier]}. **Platforms**: ${floorText(platforms, floor)}`, "");
     if (domain.intents.length > 0) {
       out.push("| Intent | Required parameters | Returns |", "|---|---|---|");
       for (const i of domain.intents) {
@@ -604,7 +622,7 @@ export function renderSchemaReference(census: Census): string {
     for (const [k, list] of substituted) {
       const [type, substitute, from] = k.split("\0");
       const named = list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`;
-      out.push(`${named} also build${list.length === 1 ? "s" : ""} as \`${substitute}\` (measured at an ${from} deployment target), the type to declare where \`${type}\` (${onSchemaPlatforms(census.types![type])}) is unavailable.`, "");
+      out.push(`${named} also build${list.length === 1 ? "s" : ""} as \`${substitute}\` (measured at an ${from} deployment target), the type to declare where \`${type}\` (${floorText(onSchemaPlatforms(census.types![type]), floor)}) is unavailable.`, "");
     }
     const warned = domain.intents.filter((i) => i.warnings?.length);
     if (warned.length > 0) {
