@@ -25,7 +25,7 @@ This skill covers two independent features that share the suite because they're 
 
 ## Health Records (Clinical)
 
-**Platform:** iOS 12+, iPadOS 12+, Mac Catalyst 13+, macOS 13+, visionOS 1+
+**Platforms**: not watchOS
 
 ### Clinical Type Identifiers
 
@@ -38,8 +38,8 @@ This skill covers two independent features that share the suite because they're 
 | `medicationRecord` | Medications |
 | `procedureRecord` | Procedures |
 | `vitalSignRecord` | Vital signs (note: **singular** "Sign") |
-| `clinicalNoteRecord` | Clinical notes (iOS 16+) |
-| `coverageRecord` | Insurance coverage (iOS 14+) |
+| `clinicalNoteRecord` | Clinical notes |
+| `coverageRecord` | Insurance coverage |
 
 Note the `.vitalSignRecord` spelling — `.vitalSignsRecord` (plural) does not compile.
 
@@ -134,16 +134,16 @@ Apple Watch and iPhone collect a suite of **system-generated** walking and mobil
 
 ### Core Mobility Quantity Types
 
-| Identifier | iOS | Unit | What it measures |
-|---|---|---|---|
-| `walkingSpeed` | 14+ / watchOS 7+ | `HKUnit.meter().unitDivided(by: .second())` | Average speed when walking steadily over flat ground |
-| `walkingStepLength` | 14+ / watchOS 7+ | `.meter()` | Average step length |
-| `walkingDoubleSupportPercentage` | 14+ / watchOS 7+ | `.percent()` | Time with both feet on the ground (typical 20–40%) |
-| `walkingAsymmetryPercentage` | 14+ / watchOS 7+ | `.percent()` | Steps where one foot moves differently from the other |
-| `appleWalkingSteadiness` | 15+ / watchOS 8+ | `.percent()` (**0.0–1.0**) | Gait stability score; sampled ~weekly |
-| `sixMinuteWalkTestDistance` | 14+ / watchOS 7+ | `.meter()` | Estimated six-minute walk distance (capped at 500 m) |
-| `stairAscentSpeed` | 14+ / watchOS 7+ | m/s | Speed climbing stairs |
-| `stairDescentSpeed` | 14+ / watchOS 7+ | m/s | Speed descending stairs |
+| Identifier | Unit | What it measures |
+|---|---|---|
+| `walkingSpeed` | `HKUnit.meter().unitDivided(by: .second())` | Average speed when walking steadily over flat ground |
+| `walkingStepLength` | `.meter()` | Average step length |
+| `walkingDoubleSupportPercentage` | `.percent()` | Time with both feet on the ground (typical 20–40%) |
+| `walkingAsymmetryPercentage` | `.percent()` | Steps where one foot moves differently from the other |
+| `appleWalkingSteadiness` | `.percent()` (**0.0–1.0**) | Gait stability score; sampled ~weekly |
+| `sixMinuteWalkTestDistance` | `.meter()` | Estimated six-minute walk distance (capped at 500 m) |
+| `stairAscentSpeed` | m/s | Speed climbing stairs |
+| `stairDescentSpeed` | m/s | Speed descending stairs |
 
 **Unit gotcha:** Apple Walking Steadiness is `.percent()` but values are in `[0.0, 1.0]`, not `[0, 100]`. Multiply by 100 only for display.
 

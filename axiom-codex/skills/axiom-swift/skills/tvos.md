@@ -223,7 +223,7 @@ swipe.direction = .right
 view.addGestureRecognizer(swipe)
 ```
 
-**Available UIPress.PressType values**: `.menu`, `.playPause`, `.select`, `.upArrow`, `.downArrow`, `.leftArrow`, `.rightArrow`, `.pageUp`, `.pageDown`, `.tvRemoteOneTwoThree`, `.tvRemoteFourColors` (the last two are tvOS 18.1+)
+**Available UIPress.PressType values**: `.menu`, `.playPause`, `.select`, `.upArrow`, `.downArrow`, `.leftArrow`, `.rightArrow`, `.pageUp`, `.pageDown`, `.tvRemoteOneTwoThree`, `.tvRemoteFourColors`
 
 ### Low-Level Press Handling
 
@@ -609,7 +609,7 @@ Two ways of "taking over" Menu that look right and are not:
 
 ❌ **Don't add your own gesture recognizer to the player.** WWDC21-10191 — cited in Resources below — opens its best practices with this: "avoid adding extra gestures to the player. This will interfere with standard playback UI and most certainly might not work in the future."
 
-✅ **Go through the player's own doors.** Present a stock `AVPlayerViewController` and hand AVKit your UI with `customOverlayViewController` (tvOS 13+). The header is explicit that this is the supported route: "Clients should provide a view controller here rather than installing their own swipe gesture recognizer."
+✅ **Go through the player's own doors.** Present a stock `AVPlayerViewController` and hand AVKit your UI with `customOverlayViewController`. The header is explicit that this is the supported route: "Clients should provide a view controller here rather than installing their own swipe gesture recognizer."
 
 ```swift
 let playerViewController = AVPlayerViewController()

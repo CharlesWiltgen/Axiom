@@ -33,9 +33,7 @@ They're complementary: you can author a WorkoutKit plan for the user to run in t
 
 ## Platform Availability
 
-All core WorkoutKit types: **iOS 17.0+, iPadOS 17.0+, Mac Catalyst 18.0+, macOS 15.0+, watchOS 10.0+**.
-
-Swimming additions (WWDC 2024-10084): iOS 18+ / watchOS 11+.
+All core WorkoutKit types: **iOS, iPadOS, Mac Catalyst, macOS, watchOS** (not tvOS or visionOS).
 
 Unlike `HKLiveWorkoutBuilder`, WorkoutKit was cross-platform from day one — your iOS app can compose and schedule watch workouts directly without a companion watch app.
 
@@ -90,7 +88,7 @@ let workout = CustomWorkout(
 | `.time(_:_:)` | Finish after a duration |
 | `.distance(_:_:)` | Finish after a distance |
 | `.energy(_:_:)` | Finish after kilocalories burned |
-| `.poolSwimDistanceWithTime(_:_:)` | iOS 18+: finish only when **both** distance and time are met |
+| `.poolSwimDistanceWithTime(_:_:)` | Finish only when **both** distance and time are met |
 
 The pool-swim goal is specifically for structured pool workouts where the user's pool length is set at runtime — the watch scales distances to actual laps.
 
@@ -218,11 +216,11 @@ try await plan.openInWorkoutApp()
 
 This is the current shipping way to preview or hand off a plan for immediate execution.
 
-In SwiftUI, `.workoutPreview(plan, isPresented: $showing)` presents the system preview sheet (iOS 17, watchOS 11, macOS 15, Mac Catalyst 18; not tvOS). To export a plan, read `try plan.dataRepresentation` (a throwing property, not a method); restore it with `try WorkoutPlan(from: data)`.
+In SwiftUI, `.workoutPreview(plan, isPresented: $showing)` presents the system preview sheet (not tvOS). To export a plan, read `try plan.dataRepresentation` (a throwing property, not a method); restore it with `try WorkoutPlan(from: data)`.
 
 ## Swimming Workouts
 
-iOS 18 / watchOS 11 added first-class pool swimming:
+WorkoutKit supports first-class pool swimming:
 
 ```swift
 let warmup = WorkoutStep(goal: .time(3, .minutes), displayName: "Easy")

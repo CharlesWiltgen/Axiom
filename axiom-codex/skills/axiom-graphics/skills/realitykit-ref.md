@@ -351,7 +351,7 @@ scene.subscribe(to: CollisionEvents.Began.self, on: entity) { event in
 ### Initializers
 
 ```swift
-// Basic (iOS 18+, visionOS 1.0+)
+// Basic
 RealityView { content in
     // make: Add entities to content
 }

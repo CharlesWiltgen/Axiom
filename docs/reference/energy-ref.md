@@ -35,7 +35,7 @@ Questions you can ask your assistant that will draw from this reference:
 
 ### Power Profiler Workflow
 - Recording traces with Instruments, tethered to a Mac
-- On-device recording without a Mac (iOS 26+)
+- On-device recording without a Mac
 - Interpreting the 5 power impact lanes
 - Comparing before and after traces
 
@@ -56,7 +56,7 @@ Questions you can ask your assistant that will draw from this reference:
 - Accuracy levels and their energy cost
 
 ### Background Execution
-- `beginBackgroundTask`, `BGAppRefreshTask`, `BGProcessingTask`, `BGContinuedProcessingTask` (iOS 26+)
+- `beginBackgroundTask`, `BGAppRefreshTask`, `BGProcessingTask`, `BGContinuedProcessingTask`
 - The EMRCA principles: efficient, minimal, resilient, courteous, adaptive
 
 ### Display and GPU
@@ -71,7 +71,7 @@ Questions you can ask your assistant that will draw from this reference:
 - Detecting Low Power Mode and responding to thermal state changes
 
 ### MetricKit
-- `MXMetricManagerSubscriber` setup, energy metrics, and `MXDiagnosticPayload` (iOS 13–26)
+- `MXMetricManagerSubscriber` setup, energy metrics, and `MXDiagnosticPayload` (through the 26 releases)
 - Battery usage in the Xcode Organizer
 - MetricKit 27: `MetricManager` AsyncSequence streams replace `MXMetricManagerSubscriber` — see [metrickit-ref](/reference/metrickit-ref)
 

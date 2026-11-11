@@ -1,10 +1,9 @@
 # core-data
 
-Core Data stack setup, concurrency patterns, relationship modeling, and migration strategies for apps targeting iOS 16 and earlier or needing advanced features.
+Core Data stack setup, concurrency patterns, relationship modeling, and migration strategies for existing codebases or apps needing features SwiftData lacks.
 
 ## When to Use
 
-- Targeting iOS 16 or earlier (SwiftData unavailable)
 - Need public CloudKit database (SwiftData is private-only)
 - Need custom migration logic
 - Maintaining existing Core Data codebase
@@ -13,21 +12,21 @@ Core Data stack setup, concurrency patterns, relationship modeling, and migratio
 ## Key Features
 
 ### Core Data vs SwiftData Decision
-- **SwiftData (iOS 17+)** – New apps, simpler API, Swift-native
-- **Core Data** – iOS 16 and earlier, advanced features, existing codebases
+- **SwiftData** – New apps, simpler API, Swift-native
+- **Core Data** – Features SwiftData lacks (public CloudKit database, custom migration logic), existing codebases
 
 ### The Golden Rule
 **NEVER pass NSManagedObject across threads.** Pass objectID instead.
 
 ### Modern Stack Setup
-- NSPersistentContainer (iOS 10+)
+- NSPersistentContainer
 - Automatic merge from parent context
 - Background context factory
 
 ### Concurrency Patterns
 - `context.perform {}` for all context operations
 - `newBackgroundContext()` for heavy work
-- Async/await support (iOS 15+)
+- Async/await support
 
 ## Quick Reference
 
@@ -76,7 +75,7 @@ Task.detached {
 ## Related
 
 - **core-data-diag** – Debugging migrations, thread errors, N+1 queries
-- **swiftdata** – Modern alternative for iOS 17+
+- **swiftdata** – Modern alternative for new apps
 - **database-migration** – Safe schema evolution patterns
 - **swift-concurrency** – Async/await patterns
 

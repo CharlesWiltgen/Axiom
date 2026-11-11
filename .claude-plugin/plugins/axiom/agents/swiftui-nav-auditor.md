@@ -131,7 +131,7 @@ Run all 10 existing detection patterns. For every grep match, use Read to verify
 
 ### 8. Deprecated NavigationLink APIs (MEDIUM)
 
-**Pattern**: Using deprecated iOS 16+ APIs
+**Pattern**: Using `NavigationLink` initializers deprecated in iOS 16
 **Search**: `isActive:` or `tag:` — the deprecated initializer labels; Read each match and keep only the ones whose enclosing call is a `NavigationLink`. A line-oriented `NavigationLink.*` pattern misses calls that swift-format wraps across lines.
 **Issue**: Deprecated, will be removed in future iOS versions
 **Fix**: Migrate to NavigationStack + NavigationPath pattern

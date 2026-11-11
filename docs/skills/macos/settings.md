@@ -32,7 +32,7 @@ Questions you can ask your assistant that will draw from this skill:
 ## What This Skill Provides
 
 ### The Settings Scene
-- `Settings { ... }` as a macOS-only `Scene` type (macOS 11+)
+- `Settings { ... }` as a macOS-only `Scene` type
 - Why `#if os(macOS)` is required in cross-platform apps
 - Automatic wiring of the Settings menu item and ⌘, keyboard shortcut
 
@@ -43,7 +43,7 @@ Questions you can ask your assistant that will draw from this skill:
 - **Cross-platform** – Wrapping the `SettingsView` definition in `#if os(macOS)` when it references macOS-only APIs
 
 ### SettingsLink and openSettings
-- `SettingsLink` (macOS 14+) for opening the app's own Settings from any view
+- `SettingsLink` for opening the app's own Settings from any view
 - `@Environment(\.openSettings)` as the action-based alternative
 - Why `SettingsLink` does **not** open the iOS system Settings app
 

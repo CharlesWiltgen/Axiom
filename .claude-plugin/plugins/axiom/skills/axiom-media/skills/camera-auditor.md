@@ -28,7 +28,7 @@ Skip: `*Tests.swift`, `*Previews.swift`, `*/Pods/*`, `*/Carthage/*`, `*/.build/*
 Glob: **/*.swift (excluding test/vendor paths)
 Grep for:
   - `AVCaptureSession\(` — session construction sites
-  - `AVCaptureMultiCamSession` — multi-cam sessions (iOS 13+)
+  - `AVCaptureMultiCamSession` — multi-cam sessions
   - `AVCaptureDevice\.DiscoverySession` — modern device discovery
   - `AVCaptureDevice\.default\(` — device selection
   - `AVCaptureDevice\.devices\(\)` — DEPRECATED device enumeration
@@ -64,7 +64,7 @@ Grep for:
 
 ```
 Grep for:
-  - `RotationCoordinator` — iOS 17+ rotation API (good)
+  - `RotationCoordinator` — current rotation API (good)
   - `videoOrientation`, `\.connection\?\.videoOrientation` — DEPRECATED rotation API
   - `UIDevice\.current\.orientation` paired with capture — manual orientation tracking
   - `AVAudioSession\.sharedInstance` — audio session usage
@@ -134,7 +134,7 @@ Run all 11 detection patterns. For every grep match, use Read to verify the surr
 - `connection\?\.videoOrientation`
 - `UIDevice\.current\.orientation` near capture code
 - `[Oo]rientationDidChangeNotification` paired with capture
-**Verify**: Read matching files; on iOS 17+ deployment, `RotationCoordinator` is the right answer.
+**Verify**: Read matching files; `RotationCoordinator` is the right answer.
 **Fix**: `let coordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: previewLayer)`; observe `videoRotationAngleForHorizonLevelCapture`/`...Preview` via KVO.
 
 ### Pattern 3: Missing Session Interruption Observers (HIGH/HIGH)
@@ -230,7 +230,7 @@ Using the Capture Map from Phase 1 and your domain knowledge, check for what's *
 | When the app moves to background, does the session stop, and on foreground does it restart only after permission re-check? | Hot session in background | A running session in the background drains battery and may be killed by the OS, leaving a corrupted runtime state |
 | Is `AVAudioSession` set inactive (`setActive(false, options: .notifyOthersOnDeactivation)`) when capture ends? | Audio mixing damage | Other apps' audio stays ducked or muted after capture ends; users hear silence in their music app |
 | Is `AVAudioSession.interruptionNotification` observed and does the handler stop capture during phone calls and resume after? | Recording corrupted by interruption | Mid-recording phone call leaves a half-written file; without interruption handling, the file is unplayable |
-| For iOS 17+ deployment, is `RotationCoordinator` wired with KVO observation of `videoRotationAngleForHorizonLevel...`? | Stale rotation handling | Manual orientation tracking misses rotation locks and split-view orientation; photos save with wrong orientation |
+| Is `RotationCoordinator` wired with KVO observation of `videoRotationAngleForHorizonLevel...`? | Stale rotation handling | Manual orientation tracking misses rotation locks and split-view orientation; photos save with wrong orientation |
 | Are device discovery sites using `AVCaptureDevice.DiscoverySession` rather than the deprecated `AVCaptureDevice.devices()` enumeration? | Hidden device support | `devices()` doesn't surface external cameras (iPad), Continuity Camera, or new device types |
 | Is the session reconfigured (input/output add/remove) inside a single `beginConfiguration`/`commitConfiguration` block, not split across calls? | Non-atomic reconfig | Half-applied changes cause runtime errors that the user sees as a frozen camera |
 | For multi-cam sessions (`AVCaptureMultiCamSession`), is `isMultiCamSupported` checked before construction? | Unsupported configuration | Multi-cam runs only on platforms with sufficient hardware bandwidth, system memory, and thermal performance (Apple documents no crash) |
@@ -247,7 +247,6 @@ Bump severity for these combinations:
 | Main-thread session work (Pattern 1) | Heavy initial configuration (multiple inputs/outputs) | Guaranteed 1-3s UI freeze on first session start | CRITICAL |
 | Missing interruption observer (Pattern 3) | Audio capture (movie file or audio data output) | Mid-recording phone call destroys file; user loses footage with no error surfaced | CRITICAL |
 | Missing purpose strings (Pattern 8) | Capture session present | App crashes on first capture call AND App Store rejects binary | CRITICAL |
-| Deprecated videoOrientation (Pattern 2) | iOS 17+ deployment target | All photos save with wrong orientation on iPhone 15+ — silent quality regression | HIGH |
 | `UIImagePickerController` for `.photoLibrary` (Pattern 4) | `PHPhotoLibrary.requestAuthorization` (Pattern 5) | Two anti-patterns reinforcing each other; unnecessary permission prompt the user can deny | HIGH |
 | AVAudioSession `.playback` for recording (Pattern 7) | `AVCaptureMovieFileOutput` writing video | Video files have no audio — silent footage uploaded to app's backend | HIGH |
 | Missing `setActive(false)` on session end (Phase 3) | Multiple capture sessions in app lifecycle | Cross-session audio interference; other apps' audio stays ducked indefinitely | MEDIUM |
@@ -279,8 +278,8 @@ Cross-auditor overlap notes:
 | **Health** | **RELIABLE / FRAGILE / BROKEN** |
 
 Scoring:
-- **RELIABLE**: No CRITICAL issues, all session work on a dedicated serial queue, full interruption coverage (camera + audio + runtime error), `RotationCoordinator` on iOS 17+, AVAudioSession deactivated on end, permission UX handles denial-then-grant, modern picker for photo selection.
-- **FRAGILE**: No CRITICAL issues, but some HIGH/MEDIUM patterns (deprecated videoOrientation on iOS 17+, missing `setActive(false)`, partial interruption coverage). Camera works in the happy path but fails on phone-call interruption or rotation lock.
+- **RELIABLE**: No CRITICAL issues, all session work on a dedicated serial queue, full interruption coverage (camera + audio + runtime error), `RotationCoordinator` for rotation, AVAudioSession deactivated on end, permission UX handles denial-then-grant, modern picker for photo selection.
+- **FRAGILE**: No CRITICAL issues, but some HIGH/MEDIUM patterns (deprecated videoOrientation, missing `setActive(false)`, partial interruption coverage). Camera works in the happy path but fails on phone-call interruption or rotation lock.
 - **BROKEN**: Any CRITICAL issue (main-thread session start blocking UI, missing interruption + audio capture, missing purpose strings, AVCaptureMultiCamSession without support check, AVAudioSession `.playback` for video recording producing silent files).
 
 ## Output Format
@@ -330,7 +329,6 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details.
 - `UIImagePickerController` with `sourceType = .camera` (still acceptable for simple capture flows)
 - `PHPhotoLibrary.requestAuthorization` paired with direct `PHFetchResult` access (necessary for non-picker access)
 - `AVAudioSession.setCategory(.playback)` in playback-only code paths (not paired with capture)
-- `videoOrientation` in code gated by `if #available(iOS 17.0, *)` with `RotationCoordinator` in the modern branch
 - `AVCaptureSession` operations on a queue named `sessionQueue` even if the explicit `sessionQueue.async {}` is hidden behind a helper method (verify the helper)
 - Permission check before showing camera (camera capture *does* need authorization, only the photo library picker doesn't)
 - An interruption observer present (`wasInterruptedNotification` or legacy `AVCaptureSessionWasInterrupted`) but the matching *ended* observer absent, in capture-on-demand code that always recreates the session

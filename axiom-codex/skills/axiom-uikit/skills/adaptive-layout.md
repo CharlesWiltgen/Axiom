@@ -4,14 +4,14 @@ Constructing UIKit layouts that adapt to any window size. `skills/auto-layout-de
 
 ## Anchor to guides, not edges
 
-Every guide is a `UILayoutGuide` (iOS 9) — constrain to the one that expresses your intent:
+Every guide is a `UILayoutGuide` — constrain to the one that expresses your intent:
 
 | Guide | Expresses |
 |---|---|
-| `view.safeAreaLayoutGuide` (iOS 11) | keep content out of bars, notches, window controls |
-| `view.layoutMarginsGuide` (iOS 9) | the view's content inset (zero on a plain view from iOS 27.1 — see below) |
-| `view.readableContentGuide` (iOS 9) | comfortable reading width — **caps line length automatically in wide windows**, the UIKit answer to "max readable content width" |
-| `view.keyboardLayoutGuide` (iOS 15) | tracks the docked keyboard; set `followsUndockedKeyboard = true` to also track undocked/floating iPad keyboards |
+| `view.safeAreaLayoutGuide` | keep content out of bars, notches, window controls |
+| `view.layoutMarginsGuide` | the view's content inset (zero on a plain view from iOS 27.1 — see below) |
+| `view.readableContentGuide` | comfortable reading width — **caps line length automatically in wide windows**, the UIKit answer to "max readable content width" |
+| `view.keyboardLayoutGuide` | tracks the docked keyboard; set `followsUndockedKeyboard = true` to also track undocked/floating iPad keyboards |
 | custom `UILayoutGuide` | invisible spacing/alignment regions — no dummy views |
 
 **Layout margins are zero by default from iOS 27.1.** A plain `UIView`'s default `layoutMargins` are zero; a view controller's root view still gets `systemMinimumLayoutMargins`, which vary by presentation context. A subview that should inherit them needs `preservesSuperviewLayoutMargins = true` (default `false`) — otherwise it doesn't inherit them (Apple's iOS 27.2 release notes, 186294594, which say "on iOS 27.1 and later" without saying whether the SDK you build with matters). When a design depends on an inset and the app also runs below 27.1, set `directionalLayoutMargins` explicitly rather than relying on the default.
@@ -58,7 +58,7 @@ final class ProfileView: UIView {
 ```
 
 - **Deactivate before activate** — the overlap instant otherwise produces unsatisfiable-constraint spew (and a trip to `skills/auto-layout-debugging.md`).
-- `registerForTraitChanges` (iOS 17) replaces `traitCollectionDidChange`; register only for the traits you use.
+- `registerForTraitChanges` replaces `traitCollectionDidChange`; register only for the traits you use.
 - Size class answers "roomy or constrained"; for a numeric breakpoint, condition on `bounds.width` in `layoutSubviews` — but prefer the trait when it expresses the real question (see `skills/uikit-modernization.md` on which input to use).
 
 ## Self-sizing cells

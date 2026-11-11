@@ -6,8 +6,7 @@
 **Core Principle**: Optimize Swift code by understanding language-level performance characteristics—value semantics, ARC behavior, generic specialization, and memory layout—to write fast, efficient code without premature micro-optimization.
 
 **Swift Version**: Swift 6.2+ (for InlineArray, Span, `@concurrent`)
-**Xcode**: 16+
-**Platforms**: iOS 18+, macOS 15+
+**Xcode**: 26+
 
 **Related Skills**:
 - `axiom-performance (skills/performance-profiling.md)` — Use Instruments to measure (do this first!)
@@ -986,7 +985,7 @@ Use for building byte arrays, binary serialization, image pixel data. Apple's Sw
 
 ### Temporary Allocation
 
-`withTemporaryAllocation(of:capacity:)` / `(byteCount:alignment:)` is the safe successor to `withUnsafeTemporaryAllocation`: same scoped, stack-or-heap temporary storage, but the closure receives an `OutputSpan`/`OutputRawSpan` instead of a raw buffer pointer. It needs the Xcode 27 toolchain, not an OS 27 runtime: the SDK declares it (and `OutputSpan`/`OutputRawSpan`) available from iOS 12.2/macOS 10.14.4, and `@_alwaysEmitIntoClient` emits it into your binary. No `@available` gate.
+`withTemporaryAllocation(of:capacity:)` / `(byteCount:alignment:)` is the safe successor to `withUnsafeTemporaryAllocation`: same scoped, stack-or-heap temporary storage, but the closure receives an `OutputSpan`/`OutputRawSpan` instead of a raw buffer pointer. It needs the Xcode 27 toolchain, not an OS 27 runtime: it (and `OutputSpan`/`OutputRawSpan`) is `@_alwaysEmitIntoClient`, emitted into your binary, and available below the floor. No `@available` gate.
 
 ```swift
 func fill(keeping capacity: Int) -> Int {

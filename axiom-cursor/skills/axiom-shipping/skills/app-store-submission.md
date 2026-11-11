@@ -413,7 +413,7 @@ Run this entire checklist before every submission. Check every item, not just th
 
 ### 1. Build Configuration
 
-- [ ] Built with current required SDK (iOS 18 SDK / Xcode 16 as of 2025; iOS 26 SDK / Xcode 26 required starting April 28, 2026)
+- [ ] Built with current required SDK (iOS 26 SDK / Xcode 26 or later, required since April 28, 2026)
 - [ ] Launch screen declared if building with the iOS 27 SDK or later — Info.plist must contain one of `UILaunchScreen`, `UILaunchStoryboardName`, `UILaunchScreens`, `UILaunchStoryboards`; App Store Connect validates at upload, iPhone AND iPad apps, App Store and alternative marketplaces alike (TN3208)
 - [ ] `ITSAppUsesNonExemptEncryption` set in Info.plist (`NO` if only HTTPS)
 - [ ] App tested on physical device with latest shipping iOS version
@@ -499,7 +499,7 @@ Run this entire checklist before every submission. Check every item, not just th
 - [ ] Updated age rating questionnaire completed (required since January 31, 2026)
 - [ ] Accessibility Nutrition Labels declared (becoming required for new submissions)
 - [ ] External AI service consent modal (if app sends personal data to external AI)
-- [ ] SDK minimum version met (Xcode 16/iOS 18 SDK now; Xcode 26/iOS 26 SDK starting April 28, 2026)
+- [ ] SDK minimum version met (Xcode 26/iOS 26 SDK or later, required since April 28, 2026)
 
 ### 9. New for the 27 cycle
 

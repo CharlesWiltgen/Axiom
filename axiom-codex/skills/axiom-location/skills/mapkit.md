@@ -25,12 +25,12 @@ MapKit patterns and anti-patterns for iOS apps. Prevents common mistakes: using 
 
 | Anti-Pattern | Time Cost | Fix |
 |---|---|---|
-| Using MKMapView when SwiftUI Map suffices | 2-4 hours UIViewRepresentable boilerplate | Use SwiftUI `Map {}` for standard map features (iOS 17+) |
+| Using MKMapView when SwiftUI Map suffices | 2-4 hours UIViewRepresentable boilerplate | Use SwiftUI `Map {}` for standard map features |
 | Creating annotations in SwiftUI view body | UI freeze with 100+ items, view recreation on every update | Move annotations to model, use `@State` or `@Observable` |
 | No annotation view reuse (MKMapView) | Memory spikes, scroll lag with 500+ annotations | `dequeueReusableAnnotationView(withIdentifier:for:)` |
 | `setRegion` in `updateUIView` without guard | Infinite loop — region change triggers update, update sets region | Guard with `mapView.region != region` or use flag |
 | Ignoring MapCameraPosition (SwiftUI) | Can't programmatically control camera, broken "center on user" | Bind `position` parameter to `@State var cameraPosition` |
-| Synchronous geocoding on main thread | UI freeze for 1-3 seconds per geocode | Use `MKGeocodingRequest(addressString:)` and `try await request.mapItems` (iOS 26+); `CLGeocoder` is deprecated from iOS 26, so use it only below that |
+| Synchronous geocoding on main thread | UI freeze for 1-3 seconds per geocode | Use `MKGeocodingRequest(addressString:)` and `try await request.mapItems`; `CLGeocoder` is deprecated from iOS 26 |
 | Not filtering annotations to visible region | Loading all 10K annotations at once | Use `mapView.annotations(in:)` or fetch by visible region |
 | Ignoring `resultTypes` in MKLocalSearch | Irrelevant results, slow search | Set `.resultTypes = [.pointOfInterest]` or `.address` to filter |
 
@@ -43,15 +43,12 @@ MapKit patterns and anti-patterns for iOS apps. Prevents common mistakes: using 
 ```dot
 digraph {
     "Need map in app?" [shape=diamond];
-    "iOS 17+ target?" [shape=diamond];
     "Need custom tile overlay?" [shape=diamond];
     "Need fine-grained delegate control?" [shape=diamond];
     "Use SwiftUI Map" [shape=box];
     "Use MKMapView\nvia UIViewRepresentable" [shape=box];
 
-    "Need map in app?" -> "iOS 17+ target?" [label="yes"];
-    "iOS 17+ target?" -> "Need custom tile overlay?" [label="yes"];
-    "iOS 17+ target?" -> "Use MKMapView\nvia UIViewRepresentable" [label="no"];
+    "Need map in app?" -> "Need custom tile overlay?" [label="yes"];
     "Need custom tile overlay?" -> "Use MKMapView\nvia UIViewRepresentable" [label="yes"];
     "Need custom tile overlay?" -> "Need fine-grained delegate control?" [label="no"];
     "Need fine-grained delegate control?" -> "Use MKMapView\nvia UIViewRepresentable" [label="yes"];
@@ -67,14 +64,13 @@ digraph {
 - Shape overlays (circle, polygon, polyline)
 - Map style selection (standard, imagery, hybrid)
 - Selection handling
-- Clustering
 
 #### When MKMapView is Required
 
 - Custom tile overlays (e.g., OpenStreetMap, custom imagery)
 - Fine-grained delegate control (willBeginLoadingMap, didFinishLoadingMap)
 - Custom annotation view animations beyond SwiftUI
-- Pre-iOS 17 deployment target
+- Annotation clustering (`clusteringIdentifier` on `MKAnnotationView`)
 - Advanced overlay rendering with custom MKOverlayRenderer subclasses
 
 ### Decision Tree 2: Annotation Strategy by Count
@@ -86,7 +82,6 @@ Annotation count?
 │
 ├─ 100-1000 → Enable clustering
 │   Set .clusteringIdentifier on annotation views
-│   SwiftUI: Marker("", coordinate:).tag(id)
 │   MKMapView: view.clusteringIdentifier = "poi"
 │
 └─ 1000+ → Server-side clustering or visible-region filtering
@@ -246,7 +241,7 @@ Map {
 }
 ```
 
-### CLServiceSession (iOS 17+)
+### CLServiceSession
 
 For continuous location display on a map, create a `CLServiceSession`:
 

@@ -95,7 +95,7 @@ What kind of window?
 │  ├─ Document-based (files on disk)? → DocumentGroup
 │  └─ Non-document? → WindowGroup
 ├─ Auxiliary window showing app state?
-│  ├─ Should float above other windows? → UtilityWindow (macOS 15+)
+│  ├─ Should float above other windows? → UtilityWindow
 │  ├─ Exactly one instance? → Window
 │  └─ Multiple instances (e.g., detail per item)? → WindowGroup (with .commandsRemoved())
 ├─ Menu bar control?
@@ -351,7 +351,7 @@ MenuBarExtra("Dashboard", systemImage: "chart.bar") {
 .menuBarExtraStyle(.window)
 ```
 
-### Floating Utility Panel (macOS 15+)
+### Floating Utility Panel
 
 ```swift
 UtilityWindow("Inspector", id: "inspector") {
@@ -410,13 +410,13 @@ The title bar is data-bearing chrome — title, a secondary line, and (for docum
 ```swift
 DetailView(project: project)
     .navigationTitle(project.name)
-    .navigationSubtitle("\(project.trackCount) tracks")   // macOS 11+; iOS 26+
+    .navigationSubtitle("\(project.trackCount) tracks")
     .navigationDocument(project.fileURL)                  // document proxy in the title bar
 ```
 
-- `navigationSubtitle` renders alongside/below the title (macOS 11, Mac Catalyst 14; iPhone and iPad from iOS 26). Use it for context that would otherwise clutter the content — item counts, sync state, the open folder.
-- `navigationDocument` (iOS 16 / macOS 13) takes any `Transferable`; pass a file `URL` and the Mac title bar gets the classic **proxy icon** (hover-revealed since macOS 11) — draggable into Finder/other apps, ⌘-click shows the path menu. `DocumentGroup` apps get this for free; this modifier is for document-shaped windows outside `DocumentGroup`.
-- Peers when you're not in SwiftUI scenes: `NSWindow.title`/`.subtitle`/`.representedURL` (AppKit), `UINavigationItem.documentProperties` (`UIDocumentProperties`, iOS 16) for the iPad desktop-class document header with its share/drag menu.
+- `navigationSubtitle` renders alongside/below the title (Mac, iPhone and iPad). Use it for context that would otherwise clutter the content — item counts, sync state, the open folder.
+- `navigationDocument` takes any `Transferable`; pass a file `URL` and the Mac title bar gets the classic **proxy icon** (hover-revealed) — draggable into Finder/other apps, ⌘-click shows the path menu. `DocumentGroup` apps get this for free; this modifier is for document-shaped windows outside `DocumentGroup`.
+- Peers when you're not in SwiftUI scenes: `NSWindow.title`/`.subtitle`/`.representedURL` (AppKit), `UINavigationItem.documentProperties` (`UIDocumentProperties`) for the iPad desktop-class document header with its share/drag menu.
 
 ### Displays with Different Scales
 
@@ -441,7 +441,7 @@ AppKit's signals are `viewDidChangeBackingProperties` / `NSWindow.didChangeBacki
 | defaultSize not working on relaunch | User resized previously | Expected behavior — defaultSize only applies without saved state |
 | Window closes → app quits | `Window` used as primary scene | Use `WindowGroup` for primary scene |
 | Menu bar extra not visible | Missing `LSUIElement` or wrong style | Check Info.plist; use `.menuBarExtraStyle(.window)` for rich content |
-| UtilityWindow not floating | Using plain `Window` | Use `UtilityWindow` (macOS 15+) for floating panels |
+| UtilityWindow not floating | Using plain `Window` | Use `UtilityWindow` for floating panels |
 | Keyboard shortcut not working | Applied at view level | Apply `.keyboardShortcut()` at scene level for window-opening shortcuts |
 | Blurry content after moving window to another display | Scale cached at launch | Read `\.displayScale` / `viewDidChangeBackingProperties`; rebuild scale-keyed caches |
 

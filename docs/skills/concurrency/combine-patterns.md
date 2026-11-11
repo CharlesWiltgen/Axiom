@@ -34,6 +34,6 @@ Use this skill when:
 
 ## Related
 
-- [Swift Concurrency](/skills/concurrency/swift-concurrency) – Modern async/await patterns; use for new code on iOS 17+
+- [Swift Concurrency](/skills/concurrency/swift-concurrency) – Modern async/await patterns; use for new code
 - **Timer Patterns** (routed via `axiom-concurrency`) — Dedicated Timer/DispatchSourceTimer lifecycle; use for Timer.publish patterns
 - **Memory Debugging** (routed via `axiom-performance`) — Instruments-based leak diagnosis when Combine pipelines cause retain cycles

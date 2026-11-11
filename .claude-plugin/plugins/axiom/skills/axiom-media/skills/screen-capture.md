@@ -1,7 +1,7 @@
 
 # Screen Capture — ScreenCaptureKit on iOS/iPadOS `OS27`
 
-`import ScreenCaptureKit` — capture the screen (or your own app) as a live video + audio stream, record it to a file, or buffer recent content for instant-replay clips. **New on iOS 27, iPadOS 27, tvOS 27, visionOS 27**; macOS has had it since 12.3. This is the modern replacement for ReplayKit-style capture.
+`import ScreenCaptureKit` — capture the screen (or your own app) as a live video + audio stream, record it to a file, or buffer recent content for instant-replay clips. **New on iOS 27, iPadOS 27, tvOS 27, visionOS 27**; already baseline on macOS. This is the modern replacement for ReplayKit-style capture.
 
 > **The iOS model is NOT the macOS model.** On macOS you enumerate `SCShareableContent` (displays/windows/apps) and build an `SCContentFilter` programmatically. **On iOS/iPadOS none of that exists** — `SCShareableContent`, `SCDisplay`, `SCWindow`, `SCRunningApplication`, and every `SCContentFilter` initializer are `API_UNAVAILABLE(ios)`. You get a filter **only** from the system **`SCContentSharingPicker`** (user-driven, privacy-preserving). Writing iOS capture from the macOS mental model will not compile.
 
@@ -12,7 +12,7 @@
 - Buffer the last ~15 s for instant-replay clips
 
 Not the same as:
-- **`ImageRenderer`** (SwiftUI, iOS 16+) — rasterizes a view *you* define to a static image/`CGImage`. It only renders your own view tree; it cannot capture the live screen or other apps. Use it for a snapshot of your own UI, not screen recording.
+- **`ImageRenderer`** (SwiftUI) — rasterizes a view *you* define to a static image/`CGImage`. It only renders your own view tree; it cannot capture the live screen or other apps. Use it for a snapshot of your own UI, not screen recording.
 - **ReplayKit** (`RPScreenRecorder`, `RPSystemBroadcastPickerView`, broadcast upload extensions) — the pre-27 path, deprecated in the 27 SDKs in favor of ScreenCaptureKit (`SCContentSharingPicker` replaces the broadcast picker). Streaming and mirroring no longer need a broadcast extension; keep ReplayKit only behind an availability check for earlier OS versions.
 
 ## The iOS flow

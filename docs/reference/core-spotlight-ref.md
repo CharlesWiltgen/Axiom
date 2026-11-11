@@ -83,7 +83,7 @@ func viewOrder(_ order: Order) {
     activity.isEligibleForPrediction = true
     activity.persistentIdentifier = order.id.uuidString
 
-    // Connect to App Intents — EntityIdentifier, not a raw String (iOS 18.2+)
+    // Connect to App Intents — EntityIdentifier, not a raw String
     activity.appEntityIdentifier = EntityIdentifier(for: OrderEntity.self, identifier: order.id)
 
     activity.becomeCurrent()

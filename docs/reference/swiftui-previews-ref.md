@@ -42,7 +42,7 @@ Questions you can ask your assistant that will draw from this reference:
 - Inline `DynamicProperty` declarations at the root of a `#Preview` body, with no wrapper view
 - Root-scope rule; SwiftUI only, not UIKit or AppKit
 
-### `PreviewModifier` Protocol (Xcode 16+, iOS 18+, macOS 15+)
+### `PreviewModifier` Protocol (Xcode 16+)
 - `makeSharedContext() async throws -> Context` and `body(content:context:)`
 - Shared `@Observable` state and SwiftData `ModelContainer` examples
 - Applying it with `traits: .modifier(...)`
@@ -78,17 +78,17 @@ Questions you can ask your assistant that will draw from this reference:
 
 ## Availability Matrix
 
-| API | Xcode | iOS |
-|---|---|---|
-| `#Preview` (no traits) | 15.0+ | 13.0+ |
-| `#Preview(_:traits:_:body:)` | 15.0+ | 17.0+ |
-| `PreviewTrait.landscapeLeft` | 15.0+ | 17.0+ |
-| `PreviewTrait.sizeThatFitsLayout` | 15.0+ | 17.0+ |
-| `PreviewTrait.fixedLayout(width:height:)` | 15.0+ | 17.0+ |
-| Widget `#Preview(as:)` | 15.0+ | 17.0+ |
-| `PreviewModifier` protocol | 16.0+ | 18.0+ (macOS 15+) |
-| `PreviewTrait.modifier(_:)` | 16.0+ | 18.0+ |
-| `@Previewable` macro | 16.0+ | 17.0+ (back-deployed) |
+| API | Xcode |
+|---|---|
+| `#Preview` (no traits) | 15.0+ |
+| `#Preview(_:traits:_:body:)` | 15.0+ |
+| `PreviewTrait.landscapeLeft` | 15.0+ |
+| `PreviewTrait.sizeThatFitsLayout` | 15.0+ |
+| `PreviewTrait.fixedLayout(width:height:)` | 15.0+ |
+| Widget `#Preview(as:)` | 15.0+ |
+| `PreviewModifier` protocol | 16.0+ |
+| `PreviewTrait.modifier(_:)` | 16.0+ |
+| `@Previewable` macro | 16.0+ |
 
 ## Documentation Scope
 

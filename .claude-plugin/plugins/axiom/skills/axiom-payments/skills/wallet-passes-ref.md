@@ -332,7 +332,7 @@ All three are **failable** and **iOS / visionOS 27 only** (`unavailable` on watc
 means the bytes did not parse, which is where a malformed archive surfaces now that you are no longer
 constructing `PKPass` values yourself.
 
-For SwiftUI, `AddPassToWalletButton(action:)` wraps this (iOS 16+).
+For SwiftUI, `AddPassToWalletButton(action:)` wraps this.
 
 ## Image Filename + Dimension Reference
 
@@ -387,8 +387,8 @@ Limits: up to 10 passes, max 150 MB total.
 
 | View | Purpose |
 |------|---------|
-| `AddPassToWalletButton(action:)` | iOS 16+ — Add to Apple Wallet (`_PassKit_SwiftUI`) |
-| `VerifyIdentityWithWalletButton(_:action:)` | iOS 16+ — Verify with Wallet (`_PassKit_SwiftUI`) |
+| `AddPassToWalletButton(action:)` | Add to Apple Wallet (`_PassKit_SwiftUI`) |
+| `VerifyIdentityWithWalletButton(_:action:)` | Verify with Wallet (`_PassKit_SwiftUI`) |
 
 Use these instead of CSS-styled custom buttons; they handle localization and HIG compliance.
 

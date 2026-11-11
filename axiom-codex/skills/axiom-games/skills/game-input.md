@@ -19,7 +19,7 @@ Guide to player input for games on Apple platforms: on-screen touch controls wit
 
 ## 1. Mental Model: One GCController Pipeline
 
-The TouchController framework (iOS 26+, iPhone/iPad only — not macCatalyst, visionOS, tvOS, or macOS) builds on top of the GameController framework. When you enable a touch controller, it **shows up as a `GCController` object**: you poll its state or set value-changed handlers exactly like a physical controller. Game logic written against `GCController` needs no changes — touch controls are an input source, not a second input system.
+The TouchController framework (iPhone/iPad only — not macCatalyst, visionOS, tvOS, or macOS) builds on top of the GameController framework. When you enable a touch controller, it **shows up as a `GCController` object**: you poll its state or set value-changed handlers exactly like a physical controller. Game logic written against `GCController` needs no changes — touch controls are an input source, not a second input system.
 
 ```
 UIKit touches → TCTouchController → GCController profile → your existing game logic
@@ -318,7 +318,7 @@ To align buffered input with the accessory's tracked pose, pass an ARKit accesso
 
 ## 8. Mouse and Keyboard as Game Input (GCMouse / GCKeyboard)
 
-iPad mice/trackpads, Catalyst, and iPhone Mirroring put a real mouse and keyboard in front of your game. GameController treats them like controllers (iOS 14) — same connect-notification + handler pattern as `GCController`, raw deltas instead of UIKit gestures:
+iPad mice/trackpads, Catalyst, and iPhone Mirroring put a real mouse and keyboard in front of your game. GameController treats them like controllers — same connect-notification + handler pattern as `GCController`, raw deltas instead of UIKit gestures:
 
 ```swift
 NotificationCenter.default.addObserver(

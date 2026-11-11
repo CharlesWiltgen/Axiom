@@ -12,8 +12,8 @@ The Vision framework provides computer vision capabilities for:
 - **Face detection** – Bounding boxes and detailed landmarks
 - **Text recognition** – Fast or accurate OCR with language support
 - **Barcode/QR detection** – 20+ symbologies with revision history
-- **Document scanning** – Edge detection, perspective correction, structured extraction (iOS 26+)
-- **Live scanning** – DataScannerViewController for real-time text/barcode (iOS 16+)
+- **Document scanning** – Edge detection, perspective correction, structured extraction
+- **Live scanning** – DataScannerViewController for real-time text/barcode
 
 ## When to Use
 
@@ -57,17 +57,17 @@ Detect body pose?
 
 Recognize text?
 ├─ Static image → VNRecognizeTextRequest (fast or accurate)
-├─ Live camera → DataScannerViewController (iOS 16+)
+├─ Live camera → DataScannerViewController
 └─ Need custom words → VNRecognizeTextRequest.customWords
 
 Detect barcodes?
 ├─ Static image → VNDetectBarcodesRequest
-├─ Live camera → DataScannerViewController (iOS 16+)
+├─ Live camera → DataScannerViewController
 └─ Need specific symbologies → Set .symbologies property
 
 Scan documents?
-├─ Need system UI → VNDocumentCameraViewController (iOS 13+)
-├─ Need structured data (iOS 26+) → RecognizeDocumentsRequest
+├─ Need system UI → VNDocumentCameraViewController
+├─ Need structured data → RecognizeDocumentsRequest
 └─ Programmatic edges → VNDetectDocumentSegmentationRequest
 ```
 
@@ -129,7 +129,7 @@ let text = observations.compactMap { $0.topCandidates(1).first?.string }
 
 ### Live Camera Scanning (DataScannerViewController)
 
-Scan barcodes and text in real-time with iOS 16+ VisionKit:
+Scan barcodes and text in real-time with VisionKit:
 
 ```swift
 let scanner = DataScannerViewController(
@@ -161,17 +161,6 @@ present(scanner, animated: true) {
 
 | API | Minimum Version |
 |-----|-----------------|
-| Subject segmentation (instance masks) | iOS 17+ |
-| VisionKit subject lifting | iOS 16+ |
-| Hand pose | iOS 14+ |
-| Body pose (2D) | iOS 14+ |
-| Body pose (3D) | iOS 17+ |
-| Person instance segmentation | iOS 17+ |
-| Text recognition (VNRecognizeTextRequest) | iOS 13+ |
-| Barcode detection (VNDetectBarcodesRequest) | iOS 11+ |
-| DataScannerViewController | iOS 16+ |
-| Document camera (VNDocumentCameraViewController) | iOS 13+ |
-| RecognizeDocumentsRequest (structured) | iOS 26+ |
 | Tap-to-segment (GenerateIterativeSegmentationRequest) | iOS 27+ (not watchOS) |
 | Vision on watchOS (modern Swift subset) | watchOS 27+ |
 

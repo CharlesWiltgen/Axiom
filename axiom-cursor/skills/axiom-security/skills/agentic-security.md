@@ -155,7 +155,7 @@ The system auto-triggers confirmations for high-risk actions. Risk = static meta
 
 ### Lock-Screen Authentication Policy
 
-Siri runs from the lock screen, so an attacker holding a locked device can attempt to invoke your intents. Gate risky intents on unlock with `authenticationPolicy` (API exists since iOS 16):
+Siri runs from the lock screen, so an attacker holding a locked device can attempt to invoke your intents. Gate risky intents on unlock with `authenticationPolicy`:
 
 ```swift
 struct DeletePhotoIntent: DeleteIntent {

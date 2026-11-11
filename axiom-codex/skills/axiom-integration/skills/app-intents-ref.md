@@ -70,7 +70,7 @@ struct OpenCollectionIntent: OpenIntent { /* ... */ }
 
 ### Onscreen Entities
 
-Associate app entities with visible content so users can ask Siri or ChatGPT about what's on screen (`NSUserActivity.appEntityIdentifier` is iOS 18.2+):
+Associate app entities with visible content so users can ask Siri or ChatGPT about what's on screen:
 
 ```swift
 struct LandmarkDetailView: View {
@@ -86,7 +86,7 @@ struct LandmarkDetailView: View {
 }
 ```
 
-`.userActivity` marks the one item a detail view shows. For a list, tag each row with `.appEntityIdentifier(_:)` (iOS 18.4+) so Siri can resolve "open the third one"; a `List` with selection takes `.appEntityIdentifier(forSelectionType:identifier:)` instead, whose closure maps a selection value to an `EntityIdentifier?`:
+`.userActivity` marks the one item a detail view shows. For a list, tag each row with `.appEntityIdentifier(_:)` so Siri can resolve "open the third one"; a `List` with selection takes `.appEntityIdentifier(forSelectionType:identifier:)` instead, whose closure maps a selection value to an `EntityIdentifier?`:
 
 ```swift
 List(landmarks) { landmark in
@@ -183,10 +183,8 @@ struct SendMessageIntent: AppIntent {
     // OPTIONAL: Discovery in Shortcuts/Spotlight
     static let isDiscoverable: Bool = true
 
-    // OPTIONAL: Execution context (iOS 26+) — replaces the deprecated `openAppWhenRun`
+    // OPTIONAL: Execution context — replaces the deprecated `openAppWhenRun`
     static let supportedModes: IntentModes = .background
-    // iOS 18 deployment targets use the boolean instead (deprecated in iOS 26):
-    // static let openAppWhenRun: Bool = false
 
     // OPTIONAL: Authentication requirement
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
@@ -220,7 +218,7 @@ struct BookAppointmentIntent: AppIntent {
 
 #### Optional parameters in update intents
 
-In an intent that edits an existing record, a `nil` optional can mean "clear it" or "not mentioned", and a nil check can't tell them apart. Read the parameter's `valueState` (iOS 18.2+). An `@AppIntent(schema:)` intent's properties get the `IntentParameter` wrapper even without `@Parameter`, so `$property` works there too:
+In an intent that edits an existing record, a `nil` optional can mean "clear it" or "not mentioned", and a nil check can't tell them apart. Read the parameter's `valueState`. An `@AppIntent(schema:)` intent's properties get the `IntentParameter` wrapper even without `@Parameter`, so `$property` works there too:
 
 ```swift
 switch $recurrence.valueState {
@@ -338,7 +336,7 @@ struct PlaceOrderIntent: AppIntent {
 - Referencing a `@MainActor` type's `static let shared` inside the autoclosure warns in Swift 6 (`main actor-isolated static property 'shared' can not be referenced from a Sendable closure`); read it into a local first, as above.
 - An unregistered dependency traps on first access, uncatchably. `@Dependency(default:)` (autoclosure or async throwing closure) is only for a service that may be absent: `skills/app-intents.md`, Dependencies.
 
-### Undo (26.0+)
+### Undo
 
 ```swift
 struct ArchiveNoteIntent: UndoableIntent {
@@ -633,7 +631,7 @@ struct UnlockVaultIntent: AppIntent {
 }
 ```
 
-`IntentAuthenticationPolicy` itself is iOS 16+, not a 27-cycle addition.
+`IntentAuthenticationPolicy` predates 27; it needs no gate.
 
 ### Schema-Adopting Intents: Inherited Policies and Risk-Based Confirmations OS27
 
@@ -651,7 +649,7 @@ The security-side treatment (threat modeling, lock-screen attack framing, label-
 
 ### Intent Modes
 
-Use `supportedModes` (iOS 26+) for granular control over execution context. It replaces the boolean `openAppWhenRun`, which is **deprecated in iOS 26** — keep `openAppWhenRun` only for iOS 18 deployment targets:
+Use `supportedModes` for granular control over execution context. It replaces the boolean `openAppWhenRun`, which is **deprecated in iOS 26**:
 
 ```swift
 struct GetCrowdStatusIntent: AppIntent {
@@ -775,55 +773,6 @@ struct OpenTabIntent: AppIntent {
 
 Options: `.default` (any target), `.main`, `.appIntentsExtension`, `.widgetKitExtension`. `EntityQuery` and `IntentValueQuery` have the same `allowedExecutionTargets`. Pinning to `.main` defeats extension execution and adds launch latency, so pin only what needs the app's process.
 
-### Background Execution — iOS 18 (pre-`supportedModes`)
-
-On iOS 18, where `supportedModes` is unavailable, use the boolean `openAppWhenRun` (deprecated in iOS 26 — prefer `supportedModes` above when targeting iOS 26+):
-
-```swift
-struct QuickToggleIntent: AppIntent {
-    static let openAppWhenRun: Bool = false // Runs in background
-
-    func perform() async throws -> some IntentResult {
-        // Executes without opening app
-        await SettingsService.shared.toggle(setting: .darkMode)
-        return .result()
-    }
-}
-```
-
-### Foreground Continuation — iOS 18 (pre-`supportedModes`)
-
-For iOS 18 targets, pair a background intent with a foreground one via `opensIntent` (the iOS 26+ path is `.foreground(.dynamic)` + `continueInForeground`, shown above):
-
-```swift
-struct EditDocumentIntent: AppIntent {
-    @Parameter(title: "Document")
-    var document: DocumentEntity
-
-    func perform() async throws -> some IntentResult {
-        // Open app to continue in UI
-        let openIntent = OpenDocumentIntent()
-        openIntent.document = document
-        return .result(opensIntent: openIntent)
-    }
-}
-
-struct OpenDocumentIntent: AppIntent {
-    static let openAppWhenRun: Bool = true
-
-    @Parameter(title: "Document")
-    var document: DocumentEntity
-
-    func perform() async throws -> some IntentResult {
-        // App is now foreground, safe to update UI
-        await MainActor.run {
-            DocumentCoordinator.shared.open(document: document)
-        }
-        return .result()
-    }
-}
-```
-
 ---
 
 ## Confirmation Dialogs
@@ -852,9 +801,9 @@ struct DeleteTaskIntent: AppIntent {
 
 ---
 
-## Multiple Choice API (iOS 26+)
+## Multiple Choice API
 
-Request user input with structured options (`IntentChoiceOption` and `requestChoice(between:dialog:)` are iOS 26+ — gate call sites with `if #available(iOS 26, *)` on lower deployment targets):
+Request user input with structured options:
 
 ```swift
 let options = [
@@ -894,7 +843,7 @@ func perform() async throws -> some IntentResult {
 }
 ```
 
-### SnippetIntent (iOS 26+)
+### SnippetIntent
 
 Return interactive snippets with follow-up action buttons:
 
@@ -953,7 +902,6 @@ struct AddFavoriteLandmarkIntent: AppIntent {
 
 - The snippet intent's `perform()` must be read-only and safe to re-run; the system re-runs it after each control intent.
 - Never point a button at the snippet intent itself. Call the static `LandmarkSnippetIntent.reload()` only for updates that don't come from a tap.
-- `SnippetIntent` is iOS 26+. A pre-26 fallback must be a separate intent: one opaque result type can't return both kinds.
 
 ---
 
@@ -983,7 +931,7 @@ This enables modular intent definitions across package boundaries. The app targe
 
 ### Overview
 
-The **Use Model action** in Shortcuts (iOS 18.1+) allows users to incorporate Apple Intelligence models into their automation workflows. Your app's entities can be passed to language models for filtering, transformation, and reasoning.
+The **Use Model action** in Shortcuts allows users to incorporate Apple Intelligence models into their automation workflows. Your app's entities can be passed to language models for filtering, transformation, and reasoning.
 
 **Key capability** Under the hood, the action passes a JSON representation of your entity to the model, so you'll want to make sure to expose any information you want it to be able to reason over, in the entity definition.
 
@@ -1138,8 +1086,6 @@ Enable iterative refinement before passing to next action:
 ---
 
 ## IndexedEntity: Automatic Find Actions
-
-**Availability** `IndexedEntity` is iOS 18+; the `indexingKey:` and `customIndexingKey:` forms of `@Property` used below are iOS 18.4+.
 
 ### Overview
 
@@ -1307,7 +1253,7 @@ struct TripEntity: AppEntity, IndexedEntity {
 
 ### Overview
 
-**Spotlight on Mac** (macOS Tahoe 26+) allows users to run your app's intents directly from system search. Intents that work in Shortcuts automatically work in Spotlight with proper configuration.
+**Spotlight on Mac** allows users to run your app's intents directly from system search. Intents that work in Shortcuts automatically work in Spotlight with proper configuration.
 
 **Key principle** Spotlight is all about running things quickly. To do that, people need to be able to provide all the information your intent needs to run directly in Spotlight.
 
@@ -1413,7 +1359,7 @@ struct TimezoneQuery: EnumerableEntityQuery {
 
 ### On-Screen Content Tagging
 
-Tag the active screen so Spotlight suggests its entity for parameters. SwiftUI, lists and selection: Onscreen Entities above. In UIKit, a view takes `view.appEntityIdentifier` (iOS 18.4+); a view controller sets its `NSUserActivity`:
+Tag the active screen so Spotlight suggests its entity for parameters. SwiftUI, lists and selection: Onscreen Entities above. In UIKit, a view takes `view.appEntityIdentifier`; a view controller sets its `NSUserActivity`:
 
 ```swift
 // In your detail view controller
@@ -1460,7 +1406,7 @@ struct EventEntity: AppEntity, IndexedEntity {
 // Background intent - runs without opening app
 struct CreateEventIntent: AppIntent {
     static let title: LocalizedStringResource = "Create Event"
-    static let supportedModes: IntentModes = .background  // iOS 26+ (was `openAppWhenRun = false`)
+    static let supportedModes: IntentModes = .background  // was `openAppWhenRun = false`
 
     @Parameter(title: "Title")
     var title: String
@@ -1489,7 +1435,7 @@ struct CreateEventIntent: AppIntent {
 // Foreground intent - opens app to specific event
 struct OpenEventIntent: AppIntent {
     static let title: LocalizedStringResource = "Open Event"
-    static let supportedModes: IntentModes = .foreground  // iOS 26+ (was `openAppWhenRun = true`)
+    static let supportedModes: IntentModes = .foreground  // was `openAppWhenRun = true`
 
     @Parameter(title: "Event")
     var event: EventEntity
@@ -1543,7 +1489,7 @@ Without donations there's nothing to suggest, however the prediction is worded.
 
 ### Overview
 
-**Personal Automations** arrive on macOS (macOS Tahoe 26+) with Mac-specific triggers:
+**Personal Automations** are available on macOS with Mac-specific triggers:
 
 #### New Mac Automation Types
 - **Folder Automation** — Trigger when files added/removed from folder
@@ -1597,7 +1543,7 @@ With automations, your intents are now accessible from:
 
 **App schemas** are predefined system understandings of common concepts — messages, contacts, photos, calendar events. When your `AppEntity` / `AppIntent` / `AppEnum` conforms to a schema, Siri and Apple Intelligence already know how to reason about it and drive it with natural language — you map the schema's parameters onto your app's logic; the system handles the language. Schemas are grouped into **domains** (messages, mail, photos, calendar, …); a domain is "a contract between your app and Siri".
 
-> App schemas debuted in iOS 18 (then *assistant schemas*). The 27 cycle renames the macros, greatly expands the domains, and adds Xcode build-time tooling. The form below is current.
+> App schemas began as *assistant schemas*. The 27 cycle renames the macros, greatly expands the domains, and adds Xcode build-time tooling. The form below is current.
 
 ### Adopting a schema
 
@@ -1630,16 +1576,16 @@ struct SendMessageIntent {
 
 Apple groups the domains in three tiers. It documents the primary domains as making actions available to Apple Intelligence and Siri, and the Shortcuts-specific domains as making them available in the Shortcuts app.
 
-| Tier | Domains | Since |
+| Tier | Domains | Availability |
 |---|---|---|
 | Primary — Apple Intelligence and Siri | Audio, Calendar, Clock, Maps, Messages, Notes, Phone, Reminders | `OS27` |
-| | Camera | iOS 18+, macOS 15+, visionOS 2+ |
-| | Mail, Photos, System (in-app search) | iOS 18+, macOS 15+, visionOS 2+, with schemas added in `OS27` |
+| | Camera | — |
+| | Mail, Photos, System (in-app search) | schemas added in `OS27` |
 | | Video (play, trailers, watch list) | iOS 27.3+, tvOS 27.3+, visionOS 27.3+; not macOS |
-| Single-purpose | Visual Intelligence (camera search results) | iOS 26+, macOS 27+; not visionOS |
+| Single-purpose | Visual Intelligence (camera search results) | `macOS27`; not visionOS |
 | | Assistant (side-button launch of a voice app, Japan) | iOS 26.2+; not macOS/visionOS |
-| Shortcuts-specific | Books, Files, Journal, Presentation, Reader, Spreadsheet, Whiteboard, WordProcessor | iOS 18+, macOS 15+, visionOS 2+ |
-| | Browser | iOS 18+, macOS 15+, visionOS 2+, with schemas added in `OS27` |
+| Shortcuts-specific | Books, Files, Journal, Presentation, Reader, Spreadsheet, Whiteboard, WordProcessor | — |
+| | Browser | schemas added in `OS27` |
 
 No domain exists on watchOS; Video, from 27.3, is the only one on tvOS. Every schema's required members, parameters, return types, enum cases and deprecations, plus the schema build errors and their fixes: `skills/app-schemas-ref.md`. Moving a SiriKit Lists/Notes app to the Notes and Reminders domains: `skills/siri-notes-reminders.md`.
 
@@ -1965,7 +1911,7 @@ func perform() async throws -> some IntentResult {
 struct StartWorkoutIntent: AppIntent {
     static let title: LocalizedStringResource = "Start Workout"
     static let description: IntentDescription = "Starts a new workout session"
-    static let supportedModes: IntentModes = .foreground  // iOS 26+ (was `openAppWhenRun = true`)
+    static let supportedModes: IntentModes = .foreground  // was `openAppWhenRun = true`
 
     @Parameter(title: "Workout Type")
     var workoutType: WorkoutType
@@ -2096,7 +2042,7 @@ struct TaskListQuery: EntityQuery, EntityStringQuery {
 - ☐ Intents marked `isDiscoverable` appear in Shortcuts
 - ☐ Destructive actions request confirmation
 - ☐ `perform()` reaches the main actor through `await` (`MainActor.run` or a `@MainActor` call), or is a `@MainActor` method when most of it is UI work, never a `@MainActor` intent type; URLs open via `OpenURLIntent`, not `UIApplication`
-- ☐ Foreground intents declare `.foreground` in `supportedModes` (iOS 26+; `openAppWhenRun = true` is the deprecated pre-26 equivalent)
+- ☐ Foreground intents declare `.foreground` in `supportedModes`, not the deprecated `openAppWhenRun = true`
 - ☐ Entity `displayRepresentation` shows meaningful info
 - ☐ Each intent covered by an AppIntentsTesting test in a UI Testing Bundle `OS27`
 - ☐ Siri AI (27.3): chosen intents are tools with full metadata, every exposed entity property is described, `sirimetadataanalyzer` exits 0, SiriEvaluations scenarios pass (`skills/siri-ai.md`, `skills/siri-evaluations-ref.md`)

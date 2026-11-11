@@ -3,7 +3,7 @@ name: shareplay-ref
 description: GroupActivities API reference — session, messenger, journal, activation, metadata, and the deprecation table
 skill_type: reference
 version: 1.0
-apple_platforms: iOS 15+, macOS 12+, tvOS 15+, visionOS 1+ (not watchOS)
+apple_platforms: not watchOS
 ---
 
 # GroupActivities Reference

@@ -126,7 +126,7 @@ Use this reference when:
 | `ARSCNView` | `RealityView` + `AnchorEntity` | Legacy → modern |
 | `ARSCNViewDelegate` | `AnchorEntity` auto-tracking | Event-driven |
 | `renderer(_:didAdd:for:)` | `AnchorEntity(.plane)` | Declarative anchoring |
-| `ARWorldTrackingConfiguration` | `SpatialTrackingSession` | iOS 18+ |
+| `ARWorldTrackingConfiguration` | `SpatialTrackingSession` | Declarative tracking |
 
 ---
 

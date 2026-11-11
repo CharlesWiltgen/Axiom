@@ -9,11 +9,11 @@ Reference for CarPlay turn-by-turn navigation apps — base view rules, route gu
 
 Navigation apps have more capabilities than any other CarPlay category:
 
-- **Base view** for drawing maps (iOS 12+)
-- **CarPlay Dashboard** second map (iOS 13.4+)
-- **Instrument cluster** map display (iOS 15.4+)
-- **HUD metadata** for maneuver display in head-up displays and smaller cluster screens (iOS 17.4+)
-- **Multitouch gestures** (iOS 26+)
+- **Base view** for drawing maps
+- **CarPlay Dashboard** second map
+- **Instrument cluster** map display
+- **HUD metadata** for maneuver display in head-up displays and smaller cluster screens
+- **Multitouch gestures**
 
 This additional surface area carries additional rules. The base-view-is-for-maps-only rule (Dev Guide p.6 rule #2) is the one most navigation devs violate.
 
@@ -21,12 +21,7 @@ This additional surface area carries additional rules. The base-view-is-for-maps
 
 Source: *CarPlay Developer Guide*, Jun 2026, p.34.
 
-| iOS version | Center display | CarPlay Dashboard | Instrument cluster | HUD metadata |
-|---|---|---|---|---|
-| iOS 12 | ● |   |   |   |
-| iOS 13.4 | ● | ● |   |   |
-| iOS 15.4 | ● | ● | ● |   |
-| iOS 17.4+ | ● | ● | ● | ● |
+Four display surfaces: the center display, CarPlay Dashboard, the instrument cluster, and HUD metadata.
 
 "Support these capabilities for a seamless experience in all vehicle configurations."
 
@@ -148,7 +143,7 @@ digraph routeguidance {
     choose [label="Choose route and\nstart guidance" shape=box];
     view [label="View trip info\n+ upcoming maneuvers" shape=box];
     end [label="End guidance" shape=box];
-    reroute [label="Re-route\n(iOS 17.4+; segments\nform iOS 26.4+)" shape=box];
+    reroute [label="Re-route\n(segments form\nfrom iOS 26.4)" shape=box];
 
     start -> select;
     select -> preview;
@@ -289,7 +284,7 @@ mapTemplate.present(navigationAlert: alert, animated: true)
 
 "Navigation alerts can be configured to automatically disappear after a fixed interval. They may also be shown as a notification, even when your app is not in the foreground."
 
-iOS 16+ adds: longer subtitle text (prior versions limited to 3 lines), no action buttons (simple close), and action buttons with custom colors.
+Alerts support longer subtitle text, no action buttons (simple close), and action buttons with custom colors.
 
 Source: *Developer Guide* p.47.
 
@@ -328,11 +323,11 @@ rather than hardcoding — `CPNavigationAlert.maximumActionsCount`,
 
 Source: *Developer Guide* p.48, reinforcing navigation rule #6 on p.6.
 
-### Re-route (iOS 17.4+; segments form iOS 26.4+)
+### Re-route (segments form from iOS 26.4)
 
 "When route guidance is paused you can return to an active guidance state by using the `CPNavigationSession` method `resumeTrip(updatedRouteSegments:currentSegment:rerouteReason:)` (**iOS 26.4+**)."
 
-The earlier form, `resumeTrip(updatedRouteInformation:)` with a `CPRouteInformation` object, shipped in iOS 17.4 and is **deprecated as of iOS 26.4** — keep it only for deployments that still target 17.4 through 26.3. iOS 27 adds `resumeNavigation(updatedTrip:…)` for when the destination itself changes (see *Reroute with a replacement trip* below).
+The earlier form, `resumeTrip(updatedRouteInformation:)` with a `CPRouteInformation` object, is **deprecated as of iOS 26.4** — keep it only for deployments that still target 26.0 through 26.3. iOS 27 adds `resumeNavigation(updatedTrip:…)` for when the destination itself changes (see *Reroute with a replacement trip* below).
 
 Source: *Developer Guide* p.48.
 
@@ -385,7 +380,7 @@ in-guidance options without leaving the session:
 session.optionsPanel = CPMapPanel(/* sections, button configuration */)
 ```
 
-## Multitouch (iOS 26+)
+## Multitouch
 
 Source: *Developer Guide* p.49, *WWDC25-216*.
 
@@ -470,13 +465,13 @@ Source: *Developer Guide* p.53-54.
 
 "People using your navigation app want to see important information, even when your app is not the foreground app in CarPlay."
 
-### Dashboard (iOS 13.4+)
+### Dashboard
 
 - `CPTemplateApplicationDashboardScene` subclass of `UIScene`.
 - `CPDashboardController` manages the dashboard; `CPDashboardButton` for in-card buttons.
 - Two buttons can appear in the guidance card area when not actively navigating — drivers interact via dashboard buttons as well as within your main app interface.
 
-### Instrument cluster (iOS 15.4+)
+### Instrument cluster
 
 - `CPTemplateApplicationInstrumentClusterScene` subclass of `UIScene`.
 - `CPInstrumentClusterController` manages the cluster display.
@@ -493,9 +488,9 @@ Source: *Developer Guide* p.53-54.
 
 Observe safe areas and light/dark mode (via `contentStyle` on the cluster scene, observed through `contentStyleDidChange(_:)`). The view area may be partially obscured — override `viewSafeAreaInsetsDidChange` and use `safeAreaLayoutGuide` to keep important content visible.
 
-## Metadata in Instrument Cluster or HUD (iOS 17.4+)
+## Metadata in Instrument Cluster or HUD
 
-Source: *Developer Guide* p.55-58. "Metadata can include maneuver state, maneuver type (e.g. 'turn right', 'make a U-turn'), junction type, and lane guidance information. Maneuver sharing works with iOS 17.4 or later."
+Source: *Developer Guide* p.55-58. "Metadata can include maneuver state, maneuver type (e.g. 'turn right', 'make a U-turn'), junction type, and lane guidance information."
 
 ### Declaring support
 
@@ -618,7 +613,7 @@ In CarPlay Simulator, start an active navigation session, click **Navigation** t
 | Using `traitCollection` for screen scale | Returns iPhone scale, not car scale | Use `carTraitCollection` |
 | Not responding to `mapTemplateDidCancelNavigation` | Rule #6: must immediately terminate route guidance when native system takes over | Implement the delegate method; call `CPNavigationSession.cancelTrip()` |
 | Holding audio session active between voice prompts | Keeps music ducked/spoken-audio paused even when not speaking | Only `setActive(YES)` when about to play; `setActive(NO)` immediately after |
-| Skipping the HUD metadata because you already draw instructions on screen | Cluster/HUD renders from metadata, not from your screen drawing | Provide maneuver metadata via `mapTemplateShouldProvideNavigationMetadata` + add maneuvers/lanes (iOS 17.4+) |
+| Skipping the HUD metadata because you already draw instructions on screen | Cluster/HUD renders from metadata, not from your screen drawing | Provide maneuver metadata via `mapTemplateShouldProvideNavigationMetadata` + add maneuvers/lanes |
 | Overlaying extra UI on the instrument cluster | Cluster guidelines: minimal clutter, upcoming route only, heading up | Trim aggressively; no overview maps in the cluster |
 | Testing only at 800×480@2x | Missing bugs at portrait, high-res, and cluster sizes | Test all four screen sizes + at least 2 cluster configs |
 | Forgetting scene manifest for Dashboard/Cluster | Scenes never created; second map never appears | Add `CPSupportsDashboardNavigationScene` and `CPSupportsInstrumentClusterNavigationScene` to `UIApplicationSceneManifest` |
@@ -636,7 +631,7 @@ In CarPlay Simulator, start an active navigation session, click **Navigation** t
 **WWDC:**
 
 - WWDC26-212 "Rev up your CarPlay app" — iOS 27 map panels (CPMapPanel/CPMapPanelItem/CPMapPanelSection), route details, EV charging connections
-- WWDC25-216 "Turbocharge your app for CarPlay" — iOS 26 multitouch, CarPlay Ultra
-- WWDC22-10016 "Get more mileage out of your app with CarPlay" — metadata in HUD (iOS 17.4)
-- **WWDC20-10635** "Accelerate your app with CarPlay" — Dashboard (iOS 13.4); instrument cluster added later in iOS 15.4
+- WWDC25-216 "Turbocharge your app for CarPlay" — multitouch, CarPlay Ultra
+- WWDC22-10016 "Get more mileage out of your app with CarPlay" — metadata in HUD
+- **WWDC20-10635** "Accelerate your app with CarPlay" — Dashboard
 - WWDC18-213 "CarPlay Audio and Navigation Apps" — CPManeuver, CPTrip, CPNavigationSession origins

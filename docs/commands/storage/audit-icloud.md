@@ -20,7 +20,7 @@ Scan your codebase for iCloud anti-patterns that cause sync failures, data confl
 
 ### MEDIUM (Data Loss Risk)
 - **Missing conflict resolution** – Not handling hasUnresolvedConflicts for iCloud Drive
-- **Legacy CloudKit APIs** – Using CKDatabase operations instead of CKSyncEngine (iOS 17+)
+- **Legacy CloudKit APIs** – Using CKDatabase operations instead of CKSyncEngine
 
 ## Usage
 

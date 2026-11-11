@@ -12,14 +12,14 @@ Capture is a four-stage pipeline:
 3. **Configure** — `SCStreamConfiguration` sets resolution, frame rate, audio, cursor, color, HDR.
 4. **Stream** — `SCStream` (filter + configuration + delegate) delivers `CMSampleBuffer`s to an `SCStreamOutput` on a queue you provide.
 
-Filters and configurations can be swapped **on the fly** without tearing down the stream. For consent, prefer the system `SCContentSharingPicker` (macOS 14+) over building your own selection UI.
+Filters and configurations can be swapped **on the fly** without tearing down the stream. For consent, prefer the system `SCContentSharingPicker` over building your own selection UI.
 
 ## When to Use This Skill
 
 - Building screen sharing, recording, or streaming (conferencing, OBS-style capture, demos)
 - Capturing a specific window or display, with or without audio
 - Taking a high-quality programmatic screenshot
-- Recording screen content straight to a file (macOS 15+)
+- Recording screen content straight to a file
 - Migrating off `CGDisplayStream` / `CGWindowListCreateImage` / `AVCaptureScreenInput`
 
 This file documents the **macOS** surface. ScreenCaptureKit is **no longer macOS-only** — it ships on iOS 27, iPadOS 27, tvOS 27, and visionOS 27 — but the iOS model differs in kind: no `SCShareableContent`, and none of the `SCContentFilter` initializers, so the picker is the entry point. For that, see axiom-media (`skills/screen-capture.md`); ReplayKit (`RPScreenRecorder` / broadcast extensions) remains the path below iOS 27. For the full type/property surface, see `skills/screencapturekit-ref.md`. For sandbox/entitlement details, see `skills/sandbox-and-file-access.md`.
@@ -28,10 +28,7 @@ This file documents the **macOS** surface. ScreenCaptureKit is **no longer macOS
 
 | API | Availability |
 |-----|--------------|
-| `SCStream`, `SCShareableContent`, `SCContentFilter`, `SCStreamConfiguration`, `SCStreamOutput` | macOS |
-| `SCContentSharingPicker`, `SCScreenshotManager`, Presenter Overlay (`outputVideoEffectDidStart`) | macOS |
-| `SCRecordingOutput`, microphone capture (`captureMicrophone`), HDR (`captureDynamicRange`) | macOS 15.0+ |
-| Mac Catalyst | 18.2+ |
+| `SCStream`, `SCShareableContent`, `SCContentFilter`, `SCStreamConfiguration`, `SCStreamOutput`, `SCContentSharingPicker`, `SCScreenshotManager`, `SCRecordingOutput`, Presenter Overlay, microphone capture, HDR | macOS, Mac Catalyst |
 | iOS / iPadOS | **iOS 27+**, picker-based capture only — see axiom-media (`skills/screen-capture.md`). Use ReplayKit below 27 |
 
 Screen capture requires the user's **Screen Recording** permission (TCC). Without it, `SCShareableContent` returns no shareable content. A background/login-item capturer (VNC, remote desktop) additionally needs the **Persistent Content Capture** entitlement.
@@ -44,7 +41,7 @@ Screen capture requires the user's **Screen Recording** permission (TCC). Withou
 | No frames ever arrive | Screen Recording permission not granted | `SCShareableContent` is empty without TCC consent — request it and handle the empty case |
 | UI hitches / dropped frames | Heavy work on the sample-handler queue | Pass a dedicated **serial** `DispatchQueue`; copy what you need and return fast |
 | Memory balloons or the stream stalls | Holding IOSurface-backed buffers past `queueDepth` | Process and release each `CMSampleBuffer` promptly; tune `queueDepth` |
-| Reinventing the consent UI | Misses system integration (Video menu bar, Presenter Overlay) | Use `SCContentSharingPicker` (macOS 14+) |
+| Reinventing the consent UI | Misses system integration (Video menu bar, Presenter Overlay) | Use `SCContentSharingPicker` |
 | Treating idle frames as new content | `.idle` frame status means no new IOSurface | Read `SCStreamFrameInfo.status`; skip `.idle` |
 | "Hall of mirrors" recursion | Capturing your own window inside a display filter | Exclude your app in the `SCContentFilter` |
 
@@ -81,7 +78,7 @@ try await stream.startCapture()
 
 `SCShareableContent` exposes `.displays` (`SCDisplay`), `.windows` (`SCWindow`), and `.applications` (`SCRunningApplication`), all read-only metadata. **Audio can only be filtered at the application level**, not per-window.
 
-## Part 2 — Get consent right (macOS 14+)
+## Part 2 — Get consent right
 
 Don't build your own picker. `SCContentSharingPicker` gives you the system selection UI, the Video menu-bar item, Presenter Overlay, and per-stream re-picking for free. It hands you an `SCContentFilter` via an observer callback.
 
@@ -140,7 +137,7 @@ try await stream.updateContentFilter(newFilter)     // switch window/display/exc
 
 This is the whole point of the framework's design — adjust quality on the fly (e.g. drop resolution and raise fps when motion increases) instead of stopping and recreating the stream.
 
-## Part 5 — Screenshots (macOS 14+)
+## Part 5 — Screenshots
 
 For a single frame, skip the stream entirely. `SCScreenshotManager` reuses the same filter + configuration.
 
@@ -152,7 +149,7 @@ let image = try await SCScreenshotManager.captureImage(contentFilter: filter,
 
 This replaces `CGWindowListCreateImage` — the window-image options it had now live on `SCStreamConfiguration`, and "windows above ID" enumeration lives on `SCShareableContent`.
 
-## Part 6 — Recording to a file (macOS 15+)
+## Part 6 — Recording to a file
 
 `SCRecordingOutput` records the stream straight to a movie file — no manual `AVAssetWriter` plumbing.
 
@@ -173,7 +170,7 @@ try await stream.startCapture()
 | `CGDisplayStream` | `SCStream` with a display `SCContentFilter` |
 | `CGWindowListCreateImage` | `SCScreenshotManager.captureImage(contentFilter:configuration:)` |
 | `AVCaptureScreenInput` (superseded, not deprecated) | `SCStream` |
-| Manual `AVAssetWriter` for screen recording | `SCRecordingOutput` (macOS 15+) |
+| Manual `AVAssetWriter` for screen recording | `SCRecordingOutput` |
 
 ## Common Mistakes
 

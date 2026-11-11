@@ -1,7 +1,7 @@
 
 # Network Framework Migration Guides
 
-Three migrations, each with a worked example: BSD sockets to NWConnection, NWConnection to NetworkConnection (iOS 26+), and URLSession StreamTask to NetworkConnection, plus SCNetworkReachability to NWPathMonitor and when to stay with URLSession.
+Three migrations, each with a worked example: BSD sockets to NWConnection, NWConnection to NetworkConnection, and URLSession StreamTask to NetworkConnection, plus SCNetworkReachability to NWPathMonitor and when to stay with URLSession.
 
 ## Do I Need to Migrate?
 
@@ -15,11 +15,11 @@ What networking API are you using?
 │      Network.framework is for custom protocols, NOT HTTP.
 │
 ├─ BSD Sockets (socket, connect, send, recv)?
-│   └─ Migrate to NWConnection (iOS 12+)
+│   └─ Migrate to NWConnection
 │      → See Migration 1 below
 │
 ├─ NWConnection / NWListener?
-│   ├─ Need async/await? → Migrate to NetworkConnection (iOS 26+)
+│   ├─ Need async/await? → Migrate to NetworkConnection
 │   │   → See Migration 2 below
 │   └─ Callback-based code working fine? → Stay (not deprecated)
 │
@@ -29,14 +29,14 @@ What networking API are you using?
 │      → See Migration 3 below
 │
 ├─ SCNetworkReachability?
-│   └─ DEPRECATED — Replace with NWPathMonitor (iOS 12+)
+│   └─ DEPRECATED — Replace with NWPathMonitor
 │      let monitor = NWPathMonitor()
 │      monitor.pathUpdateHandler = { path in
 │          print(path.status == .satisfied ? "Online" : "Offline")
 │      }
 │
 └─ CFSocket / NSStream?
-    └─ DEPRECATED — Replace with NWConnection (iOS 12+)
+    └─ DEPRECATED — Replace with NWConnection
        → See Migration 1 below
 ```
 
@@ -105,7 +105,7 @@ connection.start(queue: .main)
 
 ---
 
-## Migration 2: From NWConnection to NetworkConnection (iOS 26+)
+## Migration 2: From NWConnection to NetworkConnection
 
 ### Why migrate
 - Async/await eliminates callback hell
@@ -115,8 +115,8 @@ connection.start(queue: .main)
 
 ### Migration mapping
 
-| NWConnection (iOS 12-18) | NetworkConnection (iOS 26+) | Notes |
-|-------------------------|----------------------------|-------|
+| NWConnection | NetworkConnection | Notes |
+|---|---|---|
 | `connection.stateUpdateHandler = { state in }` | `connection.onStateUpdate { conn, state in }` | Closure handler — NOT an async sequence |
 | `connection.send(content:completion:)` | `try await connection.send(content)` | Suspending function |
 | `connection.receive(minimumIncompleteLength:maximumLength:completion:)` | `try await connection.receive(exactly:)` | Suspending function |

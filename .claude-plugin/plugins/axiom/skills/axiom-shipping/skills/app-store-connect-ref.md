@@ -77,7 +77,7 @@ Each crash signature shows:
 1. Click on a crash signature
 2. Look for **Download Logs** button (top right)
 3. Select format:
-   - **.ips** (JSON format, iOS 15+)
+   - **.ips** (JSON format)
    - **.crash** (text format, legacy)
 4. Use `crash-analyzer` agent to parse: `/axiom:analyze-crash`
 
@@ -105,7 +105,7 @@ Each feedback submission includes:
 | **Comment** | Tester's description of the issue |
 | **App Version** | Exact TestFlight build number |
 | **Device Model** | iPhone 15 Pro Max, iPad Air, etc. |
-| **OS Version** | iOS 17.2.1, etc. |
+| **OS Version** | iOS 26.2.1, etc. |
 | **Battery Level** | Low battery can affect behavior |
 | **Available Disk** | Low disk can cause write failures |
 | **Network Type** | WiFi vs Cellular |

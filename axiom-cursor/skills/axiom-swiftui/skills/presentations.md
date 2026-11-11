@@ -26,7 +26,7 @@ In regular width, prefer an inspector, split column, or second window over full-
 }
 ```
 
-- `PresentationDetent` (iOS 16): `.medium`, `.large`, `.fraction(0.3)`, `.height(280)`, `.custom(MyDetent.self)` (`CustomPresentationDetent`).
+- `PresentationDetent`: `.medium`, `.large`, `.fraction(0.3)`, `.height(280)`, `.custom(MyDetent.self)` (`CustomPresentationDetent`).
 - Track or drive the active detent with `presentationDetents(_:selection:)`.
 - `presentationBackgroundInteraction(.enabled(upThrough: .height(280)))` keeps the content behind a low sheet interactive — the maps-style non-modal pattern. `.disabled` restores modality.
 - `presentationContentInteraction(.scrolls)` makes swipes scroll the content instead of resizing the sheet first (`.resizes` is the opposite priority, `.automatic` the default).
@@ -34,7 +34,7 @@ In regular width, prefer an inspector, split column, or second window over full-
 
 **Vertically compact trap** A sheet over a vertically compact view (iPhone landscape) shows as a full-screen cover by default — your medium detent silently disappears. Override per axis with `presentationCompactAdaptation(horizontal:vertical:)`.
 
-## Sheet sizing in large windows — presentationSizing (iOS 18)
+## Sheet sizing in large windows — presentationSizing
 
 On iPad and Mac a plain sheet gets a system default size. Size it by content role instead:
 

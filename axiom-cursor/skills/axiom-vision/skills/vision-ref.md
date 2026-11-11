@@ -14,8 +14,8 @@ Comprehensive reference for Vision framework computer vision: subject segmentati
 - **Detecting barcodes** and QR codes with VNDetectBarcodesRequest
 - **Building live scanners** with DataScannerViewController
 - **Scanning documents** with VNDocumentCameraViewController
-- **Extracting structured document data** with RecognizeDocumentsRequest (iOS 26+)
-- **Integrating with Visual Intelligence** — camera/screenshot search surfacing your app's content (iOS 26+, iPadOS27/macOS27)
+- **Extracting structured document data** with RecognizeDocumentsRequest
+- **Integrating with Visual Intelligence** — camera/screenshot search surfacing your app's content (`iPadOS27`/`macOS27` for iPad and Mac)
 - **Tap-to-segment any object** with GenerateIterativeSegmentationRequest `OS27`
 - **Using Vision on watchOS** `watchOS27`
 - **Giving Foundation Models vision tools** (BarcodeReaderTool, OCRTool) `OS27`
@@ -109,8 +109,6 @@ func processFrame(_ buffer: CVPixelBuffer) throws {
 
 ### VNGenerateForegroundInstanceMaskRequest
 
-**Availability**: iOS 17+, macOS 14+, tvOS 17+, visionOS 1+
-
 Generates class-agnostic instance mask of foreground objects (people, pets, buildings, food, shoes, etc.)
 
 #### Basic Usage
@@ -129,7 +127,7 @@ guard let observation = try await handler.perform(GenerateForegroundInstanceMask
 
 **allInstancesMask**: `PixelBufferObservation` holding the UInt8 label buffer (0 = background, 1+ = instance indices). Read a single label with `pixel(at:)` (takes a `NormalizedPoint`, returns `Float`) or scan the whole buffer — pre-27 via `withUnsafePointer(_:)`; on 27 via the new `pixelBuffer` property (`CVReadOnlyPixelBuffer`, `OS27`) and `pixelBuffer.withUnsafeBuffer`, which deprecates `withUnsafePointer`. There is no mutable `CVPixelBuffer` accessor.
 
-**instanceAtPoint(_:)**: Takes a `NormalizedPoint` and returns the `IndexSet` of instances at that point. iOS 18+ modern `InstanceMaskObservation` only. (For raw label lookup you can instead use `allInstancesMask.pixel(at:)` — see below.)
+**instanceAtPoint(_:)**: Takes a `NormalizedPoint` and returns the `IndexSet` of instances at that point. Modern `InstanceMaskObservation` only. (For raw label lookup you can instead use `allInstancesMask.pixel(at:)` — see below.)
 
 ```swift
 // Center of image; returns an IndexSet (empty = background)
@@ -210,8 +208,6 @@ labelMask.withUnsafePointer { raw in
 
 ### ImageAnalysisInteraction (iOS)
 
-**Availability**: iOS 16+, iPadOS 16+, Mac Catalyst 17+ (macOS 14); `.imageSubject` and the subject APIs need iOS 17+
-
 Adds system-like subject lifting UI to views:
 
 ```swift
@@ -225,8 +221,6 @@ imageView.addInteraction(interaction)
 - `.imageSubject`: Subject lifting only (no interactive text)
 
 ### ImageAnalysisOverlayView (macOS)
-
-**Availability**: macOS 13+
 
 ```swift
 let overlayView = ImageAnalysisOverlayView()
@@ -292,8 +286,6 @@ let compositeImage = try await interaction.image(for: [subject1, subject2])
 
 ### VNGeneratePersonSegmentationRequest
 
-**Availability**: iOS 15+, macOS 12+
-
 Returns single mask containing **all people** in image:
 
 ```swift
@@ -309,8 +301,6 @@ let personMask = observation.pixelBuffer  // CVPixelBuffer
 ```
 
 ### VNGeneratePersonInstanceMaskRequest
-
-**Availability**: iOS 17+, macOS 14+
 
 Returns **separate masks for up to 4 people**:
 
@@ -389,8 +379,6 @@ Performing without the model downloaded fails; the legacy `VNError` domain adds 
 ## Hand Pose Detection
 
 ### VNDetectHumanHandPoseRequest
-
-**Availability**: iOS 14+, macOS 11+
 
 Detects **21 hand landmarks** per hand:
 
@@ -483,8 +471,6 @@ let chirality = observation.chirality  // .left or .right or .unknown
 
 ### VNDetectHumanBodyPoseRequest (2D)
 
-**Availability**: iOS 14+, macOS 11+
-
 Detects **19 body landmarks** (2D normalized coordinates):
 
 ```swift
@@ -541,8 +527,6 @@ let leftWrist = try observation.recognizedPoint(.leftWrist)
 ```
 
 ### VNDetectHumanBodyPose3DRequest (3D)
-
-**Availability**: iOS 17+, macOS 14+
 
 Returns **3D skeleton with 17 joints** in meters (real-world coordinates):
 
@@ -618,8 +602,6 @@ let handler = VNImageRequestHandler(url: imageURL)  // Depth auto-fetched
 
 ### VNDetectFaceRectanglesRequest
 
-**Availability**: iOS 11+
-
 Detects face bounding boxes:
 
 ```swift
@@ -632,8 +614,6 @@ for observation in request.results as? [VNFaceObservation] ?? [] {
 ```
 
 ### VNDetectFaceLandmarksRequest
-
-**Availability**: iOS 11+
 
 Detects face with detailed landmarks:
 
@@ -658,8 +638,6 @@ for observation in request.results as? [VNFaceObservation] ?? [] {
 ## Person Detection
 
 ### VNDetectHumanRectanglesRequest
-
-**Availability**: iOS 13+
 
 Detects human bounding boxes (torso detection):
 
@@ -712,8 +690,6 @@ let output = filter.outputImage  // Composited result
 
 ### VNRecognizeTextRequest
 
-**Availability**: iOS 13+, macOS 10.15+
-
 Recognizes text in images with configurable accuracy/speed trade-off.
 
 #### Basic Usage
@@ -753,7 +729,7 @@ for observation in request.results as? [VNRecognizedTextObservation] ?? [] {
 | `recognitionLanguages` | `[String]` | BCP 47 language codes, order = priority |
 | `usesLanguageCorrection` | `Bool` | Use language model for correction |
 | `customWords` | `[String]` | Domain-specific vocabulary |
-| `automaticallyDetectsLanguage` | `Bool` | Auto-detect language (iOS 16+) |
+| `automaticallyDetectsLanguage` | `Bool` | Auto-detect language |
 | `minimumTextHeight` | `Float` | Min text height as fraction of image (0-1) |
 | `revision` | `Int` | API version (affects supported languages) |
 
@@ -797,8 +773,6 @@ if let range = text.range(of: "invoice") {
 
 ### VNDetectBarcodesRequest
 
-**Availability**: iOS 11+, macOS 10.13+
-
 Detects and decodes barcodes and QR codes.
 
 #### Basic Usage
@@ -820,12 +794,12 @@ for barcode in request.results as? [VNBarcodeObservation] ?? [] {
 #### Symbologies
 
 **1D Barcodes**:
-- `.codabar` (iOS 15+)
+- `.codabar`
 - `.code39`, `.code39Checksum`, `.code39FullASCII`, `.code39FullASCIIChecksum`
 - `.code93`, `.code93i`
 - `.code128`
 - `.ean8`, `.ean13`
-- `.gs1DataBar`, `.gs1DataBarExpanded`, `.gs1DataBarLimited` (iOS 15+)
+- `.gs1DataBar`, `.gs1DataBarExpanded`, `.gs1DataBarLimited`
 - `.i2of5`, `.i2of5Checksum`
 - `.itf14`
 - `.upce`
@@ -833,8 +807,8 @@ for barcode in request.results as? [VNBarcodeObservation] ?? [] {
 **2D Codes**:
 - `.aztec`
 - `.dataMatrix`
-- `.microPDF417` (iOS 15+)
-- `.microQR` (iOS 15+)
+- `.microPDF417`
+- `.microQR`
 - `.pdf417`
 - `.qr`
 
@@ -861,7 +835,7 @@ for barcode in request.results as? [VNBarcodeObservation] ?? [] {
 
 ### DataScannerViewController
 
-**Availability**: iOS 16+ (unavailable in Mac Catalyst)
+**Platforms**: not Mac Catalyst
 
 Camera-based live scanner with built-in UI for text and barcodes.
 
@@ -979,8 +953,6 @@ let photo = try await scanner.capturePhoto()
 
 ### VNDocumentCameraViewController
 
-**Availability**: iOS 13+
-
 Document scanning with automatic edge detection, perspective correction, and lighting adjustment.
 
 #### Basic Usage
@@ -1031,8 +1003,6 @@ func documentCameraViewController(_ controller: VNDocumentCameraViewController,
 
 ### VNDetectDocumentSegmentationRequest
 
-**Availability**: iOS 15+, macOS 12+
-
 Detects document boundaries for custom camera UIs or post-processing.
 
 ```swift
@@ -1057,9 +1027,7 @@ let corners = [
 - Document: ML-based, trained specifically on documents
 - Rectangle: Edge-based, finds any quadrilateral
 
-### RecognizeDocumentsRequest (iOS 26+)
-
-**Availability**: iOS 26+, macOS 26+
+### RecognizeDocumentsRequest
 
 Structured document understanding with semantic parsing.
 
@@ -1131,7 +1099,7 @@ Container.Text
 
 ## Visual Intelligence Integration
 
-Visual Intelligence is a **system-level feature** (iOS 26+; expands to iPadOS27/macOS27) that lets users point their camera at real-world objects — or highlight a screenshot — and find matching content across apps. This is distinct from the Vision framework (VNRequest-based image analysis) covered above. Vision analyzes images within your app; Visual Intelligence lets the system invoke your app when users search with the camera or screenshots.
+Visual Intelligence is a **system-level feature** (on iPhone; expands to `iPadOS27`/`macOS27`) that lets users point their camera at real-world objects — or highlight a screenshot — and find matching content across apps. This is distinct from the Vision framework (VNRequest-based image analysis) covered above. Vision analyzes images within your app; Visual Intelligence lets the system invoke your app when users search with the camera or screenshots.
 
 The same `IntentValueQuery`, entities, and `OpenIntent` code works unchanged across iOS, iPadOS, and macOS. Platform differences worth handling:
 
@@ -1356,54 +1324,54 @@ Both tools accept optional `init(name:description:)` overrides. For image inputs
 
 ### Subject Segmentation
 
-| API | Platform | Purpose |
-|-----|----------|---------|
-| `VNGenerateForegroundInstanceMaskRequest` | iOS 17+ | Class-agnostic subject instances |
-| `VNGeneratePersonInstanceMaskRequest` | iOS 17+ | Up to 4 people separately |
-| `VNGeneratePersonSegmentationRequest` | iOS 15+ | All people (single mask) |
-| `ImageAnalysisInteraction` (VisionKit) | iOS 16+ | UI for subject lifting |
-| `GenerateIterativeSegmentationRequest` | `OS27` (not watchOS) | Tap/box/scribble-seeded segmentation of any object |
+| API | Purpose |
+|-----|---------|
+| `VNGenerateForegroundInstanceMaskRequest` | Class-agnostic subject instances |
+| `VNGeneratePersonInstanceMaskRequest` | Up to 4 people separately |
+| `VNGeneratePersonSegmentationRequest` | All people (single mask) |
+| `ImageAnalysisInteraction` (VisionKit) | UI for subject lifting |
+| `GenerateIterativeSegmentationRequest` | Tap/box/scribble-seeded segmentation of any object (`OS27`, not watchOS) |
 
 ### Pose Detection
 
-| API | Platform | Landmarks | Coordinates |
-|-----|----------|-----------|-------------|
-| `VNDetectHumanHandPoseRequest` | iOS 14+ | 21 per hand | 2D normalized |
-| `VNDetectHumanBodyPoseRequest` | iOS 14+ | 19 body joints | 2D normalized |
-| `VNDetectHumanBodyPose3DRequest` | iOS 17+ | 17 body joints | 3D meters |
+| API | Landmarks | Coordinates |
+|-----|-----------|-------------|
+| `VNDetectHumanHandPoseRequest` | 21 per hand | 2D normalized |
+| `VNDetectHumanBodyPoseRequest` | 19 body joints | 2D normalized |
+| `VNDetectHumanBodyPose3DRequest` | 17 body joints | 3D meters |
 
 ### Face & Person Detection
 
-| API | Platform | Purpose |
-|-----|----------|---------|
-| `VNDetectFaceRectanglesRequest` | iOS 11+ | Face bounding boxes |
-| `VNDetectFaceLandmarksRequest` | iOS 11+ | Face with detailed landmarks |
-| `VNDetectHumanRectanglesRequest` | iOS 13+ | Human torso bounding boxes |
+| API | Purpose |
+|-----|---------|
+| `VNDetectFaceRectanglesRequest` | Face bounding boxes |
+| `VNDetectFaceLandmarksRequest` | Face with detailed landmarks |
+| `VNDetectHumanRectanglesRequest` | Human torso bounding boxes |
 
 ### Text & Barcode
 
-| API | Platform | Purpose |
-|-----|----------|---------|
-| `VNRecognizeTextRequest` | iOS 13+ | Text recognition (OCR) |
-| `VNDetectBarcodesRequest` | iOS 11+ | Barcode/QR detection |
-| `DataScannerViewController` | iOS 16+ | Live camera scanner (text + barcodes) |
-| `VNDocumentCameraViewController` | iOS 13+ | Document scanning with perspective correction |
-| `VNDetectDocumentSegmentationRequest` | iOS 15+ | Programmatic document edge detection |
-| `RecognizeDocumentsRequest` | iOS 26+ | Structured document extraction |
+| API | Purpose |
+|-----|---------|
+| `VNRecognizeTextRequest` | Text recognition (OCR) |
+| `VNDetectBarcodesRequest` | Barcode/QR detection |
+| `DataScannerViewController` | Live camera scanner (text + barcodes) |
+| `VNDocumentCameraViewController` | Document scanning with perspective correction |
+| `VNDetectDocumentSegmentationRequest` | Programmatic document edge detection |
+| `RecognizeDocumentsRequest` | Structured document extraction |
 
 ### Visual Intelligence
 
 | API | Platform | Purpose |
 |-----|----------|---------|
-| `SemanticContentDescriptor` | iOS 26+, iPadOS27/macOS27 | Describes what the user is looking at (labels + pixel buffer) |
-| `IntentValueQuery` | iOS 26+, iPadOS27/macOS27 | Entry point for receiving visual search requests |
-| `semanticContentSearch` schema | iOS 26+, iPadOS27/macOS27 | "More results" intent that continues search in your app |
+| `SemanticContentDescriptor` | iPhone; `iPadOS27`/`macOS27` | Describes what the user is looking at (labels + pixel buffer) |
+| `IntentValueQuery` | iPhone; `iPadOS27`/`macOS27` | Entry point for receiving visual search requests |
+| `semanticContentSearch` schema | iPhone; `iPadOS27`/`macOS27` | "More results" intent that continues search in your app |
 
 ### Observation Types
 
 | Observation | Returned By |
 |-------------|-------------|
-| `InstanceMaskObservation` | Foreground/person instance masks (modern, iOS 18+) |
+| `InstanceMaskObservation` | Foreground/person instance masks (modern) |
 | `VNPixelBufferObservation` | Person segmentation (single mask) |
 | `VNHumanHandPoseObservation` | Hand pose |
 | `VNHumanBodyPoseObservation` | Body pose (2D) |
@@ -1413,13 +1381,13 @@ Both tools accept optional `init(name:description:)` overrides. For image inputs
 | `VNRecognizedTextObservation` | Text recognition |
 | `VNBarcodeObservation` | Barcode detection |
 | `VNRectangleObservation` | Document segmentation |
-| `DocumentObservation` | Structured document (iOS 26+) |
+| `DocumentObservation` | Structured document |
 | `PixelBufferObservation` | Iterative segmentation mask (`OS27`); modern person segmentation |
 | `SaliencyImageObservation` | Saliency heat map + salient object rects (modern) |
 
 ## Sensitive Content Analysis (`SensitiveContentAnalysis` framework)
 
-A **separate framework** from Vision (and VisionKit), but the same job family — `SensitiveContentAnalysis` (iOS 17+, macOS 14+, visionOS 2+; **not watchOS/tvOS**) flags nudity, gore, and violence in images and video. It runs only when the user has the system **Sensitive Content Warning** / **Communication Safety** setting on: check `analysisPolicy` first, and treat `.disabled` as "feature off," not an error. **Requires the `com.apple.developer.sensitivecontentanalysis.client` entitlement** (Sensitive Content Analysis capability; not available to Enterprise or free accounts) — without it, analysis silently never returns a positive result.
+A **separate framework** from Vision (and VisionKit), but the same job family — `SensitiveContentAnalysis` (**not watchOS/tvOS**) flags nudity, gore, and violence in images and video. It runs only when the user has the system **Sensitive Content Warning** / **Communication Safety** setting on: check `analysisPolicy` first, and treat `.disabled` as "feature off," not an error. **Requires the `com.apple.developer.sensitivecontentanalysis.client` entitlement** (Sensitive Content Analysis capability; not available to Enterprise or free accounts) — without it, analysis silently never returns a positive result.
 
 ```swift
 import SensitiveContentAnalysis
@@ -1439,9 +1407,9 @@ if result.isSensitive {
 
 | Member | Availability | Notes |
 |--------|--------------|-------|
-| `SCSensitivityAnalyzer` | iOS 17+, macOS 14+, visionOS 2+ | `analyzeImage(_:)` / `analyzeImage(at:)`; video via `videoAnalysis(forFileAt:)` → `VideoAnalysisHandler.hasSensitiveContent()` |
-| `analysisPolicy` | iOS 17+ | `SCSensitivityAnalysisPolicy`: `.disabled` / `.simpleInterventions` / `.descriptiveInterventions` |
-| `SCSensitivityAnalysis.isSensitive` | iOS 17+ | Boolean — *any* sensitive content |
+| `SCSensitivityAnalyzer` | not watchOS/tvOS | `analyzeImage(_:)` / `analyzeImage(at:)`; video via `videoAnalysis(forFileAt:)` → `VideoAnalysisHandler.hasSensitiveContent()` |
+| `analysisPolicy` | not watchOS/tvOS | `SCSensitivityAnalysisPolicy`: `.disabled` / `.simpleInterventions` / `.descriptiveInterventions` |
+| `SCSensitivityAnalysis.isSensitive` | not watchOS/tvOS | Boolean — *any* sensitive content |
 | `SCSensitivityAnalysis.detectedTypes` | `OS27` (not watchOS/tvOS) | `Set<SCSensitivityAnalysis.ContentType>` — which categories |
 | `SCSensitivityAnalysis.ContentType` | `OS27` (not watchOS/tvOS) | `.sexuallyExplicit`, `.goreOrViolence` |
 

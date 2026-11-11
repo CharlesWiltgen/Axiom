@@ -7,7 +7,7 @@ EventKit provides programmatic access to the Calendar and Reminders databases. E
 
 For access tier decision tree and best practices, see the **eventkit** discipline skill.
 
-**Platform**: iOS 4.0+, iPadOS 4.0+, macOS 10.8+, Mac Catalyst 13.1+, watchOS 2.0+, visionOS 1.0+
+**Platform**: not tvOS
 
 ---
 
@@ -22,7 +22,7 @@ let store = EKEventStore()           // Standard
 let store = EKEventStore(sources: [source])  // Scoped to specific sources
 ```
 
-## Authorization (iOS 17+)
+## Authorization
 
 ```swift
 // Events
@@ -42,12 +42,12 @@ let status = EKEventStore.authorizationStatus(for: .event)  // Static method
 
 | Key | When Required |
 |-----|---------------|
-| `NSCalendarsWriteOnlyAccessUsageDescription` | Write-only access, iOS 17+ |
-| `NSCalendarsFullAccessUsageDescription` | Full event access, iOS 17+ |
-| `NSRemindersFullAccessUsageDescription` | Reminder access, iOS 17+ |
+| `NSCalendarsWriteOnlyAccessUsageDescription` | Write-only access |
+| `NSCalendarsFullAccessUsageDescription` | Full event access |
+| `NSRemindersFullAccessUsageDescription` | Reminder access |
 | `NSContactsUsageDescription` | Required if using EventKitUI to access Contacts data |
 
-**A missing access-level key falls back, it does not silently deny.** If your app omits `NSCalendarsWriteOnlyAccessUsageDescription` or `NSCalendarsFullAccessUsageDescription`, EventKit uses `NSCalendarsUsageDescription` (iOS 6.0+) as the fallback; if it omits `NSRemindersFullAccessUsageDescription`, EventKit uses `NSRemindersUsageDescription` (iOS 6.0+) as the fallback. (TN3153, "Calendar usage description keys".)
+**A missing access-level key falls back, it does not silently deny.** If your app omits `NSCalendarsWriteOnlyAccessUsageDescription` or `NSCalendarsFullAccessUsageDescription`, EventKit uses `NSCalendarsUsageDescription` as the fallback; if it omits `NSRemindersFullAccessUsageDescription`, EventKit uses `NSRemindersUsageDescription` as the fallback. (TN3153, "Calendar usage description keys".)
 
 ## Calendar & Source Access
 
@@ -303,7 +303,7 @@ event.addRecurrenceRule(rule)
 
 ## EKEventEditViewController
 
-Create/edit events. **No permission required on iOS 17+** (renders out-of-process).
+Create/edit events. **No permission required** (renders out-of-process).
 
 **Inherits from**: `UINavigationController` (NOT `UIViewController`)
 
@@ -398,8 +398,6 @@ For apps supporting voice/video calls — integrates directly into Calendar's lo
 
 ## EKVirtualConferenceProvider
 
-**Platform**: iOS 15.0+, macOS 12.0+, watchOS 8.0+, visionOS 1.0+
-
 ```swift
 @preconcurrency import EventKit
 
@@ -485,8 +483,8 @@ interaction.donate()
 | Hotel | `INLodgingReservation` |
 | Flight | `INFlightReservation` |
 | Train | `INTrainReservation` |
-| Bus | `INBusReservation` (iOS 14+) |
-| Boat | `INBoatReservation` (iOS 14+) |
+| Bus | `INBusReservation` |
+| Boat | `INBoatReservation` |
 | Rental Car | `INRentalCarReservation` |
 | Ticketed Event | `INTicketedEventReservation` |
 
@@ -528,7 +526,6 @@ Embed schema.org JSON-LD or Microdata in HTML for Safari and Mail:
 
 # Part 10: Location-Based Reminders
 
-**Platform**: iOS 6.0+ (EKAlarm.proximity, EKStructuredLocation)
 
 **Required permissions**: Location When In Use + Full Reminders Access
 

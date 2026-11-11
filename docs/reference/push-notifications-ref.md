@@ -18,7 +18,7 @@ Use this reference when you need:
 - Service extension attachment types and size limits
 - Local notification trigger types (time, calendar, location)
 - Live Activity push header values for start, update, and end events
-- Broadcast push channel setup (iOS 18+)
+- Broadcast push channel setup
 - Command-line testing with curl, JWT generation, and `simctl`
 
 ## Example Prompts
@@ -44,7 +44,7 @@ Questions you can ask your assistant that will draw from this reference:
 - Service extension API (`UNNotificationServiceExtension` lifecycle, attachment types and limits, `mutable-content`)
 - Local notifications (time, calendar, and location triggers, and their limitations)
 - Live Activity push (headers, event types, update, start, and end payloads, push-to-start and activity push tokens)
-- Broadcast push API (iOS 18+ channel model, channel storage policies)
+- Broadcast push API (channel model, channel storage policies)
 - Command-line testing (JWT generation, curl, Simulator push and payload files)
 
 ## Documentation Scope

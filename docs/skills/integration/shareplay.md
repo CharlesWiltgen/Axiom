@@ -3,7 +3,7 @@ name: shareplay
 description: GroupActivities session lifecycle, activation, and distributed state with correct Swift 6 isolation and late-joiner catch-up
 skill_type: skill
 version: 1.0
-apple_platforms: iOS 15+, macOS 12+, tvOS 15+, visionOS 1+ (not watchOS)
+apple_platforms: not watchOS
 ---
 
 # SharePlay
@@ -43,7 +43,7 @@ You define a `GroupActivity`. You never construct a `GroupSession` — sessions 
 
 ### There is no host
 
-Every participant is equal. The framework has no owner, no authority, and no turn-taking concept. Apple's guidance on conflicts is deliberately blunt — pick a simple, consistent rule and avoid building permissions systems. The one related control is `lifetimePolicy` (iOS 18+), which decides whether the activity ends when its initiator leaves.
+Every participant is equal. The framework has no owner, no authority, and no turn-taking concept. Apple's guidance on conflicts is deliberately blunt — pick a simple, consistent rule and avoid building permissions systems. The one related control is `lifetimePolicy`, which decides whether the activity ends when its initiator leaves.
 
 ### `GroupSession` is not `Sendable`, and Combine is not legacy here
 

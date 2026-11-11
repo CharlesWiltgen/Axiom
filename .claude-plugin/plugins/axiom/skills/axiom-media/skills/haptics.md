@@ -21,8 +21,6 @@ This skill covers both simple haptics (`UIFeedbackGenerator`) and advanced custo
 
 ## System Requirements
 
-- **iOS 10+** for UIFeedbackGenerator
-- **iOS 13+** for Core Haptics (CHHapticEngine)
 - **iPhone 8+** for Core Haptics hardware support
 - **Physical device required** - haptics cannot be felt in Simulator
 
@@ -93,7 +91,7 @@ Apple's audio and haptic design teams established three core principles for mult
 
 ## Part 2: UIFeedbackGenerator (Simple Haptics)
 
-For most apps, `UIFeedbackGenerator` provides simple haptic types without custom patterns (`UICanvasFeedbackGenerator`, iOS 17.5+, adds snapping and path-completion feedback).
+For most apps, `UIFeedbackGenerator` provides simple haptic types without custom patterns (`UICanvasFeedbackGenerator` adds snapping and path-completion feedback).
 
 ### UIImpactFeedbackGenerator
 
@@ -123,7 +121,7 @@ class MyViewController: UIViewController {
 }
 ```
 
-**Intensity variation** (iOS 13+):
+**Intensity variation**:
 ```swift
 // intensity: 0.0 (lightest) to 1.0 (strongest)
 impactGenerator.impactOccurred(intensity: 0.5)
@@ -522,7 +520,7 @@ AHAP (Apple Haptic Audio Pattern) files are JSON files combining haptic events a
 }
 ```
 
-### Loading AHAP Files (iOS 16+)
+### Loading AHAP Files
 
 ```swift
 func loadAHAPPattern(named name: String) -> CHHapticPattern? {

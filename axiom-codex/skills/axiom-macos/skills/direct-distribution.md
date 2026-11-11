@@ -294,7 +294,7 @@ xcrun notarytool history --keychain-profile "AC_PASSWORD"
 | "The signature does not include a secure timestamp" | Missing `--timestamp` | Re-sign with `--timestamp` flag |
 | "The executable does not have the hardened runtime enabled" | Missing `-o runtime` | Re-sign with `-o runtime` flag |
 | "The signature of the binary is invalid" | Signed in wrong order or modified after signing | Re-sign inside-out, don't modify after |
-| "The binary uses an SDK older than the 10.9 SDK" | Linked against ancient SDK | Rebuild with macOS 10.9+ SDK |
+| "The binary uses an SDK older than the 10.9 SDK" | Linked against ancient SDK | Rebuild with a current SDK |
 | "The executable requests the com.apple.security.get-task-allow entitlement" | Debug entitlement in distribution build | Remove from distribution entitlements file |
 
 ### Stapling
@@ -519,7 +519,7 @@ xattr -d com.apple.quarantine MyApp.dmg
 
 If the app still fails without quarantine, the problem is NOT Gatekeeper — it is a code signing or runtime issue.
 
-On macOS 14+, use `syspolicy_check`:
+Use `syspolicy_check`:
 
 ```bash
 syspolicy_check distribution MyApp.app

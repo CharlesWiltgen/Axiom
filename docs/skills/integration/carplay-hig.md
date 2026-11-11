@@ -14,7 +14,7 @@ Use this skill when you're:
 - Deciding whether your app belongs on CarPlay at all, and if so, in which of the 11 categories
 - Requesting a CarPlay entitlement (Apple reviews design before granting the entitlement)
 - Designing any CarPlay screen, flow, alert, or notification
-- Adding widgets or Live Activities to CarPlay on iOS 26+
+- Adding widgets or Live Activities to CarPlay
 - Responding to Apple feedback on a CarPlay submission
 - Reviewing an existing CarPlay implementation for HIG compliance
 - Supporting CarPlay Ultra, which requires multitouch-aware layouts
@@ -69,7 +69,7 @@ This page documents the `carplay-hig` skill (in the `axiom-media` suite), the de
 
 - [Now Playing Integration](/skills/integration/now-playing) – The core Now Playing patterns CarPlay audio apps build on
 - [CarPlay Now Playing Reference](/reference/now-playing-carplay) – `CPNowPlayingTemplate` API mechanics, sports mode metadata, and the CarPlay-specific gotchas table for audio apps
-- [CarPlay Navigation Reference](/reference/carplay-navigation-ref) – Navigation implementation (base view rules, route guidance lifecycle, instrument cluster, HUD metadata, multitouch on iOS 26+)
+- [CarPlay Navigation Reference](/reference/carplay-navigation-ref) – Navigation implementation (base view rules, route guidance lifecycle, instrument cluster, HUD metadata, multitouch)
 - [Push Notifications](/skills/integration/push-notifications) – Notification authorization, including the `.carPlay` option and `allowInCarPlay` category configuration
 - [AVFoundation Audio Reference](/reference/avfoundation-ref) – `AVAudioSession` configuration for navigation voice prompts
 

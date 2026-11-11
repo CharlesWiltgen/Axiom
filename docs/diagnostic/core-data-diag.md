@@ -51,7 +51,7 @@ A Simulator that was reset starts from an empty store, so the migration never ru
 ### Step 3: Apply the Targeted Pattern
 
 - **Lightweight migration** – adding optional attributes, required attributes with a default in the model, removals, and renames with a renaming identifier, all in a new model version
-- **Custom migration** – `NSStagedMigrationManager` with an `NSCustomMigrationStage` (iOS 17+), and a rename, add, and backfill recipe for attribute type changes
+- **Custom migration** – `NSStagedMigrationManager` with an `NSCustomMigrationStage`, and a rename, add, and backfill recipe for attribute type changes
 - **Thread confinement** – private-queue contexts for background work, the async `perform` API, and passing IDs or values across threads instead of managed objects
 - **N+1 queries** – `relationshipKeyPathsForPrefetching` for relationships and `fetchBatchSize` for large result sets
 - **SwiftData and Core Data** – when to stay in SwiftData, when to drop to Core Data, and never touching the same entity from both

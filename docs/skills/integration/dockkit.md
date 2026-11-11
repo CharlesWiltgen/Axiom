@@ -3,12 +3,12 @@ name: dockkit
 description: Motorized camera stand and gimbal integration for subject tracking and custom motor control
 skill_type: skill
 version: 1.0
-apple_platforms: iOS 17+, iPadOS 17+, Mac Catalyst 17+, macOS 14+
+apple_platforms: iOS, iPadOS, Mac Catalyst, macOS
 ---
 
 # DockKit
 
-DockKit lets your camera app drive motorized stands and gimbals that physically pan and tilt to keep subjects in frame across a 360-degree field of view. Automatic tracking works in any camera app with zero code; you integrate only when you want custom framing, direct motor control, your own tracking model, device animations, or the on-device tracking signals added in iOS 18.
+DockKit lets your camera app drive motorized stands and gimbals that physically pan and tilt to keep subjects in frame across a 360-degree field of view. Automatic tracking works in any camera app with zero code; you integrate only when you want custom framing, direct motor control, your own tracking model, device animations, or the on-device tracking signals.
 
 Part of the **axiom-media** suite (`skills/dockkit.md`).
 
@@ -20,7 +20,7 @@ Use this skill when you're:
 - Taking direct control of the motors for custom motion or animations
 - Feeding your own Vision / Core ML inference to track non-default subjects (hands, animals, objects)
 - Reacting to accessory buttons (shutter, flip, zoom) or gimbal controls
-- Reading intelligent-tracking signals (saliency, speaking, looking-at-camera) to build custom tracking logic (iOS 18+)
+- Reading intelligent-tracking signals (saliency, speaking, looking-at-camera) to build custom tracking logic
 
 ## Example Prompts
 
@@ -59,7 +59,7 @@ try await accessory.setAngularVelocity(Vector3D(x: -0.1, y: 0.2, z: 0))
 
 Region of interest uses an upper-left (display) origin; `DockAccessory.Observation` rects use a lower-left (Vision) origin. Vision results pass straight through to `track(_:cameraInformation:)`.
 
-### iOS 18 intelligent tracking
+### Intelligent tracking
 
 The `trackingStates` async sequence exposes per-subject saliency rank, speaking confidence, and looking-at-camera confidence so you can build features like "always track the active speaker" via `selectSubjects(_:)`.
 

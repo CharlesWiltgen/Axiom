@@ -23,13 +23,7 @@ NOT for ordinary push — that's `skills/push-notifications.md`. Apple grants th
 
 ## Availability
 
-| Capability | Minimum |
-|------------|---------|
-| `matchSSIDs` (Wi-Fi), `reportIncomingCall`, `NEAppPushDelegate` | iOS 14 |
-| `matchPrivateLTENetworks` (`NEPrivateLTENetwork`), `start()` override | iOS 15 |
-| `reportPushToTalkMessage(userInfo:)` (PushToTalk framework hand-off, not Catalyst) | iOS 16.4 |
-| `matchEthernet` + `unmatchEthernet()` | iOS 26 |
-| `matchMissionCriticalService` (MCX cellular slice) | iOS 27 |
+`matchMissionCriticalService` (MCX cellular slice) is `iOS27`. `reportPushToTalkMessage(userInfo:)` (the PushToTalk framework hand-off) is not on Mac Catalyst.
 
 No macOS, watchOS, or tvOS — the whole API is `API_UNAVAILABLE(macos, watchos, tvos)`. The base API carries to visionOS, but Ethernet and MCX matching are unavailable there. Apple's Local Push Connectivity overview article still describes the feature as Wi-Fi-only — the prose lags the SDK; the headers above are authoritative.
 
@@ -47,7 +41,7 @@ No macOS, watchOS, or tvOS — the whole API is `API_UNAVAILABLE(macos, watchos,
 | Provider killed for running its own heartbeat timers | The provider has a constrained runtime | Override `handleTimerEvent()` — the system calls it every 60 seconds; use it for keepalives |
 | A saved configuration silently flips `isEnabled` to false | Saving another configuration that overlaps (same SSID etc.) disables the earlier one | One manager per distinct network set; check `isEnabled` after `loadAllFromPreferences` |
 | Ethernet matching floods the provider on unusable networks | Unlike `matchSSIDs`, `matchEthernet` is a bool with no allowlist — every Ethernet network matches | Probe your server from the provider; call `unmatchEthernet()` to stop on networks where it can't operate |
-| Overriding `startWithCompletionHandler` | Deprecated with replacement | Override `start()` (iOS 15+) |
+| Overriding `startWithCompletionHandler` | Deprecated with replacement | Override `start()` |
 | Non-band-48 private LTE never matches | Those networks require a supervised device | Band 48 works unsupervised; otherwise deploy via MDM supervision |
 | SSID list silently capped | `matchSSIDs` and `matchPrivateLTENetworks` each cap at 10 entries | Consolidate networks or ship per-site configuration |
 
@@ -105,28 +99,24 @@ final class PushProvider: NEAppPushProvider {
 }
 ```
 
-For Push to Talk apps, call `reportPushToTalkMessage(userInfo:)` (iOS 16.4+) instead — the system delivers it to the containing app's `PTChannelManagerDelegate` if the user has joined a PTT channel. Push to Talk doesn't exist on visionOS (no PushToTalk framework in its SDK), including for compatible iPad/iPhone apps.
+For Push to Talk apps, call `reportPushToTalkMessage(userInfo:)` instead — the system delivers it to the containing app's `PTChannelManagerDelegate` if the user has joined a PTT channel. Push to Talk doesn't exist on visionOS (no PushToTalk framework in its SDK), including for compatible iPad/iPhone apps.
 
-## Part 3 — Ethernet (iOS 26)
+## Part 3 — Ethernet
 
 ```swift
-if #available(iOS 26, *) {
-    manager.matchEthernet = true   // provider runs when Ethernet is the primary route
-}
+manager.matchEthernet = true   // provider runs when Ethernet is the primary route
 ```
 
 There is no Ethernet allowlist, so the provider must verify the network actually hosts your server:
 
 ```swift
-// In the provider, after a failed probe of the local server (iOS 26+ only):
-if #available(iOS 26, *) {
-    unmatchEthernet()   // stops the provider on THIS network; re-evaluated on network change
-}
+// In the provider, after a failed probe of the local server:
+unmatchEthernet()   // stops the provider on THIS network; re-evaluated on network change
 ```
 
 ## Part 4 — Mission Critical Services `iOS27`
 
-`matchMissionCriticalService` runs the provider over an MCX (3GPP Mission Critical Services) 5G network slice — LPC's first carrier-cellular transport (private LTE has been matchable since iOS 15, but only on-premises networks). Built for public-safety Push to Talk apps that must meet MCX latency standards.
+`matchMissionCriticalService` runs the provider over an MCX (3GPP Mission Critical Services) 5G network slice — LPC's first carrier-cellular transport (private LTE is matchable too, but only on-premises networks). Built for public-safety Push to Talk apps that must meet MCX latency standards.
 
 ```swift
 if #available(iOS 27, *) {

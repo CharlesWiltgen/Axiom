@@ -7,7 +7,7 @@ version: 1.2.0
 
 # SwiftUI Containers Reference
 
-A reference for SwiftUI container views: stacks, grids, outlines, custom containers, and scroll enhancements from iOS 13 through iOS 27.
+A reference for SwiftUI container views: stacks, grids, outlines, custom containers, and scroll enhancements, including the iOS 27 additions.
 
 ## When to Use This Reference
 
@@ -38,7 +38,7 @@ Questions you can ask your assistant that will draw from this reference:
 - `LazyVStack`, `LazyHStack`, pinned section headers
 
 ### Grids
-- `Grid` and `GridRow` (iOS 16+), `gridCellColumns(_:)`, `gridColumnAlignment(_:)`
+- `Grid` and `GridRow`, `gridCellColumns(_:)`, `gridColumnAlignment(_:)`
 - `LazyVGrid`, `LazyHGrid`
 - `GridItem.Size`: `.fixed`, `.flexible`, `.adaptive`
 
@@ -51,11 +51,11 @@ Questions you can ask your assistant that will draw from this reference:
 - Heavy rows: through iOS 26, neither `LazyVStack` nor `List` frees a visited row's state
 
 ### Scroll Enhancements
-- `containerRelativeFrame`, `scrollTargetLayout`, `scrollTargetBehavior`, `scrollPosition(id:)` (iOS 17+)
+- `containerRelativeFrame`, `scrollTargetLayout`, `scrollTargetBehavior`, `scrollPosition(id:)`
 - `scrollTransition`
-- `onScrollGeometryChange`, `onScrollVisibilityChange` (iOS 18+)
+- `onScrollGeometryChange`, `onScrollVisibilityChange`
 
-### Custom Containers (iOS 18+)
+### Custom Containers
 - Declared vs resolved subviews
 - `Group(subviews:)`, `ForEach(subviews:)`, `SubviewsCollection`, `Subview`
 - `Group(sections:)`, `ForEach(sections:)`, `SectionConfiguration`

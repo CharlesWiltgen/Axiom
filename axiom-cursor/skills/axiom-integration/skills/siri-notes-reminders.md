@@ -7,7 +7,7 @@ Moving a note-taking, to-do, or list app's Siri support into the 27 cycle. The 2
 |---|---|---|
 | `.notes.*` / `.reminders.*` App Intents schemas | Siri AI (Apple Intelligence) | `OS27`, not watchOS/tvOS |
 | SiriKit Lists and Notes (`INAddTasksIntent`, `INCreateNoteIntent`, …), deprecated | Classic Siri | iOS, watchOS; not macOS/tvOS |
-| App Shortcuts (`AppShortcutsProvider`), not deprecated | The fixed phrases you define, in any Siri | iOS 16+, macOS 13+, watchOS 9+, tvOS 16+ |
+| App Shortcuts (`AppShortcutsProvider`), not deprecated | The fixed phrases you define, in any Siri | iOS, macOS, watchOS, tvOS |
 
 Every required parameter, property, case, and return type for both domains: `skills/app-schemas-ref.md`. Phrases and the separate App Shortcuts Siri opt-in: `skills/app-shortcuts-ref.md`. The Siri AI vs classic Siri split, worked through for audio: `skills/siri-audio.md`.
 

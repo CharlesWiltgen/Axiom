@@ -36,7 +36,7 @@ Glob: **/*.swift (excluding test/vendor paths)
 Grep for:
   - `UITextView\(`, `NSTextView\(` — text view construction sites
   - `class\s+\w+\s*:\s*UITextView`, `class\s+\w+\s*:\s*NSTextView` — custom subclasses
-  - `TextEditor\(` — SwiftUI text editors (iOS 14+)
+  - `TextEditor\(` — SwiftUI text editors
   - `Text\(` — SwiftUI Text (display-only)
   - `UIViewRepresentable.*UITextView`, `NSViewRepresentable.*NSTextView` — SwiftUI wrappers around UIKit/AppKit text views
 ```
@@ -67,14 +67,14 @@ Grep for:
   - `enumerateLineFragments` — TextKit 1 enumeration
 ```
 
-### Step 4: Identify Writing Tools Surface (iOS 18+/macOS 15+)
+### Step 4: Identify Writing Tools Surface
 
 ```
 Grep for:
   - `writingToolsBehavior` — Writing Tools behavior configuration
   - `isWritingToolsActive` — runtime state check
-  - `allowedWritingToolsResultOptions` — result type filtering (iOS 18+)
-  - `textViewWritingToolsWillBegin`, `textViewWritingToolsDidEnd` — lifecycle delegate methods (UITextViewDelegate, iOS 18+)
+  - `allowedWritingToolsResultOptions` — result type filtering
+  - `textViewWritingToolsWillBegin`, `textViewWritingToolsDidEnd` — lifecycle delegate methods (UITextViewDelegate)
   - `UIWritingToolsCoordinator`, `NSWritingToolsCoordinator` — programmatic API
 ```
 
@@ -86,7 +86,7 @@ Grep for:
   - `willSwitchToNSLayoutManagerNotification` — AppKit fallback notification
   - `\.layoutManager\b` outside of comments — direct access (forces fallback)
   - `\.textLayoutManager\b` — TextKit 2 access (preferred)
-  - `usingTextLayoutManager` — explicit opt-in (`UITextView(usingTextLayoutManager: true)`, iOS 16+)
+  - `usingTextLayoutManager` — explicit opt-in (`UITextView(usingTextLayoutManager: true)`)
 ```
 
 ### Step 6: Read Key Files
@@ -140,7 +140,7 @@ if let textLayoutManager = textView.textLayoutManager {
 - `NSLayoutManager\(` — direct instantiation
 - `:\s*NSLayoutManagerDelegate` — delegate conformance
 - `var\s+layoutManager:\s*NSLayoutManager` — explicit ownership
-**Verify**: Read matching files; flag custom code. TextKit 2 is available from iOS 16/macOS 12 — a TextKit 1 path above that is a finding, not a fallback.
+**Verify**: Read matching files; flag custom code. A TextKit 1 path is a finding, not a fallback.
 **Fix**: Migrate to `NSTextLayoutManager` and `NSTextLayoutManagerDelegate`. Use `textLayoutManager.enumerateTextLayoutFragments(from:options:using:)` for measurement and read `fragment.textLineFragments` for line metrics.
 
 ### Pattern 3: Glyph-Counted APIs (CRITICAL/HIGH)
@@ -178,7 +178,7 @@ else { return }
 
 ### Pattern 5: Missing Writing Tools Configuration (MEDIUM/MEDIUM)
 
-**Issue**: `UITextView`/`NSTextView` instances on iOS 18+/macOS 15+ that leave Writing Tools entirely at the defaults. An unset `writingToolsBehavior` is `.default`, which resolves to the full inline experience for an editable text view, so leaving it unset loses nothing — the finding is that the editor never states its intent: no explicit behavior where the app wants `.limited` or `.none`, and no `allowedWritingToolsResultOptions`, so a plain-text editor accepts rich results and its users delete and retype.
+**Issue**: `UITextView`/`NSTextView` instances that leave Writing Tools entirely at the defaults. An unset `writingToolsBehavior` is `.default`, which resolves to the full inline experience for an editable text view, so leaving it unset loses nothing — the finding is that the editor never states its intent: no explicit behavior where the app wants `.limited` or `.none`, and no `allowedWritingToolsResultOptions`, so a plain-text editor accepts rich results and its users delete and retype.
 **Search**:
 - `UITextView\(`, `NSTextView\(` — count instances
 - `writingToolsBehavior` — count configurations
@@ -207,12 +207,11 @@ Using the TextKit Map from Phase 1 and your domain knowledge, check for what's *
 | Is `allowedWritingToolsResultOptions` set to match the editor's content model (plain / rich / list; `.table` on NSTextView only — UITextView throws for it)? | Wrong-result-type pollution | Users get rich text inserted into a plain-text editor, or formatted lists in a code editor; they delete and retype |
 | Are programmatic text mutations gated by `isWritingToolsActive` AND the `textViewWritingToolsWillBegin`/`textViewWritingToolsDidEnd` lifecycle? | Mid-session corruption | Autosave/format/sync triggers mid-generation; the partial result + the new mutation race |
 | For SwiftUI `UIViewRepresentable`/`NSViewRepresentable` wrappers around UITextView/NSTextView, are TextKit 2 properties forwarded (textLayoutManager, writingToolsBehavior)? | Wrapper drops TextKit 2 | The custom wrapper accidentally instantiates TextKit 1 paths, undoing all the TextKit 2 work in the wrapped class |
-| If the app's deployment target predates TextKit 2 or it ships a Catalyst build, is the TextKit 1 path behind `if #available(iOS 16, macOS 12, *)`? | Wrong-OS fallback | TextKit 2 arrives with `UITextView.textLayoutManager` (iOS 16+) and `NSTextView.textLayoutManager` (macOS 12+); below that there is nothing to prefer, and above it the gate is dead code hiding a fallback |
 | Are NSAttributedString attributes (paragraph styles, attachments, custom keys) verified to round-trip through TextKit 2 layout fragments? | Attribute loss across migration | Custom attribute keys silently disappear during TextKit 2 layout; user's formatting flickers or vanishes |
 | Are large attributed-string assignments (loading a saved document) performed off-main and applied via `textStorage.setAttributedString` on main? | Main-thread stalls | A 100KB attributed string can stall the main thread for 100-500ms during typing if applied incorrectly (estimate; not measured) |
 | Does the editor disable autosave / undo registration / autocorrection during an active Writing Tools session? | Writing Tools UX corruption | Undo entries from the system rewrite get tangled with user undo; autocorrect steals focus from Writing Tools UI |
 | For custom `NSTextLayoutFragment` subclasses, are RTL languages tested (mirrored bounds, baseline metrics, fragment rendering origin)? | Custom-fragment RTL bug | Custom rendering looks correct in English and breaks subtly on Arabic; QA misses it |
-| For SwiftUI `TextEditor`, is iOS 18+ Writing Tools support assumed (TextEditor wires it automatically)? Or is a UIViewRepresentable wrapper short-circuiting that? | Lost-by-wrapping | Wrapping `UITextView` to add a feature unintentionally forces the TextKit 1 path, which drops Writing Tools to the panel experience; user reports "feature missing" |
+| For SwiftUI `TextEditor`, is Writing Tools support assumed (TextEditor wires it automatically)? Or is a UIViewRepresentable wrapper short-circuiting that? | Lost-by-wrapping | Wrapping `UITextView` to add a feature unintentionally forces the TextKit 1 path, which drops Writing Tools to the panel experience; user reports "feature missing" |
 
 Require evidence from the Phase 1 map — don't speculate without reading the code.
 
@@ -222,10 +221,10 @@ Bump severity for these combinations:
 
 | Finding A | + Finding B | = Compound | Severity |
 |-----------|------------|-----------|----------|
-| Direct `.layoutManager` access (Pattern 1) | iOS 18+ deployment target + UITextView with edit content | Silent Writing Tools downgrade — the inline experience becomes the overlay panel — plus the loss of every TextKit 2 object the view had cached | CRITICAL |
+| Direct `.layoutManager` access (Pattern 1) | UITextView with edit content | Silent Writing Tools downgrade — the inline experience becomes the overlay panel — plus the loss of every TextKit 2 object the view had cached | CRITICAL |
 | Glyph APIs (Pattern 3) | Codebase ships in non-English locales | Layout corruption + measurement errors for any user typing Arabic/Hebrew/Thai/Indic | CRITICAL |
 | NSLayoutManager subclass (Pattern 2) | Custom rendering / decoration drawing | No migration path to TextKit 2 without ground-up rewrite of the rendering pipeline | HIGH |
-| Unstated Writing Tools behavior/result options (Pattern 5) | iOS 18+ deployment + edit-rich app (notes, mail, social) | A plain-text editor accepts rich results, or a view meant to limit the experience keeps the full one; behavior drifts from the app's intent | HIGH |
+| Unstated Writing Tools behavior/result options (Pattern 5) | Edit-rich app (notes, mail, social) | A plain-text editor accepts rich results, or a view meant to limit the experience keeps the full one; behavior drifts from the app's intent | HIGH |
 | NSRange + TextKit 2 API (Pattern 4) | Document with structured content (multiple text containers, tables) | An `NSTextLocation` offset treated as a UTF-16 offset selects or measures the wrong span; selections jump or break, and the compiler only catches the direct type mismatch | HIGH |
 | Missing `isWritingToolsActive` check (Pattern 6) | Autosave timer / sync timer / network mutation | Mid-Writing-Tools-generation mutation corrupts the result; user sees partial text + autosave wiping their work | HIGH |
 | TextKit 1 fallback trigger | Custom NSAttributedString attribute keys | Attributes silently lost when fallback occurs; user's bold/color/link disappears with no error | HIGH |

@@ -32,7 +32,7 @@ Questions developers ask that this reference answers:
 
 ## What's Covered
 
-- **Framework availability** – iOS 15.4+, iPadOS 15.4+, Mac Catalyst 17.0+; cannot be used in iOS Simulator
+- **Framework availability** – iOS, iPadOS, and Mac Catalyst; cannot be used in iOS Simulator
 - **`PaymentCardReader`** – `init(options:)`, `isSupported` (class property), `readerIdentifier`, `options`, `events` async sequence, `prepare(using:)`, `isAccountLinked(using:)`, `linkAccount(using:)`, `relinkAccount(using:)`, `fetchPaymentCardReaderStore()`, `prepareStoreAndForward()`
 - **`PaymentCardReader.Options`** – opaque PSP-supplied configuration
 - **`PaymentCardReader.Token`** – PSP-issued, runtime-fetched, TTL-bounded

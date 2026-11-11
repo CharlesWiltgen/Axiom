@@ -17,7 +17,7 @@ Use when you need to:
 - ☑ Recognize text in images (OCR)
 - ☑ Detect barcodes and QR codes
 - ☑ Scan documents with perspective correction
-- ☑ Extract structured data from documents (iOS 26+)
+- ☑ Extract structured data from documents
 - ☑ Build live scanning experiences (DataScannerViewController)
 
 ## Example Prompts
@@ -52,7 +52,7 @@ Signs you're making this harder than it needs to be:
 - ❌ Using AVFoundation + Vision when DataScannerViewController suffices
 - ❌ Processing every camera frame for scanning (skip frames, use region of interest)
 - ❌ Enabling all barcode symbologies when you only need one (performance hit)
-- ❌ Ignoring RecognizeDocumentsRequest when you need table/list structure (iOS 26+)
+- ❌ Ignoring RecognizeDocumentsRequest when you need table/list structure
 
 ## Mandatory First Steps
 
@@ -97,19 +97,19 @@ What do you need to do?
 │  └─ VNDetectHumanRectanglesRequest
 │
 ├─ Recognize text in images?
-│  ├─ Real-time from camera + need UI → DataScannerViewController (iOS 16+)
+│  ├─ Real-time from camera + need UI → DataScannerViewController
 │  ├─ Processing captured image → VNRecognizeTextRequest
 │  │  ├─ Need speed (real-time camera) → recognitionLevel = .fast
 │  │  └─ Need accuracy (documents) → recognitionLevel = .accurate
-│  └─ Need structured documents (iOS 26+) → RecognizeDocumentsRequest
+│  └─ Need structured documents → RecognizeDocumentsRequest
 │
 ├─ Detect barcodes/QR codes?
-│  ├─ Real-time camera + need UI → DataScannerViewController (iOS 16+)
+│  ├─ Real-time camera + need UI → DataScannerViewController
 │  └─ Processing image → VNDetectBarcodesRequest
 │
 └─ Scan documents?
    ├─ Need built-in UI + perspective correction → VNDocumentCameraViewController
-   ├─ Need structured data (tables, lists) → RecognizeDocumentsRequest (iOS 26+)
+   ├─ Need structured data (tables, lists) → RecognizeDocumentsRequest
    └─ Custom pipeline → VNDetectDocumentSegmentationRequest + perspective correction
 ```
 
@@ -143,23 +143,8 @@ Processing video frames? Use `VNSequenceRequestHandler` (maintains inter-frame s
 
 ### 4. Verify Platform Availability
 
-| API | Minimum Version |
-|-----|-----------------|
-| Subject segmentation (instance masks) | iOS 17+ |
-| VisionKit subject lifting | iOS 16+ |
-| Hand pose | iOS 14+ |
-| Body pose (2D) | iOS 14+ |
-| Body pose (3D) | iOS 17+ |
-| Person instance segmentation | iOS 17+ |
-| VNRecognizeTextRequest (basic) | iOS 13+ |
-| VNRecognizeTextRequest (accurate, multi-lang) | iOS 14+ |
-| VNDetectBarcodesRequest | iOS 11+ |
-| VNDetectBarcodesRequest (revision 2: Codabar, MicroQR) | iOS 15+ |
-| VNDetectBarcodesRequest (revision 3: ML-based) | iOS 16+ |
-| DataScannerViewController | iOS 16+ |
-| VNDocumentCameraViewController | iOS 13+ |
-| VNDetectDocumentSegmentationRequest | iOS 15+ |
-| RecognizeDocumentsRequest | iOS 26+ |
+| API | Availability |
+|-----|--------------|
 | GenerateIterativeSegmentationRequest (tap-to-segment) | `OS27` (not watchOS) |
 | Vision on watchOS (modern Swift subset; no text/pose requests) | `watchOS27` |
 
@@ -330,7 +315,7 @@ let compositedImage = filter.outputImage
 
 ```swift
 // Tap-to-select uses instanceAtPoint + generateMask, which exist ONLY on the
-// modern InstanceMaskObservation (iOS 18+). Obtain it via the async handler:
+// modern InstanceMaskObservation. Obtain it via the async handler:
 let observation = try await ImageRequestHandler(sourceImage)
     .perform(GenerateForegroundInstanceMaskRequest())
 guard let observation else { return }
@@ -609,7 +594,7 @@ for observation in observations {
 
 ```swift
 let request = VNDetectBarcodesRequest()
-request.revision = VNDetectBarcodesRequestRevision3  // ML-based, iOS 16+
+request.revision = VNDetectBarcodesRequestRevision3  // ML-based
 request.symbologies = [.qr, .ean13]  // Specify only what you need!
 
 let handler = VNImageRequestHandler(cgImage: image)
@@ -639,7 +624,7 @@ for barcode in observations {
 
 ### Pattern 11: DataScannerViewController (Live Scanning)
 
-**Use case**: Camera-based text/barcode scanning with built-in UI (iOS 16+).
+**Use case**: Camera-based text/barcode scanning with built-in UI.
 
 ```swift
 import VisionKit
@@ -774,12 +759,11 @@ let correctedImage = inputImage
 
 **Cost**: 1-2 hours implementation
 
-### Pattern 14: Structured Document Extraction (iOS 26+)
+### Pattern 14: Structured Document Extraction
 
 **Use case**: Extract tables, lists, paragraphs with semantic understanding.
 
 ```swift
-// iOS 26+
 let request = RecognizeDocumentsRequest()
 let observations = try await request.perform(on: imageData)
 
@@ -1004,21 +988,6 @@ let request = VNDetectHumanBodyPoseRequest()
 
 **Push-back template**: "Training a model takes weeks and only works for specific objects. I can combine Vision APIs to solve this in a few hours and it'll work for any object."
 
-### Scenario 3: "We Can't Wait for iOS 17"
-
-**Context**: You need instance masks but app supports iOS 15+.
-
-**Pressure**: "Just use iOS 15 person segmentation and ship it."
-
-**Reality**: `VNGeneratePersonSegmentationRequest` (iOS 15) returns single mask for all people. Doesn't solve multi-person use case.
-
-**Correct action**:
-1. Raise minimum deployment target to iOS 17 (best UX)
-2. OR implement fallback: use iOS 15 API but disable multi-person features
-3. OR use `@available` to conditionally enable features
-
-**Push-back template**: "Person segmentation on iOS 15 combines all people into one mask. We can either require iOS 17 for the best experience, or disable multi-person features on older OS versions. Which do you prefer?"
-
 ## Checklist
 
 Before shipping Vision features:
@@ -1040,8 +1009,7 @@ Before shipping Vision features:
 - ☑ UI overlays aligned correctly with image
 
 **Platform Support**:
-- ☑ `@available` checks for iOS 17+ APIs (instance masks)
-- ☑ Fallback for iOS 14-16 (or raised deployment target)
+- ☑ `#available` gates on `OS27` requests (tap-to-segment), with a 26 fallback
 - ☑ Tested on actual devices, not just simulator
 
 **Edge Cases**:

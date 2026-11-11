@@ -3,18 +3,18 @@ name: storekit-ref
 description: Complete StoreKit 2 API reference with Product, Transaction, subscriptions, and StoreKit Views
 skill_type: reference
 version: 1.0.0
-apple_platforms: iOS 15+ (newest APIs need iOS 18.4, 26.4, or the 27 cycle)
+apple_platforms: newest APIs need 26.4 or the 27 cycle
 ---
 
 # StoreKit 2 API Reference
 
-Complete API reference for StoreKit 2 in-app purchases, from iOS 15 through the 27-cycle additions. Covers Product, Transaction, subscriptions, StoreKit Views, and the App Store Server APIs.
+Complete API reference for StoreKit 2 in-app purchases, through the 27-cycle additions. Covers Product, Transaction, subscriptions, StoreKit Views, and the App Store Server APIs.
 
 ## When to Use This Reference
 
 Use this reference when you need:
 - Specific API signatures and parameters
-- iOS 18.4 field additions (`appTransactionID`, `offer.period`, and more)
+- Transaction fields such as `appTransactionID` and `offer.period`
 - Transaction lifecycle and verification details
 - Subscription status and renewal info structures
 - StoreKit Views configuration options
@@ -29,7 +29,7 @@ Questions you can ask your assistant that will draw from this reference:
 - "How do I check if a subscription is in grace period?"
 - "What's the difference between `RenewalInfo` and `SubscriptionStatus`?"
 - "How do I customize `ProductView` appearance?"
-- "What fields are new in iOS 18.4 for StoreKit?"
+- "What is `appTransactionID`, and where does it appear?"
 - "How do I offer a monthly plan with a 12-month commitment?"
 - "What are subscription bundles, and what does `AppTransaction.all` return?"
 
@@ -63,14 +63,14 @@ Questions you can ask your assistant that will draw from this reference:
 - Multi-seat subscriptions with per-seat and volume-tier pricing (`pricingModel`, the `seats(_:)` purchase option, invitation and data-sharing sheets, from 27.3)
 
 ### StoreKit Views
-- `ProductView` and `StoreView` (iOS 17+)
-- `SubscriptionStoreView` and its control styles (iOS 17+)
-- `SubscriptionOfferView` (iOS and visionOS 26+), visible relationships and detail actions
+- `ProductView` and `StoreView`
+- `SubscriptionStoreView` and its control styles
+- `SubscriptionOfferView` (iOS and visionOS), visible relationships and detail actions
 - Offer modifiers such as `subscriptionPromotionalOffer` and `preferredSubscriptionOffer`
-- `subscriptionStatusTask` modifier (iOS 17+)
+- `subscriptionStatusTask` modifier
 
 ### Offer Codes
-- Redemption for every product type (iOS 18.2+)
+- Redemption for every product type
 - `offerCodeRedemption` and `presentOfferCodeRedeemSheet`
 - The `.oneTime` payment mode
 
@@ -88,7 +88,7 @@ Questions you can ask your assistant that will draw from this reference:
 - New error cases: `RefundRequestError.ineligible`, `StoreKitError.invalidPresentationContext`
 - Group and volume subscription purchasing (StoreKit 2 required)
 
-### iOS 18.4 Enhancements
+### Transaction Identifiers and Entitlement Queries
 - `appTransactionID` on `Transaction`, `AppTransaction` and `RenewalInfo`
 - `offer.period` for subscription offers
 - `appAccountToken` and `advancedCommerceInfo` on renewal info
@@ -121,7 +121,7 @@ transaction.expirationDate    // Subscriptions
 transaction.revocationDate    // Set when refunded
 transaction.isUpgraded        // Upgraded to a higher tier
 transaction.offer?.type       // .introductory, .promotional, .code, .winBack
-transaction.appTransactionID  // iOS 18.4+
+transaction.appTransactionID
 
 // Verification
 switch result {

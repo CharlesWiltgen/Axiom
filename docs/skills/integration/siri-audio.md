@@ -3,7 +3,7 @@ name: siri-audio
 description: Make "play X in MyApp" work with Siri in a music, podcast, audiobook, or radio app, for both Siri AI and classic Siri
 skill_type: skill
 version: 1.0
-apple_platforms: iOS 27+ (Audio schema domain, not watchOS or tvOS), iOS 14+ (in-app SiriKit media, not macOS)
+apple_platforms: iOS 27+ (Audio schema domain, not watchOS or tvOS); in-app SiriKit media not on macOS
 ---
 
 # Siri for Audio Apps

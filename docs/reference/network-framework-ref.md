@@ -1,17 +1,17 @@
 ---
 name: network-framework-ref
-description: NWConnection (iOS 12+), NetworkConnection (iOS 26+), TLV framing, Coder protocol, listeners, Wi-Fi Aware
+description: NWConnection, NetworkConnection, TLV framing, Coder protocol, listeners, Wi-Fi Aware
 ---
 
 # Network.framework Reference
 
-API reference for Network.framework: `NWConnection` (iOS 12+), `NetworkConnection` (iOS 26+) with structured concurrency, TLV framing, the `Coder` protocol, listeners and discovery, and migration patterns. `NWConnection` is still available and not deprecated, so the reference covers both generations.
+API reference for Network.framework: `NWConnection`, `NetworkConnection` with structured concurrency, TLV framing, the `Coder` protocol, listeners and discovery, and migration patterns. `NWConnection` is still available and not deprecated, so the reference covers both generations.
 
 ## When to Use This Reference
 
 Use this reference when you need:
 - `NWConnection` state machine and patterns
-- `NetworkConnection` async/await APIs (iOS 26+)
+- `NetworkConnection` async/await APIs
 - TLV (Type-Length-Value) message framing
 - The `Coder` protocol for sending and receiving `Codable` values
 - `NetworkListener` and `NetworkBrowser` patterns, including Wi-Fi Aware
@@ -34,7 +34,7 @@ Questions you can ask your assistant that will draw from this reference:
 
 ## What's Covered
 
-### NetworkConnection (iOS 26+)
+### NetworkConnection
 - Creating connections, endpoint types, protocol stack composition
 - State machine and state observation
 - Path, viability, and better-path monitoring (iOS 27: multiplexed connections and QUIC streams)
@@ -42,14 +42,14 @@ Questions you can ask your assistant that will draw from this reference:
 - Built-in TLV framing
 - `Coder` protocol for `Codable`
 
-### NWConnection (iOS 12+)
+### NWConnection
 - Connection creation with endpoints and custom parameters
 - State machine and `stateUpdateHandler`
 - Completion-based send and receive, with pacing
 - UDP batching
 
 ### Listeners and Discovery
-- `NetworkListener` (iOS 26+) and `NWListener` (iOS 12+)
+- `NetworkListener` and `NWListener`
 - `NetworkBrowser` with Wi-Fi Aware peer-to-peer, including the iOS 27 performance forecast
 - `NWBrowser` for Bonjour discovery
 
@@ -71,7 +71,7 @@ Questions you can ask your assistant that will draw from this reference:
 
 ## Key Pattern
 
-### iOS 26+ NetworkConnection
+### NetworkConnection
 
 ```swift
 // TLS connection with Coder
@@ -92,7 +92,7 @@ for try await (message, _) in connection.messages {
 }
 ```
 
-### iOS 12+ NWConnection
+### NWConnection
 
 ```swift
 let connection = NWConnection(

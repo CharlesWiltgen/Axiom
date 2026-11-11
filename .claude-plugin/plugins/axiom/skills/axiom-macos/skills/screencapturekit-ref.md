@@ -10,9 +10,9 @@ Comprehensive API reference for ScreenCaptureKit: content enumeration, filtering
 - **SCStreamConfiguration** — How to capture (resolution, fps, audio, cursor, color, HDR).
 - **SCStream** — The live capture session; emits `CMSampleBuffer`s to outputs.
 - **SCStreamOutput** — Protocol receiving sample buffers on a queue you supply.
-- **SCContentSharingPicker** — System selection UI that hands back an `SCContentFilter` (macOS 14+).
-- **SCScreenshotManager** — One-shot frame capture (macOS 14+).
-- **SCRecordingOutput** — Records a stream straight to a file (macOS 15+).
+- **SCContentSharingPicker** — System selection UI that hands back an `SCContentFilter`.
+- **SCScreenshotManager** — One-shot frame capture.
+- **SCRecordingOutput** — Records a stream straight to a file.
 - **SCClipBufferingOutput** — Rolling ≤15 s buffer exported on demand as instant-replay clips.
 - **SCRecordingEditor** — System preview/share UI for a finished recording.
 
@@ -31,7 +31,7 @@ The 27-cycle additions, and where each one actually exists:
 | `SCStream.isCapturing`, `SCContentSharingPicker.isAvailable` | all |
 | `SCRecordingOutputConfiguration.mixesAudioWithMicrophone` | all |
 | `SCStreamError.Code.insufficientStorage`, `.notSupported` | all |
-| `SCStreamError.Code.missingBackgroundMode` | all — but it carries no `macos` clause, so on macOS it inherits the enum's 12.3 floor and needs **no** `@available(macOS 27, *)` guard; background modes are an iOS-family concept, so expect it from iOS/tvOS/visionOS |
+| `SCStreamError.Code.missingBackgroundMode` | all — but it carries no `macos` clause, so on macOS it inherits the enum's availability and needs **no** `@available(macOS 27, *)` guard; background modes are an iOS-family concept, so expect it from iOS/tvOS/visionOS |
 | `SCContentFilter.isMicrophoneEnabled`, `SCStreamFrameInfo.videoOrientation` | all except tvOS |
 | `SCContentSharingPicker.presentForCurrentApplication()`, `SCContentSharingPickerConfiguration.showsMicrophoneControl` | **not macOS** — iOS and visionOS, plus tvOS for the first |
 | `SCVideoEffectOutput`, `addVideoEffectOutput(_:)` / `removeVideoEffectOutput(_:)`, `SCStreamDelegate.outputVideoEffectDidFail(for:withError:)`, `SCContentFilter.isCameraEnabled`, `SCContentSharingPickerConfiguration.showsCameraControl` | **iOS only** |
@@ -98,13 +98,13 @@ config.scalesToFit = true
 config.queueDepth = 5                  // in-flight frame buffers (memory vs. smoothness)
 config.capturesShadowsOnly = false
 
-// Audio (macOS 13+)
+// Audio
 config.capturesAudio = true
 config.sampleRate = 48_000
 config.channelCount = 2
 config.excludesCurrentProcessAudio = true
 
-// macOS 15+
+// Microphone, HDR, click highlighting
 config.captureMicrophone = true
 config.microphoneCaptureDeviceID = nil
 config.captureDynamicRange = .hdrLocalDisplay   // .sdr | .hdrLocalDisplay | .hdrCanonicalDisplay
@@ -120,7 +120,7 @@ let stream = SCStream(filter: filter, configuration: config, delegate: streamDel
 
 try stream.addStreamOutput(output, type: .screen, sampleHandlerQueue: videoQueue)
 try stream.addStreamOutput(output, type: .audio, sampleHandlerQueue: audioQueue)
-try stream.addStreamOutput(output, type: .microphone, sampleHandlerQueue: micQueue)  // macOS 15+
+try stream.addStreamOutput(output, type: .microphone, sampleHandlerQueue: micQueue)
 
 try await stream.startCapture()
 try await stream.stopCapture()
@@ -142,7 +142,7 @@ func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuff
 
 ```swift
 func stream(_ stream: SCStream, didStopWithError error: Error)
-func outputVideoEffectDidStart(for stream: SCStream)   // Presenter Overlay began (macOS 14+)
+func outputVideoEffectDidStart(for stream: SCStream)   // Presenter Overlay began
 func outputVideoEffectDidStop(for stream: SCStream)
 ```
 
@@ -160,7 +160,7 @@ Use only `.complete` frames; `.idle` carries no new IOSurface. The `.videoOrient
 
 ---
 
-# Part 5: System picker (SCContentSharingPicker, macOS 14+)
+# Part 5: System picker (SCContentSharingPicker)
 
 ```swift
 let picker = SCContentSharingPicker.shared
@@ -192,7 +192,7 @@ func contentSharingPickerStartDidFailWithError(_ error: Error)
 
 ---
 
-# Part 6: Screenshots (SCScreenshotManager, macOS 14+)
+# Part 6: Screenshots (SCScreenshotManager)
 
 ```swift
 // CGImage
@@ -205,7 +205,7 @@ Class methods — no instance needed. Reuses the same `SCContentFilter` / `SCStr
 
 ---
 
-# Part 7: File recording (SCRecordingOutput, macOS 15+)
+# Part 7: File recording (SCRecordingOutput)
 
 ```swift
 let recConfig = SCRecordingOutputConfiguration()
@@ -299,7 +299,7 @@ catch { }                                     // other NSError in SCStreamErrorD
 |---|---|---|
 | `.insufficientStorage` | -3822 | stream stopped — not enough storage for the recording |
 | `.notSupported` | -3823 | the operation is unsupported on this platform |
-| `.missingBackgroundMode` | -3824 | required background mode not configured. Carries **no `macos` clause**, so on macOS it inherits the enum's 12.3 floor — no `@available` guard needed there; background modes are an iOS-family concept, so expect it from iOS/tvOS/visionOS |
+| `.missingBackgroundMode` | -3824 | required background mode not configured. Carries **no `macos` clause**, so on macOS it inherits the enum's availability — no `@available` guard needed there; background modes are an iOS-family concept, so expect it from iOS/tvOS/visionOS |
 
 ---
 

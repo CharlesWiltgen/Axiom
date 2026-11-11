@@ -59,16 +59,14 @@ mlmodel.save("Model.mlpackage")
 
 ### Choosing `minimum_deployment_target`
 
-At least `ct.target.iOS18`; use your app's minimum OS (`ct.target.iOS26` for a 26+ app), not the newest SDK — it gates your install base. Conversion-relevant gates:
+`ct.target.iOS26` — the 26 floor, not the newest SDK, which would gate your install base. It unlocks everything conversion-relevant:
 
-| Target | Unlocks at conversion |
-|---|---|
-| iOS 18 | `states=` (stateful models); fused `scaled_dot_product_attention` op instead of matmul/softmax pieces (WWDC 2024-10159: "really shines on Apple Silicon GPUs"); grouped-channel/per-block/int4/joint compression (`coreml-compression.md`) |
-| iOS 26 | int8 model inputs/outputs |
+- `states=` (stateful models); fused `scaled_dot_product_attention` op instead of matmul/softmax pieces (WWDC 2024-10159: "really shines on Apple Silicon GPUs"); grouped-channel/per-block/int4/joint compression (`coreml-compression.md`) — all need `ct.target.iOS18` or later
+- int8 model inputs/outputs — need `ct.target.iOS26`
 
-Full matrix (iOS 15–27, runtime + coremltools) → `coreml-ref.md` Part 9.
+What a lower target loses → `coreml-ref.md` Part 9.
 
-### Stateful models — KV-cache (iOS 18+)
+### Stateful models — KV-cache
 
 - PyTorch side: `register_buffer("keyCache", …)`; update in place inside `forward`; caches are not `forward` inputs
 - `states=[ct.StateType(...)]`, with `name` set to the buffer name (`named_buffers()` key); state is fp16 ("As of iOS 18, Core ML state can only be fp16", coremltools source)
@@ -86,7 +84,7 @@ mlmodel = ct.convert(
         ct.StateType(wrapped_type=ct.TensorType(shape=cache_shape, dtype=np.float16), name="keyCache"),
         ct.StateType(wrapped_type=ct.TensorType(shape=cache_shape, dtype=np.float16), name="valueCache"),
     ],
-    minimum_deployment_target=ct.target.iOS18,
+    minimum_deployment_target=ct.target.iOS26,
 )
 ```
 
@@ -94,7 +92,7 @@ Runtime (`makeState()`, serialization rules) → `coreml-deployment.md`.
 
 ### Converting an already-compressed source
 
-- Compressed with `coremltools.optimize.torch` → compression metadata (`_COREML_…` state-dict keys) read automatically, only when `minimum_deployment_target` ≥ iOS 16
+- Compressed with `coremltools.optimize.torch` → compression metadata (`_COREML_…` state-dict keys) read automatically, only when `minimum_deployment_target` ≥ `ct.target.iOS16`
 - Weights already palettized or sparse by other means → `pass_pipeline=ct.PassPipeline.DEFAULT_PALETTIZATION` / `DEFAULT_PRUNING` emits the compressed format
 - Adapter variants of one base → convert each, merge into one multifunction `.mlpackage` (`coreml-deployment.md`)
 

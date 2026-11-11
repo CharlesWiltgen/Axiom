@@ -10,7 +10,7 @@ Use this skill when:
 - Building resizable sheets with detents (`.medium`, `.fraction`, `.height`, custom)
 - A popover shows as a sheet on iPhone and you need to control that adaptation
 - A medium-detent sheet unexpectedly goes full screen in landscape
-- Sizing sheets on iPad and Mac (`presentationSizing`, iOS 18)
+- Sizing sheets on iPad and Mac (`presentationSizing`)
 - Building maps-style non-modal sheets where the background stays interactive
 - Anchoring a popover to a button or toolbar item correctly
 
@@ -28,7 +28,7 @@ Use this skill when:
 
 - **Presentation-choice table** – by role: sheet vs popover vs cover vs dialog vs inspector vs second window
 - **Detent patterns** – `presentationDetents` with selection tracking, drag indicator, background interaction, content-interaction priority, and the landscape full-screen-cover trap
-- **iOS 18 sheet sizing** – `.form`, `.page`, `.fitted` for large windows
+- **Sheet sizing** – `.form`, `.page`, `.fitted` for large windows
 - **Popover anchoring and adaptation** – `attachmentAnchor`/`arrowEdge` mechanics, default iPhone sheet adaptation, `presentationCompactAdaptation`, and why a wide iPhone window at iOS 27 still adapts like an iPhone
 - **Adaptation discipline** – one state model with system adaptation, modifiers on the presented content, and why system containers beat custom overlay presentations for indirect input
 

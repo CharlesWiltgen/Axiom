@@ -7,8 +7,8 @@ The Background Assets framework (`BackgroundAssets`) delivers asset packs to app
 
 ### Two layers
 
-- **Managed asset packs** (iOS 26+ / iPadOS 26+ / macOS 26+ / tvOS 26+ / visionOS 26+): high-level `AssetPackManager` actor and download policies. Use `StoreDownloaderExtension` for Apple-hosted, `ManagedDownloaderExtension` for managed server-hosted. The recommended path for new apps.
-- **Unmanaged legacy** (iOS 16.1+ / macOS 13+ / tvOS 18.4+ / visionOS 2.4+; compatible iPad/iPhone apps on visionOS 1.0+): lower-level `BADownloadManager`, `BAURLDownload`, `BADownloaderExtension` with manual delegate logic. Use only when targeting OS versions below 26 or when you need download-level control the managed layer doesn't expose.
+- **Managed asset packs**: high-level `AssetPackManager` actor and download policies. Use `StoreDownloaderExtension` for Apple-hosted, `ManagedDownloaderExtension` for managed server-hosted. The recommended path for new apps.
+- **Unmanaged**: lower-level `BADownloadManager`, `BAURLDownload`, `BADownloaderExtension` with manual delegate logic. Use only when you need download-level control the managed layer doesn't expose.
 
 ### Distribution
 
@@ -40,7 +40,7 @@ Use this reference when:
 
 ---
 
-## AssetPackManager (managed, iOS 26+)
+## AssetPackManager (managed)
 
 ### Overview
 
@@ -392,9 +392,8 @@ No `AssetPack`-taking compatibility check exists in the public swiftinterface (a
 
 ### Overview
 
-`BADownloaderExtension` is the unmanaged server-download extension protocol (iOS 16.1+). Use it when:
+`BADownloaderExtension` is the unmanaged server-download extension protocol. Use it when:
 - Hosting `.aar` archives on your own CDN with download-level control
-- Supporting OS versions below iOS 26
 - Needing custom download decisions beyond pack-ID filtering
 
 For **managed** server-hosted packs, adopt `ManagedDownloaderExtension` instead — it refines `BADownloaderExtension` and adds `shouldDownload(_:)` (`StoreDownloaderExtension` is its Apple-hosted refinement).
@@ -446,7 +445,7 @@ Only the auth-challenge handler is `async`; the finished/failed handlers are syn
 
 ## Unmanaged Legacy API
 
-For OS versions before iOS 26 or apps that need fine download control.
+For apps that need fine download control.
 
 ### BADownloadManager
 
@@ -494,14 +493,14 @@ try await BADownloadManager.shared.withExclusiveControl(
 
 The body must be `@Sendable`: the overlay is `@concurrent`, so an unannotated closure written in main-actor code fails Swift 6 with "sending value of non-Sendable type".
 
-These `async` overloads are Swift-overlay additions carrying `@backDeployed(before: iOS 27, macOS 27, tvOS 27, visionOS 27)`, so building with the 27 SDK makes them callable from an **iOS 16.1 / macOS 13 / tvOS 18.4 / visionOS 2.4** deployment target. New spelling, not new availability — do not gate them behind `if #available(iOS 27, *)`.
+These `async` overloads are Swift-overlay additions carrying `@backDeployed(before: iOS 27, macOS 27, tvOS 27, visionOS 27)`, so building with the 27 SDK makes them callable from a **26** deployment target. New spelling, not new availability — do not gate them behind `if #available(iOS 27, *)`.
 
 The completion-handler forms they replace — `withExclusiveControl { acquired, error in }` and `withExclusiveControl(beforeDate:perform:)` — are **deprecated in Swift at 27** (each carries its own message — "Use the asynchronous overload of `withExclusiveControl(_:)` instead" and "Use `withExclusiveControl(before:_:)` instead"). The deprecation is Swift-only; the Objective-C `performWithExclusiveControl:` spelling is not deprecated. Unavailable on watchOS.
 
 ### BAURLDownload
 
 ```swift
-// iOS 16.4+ (the essential/priority initializer); no default arguments
+// the essential/priority initializer; no default arguments
 public init(
     identifier: String,
     request: URLRequest,
@@ -553,7 +552,7 @@ public enum BAContentRequest {
 | `periodic` | The system requests updated content within the app |
 | `languageChange` `OS27` | Someone changed the app's preferred language |
 
-`languageChange` is the extension-side counterpart to localized asset packs: it fires when the preferred language changes, so the extension can schedule the newly needed language variants. The case is iOS 27 / macOS 27 / tvOS 27 / visionOS 27 (iPadOS follows iOS); the enum itself dates to iOS 16.1 and is unavailable on watchOS.
+`languageChange` is the extension-side counterpart to localized asset packs: it fires when the preferred language changes, so the extension can schedule the newly needed language variants. The case is iOS 27 / macOS 27 / tvOS 27 / visionOS 27 (iPadOS follows iOS); the enum itself is unavailable on watchOS.
 
 What recompiling a 26-era `switch` against the 27 SDK costs you depends on its shape:
 
@@ -562,7 +561,7 @@ What recompiling a 26-era `switch` against the 27 SDK costs you depends on its s
 | No `@unknown default` | **Build break** — `error: switch must be exhaustive ... add missing case: '.languageChange'` |
 | Already has `@unknown default` | Compiles — `warning: switch must be exhaustive` |
 
-In Swift 6 language mode you need **both** the new case and `@unknown default`: adding only the case gives `error: switch covers known cases, but 'BAContentRequest' may have additional unknown values, possibly added in future versions`. And `@unknown default` on its own silently routes real language-change requests into the default branch, which is how this change turns into a bug rather than a build error. Pattern position is safe for older deployment targets — `case .languageChange:` compiles unguarded down to iOS 16.1; only using the case as a *value* needs a version gate.
+In Swift 6 language mode you need **both** the new case and `@unknown default`: adding only the case gives `error: switch covers known cases, but 'BAContentRequest' may have additional unknown values, possibly added in future versions`. And `@unknown default` on its own silently routes real language-change requests into the default branch, which is how this change turns into a bug rather than a build error. Pattern position is safe below 27 — `case .languageChange:` compiles unguarded at a 26 deployment target; only using the case as a *value* needs a version gate.
 
 ---
 
@@ -572,7 +571,7 @@ Authoritative reference of every Background Assets Info.plist key.
 
 | Key | Type | Layer | Purpose |
 |-----|------|-------|---------|
-| `BAHasManagedAssetPacks` | Boolean | Managed | Opt into managed asset packs (iOS 26+) — set to `YES` |
+| `BAHasManagedAssetPacks` | Boolean | Managed | Opt into managed asset packs — set to `YES` |
 | `BAUsesAppleHosting` | Boolean | Managed | Use Apple-hosted asset packs — set to `YES`, and omit every other Background Assets key (the system implementation handles downloads, updates and compression) |
 | `BAAppGroupID` | String | Managed + Unmanaged | App Group identifier shared between the app and its downloader extension |
 | `BAManifestURL` | String | Unmanaged | URL serving the manifest JSON describing available packs; the system downloads it before launching your extension |
@@ -1126,7 +1125,7 @@ struct CustomDownloaderExtension: BADownloaderExtension {
 - **`AssetPack.Status`** — `OptionSet` flags (membership-test, don't switch): `downloadAvailable`, `downloading`, `downloaded`, `upToDate`, `outOfDate`, `obsolete`, `updateAvailable`; stream-only `DownloadStatusUpdate` enum cases (unlabeled payloads): `began(AssetPack)`, `paused(AssetPack)`, `downloading(AssetPack, Progress)`, `finished(AssetPack)`, `failed(AssetPack, Error)`
 - **Extensions** — `StoreDownloaderExtension` (Apple-hosted), `BADownloaderExtension` (server-hosted), `ManagedDownloaderExtension` (parent)
 - **Unmanaged types** — `BADownloadManager`, `BAURLDownload`, `BADownload`, `BADownload.State`, `BADownload.Priority`, `BAContentRequest` (`.install`, `.update`, `.periodic`, `.languageChange` (27))
-- **Exclusive control** — `BADownloadManager.withExclusiveControl(_:)` / `withExclusiveControl(before:_:)` — `async` Swift-overlay overloads, back-deployed to iOS 16.1 / macOS 13 / tvOS 18.4 / visionOS 2.4; the completion-handler spellings are deprecated in Swift at 27
+- **Exclusive control** — `BADownloadManager.withExclusiveControl(_:)` / `withExclusiveControl(before:_:)` — `async` Swift-overlay overloads, back-deployed so they need no 27 gate; the completion-handler spellings are deprecated in Swift at 27
 - **Errors** — `ManagedBackgroundAssetsError.assetPackNotFound`, `.fileNotFound`; `BAErrorCode` (all 17 cases, `downloadInvalid = 0` through `sessionDownloadNotPermittedBeforeAppLaunch = 206`)
 - **Info.plist** — `BAHasManagedAssetPacks`, `BAUsesAppleHosting`, `BAAppGroupID`, `BAManifestURL`, `BAEssentialMaxInstallSize`, `BAMaxInstallSize`, `BAInitialDownloadRestrictions` (whose dictionary holds `BADownloadAllowance`, `BADownloadDomainAllowList`, `BAEssentialDownloadAllowance`)
 - **Tooling** — `xcrun ba-package template`, `xcrun ba-package <manifest> -o <archive>`, `xcrun ba-package download-manifest` (self-hosted), `xcrun ba-package convert` (Steam `.vdf` → manifest, Xcode 27), `xcrun ba-package evaluate` (Xcode 27), `xcrun ba-serve --host <host> <archives...>`, `xcrun ba-serve url-override <url>`, Xcode 27 auto-attached mock server (scheme Run settings)
@@ -1144,5 +1143,5 @@ struct CustomDownloaderExtension: BADownloaderExtension {
 
 ---
 
-**Platforms**: OS26 for managed assets, not watchOS; iOS 16.1+ for unmanaged legacy
+**Platforms**: not watchOS
 **Content**: All public APIs, Info.plist keys, manifest schema, tooling commands, Foundation Models adapter bridge

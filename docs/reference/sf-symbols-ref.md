@@ -5,7 +5,7 @@ description: Complete SF Symbols API reference — rendering modes, symbol effec
 
 # SF Symbols Reference
 
-An API reference for SF Symbols rendering modes, symbol effects, configuration options, and their UIKit/AppKit equivalents, from iOS 13 symbol display through iOS 26 Draw animations and gradient rendering.
+An API reference for SF Symbols rendering modes, symbol effects, configuration options, and their UIKit/AppKit equivalents, from symbol display through Draw animations and gradient rendering.
 
 ## When to Use This Reference
 
@@ -23,11 +23,11 @@ Questions you can ask your assistant that will draw from this reference:
 
 - "What's the exact SwiftUI modifier for Hierarchical rendering?"
 - "How do I add a Bounce effect in UIKit?"
-- "Which symbol effects are available on iOS 17 vs iOS 18?"
+- "Which symbol effects are available on watchOS and visionOS?"
 - "How do I combine rendering mode with symbol effects?"
 - "What's the UIKit equivalent of `.contentTransition(.symbolEffect(.replace))`?"
 - "How do I create a custom symbol with Draw animation support?"
-- "Is `gauge.with.needle` a real symbol name, and does it exist on iOS 16?"
+- "Is `gauge.with.needle` a real symbol name, and does it exist on iOS 26?"
 - "Which rendering modes does this symbol actually support?"
 - "How do I export a symbol to SVG or PNG from the command line?"
 

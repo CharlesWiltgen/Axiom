@@ -5,7 +5,7 @@
 
 **Purpose**: Guide robust, testable in-app purchase implementation
 **StoreKit Version**: StoreKit 2
-**iOS Version**: iOS 17+ (`Transaction.currentEntitlements(for:)` 18.4+; 26.4+ for commitment billing plans)
+**iOS Version**: 26.4+ for commitment billing plans
 **Xcode**: Xcode 13+ (Xcode 16+ recommended)
 **Context**: WWDC 2025-241, 2025-249, 2023-10013, 2021-10114, 2026-210, 2026-378
 
@@ -148,7 +148,7 @@ Before marking IAP implementation complete, **ALL** items must be verified:
 - [ ] Product loading happens at app launch or before displaying store
 
 ### Phase 3: Purchase Flow
-- [ ] Purchase uses `purchase(confirmIn:options:)` with UI context (the `UIScene` overload is iOS 17+, the `UIViewController` overload 18.2+)
+- [ ] Purchase uses `purchase(confirmIn:options:)` with UI context (a `UIScene` or a `UIViewController`)
 - [ ] Purchase handles all `Product.PurchaseResult` cases (success, userCancelled, pending)
 - [ ] Purchase verifies transaction signature before granting entitlement
 - [ ] Purchase stores transaction receipt/identifier for support
@@ -156,7 +156,7 @@ Before marking IAP implementation complete, **ALL** items must be verified:
 
 ### Phase 4: Subscription Management (if applicable)
 - [ ] Subscription status tracked via `Product.SubscriptionInfo.Status`
-- [ ] Current entitlements checked via `Transaction.currentEntitlements(for:)` (iOS 18.4+)
+- [ ] Current entitlements checked via `Transaction.currentEntitlements(for:)`
 - [ ] Renewal info accessed for expiration, renewal date, offer status
 - [ ] Subscription views use ProductView or SubscriptionStoreView
 - [ ] Win-back offers implemented for expired subscriptions
@@ -341,9 +341,9 @@ extension StoreManager {
 
 > iOS 27 ships a redesigned system payment sheet that works in landscape — game players can unlock content and keep playing without rotating. The sheet presentation APIs below are unchanged.
 
-### Purchase with UI Context (iOS 17+)
+### Purchase with UI Context
 
-`Product.purchase(confirmIn:options:)` takes a scene (`some UIScene`) from iOS 17, or a `UIViewController` from iOS 18.2 — pass whichever your app has in hand when it presents the payment sheet.
+`Product.purchase(confirmIn:options:)` takes a scene (`some UIScene`) or a `UIViewController` — pass whichever your app has in hand when it presents the payment sheet.
 
 ```swift
 extension StoreManager {
@@ -518,7 +518,7 @@ extension StoreManager {
 
 ### Check Specific Product
 
-`Transaction.currentEntitlements(for:)` is iOS 18.4+; below that, the single-result `Transaction.currentEntitlement(for:)` is the available form (deprecated in 18.4 in favour of the plural one).
+Use the plural `Transaction.currentEntitlements(for:)`; the single-result `Transaction.currentEntitlement(for:)` is deprecated in 18.4 in its favour.
 
 ```swift
 func isEntitled(to productID: String) async -> Bool {
@@ -588,7 +588,7 @@ func updateSubscriptionUI(for status: Product.SubscriptionInfo.Status) {
 }
 ```
 
-### Use StoreKit Views (iOS 17+)
+### Use StoreKit Views
 
 ```swift
 struct SubscriptionView: View {

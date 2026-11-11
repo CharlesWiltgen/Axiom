@@ -151,7 +151,7 @@ if #available(iOS 27, *) {
 
 - **Nonce-from-bytes constraints differ and look identical.** `AES.GCM.Nonce(copying:)` throws if the input is **< 12 bytes**; `ChaChaPoly.Nonce(copying:)` throws if it is **≠ 12 bytes**. Easy to swap and get wrong.
 - **`SymmetricKey.init(copyingWithZeroing: inout MutableRawSpan)` wipes the source** key material after copying — a zeroization primitive with no `Data`-based equivalent. `SymmetricKey.bytes` exposes the key as a `RawSpan`.
-- **Split availability within CryptoKit — do not blanket-gate.** `seal/open(inPlace:)`, `SymmetricKey.bytes`, `SymmetricKey.init(copyingWithZeroing:)`, the `Nonce.init(copying:)` overloads, and the HMAC/HKDF span overloads need `@available(iOS 27, *)`. But `SymmetricKey.init(copying: RawSpan)` and `HashFunction.update(bytes:)` / `.hash(bytes:)` (every SHA2/SHA3 plus `Insecure.MD5`/`SHA1`) keep iOS 13 availability — **no guard**.
+- **Split availability within CryptoKit — do not blanket-gate.** `seal/open(inPlace:)`, `SymmetricKey.bytes`, `SymmetricKey.init(copyingWithZeroing:)`, the `Nonce.init(copying:)` overloads, and the HMAC/HKDF span overloads need `@available(iOS 27, *)`. But `SymmetricKey.init(copying: RawSpan)` and `HashFunction.update(bytes:)` / `.hash(bytes:)` (every SHA2/SHA3 plus `Insecure.MD5`/`SHA1`) are long-standing — **no guard**.
 
 ### AES-GCM SealedBox Construction
 
@@ -325,7 +325,7 @@ Use `derRepresentation` when exchanging signatures with non-CryptoKit systems (O
 
 ## Post-Quantum Cryptography: ML-KEM
 
-Key Encapsulation Mechanism based on Module-Lattice (FIPS 203). iOS 26+.
+Key Encapsulation Mechanism based on Module-Lattice (FIPS 203).
 
 ### Parameter Sets
 
@@ -392,7 +392,7 @@ if #available(iOS 27, *) {
 
 ## Post-Quantum Cryptography: ML-DSA
 
-Digital Signature Algorithm based on Module-Lattice (FIPS 204). iOS 26+.
+Digital Signature Algorithm based on Module-Lattice (FIPS 204).
 
 ### Parameter Sets
 
@@ -446,7 +446,7 @@ let pk = try MLDSA65.PrivateKey(integrityCheckedRepresentation: data)
 
 ## Hybrid Post-Quantum: X-Wing KEM
 
-Combines ML-KEM768 + Curve25519 ECDH for hybrid post-quantum key exchange. If either algorithm holds, the combined scheme holds. iOS 26+.
+Combines ML-KEM768 + Curve25519 ECDH for hybrid post-quantum key exchange. If either algorithm holds, the combined scheme holds.
 
 ```swift
 let privateKey = try XWingMLKEM768X25519.PrivateKey()
@@ -469,7 +469,7 @@ privateKey.integrityCheckedRepresentation
 
 ## HPKE (Hybrid Public Key Encryption)
 
-Hybrid Public Key Encryption (RFC 9180). Combines KEM + KDF + AEAD into a single encryption scheme. iOS 17+ (classical ciphersuites). Post-quantum ciphersuites (XWing) require iOS 26+.
+Hybrid Public Key Encryption (RFC 9180). Combines KEM + KDF + AEAD into a single encryption scheme, with classical and post-quantum (XWing) ciphersuites.
 
 ### Predefined Ciphersuites
 
@@ -493,7 +493,7 @@ let ciphersuite = HPKE.Ciphersuite(
 
 #### KEM Options
 
-`.Curve25519_HKDF_SHA256`, `.P256_HKDF_SHA256`, `.P384_HKDF_SHA384`, `.P521_HKDF_SHA512`, `.XWingMLKEM768X25519` (iOS 26+)
+`.Curve25519_HKDF_SHA256`, `.P256_HKDF_SHA256`, `.P384_HKDF_SHA384`, `.P521_HKDF_SHA512`, `.XWingMLKEM768X25519`
 
 #### KDF Options
 
@@ -589,10 +589,10 @@ SecureEnclave.isAvailable  // false on Simulator, true on devices with SE
 |------|-----|
 | `SecureEnclave.P256.Signing.PrivateKey` | ECDSA signatures |
 | `SecureEnclave.P256.KeyAgreement.PrivateKey` | ECDH key agreement |
-| `SecureEnclave.MLKEM768.PrivateKey` | Post-quantum KEM (iOS 26+) |
-| `SecureEnclave.MLKEM1024.PrivateKey` | Post-quantum KEM (iOS 26+) |
-| `SecureEnclave.MLDSA65.PrivateKey` | Post-quantum signatures (iOS 26+) |
-| `SecureEnclave.MLDSA87.PrivateKey` | Post-quantum signatures (iOS 26+) |
+| `SecureEnclave.MLKEM768.PrivateKey` | Post-quantum KEM |
+| `SecureEnclave.MLKEM1024.PrivateKey` | Post-quantum KEM |
+| `SecureEnclave.MLDSA65.PrivateKey` | Post-quantum signatures |
+| `SecureEnclave.MLDSA87.PrivateKey` | Post-quantum signatures |
 
 ### Key Creation
 
@@ -693,7 +693,7 @@ HPKE.Errors.inconsistentParameters
 HPKE.Errors.ciphertextTooShort
 // ... (6 more)
 
-// KEM.Errors (iOS 26+)
+// KEM.Errors
 KEM.Errors.publicKeyMismatchDuringInitialization
 KEM.Errors.invalidSeed
 ```

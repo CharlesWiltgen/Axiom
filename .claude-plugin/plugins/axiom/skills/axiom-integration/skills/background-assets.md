@@ -9,8 +9,6 @@ Background Assets delivers content too large for the app bundle — ML model var
 
 **Foundation Models adapters** (26-era): `.fmadapter` packs (~160 MB each, per-OS-version pinning) **must** be delivered via Background Assets — Apple's own documentation rules out bundling. The `SystemLanguageModel.Adapter` runtime is retroactively deprecated from 26.4 and **obsoleted at 27.0** in the 27 SDK with no replacement named — build adapter delivery only for a pre-27 deployment target. See `axiom-ai (skills/foundation-models-adapters-ref.md)` for the adapter-specific delivery pattern.
 
-**Requirements**: iOS 26+ / iPadOS 26+ / macOS 26+ / tvOS 26+ / visionOS 26+ for managed asset packs and Apple-hosted delivery. Older OS uses the legacy unmanaged `BADownloadManager` path.
-
 **Distribution**: "All platforms except watchOS" for App Store delivery.
 
 **On-Demand Resources is deprecated**: the `NSBundleResourceRequest` (ODR) family is deprecated in the 27 SDKs with the message "Use Background Assets instead" — migrate ODR tag-based delivery to asset packs.
@@ -83,7 +81,7 @@ Background Assets is optimized for content that's relatively stable across an ap
 | Hosting cost | Free (200 GB / 200-pack quota included) | Your CDN bill |
 | Asset upload | Transporter / `altool` / iTMSTransporter / App Store Connect REST API | Push to your server |
 | Update latency | Goes through App Store review | Whenever you push |
-| Per-platform availability | All platforms except watchOS (App Store distribution) | iOS 26+ (managed) / iOS 16.1+ (unmanaged legacy) |
+| Per-platform availability | All platforms except watchOS (App Store distribution) | All platforms except watchOS |
 | App Review burden | Asset packs reviewed alongside app | App Review checks your manifest URL serves what you described |
 | Extension code | Minimal `StoreDownloaderExtension` (two-line boilerplate) | `ManagedDownloaderExtension` (managed) or `BADownloaderExtension` (unmanaged legacy) |
 | Right for | Stable content versioned with app releases | Content that needs to ship between app releases, content tied to live server features |
@@ -113,7 +111,7 @@ For **managed server-hosted**:
 <!-- No BAUsesAppleHosting; manifest URL configured via your extension -->
 ```
 
-For **legacy unmanaged** (iOS 16.1+):
+For **unmanaged** delivery:
 
 ```xml
 <key>BAManifestURL</key>
@@ -183,7 +181,7 @@ digraph background_assets {
 
 ### Pattern 1: Apple-Hosted Managed Asset Pack (default)
 
-**Use when**: Content is stable per app release, you want zero hosting bill, and iOS 26+ is your floor.
+**Use when**: Content is stable per app release, and you want zero hosting bill.
 
 #### Authoring (developer Mac)
 
@@ -242,7 +240,7 @@ defer { try? descriptor.close() }
 
 ### Pattern 2: Server-Hosted Managed Asset Pack
 
-**Use when**: You need to ship content updates between app releases or have a CDN strategy in place. (Targeting OS versions before 26 means the unmanaged-legacy `BADownloaderExtension` path instead.)
+**Use when**: You need to ship content updates between app releases or have a CDN strategy in place.
 
 ```swift
 import BackgroundAssets
@@ -458,7 +456,7 @@ The mock server runs HTTPS only — plain HTTP is not supported by the framework
 
 ## Quick Reference
 
-### API entry points (managed, iOS 26+)
+### API entry points (managed)
 
 | Need | API |
 |------|-----|
@@ -504,4 +502,4 @@ For full type signatures, all Info.plist keys, and the unmanaged (legacy) `BADow
 
 ---
 
-**Platforms**: OS26 for managed assets, not watchOS; iOS 16.1+ for unmanaged legacy
+**Platforms**: not watchOS

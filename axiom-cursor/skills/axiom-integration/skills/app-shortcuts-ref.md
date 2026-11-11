@@ -16,7 +16,7 @@ Use this skill when:
 - Adding suggested phrases for Siri invocation
 - Configuring instant Spotlight availability
 - Creating parameterized shortcuts (skip Siri clarification)
-- Using NegativeAppShortcutPhrase to prevent false positives (iOS 17+)
+- Using NegativeAppShortcutPhrase to prevent false positives
 - Promoting shortcuts with SiriTipView
 - Updating shortcuts dynamically with updateAppShortcutParameters()
 - Debugging shortcuts not appearing in Shortcuts app or Spotlight
@@ -67,15 +67,13 @@ struct MyAppShortcuts: AppShortcutsProvider {
     // Optional: Branding color
     static var shortcutTileColor: ShortcutTileColor { get }
 
-    // Optional: Negative phrases (iOS 17+)
+    // Optional: Negative phrases
     static var negativePhrases: NegativeAppShortcutPhrases { get }
 
     // The framework already provides updateAppShortcutParameters(): call it
     // when parameter options change. Never declare or override it.
 }
 ```
-
-**Platform support** iOS 16+, iPadOS 16+, macOS 13+, tvOS 16+, watchOS 9+
 
 ---
 
@@ -134,7 +132,7 @@ static var appShortcuts: [AppShortcut] {
 
     // Only `#available`-gated conditionals are allowed: `buildOptional` is
     // unavailable for any other condition.
-    if #available(iOS 26.0, *) {
+    if #available(iOS 27, *) {
         AppShortcut(intent: CustomizeIntent(), /* ... */)
     }
 }
@@ -246,7 +244,7 @@ static var appShortcuts: [AppShortcut] {
 
 ---
 
-## NegativeAppShortcutPhrase (iOS 17+)
+## NegativeAppShortcutPhrase
 
 Train the system to NOT invoke your app for certain phrases.
 
@@ -277,8 +275,6 @@ struct MeditationAppShortcuts: AppShortcutsProvider {
 - Phrases that sound similar to your shortcuts but mean the opposite
 - Common phrases users might say that shouldn't trigger your app
 - Disambiguation when multiple apps have similar capabilities
-
-**Platform** iOS 17.0+, iPadOS 17.0+, macOS 14.0+, tvOS 17.0+, watchOS 10.0+
 
 ---
 
@@ -575,7 +571,7 @@ struct CoffeeAppShortcuts: AppShortcutsProvider {
     // Branding
     static let shortcutTileColor: ShortcutTileColor = .tangerine
 
-    // Prevent false positives (iOS 17+)
+    // Prevent false positives
     static var negativePhrases: NegativeAppShortcutPhrases {
         NegativeAppShortcutPhrases(phrases: [
             "Cancel coffee order",

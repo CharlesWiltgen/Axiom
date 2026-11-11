@@ -5,7 +5,7 @@ description: Location updates not arriving, background location broken, authoriz
 
 # Core Location Diagnostics
 
-Symptom-based troubleshooting for Core Location: updates that never arrive, background location that stops, authorization denials, poor accuracy, and geofences that never fire. It covers the modern APIs, `CLLocationUpdate` and `CLMonitor` (iOS 17 and later).
+Symptom-based troubleshooting for Core Location: updates that never arrive, background location that stops, authorization denials, poor accuracy, and geofences that never fire. It covers the modern APIs, `CLLocationUpdate` and `CLMonitor`.
 
 ## Symptoms This Diagnoses
 

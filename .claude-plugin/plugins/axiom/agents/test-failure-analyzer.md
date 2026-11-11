@@ -30,7 +30,7 @@ Analyze the codebase to find patterns that cause flaky tests, focusing on:
 Include: `*Tests.swift`, `*Test.swift`, `**/*Tests/*.swift`
 Skip: `*/Pods/*`, `*/Carthage/*`, `*/.build/*`, `*/DerivedData/*`, `*/scratch/*`, `*/docs/*`, `*/.claude/*`, `*/.claude-plugin/*`
 
-## Flaky Test Patterns (iOS 18+ / Swift Testing Focus)
+## Flaky Test Patterns (Swift Testing Focus)
 
 ### Pattern 1: Missing `await confirmation` (CRITICAL)
 

@@ -14,7 +14,7 @@ Use this skill when:
 - Choosing between EventKitUI, write-only, or full access
 - Requesting calendar or reminder permissions
 - Fetching, querying, or displaying existing events
-- Migrating from pre-iOS 17 permission APIs
+- Migrating from the deprecated permission APIs
 - Creating virtual conference extensions
 - Implementing Siri Event Suggestions for reservations
 - Debugging "access denied" or missing events
@@ -69,7 +69,7 @@ digraph access_decision {
 
 ### Tier 1: No Access (Preferred)
 
-Present `EKEventEditViewController` — it runs out-of-process on iOS 17+ and requires zero permissions.
+Present `EKEventEditViewController` — it runs out-of-process and requires zero permissions.
 
 ```swift
 let store = EKEventStore()
@@ -93,7 +93,7 @@ present(editVC, animated: true)
 
 For reservations (restaurant, flight, hotel, event tickets), use **Siri Event Suggestions** instead — events appear in Calendar inbox without any permission. See the eventkit-ref skill for the INReservation donation pattern.
 
-### Tier 2: Write-Only Access (iOS 17+)
+### Tier 2: Write-Only Access
 
 Use only when you need: custom editing UI, batch saves, or silent event creation.
 
@@ -151,7 +151,7 @@ guard try await store.requestFullAccessToReminders() else { return }
 |---------|-----------|----------------|-----|
 | Requesting full access for "add to calendar" | 1-2 sprint days recovering denied users | Full access asks for the entire calendar when the app only needs to add one event | Use EventKitUI or write-only |
 | Omitting the access-level usage-description key | 1-2 hours debugging | Not a silent denial — EventKit falls back to `NSCalendarsUsageDescription` / `NSRemindersUsageDescription`, so the prompt shows the older string (TN3153) | Add the key that matches the access level you request |
-| Calling deprecated `requestAccess(to:)` on iOS 17 | Throws error | The old API throws, does not prompt | Use `requestFullAccessToEvents()` or `requestWriteOnlyAccessToEvents()` |
+| Calling deprecated `requestAccess(to:)` | Throws error | The old API throws, does not prompt | Use `requestFullAccessToEvents()` or `requestWriteOnlyAccessToEvents()` |
 | Creating multiple EKEventStore instances | Stale data bugs | Objects from one store cannot be used with another | Create one store, reuse it |
 | Using `Date` math instead of `DateComponents` for durations | DST bugs | Adding 3600 seconds doesn't always equal 1 hour | Use `Calendar.current.date(byAdding:)` |
 | Not sorting `events(matching:)` results | Wrong display order | Results are NOT chronologically ordered | Sort with `compareStartDate(with:)` |
@@ -258,9 +258,9 @@ try store.commit()  // Atomic save
 
 ---
 
-## Migration from Pre-iOS 17
+## Migrating from the Deprecated Permission APIs
 
-| Before iOS 17 | iOS 17+ Replacement |
+| Deprecated | Replacement |
 |----------------|---------------------|
 | `requestAccess(to: .event)` | `requestFullAccessToEvents()` or `requestWriteOnlyAccessToEvents()` |
 | `requestAccess(to: .reminder)` | `requestFullAccessToReminders()` |
@@ -268,15 +268,13 @@ try store.commit()  // Atomic save
 | `NSRemindersUsageDescription` | `NSRemindersFullAccessUsageDescription` |
 | `authorizationStatus == .authorized` | Check for `.fullAccess` or `.writeOnly` |
 
-**Gotcha**: Apps built with older Xcode SDKs map both `.writeOnly` and `.fullAccess` to `.authorized`. This means an app linked against an old SDK may fail to fetch events even after users granted full access — because the app sees `.authorized` but the system gave `.writeOnly`.
-
 ---
 
 ## EventKitUI Decision Guide
 
 | Controller | Purpose | Permission Required |
 |------------|---------|---------------------|
-| `EKEventEditViewController` | Create/edit events | None (iOS 17+ out-of-process) |
+| `EKEventEditViewController` | Create/edit events | None (out-of-process) |
 | `EKEventViewController` | Display event details | Full access |
 | `EKCalendarChooser` | Calendar selection | Write-only or full |
 

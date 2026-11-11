@@ -3,7 +3,7 @@ name: shareplay-overview
 description: Everything Axiom knows about SharePlay and GroupActivities — session lifecycle, distributed state, and coordinated media playback
 skill_type: overview
 version: 1.0
-apple_platforms: iOS 15+, macOS 12+, tvOS 15+, visionOS 1+ (not watchOS)
+apple_platforms: not watchOS
 ---
 
 # SharePlay

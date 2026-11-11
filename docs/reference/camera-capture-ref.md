@@ -17,8 +17,8 @@ Use this reference when:
 - Configuring `AVCaptureMovieFileOutput` for video recording
 - Setting up `AVCaptureVideoPreviewLayer` in SwiftUI or UIKit
 - Looking up device types, discovery sessions, or device configuration APIs
-- Adopting deferred start for fast camera launch (iOS 26+)
-- Supporting the Center Stage front camera: dynamic aspect ratio, smart framing, sensor orientation compensation (iPhone 17, iPhone Air, and iPhone 17 Pro; iOS 26+)
+- Adopting deferred start for fast camera launch
+- Supporting the Center Stage front camera: dynamic aspect ratio, smart framing, sensor orientation compensation (iPhone 17, iPhone Air, and iPhone 17 Pro)
 - Capturing 24- or 48-megapixel photos with prepared photo settings
 - Recording ProRes with Pro Video Storage (iOS 27+)
 - Setting lens aperture, shutter, or ISO priority modes, or tuning exposure signals (iOS 27+)
@@ -33,7 +33,7 @@ Questions you can ask your assistant that will draw from this reference:
 - "How does AVCapturePhotoOutputReadinessCoordinator work?"
 - "What AVCaptureDevice types are available?"
 - "How do I configure AVCapturePhotoSettings for HEIF format?"
-- "What are the responsive capture APIs in iOS 17+?"
+- "What are the responsive capture APIs?"
 - "How do I set up AVCaptureVideoPreviewLayer in SwiftUI?"
 - "What are the session interruption reasons?"
 - "How does deferred start work?"
@@ -48,7 +48,7 @@ Questions you can ask your assistant that will draw from this reference:
 
 ### Session
 - `AVCaptureSession` presets, configuration, lifecycle, notifications, and interruption reasons
-- Deferred start for fast launch (iOS 26+)
+- Deferred start for fast launch
 - `hardwareCost` and `systemPressureCost`
 
 ### Devices
@@ -56,9 +56,9 @@ Questions you can ask your assistant that will draw from this reference:
 - Switching cameras and camera authorization
 - Lens aperture, exposure priority modes, and exposure signals (iOS 27+)
 - Continuous autofocus tracking and focus-tracked metadata objects (iOS 27+)
-- Center Stage front camera: dynamic aspect ratio, smart framing monitor, sensor orientation compensation, Center Stage control mode and stabilization (iOS 26+)
+- Center Stage front camera: dynamic aspect ratio, smart framing monitor, sensor orientation compensation, Center Stage control mode and stabilization
 - iPhone Duo front cameras: the virtual front camera and mirroring, plus the individual inner and outer ultra-wide cameras and choosing a camera by direction (iOS 27.1+; build these with Xcode 27.1, or with Xcode 27.2 from the RC on, because Xcode 27.2 beta 2 lacks their types)
-- `AVCaptureDevice.RotationCoordinator` setup, properties, and KVO observation (iOS 17+)
+- `AVCaptureDevice.RotationCoordinator` setup, properties, and KVO observation
 
 ### Photo Capture
 - `AVCapturePhotoOutput` configuration, responsive capture APIs, and deferred processing

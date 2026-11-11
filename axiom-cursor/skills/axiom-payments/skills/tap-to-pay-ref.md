@@ -4,7 +4,7 @@ API surface for the `ProximityReader` framework. For the discipline (entitlement
 
 ## Framework Availability
 
-`ProximityReader` — iOS 15.4+, iPadOS 15.4+, Mac Catalyst 17.0+. **Cannot be used in iOS Simulator.** Real-device testing required.
+`ProximityReader` — iOS, iPadOS, Mac Catalyst. **Cannot be used in iOS Simulator.** Real-device testing required.
 
 ## `PaymentCardReader`
 
@@ -64,7 +64,7 @@ Returned from `prepare(using:)`. Carries the active read pipeline.
 | `func readVAS(_ request: VASRequest) async throws -> VASReadResult` | Read NFC pass / Value Added Services from Wallet (independent of payment) |
 | `func cancelRead() async throws -> Bool` | Abort the in-flight read |
 
-`PaymentCardReader.Options.returnReadResultImmediately` (iOS 16.4+) lets the read return **before** the system completes its checkmark animation. Saves 1–2 seconds per transaction; most PSPs support it.
+`PaymentCardReader.Options.returnReadResultImmediately` lets the read return **before** the system completes its checkmark animation. Saves 1–2 seconds per transaction; most PSPs support it.
 
 ### `PaymentCardReadResult`
 
@@ -92,11 +92,7 @@ Errors are **exhaustive published enums you can pattern-match on** — not an un
 - `PaymentCardReaderSession.ReadError: Error, Sendable` — read / refund / VAS failures (`readNotAllowed`, `readerSessionExpired`, `readerTokenExpired`, `paymentCardDeclined`, `pinEntryTimeout`, `cardReadFailed`, `paymentReadFailed`, etc.)
 - `PaymentCardReaderError: Error, Sendable` — reader prepare / link / token failures (`notReady`, `prepareFailed`, `prepareExpired`, `tokenExpired`, `accountNotLinked`, etc.)
 
-Both expose `errorDescription` and `errorName`. `switch` over them and gate version-specific cases behind `@available`:
-
-- `ReadError.readerInitializationFailed` / `.readerNotAvailable` / `.cardNotSupported` are iOS 26.0+
-- `ReadError` store-and-forward cases (`storeAndForwardDeclineFailed`, `storeAndForwardResultNotFound`) and `.unknown(code:)` are iOS 18.4+
-- `PaymentCardReaderError.unknown(code:)` is iOS 18.0+
+Both expose `errorDescription` and `errorName`. `switch` over them, including the store-and-forward cases (`storeAndForwardDeclineFailed`, `storeAndForwardResultNotFound`), `.readerInitializationFailed` / `.readerNotAvailable` / `.cardNotSupported`, and `.unknown(code:)`.
 
 Always handle `.unknown(code:)` plus a `default` clause for forward-compatibility with cases Apple adds in later releases.
 

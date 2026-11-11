@@ -31,15 +31,15 @@ Questions you can ask your assistant that will draw from this reference:
 ## What's Covered
 
 ### Container Selection
-- `ViewThatFits` – Automatic variant selection (iOS 16+)
-- `AnyLayout` – Type-erased, animated layout switching (iOS 16+)
-- `Layout` protocol – Custom layout algorithms, caches, and `LayoutValueKey` (iOS 16+)
+- `ViewThatFits` – Automatic variant selection
+- `AnyLayout` – Type-erased, animated layout switching
+- `Layout` protocol – Custom layout algorithms, caches, and `LayoutValueKey`
 
 ### Geometry Reading
-- `onGeometryChange` – Geometry reading without layout side effects (iOS 16+, backported)
-- `GeometryReader` – Layout-phase geometry access, and why it needs a constraint (iOS 13+)
+- `onGeometryChange` – Geometry reading without layout side effects
+- `GeometryReader` – Layout-phase geometry access, and why it needs a constraint
 - Coordinate spaces – `.global`, `.local`, named and typed spaces
-- `onScrollGeometryChange` and `ScrollGeometry` (iOS 18+)
+- `onScrollGeometryChange` and `ScrollGeometry`
 
 ### Safe Area
 - `.padding()` vs `.safeAreaPadding()` vs `.ignoresSafeArea()`
@@ -53,7 +53,7 @@ Questions you can ask your assistant that will draw from this reference:
 - `@ScaledMetric` – Dimensions that scale with Dynamic Type
 
 ### Alignment and Text Under Width Pressure
-- `alignmentGuide` – Per-view guide adjustment within a stack (iOS 13+)
+- `alignmentGuide` – Per-view guide adjustment within a stack
 - Custom alignments – `AlignmentID` semantic lines that align views across nested containers
 - `layoutPriority`, `lineLimit`, `truncationMode`, `allowsTightening`, `minimumScaleFactor` – Which text gives way, and how, when a window narrows
 
@@ -64,7 +64,7 @@ Questions you can ask your assistant that will draw from this reference:
 
 ### Window APIs
 - Resizable windows everywhere – iPhone apps resize too (iPhone Mirroring on a Mac, iPhone-only apps on iPad)
-- `onInteractiveResizeChange` – Throttle work during a live resize drag (iOS 26+)
+- `onInteractiveResizeChange` – Throttle work during a live resize drag
 - Window size levers – `windowResizability` and `defaultSize`; `windowResizeAnchor(_:)` is a macOS-only view modifier, not a scene control
 - Menu bar commands – iPad menu bar via `.commands`
 - `NavigationSplitView` – Automatic and manual column visibility

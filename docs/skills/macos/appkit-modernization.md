@@ -32,7 +32,7 @@ Questions you can ask your assistant that will draw from this skill:
 
 ### Modern Input
 - A replacement map for common `mouseDown` overrides (selection observation, context-menu APIs, modern dragging delegates, and `NSTextSelectionManager` on macOS 27)
-- Control events in AppKit: `addTarget(_:action:for:)` works back to macOS 11, and the semantic cases (`.valueChanged`, `.primaryActionTriggered`, `.trackingRepeated`, `.menuActionTriggered`) are new in macOS 27
+- Control events in AppKit: `addTarget(_:action:for:)` is long-standing API, and the semantic cases (`.valueChanged`, `.primaryActionTriggered`, `.trackingRepeated`, `.menuActionTriggered`) are new in macOS 27
 - The overlapping-sibling hit-testing gotcha and the `hitTest` fall-through fix
 
 ### Keyboard Navigation and Status Items

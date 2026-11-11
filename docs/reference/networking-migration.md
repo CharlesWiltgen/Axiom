@@ -1,6 +1,6 @@
 ---
 name: networking-migration
-description: Migration guides from BSD sockets to NWConnection, NWConnection to NetworkConnection (iOS 26+), and URLSession StreamTask to NetworkConnection
+description: Migration guides from BSD sockets to NWConnection, NWConnection to NetworkConnection, and URLSession StreamTask to NetworkConnection
 ---
 
 # Networking Migration Reference
@@ -13,7 +13,7 @@ Use this reference when you need to:
 - Decide whether to migrate or stay with your current API
 - Migrate from BSD sockets, `CFSocket`, or `NSStream` to `NWConnection`
 - Replace `SCNetworkReachability` with `NWPathMonitor`
-- Upgrade from `NWConnection` to `NetworkConnection` (iOS 26+)
+- Upgrade from `NWConnection` to `NetworkConnection`
 - Replace a URLSession stream task with `NetworkConnection`
 - Understand the mapping between old and new APIs
 
@@ -45,7 +45,7 @@ This page documents the `networking-migration` skill (in the `axiom-networking` 
 ## Related
 
 - [networking](/skills/integration/networking) – Modern networking patterns and architecture decisions
-- [networking-legacy](/skills/integration/networking-legacy) – `NWConnection` patterns for apps that support iOS 12–18
+- [networking-legacy](/skills/integration/networking-legacy) – `NWConnection` patterns for existing code
 - [network-framework-ref](/reference/network-framework-ref) – Complete Network.framework API reference
 - [networking-diag](/diagnostic/networking-diag) – Troubleshooting connection failures
 

@@ -8,10 +8,10 @@ Use this skill when:
 
 - Wrapping a UIView subclass (MKMapView, WKWebView, custom views) for use in SwiftUI
 - Wrapping a UIViewController (pickers, mail compose, Safari) for use in SwiftUI
-- Wrapping a UIGestureRecognizer subclass for use in SwiftUI (iOS 18+)
+- Wrapping a UIGestureRecognizer subclass for use in SwiftUI
 - Embedding SwiftUI views in an existing UIKit navigation hierarchy
 - Sharing state between UIKit and SwiftUI with @Observable
-- Using SwiftUI for UICollectionView/UITableView cell content (iOS 16+)
+- Using SwiftUI for UICollectionView/UITableView cell content
 - Debugging UIViewRepresentable lifecycle issues (flickering, stale state, memory leaks)
 - Deciding which bridging pattern to use
 
@@ -33,10 +33,10 @@ Use this skill when:
 - **Decision framework** for choosing the right bridging pattern (5 branches)
 - **UIViewRepresentable** lifecycle, state synchronization, coordinator pattern, sizing, layout property rules
 - **UIViewControllerRepresentable** for wrapping full view controllers with delegation
-- **UIGestureRecognizerRepresentable** (iOS 18+) for wrapping UIKit gesture recognizers with coordinate space conversion
+- **UIGestureRecognizerRepresentable** for wrapping UIKit gesture recognizers with coordinate space conversion
 - **UIHostingController** embedding patterns including child VC sizing, `sizeThatFits(in:)`, and environment bridging via `UITraitBridgedEnvironmentKey`
-- **UIHostingConfiguration** for SwiftUI-powered collection/table view cells with margins, min size, and background customization (iOS 16+)
-- **@Observable shared state** patterns for UIKit and SwiftUI coexistence, including UIKit automatic observation tracking (iOS 26+)
+- **UIHostingConfiguration** for SwiftUI-powered collection/table view cells with margins, min size, and background customization
+- **@Observable shared state** patterns for UIKit and SwiftUI coexistence, including UIKit automatic observation tracking
 - **Keyboard handling** in hybrid layouts with `UIKeyboardLayoutGuide`
 - **Common gotchas table** with symptoms and fixes for the most frequent issues
 - **Anti-patterns** that prevent hours of debugging

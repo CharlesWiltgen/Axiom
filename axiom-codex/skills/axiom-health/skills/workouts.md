@@ -7,7 +7,7 @@ Use when:
 - Deciding between a live workout session (`HKWorkoutSession`) and just logging a finished `HKWorkout`
 - Implementing workout pause/resume, multi-activity (triathlon-style), or mirroring between watch and iPhone
 - Handling workout recovery after an app or process termination
-- Adopting iOS 26's new ability to originate workout sessions from iPhone (previously watch-only)
+- Originating workout sessions from iPhone
 - Implementing Always On support for workout views
 - Querying or reading historical `HKWorkout` and `HKWorkoutActivity` data
 - Reading or tracking **workout zones** — heart-rate / cycling-power effort bands — live or retrospectively (`OS27`)
@@ -34,14 +34,14 @@ This skill covers the first path — live sessions with sensor collection.
 
 | Class | Platform |
 |---|---|
-| `HKWorkoutSession` | iOS 17+, iPadOS 17+, watchOS 2+ |
-| `HKLiveWorkoutBuilder`, `HKLiveWorkoutDataSource`, `HKLiveWorkoutBuilderDelegate` | **watchOS 5+; iOS 26+, iPadOS 26+** |
-| `HKWorkoutSession.startMirroringToCompanionDevice` | **watchOS 10+ only** |
-| `HKHealthStore.recoverActiveWorkoutSession` | **iOS 26+, iPadOS 26+, watchOS 5+** (unavailable on Mac Catalyst, macOS, visionOS) |
+| `HKWorkoutSession` | iOS, iPadOS, watchOS |
+| `HKLiveWorkoutBuilder`, `HKLiveWorkoutDataSource`, `HKLiveWorkoutBuilderDelegate` | iOS, iPadOS, watchOS |
+| `HKWorkoutSession.startMirroringToCompanionDevice` | **watchOS only** |
+| `HKHealthStore.recoverActiveWorkoutSession` | iOS, iPadOS, watchOS (unavailable on Mac Catalyst, macOS, visionOS) |
 | Workout zones — stored (`HKWorkoutZoneGroup`, `HKWorkout.zoneGroupsByType`) | **all platforms 27** (`anyAppleOS 27`) |
 | Workout zones — live (`HKLiveWorkoutZoneUpdate`, `didUpdateWorkoutZone`) | **iOS 27+, watchOS 27+** (not macOS/visionOS) |
 
-The critical new-in-2025 change: iPhone could *receive* a mirrored workout session since iOS 17, but iOS 26 is the first release where iPhone can **originate** a session and drive a local `HKLiveWorkoutBuilder`. Before iOS 26, iPhone workout tracking meant calling `HKWorkout(init:)` retrospectively — no live sensor collection.
+iPhone can **originate** a session and drive a local `HKLiveWorkoutBuilder`, not only receive one mirrored from the watch — live iPhone tracking does not need retrospective `HKWorkout(init:)` logging.
 
 ## The Session State Machine
 
@@ -292,7 +292,7 @@ class ExtensionDelegate: NSObject, WKExtensionDelegate {
 }
 ```
 
-### iOS 26+ recovery
+### iOS recovery
 
 ```swift
 @UIApplicationMain
@@ -314,7 +314,7 @@ On both platforms, `recoverActiveWorkoutSession` throws if no session is active.
 
 ## Multi-Device Mirroring
 
-As of watchOS 10 + iOS 17, a watch-originated session can mirror to the paired iPhone so that a companion app on iPhone shows live metrics.
+A watch-originated session can mirror to the paired iPhone so that a companion app on iPhone shows live metrics.
 
 ```swift
 // On watchOS (the primary):
@@ -384,7 +384,7 @@ Branch on `TimelineView`'s `mode == .lowFrequency` to show a simpler view during
 - Xcode capability: **HealthKit** (adds `com.apple.developer.healthkit`)
 - `NSHealthShareUsageDescription` and `NSHealthUpdateUsageDescription` in Info.plist
 - For watchOS: add `WKBackgroundModes` with `workout-processing` to `Info.plist`
-- For iOS 26 session origination: background mode key is documented in Apple's "Building a workout app for iPhone and iPad" sample (verify against the latest sample before shipping — this key is new enough that multiple names have circulated)
+- For iPhone session origination: background mode key is documented in Apple's "Building a workout app for iPhone and iPad" sample (verify against the latest sample before shipping — this key is new enough that multiple names have circulated)
 
 **Mirroring iPhone app:** must include a corresponding watchOS app target in the same bundle.
 
@@ -418,7 +418,6 @@ For per-activity statistics, iterate `workout.workoutActivities` — each `HKWor
 | Calling `session.end()` without first running `endCollection` + `finishWorkout` | The workout is not saved. Always: `stopActivity` → wait for `.stopped` → `endCollection` → `finishWorkout` → `end`. |
 | Treating `.stopped` as the terminal state | It's not. `.ended` is terminal. `.stopped` means "activity halted but builder still needs to finish." |
 | Not implementing recovery | After app termination, the session keeps running on the watch. Without `recoverActiveWorkoutSession`, users see "you don't have an active workout" even though their heart rate is still being logged. |
-| Assuming iOS can originate sessions before iOS 26 | Pre-26, iPhone can only mirror a watch-initiated session. It cannot drive a local `HKLiveWorkoutBuilder`. |
 | Registering `workoutSessionMirroringStartHandler` in a view's `onAppear` | The iPhone gets 10 seconds after wake to receive the mirror event. Register in app-launch code. |
 | Using `@MainActor` delegate callbacks directly | HealthKit calls these on its own queue. Mark methods `nonisolated` and hop to `@MainActor` internally. |
 | Collecting all quantity types "just in case" with `HKLiveWorkoutDataSource` | Only enable types you actually display or save. Extra types waste battery. |

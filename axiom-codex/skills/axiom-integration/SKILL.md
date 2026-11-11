@@ -50,7 +50,7 @@ license: MIT
 | Localization, String Catalogs | See `skills/localization.md` |
 | Apple terminology matching, glossary, pseudolocalization, TMS | See `skills/localization-research-ref.md` |
 | Privacy manifests, permissions UX | See `skills/privacy-ux.md` |
-| Bluetooth/Wi-Fi accessory pairing (AccessorySetupKit, iOS 18+) | See `skills/accessorysetupkit.md` |
+| Bluetooth/Wi-Fi accessory pairing (AccessorySetupKit) | See `skills/accessorysetupkit.md` |
 | AccessorySetupKit API (descriptor fields, events, auth-settings flow) | See `skills/accessorysetupkit-ref.md` |
 | Measure distance/direction to a paired accessory (Bluetooth Channel Sounding, iOS 27) | See `skills/accessorysetupkit-ref.md` (Part 7) |
 | Weather data, forecasts, attribution (WeatherKit) | See `skills/weatherkit.md` |
@@ -60,7 +60,7 @@ license: MIT
 | GroupActivities API reference (GroupSession, messenger, journal) | See `skills/shareplay-ref.md` |
 | SharePlay coordinated audio/video playback | Use axiom-media (`skills/shareplay-playback.md`) instead |
 | Suggested actions for a messaging conversation (`SuggestedActionsView`, `com.apple.developer.suggested-actions` entitlement, `OS27`) | Use axiom-ai (skills/suggested-actions.md) instead — Apple-Intelligence-backed; the entitlement/capability is the integration half |
-| AlarmKit (iOS 26+) | See `skills/alarmkit-ref.md` |
+| AlarmKit | See `skills/alarmkit-ref.md` |
 | Timer patterns, scheduling | See `skills/timer-patterns.md` |
 | Timer API reference | See `skills/timer-patterns-ref.md` |
 | Background tasks, BGTaskScheduler | See `skills/background-processing.md` |
@@ -101,7 +101,7 @@ digraph integration {
     what -> "skills/accessorysetupkit.md" [label="accessory pairing\n(Bluetooth/Wi-Fi)"];
     what -> "skills/weatherkit.md" [label="weather / forecasts"];
     what -> "skills/callkit-livecommunicationkit.md" [label="VoIP calls /\ncaller ID"];
-    what -> "skills/alarmkit-ref.md" [label="alarms (iOS 26+)"];
+    what -> "skills/alarmkit-ref.md" [label="alarms"];
     what -> "skills/timer-patterns.md" [label="timers"];
     what -> "skills/background-processing.md" [label="background tasks"];
     what -> "skills/background-assets.md" [label="large asset delivery /\nFM adapter shipping"];
@@ -127,8 +127,8 @@ digraph integration {
 8. Localization mechanics (String Catalogs, plurals, RTL)? → `skills/localization.md`
 8a. Localization research (Apple terminology, glossary, pseudolocalization, TMS)? → `skills/localization-research-ref.md`
 9. Privacy / permissions? → `skills/privacy-ux.md`
-10. Alarms (iOS 26+)? → `skills/alarmkit-ref.md`
-10a. Bluetooth/Wi-Fi accessory pairing (iOS 18+)? → `skills/accessorysetupkit.md`
+10. Alarms? → `skills/alarmkit-ref.md`
+10a. Bluetooth/Wi-Fi accessory pairing? → `skills/accessorysetupkit.md`
 10b. Weather data / forecasts / attribution (WeatherKit)? → `skills/weatherkit.md`
 10c. VoIP calls / CallKit / VoIP push / caller ID / blocking? → `skills/callkit-livecommunicationkit.md`
 11. Timers? → `skills/timer-patterns.md`, `skills/timer-patterns-ref.md`
@@ -212,7 +212,7 @@ digraph integration {
 | "SharePlay is just a message channel between participants" | `GroupSession` is not `Sendable`, observation is Combine-only, and the late-joiner delta depends on `@Published` willSet timing. Migrating it to `@Observable` silently breaks catch-up. |
 | "The person who started the SharePlay session is the host" | There is no host. Every participant is equal — the framework has no owner or turn-taking concept. `lifetimePolicy` is the only related control, and it lives on the activity. |
 | "One messenger, I'll pick reliable or unreliable per message" | `deliveryMode` is a `let` fixed at init and no `send` overload takes a mode. Mixed protocols need two `GroupSessionMessenger` instances. |
-| "I'll request Bluetooth permission and scan for the accessory" | AccessorySetupKit (iOS 18+) pairs in one tap with no broad Bluetooth prompt and grants scoped BT+Wi-Fi access. See `skills/accessorysetupkit.md`. |
+| "I'll request Bluetooth permission and scan for the accessory" | AccessorySetupKit pairs in one tap with no broad Bluetooth prompt and grants scoped BT+Wi-Fi access. See `skills/accessorysetupkit.md`. |
 | "I'll process the VoIP push, then report the call when ready" | iOS terminates your app and stops delivering VoIP pushes if a push that required a report doesn't report a call — to CallKit or LiveCommunicationKit — *before* completion. From iOS 26.4 PushKit's metadata delegate exempts the pushes it hands you with `mustReport` `false`. Report first, fetch after. See `skills/callkit-livecommunicationkit.md`. |
 | "No internet on this network, so I'll keep my own socket open in the background" | iOS suspends the app and the socket dies. Local Push Connectivity runs a system-managed provider extension for exactly this. See `skills/local-push-connectivity.md`. |
 | "I'll activate the audio session when the call connects" | CallKit owns the audio session — activate only in `provider(_:didActivate:)` or audio is silent/misrouted. See `skills/callkit-livecommunicationkit.md`. |

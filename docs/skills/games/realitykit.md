@@ -50,14 +50,14 @@ Use this skill when:
 - Collision events, scene update subscriptions
 
 ### SwiftUI Integration
-- RealityView (iOS 18+, visionOS 1.0+) with make/update/placeholder closures
+- RealityView with make/update/placeholder closures
 - Model3D for simple 3D display
 - SwiftUI attachments in visionOS
 - State binding between SwiftUI and RealityKit
 
 ### AR on iOS
 - AnchorEntity types (plane, world, image, face, body)
-- SpatialTrackingSession (iOS 18+)
+- SpatialTrackingSession
 - Best practices for surface detection and device support
 
 ### Interaction

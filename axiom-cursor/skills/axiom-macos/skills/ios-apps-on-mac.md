@@ -44,7 +44,7 @@ Enable the **Mac Catalyst destination** on the app target — same project, same
 | Setting | Idiom | Rendering |
 |---|---|---|
 | Scale Interface to Match iPad (default) | `.pad` | iPad metrics scaled to 77% |
-| Optimize Interface for Mac | `.mac` (iOS 14) | native AppKit-styled controls at 100% |
+| Optimize Interface for Mac | `.mac` | native AppKit-styled controls at 100% |
 
 "Optimize for Mac" is the better end state but the bigger migration: control sizes, fonts, and some UIKit metrics change. See axiom-design (skills/typography-ref.md) for the 77%-scaling type consequences of staying on the iPad idiom.
 
@@ -52,7 +52,7 @@ Enable the **Mac Catalyst destination** on the app target — same project, same
 
 A Catalyst app that ships the raw iPad layout in a Mac window reads as a port. The Mac-defining work:
 
-- **Menu bar** — build real menus with `UIMenuBuilder` (`buildMenu(with:)`, iOS 13); cover the standard App/File/Edit/View/Window/Help organization (see skills/menus-and-commands.md for what belongs where) and give every action a keyboard shortcut.
+- **Menu bar** — build real menus with `UIMenuBuilder` (`buildMenu(with:)`); cover the standard App/File/Edit/View/Window/Help organization (see skills/menus-and-commands.md for what belongs where) and give every action a keyboard shortcut.
 - **Window chrome** — configure `UIWindowScene.titlebar` (`UITitlebar`): `titleVisibility`, `toolbarStyle`, and an `NSToolbar` (via `NSToolbar+UIKitAdditions`, with sidebar-tracking separator items). Move primary actions from in-content buttons into the toolbar.
 - **Settings window** — Mac users expect a Settings scene, not an in-app settings screen (see skills/settings.md).
 - **Pointer and keyboard** — hover via `UIHoverGestureRecognizer`, full keyboard navigation, right-click context menus. Remove touch-only assumptions (swipe-only actions, long-press-only menus).
@@ -76,8 +76,8 @@ Outside the Mac App Store: Developer ID + notarization (skills/direct-distributi
 | Check | True for | Kind |
 |---|---|---|
 | `#if targetEnvironment(macCatalyst)` | Catalyst builds only | compile-time |
-| `ProcessInfo.processInfo.isMacCatalystApp` (iOS 13) | Catalyst **and** iOS-on-Mac | runtime |
-| `ProcessInfo.processInfo.isiOSAppOnMac` (iOS 14) | iOS-on-Mac only | runtime |
+| `ProcessInfo.processInfo.isMacCatalystApp` | Catalyst **and** iOS-on-Mac | runtime |
+| `ProcessInfo.processInfo.isiOSAppOnMac` | iOS-on-Mac only | runtime |
 
 `isMacCatalystApp` being true for unmodified iOS apps on Mac is the trap — Apple's own header note says to use `isiOSAppOnMac` to tell the two apart.
 

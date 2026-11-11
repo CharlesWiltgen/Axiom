@@ -39,13 +39,13 @@ Questions you can ask your assistant that will draw from this skill:
 - `prepare()` vs. `startActivity(with:)` for a fast start with warm sensors
 
 ### Setup and Data Collection
-- Canonical `HKWorkoutSession` and `HKLiveWorkoutBuilder` setup for watchOS and iOS 26+
+- Canonical `HKWorkoutSession` and `HKLiveWorkoutBuilder` setup for watchOS and iOS
 - Configuring `HKLiveWorkoutDataSource` (default types per activity, `enableCollection`, `disableCollection`)
 - Delegate isolation: mark methods `nonisolated` and hop to `@MainActor` inside them
 - Logging a past workout (from a server or manual entry) with a non-live `HKWorkoutBuilder`, not the deprecated `HKWorkout` initializers
 
 ### Recovery and Multi-Device
-- `recoverActiveWorkoutSession` on watchOS and iOS 26+, each with its own entry point
+- `recoverActiveWorkoutSession` on watchOS and iOS, each with its own entry point
 - Watch-to-iPhone mirroring with `startMirroringToCompanionDevice`
 - The 10-second iPhone wake budget, and why you register `workoutSessionMirroringStartHandler` at app launch
 - Multi-activity workouts (triathlons) with `beginNewActivity` and `.transition` segments

@@ -309,8 +309,6 @@ struct Token: ~Copyable {
 
 Fixed-size, stack-allocated array using value generics. No heap allocation, no reference counting, no copy-on-write.
 
-`InlineArray` and the value-generics feature itself require iOS 26 (`@available(anyAppleOS 26.0, *)`); on an earlier deployment target the compiler reports `'InlineArray' is only available in iOS 26.0 or newer` and `values in generic types are only available in iOS 26.0.0 or newer`.
-
 ### Declaration
 
 ```swift
@@ -319,7 +317,7 @@ Fixed-size, stack-allocated array using value generics. No heap allocation, no r
 
 The `let count: Int` is a **value generic** — the size is part of the type, checked at compile time. `InlineArray<3, Int>` and `InlineArray<4, Int>` are different types. The array is `~Copyable` itself, so it becomes noncopyable when `Element` is (`InlineArray<4, Token>` for a `~Copyable` `Token` cannot be assigned or copied).
 
-On Swift 6.4 (Xcode 27) you can also write the type with the `[count of Element]` shorthand — it denotes the same iOS 26+ `InlineArray`:
+On Swift 6.4 (Xcode 27) you can also write the type with the `[count of Element]` shorthand — it denotes the same `InlineArray`:
 
 ```swift
 let rgb: [3 of Double] = [0.2, 0.4, 0.8]   // == InlineArray<3, Double>
@@ -384,7 +382,7 @@ var sensors: InlineArray<4, Sensor> = ...  // Valid: ~Copyable elements allowed
 
 ### Accessing Spans
 
-Containers with contiguous storage expose `.span` and `.mutableSpan` — both are iOS 26 (`@available(anyAppleOS 26.0, *)`; targeting an older OS gives `'span' is only available in iOS 26.0 or newer`). `Span` and `MutableSpan` themselves back-deploy to iOS 12.2; it is the container accessors that are new:
+Containers with contiguous storage expose `.span` and `.mutableSpan`:
 
 ```swift
 let array = [1, 2, 3, 4]

@@ -24,9 +24,6 @@ This skill covers String Catalogs, SwiftUI/UIKit localization APIs, plural handl
 
 - **Xcode 15+** for String Catalogs (`.xcstrings`)
 - **Xcode 26+** for automatic symbol generation, `#bundle` macro, and AI-powered comment generation
-- **iOS 16+** for `LocalizedStringResource` (`@available(macOS 13, iOS 16, tvOS 16, watchOS 9, *)`)
-- **iOS 16+** for App Shortcuts localization
-- Earlier iOS versions use legacy `.strings` files
 
 ---
 
@@ -1003,7 +1000,6 @@ so `.youHaveFriends(42)` compiles and `.youHaveFriends(arg1: 42)` does not (`err
 
 ```swift
 // SwiftUI views
-@available(iOS 26, *)  // navigationSubtitle(_:) is iOS 26+
 struct ContentView: View {
     var body: some View {
         NavigationStack {

@@ -1,7 +1,7 @@
 
 # CarPlay HIG & Design Discipline
 
-Authoritative design rules for CarPlay apps. Covers app category selection, Apple's 7 Universal Guidelines plus category-specific rules, driver distraction framing, and iOS 26 additions (widgets, Live Activities, CarPlay Ultra, multitouch).
+Authoritative design rules for CarPlay apps. Covers app category selection, Apple's 7 Universal Guidelines plus category-specific rules, driver distraction framing, and widgets, Live Activities, CarPlay Ultra, and multitouch.
 
 ## Overview
 
@@ -18,20 +18,13 @@ Authoritative design rules for CarPlay apps. Covers app category selection, Appl
 - Choosing which CarPlay app category applies to your app
 - Requesting a CarPlay entitlement (Apple reviews design before approval)
 - Designing any CarPlay screen, flow, or notification
-- Adding widgets or Live Activities to CarPlay (iOS 26+)
+- Adding widgets or Live Activities to CarPlay
 - Responding to Apple feedback on CarPlay design
 - Reviewing a CarPlay implementation for HIG compliance
 - Supporting CarPlay Ultra (which requires multitouch-aware layouts)
 
 ## System Requirements
 
-- **iOS 12+** for navigation apps
-- **iOS 14+** for audio, communication, EV charging, parking, public safety, quick food ordering
-- **iOS 16+** for driving task, fueling
-- **iOS 17+** for the action sheet template in audio apps and in Now Playing for communication apps
-- **iOS 17.4+** for metadata in instrument cluster/HUD and programmatic re-route
-- **iOS 18.4+** for Now Playing sports mode and notifications in driving task apps
-- **iOS 26+** for widgets, Live Activities, multitouch, CarPlay Ultra, new list element styles
 - **iOS 26.4+** for voice-based conversational apps and updated voice control template
 - **iOS 27+** for video apps
 
@@ -101,15 +94,15 @@ digraph carplay_category {
     q10 [shape=diamond label="Voice-first\nconversational AI?"];
     q11 [shape=diamond label="Video playback\n(movies, TV, streaming)?"];
 
-    audio [shape=box label="Audio\n(iOS 14, carplay-audio)"];
-    nav [shape=box label="Navigation\n(iOS 12, carplay-maps)"];
-    comm [shape=box label="Communication\n(iOS 14, carplay-communication)"];
-    ev [shape=box label="EV Charging\n(iOS 14, carplay-charging)"];
-    fuel [shape=box label="Fueling\n(iOS 16, carplay-fueling)"];
-    park [shape=box label="Parking\n(iOS 14, carplay-parking)"];
-    qsr [shape=box label="Quick Food Ordering\n(iOS 14, carplay-quick-ordering)"];
-    safety [shape=box label="Public Safety\n(iOS 14, carplay-public-safety)"];
-    driving [shape=box label="Driving Task\n(iOS 16, carplay-driving-task)"];
+    audio [shape=box label="Audio\n(carplay-audio)"];
+    nav [shape=box label="Navigation\n(carplay-maps)"];
+    comm [shape=box label="Communication\n(carplay-communication)"];
+    ev [shape=box label="EV Charging\n(carplay-charging)"];
+    fuel [shape=box label="Fueling\n(carplay-fueling)"];
+    park [shape=box label="Parking\n(carplay-parking)"];
+    qsr [shape=box label="Quick Food Ordering\n(carplay-quick-ordering)"];
+    safety [shape=box label="Public Safety\n(carplay-public-safety)"];
+    driving [shape=box label="Driving Task\n(carplay-driving-task)"];
     voice [shape=box label="Voice Conversational\n(iOS 26.4, carplay-voice-based-conversation)"];
     video [shape=box label="Video\n(iOS 27, carplay-video)"];
     none [shape=octagon label="NOT eligible\nfor a CarPlay app"];
@@ -186,7 +179,7 @@ Each subsection lists Apple's published rules verbatim where possible. Source: *
 - **Text messaging requires all three SiriKit intents**: `INSendMessageIntent`, `INSearchForMessagesIntent`, `INSetMessageAttributeIntent` (Dev Guide p.5).
 - **VoIP calling** must use CallKit and support `INStartCallIntent` (Dev Guide p.5).
 - Notification content: "must only include information such as the sender and group name in the title and subtitle. **The contents of the message must never be shown in CarPlay**" (Dev Guide p.27).
-- Deprecated entitlements: `com.apple.developer.carplay-messaging` and `com.apple.developer.carplay-calling` are required only to support iOS 13 and earlier. Apps targeting iOS 14+ use the CarPlay framework via `com.apple.developer.carplay-communication` (Dev Guide p.67).
+- Entitlement: `com.apple.developer.carplay-communication`. The older `com.apple.developer.carplay-messaging` and `com.apple.developer.carplay-calling` entitlements are deprecated (Dev Guide p.67).
 
 ### Driving task apps
 
@@ -223,7 +216,7 @@ Nine rules, all load-bearing. Source: *Developer Guide* p.6.
 8. Map must be appropriate in each supported country.
 9. "Be open and responsive to feedback. Apple may contact you in the event that Apple or automakers have input to design or functionality."
 
-For the implementation layer (CPMapTemplate, CPNavigationSession, instrument cluster/HUD metadata, multitouch on iOS 26+), see the separate `carplay-navigation-ref` skill.
+For the implementation layer (CPMapTemplate, CPNavigationSession, instrument cluster/HUD metadata, multitouch), see the separate `carplay-navigation-ref` skill.
 
 ### Quick food ordering apps
 
@@ -247,7 +240,7 @@ Source: *CarPlay Developer Guide*, Jun 2026, p.7.
 
 ---
 
-## Widgets & Live Activities in CarPlay (iOS 26+)
+## Widgets & Live Activities in CarPlay
 
 Added in iOS 26. Source: *Developer Guide* p.9-10, *WWDC25-216* @ 2:14 (widgets) and 5:07 (Live Activities).
 
@@ -265,7 +258,7 @@ Your app does **not** need to be a CarPlay app to support widgets. Widgets in Ca
 
 ### Live Activities
 
-- "Live Activities are supported with iOS 26 in CarPlay and CarPlay Ultra" (Dev Guide p.10).
+- Live Activities are supported in CarPlay and CarPlay Ultra (Dev Guide p.10).
 - Support the `.small` activity family: `.supplementalActivityFamilies([.small])`.
 - If you don't support `.small`, CarPlay falls back to the compact leading + compact trailing views from your Dynamic Island configuration.
 - Your app does **not** need to be a CarPlay app to support Live Activities.
@@ -334,7 +327,7 @@ From HIG, *Developer Guide* p.29, and *CarPlay Audio App Programming Guide* (Mar
 
 Source: *Developer Guide* p.27.
 
-- Supported in: communication, EV charging, parking, public safety, and (iOS 18.4+) driving task apps.
+- Supported in: communication, EV charging, parking, public safety, and driving task apps.
 - **Not** supported in audio, navigation (route guidance uses the CarPlay framework directly, not UNNotification), quick food ordering, fueling, or voice-based conversational apps.
 - Request authorization with the `.carPlay` option:
 
@@ -382,7 +375,7 @@ Before requesting the CarPlay entitlement or shipping, run through:
 - [ ] No error message references iPhone
 - [ ] Tested with iPhone locked (files, keychain, SQLite paths)
 
-### iOS 26 additions (if applicable)
+### Widgets, Live Activities, multitouch (if applicable)
 - [ ] Widget supports `.systemSmall` or is marked `.disfavoredLocations([.carPlay])`
 - [ ] Live Activity supports `.small` activity family (or falls back to Dynamic Island)
 - [ ] Navigation app handles multitouch callbacks on `CPMapTemplate`
@@ -433,8 +426,8 @@ For navigation-specific testing (cluster configurations, HUD metadata, screen si
 
 **WWDC sessions:**
 
-- **WWDC25-216** "Turbocharge your app for CarPlay" — iOS 26 widgets, Live Activities, CarPlay Ultra, multitouch
-- **WWDC22-10016** "Get more mileage out of your app with CarPlay" — iOS 16 EV charging, parking, QSR, driving task
+- **WWDC25-216** "Turbocharge your app for CarPlay" — widgets, Live Activities, CarPlay Ultra, multitouch
+- **WWDC22-10016** "Get more mileage out of your app with CarPlay" — EV charging, parking, QSR, driving task
 - **WWDC20-10635** "Accelerate your app with CarPlay" — framework coverage, audio, communication
 - **WWDC18-213** "CarPlay Audio and Navigation Apps" — audio architecture, maneuver model, right-hand-drive / dark mode adaptation
 - **WWDC17-719** "Enabling Your App for CarPlay" — foundational design rules

@@ -2,7 +2,7 @@
 name: screen-capture
 description: Capture, record, and stream the screen or your own app with the ScreenCaptureKit framework — new on iOS/iPadOS 27
 skill_type: reference
-apple_platforms: iOS 27+, iPadOS 27+, tvOS 27+, visionOS 27+, macOS 12.3+
+apple_platforms: iOS 27+, iPadOS 27+, tvOS 27+, visionOS 27+, macOS
 ---
 
 # Screen Capture (ScreenCaptureKit)

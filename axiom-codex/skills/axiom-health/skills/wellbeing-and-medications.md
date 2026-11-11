@@ -3,8 +3,8 @@
 ## When to Use This Skill
 
 Use when:
-- Reading or writing State of Mind samples (mood and emotion logging, iOS 18+)
-- Integrating the HealthKit Medications API (iOS 26+) — concepts, tracked medications, dose events
+- Reading or writing State of Mind samples (mood and emotion logging)
+- Integrating the HealthKit Medications API — concepts, tracked medications, dose events
 - Logging symptoms associated with medications
 - Understanding the per-object authorization model for medications (different from every other HealthKit type)
 
@@ -20,8 +20,6 @@ Use when:
 State of Mind (mental wellbeing) and the Medications API are high-salience categories. Both can reveal mental-health, reproductive-health, HIV, or oncology diagnoses. Apple groups them together under "sensitive health data," and both demand extra care in authorization, UI, and privacy disclosures.
 
 ## State of Mind
-
-**Platform:** iOS 18+, iPadOS 18+, macOS 15+, visionOS 2+, watchOS 11+
 
 `HKStateOfMind` is a sample class capturing a user's emotional state at a point in time. Four orthogonal inputs:
 
@@ -112,9 +110,7 @@ struct MoodView: View {
 
 ## Medications API
 
-**Platforms**: OS26, not tvOS
-
-> The Health app has had medication tracking since iOS 15, but the **public Medications API is iOS 26 and later only**. Prior-OS apps cannot read or write medication data.
+**Platforms**: not tvOS
 
 Three types form the model:
 
@@ -250,7 +246,7 @@ func logMenopausalState(_ store: HKHealthStore) async throws {
 }
 ```
 
-The three values are `.menopause`, `.perimenopause`, and `.none`. `HKCategoryValueMenopausalState` conforms to `HKCategoryValuePredicateProviding`, so you can filter category queries by value directly. (Note: the `HKCategoryValueVaginalBleeding` category is **iOS 18**, not new in 27 — don't gate it on `OS27`.)
+The three values are `.menopause`, `.perimenopause`, and `.none`. `HKCategoryValueMenopausalState` conforms to `HKCategoryValuePredicateProviding`, so you can filter category queries by value directly. (Note: the `HKCategoryValueVaginalBleeding` category is not new in 27 — don't gate it on `OS27`.)
 
 ## Info.plist
 
@@ -268,7 +264,6 @@ Write purpose strings that honestly describe why the app needs mental-health or 
 | Averaging raw valence across a mix of negative and positive days | Shift to `[0, 2]` by `valence + 1.0` before averaging, then rescale to `[0, 100]`. |
 | Trying to request medication access via `requestAuthorization` | Medications use per-object authorization managed inside the Health app. The normal sheet does nothing for medication types. |
 | Expecting a framework API linking symptoms to medications | There isn't one. Apple's sample uses an RxNorm → symptom-list dictionary client-side. |
-| Using the Medications API on iOS 18 or earlier | API is iOS 26+. Check with `@available(iOS 26.0, *)`. |
 | Assuming the Health app "one mood per day" rule reflects the framework | Daily mood samples can be saved multiple times per day via the API. The Health app UI shows one, but your data model can differ. |
 | Requesting every `HKStateOfMind.Label` and `.Association` up front | Request the minimum set for your feature. Broad requests feel invasive for mental-health data. |
 | Displaying raw valence numbers to users | Users understand emotional language, not `-0.2 to 0.8`. Map to the 7-bucket `ValenceClassification` or emoji. |

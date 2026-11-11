@@ -7,7 +7,7 @@ iOS app performance problems fall into distinct categories, each with a specific
 
 **Core principle**: Measure before optimizing. Guessing about performance wastes more time than profiling.
 
-**Requires**: Xcode 15+, iOS 14+
+**Requires**: Xcode 15+
 **Related skills**: `axiom-swiftui` (performance reference — SwiftUI-specific profiling with Instruments 26), `axiom-performance (skills/memory-debugging.md)` (memory leak diagnosis)
 
 ## When to Use Performance Profiling
@@ -1101,5 +1101,5 @@ See `axiom-performance (skills/metrickit-ref.md)` for comprehensive MetricKit in
 
 ---
 
-**Targets:** iOS 14+, Swift 5.5+
+**Targets:** Swift 5.5+
 **Tools:** Instruments, Core Data

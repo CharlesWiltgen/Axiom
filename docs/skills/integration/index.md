@@ -61,7 +61,7 @@ flowchart LR
 
 ### [Foundation Models](./foundation-models)
 
-On-device AI with Apple's Foundation Models framework (iOS 26+):
+On-device AI with Apple's Foundation Models framework:
 - **LanguageModelSession** – Text generation and conversations
 - **@Generable** – Structured output with Swift types
 - **Streaming** – Progressive response display
@@ -69,7 +69,7 @@ On-device AI with Apple's Foundation Models framework (iOS 26+):
 
 **When to use** Implementing on-device AI features, structured output, preventing context overflow
 
-**Requirements** iOS 26+, A17+ or M-series chip
+**Requirements** A17+ or M-series chip
 
 ---
 
@@ -78,27 +78,23 @@ On-device AI with Apple's Foundation Models framework (iOS 26+):
 BGTaskScheduler implementation and debugging:
 - **BGAppRefreshTask** – Keep content fresh (~30s)
 - **BGProcessingTask** – Maintenance work (overnight, charging)
-- **BGContinuedProcessingTask** – User-initiated continuation (iOS 26+)
+- **BGContinuedProcessingTask** – User-initiated continuation
 - **Debugging** – "Task never runs" decision trees, LLDB commands
 
 **When to use** Implementing background tasks, debugging execution issues, understanding scheduling factors
-
-**Requirements** iOS 13+, iOS 26+ for BGContinuedProcessingTask
 
 ---
 
 ### [ShazamKit](./shazamkit)
 
 Audio recognition and custom audio matching:
-- **Song identification** – Recognize songs via Shazam catalog with SHManagedSession (iOS 17+)
+- **Song identification** – Recognize songs via Shazam catalog with SHManagedSession
 - **Custom catalogs** – Match against your own audio (podcasts, TV, lessons)
 - **Second-screen sync** – Timed media items for content synchronized to audio
 - **Library management** – SHLibrary for reading, adding, removing recognized songs
 - **Signature generation** – From AVAsset, audio buffers, or Shazam CLI at scale
 
 **When to use** Adding song recognition, building audio-synced experiences, creating custom audio catalogs, managing Shazam library
-
-**Requirements** iOS 15+ (SHSession), iOS 17+ (SHManagedSession, SHLibrary)
 
 ---
 
@@ -140,7 +136,7 @@ Making "play X in MyApp" work with every kind of Siri:
 
 **When to use** Adding Siri playback, liking, or add-to-playlist to a music, podcast, audiobook, or radio app, or debugging Siri requests that don't play
 
-**Requirements** iOS 27+ (Audio schemas), iOS 14+ (in-app SiriKit media)
+**Requirements** iOS 27+ (Audio schemas)
 
 ---
 
@@ -164,26 +160,22 @@ Remote and local notification implementation for iOS:
 - **Token management** – APNs device token lifecycle, server sync
 - **Payload design** – Alert, silent, localized, custom data
 - **Rich notifications** – Service extensions, media attachments
-- **Communication notifications** – Avatars, Focus integration (iOS 15+)
+- **Communication notifications** – Avatars, Focus integration
 - **Live Activity push** – Push-start, push-update, push-end transport
 
 **When to use** Setting up APNs, designing notification payloads, implementing actionable or rich notifications, debugging delivery issues
-
-**Requirements** iOS 10+ (core), iOS 15+ (communication/time-sensitive), iOS 18+ (broadcast push)
 
 ---
 
 ### [Networking](./networking)
 
 Network.framework patterns for custom protocols:
-- **NWConnection** – iOS 12-18 completion-based API
-- **NetworkConnection** – iOS 26+ async/await API
+- **NWConnection** – Completion-based API
+- **NetworkConnection** – Async/await API
 - **TLV Framing** – Message boundaries
 - **Service Discovery** – Bonjour and Wi-Fi Aware
 
 **When to use** UDP/TCP connections, peer-to-peer, custom protocols (NOT HTTP — use URLSession)
-
-**Requirements** iOS 12+
 
 ---
 
@@ -197,8 +189,6 @@ Implementation patterns for location services:
 
 **When to use** Implementing location features, choosing authorization strategy, debugging background location, geofencing
 
-**Requirements** iOS 14+ (iOS 17+ for modern APIs)
-
 ---
 
 ### [MapKit](./mapkit)
@@ -210,8 +200,6 @@ Map implementation patterns for SwiftUI and UIKit:
 - **8 Anti-Patterns** – Common mistakes with time costs
 
 **When to use** Adding maps, implementing annotations, search, directions, debugging map issues
-
-**Requirements** iOS 17+ for SwiftUI Map, iOS 3+ for MKMapView
 
 ---
 
@@ -233,8 +221,6 @@ Comprehensive guide to the App Intents framework for exposing app functionality 
 - WWDC 2025 updates: IndexedEntity, Apple Intelligence integration, Mac Automations
 
 **When to use** Exposing app functionality to system experiences, implementing Shortcuts support, debugging intent resolution failures
-
-**Requirements** iOS 16+
 
 ---
 
@@ -293,14 +279,12 @@ Methodology for researching Apple frameworks using WWDC transcripts and sosumi.a
 
 ### [Extensions & Widgets](./extensions-widgets)
 
-WidgetKit, Live Activities, Control Center widgets for iOS 14-18+:
+WidgetKit, Live Activities, Control Center widgets:
 - **Standard widgets** – Timeline providers, intent configuration
-- **Interactive widgets** – iOS 17+ button/toggle support
+- **Interactive widgets** – Button/toggle support
 - **Live Activities** – Dynamic Island and Lock Screen
 
 **When to use** Implementing widgets, Live Activities, Control Center widgets
-
-**Requirements** iOS 14+ (iOS 17+ for interactive, iOS 18+ for Control Center)
 
 ---
 
@@ -319,7 +303,7 @@ AVCaptureSession, photo/video recording, camera preview:
 
 PHPicker and PhotosPicker for photo selection:
 - **PHPickerViewController** – UIKit photo picker
-- **PhotosPicker** – SwiftUI photo picker (iOS 16+)
+- **PhotosPicker** – SwiftUI photo picker
 - **PHAsset** – Photo library access and management
 
 **When to use** Selecting photos from library, managing photo assets
@@ -331,7 +315,7 @@ PHPicker and PhotosPicker for photo selection:
 MPNowPlayingInfoCenter for media apps:
 - **Info display** – Title, artist, artwork on Lock Screen
 - **Remote commands** – Play, pause, skip controls
-- **MPNowPlayingSession** – Automatic management (iOS 16+)
+- **MPNowPlayingSession** – Automatic management
 
 **When to use** Audio/video apps needing Lock Screen controls and Now Playing display
 

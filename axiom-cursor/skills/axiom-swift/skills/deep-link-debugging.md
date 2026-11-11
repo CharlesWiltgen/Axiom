@@ -133,7 +133,7 @@ xcrun simctl openurl $UDID "debug://reset"
 
 ---
 
-### Pattern 2: NavigationPath Integration (iOS 16+)
+### Pattern 2: NavigationPath Integration
 
 Integrate debug deep links with NavigationStack for robust navigation.
 

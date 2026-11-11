@@ -92,9 +92,9 @@ digraph location {
 - Anti-patterns with time costs (premature Always authorization, unnecessary continuous updates)
 
 **Core Location API** (`skills/core-location-ref.md`):
-- CLLocationUpdate AsyncSequence (iOS 17+)
-- CLMonitor condition-based geofencing (iOS 17+)
-- CLServiceSession declarative authorization (iOS 18+)
+- CLLocationUpdate AsyncSequence
+- CLMonitor condition-based geofencing
+- CLServiceSession declarative authorization
 - Authorization API patterns, background mode configuration
 
 **Core Location Diagnostics** (`skills/core-location-diag.md`):
@@ -131,10 +131,10 @@ digraph location {
 |---------|---------|
 | "Just request Always authorization upfront" | 30-60% denial rate. Request When In Use first, escalate later. `skills/core-location.md` covers the strategy. |
 | "Continuous updates are fine for my use case" | Continuous updates drain battery even when the app doesn't need sub-second location. Use significant-change or CLMonitor. |
-| "I'll use MKMapView, it's more flexible" | SwiftUI Map covers most use cases since iOS 17. MKMapView means UIViewRepresentable boilerplate. `skills/mapkit.md` has the decision tree. |
+| "I'll use MKMapView, it's more flexible" | SwiftUI Map covers most use cases. MKMapView means UIViewRepresentable boilerplate. `skills/mapkit.md` has the decision tree. |
 | "Annotations in the view body is fine for a few items" | Annotations recreate on every view update. Even 50 items cause hitches. Move to model with `@State` or `@Observable`. |
-| "I know how geofencing works" | CLMonitor (iOS 17+) replaces legacy region monitoring with conditions. The API changed significantly. |
-| "Background location just needs the capability" | It needs Info.plist keys, capability, CLServiceSession (iOS 18+), AND correct authorization level. Missing any one silently fails. |
+| "I know how geofencing works" | CLMonitor replaces legacy region monitoring with conditions. The API changed significantly. |
+| "Background location just needs the capability" | It needs Info.plist keys, capability, CLServiceSession, AND correct authorization level. Missing any one silently fails. |
 | "I'll handle location errors later" | Authorization denial is not an error — it's the default state. Handle it from the start. |
 
 ## Example Invocations

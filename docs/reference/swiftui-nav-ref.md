@@ -3,7 +3,7 @@ name: swiftui-nav-ref
 description: Comprehensive SwiftUI navigation API reference with NavigationStack, NavigationSplitView, and NavigationPath
 version: 1.0.0
 skill_type: reference
-apple_platforms: iOS 16+, iOS 18+ (Tab/Sidebar), iOS 26+ (Liquid Glass), iOS 27 (prominent tab, crossFade transition)
+apple_platforms: iOS 27 (prominent tab, crossFade transition)
 ---
 
 # SwiftUI Navigation API Reference
@@ -17,8 +17,8 @@ Use this reference when you need:
 - `NavigationPath` push, pop, and pop-to-root patterns
 - Deep linking with URL routing
 - State restoration with a Codable path and `SceneStorage`
-- Tab and sidebar integration (iOS 18+)
-- Liquid Glass navigation APIs (iOS 26+) or the iOS 27 additions
+- Tab and sidebar integration
+- Liquid Glass navigation APIs or the iOS 27 additions
 - A router or coordinator that keeps navigation testable
 
 ## Example Prompts
@@ -35,7 +35,7 @@ Questions you can ask your assistant that will draw from this reference:
 
 ## What's Covered
 
-### NavigationStack (iOS 16+)
+### NavigationStack
 - Initialization with and without a path binding
 - Value-based `NavigationLink`
 - `navigationDestination(for:)` for one or several types, and where to place it
@@ -46,7 +46,7 @@ Questions you can ask your assistant that will draw from this reference:
 - `append`, `removeLast`, `count`, pop to root
 - `CodableRepresentation` for persistence
 
-### NavigationSplitView (iOS 16+)
+### NavigationSplitView
 - Two-column and three-column layouts
 - A `NavigationStack` inside the detail column
 - Column visibility control
@@ -61,7 +61,7 @@ Questions you can ask your assistant that will draw from this reference:
 - Storing IDs rather than objects, so deleted items drop out on restore
 - Making a `@MainActor` model Codable
 
-### Tabs and Sidebars (iOS 18+)
+### Tabs and Sidebars
 - `Tab` syntax, per-tab `NavigationStack`, `TabSection`
 - `sidebarAdaptable` style
 - The search tab role, and where `.searchable` can go
@@ -69,7 +69,7 @@ Questions you can ask your assistant that will draw from this reference:
 - Tab context menus
 - Programmatic visibility with `.hidden(_:)`, which keeps a tab's state
 
-### Liquid Glass (iOS 26+)
+### Liquid Glass
 - Automatic glass navigation bars, sidebars, and tab bars
 - `backgroundExtensionEffect`
 - `tabBarMinimizeBehavior`
@@ -90,9 +90,9 @@ Questions you can ask your assistant that will draw from this reference:
 
 ### API Evolution
 - `NavigationView` (soft-deprecated, with no compiler warning)
-- `NavigationStack` and `NavigationSplitView` (iOS 16+)
-- Tab and sidebar unification (iOS 18+)
-- Liquid Glass design (iOS 26+)
+- `NavigationStack` and `NavigationSplitView`
+- Tab and sidebar unification
+- Liquid Glass design
 
 ## Key Patterns
 

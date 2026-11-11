@@ -41,11 +41,6 @@ For memory debugging including jetsam, see `axiom-performance (skills/memory-deb
 
 | Feature | Available |
 |---------|-----------|
-| Basic metrics (battery, CPU, memory) | iOS 13+ |
-| Diagnostic payloads | iOS 14+ |
-| Hang diagnostics | iOS 14+ |
-| Immediate diagnostic delivery | iOS 15+, macOS 12+ |
-| Launch diagnostics | iOS 16+ |
 | Swift-first API (`MetricManager`, typed metrics/diagnostics) | `OS27` (not watchOS/tvOS; visionOS = diagnostics subset) |
 | Per-state metrics (StateReporting framework) | `OS27` (the StateReporting framework itself spans all platforms) |
 | Metal frame rate metric, launch-task tracking | `OS27` |
@@ -249,7 +244,7 @@ State best practices:
 
 ## Part 2: Setup (Legacy)
 
-The `MX*` API below is soft-deprecated in the 27 SDK but is the only MetricKit API on iOS 13–26.
+The `MX*` API below is soft-deprecated in the 27 SDK but is the only MetricKit API before 27.
 
 ### Basic Integration
 
@@ -312,7 +307,7 @@ func application(_ application: UIApplication,
 
 ### Development Testing
 
-In iOS 15+, trigger immediate delivery via Debug menu:
+Trigger immediate delivery via Debug menu:
 
 **Xcode > Debug > Simulate MetricKit Payloads**
 
@@ -357,10 +352,8 @@ func processCPU(_ metrics: MXCPUMetric) {
     // Cumulative CPU time
     let cpuTime = metrics.cumulativeCPUTime  // Measurement<UnitDuration>
 
-    // iOS 14+: CPU instruction count
-    if #available(iOS 14.0, *) {
-        let instructions = metrics.cumulativeCPUInstructions  // Measurement<Unit>
-    }
+    // CPU instruction count
+    let instructions = metrics.cumulativeCPUInstructions  // Measurement<Unit>
 }
 ```
 
@@ -386,10 +379,8 @@ func processLaunches(_ metrics: MXAppLaunchMetric) {
     // Resume time histogram
     let resumeHistogram = metrics.histogrammedApplicationResumeTime
 
-    // Optimized time to first draw (iOS 15.2+)
-    if #available(iOS 15.2, *) {
-        let optimizedLaunch = metrics.histogrammedOptimizedTimeToFirstDraw
-    }
+    // Optimized time to first draw
+    let optimizedLaunch = metrics.histogrammedOptimizedTimeToFirstDraw
 
     // Parse histogram buckets
     for bucket in firstDrawHistogram.bucketEnumerator {
@@ -402,10 +393,9 @@ func processLaunches(_ metrics: MXAppLaunchMetric) {
 }
 ```
 
-### Application Exit Metrics (MXAppExitMetric) — iOS 14+
+### Application Exit Metrics (MXAppExitMetric)
 
 ```swift
-@available(iOS 14.0, *)
 func processExits(_ metrics: MXAppExitMetric) {
     let fg = metrics.foregroundExitData
     let bg = metrics.backgroundExitData
@@ -426,10 +416,9 @@ func processExits(_ metrics: MXAppExitMetric) {
 }
 ```
 
-### Scroll Hitch Metrics (MXAnimationMetric) — iOS 14+
+### Scroll Hitch Metrics (MXAnimationMetric)
 
 ```swift
-@available(iOS 14.0, *)
 func processHitches(_ metrics: MXAnimationMetric) {
     // Scroll hitch rate (hitches per scroll)
     let scrollHitchRate = metrics.scrollHitchTimeRatio  // Measurement<Unit>, dimensionless ratio
@@ -499,14 +488,13 @@ func exportPayload(_ payload: MXMetricPayload) {
 }
 ```
 
-## Part 4: MXDiagnosticPayload (Legacy) — iOS 14+
+## Part 4: MXDiagnosticPayload (Legacy)
 
 `MXDiagnosticPayload` contains diagnostic reports for crashes, hangs, disk write exceptions, and CPU exceptions.
 
 ### Payload Structure
 
 ```swift
-@available(iOS 14.0, *)
 func processDiagnostics(_ payload: MXDiagnosticPayload) {
     // Crash diagnostics
     if let crashes = payload.crashDiagnostics {
@@ -541,7 +529,6 @@ func processDiagnostics(_ payload: MXDiagnosticPayload) {
 ### MXCrashDiagnostic
 
 ```swift
-@available(iOS 14.0, *)
 func processCrash(_ diagnostic: MXCrashDiagnostic) {
     // Call stack tree (needs symbolication)
     let callStackTree = diagnostic.callStackTree
@@ -563,7 +550,6 @@ func processCrash(_ diagnostic: MXCrashDiagnostic) {
 ### MXHangDiagnostic
 
 ```swift
-@available(iOS 14.0, *)
 func processHang(_ diagnostic: MXHangDiagnostic) {
     // How long the hang lasted
     let duration = diagnostic.hangDuration  // Measurement<UnitDuration>
@@ -576,7 +562,6 @@ func processHang(_ diagnostic: MXHangDiagnostic) {
 ### MXDiskWriteExceptionDiagnostic
 
 ```swift
-@available(iOS 14.0, *)
 func processDiskWriteException(_ diagnostic: MXDiskWriteExceptionDiagnostic) {
     // Total bytes written that triggered exception
     let totalWrites = diagnostic.totalWritesCaused  // Measurement<UnitInformationStorage>
@@ -589,7 +574,6 @@ func processDiskWriteException(_ diagnostic: MXDiskWriteExceptionDiagnostic) {
 ### MXCPUExceptionDiagnostic
 
 ```swift
-@available(iOS 14.0, *)
 func processCPUException(_ diagnostic: MXCPUExceptionDiagnostic) {
     // Total CPU time that triggered exception
     let totalCPUTime = diagnostic.totalCPUTime  // Measurement<UnitDuration>
@@ -628,7 +612,6 @@ Or use a crash reporting service that handles symbolication (Crashlytics, Sentry
 ### Structure
 
 ```swift
-@available(iOS 14.0, *)
 func parseCallStackTree(_ tree: MXCallStackTree) {
     // JSON representation
     let jsonData = tree.jsonRepresentation()
@@ -710,7 +693,6 @@ func parseFrames(_ frames: [[String: Any]]) {
 Track why your app was terminated in the background:
 
 ```swift
-@available(iOS 14.0, *)
 func analyzeBackgroundExits(_ data: MXBackgroundExitData) {
     // Normal exits (user closed, system reclaimed)
     let normal = data.cumulativeNormalAppExitCount
@@ -842,7 +824,7 @@ class MetricsMonitor: MXMetricManagerSubscriber {
 - **Keep dSYM files** — Required for symbolicating call stacks
 - **Upload payloads to server** — Local processing loses data on uninstall
 - **Set up alerting** — Detect regressions before users report them
-- **Test with simulated payloads** — Xcode Debug menu in iOS 15+
+- **Test with simulated payloads** — Xcode Debug menu
 
 ### Don't
 

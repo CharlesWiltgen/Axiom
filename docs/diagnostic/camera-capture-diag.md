@@ -23,7 +23,7 @@ Use when you're experiencing:
 - ProRes or high-bitrate recording drops frames
 - "Camera in use by another app" errors
 - Camera stops working after prolonged use (thermal pressure)
-- Crash on older iOS versions that lack iOS 17 APIs
+- Crash on devices running an OS older than an API the app calls
 - Camera permission denied or never requested
 
 ## Example Prompts
@@ -39,7 +39,6 @@ Use when you're experiencing:
 - "Photo capture is really slow, takes 2+ seconds"
 - "My camera app launches slowly"
 - "My ProRes recording drops frames"
-- "Camera crashes on iOS 16 devices"
 - "User says camera permission is denied but they never saw a prompt"
 
 ## Diagnostic Workflow
@@ -86,12 +85,12 @@ The skill covers 18 diagnostic patterns. Common symptoms and their fixes:
 | Black preview, no error at all | Add a `deinit` print to the camera controller | Keep the controller alive for the view's lifetime |
 | UI freezes | Threading | Move `startRunning()` to a background queue |
 | Freezes on call | Interruptions | Add an interruption observer with UI feedback |
-| Wrong rotation | Rotation angle | Use `RotationCoordinator` (iOS 17 and later) |
+| Wrong rotation | Rotation angle | Use `RotationCoordinator` |
 | Slow capture | Quality setting | Set `photoQualityPrioritization` to `.speed` or `.balanced` |
-| Slow launch | Launch-to-preview time | Adopt deferred start (iOS 26 and later) |
+| Slow launch | Launch-to-preview time | Adopt deferred start |
 | Recording drops frames | `hardwareCost` and system pressure | Lower the format or frame rate; use Pro Video Storage for ProRes (iOS 27) |
 | Denied access | Permissions | Show a prompt to open Settings |
-| Crash on old iOS | `@available` check | Guard iOS 17 APIs |
+| Crash on an older OS | `@available` check | Gate APIs newer than the deployment target |
 | Random stops | Thermal state | Reduce quality and show a cooling message |
 | iPad Split View | Multitasking | Show an "unavailable in Split View" message |
 | Front camera "bug" | Mirroring | Expected: the preview mirrors and the photo doesn't (Apple's standard) |

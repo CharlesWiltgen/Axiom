@@ -1,7 +1,7 @@
 
 # Typography Reference
 
-Complete reference for typography on Apple platforms including San Francisco font system, text styles, Dynamic Type, tracking, leading, and internationalization through iOS 26.
+Complete reference for typography on Apple platforms including San Francisco font system, text styles, Dynamic Type, tracking, leading, and internationalization.
 
 ## San Francisco Font System
 
@@ -220,7 +220,7 @@ Text("Tracked text")
 Calculated from font's built-in metrics (ascender + descender + line gap).
 
 **Language-Aware Adjustments:**
-iOS 17+ automatically increases line height for scripts with tall ascenders/descenders:
+The system automatically increases line height for scripts with tall ascenders/descenders:
 - Arabic
 - Thai, Lao
 - Hindi, Bengali, Telugu
@@ -234,12 +234,12 @@ From WWDC 2023:
 let paragraphStyle = NSMutableParagraphStyle()
 paragraphStyle.lineSpacing = 8.0 // 8pt additional space
 
-// SwiftUI (iOS 13+)
+// SwiftUI
 Text("Custom spacing")
     .lineSpacing(8.0)
 ```
 
-**Line Height (iOS 26+):**
+**Line Height:**
 
 `.lineHeight()` sets baseline-to-baseline distance directly — more intuitive than `.lineSpacing()` (which measures bottom-to-top).
 
@@ -253,11 +253,10 @@ Text("Scaled").lineHeight(.multiple(factor: 1.5))
 Text("Fixed").lineHeight(.exact(points: 30)) // Does NOT scale with Dynamic Type
 ```
 
-Also available as `AttributedString.lineHeight` for styled strings. See `axiom-swiftui` (iOS 26 reference) for full API details.
+Also available as `AttributedString.lineHeight` for styled strings. See `axiom-swiftui` for full API details.
 
 ### Third-Party Font Tracking
 
-**New in iOS 18:**
 Font vendors can embed tracking tables in custom fonts using STAT table + CTFont optical size attribute.
 
 ```swift
@@ -417,7 +416,7 @@ Single visual selection = multiple NSRanges in AttributedString due to right-to-
 
 ### Line Breaking
 
-**Language-Aware (iOS 17+):**
+**Language-Aware:**
 - Chinese, Japanese, Korean: break at semantic boundaries
 - German: avoid breaking compound words
 - English: prefer breaking at hyphens
@@ -433,13 +432,13 @@ Justified paragraphs use improved line breaking algorithm:
 CJK text behaves differently under width pressure than Latin, and both differences bite hardest in narrow, resizable windows:
 
 - **Taller lines** — CJK glyphs need more vertical room than Latin at the same point size: the system CJK fonts carry taller vertical metrics than SF, and metrics follow the script when the content language is declared (below). A row height or label frame hardcoded against Latin metrics clips Chinese/Japanese and crowds Korean. Never fix text heights; let text styles and self-sizing determine them.
-- **Per-character wrapping** — CJK break opportunities are far denser than Latin's even with iOS 17's semantic-boundary preference (Line Breaking above), so a narrow column fills edge-to-edge with no ragged margin. Layouts that rely on Latin's ragged right edge for visual breathing room read denser than designed in CJK; test compact widths with real CJK content, not lorem ipsum.
-- **Korean word integrity** — set `lineBreakStrategy = .hangulWordPriority` (UIKit `NSParagraphStyle`, iOS 14) to keep Hangul words whole where space allows.
+- **Per-character wrapping** — CJK break opportunities are far denser than Latin's even with the semantic-boundary preference (Line Breaking above), so a narrow column fills edge-to-edge with no ragged margin. Layouts that rely on Latin's ragged right edge for visual breathing room read denser than designed in CJK; test compact widths with real CJK content, not lorem ipsum.
+- **Korean word integrity** — set `lineBreakStrategy = .hangulWordPriority` (UIKit `NSParagraphStyle`) to keep Hangul words whole where space allows.
 - **Declare the content language** when it differs from the UI locale, so line height and spacing adapt to the script rather than the locale:
 
 ```swift
 Text(verbatim: chineseQuote)
-    .typesettingLanguage(.init(languageCode: .chinese))  // iOS 17 / macOS 14
+    .typesettingLanguage(.init(languageCode: .chinese))
 ```
 
 ### Text Clipping Prevention

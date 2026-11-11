@@ -26,8 +26,8 @@ From WWDC25: "A systematic approach means designing with intention at every leve
 
 #### Related Skills
 - Use `axiom-design (skills/hig.md)` for quick decisions and checklists
-- Use `axiom-design (skills/liquid-glass.md)` for iOS 26 material implementation
-- Use `axiom-design (skills/liquid-glass-ref.md)` for iOS 26 app-wide adoption
+- Use `axiom-design (skills/liquid-glass.md)` for Liquid Glass material implementation
+- Use `axiom-design (skills/liquid-glass-ref.md)` for Liquid Glass app-wide adoption
 - Use `axiom-accessibility` for accessibility troubleshooting
 
 ---
@@ -278,7 +278,7 @@ Text("Long content...")
 
 ## Shapes & Geometry
 
-### Three Shape Types (iOS 26)
+### Three Shape Types
 
 From WWDC25: "There's a quiet geometry to how our shapes fit together, driven by **concentricity**. By aligning radii and margins around a shared center, shapes can comfortably nest within each other."
 
@@ -386,7 +386,7 @@ VStack {
 .background(.regularMaterial)
 ```
 
-### Liquid Glass (iOS 26+)
+### Liquid Glass
 
 **Purpose:** Creates a distinct functional layer for controls and navigation, floating above content.
 
@@ -404,7 +404,7 @@ VStack {
    - **Only use for components over visually rich backgrounds** (photos, videos)
    - Requires dimming layer for legibility
 
-**Modals & Sheets (iOS 26+):** Sheets, alerts, and popovers automatically adopt Liquid Glass with Xcode 26 — remove custom `.presentationBackground()` or `UIBlurEffect` backgrounds. System handles material, concentric corner radius, and morphing transitions. Use elevated semantic colors for modal content backgrounds, not Liquid Glass on the sheet body.
+**Modals & Sheets:** Sheets, alerts, and popovers automatically adopt Liquid Glass with Xcode 26 — remove custom `.presentationBackground()` or `UIBlurEffect` backgrounds. System handles material, concentric corner radius, and morphing transitions. Use elevated semantic colors for modal content backgrounds, not Liquid Glass on the sheet body.
 
 **Sheet button placement (HIG, updated 2026-03-24):**
 - Always pair a confirmation button (Done) with Cancel — or with Back when the sheet is mid-flow. Never ship a solo Done; it implies completion is the only exit.
@@ -970,7 +970,7 @@ Onboarding is a **separate experience** that follows the launch phase. Provides 
 - Always visible — don't hide during navigation within a tab
 - Tab order reflects usage frequency (most-used on left)
 - Maintain tab state: preserve scroll position and navigation state when switching
-- iOS 26: Liquid Glass automatic — don't add custom blur/material backgrounds
+- Liquid Glass is automatic — don't add custom blur/material backgrounds
 - iPad: tab bar → sidebar in landscape; use `TabView` with `Tab` for adaptation
 
 **Navigation Bar Guidelines:**
@@ -978,13 +978,13 @@ Onboarding is a **separate experience** that follows the launch phase. Provides 
 - Title describes current view content, not app name
 - Large titles (`prefersLargeTitles`) for top-level views only; inline for pushed views
 - 1-3 toolbar actions max; use `...` menu for additional
-- iOS 26: Liquid Glass with toolbar morphing between views
+- Liquid Glass with toolbar morphing between views
 
 **System integration:** Widgets, Home Screen quick actions, Spotlight, Shortcuts, Activity views
 
 ### iPadOS
 
-Extends iOS with larger display, sidebar navigation, split view, pointer/trackpad, arbitrary windows (iOS 26+). Don't just scale iOS layouts — leverage sidebars and split views.
+Extends iOS with larger display, sidebar navigation, split view, pointer/trackpad, arbitrary windows. Don't just scale iOS layouts — leverage sidebars and split views.
 
 ### macOS
 

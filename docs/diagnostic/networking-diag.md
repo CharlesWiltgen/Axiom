@@ -68,7 +68,7 @@ Command-line checks confirm a cause outside your app: `nslookup` or `dig` for DN
 Your assistant applies the fix for your symptom, tests it, and tries the next one only if the problem remains, because changing several things at once hides which change worked:
 - **DNS and connectivity** – DNS failures, no connectivity, refused connections, and a disabled network interface
 - **TLS** – fixing the certificate on the server instead of disabling validation, and pinning either the certificate or the public key, never a mix of the two
-- **Data delivery** – message framing with TLV (iOS 26+) or a length prefix, receive sizes, and race conditions
+- **Data delivery** – message framing with TLV or a length prefix, receive sizes, and race conditions
 - **Performance** – pacing sends with the `contentProcessed` callback or async `send`, batching, and connection leaks
 - **Network-specific failures** – IPv6-only cellular networks, VPNs and proxies, firewalls, and peer-to-peer NAT traversal
 - **App Transport Security** – a domain-specific exception for a blocked HTTP load, a server upgrade for an old TLS version, and never `NSAllowsArbitraryLoads`

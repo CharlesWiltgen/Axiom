@@ -10,13 +10,13 @@ Comprehensive guides and documentation for Apple platform development. Reference
 | [**liquid-glass-ref**](./liquid-glass-ref) | Liquid Glass adoption guide — app icons, controls, navigation, menus, windows, search, platform considerations |
 | [**sf-symbols-ref**](./sf-symbols-ref) | SF Symbols API reference — rendering modes, symbol effects, variable values, UIKit equivalents |
 | [**swiftui-26-ref**](./swiftui-26-ref) | All iOS 26 SwiftUI features — Liquid Glass, @Animatable macro, WebView, rich text, 3D charts, spatial layout, scene bridging |
-| [**swiftui-animation-ref**](./swiftui-animation-ref) | SwiftUI animation reference — VectorArithmetic, Animatable protocol, @Animatable macro, springs vs timing, CustomAnimation (iOS 13-26) |
+| [**swiftui-animation-ref**](./swiftui-animation-ref) | SwiftUI animation reference — VectorArithmetic, Animatable protocol, @Animatable macro, springs vs timing, CustomAnimation |
 | [**swiftui-containers-ref**](./swiftui-containers-ref) | SwiftUI stacks, grids, outlines — LazyVGrid, Grid, OutlineGroup, container patterns |
 | [**swiftui-layout-ref**](./swiftui-layout-ref) | SwiftUI adaptive layout API — ViewThatFits, AnyLayout, Layout protocol, onGeometryChange, size classes, iOS 26 window APIs |
-| [**swiftui-nav-ref**](./swiftui-nav-ref) | SwiftUI navigation API — NavigationStack, NavigationSplitView, NavigationPath, deep linking (iOS 16-26) |
-| [**swiftui-search-ref**](./swiftui-search-ref) | SwiftUI search APIs — .searchable, isSearching, suggestions, scopes, tokens, programmatic control (iOS 15-18) |
+| [**swiftui-nav-ref**](./swiftui-nav-ref) | SwiftUI navigation API — NavigationStack, NavigationSplitView, NavigationPath, deep linking |
+| [**swiftui-search-ref**](./swiftui-search-ref) | SwiftUI search APIs — .searchable, isSearching, suggestions, scopes, tokens, programmatic control |
 | [**textkit-ref**](./textkit-ref) | TextKit 2 reference — architecture, migration from TextKit 1, Writing Tools integration, SwiftUI TextEditor (iOS 26) |
-| [**transferable-ref**](./transferable-ref) | CoreTransferable — Transferable protocol, TransferRepresentation, ShareLink, drag and drop, UTType declarations (iOS 16+) |
+| [**transferable-ref**](./transferable-ref) | CoreTransferable — Transferable protocol, TransferRepresentation, ShareLink, drag and drop, UTType declarations |
 | [**typography-ref**](./typography-ref) | Apple platform typography — San Francisco fonts, text styles, Dynamic Type, tracking, leading, internationalization |
 
 ## Persistence & Storage
@@ -41,22 +41,22 @@ Comprehensive guides and documentation for Apple platform development. Reference
 
 | Skill | Description |
 |-------|-------------|
-| [**alarmkit-ref**](./alarmkit-ref) | AlarmKit API — alarm scheduling, authorization, Live Activity integration (iOS 26+) |
+| [**alarmkit-ref**](./alarmkit-ref) | AlarmKit API — alarm scheduling, authorization, Live Activity integration |
 | [**app-discoverability**](/skills/integration/app-discoverability) | Discoverability strategy — App Intents, App Shortcuts, Core Spotlight, NSUserActivity for Spotlight and Siri |
 | [**app-intents-ref**](./app-intents-ref) | App Intents framework — AppIntent, AppEntity, parameters, queries, Siri, Apple Intelligence, Shortcuts, Spotlight |
 | [**app-schemas-ref**](./app-schemas-ref) | App Intents schema domains — every domain's required intent parameters, return types, entity properties, enum cases, and deprecated schemas, from a build census |
 | [**app-shortcuts-ref**](./app-shortcuts-ref) | App Shortcuts — AppShortcutsProvider, suggested phrases, Siri/Spotlight availability, debugging |
-| [**avfoundation-ref**](./avfoundation-ref) | AVFoundation audio APIs — AVAudioSession, AVAudioEngine, bit-perfect DAC, iOS 26+ spatial audio, ASAF/APAC |
+| [**avfoundation-ref**](./avfoundation-ref) | AVFoundation audio APIs — AVAudioSession, AVAudioEngine, bit-perfect DAC, spatial audio, ASAF/APAC |
 | [**background-processing-ref**](./background-processing-ref) | Background processing API — BGTaskScheduler, BGAppRefreshTask, BGProcessingTask, BGContinuedProcessingTask |
 | [**camera-capture-ref**](./camera-capture-ref) | Camera capture API — AVCaptureSession, AVCaptureDevice, photo/video recording, preview layers |
-| [**core-location-ref**](./core-location-ref) | Core Location APIs — CLLocationUpdate, CLMonitor, CLServiceSession (iOS 18+), geofencing, background location |
+| [**core-location-ref**](./core-location-ref) | Core Location APIs — CLLocationUpdate, CLMonitor, CLServiceSession, geofencing, background location |
 | [**core-spotlight-ref**](./core-spotlight-ref) | Core Spotlight indexing — CSSearchableItem, IndexedEntity, NSUserActivity integration, search and prediction |
 | [**extensions-widgets-ref**](./extensions-widgets-ref) | Extensions & Widgets API — WidgetKit, ActivityKit, Control Center widgets, timeline providers |
-| [**foundation-models-ref**](./foundation-models-ref) | Foundation Models framework — LanguageModelSession, @Generable, streaming, tool calling, context management (iOS 26+) |
+| [**foundation-models-ref**](./foundation-models-ref) | Foundation Models framework — LanguageModelSession, @Generable, streaming, tool calling, context management |
 | [**haptics**](./haptics) | Haptic feedback and Core Haptics — UIFeedbackGenerator, CHHapticEngine, AHAP patterns (WWDC 2021) |
 | [**localization**](/skills/integration/localization) | App localization — String Catalogs (.xcstrings), type-safe symbols (Xcode 26+), #bundle macro, plurals, RTL layouts |
 | [**mapkit-ref**](./mapkit-ref) | MapKit API — SwiftUI Map, MKMapView, annotations, search, directions |
-| [**network-framework-ref**](./network-framework-ref) | Network.framework API — NWConnection (iOS 12-18), NetworkConnection (iOS 26+), TLV framing, Coder protocol |
+| [**network-framework-ref**](./network-framework-ref) | Network.framework API — NWConnection, NetworkConnection, TLV framing, Coder protocol |
 | [**networking-migration**](./networking-migration) | Network framework migration guide — NWConnection to NetworkConnection transition patterns |
 | [**music-library**](/skills/integration/music-library) | Apple Music library enumeration — MusicLibraryRequest vs MPMediaQuery, the bulk-property hazard, library identity, Sync Library replica behavior |
 | [**now-playing-carplay**](./now-playing-carplay) | CarPlay Now Playing integration — MPNowPlayingInfoCenter, transport controls, CarPlay framework |

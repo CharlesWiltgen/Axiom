@@ -24,7 +24,7 @@ Under pressure, you'll be tempted to shortcuts that hide problems instead of dia
 - Destroys state preservation
 - Masks root cause
 
-❌ **Using ObservableObject when @Observable would work** (iOS 17+)
+❌ **Using ObservableObject when @Observable would work**
 - Adds unnecessary complexity
 - Miss out on automatic dependency tracking
 
@@ -196,7 +196,6 @@ MyView: @self, @identity, __count changed.
 
 **Prerequisites**:
 - Xcode 26+ installed
-- Device updated to iOS 26+ / macOS Tahoe+
 - Build in Release mode
 
 **Steps**:

@@ -3,7 +3,7 @@ name: live-activities
 description: ActivityKit Live Activities, Dynamic Island, and push/broadcast updates with correct lifecycle and 4KB-limit patterns
 skill_type: skill
 version: 1.0
-apple_platforms: iOS 16.1+ (push-to-start & broadcast iOS 18+, Smart Stack watchOS 11), macOS 27.3+ and Mac Catalyst 27.3+ (Live Activities started by Mac apps)
+apple_platforms: iOS (Smart Stack watchOS 11), macOS 27.3+ and Mac Catalyst 27.3+ (Live Activities started by Mac apps)
 ---
 
 # Live Activities
@@ -57,7 +57,7 @@ await activity.end(ActivityContent(state: final, staleDate: nil), dismissalPolic
 
 ### Updates: local → push → broadcast
 
-Ship local `update(_:)` first (no entitlement), add per-activity `.token` push when approved, use push-to-start to launch from a push (iOS 18), and broadcast `.channel(id)` when one event has a large audience (iOS 18).
+Ship local `update(_:)` first (no entitlement), add per-activity `.token` push when approved, use push-to-start to launch from a push, and broadcast `.channel(id)` when one event has a large audience.
 
 ### Live Activities from Mac apps
 

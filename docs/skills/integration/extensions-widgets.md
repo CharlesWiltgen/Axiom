@@ -3,7 +3,7 @@ name: extensions-widgets
 description: Widgets and Control Center controls with correct timeline and data sharing patterns
 skill_type: discipline
 version: 0.9
-apple_platforms: iOS 14+, iPadOS 14+, watchOS 9+
+apple_platforms: not tvOS
 ---
 
 # Extensions & Widgets
@@ -49,12 +49,12 @@ Questions you can ask your assistant that will draw from this skill:
 - Shared container URLs for files
 - Why widgets can't see the main app's data directly
 
-### Control Center Controls (iOS 18+)
+### Control Center Controls
 - `ControlValueProvider` for async state
 - A `previewValue` for instant fallback
 - Control action handling
 
-### Interactive Widgets (iOS 17+)
+### Interactive Widgets
 - App Intent integration
 - `Button` and `Toggle` in widget views
 - `perform()` implementation

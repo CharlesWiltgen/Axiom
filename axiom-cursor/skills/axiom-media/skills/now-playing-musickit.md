@@ -363,7 +363,7 @@ final class HybridPlayer {
 
 **No periodic timer.** Write elapsed time and rate on play / pause / seek only and let the system extrapolate. A per-second timer is precisely the late writer that produces the intermittent symptom.
 
-`MPNowPlayingSession(players:)` with `automaticallyPublishesNowPlayingInfo` (iOS 16+) automates the AVPlayer side, but how it arbitrates against MusicKit's out-of-process publisher is unverified here — don't introduce it to fix a handoff bug.
+`MPNowPlayingSession(players:)` with `automaticallyPublishesNowPlayingInfo` automates the AVPlayer side, but how it arbitrates against MusicKit's out-of-process publisher is unverified here — don't introduce it to fix a handoff bug.
 
 ---
 

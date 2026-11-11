@@ -29,8 +29,8 @@ Choosing between CloudKit and iCloud Drive, implementing reliable offline-first 
 3. **User Choice** – Present conflict for critical data
 
 ### Three Modern Approaches (CloudKit)
-1. **SwiftData + CloudKit** – Easiest, automatic, iOS 17+
-2. **CKSyncEngine** – Custom persistence, iOS 17+
+1. **SwiftData + CloudKit** – Easiest, automatic
+2. **CKSyncEngine** – Custom persistence
 3. **Raw CloudKit APIs** – Maximum control
 
 ## Quick Reference

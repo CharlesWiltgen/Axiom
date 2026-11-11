@@ -17,20 +17,20 @@ Source: *CarPlay Developer Guide*, Jun 2026, p.14.
 
 | Template | Audio / Video | Comm | Driving task / Voice conv. | EV / Fueling / Parking / QSR | Public safety | Navigation |
 |---|---|---|---|---|---|---|
-| Action sheet | ●¹ | ● | ● | ● | ● | ● |
+| Action sheet | ● | ● | ● | ● | ● | ● |
 | Alert | ● | ● | ● | ● | ● | ● |
 | Grid | ● | ● | ● | ● | ● | ● |
 | List | ● | ● | ● | ● | ● | ● |
 | Tab bar | ● | ● | ● | ● | ● | ● |
 | Information |   | ● | ● | ● | ● | ● |
 | Point of interest |   |   | ● | ● | ● |   |
-| Now playing | ● | ●¹ |   |   | ● |   |
+| Now playing | ● | ● |   |   | ● |   |
 | Contact |   | ● |   |   | ● | ● |
 | Map |   |   |   |   |   | ● |
-| Search | ●³ |   |   | ●³ | ●³ | ● |
-| Voice control | ●³ | ●³ | ●² | ●³ | ●³ | ● |
+| Search | ●² |   |   | ●² | ●² | ● |
+| Voice control | ●² | ●² | ●¹ | ●² | ●² | ● |
 
-*¹ iOS 17 or later. ² iOS 26.4 or later (new for driving-task apps; voice-based conversational apps are iOS 26.4+ by definition). ³ iOS 27 or later.*
+*¹ iOS 26.4 or later (new for driving-task apps; voice-based conversational apps are iOS 26.4+ by definition). ² iOS 27 or later.*
 
 *Search is the exception in the shared EV / Fueling / Parking / QSR column — quick food ordering apps cannot use it.*
 
@@ -64,9 +64,7 @@ The depth includes the root template. Push beyond the limit and CarPlay throws a
 
 **Don't use for**: Informational messages with a single acknowledgment — use an alert instead.
 
-**Category availability**: all (audio requires iOS 17+).
-
-**iOS version**: iOS 12+ (audio iOS 17+).
+**Category availability**: all.
 
 Source: *Developer Guide* p.15.
 
@@ -81,8 +79,6 @@ Source: *Developer Guide* p.15.
 **Key behavior**: You may provide titles of varying lengths; CarPlay chooses the title that fits the available screen space.
 
 **Category availability**: all.
-
-**iOS version**: iOS 12+.
 
 Source: *Developer Guide* p.15.
 
@@ -99,8 +95,6 @@ Source: *Developer Guide* p.15.
 - Optional bar button to activate Siri and initiate the compose-message flow (communication apps).
 
 **Category availability**: Communication, Public safety, Navigation.
-
-**iOS version**: iOS 14+.
 
 Source: *Developer Guide* p.16.
 
@@ -119,8 +113,6 @@ Source: *Developer Guide* p.16.
 
 **Category availability**: all.
 
-**iOS version**: iOS 12+.
-
 Source: *Developer Guide* p.16, p.28.
 
 ---
@@ -134,11 +126,9 @@ Source: *Developer Guide* p.16, p.28.
 **Constraints**:
 - Labels appear in a single column or in two columns.
 - Limited label count — show only the most important summary info.
-- Leading and trailing navigation bar buttons supported iOS 16+.
+- Leading and trailing navigation bar buttons supported.
 
 **Category availability**: all except Audio / Video.
-
-**iOS version**: iOS 14+ (nav bar buttons iOS 16+).
 
 Source: *Developer Guide* p.17.
 
@@ -152,14 +142,14 @@ Source: *Developer Guide* p.17.
 
 ### List item types
 
-| Item type | Purpose | iOS |
-|---|---|---|
-| Standard list item (`CPListItem`) | Icon + title + optional subtitle + optional disclosure/progress/status indicator | 12+ |
-| Image row item (`CPListImageRowItem`) | Row of images (e.g. album artwork) in 5 element styles — row, card, condensed, grid, image grid | Row: 12+; other styles: 26+ |
-| Message item | Contact/conversation for communication apps | 26+ |
-| Assistant cell | Siri prompt cell (top or bottom of list) to start media playback or place a call | 15+ |
+| Item type | Purpose |
+|---|---|
+| Standard list item (`CPListItem`) | Icon + title + optional subtitle + optional disclosure/progress/status indicator |
+| Image row item (`CPListImageRowItem`) | Row of images (e.g. album artwork) in 5 element styles — row, card, condensed, grid, image grid |
+| Message item | Contact/conversation for communication apps |
+| Assistant cell | Siri prompt cell (top or bottom of list) to start media playback or place a call |
 
-### Pinned elements (iOS 26+)
+### Pinned elements
 
 The list template supports **pinned elements** that always appear at the top. Pinned elements are a set of grid elements with image and title. Communication apps can additionally support a message configuration for pinned elements (with or without unread indicator).
 
@@ -190,8 +180,6 @@ If your list handler initiates async work and doesn't immediately call `completi
 
 **Category availability**: all.
 
-**iOS version**: iOS 12+ (element styles and pinned elements iOS 26+; message item iOS 26+).
-
 Source: *Developer Guide* p.18, p.32.
 
 ---
@@ -208,11 +196,9 @@ Source: *Developer Guide* p.18, p.32.
 - Panning mode required if your app supports panning (for vehicles without touchscreen drag).
 - Touch gestures for intended purpose only: pan, zoom, pitch, rotate.
 
-**Multitouch** (iOS 26+): receives callbacks for zoom (pinch + double-tap), pitch (two-finger slide up/down), rotate (two-finger rotate).
+**Multitouch**: receives callbacks for zoom (pinch + double-tap), pitch (two-finger slide up/down), rotate (two-finger rotate).
 
 **Category availability**: Navigation only.
-
-**iOS version**: iOS 12+ (multitouch iOS 26+).
 
 Source: *Developer Guide* p.36, p.49. For the full navigation-app lifecycle (startup, route guidance, instrument cluster/HUD, metadata), see `carplay-navigation-ref.md`.
 
@@ -227,7 +213,7 @@ Source: *Developer Guide* p.36, p.49. For the full navigation-app lifecycle (sta
 **Special features**:
 - Direct access from the CarPlay home screen or your navigation bar's Now Playing button.
 - Only the list template may be pushed on top of now playing (e.g. for a "Playing Next" queue).
-- **Sports mode** (iOS 18.4+) — see `now-playing-carplay.md` for the full schema.
+- **Sports mode** — see `now-playing-carplay.md` for the full schema.
 
 **Key properties**:
 - `isAlbumArtistButtonEnabled` — shows a button that navigates to album/artist view in your app
@@ -260,9 +246,7 @@ func templateApplicationScene(
 
 Configure at connection time, not when pushed — iOS may display the template on your behalf before your code ever calls `pushTemplate`.
 
-**Category availability**: Audio / Video, Communication (iOS 17+), Public safety.
-
-**iOS version**: iOS 14+ (sports mode iOS 18.4+).
+**Category availability**: Audio / Video, Communication, Public safety.
 
 Source: *Developer Guide* p.21-22, p.33.
 
@@ -277,12 +261,10 @@ Source: *Developer Guide* p.21-22, p.33.
 **Constraints**:
 - Map provided by MapKit.
 - Overlay list of **up to 12 locations** with customizable pin images.
-- Larger pin image for the currently selected location (iOS 16+).
+- Larger pin image for the currently selected location.
 - Limit the location list to those most relevant or nearby.
 
 **Category availability**: Driving task, EV charging, Fueling, Parking, Public safety, Quick food ordering.
-
-**iOS version**: iOS 14+ (selected-location large pin iOS 16+).
 
 Source: *Developer Guide* p.23.
 
@@ -304,7 +286,7 @@ Source: *Developer Guide* p.23.
 
 **Category availability**: Navigation, plus Audio/Video, EV charging, Fueling, Parking, and Public safety (iOS 27+). Not available to quick food ordering apps.
 
-**iOS version**: iOS 12+ for navigation; iOS 27+ for the other categories.
+**iOS version**: iOS 27+ for categories other than navigation.
 
 Source: *Developer Guide* p.24.
 
@@ -326,8 +308,6 @@ Source: *Developer Guide* p.24.
 
 **Category availability**: all.
 
-**iOS version**: iOS 14+.
-
 Source: *Developer Guide* p.25, p.28.
 
 ---
@@ -337,7 +317,7 @@ Source: *Developer Guide* p.25, p.28.
 **Purpose**: Visual feedback for voice-based services during active voice interaction.
 
 **Use when**:
-- CarPlay navigation apps (iOS 12+).
+- CarPlay navigation apps.
 - Voice-based conversational apps (iOS 26.4+).
 - Driving task apps (iOS 26.4+), and all other categories (iOS 27+).
 
@@ -348,7 +328,7 @@ Source: *Developer Guide* p.25, p.28.
 
 **Category availability**: All categories.
 
-**iOS version**: iOS 12+ for navigation; iOS 26.4+ for driving task and voice-based conversational; iOS 27+ for the rest.
+**iOS version**: iOS 26.4+ for driving task and voice-based conversational; iOS 27+ for the other non-navigation categories.
 
 **iOS 27 additions** (`iOS27`):
 - `CPVoiceControlState.backgroundImage` (set via `CPVoiceControlState(identifier:titleVariants:image:backgroundImage:repeats:)`) — a background image behind the voice-control UI.
@@ -408,7 +388,7 @@ CarPlay signals light/dark via `contentStyle` on your scene. Observe `contentSty
 **WWDC:**
 
 - WWDC26-212 "Rev up your CarPlay app" — iOS 27 MiniPlayer (`allowsMiniPlayer`), Voice Control overlay + `backgroundImage`, overlay templates (`showOverlayTemplate`)
-- WWDC25-216 "Turbocharge your app for CarPlay" — iOS 26 list element styles, pinned elements, message item, voice control additions
-- WWDC22-10016 "Get more mileage out of your app with CarPlay" — iOS 16 template additions
+- WWDC25-216 "Turbocharge your app for CarPlay" — list element styles, pinned elements, message item, voice control additions
+- WWDC22-10016 "Get more mileage out of your app with CarPlay" — template additions
 - WWDC20-10635 "Accelerate your app with CarPlay" — framework overview
 - WWDC18-213 "CarPlay Audio and Navigation Apps" — template types and lifecycle origins

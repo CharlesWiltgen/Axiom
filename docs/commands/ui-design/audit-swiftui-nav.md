@@ -22,7 +22,7 @@ Scan SwiftUI navigation for architecture and correctness issues (launches `swift
 
 ### Medium/Low Priority
 - **Container usage**: Incorrect `NavigationStack` vs `NavigationSplitView` choice
-- **Tab integration**: Issues with iOS 18+ sidebar/tab unification
+- **Tab integration**: Issues with sidebar/tab unification
 - **Coordinator patterns**: Logic scattered across views instead of centralized
 
 ## When to Use

@@ -38,7 +38,7 @@ Questions you can ask your assistant that will draw from this skill:
 - **Model assets** – Reserving and releasing locales with `AssetInventory`, and why the audio format isn't known until the model is installed
 - **Limits and errors** – The cap of about two simultaneous analyses on iOS and visionOS, the error-matching syntax that compiles, and the iOS 27 option that stops the counting, though analyzers can still fail beyond the hardware's real capacity
 - **Reference tables** – Every transcriber preset and option, with what each one turns on
-- **SFSpeechRecognizer** – When the older API still applies: deployment targets before iOS 26, and locales that only server recognition supports
+- **SFSpeechRecognizer** – When the older API still applies: locales that only server recognition supports
 
 ## Documentation Scope
 

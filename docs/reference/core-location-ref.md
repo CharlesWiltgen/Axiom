@@ -1,18 +1,18 @@
 ---
 name: core-location-ref
-description: CLLocationUpdate, CLMonitor, CLServiceSession, CLBackgroundActivitySession APIs for iOS 17+
+description: CLLocationUpdate, CLMonitor, CLServiceSession, CLBackgroundActivitySession APIs
 ---
 
 # Core Location Reference
 
-API reference for modern Core Location (iOS 17+): `CLLocationUpdate`, `CLMonitor`, `CLServiceSession`, `CLBackgroundActivitySession`, authorization patterns, and migration from the legacy APIs. Use it when you need exact signatures, limits, and patterns.
+API reference for modern Core Location: `CLLocationUpdate`, `CLMonitor`, `CLServiceSession`, `CLBackgroundActivitySession`, authorization patterns, and migration from the legacy APIs. Use it when you need exact signatures, limits, and patterns.
 
 ## When to Use This Reference
 
 Use this reference when you need:
 - `CLLocationUpdate` AsyncSequence patterns
 - `CLMonitor` geofencing implementation
-- `CLServiceSession` declarative authorization (iOS 18+)
+- `CLServiceSession` declarative authorization
 - `CLBackgroundActivitySession` for background updates
 - Authorization state handling
 - Migration from legacy `CLLocationManager` patterns
@@ -34,16 +34,16 @@ Questions you can ask your assistant that will draw from this reference:
 
 ## What's Covered
 
-### CLLocationUpdate (iOS 17+)
+### CLLocationUpdate
 - `liveUpdates()` with AsyncSequence
 - `LiveConfiguration` options: `.default`, `.automotiveNavigation`, `.otherNavigation`, `.fitness`, `.airborne`, and `.maritime` (27 releases)
 - Key properties, including `isStationary` for automatic pause and resume
 
-### CLMonitor (iOS 17+)
+### CLMonitor
 - Geofencing and beacons with `CircularGeographicCondition` and `BeaconIdentityCondition`
 - The 20-condition limit, adding with an assumed state, records, event properties
 
-### CLServiceSession (iOS 18+)
+### CLServiceSession
 - Declarative authorization goals
 - `fullAccuracyPurposeKey` for temporary precision
 - Implicit sessions from `liveUpdates` iteration
@@ -61,7 +61,7 @@ Questions you can ask your assistant that will draw from this reference:
 - Background mode capability requirements and the background indicator
 - App lifecycle through suspension and termination, and session recovery on relaunch
 
-### Legacy APIs (iOS 12–16)
+### Legacy APIs
 - `CLLocationManager` delegate pattern
 - Accuracy constants
 - Region monitoring (deprecated)
@@ -90,7 +90,7 @@ Questions you can ask your assistant that will draw from this reference:
 
 ## Key Pattern
 
-### iOS 17+ Location Updates
+### Location Updates
 
 ```swift
 for try await update in CLLocationUpdate.liveUpdates() {
@@ -107,7 +107,7 @@ for try await update in CLLocationUpdate.liveUpdates() {
 }
 ```
 
-### iOS 17+ Geofencing
+### Geofencing
 
 ```swift
 let monitor = await CLMonitor("MyApp")

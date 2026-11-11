@@ -8,7 +8,7 @@ Use when:
 - Adding full-color backgrounds that flow through navigation and tab transitions
 - Designing for Always On — privacy, cadence, luminance, preview
 - Reviewing a screen for glance-ability and vertical-scroll appropriateness
-- Auditing a watchOS 10+ app for watchOS 26 Liquid Glass material consistency
+- Auditing an app for Liquid Glass material consistency
 
 #### Related Skills
 
@@ -19,7 +19,7 @@ Use when:
 
 ## Core Principle
 
-**Glanceable first, vertical by default, fewest taps to the destination.** watchOS 10 redesigned the OS around vertical scrolling with the Digital Crown and single-screen views. watchOS 26 layers Liquid Glass materials on top. Design for two seconds of attention — anything that needs a third tap probably belongs on iPhone.
+**Glanceable first, vertical by default, fewest taps to the destination.** The OS is built around vertical scrolling with the Digital Crown and single-screen views, with Liquid Glass materials on top. Design for two seconds of attention — anything that needs a third tap probably belongs on iPhone.
 
 ## Pick the Right Navigation Primitive
 
@@ -209,11 +209,11 @@ Text(item.subtitle)
 
 For prominent buttons, use `.buttonStyle(.borderedProminent)`. That handles tint, material, and sizing correctly on Liquid Glass.
 
-**watchOS 26 specific.** Toolbar and control styles were refreshed. Apps built for watchOS 10 and later pick up the new look automatically. Custom styles need an audit — verify legibility on the new materials. See `modernization.md` for the migration pattern.
+**Liquid Glass.** System toolbar and control styles pick up the Liquid Glass look automatically. Custom styles need an audit — verify legibility on the new materials. See `modernization.md` for the migration pattern.
 
 ## Always On — Design for Two Brightness Levels
 
-Always On is enabled by default for apps compiled on watchOS 8+. The system dims the display, updates at a reduced cadence, and keeps controls tappable so a tap wakes the app.
+Always On is enabled by default. The system dims the display, updates at a reduced cadence, and keeps controls tappable so a tap wakes the app.
 
 ### Frontmost vs background rules
 
@@ -294,7 +294,7 @@ Xcode previews do not auto-dim. To see the actual dim effect, run on a device or
 
 ### Opt-out — rare and usually wrong
 
-Set `WKSupportsAlwaysOnDisplay = false` in the Watch target's `Info.plist` only when the app has a legal or contractual reason to never display in the Always On state. The key defaults to on for apps built with the watchOS 8 SDK or later, and users can still turn Always On off per app in Settings > Display & Brightness. Watches without an Always On display never enter the state.
+Set `WKSupportsAlwaysOnDisplay = false` in the Watch target's `Info.plist` only when the app has a legal or contractual reason to never display in the Always On state. The key defaults to on, and users can still turn Always On off per app in Settings > Display & Brightness. Watches without an Always On display never enter the state.
 
 ## Common Mistakes
 
@@ -307,8 +307,8 @@ Set `WKSupportsAlwaysOnDisplay = false` in the Watch target's `Info.plist` only 
 | `TabView` and `List` both binding to the same selection without Optional wrapping | Tabs never activate on selection | `List` unwraps `Optional<Selection>`; `TabView` doesn't — wrap tags with `Optional(item)` |
 | Leaving subsecond animations running during Always On | Battery drain; bouncing between cadences | Gate subsecond content on `scenePhase == .active` or `TimelineView` cadence `.live` |
 | Showing raw balances or health readings during Always On | Information visible to casual observers; privacy complaint | `.privacySensitive()` on the specific text, or gate on `redactionReasons.contains(.privacy)` |
-| Hand-rolled blur behind a custom nav bar | Looks right on watchOS 10 and breaks on watchOS 26 Liquid Glass | Use system toolbar; let the system provide the blur |
-| Custom button styles that assume the old watchOS 9 material | Low-contrast buttons on watchOS 26 | Adopt `.buttonStyle(.borderedProminent)` or audit the style against Liquid Glass materials |
+| Hand-rolled blur behind a custom nav bar | Clashes with the system's Liquid Glass materials | Use system toolbar; let the system provide the blur |
+| Custom button styles that assume pre-Liquid Glass materials | Low-contrast buttons | Adopt `.buttonStyle(.borderedProminent)` or audit the style against Liquid Glass materials |
 
 ## Resources
 

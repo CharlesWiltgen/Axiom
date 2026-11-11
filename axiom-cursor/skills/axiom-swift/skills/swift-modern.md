@@ -43,8 +43,8 @@ Claude frequently generates outdated Swift patterns from its training data. This
 
 ## SwiftUI Convenience APIs Claude Misses
 
-- **`ContentUnavailableView.search(text: searchText)`** (iOS 17+) automatically includes the search term — no need to compose a custom string
-- **`LabeledContent` in Forms** (iOS 16+) provides consistent label alignment without manual HStack layout
+- **`ContentUnavailableView.search(text: searchText)`** automatically includes the search term — no need to compose a custom string
+- **`LabeledContent` in Forms** provides consistent label alignment without manual HStack layout
 - **`confirmationDialog()` must attach to triggering UI** — Liquid Glass morphing animations depend on the source element
 
 ## Swift 6.4 Language Features (OS27)

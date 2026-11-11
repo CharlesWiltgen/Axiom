@@ -14,7 +14,7 @@ Use this skill when:
 - Choosing between picker, Contact Access Button, or full store access
 - Requesting Contacts permissions
 - Implementing contact search or selection UIs
-- Migrating to iOS 18 limited access
+- Adding limited-access support
 - Building a Contact Provider extension
 - Implementing incremental contact sync
 
@@ -67,7 +67,7 @@ digraph contacts_access {
 
 App hasn't requested access yet. `CNContactStore` auto-prompts on first access attempt. `ContactAccessButton` works in this state — tapping it triggers a simplified limited-access prompt.
 
-### Limited Access (iOS 18+)
+### Limited Access
 
 User selected specific contacts to share. Your app sees only those contacts via `CNContactStore`. The API surface is identical to full access — only the visible contacts differ.
 
@@ -83,7 +83,7 @@ No access to contact data. App cannot read, write, or enumerate contacts.
 
 ---
 
-## Contact Access Button (iOS 18+)
+## Contact Access Button
 
 The preferred way to give users control over which contacts your app can access. Shows search results for contacts your app doesn't yet have access to. One tap grants access.
 
@@ -214,7 +214,7 @@ class MyVisitor: NSObject, CNChangeHistoryEventVisitor {
 
 ---
 
-## Contact Provider Extension (iOS 18+)
+## Contact Provider Extension
 
 Expose your app's contact graph to the system Contacts ecosystem.
 
@@ -275,7 +275,7 @@ class Provider: ContactProviderExtension {
 
 ## Migration Checklist
 
-When updating an app for iOS 18 limited access:
+When adding limited-access support:
 
 1. Check `authorizationStatus(for: .contacts)` for `.limited` case
 2. Add `ContactAccessButton` to contact search flows

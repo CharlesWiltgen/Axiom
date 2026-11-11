@@ -30,7 +30,7 @@ Grep for:
   - `init(from decoder:` — Manual decode implementations
   - `encode(to encoder:` — Manual encode implementations
   - `@propertyWrapper` on Codable-conforming types — Custom wrappers
-  - `DecodableWithConfiguration` — iOS 15+ injected-data decoding
+  - `DecodableWithConfiguration` — injected-data decoding
   - `CodingKeys` — Explicit key mapping
 ```
 

@@ -45,8 +45,8 @@ Questions you can ask your assistant that will draw from this reference:
 ### Core Building Blocks
 - `AppIntent`: `title`, `description`, `isDiscoverable`, `@Parameter`, parameter summaries, `perform()`, errors
 - Dependencies: `@Dependency`, `AppDependencyManager`, `@Dependency(default:)`
-- Undo: `UndoableIntent` (iOS 26+)
-- Optional parameters in update intents: `valueState` (iOS 18.2+)
+- Undo: `UndoableIntent`
+- Optional parameters in update intents: `valueState`
 - `AppEntity`: display representations, exposed properties, `@ComputedProperty`, `@DeferredProperty`, and the property `description:` and `visibility:` arguments (27.3)
 - `AppEnum`
 - `EntityQuery` and `EntityStringQuery`; keeping entities separate from your data models
@@ -55,16 +55,16 @@ Questions you can ask your assistant that will draw from this reference:
 - Bulk deletes with `DeleteIntent.target` and `EntityCollection` (27.3)
 
 ### Execution and Interaction
-- Intent modes: `supportedModes` (iOS 26+), which replaces the deprecated `openAppWhenRun`, and `continueInForeground`
+- Intent modes: `supportedModes`, which replaces the deprecated `openAppWhenRun`, and `continueInForeground`
 - Long-running work: `LongRunningIntent`, `performBackgroundTask`, `LongRunningTaskOptions` (iOS 27+)
 - Cancellation: `CancellableIntent`, `IntentCancellationReason` (iOS 26.4+)
 - Execution targets: `allowedExecutionTargets`, `IntentExecutionTargets` (iOS 27+)
-- Confirmation dialogs and multiple choice (`requestChoice`, iOS 26+)
-- Interactive snippets (`SnippetIntent`, iOS 26+)
+- Confirmation dialogs and multiple choice (`requestChoice`)
+- Interactive snippets (`SnippetIntent`)
 - `AppIntentsPackage` for intents in Swift packages
 
 ### Authentication and Security
-- `IntentAuthenticationPolicy` (iOS 16+)
+- `IntentAuthenticationPolicy`
 - Schema-inherited policies and risk-based confirmations (iOS 27+)
 
 ### App Schemas
@@ -73,10 +73,10 @@ Questions you can ask your assistant that will draw from this reference:
 - Xcode schema-completeness build errors with fix-its (iOS 27)
 - Xcode code snippets (`calendar_event`, `system_open`) that scaffold a whole schema conformance
 - Cross-app content: on-screen annotations and `Transferable` export
-- On-screen entities in SwiftUI: `userActivity` for one item, `appEntityIdentifier` (iOS 18.4+) per view or list row
+- On-screen entities in SwiftUI: `userActivity` for one item, `appEntityIdentifier` per view or list row
 
 ### Apple Intelligence
-- The Use Model action in Shortcuts (iOS 18.1+)
+- The Use Model action in Shortcuts
 - Exposing entities to models, `AttributedString` output, automatic type conversion, Follow-Up
 
 ### Spotlight and the Mac

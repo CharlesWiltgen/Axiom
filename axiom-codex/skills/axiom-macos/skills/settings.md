@@ -37,7 +37,7 @@ Use when:
 
 ## The Settings Scene
 
-`Settings` is a macOS-only `Scene` type (macOS 11+) that declares the standard Preferences window. SwiftUI wires up the Settings menu item and ⌘, keyboard shortcut automatically — you supply the content view.
+`Settings` is a macOS-only `Scene` type that declares the standard Preferences window. SwiftUI wires up the Settings menu item and ⌘, keyboard shortcut automatically — you supply the content view.
 
 ### Minimal declaration
 

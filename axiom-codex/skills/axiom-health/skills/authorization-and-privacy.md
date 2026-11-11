@@ -163,7 +163,7 @@ Relevant on iPad. Do not use `authorizationStatus(for:)` as a pre-flight gate fo
 
 ## Per-Object Read Authorization (Vision Prescriptions)
 
-A small class of types uses per-object authorization — the user picks specific records, not a type-wide permission. Currently applies to `HKVisionPrescriptionType` (iOS 16+):
+A small class of types uses per-object authorization — the user picks specific records, not a type-wide permission. Currently applies to `HKVisionPrescriptionType`:
 
 ```swift
 store.requestPerObjectReadAuthorization(

@@ -738,7 +738,7 @@ let images = try await withThrowingTaskGroup(of: (URL, UIImage).self) { group in
 }
 ```
 
-### withDiscardingTaskGroup (iOS 17+)
+### withDiscardingTaskGroup
 
 For when you need concurrency but don't need to collect results. More memory-efficient than regular TaskGroup — no result storage.
 
@@ -1093,7 +1093,7 @@ func processData() async {
 }
 ```
 
-### MainActor.assumeIsolated (iOS 13+, Swift 5.9 compiler)
+### MainActor.assumeIsolated (Swift 5.9 compiler)
 
 Assert that code is already running on the main actor. Crashes at runtime if the assertion is false.
 
@@ -1480,9 +1480,9 @@ let task = Task {
 
 This still hands you an untyped `Notification`. For notifications a **framework** declares, prefer the typed API below.
 
-### Typed Notifications (iOS 26+)
+### Typed Notifications
 
-`Notification.userInfo` is `[AnyHashable: Any]?` — every read is a cast that can silently return `nil`, and the payload is not `Sendable`, so unpacking it under strict concurrency is where the errors start. iOS 26 replaced this for framework notifications with two protocols carrying **typed stored properties**:
+`Notification.userInfo` is `[AnyHashable: Any]?` — every read is a cast that can silently return `nil`, and the payload is not `Sendable`, so unpacking it under strict concurrency is where the errors start. OS 26 replaced this for framework notifications with two protocols carrying **typed stored properties**:
 
 | Protocol | Isolation and delivery | Use when |
 |---|---|---|
@@ -1504,7 +1504,6 @@ NotificationCenter.default.addObserver(forName: UIResponder.keyboardWillShowNoti
 }
 
 // AFTER — typed properties, closure is already on the main actor
-@available(iOS 26, *)
 @MainActor
 func observeKeyboard(on screen: UIScreen) -> NotificationCenter.ObservationToken {
     NotificationCenter.default.addObserver(of: screen,
@@ -1521,7 +1520,6 @@ func observeKeyboard(on screen: UIScreen) -> NotificationCenter.ObservationToken
 **`AsyncMessage` as a stream** — the typed replacement for `notifications(named:)`:
 
 ```swift
-@available(iOS 26, *)
 func watchPowerState() async {
     for await message in NotificationCenter.default.messages(
         of: ProcessInfo.processInfo,
@@ -1651,10 +1649,10 @@ A standard library task API that mirrors the homemade `withTimeout` pattern earl
 | Bridge callback | `withCheckedContinuation` | 5.5+ |
 | Check cancellation | `Task.checkCancellation()` | 5.5+ |
 | Task-scoped values | `@TaskLocal` | 5.5+ |
-| Assert isolation | `MainActor.assumeIsolated` | 5.9+ (iOS 13+) |
+| Assert isolation | `MainActor.assumeIsolated` | 5.9+ |
 | Capture caller isolation | `#isolation` | 6.0+ |
-| Lock-based sync | `Mutex` | 6.0+ (iOS 18+) |
-| Discard results | `withDiscardingTaskGroup` | 5.9+ (iOS 17+) |
+| Lock-based sync | `Mutex` | 6.0+ |
+| Discard results | `withDiscardingTaskGroup` | 5.9+ |
 | Transfer ownership | `sending` parameter | 6.0+ |
 | Force background | `@concurrent` | 6.2+ |
 | Isolated conformance | `extension: @MainActor Proto` | 6.2+ |

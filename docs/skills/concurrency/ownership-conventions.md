@@ -7,7 +7,6 @@ description: Parameter ownership modifiers for performance optimization — borr
 
 **Purpose**: Explicit ownership modifiers for performance optimization and noncopyable type support
 **Swift Version**: Swift 5.9+
-**iOS Version**: iOS 13+
 
 ## When to Use
 

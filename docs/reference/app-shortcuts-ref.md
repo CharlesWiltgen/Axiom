@@ -1,6 +1,6 @@
 ---
 name: app-shortcuts-ref
-description: Reference — Complete App Shortcuts API guide for instant Siri/Spotlight availability with AppShortcutsProvider, suggested phrases, and discovery UI components for iOS 16+
+description: Reference — Complete App Shortcuts API guide for instant Siri/Spotlight availability with AppShortcutsProvider, suggested phrases, and discovery UI components
 ---
 
 # App Shortcuts
@@ -13,7 +13,7 @@ Complete reference for App Shortcuts framework — pre-configured App Intents th
 - Add suggested phrases for Siri invocation
 - Configure instant Spotlight availability
 - Create parameterized shortcuts (skip Siri clarification)
-- Use NegativeAppShortcutPhrase to prevent false positives (iOS 17+)
+- Use NegativeAppShortcutPhrase to prevent false positives
 - Promote shortcuts with SiriTipView
 - Update shortcuts dynamically with updateAppShortcutParameters()
 - Debug shortcuts not appearing in Shortcuts app or Spotlight

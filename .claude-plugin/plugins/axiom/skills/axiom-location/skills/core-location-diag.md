@@ -83,7 +83,7 @@ Q4: Is the Task cancelled or broken?
 │
 └─ NO → Check next
 
-Q5: Is location available? (iOS 17+)
+Q5: Is location available?
 ├─ Check update.locationUnavailable
 │   If true: Device cannot determine location (indoors, airplane mode, no GPS)
 │   Fix: Wait or inform user to move to better location
@@ -281,7 +281,7 @@ Q5: Are Info.plist strings compelling?
 let accuracy = CLLocationManager().accuracyAuthorization
 print("Accuracy auth: \(accuracy == .fullAccuracy ? "full" : "reduced")")
 
-// 2. Check update's accuracy flag (iOS 17+) and FILTER invalid fixes
+// 2. Check update's accuracy flag and FILTER invalid fixes
 for try await update in CLLocationUpdate.liveUpdates() {
     if update.accuracyLimited {
         print("Accuracy limited - updates every 15-20 min")
@@ -359,13 +359,13 @@ to a user-facing string:
 ```
 
 ```swift
-// Declarative (iOS 18+): hold the session while the feature is active
+// Declarative: hold the session while the feature is active
 let session = CLServiceSession(
     authorization: .whenInUse,
     fullAccuracyPurposeKey: "NavigationPurpose"
 )
 
-// Imperative (iOS 14+): for code still on CLLocationManager
+// Imperative: for code still on CLLocationManager
 manager.requestTemporaryFullAccuracyAuthorization(withPurposeKey: "NavigationPurpose")
 ```
 

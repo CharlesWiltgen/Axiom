@@ -8,27 +8,27 @@ Use when:
 - Replacing ClockKit complications with WidgetKit accessory widgets
 - Adding an iOS companion to a watch-only project
 - Planning an incremental migration when a full rewrite isn't viable
-- Getting a legacy watchOS 6-era app ready for watchOS 26 submission (64-bit + SDK rule)
+- Getting a legacy WatchKit-era app ready for submission (64-bit + watchOS 26 SDK rule)
 
 #### Related Skills
 
 - Use `platform-basics.md` for the target SwiftUI App / `WKApplicationDelegate` shape
 - Use `smart-stack-and-complications.md` for the destination WidgetKit complication architecture
-- Use `controls-and-live-activities.md` for watchOS 26 control surfaces that didn't exist in legacy projects
-- Use `design-for-watchos.md` for the watchOS 10 navigation model to aim at after UIKit bridging
+- Use `controls-and-live-activities.md` for control surfaces that didn't exist in legacy projects
+- Use `design-for-watchos.md` for the vertical navigation model to aim at after UIKit bridging
 - Use `axiom-swiftui` for general SwiftUI patterns
 - Use `axiom-shipping` for the submission gate in effect since April 2026
 
 ## Core Principle
 
-**Modernize deliberately, in four axes, on the way to watchOS 26.** The targets, in order of leverage:
+**Modernize deliberately, in four axes.** The targets, in order of leverage:
 
 1. Dependent → **independent** app (the user expects it)
 2. Dual-target → **single-target** (simplifies everything)
 3. WatchKit storyboards → **SwiftUI** (cross-platform, modern)
 4. ClockKit → **WidgetKit complications** (Smart Stack + shared code)
 
-None of these are optional for new development on watchOS 10+. All four are achievable without a full rewrite.
+None of these are optional for new development. All four are achievable without a full rewrite.
 
 ## Historical Timeline (Context)
 
@@ -76,18 +76,9 @@ Xcode's tool performs the code-level swaps:
 - `WKExtension` → `WKApplication`
 - `WKExtensionDelegate` → `WKApplicationDelegate`
 
-This swap is no longer optional cleanup: the 27 SDK formally deprecates `WKExtension` and `WKExtensionDelegate` for apps with a minimum deployment target of watchOS 9.2 or later (watchOS 27 release notes; the headers carry `WK_DEPRECATED_WITH_REPLACEMENT(2.0, 9.2, "WKApplication")`). Background-refresh scheduling is also deprecated in 27 in favor of `BGTaskScheduler` — see axiom-watchos (skills/background-and-networking.md).
+This swap is no longer optional cleanup: the 27 SDK formally deprecates `WKExtension` and `WKExtensionDelegate` (watchOS 27 release notes; the headers carry `WK_DEPRECATED_WITH_REPLACEMENT(2.0, 9.2, "WKApplication")`). Background-refresh scheduling is also deprecated in 27 in favor of `BGTaskScheduler` — see axiom-watchos (skills/background-and-networking.md).
 - Merges Info.plist content (e.g., moves `CLKComplicationPrincipalClass` + `CLKComplicationSupportedFamilies` from the extension's plist to the app's)
 - Moves complication-controller code to the app target
-
-### Single-target minimum versions
-
-| Requirement | Minimum |
-|---|---|
-| Single-target watchOS app | watchOS 7 |
-| HealthKit authorization inheritance from companion iOS app | watchOS 9.2 |
-
-**If the app needs to support watchOS 9.1 or earlier and uses HealthKit, keep the dual-target configuration.** The HealthKit-inheritance behavior requires watchOS 9.2+. Everyone else should migrate.
 
 ## Axis 3 — WatchKit Storyboards to SwiftUI
 
@@ -270,7 +261,6 @@ The Axiom `modernization-helper` agent (see `/agents/modernization-helper.md`) s
 | Mistake | Symptom | Fix |
 |---|---|---|
 | Migrating half of the ClockKit complications to WidgetKit | Remaining ClockKit complications silently stop updating on every user device | Migrate every complication in a single release; use `CLKComplicationWidgetMigrator` for watch-face customization preservation |
-| Consolidating a HealthKit dual-target app to single-target on watchOS < 9.2 | HealthKit permissions no longer inherited from iOS companion; users get re-prompted | Keep dual-target if supporting watchOS 9.1 or earlier with HealthKit |
 | Skipping `@WKApplicationDelegateAdaptor` after migrating to SwiftUI App | Remote notifications and workout recovery stop working | Attach the delegate to the SwiftUI App; delete it only if the app truly doesn't need any delegate callback |
 | Building a new WidgetKit extension and not setting up `CLKComplicationWidgetMigrator` | User's watch-face customization disappears on update; users have to re-add complications | Always implement the migrator before shipping the WidgetKit replacement |
 | iOS companion bundle ID not a prefix of watchOS bundle ID | Watch app won't install from the iOS app | Rename so iOS is `com.yourco.app` and watchOS is `com.yourco.app.watchkitapp` |

@@ -1,7 +1,7 @@
 
 # AccessorySetupKit — Privacy-Friendly Accessory Pairing
 
-AccessorySetupKit (iOS/iPadOS 18+) replaces the old "request broad Bluetooth permission, then scan for everything" flow with a one-tap, privacy-preserving picker. Your app declares exactly which accessories it can pair with; the system runs the scan in a separate process and shows a picker with *your* artwork and friendly name. One tap grants your app scoped Bluetooth **and** Wi-Fi access to that single accessory — with no broad Bluetooth permission prompt.
+AccessorySetupKit (iOS/iPadOS) replaces the old "request broad Bluetooth permission, then scan for everything" flow with a one-tap, privacy-preserving picker. Your app declares exactly which accessories it can pair with; the system runs the scan in a separate process and shows a picker with *your* artwork and friendly name. One tap grants your app scoped Bluetooth **and** Wi-Fi access to that single accessory — with no broad Bluetooth permission prompt.
 
 ## Core mental model
 
@@ -24,13 +24,7 @@ For the full type/property surface (every descriptor field, event case, and the 
 
 ## System Requirements
 
-| Capability | Minimum |
-|------------|---------|
-| AccessorySetupKit (`ASAccessorySession`, Bluetooth + Wi-Fi) | iOS 18.0+, iPadOS 18.0+ |
-| Bluetooth HID accessories | iOS 18.4+ |
-| Wi-Fi Aware descriptor fields (`wifiAwareServiceName`, etc.) | iOS 26.0+ |
-
-No macOS, watchOS, or tvOS. (If you saw "iOS 26" as the floor — that's wrong; the framework shipped in iOS 18.0.) **watchOS 26+:** once your iOS app sets up an accessory through AccessorySetupKit, its companion watchOS app can use CoreBluetooth with that accessory and any others.
+iOS and iPadOS only — no macOS, watchOS, or tvOS. **watchOS:** once your iOS app sets up an accessory through AccessorySetupKit, its companion watchOS app can use CoreBluetooth with that accessory and any others.
 
 ## Critical Gotchas
 
@@ -124,7 +118,7 @@ func connect(to accessory: ASAccessory) {
 
 `central.scanForPeripherals` also works and returns **only** accessories paired with your app. `ASAccessory` exposes `displayName`, `state` (an `ASAccessory.AccessoryState`: `.unauthorized` / `.awaitingAuthorization` / `.authorized`), `descriptor`, `bluetoothIdentifier`, and `ssid`.
 
-CoreBluetooth rules that still apply: never subclass its classes (undefined behavior). iOS 26+: an app with an instantiated `CBManager` that starts a Live Activity before backgrounding keeps its foreground Bluetooth privileges in the background (scanning without service UUIDs, duplicate filtering off). Bluetooth background modes don't work for iPad apps running on a Mac.
+CoreBluetooth rules that still apply: never subclass its classes (undefined behavior). An app with an instantiated `CBManager` that starts a Live Activity before backgrounding keeps its foreground Bluetooth privileges in the background (scanning without service UUIDs, duplicate filtering off). Bluetooth background modes don't work for iPad apps running on a Mac.
 
 Once connected, on iOS 27 you can **measure the distance** to the accessory with Bluetooth Channel Sounding — `CBCentralManager.supports(.channelSounding)`, then `peripheral.startChannelSoundingSession(_:)` for distance, or feed `peripheral.identifier` into a NearbyInteraction `NISession` for distance *and* direction. Needs an N1-chip iPhone and a foreground app. Full surface: Part 7 of `skills/accessorysetupkit-ref.md`.
 
@@ -145,7 +139,7 @@ case .accessoryAdded:
     }
 ```
 
-If the user backs out or setup fails, call `session.failAuthorization(for: accessory) { _ in }`. To upgrade an already-authorized accessory's permissions (e.g. add Wi-Fi to a Bluetooth-only accessory), use `updateAuthorization(for:descriptor:)` (iOS 26.0+) with a broader descriptor. Drive the post-pairing path by setting `setupOptions` on your `ASPickerDisplayItem` (see `skills/accessorysetupkit-ref.md`).
+If the user backs out or setup fails, call `session.failAuthorization(for: accessory) { _ in }`. To upgrade an already-authorized accessory's permissions (e.g. add Wi-Fi to a Bluetooth-only accessory), use `updateAuthorization(for:descriptor:)` with a broader descriptor. Drive the post-pairing path by setting `setupOptions` on your `ASPickerDisplayItem` (see `skills/accessorysetupkit-ref.md`).
 
 ## Part 5 — Migrate existing accessories
 

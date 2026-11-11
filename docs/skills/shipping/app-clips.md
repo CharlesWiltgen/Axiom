@@ -3,7 +3,7 @@ name: app-clips
 description: Lightweight install-free app slices — size tiers, invocation, AASA, launch experiences, and data handoff
 skill_type: skill
 version: 1.0
-apple_platforms: iOS 14+ (100 MB tier iOS 17+)
+apple_platforms: iOS
 ---
 
 # App Clips
@@ -34,13 +34,12 @@ Use this skill when you're:
 
 ### Size tiers — the make-or-break constraint
 
-The uncompressed App Clip binary (after thinning) must fit its deployment target's ceiling:
+The uncompressed App Clip binary (after thinning) must fit the ceiling for its invocations:
 
-| Minimum target | Limit | Conditions |
-|----------------|-------|------------|
-| iOS 15 and earlier | 10 MB | — |
-| iOS 16+ | 15 MB | — |
-| iOS 17+ | 100 MB | Digital invocations only; reliable internet; no iOS < 17 support |
+| Invocations | Limit | Conditions |
+|-------------|-------|------------|
+| Digital only | 100 MB | Reliable internet |
+| Any physical (App Clip Code, QR, NFC) | 15 MB | — |
 
 The 100 MB tier is digital-invocations-only. The moment you support a physical invocation (App Clip Code, QR, NFC), you're capped at 15 MB.
 

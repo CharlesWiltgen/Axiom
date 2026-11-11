@@ -17,7 +17,7 @@ Delegate to the appropriate Cursor subagent when this router calls for a special
 | Symptom / Task | Reference |
 |----------------|-----------|
 | Camera capture, AVCaptureSession | See `skills/camera-capture.md` |
-| Slow camera launch / deferred start (iOS 26+), ProRes recording via Pro Video Storage (`OS27`) | See `skills/camera-capture.md` Patterns 8-9 |
+| Slow camera launch / deferred start, ProRes recording via Pro Video Storage (`OS27`) | See `skills/camera-capture.md` Patterns 8-9 |
 | Camera API (RotationCoordinator, etc.) | See `skills/camera-capture-ref.md` |
 | Lens aperture / shutter / ISO priority modes, exposure signals, continuous autofocus tracking, low-light video noise reduction, cinematic video metadata capture (`OS27`) | See `skills/camera-capture-ref.md` |
 | Center Stage front camera (iPhone 17), dynamic aspect ratio, smart framing, 24/48 MP capture | See `skills/camera-capture-ref.md` |
@@ -37,10 +37,10 @@ Delegate to the appropriate Cursor subagent when this router calls for a special
 | SharePlay session lifecycle, activation, non-media state | Use axiom-integration (`skills/shareplay.md`) instead |
 | Now Playing metadata, remote commands | See `skills/now-playing.md` |
 | Siri playing content in your audio app ("play X in MyApp", like/add-to-playlist by voice) | **Use `axiom-integration` (`skills/siri-audio.md`)** — Audio schema domain + SiriKit media |
-| Animated lock-screen artwork (iOS 26+) | See `skills/now-playing.md` Pattern 8 |
+| Animated lock-screen artwork | See `skills/now-playing.md` Pattern 8 |
 | NowPlaying framework (`import NowPlaying`, Swift-native `MediaSession`, `OS27`) | See `skills/now-playing.md` (NowPlaying Framework section) |
 | Cast / route media to non-AirPlay devices (Google Cast/Chromecast, DLNA) as system routes, AVSystemRouting (`iOS27`, likely EU-gated) | See `skills/system-media-routing.md` |
-| Screen capture / recording / streaming the screen or your own app, ScreenCaptureKit (`OS27` — new on iOS/iPadOS/tvOS/visionOS 27; macOS 12.3+) | See `skills/screen-capture.md` |
+| Screen capture / recording / streaming the screen or your own app, ScreenCaptureKit (`OS27` — new on iOS/iPadOS/tvOS/visionOS 27; baseline on macOS) | See `skills/screen-capture.md` |
 | CarPlay HIG, app categories, design rules, entitlements | See `skills/carplay-hig.md` |
 | CarPlay templates reference (all 12 templates, availability matrix, depth limits) | See `skills/carplay-templates-ref.md` |
 | CarPlay navigation reference (base view, route guidance, cluster/HUD, multitouch, voice prompts, map panels + EV charging iOS 27) | See `skills/carplay-navigation-ref.md` |
@@ -91,7 +91,7 @@ digraph media {
 11. Screen capture / recording / streaming the screen or your own app (ScreenCaptureKit)? → `skills/screen-capture.md` (`OS27` — new on iOS/iPadOS/tvOS/visionOS 27)
 12. CarPlay app design, category selection, entitlement request? → `skills/carplay-hig.md` (start here for any CarPlay work)
 13. DockKit motorized stands / gimbals, subject tracking, custom motor control? → `skills/dockkit.md`
-14. Want camera code audit? → Delegate to the `camera-auditor` subagent (detects deprecated APIs and architectural gaps: missing interruption handlers, runtime-error recovery, audio session deactivation, permission-denied UX, RotationCoordinator on iOS 17+; scores RELIABLE / FRAGILE / BROKEN)
+14. Want camera code audit? → Delegate to the `camera-auditor` subagent (detects deprecated APIs and architectural gaps: missing interruption handlers, runtime-error recovery, audio session deactivation, permission-denied UX, missing RotationCoordinator; scores RELIABLE / FRAGILE / BROKEN)
 
 ## Cross-Domain Routing
 
@@ -140,9 +140,9 @@ digraph media {
 | Thought | Reality |
 |---------|---------|
 | "Camera capture is just AVCaptureSession setup" | Camera has interruption handlers, rotation, and threading requirements. |
-| "Camera launch is fast enough if I startRunning() early" | Output initialization dominates launch; iOS 26 deferred start halves time-to-preview. |
+| "Camera launch is fast enough if I startRunning() early" | Output initialization dominates launch; deferred start halves time-to-preview. |
 | "I'll add haptics with a simple API call" | Haptic design has patterns for each interaction type matching HIG. |
-| "ShazamKit is just SHSession + a delegate" | iOS 17+ has SHManagedSession which eliminates all AVAudioEngine boilerplate. |
+| "ShazamKit is just SHSession + a delegate" | SHManagedSession eliminates all AVAudioEngine boilerplate. |
 | "Now Playing info is just setting metadata" | Remote commands, artwork handling, and state sync have 15+ gotchas. |
 | "I'll use UIImagePickerController for photos" | PHPicker/PhotosPicker are the modern API — no permissions required. |
 | "MediaPlayer reports fewer playlist members than MusicKit, so sync is incomplete" | The gap is structural, not a sync signal: it tracks the entries with no local representation — exact on all five playlists inspected, off by one library-wide. A shipped guard built on this premise silently skipped 9 of 15 playlists forever. Read `skills/music-library.md`. |

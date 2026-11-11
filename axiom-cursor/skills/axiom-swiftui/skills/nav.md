@@ -8,13 +8,13 @@ Use when:
 - Implementing programmatic navigation with NavigationPath
 - Setting up deep linking and URL routing
 - Implementing state restoration for navigation
-- Adopting Tab/Sidebar patterns (iOS 18+)
+- Adopting Tab/Sidebar patterns
 - Implementing coordinator/router patterns
 - Requesting code review of navigation implementation before shipping
 
 #### Related Skills
 - Use `skills/nav-diag.md` for systematic troubleshooting of navigation failures
-- Use `skills/nav-ref.md` for comprehensive API reference (including Tab customization, iOS 26+ features) with all WWDC examples
+- Use `skills/nav-ref.md` for comprehensive API reference (including Tab customization and Liquid Glass navigation) with all WWDC examples
 
 ## Example Prompts
 
@@ -43,15 +43,15 @@ If you're doing ANY of these, STOP and use the patterns in this skill:
 
 ### ❌ CRITICAL — Never Do These
 
-#### 1. Using NavigationView on iOS 16+
+#### 1. Using NavigationView
 ```swift
-// ❌ WRONG — No NavigationPath support; behavior differs across iOS versions
+// ❌ WRONG — No NavigationPath support
 NavigationView {
     List { ... }
 }
 .navigationViewStyle(.stack)
 ```
-**Why this fails** NavigationView lacks NavigationPath support, making programmatic navigation and deep linking unreliable. Different behavior across iOS versions causes bugs. The SDK marks it `deprecated: 100000.0` — a soft, undated deprecation that carries no compiler warning, so nothing will tell you to migrate.
+**Why this fails** NavigationView lacks NavigationPath support, making programmatic navigation and deep linking unreliable. The SDK marks it `deprecated: 100000.0` — a soft, undated deprecation that carries no compiler warning, so nothing will tell you to migrate.
 
 #### 2. Using view-based NavigationLink for programmatic navigation
 ```swift
@@ -60,7 +60,7 @@ NavigationLink("Recipe") {
     RecipeDetail(recipe: recipe)  // View destination, no value
 }
 ```
-**Why this fails** View-based links cannot be controlled programmatically. No way to deep link or pop to this destination. The form itself is not deprecated — the deprecated ones are `NavigationLink(destination:isActive:label:)` and the `tag:`/`selection:` initializers (iOS 16).
+**Why this fails** View-based links cannot be controlled programmatically. No way to deep link or pop to this destination. The form itself is not deprecated — the deprecated ones are `NavigationLink(destination:isActive:label:)` and the `tag:`/`selection:` initializers.
 
 #### 3. Putting navigationDestination inside lazy containers
 ```swift
@@ -416,11 +416,11 @@ struct TabBasedApp: View {
 #### Key points
 - Each Tab has its own NavigationStack
 - Navigation state preserved when switching tabs
-- iOS 18+ Tab syntax with systemImage
+- `Tab` syntax with systemImage
 
 ---
 
-## Pattern 5: Sidebar-Adaptable TabView (iOS 18+)
+## Pattern 5: Sidebar-Adaptable TabView
 
 **When**: Tab bar on iPhone, sidebar on iPad
 
@@ -722,48 +722,6 @@ only when we hit a real limitation."
 
 ---
 
-## Pressure Scenario: "NavigationView Backward Compatibility"
-
-### The Problem
-
-Team lead says: "Let's use NavigationView so we support iOS 15"
-
-### Red Flags
-
-- 🚩 NavigationView is soft-deprecated — no deprecation version, no compiler diagnostic, so nothing flags it at build time
-- 🚩 Different behavior across iOS versions causes bugs
-- 🚩 No NavigationPath support — can't deep link properly
-
-### Data to Share
-
-```
-iOS 16+ adoption: 95%+ of active devices (as of 2024)
-iOS 15: < 5% and declining
-
-NavigationView limitations:
-- No programmatic path manipulation
-- No type-safe navigation
-- No built-in state restoration
-- Behavior varies by iOS version
-```
-
-### Push-Back Script
-
-```
-"NavigationView is soft-deprecated — the SDK gives it no deprecation version
-and the compiler stays silent. Here's the impact:
-
-1. We lose NavigationPath — can't implement deep linking reliably
-2. Behavior differs between iOS 15 and 16 — more bugs to maintain
-3. iOS 15 is < 5% of users — we're adding complexity for small audience
-
-Recommendation: Set deployment target to iOS 16, use NavigationStack.
-If iOS 15 support is required, use NavigationStack with @available
-checks and fallback UI for older devices."
-```
-
----
-
 ## Code Review Checklist
 
 ### Navigation Architecture
@@ -784,7 +742,7 @@ checks and fallback UI for older devices."
 - [ ] Path built in correct order (parent → child)
 - [ ] Missing data handled gracefully
 
-### iOS 26+ Features
+### Liquid Glass and Search
 - [ ] No custom backgrounds interfering with Liquid Glass
 - [ ] Bottom-aligned search working on iPhone
 - [ ] Tab bar minimization if appropriate
@@ -809,7 +767,3 @@ checks and fallback UI for older devices."
 **WWDC**: 2022-10054, 2024-10147, 2025-256, 2025-323
 
 **Skills**: skills/nav-diag.md, skills/nav-ref.md
-
----
-
-**Platforms** iOS 18+, iPadOS 18+, macOS 15+, watchOS 11+, tvOS 18+

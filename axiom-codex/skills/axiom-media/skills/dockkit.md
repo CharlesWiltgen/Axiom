@@ -7,7 +7,7 @@ DockKit lets your camera app drive motorized stands and gimbals that physically 
 
 A DockKit stand extends any iPhone camera to 360 degrees of pan (Yaw) and 90 degrees of tilt (Pitch) using an on-device system tracker. The phone analyzes camera frames, decides who to track, and sends actuation commands to the dock over the DockKit protocol. Because this runs in the camera pipeline at the system level, automatic tracking works with zero code in any app using the camera APIs.
 
-You integrate with DockKit only when you want *more* than the default: custom framing, direct motor control, your own tracking model, device animations, or access to the on-device ML tracking signals (iOS 18+).
+You integrate with DockKit only when you want *more* than the default: custom framing, direct motor control, your own tracking model, device animations, or access to the on-device ML tracking signals.
 
 ## When to Use This Skill
 
@@ -15,17 +15,14 @@ You integrate with DockKit only when you want *more* than the default: custom fr
 - Customizing how the subject is framed (alignment or region of interest)
 - Taking direct control of the motors for custom motion or animations
 - Feeding your own Vision / Core ML inference to track non-default subjects (hands, animals, objects)
-- Reacting to accessory buttons (shutter, flip, zoom) or gimbal controls (iOS 18+)
-- Reading intelligent-tracking signals (saliency, speaking, looking-at-camera) to build custom tracking logic (iOS 18+)
+- Reacting to accessory buttons (shutter, flip, zoom) or gimbal controls
+- Reading intelligent-tracking signals (saliency, speaking, looking-at-camera) to build custom tracking logic
 
 ## System Requirements
 
-| API | Availability |
-|-----|--------------|
-| `DockAccessory`, `DockAccessoryManager` | iOS 17.0+, iPadOS 17.0+, Mac Catalyst 17.0+, macOS 14.0+ |
-| `DockAccessory.TrackingStates`, `selectSubjects`, battery states | iOS 18.0+ |
-| `accessoryEvents` / `AccessoryEvent` (shutter, flip, zoom buttons) | iOS 17.4+ |
-| `NSCameraUsageDescription` | Required — DockKit operates inside the camera pipeline |
+**Platforms**: iOS, iPadOS, Mac Catalyst, macOS — not watchOS, tvOS, or visionOS.
+
+`NSCameraUsageDescription` is required — DockKit operates inside the camera pipeline.
 
 `accessoryStateChanges` throws `DockKitError.notSupported` on macOS. Most app integration targets iOS/iPadOS.
 
@@ -170,11 +167,11 @@ func celebrate(_ accessory: DockAccessory) async throws {
 
 The animation runs asynchronously from the stand's current position. Build custom animations with direct motor control (Part 4).
 
-## Part 7 — Button events (iOS 17.4+)
+## Part 7 — Button events
 
 Camera and FaceTime get shutter, flip, and zoom out of the box; the same events are delivered to your app, plus custom button events (an ID and a pressed bool). Zoom carries a relative factor (2.0 = double the image / halve the field of view). Subscribe via `accessoryEvents` to implement custom behaviors — e.g. a gimbal button that starts/stops a panorama sweep.
 
-## Part 8 — iOS 18 additions
+## Part 8 — Tracking signals, gimbals, and battery
 
 #### Intelligent tracking signals
 
@@ -206,7 +203,7 @@ Subscribe to `batteryStates` (a dock may report multiple named batteries, each w
 
 #### New camera modes
 
-iOS 18 extends DockKit tracking in the system Camera app to photo, panorama, and cinematic modes.
+DockKit tracking in the system Camera app covers photo, panorama, and cinematic modes.
 
 ## Common Mistakes
 

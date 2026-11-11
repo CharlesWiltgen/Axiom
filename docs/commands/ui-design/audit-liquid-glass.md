@@ -19,7 +19,6 @@ Scan your SwiftUI codebase for Liquid Glass adoption opportunities, toolbar impr
 - Sheet and editor toolbars that place Save, Done, or Cancel by position instead of with `.confirmationAction` / `.cancellationAction`
 - Custom floating views that could benefit from `.glassEffect()`
 - Search outside the platform pattern: `.searchable()` not in NavigationSplitView, or a tab-based app without a `Tab(role: .search)` tab
-- `if #available(iOS 26, *)` fallbacks that leave iOS 18 users with an unstyled surface
 - Custom bars pinned over a list or scroll view with `.overlay`, a `ZStack`, or `.safeAreaInset`, where `safeAreaBar` also insets the content and extends the scroll edge effect
 
 ### Low Priority
@@ -45,7 +44,7 @@ Scan your SwiftUI codebase for Liquid Glass adoption opportunities, toolbar impr
 HIGH Priority:
   src/Views/OverlayView.swift:67
     Current: .background(.ultraThinMaterial) on a floating overlay
-    Recommendation: .glassEffect() for iOS 26+
+    Recommendation: .glassEffect()
 
 MEDIUM Priority:
   src/Views/EditItemSheet.swift:41
@@ -70,5 +69,4 @@ Summary:
 
 ## Requirements
 
-- iOS 26+ for Liquid Glass features
 - Xcode 26+ for latest SwiftUI APIs

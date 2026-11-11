@@ -91,7 +91,7 @@ Color.clear
 
 ## Documentation Scope
 
-This page documents the `transferable-ref` skill in the `axiom-swift` suite. Most of what it covers needs iOS 16; the `.copyable`, `.pasteDestination`, and `.cuttable` modifiers need iOS 27 on iPhone and iPad, and macOS 13 on the Mac.
+This page documents the `transferable-ref` skill in the `axiom-swift` suite. The `.copyable`, `.pasteDestination`, and `.cuttable` modifiers need iOS 27 on iPhone and iPad; the Mac already has them.
 
 - For photo picking and library access, see [photo-library-ref](/reference/photo-library-ref)
 - For gesture handling (taps, drag gesture state, composition), see [SwiftUI Gestures](/skills/ui-design/swiftui-gestures)

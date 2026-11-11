@@ -12,7 +12,7 @@ Privacy-forward patterns for picking photos and accessing the photo library. Cov
 Use this skill when you're:
 - Letting users select photos from their library
 - Choosing between `PHPickerViewController` and `PhotosPicker`
-- Handling limited photo library access (iOS 14+)
+- Handling limited photo library access
 - Saving photos or videos to the camera roll
 - Loading images from a `PhotosPickerItem` with `Transferable`
 - Observing photo library changes for a gallery UI
@@ -43,10 +43,10 @@ Questions you can ask your assistant that will draw from this skill:
 ## What This Skill Provides
 
 ### Photo Picker Patterns
-- SwiftUI `PhotosPicker` with single and multiple selection (iOS 16+)
-- Embedded inline `PhotosPicker` with continuous selection (iOS 17+)
+- SwiftUI `PhotosPicker` with single and multiple selection
+- Embedded inline `PhotosPicker` with continuous selection
 - UIKit `PHPickerViewController` with filters and a delegate
-- Embedded UIKit picker with live updates (iOS 17+)
+- Embedded UIKit picker with live updates
 - Filter combinations (`.any`, `.all`, `.not`)
 - Preserving HDR content with `preferredItemEncoding`
 - Stripping location and captions with `metadataOptions`, and seeding the picker's search field (iOS 27)

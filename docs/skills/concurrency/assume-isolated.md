@@ -7,7 +7,6 @@ description: Synchronous actor access for tests, legacy callbacks, and performan
 
 **Purpose**: Synchronously access actor-isolated state when you know you're on the correct isolation domain
 **Swift Version**: Swift 5.9+
-**iOS Version**: iOS 13+
 
 ## When to Use
 

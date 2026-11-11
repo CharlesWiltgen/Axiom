@@ -43,7 +43,7 @@ Questions developers ask that this reference answers:
 - **Shipping** – `PKShippingMethod`, `PKShippingType`, `PKShippingContactEditingMode`, `PKDateComponentsRange` (WWDC21) for delivery windows
 - **Coupon codes** (WWDC21) — `supportsCouponCode`, `couponCode`, `paymentCouponCodeInvalidError`, `paymentCouponCodeExpiredError`
 - **Errors** – `PKPaymentError` construction helpers on `PKPaymentRequest` for field-specific feedback
-- **SwiftUI buttons** (WWDC22, iOS 16+) — `PayWithApplePayButton`, `AddPassToWalletButton`, `AddOrderToWalletButton`, `VerifyIdentityWithWalletButton`; `PKPaymentButtonType` cases
+- **SwiftUI buttons** (WWDC22) — `PayWithApplePayButton`, `AddPassToWalletButton`, `AddOrderToWalletButton`, `VerifyIdentityWithWalletButton`; `PKPaymentButtonType` cases
 - **Payment token format** – JSON shape of `paymentData`, EC_v1 (AES-256-GCM) vs RSA_v1 (AES-128-GCM), 16-null-byte IV with no AAD, six-step verification and decryption sequence
 - **Decrypted payment-data shape** – `applicationPrimaryAccountNumber` (DPAN), `applicationExpirationDate`, `currencyCode`, `transactionAmount`, `paymentDataType`, multi-token `authenticationResponses`
 - **In-app sequence diagram** – the 17-step flow from button tap to result animation

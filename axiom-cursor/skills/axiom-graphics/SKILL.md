@@ -174,7 +174,7 @@ For 3D content in non-game SwiftUI apps, AR experiences, and spatial computing, 
 **display-performance**:
 - MTKView defaults to 60fps (must set preferredFramesPerSecond = 120)
 - CADisplayLink preferredFrameRateRange for explicit rate control
-- System caps: Low Power Mode, Limit Frame Rate, Thermal, Adaptive Power (iOS 26)
+- System caps: Low Power Mode, Limit Frame Rate, Thermal, Adaptive Power
 - 8.33ms frame budget for 120Hz
 - UIScreen.maximumFramesPerSecond lies; CADisplayLink tells truth
 

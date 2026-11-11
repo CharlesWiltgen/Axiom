@@ -5,9 +5,9 @@ description: Complete Contacts, ContactsUI, and ContactProvider API reference �
 
 # Contacts Reference
 
-Complete API reference for the Contacts framework (programmatic access to the system contact database), ContactsUI (system view controllers for picking and displaying contacts), and ContactProvider (exposing your app's contacts to the system, iOS 18+).
+Complete API reference for the Contacts framework (programmatic access to the system contact database), ContactsUI (system view controllers for picking and displaying contacts), and ContactProvider (exposing your app's contacts to the system).
 
-**Platform**: iOS 9.0+, iPadOS 9.0+, macOS 10.11+, Mac Catalyst 13.1+, watchOS 2.0+, visionOS 1.0+
+**Platform**: not tvOS
 
 ## When to Use This Reference
 
@@ -18,7 +18,7 @@ Use this reference when you need:
 - `CNSaveRequest` for adding/updating/deleting contacts and groups
 - `CNContactFormatter` and `CNContactVCardSerialization` APIs
 - `CNContactPickerViewController` and `CNContactViewController` initialization and delegate methods
-- `ContactAccessButton` (iOS 18+) and `contactAccessPicker` (iOS 18+) SwiftUI APIs
+- `ContactAccessButton` and `contactAccessPicker` SwiftUI APIs
 - The ContactProvider extension framework — `ContactProviderManager`, `ContactProviderExtension`, enumerators
 - Change history (`CNChangeHistoryFetchRequest`, visitor protocol, drop-everything semantics)
 - `CNError` codes for error handling
@@ -45,9 +45,9 @@ Use this reference when you need:
 - **CNContactFormatter** – styles (`.fullName`, `.phoneticFullName`, `.givenNameFamilyName`, etc.) and required-keys descriptor pattern
 - **CNContactVCardSerialization** – encoding/decoding vCard data
 - **ContactsUI controllers** – `CNContactPickerViewController` delegate, `CNContactViewController` modes (new/unknown/contact)
-- **Contact Access Button (iOS 18+)** – `ContactAccessButton(queryString:)` SwiftUI view, customization modifiers (`.contactAccessButtonCaption`, `.contactAccessButtonStyle`), security requirements for legibility and obstruction
-- **contactAccessPicker (iOS 18+)** – bulk contact selection under limited access
-- **ContactProvider framework (iOS 18+)** – architecture, `ContactProviderManager` for main-app enable/signal flow, `ContactProviderExtension` protocol, enumerator pattern, App Group requirement, ContactProvider errors
+- **Contact Access Button** – `ContactAccessButton(queryString:)` SwiftUI view, customization modifiers (`.contactAccessButtonCaption`, `.contactAccessButtonStyle`), security requirements for legibility and obstruction
+- **contactAccessPicker** – bulk contact selection under limited access
+- **ContactProvider framework** – architecture, `ContactProviderManager` for main-app enable/signal flow, `ContactProviderExtension` protocol, enumerator pattern, App Group requirement, ContactProvider errors
 - **Change history (TN3149)** – `CNChangeHistoryFetchRequest`, `CNChangeHistoryEventVisitor` protocol, the `DropEverything` → re-sync semantics, token persistence
 - **Error reference** – `CNError` codes (`communicationError`, `dataAccessError`, `authorizationDenied`, `recordDoesNotExist`, `vCardMalformed`, etc.)
 - **Platform availability matrix** – which APIs are available on iOS, macOS, watchOS, visionOS, and at which OS versions

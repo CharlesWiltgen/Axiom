@@ -114,7 +114,7 @@ The fourth parameter — `HKQueryAnchor?` — is the new anchor to persist.
 
 **Important:** `resultsHandler` fires exactly once with the initial batch. To get continuous updates without running a new query on every change, set `updateHandler` after creation — it fires for each subsequent change and delivers the same tuple.
 
-### Modern descriptor form (iOS 15.4+, watchOS 8.5+)
+### Modern descriptor form
 
 ```swift
 struct HKAnchoredObjectQueryDescriptor<Sample> where Sample : HKSample

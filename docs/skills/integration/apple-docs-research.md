@@ -26,7 +26,7 @@ Questions you can ask your assistant that will draw from this skill:
 - "Is `glassEffect` available on visionOS, and what's its exact signature?"
 - "What does Apple's documentation say about `CLMonitor` conditions?"
 - "Get me the transcript and code from WWDC 2025 session 278."
-- "How did the widget APIs change between iOS 17 and iOS 26?"
+- "How did the widget APIs change between iOS 26 and iOS 27?"
 
 ## What This Skill Provides
 

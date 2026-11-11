@@ -132,7 +132,7 @@ Run all 11 existing detection patterns. For every grep match, use Read to verify
 
 ### 10. Old ObservableObject Pattern (LOW)
 
-**Pattern**: ObservableObject + @Published instead of @Observable (iOS 17+)
+**Pattern**: ObservableObject + @Published instead of @Observable
 **Search**: `ObservableObject`, `@Published`
 **Issue**: More allocations, less efficient updates (whole-object invalidation vs property-level)
 **Fix**: Migrate to `@Observable` macro

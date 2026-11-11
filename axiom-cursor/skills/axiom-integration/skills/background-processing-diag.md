@@ -503,4 +503,4 @@ Missing step 3 with step 1 present = the system never granted the request; go to
 
 ---
 
-**Platforms**: iOS 13+
+**Platforms**: not macOS or watchOS

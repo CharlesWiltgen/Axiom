@@ -34,7 +34,7 @@ license: MIT
 | Button Shapes, Large Content Viewer, Full Keyboard Access, Switch Control | See `skills/accessibility-diag.md` |
 | VoiceOver order broken after resize / column collapse; table & grid semantics | See `skills/accessibility-diag.md` |
 | Reduce Motion support | See `skills/accessibility-diag.md` |
-| Assistive Access (cognitive, iOS 17+) | See `skills/accessibility-diag.md` |
+| Assistive Access (cognitive) | See `skills/accessibility-diag.md` |
 | Accessibility Inspector workflows | See `skills/accessibility-diag.md` |
 | UX dead ends, dismiss traps | See `skills/ux-flow-audit.md` |
 | Buried CTAs, missing empty states | See `skills/ux-flow-audit.md` |
@@ -77,7 +77,7 @@ digraph accessibility {
 ```
 
 1. ANY VoiceOver, Dynamic Type (including tvOS Large Text), contrast, touch target, or WCAG issue → `skills/accessibility-diag.md`
-2. Assistive Access (cognitive disabilities, iOS 17+) → `skills/accessibility-diag.md`
+2. Assistive Access (cognitive disabilities) → `skills/accessibility-diag.md`
 3. Accessibility Nutrition Labels, or an App Review note about accessibility → `skills/accessibility-diag.md`
 4. Reading app: VoiceOver stops at paragraphs/pages, Speak Screen halts → `skills/accessibility-diag.md`
 5. UX dead ends, dismiss traps, buried CTAs, missing states → `skills/ux-flow-audit.md`

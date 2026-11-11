@@ -24,17 +24,16 @@ Symptoms that indicate camera-specific issues:
 | Preview shows black screen | Session not started, permission denied, no camera input |
 | UI freezes when opening camera | `startRunning()` called on main thread |
 | Camera freezes on phone call | No interruption handling |
-| Preview rotated 90° wrong | Not using RotationCoordinator (iOS 17+) |
+| Preview rotated 90° wrong | Not using RotationCoordinator |
 | Captured photo rotated wrong | Rotation angle not applied to output connection |
 | Front camera photo not mirrored | This is correct! (preview mirrors, photo does not) |
 | "Camera in use by another app" | Another app has exclusive access |
 | Camera worked, then went black mid-session and never recovered | Runtime error posted to a notification nobody observed — see Step 5 |
 | Capture takes 2+ seconds | `photoQualityPrioritization` set to `.quality` |
-| Preview takes ~1s+ to appear at launch | All outputs initialize before first frame — no deferred start (iOS 26+) |
+| Preview takes ~1s+ to appear at launch | All outputs initialize before first frame — no deferred start |
 | ProRes / high-bitrate recording drops frames | Non-deterministic file I/O or system pressure |
 | Session won't start, runtime error on start | `hardwareCost > 1.0` — configuration exceeds hardware budget |
 | Session won't start on iPad | Split View - camera unavailable |
-| Crash on older iOS | Using iOS 17+ APIs without availability check |
 
 ## Mandatory First Steps
 
@@ -150,7 +149,7 @@ c.addObserver(forName: AVCaptureSession.wasInterruptedNotification,
 
 `didStopRunning` also fires for ordinary system causes — device sleep, screen lock — so a stop on its own is not a bug. It is a bug when it arrives with no interruption and no explanation.
 
-All four are iOS 4.0+ and **unavailable on watchOS**. `camera-auditor` checks for the runtime-error observer specifically; a FRAGILE score citing "dead-session silence" points here.
+All four are **unavailable on watchOS**. `camera-auditor` checks for the runtime-error observer specifically; a FRAGILE score citing "dead-session silence" points here.
 
 ## Decision Tree
 
@@ -184,17 +183,14 @@ Camera not working as expected?
 │  └─ Slight delay → See Pattern 12 (deferred processing)
 │
 ├─ Launch too slow (preview late)?
-│  └─ See Pattern 16 (deferred start, iOS 26+)
+│  └─ See Pattern 15 (deferred start)
 │
 ├─ Recording drops frames / session unsustainable?
-│  └─ See Pattern 17 (hardware cost, system pressure, Pro Video Storage)
+│  └─ See Pattern 16 (hardware cost, system pressure, Pro Video Storage)
 │
-├─ Permission issues?
-│  ├─ Status: notDetermined → See Pattern 13 (request permission)
-│  └─ Status: denied → See Pattern 14 (settings prompt)
-│
-└─ Crash on some devices?
-   └─ See Pattern 15 (API availability)
+└─ Permission issues?
+   ├─ Status: notDetermined → See Pattern 13 (request permission)
+   └─ Status: denied → See Pattern 14 (settings prompt)
 ```
 
 ## Diagnostic Patterns
@@ -418,7 +414,7 @@ case .videoDeviceNotAvailableDueToSystemPressure:
 
 **Symptom**: Preview is rotated 90° from expected
 
-**Root cause**: Not using RotationCoordinator (iOS 17+) or not observing updates
+**Root cause**: Not using RotationCoordinator or not observing updates
 
 **Diagnostic**:
 ```swift
@@ -521,7 +517,7 @@ settings.photoQualityPrioritization = .balanced
 
 **Symptom**: Want maximum responsiveness (zero-shutter-lag)
 
-**Solution**: Enable deferred processing (iOS 17+)
+**Solution**: Enable deferred processing
 ```swift
 // Setting this while unsupported throws NSInvalidArgumentException — check support first
 if photoOutput.isAutoDeferredPhotoDeliverySupported {
@@ -576,28 +572,7 @@ func showSettingsPrompt() {
 
 **Time to fix**: 15 min
 
-### Pattern 15: API Availability Crash
-
-**Symptom**: Crash on iOS 16 or earlier
-
-**Root cause**: Using iOS 17+ APIs without availability check
-
-**Fix**:
-```swift
-if #available(iOS 17.0, *) {
-    // Use RotationCoordinator
-    let coordinator = AVCaptureDevice.RotationCoordinator(device: camera, previewLayer: preview)
-} else {
-    // Fallback to deprecated videoOrientation
-    if let connection = previewLayer.connection {
-        connection.videoOrientation = .portrait
-    }
-}
-```
-
-**Time to fix**: 20 min
-
-### Pattern 16: Slow Camera Launch (Preview Appears Late)
+### Pattern 15: Slow Camera Launch (Preview Appears Late)
 
 **Symptom**: Noticeable blank preview after app launch; users miss the moment
 
@@ -616,18 +591,18 @@ print("Launch to preview: \(CACurrentMediaTime() - t0)s")
 // ~1s without deferred start is typical; deferred start roughly halves it (WWDC 2026-303)
 ```
 
-**Fix** (iOS 26+): adopt deferred start — set `isDeferredStartEnabled = true` on every output not needed for preview, leave it `false` on the preview output, commit once, and pair with responsive capture so taps buffer while the photo output finishes initializing. Full pattern: camera-capture skill Pattern 8.
+**Fix**: adopt deferred start — set `isDeferredStartEnabled = true` on every output not needed for preview, leave it `false` on the preview output, commit once, and pair with responsive capture so taps buffer while the photo output finishes initializing. Full pattern: camera-capture skill Pattern 8.
 
 **Time to fix**: 1 hour
 
-### Pattern 17: Recording Drops Frames / Unsustainable Session
+### Pattern 16: Recording Drops Frames / Unsustainable Session
 
 **Symptom**: High-data-rate recording (ProRes) stutters or drops frames; session stops after prolonged use
 
 **Diagnostic** (check in this order):
 ```swift
 // 1. Configuration over hardware budget? (> 1.0 won't even start — runtime error)
-print("hardwareCost: \(session.hardwareCost)")          // iOS 16+
+print("hardwareCost: \(session.hardwareCost)")
 // Multi-cam: also systemPressureCost (> 1.0 = will run, but not sustainably)
 
 // 2. System pressure rising during use?
@@ -642,7 +617,7 @@ print("pressure: \(device.systemPressureState.level), factors: \(device.systemPr
 
 **Time to fix**: 30-60 min
 
-### Pattern 18: Controller Deallocated (Black Preview, No Error)
+### Pattern 17: Controller Deallocated (Black Preview, No Error)
 
 **Symptom**: Preview is black. No error, no exception, no log line. `start()` ran and appeared to succeed.
 

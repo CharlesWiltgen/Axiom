@@ -1,11 +1,11 @@
 ---
 name: networking
-description: Network.framework patterns for UDP/TCP with NWConnection (iOS 12–18) and NetworkConnection (iOS 26+) with structured concurrency; gRPC Swift v2 for typed RPC/streaming
+description: Network.framework patterns for UDP/TCP with NWConnection and NetworkConnection with structured concurrency; gRPC Swift v2 for typed RPC/streaming
 ---
 
 # Networking
 
-Network.framework patterns for UDP and TCP connections, from `NWConnection` (iOS 12–18) to `NetworkConnection` (iOS 26+) with structured concurrency. The suite also diagnoses connection failures and covers gRPC Swift for typed RPC.
+Network.framework patterns for UDP and TCP connections, from `NWConnection` to `NetworkConnection` with structured concurrency. The suite also diagnoses connection failures and covers gRPC Swift for typed RPC.
 
 ## When to Use
 
@@ -14,7 +14,7 @@ Use this skill when you're:
 - Migrating from deprecated APIs (`SCNetworkReachability`, `CFSocket`, `NSStream`)
 - Adding TLS to a connection
 - Discovering services or accepting incoming connections
-- Adopting async/await networking (iOS 26+)
+- Adopting async/await networking
 - Choosing between URLSession, Network.framework, and gRPC Swift v2 for a service you control
 - Debugging connection timeouts, TLS failures, or App Transport Security rejections
 
@@ -44,13 +44,13 @@ Questions you can ask your assistant that will draw from this skill:
 - Ignoring the waiting state, and dropping connections during Wi-Fi-to-cellular transitions
 - Missing `[weak self]` in `NWConnection` completion handlers
 
-### NWConnection (iOS 12–18)
+### NWConnection
 - TCP and UDP connections
 - TLS with `stateUpdateHandler`
 - UDP batch sending (about 30% less CPU)
 - Network transition handling
 
-### NetworkConnection (iOS 26+)
+### NetworkConnection
 - Async/await sends and receives
 - Declarative protocol stacks (TLS, QUIC, UDP)
 - UDP datagrams with batching
@@ -65,7 +65,7 @@ Questions you can ask your assistant that will draw from this skill:
 ### Listening & Discovery
 - `NWListener` for incoming connections
 - `NWBrowser` for Bonjour service discovery
-- `NetworkListener`, `NetworkBrowser`, and Wi-Fi Aware (iOS 26+)
+- `NetworkListener`, `NetworkBrowser`, and Wi-Fi Aware
 
 ### Diagnostics and Migration
 - DNS failures, TLS certificate errors, message framing, and IPv6-only cellular networks
@@ -74,10 +74,10 @@ Questions you can ask your assistant that will draw from this skill:
 
 ## Key Pattern
 
-### Modern TLS Connection (iOS 26+)
+### Modern TLS Connection
 
 ```swift
-// iOS 26+: declarative protocol stack with async/await
+// Declarative protocol stack with async/await
 let connection = NetworkConnection(
     to: .hostPort(host: "example.com", port: 443)
 ) {
@@ -89,10 +89,10 @@ try await connection.send(Data("Hello".utf8))
 let reply = try await connection.receive(exactly: 98).content
 ```
 
-### Legacy TLS Connection (iOS 12–18)
+### Legacy TLS Connection
 
 ```swift
-// iOS 12–18: completion handlers with NWConnection
+// Completion handlers with NWConnection
 let connection = NWConnection(
     host: "example.com",
     port: 443,
@@ -119,12 +119,12 @@ This page documents the `axiom-networking` skill, the router for the networking 
 
 ## Related
 
-- [networking-legacy](/skills/integration/networking-legacy) – `NWConnection`, `NWListener`, and `NWBrowser` patterns for apps that support iOS 12–18
+- [networking-legacy](/skills/integration/networking-legacy) – `NWConnection`, `NWListener`, and `NWBrowser` patterns for existing completion-handler code
 - [networking-migration](/reference/networking-migration) – Step-by-step migration from sockets and `NWConnection`
 - [networking-diag](/diagnostic/networking-diag) – Diagnosing and debugging connection failures
 - [network-framework-ref](/reference/network-framework-ref) – Complete Network.framework API reference
 - [networking-auditor](/agents/networking-auditor) – Agent that scans your code for deprecated APIs and anti-patterns
-- [swift-concurrency](/skills/concurrency/swift-concurrency) – Async/await patterns for iOS 26+
+- [swift-concurrency](/skills/concurrency/swift-concurrency) – Async/await patterns
 
 ## Resources
 

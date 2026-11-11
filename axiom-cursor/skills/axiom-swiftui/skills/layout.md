@@ -3,7 +3,7 @@
 
 ## Overview
 
-Discipline-enforcing skill for building layouts that respond to available space rather than device assumptions. Covers tool selection, size class limitations, iOS 26 free-form windows, and common anti-patterns.
+Discipline-enforcing skill for building layouts that respond to available space rather than device assumptions. Covers tool selection, size class limitations, iPad free-form windows, and common anti-patterns.
 
 **Core principle:** Your layout should work correctly if Apple ships a new device tomorrow, or if iPadOS adds a new multitasking mode next year. Respond to your container, not your assumptions about the device.
 
@@ -30,7 +30,7 @@ Discipline-enforcing skill for building layouts that respond to available space 
 │   │   → AnyLayout + condition
 │   │
 │   ├─ "Read size for calculations"
-│   │   → onGeometryChange (iOS 16+)
+│   │   → onGeometryChange
 │   │
 │   └─ "Custom layout algorithm"
 │       → Layout protocol
@@ -199,7 +199,7 @@ struct WindowShapeReader: View {
 
 ## Pattern 4: GeometryReader (When Necessary)
 
-**Use when:** You need geometry AND are on iOS 15 or earlier, OR need geometry during layout phase (not just as side effect).
+**Use when:** You need geometry during the layout phase (not just as a side effect).
 
 ```swift
 // ✅ CORRECT: Constrained GeometryReader
@@ -301,16 +301,14 @@ Opening the device moves the app to the inner display mid-session: horizontal be
 
 ---
 
-## iOS 26 Free-Form Windows
+## iPad Free-Form Windows
 
-### What Changed
+### What Applies
 
-| Before iOS 26 | iOS 26+ |
-|---------------|---------|
-| Fixed Split View sizes | Free-form drag-to-resize |
-| `UIRequiresFullScreen` allowed | **Deprecated** |
-| No menu bar on iPad | Menu bar via `.commands` |
-| Manual column visibility | `NavigationSplitView` auto-adapts |
+- Windows resize freely by dragging; there are no fixed Split View sizes
+- `UIRequiresFullScreen` is **deprecated**
+- iPad has a menu bar, populated via `.commands`
+- `NavigationSplitView` adapts its column visibility automatically
 
 ### Apple's Guideline
 
@@ -496,7 +494,7 @@ Regular width doesn't guarantee a visible sidebar. Measured: a tab bar at 402 po
 
 **Temptation:** Wrap everything in GeometryReader.
 
-**Response:** "GeometryReader has known layout side effects — it expands greedily. `onGeometryChange` reads the same data without affecting layout. It's backported to iOS 16."
+**Response:** "GeometryReader has known layout side effects — it expands greedily. `onGeometryChange` reads the same data without affecting layout."
 
 ### "Size classes worked before"
 

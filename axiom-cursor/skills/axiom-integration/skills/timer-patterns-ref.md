@@ -302,7 +302,7 @@ class TimerViewModel: ObservableObject {
 
 ## Part 4: AsyncTimerSequence (Swift Concurrency)
 
-`AsyncTimerSequence` is **not in the SDK or the standard library** — it ships in the [swift-async-algorithms](https://github.com/apple/swift-async-algorithms) package. Add that package and `import AsyncAlgorithms`; there is no `Clock.timer(interval:)` method on `ContinuousClock`/`SuspendingClock`. Requires iOS 16 / macOS 13 / watchOS 9 / tvOS 16. Pick the clock with the `clock:` argument.
+`AsyncTimerSequence` is **not in the SDK or the standard library** — it ships in the [swift-async-algorithms](https://github.com/apple/swift-async-algorithms) package. Add that package and `import AsyncAlgorithms`; there is no `Clock.timer(interval:)` method on `ContinuousClock`/`SuspendingClock`. Pick the clock with the `clock:` argument.
 
 ### ContinuousClock
 

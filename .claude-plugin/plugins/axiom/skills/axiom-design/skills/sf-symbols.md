@@ -13,7 +13,7 @@ Use when:
 - Handling accessibility with symbol animations (Reduce Motion)
 
 #### Related Skills
-- Use `axiom-design (skills/sf-symbols-ref.md)` for complete API reference with all modifiers, UIKit equivalents, and platform availability matrix
+- Use `axiom-design (skills/sf-symbols-ref.md)` for complete API reference with all modifiers, UIKit equivalents, and effect categories
 - Use `axiom-swiftui` (animation reference) for general SwiftUI animation (not symbol-specific)
 - Use `axiom-design (skills/hig-ref.md)` for broader icon design guidelines
 
@@ -26,7 +26,7 @@ Use when:
 > The skill covers effect selection: Bounce for tap feedback, Breathe/Pulse for in-progress, Replace with content transition for completion
 
 #### 3. "I'm trying to use the new Draw animations from SF Symbols 7 but the effect isn't playing."
-> The skill covers Draw On/Off implementation, playback modes, iOS 26 requirements, and common troubleshooting
+> The skill covers Draw On/Off implementation, playback modes, and common troubleshooting
 
 #### 4. "How do I create a custom symbol that supports all rendering modes and the new Draw animation?"
 > The skill covers custom symbol authoring workflow, template layers, Draw annotation with guide points
@@ -137,14 +137,14 @@ Symbol effects bring SF Symbols to life with motion. Every effect falls into one
 
 ```
 User tapped something               → Bounce (discrete)
-Something changed, draw attention    → Wiggle (discrete, iOS 18+)
+Something changed, draw attention    → Wiggle (discrete)
 Ongoing process/loading              → Pulse, Breathe, or Variable Color (indefinite)
-Rotation indicates progress          → Rotate (indefinite, iOS 18+)
+Rotation indicates progress          → Rotate (indefinite)
 Show/hide symbol                     → Appear/Disappear (transition)
 Swap between two symbols             → Replace (content transition)
-Symbol enters with hand-drawn style  → Draw On (iOS 26+)
-Symbol exits with hand-drawn style   → Draw Off (iOS 26+)
-Progress indicator along path        → Variable Draw (iOS 26+)
+Symbol enters with hand-drawn style  → Draw On
+Symbol exits with hand-drawn style   → Draw Off
+Progress indicator along path        → Variable Draw
 Scale up/down for emphasis           → Scale (indefinite)
 ```
 
@@ -167,7 +167,7 @@ The animation triggers each time `downloadCount` changes.
 
 **Directional options**: `.bounce.up`, `.bounce.down`
 
-#### Wiggle (iOS 18+)
+#### Wiggle
 
 A horizontal shake that draws attention to the symbol.
 
@@ -180,7 +180,7 @@ Image(systemName: "bell.fill")
 
 `.forward` and `.backward` respect reading direction — use these for RTL support.
 
-#### Rotate (as Discrete, iOS 18+)
+#### Rotate (as Discrete)
 
 A single rotation when triggered by value change.
 
@@ -230,7 +230,7 @@ Image(systemName: "mic.fill")
     .symbolEffect(.scale.up, isActive: isRecording)
 ```
 
-#### Breathe (iOS 18+)
+#### Breathe
 
 A smooth, rhythmic scale animation — like the symbol is breathing.
 
@@ -241,7 +241,7 @@ Image(systemName: "heart.fill")
 
 **Variants**: `.breathe.plain` (scale only), `.breathe.pulse` (scale + opacity)
 
-#### Rotate (as Indefinite, iOS 18+)
+#### Rotate (as Indefinite)
 
 Continuous rotation for processing indicators.
 
@@ -308,7 +308,7 @@ Button {
 
 #### Magic Replace
 
-When two symbols share a common structure (like `star` and `star.fill`, or `pause.fill` and `play.fill`), Replace automatically performs a **Magic Replace** — morphing shared elements while transitioning differing parts. Magic Replace is the default behavior for `.replace` in iOS 18+. For explicit control:
+When two symbols share a common structure (like `star` and `star.fill`, or `pause.fill` and `play.fill`), Replace automatically performs a **Magic Replace** — morphing shared elements while transitioning differing parts. Magic Replace is the default behavior for `.replace`. For explicit control:
 
 ```swift
 // Explicit Magic Replace with fallback
@@ -317,7 +317,7 @@ When two symbols share a common structure (like `star` and `star.fill`, or `paus
 
 ---
 
-## Part 3: SF Symbols 7 — Draw Animations (iOS 26+)
+## Part 3: SF Symbols 7 — Draw Animations
 
 Draw animations simulate the natural flow of drawing a symbol with a pen. This is the signature new feature in SF Symbols 7.
 
@@ -377,14 +377,14 @@ Variable Draw uses `SymbolVariableValueMode.draw` to partially draw a symbol's s
 
 ```swift
 Image(systemName: "thermometer.high", variableValue: temperature)
-    .symbolVariableValueMode(.draw) // iOS 26+
+    .symbolVariableValueMode(.draw)
 ```
 
 Compare with traditional Variable Color (which sets opacity per layer):
 
 ```swift
 Image(systemName: "wifi", variableValue: signalStrength)
-    .symbolVariableValueMode(.color) // iOS 17+ (default behavior)
+    .symbolVariableValueMode(.color) // default behavior
 ```
 
 **Constraint**: A symbol can support both Variable Color and Variable Draw, but only one mode can be active at render time. Setting an unsupported mode has no visible effect.
@@ -395,7 +395,7 @@ SF Symbols 7 introduces `SymbolColorRenderingMode` for gradient fills generated 
 
 ```swift
 Image(systemName: "star.fill")
-    .symbolColorRenderingMode(.gradient) // iOS 26+
+    .symbolColorRenderingMode(.gradient)
     .foregroundStyle(.red)
 ```
 
@@ -455,29 +455,6 @@ To enable Draw animations on custom symbols, annotate paths in the SF Symbols ap
 | Continuous Rotate for non-mechanical symbols | Looks unnatural for organic shapes | Use Breathe for organic symbols |
 | Draw On for transient state changes | Too dramatic for frequent toggles | Use Replace or Scale |
 
-### Missing iOS Version Checks
-
-```swift
-// ❌ Crashes on iOS 17
-Image(systemName: "bell")
-    .symbolEffect(.wiggle, value: count) // Wiggle requires iOS 18+
-
-// ✅ Safe version check
-Image(systemName: "bell")
-    .modifier(BellEffectModifier(count: count))
-
-struct BellEffectModifier: ViewModifier {
-    let count: Int
-    func body(content: Content) -> some View {
-        if #available(iOS 18, *) {
-            content.symbolEffect(.wiggle, value: count)
-        } else {
-            content.symbolEffect(.bounce, value: count)
-        }
-    }
-}
-```
-
 ### Ignoring Reduce Motion
 
 Symbol effects **automatically** respect the Reduce Motion accessibility setting — most effects are suppressed or simplified. However, if you're using effects to convey essential information (not just decoration), provide an alternative:
@@ -520,11 +497,10 @@ Image(systemName: isFavorite ? "star.fill" : "star")
 
 **Symptom**: `.symbolEffect()` modifier applied but no animation visible.
 
-1. **Check iOS version** — Bounce/Pulse/Scale require iOS 17+, Wiggle/Rotate/Breathe require iOS 18+, Draw requires iOS 26+
-2. **Check Reduce Motion** — Settings > Accessibility > Motion > Reduce Motion. If on, most effects are suppressed
-3. **Check trigger type** — Discrete effects need `value:` that changes. Indefinite effects need `isActive: true`. Transition effects need the view to actually enter/leave the hierarchy
-4. **Check symbol compatibility** — Not all symbols support all effects. Open the SF Symbols app, select the symbol, and check the Animation inspector
-5. **Check for conflicting effects** — Multiple `.symbolEffect()` modifiers on the same view can conflict. Use a single effect or combine with options
+1. **Check Reduce Motion** — Settings > Accessibility > Motion > Reduce Motion. If on, most effects are suppressed
+2. **Check trigger type** — Discrete effects need `value:` that changes. Indefinite effects need `isActive: true`. Transition effects need the view to actually enter/leave the hierarchy
+3. **Check symbol compatibility** — Not all symbols support all effects. Open the SF Symbols app, select the symbol, and check the Animation inspector
+4. **Check for conflicting effects** — Multiple `.symbolEffect()` modifiers on the same view can conflict. Use a single effect or combine with options
 
 ### Wrong Colors in Rendering Mode
 
@@ -591,7 +567,3 @@ Image(systemName: isFavorite ? "star.fill" : "star")
 **Docs**: /symbols, /symbols/symboleffect, /symbols/symbolrenderingmode, /swiftui/image/symboleffect(_:options:value:), /swiftui/image/symbolrenderingmode(_:)
 
 **Skills**: axiom-design (skills/sf-symbols-ref.md), axiom-design (skills/hig-ref.md), axiom-swiftui
-
----
-
-**Version** iOS 17+ (effects), iOS 18+ (Wiggle/Rotate/Breathe), iOS 26+ (Draw On/Off, Variable Draw, Gradients)

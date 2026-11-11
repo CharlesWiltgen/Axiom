@@ -2,7 +2,6 @@
 # iOS File Protection Reference
 
 **Purpose**: Comprehensive reference for file encryption and data protection APIs
-**Availability**: iOS 4.0+ (all protection levels), latest enhancements in iOS 26
 **Context**: Built on iOS Data Protection architecture using hardware encryption
 
 ## When to Use This Skill

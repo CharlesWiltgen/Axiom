@@ -79,7 +79,7 @@ When user asks to "audit", "review", "scan", or "check" code, launch the appropr
 - **icloud-auditor** — iCloud sync issues
 - **liquid-glass-auditor** — Liquid Glass review
 - **memory-auditor** — memory leak prevention
-- **modernization-helper** — the user wants to modernize iOS code to iOS 17/18 patterns
+- **modernization-helper** — the user wants to modernize iOS code
 - **networking-auditor** — networking review
 - **performance-profiler** — the user wants automated performance profiling
 - **resize-auditor** — window resizing support

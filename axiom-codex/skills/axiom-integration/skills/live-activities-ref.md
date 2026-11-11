@@ -9,9 +9,9 @@ Comprehensive API reference for ActivityKit Live Activities, Dynamic Island, pus
 - **ContentState** — `Codable & Hashable` struct of dynamic data; the part that changes. Must keep total payload under 4KB.
 - **ActivityContent** — Wrapper around a `ContentState` value plus `staleDate` and `relevanceScore`.
 - **Activity** — Runtime handle returned by `Activity.request`.
-- **ActivityState** — `.pending` (iOS 26+), `.active`, `.stale` (iOS 16.2+), `.ended`, `.dismissed`.
+- **ActivityState** — `.pending`, `.active`, `.stale`, `.ended`, `.dismissed`.
 - **Dynamic Island** — iPhone 14 Pro+ presentation with compact, minimal, and expanded layouts.
-- **Push type** — `nil` (local), `.token` (per-activity push), `.channel(String)` (broadcast, iOS 18+).
+- **Push type** — `nil` (local), `.token` (per-activity push), `.channel(String)` (broadcast).
 - **Channel** — APNs broadcast target; one push reaches all subscribed activities.
 
 ---
@@ -105,7 +105,7 @@ for await token in activity.pushTokenUpdates {
     await send(token.map { String(format: "%02x", $0) }.joined())
 }
 
-// Push-to-start token (static, iOS 17.2+)
+// Push-to-start token (static)
 for await token in Activity<PizzaDeliveryAttributes>.pushToStartTokenUpdates {
     await sendStartToken(token.map { String(format: "%02x", $0) }.joined())
 }
@@ -197,11 +197,11 @@ Per-activity and broadcast updates use the same payload shape. Required APNs hea
 }
 ```
 
-`event` is `"update"`, `"end"`, or `"start"` (push-to-start). A push-to-start payload must set `event: "start"` and include `alert`, `attributes-type`, and `attributes`. Optionally (iOS 18+), add `input-push-token: 1` to receive a fresh per-activity push token back, or `input-push-channel: <channelID>` so the started activity receives its updates on a broadcast channel.
+`event` is `"update"`, `"end"`, or `"start"` (push-to-start). A push-to-start payload must set `event: "start"` and include `alert`, `attributes-type`, and `attributes`. Optionally, add `input-push-token: 1` to receive a fresh per-activity push token back, or `input-push-channel: <channelID>` so the started activity receives its updates on a broadcast channel.
 
 ---
 
-# Part 7: Broadcast push channels (iOS 18+)
+# Part 7: Broadcast push channels
 
 Reach a large audience watching one event with a single push.
 
@@ -217,7 +217,7 @@ Channel lifecycle is independent of activities — a channel ID stays valid with
 
 ---
 
-# Part 8: Frequent updates (iOS 16.2+)
+# Part 8: Frequent updates
 
 - Info.plist: `NSSupportsLiveActivitiesFrequentUpdates` = `YES`
 - Runtime gate: `ActivityAuthorizationInfo().frequentPushesEnabled` (user-toggleable)
@@ -233,15 +233,15 @@ Channel lifecycle is independent of activities — a channel ID stays valid with
 
 ## CarPlay and Mac menu bar (automatic)
 
-CarPlay (iOS 26+) and the macOS Tahoe 26+ menu bar surface a paired iPhone's Live Activity automatically — no modifier or code.
+CarPlay and the macOS Tahoe 26+ menu bar surface a paired iPhone's Live Activity automatically — no modifier or code.
 
 ## Mac apps (native)
 
-Tech talk 111467: Mac apps can start their own Live Activities. The Xcode 27.3 SDK ships ActivityKit and WidgetKit's Live Activity API for `macOS 27.3, macCatalyst 27.3` (gate with `@available(iOS 16.2, macOS 27.3, macCatalyst 27.3, *)`); the deprecated `contentState:` API stays unavailable on the Mac. With the 27.2 SDK, exclude the code from Mac builds with `#if os(iOS) && !targetEnvironment(macCatalyst)`. They appear in the Dynamic Island on a Mac with Dynamic Island and in the menu bar elsewhere. The `ActivityConfiguration` content closure becomes the expanded menu-bar view, and the `dynamicIsland` closures are unchanged. Universal apps need no changes. Updates (`update(_:alertConfiguration:)`), App Intent buttons, and `end(_:dismissalPolicy:)` work as on iOS. On the macOS 27.3 beta a **sandboxed** app can't start one (`areActivitiesEnabled` is `false`, `request` throws); see the discipline skill for the development-only workaround. Discipline: `skills/live-activities.md` (Native Mac Live Activities).
+Tech talk 111467: Mac apps can start their own Live Activities. The Xcode 27.3 SDK ships ActivityKit and WidgetKit's Live Activity API for `macOS 27.3, macCatalyst 27.3` (gate with `@available(macOS 27.3, macCatalyst 27.3, *)`); the deprecated `contentState:` API stays unavailable on the Mac. With the 27.2 SDK, exclude the code from Mac builds with `#if os(iOS) && !targetEnvironment(macCatalyst)`. They appear in the Dynamic Island on a Mac with Dynamic Island and in the menu bar elsewhere. The `ActivityConfiguration` content closure becomes the expanded menu-bar view, and the `dynamicIsland` closures are unchanged. Universal apps need no changes. Updates (`update(_:alertConfiguration:)`), App Intent buttons, and `end(_:dismissalPolicy:)` work as on iOS. On the macOS 27.3 beta a **sandboxed** app can't start one (`areActivitiesEnabled` is `false`, `request` throws); see the discipline skill for the development-only workaround. Discipline: `skills/live-activities.md` (Native Mac Live Activities).
 
 ---
 
-# Part 10: AlarmKit (iOS 26+)
+# Part 10: AlarmKit
 
 AlarmKit renders alarms/timers *as* Live Activities. `AlarmPresentation` customizes the alert/countdown/paused appearances; `AlarmManager` schedules alarms with `LiveActivityIntent` parameters for stop/secondary actions; `AlarmPresentationState` feeds countdown progress back to the view. See `skills/alarmkit-ref.md`.
 

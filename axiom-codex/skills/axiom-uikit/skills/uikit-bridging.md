@@ -11,9 +11,9 @@ digraph bridge {
 
     start -> "UIViewRepresentable" [label="UIView subclass → SwiftUI"];
     start -> "UIViewControllerRepresentable" [label="UIViewController → SwiftUI"];
-    start -> "UIGestureRecognizerRepresentable" [label="UIGestureRecognizer → SwiftUI\n(iOS 18+)"];
+    start -> "UIGestureRecognizerRepresentable" [label="UIGestureRecognizer → SwiftUI"];
     start -> "UIHostingController" [label="SwiftUI view → UIKit"];
-    start -> "UIHostingConfiguration" [label="SwiftUI in UIKit cell\n(iOS 16+)"];
+    start -> "UIHostingConfiguration" [label="SwiftUI in UIKit cell"];
 
     "UIViewRepresentable" [shape=box];
     "UIViewControllerRepresentable" [shape=box];
@@ -26,7 +26,7 @@ digraph bridge {
 **Quick rules:**
 - Wrapping a `UIView` → `UIViewRepresentable` (Part 1)
 - Wrapping a `UIViewController` → `UIViewControllerRepresentable` (Part 2)
-- Wrapping a `UIGestureRecognizer` subclass → `UIGestureRecognizerRepresentable` (Part 2b, iOS 18+)
+- Wrapping a `UIGestureRecognizer` subclass → `UIGestureRecognizerRepresentable` (Part 2b)
 - Embedding SwiftUI in UIKit navigation → `UIHostingController` (Part 3)
 - SwiftUI in UICollectionView/UITableView cells → `UIHostingConfiguration` (Part 3)
 - Sharing state between UIKit and SwiftUI → `@Observable` shared model (Part 4)
@@ -197,7 +197,7 @@ struct WrappedLabel: UIViewRepresentable {
 }
 ```
 
-## Scroll-Tracking Navigation Bars (iOS 15+)
+## Scroll-Tracking Navigation Bars
 
 When wrapping a UIScrollView subclass, tell the navigation bar which scroll view to track for large title collapse:
 
@@ -210,7 +210,7 @@ func makeUIView(context: Context) -> UITableView {
 func updateUIView(_ table: UITableView, context: Context) {
     // Tell the nearest content view controller to track this scroll view
     // for inline/large title transitions. setContentScrollView is declared on
-    // UIViewController (iOS 15+) — call it on the visible content controller,
+    // UIViewController — call it on the visible content controller,
     // NOT on the navigation bar.
     if let navController = sequence(first: table as UIResponder, next: \.next)
         .compactMap({ $0 as? UINavigationController }).first,
@@ -238,7 +238,7 @@ func updateUIView(_ uiView: UIView, context: Context) {
 }
 ```
 
-**iOS 18+ animation unification**: SwiftUI animations can be applied directly to UIKit views via `UIView.animate(_:)`. However, be aware of incompatibilities:
+**Animation unification**: SwiftUI animations can be applied directly to UIKit views via `UIView.animate(_:)`. However, be aware of incompatibilities:
 
 - SwiftUI animations are **NOT backed by CAAnimation** — they use a different rendering path
 - **Incompatible with** `UIViewPropertyAnimator` and `UIView` keyframe animations
@@ -343,11 +343,9 @@ struct WrappedVC: UIViewControllerRepresentable {
 
 ---
 
-# Part 2b: UIGestureRecognizerRepresentable (iOS 18+)
+# Part 2b: UIGestureRecognizerRepresentable
 
 Use when you need a UIKit gesture recognizer in SwiftUI — for gestures that SwiftUI's native gesture API doesn't support (custom subclasses, precise UIKit gesture state machine, hit testing control).
-
-**Pre-iOS 18 fallback**: Attach the gesture recognizer to a transparent `UIView` wrapped with `UIViewRepresentable`, using the Coordinator as the target/action receiver (see Part 1 Coordinator Pattern). You lose `CoordinateSpaceConverter` but can use the recognizer's `location(in:)` directly.
 
 ## Lifecycle
 
@@ -449,7 +447,7 @@ When embedding as a child VC (e.g., a SwiftUI card inside a UIKit layout):
 ```swift
 let swiftUIView = StatusCard(status: currentStatus)
 let hostingController = UIHostingController(rootView: swiftUIView)
-hostingController.sizingOptions = .intrinsicContentSize  // iOS 16+
+hostingController.sizingOptions = .intrinsicContentSize
 
 addChild(hostingController)
 view.addSubview(hostingController.view)
@@ -462,9 +460,9 @@ NSLayoutConstraint.activate([
 hostingController.didMove(toParent: self)
 ```
 
-**`sizingOptions: .intrinsicContentSize`** (iOS 16+) makes the hosting controller report its SwiftUI content size to Auto Layout. Without this, the hosting controller's view has no intrinsic size and relies entirely on constraints.
+**`sizingOptions: .intrinsicContentSize`** makes the hosting controller report its SwiftUI content size to Auto Layout. Without this, the hosting controller's view has no intrinsic size and relies entirely on constraints.
 
-**`sizingOptions` cases** (iOS 16+, `OptionSet`):
+**`sizingOptions` cases** (`OptionSet`):
 - `.intrinsicContentSize` — auto-invalidates intrinsic content size when SwiftUI content changes
 - `.preferredContentSize` — tracks content's ideal size in the controller's `preferredContentSize`
 
@@ -486,14 +484,14 @@ This is useful when you need the hosting controller's size before adding it to t
 
 Standard system environment values (`colorScheme`, `sizeCategory`, `locale`) bridge automatically through the UIKit trait system. Custom `@Environment` keys from a parent SwiftUI view do NOT — unless you use `UITraitBridgedEnvironmentKey`.
 
-**Option 1: Inject explicitly** (simplest, works on all versions):
+**Option 1: Inject explicitly** (simplest):
 
 ```swift
 let view = DetailView(store: appStore, theme: currentTheme)
 let hostingController = UIHostingController(rootView: view)
 ```
 
-**Option 2: UITraitBridgedEnvironmentKey** (iOS 17+, bidirectional bridging):
+**Option 2: UITraitBridgedEnvironmentKey** (bidirectional bridging):
 
 Bridge custom environment values between UIKit traits and SwiftUI environment:
 
@@ -542,7 +540,7 @@ To push values from UIKit into hosted SwiftUI content:
 viewController.traitOverrides.featureOne = true
 ```
 
-## UIHostingConfiguration (iOS 16+)
+## UIHostingConfiguration
 
 Use SwiftUI views as UICollectionView or UITableView cells:
 
@@ -590,7 +588,7 @@ When a UIHostingController contains a scroll view and is pushed onto a UINavigat
 let hostingController = UIHostingController(rootView: ScrollableListView())
 
 // After pushing, tell the content view controller to track the scroll view.
-// setContentScrollView (iOS 15+) is declared on UIViewController — call it on
+// setContentScrollView is declared on UIViewController — call it on
 // the hosting controller, NOT on the navigation bar.
 if let scrollView = hostingController.view.subviews.compactMap({ $0 as? UIScrollView }).first {
     hostingController.setContentScrollView(scrollView)
@@ -601,7 +599,7 @@ This is a common issue when embedding SwiftUI `List` or `ScrollView` in UIKit na
 
 ## Keyboard Handling in Hybrid Layouts
 
-When mixing UIKit and SwiftUI, keyboard avoidance may not work automatically. Use `UIKeyboardLayoutGuide` (iOS 15+) for constraint-based keyboard tracking in UIKit layouts that contain SwiftUI content:
+When mixing UIKit and SwiftUI, keyboard avoidance may not work automatically. Use `UIKeyboardLayoutGuide` for constraint-based keyboard tracking in UIKit layouts that contain SwiftUI content:
 
 ```swift
 // Constrain the hosting controller's view above the keyboard
@@ -614,7 +612,7 @@ hostingController.view.bottomAnchor.constraint(
 
 # Part 4: Shared State with @Observable
 
-When UIKit and SwiftUI coexist in the same app, you need a shared model layer. `@Observable` (iOS 17+) works naturally in both frameworks without Combine.
+When UIKit and SwiftUI coexist in the same app, you need a shared model layer. `@Observable` works naturally in both frameworks without Combine.
 
 ## @Observable as the Shared Model Layer
 
@@ -640,36 +638,7 @@ struct ProfileView: View {
 }
 ```
 
-**Why UIKit needs explicit observation**: SwiftUI's rendering engine automatically participates in the Observation framework — when a view's `body` accesses an `@Observable` property, SwiftUI registers that access and re-renders when it changes. UIKit is imperative and has no equivalent re-evaluation mechanism, so you must opt in explicitly.
-
-**UIKit side (pre-iOS 26)** — manual observation with `withObservationTracking()`:
-
-```swift
-class DashboardViewController: UIViewController {
-    let appState: AppState
-
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        observeState()
-    }
-
-    private func observeState() {
-        withObservationTracking {
-            // Properties accessed here are tracked
-            titleLabel.text = appState.userName
-            countLabel.text = "\(appState.itemCount) items"
-        } onChange: {
-            // Fires ONCE on the thread that mutated the property — must re-register
-            // Always dispatch to main: onChange can fire on ANY thread
-            DispatchQueue.main.async { [weak self] in
-                self?.observeState()
-            }
-        }
-    }
-}
-```
-
-**UIKit side (iOS 26+)** — automatic observation tracking:
+**UIKit side** — automatic observation tracking:
 
 UIKit automatically tracks `@Observable` property access in designated lifecycle methods. Properties read in these methods trigger automatic UI updates when they change:
 
@@ -684,40 +653,11 @@ UIKit automatically tracks `@Observable` property access in designated lifecycle
 class DashboardViewController: UIViewController {
     let appState: AppState
 
-    // iOS 26+: Properties accessed here are auto-tracked
+    // Properties accessed here are auto-tracked
     override func updateProperties() {
         super.updateProperties()
         titleLabel.text = appState.userName
         countLabel.text = "\(appState.itemCount) items"
-    }
-}
-```
-
-**Info.plist requirement**: In iOS 18, add `UIObservationTrackingEnabled = true` to your Info.plist to enable automatic observation tracking. iOS 26+ enables it by default.
-
-## iOS 16 Fallback: ObservableObject + Combine
-
-If targeting iOS 16 (before `@Observable`), use `ObservableObject` with `@Published` and observe via Combine on the UIKit side:
-
-```swift
-class AppState: ObservableObject {
-    @Published var userName: String = ""
-    @Published var itemCount: Int = 0
-}
-
-// UIKit side — observe with Combine sink
-class DashboardViewController: UIViewController {
-    let appState: AppState
-    private var cancellables = Set<AnyCancellable>()
-
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        appState.$userName
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] name in
-                self?.titleLabel.text = name
-            }
-            .store(in: &cancellables)
     }
 }
 ```
@@ -728,7 +668,7 @@ class DashboardViewController: UIViewController {
 - Replace `ObservableObject` classes with `@Observable`
 - Remove `@Published` property wrappers (observation is automatic)
 - SwiftUI views keep working — `@State` and `@Environment` support `@Observable` directly
-- UIKit views gain observation through `withObservationTracking()` (iOS 17+) or automatic tracking (iOS 26+)
+- UIKit views gain observation through automatic tracking in `updateProperties()`, `layoutSubviews()` and the other tracked methods
 
 ---
 
@@ -738,15 +678,15 @@ class DashboardViewController: UIViewController {
 |--------|---------|-----|
 | Coordinator retains parent | Memory leak, views never deallocate | Coordinator stores `var parent: X` (not `let`). SwiftUI updates the parent reference on each `updateUIView` call. Don't add extra strong references. |
 | updateUIView called excessively | UIKit view flickers, resets scroll position, drops user input | Guard with equality checks. Compare old vs new values before applying changes. |
-| Environment doesn't cross bridge | Custom environment values are nil/default | Use `UITraitBridgedEnvironmentKey` (iOS 17+) for bidirectional bridging, or inject dependencies through initializer. System traits (color scheme, size category) bridge automatically. |
-| Large title won't collapse | Navigation bar stays expanded when scrolling wrapped UIScrollView | Call `setContentScrollView(_:)` on the content view controller (it's a UIViewController method, iOS 15+), not on the navigation bar. |
-| UIHostingController sizing wrong | View is zero-sized or jumps after layout | Use `sizingOptions: .intrinsicContentSize` (iOS 16+). For earlier versions, call `hostingController.view.invalidateIntrinsicContentSize()` after root view changes. |
+| Environment doesn't cross bridge | Custom environment values are nil/default | Use `UITraitBridgedEnvironmentKey` for bidirectional bridging, or inject dependencies through initializer. System traits (color scheme, size category) bridge automatically. |
+| Large title won't collapse | Navigation bar stays expanded when scrolling wrapped UIScrollView | Call `setContentScrollView(_:)` on the content view controller (it's a UIViewController method), not on the navigation bar. |
+| UIHostingController sizing wrong | View is zero-sized or jumps after layout | Use `sizingOptions: .intrinsicContentSize`. |
 | Mixed navigation stacks | Unpredictable back button behavior, lost state | Don't mix UINavigationController and NavigationStack in the same flow. Migrate entire navigation subtrees. |
 | makeUIView called multiple times | View recreated unexpectedly | Ensure the `UIViewRepresentable` struct's identity is stable. Avoid putting it inside a conditional that changes identity. |
 | Coordinator not receiving callbacks | Delegate methods never fire | Set `delegate = context.coordinator` in `makeUIView`, not `updateUIView`. Verify protocol conformance. |
 | Layout properties modified on representable view | View jumps, disappears, or has inconsistent layout | Never modify `center`, `bounds`, `frame`, or `transform` on the wrapped UIView — SwiftUI owns these. |
-| Keyboard hides content in hybrid layout | Text field or content hidden behind keyboard | Use `UIKeyboardLayoutGuide` (iOS 15+) constraints in UIKit, or ensure SwiftUI's keyboard avoidance isn't disabled. |
-| @Observable not updating UIKit views | UIKit views show stale data after model changes | Use `withObservationTracking()` (iOS 17+) or enable `UIObservationTrackingEnabled` in Info.plist (iOS 18). iOS 26+ auto-tracks in `updateProperties()`. |
+| Keyboard hides content in hybrid layout | Text field or content hidden behind keyboard | Use `UIKeyboardLayoutGuide` constraints in UIKit, or ensure SwiftUI's keyboard avoidance isn't disabled. |
+| @Observable not updating UIKit views | UIKit views show stale data after model changes | Read the properties inside `updateProperties()`, `layoutSubviews()`, `viewWillLayoutSubviews()` or `draw(_:)` — UIKit auto-tracks reads there, not in `viewDidLoad()`. |
 | UIKit touched off the main thread | Main Thread Checker reports, intermittent crashes, Swift 6 isolation errors | Use UIKit classes only on the main thread unless a class's docs say otherwise — `UIResponder` and its subclasses are `@MainActor`. `UIImage`, `UIColor`, `UIFont` are `Sendable`, so usable off-main. |
 
 ---
@@ -758,7 +698,7 @@ class DashboardViewController: UIViewController {
 | "I'll use UIViewRepresentable for the whole screen" | UIViewControllerRepresentable exists for controllers that manage their own view hierarchy, handle rotation, and participate in the responder chain | Use UIViewControllerRepresentable for UIViewControllers. UIViewRepresentable is for bare UIViews. |
 | "I don't need a coordinator, I'll use closures" | Closures capture the struct value (not reference), become stale on updates, and can't conform to delegate protocols | Use the Coordinator. It's a stable reference type that SwiftUI keeps alive and updates. |
 | "I'll rebuild the UIKit view every update" | `makeUIView` runs once. Recreating the view in `updateUIView` causes flickering, lost state, and performance issues. | Create in `makeUIView`. Patch properties in `updateUIView`. |
-| "SwiftUI environment will just work across the bridge" | Custom `@Environment` values don't cross UIKit boundaries | Use `UITraitBridgedEnvironmentKey` (iOS 17+) for bridging, or inject explicitly through initializers. System trait-based values bridge automatically. |
+| "SwiftUI environment will just work across the bridge" | Custom `@Environment` values don't cross UIKit boundaries | Use `UITraitBridgedEnvironmentKey` for bridging, or inject explicitly through initializers. System trait-based values bridge automatically. |
 | "I'll dismiss the UIKit controller directly" | Calling `dismiss(animated:)` from coordinator bypasses SwiftUI's presentation state, leaving bindings out of sync | Use `@Environment(\.dismiss)` or the `@Binding var isPresented` to let SwiftUI handle dismissal. |
 | "I'll skip dismantleUIView, it'll clean up automatically" | Timers, observers, and KVO registrations on the UIView leak | Implement `dismantleUIView` (static method) for any cleanup that `deinit` alone won't handle. |
 

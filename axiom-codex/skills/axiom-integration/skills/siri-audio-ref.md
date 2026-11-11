@@ -388,7 +388,7 @@ An `AppShortcut` for a schema intent can be gated inside `appShortcuts` with `if
 | `NSSiriUsageDescription` | Required — the string shown in the authorization alert |
 | `SRResearchDataGeneration` | Optional `NO` — stops SensorKit research apps collecting Face Metrics while your SiriKit app is in use |
 | Authorization | `INPreferences.requestSiriAuthorization(_:)` from the iOS app at a moment that explains why |
-| Handler location | **In the app** (iOS 14+): `UIApplicationDelegate.application(_:handlerFor:)`; SwiftUI via `@UIApplicationDelegateAdaptor`. **Only invoked in apps that support multiple scenes** (`UIApplicationSupportsMultipleScenes`). Handle playback in the app: an Intents extension is a separate short-lived process with no access to your player |
+| Handler location | **In the app**: `UIApplicationDelegate.application(_:handlerFor:)`; SwiftUI via `@UIApplicationDelegateAdaptor`. **Only invoked in apps that support multiple scenes** (`UIApplicationSupportsMultipleScenes`). Handle playback in the app: an Intents extension is a separate short-lived process with no access to your player |
 
 ### Authorization facts
 

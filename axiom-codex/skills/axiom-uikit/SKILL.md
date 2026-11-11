@@ -37,11 +37,11 @@ license: MIT
 | UIScene lifecycle required, resizable apps, size classes, tab sidebar `OS27` | See `skills/uikit-modernization.md` |
 | iPhone Mirroring compat: indirect input, companion Face ID, portrait trap | See `skills/uikit-modernization.md` |
 | Scene edges: teardown, activation requests, per-scene restoration, external display, activeAppearance | See `skills/uikit-modernization.md` |
-| Nav bar title and subtitle: `UINavigationItem.subtitle`, `largeSubtitleView`, `attributedTitle`/`attributedSubtitle`, subtitle text attributes (iOS 26) | See `skills/uikit-modernization.md` |
+| Nav bar title and subtitle: `UINavigationItem.subtitle`, `largeSubtitleView`, `attributedTitle`/`attributedSubtitle`, subtitle text attributes | See `skills/uikit-modernization.md` |
 | Automated resize-readiness scan (scene lifecycle, UIScreen.main, fixed-canvas, Mirroring input, iPhone Duo) | `axiom-audit-resize` |
 | iPhone Duo in UIKit: vertical bars, the fold, window requests on the outer display | See axiom-swiftui (skills/iphone-duo.md) — UIKit equivalents sit beside each SwiftUI API |
 | TextKit 2 architecture, NSTextLayoutManager | See `skills/textkit-ref.md` |
-| Writing Tools integration (iOS 26) | See `skills/textkit-ref.md` |
+| Writing Tools integration | See `skills/textkit-ref.md` |
 | Viewport rendering surfaces, attachment reuse, collapsible text `OS27` | See `skills/textkit-ref.md` |
 | SwiftUI TextEditor, TextKit 1 migration | See `skills/textkit-ref.md` |
 | Grammar checking (`UITextChecker`), per-edge text-block borders `OS27` | See `skills/textkit-ref.md` |

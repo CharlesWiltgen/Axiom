@@ -1,6 +1,6 @@
 ---
 name: swiftui-animation-ref
-description: Comprehensive SwiftUI animation API reference from iOS 13 through iOS 26
+description: Comprehensive SwiftUI animation API reference
 skill_type: reference
 version: 1.1
 ---
@@ -40,42 +40,41 @@ Questions you can ask your assistant that will draw from this reference:
 - Geometry types (`CGPoint`, `CGSize`, `Angle`) as `Animatable`, with a `VectorArithmetic` projection
 - Why `Int` can't animate; `.contentTransition(.numericText(value:))` for counters
 
-### Animatable Protocol (iOS 13+)
+### Animatable Protocol
 - The `animatableData` requirement, and why it must be `nonisolated` on a `View`
 - `AnimatablePair` for multiple values
 - Built-in animatable modifiers and shapes
 - The per-frame `body` cost of custom conformance
 
 ### @Animatable Macro (Xcode 26 SDK+)
-- Automatic `animatableData` synthesis (`AnimatableValues` on iOS 26+, `AnimatablePair` below)
+- Automatic `animatableData` synthesis into `AnimatableValues`
 - `@AnimatableIgnored` for excluded properties
-- Availability: declared for iOS 13, so your deployment target doesn't gate it
 
 ### Animation Types
 - Timing curves: `linear`, `easeIn`, `easeOut`, `easeInOut`, custom `UnitCurve`
 - Springs: `smooth`, `snappy`, `bouncy`, `spring(duration:bounce:)`
 - Higher-order: `delay`, `repeatCount`, `repeatForever`, `speed`
-- `Animation.default` becomes a spring in iOS 17
+- `Animation.default` is a spring
 
 ### Transaction System
 - `withAnimation` and the `.animation(_:value:)` modifier
-- Scoped animations (iOS 17+)
+- Scoped animations
 - Custom `TransactionKey` values with `withTransaction`
 
 ### Advanced Animation
 - The `CustomAnimation` protocol (`animate`, `shouldMerge`, `velocity`)
 - Merging: timing curves combine, springs retarget and keep velocity
 
-### Multi-Step Animations and Transitions (iOS 17+)
+### Multi-Step Animations and Transitions
 - `PhaseAnimator`, `KeyframeAnimator` and its keyframe types
 - `.transition()`, `matchedGeometryEffect`, `contentTransition`
 
-### Zoom Transitions (iOS 18+)
+### Zoom Transitions
 - `.navigationTransition(.zoom(sourceID:in:))` and `matchedTransitionSource`
 - Zoom with `fullScreenCover` and `sheet`
 - UIKit `preferredTransition`
 
-### UIKit/AppKit Bridging (iOS 18+)
+### UIKit/AppKit Bridging
 - `UIView.animate(_:)` with SwiftUI `Animation` values
 - `context.animate()` in `UIViewRepresentable`
 - Gesture-driven animations that keep velocity

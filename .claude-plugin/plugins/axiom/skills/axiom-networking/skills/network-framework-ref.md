@@ -3,12 +3,7 @@
 
 ## Overview
 
-Network.framework is Apple's modern networking API that replaces Berkeley sockets, providing smart connection establishment, user-space networking, built-in TLS support, and seamless mobility. Introduced in iOS 12 (2018) with NWConnection and evolved in iOS 26 (2025) with NetworkConnection for structured concurrency.
-
-#### Evolution timeline
-- **2018 (iOS 12)** NWConnection with completion handlers, deprecates CFSocket/NSStream/SCNetworkReachability
-- **2019 (iOS 13)** User-space networking (30% CPU reduction), TLS 1.3 default
-- **2025 (iOS 26)** NetworkConnection with async/await, TLV framing built-in, Coder protocol, Wi-Fi Aware discovery
+Network.framework is Apple's modern networking API that replaces Berkeley sockets, providing smart connection establishment, user-space networking, built-in TLS support, and seamless mobility. It has two connection APIs: NWConnection (completion handlers, not deprecated) and NetworkConnection (async/await structured concurrency, TLV framing, Coder protocol, Wi-Fi Aware discovery). NWConnection superseded CFSocket, NSStream and SCNetworkReachability.
 
 #### Key capabilities
 - **Smart connection establishment** Happy Eyeballs (IPv4/IPv6 racing), proxy evaluation (PAC), VPN detection, WiFi Assist fallback
@@ -31,7 +26,7 @@ Network.framework is Apple's modern networking API that replaces Berkeley socket
 
 Use this skill when:
 - **Planning migration** from BSD sockets, CFSocket, NSStream, or SCNetworkReachability
-- **Understanding API differences** between NWConnection (iOS 12+, still available, not deprecated) and NetworkConnection (iOS 26+)
+- **Understanding API differences** between NWConnection (still available, not deprecated) and NetworkConnection
 - **Implementing all 12 WWDC 2025 examples** (TLS connection, TLV framing, Coder protocol, NetworkListener, Wi-Fi Aware)
 - **Choosing protocols** (TCP, UDP, TLS, QUIC) for your use case
 - **Peer-to-peer discovery** setup with NetworkBrowser and Wi-Fi Aware
@@ -40,22 +35,13 @@ Use this skill when:
 
 ---
 
-## API Evolution
+## API Comparison
 
-### Timeline
+### NWConnection vs NetworkConnection
 
-| Year | iOS Version | Key Features |
-|------|-------------|--------------|
-| 2018 | iOS 12 | NWConnection, NWListener, NWBrowser introduced |
-| 2019 | iOS 13 | User-space networking (30% CPU reduction), TLS 1.3 default |
-| 2021 | iOS 15 | WebSocket support in URLSession |
-| 2025 | iOS 26 | NetworkConnection (async/await), TLV framing, Coder protocol, Wi-Fi Aware |
+NWConnection is open-ended and not deprecated; it remains fully supported alongside NetworkConnection.
 
-### NWConnection (iOS 12+) vs NetworkConnection (iOS 26+)
-
-NWConnection is `@available(macOS 10.14, iOS 12.0, watchOS 5.0, tvOS 12.0, *)` — open-ended and not deprecated. It remains fully supported in the iOS 26.5 SDK; the "iOS 12+" label is the availability floor, not an upper bound.
-
-| Feature | NWConnection (iOS 12+) | NetworkConnection (iOS 26+) |
+| Feature | NWConnection | NetworkConnection |
 |---------|-------------------------|----------------------------|
 | **Async model** | Completion handlers | async/await structured concurrency |
 | **State updates** | `stateUpdateHandler` callback | `onStateUpdate { conn, state in }` closure (returns Self) |
@@ -69,13 +55,13 @@ NWConnection is `@available(macOS 10.14, iOS 12.0, watchOS 5.0, tvOS 12.0, *)` �
 | **Discovery** | NWBrowser (Bonjour only) | NetworkBrowser (Bonjour + Wi-Fi Aware) |
 
 #### Recommendation
-- New apps targeting iOS 26+: Use NetworkConnection (cleaner, safer)
-- Apps supporting iOS 12+ (below iOS 26): Use NWConnection (still available, not deprecated)
+- New code: Use NetworkConnection (cleaner, safer)
+- Existing NWConnection code: still available, not deprecated
 - Migration: Both APIs coexist, migrate incrementally
 
 ---
 
-## NetworkConnection (iOS 26+) Complete Reference
+## NetworkConnection Complete Reference
 
 ### 4.1 Creating Connections
 
@@ -298,7 +284,7 @@ while remaining > 0 {
 
 ---
 
-### 4.4 TLV Framing (iOS 26+)
+### 4.4 TLV Framing
 
 **TLV (Type-Length-Value)** solves message boundary problem on stream protocols (TCP/TLS).
 
@@ -371,7 +357,7 @@ public func receiveWithTLV() async throws {
 
 ---
 
-### 4.5 Coder Protocol (iOS 26+)
+### 4.5 Coder Protocol
 
 **Coder** eliminates manual JSON encoding/decoding boilerplate.
 
@@ -435,7 +421,7 @@ public func receiveWithCoder() async throws {
 
 ---
 
-### 4.6 NetworkListener (iOS 26+)
+### 4.6 NetworkListener
 
 Listen for incoming connections with automatic subtask management.
 
@@ -484,9 +470,9 @@ NetworkListener(service: .init(name: "MyApp", type: "_myapp._tcp")) { TLS() }
 
 ---
 
-### 4.7 NetworkBrowser & Wi-Fi Aware (iOS 26+)
+### 4.7 NetworkBrowser & Wi-Fi Aware
 
-`NetworkBrowser(for:)` takes a `BrowserProvider` — `.bonjour(...)` for local-network discovery, or `.wifiAware(...)` (from the WiFiAware framework) for peer-to-peer discovery of nearby paired devices. There is no `NWBrowser.Descriptor` here; the legacy `NWBrowser(for: .bonjour(...))` descriptor API is iOS 12–18 only (see §5.6).
+`NetworkBrowser(for:)` takes a `BrowserProvider` — `.bonjour(...)` for local-network discovery, or `.wifiAware(...)` (from the WiFiAware framework) for peer-to-peer discovery of nearby paired devices. There is no `NWBrowser.Descriptor` here; the `NWBrowser(for: .bonjour(...))` descriptor API belongs to the older, still-available `NWBrowser` (see §5.6).
 
 #### Prerequisites for Wi-Fi Aware
 
@@ -512,7 +498,6 @@ extension WAPublishableService {
 import Network
 import WiFiAware
 
-@available(iOS 26.0, *)
 func joinGame() async throws {
     // Browse paired devices offering the service; finish on the first match.
     let endpoint = try await NetworkBrowser(
@@ -534,15 +519,13 @@ func joinGame() async throws {
 `NetworkListener(for:)` accepts the `.wifiAware(...)` `ListenerProvider`. **Argument roles are reversed from the subscriber** — the publisher passes `connecting(to: myService, from: pairedDevices)`, the subscriber passes `connecting(to: pairedDevices, from: myService)`.
 
 ```swift
-@available(iOS 26.0, *)
 func hostGame() async throws {
     let listener = try NetworkListener(
         for: .wifiAware(.connecting(to: .ticTacToe, from: .allPairedDevices))
     ) { Coder(GameMessage.self, using: .json) { TLS() } }
 
     try await listener.run { connection in
-        // Optional: derive a shared secret. Listening itself is iOS 26.0+;
-        // only connection.wifiAware / deriveSharedSecret requires iOS 26.4+.
+        // Optional: derive a shared secret (connection.wifiAware requires 26.4).
         if #available(iOS 26.4, *) {
             let secret = await connection.wifiAware?.deriveSharedSecret(
                 for: .tlsPSK, method: .kdfHash256)
@@ -591,11 +574,11 @@ if #available(iOS 27, *) {
 - Discovery limited to already-paired devices
 - Low latency, high throughput
 - Pre-connection performance forecast (iOS 27+)
-- iOS 26+ (connection-level `wifiAware` secret derivation is iOS 26.4+)
+- Connection-level `wifiAware` secret derivation from 26.4
 
 ---
 
-## NWConnection (iOS 12+) Complete Reference
+## NWConnection Complete Reference
 
 ### 5.1 Creating Connections
 
@@ -1039,7 +1022,7 @@ monitor.start(queue: .main)
 ### TLS Version
 
 ```swift
-// iOS 13+ requires TLS 1.2+ by default
+// TLS 1.2+ is required by default
 let tlsOptions = NWProtocolTLS.Options()
 
 // Allow TLS 1.2 and 1.3
@@ -1285,7 +1268,7 @@ task.resume()
 task.write(Data("Hello".utf8), timeout: 10) { _ in }
 ```
 
-#### After (NetworkConnection iOS 26+)
+#### After (NetworkConnection)
 ```swift
 let connection = NetworkConnection(to: .hostPort(host: "example.com", port: 443)) { TLS() }
 try await connection.send(Data("Hello".utf8))
@@ -1347,7 +1330,6 @@ Before shipping networking code:
 
 ### Device Testing
 - [ ] Tested on real device (not just simulator)
-- [ ] Tested on multiple iOS versions (12, 15, 26)
 - [ ] Tested on iPhone and iPad (different network characteristics)
 
 ### Network Conditions
@@ -1381,7 +1363,7 @@ Before shipping networking code:
 - [ ] Timeout handling (don't wait forever)
 - [ ] User-facing errors actionable ("Check network" not "POSIX 61")
 
-### iOS 26+ Features (if using NetworkConnection)
+### NetworkConnection Features (if using it)
 - [ ] Using TLV framing if need message boundaries
 - [ ] Using Coder protocol if sending Codable types
 - [ ] Using NetworkListener instead of NWListener
@@ -1391,7 +1373,7 @@ Before shipping networking code:
 
 ## API Quick Reference
 
-### NetworkConnection (iOS 26+)
+### NetworkConnection
 
 ```swift
 // Create connection
@@ -1419,7 +1401,7 @@ NetworkListener { TLS() }.run { connection in }
 NetworkBrowser(for: .wifiAware(...)).run { endpoints in }
 ```
 
-### NWConnection (iOS 12+)
+### NWConnection
 
 ```swift
 // Create connection
@@ -1447,7 +1429,7 @@ connection.betterPathUpdateHandler = { betterPathAvailable in }
 connection.cancel()
 ```
 
-### NWListener (iOS 12+)
+### NWListener
 
 ```swift
 let listener = try NWListener(using: .tcp, on: 1029)
@@ -1455,7 +1437,7 @@ listener.newConnectionHandler = { newConnection in }
 listener.start(queue: .main)
 ```
 
-### NWBrowser (iOS 12+)
+### NWBrowser
 
 ```swift
 let browser = NWBrowser(for: .bonjour(type: "_http._tcp", domain: nil), using: .tcp)
@@ -1483,4 +1465,4 @@ monitor.start(queue: .main)
 
 ---
 
-**Coverage** NWConnection (iOS 12+), NetworkConnection (iOS 26+), all 12 WWDC 2025 code examples
+**Coverage** NWConnection, NetworkConnection, all 12 WWDC 2025 code examples

@@ -40,7 +40,7 @@ Questions you can ask your assistant that will draw from this skill:
 - `HKAuthorizationStatus` is write-only: all three cases describe share (write) state
 - `getRequestStatusForAuthorization` tells you whether the sheet would appear, not whether access was granted
 - `requestAuthorization` throws only on system errors, never on user denial
-- Per-object authorization for vision prescriptions (iOS 16+)
+- Per-object authorization for vision prescriptions
 - `earliestAuthorizedSampleDate(for:)` (OS 27) returns a **sparse** dictionary: a type appears only under limited access with a specific date, so a missing key means "unknown", not "unrestricted"
 
 ### Info.plist and Entitlement Setup

@@ -12,7 +12,7 @@ Comprehensive API reference for CallKit, PushKit VoIP, LiveCommunicationKit, and
 - **PKPushRegistry** — Delivers VoIP pushes; each push must report a call or conversation (CallKit or LiveCommunicationKit) — unless the push's metadata exempts it (Part 6).
 - **ConversationManager** — LiveCommunicationKit's CXProvider analogue (watch/visionOS, default apps).
 - **CXCallDirectoryProvider** — Bulk, offline caller identification/blocking extension.
-- **LiveCallerIDLookupManager** — Real-time, PIR-based caller ID/blocking (iOS 18+).
+- **LiveCallerIDLookupManager** — Real-time, PIR-based caller ID/blocking.
 
 ---
 
@@ -155,7 +155,7 @@ APNs VoIP push: `apns-push-type: voip`, `apns-topic: <bundleID>.voip`.
 
 ---
 
-# Part 7: LiveCommunicationKit (iOS 17.4+)
+# Part 7: LiveCommunicationKit
 
 ```swift
 import LiveCommunicationKit
@@ -172,7 +172,7 @@ if let conversation = manager.conversations.first(where: { $0.uuid == id }) {
 }
 manager.conversations                         // [Conversation]; ConversationManager is Observable
 
-// Cellular / default dialer (iOS 26+, EU) — singleton, no public init
+// Cellular / default dialer (EU) — singleton, no public init
 let telephony = TelephonyConversationManager.sharedInstance
 try await telephony.startCellularConversation(action)   // action: StartCellularConversationAction
 telephony.cellularServices                     // [CellularService] — the available cellular accounts
@@ -180,7 +180,7 @@ telephony.cellularServices                     // [CellularService] — the avai
 
 - `Conversation` — a call. `ConversationAction` — system-initiated action (mirror of `CXAction`); fulfill/fail it.
 - `Handle` — participant identifier (mirror of `CXHandle`).
-- Availability: iOS 17.4+, iPadOS 17.4+, Mac Catalyst 17.4+, visionOS 1.1+, watchOS 10.4+.
+- Availability: iOS, iPadOS, Mac Catalyst, visionOS, watchOS.
 
 ---
 
@@ -201,7 +201,7 @@ class DirectoryHandler: CXCallDirectoryProvider {
 
 Entries must be added in **ascending** numeric order. No per-call runtime lookups.
 
-## Live Caller ID Lookup (real-time, PIR) — IdentityLookup, iOS 18+
+## Live Caller ID Lookup (real-time, PIR) — IdentityLookup
 
 ```swift
 import IdentityLookup
@@ -234,8 +234,8 @@ class MessageFilter: ILMessageFilterExtension, ILMessageFilterQueryHandling {
 # Part 9: Entitlements and Info.plist
 
 - `UIBackgroundModes` → `voip` (required for VoIP pushes)
-- `com.apple.developer.calling-app` — default calling app (iOS 18.2+)
-- `com.apple.developer.dialing-app` — default dialer app (iOS 26.0+, EU)
+- `com.apple.developer.calling-app` — default calling app
+- `com.apple.developer.dialing-app` — default dialer app (EU)
 - A Call Directory or Live Caller ID Lookup **app extension** target for caller ID/blocking
 - `SRResearchDataGeneration` = `NO` — stops SensorKit research apps collecting Speech Metrics while your CallKit/LiveCommunicationKit app is in use
 

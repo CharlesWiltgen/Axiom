@@ -1,6 +1,6 @@
 # Speech-to-Text (SpeechAnalyzer)
 
-On-device speech-to-text, OS26. ML/AI routing → `skills/ios-ml.md`. Summarize or title a transcript → `foundation-models.md`.
+On-device speech-to-text. ML/AI routing → `skills/ios-ml.md`. Summarize or title a transcript → `foundation-models.md`.
 
 ## Overview
 
@@ -13,25 +13,22 @@ On-device speech-to-text, OS26. ML/AI routing → `skills/ios-ml.md`. Summarize 
 
 | Module | Use | Platforms |
 |--------|-----|-----------|
-| `SpeechTranscriber` | General purpose, new model. `isAvailable` false / `supportedLocales` empty on unsupported hardware | OS26, not watchOS |
-| `DictationTranscriber` | Same model, locales, devices as on-device `SFSpeechRecognizer`; users needn't enable Siri/dictation in Settings; custom vocabulary | OS26, not tvOS/watchOS |
-| `SpeechDetector` | Voice-activity gate for a transcriber → skips silence, saves power. No effect alone | OS26, not watchOS |
+| `SpeechTranscriber` | General purpose, new model. `isAvailable` false / `supportedLocales` empty on unsupported hardware | not watchOS |
+| `DictationTranscriber` | Same model, locales, devices as on-device `SFSpeechRecognizer`; users needn't enable Siri/dictation in Settings; custom vocabulary | not tvOS/watchOS |
+| `SpeechDetector` | Voice-activity gate for a transcriber → skips silence, saves power. No effect alone | not watchOS |
 
 ## Decision Tree — SpeechAnalyzer vs SFSpeechRecognizer
 
 ```dot
 digraph speech_api {
     "Target watchOS?" [shape=diamond];
-    "Deployment target below 26?" [shape=diamond];
     "Custom vocabulary or pronunciations?" [shape=diamond];
     "SpeechTranscriber.isAvailable and supportedLocale(equivalentTo:) non-nil?" [shape=diamond];
     "DictationTranscriber.supportedLocale(equivalentTo:) non-nil?" [shape=diamond];
     "STOP: no Speech framework in the watchOS SDK" [shape=octagon];
 
     "Target watchOS?" -> "STOP: no Speech framework in the watchOS SDK" [label="yes"];
-    "Target watchOS?" -> "Deployment target below 26?" [label="no"];
-    "Deployment target below 26?" -> "SFSpeechRecognizer below 26, SpeechAnalyzer behind #available" [label="yes"];
-    "Deployment target below 26?" -> "Custom vocabulary or pronunciations?" [label="no"];
+    "Target watchOS?" -> "Custom vocabulary or pronunciations?" [label="no"];
     "Custom vocabulary or pronunciations?" -> "DictationTranscriber + customizedLanguage hint (not tvOS)" [label="yes"];
     "Custom vocabulary or pronunciations?" -> "SpeechTranscriber.isAvailable and supportedLocale(equivalentTo:) non-nil?" [label="no"];
     "SpeechTranscriber.isAvailable and supportedLocale(equivalentTo:) non-nil?" -> "SpeechTranscriber" [label="yes"];
@@ -603,9 +600,8 @@ Customize: preset's `transcriptionOptions` / `reportingOptions` / `attributeOpti
 | `SpeechAnalyzer.Options` | `priority` (most processing — also call from a task at that priority), `modelRetention` (Pattern 5), `ignoresResourceLimits` `OS27` |
 | `SpeechDetector(detectionOptions:reportResults:)` | Add beside a transcriber. `SensitivityLevel` `.low`/`.medium`/`.high`; Apple recommends `.medium`; dropping real speech costs accuracy |
 
-## SFSpeechRecognizer — Pre-26 and the Gaps
+## SFSpeechRecognizer — the Gaps
 
-- **Below 26**: `requestAuthorization` (`NSSpeechRecognitionUsageDescription` required). Check `supportsOnDeviceRecognition`, then set `requiresOnDeviceRecognition` — honored only when supported.
 - **Server-only locales**: `DictationTranscriber` excludes locales `SFSpeechRecognizer` supports only over the network. Server recognition: tasks >1 minute stopped; rate-limited per device and per app.
 - Unavailable on tvOS (there `SpeechTranscriber` is the only option); absent on watchOS.
 

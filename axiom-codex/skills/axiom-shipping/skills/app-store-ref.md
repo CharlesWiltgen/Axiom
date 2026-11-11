@@ -298,7 +298,7 @@ This produces a PDF summarizing privacy manifests from your app and all embedded
 
 **Privacy manifest gotchas**:
 - Custom string values for `NSPrivacyCollectedDataType` or `NSPrivacyCollectedDataTypePurposes` are silently rejected by Xcode — must use Apple's predefined constants
-- iOS 17 automatically blocks connections to declared tracking domains when user denies tracking
+- The system automatically blocks connections to declared tracking domains when the user denies tracking
 - IP address collection must be declared (as location, device ID, or diagnostics)
 - Web view data collection must be declared
 - You are responsible for ALL data collected by third-party SDKs in your app
@@ -826,8 +826,7 @@ If your app is available in "All Territories" (the default), it is available in 
 
 | Effective Date | Requirement |
 |----------------|-------------|
-| April 2025 (current) | Xcode 16, iOS 18 SDK |
-| April 28, 2026 (upcoming) | Xcode 26, iOS 26 SDK |
+| April 28, 2026 (current) | Xcode 26, iOS 26 SDK |
 
 Apps built with outdated SDKs will be rejected after the effective date for new submissions. Existing apps on the store are not affected until they submit an update.
 

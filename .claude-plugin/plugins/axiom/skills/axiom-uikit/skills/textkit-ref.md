@@ -266,9 +266,8 @@ let textView = NSTextView(frame: .zero, textContainer: textContainer)
 // textView.textLayoutManager now available
 ```
 
-**New Convenience Constructor:**
+**Convenience Constructor:**
 ```swift
-// iOS 16+ / macOS 13+
 let textView = UITextView(usingTextLayoutManager: true)
 let nsTextView = NSTextView(usingTextLayoutManager: true)
 ```
@@ -403,7 +402,6 @@ textLayoutManager.removeRenderingAttribute(
 ### Text Attachment with UIView
 
 ```swift
-// iOS 15+
 let attachment = NSTextAttachment()
 attachment.image = UIImage(systemName: "star.fill")
 
@@ -438,7 +436,7 @@ attributedString.addAttribute(
 )
 ```
 
-**NSTextList** available in UIKit (iOS 16+), previously AppKit-only.
+**NSTextList** works in UIKit as well as AppKit.
 
 #### Per-edge block borders `OS27`
 
@@ -489,7 +487,7 @@ func convertInteractionPoint(_ point: CGPoint,
 
 `NSTextSelectionNavigation` calls it before hit-testing; return `point` unchanged when no transform is active. Being optional, it leaves existing data sources unaffected. macOS/iOS/tvOS/visionOS 27, not watchOS.
 
-## Writing Tools (iOS 18+)
+## Writing Tools
 
 ### Basic Integration (TextKit 2 Required)
 
@@ -564,9 +562,9 @@ func textView(
 
 **WKWebView:** `<blockquote>` and `<pre>` tags automatically ignored.
 
-## Writing Tools Coordinator (iOS 18.2+)
+## Writing Tools Coordinator
 
-Advanced integration for custom text engines. `UIWritingToolsCoordinator` and `NSWritingToolsCoordinator` — along with their `Context`, `ContextScope`, `State`, and delegate types — are available on iOS 18.2+ / iPadOS 18.2+ / visionOS 2.4+ / macOS 15.2+. A few sub-features are gated at iOS 26.0+ and called out explicitly below (the `includesTextListMarkers` property and the `.presentationIntent` result option).
+Advanced integration for custom text engines. `UIWritingToolsCoordinator` and `NSWritingToolsCoordinator` — along with their `Context`, `ContextScope`, `State`, and delegate types — are available on iOS, iPadOS, visionOS and macOS.
 
 ### Setup
 
@@ -645,11 +643,11 @@ func writingToolsCoordinator(
 }
 ```
 
-The remaining required methods follow the same shape: `boundingBezierPathsFor:context:` (decoration bounds) and the animation bracket `prepareFor:for:in:` / `finish:for:in:` (each wraps one `TextAnimation`). Four methods are **optional**: `singleContainerSubrangesOf:in:` and `decorationContainerViewFor:in:` support multi-container layouts, `willChangeTo:` reports coordinator state transitions, and `rangeInContextWithIdentifierFor:` (a point-based lookup) is deprecated and unused on iOS 18.4+.
+The remaining required methods follow the same shape: `boundingBezierPathsFor:context:` (decoration bounds) and the animation bracket `prepareFor:for:in:` / `finish:for:in:` (each wraps one `TextAnimation`). Four methods are **optional**: `singleContainerSubrangesOf:in:` and `decorationContainerViewFor:in:` support multi-container layouts, `willChangeTo:` reports coordinator state transitions, and `rangeInContextWithIdentifierFor:` (a point-based lookup) is deprecated and unused.
 
 > **AppKit parallel**: on macOS conform to `NSWritingToolsCoordinator.Delegate` (same method names); previews return `[NSTextPreview]`, and you attach the coordinator via the settable `NSView.writingToolsCoordinator` instead of `addInteraction(_:)`.
 
-### PresentationIntent (iOS 26+)
+### PresentationIntent
 
 **Semantic rich text result option:**
 ```swift
@@ -709,7 +707,7 @@ func proofread(_ text: String) async {
 
 `result.grammarDetails` is `[[String: Any]]?`, and Apple's own iOS header comment directs you to its `NSGrammarRange` entry — but `NSGrammarRange`, `NSGrammarUserDescription` and `NSGrammarCorrections` are declared in macOS's `NSSpellServer.h` as `API_UNAVAILABLE(ios, watchos, tvos)`. On iOS the constant does not exist (`error: cannot find 'NSGrammarRange' in scope`); the identical line compiles on macOS. Don't design an iOS feature around reading those detail dictionaries by name — `ignoreGrammarRange(_:inSentence:)` takes a plain `NSRange` offset within the sentence. Foundation defines an absent `NSGrammarRange` as the whole sentence, which is the documented fallback when you can't read the detail.
 
-## SwiftUI TextEditor + AttributedString (iOS 26+)
+## SwiftUI TextEditor + AttributedString
 
 ### Basic Usage
 
@@ -760,10 +758,10 @@ multiline.lineHeight = .loose                    // System loose spacing
 TextEditor(text: $text, selection: $selection)
 ```
 
-**AttributedTextSelection:** A `struct` (iOS 26.0+), not an enum. Selection is expressed with `AttributedString.Index` and `RangeSet`, never `NSRange`. Its nested `Indices` enum, obtained via the `indices(in:)` method, distinguishes a caret from one or more ranges:
+**AttributedTextSelection:** A `struct`, not an enum. Selection is expressed with `AttributedString.Index` and `RangeSet`, never `NSRange`. Its nested `Indices` enum, obtained via the `indices(in:)` method, distinguishes a caret from one or more ranges:
 
 ```swift
-public struct AttributedTextSelection: Equatable, Sendable {  // iOS 26.0+
+public struct AttributedTextSelection: Equatable, Sendable {
     @frozen public enum Indices: Equatable, Sendable {
         case insertionPoint(AttributedString.Index)
         case ranges(RangeSet<AttributedString.Index>)
@@ -961,7 +959,7 @@ final class CodeTextView: UITextView {
 
 #### Rendering surfaces
 
-`NSTextViewportRenderingSurface` (new at 27) lets your `UIView`/layer render text fragments — exposing rendering customization previously locked inside framework text views. Cache surfaces per fragment keyed by `NSTextLayoutFragment` (which already conforms to the older `NSTextViewportRenderingSurfaceKey` protocol, iOS 18) using an `NSMapTable<NSTextLayoutFragment, MyView>`.
+`NSTextViewportRenderingSurface` (new at 27) lets your `UIView`/layer render text fragments — exposing rendering customization previously locked inside framework text views. Cache surfaces per fragment keyed by `NSTextLayoutFragment` (which already conforms to the older `NSTextViewportRenderingSurfaceKey` protocol) using an `NSMapTable<NSTextLayoutFragment, MyView>`.
 
 #### Attachment view-provider reuse
 

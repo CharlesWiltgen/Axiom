@@ -125,7 +125,7 @@ App icons now take on a design that's dynamic and expressive. Updates to the ico
 
 ### Platform Support
 
-Layered icons: iOS/iPadOS 26+, macOS Tahoe+, watchOS (circular mask). Appearance variants: default (light), dark, clear, tinted (Home Screen personalization).
+Layered icons: iOS, iPadOS, macOS, watchOS (circular mask). Appearance variants: default (light), dark, clear, tinted (Home Screen personalization).
 
 ### Design Principles
 
@@ -151,7 +151,7 @@ Controls have refreshed look across platforms and come to life during interactio
 
 ### Updated Appearance
 
-Bordered buttons default to capsule shape (mini/small/medium on macOS retain rounded-rectangle). Knobs transform into glass during interaction; buttons morph into menus/popovers. `controlSize(.extraLarge)` (available since iOS 17) suits prominent controls; heights slightly taller on macOS. Use `controlSize(.small)` for backward-compatible high-density layouts. Standard controls adopt automatically — remove hard-coded `.frame()` dimensions.
+Bordered buttons default to capsule shape (mini/small/medium on macOS retain rounded-rectangle). Knobs transform into glass during interaction; buttons morph into menus/popovers. `controlSize(.extraLarge)` suits prominent controls; heights slightly taller on macOS. Use `controlSize(.small)` for high-density layouts. Standard controls adopt automatically — remove hard-coded `.frame()` dimensions.
 
 ### Review Updated Controls
 
@@ -175,7 +175,7 @@ Use `ConcentricRectangle` (e.g. `.background(ConcentricRectangle().fill(.thinMat
 
 ### New Button Styles
 
-iOS 26 adds dedicated glass button styles — prefer these over a raw `.glassEffect()` on a button:
+Dedicated glass button styles exist — prefer these over a raw `.glassEffect()` on a button:
 - `.glass` (`GlassButtonStyle`) — standard glass button
 - `.glassProminent` (`GlassProminentButtonStyle`) — emphasized/primary glass button
 - `.glass(_ glass: Glass)` — a configured glass button, e.g. `.buttonStyle(.glass(.regular.tint(.blue)))` (the `GlassButtonStyle(_:)` initializer is iOS 26.1+)
@@ -199,7 +199,7 @@ Maintain two distinct layers: **Navigation** (tab bar, sidebar, toolbar — Liqu
 
 ### Tab Bar Adapting to Sidebar
 
-Use `.tabViewStyle(.sidebarAdaptable)` (iOS 18+ / macOS 15+ / tvOS 18+ / visionOS 2+; watchOS unavailable) to let the tab bar adapt to sidebar on iPad/macOS while remaining a tab bar on iPhone. Transitions fluidly with adaptive window sizes.
+Use `.tabViewStyle(.sidebarAdaptable)` (unavailable on watchOS) to let the tab bar adapt to sidebar on iPad/macOS while remaining a tab bar on iPhone. Transitions fluidly with adaptive window sizes.
 
 ```swift
 TabView {
@@ -237,7 +237,7 @@ When glass extends edge-to-edge via `.ignoresSafeArea()`, use `.safeAreaPadding(
 // ✅ .safeAreaPadding(.horizontal, 20) — 20pt beyond safe areas
 ```
 
-Applies to: full-screen sheets with materials, edge-to-edge toolbars, floating panels, custom glass navigation bars. Requires iOS 17+. See `axiom-swiftui` (layout reference) for full `.safeAreaPadding()` vs `.padding()` guidance.
+Applies to: full-screen sheets with materials, edge-to-edge toolbars, floating panels, custom glass navigation bars. See `axiom-swiftui` (layout reference) for full `.safeAreaPadding()` vs `.padding()` guidance.
 
 Verify: content visible beneath sidebar/inspector, not cropped, peek-through looks intentional, properly inset from notch/Dynamic Island/home indicator.
 
@@ -256,7 +256,7 @@ NavigationSplitView {
 
 ### Automatically Minimize Tab Bar (iOS)
 
-Tab bars can recede when scrolling via `.tabBarMinimizeBehavior()` (iOS 26). Options: `.onScrollDown` (recommended for reading/media apps), `.onScrollUp`, `.automatic`, `.never`. Tab bar expands when scrolling in opposite direction.
+Tab bars can recede when scrolling via `.tabBarMinimizeBehavior()`. Options: `.onScrollDown` (recommended for reading/media apps), `.onScrollUp`, `.automatic`, `.never`. Tab bar expands when scrolling in opposite direction.
 
 ---
 
@@ -457,7 +457,7 @@ Liquid Glass can have distinct appearance and behavior across platforms, context
 
 | Platform | Adoption | Key Requirement |
 |----------|----------|-----------------|
-| watchOS | Automatic on latest release, even without latest SDK | Use standard toolbar APIs and `.buttonStyle(.bordered)` from watchOS 10 |
+| watchOS | Automatic on latest release, even without latest SDK | Use standard toolbar APIs and `.buttonStyle(.bordered)` |
 | tvOS | Focus-based — glass appears when controls gain focus (Apple TV 4K 2nd gen+) | Use `.focusable()` on standard controls; for custom controls, apply `.glassEffect()` with `@FocusState`-driven opacity |
 
 ### visionOS: glassBackgroundEffect()
@@ -498,7 +498,7 @@ ZStack {
 
 ### UIBlurEffect Migration Mapping
 
-| Legacy (Pre-iOS 26) | Liquid Glass Equivalent |
+| Legacy | Liquid Glass Equivalent |
 |---------------------|------------------------|
 | `UIBlurEffect(style: .systemMaterial)` | `.glassEffect()` (standard) |
 | `UIBlurEffect(style: .systemUltraThinMaterial)` | `.glassEffect(.clear)` (with conditions) |
@@ -664,5 +664,5 @@ Use this checklist when auditing app for Liquid Glass adoption. 30 highest-impac
 
 ---
 
-**Platforms**: OS26, not visionOS (visionOS uses `glassBackgroundEffect`)
+**Platforms**: not visionOS (visionOS uses `glassBackgroundEffect`)
 **Xcode**: 26+

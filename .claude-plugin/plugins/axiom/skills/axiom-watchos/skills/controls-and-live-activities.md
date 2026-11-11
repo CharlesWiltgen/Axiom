@@ -7,7 +7,7 @@ Use when:
 - Deciding whether an iPhone-only control is enough or whether the Watch app needs its own `ControlWidget`
 - Choosing between `StaticControlConfiguration` and `AppIntentControlConfiguration`
 - Surfacing an existing iOS Live Activity on a paired Apple Watch (Dynamic Island → Smart Stack)
-- Supporting Double Tap for the primary action on watchOS 11+
+- Supporting Double Tap for the primary action
 - Debugging why a control works in the gallery but doesn't fire on watch
 
 #### Related Skills
@@ -20,7 +20,7 @@ Use when:
 
 ## Core Principle
 
-**Controls execute actions; widgets display information; Live Activities track bounded events.** watchOS 26 brought the Smart Stack's three-surface unification — pick the right one by primary purpose:
+**Controls execute actions; widgets display information; Live Activities track bounded events.** The Smart Stack unifies all three surfaces — pick the right one by primary purpose:
 
 | If the user wants to... | Use |
 |---|---|
@@ -30,14 +30,14 @@ Use when:
 | Glance at info throughout the day | Widget (see `smart-stack-and-complications.md`) |
 | Follow an event with start + end (flight, match, timer) | Live Activity |
 
-## Controls on Apple Watch (watchOS 26)
+## Controls on Apple Watch
 
-Controls arrived on Apple Watch in watchOS 26. People can place your controls in:
+People can place your controls in:
 
 - **Control Center** on the watch
 - **Smart Stack** alongside widgets and Live Activities
 - **Action button** on Apple Watch Ultra
-- **Double Tap** bound to the primary action (watchOS 11+)
+- **Double Tap** bound to the primary action
 
 ### Two ways a control reaches the watch
 
@@ -139,7 +139,7 @@ struct PerformAction: AppIntent {
 }
 ```
 
-### Configurable control (watchOS 26)
+### Configurable control
 
 For controls where users pick the target — which timer, which room light, which beach — use `AppIntentControlConfiguration` + `AppIntentControlValueProvider`:
 
@@ -231,7 +231,7 @@ The intent's **Target Membership** must include both the app and the widget exte
 
 **Remember the watch filter.** Controls whose action foregrounds the iPhone app don't appear on the watch — `OpenIntent` is iPhone-only territory.
 
-## Double Tap (watchOS 11+)
+## Double Tap
 
 Double Tap binds to the **primary action** of the frontmost surface. On a control, that's the intent you wired to `ControlWidgetToggle` or `ControlWidgetButton` — no extra wiring required. On a regular view, use the `handGestureShortcut(.primaryAction)` modifier on the primary button to opt it into Double Tap.
 

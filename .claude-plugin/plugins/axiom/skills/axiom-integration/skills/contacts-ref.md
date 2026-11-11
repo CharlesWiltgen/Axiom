@@ -5,7 +5,7 @@
 
 The Contacts framework provides programmatic access to the system contact database. ContactsUI provides system view controllers for contact selection and display. ContactProvider enables apps to expose their own contacts to the system.
 
-**Platform**: iOS 9.0+, iPadOS 9.0+, macOS 10.11+, Mac Catalyst 13.1+, watchOS 2.0+, visionOS 1.0+
+**Platform**: not tvOS
 
 ---
 
@@ -18,7 +18,7 @@ The primary gateway for contact data. Because `CNContactStore` fetch methods per
 ```swift
 // Check status (static method)
 let status = CNContactStore.authorizationStatus(for: .contacts)
-// Returns: .notDetermined, .restricted, .denied, .authorized, .limited (iOS 18+)
+// Returns: .notDetermined, .restricted, .denied, .authorized, .limited
 
 // Request access
 let store = CNContactStore()
@@ -212,7 +212,7 @@ Set strings/arrays to empty, other properties to `nil`.
 
 Batch operations for contacts and groups. Don't touch the objects in a request while `execute` runs — they may be modified.
 
-**Platform**: iOS 9.0+, iPadOS 9.0+, macOS 10.11+, Mac Catalyst 13.1+ (no watchOS)
+**Platform**: not watchOS
 
 ## Contact Operations
 
@@ -364,7 +364,7 @@ vcExisting.highlightProperty(withKey: CNContactPhoneNumbersKey, identifier: nil)
 
 ---
 
-# Part 8: Contact Access Button (iOS 18+)
+# Part 8: Contact Access Button
 
 SwiftUI component for privacy-conscious contact access.
 
@@ -404,7 +404,7 @@ Button only grants access when:
 
 ---
 
-# Part 9: contactAccessPicker (iOS 18+)
+# Part 9: contactAccessPicker
 
 Modal sheet for managing limited access contact set. For bulk or non-immediate use cases.
 
@@ -427,7 +427,7 @@ Button("Share More Contacts") {
 
 ---
 
-# Part 10: ContactProvider Framework (iOS 18+)
+# Part 10: ContactProvider Framework
 
 Enables apps to expose contacts to the system Contacts ecosystem from third-party sources.
 
@@ -601,11 +601,11 @@ Error `userInfo` provides: `affectedRecords`, `affectedRecordIdentifiers`, `keyP
 
 | API | iOS | macOS | watchOS | visionOS |
 |-----|-----|-------|---------|----------|
-| CNContactStore | 9.0+ | 10.11+ | 2.0+ | 1.0+ |
-| Limited access | 18.0+ | — | — | — |
-| CNContactPickerViewController | 9.0+ | (Catalyst 13.1+) | — | 1.0+ |
-| CNContactViewController | 9.0+ | (Catalyst 13.1+) | — | 1.0+ |
-| ContactAccessButton | 18.0+ | — | — | — |
+| CNContactStore | ✓ | ✓ | ✓ | ✓ |
+| Limited access | ✓ | — | — | — |
+| CNContactPickerViewController | ✓ | Catalyst only | — | ✓ |
+| CNContactViewController | ✓ | Catalyst only | — | ✓ |
+| ContactAccessButton | ✓ | — | — | — |
 | contactAccessPicker | 18.0+ | — | — | — |
 | ContactProvider | 18.0+ | — | — | — |
 | CNChangeHistoryFetchRequest | 13.0+ | 10.15+ | 6.0+ | 1.0+ |

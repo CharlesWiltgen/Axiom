@@ -2,7 +2,7 @@
 name: music-library
 description: Enumerating the user's Apple Music library — MusicLibraryRequest vs MPMediaQuery, the bulk-property hazard, library identity, and Sync Library replica behavior
 skill_type: discipline
-apple_platforms: iOS 16+, iPadOS 16+, tvOS 16+, watchOS 9+, visionOS 1+, macOS 14+ (MusicKit); MediaPlayer is iOS/iPadOS/visionOS/Mac Catalyst only
+apple_platforms: MusicKit on every platform; MediaPlayer is iOS/iPadOS/visionOS/Mac Catalyst only
 ---
 
 # Apple Music Library Enumeration

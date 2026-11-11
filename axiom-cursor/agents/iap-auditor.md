@@ -43,7 +43,7 @@ Grep for:
   - `shouldAddStorePayment` — promoted-purchase handler (StoreKit 1, deprecated at iOS 18.0)
 ```
 
-StoreKit 1 is deprecated as of iOS 18.0 — `SKPaymentQueue`, `SKProductsRequest`, `SKProduct`, `SKPaymentTransaction`, and `SKPaymentTransactionObserver` all carry `API_DEPRECATED(…, ios(x, 18.0))` and warn when compiled against a modern SDK. Note if the codebase mixes both. Also note whether the app consumes `PurchaseIntent.intents` — the promoted-purchase entry point for StoreKit 2, added in iOS 16.4 — and whether any class adopting `SKPaymentTransactionObserver` implements the optional `shouldAddStorePayment` method (the StoreKit 1 entry point for promoted purchases from the App Store product page, itself deprecated at iOS 18.0 in favour of `PurchaseIntent.intents`).
+StoreKit 1 is deprecated as of iOS 18.0 — `SKPaymentQueue`, `SKProductsRequest`, `SKProduct`, `SKPaymentTransaction`, and `SKPaymentTransactionObserver` all carry `API_DEPRECATED(…, ios(x, 18.0))` and warn when compiled against a modern SDK. Note if the codebase mixes both. Also note whether the app consumes `PurchaseIntent.intents` — the promoted-purchase entry point for StoreKit 2 — and whether any class adopting `SKPaymentTransactionObserver` implements the optional `shouldAddStorePayment` method (the StoreKit 1 entry point for promoted purchases from the App Store product page, itself deprecated at iOS 18.0 in favour of `PurchaseIntent.intents`).
 
 ### Step 2: Identify Product Types in Use
 
@@ -179,7 +179,7 @@ Run all 13 detection patterns. For every grep match, use Read to verify the surr
 - Read each conforming class file; flag classes with the conformance but no `shouldAddStorePayment` method
 - If the codebase has no `SKPaymentTransactionObserver` conformance anywhere it is StoreKit 2-only: report the missing `PurchaseIntent.intents` consumer only when promoted IAPs are known to be listed, and never alongside a working SK1 handler
 **Issue**: Promoted IAPs initiated from the App Store product page are delivered to the app as purchase intents. With no consumer they are silently dropped. Marketing dollars spent on App Store promotion buy nothing — the user taps "Buy" on the product page, the app launches, and nothing happens. There is no error surfaced anywhere.
-**Fix** (StoreKit 2 — `PurchaseIntent.intents` is iOS 16.4+; start the task at app launch):
+**Fix** (StoreKit 2 — start the task at app launch):
 ```swift
 Task {
     for await intent in PurchaseIntent.intents {

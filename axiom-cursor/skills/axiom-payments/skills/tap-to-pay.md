@@ -13,7 +13,7 @@ Tap to Pay on iPhone uses the iPhone's NFC + Secure Element to accept:
 - **Other smartphone digital wallets** (Google Pay, Samsung Pay, etc.)
 - **NFC-enabled loyalty cards** in Apple Wallet — independently of payment, alongside payment, or instead of payment
 
-Hardware requirement: **iPhone XS or later**. The framework headers list iOS 15.4+, iPadOS 15.4+, Mac Catalyst 17.0+, but in practice the **only fully-supported merchant device is iPhone** — Tap to Pay on iPhone is the marketing name and the iPad / Mac surfaces are minimally exercised. Don't ship Tap to Pay on iPad or Mac without verifying with your PSP first.
+Hardware requirement: **iPhone XS or later**, which every iPhone that runs iOS 26 meets. The framework ships for iOS, iPadOS and Mac Catalyst, but in practice the **only fully-supported merchant device is iPhone** — Tap to Pay on iPhone is the marketing name and the iPad / Mac surfaces are minimally exercised. Don't ship Tap to Pay on iPad or Mac without verifying with your PSP first.
 
 Region availability is gated. As of writing: US, UK, Australia, Canada, France, Italy, Netherlands, Germany, Czech Republic, Brazil, Taiwan, and others — Apple expands continuously. **Verify current regions** at `/tap-to-pay` countries page before committing to launch markets.
 

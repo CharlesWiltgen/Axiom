@@ -11,7 +11,7 @@ Use when you need to:
 - ☑ Record video with audio
 - ☑ Handle device rotation correctly (RotationCoordinator)
 - ☑ Make capture feel responsive (zero-shutter-lag)
-- ☑ Make camera launch fast — preview up in half the time (deferred start, iOS 26+)
+- ☑ Make camera launch fast — preview up in half the time (deferred start)
 - ☑ Handle session interruptions (phone calls, multitasking)
 - ☑ Switch between front/back cameras
 - ☑ Switch cameras on iPhone Duo by direction, not position (two front cameras)
@@ -40,9 +40,9 @@ Use when you need to:
 Signs you're making this harder than it needs to be:
 
 - ❌ Calling `startRunning()` on main thread (blocks UI for seconds)
-- ❌ Initializing every output before the first preview frame (slow launch — defer non-preview outputs on iOS 26+)
+- ❌ Initializing every output before the first preview frame (slow launch — defer non-preview outputs)
 - ❌ Creating non-critical UI (mode pickers, image wells) before preview renders
-- ❌ Using deprecated `videoOrientation` instead of RotationCoordinator (iOS 17+)
+- ❌ Using deprecated `videoOrientation` instead of RotationCoordinator
 - ❌ Not observing session interruptions (app freezes on phone call)
 - ❌ Creating new AVCaptureSession for each capture (expensive)
 - ❌ Using `.photo` preset for video (wrong format)
@@ -243,7 +243,7 @@ struct CameraView: View {
 
 **Cost**: 20 min implementation
 
-### Pattern 3: Rotation Handling with RotationCoordinator (iOS 17+)
+### Pattern 3: Rotation Handling with RotationCoordinator
 
 **Use case**: Keep preview and captured photos correctly oriented regardless of device rotation.
 
@@ -299,24 +299,24 @@ func capturePhoto() {
 }
 ```
 
-**iPhone Duo**: The rotation coordinator updates when your app moves between displays — keep applying its angles on every change. Once you apply the capture angle, disable sensor-orientation compensation for performance; every Duo front camera enables it by default: `if #available(iOS 26, *) { photoOutput.isCameraSensorOrientationCompensationEnabled = false }` (skills/camera-capture-ref.md, Sensor Orientation Compensation).
+**iPhone Duo**: The rotation coordinator updates when your app moves between displays — keep applying its angles on every change. Once you apply the capture angle, disable sensor-orientation compensation for performance; every Duo front camera enables it by default: `photoOutput.isCameraSensorOrientationCompensationEnabled = false` (skills/camera-capture-ref.md, Sensor Orientation Compensation).
 
 **Cost**: 45 min implementation, prevents 2+ hours debugging rotation issues
 
-### Pattern 4: Responsive Capture Pipeline (iOS 17+)
+### Pattern 4: Responsive Capture Pipeline
 
 **Use case**: Make photo capture feel instant with zero-shutter-lag, overlapping captures, and responsive button states.
 
-**iOS 17+ introduces four complementary APIs** that work together for maximum responsiveness:
+**Four complementary APIs** that work together for maximum responsiveness:
 
 #### 4a. Zero Shutter Lag
 
-Uses a ring buffer of recent frames to "time travel" back to the exact moment you tapped the shutter. Enabled automatically for iOS 17+ apps.
+Uses a ring buffer of recent frames to "time travel" back to the exact moment you tapped the shutter. Enabled by default.
 
 ```swift
 // Check if supported for current format
 if photoOutput.isZeroShutterLagSupported {
-    // Enabled by default for apps linking iOS 17+
+    // Enabled by default
     // Opt out if causing issues:
     // photoOutput.isZeroShutterLagEnabled = false
 }
@@ -440,7 +440,7 @@ func capturePhoto() {
 }
 ```
 
-**Deferred Processing (iOS 17+)**:
+**Deferred Processing**:
 
 For maximum responsiveness, capture returns immediately with proxy image, full Deep Fusion processing happens in background:
 
@@ -496,7 +496,7 @@ func photoOutput(_ output: AVCapturePhotoOutput,
 ```swift
 // Request with secondary degraded image for smoother UX
 let options = PHImageRequestOptions()
-options.allowSecondaryDegradedImage = true  // New in iOS 17
+options.allowSecondaryDegradedImage = true
 
 PHImageManager.default().requestImage(
     for: asset,
@@ -728,7 +728,7 @@ extension CameraManager: AVCaptureFileOutputRecordingDelegate {
 
 **Cost**: 45 min implementation
 
-### Pattern 8: Fast Camera Launch with Deferred Start (iOS 26+)
+### Pattern 8: Fast Camera Launch with Deferred Start
 
 **Use case**: Get the preview frame on screen as fast as possible — Apple measured launch cut roughly in half with deferred start (WWDC 2026-303). The single most important factor in a camera launch feeling fast is how quickly preview appears.
 
@@ -825,7 +825,7 @@ func startCamera() {
 
 ### Anti-Pattern 2: Using Deprecated videoOrientation
 
-**Wrong** (pre-iOS 17):
+**Wrong**:
 ```swift
 // Manually tracking orientation
 NotificationCenter.default.addObserver(
@@ -837,7 +837,7 @@ NotificationCenter.default.addObserver(
 }
 ```
 
-**Right** (iOS 17+):
+**Right**:
 ```swift
 let coordinator = AVCaptureDevice.RotationCoordinator(device: camera, previewLayer: preview)
 // Automatically tracks gravity, provides angles
@@ -977,7 +977,7 @@ Before shipping camera features:
 - ☑ Capture button shows immediate feedback
 - ☑ Deferred processing considered for maximum speed
 
-**Launch Performance** (iOS 26+):
+**Launch Performance**:
 - ☑ Non-preview outputs have `isDeferredStartEnabled = true`
 - ☑ Session created off the main thread, in parallel with UI setup
 - ☑ Single `commitConfiguration()` during launch
@@ -1001,7 +1001,7 @@ Before shipping camera features:
 - ☑ User-facing camera chosen by direction (27.1 API) or through the virtual front camera — never by `position` alone
 - ☑ Preview mirrored when a rear camera faces the user and unmirrored when it faces away
 - ☑ Rotation angles re-applied when the app changes displays
-- ☑ Sensor-orientation compensation disabled once the capture angle is applied (iOS 26+)
+- ☑ Sensor-orientation compensation disabled once the capture angle is applied
 - ☑ Switching between individual cameras creates a new rotation coordinator for the new device
 - ☑ Direction changes reconfigure the session on the camera actor or session queue, never on the main actor
 - ☑ Tested closed, open, and flipped open with the app on the outer display

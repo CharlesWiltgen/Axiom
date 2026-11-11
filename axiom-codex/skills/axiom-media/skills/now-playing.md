@@ -1,10 +1,9 @@
 
 # Now Playing Integration Guide
 
-**Purpose**: Prevent the 4 most common Now Playing issues on iOS 18+: info not appearing, commands not working, artwork problems, and state sync issues
+**Purpose**: Prevent the 4 most common Now Playing issues: info not appearing, commands not working, artwork problems, and state sync issues
 
 **Swift Version**: Swift 6.0+
-**iOS Version**: iOS 18+
 **Xcode**: Xcode 16+
 
 ## Core Philosophy
@@ -21,7 +20,7 @@
 - Now Playing info doesn't appear on Lock Screen or Control Center
 - Play/pause/skip buttons are grayed out or don't respond
 - Album artwork is missing, wrong, or flickers between images
-- Animated lock-screen artwork (iOS 26+) not appearing — see Pattern 8
+- Animated lock-screen artwork not appearing — see Pattern 8
 - Control Center shows "Playing" when app is paused, or vice versa
 - Apple Music or other apps "steal" Now Playing status
 - Implementing Now Playing for the first time
@@ -32,9 +31,9 @@
 ❌ **Do NOT use this skill for**:
 - Background audio configuration details (see AVFoundation skill)
 
-### iOS 26 Note
+### Liquid Glass Note
 
-iOS 26 introduces **Liquid Glass visual design** for Lock Screen and Control Center Now Playing widgets. This is **automatic system behavior** — no code changes required. The patterns in this skill remain valid for iOS 26.
+Lock Screen and Control Center Now Playing widgets use **Liquid Glass visual design** automatically — no code changes required.
 
 ### NowPlaying framework `OS27`
 
@@ -59,7 +58,7 @@ The 27 releases add a Swift-native **NowPlaying framework** (`import NowPlaying`
 - Artwork never appears (format/size issue)
 - Play/pause state incorrect after backgrounding (not updating on playback rate changes)
 - Another app "steals" Now Playing (didn't meet eligibility requirements)
-- `playbackState` property doesn't update (available on iOS 13+ but only *applies* on macOS; use playbackRate on iOS!)
+- `playbackState` property doesn't update (exists on iOS but only *applies* on macOS; use playbackRate on iOS!)
 
 **FORBIDDEN Assumptions:**
 - "Just set nowPlayingInfo and it works" - Must have AVAudioSession + command handlers
@@ -110,7 +109,7 @@ if let info = MPNowPlayingInfoCenter.default().nowPlayingInfo {
 | No commands have targets | System ignores app | Pattern 2 |
 | Commands have targets but isEnabled = false | UI grayed out | Pattern 2 |
 | Artwork is nil | MPMediaItemPropertyArtwork never set (or set to a UIImage) | Pattern 3 |
-| Animated artwork key set but iOS 26 lock screen still shows static | Key not in `supportedAnimatedArtworkKeys` (silently disregarded) | Pattern 8 |
+| Animated artwork key set but lock screen still shows static | Key not in `supportedAnimatedArtworkKeys` (silently disregarded) | Pattern 8 |
 | playbackRate is 0.0 when playing | Control Center shows paused | Pattern 4 |
 | Background mode "audio" not in Info.plist | Info disappears on lock | Pattern 1 |
 
@@ -161,7 +160,7 @@ Now Playing not working? (MediaPlayer path — MPNowPlayingInfoCenter / MPRemote
 │  │  └─ Race condition between sources → Pattern 3c
 │  ├─ Artwork flickering?
 │  │  └─ Multiple updates in rapid succession → Pattern 3d
-│  └─ Animated artwork not appearing on iOS 26 lock screen?
+│  └─ Animated artwork not appearing on lock screen?
 │     └─ Missing capability gate or wrong aspect ratio → Pattern 8
 │
 ├─ State sync issues?
@@ -478,7 +477,7 @@ class NowPlayingService {
 - No flickering when track changes
 - Artwork persists after backgrounding
 
-**For iOS 26+ animated artwork** (full-screen Lock Screen video), see Pattern 8. Always set `MPMediaItemPropertyArtwork` (this pattern) alongside the animated keys so iOS 18-25 users still see static artwork.
+**For animated artwork** (full-screen Lock Screen video), see Pattern 8. Always set `MPMediaItemPropertyArtwork` (this pattern) alongside the animated keys — the system falls back to it whenever animation is suppressed.
 
 ---
 
@@ -602,12 +601,11 @@ class NowPlayingService {
 
 ---
 
-## Pattern 5: MPNowPlayingSession (iOS 16+ Recommended Approach)
+## Pattern 5: MPNowPlayingSession (Recommended Approach)
 
 **Time cost**: 20-30 minutes
 
 ### When to Use MPNowPlayingSession
-- iOS 16+ (available since iOS 16, previously tvOS only)
 - Using AVPlayer for playback
 - Want automatic publishing of playback state
 - Multiple players (Picture-in-Picture scenarios)
@@ -988,18 +986,17 @@ MediaPlayer path. On the NowPlaying path, Before Implementing, AVAudioSession Se
 
 ---
 
-## Pattern 8: Animated Artwork (iOS 26+)
+## Pattern 8: Animated Artwork
 
 **Time cost**: 20-40 minutes
 
-iOS 26 introduces full-screen animated Lock Screen artwork via `MPMediaItemAnimatedArtwork`. Apple opened this API to all third-party audio apps — music, audiobooks, podcasts, anything with motion-friendly cover art.
+Full-screen animated Lock Screen artwork comes from `MPMediaItemAnimatedArtwork`. Apple opened this API to all third-party audio apps — music, audiobooks, podcasts, anything with motion-friendly cover art.
 
 ### Symptom
-- Animated artwork doesn't appear on iOS 26 Lock Screen — falls back to static
+- Animated artwork doesn't appear on the Lock Screen — falls back to static
 - Animated keys set but seemingly ignored
 - New artwork doesn't update when track changes
 - Animated artwork loads then disappears
-- Crashes on iOS 18-25 (referencing iOS 26-only symbols)
 
 ### BAD Code
 
@@ -1030,9 +1027,9 @@ let artwork = MPMediaItemAnimatedArtwork(
     }
 )
 
-// ❌ WRONG — Dropping static artwork when adding animated (breaks iOS 18-25)
+// ❌ WRONG — Dropping static artwork when adding animated (breaks the suppressed-animation fallback)
 nowPlayingInfo.removeValue(forKey: MPMediaItemPropertyArtwork)
-nowPlayingInfo[MPNowPlayingInfoProperty1x1AnimatedArtwork] = animatedArtwork  // ❌ iOS 18-25 now show no artwork
+nowPlayingInfo[MPNowPlayingInfoProperty1x1AnimatedArtwork] = animatedArtwork  // ❌ No artwork when animation is suppressed
 ```
 
 ### GOOD Code
@@ -1045,35 +1042,31 @@ class AnimatedArtworkService {
     func updateNowPlaying(for track: Track, staticImage: UIImage) {
         var nowPlayingInfo = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
 
-        // Always set static artwork — backward compat for iOS 18-25
-        // and the system fallback when animation is suppressed (low power, Reduce Motion, etc.)
+        // Always set static artwork — the system fallback when animation is suppressed (low power, Reduce Motion, etc.)
         // @Sendable: the system calls this off the main thread (Pattern 3)
         let staticArtwork = MPMediaItemArtwork(boundsSize: staticImage.size) { @Sendable [staticImage] _ in
             staticImage
         }
         nowPlayingInfo[MPMediaItemPropertyArtwork] = staticArtwork
 
-        // iOS 26+ animated artwork — gated on platform support
-        if #available(iOS 26.0, macOS 26.0, tvOS 26.0, visionOS 26.0, watchOS 26.0, *) {
-            let supported = MPNowPlayingInfoCenter.supportedAnimatedArtworkKeys
+        // Animated artwork — gated on the keys this platform accepts
+        let supported = MPNowPlayingInfoCenter.supportedAnimatedArtworkKeys
 
-            // ✅ Use album-stable ID, NOT track-unique — same animation across album songs
-            let artworkID = "album:\(track.albumID)"
+        // ✅ Use album-stable ID, NOT track-unique — same animation across album songs
+        let artworkID = "album:\(track.albumID)"
 
-            if supported.contains(MPNowPlayingInfoProperty1x1AnimatedArtwork) {
-                nowPlayingInfo[MPNowPlayingInfoProperty1x1AnimatedArtwork] =
-                    makeAnimatedArtwork(artworkID: artworkID, aspect: .square, track: track)
-            }
-            if supported.contains(MPNowPlayingInfoProperty3x4AnimatedArtwork) {
-                nowPlayingInfo[MPNowPlayingInfoProperty3x4AnimatedArtwork] =
-                    makeAnimatedArtwork(artworkID: artworkID, aspect: .tall, track: track)
-            }
+        if supported.contains(MPNowPlayingInfoProperty1x1AnimatedArtwork) {
+            nowPlayingInfo[MPNowPlayingInfoProperty1x1AnimatedArtwork] =
+                makeAnimatedArtwork(artworkID: artworkID, aspect: .square, track: track)
+        }
+        if supported.contains(MPNowPlayingInfoProperty3x4AnimatedArtwork) {
+            nowPlayingInfo[MPNowPlayingInfoProperty3x4AnimatedArtwork] =
+                makeAnimatedArtwork(artworkID: artworkID, aspect: .tall, track: track)
         }
 
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nowPlayingInfo
     }
 
-    @available(iOS 26.0, *)
     private func makeAnimatedArtwork(
         artworkID: String,
         aspect: ArtworkAspect,
@@ -1113,7 +1106,7 @@ enum ArtworkAspect { case square, tall }
 
 **Local file URLs only.** The video handler must return a `file://` URL on disk. Download to a cache directory first, then return that path. URLs must remain valid for the lifetime of the `MPMediaItemAnimatedArtwork` in your `nowPlayingInfo` — invalidate them only when you replace or remove the artwork.
 
-**Always set static `MPMediaItemPropertyArtwork` too.** The system falls back to the preview image (and to your static `MPMediaItemArtwork`) under several conditions: low-power mode, low-data mode, high thermal level, Reduce Motion enabled, or Auto-Play Animated Images turned off. Plus iOS 18-25 users see only the static artwork.
+**Always set static `MPMediaItemPropertyArtwork` too.** The system falls back to the preview image (and to your static `MPMediaItemArtwork`) under several conditions: low-power mode, low-data mode, high thermal level, Reduce Motion enabled, or Auto-Play Animated Images turned off.
 
 ### Asset Recommendations
 
@@ -1166,12 +1159,10 @@ Prefer the async forms unless you're bridging callback-based code.
 
 ### Verification
 
-- Run on iOS 26+ device or simulator (animated APIs are no-ops on older OS)
 - Confirm `MPNowPlayingInfoCenter.supportedAnimatedArtworkKeys` includes the keys you set
 - Lock the device — animated artwork plays full-screen behind Liquid Glass platter
 - Toggle Settings → Accessibility → Motion → Auto-Play Animated Images off — preview image should appear
 - Enable Low Power Mode — preview image should appear
-- Verify static `MPMediaItemPropertyArtwork` still appears on an iOS 18 device (backward compat)
 - Switch tracks within the same album → no re-download (same `artworkID`)
 - Switch albums → re-request fires (different `artworkID`)
 

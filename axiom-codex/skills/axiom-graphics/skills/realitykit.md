@@ -2,7 +2,6 @@
 # RealityKit Development Guide
 
 **Purpose**: Build 3D content, AR experiences, and spatial computing apps using RealityKit's Entity-Component-System architecture
-**iOS Version**: iOS 13+ (base), iOS 18+ (RealityView on iOS), visionOS 1.0+
 **Xcode**: Xcode 15+
 
 ## When to Use This Skill
@@ -252,7 +251,7 @@ scene.subscribe(to: SceneEvents.Update.self) { event in
 
 ## 5. SwiftUI Integration
 
-### RealityView (iOS 18+, visionOS 1.0+)
+### RealityView
 
 ```swift
 struct ContentView: View {
@@ -385,7 +384,7 @@ let anchor = AnchorEntity(.face)
 let anchor = AnchorEntity(.body)
 ```
 
-### SpatialTrackingSession (iOS 18+)
+### SpatialTrackingSession
 
 ```swift
 let session = SpatialTrackingSession()
@@ -413,9 +412,9 @@ if let notSupported = result {
 
 ## 7. Interaction
 
-### ManipulationComponent (visionOS 26+ only)
+### ManipulationComponent (visionOS only)
 
-`ManipulationComponent` is visionOS 26.0+ only — it is `@available(iOS, unavailable)` and `@available(macOS, unavailable)`. It has only `init()`; there is no `allowedModes` parameter and no `.translate/.rotate/.scale` mode enum.
+`ManipulationComponent` is visionOS-only — it is `@available(iOS, unavailable)` and `@available(macOS, unavailable)`. It has only `init()`; there is no `allowedModes` parameter and no `.translate/.rotate/.scale` mode enum.
 
 ```swift
 // Recommended: configure an entity for manipulation in one call (visionOS)

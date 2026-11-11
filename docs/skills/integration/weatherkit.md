@@ -3,7 +3,6 @@ name: weatherkit
 description: Apple Weather data — forecasts, alerts, the 500K/month quota, and mandatory attribution
 skill_type: skill
 version: 1.0
-apple_platforms: iOS 16+, iPadOS 16+, macOS 13+, tvOS 16+, watchOS 9+, visionOS 1+
 ---
 
 # WeatherKit

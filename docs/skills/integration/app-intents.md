@@ -3,7 +3,6 @@ name: app-intents
 description: The App Intents traps that compile but fail at run time — cold-launch dependency crashes, intents that run twice, errors Siri shows as generic, results the system can't see, and identifiers that break saved shortcuts
 skill_type: skill
 version: 1.0
-apple_platforms: iOS 16+, macOS 13+, watchOS 9+, tvOS 16+, visionOS 1+ (individual APIs note their own floors)
 ---
 
 # App Intents: Traps That Compile

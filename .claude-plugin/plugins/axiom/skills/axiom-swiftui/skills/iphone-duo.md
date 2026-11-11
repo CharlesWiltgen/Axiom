@@ -153,14 +153,14 @@ struct ItemRow: View {
 ```
 
 ```swift
-// UIKit menu action (iOS 15): where new windows aren't available the alternate runs;
+// UIKit menu action: where new windows aren't available the alternate runs;
 // with no alternate, the talks say the item hides (111464)
 let openHere = UIAction(title: "Open") { _ in showDetailInCurrentWindow() }
 let newWindow = UIWindowScene.ActivationAction(alternate: openHere) { _ in
     UIWindowScene.ActivationConfiguration(userActivity: detailActivity)
 }
 
-// Direct request: fails on the outer display, so handle the error (iOS 17)
+// Direct request: fails on the outer display, so handle the error
 let request = UISceneSessionActivationRequest(role: .windowApplication, userActivity: detailActivity)
 UIApplication.shared.activateSceneSession(for: request) { error in
     logger.error("Window request failed: \(error.localizedDescription, privacy: .public)")
@@ -172,7 +172,7 @@ The Swift name is `UIWindowScene.ActivationAction`; the ObjC name `UIWindowScene
 
 #### Match the new corners and support landscape
 
-`ConcentricRectangle` / `UICornerConfiguration` (iOS 26) are updated for Duo's display corners — skills/26-ref.md (Corner Concentricity). Support landscape on the outer display; people may set the phone down like a tent.
+`ConcentricRectangle` / `UICornerConfiguration` are updated for Duo's display corners — skills/26-ref.md (Corner Concentricity). Support landscape on the outer display; people may set the phone down like a tent.
 
 #### Test both halves of Split View
 

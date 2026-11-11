@@ -5,7 +5,7 @@
 
 ## Overview
 
-StoreKit 2 is Apple's modern in-app purchase framework with async/await APIs, automatic receipt validation, and SwiftUI integration. This reference covers every API, the iOS 18.4 and 26.4 additions, and the 27-cycle (WWDC 2026) changes.
+StoreKit 2 is Apple's modern in-app purchase framework with async/await APIs, automatic receipt validation, and SwiftUI integration. This reference covers every API, the 26.4 additions, and the 27-cycle (WWDC 2026) changes.
 
 ### Product Types Supported
 
@@ -73,7 +73,7 @@ ASC configuration (volume pricing bands, ASM-only restriction, availability) is 
 
 Use this reference when:
 - Implementing in-app purchases with StoreKit 2
-- Understanding new iOS 18.4 fields (appTransactionID, offerPeriod, etc.)
+- Understanding transaction fields (appTransactionID, offerPeriod, etc.)
 - Adding commitment billing plans, subscription bundles/suites, or group/volume selling
 - Looking up specific API signatures and parameters
 - Planning subscription architecture
@@ -222,7 +222,7 @@ for offer in offers {
 
 ### Purchase Methods
 
-**Purchase with UI Context (iOS 18.2+)**:
+**Purchase with UI Context**:
 ```swift
 let product: Product
 let scene: UIWindowScene
@@ -339,7 +339,7 @@ case .pending:
 
 `Transaction` represents a successful in-app purchase. Contains purchase metadata, product ID, purchase date, and for subscriptions, expiration date.
 
-### New Fields (iOS 18.4)
+### Additional Fields
 
 **appTransactionID**:
 ```swift
@@ -395,7 +395,7 @@ transaction.revocationReason // .developerIssue, .other, or .upgradedToBundle (2
 **Offer Fields**:
 ```swift
 if let offer = transaction.offer {
-    offer.type // .introductory, .promotional, .code, .winBack (iOS 18+)
+    offer.type // .introductory, .promotional, .code, .winBack
     offer.id // Offer identifier from App Store Connect
     offer.paymentMode // .freeTrial, .payAsYouGo, .payUpFront, .oneTime
 }
@@ -403,7 +403,7 @@ if let offer = transaction.offer {
 
 #### From WWDC 2025-241:8:00
 
-Server-signed payloads can additionally carry `offerType: 5` (retention offer, WWDC 2026). The Xcode 27.3 SDK adds the client value `Transaction.OfferType.retention` (raw value 5), back-deployed (`@backDeployed(before: anyAppleOS 27.3)`, available from iOS 15), so code can name it on older OSes; it compiles only with Xcode 27.3 or later. See Retention Messaging API below.
+Server-signed payloads can additionally carry `offerType: 5` (retention offer, WWDC 2026). The Xcode 27.3 SDK adds the client value `Transaction.OfferType.retention` (raw value 5), back-deployed (`@backDeployed(before: anyAppleOS 27.3)`), so code can name it on OS 26; it compiles only with Xcode 27.3 or later. See Retention Messaging API below.
 
 ### Current Entitlements
 
@@ -422,7 +422,7 @@ for await result in Transaction.currentEntitlements {
 
 #### From WWDC 2025-241
 
-**Get Entitlements for Specific Product (iOS 18.4+)**:
+**Get Entitlements for Specific Product**:
 ```swift
 let productID = "com.app.premium"
 
@@ -463,7 +463,7 @@ for await result in Transaction.all {
 }
 ```
 
-**Get Transactions for Product (iOS 18.4+)**:
+**Get Transactions for Product**:
 ```swift
 for await result in Transaction.all(for: productID) {
     guard let transaction = try? result.payloadValue else {
@@ -565,7 +565,7 @@ await transaction.finish()
 
 `AppTransaction` represents the original app download. Available via `AppTransaction.shared`; OS27 adds `AppTransaction.all` and `storeType` — see the Advanced Commerce additions in the Overview.
 
-### New Fields (iOS 18.4)
+### Additional Fields
 
 **appTransactionID**:
 ```swift
@@ -654,7 +654,7 @@ if appTransaction.originalPlatform == .iOS,
 
 `SubscriptionRenewalInfo` (the shipped alias for `Product.SubscriptionInfo.RenewalInfo`) provides information about auto-renewable subscription renewal state, including whether it will renew, expiration reason, and upcoming offers.
 
-### New Fields (iOS 18.4)
+### Additional Fields
 
 **appTransactionID**:
 ```swift
@@ -827,7 +827,7 @@ let activeStatus = statuses
 
 #### From WWDC 2025-241:6:22
 
-**For Specific Transaction (iOS 18.4+)**:
+**For Specific Transaction**:
 ```swift
 let transactionID = transaction.id
 
@@ -969,7 +969,7 @@ func buySeats(_ product: Product, total: Int, in scene: UIWindowScene) async thr
 
 ## StoreKit Views
 
-### ProductView (iOS 17+)
+### ProductView
 
 **Basic Usage**:
 ```swift
@@ -1017,7 +1017,7 @@ ProductView(id: productID)
     .productViewStyle(.large)  // Prominent
 ```
 
-### StoreView (iOS 17+)
+### StoreView
 
 **Basic Store**:
 ```swift
@@ -1047,7 +1047,7 @@ struct ContentView: View {
 }
 ```
 
-### SubscriptionStoreView (iOS 17+)
+### SubscriptionStoreView
 
 **Basic Subscription Store**:
 ```swift
@@ -1078,14 +1078,14 @@ SubscriptionStoreView(groupID: groupID) {
 .subscriptionStoreControlStyle(.automatic)    // Default
 .subscriptionStoreControlStyle(.picker)       // Horizontal picker
 .subscriptionStoreControlStyle(.buttons)      // Stacked buttons
-.subscriptionStoreControlStyle(.prominentPicker) // Large picker (iOS 17+)
+.subscriptionStoreControlStyle(.prominentPicker) // Large picker
 ```
 
 #### From WWDC 2025-241
 
-### SubscriptionOfferView (iOS 26.0+)
+### SubscriptionOfferView
 
-Available on iOS and visionOS 26.0+; unavailable on macOS, macCatalyst, tvOS and watchOS.
+Available on iOS and visionOS; unavailable on macOS, macCatalyst, tvOS and watchOS.
 
 **Basic Offer View**:
 ```swift
@@ -1215,7 +1215,7 @@ SubscriptionStoreView(groupID: groupID)
 
 #### From WWDC 2025-241:12:17
 
-### subscriptionStatusTask Modifier (iOS 17.0+)
+### subscriptionStatusTask Modifier
 
 Track subscription status at the app level with a SwiftUI modifier. Eliminates manual polling by reacting to status changes automatically.
 
@@ -1250,11 +1250,11 @@ struct MyApp: App {
 
 ---
 
-## Offer Codes (iOS 18.2+)
+## Offer Codes
 
 ### Overview
 
-Offer codes now support all product types (previously subscription-only):
+Offer codes support all product types:
 - Consumables
 - Non-consumables
 - Non-renewing subscriptions
@@ -1336,7 +1336,7 @@ if let offer = transaction.offer {
         // One-time discounted price for entire duration
         break
     case .oneTime:
-        // ✨ New: One-time offer code redemption (iOS 17.2+)
+        // One-time offer code redemption
         break
     default:
         break
@@ -1531,7 +1531,7 @@ Seat revocations from group/volume purchasing surface as `ASSIGNMENT_REVOKE` —
 
 Retention messages appear in the subscription cancellation flow. The ASC-configuration side (views, message/image rules, retention offers, save-rate guidance) lives in `axiom-shipping (skills/app-store-ref.md)` Part 11; this is the server surface.
 
-**Retention offers in signed payloads** — redeeming a retention offer surfaces as a new `offerType` value of `5` in the signed transaction and renewal info, with the usual offer fields (`offerIdentifier`, `offerDiscountType`, `offerPeriod`) populated as expected. The Xcode 27.3 SDK adds `Transaction.OfferType.retention` (raw value 5, back-deployed to iOS 15). With an older Xcode (`.winBack`, raw value 4, is the last named case), match the raw value.
+**Retention offers in signed payloads** — redeeming a retention offer surfaces as a new `offerType` value of `5` in the signed transaction and renewal info, with the usual offer fields (`offerIdentifier`, `offerDiscountType`, `offerPeriod`) populated as expected. The Xcode 27.3 SDK adds `Transaction.OfferType.retention` (raw value 5, back-deployed so it works on OS 26). With an older Xcode (`.winBack`, raw value 4, is the last named case), match the raw value.
 
 **Real-time Retention Messaging** — your server answers a server-to-server HTTP request from the App Store at cancellation time. Requires passing a sandbox performance test before production, and access is granted via an interest form. The Retention Messaging API lives at `https://api.storekit.apple.com/inApps/v1/messaging`:
 
@@ -1785,7 +1785,7 @@ try await Product.products(for: productIDs)
 // Purchase
 try await product.purchase(confirmIn: scene)
 
-// Current entitlements (iOS 18.4+)
+// Current entitlements
 Transaction.currentEntitlements(for: productID)
 
 // Transaction listener

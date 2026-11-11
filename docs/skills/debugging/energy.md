@@ -59,7 +59,7 @@ Questions you can ask your assistant that will draw from this skill:
 ### Location
 - Continuous updates compared with significant-change monitoring
 - Choosing the accuracy you actually need, and `distanceFilter`
-- `CLLocationUpdate` stationary detection (iOS 26+)
+- `CLLocationUpdate` stationary detection
 - Justifying background location
 
 ### Display
@@ -69,7 +69,7 @@ Questions you can ask your assistant that will draw from this skill:
 
 ### Background Execution and System Signals
 - The EMRCA principles (Efficient, Minimal, Resilient, Courteous, Adaptive)
-- `BGProcessingTask`, and `BGContinuedProcessingTask` for user-initiated work (iOS 26+)
+- `BGProcessingTask`, and `BGContinuedProcessingTask` for user-initiated work
 - Responding to Low Power Mode
 - Responding to `systemPrefersReducedResourceUsage` in SwiftUI and UIKit (iOS 27)
 

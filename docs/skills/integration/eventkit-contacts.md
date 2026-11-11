@@ -3,12 +3,12 @@ name: eventkit-contacts
 description: Calendar events, reminders, and contacts skill suite
 skill_type: suite
 version: 1.0
-apple_platforms: iOS 4+, iPadOS 4+, macOS 10.8+, watchOS 2+
+apple_platforms: not tvOS
 ---
 
 # EventKit & Contacts
 
-Four skills covering calendar events, reminders, and contact access for iOS. Built around the permission models that changed significantly in iOS 17 (EventKit) and iOS 18 (Contacts).
+Four skills covering calendar events, reminders, and contact access for iOS. Built around the EventKit access levels and the Contacts limited-access model.
 
 ## Skills in This Suite
 
@@ -25,14 +25,14 @@ Four skills covering calendar events, reminders, and contact access for iOS. Bui
 - Adding events to the user's calendar
 - Creating or managing reminders
 - Choosing between EventKitUI, write-only, or full access
-- Migrating from pre-iOS 17 permission APIs
+- Migrating from deprecated permission APIs
 - Implementing Siri Event Suggestions or virtual conference extensions
 
 **Contacts skills** when you're:
 - Reading or writing contacts
 - Choosing between picker, Contact Access Button, or full store access
 - Implementing contact search or selection UIs
-- Migrating to iOS 18 limited access
+- Handling limited contact access
 - Building a Contact Provider extension
 
 ## Example Prompts
@@ -43,7 +43,7 @@ Four skills covering calendar events, reminders, and contact access for iOS. Bui
 - "How do I let users pick a contact in SwiftUI?"
 - "What's the Contact Access Button and when should I use it?"
 - "How do I implement Siri Event Suggestions for restaurant reservations?"
-- "How do I handle iOS 18 limited contact access?"
+- "How do I handle limited contact access?"
 - "How do I detect contact changes for sync?"
 
 ## Key Concepts
@@ -54,7 +54,7 @@ Most apps only need **Tier 1** — zero permission prompts.
 
 | Tier | Method | Use Case |
 |------|--------|----------|
-| No access | `EKEventEditViewController` | Add single events via system UI (iOS 17+ out-of-process) |
+| No access | `EKEventEditViewController` | Add single events via out-of-process system UI |
 | No access | Siri Event Suggestions | Reservation-style events (restaurant, flight, hotel) |
 | Write-only | `requestWriteOnlyAccessToEvents()` | Custom UI, batch saves, silent creation |
 | Full access | `requestFullAccessToEvents()` | Read, modify, delete existing events |
@@ -67,7 +67,7 @@ Most apps should use **Contact Access Button** or **CNContactPickerViewControlle
 | Level | Behavior |
 |-------|----------|
 | Not Determined | ContactAccessButton works — auto-triggers simplified prompt on tap |
-| Limited (iOS 18+) | App sees only user-selected contacts. Same API surface, different visibility. |
+| Limited | App sees only user-selected contacts. Same API surface, different visibility. |
 | Full | Read/write all contacts. Reserve for apps where contacts are the core feature. |
 | Denied | No access to contact data. |
 
@@ -87,7 +87,7 @@ editVC.editViewDelegate = self
 present(editVC, animated: true)  // No permission prompt needed
 ```
 
-### Key Pattern: Contact Access Button (iOS 18+)
+### Key Pattern: Contact Access Button
 
 ```swift
 ContactAccessButton(queryString: searchText) { identifiers in
@@ -100,7 +100,7 @@ ContactAccessButton(queryString: searchText) { identifiers in
 | Mistake | Cost | Fix |
 |---------|------|-----|
 | Requesting full Calendar access for "add to calendar" | 1–2 sprint days recovering denied users | Use EventKitUI or write-only access |
-| Calling deprecated `requestAccess(to:)` on iOS 17 | Throws error, no prompt | Use `requestFullAccessToEvents()` |
+| Calling deprecated `requestAccess(to:)` | Throws error, no prompt | Use `requestFullAccessToEvents()` |
 | Missing the access-level usage-description key | Not a silent denial — EventKit falls back to the older key, so the prompt shows the wrong string | Add `NSCalendarsFullAccessUsageDescription` (or the key matching the level you request) |
 | Accessing unfetched key on CNContact | Crash | Always specify `keysToFetch` |
 | Using CNContactStore for one-time picking | Unnecessary permission prompt | Use CNContactPickerViewController |

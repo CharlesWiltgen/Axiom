@@ -31,7 +31,7 @@ The auditor reads both `project.pbxproj` and JSON5 `project.xcproj` inside `.xco
 
 ## Related
 
-- **foundation-models** skill (axiom-ai) — on-device AI implementation patterns (iOS 26+)
+- **foundation-models** skill (axiom-ai) — on-device AI implementation patterns
 - **foundation-models-ref** skill (axiom-ai) — complete API reference with WWDC 2025 examples
 - **foundation-models-diag** skill (axiom-ai) — Foundation Models troubleshooting
 - **concurrency-auditor** agent — overlaps on UI freezes from synchronous main-actor work around generation

@@ -116,7 +116,7 @@ Use this router when:
 **API reference with code** → See skills/energy-ref.md
 - Complete WWDC code examples
 - Timer, network, location efficiency
-- BGContinuedProcessingTask (iOS 26)
+- BGContinuedProcessingTask
 - MetricKit setup
 
 **Energy scan** → Launch `energy-auditor` agent or `/axiom:audit energy` (8 anti-patterns: timer abuse, polling, continuous location, animation leaks, background mode misuse, network inefficiency, GPU waste, disk I/O)
@@ -154,7 +154,7 @@ Use this router when:
 - New Swift-first API (`OS27`): MetricManager AsyncSequence streams, typed MetricResult metrics (incl. Metal frame rate, storage), typed diagnostics with termination categories, launch-task tracking
 - Per-state metrics (StateReporting framework, `OS27`): split hitch/hang/memory metrics by tab, mode, or experiment
 - Crash reporter extensions (CrashReportExtension framework, `OS27`): process crashes at crash time with in-extension symbolication (Part 10)
-- MXMetricPayload / MXDiagnosticPayload parsing (legacy, iOS 13–26)
+- MXMetricPayload / MXDiagnosticPayload parsing (legacy; the only MetricKit API on 26)
 - Field performance data collection
 - Integration with crash reporting
 

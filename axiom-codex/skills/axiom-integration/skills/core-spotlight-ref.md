@@ -55,7 +55,7 @@ Do NOT use this skill for:
 
 The index stays on device and private to the device owner: never sent to Apple, never synced to the person's other devices — index on each device. Your app owns indexing and upkeep, either while running or from an index extension (`CSIndexExtensionRequestHandler`) the system calls on demand.
 
-**macOS: Spotlight File Import extensions (`CSImportExtension`) do nothing**, though the SDK declares the class macOS 12+ and it compiles. To expose custom file types to Spotlight on macOS, write a Spotlight importer plugin (`.mdimporter`).
+**macOS: Spotlight File Import extensions (`CSImportExtension`) do nothing**, though the SDK declares the class on macOS and it compiles. To expose custom file types to Spotlight on macOS, write a Spotlight importer plugin (`.mdimporter`).
 
 ### Creating Searchable Items
 
@@ -313,7 +313,7 @@ let item = CSSearchableItem(appEntity: order)
 CSSearchableIndex.default().indexSearchableItems([item])
 ```
 
-**Note** `IndexedEntity` supplies no `defaultQuery` — declare one, as above (adopt `IndexedEntityQuery` (iOS 27+) rather than `EntityQuery` if your app also answers the system's reindex requests). The `indexingKey:` form of `@Property` is iOS 18.4+.
+**Note** `IndexedEntity` supplies no `defaultQuery` — declare one, as above (adopt `IndexedEntityQuery` (iOS 27+) rather than `EntityQuery` if your app also answers the system's reindex requests).
 
 #### Associate Entity with Existing Item
 ```swift
@@ -380,7 +380,7 @@ let fileTool = SpotlightSearchTool(
 
 ### Recovering Full Items via the Index Delegate
 
-Some indexed metadata (text content, HTML) is stored in a compact representation that's searchable but not recoverable in model-readable form. The tool recovers complete items through `CSSearchableIndexDelegate`'s `searchableItems(forIdentifiers:)` (the async import of the iOS 18.4 delegate method — not new in 27). This is also the right hook to attach extra attributes the model should reason about but that you don't donate for search:
+Some indexed metadata (text content, HTML) is stored in a compact representation that's searchable but not recoverable in model-readable form. The tool recovers complete items through `CSSearchableIndexDelegate`'s `searchableItems(forIdentifiers:)` (the async import of the delegate method — not new in 27). This is also the right hook to attach extra attributes the model should reason about but that you don't donate for search:
 
 ```swift
 class IndexDelegate: NSObject, CSSearchableIndexDelegate {
@@ -516,8 +516,6 @@ NSUserActivity captures user engagement for:
 - **Siri predictions** — Suggest returning to this screen
 - **Quick Note** — Link notes to app content
 
-**Platform support** iOS 8.0+, iPadOS 8.0+, macOS 10.10+, tvOS 9.0+, watchOS 2.0+, visionOS 1.0+
-
 ---
 
 ### Eligibility Properties
@@ -624,10 +622,9 @@ struct OrderDetailView: View {
 
 ### App Intents Integration (appEntityIdentifier)
 
-Connect NSUserActivity to App Intent entities (`NSUserActivity.appEntityIdentifier` is iOS 18.2+).
+Connect NSUserActivity to App Intent entities.
 
 ```swift
-@available(iOS 18.2, *)
 func viewOrder(_ order: Order) {
     let activity = NSUserActivity(activityType: "com.app.viewOrder")
     activity.title = order.coffeeName
@@ -653,10 +650,9 @@ func viewOrder(_ order: Order) {
 
 ### On-Screen Content Tagging
 
-**Pattern from WWDC** Tag currently visible content for Spotlight parameter suggestions (`NSUserActivity.appEntityIdentifier` is iOS 18.2+).
+**Pattern from WWDC** Tag currently visible content for Spotlight parameter suggestions.
 
 ```swift
-@available(iOS 18.2, *)
 func showEvent(_ event: Event) {
     let activity = NSUserActivity(activityType: "com.app.viewEvent")
     activity.persistentIdentifier = event.id.uuidString
@@ -1011,7 +1007,6 @@ final class OrderManager: Sendable {
 
     // MARK: - NSUserActivity for Current Screen
 
-    @available(iOS 18.2, *)
     func createActivityForOrder(_ order: Order) -> NSUserActivity {
         let activity = NSUserActivity(activityType: "com.coffeeapp.viewOrder")
         activity.title = order.coffeeName
@@ -1053,7 +1048,6 @@ class OrderDetailViewController: UIViewController {
 }
 
 // SwiftUI view
-@available(iOS 18.2, *)
 struct OrderDetailView: View {
     let order: Order
 

@@ -9,8 +9,6 @@ Background execution is a **privilege**, not a right. iOS actively limits backgr
 
 **Energy optimization**: For reducing battery impact of background tasks, see `axiom-performance (skills/energy.md)` skill. This skill focuses on task **mechanics** — making tasks run correctly and complete reliably.
 
-**Requirements**: iOS 13+ (BGTaskScheduler), iOS 26+ (BGContinuedProcessingTask), Xcode 15+
-
 ## Example Prompts
 
 Real questions developers ask that this skill answers:
@@ -108,7 +106,7 @@ func someButtonTapped() {
 }
 ```
 
-**Exception**: BGContinuedProcessingTask (iOS 26+) uses dynamic registration when user initiates the action.
+**Exception**: BGContinuedProcessingTask uses dynamic registration when user initiates the action.
 
 ### Step 3: Check Console Logs (5 minutes)
 
@@ -139,8 +137,7 @@ Check in App Switcher: Is your app still visible? Swiping away = no background e
 Need to run code in the background?
 │
 ├─ User initiated the action explicitly (button tap)?
-│  ├─ iOS 26+? → BGContinuedProcessingTask (Pattern 4)
-│  └─ iOS 13-25? → beginBackgroundTask + save progress (Pattern 5)
+│  └─ BGContinuedProcessingTask (Pattern 4)
 │
 ├─ Keep content fresh throughout the day?
 │  ├─ Runtime needed ≤ 30 seconds? → BGAppRefreshTask (Pattern 1)
@@ -402,7 +399,7 @@ struct MyApp: App {
 
 ---
 
-### Pattern 4: BGContinuedProcessingTask (iOS 26+)
+### Pattern 4: BGContinuedProcessingTask
 
 **Use when**: User explicitly initiates work (button tap) that should continue after backgrounding, with visible progress.
 
@@ -884,7 +881,7 @@ case .restricted:
 **What actually works**:
 1. **Chunk your work** — Break into 30-second pieces, save progress
 2. **Use BGProcessingTask** with `requiresExternalPower = true` (runs overnight)
-3. **iOS 26+**: Use BGContinuedProcessingTask for user-initiated work
+3. **User-initiated work**: Use BGContinuedProcessingTask
 
 **Pushback template**: "iOS limits background runtime to protect battery. For work that needs several minutes, we have two options: (1) BGProcessingTask runs overnight when charging — great for maintenance, (2) Break work into chunks that complete in 30 seconds, saving progress between runs. Which fits our use case better?"
 
@@ -1089,4 +1086,4 @@ subsystem:com.apple.backgroundtasks
 
 ---
 
-**Platforms**: iOS 13+, iOS 26+ (BGContinuedProcessingTask)
+**Platforms**: not macOS or watchOS; BGContinuedProcessingTask is iOS only (not Mac Catalyst or visionOS)

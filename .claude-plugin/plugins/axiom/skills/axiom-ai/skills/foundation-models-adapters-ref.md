@@ -509,7 +509,6 @@ Each adapter is bound to exactly one base-model version. The mapping is approxim
 |--------------------------|-----------------|-------|
 | iOS 26.0 / iPadOS 26.0 / macOS 26.0 / visionOS 26.0 | 26.0.0 | Initial 26-series release |
 | iOS 26.x minor updates | 26.x.0 | Each minor may ship a new base model; verify per Apple's release notes |
-| Pre-26 (Apple Intelligence beta) | beta 0.1.0, beta 0.2.0 | Not supported for production adapter distribution |
 
 **Lookup rule**: pick the toolkit version that matches the lowest system-model OS version you plan to support. Adapters trained against an older toolkit may or may not load on a newer OS — `compatibleAdapterIdentifiers(name:)` is the authoritative runtime answer.
 
@@ -688,4 +687,4 @@ For server-hosted delivery (`BADownloaderExtension`), see `axiom-integration (sk
 ---
 
 **Toolkit Version**: 26.0.0
-**Platforms**: iOS / iPadOS / macOS / visionOS **26.0–26.x only** (runtime deprecated 26.4, obsoleted 27.0; never watchOS/tvOS); macOS 14+ Apple Silicon ≥32 GB or Linux GPU (training)
+**Platforms**: iOS / iPadOS / macOS / visionOS **26.0–26.x only** (runtime deprecated 26.4, obsoleted 27.0; never watchOS/tvOS); Apple Silicon Mac ≥32 GB or Linux GPU (training)

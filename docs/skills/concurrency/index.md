@@ -68,7 +68,7 @@ Solid arrows lead to skills in the `axiom-concurrency` suite. Dotted arrows lead
   - *"How do I access MainActor state from a delegate callback that runs on the main thread?"*
   - *"What's the difference between Task { @MainActor in } and MainActor.assumeIsolated?"*
 
-- **[Synchronization](/skills/concurrency/synchronization)** – Thread-safe primitives: `Mutex` (iOS 18+), `OSAllocatedUnfairLock`, and atomic types
+- **[Synchronization](/skills/concurrency/synchronization)** – Thread-safe primitives: `Mutex`, `OSAllocatedUnfairLock`, and atomic types
   - *"Should I use Mutex or an actor for this hot path?"*
   - *"What's the difference between os_unfair_lock and OSAllocatedUnfairLock?"*
 

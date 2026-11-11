@@ -135,9 +135,9 @@ xcsym list-dsyms --dsym-paths <a>:<b>
 xcsym triage < corpus.jsonl                                    # read NormalizedReport JSONL from stdin
 xcsym triage corpus.jsonl                                      # or from a file
 xcsym triage --latest-version 2.1.1 < corpus.jsonl            # flag issues older than this version
-xcsym triage --os-floor 18.0 < corpus.jsonl                   # flag issues below this OS floor
+xcsym triage --os-floor 26.0 < corpus.jsonl                   # flag issues below this OS floor
 xcsym triage --min-users 5 < corpus.jsonl                     # flag issues with fewer affected users
-xcsym triage --latest-version 2.1.1 --os-floor 18.0 --min-users 5 < corpus.jsonl  # all thresholds
+xcsym triage --latest-version 2.1.1 --os-floor 26.0 --min-users 5 < corpus.jsonl  # all thresholds
 ```
 
 Input: one NormalizedReport JSON object per line (JSONL). Each report describes one grouped issue from Sentry or App Store Connect — `provider`, `issue_id`, `kind` (`crash` or `hang`), `impact`, `threads[]` with `frames[]` where each frame carries `in_app`. See `axiom-shipping (skills/production-triage.md)` for the full schema and provider fetch workflow.

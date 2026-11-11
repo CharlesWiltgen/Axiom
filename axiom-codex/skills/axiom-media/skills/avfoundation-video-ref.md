@@ -3,34 +3,34 @@
 
 Companion to `avfoundation-ref.md` (which is audio-only). Covers AVFoundation's async video write / export / render engine, the genuinely new iOS 27 capabilities, and the Swift-only deprecations that retire the old callback/KVO surface. Signatures verified against the iPhoneOS 26 and 27 SDKs (Xcode 26.6 / 27.0).
 
-**Availability is per-section — read the tags.** The async write/export engine (`start()`, `inputReceiver(for:)`, `export(to:as:)`, `states(updateInterval:)`) is an iOS 13–26 baseline, NOT new in 27. Only resumable export, the writing planner, the renderer `Receiver` pipeline, Apple Log 2, and audio-detach are `OS27`. New-in-27 types are watchOS-unavailable unless noted.
+**Availability is per-section — read the tags.** The async write/export engine (`start()`, `inputReceiver(for:)`, `export(to:as:)`, `states(updateInterval:)`) is baseline, NOT new in 27. Only resumable export, the writing planner, the renderer `Receiver` pipeline, Apple Log 2, and audio-detach are `OS27`. New-in-27 types are watchOS-unavailable unless noted.
 
 ## Quick Reference
 
 | API | Availability | Note |
 |-----|-----|------|
-| `AVAssetWriter.start() throws` | iOS 26 | replaces Swift-deprecated `startWriting()` |
-| `AVAssetWriter.inputReceiver(for:)` → `await receiver.append(_:)` | iOS 26 | replaces per-input `append`/adaptor |
-| `AVAssetExportSession.export(to:as:) async throws` | iOS 13 | replaces `exportAsynchronously` |
-| `AVAssetExportSession.states(updateInterval:)` | iOS 18 | AsyncSequence; replaces `progress` KVO |
+| `AVAssetWriter.start() throws` | baseline | replaces Swift-deprecated `startWriting()` |
+| `AVAssetWriter.inputReceiver(for:)` → `await receiver.append(_:)` | baseline | replaces per-input `append`/adaptor |
+| `AVAssetExportSession.export(to:as:) async throws` | baseline | replaces `exportAsynchronously` |
+| `AVAssetExportSession.states(updateInterval:)` | baseline | AsyncSequence; replaces `progress` KVO |
 | `configureForResumableExport()` + `ResumptionState` | `OS27` | resume a partial export |
 | `AVAssetWritingPlanner` + `AVAssetVideoTrackPlan` | `OS27` | segment-based writing |
 | `AVSampleBufferVideoRenderer.Receiver` enqueue pipeline | `OS27` | async enqueue with backpressure |
 | `AVVideoLogTransferFunctionKey` (Apple Log / Log 2) | `OS27` | capture log color |
 | `AVPlayer.setDisconnectedFromSystemAudio(_:)` | `OS27` (not macOS) | detach playback audio |
 
-## The async write/export engine (iOS 26 baseline — not new in 27)
+## The async write/export engine (baseline — not new in 27)
 
-These shipped before iOS 27. They matter here because iOS 27 **deprecates their predecessors in Swift** (next section) — but the replacements work on your iOS 26 (or older) deployment floor, so migrating off the deprecated calls needs **no `@available` gate**.
+These shipped before iOS 27. They matter here because iOS 27 **deprecates their predecessors in Swift** (next section) — but the replacements are baseline, so migrating off the deprecated calls needs **no `@available` gate**.
 
 ```swift
-// Writing — start() throws (iOS 26), receiver-based append (iOS 26):
+// Writing — start() throws, receiver-based append:
 try writer.start()                              // was: writer.startWriting() -> Bool
 let receiver = writer.inputReceiver(for: input) // AVAssetWriterInput.SampleBufferReceiver
 try await receiver.append(readySampleBuffer)    // CMReadySampleBuffer<…>; nonisolated(nonsending)
 // receiver.appendImmediately(_:) throws -> Bool   // non-async fast path
 
-// Exporting — export(to:as:) async (iOS 13), states stream (iOS 18):
+// Exporting — export(to:as:) async, states stream:
 let monitor = Task {
     for await state in session.states(updateInterval: 0.5) { _ = state }  // AVAssetExportSession.State
 }
@@ -42,7 +42,7 @@ monitor.cancel()
 
 ## Swift-only deprecations → migration
 
-Every row is a Swift-only deprecation (`#if __swift__`): ObjC callers are unaffected; Swift callers get a warning. The replacements all predate iOS 27, so this migration is safe on an iOS 26 floor.
+Every row is a Swift-only deprecation (`#if __swift__`): ObjC callers are unaffected; Swift callers get a warning. The replacements all predate iOS 27, so this migration needs no availability gate.
 
 | Deprecated (Swift) | Since | Replacement |
 |------|------|------|
@@ -138,7 +138,7 @@ func tagOutput(_ src: CVReadOnlyPixelBuffer, _ dst: inout CVMutablePixelBuffer) 
 }
 ```
 
-**The gate is a type, not a platform.** Typed `.attachments` exists only on the Swift-native buffers (`CVReadOnlyPixelBuffer`, `CVMutablePixelBuffer`, `CMReadySampleBuffer`, `CMReadOnlyDataBlockBuffer`, `CMMutableDataBlockBuffer`). The classic CFType `CMSampleBuffer` does **not** get it and keeps the untyped `CMAttachmentBearerAttachments` (`Any` values). Adopting typed attachments means first adopting the iOS 26 Swift-native buffer types.
+**The gate is a type, not a platform.** Typed `.attachments` exists only on the Swift-native buffers (`CVReadOnlyPixelBuffer`, `CVMutablePixelBuffer`, `CMReadySampleBuffer`, `CMReadOnlyDataBlockBuffer`, `CMMutableDataBlockBuffer`). The classic CFType `CMSampleBuffer` does **not** get it and keeps the untyped `CMAttachmentBearerAttachments` (`Any` values). Adopting typed attachments means first adopting the Swift-native buffer types.
 
 | Trap | Rule |
 |---|---|

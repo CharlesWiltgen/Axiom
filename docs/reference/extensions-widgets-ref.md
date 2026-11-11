@@ -3,7 +3,7 @@ name: extensions-widgets-ref
 description: API reference for WidgetKit widgets, Control Center controls, and App Groups data sharing
 skill_type: reference
 version: 0.9
-apple_platforms: iOS 14+, iPadOS 14+, watchOS 9+, macOS 11+, visionOS 26+
+apple_platforms: not tvOS
 ---
 
 # Extensions & Widgets API Reference
@@ -34,7 +34,7 @@ Questions you can ask your assistant that will draw from this reference:
 
 ## What's Covered
 
-### Standard Widgets (iOS 14+)
+### Standard Widgets
 - Configuration types: `StaticConfiguration`, `AppIntentConfiguration`, `ActivityConfiguration`
 - `TimelineProvider`: `placeholder`, `getSnapshot`, `getTimeline`
 - `TimelineReloadPolicy`: `.atEnd`, `.after(date)`, `.never`
@@ -44,29 +44,29 @@ Questions you can ask your assistant that will draw from this reference:
 - `WidgetCenter` reloads
 - Reload budget (40–70 a day), budget-exempt cases, memory limits, images
 
-### Interactive Widgets (iOS 17+)
+### Interactive Widgets
 - Interactivity is independent of configuration type
 - `Button` and `Toggle` with App Intents
 - `invalidatableContent`
 - Animations: `contentTransition`, view transitions
 
-### Configurable Widgets (iOS 17+)
+### Configurable Widgets
 - `WidgetConfigurationIntent`
 - Entity and `EntityQuery` for dynamic options
 
-### Control Center Controls (iOS 18+)
+### Control Center Controls
 - `ControlWidget`, `StaticControlConfiguration`, `AppIntentControlConfiguration`
 - `ControlWidgetButton` and `ControlWidgetToggle`
 - `ControlValueProvider` for async state
 - Configurable controls and refinements
-- watchOS controls (watchOS 26+); no controls on visionOS or tvOS
+- watchOS controls; no controls on visionOS or tvOS
 
 ### Rendering and Platforms
 - Accented rendering: `widgetAccentable()`, `WidgetAccentedRenderingMode`, container backgrounds
-- Liquid Glass in widgets (iOS 26+)
-- visionOS widgets (visionOS 26+): mounting styles, textures, proximity awareness
-- Relevance widgets for the Smart Stack (iOS 18+)
-- Push notification updates with `WidgetPushHandler` (iOS 26+)
+- Liquid Glass in widgets
+- visionOS widgets: mounting styles, textures, proximity awareness
+- Relevance widgets for the Smart Stack
+- Push notification updates with `WidgetPushHandler`
 
 ### App Groups & Data Sharing
 - Entitlement configuration

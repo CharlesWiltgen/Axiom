@@ -9,7 +9,7 @@ Scan for legacy iOS patterns that have modern replacements, with migration guida
 
 ## What This Command Does
 
-Launches the **modernization-helper** agent to identify code still using older patterns and suggest the iOS 17/18+ replacement, including code samples for the migration.
+Launches the **modernization-helper** agent to identify code still using older patterns and suggest the modern replacement, including code samples for the migration.
 
 ## What It Checks
 

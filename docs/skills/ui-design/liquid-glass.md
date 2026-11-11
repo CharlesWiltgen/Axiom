@@ -2,7 +2,7 @@
 name: liquid-glass
 description: Use when implementing Liquid Glass effects, reviewing UI for Liquid Glass adoption, debugging visual artifacts, optimizing performance, or requesting expert review of Liquid Glass implementation — provides comprehensive design principles, API patterns, and troubleshooting guidance from WWDC 2025
 version: 1.2.0
-apple_platforms: iOS 26+, iPadOS 26+, macOS Tahoe+, tvOS 26+, watchOS 26+
+apple_platforms: not visionOS
 ---
 
 # Liquid Glass

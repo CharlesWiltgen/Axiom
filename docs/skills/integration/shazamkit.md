@@ -3,12 +3,11 @@ name: shazamkit
 description: Audio recognition and custom audio matching skill suite
 skill_type: suite
 version: 1.0
-apple_platforms: iOS 15+, iPadOS 15+, macOS 12+, tvOS 15+, watchOS 8+, visionOS 1+
 ---
 
 # ShazamKit
 
-Two skills covering audio recognition against the Shazam music catalog and custom audio catalogs. Built around the API shift from `SHSession` (iOS 15+) to `SHManagedSession` (iOS 17+), which eliminates AVAudioEngine boilerplate entirely.
+Two skills covering audio recognition against the Shazam music catalog and custom audio catalogs. Built around `SHManagedSession`, which eliminates AVAudioEngine boilerplate entirely.
 
 ## Skills in This Suite
 
@@ -30,7 +29,7 @@ Use these skills when you're:
 
 ## Example Prompts
 
-- "How do I add song recognition to my iOS 17+ app?"
+- "How do I add song recognition to my app?"
 - "What's the difference between SHManagedSession and SHSession?"
 - "How do I build a custom audio catalog for my podcast?"
 - "How do I sync app content to a playing video using ShazamKit?"
@@ -45,10 +44,10 @@ Use these skills when you're:
 
 | Era | API | When to Use |
 |-----|-----|-------------|
-| Modern (iOS 17+) | `SHManagedSession` | Default choice — handles recording, format conversion, matching. Observable for SwiftUI. |
-| Legacy (iOS 15+) | `SHSession` + AVAudioEngine | Only when you need buffer-level control or target iOS 15-16. |
+| Modern | `SHManagedSession` | Default choice — handles recording, format conversion, matching. Observable for SwiftUI. |
+| Buffer-level | `SHSession` + AVAudioEngine | Only when you need buffer-level control. |
 
-### Key Pattern: Song Recognition (iOS 17+)
+### Key Pattern: Song Recognition
 
 ```swift
 let session = SHManagedSession()
@@ -88,7 +87,7 @@ Shazam catalog matching **silently fails** without the ShazamKit App Service ena
 
 | Mistake | Cost | Fix |
 |---------|------|-----|
-| Using SHSession on iOS 17+ | 30+ extra lines of boilerplate | Use SHManagedSession |
+| Using SHSession for plain song recognition | 30+ extra lines of boilerplate | Use SHManagedSession |
 | Skipping App Service for Shazam catalog | Silent matching failure, 30+ min debugging | Enable ShazamKit in App ID → App Services |
 | Creating many small signatures per media | Poor accuracy, boundary overlaps | One signature per asset, use timed media items |
 | Keeping mic recording after match | Privacy violation, resource waste | Call `session.cancel()` immediately |

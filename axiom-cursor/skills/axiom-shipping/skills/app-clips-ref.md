@@ -5,15 +5,13 @@ Reference tables for App Clip size tiers, entitlements, invocations, AASA format
 
 ## Size limits
 
-Uncompressed App Clip binary, after app thinning, per variant, measured against the minimum deployment target:
+Uncompressed App Clip binary, after app thinning, per variant:
 
-| Minimum deployment target | Limit | Conditions |
+| Invocations supported | Limit | Conditions |
 |---------------------------|-------|------------|
-| iOS 15 and earlier | 10 MB | — |
-| iOS 16+ | 15 MB | — |
-| iOS 17+ | 100 MB | Digital invocations only; reliable internet; no iOS < 17 support |
-
-Physical invocations (App Clip Code, QR, NFC) cap the clip at **15 MB** regardless of deployment target. Authoritative source: App Store Connect ▸ Reference ▸ Maximum build file sizes.
+| Digital only | 100 MB | Reliable-internet contexts |
+| Any physical (App Clip Code, QR, NFC) | 15 MB | — |
+ Authoritative source: App Store Connect ▸ Reference ▸ Maximum build file sizes.
 
 Exception (testing only): the App Store Connect-generated App Clip **demo link** can use the 100 MB limit even with physical invocations. This is a demo/preview affordance — production physical invocations still cap at 15 MB.
 
@@ -40,11 +38,11 @@ Both targets also need **Associated Domains** for App Clip links (see below).
 | App Clip Code | Physical | 15 MB cap |
 | NFC tag | Physical | 15 MB cap |
 | QR code | Physical | 15 MB cap |
-| Safari Smart App Banner | Digital | 100 MB eligible (iOS 17+) |
-| Maps | Digital | 100 MB eligible (iOS 17+) |
-| Messages | Digital | 100 MB eligible (iOS 17+) |
-| Spotlight | Digital | 100 MB eligible (iOS 17+) |
-| `https://appclip.apple.com/...` default link | Digital | 100 MB eligible (iOS 17+) |
+| Safari Smart App Banner | Digital | 100 MB eligible |
+| Maps | Digital | 100 MB eligible |
+| Messages | Digital | 100 MB eligible |
+| Spotlight | Digital | 100 MB eligible |
+| `https://appclip.apple.com/...` default link | Digital | 100 MB eligible |
 
 ## Associated Domains and AASA
 
@@ -76,9 +74,9 @@ For Universal Links into the full app, the same file also carries the standard `
 | Mechanism | Notes |
 |-----------|-------|
 | App Group shared container | Files and shared `UserDefaults` both targets can read |
-| Keychain (access group) | App Clip ↔ app keychain sharing, iOS 15.4+ |
+| Keychain (access group) | App Clip ↔ app keychain sharing |
 | Sign in with Apple | Re-establish identity in the full app |
-| CloudKit public database | Read-only from the App Clip (iOS 16+); no private/shared containers |
+| CloudKit public database | Read-only from the App Clip; no private/shared containers |
 
 Write handoff data **before** prompting the upgrade; read it on first launch of the full app.
 

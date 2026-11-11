@@ -316,7 +316,7 @@ class LocationService: NSObject, CLLocationManagerDelegate {
 }
 ```
 
-### iOS 26+ CLLocationUpdate (Modern Async API)
+### CLLocationUpdate (Modern Async API)
 
 ```swift
 import CoreLocation
@@ -493,7 +493,7 @@ func handleMaintenance(task: BGProcessingTask) {
 }
 ```
 
-### iOS 26+ BGContinuedProcessingTask
+### BGContinuedProcessingTask
 
 From WWDC25-227: Continue user-initiated tasks with system UI.
 
@@ -787,7 +787,7 @@ class ThermalManager {
 
 ## Part 9: MetricKit Monitoring APIs
 
-The 27 cycle replaces this subscriber model with a Swift-first API (`MetricManager` + `AsyncSequence`, typed metrics incl. iOS-only background-time and pixel-luminance metrics) — see `axiom-performance (skills/metrickit-ref.md)` Part 1. The legacy setup below works on iOS 13–26.
+The 27 cycle replaces this subscriber model with a Swift-first API (`MetricManager` + `AsyncSequence`, typed metrics incl. iOS-only background-time and pixel-luminance metrics) — see `axiom-performance (skills/metrickit-ref.md)` Part 1. The legacy setup below is the only option on 26.
 
 ### Basic Setup
 
@@ -821,8 +821,8 @@ class MetricsManager: NSObject, MXMetricManagerSubscriber {
 func processPayload(_ payload: MXMetricPayload) {
     // CPU metrics — MXCPUMetric has no foreground/background split.
     if let cpu = payload.cpuMetrics {
-        let totalCPUTime = cpu.cumulativeCPUTime              // Measurement<UnitDuration> (iOS 13+)
-        let instructionsRetired = cpu.cumulativeCPUInstructions // Measurement<Unit>, dimensionless count (iOS 14+)
+        let totalCPUTime = cpu.cumulativeCPUTime              // Measurement<UnitDuration>
+        let instructionsRetired = cpu.cumulativeCPUInstructions // Measurement<Unit>, dimensionless count
         logMetric("cpu_time", value: totalCPUTime)
         logMetric("cpu_instructions", value: instructionsRetired)
     }

@@ -91,7 +91,7 @@ Questions you can ask your assistant that will draw from this reference:
 .glassEffect()
 .glassEffect(.clear, in: .rect(cornerRadius: 16))
 
-// Toolbar spacer between ToolbarItems (iOS 26+)
+// Toolbar spacer between ToolbarItems
 ToolbarSpacer(.fixed)
 
 // Search field

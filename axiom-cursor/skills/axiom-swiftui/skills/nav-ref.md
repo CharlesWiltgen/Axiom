@@ -3,19 +3,14 @@
 
 ## Overview
 
-SwiftUI's navigation APIs provide data-driven, programmatic navigation that scales from simple stacks to complex multi-column layouts. Introduced in iOS 16 (2022) with NavigationStack and NavigationSplitView, evolved in iOS 18 (2024) with Tab/Sidebar unification, and refined in iOS 26 (2025) with Liquid Glass design.
-
-#### Evolution timeline
-- **2022 (iOS 16)** NavigationStack, NavigationSplitView, NavigationPath, value-based NavigationLink
-- **2024 (iOS 18)** Tab/Sidebar unification, sidebarAdaptable style, zoom navigation transition
-- **2025 (iOS 26)** Liquid Glass navigation chrome, bottom-aligned search, floating tab bars, backgroundExtensionEffect
+SwiftUI's navigation APIs provide data-driven, programmatic navigation that scales from simple stacks to complex multi-column layouts, with Tab/Sidebar unification and Liquid Glass navigation chrome.
 
 #### Key capabilities
 - **Data-driven navigation** NavigationPath represents stack state, enabling programmatic push/pop and deep linking
 - **Multi-column layouts** NavigationSplitView adapts automatically (3-column on iPad → single stack on iPhone)
 - **State restoration** Codable NavigationPath + SceneStorage for persistence across app launches
-- **Tab integration** Per-tab NavigationStack with state preservation on tab switch (iOS 18+)
-- **Liquid Glass** Automatic glass navigation bars, sidebars, and toolbars (iOS 26+)
+- **Tab integration** Per-tab NavigationStack with state preservation on tab switch
+- **Liquid Glass** Automatic glass navigation bars, sidebars, and toolbars
 
 #### When to use vs UIKit
 - **SwiftUI navigation** New apps, multiplatform, simpler navigation flows → Use NavigationStack/SplitView
@@ -32,23 +27,12 @@ SwiftUI's navigation APIs provide data-driven, programmatic navigation that scal
 Use this skill when:
 - **Implementing navigation APIs** NavigationStack, NavigationSplitView, NavigationPath, Tab+Navigation
 - **Deep linking or state restoration** URL routing, Codable NavigationPath, SceneStorage
-- **Adopting iOS 26+ features** Liquid Glass navigation, bottom-aligned search, tab bar minimization
+- **Adopting Liquid Glass navigation features** Liquid Glass navigation, bottom-aligned search, tab bar minimization
 - **Choosing navigation architecture** Stack vs SplitView vs coordinator patterns
 
 ---
 
-## API Evolution
-
-### Timeline
-
-| Year | iOS Version | Key Features |
-|------|-------------|--------------|
-| 2020 | iOS 14 | NavigationView (soft-deprecated, no version) |
-| 2022 | iOS 16 | NavigationStack, NavigationSplitView, NavigationPath, value-based NavigationLink |
-| 2024 | iOS 18 | Tab/Sidebar unification, sidebarAdaptable, TabSection, zoom transitions |
-| 2025 | iOS 26 | Liquid Glass navigation, backgroundExtensionEffect, tabBarMinimizeBehavior |
-
-### NavigationView (Deprecated)
+## NavigationView (Deprecated)
 
 NavigationView is soft-deprecated — the SDK carries `deprecated: 100000.0`, so there is no deprecation version and no compiler diagnostic. Use NavigationStack (single-column push/pop) or NavigationSplitView (multi-column) exclusively in new code. Key improvements: single NavigationPath replaces per-link `isActive` bindings, value-based type safety, built-in Codable state restoration. See "Migrating to new navigation types" documentation.
 
@@ -107,7 +91,7 @@ Path binding + value-presenting NavigationLink + `navigationDestination(for:)` f
 #### Value-presenting NavigationLink
 
 ```swift
-// Correct: Value-based (iOS 16+)
+// Correct: Value-based
 NavigationLink(recipe.name, value: recipe)
 
 // Correct: With custom label
@@ -336,7 +320,7 @@ NavigationSplitView automatically adapts:
 
 Selection changes automatically translate to push/pop on iPhone.
 
-### 2.6 iOS 26+ Liquid Glass Sidebar (WWDC 2025, 323)
+### 2.6 Liquid Glass Sidebar (WWDC 2025, 323)
 
 ```swift
 NavigationSplitView {
@@ -457,7 +441,7 @@ A `@MainActor` type cannot satisfy `Codable`'s nonisolated requirements while it
 
 ## Tab + Navigation Integration
 
-### 5.1 Tab Syntax (iOS 18+) (WWDC 2024, 4:27)
+### 5.1 Tab Syntax (WWDC 2024, 4:27)
 
 ```swift
 TabView {
@@ -491,9 +475,9 @@ Tab(role: .search) {
 }
 ```
 
-Both are correct and shippable; **neither is "wrong," leaks, nor mis-scopes.** The iOS 26 tab→search-field morph comes from `Tab(role: .search)` itself, not from where `.searchable` sits, so both patterns morph. In both, the search-role tab's contents must be wrapped in `NavigationStack` for the field to render.
+Both are correct and shippable; **neither is "wrong," leaks, nor mis-scopes.** The tab→search-field morph comes from `Tab(role: .search)` itself, not from where `.searchable` sits, so both patterns morph. In both, the search-role tab's contents must be wrapped in `NavigationStack` for the field to render.
 
-**What `.tabViewSearchActivation(.searchTabSelection)` actually does** (iOS 26+, *optional*): it controls search *activation timing*, not tab scoping. Per Apple, "by default, search is only activated and deactivated by the user" (they tap the field); `.searchTabSelection` instead activates search when the user *selects* the search tab. It is **not** required for the morph, and omitting it does **not** spread search across tabs. The "applies to all tabs, resetting search state as the selected tab changes" behavior (from the `TabRole.search` docs) is the fallback for when **no** tab has the `.search` role at all — once a search-role tab exists, search is scoped to it with `.searchable` in *either* position.
+**What `.tabViewSearchActivation(.searchTabSelection)` actually does** (*optional*): it controls search *activation timing*, not tab scoping. Per Apple, "by default, search is only activated and deactivated by the user" (they tap the field); `.searchTabSelection` instead activates search when the user *selects* the search tab. It is **not** required for the morph, and omitting it does **not** spread search across tabs. The "applies to all tabs, resetting search state as the selected tab changes" behavior (from the `TabRole.search` docs) is the fallback for when **no** tab has the `.search` role at all — once a search-role tab exists, search is scoped to it with `.searchable` in *either* position.
 
 For foundational `.searchable` patterns (suggestions, scopes, tokens, programmatic control), see `skills/search-ref.md`.
 
@@ -665,7 +649,7 @@ Button("Switch to Browse") {
 // Uses system motion curves automatically
 ```
 
-### 5.7 iOS 26+ Tab Features (WWDC 2025, 256)
+### 5.7 Liquid Glass Tab Features (WWDC 2025, 256)
 
 ```swift
 // Tab bar minimization on scroll
@@ -723,18 +707,18 @@ Reserve `tabViewBottomAccessory` for cross-tab content (playback, status). For t
 
 | Modifier | Target | iOS | Purpose |
 |----------|--------|-----|---------|
-| `Tab(_:systemImage:value:content:)` | — | 18+ | New tab syntax with selection value |
-| `Tab(role: .search)` | — | 18+ | Semantic search tab with morph behavior |
-| `TabSection(_:content:)` | — | 18+ | Group tabs in sidebar view |
-| `.contextMenu(menuItems:)` | Tab | 18+ | Add context menu to tab's sidebar representation |
-| `.customizationID(_:)` | Tab | 18+ | Enable user customization |
-| `.customizationBehavior(_:for:)` | Tab | 18+ | Control hide/reorder permissions |
-| `.defaultVisibility(_:for:)` | Tab | 18+ | Set initial visibility state |
-| `.hidden(_:)` | Tab | 18+ | Programmatic visibility with state preservation |
-| `.tabViewStyle(.sidebarAdaptable)` | TabView | 18+ | Sidebar on iPad, tabs on iPhone |
-| `.tabViewCustomization($binding)` | TabView | 18+ | Persist user tab arrangement |
-| `.tabViewSearchActivation(_:)` | TabView | 26+ | Control search *activation timing* in the `.search` tab (`.searchTabSelection` = activate on tab selection). Optional; not tab scoping |
-| `.tabBarMinimizeBehavior(_:)` | TabView | 26+ | Auto-hide on scroll |
+| `Tab(_:systemImage:value:content:)` | — | — | New tab syntax with selection value |
+| `Tab(role: .search)` | — | — | Semantic search tab with morph behavior |
+| `TabSection(_:content:)` | — | — | Group tabs in sidebar view |
+| `.contextMenu(menuItems:)` | Tab | — | Add context menu to tab's sidebar representation |
+| `.customizationID(_:)` | Tab | — | Enable user customization |
+| `.customizationBehavior(_:for:)` | Tab | — | Control hide/reorder permissions |
+| `.defaultVisibility(_:for:)` | Tab | — | Set initial visibility state |
+| `.hidden(_:)` | Tab | — | Programmatic visibility with state preservation |
+| `.tabViewStyle(.sidebarAdaptable)` | TabView | — | Sidebar on iPad, tabs on iPhone |
+| `.tabViewCustomization($binding)` | TabView | — | Persist user tab arrangement |
+| `.tabViewSearchActivation(_:)` | TabView | — | Control search *activation timing* in the `.search` tab (`.searchTabSelection` = activate on tab selection). Optional; not tab scoping |
+| `.tabBarMinimizeBehavior(_:)` | TabView | — | Auto-hide on scroll |
 | `.tabViewBottomAccessory(isEnabled:content:)` | TabView | 26.1+ | Dynamic content below tab bar |
 | `Tab(role: .prominent)` | — | 27+ | Prominent semantic tab role (OS27); joins `.search` |
 
@@ -755,7 +739,7 @@ TabView {
 
 ---
 
-## iOS 26+ Navigation Features
+## Liquid Glass Navigation Features
 
 ### 6.1 Liquid Glass Navigation (WWDC 2025, 323)
 
@@ -778,7 +762,7 @@ NavigationSplitView {
 
 ### 6.3 Bottom-Aligned Search (WWDC 2025, 256)
 
-**Foundational search APIs** For `.searchable`, `isSearching`, suggestions, scopes, tokens, and programmatic control, see `skills/search-ref.md`. This section covers iOS 26 bottom-aligned refinement only.
+**Foundational search APIs** For `.searchable`, `isSearching`, suggestions, scopes, tokens, and programmatic control, see `skills/search-ref.md`. This section covers bottom-aligned refinement only.
 
 ```swift
 NavigationSplitView {
@@ -803,7 +787,7 @@ ScrollView { ... }
 
 ### 6.5 Sheet Presentations with Zoom Transition
 
-In iOS 26, sheets can morph directly out of the buttons that present them. Make the presenting toolbar item a source for a navigation zoom transition, and mark the sheet content as the destination:
+Sheets can morph directly out of the buttons that present them. Make the presenting toolbar item a source for a navigation zoom transition, and mark the sheet content as the destination:
 
 ```swift
 @Namespace private var namespace
@@ -827,7 +811,7 @@ Other presentations also flow smoothly out of Liquid Glass controls — menus, a
 
 ### 6.6 Toolbar Morphing Transitions
 
-iOS 26 automatically morphs toolbars during NavigationStack push/pop when each destination view declares its own `.toolbar {}`. Items with matching `toolbar(id:)` and `ToolbarItem(id:)` IDs stay stable during the transition (no bounce), while unmatched items animate in/out.
+SwiftUI automatically morphs toolbars during NavigationStack push/pop when each destination view declares its own `.toolbar {}`. Items with matching `toolbar(id:)` and `ToolbarItem(id:)` IDs stay stable during the transition (no bounce), while unmatched items animate in/out.
 
 **Key rule**: Attach `.toolbar {}` to individual views inside NavigationStack, not to NavigationStack itself. Otherwise there is nothing to morph between.
 
@@ -973,7 +957,7 @@ func testPopToRoot() {
 - [ ] State restores on app relaunch (SceneStorage key unique per scene)
 - [ ] Deleted items handled gracefully in restoration (compactMap)
 - [ ] NavigationSplitView collapses correctly on iPhone (selection pushes)
-- [ ] iOS 26+: Liquid Glass appearance, bottom-aligned search, tab bar minimization
+- [ ] Liquid Glass appearance, bottom-aligned search, tab bar minimization
 
 ---
 
@@ -1032,7 +1016,3 @@ NavigationPath(codableRepresentation)  // For decoding
 **Docs**: /swiftui/tabrole/search, /swiftui/tabrole/prominent, /swiftui/view/tabbarminimizebehavior(_:), /swiftui/view/tabviewbottomaccessory(isenabled:content:), /swiftui/view/tabviewsearchactivation(_:), /swiftui/navigationtransition/crossfade
 
 **Skills**: skills/nav.md, skills/nav-diag.md, skills/26-ref.md, axiom-design (skills/liquid-glass.md), skills/search-ref.md
-
----
-
-**Platforms** iOS 16+, iPadOS 16+, macOS 13+, watchOS 9+, tvOS 16+

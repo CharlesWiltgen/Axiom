@@ -32,8 +32,8 @@ Most tasks need one or two of these, not the whole file.
 
 | Framework | Availability |
 |---|---|
-| `MusicLibraryRequest`, `MusicLibrarySectionedRequest` | iOS 16, iPadOS 16, tvOS 16, watchOS 9, visionOS 1, **macOS 14**, Mac Catalyst 17 |
-| `MPMediaQuery`, `MPMediaPlaylist`, `MPMediaLibrary` | iOS 3, iPadOS, visionOS, Mac Catalyst — **`API_UNAVAILABLE(tvos, watchos, macos)`** |
+| `MusicLibraryRequest`, `MusicLibrarySectionedRequest` | All platforms, including native **macOS** |
+| `MPMediaQuery`, `MPMediaPlaylist`, `MPMediaLibrary` | iOS, iPadOS, visionOS, Mac Catalyst — **`API_UNAVAILABLE(tvos, watchos, macos)`** |
 
 **MediaPlayer's library API does not exist on native macOS, tvOS, or watchOS.** That is an explicit `API_UNAVAILABLE`, not an inferred omission — it fails to compile, it is not merely version-gated. Every "use MediaPlayer instead" mitigation below is therefore **iOS / iPadOS / visionOS / Mac Catalyst only**. On native macOS, tvOS, and watchOS, MusicKit is your only option and you must work within Rule 3 rather than around it.
 
@@ -47,7 +47,7 @@ let status = await MusicAuthorization.request()
 
 // MediaPlayer — a SEPARATE gate, not covered by the MusicKit grant
 let mpStatus = MPMediaLibrary.authorizationStatus()
-MPMediaLibrary.requestAuthorization { status in … }   // iOS 9.3+
+MPMediaLibrary.requestAuthorization { status in … }
 ```
 
 Two project requirements that produce no build error when missing:
@@ -128,9 +128,9 @@ MediaPlayer has the same class of trap under different names:
 
 | Property | Meaning |
 |---|---|
-| `MPMediaItem.assetURL` (iOS 8+) | **Nullable.** nil for cloud and DRM-protected items — no local file to open. An export or analysis pass over `assetURL` finds most of a cloud-heavy library nil. |
-| `isCloudItem` (iOS 8+) | Lives in iCloud Music Library, not on device. Marked `// filterable`. |
-| `hasProtectedAsset` (iOS 9.2+) | DRM-protected; no direct asset access. Marked `// filterable`. |
+| `MPMediaItem.assetURL` | **Nullable.** nil for cloud and DRM-protected items — no local file to open. An export or analysis pass over `assetURL` finds most of a cloud-heavy library nil. |
+| `isCloudItem` | Lives in iCloud Music Library, not on device. Marked `// filterable`. |
+| `hasProtectedAsset` | DRM-protected; no direct asset access. Marked `// filterable`. |
 
 Check `isCloudItem` / `hasProtectedAsset` before reaching for `assetURL` — and prefer filtering on them in the query over reading them per item.
 
@@ -181,7 +181,7 @@ private struct EntryPlayParameters: Decodable {
 member.persistentID == entryParams.musicKit_persistentID
 
 // ✅ join on the store id, where catalogId is present
-member.playbackStoreID == entryParams.catalogId   // MPMediaItem, iOS 10.3+
+member.playbackStoreID == entryParams.catalogId   // MPMediaItem
 ```
 
 **`playbackStoreID` has a sentinel.** Items with no catalog identity — ripped CDs, unmatched uploads — report `"0"` or empty. Filter those out of your index or they collide:
@@ -268,7 +268,7 @@ let detailed = try await song.with([.albums, .artists])
 let fromLibrary = try await song.with([.albums], preferredSource: .library)
 ```
 
-`MusicPropertySource` is `.catalog` or `.library` (`.library` is macOS 14 / macCatalyst 17+).
+`MusicPropertySource` is `.catalog` or `.library`.
 
 **No MusicKit work on the main actor whose size you do not control.** An ordinary bounded request is fine there — `MusicLibraryRequest<Playlist>` is 1 ms, and `response()` is `async` so it suspends rather than blocks. What must never run there is a read whose cost scales with the library.
 
@@ -325,8 +325,8 @@ let numeric = Int64(song.id.rawValue)          // nil on one device, fine on the
 | `MusicKit Song.id` | **No** | Format itself varies per device. Never parse. |
 | `MPMediaItem.persistentID` | **No** | Differs per device for the same song. |
 | `MPMediaPlaylist.persistentID` | **No** | Also re-keys on a Sync Library toggle (Rule 7). |
-| `MPMediaPlaylist.cloudGlobalID` | **Yes** | iOS 14+, `MPMediaPlaylist` only. The durable playlist key. |
-| `MPMediaItem.playbackStoreID` | Catalog-scoped | iOS 10.3+. The join target for MusicKit `catalogId` (Rule 2). |
+| `MPMediaPlaylist.cloudGlobalID` | **Yes** | `MPMediaPlaylist` only. The durable playlist key. |
+| `MPMediaItem.playbackStoreID` | Catalog-scoped | The join target for MusicKit `catalogId` (Rule 2). |
 | Title + artist | **No** | Not identity: one lookup returned three distinct `MPMediaItem`s. |
 
 `cloudGlobalID` exists on `MPMediaPlaylist` and **not** on `MPMediaItem` — there is no equivalent durable per-song key from MediaPlayer.
@@ -337,7 +337,7 @@ Also measured: MusicKit's library `Album.id` equalled the same album's catalog i
 
 ## Rule 6: Optional Properties With Undocumented `nil` Conditions
 
-**`Playlist.lastModifiedDate`** is `Date?` (iOS 15+). Apple documents no conditions under which it is nil. **It is nil in practice**, and there is no fallback: `MPMediaPlaylist` has no per-playlist modification date at all. Its complete property set is `persistentID`, `cloudGlobalID`, `name`, `playlistAttributes`, `seedItems`, `descriptionText`, `authorDisplayName`. The only MediaPlayer date is `MPMediaLibrary.default().lastModifiedDate`, which is **library-wide** (an instance property — there is no class accessor).
+**`Playlist.lastModifiedDate`** is `Date?`. Apple documents no conditions under which it is nil. **It is nil in practice**, and there is no fallback: `MPMediaPlaylist` has no per-playlist modification date at all. Its complete property set is `persistentID`, `cloudGlobalID`, `name`, `playlistAttributes`, `seedItems`, `descriptionText`, `authorDisplayName`. The only MediaPlayer date is `MPMediaLibrary.default().lastModifiedDate`, which is **library-wide** (an instance property — there is no class accessor).
 
 Consequence: any change-detection scheme keyed on a per-playlist modification date must handle a permanent nil, and **cannot distinguish "unknown" from "unchanged"** unless you encode that distinction yourself.
 

@@ -39,7 +39,7 @@ Establish the actual project, target, configuration and SDK before making deploy
 Glob: **/*.swift, **/*.xcconfig, **/project.pbxproj, **/project.xcproj
 Grep for:
   - `import\s+FoundationModels` — files using the framework
-  - `IPHONEOS_DEPLOYMENT_TARGET`, `MACOSX_DEPLOYMENT_TARGET` — must be iOS 26+/macOS 26+
+  - `IPHONEOS_DEPLOYMENT_TARGET`, `MACOSX_DEPLOYMENT_TARGET` — decides whether the 27-only checks (Pattern 14) apply
   - `if #available\(iOS\s+26`, `if #available\(macOS\s+26` — availability gates
   - `@available\(iOS\s+26`, `@available\(macOS\s+26` — type-level availability
 ```

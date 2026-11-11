@@ -326,4 +326,4 @@ Explicit command: Users can also invoke this agent directly with `/axiom:audit s
 
 ## Scope
 
-Scans for API keys in code, insecure @AppStorage usage, missing Privacy Manifests (iOS 17+), ATS violations, and logging sensitive data.
+Scans for API keys in code, insecure @AppStorage usage, missing Privacy Manifests, ATS violations, and logging sensitive data.

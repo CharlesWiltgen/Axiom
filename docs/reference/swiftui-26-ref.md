@@ -57,8 +57,8 @@ Questions you can ask your assistant that will draw from this reference:
 - User-customizable toolbars (`CustomizableToolbarContent`)
 - `navigationSubtitle(_:)`, `.badge()` on toolbar items, monochrome icons, scroll edge blur
 - Bottom-aligned search fields (with the `.sidebar` placement escape hatch)
-- `searchToolbarBehavior(.minimize)` with a backward-compatible wrapper
-- Search tab with `Tab(role: .search)` (iOS 18+), and the `.onGeometryChange` bug that breaks its morph
+- `searchToolbarBehavior(.minimize)`
+- Search tab with `Tab(role: .search)`, and the `.onGeometryChange` bug that breaks its morph
 - `.glassEffect()`, `GlassEffectContainer`, `glassEffectID(_:in:)`, sheet morphing
 - Button changes: `.glass` / `.glassProminent` styles, `Button(role: .close)` / `.confirm`, `buttonSizing(_:)`, `.controlSize(.extraLarge)`
 
@@ -86,7 +86,7 @@ Questions you can ask your assistant that will draw from this reference:
 
 ### Data Detection (27 Cycle)
 - `.dataDetection(_:options:)` – makes links, phone numbers, addresses, dates, and money in a view's text tappable (iOS, watchOS, and visionOS 27, and macOS 27.3 when built with the Xcode 27.3 SDK; not Mac Catalyst or tvOS)
-- `DataDetector.MatchType` options from the DataDetection framework (iOS 26+), and `String.dataDetectorMatches(_:options:)` for detection without UI
+- `DataDetector.MatchType` options from the DataDetection framework, and `String.dataDetectorMatches(_:options:)` for detection without UI
 
 ### Performance Improvements
 - Lists of 100,000+ items on macOS load 6x faster and update 16x faster, with gains on every platform

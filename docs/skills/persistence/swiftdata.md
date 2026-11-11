@@ -1,6 +1,6 @@
 ---
 name: swiftdata
-description: Use when working with SwiftData — @Model definitions, @Query in SwiftUI, @Relationship macros, ModelContext patterns, CloudKit integration, iOS 26+ and iOS 27 features (sectioned queries, ResultsObserver, HistoryObserver, dynamic compound predicates), and Swift 6 concurrency — Apple's native persistence framework
+description: Use when working with SwiftData — @Model definitions, @Query in SwiftUI, @Relationship macros, ModelContext patterns, CloudKit integration, iOS 27 features (sectioned queries, ResultsObserver, HistoryObserver, dynamic compound predicates), and Swift 6 concurrency — Apple's native persistence framework
 ---
 
 # SwiftData
@@ -53,7 +53,7 @@ Questions you can ask your assistant that will draw from this skill:
 - Prefetching relationships to prevent N+1 queries
 - Faulting, and when lazy loading helps
 - Batch saves and chunked fetches for large datasets
-- Indexes with the `#Index` macro (iOS 18+)
+- Indexes with the `#Index` macro
 
 ### Swift 6 Concurrency
 - Why a `@Model` class stays nonisolated — marking it `@MainActor` is a compile error under Swift 6
@@ -61,7 +61,7 @@ Questions you can ask your assistant that will draw from this skill:
 - Diagnosing "Illegal attempt to establish a relationship between objects in different contexts"
 
 ### Class Inheritance
-- Base and subclass `@Model` patterns (iOS 26+) and type-based queries with `#Predicate`
+- Base and subclass `@Model` patterns and type-based queries with `#Predicate`
 - When an enum or a flag is the better choice
 
 ### Migration

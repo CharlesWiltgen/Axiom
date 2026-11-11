@@ -33,7 +33,7 @@ If ANY of these appear, STOP:
 
 ## Core Data Stack Setup
 
-### Modern Stack (iOS 10+)
+### Modern Stack
 
 ```swift
 import CoreData

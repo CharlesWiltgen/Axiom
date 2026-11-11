@@ -17,7 +17,7 @@
 
 The CarPlay-specific code below customizes template buttons and adds sports mode metadata.
 
-## CPNowPlayingTemplate Customization (iOS 14+)
+## CPNowPlayingTemplate Customization
 
 For custom playback controls beyond standard play/pause/skip:
 
@@ -60,7 +60,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate, CPTemplateApplicationSc
 
 Source: *CarPlay Developer Guide*, Jun 2026, p.33.
 
-## Sports Mode (iOS 18.4+)
+## Sports Mode
 
 The Now Playing template supports a **sports mode** for apps that stream live or pre-recorded sporting events. Sports mode augments standard Now Playing metadata (playback controls, state, elapsed time) with team images, scores, a countdown/count-up clock, standings, and possession indicators. Source: *CarPlay Developer Guide*, Jun 2026, p.22.
 
@@ -113,7 +113,7 @@ CarPlay audio apps require both a background mode and the CarPlay audio entitlem
 <true/>
 ```
 
-**The entitlement is not automatic.** You request it at [developer.apple.com/carplay](https://developer.apple.com/carplay) and Apple reviews your app before granting it. The older `com.apple.developer.playable-content` entitlement (which paired with the `MPPlayableContent` APIs) is deprecated; apps supporting only that path on iOS 14+ still run but cannot customize the CarPlay UI. Source: *CarPlay Developer Guide*, Jun 2026, p.12, p.67.
+**The entitlement is not automatic.** You request it at [developer.apple.com/carplay](https://developer.apple.com/carplay) and Apple reviews your app before granting it. The older `com.apple.developer.playable-content` entitlement (which paired with the `MPPlayableContent` APIs) is deprecated; apps supporting only that path still run but cannot customize the CarPlay UI. Source: *CarPlay Developer Guide*, Jun 2026, p.12, p.67.
 
 See `carplay-hig.md` for the full entitlement request flow and what Apple reviews.
 
@@ -126,7 +126,7 @@ See `carplay-hig.md` for the full entitlement request flow and what Apple review
 | Custom buttons don't appear | Configured after `pushTemplate` | Configure at `templateApplicationScene(_:didConnect:)` | 5 min |
 | Buttons work on device, not CarPlay simulator | Debugger attachment interferes with audio session activation | Test without debugger attached (run from Xcode, detach, re-connect in CarPlay Simulator) | 1 min |
 | Album art missing | `MPMediaItemArtwork` not configured for the right size | Set artwork via `MPMediaItemArtwork(boundsSize:requestHandler:)` and return a scaled `UIImage` | 15 min |
-| Sports mode not rendering | Template still in standard mode | Set sports mode metadata via `CPNowPlayingTemplate.shared` update path (iOS 18.4+) | 5 min |
+| Sports mode not rendering | Template still in standard mode | Set sports mode metadata via `CPNowPlayingTemplate.shared` update path | 5 min |
 
 ## Testing CarPlay
 

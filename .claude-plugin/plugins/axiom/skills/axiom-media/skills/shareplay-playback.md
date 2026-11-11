@@ -18,13 +18,7 @@ Two paths, and the difference is large:
 
 That asymmetry is the whole risk. The delegating coordinator adds no automatic safety net.
 
-## System Requirements
-
-| Capability | Minimum |
-|------------|---------|
-| `AVPlaybackCoordinator`, `AVPlayerPlaybackCoordinator`, `AVDelegatingPlaybackCoordinator` | iOS 15+ / macOS 12+ / tvOS 15+ / visionOS 1+ |
-| All six built-in suspension reasons | iOS 15+ |
-| `AVPlaybackCoordinationMedium` (local multi-player) | iOS 26+ / macOS 26+ / tvOS 26+ / visionOS 26+ |
+## Platforms
 
 **Not available on watchOS** — the entire coordinator surface is `API_UNAVAILABLE(watchos)`, matching GroupActivities itself.
 

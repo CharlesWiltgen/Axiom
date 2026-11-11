@@ -8,7 +8,7 @@ Use when:
 - Migrating from BSD sockets, CFSocket, NSStream, or SCNetworkReachability
 - Debugging connection timeouts or TLS handshake failures
 - Supporting network transitions (WiFi ↔ cellular) gracefully
-- Adopting structured concurrency networking patterns (iOS 26+)
+- Adopting structured concurrency networking patterns (NetworkConnection)
 - Implementing custom protocols over TLS/QUIC
 - Choosing between URLSession, Network.framework, and gRPC Swift for a service you control
 - Requesting code review of networking implementation before shipping
@@ -85,7 +85,7 @@ connection.send(content: data, completion: .contentProcessed { error in
 ```
 **Why this fails** Connection retains completion handler, handler captures self strongly, self retains connection → memory leak.
 
-#### 7. Mixing async/await and completion handlers in NetworkConnection (iOS 26+)
+#### 7. Mixing async/await and completion handlers in NetworkConnection
 ```swift
 // ❌ WRONG — Structured concurrency violation
 Task {
@@ -123,14 +123,11 @@ Task {
 // Example:
 URLSession.shared.dataTask(with: url) { ... } // ✅ Correct for HTTP
 
-// Step 3: Choose API version based on deployment target
-if #available(iOS 26, *) {
-    // Use NetworkConnection (structured concurrency, async/await)
-    // TLV framing built-in, Coder protocol for Codable types
-} else {
-    // Use NWConnection (completion handlers)
-    // Manual framing or custom framers
-}
+// Step 3: Choose the connection API
+// New code → NetworkConnection (structured concurrency, async/await)
+//   TLV framing built-in, Coder protocol for Codable types
+// Existing completion-handler code → NWConnection (still supported)
+//   Manual framing or custom framers
 
 // Step 4: Verify you're NOT using deprecated APIs
 // Search your codebase for these:
@@ -146,8 +143,8 @@ if #available(iOS 26, *) {
 
 #### What this tells you
 - If HTTP/HTTPS: Use URLSession, not Network.framework
-- If iOS 26+ deployment: Use NetworkConnection with async/await
-- If iOS 12-18 support needed: Use NWConnection with completion handlers
+- New code: Use NetworkConnection with async/await
+- Existing NWConnection code: keep completion handlers or migrate incrementally
 - If any deprecated API found: Must migrate before shipping (App Store review concern)
 
 ---
@@ -164,7 +161,7 @@ Need networking?
 │     ✅ URLSession.webSocketTask(with: url)
 │     ✅ URLSession.streamTask(withHostName:port:) for TCP/TLS
 │
-├─ iOS 26+ and can use structured concurrency?
+├─ New code, can use structured concurrency?
 │  └─ YES → NetworkConnection path (async/await)
 │     ├─ TCP with TLS security?
 │     │  └─ Pattern 1a: NetworkConnection + TLS
@@ -184,7 +181,7 @@ Need networking?
 │           No manual JSON encoding needed
 │           Time: 10-15 minutes
 │
-└─ iOS 12-18 or need completion handlers?
+└─ Existing NWConnection code or need completion handlers?
    └─ YES → NWConnection path (callbacks)
       ├─ TCP with TLS security?
       │  └─ Pattern 2a: NWConnection + TLS
@@ -218,9 +215,9 @@ Need networking?
 
 ## Common Patterns
 
-### Pattern 1a: NetworkConnection with TLS (iOS 26+)
+### Pattern 1a: NetworkConnection with TLS
 
-**Use when** iOS 26+ deployment, need reliable TCP with TLS security, want async/await
+**Use when** Need reliable TCP with TLS security, want async/await
 
 **Time cost** 10-15 minutes
 
@@ -309,9 +306,9 @@ let connection = NetworkConnection(
 
 ---
 
-### Pattern 1b: NetworkConnection UDP (iOS 26+)
+### Pattern 1b: NetworkConnection UDP
 
-**Use when** iOS 26+ deployment, need UDP datagrams for gaming or real-time streaming, want async/await
+**Use when** Need UDP datagrams for gaming or real-time streaming, want async/await
 
 **Time cost** 10-15 minutes
 
@@ -374,7 +371,7 @@ public func sendMultipleUpdates(_ updates: [Data]) async throws {
 
 ---
 
-### Pattern 1c: TLV Framing (iOS 26+)
+### Pattern 1c: TLV Framing
 
 **Use when** Need message boundaries on stream protocols (TCP/TLS), have mixed message types, want type-safe message handling
 
@@ -460,7 +457,7 @@ public func receiveWithTLV() async throws {
 
 ---
 
-### Pattern 1d: Coder Protocol (iOS 26+)
+### Pattern 1d: Coder Protocol
 
 **Use when** Sending/receiving Codable types, want to eliminate JSON boilerplate, need type-safe message handling
 
@@ -595,9 +592,9 @@ The server side (`GRPCServer(transport:services:)`, conforming a type to the gen
 
 ---
 
-## Legacy iOS 12-18 Patterns
+## NWConnection Patterns
 
-For apps supporting iOS 12-18 that can't use async/await yet, see `skills/networking-legacy.md`:
+For completion-handler code built on NWConnection, see `skills/networking-legacy.md`:
 - Pattern 2a: NWConnection with TLS (completion handlers)
 - Pattern 2b: NWConnection UDP Batch (30% CPU reduction)
 - Pattern 2c: NWListener (accepting connections, Bonjour)
@@ -913,7 +910,7 @@ func sendPosition(_ position: PlayerPosition) {
 
 For detailed migration guides from legacy networking APIs, see `skills/networking-migration.md`:
 - Migration 1: BSD Sockets → NWConnection
-- Migration 2: NWConnection → NetworkConnection (iOS 26+)
+- Migration 2: NWConnection → NetworkConnection
 - Migration 3: URLSession StreamTask → NetworkConnection
 
 ## Checklist
@@ -935,7 +932,7 @@ Before shipping networking code, verify:
 
 ### Memory Management
 - [ ] Using [weak self] in all NWConnection completion handlers
-- [ ] Or using NetworkConnection (iOS 26+) with async/await (no [weak self] needed)
+- [ ] Or using NetworkConnection with async/await (no [weak self] needed)
 - [ ] Calling connection.cancel() when done to free resources
 
 ### Network Transitions
@@ -964,7 +961,7 @@ Before shipping networking code, verify:
 - [ ] TLS handshake errors logged for debugging
 - [ ] User-facing errors are actionable ("Check network" not "POSIX error 61")
 
-### iOS 26+ Features (if using NetworkConnection)
+### NetworkConnection Features (if using it)
 - [ ] Using TLV framing if need message boundaries
 - [ ] Using Coder protocol if sending Codable types
 - [ ] Using NetworkListener instead of NWListener

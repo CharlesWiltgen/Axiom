@@ -218,7 +218,7 @@ Measured impact (`swiftc -typecheck`):
 | 11-level `Group` of `Text` | ~2.4s | ~1.8s | ~0.15s |
 
 Two mechanisms with different availability:
-- The unified container inits are emitted into the client (iOS 13+), so the big win on mixed nests — the class that escalates to "unable to type-check this expression in reasonable time" errors — arrives with Xcode 27 at any deployment target (Apple: "whether you're targeting the 2027 releases, or previous releases as well").
+- The unified container inits are emitted into the client, so the big win on mixed nests — the class that escalates to "unable to type-check this expression in reasonable time" errors — arrives with Xcode 27 at any deployment target (Apple: "whether you're targeting the 2027 releases, or previous releases as well").
 - The unconstrained `ViewBuilder.buildBlock` returning `TupleContent` is `@available(iOS 27, *)`, so builder-path-dominated nests (homogeneous row above) collapse fully only at 27 deployment targets.
 
 Consequences:

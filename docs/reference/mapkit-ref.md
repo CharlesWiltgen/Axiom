@@ -1,6 +1,6 @@
 # MapKit Reference
 
-API reference for MapKit: the SwiftUI `Map` (iOS 17+) and UIKit's `MKMapView`, annotations, overlays, search, directions, Look Around, snapshots, and geocoding.
+API reference for MapKit: the SwiftUI `Map` and UIKit's `MKMapView`, annotations, overlays, search, directions, Look Around, snapshots, and geocoding.
 
 ## When to Use This Reference
 
@@ -38,8 +38,8 @@ Questions you can ask your assistant that will draw from this reference:
 - Overlays and renderers, overlay levels, gradient polylines
 - Map snapshots with `MKMapSnapshotter`
 - iOS version feature matrix
-- GeoToolbox and `PlaceDescriptor` (iOS 26+)
-- `MKGeocodingRequest`, `MKReverseGeocodingRequest`, and `MKAddress` (iOS 26+)
+- GeoToolbox and `PlaceDescriptor`
+- `MKGeocodingRequest`, `MKReverseGeocodingRequest`, and `MKAddress`
 - Choosing between geocoding and `MKLocalSearch`
 
 ## Documentation Scope

@@ -36,7 +36,7 @@ Need a simple UI update timer?
 Need precise timing or background queue?
 ├─ Yes → DispatchSourceTimer (with SafeDispatchTimer wrapper)
 │
-Writing modern async/await code on iOS 16+?
+Writing modern async/await code?
 ├─ Yes → AsyncTimerSequence (ContinuousClock.timer)
 │
 Need Combine integration?

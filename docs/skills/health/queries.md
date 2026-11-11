@@ -31,7 +31,7 @@ Questions you can ask your assistant that will draw from this skill:
 ### Query Selection
 - A decision tree for `HKSampleQuery` vs. `HKStatisticsQuery` vs. `HKStatisticsCollectionQuery`
 - When to switch to Sync and Background instead (change tracking, background delivery)
-- Why descriptors (iOS 15.4+) are preferred over the classic callback classes
+- Why descriptors are preferred over the classic callback classes
 
 ### Canonical Patterns
 - Reading raw samples with a predicate, sort, and limit

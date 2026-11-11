@@ -201,8 +201,7 @@ Network problem?
    │
    └─ URLSession fails but NWConnection works?
       ├─ HTTP URL blocked? → Pattern 6a (ATS HTTP Block)
-      ├─ "SSL error" on HTTPS? → Pattern 6b (ATS TLS Version)
-      └─ Works on older iOS? → Pattern 6a/6b (ATS enforcement)
+      └─ "SSL error" on HTTPS? → Pattern 6b (ATS TLS Version)
 ```
 
 ## Pattern Selection Rules (MANDATORY)
@@ -332,7 +331,7 @@ openssl s_client -connect example.com:443 -showcerts | grep "CN="
 2. Expired certificate
 3. Certificate hostname mismatch (cert for "example.com" but connecting to "www.example.com")
 4. Missing intermediate CA certificate
-5. TLS 1.0/1.1 (iOS 13+ requires TLS 1.2+)
+5. TLS 1.0/1.1 (TLS 1.2+ is required)
 
 #### Fix
 
@@ -422,7 +421,7 @@ sec_protocol_options_set_verify_block(
 )
 ```
 
-#### iOS 26+ declarative path
+#### NetworkConnection declarative path
 For NetworkConnection, validate inside `TLS().certificateValidator { metadata, trust in ... }` (an `async -> Bool` closure), applying the same Option A or Option B logic.
 
 #### Verification
@@ -485,7 +484,7 @@ receive() → "loWorld!" // 8 bytes
 
 #### Fix
 
-#### Solution 1: Use TLV Framing (iOS 26+)
+#### Solution 1: Use TLV Framing (NetworkConnection)
 ```swift
 // NetworkConnection with TLV
 let connection = NetworkConnection(
@@ -512,7 +511,7 @@ if metadata.type == MessageType.chat.rawValue {
 }
 ```
 
-#### Solution 2: Manual Length Prefix (iOS 12-18)
+#### Solution 2: Manual Length Prefix (NWConnection)
 ```swift
 // Sender: Prefix message with UInt32 length
 func sendMessage(_ message: Data) {
@@ -613,7 +612,7 @@ func sendFrameWithPacing() {
 sendFrameWithPacing()
 ```
 
-#### Alternative: Async/await (iOS 26+)
+#### Alternative: Async/await (NetworkConnection)
 ```swift
 // NetworkConnection with natural back pressure
 func sendFrames() async throws {
@@ -908,7 +907,6 @@ ATS enforces HTTPS for all connections by default (iOS 9+). ATS failures are sil
 #### Symptom
 - URLSession request fails with `NSURLErrorSecureConnectionFailed` (-1200) or `NSURLErrorAppTransportSecurityRequiresSecureConnection` (-1022)
 - Network.framework connection works but URLSession doesn't
-- Works in older iOS versions, fails in newer ones
 - No clear error message — just "connection failed"
 
 #### Diagnosis
@@ -1195,8 +1193,8 @@ if case .failed(let error) = state {
 ### For API Reference
 
 **`skills/network-framework-ref.md`** — Complete API documentation:
-- NetworkConnection (iOS 26+): All 12 WWDC 2025 examples
-- NWConnection (iOS 12-18): Complete API with examples
+- NetworkConnection: All 12 WWDC 2025 examples
+- NWConnection: Complete API with examples
 - TLV framing, Coder protocol, NetworkListener, NetworkBrowser
 - Migration strategies from sockets, URLSession, NWConnection
 

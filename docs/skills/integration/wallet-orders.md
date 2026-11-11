@@ -12,7 +12,7 @@ Discipline-enforcing skill for surfacing post-purchase order tracking in Apple W
 Use this skill when:
 - Surfacing post-purchase fulfillment tracking after an Apple Pay checkout
 - Implementing `PKPaymentOrderDetails` handoff from `PKPaymentAuthorizationResult`
-- Adding `AddOrderToWalletButton` (FinanceKitUI, iOS 17+) for non-Apple-Pay purchases
+- Adding `AddOrderToWalletButton` (FinanceKitUI) for non-Apple-Pay purchases
 - Setting up an Order Type ID, Order Type ID Certificate, and the order signing pipeline
 - Wiring the five-endpoint web service for order registrations, updates, and pass-fetch
 - Configuring APNs with the Order Type ID Certificate as topic

@@ -316,7 +316,7 @@ imageView.removeSymbolEffect(ofType: ScaleSymbolEffect.self)
 
 ---
 
-### Wiggle (iOS 18+)
+### Wiggle
 
 **Protocols**: `DiscreteSymbolEffect`, `IndefiniteSymbolEffect`
 
@@ -349,7 +349,7 @@ imageView.addSymbolEffect(.wiggle)
 
 ---
 
-### Rotate (iOS 18+)
+### Rotate
 
 **Protocols**: `DiscreteSymbolEffect`, `IndefiniteSymbolEffect`
 
@@ -374,7 +374,7 @@ imageView.removeSymbolEffect(ofType: RotateSymbolEffect.self)
 
 ---
 
-### Breathe (iOS 18+)
+### Breathe
 
 **Protocols**: `DiscreteSymbolEffect`, `IndefiniteSymbolEffect`
 
@@ -464,7 +464,7 @@ Image(systemName: isFavorite ? "star.fill" : "star")
 // Whole Symbol
     .contentTransition(.symbolEffect(.replace.wholeSymbol))
 
-// Magic Replace — default in iOS 18+, morphs shared elements
+// Magic Replace — the default, morphs shared elements
 // Automatic for structurally related pairs: star ↔ star.fill, pause.fill ↔ play.fill
     .contentTransition(.symbolEffect(.replace))
 
@@ -484,7 +484,7 @@ imageView.setSymbolImage(newImage!, contentTransition: .replace.downUp)
 
 ---
 
-## Part 4: Draw Effects (iOS 26+)
+## Part 4: Draw Effects
 
 ### Draw On
 
@@ -538,16 +538,16 @@ imageView.removeSymbolEffect(ofType: DrawOnSymbolEffect.self)
 Uses `SymbolVariableValueMode` to control how variable values are rendered.
 
 ```swift
-// Variable Draw — draws stroke proportional to value (iOS 26+)
+// Variable Draw — draws stroke proportional to value
 Image(systemName: "thermometer.high", variableValue: temperature)
     .symbolVariableValueMode(.draw)
 
-// Variable Color — sets layer opacity based on threshold (iOS 17+, default)
+// Variable Color — sets layer opacity based on threshold (default)
 Image(systemName: "wifi", variableValue: signalStrength)
     .symbolVariableValueMode(.color)
 ```
 
-#### SymbolVariableValueMode Struct (iOS 26+)
+#### SymbolVariableValueMode Struct
 
 `public struct SymbolVariableValueMode: Equatable, Sendable` — `.color` and `.draw` are `public static let` members, not enum cases.
 
@@ -558,7 +558,7 @@ Image(systemName: "wifi", variableValue: signalStrength)
 
 **Constraint**: Some symbols support only one mode. Setting an unsupported mode has no visible effect. A symbol cannot use both Variable Color and Variable Draw simultaneously.
 
-### Gradient Rendering (iOS 26+)
+### Gradient Rendering
 
 Uses `SymbolColorRenderingMode` for automatic gradient generation from a single color.
 
@@ -575,7 +575,7 @@ Image(systemName: "cloud.rain.fill")
     .foregroundStyle(.blue)
 ```
 
-#### SymbolColorRenderingMode Struct (iOS 26+)
+#### SymbolColorRenderingMode Struct
 
 `public struct SymbolColorRenderingMode: Equatable, Sendable` — `.flat` and `.gradient` are `public static let` members, not enum cases.
 
@@ -713,38 +713,28 @@ The system interpolates between these for intermediate weights (Thin, Light, Med
 
 ---
 
-## Part 7: Platform Availability Matrix
+## Part 7: Effect Categories
 
-This matrix covers when each *feature* arrived. For when a **specific symbol** arrived — which is what an `@available` gate actually needs, and which differs per rendering mode — query the catalog directly; see Part 11 (`sfsymbols` CLI).
-
-### Rendering Modes
-
-| Feature | iOS | macOS | watchOS | tvOS | visionOS |
-|---------|-----|-------|---------|------|----------|
-| Monochrome | 13+ | 11+ | 6+ | 13+ | 1+ |
-| Hierarchical | 15+ | 12+ | 8+ | 15+ | 1+ |
-| Palette | 15+ | 12+ | 8+ | 15+ | 1+ |
-| Multicolor | 15+ | 12+ | 8+ | 15+ | 1+ |
-| Variable Value | 16+ | 13+ | 9+ | 16+ | 1+ |
+Every rendering mode and effect in this file is available on every platform. What can still need an `@available` gate is a **specific symbol**, which may be newer than your deployment target and can differ per rendering mode — query the catalog directly; see Part 11 (`sfsymbols` CLI).
 
 ### Symbol Effects
 
-| Effect | Category | iOS | macOS | watchOS | tvOS | visionOS |
-|--------|----------|-----|-------|---------|------|----------|
-| Bounce | Discrete | 17+ | 14+ | 10+ | 17+ | 1+ |
-| Pulse | Discrete/Indefinite | 17+ | 14+ | 10+ | 17+ | 1+ |
-| Variable Color | Discrete/Indefinite | 17+ | 14+ | 10+ | 17+ | 1+ |
-| Scale | Indefinite | 17+ | 14+ | 10+ | 17+ | 1+ |
-| Appear | Transition | 17+ | 14+ | 10+ | 17+ | 1+ |
-| Disappear | Transition | 17+ | 14+ | 10+ | 17+ | 1+ |
-| Replace | Content Transition | 17+ | 14+ | 10+ | 17+ | 1+ |
-| Wiggle | Discrete/Indefinite | 18+ | 15+ | 11+ | 18+ | 2+ |
-| Rotate | Discrete/Indefinite | 18+ | 15+ | 11+ | 18+ | 2+ |
-| Breathe | Discrete/Indefinite | 18+ | 15+ | 11+ | 18+ | 2+ |
-| Draw On | Indefinite | 26+ | Tahoe+ | 26+ | 26+ | 26+ |
-| Draw Off | Indefinite | 26+ | Tahoe+ | 26+ | 26+ | 26+ |
-| Variable Draw | Value-based | 26+ | Tahoe+ | 26+ | 26+ | 26+ |
-| Gradient Fill | Rendering | 26+ | Tahoe+ | 26+ | 26+ | 26+ |
+| Effect | Category |
+|--------|----------|
+| Bounce | Discrete |
+| Pulse | Discrete/Indefinite |
+| Variable Color | Discrete/Indefinite |
+| Scale | Indefinite |
+| Appear | Transition |
+| Disappear | Transition |
+| Replace | Content Transition |
+| Wiggle | Discrete/Indefinite |
+| Rotate | Discrete/Indefinite |
+| Breathe | Discrete/Indefinite |
+| Draw On | Indefinite |
+| Draw Off | Indefinite |
+| Variable Draw | Value-based |
+| Gradient Fill | Rendering |
 
 ### Effect Behavior Categories
 
@@ -940,7 +930,7 @@ struct RecordButton: View {
 }
 ```
 
-### Multi-State Symbol with Draw (iOS 26+)
+### Multi-State Symbol with Draw
 
 ```swift
 struct TaskCheckbox: View {
@@ -975,7 +965,7 @@ The SF Symbols app ships a command-line tool. It turns the two questions this fi
 for app in "/Applications/SF Symbols.app" "/Applications/SF Symbols Beta.app"; do
   [ -x "$app/Contents/Executables/sfsymbols" ] && SFSYMBOLS="$app/Contents/Executables/sfsymbols" && break
 done
-[ -n "$SFSYMBOLS" ] || echo "SF Symbols app not installed — use the Part 7 matrix instead"
+[ -n "$SFSYMBOLS" ] || echo "SF Symbols app not installed — check the symbol in the SF Symbols app's info panel"
 ```
 
 Verified against `SF Symbols Beta.app` 8.0; the release-bundle path is the same relative layout but unverified — which is why the probe tests both rather than assuming either.
@@ -984,7 +974,7 @@ Verified against `SF Symbols Beta.app` 8.0; the release-bundle path is the same 
 
 ```bash
 "$SFSYMBOLS" search --match-style exactName car.fill            # does this name exist?
-"$SFSYMBOLS" search --match-style exactName --min-platform iOS16 car.fill   # ...at my floor?
+"$SFSYMBOLS" search --match-style exactName --min-platform iOS26 car.fill   # ...at my floor?
 "$SFSYMBOLS" search --limit 6 "trash delete"                    # permissive discovery
 ```
 
@@ -993,7 +983,7 @@ Verified against `SF Symbols Beta.app` 8.0; the release-bundle path is the same 
 | `--match-style exactName` | name must equal the query — the form to use when verifying a symbol you are about to ship |
 | `--match-style nameContains` | substring; `car.fill` also matches `cablecar.fill` |
 | `--match-style permissive` (default) | tokenized across names, aliases, tags, lemmas — for discovery, not verification |
-| `--min-platform <plat><ver>` | repeatable; symbol must satisfy every one. e.g. `--min-platform iOS16 --min-platform watchOS9` |
+| `--min-platform <plat><ver>` | repeatable; symbol must satisfy every one. e.g. `--min-platform iOS26 --min-platform watchOS26` |
 | `--show-availability` | append the introducing version |
 | `--json` | structured output, incl. **per-rendering-mode** availability |
 | `--category-filter`, `--limit`, `--show-glyph`, `--show-codepoint` | catalog browsing |
@@ -1001,14 +991,14 @@ Verified against `SF Symbols Beta.app` 8.0; the release-bundle path is the same 
 **A zero-result search still exits 0.** Exit status cannot answer "does this symbol exist" — only empty stdout can. Test the output, never `$?`:
 
 ```bash
-if [ -n "$("$SFSYMBOLS" search --match-style exactName --min-platform iOS16 "$NAME" 2>/dev/null)" ]; then
-  echo "$NAME is available at the iOS 16 floor"
+if [ -n "$("$SFSYMBOLS" search --match-style exactName --min-platform iOS26 "$NAME" 2>/dev/null)" ]; then
+  echo "$NAME is available at the iOS 26 floor"
 else
-  echo "$NAME is missing or newer than iOS 16"
+  echo "$NAME is missing or newer than iOS 26"
 fi
 ```
 
-**Per-rendering-mode availability is finer than the Part 7 matrix.** The matrix above gives when each *mode* arrived; `--json` gives when a *specific symbol* arrived in each mode, which is what an `@available` gate actually needs. `car.fill` is monochrome from iOS 13 but multicolor only from iOS 15:
+**Availability is per symbol and per rendering mode.** `--json` gives when a *specific symbol* arrived in each mode, which is what an `@available` gate actually needs — a symbol's multicolor variant can arrive later than its monochrome one:
 
 ```bash
 "$SFSYMBOLS" search --match-style exactName --json car.fill | jq '.[0].availability'
@@ -1039,7 +1029,3 @@ Symbol names are easy to invent and the compiler never checks them: `Image(syste
 **Docs**: /symbols, /symbols/symboleffect, /symbols/bouncesymboleffect, /symbols/pulsesymboleffect, /symbols/variablecolorsymboleffect, /symbols/scalesymboleffect, /symbols/wigglesymboleffect, /symbols/rotatesymboleffect, /symbols/breathesymboleffect, /symbols/appearsymboleffect, /symbols/disappearsymboleffect, /symbols/replacesymboleffect, /symbols/drawonsymboleffect, /symbols/drawoffsymboleffect, /swiftui/image/symbolrenderingmode(_:), /uikit/uiimage/symbolconfiguration
 
 **Skills**: axiom-design (skills/sf-symbols.md), axiom-design (skills/hig-ref.md), axiom-swiftui
-
----
-
-**Version** iOS 13+ (display), iOS 15+ (rendering modes), iOS 17+ (effects), iOS 18+ (Wiggle/Rotate/Breathe), iOS 26+ (Draw, Gradients)

@@ -1,6 +1,6 @@
 # Background Processing
 
-Systematic background task implementation and debugging for iOS 13+.
+Systematic background task implementation and debugging.
 
 ## Overview
 
@@ -31,7 +31,7 @@ Background execution is a privilege, not a right. iOS actively limits background
 |------|---------|----------|
 | BGAppRefreshTask | ~30s | Keep content fresh |
 | BGProcessingTask | Minutes | Maintenance (overnight, charging) |
-| BGContinuedProcessingTask | Extended | User-initiated work (iOS 26+) |
+| BGContinuedProcessingTask | Extended | User-initiated work |
 | beginBackgroundTask | ~30s | Finish work on background |
 | Background URLSession | As needed | Large downloads/uploads |
 
@@ -69,8 +69,6 @@ subsystem:com.apple.backgroundtasks
 
 ## Requirements
 
-- iOS 13+ (BGTaskScheduler)
-- iOS 26+ (BGContinuedProcessingTask)
 - Xcode 15+
 
 ## Resources

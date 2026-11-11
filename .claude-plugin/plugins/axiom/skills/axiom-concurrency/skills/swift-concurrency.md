@@ -3,7 +3,6 @@
 
 **Purpose**: Progressive journey from single-threaded to concurrent Swift code
 **Swift Version**: Swift 6.4 (ships with Xcode 27; strict concurrency by default). `@concurrent` requires the Swift 6.2+ toolchain (compile-time only).
-**iOS Version**: iOS 18+
 **Xcode**: Xcode 16+ (Xcode 26+ for `@concurrent`)
 
 ## When to Use This Skill
@@ -262,7 +261,7 @@ func decodeImage(_ data: Data) async -> Image {
 - Compiler highlights main actor data access (shows what you need to fix)
 - Cannot access `@MainActor` properties without `await`
 
-**Requirements**: Swift 6.2+ toolchain, Xcode 26+ (compile-time only). `globalConcurrentExecutor` (what `@concurrent` selects) is iOS 18.0+.
+**Requirements**: Swift 6.2+ toolchain, Xcode 26+ (compile-time only).
 
 ### Solution 2: `nonisolated` (Library APIs)
 

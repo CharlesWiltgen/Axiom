@@ -400,7 +400,7 @@ Image(systemName: "heart")
 // ❌ WRONG - contentEdgeInsets is deprecated since iOS 15 and ignored under UIButton.Configuration
 button.contentEdgeInsets = UIEdgeInsets(top: 12, left: 12, bottom: 12, right: 12)
 
-// ✅ CORRECT - UIKit button with content insets via UIButton.Configuration (iOS 15+)
+// ✅ CORRECT - UIKit button with content insets via UIButton.Configuration
 var config = UIButton.Configuration.plain()
 config.contentInsets = NSDirectionalEdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12)
 button.configuration = config
@@ -642,7 +642,7 @@ struct CustomSlider: View {
 
 #### Pick the Right Interaction Technique for the Control
 
-One mechanism doesn't fit every custom control (WWDC 2026-220). Choose by shape of input, and always provide custom actions as the fallback — Switch Control and Voice Control users may not be able to perform passthrough or direct-touch gestures. (UIKit equivalents: the `.allowsDirectInteraction` trait plus `accessibilityDirectTouchOptions` (iOS 17+).)
+One mechanism doesn't fit every custom control (WWDC 2026-220). Choose by shape of input, and always provide custom actions as the fallback — Switch Control and Voice Control users may not be able to perform passthrough or direct-touch gestures. (UIKit equivalents: the `.allowsDirectInteraction` trait plus `accessibilityDirectTouchOptions`.)
 
 | Control shape | Technique | API |
 |---------------|-----------|-----|
@@ -738,8 +738,6 @@ AccessibilityNotification.Announcement(message).post()
 
 Assistive Access is a system-wide mode (Settings > Accessibility > Assistive Access) that replaces the standard iOS UI with large controls, simplified navigation, and reduced cognitive load. Apps that don't opt in are hidden from users in this mode.
 
-**Availability splits by API** The Assistive Access *mode* and its Info.plist opt-in keys (`UISupportsAssistiveAccess`, `UISupportsFullScreenInAssistiveAccess`) are iOS 17+. The newer programmatic APIs arrived later: `@Environment(\.accessibilityAssistiveAccessEnabled)` is iOS 18.0+ (macOS 15.0, tvOS 18.0, watchOS 11.0, visionOS 2.0), and the SwiftUI `AssistiveAccess` scene, `assistiveAccessNavigationIcon(_:)`, and the UIKit `.windowAssistiveAccessApplication` scene-session-role are all iOS 26.0+.
-
 #### Symptom: App missing from Assistive Access home screen
 
 Your app doesn't appear under "Optimized Apps" in Assistive Access settings.
@@ -757,7 +755,7 @@ This makes the app available and launches it full screen in Assistive Access mod
 Your app launches in Assistive Access but shows the full standard interface, overwhelming users who need simplified controls.
 
 ```swift
-// ✅ FIX - Provide a dedicated Assistive Access scene (iOS 26.0+)
+// ✅ FIX - Provide a dedicated Assistive Access scene
 @main
 struct MyApp: App {
   var body: some Scene {
@@ -765,7 +763,6 @@ struct MyApp: App {
       ContentView() // Standard UI
     }
 
-    // AssistiveAccess scene is @available(iOS 26.0, macOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
     AssistiveAccess {
       AssistiveAccessContentView() // Simplified UI
     }
@@ -773,7 +770,7 @@ struct MyApp: App {
 }
 ```
 
-The `AssistiveAccess` scene type (iOS 26.0+) provides a separate entry point. When the system is in Assistive Access mode, it uses this scene instead of the standard `WindowGroup`. Native SwiftUI controls inside this scene automatically adopt the Assistive Access visual style (large buttons, prominent navigation, grid/row layout).
+The `AssistiveAccess` scene type provides a separate entry point. When the system is in Assistive Access mode, it uses this scene instead of the standard `WindowGroup`. Native SwiftUI controls inside this scene automatically adopt the Assistive Access visual style (large buttons, prominent navigation, grid/row layout).
 
 #### Symptom: App already designed for cognitive accessibility but displays in reduced frame
 
@@ -787,13 +784,10 @@ If your app is already purpose-built for users with cognitive disabilities (e.g.
 
 This displays your app identically to its standard appearance, bypassing the Assistive Access frame.
 
-#### Detecting Assistive Access at runtime (iOS 18.0+)
-
-Runtime detection via this environment value requires iOS 18.0+ (macOS 15.0, tvOS 18.0, watchOS 11.0, visionOS 2.0) — it is unavailable on iOS 17, where the Assistive Access mode itself first shipped.
+#### Detecting Assistive Access at runtime
 
 ```swift
 struct MyView: View {
-  // @Environment(\.accessibilityAssistiveAccessEnabled) is iOS 18.0+
   @Environment(\.accessibilityAssistiveAccessEnabled) var assistiveAccessEnabled
 
   var body: some View {
@@ -806,9 +800,9 @@ struct MyView: View {
 }
 ```
 
-#### UIKit implementation (iOS 26.0+)
+#### UIKit implementation
 
-For UIKit apps, use the `.windowAssistiveAccessApplication` scene session role (`UIWindowSceneSessionRoleAssistiveAccessApplication`, iOS 26.0+ / tvOS 26.0+ / visionOS 26.0+, unavailable on watchOS and macOS) in your `UISceneConfiguration` to route to a dedicated scene delegate for the Assistive Access experience.
+For UIKit apps, use the `.windowAssistiveAccessApplication` scene session role (`UIWindowSceneSessionRoleAssistiveAccessApplication`, unavailable on watchOS and macOS) in your `UISceneConfiguration` to route to a dedicated scene delegate for the Assistive Access experience.
 
 #### Design principles for Assistive Access scenes
 
@@ -818,13 +812,12 @@ For UIKit apps, use the `.windowAssistiveAccessApplication` scene session role (
 - **Step-by-step navigation** — Clear back buttons, consistent patterns
 - **Safe interactions** — Remove irreversible actions; confirm destructive ones
 
-#### Adding navigation icons (iOS 26.0+)
+#### Adding navigation icons
 
 ```swift
 NavigationStack {
   MyView()
     .navigationTitle("My Feature")
-    // assistiveAccessNavigationIcon is iOS 26.0+ (macOS/tvOS/watchOS/visionOS 26.0+)
     .assistiveAccessNavigationIcon(systemImage: "star.fill")
 }
 ```
@@ -840,14 +833,14 @@ NavigationStack {
 
 **Problem** In reading apps (books, articles, scanned documents), VoiceOver text navigation stops dead at paragraph or page boundaries, and Speak Screen's read-all halts at the bottom of each page — users must swipe manually mid-chapter.
 
-Techniques from WWDC 2026-219. Properly structured text content also makes the system Accessibility Reader experience better (iOS 26).
+Techniques from WWDC 2026-219. Properly structured text content also makes the system Accessibility Reader experience better.
 
 #### Symptom: VoiceOver can't move past the end of a paragraph
 
 Separate text elements read as islands. Link them so character/word/line navigation continues seamlessly across the gap.
 
 ```swift
-// UIKit (iOS 18+): chain elements in both directions
+// UIKit: chain elements in both directions
 func configureNavigationElements() {
     for (index, paragraph) in paragraphs.enumerated() {
         if index + 1 < paragraphs.count {
@@ -878,7 +871,7 @@ struct PageView: View {
 }
 ```
 
-The `accessibilityLinkedGroup(id:in:)` modifier itself long predates this — starting in iOS 27, linking selectable text elements this way gives VoiceOver continuous text navigation across them. UIKit also offers block variants (`accessibilityNextTextNavigationElementBlock`/`accessibilityPreviousTextNavigationElementBlock`, iOS 18+) for lazily resolved elements. On macOS, use AppKit's long-standing `accessibilitySharedTextUIElements` property (`NSAccessibility`), which backs the AX attribute `AXSharedTextUIElements`.
+The `accessibilityLinkedGroup(id:in:)` modifier itself long predates this — starting in iOS 27, linking selectable text elements this way gives VoiceOver continuous text navigation across them. UIKit also offers block variants (`accessibilityNextTextNavigationElementBlock`/`accessibilityPreviousTextNavigationElementBlock`) for lazily resolved elements. On macOS, use AppKit's long-standing `accessibilitySharedTextUIElements` property (`NSAccessibility`), which backs the AX attribute `AXSharedTextUIElements`.
 
 #### Symptom: Read-all (Speak Screen / VoiceOver) stops at each page
 
@@ -900,7 +893,7 @@ override func accessibilityScroll(_ direction: UIAccessibilityScrollDirection) -
 
 #### Symptom: Editing actions buried for VoiceOver users
 
-Put contextual actions (highlight, save, bookmark) on the editor rotor with the edit category (iOS 18+):
+Put contextual actions (highlight, save, bookmark) on the editor rotor with the edit category:
 
 ```swift
 override var accessibilityCustomActions: [UIAccessibilityCustomAction]? {
@@ -1052,13 +1045,13 @@ CustomTabButton(icon: "waveform")
     }
 ```
 
-UIKit: set `showsLargeContentViewer = true` and `largeContentTitle`/`largeContentImage` on the item view, and add a `UILargeContentViewerInteraction` to the bar (iOS 13). If a custom bar's items are unlabeled icons at fixed size, this is the difference between usable and not at XXXL text.
+UIKit: set `showsLargeContentViewer = true` and `largeContentTitle`/`largeContentImage` on the item view, and add a `UILargeContentViewerInteraction` to the bar. If a custom bar's items are unlabeled icons at fixed size, this is the difference between usable and not at XXXL text.
 
 ### Full Keyboard Access & Switch Control Depth
 
 Section 5 covers focus basics; FKA (Settings → Accessibility → Keyboards) and Switch Control both drive the app through the **accessibility element tree**, which raises the bar beyond Tab order:
 
-- Custom actionable views need `isAccessibilityElement = true` plus a proper trait (`.button`) — without the trait, FKA and Switch Control may not offer them as stops at all. `accessibilityRespondsToUserInteraction` (iOS 13) disambiguates elements that carry a label but shouldn't be focus stops (or vice versa).
+- Custom actionable views need `isAccessibilityElement = true` plus a proper trait (`.button`) — without the trait, FKA and Switch Control may not offer them as stops at all. `accessibilityRespondsToUserInteraction` disambiguates elements that carry a label but shouldn't be focus stops (or vice versa).
 - Gesture-only functionality (swipe rows, drag handles, pinch) must also exist as `accessibilityCustomActions` — Switch Control surfaces them in its action menu, which is the supported path for a switch user to reach a swipe action.
 - Depth test: with FKA on, complete your app's three core flows end-to-end using only Tab/arrows/Space. Then repeat with Switch Control auto-scanning. Reachable-but-not-activatable elements and unreachable modal content are the two classic failures.
 

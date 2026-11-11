@@ -25,19 +25,7 @@ For static/timeline widgets and Control Center controls, use `skills/extensions-
 
 ## System Requirements
 
-| Capability | Minimum |
-|------------|---------|
-| Live Activities (Lock Screen + Dynamic Island) | iOS 16.1+ |
-| `ActivityContent` (`staleDate`, `relevanceScore`) | iOS 16.2+ |
-| App Intents interactivity in a Live Activity | iOS 17+ |
-| Push-to-start (`pushToStartTokenUpdates`) | iOS 17.2+ |
-| Broadcast push channels (`.channel`) | iOS 18+ |
-| Frequent updates (`NSSupportsLiveActivitiesFrequentUpdates`) | iOS 16.2+ |
-| Apple Watch Smart Stack surfacing | watchOS 11 (paired with iOS 18) |
-| AlarmKit-backed alarms/timers | iOS 26+ |
-| Native Mac Live Activities (started by a Mac app) | macOS 27.3, Mac Catalyst 27.3 (Xcode 27.3 SDK) |
-
-Dynamic Island is hardware-specific (iPhone 14 Pro and later); Live Activities still render on the Lock Screen on every supported device. `NSSupportsLiveActivities` must be `YES` in the app target's Info.plist — without it, nothing starts. visionOS has no Live Activities (no ActivityKit in its SDK); a compatible iPad/iPhone app running there gets a failed request.
+Native Mac Live Activities (started by a Mac app) need macOS 27.3 / Mac Catalyst 27.3 (Xcode 27.3 SDK). Apple Watch Smart Stack surfacing needs the paired watch on watchOS 11 or later. Dynamic Island is hardware-specific (iPhone 14 Pro and later); Live Activities still render on the Lock Screen on every supported device. `NSSupportsLiveActivities` must be `YES` in the app target's Info.plist — without it, nothing starts. visionOS has no Live Activities (no ActivityKit in its SDK); a compatible iPad/iPhone app running there gets a failed request.
 
 ## Critical Gotchas
 
@@ -73,7 +61,7 @@ See `skills/live-activities-ref.md` for the full `ActivityAttributes`/`ContentSt
 
 ## Lifecycle
 
-`ActivityState` has five states: `.pending` (**iOS 26+** — scheduled to start at a specified date but not started yet), `.active`, `.stale` (**iOS 16.2+** — past its `staleDate`, still visible), `.ended` (finished, still visible until dismissed), `.dismissed` (removed). Observe them with `activity.activityStateUpdates`.
+`ActivityState` has five states: `.pending` (scheduled to start at a specified date but not started yet), `.active`, `.stale` (past its `staleDate`, still visible), `.ended` (finished, still visible until dismissed), `.dismissed` (removed). Observe them with `activity.activityStateUpdates`.
 
 End with an explicit dismissal policy:
 - `.immediate` — transient events (timer done, song finished)
@@ -101,7 +89,7 @@ for await token in activity.pushTokenUpdates {   // tokens rotate — always use
 }
 ```
 
-**Phase 3 — push-to-start (iOS 17.2+).** Start an activity from a push without the app running. Observe the static `pushToStartTokenUpdates` sequence, send that token to your server, and push with `event: "start"`.
+**Phase 3 — push-to-start.** Start an activity from a push without the app running. Observe the static `pushToStartTokenUpdates` sequence, send that token to your server, and push with `event: "start"`.
 
 ```swift
 for await token in Activity<PizzaDeliveryAttributes>.pushToStartTokenUpdates {
@@ -109,7 +97,7 @@ for await token in Activity<PizzaDeliveryAttributes>.pushToStartTokenUpdates {
 }
 ```
 
-## Broadcast push channels (iOS 18)
+## Broadcast push channels
 
 When *many* people watch the *same* event (a game, a flight), don't manage thousands of tokens. Create a **channel** (a base64 channel ID); every activity subscribes; one push to the channel fans out to all subscribers via APNs.
 
@@ -129,7 +117,7 @@ let activity = try Activity.request(
 
 Channel lifecycle is **independent** of the activities — a channel ID stays valid with zero subscribers. The number of active channels is limited, so delete channels you no longer need via the channel-management API (e.g. when the game ends). You cannot *start* an activity via broadcast — push-to-start uses per-app tokens, not channels.
 
-## Frequent updates budget (iOS 16.2+)
+## Frequent updates budget
 
 Standard push updates run against a system-imposed hourly budget — Apple publishes no figure for it, and exceeding it gets your updates throttled rather than rejected. For genuinely live data (sports, stocks):
 
@@ -139,26 +127,26 @@ Standard push updates run against a system-imposed hourly budget — Apple publi
 
 Don't promise "instant" — push delivery is asynchronous, APNs makes no timing guarantee, and the budget exists to protect battery. Position as "near real-time".
 
-## Interactivity (iOS 17+)
+## Interactivity
 
 Buttons and toggles inside a Live Activity must use `Button(intent:)` / `Toggle(intent:)` with an `AppIntent` — not closures. The intent's `perform()` updates shared state; the activity re-renders. See `skills/app-intents-ref.md` for the intent definition.
 
 ## Other surfaces
 
 - `.supplementalActivityFamilies([.small])` on your `ActivityConfiguration` → Apple Watch Smart Stack (watchOS 11+)
-- CarPlay (iOS 26+) and the Mac menu bar (macOS Tahoe 26+) surface a paired iPhone's Live Activity **automatically** — no code or modifier (CarPlay Live Activities arrived with the 26 cycle; WWDC25 session 216)
+- CarPlay and the Mac menu bar (macOS Tahoe 26+) surface a paired iPhone's Live Activity **automatically** — no code or modifier (WWDC25 session 216)
 - **Mac apps' own Live Activities** — see below.
 
 Adapt layout with `@Environment(\.activityFamily)` and simplify for Always On Display via `@Environment(\.isLuminanceReduced)`.
 
 ### Native Mac Live Activities
 
-From tech talk 111467. Mac apps can start Live Activities themselves, not just mirror an iPhone's. **The Xcode 27.3 SDK ships it**: ActivityKit's current API (`Activity`, `ActivityAttributes`, `ActivityContent`, `ActivityAuthorizationInfo`, push tokens and channels) and WidgetKit's `ActivityConfiguration`, `DynamicIsland` and `ActivityViewContext` are now `macOS 27.3, macCatalyst 27.3`. The deprecated iOS 16.1 `contentState:` API (`request(attributes:contentState:pushType:)`, `update(using:)`, `contentState`) stays unavailable on the Mac. With the 27.2 SDK the whole framework is unavailable there, so keep `#if os(iOS) && !targetEnvironment(macCatalyst)` around the code only while you still build with Xcode 27.2.
+From tech talk 111467. Mac apps can start Live Activities themselves, not just mirror an iPhone's. **The Xcode 27.3 SDK ships it**: ActivityKit's current API (`Activity`, `ActivityAttributes`, `ActivityContent`, `ActivityAuthorizationInfo`, push tokens and channels) and WidgetKit's `ActivityConfiguration`, `DynamicIsland` and `ActivityViewContext` are now `macOS 27.3, macCatalyst 27.3`. The deprecated `contentState:` API (`request(attributes:contentState:pushType:)`, `update(using:)`, `contentState`) stays unavailable on the Mac. With the 27.2 SDK the whole framework is unavailable there, so keep `#if os(iOS) && !targetEnvironment(macCatalyst)` around the code only while you still build with Xcode 27.2.
 
-Gate shared code with all three platforms. Mac Catalyst needs its own `macCatalyst 27.3` entry, or a Catalyst build with a deployment target below 27.3 fails with "only available in Mac Catalyst 27.3 or newer":
+Gate shared code with both Mac platforms. Mac Catalyst needs its own `macCatalyst 27.3` entry, or a Catalyst build with a deployment target below 27.3 fails with "only available in Mac Catalyst 27.3 or newer":
 
 ```swift
-@available(iOS 16.2, macOS 27.3, macCatalyst 27.3, *)
+@available(macOS 27.3, macCatalyst 27.3, *)
 func startDelivery(_ attributes: PizzaDeliveryAttributes,
                    _ initial: PizzaDeliveryAttributes.ContentState) throws -> Activity<PizzaDeliveryAttributes>? {
     guard ActivityAuthorizationInfo().areActivitiesEnabled else { return nil }

@@ -29,7 +29,7 @@ Glob: **/*.swift, **/*.entitlements, **/Info.plist (excluding test/vendor paths)
 Grep for:
   - `import CloudKit` — CloudKit usage
   - `CKContainer`, `CKDatabase` — CloudKit DB references
-  - `CKSyncEngine` — modern sync (iOS 17+)
+  - `CKSyncEngine` — modern sync
   - `ubiquityContainerIdentifier`, `forUbiquityContainerIdentifier` — iCloud Drive
   - `NSMetadataQuery` — file presence/state queries
   - `NSFileCoordinator` — coordinated I/O on ubiquitous files
@@ -131,13 +131,13 @@ Run all 8 detection patterns. For every grep match, use Read to verify the surro
 **Verify**: Read iCloud Drive document handling files; confirm conflict detection runs before opening/editing each document.
 **Fix**: Check `ubiquitousItemHasUnresolvedConflictsKey` on resourceValues, enumerate `NSFileVersion.unresolvedConflictVersionsOfItem(at:)`, present resolution UI or auto-resolve, then mark resolved with `isResolved = true` and `removeOtherVersionsOfItem(at:)`.
 
-### Pattern 6: Legacy CloudKit APIs on iOS 17+ Targets (MEDIUM/LOW)
+### Pattern 6: Legacy CloudKit APIs (MEDIUM/LOW)
 
 **Issue**: Hand-rolled `CKFetchRecordZoneChangesOperation` reimplements what `CKSyncEngine` provides — change tokens, retry logic, account-change handling, queue management.
 **Search**:
 - `CKFetchRecordZoneChangesOperation`, `CKModifyRecordsOperation`
 - Manual `serverChangeToken` plumbing
-**Verify**: Read deployment target (Info.plist or project settings). If iOS 17+, the legacy approach is a maintenance burden, not a correctness bug.
+**Verify**: Read matching files. The legacy approach is a maintenance burden, not a correctness bug.
 **Fix**: Migrate to `CKSyncEngine` with a `Configuration(database:, stateSerialization:, delegate:)` and a `CKSyncEngineDelegate` implementation.
 
 ### Pattern 7: CKSyncEngine Change Batch Over the 250-Record Cap (HIGH/MEDIUM)
@@ -148,7 +148,7 @@ Run all 8 detection patterns. For every grep match, use Read to verify the surro
 - `RecordZoneChangeBatch\(`
 - `pendingRecordZoneChanges`
 **Verify**: Read the `nextRecordZoneChangeBatch(_:syncEngine:)` implementation. The bug is constructing the batch by hand (or slicing with a hard-coded size > 250) instead of the failable `CKSyncEngine.RecordZoneChangeBatch(pendingChanges:recordProvider:)` initializer, which stops at the cap.
-**Fix**: `return await CKSyncEngine.RecordZoneChangeBatch(pendingChanges:recordProvider:)` — it stops at the cap and leaves the remainder in `pendingRecordZoneChanges` for the next batch. Treat `.limitExceeded` as retry-with-smaller-batch. (Server-side limit; applies on every CKSyncEngine version, iOS 17+.)
+**Fix**: `return await CKSyncEngine.RecordZoneChangeBatch(pendingChanges:recordProvider:)` — it stops at the cap and leaves the remainder in `pendingRecordZoneChanges` for the next batch. Treat `.limitExceeded` as retry-with-smaller-batch. (Server-side limit; applies on every OS version.)
 
 ### Pattern 8: Persisted or Shipped ExportedAssetID (HIGH/LOW) `OS27`
 
@@ -190,7 +190,6 @@ Bump severity for these combinations:
 | Missing CKError handling (Pattern 2) | Automated retry loop | Silent infinite retry on `quotaExceeded` → drains user data plan and battery | HIGH |
 | SwiftData `@Attribute(.unique)` (Pattern 4) | `cloudKitDatabase:` configured | Sync silently disabled for the entire container | HIGH |
 | Missing conflict resolution (Pattern 5) | Multi-device app (iPhone + iPad + Mac) | Edits accumulate conflicts over time, data loss compounds | HIGH |
-| Legacy CKDatabase APIs (Pattern 6) | iOS 17+ deployment target | Reinvents CKSyncEngine — every bug fix Apple ships costs you eng time | MEDIUM |
 | Missing CKSubscription registration | Time-sensitive sync requirement | Updates lag by polling interval — minutes to hours visible to user | MEDIUM |
 | Missing `partialFailure` handling | Batch save of N records | One bad record poisons the whole batch, retries forever | MEDIUM |
 
@@ -214,8 +213,8 @@ Cross-auditor overlap notes:
 | **Health** | **SAFE / FRAGILE / DANGEROUS** |
 
 Scoring:
-- **SAFE**: No CRITICAL issues, every ubiquitous I/O is coordinated, every entry path checks availability, all 6 critical CKError codes handled, account-change observed, conflict resolution present, CKSyncEngine in use on iOS 17+.
-- **FRAGILE**: No CRITICAL issues, but some HIGH/MEDIUM patterns (incomplete CKError handling, missing CKSubscriptions, polling pattern, legacy APIs on iOS 17+, missing conflict UI).
+- **SAFE**: No CRITICAL issues, every ubiquitous I/O is coordinated, every entry path checks availability, all 6 critical CKError codes handled, account-change observed, conflict resolution present, CKSyncEngine in use.
+- **FRAGILE**: No CRITICAL issues, but some HIGH/MEDIUM patterns (incomplete CKError handling, missing CKSubscriptions, polling pattern, legacy APIs, missing conflict UI).
 - **DANGEROUS**: Any CRITICAL issue (uncoordinated multi-process I/O, missing entitlement check on a crashing path, unique-constraint silently disabling whole-container sync).
 
 ## Output Format
@@ -266,7 +265,6 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details.
 - CloudKit Console / Web Services access (not runtime code)
 - Test code with mocked CloudKit / mocked file URLs
 - `@Attribute(.unique)` on a model that does NOT set `cloudKitDatabase:` in its `ModelConfiguration`
-- Legacy CKDatabase APIs in code paths gated by deployment-target checks (`if #available(iOS 17, *)`)
 - One-shot `NSMetadataQuery` that's stopped after first result
 - Apps that explicitly opt out of multi-device support (single-device productivity apps)
 - A transient `CKAsset(importing:)` whose `ExportedAssetID` is exported and saved in the same flow and never stored (Pattern 8 is about persisting/shipping the ID, not using it)

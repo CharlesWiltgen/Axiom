@@ -15,23 +15,23 @@ Use when:
 
 - Use `platform-basics.md` for the SwiftUI `.backgroundTask` hook in the `App` body and delegate adoption
 - Use `watch-connectivity.md` for `WCSession` queued transfers and the background-task completion contract
-- Use `smart-stack-and-complications.md` for widget push updates that replace some background-refresh flows on watchOS 26
+- Use `smart-stack-and-complications.md` for widget push updates that replace some background-refresh flows
 - Use `axiom-networking` for general URLSession patterns; this skill covers watchOS-specific constraints
 - Use `axiom-concurrency` for `withTaskCancellationHandler` patterns and Swift concurrency semantics
 
 ## Core Principle
 
-**URLSession over everything. Low-level networking is blocked unless you're an audio streamer, a CallKit VoIP app, or a tvOS companion.** TN3135 is explicit — `NWConnection`, Network framework TCP/UDP, `URLSessionStreamTask`, `URLSessionWebSocketTask`, `NWBrowser`, `NetService`, BSD sockets: all blocked for "normal" apps, enforced from watchOS 9.
+**URLSession over everything. Low-level networking is blocked unless you're an audio streamer, a CallKit VoIP app, or a tvOS companion.** TN3135 is explicit — `NWConnection`, Network framework TCP/UDP, `URLSessionStreamTask`, `URLSessionWebSocketTask`, `NWBrowser`, `NetService`, BSD sockets: all blocked for "normal" apps.
 
 > "If a normal app attempts to start an NWConnection, that connection will stay in the `.waiting(_:)` state with an error of ENETDOWN. Similarly, an NWPathMonitor will remain in the `.unsatisfied` state." — Apple, TN3135
 
 The three exceptions:
 
-| App type | Low-level window | Minimum version |
-|---|---|---|
-| Audio streaming (background audio session) | While actively streaming | watchOS 6 |
-| VoIP + CallKit | While running a CallKit call | watchOS 9 |
-| tvOS pairing (DeviceDiscoveryUI application service listener) | Persistent | watchOS 9, tvOS 16 |
+| App type | Low-level window |
+|---|---|
+| Audio streaming (background audio session) | While actively streaming |
+| VoIP + CallKit | While running a CallKit call |
+| tvOS pairing (DeviceDiscoveryUI application service listener) | Persistent |
 
 If your app isn't in one of those lanes, route every byte through URLSession. The simulator happily runs low-level networking even when the device would refuse — test on real hardware before drawing conclusions.
 
@@ -76,7 +76,7 @@ What changes, exactly:
 | `userInfo` string dispatch in one handler | One identifier (and one `.backgroundTask` hook) per flow; identifiers must be listed in Info.plist `BGTaskSchedulerPermittedIdentifiers` |
 | Bare `.backgroundTask(.appRefresh)` receiving `String?` | `.backgroundTask(.appRefresh("identifier"))` |
 | `scheduleSnapshotRefresh` | Nothing — snapshots can no longer be manually scheduled |
-| `BGTaskScheduler.submit(_:)` (annotated watchOS 26) — deprecated in 27 "to capture all error conditions" | `submitTaskRequest(_:)` async (all BGTaskScheduler platforms) |
+| `BGTaskScheduler.submit(_:)` — deprecated in 27 "to capture all error conditions" | `submitTaskRequest(_:)` async (all BGTaskScheduler platforms) |
 
 Also available on watch via the 27 SDK: `BGProcessingTaskRequest` (longer maintenance work; the header allows 1 pending refresh + 10 pending processing tasks), `BGHealthResearchTaskRequest`, and — new at watchOS 27 — `BGContinuedProcessingTaskRequest` for user-visible continued work (no GPU resources on watch; not tvOS/visionOS). The new SwiftUI `.processingTask(_ identifier:)` hook is `OS27` (not macOS/visionOS).
 
@@ -227,10 +227,10 @@ The briefing from `watch-connectivity.md` applies in reverse here — Watch Conn
 |---|---|
 | Paired iPhone online | URLSession on the watch; system auto-routes through the iPhone via Bluetooth |
 | LTE watch, iPhone asleep or out of range | URLSession over known Wi-Fi or cellular |
-| CloudKit-backed data | `CKSubscription` + notifications (watchOS 6+) |
+| CloudKit-backed data | `CKSubscription` + notifications |
 | Live refresh needed on-device | `TimelineView` for date/time redraws, a `.backgroundTask` app-refresh hook for data |
 | Instant update from iPhone | Opportunistic `WCSession.transferUserInfo` + `transferCurrentComplicationUserInfo` |
-| Widget refresh from server | APNs widget push updates (watchOS 26+, see `smart-stack-and-complications.md`) |
+| Widget refresh from server | APNs widget push updates (see `smart-stack-and-complications.md`) |
 
 Test over all three network routes the watch uses — iPhone proxy via Bluetooth, known Wi-Fi, and cellular (Series 3+). Turn off both Wi-Fi and Bluetooth **in the iPhone Settings app** (not Control Center, which only disconnects) to force the watch to use Wi-Fi or LTE.
 
@@ -271,7 +271,7 @@ Avoid `Data(contentsOf: url)`, `String(contentsOf: url)`, and similar. Use `URLS
 
 ## Resources
 
-**WWDC**: 2019-716 (audio streaming on watchOS 6)
+**WWDC**: 2019-716
 
 **Docs**: /technotes/tn3135-low-level-networking-on-watchos, /watchkit/using-background-tasks, /watchos-apps/making-background-requests, /watchos-apps/keeping-your-watchos-app-s-content-up-to-date, /swiftui/scene/backgroundtask(_:action:), /backgroundtasks/bgtaskscheduler, /backgroundtasks/bgapprefreshtaskrequest, /watchkit/wkapplication/schedulebackgroundrefresh(withpreferreddate:userinfo:scheduledcompletion:), /watchkit/wkrefreshbackgroundtask, /watchkit/wkurlsessionrefreshbackgroundtask, /foundation/urlsession, /foundation/urlsessionconfiguration/background(withidentifier:)
 

@@ -74,7 +74,7 @@ Agents are autonomous problem-solvers that:
 - **textkit-auditor** – Scans for TextKit issues and architectural gaps (TextKit 1 fallback triggers, glyph-counted APIs that break on complex scripts, missing Writing Tools configuration, missing `isWritingToolsActive` guards on programmatic mutations, SwiftUI wrappers dropping TextKit 2 properties, RTL-untested custom layout fragments)
 
 ### UI & Design
-- **liquid-glass-auditor** – Identifies iOS 26+ Liquid Glass adoption opportunities and completeness gaps (glass effects, semantic toolbar placement, migration from old blur effects, Regular vs Clear variant discipline for media surfaces, glass-on-glass nesting, unstyled pre-26 fallbacks, accessibility re-check after adoption, `Tab(role: .search)`, the `UIDesignRequiresCompatibility` opt-out); scores ADOPTED / PARTIAL / NOT ADOPTED
+- **liquid-glass-auditor** – Identifies Liquid Glass adoption opportunities and completeness gaps (glass effects, semantic toolbar placement, migration from old blur effects, Regular vs Clear variant discipline for media surfaces, glass-on-glass nesting, accessibility re-check after adoption, `Tab(role: .search)`, the `UIDesignRequiresCompatibility` opt-out); scores ADOPTED / PARTIAL / NOT ADOPTED
 - **resize-auditor** – Scans UIKit code, Info.plist, and the scene manifest for iOS 27 resize readiness (app-delegate-only lifecycle, UIScreen.main, UIRequiresFullScreen, orientation-derived layout, fixed-canvas rendering surfaces, iPhone Mirroring input gaps); scores RESIZE-READY / PARTIAL / FIXED-CANVAS
 - **swiftui-architecture-auditor** – Scans SwiftUI architecture and completeness (untestable logic in views, async boundary violations, inconsistent patterns, missing separation of concerns)
 - **swiftui-layout-auditor** – Scans SwiftUI layout for anti-patterns and adaptivity gaps (GeometryReader misuse, missing multitasking support, identity loss, near-edge fixed sizing)
@@ -91,7 +91,7 @@ Agents are autonomous problem-solvers that:
 - **swiftdata-auditor** – Scans SwiftData code for safety violations and architectural gaps (struct models, missing schema registration, array relationships without defaults, background context misuse, N+1 patterns, stale predicates, CloudKit conformance gaps)
 
 ### Integration
-- **camera-auditor** – Scans for camera/audio capture issues and architectural gaps (deprecated APIs, missing interruption handlers, main-thread session work, missing runtime-error recovery, concurrent session queues, stuck permission-denied UI, missing audio session deactivation, missing `RotationCoordinator` on iOS 17+, multi-cam without support guards)
+- **camera-auditor** – Scans for camera/audio capture issues and architectural gaps (deprecated APIs, missing interruption handlers, main-thread session work, missing runtime-error recovery, concurrent session queues, stuck permission-denied UI, missing audio session deactivation, missing `RotationCoordinator`, multi-cam without support guards)
 - **foundation-models-auditor** – Scans Foundation Models / Apple Intelligence code for anti-patterns and architectural gaps (missing availability checks, concurrent requests on one session, manual JSON parsing, missing specific error catches, prompt-injection risk, `@Generable` enums without `@frozen`, missing Cancel UX, missing transcript trimming, stale availability cache, partial-output validation gaps); scores PRODUCTION-READY / NEEDS HARDENING / FRAGILE
 - **siri-ai-auditor** – Scans App Intents code and App Skills for Siri AI readiness (search tools, missing tool metadata, entities Siri can't read or find, cold-launch dependency crashes, undeclared results, errors shown as generic, App Skill file errors); scores READY / NEEDS WORK / BLOCKED
 - **networking-auditor** – Scans for deprecated networking APIs, anti-patterns, and completeness gaps (missing transition handling, TLS coverage, connection cleanup, framework selection)
@@ -115,7 +115,7 @@ Agents are autonomous problem-solvers that:
 
 ### Misc
 - **crash-analyzer** – Parses crash reports (.ips, .crash), checks symbolication, categorizes by crash pattern, generates actionable diagnostics
-- **modernization-helper** – Scans for legacy patterns and provides migration paths to iOS 17/18 (ObservableObject to @Observable, etc.)
+- **modernization-helper** – Scans for legacy patterns and provides migration paths to modern APIs (ObservableObject to @Observable, etc.)
 
 ## Why Agents?
 

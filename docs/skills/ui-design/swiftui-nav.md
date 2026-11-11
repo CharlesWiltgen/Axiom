@@ -1,9 +1,8 @@
 ---
 name: swiftui-nav
-description: Use when implementing navigation patterns, choosing between NavigationStack and NavigationSplitView, handling deep links, adopting coordinator patterns, or requesting code review of navigation implementation — prevents navigation state corruption, deep link failures, and state restoration bugs for iOS 18+
+description: Use when implementing navigation patterns, choosing between NavigationStack and NavigationSplitView, handling deep links, adopting coordinator patterns, or requesting code review of navigation implementation — prevents navigation state corruption, deep link failures, and state restoration bugs
 skill_type: discipline
 version: 1.0.0
-apple_platforms: iOS 18+ (Tab/Sidebar), iOS 26+ (Liquid Glass)
 ---
 
 # SwiftUI Navigation
@@ -17,7 +16,7 @@ Use this skill when you're:
 - Implementing programmatic navigation with `NavigationPath`
 - Setting up deep linking and URL routing
 - Implementing state restoration for navigation
-- Adopting the tab and sidebar patterns from iOS 18
+- Adopting the tab and sidebar patterns
 - Implementing coordinator or router patterns
 - Reviewing navigation code before shipping
 
@@ -44,7 +43,7 @@ Questions you can ask your assistant that will draw from this skill:
 - `NavigationStack` with a typed array or a `NavigationPath`, including push, pop, and pop-to-root
 - `NavigationSplitView` with two or three columns, placeholder views, and a stack inside the detail column
 - `TabView` with its own `NavigationStack` per tab, so each tab keeps its state
-- The iOS 18 sidebar-adaptable `TabView`, with `TabSection` groups and the search tab role
+- The sidebar-adaptable `TabView`, with `TabSection` groups and the search tab role
 
 ### Deep Linking and Restoration
 - Handling URLs in `onOpenURL`: pop to root first, then build the path from parent to child

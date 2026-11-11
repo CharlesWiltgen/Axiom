@@ -1,7 +1,7 @@
 
 # Core Location Reference
 
-Comprehensive API reference for modern Core Location (iOS 17+).
+Comprehensive API reference for modern Core Location.
 
 ## When to Use
 
@@ -19,16 +19,16 @@ Comprehensive API reference for modern Core Location (iOS 17+).
 
 ---
 
-## Part 1: Modern API Overview (iOS 17+)
+## Part 1: Modern API Overview
 
 Four key classes replace legacy CLLocationManager patterns:
 
-| Class | Purpose | iOS |
-|-------|---------|-----|
-| `CLLocationUpdate` | AsyncSequence for location updates | 17+ |
-| `CLMonitor` | Condition-based geofencing/beacons | 17+ |
-| `CLServiceSession` | Declarative authorization goals | 18+ |
-| `CLBackgroundActivitySession` | Background location support | 17+ |
+| Class | Purpose |
+|-------|---------|
+| `CLLocationUpdate` | AsyncSequence for location updates |
+| `CLMonitor` | Condition-based geofencing/beacons |
+| `CLServiceSession` | Declarative authorization goals |
+| `CLBackgroundActivitySession` | Background location support |
 
 **Migration path**: Legacy CLLocationManager still works, but new APIs provide:
 - Swift concurrency (async/await)
@@ -74,7 +74,7 @@ CLLocationUpdate.liveUpdates(.maritime)   // OS27 — on-water navigation, needs
 
 Choose based on use case. If unsure, use `.default` or omit parameter.
 
-`.maritime` `OS27` is the only 27-cycle addition; the other five are available from iOS 17. Gate it — the enum case does not exist on earlier SDKs.
+`.maritime` `OS27` is the only 27-cycle addition. Gate it — the enum case does not exist on earlier SDKs.
 
 ### Key Properties
 
@@ -213,7 +213,7 @@ let allIds = await monitor.identifiers
 
 ---
 
-## Part 4: CLServiceSession API (iOS 18+)
+## Part 4: CLServiceSession API
 
 Declarative authorization—tell Core Location what you need, not what to do.
 
@@ -427,7 +427,7 @@ func application(_ application: UIApplication,
 
 ---
 
-## Part 7: Legacy APIs (iOS 12-16)
+## Part 7: CLLocationManager APIs
 
 ### CLLocationManager Delegate Pattern
 
@@ -649,14 +649,13 @@ Task {
 
 ## Part 11: Geocoding
 
-From iOS 26, geocode with MapKit's `MKGeocodingRequest` and `MKReverseGeocodingRequest`. `CLGeocoder` is deprecated from iOS 26 ("Use MapKit"), so use it only on deployment targets below that.
+Geocode with MapKit's `MKGeocodingRequest` and `MKReverseGeocodingRequest`. `CLGeocoder` is deprecated from iOS 26 ("Use MapKit").
 
 ### Forward Geocoding (Address → Coordinate)
 
 ```swift
 import MapKit
 
-@available(iOS 26, macOS 26, watchOS 26, tvOS 26, visionOS 26, *)
 func coordinate(for address: String) async throws -> CLLocationCoordinate2D? {
     guard let request = MKGeocodingRequest(addressString: address) else { return nil }
     return try await request.mapItems.first?.location.coordinate
@@ -666,7 +665,6 @@ func coordinate(for address: String) async throws -> CLLocationCoordinate2D? {
 ### Reverse Geocoding (Coordinate → Address)
 
 ```swift
-@available(iOS 26, macOS 26, watchOS 26, tvOS 26, visionOS 26, *)
 func address(for location: CLLocation) async throws -> (full: String, city: String?)? {
     guard let request = MKReverseGeocodingRequest(location: location),
           let item = try await request.mapItems.first,
@@ -677,54 +675,12 @@ func address(for location: CLLocation) async throws -> (full: String, city: Stri
 
 `MKMapItem` replaces the placemark: `location`, `address` (`fullAddress`, `shortAddress`), and `addressRepresentations` (`cityName`, `regionName`, `fullAddress(includingRegion:singleLine:)`). `MKMapItem.placemark` is deprecated from iOS 26.
 
-### Below iOS 26: CLGeocoder
-
-```swift
-func coordinateBeforeIOS26(for address: String) async throws -> CLLocationCoordinate2D? {
-    try await CLGeocoder().geocodeAddressString(address).first?.location?.coordinate
-}
-
-func placemarkBeforeIOS26(for location: CLLocation) async throws -> CLPlacemark? {
-    try await CLGeocoder().reverseGeocodeLocation(location).first
-}
-```
-
-### CLPlacemark Key Properties (CLGeocoder)
-
-| Property | Example | Notes |
-|----------|---------|-------|
-| `name` | "Apple Park" | Location name |
-| `thoroughfare` | "Apple Park Way" | Street name |
-| `subThoroughfare` | "1" | Street number |
-| `locality` | "Cupertino" | City |
-| `subLocality` | "Silicon Valley" | Neighborhood |
-| `administrativeArea` | "CA" | State/province |
-| `postalCode` | "95014" | ZIP/postal code |
-| `country` | "United States" | Country name |
-| `isoCountryCode` | "US" | ISO country code |
-| `timeZone` | America/Los_Angeles | Time zone |
-| `location` | CLLocation | Coordinate |
-
 ### Geocoding Rate Limits
 
-- **One request at a time** — a `CLGeocoder` is single-shot; check `isGeocoding` and `cancelGeocode()` before starting another
-- **Apple rate-limits per app** — too many requests in a short period fail with `CLError.Code.network`; send at most one request per user action
+- **One request at a time** — check `isLoading` and `cancel()` an in-flight request before starting another
+- **Apple rate-limits per app** — send at most one request per user action
 - **Cache results** — Don't re-geocode the same address/coordinate
 - **Batch carefully** — Add delays between sequential geocode requests
-
-To keep one `CLGeocoder` request in flight, hold a single geocoder on the main actor and cancel before starting a new request:
-
-```swift
-@MainActor
-final class LegacyGeocoder {
-    private let geocoder = CLGeocoder()
-
-    func coordinate(for address: String) async throws -> CLLocationCoordinate2D? {
-        if geocoder.isGeocoding { geocoder.cancelGeocode() }
-        return try await geocoder.geocodeAddressString(address).first?.location?.coordinate
-    }
-}
-```
 
 ---
 

@@ -9,9 +9,9 @@ Comprehensive API reference for PencilKit (canvas, tool picker, stroke model, Ap
 - **PKDrawing** — Vector stroke data. The persistable source of truth (`dataRepresentation()`).
 - **PKToolPicker** — Floating palette of tools. Attached to a canvas via `addObserver(_:)`.
 - **PKTool** — A tool that draws on the canvas (`PKInkingTool`, `PKEraserTool`, `PKLassoTool`).
-- **PKToolPickerItem** — An entry *in the picker* (inking, eraser, lasso, ruler, scribble, custom). iPadOS 18+.
+- **PKToolPickerItem** — An entry *in the picker* (inking, eraser, lasso, ruler, scribble, custom).
 - **PaperMarkup** — PaperKit data model holding markup elements + a PencilKit drawing.
-- **PaperMarkupViewController** — PaperKit's interactive canvas. iOS 26+.
+- **PaperMarkupViewController** — PaperKit's interactive canvas.
 - **FeatureSet** — The set of PaperKit tools/elements exposed to a markup/insertion controller.
 
 ---
@@ -61,7 +61,7 @@ moved.transform(using: CGAffineTransform(translationX: 10, y: 0))
 moved.append(otherDrawing)
 ```
 
-`requiredContentVersion` (`PKContentVersion`) reflects the newest feature used. Newer ink types (monoline, fountainPen, watercolor, crayon — iOS 17; reed — iOS 26) raise it, so a drawing made on a newer OS may not decode on an older one. Check it for forwards compatibility.
+`requiredContentVersion` (`PKContentVersion`) reflects the newest feature used. Newer ink types raise it, so a drawing made on a newer OS may not decode on an older one. Check it for forwards compatibility.
 
 ---
 
@@ -75,10 +75,9 @@ pen.color          // UIColor
 pen.width          // CGFloat
 
 // InkType cases: .pen .pencil .marker .monoline .fountainPen .watercolor .crayon .reed
-//   .pen/.pencil/.marker → iOS 13;  .monoline/.fountainPen/.watercolor/.crayon → iOS 17;  .reed → iOS 26
 
 // Eraser
-let eraser = PKEraserTool(.vector)          // .vector (stroke) | .bitmap (pixel) | .fixedWidthBitmap (iOS 16.4+)
+let eraser = PKEraserTool(.vector)          // .vector (stroke) | .bitmap (pixel) | .fixedWidthBitmap
 
 // Lasso (selection — no ink)
 let lasso = PKLassoTool()
@@ -89,8 +88,8 @@ let lasso = PKLassoTool()
 # Part 4: PKToolPicker
 
 ```swift
-let picker = PKToolPicker()                  // default tool set (iOS 13+)
-let custom = PKToolPicker(toolItems: [...])  // explicit set/order (iPadOS 18+)
+let picker = PKToolPicker()                  // default tool set
+let custom = PKToolPicker(toolItems: [...])  // explicit set/order
 
 picker.addObserver(canvas)                   // canvas mirrors picker selection into its `tool`
 picker.setVisible(true, forFirstResponder: canvas)
@@ -100,12 +99,12 @@ picker.selectedToolItem                      // current item (use this — selec
 picker.selectedToolItemIdentifier
 picker.colorUserInterfaceStyle = .dark
 picker.overrideUserInterfaceStyle = .dark
-picker.accessoryItem = UIBarButtonItem(...)  // trailing button (iPadOS 18+); hidden when minimized
+picker.accessoryItem = UIBarButtonItem(...)  // trailing button; hidden when minimized
 ```
 
 Deprecated: `shared(for:)` (per-window picker), `selectedTool`. Use an owned instance and `selectedToolItem`.
 
-## Tool picker items (iPadOS 18+, visionOS 2+)
+## Tool picker items
 
 ```swift
 PKToolPickerInkingItem(type: .pen)      // has a matching PKTool; set on observing canvas automatically
@@ -135,7 +134,7 @@ When a custom item is selected, drawing on observing `PKCanvasView`s is disabled
 
 ---
 
-# Part 5: Stroke introspection (iOS 14+)
+# Part 5: Stroke introspection
 
 ```swift
 for stroke in drawing.strokes {
@@ -234,12 +233,12 @@ let interaction = UIPencilInteraction()
 interaction.delegate = self
 view.addInteraction(interaction)
 
-// iPadOS 12.1+ (Apple Pencil 2nd gen)
+// Apple Pencil 2nd gen
 func pencilInteraction(_ i: UIPencilInteraction, didReceiveTap tap: UIPencilInteraction.Tap) {
     // tap.hoverPose (UIPencilHoverPose?) on supported hardware
 }
 
-// iPadOS 17.5+ (Apple Pencil Pro)
+// Apple Pencil Pro
 func pencilInteraction(_ i: UIPencilInteraction, didReceiveSqueeze squeeze: UIPencilInteraction.Squeeze) {
     guard squeeze.phase == .ended, let pose = squeeze.hoverPose else { return }
     showPalette(at: pose.location)   // pose: location, zOffset, azimuth, altitude, rollAngle
@@ -258,7 +257,7 @@ canvas
     }
 ```
 
-## Barrel roll (iOS 17.5+)
+## Barrel roll
 
 ```swift
 touch.rollAngle                       // CGFloat; 0 on pencils without the sensor
@@ -267,7 +266,7 @@ hoverGestureRecognizer.rollAngle      // also on UIHoverGestureRecognizer
 override func touchesEstimatedPropertiesUpdated(_ touches: Set<UITouch>) { ... }
 ```
 
-## Drawing haptics (iOS 17.5+)
+## Drawing haptics
 
 ```swift
 // UIKit
@@ -275,17 +274,17 @@ let fb = UICanvasFeedbackGenerator(view: canvasView)
 fb.alignmentOccurred(at: point)
 fb.pathCompleted(at: point)
 
-// SwiftUI — the .sensoryFeedback enum cases are iOS 17.0+ (UICanvasFeedbackGenerator is 17.5+)
+// SwiftUI
 canvas
     .sensoryFeedback(.alignment, trigger: alignCount)
     .sensoryFeedback(.pathComplete, trigger: snapCount)
 ```
 
-`UIFeedbackGenerator` and subclasses now take a `view` on init and a point when generating feedback — update existing uses.
+`UIFeedbackGenerator` and subclasses take a `view` on init and a point when generating feedback — update existing uses.
 
 ---
 
-# Part 7: PaperKit data model (iOS 26+)
+# Part 7: PaperKit data model
 
 `PaperMarkup` is a **struct** — `append` and the `insertNew…` methods are `mutating`, so hold it in a `var` (a `let` won't compile) and reassign the VC's `markup` after editing.
 
@@ -312,7 +311,7 @@ await markup.draw(in: cgContext, frame: rect, options: .init())        // render
 
 ---
 
-# Part 8: PaperKit controllers (iOS 26+)
+# Part 8: PaperKit controllers
 
 ```swift
 // Interactive canvas
@@ -340,7 +339,7 @@ toolbar.selectedDrawingTool
 
 ---
 
-# Part 9: FeatureSet (iOS 26+)
+# Part 9: FeatureSet
 
 ```swift
 var features = FeatureSet.latest          // also: .empty, .version1

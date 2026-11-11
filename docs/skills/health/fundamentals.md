@@ -44,13 +44,13 @@ Questions you can ask your assistant that will draw from this skill:
 ### Data Type Hierarchy
 - The `HKObjectType` tree: characteristic types versus sample types
 - The sample kinds (quantity, category, correlation, workout, series, clinical, audiogram, electrocardiogram, activity summary)
-- Why `HKQuantitySample` became abstract in iOS 13, and when to cast to the cumulative or discrete subclass
+- Why `HKQuantitySample` is abstract, and when to cast to the cumulative or discrete subclass
 - The aggregation styles that govern statistics queries (cumulative, discrete arithmetic, temporally weighted, equivalent continuous level)
 - The `heartRateVariabilityRMSSD` quantity type (OS 27, every platform), HealthKit's second heart rate variability metric alongside SDNN
 - The `hipCircumference` quantity type and the `referenceSex` characteristic (the 27.3 releases), and how reference sex differs from biological sex
 
 ### Platform Availability and Threading
-- Which platforms have a full HealthKit store (iOS, iPadOS 17+, watchOS, visionOS) and which only compile against it (macOS, Mac Catalyst, iPadOS 16 and earlier)
+- Which platforms have a full HealthKit store (iOS, iPadOS, watchOS, visionOS) and which only compile against it (macOS, Mac Catalyst)
 - Why completion handlers run on private background queues, and how to hop to the main actor safely
 - Which queries keep running until you stop them
 

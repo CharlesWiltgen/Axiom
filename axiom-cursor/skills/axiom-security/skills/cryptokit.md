@@ -137,7 +137,7 @@ let restoredKey = try SecureEnclave.P256.Signing.PrivateKey(
 ### SE Constraints
 
 - **Classical**: P256 only — no Curve25519, no P384/P521. One curve, two purposes: `SecureEnclave.P256.Signing` and `SecureEnclave.P256.KeyAgreement`
-- **Post-quantum (iOS 26+)**: `SecureEnclave.MLKEM768`, `SecureEnclave.MLKEM1024`, `SecureEnclave.MLDSA65`, `SecureEnclave.MLDSA87`
+- **Post-quantum**: `SecureEnclave.MLKEM768`, `SecureEnclave.MLKEM1024`, `SecureEnclave.MLDSA65`, `SecureEnclave.MLDSA87`
 - Signing and key agreement only — no direct encryption
 - Simulator has no SE — `SecureEnclave.isAvailable` returns false. Always provide a software fallback for testing.
 
@@ -212,7 +212,7 @@ Never use the raw shared secret directly — always derive a symmetric key via H
 
 ### HPKE End-to-End Encryption
 
-HPKE (Hybrid Public Key Encryption) combines key agreement and symmetric encryption in one step. Preferred over manual ECDH + AES-GCM for new protocols. Classical ciphersuites (P256, Curve25519) available iOS 17+. The quantum-secure XWing ciphersuite and ML-KEM/ML-DSA require iOS 26+.
+HPKE (Hybrid Public Key Encryption) combines key agreement and symmetric encryption in one step. Preferred over manual ECDH + AES-GCM for new protocols. Both classical ciphersuites (P256, Curve25519) and the quantum-secure XWing ciphersuite are available.
 
 ```swift
 let recipientPrivate = P256.KeyAgreement.PrivateKey()
@@ -239,11 +239,11 @@ From WWDC 2025-314: harvest-now-decrypt-later is not theoretical. Nation-state a
 
 ### Migration Priority
 
-1. **Quantum-secure TLS (automatic)** — iOS 26 URLSession and Network.framework use quantum-secure TLS by default. No code changes needed. iMessage has used PQ3 since iOS 17.4.
+1. **Quantum-secure TLS (automatic)** — URLSession and Network.framework use quantum-secure TLS by default. No code changes needed. iMessage uses PQ3.
 2. **Custom protocol encryption** — If your app uses manual ECDH + AES or custom key exchange, those channels are NOT automatically upgraded. Replace with post-quantum HPKE.
 3. **Symmetric key upgrade** — Upgrade AES-128 to AES-256. Grover's algorithm halves symmetric key strength, so 256-bit keys provide 128-bit post-quantum security.
 
-### Post-Quantum HPKE (iOS 26+)
+### Post-Quantum HPKE
 
 Same HPKE API, different ciphersuite. Combines ML-KEM (quantum-safe) with X25519 (classical) for hybrid security — Apple's recommendation:
 
@@ -268,7 +268,7 @@ let decrypted = try recipient.open(ciphertext)
 
 Hybrid constructions (classical + post-quantum) ensure security even if one algorithm is broken. The XWing construction pairs ML-KEM768 with X25519 so a classical break alone or a quantum break alone cannot compromise the exchange.
 
-### ML-KEM and ML-DSA Direct Usage (iOS 26+)
+### ML-KEM and ML-DSA Direct Usage
 
 ```swift
 let kemPrivate = try MLKEM768.PrivateKey()

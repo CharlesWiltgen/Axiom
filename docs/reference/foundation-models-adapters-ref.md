@@ -1,6 +1,6 @@
 ---
 name: foundation-models-adapters-ref
-description: Apple's Foundation Models Adapter Training Toolkit (Python) + SystemLanguageModel.Adapter runtime API — toolkit setup, dataset JSONL schema, training/eval/export CLIs, runtime types, AssetError cases, entitlement flow, compatibility matrix (iOS 26+)
+description: Apple's Foundation Models Adapter Training Toolkit (Python) + SystemLanguageModel.Adapter runtime API — toolkit setup, dataset JSONL schema, training/eval/export CLIs, runtime types, AssetError cases, entitlement flow, compatibility matrix
 ---
 
 # Foundation Models Custom Adapter Reference

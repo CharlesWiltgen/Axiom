@@ -69,7 +69,7 @@ mtkView.delegate = self
 | `isPaused` | `false` | Don't pause the render loop |
 | `enableSetNeedsDisplay` | `false` | Continuous mode, not on-demand |
 
-### CADisplayLink Configuration (iOS 15+)
+### CADisplayLink Configuration
 
 Apple explicitly recommends CADisplayLink (not timers) for custom render loops.
 
@@ -93,7 +93,7 @@ displayLink.preferredFrameRateRange = CAFrameRateRange(
 displayLink.add(to: .main, forMode: .common)
 ```
 
-**Special priority for games**: iOS 15+ gives 30Hz and 60Hz special priority. If targeting these rates:
+**Special priority for games**: The system gives 30Hz and 60Hz special priority. If targeting these rates:
 
 ```swift
 // 30Hz and 60Hz get priority scheduling
@@ -117,7 +117,7 @@ displayLink.preferredFrameRateRange = prioritizedRange
 
 ---
 
-## Part 4: CAMetalDisplayLink (iOS 17+)
+## Part 4: CAMetalDisplayLink
 
 For Metal apps needing precise timing control, `CAMetalDisplayLink` provides more control than CADisplayLink.
 
@@ -168,7 +168,6 @@ class MetalRenderer: NSObject, CAMetalDisplayLinkDelegate {
 - Need precise control over render timing window
 - Want to minimize input latency
 - Building games or intensive Metal apps
-- iOS 17+ only deployment
 
 ---
 
@@ -228,11 +227,11 @@ NotificationCenter.default.addObserver(
 }
 ```
 
-**On an iOS 26+ deployment target**, both this and the power-state observer above have typed replacements — `ProcessInfo.ThermalStateDidChangeMessage` and `ProcessInfo.PowerStateDidChangeMessage`, both `AsyncMessage`, consumable with `for await` via `NotificationCenter.default.messages(of:for:)`. That removes the `queue: .main` isolation assumption these callbacks rely on. See axiom-concurrency (skills/swift-concurrency-ref.md) "Typed Notifications".
+Both this and the power-state observer above have typed replacements — `ProcessInfo.ThermalStateDidChangeMessage` and `ProcessInfo.PowerStateDidChangeMessage`, both `AsyncMessage`, consumable with `for await` via `NotificationCenter.default.messages(of:for:)`. That removes the `queue: .main` isolation assumption these callbacks rely on. See axiom-concurrency (skills/swift-concurrency-ref.md) "Typed Notifications".
 
-### Adaptive Power (iOS 26+, iPhone 17)
+### Adaptive Power (iPhone 17)
 
-**New in iOS 26**: Adaptive Power is ON by default on iPhone 17/17 Pro. Can throttle even at 60% battery.
+Adaptive Power is ON by default on iPhone 17/17 Pro. Can throttle even at 60% battery.
 
 **User action for testing**: Settings → Battery → Power Mode → disable **Adaptive Power**.
 
@@ -498,9 +497,7 @@ class MetricsManager: NSObject, MXMetricManagerSubscriber {
                 let scrollHitchRatio = animationMetrics.scrollHitchTimeRatio
 
                 // Ratio of time spent hitching in all animations
-                if #available(iOS 26.0, macOS 26.0, *) {
-                    let hitchRatio = animationMetrics.hitchTimeRatio
-                }
+                let hitchRatio = animationMetrics.hitchTimeRatio
 
                 analyzeHitchMetrics(scrollHitchRatio: scrollHitchRatio)
             }
@@ -514,7 +511,7 @@ MXMetricManager.shared.add(metricsManager)
 
 **What to track:**
 - `scrollHitchTimeRatio`: Time spent hitching while scrolling (UIScrollView only)
-- `hitchTimeRatio` (iOS 26+ / macOS 26+): Time spent hitching in all tracked animations
+- `hitchTimeRatio`: Time spent hitching in all tracked animations
 
 Metric reports cover the previous 24 hours and arrive at most once a day — a trend signal, not a live one. visionOS (native apps and compatible iPhone/iPad apps) gets diagnostics only, never performance metrics, so hitch and frame-rate telemetry has no MetricKit source there.
 

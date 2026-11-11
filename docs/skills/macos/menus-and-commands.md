@@ -41,7 +41,7 @@ Questions you can ask your assistant that will draw from this skill:
 - Standard `CommandGroupPlacement` values (`.newItem`, `.saveItem`, `.pasteboard`, `.undoRedo`, `.sidebar`, `.toolbar`, `.appSettings`, etc.)
 
 ### Focus-Based Routing
-- Defining focused-value keys with the `@Entry` macro (iOS 17+ / macOS 14+)
+- Defining focused-value keys with the `@Entry` macro
 - Publishing values with `.focusedSceneValue` from the view
 - Reading values with `@FocusedValue` (read-only) or `@FocusedBinding` (read-write)
 - The critical difference: `focusedSceneValue` works across the whole window; `focusedValue` only when a specific view has keyboard focus

@@ -54,7 +54,6 @@ Questions you can ask your assistant that will draw from this skill:
 ### Relationships
 - Preserving one-to-many relationships with cascade delete
 - Many-to-many relationships with explicit inverses and arrays on both sides
-- The iOS 17.0 alphabetical-naming bug (fixed in iOS 17.1)
 - Prefetching relationships during migration to avoid N+1 queries
 
 ### Large Stores and Unique Constraints

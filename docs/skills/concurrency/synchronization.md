@@ -1,13 +1,12 @@
 ---
 name: synchronization
-description: Thread-safe primitives for performance-critical code — Mutex (iOS 18+), OSAllocatedUnfairLock (iOS 16+), Atomic types, lock vs actor decisions
+description: Thread-safe primitives for performance-critical code — Mutex, OSAllocatedUnfairLock, Atomic types, lock vs actor decisions
 ---
 
 # Mutex & Synchronization — Thread-Safe Primitives
 
 **Purpose**: Low-level synchronization primitives for when actors are too slow or heavyweight
 **Swift Version**: Swift 6 for Mutex, Swift 5+ for OSAllocatedUnfairLock
-**iOS Version**: iOS 18+ for Mutex, iOS 16+ for OSAllocatedUnfairLock
 
 ## When to Use
 
@@ -34,7 +33,7 @@ description: Thread-safe primitives for performance-critical code — Mutex (iOS
 
 ## Key APIs
 
-### Mutex (iOS 18+ / Swift 6)
+### Mutex (Swift 6)
 
 ```swift
 import Synchronization
@@ -48,7 +47,7 @@ let value = mutex.withLock { $0 }
 mutex.withLock { $0 += 1 }
 ```
 
-### OSAllocatedUnfairLock (iOS 16+)
+### OSAllocatedUnfairLock
 
 ```swift
 import os

@@ -11,10 +11,10 @@ Use when you need to:
 - ☑ Managing device tokens and server sync
 - ☑ Adding actionable notifications with categories/actions
 - ☑ Building rich notifications with service extensions
-- ☑ Communication notifications with avatars (iOS 15+)
+- ☑ Communication notifications with avatars
 - ☑ Time Sensitive or Critical alerts
 - ☑ Updating Live Activities via push (transport layer)
-- ☑ Broadcast push for large audiences (iOS 18+)
+- ☑ Broadcast push for large audiences
 - ☑ Local notification scheduling
 
 NOT for networks where APNs can't reach the device (ships, hospitals, firewalled Wi-Fi/Ethernet, MCX cellular slices) — that's Local Push Connectivity: see `local-push-connectivity.md`.
@@ -127,7 +127,7 @@ func subscribeToUpdates() async {
 }
 ```
 
-### Pattern 2: Provisional Authorization (iOS 12+)
+### Pattern 2: Provisional Authorization
 
 Notifications appear quietly in Notification Center with Keep/Turn Off buttons. No permission dialog shown to user.
 
@@ -155,7 +155,6 @@ Redirect to Settings when user has denied:
 
 ```swift
 func promptToOpenSettings() {
-    // iOS 16+
     if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
         UIApplication.shared.open(url)
     } else {
@@ -207,7 +206,7 @@ What type of notification?
 │     interruption-level: "critical"
 │     Requires: Apple entitlement approval (medical, safety, security)
 │
-├─ Communication (iOS 15+)
+├─ Communication
 │  Shows sender avatar, name, breaks Focus for allowed contacts
 │  Requires: INSendMessageIntent + Communication Notifications capability
 │  Configured in service extension via content.updating(from: intent)
@@ -319,7 +318,7 @@ Place custom data outside the `aps` dictionary:
 }
 ```
 
-- `relevance-score` (0.0–1.0): ranking for notification summary (iOS 15+)
+- `relevance-score` (0.0–1.0): ranking for notification summary
 - `thread-id`: groups notifications into conversations in Notification Center
 
 ### Payload Size Limits
@@ -346,7 +345,7 @@ func registerNotificationCategories() {
         textInputButtonTitle: "Send",
         textInputPlaceholder: "Type a message")
 
-    // iOS 15+: actions with icons
+    // Actions with icons
     let likeIcon = UNNotificationActionIcon(systemImageName: "hand.thumbsup")
     let likeAction = UNNotificationAction(
         identifier: "LIKE_ACTION",
@@ -513,7 +512,7 @@ override func serviceExtensionTimeWillExpire() {
 
 **30-second processing window**: If `didReceive` doesn't call `contentHandler` within ~30 seconds, `serviceExtensionTimeWillExpire` is called. Always deliver `bestAttemptContent` as fallback — if neither method calls the handler, the system delivers the original, unmodified notification.
 
-## Communication Notifications (iOS 15+)
+## Communication Notifications
 
 Show sender avatar and name. Can break through Focus for allowed contacts.
 
@@ -646,7 +645,7 @@ Task {
 | Event | Purpose |
 |-------|---------|
 | `update` | Update content-state |
-| `start` | Start a new Live Activity remotely (iOS 17.2+) |
+| `start` | Start a new Live Activity remotely |
 | `end` | End the activity |
 
 ### Key Rules
@@ -661,7 +660,7 @@ Task {
 
 For ActivityKit UI, attributes, lifecycle, and Dynamic Island layout, see skills/live-activities.md.
 
-## Broadcast Push (iOS 18+)
+## Broadcast Push
 
 Channel-based delivery for large audiences (sports scores, flight status, breaking news).
 

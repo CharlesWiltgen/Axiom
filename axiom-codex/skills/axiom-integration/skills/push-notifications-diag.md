@@ -9,7 +9,7 @@ Systematic troubleshooting for push notification failures: missing notifications
 1. **Token/registration failures** (never registered, wrong format, expired)
 2. **Entitlement/provisioning mismatch** (capability missing, wrong environment)
 3. **Payload structure errors** (missing keys, wrong types, invalid JSON)
-4. **Focus/interruption suppression** (iOS 15+ filtering, provisional auth)
+4. **Focus/interruption suppression** (Focus filtering, provisional auth)
 5. **Service extension failures** (timeout, crash, missing mutable-content)
 6. **Delivery timing/throttling** (silent push budget, APNs coalescing)
 
@@ -23,14 +23,14 @@ Symptoms that indicate push-specific issues:
 |---------|--------------|
 | No notifications at all | Missing Push Notification capability or provisioning profile |
 | Works in dev, not production | Sending to sandbox APNs with production token (or vice versa) |
-| Token registration fails on Simulator | Rare on Apple Silicon/T2 — since iOS 16 the Simulator registers and receives pushes through the APNs sandbox. Check network reachability and the aps-environment entitlement |
+| Token registration fails on Simulator | Rare on Apple Silicon/T2 — the Simulator registers and receives pushes through the APNs sandbox. Check network reachability and the aps-environment entitlement |
 | Notifications appear without sound | Missing .sound in authorization options or payload |
 | Rich notification shows plain text | Missing mutable-content: 1 in payload |
 | Image not showing in notification | Service extension failed silently — check serviceExtensionTimeWillExpire |
 | Plain text though mutable-content is set | NSE never called contentHandler before the budget expired and serviceExtensionTimeWillExpire has no fallback. The system delivers the original, unmodified notification |
 | NSE never fires at all | Extension bundle ID prefix wrong. Must be {host-app-bundle-id}.SomeName — a mismatched prefix means the NSE silently never runs, no crash, no log |
 | Silent push not waking app | System throttling (~2-3/hour), app force-quit by user, Background App Refresh off, or app not launched for a while |
-| Notifications stopped after iOS update | Focus mode enabled by default in iOS 15+; check interruption level |
+| Notifications stopped after iOS update | Focus mode may be filtering the app; check interruption level |
 | Badge shows wrong number | Multiple notifications sent without explicit badge count reset |
 | Actions not appearing | Category identifier mismatch between payload and registered categories |
 | Notification appears twice | Both local and remote notification scheduled for same event |
@@ -49,7 +49,7 @@ Symptoms that indicate push-specific issues:
 | "FCM handles everything, I don't need to understand APNs" | FCM wraps APNs. Token type confusion, missing p8 key upload, and swizzling conflicts are all APNs-level problems. | Hours debugging FCM when the issue is APNs configuration |
 | "I'll test on Simulator first" | On Apple Silicon/T2 the Simulator registers and receives APNs sandbox pushes, but `simctl push` delivers only app notifications — VoIP, complication and other push types still need a device. | A test cycle spent discovering which Simulator limits are real |
 | "Let me rewrite the notification handler" | Configuration — entitlements, tokens, environment — is what to verify first; Steps 1-4 are cheap and decisive. | Hours rewriting working code while the config stays broken |
-| "This worked on iOS 17, the bug must be in our code" | Each iOS version changes Focus defaults, interruption filtering, and provisional behavior. | Debugging code when the fix is a payload or Settings change |
+| "This worked on the last iOS, the bug must be in our code" | Each iOS version changes Focus defaults, interruption filtering, and provisional behavior. | Debugging code when the fix is a payload or Settings change |
 | "Just send the push 50 times so it gets through" | Resending the same payload stacks 50 banners and gets you flagged for APNs abuse. Reliable delivery is a header problem, not a volume problem — use apns-expiration for store-and-forward and apns-collapse-id to replace, not stack. | Spam complaints and 1-star reviews; the real fix was two headers |
 | "Push is flaky, just poll the server every minute" | Polling drains battery, wastes server load, and is rejected by App Review for background abuse. APNs already does store-and-forward to offline devices via apns-expiration. | Battery drain, App Review rejection, infra cost for a problem APNs solves for free |
 
@@ -360,7 +360,7 @@ Live Activity not updating from push?
 ```
 Notifications stopped working after iOS update?
 │
-├─ Focus mode auto-enabled? (iOS 15+)
+├─ Focus mode auto-enabled?
 │  ├─ Check Settings > Focus
 │  │  └─ Focus active? → App may not be in allowed list
 │  └─ No Focus active → continue
@@ -374,13 +374,13 @@ Notifications stopped working after iOS update?
 │     └─ Only for health/safety/security apps — apply via Apple Developer
 │
 ├─ Provisional authorization behavior changed?
-│  ├─ Provisional notifications (iOS 12+) are delivered quietly — no banner,
+│  ├─ Provisional notifications are delivered quietly — no banner,
 │  │  no sound, not on the Lock Screen; they only appear in Notification Center history
 │  │  └─ User may not see them → Request full authorization
 │  └─ Was relying on provisional? → Prompt for explicit permission
 │
 └─ Communication notifications require INSendMessageIntent?
-   ├─ iOS 15+ communication notifications need SiriKit intent
+   ├─ Communication notifications need SiriKit intent
    │  └─ Missing? → Donate INSendMessageIntent before showing notification
    └─ Intent donated but still filtered?
       └─ Check that sender is in user's contacts
@@ -420,7 +420,7 @@ Apple's Push Notification Console provides server-free testing:
 
 ## Simulator Testing with simctl
 
-On Apple Silicon and T2 Macs the iOS 16+ Simulator registers for remote notifications itself and receives real pushes from the APNs sandbox (`api.sandbox.push.apple.com`). `simctl push` is the server-free alternative — it injects a payload locally, so no APNs round trip happens:
+On Apple Silicon and T2 Macs the Simulator registers for remote notifications itself and receives real pushes from the APNs sandbox (`api.sandbox.push.apple.com`). `simctl push` is the server-free alternative — it injects a payload locally, so no APNs round trip happens:
 
 ```bash
 cat > test-push.apns << 'EOF'
@@ -447,7 +447,7 @@ xcrun simctl push $UDID com.your.bundle.id test-push.apns
 - ✅ Notification Service Extension processing
 - ✅ Notification Content Extension (custom UI)
 - ✅ Action handling and categories
-- ✅ APNs token registration and sandbox delivery (Apple Silicon/T2, iOS 16+)
+- ✅ APNs token registration and sandbox delivery (Apple Silicon/T2)
 - ❌ VoIP, Complication, File Provider, and other non-app push types via `simctl push` — only application remote notifications are supported
 - ❌ Real-device silent-push throttling and battery behaviour (the Simulator has no equivalent budget)
 - ❌ Live Activity push via `simctl push` — send it through the APNs sandbox instead

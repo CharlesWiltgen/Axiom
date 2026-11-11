@@ -1,11 +1,11 @@
 
-# Legacy iOS 12-18 NWConnection Patterns
+# NWConnection Completion-Handler Patterns
 
-These patterns use NWConnection with completion handlers for apps supporting iOS 12-18. If your app targets iOS 26+, use NetworkConnection with async/await instead (see `skills/network-framework-ref.md`).
+These patterns use NWConnection with completion handlers, which remains supported. For new code, prefer NetworkConnection with async/await (see `skills/network-framework-ref.md`).
 
-## Pattern 2a: NWConnection with TLS (iOS 12-18)
+## Pattern 2a: NWConnection with TLS
 
-**Use when** Supporting iOS 12-18, need TLS encryption, can't use async/await yet
+**Use when** Maintaining NWConnection code, need TLS encryption, can't use async/await yet
 
 **Time cost** 10-15 minutes
 
@@ -79,18 +79,16 @@ func receiveData() {
 - send/receive use completion callbacks, not async/await
 
 ### When to use
-- Supporting iOS 12-15 (70% of devices as of 2024)
 - Codebases not yet using async/await
-- Libraries needing backward compatibility
 
-### Migration to NetworkConnection (iOS 26+)
+### Migration to NetworkConnection
 - `stateUpdateHandler` -> `connection.onStateUpdate { connection, state in }` (a chainable closure; there is no `states` async sequence)
 - Completion handlers -> try await calls
 - [weak self] -> No longer needed (async/await handles cancellation)
 
-## Pattern 2b: NWConnection UDP Batch (iOS 12-18)
+## Pattern 2b: NWConnection UDP Batch
 
-**Use when** Supporting iOS 12-18, sending multiple UDP datagrams efficiently, need ~30% CPU reduction
+**Use when** Sending multiple UDP datagrams efficiently, need ~30% CPU reduction
 
 **Time cost** 10-15 minutes
 
@@ -169,9 +167,9 @@ func receiveFrames() {
 
 **WWDC 2018 demo** Live video streaming showed 30% lower CPU on receiver with user-space networking + batching
 
-## Pattern 2c: NWListener (iOS 12-18)
+## Pattern 2c: NWListener
 
-**Use when** Need to accept incoming connections, building servers or peer-to-peer apps, supporting iOS 12-18
+**Use when** Need to accept incoming connections, building servers or peer-to-peer apps
 
 **Time cost** 20-25 minutes
 
@@ -285,9 +283,9 @@ func handleClient(_ connection: NWConnection) {
 - Validate client connections before processing data
 - Set connection limits to prevent DoS
 
-## Pattern 2d: Network Discovery (iOS 12-18)
+## Pattern 2d: Network Discovery
 
-**Use when** Discovering services on local network (Bonjour), building peer-to-peer apps, supporting iOS 12-18
+**Use when** Discovering services on local network (Bonjour), building peer-to-peer apps
 
 **Time cost** 25-30 minutes
 
@@ -359,9 +357,9 @@ func connectToService(_ endpoint: NWEndpoint) {
 - Near-instant discovery on same subnet
 - Automatic updates when services appear/disappear
 
-### iOS 26+ alternative
+### NetworkConnection alternative
 - Use NetworkBrowser with Wi-Fi Aware for peer-to-peer without infrastructure
-- See Pattern 1d in `skills/network-framework-ref.md`
+- See §4.7 in `skills/network-framework-ref.md`
 
 ## Resources
 

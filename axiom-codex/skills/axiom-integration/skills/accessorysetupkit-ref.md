@@ -12,7 +12,7 @@ Comprehensive API reference for AccessorySetupKit: the session, discovery descri
 - **ASAccessoryEvent** — Delivered to the session's event handler (`eventType`, `accessory`, `error`).
 - **ASAccessorySettings** — Configuration applied when finishing a multi-step authorization.
 
-Availability: iOS 18.0+, iPadOS 18.0+. No macOS / watchOS / tvOS. Bluetooth HID accessories iOS 18.4+. Authorization upgrade (`updateAuthorization(for:descriptor:)`) iOS 26.0+. Wi-Fi Aware descriptor fields iOS 26.0+ (`ASMigrationDisplayItem.wifiAwarePairedDeviceID` is iOS 26.1+). Channel Sounding (Part 7) iOS 27.0+.
+Availability: iOS and iPadOS only — no macOS / watchOS / tvOS. `ASMigrationDisplayItem.wifiAwarePairedDeviceID` is iOS 26.1+. Channel Sounding (Part 7) iOS 27.0+.
 
 ---
 
@@ -30,7 +30,7 @@ session.finishAuthorization(for: accessory, settings: settings) { error in /* ..
 session.failAuthorization(for: accessory) { error in /* ... */ }
 
 // Upgrade an authorized accessory's permissions (e.g. add Wi-Fi) with a broader descriptor
-session.updateAuthorization(for: accessory, descriptor: broaderDescriptor) { error in /* ... */ }   // iOS 26.0+
+session.updateAuthorization(for: accessory, descriptor: broaderDescriptor) { error in /* ... */ }
 
 // Lifecycle management
 session.removeAccessory(accessory) { error in /* ... */ }
@@ -64,7 +64,7 @@ d.bluetoothRange = .default                              // ASDiscoveryDescripto
 d.ssid = "MyAccessoryNet"
 d.ssidPrefix = "Accessory-"
 
-// Wi-Fi Aware (iOS 26+)
+// Wi-Fi Aware
 d.wifiAwareServiceName = "_service._udp"
 d.wifiAwareServiceRole = .subscriber
 d.wifiAwareModelNameMatch = .init(/* ... */)
@@ -134,7 +134,7 @@ session.finishAuthorization(for: accessory, settings: settings) { error in /* no
 session.failAuthorization(for: accessory) { error in /* ... */ }
 ```
 
-`ASAccessorySettings` properties: `ssid` (hotspot to connect to), `bluetoothTransportBridgingIdentifier` (6-byte classic-transport bridge ID), and `default`, the class accessor returning an empty settings object. Separately, `updateAuthorization(for:descriptor:)` (**iOS 26.0+**) **upgrades an authorized accessory's permissions** — e.g. grant Wi-Fi to a Bluetooth-only accessory by passing a broader `ASDiscoveryDescriptor` (it does not mutate `ASAccessorySettings`).
+`ASAccessorySettings` properties: `ssid` (hotspot to connect to), `bluetoothTransportBridgingIdentifier` (6-byte classic-transport bridge ID), and `default`, the class accessor returning an empty settings object. Separately, `updateAuthorization(for:descriptor:)` **upgrades an authorized accessory's permissions** — e.g. grant Wi-Fi to a Bluetooth-only accessory by passing a broader `ASDiscoveryDescriptor` (it does not mutate `ASAccessorySettings`).
 
 ---
 

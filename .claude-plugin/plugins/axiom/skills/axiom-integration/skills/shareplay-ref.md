@@ -3,7 +3,7 @@
 
 Signatures verified against the iOS 27 SDK `.swiftinterface`. **Nothing was added to GroupActivities in the 27 SDK line** — the iOS and visionOS interfaces are identical between the 27.0 and 27.2 SDKs apart from their header lines.
 
-Every symbol below is `@available(watchOS, unavailable)`. Base availability is iOS 15 / macOS 12 / tvOS 15 / visionOS 1 unless noted.
+Every symbol below is `@available(watchOS, unavailable)`.
 
 For discipline and patterns, see `skills/shareplay.md`. For coordinated playback, see axiom-media (`skills/shareplay-playback.md`).
 
@@ -39,7 +39,7 @@ So `false` is one documented **example** away from being general: it means no se
 
 On the TV handoff the local device **leaves** the session — Apple describes it as "his phone dropping off the GroupSession and his TV joining". Nothing migrates; the TV joins as a new participant, and the FaceTime conversation continues on the phone. Treat the local session invalidating right after a `false` as the success path.
 
-`supportsContinuationOnTV` (tvOS 15+) gates this. Apple documents its *effect* and never states a precondition — and an exhaustive sweep (SDK doc comments, all 18 WWDC SharePlay sessions, the HIG, TN3128, the SharePlay Q&A, the full forum tag) found none. Apple's Destination Video sample sets the flag with a single multiplatform target, one bundle ID, no `activityIdentifier` override, no Info.plist key, and only `com.apple.developer.group-session`. A separate tvOS target is not required; a shipping third-party SDK sets the flag without one.
+`supportsContinuationOnTV` gates this. Apple documents its *effect* and never states a precondition — and an exhaustive sweep (SDK doc comments, all 18 WWDC SharePlay sessions, the HIG, TN3128, the SharePlay Q&A, the full forum tag) found none. Apple's Destination Video sample sets the flag with a single multiplatform target, one bundle ID, no `activityIdentifier` override, no Info.plist key, and only `com.apple.developer.group-session`. A separate tvOS target is not required; a shipping third-party SDK sets the flag without one.
 
 The tvOS receive path is ordinary `sessions()` iteration — no distinct entry point. The iOS and tvOS `.swiftinterface` files differ by one line, and there are no ObjC headers hiding a tvOS-only API.
 
@@ -59,24 +59,18 @@ struct GroupActivityMetadata: Equatable, Sendable {
     var fallbackURL: URL?
     var supportsContinuationOnTV: Bool
     var preferredBroadcastOptions: BroadcastOptions          // no availability floor
-    var sceneAssociationBehavior: SceneAssociationBehavior   // iOS 17 / macOS 14 / tvOS 17
-    var lifetimePolicy: LifetimePolicy                       // iOS 18 / macOS 15 / tvOS 18
+    var sceneAssociationBehavior: SceneAssociationBehavior
+    var lifetimePolicy: LifetimePolicy
 }
 ```
 
 ### ActivityType
 
-A **struct of static lets**, not an enum — a `switch` over it requires `default:`. Ten values on three availability tiers:
-
-| Value | Availability |
-|-------|-------------|
-| `.generic`, `.listenTogether`, `.watchTogether` | iOS 15 / macOS 12 / tvOS 15 |
-| `.playTogether` | iOS 16.2 / macOS 13.1 / tvOS 16.2 |
-| `.workoutTogether`, `.shopTogether`, `.readTogether`, `.exploreTogether`, `.learnTogether`, `.createTogether` | iOS 17 / macOS 14 / tvOS 17 |
+A **struct of static lets**, not an enum — a `switch` over it requires `default:`. Ten values: `.generic`, `.listenTogether`, `.watchTogether`, `.playTogether`, `.workoutTogether`, `.shopTogether`, `.readTogether`, `.exploreTogether`, `.learnTogether`, `.createTogether`.
 
 `type` drives the SharePlay banner icon, and App Store Connect's SharePlay usage report breaks down by activity type rather than by `activityIdentifier`. `.generic` means undifferentiated analytics.
 
-### LifetimePolicy (iOS 18+)
+### LifetimePolicy
 
 | Value | Meaning |
 |-------|---------|
@@ -121,14 +115,13 @@ The gate. `true` → `prepareForActivation()` / `activate()`. `false` → presen
 
 ### GroupActivitySharingController
 
-**iOS 15.4+, macOS 13+, `@available(tvOS, unavailable)`.** Lives in a cross-import overlay — needs `import UIKit` (or `import AppKit` on macOS) alongside `import GroupActivities`. The `init(_:)` form **throws**; `init(preparationHandler:)` does not. After a `.success` result, do **not** also call `activate()`.
+**`@available(tvOS, unavailable)`.** Lives in a cross-import overlay — needs `import UIKit` (or `import AppKit` on macOS) alongside `import GroupActivities`. The `init(_:)` form **throws**; `init(preparationHandler:)` does not. After a `.success` result, do **not** also call `activate()`.
 
 Combined with the transfer representation below, tvOS has **no** in-app way to start SharePlay: sessions must originate on another device.
 
 ### GroupActivityTransferRepresentation
 
 ```swift
-@available(iOS 17, macOS 14, *)
 @available(tvOS, unavailable)
 struct GroupActivityTransferRepresentation<Item>: TransferRepresentation
     where Item: Transferable
@@ -151,8 +144,8 @@ final class GroupSession<ActivityType>: ObservableObject where ActivityType: Gro
 | Activity | `@Published var activity: ActivityType` / `$activity` |
 | Participants | `@Published var activeParticipants: Set<Participant>` / `$activeParticipants` |
 | Local | `var localParticipant: Participant { get }` |
-| Initiated here | `let isLocallyInitiated: Bool` — **iOS 18 / macOS 15** |
-| Scene | `var sceneSessionIdentifier: String? { get }` — **iOS 17 / macOS 14 / tvOS 17** |
+| Initiated here | `let isLocallyInitiated: Bool` |
+| Scene | `var sceneSessionIdentifier: String? { get }` |
 | Join | `func join()` |
 | Leave | `func leave()` |
 | End | `func end()` |
@@ -192,7 +185,7 @@ Note: the SDK doc comment for `sessions()` illustrates usage with `async { }`. T
 struct Participant: Hashable, Identifiable, Sendable {
     typealias ID = UUID
     var id: ID { get }
-    var isNearbyWithLocalParticipant: Bool { get }     // iOS 26 / visionOS 26
+    var isNearbyWithLocalParticipant: Bool { get }     // iOS and visionOS only
 }
 
 enum Participants: Sendable {
@@ -213,7 +206,7 @@ One person joining from two devices produces **two** `Participant` values — de
 ```swift
 final class GroupSessionMessenger: @unchecked Sendable {
     init<Activity>(session: GroupSession<Activity>)
-    init<Activity>(session: GroupSession<Activity>, deliveryMode: DeliveryMode)   // iOS 16+
+    init<Activity>(session: GroupSession<Activity>, deliveryMode: DeliveryMode)
     let deliveryMode: DeliveryMode
 }
 ```
@@ -238,7 +231,7 @@ struct MessageContext: Sendable {
 }
 ```
 
-### DeliveryMode (iOS 16+)
+### DeliveryMode
 
 | Mode | Guarantees |
 |------|-----------|
@@ -249,7 +242,7 @@ Both modes exclude participants who left or who join later.
 
 **Payload cap: 256 KB** (raised from 64 KB in iOS 16), messenger-wide rather than per-mode — stated in the "Synchronizing data during a SharePlay activity" article as well as WWDC22-10140. Oversize throws from `send`, as does sending a burst in a tight loop; the rate is unpublished. Apple adds: "keep the total size as small as possible to minimize the time it takes to send and process the data."
 
-Sourcing note: FIFO ordering is stated in WWDC21-10187 — *"GroupSessionMessenger provides reliable and FIFO-ordered message delivery"* — which predates `DeliveryMode` (iOS 16). Reading it as a property of `.reliable` is a well-founded inference, not an Apple statement about the named mode. The retry-not-timeliness guarantee is stated directly in WWDC22-10140.
+Sourcing note: FIFO ordering is stated in WWDC21-10187 — *"GroupSessionMessenger provides reliable and FIFO-ordered message delivery"* — which predates `DeliveryMode`. Reading it as a property of `.reliable` is a well-founded inference, not an Apple statement about the named mode. The retry-not-timeliness guarantee is stated directly in WWDC22-10140.
 
 ## GroupSessionJournal
 
@@ -339,15 +332,12 @@ Neither of these is in the base module.
 
 ## visionOS additions
 
-All present since visionOS 26 — **none** are new in 27.
+**None** are new in 27.
 
-| Symbol | Availability |
-|--------|-------------|
-| `GroupSession.systemCoordinator` | visionOS 1+ |
-| `SpatialTemplatePreference.none/.sideBySide/.conversational` | visionOS 1+ |
-| `SpatialTemplatePreference.surround/.custom(_:)` | **visionOS 2+** |
-| `Participant.isNearbyWithLocalParticipant` | visionOS 26 / iOS 26 — unavailable on macOS, tvOS, Mac Catalyst |
-| `GroupActivityAssociationKind` | visionOS 26 |
+- `GroupSession.systemCoordinator`
+- `SpatialTemplatePreference` `.none`, `.sideBySide`, `.conversational`, `.surround`, `.custom(_:)`
+- `Participant.isNearbyWithLocalParticipant` — also on iOS; unavailable on macOS, tvOS, Mac Catalyst
+- `GroupActivityAssociationKind`
 
 `extension SystemCoordinator: Observable` is marked `unavailable` on **every** platform including visionOS — a dead conformance. Observe it via its AsyncSequences.
 

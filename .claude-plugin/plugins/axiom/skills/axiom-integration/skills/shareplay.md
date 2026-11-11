@@ -28,20 +28,14 @@ Three transports, and picking the wrong one is the most expensive mistake in thi
 
 For coordinated audio/video playback, use axiom-media (`skills/shareplay-playback.md`). For the full API surface, see `skills/shareplay-ref.md`.
 
-## System Requirements
+## Platform Limits
 
-| Capability | Minimum |
+| Capability | Platforms |
 |------------|---------|
-| GroupActivities core, `.generic` / `.listenTogether` / `.watchTogether` | iOS 15+ / macOS 12+ / tvOS 15+ / visionOS 1+ |
-| `GroupActivitySharingController` | iOS 15.4+ / macOS 13+ — **unavailable on tvOS** |
-| `.playTogether` | iOS 16.2+ / macOS 13.1+ / tvOS 16.2+ |
-| `GroupSessionMessenger.DeliveryMode` (`.unreliable`) | iOS 16+ / macOS 13+ / tvOS 16+ |
-| The other six activity types (`workoutTogether` … `createTogether`) | iOS 17+ / macOS 14+ / tvOS 17+ |
-| `sceneAssociationBehavior`, `sceneSessionIdentifier` | iOS 17+ / macOS 14+ / tvOS 17+ |
-| `Transferable` activities, `ShareLink`, `GroupActivityTransferRepresentation` | iOS 17+ / macOS 14+ — **unavailable on tvOS** |
-| `lifetimePolicy`, `isLocallyInitiated` | iOS 18+ / macOS 15+ |
-| Spatial Personas, `SystemCoordinator` | visionOS 1+ (`.surround` / `.custom` need visionOS 2) |
-| Nearby colocated participants | visionOS 26 / iOS 26 |
+| `GroupActivitySharingController` | **not tvOS** |
+| `Transferable` activities, `ShareLink`, `GroupActivityTransferRepresentation` | **not tvOS** |
+| Spatial Personas, `SystemCoordinator` | visionOS |
+| Nearby colocated participants | iOS and visionOS only |
 
 **tvOS has neither discovery path** — no sharing controller, no transfer representation. On tvOS a session can only arrive from an activity started elsewhere.
 
@@ -90,15 +84,9 @@ struct ListenTogether: GroupActivity {
 
 `metadata.type` is not cosmetic — it drives the SharePlay banner icon, and App Store Connect's SharePlay usage report breaks down by activity type rather than by your activity identifier. Leaving it `.generic` costs you both a correct icon and any ability to tell your activities apart in analytics.
 
-`ActivityType` is a **struct of static lets**, not an enum, so a `switch` over it needs a `default:`. Ten values, on three availability tiers:
+`ActivityType` is a **struct of static lets**, not an enum, so a `switch` over it needs a `default:`. Ten values: `generic`, `listenTogether`, `watchTogether`, `playTogether`, `workoutTogether`, `shopTogether`, `readTogether`, `exploreTogether`, `learnTogether`, `createTogether`.
 
-| Values | Availability |
-|--------|-------------|
-| `generic`, `listenTogether`, `watchTogether` | iOS 15+ |
-| `playTogether` | iOS 16.2+ / macOS 13.1+ / tvOS 16.2+ |
-| `workoutTogether`, `shopTogether`, `readTogether`, `exploreTogether`, `learnTogether`, `createTogether` | iOS 17+ / macOS 14+ / tvOS 17+ |
-
-The deprecated `Experience` enum exposes only `watchTogether` and `listenTogether`, so migrating off it unlocks the other eight — but six of those need an iOS 17 floor, so gate them rather than assuming they're free.
+The deprecated `Experience` enum exposes only `watchTogether` and `listenTogether`, so migrating off it unlocks the other eight.
 
 ## Starting it
 
@@ -137,7 +125,7 @@ Failure is the throwing path: `activate()` throws "if a call isn't active or a s
 
 Watch for `NSGroupActivitiesIdentifier` in AI-generated setup instructions: **no such Info.plist key exists.**
 
-When `isEligibleForGroupSession` is `false`, don't call either one. Present `GroupActivitySharingController` (iOS 15.4+, macOS 13+), which shows the people picker and starts FaceTime itself. It lives in a cross-import overlay, so it needs `import UIKit` (or `import AppKit` on macOS); the `init(_:)` form **throws**; and after a `.success` result you must **not** also call `activate()`.
+When `isEligibleForGroupSession` is `false`, don't call either one. Present `GroupActivitySharingController`, which shows the people picker and starts FaceTime itself. It lives in a cross-import overlay, so it needs `import UIKit` (or `import AppKit` on macOS); the `init(_:)` form **throws**; and after a `.success` result you must **not** also call `activate()`.
 
 There is no such controller on tvOS, and no transfer representation either — a tvOS app can only receive sessions started from another device.
 
@@ -296,11 +284,10 @@ Apple's guidance on conflicts is deliberately blunt: *"consider implementing a s
 Enough to avoid the traps; template and role design is a larger subject.
 
 - `SystemCoordinator` comes from the session (`session.systemCoordinator`) and drives spatial behavior. Its `Observable` conformance is marked `unavailable` on **every** platform including visionOS — a dead conformance. Observe it through its AsyncSequences, not `@Observable`.
-- `SpatialTemplatePreference` offers `.none`, `.sideBySide`, and `.conversational` from visionOS 1, but `.surround` and `.custom(_:)` require **visionOS 2**. Gate accordingly or you get a compile error.
 - `groupImmersionStyle` and `groupActivityAssociation` live in the SwiftUI cross-import overlay — `import SwiftUI` alongside `import GroupActivities`.
-- `Participant.isNearbyWithLocalParticipant` exists on **iOS 26 too**, not just visionOS — but it is unavailable on macOS, tvOS, and Mac Catalyst. It is **always `true` for the local participant**, so an unfiltered `contains { $0.isNearbyWithLocalParticipant }` always reports someone nearby. Filter with `$0 != session.localParticipant` first.
+- `Participant.isNearbyWithLocalParticipant` exists on **iOS too**, not just visionOS — but it is unavailable on macOS, tvOS, and Mac Catalyst. It is **always `true` for the local participant**, so an unfiltered `contains { $0.isNearbyWithLocalParticipant }` always reports someone nearby. Filter with `$0 != session.localParticipant` first.
 - Simulated FaceTime participants in the simulator **never assign roles**, so role reservation cannot be tested there. Don't chase that as a bug.
-- `SpatialTemplateConfiguration.defaultInitiatorRole` (visionOS 2) — the role the initiator receives, set on the template configuration, not on `SystemCoordinator`. It is documented only in the SDK: no WWDC session or sample covers it, and they teach `assignRole` instead. `SystemCoordinator.remoteParticipantStates` (visionOS 26) has **no doc comment at all**. Expect to reason from signatures for both.
+- `SpatialTemplateConfiguration.defaultInitiatorRole` — the role the initiator receives, set on the template configuration, not on `SystemCoordinator`. It is documented only in the SDK: no WWDC session or sample covers it, and they teach `assignRole` instead. `SystemCoordinator.remoteParticipantStates` has **no doc comment at all**. Expect to reason from signatures for both.
 
 ## Common Mistakes
 

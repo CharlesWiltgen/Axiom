@@ -35,9 +35,9 @@ Questions you can ask your assistant that will draw from this skill:
 - **Load, cache, and pre-warm** – Why the first load is slow, and how to pay that cost before the user needs the model
 - **Predictions under Swift 6** – Why `MLModel` can't be shared across tasks, and three structures that compile cleanly: an actor that owns the model, one model instance per parallel lane, and a job that owns its model for one batch of async predictions
 - **Compute units** – Choosing among CPU, GPU, and Neural Engine, and the iOS 27 entitlement for running inference in the background
-- **Stateful models** – Keeping a transformer's KV cache in model state across predictions (iOS 18 and later)
-- **Multifunction models** – One asset holding several functions, such as adapters that share base weights (iOS 18 and later)
-- **`MLTensor`** – Pre- and post-processing between models without hand-written array loops (iOS 18 and later)
+- **Stateful models** – Keeping a transformer's KV cache in model state across predictions
+- **Multifunction models** – One asset holding several functions, such as adapters that share base weights
+- **`MLTensor`** – Pre- and post-processing between models without hand-written array loops
 - **Anti-patterns and a checklist** – Including the concurrency shortcuts Swift 6 rejects
 
 ## Documentation Scope

@@ -129,10 +129,10 @@ func diagnoseVisibility(_ entity: Entity) {
 AR content not appearing or floating
 │
 ├─ Is the AR session running?
-│   └─ For RealityView on iOS 18+, AR runs automatically
+│   └─ For RealityView, AR runs automatically
 │       For ARView, check: arView.session.isRunning
 │
-├─ Is SpatialTrackingSession configured? (iOS 18+)
+├─ Is SpatialTrackingSession configured?
 │   └─ CHECK → Ensure tracking modes requested:
 │        let config = SpatialTrackingSession.Configuration(
 │            tracking: [.plane, .object])

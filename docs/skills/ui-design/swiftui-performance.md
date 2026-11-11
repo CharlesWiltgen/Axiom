@@ -3,7 +3,6 @@ name: swiftui-performance
 description: SwiftUI performance optimization with the new SwiftUI Instrument in Instruments 26
 skill_type: discipline
 version: 1.1.0
-apple_platforms: iOS 26+, iPadOS 26+, macOS Tahoe+
 ---
 
 # SwiftUI Performance Optimization

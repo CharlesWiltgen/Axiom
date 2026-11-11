@@ -12,7 +12,7 @@ Versions are iOS; same APIs on macOS/tvOS/watchOS/visionOS at the matching relea
 - New `MLModel` per prediction
 - `await model.prediction(...)` on a model stored in an actor or `@MainActor` type → Swift 6 error `sending 'self.model' risks causing data races`
 - `@unchecked Sendable` / `nonisolated(unsafe)` / `@preconcurrency import CoreML` to share one `MLModel` across child tasks
-- KV-cache passed as model inputs/outputs on an iOS 18+ target
+- KV-cache passed as model inputs/outputs instead of stateful buffers
 - One `MLState` shared by two conversations, or two in-flight predictions on one state
 - N copies of a base model differing only by adapter
 - `computeUnits` changed before profiling
@@ -23,7 +23,7 @@ Versions are iOS; same APIs on macOS/tvOS/watchOS/visionOS at the matching relea
 | You have | Build time | Run time |
 |---|---|---|
 | `.mlpackage`/`.mlmodel` in the target | Xcode → `.mlmodelc` in bundle + generated class | load bundled `.mlmodelc` or generated class |
-| Downloaded after install | — | `MLModel.compileModel(at:)` (iOS 16+, not watchOS) → move out of temp dir |
+| Downloaded after install | — | `MLModel.compileModel(at:)` (not watchOS) → move out of temp dir |
 | Large, opt-in feature | don't bundle | Background Assets → `axiom-integration (skills/background-assets.md)` |
 
 `compileModel(at:)` output is temporary → move to Application Support, compile once (not per launch); re-downloadable → exclude from backup (Apple: *Downloading and compiling a model on the user's device*).
@@ -66,7 +66,7 @@ First load per (compiled-model **path**, configuration, device) → **device spe
 ## Predictions Under Swift 6
 
 - Not Sendable: `MLModel`, `MLModelConfiguration`, `MLFeatureProvider`. Sendable: `MLState`, `MLTensor`, `MLShapedArray`, `MLSendableFeatureValue`, `CGImage`. `CVPixelBuffer` → conformance explicitly unavailable.
-- Apple `MLModel` docs: one instance on one thread at a time → serialize, or separate instance per thread. Sync API not thread-safe; Apple calls async `prediction(from:)` (iOS 17+) thread-safe (WWDC 2023-10049) — SDK annotations hide that from the compiler.
+- Apple `MLModel` docs: one instance on one thread at a time → serialize, or separate instance per thread. Sync API not thread-safe; Apple calls async `prediction(from:)` thread-safe (WWDC 2023-10049) — SDK annotations hide that from the compiler.
 - Async `prediction(from:)` is nonisolated → awaiting it on an actor- or `@MainActor`-owned model sends the model across isolation → rejected. Fix = one of the shapes below, never an escape hatch.
 
 | Situation | Shape |
@@ -168,13 +168,13 @@ func embedAll(_ inputs: [MLShapedArray<Float>], compiledModelURL: URL) async thr
 }
 ```
 
-`[String: MLTensor]` overload (iOS 18+) → every input and output must be a multiarray; image/string features → `MLDictionaryFeatureProvider`.
+`[String: MLTensor]` overload → every input and output must be a multiarray; image/string features → `MLDictionaryFeatureProvider`.
 
 ## Compute Units
 
-- `.all` → Core ML splits across CPU/GPU/Neural Engine. Narrower: `.cpuAndNeuralEngine` (iOS 16+), `.cpuAndGPU`, `.cpuOnly` → pin only when a profile shows a win
-- Feature needs the Neural Engine → check `MLModel.availableComputeDevices` (iOS 17+), don't assume (`coreml-ref.md` Part 2)
-- Before changing anything → Xcode model Performance report (per-op device, unsupported-op hints) or `MLComputePlan` walk (iOS 17.4+, `coreml-diag.md` First Steps)
+- `.all` → Core ML splits across CPU/GPU/Neural Engine. Narrower: `.cpuAndNeuralEngine`, `.cpuAndGPU`, `.cpuOnly` → pin only when a profile shows a win
+- Feature needs the Neural Engine → check `MLModel.availableComputeDevices`, don't assume (`coreml-ref.md` Part 2)
+- Before changing anything → Xcode model Performance report (per-op device, unsupported-op hints) or `MLComputePlan` walk (`coreml-diag.md` First Steps)
 - Common finding: op kept off the Neural Engine by data type → fix at conversion (e.g. Float16)
 
 ### Background inference `OS27`
@@ -186,7 +186,7 @@ Entitlement `com.apple.developer.background-tasks.continued-processing.inference
 - docs don't say what happens without it → don't assume CPU fallback
 - `BGContinuedProcessingTask` → `axiom-integration (skills/background-processing.md)`
 
-## Stateful Models / KV-Cache (iOS 18+)
+## Stateful Models / KV-Cache
 
 Without state: recompute past keys/values, or round-trip the cache as I/O (cost grows with cache size). With state: Core ML-owned buffers updated in place. Mistral-7B, M3 Max: ≈8 s → ≈5 s = 1.6x, "will vary depending on your model and hardware" (WWDC 2024-10161).
 
@@ -230,10 +230,10 @@ actor TextGenerator {
 ```
 
 - Input names/shapes (causal mask, positions) = whatever the conversion declared
-- iOS 18+ conversion target → fused scaled-dot-product-attention op, "really shines on Apple Silicon GPUs" (WWDC 2024-10159); set at conversion, not run time
+- Conversion target `ct.target.iOS18` or later → fused scaled-dot-product-attention op, "really shines on Apple Silicon GPUs" (WWDC 2024-10159); set at conversion, not run time
 - LLM-scale decode loops on 27 → compare `core-ai.md` first
 
-## Multifunction Models — One Asset, Many Adapters (iOS 18+)
+## Multifunction Models — One Asset, Many Adapters
 
 N adapter copies → N× base weights. Merge → one `.mlpackage`, one function per adapter; merge dedupes shared weights by hash (WWDC 2024-10159); functions may differ in I/O. Merge on the Mac after converting each variant; merged spec forced to iOS 18:
 
@@ -275,7 +275,7 @@ nonisolated func loadAdapter(named functionName: String, from compiledModelURL: 
 - Returned `MLModel` not Sendable → call from the actor or `@concurrent` job that will own it
 - `nonisolated` is required under Xcode's new-project defaults (`-default-isolation MainActor` + `NonisolatedNonsendingByDefault`): unannotated, the function becomes `@MainActor` and every off-main caller fails with `non-Sendable 'MLModel'-typed result can not be returned from main actor-isolated global function…`. Same for any free function returning `MLModel`
 
-## MLTensor Pipeline Stitching (iOS 18+)
+## MLTensor Pipeline Stitching
 
 For pre/post-processing between models (decode logits, hand outputs to the next model) without `MLMultiArray` loops. Ops dispatch asynchronously → materialize with `await tensor.shapedArray(of:)` before reading scalars. Sendable.
 
@@ -322,7 +322,7 @@ nonisolated func greedyToken(logits: MLTensor) async -> Int32 {
 
 ## Diagnosing Slow Inference → `coreml-diag.md`
 
-Deployment-specific causes: KV-cache fed as I/O or absent → stateful conversion + `makeState()` (LLM-scale → `core-ai.md`); attention model converted below iOS 18 → SDPA not fused → re-convert (`coreml-conversion.md`); unbounded concurrent I/O in a batch → lanes. Everything else (load labels, compute-plan placement, memory, accuracy) → `coreml-diag.md`.
+Deployment-specific causes: KV-cache fed as I/O or absent → stateful conversion + `makeState()` (LLM-scale → `core-ai.md`); attention model converted with a target below `ct.target.iOS18` → SDPA not fused → re-convert (`coreml-conversion.md`); unbounded concurrent I/O in a batch → lanes. Everything else (load labels, compute-plan placement, memory, accuracy) → `coreml-diag.md`.
 
 ## Checklist
 

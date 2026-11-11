@@ -105,7 +105,7 @@ This router invokes specialized skills based on the specific issue:
 ### 4. Security & Privacy Audit → **security-privacy-scanner** (Agent)
 **Triggers**:
 - App Store submission prep
-- Privacy Manifest requirements (iOS 17+)
+- Privacy Manifest requirements
 - Hardcoded credentials in code
 - Sensitive data storage concerns
 - ATS violations
@@ -117,13 +117,12 @@ This router invokes specialized skills based on the specific issue:
 
 ---
 
-### 5. iOS 17→18 Modernization → **modernization-helper** (Agent)
+### 5. Modernization → **modernization-helper** (Agent)
 **Triggers**:
 - Migrate ObservableObject to @Observable
 - Update @StateObject to @State
 - Adopt modern SwiftUI patterns
 - Deprecated API cleanup
-- iOS 17+ migration
 
 **Why modernization-helper**: Specialized agent that scans for legacy patterns and provides migration paths with code examples.
 

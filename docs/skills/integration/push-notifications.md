@@ -15,9 +15,9 @@ Use this skill when you're:
 - Designing notification payloads (alert, sound, badge, custom data)
 - Adding actionable notifications with categories and actions
 - Building rich notifications with images or media (service extensions)
-- Implementing communication notifications with avatars (iOS 15+)
+- Implementing communication notifications with avatars
 - Working with Time Sensitive or Critical alerts
-- Sending push updates to Live Activities, including broadcast push to large audiences (iOS 18+)
+- Sending push updates to Live Activities, including broadcast push to large audiences
 - Scheduling local notifications
 - Integrating Firebase Cloud Messaging (FCM)
 
@@ -44,7 +44,7 @@ Questions you can ask your assistant that will draw from this skill:
 - **Categories and actions** – Actionable notification types and delegate handling
 - **Foreground handling** – Presenting notifications that arrive while your app is open, which are otherwise dropped
 - **Live Activity push** – Push token observation, APNs headers, and start, update, and end events
-- **Broadcast push** – Channel-based Live Activity updates for large audiences (iOS 18+)
+- **Broadcast push** – Channel-based Live Activity updates for large audiences
 - **FCM as a provider** – The method-swizzling trap, APNs vs. FCM tokens, and auth key upload
 - **Pressure scenarios** – Shipping under a deadline, pushes that work in development but not production, and Time Sensitive overuse
 

@@ -72,7 +72,7 @@ Questions you can ask your assistant that will draw from this skill:
 
 ### Troubleshooting
 - Gatekeeper isolation: download without quarantine vs. `xattr -d com.apple.quarantine`
-- `syspolicy_check distribution` (macOS 14+)
+- `syspolicy_check distribution`
 - Dangling load command paths via `otool -L` — the most common Gatekeeper failure
 - cdhash matching for notarization mismatches
 - `log stream` predicate for trusted-execution diagnostics

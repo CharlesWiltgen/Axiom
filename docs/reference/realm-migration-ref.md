@@ -34,7 +34,7 @@ Questions you can ask your assistant that will draw from this reference:
 - `Object` → `@Model` `final class`, with an explicit initializer
 - `@Persisted(primaryKey: true)` → `@Attribute(.unique)`, which CloudKit sync doesn't support
 - `List<T>` → arrays with `@Relationship(deleteRule:inverse:)`
-- `@Persisted(indexed: true)` → the `#Index` macro (iOS 18+)
+- `@Persisted(indexed: true)` → the `#Index` macro
 
 ### Threading
 - `DispatchQueue` and per-thread `Realm` instances → actors with a shared `ModelContainer` and background `ModelContext`

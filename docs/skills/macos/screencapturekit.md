@@ -3,7 +3,7 @@ name: screencapturekit
 description: Modern macOS screen recording, sharing, screenshots, and file capture with ScreenCaptureKit
 skill_type: skill
 version: 1.0
-apple_platforms: macOS 12.3+ (macOS 14+ picker/screenshots, macOS 15+ recording)
+apple_platforms: macOS
 ---
 
 # ScreenCaptureKit
@@ -18,7 +18,7 @@ Use this skill when you're:
 - Building screen sharing, recording, or streaming (conferencing, OBS-style capture, demos)
 - Capturing a specific window or display, with or without audio
 - Taking a high-quality programmatic screenshot
-- Recording screen content straight to a file (macOS 15+)
+- Recording screen content straight to a file
 - Migrating off `CGDisplayStream` / `CGWindowListCreateImage` / `AVCaptureScreenInput`
 - Saving instant-replay clips or showing the system preview and share UI for a finished recording (macOS 27)
 
@@ -52,11 +52,11 @@ Without the user's TCC consent, `SCShareableContent` returns nothing. Handle the
 
 ### Prefer the system picker
 
-`SCContentSharingPicker` (macOS 14+) gives you the system selection UI, the Video menu-bar item, and Presenter Overlay for free, and hands back a ready-made `SCContentFilter`. Don't hand-roll a selection UI.
+`SCContentSharingPicker` gives you the system selection UI, the Video menu-bar item, and Presenter Overlay for free, and hands back a ready-made `SCContentFilter`. Don't hand-roll a selection UI.
 
 ### Screenshots and file recording without the plumbing
 
-`SCScreenshotManager.captureImage(contentFilter:configuration:)` (macOS 14+) grabs one frame. `SCRecordingOutput` (macOS 15+) records a stream straight to a file — no manual `AVAssetWriter`.
+`SCScreenshotManager.captureImage(contentFilter:configuration:)` grabs one frame. `SCRecordingOutput` records a stream straight to a file — no manual `AVAssetWriter`.
 
 ### What macOS 27 adds
 

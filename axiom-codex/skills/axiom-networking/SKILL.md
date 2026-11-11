@@ -26,15 +26,15 @@ license: MIT
 | Deprecated API migration | See `skills/networking-discipline.md` |
 | gRPC Swift — typed RPC, streaming, `.proto` codegen (WWDC 2026) | See `skills/networking-discipline.md` |
 | Pressure scenarios (reachability, sockets) | See `skills/networking-discipline.md` |
-| NetworkConnection (iOS 26+) API reference | See `skills/network-framework-ref.md` |
-| NWConnection (iOS 12-18) API reference | See `skills/network-framework-ref.md` |
+| NetworkConnection API reference | See `skills/network-framework-ref.md` |
+| NWConnection API reference | See `skills/network-framework-ref.md` |
 | TLV framing, Coder protocol | See `skills/network-framework-ref.md` |
 | NetworkListener, NetworkBrowser, Wi-Fi Aware | See `skills/network-framework-ref.md` |
 | Connection timeouts, TLS failures | See `skills/networking-diag.md` |
 | Data not arriving, connection drops | See `skills/networking-diag.md` |
 | ATS / HTTP / App Store rejection | See `skills/networking-diag.md` |
 | Production crisis diagnosis | See `skills/networking-diag.md` |
-| NWConnection patterns (iOS 12-18) | See `skills/networking-legacy.md` |
+| NWConnection completion-handler patterns | See `skills/networking-legacy.md` |
 | UDP batch, NWListener, NWBrowser | See `skills/networking-legacy.md` |
 | BSD sockets → NWConnection migration | See `skills/networking-migration.md` |
 | Push/calls on networks without internet (Local Push Connectivity, NEAppPushProvider) | **Use axiom-integration (skills/local-push-connectivity.md)** |
@@ -50,16 +50,16 @@ digraph networking {
 
     start -> what;
     what -> "skills/networking-discipline.md" [label="implement patterns,\nanti-patterns,\npressure scenarios"];
-    what -> "skills/network-framework-ref.md" [label="API reference\n(iOS 26+ or 12-18)"];
+    what -> "skills/network-framework-ref.md" [label="API reference\n(NetworkConnection or NWConnection)"];
     what -> "skills/networking-diag.md" [label="debug connection\nfailures"];
-    what -> "skills/networking-legacy.md" [label="iOS 12-18\nNWConnection patterns"];
+    what -> "skills/networking-legacy.md" [label="NWConnection\ncompletion-handler patterns"];
     what -> "skills/networking-migration.md" [label="migrate from\nsockets/URLSession"];
 }
 ```
 
 1. URLSession with structured concurrency? → `skills/networking-discipline.md`
-2. Network.framework / NetworkConnection (iOS 26+)? → `skills/network-framework-ref.md`
-3. NWConnection (iOS 12-18)? → `skills/networking-legacy.md`
+2. Network.framework / NetworkConnection? → `skills/network-framework-ref.md`
+3. NWConnection completion-handler code? → `skills/networking-legacy.md`
 4. Migrating from sockets/URLSession? → `skills/networking-migration.md`
 5. Connection issues / debugging? → `skills/networking-diag.md`
 6. Typed RPC / streaming against a service you control? → gRPC Swift (`skills/networking-discipline.md`)
@@ -87,13 +87,13 @@ Do NOT capitulate to sunk cost pressure. The correct approach is:
 - URLSession with structured concurrency
 - 8 red-flag anti-patterns (SCNetworkReachability, blocking sockets, hardcoded IPs)
 - Decision tree for choosing TCP/UDP/TLS patterns
-- NetworkConnection patterns (iOS 26+): TLS, UDP, TLV framing, Coder protocol
+- NetworkConnection patterns: TLS, UDP, TLV framing, Coder protocol
 - 3 pressure scenarios with professional push-back templates
 - Pre-shipping checklist
 
 **Network Framework Reference** (`skills/network-framework-ref.md`):
-- NetworkConnection (iOS 26+): all 12 WWDC 2025 examples
-- NWConnection (iOS 12-18): complete API with examples
+- NetworkConnection: all 12 WWDC 2025 examples
+- NWConnection: complete API with examples
 - TLV framing, Coder protocol, NetworkListener, NetworkBrowser
 - Mobility: viability, better path, Multipath TCP, NWPathMonitor
 - Security: TLS, certificate pinning, cipher suites

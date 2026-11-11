@@ -91,8 +91,8 @@ Use these instead of rolling your own subscription billing. Without `PKRecurring
 
 WWDC23 introduced two complementary surfaces for Apple Pay Later:
 
-- **Pre-checkout merchandising** via `PKPayLaterView` (UIKit) / `PayLaterView` (SwiftUI). Place on product / cart pages to indicate "Pay Later available" *before* the customer initiates checkout. Gate display with the free `PKPayLaterValidateAmount(_:currencyCode:completion:)` function from PassKit's `PKPayLaterValidator.h` (iOS 17+, iOS-only); the completion block receives a `BOOL eligible`.
-- **Per-request gating** via `applePayLaterAvailability` (current and supported — `API_AVAILABLE` macos 14, ios 17, watchos 10; not deprecated in the iOS 26.5 SDK). When you set it, `.unavailable` requires an associated `Reason`:
+- **Pre-checkout merchandising** via `PKPayLaterView` (UIKit) / `PayLaterView` (SwiftUI). Place on product / cart pages to indicate "Pay Later available" *before* the customer initiates checkout. Gate display with the free `PKPayLaterValidateAmount(_:currencyCode:completion:)` function from PassKit's `PKPayLaterValidator.h` (iOS-only); the completion block receives a `BOOL eligible`.
+- **Per-request gating** via `applePayLaterAvailability` (current and supported on iOS, macOS and watchOS — not deprecated in the iOS 26.5 SDK). When you set it, `.unavailable` requires an associated `Reason`:
 
 ```swift
 request.applePayLaterAvailability = .unavailable(.itemIneligible)
@@ -126,12 +126,12 @@ Set `merchantCategoryCode` (ISO 18245 four-digit code) when supported card types
 
 | Surface | API | Notes |
 |---------|-----|-------|
-| iOS / iPadOS | `PKPaymentAuthorizationController` (preferred) or `PKPaymentAuthorizationViewController` | Controller is non-UI; ViewController hosts presentation. SwiftUI `PayWithApplePayButton` (iOS 16+) wraps this. |
+| iOS / iPadOS | `PKPaymentAuthorizationController` (preferred) or `PKPaymentAuthorizationViewController` | Controller is non-UI; ViewController hosts presentation. SwiftUI `PayWithApplePayButton` wraps this. |
 | macOS / Catalyst | `PKPaymentAuthorizationController` with explicit window | Mac/Catalyst use the **web security model**, not native — see Catalyst section. |
 | watchOS | `WKInterfacePaymentButton` | Different API surface; see `apple-pay-ref.md` watchOS section. |
 | visionOS | `PKPaymentAuthorizationController` / SwiftUI button | Identical to iOS API; only auth modality changes (Optic ID). |
 
-### SwiftUI button (preferred, iOS 16+)
+### SwiftUI button (preferred)
 
 ```swift
 PayWithApplePayButton(.buy) {

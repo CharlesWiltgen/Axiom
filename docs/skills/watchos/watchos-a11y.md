@@ -5,7 +5,7 @@ description: watchOS-specific accessibility — VoiceOver, AssistiveTouch, Doubl
 
 # Accessibility on watchOS
 
-Support for the three assistive technologies that ship on Apple Watch — VoiceOver, AssistiveTouch (watchOS 8+), and Double Tap (watchOS 11+) — plus Dynamic Type at the large accessibility sizes introduced in watchOS 8. The rest of the `axiom-accessibility` suite covers cross-platform fundamentals; this skill adds what's specific to watchOS.
+Support for the three assistive technologies that ship on Apple Watch — VoiceOver, AssistiveTouch, and Double Tap — plus Dynamic Type at the large accessibility sizes. The rest of the `axiom-accessibility` suite covers cross-platform fundamentals; this skill adds what's specific to watchOS.
 
 ## When to Use
 
@@ -14,7 +14,7 @@ Use this skill when:
 - You're implementing Dynamic Type on watch faces, watch UI, complications, or notifications
 - You're making a custom watch control (counter, scrubber, picker) VoiceOver-adjustable
 - AssistiveTouch cursor frames clip icons or miss tappable elements
-- You're supporting watchOS 8's large accessibility text sizes
+- You're supporting the large accessibility text sizes
 - You need to debug why an element isn't focusable via AssistiveTouch
 - Your complications and dynamic notifications need spoken-form accessibility labels
 
@@ -49,7 +49,7 @@ This page documents the `watchos-a11y` skill in the `axiom-accessibility` suite.
 
 - [accessibility-diag](/diagnostic/accessibility-diag) – Cross-platform VoiceOver, Dynamic Type, contrast, and WCAG fundamentals; this skill adds the watchOS layer
 - [ux-flow-audit](/skills/ui-design/ux-flow-audit) – Its Accessibility Dead Ends category finds actions that only gestures or visual cues can reach, invisible to assistive technology
-- [design-for-watchos](/skills/watchos/design-for-watchos) – The watchOS 10 navigation model and Always On design
+- [design-for-watchos](/skills/watchos/design-for-watchos) – The vertical-page navigation model and Always On design
 - [smart-stack-and-complications](/skills/watchos/smart-stack-and-complications) – The complication surfaces that need spoken-form accessibility labels
 - [controls-and-live-activities](/skills/watchos/controls-and-live-activities) – Control surfaces and the Double Tap primary-action binding
 

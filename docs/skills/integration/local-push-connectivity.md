@@ -3,7 +3,7 @@ name: local-push-connectivity
 description: Receive calls and messages on networks where APNs can't reach the device — restricted Wi-Fi, Ethernet, and Mission Critical 5G slices
 skill_type: skill
 version: 1.0
-apple_platforms: iOS 14+, iPadOS 14+
+apple_platforms: iOS, iPadOS
 ---
 
 # Local Push Connectivity

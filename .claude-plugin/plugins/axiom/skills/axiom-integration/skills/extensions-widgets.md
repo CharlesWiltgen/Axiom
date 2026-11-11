@@ -673,7 +673,7 @@ Before shipping widgets:
 ## Pre-Release
 - ☐ App Groups entitlement in BOTH targets (app + extension)
 - ☐ Shared UserDefaults uses `suiteName` (not `.standard`)
-- ☐ `.containerBackground(for: .widget)` on every widget view (required since iOS 17; without it the widget loses StandBy / iPad Lock Screen placement)
+- ☐ `.containerBackground(for: .widget)` on every widget view (required; without it the widget loses StandBy / iPad Lock Screen placement)
 - ☐ Timeline entries ≥ 5 minutes apart (avoid budget exhaustion)
 - ☐ No network calls in widget views (only in TimelineProvider)
 - ☐ Control Center controls use ControlValueProvider for async data

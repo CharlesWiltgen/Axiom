@@ -13,12 +13,9 @@ Use when:
 
 #### Related Skills
 - Use `axiom-design (skills/hig-ref.md)` for comprehensive details and code examples
-- Use `axiom-design (skills/liquid-glass.md)` for iOS 26 material design implementation, version-conditional design (supporting both pre-Liquid Glass and Liquid Glass in the same app), and the `UIDesignRequiresCompatibility` opt-out
-- Use `axiom-design (skills/liquid-glass-ref.md)` for iOS 26 app-wide adoption guide
+- Use `axiom-design (skills/liquid-glass.md)` for Liquid Glass material design implementation and the `UIDesignRequiresCompatibility` opt-out
+- Use `axiom-design (skills/liquid-glass-ref.md)` for the Liquid Glass app-wide adoption guide
 - Use `axiom-accessibility` for accessibility troubleshooting
-
-#### Version-Conditional Design
-When supporting both iOS 18 (pre-Liquid Glass) and iOS 26+, see `axiom-design (skills/liquid-glass.md)` for the adoption strategy — it covers when to use `#available(iOS 26, *)`, how to degrade gracefully, and which system components adopt Liquid Glass automatically vs which need explicit opt-in.
 
 ---
 
@@ -251,7 +248,7 @@ VStack { … }
 | `.safeAreaPadding(_:_:)` | omit the length | spacing measured beyond the safe area, not from the view edge |
 | `.contentMargins(_:_:for:)` | pass `nil` | scroll content insets, independent of scroll indicators |
 | `.listRowInsets(_:_:)` | pass `nil` | per-row insets in a `List` |
-| `.listSectionMargins(_:_:)` | pass `nil` | `List` section margins (iOS 26+; iOS/visionOS only — unavailable on macOS, tvOS, watchOS) |
+| `.listSectionMargins(_:_:)` | pass `nil` | `List` section margins (iOS/visionOS only — unavailable on macOS, tvOS, watchOS) |
 | `VStack`/`HStack` | omit `spacing:` | system default inter-view spacing |
 | `Grid` | omit `horizontalSpacing:`/`verticalSpacing:` | system default grid gutters |
 
@@ -469,7 +466,7 @@ Every design decision should support these principles:
 - Sidebar-adaptable layouts
 - Split view support
 - Pointer interactions
-- Arbitrary window sizing (iOS 26+)
+- Arbitrary window sizing
 
 ### macOS
 - Menu bar for commands

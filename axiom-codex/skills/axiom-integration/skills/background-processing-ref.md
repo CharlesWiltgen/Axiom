@@ -17,7 +17,7 @@ Complete API reference for iOS background execution, with code examples from WWD
 <array>
     <string>com.yourapp.refresh</string>
     <string>com.yourapp.maintenance</string>
-    <!-- Wildcard for dynamic identifiers (iOS 26+) -->
+    <!-- Wildcard for dynamic identifiers -->
     <string>com.yourapp.export.*</string>
 </array>
 
@@ -244,7 +244,7 @@ When `requiresExternalPower = true`, CPU Monitor (which normally terminates CPU-
 
 ---
 
-## Part 4: BGContinuedProcessingTask (iOS 26+)
+## Part 4: BGContinuedProcessingTask
 
 ### Purpose
 
@@ -360,7 +360,7 @@ request.strategy = .fail
 // Task may run later
 ```
 
-### GPU Access (iOS 26+)
+### GPU Access
 
 ```swift
 // Check if GPU available for background task
@@ -785,4 +785,4 @@ e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateExpirationForTask
 
 ---
 
-**Platforms**: iOS 13+ (tvOS 13+ for BGTaskScheduler), iOS 26+ (BGContinuedProcessingTask, iOS only)
+**Platforms**: not macOS or watchOS; BGContinuedProcessingTask is iOS only (not Mac Catalyst or visionOS)

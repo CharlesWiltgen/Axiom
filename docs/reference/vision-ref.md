@@ -16,41 +16,41 @@ Vision provides computer vision algorithms for still images and video. This refe
 
 ### Subject Segmentation
 
-- **VNGenerateForegroundInstanceMaskRequest** (iOS 17+)
+- **VNGenerateForegroundInstanceMaskRequest**
   - Class-agnostic subject detection
   - Returns instance masks for individual objects
   - Use with CoreImage for HDR compositing
 
-- **VisionKit APIs** (iOS 16+)
+- **VisionKit APIs**
   - `ImageAnalysisInteraction` / `ImageAnalysisOverlayView`
   - System UI for subject lifting
   - Programmatic access via `ImageAnalyzer`
-  - Mac Catalyst 17+ (subject lifting needs iOS 17+); VisionKit's `DataScannerViewController` is unavailable in Mac Catalyst
+  - VisionKit's `DataScannerViewController` is unavailable in Mac Catalyst
 
 ### Person Segmentation
 
-- **VNGeneratePersonInstanceMaskRequest** (iOS 17+)
+- **VNGeneratePersonInstanceMaskRequest**
   - Separate masks for up to 4 people
   - Per-person effects and counting
 
-- **VNGeneratePersonSegmentationRequest** (iOS 15+)
+- **VNGeneratePersonSegmentationRequest**
   - Single mask for all people
   - Background removal
 
 ### Hand Pose Detection
 
-- **VNDetectHumanHandPoseRequest** (iOS 14+)
+- **VNDetectHumanHandPoseRequest**
   - 21 hand landmarks per hand
   - Gesture recognition support
   - Configurable `maximumHandCount`
 
 ### Body Pose Detection
 
-- **VNDetectHumanBodyPoseRequest** (iOS 14+)
+- **VNDetectHumanBodyPoseRequest**
   - 18 body landmarks (2D)
   - Normalized coordinates
 
-- **VNDetectHumanBodyPose3DRequest** (iOS 17+)
+- **VNDetectHumanBodyPose3DRequest**
   - 17 body joints (3D)
   - Real-world coordinates in meters
   - Supports depth data input
@@ -64,7 +64,7 @@ Vision provides computer vision algorithms for still images and video. This refe
 
 ### Visual Intelligence
 
-- **Visual Intelligence system integration** (iOS 26+; iPadOS and macOS from the 27 releases)
+- **Visual Intelligence system integration** (iPadOS and macOS from the 27 releases)
   - System-level visual analysis integration
   - System store integrations: events, contacts, and medical-device readings captured by Visual Intelligence reach your app via EventKit, Contacts, and HealthKit
 
@@ -81,16 +81,16 @@ Vision provides computer vision algorithms for still images and video. This refe
 
 ### Face Detection
 
-- **VNDetectFaceRectanglesRequest** (iOS 11+)
+- **VNDetectFaceRectanglesRequest**
   - Face bounding boxes only
 
-- **VNDetectFaceLandmarksRequest** (iOS 11+)
+- **VNDetectFaceLandmarksRequest**
   - Detailed facial landmarks
   - Pupil locations (Revision 3+)
 
 ### Sensitive Content Analysis
 
-- **SCSensitivityAnalyzer** (iOS 17+, macOS 14+, visionOS 2+; not watchOS/tvOS)
+- **SCSensitivityAnalyzer** (not watchOS/tvOS)
   - Detects nudity, gore, and violence in images and video
   - Gated by the user's Sensitive Content Warning setting — check `analysisPolicy != .disabled` before analyzing; `.disabled` means the feature is off, not an error
   - iOS 27: `detectedTypes` (`Set<SCSensitivityAnalysis.ContentType>`) adds per-category results (`.sexuallyExplicit`, `.goreOrViolence`); prior to iOS 27 only the boolean `isSensitive` is available
@@ -159,21 +159,21 @@ let output = filter.outputImage
 
 ### Subject Segmentation APIs
 
-| API | Platform | Purpose |
-|-----|----------|---------|
-| `VNGenerateForegroundInstanceMaskRequest` | iOS 17+ | Class-agnostic subject instances |
-| `VNGeneratePersonInstanceMaskRequest` | iOS 17+ | Up to 4 people separately |
-| `VNGeneratePersonSegmentationRequest` | iOS 15+ | All people (single mask) |
-| `ImageAnalysisInteraction` (VisionKit) | iOS 16+ | UI for subject lifting |
-| `GenerateIterativeSegmentationRequest` | iOS 27+ | Tap/box/scribble-seeded segmentation |
+| API | Purpose |
+|-----|---------|
+| `VNGenerateForegroundInstanceMaskRequest` | Class-agnostic subject instances |
+| `VNGeneratePersonInstanceMaskRequest` | Up to 4 people separately |
+| `VNGeneratePersonSegmentationRequest` | All people (single mask) |
+| `ImageAnalysisInteraction` (VisionKit) | UI for subject lifting |
+| `GenerateIterativeSegmentationRequest` (iOS 27+) | Tap/box/scribble-seeded segmentation |
 
 ### Pose Detection APIs
 
-| API | Platform | Landmarks | Coordinates |
-|-----|----------|-----------|-------------|
-| `VNDetectHumanHandPoseRequest` | iOS 14+ | 21 per hand | 2D normalized |
-| `VNDetectHumanBodyPoseRequest` | iOS 14+ | 18 body joints | 2D normalized |
-| `VNDetectHumanBodyPose3DRequest` | iOS 17+ | 17 body joints | 3D meters |
+| API | Landmarks | Coordinates |
+|-----|-----------|-------------|
+| `VNDetectHumanHandPoseRequest` | 21 per hand | 2D normalized |
+| `VNDetectHumanBodyPoseRequest` | 18 body joints | 2D normalized |
+| `VNDetectHumanBodyPose3DRequest` | 17 body joints | 3D meters |
 
 ### Observation Types
 

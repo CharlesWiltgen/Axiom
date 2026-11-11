@@ -196,7 +196,7 @@ func stopTracking() {
 
 ---
 
-### Anti-Pattern 7: Ignoring CLServiceSession (iOS 18+)
+### Anti-Pattern 7: Ignoring CLServiceSession
 
 **Wrong** (procedural authorization juggling):
 ```swift
@@ -252,7 +252,7 @@ if manager.accuracyAuthorization == .reducedAccuracy {
 }
 ```
 
-The **user**, not you, chooses Precise vs Approximate at the auth prompt. With Approximate granted, Core Location fuzzes location to a large area, so geofencing, turn-by-turn, and any sub-kilometer feature break with no error. Check `accuracyAuthorization`, and escalate via `fullAccuracyPurposeKey` on a `CLServiceSession` (iOS 18+) or `requestTemporaryFullAccuracyAuthorization(withPurposeKey:)` only for the feature that needs it. The purpose key **must** have a matching `NSLocationTemporaryUsageDescriptionDictionary` entry in Info.plist or the request silently no-ops.
+The **user**, not you, chooses Precise vs Approximate at the auth prompt. With Approximate granted, Core Location fuzzes location to a large area, so geofencing, turn-by-turn, and any sub-kilometer feature break with no error. Check `accuracyAuthorization`, and escalate via `fullAccuracyPurposeKey` on a `CLServiceSession` or `requestTemporaryFullAccuracyAuthorization(withPurposeKey:)` only for the feature that needs it. The purpose key **must** have a matching `NSLocationTemporaryUsageDescriptionDictionary` entry in Info.plist or the request silently no-ops.
 
 **Time cost**: 10 min to add the check; without it, geofences fail for every Approximate-location user with no diagnostic.
 
@@ -471,25 +471,6 @@ for id in await monitor.identifiers {
 - [ ] Updates continue when app backgrounded
 - [ ] Updates resume after app suspended and resumed
 - [ ] Updates resume after app terminated and relaunched
-
----
-
-## Part 5: iOS Version Considerations
-
-| Feature | iOS Version | Notes |
-|---------|-------------|-------|
-| CLLocationUpdate | iOS 17+ | AsyncSequence API |
-| CLMonitor | iOS 17+ | Replaces CLCircularRegion |
-| CLBackgroundActivitySession | iOS 17+ | Background with blue indicator |
-| CLServiceSession | iOS 18+ | Declarative authorization |
-| Implicit service sessions | iOS 18+ | From iterating liveUpdates |
-| CLLocationManager | iOS 2+ | Legacy but still works |
-
-**For iOS 14-16 support**: Use CLLocationManager delegate pattern (see core-location-ref Part 7).
-
-**For iOS 17+**: Prefer CLLocationUpdate and CLMonitor.
-
-**For iOS 18+**: Add CLServiceSession for declarative authorization.
 
 ---
 

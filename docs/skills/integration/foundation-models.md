@@ -1,6 +1,6 @@
 ---
 name: foundation-models
-description: On-device AI with Apple's Foundation Models framework (iOS 26+) — prevents context overflow, concurrent requests, wrong model use cases
+description: On-device AI with Apple's Foundation Models framework — prevents context overflow, concurrent requests, wrong model use cases
 ---
 
 # Foundation Models
@@ -9,7 +9,7 @@ Discipline-enforcing skill for Apple's Foundation Models framework covering Lang
 
 ## Overview
 
-On-device AI patterns for iOS 26+ that prevent context overflow, concurrent requests, wrong model use cases, and manual JSON parsing when @Generable should be used.
+On-device AI patterns that prevent context overflow, concurrent requests, wrong model use cases, and manual JSON parsing when @Generable should be used.
 
 ## When to Use
 

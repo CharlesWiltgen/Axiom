@@ -592,7 +592,7 @@ if ProcessInfo.processInfo.arguments.contains("-UI-Testing") {
 #### Custom URL Schemes
 
 ```swift
-// Launch the target app to a specific URL (instance method, iOS 16.4+)
+// Launch the target app to a specific URL (instance method)
 let app = XCUIApplication()
 app.open(URL(string: "myapp://landmark/123")!)
 

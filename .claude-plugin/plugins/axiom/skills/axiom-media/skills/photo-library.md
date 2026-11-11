@@ -51,8 +51,8 @@ Before implementing photo library features:
 What do you need?
 
 ┌─ User picks photos (no library browsing)?
-│  ├─ SwiftUI app → PhotosPicker (iOS 16+)
-│  └─ UIKit app → PHPickerViewController (iOS 14+)
+│  ├─ SwiftUI app → PhotosPicker
+│  └─ UIKit app → PHPickerViewController
 │  └─ NO library permission needed! Picker handles it.
 │
 ├─ Display user's full photo library (gallery UI)?
@@ -93,7 +93,7 @@ What do you need?
 
 ## Core Patterns
 
-### Pattern 1: SwiftUI PhotosPicker (iOS 17+)
+### Pattern 1: SwiftUI PhotosPicker
 
 **Use case**: Let users select photos in a SwiftUI app.
 
@@ -155,7 +155,7 @@ PhotosPicker(
 }
 ```
 
-#### Advanced Filters (iOS 15+/16+)
+#### Advanced Filters
 
 ```swift
 // Screenshots only
@@ -167,7 +167,7 @@ matching: .screenRecordings
 // Slo-mo videos
 matching: .slomoVideos
 
-// Cinematic videos (iOS 16+)
+// Cinematic videos
 matching: .cinematicVideos
 
 // Depth effect photos
@@ -189,7 +189,7 @@ matching: .all(of: [.images, .not(.any(of: [.screenshots, .panoramas]))])
 
 **Cost**: 15 min implementation, no permissions required
 
-### Pattern 1b: Embedded PhotosPicker (iOS 17+)
+### Pattern 1b: Embedded PhotosPicker
 
 **Use case**: Embed picker inline in your UI instead of presenting as sheet.
 
@@ -253,7 +253,7 @@ selectionBehavior: .continuous
 
 **Privacy note**: First time an embedded picker appears, iOS shows an onboarding UI explaining your app can only access selected photos. A privacy badge indicates the picker is out-of-process.
 
-### Pattern 2: UIKit PHPickerViewController (iOS 14+)
+### Pattern 2: UIKit PHPickerViewController
 
 **Use case**: Photo selection in UIKit apps.
 
@@ -303,16 +303,16 @@ config.filter = .livePhotos
 // Images and videos
 config.filter = .any(of: [.images, .videos])
 
-// Exclude screenshots (iOS 15+)
+// Exclude screenshots
 config.filter = .all(of: [.images, .not(.screenshots)])
 
-// iOS 16+ filters
+// More filters
 config.filter = .cinematicVideos
 config.filter = .depthEffectPhotos
 config.filter = .bursts
 ```
 
-#### UIKit Embedded Picker (iOS 17+)
+#### UIKit Embedded Picker
 
 ```swift
 // Configure for embedded use
@@ -339,7 +339,7 @@ picker.view.frame = containerView.bounds
 picker.didMove(toParent: self)
 ```
 
-**Updating picker while displayed (iOS 17+)**:
+**Updating picker while displayed**:
 ```swift
 // Deselect assets by their identifiers
 picker.deselectAssets(withIdentifiers: ["assetID1", "assetID2"])
@@ -350,7 +350,7 @@ picker.moveAsset(withIdentifier: "assetID", afterAssetWithIdentifier: "otherID")
 
 **Cost**: 20 min implementation, no permissions required
 
-### Pattern 2b: Options Menu & HDR Support (iOS 16+)
+### Pattern 2b: Options Menu & HDR Support
 
 The picker now exposes a location control (labelled `Location Included` on iOS 27) letting users choose to include or strip location metadata from photos. This works automatically with PhotosPicker and PHPicker. It is **user**-controlled — to strip metadata unconditionally, see Pattern 2c.
 
@@ -417,7 +417,7 @@ config.metadataOptions = [.removeLocation, .removeCaptions]
 // UIKit
 config.searchText = PHPickerSearchText("beach sunset")
 
-// Live update on an already-presented picker (extends the iOS 17 updatePicker path)
+// Live update on an already-presented picker (extends the updatePicker path)
 var update = PHPickerConfiguration.Update()
 update.searchText = PHPickerSearchText("golden retriever")
 picker.updatePicker(using: update)
@@ -429,7 +429,7 @@ picker.updatePicker(using: update)
 
 **Use case**: User granted limited access; let them add more photos.
 
-**Suppressing automatic prompt** (iOS 14+):
+**Suppressing automatic prompt**:
 
 By default, iOS shows "Select More Photos" prompt when `.limited` is detected. To handle it yourself:
 
@@ -771,7 +771,7 @@ case .notDetermined:
 }
 ```
 
-**Why it matters**: iOS 14+ users can grant limited access. Treating it as denied frustrates users.
+**Why it matters**: Users can grant limited access. Treating it as denied frustrates users.
 
 ### Anti-Pattern 3: Synchronous Image Loading
 
@@ -853,7 +853,7 @@ let src = CGImageSourceCreateWithData(untrustedData as CFData, [
 - Unknown UTIs are **silently ignored** — a typo does not error, it just fails to widen the allowlist. Verify against the system-declared identifiers.
 - Unspecified = every supported format (today's behavior).
 - **Intersects** with the process-wide `CGImageSourceSetAllowableTypes`: only formats permitted by *both* get decoded.
-- Not to be confused with that function, which dates to iOS 17.2, applies process-wide, and can only be called once. The 27 addition is the **per-source** key — the first way to harden a single untrusted asset without committing the whole process.
+- Not to be confused with that function, which applies process-wide, and can only be called once. The 27 addition is the **per-source** key — the first way to harden a single untrusted asset without committing the whole process.
 
 There is no Swift-native ImageIO to migrate to: the `ImageIO.swiftmodule` added in 27 exposes **zero** public API. Keep writing the C-style `CGImageSource` calls.
 
@@ -867,7 +867,7 @@ There is no Swift-native ImageIO to migrate to: the `ImageIO.swiftmodule` added 
 
 **Pressure**: "Users will just tap Allow anyway."
 
-**Reality**: Since iOS 14, users can grant limited access. Full access request triggers additional privacy prompt. App Store Review may reject unnecessary permission requests.
+**Reality**: Users can grant limited access. Full access request triggers additional privacy prompt. App Store Review may reject unnecessary permission requests.
 
 **Correct action**:
 1. Use PhotosPicker or PHPicker (no permission needed)

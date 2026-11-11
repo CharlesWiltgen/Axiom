@@ -9,7 +9,7 @@ Scan the codebase for security and privacy issues that risk credential exposure 
 
 ## What This Command Does
 
-Launches the **security-privacy-scanner** agent to find credentials checked into source, sensitive data stored in the wrong place, missing Privacy Manifests required by iOS 17+, and ATS violations.
+Launches the **security-privacy-scanner** agent to find credentials checked into source, sensitive data stored in the wrong place, missing Privacy Manifests, and ATS violations.
 
 ## What It Checks
 

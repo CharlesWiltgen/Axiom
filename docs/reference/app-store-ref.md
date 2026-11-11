@@ -54,7 +54,7 @@ Questions you can ask your assistant that will draw from this reference:
 - Privacy Nutrition Labels; "collected" and "tracking" definitions
 - ATT: the iOS 27.2 expanded EU prompt, `.notDetermined`, yearly re-prompting, `NSUserTrackingMarkdownUsageDescription`
 - Purpose strings (`NS*UsageDescription`) and third-party SDK manifests
-- Gotchas: custom values Xcode silently rejects, IP address declaration, iOS 17 tracking-domain blocking, web view collection
+- Gotchas: custom values Xcode silently rejects, IP address declaration, tracking-domain blocking, web view collection
 
 ### Part 3: App Review
 - App Review timeline

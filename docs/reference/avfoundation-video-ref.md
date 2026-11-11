@@ -32,12 +32,12 @@ Questions you can ask your assistant that will draw from this reference:
 
 ## What's Covered
 
-### Writing and export engine (before iOS 27)
+### Writing and export engine (baseline)
 
-These APIs predate iOS 27. They replace the calls iOS 27 deprecates in Swift, and they work on an iOS 26 or older deployment target, so migrating to them needs no availability check.
+These APIs predate iOS 27. They replace the calls iOS 27 deprecates in Swift, and they work on an iOS 26 deployment target, so migrating to them needs no availability check.
 
-- `AVAssetWriter.start()`, `inputReceiver(for:)`, `AVAssetWriterInput.SampleBufferReceiver`, `appendImmediately(_:)`, `inputReceiverRequestingMultiPass(for:)` (iOS 26)
-- `AVAssetExportSession.export(to:as:)` (iOS 13), `states(updateInterval:)` (iOS 18)
+- `AVAssetWriter.start()`, `inputReceiver(for:)`, `AVAssetWriterInput.SampleBufferReceiver`, `appendImmediately(_:)`, `inputReceiverRequestingMultiPass(for:)`
+- `AVAssetExportSession.export(to:as:)`, `states(updateInterval:)`
 
 ### Swift-only deprecations
 

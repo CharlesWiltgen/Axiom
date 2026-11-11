@@ -102,7 +102,7 @@ final class StoreManager: ObservableObject {
 
 ## Phase 4: Purchase UI
 
-**Custom View** or **StoreKit Views** (iOS 17+):
+**Custom View** or **StoreKit Views**:
 ```swift
 // Custom
 Button(product.displayPrice) {

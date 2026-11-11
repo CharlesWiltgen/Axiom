@@ -182,7 +182,7 @@ var body: some View {
 
 ### MagnifyGesture
 
-`MagnifyGesture` (iOS 17+, macOS 14+, visionOS 1+; unavailable on watchOS/tvOS) replaces the soft-deprecated `MagnificationGesture`. Its `Value` is a struct — read `.magnification` rather than treating the value as a bare `CGFloat`.
+`MagnifyGesture` (unavailable on watchOS/tvOS) replaces the soft-deprecated `MagnificationGesture`. Its `Value` is a struct — read `.magnification` rather than treating the value as a bare `CGFloat`.
 
 ```swift
 @GestureState private var magnificationAmount = 1.0
@@ -212,7 +212,7 @@ var body: some View {
 
 ### RotateGesture
 
-`RotateGesture` (iOS 17+, macOS 14+; unavailable on watchOS/tvOS) replaces the soft-deprecated `RotationGesture`. Its `Value` is a struct — read `.rotation` (an `Angle`) rather than treating the value as a bare `Angle`. The init is `RotateGesture(minimumAngleDelta: Angle = .degrees(1))`.
+`RotateGesture` (unavailable on watchOS/tvOS) replaces the soft-deprecated `RotationGesture`. Its `Value` is a struct — read `.rotation` (an `Angle`) rather than treating the value as a bare `Angle`. The init is `RotateGesture(minimumAngleDelta: Angle = .degrees(1))`.
 
 ```swift
 @GestureState private var rotationAngle = Angle.zero
@@ -631,7 +631,7 @@ A pointer now reaches every app: iPad trackpads and mice, Mac windows (Catalyst,
 ```swift
 Button("Delete") { remove() }
     .onHover { hovering in
-        isHighlighted = hovering            // iOS 13.4 / macOS 10.15
+        isHighlighted = hovering
     }
 
 Canvas { context, size in draw(context) }
@@ -654,12 +654,12 @@ Image(systemName: "trash")
 
 `hoverEffect` applies the system's iPad pointer treatment (shape morphing/lift) with no manual state. Prefer it over hand-rolled `onHover` styling for standard controls — it matches what users see everywhere else.
 
-`pointerStyle` (custom cursor shapes) is macOS 15+ / visionOS 2+ — gate it with `#if os(macOS) || os(visionOS)`; there is no iOS, tvOS, or watchOS equivalent.
+`pointerStyle` (custom cursor shapes) is macOS and visionOS only — gate it with `#if os(macOS) || os(visionOS)`; there is no iOS, tvOS, or watchOS equivalent.
 
 ### Keyboard Affordances That Pair With Pointer
 
 - `.keyboardShortcut(.defaultAction)` (Return) and `.keyboardShortcut(.cancelAction)` (Escape) on a presentation's primary/cancel buttons make sheets and dialogs keyboard-complete — pointer users are usually keyboard users.
-- `onModifierKeysChanged(mask:initial:_:)` observes ⌘/⇧/⌥ state — the hook for modifier-extended selection and drag variants on Mac (macOS 15+). It is unavailable on iOS, so modifier handling on iPad goes through the UIKit path below.
+- `onModifierKeysChanged(mask:initial:_:)` observes ⌘/⇧/⌥ state — the hook for modifier-extended selection and drag variants on Mac. It is unavailable on iOS, so modifier handling on iPad goes through the UIKit path below.
 - UIKit-side pointer and hardware-keyboard APIs (`UIPointerInteraction`, `UIKeyCommand`) live in axiom-uikit (skills/uikit-modernization.md); mouse/keyboard as *game* input (`GCMouse`, `GCKeyboard`) lives in axiom-games (skills/game-input.md).
 
 ---

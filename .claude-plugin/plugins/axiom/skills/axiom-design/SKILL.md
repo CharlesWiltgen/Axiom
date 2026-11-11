@@ -74,7 +74,7 @@ digraph design {
 10. CarPlay app design, categories, driver-distraction rules? → `/skill axiom-media` (carplay-hig.md)
 
 #### Platform-specific HIG
-- watchOS design (glanceable UI, watchOS 10 navigation) → See axiom-watchos (skills/design-for-watchos.md)
+- watchOS design (glanceable UI, vertical-page navigation) → See axiom-watchos (skills/design-for-watchos.md)
 
 ## Conflict Resolution
 
@@ -116,7 +116,7 @@ digraph design {
 **Liquid Glass** (`skills/liquid-glass.md`):
 - What Liquid Glass is and how it differs from blur effects
 - Regular vs Clear variant selection
-- Migration strategy from pre-iOS 26 materials
+- Migration strategy from blur materials
 - Tinting, legibility, and adaptive behavior troubleshooting
 - Expert review criteria for Liquid Glass implementations
 - The `UIDesignRequiresCompatibility` opt-out and its measured SDK × OS behavior

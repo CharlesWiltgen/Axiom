@@ -262,7 +262,7 @@ Run these checks first:
 **Safe with cooperative pool**:
 - `await`, actors, task groups
 - `os_unfair_lock`, `NSLock` (short critical sections)
-- `Mutex` (iOS 18+)
+- `Mutex`
 
 **Unsafe (violate forward progress)**:
 - `DispatchSemaphore.wait()`

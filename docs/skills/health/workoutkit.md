@@ -13,7 +13,7 @@ Use this skill when you're:
 - Creating custom or planned workouts for the Apple Watch Workout app
 - Scheduling workouts to appear on the user's watch at specific times
 - Building intervals, warmups, cooldowns, and pacer workouts
-- Authoring pool swimming workouts with distance-and-time goals (iOS 18+)
+- Authoring pool swimming workouts with distance-and-time goals
 - Previewing a workout from your app before the user runs it
 - Composing a triathlon (`SwimBikeRunWorkout`) with contiguous activities
 
@@ -52,7 +52,7 @@ Questions you can ask your assistant that will draw from this skill:
 - Opening a plan immediately in the Workout app with `plan.openInWorkoutApp()`
 - Previewing a plan with the SwiftUI `.workoutPreview` modifier, and exporting and restoring plans with `dataRepresentation` and `WorkoutPlan(from:)`
 
-### Swimming Workouts (iOS 18+)
+### Swimming Workouts
 - The `.poolSwimDistanceWithTime` goal for send-off-interval semantics
 - Pool-length awareness: the watch converts your meters to laps at runtime
 

@@ -48,12 +48,12 @@ Questions you can ask your assistant that will draw from this skill:
 - `@Environment(\.openSettings)` for opening the Settings scene programmatically
 
 ### Default Size, Position, and Resizability
-- `.defaultSize`, `.defaultPosition` (macOS 13+), `.defaultWindowPlacement` (macOS 15+)
+- `.defaultSize`, `.defaultPosition`, `.defaultWindowPlacement`
 - Why `defaultSize` applies only when there's no saved window state, and why that's correct
 - `.windowResizability(.automatic / .contentSize / .contentMinSize)`
 
 ### Window Chrome and Displays
-- `navigationTitle` / `navigationSubtitle` (macOS 11+; iOS 26+) and the `navigationDocument` proxy icon
+- `navigationTitle` / `navigationSubtitle` and the `navigationDocument` proxy icon
 - UIKit/AppKit peers: `UIDocumentProperties`, `NSWindow.title`/`.subtitle`/`.representedURL`
 - Windows moving between displays with different scales: `\.displayScale`, `viewDidChangeBackingProperties`, and invalidating scale-keyed caches
 
@@ -66,7 +66,7 @@ Questions you can ask your assistant that will draw from this skill:
 - Standalone utility apps (`LSUIElement = true` in Info.plist)
 - `.menuBarExtraStyle(.menu)` vs `.menuBarExtraStyle(.window)` for richer content
 
-### UtilityWindow (macOS 15+)
+### UtilityWindow
 - Floating panels that stay above main windows and receive `FocusedValues` from the focused main window
 - An automatic show/hide toggle in the View menu, dismissal with Escape, and hiding when the app loses focus
 - `WindowVisibilityToggle` for placing the toggle in a custom menu

@@ -40,18 +40,18 @@ Questions you can ask your assistant that will draw from this reference:
 - ECDSA with P256, P384, and P521, and EdDSA with Curve25519 (Ed25519)
 - Key representations (raw, x963, PEM, DER) and DER vs. raw signatures for cross-platform interop
 
-### Post-Quantum Cryptography (iOS 26+)
+### Post-Quantum Cryptography
 - ML-KEM (`MLKEM768`, `MLKEM1024`) key encapsulation, and one-time decapsulation keys (iOS 27)
 - ML-DSA (`MLDSA65`, `MLDSA87`) signatures
 - X-Wing hybrid KEM (`XWingMLKEM768X25519`)
 
 ### HPKE
-- Predefined and custom ciphersuites, including X-Wing (iOS 26+)
+- Predefined and custom ciphersuites, including X-Wing
 - Sender and recipient APIs, additional modes, HPKE errors
 
 ### Secure Enclave
 - `SecureEnclave.isAvailable`
-- P256 signing and key agreement, ML-KEM and ML-DSA keys (iOS 26+)
+- P256 signing and key agreement, ML-KEM and ML-DSA keys
 - Key creation, persistence, and usage
 
 ### Key Derivation and Errors

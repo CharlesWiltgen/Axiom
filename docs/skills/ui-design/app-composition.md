@@ -3,7 +3,6 @@ name: app-composition
 description: App-level composition patterns for @main, authentication flows, scene lifecycle, and document-based apps
 skill_type: discipline
 version: 1.0
-apple_platforms: iOS 26+
 ---
 
 # App Composition

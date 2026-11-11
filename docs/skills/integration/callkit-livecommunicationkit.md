@@ -3,12 +3,12 @@ name: callkit-livecommunicationkit
 description: VoIP calling with CallKit, the PushKit rule, LiveCommunicationKit, and caller ID/blocking with IdentityLookup
 skill_type: skill
 version: 1.0
-apple_platforms: iOS 10+ (LiveCommunicationKit 17.4+, Live Caller ID Lookup 18+)
+apple_platforms: iOS (LiveCommunicationKit also on watchOS and visionOS)
 ---
 
 # CallKit & LiveCommunicationKit
 
-CallKit integrates your VoIP app with the system call UI — the full-screen incoming-call screen, the lock screen, Recents, Do Not Disturb, and audio routing. LiveCommunicationKit (iOS 17.4+) extends the model to Apple Watch and visionOS and powers default calling/dialer apps. IdentityLookup handles caller identification, blocking, and message filtering.
+CallKit integrates your VoIP app with the system call UI — the full-screen incoming-call screen, the lock screen, Recents, Do Not Disturb, and audio routing. LiveCommunicationKit extends the model to Apple Watch and visionOS and powers default calling/dialer apps. IdentityLookup handles caller identification, blocking, and message filtering.
 
 Part of the **axiom-integration** suite (`skills/callkit-livecommunicationkit.md` and `skills/callkit-livecommunicationkit-ref.md`).
 
@@ -48,11 +48,11 @@ System-initiated actions (`provider(_:perform:)` for answer/end/hold/mute/DTMF) 
 
 ### LiveCommunicationKit complements CallKit
 
-It's not a replacement — it expands the model to watchOS 10.4+ and visionOS 1.1+ and enables default calling (`com.apple.developer.calling-app`, iOS 18.2+) and default dialer (`com.apple.developer.dialing-app`, EU) apps. Use CallKit on iOS as the baseline.
+It's not a replacement — it expands the model to watchOS and visionOS and enables default calling (`com.apple.developer.calling-app`) and default dialer (`com.apple.developer.dialing-app`, EU) apps. Use CallKit on iOS as the baseline.
 
 ### Caller ID: bulk vs real-time
 
-`CXCallDirectoryProvider` supplies a bulk, offline, ascending-ordered list to identify/block — no runtime lookups. Live Caller ID Lookup (iOS 18+, `LiveCallerIDLookupManager`) does real-time identification via Private Information Retrieval so your server never learns who's calling whom. From iOS 27.3 your PIR service must use an evaluation key that arrives with the query, and the shard count must be a power of two.
+`CXCallDirectoryProvider` supplies a bulk, offline, ascending-ordered list to identify/block — no runtime lookups. Live Caller ID Lookup (`LiveCallerIDLookupManager`) does real-time identification via Private Information Retrieval so your server never learns who's calling whom. From iOS 27.3 your PIR service must use an evaluation key that arrives with the query, and the shard count must be a power of two.
 
 ## Common Mistakes
 
@@ -63,7 +63,7 @@ It's not a replacement — it expands the model to watchOS 10.4+ and visionOS 1.
 | Activating `AVAudioSession` yourself | Silent / misrouted audio | Start audio in `provider(_:didActivate:)` |
 | Not fulfilling a `CXAction` | Stuck call | `fulfill()` / `fail()` every action |
 | VoIP push for non-call data | Same kill penalty | Use APNs / UserNotifications |
-| Expecting runtime lookups from a Call Directory | No live data | Use Live Caller ID Lookup (iOS 18+) |
+| Expecting runtime lookups from a Call Directory | No live data | Use Live Caller ID Lookup |
 
 ## Related
 

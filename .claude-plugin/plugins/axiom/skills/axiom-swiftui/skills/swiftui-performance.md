@@ -112,13 +112,11 @@ ScrollView(.horizontal) {
         }
     }
 }
-// iOS 26: Nested scrollviews now properly delay loading with lazy stacks
+// Nested scrollviews delay loading with lazy stacks
 // Great for photo carousels, Netflix-style layouts, multi-axis content
 ```
 
-**Before iOS 26** Nested ScrollViews didn't properly delay loading lazy stack content, causing all nested content to load immediately.
-
-**After iOS 26** Lazy stacks inside nested ScrollViews now delay loading until content is about to appear, matching the behavior of single-level ScrollViews.
+Lazy stacks inside nested ScrollViews delay loading until content is about to appear, matching the behavior of single-level ScrollViews.
 
 #### Use cases
 - Photo galleries with horizontal/vertical scrolling
@@ -1145,4 +1143,4 @@ Problem likely elsewhere:
 ---
 
 **Xcode**: 26+
-**Platforms**: OS26, not watchOS/tvOS
+**Platforms**: not watchOS/tvOS

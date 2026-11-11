@@ -8,7 +8,7 @@ Use this skill when:
 - Adding passkey sign-in to an iOS app
 - Configuring `ASAuthorizationController` for passkey registration and assertion
 - Putting passkeys in the QuickType bar with AutoFill-assisted requests
-- Setting up automatic passkey upgrades for existing password users (iOS 18+)
+- Setting up automatic passkey upgrades for existing password users
 - Offering passkeys, passwords, and Sign in with Apple in one combined request
 - Configuring associated domains for the `webcredentials` service
 - Planning a phased migration from passwords to passkeys
@@ -29,7 +29,7 @@ Use this skill when:
 
 - Registration and assertion flows, including what your app sends to your server's WebAuthn endpoints
 - AutoFill-assisted requests (`performAutoFillAssistedRequests`) as the primary sign-in path, with the modal sheet as the fallback
-- Automatic upgrades (iOS 18+) that quietly add a passkey after a password sign-in
+- Automatic upgrades that quietly add a passkey after a password sign-in
 - Combined credential requests for passkeys, passwords, and Sign in with Apple
 - Cross-device sign-in by QR code, with Bluetooth as the proximity check
 - Associated domains setup, including the apple-app-site-association file

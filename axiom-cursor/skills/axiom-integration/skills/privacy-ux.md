@@ -22,8 +22,6 @@ This skill covers creating privacy manifests, requesting system permissions with
 
 ## System Requirements
 
-- **iOS 14.5+** for App Tracking Transparency
-- **iOS 17+** for automatic tracking domain blocking
 - **Xcode 15+** for privacy reports and manifest editing
 - **Spring 2024+** for App Review enforcement
 
@@ -81,7 +79,7 @@ Tracking means linking user or device data from your app with data from other co
 </array>
 ```
 
-**iOS 17 behavior**: Network requests to tracking domains **automatically blocked** if user hasn't granted ATT permission.
+**Behavior**: Network requests to tracking domains are **automatically blocked** if user hasn't granted ATT permission.
 
 ### NSPrivacyCollectedDataTypes
 
@@ -269,7 +267,7 @@ Open specific settings screens:
 // General app settings
 UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!)
 
-// Notification settings (iOS 15.4+)
+// Notification settings
 UIApplication.shared.open(URL(string: UIApplication.openNotificationSettingsURLString)!)
 ```
 
@@ -482,7 +480,7 @@ In `PrivacyInfo.xcprivacy`:
 </array>
 ```
 
-**iOS 17 behavior**: If user denies ATT, network requests to these domains are **automatically blocked**.
+**Behavior**: If user denies ATT, network requests to these domains are **automatically blocked**.
 
 ### Domain Separation Strategy
 
@@ -742,7 +740,7 @@ AVAudioApplication.requestRecordPermission { granted in
 }
 ```
 
-**Availability**: `AVAudioApplication` is iOS 17+ (macOS 14+, tvOS 17+, watchOS 10+). On iOS 14.5–16 the equivalent is `AVAudioSession.sharedInstance().requestRecordPermission(_:)`, deprecated in iOS 17 and unavailable on macOS/tvOS.
+**Availability**: The older `AVAudioSession.sharedInstance().requestRecordPermission(_:)` is deprecated in iOS 17 and unavailable on macOS/tvOS; use `AVAudioApplication`.
 
 **Info.plist**:
 ```xml
@@ -769,7 +767,7 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
 }
 ```
 
-**Info.plist (iOS 14+)**:
+**Info.plist**:
 ```xml
 <key>NSLocationWhenInUseUsageDescription</key>
 <string>Show nearby restaurants</string>

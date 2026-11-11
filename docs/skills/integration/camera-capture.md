@@ -13,7 +13,7 @@ Use this skill when you're:
 - Building a custom camera UI (not the system picker)
 - Capturing photos with quality and speed trade-offs
 - Recording video with audio
-- Handling device rotation correctly with `RotationCoordinator` (iOS 17+)
+- Handling device rotation correctly with `RotationCoordinator`
 - Making capture feel instant (zero shutter lag, deferred processing)
 - Making the camera launch fast with deferred start (iOS 26 and later)
 - Recording high-data-rate video (ProRes) with Pro Video Storage (iOS 27)
@@ -53,7 +53,7 @@ Questions you can ask your assistant that will draw from this skill:
 - Switching between front and back cameras, with fallback handling
 - iPhone Duo's front cameras: the virtual front camera, the camera-direction API (iOS 27.1), and when to override preview mirroring
 
-### Responsive Capture Pipeline (iOS 17+)
+### Responsive Capture Pipeline
 - Zero shutter lag with a ring buffer for instant capture
 - Responsive capture for overlapping photo captures
 - Fast capture prioritization for burst-like shooting

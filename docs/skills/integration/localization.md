@@ -37,7 +37,7 @@ Use this skill when:
 
 - **String Catalog discipline** – `.xcstrings` is the single source of truth; automatic key extraction; per-language plural and device variations; translation-state tracking
 - **SwiftUI patterns** – `Text("…")` localizes automatically, `String(localized:comment:)` with translator-facing comments, `LocalizedStringResource` for deferred resolution at render time, `LocalizedStringKey` for view APIs
-- **UIKit patterns** – modern `String(localized:)` API (iOS 15+), bundle-specific lookup, `NSLocalizedString` for older deployment targets
+- **UIKit patterns** – modern `String(localized:)` API, bundle-specific lookup, and `NSLocalizedString`
 - **Pluralization rules** – use String Catalog plural variations rather than format-string tricks; language plural rule categories (`zero`/`one`/`two`/`few`/`many`/`other`); how Polish, Russian, and Arabic disagree with English
 - **Device and width variations** – strings per device class, and numeric-width variants (not size classes or Dynamic Type)
 - **RTL discipline** – `leading`/`trailing` instead of `left`/`right`, layout mirroring, image flipping for directional symbols, testing with the RTL Pseudolanguage scheme option

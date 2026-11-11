@@ -5,17 +5,7 @@
 
 SwiftUI search is **environment-based and navigation-consumed**. You attach `.searchable()` to a view, but a *navigation container* (NavigationStack, NavigationSplitView, or TabView) renders the actual search field. This indirection is the source of most search bugs.
 
-#### API Evolution
-
-| iOS | Key Additions |
-|-----|---------------|
-| 15 | `.searchable(text:)`, `isSearching`, `dismissSearch`, suggestions, `.searchCompletion()`, `onSubmit(of: .search)` |
-| 16 | Search scopes (`.searchScopes`), search tokens (`.searchable(text:tokens:)`), `suggestedTokens`, `.searchSuggestions(_:)` |
-| 16.4 | Search scope `activation` parameter (`.onTextEntry`, `.onSearchPresentation`), `SearchScopeActivation` |
-| 17 | `isPresented` parameter |
-| 17.1 | `.searchPresentationToolbarBehavior(.avoidHidingContent)` |
-| 18 | `.searchFocused($isFocused)` for programmatic focus control, `Tab(role: .search)` search tabs |
-| 26 | Bottom-aligned search, `.searchToolbarBehavior(.minimize)`, `DefaultToolbarItem(kind: .search)` — see `skills/26-ref.md` |
+The 26 cycle added bottom-aligned search, `.searchToolbarBehavior(.minimize)` and `DefaultToolbarItem(kind: .search)` — see `skills/26-ref.md`.
 
 ## When to Use This Skill
 
@@ -42,8 +32,6 @@ For iOS 26 search features (bottom-aligned, minimized toolbar, search tab role),
     prompt: LocalizedStringKey
 )
 ```
-
-**Availability**: iOS 15+, macOS 12+, tvOS 15+, watchOS 8+
 
 ### How It Works
 
@@ -128,8 +116,6 @@ NavigationSplitView {
 @Environment(\.isSearching) private var isSearching
 ```
 
-**Availability**: iOS 15+
-
 Becomes `true` when the user activates search (taps the field), `false` when they cancel or you call `dismissSearch`.
 
 **Critical rule**: `isSearching` must be read **inside the view that has `.searchable`** — that view's own body, or any descendant. SwiftUI sets the value in the environment of the view you apply the modifier to and does not propagate it upward, so an ancestor of the modified view always reads `false`.
@@ -175,8 +161,6 @@ struct SearchResultsOverlay<Content: View>: View {
 @Environment(\.dismissSearch) private var dismissSearch
 ```
 
-**Availability**: iOS 15+
-
 Calling `dismissSearch()` clears the search text, removes focus, and sets `isSearching` to `false`. Must be called from inside the searchable view hierarchy.
 
 ```swift
@@ -211,9 +195,9 @@ Pass a `suggestions` closure to `.searchable`:
 }
 ```
 
-**Availability**: iOS 15+. The 27.2 SDK marks this overload deprecated with the message "Use the searchable modifier with the searchSuggestions modifier" — the diagnostic is still gated, so the compiler stays silent and existing code needs no change.
+The 27.2 SDK marks this overload deprecated with the message "Use the searchable modifier with the searchSuggestions modifier" — the diagnostic is still gated, so the compiler stays silent and existing code needs no change.
 
-The current spelling splits the suggestions into their own modifier (iOS 16+):
+The current spelling splits the suggestions into their own modifier:
 
 ```swift
 .searchable(text: $searchText)
@@ -302,8 +286,6 @@ Triggers when the user presses Return/Enter in the search field:
 }
 ```
 
-**Availability**: iOS 15+
-
 ### Filter vs Submit Decision
 
 | Pattern | Use When | Example |
@@ -353,7 +335,7 @@ struct StoreSearchView: View {
 
 ---
 
-## Part 5: Search Scopes (iOS 16+)
+## Part 5: Search Scopes
 
 ### Adding Scopes
 
@@ -387,9 +369,9 @@ struct ScopedSearchView: View {
 }
 ```
 
-**Availability**: iOS 16+, macOS 13+
+**Availability**: not watchOS
 
-### Scope Activation (iOS 16.4+)
+### Scope Activation
 
 Control when scopes appear:
 
@@ -414,7 +396,7 @@ Control when scopes appear:
 
 ---
 
-## Part 6: Search Tokens (iOS 16+)
+## Part 6: Search Tokens
 
 Tokens are structured search elements that appear as "pills" in the search field alongside free text.
 
@@ -451,11 +433,11 @@ struct TokenSearchView: View {
 }
 ```
 
-**Availability**: iOS 16+
+**Availability**: not tvOS or watchOS
 
 **Token model requirements**: Each token element must conform to `Identifiable`.
 
-### Suggested Tokens (iOS 16+)
+### Suggested Tokens
 
 ```swift
 .searchable(
@@ -468,7 +450,7 @@ struct TokenSearchView: View {
 }
 ```
 
-**Availability**: iOS 16+ for `suggestedTokens`; iOS 17+ adds the `isPresented` parameter.
+**Availability**: not tvOS or watchOS
 
 ### Combined Tokens + Text Filtering
 
@@ -499,7 +481,7 @@ var filteredRecipes: [Recipe] {
 
 ---
 
-## Part 7: Programmatic Search Control (iOS 18+)
+## Part 7: Programmatic Search Control
 
 ### searchFocused
 
@@ -529,7 +511,7 @@ struct ProgrammaticSearchView: View {
 }
 ```
 
-**Availability**: iOS 18+, macOS 15+, visionOS 2+
+**Availability**: not tvOS or watchOS
 
 **Note**: For a non-boolean variant, use `.searchFocused(_:equals:)` to match specific focus values.
 
@@ -550,7 +532,7 @@ SwiftUI search adapts automatically per platform:
 
 | Platform | Default Behavior |
 |----------|-----------------|
-| **iOS** | iOS 26 and later: bottom-aligned by default, just above the home indicator. Through iOS 18: in the navigation bar, hidden on scroll — pull down to reveal. |
+| **iOS** | Bottom-aligned by default, just above the home indicator. |
 | **iPadOS** | Same as iOS in compact; may appear in toolbar in regular width. |
 | **macOS** | Trailing toolbar search field. Always visible. |
 | **watchOS** | Dictation-first input. Search bar at top of list. |
@@ -559,14 +541,14 @@ SwiftUI search adapts automatically per platform:
 ### iOS-Specific Behavior
 
 ```swift
-// iOS 26 and later: bottom-aligned above the home indicator by default
+// Bottom-aligned above the home indicator by default
 .searchable(text: $searchText)
 
 // Opt into the navigation-bar drawer instead: under the title, always visible
 .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always))
 ```
 
-`skills/26-ref.md` covers the iOS 26 compact form, `.searchToolbarBehavior(.minimize)`.
+`skills/26-ref.md` covers the compact form, `.searchToolbarBehavior(.minimize)`.
 
 ### macOS-Specific Behavior
 
@@ -693,7 +675,7 @@ List { ... }
 
 ### 6. iOS 26 Refinements
 
-For bottom-aligned search, `.searchToolbarBehavior(.minimize)`, and `DefaultToolbarItem(kind: .search)`, see `skills/26-ref.md`. These build on the foundational APIs documented here. The search tab role, `Tab(role: .search)`, is iOS 18 rather than 26.
+For bottom-aligned search, `.searchToolbarBehavior(.minimize)`, and `DefaultToolbarItem(kind: .search)`, see `skills/26-ref.md`. These build on the foundational APIs documented here.
 
 ---
 
@@ -701,32 +683,32 @@ For bottom-aligned search, `.searchToolbarBehavior(.minimize)`, and `DefaultTool
 
 ### Modifiers
 
-| Modifier | iOS | Purpose |
-|----------|-----|---------|
-| `.searchable(text:placement:prompt:)` | 15+ | Add search field |
-| `.searchable(text:tokens:token:)` | 16+ | Search with tokens |
-| `.searchable(text:tokens:suggestedTokens:isPresented:token:)` | 17+ | Tokens + suggested tokens + presentation control |
-| `.searchCompletion(_:)` | 15+ | Auto-fill search on suggestion tap |
-| `.searchScopes(_:_:)` | 16+ | Category picker below search |
-| `.searchScopes(_:activation:_:)` | 16.4+ | Scopes with activation control |
-| `.searchFocused(_:)` | 18+ | Programmatic search focus |
-| `.searchPresentationToolbarBehavior(_:)` | 17.1+ | Keep title visible during search |
-| `.searchToolbarBehavior(_:)` | 26+ | Compact/minimize search field |
-| `onSubmit(of: .search)` | 15+ | Handle search submission |
+| Modifier | Purpose |
+|----------|---------|
+| `.searchable(text:placement:prompt:)` | Add search field |
+| `.searchable(text:tokens:token:)` | Search with tokens |
+| `.searchable(text:tokens:suggestedTokens:isPresented:token:)` | Tokens + suggested tokens + presentation control |
+| `.searchCompletion(_:)` | Auto-fill search on suggestion tap |
+| `.searchScopes(_:_:)` | Category picker below search |
+| `.searchScopes(_:activation:_:)` | Scopes with activation control |
+| `.searchFocused(_:)` | Programmatic search focus |
+| `.searchPresentationToolbarBehavior(_:)` | Keep title visible during search |
+| `.searchToolbarBehavior(_:)` | Compact/minimize search field |
+| `onSubmit(of: .search)` | Handle search submission |
 
 ### Environment Values
 
-| Value | iOS | Purpose |
-|-------|-----|---------|
-| `isSearching` | 15+ | Is user actively searching |
-| `dismissSearch` | 15+ | Action to dismiss search |
+| Value | Purpose |
+|-------|---------|
+| `isSearching` | Is user actively searching |
+| `dismissSearch` | Action to dismiss search |
 
 ### Types
 
-| Type | iOS | Purpose |
-|------|-----|---------|
-| `SearchFieldPlacement` | 15+ | Where search field renders |
-| `SearchScopeActivation` | 16.4+ | When scopes appear |
+| Type | Purpose |
+|------|---------|
+| `SearchFieldPlacement` | Where search field renders |
+| `SearchScopeActivation` | When scopes appear |
 
 ---
 
@@ -737,7 +719,3 @@ For bottom-aligned search, `.searchToolbarBehavior(.minimize)`, and `DefaultTool
 **Docs**: /swiftui/view/searchable(text:placement:prompt:), /swiftui/environmentvalues/issearching, /swiftui/view/searchscopes(_:activation:_:), /swiftui/view/searchfocused(_:), /swiftui/searchfieldplacement
 
 **Skills**: skills/26-ref.md, skills/nav-ref.md, skills/nav.md
-
----
-
-**Platforms** iOS 15+, iPadOS 15+, macOS 12+, watchOS 8+, tvOS 15+

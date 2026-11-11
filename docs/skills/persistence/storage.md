@@ -52,7 +52,7 @@ Questions you can ask your assistant that will draw from this skill:
 ### Cloud sync decisions
 
 - CloudKit versus iCloud Drive versus `NSUbiquitousKeyValueStore`
-- SwiftData with CloudKit (iOS 17+) versus CKSyncEngine versus the raw CloudKit APIs
+- SwiftData with CloudKit versus CKSyncEngine versus the raw CloudKit APIs
 - The 1 MB total and 1,024-key limits on `NSUbiquitousKeyValueStore`
 
 ### Platform gotchas

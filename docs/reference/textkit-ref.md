@@ -12,8 +12,8 @@ Reference for Apple's TextKit 2 framework, covering custom text rendering, rich 
 Use this reference when you're:
 - Building custom text views or rich text editors
 - Migrating from TextKit 1 to TextKit 2
-- Integrating Writing Tools (iOS 18+)
-- Working with SwiftUI `TextEditor` and `AttributedString` (iOS 26+)
+- Integrating Writing Tools
+- Working with SwiftUI `TextEditor` and `AttributedString`
 - Debugging text layout issues or unexpected fallbacks to TextKit 1
 - Customizing rendering surfaces or attachment view recycling from inside a `UITextView` subclass (iOS 27+)
 - Checking grammar programmatically with `UITextChecker`, styling individual edges of a text block, or hit-testing text drawn through a transform (iOS 27+)
@@ -54,18 +54,18 @@ Questions you can ask your assistant that will draw from this reference:
 ### Delegates and Practical Patterns
 - `NSTextContentStorageDelegate`, `NSTextLayoutManagerDelegate`, the viewport layout controller delegate
 - Custom layout fragments, rendering attributes, text attachments with a `UIView`
-- `NSTextList` (UIKit from iOS 16)
+- `NSTextList`
 - Hit testing and selection geometry
 
-### Writing Tools (iOS 18+)
+### Writing Tools
 - TextKit 2 requirement for the full experience
 - Lifecycle delegate methods and `isWritingToolsActive`
 - `writingToolsBehavior` and result options
 - Protected ranges for code blocks and quotes
-- Writing Tools Coordinator for custom text engines (iOS 18.2+)
-- `PresentationIntent` results (iOS 26+)
+- Writing Tools Coordinator for custom text engines
+- `PresentationIntent` results
 
-### SwiftUI TextEditor (iOS 26+)
+### SwiftUI TextEditor
 - `AttributedString` binding
 - Custom formatting definitions
 - Value constraints
@@ -113,7 +113,6 @@ if let layoutManager = textView.layoutManager {
 ### Creating a TextKit 2 Text View
 
 ```swift
-// iOS 16+ / macOS 13+
 let textView = UITextView(usingTextLayoutManager: true)
 ```
 

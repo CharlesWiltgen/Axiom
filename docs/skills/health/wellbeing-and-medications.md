@@ -1,11 +1,11 @@
 ---
 name: wellbeing-and-medications
-description: Use when integrating State of Mind mood logging (iOS 18+) or the Medications API (iOS 26+) — valence aggregation, symptom logging, per-object authorization, privacy-sensitive UI patterns, or menopausal-state category (iOS 27).
+description: Use when integrating State of Mind mood logging or the Medications API — valence aggregation, symptom logging, per-object authorization, privacy-sensitive UI patterns, or menopausal-state category (iOS 27).
 ---
 
 # Wellbeing and Medications
 
-Sensitive HealthKit categories: `HKStateOfMind` mood samples, the Medications API (iOS 26+), and menopausal state (OS 27). All three demand extra care in authorization, aggregation, and UI.
+Sensitive HealthKit categories: `HKStateOfMind` mood samples, the Medications API, and menopausal state (OS 27). All three demand extra care in authorization, aggregation, and UI.
 
 ## When to Use
 
@@ -30,14 +30,14 @@ Questions you can ask your assistant that will draw from this skill:
 
 ## What This Skill Provides
 
-### State of Mind (iOS 18+)
+### State of Mind
 - The `HKStateOfMind` model: `kind`, `valence`, `labels`, `associations`, and the derived `valenceClassification`
 - Writing samples with the right `kind` for the time horizon (momentary vs. daily)
 - Reading with `HKSamplePredicate.stateOfMind(_:)` and association and label predicates
 - Correct valence aggregation: shift to `[0, 2]` before averaging to avoid misleading "flat" means
 - Declarative SwiftUI authorization with HealthKitUI's `.healthDataAccessRequest(...)`
 
-### Medications API (iOS 26+)
+### Medications API
 - The three-type model: `HKMedicationConcept`, `HKUserAnnotatedMedication`, `HKMedicationDoseEvent`
 - Querying tracked medications with `HKUserAnnotatedMedicationQueryDescriptor`
 - Reading dose events (taken, skipped, snoozed) with the `HKQuery.predicateForMedicationDoseEvent` filters

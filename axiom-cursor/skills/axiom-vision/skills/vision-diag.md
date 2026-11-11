@@ -11,7 +11,7 @@ Systematic troubleshooting for Vision framework issues: subjects not detected, m
 3. **Orientation** (handler defaults to `.up`; rotated photos look sideways) - 15%
 4. **Threading** (blocking main thread causes frozen UI) - 15%
 5. **Coordinates** (mixing lower-left and top-left origins) - 10%
-6. **API availability** (using iOS 17+ APIs on older devices) - 5%
+6. **API availability** (`OS27` requests without a gate, downloadable models not yet downloaded) - 5%
 
 **Always check environment, confidence, AND orientation BEFORE debugging code.** "Nothing detected" on a photo that obviously contains the subject is almost always orientation, not lighting.
 
@@ -27,7 +27,6 @@ Symptoms that indicate Vision-specific issues:
 | Body pose skipped frames | Person bent over, upside down, flowing clothing |
 | **UI freezes ~1s during processing** | **Vision running on main thread — App Review rejects this; never run Vision on the main thread** |
 | Overlays in wrong position | Coordinate conversion (normalized + lower-left vs top-left) |
-| Crash on older devices | Using iOS 17+ APIs without `@available` check |
 | Person segmentation misses people | >4 people in scene (instance mask limit) |
 | Low FPS in camera feed | `maximumHandCount` too high, not dropping frames |
 | Text not recognized at all | Blurry image, stylized font, wrong recognition level |
@@ -193,11 +192,11 @@ Vision not working as expected?
    └─ Perspective wrong → See Pattern 12b (corner points)
 ```
 
-## Modern Swift Vision API (iOS 18+)
+## Modern Swift Vision API
 
-The patterns below use the legacy `VN*` API (`VNImageRequestHandler`, `VNRequest`, `request.results`) because it covers iOS 13–17. On an iOS 18+ target, prefer the modern Swift Vision API — it eliminates two whole classes of bug from this skill: the Y-flip and the off-main-thread mistake.
+The patterns below use the legacy `VN*` API (`VNImageRequestHandler`, `VNRequest`, `request.results`) because most existing Vision code uses it. Prefer the modern Swift Vision API — it eliminates two whole classes of bug from this skill: the Y-flip and the off-main-thread mistake.
 
-| Concern | Legacy (iOS 13+) | Modern (iOS 18+) |
+| Concern | Legacy | Modern |
 |---------|------------------|------------------|
 | Handler | `VNImageRequestHandler` (class) | `ImageRequestHandler` (Sendable) |
 | Request | `VNDetectFaceRectanglesRequest`, `VNRecognizeTextRequest` | `DetectFaceRectanglesRequest`, `RecognizeTextRequest` |
@@ -226,32 +225,13 @@ On watchOS (`watchOS27`) the modern Swift API is the **only** Vision API — leg
 
 ### Pattern 1a: Request Failed (API Availability)
 
-**Symptom**: `try handler.perform([request])` throws error
+**Symptom**: build error `'GenerateIterativeSegmentationRequest' is only available in iOS 27.0 or newer`, or `perform` throws on first use
 
-**Common errors**:
-```
-"VNGenerateForegroundInstanceMaskRequest is only available on iOS 17.0 or newer"
-"VNDetectHumanBodyPose3DRequest is only available on iOS 17.0 or newer"
-```
+**Root cause**: an `OS27` request used without a gate on a 26 deployment target, or a downloadable-asset request run before its model is downloaded
 
-**Root cause**: Using iOS 17+ APIs on older deployment target
-
-**Fix**:
-
-```swift
-if #available(iOS 17.0, *) {
-    let request = VNGenerateForegroundInstanceMaskRequest()
-    // ...
-} else {
-    // Fallback for iOS 14-16
-    let request = VNGeneratePersonSegmentationRequest()
-    // ...
-}
-```
+**Fix**: Gate 27-cycle requests with `if #available(anyAppleOS 27, *)` (the iterative segmentation request is not on watchOS) and give 26 a fallback. Downloadable-asset requests (`GenerateIterativeSegmentationRequest`) fail on first use until the model is downloaded — `VNErrorResourceUnavailable` / `VNErrorResourceCorrupted`. Check `await request.assetStatus` and call `try await request.downloadAssets()` before the first perform.
 
 **Prevention**: Check API availability in `skills/vision-ref.md` before implementing
-
-**Also check (`OS27`)**: downloadable-asset requests (`GenerateIterativeSegmentationRequest`) fail on first use until the model is downloaded — `VNErrorResourceUnavailable` / `VNErrorResourceCorrupted`. Check `await request.assetStatus` and call `try await request.downloadAssets()` before the first perform.
 
 **Time to fix**: 10 min
 
@@ -554,7 +534,7 @@ let rectInPixels = VNImageRectForNormalizedRect(
     observation.boundingBox, Int(width), Int(height)
 )
 
-// Modern (iOS 18+): NormalizedRect handles the bottom-left→top-left flip
+// Modern: NormalizedRect handles the bottom-left→top-left flip
 let rectInPixels = observation.boundingBox.toImageCoordinates(
     CGSize(width: width, height: height), origin: .upperLeft
 )

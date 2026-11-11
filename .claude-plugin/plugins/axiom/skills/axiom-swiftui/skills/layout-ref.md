@@ -306,7 +306,6 @@ ScrollView {
 | Layout impact | None | Greedy (fills space) |
 | When evaluated | After layout | During layout |
 | Use case | Side effects | Layout calculations |
-| iOS version | 16+ (backported) | 13+ |
 
 ---
 
@@ -736,7 +735,7 @@ By the 27 cycle every app is resizable — iPhone apps included (iPhone Mirrorin
 
 ### onInteractiveResizeChange
 
-Distinguishes the *interactive resize gesture* from the settled final size, so you can drop expensive work (high frame-rate animation, live previews, heavy recomputation) while the user is dragging and restore it when they finish. iOS 26+, all platforms.
+Distinguishes the *interactive resize gesture* from the settled final size, so you can drop expensive work (high frame-rate animation, live previews, heavy recomputation) while the user is dragging and restore it when they finish. Available on all platforms.
 
 ```swift
 @State private var isResizing = false
@@ -752,13 +751,13 @@ The UIKit equivalent is `UIWindowSceneGeometry.isInteractivelyResizing`. To read
 
 ### Window Size Levers
 
-There is no resize-*anchor* on a scene. `windowResizeAnchor(_:)` is a **View** modifier, `@available(macOS 26.0, *)` and unavailable on iOS, tvOS, watchOS, and visionOS — it cannot be applied to a `WindowGroup` on any platform, and not at all on iOS. A scene expresses a size *preference*, not an origin to resize from:
+There is no resize-*anchor* on a scene. `windowResizeAnchor(_:)` is a macOS-only **View** modifier, unavailable on iOS, tvOS, watchOS, and visionOS — it cannot be applied to a `WindowGroup` on any platform, and not at all on iOS. A scene expresses a size *preference*, not an origin to resize from:
 
 ```swift
 WindowGroup {
     ContentView()
 }
-.windowResizability(.contentSize)   // .automatic / .contentSize / .contentMinSize (iOS 17+)
+.windowResizability(.contentSize)   // .automatic / .contentSize / .contentMinSize
 .defaultSize(width: 900, height: 600)
 ```
 
@@ -795,7 +794,7 @@ struct MyApp: App {
 ### NavigationSplitView Column Control
 
 ```swift
-// Automatic column visibility — the split view has adapted since iOS 16
+// Automatic column visibility — the split view adapts on its own
 NavigationSplitView {
     Sidebar()
 } content: {
@@ -877,7 +876,7 @@ extension CoordinateSpaceProtocol where Self == NamedCoordinateSpace {
 
 ### onScrollGeometryChange
 
-iOS 18+. The action receives two values — the old geometry and the new one:
+The action receives two values — the old geometry and the new one:
 
 ```swift
 ScrollView {

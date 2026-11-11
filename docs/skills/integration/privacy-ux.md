@@ -36,7 +36,7 @@ Use this skill when:
 - **Privacy manifest discipline** – `PrivacyInfo.xcprivacy` structure, `NSPrivacyTracking` flag, `NSPrivacyTrackingDomains` array, `NSPrivacyCollectedDataTypes` declarations, `NSPrivacyAccessedAPITypes` with reason codes (e.g., `CA92.1` for UserDefaults)
 - **Just-in-time permission pattern** – request access in the feature context, add an explanation screen only when needed with one action opening the system alert, and handle denial gracefully
 - **App Tracking Transparency UX** – optional pre-alert explanations, qualified tracking exceptions, authorization-only IDFA access, iOS 27.2 expanded EU prompt and Markdown purpose string, Additional Information returning `.notDetermined`, yearly re-prompt eligibility, and older-OS/SDK fallbacks
-- **Tracking domains** – cross-company advertising and advertising measurement, data-broker sharing, automatic blocking in iOS 17+, how to declare partner domains in the manifest
+- **Tracking domains** – cross-company advertising and advertising measurement, data-broker sharing, automatic blocking, how to declare partner domains in the manifest
 - **Required Reason APIs** – the four common categories (UserDefaults, file timestamps, system boot time, disk space) and the specific reason codes that satisfy App Review
 - **Privacy Nutrition Labels** – data collection categories, data use purposes, linked vs. not-linked-to-identity, how to keep the manifest and Nutrition Labels in sync
 - **Permission decision matrix** – which permissions need usage descriptions, which need entitlements, which are silently blocked without manifest declarations

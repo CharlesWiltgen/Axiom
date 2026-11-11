@@ -145,7 +145,7 @@ class HueSliderCell: NSSliderCell {
 
 Observation-tracking methods: anything called as part of `NSView.draw(_:)` (incl. `NSCell` draw methods like `drawKnob`/`drawBar`), plus `updateConstraints()`, `layout()`, `updateLayer()`, and the `NSViewController` equivalents. UIKit's list is larger (extends to `UIButton`, `UICollectionViewCell`, …) — see axiom-uikit.
 
-**Availability**: on by default for apps built against the 2026 SDKs and later. Back-deploy to macOS 15 with the `NSObservationTrackingEnabled` Info.plist key (iOS 18: `UIObservationTrackingEnabled`).
+**Availability**: on by default for apps built against the 2026 SDKs and later.
 
 Adopting `@Observable` first also makes later SwiftUI adoption seamless — the same model drives `NSView` drawing and SwiftUI bodies.
 
@@ -213,7 +213,7 @@ struct ScriptEditorRepresentable: NSViewRepresentable {
 
 ---
 
-## AppKit Gestures in SwiftUI (NSGestureRecognizerRepresentable, macOS 26+)
+## AppKit Gestures in SwiftUI (NSGestureRecognizerRepresentable)
 
 Bring an existing `NSGestureRecognizer` subclass to a SwiftUI view instead of rewriting it as a SwiftUI `Gesture` (WWDC 2026-272):
 
@@ -386,7 +386,7 @@ struct EditorView: View {
 
 ---
 
-## SwiftUI in the Main Menu (NSHostingMenu, macOS 14.4+)
+## SwiftUI in the Main Menu (NSHostingMenu)
 
 Build a menu's content as a SwiftUI `View` (Buttons with `.keyboardShortcut`, Dividers, palette-style Pickers) and attach it to the AppKit main menu:
 
@@ -403,7 +403,7 @@ The rootView's `Button` actions, `withAnimation` updates, and `Picker(selection:
 
 ---
 
-## SwiftUI Scenes from AppKit (NSHostingSceneRepresentation, macOS 26+)
+## SwiftUI Scenes from AppKit (NSHostingSceneRepresentation)
 
 Add complete SwiftUI scenes — `MenuBarExtra`, `Settings` — to an existing `NSApplicationDelegate` app without rewriting its lifecycle:
 

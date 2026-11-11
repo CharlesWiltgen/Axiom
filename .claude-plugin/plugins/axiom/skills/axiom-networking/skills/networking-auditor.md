@@ -28,8 +28,8 @@ Skip: `*Tests.swift`, `*Previews.swift`, `*/Pods/*`, `*/Carthage/*`, `*/.build/*
 Glob: **/*.swift, **/*.m, **/*.h (excluding test/vendor paths)
 Grep for:
   - `URLSession` — HTTP/HTTPS networking
-  - `NWConnection` — Network.framework (iOS 12+)
-  - `NetworkConnection` — Structured concurrency networking (iOS 26+)
+  - `NWConnection` — Network.framework
+  - `NetworkConnection` — Structured concurrency networking
   - `NWListener`, `NetworkListener` — Server/listener mode
   - `NWBrowser`, `NetworkBrowser` — Service discovery
   - `NWPathMonitor` — Network path monitoring
@@ -45,7 +45,7 @@ Grep for:
   - `.tls`, `.tcp`, `.udp` — Protocol configuration
   - `webSocketTask` — WebSocket usage
   - `NWProtocolTLS`, `NWProtocolTCP`, `NWProtocolUDP` — Custom protocol stacks
-  - `TLS()`, `UDP()`, `TCP()` — iOS 26+ declarative protocol stacks
+  - `TLS()`, `UDP()`, `TCP()` — declarative protocol stacks
 ```
 
 ### Step 3: Map Connection Lifecycle
@@ -84,7 +84,7 @@ Run all 10 existing detection patterns. For every grep match, use Read to verify
 **Pattern**: Legacy socket API
 **Search**: `CFSocketCreate`, `CFSocketConnectToAddress`, `CFSocket(`
 **Issue**: 30% CPU penalty vs Network.framework, no smart connection establishment
-**Fix**: Use NWConnection or NetworkConnection (iOS 26+)
+**Fix**: Use NWConnection or NetworkConnection
 
 ### 3. NSStream / CFStream (MEDIUM/HIGH)
 
@@ -98,7 +98,7 @@ Run all 10 existing detection patterns. For every grep match, use Read to verify
 **Pattern**: Legacy service discovery
 **Search**: `NSNetService`, `NSNetServiceBrowser`
 **Issue**: Legacy API, no structured concurrency
-**Fix**: Use NWBrowser (iOS 12-18) or NetworkBrowser (iOS 26+)
+**Fix**: Use NetworkBrowser, or NWBrowser for callback-based code
 
 ### 5. Manual DNS (MEDIUM/HIGH)
 
@@ -127,7 +127,7 @@ Run all 10 existing detection patterns. For every grep match, use Read to verify
 **Pattern**: NWConnection completion handlers capturing self strongly
 **Search**: `stateUpdateHandler`, `.send.*completion`, `receiveMessage` — check for `self.` without `[weak self]`
 **Issue**: Retain cycle: connection → handler → self → connection
-**Fix**: Use `[weak self]` in NWConnection callbacks, or use NetworkConnection (iOS 26+) with async/await
+**Fix**: Use `[weak self]` in NWConnection callbacks, or use NetworkConnection with async/await
 **Note**: Only applies to NWConnection callback patterns. URLSession delegates and NetworkConnection async/await don't need this.
 
 ### 9. Blocking Socket Calls (CRITICAL/HIGH)

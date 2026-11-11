@@ -13,7 +13,7 @@ Use this reference when you need:
 - `BGTaskScheduler` registration and Info.plist configuration
 - `BGAppRefreshTask` scheduling and handler patterns
 - `BGProcessingTask` with power and network constraints
-- `BGContinuedProcessingTask` (iOS 26+) for user-initiated work with progress UI
+- `BGContinuedProcessingTask` for user-initiated work with progress UI
 - `beginBackgroundTask` for finishing critical work as the app moves to the background
 - A background `URLSession` for downloads that survive app termination
 - Silent push notification handling
@@ -38,7 +38,7 @@ Questions you can ask your assistant that will draw from this reference:
 - **`BGAppRefreshTask`** – ~30-second runtime, scheduling with `earliestBeginDate`, `BGTaskScheduler.Error` cases, continuous refresh pattern
 - **Async submission (iOS and tvOS 27)** – `submitTaskRequest(_:)`, which replaces the deprecated synchronous `submit(_:)`
 - **`BGProcessingTask`** – Multi-minute runtime, `requiresExternalPower` and `requiresNetworkConnectivity`, progress checkpointing, CPU Monitor disabled while on external power
-- **`BGContinuedProcessingTask` (iOS 26+, iOS only)** – User-initiated work with system progress UI, dynamic registration, wildcard identifiers, `.fail` and `.queue` strategies, mandatory progress reporting, GPU access
+- **`BGContinuedProcessingTask` (iOS only)** – User-initiated work with system progress UI, dynamic registration, wildcard identifiers, `.fail` and `.queue` strategies, mandatory progress reporting, GPU access
 - **`beginBackgroundTask`** – ~30-second finalization window, prompt `endBackgroundTask` cleanup
 - **Background `URLSession`** – Discretionary downloads, `sessionSendsLaunchEvents`, the AppDelegate handler, delegate lifecycle
 - **Testing** – LLDB commands that simulate launch and expiration, Console filters, `getPendingTaskRequests`

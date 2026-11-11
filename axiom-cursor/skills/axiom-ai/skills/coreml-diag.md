@@ -82,7 +82,7 @@ digraph coreml_diag {
 | `.predictionCancelled` | Async prediction honored `Task` cancellation | Expected; don't surface as an error |
 
 Version checks:
-- Package: `ct.utils.load_spec("Model.mlpackage").specificationVersion`. `ct.target.iOS26` = 10, the newest coremltools 9.0 emits. A 26+ app loads any spec ≤ 10; version errors mean a newer toolchain's model reached an older OS (usually a downloaded model).
+- Package: `ct.utils.load_spec("Model.mlpackage").specificationVersion`. `ct.target.iOS26` = 10, the newest coremltools 9.0 emits. An app on 26 or later loads any spec ≤ 10; version errors mean a newer toolchain's model reached an older OS (usually a downloaded model).
 - Compiled: `jq '.[0].specificationVersion, .[0].availability' Model.mlmodelc/metadata.json`.
 - Pre-rename numbers (measured, Xcode 27.1, spec-10 model): `metadata.json` `availability` reads `"iOS": "19.0"`, and the build-time check prints `This model is not supported on specified deployment target of iOS 18.0. It requires 19.0 or greater`. 19.0 = iOS 26. That check is a **warning**; the build succeeds and the load fails on the older OS.
 
@@ -166,7 +166,7 @@ print([(op.type, op.outputs[0].name) for op in failing])
 | Fails at every granularity | Data-free limit at this bit-width | Calibration → QAT → `coreml-compression.md` |
 | Size barely shrank | Tensors ≤ `weight_threshold` (default 2048 elements) are skipped silently (measured); `per_block` skips ops whose dim isn't divisible by `block_size` | List what qualifies: `cto.coreml.get_weights_metadata(model, weight_threshold=2048)` |
 | Stacked compression didn't apply: size unchanged after a second pass (prune → quantize/palettize, palettize → quantize, quantize → prune) | The second `optimize.coreml` pass skips already-compressed weights unless `joint_compression=True`; no error, no warning (measured, coremltools 9.0: prune → `linear_quantize_weights` leaves only `constexpr_sparse_to_dense`) | Re-run the second pass with `joint_compression=True` (resulting ops per combination → `coreml-ref.md` Part 6) |
-| `ValueError: … supported since iOS18 …` | Model converted below iOS 18 | → `coreml-compression.md` (Deployment target) |
+| `ValueError: … supported since iOS18 …` | Model converted with a target below `ct.target.iOS18` | → `coreml-compression.md` (Deployment target) |
 
 Palettize / int4 / joint compression code → `coreml-ref.md` Part 6.
 

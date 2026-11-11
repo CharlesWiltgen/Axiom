@@ -3,7 +3,7 @@ name: shareplay-playback
 description: SharePlay coordinated media playback with AVPlayerPlaybackCoordinator and custom-engine adaptation via AVDelegatingPlaybackCoordinator
 skill_type: skill
 version: 1.0
-apple_platforms: iOS 15+, macOS 12+, tvOS 15+, visionOS 1+ (not watchOS)
+apple_platforms: not watchOS
 ---
 
 # SharePlay Coordinated Playback

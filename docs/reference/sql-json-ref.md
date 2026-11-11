@@ -17,7 +17,7 @@ Use this reference when you're:
 - Deciding between a TEXT JSON column, a JSONB BLOB, a real column, or a child table
 - Making a JSON field fast to query (generated column + index)
 - Reshaping JSON in a migration (rename a key, extract a field to its own column)
-- Choosing JSONB and needing to know which iOS version it requires
+- Choosing JSONB, or a SQLCipher/vendored build whose SQLite differs from the system one
 
 ## Example Prompts
 
@@ -26,7 +26,7 @@ Questions you can ask your assistant that will draw from this reference:
 - "How do I store a Codable array in a SQLite column with GRDB or SQLiteData?"
 - "Why is my `WHERE json_extract(data, '$.status') = 'active'` so slow?"
 - "How do I index a field inside a JSON column?"
-- "Should I use TEXT JSON or JSONB? What iOS version do I need for JSONB?"
+- "Should I use TEXT JSON or JSONB?"
 - "Why won't my `jsonb_extract` call compile through SQLiteData?"
 - "How do I rename a key inside a JSON column across every row?"
 - "What's the difference between `->` and `->>` in SQLite?"
@@ -34,13 +34,10 @@ Questions you can ask your assistant that will draw from this reference:
 
 ## What's Covered
 
-### Version Floor
-- JSON1 functions → SQLite 3.9 (iOS 10.2 or earlier)
-- `->`/`->>` operators → SQLite 3.38 (iOS 16 / macOS 13)
-- JSONB → SQLite 3.45, which first shipped in the **26 cycle** (iOS 26 / macOS 26), not iOS 18
-- Bundled SQLite by OS: iOS 17.2–18.x ship 3.43.2; iOS 26 ships 3.51.0; iOS 27 ships 3.54.0
-- JSON1 works on every OS Axiom's guidance targets (iOS 18 and later); **JSONB does not**, so gate it or require iOS 26
-- How each layer enforces the gate: StructuredQueries `@available` (no compile below 26), GRDB `Database.jsonb*` (compiled only against a vendored SQLite), raw SQL (compiles, then fails at runtime)
+### SQLite Versions
+- JSON1 functions → SQLite 3.9; `->`/`->>` operators → SQLite 3.38; JSONB → SQLite 3.45
+- Bundled SQLite by OS: OS 26 ships 3.51.0; OS 27 ships 3.54.0, so JSON1 and JSONB both work with no runtime checks
+- What the library layer still enforces: StructuredQueries gates a few JSONB members at 27, and GRDB `Database.jsonb*` compiles only against a vendored SQLite
 - The system-vs-vendored SQLite caveat (SQLCipher, custom builds, and the `SuppressPlatformSQLiteAvailability` trait)
 
 ### JSON1 Functions and Operators
@@ -52,9 +49,9 @@ Questions you can ask your assistant that will draw from this reference:
 
 ### JSONB (Binary Format)
 - `jsonb()` / `jsonb_extract()` family; round-trip via `json()` for display
-- TEXT vs JSONB decision — default to TEXT; switch only when profiling shows parse cost **and** you can require or gate iOS 26
+- TEXT vs JSONB decision — default to TEXT; switch only when profiling shows parse cost
 - SQLiteData's `JSONBRepresentation` via `@Column(as:)` for storing a Codable value as a BLOB
-- SQLiteData per-API availability: ungated, iOS 26, and iOS 27 tiers
+- SQLiteData per-API availability: ungated at the OS 26 floor, and the members that need 27
 
 ### Indexing JSON Fields
 - A JSON extract in `WHERE` is a full scan — a generated column plus an index is the fix

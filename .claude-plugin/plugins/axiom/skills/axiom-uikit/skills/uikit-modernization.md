@@ -68,7 +68,7 @@ The connect/foreground/background arc is the easy part; these are the edges apps
       return activity
   }
   ```
-- **External displays** — a non-interactive external screen is its own scene session under `UIWindowSceneSessionRoleExternalDisplayNonInteractive` (iOS 16; replaces the deprecated unqualified `UIWindowSceneSessionRoleExternalDisplay`). Declare a configuration for that role and the system connects a scene when a screen appears — no `UIScreen` notifications.
+- **External displays** — a non-interactive external screen is its own scene session under `UIWindowSceneSessionRoleExternalDisplayNonInteractive` (replaces the deprecated unqualified `UIWindowSceneSessionRoleExternalDisplay`). Declare a configuration for that role and the system connects a scene when a screen appears — no `UIScreen` notifications.
 
 #### Scene accessories — declare the content, let the system present it `OS27`
 
@@ -107,7 +107,7 @@ final class PresenterViewController: UIViewController {
 
 #### Adaptation traits beyond size classes
 
-`UITraitCollection` carries more adaptation inputs than the size classes: `displayGamut` (iOS 10 — P3 vs sRGB asset decisions), `legibilityWeight` (iOS 13 — Bold Text accessibility setting), and `activeAppearance` (iOS 14 — whether the UI should draw its active or inactive appearance; varies with window foreground state on macOS and in iPad Stage Manager/windowed modes). Observe any of them with `registerForTraitChanges` (see `skills/adaptive-layout.md`). There is **no public pointer-capability trait** — pointer presence is discovered through the interaction APIs themselves (see Desktop-class input below).
+`UITraitCollection` carries more adaptation inputs than the size classes: `displayGamut` (P3 vs sRGB asset decisions), `legibilityWeight` (Bold Text accessibility setting), and `activeAppearance` (whether the UI should draw its active or inactive appearance; varies with window foreground state on macOS and in iPad Stage Manager/windowed modes). Observe any of them with `registerForTraitChanges` (see `skills/adaptive-layout.md`). There is **no public pointer-capability trait** — pointer presence is discovered through the interaction APIs themselves (see Desktop-class input below).
 
 ## Every app is now resizable
 
@@ -123,7 +123,7 @@ iPhone apps resize freely (iPhone Mirroring on Mac; an iPhone-only app on iPad).
 | `UIDevice.userInterfaceIdiom` for layout | **size classes** (`traitCollection.horizontalSizeClass`) |
 | `supportedInterfaceOrientations` for layout | size classes — orientation is only a *preference* at 27 and is ignored in resizable environments |
 
-`effectiveGeometry` (iOS 16) and the `windowScene(_:didUpdateEffectiveGeometry:)` delegate (iOS 26) are the adaptive-geometry APIs to adopt — they predate 27, but 27 is where ignoring them breaks. `UIRequiresFullScreen` is now honored on iPhone but only enables *discrete* resizing that snaps to orientation-honoring configurations (for games); it no longer fully opts out of resizing.
+`effectiveGeometry` and the `windowScene(_:didUpdateEffectiveGeometry:)` delegate are the adaptive-geometry APIs to adopt — they predate 27, but 27 is where ignoring them breaks. `UIRequiresFullScreen` is now honored on iPhone but only enables *discrete* resizing that snaps to orientation-honoring configurations (for games); it no longer fully opts out of resizing.
 
 ```swift
 override func layoutSubviews() {
@@ -146,9 +146,9 @@ You no longer own a fixed canvas — you express preferences the user and system
   ```swift
   windowScene.sizeRestrictions?.minimumSize = CGSize(width: 400, height: 600)
   ```
-- **Orientation lock** — a *preference*, not a guarantee, in resizable environments. Override `UIViewController.prefersInterfaceOrientationLocked` (returns `Bool`) and call `setNeedsUpdateOfPrefersInterfaceOrientationLocked()` when it changes; read the resolved state from `windowScene.effectiveGeometry.isInterfaceOrientationLocked` (iOS 26).
+- **Orientation lock** — a *preference*, not a guarantee, in resizable environments. Override `UIViewController.prefersInterfaceOrientationLocked` (returns `Bool`) and call `setNeedsUpdateOfPrefersInterfaceOrientationLocked()` when it changes; read the resolved state from `windowScene.effectiveGeometry.isInterfaceOrientationLocked`.
 - **Requesting an orientation** — iPad refuses it under the windowing model. `windowScene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight))` calls its `errorHandler` with `UISceneErrorDomain` code 101, "The current windowing mode does not allow for programmatic changes to interface orientation", and the scene keeps its size. The error handler is the only signal, so always pass one. The same request rotated an iPhone scene (measured on iPad Pro 11-inch and iPhone 17, iOS 27.0 simulators). On iPad, lay out for the size you're given instead of forcing an orientation.
-- **Interactive vs settled resize** — `UIWindowSceneGeometry.isInteractivelyResizing` (iOS 26) is `true` while the user drags; throttle expensive work during the drag and settle when it clears. SwiftUI's equivalent is `.onInteractiveResizeChange(_:)` (see axiom-swiftui (skills/layout-ref.md)).
+- **Interactive vs settled resize** — `UIWindowSceneGeometry.isInteractivelyResizing` is `true` while the user drags; throttle expensive work during the drag and settle when it clears. SwiftUI's equivalent is `.onInteractiveResizeChange(_:)` (see axiom-swiftui (skills/layout-ref.md)).
 
 ## iPhone Mirroring compatibility
 
@@ -160,11 +160,11 @@ A mirrored app **always reports portrait interface orientation, regardless of th
 
 #### Indirect input reaches custom gestures differently
 
-With `UIApplicationSupportsIndirectInputEvents` in effect (Info.plist key, iOS 13.4; treated as enabled when built against iOS 17+ SDKs):
+With `UIApplicationSupportsIndirectInputEvents` in effect (Info.plist key; always treated as enabled when built with a current SDK):
 
 - Pointer clicks arrive as `UITouch` of type `.indirectPointer`, not `.direct`.
 - Trackpad pinch and rotate arrive as `UIEvent.EventType.transform` events that drive **only** `UIPinchGestureRecognizer` and `UIRotationGestureRecognizer`. For these events `numberOfTouches` is `0` and `location(ofTouch:in:)` raises — a custom recognizer that reads individual touches must detect non-touch events first (e.g. in `shouldReceive(_:)`).
-- Scroll input is not touch: `allowedScrollTypesMask` (iOS 13.4) controls which scroll types a custom pan recognizer receives. `.discrete` is wheel-mouse scrolling, `.continuous` is trackpad — Mirroring users bring either device, so set `.all` explicitly:
+- Scroll input is not touch: `allowedScrollTypesMask` controls which scroll types a custom pan recognizer receives. `.discrete` is wheel-mouse scrolling, `.continuous` is trackpad — Mirroring users bring either device, so set `.all` explicitly:
   ```swift
   panRecognizer.allowedScrollTypesMask = .all   // wheel mice AND trackpads
   ```
@@ -172,7 +172,7 @@ With `UIApplicationSupportsIndirectInputEvents` in effect (Info.plist key, iOS 1
 
 #### Biometric auth needs a companion path
 
-Biometric requests fail by default under Mirroring — the iPhone's Face ID/Touch ID sensors are not accessible from the Mac (TN3210). Use the companion-capable Local Authentication policy (iOS 18) so people can approve on the Mac (or a paired Apple Watch) instead:
+Biometric requests fail by default under Mirroring — the iPhone's Face ID/Touch ID sensors are not accessible from the Mac (TN3210). Use the companion-capable Local Authentication policy so people can approve on the Mac (or a paired Apple Watch) instead:
 
 ```swift
 let context = LAContext()
@@ -181,11 +181,11 @@ try await context.evaluatePolicy(
     localizedReason: "Unlock your vault")
 ```
 
-With no companion nearby it behaves exactly like `.deviceOwnerAuthenticationWithBiometrics`, so it is safe as the default policy. On iOS the companion types are the Mac (iOS 18) and Vision Pro (iOS 26) — `LACompanionType` has no Watch case on iOS. A companion-only request with no companion available throws `LAError.companionNotAvailable`. For keychain items gated by `SecAccessControl`, add the `.companion` flag (iOS 18) alongside biometry — see axiom-security (skills/keychain.md).
+With no companion nearby it behaves exactly like `.deviceOwnerAuthenticationWithBiometrics`, so it is safe as the default policy. On iOS the companion types are the Mac and Vision Pro — `LACompanionType` has no Watch case on iOS. A companion-only request with no companion available throws `LAError.companionNotAvailable`. For keychain items gated by `SecAccessControl`, add the `.companion` flag alongside biometry — see axiom-security (skills/keychain.md).
 
 #### Drag and drop crosses devices
 
-Standard drag interactions (`UIDragInteraction`/`UIDropInteraction`, SwiftUI `Transferable`) participate in iPhone↔Mac drag and drop automatically (iOS 18.1/macOS 15.1). No Mirroring-specific API exists — apps that already implement standard drag and drop get the cross-device behavior for free. See axiom-swift (skills/transferable-ref.md).
+Standard drag interactions (`UIDragInteraction`/`UIDropInteraction`, SwiftUI `Transferable`) participate in iPhone↔Mac drag and drop automatically. No Mirroring-specific API exists — apps that already implement standard drag and drop get the cross-device behavior for free. See axiom-swift (skills/transferable-ref.md).
 
 #### Test it for real
 
@@ -195,9 +195,9 @@ Iterate with `devicectl device appResize` — scriptable, so breakpoints can be 
 
 The same environments that resize your windows also bring pointers, hardware keyboards, and (on iPad) the Pencil. UIKit's opt-in surface:
 
-- **Pointer effects** — `UIPointerInteraction` (iOS 13.4) gives views the system hover treatment; return a `UIPointerStyle` from the delegate to shape the region. `UIHoverGestureRecognizer` (iOS 13) tracks pointer movement over a view (plus Pencil hover `zOffset` from iOS 16.1).
+- **Pointer effects** — `UIPointerInteraction` gives views the system hover treatment; return a `UIPointerStyle` from the delegate to shape the region. `UIHoverGestureRecognizer` tracks pointer movement over a view (plus Pencil hover `zOffset`).
 - **Key commands** — register `UIKeyCommand`s on responders (or via `UIMenuBuilder`, which doubles as the iPad menu bar). The iPad hold-⌘ shortcut HUD shows each command's `discoverabilityTitle`, falling back to its `title`; a command with neither is invisible to discovery.
-- **Scribble** — Pencil handwriting into text fields is automatic for anything conforming to `UITextInput` (iOS 14, iPad): `UITextField`, `UITextView`, SwiftUI `TextField` all work with zero code. The work is only at the edges: `UIScribbleInteraction` (delegate) disables or tunes writing per view — e.g. suppress it on a field with a custom input view; `UIIndirectScribbleInteraction` makes UI that doesn't *look* like a text field writable (a tap-to-edit title, a canvas that should accept handwritten labels) by vending virtual writable "elements". A custom text editor must conform to `UITextInput` to participate at all.
+- **Scribble** — Pencil handwriting into text fields is automatic for anything conforming to `UITextInput` (iPad): `UITextField`, `UITextView`, SwiftUI `TextField` all work with zero code. The work is only at the edges: `UIScribbleInteraction` (delegate) disables or tunes writing per view — e.g. suppress it on a field with a custom input view; `UIIndirectScribbleInteraction` makes UI that doesn't *look* like a text field writable (a tap-to-edit title, a canvas that should accept handwritten labels) by vending virtual writable "elements". A custom text editor must conform to `UITextInput` to participate at all.
 - SwiftUI equivalents (`onHover`, `hoverEffect`, `keyboardShortcut`) live in axiom-swiftui (skills/gestures.md Pattern 8).
 
 ```swift
@@ -211,7 +211,7 @@ override var keyCommands: [UIKeyCommand]? {
 }
 ```
 
-## Navigation bar titles and subtitles (iOS 26)
+## Navigation bar titles and subtitles
 
 `UINavigationItem` gained a subtitle, attributed titles, and separate content under the large title. Apple's Mail example puts the unread count in `subtitle` and, while filtering, a filter button in `largeSubtitleView`:
 
@@ -228,14 +228,14 @@ navigationItem.largeSubtitleView = filterButton
 | Large title | `largeTitle` | — | — | uses `title` |
 | Large subtitle | `largeSubtitle` | `largeAttributedSubtitle` | `largeSubtitleView` | falls back to the `subtitle` string |
 
-In Swift the attributed properties are `AttributedString?`. When `titleView` is non-nil, `attributedSubtitle` is ignored too. Everything except `title`/`titleView` is iOS 26 and unavailable on tvOS, watchOS, and visionOS.
+In Swift the attributed properties are `AttributedString?`. When `titleView` is non-nil, `attributedSubtitle` is ignored too. Everything except `title`/`titleView` is unavailable on tvOS, watchOS, and visionOS.
 
 Verified on iPhone, iOS 26.5 and 27.0:
 - **`largeSubtitleTextAttributes` is ignored.** A foreground color in it had no effect whether set on the item's appearances, the bar's, or `UINavigationBar.appearance()`; the large subtitle took `subtitleTextAttributes`, even with `largeSubtitle` set. Style it with `largeAttributedSubtitle`, and the inline bar with `attributedSubtitle`; both render their attributes. Prefer attributed strings to appearance objects anyway, since the new design asks apps to drop bar background customization.
 - **`largeSubtitleView` disappears when the bar collapses**, and the inline bar shows `subtitle`. Set `subtitle` too when the status must survive scrolling.
 - **A `UIButton` in `largeSubtitleView` renders centered.** Set `contentHorizontalAlignment = .leading` and zero `contentInsets` in its configuration to align it under the large title.
 - **Custom views win their slot even when empty.** A leftover `UIView()` in `subtitleView` or `largeSubtitleView` silently hides that slot's string. To remove a subtitle, nil every variant.
-- **Subtitles need the new design.** Nothing renders in the compatibility mode `UIDesignRequiresCompatibility` requests, which applies on iOS 26.x and, for apps still built with the 26 SDK, on iOS 27 (axiom-design (skills/liquid-glass.md)). Before 26 or in compatibility mode, compose a two-line `titleView`, and set it only on that path, because a non-nil `titleView` replaces the native title. There is no runtime check for compatibility mode, so decide by build: a 27-SDK app that keeps the key sets `subtitle` only under `#available(iOS 27, *)` and the `titleView` on 26.x; a 26-SDK app with the key uses the `titleView` on every OS.
+- **Subtitles need the new design.** Nothing renders in the compatibility mode `UIDesignRequiresCompatibility` requests, which applies on iOS 26.x and, for apps still built with the 26 SDK, on iOS 27 (axiom-design (skills/liquid-glass.md)). In compatibility mode, compose a two-line `titleView`, and set it only on that path, because a non-nil `titleView` replaces the native title. There is no runtime check for compatibility mode, so decide by build: a 27-SDK app that keeps the key sets `subtitle` only under `#available(iOS 27, *)` and the `titleView` on 26.x; a 26-SDK app with the key uses the `titleView` on every OS.
 
 Large titles now sit at the top of the scroll view and scroll with the content. Extend the scroll view fully under the navigation bar so the large title stays visible.
 
@@ -275,7 +275,7 @@ SwiftUI peer: `.toolbarTitleAlignment(_:)` in axiom-swiftui (skills/toolbars.md)
 | API | Scope | Use |
 |-----|-------|-----|
 | `UITabBarController.prominentTabIdentifier` | `iOS27`/`visionOS27` | mark one tab always-visible/prominent |
-| `UITabBarControllerSidebar.preferredPlacement` (`.sidebar`) + `Placement` | `iOS27`/`visionOS27` | iPhone can now opt a tab bar into a sidebar (the `sidebar` object itself is iOS 18) |
+| `UITabBarControllerSidebar.preferredPlacement` (`.sidebar`) + `Placement` | `iOS27`/`visionOS27` | iPhone can now opt a tab bar into a sidebar (the `sidebar` object itself predates 27) |
 | `UINavigationItem.navigationBarMinimization` (`UIBarMinimization`: `minimizationBehavior`/`safeAreaAdjustment`/`restorationBehavior`) | `iOS27` — types also tvOS/visionOS, but see below | control how the nav bar minimizes on scroll; SwiftUI peers are the `toolbarMinimization*` modifiers — see axiom-swiftui (skills/toolbars.md) Pattern 12 |
 | `UIMenuElement.preferredImageVisibility` | `iOS27` | Liquid Glass may hide menu images by default; opt an item back in |
 | `CMMotionManager.deviceMotionBody` | `iOS27`/`watchOS27`/`visionOS27` | assign a `UIView` as the motion reference frame (Body protocols) |
@@ -303,7 +303,7 @@ item.navigationBarMinimization.safeAreaAdjustment = .enabled
 | `restorationBehavior` | `.automatic`, `.atScrollEdge` | `.automatic` restores when the user reverses scroll direction; `.atScrollEdge` only when content reaches the scroll edge |
 
 - **`.atScrollEdge` is *currently* honored only alongside `.onScrollDown`.** Apple's wording is "Currently this is only honored alongside…", so treat it as present behavior rather than a guarantee. With any other minimization behavior the system silently falls back to `.automatic` — pairing it with `.onScrollUp` is a no-op, not an error.
-- The system already selects `.atScrollEdge` on its own for navigation items whose `preferredSearchBarPlacement` is `.integratedCentered` (iOS 26).
+- The system already selects `.atScrollEdge` on its own for navigation items whose `preferredSearchBarPlacement` is `.integratedCentered`.
 - Minimizing the navigation bar also minimizes an **integrated top tab bar**. Only the navigation bar supports customizing `safeAreaAdjustment`.
 - **The three types are iOS/tvOS/visionOS 27, but every case except `.automatic` is iOS-only** — explicitly unavailable on tvOS, visionOS and watchOS. A shared helper that assigns `.onScrollDown` fails to compile for tvOS (`'onScrollDown' is unavailable in tvOS`), so gate the assignment itself, not just the property access.
 

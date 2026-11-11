@@ -9,7 +9,7 @@ This reference covers:
 
 - **`#Preview` macro** — Basic form, named previews, traits, widget previews, Live Activity previews
 - **`@Previewable` macro** — Inline dynamic properties (Xcode 16+)
-- **`PreviewModifier` protocol** — Shared expensive context across previews (Xcode 16+, iOS 18+)
+- **`PreviewModifier` protocol** — Shared expensive context across previews (Xcode 16+)
 - **`PreviewTrait`** — `.landscapeLeft`, `.sizeThatFitsLayout`, `.fixedLayout(width:height:)`, `.modifier(_:)`
 - **Canvas modes** — Live, Selectable, Variants
 - **Variant Mode** — What it auto-varies and when to use
@@ -18,17 +18,17 @@ This reference covers:
 
 **Availability matrix:**
 
-| API | Xcode | iOS |
-|---|---|---|
-| `#Preview` (no traits) | 15.0+ | 13.0+ |
-| `#Preview(_:traits:_:body:)` | 15.0+ | 17.0+ |
-| `PreviewTrait.landscapeLeft` | 15.0+ | 17.0+ |
-| `PreviewTrait.sizeThatFitsLayout` | 15.0+ | 17.0+ |
-| `PreviewTrait.fixedLayout(width:height:)` | 15.0+ | 17.0+ |
-| `#Preview(as: WidgetFamily) { } timelineProvider: { }` | 15.0+ | 17.0+ |
-| `PreviewModifier` protocol | 16.0+ | 18.0+ (macOS 15+) |
-| `PreviewTrait.modifier(_:)` | 16.0+ | 18.0+ |
-| `@Previewable` macro | 16.0+ | 17.0+ (back-deployed) |
+| API | Xcode |
+|---|---|
+| `#Preview` (no traits) | 15.0+ |
+| `#Preview(_:traits:_:body:)` | 15.0+ |
+| `PreviewTrait.landscapeLeft` | 15.0+ |
+| `PreviewTrait.sizeThatFitsLayout` | 15.0+ |
+| `PreviewTrait.fixedLayout(width:height:)` | 15.0+ |
+| `#Preview(as: WidgetFamily) { } timelineProvider: { }` | 15.0+ |
+| `PreviewModifier` protocol | 16.0+ |
+| `PreviewTrait.modifier(_:)` | 16.0+ |
+| `@Previewable` macro | 16.0+ |
 
 ---
 
@@ -256,7 +256,7 @@ Per Apple's documentation: "tagged declarations become properties on the view, a
 
 ## `PreviewModifier` Protocol
 
-Available iOS 18.0+ / macOS 15.0+ / Xcode 16+. Apple's official answer for sharing expensive preview setup across multiple previews.
+Available from Xcode 16. Apple's official answer for sharing expensive preview setup across multiple previews.
 
 ### Protocol Definition
 

@@ -26,9 +26,9 @@ WeatherKit needs a `CLLocation` — for acquiring one, see axiom-location. For t
 
 ## System Requirements
 
-| Capability | Minimum |
+| Capability | Platforms |
 |------------|---------|
-| WeatherKit Swift API | iOS 16+, iPadOS 16+, macOS 13+, tvOS 16+, watchOS 9+, visionOS 1+ |
+| WeatherKit Swift API | All Apple platforms |
 | REST API | Any platform (JWT-authenticated) |
 
 Setup before any call:
@@ -72,7 +72,7 @@ let (current, hourly) = try await WeatherService.shared.weather(
     for: location, including: .current, .hourly)
 ```
 
-Datasets you can request via `WeatherQuery`: `.current`, `.minute`, `.hourly`, `.daily`, `.alerts`, `.availability`, plus `.historicalComparisons` (iOS 18+) and the date-ranged variants (`daily(startDate:endDate:)`, `hourly(startDate:endDate:)`) that return recorded data for an arbitrary range — history goes back to Aug 1, 2021, and one request returns at most 10 days. Climate averages are a different API: `WeatherService.dailyStatistics(for:including:)` and `monthlyStatistics(for:including:)` (iOS 18+) derive their values from weather recorded over past decades. The tuple's element types match the order you list them; requesting a single dataset returns that type directly, not a one-element tuple.
+Datasets you can request via `WeatherQuery`: `.current`, `.minute`, `.hourly`, `.daily`, `.alerts`, `.availability`, plus `.historicalComparisons` and the date-ranged variants (`daily(startDate:endDate:)`, `hourly(startDate:endDate:)`) that return recorded data for an arbitrary range — history goes back to Aug 1, 2021, and one request returns at most 10 days. Climate averages are a different API: `WeatherService.dailyStatistics(for:including:)` and `monthlyStatistics(for:including:)` derive their values from weather recorded over past decades. The tuple's element types match the order you list them; requesting a single dataset returns that type directly, not a one-element tuple.
 
 `weather.currentWeather` (temperature, condition, humidity, UV index, wind), `.minuteForecast` (next-hour precipitation, region-limited), `.hourlyForecast`, `.dailyForecast`, `.weatherAlerts` (region-limited). Each result carries `metadata` with an `expirationDate` and the `location`.
 

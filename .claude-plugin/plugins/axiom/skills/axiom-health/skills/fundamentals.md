@@ -21,7 +21,7 @@ Use when:
 
 ## Core Concepts
 
-HealthKit is a central repository. Apps read from it and contribute to it. The system handles cross-device sync between iPhone, Apple Watch, iPad (iPadOS 17+), and visionOS automatically — your app never deals with sync.
+HealthKit is a central repository. Apps read from it and contribute to it. The system handles cross-device sync between iPhone, Apple Watch, iPad, and visionOS automatically — your app never deals with sync.
 
 Three properties shape every HealthKit API:
 
@@ -51,7 +51,7 @@ final class HealthStore {
 
 `HKHealthStore` conforms to `Sendable`, so reuse across actors is safe.
 
-**Gate on device availability first.** HealthKit compiles on all Apple platforms but is read/write-capable only on iOS, iPadOS 17+, watchOS, and visionOS. Check `isHealthDataAvailable()` before touching the store:
+**Gate on device availability first.** HealthKit compiles on all Apple platforms but is read/write-capable only on iOS, iPadOS, watchOS, and visionOS. Check `isHealthDataAvailable()` before touching the store:
 
 ```swift
 guard HKHealthStore.isHealthDataAvailable() else {
@@ -108,7 +108,7 @@ Every sample carries a type, a time window, a value, optional metadata, and prov
 
 | Kind | Value shape | Canonical example |
 |---|---|---|
-| Quantity (`HKQuantitySample` — abstract since iOS 13) | Numeric + unit | 105 kcal active energy, 628 m walking distance |
+| Quantity (`HKQuantitySample` — abstract) | Numeric + unit | 105 kcal active energy, 628 m walking distance |
 | Quantity cumulative (`HKCumulativeQuantitySample`) | Sum (steps, distance, calories) | 8,342 steps between 09:00 and 17:00 |
 | Quantity discrete (`HKDiscreteQuantitySample`) | Avg / min / max / most-recent (heart rate, body mass) | 142 bpm at 10:15 during a workout |
 | Category | Value from predefined enum, no unit | `.asleepREM` sleep-analysis sample |
@@ -117,7 +117,7 @@ Every sample carries a type, a time window, a value, optional metadata, and prov
 | Series | Compact storage for high-frequency streams | Heartbeat series (timestamps only), quantity series (many quantities sharing metadata) |
 | Clinical | FHIR records | Lab results, prescriptions, immunizations — see `clinical-and-mobility.md` |
 
-**Why quantity samples split into cumulative vs discrete (iOS 13+).** `HKQuantitySample` is an abstract base class — concrete instances are always `HKCumulativeQuantitySample` or `HKDiscreteQuantitySample`. Existing code that handles instances as `HKQuantitySample` still compiles (the abstract base is preserved for source compatibility), but you cast to the concrete subclass to access the summary properties:
+**Why quantity samples split into cumulative vs discrete.** `HKQuantitySample` is an abstract base class — concrete instances are always `HKCumulativeQuantitySample` or `HKDiscreteQuantitySample`. Existing code that handles instances as `HKQuantitySample` still compiles (the abstract base is preserved for source compatibility), but you cast to the concrete subclass to access the summary properties:
 
 - **Cumulative** types expose `sum`. Steps, distance, calories.
 - **Discrete** types expose `average`, `minimum`, `maximum`, `mostRecentQuantity`. Heart rate, body mass, audio exposure.
@@ -182,13 +182,12 @@ HealthKit's own documentation uses the language "Full HealthKit stores" (can rea
 
 | Platform | HealthKit store |
 |---|---|
-| iOS 8+ | Full |
-| iPadOS 17+ | Full |
-| iPadOS 16 and earlier | Limited — compiles, cannot read or write |
-| watchOS 2+ | Full (old Apple Watch data is periodically purged) |
-| visionOS 1+ | Full |
-| macOS 13+ | Limited — compiles, cannot read or write |
-| Mac Catalyst 13+ | Limited — runs on a Mac, which has no Health store; `isHealthDataAvailable()` returns `false` (matches macOS, **not** iPadOS rules) |
+| iOS | Full |
+| iPadOS | Full |
+| watchOS | Full (old Apple Watch data is periodically purged) |
+| visionOS | Full |
+| macOS | Limited — compiles, cannot read or write |
+| Mac Catalyst | Limited — runs on a Mac, which has no Health store; `isHealthDataAvailable()` returns `false` (matches macOS, **not** iPadOS rules) |
 
 Always check `isHealthDataAvailable()` at runtime — it is the definitive signal for the current device.
 
@@ -198,7 +197,7 @@ Always check `isHealthDataAvailable()` at runtime — it is the definitive signa
 
 Two rules this implies:
 
-1. **Do not touch UI from completion handlers.** Use `@MainActor` to hop back. Modern Swift Concurrency variants (iOS 15.4+) handle this correctly if you `await` from a `@MainActor` context.
+1. **Do not touch UI from completion handlers.** Use `@MainActor` to hop back. Modern Swift Concurrency variants handle this correctly if you `await` from a `@MainActor` context.
 2. **Long-running queries must be stopped.** `HKStatisticsCollectionQuery` and `HKObserverQuery` with update handlers keep running until you call `healthStore.stop(query)` — or, for descriptor-based async variants, `break` out of the `AsyncSequence` loop.
 
 See `queries.md` for the async descriptor pattern and `sync-and-background.md` for observer and anchored query lifecycles.
@@ -210,7 +209,7 @@ See `queries.md` for the async descriptor pattern and `sync-and-background.md` f
 | Assuming "success" in `requestAuthorization` means "user said yes" | It only means the request was delivered. Check actual data access, not the completion status. See `authorization-and-privacy.md`. |
 | Requesting authorization for "all" data types up front | Request only what the feature needs. Over 100 data types exist; a giant sheet feels like a privacy violation. |
 | Creating a new `HKHealthStore` per view model | Reuse one store. Multiple instances work but waste resources and complicate lifecycle. |
-| Running on macOS and expecting data | Full store only on iOS, iPadOS 17+, watchOS, visionOS. Gate on `isHealthDataAvailable()` first. |
+| Running on macOS and expecting data | Full store only on iOS, iPadOS, watchOS, visionOS. Gate on `isHealthDataAvailable()` first. |
 | Casting a quantity sample to the wrong concrete subclass | Heart rate is *discrete* (`average`/`min`/`max`/`mostRecentQuantity`); steps/distance/calories are *cumulative* (`sum`). Casting heart rate to `HKCumulativeQuantitySample` with `as?` silently yields `nil` → a wrong `0` that looks like "no data"; with `as!` it crashes the first time real data exists. Match the subclass to the type's aggregation style, or read aggregates via a statistics query. |
 | Hand-summing quantity samples for a daily total | iPhone + Apple Watch both record system types like steps/distance/energy, so a raw `HKSampleQuery` returns overlapping samples and `.reduce(+)` double-counts the same activity (the store is shared — Core Concept 2). `HKStatisticsQuery` / `HKStatisticsQueryDescriptor` with `.cumulativeSum` applies the system's source-prioritization for these auto-recorded types so the same activity isn't counted twice; scope to one source with a predicate when you need it. See `queries.md`. |
 | Forgetting an `Info.plist` usage key | The crash happens at `requestAuthorization(toShare:read:)` — **not** later at save or read. Including a write type without `NSHealthUpdateUsageDescription` (or a read type without `NSHealthShareUsageDescription`) throws an `NSException` the moment you request authorization. Both keys are required if you do both operations. |

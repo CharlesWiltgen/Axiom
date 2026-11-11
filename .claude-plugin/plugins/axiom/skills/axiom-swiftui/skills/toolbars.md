@@ -9,8 +9,8 @@ Use when:
 - Selecting the right `ToolbarItemPlacement` for an action
 - Building a customizable toolbar (user can rearrange items)
 - Setting toolbar visibility, background, or color scheme
-- Adopting iOS 26+ `ToolbarSpacer` for visual breaks
-- Adding a navigation subtitle, or custom views in the navigation bar's title and subtitle areas (iOS 26+)
+- Adopting `ToolbarSpacer` for visual breaks
+- Adding a navigation subtitle, or custom views in the navigation bar's title and subtitle areas
 - Migrating from deprecated `.navigationBarLeading` / `.navigationBarTrailing`
 - Debugging missing or misplaced toolbar items
 - Requesting code review of toolbar implementation before shipping
@@ -19,7 +19,7 @@ Use when:
 - Use `skills/nav.md` for the surrounding NavigationStack/NavigationSplitView the toolbar attaches to
 - Use axiom-macos (skills/windows.md) for `windowToolbarStyle` and window-toolbar interactions
 - Use axiom-macos (skills/menus-and-commands.md) for menu bar commands and keyboard shortcuts
-- Use axiom-design (skills/liquid-glass.md) for iOS 26 toolbar Liquid Glass styling
+- Use axiom-design (skills/liquid-glass.md) for toolbar Liquid Glass styling
 
 ## Example Prompts
 
@@ -33,10 +33,10 @@ Use when:
 → Decision tree: ToolbarItemGroup for tightly-related actions sharing one placement; separate ToolbarItems when you want independent placements or per-item visibility logic.
 
 #### 4. "How do I make my toolbar customizable so users can rearrange items?"
-→ Pattern using `.toolbar(id: "...")` + `customizationBehavior` + `ToolbarSpacer(.flexible)` for iOS 26 / iPadOS 26 / macOS 26.
+→ Pattern using `.toolbar(id: "...")` + `customizationBehavior` + `ToolbarSpacer(.flexible)`.
 
 #### 5. "I'm getting a deprecation warning on .navigationBarLeading."
-→ Replace with `.topBarLeading` (iOS 14+, but renamed in later versions for cross-platform clarity). Same for `.navigationBarTrailing` → `.topBarTrailing`.
+→ Replace with `.topBarLeading` (renamed for cross-platform clarity). Same for `.navigationBarTrailing` → `.topBarTrailing`.
 
 ---
 
@@ -46,7 +46,7 @@ Use when:
 |---|---|---|
 | Toolbar items don't appear | `.toolbar` on a View not inside NavigationStack/SplitView | Move `.toolbar` to the navigation container's content, or wrap in `NavigationStack` |
 | Customization sheet has nothing to customize | Used `.toolbar { }` instead of `.toolbar(id:)` | Switch to `.toolbar(id:)` and give each `ToolbarItem` an `id:` |
-| "…requires that 'Spacer' conform to 'ToolbarContent'" compile error | `Spacer()` placed between separate `ToolbarItem`s | Use `ToolbarSpacer(.fixed)` or `ToolbarSpacer(.flexible)` (iOS 26+); before 26, put `Spacer()` inside a `ToolbarItemGroup` |
+| "…requires that 'Spacer' conform to 'ToolbarContent'" compile error | `Spacer()` placed between separate `ToolbarItem`s | Use `ToolbarSpacer(.fixed)` or `ToolbarSpacer(.flexible)`, or put `Spacer()` inside a `ToolbarItemGroup` |
 | Two `.primaryAction` items render side by side in the trailing group | iOS HIG: one primary action per surface | Demote one to `.secondaryAction` or `.topBarTrailing` |
 | Toolbar items flicker when state changes | Conditional `if` inside `.toolbar` rebuilds the whole toolbar | Use `.disabled()` / `.opacity()` modifiers on stable items instead |
 | Bottom bar doesn't appear on iOS | `.bottomBar` requires `.toolbar(.visible, for: .bottomBar)` or items present | Verify visibility AND content; bottom bar hides when empty |
@@ -85,7 +85,7 @@ digraph toolbars {
     purpose -> trailing [label="secondary action (iOS top-right)"];
     purpose -> bottom [label="3+ peer actions on iOS"];
     purpose -> custom;
-    custom -> customYes [label="yes (iOS 26+/macOS 26+)"];
+    custom -> customYes [label="yes"];
 }
 ```
 
@@ -204,7 +204,7 @@ Use `ToolbarItemGroup` when 2+ items share placement AND should be treated as a 
 
 ---
 
-## Pattern 5: Visual Breaks with ToolbarSpacer (iOS 26+ / macOS 26+)
+## Pattern 5: Visual Breaks with ToolbarSpacer
 
 `ToolbarSpacer` creates visual gaps between separate `ToolbarItem`s and integrates with the customization system. Two variants: `.fixed` (consistent gap) and `.flexible` (expands).
 
@@ -225,8 +225,6 @@ Use `ToolbarItemGroup` when 2+ items share placement AND should be treated as a 
 ```
 
 **Why not regular Spacer** A `Spacer()` between separate `ToolbarItem`s doesn't compile: `Spacer` is a `View`, not `ToolbarContent`, and toolbar layout isn't an HStack. `ToolbarSpacer` is the toolbar-aware equivalent and is also customizable (users can add/remove instances).
-
-**Pre-iOS 26 fallback** Group items into `ToolbarItemGroup` and use regular `Spacer()` inside the group.
 
 ---
 
@@ -258,7 +256,7 @@ Lets users rearrange, add, and remove toolbar items via a customization sheet. R
 - `.reorderable` — can be moved but not hidden
 
 **Where customization appears**
-- iPadOS 16+ / macOS 13+: Edit Toolbar menu — the customization UI is system-provided; there is no API to present it yourself
+- iPadOS and macOS: Edit Toolbar menu — the customization UI is system-provided; there is no API to present it yourself
 - What each item may do is set by `.customizationBehavior(_:)` and `.defaultCustomization(_:options:)`
 
 **Give every customizable item a `Label` (text + SF Symbol), not a text-only or icon-only `Button`** — the customization sheet and overflow menu render the label, and a bare title or lone glyph reads as broken there.
@@ -329,7 +327,7 @@ ContentView()
     .toolbarColorScheme(.dark, for: .navigationBar)
 ```
 
-**iOS 26 note** Liquid Glass changes how toolbar backgrounds render. See axiom-design (skills/liquid-glass.md) before customizing background materials in iOS 26+ apps.
+**Liquid Glass note** Liquid Glass changes how toolbar backgrounds render. See axiom-design (skills/liquid-glass.md) before customizing background materials.
 
 ---
 
@@ -365,9 +363,9 @@ NavigationStack {
 }
 ```
 
-- **Default placement** Let the system decide — `.searchable(text:)` is bottom-aligned above the home indicator from iOS 26, and sat in the navigation bar (hidden on scroll, pull down to reveal) through iOS 18. See `skills/search-ref.md` for the per-platform table.
+- **Default placement** Let the system decide — `.searchable(text:)` is bottom-aligned above the home indicator on iPhone. See `skills/search-ref.md` for the per-platform table.
 - **Force it into the bar** `.searchable(text: $query, placement: .toolbar)` when you specifically want it in the toolbar region.
-- **iOS 26 collapsing search** `.searchToolbarBehavior(.minimize)` gives the search *button* that expands into a field — the modern bar pattern.
+- **Collapsing search** `.searchToolbarBehavior(.minimize)` gives the search *button* that expands into a field — the modern bar pattern.
 - Like `.toolbar`, `.searchable` only works inside a navigation container (same prerequisite as Pattern 1's missing-`NavigationStack` trap).
 
 For multi-token search, scopes, suggestions, and programmatic control, see axiom-swiftui (skills/search-ref.md) — that file owns the full `.searchable` story. For tab-bar and `NavigationSplitView` search placement, see skills/nav-ref.md. This pattern only covers the toolbar-placement decision.
@@ -455,7 +453,7 @@ NavigationStack {
 | `toolbarMinimizationSafeAreaAdjustment` | `.automatic`, `.enabled`, `.disabled` | whether the content safe area tracks the minimized bar |
 | `toolbarMinimizationRestoration` | `.automatic`, `.atScrollEdge` | when the full bar returns |
 
-All three are `@available(anyAppleOS 27, *)`. The tab bar has its own earlier peer: `.tabBarMinimizeBehavior(.onScrollDown)` (iOS 26). Use `.never` for screens where the bar carries state the user must always see; use the safe-area adjustment when content should reclaim the freed space rather than leave a gap.
+All three are `@available(anyAppleOS 27, *)`. The tab bar has its own earlier peer: `.tabBarMinimizeBehavior(.onScrollDown)`. Use `.never` for screens where the bar carries state the user must always see; use the safe-area adjustment when content should reclaim the freed space rather than leave a gap.
 
 ---
 
@@ -492,7 +490,7 @@ var body: some View {
 
 ---
 
-## Pattern 14: Navigation Subtitles (iOS 26+)
+## Pattern 14: Navigation Subtitles
 
 A subtitle carries short status or context for the screen: an unread count, the active filter, when data last refreshed. `.navigationSubtitle(_:)` is the text path; four toolbar placements swap in your own view for the title or subtitle.
 
@@ -517,8 +515,6 @@ NavigationStack {
 | `.largeTitle` | large (out-of-line) | `navigationTitle` |
 | `.largeSubtitle` | large (out-of-line) | `navigationSubtitle` |
 
-`.title` dates from iOS 14 and resolves to `.principal` before iOS 26; the other three are iOS 26.
-
 Verified on iPhone, iOS 26.5 and 27.0:
 - **Collapse** — `navigationSubtitle` text follows the title into the inline bar. `.largeSubtitle` content disappears on collapse and the inline bar shows `navigationSubtitle` (or a `.subtitle` item). Put status that must survive scrolling in `navigationSubtitle`; use `.largeSubtitle` for controls that belong at the top of the content.
 - **Alignment** — `.largeSubtitle` content is centered by default, unlike the leading system subtitle under a large title. Add `.frame(maxWidth: .infinity, alignment: .leading)`.
@@ -527,14 +523,14 @@ Verified on iPhone, iOS 26.5 and 27.0:
 Rules:
 - Keep `.navigationTitle` set when a `.title` or `.largeTitle` item replaces it; the system uses it as the accessibility label when navigating back.
 - On iPadOS, sidebar and inspector titles default to inline in regular width, so `.largeSubtitle` content does not appear there. Use `.subtitle`, or request `.toolbarTitleDisplayMode(.large)`.
-- The four placements are iOS, iPadOS, and Mac Catalyst only. `navigationSubtitle` is iOS 26 on iPhone/iPad, Mac Catalyst 14, and macOS 11 (axiom-macos (skills/windows.md)); neither exists on tvOS, watchOS, or visionOS.
-- Subtitles need the new design: nothing renders before iOS 26 or in the compatibility mode `UIDesignRequiresCompatibility` requests. The key applies on iOS 26.x, and on iOS 27 only for apps still built with the 26 SDK (axiom-design (skills/liquid-glass.md)). A 27-SDK app that keeps the key uses `navigationSubtitle` only under `#available(iOS 27, *)` and the fallback on 26.x; a 26-SDK app with the key uses the fallback on every OS. The fallback is a `.principal` stack:
+- The four placements are iOS, iPadOS, and Mac Catalyst only. `navigationSubtitle` exists on iPhone, iPad, Mac Catalyst, and macOS (axiom-macos (skills/windows.md)); neither exists on tvOS, watchOS, or visionOS.
+- Subtitles need the new design: nothing renders in the compatibility mode `UIDesignRequiresCompatibility` requests. The key applies on iOS 26.x, and on iOS 27 only for apps still built with the 26 SDK (axiom-design (skills/liquid-glass.md)). An app without the key needs no fallback. A 27-SDK app that keeps the key uses `navigationSubtitle` only under `#available(iOS 27, *)` and the fallback on 26.x; a 26-SDK app with the key uses the fallback on every OS. The fallback is a `.principal` stack:
 
 ```swift
 extension View {
     @ViewBuilder
     func inboxTitle(unread: Int) -> some View {
-        if #available(iOS 26, *) {
+        if #available(iOS 27, *) {
             navigationTitle("Inbox")
                 .navigationSubtitle("\(unread) Unread")
         } else {
@@ -607,12 +603,12 @@ Use this table to pick the right placement. When in doubt, prefer semantic place
 | `.topBarPinnedTrailing` (iOS27/visionOS27) | top-trailing, pinned | top-trailing, pinned | n/a | The one critical trailing action that must resist overflow — see Pattern 11 |
 | `.bottomBar` | bottom bar | bottom bar | n/a | iOS-style action bars (3+ peer actions) |
 | `.principal` | center of nav bar | center | center | Segmented controls; for a custom title prefer `.title` |
-| `.title` | inline title area | inline title area | n/a | Custom inline title view; resolves to `.principal` before iOS 26 — Pattern 14 |
-| `.largeTitle` | large title area | large title area | n/a | Custom large-title view, shown only while the title is large (iOS 26) — Pattern 14 |
-| `.largeSubtitle` | under the large title | under the large title | n/a | A control or rich status under the large title; hidden once inline (iOS 26) — Pattern 14 |
-| `.subtitle` | inline subtitle | inline subtitle | n/a | Custom inline subtitle view (iOS 26) — Pattern 14 |
+| `.title` | inline title area | inline title area | n/a | Custom inline title view — Pattern 14 |
+| `.largeTitle` | large title area | large title area | n/a | Custom large-title view, shown only while the title is large — Pattern 14 |
+| `.largeSubtitle` | under the large title | under the large title | n/a | A control or rich status under the large title; hidden once inline — Pattern 14 |
+| `.subtitle` | inline subtitle | inline subtitle | n/a | Custom inline subtitle view — Pattern 14 |
 | `.status` | n/a | n/a | status area | macOS status info (sync indicators, etc.) |
-| `.keyboard` | above keyboard | above keyboard | n/a | Input accessory items (API is macOS 12+, but no software keyboard there) |
+| `.keyboard` | above keyboard | above keyboard | n/a | Input accessory items (the API exists on macOS, but there is no software keyboard there) |
 | `.bottomOrnament` | n/a | n/a | n/a (visionOS) | visionOS bottom ornament |
 
 **Deprecated** `.navigationBarLeading` → use `.topBarLeading`. `.navigationBarTrailing` → use `.topBarTrailing`. The renames give cross-platform clarity (no "navigation bar" on macOS).
@@ -687,7 +683,7 @@ struct DetailView: View {
 
 **Why** Toolbar content is `ToolbarContent`, not a `View` stack. `Spacer()` is only valid inside a `ToolbarItem` or `ToolbarItemGroup`, whose content is a view.
 
-**Fix iOS 26+** Use `ToolbarSpacer(.flexible)`. **Pre-iOS 26** Group both items in a `ToolbarItemGroup` (where Spacer works) or use placements to force separation.
+**Fix** Use `ToolbarSpacer(.flexible)`, or group both items in a `ToolbarItemGroup` (where Spacer works) or use placements to force separation.
 
 ### ❌ Forgetting `.toolbar(id:)` for customization
 
@@ -713,14 +709,14 @@ Before merging toolbar code:
 - [ ] Sheet confirm/cancel use `.confirmationAction` / `.cancellationAction` (not topBar placements)
 - [ ] At most one `.primaryAction` per surface
 - [ ] No conditional `if` inside `.toolbar` — use stable items with conditional label/action
-- [ ] If using `Spacer()` between toolbar items, it's inside a `ToolbarItemGroup` (or replaced with `ToolbarSpacer` on iOS 26+)
+- [ ] If using `Spacer()` between toolbar items, it's inside a `ToolbarItemGroup` (or replaced with `ToolbarSpacer`)
 - [ ] Customizable toolbars use `.toolbar(id:)` AND every `ToolbarItem` has an `id:`
-- [ ] Bottom bar items use `.bottomBar` placement (iOS, tvOS 18+, watchOS 10+ — not on macOS)
+- [ ] Bottom bar items use `.bottomBar` placement (iOS, tvOS, watchOS — not on macOS)
 - [ ] Editor-style three-column layouts use `.toolbarRole(.editor)`
-- [ ] iOS 26+ apps reviewed against axiom-design (skills/liquid-glass.md) for background-material changes
+- [ ] Toolbars reviewed against axiom-design (skills/liquid-glass.md) for background-material changes
 - [ ] macOS apps set `windowToolbarStyle` on the Scene (see axiom-macos (skills/windows.md))
 - [ ] OS27: `ToolbarOverflowMenu` / `.topBarPinnedTrailing` usage gated with `if #available(iOS 27, visionOS 27, *)` (both are iOS/visionOS-only)
-- [ ] Subtitles: scroll-surviving status in `navigationSubtitle`, `.largeSubtitle` content leading-aligned, and a fallback for pre-26 targets and for apps that keep `UIDesignRequiresCompatibility` (Pattern 14)
+- [ ] Subtitles: scroll-surviving status in `navigationSubtitle`, `.largeSubtitle` content leading-aligned, and a fallback for apps that keep `UIDesignRequiresCompatibility` (Pattern 14)
 
 ---
 
@@ -734,9 +730,8 @@ Before merging toolbar code:
 | Bottom bar empty | No items OR `.toolbar(.hidden, for: .bottomBar)` somewhere upstream |
 | Toolbar background ignores material | Set on a child View; use `.toolbarBackground(_:for:)` |
 | Items reorder unexpectedly on macOS | User customized — use `.customizationBehavior(.disabled)` to lock |
-| `ToolbarSpacer` not recognized | Targeting < iOS 26 / macOS 26 — use `ToolbarItemGroup` + Spacer fallback |
 | Item collapses into overflow too eagerly | Default/low visibility priority — raise with `.visibilityPriority(.high)` or `.topBarPinnedTrailing` (OS27, Pattern 11) |
-| `navigationSubtitle` doesn't show | App sets `UIDesignRequiresCompatibility` (iOS 26, or iOS 27 in a 26-SDK build); or a `.subtitle` item replaces it inline, or a `.largeSubtitle` item replaces it while the title is large (Pattern 14) |
+| `navigationSubtitle` doesn't show | App sets `UIDesignRequiresCompatibility` (iOS 26.x, or iOS 27 in a 26-SDK build); or a `.subtitle` item replaces it inline, or a `.largeSubtitle` item replaces it while the title is large (Pattern 14) |
 | `.largeSubtitle` content vanishes on scroll | By design — it shows only while the title is large; keep status in `navigationSubtitle` |
 | `.largeSubtitle` content is centered | Default — add `.frame(maxWidth: .infinity, alignment: .leading)` |
 

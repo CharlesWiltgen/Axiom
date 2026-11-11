@@ -13,7 +13,7 @@ Use this skill when you're:
 - Fitting a model that's too large for memory or download size
 - Choosing among quantization, palettization, and pruning
 - Deciding between post-training compression and training-time compression
-- Picking a bit width, and knowing which ones need an iOS 18 deployment target
+- Picking a bit width, and the conversion target it needs
 - Matching a compression method to the Neural Engine or a Mac GPU
 - Recovering accuracy that compression cost you
 
@@ -31,7 +31,7 @@ Questions you can ask your assistant that will draw from this skill:
 
 - **The core decision** – When post-training compression is enough and when training-time compression is worth the effort
 - **The three families** – Quantization, palettization, and pruning, and what each trades away
-- **Deployment target and hardware** – Which methods need iOS 18, and which suit the Neural Engine or a Mac GPU
+- **Conversion target and hardware** – Which methods need a newer `minimum_deployment_target`, and which suit the Neural Engine or a Mac GPU
 - **A bit-width ladder** – Stepping down from 16-bit through 8, 6, and 4 bits while measuring each step
 - **Re-measuring** – Checking accuracy after every compression step instead of assuming it held
 

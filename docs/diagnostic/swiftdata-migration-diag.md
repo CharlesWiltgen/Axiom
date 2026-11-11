@@ -55,7 +55,7 @@ Before changing code:
 ### Step 3: Apply Targeted Fix
 
 Your assistant applies the matching pattern:
-- **Pattern 1** – Relationship inverse fixes, including the iOS 17.0 many-to-many workaround
+- **Pattern 1** – Relationship inverse fixes
 - **Pattern 2** – Schema version mismatch
 - **Pattern 3** – Data loss from `willMigrate` and `didMigrate` misuse
 - **Pattern 4** – Real device testing of the upgrade path

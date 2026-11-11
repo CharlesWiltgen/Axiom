@@ -10,7 +10,7 @@ When Vision doesn't work, the problem is usually:
 2. **Confidence threshold** (ignoring low confidence data) - 30%
 3. **Threading** (blocking main thread causes frozen UI) - 15%
 4. **Coordinates** (mixing lower-left and top-left origins) - 10%
-5. **API availability** (using iOS 17+ APIs on older devices) - 5%
+5. **API availability** (calling an API newer than the deployment target without a gate) - 5%
 
 **Always check environment and confidence BEFORE debugging code.**
 

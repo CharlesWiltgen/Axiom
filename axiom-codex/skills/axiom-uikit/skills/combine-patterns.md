@@ -45,7 +45,7 @@ Combine remains embedded in massive production codebases — UIKit delegates, No
 | Debounce/throttle user input | Yes | Awkward | Combine has built-in debounce/throttle; AsyncStream requires manual implementation |
 | Merge multiple sources | Yes | TaskGroup | Combine's merge/combineLatest handle heterogeneous streams naturally |
 | Existing UIKit KVO/Notification | Yes | Bridge | publisher(for:) and NotificationCenter.default.publisher are idiomatic Combine |
-| New project iOS 17+ | No | Yes | @Observable + async/await is the modern pattern |
+| New project | No | Yes | @Observable + async/await is the modern pattern |
 | Existing codebase with Combine | Maintain | Migrate incrementally | Don't rewrite working pipelines — bridge at boundaries |
 
 ### Quick Decision
@@ -60,7 +60,7 @@ Does it need time-based operators (debounce, throttle, delay)?
 Are you combining multiple ongoing streams?
 ├─ Yes → Combine (combineLatest, merge, zip are purpose-built)
 │
-Is this new code on iOS 17+?
+Is this new code?
 ├─ Yes → async/await + @Observable (modern pattern)
 │
 Is it existing Combine code that works?
@@ -173,7 +173,7 @@ userPublisher
     .assign(to: \.displayName, on: self)
     .store(in: &cancellables)
 
-// ✅ FIX: use assign(to:) with @Published projected value (iOS 14+)
+// ✅ FIX: use assign(to:) with @Published projected value
 userPublisher
     .map { $0.name }
     .assign(to: &$displayName)
@@ -181,9 +181,6 @@ userPublisher
 ```
 
 Key difference: `assign(to: &$prop)` does NOT return an `AnyCancellable` — the subscription is managed internally and cancelled when the `@Published` property's owner deallocates. No retain cycle, no cancellable storage needed.
-
-If you must support iOS 13, use `sink` with `[weak self]` instead.
-
 ---
 
 ## Part 3: Essential Operators
@@ -361,7 +358,7 @@ class AppState: ObservableObject {
 }
 ```
 
-**Better fix for iOS 17+**: Migrate to `@Observable`, which handles nested observation automatically. See `axiom-concurrency` (swift-concurrency reference) for migration patterns.
+**Better fix**: Migrate to `@Observable`, which handles nested observation automatically. See `axiom-concurrency` (swift-concurrency reference) for migration patterns.
 
 ### Thread Safety Warning
 
@@ -621,7 +618,7 @@ Multiple subscribers to the same expensive publisher?
 
 **Pressure**: "The binding works in isolation, it must be a SwiftUI bug. Let me just force a refresh with objectWillChange.send()."
 
-**Expected with skill**: Recognize the nested ObservableObject trap (Part 4). SwiftUI does NOT observe nested ObservableObject changes — only the top-level object's `objectWillChange` triggers view updates. The fix is either forwarding `objectWillChange` from the nested object, or migrating to `@Observable` (iOS 17+) which handles nesting automatically.
+**Expected with skill**: Recognize the nested ObservableObject trap (Part 4). SwiftUI does NOT observe nested ObservableObject changes — only the top-level object's `objectWillChange` triggers view updates. The fix is either forwarding `objectWillChange` from the nested object, or migrating to `@Observable`, which handles nesting automatically.
 
 **Anti-pattern without skill**: Sprinkling `objectWillChange.send()` calls throughout the code, adding `@Published` to every nested property (which doesn't help), or restructuring the model to flatten everything into one object (losing separation of concerns).
 

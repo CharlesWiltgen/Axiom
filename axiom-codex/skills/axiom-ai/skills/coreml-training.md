@@ -22,7 +22,7 @@ Two surfaces, same engine:
 - **Create ML app** (macOS) — no-code GUI. Drag in training data, pick a template, train, export.
 - **CreateML framework** (`import CreateML`) — programmatic training.
 
-**Availability is per-type, not blanket-macOS.** `MLImageClassifier` and `MLSoundClassifier` train on iOS 15+/iPadOS/visionOS as well as macOS; others (e.g. `MLRecommender`) remain macOS-only. Don't assume "Create ML = Mac-only" — check the specific type.
+**Availability is per-type, not blanket-macOS.** `MLImageClassifier` and `MLSoundClassifier` train on iOS/iPadOS/visionOS as well as macOS; others (e.g. `MLRecommender`) remain macOS-only. Don't assume "Create ML = Mac-only" — check the specific type.
 
 ### Model types (CreateML framework)
 
@@ -78,7 +78,6 @@ nonisolated func personalize(modelAt compiledModelURL: URL, with userData: any M
 - `nonisolated` matters under `-default-isolation MainActor`: unannotated, the non-`Sendable` completion closure becomes main-actor-isolated and carries a runtime executor check (SIL) → traps if Core ML calls it off the main actor.
 - Initializers come in `completionHandler:` and `progressHandlers:` variants (with/without `configuration:`); `MLUpdateContext` carries the updated model.
 - Loss functions: **categorical cross-entropy, MSE**. Optimizers: **SGD, Adam**.
-- Available since iOS 13.
 
 ### ⚠️ The NN-spec-only limitation (read before building)
 

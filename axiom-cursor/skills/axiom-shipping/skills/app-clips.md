@@ -20,13 +20,12 @@ For the entitlement/restriction/size tables and the AASA format, see `skills/app
 
 ## App Clip size limits — the make-or-break constraint
 
-The **uncompressed** App Clip binary (after app thinning, per variant) must not exceed the limit for its minimum deployment target:
+The **uncompressed** App Clip binary (after app thinning, per variant) must not exceed:
 
-| Minimum deployment target | Size limit | Conditions |
+| Invocations supported | Size limit | Conditions |
 |---------------------------|-----------|------------|
-| iOS 15 and earlier | 10 MB | — |
-| iOS 16+ | 15 MB | — |
-| iOS 17+ | **100 MB** | **Digital invocations only** (website / Spotlight), reliable-internet contexts, and **no support for iOS < 17** |
+| Digital only (website / Spotlight) | **100 MB** | Reliable-internet contexts |
+| Any physical | **15 MB** | — |
 
 The 100 MB tier is exclusive to **digital** invocations. The moment you support a **physical** invocation — App Clip Code, QR code, or NFC tag — you're capped at **15 MB** again. (App Store Connect's "Maximum build file sizes" reference is the authoritative source.)
 
@@ -62,7 +61,7 @@ If these don't line up, App Store Connect won't recognize the pairing and TestFl
 App Clips launch from: **App Clip Codes**, **NFC tags**, **QR codes**, Safari **Smart App Banners**, **Maps**, **Messages**, **Spotlight**, and default `https://appclip.apple.com/...` links. The split that matters for your binary budget:
 
 - **Physical** (App Clip Code, NFC, QR) → 15 MB ceiling.
-- **Digital** (website link, Spotlight) → eligible for the 100 MB tier on iOS 17+.
+- **Digital** (website link, Spotlight) → eligible for the 100 MB tier.
 
 Design the invocation strategy *before* you architect the clip — it sets your size budget.
 
@@ -80,7 +79,7 @@ Add an **Associated Domains** entitlement with an `appclips:` prefix entry (`app
 The App Clip and full app are **separate sandboxes**. To carry state across an upgrade, write it somewhere both can read:
 
 - **App Group** shared container (files, shared `UserDefaults`)
-- **Keychain** with an access group (iOS 15.4+ allows the App Clip and app to share keychain items)
+- **Keychain** with an access group (the App Clip and app share keychain items)
 - **Sign in with Apple** (re-establish identity in the full app)
 - **CloudKit public database** (read-only from the clip)
 
@@ -96,7 +95,7 @@ An App Clip *can* show a Live Activity. It requires its own widget-extension tar
 
 ## Common Mistakes
 
-- Forgetting the 100 MB tier (iOS 17+) is digital-invocation-only — any NFC/QR/App Clip Code drops you to 15 MB.
+- Forgetting the 100 MB tier is digital-invocation-only — any NFC/QR/App Clip Code drops you to 15 MB.
 - Adding an NFC/QR/App Clip Code invocation while relying on the 100 MB budget.
 - Naming the clip's bundle ID anything other than `<ParentBundleID>.Clip`.
 - A misconfigured or redirecting AASA file — the App Clip link silently does nothing.

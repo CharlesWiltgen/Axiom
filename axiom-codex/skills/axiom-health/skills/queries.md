@@ -49,7 +49,7 @@ digraph query_decision {
 
 ## Prefer Swift Concurrency Descriptors
 
-The callback-based query classes (`HKSampleQuery`, `HKStatisticsQuery`, `HKStatisticsCollectionQuery`) still work, but since iOS 15.4 / watchOS 8.5 / macOS 13.0, the descriptor variants are the preferred API. They conform to `HKAsyncQuery` (and, for streaming variants, `HKAsyncSequenceQuery`).
+The callback-based query classes (`HKSampleQuery`, `HKStatisticsQuery`, `HKStatisticsCollectionQuery`) still work, but the descriptor variants are the preferred API. They conform to `HKAsyncQuery` (and, for streaming variants, `HKAsyncSequenceQuery`).
 
 | Classic (callback) | Descriptor (async) | Output |
 |---|---|---|
@@ -242,7 +242,7 @@ For bulk processing of all historical samples, use `HKAnchoredObjectQueryDescrip
 | Running an unbounded `HKSampleQueryDescriptor` without a limit | Can return thousands of samples and blow memory. Always set `limit:` or predicate by date. |
 | Treating an empty result as an error | Empty can mean denied reads (by design — see `authorization-and-privacy.md`) or genuinely no data. Render an honest empty state. |
 | Forgetting to call `stop` on a callback-based collection query with `statisticsUpdateHandler` set | Long-running callback queries leak until stopped. Prefer the async `results(for:)` streaming descriptor and cancel via `Task.cancel()`. |
-| Saving samples without `HKMetadataKeyWasUserEntered` when appropriate | Apple uses this metadata for Journal-app suggestions in iOS 17.2+ and for source distinction. Set it for manually-entered data. |
+| Saving samples without `HKMetadataKeyWasUserEntered` when appropriate | Apple uses this metadata for Journal-app suggestions and for source distinction. Set it for manually-entered data. |
 | Querying without a start/end predicate and hoping `limit:` saves you | `limit:` caps the returned array, but the system still scans the matching range. Always narrow with date predicates for efficiency. |
 
 ## Resources

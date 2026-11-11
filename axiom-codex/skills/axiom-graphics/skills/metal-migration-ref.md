@@ -269,9 +269,9 @@ struct VertexPacked {
 Apple's official tool for converting DXIL (compiled HLSL) to Metal libraries.
 
 **Requirements**:
-- macOS 13+ with Xcode 15+
+- macOS with Xcode 15+
 - OR Windows 10+ with VS 2019+
-- Target devices: Argument Buffers Tier 2 (macOS 14+, iOS 17+)
+- Target devices: Argument Buffers Tier 2
 
 **Workflow**:
 
@@ -716,7 +716,3 @@ For CoreML-level model conversion, quantization, and deployment (including the 2
 **Docs**: /metal/migrating-opengl-code-to-metal, /metal/shader-converter, /metalkit/mtkview, /metalfx, /metalperformanceprimitives
 
 **Skills**: axiom-graphics (skills/metal-migration.md), axiom-graphics (skills/metal-migration-diag.md), axiom-graphics (skills/display-performance.md)
-
----
-
-**Platforms**: iOS 12+, macOS 10.14+, tvOS 12+

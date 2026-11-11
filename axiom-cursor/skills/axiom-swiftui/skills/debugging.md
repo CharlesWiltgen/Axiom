@@ -11,7 +11,7 @@ SwiftUI debugging falls into three categories, each with a different diagnostic 
 
 **Core principle**: Start with observable symptoms, test systematically, eliminate causes one by one. Don't guess.
 
-**Requires**: Xcode 26+, iOS 18+
+**Requires**: Xcode 26+
 **Related skills**: `axiom-build (skills/xcode-debugging.md)` (cache corruption diagnosis), `axiom-concurrency` (observer patterns), `skills/swiftui-performance.md` (profiling with Instruments), `skills/layout.md` (adaptive layout patterns)
 
 ## Example Prompts
@@ -181,7 +181,7 @@ ToggleChild(value: .constant(isOn))  // Changes ignored
 
 ToggleChild(value: $isOn)
 
-// ✅ RIGHT (iOS 17+): Use @Bindable for @Observable objects
+// ✅ RIGHT: Use @Bindable for @Observable objects
 @Observable class Book {
     var title = "Sample"
     var isAvailable = true
@@ -196,7 +196,7 @@ struct EditView: View {
     }
 }
 
-// ✅ ALSO RIGHT (iOS 17+): @Bindable as local variable
+// ✅ ALSO RIGHT: @Bindable as local variable
 struct ListView: View {
     @State private var books = [Book(), Book()]
 
@@ -278,7 +278,7 @@ struct ContentView: View {
     }
 }
 
-// ✅ RIGHT (iOS 17+): Use @Observable with @State
+// ✅ RIGHT: Use @Observable with @State
 @Observable class Model {
     var count = 0  // No @Published needed
 }
@@ -294,7 +294,7 @@ struct ContentView: View {
     }
 }
 
-// ✅ RIGHT (iOS 17+): Injected @Observable objects
+// ✅ RIGHT: Injected @Observable objects
 struct ContentView: View {
     var model: Model  // Just a plain property
 
@@ -303,7 +303,7 @@ struct ContentView: View {
     }
 }
 
-// ✅ RIGHT (iOS 17+): @Observable with environment
+// ✅ RIGHT: @Observable with environment
 @Observable class AppModel {
     var count = 0
 }
@@ -331,7 +331,7 @@ struct ContentView: View {
 
 **Fix it**: Use the `@Observable` macro on your class, then `@State` to store it. Views automatically track dependencies on properties they read.
 
-**Why @Observable is better** (iOS 17+):
+**Why @Observable is better**:
 - Automatic dependency tracking (only reads trigger updates)
 - No `@Published` wrapper needed
 - Works with `@State` instead of `@StateObject`

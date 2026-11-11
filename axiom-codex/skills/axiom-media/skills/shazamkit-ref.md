@@ -9,11 +9,9 @@ A signature is a one-way time-frequency fingerprint, much smaller than the audio
 
 For decision trees, setup checklist, and best practices, see the **shazamkit** discipline skill.
 
-**Platform**: iOS 15+, iPadOS 15+, macOS 12+, tvOS 15+, watchOS 8+, visionOS 1+
-
 ---
 
-# Part 1: SHManagedSession (iOS 17+)
+# Part 1: SHManagedSession
 
 A managed session that handles recording and matching captured sound automatically. This is the modern, recommended path for microphone-based recognition.
 
@@ -44,9 +42,9 @@ func cancel()                       // Stop recording + cancel current match
 var state: SHManagedSession.State   // Current session state
 ```
 
-`SHManagedSession` conforms to `Observable` (iOS 17+). SwiftUI views refresh automatically on state changes.
+`SHManagedSession` conforms to `Observable`. SwiftUI views refresh automatically on state changes.
 
-Conforms to `Sendable` as of iOS 17.
+Conforms to `Sendable`.
 
 ---
 
@@ -64,7 +62,7 @@ Conforms to `Sendable` as of iOS 17.
 
 ---
 
-# Part 3: SHSession (iOS 15+)
+# Part 3: SHSession
 
 Lower-level session for matching audio buffers or signatures against catalogs.
 
@@ -90,7 +88,7 @@ When using `matchStreamingBuffer`, include the `time` parameter when available �
 var delegate: (any SHSessionDelegate)?
 ```
 
-## AsyncSequence (iOS 16+)
+## AsyncSequence
 
 ```swift
 var results: SHSession.Results     // AsyncSequence of SHSession.Result
@@ -98,16 +96,15 @@ var results: SHSession.Results     // AsyncSequence of SHSession.Result
 
 ## Audio Format Support
 
-- iOS 15-16: Specific PCM formats and sample rates required
-- iOS 17+: Most PCM format settings accepted; automatic conversion
+- Most PCM format settings accepted; automatic conversion
 
-## Multiple Matches (iOS 17+)
+## Multiple Matches
 
 When a query matches multiple reference signatures in a custom catalog, all matches are returned sorted by quality. Use metadata annotation to distinguish between them.
 
 ---
 
-# Part 4: SHSession.Result (iOS 16+)
+# Part 4: SHSession.Result
 
 ```swift
 @frozen enum Result: Sendable
@@ -121,7 +118,7 @@ When a query matches multiple reference signatures in a custom catalog, all matc
 
 ---
 
-# Part 5: SHSessionDelegate (iOS 15+)
+# Part 5: SHSessionDelegate
 
 ```swift
 protocol SHSessionDelegate: NSObjectProtocol
@@ -136,7 +133,7 @@ optional func session(_ session: SHSession, didNotFindMatchFor signature: SHSign
 
 ---
 
-# Part 6: SHMatch (iOS 15+)
+# Part 6: SHMatch
 
 Contains the results of a successful match.
 
@@ -149,7 +146,7 @@ var querySignature: SHSignature         // The query that produced this match
 
 ---
 
-# Part 7: SHMediaItem (iOS 15+)
+# Part 7: SHMediaItem
 
 Metadata associated with a reference signature.
 
@@ -175,9 +172,9 @@ init(properties: [SHMediaItemProperty : Any])
 | `.appleMusicURL` | URL | Apple Music URL |
 | `.webURL` | URL | Web URL for sharing |
 | `.shazamID` | String | Shazam catalog identifier |
-| `.creationDate` | Date | When item was created — iOS 17+ |
+| `.creationDate` | Date | When item was created |
 
-## Timed Content Properties (iOS 16+)
+## Timed Content Properties
 
 | Property | Type | Description |
 |----------|------|-------------|
@@ -219,11 +216,11 @@ subscript(key: SHMediaItemProperty) -> Any { get }
 
 ## Protocols
 
-NSSecureCoding, NSCopying, NSObjectProtocol, Identifiable (iOS 17+), Sendable
+NSSecureCoding, NSCopying, NSObjectProtocol, Identifiable, Sendable
 
 ---
 
-# Part 8: SHMatchedMediaItem (iOS 15+)
+# Part 8: SHMatchedMediaItem
 
 Subclass of `SHMediaItem` with match-specific information. Only created by the framework from successful matches.
 
@@ -234,13 +231,13 @@ Subclass of `SHMediaItem` with match-specific information. Only created by the f
 | `.matchOffset` | TimeInterval | Where in the reference the match occurred |
 | `.predictedCurrentMatchOffset` | TimeInterval | Auto-updating position in reference (seconds) |
 | `.frequencySkew` | Float | Frequency difference between matched and reference |
-| `.confidence` | Float | Match confidence (0.0 to 1.0, where 1.0 is highest) — iOS 18.4+ |
+| `.confidence` | Float | Match confidence (0.0 to 1.0, where 1.0 is highest) |
 
 `predictedCurrentMatchOffset` updates continuously during streaming matches — use it to sync UI to audio position.
 
 ---
 
-# Part 9: SHMediaItemProperty (iOS 15+)
+# Part 9: SHMediaItemProperty
 
 ```swift
 struct SHMediaItemProperty: RawRepresentable, Hashable, Sendable
@@ -250,11 +247,11 @@ Predefined property keys for `SHMediaItem`. Extend with custom keys using `init(
 
 ### All Predefined Keys
 
-`.title`, `.subtitle`, `.artist`, `.artworkURL`, `.videoURL`, `.genres`, `.explicitContent`, `.ISRC`, `.appleMusicID`, `.appleMusicURL`, `.webURL`, `.shazamID`, `.creationDate`, `.matchOffset`, `.frequencySkew`, `.confidence` (iOS 18.4+), `.timeRanges`, `.frequencySkewRanges`
+`.title`, `.subtitle`, `.artist`, `.artworkURL`, `.videoURL`, `.genres`, `.explicitContent`, `.ISRC`, `.appleMusicID`, `.appleMusicURL`, `.webURL`, `.shazamID`, `.creationDate`, `.matchOffset`, `.frequencySkew`, `.confidence`, `.timeRanges`, `.frequencySkewRanges`
 
 ---
 
-# Part 10: SHSignature (iOS 15+)
+# Part 10: SHSignature
 
 Contains opaque audio fingerprint data.
 
@@ -279,15 +276,13 @@ func slices(from start: TimeInterval, duration: TimeInterval, stride: TimeInterv
 
 Returns a sequence of signature segments of the specified duration, stepping by stride from the start offset.
 
-iOS 18+ (macOS 15+, tvOS 18+, watchOS 11+, visionOS 2+).
-
 ## Protocols
 
 NSSecureCoding, NSCopying, NSObjectProtocol, Sendable
 
 ---
 
-# Part 11: SHSignatureGenerator (iOS 15+)
+# Part 11: SHSignatureGenerator
 
 Converts audio into signatures.
 
@@ -298,7 +293,7 @@ func append(_ buffer: AVAudioPCMBuffer, at time: AVAudioTime?) throws
 func signature() -> SHSignature
 ```
 
-## From Asset (iOS 16+)
+## From Asset
 
 ```swift
 static func signature(from asset: AVAsset) async throws -> SHSignature
@@ -308,7 +303,7 @@ Accepts any `AVAsset` with an audio track. Multiple tracks are mixed automatical
 
 ---
 
-# Part 12: SHCatalog (iOS 15+)
+# Part 12: SHCatalog
 
 Abstract base class for catalogs.
 
@@ -321,7 +316,7 @@ var maximumQuerySignatureDuration: TimeInterval  // Maximum useful query length
 
 ---
 
-# Part 13: SHCustomCatalog (iOS 15+)
+# Part 13: SHCustomCatalog
 
 Mutable catalog for custom audio matching.
 
@@ -334,8 +329,8 @@ func addReferenceSignature(_ signature: SHSignature, representing mediaItems: [S
 ## Persistence
 
 ```swift
-var dataRepresentation: Data { get }             // iOS 18+ — serialize to disk or network
-init(dataRepresentation: Data) throws            // iOS 18+ — read a serialized catalog
+var dataRepresentation: Data { get }             // serialize to disk or network
+init(dataRepresentation: Data) throws            // read a serialized catalog
 func write(to url: URL) throws                   // Deprecated in iOS 18 — use dataRepresentation
 func add(from url: URL) throws                   // Load/merge from file
 ```
@@ -344,7 +339,7 @@ File extension: `.shazamcatalog`
 
 ---
 
-# Part 14: SHLibrary (iOS 17+)
+# Part 14: SHLibrary
 
 User's synced Shazam library. Each app can only read and delete items it has added.
 
@@ -378,7 +373,7 @@ Items sync across devices via iCloud. Attributed to the app that added them. Vis
 
 ---
 
-# Part 15: SHMediaLibrary (iOS 15+, Legacy)
+# Part 15: SHMediaLibrary (Deprecated since iOS 18 — use SHLibrary)
 
 Legacy write-only access to the user's Shazam library.
 
@@ -448,7 +443,7 @@ struct SHError: Error
 
 ---
 
-# Part 17: Shazam CLI (macOS 13+)
+# Part 17: Shazam CLI
 
 Command-line tool for building custom catalogs at scale.
 
@@ -518,7 +513,7 @@ SHManagedSession  → AsyncSequence, Observable, handles recording
 
 | Task | API |
 |------|-----|
-| Identify song (iOS 17+) | `SHManagedSession().result()` |
+| Identify song | `SHManagedSession().result()` |
 | Continuous recognition | `for await result in session.results` |
 | Match custom audio | `SHManagedSession(catalog: custom)` |
 | Match signature file | `SHSession().match(signature)` |

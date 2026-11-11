@@ -16,7 +16,7 @@ Low-level synchronization primitives for when actors are too slow or heavyweight
 
 ## API Reference
 
-### Mutex (iOS 18+ / Swift 6)
+### Mutex (Swift 6)
 
 ```swift
 import Synchronization
@@ -40,7 +40,7 @@ if let value = mutex.withLockIfAvailable({ $0 }) {
 - `Sendable` — safe to share across concurrency boundaries
 - Closure-based access only (no lock/unlock methods)
 
-### OSAllocatedUnfairLock (iOS 16+)
+### OSAllocatedUnfairLock
 
 ```swift
 import os
@@ -72,7 +72,7 @@ gate.unlock()
 - Non-recursive (can't re-lock from same thread)
 - `Sendable`
 
-### Atomic Types (iOS 18+)
+### Atomic Types
 
 ```swift
 import Synchronization

@@ -4,10 +4,10 @@
 
 Use when:
 - Building watch complications — `accessoryCircular`, `accessoryRectangular`, `accessoryInline`, `accessoryCorner`, or `AccessoryWidgetGroup`
-- Deciding between a timeline widget and the new watchOS 26 **relevant widget** for Smart Stack placement
-- Adopting RelevanceKit's `RelevantContext` (the watchOS 26 `.date(interval:kind:)` / `.location(category:)` additions) together with WidgetKit's existing `WidgetRelevance` / `WidgetRelevanceAttribute`
+- Deciding between a timeline widget and a **relevant widget** for Smart Stack placement
+- Adopting RelevanceKit's `RelevantContext` together with WidgetKit's existing `WidgetRelevance` / `WidgetRelevanceAttribute`
 - Making a widget or control **configurable** from the watch face or Smart Stack
-- Adding APNs push updates to watch widgets (new in watchOS 26)
+- Adding APNs push updates to watch widgets
 - Deduplicating cards when both a timeline and a relevant widget render the same event
 - Planning a ClockKit → WidgetKit complication migration
 
@@ -22,7 +22,7 @@ Use when:
 
 ## Core Principle
 
-**Complications, widgets, Live Activities, and controls all share the Smart Stack on watchOS 26.** Pick the right surface by primary purpose, not by habit. Then use RelevanceKit so the system shows your content when it matters.
+**Complications, widgets, Live Activities, and controls all share the Smart Stack.** Pick the right surface by primary purpose, not by habit. Then use RelevanceKit so the system shows your content when it matters.
 
 > "The Smart Stack now supports Controls, Widgets, and Live Activities. With so many ways to show content in the Smart Stack, it can be hard to decide which one to choose. It's helpful to consider the primary purpose." — Apple, What's new in watchOS 26
 
@@ -57,17 +57,17 @@ The Smart Stack surfaces widgets contextually — rotate the Digital Crown above
 Two signal paths:
 
 1. **Timeline widget + `RelevanceConfiguration`** — you compute timeline entries as usual, and supply an associated `RelevanceConfiguration` that hints when each entry matters.
-2. **Relevant widget** (watchOS 26) — a new configuration type that generates entries on demand when a `RelevantContext` matches. Multiple views can appear simultaneously.
+2. **Relevant widget** — a configuration type that generates entries on demand when a `RelevantContext` matches. Multiple views can appear simultaneously.
 
 The relevant widget is the better tool when multiple instances of the same widget might be useful at the same time (three overlapping calendar events, two upcoming flights, four scheduled reminders). The timeline widget is still right for steady content (hourly weather, step count).
 
-## RelevanceKit (watchOS 26)
+## RelevanceKit
 
-RelevanceKit tells the system when a widget matters. Contexts cover date, sleep schedule, fitness state, location — and on watchOS 26, **points of interest** by MapKit category.
+RelevanceKit tells the system when a widget matters. Contexts cover date, sleep schedule, fitness state, location — and **points of interest** by MapKit category.
 
 **watchOS only in effect.** It covers watch widgets and iPhone widgets that appear in the watch Smart Stack. The API also compiles on iOS/iPadOS, but it has no effect on their Smart Stacks. `import AppIntents` re-exports RelevanceKit, so no separate `import RelevanceKit` is needed.
 
-**Two frameworks, don't conflate them.** Only `RelevantContext` lives in RelevanceKit, and only its `.date(interval:kind:)` / `.location(category:)` overloads are new in watchOS 26.0. The wrapper types `WidgetRelevance<Configuration>` and `WidgetRelevanceAttribute<Configuration>` are **WidgetKit** types that have shipped since iOS 18 / macOS 15 / **watchOS 11** (visionOS 26; tvOS unavailable) — they are not new in watchOS 26 and are not part of RelevanceKit. You build the WidgetKit `WidgetRelevance` wrapper around the watchOS-26 `RelevantContext` cases.
+**Two frameworks, don't conflate them.** Only `RelevantContext` lives in RelevanceKit. The wrapper types `WidgetRelevance<Configuration>` and `WidgetRelevanceAttribute<Configuration>` are **WidgetKit** types (tvOS unavailable), not part of RelevanceKit. You build the WidgetKit `WidgetRelevance` wrapper around the RelevanceKit `RelevantContext` cases.
 
 ### `RelevantContext` types
 
@@ -88,7 +88,7 @@ func relevance() async -> WidgetRelevance<Void> {
 
 `RelevantContext.location(category:)` returns `nil` if the category isn't supported — guard, don't force-unwrap. It needs `import MapKit`; the `category:` overload comes from a RelevanceKit–MapKit overlay.
 
-## Relevant Widgets — the watchOS 26 Pattern
+## Relevant Widgets
 
 Think of a relevant widget as a multi-card version of a timeline widget. Three roles:
 
@@ -172,20 +172,15 @@ struct BeachEventWidget: Widget {
 
 `associatedKind(_:)` hands the system the timeline widget's kind string; when the relevant widget has cards to show, the timeline card steps aside.
 
-## Configurable Widgets (watchOS 26)
+## Configurable Widgets
 
-Starting in watchOS 26, users can customize widgets and controls on the watch face and Smart Stack the same way they do on iOS. Declare your widget as configurable by returning an empty recommendations array:
+Users can customize widgets and controls on the watch face and Smart Stack the same way they do on iOS. Declare your widget as configurable by returning an empty recommendations array:
 
 ```swift
 struct BeachWidgetProvider: AppIntentTimelineProvider {
     func recommendations() -> [AppIntentRecommendation<BeachConfigurationIntent>] {
-        if #available(watchOS 26, *) {
-            // Empty array signals the widget is user-configurable
-            return []
-        } else {
-            // Pre-watchOS 26: return actual preconfigured options
-            return recommendedBeaches
-        }
+        // Empty array signals the widget is user-configurable
+        return []
     }
 }
 ```
@@ -233,7 +228,7 @@ Requirements:
 
 The system uses that data to predict when to suggest launching the app.
 
-## Widget Push Updates via APNs (watchOS 26)
+## Widget Push Updates via APNs
 
 > "Beginning in watchOS 26, you can send push updates to widgets using APNs. Widget push updates are supported for all widgets on all Apple platforms that support WidgetKit." — Apple, What's new in watchOS 26
 
@@ -282,9 +277,9 @@ Three preview levels, each for a different development stage:
 
 ## ClockKit Migration — Summary Only
 
-ClockKit complications still work on watchOS 8 and earlier. From watchOS 9 onward, the target is WidgetKit. The single migration rule to know in this skill: the moment any WidgetKit complication is offered, ClockKit callbacks stop firing. Plan to migrate every complication in the same release — partial migration silently disables ClockKit.
+ClockKit complications are deprecated; the target is WidgetKit. The single migration rule to know in this skill: the moment any WidgetKit complication is offered, ClockKit callbacks stop firing. Plan to migrate every complication in the same release — partial migration silently disables ClockKit.
 
-Full migration workflow, including parallel-support patterns for older watchOS versions, is in `modernization.md`.
+Full migration workflow is in `modernization.md`.
 
 ## Common Mistakes
 
@@ -293,8 +288,8 @@ Full migration workflow, including parallel-support patterns for older watchOS v
 | Force-unwrapping `RelevantContext.location(category:)` | Crash when the category is unsupported on the device | `guard let context = RelevantContext.location(category: ...)` and return an empty `WidgetRelevance` |
 | Offering a WidgetKit complication while still relying on ClockKit callbacks | ClockKit complication silently stops updating on devices that install the update | Migrate all complications in a single release; `modernization.md` has the full checklist |
 | Missing `associatedKind(_:)` on a relevant widget that overlaps a timeline widget | Two cards appear for the same event in the Smart Stack | Call `.associatedKind(timelineWidgetKind)` on the `RelevanceConfiguration` |
-| Returning non-empty recommendations while intending the widget to be configurable on watchOS 26 | Users see preconfigured options instead of the configuration UI | Wrap in `if #available(watchOS 26, *)` and return `[]` for the configurable path |
-| Relying on `transferCurrentComplicationUserInfo` as the primary refresh path at high frequency | Silent throttling past 50/day; updates stop | Move high-frequency updates to APNs widget push (watchOS 26+); reserve the Watch Connectivity budget for user-visible-change moments |
+| Returning non-empty recommendations while intending the widget to be configurable | Users see preconfigured options instead of the configuration UI | Return `[]` from `recommendations()` for the configurable path |
+| Relying on `transferCurrentComplicationUserInfo` as the primary refresh path at high frequency | Silent throttling past 50/day; updates stop | Move high-frequency updates to APNs widget push; reserve the Watch Connectivity budget for user-visible-change moments |
 | Using `accessoryCorner` on non-Infograph faces | No card appears; budget wasted | `accessoryCorner` is Infograph-only; offer the other three accessory families too |
 | Shipping a relevant widget without `context.isPreview` handling | Preview sheet shows placeholder or real user data instead of the preview | Return a dedicated `.previewEntry` branch inside `entry(configuration:context:)` |
 | Returning stale or empty `relevance()` attributes | Widget never appears in the Smart Stack even when relevant | Populate `WidgetRelevanceAttribute` for every event that should surface, not just the next one |

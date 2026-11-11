@@ -6,8 +6,8 @@ API surface for native Apple Pay across iOS, iPadOS, macOS, Catalyst, visionOS, 
 
 | Class | Role | Available on |
 |-------|------|--------------|
-| `PKPaymentAuthorizationController` | Headless controller; preferred entry point. Used with a delegate. | iOS 8+, iPadOS 8+, macOS 11+, Catalyst 13.1+, visionOS 1+, watchOS 3+ |
-| `PKPaymentAuthorizationViewController` | UIKit/AppKit view controller form. | iOS 8+, iPadOS 8+, macOS 11+, Catalyst 13.1+, visionOS 1+ |
+| `PKPaymentAuthorizationController` | Headless controller; preferred entry point. Used with a delegate. | iOS, iPadOS, macOS, Catalyst, visionOS, watchOS |
+| `PKPaymentAuthorizationViewController` | UIKit/AppKit view controller form. | iOS, iPadOS, macOS, Catalyst, visionOS (not watchOS) |
 | `PKPaymentRequest` | The request object describing the purchase. | All Apple Pay platforms |
 | `PKPayment` | Payload returned in `didAuthorizePayment`. Contains `token`, `billingContact`, `shippingContact`, `shippingMethod`. | All |
 | `PKPaymentToken` | The encrypted blob wrapper; contains `paymentMethod`, `transactionIdentifier`, `paymentData`. | All |
@@ -167,7 +167,7 @@ Implement `paymentAuthorizationController(_:didChangeCouponCode:handler:)` to va
 
 Errors flow back via the `update.errors` array on each change callback's update object, or via `PKPaymentAuthorizationResult(status: .failure, errors: [...])` on the final auth.
 
-## SwiftUI Buttons (WWDC22, iOS 16+)
+## SwiftUI Buttons (WWDC22)
 
 | View | Purpose |
 |------|---------|
@@ -175,7 +175,7 @@ Errors flow back via the `update.errors` array on each change callback's update 
 | `AddPassToWalletButton(action:)` | Adds a `.pkpass` to Wallet (`_PassKit_SwiftUI`; see `wallet-passes.md`) |
 | `VerifyIdentityWithWalletButton(_:action:)` | Identity verification via Wallet (`_PassKit_SwiftUI`; axiom-integration territory) |
 
-`AddOrderToWalletButton` is **not** a PassKit button — it lives in **FinanceKitUI** (iOS 17+, iOS-only) and takes no `action:` closure. Its only initializer is `AddOrderToWalletButton(signedArchive: Data, onCompletion: @escaping (Result<FinanceStore.SaveOrderResult, Error>) -> Void)`. Style via `.addOrderToWalletButtonStyle(_:)` with `AddOrderToWalletButtonStyle` (`.black` / `.blackOutline`). See `wallet-orders.md`.
+`AddOrderToWalletButton` is **not** a PassKit button — it lives in **FinanceKitUI** (iOS-only) and takes no `action:` closure. Its only initializer is `AddOrderToWalletButton(signedArchive: Data, onCompletion: @escaping (Result<FinanceStore.SaveOrderResult, Error>) -> Void)`. Style via `.addOrderToWalletButtonStyle(_:)` with `AddOrderToWalletButtonStyle` (`.black` / `.blackOutline`). See `wallet-orders.md`.
 
 Modifiers:
 
@@ -280,7 +280,7 @@ Steps 11–13 happen out-of-band over the merchant-controlled network path. Step
 
 | Type | Purpose |
 |------|---------|
-| `PKPayLaterValidateAmount(_:currencyCode:completion:)` | Free C function in `PKPayLaterValidator.h` (iOS 17+, iOS-only) — `completion` receives a `BOOL eligible` telling you whether the amount qualifies for merchandising |
+| `PKPayLaterValidateAmount(_:currencyCode:completion:)` | Free C function in `PKPayLaterValidator.h` (iOS-only) — `completion` receives a `BOOL eligible` telling you whether the amount qualifies for merchandising |
 | `PKPayLaterView` (UIKit) / `PayLaterView` (SwiftUI, `_PassKit_SwiftUI`) | Pre-checkout merchandising surface |
 | `PKPaymentRequest.applePayLaterAvailability` | `.available` / `.unavailable` |
 

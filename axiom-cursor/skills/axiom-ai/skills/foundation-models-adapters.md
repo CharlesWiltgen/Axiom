@@ -436,4 +436,4 @@ Without per-locale eval, none of these are measurable until App Store reviews su
 
 ---
 
-**Platforms**: iOS / iPadOS / macOS / visionOS **26.0–26.x only** (runtime deprecated 26.4, obsoleted 27.0; never watchOS/tvOS); macOS 14+ Apple Silicon ≥32 GB or Linux GPU (training)
+**Platforms**: iOS / iPadOS / macOS / visionOS **26.0–26.x only** (runtime deprecated 26.4, obsoleted 27.0; never watchOS/tvOS); Apple Silicon Mac ≥32 GB or Linux GPU (training)

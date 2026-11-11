@@ -7,13 +7,6 @@ Comprehensive guide to SwiftUI's animation system, from foundational concepts to
 
 **Core principle** Animation in SwiftUI is mathematical interpolation over time, powered by the VectorArithmetic protocol. Understanding this foundation unlocks the full power of SwiftUI's declarative animation system.
 
-## System Requirements
-
-- iOS 13+: Animatable protocol, timing/spring animations
-- iOS 17+: Default spring animations, scoped animations, PhaseAnimator, KeyframeAnimator
-- iOS 18+: Zoom transitions, UIKit/AppKit animation bridging
-- Xcode 26 SDK+: @Animatable macro (generates `AnimatablePair` data below iOS 26, `AnimatableValues` on iOS 26+)
-
 ---
 
 ## Part 1: Understanding Animation
@@ -64,7 +57,7 @@ Text("\(Int(count))")
 Text("\(Int(count))")
     .contentTransition(.numericText(value: count))
     .animation(.spring, value: count)
-    // ✅ iOS 17+: the digits roll to the new value, in the direction of the change
+    // ✅ The digits roll to the new value, in the direction of the change
 ```
 
 Neither form re-renders the body per frame, so neither displays the intermediate integers. For a number that counts through every value, conform the view to `Animatable` (Part 2).
@@ -206,9 +199,7 @@ The macro automatically:
 - Generates `Animatable` conformance
 - Inspects all stored properties
 - Creates `animatableData` from VectorArithmetic-conforming properties
-- Combines multi-dimensional data — `AnimatableValues` on iOS 26+, `AnimatablePair` before that
-
-**Availability** The macro is declared for iOS 13 and later, so your deployment target doesn't gate it; only the generated code differs.
+- Combines multi-dimensional data into `AnimatableValues`
 
 ### Before/After Comparison
 
@@ -428,16 +419,8 @@ Repeats the animation multiple times or infinitely.
 
 Multiplies the animation speed.
 
-### Default Animation Changes (iOS 17+)
+### Default Animation Is a Spring
 
-#### Before iOS 17
-```swift
-withAnimation {
-    // Used timing curve by default
-}
-```
-
-#### iOS 17+
 ```swift
 withAnimation {
     // Uses Animation.default — a spring
@@ -446,7 +429,7 @@ withAnimation {
 
 `withAnimation`'s default argument is `Animation.default`, which is a spring but not one of the named presets: it compares unequal to `.smooth`, `.snappy`, and `.bouncy`.
 
-**Why the change**: Spring animations feel more natural and preserve velocity when interrupted.
+**Why a spring**: Spring animations feel more natural and preserve velocity when interrupted.
 
 **Recommendation**: Embrace springs. They make your UI feel more responsive and polished.
 
@@ -516,7 +499,7 @@ Circle()
 
 Different animations for different properties.
 
-### Scoped Animations (iOS 17+)
+### Scoped Animations
 
 Narrowly scope animations to specific animatable attributes.
 
@@ -647,7 +630,7 @@ func shouldMerge(...) -> Bool {
 
 ---
 
-## Part 7: Multi-Step Animations (iOS 17+)
+## Part 7: Multi-Step Animations
 
 ### PhaseAnimator
 
@@ -759,7 +742,7 @@ if isExpanded {
 
 ### contentTransition
 
-Animates changes to text and symbol content within a view (iOS 16+).
+Animates changes to text and symbol content within a view.
 
 ```swift
 Text(value, format: .number)
@@ -771,11 +754,11 @@ Image(systemName: isFavorite ? "heart.fill" : "heart")
 
 ---
 
-## Part 8: Zoom Transitions (iOS 18+)
+## Part 8: Zoom Transitions
 
 ### Overview
 
-iOS 18 introduces the zoom transition, where a tapped cell morphs into the incoming view. This transition is continuously interactive—users can grab and drag the view during or after the transition begins.
+The zoom transition is where a tapped cell morphs into the incoming view. This transition is continuously interactive—users can grab and drag the view during or after the transition begins.
 
 **Key benefit** In parts of your app where you transition from a large cell, zoom transitions increase visual continuity by keeping the same UI elements on screen across the transition.
 
@@ -859,11 +842,11 @@ Push transitions cannot be cancelled — when interrupted, they convert to pop t
 
 ---
 
-## Part 9: UIKit/AppKit Animation Bridging (iOS 18+)
+## Part 9: UIKit/AppKit Animation Bridging
 
 ### Overview
 
-iOS 18 enables using SwiftUI `Animation` types to animate UIKit and AppKit views. This provides access to the full suite of SwiftUI animations, including custom animations.
+You can use SwiftUI `Animation` types to animate UIKit and AppKit views. This provides access to the full suite of SwiftUI animations, including custom animations.
 
 ### Basic Usage
 
@@ -886,7 +869,7 @@ All SwiftUI animations work: `.linear`, `.easeIn/Out`, `.spring`, `.smooth`, `.s
 
 ---
 
-## Part 10: UIViewRepresentable Animation Bridging (iOS 18+)
+## Part 10: UIViewRepresentable Animation Bridging
 
 ### The Problem
 
@@ -954,7 +937,7 @@ A single animation running across SwiftUI Views and UIViews runs **perfectly in 
 
 ---
 
-## Part 11: Gesture-Driven Animations (iOS 18+)
+## Part 11: Gesture-Driven Animations
 
 ### Automatic Velocity Preservation
 

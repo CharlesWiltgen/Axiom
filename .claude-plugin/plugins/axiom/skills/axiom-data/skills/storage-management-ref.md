@@ -37,15 +37,15 @@ Use this skill when you need to:
 
 ### Complete Reference Table
 
-| Resource Key | Type | Purpose | Availability |
-|--------------|------|---------|--------------|
-| `volumeAvailableCapacityKey` | Int? | Total available space | iOS 4.0+ |
-| `volumeAvailableCapacityForImportantUsageKey` | Int64 | Space for content the user expects locally (replaceable) | iOS 11.0+; unavailable on tvOS/watchOS |
-| `volumeAvailableCapacityForOpportunisticUsageKey` | Int64 | Space for content nobody requested | iOS 11.0+; unavailable on tvOS/watchOS |
-| `volumeTotalCapacityKey` | Int? | Total volume capacity | iOS 4.0+ |
-| `isExcludedFromBackupKey` | Bool | Exclude from iCloud/iTunes backup | iOS 5.1+ |
-| `fileAllocatedSizeKey` | Int? | Actual disk space used | iOS 4.0+ |
-| `totalFileAllocatedSizeKey` | Int? | Total allocated (including metadata) | iOS 5.0+ |
+| Resource Key | Type | Purpose |
+|--------------|------|---------|
+| `volumeAvailableCapacityKey` | Int? | Total available space |
+| `volumeAvailableCapacityForImportantUsageKey` | Int64 | Space for content the user expects locally (replaceable); not on tvOS/watchOS |
+| `volumeAvailableCapacityForOpportunisticUsageKey` | Int64 | Space for content nobody requested; not on tvOS/watchOS |
+| `volumeTotalCapacityKey` | Int? | Total volume capacity |
+| `isExcludedFromBackupKey` | Bool | Exclude from iCloud/iTunes backup |
+| `fileAllocatedSizeKey` | Int? | Actual disk space used |
+| `totalFileAllocatedSizeKey` | Int? | Total allocated (including metadata) |
 
 ### Checking Available Space (Modern Approach)
 

@@ -14,7 +14,7 @@ Use this skill when you're:
 - Deciding whether an iPhone-only control covers your case or the Watch app needs its own `ControlWidget`
 - Choosing between `StaticControlConfiguration` and `AppIntentControlConfiguration`
 - Surfacing an existing iOS Live Activity on a paired Apple Watch
-- Wiring Double Tap to the primary action on watchOS 11 and later
+- Wiring Double Tap to the primary action
 - Debugging a control that shows up in the gallery but fails to fire on the watch
 
 ## Example Prompts

@@ -1,11 +1,11 @@
 ---
 name: carplay-navigation-ref
-description: CarPlay turn-by-turn navigation reference — base view rules, route guidance lifecycle, map template, CarPlay Dashboard, instrument cluster, HUD metadata, voice prompts, multitouch (iOS 26+), map panels and EV charging (iOS 27), and testing
+description: CarPlay turn-by-turn navigation reference — base view rules, route guidance lifecycle, map template, CarPlay Dashboard, instrument cluster, HUD metadata, voice prompts, multitouch, map panels and EV charging (iOS 27), and testing
 ---
 
 # CarPlay Navigation Reference
 
-API and framework reference for CarPlay turn-by-turn navigation apps. It covers the base view contract, the route guidance lifecycle, instrument cluster and HUD metadata, voice prompts, multitouch input (iOS 26+), and the extra displays that only navigation apps can drive.
+API and framework reference for CarPlay turn-by-turn navigation apps. It covers the base view contract, the route guidance lifecycle, instrument cluster and HUD metadata, voice prompts, multitouch input, and the extra displays that only navigation apps can drive.
 
 ## When to Use This Reference
 
@@ -15,8 +15,8 @@ Use this reference when:
 - Drawing into the CarPlay base view and you need to know what is and isn't allowed
 - Wiring `CPMapTemplate` route previews, route choice panels, and trip start
 - Driving turn-by-turn updates through `CPNavigationSession` (maneuvers, estimates, alerts, end, pause, resume)
-- Populating the CarPlay Dashboard map (iOS 13.4+), instrument cluster (iOS 15.4+), or HUD metadata (iOS 17.4+)
-- Handling multitouch zoom, pitch, and rotate callbacks on `CPMapTemplate` (iOS 26+, including CarPlay Ultra vehicles)
+- Populating the CarPlay Dashboard map, instrument cluster, or HUD metadata
+- Handling multitouch zoom, pitch, and rotate callbacks on `CPMapTemplate` (including CarPlay Ultra vehicles)
 - Playing voice prompts over the vehicle's audio without holding the audio session
 - Testing across the full range of CarPlay screen sizes and cluster configurations
 
@@ -30,7 +30,7 @@ Questions you can ask your assistant that will draw from this reference:
 - "How do I provide lane guidance using the second maneuver?"
 - "Which maneuver metadata appears in the instrument cluster vs. the HUD?"
 - "How do I update trip estimates without spamming the system?"
-- "What multitouch gestures does `CPMapTemplate` deliver on iOS 26+?"
+- "What multitouch gestures does `CPMapTemplate` deliver?"
 - "How do I show a CarPlay map panel for route choices on iOS 27?"
 - "How do I tell whether the vehicle is using my route (route sharing) on iOS 27?"
 - "How do I surface an EV charging stop with `CPChargingStationConnection`?"
@@ -38,26 +38,26 @@ Questions you can ask your assistant that will draw from this reference:
 
 ## What's Covered
 
-- **Supported displays matrix** – Center display (iOS 12), CarPlay Dashboard (iOS 13.4), instrument cluster (iOS 15.4), HUD metadata (iOS 17.4), and Apple's advice to support every capability
+- **Supported displays matrix** – Center display, CarPlay Dashboard, instrument cluster, HUD metadata, and Apple's advice to support every capability
 - **Base view contract** – A map only, with no alerts, overlays, or other UI; light and dark `contentStyle` signals; the safe area around buttons
 - **Application scene manifest** – Declaring the main CarPlay, Dashboard, and instrument cluster scenes, and the matching `CPTemplateApplicationScene` delegate roles
 - **Scene delegate lifecycle** – Receiving `CPInterfaceController` and `CPWindow`, retaining both for the session, setting the root map template, and the initial navigation bar, map, and pan buttons
 - **Route guidance lifecycle** – Destination selection through list, grid, search, or voice-control templates (never more than five levels deep); the trip preview panel (up to 12 `CPTrip` objects); route choice descriptions, longest first; starting guidance, maneuver updates, and ending guidance
-- **Re-routing** – `resumeTrip(updatedRouteSegments:currentSegment:rerouteReason:)` (iOS 26.4+), which deprecates the iOS 17.4 `resumeTrip(updatedRouteInformation:)`, and `resumeNavigation(updatedTrip:…)` for a replacement trip (iOS 27)
+- **Re-routing** – `resumeTrip(updatedRouteSegments:currentSegment:rerouteReason:)` (iOS 26.4+), which deprecates `resumeTrip(updatedRouteInformation:)`, and `resumeNavigation(updatedTrip:…)` for a replacement trip (iOS 27)
 - **Map panels and EV charging (iOS 27)** – `CPMapPanel` overlays shown with `showPanel` or `pushPanel` over `CPMapTemplate`, built from trips, travel estimates, route choices, route details, charging connections, and waypoints; `CPChargingStationConnection` (connector, voltage, power) for EV charging stops
 - **Multi-stop waypoints** – `CPNavigationWaypoint` (iOS 26.4) and its removal delegate callbacks, plus `nameVariants` and `addressVariants` (iOS 27)
 - **Route sharing and the options panel (iOS 27)** – `isRouteSharingSupported`, `isRouteSharingEnabled`, `mapTemplate(_:didUpdateRouteSharingEnabled:)`, and `CPNavigationSession.optionsPanel`
 - **`CPManeuver` content** – Light and dark symbol sets, instruction variants in descending length order, attributed instruction variants with embedded images, and maneuver metadata (`maneuverType`, `maneuverState`, `junctionType`, `trafficSide`, lane guidance)
 - **Lane guidance through the second maneuver** – The 120 × 18 pt symbol-only convention and `CPManeuverDisplayStyleSymbolOnly` (`.symbolOnly` in Swift)
 - **Estimate updates** – `CPNavigationSession.updateEstimates(_:for:)` per maneuver, `CPMapTemplate.updateEstimates(_:for:)` per trip, and updating only on significant changes
-- **Navigation alerts** – `CPNavigationAlert` title and subtitle variants, actions, and auto-dismiss duration; the iOS 16 additions (longer subtitles, no-button alerts, custom button colors); and the iOS 27 avatar initializer with an `actions` array
+- **Navigation alerts** – `CPNavigationAlert` title and subtitle variants, actions, and auto-dismiss duration; longer subtitles, no-button alerts, and custom button colors; and the iOS 27 avatar initializer with an `actions` array
 - **Cancellation by the car's native navigation** – Handling `mapTemplateDidCancelNavigation`, as navigation rule #6 requires
 - **Keyboard and list restrictions** – `CPSessionConfiguration` and `limitedUserInterfacesChanged`
 - **Voice prompts and audio** – The `.playback` category, `.voicePrompt` mode, and `[.interruptSpokenAudioAndMixWithOthers, .duckOthers]` options; activating only while a prompt plays; checking `promptStyle`
 - **Dashboard and instrument cluster maps** – The second map and its drawing guidelines
-- **Instrument cluster and HUD metadata (iOS 17.4+)** – Declaring support, providing maneuvers, the maneuver state machine, required properties, lane guidance, and junction, traffic-side, and lane values
+- **Instrument cluster and HUD metadata** – Declaring support, providing maneuvers, the maneuver state machine, required properties, lane guidance, and junction, traffic-side, and lane values
 - **Maneuver symbol asset sizes** – Maximum sizes per element, and Dashboard-specific image variants
-- **Multitouch (iOS 26+)** – Zoom (pinch, double tap, two-finger double tap), pitch (two-finger slide up or down), and rotate (two-finger clockwise or counterclockwise)
+- **Multitouch** – Zoom (pinch, double tap, two-finger double tap), pitch (two-finger slide up or down), and rotate (two-finger clockwise or counterclockwise)
 - **Testing matrix** – Screen sizes from 748 × 456 to 1920 × 720 plus portrait, instrument cluster configurations, metadata testing, and the gaps between CarPlay Simulator, Xcode's Simulator, and a real vehicle
 - **Common mistakes** – Drawing UI in the base view, unordered instruction variants, `traitCollection` instead of `carTraitCollection`, holding the audio session, and missing scene manifest keys
 

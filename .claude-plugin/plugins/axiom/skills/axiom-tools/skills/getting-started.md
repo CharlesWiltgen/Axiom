@@ -34,7 +34,7 @@ Options:
 Question: "What's your primary tech stack?"
 Header: "Stack"
 Options:
-- "SwiftUI (iOS 16+)" → SwiftUI-focused skills
+- "SwiftUI" → SwiftUI-focused skills
 - "UIKit" → UIKit-focused skills
 - "Mixed SwiftUI + UIKit" → Both
 - "Starting new project" → Best practices skills
@@ -94,13 +94,13 @@ Based on answers, recommend 3-5 skills using this matrix:
 - hig (quick design decisions, checklists)
 - hig-ref (comprehensive HIG reference)
 
-**iOS 26+ features**:
+**Platform features**:
 - liquid-glass (material design system)
 - foundation-models (on-device AI)
 - axiom-swiftui (iOS 26 reference — complete iOS 26 guide)
 
 **Navigation patterns**:
-- axiom-swiftui (navigation reference — iOS 18+ Tab/Sidebar, deep linking)
+- axiom-swiftui (navigation reference — Tab/Sidebar, deep linking)
 
 **Integrations**:
 - app-intents-ref (Siri, Shortcuts, Spotlight)
@@ -174,14 +174,14 @@ Include this reference section in every response for browsing:
 
 **UI Debugging**
 - **axiom-swiftui** (debugging reference) — View update issues, struct mutation, binding identity, view recreation
-- **axiom-swiftui** (performance reference) — SwiftUI Instrument (iOS 26), long view bodies, Cause & Effect Graph
+- **axiom-swiftui** (performance reference) — SwiftUI Instrument, long view bodies, Cause & Effect Graph
 - **uikit-animation-debugging** — CAAnimation completion, spring physics, gesture+animation jank
 - **auto-layout-debugging** — Auto Layout conflicts, constraint debugging (not yet in manifest)
 
 ### Concurrency & Async
 - **swift-concurrency** — Swift 6 strict concurrency, @concurrent, actor isolation, Sendable, data races
 
-### UI & Design (iOS 26+)
+### UI & Design
 
 **Liquid Glass (Material Design)**
 - **liquid-glass** — Implementation, Regular vs Clear variants, design review defense
@@ -189,7 +189,7 @@ Include this reference section in every response for browsing:
 
 **Layout & Navigation**
 - **axiom-swiftui** (layout reference) — ViewThatFits vs AnyLayout vs onGeometryChange, decision trees, iOS 26 free-form windows
-- **axiom-swiftui** (navigation reference) — NavigationStack vs NavigationSplitView, deep links, coordinator patterns, iOS 18+ Tab/Sidebar
+- **axiom-swiftui** (navigation reference) — NavigationStack vs NavigationSplitView, deep links, coordinator patterns, Tab/Sidebar
 - **axiom-swiftui** (navigation diagnostics) — Navigation not responding, unexpected pops, deep link failures, state loss
 
 ### Testing
@@ -208,11 +208,11 @@ Include this reference section in every response for browsing:
 - **realm-migration-ref** — Realm → SwiftData migration (Realm Device Sync sunset Sept 2025)
 
 ### Networking
-- **networking** — Network.framework (iOS 12-26), NetworkConnection (iOS 26), structured concurrency
+- **networking** — Network.framework, NetworkConnection, structured concurrency
 - **networking-diag** — Connection timeouts, TLS failures, data not arriving, performance issues
 - **network-framework-ref** — Complete API reference, TLV framing, Coder protocol, Wi-Fi Aware
 
-### Apple Intelligence (iOS 26+)
+### Apple Intelligence
 - **foundation-models** — On-device AI, LanguageModelSession, @Generable, streaming, tool calling
 - **foundation-models-diag** — Context exceeded, guardrails, slow generation, availability issues
 - **foundation-models-ref** — Complete API reference, all 26 WWDC examples
@@ -222,7 +222,7 @@ Include this reference section in every response for browsing:
 - **hig-ref** — Comprehensive Human Interface Guidelines reference with code examples
 
 ### Integrations
-- **app-intents-ref** — Siri, Apple Intelligence, Shortcuts, Spotlight (iOS 16+)
+- **app-intents-ref** — Siri, Apple Intelligence, Shortcuts, Spotlight
 - **axiom-swiftui** (iOS 26 reference) — iOS 26 SwiftUI features, @Animatable, 3D layout, WebView, AttributedString
 - **avfoundation-ref** — Audio APIs, bit-perfect DAC, iOS 26 spatial audio, ASAF/APAC
 

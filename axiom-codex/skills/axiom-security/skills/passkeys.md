@@ -10,7 +10,7 @@ Use when you need to:
 - ☑ Replace password-based authentication with passkeys
 - ☑ Configure ASAuthorizationController for passkey registration or assertion
 - ☑ Set up AutoFill-assisted passkey requests (QuickType bar)
-- ☑ Add automatic passkey upgrades for existing password users (iOS 18+)
+- ☑ Add automatic passkey upgrades for existing password users
 - ☑ Support combined credential requests (passkey + password + Sign in with Apple)
 - ☑ Configure associated domains for webauthn/webcredentials
 - ☑ Debug passkey assertion failures or missing QuickType suggestions
@@ -24,7 +24,7 @@ Use when you need to:
 "How do I support both passkeys and passwords during migration?"
 "How do I set up associated domains for passkeys?"
 "What's the difference between performRequests and performAutoFillAssistedRequests?"
-"How do I add automatic passkey upgrades on iOS 18?"
+"How do I add automatic passkey upgrades?"
 
 ## Red Flags
 
@@ -49,7 +49,7 @@ Passkeys are not an incremental improvement over passwords. They are a replaceme
 
 **FIDO Alliance standard**: WebAuthn/CTAP2 protocol. Works across Apple, Google, and Microsoft platforms. Passkeys created on iPhone sync via iCloud Keychain and work on Mac, iPad, and the web.
 
-**Adoption**: Apple ships passkeys as a first-class system feature. iCloud Keychain syncs them. The Passwords app manages them. Third-party credential managers (1Password, Dashlane) support them natively as of iOS 17.
+**Adoption**: Apple ships passkeys as a first-class system feature. iCloud Keychain syncs them. The Passwords app manages them. Third-party credential managers (1Password, Dashlane) support them natively.
 
 ## Associated Domains Setup
 
@@ -218,7 +218,7 @@ func authorizationController(controller: ASAuthorizationController,
 }
 ```
 
-## Automatic Passkey Upgrades (iOS 18+)
+## Automatic Passkey Upgrades
 
 Silently upgrade password users to passkeys without interrupting their flow. The system shows a brief notification confirming the upgrade — no modal, no extra taps.
 
@@ -367,7 +367,7 @@ Keep existing password auth. Add passkey registration and assertion. Use combine
 
 **App changes**: Implement registration flow (offer after password sign-in), assertion flow (AutoFill-assisted), and combined requests.
 
-### Phase 2 — Automatic Upgrades (iOS 18+)
+### Phase 2 — Automatic Upgrades
 
 Add conditional registration requests after password sign-ins. Users silently migrate to passkeys over time. Track upgrade metrics to measure adoption.
 
@@ -382,7 +382,7 @@ For accounts with passkeys, consider:
 
 Do not force-remove passwords. Let users choose to go passwordless. Some users need password access from devices that don't support passkeys.
 
-### Passwords App Integration (iOS 18+)
+### Passwords App Integration
 
 The Passwords app displays your app's name and icon using OpenGraph metadata from your associated domain. Add to your website's `<head>`:
 
@@ -414,7 +414,7 @@ This is how your app appears in the user's credential manager. Without it, the P
 
 **Reality**: Apple ships passkeys as a built-in system feature across every platform — iPhone, iPad, Mac, Apple Watch, Windows via cross-device auth. Users see "Sign in with Face ID" in the QuickType bar. They do not see "WebAuthn CTAP2 public-key credential." The Passwords app manages passkeys alongside passwords transparently. Apple's own account system, Google accounts, and Microsoft accounts all use passkeys. Your users are already using them elsewhere.
 
-**Correct action**: Implement combined credential requests. Existing password users keep signing in with passwords. Passkeys appear automatically for users whose credential managers support them. Add automatic upgrades (iOS 18+) to progressively migrate without user action.
+**Correct action**: Implement combined credential requests. Existing password users keep signing in with passwords. Passkeys appear automatically for users whose credential managers support them. Add automatic upgrades to progressively migrate without user action.
 
 **Push-back template**: "Users don't need to understand passkeys. They see 'Sign in with Face ID' — one tap, done. Apple, Google, and Amazon already use passkeys for their own sign-in. We add it alongside passwords, so nobody's flow changes. Users who get passkeys automatically get a better experience; everyone else continues as before."
 
@@ -461,7 +461,7 @@ Before shipping passkey authentication:
 - [ ] Delegate handles all credential types in switch statement
 - [ ] Password sign-in triggers automatic passkey upgrade flow
 
-**Automatic Upgrades** (iOS 18+):
+**Automatic Upgrades**:
 - [ ] Registration request uses `.requestStyle = .conditional`
 - [ ] Upgrade request uses `performAutoFillAssistedRequests()`
 - [ ] Failure callback treated as "conditions not met" — not an error

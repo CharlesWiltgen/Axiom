@@ -9,7 +9,7 @@ The hard problem with SwiftUI previews is not the API — it's **discipline**. A
 
 **Core principle**: *If a view is hard to preview, the view is wrong, not previews.* A view that needs a `NetworkClient`, an authenticated session, an analytics SDK, a feature-flag service, and three environment objects before it renders a button has revealed a design problem the simulator was hiding from you. Previews force the question of what a view actually needs. Answer honestly.
 
-**Requires**: Xcode 15+ for `#Preview` (the `traits:` overload needs iOS 17+). Xcode 16+ / iOS 17+ for `@Previewable`. Xcode 16+ / iOS 18+ for `PreviewModifier`.
+**Requires**: Xcode 15+ for `#Preview`. Xcode 16+ for `@Previewable` and `PreviewModifier`.
 **Related skills**: `skills/debugging.md` (preview *crashes* — different problem), `skills/swiftui-performance.md` (runtime perf, not preview perf), `axiom-accessibility` (Variant Mode for Dynamic Type / RTL audits)
 
 ## Example Prompts
@@ -125,7 +125,7 @@ When you `#Preview` a view inside the `Features` package, the preview process co
 
 If multiple previews need the same expensive object (an `@Observable` model with seeded data, a SwiftData `ModelContainer`, an authenticated session) — set it up ONCE with `PreviewModifier`, not in every `#Preview` body.
 
-**Authority**: This is Apple's official answer for shared preview state (Xcode 16+ / iOS 18+, see `skills/previews-ref.md`).
+**Authority**: This is Apple's official answer for shared preview state (Xcode 16+, see `skills/previews-ref.md`).
 
 ```swift
 struct SampleData: PreviewModifier {

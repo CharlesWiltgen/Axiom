@@ -18,13 +18,13 @@ license: MIT
 | Barcode/QR code detection | See `skills/vision-framework.md` |
 | Document scanning | See `skills/vision-framework.md` |
 | DataScannerViewController | See `skills/vision-framework.md` |
-| Structured document extraction (iOS 26+) | See `skills/vision-framework.md` |
+| Structured document extraction | See `skills/vision-framework.md` |
 | Isolate object excluding hand | See `skills/vision-framework.md` |
 | Tap-to-segment any object `OS27` | See `skills/vision-ref.md` |
 | Vision on watchOS `watchOS27` | See `skills/vision-ref.md` |
 | Vision tools for Foundation Models (BarcodeReaderTool, OCRTool) `OS27` | See `skills/vision-ref.md` |
 | Vision framework API reference | See `skills/vision-ref.md` |
-| Visual Intelligence integration (iOS 26+, iPadOS27/macOS27) | See `skills/vision-ref.md` |
+| Visual Intelligence integration (iPadOS27/macOS27 for iPad and Mac) | See `skills/vision-ref.md` |
 | Sensitive content classification (nudity/gore/violence), categorized via `detectedTypes` (`OS27`) | See `skills/vision-ref.md` |
 | Group/cluster faces into people across a library, video highlights/key frames (`OS27`) | Use axiom-media (skills/media-intelligence.md) instead — MediaIntelligence clusters identities; Vision detects faces in one image |
 | Subject not detected | See `skills/vision-diag.md` |
@@ -54,7 +54,7 @@ digraph vision {
 ```
 
 1. Implementing (pose, segmentation, OCR, barcodes, documents, live scanning)? → `skills/vision-framework.md`
-2. Visual Intelligence system integration (camera/screenshot search; iOS 26+, iPadOS27/macOS27)? → `skills/vision-ref.md` (Visual Intelligence section)
+2. Visual Intelligence system integration (camera/screenshot search; iPadOS27/macOS27 for iPad and Mac)? → `skills/vision-ref.md` (Visual Intelligence section)
 3. Tap-to-segment, Vision on watchOS, or Vision tools for Foundation Models (27 cycle)? → `skills/vision-ref.md`
 4. Need API reference / code examples? → `skills/vision-ref.md`
 5. Debugging issues (detection failures, confidence, coordinates)? → `skills/vision-diag.md`
@@ -68,7 +68,7 @@ digraph vision {
 - Hand/body pose detection (21/19 landmarks)
 - Text recognition (fast vs accurate modes)
 - Barcode detection with symbology selection
-- Document scanning and structured extraction (iOS 26+)
+- Document scanning and structured extraction
 - Live scanning with DataScannerViewController
 - CoreImage HDR compositing
 

@@ -66,7 +66,7 @@ Content-Type: application/json
 
 | Header | Required | Values | Notes |
 |--------|----------|--------|-------|
-| apns-push-type | Required for watchOS 6+; recommended for macOS, iOS, tvOS, iPadOS | alert, background, complication, controls, fileprovider, liveactivity, location, mdm, pushtotalk, voip, widgets | Must match payload content |
+| apns-push-type | Required for watchOS; recommended for macOS, iOS, tvOS, iPadOS | alert, background, complication, controls, fileprovider, liveactivity, location, mdm, pushtotalk, voip, widgets | Must match payload content |
 | apns-topic | Yes | Bundle ID (or .push-type.liveactivity suffix) | Required for token-based auth |
 | apns-priority | No | 10 (immediate), 5 (power-conscious), 1 (low) | Default: 10 when omitted — including for background pushes, where 10 is an error, so set 5 explicitly |
 | apns-expiration | No | UNIX timestamp or 0 | 0 = deliver once, don't store |
@@ -128,26 +128,26 @@ authorization: bearer eyAia2lkIjog...
 
 ### `aps` Dictionary Keys
 
-| Key | Type | Purpose | Since |
-|-----|------|---------|-------|
-| alert | Dict/String | Alert content | iOS 10 |
-| badge | Number | App icon badge (0 removes) | iOS 10 |
-| sound | String/Dict | Audio playback | iOS 10 |
-| thread-id | String | Notification grouping | iOS 10 |
-| category | String | Actionable notification type | iOS 10 |
-| content-available | Number (1) | Silent background push | iOS 10 |
-| mutable-content | Number (1) | Triggers service extension | iOS 10 |
-| target-content-id | String | Window/content identifier | iOS 13 |
-| interruption-level | String | passive/active/time-sensitive/critical | iOS 15 |
-| relevance-score | Number 0-1 | Notification summary sorting | iOS 15 |
-| filter-criteria | String | Focus filter matching | iOS 16 |
-| stale-date | Number | UNIX timestamp (Live Activity) | iOS 16.1 |
-| content-state | Dict | Live Activity content update | iOS 16.1 |
-| timestamp | Number | UNIX timestamp (Live Activity) | iOS 16.1 |
-| event | String | start/update/end (Live Activity) | iOS 16.1 |
-| dismissal-date | Number | UNIX timestamp (Live Activity) | iOS 16.1 |
-| attributes-type | String | Live Activity struct name | iOS 17 |
-| attributes | Dict | Live Activity init data | iOS 17 |
+| Key | Type | Purpose |
+|-----|------|---------|
+| alert | Dict/String | Alert content |
+| badge | Number | App icon badge (0 removes) |
+| sound | String/Dict | Audio playback |
+| thread-id | String | Notification grouping |
+| category | String | Actionable notification type |
+| content-available | Number (1) | Silent background push |
+| mutable-content | Number (1) | Triggers service extension |
+| target-content-id | String | Window/content identifier |
+| interruption-level | String | passive/active/time-sensitive/critical |
+| relevance-score | Number 0-1 | Notification summary sorting |
+| filter-criteria | String | Focus filter matching |
+| stale-date | Number | UNIX timestamp (Live Activity) |
+| content-state | Dict | Live Activity content update |
+| timestamp | Number | UNIX timestamp (Live Activity) |
+| event | String | start/update/end (Live Activity) |
+| dismissal-date | Number | UNIX timestamp (Live Activity) |
+| attributes-type | String | Live Activity struct name |
+| attributes | Dict | Live Activity init data |
 
 ### Alert Dictionary Keys
 
@@ -288,7 +288,7 @@ authorization: bearer eyAia2lkIjog...
 | getDeliveredNotifications() | List in notification center |
 | removeDeliveredNotifications(withIdentifiers:) | Remove from center |
 | setNotificationCategories(_:) | Register actionable types |
-| setBadgeCount(_:) | Update badge (iOS 16+) |
+| setBadgeCount(_:) | Update badge |
 | supportsContentExtensions | Check content extension support |
 
 ### UNAuthorizationOptions
@@ -443,7 +443,7 @@ UNUserNotificationCenter.current().setNotificationCategories([messageCategory])
 | .hiddenPreviewsShowSubtitle | Show subtitle when previews hidden |
 | .allowAnnouncement | Siri can announce (deprecated iOS 15+) |
 
-### UNNotificationActionIcon (iOS 15+)
+### UNNotificationActionIcon
 
 ```swift
 let icon = UNNotificationActionIcon(systemImageName: "hand.thumbsup")
@@ -669,7 +669,7 @@ try await UNUserNotificationCenter.current().add(request)
 }
 ```
 
-### Start Payload (Channel-Connected, iOS 18+)
+### Start Payload (Channel-Connected)
 
 A broadcast (channel) push **cannot** start a Live Activity. You start it with a push-to-start payload sent to the device's push-to-start token, adding `input-push-channel` so the activity can then receive its updates over a channel:
 
@@ -697,7 +697,7 @@ A broadcast (channel) push **cannot** start a Live Activity. You start it with a
 }
 ```
 
-The channel must already exist and be valid before you send this payload, and a device not running iOS 18 or later won't start the activity from it.
+The channel must already exist and be valid before you send this payload.
 
 ### End Payload
 
@@ -719,7 +719,7 @@ The channel must already exist and be valid before you send this payload, and a 
 ### Push-to-Start Token
 
 ```swift
-// Observe push-to-start tokens (iOS 17.2+)
+// Observe push-to-start tokens
 for await token in Activity<GameAttributes>.pushToStartTokenUpdates {
     let tokenString = token.map { String(format: "%02x", $0) }.joined()
     sendPushToStartTokenToServer(tokenString)
@@ -740,7 +740,7 @@ Content-state encoding rule: the system always uses default JSONDecoder — do n
 
 ---
 
-## Broadcast Push API (iOS 18+)
+## Broadcast Push API
 
 Server-to-many push for Live Activities without tracking individual device tokens.
 

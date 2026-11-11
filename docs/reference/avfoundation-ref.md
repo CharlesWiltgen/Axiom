@@ -1,11 +1,11 @@
 ---
 name: avfoundation-ref
-description: AVFoundation audio APIs — AVAudioSession categories/modes, iOS 27 async activation and deactivation notifications, AVAudioEngine pipelines and iOS 27 throwing engine APIs, bit-perfect DAC output, iOS 26+ spatial audio capture, ASAF/APAC, Audio Mix
+description: AVFoundation audio APIs — AVAudioSession categories/modes, iOS 27 async activation and deactivation notifications, AVAudioEngine pipelines and iOS 27 throwing engine APIs, bit-perfect DAC output, spatial audio capture, ASAF/APAC, Audio Mix
 ---
 
 # AVFoundation Audio Reference
 
-API reference for AVFoundation audio — AVAudioSession, AVAudioEngine, bit-perfect USB DAC output, iOS 26+ spatial audio, and the iOS 27 async session and throwing engine APIs. It's for developers building playback, recording, or audio-processing features who need exact API names and platform availability.
+API reference for AVFoundation audio — AVAudioSession, AVAudioEngine, bit-perfect USB DAC output, spatial audio, and the iOS 27 async session and throwing engine APIs. It's for developers building playback, recording, or audio-processing features who need exact API names and platform availability.
 
 ## When to Use This Reference
 
@@ -15,7 +15,7 @@ Use this reference when:
 - Building AVAudioEngine processing pipelines, taps, and format conversion
 - Fixing iOS 27 deprecation warnings on `connect`, `play()`, or `installTap`
 - Implementing USB DAC bit-perfect output
-- Adding iOS 26+ input selection UI or AirPods high-quality recording
+- Adding input selection UI or AirPods high-quality recording
 - Recording spatial audio or controlling Audio Mix
 
 ## Example Prompts
@@ -64,7 +64,7 @@ Questions you can ask your assistant that will draw from this reference:
 ### Bit-perfect output (USB DAC)
 - Hardware-rate rendering, asking for the source rate with `setPreferredSampleRate(_:)`, USB DAC routing
 
-### iOS 26+ features
+### Input selection and spatial audio
 - `AVInputPickerInteraction`
 - AirPods high-quality recording
 - Spatial audio capture (First Order Ambisonics), ASAF, APAC

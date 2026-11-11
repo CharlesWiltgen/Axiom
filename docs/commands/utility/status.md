@@ -42,7 +42,7 @@ Xcode settings queries can resolve packages or write build-system state, so they
 📱 Project Analysis
    SwiftUI views: 42
    Potential memory patterns: 3 [⚠️]
-   Deployment target: iOS 16.0 (App/App/Debug/iphoneos; effective)
+   Deployment target: iOS 26.0 (App/App/Debug/iphoneos; effective)
 
 💡 Suggested Actions
    Based on findings:

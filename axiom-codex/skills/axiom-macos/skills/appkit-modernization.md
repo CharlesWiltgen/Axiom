@@ -43,7 +43,7 @@ Gesture recognizers are the common event-handling language across AppKit, SwiftU
 
 ### Control Events (UIKit-Style, Now in AppKit)
 
-React to tracking-state changes on standard controls without subclassing. `addTarget(_:action:for:)` / `removeTarget(_:action:for:)` are available from macOS 11 (and per WWDC 2026-289, most tracking events carry behavior dating back to OS X 10.11); the semantic cases are new in the 27 SDK:
+React to tracking-state changes on standard controls without subclassing. `addTarget(_:action:for:)` / `removeTarget(_:action:for:)` and the tracking cases are baseline; the semantic cases are new in the 27 SDK:
 
 ```swift
 let button = NSButton()
@@ -53,7 +53,7 @@ button.addTarget(self, action: #selector(trackingEndedOutsideHandler),
 
 | `NSControl.Events` case | Availability |
 |-------------------------|--------------|
-| down/up/tracking cases (`.trackingBegan`, `.trackingEndedInside`, `.trackingEndedOutside`, …) | macOS 11 (with `addTarget`) |
+| down/up/tracking cases (`.trackingBegan`, `.trackingEndedInside`, `.trackingEndedOutside`, …) | baseline (with `addTarget`) |
 | `.trackingRepeated` (click count > 1) | `OS27` |
 | `.valueChanged` (sliders, etc.) | `OS27` |
 | `.primaryActionTriggered` (semantic action for buttons) | `OS27` |

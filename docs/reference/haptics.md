@@ -14,16 +14,12 @@ Comprehensive guide to implementing haptic feedback on iOS with Core Haptics and
 This reference covers haptic feedback implementation from simple patterns to advanced audio-haptic synchronization:
 
 - **Design Principles** – Causality, Harmony, Utility framework from WWDC 2021
-- **UIFeedbackGenerator** – Simple haptic feedback for common interactions (iOS 10+)
-- **Core Haptics** – Custom haptic patterns and audio-haptic synchronization (iOS 13+)
+- **UIFeedbackGenerator** – Simple haptic feedback for common interactions
+- **Core Haptics** – Custom haptic patterns and audio-haptic synchronization
 - **AHAP Files** – Apple Haptic Audio Pattern JSON format
 - **Testing & Debugging** – Simulator limitations and device-specific behavior
 
 ## System Requirements
-
-- **iOS 10+** for UIFeedbackGenerator (basic haptics)
-- **iOS 13+** for Core Haptics (CHHapticEngine)
-- **iPhone 8+** for Core Haptics hardware support
 
 **Simulator Limitation**: Haptics only work on physical devices. Always test on hardware.
 

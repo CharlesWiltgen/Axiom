@@ -588,7 +588,3 @@ When something doesn't work:
 **Docs**: /metal/debugging-metal-applications, /metal/gpu-capture
 
 **Skills**: axiom-graphics (skills/metal-migration.md), axiom-graphics (skills/metal-migration-ref.md)
-
----
-
-**Platforms**: iOS 12+, macOS 10.14+, tvOS 12+

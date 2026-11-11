@@ -7,7 +7,7 @@ Energy issues manifest as battery drain, hot devices, and poor App Store reviews
 
 **Key insight**: Developers often don't know where to START auditing. This skill provides systematic diagnosis, not guesswork.
 
-**Requirements**: iOS 26+, Xcode 26+, Power Profiler in Instruments
+**Requirements**: Xcode 26+, Power Profiler in Instruments
 
 ## Example Prompts
 
@@ -345,7 +345,7 @@ func stopTracking() {
 }
 ```
 
-#### ✅ Better — iOS 26+ CLLocationUpdate with stationary detection
+#### ✅ Better — CLLocationUpdate with stationary detection
 ```swift
 // BEST: Modern async API with automatic stationary detection
 for try await update in CLLocationUpdate.liveUpdates() {
@@ -442,9 +442,9 @@ BGTaskScheduler.shared.register(
 }
 ```
 
-#### ✅ iOS 26+ — BGContinuedProcessingTask for user-initiated work
+#### ✅ BGContinuedProcessingTask for user-initiated work
 ```swift
-// NEW iOS 26: Continue user-initiated tasks with progress UI
+// Continue user-initiated tasks with progress UI
 let request = BGContinuedProcessingTaskRequest(
     identifier: "com.app.export",
     title: "Exporting Photos",

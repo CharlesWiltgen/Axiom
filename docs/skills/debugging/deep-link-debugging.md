@@ -35,7 +35,7 @@ Questions you can ask your assistant that will draw from this skill:
 ### Debug URL Scheme Setup
 - A SwiftUI `.onOpenURL` handler wrapped in `#if DEBUG`
 - URL parsing, routing, and parameter validation
-- `NavigationPath` integration (iOS 16+), plus approaches for coordinator and custom routing
+- `NavigationPath` integration, plus approaches for coordinator and custom routing
 - State configuration links that set up error, empty, or premium states
 - Registering the scheme in Info.plist and stripping it from Release builds
 

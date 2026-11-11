@@ -15,13 +15,13 @@ Use this skill when you're:
 - Replacing ClockKit complications with WidgetKit accessory widgets
 - Adding an iOS companion to a watch-only project
 - Planning an incremental migration because a full rewrite isn't viable
-- Getting a legacy watchOS 6-era app ready for the April 2026 watchOS 26 SDK submission gate
+- Getting a legacy WatchKit app ready for the April 2026 watchOS 26 SDK submission gate
 
 ## Example Prompts
 
 Questions you can ask your assistant that will draw from this skill:
 
-- "What's the safest order to modernize a watchOS 7 app that still uses storyboards and ClockKit?"
+- "What's the safest order to modernize an older watch app that still uses storyboards and ClockKit?"
 - "My ClockKit complications stopped updating after I shipped one WidgetKit complication. How do I fix this?"
 - "Can I consolidate my HealthKit dual-target app into a single target?"
 - "How do I keep my users' watch-face customization when migrating from ClockKit to WidgetKit?"
@@ -39,7 +39,6 @@ Questions you can ask your assistant that will draw from this skill:
 ### Dual-Target Consolidation
 - The step-by-step Xcode workflow (Validate Settings, upgrade to a single target, reassign interface controller classes)
 - What Xcode rewrites for you (`WKExtension` to `WKApplication`, the delegate rename, Info.plist merging), and why it matters now: the 27 SDK deprecates `WKExtension` and `WKExtensionDelegate` for deployment targets of watchOS 9.2 and later
-- The watchOS 9.2 minimum for inheriting HealthKit authorization, and why a HealthKit app that supports watchOS 9.1 or earlier must stay dual-target
 
 ### ClockKit to WidgetKit
 - The partial-migration trap: once WidgetKit provides any complication, the system stops calling every ClockKit callback
@@ -69,7 +68,7 @@ This page documents the `modernization` skill (in the `axiom-watchos` suite), wh
 
 - [platform-basics](/skills/watchos/platform-basics) – The target shape after migration: a SwiftUI `App` with `WKApplicationDelegate` where needed
 - [smart-stack-and-complications](/skills/watchos/smart-stack-and-complications) – The destination architecture for ClockKit migration, and RelevanceKit
-- [design-for-watchos](/skills/watchos/design-for-watchos) – The watchOS 10 navigation model to aim for when you rebuild storyboard scenes
+- [design-for-watchos](/skills/watchos/design-for-watchos) – The vertical-page navigation model to aim for when you rebuild storyboard scenes
 - [background-and-networking](/skills/watchos/background-and-networking) – The `BGTaskScheduler` migration for background refresh, also deprecated in the 27 SDK
 - [controls-and-live-activities](/skills/watchos/controls-and-live-activities) – watchOS 26 control surfaces that legacy projects lack and are worth adopting after migration
 - [swiftui-nav](/skills/ui-design/swiftui-nav) – `NavigationStack`, which replaces `NavigationView` once storyboards are gone

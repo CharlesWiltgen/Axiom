@@ -424,7 +424,7 @@ Quinn "The Eskimo!" from Apple DTS recommends this flow for macOS access issues:
 
 3. **Check for stale bookmarks** — If accessing a previously bookmarked file, the bookmark may be stale (file moved/renamed). Check the `bookmarkDataIsStale` flag.
 
-4. **Check the code signing identity** — macOS 14+ associates sandbox containers with code signatures. Different signatures (debug vs release, different teams) trigger permission prompts or denials.
+4. **Check the code signing identity** — macOS associates sandbox containers with code signatures. Different signatures (debug vs release, different teams) trigger permission prompts or denials.
 
 ### Common Violation Messages
 

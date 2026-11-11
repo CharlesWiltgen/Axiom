@@ -1,6 +1,6 @@
 # modernization-helper
 
-Scans for legacy iOS patterns and provides migration paths to modern iOS 17/18+ APIs with code examples.
+Scans for legacy iOS patterns and provides migration paths to modern APIs with code examples.
 
 ## How to Use This Agent
 
@@ -9,7 +9,7 @@ Scans for legacy iOS patterns and provides migration paths to modern iOS 17/18+ 
 - "Are there any deprecated APIs in my SwiftUI code?"
 - "Update my code to use modern SwiftUI patterns"
 - "Should I still use @StateObject?"
-- "Modernize my app for iOS 18"
+- "Modernize my app for iOS 26"
 
 **Explicit command:**
 ```bash
@@ -48,9 +48,6 @@ Scans for legacy iOS patterns and provides migration paths to modern iOS 17/18+ 
 2. **Second**: Update view property wrappers
 3. **Third**: Update `.environmentObject()` calls
 4. **Fourth**: Adopt async/await (optional)
-
-## Breaking Changes Warning
-Full migration requires iOS 17+
 ```
 
 ## What It Won't Migrate

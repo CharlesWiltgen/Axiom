@@ -23,7 +23,7 @@ flowchart TD
     B -->|Needs to exclude properties| E[CodingKeys customization]
     B -->|Enum with associated values| F[Check enum synthesis patterns]
     B -->|Needs structural transformation| G[Manual implementation +<br/>bridge types]
-    B -->|Needs data not in JSON| H["DecodableWithConfiguration<br/>(iOS 15+)"]
+    B -->|Needs data not in JSON| H["DecodableWithConfiguration"]
     B -->|Complex nested JSON| I[Manual implementation +<br/>nested containers]
 
     style C fill:#d4edda
@@ -65,8 +65,7 @@ flowchart TD
 - Type coercion for loosely-typed APIs
 
 ### Part 6: Advanced Patterns
-- DecodableWithConfiguration (iOS 15+)
-- userInfo workaround for iOS 15-16
+- DecodableWithConfiguration
 - Partial decoding
 
 ### Part 7: Debugging

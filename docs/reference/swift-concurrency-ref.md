@@ -54,7 +54,7 @@ Each part ends with a gotcha table of symptoms and fixes.
 
 ### Structured Concurrency
 - `async let`, `withTaskGroup`, `withThrowingTaskGroup`
-- `withDiscardingTaskGroup` (iOS 17+)
+- `withDiscardingTaskGroup`
 - Task tree semantics, batching with bounded concurrency
 
 ### Async Sequences
@@ -75,7 +75,7 @@ Each part ends with a gotcha table of symptoms and fixes.
 - DispatchQueue to actor, DispatchGroup to TaskGroup, completion handler to async
 - `@objc` delegates with `@MainActor`
 - NotificationCenter, Timer and DispatchSemaphore to async equivalents
-- Typed notifications (`MainActorMessage` / `AsyncMessage`, iOS 26+): replacing `userInfo` casting, observation-token lifetime, per-framework coverage
+- Typed notifications (`MainActorMessage` / `AsyncMessage`): replacing `userInfo` casting, observation-token lifetime, per-framework coverage
 
 ### Swift 6.4 Changes
 - `await` inside `defer`

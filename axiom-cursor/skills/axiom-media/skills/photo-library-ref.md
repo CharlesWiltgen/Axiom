@@ -4,7 +4,7 @@
 ## Quick Reference
 
 ```swift
-// SWIFTUI PHOTO PICKER (iOS 17+)
+// SWIFTUI PHOTO PICKER
 import PhotosUI
 
 @State private var item: PhotosPickerItem?
@@ -20,7 +20,7 @@ PhotosPicker(selection: $item, matching: .images) {
     }
 }
 
-// UIKIT PHOTO PICKER (iOS 14+)
+// UIKIT PHOTO PICKER
 var config = PHPickerConfiguration()
 config.selectionLimit = 1
 config.filter = .images
@@ -38,7 +38,7 @@ let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
 
 ---
 
-## PHPickerViewController (iOS 14+)
+## PHPickerViewController
 
 System photo picker for UIKit apps. No permission required.
 
@@ -79,11 +79,11 @@ PHPickerFilter.livePhotos
 // Combined filters
 PHPickerFilter.any(of: [.images, .videos])
 
-// Exclusion filters (iOS 15+)
+// Exclusion filters
 PHPickerFilter.all(of: [.images, .not(.screenshots)])
 PHPickerFilter.not(.livePhotos)
 
-// Playback style filters (iOS 16+)
+// Playback style filters
 PHPickerFilter.any(of: [.cinematicVideos, .slomoVideos])
 ```
 
@@ -140,7 +140,7 @@ extension ViewController: PHPickerViewControllerDelegate {
 
 ---
 
-## PhotosPicker (SwiftUI, iOS 16+)
+## PhotosPicker (SwiftUI)
 
 SwiftUI view for photo selection. No permission required.
 
@@ -184,7 +184,7 @@ matching: .any(of: [.images, .videos])
 // Live Photos
 matching: .livePhotos
 
-// Exclude screenshots (iOS 15+)
+// Exclude screenshots
 matching: .all(of: [.images, .not(.screenshots)])
 ```
 
@@ -203,9 +203,9 @@ PhotosPicker(
 |----------|-------------|
 | `.default` | Standard multi-select |
 | `.ordered` | Selection order preserved |
-| `.continuous` | Live updates as user selects (iOS 17+) |
+| `.continuous` | Live updates as user selects |
 
-### Embedded Picker (iOS 17+)
+### Embedded Picker
 
 ```swift
 PhotosPicker(
@@ -238,7 +238,7 @@ PhotosPicker(
 |----------------------|-------------|
 | `.hidden`, `.automatic`, `.visible` | Per edge |
 
-### HDR Preservation (iOS 16+)
+### HDR Preservation
 
 ```swift
 PhotosPicker(
@@ -382,7 +382,7 @@ let newStatus = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
 | `.restricted` | Parental controls limit access |
 | `.denied` | User denied access |
 | `.authorized` | Full access granted |
-| `.limited` | Access to user-selected photos only (iOS 14+) |
+| `.limited` | Access to user-selected photos only |
 
 ### Access Levels
 
@@ -457,7 +457,7 @@ final class PhotoObserver: NSObject, PHPhotoLibraryChangeObserver {
 
 ### Persistent Change History Observer `OS27`
 
-`PHPhotoLibraryChangeObserver` (above) reports changes only while your process is running. The change-history API (`fetchPersistentChanges(since:)`, iOS 16) survives launches but had to be polled; the 27 observer pushes a notification when history advances. Requires read-write authorization.
+`PHPhotoLibraryChangeObserver` (above) reports changes only while your process is running. The change-history API (`fetchPersistentChanges(since:)`) survives launches but had to be polled; the 27 observer pushes a notification when history advances. Requires read-write authorization.
 
 **Registration imports as `register(_:)` — an overload of the `PHPhotoLibraryChangeObserver` one.** Only the unregister keeps a distinct name, `unregisterPersistentChangesObserver(_:)`. A type conforming to **both** protocols cannot just call `register(self)` twice — it converts to both existentials, so the call fails outright with `error: ambiguous use of 'register'`. Disambiguate at the call site: `register(self as any PHPhotoLibraryPersistentChangesObserver)`, and `as any PHPhotoLibraryChangeObserver` for the in-process channel.
 
@@ -724,7 +724,7 @@ try await PHPhotoLibrary.shared().performChanges {
 }
 ```
 
-### Deferred Photo Proxy (iOS 17+)
+### Deferred Photo Proxy
 
 Save camera proxy photos for background processing:
 
@@ -742,7 +742,7 @@ try await PHPhotoLibrary.shared().performChanges {
 |---------------|-------------|
 | `.photo` | Standard photo |
 | `.video` | Video file |
-| `.photoProxy` | Deferred processing proxy (iOS 17+) |
+| `.photoProxy` | Deferred processing proxy |
 | `.adjustmentData` | Edit adjustments |
 
 ### Getting Created Asset
@@ -931,9 +931,9 @@ manager.requestImage(
 | `isNetworkAccessAllowed` | Bool | Allow iCloud download |
 | `isSynchronous` | Bool | Synchronous request |
 | `progressHandler` | Block | Download progress |
-| `allowSecondaryDegradedImage` | Bool | Extra callback during deferred processing (iOS 17+) |
+| `allowSecondaryDegradedImage` | Bool | Extra callback during deferred processing |
 
-### Secondary Degraded Image (iOS 17+)
+### Secondary Degraded Image
 
 For photos undergoing deferred processing, get an intermediate quality image:
 

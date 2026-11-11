@@ -3,7 +3,7 @@ name: swiftui-architecture
 description: Architecture patterns for SwiftUI — Apple patterns, MVVM, TCA, and Coordinator
 skill_type: discipline
 version: 1.0
-apple_platforms: iOS 26+, Xcode 27 (@State macro)
+apple_platforms: Xcode 27 (@State macro)
 ---
 
 # SwiftUI Architecture
@@ -41,7 +41,7 @@ Questions you can ask your assistant that will draw from this skill:
 - The state-as-bridge pattern for async work: synchronous state changes drive animation, and async code lives in a `@MainActor` model
 - Bridging state owned by a custom actor to SwiftUI through an `@Observable` proxy, and `Observations` for the reverse direction
 - `.task` lifecycle: it cancels when the view is destroyed or its identity changes, not when the body re-evaluates, plus the `.task(id:)` pitfalls
-- **`@State` is a macro** (Xcode 27) – the initial value is evaluated at most once instead of on every view init, but only for `private` or `fileprivate` declarations with a deployment target of iOS 17 or later
+- **`@State` is a macro** (Xcode 27) – the initial value is evaluated at most once instead of on every view init, but only for `private` or `fileprivate` declarations
 - The three source-compatibility breaks Apple documents in technote TN3211, plus one that compiles and is still wrong: an inline initial value paired with an `init` assignment silently discards the `init` value
 
 ### Property Wrappers

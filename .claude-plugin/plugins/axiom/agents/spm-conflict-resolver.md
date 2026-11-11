@@ -42,7 +42,7 @@ Locate both inner filenames recursively, excluding dependency/cache directories.
 
 Read complete structured values. In JSON5, follow top-level `packages` (including local paths and full remote version-constraint objects) and the selected target's `package-product-members`/build-phase links. Phase entries can be strings or objects. In OpenStep, follow `PBXProject.packageReferences`, the target's `packageProductDependencies`, and the build-file/product references in its framework phase. Package declarations do not establish resolved versions; compare against the matching `Package.resolved` and dependency graph. Structural inspection does not resolve packages.
 
-## Conflict Patterns (Swift 6 / iOS 18+)
+## Conflict Patterns (Swift 6)
 
 ### Pattern 1: Version Range Conflict (CRITICAL)
 
@@ -190,7 +190,7 @@ swift build --disable-sandbox
 ### Pattern 6: Platform Version Mismatch (MEDIUM)
 
 **Issue**: Package requires higher platform version
-**Symptom**: `package requires minimum iOS 17 but target is iOS 16`
+**Symptom**: `package requires minimum iOS 27 but target is iOS 26`
 
 **Detection**:
 ```bash
@@ -267,7 +267,7 @@ cat deps.json | jq '.dependencies[].dependencies[] | .name' | sort | uniq -c | s
 
 ## Package Information
 - **Swift Tools Version**: 6.0
-- **Platform Targets**: iOS 18+, macOS 15+
+- **Platform Targets**: [from Package.swift `platforms:`]
 - **Direct Dependencies**: [count]
 - **Total Dependencies**: [count] (including transitive)
 

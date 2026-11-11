@@ -3,12 +3,12 @@ name: now-playing
 description: Now Playing metadata, remote commands, artwork, and playback state for audio and video apps, from the MediaPlayer APIs to the NowPlaying framework in OS 27
 skill_type: discipline
 version: 1.1.0
-apple_platforms: iOS 18+, iPadOS 18+, CarPlay; NowPlaying framework on iOS, iPadOS, macOS, watchOS, tvOS, and visionOS 27+
+apple_platforms: iOS, iPadOS, CarPlay; NowPlaying framework on iOS, iPadOS, macOS, watchOS, tvOS, and visionOS 27+
 ---
 
 # Now Playing Integration
 
-Puts your audio or video app's playback on the Lock Screen and in Control Center, using either the MediaPlayer APIs (`MPNowPlayingInfoCenter`, and `MPNowPlayingSession` from iOS 16) or the Swift-native NowPlaying framework introduced in iOS 27. Also covers CarPlay, MusicKit, Siri, and animated Lock Screen artwork.
+Puts your audio or video app's playback on the Lock Screen and in Control Center, using either the MediaPlayer APIs (`MPNowPlayingInfoCenter` and `MPNowPlayingSession`) or the Swift-native NowPlaying framework introduced in iOS 27. Also covers CarPlay, MusicKit, Siri, and animated Lock Screen artwork.
 
 ## When to Use
 
@@ -16,7 +16,7 @@ Use this skill when:
 - Now Playing info doesn't appear on the Lock Screen or in Control Center
 - Play, pause, or skip buttons are grayed out or don't respond
 - Album artwork is missing, wrong, or flickers between images
-- Animated Lock Screen artwork (iOS 26+) doesn't appear
+- Animated Lock Screen artwork doesn't appear
 - Control Center shows "Playing" when your app is paused, or vice versa
 - Another app "steals" Now Playing status from your app
 - You're implementing Now Playing for the first time
@@ -67,7 +67,7 @@ Questions you can ask your assistant that will draw from this skill:
 - Preserving existing dictionary values on partial updates
 
 ### MPNowPlayingSession (Pattern 5)
-- Automatic publishing from iOS 16
+- Automatic publishing
 - Using `session.remoteCommandCenter`, not `MPRemoteCommandCenter.shared()`
 - `becomeActiveIfPossible()` for eligibility
 - Multiple sessions for Picture in Picture
@@ -83,13 +83,13 @@ Questions you can ask your assistant that will draw from this skill:
 - Don't set `nowPlayingInfo` yourself for Apple Music content
 - Hybrid apps that switch between players
 
-### Animated Artwork (Pattern 8, iOS 26+)
+### Animated Artwork (Pattern 8)
 - `MPMediaItemAnimatedArtwork` for full-screen Lock Screen video
 - Capability gating via `MPNowPlayingInfoCenter.supportedAnimatedArtworkKeys`
 - Separate 1:1 (square) and 3:4 (tall) aspect-ratio keys
 - Video assets must be local file URLs
 - An album-stable `artworkID` to prevent re-downloads
-- Always paired with static `MPMediaItemPropertyArtwork`, for iOS 18 and as the system fallback
+- Always paired with static `MPMediaItemPropertyArtwork` as the system fallback
 
 ### NowPlaying Framework (iOS 27+)
 - `import NowPlaying` – The Swift-native alternative to the MediaPlayer dictionary and command APIs

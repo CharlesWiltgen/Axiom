@@ -132,7 +132,6 @@ See: **core-spotlight-ref** for batching, deletion patterns, and best practices
 Mark important screens as eligible for search and prediction.
 
 ```swift
-@available(iOS 18.2, *)
 func viewOrder(_ order: Order) {
     let activity = NSUserActivity(activityType: "com.coffeeapp.viewOrder")
     activity.title = order.coffeeName
@@ -140,7 +139,7 @@ func viewOrder(_ order: Order) {
     activity.isEligibleForPrediction = true
     activity.persistentIdentifier = order.id.uuidString
 
-    // Connect to App Intents — EntityIdentifier, not a raw String (iOS 18.2+)
+    // Connect to App Intents — EntityIdentifier, not a raw String
     activity.appEntityIdentifier = EntityIdentifier(for: OrderEntity.self, identifier: order.id)
 
     // Provide rich metadata
@@ -485,8 +484,7 @@ if order != nil {
 **Fix** Use `appEntityIdentifier` to connect them.
 
 ```swift
-// ✅ GOOD: Connect activity to App Intent entity (iOS 18.2+)
-@available(iOS 18.2, *)
+// ✅ GOOD: Connect activity to App Intent entity
 func connect(_ order: Order, to activity: NSUserActivity) {
     activity.appEntityIdentifier = EntityIdentifier(for: OrderEntity.self, identifier: order.id)
 }

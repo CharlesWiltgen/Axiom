@@ -1,12 +1,12 @@
 ---
 name: swiftui-search-ref
-description: SwiftUI search API reference — searchable, suggestions, scopes, tokens, and programmatic focus from iOS 15 through iOS 18
+description: SwiftUI search API reference — searchable, suggestions, scopes, tokens, and programmatic focus
 skill_type: reference
 ---
 
 # SwiftUI Search API Reference
 
-A reference for SwiftUI's search APIs, from the `.searchable` modifier (iOS 15) through search tokens and programmatic focus control (iOS 18). It covers the foundation that the iOS 26 search refinements build on.
+A reference for SwiftUI's search APIs, from the `.searchable` modifier through search tokens and programmatic focus control. It covers the foundation that the iOS 26 search refinements build on.
 
 ## When to Use This Reference
 
@@ -46,22 +46,22 @@ Questions you can ask your assistant that will draw from this reference:
 - The suggestions closure and `.searchCompletion(_:)` for auto-fill
 - `onSubmit(of: .search)`, and when to filter vs submit
 
-### Scopes (iOS 16+)
+### Scopes
 - `.searchScopes(_:_:)`
-- `SearchScopeActivation`: `.automatic`, `.onTextEntry`, `.onSearchPresentation` (iOS 16.4+)
+- `SearchScopeActivation`: `.automatic`, `.onTextEntry`, `.onSearchPresentation`
 
-### Tokens (iOS 16+)
+### Tokens
 - `.searchable(text:tokens:token:)` and suggested tokens
-- The `isPresented` parameter (iOS 17+)
+- The `isPresented` parameter
 - Combining tokens with text filtering
 
-### Programmatic Control (iOS 18+)
+### Programmatic Control
 - `.searchFocused(_:)` and `.searchFocused(_:equals:)`
 - `searchFocused` vs `dismissSearch`
 
 ### Platform Behavior
-- iOS (bottom-aligned from iOS 26), iPadOS, macOS, watchOS, tvOS
-- `.searchPresentationToolbarBehavior(.avoidHidingContent)` (iOS 17.1+)
+- iOS (bottom-aligned), iPadOS, macOS, watchOS, tvOS
+- `.searchPresentationToolbarBehavior(.avoidHidingContent)`
 
 ### Common Gotchas
 - Search field doesn't appear
@@ -105,7 +105,7 @@ var filteredRecipes: [Recipe] {
 
 ## Documentation Scope
 
-This page documents the `search-ref` skill (in the `axiom-swiftui` suite), which covers the foundational search APIs from iOS 15 to iOS 18.
+This page documents the `search-ref` skill (in the `axiom-swiftui` suite), which covers the foundational search APIs.
 
 ## Related
 

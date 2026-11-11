@@ -43,17 +43,17 @@ Questions you can ask your assistant that will draw from this reference:
 
 ## What's Covered
 
-- `PHPickerViewController` (iOS 14+): configuration, filters, presentation, delegate, and `PHPickerResult`
-- `PhotosPicker` (iOS 16+): filters, selection behaviors, embedded styles (presentation, inline, compact; iOS 17+), disabled capabilities, accessory visibility, and HDR preservation
+- `PHPickerViewController`: configuration, filters, presentation, delegate, and `PHPickerResult`
+- `PhotosPicker`: filters, selection behaviors, embedded styles (presentation, inline, compact), disabled capabilities, accessory visibility, and HDR preservation
 - Picker metadata stripping and search seeding (iOS 27) — `PHPickerMetadataOptions`, `PHPickerSearchText`, `photosPickerMetadataOptions(_:)`, `photosPickerSearchText(_:)`
 - Shared album sheets (iOS 27) — `photosSharedAlbumCreationSheet` / `…PostingSheet` / `…CustomizationSheet`, `PHSharedAlbumCreationResult`, `PHSharedAlbumCreationSharingPolicy`
 - Apple Reference Image (iOS and macOS 27) — `PHReferenceImageInfo`, `imageContainsReferenceImageData`, and the four `photosReferenceImageViewer(…)` modifiers
 - `PhotosPickerItem` loading with `Transferable` and custom transfer representations
 - `PHPhotoLibrary` authorization statuses, access levels (`.readWrite`, `.addOnly`), and the limited library picker
 - `PHAsset` properties, media types, subtypes, and fetch options
-- `PHAssetCreationRequest` from a `UIImage`, a file URL, resources, and a deferred photo proxy (iOS 17+); custom albums
+- `PHAssetCreationRequest` from a `UIImage`, a file URL, resources, and a deferred photo proxy; custom albums
 - `PHFetchResult` access patterns and enumeration
-- `PHImageManager` image and video requests, delivery modes, and secondary degraded images (iOS 17+)
+- `PHImageManager` image and video requests, delivery modes, and secondary degraded images
 - `PHChange` handling with incremental updates for collection views
 - Persistent change history observer (iOS 27) — `PHPhotoLibraryPersistentChangesObserver`, `register(_:)` / `unregisterPersistentChangesObserver(_:)`, `fetchPersistentChanges(since:)`, `PHPhotosError.persistentChangeTokenExpired`
 - Asset metadata editing (iOS 27) — `addKeyword(_:)` / `removeKeyword(_:)`, `rating` (`PHAsset.Rating`), `caption`, `setLivePhotoVideoPlaybackEnabled(_:)`, `revertAssetContent(to:)`, `originalResourceChoice`, `PHAssetExtendedMetadata`, `prefetchAssetExtendedMetadata`
@@ -78,9 +78,9 @@ This page documents the `photo-library-ref` skill (in the `axiom-media` suite), 
 | `.restricted` | Parental controls limit access |
 | `.denied` | User denied access |
 | `.authorized` | Full access granted |
-| `.limited` | Access to user-selected photos only (iOS 14+) |
+| `.limited` | Access to user-selected photos only |
 
-### PhotosPicker Styles (iOS 17+)
+### PhotosPicker Styles
 
 | Style | Description |
 |-------|-------------|

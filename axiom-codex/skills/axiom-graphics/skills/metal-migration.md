@@ -482,7 +482,3 @@ After completing the port:
 **Tools**: MetalANGLE, MoltenVK
 
 **Skills**: axiom-graphics (skills/metal-migration-ref.md), axiom-graphics (skills/metal-migration-diag.md)
-
----
-
-**Platforms**: iOS 12+, macOS 10.14+, tvOS 12+

@@ -1,11 +1,11 @@
 ---
 name: design-for-watchos
-description: Use when picking top-level navigation on watchOS (TabView verticalPage, NavigationSplitView, NavigationStack), placing toolbar buttons, adding full-color container backgrounds, designing for Always On, or auditing a watchOS 10+ app for Liquid Glass material consistency.
+description: Use when picking top-level navigation on watchOS (TabView verticalPage, NavigationSplitView, NavigationStack), placing toolbar buttons, adding full-color container backgrounds, designing for Always On, or auditing a watchOS app for Liquid Glass material consistency.
 ---
 
 # Designing for watchOS
 
-Design patterns for watchOS 10 and later: vertical scrolling with the Digital Crown, glanceable screens, toolbar placement, full-color backgrounds, and designing for the two brightness levels of Always On.
+Design patterns for watchOS: vertical scrolling with the Digital Crown, glanceable screens, toolbar placement, full-color backgrounds, and designing for the two brightness levels of Always On.
 
 ## When to Use
 
@@ -15,7 +15,7 @@ Use this skill when you're:
 - Adding full-color or gradient backgrounds that flow through navigation bars and toolbars
 - Designing screens for Always On without exposing sensitive data
 - Reviewing a screen for glanceability and vertical scrolling
-- Auditing a watchOS 10+ app for consistency with the watchOS 26 Liquid Glass materials
+- Auditing a watchOS app for consistency with the watchOS 26 Liquid Glass materials
 
 **Core principle:** Glanceable first, vertical by default, and the fewest taps to the destination. Design for two seconds of attention; anything that needs a third tap probably belongs on the iPhone.
 

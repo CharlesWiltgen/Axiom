@@ -1,38 +1,35 @@
 
 # PencilKit + PaperKit — Drawing & Markup
 
-PencilKit gives you a system-quality drawing canvas (`PKCanvasView`) and the platform tool picker (`PKToolPicker`) with almost no code. PaperKit — new in the 26 SDKs — layers a full *markup* experience on top: shapes, images, text boxes, and PencilKit drawing in one canvas, powered by the same engine Notes, Markup, QuickLook, and the Journal app use.
+PencilKit gives you a system-quality drawing canvas (`PKCanvasView`) and the platform tool picker (`PKToolPicker`) with almost no code. PaperKit layers a full *markup* experience on top: shapes, images, text boxes, and PencilKit drawing in one canvas, powered by the same engine Notes, Markup, QuickLook, and the Journal app use.
 
 ## Core mental model
 
 PencilKit is **UIKit**. `PKCanvasView` is a `UIScrollView` subclass; there is no SwiftUI-native canvas, so every SwiftUI integration wraps it in `UIViewRepresentable`. The canvas owns a `PKDrawing` — the vector stroke data. You persist that drawing's `dataRepresentation()`, never the view. The tool picker is a *separate* object you attach to the canvas as an observer and show against a first responder.
 
-PaperKit sits one level up. A `PaperMarkupViewController` renders an interactive canvas backed by a `PaperMarkup` data model that stores **both** the markup elements and a PencilKit drawing. PaperKit is **26.0+ only** — gate every use.
+PaperKit sits one level up. A `PaperMarkupViewController` renders an interactive canvas backed by a `PaperMarkup` data model that stores **both** the markup elements and a PencilKit drawing.
 
 ## When to Use This Skill
 
 - Adding a drawing, handwriting, or annotation canvas with `PKCanvasView` + `PKToolPicker`
 - Persisting, loading, or re-rendering `PKDrawing` data
-- Building custom tools into the tool picker (iPadOS 18+)
+- Building custom tools into the tool picker
 - Wiring Apple Pencil Pro features — double-tap, squeeze, barrel roll, hover pose, haptics
-- Adding a rich markup canvas (shapes / images / text + drawing) with PaperKit (26.0+)
+- Adding a rich markup canvas (shapes / images / text + drawing) with PaperKit
 - Bridging any of the above into SwiftUI
 
 For the full type/property surface, see `skills/pencilkit-paperkit-ref.md`. For wrapping UIKit in SwiftUI, see `skills/uikit-bridging.md`. For persisting the drawing blob in a store, see axiom-data.
 
-## System Requirements
+## Platform and Hardware Requirements
 
-| API | Availability |
-|-----|--------------|
-| `PKCanvasView`, `PKToolPicker`, `setVisible(_:forFirstResponder:)`, `addObserver(_:)` | iOS 13+, iPadOS 13+, Mac Catalyst 13.1+, visionOS 1+ — **no native macOS** |
-| `PKStroke`, `PKStrokePoint`, `PKInk` (stroke introspection) | iOS 14+ |
-| `PKToolPicker.init(toolItems:)`, `PKToolPickerCustomItem`, accessory bar button | iPadOS 18+, visionOS 2+ |
-| Double-tap (`pencilInteraction(_:didReceiveTap:)`, `.onPencilDoubleTap`) | iPadOS 12.1+ (Apple Pencil 2nd gen) |
-| Squeeze + hover pose (`didReceiveSqueeze:`, `.onPencilSqueeze`), `UITouch.rollAngle` | iOS/iPadOS 17.5+ (Apple Pencil Pro) |
-| `UICanvasFeedbackGenerator` (canvas haptics) | iOS 17.5+ — SwiftUI `.sensoryFeedback(.alignment / .pathComplete)` itself is iOS 17.0+ |
-| PaperKit (`PaperMarkupViewController`, `PaperMarkup`, `MarkupEditViewController`, `MarkupToolbarViewController`, `FeatureSet`) | iOS / iPadOS / Mac Catalyst / macOS / visionOS 26.0+ |
+| API | Requirement |
+|-----|-------------|
+| `PKCanvasView`, `PKToolPicker` | iOS, iPadOS, Mac Catalyst, visionOS — **no native macOS** |
+| Double-tap (`pencilInteraction(_:didReceiveTap:)`, `.onPencilDoubleTap`) | Apple Pencil 2nd gen |
+| Squeeze + hover pose (`didReceiveSqueeze:`, `.onPencilSqueeze`), `UITouch.rollAngle` | Apple Pencil Pro |
+| PaperKit (`PaperMarkupViewController`, `PaperMarkup`, `MarkupEditViewController`, `MarkupToolbarViewController`, `FeatureSet`) | iOS, iPadOS, Mac Catalyst, visionOS, and native macOS |
 
-PencilKit runs on Mac Catalyst, but the **tool picker does not display on Catalyst** — provide your own tool UI there. PaperKit *does* run natively on macOS 26 (Tahoe).
+PencilKit runs on Mac Catalyst, but the **tool picker does not display on Catalyst** — provide your own tool UI there. PaperKit *does* run natively on macOS.
 
 ## Critical Gotchas
 
@@ -44,7 +41,6 @@ PencilKit runs on Mac Catalyst, but the **tool picker does not display on Cataly
 | Saved drawing won't reload | You archived the *view* (or a screenshot), not the drawing | Persist `drawing.dataRepresentation()`; restore with `PKDrawing(data:)` |
 | Squeeze handler never fires | A device-global preference can route squeeze to a system shortcut — your app then gets no event | Treat squeeze as an enhancement; never gate a core feature on it |
 | Finger drawing does nothing | Default `drawingPolicy` becomes pencil-only once a pencil is used | Set `canvas.drawingPolicy = .anyInput` to allow finger / Simulator drawing |
-| PaperKit symbols won't compile | PaperKit is 26.0+ only | Wrap in `if #available(iOS 26, *)` with a fallback |
 
 ## Part 1 — The canvas + tool picker (the part everyone gets wrong)
 
@@ -163,7 +159,7 @@ Treat squeeze as a single discrete action. If the device preference is set to ru
 
 ## Part 5 — Apple Pencil Pro: barrel roll, hover, haptics
 
-`PKCanvasView` applies barrel roll to the marker and fountain pen automatically. For a *custom* canvas, read `rollAngle` (iOS 17.5+, returns `0` on pencils without the sensor) from `UITouch` or `UIHoverGestureRecognizer`.
+`PKCanvasView` applies barrel roll to the marker and fountain pen automatically. For a *custom* canvas, read `rollAngle` (returns `0` on pencils without the sensor) from `UITouch` or `UIHoverGestureRecognizer`.
 
 ```swift
 override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -181,7 +177,7 @@ override func touchesEstimatedPropertiesUpdated(_ touches: Set<UITouch>) {
 
 Use roll for *stroke input*, not for driving UI controls. For drawing haptics, use `UICanvasFeedbackGenerator` (`.alignment` when snapping to a guide, `.pathComplete` when a stroke snaps to a recognized shape), or SwiftUI's `.sensoryFeedback(.alignment, trigger:)` / `.pathComplete`.
 
-## Part 6 — Custom tools in the tool picker (iPadOS 18+)
+## Part 6 — Custom tools in the tool picker
 
 `init(toolItems:)` lets you choose and order the picker's tools, and `PKToolPickerCustomItem` adds *your* tool (a stamp, a retouch brush) alongside the system tools. When a custom item is selected, drawing on observing canvases is turned off and **your app does the rendering** — PencilKit only does the picking.
 
@@ -201,7 +197,7 @@ let picker = PKToolPicker(toolItems: [
 
 Call the item's `reloadImage()` when a custom attribute changes so the picker thumbnail updates.
 
-## Part 7 — PaperKit (26.0+)
+## Part 7 — PaperKit
 
 PaperKit is built from three pieces:
 
@@ -210,16 +206,14 @@ PaperKit is built from three pieces:
 - **The insertion menu** — `MarkupEditViewController` on iOS/iPadOS/visionOS, or a `MarkupToolbarViewController` on macOS.
 
 ```swift
-if #available(iOS 26, *) {
-    let markupModel = PaperMarkup(bounds: view.bounds)
-    let markupVC = PaperMarkupViewController(markup: markupModel, supportedFeatureSet: .latest)
-    addChild(markupVC)
-    view.addSubview(markupVC.view)
-    markupVC.didMove(toParent: self)
+let markupModel = PaperMarkup(bounds: view.bounds)
+let markupVC = PaperMarkupViewController(markup: markupModel, supportedFeatureSet: .latest)
+addChild(markupVC)
+view.addSubview(markupVC.view)
+markupVC.didMove(toParent: self)
 
-    let toolPicker = PKToolPicker()
-    toolPicker.addObserver(markupVC)               // markup VC reacts to tool changes
-}
+let toolPicker = PKToolPicker()
+toolPicker.addObserver(markupVC)               // markup VC reacts to tool changes
 ```
 
 **Forwards compatibility is mandatory.** A drawing saved by a newer OS may not load on an older one. On load, verify the content version; on mismatch, show a pre-rendered thumbnail (render it at save time with the model's `draw` into a `CGContext`) rather than failing. This is what Notes does. To proactively drop content an older `FeatureSet` can't render, call `markup.removeContentUnsupported(by: .version1)` before saving or displaying.
@@ -252,7 +246,6 @@ func transcribe(_ drawing: PKDrawing) async -> String? {
 - Leaving `drawingPolicy` at `.default` and wondering why finger/Simulator drawing is dead.
 - Gating a core feature on squeeze — the user may have routed it to a system shortcut.
 - Assuming barrel roll / squeeze exist — they are Apple Pencil Pro only; `rollAngle` is `0` otherwise.
-- Calling PaperKit without an availability gate — it is 26.0+ and will not compile against older SDK targets.
 - Skipping PaperKit forwards-compatibility — newer files fail to open with no fallback thumbnail.
 - Calling `PKStrokeRecognizer` synchronously (`OS27`) — it's an actor; every call is `await`, and you must `updateDrawing` before reading results.
 - Running stroke slicing (`erasePath`/`substroke`, `OS27`) on the main thread — it's expensive on complex drawings; do it off-main.

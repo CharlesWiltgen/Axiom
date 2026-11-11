@@ -64,12 +64,12 @@ flowchart LR
   - *"I need to query messages with their authors and reaction counts in one query. How do I write the JOIN?"*
   - *"I want to observe notes with a specific tag and update the UI whenever they change."*
 
-- **[SwiftData](/skills/persistence/swiftdata)** – iOS 26+ features, @Model, @Query patterns, and Swift 6 concurrency
+- **[SwiftData](/skills/persistence/swiftdata)** – @Model, @Query patterns, and Swift 6 concurrency
   - *"I have a notes app with folders. How do I filter and sort with @Query?"*
   - *"When a user deletes a task list, all tasks should auto-delete too. How do I set up cascading deletes?"*
 
-- **[Core Data](/skills/persistence/core-data)** – Stack setup, concurrency patterns, relationship modeling for iOS 16 and earlier
-  - *"I'm targeting iOS 16. How do I set up Core Data with CloudKit sync?"*
+- **[Core Data](/skills/persistence/core-data)** – Stack setup, concurrency patterns, relationship modeling, and features SwiftData lacks
+  - *"How do I set up Core Data with the public CloudKit database?"*
   - *"I'm getting thread-confinement errors. How do I use background contexts correctly?"*
 
 - **[Codable](/skills/persistence/codable)** – JSON encoding/decoding, Codable conformance, handling decode errors, date strategies

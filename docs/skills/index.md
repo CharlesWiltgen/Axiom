@@ -68,7 +68,7 @@ Skills are the Apple-platform guidance Axiom gives your assistant, which loads t
 | [**coreml-deployment**](/skills/machine-learning/coreml) | Run a model in your app: pre-warming, Swift 6-safe prediction, KV-cache, multifunction, `MLTensor` |
 | [**coreml-ref**](/reference/coreml-ref) | Core ML API reference, `MLTensor`, `MLComputePlan`, `coremltools` index |
 | [**coreml-diag**](/diagnostic/coreml-diag) | Load errors, slowness, memory growth, accuracy loss after compression |
-| [**speech**](/skills/machine-learning/speech) | Speech-to-text with `SpeechAnalyzer` (iOS 26+), live and file transcription |
+| [**speech**](/skills/machine-learning/speech) | Speech-to-text with `SpeechAnalyzer`, live and file transcription |
 
 ### Debugging
 
@@ -101,7 +101,7 @@ Skills are the Apple-platform guidance Axiom gives your assistant, which loads t
 | [**swift-concurrency**](/skills/concurrency/swift-concurrency) | Swift 6 actor isolation, `Sendable` errors, data races |
 | [**swift-concurrency-ref**](/reference/swift-concurrency-ref) | Actor, `Sendable`, `Task`, `TaskGroup`, and `AsyncStream` API reference |
 | [**swift-performance**](/skills/concurrency/swift-performance) | ARC overhead, unspecialized generics, allocation optimization |
-| [**synchronization**](/skills/concurrency/synchronization) | Thread-safe primitives: `Mutex` (iOS 18+), `OSAllocatedUnfairLock`, `Atomic` |
+| [**synchronization**](/skills/concurrency/synchronization) | Thread-safe primitives: `Mutex`, `OSAllocatedUnfairLock`, `Atomic` |
 
 ### Persistence & Storage
 
@@ -111,7 +111,7 @@ Skills are the Apple-platform guidance Axiom gives your assistant, which loads t
 | [**cloudkit-ref**](/reference/cloudkit-ref) | CloudKit sync, `CKSyncEngine`, `CKRecord`, shared database, conflict resolution |
 | [**cloud-sync-diag**](/diagnostic/cloud-sync-diag) | File not syncing, CloudKit errors, sync conflicts, iCloud upload failures |
 | [**codable**](/skills/persistence/codable) | JSON encoding/decoding, Codable conformance, handling decode errors, date strategies |
-| [**core-data**](/skills/persistence/core-data) | Core Data stack, concurrency patterns, relationship modeling, apps that support iOS 16 and earlier |
+| [**core-data**](/skills/persistence/core-data) | Core Data stack, concurrency patterns, relationship modeling, features SwiftData lacks |
 | [**database-migration**](/skills/persistence/database-migration) | Adding database columns, schema changes, migration errors |
 | [**file-protection-ref**](/reference/file-protection-ref) | `FileProtectionType`, file encryption, data protection, secure storage |
 | [**grdb**](/skills/persistence/grdb) | Raw SQL queries, complex joins, `ValueObservation` |
@@ -133,32 +133,32 @@ Skills are the Apple-platform guidance Axiom gives your assistant, which loads t
 | [**apple-docs**](/skills/integration/apple-docs) | Apple's official for-LLM guides and Swift compiler diagnostics from Xcode |
 | [**apple-docs-research**](/skills/integration/apple-docs-research) | Researching Apple frameworks, getting WWDC transcripts, using sosumi.ai |
 | [**app-discoverability**](/skills/integration/app-discoverability) | App Intents, App Shortcuts, Core Spotlight, and `NSUserActivity` for Spotlight and Siri suggestions |
-| [**app-intents-ref**](/reference/app-intents-ref) | Siri, Apple Intelligence, Shortcuts, Spotlight integration (iOS 16+) |
+| [**app-intents-ref**](/reference/app-intents-ref) | Siri, Apple Intelligence, Shortcuts, Spotlight integration |
 | [**app-schemas-ref**](/reference/app-schemas-ref) | The required parameters, properties, enum cases, and return types of every App Intents schema, generated from the iOS 27 SDK |
 | [**app-shortcuts-ref**](/reference/app-shortcuts-ref) | App Shortcuts, instant Siri availability, suggested phrases |
-| [**avfoundation-ref**](/reference/avfoundation-ref) | `AVAudioSession`, `AVAudioEngine`, bit-perfect DAC output, iOS 26+ spatial audio capture |
-| [**background-processing**](/skills/integration/background-processing) | `BGTaskScheduler`, background `URLSession`, `BGContinuedProcessingTask` (iOS 26+) |
+| [**avfoundation-ref**](/reference/avfoundation-ref) | `AVAudioSession`, `AVAudioEngine`, bit-perfect DAC output, spatial audio capture |
+| [**background-processing**](/skills/integration/background-processing) | `BGTaskScheduler`, background `URLSession`, `BGContinuedProcessingTask` |
 | [**camera-capture**](/skills/integration/camera-capture) | `AVCaptureSession`, camera preview, photo and video recording |
 | [**core-location**](/skills/integration/core-location) | `CLLocationUpdate`, `CLMonitor`, geofencing, background location |
 | [**core-spotlight-ref**](/reference/core-spotlight-ref) | Core Spotlight search, `NSUserActivity`, `CSSearchableItem`, `IndexedEntity` |
 | [**eventkit + contacts**](/skills/integration/eventkit-contacts) | Calendar events, reminders, and contact access: four skills covering EventKit and EventKitUI, Contacts and ContactsUI, and ContactProvider |
 | [**extensions-widgets**](/skills/integration/extensions-widgets) | Implementing widgets and Control Center controls |
 | [**extensions-widgets-ref**](/reference/extensions-widgets-ref) | WidgetKit, Control Center controls, and App Groups data sharing API reference |
-| [**foundation-models**](/skills/integration/foundation-models) | On-device AI with Apple's Foundation Models framework (iOS 26+) |
+| [**foundation-models**](/skills/integration/foundation-models) | On-device AI with Apple's Foundation Models framework |
 | [**foundation-models-guardrails**](/skills/integration/foundation-models-guardrails) | When to relax guardrails for content transformations, and proving it's safe |
 | [**foundation-models-diag**](/diagnostic/foundation-models-diag) | Foundation Models troubleshooting (context exceeded, guardrails, slow generation) |
 | [**foundation-models-ref**](/reference/foundation-models-ref) | Complete Foundation Models API reference with WWDC examples |
 | [**live-activities**](/skills/integration/live-activities) | Live Activities and the Dynamic Island: ActivityKit lifecycle, push and broadcast updates |
 | [**in-app-purchases**](/skills/integration/in-app-purchases) | StoreKit 2 implementation, subscriptions, transaction handling |
 | [**mapkit**](/skills/integration/mapkit) | SwiftUI `Map`, `MKMapView`, annotations, search, directions |
-| [**network-framework-ref**](/reference/network-framework-ref) | Network.framework API reference: `NWConnection` (iOS 12+), `NetworkConnection` (iOS 26+), TLV framing, Wi-Fi Aware |
+| [**network-framework-ref**](/reference/network-framework-ref) | Network.framework API reference: `NWConnection`, `NetworkConnection`, TLV framing, Wi-Fi Aware |
 | [**networking**](/skills/integration/networking) | Implementing UDP/TCP connections, migrating from sockets, debugging connection failures |
 | [**networking-diag**](/diagnostic/networking-diag) | Connection timeouts, TLS failures, data not arriving, performance issues |
 | [**now-playing**](/skills/integration/now-playing) | Now Playing metadata, Lock Screen and Control Center integration, remote commands |
 | [**photo-library**](/skills/integration/photo-library) | `PHPickerViewController`, `PhotosPicker`, photo selection and access |
 | [**siri-audio**](/skills/integration/siri-audio) | Siri playback in audio apps — the Audio schema domain (iOS 27), SiriKit media for classic Siri, and Now Playing commands |
 | [**siri-notes-reminders**](/skills/integration/siri-notes-reminders) | Siri in notes, list, and to-do apps — moving from the deprecated SiriKit Lists and Notes intents to the Notes and Reminders schemas (iOS 27) |
-| [**storekit-ref**](/reference/storekit-ref) | Complete StoreKit 2 API reference, including the iOS 18.4, iOS 26.4, and OS 27 additions |
+| [**storekit-ref**](/reference/storekit-ref) | Complete StoreKit 2 API reference, including the iOS 26.4 and OS 27 additions |
 | [**tvos**](/skills/integration/tvos) | tvOS development — focus engine, top shelf, platform differences |
 
 ### Testing

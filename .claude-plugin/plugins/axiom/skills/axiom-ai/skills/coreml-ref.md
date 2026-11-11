@@ -2,19 +2,19 @@
 
 CoreML Swift API (checked against the iOS 27.1 SDK) + coremltools 9.0 Python index. Patterns and discipline → `coreml-deployment.md`; conversion decisions → `coreml-conversion.md`; compression decisions → `coreml-compression.md`; 27-cycle LLM runtime → `core-ai.md`.
 
-Versions are iOS; same APIs on macOS/tvOS/watchOS/visionOS at the matching release unless noted. The 27.1 SDK adds no new CoreML API (Swift interface or headers).
+Every API here is on every platform unless a row says otherwise (`not watchOS`). The 27.1 SDK adds no new CoreML API (Swift interface or headers).
 
 ## Part 1 — Model Lifecycle
 
 ### Loading
 
-| API | Availability | Notes |
-|---|---|---|
-| `MLModel.load(contentsOf:configuration:) async throws` | iOS 15 | preferred; `configuration` defaults to `MLModelConfiguration()`; URL = `.mlmodelc` |
-| `MLModel.load(asset:configuration:) async throws` | iOS 16 | from `MLModelAsset`; no default configuration |
-| `MLModel(contentsOf:configuration:) throws` | iOS 12 | synchronous — blocks caller |
-| `MLModel.compileModel(at:) async throws -> URL` | iOS 16, not watchOS | `.mlmodel`/`.mlpackage` → temporary `.mlmodelc`; move it to keep it |
-| `MLModel.compileModel(at:) throws -> URL` | not watchOS | sync; header marks it to-be-deprecated |
+| API | Notes |
+|---|---|
+| `MLModel.load(contentsOf:configuration:) async throws` | preferred; `configuration` defaults to `MLModelConfiguration()`; URL = `.mlmodelc` |
+| `MLModel.load(asset:configuration:) async throws` | from `MLModelAsset`; no default configuration |
+| `MLModel(contentsOf:configuration:) throws` | synchronous — blocks caller |
+| `MLModel.compileModel(at:) async throws -> URL` | not watchOS; `.mlmodel`/`.mlpackage` → temporary `.mlmodelc`; move it to keep it |
+| `MLModel.compileModel(at:) throws -> URL` | not watchOS; sync; header marks it to-be-deprecated |
 
 Specialization cache, invalidation, Core ML instrument load labels → `coreml-deployment.md` (Load, Cache, Pre-Warm).
 
@@ -28,40 +28,38 @@ Specialization cache, invalidation, Core ML instrument load labels → `coreml-d
 
 ### MLModelAsset
 
-| API | Availability |
-|---|---|
-| `MLModelAsset(url:)` — compiled `.mlmodelc` | iOS 18 |
-| `MLModelAsset(specification:)` — in-memory spec `Data` | iOS 16, not watchOS |
-| `MLModelAsset(specification:blobMapping:)` | iOS 18, not watchOS |
-| `try await asset.functionNames` / `modelDescription` / `modelDescription(of:)` | iOS 18 |
+- `MLModelAsset(url:)` — compiled `.mlmodelc`
+- `MLModelAsset(specification:)` — in-memory spec `Data`; not watchOS
+- `MLModelAsset(specification:blobMapping:)` — not watchOS
+- `try await asset.functionNames` / `modelDescription` / `modelDescription(of:)`
 
 - `functionNames` = `[]` on a single-function model (measured, macOS 27.2)
 - `modelDescription(of:)` with a name not in `functionNames` (including `"main"` on a single-function model) raises an uncaught `NSInvalidArgumentException` (`The specified function name: X is not among the available function names: [...]`) → **process abort**, not a throw; `do`/`catch` can't intercept it (measured, macOS 27.2). Guard with `functionNames.contains(name)`; single-function model → `modelDescription`
 
 ### MLModelConfiguration
 
-| Property | Availability | Notes |
-|---|---|---|
-| `computeUnits` | iOS 12 | Part 2 |
-| `functionName: String?` | iOS 18 | `nil` → default function; multifunction: a name from `functionNames`; single-function ML Program: only `"main"`; NeuralNetwork: only `nil`; anything else → load throws (`coreml-diag.md` Load Failures) |
-| `optimizationHints` (`MLOptimizationHints`) | iOS 17.4 | set in place: `configuration.optimizationHints.reshapeFrequency = .infrequent` |
-| ↳ `reshapeFrequency` | iOS 17.4 | `.frequent` (default): fast shape switching, skips shape-specific optimization; `.infrequent`: stable shapes, re-optimizes on each shape change, faster predictions per seen shape |
-| ↳ `specializationStrategy` | iOS 18 | `.default`; `.fastPrediction`: lower prediction latency "at the potential cost of specialization time, memory footprint, and the disk space usage of specialized artifacts" (SDK header) |
-| `allowLowPrecisionAccumulationOnGPU` | iOS 13 | |
-| `preferredMetalDevice` | iOS 13 | |
-| `modelDisplayName` | iOS 16 | |
-| `parameters: [MLParameterKey: Any]?` | iOS 13 | model/update parameters |
+| Property | Notes |
+|---|---|
+| `computeUnits` | Part 2 |
+| `functionName: String?` | `nil` → default function; multifunction: a name from `functionNames`; single-function ML Program: only `"main"`; NeuralNetwork: only `nil`; anything else → load throws (`coreml-diag.md` Load Failures) |
+| `optimizationHints` (`MLOptimizationHints`) | set in place: `configuration.optimizationHints.reshapeFrequency = .infrequent` |
+| ↳ `reshapeFrequency` | `.frequent` (default): fast shape switching, skips shape-specific optimization; `.infrequent`: stable shapes, re-optimizes on each shape change, faster predictions per seen shape |
+| ↳ `specializationStrategy` | `.default`; `.fastPrediction`: lower prediction latency "at the potential cost of specialization time, memory footprint, and the disk space usage of specialized artifacts" (SDK header) |
+| `allowLowPrecisionAccumulationOnGPU` | |
+| `preferredMetalDevice` | |
+| `modelDisplayName` | |
+| `parameters: [MLParameterKey: Any]?` | model/update parameters |
 
 ## Part 2 — Compute Availability
 
-| `MLComputeUnits` | Availability | Runs on |
-|---|---|---|
-| `.all` | iOS 12 | CPU + GPU + Neural Engine |
-| `.cpuAndNeuralEngine` | iOS 16 | excludes GPU |
-| `.cpuAndGPU` | iOS 12 | excludes Neural Engine |
-| `.cpuOnly` | iOS 12 | CPU |
+| `MLComputeUnits` | Runs on |
+|---|---|
+| `.all` | CPU + GPU + Neural Engine |
+| `.cpuAndNeuralEngine` | excludes GPU |
+| `.cpuAndGPU` | excludes Neural Engine |
+| `.cpuOnly` | CPU |
 
-`MLComputeDevice` (iOS 17, Swift enum, Sendable): `.cpu(MLCPUComputeDevice)`, `.gpu(MLGPUComputeDevice)`, `.neuralEngine(MLNeuralEngineComputeDevice)`.
+`MLComputeDevice` (Swift enum, Sendable): `.cpu(MLCPUComputeDevice)`, `.gpu(MLGPUComputeDevice)`, `.neuralEngine(MLNeuralEngineComputeDevice)`.
 - `MLModel.availableComputeDevices` → devices Core ML predictions can use
 - `MLComputeDevice.allComputeDevices` → all hardware, including devices unavailable to Core ML
 - GPU has no `name` → `gpu.metalDevice.name`; Neural Engine → `totalCoreCount`
@@ -87,24 +85,24 @@ func neuralEngineAvailable() -> Bool {
 }
 ```
 
-`MLComputePolicy` (iOS 18, `MLTensor` only): `.cpuOnly`, `.cpuAndGPU`, `MLComputePolicy(_ computeUnits: MLComputeUnits)` → `withMLTensorComputePolicy(_:_:)`.
+`MLComputePolicy` (`MLTensor` only): `.cpuOnly`, `.cpuAndGPU`, `MLComputePolicy(_ computeUnits: MLComputeUnits)` → `withMLTensorComputePolicy(_:_:)`.
 
 ## Part 3 — Prediction APIs
 
-| Call | Availability | Notes |
-|---|---|---|
-| `prediction(from:) throws` / `prediction(from:options:) throws` | iOS 11 | sync; not thread-safe |
-| `prediction(from:options:) async throws` | iOS 17 | `options` defaults; Apple: thread-safe, best-effort cancellation |
-| `predictions(fromBatch:) throws` | iOS 12 | batch |
-| `predictions(from:options:) throws` | iOS 12 | batch with options; `predictions(from: batch)` alone → `missing argument for parameter 'options'` |
-| `prediction(from:using:) throws` / `prediction(from:using:options:) throws` | iOS 18 | sync, stateful |
-| `prediction(from:using:options:) async throws` | iOS 18 | async, stateful |
-| `prediction(from: [String: MLTensor]) async throws -> [String: MLTensor]` | iOS 18 | all inputs/outputs must be multiarrays |
-| `prediction(from: [String: MLTensor], using:) async throws` | iOS 18 | stateful tensor form |
+| Call | Notes |
+|---|---|
+| `prediction(from:) throws` / `prediction(from:options:) throws` | sync; not thread-safe |
+| `prediction(from:options:) async throws` | `options` defaults; Apple: thread-safe, best-effort cancellation |
+| `predictions(fromBatch:) throws` | batch |
+| `predictions(from:options:) throws` | batch with options; `predictions(from: batch)` alone → `missing argument for parameter 'options'` |
+| `prediction(from:using:) throws` / `prediction(from:using:options:) throws` | sync, stateful |
+| `prediction(from:using:options:) async throws` | async, stateful |
+| `prediction(from: [String: MLTensor]) async throws -> [String: MLTensor]` | all inputs/outputs must be multiarrays |
+| `prediction(from: [String: MLTensor], using:) async throws` | stateful tensor form |
 
-`MLPredictionOptions.outputBackings` (iOS 16): `[featureName: CVPixelBuffer | MLMultiArray]` preallocated outputs; Core ML may ignore them (unknown name, unsupported model, batch mode) → compare output object identity to check; page-aligned `MLMultiArray` / IOSurface-backed pixel buffers perform best.
+`MLPredictionOptions.outputBackings`: `[featureName: CVPixelBuffer | MLMultiArray]` preallocated outputs; Core ML may ignore them (unknown name, unsupported model, batch mode) → compare output object identity to check; page-aligned `MLMultiArray` / IOSurface-backed pixel buffers perform best.
 
-### State (iOS 18)
+### State
 
 | API | Notes |
 |---|---|
@@ -122,19 +120,19 @@ Rules (SDK header): serialize predictions sharing one `MLState`, or behavior is 
 |---|---|
 | `MLModel`, `MLModelConfiguration`, `MLComputePlan`, `MLImageConstraint`, `any MLFeatureProvider`, `MLDictionaryFeatureProvider` | no |
 | `MLState`, `MLTensor`, `MLShapedArray`, `MLShapedArraySlice`, `MLComputeDevice`, `MLComputePolicy`, `MLOptimizationHints` | yes |
-| `MLSendableFeatureValue` (iOS 18) | yes — `MLSendableFeatureValue(_ value: MLFeatureValue)` failable; back via `MLFeatureValue(_:)` |
+| `MLSendableFeatureValue` | yes — `MLSendableFeatureValue(_ value: MLFeatureValue)` failable; back via `MLFeatureValue(_:)` |
 | `CVPixelBuffer` | no (conformance explicitly unavailable) |
 | `CGImage` | yes |
 
 Consequences and the three prediction shapes → `coreml-deployment.md`.
 
-## Part 4 — MLTensor (iOS 18)
+## Part 4 — MLTensor
 
 | Area | API |
 |---|---|
 | Create | `MLTensor(shape:scalars:scalarType:)`, `MLTensor(_ shapedArray:)`, `MLTensor(_ scalars:scalarType:)`, nested array literal, `MLTensor(zeros:scalarType:)` / `(ones:scalarType:)` / `(repeating:shape:)`, `(randomNormal:…)` / `(randomUniform:…)`, `(rangeFrom:to:by:)`, `(linearSpaceFrom:through:count:)`, `(concatenating:alongAxis:)`, `(stacking:alongAxis:)` |
 | Inspect | `shape`, `rank`, `scalarCount`, `scalarType`, `isScalar` |
-| Math | `+ - * / %` (tensor or scalar, broadcasting), `matmul`, `pow`, `exp`, `log`, `squareRoot`, `rsqrt`, `abs`, …, `softmax(alongAxis:)` (default last axis), `clamped(to:)`; free functions `pointwiseMin(_:_:)` / `pointwiseMax(_:_:)` (scalar overloads iOS 26) |
+| Math | `+ - * / %` (tensor or scalar, broadcasting), `matmul`, `pow`, `exp`, `log`, `squareRoot`, `rsqrt`, `abs`, …, `softmax(alongAxis:)` (default last axis), `clamped(to:)`; free functions `pointwiseMin(_:_:)` / `pointwiseMax(_:_:)` (tensor and scalar overloads) |
 | Reduce | `sum`, `mean`, `min`, `max`, `product`, `all`, `any` (`alongAxes:keepRank:`); `argmax()` / `argmin()` (flattened, `Int32`), `argmax(alongAxis:keepRank:)` |
 | Compare / logic | `.== .!= .> .>= .< .<=` → Bool tensor; `.& .| .^ .!`; `replacing(with:where:)` |
 | Index | `t[0]`, `t[0..<2, 1..<3]`, `t[..., 0]` (unbounded = `...`), `.newAxis`, `.squeezeAxis`, `.range(_:stride:)` |
@@ -181,11 +179,11 @@ Decisions (format, trace vs export, parity) → `coreml-conversion.md`.
 |---|---|
 | `ct.convert(model, source=, inputs=, outputs=, classifier_config=, minimum_deployment_target=, convert_to=, compute_precision=, skip_model_load=, compute_units=, package_dir=, debug=, pass_pipeline=, states=)` | 9.0 signature |
 | `ct.TensorType(name=, shape=, dtype=, default_value=)` | |
-| `ct.ImageType(name=, shape=, scale=, bias=, color_layout=, channel_first=, grayscale_use_uint8=)` | `grayscale_use_uint8` needs iOS 17 target |
+| `ct.ImageType(name=, shape=, scale=, bias=, color_layout=, channel_first=, grayscale_use_uint8=)` | |
 | `ct.RangeDim(lower_bound=1, upper_bound=-1, default=None, symbol=None)` | bounded dynamic dim |
 | `ct.EnumeratedShapes(shapes, default=None)` | fixed set of shapes |
 | `ct.StateType(wrapped_type=ct.TensorType(shape=, dtype=np.float16), name=)` | rules → `coreml-conversion.md` (Stateful models) |
-| `ct.target.iOS13` … `iOS18`, `iOS26` | what each unlocks → Part 9 |
+| `ct.target.iOS26` | the target to convert with → Part 9 |
 | `ct.precision.FLOAT16` / `FLOAT32` | |
 | `ct.ComputeUnit.ALL` / `CPU_AND_GPU` / `CPU_ONLY` / `CPU_AND_NE` | Python-side load/predict |
 | `ct.models.MLModel(path, skip_model_load=, compute_units=, function_name=, optimization_hints=)` | `function_name` picks a multifunction function |
@@ -206,8 +204,8 @@ Decisions (PTQ vs calibration vs QAT, bit-width ladder, compute-unit fit) → `c
 - Wrap configs in `OptimizationConfig(global_config=, op_type_configs=, op_name_configs=)`
 - `weight_threshold`: only tensors with more than this many elements are compressed
 - `mode="kmeans"` needs scikit-learn (`kmeans1d` replaces it only for fp16 tensors of ≥10,000 elements, if installed) → otherwise `ModuleNotFoundError: scikit-learn is required for k-means quantization.`
-- **Stacking passes needs `joint_compression=True` on the second pass.** Without it the second pass leaves already-compressed weights untouched, no error, no warning (measured, coremltools 9.0): prune → `linear_quantize_weights` leaves ops `{constexpr_sparse_to_dense}` only; with the flag → `{constexpr_sparse_blockwise_shift_scale, constexpr_sparse_to_dense}`. Same skip for prune → palettize (joint → `constexpr_lut_to_sparse`), palettize → quantize, quantize → prune. Palettize → quantize joint needs `granularity="per_tensor"` (else `NotImplementedError`). Joint needs iOS 18 target
-- iOS 18-gated schemes and their `ValueError` → `coreml-compression.md` (Deployment target)
+- **Stacking passes needs `joint_compression=True` on the second pass.** Without it the second pass leaves already-compressed weights untouched, no error, no warning (measured, coremltools 9.0): prune → `linear_quantize_weights` leaves ops `{constexpr_sparse_to_dense}` only; with the flag → `{constexpr_sparse_blockwise_shift_scale, constexpr_sparse_to_dense}`. Same skip for prune → palettize (joint → `constexpr_lut_to_sparse`), palettize → quantize, quantize → prune. Palettize → quantize joint needs `granularity="per_tensor"` (else `NotImplementedError`)
+- Target-gated schemes and their `ValueError` → `coreml-compression.md` (Deployment target)
 - Also: `decompress_weights`, `get_weights_metadata`
 
 ```python
@@ -229,7 +227,7 @@ sparse_int8 = cto.coreml.linear_quantize_weights(pruned, cto.coreml.Optimization
     global_config=cto.coreml.OpLinearQuantizerConfig(dtype="int8")), joint_compression=True)
 ```
 
-`Model.mlpackage` converted with `minimum_deployment_target` ≥ `ct.target.iOS18`.
+`Model.mlpackage` converted with `minimum_deployment_target=ct.target.iOS26`.
 
 ### `coremltools.optimize.torch` — on the PyTorch model (needs PyTorch)
 
@@ -281,9 +279,9 @@ Pitfalls: `MultiFunctionDescriptor` is not in `ct.models`; the 9.0 docstring's `
 
 ## Part 8 — Performance Profiling
 
-`MLComputePlan` (iOS 17.4; not Sendable): `load(contentsOf:configuration:)` / `load(asset:configuration:)` — `configuration` required; URL = `.mlmodelc` (an `.mlpackage` aborts the process → `coreml-diag.md` Red Flags). `modelStructure` is an `MLModelStructure` enum (`.program`, `.neuralNetwork`, `.pipeline`, `.unsupported`), not a list of operations. Per op: `deviceUsage(for:)` → `.preferred` / `.supported`; `estimatedCost(of:)` → `.weight`, the op's fraction (0–1) of total model execution. Walk code → `coreml-diag.md` First Steps.
+`MLComputePlan` (not Sendable): `load(contentsOf:configuration:)` / `load(asset:configuration:)` — `configuration` required; URL = `.mlmodelc` (an `.mlpackage` aborts the process → `coreml-diag.md` Red Flags). `modelStructure` is an `MLModelStructure` enum (`.program`, `.neuralNetwork`, `.pipeline`, `.unsupported`), not a list of operations. Per op: `deviceUsage(for:)` → `.preferred` / `.supported`; `estimatedCost(of:)` → `.weight`, the op's fraction (0–1) of total model execution. Walk code → `coreml-diag.md` First Steps.
 
-NeuralNetwork models: `case .neuralNetwork(let network)` → `network.layers` → `deviceUsage(for: layer)` (no cost estimate). `MLModelStructure.load(contentsOf:)` (iOS 17.4) gives the structure without a plan.
+NeuralNetwork models: `case .neuralNetwork(let network)` → `network.layers` → `deviceUsage(for: layer)` (no cost estimate). `MLModelStructure.load(contentsOf:)` gives the structure without a plan.
 
 | Tool | Shows |
 |---|---|
@@ -292,17 +290,9 @@ NeuralNetwork models: `case .neuralNetwork(let network)` → `network.layers` �
 
 ## Part 9 — Deployment Targets
 
-| Target | Core ML runtime | coremltools `minimum_deployment_target` unlocks |
-|---|---|---|
-| iOS 15 | async `MLModel.load(contentsOf:)`, `MLShapedArray` | ML Program (`.mlpackage`) |
-| iOS 16 | `compileModel(at:) async`, `.cpuAndNeuralEngine`, `MLModelAsset(specification:)`, `outputBackings` | weight compression ops: per-tensor palettization, per-channel int8 quantization, sparsity |
-| iOS 17 | async `prediction(from:)`, `MLComputeDevice` / `availableComputeDevices` | activation quantization (W8A8), uint8 grayscale image input |
-| iOS 17.4 | `MLComputePlan`, `MLModelStructure`, `optimizationHints.reshapeFrequency` | — |
-| iOS 18 | `MLTensor`, `MLState` / `makeState()`, `functionName`, `MLModelAsset(url:)`, `specializationStrategy`, `MLSendableFeatureValue` | `StateType`, fused SDPA, `per_grouped_channel` palettization, `per_block` and int4 quantization, joint compression, multifunction |
-| iOS 26 | `Int8` `MLShapedArray` / `MLMultiArray` scalars; scalar `pointwiseMin` / `pointwiseMax` | int8 model inputs/outputs |
-| 27 | no new CoreML Swift API; background-inference entitlement `OS27` (`coreml-deployment.md`) | — |
+Every Core ML Swift API above is available at 26. The 27 cycle adds no CoreML Swift API, only the background-inference entitlement `OS27` (`coreml-deployment.md`).
 
-`minimum_deployment_target`: at least `ct.target.iOS18` (states, SDPA, modern compression); use your app's minimum OS (`ct.target.iOS26` for a 26+ app). The iOS 26 row (int8 inputs/outputs) needs `iOS26`.
+The conversion target is a separate setting baked into the model file: convert with `minimum_deployment_target=ct.target.iOS26`. A model converted with a lower target lacks what that target gates — `StateType`, fused SDPA, `per_grouped_channel` palettization, `per_block` and int4 quantization, joint compression and multifunction need `ct.target.iOS18` or later; int8 model inputs/outputs need `ct.target.iOS26`. Re-convert an older model rather than shipping it as is.
 
 ## Part 10 — Conversion Pass Pipelines
 

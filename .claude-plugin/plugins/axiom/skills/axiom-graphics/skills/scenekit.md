@@ -2,7 +2,6 @@
 # SceneKit Development Guide
 
 **Purpose**: Maintain existing SceneKit code safely and plan migration to RealityKit
-**iOS Version**: iOS 8+ (SceneKit), deprecated iOS 26+
 **Xcode**: Xcode 15+
 
 ## When to Use This Skill
@@ -523,7 +522,7 @@ Should you migrate to RealityKit?
 
 ## Code Review Checklist
 
-- [ ] No new SceneKit code in projects targeting iOS 26+ without migration plan
+- [ ] No new SceneKit code without a migration plan
 - [ ] Assets in USDZ format (not .scn) for portability
 - [ ] No deep shader modifier customization without RealityKit equivalent identified
 - [ ] SCNTransaction used for implicit animations (not direct property changes without animation context)

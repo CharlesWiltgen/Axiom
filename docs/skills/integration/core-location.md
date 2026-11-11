@@ -38,7 +38,7 @@ Questions you can ask your assistant that will draw from this skill:
 - No graceful denial handling
 - The wrong accuracy for the use case
 - Not stopping updates when done
-- Ignoring `CLServiceSession` (iOS 18+)
+- Ignoring `CLServiceSession`
 - Treating reduced accuracy as a toggle you control, when Approximate location silently breaks geofences
 
 ### Decision Trees
@@ -54,7 +54,6 @@ Questions you can ask your assistant that will draw from this skill:
 ### Checklists and Version Notes
 - A pre-release location checklist (`Info.plist` keys, privacy manifest, authorization, updates, testing)
 - A background location setup checklist
-- Which APIs need iOS 17 (`CLLocationUpdate`, `CLMonitor`) or iOS 18 (`CLServiceSession`), and the `CLLocationManager` path for iOS 14–16
 
 ## Key Pattern
 

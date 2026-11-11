@@ -155,7 +155,7 @@ ignitionButton.addTarget(self, action: #selector(buttonCancelledTracking),
 openButton.addTarget(self, action: #selector(openDocument), for: .primaryActionTriggered)
 ```
 
-Action methods need `@objc`. Most tracking cases date to macOS 11; `.trackingRepeated`, `.primaryActionTriggered`, and the other semantic cases are new in the 27 SDK — see `skills/appkit-modernization.md` (Control Events).
+Action methods need `@objc`. Most tracking cases are baseline; `.trackingRepeated`, `.primaryActionTriggered`, and the other semantic cases are new in the 27 SDK — see `skills/appkit-modernization.md` (Control Events).
 
 ### 2. Replace a Tracking Loop With a Pan Recognizer
 
@@ -394,7 +394,7 @@ Find the code to change by searching for `nextEvent(matching:`, `trackEvents(mat
 | `NSTextSelectionManager.gesturesForFailureRequirements` | Selection recognizers, for failure requirements |
 | `NSIsTouchNative`, `NSViewGestureRecognizerIsExclusive` | Info.plist keys (above) |
 
-Older, still central: `NSGestureRecognizer.allowedTouchTypes` and `NSPanGestureRecognizer.buttonMask` (macOS 10.12.2 / 10.10).
+Also central: `NSGestureRecognizer.allowedTouchTypes` and `NSPanGestureRecognizer.buttonMask`.
 
 With a deployment target below macOS 27, wrap the 27 APIs in `if #available(macOS 27, *)`. Nothing is lost below it: earlier systems deliver no direct touches, from a touch display or from Sidecar.
 

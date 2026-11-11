@@ -65,7 +65,7 @@ Questions you can ask your assistant that will draw from this reference:
 ### Materials & Depth
 - Standard materials (ultraThin, thin, regular, thick)
 - Vibrancy with materials
-- Liquid Glass (iOS 26+): regular vs. clear variants
+- Liquid Glass: regular vs. clear variants
 - Modals and sheets: automatic Liquid Glass adoption, semantic backgrounds
 - Sheet button placement: Cancel/Done pairing rules, platform-specific placements
 

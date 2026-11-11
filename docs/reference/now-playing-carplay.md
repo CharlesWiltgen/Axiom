@@ -33,8 +33,8 @@ Questions you can ask your assistant that will draw from this reference:
 
 - CarPlay's relationship to `MPNowPlayingInfoCenter` and `MPRemoteCommandCenter` (no CarPlay-specific metadata for the basic case)
 - On iOS 27, apps using the NowPlaying framework reach CarPlay through their `MediaSession`; never add `MPNowPlayingInfoCenter` or `MPRemoteCommandCenter` calls for CarPlay alongside it
-- `CPNowPlayingTemplate` customization with custom buttons (iOS 14+), configured at connection time
-- Sports mode (iOS 18.4+): the content schema, clock behavior, and when to use it
+- `CPNowPlayingTemplate` customization with custom buttons, configured at connection time
+- Sports mode: the content schema, clock behavior, and when to use it
 - The `audio` background mode and the `com.apple.developer.carplay-audio` entitlement, which you request from Apple; the deprecated `playable-content` entitlement
 - CarPlay-specific gotchas table with time-to-fix estimates
 - Testing in CarPlay Simulator (built into Xcode 27's Device Hub, or the standalone app; both need a physical iPhone), in Xcode Simulator's CarPlay display on Xcode 26 and earlier, and in real vehicles

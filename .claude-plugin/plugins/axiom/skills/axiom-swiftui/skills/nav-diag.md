@@ -984,7 +984,7 @@ class NavigationModel: ObservableObject, Codable {
 ### Context: Navigation Randomly Breaks After iOS Update
 
 #### Situation
-- iOS 18 ships on Tuesday
+- A new major iOS release ships on Tuesday
 - By Wednesday, support tickets surge: "navigation broken"
 - 20% of users report tapping links does nothing
 - Some users report navigation "resets randomly"
@@ -998,7 +998,7 @@ class NavigationModel: ObservableObject, Codable {
 
 #### Rationalization traps (DO NOT fall into these)
 
-1. *"It's an iOS 18 bug, wait for Apple to fix"*
+1. *"It's an iOS bug, wait for Apple to fix"*
    - If 80% of users work fine, it's not iOS
    - Apple's apps use same NavigationStack
    - Your code has an edge case exposed by iOS changes
@@ -1006,7 +1006,7 @@ class NavigationModel: ObservableObject, Codable {
 2. *"Let's wrap UINavigationController"*
    - 2-3 week rewrite
    - Lose SwiftUI state management
-   - UIKit has its own iOS 18 changes
+   - UIKit has its own changes in the new release
    - Doesn't address root cause
 
 3. *"Add retry logic for navigation"*
@@ -1014,9 +1014,9 @@ class NavigationModel: ObservableObject, Codable {
    - Masks symptom, doesn't fix cause
    - Makes debugging harder
 
-4. *"Roll back to pre-iOS 18 version"*
+4. *"Roll back to the previous app version"*
    - Can't control user iOS version
-   - App Store version must support iOS 18
+   - The App Store version must run on the new iOS
    - Doesn't fix the issue
 
 #### MANDATORY Diagnostic Protocol
@@ -1045,21 +1045,20 @@ NavigationStack(path: $path) {
 // - No path changes at all → Link not firing
 ```
 
-#### Step 2: Cross-Reference with iOS 18 Changes (15 minutes)
+#### Step 2: Cross-Reference with the Release's Changes (15 minutes)
 
 ```swift
-// iOS 18 changes that affect navigation:
-// 1. Stricter MainActor enforcement
+// OS changes that expose latent navigation bugs:
+// 1. Different update and lifecycle timing
 // 2. Changes to view identity in TabView
-// 3. New navigation lifecycle timing
 
-// Most common iOS 18 issue:
+// Most common post-update issue:
 // Code that worked by accident now fails
 
 // Check: Any path modifications in async contexts without @MainActor?
 Task {
     let result = await fetch()
-    path.append(result)  // ⚠️ iOS 18 stricter about this
+    path.append(result)  // ⚠️ Off-main mutation; new timing exposes it
 }
 ```
 
@@ -1067,9 +1066,9 @@ Task {
 
 ```swift
 // Root cause found: NavigationPath modified from async context
-// iOS 17 was lenient, iOS 18 enforces MainActor properly
+// The previous OS's timing hid the race; the new release exposes it
 
-// ❌ Old code (worked on iOS 17, breaks on iOS 18)
+// ❌ Old code (worked by accident on the previous release)
 func loadAndNavigate() async {
     let recipe = await fetchRecipe()
     path.append(recipe)  // Race condition
@@ -1097,13 +1096,13 @@ class Router {
 #### Step 4: Validate and Deploy (45 minutes)
 
 ```swift
-// 1. Test on iOS 17 device — still works
-// 2. Test on iOS 18 device — now works
+// 1. Test on the previous iOS release — still works
+// 2. Test on the new iOS release — now works
 // 3. Test all navigation paths
 // 4. Submit expedited review
 
 // Expedited review justification:
-// "Critical bug fix for iOS 18 compatibility affecting 20% of users"
+// "Critical bug fix for new-iOS compatibility affecting 20% of users"
 ```
 
 #### Professional Communication Templates
@@ -1111,10 +1110,10 @@ class Router {
 #### To CTO (45 minutes after starting)
 ```
 Root cause identified: Navigation code wasn't properly isolated
-to the main thread. iOS 18 enforces this more strictly than iOS 17.
+to the main thread. The new iOS release's timing exposes the race.
 
 Fix: Add @MainActor annotation to navigation code.
-Already tested on iOS 17 (no regression) and iOS 18 (fixes issue).
+Already tested on the previous iOS release (no regression) and the new one (fixes issue).
 
 Timeline:
 - Fix ready: Now
@@ -1128,10 +1127,10 @@ often clears the issue temporarily.
 
 #### To Engineering Team
 ```
-iOS 18 Navigation Fix
+Post-Update Navigation Fix
 
 Root cause: NavigationPath modifications in async contexts
-without @MainActor isolation. iOS 17 was permissive, iOS 18 enforces.
+without @MainActor isolation, a race the new release's timing exposes.
 
 Fix applied:
 - Added @MainActor to Router class
@@ -1289,9 +1288,9 @@ List {
 }
 ```
 
-### Mistake 2: Using NavigationView on iOS 16+
+### Mistake 2: Using NavigationView
 
-**Problem** NavigationView is soft-deprecated — no deprecation version, no compiler diagnostic — and behaves differently across iOS versions.
+**Problem** NavigationView is soft-deprecated — no deprecation version, no compiler diagnostic.
 
 **Why it fails** No NavigationPath support, can't programmatically navigate or deep link reliably.
 
@@ -1353,7 +1352,7 @@ var path: NavigationPath { NavigationPath() }  // ❌ Reset every time
 - NavigationStack, NavigationSplitView, NavigationPath full API
 - All WWDC code examples with timestamps
 - Router/Coordinator patterns with testing
-- iOS 26+ features (Liquid Glass, bottom search)
+- Liquid Glass navigation features (bottom search, tab bar minimization)
 
 ### For Related Issues
 

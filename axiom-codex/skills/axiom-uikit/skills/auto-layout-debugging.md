@@ -616,7 +616,3 @@ imageView.widthAnchor.constraint(equalToConstant: 100).isActive = true // Auto L
 5. **Two constraints per axis** — Avoid over-constraining (leading + trailing + width = conflict)
 6. **Priorities matter** — Use .required (1000) for must-haves, .defaultHigh (750) for preferences
 7. **Systematic wins** — Following workflow saves 30-50 minutes per conflict
-
----
-
-**Minimum Requirements**: Xcode 12+, iOS 11+ (symbolic breakpoints work on all versions)

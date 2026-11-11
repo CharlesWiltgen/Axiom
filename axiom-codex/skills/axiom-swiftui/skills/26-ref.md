@@ -32,7 +32,7 @@ Comprehensive guide to new SwiftUI features in iOS 26, iPadOS 26, macOS Tahoe, w
 
 ## System Requirements
 
-#### OS26, not tvOS
+**Platforms**: not tvOS
 
 ---
 
@@ -44,7 +44,7 @@ Comprehensive guide to new SwiftUI features in iOS 26, iPadOS 26, macOS Tahoe, w
 
 Recompile with iOS 26 SDK — navigation containers, tab bars, toolbars, toggles, segmented pickers, and sliders automatically adopt the new design. Bordered buttons default to capsule shape. Sheets get Liquid Glass background (remove any `presentationBackground` customizations).
 
-### Toolbar APIs (iOS 26)
+### Toolbar APIs
 
 #### ToolbarSpacer
 
@@ -90,7 +90,7 @@ DefaultToolbarItem(kind: .search, placement: .bottomBar)
 // Replaces system's default placement of matching kind
 ```
 
-Use in collapsed `NavigationSplitView` sidebar to specify which column shows search on iPhone. Wrap in `if #available(iOS 26.0, *)` for backward compatibility.
+Use in collapsed `NavigationSplitView` sidebar to specify which column shows search on iPhone.
 
 #### User-Customizable Toolbars
 
@@ -116,7 +116,7 @@ NavigationSplitView {
 ```
 
 - `searchToolbarBehavior(.minimize)` — Compact search that expands on tap
-- `Tab(role: .search)` — Dedicated search tab; search field replaces tab bar. The role itself is iOS 18+, not new in 26. See swiftui-nav-ref Section 5.7
+- `Tab(role: .search)` — Dedicated search tab; search field replaces tab bar. See swiftui-nav-ref Section 5.7
 
 #### Known Issue: `.onGeometryChange` breaks `Tab(role: .search)` morph on first activation
 
@@ -153,8 +153,8 @@ Button("To Top", systemImage: "chevron.up") { scrollToTop() }
 ### Button & Control Changes
 
 - Capsule shape default for bordered buttons (override with `.buttonBorderShape(.roundedRectangle)`)
-- `.controlSize(.extraLarge)` — extra-large control size (available since iOS 17)
-- `.controlSize(.small)` on containers — Preserve pre-iOS 26 density
+- `.controlSize(.extraLarge)` — extra-large control size
+- `.controlSize(.small)` on containers — Denser controls
 - `.buttonStyle(.glass)` / `.glassProminent` / `.glass(.regular.tint(.blue))` — Glass button styles (the `GlassButtonStyle(_:)` initializer is iOS 26.1+)
 - `.buttonSizing(.automatic/.flexible/.fitted)` — Control button layout behavior
 - `Button(role: .close)` / `Button(role: .confirm)` — System-styled close/confirm
@@ -199,13 +199,13 @@ On iPhone Duo, concentricity follows each display's corner shape — `Concentric
 | `GeometryProxy.containerCornerInsets` | Insets of the container's corners, for manual layout near corners |
 | `GeometryProxy.concentricCornerRadii` / `concentricCornerRadii(in:)` `OS27` | Read back the resolved concentric radii for a frame without drawing a shape — for custom drawing (`Canvas`), animations, or a surface a `Shape` can't express (the result is optional) |
 
-There is no `.containerConcentric` corner style. Use `RoundedRectangle`/`Capsule` when the radius must not track the container; `ConcentricRectangle` supersedes `ContainerRelativeShape` (iOS 14, rounded-rect only) for concentric nesting.
+There is no `.containerConcentric` corner style. Use `RoundedRectangle`/`Capsule` when the radius must not track the container; `ConcentricRectangle` supersedes `ContainerRelativeShape` (rounded-rect only) for concentric nesting.
 
 ---
 
 ## Slider Enhancements
 
-iOS 26 adds custom tick marks, constrained selection ranges, current value labels, and thumb visibility control.
+Sliders support custom tick marks, constrained selection ranges, current value labels, and thumb visibility control.
 
 ### Slider Ticks
 
@@ -301,8 +301,8 @@ List(sections) { section in
 
 | API | Availability |
 |-----|--------------|
-| `sectionIndexLabel(_:)` | iOS, macOS, tvOS, watchOS, visionOS 26 |
-| `listSectionIndexVisibility(_:)` | iOS, watchOS, visionOS 26 — unavailable on macOS, tvOS |
+| `sectionIndexLabel(_:)` | All platforms |
+| `listSectionIndexVisibility(_:)` | iOS, watchOS, visionOS — unavailable on macOS, tvOS |
 
 Mind the asymmetry: `sectionIndexLabel` compiles on macOS and tvOS, but those platforms have no index to display it in, so the label is dead weight there.
 
@@ -321,7 +321,7 @@ List(groups) { group in
     }
     .sectionIndexLabel(group.letter)
 }
-.navigationLinkIndicatorVisibility(.hidden)   // iOS 17+
+.navigationLinkIndicatorVisibility(.hidden)
 ```
 
 ### Section Margins (`listSectionMargins`)
@@ -335,7 +335,7 @@ Section("Recents") {
 
 `listSectionMargins(_ edges: Edge.Set = .all, _ length: CGFloat?)`. Default margins derive from the list style, list section spacing, and the list's content margins; **this modifier overrides all of that completely** for the edges named, leaving other edges unchanged. For sections with headers or footers, the margins apply around those, not just the rows.
 
-iOS 26 and visionOS 26 only — unavailable on macOS, tvOS and watchOS.
+iOS and visionOS only — unavailable on macOS, tvOS and watchOS.
 
 Unlike `.padding()`, `length` here has **no default**, so the argument is mandatory — but `nil` is a legal value and restores the system margins. Mandatory argument, not mandatory number. Reach for a real value only when the system's section margins are demonstrably wrong; see axiom-design (skills/hig.md), "What spacing, padding, or margin value should I use?".
 
@@ -349,7 +349,7 @@ Text(message).dataDetection()                              // .all
 Text(message).dataDetection([.link, .phoneNumber, .calendarEvent])
 ```
 
-`DataDetector.MatchType` (DataDetection, iOS 26+): `.link`, `.emailAddress`, `.phoneNumber`, `.postalAddress`, `.calendarEvent`, `.moneyAmount`, `.measurement`, `.flightNumber`, `.shipmentTrackingNumber`, `.paymentIdentifier`, `.all`. `Options` supplies document date/timeZone/languageCode/region for relative parsing. For non-UI detection use `String.dataDetectorMatches(_:options:)` (async sequence of `DataDetector.Match`); in 27 the whole `Match` tree also gains `Codable`/`Hashable`.
+`DataDetector.MatchType` (DataDetection): `.link`, `.emailAddress`, `.phoneNumber`, `.postalAddress`, `.calendarEvent`, `.moneyAmount`, `.measurement`, `.flightNumber`, `.shipmentTrackingNumber`, `.paymentIdentifier`, `.all`. `Options` supplies document date/timeZone/languageCode/region for relative parsing. For non-UI detection use `String.dataDetectorMatches(_:options:)` (async sequence of `DataDetector.Match`); in 27 the whole `Match` tree also gains `Codable`/`Hashable`.
 
 ### onOpenURL Enhancement
 
@@ -361,49 +361,18 @@ Text(message).dataDetection([.link, .phoneNumber, .calendarEvent])
 
 ### searchToolbarBehavior
 
-See `skills/search-ref.md` for foundational `.searchable` APIs. iOS 26 adds:
+See `skills/search-ref.md` for foundational `.searchable` APIs. For compact search:
 
 ```swift
 .searchable(text: $searchText)
 .searchToolbarBehavior(.minimize)  // Compact button, expands on tap
 ```
 
-Also: `.searchPresentationToolbarBehavior(.avoidHidingContent)` (iOS 17.1+) keeps title visible during search.
-
-**Backward-compatible wrapper** for apps targeting iOS 18+26:
-
-```swift
-extension View {
-    @ViewBuilder func minimizedSearch() -> some View {
-        if #available(iOS 26.0, *) {
-            self.searchToolbarBehavior(.minimize)
-        } else { self }
-    }
-}
-
-// Usage
-.searchable(text: $searchText)
-.minimizedSearch()
-```
-
-**Availability pattern for toolbar items**:
-
-```swift
-.toolbar {
-    if #available(iOS 26.0, *) {
-        DefaultToolbarItem(kind: .search, placement: .bottomBar)
-        ToolbarSpacer(.flexible, placement: .bottomBar)
-    }
-    ToolbarItem(placement: .bottomBar) {
-        NewNoteButton()
-    }
-}
-.searchable(text: $searchText)
-```
+Also: `.searchPresentationToolbarBehavior(.avoidHidingContent)` keeps title visible during search.
 
 **Button roles, GlassButtonStyle, buttonSizing** — See Liquid Glass Design System section above.
 
-### lineHeight (iOS 26)
+### lineHeight
 
 Sets the baseline-to-baseline distance between text lines. More intuitive than `.lineSpacing()` which measures bottom-of-line to top-of-next-line.
 
@@ -444,11 +413,11 @@ s.lineHeight = .loose
 
 #### Comparison with Existing APIs
 
-| API | Measures | Available |
-|-----|----------|-----------|
-| `.lineHeight()` | Baseline to baseline | iOS 26+ |
-| `.lineSpacing()` | Bottom of line to top of next | iOS 13+ |
-| `.font(.body.leading(.tight))` | Font-level leading preset | iOS 14+ |
+| API | Measures |
+|-----|----------|
+| `.lineHeight()` | Baseline to baseline |
+| `.lineSpacing()` | Bottom of line to top of next |
+| `.font(.body.leading(.tight))` | Font-level leading preset |
 
 **Cross-reference** `axiom-design (skills/typography-ref.md)` — Full typography system including Dynamic Type, tracking, and internationalization
 
@@ -500,7 +469,7 @@ NavigationSplitView {
 ### Synchronized Window Resize Animations
 
 ```swift
-.windowResizeAnchor(.topLeading) // macOS 26+ only — a View modifier, not a Scene one
+.windowResizeAnchor(.topLeading) // macOS only — a View modifier, not a Scene one
 
 // SwiftUI now synchronizes animation between content view size changes
 // and window resizing - great for preserving continuity when switching tabs
@@ -523,7 +492,7 @@ NavigationSplitView {
 List(trips) { trip in // 100k+ items
     TripRow(trip: trip)
 }
-// Loads 6x faster, updates 16x faster on macOS (iOS 26+)
+// Loads 6x faster, updates 16x faster on macOS
 ```
 
 ### Scrolling Performance
@@ -673,7 +642,7 @@ struct SunPositionView: View {
 }
 ```
 
-`Alignment3D` is not an `Alignment`, so it cannot be passed to `.overlay(alignment:)`. Depth-aware placement goes through `.spatialOverlay(alignment:content:)`, which takes an `Alignment3D` and is visionOS 26+.
+`Alignment3D` is not an `Alignment`, so it cannot be passed to `.overlay(alignment:)`. Depth-aware placement goes through `.spatialOverlay(alignment:content:)`, which takes an `Alignment3D` and is visionOS-only.
 
 ### Manipulable Modifier
 
@@ -715,7 +684,7 @@ Scene bridging allows your UIKit and AppKit lifecycle apps to interoperate with 
 - `MenuBarExtra` (macOS)
 - `ImmersiveSpace` (visionOS)
 - `RemoteImmersiveSpace` (macOS → Vision Pro)
-- `AssistiveAccess` (iOS 26)
+- `AssistiveAccess` (iOS)
 
 ### Scene Modifiers
 
@@ -912,7 +881,7 @@ struct InAppBrowser: View {
 
 ### WebView view modifiers
 
-Ten modifiers ship in this family. Nine of them are `iOS 26.0` / `macOS 26.0`; the tenth, `webViewContextMenu(_:)`, is macOS-only.
+Ten modifiers ship in this family. Nine of them are available on iOS, macOS, and visionOS (not watchOS or tvOS); the tenth, `webViewContextMenu(_:)`, is macOS-only.
 
 | Modifier | Argument |
 |---|---|
@@ -970,8 +939,8 @@ SwiftUI's new support for rich text editing is great for experiences like commen
 
 #### Plain Text vs Rich Text
 
-- **For plain text**: Prefer `TextField("Label", text: $text, axis: .vertical)` over `TextEditor` — supports placeholder text, consistent styling, and automatic vertical expansion (iOS 16+)
-- **For rich text**: Use `TextEditor` with `AttributedString` binding (iOS 26+) — `TextField` does not support `AttributedString`
+- **For plain text**: Prefer `TextField("Label", text: $text, axis: .vertical)` over `TextEditor` — supports placeholder text, consistent styling, and automatic vertical expansion
+- **For rich text**: Use `TextEditor` with `AttributedString` binding — `TextField` does not support `AttributedString`
 
 ### Rich Text Editing
 
@@ -1193,7 +1162,7 @@ All existing chart axis modifiers have z-axis equivalents:
 
 ### Controls on watchOS and macOS
 
-#### watchOS 26
+#### watchOS
 
 ```swift
 struct FavoriteLocationControl: ControlWidget {
@@ -1297,10 +1266,10 @@ Apps must support resizable windows on iPad.
 🔧 `sharedBackgroundVisibility(.hidden)` to remove toolbar item from group background
 🔧 Sheet morphing from buttons (`.navigationTransition(.zoom(sourceID:in:))`)
 🔧 Compact search toolbar (`.searchToolbarBehavior(.minimize)`)
-🔧 Extra large control size (`.controlSize(.extraLarge)`, available since iOS 17)
+🔧 Extra large control size (`.controlSize(.extraLarge)`)
 🔧 Concentric rectangle shape (`ConcentricRectangle`)
 🔧 iPad menu bar (`.commands`)
-🔧 Window resize anchor (`.windowResizeAnchor()`, macOS 26+ View modifier)
+🔧 Window resize anchor (`.windowResizeAnchor()`, macOS-only View modifier)
 🔧 @Animatable macro for custom shapes/modifiers
 🔧 WebView for web content
 🔧 TextEditor with AttributedString binding

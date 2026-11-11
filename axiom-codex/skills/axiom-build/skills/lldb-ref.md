@@ -378,7 +378,7 @@ command alias flush expr -l objc -- (void)[CATransaction flush]
 # Print view hierarchy (scene-aware key window — UIApplication.keyWindow is deprecated since iOS 13)
 command alias views expr -l objc -- (void)[[[[[UIApplication sharedApplication] connectedScenes] anyObject] keyWindow] recursiveDescription]
 
-# Print auto layout constraints (UIWindowScene.keyWindow, iOS 15+)
+# Print auto layout constraints (UIWindowScene.keyWindow)
 command alias constraints po [[[[[UIApplication sharedApplication] connectedScenes] anyObject] keyWindow] _autolayoutTrace]
 ```
 

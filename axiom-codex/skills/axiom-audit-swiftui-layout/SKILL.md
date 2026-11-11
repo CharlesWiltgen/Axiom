@@ -27,10 +27,10 @@ Skip: `*Tests.swift`, `*Previews.swift`, `*/Pods/*`, `*/Carthage/*`, `*/.build/*
 Glob: **/*.swift (excluding test/vendor paths)
 Grep for:
   - `GeometryReader` — manual size reading
-  - `onGeometryChange` — modern geometry observation (iOS 16+)
+  - `onGeometryChange` — modern geometry observation
   - `ViewThatFits` — content-driven adaptation
   - `AnyLayout` — dynamic layout switching
-  - `containerRelativeFrame` — relative sizing (iOS 17+)
+  - `containerRelativeFrame` — relative sizing
   - `horizontalSizeClass`, `verticalSizeClass` — size class adaptation
 ```
 
@@ -75,7 +75,7 @@ Run all 12 existing detection patterns. For every grep match, use Read to verify
 **Pattern**: GeometryReader inside VStack/HStack/ZStack without explicit `.frame()` constraint
 **Search**: `GeometryReader` — read context, check if inside a stack without `.frame()` on the GeometryReader
 **Issue**: GeometryReader has no intrinsic size, so a stack gives it the space left after fixed-size siblings — beside another flexible view the two split evenly. Unconstrained, it rarely lands at the size the layout intended
-**Fix**: Constrain with `.frame(height:)` or use `onGeometryChange` (iOS 16+)
+**Fix**: Constrain with `.frame(height:)` or use `onGeometryChange`
 
 ### 2. Deprecated Screen/Device APIs (CRITICAL)
 
@@ -110,7 +110,7 @@ Run all 12 existing detection patterns. For every grep match, use Read to verify
 **Pattern**: Multiple GeometryReader blocks in same file, especially nested
 **Search**: `GeometryReader` — count per file, flag files with 2+
 **Issue**: Nested GeometryReaders create confusing size propagation — usually indicates over-reliance on manual sizing
-**Fix**: Use one GeometryReader at a high level, or prefer `onGeometryChange` (iOS 16+)
+**Fix**: Use one GeometryReader at a high level, or prefer `onGeometryChange`
 
 ### 7. Hardcoded Width/Height Breakpoints (MEDIUM)
 
@@ -124,7 +124,7 @@ Run all 12 existing detection patterns. For every grep match, use Read to verify
 **Pattern**: .frame with width or height of 300 or more
 **Search**: `\.frame\(width:\s*\d{3,}`, `\.frame\(height:\s*\d{3,}` — the pattern matches any 3+ digit value, so 120 is flagged alongside 320; read the number, the rule is about values >= 300
 **Issue**: Fixed frames >300pt clip on smaller devices (iPhone SE: 320pt wide) and waste space on larger ones
-**Fix**: Use `.frame(maxWidth:)`, `containerRelativeFrame` (iOS 17+), or flexible layouts
+**Fix**: Use `.frame(maxWidth:)`, `containerRelativeFrame`, or flexible layouts
 
 ### 9. Non-Lazy ForEach in Stacks (MEDIUM)
 
@@ -138,7 +138,7 @@ Run all 12 existing detection patterns. For every grep match, use Read to verify
 
 **Pattern**: GeometryReader used solely for percentage-based sizing
 **Search**: `size\.(width|height)\s*\*` as the primary signal, then Read the `GeometryReader` sites Phase 1 listed to confirm the reader — a single-line pattern such as `GeometryReader.*size\.width\s*\*` only matches code already formatted on one line, so it reports clean on the realistic two-line form
-**Issue**: `containerRelativeFrame` (iOS 17+) handles relative sizing more cleanly with proper layout participation
+**Issue**: `containerRelativeFrame` handles relative sizing more cleanly with proper layout participation
 **Fix**: Replace `GeometryReader { geo in view.frame(width: geo.size.width * 0.5) }` with `.containerRelativeFrame(.horizontal) { w, _ in w * 0.5 }`
 
 ### 11. ignoresSafeArea on Interactive Content (HIGH)

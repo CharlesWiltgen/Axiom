@@ -141,8 +141,8 @@ func longRunningTest() async { }
 func sometimesFailingTest() { }
 
 // OS version requirement
-@available(iOS 18, *)
-@Test func iOS18OnlyFeature() { }
+@available(iOS 27, *)
+@Test func iOS27OnlyFeature() { }
 ```
 
 ### Evaluating a generative feature — `.evaluates` `OS27`
@@ -641,10 +641,10 @@ Handle expected failures without noise:
 
 // Conditional known issue
 @Test func platformSpecificBug() throws {
-    try withKnownIssue("Fails on iOS 17.0") {
+    try withKnownIssue("Fails on iOS 26") {
         try reproduceEdgeCaseBug()
     } when: {
-        ProcessInfo().operatingSystemVersion.majorVersion == 17
+        ProcessInfo().operatingSystemVersion.majorVersion == 26
     }
 }
 ```

@@ -1,7 +1,7 @@
 
 # MapKit API Reference
 
-Complete MapKit API reference for iOS development. Covers both SwiftUI Map (iOS 17+) and MKMapView (UIKit).
+Complete MapKit API reference for iOS development. Covers both SwiftUI Map and MKMapView (UIKit).
 
 ## Related Skills
 
@@ -12,7 +12,7 @@ Complete MapKit API reference for iOS development. Covers both SwiftUI Map (iOS 
 
 ## Part 1: Modern API Overview
 
-| Feature | SwiftUI Map (iOS 17+) | MKMapView |
+| Feature | SwiftUI Map | MKMapView |
 |---|---|---|
 | Declaration | `Map(position:) { content }` | `MKMapView()` |
 | Camera control | `MapCameraPosition` binding | `setRegion(_:animated:)` |
@@ -95,7 +95,7 @@ withAnimation {
     cameraPosition = .region(newRegion)
 }
 
-// Keyframe animation (iOS 17+)
+// Keyframe animation
 Map(position: $cameraPosition)
     .mapCameraKeyframeAnimator(trigger: flyToTrigger) { initialCamera in
         KeyframeTrack(\.centerCoordinate) {
@@ -256,7 +256,7 @@ MapPolyline(route.polyline)
 
 ### Clustering
 
-SwiftUI's declarative `Map` has no built-in clustering modifier. Clustering is UIKit-only: set `clusteringIdentifier` on the `MKAnnotationView` vended by your `MKMapViewDelegate` (iOS 11+, macOS 10.13+, tvOS 11+; unavailable on watchOS). Annotation views that share an identifier collapse into an `MKClusterAnnotation` automatically.
+SwiftUI's declarative `Map` has no built-in clustering modifier. Clustering is UIKit-only: set `clusteringIdentifier` on the `MKAnnotationView` vended by your `MKMapViewDelegate` (unavailable on watchOS). Annotation views that share an identifier collapse into an `MKClusterAnnotation` automatically.
 
 ```swift
 func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
@@ -393,7 +393,7 @@ class Coordinator: NSObject, MKMapViewDelegate {
 
 ## Part 5: Annotation Types and Customization
 
-### MKMarkerAnnotationView (iOS 11+)
+### MKMarkerAnnotationView
 
 Balloon-shaped marker with glyph:
 
@@ -520,7 +520,7 @@ The 27 SDKs add 11 `MKPointOfInterestCategory` values (all platforms): `.airport
 // Filter what kind of results to return
 request.resultTypes = .address           // Street addresses only
 request.resultTypes = .pointOfInterest   // Businesses, landmarks
-request.resultTypes = .physicalFeature   // Mountains, lakes, parks (iOS 18+)
+request.resultTypes = .physicalFeature   // Mountains, lakes, parks
 request.resultTypes = [.pointOfInterest, .address]  // Multiple types
 ```
 
@@ -760,32 +760,9 @@ let isVisible = CGRect(origin: .zero, size: snapshot.image.size).contains(point)
 
 ---
 
-## Part 11: iOS Version Feature Matrix
+## Part 11: 27-Cycle Additions `OS27`
 
-| Feature | iOS Version |
-|---|---|
-| MKMapView | 3.0+ |
-| MKLocalSearch | 6.1+ |
-| MKDirections | 7.0+ |
-| MKMarkerAnnotationView | 11.0+ |
-| MKMapSnapshotter | 7.0+ |
-| MKLookAroundSceneRequest | 16.0+ |
-| LookAroundPreview (SwiftUI) | 17.0+ |
-| SwiftUI Map (content builder) | 17.0+ |
-| MapCameraPosition | 17.0+ |
-| .mapSelection | 17.0+ |
-| .mapCameraKeyframeAnimator | 17.0+ |
-| .onMapCameraChange | 17.0+ |
-| MapUserLocationButton | 17.0+ |
-| MapCompass | 17.0+ |
-| MapScaleView | 17.0+ |
-| .mapInteractionModes | 17.0+ |
-| MKLocalSearchResultType.physicalFeature | 18.0+ |
-| GeoToolbox / PlaceDescriptor | 26.0+ |
-| MKGeocodingRequest | 26.0+ |
-| MKReverseGeocodingRequest | 26.0+ |
-| MKAddress | 26.0+ |
-| 11 new MKPointOfInterestCategory values (airportTerminal, scenicView, restArea, …) | 27.0+ |
+11 new `MKPointOfInterestCategory` values (airportTerminal, scenicView, restArea, …).
 
 ---
 

@@ -67,7 +67,7 @@ Five methods, five jobs. Pick by primary purpose:
 |---|---|---|---|---|
 | `updateApplicationContext(_:)` | No | **Yes** — new context replaces old | Next launch | State snapshots where only the latest matters (current song, settings, last sync time) |
 | `transferUserInfo(_:)` | Yes | No — FIFO | Next launch (background) | Events that all matter in order (new messages, appointments, score updates) |
-| `transferCurrentComplicationUserInfo(_:)` | Yes | No — FIFO | Immediately (50/day limit) | Complication refresh triggers — the only Watch Connectivity method that wakes the watch for complications (widget push on watchOS 26+ is the higher-frequency alternative outside WC) |
+| `transferCurrentComplicationUserInfo(_:)` | Yes | No — FIFO | Immediately (50/day limit) | Complication refresh triggers — the only Watch Connectivity method that wakes the watch for complications (widget push is the higher-frequency alternative outside WC) |
 | `transferFile(_:metadata:)` | Yes | No — FIFO | On receipt (background) | File payloads (images, audio clips, large JSON) |
 | `sendMessage(_:replyHandler:errorHandler:)` | No | — | Only if both apps are reachable/active | Live request-response while both apps run |
 
@@ -203,7 +203,7 @@ let s = WCSession.default
 s.activationState          // .notActivated / .inactive / .activated
 s.isPaired                 // iOS only — is any watch paired
 s.isWatchAppInstalled      // iOS only — does the paired watch have the companion
-s.isCompanionAppInstalled  // watchOS only (watchOS 6+) — the mirror of isWatchAppInstalled
+s.isCompanionAppInstalled  // watchOS only — the mirror of isWatchAppInstalled
 s.isComplicationEnabled    // is a complication on an active watch face
 s.isReachable              // both apps active and reachable right now
 s.hasContentPending        // queued data still waiting to be delivered
@@ -284,7 +284,7 @@ Independent apps ship without an iPhone companion in some configurations — or 
 | Forgetting to `setTaskCompletedWithSnapshot` on every `WKWatchConnectivityRefreshBackgroundTask` | App crashes at random times after a Watch Connectivity wake; background time budget exhausted | Retain tasks in an array, complete them in `handle(_:)` **and** via KVO on `activationState` / `hasContentPending` |
 | Using `sendMessage` as the primary data sync | Updates fail silently when the companion app is suspended; reply timeout errors | Switch to `transferUserInfo` (queued, background-delivered) or `updateApplicationContext` (latest-wins) |
 | Relying on Watch Connectivity as the only data path | Family Setup watches show empty; LTE watches away from iPhone show stale data | Fetch primary data over URLSession or CloudKit; use Watch Connectivity opportunistically |
-| Spamming `transferCurrentComplicationUserInfo` on every small change | Silent throttling past 50 transfers/day; complication stops updating | Batch updates; call `remainingComplicationUserInfoTransfers` to gate; fall back to widget push notifications (watchOS 26+) for higher frequency |
+| Spamming `transferCurrentComplicationUserInfo` on every small change | Silent throttling past 50 transfers/day; complication stops updating | Batch updates; call `remainingComplicationUserInfoTransfers` to gate; fall back to widget push notifications for higher frequency |
 | Updating a widget without an App Group | Transfer arrives, but widget never shows new data | Enable App Groups on both targets; share via `UserDefaults(suiteName:)` or shared container file; call `WidgetCenter.shared.reloadTimelines(ofKind:)` |
 | Missing `sessionDidBecomeInactive` / `sessionDidDeactivate` on iOS | Second paired watch never receives data | Implement both on iOS; call `WCSession.default.activate()` in `sessionDidDeactivate` to reactivate |
 | Activating `WCSession` before assigning a delegate | Activation callback arrives before the delegate exists; events silently dropped | Assign the delegate, then activate — in that order |

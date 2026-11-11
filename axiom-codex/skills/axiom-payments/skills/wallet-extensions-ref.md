@@ -16,7 +16,7 @@ If your app is anything else, this skill doesn't apply. Use:
 
 ## Availability
 
-iOS 14.0+, iPadOS 14.0+, Mac Catalyst 14.0+, visionOS 1.0+.
+iOS, iPadOS, Mac Catalyst, visionOS.
 
 ## Two Extensions Per Issuer App
 

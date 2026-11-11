@@ -5,11 +5,11 @@
 
 This skill provides comprehensive API reference for Apple's widget and extension ecosystem:
 
-- **Standard Widgets** (iOS 14+) — Home Screen, Lock Screen, StandBy widgets
-- **Interactive Widgets** (iOS 17+) — Buttons and toggles with App Intents
-- **Control Center Widgets** (iOS 18+) — System-wide quick controls
-- **Liquid Glass Widgets** (iOS 26+) — Accented rendering, glass effects, container backgrounds
-- **visionOS Widgets** (visionOS 26+) — Mounting styles, textures, proximity awareness
+- **Standard Widgets** — Home Screen, Lock Screen, StandBy widgets
+- **Interactive Widgets** — Buttons and toggles with App Intents
+- **Control Center Widgets** — System-wide quick controls
+- **Liquid Glass Widgets** — Accented rendering, glass effects, container backgrounds
+- **visionOS Widgets** — Mounting styles, textures, proximity awareness
 - **App Extensions** — Shared data, lifecycle, entitlements
 
 Widgets are SwiftUI **archived snapshots** rendered on a timeline by the system. Extensions are sandboxed executables bundled with your app.
@@ -51,11 +51,11 @@ Widgets are SwiftUI **archived snapshots** rendered on a timeline by the system.
 - **Budget-Exempt** — Reloads that don't count (the containing app is in the foreground; the app has an active audio or navigation session; the widget performs an app intent; the widget performs an animation; locale, Dynamic Type, or Accessibility changes)
 - **Widget Family** — Size/shape (systemSmall, systemMedium, accessoryCircular, etc.)
 - **App Groups** — Entitlement for shared data container between app and extensions
-- **ControlWidget** — iOS 18+ widgets for Control Center, Lock Screen, and Action Button
+- **ControlWidget** — Widgets for Control Center, Lock Screen, and Action Button
 
 ---
 
-# Part 1: Standard Widgets (iOS 14+)
+# Part 1: Standard Widgets
 
 ## Widget Configuration Types
 
@@ -79,7 +79,7 @@ struct MyWidget: Widget {
 }
 ```
 
-### AppIntentConfiguration (iOS 17+)
+### AppIntentConfiguration
 
 For widgets with user configuration using App Intents.
 
@@ -101,7 +101,7 @@ struct MyConfigurableWidget: Widget {
 }
 ```
 
-**Migration from IntentConfiguration**: iOS 16 and earlier used `IntentConfiguration` with SiriKit intents. Migrate to `AppIntentConfiguration` for iOS 17+.
+**Migration from IntentConfiguration**: Older widgets used `IntentConfiguration` with SiriKit intents. Migrate them to `AppIntentConfiguration`.
 
 ### ActivityConfiguration
 
@@ -120,20 +120,20 @@ No user configuration needed? Use `StaticConfiguration`. Simple static options? 
 ## Widget Families
 
 ### System Families (Home Screen)
-- **`systemSmall`** (~170×170, iOS 14+) — Single piece of info, icon
-- **`systemMedium`** (~360×170, iOS 14+) — Multiple data points, chart
-- **`systemLarge`** (~360×380, iOS 14+) — Detailed view, list
-- **`systemExtraLarge`** (~720×380, iOS 15+) — Rich layouts, multiple views. iPadOS and macOS only (doc comment: "Extra-large widgets are available in iPadOS and macOS"); the iOS Home Screen's extra-large slot is served by `systemExtraLargePortrait` instead.
+- **`systemSmall`** (~170×170) — Single piece of info, icon
+- **`systemMedium`** (~360×170) — Multiple data points, chart
+- **`systemLarge`** (~360×380) — Detailed view, list
+- **`systemExtraLarge`** (~720×380) — Rich layouts, multiple views. iPadOS and macOS only (doc comment: "Extra-large widgets are available in iPadOS and macOS"); the iOS Home Screen's extra-large slot is served by `systemExtraLargePortrait` instead.
 - **`systemExtraLargePortrait`** `iOS27/macOS27` — portrait-oriented extra-large family (the genuine new API; visionOS already had it at 26). Per the SDK doc comment it "can appear on the Home Screen on iOS, on the Today View on iOS and iPadOS, on the Desktop on macOS, and on visionOS" — this is the family that brings an extra-large widget to the iPhone. Declare it alongside `systemExtraLarge` so the system picks the orientation that fits the placement.
 
 > **OS27 gating** `systemExtraLargePortrait` doesn't exist before the 27 SDK, and the iPhone extra-large slot only renders on 27. Declare the families in `supportedFamilies` and gate the matching `switch` arm with `if #available(iOS 27, *)`.
 
-### Accessory Families (Lock Screen, iOS 16+)
+### Accessory Families (Lock Screen)
 - **`accessoryCircular`** (~76×76pt; 72pt on smaller iPhones, 68pt on the smallest) — Circular complication, icon or gauge
 - **`accessoryRectangular`** (~160×72pt) — Above clock, text + icon
 - **`accessoryInline`** (single line) — Above date, text only
 
-> **iPad Lock Screen placement is available to both family kinds.** The accessory families reach it on iPhone and iPad; `systemSmall` also appears on the iPad Lock Screen (Per the SDK doc comment: "Starting with iPadOS 17, it also appears on the iPad Lock Screen", and the HIG's widget-size table lists iPad "Home Screen, Today View, and Lock Screen" for System small). Declare `accessoryRectangular` / `accessoryCircular` / `accessoryInline` to opt into a Lock Screen-appropriate presentation.
+> **iPad Lock Screen placement is available to both family kinds.** The accessory families reach it on iPhone and iPad; `systemSmall` also appears on the iPad Lock Screen (per the SDK doc comment, and the HIG's widget-size table lists iPad "Home Screen, Today View, and Lock Screen" for System small). Declare `accessoryRectangular` / `accessoryCircular` / `accessoryInline` to opt into a Lock Screen-appropriate presentation.
 
 ### Example: Supporting Multiple Families
 
@@ -267,7 +267,7 @@ Precompute everything in `TimelineEntry`, keep views simple. No expensive operat
 
 ---
 
-# Part 2: Interactive Widgets (iOS 17+)
+# Part 2: Interactive Widgets
 
 ## Interactivity Is Independent of Configuration Type
 
@@ -301,7 +301,7 @@ The intent updates shared data via App Groups in its `perform()` method. **When 
 
 ### Toggle with App Intent
 
-SwiftUI ships an intent-taking `Toggle` initializer (iOS 17+) whose `isOn` is a plain `Bool`, not a `Binding` — the system owns the state, so read it from the entry and hand the intent to the control:
+SwiftUI ships an intent-taking `Toggle` initializer whose `isOn` is a plain `Bool`, not a `Binding` — the system owns the state, so read it from the entry and hand the intent to the control:
 
 ```swift
 Toggle(isOn: entry.isEnabled, intent: ToggleFeatureIntent()) {
@@ -359,7 +359,7 @@ VStack {
 
 ---
 
-# Part 3: Configurable Widgets (iOS 17+)
+# Part 3: Configurable Widgets
 
 ## WidgetConfigurationIntent
 
@@ -430,11 +430,11 @@ struct Provider: AppIntentTimelineProvider {
 
 ---
 
-# Part 4: Control Center Widgets (iOS 18+)
+# Part 4: Control Center Widgets
 
 ## ControlWidget Protocol
 
-Controls appear in Control Center, Lock Screen, and Action Button (iPhone 15 Pro+). `ControlWidget` is iOS 18+ and macOS 26+ (watchOS: see watchOS Controls below); unavailable on visionOS and tvOS.
+Controls appear in Control Center, Lock Screen, and Action Button (iPhone 15 Pro+). `ControlWidget` is unavailable on visionOS and tvOS (watchOS: see watchOS Controls below).
 
 Controls have no timeline. They refresh when someone uses them, when the app calls `ControlCenter.shared.reloadControls(ofKind:)` / `reloadAllControls()`, or on an APNs push (`.pushHandler(_:)` with a `ControlPushHandler`).
 
@@ -536,11 +536,11 @@ Use `AppIntentControlConfiguration` with a `ControlConfigurationIntent` (the con
 
 ---
 
-# Part 5: iOS 18+ Updates
+# Part 5: Rendering Modes and Push Updates
 
 ## Accented Rendering and Liquid Glass
 
-Widget rendering modes span multiple iOS versions: `widgetAccentable()` (iOS 16+), `WidgetAccentedRenderingMode` (iOS 18+), and Liquid Glass effects like `glassEffect()` and `GlassEffectContainer` (iOS 26+). Detect the mode and adapt layout accordingly.
+Widget rendering modes cover `widgetAccentable()`, `WidgetAccentedRenderingMode`, and Liquid Glass effects like `glassEffect()` and `GlassEffectContainer`. Detect the mode and adapt layout accordingly.
 
 ### Detecting Rendering Mode
 
@@ -593,7 +593,7 @@ Image("myBadge")
 
 ### Container Backgrounds
 
-> **`containerBackground(for:)` is an iOS 17 API, not an iOS 18 one — and it is effectively required.** Every widget must declare a container background (it replaced direct `.background` use on the widget's root). A widget that omits it does not crash, but it renders with a system default and is excluded from StandBy and the iPad Lock Screen, and Xcode emits an "adopt containerBackground" warning. The accented / Liquid Glass *behavior* described below is the iOS 18 / iOS 26 layer on top of this iOS 17 requirement.
+> **`containerBackground(for:)` is effectively required.** Every widget must declare a container background (it replaced direct `.background` use on the widget's root). A widget that omits it does not crash, but it renders with a system default and is excluded from StandBy and the iPad Lock Screen, and Xcode emits an "adopt containerBackground" warning.
 
 ```swift
 VStack { /* content */ }
@@ -640,7 +640,7 @@ GlassEffectContainer(spacing: 20.0) {
 
 ## Cross-Platform Support
 
-### visionOS Widgets (visionOS 26+)
+### visionOS Widgets
 
 visionOS widgets are 3D objects placed in physical space — mounted on surfaces or floating. They support unique spatial features.
 
@@ -689,7 +689,7 @@ visionOS supports all system families plus extra-large sizes:
 .supportedFamilies([
     .systemSmall, .systemMedium, .systemLarge,
     .systemExtraLarge,
-    .systemExtraLargePortrait  // portrait extra-large (visionOS 26+, iOS/macOS 27+)
+    .systemExtraLargePortrait  // portrait extra-large (iOS/macOS 27+)
 ])
 ```
 
@@ -703,12 +703,12 @@ Detect whether the widget background is visible (removed in accented mode):
 @Environment(\.showsWidgetContainerBackground) var showsBackground
 ```
 
-### watchOS Controls (26+)
-`ControlWidget` works identically on watchOS — available in Control Center, Action Button, and Smart Stack. Same `StaticControlConfiguration` / `ControlWidgetButton` pattern as iOS. The watchOS floor is 26, not 11: the SDK stamps `ControlWidget`, `StaticControlConfiguration`, `ControlWidgetButton`, and `ControlWidgetToggle` `@available(watchOS 26.0, *)`.
+### watchOS Controls
+`ControlWidget` works identically on watchOS — available in Control Center, Action Button, and Smart Stack. Same `StaticControlConfiguration` / `ControlWidgetButton` pattern as iOS.
 
 > Live Activity surfaces (CarPlay, macOS menu bar, Apple Watch Smart Stack) are documented in `skills/live-activities-ref.md`.
 
-## Relevance Widgets (iOS 18+)
+## Relevance Widgets
 
 Implement `relevance()` on your timeline provider to help the system promote your widget in the Smart Stack. It returns `WidgetRelevance` values built from `WidgetRelevanceAttribute(context:)`, where the context is a `RelevantContext`:
 
@@ -740,7 +740,7 @@ struct Provider: TimelineProvider {
 
 **There is no `.relevanceConfiguration(for:score:attributes:)` modifier.** The `RelevantContext` values (RelevanceKit) are: `.date(_:)` / `.date(from:to:)` (the two-date form `date(from:to:)` is deprecated in iOS 26 in favor of `date(interval:kind:)` and `date(range:kind:)`; the single-date `date(_:)` is not deprecated and emits no warning), `.location(_:)` — which takes a **`CLRegion`**, not a `CLLocation` — `.location(inferred:)` (`.home`, `.work`, `.school`, `.commute`), `.sleep(_:)`, `.fitness(_:)`, and `.hardware(headphones:)`. There is no `.timeOfDay` or `.activity` context.
 
-## Push Notification Updates (iOS 26+)
+## Push Notification Updates
 
 Widgets do **not** use PushKit or the User Notifications framework — there is no `.widgetKit` `PKPushType` (PushKit declares only `voip`, `complication`, and `fileProvider`) and `PKPushRegistryDelegate` has nothing to register. Apple: "you can't use the User Notifications framework to register your widget for push notifications. Instead, you use WidgetKit to obtain a push token." The path is `WidgetPushHandler`:
 
@@ -750,14 +750,12 @@ Widgets do **not** use PushKit or the User Notifications framework — there is 
 4. Send the WidgetKit push notification from your server to APNs with the tokens.
 
 ```swift
-@available(iOS 26.0, *)
 struct MyPushHandler: WidgetPushHandler {
     func pushTokenDidChange(_ pushInfo: WidgetPushInfo, widgets: [WidgetInfo]) {
         // Send pushInfo.token and subscription info to your remote notification server
     }
 }
 
-@available(iOS 26.0, *)
 struct MyWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "MyWidget", provider: Provider()) { entry in
@@ -1035,7 +1033,7 @@ let entries = (0..<100).map { offset in
 
 ### Data Sharing Patterns
 
-**SwiftData in Widgets** (iOS 17+):
+**SwiftData in Widgets**:
 - Create `ModelContainer` in widget with same schema as main app
 - Use shared App Groups container: `ModelConfiguration(url: containerURL)`
 - Widget reads only — never write from widget to avoid conflicts
@@ -1059,4 +1057,4 @@ let entries = (0..<100).map { offset in
 
 ---
 
-**Platforms**: iOS 14+, iPadOS 14+, watchOS 9+, macOS 11+, visionOS 26+
+**Platforms**: not tvOS

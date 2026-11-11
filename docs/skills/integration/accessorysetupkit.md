@@ -3,12 +3,12 @@ name: accessorysetupkit
 description: Privacy-friendly one-tap Bluetooth and Wi-Fi accessory pairing without a broad Bluetooth permission prompt
 skill_type: skill
 version: 1.0
-apple_platforms: iOS 18+, iPadOS 18+
+apple_platforms: iOS, iPadOS
 ---
 
 # AccessorySetupKit
 
-AccessorySetupKit (iOS/iPadOS 18+) replaces the old "request broad Bluetooth permission, then scan for everything" flow with a one-tap, privacy-preserving picker. Your app declares which accessories it can pair with; the system runs the scan out-of-process and shows a picker with your artwork. One tap grants scoped Bluetooth **and** Wi-Fi access to that single accessory — with no broad Bluetooth permission prompt. On watchOS 26 and later, the app's companion watch app can use Core Bluetooth with that accessory and any other accessories.
+AccessorySetupKit (iOS and iPadOS) replaces the old "request broad Bluetooth permission, then scan for everything" flow with a one-tap, privacy-preserving picker. Your app declares which accessories it can pair with; the system runs the scan out-of-process and shows a picker with your artwork. One tap grants scoped Bluetooth **and** Wi-Fi access to that single accessory — with no broad Bluetooth permission prompt. On watchOS 26 and later, the app's companion watch app can use Core Bluetooth with that accessory and any other accessories.
 
 Part of the **axiom-integration** suite (`skills/accessorysetupkit.md` and `skills/accessorysetupkit-ref.md`).
 

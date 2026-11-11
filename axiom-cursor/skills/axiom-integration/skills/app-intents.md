@@ -109,7 +109,7 @@ enum CartError: Error, CustomLocalizedStringResourceConvertible {
 }
 ```
 
-- For standard failures, throw a prebuilt category Siri can act on (iOS 18+): `AppIntentError.UserActionRequired.signin`, `AppIntentError.PermissionRequired.photos`, `AppIntentError.Unrecoverable.entityNotFound`. `AppIntentError.Unrecoverable.unknown` is deprecated.
+- For standard failures, throw a prebuilt category Siri can act on: `AppIntentError.UserActionRequired.signin`, `AppIntentError.PermissionRequired.photos`, `AppIntentError.Unrecoverable.entityNotFound`. `AppIntentError.Unrecoverable.unknown` is deprecated.
 - The same routing applies to errors thrown from `EntityQuery` methods.
 - Say what went wrong and what fixes it. Siri AI reads the message to decide its next step.
 
