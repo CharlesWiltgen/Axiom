@@ -12,7 +12,7 @@ Diff two Instruments `.trace` recordings for performance regressions using `xcpr
 
 - **Function-level CPU deltas** – change in inclusive/self CPU-cycle share per function, matched by name across the two traces
 - **Regressions vs improvements** – separated and sorted by severity (% delta × absolute time)
-- **A CI gate** – `--fail-on-regression` exits non-zero (3) when any function's CPU share rises past a threshold
+- **A CI gate** – `--fail-on-regression` exits non-zero (3) when any function's CPU share rises past a threshold, or when both traces recorded hangs and the new one has more hangs or more severe hangs
 - **Network totals** – total rx/tx byte deltas between the two recordings
 
 ## Usage
@@ -23,7 +23,8 @@ The two recordings must exercise the **same workload** (same UI flow or benchmar
 # Read the diff
 xcprof compare baseline.trace current.trace --human
 
-# Gate CI: exit 3 if any function's inclusive CPU share rose ≥ 5 percentage points
+# Gate CI: exit 3 if any function's inclusive CPU share rose ≥ 5 percentage points,
+# or if both traces recorded hangs and the current one has more hangs or more severe hangs
 xcprof compare baseline.trace current.trace --fail-on-regression --threshold-pct 5
 ```
 

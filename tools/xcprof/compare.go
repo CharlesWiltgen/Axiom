@@ -50,10 +50,35 @@ type NetworkDelta struct {
 	TxBytesDelta    int64 `json:"tx_bytes_delta"`
 }
 
+// HangsDelta is the trace-level shift in what the Hangs instrument measured.
+// Hangs aren't matched one to one across runs (timing differs), so only the
+// totals are diffed. Regressed is true when the current trace has more hangs or
+// more severe hangs: each is ≥250 ms of main-thread blocking, so a new one in a
+// same-workload comparison is a user-visible change. Durations alone don't
+// count, since they vary run to run; a hang that grows past 1 s turns severe.
+type HangsDelta struct {
+	BaselineCount     int   `json:"baseline_count"`
+	CurrentCount      int   `json:"current_count"`
+	CountDelta        int   `json:"count_delta"`
+	BaselineSevere    int   `json:"baseline_severe"`
+	CurrentSevere     int   `json:"current_severe"`
+	SevereDelta       int   `json:"severe_delta"`
+	BaselineTotalMS   int64 `json:"baseline_total_ms"`
+	CurrentTotalMS    int64 `json:"current_total_ms"`
+	TotalMSDelta      int64 `json:"total_ms_delta"`
+	BaselineLongestMS int64 `json:"baseline_longest_ms"`
+	CurrentLongestMS  int64 `json:"current_longest_ms"`
+	LongestMSDelta    int64 `json:"longest_ms_delta"`
+	Regressed         bool  `json:"regressed"`
+}
+
 // CompareReport is the structured output of `xcprof compare`. RegressionCount /
 // ImprovementCount are the TRUE totals that met the threshold; the Regressions /
 // Improvements arrays are capped at compareTopN by severity, so a consumer
 // compares the count against the array length to know how many were elided.
+// RegressionCount and Regressions cover CPU frames only. Regressed is true when
+// there is a CPU regression OR Hangs.Regressed, so gate on Regressed, not on
+// RegressionCount: a hang-only regression has regression_count 0.
 type CompareReport struct {
 	Tool             string        `json:"tool"`
 	Version          string        `json:"version"`
@@ -65,6 +90,7 @@ type CompareReport struct {
 	Regressions      []FrameDelta  `json:"regressions,omitempty"`
 	Improvements     []FrameDelta  `json:"improvements,omitempty"`
 	Network          *NetworkDelta `json:"network,omitempty"`
+	Hangs            *HangsDelta   `json:"hangs,omitempty"`
 	Regressed        bool          `json:"regressed"`
 	Notes            []string      `json:"notes,omitempty"`
 }
@@ -155,6 +181,27 @@ func diffReports(baseline, current AnalyzeReport, thresholdPct float64) CompareR
 		}
 		rep.Notes = append(rep.Notes, fmt.Sprintf(
 			"network was recorded in only the %s trace; byte deltas omitted (can't compare measured against unmeasured)", recorded))
+	}
+
+	// Hangs follow the same rule: a delta only when both traces measured them.
+	switch {
+	case baseline.Hangs != nil && current.Hangs != nil:
+		b, c := *baseline.Hangs, *current.Hangs
+		rep.Hangs = &HangsDelta{
+			BaselineCount: b.Count, CurrentCount: c.Count, CountDelta: c.Count - b.Count,
+			BaselineSevere: b.Severe, CurrentSevere: c.Severe, SevereDelta: c.Severe - b.Severe,
+			BaselineTotalMS: b.TotalMS, CurrentTotalMS: c.TotalMS, TotalMSDelta: c.TotalMS - b.TotalMS,
+			BaselineLongestMS: b.LongestMS, CurrentLongestMS: c.LongestMS, LongestMSDelta: c.LongestMS - b.LongestMS,
+			Regressed: c.Count > b.Count || c.Severe > b.Severe,
+		}
+		rep.Regressed = rep.Regressed || rep.Hangs.Regressed
+	case baseline.Hangs != nil || current.Hangs != nil:
+		recorded := "current"
+		if current.Hangs == nil {
+			recorded = "baseline"
+		}
+		rep.Notes = append(rep.Notes, fmt.Sprintf(
+			"hangs were recorded in only the %s trace; hang deltas omitted (can't compare measured against unmeasured)", recorded))
 	}
 
 	if skipped > 0 {

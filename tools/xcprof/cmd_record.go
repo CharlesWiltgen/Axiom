@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -30,6 +31,9 @@ const recordExecGrace = 120 * time.Second
 // from memory:
 //   - cpu uses "CPU Profiler" (schema cpu-profile, which analyze parses), NOT
 //     "Time Profiler" (time-profile/time-sample, unparsed).
+//   - Hangs (schema potential-hangs) rides along with CPU Profiler: analyze
+//     reports its measured hangs instead of only guessing from sample gaps.
+//     Verified recording both together on Xcode 27.2 and 27.3 beta 2.
 //   - network uses "Network Connections" (schema network-connection-stat, which
 //     analyze parses — socket-level, any process), NOT "HTTP Traffic" (cfnetwork
 //     tables that only populate for URLSession traffic and analyze doesn't read).
@@ -38,12 +42,12 @@ const recordExecGrace = 120 * time.Second
 // recording in Instruments.app, even though analyze can't export their data.
 // Names verified via `xctrace list instruments`; do not edit from memory.
 var presets = map[string][]string{
-	"cpu":      {"CPU Profiler"},
+	"cpu":      {"CPU Profiler", "Hangs"},
 	"memory":   {"Allocations", "Leaks"},
-	"network":  {"CPU Profiler", "Network Connections"},
+	"network":  {"CPU Profiler", "Hangs", "Network Connections"},
 	"energy":   {"Power Profiler"},
-	"full":     {"CPU Profiler", "Allocations", "Leaks", "Network Connections"},
-	"full-ios": {"CPU Profiler", "Allocations", "Leaks", "Network Connections", "Power Profiler"},
+	"full":     {"CPU Profiler", "Hangs", "Allocations", "Leaks", "Network Connections"},
+	"full-ios": {"CPU Profiler", "Hangs", "Allocations", "Leaks", "Network Connections", "Power Profiler"},
 }
 
 // presetNames is the stable display order for usage/error text.
@@ -57,12 +61,12 @@ var presetNames = []string{"cpu", "memory", "network", "energy", "full", "full-i
 // Phase 2d (axiom-o4sg) wires up family parsing. It can't verify instrument
 // names (only a live xctrace can), but it pins the family-level contract.
 var presetFamilies = map[string][]string{
-	"cpu":      {"cpu"},
+	"cpu":      {"cpu", "hangs"},
 	"memory":   {"memory"},
-	"network":  {"cpu", "network"}, // records CPU Profiler + Network Connections
+	"network":  {"cpu", "hangs", "network"}, // records CPU Profiler + Hangs + Network Connections
 	"energy":   {"energy"},
-	"full":     {"cpu", "memory", "network"},
-	"full-ios": {"cpu", "memory", "network", "energy"},
+	"full":     {"cpu", "hangs", "memory", "network"},
+	"full-ios": {"cpu", "hangs", "memory", "network", "energy"},
 }
 
 func presetInstruments(preset string) ([]string, bool) {
@@ -552,6 +556,23 @@ func runRecord(out io.Writer, args []string) int {
 	if spec.launchToken != "" {
 		rep.LaunchCleanup = cleanupLaunch(ctx, spec.launchToken, launchCommandLines(spec.launchCmd, cwd))
 	}
+	if kept, retry := retryInstrumentsWithoutHangs(usedPreset, spec.instruments, res); retry && sigCtx.Err() == nil {
+		// The failed bundle is ours: the output path was checked to be absent above.
+		if err := os.RemoveAll(outPath); err != nil {
+			fmt.Fprintln(os.Stderr, "record: remove the failed trace before retrying:", err)
+			return 2
+		}
+		spec.instruments = kept
+		argv = buildRecordArgv(spec)
+		rep.Instruments = kept
+		rep.Command = append([]string{"xcrun"}, argv...)
+		rep.Notes = append(rep.Notes, noteRetriedWithoutHangs)
+		res, runErr = runRecordCmd(sigCtx, limitD+recordExecGrace, argv)
+		if spec.launchToken != "" {
+			second := cleanupLaunch(ctx, spec.launchToken, launchCommandLines(spec.launchCmd, cwd))
+			rep.LaunchCleanup = mergeLaunchCleanup(rep.LaunchCleanup, second)
+		}
+	}
 	stopSignals()
 
 	// Ground truth is the saved trace, not xctrace's exit code: a `--launch`
@@ -649,4 +670,32 @@ func dryRunSuffix(dry bool) string {
 		return " (dry-run)"
 	}
 	return ""
+}
+
+// kernelTracingUnsupported is xctrace's error when a target can't take the
+// kernel tracing an instrument set needs. Seen once in four CPU Profiler + Hangs
+// recordings on an iOS 27.3 simulator (Xcode 27.3 beta 2) under heavy machine
+// load; each instrument alone recorded every time. The cause is unconfirmed.
+const kernelTracingUnsupported = "does not support kernel tracing"
+
+const noteRetriedWithoutHangs = "the first recording failed with \"" + kernelTracingUnsupported +
+	"\", so it was discarded and re-recorded without the preset's Hangs instrument; analyze reports hangs as not_present, and a --launch target ran twice"
+
+// retryInstrumentsWithoutHangs decides whether a failed recording is retried
+// without Hangs, returning the instruments to use. Only a preset's Hangs is
+// dropped: an explicit --instrument Hangs is the user's choice and fails as is.
+func retryInstrumentsWithoutHangs(preset string, instruments []string, res ExecResult) ([]string, bool) {
+	if preset == "" || !slices.Contains(instruments, "Hangs") {
+		return nil, false
+	}
+	if !strings.Contains(string(res.Stdout)+string(res.Stderr), kernelTracingUnsupported) {
+		return nil, false
+	}
+	kept := make([]string, 0, len(instruments)-1)
+	for _, i := range instruments {
+		if i != "Hangs" {
+			kept = append(kept, i)
+		}
+	}
+	return kept, true
 }

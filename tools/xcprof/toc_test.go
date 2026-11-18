@@ -43,7 +43,7 @@ func TestSupportMatrix(t *testing.T) {
 		"energy":  statusNotExportable,
 		"hangs":   statusNotPresent,
 	}
-	for _, f := range supportMatrix(toc, 21, 0) {
+	for _, f := range supportMatrix(toc, map[string]int{"cpu": 21}) {
 		if want[f.Family] != f.Status {
 			t.Errorf("family %s = %q, want %q", f.Family, f.Status, want[f.Family])
 		}
@@ -56,7 +56,7 @@ func TestSupportMatrix(t *testing.T) {
 
 func TestSupportMatrixCPUPartialWhenNoSamples(t *testing.T) {
 	toc, _ := parseTOC(loadFixture(t, "toc.xml"))
-	for _, f := range supportMatrix(toc, 0, 0) {
+	for _, f := range supportMatrix(toc, map[string]int{"cpu": 0}) {
 		if f.Family == "cpu" && f.Status != statusPartial {
 			t.Errorf("cpu with 0 samples = %q, want partial", f.Status)
 		}
@@ -68,7 +68,7 @@ func TestSupportMatrixNetwork(t *testing.T) {
 	// connections parse, partial when the table is present but empty.
 	toc := &TOC{Schemas: []string{"network-connection-stat"}}
 	status := func(conns int) string {
-		for _, f := range supportMatrix(toc, 0, conns) {
+		for _, f := range supportMatrix(toc, map[string]int{"network": conns}) {
 			if f.Family == "network" {
 				return f.Status
 			}

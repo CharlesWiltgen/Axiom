@@ -29,7 +29,7 @@ func parseCompareArgs(args []string) (string, string, compareOpts, int) {
 	fs.SetOutput(os.Stderr)
 	human := fs.Bool("human", false, "human-readable markdown (default: compact JSON)")
 	both := fs.Bool("both", false, "emit markdown then compact JSON")
-	failOn := fs.Bool("fail-on-regression", false, "exit 3 if any regression meets --threshold-pct")
+	failOn := fs.Bool("fail-on-regression", false, "exit 3 if a CPU regression meets --threshold-pct or hangs regressed (more hangs or more severe hangs)")
 	threshold := fs.Float64("threshold-pct", 5.0, "inclusive CPU-share increase (percentage points) counted as a regression")
 	dsym := fs.String("dsym", "", "path to a .dSYM/Mach-O for symbolicating both traces (default: auto-discover by UUID)")
 
@@ -97,8 +97,8 @@ func runCompare(out io.Writer, args []string) int {
 	return compareExitCode(rep, opts.failOnRegression)
 }
 
-// compareExitCode gates CI on regressions: 3 when a regression met the
-// threshold AND --fail-on-regression was set, 0 otherwise (distinct from 2
+// compareExitCode gates CI on regressions: 3 when a CPU regression met the
+// threshold or hangs regressed, AND --fail-on-regression was set, 0 otherwise (distinct from 2
 // usage / 8 I/O so an agent can tell "slower" from "broke").
 func compareExitCode(rep CompareReport, failOnRegression bool) int {
 	if failOnRegression && rep.Regressed {
@@ -147,6 +147,10 @@ func writeCompare(out io.Writer, rep CompareReport, human, both bool) int {
 	return 0
 }
 
+func hangVerdict(h *HangsDelta) string {
+	return fmt.Sprintf("hangs regressed (%d → %d, severe %d → %d)", h.BaselineCount, h.CurrentCount, h.BaselineSevere, h.CurrentSevere)
+}
+
 // renderCompareMarkdown renders a CompareReport as terse, human-glanceable
 // markdown: a verdict line, the two traces side by side, then regression and
 // improvement tables sorted by severity.
@@ -155,7 +159,13 @@ func renderCompareMarkdown(rep CompareReport) string {
 	fmt.Fprintf(&b, "# xcprof compare — %s → %s\n\n", rep.Baseline.Trace, rep.Current.Trace)
 
 	verdict := "no regression"
-	if rep.Regressed {
+	hangsRegressed := rep.Hangs != nil && rep.Hangs.Regressed
+	switch {
+	case hangsRegressed && rep.RegressionCount > 0:
+		verdict = fmt.Sprintf("%s; %d CPU regression(s)", hangVerdict(rep.Hangs), rep.RegressionCount)
+	case hangsRegressed:
+		verdict = hangVerdict(rep.Hangs) + "; no CPU regression"
+	case rep.RegressionCount > 0:
 		verdict = fmt.Sprintf("%d regression(s)", rep.RegressionCount)
 	}
 	fmt.Fprintf(&b, "**Verdict:** %s (threshold %.1fpp inclusive CPU share)\n", verdict, rep.ThresholdPct)
@@ -197,6 +207,14 @@ func renderCompareMarkdown(rep CompareReport) string {
 		b.WriteString("\n## Network\n")
 		fmt.Fprintf(&b, "- rx: %s → %s (%+d B)\n", humanBytes(n.BaselineRxBytes), humanBytes(n.CurrentRxBytes), n.RxBytesDelta)
 		fmt.Fprintf(&b, "- tx: %s → %s (%+d B)\n", humanBytes(n.BaselineTxBytes), humanBytes(n.CurrentTxBytes), n.TxBytesDelta)
+	}
+
+	if h := rep.Hangs; h != nil {
+		b.WriteString("\n## Hangs\n")
+		fmt.Fprintf(&b, "- hangs: %d → %d (%+d) · severe: %d → %d (%+d)\n",
+			h.BaselineCount, h.CurrentCount, h.CountDelta, h.BaselineSevere, h.CurrentSevere, h.SevereDelta)
+		fmt.Fprintf(&b, "- total: %dms → %dms (%+dms) · longest: %dms → %dms (%+dms)\n",
+			h.BaselineTotalMS, h.CurrentTotalMS, h.TotalMSDelta, h.BaselineLongestMS, h.CurrentLongestMS, h.LongestMSDelta)
 	}
 
 	if len(rep.Notes) > 0 {

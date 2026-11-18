@@ -13,9 +13,8 @@ import (
 // cpu-profile, its rows use GENERIC element names (two <sockaddr>, four
 // <event-count>/<network-size-in-bytes>) distinguished only by column POSITION,
 // so we map cells to the schema's <col> mnemonics by index rather than by tag.
-// Values are deduplicated with the same id/ref scheme cpu-profile uses: the
-// first occurrence carries id="N" + content, later cells reference it with
-// ref="N". We register every id (recursively) in document order, then resolve.
+// Values are deduplicated with the same id/ref scheme cpu-profile uses; see
+// resolveRows (xmlcells.go).
 
 // NetConnection is one socket connection, summed across its interval rows.
 type NetConnection struct {
@@ -50,40 +49,7 @@ type netStatResult struct {
 }
 
 type netStatRow struct {
-	Cells []netCell `xml:",any"`
-}
-
-// netCell is one value cell. Children captures nested elements (a <process>'s
-// <pid>, a <formatted-label>'s parts) so id registration can recurse and never
-// miss a definition that a later ref points at.
-type netCell struct {
-	XMLName  xml.Name
-	ID       string    `xml:"id,attr"`
-	Ref      string    `xml:"ref,attr"`
-	Fmt      string    `xml:"fmt,attr"`
-	Value    string    `xml:",chardata"`
-	Children []netCell `xml:",any"`
-}
-
-// rcell is a resolved cell: fmt for display fields (protocol, addresses), value
-// (raw chardata) for exact counters, pid lifted from a nested <pid>.
-type rcell struct {
-	fmt   string
-	value string
-	pid   int
-}
-
-func toRcell(c netCell) rcell {
-	r := rcell{fmt: c.Fmt, value: strings.TrimSpace(c.Value)}
-	for _, ch := range c.Children {
-		if ch.XMLName.Local == "pid" {
-			r.pid = atoiSafe(strings.TrimSpace(ch.Value))
-			if r.pid == 0 {
-				r.pid = atoiSafe(ch.Fmt)
-			}
-		}
-	}
-	return r
+	Cells []xmlCell `xml:",any"`
 }
 
 func atoiSafe(s string) int {
@@ -120,44 +86,17 @@ func parseNetworkStat(data []byte, topN int) (NetworkReport, error) {
 	if err := xml.Unmarshal(data, &raw); err != nil {
 		return NetworkReport{}, fmt.Errorf("parse network-connection-stat: %w", err)
 	}
-	cols := raw.Cols
-	idtab := map[string]rcell{}
-	var register func(c netCell)
-	register = func(c netCell) {
-		if c.ID != "" {
-			idtab[c.ID] = toRcell(c)
-		}
-		for _, ch := range c.Children {
-			register(ch)
-		}
+	rowCells := make([][]xmlCell, len(raw.Rows))
+	for i, row := range raw.Rows {
+		rowCells[i] = row.Cells
 	}
-	// Pass 1: register every id across all rows. xctrace declares an id before any
-	// ref to it, but a full pre-pass makes that ordering a non-assumption — a
-	// forward ref (should Apple ever emit one) still resolves correctly.
-	for _, row := range raw.Rows {
-		for _, c := range row.Cells {
-			register(c)
-		}
-	}
-	resolve := func(c netCell) rcell {
-		if c.Ref != "" {
-			return idtab[c.Ref]
-		}
-		return toRcell(c)
-	}
+	records := resolveRows(raw.Cols, rowCells)
 
 	// Pass 2: resolve each row positionally and aggregate by connection serial.
 	bySerial := map[string]*NetConnection{}
 	order := make([]string, 0, len(raw.Rows))
 	var unattributed int
-	for _, row := range raw.Rows {
-		rec := make(map[string]rcell, len(cols))
-		for i, c := range row.Cells {
-			if i >= len(cols) {
-				break
-			}
-			rec[cols[i]] = resolve(c)
-		}
+	for _, rec := range records {
 		rxb := atoi64(rec["rx-bytes"].value)
 		txb := atoi64(rec["tx-bytes"].value)
 		rxp := atoi64(rec["rx-packets"].value)

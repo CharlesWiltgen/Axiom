@@ -59,6 +59,7 @@ type AnalyzeReport struct {
 	UserFrames []HotFrame       `json:"user_frames,omitempty"`
 	MainThread *MainThreadStats `json:"main_thread,omitempty"`
 	Network    *NetworkReport   `json:"network,omitempty"`
+	Hangs      *HangsReport     `json:"hangs,omitempty"`
 	Notes      []string         `json:"notes,omitempty"`
 }
 

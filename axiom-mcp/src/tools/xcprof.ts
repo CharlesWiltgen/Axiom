@@ -118,7 +118,7 @@ export class XcprofTools implements BinaryToolProvider {
           properties: {
             baseline: { type: 'string', description: 'Path to the baseline .trace bundle.' },
             current: { type: 'string', description: 'Path to the current .trace bundle.' },
-            failOnRegression: { type: 'boolean', description: 'Exit non-zero (gate CI) if any regression meets the threshold.' },
+            failOnRegression: { type: 'boolean', description: 'Exit non-zero (gate CI) if a CPU regression meets the threshold, or if both traces recorded hangs and the current one has more hangs or more severe hangs.' },
             thresholdPct: { type: 'number', description: 'CPU-share increase (percentage points) counted as a regression. Default 5.' },
             dsym: { type: 'string', description: 'Path to a .dSYM or Mach-O for symbolicating both traces (default: auto-discover).' },
           },

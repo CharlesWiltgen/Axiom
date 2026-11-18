@@ -203,6 +203,21 @@ func launchCommandLines(launchCmd []string, cwd string) []string {
 // cleanupLaunch kills the stopped copies this recording left behind and reports the
 // rest of its launched processes. launchLines (from launchCommandLines) identify copies
 // whose environment ps can't show. It returns nil when there is nothing to report.
+// mergeLaunchCleanup combines the cleanups of a recording and its retry.
+func mergeLaunchCleanup(a, b *LaunchCleanup) *LaunchCleanup {
+	if a == nil {
+		return b
+	}
+	if b == nil {
+		return a
+	}
+	return &LaunchCleanup{
+		Killed:    append(append([]int{}, a.Killed...), b.Killed...),
+		Survivors: append(append([]LaunchSurvivor{}, a.Survivors...), b.Survivors...),
+		Errors:    append(append([]string{}, a.Errors...), b.Errors...),
+	}
+}
+
 func cleanupLaunch(ctx context.Context, token string, launchLines []string) *LaunchCleanup {
 	procs, err := listProcesses(ctx)
 	if err != nil {

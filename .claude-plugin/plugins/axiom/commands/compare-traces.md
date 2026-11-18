@@ -35,7 +35,7 @@ Diffs two Instruments `.trace` recordings with **xcprof compare** — function-l
    xcprof compare baseline.trace current.trace --human
    ```
    MCP-only clients: `axiom_xcprof_compare` with the two returned paths as `baseline` and `current`.
-   For a CI gate, add `--fail-on-regression` (exit 3 when any function's inclusive CPU share rose ≥ `--threshold-pct`, default 5):
+   For a CI gate, add `--fail-on-regression` (exit 3 when any function's inclusive CPU share rose ≥ `--threshold-pct`, default 5, or when both traces recorded hangs and the current one has more hangs or more severe hangs):
    ```bash
    xcprof compare baseline.trace current.trace --fail-on-regression --threshold-pct 5
    ```

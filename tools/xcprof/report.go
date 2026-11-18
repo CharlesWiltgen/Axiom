@@ -55,7 +55,28 @@ func renderMarkdown(r AnalyzeReport) string {
 		}
 	}
 
-	// 4. Main-thread hangs (approximate)
+	// 4a. Hangs, as the Hangs instrument measured them
+	if r.Hangs != nil {
+		h := r.Hangs
+		fmt.Fprintf(&b, "\n## Hangs (%d, %d severe)\n", h.Count, h.Severe)
+		switch {
+		case h.Count == 0 && r.Scope != nil:
+			b.WriteString("- none in the analyzed window\n")
+		case h.Count == 0:
+			b.WriteString("- none recorded by the Hangs instrument\n")
+		default:
+			fmt.Fprintf(&b, "- total: %dms · longest: %dms\n", h.TotalMS, h.LongestMS)
+			b.WriteString("| start | duration | type | process | thread |\n|---|---|---|---|---|\n")
+			for _, x := range h.TopByDuration {
+				fmt.Fprintf(&b, "| %dms | %dms | %s | %s (%d) | %s |\n", x.StartMS, x.DurationMS, x.Type, x.Process, x.PID, x.Thread)
+			}
+		}
+		if h.ShorterEvents > 0 {
+			fmt.Fprintf(&b, "- plus %d shorter event(s) (microhangs or briefer), not counted above\n", h.ShorterEvents)
+		}
+	}
+
+	// 4b. Main-thread stalls (approximate, from cpu-profile sample gaps)
 	if r.MainThread != nil {
 		mt := r.MainThread
 		b.WriteString("\n## Main thread (approximate)\n")

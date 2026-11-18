@@ -10,11 +10,16 @@ type familyDef struct {
 	schemas    []string // exportable schemas that satisfy this family
 	exportable bool     // false: xctrace export can never surface this family's data
 	note       string   // emitted when the family is reported not_exportable
+	// emptyMeasured: a parsed table with zero rows still means "measured, none
+	// found" (the instrument writes the table only when it ran). Families where an
+	// empty table can mean "not captured" leave it false and read partial.
+	emptyMeasured bool
+	partialNote   string // emitted when the table is present but nothing parsed
 }
 
 // families maps a diagnostic family to the export schemas that satisfy it.
 // Schema names are verified against real Xcode 26 exports (axiom-o4sg), NOT
-// guessed: cpu-profile and network-connection-stat are XML-exportable; the
+// guessed: cpu-profile, network-connection-stat and potential-hangs are XML-exportable; the
 // memory (Allocations/Leaks) and macOS energy (Power Profiler) instruments store
 // their data in the trace's event store, which `xctrace export` does not surface
 // at all — so those families are categorically not_exportable, never a misleading
@@ -28,22 +33,25 @@ type familyDef struct {
 //     exportable:true with schemas + drops the note (the host-platform gate moves
 //     into supportMatrix, not this flag).
 var families = []familyDef{
-	{name: "cpu", schemas: []string{"cpu-profile"}, exportable: true},
+	{name: "cpu", schemas: []string{"cpu-profile"}, exportable: true, partialNote: "cpu-profile table present but no samples parsed"},
 	{name: "memory", exportable: false, // permanent — event store, never exportable
 		note: "Allocations/Leaks data isn't available via xctrace export (it lives in the trace event store); open the trace in Instruments.app for memory analysis"},
-	{name: "network", schemas: []string{"network-connection-stat"}, exportable: true},
+	{name: "network", schemas: []string{"network-connection-stat"}, exportable: true, partialNote: "network-connection-stat table present but no connections parsed"},
 	{name: "energy", exportable: false, // provisional — macOS-unsupported; iOS parsing is axiom-fmaw
 		note: "Power Profiler is iOS/iPadOS-only and isn't exported on macOS; on-device energy parsing is a future, device-verified addition"},
-	{name: "hangs", schemas: []string{"hangs", "microstackshots"}, exportable: true},
+	{name: "hangs", schemas: []string{potentialHangsSchema}, exportable: true, emptyMeasured: true,
+		partialNote: "potential-hangs table present but its export was empty"},
 }
 
-// supportMatrix reports, per family, whether xcprof measured it. cpu/network are
-// available when their data parsed, `partial` when the table is present but
-// nothing parsed; non-exportable families (memory, macOS energy) are
-// `not_exportable` with a note pointing at Instruments.app; absent exportable
-// families are `not_present`. This is the honesty contract — silence never reads
-// as "clean", and "can't measure" never reads as "measured, nothing found".
-func supportMatrix(toc *TOC, cpuSamples, netConns int) []FamilyStatus {
+// supportMatrix reports, per family, whether xcprof measured it. parsed holds
+// each family whose table was parsed and how many items it produced (samples,
+// connections, hangs). A family is available when it produced items, or parsed
+// at all if emptyMeasured; partial when its table is present but nothing usable
+// parsed; not_present when absent. Non-exportable families (memory, macOS energy)
+// are not_exportable with a note pointing at Instruments.app. This is the honesty
+// contract — silence never reads as "clean", and "can't measure" never reads as
+// "measured, nothing found".
+func supportMatrix(toc *TOC, parsed map[string]int) []FamilyStatus {
 	out := make([]FamilyStatus, 0, len(families))
 	for _, fam := range families {
 		if !fam.exportable {
@@ -57,17 +65,12 @@ func supportMatrix(toc *TOC, cpuSamples, netConns int) []FamilyStatus {
 				break
 			}
 		}
+		count, wasParsed := parsed[fam.name]
 		switch {
-		case fam.name == "cpu" && present && cpuSamples > 0:
+		case present && (count > 0 || (wasParsed && fam.emptyMeasured)):
 			out = append(out, FamilyStatus{Family: fam.name, Status: statusAvailable})
-		case fam.name == "cpu" && present:
-			out = append(out, FamilyStatus{Family: fam.name, Status: statusPartial, Note: "cpu-profile table present but no samples parsed"})
-		case fam.name == "network" && present && netConns > 0:
-			out = append(out, FamilyStatus{Family: fam.name, Status: statusAvailable})
-		case fam.name == "network" && present:
-			out = append(out, FamilyStatus{Family: fam.name, Status: statusPartial, Note: "network-connection-stat table present but no connections parsed"})
 		case present:
-			out = append(out, FamilyStatus{Family: fam.name, Status: statusPartial, Note: "schema present; parsing arrives in a later xcprof version"})
+			out = append(out, FamilyStatus{Family: fam.name, Status: statusPartial, Note: fam.partialNote})
 		default:
 			out = append(out, FamilyStatus{Family: fam.name, Status: statusNotPresent})
 		}
@@ -94,10 +97,10 @@ type HotFrame struct {
 	System       bool    `json:"system"`
 }
 
-// MainThreadStats summarizes main-thread activity. The hang signal is
+// MainThreadStats summarizes main-thread activity. The stall signal is
 // approximate: cpu-profile only samples running threads, so a large gap
 // between consecutive main-thread samples is a *candidate* stall, not a
-// confirmed hang (the Hangs instrument, Phase 2, confirms).
+// confirmed hang. HangsReport carries what the Hangs instrument measured.
 type MainThreadStats struct {
 	Samples         int     `json:"samples"`
 	Weight          int64   `json:"weight"`     // raw cycle-weight on the main thread

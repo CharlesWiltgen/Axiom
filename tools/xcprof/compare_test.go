@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -374,6 +375,156 @@ func TestRenderCompareMarkdownSections(t *testing.T) {
 	for _, want := range []string{"# xcprof compare", "## Regressions", "render()"} {
 		if !strings.Contains(md, want) {
 			t.Errorf("markdown missing %q", want)
+		}
+	}
+}
+
+func TestDiffReportsHangsDelta(t *testing.T) {
+	baseHangs := &HangsReport{Count: 1, Severe: 0, TotalMS: 400, LongestMS: 400, TopByDuration: []Hang{}}
+	curHangs := &HangsReport{Count: 3, Severe: 1, TotalMS: 2900, LongestMS: 2000, TopByDuration: []Hang{}}
+	cases := []struct {
+		name      string
+		base, cur *HangsReport
+		want      *HangsDelta
+		wantNote  string
+	}{
+		{"both measured", baseHangs, curHangs, &HangsDelta{
+			BaselineCount: 1, CurrentCount: 3, CountDelta: 2,
+			BaselineSevere: 0, CurrentSevere: 1, SevereDelta: 1,
+			BaselineTotalMS: 400, CurrentTotalMS: 2900, TotalMSDelta: 2500,
+			BaselineLongestMS: 400, CurrentLongestMS: 2000, LongestMSDelta: 1600,
+			Regressed: true,
+		}, ""},
+		{"only current measured", nil, curHangs, nil,
+			"hangs were recorded in only the current trace; hang deltas omitted (can't compare measured against unmeasured)"},
+		{"only baseline measured", baseHangs, nil, nil,
+			"hangs were recorded in only the baseline trace; hang deltas omitted (can't compare measured against unmeasured)"},
+		{"neither measured", nil, nil, nil, ""},
+	}
+	for _, c := range cases {
+		base, cur := report("base.trace"), report("cur.trace")
+		base.Hangs, cur.Hangs = c.base, c.cur
+		rep := diffReports(base, cur, thresh)
+		if !reflect.DeepEqual(rep.Hangs, c.want) {
+			t.Errorf("%s: Hangs = %+v, want %+v", c.name, rep.Hangs, c.want)
+		}
+		var hangNotes []string
+		for _, n := range rep.Notes {
+			if strings.HasPrefix(n, "hangs were recorded") {
+				hangNotes = append(hangNotes, n)
+			}
+		}
+		var wantNotes []string
+		if c.wantNote != "" {
+			wantNotes = []string{c.wantNote}
+		}
+		if !reflect.DeepEqual(hangNotes, wantNotes) {
+			t.Errorf("%s: hang notes = %q, want %q", c.name, hangNotes, wantNotes)
+		}
+	}
+}
+
+func TestRenderCompareMarkdownHangs(t *testing.T) {
+	rep := CompareReport{Hangs: &HangsDelta{
+		BaselineCount: 1, CurrentCount: 3, CountDelta: 2,
+		BaselineSevere: 0, CurrentSevere: 1, SevereDelta: 1,
+		BaselineTotalMS: 400, CurrentTotalMS: 2900, TotalMSDelta: 2500,
+		BaselineLongestMS: 400, CurrentLongestMS: 2000, LongestMSDelta: 1600,
+	}}
+	want := "## Hangs\n- hangs: 1 → 3 (+2) · severe: 0 → 1 (+1)\n- total: 400ms → 2900ms (+2500ms) · longest: 400ms → 2000ms (+1600ms)\n"
+	if got := markdownSection(renderCompareMarkdown(rep), "## Hangs"); got != want {
+		t.Errorf("Hangs section =\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestHangsRegressionGatesCompare(t *testing.T) {
+	h := func(count, severe int, totalMS, longestMS int64) *HangsReport {
+		return &HangsReport{Count: count, Severe: severe, TotalMS: totalMS, LongestMS: longestMS, TopByDuration: []Hang{}}
+	}
+	cases := []struct {
+		name      string
+		base, cur *HangsReport
+		regressed bool
+	}{
+		{"a new hang", h(1, 0, 400, 400), h(2, 0, 800, 400), true},
+		{"a hang turned severe", h(1, 0, 600, 600), h(1, 1, 1500, 1500), true},
+		{"fewer hangs", h(3, 1, 2900, 2000), h(1, 0, 400, 400), false},
+		{"same hangs, longer", h(1, 0, 400, 400), h(1, 0, 900, 900), false},
+		{"fewer hangs but one more severe", h(3, 0, 1200, 400), h(1, 1, 1500, 1500), true},
+		{"only the current trace measured hangs", nil, h(3, 1, 2900, 2000), false},
+	}
+	for _, c := range cases {
+		base, cur := report("base.trace"), report("cur.trace")
+		base.Hangs, cur.Hangs = c.base, c.cur
+		rep := diffReports(base, cur, thresh)
+		if rep.Regressed != c.regressed {
+			t.Errorf("%s: Regressed = %v, want %v", c.name, rep.Regressed, c.regressed)
+		}
+		wantCode := 0
+		if c.regressed {
+			wantCode = 3
+		}
+		if got := compareExitCode(rep, true); got != wantCode {
+			t.Errorf("%s: exit code with --fail-on-regression = %d, want %d", c.name, got, wantCode)
+		}
+	}
+}
+
+func TestCompareVerdict(t *testing.T) {
+	hangsUp := &HangsDelta{BaselineCount: 1, CurrentCount: 3, CountDelta: 2, CurrentSevere: 1, SevereDelta: 1, Regressed: true}
+	hangsSame := &HangsDelta{BaselineCount: 1, CurrentCount: 1}
+	cases := []struct {
+		name string
+		rep  CompareReport
+		want string
+	}{
+		{"nothing", CompareReport{ThresholdPct: 5}, "**Verdict:** no regression (threshold 5.0pp inclusive CPU share)\n"},
+		{"cpu only", CompareReport{ThresholdPct: 5, Regressed: true, RegressionCount: 2},
+			"**Verdict:** 2 regression(s) (threshold 5.0pp inclusive CPU share)\n"},
+		{"hangs only", CompareReport{ThresholdPct: 5, Regressed: true, Hangs: hangsUp},
+			"**Verdict:** hangs regressed (1 → 3, severe 0 → 1); no CPU regression (threshold 5.0pp inclusive CPU share)\n"},
+		{"both", CompareReport{ThresholdPct: 5, Regressed: true, RegressionCount: 2, Hangs: hangsUp},
+			"**Verdict:** hangs regressed (1 → 3, severe 0 → 1); 2 CPU regression(s) (threshold 5.0pp inclusive CPU share)\n"},
+		{"hangs unchanged", CompareReport{ThresholdPct: 5, Hangs: hangsSame}, "**Verdict:** no regression (threshold 5.0pp inclusive CPU share)\n"},
+	}
+	for _, c := range cases {
+		md := renderCompareMarkdown(c.rep)
+		i := strings.Index(md, "**Verdict:**")
+		if i < 0 {
+			t.Fatalf("%s: no verdict line in\n%s", c.name, md)
+		}
+		got := md[i : i+strings.Index(md[i:], "\n")+1]
+		if got != c.want {
+			t.Errorf("%s: verdict = %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestRegressedCombinesCPUAndHangs(t *testing.T) {
+	more := &HangsReport{Count: 2, Severe: 1, TotalMS: 2600, LongestMS: 2000, TopByDuration: []Hang{}}
+	fewer := &HangsReport{TopByDuration: []Hang{}}
+	cpuUp := []HotFrame{hf("MyApp", "f()", 10, 10, 100, 100, false)}
+	cpuUpCur := []HotFrame{hf("MyApp", "f()", 40, 40, 400, 400, false)}
+	cpuDownCur := []HotFrame{hf("MyApp", "f()", 2, 2, 20, 20, false)}
+	cases := []struct {
+		name                         string
+		baseHangs, curHangs          *HangsReport
+		curFrames                    []HotFrame
+		wantRegressed, wantHangsRegr bool
+		wantRegressionCount          int
+	}{
+		{"CPU regressed, hangs fell", more, fewer, cpuUpCur, true, false, 1},
+		{"hangs regressed, CPU improved", fewer, more, cpuDownCur, true, true, 0},
+	}
+	for _, c := range cases {
+		base := report("base.trace", cpuUp...)
+		cur := report("cur.trace", c.curFrames...)
+		base.Hangs, cur.Hangs = c.baseHangs, c.curHangs
+		rep := diffReports(base, cur, thresh)
+		got := []any{rep.Regressed, rep.Hangs.Regressed, rep.RegressionCount, compareExitCode(rep, true)}
+		want := []any{c.wantRegressed, c.wantHangsRegr, c.wantRegressionCount, 3}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: [regressed, hangs.regressed, regression_count, exit] = %v, want %v", c.name, got, want)
 		}
 	}
 }

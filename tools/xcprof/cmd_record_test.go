@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -18,7 +19,8 @@ func TestPresetInstruments(t *testing.T) {
 		want   []string
 		ok     bool
 	}{
-		{"cpu", []string{"CPU Profiler"}, true},
+		{"cpu", []string{"CPU Profiler", "Hangs"}, true},
+		{"network", []string{"CPU Profiler", "Hangs", "Network Connections"}, true},
 		{"memory", []string{"Allocations", "Leaks"}, true},
 		{"energy", []string{"Power Profiler"}, true},
 		{"bogus", nil, false},
@@ -191,7 +193,7 @@ func TestResolveTraceOutput(t *testing.T) {
 func TestResolveInstrumentationPrecedence(t *testing.T) {
 	t.Run("default is the cpu preset", func(t *testing.T) {
 		tmpl, insts, used, err := resolveInstrumentation(recordOpts{})
-		if err != nil || tmpl != "" || used != "cpu" || !equalStrings(insts, []string{"CPU Profiler"}) {
+		if err != nil || tmpl != "" || used != "cpu" || !equalStrings(insts, []string{"CPU Profiler", "Hangs"}) {
 			t.Errorf("got tmpl=%q insts=%v used=%q err=%v", tmpl, insts, used, err)
 		}
 	})
@@ -559,4 +561,74 @@ func equalStrings(a, b []string) bool {
 		}
 	}
 	return true
+}
+
+// kernelTracingStdout is xctrace's output for the iOS-simulator failure seen with
+// CPU Profiler + Hangs on Xcode 27.3 beta 2 (27C5035i): it still saves a trace.
+const kernelTracingStdout = "Run issues were detected (trace is still ready to be viewed):\n* [Error] This device does not support kernel tracing.\n"
+
+func TestRetryInstrumentsWithoutHangs(t *testing.T) {
+	failed := ExecResult{Stdout: []byte(kernelTracingStdout)}
+	cases := []struct {
+		name        string
+		preset      string
+		instruments []string
+		res         ExecResult
+		want        []string
+		wantRetry   bool
+	}{
+		{"preset with Hangs hits the kernel-tracing error", "cpu", []string{"CPU Profiler", "Hangs"}, failed, []string{"CPU Profiler"}, true},
+		{"error text on stderr counts too", "network", []string{"CPU Profiler", "Hangs", "Network Connections"},
+			ExecResult{Stderr: failed.Stdout}, []string{"CPU Profiler", "Network Connections"}, true},
+		{"explicit --instrument is honored", "", []string{"CPU Profiler", "Hangs"}, failed, nil, false},
+		{"preset without Hangs", "memory", []string{"Allocations", "Leaks"}, failed, nil, false},
+		{"other failure", "cpu", []string{"CPU Profiler", "Hangs"}, ExecResult{Stdout: []byte("Recording failed")}, nil, false},
+	}
+	for _, c := range cases {
+		got, retry := retryInstrumentsWithoutHangs(c.preset, c.instruments, c.res)
+		if retry != c.wantRetry || !equalStrings(got, c.want) {
+			t.Errorf("%s: = %v, %v; want %v, %v", c.name, got, retry, c.want, c.wantRetry)
+		}
+	}
+}
+
+// When the preset's CPU Profiler + Hangs recording fails with the kernel-tracing
+// error, record discards that trace and re-records once without Hangs.
+func TestRunRecordRetriesWithoutHangs(t *testing.T) {
+	t.Setenv("XCPROF_TRACE_ROOT", t.TempDir())
+	orig := runRecordCmd
+	t.Cleanup(func() { runRecordCmd = orig })
+	var calls [][]string
+	runRecordCmd = func(_ context.Context, _ time.Duration, argv []string) (ExecResult, error) {
+		calls = append(calls, argv)
+		out := outputPathFromArgv(argv)
+		if err := os.MkdirAll(out, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(strings.Join(argv, " "), "--instrument Hangs") {
+			return ExecResult{Stdout: []byte(kernelTracingStdout)}, fmt.Errorf("xcrun: exit status 2: ")
+		}
+		return ExecResult{}, nil
+	}
+	stubExportableTOC(t)
+
+	var buf bytes.Buffer
+	if code := runRecord(&buf, []string{"--preset", "cpu", "--attach", "MyApp", "--time-limit", "1s"}); code != 0 {
+		t.Fatalf("exit = %d, want 0; output: %s", code, buf.String())
+	}
+	var rep RecordReport
+	if err := json.Unmarshal(buf.Bytes(), &rep); err != nil {
+		t.Fatalf("invalid JSON: %v\n%s", err, buf.String())
+	}
+	if len(calls) != 2 {
+		t.Fatalf("xctrace ran %d times, want 2: %v", len(calls), calls)
+	}
+	want := RecordReport{OK: true, Instruments: []string{"CPU Profiler"}, Notes: []string{noteRetriedWithoutHangs}}
+	got := RecordReport{OK: rep.OK, Instruments: rep.Instruments, Notes: rep.Notes}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("report = %+v, want %+v", got, want)
+	}
+	if strings.Join(rep.Command, " ") != "xcrun "+strings.Join(calls[1], " ") {
+		t.Errorf("reported command %v is not the retried argv %v", rep.Command, calls[1])
+	}
 }

@@ -8,7 +8,7 @@
 - Gating merges on performance in CI (fail the build when a function's CPU share jumps).
 - Confirming an optimization actually helped (the improvement list quantifies it).
 
-It is **CPU-share regression detection**. For absolute "is this fast enough" thresholds on a single trace, use `xcprof analyze`; compare needs two traces.
+It is **CPU-share regression detection**, plus hang counts when both traces recorded the Hangs instrument. For absolute "is this fast enough" thresholds on a single trace, use `xcprof analyze`; compare needs two traces.
 
 For interactive (GUI) comparison, Instruments in Xcode 27 has built-in **Run Comparisons** — filter both runs to the same `os_signpost` interval, pick a baseline run, and read per-function deltas as a call tree, flame graph, or Top Functions view (`axiom-performance (skills/performance-profiling.md)`). `xcprof compare` remains the headless/CI path.
 
@@ -43,7 +43,7 @@ Compare emits compact JSON by default, `--human` for markdown, `--both` for mark
 | `severity` | `\|incl_pct_delta\| × max(baseline,current inclusive ms)` — the "% delta × absolute time" rank; lists sort by it |
 | `kind` | `changed` (in both), `new` (current only), `gone` (baseline only) |
 
-A frame is a **regression** when its inclusive share rose by ≥ `--threshold-pct`, an **improvement** when it fell by ≥ that much; anything between is noise and dropped. `regressed: true` (and the CI exit code) fires when the regression list is non-empty.
+A frame is a **regression** when its inclusive share rose by ≥ `--threshold-pct`, an **improvement** when it fell by ≥ that much; anything between is noise and dropped. `regressed: true` (and the CI exit code) fires when the regression list is non-empty, or when hangs regressed: both traces recorded the Hangs instrument (the default `cpu` preset does) and the current one has more hangs or more severe hangs. Hang durations alone don't trip it; they vary run to run.
 
 Percentage points — not raw cycles or ms — because two traces have different total work; only *share* is comparable across runs. A function rising 51%→85% regressed even if the traces ran for different durations.
 
@@ -58,7 +58,8 @@ Percentage points — not raw cycles or ms — because two traces have different
 set -euo pipefail
 xcprof compare baseline.trace current.trace \
   --fail-on-regression --threshold-pct 5 --both
-# exits 3 if any function's inclusive CPU share rose ≥ 5 percentage points
+# exits 3 if any function's inclusive CPU share rose ≥ 5 percentage points,
+# or (both traces recorded Hangs) the current trace has more hangs or more severe hangs
 ```
 
 GitHub Actions:
@@ -88,9 +89,9 @@ Start the threshold loose (10–15pp) to catch only gross regressions, then tigh
 
 | Exit | Meaning |
 |------|---------|
-| `0` | compared cleanly — no regression met the threshold, OR `--fail-on-regression` wasn't set |
+| `0` | compared cleanly — no CPU regression met the threshold and hangs didn't regress, OR `--fail-on-regression` wasn't set |
 | `2` | usage/environment error (trace missing, bad args, export failed) |
-| `3` | a regression met `--threshold-pct` AND `--fail-on-regression` was set (the CI gate) |
+| `3` | a CPU regression met `--threshold-pct` or hangs regressed, AND `--fail-on-regression` was set (the CI gate). Gate on `regressed`, not `regression_count`, which counts CPU frames only |
 | `8` | output-write error (the diff itself succeeded) |
 
 `3` is distinct from `2` so an agent can tell "the app got slower" from "the tool broke."

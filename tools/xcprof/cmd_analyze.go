@@ -34,6 +34,7 @@ func isMissingExportableTables(err error) bool {
 // If multi-run selection is ever added, all must change together.
 const cpuProfileXPath = `/trace-toc/run[@number="1"]/data/table[@schema="cpu-profile"]`
 const netStatXPath = `/trace-toc/run[@number="1"]/data/table[@schema="network-connection-stat"]`
+const potentialHangsXPath = `/trace-toc/run[@number="1"]/data/table[@schema="potential-hangs"]`
 
 // cpuProfileSchema / netStatSchema are the exportable tables xcprof parses.
 // netStatSchema is the socket-statistics table (the "Network Connections"
@@ -53,6 +54,7 @@ var exportSpecs = []struct {
 }{
 	{cpuProfileSchema, cpuProfileXPath},
 	{netStatSchema, netStatXPath},
+	{potentialHangsSchema, potentialHangsXPath},
 }
 
 // exportTOC and exportTable are indirected so tests can drive analysis from
@@ -72,6 +74,9 @@ var exportTable = func(ctx context.Context, trace, xpath string) ([]byte, error)
 	}
 	return res.Stdout, nil
 }
+
+const noteHangsMeasured = "Hangs lists what the Hangs instrument measured; the Main thread gap figures are an approximate cross-check"
+const noteStallsApproximate = "main-thread stall figures are approximate (cpu-profile samples running threads only); record with the Hangs instrument (the cpu, network, full and full-ios presets include it) for measured hangs"
 
 // buildOpts bundles the inputs to buildReport. Grouping them behind named
 // fields removes the silent-transposition risk of the old positional signature
@@ -139,6 +144,19 @@ func buildReport(opts buildOpts) (AnalyzeReport, error) {
 			rep.Network = &net
 		}
 	}
+	// Hangs come from the Hangs instrument's own table. A parsed table with no
+	// rows means the instrument ran and saw nothing ("measured, none found").
+	var hangEvents []Hang
+	hangsParsed := false
+	if b := opts.families[potentialHangsSchema]; len(b) > 0 {
+		h, herr := parseHangs(b)
+		if herr != nil {
+			return AnalyzeReport{}, herr
+		}
+		hangEvents, hangsParsed = h, true
+		hr := summarizeHangs(h, opts.startMS, opts.endMS, 10)
+		rep.Hangs = &hr
+	}
 	// The support matrix is a trace-level inventory: base it on the full parsed
 	// count, not the scoped window, so `--start-ms`/`--end-ms` that excludes all
 	// samples doesn't misreport cpu as "partial — no samples parsed".
@@ -149,7 +167,14 @@ func buildReport(opts buildOpts) (AnalyzeReport, error) {
 		samples = scoped
 	}
 	rep.CPUSamples = len(samples)
-	rep.Support = supportMatrix(toc, fullSampleCount, netConns)
+	parsed := map[string]int{"cpu": fullSampleCount}
+	if netConns > 0 || opts.families[netStatSchema] != nil {
+		parsed["network"] = netConns
+	}
+	if hangsParsed {
+		parsed["hangs"] = len(hangEvents)
+	}
+	rep.Support = supportMatrix(toc, parsed)
 
 	// Resolve raw-address frames before aggregation so hot/user frames carry
 	// names. No-op (no shell-out) when nothing needs symbolicating.
@@ -174,9 +199,12 @@ func buildReport(opts buildOpts) (AnalyzeReport, error) {
 		rep.MainThread = &mt
 	}
 
-	rep.Notes = append(rep.Notes,
-		"main-thread stall figures are approximate (cpu-profile samples running threads only; the Hangs instrument confirms)",
-	)
+	switch {
+	case rep.Hangs != nil && rep.MainThread != nil:
+		rep.Notes = append(rep.Notes, noteHangsMeasured)
+	case rep.MainThread != nil:
+		rep.Notes = append(rep.Notes, noteStallsApproximate)
+	}
 	if len(rep.HotFrames) > 0 {
 		rep.Notes = append(rep.Notes,
 			"frame % is share of CPU cycles; ms is approximate (sample-share × window), since cycle-weight is cycles, not time",
