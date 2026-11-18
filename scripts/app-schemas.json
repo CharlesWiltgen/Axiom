@@ -1,5 +1,5 @@
 {
-  "xcode": "Xcode 27.3 (27C5020n)",
+  "xcode": "Xcode 27.3 (27C5035i)",
   "sdk": "iphoneos 27.3",
   "types": {
     "GeoToolbox.PlaceDescriptor": "iOS 26+, macOS 26+, visionOS 26+, watchOS 26+, tvOS 26+",
@@ -3651,7 +3651,7 @@
         },
         {
           "name": "searchInApp",
-          "available": "OS27",
+          "available": "OS27, tvOS 27+",
           "conformance": "ShowInAppSearchResultsIntent",
           "parameters": [
             {

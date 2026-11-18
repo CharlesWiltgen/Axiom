@@ -117,8 +117,8 @@ const byCode = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
  * An `@available` stack as one tag; later clauses for a platform override earlier ones. watchOS and
  * tvOS are unavailable for every schema, so they go unsaid.
  */
-export function normalizeAvailability(clauses: string[]): string {
-  const introduced = new Map<string, string>();
+export function normalizeAvailability(clauses: string[], floor = CONTENT_FLOOR): string {
+  let introduced = new Map<string, string>();
   const unavailable = new Set<string>();
   for (const clause of clauses) {
     const parts = clause.split(",").map((p) => p.trim());
@@ -135,6 +135,11 @@ export function normalizeAvailability(clauses: string[]): string {
       introduced.set(m[1], m[2].replace(/\.0$/, ""));
       unavailable.delete(m[1]);
     }
+  }
+  const major = introduced.get("iOS");
+  if (major && !major.includes(".") && newerVersion(major, floor) && !introduced.has("anyAppleOS") && ["macOS", "visionOS"].every((p) => introduced.get(p) === major)) {
+    for (const p of ["iOS", "macOS", "visionOS"]) introduced.delete(p);
+    introduced = new Map([["anyAppleOS", major], ...introduced]);
   }
   const intro = [...introduced]
     .map(([p, v]) => (p !== "anyAppleOS" ? `${p} ${v}+` : v.includes(".") ? `anyAppleOS ${v}+` : `OS${v}`))
@@ -527,7 +532,7 @@ export function atContentFloor(tag: string, floor = CONTENT_FLOOR): string {
   if (!versions.some(([, v]) => atOrBelow(v))) return tag;
   const raised = versions.map(([p, v]): [string, string] => (atOrBelow(v) ? [p, floor] : [p, v]));
   const introduced = raised.filter(([, v]) => v !== "unavailable").map(([p, v]) => `${p} ${v}`);
-  return normalizeAvailability([`${introduced.join(", ")}, *`, ...raised.filter(([, v]) => v === "unavailable").map(([p]) => `${p}, unavailable`)]);
+  return normalizeAvailability([`${introduced.join(", ")}, *`, ...raised.filter(([, v]) => v === "unavailable").map(([p]) => `${p}, unavailable`)], floor);
 }
 
 /** A tag as the reference prints it: platforms at the floor lose their version (`iOS 26+` → `iOS`). */

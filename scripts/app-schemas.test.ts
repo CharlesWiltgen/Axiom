@@ -161,6 +161,9 @@ describe("normalizeAvailability", () => {
     [["anyAppleOS 27.0, *", "watchOS, unavailable", "tvOS, unavailable", "iOS 27.2, *"], "OS27, iOS 27.2+"],
     [["iOS 18.0, macOS 15.0, *", "macOS, unavailable"], "iOS 18+; not macOS"],
     [["iOS 18.0, *", "macOS, unavailable", "macOS 27.0, *"], "iOS 18+, macOS 27+"],
+    [["iOS 27.0, macOS 27.0, visionOS 27.0, *"], "OS27"],
+    [["iOS 27.0, macOS 27.0, tvOS 27.0, visionOS 27.0, *"], "OS27, tvOS 27+"],
+    [["iOS 27.0, macOS 27.0, visionOS 27.3, *"], "iOS 27+, macOS 27+, visionOS 27.3+"],
   ];
   for (const [clauses, expected] of cases) {
     it(`renders ${clauses[0]} as "${expected}"`, () => {
@@ -659,6 +662,13 @@ describe("atContentFloor and floorText", () => {
   ]) {
     it(`prints ${tag} as ${printed}`, () => assert.equal(floorText(atContentFloor(tag, "26"), "26"), printed));
   }
+  for (const [tag, floor, printed] of [
+    ["iOS 26+, macOS 26+, visionOS 26+", "27", "iOS, macOS, visionOS"],
+    ["OS27", "27", "iOS, macOS, visionOS"],
+    ["OS28", "27", "OS28"],
+  ]) {
+    it(`prints ${tag} at floor ${floor} as ${printed}`, () => assert.equal(floorText(atContentFloor(tag, floor), floor), printed));
+  }
   it("gives a tag at the floor and a tag raised to it the same form", () =>
     assert.equal(atContentFloor("OS26", "26"), atContentFloor("iOS 18+, macOS 15+, visionOS 2+", "26")));
   it("escapes every dot of a multi-part floor", () => assert.equal(floorText("iOS 2.6x1+", "2.6.1"), "iOS 2.6x1+"));
@@ -824,7 +834,7 @@ describe("renderSchemaReference", () => {
       "**Tier**: Shortcuts-specific. **Platforms**: iOS, macOS, visionOS",
       "| `createEntry` | `location: GeoToolbox.PlaceDescriptor?` | `.journal.entry` |",
       "| `pinEntry` `OS27` | `location: GeoToolbox.PlaceDescriptor?` | — |",
-      "| `useNew` (iOS 27+, macOS 27+, visionOS 27+) | `n: Kit.New` | — |",
+      "| `useNew` `OS27` | `n: Kit.New` | — |",
       "| `entry` | `location: GeoToolbox.PlaceDescriptor?` |",
     ]);
   });
