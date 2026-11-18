@@ -21,7 +21,7 @@ Use this skill when:
 - Streaming responses to UI
 - Using the Private Cloud Compute model or sending images into a prompt (iOS 27)
 - Setting reasoning levels, reading token usage, or using Dynamic Profiles (iOS 27)
-- Running the on-device model on Apple TV (tvOS 27.3)
+- Building Foundation Models features on Apple TV, which in tvOS 27.3 beta 2 needs your own model
 
 ## Anti-Patterns Prevented
 

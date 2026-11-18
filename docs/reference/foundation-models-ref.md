@@ -18,7 +18,7 @@ Use this reference when you're:
 - Choosing a `SystemLanguageModel` use case, such as content tagging
 - Managing the context window or handling generation errors
 - Moving to the Private Cloud Compute model, image input, or reasoning in the 27 releases
-- Running the on-device model on Apple TV (tvOS 27.3)
+- Building Foundation Models features on Apple TV, which in tvOS 27.3 beta 2 needs your own model
 
 ## Example Prompts
 
@@ -87,7 +87,7 @@ Questions you can ask your assistant that will draw from this reference:
 - `GenerationOptions.ToolCallingMode`
 - Built-in system tools: `BarcodeReaderTool`, `OCRTool`, `SpotlightSearchTool` (local RAG)
 - `@Generable(name:)` explicit schema name
-- tvOS 27.3: the on-device model, sessions, `@Generable`, guardrails, image input and Dynamic Profiles on Apple TV (not Private Cloud Compute, custom adapters, or the barcode and OCR tools)
+- tvOS 27.3: sessions with a model you supply, `@Generable`, tools, image input and Dynamic Profiles on Apple TV (the 27.3 beta 2 SDK withdrew the on-device model and guardrails; no Private Cloud Compute, custom adapters, or barcode and OCR tools)
 
 ### Xcode 27.3 SDK Additions
 - `Group { … }` (`DynamicInstructionsGroup`) and `.onActivate` / `.onDeactivate` on `DynamicInstructions`

@@ -39,7 +39,7 @@ Use this skill when you're:
 - **Schema intents** – Which schema intents accept `.tool`, measured for every schema intent on the 27.3 beta, since the boundary doesn't follow Apple's domain tiers exactly
 - **Generable entities** – Values Siri writes itself, what they may contain, and the build error that stops all App Intents metadata from exporting
 - **Entity properties** – Descriptions, per-property and entity-wide authentication, and `visibility: .internal`, plus a fallback for apps that ship before 27.3
-- **Card snippets** – Branded cards for entities, what is safe to show on them, and the `.compact` card family that Apple documents but the beta doesn't include yet
+- **Card snippets** – Branded cards for entities in compact and standard sizes, how to style them, and what is safe to show on them
 - **App Skills** – The `Skills.skillsbundle` layout, `SKILL.md` rules, and the exact build diagnostics, including the silent failure when the bundle isn't in Copy Bundle Resources
 - **Siri Metadata Analyzer** – Running `sirimetadataanalyzer`, its exit codes, and the findings Apple names
 - **Verification ladder** – The testing order from AppIntentsTesting and Shortcuts through SiriEvaluations to requests by hand on a device
