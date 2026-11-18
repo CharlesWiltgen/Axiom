@@ -87,7 +87,7 @@
     },
     {
       "name": "axiom-xcode-mcp",
-      "description": "Use when connecting to Xcode via MCP, using xcrun mcpbridge or the headless mcp-server, or working with ANY Xcode MCP tool (XcodeRead, BuildProject, RunSomeTests, RenderPreview). Covers setup, tool reference, workflows, troubleshooting."
+      "description": "Use when connecting to Xcode via MCP, using xcrun mcpbridge or the headless mcp-server, or working with ANY Xcode MCP tool (BuildProject, RunSomeTests, RenderPreview, StringCatalogRead). Covers setup, tool reference, workflows, troubleshooting."
     },
     {
       "name": "axiom-shipping",

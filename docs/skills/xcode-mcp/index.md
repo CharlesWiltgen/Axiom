@@ -47,13 +47,14 @@ Questions you can ask your assistant that will draw from these skills:
 - "Render the preview for my ContentView"
 - "My MCP tool call just hangs and never returns"
 - "How do I render an interactive preview, or choose a preview destination, on Xcode 27.2?"
+- "Translate my String Catalog into German using Xcode's tools"
 
 ## What These Skills Provide
 
 - **Setup guides** – Five MCP clients (Claude Code, Cursor, Codex, VS Code, Gemini CLI), in attached or headless mode
-- **Workflow patterns** – Workspace bootstrap, iterative BuildFix and TestFix loops, preview verification
-- **Tool references** – The 54-tool Xcode 27.2 schemas, the fields that differ on 27.2 beta 2 and earlier builds, return shapes, and gotchas
-- **Workspace targeting** – Identifier management, and why an identifier is required even with one project open
+- **Workflow patterns** – Workspace bootstrap, iterative BuildFix and TestFix loops, code coverage, preview verification, String Catalog translation
+- **Tool references** – Both Xcode 27.3 beta 2 tool surfaces (51 tools headless, 58 attached), the tools and fields that earlier builds still serve, return shapes, and gotchas
+- **Workspace targeting** – Which identifier each surface takes, and why one is required even with one project open
 - **Troubleshooting** – Hung calls, agent approval, empty tool lists, stale connections
 - **Conflict resolution** – When to use MCP tools, `xcodebuild`, or your assistant's standard file tools
 - **Simulator input** – AXe, a command-line tool that reads the simulator's accessibility tree and drives it with `tap`, `type`, and `swipe`
@@ -67,28 +68,27 @@ The `axiom-xcode-mcp` router reads your question and loads one of four specializ
 | `axiom-xcode-mcp` | Router | Routes to the right specialized skill |
 | [`xcode-mcp-setup`](/skills/xcode-mcp/xcode-mcp-setup) | Discipline | Enable, connect, and troubleshoot per client |
 | [`xcode-mcp-tools`](/skills/xcode-mcp/xcode-mcp-tools) | Discipline | Workflow patterns, gotchas, workspace targeting |
-| [`xcode-mcp-ref`](/reference/xcode-mcp-ref) | Reference | Xcode 27.2 tool schemas and the fields that differ on other builds |
+| [`xcode-mcp-ref`](/reference/xcode-mcp-ref) | Reference | Xcode 27.3 beta 2 tool schemas and the tools and fields that differ on other builds |
 | [`axe-ref`](/reference/axe-ref) | Reference | AXe simulator input (`tap`/`type`/`swipe`) |
 
 ## The Xcode MCP Tools
 
-Xcode 27.2 (27B52, and its RC) and Xcode 27.0 list all 54 tools with no workspace open, including `DocumentationSearch`, and the 27.1 RC lists the same 54. Xcode 27.2 beta 2 (27B5028f) lists 53, without `DocumentationSearch`, whether or not the agent is approved and a workspace is open. On 27.2 builds `RenderPreview` can choose a render destination, and from the 27.2 RC it also renders interactive previews and returns its results under new field names. The `GetCodeCoverage` tool announced in the 27.2 beta 2 and RC release notes isn't in the released 27.2. Check the live tool list before calling a tool, because a shorter list alone doesn't mean a workspace or approval problem. The full per-tool reference is in [Xcode MCP Reference](/reference/xcode-mcp-ref).
+Xcode 27.3 beta 2 (27C5035i) serves two tool surfaces. The headless service lists 51 tools, without the file tools other than `XcodeRM`. Attached to a running Xcode window, the bridge lists 58: the file tools and three window tools, addressed by `tabIdentifier` instead of `workspaceIdentifier`. Both replace the String Catalog tools with a redesigned set. Your assistant's own file tools work on either surface. Xcode 27.3 beta 1, 27.2 (27B52, and its RC) and Xcode 27.0 list 54 tools with no workspace open, including `DocumentationSearch`, and the 27.1 RC lists the same 54. Xcode 27.2 beta 2 (27B5028f) lists 53, without `DocumentationSearch`, whether or not the agent is approved and a workspace is open. On 27.2 builds `RenderPreview` can choose a render destination, and from the 27.2 RC it also renders interactive previews and returns its results under new field names. The `GetCodeCoverage` tool announced in the 27.2 beta 2 and RC release notes first appears in 27.3 beta 2. Check the live tool list before calling a tool, because a shorter list alone doesn't mean a workspace or approval problem. The full per-tool reference is in [Xcode MCP Reference](/reference/xcode-mcp-ref).
 
 | Category | Tools |
 |----------|-------|
-| Workspaces & Projects | `XcodeListWorkspaces`, `XcodeOpenWorkspace`, `XcodeCloseWorkspace`, `XcodeNewProject`, `XcodeListTemplates`, `XcodeNewTarget`, `XcodeListTargets` |
-| File Read | `XcodeRead`, `XcodeGlob`, `XcodeGrep`, `XcodeLS` |
-| File Write | `XcodeWrite`, `XcodeUpdate`, `XcodeMakeDir` |
-| File Destructive | `XcodeRM`, `XcodeMV` |
+| Workspaces & Projects | `XcodeListWindows` (attached), `XcodeListWorkspaces`, `XcodeOpenWorkspace`, `XcodeCloseWorkspace`, `XcodeNewProject`, `XcodeListTemplates`, `XcodeNewTarget`, `XcodeListTargets` |
+| Files | `XcodeRM`, plus `XcodeRead`, `XcodeWrite`, `XcodeUpdate`, `XcodeGlob`, `XcodeGrep`, `XcodeLS`, `XcodeMakeDir`, `XcodeMV` (attached only on 27.3 beta 2) and `XcodeGetCurrentFile` (attached) |
 | Build | `BuildProject`, `GetBuildLog`, `XcodeRefreshCodeIssuesInFile`, and build-setting and compiler-flag tools |
 | Run & Debug | `RunProject`, `StopProject`, `GetConsoleOutput`, `InvokeDebuggerCommand`, `RunCodeSnippet` |
-| Test | `RunAllTests`, `RunSomeTests`, `GetTestList`, test-plan tools |
+| Test | `RunAllTests`, `RunSomeTests`, `GetTestList`, `GetCodeCoverage` (27.3 beta 2), test-plan tools |
 | Schemes & Destinations | `XcodeListSchemes`, `XcodeSwitchScheme`, `XcodeListRunDestinations`, `XcodeSwitchRunDestination` |
 | Preview | `RenderPreview` |
 | Device Interaction | `DeviceInteractionStartSession`, `DeviceInteractionSynthesize`, and session tools |
 | Crash & Field Diagnostics | `GetTopCrashIssues`, `GetCrashIssueLogs`, and field-performance tools |
-| Localization | `LocalizationPlanner`, `StringCatalogRead`, `StringCatalogEdit`, `StringCatalogContext` |
+| Localization | `LocalizationPlanner`, `LocalizationStatus`, `StringCatalogRead`, `StringCatalogReadMetadata`, `StringCatalogTranslationContext`, `StringCatalogWriteTranslation`, `StringCatalogWriteStrings` (27.3 beta 2; earlier builds use `StringCatalogContext` and `StringCatalogEdit`) |
 | Project Configuration | `AddEntitlement`, `AddInfoPlist` |
+| Xcode Messages | `XcodeMessageSend` (27.3 beta 2) |
 | Documentation | `DocumentationSearch` (absent on 27.2 beta 2) |
 
 ## Requirements

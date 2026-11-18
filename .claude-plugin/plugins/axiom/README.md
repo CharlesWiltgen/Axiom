@@ -49,7 +49,7 @@ Ask your question; your assistant loads the router that matches it, and the rout
 | `axiom-uikit` | Bridging UIKit and SwiftUI, modernizing UIKit apps (scene lifecycle, resizability), debugging Auto Layout, Combine, TextKit, PencilKit, or UIKit animations. |
 | `axiom-vision` | Implementing ANY computer vision feature — image analysis, pose detection, person segmentation, subject lifting, text recognition, barcode scanning. |
 | `axiom-watchos` | Building ANY watchOS app — app structure, independent apps, Watch Connectivity, Smart Stack widgets, complications, controls, RelevanceKit, background tasks, ClockKit migration. |
-| `axiom-xcode-mcp` | Connecting to Xcode via MCP, using xcrun mcpbridge or the headless mcp-server, or working with ANY Xcode MCP tool (XcodeRead, BuildProject, RunSomeTests, RenderPreview). Covers setup, tool reference, workflows, troubleshooting. |
+| `axiom-xcode-mcp` | Connecting to Xcode via MCP, using xcrun mcpbridge or the headless mcp-server, or working with ANY Xcode MCP tool (BuildProject, RunSomeTests, RenderPreview, StringCatalogRead). Covers setup, tool reference, workflows, troubleshooting. |
 <!-- AXIOM_README_ROUTERS_END -->
 
 ## Commands

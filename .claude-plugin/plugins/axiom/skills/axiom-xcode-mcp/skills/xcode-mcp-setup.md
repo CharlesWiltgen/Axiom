@@ -143,7 +143,9 @@ gemini mcp add xcode -- xcrun mcpbridge
 
 ## Step 3: Verify Connection
 
-After configuration, call `XcodeListWorkspaces` (no parameters). You should see:
+After configuration, read `tools/list`, then call `XcodeListWorkspaces` (headless) or, if that is
+absent and `XcodeListWindows` is listed, `XcodeListWindows` (attached, 27.3 beta 2). Headless, you
+should see:
 
 ```
 * workspaceIdentifier: workspace-Gxw7GRzGoI, workspacePath: /path/to/YourProject.xcodeproj
@@ -203,7 +205,9 @@ act that prompts the user, and it grants the agent *and* that project's folder t
 (27B5028f), the unapproved/no-workspace and approved/with-workspace listings were identical:
 53 tools, without `DocumentationSearch`. The released 27.2 (27B52) and its RC (27B48) list
 54, `DocumentationSearch` included, to an unapproved agent with no workspace open; the 27.1 RC
-(27A9275) also lists 54. Compare the selected build's live schema before changing permissions or opening a workspace to recover an
+(27A9275) and 27.3 beta 1 (27C5020n) also list 54. 27.3 beta 2 (27C5035i) serves two surfaces:
+51 tools headless (no file tools except `XcodeRM`) and 58 attached (file and window tools,
+`tabIdentifier` instead of `workspaceIdentifier`) — see `axiom-xcode-mcp (skills/xcode-mcp-ref.md)`. Compare the selected build's live schema before changing permissions or opening a workspace to recover an
 absent tool.
 
 **Before issuing tool calls, confirm your agent appears under `Permitted agents` in
@@ -263,14 +267,20 @@ directory, so `--output-dir my-skills` fails with `NSFilePath=/my-skills` and *"
 'Macintosh HD' is read only"*. A missing directory is created for you, so absolute-and-nonexistent
 is fine. The long form `xcrun mcpbridge run-agent skills export` remains valid.
 
-Xcode 27 ships 10 bundles, each a `SKILL.md` plus a `references/` directory:
+On 27.3 beta 2 the export writes 15 bundles, each a `SKILL.md`, most with a `references/` directory:
 
 ```
 adopt-c-bounds-safety           app-intents-specialist    app-intents-whats-new-27
-audit-xcode-security-settings   device-interaction        modernize-tests
-building-document-based-swiftui-applications
-swiftui-specialist              swiftui-whats-new-27      uikit-app-modernization
+app-resizability                audit-xcode-security-settings
+building-document-based-swiftui-applications              device-interaction
+foundation-models-specialist    macos-touch-gestures      modernize-tests
+siri-app-integration            siri-evaluations          swiftui-specialist
+swiftui-whats-new-27            xctrace
 ```
+
+`xctrace` carries an overview and a hangs-triage reference.
+
+**The String Catalog skills are not exported.** `localization`, `translation` and `translation-coordinator` — the `xcode-integration:` skills the beta 2 String Catalog tools require — ship as `SKILL.md.packaged` (plain Markdown) under `<Xcode.app>/Contents/PlugIns/IDEXCStringsSupport.framework/Resources/Skills/`. An external agent reads them there; see `axiom-xcode-mcp (skills/xcode-mcp-tools.md)`.
 
 ## Multi-Xcode Targeting
 
@@ -279,15 +289,21 @@ there is no Xcode process to disambiguate — `mcp-server` is the single service
 *workspace* instead with `workspaceIdentifier` (see
 `axiom-xcode-mcp (skills/xcode-mcp-tools.md)`).
 
+**The bridge can reach headless even with Xcode open.** On 27.3 beta 2 with the headless server
+enabled and running, plain `xcrun mcpbridge` reached the headless service (51 tools) while a project
+was open in the Xcode window; `MCP_XCODE_PID=<Xcode pid>` reached the window (58 tools,
+`tabIdentifier`). The full routing rule is not established — check which surface you got from
+`tools/list`, and set `MCP_XCODE_PID` when you need the window.
+
 Set `DEVELOPER_DIR` in your client config when you need to pin which Xcode's `xcrun` is used —
 that is the lever that matters when a release Xcode and a beta are both installed.
 
 ### Auto-Detection (default)
 
-mcpbridge auto-selects using this fallback:
+On Xcode 27.3 beta 2 with the headless `mcp-server` enabled and running, mcpbridge reached the headless service even with a project open in Xcode; set `MCP_XCODE_PID` to reach the window. Without a running headless server, earlier builds used this fallback:
 1. If exactly one Xcode process is running → uses that
 2. If multiple → uses the one matching `xcode-select`
-3. If none → headless `mcp-server` serves the connection if enabled and running; otherwise errors
+3. If none → errors
 
 ### Manual PID Selection
 
@@ -348,9 +364,11 @@ digraph troubleshoot {
 | "Connection refused" (attached) | Xcode not running or MCP toggle off | Launch Xcode, enable MCP in Settings > Intelligence |
 | "Connection refused" (headless) | Service not running, or headless never enabled | `xcrun mcp-server status`; then `xcrun mcp-server open <path>`, or `sudo xcrun mcp-server enable` first |
 | tools/list returns empty | Cause not established by the empty list alone | Inspect errors, selected Xcode/build and `xcrun mcp-server status`; re-list before changing permissions or workspaces |
-| `DocumentationSearch` missing from tools/list | Build-specific tool surface: absent on 27.2 beta 2 (27B5028f), even with approval and a workspace; present on beta 6, 27.0, 27.1 RC, and 27.2 RC and release | Re-list and verify the selected build; use `axiom-apple-docs` for bundled guides and SDK-first research when absent |
-| `GetCodeCoverage` named in 27.2 prerelease notes but not listed | Announced in the 27.2 beta 2 and RC release notes, then dropped from the 27.2 release notes; no callable schema in any listing through the released 27.2 (27B52) | Verify `tools/list` before calling; do not infer parameters or request new permissions from the release note |
-| "workspaceIdentifier is required" | Identifier omitted — required even with one workspace open | Use the identifier the error itself lists, or call `XcodeListWorkspaces` |
+| `DocumentationSearch` missing from tools/list | Build-specific tool surface: absent on 27.2 beta 2 (27B5028f), even with approval and a workspace; present on beta 6, 27.0, 27.1 RC, 27.2 RC and release, and 27.3 betas 1–2 | Re-list and verify the selected build; use `axiom-apple-docs` for bundled guides and SDK-first research when absent |
+| `GetCodeCoverage` not listed | Absent from every listing through 27.3 beta 1, despite the 27.2 prerelease notes; first listed in 27.3 beta 2 (27C5035i) | Check the selected build; on earlier builds run `xcrun xccov view --report <bundle>.xcresult`. Never infer its parameters from a release note |
+| `XcodeRead`/`XcodeUpdate`/`XcodeGrep` (or another file tool) missing | 27.3 beta 2 (27C5035i) lists them only on the attached surface; the bridge reached headless | Use your own file tools, or `MCP_XCODE_PID=<Xcode pid>` for the attached surface. Not a permission or workspace problem |
+| `XcodeListWorkspaces`/`XcodeOpenWorkspace` missing; tools want `tabIdentifier` | 27.3 beta 2 attached surface | Get `tabIdentifier` from `XcodeListWindows` |
+| "workspaceIdentifier is required" | Identifier omitted — required even with one workspace open (schema-required from 27.3 beta 2, as is attached `tabIdentifier`) | Use the identifier the error itself lists, or call `XcodeListWorkspaces` (`XcodeListWindows` attached) |
 | Tools target wrong project | Multiple workspaces open | Call `XcodeListWorkspaces`, pass the right `workspaceIdentifier` |
 | Repeated permission prompts | Unsigned agents get time-boxed grants; "Always allow" still expires | Expected — re-approve, or run a signed agent binary |
 | Cursor/strict client errors | Missing `structuredContent` — **Xcode 26.x only** | 26.x: XcodeMCPWrapper proxy. 27: fixed, don't add the proxy |

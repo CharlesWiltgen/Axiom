@@ -15,7 +15,7 @@ Use this skill when:
 - Running MCP in CI, or on a machine where you don't want Xcode open
 - A tool call is rejected with "This agent isn't approved to use Xcode's tools yet" (Xcode 27 beta 6 and later), or hangs forever with no error (beta 5 and earlier)
 - A client connects but `tools/list` returns empty
-- `DocumentationSearch` is missing on Xcode 27.2 beta 2, or the `GetCodeCoverage` tool named in the 27.2 prerelease notes is missing from your tool list
+- `DocumentationSearch` is missing on Xcode 27.2 beta 2, `GetCodeCoverage` is missing before Xcode 27.3 beta 2, or `XcodeRead` and the other file tools are missing on Xcode 27.3 beta 2 because the connection reached the headless service
 - `xcrun mcpbridge` reports "Connection refused"
 - Permission prompts reappear every session
 - Targeting one of multiple running Xcode instances
@@ -42,8 +42,8 @@ Use this skill when:
 - **Approval and the unapproved-agent trap** – Attached-mode dialogs, headless `sudo` grants, time-boxed trust for unsigned agents, and the `Permitted agents` check; rejected calls from beta 6 on versus silent hangs through beta 5
 - **Multi-Xcode targeting** – The auto-detection fallback, plus `MCP_XCODE_PID`, `MCP_XCODE_SESSION_ID`, and `DEVELOPER_DIR`
 - **Troubleshooting decision tree and table** – Hangs, connection failures, empty tool lists, wrong workspace, repeated prompts
-- **Build-specific tool lists** – Why 27.2 beta 2 (27B5028f) lists 53 tools without `DocumentationSearch`, approved or not, while Xcode 27.2 (27B52) and its RC list all 54, and why no build through the 27.2 release lists `GetCodeCoverage`
-- **Letting Xcode launch the agent** – `xcrun agent` (an alias for `xcrun mcpbridge run-agent`) starts an agent with Xcode's resolved config; `xcrun agent skills export` writes Xcode's 10 built-in skill bundles to disk
+- **Build-specific tool lists** – Why 27.2 beta 2 (27B5028f) lists 53 tools without `DocumentationSearch`, approved or not, while Xcode 27.2 (27B52), its RC and 27.3 beta 1 list 54; why 27.3 beta 2 (27C5035i) lists 51 tools headless and 58 attached, and how `MCP_XCODE_PID` selects the Xcode window; and why `GetCodeCoverage` first appears in 27.3 beta 2
+- **Letting Xcode launch the agent** – `xcrun agent` (an alias for `xcrun mcpbridge run-agent`) starts an agent with Xcode's resolved config; `xcrun agent skills export` writes Xcode's built-in skill bundles to disk (15 on Xcode 27.3 beta 2), and where the String Catalog skills that the export leaves out live
 - **Extending Xcode's agent** – Per-agent config folders (Claude Agent, Codex, Gemini) for custom models, MCP servers, and skills, plus built-in slash commands and the Agents → Permissions and Plug-ins settings
 
 ## Two Modes
