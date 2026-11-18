@@ -24,6 +24,18 @@
       "fallbackCLI": "0",
       "fallbackSchema": 0,
       "v0WarningEventObserved": false
+    },
+    {
+      "xcode": "27.3",
+      "build": "27C5035i",
+      "swift": "6.4.4.3.6",
+      "clang": "2100.5.3.3",
+      "fixtures": ["semantics-6.3-swift-6.4.4", "semantics-0-swift-6.4.4"],
+      "eventCLI": "6.3",
+      "eventSchema": "6.3.0",
+      "fallbackCLI": "0",
+      "fallbackSchema": 0,
+      "v0WarningEventObserved": false
     }
   ],
   "unavailable": [

@@ -59,7 +59,7 @@ import os
     #expect(batch.issues.contains { $0.kind == .parseFailed } == !nested)
   }
 
-  @Test(arguments: ["semantics-0", "semantics-0-swift-6.4.2"])
+  @Test(arguments: ["semantics-0", "semantics-0-swift-6.4.2", "semantics-0-swift-6.4.4"])
   func preservesAvailableParameterizedCaseIDs(name: String) throws {
     let batch = readEvents(data: try fixture(name, extension: "jsonl"), context: context)
     // Parallel cases finish in either order, so pair each case ID with its argument value.
@@ -125,7 +125,7 @@ import os
     #expect(batch.issues == [])
   }
 
-  @Test(arguments: ["semantics-6.3", "semantics-6.3-swift-6.4.2"])
+  @Test(arguments: ["semantics-6.3", "semantics-6.3-swift-6.4.2", "semantics-6.3-swift-6.4.4"])
   func separatesKnownWarningsUnexpectedPassAndParameterizedFailures(name: String) throws {
     let batch = readEvents(data: try fixture(name, extension: "jsonl"), context: context)
     let observed = batch.diagnostics.map {

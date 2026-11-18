@@ -617,6 +617,7 @@ private func probe(
 let validatedEventToolchains: [(identity: String, eventVersion: String)] = [
   ("swiftlang-6.4.0.34.1 clang-2100.3.34.1", "6.3"),
   ("swiftlang-6.4.2.1.9 clang-2100.4.1.1", "6.3"),
+  ("swiftlang-6.4.4.3.6 clang-2100.5.3.3", "6.3"),
 ]
 
 func validatedEventVersion(swiftVersion: String?, help: String?) -> String? {

@@ -11,6 +11,7 @@ import Testing
   @Test(arguments: [
     ("Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)", streamHelp, "6.3"),
     ("Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)", streamHelp, "6.3"),
+    ("Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)", streamHelp, "6.3"),
     ("Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)", "  --verbose", nil),
     ("Apple Swift version 6.5 (swiftlang-6.5.0.1.1 clang-2200.0.1.1)", streamHelp, nil),
     ("Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.10)", streamHelp, nil),
