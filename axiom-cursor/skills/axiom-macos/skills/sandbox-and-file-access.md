@@ -138,7 +138,8 @@ Need to access a file?
 │  └─ Use App Group container
 └─ Need access to arbitrary files?
    └─ User must grant Full Disk Access in System Settings
-      (you cannot request this programmatically)
+      (you cannot request this programmatically; from macOS 27.3
+      users may grant it for some folders only — see below)
 ```
 
 ### SwiftUI File Import
@@ -338,6 +339,33 @@ Any process with access to the parent document can resolve these bookmarks.
 macOS 27 no longer prompts when an app accesses files in another developer team's **app data containers or app group containers**. Such access is denied by default, and the user manages exceptions in Privacy & Security settings (release note 161835690). No compiler diagnostic or SDK annotation flags it.
 
 Code that reads or writes another team's container now fails at runtime with no prompt. An App Group does not route around this, because the release note covers other teams' group containers too. Sign both apps under one team and share an App Group, or have the user allow the access in Privacy & Security.
+
+## Full Disk Access and Controlling Other Apps (macOS 27.3)
+
+macOS 27.3 (macOS 27.3 beta 2 release notes, 192585326) changes how users grant two broad permissions. Only new requests see it; earlier grants stay in effect.
+
+- **Full Disk Access can cover only some folders.** Apple guides users to grant just the folders a workflow needs. Treat a permission error in one folder as "not granted there", keep going with the rest, and tell the user which folders to add. Never read FDA as the whole disk.
+- **Device Control and Data Access is now two settings**: System & App Protection Override (controlling other apps) and Accessibility. Users pick the requesting app from a list and can allow control of specific apps only; for both permissions they can choose ask-every-time. A transparency indicator shows while your app controls another.
+- **Check per target app.** `AXIsProcessTrusted()` now returns `true` once the user may have allowed at least one app (ask-every-time included), so it no longer means "can control anything". Ask about the apps you need. Asking the user is asynchronous and doesn't change the value returned: an app the user is about to approve still reads `false`, so check again later.
+
+```swift
+@preconcurrency import ApplicationServices   // kAXTrustedCheckOptionPrompt is a mutable global
+
+@available(macOS 27.3, *)
+func canControl(_ bundleIDs: [String], askUser: Bool) -> Bool {
+    let options = [
+        kAXTrustedCheckOptionTargetBundleIdentifier: bundleIDs as CFArray,
+        kAXTrustedCheckOptionPrompt.takeUnretainedValue(): askUser,   // asks about apps not yet allowed; doesn't change this result
+    ] as CFDictionary
+    return AXIsProcessTrustedWithOptions(options)
+}
+// Every app: [kAXTrustedCheckOptionTargetBundleIdentifier: kAXTrustedCheckTargetAllApplications]
+// (use the constant, not its value)
+```
+
+- **The answer is advisory.** Each target app decides per request; a refused request fails with `kAXErrorAPIDisabled`, which now means "not allowed to make accessibility requests to that app". Handle that error on every request, and never cache the trust result: access can change at any time.
+- **Entitlements**: backup apps that rely on Full Disk Access, and assistive-technology apps that rely on Accessibility, can request an entitlement that keeps the pre-27.3 experience for new installs. Apple hasn't published the details yet (27.3 beta 2); for now, apps it already knows of keep the old experience without one.
+- **Known issues (27.3 beta 2)**: apps controlling others through System & App Protection Override may have trouble with Safari and other WebKit apps (192510863); apps that use the Core Graphics API to post input events "might not display a live activity properly", while the Accessibility API and listening event taps are unaffected (192728601).
 
 ## Entitlements
 

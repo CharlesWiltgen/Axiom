@@ -18,6 +18,7 @@ Use this skill when you're:
 - Preparing a macOS app for App Store review or notarization
 - Deciding which sandbox entitlements to request
 - Finding that access to another developer team's app container stopped working on macOS 27
+- Supporting Full Disk Access granted for only some folders, or checking which apps you may control, on macOS 27.3
 
 ## Example Prompts
 
@@ -30,6 +31,7 @@ Questions you can ask your assistant that will draw from this skill:
 - "Where do I check why an operation was denied?"
 - "What's the difference between starting access on a panel URL vs. a resolved bookmark?"
 - "My app can no longer read another team's app container on macOS 27, and no prompt appears. Why?"
+- "On macOS 27.3, how do I check whether my app is allowed to control Safari?"
 
 ## What This Skill Provides
 
@@ -50,6 +52,12 @@ Questions you can ask your assistant that will draw from this skill:
 - Read-only mode via `.securityScopeAllowOnlyReadAccess`
 - Document-relative bookmarks for project-file references
 - The critical distinction: resolved bookmarks need `startAccessingSecurityScopedResource()`; panel URLs don't
+
+### Full Disk Access and Controlling Other Apps (macOS 27.3)
+- Handling Full Disk Access that covers only some folders
+- The split of Device Control and Data Access into System & App Protection Override and Accessibility, with per-app grants and ask-every-time
+- Checking access to specific apps with `AXIsProcessTrustedWithOptions` and `kAXTrustedCheckOptionTargetBundleIdentifier`, and why `AXIsProcessTrusted()` alone no longer means "can control anything"
+- The entitlement path for backup and assistive-technology apps, and the beta's known issues
 
 ### Entitlements
 - The core `com.apple.security.app-sandbox` entitlement, which the Mac App Store requires
@@ -81,7 +89,7 @@ Every unbalanced `start` leaks a kernel resource, and after enough leaks all fil
 
 ## Documentation Scope
 
-This page documents the `sandbox-and-file-access` skill (in the `axiom-macos` suite), which your assistant uses when you work with the App Sandbox, file access, and entitlements.
+This page documents the `sandbox-and-file-access` skill (in the `axiom-macos` suite), which your assistant uses when you work with the App Sandbox, file access, entitlements, and the macOS 27.3 permissions for Full Disk Access and controlling other apps.
 
 ## Related
 

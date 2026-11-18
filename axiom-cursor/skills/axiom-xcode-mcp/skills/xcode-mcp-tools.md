@@ -5,12 +5,22 @@
 
 ## Workspace Targeting (Critical Foundation)
 
-Most tools require a `workspaceIdentifier`. **Always call `XcodeListWorkspaces` first.**
+**Read `tools/list` first: the identifier depends on the surface.** Xcode 27.3 beta 2 serves two:
+
+| Surface | Identifier | Get it from |
+|---|---|---|
+| Headless service | `workspaceIdentifier` | `XcodeListWorkspaces`, or `XcodeOpenWorkspace`'s return |
+| Attached to a running Xcode window | `tabIdentifier` | `XcodeListWindows` |
+
+Measured on 27.3 beta 2: with the headless server running, plain `xcrun mcpbridge` reached the
+headless service even while a project was open in Xcode; `MCP_XCODE_PID=<Xcode pid>` reached the
+window. Don't assume either identifier — use the one the listed schemas take. The captures from
+beta 6 through 27.3 beta 1 (headless) showed `workspaceIdentifier` only.
 
 ```
-1. XcodeListWorkspaces → list of (workspaceIdentifier, workspacePath) pairs
-2. Match workspacePath to your project
-3. Pass that workspaceIdentifier on every subsequent tool call
+1. XcodeListWorkspaces (headless) or XcodeListWindows (attached) → identifiers and paths
+2. Match the path to your project
+3. Pass that identifier on every subsequent tool call
 ```
 
 Real output — the identifier is a readable slug, not a UUID:
@@ -19,8 +29,9 @@ Real output — the identifier is a readable slug, not a UUID:
 * workspaceIdentifier: workspace-Gxw7GRzGoI, workspacePath: /path/to/MyApp.xcodeproj
 ```
 
-**It is required even when only one workspace is open.** The parameter is absent from every
-tool's `required` list except `XcodeCloseWorkspace`'s, so it looks optional — it isn't. Calling `XcodeListSchemes` with no
+**It is required even when only one workspace is open.** From 27.3 beta 2 (27C5035i) every tool
+that takes either identifier lists it in `required`. Through 27.3 beta 1 only `XcodeCloseWorkspace` did, so it
+looked optional — it wasn't. Pass the identifier, not a workspace path. Calling `XcodeListSchemes` with no
 arguments against a single open workspace returns:
 
 ```
@@ -35,7 +46,9 @@ one round trip, not a silent wrong-target write.
 **Cache the mapping** for the session. Only re-fetch if a call reports an unknown identifier,
 or you opened/closed a workspace.
 
-## Workspace Bootstrap
+The workflows below write `workspaceIdentifier`; on the attached surface pass `tabIdentifier` instead.
+
+## Workspace Bootstrap (Headless)
 
 Under the Xcode 27 headless server there may be no workspace open at all, and no human to open
 one. `XcodeListWorkspaces` returning `No workspaces are currently open.` is a normal starting
@@ -73,7 +86,7 @@ Iteratively build, diagnose, and fix until the project compiles.
 2. Check buildResult — if success, done
 3. GetBuildLog(workspaceIdentifier, severity: "error") → project-wide diagnostics
 4. XcodeRefreshCodeIssuesInFile(workspaceIdentifier, filePath) → per-file detail where needed
-5. XcodeUpdate(filePath, oldString, newString) for each diagnostic
+5. Patch each diagnostic with your own file-edit tool
 6. Go to step 1 (max 5 iterations)
 7. If same error persists after 3 attempts → fall back to axiom-build (skills/xcode-debugging.md)
 ```
@@ -97,15 +110,18 @@ Fast iteration on failing tests.
 1. GetTestList(workspaceIdentifier) → discover available tests
 2. RunSomeTests(workspaceIdentifier, tests: [{targetName, testIdentifier}, ...])
 3. Parse failures → identify code to fix
-4. XcodeUpdate(filePath, oldString, newString) to patch code
+4. Patch the code with your own file-edit tool
 5. Go to step 2 (max 5 iterations per test)
 6. RunAllTests(workspaceIdentifier) as final verification
+7. GetCodeCoverage(workspaceIdentifier, target?, files?, symbols?) if coverage matters
 ```
 
-**No coverage tool is listed.** The 27.2 beta 2 and RC release notes announced
-`GetCodeCoverage`, but the 27.2 release notes dropped it and no listing through the released
-27.2 (27B52) includes it — see `axiom-xcode-mcp (skills/xcode-mcp-setup.md)`.
-Don't call it or invent parameters unless the live `tools/list` shows its schema.
+**`GetCodeCoverage` is listed from 27.3 beta 2 (27C5035i)**; absent through 27.3 beta 1 despite
+the 27.2 prerelease notes. It only reads the most recent test result — it never runs tests or
+changes coverage settings. Empty data most likely means the tests never ran (build or launch
+failure); check that before concluding coverage is off. `overallCoverage` is a 0–1 fraction;
+per-function numbers are in the file at `fullReportPath`. On builds without it, use
+`xcrun xccov view --report` on the `xcresultBundlePath` that `RunAllTests` returns.
 
 **Why `RunSomeTests` first**: Running a single test takes seconds. Running all tests takes minutes. Iterate on the failing test, then verify the full suite once it passes.
 
@@ -125,7 +141,7 @@ Render SwiftUI previews and verify UI changes visually.
 ```
 1. RenderPreview(workspaceIdentifier, sourceFilePath, previewDefinitionIndexInFile: 0) → image path
 2. Review the rendered image for correctness
-3. If making changes: XcodeUpdate → RenderPreview again
+3. If making changes: edit with your own file tool → RenderPreview again
 4. Compare before/after for regressions
 ```
 
@@ -213,6 +229,8 @@ Collect diagnostics from the build, then drill into individual files.
 1. GetBuildLog(workspaceIdentifier, severity: "error") → project-wide errors
 2. Widen to warnings once errors are clear; narrow with pattern or glob
 3. For a specific file: XcodeRefreshCodeIssuesInFile(workspaceIdentifier, filePath)
+   Attached on 27.3 beta 2: XcodeListNavigatorIssues(tabIdentifier, severity) shows the Issue
+   Navigator, including package-resolution issues; `vitality: stale` may already be fixed
 4. Fix errors first, rebuild, re-check
 ```
 
@@ -228,8 +246,8 @@ Query Apple's documentation corpus through MCP.
 ```
 
 **Check that the tool is listed before calling it.** The server advertises
-`capabilities.tools.listChanged: true`. The released 27.2 (27B52), the 27.2 RC, the released 27.0 and
-its beta 6 list all 54 tools with no workspace open, including `DocumentationSearch`; the 27.1 RC (27A9275)
+`capabilities.tools.listChanged: true`. 27.3 betas 1–2, the released 27.2 (27B52), the 27.2 RC, the released 27.0 and
+its beta 6 list `DocumentationSearch` with no workspace open; the 27.1 RC (27A9275)
 lists it too. On 27.2 beta 2 (27B5028f), `DocumentationSearch` is absent from both the
 unapproved/no-workspace and approved/with-workspace captures. A shorter list alone does not
 establish a workspace or approval problem. Re-list and check the selected Xcode/build and
@@ -240,37 +258,74 @@ guides and SDK-first Apple documentation research.
 
 **Note**: `DocumentationSearch` searches Apple's online documentation and WWDC transcripts. For the 20 for-LLM guides bundled inside Xcode, use `axiom-apple-docs` instead.
 
-## File Operations via MCP
+## File Operations
 
-### Reading and Writing
+**Your own file tools work on every build and surface** — read, search, create and edit project
+files with them, then use `BuildProject` or `XcodeRefreshCodeIssuesInFile` for diagnostics. That
+keeps a workflow independent of which surface the bridge reached.
+
+**On 27.3 beta 2 the Xcode file tools are attached-only.** `XcodeRead`, `XcodeWrite`,
+`XcodeUpdate`, `XcodeGlob`, `XcodeGrep`, `XcodeLS`, `XcodeMakeDir` and `XcodeMV` are listed on the
+attached surface (with `tabIdentifier`) and absent from the headless one; through 27.3 beta 1 they
+were on every surface. `XcodeRM` is on both. Use them only when the live `tools/list` shows them.
 
 | Operation | Tool | Notes |
 |-----------|------|-------|
-| Read file contents | `XcodeRead` | Sees Xcode's project view (generated files, resolved packages) |
-| Create new file | `XcodeWrite` | Writes `content` to `filePath` — auto-adds to project structure. Overwrites wholesale if the file exists |
-| Edit existing file | `XcodeUpdate` | str_replace-style patches — safer than full rewrites |
-| Search for files | `XcodeGlob` | Pattern matching within the project |
-| Search file contents | `XcodeGrep` | Content search with line numbers |
-| List directory | `XcodeLS` | Directory listing |
-| Create directory | `XcodeMakeDir` | Synchronized (buildable) folder by default; `directoryKind: "group"` (27.2) for a classic group. Falls back to what the parent supports |
+| Read | `XcodeRead` | Xcode's project view, including generated files and resolved packages |
+| Active editor file and selection | `XcodeGetCurrentFile` | Attached only (27.3 beta 2) |
+| Create or overwrite | `XcodeWrite` | Adds the file to the project. Overwrites an existing file wholesale — never use it to edit |
+| Edit | `XcodeUpdate` | `oldString`/`newString`, one replacement unless `replaceAll: true` |
+| Find files / search contents / list | `XcodeGlob` / `XcodeGrep` / `XcodeLS` | Project-relative paths |
+| Create directory | `XcodeMakeDir` | Synchronized folder by default; `directoryKind: "group"` (27.2) for a classic group |
+| Move or rename | `XcodeMV` | Destructive — confirm first; may break references |
+| Delete | `XcodeRM` | Moves to Trash by default (`deleteFiles: true`) — confirm every call |
 
-### Destructive Operations (Require Confirmation)
+A new file in a synchronized (buildable) folder joins its target on its own. One in a classic group
+does not; without `XcodeWrite` (headless), tell the user rather than hand-editing `project.pbxproj`.
 
-| Operation | Tool | Risk |
-|-----------|------|------|
-| Delete file/directory | `XcodeRM` | Moves to Trash by default (`deleteFiles: true`) — confirm with user |
-| Move/rename file | `XcodeMV` | May break imports and references |
+## Workflow: Localize with String Catalogs (Xcode 27.3 beta 2+)
 
-**Always confirm destructive operations with the user** before calling `XcodeRM` or `XcodeMV`.
+Redesigned in 27.3 beta 2 (27C5035i); parameters are in `axiom-xcode-mcp (skills/xcode-mcp-ref.md)`.
 
-### When to Use MCP File Tools vs Standard Tools
+**Load Xcode's skills first — the tool descriptions say MUST.** `LocalizationPlanner` requires
+`xcode-integration:translation-coordinator`; `StringCatalogTranslationContext` and
+`StringCatalogWriteTranslation` require `xcode-integration:translation`. They are not exported
+by `xcrun agent skills export`. Read them from
+`<Xcode.app>/Contents/PlugIns/IDEXCStringsSupport.framework/Resources/Skills/<name>/SKILL.md.packaged`
+(`xcode-select -p` gives `<Xcode.app>/Contents/Developer`).
 
-| Scenario | Use MCP | Use Standard (Read/Write/Grep) |
-|----------|---------|-------------------------------|
-| Files in the Xcode project view | Yes — includes generated/resolved files | May miss generated files |
-| Files outside the project | No | Yes — standard tools work everywhere |
-| Need build context (diagnostics after edit) | Yes — edit + rebuild in one workflow | No build integration |
-| Simple file read/edit | Either works | Slightly faster (no MCP overhead) |
+**Two roles.** The coordinator (you) never translates and never reads the style guide. It
+prepares, surveys, fetches keys and delegates. Each translator sub-agent loads
+`xcode-integration:translation`, reads its locale's `translation/references/styleguide_<locale>.md`
+in full, and translates its batch.
+
+```
+Coordinator:
+1. LocalizationPlanner(workspaceIdentifier, targetLocaleIdentifiers: ["de","fr"])  → adds languages, builds, syncs; localizableFiles
+2. LocalizationStatus(workspaceIdentifier, queryKind: "translation")               → counts per catalog × locale, never keys
+3. StringCatalogRead(workspaceIdentifier, filePath, locale, query: "translation.new") → keys; repeat with offset = nextOffset until it is absent
+4. Batches of ≤30 keys (app-name keys first) → sub-agents, at most 3 running at once; give each the
+   locale, catalog path, verbatim keys and the user's terminology (it outranks the style guide)
+5. LocalizationStatus(queryKind: "translation") again → confirm counts moved
+Translator sub-agent, per key: StringCatalogTranslationContext → read the code at usageLocations → StringCatalogWriteTranslation
+```
+
+With no sub-agent tool, play both roles in sequence: finish the coordinator steps, then
+translate each batch as the translator would, style guide included.
+
+- **Never edit `.xcstrings` directly** while using these tools — both Xcode skills forbid it.
+- **Copy bucket labels** (`translation.new`, `validation.has_issues`) from `LocalizationStatus`
+  output; pass keys verbatim, `\u2019` escaping included.
+- **Translate `sourceValues`, not the key.** If `sourcePluralCasesToAdd` is present, vary the
+  source first (`StringCatalogWriteTranslation` with the source locale), then the target.
+- **Problems, not progress**: `LocalizationStatus(queryKind: "validation")`, then
+  `StringCatalogReadMetadata` (≤50 keys, with `locale`) for each key's issues.
+- **Manual strings, comments, review state, removal**: `StringCatalogWriteStrings` (≤50 keys).
+  Strings used in code enter the catalog by building, not through this tool.
+
+Through 27.3 beta 1 the tools were `StringCatalogContext`/`StringCatalogEdit`, `LocalizationPlanner`
+took one `targetLocaleIdentifier`, and `StringCatalogRead` took `targetLocaleIdentifier` +
+`requestedState`. Catalog format and plural rules: `axiom-integration (skills/localization.md)`.
 
 ## Code Snippets
 
@@ -312,13 +367,6 @@ headless server is restarted (`mcp-server stop`, then `mcp-server open <path>`).
 **Fix**: Re-call `XcodeListWorkspaces` to get fresh identifiers. The "required" error also lists
 the currently valid ones, so a stale call is self-correcting.
 
-### XcodeWrite vs XcodeUpdate
-
-- `XcodeWrite` — **writes** `content` to `filePath`. If the file exists it is overwritten entirely; there is no create-only mode.
-- `XcodeUpdate` — **patches** an existing file with `oldString`/`newString` replacement. One replacement per call (use `replaceAll: true` for all occurrences).
-
-**Common mistake**: Using `XcodeWrite` to edit an existing file overwrites its entire contents. Use `XcodeUpdate` for edits.
-
 ### Schema Compliance (Xcode 26.x only)
 
 On Xcode 26.x, mcpbridge populated `content` but omitted `structuredContent` for tools declaring
@@ -331,22 +379,23 @@ cause is something else.
 
 ### Build After File Changes
 
-After `XcodeUpdate`, the project may need a build to surface new diagnostics. Don't assume edits are correct without rebuilding.
+After editing a file, the project may need a build to surface new diagnostics. Don't assume edits are correct without rebuilding.
 
 ## Anti-Rationalization
 
 | Thought | Reality |
 |---------|---------|
 | "I'll just use xcodebuild" | MCP gives IDE state + navigator diagnostics + previews that CLI doesn't |
-| "Read tool works fine for Xcode files" | `XcodeRead` sees Xcode's project view including generated files and resolved packages |
-| "Skip the identifier, I only have one project" | `workspaceIdentifier` is required even with one workspace open, despite being absent from almost every tool's `required` list. Call `XcodeListWorkspaces` first. |
+| "XcodeRead/XcodeUpdate will always be there" | 27.3 beta 2 lists them only on the attached surface. Your own file tools work everywhere; use MCP for build, test, preview and diagnostics |
+| "Skip the identifier, I only have one project" | Required even with one workspace open — schema-required from 27.3 beta 2. Get `workspaceIdentifier` (headless) or `tabIdentifier` (attached) first. |
+| "It's `workspaceIdentifier`, as last build" | 27.3 beta 2's attached surface takes `tabIdentifier`. Read the live schemas |
+| "I'll translate the String Catalog by editing the JSON" | Read Xcode's `translation` skills, then use the String Catalog tools; Xcode's skills forbid direct `.xcstrings` edits |
 | "No workspace is open, so MCP is broken" | Normal headless starting state. `XcodeOpenWorkspace` or `XcodeNewProject` — don't ask the user to open Xcode. |
 | "tools/list worked, so I'm approved" | `tools/list` is not gated; only `tools/call` checks approval. Confirm your agent under `Permitted agents` first. |
 | "Run all tests every time" | `RunSomeTests` for iteration, `RunAllTests` for verification — saves minutes per cycle |
 | "I'll parse the build log for errors" | `GetBuildLog` filters by `severity`, `pattern`, and `glob` server-side — filter, don't post-process |
-| "XcodeWrite to update a file" | `XcodeUpdate` for edits. `XcodeWrite` creates/overwrites. Wrong tool = data loss. |
 | "One tool call is enough" | Workflows (BuildFix, TestFix) use loops. Isolated calls miss the iteration pattern. |
 
 ## Resources
 
-**Skills**: axiom-xcode-mcp (skills/xcode-mcp-setup.md), axiom-xcode-mcp (skills/xcode-mcp-ref.md), axiom-build (skills/xcode-debugging.md)
+**Skills**: axiom-xcode-mcp (skills/xcode-mcp-setup.md), axiom-xcode-mcp (skills/xcode-mcp-ref.md), axiom-build (skills/xcode-debugging.md), axiom-integration (skills/localization.md)

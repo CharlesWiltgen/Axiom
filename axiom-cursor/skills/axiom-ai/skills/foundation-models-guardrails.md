@@ -35,7 +35,7 @@ let model = SystemLanguageModel(adapter: myAdapter, guardrails: .permissiveConte
 ```
 
 - `SystemLanguageModel.Guardrails` exposes exactly two values: **`.default`** and **`.permissiveContentTransformations`**. There is no public initializer — you cannot author a custom guardrail policy, only choose between these two.
-- Availability: iOS, iPadOS, macOS, visionOS, and tvOS from 27.3 (Xcode 27.3 SDK, where the on-device model arrives on tvOS). Guardrails are **not available on watchOS**.
+- Availability: iOS, iPadOS, macOS, visionOS. Guardrails are **not available on watchOS or tvOS** — they belong to `SystemLanguageModel`, which the Xcode 27.3 beta 2 SDK marks unavailable on tvOS (beta 1 had briefly exposed it).
 - A violation throws `LanguageModelError.guardrailViolation` (`OS27`; the 26-cycle spelling `LanguageModelSession.GenerationError.guardrailViolation(Context)` is deprecated). Distinct from `LanguageModelError.refusal`, which is the model declining rather than a guardrail tripping — handle both or you leave a dead end.
 
 ### ⚠️ Permissive mode is string-only

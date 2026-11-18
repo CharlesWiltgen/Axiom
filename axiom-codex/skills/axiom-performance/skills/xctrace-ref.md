@@ -73,6 +73,9 @@ xcrun xctrace record --instrument 'CPU Profiler' --device 1A2B3C4D-5E6F-7890-ABC
 | `--no-prompt` | Skip privacy warnings (use in automation) |
 | `--append-run` | Add run to existing trace |
 | `--run-name <name>` | Name the recording run |
+| `--target-stdin <file>` | Feed a launched process's standard input from a file |
+| `--show-recording-options` | Print the selected template's or instruments' configurable options as JSON; records nothing |
+| `--recording-options <file>` | Apply an edited copy of that JSON, saved to a file (Time Profiler, Processor Trace, Allocations, Leaks, VM Tracker…) |
 
 ## Core Instruments
 
@@ -147,6 +150,25 @@ Swift Actors              Swift Tasks               SwiftUI
 System Call Trace         System Load               Thread States
 Time Profiler             VM Tracker                Virtual Memory Trace
 ```
+
+## Reading Traces Without XML (Xcode 27.2+)
+
+`toc`, `show` and `triage` read a trace (or an `.atrc`, imported on the fly) by its displayed track and detail names and print text. Prefer them to XPath export when you want an answer rather than raw rows. Items tagged **27.3b2** fail on Xcode 27.2 (parser error or "requires --summary").
+
+```bash
+xcrun xctrace toc app.trace                                   # tracks → details (calltree/summary/list) → focus destinations
+xcrun xctrace list runs --input app.trace                     # run numbers; pass --run N when there are several
+xcrun xctrace show app.trace --track "Time Profiler" --calltree "Profile" --time-start 1s --duration 500ms
+xcrun xctrace show app.trace --track "MyApp/Main Thread" --list "Run Loop Busy Intervals" --sort Duration
+xcrun xctrace triage app.trace --style hangs --limit 5          # needs Hangs + Time Profiler in the trace
+```
+
+- **Node IDs only work in their own context**: reuse an ID with the same track, detail, run, time range and filters it was printed with.
+- **Focus**: on 27.2, `--focus <ID> --title <label>` works on `--summary` rows only. **27.3b2**: `--title` is gone; name the destination listed under the rows instead (`--focus <ID> --list "Self + Callee Samples"`), call-tree nodes gain `--calltree "Subtree"`/`Self …`/`Self + Callee …` destinations, and `--focus` repeats to chain. `Self Samples` fails on a node with no samples of its own. Options before `--focus` shape the source detail and options after it shape the destination, so a Subtree's `--filter`/`--function`/`--top-functions` go before `--focus`.
+- **Narrowing** (both versions): `--filter col=value` (`--match-any`), `--minimum-value`/`--maximum-value` with units (`10ms`, `5MB`), `--sort`, `--arrange-columns 'Weight|...'`, `--function invert-calltree` (`--list-functions` lists the rest), `--source <ID>` for cost-annotated source (`--source-mode disassembly|interleave`).
+- **Output formats**: 27.2 prints text; its `--format markdown` is accepted but `triage` still prints text. **27.3b2**: real Markdown, `--summary` in Markdown/JSON, and `show --format json` — call trees as a flat `nodes` array with `parentIndex`, lists as `rows`, each cell `{value, formatted}`, `columns` giving type and unit; not with `--list-functions`, `--resolve` or `--hide-heaviest-stack`.
+- **27.3b2 also**: `--top-functions` (self + total weight per function), `--include-backtraces` (`--list`), plain `list runs` printing device, template, start, duration, recording mode and end reason, `list runs --verbose` adding CPU cores, memory and instrument settings, and `export --toc` reporting `<cpu core-count>` with `<core-type>` under `info/target/device`. The `remodel` subcommand is removed.
+- **Record for triage**: `xctrace record --template 'Time Profiler' --instrument Hangs …`. With no hang in the trace, triage prints its summary with "No Data", not an error.
 
 ## Exporting Traces
 

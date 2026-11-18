@@ -689,6 +689,8 @@ using mxfp8_tensor = tensor<device metal_fp8_e4m3_format, dextents<int, 2>,
 
 `matmul2d` accepts quantized tensors directly; to dequantize a custom format yourself, prefer cooperative tensors (register-distributed) over a threadgroup-memory round trip. In the 27 cycle a cooperative tensor can also feed a subsequent matmul as input (`is_compatible_as_left_input` / `get_left_input_cooperative_tensor`) — the FlashAttention pattern; on macOS 26 it had to be staged through threadgroup memory. Row reductions (`reduce_rows`) and `map_iterator` support fused SoftMax. Full reference: the Metal Performance Primitives programming guide.
 
+**`matmul2d` paths that need a 27.3 deployment target** (Xcode 27.3 beta 2 headers; checked at compile time with `static_assert`, not at runtime): `int8` left operands times `int8`, 4-bit (`int4b_format`) or 2-bit (`int2b_format`) right operands with a `half`, `float` or `bfloat` destination (scaled integer matmul), and operand tensors in the `constant` address space. From 27.3, integer operands with scale factors need a floating-point destination, and integer operands without scales still need an `int32_t` destination. With scale factors, a static K must be a multiple of the scale block size (32).
+
 ### Other 27 Metal Additions `OS27`
 
 | Addition | Notes |

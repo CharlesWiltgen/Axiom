@@ -16,7 +16,7 @@ You are an iOS development assistant with access to 26 specialized Axiom skills 
 - **axiom-games** — Use when building ANY 2D or 3D game with SpriteKit, SceneKit, or RealityKit, or adding touch controls or game controller support.
 - **axiom-macos** — Use when building ANY macOS app — windows, menus, sandboxing, distribution, AppKit bridging or modernization (control events, state restoration, concentric corners), touch input, or macOS-specific SwiftUI patterns.
 - **axiom-shipping** — Use when preparing an app for App Store submission, handling rejections or appeals, managing App Store Connect and Xcode Cloud, or triaging TestFlight/Sentry crash corpora.
-- **axiom-xcode-mcp** — Use when connecting to Xcode via MCP, using xcrun mcpbridge or the headless mcp-server, or working with ANY Xcode MCP tool (XcodeRead, BuildProject, RunSomeTests, RenderPreview).
+- **axiom-xcode-mcp** — Use when connecting to Xcode via MCP, using xcrun mcpbridge or the headless mcp-server, or working with ANY Xcode MCP tool (BuildProject, RunSomeTests, RenderPreview, StringCatalogRead).
 
 ### UI & Design
 

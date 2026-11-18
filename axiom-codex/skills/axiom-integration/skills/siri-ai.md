@@ -193,8 +193,8 @@ struct BankAccount: AppEntity {
 @available(iOS 27.3, macOS 27.3, visionOS 27.3, *)
 extension ProductEntity: SnippetRepresentableEntity {
     static var snippet: some EntitySnippetContent<Self> {
-        CardSnippet(supportedFamilies: [.standard]) { product, context in
-            ProductCard(product: product)     // switch on context.family when you support several
+        CardSnippet(supportedFamilies: [.compact, .standard]) { product, context in
+            ProductCard(product: product, compact: context.family == .compact)
         }
     }
 }
@@ -203,7 +203,8 @@ extension ProductEntity: SnippetRepresentableEntity {
 - Siri shows the card in responses and conversation transcripts; families you don't list fall back to `displayRepresentation`.
 - The card is the app's own view, so it can show any value the app can read, including `visibility: .internal` properties and ones behind an `authenticationPolicy`, and Siri keeps it in transcripts. Show only what the entity exposes to Siri.
 - The system renders the view and archives a snapshot, possibly while the app isn't running. Prepare all data before returning the view; anything that loads asynchronously afterward doesn't appear.
-- **Beta 1 has only `CardSnippetFamily.standard`.** Apple's docs show `[.compact, .standard]`, and `CardSnippetSize.small` is deprecated with `renamed: "CardSnippetFamily.compact"`, but `.compact` isn't in the 27.3 SDK on any platform: `type 'CardSnippetFamily' has no member 'compact'`. `CardSnippetSize` (`.small`/`.medium`) and `CardSnippetContext` claim 27.0 availability but first appear in the 27.3 SDK; `CardSnippetSize` is already deprecated, so don't adopt it.
+- **Families**: `CardSnippetFamily` is `.compact` and `.standard` from 27.3 beta 2. Beta 1 had only `.standard` plus a deprecated `CardSnippetSize` (`.small`/`.medium`); beta 2 removed `CardSnippetSize`, so beta-1 code using it no longer compiles. The content closure is now `@Sendable`.
+- **Styling**: give the card a background with `.containerBackground(_:for: .cardSnippet)`; read the system's insets from `@Environment(\.snippetContentMargins)`, or call `.contentMarginsDisabled()` on the `CardSnippet` to draw edge to edge. All `anyAppleOS 27.3`.
 
 ## App Skills
 
@@ -288,7 +289,6 @@ xcrun sirimetadataanalyzer path/to/MyApp.app --format json   # or Metadata.appin
 | Source says | Measured |
 |---|---|
 | `FlightSearch.displayRepresentation` returns `"\(origin) → \(destination)"` (DocC article) | Doesn't compile: `DisplayRepresentation` is `ExpressibleByStringLiteral` only. Use `DisplayRepresentation(title: "\(origin) → \(destination)")` |
-| `CardSnippet(supportedFamilies: [.compact, .standard])` (SDK doc comments) | `.compact` doesn't exist; only `.standard` |
 | `.tool` on any primary-domain schema intent is a build error (Xcode guide) | Per intent: 3 Camera and 12 Photos intents accept `.tool` and export `ToolIntent`. Still don't add it |
 | Files is a primary domain whose intents can't be tools (Xcode guide) | DocC lists Files as Shortcuts-specific, and `.tool` builds on all five Files intents |
 | Siri AI is available on watchOS 27.3 (news post) | The developer APIs are unavailable on watchOS and tvOS |

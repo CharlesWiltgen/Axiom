@@ -266,9 +266,45 @@ iOS/macOS/visionOS 27 only — unavailable on tvOS/watchOS.
 
 | API | Type | Default |
 |---|---|---|
-| `PHPickerMetadataOptions` | OptionSet: `.removeLocation`, `.removeCaptions` (`.none` is unavailable in Swift — use `[]`) | `[]` |
+| `PHPickerMetadataOptions` | OptionSet: `.removeLocation`, `.removeCaptions`, `.removeKeywords`, and from 27.3 `.removeAppleReferenceImage` (`.none` is unavailable in Swift — use `[]`) | `[]` |
 | `PHPickerSearchText` | `init(_ string: String)` | `nil` |
 | `PHPickerConfiguration.Update.searchText` | live update via `updatePicker(using:)` | `nil` |
+
+### Picker Customization (27.3)
+
+iOS/macOS/visionOS 27.3 (Xcode 27.3 beta 2 SDK) — unavailable on tvOS/watchOS. The picker can now act as a step in your own flow: your title, prompt and button labels, a minimum selection, and buttons that call you instead of dismissing.
+
+```swift
+@available(iOS 27.3, macOS 27.3, visionOS 27.3, *)
+struct CoverPicker: View {
+    @State private var items: [PhotosPickerItem] = []
+    @State private var showing = false
+    var body: some View {
+        Button("Choose Photos") { showing = true }
+            .photosPicker(isPresented: $showing, selection: $items, selectionRange: 3...10, matching: .images)
+            .photosPickerTitle("Album Cover")
+            .photosPickerPrompt("Pick 3 to 10 photos")
+            .photosPickerButtonType(primary: .next, secondary: .back)
+            .photosPickerOnPrimaryAction { showing = false }
+            .photosPickerAutomaticDismissDisabled()
+    }
+}
+```
+
+| SwiftUI | `PHPickerConfiguration` | Notes |
+|---|---|---|
+| `selectionRange:` (any `RangeExpression<Int>`) on `PhotosPicker` and `.photosPicker` | `minimumSelectionLimit: Int?` (+ `selectionLimit`) | `nil` minimum = 1 without preselection, 0 with it |
+| `.photosPickerTitle(_:)`, `.photosPickerPrompt(_:)` | `title`, `prompt` | Localized strings |
+| `.photosPickerButtonType(primary:secondary:)` | `primaryButtonType`, `secondaryButtonType` | Primary: `.automatic`, `.hidden`, `.add`, `.done`, `.edit`, `.save`, `.next`, `.choose`, `.continue`. Secondary: `.automatic`, `.hidden`, `.cancel`, `.back`, `.close`, `.clear` |
+| `.photosPickerOnPrimaryAction`, `.photosPickerOnSecondaryAction` | `pickerDidPerformPrimaryAction(_:)`, `pickerDidPerformSecondaryAction(_:)` (optional delegate methods) | The picker does **not** dismiss itself when these fire — dismiss it in the handler |
+| `.photosPickerAutomaticDismissDisabled(_:)` | — | Keeps the picker up after a selection completes |
+| `.photosPickerContainerIdentifier(_:)` | `containerIdentifier` | An asset collection's `localIdentifier`; one that doesn't resolve is ignored (`nil`, all items) |
+| — | `aspectRatio: PHPickerAspectRatio?` (`.device` or `PHPickerAspectRatio(_ ratio:)`, width ÷ height > 0) | Grid cell shape |
+| — | `PHPickerFilter.landscapeAspectRatio` | Filter on media shape |
+| — | `PHPickerSearchText.prefersAutomaticFocus` | Focuses the search field on open or on a live update |
+| — | `PHPickerResult.requestThumbnailImageURL(preferredSize: .small \| .standard, resultHandler:)` | The file is deleted when the handler returns; copy it to keep it |
+
+`PHPickerConfiguration.Update` gains the same `title`/`prompt`/button/`minimumSelectionLimit`/`containerIdentifier` fields as optionals, for live changes through `updatePicker(using:)`. New `PHPickerCapabilities`: `.sidebar`, `.automaticModalInPresentation`, `.automaticPreferredContentSize`. PhotosUI also adds `PHPhotosUIError` (`.assetCollectionNotFound`, `.assetCollectionNotWritable`, `.assetCollectionCreationFailed`, `.sharedAlbumMigrationInProgress`, `.iCloudPhotosNotEnabled`).
 
 ### Shared Album Sheets `OS27`
 
@@ -306,6 +342,8 @@ if await Task.detached(operation: { info.imageContainsReferenceImageData }).valu
 | `photosReferenceImageViewer(pickerItem:onProcessingCompletion:)` | `Binding<PhotosPickerItem?>` | `Result<PHAsset, any Error>` |
 | `photosReferenceImageViewer(pickerResult:onProcessingCompletion:)` | `Binding<PHPickerResult?>` | `Result<PHAsset, any Error>` |
 | `photosReferenceImageViewer(fileURL:onProcessingCompletion:)` | `Binding<URL?>` | `Result<URL, any Error>` |
+
+Each modifier also has an `adjustedImage: CGImage?` overload that shows your edited rendition alongside the reference image. It's annotated iOS/macOS 27.2, but it first ships in the Xcode 27.3 beta 2 SDK.
 
 `imageContainsReferenceImageData` reads image metadata on **first access** — Apple's own guidance is to wrap it in a `Task` rather than block the main thread. Hide any "show reference image" affordance when it returns `false`; it also always returns `false` for iPad apps on visionOS.
 
@@ -614,6 +652,7 @@ func editAsset(_ asset: PHAsset) async throws {
 | `addKeyword(_:)` / `removeKeyword(_:)` | `PHAssetChangeRequest` | adding a keyword already present, or removing one absent, is silently ignored |
 | `rating` | `PHAssetChangeRequest` (settable), `PHAsset` (read) | `PHAsset.Rating`: `.unset`, `.one` … `.five` |
 | `caption` | `PHAssetChangeRequest` (settable), `PHAssetExtendedMetadata` (read) | writable in 27 — `nil` or an empty string clears it |
+| `timeZone` | `PHAssetChangeRequest` (settable), `PHAssetExtendedMetadata` (read) | 27.3 (Xcode 27.3 beta 2 SDK; not watchOS) — `NSTimeZone`/`TimeZone?` the capture is shown in |
 | `setLivePhotoVideoPlaybackEnabled(_:)` | `PHAssetChangeRequest` | `false` makes a Live Photo present as a still; Live Photos only |
 | `revertAssetContent(to:)` | `PHAssetChangeRequest` | RAW+JPEG only; unsupported on other asset types |
 | `originalResourceChoice` | `PHAsset` (read), `PHAssetCreationRequest` and `PHContentEditingInputRequestOptions` (settable) | **not** on `PHAssetChangeRequest` — the compiler rejects it there |

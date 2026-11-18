@@ -21,6 +21,7 @@ Delegate to the appropriate Cursor subagent when this router calls for a special
 | Table, Inspector, NavigationSplitView, focus | See `skills/swiftui-differences.md` |
 | App Sandbox, file access, security-scoped bookmarks | See `skills/sandbox-and-file-access.md` |
 | Another team's app or app group container access denied without a prompt (`OS27`) | See `skills/sandbox-and-file-access.md` |
+| Full Disk Access for only some folders, or permission to control other apps (Accessibility, System & App Protection Override), macOS 27.3 | See `skills/sandbox-and-file-access.md` |
 | Developer ID, notarization, Sparkle auto-updates | See `skills/direct-distribution.md` |
 | NSViewRepresentable, NSHostingController, AppKit bridging, @Observable in AppKit, NSHostingMenu, SwiftUI scenes from AppKit | See `skills/appkit-interop.md` |
 | Modernizing AppKit: mouseDown replacement, control events, status-item sessions, state restoration, concentric corners (`OS27`) | See `skills/appkit-modernization.md` |

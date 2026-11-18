@@ -29,7 +29,7 @@ The MCP surface is a deliberate subset: no output-format flags (`--json`/`--both
 ## Subcommands
 
 - `xcprof record <target> [flags]` — capture a new `.trace`, then analyze it with `xcprof analyze`. Picks instruments by preset, bounds the recording, and enforces security gates (see Recording below).
-- `xcprof analyze <trace> [flags]` — analyze an existing `.trace`. Exports the TOC, the `cpu-profile` table, and the `network-connection-stat` table (when present), resolves back-references into full backtraces, and reports: summary (target, device, duration, recording mode), the support matrix, CPU hot frames (inclusive + self as % of total CPU cycles plus an approximate ms), an approximate main-thread stall signal, top user-code frames, and a network section (connections aggregated by socket: process, protocol, remote, bytes in/out). Flags:
+- `xcprof analyze <trace> [flags]` — analyze an existing `.trace`. Exports the TOC, the `cpu-profile` table, and the `network-connection-stat` and `potential-hangs` tables (when present), resolves back-references into full backtraces, and reports: summary (target, device, duration, recording mode), the support matrix, CPU hot frames (inclusive + self as % of total CPU cycles plus an approximate ms), the hangs the Hangs instrument measured (`hangs`: `count`, `severe` (Severe + Critical), `total_ms`, `longest_ms`, `top_by_duration` with start, duration, type, process, thread; `shorter_events` counts microhangs and briefer, which aren't hangs), an approximate main-thread stall signal as a cross-check, top user-code frames, and a network section (connections aggregated by socket: process, protocol, remote, bytes in/out). Flags:
   - `--json` — compact single-line JSON (LLM-lean). Default is terse markdown.
   - `--both` — markdown then JSON.
   - `--start-ms N` / `--end-ms N` — scope analysis to a time window (the hang-window workflow: see a stall at t=2.0s, re-analyze 2000–2500ms without re-recording).
@@ -54,11 +54,11 @@ Instruments come from a `--preset` (default `cpu`), an explicit `--template <nam
 
 | Preset | Instruments | Use |
 |--------|-------------|-----|
-| `cpu` | CPU Profiler | "slow" / CPU bottlenecks (analyze round-trips) |
+| `cpu` | CPU Profiler, Hangs | "slow" / CPU bottlenecks / hangs (analyze round-trips) |
 | `memory` | Allocations, Leaks | growth, retain cycles (Instruments.app only — see below) |
-| `network` | CPU Profiler, Network Connections | connections, bytes per process (analyze round-trips) |
+| `network` | CPU Profiler, Hangs, Network Connections | connections, bytes per process (analyze round-trips) |
 | `energy` | Power Profiler | battery (iOS/iPadOS only) |
-| `full` | CPU Profiler, Allocations, Leaks, Network Connections | macOS "find everything" |
+| `full` | CPU Profiler, Hangs, Allocations, Leaks, Network Connections | macOS "find everything" |
 | `full-ios` | full + Power Profiler | iOS "find everything" |
 
 Two instrument choices are deliberate, verified against real Xcode 26 exports — not guessed:
@@ -90,7 +90,7 @@ A launched recording (`-- <cmd>`) terminated at the time limit makes `xctrace` e
 
 ### Launch cleanup
 
-With Xcode 27.2, `xctrace record --launch` can leave a second copy of the target behind after the recording ends — stopped (state `T`), parented by launchd.
+With Xcode 27.2, `xctrace record --launch` can leave a second copy of the target behind after the recording ends — stopped (state `T`), parented by launchd. Apple lists this as fixed in Xcode 27.3 beta 2 (174176781); the cleanup below stays in place for older Xcodes and reports nothing when there is nothing to kill.
 
 On a launch recorded on this Mac (`-- <cmd>`, no `--device`), `record` passes the target a random per-recording token in its environment (`XCPROF_RECORD_ID`), and afterwards SIGKILLs every process carrying that token — the target or a descendant that inherited its environment — that is stopped and parented by launchd. Processes without this recording's token — ones already running, or launched by another recording — are never touched. Ctrl-C, SIGTERM or a closed terminal interrupts xctrace so it can save the trace, and cleanup still runs.
 
@@ -111,7 +111,8 @@ Direct `xctrace record --launch` (without xcprof) does no such cleanup: check fo
 `xcprof compare <baseline> <current>` runs the analyze pipeline on each trace and diffs them into function-level deltas — for "did this change regress CPU?" and for CI gating. It matches frames by `(binary, function name)` and reports the change in **inclusive CPU-cycle share** in percentage points (the comparable quantity across two runs of different total work — raw cycles and ms are not).
 
 - A frame whose inclusive share rose by ≥ `--threshold-pct` (default `5`) is a **regression**; fell by ≥ that, an **improvement**; in between is noise and dropped. Lists sort by `severity` = `|incl_pct_delta| × max(baseline,current inclusive ms)` (the "% delta × absolute time" rank).
-- `--fail-on-regression` exits **3** when any regression meets the threshold — the CI gate (distinct from `2` usage / `8` I/O so an agent can tell "slower" from "broke").
+- `--fail-on-regression` exits **3** when any CPU regression meets the threshold or hangs regressed (below) — the CI gate (distinct from `2` usage / `8` I/O so an agent can tell "slower" from "broke").
+- `hangs` (when both traces recorded the Hangs instrument): count, severe, total and longest ms, baseline → current with deltas; a one-sided recording gets a note instead. More hangs or more severe hangs set `hangs.regressed` and `regressed`, so they trip the exit-3 gate; durations alone don't.
 - Defaults to compact JSON; `--human` for markdown, `--both` (markdown then JSON). `--dsym` applies to both traces. (No `--user-binary`/window flags: compare diffs the hot-frame tables over the full trace.)
 
 ```bash
@@ -124,9 +125,10 @@ Both recordings must exercise the **same workload** or the deltas measure worklo
 ## Honesty caveats
 
 - **Frame cost is cycle share, not time.** The `%` is the exact share of total CPU cycles; the `ms` figure is an *approximate* wall-time from the frame's sample share × the analyzed window. Cycle-weight is cycles (the export's "Cycles" column), and cycles→time needs per-core frequency under DVFS that the trace doesn't carry — so ms is never derived from cycles.
-- **Main-thread stalls are approximate.** cpu-profile samples only running threads, so a large inter-sample gap is a *candidate* stall, not a confirmed hang — the Hangs instrument confirms (a later xcprof phase).
+- **Hangs are measured; main-thread stalls are approximate.** The Hangs section is the Hangs instrument's own `potential-hangs` table, and `--start-ms`/`--end-ms` keep hangs that overlap the window. The Main thread section guesses from gaps between cpu-profile samples (it samples running threads only), so treat it as a cross-check. A trace recorded without Hangs (`--instrument`, `--template`, or an older recording) has only the guess, and `hangs` reads `not_present`.
+- **Preset recordings fall back without Hangs.** If a preset's recording fails with "does not support kernel tracing" (possible on an iOS simulator), `record` discards it and re-records without Hangs, with a note in `notes`; a `--launch` target runs twice. An explicit `--instrument Hangs` is never dropped.
 - **Release builds show addresses.** Stripped binaries report raw `0x…` frame names. xcprof resolves them via `--dsym <path>` or auto-discovery by UUID through Spotlight; frames with no matching dSYM stay raw and are flagged (never invented). Fuller discovery sources (Archives/DerivedData walks, shared with xcsym) come with a later engine-extraction phase. Debug builds symbolicate natively, and Instruments may pre-symbolicate the export when it can find the dSYM at record time.
-- **Support matrix is honest about what xctrace can export.** `cpu` and `network` parse (`available` when data is present, `partial` when the table is present but empty). **memory** and macOS **energy** report `not_exportable`: Allocations/Leaks data lives in the trace's event store (no XML table — open it in Instruments.app), and Power Profiler is iOS/iPadOS-only and unsupported on macOS. A family genuinely absent from the recording is `not_present`. None of these ever reads as a silent "clean". (On-device iOS energy parsing is a future, device-verified addition.)
+- **Support matrix is honest about what xctrace can export.** `cpu` and `network` parse (`available` when data is present, `partial` when the table is present but empty). `hangs` is `available` whenever the Hangs table exists, including with zero hangs, since the instrument ran and found none. **memory** and macOS **energy** report `not_exportable`: Allocations/Leaks data lives in the trace's event store (no XML table — open it in Instruments.app), and Power Profiler is iOS/iPadOS-only and unsupported on macOS. A family genuinely absent from the recording is `not_present`. None of these ever reads as a silent "clean". (On-device iOS energy parsing is a future, device-verified addition.)
 
 ## Output & exit codes
 
@@ -134,7 +136,7 @@ Both recordings must exercise the **same workload** or the deltas measure worklo
 
 ## Scope
 
-Shipped: `doctor`, `analyze` (CPU `cpu-profile` family with `--dsym` symbolication — explicit path + Spotlight auto-discovery — plus the `network-connection-stat` socket family), `record` (presets + bounded duration + launch/all-processes/output security gates), and `compare` (function-level CPU-share regression detection with a `--fail-on-regression` CI gate). memory and macOS energy are `not_exportable` by design (data not surfaced by xctrace export). The shared dSYM/symbolication engine with fuller discovery, on-device iOS energy parsing, and `cleanup` remain later phases.
+Shipped: `doctor`, `analyze` (CPU `cpu-profile` family with `--dsym` symbolication — explicit path + Spotlight auto-discovery — plus the `network-connection-stat` socket family and the Hangs instrument's `potential-hangs` family), `record` (presets + bounded duration + launch/all-processes/output security gates), and `compare` (function-level CPU-share regression detection with a `--fail-on-regression` CI gate). memory and macOS energy are `not_exportable` by design (data not surfaced by xctrace export). The shared dSYM/symbolication engine with fuller discovery, on-device iOS energy parsing, and `cleanup` remain later phases.
 
 ## Resources
 

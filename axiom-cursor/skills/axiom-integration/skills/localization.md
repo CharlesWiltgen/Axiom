@@ -116,9 +116,9 @@ Xcode has one byte layout, and a generic JSON writer rewrites the whole file —
 | Trailing newline | none |
 | Empty entry | `{`, a blank line, then `}` at the entry's own indent |
 | Keys inside an entry | sorted by code point |
-| Keys of the top-level `strings` map | two writers, two orders — see below |
+| Keys of the top-level `strings` map | `localizedStandardCompare` order; older `xcstringstool` differs — see below |
 
-**The two Apple writers order the top-level keys differently.** `xcstringstool` sorts by code point. The Xcode editor's order matches Foundation's `localizedStandardCompare`, which is punctuation-aware: measured across two editor-written revisions of the same 1,086- and 1,447-key catalog, that comparison had 0 violations while plain code-point order had 139 and 212. So running `xcstringstool sync` over an editor-maintained catalog re-sorts every key — a 16,005-line diff on a file whose meaning did not change. Match whichever order the file already uses.
+**Top-level key order depends on the writer's build.** The Xcode editor's order matches Foundation's `localizedStandardCompare`, which is punctuation-aware: measured across two editor-written revisions of the same 1,086- and 1,447-key catalog, that comparison had 0 violations while plain code-point order had 139 and 212. From Xcode 27.3 beta 2 on macOS 27.3 beta 2, `xcstringstool sync` and the String Catalog MCP tools outside Xcode use the editor's order too. Earlier `xcstringstool` sorts by code point, so running its `sync` over an editor-maintained catalog re-sorts every key — a 16,005-line diff on a file whose meaning did not change. Match whichever order the file already uses.
 
 **`xcstringstool` ships with Xcode** and is the headless path in and out of a catalog. It is not on `PATH`; run it through `xcrun`:
 
@@ -347,7 +347,7 @@ Text("\(visitorCount) Recent Visitors")  // key: "%lld Recent Visitors"
 }
 ```
 
-**Xcode does not create those variations for you.** Extraction records the key and stops: a `%lld` entry with no `variations` stays a flat `stringUnit`, and a string newly extracted from code arrives as an empty entry (`"%lld Guests" : { }`). Until someone varies it — in the catalog editor, or by hand as above — every count renders that one string. Xcode's shipped reference states the same rule: "If `StringCatalogContext` returned a `sourcePluralCasesToAdd`, the source string might have to be varied by plural, but is not yet."
+**Xcode does not create those variations for you.** Extraction records the key and stops: a `%lld` entry with no `variations` stays a flat `stringUnit`, and a string newly extracted from code arrives as an empty entry (`"%lld Guests" : { }`). Until someone varies it — in the catalog editor, or by hand as above — every count renders that one string. Xcode's shipped translation skill states the same rule: "If `StringCatalogTranslationContext` returned a `sourcePluralCasesToAdd`, the source string might have to be varied by plural, but is not yet." (`StringCatalogContext` through 27.3 beta 1.)
 
 ### XLIFF Export Format
 

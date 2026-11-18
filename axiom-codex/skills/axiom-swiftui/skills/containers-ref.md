@@ -423,6 +423,17 @@ VideoPlayer(player: player)
     }
 ```
 
+### scrollGestureAxisLock (27.3)
+
+iOS, macOS, watchOS and visionOS 27.3, not tvOS (Xcode 27.3 beta 2 SDK). Controls whether a two-axis scroll view locks each gesture to its dominant axis.
+
+```swift
+ScrollView([.horizontal, .vertical]) { Image("FloorPlan") }
+    .scrollGestureAxisLock(.disabled)      // free diagonal panning; .directional = spreadsheet-style lock
+```
+
+`.automatic` is the platform default: macOS locks to the dominant axis, while iOS, iPadOS, Mac Catalyst, visionOS and watchOS pan both axes at once. It affects only scroll views that scroll along both axes. A single-axis scroll view (a `List`) ignores it and passes it down; a two-axis scroll view doesn't pass it to nested scroll views.
+
 ---
 
 ## Part 7: Custom Containers

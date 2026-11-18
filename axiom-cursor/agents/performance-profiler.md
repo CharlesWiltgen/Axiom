@@ -91,7 +91,8 @@ Consume the structured fields — do not grep:
 - `summary` — target, device, duration, recording mode.
 - `support[]` — per family `{family, status}`. **This is the honesty gate** (table below).
 - `user_frames[]` then `hot_frames[]` — `{name, binary, inclusive_pct, self_pct, inclusive_ms, self_ms}`. Lead with `user_frames` (app code); `hot_frames` includes system frames.
-- `main_thread` — the approximate main-thread stall signal.
+- `hangs` — what the Hangs instrument measured (present when the trace recorded it; the `cpu`, `network` and `full` presets do): `count`, `severe`, `total_ms`, `longest_ms`, `top_by_duration[]` `{start_ms, duration_ms, type, process, thread}`, `shorter_events`. Lead with this for any responsiveness question.
+- `main_thread` — the approximate main-thread stall signal; a cross-check when `hangs` is present, the only signal when it isn't.
 - `notes[]` — caveats to pass through (symbolication gaps, approximate stalls).
 
 Two refinements:
@@ -129,8 +130,8 @@ For instruments `analyze` doesn't parse yet (SwiftUI, Swift Tasks/Actors), repor
 |----------|--------|-------------|--------|-----|
 | … | … | … | … | … |
 
-### Main thread
-- Approximate stall signal (with the "approximate" caveat from `notes`)
+### Hangs
+- Measured hangs from `hangs` (count, severe, longest first with start and duration). If the trace has no `hangs`, say so and give the approximate `main_thread` signal with its caveat from `notes`
 
 ### Recommendations
 1. Highest-impact fix, tied to a specific frame/family
@@ -146,7 +147,7 @@ For instruments `analyze` doesn't parse yet (SwiftUI, Swift Tasks/Actors), repor
 
 ## Comparison (before / after)
 
-Use `axiom_xcprof_compare` with `baseline` and `current` to diff two traces. It reports per-function CPU-share deltas (`incl_pct_delta`, `self_pct_delta`, `incl_ms_delta`), classifies each frame as `changed` / `new` / `gone`, and flags any frame at or above `thresholdPct` (default 5) as a regression. Set `failOnRegression: true` for CI gating, and pass `dsym: "<path>"` to symbolicate both traces. Record the baseline and current under the same workload — `compare` assumes a like-for-like capture. See `/axiom-compare-traces` and `axiom-performance (skills/trace-comparison.md)`.
+Use `axiom_xcprof_compare` with `baseline` and `current` to diff two traces. It reports per-function CPU-share deltas (`incl_pct_delta`, `self_pct_delta`, `incl_ms_delta`), classifies each frame as `changed` / `new` / `gone`, and flags any frame at or above `thresholdPct` (default 5) as a regression. When both traces recorded the Hangs instrument it also diffs hangs, and more hangs or more severe hangs count as a regression. Set `failOnRegression: true` for CI gating, and pass `dsym: "<path>"` to symbolicate both traces. Record the baseline and current under the same workload — `compare` assumes a like-for-like capture. See `/axiom-compare-traces` and `axiom-performance (skills/trace-comparison.md)`.
 
 ## Error handling
 
@@ -172,7 +173,7 @@ Use `axiom_xcprof_compare` with `baseline` and `current` to diff two traces. It 
 - `axiom-performance (skills/trace-comparison.md)` — the `axiom_xcprof_compare` MCP tool before/after regression workflow
 - `axiom-performance (skills/xctrace-ref.md)` — raw `xctrace` CLI (fallback only)
 - `axiom-performance (skills/performance-profiling.md)` — manual Instruments decision trees
-- `axiom-performance (skills/hang-diagnostics.md)` — confirm main-thread hangs the CPU signal only flags
+- `axiom-performance (skills/hang-diagnostics.md)` — diagnose the hangs `hangs` reports, or confirm the ones the CPU signal only flags when Hangs wasn't recorded
 - `axiom-swiftui` — SwiftUI-specific profiling
 
 ## Invocation Examples
