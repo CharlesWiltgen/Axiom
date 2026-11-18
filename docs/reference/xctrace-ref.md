@@ -14,6 +14,7 @@ Use this reference when:
 - Automating profiling in a CI/CD pipeline
 - Exporting trace data to XML for programmatic analysis
 - Finding the right instrument for your profiling need
+- Reading a call tree, list or hang report from a trace without parsing XML
 - Troubleshooting xctrace recording or export problems
 - Comparing performance before and after a code change
 - Post-processing a `sample` call tree with `filtercalltree`
@@ -25,6 +26,7 @@ Questions you can ask your assistant that will draw from this reference:
 - "How do I profile my app from the command line?"
 - "How do I record a CPU trace with xctrace?"
 - "How do I export an Instruments trace to XML?"
+- "How do I summarize the hangs in a trace from the command line?"
 - "How do I automate performance testing in CI?"
 - "What instruments are available in xctrace?"
 - "Why does my trace export fail with a template error?"
@@ -34,9 +36,10 @@ Questions you can ask your assistant that will draw from this reference:
 
 - Recording traces with the `--instrument` and `--template` flags
 - Target selection: attach by name or PID, launch, all processes, a specific simulator or device
-- Recording options: `--output`, `--time-limit`, `--no-prompt`, `--append-run`, `--run-name`
+- Recording options: `--output`, `--time-limit`, `--no-prompt`, `--append-run`, `--run-name`, `--target-stdin`, `--show-recording-options`, `--recording-options`
 - Core instruments: CPU Profiler, Allocations, Leaks, SwiftUI, Swift Concurrency
 - The full list of more than 50 instruments
+- Reading traces without XML (Xcode 27.2 and later): `toc`, `show` (call trees, summaries and lists as text, with Markdown, JSON and call-tree focus from Xcode 27.3 beta 2), `triage --style hangs`, and `list runs`
 - XML export with `--toc` (table of contents) and `--xpath` (specific tables)
 - CPU profile schema columns and how to read them
 - Process discovery for simulator apps

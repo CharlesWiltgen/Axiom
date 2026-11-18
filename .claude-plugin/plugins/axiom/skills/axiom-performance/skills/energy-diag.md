@@ -13,7 +13,7 @@ These two mistakes invalidate an entire profiling session. Catch them first.
 
 | Red flag | Why it ruins the trace | Fix |
 |----------|------------------------|-----|
-| Profiling over a USB cable | System power metrics read ~0 when the device is charging — the trace looks clean while the bug is still there | Profile over wireless debugging (Window → Devices → Connect via network), unplugged |
+| Profiling over a USB cable | The device charges, so the battery drain rate reads ~0 (Xcode 27.3 beta 2 and later show it as unavailable) — the trace looks clean while the bug is still there | Profile over wireless debugging (Window → Devices → Connect via network), unplugged, or record a Performance Trace on the device and open the `.atrc` in Instruments |
 | Can't reproduce drain at your desk | Real drain happens during the commute/in-pocket, not at a stationary desk on WiFi | Use on-device Performance Trace (below) — you cannot find this with a cabled Mac trace |
 
 #### On-device Performance Trace for unreproducible drain
@@ -338,7 +338,7 @@ Energy spike during specific action?
 Use this when you need fast answers:
 
 ### 30-Second Check
-- [ ] Profiling over USB cable? Power metrics read ~0 — switch to wireless debugging, unplugged
+- [ ] Profiling over USB cable? Drain rate reads ~0 or unavailable — switch to wireless debugging, unplugged
 - [ ] Debug build? (Less optimized than release)
 - [ ] Low Power Mode on? (May affect measurements)
 
