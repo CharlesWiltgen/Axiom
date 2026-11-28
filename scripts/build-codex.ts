@@ -15,6 +15,7 @@ import { adaptHealthCheckForCodex } from './codex-auditors.js';
 import { isGeneratedSubSkill, parseAgentTools } from './inline-auditors.ts';
 import { checkCodexOutput, isShippedSubSkillFile } from './codex-output.js';
 import { stripMcpClientNotes } from '../axiom-mcp/src/tools/mcp-notes.ts';
+import { copyCodexTools } from './swift-tool.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const root = path.dirname(path.dirname(__filename));
@@ -72,16 +73,7 @@ if (OUTPUT_DIR === DEFAULT_OUTPUT && fs.existsSync(OUTPUT_DIR)) {
 fs.mkdirSync(OUTPUT_SKILLS, { recursive: true });
 fs.mkdirSync(OUTPUT_MANIFEST, { recursive: true });
 
-const outputBin = path.join(OUTPUT_DIR, 'tools');
-fs.mkdirSync(outputBin, { recursive: true });
-// Every helper the plugin ships; pre-deploy's codex-tool-distribution check reads the same directory.
-const pluginBin = path.join(root, '.claude-plugin/plugins/axiom/tools');
-for (const helper of fs.readdirSync(pluginBin).filter((name) => !name.startsWith('.'))) {
-  const source = path.join(pluginBin, helper);
-  const destination = path.join(outputBin, helper);
-  fs.copyFileSync(source, destination);
-  fs.chmodSync(destination, fs.statSync(source).mode);
-}
+copyCodexTools(path.join(root, '.claude-plugin/plugins/axiom/tools'), path.join(OUTPUT_DIR, 'tools'));
 fs.mkdirSync(path.join(OUTPUT_DIR, 'licenses'), { recursive: true });
 fs.copyFileSync(
   path.join(root, '.claude-plugin/plugins/axiom/licenses/xcproject.txt'),

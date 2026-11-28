@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { isDeepStrictEqual } from "node:util";
 import { fileURLToPath } from "node:url";
+import { diffTrees, readTree } from "./codex-output.js";
 
 export const swiftToolNames = ["xcproject", "axbuild"] as const;
 export type SwiftToolName = typeof swiftToolNames[number];
@@ -195,6 +196,81 @@ export function checkSwiftToolBuild(
   return problems;
 }
 
+const axuiRuntime = ".axui";
+
+function codexTools(directory: string): { binaries: string[]; aliases: string[] } {
+  const binaries: string[] = [];
+  const aliases: string[] = [];
+  const entries = fs.readdirSync(directory, { withFileTypes: true });
+  const runtime = entries.find(({ name }) => name === axuiRuntime);
+  for (const entry of entries) {
+    const { name } = entry;
+    if (name.startsWith(".")) continue;
+    const file = path.join(directory, name);
+    if (name === "axui" || (name === "xcui" && entry.isSymbolicLink())) {
+      const target = `${axuiRuntime}/${name}`;
+      if (!runtime?.isDirectory() || !entry.isSymbolicLink() || fs.readlinkSync(file) !== target) {
+        throw buildError(`${file} must be the relative link ${target} into a bundled axui runtime`);
+      }
+      const binary = fs.lstatSync(path.join(directory, target), { throwIfNoEntry: false });
+      if (!binary?.isFile() || !(binary.mode & 0o100)) {
+        throw buildError(`${file} must link to a regular executable at ${target}`);
+      }
+      aliases.push(name);
+    } else if (entry.isFile()) {
+      binaries.push(name);
+    } else {
+      throw buildError(`${file} is not a regular bundled helper or a supported axui alias`);
+    }
+  }
+  if (runtime) {
+    if (!aliases.includes("axui")) {
+      throw buildError(`${path.join(directory, axuiRuntime)} requires the axui executable alias`);
+    }
+    const packageRoot = fs.realpathSync(path.join(directory, axuiRuntime));
+    const inside = (file: string) => file === packageRoot || file.startsWith(packageRoot + path.sep);
+    const validate = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const file = path.join(dir, entry.name);
+        if (entry.isDirectory()) validate(file);
+        else if (entry.isSymbolicLink()) {
+          const target = fs.readlinkSync(file);
+          if (path.isAbsolute(target) || !inside(path.resolve(dir, target))) {
+            throw buildError(`${file} links outside the bundled axui runtime`);
+          }
+          const resolved = fs.realpathSync(file);
+          if (!inside(resolved)) throw buildError(`${file} resolves outside the bundled axui runtime`);
+        } else if (!entry.isFile()) {
+          throw buildError(`${file} is not a regular bundled axui asset`);
+        }
+      }
+    };
+    validate(packageRoot);
+  }
+  return { binaries, aliases };
+}
+
+export function copyCodexTools(source: string, destination: string): void {
+  const { binaries, aliases } = codexTools(source);
+  fs.mkdirSync(destination, { recursive: true });
+  for (const binary of binaries) {
+    const file = path.join(source, binary);
+    const output = path.join(destination, binary);
+    fs.copyFileSync(file, output);
+    fs.chmodSync(output, fs.statSync(file).mode);
+  }
+  if (!aliases.length) return;
+  fs.cpSync(path.join(source, axuiRuntime), path.join(destination, axuiRuntime), {
+    recursive: true,
+    verbatimSymlinks: true,
+    force: false,
+    errorOnExist: true,
+  });
+  for (const alias of aliases) {
+    fs.symlinkSync(fs.readlinkSync(path.join(source, alias)), path.join(destination, alias));
+  }
+}
+
 export function checkCodexToolArtifacts(
   root: string,
   index: boolean,
@@ -202,10 +278,36 @@ export function checkCodexToolArtifacts(
   const problems: string[] = [];
   let files: string[];
   try {
-    // Same filter as build-codex.ts and session-start.py: dotfiles are not helpers.
-    files = fs.readdirSync(path.join(root, plugin, "tools"))
-      .filter((name) => !name.startsWith("."))
-      .map((name) => `tools/${name}`);
+    const sourceDir = `${plugin}/tools`;
+    const outputDir = "axiom-codex/tools";
+    const source = codexTools(path.join(root, sourceDir));
+    codexTools(path.join(root, outputDir));
+    files = source.binaries.map((name) => `tools/${name}`);
+    const aliases = new Set(["axui", "xcui"]);
+    const packages = [sourceDir, outputDir].map((directory) => {
+      const bundled = readTree(path.join(root, directory), (file) =>
+        aliases.has(file) || file.startsWith(`${axuiRuntime}/`));
+      if (index) {
+        const staged = execFileSync("git", ["ls-files", "--stage", "-z", "--",
+          `${directory}/${axuiRuntime}`, `${directory}/axui`, `${directory}/xcui`,
+        ], { cwd: root, encoding: "utf8" }).split("\0").filter(Boolean);
+        const expected = new Set([...bundled].map(([file, { mode, blob }]) =>
+          `${mode} ${blob} 0\t${directory}/${file}`));
+        for (const entry of staged) {
+          if (!expected.delete(entry)) {
+            problems.push(`${entry.slice(entry.indexOf("\t") + 1)} differs from the bundled runtime in the Git index`);
+          }
+        }
+        for (const entry of expected) {
+          problems.push(`${entry.slice(entry.indexOf("\t") + 1)} is missing or modified in the Git index`);
+        }
+      }
+      return bundled;
+    });
+    const diff = diffTrees(packages[0], packages[1]);
+    for (const file of [...diff.added, ...diff.removed, ...diff.changed]) {
+      problems.push(`${outputDir}/${file} differs from the canonical bundled runtime`);
+    }
   } catch (err) {
     return [
       `Cannot enumerate canonical helper binaries: ${(err as Error).message}`,

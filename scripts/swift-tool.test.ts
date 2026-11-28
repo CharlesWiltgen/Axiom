@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { describe, it } from "node:test";
+import * as swiftTool from "./swift-tool.ts";
 import {
   checkCodexToolArtifacts,
   checkSwiftToolBuild,
@@ -235,6 +236,108 @@ describe("checkCodexToolArtifacts", () => {
             problems.length > 0,
             `${mutation} must fail distribution validation`,
           );}
+      } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+      }
+    });
+  }
+});
+
+describe("bundled axui runtime", () => {
+  const canonical = ".claude-plugin/plugins/axiom/tools";
+  const generated = "axiom-codex/tools";
+  const asset = ".axui/Stub.framework/Versions/A/Stub";
+  const frameworkLink = ".axui/Stub.framework/Versions/Current";
+
+  for (const mutation of ["none", "missing asset", "extra asset", "changed asset", "staged asset", "staged extra", "staged alias", "staged missing", "staged both nonexec", "staged-only xcui alias"]) {
+    it(`preserves and verifies the installed layout with ${mutation}`, () => {
+      const root = fixture();
+      const source = (file: string) => path.join(root, canonical, file);
+      const shipped = (file: string) => path.join(root, generated, file);
+      const git = (...args: string[]) => execFileSync("git", args, { cwd: root });
+      try {
+        fs.mkdirSync(path.dirname(source(asset)), { recursive: true });
+        fs.writeFileSync(source(asset), "signed framework bytes");
+        fs.symlinkSync("A", source(frameworkLink));
+        fs.symlinkSync("Versions/Current/Stub", source(".axui/Stub.framework/Stub"));
+        fs.writeFileSync(source(".axui/axui"), "#!/bin/sh\ncat \"$(dirname \"$0\")/.axui/Stub.framework/Stub\"\n", { mode: 0o755 });
+        fs.symlinkSync(".axui/axui", source("axui"));
+        fs.copyFileSync(source(".axui/axui"), source(".axui/xcui"));
+        fs.symlinkSync(".axui/xcui", source("xcui"));
+        assert.equal(typeof swiftTool.copyCodexTools, "function");
+        swiftTool.copyCodexTools(source(""), shipped(""));
+        assert.deepEqual([
+          fs.readlinkSync(shipped("axui")),
+          fs.readlinkSync(shipped("xcui")),
+          fs.readlinkSync(shipped(frameworkLink)),
+          fs.readlinkSync(shipped(".axui/Stub.framework/Stub")),
+          execFileSync(shipped("axui"), { cwd: os.tmpdir(), encoding: "utf8" }),
+        ], [".axui/axui", ".axui/xcui", "A", "Versions/Current/Stub", "signed framework bytes"]);
+        fs.mkdirSync(path.join(root, "axiom-codex/licenses"));
+        fs.copyFileSync(path.join(root, canonical, "../licenses/xcproject.txt"), path.join(root, "axiom-codex/licenses/xcproject.txt"));
+        git("init", "-q");
+        git("add", ".");
+        if (mutation === "missing asset") fs.unlinkSync(shipped(asset));
+        if (mutation === "extra asset") fs.writeFileSync(shipped(".axui/extra"), "stray");
+        if (mutation === "changed asset") fs.writeFileSync(shipped(asset), "different bytes");
+        if (mutation === "staged asset") {
+          fs.writeFileSync(shipped(asset), "different bytes");
+          git("add", `${generated}/${asset}`);
+          fs.copyFileSync(source(asset), shipped(asset));
+        }
+        if (mutation === "staged extra") {
+          fs.writeFileSync(shipped(".axui/extra"), "stray");
+          git("add", `${generated}/.axui/extra`);
+          fs.unlinkSync(shipped(".axui/extra"));
+        }
+        if (mutation === "staged alias") {
+          fs.unlinkSync(shipped("axui"));
+          fs.copyFileSync(source(".axui/axui"), shipped("axui"));
+          git("add", `${generated}/axui`);
+          fs.unlinkSync(shipped("axui"));
+          fs.symlinkSync(".axui/axui", shipped("axui"));
+        }
+        if (mutation === "staged missing") git("rm", "--cached", `${generated}/${asset}`);
+        if (mutation === "staged both nonexec") git("update-index", "--chmod=-x", `${canonical}/.axui/axui`, `${generated}/.axui/axui`);
+        if (mutation === "staged-only xcui alias") {
+          fs.unlinkSync(source("xcui"));
+          fs.unlinkSync(shipped("xcui"));
+        }
+        const problems = checkCodexToolArtifacts(root, true);
+        if (mutation === "none") {
+          assert.deepEqual(problems, []);
+          const relocated = path.join(root, "fresh checkout");
+          fs.mkdirSync(relocated);
+          git("checkout-index", "--all", `--prefix=${relocated}/`);
+          assert.equal(execFileSync(path.join(relocated, generated, "axui"), { encoding: "utf8" }), "signed framework bytes");
+        } else {
+          assert.ok(problems.some((problem) => /\.axui|tools\/(axui|xcui)/.test(problem)), problems.join("\n"));
+        }
+      } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+      }
+    });
+  }
+
+  for (const [location, target] of [
+    ["axui", "xcproject"],
+    ["other-helper", "xcproject"],
+    [".axui/escape", "../xcproject"],
+    [".axui/absolute", "/usr/bin/true"],
+    [".axui/dangling", "missing"],
+  ]) {
+    it(`refuses the unapproved link ${location} -> ${target}`, () => {
+      const root = fixture();
+      const source = path.join(root, canonical);
+      const shipped = path.join(root, generated);
+      try {
+        fs.mkdirSync(path.join(source, ".axui"));
+        fs.copyFileSync(path.join(source, "xcproject"), path.join(source, ".axui/axui"));
+        if (location !== "axui") fs.symlinkSync(".axui/axui", path.join(source, "axui"));
+        fs.symlinkSync(target, path.join(source, location));
+        assert.equal(typeof swiftTool.copyCodexTools, "function");
+        assert.throws(() => swiftTool.copyCodexTools(source, shipped), new RegExp(location));
+        assert.equal(fs.existsSync(path.join(shipped, ".axui")), false);
       } finally {
         fs.rmSync(root, { recursive: true, force: true });
       }
