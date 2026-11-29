@@ -102,6 +102,25 @@ test("diffTrees reports added, removed and changed files, including a mode chang
   }
 });
 
+test("readTree refuses a special file instead of reading from it", () => {
+  const root = tempDir("tree");
+  try {
+    const fifo = spawnSync("/usr/bin/mkfifo", [path.join(root, "pipe")], { encoding: "utf8" });
+    assert.equal(fifo.status, 0, fifo.stderr);
+    const moduleURL = new URL("./codex-output.js", import.meta.url).href;
+    const read = spawnSync(process.execPath, ["--input-type=module", "-e", `
+      import { readTree } from ${JSON.stringify(moduleURL)};
+      readTree(process.argv[1]);
+    `, root], { encoding: "utf8", timeout: 3_000 });
+    assert.equal(read.error, undefined);
+    assert.equal(read.status, 1);
+    assert.match(read.stderr, /Unsupported artifact type: pipe/);
+    assert.equal(readTree(root, () => false).size, 0);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("checkCodexOutput finds the committed axiom-codex tree identical to a fresh render", () => {
   const { files, differences } = checkCodexOutput(root);
   assert.deepEqual(differences, []);

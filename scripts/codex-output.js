@@ -89,6 +89,7 @@ export function readTree(dir, keep = () => true) {
         const target = fs.readlinkSync(absolute);
         files.set(relative, { sha256: `symlink:${target}`, blob: gitBlobHash(target), mode: '120000' });
       } else {
+        if (!stat.isFile()) throw new Error(`Unsupported artifact type: ${relative}`);
         const bytes = fs.readFileSync(absolute);
         files.set(relative, {
           sha256: createHash('sha256').update(bytes).digest('hex'),
