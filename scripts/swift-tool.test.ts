@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { describe, it } from "node:test";
 import * as swiftTool from "./swift-tool.ts";
 import {
@@ -155,6 +155,7 @@ describe("checkCodexToolArtifacts", () => {
       "staged-license",
       "staged-binary",
       "both-staged-nonexec",
+      "generated-symlink",
     ] as const
   ) {
     it(`checks ${mutation} Codex artifact parity`, () => {
@@ -229,7 +230,11 @@ describe("checkCodexToolArtifacts", () => {
             path.join(root, binary),
           );
         }
-        const problems = checkCodexToolArtifacts(root, true);
+        if (mutation === "generated-symlink") {
+          fs.unlinkSync(path.join(root, binary));
+          fs.symlinkSync(path.join(root, ".claude-plugin/plugins/axiom/tools/xcproject"), path.join(root, binary));
+        }
+        const problems = checkCodexToolArtifacts(root, mutation !== "generated-symlink");
         if (mutation === "clean" || mutation === "finder-dotfile") {
           assert.deepEqual(problems, []);
         } else {assert.ok(
@@ -248,6 +253,7 @@ describe("bundled axui runtime", () => {
   const generated = "axiom-codex/tools";
   const asset = ".axui/Stub.framework/Versions/A/Stub";
   const frameworkLink = ".axui/Stub.framework/Versions/Current";
+  const archive = ".axui.zip";
 
   for (const mutation of ["none", "missing asset", "extra asset", "changed asset", "staged asset", "staged extra", "staged alias", "staged missing", "staged both nonexec", "staged-only xcui alias"]) {
     it(`preserves and verifies the installed layout with ${mutation}`, () => {
@@ -260,45 +266,46 @@ describe("bundled axui runtime", () => {
         fs.writeFileSync(source(asset), "signed framework bytes");
         fs.symlinkSync("A", source(frameworkLink));
         fs.symlinkSync("Versions/Current/Stub", source(".axui/Stub.framework/Stub"));
-        fs.writeFileSync(source(".axui/axui"), "#!/bin/sh\ncat \"$(dirname \"$0\")/.axui/Stub.framework/Stub\"\n", { mode: 0o755 });
+        fs.writeFileSync(source(".axui/axui"), "#!/bin/sh\ncd \"$(dirname \"$0\")\" || exit 1\nreadlink Stub.framework/Versions/Current\nreadlink Stub.framework/Stub\ncat Stub.framework/Stub\nprintf '\\n%s\\n' \"$1\"\ncat\nexit 23\n", { mode: 0o755 });
         fs.symlinkSync(".axui/axui", source("axui"));
         fs.copyFileSync(source(".axui/axui"), source(".axui/xcui"));
         fs.symlinkSync(".axui/xcui", source("xcui"));
         assert.equal(typeof swiftTool.copyCodexTools, "function");
         swiftTool.copyCodexTools(source(""), shipped(""));
-        assert.deepEqual([
-          fs.readlinkSync(shipped("axui")),
-          fs.readlinkSync(shipped("xcui")),
-          fs.readlinkSync(shipped(frameworkLink)),
-          fs.readlinkSync(shipped(".axui/Stub.framework/Stub")),
-          execFileSync(shipped("axui"), { cwd: os.tmpdir(), encoding: "utf8" }),
-        ], [".axui/axui", ".axui/xcui", "A", "Versions/Current/Stub", "signed framework bytes"]);
+        assert.ok(fs.lstatSync(shipped("axui")).isFile(), "Codex drops symlinks during marketplace installation");
+        assert.ok(fs.lstatSync(shipped("xcui")).isFile());
+        assert.ok(fs.lstatSync(shipped(archive)).isFile());
+        assert.equal(fs.existsSync(shipped(".axui")), false);
         fs.mkdirSync(path.join(root, "axiom-codex/licenses"));
         fs.copyFileSync(path.join(root, canonical, "../licenses/xcproject.txt"), path.join(root, "axiom-codex/licenses/xcproject.txt"));
         git("init", "-q");
         git("add", ".");
-        if (mutation === "missing asset") fs.unlinkSync(shipped(asset));
-        if (mutation === "extra asset") fs.writeFileSync(shipped(".axui/extra"), "stray");
-        if (mutation === "changed asset") fs.writeFileSync(shipped(asset), "different bytes");
+        if (mutation === "missing asset") fs.unlinkSync(shipped(archive));
+        if (mutation === "extra asset") {
+          fs.mkdirSync(shipped(".axui"));
+          fs.writeFileSync(shipped(".axui/extra"), "stray");
+        }
+        if (mutation === "changed asset") fs.appendFileSync(shipped(archive), "different bytes");
         if (mutation === "staged asset") {
-          fs.writeFileSync(shipped(asset), "different bytes");
-          git("add", `${generated}/${asset}`);
-          fs.copyFileSync(source(asset), shipped(asset));
+          const original = fs.readFileSync(shipped(archive));
+          fs.appendFileSync(shipped(archive), "different bytes");
+          git("add", `${generated}/${archive}`);
+          fs.writeFileSync(shipped(archive), original);
         }
         if (mutation === "staged extra") {
+          fs.mkdirSync(shipped(".axui"));
           fs.writeFileSync(shipped(".axui/extra"), "stray");
           git("add", `${generated}/.axui/extra`);
           fs.unlinkSync(shipped(".axui/extra"));
         }
         if (mutation === "staged alias") {
-          fs.unlinkSync(shipped("axui"));
+          const original = fs.readFileSync(shipped("axui"));
           fs.copyFileSync(source(".axui/axui"), shipped("axui"));
           git("add", `${generated}/axui`);
-          fs.unlinkSync(shipped("axui"));
-          fs.symlinkSync(".axui/axui", shipped("axui"));
+          fs.writeFileSync(shipped("axui"), original);
         }
-        if (mutation === "staged missing") git("rm", "--cached", `${generated}/${asset}`);
-        if (mutation === "staged both nonexec") git("update-index", "--chmod=-x", `${canonical}/.axui/axui`, `${generated}/.axui/axui`);
+        if (mutation === "staged missing") git("rm", "--cached", `${generated}/${archive}`);
+        if (mutation === "staged both nonexec") git("update-index", "--chmod=-x", `${canonical}/.axui/axui`, `${generated}/axui`);
         if (mutation === "staged-only xcui alias") {
           fs.unlinkSync(source("xcui"));
           fs.unlinkSync(shipped("xcui"));
@@ -308,8 +315,46 @@ describe("bundled axui runtime", () => {
           assert.deepEqual(problems, []);
           const relocated = path.join(root, "fresh checkout");
           fs.mkdirSync(relocated);
-          git("checkout-index", "--all", `--prefix=${relocated}/`);
-          assert.equal(execFileSync(path.join(relocated, generated, "axui"), { encoding: "utf8" }), "signed framework bytes");
+          execFileSync("/bin/sh", ["-c", 'umask 077; exec git checkout-index --all --prefix="$1/"', "sh", relocated], { cwd: root });
+          const rebuilt = path.join(root, "rebuilt");
+          swiftTool.copyCodexTools(path.join(relocated, canonical), rebuilt);
+          assert.deepEqual(fs.readFileSync(path.join(rebuilt, archive)), fs.readFileSync(shipped(archive)));
+          const launcher = path.join(relocated, generated, "axui");
+          const env = { ...process.env, TMPDIR: root, UNZIP: "-j", UNZIPOPT: "-a" };
+          const invoke = () => spawnSync(launcher, ["argument with spaces"], {
+            cwd: os.tmpdir(), input: "stdio\n", encoding: "utf8", env,
+          });
+          const expected = [23, "A\nVersions/Current/Stub\nsigned framework bytes\nargument with spaces\nstdio\n"];
+          const run = invoke();
+          assert.deepEqual([run.status, run.stdout, run.stderr], [...expected, ""]);
+          const cache = path.join(root, `axiom-axui-${process.getuid!()}`);
+          const cached = fs.readdirSync(cache).find((name) => /^[a-f\d]{64}$/.test(name));
+          assert.ok(cached);
+          fs.unlinkSync(path.join(fs.realpathSync(path.join(cache, cached)), "axui"));
+          const recovered = invoke();
+          assert.deepEqual([recovered.status, recovered.stdout, recovered.stderr], [...expected, ""]);
+          const unsafeTemp = path.join(root, "nonsticky shared temp");
+          fs.mkdirSync(unsafeTemp);
+          fs.chmodSync(unsafeTemp, 0o777);
+          const nestedTemp = path.join(unsafeTemp, "private child");
+          fs.mkdirSync(nestedTemp, { mode: 0o700 });
+          const unsafeTemps = [unsafeTemp, nestedTemp];
+          if (process.platform === "darwin") {
+            const aclTemp = path.join(root, "shared by ACL");
+            fs.mkdirSync(aclTemp, { mode: 0o700 });
+            execFileSync("/bin/chmod", ["+a", "nobody allow add_file,delete_child,search", aclTemp]);
+            unsafeTemps.push(aclTemp);
+          }
+          for (const temp of unsafeTemps) {
+            const unsafe = spawnSync(launcher, { encoding: "utf8", env: { ...env, TMPDIR: temp } });
+            assert.deepEqual([unsafe.status, unsafe.stdout], [1, ""]);
+            assert.match(unsafe.stderr, /temporary directory/);
+          }
+          fs.appendFileSync(path.join(relocated, generated, archive), "damaged archive");
+          const damaged = invoke();
+          assert.equal(damaged.stdout, "");
+          assert.match(damaged.stderr, /runtime archive.*checksum/);
+          assert.notEqual(damaged.status, 0);
         } else {
           assert.ok(problems.some((problem) => /\.axui|tools\/(axui|xcui)/.test(problem)), problems.join("\n"));
         }

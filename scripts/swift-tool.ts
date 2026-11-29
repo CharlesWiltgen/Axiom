@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -197,6 +198,8 @@ export function checkSwiftToolBuild(
 }
 
 const axuiRuntime = ".axui";
+const axuiArchive = `${axuiRuntime}.zip`;
+const launcherTemplate = new URL("./axui-codex-launcher.sh", import.meta.url);
 
 function codexTools(directory: string): { binaries: string[]; aliases: string[] } {
   const binaries: string[] = [];
@@ -230,7 +233,9 @@ function codexTools(directory: string): { binaries: string[]; aliases: string[] 
     const packageRoot = fs.realpathSync(path.join(directory, axuiRuntime));
     const inside = (file: string) => file === packageRoot || file.startsWith(packageRoot + path.sep);
     const validate = (dir: string) => {
-      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const contents = fs.readdirSync(dir, { withFileTypes: true });
+      if (!contents.length) throw buildError(`${dir} is an empty runtime directory that Git cannot ship`);
+      for (const entry of contents) {
         const file = path.join(dir, entry.name);
         if (entry.isDirectory()) validate(file);
         else if (entry.isSymbolicLink()) {
@@ -259,15 +264,41 @@ export function copyCodexTools(source: string, destination: string): void {
     fs.copyFileSync(file, output);
     fs.chmodSync(output, fs.statSync(file).mode);
   }
-  if (!aliases.length) return;
-  fs.cpSync(path.join(source, axuiRuntime), path.join(destination, axuiRuntime), {
-    recursive: true,
-    verbatimSymlinks: true,
-    force: false,
-    errorOnExist: true,
-  });
-  for (const alias of aliases) {
-    fs.symlinkSync(fs.readlinkSync(path.join(source, alias)), path.join(destination, alias));
+  writeCodexRuntime(source, destination, aliases);
+}
+
+function writeCodexRuntime(source: string, destination: string, entries: string[]): void {
+  if (!entries.length) return;
+  const staging = fs.mkdtempSync(path.join(os.tmpdir(), "axiom-axui-archive-"));
+  try {
+    const runtime = path.join(staging, axuiRuntime);
+    fs.cpSync(path.join(source, axuiRuntime), runtime, { recursive: true, verbatimSymlinks: true });
+    const files = [...readTree(runtime).keys()].sort();
+    const epoch = new Date("2000-01-01T00:00:00Z");
+    for (const relative of files) {
+      if (/[\r\n]/.test(relative)) throw buildError(`Unsupported axui runtime path ${relative}`);
+      const file = path.join(runtime, relative);
+      const info = fs.lstatSync(file);
+      if (info.isSymbolicLink()) fs.lutimesSync(file, epoch, epoch);
+      else {
+        fs.chmodSync(file, info.mode & 0o100 ? 0o755 : 0o644);
+        fs.utimesSync(file, epoch, epoch);
+      }
+    }
+    const archive = path.resolve(destination, axuiArchive);
+    execFileSync("/usr/bin/zip", ["-q", "-X", "-0", "-y", archive, "-@"], {
+      cwd: staging,
+      env: { TZ: "UTC", LC_ALL: "C" },
+      input: files.map((file) => `${axuiRuntime}/${file}\n`).join(""),
+    });
+    const digest = sha256(fs.readFileSync(archive));
+    const template = fs.readFileSync(launcherTemplate, "utf8");
+    for (const entry of entries) {
+      const launcher = template.replace("@ARCHIVE_SHA256@", digest).replace("@ENTRY@", entry);
+      fs.writeFileSync(path.join(destination, entry), launcher, { mode: 0o755, flag: "wx" });
+    }
+  } finally {
+    fs.rmSync(staging, { recursive: true, force: true });
   }
 }
 
@@ -281,15 +312,13 @@ export function checkCodexToolArtifacts(
     const sourceDir = `${plugin}/tools`;
     const outputDir = "axiom-codex/tools";
     const source = codexTools(path.join(root, sourceDir));
-    codexTools(path.join(root, outputDir));
     files = source.binaries.map((name) => `tools/${name}`);
     const aliases = new Set(["axui", "xcui"]);
-    const packages = [sourceDir, outputDir].map((directory) => {
-      const bundled = readTree(path.join(root, directory), (file) =>
-        aliases.has(file) || file.startsWith(`${axuiRuntime}/`));
+    const shipped = (file: string) => aliases.has(file) || file === axuiArchive || file.startsWith(`${axuiRuntime}/`);
+    const indexed = (directory: string, bundled: ReturnType<typeof readTree>) => {
       if (index) {
         const staged = execFileSync("git", ["ls-files", "--stage", "-z", "--",
-          `${directory}/${axuiRuntime}`, `${directory}/axui`, `${directory}/xcui`,
+          `${directory}/${axuiRuntime}`, `${directory}/${axuiArchive}`, `${directory}/axui`, `${directory}/xcui`,
         ], { cwd: root, encoding: "utf8" }).split("\0").filter(Boolean);
         const expected = new Set([...bundled].map(([file, { mode, blob }]) =>
           `${mode} ${blob} 0\t${directory}/${file}`));
@@ -302,11 +331,23 @@ export function checkCodexToolArtifacts(
           problems.push(`${entry.slice(entry.indexOf("\t") + 1)} is missing or modified in the Git index`);
         }
       }
-      return bundled;
-    });
-    const diff = diffTrees(packages[0], packages[1]);
-    for (const file of [...diff.added, ...diff.removed, ...diff.changed]) {
-      problems.push(`${outputDir}/${file} differs from the canonical bundled runtime`);
+    };
+    const canonical = readTree(path.join(root, sourceDir), shipped);
+    indexed(sourceDir, canonical);
+    const rendered = fs.mkdtempSync(path.join(os.tmpdir(), "axiom-axui-render-"));
+    try {
+      writeCodexRuntime(path.join(root, sourceDir), rendered, source.aliases);
+      const expected = readTree(rendered, shipped);
+      const legacy = canonical.get("xcui");
+      if (legacy && !source.aliases.includes("xcui")) expected.set("xcui", legacy);
+      const actual = readTree(path.join(root, outputDir), shipped);
+      indexed(outputDir, actual);
+      const diff = diffTrees(expected, actual);
+      for (const file of [...diff.added, ...diff.removed, ...diff.changed]) {
+        problems.push(`${outputDir}/${file} differs from the canonical bundled runtime`);
+      }
+    } finally {
+      fs.rmSync(rendered, { recursive: true, force: true });
     }
   } catch (err) {
     return [
@@ -318,10 +359,15 @@ export function checkCodexToolArtifacts(
     const canonical = `${plugin}/${file}`;
     const generated = `axiom-codex/${file}`;
     try {
+      const outputStat = fs.lstatSync(path.join(root, generated));
+      if (file.startsWith("tools/") && !outputStat.isFile()) {
+        problems.push(`${generated} is not a regular bundled helper`);
+        continue;
+      }
       const source = fs.readFileSync(path.join(root, canonical));
       const output = fs.readFileSync(path.join(root, generated));
       const sourceMode = fs.statSync(path.join(root, canonical)).mode & 0o777;
-      const outputMode = fs.statSync(path.join(root, generated)).mode & 0o777;
+      const outputMode = outputStat.mode & 0o777;
       if (
         !source.equals(output) ||
         (file.startsWith("tools/") &&
