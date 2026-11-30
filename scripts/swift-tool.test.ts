@@ -255,6 +255,33 @@ describe("bundled axui runtime", () => {
   const frameworkLink = ".axui/Stub.framework/Versions/Current";
   const archive = ".axui.zip";
 
+  for (const link of ["absolute", "relative"]) {
+    it(`runs axui through a PATH symlink (${link} target) and checks the adjacent archive`, () => {
+      const root = fixture();
+      try {
+        const installed = path.join(root, canonical);
+        const stage = path.join(root, "signed stage");
+        const bin = path.join(root, "user bin");
+        fs.mkdirSync(stage);
+        fs.mkdirSync(bin);
+        fs.writeFileSync(path.join(stage, "axui"), '#!/bin/sh\nprintf "%s\\n" "$1"\n', { mode: 0o755 });
+        swiftTool.packageAxuiRuntime(stage, installed);
+        const launcher = path.join(installed, "axui");
+        fs.symlinkSync(link === "relative" ? path.relative(bin, launcher) : launcher, path.join(bin, "axui"));
+        const invoke = () => spawnSync("axui", ["argument with spaces"], {
+          cwd: root, encoding: "utf8", env: { ...process.env, PATH: `${bin}:/usr/bin:/bin`, TMPDIR: root },
+        });
+        const intact = invoke();
+        assert.deepEqual([intact.status, intact.stdout, intact.stderr], [0, "argument with spaces\n", ""]);
+        fs.appendFileSync(path.join(installed, `${archive}.0000`), "damaged part");
+        const damaged = invoke();
+        assert.deepEqual([damaged.status, damaged.stdout, damaged.stderr], [1, "", "axui: runtime archive is missing or has the wrong checksum\n"]);
+      } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+      }
+    });
+  }
+
   it("installs the same checksum-pinned size-bounded runtime in both marketplaces", () => {
     const root = fixture();
     const source = path.join(root, canonical);

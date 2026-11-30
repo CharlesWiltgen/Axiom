@@ -48,7 +48,11 @@ check_directory() {
 
 digest='@ARCHIVE_SHA256@'
 entry='@ENTRY@'
-tools=$(CDPATH='' cd -P -- "$(/usr/bin/dirname -- "$0")" && pwd -P)
+launcher=$0
+if [ -L "$launcher" ]; then
+  launcher=$(/usr/bin/readlink -f -- "$launcher") || fail 'cannot resolve launcher symlink'
+fi
+tools=$(CDPATH='' cd -P -- "$(/usr/bin/dirname -- "$launcher")" && pwd -P)
 if ! archive_bytes | checksum; then
   fail 'runtime archive is missing or has the wrong checksum'
 fi
