@@ -7,8 +7,17 @@ fail() {
 }
 
 checksum() {
-  result=$(/usr/bin/env -i /usr/bin/shasum -a 256 < "$1") || return 1
+  result=$(/usr/bin/env -i /usr/bin/shasum -a 256) || return 1
   [ "${result%% *}" = "$digest" ]
+}
+
+archive_bytes() {
+  # shellcheck disable=SC2043 # The template expands to the ordered archive part names.
+  for part in @ARCHIVE_PARTS@; do
+    part_path="$tools/$part"
+    [ -f "$part_path" ] && [ ! -L "$part_path" ] && [ -s "$part_path" ] || return 1
+    /bin/cat -- "$part_path" || return 1
+  done
 }
 
 read_runtime() {
@@ -40,8 +49,7 @@ check_directory() {
 digest='@ARCHIVE_SHA256@'
 entry='@ENTRY@'
 tools=$(CDPATH='' cd -P -- "$(/usr/bin/dirname -- "$0")" && pwd -P)
-archive="$tools/.axui.zip"
-if ! { [ -f "$archive" ] && [ ! -L "$archive" ] && checksum "$archive"; }; then
+if ! archive_bytes | checksum; then
   fail 'runtime archive is missing or has the wrong checksum'
 fi
 
@@ -84,7 +92,7 @@ if [ -z "$runtime" ] || ! has_executable "$cache/$runtime"; then
   trap 'exit 129' HUP
   trap 'exit 130' INT
   trap 'exit 143' TERM
-  if ! { /bin/cp -- "$archive" "$unpack/runtime.zip" && checksum "$unpack/runtime.zip"; }; then
+  if ! { archive_bytes > "$unpack/runtime.zip" && checksum < "$unpack/runtime.zip"; }; then
     fail 'runtime archive changed during preparation'
   fi
   (unset UNZIP UNZIPOPT; umask 022; /usr/bin/unzip -q "$unpack/runtime.zip" -d "$unpack") ||

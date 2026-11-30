@@ -255,6 +255,66 @@ describe("bundled axui runtime", () => {
   const frameworkLink = ".axui/Stub.framework/Versions/Current";
   const archive = ".axui.zip";
 
+  it("installs the same checksum-pinned size-bounded runtime in both marketplaces", () => {
+    const root = fixture();
+    const source = path.join(root, canonical);
+    const shipped = path.join(root, generated);
+    const stage = path.join(root, "signed stage");
+    const limit = 5 * 1024 * 1024;
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: root });
+    try {
+      fs.mkdirSync(path.join(stage, "Versions/A"), { recursive: true });
+      fs.symlinkSync("A", path.join(stage, "Versions/Current"));
+      fs.writeFileSync(path.join(stage, "Versions/A/image"), Buffer.alloc(limit, 42));
+      fs.writeFileSync(path.join(stage, "axui"), '#!/bin/sh\ncd "$(dirname "$0")" || exit 1\nreadlink Versions/Current\nwc -c < Versions/Current/image\n', { mode: 0o755 });
+      fs.writeFileSync(path.join(source, "xcui"), "legacy xcui", { mode: 0o755 });
+      const stageLink = path.join(root, "stage alias");
+      fs.symlinkSync(stage, stageLink);
+      assert.throws(() => swiftTool.packageAxuiRuntime(stageLink, source), /real stage directory/);
+      swiftTool.packageAxuiRuntime(stage, source);
+      const parts = fs.readdirSync(source).filter((name) => name.startsWith(`${archive}.`)).sort();
+      assert.deepEqual(parts, [`${archive}.0000`, `${archive}.0001`]);
+      assert.ok(parts.every((name) => fs.statSync(path.join(source, name)).size <= limit));
+      assert.equal(fs.existsSync(path.join(source, ".axui")), false);
+      assert.equal(fs.existsSync(path.join(source, archive)), false);
+      swiftTool.copyCodexTools(source, shipped);
+      for (const name of ["axui", "xcui", ...parts]) {
+        assert.deepEqual(fs.readFileSync(path.join(shipped, name)), fs.readFileSync(path.join(source, name)));
+      }
+      fs.mkdirSync(path.join(root, "axiom-codex/licenses"));
+      fs.copyFileSync(path.join(source, "../licenses/xcproject.txt"), path.join(root, "axiom-codex/licenses/xcproject.txt"));
+      git("init", "-q");
+      git("add", ".");
+      assert.deepEqual(checkCodexToolArtifacts(root, true), []);
+      const checkout = path.join(root, "fresh checkout");
+      fs.mkdirSync(checkout);
+      git("checkout-index", "--all", `--prefix=${checkout}/`);
+      const invoke = (dir: string, temp = root) => spawnSync(path.join(dir, "axui"), {
+        encoding: "utf8", env: { ...process.env, TMPDIR: temp },
+      });
+      for (const dir of [canonical, generated]) {
+        const run = invoke(path.join(checkout, dir), fs.mkdtempSync(path.join(root, "fresh cache-")));
+        assert.deepEqual([run.status, run.stdout.trim().split(/\s+/), run.stderr], [0, ["A", String(limit)], ""]);
+      }
+      const tail = path.join(source, parts[1]);
+      const tailBytes = fs.readFileSync(tail);
+      fs.appendFileSync(tail, "damaged part");
+      git("add", path.relative(root, tail));
+      let run = invoke(source);
+      assert.deepEqual([run.status, run.stdout], [1, ""]);
+      assert.match(run.stderr, /runtime archive.*checksum/);
+      fs.writeFileSync(tail, tailBytes);
+      assert.match(checkCodexToolArtifacts(root, true).join("\n"), /\.axui\.zip\.0001.*Git index/);
+      fs.renameSync(tail, path.join(source, `${archive}.0002`));
+      assert.match(checkCodexToolArtifacts(root, false).join("\n"), /\.axui\.zip.*order/);
+      run = invoke(source);
+      assert.deepEqual([run.status, run.stdout], [1, ""]);
+      assert.match(run.stderr, /runtime archive.*checksum/);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   for (const mutation of ["none", "missing asset", "extra asset", "changed asset", "staged asset", "staged extra", "staged alias", "staged missing", "staged both nonexec", "staged-only xcui alias"]) {
     it(`preserves and verifies the installed layout with ${mutation}`, () => {
       const root = fixture();

@@ -199,17 +199,83 @@ export function checkSwiftToolBuild(
 
 const axuiRuntime = ".axui";
 const axuiArchive = `${axuiRuntime}.zip`;
+const axuiPartLimit = 5 * 1024 * 1024;
 const launcherTemplate = new URL("./axui-codex-launcher.sh", import.meta.url);
 
-function codexTools(directory: string): { binaries: string[]; aliases: string[] } {
+function axuiPart(index: number): string {
+  return `${axuiArchive}.${String(index).padStart(4, "0")}`;
+}
+
+export function isAxuiArchiveMember(member: string): boolean {
+  return member.startsWith(`${axuiRuntime}/`) && !/[^a-zA-Z0-9._+/ -]/.test(member) &&
+    member.split("/").slice(1).every((component) => component && component !== "." && component !== "..");
+}
+
+function renderAxuiLauncher(digest: string, entry: string, parts: string[]): string {
+  return fs.readFileSync(launcherTemplate, "utf8")
+    .replace("@ARCHIVE_SHA256@", digest).replace("@ENTRY@", entry)
+    .replace("@ARCHIVE_PARTS@", parts.join(" "));
+}
+
+function validateAxuiRuntime(directory: string): void {
+  const packageRoot = fs.realpathSync(directory);
+  const inside = (file: string) => file === packageRoot || file.startsWith(packageRoot + path.sep);
+  const validate = (dir: string) => {
+    const contents = fs.readdirSync(dir, { withFileTypes: true });
+    if (!contents.length) throw buildError(`${dir} is an empty runtime directory that Git cannot ship`);
+    for (const entry of contents) {
+      const file = path.join(dir, entry.name);
+      if (entry.isDirectory()) validate(file);
+      else if (entry.isSymbolicLink()) {
+        const target = fs.readlinkSync(file);
+        if (path.isAbsolute(target) || !inside(path.resolve(dir, target))) {
+          throw buildError(`${file} links outside the bundled axui runtime`);
+        }
+        const resolved = fs.realpathSync(file);
+        if (!inside(resolved)) throw buildError(`${file} resolves outside the bundled axui runtime`);
+      } else if (!entry.isFile()) {
+        throw buildError(`${file} is not a regular bundled axui asset`);
+      }
+    }
+  };
+  validate(packageRoot);
+}
+
+function codexTools(directory: string): { binaries: string[]; aliases: string[]; parts: string[] } {
   const binaries: string[] = [];
   const aliases: string[] = [];
   const entries = fs.readdirSync(directory, { withFileTypes: true });
   const runtime = entries.find(({ name }) => name === axuiRuntime);
+  const parts = entries.map(({ name }) => name).filter((name) => name.startsWith(`${axuiArchive}.`)).sort();
+  let packedLauncher: string | undefined;
+  if (entries.some(({ name }) => name === axuiArchive) || (parts.length && runtime)) {
+    throw buildError(`${directory} must not mix raw and packed axui assets or ship one unbounded ${axuiArchive}`);
+  }
+  if (parts.length) {
+    const hash = createHash("sha256");
+    for (const [index, name] of parts.entries()) {
+      if (name !== axuiPart(index)) throw buildError(`${name} is out of order in ${directory}`);
+      const file = path.join(directory, name);
+      const stat = fs.lstatSync(file);
+      if (!stat.isFile() || stat.mode & 0o100 || !stat.size ||
+          stat.size > axuiPartLimit || (index < parts.length - 1 && stat.size !== axuiPartLimit)) {
+        throw buildError(`${file} is not a valid axui archive part`);
+      }
+      hash.update(fs.readFileSync(file));
+    }
+    packedLauncher = renderAxuiLauncher(hash.digest("hex"), "axui", parts);
+  }
   for (const entry of entries) {
     const { name } = entry;
     if (name.startsWith(".")) continue;
     const file = path.join(directory, name);
+    if (name === "axui" && packedLauncher !== undefined) {
+      if (!entry.isFile() || !(fs.statSync(file).mode & 0o100) || fs.readFileSync(file, "utf8") !== packedLauncher) {
+        throw buildError(`${file} does not match the packed axui runtime`);
+      }
+      aliases.push(name);
+      continue;
+    }
     if (name === "axui" || (name === "xcui" && entry.isSymbolicLink())) {
       const target = `${axuiRuntime}/${name}`;
       if (!runtime?.isDirectory() || !entry.isSymbolicLink() || fs.readlinkSync(file) !== target) {
@@ -226,57 +292,54 @@ function codexTools(directory: string): { binaries: string[]; aliases: string[] 
       throw buildError(`${file} is not a regular bundled helper or a supported axui alias`);
     }
   }
-  if (runtime) {
+  if (runtime || parts.length) {
     if (!aliases.includes("axui")) {
-      throw buildError(`${path.join(directory, axuiRuntime)} requires the axui executable alias`);
+      throw buildError(`${directory} requires the axui executable entry point`);
     }
-    const packageRoot = fs.realpathSync(path.join(directory, axuiRuntime));
-    const inside = (file: string) => file === packageRoot || file.startsWith(packageRoot + path.sep);
-    const validate = (dir: string) => {
-      const contents = fs.readdirSync(dir, { withFileTypes: true });
-      if (!contents.length) throw buildError(`${dir} is an empty runtime directory that Git cannot ship`);
-      for (const entry of contents) {
-        const file = path.join(dir, entry.name);
-        if (entry.isDirectory()) validate(file);
-        else if (entry.isSymbolicLink()) {
-          const target = fs.readlinkSync(file);
-          if (path.isAbsolute(target) || !inside(path.resolve(dir, target))) {
-            throw buildError(`${file} links outside the bundled axui runtime`);
-          }
-          const resolved = fs.realpathSync(file);
-          if (!inside(resolved)) throw buildError(`${file} resolves outside the bundled axui runtime`);
-        } else if (!entry.isFile()) {
-          throw buildError(`${file} is not a regular bundled axui asset`);
-        }
-      }
-    };
-    validate(packageRoot);
+    if (runtime) validateAxuiRuntime(path.join(directory, axuiRuntime));
   }
-  return { binaries, aliases };
+  return { binaries, aliases, parts };
 }
 
 export function copyCodexTools(source: string, destination: string): void {
-  const { binaries, aliases } = codexTools(source);
+  const { binaries, aliases, parts } = codexTools(source);
   fs.mkdirSync(destination, { recursive: true });
-  for (const binary of binaries) {
+  for (const binary of [...binaries, ...parts, ...(parts.length ? aliases : [])]) {
     const file = path.join(source, binary);
     const output = path.join(destination, binary);
     fs.copyFileSync(file, output);
     fs.chmodSync(output, fs.statSync(file).mode);
   }
-  writeCodexRuntime(source, destination, aliases);
+  if (!parts.length) writeAxuiRuntime(path.join(source, axuiRuntime), destination, aliases, false);
 }
 
-function writeCodexRuntime(source: string, destination: string, entries: string[]): void {
+export function packageAxuiRuntime(stage: string, destination: string): void {
+  if (!fs.lstatSync(stage, { throwIfNoEntry: false })?.isDirectory()) {
+    throw buildError(`${stage} must be a real stage directory`);
+  }
+  validateAxuiRuntime(stage);
+  const entry = fs.lstatSync(path.join(stage, "axui"), { throwIfNoEntry: false });
+  if (!entry?.isFile() || !(entry.mode & 0o100)) {
+    throw buildError(`${stage} must contain a regular executable axui`);
+  }
+  fs.mkdirSync(destination, { recursive: true });
+  if (fs.readdirSync(destination).some((name) => name === "axui" || name === axuiRuntime ||
+      name === axuiArchive || name.startsWith(`${axuiArchive}.`))) {
+    throw buildError(`${destination} already contains axui assets`);
+  }
+  writeAxuiRuntime(stage, destination, ["axui"], true);
+}
+
+function writeAxuiRuntime(source: string, destination: string, entries: string[], split: boolean): void {
   if (!entries.length) return;
   const staging = fs.mkdtempSync(path.join(os.tmpdir(), "axiom-axui-archive-"));
   try {
     const runtime = path.join(staging, axuiRuntime);
-    fs.cpSync(path.join(source, axuiRuntime), runtime, { recursive: true, verbatimSymlinks: true });
+    fs.cpSync(source, runtime, { recursive: true, verbatimSymlinks: true });
     const files = [...readTree(runtime).keys()].sort();
     const epoch = new Date("2000-01-01T00:00:00Z");
     for (const relative of files) {
-      if (/[\r\n]/.test(relative)) throw buildError(`Unsupported axui runtime path ${relative}`);
+      if (!isAxuiArchiveMember(`${axuiRuntime}/${relative}`)) throw buildError(`Unsupported axui runtime path ${relative}`);
       const file = path.join(runtime, relative);
       const info = fs.lstatSync(file);
       if (info.isSymbolicLink()) fs.lutimesSync(file, epoch, epoch);
@@ -285,16 +348,23 @@ function writeCodexRuntime(source: string, destination: string, entries: string[
         fs.utimesSync(file, epoch, epoch);
       }
     }
-    const archive = path.resolve(destination, axuiArchive);
+    const archive = path.join(staging, axuiArchive);
     execFileSync("/usr/bin/zip", ["-q", "-X", "-0", "-y", archive, "-@"], {
       cwd: staging,
       env: { TZ: "UTC", LC_ALL: "C" },
       input: files.map((file) => `${axuiRuntime}/${file}\n`).join(""),
     });
-    const digest = sha256(fs.readFileSync(archive));
-    const template = fs.readFileSync(launcherTemplate, "utf8");
+    const bytes = fs.readFileSync(archive);
+    const digest = sha256(bytes);
+    const parts: string[] = [];
+    const step = split ? axuiPartLimit : bytes.length;
+    for (let offset = 0; offset < bytes.length; offset += step) {
+      const name = split ? axuiPart(parts.length) : axuiArchive;
+      fs.writeFileSync(path.join(destination, name), bytes.subarray(offset, offset + step), { mode: 0o644, flag: "wx" });
+      parts.push(name);
+    }
     for (const entry of entries) {
-      const launcher = template.replace("@ARCHIVE_SHA256@", digest).replace("@ENTRY@", entry);
+      const launcher = renderAxuiLauncher(digest, entry, parts);
       fs.writeFileSync(path.join(destination, entry), launcher, { mode: 0o755, flag: "wx" });
     }
   } finally {
@@ -314,11 +384,13 @@ export function checkCodexToolArtifacts(
     const source = codexTools(path.join(root, sourceDir));
     files = source.binaries.map((name) => `tools/${name}`);
     const aliases = new Set(["axui", "xcui"]);
-    const shipped = (file: string) => aliases.has(file) || file === axuiArchive || file.startsWith(`${axuiRuntime}/`);
+    const shipped = (file: string) => aliases.has(file) || file === axuiArchive || file === axuiRuntime ||
+      file.startsWith(`${axuiArchive}.`) || file.startsWith(`${axuiRuntime}/`);
     const indexed = (directory: string, bundled: ReturnType<typeof readTree>) => {
       if (index) {
         const staged = execFileSync("git", ["ls-files", "--stage", "-z", "--",
-          `${directory}/${axuiRuntime}`, `${directory}/${axuiArchive}`, `${directory}/axui`, `${directory}/xcui`,
+          `${directory}/${axuiRuntime}`, `${directory}/${axuiArchive}`, `${directory}/${axuiArchive}.*`,
+          `${directory}/axui`, `${directory}/xcui`,
         ], { cwd: root, encoding: "utf8" }).split("\0").filter(Boolean);
         const expected = new Set([...bundled].map(([file, { mode, blob }]) =>
           `${mode} ${blob} 0\t${directory}/${file}`));
@@ -336,8 +408,8 @@ export function checkCodexToolArtifacts(
     indexed(sourceDir, canonical);
     const rendered = fs.mkdtempSync(path.join(os.tmpdir(), "axiom-axui-render-"));
     try {
-      writeCodexRuntime(path.join(root, sourceDir), rendered, source.aliases);
-      const expected = readTree(rendered, shipped);
+      if (!source.parts.length) writeAxuiRuntime(path.join(root, sourceDir, axuiRuntime), rendered, source.aliases, false);
+      const expected = source.parts.length ? canonical : readTree(rendered, shipped);
       const legacy = canonical.get("xcui");
       if (legacy && !source.aliases.includes("xcui")) expected.set("xcui", legacy);
       const actual = readTree(path.join(root, outputDir), shipped);
@@ -421,7 +493,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       JSON.parse(fs.readFileSync(process.argv[3], "utf8")),
       parseTool(process.argv[4]),
     );
+  } else if (process.argv[2] === "package-axui" && process.argv.length === 5) {
+    packageAxuiRuntime(process.argv[3], process.argv[4]);
   } else {throw buildError(
-      "Usage: swift-tool.ts snapshot [tool] | record <pre-build-snapshot.json> [tool]",
+      "Usage: swift-tool.ts snapshot [tool] | record <pre-build-snapshot.json> [tool] | package-axui <signed-stage> <destination-tools-dir>",
     );}
 }
