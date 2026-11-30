@@ -21,8 +21,11 @@
  */
 
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
+import { isAxuiArchiveMember } from "./swift-tool.ts";
 
 export type Severity = "error" | "warn";
 
@@ -215,6 +218,16 @@ export const ALLOW: AllowEntry[] = [
 ];
 
 const PLACEHOLDER_OK = /\b(?:you|me|someone|yourname|example|user|test)\b/;
+const AXUI_ARCHIVE = /^((?:\.claude-plugin\/plugins\/axiom|axiom-codex)\/tools\/\.axui\.zip)(?:\.\d{4})?$/;
+const IDB_CI_ROOT = "/Users/runner/work/idb/idb/";
+// Original members of idb v1.7.8 idb-libraries.macos-arm64.tar.gz.
+const IDB_GUEST_SHA256 = new Map([
+  ["SimulatorFrameworkBridge-iOS", "5b687a0869cdc3c8f3dd16be47766747eb9f1988c92f091063ebd6c3c6482ee6"],
+  ["SimulatorFrameworkBridge-tvOS", "1bd530ba56491239055e06fa2d97d8fff71380575ef02ed6ac62dad7f8dd90bf"],
+  ["SimulatorFrameworkBridge-watchOS", "3e1916d1514cd5898affbd276db485e572f3ca859a18dbdbf73eb97ce10a6982"],
+  ["libShimulator-iOS.dylib", "f67bb4b8377caf1930385137d48c2664ef1d021dc0b0d20f223b29ee7f96df67"],
+  ["libShimulator-macOS.dylib", "2aa9c347735675d65d66862fda60931f57063d5505a9e73f631031d59d9bda7b"],
+]);
 
 function isBinary(buf: Buffer): boolean {
   return buf.subarray(0, 8192).includes(0);
@@ -320,7 +333,7 @@ export function shippedFiles(root: string, tracked: Set<string> | null = tracked
  */
 function readShipped(root: string, rel: string, tracked: Set<string> | null): Buffer | null {
   const staged = stagedBlob(root, rel, tracked);
-  if (staged && staged.length > 0) return staged;
+  if (staged) return staged;
   try {
     return fs.readFileSync(path.join(root, rel));
   } catch (error) {
@@ -393,7 +406,7 @@ export function isObviousPlaceholderUuid(uuid: string): boolean {
   return /^(?:aaaa|0000|1111|2222|3333|4444|5555|6666|7777|8888|9999|abcd|f1e2|1a2b|a1b2|dead|beef|1234)/.test(hex);
 }
 
-export function scanText(rel: string, text: string, rules: LeakRule[] = RULES): LeakFinding[] {
+export function scanText(rel: string, text: string, rules: LeakRule[] = RULES, verifiedIdbGuest = false): LeakFinding[] {
   const lines = text.split("\n");
   const findings: LeakFinding[] = [];
   for (const rule of rules) {
@@ -401,6 +414,7 @@ export function scanText(rel: string, text: string, rules: LeakRule[] = RULES): 
       for (const m of line.matchAll(new RegExp(rule.pattern, rule.pattern.flags.includes("g") ? rule.pattern.flags : rule.pattern.flags + "g"))) {
         const match = m[0];
         if (rule.id === "absolute-home-path" && PLACEHOLDER_OK.test(match.split("/").pop() ?? "")) continue;
+        if (rule.id === "absolute-home-path" && verifiedIdbGuest && line.startsWith(IDB_CI_ROOT, m.index)) continue;
         if (rule.id === "uuid-looks-real" && isObviousPlaceholderUuid(match)) continue;
         // Test the CAPTURED id, not m[0]. m[0] carries the `issue_id": "` prefix or
         // the sentry URL, so an anchored id pattern tested against it can never
@@ -430,17 +444,112 @@ export function scanFile(
 ): LeakFinding[] {
   const buf = readShipped(root, rel, tracked);
   if (!buf) return [];
+  return scanBytes(rel, buf, rules);
+}
+
+function scanBytes(rel: string, buf: Buffer, rules: LeakRule[], verifiedIdbGuest = false): LeakFinding[] {
   if (isBinary(buf)) {
     // Pack the printable runs into one blob so a rule that spans a run boundary
     // still matches; line numbers are meaningless for a binary, so report 0.
-    return scanText(rel, printableRuns(buf).join("\n"), rules).map((f) => ({ ...f, line: 0 }));
+    return scanText(rel, printableRuns(buf).join("\n"), rules, verifiedIdbGuest).map((f) => ({ ...f, line: 0 }));
   }
-  return scanText(rel, buf.toString("utf8"), rules);
+  return scanText(rel, buf.toString("utf8"), rules, verifiedIdbGuest);
+}
+
+function storedZipMembers(archive: Buffer): Map<string, { start: number; length: number }> {
+  const members = new Map<string, { start: number; length: number }>();
+  const extents: Array<{ start: number; end: number }> = [];
+  const eocdSize = 22;
+  for (let end = archive.length - eocdSize; end >= Math.max(0, archive.length - eocdSize - 0xffff); end--) {
+    if (archive.readUInt32LE(end) !== 0x06054b50 || end + eocdSize + archive.readUInt16LE(end + 20) !== archive.length) continue;
+    const first = archive.readUInt32LE(end + 16);
+    if (archive.readUInt32LE(end + 4) !== 0 || first + archive.readUInt32LE(end + 12) !== end) break;
+    let record = first;
+    const count = archive.readUInt16LE(end + 10);
+    for (let i = 0; i < count; i++) {
+      const nameAt = record + 46;
+      if (nameAt > end || archive.readUInt32LE(record) !== 0x02014b50) return new Map();
+      const method = archive.readUInt16LE(record + 10);
+      const compressed = archive.readUInt32LE(record + 20);
+      const length = archive.readUInt32LE(record + 24);
+      const nameEnd = nameAt + archive.readUInt16LE(record + 28);
+      const next = nameEnd + archive.readUInt16LE(record + 30) + archive.readUInt16LE(record + 32);
+      const local = archive.readUInt32LE(record + 42);
+      if (next > end || local + 30 > first || archive.readUInt32LE(local) !== 0x04034b50 ||
+          archive.readUInt16LE(local + 8) !== method || archive.readUInt16LE(local + 6) & 9 ||
+          archive.readUInt32LE(local + 18) !== compressed || archive.readUInt32LE(local + 22) !== length) return new Map();
+      const localNameEnd = local + 30 + archive.readUInt16LE(local + 26);
+      const start = localNameEnd + archive.readUInt16LE(local + 28);
+      const name = archive.subarray(nameAt, nameEnd);
+      if (start + compressed > first || !archive.subarray(local + 30, localNameEnd).equals(name)) return new Map();
+      extents.push({ start: local, end: start + compressed });
+      if (method === 0 && compressed === length) members.set(name.toString("utf8"), { start, length });
+      record = next;
+    }
+    extents.sort((a, b) => a.start - b.start);
+    return record === end && extents.every((extent, i) => i === 0 || extent.start >= extents[i - 1].end)
+      ? members : new Map();
+  }
+  return members;
+}
+
+function scanAxuiArchive(root: string, rel: string, parts: string[], tracked: Set<string> | null, rules: LeakRule[]): LeakFinding[] {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "axui-leak-scan-"));
+  try {
+    const file = path.join(temp, "runtime.zip");
+    for (const [i, part] of parts.entries()) {
+      if (!(parts.length === 1 && part === rel) && part !== `${rel}.${String(i).padStart(4, "0")}`) {
+        throw new Error(`unexpected or missing archive part at position ${i}`);
+      }
+      const bytes = readShipped(root, part, tracked);
+      if (!bytes?.length) throw new Error(`empty or missing archive part ${part}`);
+      fs.appendFileSync(file, bytes, { mode: 0o600 });
+    }
+    const options = { env: { LC_ALL: "C" }, timeout: 30_000, maxBuffer: 64 * 1024 * 1024 };
+    const listing = execFileSync("/usr/bin/unzip", ["-Z", "-1", file], { ...options, encoding: "utf8" });
+    const members = listing.replace(/\n$/, "").split("\n");
+    if (new Set(members).size !== members.length || members.some((member) => !isAxuiArchiveMember(member))) {
+      throw new Error("invalid or duplicate axui archive member");
+    }
+    const archive = fs.readFileSync(file);
+    const stored = storedZipMembers(archive);
+    const findings = members.flatMap((member) => {
+      const label = `${rel}!/${member}`;
+      const expected = member.startsWith(".axui/Resources/")
+        ? IDB_GUEST_SHA256.get(member.slice(".axui/Resources/".length)) : undefined;
+      const bytes = execFileSync("/usr/bin/unzip", ["-p", file, member], options);
+      const verifiedIdbGuest = expected !== undefined && createHash("sha256").update(bytes).digest("hex") === expected;
+      // Skip a verified stored payload in the envelope scan because its bytes
+      // are scanned separately. Do not use inflated content to mask metadata.
+      const range = stored.get(member);
+      if (range?.length === bytes.length && archive.subarray(range.start, range.start + range.length).equals(bytes)) {
+        archive.fill(0, range.start, range.start + range.length);
+      }
+      return [...scanText(label, member, rules), ...scanBytes(label, bytes, rules, verifiedIdbGuest)];
+    });
+    return findings.concat(scanBytes(rel, archive, rules));
+  } catch (err) {
+    throw new LeakScanReadError(rel, err);
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
 }
 
 export function scanRepo(root: string, rules: LeakRule[] = RULES): LeakFinding[] {
   const tracked = trackedFiles(root);
-  return shippedFiles(root, tracked).flatMap((rel) => scanFile(root, rel, rules, tracked));
+  const archives = new Map<string, string[]>();
+  const findings = shippedFiles(root, tracked).flatMap((rel) => {
+    const archive = AXUI_ARCHIVE.exec(rel)?.[1];
+    if (!archive) return scanFile(root, rel, rules, tracked);
+    const parts = archives.get(archive);
+    if (parts) parts.push(rel);
+    else archives.set(archive, [rel]);
+    return [];
+  });
+  for (const [archive, parts] of archives) {
+    findings.push(...scanAxuiArchive(root, archive, parts, tracked, rules));
+  }
+  return findings;
 }
 
 export function report(findings: LeakFinding[], scannedFiles: number): string {

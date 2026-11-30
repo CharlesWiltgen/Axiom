@@ -90,6 +90,63 @@ test("flags an owner's project name in shipped content, with its line", () => {
   assert.equal(findings[0]!.line, 4, "line numbers must point at the offending line");
 });
 
+test("scans individual axui archive members across part boundaries and through compression", () => {
+  const bundle = ".claude-plugin/plugins/axiom/tools/.axui.zip";
+  const name = ".axui/Resources/SimulatorFrameworkBridge-iOS";
+  const buildHome = ["", "Users", "build-machine"].join("/");
+  const upstreamHome = ["", "Users", "runner"].join("/");
+  const text = `${buildHome}/project\n${upstreamHome}/work/idb/idb/file\n`;
+  const { root } = fixture(name, text.repeat(90));
+  try {
+    for (const compression of ["-0", "-9"]) {
+      const zip = path.join(root, "all.zip");
+      execFileSync("/usr/bin/zip", ["-q", "-X", compression, zip, name], { cwd: root });
+      execFileSync("/usr/bin/zip", ["-q", "-z", zip], { cwd: root, input: `${buildHome}/comment\n` });
+      const bytes = fs.readFileSync(zip);
+      fs.unlinkSync(zip);
+      const offset = bytes.indexOf(Buffer.from(buildHome));
+      const split = compression === "-0" ? offset + "/Users/".length : 16;
+      assert.ok(split > 8 && split < bytes.length);
+      const shipped = path.join(root, bundle);
+      fs.mkdirSync(path.dirname(shipped), { recursive: true });
+      fs.writeFileSync(`${shipped}.0000`, bytes.subarray(0, split));
+      fs.writeFileSync(`${shipped}.0001`, bytes.subarray(split));
+      const errors = scan(root).filter((f) => f.severity === "error");
+      assert.equal(errors.length, 181);
+      assert.deepEqual([...new Set(errors.map(({ path, match }) => `${path} ${match}`))].sort(),
+        [`${bundle} ${buildHome}`, `${bundle}!/${name} ${buildHome}`, `${bundle}!/${name} ${upstreamHome}`].sort());
+    }
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: root });
+    git("init", "-q");
+    const first = path.join(root, `${bundle}.0000`);
+    const firstBytes = fs.readFileSync(first);
+    fs.truncateSync(first, 0);
+    git("add", "--", `${bundle}.0000`, `${bundle}.0001`);
+    fs.writeFileSync(first, firstBytes);
+    assert.throws(() => scan(root), { name: "LeakScanReadError" });
+    git("rm", "--cached", "-f", "--", `${bundle}.0000`);
+    assert.throws(() => scan(root), { name: "LeakScanReadError" });
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("does not hide ZIP metadata matching the inflated bytes of a different member", () => {
+  const name = ".axui/member.txt";
+  const partial = `padding${"a".repeat(64)}/Users/`;
+  const { root } = fixture(name, partial);
+  const rel = "axiom-codex/tools/.axui.zip";
+  try {
+    const zip = path.join(root, rel);
+    fs.mkdirSync(path.dirname(zip), { recursive: true });
+    execFileSync("/usr/bin/zip", ["-q", "-9", "-X", zip, name], { cwd: root });
+    execFileSync("/usr/bin/zip", ["-q", "-z", zip], { cwd: root, input: `${partial}build-machine/path\n` });
+    assert.deepEqual(scan(root).map(({ path, match }) => [path, match]), [[rel, "/Users/build-machine"]]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 // An unreadable file used to scan as "no findings", so the gate passed content it
 // never read. Only a file that no longer exists may scan as clean.
 test("a shipped file it cannot read fails the scan instead of passing as clean", { skip: process.getuid?.() === 0 }, () => {
