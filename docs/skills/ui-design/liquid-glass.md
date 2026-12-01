@@ -101,7 +101,7 @@ This page documents the `liquid-glass` skill (in the `axiom-design` suite), whic
 
 ## Related
 
-- [liquid-glass-auditor](/agents/liquid-glass-auditor) – Agent that scans your code for adoption opportunities and gaps; run it with [/axiom:audit-liquid-glass](/commands/ui-design/audit-liquid-glass)
+- [liquid-glass-auditor](/agents/liquid-glass-auditor) – Agent that scans your code for adoption opportunities and gaps; run it with [/axiom:audit liquid-glass](/commands/ui-design/audit-liquid-glass)
 - [swiftui-26-ref](/reference/swiftui-26-ref) – The rest of the iOS 26 SwiftUI API, including where `.toolbarBackground` must go for tab bars
 - [swiftui-performance](/skills/ui-design/swiftui-performance) – Profiling when scrolling or animation stutters under glass
 - [hig](/skills/ui-design/hig) – The broader Human Interface Guidelines behind these design decisions

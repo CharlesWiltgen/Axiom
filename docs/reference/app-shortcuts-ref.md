@@ -1,81 +1,76 @@
 ---
 name: app-shortcuts-ref
-description: Reference — Complete App Shortcuts API guide for instant Siri/Spotlight availability with AppShortcutsProvider, suggested phrases, and discovery UI components
+description: App Shortcuts API reference — AppShortcutsProvider, phrases, negative phrases, discovery views, dynamic updates, and testing
 ---
 
-# App Shortcuts
+# App Shortcuts Reference
 
-Complete reference for App Shortcuts framework — pre-configured App Intents that work instantly after install.
+A lookup reference for App Shortcuts, which make an App Intent available in Siri, Spotlight, and the Shortcuts app as soon as your app is installed. An App Intent is the action; an App Shortcut is the ready-made way to find and run it.
 
-## When to Use
+## When to Use This Reference
 
-- Implement AppShortcutsProvider for your app
-- Add suggested phrases for Siri invocation
-- Configure instant Spotlight availability
-- Create parameterized shortcuts (skip Siri clarification)
-- Use NegativeAppShortcutPhrase to prevent false positives
-- Promote shortcuts with SiriTipView
-- Update shortcuts dynamically with updateAppShortcutParameters()
-- Debug shortcuts not appearing in Shortcuts app or Spotlight
-- Choose between App Intents and App Shortcuts
+Use this reference when you're:
+- Implementing `AppShortcutsProvider`
+- Writing the phrases people say to Siri, with or without a parameter
+- Preventing false matches with `NegativeAppShortcutPhrase`
+- Promoting a shortcut inside your app
+- Updating shortcuts when your app's data changes
+- Deciding between an App Intent and an App Shortcut
+- Debugging shortcuts that don't appear in the Shortcuts app or Spotlight
 
-## Key Concepts
+## Example Prompts
 
-### AppShortcutsProvider
+Questions you can ask your assistant that will draw from this reference:
 
-Your app's single source of App Shortcuts:
+- "How do I make my intent work with Siri right after install?"
+- "How do I add a phrase that includes the drink the person wants?"
+- "How many App Shortcuts can my app have?"
+- "How do I stop Siri from matching 'stop meditation' to my start shortcut?"
+- "How do I show people the phrase to say, inside my app?"
+- "My list of playlists changed. How do I refresh the shortcut parameters?"
+- "Why doesn't my shortcut appear in Spotlight?"
+- "Do I need an App Shortcut if I already have an App Intent?"
 
-```swift
-struct MyAppShortcuts: AppShortcutsProvider {
-    @AppShortcutsBuilder
-    static var appShortcuts: [AppShortcut] {
-        AppShortcut(
-            intent: OrderIntent(),
-            phrases: ["Order in \(.applicationName)"],
-            shortTitle: "Order",
-            systemImageName: "cup.and.saucer.fill"
-        )
-    }
+## What's Covered
 
-    static var shortcutTileColor: ShortcutTileColor = .tangerine
-}
-```
+### Defining Shortcuts
+- `AppShortcutsProvider`, `AppShortcut`, `AppShortcutsBuilder`
+- App Intents compared with App Shortcuts
 
-### Suggested Phrases
+### Phrases
+- `AppShortcutPhrase`, the `.applicationName` token, parameterized phrases
+- `NegativeAppShortcutPhrase`, `NegativeAppShortcutPhrases`
 
-Phrases users say to Siri or type in Spotlight:
+### Discovery Views and Branding
+- `SiriTipView`, `ShortcutsLink`, `ShortcutTileColor`
 
-```swift
-phrases: [
-    "Order coffee in \(.applicationName)",
-    "Get coffee from \(.applicationName)"
-]
-```
+### Updates
+- `updateAppShortcutParameters()`
 
-The system uses these exact phrases for Siri activation and Spotlight suggestions.
+### Where Shortcuts Appear
+- At once, with no setup: Siri, Spotlight, the Shortcuts app
+- After the person assigns the shortcut: the Action Button, Control Center, Apple Pencil Pro squeeze
+- Also listed: Lock Screen widgets
 
-### Discovery UI Components
+### Testing and Best Practices
+- Checks in the Shortcuts app, Siri, Spotlight, and the console
+- Phrase length, the ten-shortcut limit, parameter combinations, short titles, SF Symbols
+- A complete example, from intent to in-app promotion
 
-- **SiriTipView** – Show users the spoken phrase for a shortcut
-- **ShortcutsLink** – Link to your app's page in Shortcuts app
-- **ShortcutTileColor** – Brand your shortcuts with app colors
+## Documentation Scope
 
-## Where App Shortcuts Appear
+This page documents the `app-shortcuts-ref` skill (in the `axiom-integration` suite). The skill has the code behind each name here, including the complete example.
 
-Once implemented, your App Shortcuts appear in:
+- For building the intents that shortcuts run, see [app-intents-ref](/reference/app-intents-ref)
 
-- Siri (voice activation)
-- Spotlight (search results)
-- Shortcuts app (pre-populated)
-- Action Button (iPhone 15 Pro, Apple Watch Ultra)
-- Control Center (quick controls)
-- Lock Screen widgets
-- Apple Pencil Pro (squeeze gesture)
+## Related
 
-All locations activate immediately after install.
+- [app-intents](/skills/integration/app-intents) – Mistakes in intents that build cleanly and fail at run time
+- [app-discoverability](/skills/integration/app-discoverability) – Where App Shortcuts fit in an overall discoverability plan
+- [core-spotlight-ref](/reference/core-spotlight-ref) – Indexing your app's content, so people find items as well as actions
 
-## Related Skills
+## Resources
 
-- [app-intents-ref](/reference/app-intents-ref) – Complete App Intents implementation reference
-- [app-discoverability](/skills/integration/app-discoverability) – Strategic guide for making apps discoverable
-- [core-spotlight-ref](/reference/core-spotlight-ref) – Core Spotlight and NSUserActivity integration
+**WWDC**: 2022-10170, 2022-10169, 2023-10102, 2025-260
+
+**Docs**: /appintents/appshortcutsprovider, /appintents/appshortcut, /appintents/app-shortcuts

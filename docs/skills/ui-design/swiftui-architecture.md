@@ -146,7 +146,7 @@ flowchart TD
 
 This page documents the `architecture` skill (in the `axiom-swiftui` suite), which your assistant draws on when you organize SwiftUI code, extract logic from views, or choose an architecture.
 
-- For automated scanning, use [swiftui-architecture-auditor](/agents/swiftui-architecture-auditor), or run [/axiom:audit-swiftui-architecture](/commands/ui-design/audit-swiftui-architecture)
+- For automated scanning, use [swiftui-architecture-auditor](/agents/swiftui-architecture-auditor), or run [/axiom:audit swiftui-architecture](/commands/ui-design/audit-swiftui-architecture)
 
 ## Related
 

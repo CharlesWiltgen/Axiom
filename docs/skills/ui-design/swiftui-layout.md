@@ -5,60 +5,73 @@ description: Use when layouts need to adapt to different screen sizes, iPad mult
 
 # SwiftUI Adaptive Layout
 
-Discipline-enforcing skill for building layouts that respond to available space rather than device assumptions.
-
-## Overview
-
-Covers tool selection (ViewThatFits vs AnyLayout vs onGeometryChange), size class limitations on iPad, iPad free-form windows, and common anti-patterns that break in multitasking.
+Building layouts that respond to the space they're given rather than to assumptions about the device, and that keep the user's place when that space changes.
 
 ## When to Use
 
+Use this skill when you're:
+- Choosing between `ViewThatFits`, `AnyLayout`, `onGeometryChange`, and `GeometryReader`
+- Adapting one layout to iPhone, iPad, Split View, Stage Manager, or free-form windows
+- Relying on size classes that don't change when you expect
+- Supporting iPhone Duo's outer and inner displays, or a wide iPhone window
+- Losing scroll position, selection, focus, or a draft when a window resizes
+- Keeping content reachable in short windows, and text readable in wide ones
+- Changing layout for accessibility text sizes
+
+## Example Prompts
+
+Questions you can ask your assistant that will draw from this skill:
+
 - "How do I make this layout work on iPad and iPhone?"
 - "Should I use GeometryReader or ViewThatFits?"
-- "My layout breaks in Split View / Stage Manager"
-- "Size classes aren't giving me what I need"
-- "Designer wants different layout for portrait vs landscape"
-- "Preparing app for iPad window resizing"
-- "Should my iPhone app look like iPad in a wide window?" (iOS 27)
+- "My layout breaks in Split View and Stage Manager."
+- "Why does my iPad report a regular size class in portrait and landscape?"
+- "My designer wants a different layout for portrait and landscape."
+- "Should my iPhone app look like iPad in a wide window?"
 - "What size classes does iPhone Duo report on its outer and inner displays?"
-- "My scroll position / selection / draft is lost when the window resizes"
-- "My form's Confirm button is clipped off-screen when the window is short"
-- "Text lines are unreadably wide in a large window"
+- "My scroll position is lost when the window resizes."
+- "My form's Confirm button is clipped when the window is short."
+- "Text lines are unreadably wide in a large window."
 
-## Key Patterns
+## What This Skill Provides
 
-### Tool Selection
+### Choosing a Tool
+- Decision trees for adapting to available space, platform traits, or window shape
+- What to use for each job, and what to avoid: `ViewThatFits` for variants, `AnyLayout` for animated switching, `onGeometryChange` for a measurement, and the `Layout` protocol for a custom algorithm
+- When `GeometryReader` is still necessary, and how to constrain it
 
-| I need to... | Use this |
-|-------------|----------|
-| Pick between 2-3 layout variants | `ViewThatFits` |
-| Switch H↔V with animation | `AnyLayout` |
-| Read container size | `onGeometryChange` |
-| Custom layout algorithm | `Layout` protocol |
-| Keep non-shrinkable content reachable in small windows | `ViewThatFits` + `ScrollView` fallback |
-| Cap text line length in wide windows | Readable-width frame idiom |
+### Layout Patterns
+- A scroll view fallback for content that can't shrink
+- A readable width for text columns
+- Layout changes for large Dynamic Type sizes, and aspect ratio checks in place of orientation
 
-### Anti-Patterns Prevented
+### Size Classes and Windows
+- Truth tables for iPad and iPhone Duo
+- Free-form iPad windows: the deprecated `UIRequiresFullScreen`, menu bar commands, automatic `NavigationSplitView` columns, and a migration checklist
 
-- `UIDevice.current.orientation` – Reports device, not window
-- `UIScreen.main.bounds` – Wrong in multitasking
-- `UIDevice.current.userInterfaceIdiom == .pad` – iPad in 1/3 Split View is narrower than iPhone
-- Unconstrained `GeometryReader` — Greedy sizing breaks siblings
-- Size class as orientation proxy — iPad is `.regular` in both orientations
-- Injecting `.regular` to fake iPad on a wide iPhone window — a wide resizable iPhone window already reports `.regular`, and forcing it hides the tabs of a sidebar-adaptable tab view set to prefer a sidebar in narrow windows
-- Separate phone/tablet state trees — crossing the size-class boundary abandons scroll, selection, focus, and drafts; the skill maps each state type to the mechanism that survives adaptation
+### Keeping State
+- Where each kind of state must live to survive a resize, from navigation paths to media playback
+- The trap of separate phone and tablet view trees that each own their state
 
-## iPad Free-Form Windows
+### Anti-Patterns and Pressure
+- Device orientation, screen bounds, and device model checks
+- Size class as a stand-in for orientation, and forcing `.regular` to imitate iPad on a wide iPhone
+- Pressure scenarios, such as "just use GeometryReader" and "we don't support iPad multitasking"
 
-- **Free-form window resizing** – Users can drag to resize windows anywhere
-- **`UIRequiresFullScreen` deprecated** – Apps must handle resizing
-- **Menu bar on iPad** – Via SwiftUI `.commands`
-- **NavigationSplitView auto-adapts** – Columns show/hide automatically
+## Documentation Scope
 
-## Related Resources
+This page documents the `layout` skill (in the `axiom-swiftui` suite), which your assistant draws on when you design or repair an adaptive SwiftUI layout.
 
-- [swiftui-layout-ref](/reference/swiftui-layout-ref) – Complete API reference
-- [swiftui-debugging](/skills/ui-design/swiftui-debugging) – View update diagnostics
-- [iPhone Duo](/skills/ui-design/iphone-duo) – Size classes and layout across iPhone Duo's displays and poses
-- [WWDC 2025: Elevate the design of your iPad app](https://developer.apple.com/videos/play/wwdc2025/208/)
-- [WWDC 2024: Get started with Dynamic Type](https://developer.apple.com/videos/play/wwdc2024/10074/)
+- For the full layout API, see [swiftui-layout-ref](/reference/swiftui-layout-ref)
+- For automated scanning, use [swiftui-layout-auditor](/agents/swiftui-layout-auditor), or run [/axiom:audit swiftui-layout](/commands/ui-design/audit-swiftui-layout)
+
+## Related
+
+- [iPhone Duo](/skills/ui-design/iphone-duo) – Displays, poses, and hinges beyond size classes
+- [swiftui-debugging](/skills/ui-design/swiftui-debugging) – When the view doesn't update, rather than lays out wrong
+- [uikit-adaptive-layout](/skills/ui-design/uikit-adaptive-layout) – The same problem in UIKit
+- [resize-auditor](/agents/resize-auditor) – Scans an app's readiness for resizable windows
+
+## Resources
+
+**WWDC**: 2022-10056, 2024-10074, 2025-208, 2026-278

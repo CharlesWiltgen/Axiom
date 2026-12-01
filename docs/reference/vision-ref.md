@@ -1,228 +1,105 @@
+---
+name: vision-ref
+description: Vision framework API reference — segmentation, pose, face, text, barcode, document, Visual Intelligence, watchOS, Foundation Models vision tools, and Sensitive Content Analysis
+---
+
 # Vision Framework API Reference
 
-Comprehensive reference for Vision framework computer vision: subject segmentation, hand/body pose detection, face analysis, OCR, barcode scanning, document scanning, and sensitive content analysis.
+A lookup reference for the Vision and VisionKit APIs, with related Visual Intelligence and Sensitive Content Analysis APIs. It's for developers who know what they want to detect and need the request, its result type, and its limits.
 
-## Overview
+## When to Use This Reference
 
-Vision provides computer vision algorithms for still images and video. This reference covers all people-focused APIs with complete code examples.
+Use this reference when you need:
+- The request for a task and the observation type it returns
+- Landmark names and group keys for hands or bodies
+- Text recognition levels, languages, or barcode symbologies and revisions
+- Configuration and delegate methods for the live scanner or document camera
+- The requests that exist on Apple Watch
+- The types that connect your app to Visual Intelligence
+- Sensitive Content Analysis results, entitlement, and testing steps
 
-**Core workflow**:
-1. Create request (e.g., `VNDetectHumanHandPoseRequest()`)
-2. Create handler with image (`VNImageRequestHandler(cgImage: image)`)
-3. Perform request (`try handler.perform([request])`)
-4. Access observations from `request.results`
+## Example Prompts
 
-## API Categories
+Questions you can ask your assistant that will draw from this reference:
 
-### Subject Segmentation
+- "Which observation does VNDetectHumanBodyPoseRequest return, and how many joints?"
+- "What are the group keys for hand landmarks?"
+- "How do I create a mask for just one detected subject?"
+- "When should I use VNSequenceRequestHandler?"
+- "How do I limit DataScannerViewController to EAN-13 barcodes?"
+- "How do I read table cells from a DocumentObservation?"
+- "Which Vision requests work on watchOS 27?"
+- "How does my app return results to Visual Intelligence?"
+- "Why does Sensitive Content Analysis never flag anything in my app?"
 
-- **VNGenerateForegroundInstanceMaskRequest**
-  - Class-agnostic subject detection
-  - Returns instance masks for individual objects
-  - Use with CoreImage for HDR compositing
+## What's Covered
 
-- **VisionKit APIs**
-  - `ImageAnalysisInteraction` / `ImageAnalysisOverlayView`
-  - System UI for subject lifting
-  - Programmatic access via `ImageAnalyzer`
-  - VisionKit's `DataScannerViewController` is unavailable in Mac Catalyst
+### Request Handlers
+- `VNImageRequestHandler`, `VNSequenceRequestHandler`, and when each applies
+- The modern Swift `ImageRequestHandler` and typed async requests
 
-### Person Segmentation
+### Subject and Person Segmentation
+- `VNGenerateForegroundInstanceMaskRequest`, `InstanceMaskObservation`, mask generation, instance hit testing
+- `VNGeneratePersonSegmentationRequest`, `VNGeneratePersonInstanceMaskRequest` (up to four people)
+- `ImageAnalysisInteraction`, `ImageAnalysisOverlayView`, `ImageAnalyzer`, `Subject`
+- Core Image compositing with `CIBlendWithMask`
 
-- **VNGeneratePersonInstanceMaskRequest**
-  - Separate masks for up to 4 people
-  - Per-person effects and counting
+### Tap-to-Segment (27 releases, not watchOS)
+- `GenerateIterativeSegmentationRequest`: point, box, and scribble seeds, then refinement
+- `DownloadableAssetsRequest`: `assetStatus`, `downloadAssets`
 
-- **VNGeneratePersonSegmentationRequest**
-  - Single mask for all people
-  - Background removal
+### Pose
+- `VNDetectHumanHandPoseRequest` (21 landmarks per hand), group keys, chirality
+- `VNDetectHumanBodyPoseRequest` (19 landmarks, 2D), group keys
+- `VNDetectHumanBodyPose3DRequest` (17 joints, in meters), 3D point classes, depth input
 
-### Hand Pose Detection
+### Faces and People
+- `VNDetectFaceRectanglesRequest`, `VNDetectFaceLandmarksRequest`, `VNDetectHumanRectanglesRequest`
 
-- **VNDetectHumanHandPoseRequest**
-  - 21 hand landmarks per hand
-  - Gesture recognition support
-  - Configurable `maximumHandCount`
+### Text and Barcodes
+- `VNRecognizeTextRequest`, recognition levels, languages, `VNRecognizedTextObservation`, `VNRecognizedText`
+- `VNDetectBarcodesRequest`, symbologies, revisions, `VNBarcodeObservation`
 
-### Body Pose Detection
+### Scanners and Documents
+- `DataScannerViewController` (not Mac Catalyst): availability, data types, delegate, async stream, custom highlights
+- `VNDocumentCameraViewController`, `VNDocumentCameraScan`
+- `VNDetectDocumentSegmentationRequest`, `RecognizeDocumentsRequest`, `DocumentObservation`, tables, detected data types
 
-- **VNDetectHumanBodyPoseRequest**
-  - 19 body landmarks (2D)
-  - Normalized coordinates
+### Visual Intelligence (iPhone; iPad and Mac from the 27 releases)
+- `SemanticContentDescriptor`, `IntentValueQuery`, display representations, deep links
+- The `semanticContentSearch` schema for "More results", and feature-print matching
+- System store integrations through EventKit, Contacts, and HealthKit
 
-- **VNDetectHumanBodyPose3DRequest**
-  - 17 body joints (3D)
-  - Real-world coordinates in meters
-  - Supports depth data input
+### Vision on watchOS 27
+- The modern Swift subset: faces, classification, segmentation, saliency, barcodes, feature prints, tracking
+- What's missing: the `VN` classes, text recognition, every pose request, optical flow, and tap-to-segment
 
-### Iterative Segmentation (Tap-to-Segment)
+### Vision Tools for Foundation Models (27 releases)
+- `BarcodeReaderTool` (not tvOS), `OCRTool` (not watchOS or tvOS)
 
-- **GenerateIterativeSegmentationRequest** (iOS 27+, not watchOS)
-  - Segment any object the user selects — by tap, box, or scribble/lasso
-  - Refine the mask with included/excluded points
-  - Requires a one-time model download (`downloadAssets` / `assetStatus`)
+### Sensitive Content Analysis (not watchOS or tvOS)
+- `SCSensitivityAnalyzer`, `analysisPolicy`, `isSensitive`, `detectedTypes` (27 releases)
+- The required entitlement, the user setting that gates results, the rule that results stay on the device, and test profiles
 
-### Visual Intelligence
+### Quick Reference
+- Tables of requests by task, and of observation types by request
 
-- **Visual Intelligence system integration** (iPhone; iPad and Mac from the 27 releases)
-  - System-level visual analysis integration
-  - System store integrations: events, contacts, and medical-device readings captured by Visual Intelligence reach your app via EventKit, Contacts, and HealthKit
+## Documentation Scope
 
-### Vision on watchOS
+This page documents the `vision-ref` skill (in the `axiom-vision` suite). The skill has the signatures, code, and full property lists behind each name here.
 
-- **Modern Swift Vision API on watchOS** (watchOS 27+)
-  - Subset: faces, classification, segmentation, saliency, barcodes, feature prints, tracking
-  - No text recognition or pose requests on the watch
+- For choosing an API and working patterns, see [vision-framework](/skills/computer-vision/vision)
+- For problems with results, speed, or coordinates, see [vision-diag](/diagnostic/vision-diag)
 
-### Vision Tools for Foundation Models
+## Related
 
-- **BarcodeReaderTool / OCRTool** (from the 27 releases; neither on tvOS, OCRTool also not on watchOS)
-  - Ready-made tools the on-device LLM can call on attached images
-
-### Face Detection
-
-- **VNDetectFaceRectanglesRequest**
-  - Face bounding boxes only
-
-- **VNDetectFaceLandmarksRequest**
-  - Detailed facial landmarks
-  - Pupil locations (Revision 3+)
-
-### Sensitive Content Analysis
-
-- **SCSensitivityAnalyzer** (not watchOS/tvOS)
-  - Detects nudity, gore, and violence in images and video
-  - Gated by the user's Sensitive Content Warning setting — check `analysisPolicy != .disabled` before analyzing; `.disabled` means the feature is off, not an error
-  - iOS 27: `detectedTypes` (`Set<SCSensitivityAnalysis.ContentType>`) adds per-category results (`.sexuallyExplicit`, `.goreOrViolence`); prior to iOS 27 only the boolean `isSensitive` is available
-  - The verdict must stay on-device — the Apple Developer Program License Agreement prohibits transmitting whether content was flagged off the device (no analytics, server-side moderation queue, or synced cache); reporting has to be a separate explicit user action
-  - No public deep-link to the Sensitive Content Warning toggle — `openSettingsURLString` opens your app's own settings page, so guide users to the setting with on-screen instructions
-  - Testing: install Apple's configuration profile (it flags a harmless test image) via Settings > General > VPN & Device Management — downloading the profile alone does nothing
-
-## Code Examples
-
-### Subject Segmentation
-
-```swift
-let request = VNGenerateForegroundInstanceMaskRequest()
-let handler = VNImageRequestHandler(cgImage: image)
-try handler.perform([request])
-
-guard let observation = request.results?.first as? VNInstanceMaskObservation else {
-    return
-}
-
-// Get soft segmentation mask
-let mask = try observation.createScaledMask(
-    for: observation.allInstances,
-    croppedToInstancesContent: false
-)
-```
-
-### Hand Pose Detection
-
-```swift
-let request = VNDetectHumanHandPoseRequest()
-request.maximumHandCount = 2
-
-try handler.perform([request])
-
-for observation in request.results as? [VNHumanHandPoseObservation] ?? [] {
-    let thumbTip = try observation.recognizedPoint(.thumbTip)
-    let indexTip = try observation.recognizedPoint(.indexTip)
-
-    // Check confidence
-    guard thumbTip.confidence > 0.5, indexTip.confidence > 0.5 else {
-        continue
-    }
-
-    // Calculate distance for pinch gesture
-    let distance = hypot(
-        thumbTip.location.x - indexTip.location.x,
-        thumbTip.location.y - indexTip.location.y
-    )
-}
-```
-
-### CoreImage Compositing
-
-```swift
-// Preserve HDR with CoreImage
-let filter = CIFilter(name: "CIBlendWithMask")!
-filter.setValue(sourceImage, forKey: kCIInputImageKey)
-filter.setValue(CIImage(cvPixelBuffer: mask), forKey: kCIInputMaskImageKey)
-filter.setValue(newBackground, forKey: kCIInputBackgroundImageKey)
-
-let output = filter.outputImage
-```
-
-## Quick Reference Tables
-
-### Subject Segmentation APIs
-
-| API | Purpose |
-|-----|---------|
-| `VNGenerateForegroundInstanceMaskRequest` | Class-agnostic subject instances |
-| `VNGeneratePersonInstanceMaskRequest` | Up to 4 people separately |
-| `VNGeneratePersonSegmentationRequest` | All people (single mask) |
-| `ImageAnalysisInteraction` (VisionKit) | UI for subject lifting |
-| `GenerateIterativeSegmentationRequest` (iOS 27+) | Tap/box/scribble-seeded segmentation |
-
-### Pose Detection APIs
-
-| API | Landmarks | Coordinates |
-|-----|-----------|-------------|
-| `VNDetectHumanHandPoseRequest` | 21 per hand | 2D normalized |
-| `VNDetectHumanBodyPoseRequest` | 19 body joints | 2D normalized |
-| `VNDetectHumanBodyPose3DRequest` | 17 body joints | 3D meters |
-
-### Observation Types
-
-| Observation | Returned By |
-|-------------|-------------|
-| `VNInstanceMaskObservation` | Foreground/person instance masks |
-| `VNPixelBufferObservation` | Person segmentation (single mask) |
-| `VNHumanHandPoseObservation` | Hand pose |
-| `VNHumanBodyPoseObservation` | Body pose (2D) |
-| `VNHumanBodyPose3DObservation` | Body pose (3D) |
-| `VNFaceObservation` | Face detection/landmarks |
-| `SCSensitivityAnalysis.detectedTypes` | Sensitive content analysis (iOS 27+) |
-
-## Coordinate System
-
-Vision uses **lower-left origin** with **normalized coordinates** (0.0-1.0).
-
-**Converting to UIKit** (top-left origin):
-
-```swift
-let visionPoint = recognizedPoint.location
-
-let uiPoint = CGPoint(
-    x: visionPoint.x * imageWidth,
-    y: (1 - visionPoint.y) * imageHeight  // Flip Y axis
-)
-```
-
-## Performance Considerations
-
-- **Always use background queue** – Vision is resource intensive
-- **Set `maximumHandCount` appropriately** – Pose computed for all detected hands ≤ max
-- **Check confidence scores** – Low confidence landmarks are unreliable
-- **Downscale images** – 1280x720 sufficient for most real-time use cases
+- [camera-capture-ref](/reference/camera-capture-ref) – Capture session APIs that supply the frames you analyze
+- [app-intents-ref](/reference/app-intents-ref) – Entities and intents behind a Visual Intelligence integration
+- [foundation-models-ref](/reference/foundation-models-ref) – Sessions and tools that use the Vision tools
+- [coreml-ref](/reference/coreml-ref) – Running your own model instead of a built-in request
 
 ## Resources
 
-- [Vision Framework (Main Skill)](/skills/computer-vision/vision) – Decision trees and patterns
-- [Vision Diagnostics](/diagnostic/vision-diag) – Troubleshooting guide
+**WWDC**: 2019-234, 2020-10043, 2020-10099, 2020-10653, 2021-10041, 2022-10024, 2022-10025, 2023-10048, 2023-10176, 2023-111241, 2025-272, 2026-237, 2026-297
 
-### WWDC Sessions
-
-- [WWDC 2026 - Session 237: What's new in image understanding](https://developer.apple.com/videos/play/wwdc2026/237/)
-- [WWDC 2026 - Session 297: Best practices for integrating visual intelligence in your app](https://developer.apple.com/videos/play/wwdc2026/297/)
-- [WWDC 2023 - Session 10176: Lift subjects from images in your app](https://developer.apple.com/videos/play/wwdc2023/10176/)
-- [WWDC 2023 - Session 111241: 3D body pose and person segmentation](https://developer.apple.com/videos/play/wwdc2023/111241/)
-- [WWDC 2020 - Session 10653: Detect Body and Hand Pose with Vision](https://developer.apple.com/videos/play/wwdc2020/10653/)
-
-### Apple Documentation
-
-- [Vision Framework](https://developer.apple.com/documentation/vision)
-- [VisionKit Framework](https://developer.apple.com/documentation/visionkit)
+**Docs**: /vision, /visionkit, /visualintelligence, /sensitivecontentanalysis

@@ -95,7 +95,7 @@ struct ContentView: View {
 This page documents the `nav` skill (in the `axiom-swiftui` suite), which your assistant draws on when you design, implement, or review SwiftUI navigation.
 
 - For the full API reference, including tab customization and Liquid Glass navigation, see [swiftui-nav-ref](/reference/swiftui-nav-ref)
-- For automated scanning, use [swiftui-nav-auditor](/agents/swiftui-nav-auditor), or run [/axiom:audit-swiftui-nav](/commands/ui-design/audit-swiftui-nav)
+- For automated scanning, use [swiftui-nav-auditor](/agents/swiftui-nav-auditor), or run [/axiom:audit swiftui-nav](/commands/ui-design/audit-swiftui-nav)
 
 ## Related
 

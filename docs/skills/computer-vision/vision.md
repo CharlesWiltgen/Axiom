@@ -1,187 +1,79 @@
+---
+name: vision-framework
+description: Use when implementing computer vision — subject segmentation, hand and body pose, person and face detection, text recognition, barcodes, document scanning, and combining Vision APIs
+---
+
 # Vision Framework Computer Vision
 
-Guides you through implementing computer vision: subject segmentation, hand/body pose detection, person detection, text recognition (OCR), barcode/QR scanning, document scanning, and combining Vision APIs to solve complex problems.
-
-## Overview
-
-The Vision framework provides computer vision capabilities for:
-- **Subject segmentation** – Isolate foreground objects from backgrounds
-- **Hand pose detection** – 21 landmarks per hand for gesture recognition
-- **Body pose detection** – 18 joints (2D) or 17 joints (3D) for fitness/action classification
-- **Person segmentation** – Separate masks for up to 4 people
-- **Face detection** – Bounding boxes and detailed landmarks
-- **Text recognition** – Fast or accurate OCR with language support
-- **Barcode/QR detection** – 20+ symbologies with revision history
-- **Document scanning** – Edge detection, perspective correction, structured extraction
-- **Live scanning** – DataScannerViewController for real-time text/barcode
+Choosing and combining Apple's on-device computer vision APIs: the Vision framework for analysis in your own code, and VisionKit for ready-made interfaces such as the live scanner.
 
 ## When to Use
 
-Use when you need to:
-- ☑ Isolate subjects from backgrounds (subject lifting)
-- ☑ Detect and track hand poses for gestures
-- ☑ Detect and track body poses for fitness/action classification
-- ☑ Segment multiple people separately
-- ☑ **Exclude hands from object bounding boxes** (combining APIs)
-- ☑ Choose between VisionKit and Vision framework
-- ☑ Combine Vision with CoreImage for compositing
-- ☑ **Recognize text in images** (OCR)
-- ☑ **Scan barcodes and QR codes**
-- ☑ **Scan documents with perspective correction**
-- ☑ **Build live camera scanning** (DataScannerViewController)
+Use this skill when you're:
+- Isolating a subject from its background, with the system interface or in your own pipeline
+- Getting a box around an object without including the hand that holds it
+- Detecting hand poses for gestures, or body poses for fitness and action classification
+- Segmenting people, together or separately
+- Detecting faces or finding where people are in an image
+- Recognizing text, barcodes, or QR codes in an image or from the live camera
+- Scanning documents, correcting perspective, or extracting tables and other structure
+- Choosing between VisionKit and Vision
+- Compositing a subject onto a new background while preserving HDR
 
-## Key Decision Trees
+## Example Prompts
 
-### API Selection
+Questions you can ask your assistant that will draw from this skill:
 
-```
-What do you need to do?
+- "How do I isolate a subject from the background?"
+- "How can I get a bounding box around an object without including the hand holding it?"
+- "Should I use VisionKit or Vision for subject lifting?"
+- "I need to detect a pinch gesture from the camera."
+- "How do I count squats without training a model?"
+- "How do I segment each person in a photo separately?"
+- "How do I recognize text in an image?"
+- "Should I use DataScannerViewController or Vision directly to scan QR codes?"
+- "How do I extract a table from a scanned receipt?"
 
-Isolate subject(s) from background?
-├─ Need system UI → VisionKit (ImageAnalysisInteraction)
-├─ Need custom pipeline/HDR → Vision (VNGenerateForegroundInstanceMaskRequest)
-├─ User picks the object (tap/box/scribble, iOS 27+) → GenerateIterativeSegmentationRequest
-└─ Need to EXCLUDE hands → Combine subject mask + hand pose
+## What This Skill Provides
 
-Segment people?
-├─ All people in one mask → VNGeneratePersonSegmentationRequest
-└─ Separate mask per person → VNGeneratePersonInstanceMaskRequest (up to 4)
+### Choosing an API
+- A decision tree from the task to the request or view controller: subjects, people, hands, bodies, faces, text, barcodes, and documents
+- Signs you're making it harder than it needs to be, such as training a model for something Vision already does
+- What needs the 27 releases: tap-to-segment (not on watchOS), and Vision on Apple Watch, which has no text or pose requests
 
-Detect hand pose/gestures?
-└─ 21 hand landmarks → VNDetectHumanHandPoseRequest
+### Setting Up
+- Running Vision off the main thread, because requests can block it long enough to freeze your interface
+- `VNImageRequestHandler` for single images, `VNSequenceRequestHandler` for video frames
 
-Detect body pose?
-├─ 2D normalized landmarks → VNDetectHumanBodyPoseRequest
-├─ 3D real-world coordinates → VNDetectHumanBodyPose3DRequest
-└─ Action classification → Body pose + CreateML model
+### Patterns
+- Subject lifting with VisionKit, instance masks, tap-to-select, and excluding a hand from an object
+- Pinch gestures, separating up to four people, and body pose for action classification
+- Rep counting from joint angles, with no trained model
+- Text recognition, barcode detection, live scanning, and a real-time phone number scanner
+- Document scanning, edge detection, and structured extraction
 
-Recognize text?
-├─ Static image → VNRecognizeTextRequest (fast or accurate)
-├─ Live camera → DataScannerViewController
-└─ Need custom words → VNRecognizeTextRequest.customWords
+### Mistakes It Prevents
+- Ignoring confidence scores, or forgetting that Vision's origin is at the lower left
+- Setting `maximumHandCount` higher than you need
+- Using ARKit where Vision is enough
+- Pressure scenarios: "just ship the feature" and "train our own model"
 
-Detect barcodes?
-├─ Static image → VNDetectBarcodesRequest
-├─ Live camera → DataScannerViewController
-└─ Need specific symbologies → Set .symbologies property
+## Documentation Scope
 
-Scan documents?
-├─ Need system UI → VNDocumentCameraViewController
-├─ Need structured data → RecognizeDocumentsRequest
-└─ Programmatic edges → VNDetectDocumentSegmentationRequest
-```
+This page documents the `vision-framework` skill (in the `axiom-vision` suite), which your assistant loads when you design or build a computer vision feature. The skill holds the code for each pattern.
 
-## Common Use Cases
+- For API details, see [vision-ref](/reference/vision-ref)
+- For detection, performance, or coordinate problems, see [vision-diag](/diagnostic/vision-diag)
 
-### Isolate Object While Excluding Hand
+## Related
 
-The most common request: Getting a bounding box around an object held in hand, **without including the hand**.
+- [Media Intelligence](/skills/computer-vision/media-intelligence) – Face grouping and video highlights across a photo or video library
+- [camera-capture](/skills/integration/camera-capture) – Building the capture session that supplies camera frames to Vision
+- [photo-library](/skills/integration/photo-library) – Picking the images you analyze
+- [coreml-ref](/reference/coreml-ref) – Running a custom model when no built-in request fits
 
-**Problem**: `VNGenerateForegroundInstanceMaskRequest` is class-agnostic and treats hand+object as one subject.
+## Resources
 
-**Solution**: Combine subject mask with hand pose detection to create exclusion mask.
+**WWDC**: 2019-234, 2020-10653, 2021-10041, 2022-10024, 2022-10025, 2023-10176, 2023-111241, 2025-272, 2026-237
 
-See the full skill for implementation details.
-
-### VisionKit Simple Subject Lifting
-
-Add system-like subject lifting UI with just a few lines:
-
-```swift
-let interaction = ImageAnalysisInteraction()
-interaction.preferredInteractionTypes = .imageSubject
-imageView.addInteraction(interaction)
-```
-
-### Hand Gesture Recognition
-
-Detect pinch gestures for custom camera controls:
-
-```swift
-let request = VNDetectHumanHandPoseRequest()
-let thumbTip = try observation.recognizedPoint(.thumbTip)
-let indexTip = try observation.recognizedPoint(.indexTip)
-
-let distance = hypot(
-    thumbTip.location.x - indexTip.location.x,
-    thumbTip.location.y - indexTip.location.y
-)
-
-let isPinching = distance < 0.05  // Threshold
-```
-
-### Text Recognition (OCR)
-
-Recognize text in images with fast or accurate modes:
-
-```swift
-let request = VNRecognizeTextRequest()
-request.recognitionLevel = .accurate  // or .fast
-request.recognitionLanguages = ["en-US"]
-request.usesLanguageCorrection = true
-
-let handler = VNImageRequestHandler(cgImage: image)
-try handler.perform([request])
-
-let observations = request.results ?? []
-let text = observations.compactMap { $0.topCandidates(1).first?.string }
-```
-
-### Live Camera Scanning (DataScannerViewController)
-
-Scan barcodes and text in real-time with VisionKit:
-
-```swift
-let scanner = DataScannerViewController(
-    recognizedDataTypes: [
-        .barcode(symbologies: [.qr, .ean13]),
-        .text(textContentType: .URL)
-    ],
-    qualityLevel: .balanced
-)
-
-scanner.delegate = self
-present(scanner, animated: true) {
-    try? scanner.startScanning()
-}
-```
-
-## Common Pitfalls
-
-- ❌ Processing on main thread (blocks UI)
-- ❌ Ignoring confidence scores (low confidence = unreliable)
-- ❌ Forgetting to convert coordinates (lower-left vs top-left origin)
-- ❌ Setting `maximumHandCount` too high (performance impact)
-- ❌ Using ARKit when Vision suffices (offline processing)
-- ❌ Using `.fast` text recognition when accuracy matters
-- ❌ Not checking `DataScannerViewController.isSupported` before using
-- ❌ Processing every video frame (use frame skipping for performance)
-
-## Platform Support
-
-| API | Minimum Version |
-|-----|-----------------|
-| Tap-to-segment (GenerateIterativeSegmentationRequest) | iOS 27+ (not watchOS) |
-| Vision on watchOS (modern Swift subset) | watchOS 27+ |
-
-## Related Resources
-
-- [Vision Framework API Reference](/reference/vision-ref) – Complete API docs with code examples
-- [Vision Framework Diagnostics](/diagnostic/vision-diag) – Troubleshooting when things go wrong
-
-### WWDC Sessions
-
-- [WWDC23-10176: Lift subjects from images in your app](https://developer.apple.com/videos/play/wwdc2023/10176/)
-- [WWDC23-111241: 3D body pose and person segmentation](https://developer.apple.com/videos/play/wwdc2023/111241/)
-- [WWDC20-10653: Detect Body and Hand Pose with Vision](https://developer.apple.com/videos/play/wwdc2020/10653/)
-- [WWDC19-234: Text Recognition in Vision Framework](https://developer.apple.com/videos/play/wwdc2019/234/)
-- [WWDC21-10041: Extract document data using Vision](https://developer.apple.com/videos/play/wwdc2021/10041/)
-- [WWDC22-10024: What's new in Vision](https://developer.apple.com/videos/play/wwdc2022/10024/)
-- [WWDC22-10025: Capture machine-readable codes and text](https://developer.apple.com/videos/play/wwdc2022/10025/)
-- [WWDC25-272: Read documents using the Vision framework](https://developer.apple.com/videos/play/wwdc2025/272/)
-- [WWDC26-237: What's new in image understanding](https://developer.apple.com/videos/play/wwdc2026/237/)
-
-### Apple Documentation
-
-- [Vision Framework](https://developer.apple.com/documentation/vision)
-- [VisionKit Framework](https://developer.apple.com/documentation/visionkit)
+**Docs**: /vision, /visionkit

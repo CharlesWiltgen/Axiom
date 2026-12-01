@@ -44,7 +44,7 @@ Questions you can ask your assistant that will draw from this skill:
 
 This page documents the `ux-flow-audit` skill (in the `axiom-accessibility` suite), which your assistant draws on when you review user flows for dead ends, traps, and missing states.
 
-- For automated scanning, use [ux-flow-auditor](/agents/ux-flow-auditor), which checks the same eleven categories across your codebase, or run [/axiom:audit-ux-flow](/commands/ui-design/audit-ux-flow)
+- For automated scanning, use [ux-flow-auditor](/agents/ux-flow-auditor), which checks the same eleven categories across your codebase, or run [/axiom:audit ux-flow](/commands/ui-design/audit-ux-flow)
 
 ## Related
 

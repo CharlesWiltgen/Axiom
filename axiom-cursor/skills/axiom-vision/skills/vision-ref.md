@@ -625,7 +625,7 @@ for observation in request.results as? [VNFaceObservation] ?? [] {
     if let landmarks = observation.landmarks {
         let leftEye = landmarks.leftEye
         let nose = landmarks.nose
-        let leftPupil = landmarks.leftPupil  // Revision 2+
+        let leftPupil = landmarks.leftPupil
     }
 }
 ```

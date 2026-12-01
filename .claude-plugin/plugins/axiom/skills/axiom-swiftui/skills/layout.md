@@ -14,7 +14,7 @@ Discipline-enforcing skill for building layouts that respond to available space 
 - "My layout breaks in Split View / Stage Manager"
 - "Size classes aren't giving me what I need"
 - "Designer wants different layout for portrait vs landscape"
-- "Preparing app for iOS 26 window resizing"
+- "Preparing app for iPad window resizing"
 
 ## Decision Tree
 

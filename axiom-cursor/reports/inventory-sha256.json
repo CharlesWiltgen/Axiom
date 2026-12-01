@@ -1718,8 +1718,8 @@
     },
     {
       "path": "skills/axiom-swiftui/skills/layout.md",
-      "sha256": "84f4bf55eefc1bef3923abc2daaace544e5e70da4db4a1f2253ade3cec0f4e5f",
-      "bytes": 20522
+      "sha256": "ea2a7a262a2a5c0dfb968869a31719f4aed901a42518124e5e70c5e680c74865",
+      "bytes": 20520
     },
     {
       "path": "skills/axiom-swiftui/skills/nav-diag.md",
@@ -1898,8 +1898,8 @@
     },
     {
       "path": "skills/axiom-vision/skills/vision-ref.md",
-      "sha256": "b6152bc92d9e53b47f3abc56a99da980917dc599ef21257e4dad591d7e30eee1",
-      "bytes": 53987
+      "sha256": "c35576df9c15b933e52d5932c5e42534917f9411255b729afc0fff1d21eb49ff",
+      "bytes": 53971
     },
     {
       "path": "skills/axiom-watchos/SKILL.md",
@@ -1974,7 +1974,7 @@
   ],
   "totals": {
     "files": 394,
-    "bytes": 8192830
+    "bytes": 8192812
   },
   "excludedMirrors": 32,
   "classes": {

@@ -71,7 +71,7 @@ Questions you can ask your assistant that will draw from this skill:
 
 This page documents the `swiftui-performance` skill (in the `axiom-swiftui` suite), which your assistant draws on when you diagnose hitches, long view body updates, or unnecessary re-renders.
 
-- For automated scanning, use [swiftui-performance-analyzer](/agents/swiftui-performance-analyzer), or run [/axiom:audit-swiftui-performance](/commands/ui-design/audit-swiftui-performance)
+- For automated scanning, use [swiftui-performance-analyzer](/agents/swiftui-performance-analyzer), or run [/axiom:audit swiftui-performance](/commands/ui-design/audit-swiftui-performance)
 - For the lazy container measurements and the fix that covers both cycles, see [swiftui-layout-ref](/reference/swiftui-layout-ref)
 
 ## Related

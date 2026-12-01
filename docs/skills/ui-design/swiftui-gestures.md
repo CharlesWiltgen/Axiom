@@ -1,142 +1,76 @@
-# swiftui-gestures
+---
+name: swiftui-gestures
+description: Use when implementing, composing, or debugging SwiftUI gestures, or adding pointer, keyboard, and VoiceOver alternatives
+---
 
-Comprehensive SwiftUI gesture patterns with composition, state management, and accessibility integration.
+# SwiftUI Gestures
+
+Implementing SwiftUI gestures that combine correctly, reset when they should, and stay usable with VoiceOver, a keyboard, or a pointer.
 
 ## When to Use
 
-- Implementing tap, drag, long press, magnification, or rotation gestures
-- Composing multiple gestures (simultaneously, sequenced, exclusively)
-- Managing gesture state with GestureState
-- Creating custom gesture recognizers
-- Debugging gesture conflicts or unresponsive gestures
-- Making gestures accessible with VoiceOver
-- Cross-platform gesture handling (iOS, macOS, visionOS)
-- Reacting to pointer hover (`onHover`, `hoverEffect`) on iPad, Mac, and iPhone Mirroring
+Use this skill when you're:
+- Implementing tap, drag, long press, magnify, or rotate gestures
+- Combining gestures so they run together, in sequence, or exclusively
+- Managing temporary gesture state with `GestureState`
+- Building a custom gesture
+- Debugging gestures that conflict with each other, a scroll view, or navigation
+- Making a gesture accessible to VoiceOver
+- Handling touch, trackpad, Pencil, and pointer input across iOS, macOS, and visionOS
+- Reacting to pointer hover on iPad, Mac, or iPhone Mirroring
 
-## Key Features
+## Example Prompts
 
-### Gesture Types
-- **TapGesture** – Single and multi-tap recognition
-- **DragGesture** – Pan and swipe interactions
-- **LongPressGesture** – Press and hold actions
-- **MagnificationGesture** – Pinch to zoom
-- **RotationGesture** – Two-finger rotation
+Questions you can ask your assistant that will draw from this skill:
 
-### Gesture Composition
-- **Simultaneously** – Multiple gestures at once (drag + pinch)
-- **Sequenced** – One after another (long press → drag)
-- **Exclusively** – Only one wins (double-tap OR single-tap)
+- "My drag gesture isn't working. The view doesn't move when I drag it."
+- "I have a tap and a drag on the same view, and only the tap works. How do I fix this?"
+- "How do I make people long press before they can drag an item?"
+- "My view stays in the wrong position after the gesture ends."
+- "My drag gesture stops the scroll view from scrolling."
+- "How do I make this custom slider work with VoiceOver?"
+- "How do I let one finger draw while the trackpad scrolls?"
+- "How do I highlight a row when the pointer hovers over it?"
 
-### State Management
-- **GestureState** – Temporary state during gesture (auto-resets)
-- **State** – Permanent committed values
-- **Transaction** – Animation customization during gestures
+## What This Skill Provides
 
-### Advanced Patterns
-- Custom gesture creation conforming to Gesture protocol
-- Velocity and predicted end location
-- Coordinate space handling (local, global, named)
-- Performance optimization (minimize work in .onChanged)
+### Choosing and Building
+- A decision tree from the interaction to the gesture, starting with `Button` for a simple tap
+- Patterns for `TapGesture`, `DragGesture`, `LongPressGesture`, `MagnifyGesture`, and `RotateGesture`
+- Custom gestures, velocity, and predicted end location
 
-### Accessibility
-- VoiceOver integration with accessibilityAdjustableAction
-- Keyboard alternatives for macOS
-- Touch target size compliance
-- Proper accessibility traits for custom gestures
+### Composition and State
+- `simultaneously`, `sequenced`, and `exclusively`, and when each applies
+- `GestureState`, which resets by itself, compared with `State` for committed values
+- Handling a gesture the system cancels
 
-### Cross-Platform
-- iOS touch gestures
-- macOS mouse and trackpad
-- Filtering gestures by input kind (`inputKinds:` on the 27 releases), for touch-display Macs and Sidecar
-- visionOS spatial gestures
-- Platform-specific threshold tuning
+### Accessibility and Keyboards
+- Accessibility actions and adjustable actions for custom gestures
+- Keyboard alternatives on the Mac, and default and cancel shortcuts
 
-### Pointer and Hover
-- `onHover` / `onContinuousHover` reactions, system `hoverEffect` styles
-- Default/cancel keyboard shortcuts and modifier-key observation
-- macOS-only `pointerStyle` gating
+### Platforms and Pointers
+- How each gesture maps to iOS, macOS, and visionOS
+- Filtering by input kind on the 27 releases, for touch-display Macs and Sidecar
+- `onHover`, `onContinuousHover`, `hoverEffect`, and `pointerStyle` (macOS and visionOS only)
 
-## Common Pitfalls
+### Pitfalls, Performance, and Testing
+- Scroll view conflicts, missing coordinate spaces, and rebuilding what `Button` provides
+- Keeping `onChanged` light, and using transactions for smooth animation
+- Troubleshooting, UI tests for gestures, and a manual checklist
 
-1. **Using .onTapGesture instead of Button** – Prefer Button for standard tap actions
-2. **Forgetting GestureState auto-reset** – Use GestureState for temporary state
-3. **Gesture conflicts with ScrollView** – Use .simultaneousGesture appropriately
-4. **Missing accessibility** – Add VoiceOver and keyboard support
-5. **Wrong coordinate space** – Specify coordinateSpace for accurate locations
+## Documentation Scope
 
-## Examples
+This page documents the `gestures` skill (in the `axiom-swiftui` suite), which your assistant loads when you implement or debug gestures. The skill has the code for each pattern, with wrong and right versions.
 
-### Basic Drag with GestureState
-```swift
-@GestureState private var dragOffset = CGSize.zero
-@State private var position = CGSize.zero
+## Related
 
-var body: some View {
-  Circle()
-    .offset(x: position.width + dragOffset.width,
-            y: position.height + dragOffset.height)
-    .gesture(
-      DragGesture()
-        .updating($dragOffset) { value, state, _ in
-          state = value.translation
-        }
-        .onEnded { value in
-          position.width += value.translation.width
-          position.height += value.translation.height
-        }
-    )
-}
-```
-
-### Composed Gestures (Drag + Pinch)
-```swift
-Image("photo")
-  .offset(dragOffset)
-  .scaleEffect(magnificationAmount)
-  .gesture(
-    DragGesture()
-      .updating($dragOffset) { value, state, _ in
-        state = value.translation
-      }
-      .simultaneously(with:
-        MagnificationGesture()
-          .updating($magnificationAmount) { value, state, _ in
-            state = value.magnification
-          }
-      )
-  )
-```
-
-### Accessible Custom Gesture
-```swift
-Image("slider")
-  .gesture(
-    DragGesture()
-      .onChanged { value in
-        updateVolume(value.translation.width)
-      }
-  )
-  .accessibilityElement()
-  .accessibilityLabel("Volume")
-  .accessibilityValue("\(Int(volume))%")
-  .accessibilityAdjustableAction { direction in
-    switch direction {
-    case .increment: volume = min(100, volume + 5)
-    case .decrement: volume = max(0, volume - 5)
-    @unknown default: break
-    }
-  }
-```
-
-## Related Skills
-
-- **accessibility-diag** – Making gestures accessible with VoiceOver
-- **swiftui-performance** – Optimizing gesture performance
-- **ui-testing** – Testing gesture interactions
-- **[touch](/skills/macos/touch)** – Touch on touch-display Macs and Sidecar
+- [accessibility-diag](/diagnostic/accessibility-diag) – Finding and fixing controls that VoiceOver users can't operate
+- [touch](/skills/macos/touch) – Touch on touch-display Macs and Sidecar, including AppKit
+- [swiftui-performance](/skills/ui-design/swiftui-performance) – When a gesture-driven animation drops frames
+- [ui-testing](/skills/ui-design/ui-testing) – Testing gesture interactions
 
 ## Resources
 
-- [Composing SwiftUI Gestures](https://developer.apple.com/documentation/swiftui/composing-swiftui-gestures)
-- [GestureState Documentation](https://developer.apple.com/documentation/swiftui/gesturestate)
-- WWDC 2019-237: Building Custom Views with SwiftUI
+**WWDC**: 2019-237, 2020-10043, 2021-10018
+
+**Docs**: /swiftui/composing-swiftui-gestures, /swiftui/gesturestate, /swiftui/gesture, /swiftui/hoverphase

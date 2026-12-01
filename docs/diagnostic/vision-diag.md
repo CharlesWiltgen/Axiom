@@ -1,189 +1,65 @@
+---
+name: vision-diag
+description: Vision framework diagnostics — subjects or text not detected, low confidence, wrong overlay positions, freezes, scanner and document problems
+---
+
 # Vision Framework Diagnostics
 
-Systematic troubleshooting for Vision framework issues: subjects not detected, missing landmarks, low confidence, performance problems, and coordinate mismatches.
+Systematic troubleshooting for Vision and VisionKit, from photos where nothing is detected to overlays in the wrong place. It also covers slow requests, live scanners, and document scans.
 
-## Core Principle
+## Symptoms This Diagnoses
 
-When Vision doesn't work, the problem is usually:
-
-1. **Environment** (lighting, occlusion, edge of frame) — 30%
-2. **Confidence threshold** (ignoring low confidence data) — 25%
-3. **Orientation** (handler defaults to `.up`; rotated photos look sideways) — 15%
-4. **Threading** (blocking main thread causes frozen UI) — 15%
-5. **Coordinates** (mixing lower-left and top-left origins) — 10%
-6. **API availability** (calling an API newer than the deployment target without a gate, downloadable models not yet downloaded) — 5%
-
-**Always check environment, confidence, AND orientation BEFORE debugging code.** "Nothing detected" on a photo that obviously contains the subject is almost always orientation, not lighting.
+Use when you're experiencing:
+- Nothing detected in a photo that clearly contains the subject
+- Hand, body, or face landmarks that are missing or have low confidence
+- An interface that freezes while a request runs, or a camera feed that drops frames
+- Overlays drawn in the wrong place
+- Person segmentation that misses people in a crowd
+- VisionKit subject lifting that shows no interface
+- Text that isn't detected, is misread, or takes too long
+- Barcodes that aren't detected, or that return the wrong payload
+- `DataScannerViewController` showing a blank screen, or finding nothing
+- Document edges that aren't found, or perspective correction that comes out wrong
+- A resource error the first time tap-to-segment runs on the 27 releases
+- `VN` types that don't exist when you build for watchOS
 
 ## Example Prompts
 
 - "Vision finds no hands in my camera frames. What should I check?"
-- "My face-detection boxes are drawn in the wrong place on screen"
-- "The UI freezes while my Vision request runs"
+- "My face detection boxes are drawn in the wrong place on screen."
+- "The UI freezes while my Vision request runs."
+- "Faces are detected in landscape photos but not portrait ones."
+- "Why does text recognition return the wrong characters?"
+- "DataScannerViewController shows a blank screen."
 - "Vision fails the first time it runs on iOS 27. Is a model still downloading?"
 
-## Common Issues
+## Diagnostic Workflow
 
-### Subject Not Detected
+Your assistant checks the likely causes in order before changing code.
 
-**Symptom**: `request.results` is nil or empty
+1. **Orientation** – Handlers assume an upright image, so a rotated photo looks sideways. Check this first when a photo that clearly contains the subject returns nothing.
+2. **Detection** – Run diagnostic code to separate a failed request from a request that found nothing.
+3. **Confidence** – Print each landmark's score, then look at lighting, occlusion, and subjects near the edge of the frame.
+4. **Threading** – Confirm Vision isn't running on the main thread.
+5. **Symptom pattern** – Follow the decision tree to one of the skill's patterns for pose, faces, performance, coordinates, crowded scenes, VisionKit, text, barcodes, scanners, or documents.
 
-**Diagnostic steps**:
-1. Verify request succeeded (no error thrown)
-2. Check subject size (should be >10% of image)
-3. Inspect lighting and contrast
-4. Ensure subject not at edge of frame
+The skill estimates a fix time for each symptom. It also compares the original `VN` API with the modern Swift API, which returns typed results, runs off the main actor, and converts coordinates for you.
 
-**Common causes**:
-- Subject too small
-- Poor lighting/blur
-- Low contrast with background
-- Partial occlusion at edge
+## Documentation Scope
 
-### Hand Pose Missing Landmarks
+This page documents the `vision-diag` skill (in the `axiom-vision` suite), which your assistant loads when a Vision feature misbehaves. The skill includes the diagnostic code, a fix for each pattern, and a production crisis scenario.
 
-**Symptom**: Hand detected but landmarks have low confidence
+- For choosing the right API in the first place, see [vision-framework](/skills/computer-vision/vision)
+- For API details and the watchOS subset, see [vision-ref](/reference/vision-ref)
 
-**Diagnostic code**:
+## Related
 
-```swift
-let allPoints = try observation.recognizedPoints(.all)
-
-for (key, point) in allPoints {
-    if point.confidence < 0.3 {
-        print("\(key): LOW CONFIDENCE (\(point.confidence))")
-    }
-}
-```
-
-**Common causes**:
-- Hand parallel to camera (rotate hand toward lens)
-- Hand near edge of frame
-- Gloves or occlusion
-- Feet misidentified as hands
-
-### UI Freezing
-
-**Symptom**: App freezes during Vision processing
-
-**Diagnostic**:
-
-```swift
-print("Thread: \(Thread.isMainThread ? "MAIN" : "Background")")
-```
-
-**Fix**: Move to background queue
-
-```swift
-DispatchQueue.global(qos: .userInitiated).async {
-    let request = VNGenerateForegroundInstanceMaskRequest()
-    try? handler.perform([request])
-
-    DispatchQueue.main.async {
-        // Update UI
-    }
-}
-```
-
-### Overlays in Wrong Position
-
-**Symptom**: UI overlays don't align with detected features
-
-**Root cause**: Coordinate system mismatch (Vision uses lower-left origin, UIKit uses top-left)
-
-**Fix**:
-
-```swift
-// ❌ WRONG
-let uiY = visionPoint.y * height
-
-// ✅ CORRECT
-let uiY = (1 - visionPoint.y) * height  // Flip Y axis
-```
-
-### Person Segmentation Missing People
-
-**Symptom**: `VNGeneratePersonInstanceMaskRequest` detects fewer people than expected
-
-**Root cause**: API segments up to 4 people maximum
-
-**Diagnostic**:
-
-```swift
-let faceRequest = VNDetectFaceRectanglesRequest()
-try handler.perform([faceRequest])
-
-let faceCount = faceRequest.results?.count ?? 0
-
-if faceCount > 4 {
-    print("Crowded scene - some people will be missed/combined")
-}
-```
-
-**Fix**: Fallback to `VNGeneratePersonSegmentationRequest` (single mask for all people)
-
-### Request Fails on First Use (iOS 27+ Downloadable Assets)
-
-**Symptom**: `GenerateIterativeSegmentationRequest` (tap-to-segment) throws a resource error the first time it runs
-
-**Root cause**: The segmentation model is not on-device by default — first use requires a download
-
-**Fix**:
-
-```swift
-if case .notReady = await request.assetStatus {
-    try await request.downloadAssets()
-}
-```
-
-### Missing API on watchOS
-
-**Symptom**: Compiler error — `VNImageRequestHandler`, `VNDetectTextRectanglesRequest`, `VNDetectHumanBodyPoseRequest`, or other `VN*` types not found when building for watchOS 27+
-
-**Root cause**: On watchOS 27 the modern Swift Vision API is the only Vision API. Legacy `VN*` request classes do not exist on the watch, and the available request set is a subset — text recognition and pose requests are not available.
-
-**Fix**: Check `vision-ref.md` (Vision on watchOS section) for the supported subset before porting Vision code to watchOS. Use `#if os(watchOS)` guards to exclude unsupported requests or provide a fallback.
-
-## Performance Optimization
-
-### Slow Processing
-
-**Diagnostic**: Measure request time
-
-```swift
-let start = CFAbsoluteTimeGetCurrent()
-try handler.perform([request])
-let elapsed = CFAbsoluteTimeGetCurrent() - start
-
-print("Request took \(elapsed * 1000)ms")
-```
-
-**Common fixes**:
-
-| Cause | Fix | Time Saved |
-|-------|-----|------------|
-| `maximumHandCount` = 10 | Set to actual need (2) | 50-70% |
-| Processing every frame | Skip frames (every 3rd) | 66% |
-| Full-res images | Downscale to 1280x720 | 40-60% |
-
-## Quick Reference
-
-| Symptom | First Check | Pattern | Est. Time |
-|---------|-------------|---------|-----------|
-| No results | Subject size/lighting | Environment | 30 min |
-| Low confidence | Hand/body orientation | Confidence | 45 min |
-| UI freezes | Thread check | Threading | 15 min |
-| Wrong position | Coordinate conversion | Coordinates | 20 min |
-| Missing people (>4) | Face count | Crowded scene | 30 min |
-| Fails on first use (iOS 27+) | `assetStatus` | Downloadable assets | 10 min |
-| API not found (watchOS 27+) | Only the modern Swift Vision subset exists on watch — no VN* classes, no text/pose | watchOS API subset | 5 min |
+- [camera-capture-diag](/diagnostic/camera-capture-diag) – When the frames themselves are wrong, frozen, or rotated
+- [swift-concurrency](/skills/concurrency/swift-concurrency) – Moving analysis off the main actor safely
+- [swiftui-performance](/skills/ui-design/swiftui-performance) – When the interface is slow but Vision isn't the cause
 
 ## Resources
 
-- [Vision Framework (Main Skill)](/skills/computer-vision/vision) – Implementation patterns
-- [Vision Framework API Reference](/reference/vision-ref) – Complete API docs
+**WWDC**: 2019-234, 2020-10653, 2021-10041, 2022-10024, 2022-10025, 2023-10176, 2025-272, 2026-237
 
-### Apple Documentation
-
-- [Vision Framework](https://developer.apple.com/documentation/vision)
-- [Vision Performance Best Practices](https://developer.apple.com/documentation/vision/applying_mps_graphs_to_vision_requests)
+**Docs**: /vision, /vision/vnrecognizetextrequest, /visionkit

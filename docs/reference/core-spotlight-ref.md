@@ -1,119 +1,82 @@
 ---
 name: core-spotlight-ref
-description: Reference — Core Spotlight and NSUserActivity guide for indexing app content, Spotlight search, Siri predictions, and Handoff
+description: Core Spotlight and NSUserActivity reference — indexing app content, semantic search, Siri predictions, Handoff, and continuation
 ---
 
-# Core Spotlight & NSUserActivity
+# Core Spotlight and NSUserActivity Reference
 
-Complete reference for Core Spotlight framework and NSUserActivity — make app content discoverable in Spotlight search, enable Siri predictions, and support Handoff.
+A lookup reference for making app content searchable with Core Spotlight, and for marking what someone is doing with `NSUserActivity`. Core Spotlight indexes all your content; `NSUserActivity` describes the current screen for search, Siri predictions, and Handoff.
 
-## When to Use
+## When to Use This Reference
 
-- Index app content (documents, notes, orders, messages) for Spotlight
-- Use NSUserActivity for Handoff or Siri predictions
-- Choose between CSSearchableItem, IndexedEntity, and NSUserActivity
-- Implement activity continuation from Spotlight results
-- Batch index for performance
-- Delete indexed content
-- Debug Spotlight search not finding app content
-- Expose custom file types to Spotlight on macOS, where File Import extensions do nothing and a Spotlight importer plugin is the path
-- Integrate NSUserActivity with App Intents (appEntityIdentifier)
-- Configure semantic / on-device LLM search over indexed content with `SearchableItemAttribute` (iOS 27)
+Use this reference when you're:
+- Indexing documents, notes, orders, or messages for Spotlight
+- Choosing between `CSSearchableItem`, `IndexedEntity`, and `NSUserActivity`
+- Giving an on-device language model search over your index
+- Adding Handoff, Siri predictions, or Quick Note links
+- Opening the right screen when someone taps a Spotlight result
+- Batching, updating, expiring, or deleting indexed content
+- Exposing a custom file type to Spotlight on the Mac
+- Debugging content that doesn't appear in Spotlight
 
-## When to Use Each API
+## Example Prompts
 
-| Use Case | Approach |
-|----------|----------|
-| User viewing specific screen | NSUserActivity |
-| Index all app content | CSSearchableItem |
-| App Intents entity search | IndexedEntity |
-| Handoff between devices | NSUserActivity |
-| Background content indexing | CSSearchableItem batch |
-| LLM search over app content (OS 27) | SpotlightSearchTool |
+Questions you can ask your assistant that will draw from this reference:
 
-**Apple guidance:** Use NSUserActivity for user-initiated activities (screens currently visible), not as a general indexing mechanism. For comprehensive content indexing, use Core Spotlight's CSSearchableItem.
+- "How do I index my app's notes in Spotlight?"
+- "Should I use NSUserActivity or CSSearchableItem?"
+- "How do I index thousands of items efficiently?"
+- "How do I open the right order when someone taps a Spotlight result?"
+- "Why did my indexed items disappear after a month?"
+- "How do I remove everything from the index when someone signs out?"
+- "How do I let a LanguageModelSession search my app's content?"
+- "Why does my Spotlight import extension do nothing on macOS?"
 
-## Core Spotlight (CSSearchableItem)
+## What's Covered
 
-### Creating Searchable Items
+### Choosing an API
+- Use cases for `NSUserActivity`, `CSSearchableItem`, and `IndexedEntity`
 
-```swift
-import CoreSpotlight
-import UniformTypeIdentifiers
+### Core Spotlight
+- `CSSearchableItem`, `uniqueIdentifier`, `domainIdentifier`, expiration dates
+- `CSSearchableItemAttributeSet`: common, document, and message attributes
+- `CSSearchableIndex`: batch indexing; deletion by identifier, by domain, or all
+- `CSIndexExtensionRequestHandler`, and `CSImportExtension` limits on macOS
 
-let attributes = CSSearchableItemAttributeSet(contentType: .item)
-attributes.title = "Order #1234"
-attributes.contentDescription = "Medium latte with oat milk"
-attributes.keywords = ["coffee", "latte", "order"]
-attributes.thumbnailData = imageData
+### App Intents Integration
+- Items created from an app entity, and entities associated with an existing item
+- `appEntityIdentifier` on an activity, and on-screen content tagging
 
-let item = CSSearchableItem(
-    uniqueIdentifier: order.id.uuidString,
-    domainIdentifier: "orders",
-    attributeSet: attributes
-)
+### Semantic Search (27 releases; not tvOS or watchOS)
+- `SearchableItemAttribute`
+- `SpotlightSearchTool`: sources, index delegate, streaming results, guidance profiles, `ContactResolver`, pipeline stages, evaluation
 
-CSSearchableIndex.default().indexSearchableItems([item])
-```
+### Protection Classes (27 releases)
+- `protectionClass`, `CSSearchableIndexDescription`, `searchableItems(forIdentifiers:protectionClass:)`
 
-### Batch Indexing
+### NSUserActivity
+- Eligibility properties, `becomeCurrent()`, `resignCurrent()`, Quick Note
+- Continuation in UIKit and SwiftUI, searchable item continuation, deleting saved activities
 
-Always batch operations for performance:
+### Testing and Best Practices
+- Checking the index, console logs, and common issues
+- Selective indexing, domain identifiers, rich metadata, and missing content
+- A complete example
 
-```swift
-// ✅ GOOD: Batch index
-let items = orders.map { $0.asSearchableItem() }
-CSSearchableIndex.default().indexSearchableItems(items)
+## Documentation Scope
 
-// ❌ BAD: Index one at a time
-for order in orders {
-    CSSearchableIndex.default().indexSearchableItems([order.asSearchableItem()])
-}
-```
+This page documents the `core-spotlight-ref` skill (in the `axiom-integration` suite). The skill has the code and property lists behind each name here.
 
-## NSUserActivity
+- For `IndexedEntity` and the rest of App Intents, see [app-intents-ref](/reference/app-intents-ref)
 
-Mark important screens for prediction and search:
+## Related
 
-```swift
-func viewOrder(_ order: Order) {
-    let activity = NSUserActivity(activityType: "com.app.viewOrder")
-    activity.title = order.coffeeName
-    activity.isEligibleForSearch = true
-    activity.isEligibleForPrediction = true
-    activity.persistentIdentifier = order.id.uuidString
+- [app-discoverability](/skills/integration/app-discoverability) – Where Spotlight fits in an overall discoverability plan
+- [app-shortcuts-ref](/reference/app-shortcuts-ref) – Making actions, rather than content, available at once
+- [foundation-models-ref](/reference/foundation-models-ref) – The sessions and tools that `SpotlightSearchTool` plugs into
 
-    // Connect to App Intents — EntityIdentifier, not a raw String
-    activity.appEntityIdentifier = EntityIdentifier(for: OrderEntity.self, identifier: order.id)
+## Resources
 
-    activity.becomeCurrent()
-    self.userActivity = activity
-}
-```
+**WWDC**: 2015-709, 2025-260, 2026-246
 
-## App Intents Integration
-
-Connect NSUserActivity and Core Spotlight to App Intents:
-
-```swift
-// NSUserActivity → App Intent
-activity.appEntityIdentifier = EntityIdentifier(for: OrderEntity.self, identifier: order.id)
-
-// Core Spotlight → App Intent
-let item = CSSearchableItem(appEntity: orderEntity)
-```
-
-**Benefits:**
-- Automatic "Find" actions in Shortcuts
-- Direct entity results in Spotlight search
-- Automatic Siri suggestions based on app entities
-
-## SpotlightSearchTool (OS 27)
-
-`SpotlightSearchTool` (in the CoreSpotlight + FoundationModels cross-import overlay) lets a `LanguageModelSession` search your app's Core Spotlight index for grounded responses — with configurable sources, guidance profiles, contact resolution, custom pipeline stages, and streaming results for UI. The full API surface lives in the skill itself.
-
-## Related Skills
-
-- [app-intents-ref](/reference/app-intents-ref) – App Intents framework including IndexedEntity
-- [app-discoverability](/skills/integration/app-discoverability) – Strategic guide for making apps discoverable
-- [app-shortcuts-ref](/reference/app-shortcuts-ref) – App Shortcuts for instant availability
+**Docs**: /corespotlight, /corespotlight/cssearchableitem, /corespotlight/spotlightsearchtool, /foundation/nsuseractivity
