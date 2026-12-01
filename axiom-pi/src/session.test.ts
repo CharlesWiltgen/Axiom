@@ -654,9 +654,9 @@ describe("project detection parity with project_detect.py", () => {
 });
 
 describe("AXIOM_TOOLS", () => {
-  it("names exactly the helpers the plugin ships in tools/", () => {
+  it("discovers shipped helpers except axui, which must resolve from the selected checkout", () => {
     const toolsDir = path.resolve(import.meta.dirname!, "..", "..", ".claude-plugin", "plugins", "axiom", "tools");
-    const shipped = fs.readdirSync(toolsDir).filter(name => !name.startsWith(".")).sort();
+    const shipped = fs.readdirSync(toolsDir).filter(name => !name.startsWith(".") && name !== "axui").sort();
     expect(AXIOM_TOOLS.map(tool => tool.name).sort()).toEqual(shipped);
   });
 });
@@ -671,4 +671,11 @@ describe("axbuild discovery", () => {
     expect(context).toContain("collection");
     expect(findOnPath("axbuild", { PATH: "/missing" }, () => false)).toBeNull();
   });
+});
+
+it("requires the exact axui checkout before a help probe even when PATH is empty", () => {
+  const context = buildAxiomContext({ now: new Date(2026, 9, 8), toolchain: null, availableTools: [] });
+  expect(context).toMatch(/read axiom-tools \(axui-ref\) first[^\n]*selected Axiom checkout[^\n]*PATH symlink[^\n]*exact launcher[^\n]*absolute path/);
+  expect(context).not.toContain("`axui --help`");
+  expect(fs.existsSync(/\(`([^`]+\/tools\/axui)`\)/.exec(context)?.[1] ?? "")).toBe(true);
 });

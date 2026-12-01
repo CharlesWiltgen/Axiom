@@ -13,7 +13,7 @@ Each place you use your account loads a different part of the plugin:
 | <!--ax:agents-->44<!--/ax--> agents | No | Yes | Yes |
 | Hooks (session context, skill routing, write guardrails) | No | Yes | Yes |
 
-Axiom's command-line tools (`axbuild`, `xcproject`, `xclog`, `xcsym`, `xcui`, `xcprof`) are macOS programs for Apple Silicon. They need a session that runs commands on your Mac, which Claude Code does, including Claude Desktop's Code tab. Chat never runs them. See [Tools](/tools/).
+Chat and Cowork supply guidance, not the native axui runtime. To run axui and the other bundled command-line tools on an Apple Silicon Mac, use the Claude Code plugin, including in Claude Desktop's Code tab. See [Tools](/tools/).
 
 ## Prerequisites
 

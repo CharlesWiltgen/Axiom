@@ -1341,7 +1341,7 @@
       "disposition": "external-via-axiom-mcp"
     },
     {
-      "name": "xcui",
+      "name": "axui",
       "disposition": "separate-checkout-no-mcp-wrapper"
     }
   ],

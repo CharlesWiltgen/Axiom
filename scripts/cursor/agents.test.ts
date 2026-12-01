@@ -135,7 +135,7 @@ test("renders every canonical agent with native Cursor delegation language", () 
   }
 });
 
-test("routes agent binary workflows through Axiom MCP tools and gives xcui a degraded path", () => {
+test("routes agent binary workflows through Axiom MCP tools", () => {
   const transformed = new Map(loadCursorSource(process.cwd()).agents.map((agent) => [
     agent.name,
     transformAgent(agent, "full").file.content,
@@ -160,13 +160,6 @@ test("routes agent binary workflows through Axiom MCP tools and gives xcui a deg
   for (const [agent, content] of transformed) {
     assert.doesNotMatch(content, wrappedCommandResidue, agent);
   }
-
-  const simulator = transformed.get("simulator-tester");
-  assert.ok(simulator);
-  assert.match(simulator, /`xcui` is Axiom's own tool, distributed separately from the Cursor plugin/);
-  assert.match(simulator, /check `command -v xcui`/);
-  assert.match(simulator, /check `command -v axe`/);
-  assert.match(simulator, /If neither tool is available, stop UI automation/);
 });
 
 test("preserves concrete profiling arguments in emitted MCP guidance", () => {
@@ -185,17 +178,23 @@ test("preserves concrete profiling arguments in emitted MCP guidance", () => {
   assert.doesNotMatch(content, /axiom_xcprof_record` MCP tool[^\n]*--(?:preset|instrument|attach|time-limit)/);
 });
 
-test("describes xcui ownership and setup and limits AXe fallback to compatible input verbs", () => {
+test("gives the live UI agent a verified axui checkout without expanding static auditors' scope", () => {
   const source = loadCursorSource(process.cwd());
-  const simulator = source.agents.find((agent) => agent.name === "simulator-tester");
-  assert.ok(simulator);
-  const content = transformAgent(simulator, "full").file.content;
+  for (const [name, live] of [["simulator-tester", true], ["resize-auditor", false], ["accessibility-auditor", false]] as const) {
+    const agent = source.agents.find((entry) => entry.name === name);
+    assert.ok(agent);
+    const content = transformAgent(agent, "full").file.content;
 
-  assert.match(content, /`xcui` is Axiom's own tool, distributed separately from the Cursor plugin/);
-  assert.match(content, /AXe fallback is limited to compatible input verbs/);
-  assert.match(content, /AXe cannot replace `wait`, `assert`, `a11y`, `dialog`, `voiceover`, `resize`, or `doctor`/);
-  assert.doesNotMatch(content, /on PATH automatically only on Claude Code|`xcui` \(bundled\)|\*\*xcui\*\*: bundled/i);
-  assert.doesNotMatch(content, /use AXe directly with equivalent arguments/);
+    assert.match(content, /skills\/axui-ref\.md/, name);
+    if (live) {
+      assert.match(content, /\.claude-plugin\/plugins\/axiom\/tools\/axui/, name);
+      assert.match(content, /no Axiom MCP wrapper/, name);
+      assert.match(content, /stop UI automation/, name);
+    } else {
+      assert.doesNotMatch(content, /Cursor UI Tool Availability/, name);
+    }
+    assert.doesNotMatch(content, /\bxcui\b|\baxiom_axui_|command -v axe|axe tap|AXe may be used/, name);
+  }
 });
 
 test("rejects agents whose filename does not match their canonical name", () => {

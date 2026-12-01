@@ -3,7 +3,7 @@
 
 ## Overview
 
-**This skill covers editing a *running* app in place** — change a view body, save, and watch the live app update on the simulator or a real device with state preserved, no rebuild and no relaunch. For the *preview* canvas loop see `skills/previews.md`; for the agent-driven build/drive/screenshot loop see the `xcui` tool + `simulator-tester` agent.
+**This skill covers editing a *running* app in place** — change a view body, save, and watch the live app update on the simulator or a real device with state preserved, no rebuild and no relaunch. For the *preview* canvas loop see `skills/previews.md`; for the agent-driven build/drive/screenshot loop see the `axui` tool + `simulator-tester` agent.
 
 **Core principle**: hot reload is the tightest loop for iterating on a view *inside its real app context* — real navigation depth, real model state, real device sensors — exactly what the preview canvas isolates away. It is a **debug-only** development tool and never ships in a release build.
 
@@ -118,7 +118,7 @@ Match the loop to the task — they are complementary, not competing:
 | A view that needs real sensors / perf / Dynamic Type on hardware | **On-device previews** (`skills/previews.md`) or hot reload |
 | A view *inside the running app* with real navigation + model state | **Hot reload** (this skill) |
 | Untethered device control + diagnostics (no code injection) | **Device Hub / `devicectl`** (`axiom-tools (skills/device-control-ref.md)`) |
-| Agent drives the app and screenshots each change | **`xcui` + `simulator-tester` + `xclog`** |
+| Agent drives the app and screenshots each change | **`axui` + `simulator-tester` + `xclog`** |
 
 ## Resources
 

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -72,12 +73,103 @@ async function fixture(t: TestContext) {
       },
     }),
   );
-  for (const helper of helpers)
+  for (const helper of helpers.filter(name => name !== "axui"))
     await fs.writeFile(path.join(root, "tools", helper), healthyHelper, {
       mode: 0o755,
     });
+  await packedAxui(root);
   return root;
 }
+
+const PART_LIMIT = 4 * 1024 * 1024;
+
+async function packedAxui(root: string, payloads = [Buffer.from("synthetic archive")]) {
+  const tools = path.join(root, "tools");
+  const archive = createHash("sha256");
+  const names = [];
+  for (const [index, bytes] of payloads.entries()) {
+    const name = `.axui.zip.${String(index).padStart(4, "0")}`;
+    archive.update(bytes);
+    await fs.writeFile(path.join(tools, name), bytes, { mode: 0o644 });
+    names.push(name);
+  }
+  const template = await fs.readFile(new URL("./axui-codex-launcher.sh", import.meta.url), "utf8");
+  const launcher = template.replace("@ARCHIVE_PARTS@", names.join(" "))
+    .replace("@ARCHIVE_SHA256@", archive.digest("hex"))
+    .replace("@ENTRY@", "axui");
+  await fs.writeFile(path.join(tools, "axui"), launcher, { mode: 0o755 });
+  return { launcher, names, tools };
+}
+
+describe("packed axui doctor", () => {
+  it("should refuse a shell impostor without executing it", async (t) => {
+    const root = await fixture(t);
+    const file = path.join(root, "tools/axui");
+    await fs.writeFile(file, "#!/bin/sh\nprintf executed > launcher-marker\nexit 0\n");
+
+    const report = await inspectInstallation({ packageRoot: root, platform: "darwin", arch: "arm64" });
+    const executed = await fs.stat(path.join(root, "launcher-marker")).then(() => true, () => false);
+    assert.deepEqual([report.helpers.axui, executed], [{ status: "invalid" }, false]);
+  });
+
+  for (const [platform, arch, status] of [
+    ["darwin", "arm64", "package_verified"],
+    ["linux", "arm64", "unsupported_platform"],
+    ["darwin", "x64", "wrong_architecture"],
+  ] as const) {
+    it(`should report ${status} for an intact archive on ${platform}/${arch}`, async (t) => {
+      const root = await fixture(t);
+      await packedAxui(root, [Buffer.alloc(PART_LIMIT, 1), Buffer.from("last")]);
+      const report = await inspectInstallation({ packageRoot: root, platform, arch });
+      assert.deepEqual(report.helpers.axui, { status });
+    });
+  }
+
+  for (const [mutation, expected] of [
+    ["missing launcher", "missing"],
+    ["non-executable launcher", "not_executable"],
+    ["linked launcher", "invalid"],
+    ["changed launcher", "invalid"],
+    ["missing part", "invalid"],
+    ["extra part", "invalid"],
+    ["reordered parts", "invalid"],
+    ["short middle part", "invalid"],
+    ["oversized final part", "invalid"],
+    ["linked part", "invalid"],
+    ["changed digest", "invalid"],
+  ] as const) {
+    it(`should reject ${mutation} without spawning axui`, async (t) => {
+      const root = await fixture(t);
+      const { launcher, names, tools } = await packedAxui(root, [Buffer.alloc(PART_LIMIT, 1), Buffer.from("last")]);
+      const entry = path.join(tools, "axui");
+      const first = path.join(tools, names[0]);
+      const second = path.join(tools, names[1]);
+      switch (mutation) {
+      case "missing launcher": await fs.unlink(entry); break;
+      case "non-executable launcher": await fs.chmod(entry, 0o644); break;
+      case "linked launcher":
+        await fs.rename(entry, path.join(tools, "not-the-launcher"));
+        await fs.symlink("not-the-launcher", entry);
+        break;
+      case "changed launcher": await fs.writeFile(entry, launcher + "# not canonical\n"); break;
+      case "missing part": await fs.unlink(first); break;
+      case "extra part": await fs.writeFile(path.join(tools, ".axui.zip.0002"), "extra"); break;
+      case "reordered parts":
+        await fs.writeFile(entry, launcher.replace(names.join(" "), [...names].reverse().join(" ")));
+        break;
+      case "short middle part": await fs.truncate(first, PART_LIMIT - 1); break;
+      case "oversized final part": await fs.truncate(second, PART_LIMIT + 1); break;
+      case "linked part":
+        await fs.rename(second, path.join(tools, "not-a-part"));
+        await fs.symlink("not-a-part", second);
+        break;
+      case "changed digest": await fs.writeFile(second, "diff"); break;
+      }
+      const report = await inspectInstallation({ packageRoot: root, platform: "darwin", arch: "arm64" });
+      assert.deepEqual(report.helpers.axui, { status: expected });
+    });
+  }
+});
 
 describe("inspectInstallation", () => {
   it("should probe exactly the helpers the plugin ships", async () => {
@@ -158,7 +250,7 @@ describe("inspectInstallation", () => {
   });
   it("should distinguish package integrity from unobserved host capabilities", async (t) => {
     const root = await fixture(t);
-    const report = await inspectInstallation({ packageRoot: root });
+    const report = await inspectInstallation({ packageRoot: root, platform: "darwin", arch: "arm64" });
     assert.deepEqual(report, {
       schemaVersion: 1,
       package: { status: "ok", version },
@@ -177,7 +269,7 @@ describe("inspectInstallation", () => {
         versionMatch: "unknown",
       },
       helpers: Object.fromEntries(
-        helpers.map((name) => [name, { status: "available" }]),
+        helpers.map((name) => [name, { status: name === "axui" ? "package_verified" : "available" }]),
       ),
       host: { status: "not_supplied", version: null },
       xcode: { status: "unknown", version: null },
@@ -195,7 +287,7 @@ describe("inspectInstallation", () => {
   ]) {
     it(`should report ${name} without leaking helper output`, async (t) => {
       const root = await fixture(t);
-      const helperPath = path.join(root, "tools/xcui");
+      const helperPath = path.join(root, "tools/xcsym");
       if (mode === "missing") await fs.unlink(helperPath);
       if (mode === "permissions") await fs.chmod(helperPath, 0o644);
       if (mode === "architecture" || mode === "platform") {
@@ -219,7 +311,7 @@ describe("inspectInstallation", () => {
         arch: "arm64",
         timeoutMs: mode === "timeout" ? 150 : 3000,
       });
-      assert.deepEqual(report.helpers.xcui, { status: expected });
+      assert.deepEqual(report.helpers.xcsym, { status: expected });
       assert.doesNotMatch(
         JSON.stringify(report),
         /secret-path|axiom-doctor-test|nonexistent/,
@@ -343,7 +435,7 @@ describe("inspectInstallation", () => {
       assert.deepEqual(
         report.helpers,
         Object.fromEntries(
-          helpers.map((name) => [name, { status: "available" }]),
+          helpers.map((name) => [name, { status: name === "axui" ? "package_verified" : "available" }]),
         ),
       );
   });

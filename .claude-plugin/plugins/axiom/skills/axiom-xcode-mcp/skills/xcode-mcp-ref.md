@@ -745,4 +745,4 @@ Searches Apple Developer Documentation using semantic matching.
 
 **Docs**: /xcode/mcp-server, /xcode/giving-external-agents-access-to-xcode
 
-**Skills**: axiom-xcode-mcp (skills/xcode-mcp-setup.md), axiom-xcode-mcp (skills/xcode-mcp-tools.md), axiom-xcode-mcp (skills/axe-ref.md), axiom-tools (skills/device-control-ref.md)
+**Skills**: axiom-xcode-mcp (skills/xcode-mcp-setup.md), axiom-xcode-mcp (skills/xcode-mcp-tools.md), axiom-tools (skills/device-control-ref.md), axiom-tools (skills/axui-ref.md)

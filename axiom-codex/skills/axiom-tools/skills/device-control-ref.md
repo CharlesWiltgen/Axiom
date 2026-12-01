@@ -11,7 +11,7 @@ dev/CI loop needs no running Xcode.
 |------|------|----------------------|
 | `devicectl` (CLI) | configure + interact with a booted sim OR physical device through one `-d <udid>` selector; install/launch/inspect; capture screenshots + screen recordings; status-bar overrides incl. a `screenshot` preset; drive free resize (`appResize`) `OS27`; stable `--json-output` | No |
 | `simctl` (CLI) | simulator lifecycle (create/boot/shutdown/erase) + sim-only state: push, privacy permissions, media, `openurl`, `ui appearance`; shares the `status_bar` override store with devicectl and solely owns `--operatorName` | No |
-| `xcui` (Axiom) | drive in-app UI + accessibility tree (tap/assert, VoiceOver order); toggle a11y settings | No |
+| `axui` (Axiom) | scoped UI inspection, input, assertions; simulator native audit, actual speech and computed traversal | No IDE window |
 | `xclog` (Axiom) | capture simulator/device console | No |
 | `xcsym` (Axiom) | symbolicate crashes (`.ips`, MetricKit, `.crash`) | No |
 | `xcprof` (Axiom) | record/analyze xctrace CPU & network profiles | No |
@@ -19,14 +19,14 @@ dev/CI loop needs no running Xcode.
 | `mcpbridge` (Xcode MCP) | IDE tools — build, test, render previews, project read | 26.x: **yes**. 27: no, via headless `mcp-server` (needs a `sudo` opt-in) `OS27` |
 
 **Answer to "control the device without Xcode running":** all of it.
-`devicectl` + `simctl` + Axiom's `xcui`/`xclog`/`xcsym`/`xcprof` cover the full scriptable
+`devicectl` + `simctl` + Axiom's `axui`/`xclog`/`xcsym`/`xcprof` cover the full scriptable
 surface headlessly with no privilege escalation. On Xcode 27 the MCP bridge joins them —
 `sudo xcrun mcp-server enable` runs the tool service with Xcode.app closed
 (`axiom-xcode-mcp`) — so uptime is no longer what separates them `OS27`.
 
-Pick on **capability and privilege** instead. `xcui` asserts, waits, toggles accessibility
-settings, and computes VoiceOver announcements, and the whole CLI set runs unprivileged —
-decisive in CI, where `sudo` is often unavailable. MCP owns what only the IDE knows: build
+Pick on **capability and privilege** instead. `axui` waits and asserts in a pinned app session, restores temporary accessibility settings
+when cleanup is verified, and distinguishes computed traversal, actual speech and native audit.
+The CLI workflow does not require opening the Xcode IDE or opting in to the headless MCP service. MCP owns what only the IDE knows: build
 state and rendered previews. On Xcode 26.x the old rule still holds — `mcpbridge` alone
 needs a running Xcode with a project open.
 
@@ -115,7 +115,7 @@ CI order is unchanged at the front: simctl or xcodebuild boots the sim → devic
 | `device settings biometrics [--enable\|--disable]` | works (verified) | enroll / unenroll Face ID / Touch ID |
 | `device simulate biometrics --success\|--failure` | works (verified) | drive a match / no-match |
 | `device settings appearance --mode light\|dark` | works (verified) | force Dark/Light; also `--look-and-feel clear\|tinted`, text size, contrast |
-| `device settings voiceover --enable\|--disable` (also `device info voiceover`) | works (verified) `OS27` | toggle VoiceOver — the one a11y toggle `xcui` omitted for lack of a mechanism. On a simulator it sets the flag apps read (`isVoiceOverRunning`); no screen reader runs |
+| `device settings voiceover --enable\|--disable` (also `device info voiceover`) | works (verified) `OS27` | set or query VoiceOver on the selected target. A setting readback or `isVoiceOverRunning` does not prove live speech. Use the separate axui checkpoint where supported |
 | `device simulate location` | available | inject location |
 | `device simulate statusBar` (`preset`/`override`/`show`/`clear`) | works (verified) | clean status bar for screenshots — see Status bar for screenshots below |
 | `device process sendMemoryWarning` | available | memory-pressure scenarios |
@@ -196,7 +196,7 @@ Reach for these only when devicectl capture doesn't fit — none reach a physica
 | `simctl io <udid> screenshot [--type png] [--display <port>] [--mask ignored\|alpha\|black] <file>` | sim PNG; `-` writes to stdout | sim only; `--display` takes a port UUID from `simctl io <udid> enumerate` (not devicectl's `uniqueId`) |
 | `simctl io <udid> recordVideo [--codec h264\|hevc] [--mask ignored\|black] <file>` | sim video to a `.mov` | default codec is `hevc` (devicectl defaults `h264`); stop with SIGINT; sim only. `--mask alpha` is accepted but unsupported for video — it renders black |
 | `simctl io <udid> screenConfig power on\|off` | force a sim display off/on | sim only; leaves the framebuffer black until the device is rebooted — see A black capture on a simulator |
-| `axe record-video --output f.mp4` / `axe stream-video` | sim video / live preview stream (mjpeg, jpeg, ffmpeg, bgra) | sim only; `record-video` stops on Ctrl+C — see `axiom-xcode-mcp (skills/axe-ref.md)` |
+| axui `startRecording` / `stopRecording` | recording of the pinned simulator display in an app session | verify the retained artifact and scope; see axiom-tools (skills/axui-ref.md) |
 
 ### A black capture on a simulator, and what it is not
 
@@ -209,9 +209,9 @@ there is no physical-device equivalent of this command):
 | Screen powered off | **fails**: `Timeout waiting for screen surfaces` | still reports `backlightState: activeOn` |
 | After `screenConfig power on` | **succeeds, entirely black** | same |
 
-The second row is the dangerous one: exit 0, a valid PNG, and `axe describe-ui` still
-returns the full tree with real frames. The state is also sticky — `axe button home`,
-`axe button lock`, a tap, and a second `power off` → `power on` cycle all left the
+The second row is the dangerous one: exit 0, a valid PNG, and the accessibility
+tree still reads in full with real frames. The state is also sticky — pressing Home or
+Lock, a tap, and a second `power off` → `power on` cycle all left the
 framebuffer black; `xcrun simctl shutdown <udid>` followed by `boot` restored real pixels.
 
 **`backlightState` is worth reading first — it just doesn't see this one.** It tracks a
@@ -230,11 +230,10 @@ So, in order, when a capture comes back black:
    after the device boots, so a fresh boot can send you chasing a display or `screenConfig`
    cause that isn't there.
 2. **Read the accessibility tree.** A full tree with black pixels points at the display
-   rather than the app; an empty tree points at the app, though it also covers axe failing
-   to attach or an accessibility-opaque view, so it narrows rather than concludes.
+   rather than the app; an empty tree points at the app, though it also covers a failed attach or an accessibility-opaque view, so it narrows rather than concludes.
 3. **Only then suspect the app.**
 
-In the tested iPhone 17 simulator, the lock screen stayed lit 20 s after `axe button lock`.
+In the tested iPhone 17 simulator, the lock screen stayed lit 20 s after locking.
 Locking did not explain that simulator's black `screenConfig` capture. Check display
 and lock state on the selected device before attributing a black frame to its app.
 
@@ -393,12 +392,9 @@ is displayed in Device Hub.
 
 Free resize is **scriptable**. Device Hub's resize mode is the manual equivalent.
 
-> **Use `xcui resize sweep` for breakpoint testing.** It wraps everything below — session
-> lifecycle, actual-vs-requested readback, per-size assertions, and the 1001/24001/24004 error
-> split — in one command. See axiom-tools (skills/xcui-ref.md). Reach for the raw `devicectl`
-> calls here only when you need something the sweep does not cover. The commands are device-and-simulator shaped (`-d`
-accepts either), but only the **simulator** path was verified here — the physical-device path was
-not re-verified against wired hardware.
+Use `axui resize sweep` for scoped breakpoint verification. Pin the simulator and bundle, then check effective size, display-attributed screenshots, assertions and restoration. See axiom-tools (skills/axui-ref.md).
+
+Reach for the raw `devicectl` commands below when the sweep does not cover the requested task. Only the simulator path was verified here. These commands are also device-shaped, but wired hardware was not re-verified.
 
 | Subcommand | Does |
 |---|---|
@@ -409,23 +405,9 @@ not re-verified against wired hardware.
 
 The target display is auto-discovered by finding one whose name contains "Resizable".
 
-### Sweep breakpoints and assert each one
+### Change and verify a breakpoint
 
-```bash
-SIM=<udid>
-xcrun devicectl device appResize start -d $SIM --preferred-size 500x800 &   # hold the session
-sleep 15
-for SIZE in 900x600 1100x500 400x900; do
-  xcrun devicectl device appResize set -d $SIM --preferred-size $SIZE
-  sleep 5
-  xcui assert --id primary-cta || { sleep 5; xcui assert --id primary-cta; }
-done
-kill $!                                  # ends the session
-```
-
-`xcui` and AXe attach normally during a session. Immediately after `start` the automation
-session can time out once while the display transitions — retry rather than concluding the
-tools are blocked.
+Keep the exact `appResize start` process running. Read back the selected display and effective dimensions after each `set` before capturing it. End the owned process when finished and verify the LCD was restored. If you only need a breakpoint sweep with app assertions, use the scoped axui command instead of mixing session owners.
 
 **Read the actual size back; don't assume you got what you asked for.** Requesting `1100x500`
 on an iPhone 17 simulator yielded `1100x550`. `start` prints `Requested`/`Actual` size and
@@ -510,4 +492,4 @@ simulator debugging workflow, see `axiom-build (skills/xcode-debugging.md)`.
 
 ## Resources
 
-**Skills**: xcui-ref, xclog-ref, axiom-build (xcode-debugging.md), axiom-testing (ui-testing.md), axiom-xcode-mcp
+**Skills**: axui-ref, xclog-ref, axiom-build (xcode-debugging.md), axiom-testing (ui-testing.md), axiom-xcode-mcp

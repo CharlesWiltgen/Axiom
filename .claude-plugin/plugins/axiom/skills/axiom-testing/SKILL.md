@@ -74,7 +74,7 @@ digraph testing {
 8. Run tests from CLI / parse results? → test-runner (Agent)
 9. Fix failing tests automatically? → test-debugger (Agent)
 10. Want test quality audit? → testing-auditor (Agent) or `/axiom:audit testing`
-11. Automate without XCUITest / AXe CLI? → simulator-tester (Agent) + See axiom-xcode-mcp (skills/axe-ref.md)
+11. Inspect or drive simulator UI without authoring an XCUITest? → simulator-tester (agent) + axiom-tools (skills/axui-ref.md)
 12. Testing a Foundation Models / generative feature? → See axiom-ai (`skills/foundation-models-evaluations.md`) for the discipline (dataset design, guardrails vs optimization target, judge calibration), then axiom-ai (`skills/foundation-models-evaluations-ref.md`) for the API. The Evaluations framework (`OS27`) runs *inside* Swift Testing via the `.evaluates` trait — it doesn't replace it. A model isn't a pure function, so you score outputs against a dataset and gate on an aggregate metric instead of asserting on one exact string.
 
 ## Swift Testing vs XCTest Quick Guide

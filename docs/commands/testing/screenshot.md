@@ -53,7 +53,7 @@ xcrun devicectl device capture screenshot   -d <udid> --destination shot.png    
 xcrun devicectl device capture screen-record -d <udid> --destination clip.mp4 --duration 5
 ```
 
-The Screen capture section of [device-control-ref](/reference/device-control-ref) covers codecs, mask policy, and the `simctl` and `axe` fallbacks.
+The Screen capture section of [device-control-ref](/reference/device-control-ref) covers codecs, mask policy, and capturing or recording a simulator's default display with `simctl`.
 
 ## Related
 

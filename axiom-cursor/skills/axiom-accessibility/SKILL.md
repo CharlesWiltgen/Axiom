@@ -5,7 +5,7 @@ description: "Use when fixing or auditing ANY accessibility issue — VoiceOver,
 
 ## Cursor UI Tool Availability
 
-`xcui` is Axiom's own tool, distributed separately from the Cursor plugin; it has no Axiom MCP wrapper. Before UI automation, check `command -v xcui`. If absent, use a stable Axiom repository checkout and locate `<axiom-checkout>/.claude-plugin/plugins/axiom/tools/xcui`, where `<axiom-checkout>` is that checkout's absolute root. Before using either discovered executable, verify it is executable and run `--help`; substitute that verified absolute path for every `xcui` command, then run `doctor`. Do not use the cached `axiom-cursor/` plugin directory as the checkout root. If xcui remains unavailable, AXe fallback is limited to compatible input verbs: `tap`, `slider`, `type`, `swipe`, `drag`, `touch`, `gesture`, `button`, `key`, `key-sequence`, `key-combo`, and `screenshot`. Then check `command -v axe` before that fallback; add `--tap-style physical` to every `axe tap` and handle `DEVELOPER_DIR` explicitly if AXe reports a SimulatorKit loading error. AXe cannot replace `wait`, `assert`, `a11y`, `dialog`, `voiceover`, `resize`, or `doctor`. If neither tool is available, stop UI automation, explain the checkout setup requirement, and continue only with non-UI simulator and log checks. If AXe exists but the requested workflow requires an xcui-only capability, stop that UI workflow and report the limitation.
+In Cursor, use the native `axui` launcher from a separate Axiom repository checkout at `<axiom-checkout>/.claude-plugin/plugins/axiom/tools/axui`. The Cursor plugin does not bundle it, and there is no Axiom MCP wrapper. Keep the launcher and adjacent archive parts together. Verify the launcher is executable and run its absolute path with `--help`. Substitute that verified absolute path in the examples. Do not use the cached `axiom-cursor/` plugin directory as the checkout root. If the launcher is unavailable, stop UI automation and report the checkout requirement. Do not substitute AXe.
 
 
 # Accessibility
@@ -45,7 +45,9 @@ Delegate to the appropriate Cursor subagent when this router calls for a special
 ## Cross-Suite Routes
 
 - Full watchOS development context → See axiom-watchos
-- Live accessibility validation on the simulator (set toggles, assert announcements) → `simulator-tester` agent + `xcui` — see axiom-tools (skills/xcui-ref.md)
+- Scoped simulator UI, session accessibility settings or native XCTest audit → `simulator-tester` and axiom-tools (skills/axui-ref.md)
+- Actual VoiceOver speech or one relative move → axiom-tools (skills/axui-ref.md, Actual speech is not element identity). Use independent VoiceOver-specific evidence or manual verification for a named focused element. Do not condition a move on a focus identity you cannot enforce.
+- Computed VoiceOver traversal → axiom-tools (skills/axui-ref.md). This is tree-derived evidence, never a replacement for actual utterances.
 - Asserting VoiceOver speech in an XCUITest (`XCUIDevice.shared.voiceOverService`, `OS27`) → axiom-testing (skills/ui-testing.md Pattern 7)
 
 ## Decision Tree

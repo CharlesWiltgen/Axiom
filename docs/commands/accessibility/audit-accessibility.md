@@ -165,7 +165,7 @@ if !UIAccessibility.isReduceMotionEnabled {
 
 After fixing issues:
 1. Run Accessibility Inspector (Xcode → Open Developer Tool)
-2. Test with VoiceOver on a physical device (it isn't available in Simulator)
+2. Test VoiceOver navigation and interactions on a physical device. For speech checks on a supported simulator, see [axui](/reference/axui-ref).
 3. Test with Dynamic Type (Settings → Accessibility → Display & Text Size)
 4. Test with Reduce Motion (Settings → Accessibility → Motion → Reduce Motion)
 

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import { constants } from "node:fs";
 import path from "node:path";
@@ -5,13 +6,13 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const VERSION = /^\d+\.\d+\.\d+(?:-[a-zA-Z0-9]+(?:\.[a-zA-Z0-9]+)*)?$/;
-// One non-mutating help probe per helper in the plugin's tools/; a test keeps the
-// keys equal to that directory, so a new helper cannot go unchecked.
+// Probe helper help except for axui, whose launcher would write an unpacked cache.
+// A test holds the keys to the exact shipped executable roster.
 export const HELPERS = {
   axbuild: ["--help"],
+  axui: null,
   xclog: ["list", "--help"],
   xcsym: ["--help"],
-  xcui: ["--help"],
   xcprof: ["--help"],
   xcproject: ["--help"],
 };
@@ -161,7 +162,79 @@ function probe(file, args, cwd, timeoutMs) {
   });
 }
 
+const AXUI_PART_LIMIT = 4 * 1024 * 1024;
+// SHA-256 of axui-codex-launcher.sh before expanding its three template fields.
+const AXUI_LAUNCHER_TEMPLATE_SHA256 = "c9e1375abb98f25b6f0d82a9ea2c8866d2704affd5249fa45b4f0d77751b3ebb";
+
+async function readBoundedRegularFile(file, limit) {
+  if (!(await fs.lstat(file)).isFile()) return null;
+  const handle = await fs.open(
+    file,
+    constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0),
+  );
+  try {
+    const stat = await handle.stat();
+    if (!stat.isFile() || stat.size === 0 || stat.size > limit) return null;
+    const buffer = Buffer.alloc(stat.size + 1);
+    let end = 0;
+    while (end < buffer.length) {
+      const { bytesRead } = await handle.read(buffer, end, buffer.length - end);
+      if (bytesRead === 0) break;
+      end += bytesRead;
+    }
+    return end === stat.size ? { stat, bytes: buffer.subarray(0, end) } : null;
+  } finally {
+    await handle.close();
+  }
+}
+
+async function inspectPackedAxui(root, platform, arch) {
+  const tools = path.join(root, "tools");
+  const file = path.join(tools, "axui");
+  let launcher;
+  try {
+    if (await fs.realpath(tools) !== tools) return { status: "invalid" };
+    launcher = await readBoundedRegularFile(file, LIMIT);
+  } catch (error) {
+    if (error.code === "ENOENT") return { status: "missing" };
+    throw error;
+  }
+  if (!launcher) return { status: "invalid" };
+  if (!(launcher.stat.mode & 0o100)) return { status: "not_executable" };
+
+  const text = launcher.bytes.toString("utf8");
+  const partList = text.match(/^  for part in (\.axui\.zip\.\d{4}(?: \.axui\.zip\.\d{4})*); do$/m);
+  const pinned = text.match(/^digest='([a-f0-9]{64})'$/m);
+  if (!partList || !pinned) return { status: "invalid" };
+  const template = text.replace(partList[0], "  for part in @ARCHIVE_PARTS@; do")
+    .replace(pinned[0], "digest='@ARCHIVE_SHA256@'")
+    .replace(/^entry='axui'$/m, "entry='@ENTRY@'");
+  if (createHash("sha256").update(template).digest("hex") !== AXUI_LAUNCHER_TEMPLATE_SHA256)
+    return { status: "invalid" };
+
+  const parts = partList[1].split(" ");
+  const entries = await fs.readdir(tools);
+  const actual = entries.filter((name) => name.startsWith(".axui.zip.")).sort();
+  if (actual.length !== parts.length || entries.includes(".axui") || entries.includes(".axui.zip"))
+    return { status: "invalid" };
+  const hash = createHash("sha256");
+  for (const [index, part] of parts.entries()) {
+    if (part !== actual[index] || part !== `.axui.zip.${String(index).padStart(4, "0")}`)
+      return { status: "invalid" };
+    const payload = await readBoundedRegularFile(path.join(tools, part), AXUI_PART_LIMIT);
+    if (!payload || (payload.stat.mode & 0o111) ||
+        (index < parts.length - 1 && payload.bytes.length !== AXUI_PART_LIMIT))
+      return { status: "invalid" };
+    hash.update(payload.bytes);
+  }
+  if (hash.digest("hex") !== pinned[1]) return { status: "invalid" };
+  if (platform !== "darwin") return { status: "unsupported_platform" };
+  if (arch !== "arm64") return { status: "wrong_architecture" };
+  return { status: "package_verified" };
+}
+
 async function inspectHelper(root, name, { platform, arch, timeoutMs }) {
+  if (name === "axui") return inspectPackedAxui(root, platform, arch);
   const result = await packageFile(root, `tools/${name}`);
   if (!result.ok)
     return {
@@ -398,7 +471,7 @@ if (
     const args = process.argv.slice(2);
     if (args.includes("--help")) {
       console.log(
-        "Usage: node doctor.mjs [--package-root PATH] [--host-metadata PATH]\nRead-only package checks and bounded helper help probes. Host state is unknown unless supplied as sanitized metadata.",
+        "Usage: node doctor.mjs [--package-root PATH] [--host-metadata PATH]\nRead-only package checks, including static axui verification, and bounded probes for other helpers. Host state is unknown unless supplied as sanitized metadata.",
       );
     } else {
       const options = {};
@@ -434,7 +507,7 @@ if (
         report.host.status === "invalid" ||
         Object.values(report.helpers).some(
           (helper) =>
-            !["available", "unsupported_platform"].includes(helper.status),
+            !["available", "package_verified", "unsupported_platform"].includes(helper.status),
         );
       process.exitCode = broken ? 1 : 0;
     }

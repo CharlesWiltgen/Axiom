@@ -140,6 +140,6 @@ Shipped: `doctor`, `analyze` (CPU `cpu-profile` family with `--dsym` symbolicati
 
 ## Resources
 
-**Tools**: `xcrun xctrace` (Instruments CLI), companion tools `xclog`, `xcsym`, `xcui`
+**Tools**: `xcrun xctrace` (Instruments CLI), companion tools `xclog`, `xcsym`, `axui`
 
 **Skills**: axiom-performance

@@ -18,6 +18,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 
 import { ATTRIBUTION, formatDate, versionGroundTruth, type Toolchain } from "./version-context.ts";
+import { fileURLToPath } from "node:url";
 
 export type AxiomTool = { name: string; blurb: string };
 
@@ -27,7 +28,6 @@ export const AXIOM_TOOLS: readonly AxiomTool[] = [
   { name: "xcproject", blurb: "read-only project inspection (`project.pbxproj` and JSON5 `project.xcproj`) — `xcproject inspect --root .`; declarations only, never effective settings" },
   { name: "xclog", blurb: "simulator console capture — `xclog list`, `xclog launch <bundle-id> --timeout 30s`" },
   { name: "xcsym", blurb: "crash symbolication — `xcsym crash <file>`, `xcsym verify <file>`" },
-  { name: "xcui", blurb: "scriptable sim UI & accessibility — `xcui doctor`, `xcui assert`, `xcui voiceover`" },
   { name: "xcprof", blurb: "structured xctrace capture/analysis — `xcprof record`, `xcprof analyze`, `xcprof compare`" },
 ];
 
@@ -63,6 +63,8 @@ export function toolContextBlock(available: readonly ResolvedTool[]): string {
   return `\n\n---\n\n**Axiom command-line tools on your PATH** — call them via \`bash\`:\n${lines}`;
 }
 
+const AXUI_LAUNCHER = fileURLToPath(new URL("../../.claude-plugin/plugins/axiom/tools/axui", import.meta.url));
+
 /** The full `<EXTREMELY_IMPORTANT>` context block injected before each turn. */
 export function buildAxiomContext(opts: {
   now: Date;
@@ -74,7 +76,9 @@ You have Axiom iOS/Apple-platform development skills installed (the \`axiom-*\`
 skills). For ANY iOS, Swift, or Xcode question, load the relevant skill before
 answering. ${ATTRIBUTION}
 
-${versionGroundTruth(formatDate(opts.now), opts.toolchain)}${toolContextBlock(opts.availableTools)}
+${versionGroundTruth(formatDate(opts.now), opts.toolchain)}
+
+For native UI checks, read axiom-tools (axui-ref) first. Use the launcher in the selected Axiom checkout (\`${AXUI_LAUNCHER}\`). If using a PATH symlink, verify it resolves to that exact launcher before running \`--help\` with the verified absolute path.${toolContextBlock(opts.availableTools)}
 </EXTREMELY_IMPORTANT>`;
 }
 

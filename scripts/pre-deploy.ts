@@ -54,7 +54,7 @@ import {
   extractDocStats,
   checkMarkerSpec,
 } from "./doc-stats.js";
-import { checkSwiftToolBuild, checkCodexToolArtifacts, swiftToolNames } from "./swift-tool.ts";
+import { checkAxuiRendererBuild, checkSwiftToolBuild, checkCodexToolArtifacts, swiftToolNames } from "./swift-tool.ts";
 import { scanReferencedToolBinaries } from "../axiom-mcp/src/scripts/binary-coverage.ts";
 import { MCP_TOOL_BINARIES, MCP_PACKAGED_BINARIES } from "../axiom-mcp/src/tools/binaries.ts";
 import {
@@ -1999,9 +1999,9 @@ const stagedPaths = (() => {
 
 heading("12t. Tool Binary Staleness");
 
-// The compiled binary in plugins/axiom/tools/ is what SHIPS — the plugin, the MCP bundle, and the
-// Codex/Cursor variants all carry the compiled <tool>, never tools/<tool>/*.go. So a Go edit
-// whose binary was never rebuilt ships the OLD tool while the repo and the skills
+// A standalone binary in plugins/axiom/tools/ is what ships. Codex includes it, while
+// Cursor uses MCP wrappers or a separate checkout. None ships tools/<tool>/*.go.
+// Editing Go without rebuilding its shipped binary leaves the old tool in use while the repo and the skills
 // document the new behavior, and every other gate stays green: 12g compares args.go
 // copies, 12h confirms the binary is present and listed, and step 15 (Phase 2 only)
 // runs `go test` against the SOURCE. None of them compares source to binary.
@@ -2066,8 +2066,6 @@ if (fs.existsSync(goToolsRoot) && fs.statSync(goToolsRoot).isDirectory()) {
       };
       walkModule(moduleDir);
 
-      // A library module under tools/ ships no binary, so requiring one would block
-      // every commit until someone committed a multi-MB file that should not exist.
       if (!isCommand && !fs.existsSync(binaryPath)) continue;
 
       const modulePrefix = path.relative(root, moduleDir) + path.sep;
@@ -2133,6 +2131,10 @@ if (fs.existsSync(goToolsRoot) && fs.statSync(goToolsRoot).isDirectory()) {
 } else {
   warn("go-binary-staleness", "no tools/ directory — skipping Go binary staleness check");
 }
+
+const axuiRendererProblems = checkAxuiRendererBuild(root, stagedPaths.size > 0);
+for (const problem of axuiRendererProblems) error("axui-computed-staleness", `${problem}. Repack axui with scripts/swift-tool.ts package-axui, then record-axui`);
+if (axuiRendererProblems.length === 0) console.log("  ✓ axui archive matches its build record and carries every required executable");
 
 for (const tool of swiftToolNames) {
   const swiftProblems = [...checkSwiftToolBuild(root, false, tool), ...(stagedPaths.size ? checkSwiftToolBuild(root, true, tool) : [])];
@@ -3258,7 +3260,7 @@ heading("12r. Cursor Generated Distribution");
         { name: "xclog", disposition: "external-via-axiom-mcp" },
         { name: "xcprof", disposition: "external-via-axiom-mcp" },
         { name: "xcsym", disposition: "external-via-axiom-mcp" },
-        { name: "xcui", disposition: "separate-checkout-no-mcp-wrapper" },
+        { name: "axui", disposition: "separate-checkout-no-mcp-wrapper" },
       ])
       && JSON.stringify(disposition.cloudDispositions) === JSON.stringify([{ name: "Cursor Cloud Agents", disposition: "unsupported" }]);
     if (!capabilityOkay) {
@@ -3716,11 +3718,8 @@ try {
   );
 }
 
-// Step 15: bundled Go tools (every tools/*/ Go module — currently xclog,
-// xcsym, xcui, xcprof) ship as compiled binaries in plugins/axiom/tools/. Their source lives
-// in tools/<name>/ as independent Go modules, discovered dynamically below.
-// A regression that breaks tests but still compiles would land in the
-// shipped binary without any other Phase 2 step catching it. axiom-y4z.
+// Step 15 tests every Go module under tools/. Staleness of those binaries is checked
+// separately in Step 12t. axui ships from its own source, so its tests run there.
 heading("15. Go Tool Tests (all tools/* Go modules)");
 const goAvailable = (() => {
   try {

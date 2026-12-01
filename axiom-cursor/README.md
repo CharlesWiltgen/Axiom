@@ -35,7 +35,7 @@ Console capture, crash symbolication, and profiling use `axiom_xclog_*`, `axiom_
 
 `axbuild` is not bundled and has no MCP wrapper; use the saved-log fallback for builds and tests. `xcproject` is not bundled and has no MCP wrapper; the assistant reads project files directly and uses native Xcode queries for effective settings.
 
-`xcui` is Axiom's own tool, installed separately from the stable repository checkout at `.claude-plugin/plugins/axiom/tools/xcui`. Verify the executable and run its absolute path with `--help`, then `doctor`; substitute that verified path in UI commands. The generated Cursor workflows also check `command -v xcui`. The plugin does not add it to PATH. AXe can substitute only compatible input verbs, not wait/assert, accessibility, dialog, VoiceOver, or resize workflows. See the install guide for setup and prerequisites.
+In Cursor, use the native `axui` launcher from a separate Axiom repository checkout at `<axiom-checkout>/.claude-plugin/plugins/axiom/tools/axui`. The Cursor plugin does not bundle it, and there is no Axiom MCP wrapper. Keep the launcher and adjacent archive parts together. Verify the launcher is executable and run its absolute path with `--help`. Substitute that verified absolute path in the examples. Do not use the cached `axiom-cursor/` plugin directory as the checkout root. If the launcher is unavailable, stop UI automation and report the checkout requirement. Do not substitute AXe.
 
 ## Authority and Hooks
 

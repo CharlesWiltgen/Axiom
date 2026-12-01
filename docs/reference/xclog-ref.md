@@ -60,4 +60,4 @@ This page documents the `xclog-ref` skill in the `axiom-tools` suite. xclog is A
 - [/axiom:console](/commands/debugging/console) – The command that runs a guided xclog capture for you
 - [Crash Symbolication (xcsym)](/reference/xcsym-ref) – The after-the-fact counterpart: xcsym reads a crash report, while xclog captures logs as they happen
 - [Xcode Debugging](/skills/debugging/xcode-debugging) – Environment-first checks to run when the app won't build or launch at all
-- [xcprof-ref](/reference/xcprof-ref), [xcsym-ref](/reference/xcsym-ref), and [xcui-ref](/reference/xcui-ref) – References for the other bundled tools; the [Tools overview](/tools/) covers axbuild and xcproject
+- [xcprof-ref](/reference/xcprof-ref), [xcsym-ref](/reference/xcsym-ref), and [axui-ref](/reference/axui-ref) – References for the other bundled tools; the [Tools overview](/tools/) covers axbuild and xcproject

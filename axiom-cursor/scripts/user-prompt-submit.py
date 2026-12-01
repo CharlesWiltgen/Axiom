@@ -561,6 +561,17 @@ if re.search(r'xcode\s*mcp|mcpbridge|xcrun\s*mcp|xcode.{0,5}(read|build|test|pre
 if re.search(r'device\s*hub|\bdevicectl\b|(control|drive|manage).{0,25}(simulator|device).{0,20}without.{0,10}xcode|(simulator|device).{0,20}without.{0,10}xcode\s*(run|open|is|be)', prompt_lower):
     matches.append("axiom-tools")
 
+# Native simulator UI. Keep ordinary accessibility implementation prompts on
+# axiom-accessibility without also routing them to the simulator CLI.
+# `xcui` is the command axui replaced; matched as typed, so XCUI in test prose does not count.
+if re.search(r'\baxui\b', prompt_lower) or re.search(r'\bxcui\b', prompt) or (
+    re.search(r'\bsimulators?\b', prompt_lower)
+    and re.search(r'\bui\s+tree\b|\bnative\s+accessibility\s+audit\b'
+                  r'|\bvoice\s*over\b.{0,35}\b(utterance|speech|saying|traversal|spoken)\b'
+                  r'|\b(actual|spoken|computed)\s+(speech\s+from\s+)?voice\s*over\b', prompt_lower)
+):
+    matches.append("axiom-tools")
+
 # --- Output ---
 # See the `axiom_meta` gate above: a prompt ABOUT Axiom's internals clears ALL
 # matches, not just related ones. Deliberate — under "over-invoking is worse than

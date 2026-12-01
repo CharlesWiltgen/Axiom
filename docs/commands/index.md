@@ -37,7 +37,7 @@ This routes your question to the right Axiom skill or agent automatically.
 | [**`/axiom:status`**](./utility/status) | Environment health, zombie processes, Derived Data size, simulator status, project stats | Dashboard with quick health metrics |
 | [**`/axiom:test-simulator`**](./testing/test-simulator) | Automated simulator testing with visual verification (screenshots, location, push, permissions, logs) | Test results with evidence (screenshots, logs) |
 | [**`/axiom:triage`**](./debugging/triage) | Production crashes and hangs from Sentry or App Store Connect | Crash families ranked by impact, with false positives flagged |
-| [**`/axiom:ui`**](./testing/ui) | Drive and validate the simulator UI and accessibility with `xcui` | Accessibility-tree assertions that pass or fail with an exit code |
+| [**`/axiom:ui`**](./testing/ui) | Inspect and exercise scoped UI with `axui` | A report distinguishing dispatch, verification, and cleanup |
 
 ## Usage
 

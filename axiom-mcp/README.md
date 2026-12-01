@@ -204,7 +204,7 @@ A router's id is its name; a specialized skill's id is its router's name, two hy
 
 The `xclog`, `xcsym`, and `xcprof` tools run macOS arm64 binaries shipped inside the package (`dist/bin/`). **They need an Apple Silicon Mac with Xcode installed**; on other platforms they return an explanatory message instead of running.
 
-Two of Axiom's tools aren't in this package. Without `axbuild`, your assistant saves build and test output to a log file and reads it. Without `xcui`, it can still send simulator input through AXe if you've installed it, but has no equivalent for `xcui`'s waits, assertions, accessibility settings, system dialogs, VoiceOver checks or resize sweeps.
+The npm package includes neither `axbuild` nor `axui` and exposes no MCP wrapper for either. For builds and tests, your assistant can save the output to a log file and read it. For axui's native UI workflows, use a separate [axui installation](https://charleswiltgen.github.io/Axiom/reference/axui-ref) on an Apple Silicon Mac. The MCP server doesn't substitute another input tool.
 
 **`axiom_xcprof_record` keeps its higher-risk modes gated.** It attaches to a process by default and always runs non-interactively. Launching a process (`launch`) requires `allowLaunch: true`, and system-wide capture (`allProcesses`) requires `allowAllProcesses: true`; without those flags the binary refuses. Recordings are always duration-bounded.
 

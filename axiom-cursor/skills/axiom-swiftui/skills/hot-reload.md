@@ -4,14 +4,14 @@ The `xclog`, `xcsym`, and `xcprof` examples below are reference syntax, not exec
 
 ## Cursor UI Tool Availability
 
-`xcui` is Axiom's own tool, distributed separately from the Cursor plugin; it has no Axiom MCP wrapper. Before UI automation, check `command -v xcui`. If absent, use a stable Axiom repository checkout and locate `<axiom-checkout>/.claude-plugin/plugins/axiom/tools/xcui`, where `<axiom-checkout>` is that checkout's absolute root. Before using either discovered executable, verify it is executable and run `--help`; substitute that verified absolute path for every `xcui` command, then run `doctor`. Do not use the cached `axiom-cursor/` plugin directory as the checkout root. If xcui remains unavailable, AXe fallback is limited to compatible input verbs: `tap`, `slider`, `type`, `swipe`, `drag`, `touch`, `gesture`, `button`, `key`, `key-sequence`, `key-combo`, and `screenshot`. Then check `command -v axe` before that fallback; add `--tap-style physical` to every `axe tap` and handle `DEVELOPER_DIR` explicitly if AXe reports a SimulatorKit loading error. AXe cannot replace `wait`, `assert`, `a11y`, `dialog`, `voiceover`, `resize`, or `doctor`. If neither tool is available, stop UI automation, explain the checkout setup requirement, and continue only with non-UI simulator and log checks. If AXe exists but the requested workflow requires an xcui-only capability, stop that UI workflow and report the limitation.
+In Cursor, use the native `axui` launcher from a separate Axiom repository checkout at `<axiom-checkout>/.claude-plugin/plugins/axiom/tools/axui`. The Cursor plugin does not bundle it, and there is no Axiom MCP wrapper. Keep the launcher and adjacent archive parts together. Verify the launcher is executable and run its absolute path with `--help`. Substitute that verified absolute path in the examples. Do not use the cached `axiom-cursor/` plugin directory as the checkout root. If the launcher is unavailable, stop UI automation and report the checkout requirement. Do not substitute AXe.
 
 
 # Hot Reload — Live-Editing a Running App (InjectionNext + Inject)
 
 ## Overview
 
-**This skill covers editing a *running* app in place** — change a view body, save, and watch the live app update on the simulator or a real device with state preserved, no rebuild and no relaunch. For the *preview* canvas loop see `skills/previews.md`; for the agent-driven build/drive/screenshot loop see the `xcui` tool + `simulator-tester` agent.
+**This skill covers editing a *running* app in place** — change a view body, save, and watch the live app update on the simulator or a real device with state preserved, no rebuild and no relaunch. For the *preview* canvas loop see `skills/previews.md`; for the agent-driven build/drive/screenshot loop see the `axui` tool + `simulator-tester` agent.
 
 **Core principle**: hot reload is the tightest loop for iterating on a view *inside its real app context* — real navigation depth, real model state, real device sensors — exactly what the preview canvas isolates away. It is a **debug-only** development tool and never ships in a release build.
 
@@ -126,7 +126,7 @@ Match the loop to the task — they are complementary, not competing:
 | A view that needs real sensors / perf / Dynamic Type on hardware | **On-device previews** (`skills/previews.md`) or hot reload |
 | A view *inside the running app* with real navigation + model state | **Hot reload** (this skill) |
 | Untethered device control + diagnostics (no code injection) | **Device Hub / `devicectl`** (`axiom-tools (skills/device-control-ref.md)`) |
-| Agent drives the app and screenshots each change | **`xcui` + `simulator-tester` + `xclog`** |
+| Agent drives the app and screenshots each change | **`axui` + `simulator-tester` + `xclog`** |
 
 ## Resources
 

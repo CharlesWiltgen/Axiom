@@ -76,4 +76,4 @@ This page documents the `xcsym-ref` skill in the `axiom-tools` suite. xcsym is A
 - [Production Triage](/skills/debugging/production-triage) – The corpus-triage workflow and the report format `triage` reads
 - [TestFlight Triage](/skills/debugging/testflight-triage) – TestFlight crash workflows that start with xcsym
 - [Console Capture (xclog)](/skills/debugging/xclog) – The live counterpart: xclog captures logs while the app runs, while xcsym reads the crash afterward
-- [xclog-ref](/reference/xclog-ref), [xcprof-ref](/reference/xcprof-ref), and [xcui-ref](/reference/xcui-ref) – References for the other bundled tools; the [Tools overview](/tools/) covers axbuild and xcproject
+- [xclog-ref](/reference/xclog-ref), [xcprof-ref](/reference/xcprof-ref), and [axui-ref](/reference/axui-ref) – References for the other bundled tools; the [Tools overview](/tools/) covers axbuild and xcproject

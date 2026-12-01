@@ -6,6 +6,7 @@ import shlex
 import subprocess
 import sys
 import os
+import re
 from datetime import datetime
 
 try:
@@ -249,31 +250,31 @@ except OSError as error:
     hook_diagnostics.record_exception(error)
     pass
 
-# Detect xcui binary. Same size-floor logic as xclog/xcsym (truncated
-# marketplace downloads keep the exec bit but fault on first call). xcui
-# ships as a multi-MB arm64 binary; 1 MB is well below legitimate size.
-xcui_path = os.path.join(tools_dir, "xcui")
-xcui_context = ""
-MIN_XCUI_SIZE = 1_000_000
+# The axui entry is a small shell launcher, not a native binary. It verifies
+# its adjacent archive itself, so do not apply the other tools' size floor.
+axui_path = os.path.join(tools_dir, "axui")
+axui_context = ""
 try:
-    if os.path.isfile(xcui_path):
-        xcui_size = os.path.getsize(xcui_path)
-        if xcui_size < MIN_XCUI_SIZE:
-            truncated_tools.add("xcui")
-            xcui_context = f"""
+    if os.path.isfile(axui_path):
+        with open(axui_path, encoding="utf-8", errors="replace") as launcher:
+            part_names = re.findall(r"\.axui\.zip\.\d{4}", launcher.read())
+        part_paths = [os.path.join(tools_dir, name) for name in part_names]
+        complete = bool(part_paths) and all(os.path.isfile(part) and os.path.getsize(part) for part in part_paths)
+        if not os.path.getsize(axui_path) or not os.access(axui_path, os.X_OK) or not complete:
+            truncated_tools.add("axui")
+            axui_context = f"""
 
 ---
 
-**xcui binary appears truncated** ({xcui_size:,} bytes at `{xcui_path}`; expected ≥{MIN_XCUI_SIZE:,}). Likely cause: interrupted plugin install. Tell the user to reinstall the Axiom plugin. Do NOT call `xcui` or `/axiom:ui` until reinstalled."""
-        elif os.access(xcui_path, os.X_OK):
-            xcui_context = f"""
+**axui launcher appears incomplete** at `{axui_path}`. Reinstall the full Axiom plugin before running `axui` or `/axiom:ui`."""
+        else:
+            axui_context = f"""
 
 ---
 
-**xcui** (scriptable sim UI & accessibility testing): Available at `{xcui_path}`. Run `xcui doctor` first. Tap with `xcui tap --id <id>`; bare `axe tap` needs `--tap-style physical`, or SwiftUI controls ignore it while it still reports success. Command: `/axiom:ui`. Usage: `axiom-tools` (skills/xcui-ref.md)."""
+**axui** (scoped simulator UI, native audit and VoiceOver): Launcher at `{axui_path}`. Run `axui --help` via that path to verify the package. Command: `/axiom:ui`. Usage: `axiom-tools` (skills/axui-ref.md)."""
 except OSError as error:
     hook_diagnostics.record_exception(error)
-    pass
 
 # Detect xcprof binary. Same size-floor logic as the other bundled tools.
 xcprof_path = os.path.join(tools_dir, "xcprof")
@@ -331,7 +332,7 @@ if sys.platform == "darwin":
         hook_diagnostics.record_exception(error)
 
 if apple_silicon:
-    tool_context = f"{xclog_context}{xcsym_context}{xcui_context}{xcprof_context}{tool_roster_context}"
+    tool_context = f"{xclog_context}{xcsym_context}{axui_context}{xcprof_context}{tool_roster_context}"
 elif bundled_tools:
     tool_context = f"""
 

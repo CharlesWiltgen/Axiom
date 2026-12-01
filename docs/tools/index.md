@@ -2,7 +2,7 @@
 
 Axiom's command-line helpers, built for Apple Silicon Macs, capture build diagnostics, simulator logs, crash reports and Instruments traces, inspect project structure, and drive and check the simulator's UI and accessibility.
 
-Your assistant runs each helper from the installed plugin's `tools/` folder after checking that it works. In Claude Code, Axiom's session hook adds that folder to your `PATH`; in Codex, your assistant calls each helper by its full path; in Pi, you link them yourself ([Pi setup](/start/pi-install#command-line-helpers)). Cursor and other MCP clients reach xclog, xcsym and xcprof as tools of [Axiom's MCP server](/start/mcp-install), and, with a shell, run xcproject with `npx -y -p axiom-mcp xcproject`.
+In Claude Code, the session hook adds the installed plugin's `tools/` folder to your `PATH`. The full Codex plugin uses the executables in its own `tools/` folder. For axui in either native plugin, use the launcher’s absolute path inside that installed plugin. In Pi, run a helper from the checkout or link it onto your `PATH` ([Pi setup](/start/pi-install#command-line-helpers)). Cursor and other MCP clients reach xclog, xcsym, and xcprof through [Axiom's MCP server](/start/mcp-install). Clients with a shell can run xcproject with `npx -y -p axiom-mcp xcproject`. For axui in Cursor, use a separate [Axiom checkout](/start/cursor-install#set-up-axui). There is no axui MCP wrapper.
 
 ## Bundled tools
 
@@ -13,9 +13,9 @@ Your assistant runs each helper from the installed plugin's `tools/` folder afte
 | [**xclog**](/reference/xclog-ref) | Capture simulator and device console output (`print`, `os_log`, `Logger`) as structured JSON/JSONL |
 | [**xcprof**](/reference/xcprof-ref) | Record and analyze Instruments traces — CPU bottlenecks attributed to your own code, and a clear report of what it couldn't measure rather than a false "no findings" |
 | [**xcsym**](/reference/xcsym-ref) | Symbolicate and triage crash reports (`.ips`, MetricKit, legacy `.crash`, `.xccrashpoint`) with automatic dSYM discovery |
-| [**xcui**](/reference/xcui-ref) | Drive and assert on the simulator UI and accessibility tree — wait for elements, check them, toggle accessibility settings, handle system dialogs, verify VoiceOver |
+| [**axui**](/reference/axui-ref) | Run scoped UI journeys, audit simulator accessibility, read actual VoiceOver speech on supported simulators, and compare computed traversal |
 
-xclog, xcsym, xcui and xcprof's `record`, `compare` and `doctor` emit **compact JSON by default**, which costs your assistant few tokens; pass `--human` for a prose view, or pipe to `jq .` for indented JSON. xcprof's `analyze` defaults to a short markdown report; pass `--json` for JSON.
+xclog, xcsym, and xcprof's `record`, `compare`, and `doctor` emit compact JSON by default. Pass `--human` for prose. xcprof's `analyze` defaults to Markdown and accepts `--json`. axui returns structured receipts and saves detailed evidence in the output directory.
 
 ## axbuild
 
@@ -74,13 +74,13 @@ Each tool has a slash command that uses it and, where it makes sense, an agent t
 | xclog | [`/axiom:console`](/commands/debugging/console) | — |
 | xcprof | [`/axiom:profile`](/commands/debugging/profile) | [performance-profiler](/agents/performance-profiler) |
 | xcsym | [`/axiom:analyze-crash`](/commands/debugging/analyze-crash) | [crash-analyzer](/agents/crash-analyzer) |
-| xcui | [`/axiom:ui`](/commands/testing/ui) | [simulator-tester](/agents/simulator-tester) |
+| axui | [`/axiom:ui`](/commands/testing/ui) | [simulator-tester](/agents/simulator-tester) |
 
-You rarely call these directly — Axiom's skills and agents invoke them for you. The reference pages linked in [Bundled tools](#bundled-tools) document xclog, xcprof, xcsym and xcui for when you want to drive them yourself; axbuild and xcproject are covered on this page.
+You rarely call these directly — Axiom's skills and agents invoke them for you. The reference pages linked in [Bundled tools](#bundled-tools) document xclog, xcprof, xcsym, and axui for when you want to drive them yourself; axbuild and xcproject are covered on this page.
 
 ## Related tools
 
-Axiom also documents the third-party and Apple command-line tools the bundled tools build on:
+Axiom also documents these standalone tools:
 
-- [**AXe**](/reference/axe-ref) – Simulator input automation; `xcui` delegates input (`tap`/`type`/`swipe`) to it.
+- [**AXe**](/reference/axe-ref) – Optional third-party simulator input. axui does not depend on it.
 - [**xctrace**](/reference/xctrace-ref) – Apple's Instruments command-line tool; `xcprof` wraps it for recording and export.

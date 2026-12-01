@@ -1,29 +1,17 @@
 ---
 name: ui
-description: Drive and validate the iOS simulator UI and accessibility with xcui
+description: Inspect, drive and verify a scoped simulator app UI with axui
 disable-model-invocation: true
 ---
 
 # Drive & Validate Simulator UI
 
-Uses **xcui** (+ AXe + simctl) to make simulator UI and accessibility testing scriptable: tap by accessibility id, wait on conditions, assert on the a11y tree, toggle accessibility settings, dismiss dialogs.
+Read `axiom-tools (skills/axui-ref.md)` for the launcher and journey schema. Do not install AXe as a prerequisite or switch to it if axui is unavailable.
 
-Check `command -v xcui` first. If that finds nothing, use `<plugin-root>/tools/xcui` wherever this file says `xcui`: on Claude Code, `<plugin-root>` is two levels above the `Base directory for this skill:` path of a loaded Axiom skill (load `axiom-tools` if none is); on Codex, it is the plugin root named in Axiom's startup context.
+1. Pin the selected Xcode, exact simulator UUID and installed app bundle. Use `attachOnly` when the app should already be running.
+2. Prepare a version 1 journey that starts with `observe`. Run `axui doctor --journey JOURNEY --output DOCTOR_OUT`, then inspect the reported scope, capabilities and cleanup. Skip `doctor` when the journey launches a stopped app.
+3. Run the journey with `axui run --journey JOURNEY --output RUN_OUT`. For exploration, open a `serve --socket` session as the reference shows.
+4. Resolve one unique element by exact identifier, or by exact `name` and `role` when the app sets none. Include an `expect` condition in each required action. Use a separate `wait` or `assert` for additional checks against fresh evidence. An accepted send is not proof of effect. Do not repeat an input with unknown dispatch or verification.
+5. Keep the report and any required screenshot. Close an interactive session and verify cleanup, including restoration when using session accessibility overrides.
 
-## Steps
-
-1. Run `xcui doctor` — confirms AXe is installed (offer `xcui doctor --install` if missing) and a simulator is booted
-2. For input, use `xcui`: `xcui tap --id <id> --udid <udid>` (a physical touch — AXe's default tap style is ignored by SwiftUI controls), `xcui type`, `xcui swipe`. These forward to AXe — same flags, same exit code — and carry xcui's SimulatorKit/`DEVELOPER_DIR` handling, so there is nothing to remember to prefix. A tap prints ✓ whether or not anything happened; confirm with step 3 or 4. (This command is Claude Code-only, where `xcui` is always on PATH.)
-3. To synchronize, use `xcui wait --for-element <id>` instead of sleeping or re-screenshotting
-4. To validate, use `xcui assert --id <id> --label "…" --trait button --single`
-5. For accessibility runs, set state with `xcui a11y set --toggle <name> --value on --app <bundle-id>` then assert
-
-## Usage Tips
-
-- `xcui` auto-resolves the booted sim when exactly one is booted; with more, every command refuses without `--udid` and lists the booted devices
-- Output is JSON by default; add `--human` for prose
-- Exit codes: 0 pass · 1 assertion-fail/timeout · 2 environment error
-
-## For Full Reference
-
-See the `axiom-tools (skills/xcui-ref.md)` skill.
+Use the reference's separate native audit, actual VoiceOver and computed traversal workflows. Actual speech does not identify the focused element. For Control Center, visible system alerts, computed traversal and resize sweeps, close the app session first.

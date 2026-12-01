@@ -1,41 +1,27 @@
 # /axiom:ui
 
-Drive and validate the iOS simulator UI and accessibility with `xcui` (plus AXe and `simctl`).
-
-## Command
-
-```bash
-/axiom:ui
-```
+Drive or inspect a scoped UI with axui. Use the command to check a simulator app without adding a test target to your project. For a specific Mac window, use the [axui reference](/reference/axui-ref).
 
 ## What It Does
 
-Guides you through scriptable simulator UI and accessibility testing:
+- Confirms the launcher works and identifies the app and surface before sending input.
+- Reads the current UI and locates controls by an exact accessibility identifier, or by exact name and role when there is none.
+- Sends supported input and waits for an explicit change, such as the appearance of a confirmation view.
+- Runs separate native audit, VoiceOver, permission dialog, and Control Center workflows on supported simulators.
+- Reports the observed result, any input it could not verify, and whether the session cleaned up.
 
-1. **Preflights the environment** with `xcui doctor` — confirms AXe is installed (offers `xcui doctor --install` if missing) and a simulator is booted
-2. **Drives input via `xcui`** – `xcui tap --id <id>` (a physical touch), `xcui type`, `xcui swipe`, which forward to AXe
-3. **Synchronizes with `xcui wait`** – `--for-element <id>` instead of sleeping or re-screenshotting
-4. **Asserts on the accessibility tree** – `xcui assert --id <id> --label "…" --trait button --single` (exit 1 on failure)
-5. **Sets accessibility state** – `xcui a11y set --toggle <name> --value on --app <bundle-id>`, then re-asserts
+## Usage
 
-## When to Use
+```
+/axiom:ui
+```
 
-- Validating UI behavior on the simulator without a human driving it
-- Tapping by accessibility identifier rather than fragile pixel coordinates
-- Waiting for an element or app-idle instead of guessing with `sleep`
-- Running accessibility checks live — Dynamic Type, Increase Contrast, Reduce Motion, Reduce Transparency — and asserting the result
+Then describe the target and the result you expect. For example, "On my test simulator, open Settings in `com.example.app` and verify that the account row appears." Your assistant may ask for the simulator or app if the target is unclear.
 
-## Usage Tips
-
-- `xcui` auto-resolves the booted simulator when exactly one is booted; with more, it refuses to run without `--udid` and lists the booted devices
-- Output is JSON by default; add `--human` for prose
-- Exit codes: `0` pass · `1` assertion-fail/timeout · `2` environment error
-- A tap reports success whether or not anything happened, so confirm the result with `xcui wait` or `xcui assert`
-- Calling `axe tap` directly? Add `--tap-style physical` — AXe's default tap style is ignored by SwiftUI buttons, list rows, menus, and tabs
+For a visual change, ask for a before-and-after capture of the same surface. A report that the command accepted input does not prove the UI changed.
 
 ## Related
 
-- [xcui Reference](/reference/xcui-ref) – full tool documentation, subcommand flags, and the verified accessibility toggles
-- [simulator-tester](/agents/simulator-tester) – the agent that drives `xcui` live for test scenarios and accessibility validation
-- [AXe (Simulator Automation)](/reference/axe-ref) – the input/tree engine `xcui` builds on
-- [/axiom:test-simulator](/commands/testing/test-simulator) – scenario setup (location, push, deep links); `/axiom:ui` owns interaction, assertion, and accessibility config
+- [axui Reference](/reference/axui-ref) – Native UI workflows, evidence, and tool availability.
+- [simulator-tester](/agents/simulator-tester) – An agent that sets up scenarios and verifies behavior across UI, screenshots, and logs.
+- [/axiom:test-simulator](/commands/testing/test-simulator) – Scenario setup for location, push, and deep links.

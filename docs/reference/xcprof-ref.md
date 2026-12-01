@@ -86,4 +86,4 @@ This page documents the `xcprof-ref` skill in the `axiom-tools` suite. xcprof is
 - [trace-comparison](/skills/debugging/trace-comparison) – The before-and-after workflow and CI recipe built on `xcprof compare`
 - [/axiom:compare-traces](/commands/debugging/compare-traces) – The command that compares two traces
 - [metrickit-ref](/reference/metrickit-ref) – Performance metrics from users in the field, where a trace can't reach
-- [xclog-ref](/reference/xclog-ref), [xcsym-ref](/reference/xcsym-ref), and [xcui-ref](/reference/xcui-ref) – References for the other bundled tools; the [Tools overview](/tools/) covers axbuild and xcproject
+- [xclog-ref](/reference/xclog-ref), [xcsym-ref](/reference/xcsym-ref), and [axui-ref](/reference/axui-ref) – References for the other bundled tools; the [Tools overview](/tools/) covers axbuild and xcproject

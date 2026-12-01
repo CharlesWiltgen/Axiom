@@ -25,8 +25,9 @@ xcrun simctl list devices -j | jq '.devices | to_entries[] | .value[] | select(.
 
 # Tool availability
 echo "jq: $(command -v jq &>/dev/null && echo 'installed' || echo 'NOT INSTALLED')"
-echo "axe: $(command -v axe &>/dev/null && echo 'installed (UI automation available)' || echo 'not installed (optional)')"
 ```
+
+Resolve and verify the exact axui launcher using axiom-tools (skills/axui-ref.md). Report that path or mark the launcher unavailable.
 
 ### Project Analysis
 ```bash
@@ -67,7 +68,7 @@ Environment
    Derived Data: [size] [warning if > 10GB]
    Simulators running: [count]
    jq: [installed/NOT INSTALLED]
-   axe: [installed/not installed (optional)]
+   axui: [verified launcher path or unavailable]
 
 Project Analysis
    SwiftUI views: [count]
@@ -77,5 +78,5 @@ Project Analysis
 Suggested Actions
    [Based on findings, suggest 2-3 most relevant audits or skills]
    [If jq not installed: "Install jq for reliable simulator control: brew install jq"]
-   [If axe installed: "AXe UI automation available for simulator-tester agent"]
+   [With a verified axui launcher: "Scoped axui workflows available for simulator-tester"]
 ```

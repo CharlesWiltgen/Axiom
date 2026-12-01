@@ -27,7 +27,7 @@ features:
   - title: 🔧 Fix Problems Fast
     details: Solve mysterious build failures, find memory leaks before users complain, prevent data races in Swift 6
   - title: 🧰 Bundled Developer Tools
-    details: axbuild captures build and test errors without losing them to truncated output; xclog captures simulator console output as structured JSON; xcsym symbolicates .ips, MetricKit, legacy .crash text, and Xcode Organizer .xccrashpoint bundles with automatic dSYM discovery and pattern categorization; xcui drives and validates simulator UI & accessibility; xcprof analyzes xctrace CPU/performance traces; xcproject inspects Xcode project structure and build settings
+    details: axbuild captures build and test errors without losing them to truncated output; xclog captures simulator console output as structured JSON; xcsym symbolicates .ips, MetricKit, legacy .crash text, and Xcode Organizer .xccrashpoint bundles with automatic dSYM discovery and pattern categorization; axui runs scoped UI journeys and native simulator accessibility checks; xcprof analyzes xctrace CPU/performance traces; xcproject inspects Xcode project structure and build settings
   - title: 💾 Protect User Data
     details: Add database columns without losing data, prevent CloudKit sync failures, safely migrate from Realm
   - title: 📚 Copy-Paste Solutions

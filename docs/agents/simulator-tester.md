@@ -26,11 +26,11 @@ Drives the iOS Simulator for you: it sets up a test scenario, captures screensho
 2. **Video recording** – Animation issues, multi-step flows, and crash reproduction
 3. **Location simulation** – Sets coordinates to test GPS-based features
 4. **Push notifications** – Sends a test payload to your app without a push server
-5. **Permission management** – Grants, revokes, or resets privacy permissions such as location, photos, and camera
+5. **Permission management** – Grants, revokes, or resets privacy permissions such as location, photos, and microphone
 6. **Deep link navigation** – Opens a URL to jump straight to a screen
 7. **App lifecycle** – Installs, launches, and terminates your app
-8. **UI automation** – Taps by accessibility identifier, types, swipes, and presses hardware buttons through `xcui`, Axiom's bundled simulator UI tool, and AXe, the input engine it builds on
-9. **Accessibility validation** – Switches Dynamic Type, Increase Contrast, Reduce Motion, Reduce Transparency, or VoiceOver, then asserts on the accessibility tree
+8. **UI automation** – Uses axui for scoped touch, text, and gestures. It checks for the intended state change after each action.
+9. **Accessibility validation** – Applies and restores temporary Dynamic Type, Increase Contrast, Reduce Motion, Reduce Transparency, or VoiceOver settings. It runs native audits and keeps actual speech separate from computed traversal.
 10. **Status bar override** – Sets a clean status bar (9:41, full signal, full battery) for screenshots
 11. **Device state via `devicectl`** – Simulates Face ID and Touch ID matches, which `simctl` can't, plus orientation changes and memory warnings
 12. **Network conditioning** – Adds latency, caps bandwidth, or injects failures without `sudo`, in-process by default or through toxiproxy if it's installed
@@ -41,7 +41,7 @@ Drives the iOS Simulator for you: it sets up a test scenario, captures screensho
 The simulator is the agent's way of checking its work, which closes the loop between making a fix and confirming it:
 
 1. Checks simulator state, reuses a simulator saved in `.axiom/preferences.yaml` if there is one, and boots one if needed
-2. Confirms AXe is installed with `xcui doctor`, and notes whether toxiproxy is available
+2. For UI checks, resolves axui and verifies the chosen simulator and app. It also notes whether toxiproxy is available.
 3. Sets up the scenario: location, permissions, a deep link, network conditions
 4. Launches the app, waits for the UI to settle, and performs the action
 5. Captures evidence: screenshots, video, logs
@@ -54,7 +54,7 @@ The simulator is the agent's way of checking its work, which closes the loop bet
 
 You ask: "Take a screenshot to verify the login button fix". The agent:
 
-1. Checks whether a simulator is booted, and boots one (such as iPhone 16 Pro) if not
+1. Confirms which simulator to use, and boots it if it is shut down
 2. Navigates to the login screen, if your app has a deep link for it
 3. Waits for the UI to render
 4. Captures a screenshot
@@ -99,7 +99,7 @@ In these examples, `<bundle-id>` is your app's bundle identifier, such as `com.e
 
 - Xcode with the iOS Simulator installed
 - Your app built for the simulator
-- Optional: AXe for UI automation; `xcui doctor --install` installs it with Homebrew
+- axui for native UI and accessibility checks
 - Optional: debug-only deep links, so the agent can jump to any screen (see deep-link-debugging below)
 
 ## Real-World Impact
@@ -112,8 +112,8 @@ A typical visual-fix loop:
 ## Related
 
 - [/axiom:screenshot](/commands/testing/screenshot) – One quick screenshot, without a test scenario
-- [/axiom:ui](/commands/testing/ui) – Guided `xcui` UI and accessibility testing
-- [xcui-ref](/reference/xcui-ref) – Full reference for the `xcui` commands this agent runs
+- [/axiom:ui](/commands/testing/ui) – Guided axui UI and accessibility testing
+- [axui Reference](/reference/axui-ref) – Scoped UI journeys, native audits, and VoiceOver evidence.
 - [device-control-ref](/reference/device-control-ref) – The `devicectl` and `simctl` catalog, including status bar overrides for screenshots
 - [deep-link-debugging](/skills/debugging/deep-link-debugging) – Add debug-only deep links so the agent can navigate your app
 - [ui-testing](/skills/ui-design/ui-testing) – The in-process network-conditioning harness and UI test patterns

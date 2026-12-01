@@ -84,22 +84,20 @@ test("preserves file-path and pasted-text crash input without exposing pasted co
   assert.match(content, /remove only the temporary file and directory created for this request/);
 });
 
-test("documents xcui ownership and setup and limits AXe degradation to compatible verbs", () => {
+test("requires a separate verified axui launcher and never substitutes AXe", () => {
   const source = loadCursorSource(process.cwd()).commands.find((entry) => entry.name === "ui");
   assert.ok(source);
   const content = transformCommand(source).content;
 
-  assert.match(content, /`xcui` is Axiom's own tool, distributed separately from the Cursor plugin/);
-  assert.match(content, /`<axiom-checkout>\/\.claude-plugin\/plugins\/axiom\/tools\/xcui`/);
-  assert.match(content, /verify it is executable and run `--help`/);
-  assert.match(content, /check `command -v xcui`/);
-  assert.match(content, /If `xcui` is absent, AXe may be used only for compatible pass-through verbs/);
-  assert.match(content, /`tap`, `slider`, `type`, `swipe`, `drag`, `touch`, `gesture`, `button`, `key`, `key-sequence`, `key-combo`, and `screenshot`/);
-  assert.match(content, /`wait`, `assert`, `a11y`, `dialog`, `voiceover`, and `resize` capabilities require `xcui`/);
-  assert.match(content, /stop that UI step and report that Axiom’s `xcui` is required/);
-  assert.match(content, /If neither tool is available, stop UI automation and give the user setup guidance/);
-  assert.match(content, /continue with non-UI simulator and log checks/);
-  assert.doesNotMatch(content, /equivalent arguments|Claude Code-only|always on PATH/);
+  assert.match(content, /`<axiom-checkout>\/\.claude-plugin\/plugins\/axiom\/tools\/axui`/);
+  assert.match(content, /verify[^\n]*executable[^\n]*`--help`/i);
+  assert.match(content, /adjacent archive parts/);
+  assert.match(content, /no Axiom MCP wrapper/);
+  assert.match(content, /stop UI automation/);
+  assert.match(content, /non-UI simulator and log checks/);
+  assert.match(content, /axui-ref/);
+  assert.match(content, /accepted dispatch is not a verified effect/i);
+  assert.doesNotMatch(content, /\bxcui\b|axiom_axui_|command -v axe|axe tap|AXe may be used/);
 });
 
 test("prefixes argument-bearing commands with the untrusted-input boundary", () => {

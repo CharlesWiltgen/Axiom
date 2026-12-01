@@ -199,7 +199,7 @@ export function checkSwiftToolBuild(
 
 const axuiRuntime = ".axui";
 const axuiArchive = `${axuiRuntime}.zip`;
-const axuiPartLimit = 5 * 1024 * 1024;
+const axuiPartLimit = 4 * 1024 * 1024;
 const launcherTemplate = new URL("./axui-codex-launcher.sh", import.meta.url);
 
 function axuiPart(index: number): string {
@@ -318,6 +318,15 @@ export function packageAxuiRuntime(stage: string, destination: string): void {
     throw buildError(`${stage} must be a real stage directory`);
   }
   validateAxuiRuntime(stage);
+  for (const retired of ["xcui", "xcui-voiceover-compat"]) {
+    if (fs.lstatSync(path.join(stage, retired), { throwIfNoEntry: false })) {
+      throw buildError("retired xcui wrapper cannot ship in the axui runtime");
+    }
+  }
+  const renderer = fs.lstatSync(path.join(stage, "axui-computed-voiceover"), { throwIfNoEntry: false });
+  if (renderer && (!renderer.isFile() || (renderer.mode & 0o100) === 0)) {
+    throw buildError("axui computed renderer must be a regular executable");
+  }
   const entry = fs.lstatSync(path.join(stage, "axui"), { throwIfNoEntry: false });
   if (!entry?.isFile() || !(entry.mode & 0o100)) {
     throw buildError(`${stage} must contain a regular executable axui`);
@@ -349,7 +358,7 @@ function writeAxuiRuntime(source: string, destination: string, entries: string[]
       }
     }
     const archive = path.join(staging, axuiArchive);
-    execFileSync("/usr/bin/zip", ["-q", "-X", "-0", "-y", archive, "-@"], {
+    execFileSync("/usr/bin/zip", ["-q", "-X", "-9", "-y", archive, "-@"], {
       cwd: staging,
       env: { TZ: "UTC", LC_ALL: "C" },
       input: files.map((file) => `${axuiRuntime}/${file}\n`).join(""),
@@ -372,6 +381,110 @@ function writeAxuiRuntime(source: string, destination: string, entries: string[]
   }
 }
 
+export const axuiExecutables = [
+  "axui", "axui-computed-voiceover", "axui-legacy-tree-worker", "axui-mac-worker", "axui-simulator-worker",
+  "Audit/Debug-iphonesimulator/NativeAudit-Runner.app/NativeAudit-Runner",
+  "Audit/Debug-iphonesimulator/NativeAudit-Runner.app/PlugIns/NativeAudit.xctest/NativeAudit",
+  "Observer/Debug-iphonesimulator/DialogObserver-Runner.app/DialogObserver-Runner",
+  "Observer/Debug-iphonesimulator/DialogObserver-Runner.app/PlugIns/DialogObserver.xctest/DialogObserver",
+  "Resources/SimulatorFrameworkBridge-iOS",
+] as const;
+export const axuiFiles = [
+  "Audit/NativeAudit.xctestrun", "Observer/DialogObserver.xctestrun", "THIRD_PARTY_NOTICES",
+  "AccessibilityPlatformTranslationStub.framework/Versions/A/AccessibilityPlatformTranslationStub",
+  "CoreSimulatorStub.framework/Versions/A/CoreSimulatorStub",
+] as const;
+
+// Run after packing; `sourceSHA256` identifies the renderer's source tree.
+export function recordAxuiBuild(root: string, sourceSHA256: string): void {
+  const tools = path.join(root, plugin, "tools");
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "axui-build-record-"));
+  try {
+    const zip = path.join(temp, "runtime.zip");
+    for (const part of codexTools(tools).parts) fs.appendFileSync(zip, fs.readFileSync(path.join(tools, part)));
+    const renderer = execFileSync("/usr/bin/unzip", ["-p", zip, `${axuiRuntime}/axui-computed-voiceover`], {
+      env: { LC_ALL: "C" }, maxBuffer: 16 * 1024 * 1024,
+    });
+    const record = {
+      archiveSHA256: sha256(fs.readFileSync(zip)), rendererSHA256: sha256(renderer), schema: 2, sourceSHA256,
+    };
+    fs.writeFileSync(path.join(root, plugin, "build-info/axui-computed.json"), `${JSON.stringify(record, null, 2)}\n`);
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+}
+
+export function checkAxuiRendererBuild(root: string, checkIndex: boolean): string[] {
+  const tools = `${plugin}/tools`;
+  const record = `${plugin}/build-info/axui-computed.json`;
+  const renderer = `${axuiRuntime}/axui-computed-voiceover`;
+  const problems: string[] = [];
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "axui-renderer-build-"));
+  try {
+    const zip = path.join(temp, "runtime.zip");
+    const options = { env: { LC_ALL: "C" }, timeout: 30_000, maxBuffer: 16 * 1024 * 1024 };
+    for (const index of [false, ...(checkIndex ? [true] : [])]) {
+      const scope = index ? "index" : "worktree";
+      try {
+        const read = (file: string) => index ? readIndex(root, file) : fs.readFileSync(path.join(root, file));
+        const pin = JSON.parse(read(record).toString("utf8"));
+        if (pin?.schema !== 2 || !["archiveSHA256", "rendererSHA256", "sourceSHA256"].every(
+          (key) => typeof pin[key] === "string" && /^[a-f0-9]{64}$/.test(pin[key]),
+        )) throw buildError("invalid axui renderer build record");
+        const toolsPath = path.join(root, tools);
+        const names = index
+          ? execFileSync("git", ["ls-files", "-z", "--", `${tools}/`], { cwd: root, encoding: "utf8" })
+            .split("\0").filter(Boolean).map((file) => file.slice(tools.length + 1))
+          : fs.readdirSync(toolsPath);
+        if (names.includes("xcui") || names.includes("xcui-voiceover-compat")) {
+          throw buildError("retired xcui launcher or wrapper cannot ship with axui");
+        }
+        const parts = names.filter((name) => name.startsWith(`${axuiArchive}.`)).sort();
+        if (!parts.length) throw buildError("packed axui archive parts are missing");
+        fs.writeFileSync(zip, "", { mode: 0o600 });
+        const hash = createHash("sha256");
+        for (const [position, part] of parts.entries()) {
+          if (part !== axuiPart(position)) throw buildError("axui archive parts are not consecutive");
+          const bytes = read(`${tools}/${part}`);
+          if (!bytes.length || bytes.length > axuiPartLimit ||
+              (position < parts.length - 1 && bytes.length !== axuiPartLimit)) {
+            throw buildError(`invalid axui archive part size: ${part}`);
+          }
+          fs.appendFileSync(zip, bytes);
+          hash.update(bytes);
+        }
+        if (hash.digest("hex") !== pin.archiveSHA256) throw buildError("axui archive digest differs from its build record");
+        const members = execFileSync("/usr/bin/unzip", ["-Z", "-1", zip], { ...options, encoding: "utf8" })
+          .trimEnd().split("\n");
+        if (members.includes(`${axuiRuntime}/xcui-voiceover-compat`) || members.includes(`${axuiRuntime}/xcui`)) {
+          throw buildError("retired xcui wrapper cannot ship in the axui runtime");
+        }
+        for (const name of [...axuiExecutables, ...axuiFiles]) {
+          if (members.filter((member) => member === `${axuiRuntime}/${name}`).length !== 1) {
+            throw buildError(`axui archive needs exactly one ${name}`);
+          }
+        }
+        const details = execFileSync("/usr/bin/unzip", ["-Z", "-l", zip], { ...options, encoding: "utf8" }).split("\n");
+        for (const name of axuiExecutables) {
+          const attributes = details.find((line) => line.endsWith(` ${axuiRuntime}/${name}`))?.split(/\s+/, 1)[0];
+          if (!attributes || !/^-[rwxstST-]{9}$/.test(attributes) || attributes[3] !== "x") {
+            const label = `${axuiRuntime}/${name}` === renderer ? "axui computed renderer" : name;
+            throw buildError(`${label} must be a regular executable in the archive`);
+          }
+        }
+        if (sha256(execFileSync("/usr/bin/unzip", ["-p", zip, renderer], options)) !== pin.rendererSHA256) {
+          throw buildError("axui renderer digest differs from its build record");
+        }
+      } catch (error) {
+        problems.push(`${scope}: ${(error as Error).message}`);
+      }
+    }
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+  return problems;
+}
+
 export function checkCodexToolArtifacts(
   root: string,
   index: boolean,
@@ -383,14 +496,14 @@ export function checkCodexToolArtifacts(
     const outputDir = "axiom-codex/tools";
     const source = codexTools(path.join(root, sourceDir));
     files = source.binaries.map((name) => `tools/${name}`);
-    const aliases = new Set(["axui", "xcui"]);
+    const aliases = new Set(["axui", "xcui", "xcui-voiceover-compat"]);
     const shipped = (file: string) => aliases.has(file) || file === axuiArchive || file === axuiRuntime ||
       file.startsWith(`${axuiArchive}.`) || file.startsWith(`${axuiRuntime}/`);
     const indexed = (directory: string, bundled: ReturnType<typeof readTree>) => {
       if (index) {
         const staged = execFileSync("git", ["ls-files", "--stage", "-z", "--",
           `${directory}/${axuiRuntime}`, `${directory}/${axuiArchive}`, `${directory}/${axuiArchive}.*`,
-          `${directory}/axui`, `${directory}/xcui`,
+          `${directory}/axui`, `${directory}/xcui`, `${directory}/xcui-voiceover-compat`,
         ], { cwd: root, encoding: "utf8" }).split("\0").filter(Boolean);
         const expected = new Set([...bundled].map(([file, { mode, blob }]) =>
           `${mode} ${blob} 0\t${directory}/${file}`));
@@ -495,7 +608,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     );
   } else if (process.argv[2] === "package-axui" && process.argv.length === 5) {
     packageAxuiRuntime(process.argv[3], process.argv[4]);
+  } else if (process.argv[2] === "record-axui" && /^[a-f0-9]{64}$/.test(process.argv[3] ?? "") && process.argv.length === 4) {
+    recordAxuiBuild(root, process.argv[3]);
   } else {throw buildError(
-      "Usage: swift-tool.ts snapshot [tool] | record <pre-build-snapshot.json> [tool] | package-axui <signed-stage> <destination-tools-dir>",
+      "Usage: swift-tool.ts snapshot [tool] | record <pre-build-snapshot.json> [tool] | package-axui <signed-stage> <destination-tools-dir> | record-axui <renderer-source-sha256>",
     );}
 }

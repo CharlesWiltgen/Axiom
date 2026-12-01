@@ -32,7 +32,7 @@ This installs all <!--ax:skills-->289<!--/ax--> skills globally using [npx skill
 Use `/plugins` in Codex to open the plugin browser — Axiom should appear as installed. You can also run `npx skills list -g` to see installed skills.
 :::
 
-For more installation options (project-scoped, team sharing, MCP server), see the [Codex install guide](/start/codex-install).
+This installs skills only. Use the full native plugin on an Apple Silicon Mac for axui and other compiled helpers. For full plugin setup, project-scoped installs, and MCP, see the [Codex install guide](/start/codex-install).
 
 ### MCP Server (Optional)
 

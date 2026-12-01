@@ -427,8 +427,11 @@ fs.copyFileSync(path.join(root, 'scripts/codex-doctor.mjs'), path.join(OUTPUT_DI
 fs.writeFileSync(path.join(OUTPUT_DIR, 'scripts/README.md'), `# Installation check
 
 Run \`node "<installed-axiom-root>/scripts/doctor.mjs"\` from any working directory.
-Node.js 18 or later is required. The check reads this package and runs only the
-bundled helpers' help commands, with a three-second limit per helper.
+Node.js 18 or later is required. For axui, the check verifies the executable
+launcher and the integrity of its ordered archive parts without running or
+unpacking it. On Apple Silicon macOS, \`package_verified\` reports only matching
+package contents, not runtime execution. Other bundled helpers get a bounded
+help probe with a three-second limit per helper.
 It never launches or installs MCP servers, reads credentials or Codex settings,
 or changes hooks, trust, configuration, or the installed cache. Helper output is discarded.
 

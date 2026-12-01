@@ -86,8 +86,8 @@ test("should explain tool availability in both the install guide and generated R
     assert.match(content, /axiom_xcprof_\*/);
     assert.match(content, /axbuild[^\n]*saved-log fallback/);
     assert.match(content, /xcproject[^\n]*reads project files directly/);
-    assert.match(content, /\.claude-plugin\/plugins\/axiom\/tools\/xcui/);
-    assert.doesNotMatch(content, /symlink|ln -s/);
+    assert.match(content, /\.claude-plugin\/plugins\/axiom\/tools\/axui/);
+    assert.doesNotMatch(content, /symlink|ln -s|axiom_axui_|tools\/xcui|axe tap/);
   }
 });
 

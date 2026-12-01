@@ -54,3 +54,16 @@ describe("axiom-analyze-crash prompt", () => {
     expect(cmd.prompt("/tmp/foo.ips")).toContain("/tmp/foo.ips");
   });
 });
+
+describe("native UI commands", () => {
+  it.each(["axiom-ui", "axiom-test-simulator"])("routes %s to axui with explicit scope and no fallback", (name) => {
+    const cmd = AXIOM_COMMANDS.find((c) => c.name === name)!;
+    const prompt = cmd.prompt("inspect the Save button");
+    expect(prompt).toContain("inspect the Save button");
+    expect(prompt).toContain("Read axiom-tools (axui-ref) first and follow its launcher selection rules.");
+    expect(prompt).not.toContain("`axui --help`");
+    expect(prompt).toContain("exact simulator UUID and app bundle ID");
+    expect(prompt).toContain("Do not substitute AXe");
+    expect(prompt).not.toMatch(/\bxcui\b|axiom_axui_/);
+  });
+});

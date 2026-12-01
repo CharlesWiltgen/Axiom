@@ -28,6 +28,8 @@ export const AUDIT_AREAS = [
   "screenshots", "ux-flow",
 ] as const;
 
+const AXUI_WORKFLOW = "Read axiom-tools (axui-ref) first and follow its launcher selection rules. Pin the exact simulator UUID and app bundle ID, and observe before input. Do not substitute AXe if axui is unavailable. ";
+
 export const AXIOM_COMMANDS: readonly AxiomCommand[] = [
   {
     name: "axiom-fix-build",
@@ -98,12 +100,10 @@ export const AXIOM_COMMANDS: readonly AxiomCommand[] = [
   },
   {
     name: "axiom-ui",
-    description: "Drive and validate the simulator UI & accessibility with xcui",
+    description: "Drive and validate simulator UI and accessibility with axui",
     prompt: (args) =>
-      `Drive and validate the simulator UI with \`xcui\`${args.trim() ? `: ${args.trim()}` : ""}. ` +
-      "Run `xcui doctor` first, then tap by accessibility id, dump the " +
-      "accessibility tree, and assert on labels/traits/VoiceOver/Dynamic Type. " +
-      "See axiom-tools (xcui-ref).",
+      `Drive and validate the simulator UI with \`axui\`${args.trim() ? `: ${args.trim()}` : ""}. ` +
+      AXUI_WORKFLOW + "Verify effects with fresh evidence and confirm session cleanup.",
   },
   {
     name: "axiom-profile",
@@ -143,8 +143,8 @@ export const AXIOM_COMMANDS: readonly AxiomCommand[] = [
     description: "Run a simulator test scenario with visual + accessibility verification",
     prompt: (args) =>
       `Set up and run a simulator test scenario${args.trim() ? `: ${args.trim()}` : ""} — ` +
-      "drive the UI with `xcui`, capture screenshots for visual verification, " +
-      "assert on the accessibility tree, and check logs for crashes/errors.",
+      "drive the UI with `axui`. " + AXUI_WORKFLOW +
+      "Capture scoped screenshots, verify assertions, check logs for crashes and errors, and confirm session cleanup.",
   },
   {
     name: "axiom-screenshot",

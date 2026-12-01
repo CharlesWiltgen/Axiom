@@ -2,7 +2,7 @@ import path from "node:path";
 import {
   assertNoUnsupportedClaudeTokens,
   CURSOR_MCP_MISSING_TOOL_BOUNDARY,
-  CURSOR_XCUI_SETUP,
+  CURSOR_AXUI_SETUP,
   rewriteCursorMcpWorkflows,
   rewriteCursorInvocations,
 } from "./references.ts";
@@ -17,7 +17,7 @@ const CURSOR_COMMAND_DESCRIPTIONS: Readonly<Record<string, string>> = {
   console: "Capture iOS simulator console output through Axiom MCP logging tools",
   profile: "Record and analyze performance traces through Axiom MCP profiling tools",
   "test-simulator": "Run simulator test scenarios and visual verification with the simulator-tester subagent",
-  ui: "Drive simulator UI with Axiom xcui or compatible AXe input verbs",
+  ui: "Drive and verify simulator UI with Axiom axui",
 };
 
 const CURSOR_COMMAND_BODIES: Readonly<Record<string, string>> = {
@@ -79,14 +79,12 @@ Delegate to the \`triage-analyzer\` subagent and use Axiom's structured MCP tool
 ${CURSOR_MCP_MISSING_TOOL_BOUNDARY}`,
   ui: `# Drive and Validate Simulator UI
 
-${CURSOR_XCUI_SETUP}
+${CURSOR_AXUI_SETUP}
 
-1. Resolve and verify \`xcui\` as above before any UI automation.
-2. If \`xcui\` is absent, AXe may be used only for compatible pass-through verbs: \`tap\`, \`slider\`, \`type\`, \`swipe\`, \`drag\`, \`touch\`, \`gesture\`, \`button\`, \`key\`, \`key-sequence\`, \`key-combo\`, and \`screenshot\`. Check \`command -v axe\` before using one of those verbs, use that verb's documented AXe arguments, add \`--tap-style physical\` to every \`axe tap\`, and handle \`DEVELOPER_DIR\` explicitly if AXe reports a SimulatorKit loading error; wrapper-only device auto-resolution is unavailable.
-3. The \`wait\`, \`assert\`, \`a11y\`, \`dialog\`, \`voiceover\`, and \`resize\` capabilities require \`xcui\`. If \`xcui\` is unavailable for one of these capabilities, stop that UI step and report that Axiom’s \`xcui\` is required; do not substitute AXe or timing guesses.
-4. If neither tool is available, stop UI automation and give the user setup guidance for an Axiom checkout or AXe installation. Do not claim the Cursor plugin installed either tool.
-5. When UI automation is unavailable, continue with non-UI simulator and log checks that still answer the request, and label that result as degraded coverage.
-6. Treat simulator erase, delete, shutdown, and boot operations as state-changing actions and preserve the user's authorization boundary.
+1. Read axiom-tools (skills/axui-ref.md). Select the exact simulator UUID and app bundle ID. Start with a scoped observation and use exact accessibility identifiers for input.
+2. Verify transitions with a fresh observation. An accepted dispatch is not a verified effect. Do not replay an input with an unknown outcome. Close the session and check cleanup.
+3. For system actions, use the separate display-scoped workflows in the reference. Treat simulator erase, delete, shutdown, and boot as state-changing actions and preserve the user's authorization boundary.
+4. If UI automation is unavailable, continue with non-UI simulator and log checks that still answer the request. State which UI checks you could not perform.
 `,
 };
 

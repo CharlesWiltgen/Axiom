@@ -46,7 +46,9 @@ license: MIT
 ## Cross-Suite Routes
 
 - Full watchOS development context → See axiom-watchos
-- Live accessibility validation on the simulator (set toggles, assert announcements) → `simulator-tester` agent + `xcui` — see axiom-tools (skills/xcui-ref.md)
+- Scoped simulator UI, session accessibility settings or native XCTest audit → `simulator-tester` and axiom-tools (skills/axui-ref.md)
+- Actual VoiceOver speech or one relative move → axiom-tools (skills/axui-ref.md, Actual speech is not element identity). Use independent VoiceOver-specific evidence or manual verification for a named focused element. Do not condition a move on a focus identity you cannot enforce.
+- Computed VoiceOver traversal → axiom-tools (skills/axui-ref.md). This is tree-derived evidence, never a replacement for actual utterances.
 - Asserting VoiceOver speech in an XCUITest (`XCUIDevice.shared.voiceOverService`, `OS27`) → axiom-testing (skills/ui-testing.md Pattern 7)
 
 ## Decision Tree

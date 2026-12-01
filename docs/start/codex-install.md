@@ -69,7 +69,7 @@ node "<plugin-root>/scripts/doctor.mjs"
 
 The report checks packaged skills, hooks and their dependencies, bundled helper availability, and the MCP startup configuration. The plugin starts the latest published `axiom-mcp`, the same as every other MCP install path, so the report shows it as `unpinned`. Host trust, server connectivity, and optional Xcode availability show as unknown unless you pass an optional `--host-metadata` file, described in the plugin's `scripts/README.md`.
 
-The full plugin bundles `axbuild`, `xcproject`, `xclog`, `xcsym`, `xcui`, and `xcprof` under `<plugin-root>/tools/`. Use those absolute paths unless a helper is already on your `PATH`. `xcproject` reads both `project.pbxproj` and JSON5 `project.xcproj`; it also ships as an npm command-line tool alongside the MCP server, without an MCP wrapper. The `npx skills` installation contains skill content only.
+The full plugin bundles `axbuild`, `xcproject`, `xclog`, `xcsym`, `axui`, and `xcprof` under `<plugin-root>/tools/` for use on Apple Silicon Macs. Keep the axui launcher with its adjacent archive parts. Use the bundled axui launcher’s absolute path so a different copy on `PATH` cannot override it. `xcproject` reads both `project.pbxproj` and JSON5 `project.xcproj`; it also ships as an npm command-line tool alongside the MCP server, without an MCP wrapper. The `npx skills` installation contains skill content only.
 
 Axiom has Codex run builds and tests through axbuild, so the full log and report are saved even when the output is too long to show. The doctor check above confirms that axbuild runs. See [Tools](/tools/) for what axbuild reports and its known limits.
 

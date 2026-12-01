@@ -5,14 +5,14 @@ description: AXe CLI reference for accessibility-based iOS Simulator UI automati
 
 # AXe Reference
 
-Reference for AXe, an open-source command-line tool that drives the iOS Simulator through Apple's accessibility APIs. It taps elements by accessibility identifier, performs gestures, types text, takes screenshots, records video, and inspects the UI tree, all from a single binary with no background daemon.
+Reference for AXe, an optional third-party CLI for iOS Simulator input and capture. Use this guide when you choose to run AXe directly. Axiom's native UI tool does not require it.
 
-> **Xcode 27 and SimulatorKit:** AXe needs `SimulatorKit.framework`, which Xcode 27 moved to `Contents/SharedFrameworks/`. AXe 1.8.0 finds it there on its own; older versions fail to load it. Rather than guessing from your Xcode version, run `xcui doctor` (part of Axiom's [xcui](/reference/xcui-ref) tool), which decides by actually running AXe. Only if it reports an `axe_developer_dir` do you prefix the `axe` commands below with `DEVELOPER_DIR=<that value>`, for example `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer axe tap …`.
+> **Xcode 27 and SimulatorKit** – Xcode 27 moved `SimulatorKit.framework` to `Contents/SharedFrameworks/`. AXe 1.8.0 handles that location. If you choose to use AXe, check its version and verify it works with the selected Xcode.
 
 ## When to Use This Reference
 
 Use this reference when:
-- Automating UI interactions in the iOS Simulator beyond what `simctl` offers
+- Maintaining a script that calls AXe explicitly
 - Tapping elements by accessibility identifier or label instead of fragile coordinates
 - Recording or streaming video from the simulator on the command line
 - Inspecting the accessibility tree to discover element identifiers
@@ -22,8 +22,8 @@ Use this reference when:
 
 Questions you can ask your assistant that will draw from this reference:
 
-- "How do I tap a button in the simulator by accessibility ID?"
-- "How do I type text into a field in the iOS Simulator from the command line?"
+- "How do I tap a button by accessibility ID with AXe?"
+- "How do I type text into a simulator field with AXe?"
 - "How do I record video from the simulator?"
 - "How do I inspect the UI tree to find element identifiers?"
 - "Why does `axe tap` report success when nothing happened?"
@@ -77,16 +77,16 @@ axe tap --label "Login" --tap-style physical --udid $UDID
 
 **Priority order:** `--id` (most stable), then `--label`, then `-x -y` coordinates as a last resort.
 
-**Pass `--tap-style physical`.** AXe's default tap style left SwiftUI buttons, list rows, menus, and tabs untouched in testing on Xcode 27.1, while AXe still reported `✓ … completed successfully`. `xcui tap` adds the flag for you, and `axe touch --down --up` sends the same physical touch. Either way, confirm that the tap did something rather than trusting its output.
+**Pass `--tap-style physical`.** AXe's default tap style left SwiftUI buttons, list rows, menus, and tabs untouched in testing on Xcode 27.1, while AXe still reported `✓ … completed successfully`. `axe touch --down --up` sends the same physical touch. Confirm the UI changed rather than trusting the exit status.
 
 ## Documentation Scope
 
-This page documents the `axe-ref` skill (in the `axiom-xcode-mcp` suite), the AXe command guide your assistant uses to automate simulator UI. AXe handles UI interaction only; for device lifecycle, permissions, push notifications, and deep links, see [Device Control](/reference/device-control-ref).
+This page documents the `axe-ref` skill (in the `axiom-xcode-mcp` suite), a guide to direct AXe workflows. AXe handles UI interaction only; for device lifecycle, permissions, push notifications, and deep links, see [Device Control](/reference/device-control-ref).
 
 ## Related
 
-- [xcui](/reference/xcui-ref) – Axiom's simulator UI tool, which forwards taps, typing, and swipes to AXe and adds waits, assertions, and accessibility checks
-- [simulator-tester](/agents/simulator-tester) – Agent that drives the simulator for visual checks, screenshots, and accessibility validation
+- [axui Reference](/reference/axui-ref) – Axiom's native UI and accessibility CLI, which runs independently of AXe.
+- [simulator-tester](/agents/simulator-tester) – Agent that drives the simulator with axui, not AXe
 - [UI Testing](/skills/ui-design/ui-testing) – Xcode UI tests with Recording UI Automation, for flows you want in your test suite rather than a script
 
 ## Resources

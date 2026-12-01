@@ -20,9 +20,9 @@ flowchart LR
     axiom_testing --> skills_d
 
     subgraph skills_r["References"]
-        axe_ref["axe-ref"]:::reference
+        axui_ref["axui-ref (axiom-tools)"]:::reference
     end
-    axiom_testing --> skills_r
+    axiom_testing -. cross-suite .-> skills_r
 
     subgraph agents_sg["Agents"]
         agent_tfa["test-failure-analyzer"]:::agent
@@ -59,6 +59,7 @@ XCUITest patterns for reliable UI tests. Condition-based waiting, Recording UI A
 | Testing async code | [Testing Async](./testing-async) |
 | Callback confirmation patterns | [Testing Async](./testing-async) |
 | UI tests (tap, swipe, screens) | [UI Testing](/skills/ui-design/ui-testing) |
+| Ad hoc native simulator UI checks | [axui Reference](/reference/axui-ref) |
 | Tests without simulator | [Swift Testing](./swift-testing) |
 | Flaky UI tests | [UI Testing](/skills/ui-design/ui-testing) |
 | Testing App Intents through the system (iOS 27) | [App Intents Reference](/reference/app-intents-ref) |

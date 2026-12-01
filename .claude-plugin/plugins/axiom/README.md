@@ -45,7 +45,7 @@ Ask your question; your assistant loads the router that matches it, and the rout
 | `axiom-swift` | The question is about Swift or its toolchain rather than a framework — modern idioms, noncopyable types, drag and drop, debug deep links, tvOS targets. |
 | `axiom-swiftui` | Building, fixing, or improving ANY SwiftUI UI — views, navigation, layout, animations, gestures, debugging, iOS 26 features, iPhone Duo, view-level performance, feature architecture. |
 | `axiom-testing` | Writing ANY test, debugging flaky tests, making tests faster, or choosing Swift Testing vs XCTest. Covers unit tests, UI tests, async testing, test architecture. |
-| `axiom-tools` | Asking about Axiom skills or axbuild build/test capture, xclog console, xcsym .ips/MetricKit/.crash symbolication, xcui simulator UI/accessibility, or xcprof xctrace/CPU profiles. |
+| `axiom-tools` | Asking about Axiom skills or axbuild build/test capture, xclog console, xcsym .ips/MetricKit/.crash symbolication, axui simulator UI, native accessibility audit or VoiceOver, or xcprof profiles. |
 | `axiom-uikit` | Bridging UIKit and SwiftUI, modernizing UIKit apps (scene lifecycle, resizability), debugging Auto Layout, Combine, TextKit, PencilKit, or UIKit animations. |
 | `axiom-vision` | Implementing ANY computer vision feature — image analysis, pose detection, person segmentation, subject lifting, text recognition, barcode scanning. |
 | `axiom-watchos` | Building ANY watchOS app — app structure, independent apps, Watch Connectivity, Smart Stack widgets, complications, controls, RelevanceKit, background tasks, ClockKit migration. |
@@ -74,7 +74,7 @@ Ask your question; your assistant loads the router that matches it, and the rout
 | `/axiom:status` | Project health dashboard - shows environment status and suggests improvements |
 | `/axiom:test-simulator` | Launch simulator testing agent for test scenarios and visual verification |
 | `/axiom:triage` | Triage a corpus of production crashes or hangs from Sentry or App Store Connect |
-| `/axiom:ui` | Drive and validate the iOS simulator UI and accessibility with xcui |
+| `/axiom:ui` | Inspect, drive and verify a scoped simulator app UI with axui |
 <!-- AXIOM_README_COMMANDS_END -->
 
 ## Agents
@@ -103,7 +103,7 @@ Outside Apple projects, the hooks stay silent apart from the `PATH` change. Set 
 | `xclog` | Captures simulator and device console output (`print`, `os_log`, `Logger`) as structured JSON |
 | `xcprof` | Records and analyzes Instruments traces, attributing CPU work to your code |
 | `xcsym` | Symbolicates and triages crash reports (`.ips`, MetricKit, `.crash`, `.xccrashpoint`) with automatic dSYM discovery |
-| `xcui` | Drives and checks the simulator UI and accessibility tree: waits, assertions, accessibility settings, system dialogs, VoiceOver |
+| `axui` | Runs scoped UI journeys, native simulator audits, and actual or computed VoiceOver checks. No AXe dependency |
 
 The tools are macOS programs for Apple Silicon. See [Tools](https://charleswiltgen.github.io/Axiom/tools/).
 

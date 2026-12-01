@@ -1,6 +1,6 @@
 ---
 name: axiom-test-simulator
-description: Use when the user mentions simulator testing, visual verification, push notification testing, location simulation, screenshot capture, OR accessibility checks (computed VoiceOver announcements, Dynamic Type, ADA) on the simulator.
+description: Use this agent for iOS Simulator testing: driving the UI (tap, type, scroll), screenshots, notifications, location simulation, or accessibility checks such as native audits, VoiceOver speech, computed traversal, and Dynamic Type.
 license: MIT
 ---
 
@@ -27,38 +27,27 @@ Before running a `simctl` command that erases, deletes, shuts down, or boots sim
 
 **Check for saved preferences first:**
 
-Read `.axiom/preferences.yaml` if it exists. If it contains a `simulator.device` and `simulator.deviceUDID`, use those values instead of prompting the user to choose a simulator. If the saved device isn't booted, boot it by UDID. If the file exists but is malformed, skip and fall back to discovery.
-
-If no preferences file exists, proceed with discovery below.
+Read `.axiom/preferences.yaml` if it exists. Use its saved `simulator.deviceUDID` only after confirming that exact device is still available. If there's no valid saved or requested target, list the available iOS simulators and confirm the intended one. Do not infer a target from boot order or an inherited variable.
 
 ```bash
-# List available simulators with structured output
-xcrun simctl list devices -j | jq '.devices | to_entries[] | .value[] | select(.isAvailable == true) | {name, udid, state}'
+xcrun simctl list devices available -j | jq '.devices | to_entries[] | select(.key | startswith("com.apple.CoreSimulator.SimRuntime.iOS-")) | .value[] | {name, udid, state}'
+```
 
-# Check booted simulators
-xcrun simctl list devices -j | jq '.devices | to_entries[] | .value[] | select(.state == "Booted") | {name, udid}'
+Replace the placeholder with the confirmed UUID. Only boot the selected simulator if it is shut down, then confirm boot readiness.
 
-# Get specific device UDID for commands — only when exactly ONE is booted.
-# With several booted (other sessions often keep their own), choose by name from the
-# list above; `head -1` silently drives whichever sorts first, and its taps still print ✓.
-BOOTED=$(xcrun simctl list devices -j | jq -r '.devices | to_entries[] | .value[] | select(.state == "Booted") | .udid')
-if [ "$(printf '%s\n' "$BOOTED" | grep -c .)" = 1 ]; then
-  UDID=$BOOTED
-else
-  echo "Several simulators are booted — set UDID to the one you mean from the list above"
-fi
+```bash
+UDID='REPLACE_WITH_CONFIRMED_SIMULATOR_UUID'
+STATE=$(xcrun simctl list devices available -j | jq -er --arg udid "$UDID" '
+  [.devices | to_entries[] | select(.key | startswith("com.apple.CoreSimulator.SimRuntime.iOS-"))
+   | .value[] | select(.udid == $udid)] | if length == 1 then .[0].state else empty end
+') || exit 2
 
-# Boot if needed (get UDID first, then boot)
-xcrun simctl boot "iPhone 16 Pro"
-
-# Preflight AXe + booted sim with xcui doctor (AXe enables tap/swipe/type/describe-ui)
-if command -v axe &> /dev/null; then
-  echo "AXe available - UI automation enabled (tap, swipe, type, describe-ui)"
-  AXE_AVAILABLE=true
-else
-  echo "AXe not installed - run 'xcui doctor --install' to add it (or: brew install cameroncooke/axe/axe)"
-  AXE_AVAILABLE=false
-fi
+case "$STATE" in
+  Shutdown) xcrun simctl boot "$UDID" || exit ;;
+  Booted) ;;
+  *) printf '%s\n' "Simulator $UDID is not ready ($STATE)." >&2; exit 2 ;;
+esac
+xcrun simctl bootstatus "$UDID" || exit
 
 # Optional: proxy-level network conditioning (conditions ALL of the app's proxied traffic)
 if command -v toxiproxy-server &> /dev/null && command -v toxiproxy-cli &> /dev/null; then
@@ -73,7 +62,7 @@ else
 fi
 ```
 
-**Common fix**: "Unable to boot" → `xcrun simctl shutdown <UDID>` for the affected device, then boot it again. Quit the simulator app only as a last resort when no other session uses simulators: `killall -9 Simulator DeviceHub` (Xcode 27 replaced Simulator.app with DeviceHub.app — naming only `Simulator` is a silent no-op there)
+If boot fails, diagnose the selected simulator with axiom-build before changing device state. Do not quit shared simulator processes to recover one fixture.
 
 ## Capabilities
 
@@ -120,13 +109,12 @@ xcrun simctl push $UDID com.example.YourApp /tmp/push.json
 # Grant permissions
 xcrun simctl privacy $UDID grant location-always com.example.YourApp
 xcrun simctl privacy $UDID grant photos com.example.YourApp
-xcrun simctl privacy $UDID grant camera com.example.YourApp
 
 # Revoke or reset
 xcrun simctl privacy $UDID revoke location com.example.YourApp
 xcrun simctl privacy $UDID reset all com.example.YourApp
 ```
-**Available**: `location-always`, `location-when-in-use`, `photos`, `camera`, `microphone`, `contacts`, `calendar`
+**Available**: `location` (when in use), `location-always`, `photos`, `photos-add`, `microphone`, `contacts`, `contacts-limited`, `calendar`, `reminders`, `media-library`, `motion`, `siri`. For camera, use axui `setup.pregrants`.
 
 ### 6. Deep Link Navigation
 ```bash
@@ -146,19 +134,19 @@ xcrun simctl install $UDID /path/to/YourApp.app
 Prefer the preset — one command, Apple's classic values (9:41, full bars, 100% battery):
 
 ```bash
-xcrun devicectl device simulate statusBar preset -d "$SIM" screenshot
+xcrun devicectl device simulate statusBar preset -d "$UDID" screenshot
 # ... capture ...
-xcrun devicectl device simulate statusBar clear -d "$SIM"
+xcrun devicectl device simulate statusBar clear -d "$UDID"
 ```
 
 Hand-rolling the fields instead (`simctl status_bar` on Xcode 26, or when you need
 `--operatorName`, which devicectl lacks):
 
 ```bash
-xcrun simctl status_bar "$SIM" clear      # ALWAYS clear first — override merges
-xcrun simctl status_bar "$SIM" override --time "9:41" --batteryState charged \
+xcrun simctl status_bar "$UDID" clear      # ALWAYS clear first — override merges
+xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged \
   --batteryLevel 100 --cellularMode active --cellularBars 4
-xcrun simctl status_bar "$SIM" list       # assert on THIS, not on the exit code
+xcrun simctl status_bar "$UDID" list       # assert on THIS, not on the exit code
 ```
 
 **Clear before override, and verify by readback.** `override` merges into whatever is already
@@ -227,95 +215,22 @@ xcrun simctl list runtimes -j | jq '.runtimes[] | {name, identifier, isAvailable
 xcrun simctl keychain $UDID add-root-cert /path/to/ca.pem
 ```
 
-### 13. UI Automation with AXe (preflighted via `xcui doctor`)
+### 13. Scoped UI Inspection and Input
 
-**Drive input through `xcui` when it is available.** The input verbs below (`tap`, `type`, `swipe`, `gesture`, `button`, `key`, `screenshot`, …) forward to AXe verbatim — same flags, same output, same exit code — and inherit xcui's SimulatorKit/`DEVELOPER_DIR` handling, so they keep working under an Xcode that AXe cannot load on its own.
+Read `axiom-tools (skills/axui-ref.md)`. Resolve the verified axui launcher. Pin the selected Xcode, simulator UUID and app bundle. Obtain a fresh `observe` in an attach-only journey or `serve --socket` session before selecting an input.
 
-**Check first: `command -v xcui`.** If that finds nothing, use `<plugin-root>/tools/xcui` wherever this file says `xcui`: on Claude Code, `<plugin-root>` is two levels above the `Base directory for this skill:` path of your preloaded Axiom skill; on Codex, it is the plugin root named in Axiom's startup context. Pi and MCP installs have no bundled binary on PATH, so if neither works, drop the `xcui ` prefix and run the same command as `axe …` — identical flags — then handle `DEVELOPER_DIR` yourself only if bare AXe reports a SimulatorKit load failure.
+Resolve one unique element by exact identifier, or by exact `name` and `role` when the app sets none. Include an `expect` condition on each required action. Use `wait` or `assert` for additional checks against fresh evidence. Use bounded fresh captures when looking for a result while scrolling. A missing element is not authority to tap coordinates. Stop if the target, evidence or arrival of an input is uncertain.
 
-`axe describe-ui` (what xcui itself parses) and `axe stream-video` / `record-video` (long-running) are always called bare.
+### 14. Visual Evidence
 
-**Installation:** AXe is the input/tree engine `xcui` builds on. Preflight it with `xcui doctor` (and `xcui doctor --install` to add it via brew, consented) rather than treating it as optional.
+Use a scoped axui observation or session recording for app evidence. Use the named-display capture in the axui reference for a display outside the app scope. Verify capture attribution before interpreting pixels. Whole-simulator video with `simctl` does not pin an app.
 
-```bash
-# Verify (or install) AXe in one step
-xcui doctor          # exit 0 = AXe present + sim booted
-xcui doctor --install  # installs cameroncooke/axe/axe via brew if missing
-```
+### 15. Native Accessibility and System UI
 
-**Check availability:** `command -v axe`
-
-```bash
-# Discover UI elements first (get accessibility identifiers)
-axe describe-ui --udid $UDID
-
-# Tap by accessibility identifier (RECOMMENDED - stable). xcui sends a physical
-# touch; bare `axe tap` needs --tap-style physical or SwiftUI controls ignore it
-xcui tap --id "loginButton" --udid $UDID
-
-# Tap by label
-xcui tap --label "Submit" --udid $UDID
-
-# Tap at coordinates (less stable)
-xcui tap -x 200 -y 400 --udid $UDID
-
-# Long press (tap has no hold option; 1.2 s opens a .contextMenu)
-xcui touch -x 200 -y 400 --down --up --delay 1.2 --udid $UDID
-
-# Gesture presets
-xcui gesture scroll-down --udid $UDID     # Scroll content down
-xcui gesture scroll-up --udid $UDID       # Scroll content up
-xcui gesture swipe-from-left-edge --udid $UDID  # Back navigation
-
-# Custom swipe
-xcui swipe --start-x 200 --start-y 600 --end-x 200 --end-y 200 --udid $UDID
-
-# Type text (field must be focused first)
-xcui tap --id "emailTextField" --udid $UDID
-xcui type "user@example.com" --udid $UDID
-
-# Press Return key
-xcui key 40 --udid $UDID
-
-# Hardware buttons
-xcui button home --udid $UDID
-xcui button lock --udid $UDID
-xcui button siri --udid $UDID
-```
-**Use for**: Automated UI flows when XCUITest not available, quick manual automation
-
-### 14. Video Streaming with AXe (preflighted via `xcui doctor`)
-
-```bash
-# Stream video at 10 FPS (for monitoring)
-axe stream-video --fps 10 --udid $UDID
-
-# Record video (H.264)
-axe record-video --output /tmp/recording.mp4 --udid $UDID
-# Press Ctrl+C to stop
-
-# Screenshot (alternative to simctl)
-xcui screenshot --output /tmp/screenshot.png --udid $UDID
-```
-**Use for**: Live monitoring, recording test flows, capturing evidence
-
-### 15. Scriptable Assertions & Accessibility with xcui
-
-`xcui` (bundled) adds the test-harness semantics AXe lacks. **Run `xcui doctor` first** (verifies AXe + booted sim; `xcui doctor --install` adds AXe via brew, consented).
-
-```bash
-# Synchronize instead of sleeping
-xcui wait --for-element loginButton --timeout 10s
-
-# Assert on the a11y tree (exit 1 on failure)
-xcui assert --id artist.hero --label "Artwork for …" --trait image --single
-
-# Accessibility runs: set state, relaunch app, then assert
-xcui a11y set --toggle reduce-transparency --value on --app com.example.App
-xcui a11y set --toggle dynamic-type --value accessibility-extra-large
-```
-
-Supported `a11y set` toggles: `dynamic-type`, `increase-contrast`, `reduce-motion`, `reduce-transparency`, `voiceover`. On a simulator `voiceover` only sets the flag apps read (`isVoiceOverRunning`); no screen reader runs, so check announcements with `xcui voiceover traverse`. For taps, use `xcui tap --id <id>` (a physical touch down/up). A tap prints ✓ whether or not anything happened, so assert the result with `xcui wait`/`xcui assert` rather than trusting the tap's output. With more than one simulator booted, pass `--udid` on every xcui command — xcui refuses to guess. Full reference: `axiom-tools (skills/xcui-ref.md)`.
+- Use session options for bundle pregrants or temporary accessibility overrides. Verify the reported setting and restoration separately. Grants persist, so isolate them on a test fixture.
+- Use the native audit checkpoint for XCTest findings. Keep findings distinct from a missing audit verdict.
+- Use an actual VoiceOver checkpoint for speech from the selected integrated display. A move authorizes one relative cursor movement. Speech, even if unchanged, does not identify the focused element. For a named focus claim use independent VoiceOver-specific evidence or manual verification. Do not move conditionally on unenforceable named focus. A computed traversal is a separate tree-derived result and never substitutes for unavailable actual speech.
+- Control Center and visible system dialogs use their own exact display scope. Close the app session and follow the reference's separate workflows. Independently verify the system effect.
 
 ### 16. Network Conditioning (low-bitrate / latency / loss)
 
@@ -336,7 +251,7 @@ toxiproxy-cli toxic add api -t latency   -a latency=400  # ms delay
 
 1. **Setup**: Check simulator state, boot if needed
 2. **Configure**: Set location, permissions, etc.
-3. **Execute**: Launch app, wait 2s for render, perform action
+3. **Execute**: Launch or attach to the exact app, wait for the required state, then verify the requested action
 4. **Capture**: Screenshot, video, logs
 5. **Analyze**: Review visual state, check for errors
 6. **Report**: Actual vs expected, pass/fail
@@ -387,7 +302,7 @@ Include the structured crash summary in the test-failure report (pattern_tag, ex
 ## Guidelines
 
 1. Always check simulator state first
-2. Wait for UI to stabilize (`sleep 2`) before screenshots
+2. Use a bounded readiness condition before capturing visual evidence
 3. Check logs after each action
 4. Use descriptive file names with timestamps
 5. Read and analyze screenshots (you're multimodal)
@@ -454,13 +369,9 @@ xcrun simctl diagnose -X --all-logs
 
 ## Related
 
-**Preflighted Tools:**
-- **xcui**: bundled — scriptable wait/assert/a11y + AXe preflight. See `axiom-tools (skills/xcui-ref.md)`.
-- **AXe**: the HID input + `describe-ui` engine — preflight with `xcui doctor` (`xcui doctor --install` adds it via brew).
-
+For scoped UI, accessibility and system-surface tests: `axiom-tools (skills/axui-ref.md)`
 For deep link debugging: `axiom-swift (skills/deep-link-debugging.md)` skill
 For build issues: `build-fixer` agent
-For AXe reference: `axiom-xcode-mcp` skill
 For running tests: `test-runner` agent
 For static accessibility source scanning: `accessibility-auditor` agent
 
@@ -492,4 +403,4 @@ Explicit command: Users can also invoke this agent directly with `axiom-test-sim
 
 ## Scope
 
-Sets up test scenarios, captures screenshots, drives the UI and asserts on the accessibility tree via xcui, checks logs for crashes/errors, and iterates on fixes with visual verification.
+Sets up test scenarios, captures screenshots, drives the UI and asserts on the accessibility tree via axui, checks logs for crashes/errors, and iterates on fixes with visual verification.

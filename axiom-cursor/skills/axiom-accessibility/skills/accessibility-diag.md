@@ -1,6 +1,6 @@
 ## Cursor UI Tool Availability
 
-`xcui` is Axiom's own tool, distributed separately from the Cursor plugin; it has no Axiom MCP wrapper. Before UI automation, check `command -v xcui`. If absent, use a stable Axiom repository checkout and locate `<axiom-checkout>/.claude-plugin/plugins/axiom/tools/xcui`, where `<axiom-checkout>` is that checkout's absolute root. Before using either discovered executable, verify it is executable and run `--help`; substitute that verified absolute path for every `xcui` command, then run `doctor`. Do not use the cached `axiom-cursor/` plugin directory as the checkout root. If xcui remains unavailable, AXe fallback is limited to compatible input verbs: `tap`, `slider`, `type`, `swipe`, `drag`, `touch`, `gesture`, `button`, `key`, `key-sequence`, `key-combo`, and `screenshot`. Then check `command -v axe` before that fallback; add `--tap-style physical` to every `axe tap` and handle `DEVELOPER_DIR` explicitly if AXe reports a SimulatorKit loading error. AXe cannot replace `wait`, `assert`, `a11y`, `dialog`, `voiceover`, `resize`, or `doctor`. If neither tool is available, stop UI automation, explain the checkout setup requirement, and continue only with non-UI simulator and log checks. If AXe exists but the requested workflow requires an xcui-only capability, stop that UI workflow and report the limitation.
+In Cursor, use the native `axui` launcher from a separate Axiom repository checkout at `<axiom-checkout>/.claude-plugin/plugins/axiom/tools/axui`. The Cursor plugin does not bundle it, and there is no Axiom MCP wrapper. Keep the launcher and adjacent archive parts together. Verify the launcher is executable and run its absolute path with `--help`. Substitute that verified absolute path in the examples. Do not use the cached `axiom-cursor/` plugin directory as the checkout root. If the launcher is unavailable, stop UI automation and report the checkout requirement. Do not substitute AXe.
 
 
 # Accessibility Diagnostics
@@ -79,7 +79,8 @@ HStack {
 ```
 
 #### Testing
-- Enable VoiceOver on a physical device: Settings → Accessibility → VoiceOver, or triple-click the side button (Home button on older devices) once the Accessibility Shortcut is set to VoiceOver. VoiceOver isn't available in Simulator; use Accessibility Inspector there
+- Enable VoiceOver on a physical device: Settings → Accessibility → VoiceOver, or triple-click the side button (Home button on older devices) once the Accessibility Shortcut is set to VoiceOver.
+- On a supported integrated simulator display (`iOS27`), a signed axui checkpoint can read a speaking VoiceOver cursor. Use Accessibility Inspector or computed traversal for tree checks, not as evidence of actual speech. See axiom-tools (skills/axui-ref.md).
 - Navigate: Swipe right/left to move between elements
 - Listen: Does VoiceOver announce purpose clearly?
 - Check order: Does navigation order match visual layout?
@@ -1102,7 +1103,7 @@ Xcode → Open Developer Tool → Accessibility Inspector
 
 ### Enable VoiceOver
 - **Device** Settings → Accessibility → VoiceOver, or triple-click the side button once the Accessibility Shortcut is set to VoiceOver
-- **Simulator** VoiceOver isn't available; use Accessibility Inspector or `xcui voiceover traverse` to check labels, traits and order. `xcui a11y set --toggle voiceover` only sets `isVoiceOverRunning` for code that branches on it; no screen reader runs
+- **Simulator** Use Accessibility Inspector or axui's computed traversal for tree-derived labels, traits and order. For actual speech on a supported integrated display (`iOS27`), use the signed axui checkpoint and confirm the screen reader is already speaking. A session setting or `isVoiceOverRunning` readback does not prove speech. An utterance does not identify the focused element. Use independent VoiceOver-specific focus evidence or manual confirmation before claiming a named element. Do not substitute computed order for unavailable speech. See axiom-tools (skills/axui-ref.md).
 
 ### Navigation Testing
 1. ☐ Swipe right/left - moves logically through UI elements

@@ -25,7 +25,7 @@ test("an MCP workflow rewrite that matches no canonical text is named when the b
   assert.throws(() => assertHostClaimRewritesFired(), (err: Error) => /\bpreset-full-ios\b/.test(err.message) && !/\bhand-parse-boundary\b/.test(err.message));
 });
 
-for (const name of ["xclog", "xcsym", "xcui", "xcprof"]) {
+for (const name of ["xclog", "xcsym", "axui", "xcprof"]) {
   test(`Cursor ${name} guidance excludes Codex package paths and Claude PATH claims`, () => {
     const source = fs.readFileSync(`.claude-plugin/plugins/axiom/skills/axiom-tools/skills/${name}-ref.md`, "utf8");
     const rewritten = rewriteCursorSkillReferences(source);
@@ -33,6 +33,20 @@ for (const name of ["xclog", "xcsym", "xcui", "xcprof"]) {
     assert.match(rewritten, /In Cursor,/);
   });
 }
+
+test("replaces only the marked axui host setup and preserves the native workflow", () => {
+  const scoped = [
+    "<!-- AXIOM_AXUI_INVOCATION_BEGIN -->",
+    "On Claude Code, use axui under <plugin-root>.",
+    "<!-- AXIOM_AXUI_INVOCATION_END -->",
+    "Use `axui run --journey inspect.json --output inspect-out`.",
+  ].join("\n");
+  const rewritten = rewriteCursorSkillReferences(scoped);
+
+  assert.match(rewritten, /In Cursor,[^\n]*\.claude-plugin\/plugins\/axiom\/tools\/axui/);
+  assert.match(rewritten, /axui run --journey inspect\.json --output inspect-out/);
+  assert.doesNotMatch(rewritten, /Claude Code|<plugin-root>|AXIOM_AXUI_INVOCATION_/);
+});
 
 test("rewrites named agent launches but leaves article phrases alone (Axiom-d7x2)", () => {
   const cases: Array<[string, string]> = [

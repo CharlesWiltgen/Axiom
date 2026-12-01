@@ -86,14 +86,18 @@ It adds:
 
 ## Command-Line Helpers
 
-Axiom's optional command-line helpers are `axbuild` (build and test diagnostics), `xcproject` (project inspection), `xclog` (console capture), `xcsym` (crash symbolication), `xcui` (simulator UI and accessibility), and `xcprof` (performance traces). They're prebuilt binaries for Apple Silicon Macs, and no Pi install method puts them on your `PATH`. Clone the repo (skip that line if you already have `~/Axiom`) and symlink them:
+Axiom's optional helpers are `axbuild`, `xcproject`, `xclog`, `xcsym`, `axui`, and `xcprof`. They run on Apple Silicon Macs. Pi doesn't add them to your `PATH`.
+
+Use the tools directory in your Git-installed checkout or a separate Axiom clone. To run axui, give your assistant that checkout's absolute `.claude-plugin/plugins/axiom/tools/axui` path, or link the launcher into a directory on your `PATH`. For example, if you cloned the repository at `~/Axiom` and use `~/.local/bin` on your `PATH`:
 
 ```bash
-cd ~ && git clone https://github.com/CharlesWiltgen/Axiom.git
-ln -sf ~/Axiom/.claude-plugin/plugins/axiom/tools/* /usr/local/bin/
+axui_path="$HOME/Axiom/.claude-plugin/plugins/axiom/tools/axui"
+test -x "$axui_path" && "$axui_path" --help &&
+  mkdir -p "$HOME/.local/bin" &&
+  ln -s "$axui_path" "$HOME/.local/bin/axui"
 ```
 
-If `/usr/local/bin` doesn't exist yet, create it first with `sudo mkdir -p /usr/local/bin`. If `ln` reports a permission error, run it with `sudo`.
+If the link already exists, check its target instead of overwriting it. If you discover the link with `command -v axui`, verify that its target is the selected checkout’s launcher. Then run that verified absolute path. Leave the launcher and archive parts together in the checkout. Link other helpers by name using the same pattern.
 
 Once `axbuild` is on your `PATH`, Axiom's Pi extension lists it at session start and your assistant runs builds and tests through it, so the full log and report are saved. Without it, your assistant saves build output to a log file instead. See [Tools](/tools/).
 

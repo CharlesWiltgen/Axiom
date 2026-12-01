@@ -18,7 +18,7 @@ The MCP server exposes Axiom's full catalog:
 - **`xcproject`**, for inspecting Xcode projects. It has no MCP tool, so your assistant runs it in a shell as `npx -y -p axiom-mcp xcproject`
 - **Apple's documentation bundled inside Xcode**, searchable alongside Axiom's skills when Xcode is installed
 
-Two of Axiom's [tools](/tools/) aren't available over MCP. Without `axbuild`, your assistant saves build and test output to a log file and reads it. Without `xcui`, it can still send simulator input through AXe if you've installed it, but has no equivalent for `xcui`'s waits, assertions, accessibility settings, system dialogs, VoiceOver checks or resize sweeps.
+The npm package includes neither `axbuild` nor `axui` and exposes no MCP wrapper for either. For builds and tests, your assistant can save the output to a log file and read it. For native UI and accessibility workflows, use a separate [axui installation](/reference/axui-ref) on an Apple Silicon Mac. The MCP server doesn't substitute another input tool.
 
 ## Prerequisites
 

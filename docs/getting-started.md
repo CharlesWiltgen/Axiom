@@ -14,7 +14,7 @@ Axiom adds skills, agents, and tools to AI coding assistants such as Claude Code
 - **Skills** – Domain knowledge your assistant loads to help you
 - **Agents** – Autonomous helpers that scan and analyze your code
 - **Commands** – Explicit actions you can run, such as `/axiom:audit`
-- **Bundled tools** – `axbuild` (saves full build and test output), `xcproject` (project inspection), `xclog` (simulator console capture), `xcsym` (crash symbolication), `xcui` (simulator UI and accessibility testing), and `xcprof` (CPU and performance profile analysis). They ship with the Claude Code plugin and the full Codex plugin, and your assistant uses them automatically when a task calls for them; in Pi, put them on your `PATH` ([Pi setup](/start/pi-install#command-line-helpers))
+- **Bundled tools** – `axbuild` (saves full build and test output), `xcproject` (project inspection), `xclog` (simulator console capture), `xcsym` (crash symbolication), `axui` (scoped UI and accessibility testing), and `xcprof` (CPU and performance profile analysis). They ship with the Claude Code plugin and the full Codex plugin, and your assistant uses them automatically when a task calls for them; in Pi, put them on your `PATH` ([Pi setup](/start/pi-install#command-line-helpers))
 
 **You don't need to memorize anything.** Describe your problem, and your assistant uses the right skill automatically.
 

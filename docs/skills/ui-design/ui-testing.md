@@ -148,7 +148,7 @@ This page documents the `ui-testing` skill (in the `axiom-testing` suite), which
 - [ui-recording](/skills/testing/ui-recording) – A focused guide to recording UI tests in Xcode 26
 - [xctest-automation](/skills/testing/xctest-automation) – Element identification, test isolation, and CI/CD integration for XCUITest
 - [swift-testing](/skills/testing/swift-testing) – Swift Testing patterns for the unit tests beneath your UI tests
-- [xcui-ref](/reference/xcui-ref) – Axiom's simulator tool for toggling Dynamic Type and checking the accessibility tree
+- [axui Reference](/reference/axui-ref) – Native simulator journeys and accessibility checks without a test target
 - [test-failure-analyzer](/agents/test-failure-analyzer) – Agent that diagnoses why a specific test is flaky or fails only in CI
 - [swift-concurrency](/skills/concurrency/swift-concurrency) – Main-actor and async patterns behind crashes that UI tests reveal
 - [xcode-debugging](/skills/debugging/xcode-debugging) – Environment diagnostics when tests fail because of Xcode itself

@@ -256,8 +256,9 @@ describe(mcpToolFooter, () => {
       `${head} \`xcsym crash\` → \`axiom_xcsym_crash\`. Your client may show them with a server prefix, such as \`mcp__axiom__axiom_xcsym_crash\`. ${tail.replace('FLAG', '`--dsym-paths` → `dsymPaths`')}`],
     ['nothing for a subcommand inside a longer word', 'See `xcsym crash-report` docs.', ''],
     ['nothing for a type name that only spells a CLI-only binary in capitals', 'XCUI types are main-actor isolated.', ''],
-    ['a CLI-only binary, alone', 'Run `xcui tap --id save`.',
-      '**Axiom MCP tools** – `xcui` has no MCP tool: where the text gives a fallback, use it; otherwise ask the user to run those steps.'],
+    ['a CLI-only binary, alone', 'Run `axui run --journey inspect.json --output evidence`.',
+      '**Axiom MCP tools** – `axui` has no MCP tool: where the text gives a fallback, use it; otherwise ask the user to run those steps.'],
+    ['nothing for the retired standalone CLI', 'Older releases used `xcui`.', ''],
     ['CLI-only binaries after the mapped ones', 'Run `xcsym crash <f>`, then `"$AXBUILD" xcodebuild test` and `xcproject inspect`.',
       `${head} \`xcsym crash\` → \`axiom_xcsym_crash\`. Your client may show them with a server prefix, such as \`mcp__axiom__axiom_xcsym_crash\`. ${tail.replace('FLAG', '`--dsym-paths` → `dsymPaths`')} \`axbuild\` and \`xcproject\` have no MCP tools: where the text gives a fallback, use it; otherwise ask the user to run those steps.`],
   ])('returns %s', (_case, text, expected) => {

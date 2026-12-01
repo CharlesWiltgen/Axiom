@@ -220,13 +220,13 @@ export const ALLOW: AllowEntry[] = [
 const PLACEHOLDER_OK = /\b(?:you|me|someone|yourname|example|user|test)\b/;
 const AXUI_ARCHIVE = /^((?:\.claude-plugin\/plugins\/axiom|axiom-codex)\/tools\/\.axui\.zip)(?:\.\d{4})?$/;
 const IDB_CI_ROOT = "/Users/runner/work/idb/idb/";
-// Original members of idb v1.7.8 idb-libraries.macos-arm64.tar.gz.
+// Original members of idb v1.8.0 idb-libraries.macos-arm64.tar.gz.
 const IDB_GUEST_SHA256 = new Map([
-  ["SimulatorFrameworkBridge-iOS", "5b687a0869cdc3c8f3dd16be47766747eb9f1988c92f091063ebd6c3c6482ee6"],
-  ["SimulatorFrameworkBridge-tvOS", "1bd530ba56491239055e06fa2d97d8fff71380575ef02ed6ac62dad7f8dd90bf"],
-  ["SimulatorFrameworkBridge-watchOS", "3e1916d1514cd5898affbd276db485e572f3ca859a18dbdbf73eb97ce10a6982"],
-  ["libShimulator-iOS.dylib", "f67bb4b8377caf1930385137d48c2664ef1d021dc0b0d20f223b29ee7f96df67"],
-  ["libShimulator-macOS.dylib", "2aa9c347735675d65d66862fda60931f57063d5505a9e73f631031d59d9bda7b"],
+  ["SimulatorFrameworkBridge-iOS", "6ed09ebfbd690f42d44d432f9cccae711ac6c72471cf7bbc0b6c621875105f17"],
+  ["SimulatorFrameworkBridge-tvOS", "64421fecd4b8dd5043bc5770ca900caf4e1478182df3e721d72c53f2d57c7fae"],
+  ["SimulatorFrameworkBridge-watchOS", "05ee55e775c97e7395a4a4ea72a59cc70e9d391d37b58492481b4d2cebf7df78"],
+  ["libShimulator-iOS.dylib", "a1b9eaaccaee0618c633971d149ef481183d40f6c6e668459345fe08f7f51bdc"],
+  ["libShimulator-macOS.dylib", "049bdeca87e5ca80c741d08a11d5c90196fd9f35c5d50f6491f17b3bd2720adb"],
 ]);
 
 function isBinary(buf: Buffer): boolean {

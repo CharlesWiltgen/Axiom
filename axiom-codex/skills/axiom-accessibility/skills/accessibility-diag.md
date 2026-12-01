@@ -75,7 +75,8 @@ HStack {
 ```
 
 #### Testing
-- Enable VoiceOver on a physical device: Settings → Accessibility → VoiceOver, or triple-click the side button (Home button on older devices) once the Accessibility Shortcut is set to VoiceOver. VoiceOver isn't available in Simulator; use Accessibility Inspector there
+- Enable VoiceOver on a physical device: Settings → Accessibility → VoiceOver, or triple-click the side button (Home button on older devices) once the Accessibility Shortcut is set to VoiceOver.
+- On a supported integrated simulator display (`iOS27`), a signed axui checkpoint can read a speaking VoiceOver cursor. Use Accessibility Inspector or computed traversal for tree checks, not as evidence of actual speech. See axiom-tools (skills/axui-ref.md).
 - Navigate: Swipe right/left to move between elements
 - Listen: Does VoiceOver announce purpose clearly?
 - Check order: Does navigation order match visual layout?
@@ -1098,7 +1099,7 @@ Xcode → Open Developer Tool → Accessibility Inspector
 
 ### Enable VoiceOver
 - **Device** Settings → Accessibility → VoiceOver, or triple-click the side button once the Accessibility Shortcut is set to VoiceOver
-- **Simulator** VoiceOver isn't available; use Accessibility Inspector or `xcui voiceover traverse` to check labels, traits and order. `xcui a11y set --toggle voiceover` only sets `isVoiceOverRunning` for code that branches on it; no screen reader runs
+- **Simulator** Use Accessibility Inspector or axui's computed traversal for tree-derived labels, traits and order. For actual speech on a supported integrated display (`iOS27`), use the signed axui checkpoint and confirm the screen reader is already speaking. A session setting or `isVoiceOverRunning` readback does not prove speech. An utterance does not identify the focused element. Use independent VoiceOver-specific focus evidence or manual confirmation before claiming a named element. Do not substitute computed order for unavailable speech. See axiom-tools (skills/axui-ref.md).
 
 ### Navigation Testing
 1. ☐ Swipe right/left - moves logically through UI elements

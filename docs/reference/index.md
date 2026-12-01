@@ -90,17 +90,17 @@ Comprehensive guides and documentation for Apple platform development. Reference
 
 ## Tools & Profiling
 
-Axiom's bundled tools (`axbuild`, `xclog`, `xcprof`, `xcproject`, `xcsym`, `xcui`) have their own [Tools](/tools/) section.
+Axiom's bundled tools (`axbuild`, `xclog`, `xcprof`, `xcproject`, `xcsym`, `axui`) have their own [Tools](/tools/) section.
 
 | Skill | Description |
 |-------|-------------|
 | [**xclog-ref**](./xclog-ref) | xclog (Console Capture) — capture simulator/device console output as structured JSON/JSONL |
 | [**xcprof-ref**](./xcprof-ref) | xcprof (Trace Capture & Analysis) — record and analyze Instruments traces with an honest support matrix |
 | [**xcsym-ref**](./xcsym-ref) | xcsym (Crash Symbolication) — symbolicate and triage .ips/MetricKit/.crash/.xccrashpoint reports |
-| [**xcui-ref**](./xcui-ref) | xcui (Simulator UI & Accessibility) — drive and assert on the simulator UI and accessibility tree |
+| [**axui-ref**](./axui-ref) | axui (UI & Accessibility) — run scoped UI journeys, native simulator audits, and VoiceOver checks |
 | [**app-store-connect-ref**](./app-store-connect-ref) | App Store Connect API — builds, beta testing, metadata management |
 | [**app-store-ref**](./app-store-ref) | App Store submission — review guidelines, metadata requirements, rejection troubleshooting |
-| [**axe-ref**](./axe-ref) | AXe (Simulator Automation) — automated iOS Simulator interaction and testing |
+| [**axe-ref**](./axe-ref) | AXe (Simulator Automation) — optional, third-party simulator input |
 | [**code-signing-ref**](./code-signing-ref) | Code signing CLI — certificates, provisioning profiles, entitlements, Keychain, fastlane match, error codes |
 | [**lldb-ref**](./lldb-ref) | LLDB command reference — variable inspection, breakpoints, thread navigation, expression evaluation |
 | [**metrickit-ref**](./metrickit-ref) | MetricKit API — field performance metrics, diagnostics, crash reporting |

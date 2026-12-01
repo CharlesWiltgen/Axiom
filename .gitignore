@@ -86,7 +86,6 @@ axiom-mcp/docs/
 
 # Local tool build artifacts (distributed binaries live in plugins/axiom/tools/)
 tools/xclog/xclog
-tools/xcui/xcui
 tools/xcprof/xcprof
 
 # Beads / Dolt files (added by bd init)

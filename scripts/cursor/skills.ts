@@ -3,7 +3,8 @@ import { compareCursorPaths } from "./compare.ts";
 import {
   assertNoUnsupportedClaudeTokens,
   CURSOR_MCP_TOOL_BOUNDARY,
-  CURSOR_XCUI_TOOL_BOUNDARY,
+  CURSOR_AXUI_SETUP,
+  CURSOR_AXUI_TOOL_BOUNDARY,
   rewriteCursorSkillReferences,
   WRAPPED_BINARY_PATTERN,
 } from "./references.ts";
@@ -42,7 +43,7 @@ function transformFile(file: VirtualFile): VirtualFile {
   const translated = rewriteCursorSkillReferences(withoutGeneratedMirrorRouting);
   const content = prependBody(translated, [
     ...(new RegExp(`\\b${WRAPPED_BINARY_PATTERN}\\b`).test(translated) ? [CURSOR_MCP_TOOL_BOUNDARY] : []),
-    ...(/\bxcui\b/.test(translated) ? [CURSOR_XCUI_TOOL_BOUNDARY] : []),
+    ...(/\baxui\b/.test(translated) && !translated.includes(CURSOR_AXUI_SETUP) ? [CURSOR_AXUI_TOOL_BOUNDARY] : []),
   ]);
   assertNoUnsupportedClaudeTokens(content);
   return { ...file, content, mode: 0o644 };

@@ -55,26 +55,24 @@ The plugin root is `axiom-cursor/`. Cursor discovers `axiom-cursor/mcp.json` aut
 | `xcprof` | Profiling through `axiom_xcprof_*` MCP tools. |
 | `axbuild` | Not bundled and no MCP wrapper; use the saved-log fallback for builds and tests. |
 | `xcproject` | Not bundled and no MCP wrapper; the assistant reads project files directly and uses native Xcode queries for effective settings. |
-| `xcui` | Axiom's own simulator UI tool, installed separately from an Axiom checkout; no MCP wrapper. |
+| `axui` | Native UI and accessibility checks from an Axiom checkout. The Cursor plugin and MCP server don't ship it. |
 
 The MCP tools run through the separately published `axiom-mcp` package. They use Node.js and Cursor's MCP approvals; npm package resolution may need network access. See [MCP Behavior](#mcp-behavior) for details. If a required MCP tool is unavailable, report the missing integration; the generated workflows don't fall back to a same-named shell binary.
 
 For the saved-log fallback, the assistant redirects a necessary native build or test command's output to a unique file, records its exit status, and inspects the saved output. It checks for existing Xcode builds first and preserves result bundles for later analysis.
 
-### Set up xcui
+### Set up axui
 
-Use the stable repository checkout from [Local Checkout](#local-checkout). Its executable is `.claude-plugin/plugins/axiom/tools/xcui`, outside the generated `axiom-cursor/` directory. Replace `/absolute/path/to/Axiom` below with your checkout's absolute path:
+Use the repository from [Local Checkout](#local-checkout) on an Apple Silicon Mac. The launcher lives outside the generated `axiom-cursor/` directory. Replace the example path with the absolute path to your checkout:
 
 ```bash
-XCUI="/absolute/path/to/Axiom/.claude-plugin/plugins/axiom/tools/xcui"
-test -x "$XCUI"
-"$XCUI" --help
-"$XCUI" doctor
+axui_path="/absolute/path/to/Axiom/.claude-plugin/plugins/axiom/tools/axui"
+test -x "$axui_path" && "$axui_path" --help
 ```
 
-Give the assistant that verified absolute executable path and have it substitute the path for `xcui` in UI workflows. Generated Cursor guidance also checks `command -v xcui` if you already installed it on `PATH`; the plugin doesn't add it there. `doctor` reports missing prerequisites, including AXe, Xcode, or a booted simulator. Installing AXe with `doctor --install` requires your consent.
+Give your assistant that verified path and leave the launcher with its adjacent archive parts. For an app check, your assistant uses the selected Xcode and an explicit target in `axui doctor --journey`. See the [axui reference](/reference/axui-ref) for scoped workflows.
 
-Without xcui, an installed AXe can handle compatible input verbs such as taps, typing, swipes, and screenshots. Direct AXe taps need `--tap-style physical`. AXe cannot replace xcui's `wait`, `assert`, `a11y`, `dialog`, `voiceover`, or `resize` workflows. The assistant stops those UI steps when xcui is unavailable and reports the resulting coverage limit; it can continue with non-UI simulator and log checks.
+Without the launcher, the assistant reports that it couldn't run the native UI checks. Non-UI simulator and log checks can still run. AXe and MCP don't substitute for axui.
 
 ## Agent Authority
 

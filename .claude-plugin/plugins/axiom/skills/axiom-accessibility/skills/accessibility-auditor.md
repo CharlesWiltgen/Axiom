@@ -220,7 +220,7 @@ Scoring:
 3. [Long-term — accessibility improvements from Phase 3 findings]
 
 ## Testing Checklist
-- [ ] Test with VoiceOver on a physical device (it isn't available in Simulator)
+- [ ] Test VoiceOver navigation and interactions on a physical device
 - [ ] Test with Dynamic Type at AX5 (Settings → Accessibility → Display & Text Size → Larger Text)
 - [ ] Test with Reduce Motion (Settings → Accessibility → Motion → Reduce Motion)
 - [ ] Test with external keyboard on iPad (Tab, arrow keys, Enter)
@@ -244,7 +244,7 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details
 
 ## Live Validation
 
-This agent scans source statically. To **run** accessibility checks on a booted simulator (set Dynamic Type / Increase Contrast / Reduce Motion / Reduce Transparency, then assert on the a11y tree), use the `simulator-tester` agent with `xcui` — see `axiom-tools (skills/xcui-ref.md)`.
+This agent scans source statically. For scoped simulator assertions, session accessibility overrides or a native XCTest audit, use `simulator-tester` with `axiom-tools (skills/axui-ref.md)`. Report static analysis separately from native findings and VoiceOver evidence.
 
 ## Related
 

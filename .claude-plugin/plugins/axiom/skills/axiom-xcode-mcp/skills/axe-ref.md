@@ -1,9 +1,9 @@
 
 # AXe Reference (iOS Simulator UI Automation)
 
-AXe is a CLI tool for interacting with iOS Simulators using Apple's Accessibility APIs and HID functionality. Single binary, no daemon required.
+AXe is a third-party CLI for iOS Simulator accessibility and HID. Use this reference only when AXe was explicitly chosen. For Axiom's native workflows see axiom-tools (skills/axui-ref.md). AXe is not a fallback for a missing axui launcher or capability.
 
-> **SimulatorKit load failure**: AXe needs `SimulatorKit.framework`, which Xcode 27 moved to `Contents/SharedFrameworks/`. **AXe 1.8.0 finds it there on its own — no prefix needed.** Older AXe fails with "…SimulatorKit.framework … does not exist". Don't assume from the Xcode version: run `xcui doctor`, which now decides by actually running AXe. Only if it reports an `axe_developer_dir` do you prefix direct `axe` calls with `DEVELOPER_DIR=<that value>` (e.g. `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer axe tap …`).
+If AXe reports a SimulatorKit load failure, verify its version and the selected Xcode before proceeding. AXe 1.8.0 found the framework in Xcode 27's `Contents/SharedFrameworks/` in the measured environment. Verify the chosen tool on the explicit simulator with a read before sending input.
 
 ## Installation
 
@@ -34,7 +34,7 @@ axe tap --label "Login" --tap-style physical --udid $UDID
 axe tap -x 200 -y 400 --tap-style physical --udid $UDID
 ```
 
-**Always pass `--tap-style physical`.** AXe's default style (`automatic`) sends FBSimulator `tapAt` to anything that isn't a switch, and on Xcode 27.1 + AXe 1.8.0 that activated no SwiftUI `Button`, `List` row, `Menu`, `Menu` row, or tab — while printing `✓ … completed successfully`. `physical` (touch down/up) activated all of them (measured 2026-09-19; matrix in `axiom-tools (skills/xcui-ref.md)`). `axe touch --down --up` is the same physical touch and also fires an open `Menu` row. `xcui tap` adds the flag for you.
+**Always pass `--tap-style physical`.** AXe's default style (`automatic`) sends FBSimulator `tapAt` to anything that isn't a switch, and on Xcode 27.1 + AXe 1.8.0 that activated no SwiftUI `Button`, `List` row, `Menu`, `Menu` row, or tab — while printing `✓ … completed successfully`. `physical` (touch down/up) activated all of them (measured 2026-09-19). `axe touch --down --up` is the same physical touch and also fires an open `Menu` row.
 
 **Priority order for targeting elements:**
 1. `--id` (accessibilityIdentifier) - most stable
@@ -69,7 +69,7 @@ UDID=<UDID of the device you mean>
 axe list-simulators
 ```
 
-With more than one simulator booted, a `head -1` pick drives whichever device sorts first, and every tap on it still prints ✓. `xcui` refuses to guess in that case; direct AXe calls need you to choose.
+With more than one simulator booted, a `head -1` pick drives whichever device sorts first, and every tap on it still prints ✓. Choose the exact UUID rather than guessing.
 
 ## Touch & Tap Commands
 
@@ -290,7 +290,7 @@ axe describe-ui --point 200,400 --udid $UDID
 ### Login Flow
 
 ```bash
-UDID=$(xcrun simctl list devices -j | jq -r '.devices | to_entries[] | .value[] | select(.state == "Booted") | .udid' | head -1)
+UDID=<UDID of the device you mean>
 
 # Tap email field and type
 axe tap --id "emailTextField" --tap-style physical --udid $UDID
@@ -416,5 +416,3 @@ AXe uses private APIs - ensure you're running on a Mac with Xcode installed and 
 **Related**: xcsentinel (build orchestration)
 
 **Skills**: axiom-testing
-
-**Agents**: simulator-tester, test-runner

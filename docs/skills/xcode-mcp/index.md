@@ -32,7 +32,7 @@ Use these skills when:
 - Troubleshooting connection, permission, or hung-call problems
 - Learning Xcode MCP workflow patterns (workspace bootstrap, BuildFix loop, TestFix loop)
 - Looking up specific tool parameters and schemas
-- Driving simulator input with AXe (`tap`, `type`, `swipe`)
+- Looking up direct AXe commands when you explicitly choose that separate input tool
 
 ## Example Prompts
 
@@ -57,7 +57,7 @@ Questions you can ask your assistant that will draw from these skills:
 - **Workspace targeting** – Which identifier each surface takes, and why one is required even with one project open
 - **Troubleshooting** – Hung calls, agent approval, empty tool lists, stale connections
 - **Conflict resolution** – When to use MCP tools, `xcodebuild`, or your assistant's standard file tools
-- **Simulator input** – AXe, a command-line tool that reads the simulator's accessibility tree and drives it with `tap`, `type`, and `swipe`
+- **Optional third-party reference** – Direct AXe commands, separate from Xcode MCP and Axiom's native UI workflows
 
 ## Skill Suite
 
@@ -69,7 +69,7 @@ The `axiom-xcode-mcp` router reads your question and loads one of four specializ
 | [`xcode-mcp-setup`](/skills/xcode-mcp/xcode-mcp-setup) | Discipline | Enable, connect, and troubleshoot per client |
 | [`xcode-mcp-tools`](/skills/xcode-mcp/xcode-mcp-tools) | Discipline | Workflow patterns, gotchas, workspace targeting |
 | [`xcode-mcp-ref`](/reference/xcode-mcp-ref) | Reference | Xcode 27.3 beta 2 tool schemas and the tools and fields that differ on other builds |
-| [`axe-ref`](/reference/axe-ref) | Reference | AXe simulator input (`tap`/`type`/`swipe`) |
+| [`axe-ref`](/reference/axe-ref) | Reference | Optional direct AXe simulator input (`tap`/`type`/`swipe`) |
 
 ## The Xcode MCP Tools
 
@@ -103,3 +103,4 @@ Xcode 27.3 beta 2 (27C5035i) serves two tool surfaces. The headless service list
 - [Apple Documentation Access](/skills/integration/apple-docs) – Reads the for-LLM guides bundled inside Xcode — use it for those guides, and as the fallback when `DocumentationSearch` is missing
 - [Build Debugging](/skills/debugging/build-debugging) – Dependency and build-configuration failures (CocoaPods, SPM, framework conflicts) — use it when a build fails for reasons MCP tools can't fix
 - [Device Control](/reference/device-control-ref) – Drive simulators and devices from the command line with `devicectl`, `simctl`, and Axiom's tools, without keeping Xcode open
+- [axui Reference](/reference/axui-ref) – Run Axiom's native UI checks separately from the Xcode MCP connection.

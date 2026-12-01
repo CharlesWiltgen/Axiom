@@ -135,7 +135,7 @@ test("keeps detailed binary examples as non-executable Cursor MCP reference synt
 
 test("translates every emitted skill resource away from Cursor-unavailable helper binaries", () => {
   const files = loadCursorSource(process.cwd()).skills.flatMap(transformSkill);
-  const staleBundlingClaim = /(?:xclog|xcsym|xcprof|xcui)[^\n]{0,100}(?:is|are|already|automatically) (?:on PATH|bundled)(?:[^\n]{0,100}Claude Code)?/i;
+  const staleBundlingClaim = /(?:xclog|xcsym|xcprof|axui)[^\n]{0,100}(?:is|are|already|automatically) (?:on PATH|bundled)(?:[^\n]{0,100}Claude Code)?/i;
 
   for (const file of files) {
     assert.doesNotMatch(file.content, staleBundlingClaim, file.path);
@@ -150,23 +150,21 @@ test("translates every emitted skill resource away from Cursor-unavailable helpe
   const xclog = toolResources.get("skills/axiom-tools/skills/xclog-ref.md");
   const xcsym = toolResources.get("skills/axiom-tools/skills/xcsym-ref.md");
   const xcprof = toolResources.get("skills/axiom-tools/skills/xcprof-ref.md");
-  const xcui = toolResources.get("skills/axiom-tools/skills/xcui-ref.md");
+  const axui = toolResources.get("skills/axiom-tools/skills/axui-ref.md");
   assert.ok(xclog);
   assert.ok(xcsym);
   assert.ok(xcprof);
-  assert.ok(xcui);
+  assert.ok(axui);
   assert.match(xclog, /axiom_xclog_launch/);
   assert.match(xclog, /xclog launch com\.example\.MyApp/);
   assert.match(xcsym, /axiom_xcsym_crash/);
   assert.match(xcsym, /xcsym crash --format=summary/);
   assert.match(xcprof, /axiom_xcprof_record/);
   assert.match(xcprof, /xcprof record --preset cpu/);
-  assert.match(xcui, /`xcui` is Axiom's own tool, distributed separately from the Cursor plugin/);
-  assert.match(xcui, /`<axiom-checkout>\/\.claude-plugin\/plugins\/axiom\/tools\/xcui`/);
-  assert.match(xcui, /substitute that verified absolute path for every `xcui` command/);
-  assert.match(xcui, /AXe fallback is limited to compatible input verbs/);
-  assert.match(xcui, /AXe cannot replace `wait`, `assert`, `a11y`, `dialog`, `voiceover`, `resize`, or `doctor`/);
-  assert.doesNotMatch(xcui, /On \*\*Claude Code\*\*/);
+  assert.match(axui, /`<axiom-checkout>\/\.claude-plugin\/plugins\/axiom\/tools\/axui`/);
+  assert.match(axui, /no Axiom MCP wrapper/);
+  assert.match(axui, /^axui run --journey /m);
+  assert.doesNotMatch(axui, /<plugin-root>|AXIOM_AXUI_INVOCATION_|\bxcui\b|axiom_axui_/);
 
   const shape = (tool: string, content: string) => ({
     cursorLine: invocationSection(content).includes(`In Cursor, use the \`axiom_${tool}_*\` MCP tools.`),

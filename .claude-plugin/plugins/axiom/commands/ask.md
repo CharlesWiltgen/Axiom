@@ -85,7 +85,7 @@ When user asks to "audit", "review", "scan", or "check" code, launch the appropr
 - **resize-auditor** — window resizing support
 - **screenshot-validator** — App Store screenshot validation
 - **security-privacy-scanner** — security review
-- **simulator-tester** — simulator testing
+- **simulator-tester** — Run for iOS Simulator testing
 - **siri-ai-auditor** — Siri AI readiness
 - **spm-conflict-resolver** — SPM resolution failures
 - **spritekit-auditor** — the user wants to audit SpriteKit game code for common issues

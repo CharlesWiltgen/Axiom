@@ -35,7 +35,7 @@ Questions you can ask your assistant that will draw from this reference:
 - "How do I record a video of a physical device from the command line?"
 - "How do I set the status bar to 9:41 with full bars for App Store screenshots?"
 - "Why did my screenshot come out with the wrong status bar even though the command succeeded?"
-- "Should I use xcui or the Xcode MCP device-interaction tools?"
+- "Should I use axui or the Xcode MCP device-interaction tools?"
 - "Which devicectl JSON keys are deprecated, and what replaced them?"
 - "How do I tell whether a device has Developer Mode enabled from the command line?"
 - "Can I set iPhone Duo's hinge angle from a script or a UI test?"
@@ -43,14 +43,14 @@ Questions you can ask your assistant that will draw from this reference:
 ## What's Covered
 
 ### Tool map
-- Which tool owns which job — `devicectl`, `simctl`, Axiom's bundled CLI tools (`xcui`, `xclog`, `xcsym`, `xcprof`), Device Hub, and `mcpbridge`
+- Which tool owns which job — `devicectl`, `simctl`, Axiom's bundled CLI tools (`axui`, `xclog`, `xcsym`, `xcprof`), Device Hub, and `mcpbridge`
 - The "needs Xcode running?" column — nothing does on Xcode 27, though headless MCP requires a one-time `sudo` opt-in that CI may not permit
 - CLI tools vs Xcode MCP (the server that lets your assistant drive Xcode itself) — with neither needing Xcode open, choose by capability: the CLI tools assert, wait, toggle accessibility settings and run without special privileges, which decides it in CI; MCP owns what only the IDE knows, such as build state and rendered previews
 
 ### Resizable app sessions (Xcode 27)
 - `devicectl device appResize start` / `set` / `observe`, and `devicectl device info appResize`
 - `--preferred-size WxH` and `--corner-radius`, and why the actual size can differ from the requested one
-- The sweep-and-assert recipe — drive breakpoints from the CLI, assert each with `xcui`
+- The sweep-and-assert recipe — use `axui resize sweep` on a supported simulator, or use CoreDevice directly for device state
 
 ### devicectl (Core Device CLI)
 - Unified `list devices` inventory (physical + simulated, `Reality` column)
@@ -72,7 +72,7 @@ Questions you can ask your assistant that will draw from this reference:
 ### Screen capture
 - `devicectl device capture screenshot` / `screen-record` – unified sim + device path (Xcode 26.6+)
 - Codec, mask-policy, and `--duration` auto-stop options, and the `.png` / `.mp4` extension rules
-- Simulator-only fallbacks (`simctl io`, `axe`) and when to reach for them
+- Simulator capture with `simctl io` when a verified default display is enough
 - `--mask alpha` / `ignored` / `black`, and which one shows what the user sees
 - Why a black or failed simulator capture can reflect display state, and what to check before attributing it to your app — display state first, accessibility tree second
 - Naming a display on a two-display device — simctl's port UUID vs devicectl's `uniqueId`, and which display you get by default
@@ -98,12 +98,11 @@ Questions you can ask your assistant that will draw from this reference:
 
 This page documents the `device-control-ref` skill (in the `axiom-tools` suite), the canonical home for the `devicectl`, `simctl`, and Device Hub facts that the build, testing, and tools skills cross-reference.
 
-- For the bundled Axiom CLI tools this reference sits alongside, see [Console Capture (xclog)](/reference/xclog-ref), [Trace Capture & Analysis (xcprof)](/reference/xcprof-ref), [Crash Symbolication (xcsym)](/reference/xcsym-ref), and [xcui](/reference/xcui-ref), which validates the on-screen UI that `devicectl` sets up
+- For the bundled Axiom CLI tools this reference sits alongside, see [Console Capture (xclog)](/reference/xclog-ref), [Trace Capture & Analysis (xcprof)](/reference/xcprof-ref), [Crash Symbolication (xcsym)](/reference/xcsym-ref), and [axui](/reference/axui-ref), which validates app UI separately from device state
 - For the Xcode **MCP** path, including the headless `mcp-server` setup that removes the running-Xcode requirement, see [Xcode MCP Setup](/skills/xcode-mcp/xcode-mcp-setup)
 - For the debugging workflow that uses Device Hub to reproduce a device-only bug on a simulator, see [Xcode Debugging](/skills/debugging/xcode-debugging)
 
 ## Related
 
 - [simulator-tester](/agents/simulator-tester) – The agent that applies device state and asserts on the result
-- [AXe Reference](/reference/axe-ref) – The simulator-only input and video tool behind `xcui`, and one of the capture fallbacks covered here
 - [watch-device-diag](/diagnostic/watch-device-diag) – Applies these fields to a hard case: an Apple Watch that Xcode won't install to, launch, or attach to

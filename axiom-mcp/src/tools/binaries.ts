@@ -8,10 +8,9 @@
  * (`resolveToolPath('<name>', …)`), so the bundler can never silently drift
  * from the tools that actually need a binary.
  *
- * `xcprof`, `xclog`, and `xcsym` are exposed over MCP. `xcui` is a Claude-Code-plugin
- * tool that doesn't have an MCP wrapper yet (tracked in axiom-x72g), so it is
- * intentionally NOT bundled here — adding one means writing its MCP tool wrapper
- * AND adding it to this list (the coverage test will fail until both are done).
+ * `xcprof`, `xclog`, and `xcsym` are exposed over MCP. The native `axui`
+ * launcher is distributed separately and has no MCP wrapper. Neither the
+ * launcher nor its runtime is part of this package.
  */
 export const MCP_TOOL_BINARIES = ['xcprof', 'xclog', 'xcsym'] as const;
 
@@ -42,4 +41,4 @@ export const MCP_WORKFLOW_BINARIES = ['xcproject'] as const;
 export const MCP_PACKAGED_BINARIES = [...MCP_TOOL_BINARIES, ...MCP_WORKFLOW_BINARIES] as const;
 
 /** Binaries the plugin runs that have no MCP tool; the served footer tells MCP clients so. */
-export const CLI_ONLY_BINARIES = ['axbuild', 'xcui', ...MCP_WORKFLOW_BINARIES] as const;
+export const CLI_ONLY_BINARIES = ['axbuild', 'axui', ...MCP_WORKFLOW_BINARIES] as const;

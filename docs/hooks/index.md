@@ -55,7 +55,7 @@ Pi has no per-prompt hook; instead, Axiom injects a compact skill menu into the 
 
 **Event** – Session start (all assistants)
 
-Injects iOS and Xcode version ground truth, so the model never insists that a newer OS "doesn't exist". It names the Xcode you've switched to (with `xcode-select` or `DEVELOPER_DIR`) and its iOS SDK. Claude Code, Codex, Cursor, and Pi receive the same text, and the MCP server includes it in its instructions. The hook also reports which of Axiom's bundled helpers, such as `xclog`, `xcsym`, and `xcui`, are available, and in Claude Code it puts them on your `PATH`.
+Injects iOS and Xcode version ground truth, so the model never insists that a newer OS "doesn't exist". It names the Xcode you've switched to (with `xcode-select` or `DEVELOPER_DIR`) and its iOS SDK. Claude Code, Codex, Cursor, and Pi receive the same text, and the MCP server includes it in its instructions. The hook also reports which of Axiom's bundled helpers, such as `xclog`, `xcsym`, and `axui`, are available, and in Claude Code it puts them on your `PATH`.
 
 ### Subagent Skill Injection
 

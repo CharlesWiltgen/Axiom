@@ -3249,6 +3249,21 @@
       "axiom-testing"
     ]
   },
+  "axiom-tools--axui-ref": {
+    "category": "general",
+    "tags": [
+      "accessibility",
+      "hid",
+      "native-audit",
+      "simulator",
+      "voiceover"
+    ],
+    "related": [
+      "axiom-accessibility",
+      "axiom-tools",
+      "axiom-tools--device-control-ref"
+    ]
+  },
   "axiom-tools--device-control-ref": {
     "category": "general",
     "tags": [
@@ -3302,16 +3317,6 @@
       "metrickit",
       "pii",
       "uuid"
-    ],
-    "related": [
-      "axiom-tools"
-    ]
-  },
-  "axiom-tools--xcui-ref": {
-    "category": "general",
-    "tags": [
-      "hid",
-      "voiceover"
     ],
     "related": [
       "axiom-tools"

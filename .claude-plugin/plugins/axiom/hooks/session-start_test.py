@@ -87,7 +87,7 @@ def padded_dir(root: str, length: int, leaf: str) -> str:
     return os.path.join(root, "p" * pad, leaf)
 
 
-TRUNCATION_CHECKED_TOOLS = ("xclog", "xcsym", "xcui", "xcprof")
+TRUNCATION_CHECKED_TOOLS = ("xclog", "xcsym", "xcprof")
 
 
 def fake_install(
@@ -107,12 +107,18 @@ def fake_install(
         with open(os.path.join(skill_dir, "SKILL.md"), "w") as f:
             f.write(skill_text)
     os.makedirs(os.path.join(plugin_root, "tools"))
-    for tool in ("xclog", "xcsym", "xcui", "xcprof", "axbuild", "xcproject"):
+    for tool in ("xclog", "xcsym", "axui", "xcprof", "axbuild", "xcproject"):
         path = os.path.join(plugin_root, "tools", tool)
         with open(path, "wb") as f:
             # sparse; 1.1 MB clears the hook's 1 MB truncation floor
-            f.truncate(10 if truncated and tool in TRUNCATION_CHECKED_TOOLS else 1_100_000)
+            if tool == "axui":
+                if not truncated:
+                    f.write(b"#!/bin/sh\n  for part in .axui.zip.0000; do\n")
+            else:
+                f.truncate(10 if truncated and tool in TRUNCATION_CHECKED_TOOLS else 1_100_000)
         os.chmod(path, 0o755)
+    with open(os.path.join(plugin_root, "tools", ".axui.zip.0000"), "w") as f:
+        f.write("part")
 
     xcode = padded_dir(os.path.join(root, "Applications"), XCODE_PATH_LEN, "Xcode-beta.app")
     contents = os.path.join(xcode, "Contents")
@@ -244,10 +250,64 @@ class _InApple(unittest.TestCase):
 
 
 class TestSessionStartContextSize(_InApple):
+    def test_axui_launchers_do_not_use_a_native_binary_size_floor(self):
+        plugin_root, xcode = fake_install(self.root)
+        launcher = os.path.join(plugin_root, "tools", "axui")
+        with open(launcher, "w") as file:
+            file.write("#!/bin/sh\n  for part in .axui.zip.0000; do\n")
+        os.chmod(launcher, 0o755)
+
+        c = context(run_in(self.project, {"AXIOM_XCODE_PATH": xcode}, plugin_root))
+
+        self.assertIn("**axui**", c)
+        self.assertIn(launcher, c)
+        self.assertIn("axui --help", c)
+        self.assertIn("skills/axui-ref.md", c)
+
+    def test_empty_axui_launcher_is_not_announced_as_available(self):
+        plugin_root, xcode = fake_install(self.root)
+        launcher = os.path.join(plugin_root, "tools", "axui")
+        open(launcher, "wb").close()
+        os.chmod(launcher, 0o755)
+
+        c = context(run_in(self.project, {"AXIOM_XCODE_PATH": xcode}, plugin_root))
+
+        self.assertIn("**axui launcher appears incomplete**", c)
+        self.assertNotRegex(c, r"Bundled tools\*\*.*\baxui\b")
+
+    def test_axui_launcher_that_names_no_archive_parts_is_not_announced(self):
+        plugin_root, xcode = fake_install(self.root)
+        with open(os.path.join(plugin_root, "tools", "axui"), "w") as file:
+            file.write("#!/bin/sh\nset -eu\n")
+
+        c = context(run_in(self.project, {"AXIOM_XCODE_PATH": xcode}, plugin_root))
+
+        self.assertIn("**axui launcher appears incomplete**", c)
+
+    def test_axui_launcher_without_its_archive_parts_is_not_announced(self):
+        plugin_root, xcode = fake_install(self.root)
+        tools = os.path.join(plugin_root, "tools")
+        launcher = os.path.join(tools, "axui")
+        with open(launcher, "w") as file:
+            file.write("#!/bin/sh\n  for part in .axui.zip.0000 .axui.zip.0001; do\n")
+        os.chmod(launcher, 0o755)
+        for name, content in ((".axui.zip.0000", "x"), (".axui.zip.0001", "")):
+            with open(os.path.join(tools, name), "w") as file:
+                file.write(content)
+
+        c = context(run_in(self.project, {"AXIOM_XCODE_PATH": xcode}, plugin_root))
+
+        self.assertIn("**axui launcher appears incomplete**", c)
+        self.assertNotRegex(c, r"Bundled tools\*\*.*\baxui\b")
+        with open(os.path.join(tools, ".axui.zip.0001"), "w") as file:
+            file.write("y")
+        c = context(run_in(self.project, {"AXIOM_XCODE_PATH": xcode}, plugin_root))
+        self.assertNotIn("appears incomplete", c)
+
     def test_worst_case_fits_claude_code_inline_limit(self):
         c = self.ctx()
         # Every optional block is present, so this is the largest the hook emits.
-        for block in ("**Apple for-LLM Documentation**", "**xclog**", "**xcsym**", "**xcui**", "**xcprof**", "**Bundled tools**"):
+        for block in ("**Apple for-LLM Documentation**", "**xclog**", "**xcsym**", "**axui**", "**xcprof**", "**Bundled tools**"):
             self.assertIn(block, c)
         self.assertLess(len(c), CLAUDE_CODE_CONTEXT_LIMIT)
 
@@ -257,6 +317,7 @@ class TestSessionStartContextSize(_InApple):
         c = context(run_in(self.project, {"AXIOM_XCODE_PATH": fake_xcode}, plugin_root))
         for tool in TRUNCATION_CHECKED_TOOLS:
             self.assertIn(f"**{tool} binary appears truncated**", c)
+        self.assertIn("**axui launcher appears incomplete**", c)
         self.assertLess(len(c), CLAUDE_CODE_CONTEXT_LIMIT)
 
     def test_session_facts_come_before_the_skill_text(self):
@@ -487,7 +548,7 @@ class TestBundledToolRoster(_InApple):
         plugin_root, fake_xcode = fake_install(self.root)
         open(os.path.join(plugin_root, "tools", "axprobe"), "w").close()
         c = context(run_in(self.project, {"AXIOM_XCODE_PATH": fake_xcode}, plugin_root))
-        for name in ("axbuild", "xclog", "xcsym", "xcui", "xcprof", "xcproject", "axprobe"):
+        for name in ("axbuild", "xclog", "xcsym", "axui", "xcprof", "xcproject", "axprobe"):
             self.assertIn(name, c)
 
     def test_roster_leaves_out_binaries_flagged_as_truncated(self):

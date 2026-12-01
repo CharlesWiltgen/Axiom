@@ -148,7 +148,7 @@ export function buildCapabilityReport(source: CursorSource, agents: TransformedA
     }],
     binaryDispositions: [
       ...[...WRAPPED_BINARIES].sort().map((name) => ({ name, disposition: "external-via-axiom-mcp" })),
-      { name: "xcui", disposition: "separate-checkout-no-mcp-wrapper" },
+      { name: "axui", disposition: "separate-checkout-no-mcp-wrapper" },
     ],
     cloudDispositions: [{
       name: "Cursor Cloud Agents",

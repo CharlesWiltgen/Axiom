@@ -6,7 +6,7 @@ import {
 import {
   assertNoUnsupportedClaudeTokens,
   CURSOR_MCP_TOOL_BOUNDARY,
-  CURSOR_XCUI_TOOL_BOUNDARY,
+  CURSOR_AXUI_TOOL_BOUNDARY,
   rewriteCursorMcpWorkflows,
   rewriteCursorInvocations,
   WRAPPED_BINARY_PATTERN,
@@ -97,7 +97,8 @@ export function transformAgent(agent: SourceAgent, profile: AgentProfile): Trans
     ];
   const translatedBody = rewriteCursorMcpWorkflows(rewriteCursorInvocations(agent.body));
   const hasMcpWorkflow = new RegExp(`\\baxiom_${WRAPPED_BINARY_PATTERN}_`).test(translatedBody);
-  const body = `${hasMcpWorkflow ? `${CURSOR_MCP_TOOL_BOUNDARY}\n\n` : ""}${agent.name === "simulator-tester" ? `${CURSOR_XCUI_TOOL_BOUNDARY}\n\n` : ""}${translatedBody}`;
+  const hasAxuiWorkflow = agent.tools.includes("Bash") && /\baxui\b/.test(translatedBody);
+  const body = `${hasMcpWorkflow ? `${CURSOR_MCP_TOOL_BOUNDARY}\n\n` : ""}${hasAxuiWorkflow ? `${CURSOR_AXUI_TOOL_BOUNDARY}\n\n` : ""}${translatedBody}`;
   assertNoUnsupportedClaudeTokens(body);
 
   return {

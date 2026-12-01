@@ -64,7 +64,7 @@ The skill rates seven core issues by severity, with missing VoiceOver labels the
 ### Step 3: Verify with Tools
 
 - **Accessibility Inspector** – inspect each element's label, value, traits, and hierarchy, then run an audit for contrast, hit region, clipped text, element description, and trait issues
-- **VoiceOver checklist** – navigation, interaction, and content checks with VoiceOver on, which needs a physical device because VoiceOver isn't available in Simulator
+- **VoiceOver checklist** – verify navigation and interactions on a physical device. For speech checks on a supported iOS 27 simulator, see [axui](/reference/axui-ref). Inspector and computed traversal are tree checks, not speech evidence.
 - **System settings** – Larger Text, Increase Contrast, and Reduce Motion, checked in both light and dark mode
 - **Digital Color Meter** – sample exact colors when adjusting brand colors to meet a contrast ratio
 

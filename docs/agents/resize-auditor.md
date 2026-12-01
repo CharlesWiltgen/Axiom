@@ -1,6 +1,6 @@
 # resize-auditor
 
-Scans your app for resize readiness under the iOS 27 windowing model — where every window resizes, iPhone apps included — sweeping UIKit code, Info.plist, and the scene manifest for the assumptions that break (or block launch) when the canvas stops being fixed.
+Scans UIKit code, Info.plist, and the scene manifest for assumptions that can break layout or block launch under iOS 27's resizable window model.
 
 ## What It Does
 
@@ -12,7 +12,7 @@ Scans your app for resize readiness under the iOS 27 windowing model — where e
 - Checks iPhone Duo readiness — per-side safe-area math, hand-built bars that can't move to the side, and window requests without error handling
 - Reasons about completeness: minimum window size, resize throttling, per-scene state restoration, multi-window opt-in
 - Produces a Resize Readiness Score (RESIZE-READY / PARTIAL / FIXED-CANVAS)
-- Ends with a scriptable validation step – one `xcui resize sweep --sizes … --screenshot-dir … --assert-id …` drives every breakpoint, captures a PNG at each, and asserts, so the final check runs without a human dragging a window
+- Can finish with `axui resize sweep` on a simulator that supports app resizing. The report records effective sizes, a capture for each breakpoint, and any requested identifier assertion.
 
 ## How to Use
 
@@ -34,3 +34,4 @@ Scans your app for resize readiness under the iOS 27 windowing model — where e
 - [swiftui-layout-auditor](/agents/swiftui-layout-auditor) – the SwiftUI-side counterpart; run both on mixed codebases
 - [spritekit-auditor](/agents/spritekit-auditor) – deeper SpriteKit findings beyond the resize strategy
 - [iPhone Duo](/skills/ui-design/iphone-duo) – the adaptation rules behind the Duo checks
+- [axui Reference](/reference/axui-ref) – Run a scoped simulator resize sweep and verify restoration.

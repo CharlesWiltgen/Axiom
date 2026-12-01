@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { createHash, randomBytes } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { describe, it } from "node:test";
 import * as swiftTool from "./swift-tool.ts";
@@ -255,6 +256,103 @@ describe("bundled axui runtime", () => {
   const frameworkLink = ".axui/Stub.framework/Versions/Current";
   const archive = ".axui.zip";
 
+  it("refuses to pack a nonexecutable renderer or retired wrapper", () => {
+    const root = fixture();
+    try {
+      const stage = path.join(root, "runtime");
+      fs.mkdirSync(stage);
+      fs.writeFileSync(path.join(stage, "axui"), "launcher", { mode: 0o755 });
+      const renderer = path.join(stage, "axui-computed-voiceover");
+      fs.writeFileSync(renderer, "renderer", { mode: 0o644 });
+      assert.throws(() => swiftTool.packageAxuiRuntime(stage, path.join(root, canonical)), /renderer.*executable/i);
+      fs.chmodSync(renderer, 0o650);
+      assert.throws(() => swiftTool.packageAxuiRuntime(stage, path.join(root, canonical)), /renderer.*executable/i);
+      fs.chmodSync(renderer, 0o755);
+      fs.writeFileSync(path.join(stage, "xcui-voiceover-compat"), "retired", { mode: 0o755 });
+      assert.throws(() => swiftTool.packageAxuiRuntime(stage, path.join(root, canonical)), /retired.*wrapper/i);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  for (const caseName of ["clean", "renderer digest", "renderer mode", "renderer group mode", "archive digest",
+    "old build record", "index receipt", "retired runtime", "staged canonical wrapper", "missing worker",
+    "nonexecutable worker", "missing notices"]) {
+    it(`verifies the axui-owned renderer receipt with ${caseName}`, () => {
+      const root = fixture();
+      try {
+        const stage = path.join(root, ".axui");
+        const tools = path.join(root, canonical);
+        const renderer = "qualified renderer bytes";
+        const sha = (bytes: Buffer | string) => createHash("sha256").update(bytes).digest("hex");
+        fs.mkdirSync(stage);
+        for (const [names, mode] of [[swiftTool.axuiExecutables, 0o755], [swiftTool.axuiFiles, 0o644]] as const) {
+          for (const name of names) {
+            fs.mkdirSync(path.dirname(path.join(stage, name)), { recursive: true });
+            fs.writeFileSync(path.join(stage, name), name, { mode });
+          }
+        }
+        fs.writeFileSync(path.join(stage, "axui-computed-voiceover"), renderer, { mode: 0o755 });
+        if (caseName === "missing worker") fs.unlinkSync(path.join(stage, "axui-mac-worker"));
+        if (caseName === "nonexecutable worker") fs.chmodSync(path.join(stage, "axui-simulator-worker"), 0o644);
+        if (caseName === "missing notices") fs.unlinkSync(path.join(stage, "THIRD_PARTY_NOTICES"));
+        if (caseName === "retired runtime") {
+          fs.writeFileSync(path.join(stage, "xcui-voiceover-compat"), "retired wrapper", { mode: 0o755 });
+        }
+        const part = path.join(tools, ".axui.zip.0000");
+        if (caseName === "retired runtime" || caseName === "renderer mode" || caseName === "renderer group mode") {
+          if (caseName !== "retired runtime") {
+            fs.chmodSync(path.join(stage, "axui-computed-voiceover"), caseName === "renderer mode" ? 0o644 : 0o650);
+          }
+          const zip = path.join(root, "test-runtime.zip");
+          execFileSync("/usr/bin/zip", ["-qXyr0", zip, ...fs.readdirSync(stage).map((name) => `.axui/${name}`)], { cwd: root });
+          fs.copyFileSync(zip, part);
+        } else {
+          swiftTool.packageAxuiRuntime(stage, tools);
+        }
+        const archiveSHA256 = sha(fs.readFileSync(part));
+        const file = path.join(tools, "../build-info/axui-computed.json");
+        fs.mkdirSync(path.dirname(file));
+        const pin = { schema: 2, archiveSHA256, rendererSHA256: sha(renderer), sourceSHA256: sha("independent source") };
+        const receipt = caseName === "old build record" ? { ...pin, schema: 1 } :
+          caseName === "renderer digest" ? { ...pin, rendererSHA256: sha("different renderer") } :
+          caseName === "archive digest" ? { ...pin, archiveSHA256: sha("different archive") } : pin;
+        const git = (...argv: string[]) => execFileSync("git", argv, { cwd: root });
+        fs.writeFileSync(file, JSON.stringify(receipt));
+        if (caseName === "index receipt") {
+          fs.writeFileSync(file, JSON.stringify({ ...pin, rendererSHA256: sha("stale index") }));
+          git("init", "-q");
+          git("add", ".");
+          fs.writeFileSync(file, JSON.stringify(pin));
+        }
+        if (caseName === "staged canonical wrapper") {
+          const retired = path.join(tools, "xcui-voiceover-compat");
+          fs.writeFileSync(retired, "retired", { mode: 0o755 });
+          git("init", "-q");
+          git("add", ".");
+          fs.unlinkSync(retired);
+        }
+        const result = swiftTool.checkAxuiRendererBuild(root, caseName === "index receipt" || caseName === "staged canonical wrapper");
+        if (caseName === "clean") assert.deepEqual(result, []);
+        else assert.match(result.join("\n"), {
+          "renderer digest": /renderer.*digest/i,
+          "renderer mode": /renderer.*executable/i,
+          "renderer group mode": /renderer.*executable/i,
+          "archive digest": /archive.*digest/i,
+          "old build record": /invalid.*record/i,
+          "index receipt": /index.*renderer.*digest/i,
+          "retired runtime": /retired.*wrapper/i,
+          "missing worker": /axui-mac-worker/,
+          "nonexecutable worker": /axui-simulator-worker.*executable/,
+          "missing notices": /THIRD_PARTY_NOTICES/,
+          "staged canonical wrapper": /index.*retired.*wrapper/i,
+        }[caseName]!);
+      } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+      }
+    });
+  }
+
   for (const link of ["absolute", "relative"]) {
     it(`runs axui through a PATH symlink (${link} target) and checks the adjacent archive`, () => {
       const root = fixture();
@@ -275,7 +373,7 @@ describe("bundled axui runtime", () => {
         assert.deepEqual([intact.status, intact.stdout, intact.stderr], [0, "argument with spaces\n", ""]);
         fs.appendFileSync(path.join(installed, `${archive}.0000`), "damaged part");
         const damaged = invoke();
-        assert.deepEqual([damaged.status, damaged.stdout, damaged.stderr], [1, "", "axui: runtime archive is missing or has the wrong checksum\n"]);
+        assert.deepEqual([damaged.status, damaged.stdout, damaged.stderr], [1, "", "axui: runtime archive is missing or has the wrong checksum; reinstall the Axiom plugin\n"]);
       } finally {
         fs.rmSync(root, { recursive: true, force: true });
       }
@@ -287,12 +385,12 @@ describe("bundled axui runtime", () => {
     const source = path.join(root, canonical);
     const shipped = path.join(root, generated);
     const stage = path.join(root, "signed stage");
-    const limit = 5 * 1024 * 1024;
+    const limit = 4 * 1024 * 1024;
     const git = (...args: string[]) => execFileSync("git", args, { cwd: root });
     try {
       fs.mkdirSync(path.join(stage, "Versions/A"), { recursive: true });
       fs.symlinkSync("A", path.join(stage, "Versions/Current"));
-      fs.writeFileSync(path.join(stage, "Versions/A/image"), Buffer.alloc(limit, 42));
+      fs.writeFileSync(path.join(stage, "Versions/A/image"), randomBytes(limit));
       fs.writeFileSync(path.join(stage, "axui"), '#!/bin/sh\ncd "$(dirname "$0")" || exit 1\nreadlink Versions/Current\nwc -c < Versions/Current/image\n', { mode: 0o755 });
       fs.writeFileSync(path.join(source, "xcui"), "legacy xcui", { mode: 0o755 });
       const stageLink = path.join(root, "stage alias");
@@ -342,7 +440,7 @@ describe("bundled axui runtime", () => {
     }
   });
 
-  for (const mutation of ["none", "missing asset", "extra asset", "changed asset", "staged asset", "staged extra", "staged alias", "staged missing", "staged both nonexec", "staged-only xcui alias"]) {
+  for (const mutation of ["none", "missing asset", "extra asset", "changed asset", "staged asset", "staged extra", "staged alias", "staged missing", "staged both nonexec", "staged-only xcui alias", "staged-only retired Codex wrapper"]) {
     it(`preserves and verifies the installed layout with ${mutation}`, () => {
       const root = fixture();
       const source = (file: string) => path.join(root, canonical, file);
@@ -352,6 +450,7 @@ describe("bundled axui runtime", () => {
         fs.mkdirSync(path.dirname(source(asset)), { recursive: true });
         fs.writeFileSync(source(asset), "signed framework bytes");
         fs.symlinkSync("A", source(frameworkLink));
+        fs.writeFileSync(source(".axui/unread"), "the entry never opens this");
         fs.symlinkSync("Versions/Current/Stub", source(".axui/Stub.framework/Stub"));
         fs.writeFileSync(source(".axui/axui"), "#!/bin/sh\ncd \"$(dirname \"$0\")\" || exit 1\nreadlink Stub.framework/Versions/Current\nreadlink Stub.framework/Stub\ncat Stub.framework/Stub\nprintf '\\n%s\\n' \"$1\"\ncat\nexit 23\n", { mode: 0o755 });
         fs.symlinkSync(".axui/axui", source("axui"));
@@ -397,6 +496,12 @@ describe("bundled axui runtime", () => {
           fs.unlinkSync(source("xcui"));
           fs.unlinkSync(shipped("xcui"));
         }
+        if (mutation === "staged-only retired Codex wrapper") {
+          const name = "xcui-voiceover-compat";
+          fs.writeFileSync(shipped(name), "retired", { mode: 0o755 });
+          git("add", `${generated}/${name}`);
+          fs.unlinkSync(shipped(name));
+        }
         const problems = checkCodexToolArtifacts(root, true);
         if (mutation === "none") {
           assert.deepEqual(problems, []);
@@ -407,7 +512,7 @@ describe("bundled axui runtime", () => {
           swiftTool.copyCodexTools(path.join(relocated, canonical), rebuilt);
           assert.deepEqual(fs.readFileSync(path.join(rebuilt, archive)), fs.readFileSync(shipped(archive)));
           const launcher = path.join(relocated, generated, "axui");
-          const env = { ...process.env, TMPDIR: root, UNZIP: "-j", UNZIPOPT: "-a" };
+          const env = { ...process.env, TMPDIR: root, UNZIP: "-j", UNZIPOPT: "-a", GREP_OPTIONS: "-x" };
           const invoke = () => spawnSync(launcher, ["argument with spaces"], {
             cwd: os.tmpdir(), input: "stdio\n", encoding: "utf8", env,
           });
@@ -420,6 +525,38 @@ describe("bundled axui runtime", () => {
           fs.unlinkSync(path.join(fs.realpathSync(path.join(cache, cached)), "axui"));
           const recovered = invoke();
           assert.deepEqual([recovered.status, recovered.stdout, recovered.stderr], [...expected, ""]);
+          // macOS deletes stale temporary files one at a time, so a missing asset must be noticed
+          // even though the entry point still runs.
+          fs.unlinkSync(path.join(fs.realpathSync(path.join(cache, cached)), "Stub.framework/Versions/A/Stub"));
+          const repaired = invoke();
+          assert.deepEqual([repaired.status, repaired.stdout, repaired.stderr], [...expected, ""]);
+          const unpacked = fs.realpathSync(path.join(cache, cached));
+          const day = 24 * 60 * 60 * 1000;
+          for (const file of [path.join(unpacked, "axui"), path.join(unpacked, "unread")]) {
+            assert.ok(Date.now() - fs.statSync(file).birthtimeMs < day, `${file} looks old to the temporary file cleaner`);
+            fs.utimesSync(file, new Date(Date.now() - 10 * day), new Date());
+          }
+          assert.equal(invoke().status, 23);
+          assert.ok(Date.now() - fs.statSync(path.join(unpacked, "unread")).atimeMs < day);
+          if (process.platform === "darwin") {
+            const home = path.join(root, "default home ACL");
+            fs.mkdirSync(path.join(home, "tmp"), { recursive: true, mode: 0o700 });
+            execFileSync("/bin/chmod", ["+a", "everyone deny delete", home]);
+            const run = spawnSync(launcher, ["argument with spaces"], {
+              cwd: os.tmpdir(), input: "stdio\n", encoding: "utf8", env: { ...env, TMPDIR: path.join(home, "tmp") },
+            });
+            execFileSync("/bin/chmod", ["-N", home]);
+            assert.deepEqual([run.status, run.stdout, run.stderr], [...expected, ""]);
+          }
+          const abandoned = path.join(cache, "unpack.abandoned1");
+          fs.mkdirSync(path.join(abandoned, ".axui"), { recursive: true });
+          fs.utimesSync(abandoned, new Date(Date.now() - 30 * day), new Date());
+          const recent = path.join(cache, "unpack.recentcopy");
+          fs.mkdirSync(path.join(recent, ".axui"), { recursive: true });
+          fs.unlinkSync(path.join(unpacked, "axui"));
+          assert.equal(invoke().status, 23);
+          assert.equal(fs.existsSync(abandoned), false, "a stale unpacked copy should be removed");
+          assert.equal(fs.existsSync(recent), true, "another session may be using a recent copy");
           const unsafeTemp = path.join(root, "nonsticky shared temp");
           fs.mkdirSync(unsafeTemp);
           fs.chmodSync(unsafeTemp, 0o777);

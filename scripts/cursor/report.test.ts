@@ -75,7 +75,7 @@ test("capability report explicitly accounts for MCP, every binary, and Cloud", (
     { name: "xclog", disposition: "external-via-axiom-mcp" },
     { name: "xcprof", disposition: "external-via-axiom-mcp" },
     { name: "xcsym", disposition: "external-via-axiom-mcp" },
-    { name: "xcui", disposition: "separate-checkout-no-mcp-wrapper" },
+    { name: "axui", disposition: "separate-checkout-no-mcp-wrapper" },
   ]);
   assert.deepEqual(report.cloudDispositions, [{
     name: "Cursor Cloud Agents",

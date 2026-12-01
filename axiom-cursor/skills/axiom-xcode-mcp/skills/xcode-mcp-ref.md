@@ -1,3 +1,7 @@
+## Cursor UI Tool Availability
+
+In Cursor, use the native `axui` launcher from a separate Axiom repository checkout at `<axiom-checkout>/.claude-plugin/plugins/axiom/tools/axui`. The Cursor plugin does not bundle it, and there is no Axiom MCP wrapper. Keep the launcher and adjacent archive parts together. Verify the launcher is executable and run its absolute path with `--help`. Substitute that verified absolute path in the examples. Do not use the cached `axiom-cursor/` plugin directory as the checkout root. If the launcher is unavailable, stop UI automation and report the checkout requirement. Do not substitute AXe.
+
 
 # Xcode MCP Tool Reference
 
@@ -745,4 +749,4 @@ Searches Apple Developer Documentation using semantic matching.
 
 **Docs**: /xcode/mcp-server, /xcode/giving-external-agents-access-to-xcode
 
-**Skills**: axiom-xcode-mcp (skills/xcode-mcp-setup.md), axiom-xcode-mcp (skills/xcode-mcp-tools.md), axiom-xcode-mcp (skills/axe-ref.md), axiom-tools (skills/device-control-ref.md)
+**Skills**: axiom-xcode-mcp (skills/xcode-mcp-setup.md), axiom-xcode-mcp (skills/xcode-mcp-tools.md), axiom-tools (skills/device-control-ref.md), axiom-tools (skills/axui-ref.md)

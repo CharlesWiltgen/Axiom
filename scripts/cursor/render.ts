@@ -10,6 +10,7 @@ import { buildCapabilityReport } from "./report.ts";
 import {
   assertHostClaimRewritesFired,
   assertNoCliResidue,
+  CURSOR_AXUI_SETUP,
   resetHostClaimRewriteTracking,
   validateCursorReferences,
   wrappedFlagsIn,
@@ -99,7 +100,7 @@ function generatedReadme(report: CapabilityReport, version: string): string {
     "",
     "`axbuild` is not bundled and has no MCP wrapper; use the saved-log fallback for builds and tests. `xcproject` is not bundled and has no MCP wrapper; the assistant reads project files directly and uses native Xcode queries for effective settings.",
     "",
-    "`xcui` is Axiom's own tool, installed separately from the stable repository checkout at `.claude-plugin/plugins/axiom/tools/xcui`. Verify the executable and run its absolute path with `--help`, then `doctor`; substitute that verified path in UI commands. The generated Cursor workflows also check `command -v xcui`. The plugin does not add it to PATH. AXe can substitute only compatible input verbs, not wait/assert, accessibility, dialog, VoiceOver, or resize workflows. See the install guide for setup and prerequisites.",
+    CURSOR_AXUI_SETUP,
     "",
     "## Authority and Hooks",
     "",

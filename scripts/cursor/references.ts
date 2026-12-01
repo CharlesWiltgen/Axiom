@@ -73,9 +73,9 @@ export const CURSOR_MCP_MISSING_TOOL_BOUNDARY = "If a required MCP tool is unava
 
 export const CURSOR_MCP_TOOL_BOUNDARY = "## Cursor MCP Tool Boundary\n\nThe `xclog`, `xcsym`, and `xcprof` examples below are reference syntax, not executable commands for Cursor. Map each subcommand to the same-named MCP tool—for example, `xclog launch` to `axiom_xclog_launch`, `xcsym crash` to `axiom_xcsym_crash`, and `xcprof record` to `axiom_xcprof_record`—and preserve its arguments as structured fields. Do not run a bare helper binary. " + CURSOR_MCP_MISSING_TOOL_BOUNDARY;
 
-export const CURSOR_XCUI_SETUP = "`xcui` is Axiom's own tool, distributed separately from the Cursor plugin; it has no Axiom MCP wrapper. Before UI automation, check `command -v xcui`. If absent, use a stable Axiom repository checkout and locate `<axiom-checkout>/.claude-plugin/plugins/axiom/tools/xcui`, where `<axiom-checkout>` is that checkout's absolute root. Before using either discovered executable, verify it is executable and run `--help`; substitute that verified absolute path for every `xcui` command, then run `doctor`. Do not use the cached `axiom-cursor/` plugin directory as the checkout root.";
+export const CURSOR_AXUI_SETUP = "In Cursor, use the native `axui` launcher from a separate Axiom repository checkout at `<axiom-checkout>/.claude-plugin/plugins/axiom/tools/axui`. The Cursor plugin does not bundle it, and there is no Axiom MCP wrapper. Keep the launcher and adjacent archive parts together. Verify the launcher is executable and run its absolute path with `--help`. Substitute that verified absolute path in the examples. Do not use the cached `axiom-cursor/` plugin directory as the checkout root. If the launcher is unavailable, stop UI automation and report the checkout requirement. Do not substitute AXe.";
 
-export const CURSOR_XCUI_TOOL_BOUNDARY = "## Cursor UI Tool Availability\n\n" + CURSOR_XCUI_SETUP + " If xcui remains unavailable, AXe fallback is limited to compatible input verbs: `tap`, `slider`, `type`, `swipe`, `drag`, `touch`, `gesture`, `button`, `key`, `key-sequence`, `key-combo`, and `screenshot`. Then check `command -v axe` before that fallback; add `--tap-style physical` to every `axe tap` and handle `DEVELOPER_DIR` explicitly if AXe reports a SimulatorKit loading error. AXe cannot replace `wait`, `assert`, `a11y`, `dialog`, `voiceover`, `resize`, or `doctor`. If neither tool is available, stop UI automation, explain the checkout setup requirement, and continue only with non-UI simulator and log checks. If AXe exists but the requested workflow requires an xcui-only capability, stop that UI workflow and report the limitation.";
+export const CURSOR_AXUI_TOOL_BOUNDARY = "## Cursor UI Tool Availability\n\n" + CURSOR_AXUI_SETUP;
 
 function mcpToolFor(command: string): string {
   const tool = MCP_SUBCOMMANDS.get(command.replace(/\s+/g, " ").trim().toLowerCase());
@@ -97,16 +97,12 @@ interface HostClaimRewrite {
  * silent rot into a build failure.
  */
 const HOST_CLAIM_REWRITES: ReadonlyArray<HostClaimRewrite> = [
-  { id: "codex-bundled-helpers", pattern: /On \*\*Codex plugin installs\*\*[^\n]*\n\n/g, replacement: "" },
+  { id: "axui-invocation", pattern: /<!-- AXIOM_AXUI_INVOCATION_BEGIN -->[\s\S]*?<!-- AXIOM_AXUI_INVOCATION_END -->/g, replacement: CURSOR_AXUI_SETUP },
   ...WRAPPED_BINARIES.map((tool) => ({
     id: `${tool}-front-ends`,
     pattern: new RegExp(`${tool} has two front-ends over the same engine — the CLI and MCP tools; use whichever your harness provides:\\n\\n(?:- \\*\\*(?:Claude Code|Codex|Pi)\\*\\*[^\\n]*\\n)*- \\*\\*MCP clients\\*\\*[^\\n]*`, "g"),
     replacement: `In Cursor, use the \`axiom_${tool}_*\` MCP tools. The plugin does not provide a bare \`${tool}\` executable on \`PATH\`.`,
   })),
-  { id: "xcui-on-path", pattern: /On \*\*Claude Code\*\*, `xcui` is already on PATH[^\n]*\n\nOn \*\*Pi\*\*, the binary is in the Axiom clone[^\n]*/g, replacement: "In Cursor, `xcui` is Axiom's own tool, installed separately from a repository checkout. Follow Cursor UI Tool Availability above; the plugin does not place it on `PATH`." },
-  { id: "xcui-checkout-remedy", pattern: /- Put it on PATH[^\n]*\.claude-plugin\/plugins\/axiom\/tools\/xcui[^\n]*/g, replacement: "- Use the verified absolute path to Axiom's `tools/xcui` from Cursor UI Tool Availability above. Its `resize sweep`, `wait`, `assert`, `a11y`, `dialog`, and `voiceover` capabilities have no AXe equivalent." },
-  { id: "xcui-check-first", pattern: /\*\*Check first: `command -v xcui`\.\*\* If that finds nothing, use `<plugin-root>\/tools\/xcui`[^\n]*/g, replacement: "**Check first: `command -v xcui`.** If absent, follow Cursor UI Tool Availability above to resolve Axiom’s own xcui from a repository checkout. Use AXe only for compatible input verbs; do not substitute AXe for xcui-only test-harness workflows." },
-  { id: "xcui-bundled-semantics", pattern: /`xcui` \(bundled\) adds the test-harness semantics AXe lacks\./g, replacement: "When installed from an Axiom checkout, `xcui` adds the test-harness semantics AXe lacks." },
   // Cursor ships no binaries, so the Claude Code bundled-tools fallback has nothing to point at.
   { id: "claude-code-tools-fallback", pattern: /If (?:that|`command -v [a-z]+`) finds nothing, use `<plugin-root>\/tools\/[a-z]+` wherever this file says `[a-z]+`: on Claude Code, `<plugin-root>` is two levels above the `Base directory for this skill:` path of [^;\n]*; on Codex, it is the plugin root named in Axiom's startup context\.(?: |$)/gm, replacement: "" },
   // The shared axbuild section resolves the helper inside the Claude Code, Codex or Pi package.
@@ -121,7 +117,6 @@ const HOST_CLAIM_REWRITES: ReadonlyArray<HostClaimRewrite> = [
   { id: "claude-code-bundled-tools-line", pattern: /\*\*Bundled tools on Claude Code:\*\*[^\n]*\n\n/g, replacement: "" },
   { id: "xcprof-missing", pattern: /If `xcprof` is (?:still )?absent[^\n]*/g, replacement: CURSOR_MCP_MISSING_TOOL_BOUNDARY },
   { id: "xcsym-missing", pattern: /If xcsym is (?:NOT present|still absent)[^\n]*/g, replacement: CURSOR_MCP_MISSING_TOOL_BOUNDARY },
-  { id: "xcui-bundled-bullet", pattern: /- \*\*xcui\*\*: bundled —/g, replacement: "- **xcui**: installed separately from an Axiom checkout —" },
 ];
 
 /**

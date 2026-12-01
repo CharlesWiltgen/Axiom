@@ -113,7 +113,7 @@ export interface CapabilityReport {
     bundled: false;
   }>;
   binaryDispositions: Array<{
-    name: "xclog" | "xcprof" | "xcsym" | "xcui";
+    name: "xclog" | "xcprof" | "xcsym" | "axui";
     disposition: "external-via-axiom-mcp" | "separate-checkout-no-mcp-wrapper";
   }>;
   cloudDispositions: Array<{

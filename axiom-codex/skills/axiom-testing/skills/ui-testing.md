@@ -1109,9 +1109,9 @@ Cover at minimum: narrow portrait-shaped, narrow landscape-shaped, very short an
 | Dimension | Path |
 |---|---|
 | Localization length + RTL | launch arguments (below) — fully automatable in XCUITest |
-| Dynamic Type sizes | `xcui a11y set --toggle dynamic-type ...` on the simulator — see axiom-tools (skills/xcui-ref.md) |
+| Dynamic Type sizes | `setup.accessibilityOverrides` in an axui simulator session. Verify the setting and its restoration. See axiom-tools (skills/axui-ref.md) |
 | Orientation | `XCUIDevice.shared.orientation` in tests |
-| Continuous free resize | Scriptable via `devicectl device appResize` `OS27` — start a session, drive geometry with `set`, assert the result with `xcui`/AXe. Still absent from XCUITest and `simctl`. Device Hub resize mode and the Xcode 27 preview canvas are the GUI equivalents. See axiom-tools (skills/device-control-ref.md) |
+| Continuous free resize | Use `axui resize sweep` on a supported simulator (`OS27`) for effective geometry, scoped screenshots and assertions. Older runtimes use device and orientation fixtures. Reach for `devicectl device appResize` for raw control or Device Hub resize mode for manual exploration. See axiom-tools (skills/axui-ref.md) |
 | Multi-window | no direct XCUITest API — exercise through the UI (drag out a second window) or verify per-scene state isolation in unit tests of the model |
 | iPhone Mirroring | real hardware only — Apple's guidance is to validate on actual Mirroring after simulator iteration (WWDC 2026-278); the Mirroring-specific behaviors to check (indirect-input translation, companion-auth fallback) are in axiom-uikit (skills/uikit-modernization.md) |
 
@@ -1136,7 +1136,7 @@ app.launch()
 
 `devicectl` drives simulators and physical devices through one `-d <udid>` interface with a stable `--json-output`, so the same script drives a real iPhone in the dev loop and a simulator in CI with no branching. **Parse `--json-output <path>`, never stdout** — devicectl guarantees the JSON file is stable across releases; its stdout is not. CI order is unchanged at the front: simctl or `xcodebuild` boots the sim → devicectl configures it → run tests.
 
-The full reference — the tool map (Device Hub / devicectl / simctl / xcui vs the Xcode-bound mcpbridge), the devicectl-vs-simctl division of labor, the verified simulator-capable subcommand matrix, and the `CoreDeviceError 1001` "device-only on a sim" cases — lives in `axiom-tools (skills/device-control-ref.md)`. The most common test use is Face ID:
+The full reference — the tool map (Device Hub / devicectl / simctl / axui vs the Xcode-bound mcpbridge), the devicectl-vs-simctl division of labor, the verified simulator-capable subcommand matrix, and the `CoreDeviceError 1001` "device-only on a sim" cases — lives in `axiom-tools (skills/device-control-ref.md)`. The most common test use is Face ID:
 
 ### Face ID in CI (verified end-to-end on a simulator)
 

@@ -60,7 +60,7 @@ You don't need the command. Ask your assistant directly, and the simulator-teste
 
 - [simulator-tester](/agents/simulator-tester) – The agent this command launches, with its full capability list
 - [/axiom:screenshot](/commands/testing/screenshot) – One quick screenshot, without a test scenario
-- [/axiom:ui](/commands/testing/ui) – Guided `xcui` UI and accessibility testing on the simulator
+- [/axiom:ui](/commands/testing/ui) – Guided axui UI and accessibility testing on the simulator
 - [deep-link-debugging](/skills/debugging/deep-link-debugging) – Add debug-only deep links so the agent can reach any screen
 - [xcode-debugging](/skills/debugging/xcode-debugging) – Environment-first fixes when the simulator won't boot or the build is stale
 - [swiftui-debugging](/skills/ui-design/swiftui-debugging) – Diagnose the SwiftUI view problems a screenshot reveals
