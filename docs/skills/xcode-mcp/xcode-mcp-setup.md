@@ -40,9 +40,9 @@ Use this skill when:
 - **Per-client config** – Claude Code, Codex, Cursor, VS Code with GitHub Copilot, and Gemini CLI, including the Cursor workaround that only Xcode 26.x needs
 - **Connection verification** – Calling `XcodeListWorkspaces`, and how to read an empty result
 - **Approval and the unapproved-agent trap** – Attached-mode dialogs, headless `sudo` grants, time-boxed trust for unsigned agents, and the `Permitted agents` check; rejected calls from beta 6 on versus silent hangs through beta 5
-- **Multi-Xcode targeting** – The auto-detection fallback, plus `MCP_XCODE_PID`, `MCP_XCODE_SESSION_ID`, and `DEVELOPER_DIR`
+- **Multi-Xcode targeting** – The default connection, plus `MCP_XCODE_PID`, `MCP_XCODE_SESSION_ID`, and `DEVELOPER_DIR`
 - **Troubleshooting decision tree and table** – Hangs, connection failures, empty tool lists, wrong workspace, repeated prompts
-- **Build-specific tool lists** – Why 27.2 beta 2 (27B5028f) lists 53 tools without `DocumentationSearch`, approved or not, while Xcode 27.2 (27B52), its RC and 27.3 beta 1 list 54; why 27.3 beta 2 (27C5035i) lists 51 tools headless and 58 attached, and how `MCP_XCODE_PID` selects the Xcode window; and why `GetCodeCoverage` first appears in 27.3 beta 2
+- **Build-specific tool lists** – Why the list changes between builds and between the headless and attached surfaces, and how `MCP_XCODE_PID` selects the Xcode window
 - **Letting Xcode launch the agent** – `xcrun agent` (an alias for `xcrun mcpbridge run-agent`) starts an agent with Xcode's resolved config; `xcrun agent skills export` writes Xcode's built-in skill bundles to disk (15 on Xcode 27.3 beta 2), and where the String Catalog skills that the export leaves out live
 - **Extending Xcode's agent** – Per-agent config folders (Claude Agent, Codex, Gemini) for custom models, MCP servers, and skills, plus built-in slash commands and the Agents → Permissions and Plug-ins settings
 
@@ -55,7 +55,7 @@ Which setup you need depends on whether a human is at the keyboard.
 | Attached (Xcode 26.3+) | A project open in Xcode, and external agents allowed in Settings → Intelligence | Yes |
 | Headless (Xcode 27) | A one-time `sudo` opt-in | No |
 
-Attached mode suits a developer already working in Xcode. Headless mode suits CI, agents that shouldn't depend on a GUI session, or anyone who'd rather not keep Xcode open. Either way, your client runs the same command, `xcrun mcpbridge`, which relays its requests to whichever service is running: Xcode itself in attached mode, or `xcrun mcp-server` in headless mode. `mcp-server` doesn't exist before Xcode 27.
+Attached mode suits a developer already working in Xcode. Headless mode suits CI, agents that shouldn't depend on a GUI session, or anyone who'd rather not keep Xcode open. Either way, your client runs the same command, `xcrun mcpbridge`, which relays its requests to Xcode or to the headless `xcrun mcp-server`. On Xcode 27.3 beta 2, when the headless server is running, set `MCP_XCODE_PID` to reach the Xcode window. `mcp-server` doesn't exist before Xcode 27.
 
 ## Documentation Scope
 
@@ -64,6 +64,6 @@ This page documents the `xcode-mcp-setup` skill in the `axiom-xcode-mcp` suite. 
 ## Related
 
 - [Xcode MCP Tools](/skills/xcode-mcp/xcode-mcp-tools) – Once setup works, this skill covers workspace bootstrap, workflow patterns, and tool gotchas
-- [Xcode MCP Reference](/reference/xcode-mcp-ref) – Parameters and return shapes for Xcode 27.2, plus the fields that differ on earlier builds
+- [Xcode MCP Reference](/reference/xcode-mcp-ref) – Parameters and return shapes for both Xcode 27.3 beta 2 tool surfaces, plus the fields that differ on earlier builds
 - [Xcode Debugging](/skills/debugging/xcode-debugging) – Environment diagnostics for problems that aren't MCP-related (Derived Data, zombie xcodebuild processes, simulators)
 - [Device Control](/reference/device-control-ref) – Driving simulators and devices without MCP at all
