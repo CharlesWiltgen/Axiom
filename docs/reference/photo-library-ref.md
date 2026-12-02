@@ -46,8 +46,9 @@ Questions you can ask your assistant that will draw from this reference:
 - `PHPickerViewController`: configuration, filters, presentation, delegate, and `PHPickerResult`
 - `PhotosPicker`: filters, selection behaviors, embedded styles (presentation, inline, compact), disabled capabilities, accessory visibility, and HDR preservation
 - Picker metadata stripping and search seeding (iOS 27) — `PHPickerMetadataOptions`, `PHPickerSearchText`, `photosPickerMetadataOptions(_:)`, `photosPickerSearchText(_:)`
+- Picker customization (iOS, macOS and visionOS 27.3) — `selectionRange:`, `photosPickerTitle(_:)`, `photosPickerPrompt(_:)`, `photosPickerButtonType(primary:secondary:)`, primary and secondary action handlers, `photosPickerAutomaticDismissDisabled(_:)`, `photosPickerContainerIdentifier(_:)`, `PHPickerAspectRatio`, `PHPhotosUIError`
 - Shared album sheets (iOS 27) — `photosSharedAlbumCreationSheet` / `…PostingSheet` / `…CustomizationSheet`, `PHSharedAlbumCreationResult`, `PHSharedAlbumCreationSharingPolicy`
-- Apple Reference Image (iOS and macOS 27) — `PHReferenceImageInfo`, `imageContainsReferenceImageData`, and the four `photosReferenceImageViewer(…)` modifiers
+- Apple Reference Image (iOS and macOS 27) — `PHReferenceImageInfo`, `imageContainsReferenceImageData`, and the four `photosReferenceImageViewer(…)` modifiers with their `adjustedImage:` overloads (27.2; needs the Xcode 27.3 beta 2 SDK)
 - `PhotosPickerItem` loading with `Transferable` and custom transfer representations
 - `PHPhotoLibrary` authorization statuses, access levels (`.readWrite`, `.addOnly`), and the limited library picker
 - `PHAsset` properties, media types, subtypes, and fetch options
@@ -56,7 +57,7 @@ Questions you can ask your assistant that will draw from this reference:
 - `PHImageManager` image and video requests, delivery modes, and secondary degraded images
 - `PHChange` handling with incremental updates for collection views
 - Persistent change history observer (iOS 27) — `PHPhotoLibraryPersistentChangesObserver`, `register(_:)` / `unregisterPersistentChangesObserver(_:)`, `fetchPersistentChanges(since:)`, `PHPhotosError.persistentChangeTokenExpired`
-- Asset metadata editing (iOS 27) — `addKeyword(_:)` / `removeKeyword(_:)`, `rating` (`PHAsset.Rating`), `caption`, `setLivePhotoVideoPlaybackEnabled(_:)`, `revertAssetContent(to:)`, `originalResourceChoice`, `PHAssetExtendedMetadata`, `prefetchAssetExtendedMetadata`
+- Asset metadata editing (iOS 27) — `addKeyword(_:)` / `removeKeyword(_:)`, `rating` (`PHAsset.Rating`), `caption`, `setLivePhotoVideoPlaybackEnabled(_:)`, `revertAssetContent(to:)`, `originalResourceChoice`, `timeZone` (27.3), `PHAssetExtendedMetadata`, `prefetchAssetExtendedMetadata`
 - Collections and identifiers (iOS 27) — `PHCollectionListSubtype.rootFolder`, `localIdentifierMappings(forSynced:)`
 - CloudKit server-side asset export (iOS 27) — `PHAssetResourceManager.exportedAssetID(for:)`, `PHAssetResource.dataSize`
 - Background asset resource upload (iOS and macOS 27) — `enableUploadJobExtension(with:)`, `setUploadJobExtensionOptions(_:)`, `disableUploadJobExtension()`, `PHAssetResourceUploadJobOptions`, `PHAssetResource.assetResource(forUploadJob:)`, `PHBackgroundResourceUploadJobExtension`

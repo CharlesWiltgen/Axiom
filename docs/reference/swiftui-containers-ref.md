@@ -66,6 +66,7 @@ Questions you can ask your assistant that will draw from this reference:
 - `reorderable()` and `reorderContainer(for:move:)` for drag-to-reorder in any container
 - `swipeActionsContainer()` and the `onPresentationChanged:` swipe callback
 - `asyncImageURLSession(_:)` for a per-subtree `AsyncImage` session
+- `scrollGestureAxisLock(_:)` for diagonal panning or axis-locked scrolling (27.3, not tvOS)
 
 ## Documentation Scope
 

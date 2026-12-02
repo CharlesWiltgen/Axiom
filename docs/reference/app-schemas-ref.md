@@ -40,7 +40,7 @@ Questions you can ask your assistant that will draw from this reference:
 
 ### Primary Domains (Apple Intelligence and Siri)
 - Audio, Calendar, Camera, Clock, Mail, Maps
-- Messages, Notes, Phone, Photos, Reminders, System (in-app search)
+- Messages, Notes, Phone, Photos, Reminders, System (in-app search, also on tvOS)
 - Video (iOS, tvOS, and visionOS 27.3)
 
 ### Single-Purpose Domains

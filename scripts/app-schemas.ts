@@ -115,7 +115,7 @@ const byCode = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
  * An `@available` stack as one tag; later clauses for a platform override earlier ones. watchOS and
- * tvOS are unavailable for every schema, so they go unsaid.
+ * tvOS exclusions go unsaid: a tag lists where a schema is, and few are on tvOS.
  */
 export function normalizeAvailability(clauses: string[], floor = CONTENT_FLOOR): string {
   let introduced = new Map<string, string>();
@@ -440,7 +440,7 @@ export function classifyMetadata(message: string): Finding | undefined {
 // ---------------------------------------------------------------------------------------
 // Rendering
 
-/** Platforms `OS27` stands for: watchOS and tvOS never carry a schema. */
+/** Platforms `OS27` stands for; a tvOS schema says so in its own tag. */
 const SCHEMA_PLATFORMS = ["iOS", "macOS", "visionOS"];
 
 /** An availability tag (`iOS 18+, macOS 15+; not visionOS`) as platform to version, or `unavailable`. */
