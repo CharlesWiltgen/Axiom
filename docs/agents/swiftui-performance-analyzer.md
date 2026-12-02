@@ -4,8 +4,9 @@ Scans SwiftUI code for performance issues — from known anti-patterns like form
 
 ## What It Does
 
-- Detects 10 known anti-patterns (file I/O in view body, expensive formatters, image processing, whole-collection dependencies, missing lazy loading, and more)
-- Identifies context-dependent performance issues (same code is fine in a settings screen but devastating in a List cell)
+- Detects 11 known anti-patterns (file I/O in view body, expensive formatters, image processing, whole-collection dependencies, missing lazy loading, and more)
+- Identifies context-dependent performance issues (same code is fine in a settings screen but devastating in a List cell), such as a shadow on every view in a row or a SwiftData query sorted in the view body
+- Flags conditional-modifier helpers such as `.if` that silently reset view state
 - Correlates findings that compound into higher severity
 - Produces a Performance Health Score (SMOOTH / JANKY / BROKEN)
 

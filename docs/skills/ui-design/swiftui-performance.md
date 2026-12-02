@@ -45,11 +45,15 @@ Questions you can ask your assistant that will draw from this skill:
 - Finding them in the Long View Body Updates lane, then in Time Profiler
 - Common expensive work in a body: formatters, calculations, I/O, and image processing
 - Caching and formatter reuse
+- Decoding thumbnails off the main thread, with UIKit's async thumbnail method or with ImageIO on every platform
+- Sorting and filtering SwiftData results in the query instead of the view body
+- Shadows in list rows, and keeping them to one per row
 
 ### Problem 2: Unnecessary View Updates
 - Counting updates and comparing against what you expect
 - Tracing data flow with the Cause & Effect Graph
 - Dependencies on a whole array or collection, and per-row view models that fix them
+- Why a struct-valued property is a single dependency, and when to split its fast-changing fields out
 - `@Observable` dependency tracking and view identity
 - Why the environment should hold only stable values
 

@@ -361,8 +361,16 @@ func tuneVerticalBar(_ item: UIBarButtonItem, _ navigationItem: UINavigationItem
 
 When iPhone Duo is partially folded, the display curves through the center and splits into regions. Two kinds of **reserved region** shape the usable space:
 
-- **Division** — the fold. Active only while partially folded; zero width when flat. The element is a `ReservedRegion` (SwiftUI) or `UIView.ReservedRegion` (UIKit); both expose `frame`, `margins`, and `isActive`.
-- **Occlusion** — the inner FaceTime camera. Active only while that camera runs.
+- **Division** — the fold. Active only while partially folded; its rect has zero thickness when flat, and `frame` adds the margins to it. The element is a `ReservedRegion` (SwiftUI) or `UIView.ReservedRegion` (UIKit); both expose `frame`, `margins`, and `isActive`.
+- **Occlusion** — an element covering content: a camera, the Dynamic Island, or window controls (SDK doc). On Duo's inner display it's the FaceTime camera, active only while that camera runs.
+
+Querying (SDK doc comments):
+- A query returns only **active** regions that **intersect the queried view** (`.includeInactive` also returns inactive ones). A child that misses the fold gets `[]` even when its parent spans it, so query the view you lay out.
+- `frame` is in the queried view's coordinates and **already includes `margins`** — never add the margins again. A region that only partly overlaps the view extends past its bounds.
+- Frames from a `GeometryProxy` are mirrored for right-to-left by default, matching SwiftUI's coordinates. Pass `layoutDirectionBehavior: .fixed` only if you mirror by hand.
+- UIKit: query from `layoutSubviews()` (or another method UIKit observation-tracks) and UIKit calls it again when the regions change. Don't poll the pose. Region updates arrive in a layout pass, which may be animated.
+
+Read a fold's orientation from its frame, never from the hinge: a tall division is vertical (book pose), a wide one horizontal (tabletop).
 
 The outer display's camera is always present — it shares the corner with the Dynamic Island, which expands for Live Activities — and the system accounts for it, including when bars go to the side (HIG).
 
@@ -386,16 +394,18 @@ These change spacing and column count, not which region content lives in, so the
 - **Find the fold.** Read the division region's `frame`, passing `.includeInactive` for the column decision. Below 27.1 only system components know where the fold is: don't hard-code the display's midpoint or check the device model.
 
 ```swift
-// SwiftUI — iOS 27.1: the fold's and the camera's regions, in view coordinates
+// SwiftUI — iOS 27.1: the fold's region, in view coordinates
 @available(iOS 27.1, *)
-func foldGap(proxy: GeometryProxy) -> CGFloat {
-    proxy.reservedRegions(kind: .division, options: .includeInactive)
-        .filter(\.isActive)
-        .map(\.frame.width)
-        .max() ?? 0
+func spansDivision(proxy: GeometryProxy) -> Bool {   // column count: active or not
+    !proxy.reservedRegions(kind: .division, options: .includeInactive).isEmpty
 }
 
-// UIKit — iOS 27.1
+@available(iOS 27.1, *)
+func activeFold(proxy: GeometryProxy) -> CGRect? {   // spacing: active only (the default)
+    proxy.reservedRegions(kind: .division).first?.frame   // tall = book, wide = tabletop
+}
+
+// UIKit — iOS 27.1: call from layoutSubviews() so UIKit re-runs it on change
 @MainActor
 func cameraOcclusionRect(in view: UIView) -> CGRect? {
     guard #available(iOS 27.1, *) else { return nil }
@@ -464,7 +474,14 @@ final class ArrangementHost {
 
 ## Hinge
 
-The hinge reports a status — closed, partially open, fully open — and a continuous angle. Use it for effects and interactions, like a pitch bend or a zoom that follows the fold, never for layout. A missing hinge means the device has none; reset hinge-driven state whenever the device isn't partially open. The API is iOS 27.1; below that your app never sees hinge updates.
+The hinge reports a status — closed, partially open, fully open — and a continuous angle. Use it for effects and interactions, like a pitch bend or a zoom that follows the fold, never for layout. Reset hinge-driven state whenever the device isn't partially open. The API is iOS 27.1; below that your app never sees hinge updates.
+
+- **Status, not thresholds.** The system decides the status from the angle and the device orientation. Never re-derive it from angle cutoffs; if you only need the three states, read `status`.
+- **`hinge` is nil** when the hierarchy provides no hinge: no hinge hardware, the view left a hinge-providing hierarchy, or observation was just turned off. Nil means unavailable, not closed or 0°.
+- **Delivery.** The handler runs once with the initial state, then when the hinge moves (at a pace the system sets) or the view changes hierarchy. Rate and precision are system policy: don't depend on an interval or on seeing every angle.
+- **`isEnabled`** (`onHingeChange(isEnabled:)`, `UIHingeInteraction.isEnabled`). Turning it off sends one final nil if the last update had a hinge, and updates while it's off aren't queued. Turning it on sends the current state, if a hinge is available.
+- **SwiftUI types.** `DeviceHinge.Status` is a struct with static members, so a `switch` needs `default`; `angle` is an `Angle`.
+- **UIKit types.** `UIHinge.Status` is a non-frozen enum that adds `.unknown`, so a `switch` also needs `@unknown default` (a Swift 6 error without it); `angle` is a `CGFloat` in radians. The handler is stored and escapes, so capture `self` weakly.
 
 ```swift
 // SwiftUI — iOS 27.1
@@ -493,10 +510,9 @@ struct HingeDrivenView: View {
 final class HingeObserver {
     private var interaction: UIHingeInteraction?
 
-    func attach(to view: UIView, onChange: @escaping (UIHinge.Status, CGFloat) -> Void) {
+    func attach(to view: UIView, onChange: @escaping (UIHinge?) -> Void) {   // capture weakly in onChange
         let interaction = UIHingeInteraction { _, update in
-            guard let hinge = update.hinge else { return }   // nil: this hierarchy provides no hinge
-            onChange(hinge.status, hinge.angle)              // angle is in radians
+            onChange(update.hinge)   // nil = no hinge or disabled; reset
         }
         view.addInteraction(interaction)
         self.interaction = interaction

@@ -804,6 +804,8 @@ var body: some View {
 }
 ```
 
+A conditional-modifier helper (``extension View { func `if`(_ condition: Bool, transform: …) -> some View }``, used as `.if(isHidden) { $0.hidden() }`) is the same `if` in disguise: its `if`/`else` builds `_ConditionalContent`, so each flip switches branches, changes structural identity, and resets the subtree's state. Pass the condition into the modifier instead — `.opacity(isHidden ? 0 : 1)`, `.disabled(isLocked)`.
+
 #### Issue 2: Animations Don't Work
 **Symptom**: View changes but doesn't animate.
 

@@ -89,9 +89,9 @@ Run all 11 existing detection patterns. For every grep match, use Read to verify
 ### 3. Image Processing in View Body (HIGH)
 
 **Pattern**: Image resizing, filtering, transformation in view body
-**Search**: `preparingThumbnail`, `byPreparingThumbnail`, `UIGraphicsBeginImageContext`, `CIFilter` — verify near `var body`, not in `.task`. Neither SwiftUI nor UIKit has a `.resized` or `.thumbnail` member: a helper with those names is the app's own code, so grep for its definition too. `.resizable()` is not a signal — it is how every correctly written image view scales its bitmap
+**Search**: `preparingThumbnail`, `byPreparingThumbnail`, `UIGraphicsBeginImageContext`, `CIFilter` — verify near `var body`, or a synchronous call inside `.task`, which runs on the main actor. Neither SwiftUI nor UIKit has a `.resized` or `.thumbnail` member: a helper with those names is the app's own code, so grep for its definition too. `.resizable()` is not a signal — it is how every correctly written image view scales its bitmap
 **Issue**: CPU-intensive work causes stuttering during scrolling
-**Fix**: `preparingThumbnail(of:)` (sync) or `byPreparingThumbnail(ofSize:)` (async) in `.task`, then cache the result
+**Fix**: `await image.byPreparingThumbnail(ofSize:)` in `.task(id:)` (Apple: it creates the thumbnail on a background thread), or ImageIO `CGImageSourceCreateThumbnailAtIndex` in a `@concurrent` function on any platform; then cache the result. Sync `preparingThumbnail(of:)` inside `.task` still runs on the main actor
 
 ### 4. Whole-Collection Dependencies (HIGH)
 
@@ -159,10 +159,12 @@ Using the Performance Context Map from Phase 1 and your domain knowledge, check 
 |----------|----------------|----------------|
 | Are any of the Phase 2 patterns inside scrolling cell views (List row, LazyVStack item)? | Anti-patterns amplified by scrolling | A formatter in a settings screen pays that cost once; the same formatter in a List cell pays it again for every visible row on every pass |
 | Do views inside ForEach/List access @Observable properties that change frequently? | Unnecessary cell rebuilds | @Observable tracks the properties a view reads, so the defect is a frequently-changing property that cells do read. With ObservableObject/@Published invalidation is whole-object: any change rebuilds every cell that reads any property (rule 10) |
-| Are there views that create child views conditionally based on data that changes often? | Structural identity thrashing | if/else toggling between views destroys and recreates instead of updating |
+| Are there views that create child views conditionally based on data that changes often, including through a conditional-modifier helper (`.if(cond) { $0… }`)? | Structural identity thrashing | if/else (including inside a `.if` helper) toggling between views destroys and recreates instead of updating, resetting state; the fix is to pass the condition into a modifier (`.opacity(cond ? 0 : 1)`, `.disabled(cond)`) |
 | Do any scrolling views have deep view hierarchies (>5 levels of nesting)? | Deep hierarchy in hot path | SwiftUI diffing cost scales with tree depth — deep cells in fast scrolling = dropped frames |
-| Are there GeometryReader usages inside scrolling cells? | GeometryReader in hot path | GeometryReader forces two layout passes — acceptable in static views, expensive in scrolling |
-| Is there image loading (AsyncImage, .task with image) inside List/ForEach without caching? | Uncached image loading in scrolling | Images re-fetched on every scroll-into-view without caching |
+| Are there GeometryReader usages inside scrolling cells? | GeometryReader in hot path | GeometryReader takes all the space offered and re-runs its content whenever geometry changes — acceptable in static views, expensive in scrolling. For position-driven visual effects (fade or scale near the edge) use `.scrollTransition` or `.visualEffect { content, proxy in … }`; they apply visual-only changes (opacity, scale, offset, blur), so for layout or state use `onGeometryChange(for:of:action:)` |
+| Is there image loading (AsyncImage, .task with image) inside List/ForEach without caching? | Uncached image loading in scrolling | Images re-fetched on every scroll-into-view. On OS27 devices plain `AsyncImage(url:)` caches the downloaded data per the response's HTTP cache headers (change the policy via `AsyncImage(request:)` or `.asyncImageURLSession(_:)`); OS26 devices still re-fetch, and its docs promise no decoded-image cache, so heavy images in long lists still want your own |
+| Is `.shadow` applied to a multi-child container in List/ForEach rows? | Per-layer shadows in scrolling | SwiftUI shadows each drawn layer, not the container, and with no `shadowPath` (iOS 27.3 sim, List and LazyVStack: VStack of 2 Text + Image = 3 per row). `.compositingGroup()` before `.shadow` gives one per row with the same outline; a shadowed background shape gives one as a card. Frame cost is unmeasured: report the count, not jank, and ask for a trace |
+| Is a SwiftData `@Query` result sorted or filtered in `body`? | In-memory sort/filter per body pass | Pass `sort:` and `filter:` to `@Query` so the store does it; when the filter depends on view state, build `Query(filter:sort:)` in a child view's `init` |
 | Does any row state need to survive the user scrolling away and back (expanded/collapsed, nested scroll offset, in-row player position)? | Row state lost to eviction on iOS 27 | Lazy rows are rebuilt after a scroll-away on iOS 27 — code that worked on iOS 26 forgets. It reproduces only in lists long enough to scroll several screens, and it reaches users on already-shipped binaries because the behavior is not SDK-gated |
 | Are there @State properties initialized with expensive expressions? | Expensive state initialization | @State initializers run once per view identity — but with identity thrashing, they run repeatedly |
 
@@ -257,8 +259,8 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details
 - Small collections (<10 items) with .contains()
 - Sets with .contains() — cheaper lookup, but still a dependency on the whole property
 - VStack with few items (<20)
-- Image processing in `.task` or background queue
-- File I/O in `.task` or async contexts
+- Image processing awaited off the main actor (`byPreparingThumbnail`, a `@concurrent` function, a background queue). Sync work inside `.task` is not a false positive
+- File I/O through an async API (`URLSession`) or a `@concurrent` function. Sync `Data(contentsOf:)` inside `.task` still runs on the main actor
 - ForEach on Identifiable types (automatic identity)
 - ForEach over a `Range` (`ForEach(0..<n)`) — no `id:` needed
 - GeometryReader in non-scrolling, single-instance views

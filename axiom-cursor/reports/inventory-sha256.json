@@ -188,8 +188,8 @@
     },
     {
       "path": "agents/swiftui-performance-analyzer.md",
-      "sha256": "00888f46e8aed7218fb90259b29b8e071b37585b26a4b6b8ad9871608cb80a43",
-      "bytes": 16409
+      "sha256": "8f27ed32b9417299bccd42645bb3a64019435e935a521b2bc569e6902b2f8f95",
+      "bytes": 18434
     },
     {
       "path": "agents/test-debugger.md",
@@ -1693,8 +1693,8 @@
     },
     {
       "path": "skills/axiom-swiftui/skills/debugging.md",
-      "sha256": "a2ec5c0975b2e6067269f6445ff9c6401905ed635859740d1202793cd696ccbf",
-      "bytes": 45126
+      "sha256": "dcd0ba35a355513716138f935e3f4cf60f6a9ff223b08a418ba72a7aab7b1833",
+      "bytes": 45552
     },
     {
       "path": "skills/axiom-swiftui/skills/gestures.md",
@@ -1708,8 +1708,8 @@
     },
     {
       "path": "skills/axiom-swiftui/skills/iphone-duo.md",
-      "sha256": "ea679b47adac5bc6072edf2214f05ed88ee3d71791de52e3ba1cf9ca69d66c49",
-      "bytes": 44455
+      "sha256": "c9f8a6565985df8f0e554ed797bb409739a123a8c872715f96f02d7f083793de",
+      "bytes": 46935
     },
     {
       "path": "skills/axiom-swiftui/skills/layout-ref.md",
@@ -1758,8 +1758,8 @@
     },
     {
       "path": "skills/axiom-swiftui/skills/swiftui-performance.md",
-      "sha256": "1ece7f784c8dc1bb436866e17c46de1312fe91caba1959bbc89fd79b6bce8821",
-      "bytes": 38123
+      "sha256": "9b5087d2eb2f393f0d4ce5315678d741867a0874ee267f8d00ec6a66a30ce8f8",
+      "bytes": 40930
     },
     {
       "path": "skills/axiom-swiftui/skills/toolbars.md",
@@ -1974,7 +1974,7 @@
   ],
   "totals": {
     "files": 394,
-    "bytes": 8205673
+    "bytes": 8213411
   },
   "excludedMirrors": 32,
   "classes": {

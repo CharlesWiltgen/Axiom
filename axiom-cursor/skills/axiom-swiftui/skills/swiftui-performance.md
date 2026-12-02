@@ -425,6 +425,8 @@ class ViewModel {
 }
 ```
 
+With SwiftData, sorting or filtering a `@Query` result in `body` is the same trap: pass `sort:` and `filter:` to `@Query` so the store does it, and when the filter depends on view state (search text), build `Query(filter:sort:)` in a child view's `init`.
+
 **Network/File I/O**:
 ```swift
 // ❌ NEVER do I/O in view body
@@ -437,10 +439,8 @@ var body: some View {
 @State private var data: Data?
 
 var body: some View {
-    // Just read state
-}
-.task {
-    data = try? await loadData() // Async loading
+    content // just read state
+        .task { data = try? await loadData() }   // loadData: URLSession or @concurrent, else it runs on the main actor
 }
 ```
 
@@ -452,11 +452,50 @@ var body: some View {
     Image(uiImage: thumbnail ?? image)
 }
 
-// ✅ Process images in background, cache
-.task {
-    await processThumbnails()
+// ✅ Decode at display size off the main thread: the async variant creates the thumbnail on a background thread (Apple docs).
+// `.task` runs on the main actor, and so does an async decode function of your own unless it is `@concurrent`: `async` alone is not background.
+@State private var thumbnail: UIImage?
+
+var body: some View {
+    Group {
+        if let thumbnail { Image(uiImage: thumbnail) } else { ProgressView() }
+    }
+    .task(id: image) {
+        thumbnail = await image.byPreparingThumbnail(ofSize: CGSize(width: 100, height: 100))
+    }
 }
 ```
+
+AppKit has no `UIImage`, and a file or `Data` needn't become one: ImageIO downsamples while decoding, on every platform. `@concurrent` is what takes it off the main actor.
+
+```swift
+import ImageIO
+
+@concurrent
+func thumbnail(at url: URL, maxPixelSize: Int) async -> CGImage? {
+    guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+    let options: [CFString: Any] = [
+        kCGImageSourceCreateThumbnailFromImageAlways: true,
+        kCGImageSourceCreateThumbnailWithTransform: true,   // honor EXIF orientation
+        kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+    ]
+    return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+}
+// maxPixelSize is pixels: longest displayed side in points × displayScale. Data: CGImageSourceCreateWithData. Display: Image(decorative: cgImage, scale: displayScale). Untrusted bytes: axiom-media (skills/photo-library.md) allowlist.
+```
+
+**Shadows in Rows**:
+```swift
+// ❌ A shadow per drawn layer: VStack { Text; Text; Image } got 3 per row
+rowContent.shadow(radius: 6)
+
+// ✅ One per row, same outline (shadow of the composited content)
+rowContent.compositingGroup().shadow(radius: 6)
+// ✅ One per row, but a card look: the filled shape casts it
+rowContent.background(RoundedRectangle(cornerRadius: 12).fill(.background).shadow(radius: 6))
+```
+
+Layer tree, iOS 27.3 simulator, in both `List` and `LazyVStack`: every shadow had a nil `shadowPath`, so Core Animation builds it from composited alpha. Apple says an explicit path "will usually improve rendering performance", and neither fix adds one. Only the count was measured, not frame time. Shadow cost is rendering, not `body` work, so it never appears in Long View Body Updates: check Hangs and Hitches before shipping either fix.
 
 ### Verifying the Fix
 
@@ -974,6 +1013,8 @@ class ItemViewModel {
     var item: Item // Each view depends only on its item
 }
 ```
+
+`item` is still one dependency: changing any field of a struct-valued property invalidates every view that reads any of its fields. Give frequently changing fields (progress, playback state) their own properties.
 
 ### Pattern 2: Computed Properties in View Bodies
 

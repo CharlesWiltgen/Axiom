@@ -57,7 +57,7 @@ Questions you can ask your assistant that will draw from this skill:
 ### View Identity
 - Structural vs explicit identity
 - When `.id()` helps and when it hurts
-- Preserving state with `.opacity()` instead of a conditional
+- Preserving state with `.opacity()` instead of a conditional, including a conditional-modifier helper such as `.if`
 - Stable `ForEach` IDs, so text fields keep focus
 
 ### Tools and Verification
