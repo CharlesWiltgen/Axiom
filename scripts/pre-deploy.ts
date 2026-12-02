@@ -104,7 +104,7 @@ import { classifyNpmFailure, npmErrorCode, npmInstallEnvironment, runNpmDryRun }
 import { findDashViolations } from "./docs-dashes.ts";
 import { findMissingSidebarTargets, findMissingTools, findUnreachablePages, findNonLiteralSidebarLinks, findPluginReadmeDrift, lintDocPage, nestedFenceViolations, sidebarLinkTargets, TOOL_ROSTER_SURFACES } from "./docs-lint.ts";
 import { findIgnoredAuthoredFiles, resolvePluginBin } from "./plugin-layout.ts";
-import { manifestCommandsFromDisk } from "./manifest.ts";
+import { generateAskMd, manifestCommandsFromDisk } from "./manifest.ts";
 import { examinedGuard, trackedFilesIn } from "./examined.ts";
 import { renderCursorDistribution } from "./cursor/render.ts";
 import { compareCursorPaths } from "./cursor/compare.ts";
@@ -574,6 +574,17 @@ if (claudeCode) {
     console.log(
       `  ✓ ${committedSkills.length} manifest descriptions match SKILL.md frontmatter`,
     );
+  }
+
+  // /axiom:ask is generated from the manifest and the agent files. A hand edit, or
+  // an agent description changed without regenerating, otherwise ships until the
+  // next version bump rewrites it (Axiom-lsi0, Axiom-9uyr).
+  const askPath = path.join(pluginDir, "commands/ask.md");
+  const committedAsk = fs.existsSync(askPath) ? fs.readFileSync(askPath, "utf8") : "";
+  if (committedAsk === generateAskMd(claudeCode, path.join(pluginDir, "agents"))) {
+    console.log("  ✓ commands/ask.md matches its generator");
+  } else {
+    error("manifest-drift", "commands/ask.md differs from what the manifest and agent files generate — regenerate with `npm run build:manifest`");
   }
 }
 

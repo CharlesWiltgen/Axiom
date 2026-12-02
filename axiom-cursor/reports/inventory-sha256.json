@@ -243,8 +243,8 @@
     },
     {
       "path": "commands/axiom-ask.md",
-      "sha256": "2271e17fd98e0853bd3dc932118a64687551a9235e3e02ee74f5d597dd28f9f4",
-      "bytes": 8491
+      "sha256": "ad337abc72d5c808ea5cfd8390bf98f8653f26611e64e042bb0091408dd3d784",
+      "bytes": 8535
     },
     {
       "path": "commands/axiom-audit.md",
@@ -1974,7 +1974,7 @@
   ],
   "totals": {
     "files": 394,
-    "bytes": 8213411
+    "bytes": 8213455
   },
   "excludedMirrors": 32,
   "classes": {

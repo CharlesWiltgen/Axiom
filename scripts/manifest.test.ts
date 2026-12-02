@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { generateAskMd, manifestCommandsFromDisk, manifestUpdates, readAgentsFromDisk, renderPluginReadmeTables } from "./manifest.ts";
+import { agentSummary, generateAskMd, manifestCommandsFromDisk, manifestUpdates, readAgentsFromDisk, renderPluginReadmeTables } from "./manifest.ts";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const pluginDir = path.join(root, ".claude-plugin/plugins/axiom");
@@ -144,4 +144,84 @@ test("manifestCommandsFromDisk keeps the committed order, appends new commands, 
 test("the committed commands[] matches the command files on disk", () => {
   const manifest = committedManifest();
   assert.deepEqual(manifest.commands, manifestCommandsFromDisk(path.join(root, ".claude-plugin/plugins/axiom"), manifest.commands));
+});
+
+// Axiom-9uyr: the summary was cut at the first comma or em dash, which split
+// parentheses ("a crash log (.ips"), noun lists ("scan Swift code for camera")
+// and kept prefixes the generator meant to strip ("Use when …").
+test("agentSummary keeps each agent's key phrase whole", () => {
+  const cases: [description: string, expected: string][] = [
+    [
+      "Use this agent to scan Swift code for camera, video, and audio capture issues including deprecated APIs, missing interruption handlers, and permission anti-patterns.",
+      "scan Swift code for camera, video, and audio capture issues",
+    ],
+    [
+      "Use this agent when the user has a crash log (.ips, MetricKit JSON, or pasted text) that needs analysis.",
+      "the user has a crash log (.ips, MetricKit JSON, or pasted text) that needs analysis",
+    ],
+    [
+      "Use when the user wants to triage a CORPUS of production crashes from an aggregator (Sentry, App Store Connect) — grouped, counted issues — rather than a single crash file.",
+      "the user wants to triage a CORPUS of production crashes from an aggregator (Sentry, App Store Connect)",
+    ],
+    [
+      "Use this agent for closed-loop test debugging - automatically analyzes test failures, suggests fixes.",
+      "closed-loop test debugging",
+    ],
+    [
+      "Use this agent for iOS Simulator testing — driving the UI (tap, type, scroll), screenshots.",
+      "iOS Simulator testing",
+    ],
+    [
+      "Use this agent when the user mentions accessibility checking, App Store submission, code review, or WCAG compliance.",
+      "accessibility checking",
+    ],
+    [
+      "Use this agent when the user wants to add in-app purchases, implement StoreKit 2, or set up subscriptions.",
+      "the user wants to add in-app purchases",
+    ],
+    [
+      'Use this agent when the user mentions "logic in view, not model" problems, or testability issues.',
+      '"logic in view, not model" problems',
+    ],
+    ["Scans Swift code for camera, video, and audio issues.", "Scans Swift code for camera, video, and audio issues"],
+    ["Use this agent to audit code such as views, models.", "audit code"],
+    [
+      "Use this agent when the user mentions a log (.ips, or (nested, parens)) issue, or more.",
+      "a log (.ips, or (nested, parens)) issue",
+    ],
+    ["Use this agent when the user mentions “curly, quoted” problems, or more.", "“curly, quoted” problems"],
+    ["Use this agent for iOS testing – driving the UI, screenshots.", "iOS testing"],
+  ];
+  assert.deepEqual(
+    cases.map(([description]) => agentSummary(description)),
+    cases.map(([, expected]) => expected),
+  );
+});
+
+test("every agent summary in ask.md is a complete phrase", () => {
+  const md = generateAskMd(committedManifest(), agentsDir);
+  const section = md.slice(md.indexOf("## Agents Reference"), md.indexOf("## Routing Instructions"));
+  const entries = [...section.matchAll(/^- \*\*([\w-]+)\*\* — (.*)$/gm)].map(([, name, summary]) => ({ name, summary }));
+  assert.equal(entries.length, readAgentsFromDisk(agentsDir).length, "one entry per agent");
+
+  const dangling = /\b(for|to|of|in|on|with|from|at|by|into|about|when|and|or|the|a|an)$/i;
+  const count = (text: string, ch: string) => text.split(ch).length - 1;
+  const defects = entries
+    .filter(({ summary }) =>
+      !summary ||
+      count(summary, "(") !== count(summary, ")") ||
+      count(summary, "“") !== count(summary, "”") ||
+      count(summary, '"') % 2 !== 0 ||
+      /^Use\b/.test(summary) ||
+      dangling.test(summary) ||
+      summary.endsWith("."))
+    .map(({ name, summary }) => `${name}: ${summary}`);
+  assert.deepEqual(defects, []);
+});
+
+test("the committed ask.md is what the generator produces", () => {
+  // A hand edit to ask.md, or an agent description changed without
+  // `npm run build:manifest`, ships text no generator run would produce.
+  const committed = fs.readFileSync(path.join(pluginDir, "commands/ask.md"), "utf8");
+  assert.equal(committed, generateAskMd(committedManifest(), agentsDir));
 });

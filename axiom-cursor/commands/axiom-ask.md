@@ -66,11 +66,11 @@ When user asks to "audit", "review", "scan", or "check" code, delegate to the ap
 - **accessibility-auditor** — accessibility checking
 - **build-fixer** — Xcode build failures
 - **build-optimizer** — slow builds
-- **camera-auditor** — Use this agent to scan Swift code for camera
+- **camera-auditor** — scan Swift code for camera, video, and audio capture issues
 - **codable-auditor** — Codable review
 - **concurrency-auditor** — concurrency checking
 - **core-data-auditor** — Core Data review
-- **crash-analyzer** — the user has a crash log (.ips
+- **crash-analyzer** — the user has a crash log (.ips, MetricKit JSON, legacy .crash text, .xccrashpoint bundle, or pasted text) that needs analysis
 - **database-schema-auditor** — database schema review
 - **energy-auditor** — battery drain
 - **foundation-models-auditor** — Foundation Models review
@@ -87,7 +87,7 @@ When user asks to "audit", "review", "scan", or "check" code, delegate to the ap
 - **resize-auditor** — window resizing support
 - **screenshot-validator** — App Store screenshot validation
 - **security-privacy-scanner** — security review
-- **simulator-tester** — Use this agent for iOS Simulator testing
+- **simulator-tester** — iOS Simulator testing
 - **siri-ai-auditor** — Siri AI readiness
 - **spm-conflict-resolver** — SPM resolution failures
 - **spritekit-auditor** — the user wants to audit SpriteKit game code for common issues
@@ -99,13 +99,13 @@ When user asks to "audit", "review", "scan", or "check" code, delegate to the ap
 - **swiftui-layout-auditor** — SwiftUI layout review
 - **swiftui-nav-auditor** — SwiftUI navigation issues
 - **swiftui-performance-analyzer** — SwiftUI performance
-- **test-debugger** — Use this agent for closed-loop test debugging - automatically analyzes test failures
+- **test-debugger** — closed-loop test debugging
 - **test-failure-analyzer** — flaky tests
 - **test-runner** — the user wants to run XCUITests
 - **testing-auditor** — the user wants to audit test quality
 - **textkit-auditor** — TextKit review
 - **touch-auditor** — touch support on the Mac
-- **triage-analyzer** — Use when the user wants to triage a CORPUS of production crashes/hangs from an aggregator (Sentry
+- **triage-analyzer** — the user wants to triage a CORPUS of production crashes/hangs from an aggregator (Sentry, App Store Connect)
 - **ux-flow-auditor** — UX flow issues
 
 

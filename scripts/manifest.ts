@@ -179,6 +179,38 @@ function generateSkillsSection(categories: Record<string, ListingSkill[]>): stri
   return markdown;
 }
 
+/**
+ * The key phrase /axiom:ask shows for an agent. "Use this agent when …"
+ * descriptions are trigger lists, so the first list item stands for the agent;
+ * "to …" and "for …" descriptions are verb or noun phrases whose commas belong
+ * to the phrase, so they end only at a clause marker. Separators inside
+ * parentheses or quotes never cut.
+ */
+export function agentSummary(description: string): string {
+  const prefix = description.match(/^Use (?:this agent )?(when|to|for) (?:the user mentions )?/i);
+  const isTriggerList = prefix?.[1].toLowerCase() === "when";
+  const text = prefix ? description.slice(prefix[0].length) : description;
+
+  const clauseMarker = isTriggerList ? /,| —| – | - | including | such as /y : / —| – | - | including | such as /y;
+  let depth = 0;
+  let quoted = false;
+  let end = text.length;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === '"') quoted = !quoted;
+    else if (ch === "(" || ch === "“") depth++;
+    else if (ch === ")" || ch === "”") depth = Math.max(0, depth - 1);
+    else if (depth === 0 && !quoted) {
+      clauseMarker.lastIndex = i;
+      if (clauseMarker.test(text)) {
+        end = i;
+        break;
+      }
+    }
+  }
+  return text.slice(0, end).trim().replace(/\.$/, "");
+}
+
 /** Generate agents section markdown. */
 function generateAgentsSection(agents: ListingSkill[]): string {
   let markdown = "## Agents Reference\n\n";
@@ -189,17 +221,7 @@ function generateAgentsSection(agents: ListingSkill[]): string {
   const sortedAgents = [...agents].sort((a, b) => a.name.localeCompare(b.name));
 
   for (const agent of sortedAgents) {
-    // Extract key phrase from description (first clause before dash or comma)
-    let desc = agent.description;
-    const match = desc.match(/^[^—,]+/);
-    if (match) {
-      desc = match[0].trim();
-      // Remove "Use this agent when" prefix if present
-      desc = desc.replace(/^Use this agent when (the user mentions )?/i, "");
-      desc = desc.replace(/^Automatically (runs|scans)/i, "Scans for");
-    }
-
-    markdown += `- **${agent.name}** — ${desc}\n`;
+    markdown += `- **${agent.name}** — ${agentSummary(agent.description)}\n`;
   }
 
   markdown += "\n";
