@@ -5,7 +5,7 @@ description: iOS 26 and iOS 27 SwiftUI features — Liquid Glass, @Animatable, W
 
 # SwiftUI 26 Reference
 
-Complete API reference for the SwiftUI features introduced in iOS 26, plus the 27-cycle additions that build on them. Covers Liquid Glass, performance, the `@Animatable` macro, WebView, rich text editing, 3D charts, and spatial layout.
+API reference for the SwiftUI features introduced in iOS 26, and for the additions that build on them in the 27 releases (iOS 27, macOS 27, and the other OS 27 platforms, marked "27 cycle" below). It covers Liquid Glass, performance, the `@Animatable` macro, `WebView`, rich text editing, 3D charts, and spatial layout.
 
 ## When to Use This Reference
 
@@ -16,6 +16,7 @@ Use this reference when you need:
 - Performance improvements in iOS 26
 - The `@Animatable` macro for custom animation
 - `WebView` and `WebPage` integration
+- `WebPage` navigation rules, links that open in a new tab, and local HTML files
 - `TextEditor` with `AttributedString`
 - `Chart3D` for 3D data visualization
 - Spatial layout and scene bridging
@@ -37,6 +38,8 @@ Questions you can ask your assistant that will draw from this reference:
 - "How do I embed web content with `WebView` in SwiftUI?"
 - "How do I intercept form submissions in a SwiftUI `WebView`?"
 - "Why does my `WebView` scroll wrong inside a `NavigationStack`?"
+- "Why do links that open in a new tab do nothing in my SwiftUI `WebView`?"
+- "How do I show a downloaded HTML folder with its CSS and images in a `WebPage`?"
 - "How do I use `TextEditor` with `AttributedString`?"
 - "How do I make links, phone numbers, and addresses tappable in SwiftUI text?"
 - "How do I create 3D charts in SwiftUI?"
@@ -67,7 +70,7 @@ Questions you can ask your assistant that will draw from this reference:
 - `Edge.Corner.Style` (`.fixed`, `.concentric`, `.concentric(minimum:)`)
 - Per-corner and per-edge initializer variants
 - `RoundedRectangularShape` protocol
-- `GeometryProxy.containerCornerInsets`; `concentricCornerRadii` (iOS 27)
+- `GeometryProxy.containerCornerInsets`; `concentricCornerRadii` (27 cycle)
 - Matching the device's screen corners without a hard-coded radius; custom bottom sheets (fixed top corners, concentric bottom corners)
 
 ### Sliders, Text and View Modifiers
@@ -85,7 +88,7 @@ Questions you can ask your assistant that will draw from this reference:
 - Platform availability, including where each API is unavailable
 
 ### Data Detection (27 Cycle)
-- `.dataDetection(_:options:)` – makes links, phone numbers, addresses, dates, and money in a view's text tappable (iOS, watchOS, and visionOS 27, and macOS 27.3 when built with the Xcode 27.3 SDK; not Mac Catalyst or tvOS)
+- `.dataDetection(_:options:)` – makes links, email addresses, phone numbers, postal addresses, dates and events, money amounts, measurements, flight and shipment-tracking numbers, and payment IDs in a view's text tappable (iOS, watchOS, and visionOS 27, and macOS 27.3 when built with the Xcode 27.3 SDK; not Mac Catalyst or tvOS)
 - `DataDetector.MatchType` options from the DataDetection framework, and `String.dataDetectorMatches(_:options:)` for detection without UI
 
 ### Performance Improvements
@@ -94,21 +97,26 @@ Questions you can ask your assistant that will draw from this reference:
 - Nested `ScrollView`s with lazy stacks
 - The new SwiftUI instrument (long view body updates, platform view updates)
 
-### @Animatable Macro
+### `@Animatable` Macro
 - Automatic `animatableData` synthesis
 - `@AnimatableIgnored` for excluded properties
 - Which property types the macro can synthesize, and the error when one can't be
 
-### WebView Integration
+### `WebView` Integration
 - `WebView` for URL content
-- `WebPage` observable model – title, URL, loading progress, back-forward list
-- Navigation and load status handling
-- JavaScript execution, custom user agents, and custom URL schemes
-- Scroll control – `webViewScrollPosition(_:)`, `webViewOnScrollGeometryChange(for:of:action:)`, `webViewScrollInputBehavior(_:for:)` (available on iOS but not callable there — no `ScrollInputKind` value exists)
-- Appearance and gestures – `webViewContentBackground(_:)`, `webViewBackForwardNavigationGestures(_:)`, `webViewMagnificationGestures(_:)`, `webViewLinkPreviews(_:)`, `webViewElementFullscreenBehavior(_:)`, `webViewTextSelection(_:)`, and the macOS-only `webViewContextMenu(_:)`
-- WebView inside NavigationStack – safe-area and toolbar interaction, and why `.ignoresSafeArea()` is wrong there
-- Form-submission hook (iOS, macOS, and visionOS 27) – `WebPage.FormInfo`, `willSubmit(formInfo:)`, `NavigationPreferences.alternateRequest` / `overrideReferrer` / `isGlobalPrivacyControlEnabled` / `allowsJSHandleCreationInPageWorld`
-- No `WebView` or `WebPage` on tvOS
+- `WebPage` observable model – title, URL, loading state, back-forward list
+- Configuration at creation – `WebPage.Configuration`, a separate website data store per user, and injected scripts kept apart from the page's own JavaScript (`WKContentWorld`)
+- Navigation rules – `WebPage.NavigationDeciding`, `decidePolicy(for:preferences:)`, and `NavigationAction.target` for links that open in a new tab
+- A misnamed navigation-rule method that compiles but never runs
+- `WebPage` versus `WKWebView` – `WKWebView` names and plausible inventions that don't exist on `WebPage`, and the real APIs to use instead
+- Local HTML – serving a downloaded folder (HTML plus its `css/` and `images/`) through a `URLSchemeHandler` (`reply(for:)`), since `WebPage` has no `loadFileURL`
+- JavaScript execution – `callJavaScript(_:arguments:in:contentWorld:)`
+- Sign-out cleanup for per-user website data stores
+- Scroll control – `webViewScrollPosition(_:)`, `webViewOnScrollGeometryChange(for:of:action:)`, `webViewScrollInputBehavior(_:for:)` (declared on iOS and macOS but callable only on visionOS, because iOS and macOS have no `ScrollInputKind` value to pass)
+- Appearance and gestures – `webViewContentBackground(_:)`, `webViewBackForwardNavigationGestures(_:)`, `webViewMagnificationGestures(_:)`, `webViewLinkPreviews(_:)`, `webViewElementFullscreenBehavior(_:)`, `webViewTextSelection(_:)`, and the macOS-only `webViewContextMenu(menu:)`
+- `WebView` inside `NavigationStack` – safe-area and toolbar interaction, and why `.ignoresSafeArea()` is wrong there
+- Form-submission hook (27 cycle; iOS, macOS, and visionOS) – `WebPage.FormInfo`, `willSubmit(formInfo:)`, `NavigationPreferences.alternateRequest` / `overrideReferrer` / `isGlobalPrivacyControlEnabled` / `allowsJSHandleCreationInPageWorld`
+- No `WebView` or `WebPage` on watchOS or tvOS
 
 ### Rich Text Editing
 - `TextEditor` bound to `AttributedString`, with built-in formatting controls
@@ -116,7 +124,7 @@ Questions you can ask your assistant that will draw from this reference:
 - Paragraph styles, attribute transformations, and constraining which attributes users can apply
 
 ### Drag and Drop (27 Cycle)
-- `draggable(containerItemID:)`, `dragContainer(for:)`, `dragContainerSelection(_:)` (iOS and visionOS 27, macOS 26)
+- `draggable(containerItemID:containerNamespace:)`, `dragContainer(for:in:)`, `dragContainerSelection(_:containerNamespace:)` (iOS and visionOS 27, macOS 26)
 - `DragConfiguration` (`allowDelete` is macOS-only), `onDragSessionUpdated`, and the macOS-only `dragPreviewsFormation(_:)`
 
 ### 3D Charts
@@ -160,7 +168,7 @@ NavigationStack {
 }
 ```
 
-### @Animatable Macro
+### `@Animatable` Macro
 
 ```swift
 @Animatable
@@ -175,7 +183,7 @@ struct ProgressRing: View {
 }
 ```
 
-### WebView
+### `WebView`
 
 ```swift
 struct ArticleReader: View {
@@ -190,14 +198,14 @@ struct ArticleReader: View {
                     ProgressView(value: page.estimatedProgress)
                 }
             }
-            .task { page.load(URLRequest(url: url)) }
+            .task { if page.url == nil { page.load(url) } }
     }
 }
 ```
 
 ## Documentation Scope
 
-This page documents the `26-ref` skill (in the `axiom-swiftui` suite), the API coverage your assistant uses when you need specific iOS 26 SwiftUI APIs or feature details. For Liquid Glass design principles and adoption patterns, see [liquid-glass](/skills/ui-design/liquid-glass).
+This page documents the `26-ref` skill (in the `axiom-swiftui` suite), the API coverage your assistant uses when you need specific iOS 26 SwiftUI APIs, their 27-cycle additions, or feature details. For Liquid Glass design principles and adoption patterns, see [liquid-glass](/skills/ui-design/liquid-glass).
 
 ## Related
 

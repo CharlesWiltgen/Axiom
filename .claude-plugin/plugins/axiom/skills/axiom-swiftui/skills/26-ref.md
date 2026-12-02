@@ -819,44 +819,24 @@ popover.components[PresentationComponent.self] = PresentationComponent(
 
 ## WebView & WebPage
 
-### Overview
+WebKit adds SwiftUI-native `WebView` and `WebPage`. **Platforms**: not watchOS/tvOS. tvOS has no `WKWebView` at all; for script evaluation there use JavaScriptCore (see `axiom-swift (skills/tvos.md)`).
 
-WebKit now provides full SwiftUI APIs for embedding web content, eliminating the need to drop down to UIKit.
-
-### WebView
-
-#### Display web content
-
-```swift
-import WebKit
-
-struct ArticleView: View {
-    let articleURL: URL
-
-    var body: some View {
-        WebView(url: articleURL)
-    }
-}
-```
-
-### WebPage (Observable Model)
-
-#### Rich interaction with web content
+`WebView(url:)` (takes `URL?`) displays a page; `WebView(page)` with a `WebPage` (`@Observable`; `title` is a non-optional `String`, `url` is `URL?`) gives you state and control:
 
 ```swift
 import WebKit
 
 struct InAppBrowser: View {
+    let articleURL: URL
     @State private var page = WebPage()
 
     var body: some View {
         VStack {
-            Text(page.title.isEmpty ? "Loading…" : page.title)
+            Text(page.isLoading ? "Loading…" : page.title)
 
             WebView(page)
-                .ignoresSafeArea()  // full-bleed ONLY — see the NavigationStack note below
                 .onAppear {
-                    page.load(URLRequest(url: articleURL))
+                    if page.url == nil { page.load(articleURL) }
                 }
 
             HStack {
@@ -874,58 +854,153 @@ struct InAppBrowser: View {
 }
 ```
 
-#### WebPage features
-- History navigation via `backForwardList` (`backList` / `forwardList` / `currentItem`) + `load(_ item:)` — there are no `goBack()`/`goForward()`/`canGoBack`/`canGoForward` members
-- Access page properties (`title` is a non-optional `String`, `url` is `URL?`, `estimatedProgress`)
-- Observable — SwiftUI views update automatically
-
 ### WebView view modifiers
 
-Ten modifiers ship in this family. Nine of them are available on iOS, macOS, and visionOS (not watchOS or tvOS); the tenth, `webViewContextMenu(_:)`, is macOS-only.
+Ten modifiers ship in this family. Nine of them are available on iOS, macOS, and visionOS (not watchOS or tvOS); the tenth, `webViewContextMenu(menu:)`, is macOS-only.
 
 | Modifier | Argument |
 |---|---|
 | `webViewScrollPosition(_:)` | `Binding<ScrollPosition>` — read/restore scroll offset |
 | `webViewOnScrollGeometryChange(for:of:action:)` | observes the internal scroll view's `ScrollGeometry` |
-| `webViewScrollInputBehavior(_:for:)` | `ScrollInputBehavior` + `ScrollInputKind` — **not usable on iOS**, see below |
+| `webViewScrollInputBehavior(_:for:)` | `ScrollInputBehavior` + `ScrollInputKind` — **visionOS-only in practice**, see below |
 | `webViewContentBackground(_:)` | `Visibility` — whether the web content paints its own background |
 | `webViewBackForwardNavigationGestures(_:)` | `.automatic` / `.enabled` / `.disabled` |
 | `webViewMagnificationGestures(_:)` | `.automatic` / `.enabled` / `.disabled` |
 | `webViewLinkPreviews(_:)` | `.automatic` / `.enabled` / `.disabled` |
 | `webViewElementFullscreenBehavior(_:)` | `.automatic` / `.enabled` / `.disabled` |
 | `webViewTextSelection(_:)` | any `TextSelectability` |
-| `webViewContextMenu(_:)` | `ViewBuilder` closure over the activated element info — macOS only |
+| `webViewContextMenu(menu:)` | `ViewBuilder` closure over the activated element info — macOS only |
 
 **These modifiers carry no doc comments in the SDK.** Signatures and availability are verifiable; Apple's stated semantics are not. Treat behavioral claims below as ranked suspects to test, not as guarantees.
 
-#### `webViewScrollInputBehavior` is uncallable on iOS
+#### `webViewScrollInputBehavior` is visionOS-only in practice
 
-The modifier is available on iOS 26, but every member of its `ScrollInputKind` argument — `handGestureShortcut`, `look`, `look(axes:)` — is `@available(iOS, unavailable)` (watchOS and visionOS respectively). There is no iOS-constructible value to pass. It is not the fix for an iOS scrolling problem; don't spend time on it.
+It compiles on iOS and macOS, but every `ScrollInputKind` value is unavailable there (`handGestureShortcut` is watchOS-only; `look` and `look(axes:)` are visionOS-only), so nothing can be passed. It is not the fix for an iOS or macOS scrolling problem.
 
 #### WebView inside NavigationStack
 
 A `WebView` owns an internal scroll view, and a navigation container computes safe-area insets so content scrolls under the bar. Those two facts collide, and the collisions look like "scrolling is broken."
 
-- **`.ignoresSafeArea()` is the first thing to remove.** It is correct for a full-bleed presentation and wrong inside a `NavigationStack` with a toolbar — it discards the insets the stack just computed, and the internal scroll view's content inset is what suffers. The `InAppBrowser` example above is the full-bleed shape.
+- **`.ignoresSafeArea()` is the first thing to remove.** It is correct for a full-bleed presentation and wrong inside a `NavigationStack` with a toolbar — it discards the insets the stack just computed, and the internal scroll view's content inset is what suffers.
 - **Bar looks wrong rather than scrolling?** Try `webViewContentBackground(.hidden)`. If the web content paints an opaque background there is nothing for the bar material or scroll-edge effect to sample.
 - **Diagnose with `webViewOnScrollGeometryChange`** rather than guessing. It reports the real `ScrollGeometry`, which turns "feels wrong" into whether `contentInsets` is off by exactly the bar height.
 
-**Toolbar requires a navigation container.** `.toolbar` and `.navigationTitle` render into a `NavigationStack` / `NavigationSplitView` (or a sheet with its own stack). Outside one they silently do nothing — so toolbar chrome around a `WebView` means accepting the stack's inset management, not avoiding it.
+**On iOS, toolbar requires a navigation container.** `.toolbar` and `.navigationTitle` render into a `NavigationStack` / `NavigationSplitView` (or a sheet with its own stack). Outside one they silently do nothing — so toolbar chrome around a `WebView` means accepting the stack's inset management, not avoiding it.
 
 #### Form-submission hook + navigation tweaks OS27
 
-`WebPage.NavigationDeciding` gains `willSubmit(formInfo:) async` (default no-op), observing form submissions: `WebPage.FormInfo` (`@MainActor`, so implicitly `Sendable`) carries `targetFrame` / `sourceFrame` (`FrameInfo`), `submissionURL`, `httpMethod`, and `formValues: [String: String]`. `WebPage.NavigationPreferences` adds `alternateRequest: URLRequest?`, `overrideReferrer: String?`, `isGlobalPrivacyControlEnabled: Bool`, and `allowsJSHandleCreationInPageWorld: Bool`. Confirmed on iOS 27, macOS 27, and visionOS 27 (re-verified on the 27.0 SDK); **not watchOS/tvOS**, which are marked `unavailable` explicitly.
+`WebPage.NavigationDeciding` gains `willSubmit(formInfo:) async` (default no-op), observing form submissions: `WebPage.FormInfo` carries `targetFrame` / `sourceFrame` (`FrameInfo`), `submissionURL`, `httpMethod`, and `formValues: [String: String]`. `WebPage.NavigationPreferences` adds `alternateRequest: URLRequest?`, `overrideReferrer: String?`, `isGlobalPrivacyControlEnabled: Bool`, and `allowsJSHandleCreationInPageWorld: Bool`. iOS, macOS, and visionOS 27.
 
-As of beta 5 — still true in the 27.0 SDK — the iOS SDK stamps **real versions for all three platforms** — `@available(macOS 27.0, iOS 27.0, visionOS 27.0, *)`. Through beta 4 it wrote `macOS 9999, visionOS 9999` (the cross-SDK "not yet stamped" sentinel), so an availability check written against an early-beta SDK may be narrower than what actually ships.
+### WebPage is not WKWebView
 
-**tvOS**: WebView and WebPage are **not available on tvOS**. tvOS has no WKWebView at all. For web content parsing on tvOS, use JavaScriptCore. See `axiom-swift (skills/tvos.md)` for alternatives.
+Models routinely write `WKWebView` API, or plausible inventions, against `WebPage`. None of these exist:
 
-### Advanced WebKit Features
+| Written | Real API |
+|---|---|
+| `page.goBack()`, `goForward()`, `canGoBack`, `canGoForward` | `page.load(item)` with `backForwardList.backList.last` / `forwardList.first`; disable on `backList.isEmpty` / `forwardList.isEmpty` |
+| `page.loadFileURL(_:allowingReadAccessTo:)` | none; serve local files through a `URLSchemeHandler` (below) |
+| `page.navigationDecider = …`, `.webViewNavigationDecider(…)` | pass it to `WebPage(configuration:navigationDecider:)` |
+| `WebPage(configuration: WKWebViewConfiguration)` | `WebPage.Configuration`, a value type copied at init, so assigning its fields later does nothing; its `userContentController` is a shared object, so scripts and handlers added to it later do apply. `WebPage` has no `configuration` property |
+| `decidePolicyFor(navigationAction:preferences:)` | `decidePolicy(for:preferences:)`; the wrong name compiles silently (below) |
+| `WebPage.NavigationDecision` | returns `WKNavigationActionPolicy` / `WKNavigationResponsePolicy` |
+| `NavigationAction.targetFrame` | `NavigationAction.target` (`FrameInfo?`) |
+| `response.isForMainFrame`, `response.canShowMIMEType` | only `response.response` and `response.canShowMimeType` |
+| `URLSchemeHandler.transactions(for:)` | `reply(for:)` |
+| `page.userContentController` | `config.userContentController.add(_:contentWorld:name:)`, in your script's `.world(name:)`, not `.page`: a handler is callable from every frame in its world (`addScriptMessageHandler(_:contentWorld:name:)` is the `WKScriptMessageHandlerWithReply` form); the controller retains the handler strongly, so the handler holds the page or its owner only `weak` |
+| `page.evaluateJavaScript(_:)` | `callJavaScript(_:arguments:in:contentWorld:)`; the string is a function body, so `return` the value (`"document.title"` returns `nil`); pass values as `arguments`, never interpolated |
 
-- Custom user agents
-- JavaScript execution
-- Custom URL schemes
-- And more
+**A misnamed decider method fails silently.** Every `NavigationDeciding` requirement has a default, so a near-miss name (`decidePolicyFor(navigationAction:preferences:)`, a dropped `inout`) compiles with no warning and is never called; the default allows the navigation, so an allowlist or new-window handler in it does nothing. Log from the decider once and confirm it fires. `WKNavigationDelegate` near-misses usually warn "nearly matches optional requirement"; treat that warning as a defect. Prefer `func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy` over the `decisionHandler:` form (no handler to forget or call twice), and implement it or the `preferences:` variant, not both: with the `preferences:` variant present, the other is never called.
+
+**New-window links.** `WebPage` has no new-window API. A `target="_blank"` link reaches the decider with `action.target == nil`, and returning `.allow` does nothing; the page stays where it was. Load the request in place or open it externally, and return `.cancel`. Make the decider a class with a `weak` page: the page keeps its own copy of a struct decider, so setting `page` after init never reaches it, and the page retains its decider, so a strong back-reference leaks both.
+
+```swift
+import SwiftUI
+import UniformTypeIdentifiers
+import WebKit
+
+@MainActor final class PortalDecider: WebPage.NavigationDeciding {
+    weak var page: WebPage?
+    let allowedHosts: Set<String>
+    let openExternally: (URL) -> Void
+
+    init(allowedHosts: Set<String>, openExternally: @escaping (URL) -> Void) {
+        self.allowedHosts = allowedHosts
+        self.openExternally = openExternally
+    }
+
+    func decidePolicy(for action: WebPage.NavigationAction,
+                      preferences: inout WebPage.NavigationPreferences) async -> WKNavigationActionPolicy {
+        guard let url = action.request.url else { return .cancel }
+        guard url.scheme == "https", let host = url.host(), allowedHosts.contains(host) else {
+            if action.target?.isMainFrame ?? true, action.navigationType == .linkActivated,
+               url.scheme == "https" { openExternally(url) }
+            return .cancel
+        }
+        if action.target == nil {
+            page?.load(action.request)
+            return .cancel
+        }
+        return .allow
+    }
+}
+
+@MainActor func makePortalPage(store: WKWebsiteDataStore, helperJS: String,
+                               openExternally: @escaping (URL) -> Void) -> WebPage {
+    var config = WebPage.Configuration()
+    config.websiteDataStore = store
+    config.userContentController.addUserScript(WKUserScript(
+        source: helperJS, injectionTime: .atDocumentStart, forMainFrameOnly: true,
+        in: .world(name: "helper")))
+    let decider = PortalDecider(allowedHosts: ["portal.example.com"], openExternally: openExternally)
+    let page = WebPage(configuration: config, navigationDecider: decider)
+    decider.page = page
+    return page
+}
+
+nonisolated struct LocalFolderHandler: URLSchemeHandler {
+    let root: URL
+
+    func reply(for request: URLRequest) -> AsyncThrowingStream<URLSchemeTaskResult, any Error> {
+        let root = root.standardizedFileURL.resolvingSymlinksInPath()
+        return AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    guard let url = request.url else { throw URLError(.badURL) }
+                    let file = root.appending(path: url.path(percentEncoded: false))
+                        .standardizedFileURL.resolvingSymlinksInPath()
+                    guard file.pathComponents.starts(with: root.pathComponents) else {
+                        throw URLError(.noPermissionsToReadFile)
+                    }
+                    let data = try Data(contentsOf: file)
+                    let mime = UTType(filenameExtension: file.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
+                    continuation.yield(.response(URLResponse(url: url, mimeType: mime,
+                                                             expectedContentLength: data.count, textEncodingName: "utf-8")))
+                    continuation.yield(.data(data))
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+}
+
+@MainActor func makeManualPage(folder: URL) -> WebPage {
+    var config = WebPage.Configuration()
+    config.urlSchemeHandlers[URLScheme("manual")!] = LocalFolderHandler(root: folder)
+    config.websiteDataStore = .nonPersistent()
+    let page = WebPage(configuration: config)
+    page.load(URL(string: "manual://local/index.html")!)
+    return page
+}
+```
+
+- **The decider also sees subframes.** An off-list iframe (payment, CAPTCHA, SSO) is cancelled, and so is a hostless `about:blank`/`about:srcdoc` frame: add the host, or return `.allow` first when `action.target?.isMainFrame == false`. Non-`https` links (`mailto:`, `tel:`) are cancelled too; widen the scheme check if the site uses them.
+- **Gating on `.linkActivated` keeps redirects and `location` assignments from opening Safari, but not a script-synthesized `click()`**, which also arrives as `.linkActivated`. `NavigationAction` has no user-gesture flag.
+- **Sign-out** with a per-user `WKWebsiteDataStore(forIdentifier: userID)`: release every `WebPage` and `WebView` using the store (WebKit requires it before removal), then `await store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)` so the data is gone even if removal fails, and `try await WKWebsiteDataStore.remove(forIdentifier: userID)`.
+- **Relative paths** (`css/`, `images/`) in the manual resolve against `manual://local/` and come back through the handler. `URLScheme(_:)` is failable and rejects schemes WebKit already handles.
+- **JavaScript into the helper's world**: `page.callJavaScript(body, arguments: [...], contentWorld: .world(name: "helper"))`.
 
 ---
 
