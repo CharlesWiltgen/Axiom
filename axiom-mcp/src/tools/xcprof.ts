@@ -112,15 +112,15 @@ export class XcprofTools implements BinaryToolProvider {
       },
       {
         name: 'axiom_xcprof_compare',
-        description: 'Diff two .trace bundles (baseline vs current) and return per-function CPU-share deltas as JSON. Use for before/after regression detection in CI. macOS + Xcode only.',
+        description: 'Diff two .trace bundles (baseline vs current) and return per-function CPU-share deltas, plus hang and network deltas when both traces recorded them, as JSON. Use for before/after regression detection in CI. macOS + Xcode only.',
         inputSchema: {
           type: 'object',
           properties: {
             baseline: { type: 'string', description: 'Path to the baseline .trace bundle.' },
             current: { type: 'string', description: 'Path to the current .trace bundle.' },
-            failOnRegression: { type: 'boolean', description: 'Exit non-zero (gate CI) if a CPU regression meets the threshold, or if both traces recorded hangs and the current one has more hangs or more severe hangs.' },
+            failOnRegression: { type: 'boolean', description: 'Exit non-zero (gate CI) if a CPU regression meets the threshold, or if both traces recorded hangs and the current one has more hangs or more severe hangs. Also if CPU or hangs is in only one trace, nothing is in common, or every app frame among a trace\'s top frames is a raw address (exit 4; `not_comparable` names them).' },
             thresholdPct: { type: 'number', description: 'CPU-share increase (percentage points) counted as a regression. Default 5.' },
-            dsym: { type: 'string', description: 'Path to a .dSYM or Mach-O for symbolicating both traces (default: auto-discover).' },
+            dsym: { type: 'string', description: 'Path to a .dSYM or Mach-O; it symbolicates only the trace whose build UUID it matches (default: auto-discover each by UUID).' },
           },
           required: ['baseline', 'current'],
         },

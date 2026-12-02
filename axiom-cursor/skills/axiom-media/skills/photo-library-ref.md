@@ -266,7 +266,7 @@ iOS/macOS/visionOS 27 only — unavailable on tvOS/watchOS.
 
 | API | Type | Default |
 |---|---|---|
-| `PHPickerMetadataOptions` | OptionSet: `.removeLocation`, `.removeCaptions`, `.removeKeywords`, and from 27.3 `.removeAppleReferenceImage` (`.none` is unavailable in Swift — use `[]`) | `[]` |
+| `PHPickerMetadataOptions` | OptionSet: `.removeLocation`, `.removeCaptions`, `.removeKeywords` (annotated 27.0, but needs the Xcode 27.3 beta 2 SDK), and from 27.3 `.removeAppleReferenceImage` (`.none` is unavailable in Swift — use `[]`) | `[]` |
 | `PHPickerSearchText` | `init(_ string: String)` | `nil` |
 | `PHPickerConfiguration.Update.searchText` | live update via `updatePicker(using:)` | `nil` |
 
@@ -286,6 +286,7 @@ struct CoverPicker: View {
             .photosPickerPrompt("Pick 3 to 10 photos")
             .photosPickerButtonType(primary: .next, secondary: .back)
             .photosPickerOnPrimaryAction { showing = false }
+            .photosPickerOnSecondaryAction { showing = false }
             .photosPickerAutomaticDismissDisabled()
     }
 }
@@ -333,7 +334,9 @@ let info = PHReferenceImageInfo(asset: asset)      // or PHReferenceImageInfo(fi
 if await Task.detached(operation: { info.imageContainsReferenceImageData }).value { selection = asset }
 
 // Non-nil binding presents the viewer; the closure delivers the processing result
-.photosReferenceImageViewer(asset: $selection) { (result: Result<PHAsset, any Error>) in }
+.photosReferenceImageViewer(asset: $selection) { result in
+    if case .success(let newAsset) = result { current = newAsset }   // the original was deleted
+}
 ```
 
 | Modifier | Binding | Completion |
@@ -343,7 +346,9 @@ if await Task.detached(operation: { info.imageContainsReferenceImageData }).valu
 | `photosReferenceImageViewer(pickerResult:onProcessingCompletion:)` | `Binding<PHPickerResult?>` | `Result<PHAsset, any Error>` |
 | `photosReferenceImageViewer(fileURL:onProcessingCompletion:)` | `Binding<URL?>` | `Result<URL, any Error>` |
 
-Each modifier also has an `adjustedImage: CGImage?` overload that shows your edited rendition alongside the reference image. It's annotated iOS/macOS 27.2, but it first ships in the Xcode 27.3 beta 2 SDK.
+Each modifier also has an `adjustedImage: CGImage?` overload that displays your edited rendition in place of the original; the reference image is still read from the original. It's annotated iOS/macOS 27.2, but it first ships in the Xcode 27.3 beta 2 SDK. With `fileURL`, the processed file is based on the input file, not `adjustedImage` (Apple doesn't say for the other three), so keep your edit and reapply it. An unreadable `adjustedImage` falls back to the unadjusted image with no error, and don't modify its pixel data while it's displayed.
+
+**Processing a library asset deletes the original.** With `asset`, `pickerItem` and `pickerResult`, `.success` carries a new `PHAsset` and the original is deleted: on `.success` only, switch to it and drop the old asset and identifier. Always pass the closure; without it you never get the replacement. With `fileURL`, `.success` carries a new file to use from then on.
 
 `imageContainsReferenceImageData` reads image metadata on **first access** — Apple's own guidance is to wrap it in a `Task` rather than block the main thread. Hide any "show reference image" affordance when it returns `false`; it also always returns `false` for iPad apps on visionOS.
 

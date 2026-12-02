@@ -2,9 +2,14 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -147,15 +152,16 @@ func TestDiffReportsSeverityOrdering(t *testing.T) {
 func TestDiffReportsSkipsRawAddressFrames(t *testing.T) {
 	// Raw-address frames (0x…) don't match across builds (ASLR), so matching them
 	// is meaningless — they must be excluded from both lists and counted in a note.
-	base := report("base.trace", hf("MyApp", "0x1024044f0", 10, 10, 1000, 1000, false))
-	cur := report("cur.trace", hf("MyApp", "0x1099bc230", 40, 40, 4000, 4000, false))
+	same := hf("MyApp", "f()", 10, 10, 1000, 1000, false)
+	base := report("base.trace", same, hf("MyApp", "0x1024044f0", 10, 10, 1000, 1000, false))
+	cur := report("cur.trace", same, hf("MyApp", "0x1099bc230", 40, 40, 4000, 4000, false))
 	rep := diffReports(base, cur, thresh)
 
 	if len(rep.Regressions) != 0 || len(rep.Improvements) != 0 {
 		t.Errorf("raw-address frames must not produce deltas: reg=%d imp=%d", len(rep.Regressions), len(rep.Improvements))
 	}
 	if rep.Regressed {
-		t.Error("raw-address-only diff must not regress")
+		t.Error("raw-address frames must not regress")
 	}
 	joined := strings.Join(rep.Notes, " ")
 	if !strings.Contains(joined, "unsymbolicated") {
@@ -187,7 +193,7 @@ func TestDiffReportsTruncationDisclosed(t *testing.T) {
 	}
 	// The markdown verdict must report the full count, not the capped array length.
 	md := renderCompareMarkdown(rep)
-	if !strings.Contains(md, fmt.Sprintf("%d regression(s)", compareTopN+5)) {
+	if !strings.Contains(md, fmt.Sprintf("%d CPU regression(s)", compareTopN+5)) {
 		t.Errorf("verdict should report the full count %d; markdown:\n%s", compareTopN+5, md)
 	}
 	if !strings.Contains(md, "more (showing top") {
@@ -338,6 +344,55 @@ func TestCompareExitCodeRegressionGate(t *testing.T) {
 	}
 }
 
+func TestGateFailsWhenItCouldNotCompare(t *testing.T) {
+	h := func(count int) *HangsReport { return &HangsReport{Count: count, TopByDuration: []Hang{}} }
+	side := func(cpu int, hangs *HangsReport, frames ...HotFrame) AnalyzeReport {
+		if cpu > 0 && len(frames) == 0 {
+			frames = []HotFrame{hf("MyApp", "main()", 50, 0, 500, 0, false)}
+		}
+		r := report("app.trace", frames...)
+		r.CPUSamples, r.Hangs = cpu, hangs
+		return r
+	}
+	slow, raw := hf("MyApp", "f()", 40, 40, 400, 400, false), hf("MyApp", "0x1024044f0", 90, 90, 900, 900, false)
+	start := hf("dyld", "start", 100, 0, 1000, 0, true)
+	cases := []struct {
+		name        string
+		base, cur   AnalyzeReport
+		notCompared []string
+		gate        int
+	}{
+		{"both measured both", side(100, h(1)), side(100, h(1)), nil, 0},
+		{"both measured CPU only", side(100, nil), side(100, nil), nil, 0},
+		{"both measured hangs only", side(0, h(1)), side(0, h(1)), nil, 0},
+		{"hangs in the baseline only", side(100, h(1)), side(100, nil), []string{"hangs"}, 4},
+		{"hangs in the current only", side(100, nil), side(100, h(0)), []string{"hangs"}, 4},
+		{"CPU in the baseline only", side(100, h(1)), side(0, h(1)), []string{"cpu"}, 4},
+		{"CPU in the current only", side(0, h(1)), side(100, h(1)), []string{"cpu"}, 4},
+		{"nothing in common", side(100, nil), side(0, h(1)), []string{"cpu", "hangs"}, 4},
+		{"nothing measured", side(0, nil), side(0, nil), []string{"cpu", "hangs"}, 4},
+		{"both traces are all raw addresses", side(100, nil, raw), side(100, nil, raw), []string{"cpu", "hangs"}, 4},
+		{"only the current trace is all raw addresses", side(100, h(1), slow), side(100, h(1), raw), []string{"cpu"}, 4},
+		{"only the baseline is all raw addresses", side(100, h(1), raw), side(100, h(1), slow), []string{"cpu"}, 4},
+		{"a stripped app keeps named system frames", side(100, h(1), slow, start), side(100, h(1), raw, start), []string{"cpu"}, 4},
+		{"samples but no frames", side(100, h(1), slow), AnalyzeReport{CPUSamples: 100, Hangs: h(1)}, []string{"cpu"}, 4},
+		{"some frames are raw", side(100, h(1), slow, raw), side(100, h(1), slow, raw), nil, 0},
+		{"a found regression outranks a missing measurement", side(100, h(1)), side(100, nil, slow), []string{"hangs"}, 3},
+	}
+	for _, c := range cases {
+		rep := diffReports(c.base, c.cur, thresh)
+		if !reflect.DeepEqual(rep.NotComparable, c.notCompared) {
+			t.Errorf("%s: not comparable = %v, want %v", c.name, rep.NotComparable, c.notCompared)
+		}
+		if got := compareExitCode(rep, true); got != c.gate {
+			t.Errorf("%s: gate exit = %d, want %d", c.name, got, c.gate)
+		}
+		if got := compareExitCode(rep, false); got != 0 {
+			t.Errorf("%s: exit without the gate = %d, want 0", c.name, got)
+		}
+	}
+}
+
 func TestWriteCompareBothEmitsMarkdownThenJSON(t *testing.T) {
 	base := report("base.trace", hf("MyApp", "render()", 10, 8, 1000, 800, false))
 	cur := report("cur.trace", hf("MyApp", "render()", 30, 25, 3000, 2500, false))
@@ -399,7 +454,8 @@ func TestDiffReportsHangsDelta(t *testing.T) {
 			"hangs were recorded in only the current trace; hang deltas omitted (can't compare measured against unmeasured)"},
 		{"only baseline measured", baseHangs, nil, nil,
 			"hangs were recorded in only the baseline trace; hang deltas omitted (can't compare measured against unmeasured)"},
-		{"neither measured", nil, nil, nil, ""},
+		{"neither measured", nil, nil, nil,
+			"hangs were recorded in neither trace; hang deltas omitted"},
 	}
 	for _, c := range cases {
 		base, cur := report("base.trace"), report("cur.trace")
@@ -451,7 +507,6 @@ func TestHangsRegressionGatesCompare(t *testing.T) {
 		{"fewer hangs", h(3, 1, 2900, 2000), h(1, 0, 400, 400), false},
 		{"same hangs, longer", h(1, 0, 400, 400), h(1, 0, 900, 900), false},
 		{"fewer hangs but one more severe", h(3, 0, 1200, 400), h(1, 1, 1500, 1500), true},
-		{"only the current trace measured hangs", nil, h(3, 1, 2900, 2000), false},
 	}
 	for _, c := range cases {
 		base, cur := report("base.trace"), report("cur.trace")
@@ -478,9 +533,10 @@ func TestCompareVerdict(t *testing.T) {
 		rep  CompareReport
 		want string
 	}{
-		{"nothing", CompareReport{ThresholdPct: 5}, "**Verdict:** no regression (threshold 5.0pp inclusive CPU share)\n"},
+		{"nothing regressed, hangs unmeasured", CompareReport{ThresholdPct: 5},
+			"**Verdict:** no CPU regression; hangs not compared (threshold 5.0pp inclusive CPU share)\n"},
 		{"cpu only", CompareReport{ThresholdPct: 5, Regressed: true, RegressionCount: 2},
-			"**Verdict:** 2 regression(s) (threshold 5.0pp inclusive CPU share)\n"},
+			"**Verdict:** 2 CPU regression(s); hangs not compared (threshold 5.0pp inclusive CPU share)\n"},
 		{"hangs only", CompareReport{ThresholdPct: 5, Regressed: true, Hangs: hangsUp},
 			"**Verdict:** hangs regressed (1 → 3, severe 0 → 1); no CPU regression (threshold 5.0pp inclusive CPU share)\n"},
 		{"both", CompareReport{ThresholdPct: 5, Regressed: true, RegressionCount: 2, Hangs: hangsUp},
@@ -488,6 +544,7 @@ func TestCompareVerdict(t *testing.T) {
 		{"hangs unchanged", CompareReport{ThresholdPct: 5, Hangs: hangsSame}, "**Verdict:** no regression (threshold 5.0pp inclusive CPU share)\n"},
 	}
 	for _, c := range cases {
+		c.rep.Baseline.CPUSamples, c.rep.Current.CPUSamples, c.rep.CPUCompared = 100, 100, true
 		md := renderCompareMarkdown(c.rep)
 		i := strings.Index(md, "**Verdict:**")
 		if i < 0 {
@@ -525,6 +582,161 @@ func TestRegressedCombinesCPUAndHangs(t *testing.T) {
 		want := []any{c.wantRegressed, c.wantHangsRegr, c.wantRegressionCount, 3}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: [regressed, hangs.regressed, regression_count, exit] = %v, want %v", c.name, got, want)
+		}
+	}
+}
+
+func TestDiffReportsComparesCPUOnlyWhenBothMeasuredIt(t *testing.T) {
+	frames := []HotFrame{hf("MyApp", "f()", 40, 40, 400, 400, false)}
+	measured, unmeasured := report("cpu.trace", frames...), report("none.trace")
+	unmeasured.CPUSamples = 0
+	h := &HangsReport{TopByDuration: []Hang{}}
+	measured.Hangs, unmeasured.Hangs = h, h
+	cases := []struct {
+		name      string
+		base, cur AnalyzeReport
+		note      string
+		verdict   string
+	}{
+		{"baseline only", measured, unmeasured,
+			"CPU samples were recorded in only the baseline trace; frame deltas omitted (can't compare measured against unmeasured)",
+			"**Verdict:** no hang regression; CPU not compared"},
+		{"current only", unmeasured, measured,
+			"CPU samples were recorded in only the current trace; frame deltas omitted (can't compare measured against unmeasured)",
+			"**Verdict:** no hang regression; CPU not compared"},
+		{"neither", unmeasured, unmeasured, "CPU samples were recorded in neither trace; frame deltas omitted",
+			"**Verdict:** no hang regression; CPU not compared"},
+	}
+	for _, c := range cases {
+		rep := diffReports(c.base, c.cur, thresh)
+		if rep.Regressed || len(rep.Regressions)+len(rep.Improvements) != 0 || !slices.Contains(rep.Notes, c.note) {
+			t.Errorf("%s: regressed %v, deltas %d, notes %q", c.name, rep.Regressed, len(rep.Regressions)+len(rep.Improvements), rep.Notes)
+		}
+		if md := renderCompareMarkdown(rep); !strings.Contains(md, c.verdict) {
+			t.Errorf("%s: verdict missing %q in\n%s", c.name, c.verdict, md)
+		}
+	}
+}
+
+// The exit code, stderr-free JSON and field name a CI gate reads, through runCompare.
+func TestRunCompareGate(t *testing.T) {
+	origTOC, origTable := exportTOC, exportTable
+	t.Cleanup(func() { exportTOC, exportTable = origTOC, origTable })
+	toc := string(loadFixture(t, "toc.xml"))
+	hangsOnly := strings.Replace(toc, `schema="cpu-profile"`, `schema="potential-hangs"`, 1)
+	exportTOC = func(_ context.Context, trace string) ([]byte, error) {
+		switch filepath.Base(trace) {
+		case "cpu.trace":
+			return []byte(toc), nil
+		case "none.trace", "hangs.trace":
+			return []byte(hangsOnly), nil
+		}
+		return nil, errors.New("unknown trace " + trace)
+	}
+	exportTable = func(_ context.Context, trace, xpath string) ([]byte, error) {
+		switch {
+		case xpath == cpuProfileXPath:
+			return loadFixture(t, "cpu-profile.xml"), nil
+		case filepath.Base(trace) == "none.trace":
+			return loadFixture(t, "potential-hangs-empty.xml"), nil
+		}
+		return loadFixture(t, "potential-hangs.xml"), nil
+	}
+	root := t.TempDir()
+	for _, name := range []string{"cpu.trace", "none.trace", "hangs.trace"} {
+		if err := os.Mkdir(filepath.Join(root, name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct {
+		base, cur     string
+		gate          int
+		notComparable []string
+	}{
+		{"cpu", "cpu", 4, []string{"cpu", "hangs"}},
+		{"hangs", "hangs", 0, nil},
+		{"none", "hangs", 3, nil},
+		{"cpu", "hangs", 4, []string{"cpu", "hangs"}},
+	} {
+		for _, flag := range []bool{true, false} {
+			args := []string{filepath.Join(root, c.base+".trace"), filepath.Join(root, c.cur+".trace")}
+			want := 0
+			if flag {
+				args, want = append(args, "--fail-on-regression"), c.gate
+			}
+			var buf bytes.Buffer
+			var code int
+			said := captureStderr(t, func() { code = runCompare(&buf, args) })
+			if (code == 4) != strings.Contains(said, "compare: not comparable: ") {
+				t.Errorf("%s → %s: exit %d with stderr %q", c.base, c.cur, code, said)
+			}
+			var got struct {
+				NotComparable []string `json:"not_comparable"`
+			}
+			if err := json.Unmarshal(buf.Bytes(), &got); err != nil {
+				t.Fatal(err)
+			}
+			if code != want || !reflect.DeepEqual(got.NotComparable, c.notComparable) {
+				t.Errorf("%s → %s (gate %v): exit %d, not_comparable %v; want %d, %v", c.base, c.cur, flag, code, got.NotComparable, want, c.notComparable)
+			}
+		}
+	}
+}
+
+// The notes a reader acts on when CPU can't be compared, and the verdict beside them.
+func TestRawAppFramesExplainThemselves(t *testing.T) {
+	raw := hf("MyApp", "0x1024044f0", 90, 90, 900, 900, false)
+	named := hf("MyApp", "work()", 90, 90, 900, 900, false)
+	cases := []struct {
+		name      string
+		base, cur []HotFrame
+		note      string
+		forbid    string
+	}{
+		{"current", []HotFrame{named}, []HotFrame{raw}, "every app frame is a raw address (current)", "same preset"},
+		{"both", []HotFrame{raw}, []HotFrame{raw}, "every app frame is a raw address (baseline and current)", "same preset"},
+	}
+	for _, c := range cases {
+		rep := diffReports(report("b.trace", c.base...), report("c.trace", c.cur...), thresh)
+		notes := strings.Join(rep.Notes, "\n")
+		if !strings.Contains(notes, c.note) || strings.Contains(notes, c.forbid) {
+			t.Errorf("%s: notes %q, want %q and not %q", c.name, notes, c.note, c.forbid)
+		}
+		if md := renderCompareMarkdown(rep); !strings.Contains(md, "CPU not compared") {
+			t.Errorf("%s: verdict must say CPU was not compared:\n%s", c.name, md)
+		}
+	}
+	none := diffReports(AnalyzeReport{}, AnalyzeReport{}, thresh)
+	if !strings.Contains(strings.Join(none.Notes, "\n"), "no CPU or hang measurement could be compared") {
+		t.Errorf("notes for two empty traces = %q", none.Notes)
+	}
+}
+
+func TestParseCompareArgsRejectsNonFiniteThreshold(t *testing.T) {
+	for _, v := range []string{"NaN", "inf", "-inf"} {
+		if _, _, _, code := parseCompareArgs([]string{"a.trace", "b.trace", "--threshold-pct", v}); code != 2 {
+			t.Errorf("--threshold-pct %s: code %d, want 2", v, code)
+		}
+	}
+}
+
+// An idle trace recorded CPU but has no samples; the note says so instead of
+// claiming CPU wasn't recorded.
+func TestIdleTraceIsNamedAsIdle(t *testing.T) {
+	busy := report("busy.trace", hf("MyApp", "work()", 90, 90, 900, 900, false))
+	idle := AnalyzeReport{Support: []FamilyStatus{{Family: "cpu", Status: statusPartial}}}
+	unrecorded := AnalyzeReport{Support: []FamilyStatus{{Family: "cpu", Status: statusNotPresent}}}
+	for _, c := range []struct {
+		name string
+		base AnalyzeReport
+		note string
+	}{
+		{"idle", idle, "the baseline trace recorded the CPU Profiler but has no samples"},
+		{"not recorded", unrecorded, "CPU samples were recorded in only the current trace"},
+	} {
+		rep := diffReports(c.base, busy, thresh)
+		if !strings.Contains(strings.Join(rep.Notes, "\n"), c.note) || !slices.Contains(rep.NotComparable, "cpu") {
+			t.Errorf("%s: notes %q, not comparable %v", c.name, rep.Notes, rep.NotComparable)
 		}
 	}
 }

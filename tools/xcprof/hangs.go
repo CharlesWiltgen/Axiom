@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/xml"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -42,12 +43,28 @@ type HangsReport struct {
 const potentialHangsSchema = "potential-hangs"
 
 // hangTypes classifies the values of Xcode's hang-type engineering type
-// (DVTInstrumentsUtilities engineering_types.etypesdef). Any other value is
-// treated as a sub-hang event rather than inflating the hang counts.
-var hangTypes = map[string]struct{ hang, severe bool }{
-	"Hang":          {hang: true},
-	"Severe Hang":   {hang: true, severe: true},
-	"Critical Hang": {hang: true, severe: true},
+// (DVTInstrumentsUtilities engineering_types.etypesdef). That file says older
+// versions had other values; those are classified by duration instead.
+// Apple calls everything above 500 ms a proper hang (WWDC 2023-10248) and gives
+// no floor for a severe one, so an unknown type never counts as severe.
+var hangTypes = map[string]hangKind{
+	"Potential Interaction Delay": {},
+	"Brief Unresponsiveness":      {},
+	"Microhang":                   {},
+	"Hang":                        {hang: true},
+	"Severe Hang":                 {hang: true, severe: true},
+	"Critical Hang":               {hang: true, severe: true},
+}
+
+type hangKind struct{ hang, severe bool }
+
+const properHangNS = 500 * 1_000_000
+
+func (h Hang) kind() hangKind {
+	if kind, known := hangTypes[h.Type]; known {
+		return kind
+	}
+	return hangKind{hang: h.durationNS > properHangNS}
 }
 
 type hangsResult struct {
@@ -66,6 +83,11 @@ func parseHangs(data []byte) ([]Hang, error) {
 	var raw hangsResult
 	if err := xml.Unmarshal(data, &raw); err != nil {
 		return nil, fmt.Errorf("parse potential-hangs: %w", err)
+	}
+	for _, column := range []string{"start", "duration", "hang-type"} {
+		if !slices.Contains(raw.Cols, column) {
+			return nil, fmt.Errorf("parse potential-hangs: the table has no %s column", column)
+		}
 	}
 	rows := make([][]xmlCell, len(raw.Rows))
 	for i, r := range raw.Rows {
@@ -103,15 +125,15 @@ func threadLabel(fmtStr string) string {
 // among them longest first. The window is inclusive at whole-millisecond
 // granularity, matching scopeByTime: endMS 0 runs to the end of the trace.
 func summarizeHangs(events []Hang, startMS, endMS int64, topN int) HangsReport {
-	fromNS := startMS * 1_000_000
 	var hangs []Hang
 	rep := HangsReport{}
 	for _, h := range events {
-		if h.startNS+h.durationNS < fromNS || (endMS > 0 && h.startNS >= (endMS+1)*1_000_000) {
+		// Divide rather than scale the bounds, which overflows for a huge window.
+		if (h.startNS+h.durationNS)/1_000_000 < startMS || (endMS > 0 && h.startNS/1_000_000 > endMS) {
 			continue
 		}
-		kind, known := hangTypes[h.Type]
-		if !known || !kind.hang {
+		kind := h.kind()
+		if !kind.hang {
 			rep.ShorterEvents++
 			continue
 		}

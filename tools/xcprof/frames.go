@@ -11,10 +11,15 @@ var systemPrefixes = []string{
 }
 
 // isSystemFrame reports whether a frame belongs to the OS/runtime rather than
-// user code. dyld and the dynamic-loader live under /usr/lib too.
+// user code. dyld and the dynamic-loader live under /usr/lib too. A simulator
+// runtime's own system lives under …/RuntimeRoot/, so it's judged by what follows.
 func isSystemFrame(f Frame) bool {
+	path := f.BinaryPath
+	if _, inRuntime, ok := strings.Cut(path, "/RuntimeRoot/"); ok {
+		path = "/" + inRuntime
+	}
 	for _, p := range systemPrefixes {
-		if strings.HasPrefix(f.BinaryPath, p) {
+		if strings.HasPrefix(path, p) {
 			return true
 		}
 	}

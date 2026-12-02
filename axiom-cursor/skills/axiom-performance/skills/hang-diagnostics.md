@@ -132,9 +132,9 @@ START: App hangs reported
 
 ## Hang Window Workflow
 
-`xcprof analyze` runs main-thread hang detection automatically on every invocation (not opt-in): the `## Main thread (approximate)` section reports the largest gap between consecutive main-thread samples (`max gap`) and a `candidate stalls` count — a strong signal that a hang occurred and how long the worst one was. It's *approximate* because cpu-profile only samples running threads, so a large gap is a candidate stall, not a confirmed one. The actionable follow-up is to re-scope to the hang window and attribute the samples to your own code.
+`xcprof analyze` reports what the Hangs instrument measured: `hangs` with `count`, `severe` and `top_by_duration[]`, each with an exact `start_ms` and `duration_ms`. The `cpu`, `network`, `full` and `full-ios` presets record it. The follow-up is to re-scope to a hang's window and attribute the samples to your own code.
 
-**Step 1 — Bound the window.** xcprof reports the stall's *duration* (`max gap`), not its start time, so estimate the window from when you observed the freeze: a MetricKit hang report's timestamp, a user-visible stall, or the Instruments timeline (`--open`). Example: a ~5s freeze around the 2s mark → window ≈ 2000–7000ms.
+**Step 1 — Bound the window.** Use the hang's `start_ms` and `start_ms + duration_ms`. A trace recorded without Hangs reports `hangs` as `not_present`; then use the `## Main thread (approximate)` section's `max gap` and `candidate stalls`. Those come from gaps between CPU samples, which cover running threads only, so a gap is a candidate stall with a duration and no start time. Take the start from a MetricKit hang report's timestamp, a user-visible stall, or the Instruments timeline (`--open`).
 
 **Step 2 — Re-scope and attribute to app code.**
 

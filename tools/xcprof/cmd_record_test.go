@@ -4,11 +4,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -23,6 +26,8 @@ func TestPresetInstruments(t *testing.T) {
 		{"network", []string{"CPU Profiler", "Hangs", "Network Connections"}, true},
 		{"memory", []string{"Allocations", "Leaks"}, true},
 		{"energy", []string{"Power Profiler"}, true},
+		{"full", []string{"CPU Profiler", "Hangs", "Allocations", "Leaks", "Network Connections"}, true},
+		{"full-ios", []string{"CPU Profiler", "Hangs", "Allocations", "Leaks", "Network Connections", "Power Profiler"}, true},
 		{"bogus", nil, false},
 	}
 	for _, c := range cases {
@@ -569,23 +574,26 @@ const kernelTracingStdout = "Run issues were detected (trace is still ready to b
 
 func TestRetryInstrumentsWithoutHangs(t *testing.T) {
 	failed := ExecResult{Stdout: []byte(kernelTracingStdout)}
+	exit := errors.New("xcrun: exit status 2: ")
 	cases := []struct {
 		name        string
 		preset      string
 		instruments []string
 		res         ExecResult
+		err         error
 		want        []string
 		wantRetry   bool
 	}{
-		{"preset with Hangs hits the kernel-tracing error", "cpu", []string{"CPU Profiler", "Hangs"}, failed, []string{"CPU Profiler"}, true},
+		{"preset with Hangs hits the kernel-tracing error", "cpu", []string{"CPU Profiler", "Hangs"}, failed, exit, []string{"CPU Profiler"}, true},
 		{"error text on stderr counts too", "network", []string{"CPU Profiler", "Hangs", "Network Connections"},
-			ExecResult{Stderr: failed.Stdout}, []string{"CPU Profiler", "Network Connections"}, true},
-		{"explicit --instrument is honored", "", []string{"CPU Profiler", "Hangs"}, failed, nil, false},
-		{"preset without Hangs", "memory", []string{"Allocations", "Leaks"}, failed, nil, false},
-		{"other failure", "cpu", []string{"CPU Profiler", "Hangs"}, ExecResult{Stdout: []byte("Recording failed")}, nil, false},
+			ExecResult{Stderr: failed.Stdout}, exit, []string{"CPU Profiler", "Network Connections"}, true},
+		{"explicit --instrument is honored", "", []string{"CPU Profiler", "Hangs"}, failed, exit, nil, false},
+		{"preset without Hangs", "memory", []string{"Allocations", "Leaks"}, failed, exit, nil, false},
+		{"other failure", "cpu", []string{"CPU Profiler", "Hangs"}, ExecResult{Stdout: []byte("Recording failed")}, exit, nil, false},
+		{"a successful recording is kept", "cpu", []string{"CPU Profiler", "Hangs"}, failed, nil, nil, false},
 	}
 	for _, c := range cases {
-		got, retry := retryInstrumentsWithoutHangs(c.preset, c.instruments, c.res)
+		got, retry := retryInstrumentsWithoutHangs(c.preset, c.instruments, c.res, c.err)
 		if retry != c.wantRetry || !equalStrings(got, c.want) {
 			t.Errorf("%s: = %v, %v; want %v, %v", c.name, got, retry, c.want, c.wantRetry)
 		}
@@ -593,7 +601,7 @@ func TestRetryInstrumentsWithoutHangs(t *testing.T) {
 }
 
 // When the preset's CPU Profiler + Hangs recording fails with the kernel-tracing
-// error, record discards that trace and re-records once without Hangs.
+// error and left a trace xctrace can't read, record re-records once without Hangs.
 func TestRunRecordRetriesWithoutHangs(t *testing.T) {
 	t.Setenv("XCPROF_TRACE_ROOT", t.TempDir())
 	orig := runRecordCmd
@@ -611,6 +619,13 @@ func TestRunRecordRetriesWithoutHangs(t *testing.T) {
 		return ExecResult{}, nil
 	}
 	stubExportableTOC(t)
+	exportable := exportTOC
+	exportTOC = func(ctx context.Context, trace string) ([]byte, error) {
+		if strings.Contains(trace, ".first-") {
+			return nil, errors.New(xctraceMissingTemplate)
+		}
+		return exportable(ctx, trace)
+	}
 
 	var buf bytes.Buffer
 	if code := runRecord(&buf, []string{"--preset", "cpu", "--attach", "MyApp", "--time-limit", "1s"}); code != 0 {
@@ -623,12 +638,470 @@ func TestRunRecordRetriesWithoutHangs(t *testing.T) {
 	if len(calls) != 2 {
 		t.Fatalf("xctrace ran %d times, want 2: %v", len(calls), calls)
 	}
-	want := RecordReport{OK: true, Instruments: []string{"CPU Profiler"}, Notes: []string{noteRetriedWithoutHangs}}
+	want := RecordReport{OK: true, Instruments: []string{"CPU Profiler"}, Notes: []string{retriedWithoutHangsNote(false, "")}}
 	got := RecordReport{OK: rep.OK, Instruments: rep.Instruments, Notes: rep.Notes}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("report = %+v, want %+v", got, want)
 	}
 	if strings.Join(rep.Command, " ") != "xcrun "+strings.Join(calls[1], " ") {
 		t.Errorf("reported command %v is not the retried argv %v", rep.Command, calls[1])
+	}
+}
+
+// stubRetryRecording drives runRecord's preset recording: the first run writes a bundle
+// and fails with the kernel-tracing error, the second is up to the caller. A bundle
+// exports only if it holds a file named "…-ok".
+func stubRetryRecording(t *testing.T, first string, second func(ctx context.Context, out string) (ExecResult, error)) *int {
+	t.Helper()
+	orig, origTOC := runRecordCmd, exportTOC
+	t.Cleanup(func() { runRecordCmd, exportTOC = orig, origTOC })
+	exportTOC = func(_ context.Context, trace string) ([]byte, error) {
+		if ok, _ := filepath.Glob(filepath.Join(trace, "*-ok")); len(ok) > 0 {
+			return []byte("<trace-toc></trace-toc>"), nil
+		}
+		return nil, errors.New(xctraceMissingTemplate)
+	}
+	calls := 0
+	runRecordCmd = func(ctx context.Context, _ time.Duration, argv []string) (ExecResult, error) {
+		calls++
+		out := outputPathFromArgv(argv)
+		if calls == 2 {
+			return second(ctx, out)
+		}
+		if first != "" {
+			writeBundle(t, out, first)
+		}
+		return ExecResult{Stdout: []byte(kernelTracingStdout)}, errors.New("xcrun: exit status 2: ")
+	}
+	return &calls
+}
+
+func writeBundle(t *testing.T, out, file string) {
+	t.Helper()
+	if err := os.MkdirAll(out, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(out, file), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func interruptSelf(t *testing.T, ctx context.Context) error {
+	t.Helper()
+	if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(5 * time.Second):
+		t.Fatal("SIGTERM did not cancel the recording")
+		return nil
+	}
+}
+
+func traceEntries(t *testing.T, root string) map[string][]string {
+	t.Helper()
+	found := map[string][]string{}
+	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			bundle := filepath.Base(filepath.Dir(path))
+			found[bundle] = append(found[bundle], d.Name())
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return found
+}
+
+func TestRunRecordRetryReplacesOnlyOnSuccess(t *testing.T) {
+	const (
+		kept     = "so the first one was kept"
+		aside    = "The first trace may still hold usable data and is kept at "
+		expected = "this is expected"
+	)
+	withoutHangs, withHangs := []string{"CPU Profiler"}, []string{"CPU Profiler", "Hangs"}
+	both := func(first, second string) map[string][]string {
+		return map[string][]string{"run.trace": {second}, "run.first.trace": {first}}
+	}
+	cases := []struct {
+		name, first string
+		second      func(ctx context.Context, out string) (ExecResult, error)
+		code        int
+		instruments []string
+		want        map[string][]string
+		say, forbid []string
+	}{
+		{"retry records", "first", func(_ context.Context, out string) (ExecResult, error) {
+			writeBundle(t, out, "second-ok")
+			return ExecResult{}, nil
+		}, 0, withoutHangs, map[string][]string{"run.trace": {"second-ok"}}, []string{"re-recorded without"}, []string{aside}},
+		{"the first run wrote no trace", "", func(_ context.Context, out string) (ExecResult, error) {
+			writeBundle(t, out, "second-ok")
+			return ExecResult{}, nil
+		}, 0, withoutHangs, map[string][]string{"run.trace": {"second-ok"}}, []string{"re-recorded without"}, []string{aside}},
+		{"a retry with a non-zero exit still records", "first", func(_ context.Context, out string) (ExecResult, error) {
+			writeBundle(t, out, "second-ok")
+			return ExecResult{}, errors.New("xcrun: exit status 54: ")
+		}, 0, withoutHangs, map[string][]string{"run.trace": {"second-ok"}}, []string{"exit status 54"}, []string{aside, expected}},
+		{"a readable first trace is never deleted", "first-ok", func(_ context.Context, out string) (ExecResult, error) {
+			writeBundle(t, out, "second-ok")
+			return ExecResult{}, nil
+		}, 0, withoutHangs, both("first-ok", "second-ok"), []string{aside}, []string{kept}},
+		{"retry writes nothing", "first", func(context.Context, string) (ExecResult, error) {
+			return ExecResult{}, errors.New("Cannot find process MyApp")
+		}, 0, withHangs, map[string][]string{"run.trace": {"first"}}, []string{kept, "Cannot find process MyApp"}, []string{expected, "exit status 2"}},
+		{"neither run writes a trace", "", func(context.Context, string) (ExecResult, error) {
+			return ExecResult{}, errors.New("Cannot find process MyApp")
+		}, 2, withHangs, map[string][]string{}, []string{"exit status 2", "Cannot find process MyApp", kernelTracingUnsupported}, []string{kept}},
+		{"retry leaves an unreadable bundle", "first", func(_ context.Context, out string) (ExecResult, error) {
+			writeBundle(t, out, "second")
+			return ExecResult{}, errors.New("xcrun: exit status 1: ")
+		}, 0, withoutHangs, both("first", "second"), []string{aside}, []string{kept}},
+		{"retry fails the same way", "first", func(_ context.Context, out string) (ExecResult, error) {
+			writeBundle(t, out, "second-ok")
+			return ExecResult{Stdout: []byte(kernelTracingStdout)}, errors.New("xcrun: exit status 2: ")
+		}, 0, withoutHangs, both("first", "second-ok"), []string{aside}, []string{kept}},
+		{"retry times out", "first", func(_ context.Context, out string) (ExecResult, error) {
+			writeBundle(t, out, "second-ok")
+			return ExecResult{}, &TimeoutError{}
+		}, 0, withoutHangs, both("first", "second-ok"), []string{aside}, []string{kept}},
+		{"retry is interrupted", "first", func(ctx context.Context, out string) (ExecResult, error) {
+			writeBundle(t, out, "second-ok")
+			return ExecResult{}, interruptSelf(t, ctx)
+		}, 0, withoutHangs, both("first", "second-ok"), []string{aside, "recording interrupted"}, []string{kept}},
+		{"the retry's own error is on stderr", "first", func(_ context.Context, out string) (ExecResult, error) {
+			writeBundle(t, out, "second-ok")
+			return ExecResult{Stderr: []byte(kernelTracingStdout)}, errors.New("xcrun: exit status 2: ")
+		}, 0, withoutHangs, both("first", "second-ok"), []string{aside}, []string{kept}},
+		{"retry is interrupted before it writes", "first", func(ctx context.Context, _ string) (ExecResult, error) {
+			return ExecResult{}, interruptSelf(t, ctx)
+		}, 0, withHangs, map[string][]string{"run.trace": {"first"}}, []string{kept, "context canceled"}, []string{expected, "recording interrupted"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			root := t.TempDir()
+			t.Setenv("XCPROF_TRACE_ROOT", root)
+			calls := stubRetryRecording(t, c.first, c.second)
+			var buf bytes.Buffer
+			code := runRecord(&buf, []string{"--preset", "cpu", "--attach", "MyApp", "--time-limit", "1s", "--output", filepath.Join(root, "run.trace")})
+			if code != c.code || *calls != 2 {
+				t.Fatalf("exit = %d after %d recordings, want %d after 2; output: %s", code, *calls, c.code, buf.String())
+			}
+			got := map[string][]string{}
+			for bundle, files := range traceEntries(t, root) {
+				got[regexp.MustCompile(`\.first-\d+`).ReplaceAllString(bundle, ".first")] = files
+			}
+			if !reflect.DeepEqual(got, c.want) {
+				t.Errorf("traces on disk = %v, want %v", got, c.want)
+			}
+			var rep RecordReport
+			if err := json.Unmarshal(buf.Bytes(), &rep); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(rep.Instruments, c.instruments) {
+				t.Errorf("instruments = %v, want %v", rep.Instruments, c.instruments)
+			}
+			said := strings.Join(append(rep.Notes, rep.Problems...), "\n")
+			for bundle := range traceEntries(t, root) {
+				if strings.Contains(bundle, ".first-") && !strings.Contains(said, filepath.Join(root, bundle)) {
+					t.Errorf("report must give the kept first trace's path %s: %s", bundle, said)
+				}
+			}
+			for _, s := range c.say {
+				if !strings.Contains(said, s) {
+					t.Errorf("report must say %q: %s", s, said)
+				}
+			}
+			for _, s := range c.forbid {
+				if strings.Contains(said, s) {
+					t.Errorf("report must not say %q: %s", s, said)
+				}
+			}
+		})
+	}
+}
+
+func TestRunRecordDoesNotRetryAfterAnInterrupt(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("XCPROF_TRACE_ROOT", root)
+	stubExportableTOC(t)
+	orig := runRecordCmd
+	t.Cleanup(func() { runRecordCmd = orig })
+	calls := 0
+	runRecordCmd = func(ctx context.Context, _ time.Duration, argv []string) (ExecResult, error) {
+		calls++
+		writeBundle(t, outputPathFromArgv(argv), "first-ok")
+		return ExecResult{Stdout: []byte(kernelTracingStdout)}, interruptSelf(t, ctx)
+	}
+	var buf bytes.Buffer
+	code := runRecord(&buf, []string{"--preset", "cpu", "--attach", "MyApp", "--time-limit", "1s", "--output", filepath.Join(root, "run.trace")})
+	if code != 0 || calls != 1 {
+		t.Errorf("exit %d after %d recordings, want 0 after 1; output: %s", code, calls, buf.String())
+	}
+}
+
+// Both attempts of a --launch recording leave a copy to stop, and the note says so.
+func TestRunRecordRetryCleansUpBothLaunches(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("XCPROF_TRACE_ROOT", root)
+	stubRetryRecording(t, "first", func(_ context.Context, out string) (ExecResult, error) {
+		writeBundle(t, out, "second-ok")
+		return ExecResult{}, nil
+	})
+	origList := listProcesses
+	t.Cleanup(func() { listProcesses = origList })
+	lists := 0
+	listProcesses = func(context.Context) ([]procInfo, error) {
+		lists++
+		return nil, fmt.Errorf("list %d", lists)
+	}
+	var buf bytes.Buffer
+	code := runRecord(&buf, []string{"--preset", "cpu", "--allow-launch", "--time-limit", "1s", "--output", filepath.Join(root, "run.trace"), "--", "/usr/bin/true"})
+	var rep RecordReport
+	if err := json.Unmarshal(buf.Bytes(), &rep); err != nil {
+		t.Fatal(err)
+	}
+	if code != 0 || rep.LaunchCleanup == nil || len(rep.LaunchCleanup.Errors) != 2 ||
+		!strings.Contains(strings.Join(rep.Notes, "\n"), "The --launch target ran twice") {
+		t.Errorf("exit %d, cleanup %+v, notes %q; want both launches cleaned up and reported", code, rep.LaunchCleanup, rep.Notes)
+	}
+}
+
+// A crash during an earlier retry leaves its first trace behind; a later run must
+// neither restore nor delete it.
+func TestRunRecordRetryIgnoresAnEarlierLeftover(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("XCPROF_TRACE_ROOT", root)
+	for _, leftover := range []string{"run.trace.without-retry", "run.first-1.trace"} {
+		if err := os.MkdirAll(filepath.Join(root, leftover), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, leftover, "old"), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	calls := stubRetryRecording(t, "first", func(context.Context, string) (ExecResult, error) {
+		return ExecResult{}, errors.New("xcrun: exit status 2: ")
+	})
+	record := func() (string, int) {
+		var buf bytes.Buffer
+		code := runRecord(&buf, []string{"--preset", "cpu", "--attach", "MyApp", "--time-limit", "1s", "--output", filepath.Join(root, "run.trace")})
+		return buf.String(), code
+	}
+	want := map[string][]string{"run.trace.without-retry": {"old"}, "run.first-1.trace": {"old"}, "run.trace": {"first"}}
+	if out, code := record(); code != 0 || *calls != 2 || !reflect.DeepEqual(traceEntries(t, root), want) {
+		t.Errorf("exit %d after %d recordings with %v, want 0 after 2 with %v; output: %s", code, *calls, traceEntries(t, root), want, out)
+	}
+
+	if err := os.RemoveAll(filepath.Join(root, "run.trace")); err != nil {
+		t.Fatal(err)
+	}
+	delete(want, "run.trace")
+	runRecordCmd = func(context.Context, time.Duration, []string) (ExecResult, error) {
+		return ExecResult{Stdout: []byte(kernelTracingStdout)}, errors.New("xcrun: exit status 2: ")
+	}
+	if out, code := record(); code != 2 || strings.Contains(out, "the first trace is at") || !reflect.DeepEqual(traceEntries(t, root), want) {
+		t.Errorf("exit %d with %v, want 2 with %v; output: %s", code, traceEntries(t, root), want, out)
+	}
+}
+
+// A trace that can't be set aside is reported, not dropped along with its report.
+func TestRunRecordReportsWhenTheFirstTraceCannotBeSetAside(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("XCPROF_TRACE_ROOT", root)
+	calls := stubRetryRecording(t, "first", func(context.Context, string) (ExecResult, error) { return ExecResult{}, nil })
+	record := runRecordCmd
+	runRecordCmd = func(ctx context.Context, d time.Duration, argv []string) (ExecResult, error) {
+		res, err := record(ctx, d, argv)
+		if e := os.Chmod(root, 0o555); e != nil {
+			t.Fatal(e)
+		}
+		return res, err
+	}
+	t.Cleanup(func() { _ = os.Chmod(root, 0o755) })
+	var buf bytes.Buffer
+	code := runRecord(&buf, []string{"--preset", "cpu", "--attach", "MyApp", "--time-limit", "1s", "--output", filepath.Join(root, "run.trace")})
+	if code != 0 || *calls != 1 || !strings.Contains(buf.String(), "was not retried without Hangs") {
+		t.Errorf("exit %d after %d recordings; output: %s", code, *calls, buf.String())
+	}
+}
+
+func TestRetriedWithoutHangsNoteNamesLaunchOnlyForLaunches(t *testing.T) {
+	if strings.Contains(retriedWithoutHangsNote(false, ""), "--launch") || !strings.Contains(retriedWithoutHangsNote(true, ""), "--launch target ran twice") {
+		t.Errorf("notes = %q, %q", retriedWithoutHangsNote(false, ""), retriedWithoutHangsNote(true, ""))
+	}
+}
+
+// Only xctrace's own "nothing to export" lets the first trace go: a timeout while
+// asking, or an interrupt during the checks, keeps it.
+func TestRunRecordKeepsTheFirstTraceUnlessXctraceDisownsIt(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		export  func(t *testing.T, ctx context.Context, trace string) error
+		removed bool
+	}{
+		{"xctrace finds nothing to export", func(*testing.T, context.Context, string) error { return errors.New(xctraceMissingTemplate) }, true},
+		{"the export times out", func(*testing.T, context.Context, string) error { return &TimeoutError{} }, false},
+		{"an interrupt arrives during the checks", func(t *testing.T, ctx context.Context, _ string) error {
+			interruptSelf(t, ctx)
+			return errors.New(xctraceMissingTemplate)
+		}, false},
+		{"an interrupt arrives while checking the retry", func(*testing.T, context.Context, string) error { return errors.New(xctraceMissingTemplate) }, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			root := t.TempDir()
+			t.Setenv("XCPROF_TRACE_ROOT", root)
+			stubRetryRecording(t, "first", func(_ context.Context, out string) (ExecResult, error) {
+				writeBundle(t, out, "second-ok")
+				return ExecResult{}, nil
+			})
+			interrupted := false
+			exportable := exportTOC
+			exportTOC = func(ctx context.Context, trace string) ([]byte, error) {
+				if strings.Contains(trace, ".first-") {
+					return nil, c.export(t, ctx, trace)
+				}
+				if c.name == "an interrupt arrives while checking the retry" && !interrupted {
+					interrupted = true
+					_ = interruptSelf(t, ctx)
+				}
+				return exportable(ctx, trace)
+			}
+			var buf bytes.Buffer
+			if code := runRecord(&buf, []string{"--preset", "cpu", "--attach", "MyApp", "--time-limit", "1s", "--output", filepath.Join(root, "run.trace")}); code != 0 {
+				t.Fatalf("exit %d: %s", code, buf.String())
+			}
+			if kept := len(traceEntries(t, root)) == 2; kept == c.removed {
+				t.Errorf("first trace kept = %v, want %v; output: %s", kept, !c.removed, buf.String())
+			}
+		})
+	}
+}
+
+func TestRunRecordReportsAFirstTraceItCannotMoveBack(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("XCPROF_TRACE_ROOT", root)
+	stubRetryRecording(t, "first", func(context.Context, string) (ExecResult, error) {
+		if err := os.Chmod(root, 0o555); err != nil {
+			t.Fatal(err)
+		}
+		return ExecResult{}, errors.New("Cannot find process MyApp")
+	})
+	t.Cleanup(func() { _ = os.Chmod(root, 0o755) })
+	var buf bytes.Buffer
+	code := runRecord(&buf, []string{"--preset", "cpu", "--attach", "MyApp", "--time-limit", "1s", "--output", filepath.Join(root, "run.trace")})
+	var aside string
+	for bundle := range traceEntries(t, root) {
+		aside = filepath.Join(root, bundle)
+	}
+	var rep RecordReport
+	if err := json.Unmarshal(buf.Bytes(), &rep); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(aside, ".first-") || code != 0 || !rep.OK || rep.Trace != aside ||
+		!strings.Contains(buf.String(), "the first trace is at "+aside) {
+		t.Errorf("exit %d, ok %v, trace %q; want the first trace %q reported as the output: %s", code, rep.OK, rep.Trace, aside, buf.String())
+	}
+}
+
+func TestSavedLaunchExitIsExplainedOnlyForLaunches(t *testing.T) {
+	for _, c := range []struct {
+		args   []string
+		launch bool
+	}{
+		{[]string{"--preset", "memory", "--attach", "MyApp", "--time-limit", "1s"}, false},
+		{[]string{"--preset", "memory", "--allow-launch", "--time-limit", "1s", "--", "/usr/bin/true"}, true},
+	} {
+		t.Setenv("XCPROF_TRACE_ROOT", t.TempDir())
+		orig := runRecordCmd
+		runRecordCmd = func(_ context.Context, _ time.Duration, argv []string) (ExecResult, error) {
+			writeBundle(t, outputPathFromArgv(argv), "trace")
+			return ExecResult{}, errors.New("xcrun: exit status 54: ")
+		}
+		stubExportableTOC(t)
+		var buf bytes.Buffer
+		runRecord(&buf, c.args)
+		runRecordCmd = orig
+		if got := strings.Contains(buf.String(), "this is expected when a launched target"); got != c.launch {
+			t.Errorf("launch=%v: explained=%v; output: %s", c.launch, got, buf.String())
+		}
+	}
+}
+
+// A first trace that should go but can't be deleted is still named in the report.
+func TestRunRecordNamesAFirstTraceItCannotDelete(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("XCPROF_TRACE_ROOT", root)
+	stubRetryRecording(t, "first", func(_ context.Context, out string) (ExecResult, error) {
+		writeBundle(t, out, "second-ok")
+		return ExecResult{}, nil
+	})
+	exportable := exportTOC
+	exportTOC = func(ctx context.Context, trace string) ([]byte, error) {
+		if !strings.Contains(trace, ".first-") {
+			if err := os.Chmod(root, 0o555); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return exportable(ctx, trace)
+	}
+	t.Cleanup(func() { _ = os.Chmod(root, 0o755) })
+	var buf bytes.Buffer
+	runRecord(&buf, []string{"--preset", "cpu", "--attach", "MyApp", "--time-limit", "1s", "--output", filepath.Join(root, "run.trace")})
+	// RemoveAll empties the bundle before failing on the bundle itself, so list
+	// directories, not files.
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	left := 0
+	for _, e := range entries {
+		if strings.Contains(e.Name(), ".first-") {
+			left++
+			if !strings.Contains(buf.String(), "could not be fully deleted: "+filepath.Join(root, e.Name())) ||
+				strings.Contains(buf.String(), "may still hold usable data") {
+				t.Errorf("undeleted first trace %s misreported: %s", e.Name(), buf.String())
+			}
+		}
+	}
+	if left != 1 {
+		t.Fatalf("%d first traces left, want 1 (the fixture didn't block deletion)", left)
+	}
+}
+
+// A --launch retry that writes nothing still ran the target twice, and says so.
+func TestRunRecordKeptFirstLaunchSaysItRanTwice(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("XCPROF_TRACE_ROOT", root)
+	stubRetryRecording(t, "first", func(context.Context, string) (ExecResult, error) {
+		return ExecResult{}, errors.New("xcrun: exit status 2: ")
+	})
+	origList := listProcesses
+	t.Cleanup(func() { listProcesses = origList })
+	listProcesses = func(context.Context) ([]procInfo, error) { return nil, nil }
+	var buf bytes.Buffer
+	runRecord(&buf, []string{"--preset", "cpu", "--allow-launch", "--time-limit", "1s", "--output", filepath.Join(root, "run.trace"), "--", "/usr/bin/true"})
+	if !strings.Contains(buf.String(), "so the first one was kept. The --launch target ran twice") {
+		t.Errorf("output: %s", buf.String())
+	}
+}
+
+// A --launch recording whose retry also writes nothing still ran the target twice.
+func TestRunRecordFailedLaunchRetrySaysItRanTwice(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("XCPROF_TRACE_ROOT", root)
+	stubRetryRecording(t, "", func(context.Context, string) (ExecResult, error) {
+		return ExecResult{}, errors.New("xcrun: exit status 2: ")
+	})
+	origList := listProcesses
+	t.Cleanup(func() { listProcesses = origList })
+	listProcesses = func(context.Context) ([]procInfo, error) { return nil, nil }
+	var buf bytes.Buffer
+	code := runRecord(&buf, []string{"--preset", "cpu", "--allow-launch", "--time-limit", "1s", "--output", filepath.Join(root, "run.trace"), "--", "/usr/bin/true"})
+	if code != 2 || !strings.Contains(buf.String(), "was retried without Hangs. The --launch target ran twice") {
+		t.Errorf("exit %d; output: %s", code, buf.String())
 	}
 }

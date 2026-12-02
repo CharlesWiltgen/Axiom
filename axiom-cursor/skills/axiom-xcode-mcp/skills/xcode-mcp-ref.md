@@ -59,7 +59,8 @@ the 8 tools without `workspaceIdentifier` are `XcodeListWorkspaces`, `XcodeOpenW
 `DeviceInteractionSynthesize`, `DeviceInteractionEndSession`; attached, the 6 without
 `tabIdentifier` are `XcodeListWindows`, `XcodeListTemplates`, `DocumentationSearch` and the same
 three device-interaction tools. Pass the identifier, not a path: beta 2's `workspaceIdentifier`
-description drops beta 1's "or its absolute path". Through 27.3 beta 1 only `XcodeCloseWorkspace`
+description drops beta 1's "or its absolute path", though `XcodeListWorkspaces` still says "(or
+absolute path)"; paths are untested. Through 27.3 beta 1 only `XcodeCloseWorkspace`
 listed `workspaceIdentifier` as required (46 of 54 accepted it), yet omitting it on
 `XcodeListSchemes` and `XcodeListTargets` still failed, naming the valid identifiers:
 
@@ -192,7 +193,7 @@ Gets the active editor file's path, content (`cat -n` format, up to 600 lines by
 
 Reads the contents of a file within the Xcode project organization.
 
-- **Params** (+ `tabIdentifier`): `filePath`* — The path to the file within the Xcode project organization…; `limit` — The number of lines to read (only provide if the file is too large to read at once); `offset` — The line number to start reading from (only provide if the file is too large to read at once)
+- **Params** (+ `tabIdentifier`): `filePath`* — The path to the file within the Xcode project organization…; `limit` — The number of lines to read, 600 by default (only provide if the file is too large to read at once); `offset` — The line number to start reading from (only provide if the file is too large to read at once)
 
 - **Returns**: `content`*, `filePath`*, `fileSize`*, `linesRead`*, `startLine`*, `totalLines`*, `message`
 
@@ -236,7 +237,7 @@ Searches for text patterns in files within the Xcode project structure using reg
 
 Lists files and directories in the Xcode project structure at the specified path.
 
-- **Params** (+ `tabIdentifier`): `path`* — The project path to browse (e.g., 'ProjectName/Sources/'); `ignore` — Skip files/folders matching these patterns; `recursive` — Recursively list all files (truncated to 100 lines)
+- **Params** (+ `tabIdentifier`): `path`* — The project path to browse (e.g., 'ProjectName/Sources/'); `ignore` — Skip files/folders matching these patterns; `recursive` — Recursively list all files (truncated to 100 lines); default true
 
 - **Returns**: `items`*, `path`*, `message`, `packageDependencies`
 
@@ -254,7 +255,7 @@ Creates directories in the Xcode project structure. Creates a file system synchr
 
 Moves or renames files and directories in the project navigator with support for filesystem operations.
 
-- **Params** (+ `tabIdentifier`): `destinationPath`* — Project navigator relative path for the destination (for move) or new name (for rename); `sourcePath`* — Project navigator relative path of the source item to move/rename; `operation` — The type of move operation to perform; `overwriteExisting` — Whether to overwrite existing files at the destination
+- **Params** (+ `tabIdentifier`): `destinationPath`* — Project navigator relative path for the destination (for move) or new name (for rename); `sourcePath`* — Project navigator relative path of the source item to move/rename; `operation` — `move` or `copy`; `overwriteExisting` — Whether to overwrite existing files at the destination
 
 - **Returns**: `message`*, `operation`*, `success`*, `destinationFinalPath`, `sourceOriginalPath`
 
@@ -274,7 +275,7 @@ Builds an Xcode project and waits until the build completes.
 
 Gets the log of the current or most recently finished build.
 
-- **Params** (+ `workspaceIdentifier`): `glob` — Glob to filter the returned build log entries; `pattern` — Regex to filter the returned build log entries; `severity` — Limit the output of build log entries to those that emitted issues of the specified severity…
+- **Params** (+ `workspaceIdentifier`): `glob` — Glob to filter the returned build log entries; `pattern` — Regex against the message, task description, command line and console output; `severity` — `remark`, `warning` or `error` (default): entries with issues at that level or higher
 
 - **Returns**: `buildIsRunning`*, `buildLogEntries`*, `buildResult`*, `fullLogPath`*, `totalFound`*, `truncated`*, `message`
 
@@ -619,7 +620,7 @@ Get detailed logs, performance data, expert triage knowledge, and actionable rec
 
 ## Localization & String Catalogs
 
-Redesigned in 27.3 beta 2, identically on both surfaces. Apple's descriptions require loading Xcode's `xcode-integration:translation-coordinator` skill before `LocalizationPlanner` and `xcode-integration:translation` before `StringCatalogTranslationContext`/`StringCatalogWriteTranslation`. Those skills are not in `xcrun agent skills export`; an external agent reads them from `<Xcode.app>/Contents/PlugIns/IDEXCStringsSupport.framework/Resources/Skills/{translation-coordinator,translation,localization}/SKILL.md.packaged` (plain Markdown) — `translation/references/` holds per-locale `styleguide_<locale>.md` and the plural/device variation guides. Both skills say: access `.xcstrings` only through these tools, never by direct file edit.
+Redesigned in 27.3 beta 2, identically on both surfaces. Apple's descriptions require loading Xcode's `xcode-integration:translation-coordinator` skill before `LocalizationPlanner` and `xcode-integration:translation` before `StringCatalogTranslationContext`/`StringCatalogWriteTranslation`. Those skills are not in `xcrun agent skills export`; an external agent reads them from `<Xcode.app>/Contents/PlugIns/IDEXCStringsSupport.framework/Resources/Skills/{translation-coordinator,translation,localization}/SKILL.md.packaged` (plain Markdown) — `translation/references/` holds per-locale `styleguide_<locale>.md.packaged` plus `plural-variations.md.packaged` and `device-variations.md.packaged` (Apple's skills link to them without `.packaged`). Both skills say: access `.xcstrings` only through these tools, never by direct file edit.
 
 Keys come back with curly quotes and apostrophes escaped (`\u2019`); pass them verbatim, escaping included, to every later call. Bucket labels (`translation.new`, `extraction.stale`, `validation.has_issues`, …) are copied from `LocalizationStatus` output, not composed.
 

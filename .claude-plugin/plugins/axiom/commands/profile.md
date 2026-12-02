@@ -23,6 +23,7 @@ The agent will:
 `xcprof analyze` produces structured findings for:
 
 - **CPU Profiler** — hot functions and CPU bottlenecks (`cpu` preset)
+- **Hangs** — measured hangs with start and duration (`cpu`, `network`, `full` and `full-ios` presets)
 - **Network Connections** — socket-level connection stats (`network` preset)
 
 These are recorded but **not** parsed by `analyze` — open the trace in Instruments (`open <trace>`) for their views:

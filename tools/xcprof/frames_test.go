@@ -12,6 +12,10 @@ func TestIsSystemFrame(t *testing.T) {
 		{"/System/Library/Frameworks/UIKitCore.framework/UIKitCore", true},
 		{"/usr/bin/yes", false},
 		{"/Users/me/MyApp.app/MyApp", false},
+		{"/Users/me/RuntimeRoot/MyApp.app/MyApp", false},
+		{"/private/var/run/com.apple.security.cryptexd/mnt/x/iOS 27.3.simruntime/Contents/Resources/RuntimeRoot/System/Library/Frameworks/UIKitCore.framework/UIKitCore", true},
+		{"/private/var/run/com.apple.security.cryptexd/mnt/x/iOS 27.3.simruntime/Contents/Resources/RuntimeRoot/usr/lib/dyld_sim", true},
+		{"/Users/me/Library/Developer/CoreSimulator/Devices/D/data/Containers/Bundle/Application/A/MyApp.app/MyApp", false},
 	}
 	for _, c := range cases {
 		if got := isSystemFrame(Frame{BinaryPath: c.path}); got != c.want {

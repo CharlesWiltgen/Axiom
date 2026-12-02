@@ -190,7 +190,7 @@ struct BankAccount: AppEntity {
 ## Card Snippets
 
 ```swift
-@available(iOS 27.3, macOS 27.3, visionOS 27.3, *)
+@available(anyAppleOS 27.3, *)
 extension ProductEntity: SnippetRepresentableEntity {
     static var snippet: some EntitySnippetContent<Self> {
         CardSnippet(supportedFamilies: [.compact, .standard]) { product, context in
@@ -291,7 +291,7 @@ xcrun sirimetadataanalyzer path/to/MyApp.app --format json   # or Metadata.appin
 | `FlightSearch.displayRepresentation` returns `"\(origin) → \(destination)"` (DocC article) | Doesn't compile: `DisplayRepresentation` is `ExpressibleByStringLiteral` only. Use `DisplayRepresentation(title: "\(origin) → \(destination)")` |
 | `.tool` on any primary-domain schema intent is a build error (Xcode guide) | Per intent: 3 Camera and 12 Photos intents accept `.tool` and export `ToolIntent`. Still don't add it |
 | Files is a primary domain whose intents can't be tools (Xcode guide) | DocC lists Files as Shortcuts-specific, and `.tool` builds on all five Files intents |
-| Siri AI is available on watchOS 27.3 (news post) | The developer APIs are unavailable on watchOS and tvOS |
+| Siri AI is available on watchOS 27.3 (news post) | `@AppIntent(.tool)` and `@AppEntity(.generable)` are unavailable on watchOS and tvOS; card snippets and the entity-property arguments (except `indexingKey:`/`customIndexingKey:`) compile there |
 | Placing an order and paying makes a poor tool (DocC `ToolIntent`) vs. purchases and bookings should be tools (Xcode guide) | Unresolved; not measurable without device runs. Ask the developer, and confirm before the irreversible step |
 
 ## Resources

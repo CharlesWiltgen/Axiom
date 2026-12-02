@@ -33,8 +33,8 @@ Questions you can ask your assistant that will draw from this skill:
 - **The two-trace workflow** – record a baseline, make the change, record the current trace exercising the *same* workload, then compare.
 - **Reading the deltas** – inclusive vs. self share, the severity ranking (% delta × absolute time), the regression and improvement lists, and why to check both traces' total CPU before trusting a falling share.
 - **A CI recipe** – a shell gate plus a GitHub Actions example using `--fail-on-regression`.
-- **Exit-code semantics** – `0` clean, `2` usage/environment error, `3` a CPU regression met the threshold or hangs regressed under the gate, `8` output-write error.
-- **Caveats** – raw-address frames are excluded (ASLR), the top-frame cutoff can overstate a delta, millisecond deltas are approximate, and network and hang deltas are totals only (hangs only when both traces recorded the Hangs instrument).
+- **Exit-code semantics** – `0` clean, `2` usage/environment error, `3` a CPU regression met the threshold or hangs regressed under the gate, `4` CPU or hangs is in only one trace, nothing is in common, or app frames are raw addresses, under the gate, `8` output-write error.
+- **Caveats** – raw-address frames are excluded (ASLR), the top-frame cutoff can overstate a delta, millisecond deltas are approximate, and network and hang deltas are totals only (hangs only when both traces recorded the Hangs instrument; CPU or hangs in only one trace fails the gate).
 - **The GUI alternative** – Instruments in Xcode 27 has built-in Run Comparisons for interactive before/after analysis; `xcprof compare` remains the headless/CI path.
 
 ## Documentation Scope

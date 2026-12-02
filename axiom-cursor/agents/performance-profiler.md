@@ -91,7 +91,7 @@ Consume the structured fields — do not grep:
 - `summary` — target, device, duration, recording mode.
 - `support[]` — per family `{family, status}`. **This is the honesty gate** (table below).
 - `user_frames[]` then `hot_frames[]` — `{name, binary, inclusive_pct, self_pct, inclusive_ms, self_ms}`. Lead with `user_frames` (app code); `hot_frames` includes system frames.
-- `hangs` — what the Hangs instrument measured (present when the trace recorded it; the `cpu`, `network` and `full` presets do): `count`, `severe`, `total_ms`, `longest_ms`, `top_by_duration[]` `{start_ms, duration_ms, type, process, thread}`, `shorter_events`. Lead with this for any responsiveness question.
+- `hangs` — what the Hangs instrument measured (present when the trace recorded it; the `cpu`, `network`, `full` and `full-ios` presets do): `count`, `severe`, `total_ms`, `longest_ms`, `top_by_duration[]` `{start_ms, duration_ms, type, process, thread}`, `shorter_events`. Lead with this for any responsiveness question.
 - `main_thread` — the approximate main-thread stall signal; a cross-check when `hangs` is present, the only signal when it isn't.
 - `notes[]` — caveats to pass through (symbolication gaps, approximate stalls).
 
@@ -147,7 +147,7 @@ For instruments `analyze` doesn't parse yet (SwiftUI, Swift Tasks/Actors), repor
 
 ## Comparison (before / after)
 
-Use `axiom_xcprof_compare` with `baseline` and `current` to diff two traces. It reports per-function CPU-share deltas (`incl_pct_delta`, `self_pct_delta`, `incl_ms_delta`), classifies each frame as `changed` / `new` / `gone`, and flags any frame at or above `thresholdPct` (default 5) as a regression. When both traces recorded the Hangs instrument it also diffs hangs, and more hangs or more severe hangs count as a regression. Set `failOnRegression: true` for CI gating, and pass `dsym: "<path>"` to symbolicate both traces. Record the baseline and current under the same workload — `compare` assumes a like-for-like capture. See `/axiom-compare-traces` and `axiom-performance (skills/trace-comparison.md)`.
+Use `axiom_xcprof_compare` with `baseline` and `current` to diff two traces. It reports per-function CPU-share deltas (`incl_pct_delta`, `self_pct_delta`, `incl_ms_delta`), classifies each frame as `changed` / `new` / `gone`, and flags any frame at or above `thresholdPct` (default 5) as a regression. When both traces recorded the Hangs instrument it also diffs hangs, and more hangs or more severe hangs count as a regression; when CPU or hangs is in only one trace, nothing is in common, or every app frame in a trace's top frames is a raw address, `not_comparable` names it, `notes` says why, and a CI gate exits 4. Set `failOnRegression: true` for CI gating, and pass `dsym: "<path>"` to symbolicate a single build. An explicit `dsym` covers only the build whose UUID it matches, so for two different builds omit it and make both dSYMs findable by Spotlight. Record the baseline and current under the same workload — `compare` assumes a like-for-like capture. See `/axiom-compare-traces` and `axiom-performance (skills/trace-comparison.md)`.
 
 ## Error handling
 

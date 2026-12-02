@@ -57,8 +57,8 @@ state, not an error.
 ```
 1. XcodeListWorkspaces → empty?
 2a. Existing project → XcodeOpenWorkspace(path: "/abs/path/MyApp.xcodeproj")
-2b. New project     → XcodeListTemplates → XcodeNewProject(...)
-3. Use the returned workspaceIdentifier for everything after
+2b. New project     → XcodeListTemplates(kind: "project", platformFilter: ["ios"]) → XcodeNewProject(...) → XcodeOpenWorkspace(path: <returned projectPath>)
+3. Use the workspaceIdentifier from XcodeOpenWorkspace (or from step 1 if already open) for everything after
 ```
 
 `XcodeOpenWorkspace` takes an **absolute** path to a `.xcworkspace` or `.xcodeproj` (not a
@@ -91,10 +91,9 @@ Iteratively build, diagnose, and fix until the project compiles.
 7. If same error persists after 3 attempts → fall back to axiom-build (skills/xcode-debugging.md)
 ```
 
-**Filter the build log, don't parse it raw**: `GetBuildLog` takes `severity` (errors only, or
-warnings and above), plus `pattern` (regex against the message) and `glob` (against the issue
-path). Filtering server-side is what makes the log usable — an unfiltered log is raw compiler
-output with noise.
+**Filter the build log server-side**: `GetBuildLog` takes `severity` (`remark`, `warning` or
+`error`, the default, meaning that level and above), `pattern` (regex against the message, task
+description, command line and console output) and `glob` (issue path or build-task location).
 
 **Project-wide vs per-file**: `GetBuildLog` is the project-wide diagnostics source.
 `XcodeRefreshCodeIssuesInFile` **requires** `filePath` and returns current compiler diagnostics
@@ -246,10 +245,8 @@ Query Apple's documentation corpus through MCP.
 ```
 
 **Check that the tool is listed before calling it.** The server advertises
-`capabilities.tools.listChanged: true`. 27.3 betas 1–2, the released 27.2 (27B52), the 27.2 RC, the released 27.0 and
-its beta 6 list `DocumentationSearch` with no workspace open; the 27.1 RC (27A9275)
-lists it too. On 27.2 beta 2 (27B5028f), `DocumentationSearch` is absent from both the
-unapproved/no-workspace and approved/with-workspace captures. A shorter list alone does not
+`capabilities.tools.listChanged: true`, and 27.2 beta 2 (27B5028f) leaves this tool out (per-build
+lists: `axiom-xcode-mcp (skills/xcode-mcp-ref.md)`). A shorter list alone does not
 establish a workspace or approval problem. Re-list and check the selected Xcode/build and
 `xcrun mcp-server status`. When the tool is unavailable, use `axiom-apple-docs` for bundled
 guides and SDK-first Apple documentation research.
@@ -296,16 +293,22 @@ by `xcrun agent skills export`. Read them from
 
 **Two roles.** The coordinator (you) never translates and never reads the style guide. It
 prepares, surveys, fetches keys and delegates. Each translator sub-agent loads
-`xcode-integration:translation`, reads its locale's `translation/references/styleguide_<locale>.md`
+`xcode-integration:translation`, reads its locale's `translation/references/styleguide_<locale>.md.packaged` (Apple's skills link to reference files without `.packaged`)
 in full, and translates its batch.
 
 ```
 Coordinator:
-1. LocalizationPlanner(workspaceIdentifier, targetLocaleIdentifiers: ["de","fr"])  → adds languages, builds, syncs; localizableFiles
+1. Adding a language, or translating a project or feature (no locales = build and sync only).
+   For a few named strings, skip steps 1–3 and confirm with StringCatalogRead instead of step 5.
+   LocalizationPlanner(workspaceIdentifier, targetLocaleIdentifiers: ["de","fr"])  → adds languages, builds, syncs; localizableFiles
 2. LocalizationStatus(workspaceIdentifier, queryKind: "translation")               → counts per catalog × locale, never keys
 3. StringCatalogRead(workspaceIdentifier, filePath, locale, query: "translation.new") → keys; repeat with offset = nextOffset until it is absent
 4. Batches of ≤30 keys (app-name keys first) → sub-agents, at most 3 running at once; give each the
-   locale, catalog path, verbatim keys and the user's terminology (it outranks the style guide)
+   locale, catalog path, verbatim keys and the user's terminology (it outranks the style guide). Tell each to use
+   xcode-integration:translation (outside Xcode, give the path to translation/SKILL.md.packaged), read
+   references/styleguide_<locale>.md.packaged in full before the first string (every references/ link
+   needs .packaged added; a missing style guide means the locale has none), translate only the listed
+   keys, skip LocalizationPlanner and spawn no sub-agents
 5. LocalizationStatus(queryKind: "translation") again → confirm counts moved
 Translator sub-agent, per key: StringCatalogTranslationContext → read the code at usageLocations → StringCatalogWriteTranslation
 ```
@@ -348,9 +351,10 @@ use Xcode's tools yet. Call XcodeOpenWorkspace or XcodeNewProject first…"* —
 and `tools/list` still succeed, so a full tool list does not mean you can call anything. (Xcode 27
 beta 5 and earlier hung on the call instead of failing.)
 
-**Pre-flight check**: before issuing tool calls, confirm your agent appears in
-`xcrun mcp-server status` under `Permitted agents`. If it doesn't, call `XcodeOpenWorkspace` or
-`XcodeNewProject` to raise the approval prompt on the host, or `sudo xcrun mcp-server approve <id>`.
+**Pre-flight check**: headless, confirm your agent appears under `Permitted agents` in
+`xcrun mcp-server status`; if it doesn't, call `XcodeOpenWorkspace` or `XcodeNewProject` to raise
+the approval prompt on the host, or `sudo xcrun mcp-server approve <id>`. Attached, approve Xcode's
+dialog when the client connects; if you missed it, reconnect (a new PID prompts again).
 
 **Unsigned agents can't hold durable trust.** Clicking "Always allow" for a shell-launched client
 still yields a ~24-hour grant, matching `approve --help` ("`--always` — signed agents and folders

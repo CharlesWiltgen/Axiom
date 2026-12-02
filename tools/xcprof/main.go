@@ -43,10 +43,12 @@ analyze flags:
 
 compare flags:
   --threshold-pct <n>    inclusive CPU-share rise (percentage points) counted as a regression (default 5)
-  --fail-on-regression   exit 3 when any regression meets the threshold (CI gate)
+  --fail-on-regression   exit 3 when a CPU regression meets the threshold or hangs regress,
+                         4 when CPU or hangs is in only one trace, nothing is in common,
+                         or app frames are raw addresses (CI gate)
   --human                human-readable markdown (default: compact JSON)
   --both                 emit markdown then compact JSON
-  --dsym <path>          symbolicate both traces (default: auto-discover by UUID)
+  --dsym <path>          symbolicate frames whose build UUID it matches (default: auto-discover each by UUID)
 
 Output is JSON-compact (LLM-lean) or terse markdown. Phase 2 covers the CPU
 family end to end (record → analyze → compare); memory/network/energy parsing

@@ -35,20 +35,20 @@ Diffs two Instruments `.trace` recordings with **xcprof compare** — function-l
    xcprof compare baseline.trace current.trace --human
    ```
    MCP-only clients: `axiom_xcprof_compare` with the two returned paths as `baseline` and `current`.
-   For a CI gate, add `--fail-on-regression` (exit 3 when any function's inclusive CPU share rose ≥ `--threshold-pct`, default 5, or when both traces recorded hangs and the current one has more hangs or more severe hangs):
+   For a CI gate, add `--fail-on-regression` (exit 3 when any function's inclusive CPU share rose ≥ `--threshold-pct`, default 5, or when both traces recorded hangs and the current one has more hangs or more severe hangs; exit 4 when CPU or hangs is in only one trace, or nothing is in common):
    ```bash
    xcprof compare baseline.trace current.trace --fail-on-regression --threshold-pct 5
    ```
-   MCP-only clients: `axiom_xcprof_compare` with `baseline`, `current`, `failOnRegression: true`, and `thresholdPct: 5`; a regression shows as a trailing `(xcprof exit 3: …)` line.
+   MCP-only clients: `axiom_xcprof_compare` with `baseline`, `current`, `failOnRegression: true`, and `thresholdPct: 5`; a regression shows as a trailing `(xcprof exit 3: …)` line, and traces it could not compare as `(xcprof exit 4: …)`.
 
-4. **Interpret honestly.** Report the regressions (sorted by severity = % delta × absolute time) and improvements. Note when frames were excluded for being unsymbolicated; for release builds, pass `--dsym` (MCP-only clients: pass `dsym`). Deltas are percentage-points of CPU-cycle share — the only quantity comparable across two runs of different total work.
+4. **Interpret honestly.** Report the regressions (sorted by severity = % delta × absolute time) and improvements. Note when frames were excluded for being unsymbolicated; for release builds, make both dSYMs findable by Spotlight, or pass `--dsym` when both traces come from one build (MCP-only clients: pass `dsym`). Deltas are percentage-points of CPU-cycle share — the only quantity comparable across two runs of different total work.
 
 ## Flags
 
 - `--threshold-pct <n>` — inclusive CPU-share rise (percentage points) counted as a regression (default 5).
-- `--fail-on-regression` — exit 3 when any regression meets the threshold (the CI gate).
+- `--fail-on-regression` — exit 3 when a CPU regression meets the threshold or hangs regress (the CI gate). Exit 4 means CPU or hangs is in only one trace, or nothing is in common, or every app frame in a trace's top frames is a raw address; `notes` says why. Two traces that both lack hangs pass on CPU alone.
 - `--human` / `--both` — markdown, or markdown then JSON (default is compact JSON).
-- `--dsym <path>` — symbolicate both traces (default: auto-discover by UUID).
+- `--dsym <path>` — symbolicate with this dSYM or Mach-O (default: auto-discover by UUID). It covers only the build whose UUID it matches; for two builds, omit it and make both dSYMs findable by Spotlight.
 
 ## Prefer Natural Language?
 

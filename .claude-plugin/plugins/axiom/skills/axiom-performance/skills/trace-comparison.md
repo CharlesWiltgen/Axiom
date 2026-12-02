@@ -59,7 +59,8 @@ set -euo pipefail
 xcprof compare baseline.trace current.trace \
   --fail-on-regression --threshold-pct 5 --both
 # exits 3 if any function's inclusive CPU share rose ≥ 5 percentage points,
-# or (both traces recorded Hangs) the current trace has more hangs or more severe hangs
+# or (both traces recorded Hangs) the current trace has more hangs or more severe hangs;
+# exits 4 if CPU or hangs is in only one trace, nothing is in common, or app frames are raw addresses
 ```
 
 GitHub Actions:
@@ -91,16 +92,18 @@ Start the threshold loose (10–15pp) to catch only gross regressions, then tigh
 |------|---------|
 | `0` | compared cleanly — no CPU regression met the threshold and hangs didn't regress, OR `--fail-on-regression` wasn't set |
 | `2` | usage/environment error (trace missing, bad args, export failed) |
-| `3` | a CPU regression met `--threshold-pct` or hangs regressed, AND `--fail-on-regression` was set (the CI gate). Gate on `regressed`, not `regression_count`, which counts CPU frames only |
+| `3` | a CPU regression met `--threshold-pct` or hangs regressed, AND `--fail-on-regression` was set (the CI gate). A JSON consumer passes only on `regressed: false` with no `not_comparable`; `regression_count` counts CPU frames only |
+| `4` | CPU or hangs could not be compared, AND `--fail-on-regression` was set: only one trace has it, the traces share neither, or a trace's app frames are all raw addresses. For those, omit `--dsym` so each trace's dSYM is found by UUID. Two traces that both lack hangs (or both lack CPU) still exit 0 on what they share |
 | `8` | output-write error (the diff itself succeeded) |
 
-`3` is distinct from `2` so an agent can tell "the app got slower" from "the tool broke."
+`3` and `4` are distinct from `2` so an agent can tell "the app got slower" and "the gate couldn't check" from "the tool broke." A regression found in what was compared exits 3 even when something else wasn't.
 
 ## Caveats
 
-- **Symbolicate both traces.** Frames are matched by `(binary, function name)`. Raw-address frames (`0x…`) don't match across builds (ASLR), so they're excluded from the diff and counted in a note. Pass `--dsym <path>` (or rely on UUID auto-discovery) for symbol-level deltas on release builds.
+- **Symbolicate both traces.** Frames are matched by `(binary, function name)`. Raw-address frames (`0x…`) don't match across builds (ASLR), so they're excluded from the diff and counted in a note. Omit `--dsym` so each trace's dSYM is found by UUID through Spotlight; pass it only when both traces come from one build.
 - **Top-frame cutoff.** Compare diffs each trace's top frames; a function absent from the other trace's top list is treated as `0%`. A frame just below the cutoff in one trace can therefore overstate its delta slightly. The severity rank and threshold keep trivial frames out of the gate.
 - **ms is approximate.** Percentage-point deltas are exact (cycle share); ms deltas are a sample-share estimate and shift with window length. Gate on `--threshold-pct`, not ms.
+- **Record both traces the same way.** CPU and hangs are each compared only when both traces have them. If one trace lacks either, `not_comparable` names it, `notes` says why, and the gate exits 4; an idle trace with no CPU samples counts as lacking CPU, so two idle traces pass on hangs alone; if neither trace measured hangs, the gate covers CPU only and the verdict says so. Re-record a baseline made before the presets recorded Hangs. A recording that fell back without Hangs (see `record`'s notes) exits 4 against a baseline that has them: record both again, or record both with `--instrument "CPU Profiler"`. Hang deltas are totals.
 - **Network deltas are totals only.** Per-connection matching across runs is unreliable (ephemeral ports, per-run serials), so only total rx/tx byte deltas are reported.
 
 ## Resources

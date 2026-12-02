@@ -529,3 +529,12 @@ func TestExecRunInterruptible(t *testing.T) {
 		})
 	}
 }
+
+func TestMergeLaunchCleanupKeepsBoth(t *testing.T) {
+	a := &LaunchCleanup{Killed: []int{1}, Survivors: []LaunchSurvivor{{PID: 2}}, Errors: []string{"a"}}
+	b := &LaunchCleanup{Killed: []int{3}, Survivors: []LaunchSurvivor{{PID: 4}}, Errors: []string{"b"}}
+	want := &LaunchCleanup{Killed: []int{1, 3}, Survivors: []LaunchSurvivor{{PID: 2}, {PID: 4}}, Errors: []string{"a", "b"}}
+	if got := mergeLaunchCleanup(a, b); !reflect.DeepEqual(got, want) {
+		t.Errorf("merge = %+v, want %+v", got, want)
+	}
+}

@@ -1,6 +1,11 @@
 package main
 
 import (
+	"bytes"
+	"context"
+	"math"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -114,9 +119,9 @@ func TestSummarizeHangsTypes(t *testing.T) {
 	hang := syntheticHang("Hang", 8000, 400)
 	in := []Hang{
 		hang, critical, severe,
-		syntheticHang("Microhang", 9000, 150),
-		syntheticHang("Brief Unresponsiveness", 9500, 120),
-		syntheticHang("Potential Interaction Delay", 9800, 80),
+		syntheticHang("Microhang", 9000, 1150),
+		syntheticHang("Brief Unresponsiveness", 11500, 1120),
+		syntheticHang("Potential Interaction Delay", 13800, 1080),
 	}
 	want := HangsReport{Count: 3, Severe: 2, TotalMS: 4900, LongestMS: 3000, TopByDuration: []Hang{critical, severe, hang}, ShorterEvents: 3}
 	if got := summarizeHangs(in, 0, 0, 10); !reflect.DeepEqual(got, want) {
@@ -252,5 +257,69 @@ func TestRenderMarkdownHangsSection(t *testing.T) {
 		if mainAt >= 0 && hangsAt > mainAt {
 			t.Errorf("%s: Hangs section should precede the approximate Main thread section", c.name)
 		}
+	}
+}
+
+// Older Xcodes used hang-type values the current list does not have.
+func TestSummarizeHangsClassifiesUnknownTypesByDuration(t *testing.T) {
+	long, hang := syntheticHang("Legacy", 0, 3000), syntheticHang("Legacy", 5000, 501)
+	atFloor := syntheticHang("Legacy", 9000, 500)
+	atFloor.durationNS += 400_000 // 500.4 ms rounds to 500 but is above the floor
+	in := []Hang{long, hang, syntheticHang("Legacy", 9000, 500)}
+	want := HangsReport{Count: 2, TotalMS: 3501, LongestMS: 3000, TopByDuration: []Hang{long, hang}, ShorterEvents: 1}
+	if got := summarizeHangs(in, 0, 0, 10); !reflect.DeepEqual(got, want) {
+		t.Errorf("summarizeHangs = %+v, want %+v", got, want)
+	}
+	if got := summarizeHangs([]Hang{atFloor}, 0, 0, 10); got.Count != 1 {
+		t.Errorf("a 500.4 ms unknown hang: count %d, want 1", got.Count)
+	}
+}
+
+func TestSummarizeHangsHugeWindow(t *testing.T) {
+	got := summarizeHangs([]Hang{fixturePlain, fixtureSevere}, 1000, math.MaxInt64, 10)
+	if got.Count != 2 {
+		t.Errorf("Count = %d, want 2", got.Count)
+	}
+	if got := summarizeHangs([]Hang{fixturePlain, fixtureSevere}, math.MaxInt64, 0, 10); got.Count != 0 {
+		t.Errorf("Count = %d for a window after the trace, want 0", got.Count)
+	}
+}
+
+func TestParseHangsRequiresItsColumns(t *testing.T) {
+	data := mustReadTestdata(t, "potential-hangs.xml")
+	for _, column := range []string{"start", "duration", "hang-type"} {
+		renamed := bytes.Replace(data, []byte("<mnemonic>"+column+"</mnemonic>"), []byte("<mnemonic>renamed</mnemonic>"), 1)
+		if _, err := parseHangs(renamed); err == nil || !strings.Contains(err.Error(), column) {
+			t.Errorf("without %s: err = %v, want one naming the column", column, err)
+		}
+	}
+}
+
+func mustReadTestdata(t *testing.T, name string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("testdata", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+func TestAnalyzeTraceExportsHangs(t *testing.T) {
+	origTOC, origTable := exportTOC, exportTable
+	t.Cleanup(func() { exportTOC, exportTable = origTOC, origTable })
+	toc := bytes.Replace(mustReadTestdata(t, "toc.xml"), []byte(`schema="cpu-profile"`), []byte(`schema="potential-hangs"`), 1)
+	exportTOC = func(context.Context, string) ([]byte, error) { return toc, nil }
+	var paths []string
+	exportTable = func(_ context.Context, _ string, xpath string) ([]byte, error) {
+		paths = append(paths, xpath)
+		return mustReadTestdata(t, "potential-hangs.xml"), nil
+	}
+	rep, err := analyzeTrace(context.Background(), "app.trace", analyzeOpts{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{`/trace-toc/run[@number="1"]/data/table[@schema="potential-hangs"]`}
+	if !reflect.DeepEqual(paths, want) || rep.Hangs == nil || rep.Hangs.Count != 2 {
+		t.Errorf("exported %v with hangs %+v, want %v and 2 hangs", paths, rep.Hangs, want)
 	}
 }

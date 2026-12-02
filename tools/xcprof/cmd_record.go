@@ -556,21 +556,60 @@ func runRecord(out io.Writer, args []string) int {
 	if spec.launchToken != "" {
 		rep.LaunchCleanup = cleanupLaunch(ctx, spec.launchToken, launchCommandLines(spec.launchCmd, cwd))
 	}
-	if kept, retry := retryInstrumentsWithoutHangs(usedPreset, spec.instruments, res); retry && sigCtx.Err() == nil {
-		// The failed bundle is ours: the output path was checked to be absent above.
-		if err := os.RemoveAll(outPath); err != nil {
-			fmt.Fprintln(os.Stderr, "record: remove the failed trace before retrying:", err)
-			return 2
-		}
-		spec.instruments = kept
-		argv = buildRecordArgv(spec)
-		rep.Instruments = kept
-		rep.Command = append([]string{"xcrun"}, argv...)
-		rep.Notes = append(rep.Notes, noteRetriedWithoutHangs)
-		res, runErr = runRecordCmd(sigCtx, limitD+recordExecGrace, argv)
-		if spec.launchToken != "" {
-			second := cleanupLaunch(ctx, spec.launchToken, launchCommandLines(spec.launchCmd, cwd))
-			rep.LaunchCleanup = mergeLaunchCleanup(rep.LaunchCleanup, second)
+	keptFirst := false
+	if kept, retry := retryInstrumentsWithoutHangs(usedPreset, spec.instruments, res, runErr); retry && sigCtx.Err() == nil {
+		// Set the failed bundle aside rather than delete it: it may hold readable data,
+		// and the retry can fail too. The name is unique so that a leftover from a crash
+		// is never mistaken for this recording.
+		aside := fmt.Sprintf("%s.first-%d.trace", strings.TrimSuffix(outPath, ".trace"), time.Now().UnixNano())
+		renameErr := os.Rename(outPath, aside)
+		if renameErr != nil && !errors.Is(renameErr, os.ErrNotExist) {
+			rep.Notes = append(rep.Notes, "the recording reported \""+kernelTracingUnsupported+
+				"\" and was not retried without Hangs, because its trace could not be set aside: "+renameErr.Error())
+		} else {
+			setAside := renameErr == nil
+			firstRes, firstErr := res, runErr
+			retrySpec := spec
+			retrySpec.instruments = kept
+			argv = buildRecordArgv(retrySpec)
+			res, runErr = runRecordCmd(sigCtx, limitD+recordExecGrace, argv)
+			if spec.launchToken != "" {
+				second := cleanupLaunch(ctx, spec.launchToken, launchCommandLines(spec.launchCmd, cwd))
+				rep.LaunchCleanup = mergeLaunchCleanup(rep.LaunchCleanup, second)
+			}
+			_, retryErr := os.Stat(outPath)
+			switch {
+			case retryErr == nil:
+				spec = retrySpec
+				rep.Instruments = kept
+				rep.Command = append([]string{"xcrun"}, argv...)
+				firstTrace := ""
+				if setAside {
+					// Delete the first trace only when xctrace says it can't read it and the
+					// retry is sound. Any other export error leaves it in place.
+					if traceUnreadable(sigCtx, aside) && retryRecorded(sigCtx, res, runErr) && traceExports(sigCtx, outPath) && sigCtx.Err() == nil {
+						if err := os.RemoveAll(aside); err != nil {
+							rep.Notes = append(rep.Notes, "the first trace, which xctrace couldn't read, could not be fully deleted: "+aside+" ("+err.Error()+")")
+						}
+					} else {
+						firstTrace = aside
+					}
+				}
+				rep.Notes = append(rep.Notes, retriedWithoutHangsNote(len(spec.launchCmd) > 0, firstTrace))
+			case setAside:
+				keptFirst = true
+				if err := os.Rename(aside, outPath); err != nil {
+					// Report the first trace where it is rather than a path that no longer exists.
+					rep.Notes = append(rep.Notes, "the first trace is at "+aside+" and could not be moved back: "+err.Error())
+					outPath, rep.Trace = aside, aside
+				}
+				rep.Notes = append(rep.Notes, "the first recording reported \""+kernelTracingUnsupported+
+					"\"; re-recording without Hangs wrote no trace"+errSuffix(runErr)+", so the first one was kept"+ranTwice(spec))
+				res, runErr = firstRes, firstErr
+			default:
+				rep.Problems = append(rep.Problems, "the first recording failed"+errSuffix(firstErr)+
+					" with \""+kernelTracingUnsupported+"\" and was retried without Hangs"+ranTwice(spec))
+			}
 		}
 	}
 	stopSignals()
@@ -603,9 +642,12 @@ func runRecord(out io.Writer, args []string) int {
 	case IsTimeoutError(runErr):
 		rep.Notes = append(rep.Notes,
 			"recording exceeded the exec budget and was terminated; the saved trace may be incomplete")
-	case runErr != nil:
-		rep.Notes = append(rep.Notes,
-			"xctrace returned a non-zero exit ("+runErr.Error()+") but the trace was saved; this is expected when a launched target is terminated at the time limit")
+	case runErr != nil && !keptFirst:
+		note := "xctrace returned a non-zero exit (" + runErr.Error() + ") but the trace was saved"
+		if len(spec.launchCmd) > 0 {
+			note += "; this is expected when a launched target is terminated at the time limit"
+		}
+		rep.Notes = append(rep.Notes, note)
 	}
 	// A saved bundle can still be unfinalized (interrupted recording) or
 	// memory/energy-only, so `export --toc` — the same probe analyze uses —
@@ -678,14 +720,59 @@ func dryRunSuffix(dry bool) string {
 // load; each instrument alone recorded every time. The cause is unconfirmed.
 const kernelTracingUnsupported = "does not support kernel tracing"
 
-const noteRetriedWithoutHangs = "the first recording failed with \"" + kernelTracingUnsupported +
-	"\", so it was discarded and re-recorded without the preset's Hangs instrument; analyze reports hangs as not_present, and a --launch target ran twice"
+func errSuffix(err error) string {
+	if err == nil {
+		return ""
+	}
+	return " (" + err.Error() + ")"
+}
+
+func traceExports(ctx context.Context, trace string) bool {
+	_, err := exportTOC(ctx, trace)
+	return err == nil
+}
+
+// traceUnreadable is xctrace's own verdict that a trace has nothing to export; a
+// timeout or any other failure to ask doesn't count.
+func traceUnreadable(ctx context.Context, trace string) bool {
+	_, err := exportTOC(ctx, trace)
+	return isMissingExportableTables(err)
+}
+
+func ranTwice(spec recordSpec) string {
+	if len(spec.launchCmd) > 0 {
+		return ". The --launch target ran twice"
+	}
+	return ""
+}
+
+// retriedWithoutHangsNote says what the retry did with the first trace: discarded, or
+// kept at firstTrace.
+func retriedWithoutHangsNote(launched bool, firstTrace string) string {
+	note := "the first recording failed with \"" + kernelTracingUnsupported +
+		"\", so it was re-recorded without the preset's Hangs instrument; analyze reports hangs as not_present"
+	if firstTrace != "" {
+		note += ". The first trace may still hold usable data and is kept at " + firstTrace
+	}
+	if launched {
+		note += ". The --launch target ran twice"
+	}
+	return note
+}
+
+// retryRecorded reports whether the retry's bundle can replace the first one. A non-zero
+// exit alone doesn't disqualify it: launches end that way at the time limit.
+func retryRecorded(ctx context.Context, res ExecResult, runErr error) bool {
+	return ctx.Err() == nil && !IsTimeoutError(runErr) &&
+		!strings.Contains(string(res.Stdout)+string(res.Stderr), kernelTracingUnsupported)
+}
 
 // retryInstrumentsWithoutHangs decides whether a failed recording is retried
 // without Hangs, returning the instruments to use. Only a preset's Hangs is
-// dropped: an explicit --instrument Hangs is the user's choice and fails as is.
-func retryInstrumentsWithoutHangs(preset string, instruments []string, res ExecResult) ([]string, bool) {
-	if preset == "" || !slices.Contains(instruments, "Hangs") {
+// dropped: an explicit --instrument Hangs is the user's choice and fails as is. xctrace can
+// print the same text for a run that succeeded.
+func retryInstrumentsWithoutHangs(preset string, instruments []string, res ExecResult, runErr error) ([]string, bool) {
+	if runErr == nil || preset == "" || !slices.Contains(instruments, "Hangs") {
 		return nil, false
 	}
 	if !strings.Contains(string(res.Stdout)+string(res.Stderr), kernelTracingUnsupported) {

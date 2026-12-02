@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"strings"
 )
@@ -29,9 +30,9 @@ func parseCompareArgs(args []string) (string, string, compareOpts, int) {
 	fs.SetOutput(os.Stderr)
 	human := fs.Bool("human", false, "human-readable markdown (default: compact JSON)")
 	both := fs.Bool("both", false, "emit markdown then compact JSON")
-	failOn := fs.Bool("fail-on-regression", false, "exit 3 if a CPU regression meets --threshold-pct or hangs regressed (more hangs or more severe hangs)")
+	failOn := fs.Bool("fail-on-regression", false, "exit 3 if a CPU regression meets --threshold-pct or hangs regressed (more hangs or more severe hangs), 4 if CPU or hangs is in only one trace, the traces share neither, or app frames are raw addresses")
 	threshold := fs.Float64("threshold-pct", 5.0, "inclusive CPU-share increase (percentage points) counted as a regression")
-	dsym := fs.String("dsym", "", "path to a .dSYM/Mach-O for symbolicating both traces (default: auto-discover by UUID)")
+	dsym := fs.String("dsym", "", "path to a .dSYM/Mach-O; symbolicate frames whose build UUID it matches (default: auto-discover each by UUID)")
 
 	positionals, err := parseInterspersed(fs, args)
 	if err != nil {
@@ -48,7 +49,7 @@ func parseCompareArgs(args []string) (string, string, compareOpts, int) {
 	// A non-positive threshold is nonsense: 0 makes every unchanged frame (delta
 	// 0 >= 0) a regression, and a negative value flips improvements into the
 	// regression bucket. Reject it rather than silently mis-gate CI.
-	if *threshold <= 0 {
+	if !(*threshold > 0) || math.IsInf(*threshold, 0) {
 		fmt.Fprintf(os.Stderr, "compare: --threshold-pct must be > 0 (got %v)\n", *threshold)
 		return "", "", compareOpts{}, 2
 	}
@@ -94,15 +95,25 @@ func runCompare(out io.Writer, args []string) int {
 	if wcode := writeCompare(out, rep, opts.human, opts.both); wcode != 0 {
 		return wcode
 	}
-	return compareExitCode(rep, opts.failOnRegression)
+	exit := compareExitCode(rep, opts.failOnRegression)
+	if exit == 4 {
+		fmt.Fprintf(os.Stderr, "compare: not comparable: %s (see notes)\n", strings.Join(rep.NotComparable, ", "))
+	}
+	return exit
 }
 
-// compareExitCode gates CI on regressions: 3 when a CPU regression met the
-// threshold or hangs regressed, AND --fail-on-regression was set, 0 otherwise (distinct from 2
-// usage / 8 I/O so an agent can tell "slower" from "broke").
+// compareExitCode gates CI under --fail-on-regression: 3 when a CPU regression met
+// the threshold or hangs regressed, 4 when something the gate covers could not be
+// compared, 0 otherwise. Both are distinct from 2 usage / 8 I/O, so an agent can tell
+// "slower" and "not comparable" from "broke".
 func compareExitCode(rep CompareReport, failOnRegression bool) int {
-	if failOnRegression && rep.Regressed {
+	switch {
+	case !failOnRegression:
+		return 0
+	case rep.Regressed:
 		return 3
+	case len(rep.NotComparable) > 0:
+		return 4
 	}
 	return 0
 }
@@ -158,15 +169,26 @@ func renderCompareMarkdown(rep CompareReport) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# xcprof compare — %s → %s\n\n", rep.Baseline.Trace, rep.Current.Trace)
 
-	verdict := "no regression"
-	hangsRegressed := rep.Hangs != nil && rep.Hangs.Regressed
+	cpuCompared := rep.CPUCompared
+	cpu := "no CPU regression"
 	switch {
-	case hangsRegressed && rep.RegressionCount > 0:
-		verdict = fmt.Sprintf("%s; %d CPU regression(s)", hangVerdict(rep.Hangs), rep.RegressionCount)
-	case hangsRegressed:
-		verdict = hangVerdict(rep.Hangs) + "; no CPU regression"
+	case !cpuCompared:
+		cpu = "CPU not compared"
 	case rep.RegressionCount > 0:
-		verdict = fmt.Sprintf("%d regression(s)", rep.RegressionCount)
+		cpu = fmt.Sprintf("%d CPU regression(s)", rep.RegressionCount)
+	}
+	var verdict string
+	switch {
+	case rep.Hangs == nil:
+		verdict = cpu + "; hangs not compared"
+	case rep.Hangs.Regressed:
+		verdict = hangVerdict(rep.Hangs) + "; " + cpu
+	case !cpuCompared:
+		verdict = "no hang regression; " + cpu
+	case rep.RegressionCount > 0:
+		verdict = cpu
+	default:
+		verdict = "no regression"
 	}
 	fmt.Fprintf(&b, "**Verdict:** %s (threshold %.1fpp inclusive CPU share)\n", verdict, rep.ThresholdPct)
 

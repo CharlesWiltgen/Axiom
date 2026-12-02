@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -53,9 +54,9 @@ type NetworkDelta struct {
 // HangsDelta is the trace-level shift in what the Hangs instrument measured.
 // Hangs aren't matched one to one across runs (timing differs), so only the
 // totals are diffed. Regressed is true when the current trace has more hangs or
-// more severe hangs: each is ≥250 ms of main-thread blocking, so a new one in a
+// more severe hangs: each is a main-thread block Instruments calls a hang, so a new one in a
 // same-workload comparison is a user-visible change. Durations alone don't
-// count, since they vary run to run; a hang that grows past 1 s turns severe.
+// count, since they vary run to run; a hang that grows enough turns severe.
 type HangsDelta struct {
 	BaselineCount     int   `json:"baseline_count"`
 	CurrentCount      int   `json:"current_count"`
@@ -78,7 +79,8 @@ type HangsDelta struct {
 // compares the count against the array length to know how many were elided.
 // RegressionCount and Regressions cover CPU frames only. Regressed is true when
 // there is a CPU regression OR Hangs.Regressed, so gate on Regressed, not on
-// RegressionCount: a hang-only regression has regression_count 0.
+// RegressionCount: a hang-only regression has regression_count 0. Check NotComparable
+// too: a trace pair that could not be compared has Regressed false.
 type CompareReport struct {
 	Tool             string        `json:"tool"`
 	Version          string        `json:"version"`
@@ -92,7 +94,13 @@ type CompareReport struct {
 	Network          *NetworkDelta `json:"network,omitempty"`
 	Hangs            *HangsDelta   `json:"hangs,omitempty"`
 	Regressed        bool          `json:"regressed"`
-	Notes            []string      `json:"notes,omitempty"`
+	// CPUCompared is whether CPU frames were diffed; the verdict reads it.
+	CPUCompared bool `json:"cpu_compared"`
+	// NotComparable names what the gate covers ("cpu", "hangs") but could not compare:
+	// only one trace has it, or its CPU frames are all raw addresses. It names both when
+	// nothing could be compared. A pass needs !Regressed and an empty NotComparable.
+	NotComparable []string `json:"not_comparable,omitempty"`
+	Notes         []string `json:"notes,omitempty"`
 }
 
 // diffReports diffs two analyze reports into a regression/improvement view.
@@ -136,8 +144,42 @@ func diffReports(baseline, current AnalyzeReport, thresholdPct float64) CompareR
 			}
 		}
 	}
-	index(baseline.HotFrames, false)
-	index(current.HotFrames, true)
+	// Frame deltas only when both traces sampled the CPU: against an unmeasured
+	// trace every frame would read as new or gone.
+	switch {
+	case cpuMeasured(baseline) && cpuMeasured(current) && (rawAppFrames(baseline) || rawAppFrames(current)):
+		rep.NotComparable = append(rep.NotComparable, "cpu")
+		var raw []string
+		for _, side := range []struct {
+			name string
+			rep  AnalyzeReport
+		}{{"baseline", baseline}, {"current", current}} {
+			if rawAppFrames(side.rep) {
+				raw = append(raw, side.name)
+			}
+		}
+		rep.Notes = append(rep.Notes, fmt.Sprintf(
+			"every app frame is a raw address (%s), and those don't match across builds, so CPU was not compared. Symbolicate both: --dsym covers only the build whose UUID it matches, so omit it and make both builds' dSYMs findable by Spotlight (for example, mdimport the folder holding them)",
+			strings.Join(raw, " and ")))
+	case cpuMeasured(baseline) && cpuMeasured(current):
+		index(baseline.HotFrames, false)
+		index(current.HotFrames, true)
+	case cpuMeasured(baseline) || cpuMeasured(current):
+		rep.NotComparable = append(rep.NotComparable, "cpu")
+		recorded, missing, missingRep := "current", "baseline", baseline
+		if !cpuMeasured(current) {
+			recorded, missing, missingRep = "baseline", "current", current
+		}
+		if hasCPUTable(missingRep) {
+			rep.Notes = append(rep.Notes, fmt.Sprintf(
+				"the %s trace recorded the CPU Profiler but has no samples (idle, or too short a window); frame deltas omitted. Exercise the same workload in both", missing))
+		} else {
+			rep.Notes = append(rep.Notes, fmt.Sprintf(
+				"CPU samples were recorded in only the %s trace; frame deltas omitted (can't compare measured against unmeasured)", recorded))
+		}
+	default:
+		rep.Notes = append(rep.Notes, "CPU samples were recorded in neither trace; frame deltas omitted")
+	}
 
 	for _, k := range order {
 		p := merged[k]
@@ -196,12 +238,25 @@ func diffReports(baseline, current AnalyzeReport, thresholdPct float64) CompareR
 		}
 		rep.Regressed = rep.Regressed || rep.Hangs.Regressed
 	case baseline.Hangs != nil || current.Hangs != nil:
+		rep.NotComparable = append(rep.NotComparable, "hangs")
 		recorded := "current"
 		if current.Hangs == nil {
 			recorded = "baseline"
 		}
 		rep.Notes = append(rep.Notes, fmt.Sprintf(
 			"hangs were recorded in only the %s trace; hang deltas omitted (can't compare measured against unmeasured)", recorded))
+	default:
+		rep.Notes = append(rep.Notes, "hangs were recorded in neither trace; hang deltas omitted")
+	}
+
+	cpuCompared := cpuMeasured(baseline) && cpuMeasured(current) && !slices.Contains(rep.NotComparable, "cpu")
+	rep.CPUCompared = cpuCompared
+	if !cpuCompared && rep.Hangs == nil {
+		raw := slices.Contains(rep.NotComparable, "cpu") && cpuMeasured(baseline) && cpuMeasured(current)
+		rep.NotComparable = []string{"cpu", "hangs"}
+		if !raw {
+			rep.Notes = append(rep.Notes, "no CPU or hang measurement could be compared; record both traces with the same preset, such as cpu")
+		}
 	}
 
 	if skipped > 0 {
@@ -213,6 +268,29 @@ func diffReports(baseline, current AnalyzeReport, thresholdPct float64) CompareR
 			"deltas are percentage-points of CPU-cycle share; ms deltas are approximate (sample-share × window); a frame absent from the other trace's top frames is treated as 0% (it may have been just below the top-frame cutoff)")
 	}
 	return rep
+}
+
+// hasCPUTable: the trace recorded the CPU Profiler, whether or not it has samples.
+func hasCPUTable(r AnalyzeReport) bool {
+	return slices.ContainsFunc(r.Support, func(f FamilyStatus) bool {
+		return f.Family == "cpu" && (f.Status == statusAvailable || f.Status == statusPartial)
+	})
+}
+
+// cpuMeasured: the trace has CPU samples and frames to attribute them to.
+func cpuMeasured(r AnalyzeReport) bool {
+	return r.CPUSamples > 0 && len(r.HotFrames) > 0
+}
+
+// rawAppFrames reports whether none of a trace's app frames is symbolicated. A stripped
+// build keeps named system frames (dyld's start), so those don't count unless the
+// trace has nothing else.
+func rawAppFrames(r AnalyzeReport) bool {
+	frames := slices.DeleteFunc(slices.Clone(r.HotFrames), func(f HotFrame) bool { return f.System })
+	if len(frames) == 0 {
+		frames = r.HotFrames
+	}
+	return !slices.ContainsFunc(frames, func(f HotFrame) bool { return !strings.HasPrefix(f.Name, "0x") })
 }
 
 // frameDelta computes the delta for a matched (binary, name) pair. Either side
