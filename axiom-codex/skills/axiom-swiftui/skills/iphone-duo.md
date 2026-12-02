@@ -590,9 +590,9 @@ Availability (`isAvailable`) and your on/off switch (`isEnabled`) are separate: 
 
 ## Tooling and Testing
 
-- **Device Hub** — Xcode 27.1 or later drives an iPhone Duo simulator with open, close, rotate, and fold controls (111461 0:56). There is no `iPhone Fold` device type.
-- **The Duo needs a runtime that lists it.** Xcode 27.1 and 27.2 ship it on a separate Duo-only runtime build (27.2's installs beside the standard 27.2 runtime); 27.3 has one runtime for the Duo and every other device. `simctl create` against a runtime without it fails with `Incompatible device`: install the Duo runtime or use 27.3, not a project fix. Check with `xcrun simctl list runtimes -j` (`supportedDeviceTypes` contains `iPhone-Duo`).
-- **On the 27.1 runtime, most app extensions can't run or be debugged in the Duo simulator.** Before debugging an extension that won't launch there, try the 27.3 runtime or a device. StandBy runs in the Duo simulator from Xcode 27.2's Device Hub; Xcode 27.1 lacks it.
+- **Device Hub** — Xcode 27.1 or later drives an iPhone Duo simulator with open, close, rotate, and fold controls (111461 0:56); StandBy is available there from Xcode 27.2. There is no `iPhone Fold` device type.
+- **The Duo needs a runtime that lists it.** Not every iOS runtime does: Xcode 27.2 installs a separate Duo runtime beside the standard 27.2 one, and the iOS 27.3 runtime lists the Duo alongside other devices. `simctl create` against a runtime that doesn't list it fails with `Incompatible device`: pick another runtime, don't change the project. Find one with `xcrun simctl list runtimes -j | jq -r '.runtimes[] | select(any(.supportedDeviceTypes[]; .identifier | endswith("iPhone-Duo"))) | .identifier + " " + .buildversion'`; if none prints, install the Duo runtime.
+- **An app extension that won't run or attach in the Duo simulator** may be Apple's limit, not your code: Apple lists most app extensions as unavailable in the Duo simulator runtime (known issue 187708767). Check it on a device or in another iPhone simulator before debugging it.
 - **UI tests can set the hinge (Xcode 27.3).** `XCUIDevice.shared.hinge` is an `XCUIHinge` (`nil` without a hinge) whose `angle` is in radians and is settable; setting it can switch displays, and on a physical device opening a closed device this way fails the test (Apple header note). It's in Xcode's XCUIAutomation, not gated by OS version:
 
   ```swift
