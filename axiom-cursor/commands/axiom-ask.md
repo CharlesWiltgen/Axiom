@@ -87,7 +87,7 @@ When user asks to "audit", "review", "scan", or "check" code, delegate to the ap
 - **resize-auditor** — window resizing support
 - **screenshot-validator** — App Store screenshot validation
 - **security-privacy-scanner** — security review
-- **simulator-tester** — Run for iOS Simulator testing
+- **simulator-tester** — Use this agent for iOS Simulator testing
 - **siri-ai-auditor** — Siri AI readiness
 - **spm-conflict-resolver** — SPM resolution failures
 - **spritekit-auditor** — the user wants to audit SpriteKit game code for common issues

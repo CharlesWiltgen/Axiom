@@ -133,8 +133,8 @@
     },
     {
       "path": "agents/simulator-tester.md",
-      "sha256": "97cbc79e8fffcb0c406c7b4b7d65ffb4812d39e094670421004bff2e484c3fe3",
-      "bytes": 18915
+      "sha256": "67dc9f7a6f9b35a78e2f300f4462a912e352a6aebc1ff864a62c7e09bae77101",
+      "bytes": 18918
     },
     {
       "path": "agents/siri-ai-auditor.md",
@@ -243,8 +243,8 @@
     },
     {
       "path": "commands/axiom-ask.md",
-      "sha256": "d49e424c07a5c6bfce145b33b7f21d8003531c42ccc8a1248c3ec90da7d26035",
-      "bytes": 8480
+      "sha256": "2271e17fd98e0853bd3dc932118a64687551a9235e3e02ee74f5d597dd28f9f4",
+      "bytes": 8491
     },
     {
       "path": "commands/axiom-audit.md",
@@ -1974,7 +1974,7 @@
   ],
   "totals": {
     "files": 394,
-    "bytes": 8198498
+    "bytes": 8198512
   },
   "excludedMirrors": 32,
   "classes": {

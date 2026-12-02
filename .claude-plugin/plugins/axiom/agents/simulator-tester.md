@@ -1,7 +1,7 @@
 ---
 name: simulator-tester
 description: |
-  Use this agent for iOS Simulator testing: driving the UI (tap, type, scroll), screenshots, notifications, location simulation, or accessibility checks such as native audits, VoiceOver speech, computed traversal, and Dynamic Type.
+  Use this agent for iOS Simulator testing — driving the UI (tap, type, scroll), screenshots, notifications, location simulation, or accessibility checks such as native audits, VoiceOver speech, computed traversal, and Dynamic Type.
 model: sonnet
 color: green
 tools:
