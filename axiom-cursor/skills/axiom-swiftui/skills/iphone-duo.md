@@ -594,8 +594,9 @@ Availability (`isAvailable`) and your on/off switch (`isEnabled`) are separate: 
 
 ## Tooling and Testing
 
-- **Device Hub** — Xcode 27.1's Device Hub drives an iPhone Duo simulator with open, close, rotate, and fold controls (111461 0:56); Apple's overview notes the Duo simulator in Device Hub requires Xcode 27.1. The device type creates against the **iOS 27.1 runtime**; the 27.0 runtime rejects it (`Incompatible device`). `iPhone Fold` is a different product.
-- **The 27.1 runtime is Duo-only.** Creating iPhone 17, 17 Pro, 17e, or iPad Pro on it fails with the same `Incompatible device` (SimError 403), so keep the 27.0 runtime for every other device (measured with Xcode 27.1).
+- **Device Hub** — Xcode 27.1 or later drives an iPhone Duo simulator with open, close, rotate, and fold controls (111461 0:56). There is no `iPhone Fold` device type.
+- **The Duo needs a runtime that lists it.** Xcode 27.1 and 27.2 ship it on a separate Duo-only runtime build (27.2's installs beside the standard 27.2 runtime); 27.3 has one runtime for the Duo and every other device. `simctl create` against a runtime without it fails with `Incompatible device`: install the Duo runtime or use 27.3, not a project fix. Check with `xcrun simctl list runtimes -j` (`supportedDeviceTypes` contains `iPhone-Duo`).
+- **On the 27.1 runtime, most app extensions can't run or be debugged in the Duo simulator.** Before debugging an extension that won't launch there, try the 27.3 runtime or a device. StandBy runs in the Duo simulator from Xcode 27.2's Device Hub; Xcode 27.1 lacks it.
 - **UI tests can set the hinge (Xcode 27.3).** `XCUIDevice.shared.hinge` is an `XCUIHinge` (`nil` without a hinge) whose `angle` is in radians and is settable; setting it can switch displays, and on a physical device opening a closed device this way fails the test (Apple header note). It's in Xcode's XCUIAutomation, not gated by OS version:
 
   ```swift
@@ -610,7 +611,6 @@ Availability (`isAvailable`) and your on/off switch (`isEnabled`) are separate: 
 - **Screenshots default to the inner display**, which is black while the device is closed — for `simctl io … screenshot` and `devicectl device capture` alike. Capture the outer display by name: axiom-tools (skills/device-control-ref.md, Display masks and multi-display devices). A closed inner display is not the only way to get an all-black capture: for up to a few minutes after boot, Duo screenshots and recordings can be black (Apple known issue 187146039), so wait and retry before debugging — axiom-tools (skills/device-control-ref.md, A black capture on a simulator, and what it is not).
 - **Name closed poses by the hinge**, never by "turned left/right". Closed and upright, the hinge is the left edge, the camera and status bar sit top-right, and the vertical bar runs down the trailing edge (`toolbarVerticalEdge == .trailing`, measured). With the hinge along the bottom the camera is top-left and the bar moves to the leading edge; hinge along the top puts the camera bottom-right and the bar trailing (reported). The bar follows the camera's edge.
 - **Synthetic taps** — use an axui touch action and verify the bar's intended response. A tap receipt can succeed even when the item did not react. See axiom-tools (skills/axui-ref.md). The bar's overflow (⋯) button did not open with a synthetic tap or a 0.2–1.0 s hold in the closed pose (measured); test overflowed actions in a pose with room for them.
-- **Simulator gaps** — per the Xcode 27.1 RC release notes, StandBy is unavailable in the iPhone Duo Simulator runtime, and running and debugging most app extensions is unavailable there.
 - **App Resizability** — Xcode's app-modernization agent skill, renamed "App Resizability", now covers SwiftUI and iPhone Duo (111461 9:15). See axiom-uikit (skills/uikit-modernization.md).
 
 ## Pressure Scenarios

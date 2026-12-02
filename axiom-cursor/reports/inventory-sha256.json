@@ -3,12 +3,12 @@
   "files": [
     {
       "path": ".cursor-plugin/plugin.json",
-      "sha256": "17f1a856631a6a9a83dcec421cf96d15cf824f3fc48d7a5f3979e697b7e99ff1",
+      "sha256": "b56a2ed2cd7fc77e56912732e456ce161cfc52dd5483d972af677b49c17194d0",
       "bytes": 578
     },
     {
       "path": "README.md",
-      "sha256": "24de4f568941105ee4db8f3cfe6281147a088bb20812710d564f5b43bc1710bd",
+      "sha256": "ff8d8051280ab6446c7566cb13281bc926e87e41d6f57bd23d67828a74fdef18",
       "bytes": 4445
     },
     {
@@ -1663,13 +1663,13 @@
     },
     {
       "path": "skills/axiom-swiftui/SKILL.md",
-      "sha256": "e92cf05e34abd53b55b90d1e608a482b1e59e1e656e15a17492d2fc26394b69d",
-      "bytes": 10779
+      "sha256": "3920c675341ea0f2e34ae6a1c3732911988d20ef4fa21ce1d64d9589c94f7180",
+      "bytes": 10828
     },
     {
       "path": "skills/axiom-swiftui/skills/26-ref.md",
-      "sha256": "76771fda868babcfa9a7772123ae148594aa4b6becf7dec8c6865caf327977af",
-      "bytes": 54252
+      "sha256": "7f5298160ad4877d682497f59c4315c6c488bbcc7dcfc010a180064a416b38f6",
+      "bytes": 60979
     },
     {
       "path": "skills/axiom-swiftui/skills/animation-ref.md",
@@ -1708,8 +1708,8 @@
     },
     {
       "path": "skills/axiom-swiftui/skills/iphone-duo.md",
-      "sha256": "0c3f52b4f80e6bfb9b04b3824bb302e7f3a6570dbf4404632b603a337ea74475",
-      "bytes": 44162
+      "sha256": "04a415f34e80496439dc252ae898b6fb1f1e66da8ee5b6fea50bd656a1f28932",
+      "bytes": 44274
     },
     {
       "path": "skills/axiom-swiftui/skills/layout-ref.md",
@@ -1974,7 +1974,7 @@
   ],
   "totals": {
     "files": 394,
-    "bytes": 8198512
+    "bytes": 8205400
   },
   "excludedMirrors": 32,
   "classes": {

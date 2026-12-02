@@ -1,6 +1,6 @@
 # Axiom for Cursor
 
-A native Cursor plugin for modern Apple platform development, generated from Axiom 27.9.0.
+A native Cursor plugin for modern Apple platform development, generated from Axiom 27.9.1.
 
 ## Included
 
