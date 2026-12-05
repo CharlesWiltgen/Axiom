@@ -5,7 +5,7 @@ description: Use when building a sandboxed macOS app, debugging "Operation not p
 
 # macOS App Sandbox and File Access
 
-How the kernel-enforced App Sandbox works: what it restricts, why debug builds hide it, and the security-scoped bookmark pattern developers most often get wrong.
+How the kernel-enforced App Sandbox works: what it restricts, why a build that works in Debug can fail in Release, and the security-scoped bookmark pattern developers most often get wrong.
 
 ## When to Use
 
@@ -37,8 +37,8 @@ Questions you can ask your assistant that will draw from this skill:
 
 ### The Sandbox Model
 - What the sandbox restricts at the kernel level (container, user-selected files, entitled resources)
-- Why Xcode debug builds bypass the sandbox, the leading cause of "works on my machine" bugs
-- Four ways to test in the sandbox: Activity Monitor's Sandbox column, enabling it in debug builds, an exported archive, and TestFlight
+- Why sandboxing follows the signed entitlement rather than the build configuration, and how to compare Debug and Release entitlements when a build works in one and fails in the other
+- Four ways to test in the sandbox: Activity Monitor's Sandbox column, adding the App Sandbox capability, an exported archive, and TestFlight
 
 ### File Access Patterns
 - A decision tree across container files, `fileImporter`, security-scoped bookmarks, standard folder entitlements, App Groups, and Full Disk Access

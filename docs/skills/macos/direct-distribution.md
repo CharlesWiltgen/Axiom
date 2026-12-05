@@ -57,7 +57,7 @@ Questions you can ask your assistant that will draw from this skill:
 ### Stapling
 - `xcrun stapler staple` and `xcrun stapler validate`
 - Why stapling matters: without a stapled ticket, Gatekeeper blocks the app when the user is offline
-- Stapler troubleshooting (`trustd` reset, error 65)
+- Stapler troubleshooting (error 65)
 
 ### Packaging
 - DMG with `hdiutil` (recommended for user-facing distribution)
