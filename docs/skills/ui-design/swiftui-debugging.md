@@ -31,6 +31,7 @@ Questions you can ask your assistant that will draw from this skill:
 - "My text field loses focus when I start typing."
 - "My sheet always skips its loading animation and shows the completed state."
 - "Layout looks wrong on iPad but fine on iPhone."
+- "My background stops short of the screen edge, but ignoring the safe area puts my title under the Dynamic Island."
 
 ## What This Skill Provides
 
@@ -50,7 +51,7 @@ Questions you can ask your assistant that will draw from this skill:
 ### Layout Issues Quick Reference
 - `ZStack` ordering and `zIndex`
 - `GeometryReader` sizing
-- Safe area handling
+- Safe-area handling: which view gets `.ignoresSafeArea()`, and the blank strip a fixed-height view leaves under it
 - Modifier order (each modifier wraps the view above it)
 - `frame()` vs `fixedSize()`
 
@@ -113,6 +114,7 @@ This page documents the `debugging` skill (in the `axiom-swiftui` suite), which 
 - [swiftui-performance](/skills/ui-design/swiftui-performance) – Profiling with the SwiftUI Instrument when updates are slow rather than missing
 - [xcode-debugging](/skills/debugging/xcode-debugging) – Environment-first diagnostics when the app crashes at runtime or the build fails
 - [swift-concurrency](/skills/concurrency/swift-concurrency) – `@MainActor`, async/await, and data race warnings
+- [swiftui-layout-ref](/reference/swiftui-layout-ref) – How each safe-area and margin modifier behaves, measured on device simulators
 - [lldb](/skills/debugging/lldb) – LLDB workflows beyond `Self._printChanges()`
 - [deep-link-debugging](/skills/debugging/deep-link-debugging) – Debug deep links that jump the simulator straight to the problem screen
 - [/axiom:test-simulator](/commands/testing/test-simulator) – Multi-step simulator verification after a fix

@@ -8,7 +8,7 @@ apple_platforms: iOS, iPadOS, macOS, watchOS, tvOS, visionOS
 
 # Human Interface Guidelines
 
-Quick decision frameworks and checklists for Apple's Human Interface Guidelines (HIG), Apple's design rules for its platforms. Covers backgrounds, color, typography, touch targets, spacing, alerts, and how to defend a design decision when a stakeholder pushes back.
+Quick decision frameworks and checklists for Apple's Human Interface Guidelines (HIG), Apple's design rules for its platforms. Covers backgrounds, color, typography, touch targets, spacing, section indexes, alerts, and how to defend a design decision when a stakeholder pushes back.
 
 ## When to Use
 
@@ -17,6 +17,7 @@ Use this skill when you're:
 - Reviewing UI for HIG compliance
 - Asking "Should I use a dark background?"
 - Choosing between design options
+- Choosing spacing, padding, or margin values
 - Defending design decisions to stakeholders
 - Looking up the answer to a common design question
 
@@ -31,6 +32,7 @@ Questions you can ask your assistant that will draw from this skill:
 - "What contrast ratio does my text need?"
 - "Is my touch target too small?"
 - "What spacing should I use between these views?"
+- "Why didn't `.contentMargins(.horizontal, nil)` add any margin?"
 - "Should this list have an A–Z index strip down the side?"
 - "Why does my section index overlap the row chevrons?"
 - "Should deleting a file show a confirmation alert?"
@@ -56,7 +58,8 @@ Questions you can ask your assistant that will draw from this skill:
 
 ### Spacing, Padding, and Margins
 - Why Apple publishes no iOS spacing scale, and what to do instead
-- Which modifiers supply the system value when you omit the length, and which need an explicit `nil`
+- Which modifiers supply the system value when you omit the length, which need an explicit `nil`, and why `nil` adds no margin to `.contentMargins`
+- `ContentMarginGuide` – The system layout margins in SwiftUI, from the 27.1 releases
 - The three cases where a hardcoded value is legitimate
 - UIKit equivalents: the layout margins guide, directional layout margins, and the readable content guide
 

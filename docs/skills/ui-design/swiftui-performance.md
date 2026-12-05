@@ -31,6 +31,8 @@ Questions you can ask your assistant that will draw from this skill:
 - "I have large data structures and complex view hierarchies. How do I optimize them?"
 - "We have a performance deadline and I need to understand what's slow in SwiftUI."
 - "My list's memory keeps climbing as I scroll on iOS 26. Is that a leak?"
+- "I moved image decoding into `.task`. Why does scrolling still stutter?"
+- "Do shadows on my list rows slow down scrolling?"
 
 ## What This Skill Provides
 

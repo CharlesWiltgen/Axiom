@@ -635,35 +635,39 @@ VStack {
 
 ### Pattern 3: SafeArea Complications
 
-**Symptom**: Content hidden behind notch, or not using full screen space.
+**Symptom**: Content hidden behind the notch or Dynamic Island, a background that stops short of the screen edge, or a blank strip next to a view that should bleed.
 
-**Root cause**: `.ignoresSafeArea()` applied to wrong view.
+**Root cause**: `.ignoresSafeArea()` on the wrong view — it belongs on the background, never on the container holding text and controls. A background that stops short is usually the closure form `.background { … }` or `ignoresSafeAreaEdges: []`, which stop at the frame; a shape-style `.background(.blue)` extends.
 
 ```swift
-// ❌ WRONG: Only the background ignores safe area
-ZStack {
-    Color.blue.ignoresSafeArea()
-    VStack {
-        Text("Still respects safe area")
-    }
-}
-
-// ✅ RIGHT: Container ignores, children position themselves
+// ❌ WRONG: the whole container ignores the safe area, so the text runs under the Dynamic Island
 ZStack {
     Color.blue
     VStack {
-        Text("Can now use full space")
+        Text("Hidden under the island")
     }
 }
 .ignoresSafeArea()
 
-// ✅ ALSO RIGHT: Be selective about which edges
+// ✅ RIGHT: only the background ignores the safe area
 ZStack {
-    Color.blue
-    VStack { ... }
+    Color.blue.ignoresSafeArea()
+    VStack {
+        Text("Stays in the safe area")
+    }
 }
-.ignoresSafeArea(edges: .horizontal)  // Only horizontal
+
+// ✅ ALSO RIGHT: a shape-style background already extends through the view's safe-area insets
+VStack {
+    Text("Stays in the safe area")
+}
+.frame(maxWidth: .infinity, maxHeight: .infinity)
+.background(.blue)
 ```
+
+**Blank strip**: a fixed-height view under `.ignoresSafeArea(edges: .top)` keeps its height and moves to the top edge, leaving a gap the size of the inset before the next view. Give the color to a shape-style background instead (skills/layout-ref.md, Related APIs).
+
+**Diagnose with the view's own insets**: read `safeAreaInsets` in `onGeometryChange` (skills/layout-ref.md, Visual Debugging). Each view has its own, nonzero only on edges that reach the safe-area boundary.
 
 ---
 
@@ -1082,8 +1086,8 @@ Rectangle().zIndex(1)
 // Fix 2: Constrain GeometryReader
 GeometryReader { geo in ... }.frame(height: 100)
 
-// Fix 3: SafeArea
-ZStack { ... }.ignoresSafeArea()
+// Fix 3: SafeArea — the background ignores it, never the content container
+ZStack { Color.blue.ignoresSafeArea(); content }
 
 // Fix 4: Modifier order
 Text().clipShape(.rect(cornerRadius: 8)).padding()  // Clip first, then pad

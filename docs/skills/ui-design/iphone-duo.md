@@ -33,7 +33,7 @@ Use this skill when:
 - **Readiness today** – per-side safe areas, the tab sidebar, window-request handling, and Split View testing, none of which needs a 27.1 API
 - **Vertical bars** – which bars move to the side, item order, overflow priorities, and when to turn the behavior off
 - **The fold and the inner camera** – rules for keeping controls clear of both without hiding them, and for spacing and sizing custom grids around the fold
-- **27.1 APIs** – vertical-bar overrides, reserved regions, arrangements, the hinge, and the camera accessory, with iOS 27.1 availability and `@available` gating; the camera-direction types build with Xcode 27.1 or the Xcode 27.2 RC and release but are missing from Xcode 27.2 beta 2
+- **27.1 APIs** – vertical-bar overrides, reserved regions, arrangements, the hinge, and the camera accessory, with iOS 27.1 availability and `@available` gating
 - **Simulator testing** – which simulator runtimes accept the Duo device type, the app extensions the Duo simulator can't run, changing poses from Device Hub or, from Xcode 27.3, a UI test that sets the hinge angle, and how to capture each display
 - **Bar metrics** – the vertical bar's measured width, and why a symbol's point size in the bar doesn't match the same symbol elsewhere
 
@@ -43,13 +43,14 @@ This page documents the `iphone-duo` skill (in the `axiom-swiftui` suite), which
 
 ## Related
 
-- [UIKit Modernization](/skills/ui-design/uikit-modernization) – the resizing baseline iPhone Duo builds on: scene lifecycle, geometry, size classes
-- [SwiftUI Layout](/skills/ui-design/swiftui-layout) – adaptive layout techniques and the size-class truth tables
-- [Toolbars](/skills/ui-design/toolbars) – SwiftUI placements and overflow priorities, which also drive Duo's vertical bars
-- [Camera Capture](/skills/integration/camera-capture) – Duo's two front cameras, the virtual front camera that works today, and why camera position no longer tells you which way a camera faces
-- [Camera Capture Reference](/reference/camera-capture-ref) – exact names for the front-camera and camera-direction APIs that Duo camera code calls
-- [resize-auditor](/agents/resize-auditor) – scans UIKit code for Duo problems such as symmetric inset math and hand-built bars
-- [swiftui-layout-auditor](/agents/swiftui-layout-auditor) – flags SwiftUI controls under `.ignoresSafeArea()` and hand-built toolbar rows
+- [uikit-modernization](/skills/ui-design/uikit-modernization) – The resizing baseline iPhone Duo builds on: scene lifecycle, geometry, size classes
+- [swiftui-layout](/skills/ui-design/swiftui-layout) – Adaptive layout techniques and the size-class truth tables
+- [swiftui-layout-ref](/reference/swiftui-layout-ref) – Safe-area and margin modifiers, including the 27.1 margin guide that follows Duo's uneven margins
+- [toolbars](/skills/ui-design/toolbars) – SwiftUI placements and overflow priorities, which also drive Duo's vertical bars
+- [camera-capture](/skills/integration/camera-capture) – Duo's two front cameras, the virtual front camera that works today, and why camera position no longer tells you which way a camera faces
+- [camera-capture-ref](/reference/camera-capture-ref) – Exact names for the front-camera and camera-direction APIs that Duo camera code calls, and which Xcode builds include them
+- [resize-auditor](/agents/resize-auditor) – Scans UIKit code for Duo problems such as symmetric inset math and hand-built bars
+- [swiftui-layout-auditor](/agents/swiftui-layout-auditor) – Flags SwiftUI controls under `.ignoresSafeArea()` and hand-built toolbar rows
 
 ## Resources
 

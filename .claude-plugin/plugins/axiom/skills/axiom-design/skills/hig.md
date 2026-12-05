@@ -223,7 +223,7 @@ Text("Disabled").foregroundStyle(.quaternary)
 
 **A:** None — omit the length and let the system supply it.
 
-Apple's HIG Layout guidance publishes no iOS spacing scale. It says to respect "system-defined safe areas, margins, and guides" and let the interface adapt. The SDK encodes that rule in the type signatures: every SwiftUI spacing modifier takes an **optional** length, and `nil` means system-determined.
+Apple's HIG Layout guidance publishes no iOS spacing scale. It says to respect "system-defined safe areas, margins, and guides" and let the interface adapt. The SDK encodes that rule in the type signatures: the SwiftUI spacing modifiers take an **optional** length, and for padding, safe-area padding and stack or grid spacing `nil` means system-determined.
 
 ```swift
 // From SwiftUICore.swiftinterface — the length is Optional, defaulting to nil
@@ -240,21 +240,22 @@ VStack { … }
     .padding(.horizontal)
 ```
 
-**System-spacing APIs.** All of them type the length as `CGFloat?`, where `nil` means system-determined — but only two *default* it, so the rest still require the argument. Pass `nil` explicitly there; it is not the same as committing to a number.
+**System-spacing APIs.** The length-taking ones type it as `CGFloat?`. Padding, safe-area padding and stack or grid spacing default it to `nil`, which means system-determined. `.listRowInsets` and `.listSectionMargins` require the argument; pass `nil` explicitly there. For `.contentMargins`, `nil` keeps the container's default instead (below).
 
 | API | How to get the system value | Use for |
 |-----|------------------------------|---------|
 | `.padding(_:_:)` | omit the length | general spacing around a view |
 | `.safeAreaPadding(_:_:)` | omit the length | spacing measured beyond the safe area, not from the view edge |
-| `.contentMargins(_:_:for:)` | pass `nil` | scroll content insets, independent of scroll indicators |
+| `.contentMargins(_:_:for:)` | none — `nil` keeps the container's default, 0 on a `ScrollView` | scroll content insets; `.scrollContent` leaves the indicators at the edge |
+| `.contentMargins(for: .container)` `OS27` | the guide is the system value (27.1) | system layout margins, asymmetric on iPhone Duo next to a vertical bar (Apple); read with `GeometryProxy.contentMargins(for:)` |
 | `.listRowInsets(_:_:)` | pass `nil` | per-row insets in a `List` |
 | `.listSectionMargins(_:_:)` | pass `nil` | `List` section margins (iOS/visionOS only — unavailable on macOS, tvOS, watchOS) |
 | `VStack`/`HStack` | omit `spacing:` | system default inter-view spacing |
 | `Grid` | omit `horizontalSpacing:`/`verticalSpacing:` | system default grid gutters |
 
-`.contentMargins(.horizontal)` does not compile — with the length omitted the call resolves to the single-`CGFloat` overload and `.horizontal` is not a `CGFloat`. Write `.contentMargins(.horizontal, nil)`.
+`.contentMargins(.horizontal)` does not compile — with the length omitted the call resolves to the single-`CGFloat` overload and `.horizontal` is not a `CGFloat`. `.contentMargins(.horizontal, nil, for: .scrollContent)` compiles but adds nothing: it keeps the container's default, measured 0 on a `ScrollView` and a `List`'s margins unchanged. For a system-sized scroll margin use `.safeAreaPadding(.horizontal)` or `.contentMargins(for: .container)` (both move the scroll indicator in), or from 27.1 read the guide and pass it to `.contentMargins(_:_:for: .scrollContent)` to keep the indicator at the edge — axiom-swiftui (skills/layout-ref.md), "Scroll Views Turn Safe Area into Content Margins".
 
-UIKit equivalents: `layoutMarginsGuide`, `directionalLayoutMargins`, `readableContentGuide` (caps line length for readability).
+UIKit equivalents: `layoutMarginsGuide` (from 27.1, SwiftUI reads the system layout margins through `ContentMarginGuide.container`), `directionalLayoutMargins`, `readableContentGuide` (caps line length for readability).
 
 **When a literal is legitimate.** Three cases, and all of them are exceptions you justify, not defaults:
 - Implementing a design system that defines its own scale — then the scale lives in one place, not scattered at call sites

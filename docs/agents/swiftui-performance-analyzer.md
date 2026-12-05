@@ -25,6 +25,6 @@ Scans SwiftUI code for performance issues — from known anti-patterns like form
 
 ## Related
 
-- **swiftui-performance** skill — use to profile and fix the issues this auditor finds, including Instruments workflows
-- **swiftui-debugging** skill — systematic view update diagnosis
-- **memory-auditor** agent — overlaps on timer/observer leaks in views
+- [swiftui-performance](/skills/ui-design/swiftui-performance) – Profile and fix the issues this auditor finds, including Instruments workflows
+- [swiftui-debugging](/skills/ui-design/swiftui-debugging) – Systematic diagnosis when a view doesn't update or lays out unexpectedly, such as content under the safe area
+- [memory-auditor](/agents/memory-auditor) – Overlaps on timer and observer leaks in views

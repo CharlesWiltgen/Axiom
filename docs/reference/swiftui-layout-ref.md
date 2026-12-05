@@ -1,11 +1,11 @@
 ---
 name: swiftui-layout-ref
-description: Reference — Complete SwiftUI adaptive layout API guide covering ViewThatFits, AnyLayout, Layout protocol, onGeometryChange, GeometryReader, size classes, and iOS 26 window APIs
+description: Reference — Complete SwiftUI adaptive layout API guide covering ViewThatFits, AnyLayout, Layout protocol, onGeometryChange, GeometryReader, safe area and content margins, size classes, and resizable-window APIs
 ---
 
 # SwiftUI Layout API Reference
 
-The API reference for SwiftUI adaptive layout: choosing and building layouts, reading geometry, adapting to size classes and resizable windows, and the lazy container behavior that changed between iOS 26 and iOS 27.
+The API reference for SwiftUI adaptive layout: choosing and building layouts, reading geometry, handling safe areas and margins, adapting to size classes and resizable windows, and the lazy container behavior that changed between iOS 26 and iOS 27.
 
 ## When to Use This Reference
 
@@ -15,6 +15,7 @@ Use this reference when you're:
 - Reaching for `GeometryReader` and unsure whether `onGeometryChange` or `containerRelativeFrame` is the better tool
 - Deciding between size classes and real geometry for a width breakpoint
 - Choosing between `.padding()`, `.safeAreaPadding()`, and `.ignoresSafeArea()`
+- Insetting scroll content without moving the scroll indicator, or making row backgrounds reach the screen edge
 - Diagnosing a scrolling list whose memory grows the longer the user scrolls, or whose rows forget their state
 
 ## Example Prompts
@@ -25,8 +26,10 @@ Questions you can ask your assistant that will draw from this reference:
 - "Why is my `GeometryReader` collapsing to zero height inside a `ScrollView`?"
 - "Should I use `horizontalSizeClass` or measure the width myself?"
 - "When do I use `.safeAreaPadding()` instead of `.padding()`?"
+- "Why did my scroll indicator move in when I added horizontal padding?"
+- "Why is there a blank strip under my header after `.ignoresSafeArea()`?"
 - "My list's memory keeps climbing the further I scroll. What's holding it?"
-- "My expanded rows collapse themselves after the user scrolls away and back."
+- "Why do my expanded rows collapse after the user scrolls away and back?"
 
 ## What's Covered
 
@@ -44,7 +47,12 @@ Questions you can ask your assistant that will draw from this reference:
 ### Safe Area
 - `.padding()` vs `.safeAreaPadding()` vs `.ignoresSafeArea()`
 - `.safeAreaInset(edge:)`
-- Replacing manual `GeometryReader` safe area math
+- Scroll views – `.safeAreaPadding()` vs `.contentMargins(_:_:for:)`, scroll-indicator position, and why `nil` adds no margin
+- Background extent – `.background(_:ignoresSafeAreaEdges:)`
+- Safe-area regions, and the gap a fixed-height view leaves under `.ignoresSafeArea()`
+- Per-view safe-area insets for debugging
+- `ContentMarginGuide` – system layout margins, from the 27.1 releases
+- Replacing manual `GeometryReader` safe-area math
 
 ### Trait-Based Adaptation
 - Size classes – `horizontalSizeClass` and `verticalSizeClass`, a coarse roomy-vs-constrained signal that follows the window
@@ -112,7 +120,7 @@ layout { content }
 | 33% Split View | `.compact` | `.regular` |
 | Slide Over | `.compact` | `.regular` |
 
-**Key insight** A native iPad app goes horizontally `.compact` only at about a third of the screen: 33% Split View or Slide Over.
+**Key insight:** A native iPad app goes horizontally `.compact` only at about a third of the screen: 33% Split View or Slide Over.
 
 This table covers an app under its **native** iPad idiom. An iPhone app in a resizable window, whether through iPhone Mirroring on a Mac or as an iPhone-only app on iPad, keeps the `.phone` idiom, but its size classes follow the window. A wide window reports `.regular`, and system containers adapt on their own: a popover presents as a popover once there's room, and a sidebar-adaptable tab view set to prefer a sidebar shows one. Use size class for roomy-vs-constrained decisions and geometry (`onGeometryChange`) for finer breakpoints.
 
@@ -120,6 +128,9 @@ This table covers an app under its **native** iPad idiom. An iPhone app in a res
 
 - [swiftui-layout](/skills/ui-design/swiftui-layout) – Adaptive layout patterns, decision guidance, and why injecting `.regular` backfires
 - [swiftui-containers-ref](/reference/swiftui-containers-ref) – Choosing a stack, grid, or list in the first place
+- [hig](/skills/ui-design/hig) – How much spacing or margin to use; this page covers which modifier and which edge
+- [swiftui-debugging](/skills/ui-design/swiftui-debugging) – Diagnosing text under the Dynamic Island or a background that stops short of the screen edge
+- [iphone-duo](/skills/ui-design/iphone-duo) – Uneven margins next to iPhone Duo's vertical bar, where the 27.1 margin guide helps
 - [uikit-modernization](/skills/ui-design/uikit-modernization) – The UIKit side of resizable windows: scene geometry, `UIRequiresFullScreen` migration, and iPhone Mirroring
 - [memory-debugging](/skills/debugging/memory-debugging) – Measuring peak rather than resting memory when a list's footprint climbs
 - [swiftui-layout-auditor](/agents/swiftui-layout-auditor) – Scans your code for layout problems such as unconstrained `GeometryReader`
@@ -129,4 +140,4 @@ This table covers an app under its **native** iPad idiom. An iPhone app in a res
 
 **WWDC**: 2022-10056, 2023-10057, 2024-10074, 2025-208, 2026-278
 
-**Docs**: /swiftui/layout, /swiftui/viewthatfits, /swiftui/lazyvstack, /swiftui/view/oninteractiveresizechange(_:), /swiftui/view/alignmentguide(_:computevalue:), /swiftui/alignmentid, /swiftui/view/layoutpriority(_:)
+**Docs**: /swiftui/layout, /swiftui/viewthatfits, /swiftui/view/safeareapadding(_:_:), /swiftui/view/contentmargins(_:_:for:), /swiftui/contentmarginguide, /swiftui/lazyvstack, /swiftui/view/oninteractiveresizechange(_:), /swiftui/view/alignmentguide(_:computevalue:), /swiftui/alignmentid, /swiftui/view/layoutpriority(_:)
