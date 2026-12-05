@@ -226,12 +226,36 @@ func TestReadUpdatesUnresolvedDownstreamIsUnknown(t *testing.T) {
 	}
 }
 
+// Attaching to an app whose screen is already built records its updates as
+// Other Updates from "[unknown view: created before tracing started?]"
+// (measured on a Mac, Xcode 27.3): every such row is counted, whatever its type.
+func TestReadUpdatesCountsPreexistingViews(t *testing.T) {
+	other := syntheticUpdate("&lt;unknown&gt;", preexistingViewMarker, "1", "1000")
+	other["update-type"] = `<swiftui-update fmt="Other Updates"/>`
+	body := syntheticUpdate("&lt;unknown&gt;", preexistingViewMarker, "2", "1000")
+	tb := syntheticTables(t, synthetic(updateCols, other, body, syntheticUpdate("App", "V", "3", "1000")), synthetic(causeCols))
+	if got, want := tb.PreexistingByPID, map[int]int{0: 2}; !reflect.DeepEqual(got, want) {
+		t.Errorf("PreexistingByPID = %v, want %v", got, want)
+	}
+}
+
 func TestSwiftUIEvaluate(t *testing.T) {
 	timeout := &TimeoutError{Cmd: "xcrun", Timeout: time.Minute}
 	noCauses := fixtureTables(t)
 	noCauses.Edges, noCauses.HasCauses = nil, false
 	unresolved := fixtureTables(t)
 	unresolved.Unresolved = 2
+	allPreexisting := newSwiftUITables()
+	allPreexisting.Rows, allPreexisting.RowsByPID[fixturePID], allPreexisting.PreexistingByPID[fixturePID] = 3, 3, 3
+	somePreexisting := fixtureTables(t)
+	somePreexisting.PreexistingByPID[fixturePID], somePreexisting.PreexistingByPID[7] = 5, 4
+	otherBodies := newSwiftUITables()
+	otherBodies.Rows, otherBodies.RowsByPID[fixturePID], otherBodies.RowsByPID[7] = 4, 3, 1
+	otherBodies.PreexistingByPID[fixturePID] = 3
+	otherBodies.Updates = []swiftUIUpdate{{PID: 7, App: true}}
+	systemOnly := newSwiftUITables()
+	systemOnly.Rows, systemOnly.RowsByPID[fixturePID], systemOnly.PreexistingByPID[fixturePID] = 5, 5, 4
+	systemOnly.Updates = []swiftUIUpdate{{PID: fixturePID}}
 	w := swiftUIWindow{pid: fixturePID}
 	partial := func(note string) FamilyStatus {
 		return FamilyStatus{Family: "swiftui", Status: statusPartial, Note: note}
@@ -254,6 +278,18 @@ func TestSwiftUIEvaluate(t *testing.T) {
 		{"no causes table", swiftUIInput{tables: noCauses}, w, partial("the trace has no swiftui-causes table, so sources and causes are not reported"), true, nil},
 		{"other target process", swiftUIInput{tables: fixtureTables(t)}, swiftUIWindow{pid: 7},
 			partial("no SwiftUI rows for the target process (pid 7); the table has rows for pid 39033"), false, nil},
+		{"only views created before recording", swiftUIInput{tables: allPreexisting}, w,
+			partial(fmt.Sprintf(swiftUIPreexistingNote, 3, 3)), false, nil},
+		{"views created before recording, app bodies only in another process", swiftUIInput{tables: otherBodies}, w,
+			partial(fmt.Sprintf(swiftUIPreexistingNote, 3, 3)), false, nil},
+		{"views created before recording, only system bodies attributed", swiftUIInput{tables: systemOnly}, w,
+			partial(fmt.Sprintf(swiftUIPreexistingNote, 4, 5)), false, nil},
+		{"unknown target pid, only views created before recording", swiftUIInput{tables: allPreexisting}, swiftUIWindow{},
+			partial(fmt.Sprintf(swiftUIPreexistingNote, 3, 3)), false, nil},
+		{"unknown target pid counts every process", swiftUIInput{tables: somePreexisting}, swiftUIWindow{}, FamilyStatus{Family: "swiftui", Status: statusAvailable}, true,
+			[]string{"9 SwiftUI update(s) of the target came from views created before recording started, which SwiftUI can't attribute to a view, so they are left out; to include a screen, open it after the recording starts"}},
+		{"some views created before recording", swiftUIInput{tables: somePreexisting}, w, FamilyStatus{Family: "swiftui", Status: statusAvailable}, true,
+			[]string{"5 SwiftUI update(s) of the target came from views created before recording started, which SwiftUI can't attribute to a view, so they are left out; to include a screen, open it after the recording starts"}},
 		{"unresolved refs", swiftUIInput{tables: unresolved}, w, FamilyStatus{Family: "swiftui", Status: statusAvailable}, true,
 			[]string{"2 SwiftUI cell(s) referred to values xcprof does not keep and read as unknown, so their rows may be left out or counted as neither output nor no-output"}},
 	}

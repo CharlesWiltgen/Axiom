@@ -291,7 +291,7 @@ func parseAnalyzeArgs(args []string) (string, analyzeOpts, int) {
 	startMS := fs.Int64("start-ms", 0, "scope analysis to samples at or after this offset (ms)")
 	endMS := fs.Int64("end-ms", 0, "scope analysis to samples at or before this offset (ms)")
 	hang := fs.Int64("hang-threshold-ms", 250, "main-thread gap (ms) counted as a candidate stall")
-	userBinary := fs.String("user-binary", "", "comma-separated binary names to attribute as user code (when set, only the target binary + these count; default: all non-system frames)")
+	userBinary := fs.String("user-binary", "", "comma-separated extra binary names to treat as user code, besides the target and the binaries that define the app's SwiftUI views (embedded frameworks)")
 	dsym := fs.String("dsym", "", "path to a .dSYM bundle or Mach-O for symbolicating raw-address frames (default: auto-discover by UUID via Spotlight)")
 	open := fs.Bool("open", false, "after analysis, open the trace in Instruments.app")
 	deadline := fs.Duration("deadline", 0, "finish within this duration, e.g. 280s; the CPU and SwiftUI exports stop early and report partial (0: no limit)")

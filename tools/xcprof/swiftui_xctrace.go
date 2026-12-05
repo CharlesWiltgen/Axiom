@@ -64,9 +64,18 @@ type swiftUITables struct {
 	Edges      []swiftUIEdge
 	HasCauses  bool
 	Unresolved int
+	// PreexistingByPID counts rows from views that existed before recording
+	// started, which SwiftUI can't attribute to a view.
+	PreexistingByPID map[int]int
 }
 
-func newSwiftUITables() *swiftUITables { return &swiftUITables{RowsByPID: map[int]int{}} }
+// preexistingViewMarker is the view-name SwiftUI records for a view created
+// before tracing started, such as a screen already built when xctrace attaches.
+const preexistingViewMarker = "[unknown view: created before tracing started?]"
+
+func newSwiftUITables() *swiftUITables {
+	return &swiftUITables{RowsByPID: map[int]int{}, PreexistingByPID: map[int]int{}}
+}
 
 func (t *swiftUITables) readUpdates(r io.Reader) error {
 	return t.eachRow(r, swiftUIUpdatesSchema, func(row map[string]*xnode) {
@@ -74,6 +83,9 @@ func (t *swiftUITables) readUpdates(r io.Reader) error {
 		tid := cellInt(childNamed(row["thread"], "tid"))
 		t.Rows++
 		t.RowsByPID[pid]++
+		if cellFmt(row["view-name"]) == preexistingViewMarker {
+			t.PreexistingByPID[pid]++
+		}
 		if cellFmt(row["update-type"]) != "View Body Updates" {
 			return
 		}

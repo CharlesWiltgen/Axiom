@@ -421,6 +421,8 @@ type swiftUIInput struct {
 	err     error          // an export failed; the rest of the analysis stands
 }
 
+const swiftUIPreexistingNote = "no app view update was attributed: %d of the target's %d SwiftUI updates came from views created before recording started (an app attached to with its screen already built), which SwiftUI can't attribute to a view; start the recording, then open the slow screen, or launch the app with the recording"
+
 const swiftUISkippedNote = "not read: compare doesn't diff SwiftUI yet; run analyze on each trace and compare views and sources"
 
 // evaluate reports the swiftui family's status, the section (nil when there is
@@ -445,6 +447,27 @@ func (in *swiftUIInput) evaluate(w swiftUIWindow, windowSec float64, topN int) (
 	case w.pid > 0 && t.RowsByPID[w.pid] == 0:
 		status.Note = fmt.Sprintf("no SwiftUI rows for the target process (pid %d); the table has rows for pid %s", w.pid, pidList(t.RowsByPID))
 		return status, nil, nil
+	}
+	pre, rows, appBodies := 0, t.Rows, 0
+	if w.pid > 0 {
+		rows = t.RowsByPID[w.pid]
+	}
+	for pid, n := range t.PreexistingByPID {
+		if w.pid <= 0 || pid == w.pid {
+			pre += n
+		}
+	}
+	for _, u := range t.Updates {
+		if u.App && (w.pid <= 0 || u.PID == w.pid) {
+			appBodies++
+		}
+	}
+	if pre > 0 && appBodies == 0 {
+		status.Note = fmt.Sprintf(swiftUIPreexistingNote, pre, rows)
+		return status, nil, nil
+	}
+	if pre > 0 {
+		notes = append(notes, fmt.Sprintf("%d SwiftUI update(s) of the target came from views created before recording started, which SwiftUI can't attribute to a view, so they are left out; to include a screen, open it after the recording starts", pre))
 	}
 	if t.Unresolved > 0 {
 		notes = append(notes, fmt.Sprintf("%d SwiftUI cell(s) referred to values xcprof does not keep and read as unknown, so their rows may be left out or counted as neither output nor no-output", t.Unresolved))
