@@ -3,12 +3,12 @@
   "files": [
     {
       "path": ".cursor-plugin/plugin.json",
-      "sha256": "b56a2ed2cd7fc77e56912732e456ce161cfc52dd5483d972af677b49c17194d0",
+      "sha256": "a16ce1db3984d8c2d3ceaf976cf9be11418270dff4fdb24eb227f7aa20c96475",
       "bytes": 578
     },
     {
       "path": "README.md",
-      "sha256": "ff8d8051280ab6446c7566cb13281bc926e87e41d6f57bd23d67828a74fdef18",
+      "sha256": "e0a176c79f263341fec92e47b9f4f72119e34c20ed183072c54fc92ab2b525a4",
       "bytes": 4445
     },
     {
@@ -23,8 +23,8 @@
     },
     {
       "path": "agents/build-optimizer.md",
-      "sha256": "d522c69f4924216d01c8060657f423a17fe2f22b209d0cf6ac7770ddc6bfd14b",
-      "bytes": 9855
+      "sha256": "8a1b9b1fd55db6812df59a47b79a257559cca22e49944102284c3fd06fa30f0e",
+      "bytes": 10180
     },
     {
       "path": "agents/camera-auditor.md",
@@ -133,8 +133,8 @@
     },
     {
       "path": "agents/simulator-tester.md",
-      "sha256": "67dc9f7a6f9b35a78e2f300f4462a912e352a6aebc1ff864a62c7e09bae77101",
-      "bytes": 18918
+      "sha256": "46ff8010abd9fc7cda46c511337d138e493d82306e634471a22d20705f6c1a9a",
+      "bytes": 19067
     },
     {
       "path": "agents/siri-ai-auditor.md",
@@ -543,8 +543,8 @@
     },
     {
       "path": "skills/axiom-build/skills/build-performance.md",
-      "sha256": "ea851c0d07353ee2321601b65f62ace6c041d65deaaecc2fcb6b06f68acb3b85",
-      "bytes": 29932
+      "sha256": "2d609b858c1335d4e489b4569b9f84b194a8dd6616bfea70934b83a84972ac9f",
+      "bytes": 30951
     },
     {
       "path": "skills/axiom-build/skills/lldb-ref.md",
@@ -1638,8 +1638,8 @@
     },
     {
       "path": "skills/axiom-swift/skills/deep-link-debugging.md",
-      "sha256": "371325dca15c5e4df92564d1373a7ad35bf9a35d2d31e88f8995bda9fcdfe5b5",
-      "bytes": 18377
+      "sha256": "dcde28fdfb91031b7ecbcf5d7082ff9914ce3cfac9dbfc31366e6d0a7c108990",
+      "bytes": 20056
     },
     {
       "path": "skills/axiom-swift/skills/ownership-conventions.md",
@@ -1974,7 +1974,7 @@
   ],
   "totals": {
     "files": 394,
-    "bytes": 8228975
+    "bytes": 8232147
   },
   "excludedMirrors": 32,
   "classes": {
