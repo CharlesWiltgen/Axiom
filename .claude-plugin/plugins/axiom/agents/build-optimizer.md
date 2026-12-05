@@ -75,13 +75,14 @@ xcproject inspect --project "$PROJECT" --target "$TARGET" --configuration "$CONF
 
 **Example fix**:
 ```bash
-# ❌ BAD - Runs in debug AND release
-firebase-crashlytics-upload-symbols
+# ❌ BAD - Runs in debug AND release (Crashlytics via SPM)
+"${BUILD_DIR%/Build/*}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/run"
 
-# ✅ GOOD - Skip in debug builds
-if [ "${CONFIGURATION}" = "Release" ]; then
-  firebase-crashlytics-upload-symbols
-fi
+# ✅ GOOD - Skip Debug and Debug-* configurations ("= Release" would also skip Beta/Staging builds you ship)
+case "${CONFIGURATION}" in
+  Debug*) ;;
+  *) "${BUILD_DIR%/Build/*}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/run" ;;
+esac
 ```
 
 ### 3. Type Checking Performance (MEDIUM IMPACT)
@@ -94,8 +95,10 @@ xcproject settings --project "$PROJECT" --input "$SETTINGS_JSON" --target "$TARG
 ```
 
 Recommend adding:
-- `-warn-long-function-bodies 100` (warns if function takes >100ms to type-check)
-- `-warn-long-expression-type-checking 100` (warns if expression takes >100ms)
+- `-Xfrontend -warn-long-function-bodies=100` (warns if function takes >100ms to type-check)
+- `-Xfrontend -warn-long-expression-type-checking=100` (warns if expression takes >100ms)
+
+The bare `-warn-long-function-bodies 100` form fails the build (`unexpected input file: 100`).
 
 **How to find slow files**:
 ```bash
@@ -105,7 +108,7 @@ pgrep -lx xcodebuild; echo "pgrep exit=$?"
 if xcodebuild -workspace YourApp.xcworkspace \
   -scheme YourScheme \
   build \
-  OTHER_SWIFT_FLAGS="-Xfrontend -debug-time-function-bodies" > "$BUILD_LOG" 2>&1; then
+  OTHER_SWIFT_FLAGS='$(inherited) -Xfrontend -debug-time-function-bodies' > "$BUILD_LOG" 2>&1; then
   grep ".[0-9]ms" "$BUILD_LOG" | sort -nr | head -20
 else
   build_status=$?
