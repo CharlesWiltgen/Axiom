@@ -53,11 +53,13 @@ Remove the call before committing.
 
 ### Pattern D2: SwiftUI Instrument
 
-For cases `Self._printChanges()` can't explain, use the SwiftUI instrument. It needs Xcode 26 or later and a Release build.
+For cases `Self._printChanges()` can't explain, use the SwiftUI instrument. It needs Xcode 26 or later, a Release build, and a Mac or a physical device (the iOS Simulator records no SwiftUI data).
 1. In Xcode, press Command-I and choose the SwiftUI template
 2. Record while reproducing the issue
 3. Check the Long View Body Updates lane for expensive views
 4. Use the Cause & Effect Graph to trace the data flow
+
+Without the Instruments window, your assistant can record the same template with `xcprof` and read it instead, starting the recording before the slow screen appears: views ranked by body time, the app functions their updates ran, and the state changes that re-ran them. Finding where in your code a value was set still takes the graph in Instruments.
 
 ### Pattern D3: View Identity Investigation
 
@@ -86,7 +88,7 @@ For a preview that won't load or crashes with an unclear error:
 |---------|-------------|---------|----------|
 | View doesn't update | `Self._printChanges()` | D1 | 10 min |
 | View updates too often | `Self._printChanges()`, then Instruments | D1 → D2 | 30 min |
-| Long body updates (performance) | Instruments (SwiftUI and Time Profiler) | D2 | 30 min |
+| Long body updates (performance) | Instruments (SwiftUI and Time Profiler), or `xcprof` | D2 | 30 min |
 | State resets | `.id()` modifiers and conditionals | D3 | 15 min |
 | Intermittent issues | Reproduce 30 or more times | D3 | 30 min |
 | Cascade updates | Environment modifiers | D4 | 20 min |

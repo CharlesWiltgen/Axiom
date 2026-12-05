@@ -9,6 +9,7 @@ Automated, headless performance profiling built on the `xcprof` CLI — records 
 - "Run Time Profiler on my app"
 - "Check for memory leaks without opening Instruments"
 - "Profile my app's launch time"
+- "Profile which SwiftUI views make my list scroll badly"
 
 **Explicit command:**
 ```bash
@@ -18,7 +19,7 @@ Automated, headless performance profiling built on the `xcprof` CLI — records 
 ## What It Does
 
 1. **Check the environment** – `xcprof doctor` verifies xctrace; the agent records into a sandboxed `XCPROF_TRACE_ROOT`
-2. **Detect targets** – Finds booted simulators and running apps
+2. **Detect targets** – Finds booted simulators, connected devices and running apps
 3. **Record** – `xcprof record` with a preset, bounded by `--max-duration` and gated (launch and system-wide capture require explicit opt-in)
 4. **Analyze** – `xcprof analyze --json` resolves back-references, filters system frames, and attributes work to user code
 5. **Report honestly** – Surfaces per-family status (`available` / `partial` / `not_exportable` / `not_present`) so an unmeasured family is never reported as clean
@@ -29,12 +30,14 @@ The agent maps your request to an `xcprof` preset (or explicit instruments):
 
 | User Says | Preset / Instruments | Duration |
 |-----------|----------------------|----------|
-| "CPU", "slow", "performance" | `cpu` (CPU Profiler) | 10s |
+| "CPU", "slow", "performance" | `cpu` (CPU Profiler + Hangs) | 10s |
 | "memory", "allocations", "leaks" | `memory` (Allocations + Leaks) | 30s |
-| "network", "API latency" | `network` (CPU Profiler + HTTP Traffic) | 20s |
+| "network", "API latency" | `network` (CPU Profiler + Hangs + Network Connections) | 20s |
 | "energy", "battery" | `energy` (Power Profiler) | 30s |
-| "SwiftUI", "view updates" | `SwiftUI` + CPU Profiler instruments | 10s |
+| "SwiftUI", "view updates", "janky scrolling" | SwiftUI template (SwiftUI, Time Profiler, Hangs, Hitches) | 10s |
 | "concurrency", "actors", "tasks" | Swift Tasks + Swift Actors + CPU Profiler | 10s |
+
+SwiftUI recordings need a Mac app or a physical device, because the Simulator records no SwiftUI data. The report ranks your views by body time, names the app functions their updates ran, and lists the state changes that caused them.
 
 ## Honest Reporting
 
@@ -45,4 +48,5 @@ Unlike a grep-the-XML pipeline that returns empty when a family wasn't measured,
 - **xcprof-ref** – The `xcprof` CLI the agent drives (record/analyze/doctor, presets, security gates)
 - **performance-profiling** – Manual Instruments decision trees and workflows
 - **hang-diagnostics** – Confirm main-thread hangs the CPU signal only flags
+- **swiftui-performance** – How to fix the slow SwiftUI views the report names
 - **xctrace-ref** – Raw `xctrace` CLI (fallback reference)

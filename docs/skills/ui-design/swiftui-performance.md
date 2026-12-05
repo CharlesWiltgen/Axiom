@@ -33,6 +33,7 @@ Questions you can ask your assistant that will draw from this skill:
 - "My list's memory keeps climbing as I scroll on iOS 26. Is that a leak?"
 - "I moved image decoding into `.task`. Why does scrolling still stutter?"
 - "Do shadows on my list rows slow down scrolling?"
+- "Profile my app and tell me which SwiftUI views are slow, without opening Instruments."
 
 ## What This Skill Provides
 
@@ -42,6 +43,12 @@ Questions you can ask your assistant that will draw from this skill:
 - The Cause & Effect Graph for tracing data flow
 - Time Profiler integration for CPU analysis
 - What an empty Update Groups lane during a slowdown tells you: the problem is outside SwiftUI
+
+### Profiling Without the Instruments Window
+- Recording the SwiftUI template with `xcprof` on a Mac or a physical device, since the Simulator records no SwiftUI data, and starting the recording before the slow screen appears, since views that already exist aren't attributed
+- Reading the result: views ranked by total body time, the app functions their updates ran, and the state changes that caused them
+- What each pattern points to, from a change that re-runs every row to updates that change nothing and an `@Observable` property read inside a loop
+- Verifying a fix by recording the same interaction again
 
 ### Problem 1: Long View Body Updates
 - Finding them in the Long View Body Updates lane, then in Time Profiler
@@ -79,10 +86,12 @@ This page documents the `swiftui-performance` skill (in the `axiom-swiftui` suit
 
 - For automated scanning, use [swiftui-performance-analyzer](/agents/swiftui-performance-analyzer), or run [/axiom:audit swiftui-performance](/commands/ui-design/audit-swiftui-performance)
 - For the lazy container measurements and the fix that covers both cycles, see [swiftui-layout-ref](/reference/swiftui-layout-ref)
+- For every `xcprof` flag and output field, see [xcprof-ref](/reference/xcprof-ref)
 
 ## Related
 
 - [swiftui-debugging](/skills/ui-design/swiftui-debugging) – Views that don't update at all, preview crashes, and layout issues
+- [performance-profiler](/agents/performance-profiler) – Records the SwiftUI template and reads it for you, then reports what this skill explains how to fix
 - [performance-profiling](/skills/debugging/performance-profiling) – Time Profiler, Allocations, and general profiling workflows
 - [memory-debugging](/skills/debugging/memory-debugging) – Reading peak memory and headroom when lazy rows rebuild
 - [swiftui-26-ref](/reference/swiftui-26-ref) – Every iOS 26 SwiftUI change, including the performance improvements
