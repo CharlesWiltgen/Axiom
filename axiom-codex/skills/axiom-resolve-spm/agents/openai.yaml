@@ -1,6 +1,6 @@
 interface:
-  display_name: "Resolve Spm"
-  short_description: "SPM resolution failures"
+  display_name: "Resolve SPM"
+  short_description: "Resolve Swift package conflicts and link errors"
   default_prompt: "Use $axiom-resolve-spm to resolve spm in this project."
 policy:
   allow_implicit_invocation: false

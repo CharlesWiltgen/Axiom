@@ -1,6 +1,6 @@
 interface:
   display_name: "Audit Codable"
-  short_description: "Codable review"
+  short_description: "Audit Codable and JSON encoding and decoding"
   default_prompt: "Use $axiom-audit-codable to audit codable in this project."
 policy:
   allow_implicit_invocation: false

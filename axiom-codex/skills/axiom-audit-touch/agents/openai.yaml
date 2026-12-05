@@ -1,6 +1,6 @@
 interface:
   display_name: "Audit Touch"
-  short_description: "Touch support on the Mac"
+  short_description: "Audit a Mac app for touch input support"
   default_prompt: "Use $axiom-audit-touch to audit touch in this project."
 policy:
   allow_implicit_invocation: false

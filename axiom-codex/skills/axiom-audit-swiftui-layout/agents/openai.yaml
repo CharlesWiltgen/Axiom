@@ -1,6 +1,6 @@
 interface:
   display_name: "Audit SwiftUI Layout"
-  short_description: "SwiftUI layout review"
+  short_description: "Audit SwiftUI layouts across devices and sizes"
   default_prompt: "Use $axiom-audit-swiftui-layout to audit swiftui layout in this project."
 policy:
   allow_implicit_invocation: false

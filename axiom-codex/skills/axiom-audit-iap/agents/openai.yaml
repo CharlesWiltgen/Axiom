@@ -1,6 +1,6 @@
 interface:
   display_name: "Audit IAP"
-  short_description: "In-app purchase review"
+  short_description: "Audit StoreKit purchases and subscriptions"
   default_prompt: "Use $axiom-audit-iap to audit iap in this project."
 policy:
   allow_implicit_invocation: false

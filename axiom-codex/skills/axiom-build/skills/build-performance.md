@@ -71,15 +71,14 @@ If `xcproject` is unavailable, Read both-format declarations and included xcconf
 **Why**: You can't improve what you don't measure. Baseline prevents placebo optimizations.
 
 ```bash
-# Clean build (eliminates all caching)
-xcodebuild clean build -scheme YourScheme
+# Clean build (eliminates all caching), output to a file, not the terminal
+time xcodebuild clean build -scheme YourScheme -showBuildTimingSummary > clean.log 2>&1
 
-# Measure time
-time xcodebuild build -scheme YourScheme
-
-# Or use Xcode UI
-Product → Perform Action → Build with Timing Summary
+# Incremental build after a one-line change
+time xcodebuild build -scheme YourScheme -showBuildTimingSummary > incremental.log 2>&1
 ```
+
+In Xcode: Product → Perform Action → Build with Timing Summary.
 
 **Record**:
 - Total build time
@@ -90,7 +89,7 @@ Product → Perform Action → Build with Timing Summary
 ```
 Clean build: 247 seconds
 Incremental (1 file change): 12 seconds
-Longest phase: Compile Swift sources (189s)
+Longest phase: SwiftCompile (189s)
 ```
 
 ### Step 2: Analyze Build Timeline (Xcode 14+)
@@ -160,22 +159,22 @@ App:       ░░░░████████████
 
 ### Pattern 1: Type Checking Performance (MEDIUM-HIGH IMPACT)
 
-**Symptom**: "Compile Swift sources" takes >50% of build time.
+**Symptom**: `SwiftCompile` takes >50% of build time.
 
 **Diagnosis**:
 
 Enable compiler warnings to find slow functions:
 
-```swift
-// Add to Debug build settings → Other Swift Flags
--warn-long-function-bodies 100
--warn-long-expression-type-checking 100
+Add to Debug build settings → Other Swift Flags (the bare `-warn-long-function-bodies 100` fails the build with `unexpected input file: 100`):
+```
+-Xfrontend -warn-long-function-bodies=100
+-Xfrontend -warn-long-expression-type-checking=100
 ```
 
 Build → Xcode shows warnings:
 ```
-MyView.swift:42: Function body took 247ms to type-check (limit: 100ms)
-LoginViewModel.swift:18: Expression took 156ms to type-check (limit: 100ms)
+MyView.swift:42:6: warning: instance method 'calculateTotal(items:)' took 247ms to type-check (limit: 100ms)
+LoginViewModel.swift:18:13: warning: expression took 156ms to type-check (limit: 100ms)
 ```
 
 **Fix slow type checking**:
@@ -240,15 +239,16 @@ Consequences:
 **Fix**: Make scripts conditional
 
 ```bash
-# ❌ BAD - Runs in ALL configurations (adds 6+ seconds to debug builds)
+# ❌ BAD - Runs in ALL configurations (adds 6+ seconds to debug builds; Crashlytics via SPM)
 #!/bin/bash
-firebase crashlytics upload-symbols
+"${BUILD_DIR%/Build/*}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/run"
 
-# ✅ GOOD - Skip in Debug
+# ✅ GOOD - Skip Debug and Debug-* configurations (a "= Release" test would also skip Beta/Staging configurations you ship)
 #!/bin/bash
-if [ "${CONFIGURATION}" = "Release" ]; then
-    firebase crashlytics upload-symbols
-fi
+case "${CONFIGURATION}" in
+    Debug*) ;;
+    *) "${BUILD_DIR%/Build/*}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/run" ;;
+esac
 
 # Example savings: 6.3 seconds per incremental debug build
 ```
@@ -587,27 +587,27 @@ Impact: Fewer module builds = faster incremental builds
 
 1. **Baseline** (before changes):
    ```bash
-   xcodebuild clean build -scheme YourScheme 2>&1 | tee baseline.log
+   time xcodebuild clean build -scheme YourScheme > baseline.log 2>&1
    ```
 
 2. **Apply ONE optimization at a time**
 
 3. **Measure improvement**:
    ```bash
-   xcodebuild clean build -scheme YourScheme 2>&1 | tee optimized.log
+   time xcodebuild clean build -scheme YourScheme > optimized.log 2>&1
    ```
 
-4. **Compare**:
+4. **Compare** the wall-clock times `time` printed (`real` in bash, `total` in zsh, not zsh's leading `user` CPU time). xcodebuild's own log ends with `** BUILD SUCCEEDED **` and no duration, so grep it only to confirm both builds succeeded:
    ```bash
-   # Extract build time from logs
-   grep "Build succeeded" baseline.log
-   grep "Build succeeded" optimized.log
+   grep -c '\*\* BUILD SUCCEEDED \*\*' baseline.log optimized.log
    ```
+
+Redirect to a file rather than piping xcodebuild into `tee` or `grep`: interrupting a pipeline orphans the build.
 
 **Example**:
 ```
-Baseline:   Build succeeded (247.3 seconds)
-Optimized:  Build succeeded (156.8 seconds)
+Baseline:   247.3 s
+Optimized:  156.8 s
 Improvement: 90.5 seconds (36.6% faster)
 ```
 
@@ -730,7 +730,7 @@ Improvement: 90.5 seconds (36.6% faster)
 
 **Check**:
 1. Added flags to correct configuration? (Debug, not Release)
-2. Syntax correct? `-warn-long-function-bodies 100` (with hyphen)
+2. Syntax correct? `-Xfrontend -warn-long-function-bodies=100` (the bare `-warn-long-function-bodies 100` fails the build)
 3. Building the right scheme?
 4. Clean build to force recompilation
 
@@ -745,18 +745,14 @@ Improvement: 90.5 seconds (36.6% faster)
 xcodebuild -workspace YourApp.xcworkspace \
   -scheme YourScheme \
   clean build \
-  OTHER_SWIFT_FLAGS="-Xfrontend -debug-time-function-bodies" 2>&1 | \
-  grep ".[0-9]ms" | \
-  sort -nr | \
-  head -20
+  OTHER_SWIFT_FLAGS='$(inherited) -Xfrontend -debug-time-function-bodies' > timing.log 2>&1
+grep ".[0-9]ms" timing.log | sort -nr | head -20
 ```
 
-**Output**:
+**Output** (tab-separated: time, location, declaration):
 ```
-247.3ms  MyViewModel.swift:42:1  func calculateTotal
-156.8ms  LoginView.swift:18:3    var body
-89.2ms   NetworkManager.swift:67:1  func handleResponse
-...
+247.30ms	/path/MyViewModel.swift:42:6	instance method MyApp.(file).MyViewModel.calculateTotal(items:)@/path/MyViewModel.swift:42:6
+156.80ms	/path/LoginView.swift:18:9	getter MyApp.(file).LoginView.body.getter@/path/LoginView.swift:18:9
 ```
 
 **Action**: Add explicit types to slowest functions.
@@ -765,12 +761,12 @@ xcodebuild -workspace YourApp.xcworkspace \
 
 ### Extract Build Phase Times
 
-```bash
-# From build log
-Build target 'MyApp' (project 'MyApp')
-    Compile Swift source files (128.4 seconds)
-    Link MyApp (12.3 seconds)
-    Run custom shell script (6.7 seconds)
+Build with `-showBuildTimingSummary` (output to a file); the log ends with a summary per task type:
+```
+Build Timing Summary
+SwiftCompile (412 tasks) | 128.4 seconds
+Ld (7 tasks) | 12.3 seconds
+PhaseScriptExecution (3 tasks) | 6.7 seconds
 ```
 
 **Action**: Optimize the longest phase first.

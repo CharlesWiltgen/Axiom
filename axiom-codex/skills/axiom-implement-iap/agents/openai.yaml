@@ -1,6 +1,6 @@
 interface:
   display_name: "Implement IAP"
-  short_description: "Add in-app purchases"
+  short_description: "Add StoreKit 2 purchases and subscriptions"
   default_prompt: "Use $axiom-implement-iap to implement iap in this project."
 policy:
   allow_implicit_invocation: false

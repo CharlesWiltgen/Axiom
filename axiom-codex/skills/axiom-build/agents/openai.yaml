@@ -1,3 +1,3 @@
 interface:
   display_name: "Build"
-  short_description: "ANY iOS or macOS build fails, a crash log needs diagnosing, a test run crashes, Xcode misbehaves, or an environment i..."
+  short_description: "Fix build failures, Xcode and simulator problems"

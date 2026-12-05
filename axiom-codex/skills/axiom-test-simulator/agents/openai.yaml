@@ -1,6 +1,6 @@
 interface:
   display_name: "Test Simulator"
-  short_description: "iOS Simulator testing"
+  short_description: "Drive and check the iOS Simulator: UI, logs, VoiceOver"
   default_prompt: "Use $axiom-test-simulator to test simulator in this project."
 policy:
   allow_implicit_invocation: false

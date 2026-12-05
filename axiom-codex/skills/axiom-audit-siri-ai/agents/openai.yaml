@@ -1,6 +1,6 @@
 interface:
-  display_name: "Audit Siri Ai"
-  short_description: "Siri AI readiness"
+  display_name: "Audit Siri AI"
+  short_description: "Audit tool intents and App Skills for Siri AI"
   default_prompt: "Use $axiom-audit-siri-ai to audit siri ai in this project."
 policy:
   allow_implicit_invocation: false

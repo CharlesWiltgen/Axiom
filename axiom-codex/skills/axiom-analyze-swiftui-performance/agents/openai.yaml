@@ -1,6 +1,6 @@
 interface:
   display_name: "Analyze SwiftUI Performance"
-  short_description: "SwiftUI performance"
+  short_description: "Find SwiftUI patterns that slow views and scrolling"
   default_prompt: "Use $axiom-analyze-swiftui-performance to analyze swiftui performance in this project."
 policy:
   allow_implicit_invocation: false

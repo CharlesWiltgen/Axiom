@@ -1,6 +1,6 @@
 interface:
   display_name: "Analyze Swift Performance"
-  short_description: "Swift performance audit"
+  short_description: "Find ARC, allocation and generics costs in Swift"
   default_prompt: "Use $axiom-analyze-swift-performance to analyze swift performance in this project."
 policy:
   allow_implicit_invocation: false

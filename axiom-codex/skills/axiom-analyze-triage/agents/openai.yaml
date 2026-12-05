@@ -1,6 +1,6 @@
 interface:
   display_name: "Analyze Triage"
-  short_description: "Triage a CORPUS of production crashes/hangs from an aggregator (Sentry, App Store Connect)"
+  short_description: "Triage grouped crashes and hangs from Sentry or ASC"
   default_prompt: "Use $axiom-analyze-triage to analyze triage in this project."
 policy:
   allow_implicit_invocation: false

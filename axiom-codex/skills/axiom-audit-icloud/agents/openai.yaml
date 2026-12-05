@@ -1,6 +1,6 @@
 interface:
   display_name: "Audit iCloud"
-  short_description: "iCloud sync issues"
+  short_description: "Audit iCloud and CloudKit sync code"
   default_prompt: "Use $axiom-audit-icloud to audit icloud in this project."
 policy:
   allow_implicit_invocation: false

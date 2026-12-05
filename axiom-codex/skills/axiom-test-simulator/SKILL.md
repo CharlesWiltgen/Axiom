@@ -358,7 +358,7 @@ xcrun simctl diagnose -X --all-logs
 | Screenshot is black | `sleep 5` then retry |
 | "Unable to boot" | `xcrun simctl shutdown <UDID>`, then boot again; quit `Simulator`/`DeviceHub` (26/27) only if no other session uses simulators |
 | "Device not found" | `xcrun simctl list devices` to see available |
-| Deep link doesn't work | Check URL scheme in Info.plist |
+| Deep link doesn't work | Built with a Debug configuration? Scheme in the built app's Info.plist? Scheme approved once on this simulator (`axiom-swift (skills/deep-link-debugging.md)`, First Run Approval)? |
 | Push fails | Validate JSON: `python -m json.tool < push.json` |
 
 ## Resources

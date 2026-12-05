@@ -1,6 +1,6 @@
 interface:
   display_name: "Audit SwiftUI Architecture"
-  short_description: "SwiftUI architecture review"
+  short_description: "Audit SwiftUI architecture and testability"
   default_prompt: "Use $axiom-audit-swiftui-architecture to audit swiftui architecture in this project."
 policy:
   allow_implicit_invocation: false
