@@ -60,7 +60,7 @@ Agents are autonomous problem-solvers that:
 
 ### Build & Environment
 - **build-fixer** – Automatically diagnoses and fixes Xcode build failures using environment-first diagnostics (zombie processes, Derived Data, simulator state, SPM cache)
-- **build-optimizer** – Scans for build performance optimizations (compilation mode, architecture settings, build phase scripts, type checking bottlenecks) with measurable time savings
+- **build-optimizer** – Scans for build performance optimizations (compilation mode, architecture settings, build phase scripts, type checking bottlenecks, package plugins) and recommends fixes, each with a way to measure the change
 - **spm-conflict-resolver** – Analyzes Package.swift and Package.resolved to diagnose and resolve Swift Package Manager dependency conflicts
 
 ### Code Quality

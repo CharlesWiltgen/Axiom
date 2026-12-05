@@ -1,30 +1,33 @@
 # /axiom:optimize-build
 
-Scan Xcode project for build performance optimizations (launches the `build-optimizer` agent).
+Scans your Xcode project for what makes builds slow and recommends fixes, each with a way to measure the change. It launches the `build-optimizer` agent.
 
-## Command
+## Usage
 
 ```bash
 /axiom:optimize-build
 ```
 
-## What It Checks
-1. **Build Settings**: Compilation mode, architecture settings, optimization levels
-2. **Build Phases**: Scripts running unconditionally (missing input/output files)
-3. **Type Checking**: Slow compilation paths in Swift code
-4. **Project Structure**: Dependency graph bottlenecks
+In Pi, use `/axiom-optimize-build`.
 
-## Expected Results
-- **30-50% faster** incremental debug builds
-- **5-10 seconds saved** per build from fixing script phases
-- Reduced thermal throttling on your machine
+## What It Scans
+
+1. **Build Settings** – Compilation mode, architecture settings, optimization levels, debug information format, compilation caching and script sandboxing, for Debug and Release
+2. **Build Phase Scripts** – Scripts that run on every build because they don't declare inputs and outputs, and release-only scripts that also run in Debug
+3. **Type Checking** – Whether the compiler's slow-type-check warnings are on, and which Swift functions take longest to type-check
+4. **Package Build Plugins** – Swift package plugins that run before every build
+
+Each finding comes with its evidence, the build it should speed up (clean, no-change rebuild or incremental), and how to measure the result before and after. The agent recommends changes and doesn't edit your project.
 
 ## When to Use
-- Incremental builds take > 15 seconds
-- "Indexing..." hangs for long periods
-- Your fan spins up immediately when building
-- You want to audit your project configuration against best practices
+
+- Clean or incremental builds feel slower than they should
+- A rebuild with no changes still takes noticeable time
+- You want to check your project configuration against current Xcode guidance
 
 ## Related
-- [/axiom:fix-build](./fix-build.md) – Fix failing builds
-- [build-performance](../../skills/debugging/build-performance.md) – Deep dive into build optimization
+
+- [build-optimizer](/agents/build-optimizer) – The agent this command launches
+- [build-performance](/skills/debugging/build-performance) – The skill behind the agent, for measuring builds and working through a fix yourself
+- [/axiom:audit build](/commands/build/audit-build) – Runs the same agent as part of Axiom's audit command
+- [/axiom:fix-build](/commands/build/fix-build) – For builds that fail rather than builds that are slow

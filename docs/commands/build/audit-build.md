@@ -1,24 +1,30 @@
 ---
 name: audit-build
-description: Scan project for build-time optimization opportunities — slow type checking, expensive build phases, parallelization
+description: Scan the project for build-time problems — build settings, script phases, slow type checking and package plugins
 ---
 
 # audit-build
 
-Scan the Xcode project for build-performance issues that add seconds to every incremental compile.
+Scans your Xcode project for what makes builds slow, as the `build` area of `/axiom:audit`. It launches the `build-optimizer` agent, the same agent as [/axiom:optimize-build](/commands/build/optimize-build).
 
-## What This Command Does
+## Usage
 
-Launches the **build-optimizer** agent to identify build configuration and code patterns that slow down compilation, then recommend specific changes that typically reduce build times by 30–50%.
+```bash
+/axiom:audit build
+```
 
-## What It Checks
+In Pi, use `/axiom-audit build`.
 
-1. **Slow type checking** – Swift expressions exceeding the type-checker's complexity threshold, often resolved by adding type annotations
-2. **Expensive build phases** – shell scripts running on every build that should be cached or moved to derived data
-3. **Suboptimal build settings** – debug optimization mismatches, missing module verification, redundant compilation
-4. **Parallelization opportunities** – serial dependencies that could fan out, framework-vs-static decisions
-5. **Whole-module vs incremental** – release/debug configs misconfigured for the build mode
+## What It Scans
 
-## Related Agent
+1. **Build Settings** – Compilation mode, architecture settings, optimization levels, debug information format, compilation caching and script sandboxing, for Debug and Release
+2. **Build Phase Scripts** – Scripts that run on every build because they don't declare inputs and outputs, and release-only scripts that also run in Debug
+3. **Type Checking** – Whether the compiler's slow-type-check warnings are on, and which Swift functions take longest to type-check
+4. **Package Build Plugins** – Swift package plugins that run before every build
+
+Each finding comes with its evidence, the build it should speed up (clean, no-change rebuild or incremental), and how to measure the result before and after. The agent recommends changes and doesn't edit your project, and since savings depend on the project, it doesn't promise a percentage.
+
+## Related
 
 - [build-optimizer](/agents/build-optimizer) – The agent that powers this command
+- [build-performance](/skills/debugging/build-performance) – The skill behind the agent, for measuring builds and working through a fix yourself

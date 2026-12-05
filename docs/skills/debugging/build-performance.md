@@ -1,24 +1,31 @@
-# build-performance
+---
+name: build-performance
+description: Measure and speed up Xcode builds that succeed but take too long
+---
 
-Comprehensive build performance optimization with Build Timeline analysis, type checking improvements, parallelization workflows, and Xcode 26 compilation caching.
+# Build Performance
+
+Guidance for Xcode builds that work but take too long. The skill has your assistant measure first, find what actually holds up the build, and change one thing at a time.
 
 ## When to Use
 
-- Build times are slow
-- Investigating build performance
-- Analyzing Build Timeline (Xcode 14+)
-- Identifying type checking bottlenecks
-- Optimizing incremental builds
-- CI/CD build time optimization
-- Enabling Xcode 26 compilation caching
-- Reducing module variants in explicitly built modules
-- Deeply nested SwiftUI views triggering "unable to type-check this expression in reasonable time"
+Use this skill when:
+
+- Builds have become slow, or slower than they used to be
+- Incremental builds take too long after small edits
+- A rebuild with no changes still takes noticeable time
+- You want to read the Build Timeline (Xcode 14 and later)
+- Swift type checking is slow, or a deeply nested SwiftUI view fails with "unable to type-check this expression in reasonable time"
+- CI builds take too long
+- You want to turn on compilation caching (Xcode 26 and later)
+- The same module is built several times in one build
 
 ## Example Prompts
 
 - "My builds are slow, how can I speed them up?"
+- "How do I benchmark my build before and after a change?"
 - "How do I analyze the Build Timeline?"
-- "What is compilation caching in Xcode 26?"
+- "What is compilation caching in Xcode 26, and how do I know it's working?"
 - "Why is the same module being built multiple times?"
 - "How do I enable parallel script execution?"
 - "Why does my deeply nested SwiftUI view fail to type-check in reasonable time?"
@@ -26,76 +33,76 @@ Comprehensive build performance optimization with Build Timeline analysis, type 
 
 ## What This Skill Provides
 
-### Project Formats and Effective Settings
+### Reading Your Project's Settings
 
-Inspect both OpenStep `project.pbxproj` and JSON5 `project.xcproj` with explicit project, target, configuration and SDK selection. `xcproject` preserves structured declarations and verifies captured `xcodebuild -showBuildSettings -json` values. When unavailable, read both-format declarations and xcconfig include chains directly and label unresolved values.
+Your assistant reads both Xcode project formats, the classic `project.pbxproj` and the newer `project.xcproj`, for the project, target, configuration and SDK you're working on. To know a setting's real value, it asks Xcode for the resolved build settings, because a value can come from the project, the target, an xcconfig file or Xcode's defaults. Xcode may resolve packages while answering, so your assistant asks before running that query. Without it, values are reported as declared but unverified.
 
-Xcode evaluates inherited settings, conditional keys and defaults. A query can resolve packages or write state, so it requires authorized scope and a fresh capture. Scripts retain scalar or array bodies, and file/folder membership includes synchronized-folder exceptions. General settings output does not establish architecture-conditioned compiler flags; verify those against the actual compiler invocation.
+### Measuring Build Time
+
+- **Repeated runs** – Three or more runs per build type after a warm-up, reported as a median and a range, so a real gain can be told from noise
+- **Four build types** – Cold clean, clean (a warm-cache build when compilation caching is on), no-change rebuild (the fixed cost every build pays) and an incremental build after a small edit
+- **Wall clock first** – The Build Timing Summary adds up tasks that ran in parallel, so its totals can exceed how long you actually waited
 
 ### Build Timeline Analysis
 
-- **Critical Path Optimization** – Identify and shorten the longest chain of dependent tasks
-- **Timeline Visualization** – Interpret empty vertical space (idle cores), long horizontal bars (slow tasks)
-- **Parallelization Gaps** – Detect targets waiting unnecessarily
+- **Critical path** – Find and shorten the longest chain of tasks that each wait on the one before
+- **Reading the timeline** – Empty vertical space means idle cores; long horizontal bars are slow tasks
+- **Parallelization gaps** – Spot targets that wait on each other without needing to
 
 ### 10 Optimization Patterns
 
-| Pattern                      | What It Does                                              | Impact      |
-| ---------------------------- | --------------------------------------------------------- | ----------- |
-| 1. Type Checking             | Identify slow functions with `-warn-long-function-bodies` | 10-30%      |
-| 2. Build Phase Scripts       | Conditional execution, sandboxing, parallel scripts       | 5-10s saved |
-| 3. Compilation Mode          | Incremental (Debug) vs Whole Module (Release)             | 40-60%      |
-| 4. Build Active Architecture | Only build for current device in Debug                    | 40-50%      |
-| 5. Debug Information         | DWARF (Debug) vs DWARF with dSYM (Release)                | 3-5s saved  |
-| 6. Target Parallelization    | Enable parallel builds in scheme                          | ~2x faster  |
-| 7. Emit Module               | Xcode 14+ automatic optimization                          | 20-40%      |
-| 8. Eager Linking             | Xcode 14+ automatic optimization                          | —           |
-| 9. Compilation Caching       | Xcode 26 cache across clean builds                        | 20-40%      |
-| 10. Explicitly Built Modules | Three-phase build, reduce module variants                 | 10-30%      |
+| Pattern | What It Does | Speeds Up |
+| --- | --- | --- |
+| 1. Type Checking | Find slow functions and expressions with the `-warn-long-*` compiler warnings | Compiling the files the warnings name |
+| 2. Build Phase Scripts | Declared inputs and outputs, Debug guards, sandboxing | Every no-change and incremental build |
+| 3. Compilation Mode | Incremental (Debug) vs Whole Module (Release) | Incremental Debug builds |
+| 4. Build Active Architecture | Only build for the current device in Debug | All Debug builds |
+| 5. Debug Information | DWARF (Debug) vs DWARF with dSYM (Release) | Debug builds that relink |
+| 6. Target Parallelization | Dependency Order builds, accurate target dependencies | Multi-target builds |
+| 7. Emit Module | Automatic since Xcode 14 | Multi-target builds |
+| 8. Eager Linking | Opt-in, for chains of Swift-only frameworks or dynamic libraries | Multi-target builds |
+| 9. Compilation Caching | Opt-in reuse of earlier compilation results | Clean builds and branch switches |
+| 10. Explicitly Built Modules | Three-phase build, fewer module variants | Clean and incremental builds |
 
 ### Xcode 26 Features
 
-**Compilation Caching** — Reuse compiled artifacts across clean builds:
+**Compilation Caching:** Xcode reuses earlier compilation results, including those for local Swift packages, across clean builds and branch switches. It's off until you turn it on, and you can try it in your per-user project settings without committing anything:
 
 ```
-Build Settings → COMPILATION_CACHE_ENABLE_CACHING → YES
+Build Settings → Enable Compilation Caching (COMPILATION_CACHE_ENABLE_CACHING) → YES
 ```
 
-**Explicitly Built Modules** — Default for Swift in Xcode 26. Separates build into Scan → Build Modules → Compile phases. Use "modules report" filter in build log to identify duplicate module variants.
+To confirm it's working, also set `COMPILATION_CACHE_ENABLE_DIAGNOSTIC_REMARKS = YES`, build once to fill the cache, clean, and build again. That build reports a hit rate such as `4 hits / 4 cacheable tasks (100%)`.
+
+**Explicitly Built Modules:** The default for Swift since Xcode 26. Xcode splits each build into three phases: scan for imports, build the imported modules, then compile your sources. To find modules built more than once with different settings, choose Product → Perform Action → Build With Timing Summary, then type "modules report" in the build log's filter field.
 
 ### Xcode 27 Features
 
-**SwiftUI ContentBuilder** — Shared containers (Group, Section, ForEach) are unified under a single builder, collapsing the overload search that made deeply nested SwiftUI views slow to type-check — the class of code that escalates to "unable to type-check this expression in reasonable time". The big mixed-nest win arrives at any deployment target; homogeneous builder-heavy nests collapse fully at iOS 27 targets. Apple documents the rare source incompatibilities and their fixes in TN3211.
-
-## Quick Win
-
-Use the `/axiom:optimize-build` command to automatically scan for common issues:
-
-```bash
-/axiom:optimize-build
-```
-
-The build-optimizer agent scans build settings, scripts, and compiler flags, providing specific fixes with expected time savings.
+**SwiftUI ContentBuilder:** Shared containers such as `Group`, `Section` and `ForEach` now use a single builder instead of a separate one for each kind of content. That removes much of the overload search that made deeply nested SwiftUI views slow to type-check, the code that tends to end in "unable to type-check this expression in reasonable time". Mixed nests type-check much faster at any deployment target. Deep nests of a single kind of view speed up fully only when you target iOS 27. Apple documents the rare source incompatibilities and their fixes in TN3211.
 
 ## Workflow
 
-1. **Measure Baseline** – Clean build + incremental build times
-2. **Analyze Build Timeline** – Product → Perform Action → Build with Timing Summary
-3. **Identify Bottlenecks** – Compilation? Linking? Scripts? Module variants?
-4. **Apply ONE optimization** – Don't batch changes
-5. **Measure Improvement** – Compare against baseline
-6. **Verify in Build Timeline** – Visual confirmation
+1. **Measure a baseline** – Three or more runs per build type, as a median and range
+2. **Analyze the Build Timeline** – In the Report navigator, open the build, then show the Assistant editor beside the build log
+3. **Find the bottleneck** – Slow no-change or incremental builds point to scripts and compilation mode; compilation on the critical path points to type checking, caching and module variants; targets waiting on each other point to dependencies and eager linking
+4. **Change one thing** – So each result can be traced to its cause
+5. **Measure again** – Same commands and run count; a change counts only when its median falls outside the baseline range
+6. **Check the Build Timeline** – The critical path should be shorter
+
+## Documentation Scope
+
+This page documents the `build-performance` skill (in the `axiom-build` suite), which your assistant loads when a build succeeds but takes too long. The skill holds the full benchmark commands, the decision tree, and each pattern's checks and fixes. To have an agent scan the project for you, run `/axiom:optimize-build`, which launches the build-optimizer agent; it recommends changes and the measurement for each, and doesn't edit your project.
 
 ## Related
 
-- **build-debugging** – Fixing broken builds (dependency conflicts, SPM issues)
-- **xcode-debugging** – Environment-first Xcode diagnostics (zombie processes, simulator)
-- `/axiom:optimize-build` – Automated scanning agent for quick wins
+- [build-optimizer](/agents/build-optimizer) – The agent behind `/axiom:optimize-build`, which scans settings, scripts, type checking and package plugins
+- [build-debugging](/skills/debugging/build-debugging) – For builds that fail because of dependencies or build settings, rather than builds that are slow
+- [xcode-debugging](/skills/debugging/xcode-debugging) – Environment checks such as stale DerivedData and stuck xcodebuild processes, which can also slow or stall builds
 
 ## Resources
 
 **WWDC**: 2018-408, 2022-110364, 2024-10171, 2025-247, 2026-269
 
-**Docs**: /xcode/improving-the-speed-of-incremental-builds, /xcode/building-your-project-with-explicit-module-dependencies, /swiftui/contentbuilder, /technotes/tn3211
+**Docs**: /xcode/improving-the-speed-of-incremental-builds, /xcode/improving-build-efficiency-with-good-coding-practices, /xcode/building-your-project-with-explicit-module-dependencies, /swiftui/contentbuilder, /technotes/tn3211
 
-**Tools**: Build Timeline (Xcode 14+), Modules Report (Xcode 16+), Build with Timing Summary
+**Tools**: Build Timeline (Xcode 14 and later), Modules Report (Xcode 16 and later), Build With Timing Summary (Product → Perform Action)

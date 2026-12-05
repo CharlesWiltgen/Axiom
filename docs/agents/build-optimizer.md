@@ -1,12 +1,15 @@
 # build-optimizer
 
-Automatically scans Xcode projects for build performance optimizations and provides quick wins with measurable time savings.
+Scans your Xcode project for what makes builds slow and recommends fixes, each with the build it should speed up and how to measure the change. It reads your project and recommends; it doesn't edit project files.
 
-## Project Formats and Settings
+## What It Does
 
-Project discovery supports both `project.pbxproj` and JSON5 `project.xcproj` inside `.xcodeproj`, including nested layouts. Select the project, target, configuration and SDK explicitly. `xcproject` provides structural inspection when available; otherwise the agent reads declarations and xcconfig files and labels unresolved values. Effective settings require a fresh matching Xcode capture obtained within authorized scope. File-read permission permits inspection; an Xcode query can resolve packages or write build-system state. Source findings retain target membership and synchronized-folder exclusions.
-
-Script analysis preserves complete scalar or array bodies and string or object build-phase entries. General settings output does not prove architecture-conditioned compiler flags.
+- Finds your project, including nested projects and both project formats (`project.pbxproj` and the newer `project.xcproj`), and asks which project, target and configuration to check when there's more than one
+- Checks Debug and Release build settings, such as compilation mode, active architecture, debug information format, compilation caching and script sandboxing. It asks before querying Xcode for the resolved values, because the query can resolve packages; without that query it labels values as unconfirmed
+- Finds build phase scripts that run on every build because they don't declare inputs and outputs, and release-only scripts that also run in Debug
+- Checks whether the compiler's slow-type-check warnings are on and, when you allow a build, ranks the slowest Swift functions
+- Finds Swift package build plugins that run before every build
+- Reports each finding with its evidence, the build it affects (clean, no-change rebuild or incremental), its risk, and how to measure the result before and after. Savings depend on the project, so it reports only measured numbers, never a promised percentage
 
 ## How to Use This Agent
 
@@ -24,21 +27,11 @@ Script analysis preserves complete scalar or array bodies and string or object b
 /axiom:optimize-build
 ```
 
-## What It Does
-
-1. **Build Settings** (HIGH) — Compilation mode, architecture settings, debug info format
-2. **Build Phase Scripts** (HIGH) — Conditional execution, sandboxing, unnecessary scripts in Debug
-3. **Type Checking Performance** (MEDIUM) — Slow-compiling functions, complex type inference
-4. **Compiler Flags** (MEDIUM) — Suboptimal Swift compiler flags
-
-## Expected Results
-
-Based on typical findings:
-
-- **30-50% faster** incremental debug builds
-- **5-10 seconds saved** per build from conditional scripts
-- **Measurable improvements** in Build Timeline
+In Pi, use `/axiom-optimize-build`.
 
 ## Related
 
-- **build-performance** skill — Comprehensive build optimization workflows with Build Timeline analysis, WWDC 2018-408 and WWDC 2022-110364 guidance
+- [build-performance](/skills/debugging/build-performance) – The skill the agent works from: the benchmark protocol, Build Timeline analysis and every optimization pattern, for when you want to work through a fix yourself
+- [/axiom:optimize-build](/commands/build/optimize-build) – The command that launches this agent
+- [/axiom:audit build](/commands/build/audit-build) – Runs this agent as the `build` area of Axiom's audit command
+- [build-fixer](/agents/build-fixer) – For builds that fail rather than builds that are slow
