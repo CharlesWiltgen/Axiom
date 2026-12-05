@@ -1,102 +1,140 @@
 # Apple Intelligence & Integration
 
-Skills for integrating your app with Apple's system-level experiences: Siri, Apple Intelligence, Shortcuts, Spotlight, and more.
+Skills for connecting your app to the rest of the system: Apple Intelligence and Siri, widgets and notifications, media, payments, networking, and location. Each entry below links to a page that explains what the skill covers and the questions it answers.
 
 ```mermaid
 flowchart LR
     classDef router fill:#6f42c1,stroke:#5a32a3,color:#fff
     classDef discipline fill:#d4edda,stroke:#28a745,color:#1b4332
     classDef reference fill:#cce5ff,stroke:#0d6efd,color:#003366
-    classDef diagnostic fill:#fff3cd,stroke:#ffc107,color:#664d03
-    classDef agent fill:#f8d7da,stroke:#dc3545,color:#58151c
 
+    axiom_ai["axiom-ai router"]:::router
     axiom_integration["axiom-integration router"]:::router
+    axiom_media["axiom-media router"]:::router
+    axiom_payments["axiom-payments router"]:::router
+    axiom_networking["axiom-networking router"]:::router
+    axiom_location["axiom-location router"]:::router
+    axiom_other["axiom-swift and axiom-apple-docs routers"]:::router
 
-    subgraph skills_d["Skills"]
-        extensions_widgets["extensions-widgets"]:::discipline
-        in_app_purchases["in-app-purchases"]:::discipline
-        camera_capture["camera-capture"]:::discipline
-        photo_library["photo-library"]:::discipline
-        now_playing["now-playing"]:::discipline
-        shareplay["SharePlay"]:::discipline
-        shareplay_playback["SharePlay Playback"]:::discipline
-        background_processing["background-processing"]:::discipline
-        push_notifications["push-notifications"]:::discipline
-        shazamkit["ShazamKit"]:::discipline
+    subgraph ai_sg["Apple Intelligence"]
+        foundation_models["foundation-models"]:::discipline
+        fm_guardrails["foundation-models-guardrails"]:::discipline
+        fm_adapters["foundation-models-adapters"]:::discipline
+        fm_evaluations["foundation-models-evaluations"]:::discipline
+        suggested_actions["suggested-actions"]:::discipline
+    end
+    axiom_ai --> ai_sg
+
+    subgraph integration_sg["System experiences"]
         app_intents["app-intents"]:::discipline
+        app_intents_ref["app-intents-ref"]:::reference
         siri_ai["siri-ai"]:::discipline
         siri_audio["siri-audio"]:::discipline
         siri_notes_reminders["siri-notes-reminders"]:::discipline
-        core_location["core-location"]:::discipline
-        haptics["haptics"]:::discipline
+        app_discoverability["app-discoverability"]:::discipline
+        extensions_widgets["extensions-widgets"]:::discipline
+        live_activities["live-activities"]:::discipline
+        push_notifications["push-notifications"]:::discipline
+        local_push["local-push-connectivity"]:::discipline
+        background_processing["background-processing"]:::discipline
+        background_assets["background-assets"]:::discipline
+        callkit["callkit-livecommunicationkit"]:::discipline
+        accessorysetupkit["accessorysetupkit"]:::discipline
+        eventkit_contacts["eventkit and contacts"]:::discipline
+        weatherkit["weatherkit"]:::discipline
+        shareplay["shareplay"]:::discipline
         localization["localization"]:::discipline
         privacy_ux["privacy-ux"]:::discipline
+        in_app_purchases["in-app-purchases"]:::discipline
     end
-    axiom_integration --> skills_d
+    axiom_integration --> integration_sg
 
-    subgraph skills_r["References"]
-        app_intents_ref["app-intents-ref"]:::reference
-        siri_audio_ref["siri-audio-ref"]:::reference
-        siri_evaluations_ref["siri-evaluations-ref"]:::reference
-        app_schemas_ref["app-schemas-ref"]:::reference
-        storekit_ref["StoreKit reference"]:::reference
-        avfoundation_ref["avfoundation-ref"]:::reference
-        extensions_widgets_ref["extensions-widgets-ref"]:::reference
-        push_notifications_ref["push-notifications-ref"]:::reference
-        core_location_ref["core-location-ref"]:::reference
-        shazamkit_ref["ShazamKit reference"]:::reference
-        shareplay_ref["SharePlay reference"]:::reference
+    subgraph media_sg["Media"]
+        camera_capture["camera-capture"]:::discipline
+        photo_library["photo-library"]:::discipline
+        now_playing["now-playing"]:::discipline
+        shazamkit["shazamkit"]:::discipline
+        shareplay_playback["shareplay-playback"]:::discipline
+        system_media_routing["system-media-routing"]:::discipline
+        music_library["music-library"]:::discipline
+        music_understanding["music-understanding"]:::discipline
+        media_intelligence["media-intelligence"]:::discipline
+        screen_capture["screen-capture"]:::discipline
+        dockkit["dockkit"]:::discipline
+        carplay_hig["carplay-hig"]:::discipline
+        haptics["haptics"]:::reference
     end
-    axiom_integration --> skills_r
+    axiom_media --> media_sg
 
-    subgraph agents_sg["Agents"]
-        agent_iap["iap-auditor"]:::agent
-        agent_iapi["iap-implementation"]:::agent
-        agent_cam["camera-auditor"]:::agent
+    subgraph payments_sg["Payments"]
+        apple_pay_vs_iap["apple-pay-vs-iap"]:::discipline
+        apple_pay["apple-pay"]:::discipline
+        apple_pay_web["apple-pay-web"]:::discipline
+        tap_to_pay["tap-to-pay"]:::discipline
+        wallet_passes["wallet-passes"]:::discipline
+        wallet_orders["wallet-orders"]:::discipline
     end
-    axiom_integration --> agents_sg
+    axiom_payments --> payments_sg
+
+    subgraph networking_sg["Networking"]
+        networking["networking"]:::discipline
+        networking_legacy["networking-legacy"]:::discipline
+    end
+    axiom_networking --> networking_sg
+
+    subgraph location_sg["Location"]
+        core_location["core-location"]:::discipline
+        mapkit["mapkit"]:::discipline
+    end
+    axiom_location --> location_sg
+
+    subgraph other_sg["Platforms and Apple docs"]
+        tvos["tvos"]:::discipline
+        apple_docs["apple-docs"]:::discipline
+        apple_docs_research["apple-docs-research"]:::discipline
+    end
+    axiom_other --> other_sg
 ```
 
-## Available Skills
+## Apple Intelligence and Siri
 
 ### [Foundation Models](./foundation-models)
 
 On-device AI with Apple's Foundation Models framework:
-- **LanguageModelSession** – Text generation and conversations
-- **@Generable** – Structured output with Swift types
+- **`LanguageModelSession`** – Text generation and conversations
+- **`@Generable`** – Structured output with Swift types
 - **Streaming** – Progressive response display
-- **Tool calling** – Extend model capabilities
+- **Tool calling** – Letting the model call your code
 
-**When to use** Implementing on-device AI features, structured output, preventing context overflow
+**When to use:** Implementing on-device AI features, generating structured output, or debugging context overflow
 
-**Requirements** A17+ or M-series chip
+**Requirements:** A device that supports Apple Intelligence, with Apple Intelligence turned on
 
----
+### [Foundation Models Guardrails](./foundation-models-guardrails)
 
-### [Background Processing](./background-processing)
+Deciding whether a Foundation Models feature keeps Apple's default content guardrails or relaxes them for transforming text the user already has, and showing that the choice is safe.
 
-BGTaskScheduler implementation and debugging:
-- **BGAppRefreshTask** – Keep content fresh (~30s)
-- **BGProcessingTask** – Maintenance work (overnight, charging)
-- **BGContinuedProcessingTask** – User-initiated continuation
-- **Debugging** – "Task never runs" decision trees, LLDB commands
+**When to use:** A legitimate prompt is refused with a guardrail violation, or you're considering `permissiveContentTransformations`
 
-**When to use** Implementing background tasks, debugging execution issues, understanding scheduling factors
+### [Foundation Models Custom Adapters](./foundation-models-adapters)
 
----
+Training a custom adapter with Apple's Adapter Training Toolkit, shipping it through Background Assets, and loading it at runtime, with a fallback to the base model.
 
-### [ShazamKit](./shazamkit)
+**When to use:** Prompting, `@Generable`, and tool calling have each been tried and the base model still isn't specific enough for your app
 
-Audio recognition and custom audio matching:
-- **Song identification** – Recognize songs via Shazam catalog with SHManagedSession
-- **Custom catalogs** – Match against your own audio (podcasts, TV, lessons)
-- **Second-screen sync** – Timed media items for content synchronized to audio
-- **Library management** – SHLibrary for reading, adding, removing recognized songs
-- **Signature generation** – From AVAsset, audio buffers, or Shazam CLI at scale
+### [Evaluation-Driven Development](./foundation-models-evaluations)
 
-**When to use** Adding song recognition, building audio-synced experiences, creating custom audio catalogs, managing Shazam library
+Measuring whether a generative feature actually got better, when the same input produces different output on every run.
 
----
+**When to use:** Changing a prompt, schema, tool, or model and needing to know whether quality improved, or building a regression suite for an AI feature
+
+### [Suggested Actions](./suggested-actions)
+
+A drop-in SwiftUI view that shows Apple Intelligence suggested actions for a message in a chat or email app, generated on-device.
+
+**When to use:** Showing system-suggested actions inline for incoming messages
+
+**Requirements:** iOS, iPadOS, macOS, Mac Catalyst, or visionOS 27+
 
 ### [App Intents: Traps That Compile](./app-intents)
 
@@ -106,9 +144,20 @@ App Intents code that builds cleanly and then fails when the system runs it:
 - **Results and errors** – Values the system can't see and errors Siri shows as generic
 - **Saved shortcuts** – Entity identifiers and enum values that must never change
 
-**When to use** Writing or reviewing any App Intent, or before adding Siri AI support
+**When to use:** Writing or reviewing any App Intent, or before adding Siri AI support
 
----
+### [App Intents Reference](/reference/app-intents-ref)
+
+A reference for the App Intents framework, which exposes your app's actions and content to:
+- **Siri and Apple Intelligence** – Voice commands and intelligent automation
+- **Shortcuts** – User-created workflows and automations
+- **Spotlight** – System-wide search
+- **Focus filters** – Context-aware content filtering
+- **Widgets and Live Activities** – Interactive system UI
+
+It covers the three building blocks (`AppIntent`, `AppEntity`, `AppEnum`), parameter summaries, entity queries, background and foreground execution, authentication policies, `IndexedEntity`, and Mac automations.
+
+**When to use:** Exposing app functionality to system experiences, adding Shortcuts support, or debugging intent resolution failures
 
 ### [Siri AI: Custom Actions and Content](./siri-ai)
 
@@ -119,26 +168,22 @@ Bringing your app's own actions and content to Siri AI, the Apple Intelligence v
 - **App Skills** – Task guidance in a `Skills.skillsbundle`, checked at build time
 - **Testing** – `sirimetadataanalyzer`, and SiriEvaluations through [siri-evaluations-ref](/reference/siri-evaluations-ref)
 
-**When to use** Making an app work with Siri AI, or debugging a tool Siri doesn't call or fills in wrongly
+**When to use:** Making an app work with Siri AI, or debugging a tool Siri doesn't call or fills in wrongly
 
-**Requirements** iOS, iPadOS, macOS, or visionOS 27.3+ on a device with Apple Intelligence
-
----
+**Requirements:** iOS, iPadOS, macOS, or visionOS 27.3+ on a device with Apple Intelligence
 
 ### [Siri for Audio Apps](./siri-audio)
 
 Making "play X in MyApp" work with every kind of Siri:
-- **Audio schema domain** – Song, album, artist, playlist, podcast, audiobook, radio, and other audio entities, plus the `playAudio` intent (iOS 27)
+- **Audio schema domain** – Song, album, artist, playlist, podcast, audiobook, radio, and other audio entities, plus the `playAudio` intent
 - **Search resolution** – An `IntentValueQuery` over `AudioSearch` that survives Siri's phrasing
 - **SiriKit media** – `INPlayMediaIntent` for classic Siri (no Siri AI), with its authorization rules
 - **Now Playing commands** – How "pause", "next", and "what song is this?" reach your app
 - **Diagnostics** – "I can't play that", "hasn't added support for that with Siri", and cold-start failures
 
-**When to use** Adding Siri playback, liking, or add-to-playlist to a music, podcast, audiobook, or radio app, or debugging Siri requests that don't play
+**When to use:** Adding Siri playback, liking, or add-to-playlist to a music, podcast, audiobook, or radio app, or debugging Siri requests that don't play
 
-**Requirements** iOS 27+ (Audio schemas)
-
----
+**Requirements:** iOS, iPadOS, macOS, or visionOS 27+ (Audio schemas)
 
 ### [Siri for Notes, Lists, and Reminders Apps](./siri-notes-reminders)
 
@@ -147,193 +192,162 @@ Moving a notes, list, or to-do app off the SiriKit Lists and Notes intents that 
 - **What to keep** – The SiriKit Intents extension for Apple Watch, iOS 26 users, and classic Siri, and where App Shortcuts fit
 - **Build failures** – Required parameters, file content types, and return values the new schemas demand
 
-**When to use** Seeing SiriKit Lists or Notes deprecation warnings, or adding "create a reminder" or "add to my note" to your app
+**When to use:** Seeing SiriKit Lists or Notes deprecation warnings, or adding "create a reminder" or "add to my note" to your app
 
-**Requirements** iOS, macOS, or visionOS 27+ (Notes and Reminders schemas); iOS and watchOS (SiriKit Lists and Notes, deprecated)
+**Requirements:** iOS, iPadOS, macOS, or visionOS 27+ (Notes and Reminders schemas); iOS and watchOS (SiriKit Lists and Notes, deprecated)
 
----
+### [App Discoverability](./app-discoverability)
 
-### [Push Notifications](./push-notifications)
+Feeding the system metadata through App Intents, App Shortcuts, Core Spotlight, and `NSUserActivity` so it can surface your app in context.
 
-Remote and local notification implementation for iOS:
-- **Permission flow** – Standard, provisional, contextual timing
-- **Token management** – APNs device token lifecycle, server sync
-- **Payload design** – Alert, silent, localized, custom data
-- **Rich notifications** – Service extensions, media attachments
-- **Communication notifications** – Avatars, Focus integration
-- **Live Activity push** – Push-start, push-update, push-end transport
+**When to use:** Making your app appear in Spotlight results and Siri suggestions, or adding an app action to the Action Button
 
-**When to use** Setting up APNs, designing notification payloads, implementing actionable or rich notifications, debugging delivery issues
-
----
-
-### [Networking](./networking)
-
-Network.framework patterns for custom protocols:
-- **NWConnection** – Completion-based API
-- **NetworkConnection** – Async/await API
-- **TLV Framing** – Message boundaries
-- **Service Discovery** – Bonjour and Wi-Fi Aware
-
-**When to use** UDP/TCP connections, peer-to-peer, custom protocols (NOT HTTP — use URLSession)
-
----
-
-### [Core Location](./core-location)
-
-Implementation patterns for location services:
-- **Authorization Strategy** – When In Use vs Always, progressive upgrade
-- **Monitoring Approach** – CLLocationUpdate, CLMonitor, significant-change
-- **Background Location** – CLBackgroundActivitySession, relaunch recovery
-- **Geofencing** – 20-condition limit, radius requirements
-
-**When to use** Implementing location features, choosing authorization strategy, debugging background location, geofencing
-
----
-
-### [MapKit](./mapkit)
-
-Map implementation patterns for SwiftUI and UIKit:
-- **SwiftUI Map vs MKMapView** – Decision tree based on requirements
-- **Annotation Strategy** – Direct, clustering, or server-side by count
-- **Search & Directions** – MKLocalSearch, MKLocalSearchCompleter, MKDirections
-- **8 Anti-Patterns** – Common mistakes with time costs
-
-**When to use** Adding maps, implementing annotations, search, directions, debugging map issues
-
----
-
-### [App Intents Integration](/reference/app-intents-ref)
-
-Comprehensive guide to the App Intents framework for exposing app functionality to:
-- **Siri & Apple Intelligence** – Voice commands and intelligent automation
-- **Shortcuts** – User-created workflows and automations
-- **Spotlight** – System-wide search integration
-- **Focus Filters** – Context-aware content filtering
-- **Widgets & Live Activities** – Dynamic system UI
-
-#### Key Features
-- Three building blocks: AppIntent, AppEntity, AppEnum
-- Parameter validation and natural language summaries
-- Entity queries for content discovery
-- Background vs foreground execution patterns
-- Authentication policies and security
-- WWDC 2025 updates: IndexedEntity, Apple Intelligence integration, Mac Automations
-
-**When to use** Exposing app functionality to system experiences, implementing Shortcuts support, debugging intent resolution failures
-
----
-
-### [Apple Documentation Access](./apple-docs)
-
-Direct access to Apple's official for-LLM markdown documentation bundled in Xcode:
-- **20 Guide Topics** – Liquid Glass, Foundation Models, Swift Charts 3D, SwiftData, concurrency
-- **32 Compiler Diagnostics** – Swift compiler errors with official explanations and code fixes
-- **MCP Integration** – Auto-detected from Xcode, stays current with updates
-
-**When to use** Authoritative API details, Swift compiler error explanations, official code examples
-
-**Requirements** Xcode installed locally
-
----
-
-## Integration Categories
-
-### System Services
-- **Siri & Voice Control** – Natural language command handling
-- **Apple Intelligence** – AI-powered automation and reasoning
-- **Shortcuts** – Custom workflow creation
-- **Spotlight** – System-wide search
-- **Background Processing** – BGTaskScheduler, background URLSession
-
-### Context & Personalization
-- **Focus Filters** – Context-aware content filtering
-- **Live Activities** – Dynamic Lock Screen updates
-- **Widgets** – Home/Lock Screen content
-
-### Platform-Specific
-- **Action Button** – Apple Watch Ultra quick actions
-- **Mac Automations** – Automated workflows on macOS
-- **Spotlight on Mac** – Desktop search integration
-
----
-
-## Getting Started
-
-1. **Define your app's capabilities** – What actions should users be able to perform?
-2. **Choose building blocks** – AppIntent for actions, AppEntity for content
-3. **Implement intents** – Create AppIntent conforming types
-4. **Test with Shortcuts** – Verify intent appears and executes correctly
-5. **Add to Siri** – Test voice command handling
-6. **Integrate with Apple Intelligence** – Enable AI-powered automation
-
----
-
-### [Apple Docs Research](./apple-docs-research)
-
-Methodology for researching Apple frameworks using WWDC transcripts and sosumi.ai.
-
-**When to use** Getting WWDC session transcripts, finding Apple documentation, researching framework APIs
-
----
+## System Experiences
 
 ### [Extensions & Widgets](./extensions-widgets)
 
-WidgetKit, Live Activities, Control Center widgets:
-- **Standard widgets** – Timeline providers, intent configuration
-- **Interactive widgets** – Button/toggle support
-- **Live Activities** – Dynamic Island and Lock Screen
+Home Screen, Lock Screen, and StandBy widgets, and Control Center controls:
+- **Timelines** – Timeline providers, reload budgets, and timeline policies
+- **Data sharing** – App Groups between your app and its widget extension
+- **Interactive widgets** – App Intent actions, and when the system reloads the widget for you
+- **Controls** – `ControlValueProvider` for controls that respond instantly
 
-**When to use** Implementing widgets, Live Activities, Control Center widgets
+**When to use:** Implementing widgets or Control Center controls, or debugging a widget that shows stale data or never appears in the gallery
 
----
+### [Live Activities](./live-activities)
 
-### [Camera Capture](./camera-capture)
+Live Activities on the Lock Screen, in the Dynamic Island, and in StandBy, with ActivityKit and push updates.
 
-AVCaptureSession, photo/video recording, camera preview:
-- **Session configuration** – Inputs, outputs, presets
-- **Photo capture** – Still images, HDR, depth
-- **Video recording** – Movie file output, frame processing
+**When to use:** Starting, updating, or ending a Live Activity, building Dynamic Island presentations, or choosing between local, push, push-to-start, and broadcast updates
 
-**When to use** Adding camera features, capturing photos/video
+### [Push Notifications](./push-notifications)
 
----
+Remote and local notifications:
+- **Permission flow** – Standard, provisional, and contextual timing
+- **Token management** – The APNs device token life cycle and server sync
+- **Payload design** – Alert, silent, localized, and custom data
+- **Rich notifications** – Service extensions and media attachments
+- **Communication notifications** – Avatars and Focus integration
+- **Live Activity push** – Starting, updating, and ending Live Activities remotely, including broadcast push
 
-### [Photo Library](./photo-library)
+**When to use:** Setting up APNs, designing notification payloads, implementing actionable or rich notifications, or debugging delivery
 
-PHPicker and PhotosPicker for photo selection:
-- **PHPickerViewController** – UIKit photo picker
-- **PhotosPicker** – SwiftUI photo picker
-- **PHAsset** – Photo library access and management
+### [Local Push Connectivity](./local-push-connectivity)
 
-**When to use** Selecting photos from library, managing photo assets
+Delivering calls, Push to Talk, and messages on networks where APNs can't reach the device, such as cruise ships, hospitals, and firewalled industrial sites.
 
----
+**When to use:** Receiving VoIP calls or messages on a network with no internet access
 
-### [Now Playing](./now-playing)
+**Requirements:** iOS, iPadOS, Mac Catalyst, or visionOS, and a Network Extension entitlement Apple grants only for networks APNs can't reach
 
-MPNowPlayingInfoCenter for media apps:
-- **Info display** – Title, artist, artwork on Lock Screen
-- **Remote commands** – Play, pause, skip controls
-- **MPNowPlayingSession** – Automatic management
+### [Background Processing](./background-processing)
 
-**When to use** Audio/video apps needing Lock Screen controls and Now Playing display
+`BGTaskScheduler` implementation and debugging:
+- **`BGAppRefreshTask`** – Keeping content fresh (about 30 seconds)
+- **`BGProcessingTask`** – Maintenance work (overnight, while charging)
+- **`BGContinuedProcessingTask`** – Continuing work the user started
+- **Debugging** – "Task never runs" decision trees and LLDB commands
 
----
+**When to use:** Implementing background tasks, debugging execution issues, or understanding scheduling factors
 
-### [SharePlay](/SharePlay)
+### [Background Assets](./background-assets)
 
-GroupActivities sessions shared through FaceTime and Messages:
-- **Session lifecycle** – Activities, activation, joining, and teardown
+Delivering content larger than your app bundle as Apple-hosted or server-hosted asset packs, with system-managed downloads.
+
+**When to use:** Shipping level packs, ML models, Foundation Models adapters, or other content that isn't needed at first launch
+
+### [CallKit & LiveCommunicationKit](./callkit-livecommunicationkit)
+
+Connecting a VoIP app to the system call UI: the incoming-call screen, the Lock Screen, Recents, and audio routing.
+
+**When to use:** Building a calling app, wiring VoIP push notifications to the call UI, or fixing call audio that's silent or routed wrong
+
+### [AccessorySetupKit](./accessorysetupkit)
+
+Pairing Bluetooth and Wi-Fi accessories through a one-tap system picker, without asking for broad Bluetooth permission.
+
+**When to use:** Setting up a wearable, sensor, smart-home device, or other hardware accessory from your app
+
+**Requirements:** iOS or iPadOS
+
+### [EventKit & Contacts](./eventkit-contacts)
+
+Calendar events, reminders, and contacts, built around EventKit's access levels and limited contacts access.
+
+**When to use:** Adding events or reminders, reading contacts, or choosing the narrowest access your feature needs
+
+### [WeatherKit](./weatherkit)
+
+Current conditions, forecasts, severe-weather alerts, and historical averages from the Apple Weather service, including the attribution App Review requires.
+
+**When to use:** Showing weather in your app, or choosing between the Swift API and the REST API
+
+### [SharePlay](./shareplay)
+
+`GroupActivities` sessions shared through FaceTime and Messages:
+- **Session life cycle** – Activities, activation, joining, and teardown
 - **Distributed state** – Messenger for commands, journal for files
 - **Swift 6 isolation** – `GroupSession` is not `Sendable`, and observation is Combine-only
 - **Late joiners** – Catching up someone who arrives mid-session
 
-**When to use** Any shared, synchronized experience between people already on a FaceTime or Messages call
+**When to use:** Any shared, synchronized experience between people already on a FaceTime or Messages call
 
-See the [SharePlay overview](/SharePlay) for the map across all three pages, or go straight to the [GroupActivities reference](/reference/shareplay-ref).
+See the [SharePlay overview](/SharePlay) for the map across all three SharePlay pages, or go straight to the [GroupActivities reference](/reference/shareplay-ref).
 
----
+### [Localization](./localization)
+
+String Catalogs, type-safe string symbols (Xcode 26+), plurals, and right-to-left layouts.
+
+**When to use:** Localizing your app or supporting more languages
+
+### [Privacy UX](./privacy-ux)
+
+Privacy manifests, just-in-time permission requests, and App Tracking Transparency.
+
+**When to use:** Designing permission flows or preparing privacy manifests for App Review
+
+## Media
+
+### [Camera Capture](./camera-capture)
+
+`AVCaptureSession` patterns for a custom camera UI:
+- **Session setup** – Inputs, outputs, and presets
+- **Photo capture** – Trading quality against speed
+- **Video recording** – Movie file output with audio
+- **Rotation and life cycle** – `RotationCoordinator`, interruptions, and a responsive capture pipeline
+
+**When to use:** Building a custom camera instead of the system picker
+
+### [Photo Library](./photo-library)
+
+Privacy-first photo picking and library access:
+- **`PhotosPicker`** – The SwiftUI photo picker
+- **`PHPickerViewController`** – The UIKit photo picker
+- **Limited access** – Handling a library the user shared only part of
+- **Saving and observing** – Writing to the camera roll and reacting to library changes
+
+**When to use:** Letting users pick photos, saving photos or videos, or working with limited library access
+
+### [Now Playing](./now-playing)
+
+Lock Screen and Control Center playback info for audio and video apps:
+- **Info display** – Title, artist, and artwork, including animated artwork
+- **Remote commands** – Play, pause, and skip controls
+- **`MPNowPlayingSession`** – Automatic publishing with the MediaPlayer APIs
+- **NowPlaying framework** – The Swift-native alternative in the 27 releases
+
+**When to use:** Building an audio or video app that needs Lock Screen controls and Now Playing display
+
+### [ShazamKit](./shazamkit)
+
+Audio recognition and custom audio matching:
+- **Song identification** – Recognizing songs from the Shazam catalog with `SHManagedSession`
+- **Custom catalogs** – Matching against your own audio (podcasts, TV, lessons)
+- **Second-screen sync** – Timed media items for content synchronized to audio
+- **Library management** – `SHLibrary` for reading, adding, and removing recognized songs
+- **Signature generation** – From an `AVAsset`, from audio buffers, or with the Shazam CLI at scale
+
+**When to use:** Adding song recognition, building audio-synced experiences, creating custom audio catalogs, or managing the user's Shazam library
 
 ### [SharePlay Coordinated Playback](./shareplay-playback)
 
@@ -342,63 +356,178 @@ AVFoundation playback coordination for shared media:
 - **Custom engines** – Adapting a non-`AVPlayer` engine via `AVDelegatingPlaybackCoordinator`
 - **Suspensions** – Interruptions, stalls, and scrubbing without desyncing the group
 
-**When to use** Audio or video that must stay in sync across every participant
+**When to use:** Audio or video that must stay in sync across every participant
 
----
+### [System Media Routing](./system-media-routing)
 
-### [In-App Purchases](./in-app-purchases)
+Casting playback to non-AirPlay devices, such as Chromecast and DLNA targets, through the system device picker.
 
-StoreKit 2 implementation for consumables, subscriptions, and non-consumables:
-- **Product configuration** – Store setup, pricing
-- **Transaction handling** – Purchase flow, verification
-- **Subscription management** – Renewal, upgrade/downgrade
+**When to use:** Supporting casting without bundling each vendor's SDK
 
-**When to use** Adding purchases, subscriptions, or restoring transactions
+**Requirements:** iOS 27+
 
----
+### [Music Library](./music-library)
+
+Reading the user's Apple Music library with MusicKit and MediaPlayer, which list different contents with different identifiers.
+
+**When to use:** Listing songs, albums, artists, or playlists, building a local index, or deciding which identifier to persist
+
+### [Music Understanding](./music-understanding)
+
+On-device musical analysis: beats, sections, key, tempo, instrument activity, and loudness.
+
+**When to use:** Syncing visuals or edits to a song, or organizing music by tempo or key
+
+**Requirements:** iOS, iPadOS, macOS, watchOS, tvOS, or visionOS 27+
+
+### [Media Intelligence](/skills/computer-vision/media-intelligence)
+
+On-device face grouping across a photo library, and highlight and key-frame analysis for video.
+
+**When to use:** Building a People view in a photo manager, or picking thumbnails and highlights from a video
+
+**Requirements:** iOS, iPadOS, macOS, tvOS, or visionOS 27+
+
+### [Screen Capture](./screen-capture)
+
+ScreenCaptureKit for recording or streaming the screen or your own app, and for instant-replay clips.
+
+**When to use:** Adding screen recording, screen sharing, broadcasting, or in-app capture
+
+**Requirements:** iOS, iPadOS, tvOS, or visionOS 27+ (macOS has its own, older ScreenCaptureKit model)
+
+### [DockKit](./dockkit)
+
+Driving motorized stands and gimbals that pan and tilt to keep subjects in frame.
+
+**When to use:** Customizing subject framing, controlling the motors directly, or tracking subjects with your own model
+
+**Requirements:** iOS, iPadOS, Mac Catalyst, or macOS
+
+### [CarPlay HIG](./carplay-hig)
+
+The design rules Apple enforces during CarPlay entitlement review, from choosing an app category to designing each screen.
+
+**When to use:** Deciding whether your app belongs on CarPlay, requesting the entitlement, or designing a CarPlay screen
 
 ### [Haptics](/reference/haptics)
 
-UIFeedbackGenerator and Core Haptics for tactile feedback.
+`UIFeedbackGenerator` and Core Haptics for tactile feedback.
 
-**When to use** Adding haptic feedback, designing custom haptic patterns
+**When to use:** Adding haptic feedback or designing custom haptic patterns
 
----
+## Payments
 
-### [Localization](/skills/integration/localization)
+### [In-App Purchases](./in-app-purchases)
 
-String Catalogs, type-safe symbols (Xcode 26+), plurals, RTL layouts.
+StoreKit 2 for consumables, non-consumables, and subscriptions:
+- **Testing first** – A `.storekit` configuration before any purchase code
+- **Transaction handling** – Purchase flow, verification, and the `Transaction.updates` listener
+- **Subscription management** – Status, grace periods, and billing retry
 
-**When to use** Localizing your app, supporting multiple languages
+**When to use:** Adding purchases or subscriptions, or restoring purchases
 
----
+### [Apple Pay vs In-App Purchase](./apple-pay-vs-iap)
 
-### [Privacy UX](/skills/integration/privacy-ux)
+Choosing the payment method App Review expects: in-app purchase for digital content, Apple Pay for physical goods and services.
 
-Privacy Manifests, just-in-time permissions, App Tracking Transparency.
+**When to use:** Starting any payment integration, or recovering from an App Store rejection over payment method
 
-**When to use** Implementing privacy-first permission flows, preparing Privacy Manifests
+### [Apple Pay](./apple-pay)
 
----
+Native Apple Pay: merchant ID and certificate setup, payment requests, and the authorization flow.
+
+**When to use:** Adding Apple Pay to an app for physical goods or services
+
+### [Apple Pay on the Web](./apple-pay-web)
+
+Apple Pay on websites, with domain verification and server-side merchant validation.
+
+**When to use:** Adding Apple Pay to a website with Apple Pay JS or the Payment Request API
+
+### [Tap to Pay on iPhone](./tap-to-pay)
+
+Accepting contactless card payments on iPhone with `ProximityReader` and a payment service provider.
+
+**When to use:** Adding card acceptance to a point-of-sale app
+
+### [Wallet Passes](./wallet-passes)
+
+Building, signing, distributing, and updating Apple Wallet passes.
+
+**When to use:** Creating boarding passes, event tickets, coupons, loyalty cards, or store cards
+
+### [Wallet Orders](./wallet-orders)
+
+Order tracking in Apple Wallet after a purchase.
+
+**When to use:** Showing fulfillment and delivery status in Wallet after checkout
+
+## Networking and Location
+
+### [Networking](./networking)
+
+Network.framework patterns for custom protocols:
+- **`NWConnection`** – The completion-handler API
+- **`NetworkConnection`** – The async/await API
+- **TLV framing** – Message boundaries
+- **Service discovery** – Bonjour and Wi-Fi Aware
+
+**When to use:** Building UDP, TCP, or QUIC connections, peer-to-peer features, or custom protocols. For HTTP and WebSocket traffic, use URLSession.
 
 ### [Networking (Legacy)](./networking-legacy)
 
-URLSession patterns and legacy networking code modernization.
+`NWConnection` completion-handler patterns: TLS connections, UDP batching, `NWListener`, and `NWBrowser`.
 
-**When to use** Working with URLSession, modernizing older networking code
+**When to use:** Maintaining `NWConnection` code that hasn't moved to async/await
 
----
+### [Core Location](./core-location)
+
+Implementation patterns for location services:
+- **Authorization strategy** – When In Use or Always, and upgrading over time
+- **Monitoring approach** – `CLLocationUpdate`, `CLMonitor`, or significant-change
+- **Background location** – `CLBackgroundActivitySession` and relaunch recovery
+- **Geofencing** – The 20-condition limit and minimum radius
+
+**When to use:** Implementing location features, choosing an authorization strategy, debugging background location, or geofencing
+
+### [MapKit](./mapkit)
+
+Map implementation patterns for SwiftUI and UIKit:
+- **SwiftUI `Map` or `MKMapView`** – A decision tree based on your requirements
+- **Annotation strategy** – Direct, clustered, or server-side, by annotation count
+- **Search and directions** – `MKLocalSearch`, `MKLocalSearchCompleter`, and `MKDirections`
+- **8 anti-patterns** – Common mistakes and their time costs
+
+**When to use:** Adding maps, annotations, search, or directions, or debugging map issues
+
+## Platforms and Apple Documentation
 
 ### [tvOS](./tvos)
 
-tvOS app development patterns — focus engine, top shelf, platform differences from iOS.
+tvOS app development: the focus engine, top shelf, and platform differences from iOS.
 
-**When to use** Building a tvOS app, adapting an iOS app for Apple TV, implementing focus behavior
+**When to use:** Building a tvOS app, adapting an iOS app for Apple TV, or implementing focus behavior
 
----
+### [Apple Documentation Access](./apple-docs)
+
+Apple's own for-LLM markdown documentation, bundled inside Xcode:
+- **20 framework guides** – Liquid Glass, Foundation Models, Swift Charts 3D, SwiftData, concurrency, and more
+- **Swift compiler diagnostics** – Official explanations of compiler errors, with code fixes
+- **Always current** – Read from the Xcode you've switched to, so the docs update with Xcode
+
+**When to use:** Getting authoritative API details, Swift compiler error explanations, or official code examples
+
+**Requirements:** Xcode installed locally
+
+### [Apple Docs Research](./apple-docs-research)
+
+Where to look when the bundled guides don't cover a question: the SDK's own declarations, Apple's documentation through sosumi.ai, and WWDC session transcripts.
+
+**When to use:** Checking an API's exact declaration or availability, or getting a WWDC session's transcript or code
 
 ## See Also
 
-- [Apple App Intents Documentation](https://developer.apple.com/documentation/appintents)
-- [WWDC 2025-260: What's new in App Intents](https://developer.apple.com/videos/)
+- [Apple App Intents documentation](https://developer.apple.com/documentation/appintents)
+- [WWDC 2025-260: Develop for Shortcuts and Spotlight with App Intents](https://developer.apple.com/videos/play/wwdc2025/260/)
 - [Human Interface Guidelines: Siri](https://developer.apple.com/design/human-interface-guidelines/siri)

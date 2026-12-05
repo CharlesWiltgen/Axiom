@@ -18,7 +18,7 @@ Use this skill when you're:
 - Testing navigation flows without tapping through them by hand
 - Navigating programmatically without a production deep link implementation
 
-**Not for** production deep linking (use [swiftui-nav](/skills/ui-design/swiftui-nav) instead), universal links, App Clips, or complex routing architectures.
+**Not for:** production deep linking (see [swiftui-nav](/skills/ui-design/swiftui-nav)), universal links, App Clips, or complex routing architectures.
 
 ## Example Prompts
 
@@ -36,12 +36,14 @@ Questions you can ask your assistant that will draw from this skill:
 - A SwiftUI `.onOpenURL` handler wrapped in `#if DEBUG`
 - URL parsing, routing, and parameter validation
 - `NavigationPath` integration, plus approaches for coordinator and custom routing
-- State configuration links that set up error, empty, or premium states
+- State configuration links that set up error, empty, or premium states, including several at once from query parameters
+- A screenshot helper link that sets up a screen and signals when it's ready to capture
 - Registering the scheme in Info.plist and stripping it from Release builds
+- Common mistakes: duplicating navigation logic instead of reusing it, leaving debug code in production, and force-unwrapping query parameters
 
 ### Simulator Integration
 - `xcrun simctl openurl` commands with query parameters
-- First-run approval: the first `openurl` for a scheme shows an `Open in "<YourApp>"?` alert and delivers nothing until it's accepted, and how to pre-approve the scheme
+- First-run approval: why the first `openurl` for a scheme delivers nothing until you accept an `Open in "<YourApp>"?` alert, and how to pre-approve the scheme
 - Screenshot capture with `/axiom:screenshot` and the simulator-tester agent
 
 ### Time Savings
@@ -117,9 +119,9 @@ xcrun simctl openurl <UDID> "debug://settings"
 xcrun simctl openurl <UDID> "debug://profile?id=12345"
 ```
 
-Use your simulator's UDID from `xcrun simctl list devices booted`. The shortcut `booted` works when one simulator is running, but with several it picks one for you, and the command can still report success against the wrong device.
+Replace `<UDID>` with your simulator's identifier from `xcrun simctl list devices booted`. Avoid the `booted` shortcut in place of a UDID: with several simulators running, it silently targets one of them.
 
-The first time you open a `debug://` URL on a simulator, an alert asks to open it in your app. `openurl` still exits 0 while the alert is up, so tap **Open** once by hand, or ask your assistant to pre-approve the scheme.
+The first time you open a `debug://` URL on a simulator, and again after you reinstall the app, an alert asks whether to open it in your app. `openurl` still reports success while the alert is up, but your app receives nothing. Tap **Open** once by hand, or ask your assistant to pre-approve the scheme.
 
 ### Add the URL Scheme to Info.plist
 
@@ -153,6 +155,6 @@ This page documents the `deep-link-debugging` skill in the `axiom-swift` suite. 
 
 ## Resources
 
-**WWDC**: 2022-10054 (The SwiftUI cookbook for navigation)
+**WWDC**: 2022-10054
 
 **Docs**: /swiftui/view/onopenurl(perform:)

@@ -175,7 +175,7 @@ The plugin is generated. To change it, edit the canonical Axiom source or `scrip
 
 - **[Claude Code](/start/install)** – The full Axiom experience, with every agent, command, and hook
 - **[Claude App](/start/claude-app-install)** – Skills in chat, plus agents and hooks in Cowork
-- **[Codex Plugin](/start/codex-install)** – Native skills for the OpenAI Codex CLI, web app, and IDE extensions
-- **[Pi Coding Agent](/start/pi-install)** – Native skills for the Pi terminal coding agent
+- **[Codex Plugin](/start/codex-install)** – Native skills for the OpenAI Codex CLI, web app, and IDE extensions, plus hooks and bundled helpers on your Mac
+- **[Pi Coding Agent](/start/pi-install)** – Native skills, `/axiom-*` commands, and hooks for the Pi terminal coding agent
 - **[MCP Server](/start/mcp-install)** – Skills in VS Code, Cursor, Gemini CLI, and any MCP-compatible tool
 - **[Xcode Integration](/start/xcode-setup)** – Axiom's skills inside Xcode's Claude Agent and Codex, through MCP

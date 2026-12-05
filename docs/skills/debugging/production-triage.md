@@ -1,6 +1,6 @@
 ---
 name: production-triage
-description: Systematic workflow for triaging production crash groups from Sentry and App Store Connect — fetch, classify, cluster, filter suspension noise, and rank by user impact
+description: Systematic workflow for triaging production crash groups from Sentry and App Store Connect — fetch, classify, cluster, flag suspension noise, and rank by user impact
 ---
 
 # Production Crash and Hang Triage
@@ -13,10 +13,10 @@ Use this skill when:
 - A Sentry or App Store Connect dashboard shows many crash groups and you're not sure where to start
 - You're preparing a triage report before a sprint or incident review
 - You wonder whether a spike in crashes is real or driven by suspension and idle-runloop noise
-- You want to know which crash families regressed in the latest build
-- Several Sentry fingerprints look different but might share a root cause
+- You want to know whether a crash family flagged as fixed has really stopped on your latest build
+- Several Sentry issues look different but might share a root cause
 
-**Core principle** Understand the crash landscape before touching code, and rank by affected users, not by how alarming a crash looks.
+**Core principle:** Understand the crash landscape before touching code, and rank by affected users, not by how alarming a crash looks.
 
 ## Example Prompts
 
@@ -25,7 +25,7 @@ Questions you can ask your assistant that will draw from this skill:
 - "Triage my Sentry crashes and tell me what to fix first."
 - "What are my top crash families in App Store Connect?"
 - "Is my crash rate inflated by suspension or idle-runloop noise?"
-- "Which crashes appeared after my last release?"
+- "Are the crashes flagged as fixed in a newer build really gone?"
 - "Cluster these Sentry groups and tell me which ones are the same bug."
 - "Show me a ranked report of production crashes by affected users."
 
@@ -33,30 +33,34 @@ Questions you can ask your assistant that will draw from this skill:
 
 ### The Pipeline
 - Your assistant fetches and normalizes the issues, `xcsym triage` classifies and clusters them without network access or dSYMs, and the triage-analyzer agent merges clusters into families and ranks them
-- The NormalizedReport format that `xcsym triage` reads, one issue per line
+- The NormalizedReport format that `xcsym triage` reads: JSON Lines, one grouped issue per line
 
 ### Fetching from Sentry
 - Finding an auth token without ever asking you to paste it, and checking its scope before the full fetch
 - Listing unresolved issues with mandatory cursor pagination
 - Ranking from the list payload and fetching individual events only where needed
+- Getting each issue's release and OS-version spread from its tag values, because a single event carries only one of each
 
 ### Fetching from App Store Connect
-- Pulling crash signatures and logs with the asc-mcp tools
-- Building a minimal report from exception codes alone when ASC has no frame data, with reduced confidence noted in the report
+- Pulling TestFlight crash logs, and App Store hang, launch, and disk-write signatures, with the asc-mcp tools (an App Store Connect MCP server); App Store crash reports aren't in the API, so they come from an Xcode Organizer export
+- Building a minimal report from exception codes alone when a TestFlight crash has no log, with reduced confidence noted in the report
 
 ### Noise Classification
-- Recognizing idle-runloop hangs (`anr_idle_runloop`), whose shape is *consistent with* background suspension. The `noise.anr_suspension.v1` rule flags them as likely noise for review, never as a verdict: real watchdog-terminated hangs inside system callouts share the same shape, and MetricKit (hang diagnostics and watchdog-exit counts) tells them apart
+- Recognizing idle-runloop hangs (`anr_idle_runloop`), which the `noise.anr_suspension.v1` rule flags as likely suspension noise to review, never as a verdict (see [Suspension Noise](#suspension-noise-the-common-false-positive) below)
 - Separating those from real main-thread blocks (`anr_main_thread_block`), which are genuine responsiveness failures and never flagged as noise
 - Five noise classes, each with a `deprioritize_safety` rating that says how safe it is to act on the flag: likely suspension, possibly fixed in a newer build, third-party or system frames only, OS versions below your floor, and low user impact
 
 ### Clustering and Ranking
 - Reading the mechanical clusters `xcsym triage` produces, and splitting low-confidence clusters that lump unrelated issues under one system frame
 - Merging clusters that share a root cause into families
+- Checking whether a family involves a vendored Swift package by searching for the package's source filenames, since its name never appears in the frames
 - Ranking families by affected users
 
 ### Reporting and Follow-Up
 - The flag-never-hide rule: every noise-flagged issue appears in the report, so you decide what to dismiss
+- Why the count of candidate families is a floor on real bugs, not a count of them
 - Resolving a Sentry issue in a specific release, or archiving it when a fix isn't verified, and why closing issues doesn't change the crash-free rate
+- The Xcode 27 Organizer's Generate Recommendations as a second opinion on hang families
 
 ## Key Pattern
 
@@ -72,20 +76,20 @@ A triage report has three sections, and every issue appears in one of them:
 
 ### Suspension Noise: The Common False Positive
 
-Sentry and App Store Connect both report idle-runloop hangs alongside real crashes. The shape is consistent with the system suspending an idle, backgrounded app rather than a code bug, but review it rather than dismissing it on shape alone: real watchdog-terminated hangs inside system callouts look identical, and MetricKit's hang diagnostics and watchdog-exit counts are what tell them apart. In one real triage run, the top issue by user count was exactly this kind of likely false positive, which is why the report never hides it.
+Sentry and App Store Connect both report idle-runloop hangs alongside real crashes. The shape is consistent with the system suspending an idle, backgrounded app rather than a code bug, but review it rather than dismissing it on shape alone: real watchdog-terminated hangs inside system callouts look identical, and MetricKit's hang diagnostics and watchdog-exit counts are what tell them apart. If the issue keeps growing across releases, treat it as real whatever its shape. In one real triage run, the top issue by user count was exactly this kind of likely false positive, which is why the report never hides it.
 
 ## Documentation Scope
 
-This page documents the `production-triage` skill in the `axiom-shipping` suite. Your assistant uses its fetch patterns, report format, noise classification rules, clustering approach, and ranked-report format when you ask about Sentry or App Store Connect crash groups. The `axiom-shipping` and `axiom-performance` routers both send corpus triage questions to it.
+This page documents the `production-triage` skill in the `axiom-shipping` suite. Your assistant uses its fetch patterns, report format, noise classification rules, and clustering approach when you ask about Sentry or App Store Connect crash groups. The `axiom-shipping` and `axiom-performance` routers both send corpus triage questions to it.
 
 ## Related
 
 - [triage-analyzer](/agents/triage-analyzer) – The agent that runs this pipeline end to end and writes the ranked report
 - [/axiom:triage](/commands/debugging/triage) – The command that starts a corpus triage
 - [testflight-triage](/skills/debugging/testflight-triage) – For a single crash or TestFlight feedback in Xcode Organizer, rather than a corpus of grouped issues
-- [Hang Diagnostics](/skills/debugging/hang-diagnostics) – Investigating a single hang once triage points you at one
-- [grdb](/skills/persistence/grdb) – The fix for the `0xdead10cc` (file lock) crash that triage often traces to GRDB or SQLite
-- [xcsym Reference](/reference/xcsym-ref) – The `triage` subcommand and the `pattern_tag` values this skill classifies with
+- [hang-diagnostics](/skills/debugging/hang-diagnostics) – Investigating a single hang once triage points you at one
+- [grdb-app-groups](/skills/persistence/grdb-app-groups) – Suspension defense for the `0xdead10cc` crashes that triage flags in GRDB and SQLite code
+- [xcsym-ref](/reference/xcsym-ref) – The `triage` subcommand and the `pattern_tag` values this skill classifies with
 
 ## Resources
 

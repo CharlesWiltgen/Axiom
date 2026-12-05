@@ -1,188 +1,95 @@
 ---
 name: audit-memory
-description: Quick audit for memory leaks — detects timer leaks, observer leaks, closure captures, delegate cycles, view callbacks, and PhotoKit accumulation with file:line references and severity ratings
+description: Scan your Swift code for memory leaks — timer, observer, closure-capture, delegate, view-callback, and PhotoKit patterns, plus missing cleanup — with file:line references and severity ratings
 allowed-tools: Glob(*.swift), Grep(*)
 ---
 
-# Memory Leak Audit
+# /axiom:audit memory
 
-Scan your Swift codebase for the 6 most common memory leak patterns that cause crashes and progressive memory growth.
-
-## What This Command Checks
-
-1. **Timer Leaks** – Repeating timers without `invalidate()`
-2. **Observer/Notification Leaks** – `addObserver` without `removeObserver`
-3. **Closure Capture Leaks** – Closures in arrays capturing self strongly
-4. **Delegate Cycle Leaks** – Strong delegate references
-5. **View Callback Leaks** – Completion handlers retaining view controllers
-6. **PhotoKit Accumulation** – Missing `stopCachingImages` calls
+Scans your Swift code for the patterns behind most memory leaks and reports each finding with its file, line, and severity. The command launches the memory-auditor agent, which only reads and searches your code; it never changes it.
 
 ## When to Use
 
 Run this command when:
-- App memory grows progressively during use
-- Seeing multiple instances of same view controller in Instruments
-- Crashes with "Memory limit exceeded" errors
-- Before shipping production releases
-- After adding timers, observers, or closure-based APIs
+- App memory grows steadily during use
+- Instruments shows several instances of a view controller that should have been released
+- The app is terminated for exceeding its memory limit
+- You've added timers, observers, or closure-based callbacks
+- You're preparing a release
 
-## Leak Patterns
+## What It Scans
 
-### 🔴 Critical (Crashes in Minutes)
+### Six Known Leak Patterns
 
-#### Timer Leaks
-```swift
-// ❌ LEAKS: Timer never stops
-Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
-    self?.updateUI()  // Timer still runs even with weak self!
-}
+| Pattern | Severity | What it looks for |
+|---------|----------|-------------------|
+| Timer leaks | Critical | Repeating timers with no matching `invalidate()` |
+| Observer leaks | High | `addObserver` with no `removeObserver`, and Combine subscriptions whose `AnyCancellable` is never stored |
+| Closure capture leaks | High | Closures stored in arrays or collections that capture `self` strongly, including a `[weak self]` closure nested inside an escaping closure that already holds `self` strongly |
+| Delegate cycles | Medium | Delegate properties not declared `weak` |
+| View callback leaks | Medium | View callbacks that are stored or run asynchronously and capture a class instance |
+| PhotoKit accumulation | Low | `PHImageManager` requests that are never cancelled with `cancelImageRequest` |
 
-// ✅ SAFE: Invalidate in deinit
-deinit {
-    timer?.invalidate()
-}
+The agent reads the surrounding code for every match before reporting it, so a `weak` delegate, a one-shot timer, or a singleton's intentionally long-lived timer isn't flagged.
+
+### Missing Cleanup
+
+Beyond the known patterns, the agent maps which classes own timers, observers, tasks, and subscriptions, then looks for what's missing:
+- Stored tasks that are never cancelled
+- `for await` loops with no way to cancel them
+- Classes that clean up some of their resources but not all
+- Collections and caches that only grow
+- Findings that combine into a more severe problem, such as a timer that's never invalidated in a class with no `deinit`
+
+## Usage
+
+```
+/axiom:audit memory
 ```
 
-**Memory growth** 10-30MB/minute until crash
+In Cursor and Pi the command is `/axiom-audit memory`. In Codex, ask for the `axiom-audit-memory` skill. You can also just ask your assistant to check your code for memory leaks.
 
-### 🟡 High Priority (Leaks Over Time)
+The report includes:
+- A resource ownership map: which classes own long-lived resources, and where they clean up
+- Issue counts by severity
+- A memory health score of **CLEAN**, **NEEDS ATTENTION**, or **LEAKING**
+- Counts of timers created against timers invalidated, and observers added against observers removed
+- Each issue with its `file:line`, impact, and a code fix
 
-#### Observer Leaks
-```swift
-// ❌ LEAKS: Observer never removed
-NotificationCenter.default.addObserver(
-    self,
-    selector: #selector(handleNotification),
-    name: .someNotification,
-    object: nil
-)
-
-// ✅ SAFE: Remove in deinit
-deinit {
-    NotificationCenter.default.removeObserver(self)
-}
-```
-
-#### Closure Capture Leaks
-```swift
-// ❌ LEAKS: Closure array captures self strongly
-var callbacks: [(Int) -> Void] = []
-callbacks.append { value in
-    self.process(value)  // Strong capture!
-}
-
-// ✅ SAFE: Use weak self
-callbacks.append { [weak self] value in
-    self?.process(value)
-}
-```
-
-#### Delegate Cycles
-```swift
-// ❌ LEAKS: Parent holds child, child holds parent
-class Parent {
-    var child = Child()
-}
-class Child {
-    var delegate: Parent?  // Strong reference!
-}
-
-// ✅ SAFE: Weak delegate
-class Child {
-    weak var delegate: Parent?
-}
-```
-
-### 🟢 Medium Priority (Accumulation)
-
-#### View Callback Leaks
-```swift
-// ❌ LEAKS: Completion retains view controller
-present(picker, animated: true) { [self] in
-    self.processResult()  // Captures self strongly!
-}
-
-// ✅ SAFE: Weak capture
-present(picker, animated: true) { [weak self] in
-    self?.processResult()
-}
-```
-
-#### PhotoKit Accumulation
-```swift
-// ❌ LEAKS: Images cached indefinitely
-imageManager.startCachingImages(for: assets, ...)
-// Never calls stopCachingImages!
-
-// ✅ SAFE: Stop when done
-deinit {
-    imageManager.stopCachingImages(for: assets, ...)
-}
-```
-
-## Running the Audit
-
-```bash
-# In Claude Code
-/audit-memory
-```
-
-The command will:
-1. Find all Swift files in your project
-2. Scan for the 6 leak patterns above
-3. Report findings with `file:line` references
-4. Prioritize by severity (Critical → Medium)
-5. Estimate memory impact per leak
+When a category has more than 50 issues, the report shows the top 10 and the total.
 
 ## Example Output
 
-```
-🔴 CRITICAL: Timer Leaks (2 issues)
-  - VideoPlayerVC.swift:67 - Repeating timer, no invalidate()
-  - DashboardVC.swift:102 - Polling timer without cleanup
-  Impact: ~20MB/minute memory growth
+An excerpt, in the agent's report format:
 
-🟡 HIGH: Observer Leaks (5 issues)
-  - UserProfileVC.swift:34 - NotificationCenter observer not removed
-  - SettingsVC.swift:45 - KVO observer without cleanup
+```markdown
+## Memory Health Score
 
-🟡 HIGH: Closure Capture Leaks (3 issues)
-  - NetworkManager.swift:78 - Completion array captures self
+| Metric | Value |
+|--------|-------|
+| Timer lifecycle | 3 repeating timers, 1 invalidate call (match: no) |
+| **Health** | **LEAKING** |
 
-🟢 MEDIUM: View Callback Leaks (1 issue)
-  - ImagePickerWrapper.swift:23 - Present completion captures self
-```
+## Issues by Severity
 
-## Next Steps
+### [CRITICAL/HIGH] Timer Leaks: Repeating timer never invalidated
+**File**: VideoPlayerViewController.swift:67
+**Phase**: 2: Detection
+**Issue**: A repeating `Timer` is scheduled in `viewDidLoad`, and nothing calls `invalidate()`
+**Impact**: Memory grows 10–30 MB per minute until the app is terminated
+**Fix**: Call `timer?.invalidate()` in `deinit`
 
-After running the audit:
-
-1. **Fix Critical leaks immediately** – These cause production crashes
-2. **Profile with Instruments** – Verify leaks are gone
-3. **Add to CI/CD** – Run before each release
-
-For detailed fix patterns, use the [memory-debugging](/skills/debugging/memory-debugging) skill:
-
-```
-"How do I fix these memory leaks?"
+### [HIGH/MEDIUM] Observer Leaks: Observer added in init, never removed
+**File**: UserProfileViewController.swift:34
+**Phase**: 4: Compound
+**Issue**: `addObserver` in `init`, and no `removeObserver` anywhere in the class
+**Impact**: Multiple instances accumulate, listening redundantly
+**Fix**: Remove the observer in `deinit`, or store a Combine subscription
 ```
 
-The skill provides:
-- Complete fix patterns for all 6 leak types
-- Instruments profiling workflows
-- Debug reproduction strategies
-- Production crash defense
+## Related
 
-## Real-World Impact
-
-#### Before audit
-- 2-3 hours with Instruments finding leaks
-- Crashes discovered in production
-- Non-reproducible memory issues
-
-#### After audit
-- 2-5 minutes to identify leak candidates
-- Catch issues before Instruments needed
-- Proactive leak prevention
-
-Most leaks detected by this command can be fixed with 1-3 lines of code in `deinit`.
+- [memory-auditor](/agents/memory-auditor) – The agent this command runs
+- [memory-debugging](/skills/debugging/memory-debugging) – Confirming a leak in Instruments and fixing each pattern, once the audit has found candidates
+- [/axiom:audit energy](/commands/debugging/audit-energy) – Timers and polling also drain the battery; this audit covers that side
+- [health-check](/agents/health-check) – Runs this audit together with every other relevant auditor

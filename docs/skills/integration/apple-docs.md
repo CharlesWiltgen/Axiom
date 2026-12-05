@@ -1,6 +1,6 @@
 # Apple Documentation Access
 
-Points your assistant to Apple's own for-LLM markdown documentation, which ships inside Xcode: 20 framework guides and 46 Swift compiler diagnostic explanations, written by Apple engineers.
+Points your assistant to Apple's own for-LLM markdown documentation, which ships inside Xcode: 20 framework guides and the Swift compiler's diagnostic explanations (74 in Xcode 27.3; the count varies by Xcode version), written by Apple engineers.
 
 ## When to Use
 
@@ -31,7 +31,7 @@ Use this skill when:
 - **Accessibility** – Assistive Access in iOS
 - **Computer Vision** – Visual Intelligence in iOS
 
-### Swift Compiler Diagnostics (46)
+### Swift Compiler Diagnostics
 
 Official explanations with code examples for concurrency errors (actor isolation, `Sendable`, data races), type system diagnostics (existential `any`, opaque types, protocol conformance), build and migration diagnostics (deprecated declarations, strict language features, module visibility), and Swift language diagnostics (property wrappers, result builders, temporary pointers), plus an index of diagnostic groups.
 

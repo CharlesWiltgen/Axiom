@@ -7,7 +7,7 @@ version: 3.0.0
 
 # SQLiteData
 
-Type-safe SQLite persistence using [SQLiteData](https://github.com/pointfreeco/sqlite-data) by Point-Free. A fast, lightweight replacement for SwiftData with CloudKit synchronization, built on GRDB and StructuredQueries.
+This skill covers type-safe SQLite persistence with Point-Free's [SQLiteData](https://github.com/pointfreeco/sqlite-data), a fast, lightweight alternative to SwiftData with CloudKit sync, built on GRDB and StructuredQueries.
 
 ## When to Use
 
@@ -20,7 +20,7 @@ Use this skill when you're:
 - Fixing StructuredQueries compiler errors, such as `==` in a predicate or a missing `#bind`
 - Testing sync or previewing sharing UI
 
-**Core principle** Value types (`struct`), the `@Table` macro, and `database.write { }` blocks for every mutation.
+**Core principle:** Use value types (`struct`), the `@Table` macro, and a `database.write { }` block for every mutation.
 
 Choose SQLiteData for type-safe SQLite, CloudKit sync with record sharing, large datasets (50,000+ records), and Swift 6 strict concurrency. Use SwiftData instead for simple CRUD with `@Model` classes when you don't need CloudKit record sharing, and raw GRDB for joins across four or more tables, window functions, or hand-written SQL on a profiled hot path.
 
@@ -47,10 +47,15 @@ Questions you can ask your assistant that will draw from this skill:
 - `@Column(as:)` for custom representations
 - `@Ephemeral` for properties that aren't persisted
 
+### Database Setup
+- Registering migrations that create tables with `#sql`, and why an `id` column needs `ON CONFLICT REPLACE` for inserts that leave it out
+- Why redeclaring `\.defaultDatabase` with your own dependency key leaves the app observing an empty database
+
 ### Queries
 - `@FetchAll` for arrays, and `@FetchOne` for single values and aggregates
 - Why single-record observation must be seeded with a statement (`Item.find(id)`), not a record
 - `where` with key paths and closures, `order(by:)`, `limit`, and `offset`
+- Joins and left joins that filter in the database instead of in Swift
 - Static helpers `fetchAll` and `find` (v1.4.0+)
 - Lifecycle-aware fetching that cancels with the view's `.task` (v1.4.0+)
 - Sectioned results with `sectionBy:` (v1.8.0+), through `ResultsSectionCollection` and `ResultsSection`
@@ -63,6 +68,12 @@ Questions you can ask your assistant that will draw from this skill:
 - Upserts, with merge strategies and partial unique indexes
 - Batch inserts and transaction safety
 
+### Common Mistakes
+- `==` in a predicate, and a missing `#bind` on optional and enum columns (StructuredQueries 0.31+)
+- Calling `insert` on an instance instead of the static `insert` with a `Draft`
+- Using `await` inside a `database.write` block, or forgetting `.execute(db)`
+- `INSERT OR REPLACE`, which deletes and reinserts the row, in place of a true upsert
+
 ### CloudKit Sync
 - `SyncEngine` setup through `prepareDependencies`
 - Manual sync control (v1.3.0+) and sync-state observation (v1.2.0+)
@@ -70,14 +81,16 @@ Questions you can ask your assistant that will draw from this skill:
 - Record sharing, with per-record database resolution (v1.11.1+)
 - Previewable sharing UI: `CloudSharingView` shows a mock in previews and tests (v1.5.0+)
 - `SyncEngine.migratePrimaryKeys` for switching sync strategies
+- Why SQLiteData with `SyncEngine` is the recommended data store on tvOS, where local storage can be purged
 
 ### Package Traits
-- Six traits — CasePaths, Tagged, ColumnCoding, LazyInitializableByDefault, StrictDecoding, SuppressPlatformSQLiteAvailability — plus `SQLiteDataTagged`, a deprecated alias for `Tagged`
+- Six traits (`CasePaths`, `Tagged`, `ColumnCoding`, `LazyInitializableByDefault`, `StrictDecoding`, and `SuppressPlatformSQLiteAvailability`), plus `SQLiteDataTagged`, a deprecated alias for `Tagged`
 - The three that upstream documents as becoming default behavior in the next major release
 
 ### Testing and Previews
 - `defaultDatabase()`, which provisions a temporary on-disk pool for both previews and tests
 - The sync engine no longer auto-starts under test (v1.5.1+), so a test that exercises sync must call `syncEngine.start()`
+- CloudKit is mocked in tests, so tests need no container or entitlement
 
 ### Raw SQL
 - The `#sql` macro for raw queries and custom expressions
@@ -136,15 +149,15 @@ Item.limit(10).offset(20)                  // Pagination
 
 ## Documentation Scope
 
-This page documents the `sqlitedata` skill (in the `axiom-data` suite) — the SQLiteData patterns your assistant uses when you work with Point-Free's SQLite library.
+This page documents the `sqlitedata` skill (in the `axiom-data` suite), which your assistant uses when you work with Point-Free's SQLiteData library.
 
 ## Related
 
-- [sqlitedata-ref](/reference/sqlitedata-ref) – advanced patterns: CTEs, views, custom aggregates, `@Selection`, FTS5, and `@DatabaseFunction`
-- [sqlitedata-migration](/skills/persistence/sqlitedata-migration) – moving an app from SwiftData to SQLiteData
-- [grdb](/skills/persistence/grdb) – raw GRDB for queries the query builder can't express
-- [database-migration](/skills/persistence/database-migration) – safe schema evolution patterns
-- [swift-sharing](/skills/persistence/swift-sharing) – the layer `@FetchAll` and `@FetchOne` are built on; `isLoading`, `loadError`, and custom persistence strategies live there
+- [sqlitedata-ref](/reference/sqlitedata-ref) – Advanced patterns: CTEs, views, custom aggregates, `@Selection`, FTS5, and `@DatabaseFunction`
+- [sqlitedata-migration](/skills/persistence/sqlitedata-migration) – Moving an app from SwiftData to SQLiteData
+- [grdb](/skills/persistence/grdb) – Raw GRDB for queries the query builder can't express
+- [database-migration](/skills/persistence/database-migration) – Safe schema evolution when you change the tables your models map to
+- [swift-sharing](/skills/persistence/swift-sharing) – The layer `@FetchAll` and `@FetchOne` are built on, and where custom persistence strategies live
 
 ## Resources
 

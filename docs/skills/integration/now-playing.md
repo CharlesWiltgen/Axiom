@@ -8,7 +8,7 @@ apple_platforms: iOS, iPadOS, CarPlay; NowPlaying framework on iOS, iPadOS, macO
 
 # Now Playing Integration
 
-Puts your audio or video app's playback on the Lock Screen and in Control Center, using either the MediaPlayer APIs (`MPNowPlayingInfoCenter` and `MPNowPlayingSession`) or the Swift-native NowPlaying framework introduced in iOS 27. Also covers CarPlay, MusicKit, Siri, and animated Lock Screen artwork.
+Puts your audio or video app's playback on the Lock Screen and in Control Center, using either the MediaPlayer APIs (`MPNowPlayingInfoCenter` and `MPNowPlayingSession`) or the Swift-native NowPlaying framework introduced in the 27 releases. Also covers CarPlay, MusicKit, Siri, and animated Lock Screen artwork.
 
 ## When to Use
 
@@ -21,10 +21,10 @@ Use this skill when:
 - Another app "steals" Now Playing status from your app
 - You're implementing Now Playing for the first time
 - You're adding Now Playing to a CarPlay audio app
-- You're showing playback from a speaker, TV, or other device your app controls (iOS 27)
+- You're showing playback from a speaker, TV, or other device your app controls (iOS and iPadOS 27)
 - You want Siri's "pause", "next", or "what song is this?" to work with your app
 
-**Core insight** With the MediaPlayer APIs, Now Playing needs three things: an active `AVAudioSession`, remote command handlers, and published metadata. Leave out any one and your app silently never appears.
+**Core insight:** With the MediaPlayer APIs, Now Playing needs three things: an active `AVAudioSession`, remote command handlers, and published metadata. Leave out any one and your app silently never appears.
 
 ## Example Prompts
 
@@ -91,7 +91,7 @@ Questions you can ask your assistant that will draw from this skill:
 - An album-stable `artworkID` to prevent re-downloads
 - Always paired with static `MPMediaItemPropertyArtwork` as the system fallback
 
-### NowPlaying Framework (iOS 27+)
+### NowPlaying Framework (OS 27)
 - `import NowPlaying` – The Swift-native alternative to the MediaPlayer dictionary and command APIs
 - Your `@Observable` model conforms to `MediaSessionRepresentable`, and the system observes it, so there are no manual refreshes
 - Strongly typed content (`MusicContent`, `PodcastContent`, `MovieContent`, …) instead of a string-keyed dictionary, with a guide to which type fits which media and what each initializer fills in for you
@@ -100,12 +100,12 @@ Questions you can ask your assistant that will draw from this skill:
 - The session life cycle: configuring the audio session first, running more than one session, removing a session, and the rule that `requestToBecomeSystemPrimary()` only works while your app is in the foreground
 - Playback on other devices (iPhone and iPad only): remote sessions, backed by a `RemoteMediaSessionExtension` app extension, that your server can start, update, and end with push notifications while your app isn't running
 - A known issue in iOS 27: remote-session push tokens always target the production APNs environment, so test pushes must go through production
-- The MediaPlayer APIs aren't deprecated, so Patterns 1–8 still apply to apps that support versions before iOS 27
+- The MediaPlayer APIs aren't deprecated, so Patterns 1–8 still apply to apps that support OS versions before 27
 - Use one API or the other for playback on the device, never both: Apple says mixing the NowPlaying framework with `MPNowPlayingInfoCenter` and `MPRemoteCommandCenter` results in undefined behavior
 
 ### Siri
 - Siri's "pause", "next", and "what song is this?" use the same commands and metadata as the Lock Screen
-- Entity annotations (iOS 27) that tell Siri which song or artist is playing, so requests like "add this to my playlist" resolve against your catalog
+- Entity annotations (OS 27) that tell Siri which song or artist is playing, so requests like "add this to my playlist" resolve against your catalog
 
 ## Key Pattern
 
@@ -134,7 +134,7 @@ MPNowPlayingInfoCenter.default().nowPlayingInfo = [
 ```mermaid
 flowchart TD
     A[Now Playing not working?] --> B{Symptom}
-    B -->|Info never appears| C{Check}
+    B -->|Info never appears| C{Which requirement is missing?}
     B -->|Commands grayed out| D["isEnabled set to false<br/>→ Set to true"]
     B -->|Artwork missing/flickering| E["MPMediaItemArtwork block issues<br/>→ Single source + cancellation"]
     B -->|State out of sync| F["Using playbackState?<br/>→ Use playbackRate"]

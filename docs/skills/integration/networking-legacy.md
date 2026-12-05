@@ -15,18 +15,18 @@ Use this skill when you're:
 - Accepting incoming connections with `NWListener`
 - Discovering Bonjour services with `NWBrowser`
 
-**Note** For new code, use the modern `NetworkConnection` API instead; see [network-framework-ref](/reference/network-framework-ref).
+**Note:** For new code, use the modern `NetworkConnection` API instead; see [network-framework-ref](/reference/network-framework-ref).
 
 ## Example Prompts
 
 Questions you can ask your assistant that will draw from this skill:
 
-- "How do I create a TLS connection with NWConnection?"
+- "How do I create a TLS connection with `NWConnection`?"
 - "How do I batch UDP sends for better CPU performance?"
-- "How do I accept incoming connections with NWListener?"
-- "How do I discover services on the local network with NWBrowser?"
-- "What's the completion handler pattern for NWConnection send/receive?"
-- "How do I handle connection state changes with NWConnection?"
+- "How do I accept incoming connections with `NWListener`?"
+- "How do I discover services on the local network with `NWBrowser`?"
+- "What's the completion-handler pattern for sending and receiving with `NWConnection`?"
+- "How do I handle connection state changes with `NWConnection`?"
 
 ## What This Skill Provides
 
@@ -35,12 +35,12 @@ Questions you can ask your assistant that will draw from this skill:
 - **`NWListener`** – Accepting incoming connections, with Bonjour advertising and security basics (TLS, client validation, connection limits)
 - **`NWBrowser`** – Discovering services on the local network without hardcoded IP addresses
 - **Migration pointers** – The `NetworkConnection` replacements for TLS connections and Bonjour discovery
-- **When-to-use guidance** – Real-time streaming and peer-to-peer apps
+- **When-to-use guidance** – Real-time audio and video, games, sensor data, and peer-to-peer apps
 
 ## Key Differences from NetworkConnection
 
-| NWConnection | NetworkConnection |
-|--------------------------|----------------------------|
+| `NWConnection` | `NetworkConnection` |
+|---|---|
 | Completion handlers | async/await |
 | `[weak self]` required | No `[weak self]` needed |
 | `stateUpdateHandler` callback | Optional `onStateUpdate` closure; `send` and `receive` wait until ready |

@@ -22,7 +22,7 @@ Use this skill when:
 - A Control Center control is unresponsive
 - You need to share data between your app and a widget
 
-**Mental model** Widgets are archived snapshots on a timeline, not live views. A widget renders, the system archives the result, and it displays that snapshot.
+**Mental model:** Widgets are archived snapshots on a timeline, not live views. A widget renders, the system archives the result, and it displays that snapshot.
 
 ## Example Prompts
 
@@ -38,8 +38,8 @@ Questions you can ask your assistant that will draw from this skill:
 ## What This Skill Provides
 
 ### Timeline Management
-- `TimelineProvider` patterns (`getTimeline`, `getSnapshot`, `placeholder`)
-- Reload budgets and timeline policies
+- Spacing timeline entries, and choosing a timeline policy (`.atEnd`, `.after`, `.never`)
+- Reload budgets, and why only reloads count against them, not entries
 - Manual reloads with `WidgetCenter`
 - When widgets actually update
 
@@ -52,12 +52,10 @@ Questions you can ask your assistant that will draw from this skill:
 ### Control Center Controls
 - `ControlValueProvider` for async state
 - A `previewValue` for instant fallback
-- Control action handling
+- Optimistic `SetValueIntent` actions that update cached state before the device responds
 
 ### Interactive Widgets
-- App Intent integration
-- `Button` and `Toggle` in widget views
-- `perform()` implementation
+- An App Intent `perform()` that returns an `IntentResult` and writes to App Group storage
 - When the system reloads the tapped widget for you, and when you reload manually
 
 ### Common Anti-Patterns
@@ -68,13 +66,17 @@ Questions you can ask your assistant that will draw from this skill:
 - Blocking calls in Control Center controls
 - Missing `supportedFamilies()`, which keeps a widget out of the gallery
 
+### Checklists
+- First debugging steps: entitlements, the widget gallery, console logs, a manual reload, and the shared container
+- Before release: `.containerBackground(for: .widget)` on every widget view, entries at least 5 minutes apart, and testing on a real device
+
 ## Key Pattern
 
 ### Data Sharing Between App and Widget
 
 ```swift
 // 1. Add App Groups entitlement to BOTH targets
-// Capabilities → App Groups → group.com.yourapp.shared
+// Signing & Capabilities → + App Groups → group.com.yourapp.shared
 
 // 2. Use shared UserDefaults (NOT .standard)
 let sharedDefaults = UserDefaults(suiteName: "group.com.yourapp.shared")
@@ -92,7 +94,7 @@ UserDefaults.standard.set(value, forKey: "key")
 ```swift
 struct Provider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
-        // ✅ Fetch data here (TimelineProvider has network access)
+        // ✅ Read shared data here (a TimelineProvider can also make network requests)
         let data = fetchFromSharedDefaults()
 
         let entry = SimpleEntry(date: Date(), data: data)
@@ -101,11 +103,11 @@ struct Provider: TimelineProvider {
     }
 }
 
-// ❌ WRONG — Widget view has no network access
+// ❌ WRONG — Network calls in a widget view are unreliable and may never run
 struct WidgetView: View {
     var body: some View {
         Text("").onAppear {
-            URLSession.shared.data(from: url) // Won't work!
+            Task { _ = try await URLSession.shared.data(from: url) }
         }
     }
 }

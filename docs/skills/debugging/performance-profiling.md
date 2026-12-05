@@ -6,7 +6,7 @@ version: 1.2.0
 
 # Performance Profiling
 
-Decision trees for choosing the right Instruments tool and reading its results correctly. It covers Time Profiler, Allocations, Core Data, Energy Impact, custom signposts, and the new tools in Instruments 27.
+Decision trees for choosing the right Instruments tool and reading its results correctly. It covers Time Profiler, Allocations, the Data Persistence template for Core Data and SwiftData, Power Profiler, custom signposts, and the new tools in Instruments 27.
 
 ## When to Use
 
@@ -18,7 +18,7 @@ Use this skill when:
 - Profiling results are confusing or contradictory
 - You want to profile before users complain
 
-**Core principle** Measure before optimizing. Guessing wastes more time than profiling.
+**Core principle:** Measure before optimizing. Guessing wastes more time than profiling.
 
 ## Example Prompts
 
@@ -27,7 +27,7 @@ Questions you can ask your assistant that will draw from this skill:
 - "My app feels slow. Which Instruments tool should I use?"
 - "How do I read Time Profiler results? What's the difference between Self Time and Total Time?"
 - "Memory keeps growing but I don't see leaks. What's happening?"
-- "How do I find N+1 queries with the Core Data instrument?"
+- "How do I find N+1 queries in my Core Data fetches?"
 - "My app drains battery. How do I profile energy usage?"
 - "Time Profiler shows a hot spot but fixing it didn't help. What did I miss?"
 - "How do I add custom signposts to measure my own code paths?"
@@ -44,8 +44,8 @@ flowchart TD
     A[App performance problem?] --> B{Symptom}
     B -->|App feels slow or lags| C[Time Profiler<br/>CPU usage]
     B -->|Memory grows over time| D[Allocations<br/>object creation]
-    B -->|Data loading is slow| E[Core Data instrument<br/>if using Core Data]
-    B -->|Battery drains fast| F[Energy Impact]
+    B -->|Data loading is slow| E[Data Persistence template<br/>Core Data or SwiftData]
+    B -->|Battery drains fast| F[Power Profiler<br/>on iPhone or iPad]
     B -->|UI freezes but CPU is low| G[System Trace<br/>blocked threads]
     B -->|Slow only on poor networks| H[Network Link<br/>Conditioner]
 
@@ -71,11 +71,12 @@ flowchart TD
 
 ### Core Data Deep Dive
 - N+1 query detection with SQL logging
+- The Data Persistence template's fetch, save, and fault instruments, for Core Data and SwiftData
 - Relationship prefetching
 - Batching with `fetchBatchSize`, and faulting to reduce memory
 
 ### Other Tools
-- Energy Impact: CPU, GPU, network, and location usage, and background activity
+- Power Profiler: overall power draw and the CPU, GPU, display, and networking impact, recorded on a physical iPhone or iPad
 - Network Link Conditioner for slow-connection testing
 - System Trace for main-thread blocking and lock contention
 - Command-line checks without Instruments: `sample`, `leaks`, and `xctrace`
@@ -87,6 +88,7 @@ flowchart TD
 
 ### Regression-Proofing Pipeline
 - Three stages: OSSignposter (development) → XCTest performance tests (CI) → MetricKit (production)
+- Why performance tests stay in XCTest: Swift Testing has no performance-measurement API
 - All seven `XCTMetric` types (clock, CPU, memory, storage, signpost, launch, hitch)
 - Performance baselines and tolerance in Xcode
 - Bridging signposts to automated tests with `XCTOSSignpostMetric`
@@ -97,7 +99,7 @@ flowchart TD
 - The Inspector panel, and System Trace analysis of blocked threads (syscalls)
 - The Swift executors instrument for main-actor congestion
 - The Foundation Models instrument for the latency of agentic and LLM features
-- Organizer: a redesigned Overview, storage and hitch metrics, Metric Goals, and agentic Generate Recommendations
+- Organizer: a redesigned Overview, storage and hitch metrics, Metric Goals, and Generate Recommendations, an agent-guided analysis of your diagnostics
 
 ### Pressure Scenarios
 - "Profile shows function X is 80% CPU"
@@ -147,9 +149,11 @@ This page documents the `performance-profiling` skill in the `axiom-performance`
 - [swift-concurrency](/skills/concurrency/swift-concurrency) – Moving CPU work off the main thread
 - [swift-performance](/skills/concurrency/swift-performance) – Language-level optimization once you've found the bottleneck
 - [metrickit-ref](/reference/metrickit-ref) – Monitoring performance in production, the last stage of the regression pipeline
+- [xctrace-ref](/reference/xctrace-ref) – Recording and exporting Instruments traces from the command line
+- [foundation-models-ref](/reference/foundation-models-ref) – Shortening time to first token and latency once the Foundation Models instrument shows the cost
 
 ## Resources
 
 **WWDC**: 2023-10160, 2024-10217, 2025-308, 2025-312, 2026-258, 2026-268, 2026-243
 
-**Docs**: /library/archive/technotes/tn2224, /os/ossignposter, /xctest/xctestcase/measure, /xcode/analyzing-cpu-profiles-with-call-tree-views, /xcode/improving-your-app-s-performance
+**Docs**: /library/archive/documentation/cocoa/conceptual/coredataperformance, /library/archive/technotes/tn2224, /os/ossignposter, /xctest/xctestcase/measure, /xcode/analyzing-cpu-profiles-with-call-tree-views, /xcode/improving-your-app-s-performance

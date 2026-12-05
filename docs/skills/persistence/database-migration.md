@@ -1,34 +1,34 @@
 ---
 name: database-migration
-description: Use when adding/modifying database columns, encountering "FOREIGN KEY constraint failed", "no such column", "cannot add NOT NULL column" errors, or creating schema migrations for SQLite/GRDB/SQLiteData — prevents data loss with safe migration patterns and testing workflows for iOS/macOS apps
+description: Use when adding/modifying database columns, encountering "FOREIGN KEY constraint failed", "no such column", or "Cannot add a NOT NULL column" errors, or creating schema migrations for SQLite/GRDB/SQLiteData — prevents data loss with safe migration patterns and testing workflows for iOS/macOS apps
 ---
 
 # Database Migration
 
-Safe schema evolution for production apps that hold user data. Additive migration patterns, run through a migrator, keep upgrades from losing data.
+This skill helps your assistant change a production database schema without losing user data: additive migrations, run through a migrator and tested on both the upgrade and fresh-install paths.
 
 ## When to Use
 
 Use this skill when you're:
 - Adding new columns to existing tables
 - Modifying column types or constraints
-- Getting "FOREIGN KEY constraint failed" errors
-- Getting "no such column" errors
-- Getting "cannot add NOT NULL column" errors
+- Getting `FOREIGN KEY constraint failed` errors
+- Getting `no such column` errors
+- Getting `Cannot add a NOT NULL column with default value NULL` errors
 - Adding relationships between tables
 - Planning schema migrations before release
 
-**Core principle** Migrations are immutable once shipped. Make them additive, and make any schema code that runs outside the migrator idempotent.
+**Core principle:** Migrations are immutable once shipped. Make them additive, and make any schema code that runs outside the migrator idempotent.
 
 ## Example Prompts
 
 Questions you can ask your assistant that will draw from this skill:
 
 - "I need to add a new column but the app is live with user data. How do I do this safely?"
-- "I'm getting 'cannot add NOT NULL column' errors. What's wrong?"
+- "I'm getting 'Cannot add a NOT NULL column with default value NULL'. What's wrong?"
 - "I need to change a column from text to integer. Can I just ALTER the column type?"
 - "How do I add a foreign key without breaking existing data?"
-- "Users are crashing after update. I changed a migration but it's already in production."
+- "Users are reporting crashes after the update. I changed a migration that had already shipped. What do I do?"
 - "How do I test migrations before shipping?"
 - "What's the safe pattern for renaming a column?"
 - "We have 200 GRDB migrations. Can we squash the old ones into one?"
@@ -38,18 +38,18 @@ Questions you can ask your assistant that will draw from this skill:
 ### Critical Rules (Data Loss Prevention)
 
 Never do these with user data:
-- ❌ `DROP TABLE` on a table that holds user data
-- ❌ Modify a shipped migration (create a new one instead)
+- ❌ Use `DROP TABLE`
+- ❌ Modify a shipped migration (create a new one instead; GRDB's `merging:` is the one sanctioned rewrite)
 - ❌ Drop a table before copying its rows (a rebuild goes create new → copy → drop old → rename)
 - ❌ Add a `NOT NULL` column without a `DEFAULT`
 - ❌ Delete columns before retiring them in code
 
 ### Safe Patterns
-- Adding nullable columns, with an existence check so the migration can run twice
+- Adding nullable columns, with an existence check only when the DDL runs outside the migrator and can run twice
 - Adding columns with defaults
 - Changing a column's type (new column → migrate data → deprecate the old one)
 - Renaming a column the same way
-- Foreign keys: a new column with `ADD COLUMN … REFERENCES`, or a copy-first table rebuild
+- Foreign keys: `ADD COLUMN … REFERENCES` for a new column; an indexed column the app enforces, and why its orphans go unseen; or a copy-first table rebuild for a declared constraint
 - Splitting a complex refactor across several migrations, including index creation
 - `STRICT` tables for new tables where type integrity matters
 
@@ -60,8 +60,12 @@ Never do these with user data:
 
 ### Framework-Specific
 - GRDB `DatabaseMigrator` setup and checking which migrations have run
-- Merging old GRDB migrations into one (GRDB 7.9+): which names are safe, what reports wrongly until the merge runs, and a test that proves the merge matches the old chain
+- Merging old GRDB migrations into one (GRDB 7.9+): which names are safe, which APIs misreport until `migrate()` runs, and a test that proves the merge matches the old chain
 - SwiftData `VersionedSchema` and `SchemaMigrationPlan`
+
+### Error Fixes
+- `FOREIGN KEY constraint failed`, and why `PRAGMA foreign_keys` does nothing inside a transaction
+- `no such column`, `table already exists`, and `duplicate column name`
 
 ## Key Pattern
 
@@ -114,7 +118,9 @@ This page documents the `database-migration` skill (in the `axiom-data` suite), 
 - [swiftdata-migration](/skills/persistence/swiftdata-migration) – Custom SwiftData schema migrations with `VersionedSchema` and `SchemaMigrationPlan`
 - [grdb](/skills/persistence/grdb) – GRDB queries, `ValueObservation`, and `DatabaseMigrator` patterns
 - [sqlitedata](/skills/persistence/sqlitedata) – SQLiteData `@Table` models and registering their schema migrations
-- [xcode-debugging](/skills/debugging/xcode-debugging) – Environment diagnostics when migrations fail
+- [database-schema-auditor](/agents/database-schema-auditor) – Scans your migrations for the risks this skill teaches you to avoid, such as unenforced foreign keys
+- [tvos](/skills/integration/tvos) – The tvOS storage limits that can hand your migrator an empty database
+- [xcode-debugging](/skills/debugging/xcode-debugging) – Environment checks for when a failing migration may be a build or simulator problem rather than a schema one
 
 ## Resources
 

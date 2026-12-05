@@ -5,7 +5,7 @@ description: Use when preparing ANY app for App Store submission, responding to 
 
 # App Store Submission
 
-A systematic pre-flight checklist that catches 90% of App Store rejection causes before you submit. Thirty minutes of pre-flight saves 3–7 days of rejection-fix-resubmit cycles.
+A systematic pre-flight checklist that catches 90% of App Store rejection causes before you submit. A 30-minute pre-flight saves 3–7 days of rejection-fix-resubmit cycles.
 
 ## When to Use
 
@@ -17,7 +17,7 @@ Use this skill when you're:
 - Updating an existing app after a long gap, when new requirements may apply
 - Wondering "is my app ready to submit?"
 
-**Core principle** Ship once, ship right. Over 40% of rejections cite Guideline 2.1 (App Completeness), and another 30% are metadata and privacy issues. Both are preventable.
+**Core principle:** Ship once, ship right. Over 40% of rejections cite Guideline 2.1 (App Completeness), and another 30% are metadata and privacy issues. Both are preventable.
 
 ## Example Prompts
 
@@ -34,12 +34,12 @@ Questions you can ask your assistant that will draw from this skill:
 ## What This Skill Provides
 
 ### Pre-Flight Checklist (9 Categories)
-A mandatory checklist covering build configuration, privacy, metadata, account and authentication, App Review information, content completeness, regional compliance, the 2025–2026 requirements, and the 27-release requirements (launch screen, scene lifecycle, Mac availability).
+A mandatory checklist covering build configuration, privacy, metadata, account and authentication, App Review information, content completeness, regional compliance, the 2025–2026 requirements, and the 27-cycle requirements (launch screen, scene lifecycle, Mac availability).
 
 ### Anti-Patterns with Time Costs
 Eight common submission mistakes — no device testing, a missing privacy policy, placeholder content, an ignored privacy manifest, missing Sign in with Apple, no account deletion, the wrong age rating, and missing demo credentials — each with the days it costs and how to prevent it.
 
-### IAP Submission Checklist
+### In-App Purchase Submission Checklist
 - A review screenshot for each in-app purchase product
 - In-app purchase products attached to the version (a checkbox in App Store Connect, needed on the first submission only)
 - Terms of Use and Privacy Policy links on the paywall (`SubscriptionStoreView` adds them automatically; a custom paywall must add them by hand)
@@ -52,7 +52,7 @@ A step-by-step "is my app ready?" walkthrough covering crashes, privacy manifest
 Three scenarios that keep the checklist in place under deadline pressure, after repeated rejections, and when an update is "just a bug fix".
 
 ### Handling Rejections
-Reading rejection messages, choosing a response, deciding when to appeal, expedited review eligibility (critical bug fixes and event-related apps), "Meet with App Review" sessions, bug-fix leniency, and the difference between metadata and binary rejections.
+Reading rejection messages, choosing a response, deciding when and how to appeal, expedited review eligibility (critical bug fixes and event-related apps), "Meet with App Review" sessions, bug-fix leniency, and the difference between metadata and binary rejections.
 
 ## Key Pattern
 
@@ -62,35 +62,40 @@ Reading rejection messages, choosing a response, deciding when to appeal, expedi
 Before EVERY submission, run the complete checklist:
 
 1. Build Configuration  — Physical device, latest SDK, launch screen, IPv6, release config
-2. Privacy              — Manifest, policy (ASC + in-app), purpose strings, ATT
+2. Privacy              — Manifest, policy (App Store Connect + in-app), purpose strings, tracking consent (ATT)
 3. Metadata             — Name, screenshots, keywords, "What's New"
 4. Account              — Deletion flow, Sign in with Apple, Restore Purchases
 5. App Review Info      — Contact info, demo credentials, notes
 6. Content              — No placeholders, all links work, production assets
-7. Regional             — EU DSA trader status, age rating, export compliance
+7. Regional             — EU Digital Services Act trader status, age rating, export compliance
 8. 2025–2026            — Updated age rating, accessibility labels, AI consent, SDK minimum
-9. 27 Releases          — Launch screen key, scene lifecycle, Mac availability
+9. 27 Cycle             — Launch screen key, scene lifecycle, Mac availability
 ```
 
-**Before**: 11 days lost to three preventable rejections.
-**After**: a 30-minute pre-flight catches all three issues, and the app is approved on its first submission.
+**Before:** 11 days lost to three preventable rejections.
+
+**After:** A 30-minute pre-flight catches all three issues, and the app is approved on its first submission.
 
 ## Documentation Scope
 
-This page documents the `app-store-submission` skill (in the `axiom-shipping` suite). The skill also covers screenshot requirements, encryption export compliance, and a first-time developer checklist.
+This page documents the `app-store-submission` skill (in the `axiom-shipping` suite). The skill also includes a first-time developer checklist covering Apple Developer Program enrollment and App Store Connect setup.
+
+- For screenshot sizes, encryption export compliance, Accessibility Nutrition Labels, metadata field specs, and the privacy manifest schema, see [App Store Submission Reference](/reference/app-store-ref)
 
 ## Related
 
 - [App Review Guidelines](/skills/shipping/app-review-guidelines) – the guideline numbers behind each rejection category
 - [Expert Review Checklist](/skills/shipping/expert-review-checklist) – a flat nine-section list to run as the final pass
-- [App Store Reference](/reference/app-store-ref) – metadata field specs and the privacy manifest schema
-- [App Store Diagnostics](/diagnostic/app-store-diag) – rejection diagnosis and remediation patterns
-- [StoreKit 2 Reference](/reference/storekit-ref) – in-app purchase and subscription implementation
-- [Privacy UX Patterns](/skills/integration/privacy-ux) – privacy manifest, App Tracking Transparency, and permission request patterns
-- [App Store Connect](/reference/app-store-connect-ref) – App Store Connect navigation, crash data, and analytics
+- [App Store Rejection Diagnostics](/diagnostic/app-store-diag) – rejection diagnosis and remediation patterns, including appeals
+- [StoreKit 2 API Reference](/reference/storekit-ref) – in-app purchase and subscription implementation
+- [Privacy UX](/skills/integration/privacy-ux) – implementing the privacy manifest, App Tracking Transparency, and permission requests
+- [App Store Connect Reference](/reference/app-store-connect-ref) – finding crash data, TestFlight feedback, and metrics after you submit
+- [security-privacy-scanner](/agents/security-privacy-scanner) – scans your code for privacy manifest gaps and hardcoded secrets before you submit
+- [screenshot-validator](/agents/screenshot-validator) – checks your App Store screenshots for wrong dimensions and placeholder content
+- [iap-auditor](/agents/iap-auditor) – scans in-app purchase code for the patterns that cause StoreKit rejections
 
 ## Resources
 
 **WWDC**: 2022-10166, 2025-328, 2025-224, 2025-241
 
-**Docs**: /app-store/review/guidelines, /app-store/submitting, /app-store/app-privacy-details
+**Docs**: /app-store/review/guidelines, /app-store/submitting, /app-store/app-privacy-details, /support/offering-account-deletion-in-your-app, /security/complying-with-encryption-export-regulations

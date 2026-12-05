@@ -19,7 +19,8 @@ The native Codex plugin includes Axiom's skills, its auditor workflows, and supp
 ## Prerequisites
 
 - **Codex** – the CLI, web app, or an IDE extension
-- **Node.js 18+** – for `npx`
+- **Node.js 18+** – for `npx`, the MCP server, and the installation check
+- **Python 3** – for the native plugin's hooks
 
 ## Installation
 
@@ -69,17 +70,17 @@ node "<plugin-root>/scripts/doctor.mjs"
 
 The report checks packaged skills, hooks and their dependencies, bundled helper availability, and the MCP startup configuration. The plugin starts the latest published `axiom-mcp`, the same as every other MCP install path, so the report shows it as `unpinned`. Host trust, server connectivity, and optional Xcode availability show as unknown unless you pass an optional `--host-metadata` file, described in the plugin's `scripts/README.md`.
 
-The full plugin bundles `axbuild`, `xcproject`, `xclog`, `xcsym`, `axui`, and `xcprof` under `<plugin-root>/tools/` for use on Apple Silicon Macs. Keep the axui launcher with its adjacent archive parts. Use the bundled axui launcher’s absolute path so a different copy on `PATH` cannot override it. `xcproject` reads both `project.pbxproj` and JSON5 `project.xcproj`; it also ships as an npm command-line tool alongside the MCP server, without an MCP wrapper. The `npx skills` installation contains skill content only.
+The full plugin bundles `axbuild`, `xcproject`, `xclog`, `xcsym`, `axui`, and `xcprof` under `<plugin-root>/tools/` for use on Apple Silicon Macs. The axui launcher unpacks itself from the `.axui.zip.*` archive parts beside it, so keep them in the same directory, and run the launcher by its absolute path so a different copy on `PATH` cannot override it. `xcproject` reads both `project.pbxproj` and JSON5 `project.xcproj`; it also ships as an npm command-line tool alongside the MCP server, without an MCP wrapper. The `npx skills` installation contains skill content only.
 
 Axiom has Codex run builds and tests through axbuild, so the full log and report are saved even when the output is too long to show. The doctor check above confirms that axbuild runs. See [Tools](/tools/) for what axbuild reports and its known limits.
 
-Hook diagnostics are off by default. To investigate a hook failure, set `AXIOM_HOOK_DIAGNOSTICS_DIR` for the Codex process to a private directory you own. Diagnostics record which Axiom hook ran, how long it took, and whether it finished — never your prompts, tool output, credentials, or error messages.
+Hook diagnostics are off by default. To investigate a hook failure, set `AXIOM_HOOK_DIAGNOSTICS_DIR` for the Codex process to the absolute path of a private directory you own (mode `0700`; Axiom creates it if its parent exists). Diagnostics go to an `axiom-hooks.jsonl` journal there and record which Axiom hook ran, how long it took, and whether it finished — never your prompts, file paths, tool input or output, or error messages.
 
-**Known issue** Codex sometimes reports "hook exited without a status code". Its cause has not been found, and Axiom has not been identified as the source. If you see it, turn on diagnostics as described above and include the resulting journal when you [report it](https://github.com/CharlesWiltgen/Axiom/issues).
+**Known issue:** Codex sometimes reports "hook exited without a status code". Its cause has not been found, and Axiom has not been identified as the source. If you see it, turn on diagnostics as described above and include the resulting journal when you [report it](https://github.com/CharlesWiltgen/Axiom/issues).
 
 ### Manual Marketplace (alternative)
 
-If you prefer not to use npx skills, you can configure the plugin manually.
+To run the full plugin from your own clone instead of the published marketplace, register it in a personal marketplace.
 
 Clone the repo somewhere under your home directory:
 
@@ -187,6 +188,6 @@ The Codex plugin includes the same skill content as the Claude Code plugin, with
 - **[Claude Code](/start/install)** – Full Axiom experience with <!--ax:agents-->44<!--/ax--> autonomous agents and <!--ax:commands-->18<!--/ax--> commands
 - **[Claude App](/start/claude-app-install)** – Skills in chat, plus agents and hooks in Cowork
 - **[Cursor Plugin](/start/cursor-install)** – Native skills, agents, commands, and hooks for Cursor on macOS
-- **[Pi Coding Agent](/start/pi-install)** – Native skills for the Pi terminal coding agent
+- **[Pi Coding Agent](/start/pi-install)** – Native skills, `/axiom-*` commands, and hooks for the Pi terminal coding agent
 - **[MCP Server](/start/mcp-install)** – Skills in VS Code, Cursor, Gemini CLI, and any MCP-compatible tool
 - **[Xcode Integration](/start/xcode-setup)** – Axiom's skills inside Xcode's Claude Agent and Codex, through MCP

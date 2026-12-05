@@ -76,19 +76,19 @@ Pi discovers every router `SKILL.md` file recursively from this one path. Run `c
 
 ## Commands and Hooks
 
-The recommended `pi install` already includes the **axiom-pi** extension. (The `npx skills` and manual paths are skills-only; if you used one, add the extension by symlinking the repo's `axiom-pi/` into Pi's extensions directory — `ln -s ~/Axiom/axiom-pi ~/.pi/agent/extensions/axiom-pi` — or switch to `pi install`.)
+The recommended `pi install` already includes the **axiom-pi** extension. (The `npx skills` and manual paths are skills-only. To add the extension to either one, symlink `axiom-pi/` from a clone of the repo into Pi's extensions directory — for a clone at `~/Axiom`, `ln -s ~/Axiom/axiom-pi ~/.pi/agent/extensions/axiom-pi` — or switch to `pi install`.)
 
 It adds:
 
-- **Commands** – `/axiom-fix-build`, `/axiom-audit <area>`, `/axiom-health-check`, `/axiom-analyze-crash`, `/axiom-profile`, `/axiom-console`, `/axiom-ui`, and 8 more. Each runs the matching skill in your current session.
+- **Commands** – One `/axiom-*` command for each of Axiom's <!--ax:commands-->18<!--/ax--> commands, such as `/axiom-fix-build`, `/axiom-audit <area>`, `/axiom-health-check`, `/axiom-analyze-crash`, and `/axiom-siri`. Each runs the matching skill in your current session.
 - **Session guardrail** – Injects the same iOS and Xcode version facts Axiom gives Claude Code and Codex, naming the Xcode you've switched to (so your assistant never claims a newer iOS "doesn't exist"), and lists which Axiom tools are on your `PATH`. It runs only in Apple projects; override that with `AXIOM_SESSION_CONTEXT=always` or `never` (see [Non-Apple Projects](/start/install#non-apple-projects)).
-- **Tool hooks** – On Swift writes, flags `@State` without an access level and SwiftData to-many relationships without a default; routes crash-file reads to `xcsym`; and suggests skills based on command output. They also run only in Apple projects, with the same override.
+- **Tool hooks** – On Swift writes and edits, flags `@State` without an access level and SwiftData to-many relationships without a default; when your assistant reads a crash file, points it to the right `xcsym` command. They also run only in Apple projects, with the same override.
 
 ## Command-Line Helpers
 
 Axiom's optional helpers are `axbuild`, `xcproject`, `xclog`, `xcsym`, `axui`, and `xcprof`. They run on Apple Silicon Macs. Pi doesn't add them to your `PATH`.
 
-Use the tools directory in your Git-installed checkout or a separate Axiom clone. To run axui, give your assistant that checkout's absolute `.claude-plugin/plugins/axiom/tools/axui` path, or link the launcher into a directory on your `PATH`. For example, if you cloned the repository at `~/Axiom` and use `~/.local/bin` on your `PATH`:
+Use the plugin's `tools/` directory, `.claude-plugin/plugins/axiom/tools/`, in the checkout `pi install` cloned or in a separate Axiom clone. To run axui, give your assistant that checkout's absolute `.claude-plugin/plugins/axiom/tools/axui` path, or link the launcher into a directory on your `PATH`. For example, if you cloned the repository at `~/Axiom` and use `~/.local/bin` on your `PATH`:
 
 ```bash
 axui_path="$HOME/Axiom/.claude-plugin/plugins/axiom/tools/axui"
@@ -97,7 +97,7 @@ test -x "$axui_path" && "$axui_path" --help &&
   ln -s "$axui_path" "$HOME/.local/bin/axui"
 ```
 
-If the link already exists, check its target instead of overwriting it. If you discover the link with `command -v axui`, verify that its target is the selected checkout’s launcher. Then run that verified absolute path. Leave the launcher and archive parts together in the checkout. Link other helpers by name using the same pattern.
+If the link already exists, check where it points instead of overwriting it. If `command -v axui` finds a link, confirm that it resolves to this checkout's launcher, then run that verified absolute path. Keep the launcher and its `.axui.zip.*` archive parts together in the checkout, because the launcher unpacks axui from them. Link the other helpers by name the same way.
 
 Once `axbuild` is on your `PATH`, Axiom's Pi extension lists it at session start and your assistant runs builds and tests through it, so the full log and report are saved. Without it, your assistant saves build output to a log file instead. See [Tools](/tools/).
 
@@ -114,7 +114,7 @@ Skills activate automatically based on your questions. Just ask:
 "I need to add a database column safely"
 ```
 
-To force a specific skill, invoke it as a command — Pi registers every skill as `/skill:<name>`, and the extension adds the `/axiom-*` commands:
+To force a specific skill, invoke it as a command — Pi registers each router skill as `/skill:<name>`, and the extension adds the `/axiom-*` commands:
 
 ```
 /skill:axiom-build
@@ -131,7 +131,7 @@ npx skills update  # if you used npx skills
 
 For the manual method, run `cd ~/Axiom && git pull`.
 
-If you linked the command-line helpers from the plugin's old `bin/` folder, run the `ln -sf` line under [Command-Line Helpers](#command-line-helpers) again after you pull. The helpers now live in `tools/`, so the old links no longer resolve.
+If you linked the command-line helpers from the plugin's old `bin/` folder, those links no longer resolve, because the helpers now live in `tools/`. After you pull, remove each old link and create it again as shown under [Command-Line Helpers](#command-line-helpers).
 
 ## Removing
 
@@ -171,7 +171,7 @@ Pi loads full instructions on demand. If a match isn't triggering, name the skil
 
 - **[Claude Code](/start/install)** – Full Axiom experience with <!--ax:agents-->44<!--/ax--> autonomous agents and <!--ax:commands-->18<!--/ax--> commands
 - **[Claude App](/start/claude-app-install)** – Skills in chat, plus agents and hooks in Cowork
-- **[Codex Plugin](/start/codex-install)** – Native skills for the OpenAI Codex CLI, web app, and IDE extensions
+- **[Codex Plugin](/start/codex-install)** – Native skills for the OpenAI Codex CLI, web app, and IDE extensions, plus hooks and bundled helpers on your Mac
 - **[Cursor Plugin](/start/cursor-install)** – Native skills, agents, commands, and hooks for Cursor on macOS
 - **[MCP Server](/start/mcp-install)** – Skills in VS Code, Cursor, Gemini CLI, and any MCP-compatible tool
 - **[Xcode Integration](/start/xcode-setup)** – Axiom's skills inside Xcode's Claude Agent and Codex, through MCP

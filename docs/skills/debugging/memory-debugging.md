@@ -5,18 +5,19 @@ description: Use when debugging retain cycles, memory leaks, crashes after 10+ m
 
 # Memory Debugging
 
-Systematic memory leak diagnosis with Instruments and the Memory Graph Debugger. Most leaks come from forgetting to stop timers, observers, or subscriptions, and this skill covers those patterns and the rest.
+Systematic memory leak diagnosis with Instruments and the Memory Graph Debugger. Most leaks come from timers, observers, or subscriptions that are never stopped, and this skill shows how to find and fix them.
 
 ## When to Use
 
 Use this skill when:
 - App memory grows steadily during use (50MB → 100MB → 200MB) instead of leveling off
-- Instruments shows several instances of the same view controller
+- Repeating the same action makes memory climb by the same amount each time
 - The app crashes after 10–15 minutes with no error message
+- Memory warnings appear repeatedly in device logs
 - Instruments shows retain cycles or leaked objects
 - View controllers don't deallocate after they're dismissed
 
-**Time investment** Finding a leak with Instruments takes 5–15 minutes; guessing takes 45 minutes or more.
+**Time investment:** Finding a leak with Instruments takes 5–15 minutes; guessing takes 45 minutes or more.
 
 ## Example Prompts
 
@@ -46,6 +47,8 @@ Questions you can ask your assistant that will draw from this skill:
 - Reading the shape of the memory line: flat, a steady climb, a spike that levels off, or stacked spikes (compound leaks)
 - A three-phase workflow: confirm the leak, locate it, then fix and verify
 - Intermittent leaks that disappear under Instruments, diagnosed with `deinit` logging and MetricKit
+- Telling a leak from a lazy list that keeps visited rows' state while scrolling on iOS 26, and from a background jetsam termination
+- Common mistakes, such as `[weak self]` on a timer without `invalidate()`, or an `AnyCancellable` stored in a local variable
 - Command-line checks without Instruments: `leaks`, `heap`, `vmmap`, `stringdups`, `malloc_history`, and `xctrace`
 
 ### Measuring Peak and Resting Memory
@@ -95,8 +98,7 @@ This page documents the `memory-debugging` skill in the `axiom-performance` suit
 
 ## Related
 
-- [/axiom:audit memory](/commands/debugging/audit-memory) – A quick automated scan of your code for leak patterns
-- [memory-auditor](/agents/memory-auditor) – An agent that scans your whole codebase for leaks
+- [memory-auditor](/agents/memory-auditor) – Scans your codebase for leak patterns and missing cleanup; run it with [`/axiom:audit memory`](/commands/debugging/audit-memory)
 - [objc-block-retain-cycles](/skills/debugging/objc-block-retain-cycles) – The same diagnosis for Objective-C blocks
 - [timer-patterns](/skills/debugging/timer-patterns) – Timer crash patterns and run loop mode problems
 - [lldb](/skills/debugging/lldb) – Inspecting the objects you find at a breakpoint

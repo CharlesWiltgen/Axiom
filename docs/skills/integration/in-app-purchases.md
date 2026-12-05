@@ -21,10 +21,13 @@ Use this skill when you're:
 - Tracking subscription status
 - Adding promotional or introductory offers
 - Implementing restore purchases
+- Linking purchases to accounts on your own server
+- Supporting Family Sharing
+- Adding purchases to a Unity game
 
 Selling physical goods or services, or taking donations? Those go through Apple Pay, not in-app purchase; see [apple-pay-vs-iap](/skills/integration/apple-pay-vs-iap).
 
-**Core principle** Create the `.storekit` configuration file before you write purchase code. It catches product ID typos in Xcode, lets you test purchases in the simulator, and documents your product catalog.
+**Core principle:** Create the `.storekit` configuration file before you write purchase code. It catches product ID typos in Xcode, lets you test purchases in the simulator, and documents your product catalog.
 
 ## Example Prompts
 
@@ -33,7 +36,7 @@ Questions you can ask your assistant that will draw from this skill:
 - "How do I set up in-app purchases with StoreKit 2?"
 - "My purchase completes but the content doesn't unlock."
 - "How do I test subscriptions without waiting a month?"
-- "User says they purchased but Transaction.currentEntitlements is empty."
+- "User says they purchased but `Transaction.currentEntitlements` is empty."
 - "How do I implement restore purchases?"
 - "What's the difference between consumable and non-consumable?"
 - "How do I handle subscription renewal and expiration?"
@@ -50,7 +53,7 @@ Questions you can ask your assistant that will draw from this skill:
 ### StoreManager Architecture
 - One centralized `StoreManager` instead of scattered purchase calls
 - Loading products with `Product.products(for:)`
-- The purchase flow with `Product.purchase()`, including the SwiftUI `purchase` environment action
+- The purchase flow with `purchase(confirmIn:options:)` and the scene or view controller that presents the payment sheet, or the SwiftUI `purchase` environment action
 - Transaction verification with `VerificationResult`
 - When to call `Transaction.finish()`
 
@@ -73,6 +76,11 @@ Questions you can ask your assistant that will draw from this skill:
 - Not listening to `Transaction.updates`
 - Granting content without verifying the transaction
 - Shipping without a restore option
+- Scattering `purchase()` calls across views instead of routing them through one `StoreManager`
+
+### Unity Games
+- Apple's StoreKit Unity plug-in, shown at WWDC 2026
+- The same verify, grant, then finish sequence in C#
 
 ## Key Pattern
 
@@ -92,8 +100,8 @@ final class StoreManager: ObservableObject {
         products = (try? await Product.products(for: ["premium_monthly", "coins_100"])) ?? []
     }
 
-    func purchase(_ product: Product) async throws {
-        let result = try await product.purchase()
+    func purchase(_ product: Product, confirmIn scene: UIWindowScene) async throws {
+        let result = try await product.purchase(confirmIn: scene)
 
         switch result {
         case .success(let verification):
@@ -151,10 +159,12 @@ This page documents the `in-app-purchases` skill (in the `axiom-integration` sui
 
 - [storekit-ref](/reference/storekit-ref) – Complete StoreKit 2 API reference, including commitment billing plans, multi-seat subscriptions with per-seat pricing (iOS 27.3), and offer details
 - [iap-auditor](/agents/iap-auditor) – Scans existing purchase code for missing `finish()` calls, verification, and restore
+- [iap-implementation](/agents/iap-implementation) – Agent that adds StoreKit 2 purchases or subscriptions to your project
+- [background-assets](/skills/integration/background-assets) – Delivering purchased content as asset packs
 - [swift-concurrency](/skills/concurrency/swift-concurrency) – Async patterns for purchase flows
 
 ## Resources
 
-**WWDC**: 2025-241, 2025-249, 2023-10013, 2021-10114
+**WWDC**: 2025-241, 2025-249, 2023-10013, 2021-10114, 2026-210, 2026-378
 
-**Docs**: /storekit, /storekit/in-app-purchase, /storekit/product
+**Docs**: /storekit, /storekit/in-app-purchase, /storekit/product, /appstoreserverapi

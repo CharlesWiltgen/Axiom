@@ -6,7 +6,7 @@ version: 1.0.0
 
 # Energy Optimization
 
-Power Profiler workflows for finding and fixing battery drain. It covers diagnosis for the CPU, GPU, network, location, and display, with a fix for each anti-pattern.
+Power Profiler workflows for finding and fixing battery drain. It covers the CPU, GPU, network, location, and display, with a targeted fix for each anti-pattern.
 
 ## When to Use
 
@@ -18,24 +18,24 @@ Use this skill when:
 - Your app runs longer in the background than you expect
 - You want to check energy use before a release
 
-**Core principle** Measure before optimizing. Use Power Profiler to find the subsystem that dominates, then apply a targeted fix.
+**Core principle:** Measure before optimizing. Use Power Profiler to find the subsystem that dominates, then apply a targeted fix.
 
 ## Example Prompts
 
 Questions you can ask your assistant that will draw from this skill:
 
 - "My app is draining battery faster than expected."
-- "Device gets hot when using my app."
+- "My phone gets hot when I use my app. Where do I start?"
 - "How do I use Power Profiler to find energy issues?"
 - "My app uses too much energy in the background."
 - "What's causing high CPU usage?"
 - "How do I measure whether my optimization actually improved battery life?"
-- "How should my app respond when the system prefers reduced resource usage?" (iOS 27)
+- "How should my app respond when the system prefers reduced resource usage?" (OS 27)
 
 ## What This Skill Provides
 
 ### Power Profiler Workflow
-- Recording a five-minute baseline trace over wireless debugging (a charging cable makes the power metrics read zero)
+- Recording a Power Profiler trace over wireless debugging (a charging cable makes the power metrics read zero)
 - Finding the dominant lane: CPU, GPU, Display, or Network (location shows up in the CPU lane)
 - Verifying the fix with a second recording
 
@@ -43,6 +43,7 @@ Questions you can ask your assistant that will draw from this skill:
 - Timers without tolerance, and polling that could be event-driven
 - Eager loading and repeated parsing
 - Background tasks that run too long
+- An audio session left active when nothing is playing
 
 ### GPU
 - Animations that keep running when their view isn't visible
@@ -69,9 +70,9 @@ Questions you can ask your assistant that will draw from this skill:
 
 ### Background Execution and System Signals
 - The EMRCA principles (Efficient, Minimal, Resilient, Courteous, Adaptive)
-- `BGProcessingTask`, and `BGContinuedProcessingTask` for user-initiated work
+- `BGProcessingTask` for long maintenance work, and `BGContinuedProcessingTask` for user-initiated work
 - Responding to Low Power Mode
-- Responding to `systemPrefersReducedResourceUsage` in SwiftUI and UIKit (iOS 27)
+- Responding to `systemPrefersReducedResourceUsage` in SwiftUI and UIKit (OS 27)
 
 ### Checks and Monitoring
 - Audit checklists for timers, network, location, background execution, display and GPU, and disk I/O
@@ -141,7 +142,7 @@ This page documents the `energy` skill in the `axiom-performance` suite. Your as
 
 - [energy-diag](/diagnostic/energy-diag) – Symptom-based decision trees with time-cost analysis
 - [energy-ref](/reference/energy-ref) – API reference with complete code examples from WWDC
-- [energy-auditor](/agents/energy-auditor) – Scans your code for timer, polling, location, and animation anti-patterns; run it with [`/axiom:audit energy`](/commands/debugging/audit-energy)
+- [energy-auditor](/agents/energy-auditor) – Scans your code for timer, polling, location, animation, and background-mode anti-patterns; run it with [`/axiom:audit energy`](/commands/debugging/audit-energy)
 - [performance-profiling](/skills/debugging/performance-profiling) – Choosing and using other Instruments templates
 - [memory-debugging](/skills/debugging/memory-debugging) – Finding the timer and observer leaks that keep CPU busy
 

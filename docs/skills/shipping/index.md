@@ -1,6 +1,6 @@
 # Shipping & App Store
 
-Skills for preparing, submitting, and troubleshooting App Store submissions. Covers pre-flight checklists, metadata requirements, rejection diagnosis, and appeal processes.
+Skills for getting an app through App Review and onto the App Store: pre-flight checklists, metadata requirements, rejection diagnosis and appeals, App Clips, and App Store Connect automation.
 
 ```mermaid
 flowchart LR
@@ -10,16 +10,22 @@ flowchart LR
     classDef diagnostic fill:#fff3cd,stroke:#ffc107,color:#664d03
     classDef agent fill:#f8d7da,stroke:#dc3545,color:#58151c
 
-    axiom_shipping["shipping router"]:::router
+    axiom_shipping["axiom-shipping router"]:::router
 
     subgraph skills_d["Skills"]
         app_store_submission["app-store-submission"]:::discipline
+        expert_review_checklist["expert-review-checklist"]:::discipline
+        app_review_guidelines["app-review-guidelines"]:::discipline
         asc_mcp["asc-mcp"]:::discipline
+        app_clips["app-clips"]:::discipline
+        testflight_triage["testflight-triage"]:::discipline
+        production_triage["production-triage"]:::discipline
     end
     axiom_shipping --> skills_d
 
     subgraph skills_r["References"]
         app_store_ref["app-store-ref"]:::reference
+        app_store_connect_ref["app-store-connect-ref"]:::reference
     end
     axiom_shipping --> skills_r
 
@@ -31,6 +37,8 @@ flowchart LR
     subgraph agents_sg["Agents"]
         agent_sps["security-privacy-scanner"]:::agent
         agent_iap["iap-auditor"]:::agent
+        agent_sv["screenshot-validator"]:::agent
+        agent_ta["triage-analyzer"]:::agent
     end
     axiom_shipping --> agents_sg
 ```
@@ -39,70 +47,113 @@ flowchart LR
 
 ### [App Store Submission](./app-store-submission)
 
-Systematic pre-flight checklist that catches 90% of App Store rejection causes before submission:
-- **Pre-Flight Checklist** – Build config, privacy, metadata, accounts, review info, content, regional compliance
-- **Anti-Patterns** – 8 common mistakes with time costs and prevention
-- **Decision Tree** – "Is my app ready to submit?" walkthrough
-- **Pressure Scenarios** – Deadline pressure, repeat rejections, "just a bug fix" complacency
+A systematic pre-flight checklist that catches 90% of App Store rejection causes before you submit:
+- **Pre-Flight Checklist** – Nine categories, from build configuration and privacy to the 2025–2026 and 27-cycle requirements
+- **Anti-Patterns** – Eight common mistakes, each with its time cost and prevention
+- **Decision Tree** – An "is my app ready to submit?" walkthrough
+- **Pressure Scenarios** – Deadline pressure, repeated rejections, and "just a bug fix" complacency
 
-**When to use** Preparing to submit an app or update, first-time submission, running a pre-submission audit
+**When to use:** Preparing to submit an app or update, submitting for the first time, or running a pre-submission audit
 
-**Requirements** Apple Developer Program enrollment, Xcode 16+
+**Requirements:** Apple Developer Program membership; Xcode 26 or later (the App Store's minimum SDK since April 28, 2026)
+
+---
+
+### [Expert Review Checklist](./expert-review-checklist)
+
+A flat, nine-section checklist to walk through before you tap Submit for Review: build, privacy, metadata, account, content, age rating, monetization, EU compliance, and App Review information.
+
+**When to use:** A final pass after the pre-flight, or reviewing a submission someone else prepared
+
+---
+
+### [App Review Guidelines](./app-review-guidelines)
+
+An index of Apple's App Review Guidelines, verified against the February 6, 2026 revision:
+- **Sections 1–5** – Safety, Performance, Business, Design, and Legal
+- **Zero-Tolerance Guidelines** – Violations that risk immediate removal
+- **Top 10 Rejection Causes** – The most common reasons for rejection, with their guideline numbers
+- **Sensitive App Types** – Extra documentation for Kids, medical, crypto, gambling, VPN, and similar apps
+
+**When to use:** A rejection cites a guideline number, or you're checking a feature against the guidelines before you build it
 
 ---
 
 ### [App Store Submission Reference](/reference/app-store-ref)
 
-Complete reference for every App Store submission requirement across 10 parts:
+A reference for every App Store submission requirement, in 11 parts, including:
 - **Metadata Fields** – Character limits, screenshot specs, localization
-- **Privacy Requirements** – Manifest schema, nutrition labels, ATT, Required Reason APIs
-- **App Review Guidelines** – All sections 1-5 quick reference
-- **Age Rating System** – 5-tier ratings with capability declarations
-- **WWDC25 Changes** – Draft submissions, accessibility labels, tags
+- **Privacy Requirements** – Manifest schema, nutrition labels, App Tracking Transparency, Required Reason APIs
+- **App Review Guidelines** – A quick reference to sections 1–5
+- **Age Rating System** – Five rating tiers with capability declarations
+- **WWDC25 and WWDC26 Changes** – Draft submissions, Accessibility Nutrition Labels, Product Page Header, Retention Messaging, and volume subscriptions
 
-**When to use** Looking up specific field requirements, checking guideline numbers, verifying privacy manifest schema
+**When to use:** Looking up a field requirement, a guideline number, or the privacy manifest schema
 
 ---
 
 ### [App Store Rejection Diagnostics](/diagnostic/app-store-diag)
 
-Systematic rejection diagnosis from message to fix:
-- **7 Diagnostic Patterns** – App Completeness, Metadata, Privacy, SIWA, Business, Binary, Appeals
-- **Decision Tree** – Map rejection message to correct pattern
-- **Production Crisis** – Multi-rejection scenario with escalation protocol
-- **Quick Reference** – Rejection type to fix time mapping
+Rejection diagnosis, from the rejection message to the fix:
+- **9 Diagnostic Patterns** – App Completeness, Metadata, Privacy, Sign in with Apple, Business, Binary, Appeals, Minimum Functionality and Spam, and Safety
+- **Decision Tree** – Maps a rejection message to the right pattern
+- **Production Crisis** – A multiple-rejection scenario with an escalation protocol
+- **Quick Reference** – Typical fix time for each rejection type
 
-**When to use** App rejected by App Review, submission blocked, planning an appeal
+**When to use:** App Review rejected your app, your submission is blocked, or you're planning an appeal
+
+---
+
+### [App Store Connect Reference](/reference/app-store-connect-ref)
+
+Where to find crash reports, TestFlight feedback, and performance metrics in App Store Connect, and how to export them for analysis.
+
+**When to use:** Investigating crashes or regressions in a TestFlight or App Store build after you submit
 
 ---
 
 ### [App Store Connect MCP](./asc-mcp)
 
-Programmatic App Store Connect access via asc-mcp MCP server (502 tools):
+Programmatic App Store Connect access through the asc-mcp MCP server (502 tools):
 - **Release Pipeline** – Create versions, attach builds, submit for review, phased release
 - **TestFlight Distribution** – Create groups, add testers, distribute builds, send notifications
 - **TestFlight Feedback** – Tester crash reports, crash logs, and screenshot feedback
 - **Xcode Cloud** – Start builds, check issues and test results, find the resulting builds
+- **In-App Purchase and Subscription Review** – Version product metadata and submit it for review
 - **Review Management** – List reviews, filter by rating, respond to reviews
 - **Worker Filtering** – Presets that cut the tool list from 502 to 63–193
 - **Multi-Company** – Switch between App Store Connect accounts
 
-**When to use** Automating ASC workflows from your assistant, bulk operations (respond to reviews, distribute to groups), programmatic submission
+**When to use:** Automating App Store Connect from your assistant, bulk operations (responding to reviews, distributing to groups), or programmatic submission
 
-**Requirements** macOS 15.6+ recommended (14+ declared), Xcode 26 or Swift 6.2+, App Store Connect API key, Mint, asc-mcp 4.1.6
+**Requirements:** macOS 15.6+ recommended (14+ declared), Xcode 26 or Swift 6.2+, App Store Connect API key, Mint, asc-mcp 4.1.6
+
+---
+
+### [App Clips](./app-clips)
+
+Lightweight, install-free slices of your app:
+- **Size Tiers** – 15 MB with any physical invocation, 100 MB for digital-only invocation
+- **Invocations** – Website links, App Clip Codes, NFC tags, QR codes, Safari Smart App Banners, Maps, Messages, and Spotlight
+- **Associated Domains** – The apple-app-site-association (AASA) file that makes App Clip links work
+- **Launch Experiences** – Default and advanced experiences in App Store Connect
+- **Data Handoff** – Moving App Clip data into the full app on upgrade
+
+**When to use:** Adding an App Clip, choosing invocation methods, or debugging a clip that won't launch or exceeds its size limit
 
 ---
 
 ## Getting Started
 
-1. **Before submission** – Use [App Store Submission](./app-store-submission) to run the pre-flight checklist
-2. **Need specific details** – Use [App Store Reference](/reference/app-store-ref) for field specs and guideline numbers
-3. **After rejection** – Use [App Store Diagnostics](/diagnostic/app-store-diag) to diagnose and fix
+1. **Before submission** – Run the pre-flight checklist with [App Store Submission](./app-store-submission), then the [Expert Review Checklist](./expert-review-checklist) as a final pass
+2. **Need specific details** – Look up field specs and guideline numbers in the [App Store Submission Reference](/reference/app-store-ref)
+3. **After rejection** – Diagnose and fix with [App Store Rejection Diagnostics](/diagnostic/app-store-diag)
 
 ---
 
 ## See Also
 
-- [StoreKit 2 Reference](/reference/storekit-ref) – In-app purchase implementation
-- [Privacy UX Patterns](/skills/integration/privacy-ux) – Privacy manifest and ATT implementation
-- [App Store Connect](/reference/app-store-connect-ref) – ASC navigation, crash data, metrics
+- [TestFlight Triage](/skills/debugging/testflight-triage) – Investigating a beta tester's crash in Xcode Organizer (part of the shipping suite, listed under Debugging)
+- [Production Triage](/skills/debugging/production-triage) – Triaging grouped crashes from Sentry or App Store Connect (part of the shipping suite, listed under Debugging)
+- [StoreKit 2 API Reference](/reference/storekit-ref) – Implementing in-app purchases
+- [Privacy UX](/skills/integration/privacy-ux) – Implementing the privacy manifest and App Tracking Transparency

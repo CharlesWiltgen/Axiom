@@ -18,17 +18,17 @@ Use this skill when you're:
 - Choosing between URLSession, Network.framework, and gRPC Swift v2 for a service you control
 - Debugging connection timeouts, TLS failures, or App Transport Security rejections
 
-**Note** For HTTP, HTTPS, and WebSocket traffic the skill steers you to URLSession; Network.framework is for custom protocols over raw TCP, UDP, and QUIC.
+**Note:** For HTTP, HTTPS, and WebSocket traffic the skill steers you to URLSession; Network.framework is for custom protocols over raw TCP, UDP, and QUIC.
 
 ## Example Prompts
 
 Questions you can ask your assistant that will draw from this skill:
 
 - "How do I create a TCP connection with Network.framework?"
-- "What's the modern replacement for SCNetworkReachability?"
+- "What's the modern replacement for `SCNetworkReachability`?"
 - "How do I implement UDP with batching for better performance?"
 - "I need to add TLS to my connection. How do I configure it?"
-- "How do I use the new NetworkConnection API in iOS 26?"
+- "How do I use the `NetworkConnection` API with async/await?"
 - "My connection keeps failing on network transitions. How do I handle this?"
 - "How do I implement a server listener for incoming connections?"
 - "Should I use gRPC Swift or Network.framework for a streaming API?"
@@ -43,6 +43,7 @@ Questions you can ask your assistant that will draw from this skill:
 - Hardcoded IP addresses
 - Ignoring the waiting state, and dropping connections during Wi-Fi-to-cellular transitions
 - Missing `[weak self]` in `NWConnection` completion handlers
+- Mixing completion handlers into `NetworkConnection` code
 
 ### NWConnection
 - TCP and UDP connections
@@ -60,9 +61,9 @@ Questions you can ask your assistant that will draw from this skill:
 ### gRPC Swift v2
 - Typed RPC and bidirectional streaming over HTTP/2
 - SPM packages: `grpc-swift-nio-transport`, `grpc-swift-protobuf`; `.proto` codegen via the `GRPCProtobufGenerator` build plugin
-- Shown at WWDC 2026, but it's a Swift package rather than an OS framework, so it needs no particular OS version
+- Shown at WWDC 2026, but it's a Swift package rather than an OS framework: its platform requirements come from its own `Package.swift`, not from OS 27
 
-### Listening & Discovery
+### Listening and Discovery
 - `NWListener` for incoming connections
 - `NWBrowser` for Bonjour service discovery
 - `NetworkListener`, `NetworkBrowser`, and Wi-Fi Aware
@@ -125,9 +126,10 @@ This page documents the `axiom-networking` skill, the router for the networking 
 - [network-framework-ref](/reference/network-framework-ref) – Complete Network.framework API reference
 - [networking-auditor](/agents/networking-auditor) – Agent that scans your code for deprecated APIs and anti-patterns
 - [swift-concurrency](/skills/concurrency/swift-concurrency) – Async/await patterns
+- [local-push-connectivity](/skills/integration/local-push-connectivity) – Calls and messages on networks with no internet access, where APNs can't reach the device
 
 ## Resources
 
 **WWDC**: 2018-715, 2025-250, 2026-265
 
-**Docs**: /network, /network/nwconnection
+**Docs**: /network, /network/nwconnection, /network/networkconnection

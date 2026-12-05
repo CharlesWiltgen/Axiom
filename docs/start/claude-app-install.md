@@ -77,8 +77,8 @@ That's expected: chat loads only skills and commands. Use Cowork or Claude Code 
 ## Also Available
 
 - **[Claude Code](/start/install)** – Install from the Claude Code command line
-- **[Codex Plugin](/start/codex-install)** – Native skills for the OpenAI Codex CLI, web app, and IDE extensions
+- **[Codex Plugin](/start/codex-install)** – Native skills for the OpenAI Codex CLI, web app, and IDE extensions, plus hooks and bundled helpers on your Mac
 - **[Cursor Plugin](/start/cursor-install)** – Native skills, agents, commands, and hooks for Cursor on macOS
-- **[Pi Coding Agent](/start/pi-install)** – Native skills for the Pi terminal coding agent
+- **[Pi Coding Agent](/start/pi-install)** – Native skills, `/axiom-*` commands, and hooks for the Pi terminal coding agent
 - **[MCP Server](/start/mcp-install)** – Skills in VS Code, Cursor, Gemini CLI, and any MCP-compatible tool
 - **[Xcode Integration](/start/xcode-setup)** – Axiom's skills inside Xcode's Claude Agent and Codex, through MCP

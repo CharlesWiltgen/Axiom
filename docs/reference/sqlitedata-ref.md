@@ -14,7 +14,7 @@ Advanced query patterns and schema composition for SQLiteData 1.12+, Point-Free'
 Use this reference when you're:
 - Composing reusable column groups with `@Selection`
 - Implementing single-table inheritance patterns
-- Writing recursive CTEs for hierarchical data
+- Writing recursive common table expressions (CTEs) for hierarchical data
 - Creating database views for complex queries
 - Building custom aggregate functions
 - Using `TableAlias` for self-joins
@@ -50,7 +50,7 @@ Questions you can ask your assistant that will draw from this reference:
 - Reusable scopes as static properties and `Where<T>` extensions
 - `@Fetch` with `FetchKeyRequest` for multi-query reads; `.load()` for dynamic requests
 - String functions, `like` patterns, `collate(.nocase)`
-- `nullif` alongside coalesce for null handling
+- `nullif` alongside coalescing (`??`) for null handling
 - `in`, `between`, pagination (offset and cursor), `distinct()`
 - `RETURNING` on insert, update and delete
 - `Case` expressions
@@ -71,7 +71,7 @@ Questions you can ask your assistant that will draw from this reference:
 - Storage-aware output (`unixepoch` vs `datetime`)
 
 ### Full-Text Search (Query Builder)
-- `FTS5` tables, `match`, `highlight`, `snippet`, `bm25` ordering
+- FTS5 tables, `match`, `highlight`, `snippet`, `bm25` ordering
 
 ### Aggregation
 - JSON aggregation (`jsonGroupArray`, `jsonObject()`)
@@ -88,7 +88,7 @@ Questions you can ask your assistant that will draw from this reference:
 - `@Selection` result types and `createTemporaryView`
 - `.canonical` – Unicode canonical-equivalence ordering, auto-installed by `defaultDatabase(path:configuration:)`
 - `@DatabaseCollation` for Swift-defined collating sequences; `Database.add(collation:)` / `remove(collation:)`
-- Collation-aware indexes — an index under one collation cannot serve a query using another
+- Why an index built under one collation cannot serve a query that uses another
 - `createTemporaryTrigger` and guarding it with `SyncEngine.$isSynchronizing` under CloudKit sync
 - `Updates<T>` extensions and `QueryBindable` enums
 
@@ -117,7 +117,7 @@ nonisolated struct Reminder: Identifiable {
 }
 ```
 
-**Note** Flatten every group in your CREATE TABLE, because SQLite has no concept of grouped columns.
+**Note:** Flatten every group in your CREATE TABLE, because SQLite has no concept of grouped columns.
 
 ### Recursive CTE for Trees
 
@@ -165,4 +165,4 @@ This page documents the `sqlitedata-ref` skill (in the `axiom-data` suite): adva
 
 ## Resources
 
-**Docs**: github.com/pointfreeco/sqlite-data, github.com/pointfreeco/swift-structured-queries, github.com/groue/GRDB.swift
+**GitHub**: pointfreeco/sqlite-data, pointfreeco/swift-structured-queries, groue/GRDB.swift

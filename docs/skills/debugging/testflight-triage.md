@@ -5,7 +5,7 @@ description: Systematic workflow for investigating TestFlight crashes and review
 
 # TestFlight Crash and Feedback Triage
 
-A systematic workflow for investigating TestFlight crashes and reviewing beta feedback in Xcode Organizer. Understand a crash before writing a fix: 15 minutes of triage saves hours of debugging.
+A systematic workflow for investigating TestFlight crashes and reviewing beta feedback in Xcode Organizer.
 
 ## When to Use
 
@@ -17,7 +17,7 @@ Use this skill when:
 - You need to review TestFlight feedback screenshots and comments
 - The crash rate spiked after a new TestFlight build
 
-**Core principle** Understand the crash before writing any fix. Rushed guesses often miss the real problem or introduce new bugs.
+**Core principle:** Understand the crash before writing any fix. Fifteen minutes of triage saves hours of debugging, while rushed guesses often miss the real problem or introduce new bugs.
 
 ## Example Prompts
 
@@ -36,7 +36,7 @@ Questions you can ask your assistant that will draw from this skill:
 ## What This Skill Provides
 
 ### First Step: xcsym
-- Running `xcsym crash` on a downloaded crash, which finds dSYMs in Archives, DerivedData, and `~/Downloads` on its own
+- Running `xcsym crash` on a downloaded crash, which finds dSYMs (the debug symbol files that turn addresses into function names) in Archives, DerivedData, and `~/Downloads` on its own
 - Using `xcsym verify` to find which images are missing dSYMs when symbolication is incomplete
 
 ### Xcode Organizer Walkthrough
@@ -46,12 +46,7 @@ Questions you can ask your assistant that will draw from this skill:
 - Crash entry badges (App Clip, Watch, Extension)
 - The Feedback Inspector for tester comments
 - Opening a crash in your project and sharing it
-
-### The Triage Questions
-Before diving into code, ask:
-1. How long has this been a problem? (check the inspector graph)
-2. Does it affect production, or only TestFlight? (use the Release filter)
-3. What was the user doing? (check the Feedback Inspector)
+- The three triage questions to answer before touching code (see Key Pattern below)
 
 ### Symbolication
 - Why crashes aren't symbolicated (usually a missing dSYM)
@@ -117,11 +112,12 @@ Thread 0 Crashed:
 1   MyApp    ProfileViewController.viewDidLoad() + 123
 ```
 
-**Translation**
+What the report tells you:
+
 - `EXC_BAD_ACCESS` at a very low address (`0x10`) almost always means a nil dereference
 - It crashed reading the `currentUser` property
 - It was called during view setup
-- **Likely cause**: Force-unwrapping an optional that was nil, or accessing a deallocated object
+- **Likely cause:** Force-unwrapping an optional that was nil, or accessing a deallocated object
 
 ## Documentation Scope
 
@@ -131,7 +127,7 @@ This page documents the `testflight-triage` skill in the `axiom-shipping` suite.
 
 - [Crash Symbolication (xcsym)](/reference/xcsym-ref) – The tool this workflow runs first to symbolicate and classify a crash
 - [crash-analyzer](/agents/crash-analyzer) – The agent that parses a crash log and suggests next steps; run it with [`/axiom:analyze-crash`](/commands/debugging/analyze-crash)
-- [production-triage](/skills/debugging/production-triage) – For dozens of grouped crashes from Sentry or App Store Connect, rather than a single crash
+- [production-triage](/skills/debugging/production-triage) – For dozens of grouped crashes from Sentry or App Store Connect, rather than a single crash; the [triage-analyzer](/agents/triage-analyzer) agent automates it
 - [lldb](/skills/debugging/lldb) – Reproducing and inspecting a crash interactively in the debugger
 - [memory-debugging](/skills/debugging/memory-debugging) – When the crash pattern points to a memory problem (jetsam, steady growth)
 - [performance-profiling](/skills/debugging/performance-profiling) – When the crash is performance-related (watchdog timeout, high CPU)

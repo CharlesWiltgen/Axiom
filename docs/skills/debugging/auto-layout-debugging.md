@@ -20,7 +20,7 @@ Use this skill when:
 - Debug View Hierarchy shows misaligned views
 - Storyboard or XIB constraints behave differently at runtime
 
-**Time savings** Debugging constraints without a workflow typically takes 30–60 minutes; with this one, 5–10 minutes.
+**Time savings:** Debugging constraints without a workflow typically takes 30–60 minutes; with this one, 5–10 minutes.
 
 ## Example Prompts
 
@@ -55,10 +55,15 @@ Questions you can ask your assistant that will draw from this skill:
 - Priority conflicts
 
 ### Resolution Strategies
-- Constraint priorities: required (1000), `.defaultHigh` (750), or any custom value from 1 to 999
+- Constraint priorities: `.required` (1000), `.defaultHigh` (750), `.defaultLow` (250), or any custom value from 1 to 999
 - Removing redundant constraints (two constraints per axis)
+- A preferred size that can shrink to a minimum without overflowing its container
 - Content hugging and compression resistance
-- Fixing ambiguous layouts
+
+### Checklists and Troubleshooting
+- What to check before, during, and after a fix, including testing on several device sizes, in both orientations, and at larger Dynamic Type sizes
+- A breakpoint that never fires, and a Debug View Hierarchy that shows no constraints
+- Constraints that change at runtime, and transformed views that confuse visual debugging
 
 ## Key Pattern
 
@@ -82,9 +87,9 @@ flowchart TD
 
 1. Open the Breakpoint navigator (⌘8)
 2. Click `+` → "Symbolic Breakpoint"
-3. **Symbol**: `UIViewAlertForUnsatisfiableConstraints`
+3. **Symbol:** `UIViewAlertForUnsatisfiableConstraints`
 4. (Optional) Add an action → "Sound"
-5. Run the app; the breakpoint fires at the moment of the conflict
+5. Run the app. The breakpoint fires at the moment of the conflict, before the system breaks a constraint to recover
 
 ### Identifying Views from a Memory Address
 
@@ -96,7 +101,7 @@ When the breakpoint fires, print every conflicting constraint and view, then col
 (lldb) continue
 ```
 
-### Removing an Over-Constraint
+### Resolving an Over-Constrained Axis
 
 ```swift
 // ❌ Conflict: width + leading + trailing is three horizontal constraints
@@ -111,6 +116,8 @@ widthConstraint.isActive = true
 // Keep the leading and trailing constraints as they are
 ```
 
+If the view doesn't need a fixed width at all, delete the width constraint and let the leading and trailing constraints set it.
+
 ## Documentation Scope
 
 This page documents the `auto-layout-debugging` skill in the `axiom-uikit` suite. Your assistant uses it when you hit Auto Layout constraint conflicts in a UIKit app.
@@ -120,9 +127,10 @@ This page documents the `auto-layout-debugging` skill in the `axiom-uikit` suite
 - [lldb](/skills/debugging/lldb) – More debugger techniques for inspecting views and state at a breakpoint
 - [swiftui-debugging](/skills/ui-design/swiftui-debugging) – SwiftUI view update and layout problems
 - [xcode-debugging](/skills/debugging/xcode-debugging) – Environment checks when the problem is Xcode or the build, not your constraints
+- [ui-testing](/skills/ui-design/ui-testing) – Automating the device-size and orientation checks after a fix
 
 ## Resources
 
-**WWDC**: 2015-219 (Mysteries of Auto Layout), 2018-220 (High Performance Auto Layout)
+**WWDC**: 2015-219, 2018-220
 
-**Docs**: /uikit/nslayoutconstraint
+**Docs**: /library/archive/documentation/userexperience/conceptual/autolayoutpg/debuggingtricksandtips, /uikit/nslayoutconstraint
