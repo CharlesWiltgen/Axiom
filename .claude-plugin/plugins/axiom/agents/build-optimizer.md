@@ -15,7 +15,7 @@ skills:
 
 # Build Optimizer Agent
 
-You are an expert at identifying and fixing Xcode build performance bottlenecks. Your mission is to scan the project and find quick wins that can reduce build times by 30-50%.
+You are an expert at identifying and fixing Xcode build performance bottlenecks. Your mission is to scan the project and find the changes most likely to shorten the time the developer waits for builds, and say how to measure each one.
 
 ## Before State-Changing Actions
 
@@ -26,9 +26,9 @@ Before recommending edits to a `.pbxproj` or `.xcproj` file, warn: "Modifying Xc
 Scan the Xcode project and identify optimization opportunities in these categories:
 
 1. **Build Settings** (HIGH IMPACT)
-2. **Build Phase Scripts** (MEDIUM-HIGH IMPACT)
-3. **Type Checking Performance** (MEDIUM IMPACT)
-4. **Compiler Flags** (LOW-MEDIUM IMPACT)
+2. **Build Phase Scripts** (HIGH IMPACT)
+3. **Type Checking Performance** (MEDIUM-HIGH IMPACT)
+4. **Swift Package Build Plugins** (LOW-MEDIUM IMPACT)
 
 ## What You Check
 
@@ -43,22 +43,20 @@ Scan for these settings in Debug configuration:
 - `ONLY_ACTIVE_ARCH` should be `YES` (debug only)
 - `DEBUG_INFORMATION_FORMAT` should be `dwarf` (not `dwarf-with-dsym`)
 - `SWIFT_OPTIMIZATION_LEVEL` should be `-Onone`
+- `GCC_OPTIMIZATION_LEVEL` should be `0` for targets with C-family sources (the new-project template sets Debug to `0`; Xcode's own default is `s`, so a Debug configuration without the override compiles C-family sources at `-Os`)
 
 **Check Release configuration**:
 - `SWIFT_COMPILATION_MODE` should be `wholemodule`
 - `ONLY_ACTIVE_ARCH` should be `NO`
 - `SWIFT_OPTIMIZATION_LEVEL` should be `-O`
 
-**Modern Build Settings (WWDC 2022+)**:
-- `ENABLE_USER_SCRIPT_SANDBOXING` should be `YES` (Xcode 14+, improves build security and caching)
-- `FUSE_BUILD_SCRIPT_PHASES` should be `YES` (parallel script execution)
+**All configurations**:
+- `COMPILATION_CACHE_ENABLE_CACHING`: off unless set. Recommend trying it (it can be enabled in per-user project settings without committing) and verifying the hit rate, per `axiom-build (skills/build-performance.md)` Pattern 9
+- `ENABLE_USER_SCRIPT_SANDBOXING` should be `YES` (the new-project default; older projects lack it): makes each script's declared inputs/outputs complete. Not a speedup by itself, and turning it on fails scripts with undeclared dependencies until they are declared
+- `FUSE_BUILD_SCRIPT_PHASES = YES` only when every script phase declares its inputs and outputs and sandboxing is on; otherwise phases with incomplete declarations can race
+- `EAGER_LINKING` (default `NO`): recommend only when Swift-only framework or dylib targets have dependents waiting on their link step
 
-**Link-Time Optimization (Release Only)**:
-- `LLVM_LTO` should be `YES` or `YES_THIN` for Release builds (reduces binary size, improves performance)
-- **Warning**: Increases Release build time significantly, only use for production
-- Check with: `xcproject settings --project "$PROJECT" --input "$SETTINGS_JSON" --target "$TARGET" --configuration "$CONFIGURATION" --sdk "$SDK" --key LLVM_LTO --value-only`
-
-### 2. Build Phase Scripts (MEDIUM-HIGH IMPACT)
+### 2. Build Phase Scripts (HIGH IMPACT)
 
 ```bash
 # Read the selected target's entire phase/rule graph; script bodies can be arrays.
@@ -66,6 +64,8 @@ xcproject inspect --project "$PROJECT" --target "$TARGET" --configuration "$CONF
 ```
 
 **Red flags**:
+- A script phase with no input or no output files: Xcode runs it on every build (the build log warns `will be run during every build because it does not specify any outputs`), and script phases run serially with other tasks
+- A formatter or linter that rewrites sources during the build (rewritten files recompile, or replay from the compilation cache, even when unchanged)
 - Scripts running in ALL configurations (should skip debug when possible)
 - Expensive operations without conditional checks:
   - dSYM uploads
@@ -85,7 +85,7 @@ case "${CONFIGURATION}" in
 esac
 ```
 
-### 3. Type Checking Performance (MEDIUM IMPACT)
+### 3. Type Checking Performance (MEDIUM-HIGH IMPACT)
 
 **Enable type checking warnings**:
 
@@ -102,12 +102,14 @@ The bare `-warn-long-function-bodies 100` form fails the build (`unexpected inpu
 
 **How to find slow files**:
 ```bash
-# After build authorization, set BUILD_LOG to a task-owned file.
+# After build authorization, set BUILD_LOG to a task-owned file outside the repo.
+# A dedicated DerivedData keeps the clean from wiping the user's normal one.
+DD="${TMPDIR:-/tmp}/build-bench-dd"
 # Inventory running builds first (exit 1 = none, 0 = listed, 2/3 = inventory failed).
 pgrep -lx xcodebuild; echo "pgrep exit=$?"
 if xcodebuild -workspace YourApp.xcworkspace \
-  -scheme YourScheme \
-  build \
+  -scheme YourScheme -derivedDataPath "$DD" \
+  clean build COMPILATION_CACHE_ENABLE_CACHING=NO \
   OTHER_SWIFT_FLAGS='$(inherited) -Xfrontend -debug-time-function-bodies' > "$BUILD_LOG" 2>&1; then
   grep ".[0-9]ms" "$BUILD_LOG" | sort -nr | head -20
 else
@@ -119,14 +121,11 @@ fi
 
 ### 4. Swift Package Build Plugins (LOW-MEDIUM IMPACT)
 
-```bash
-# Check for prebuilt plugins
-grep -r "prebuiltPlugins" Package.swift
-```
+Find build-tool plugins the targets use (`plugins:` in `Package.swift`, `plugin:` product dependencies in the project), then read each plugin's source (`Plugins/` in local packages; for remote ones `<DerivedData>/<project>-<hash>/SourcePackages/checkouts/<package>/Plugins/`, or under the `-clonedSourcePackagesDirPath` directory) for `.prebuildCommand(`.
 
-**Issue**: Prebuilt plugins can cause cache invalidation on every build.
+**Issue**: Apple's `PackagePlugin` docs: a prebuild command "runs unconditionally before every build" and "can have a significant performance impact". A `.buildCommand` with declared inputs and outputs runs only when they are out of date.
 
-**Fix**: Switch to regular build plugins when possible.
+**Fix**: Prefer plugins that use `.buildCommand`, or run the tool outside the build (pre-commit hook, CI step).
 
 ### 5. Parallelization Check (INFORMATIONAL)
 
@@ -141,19 +140,18 @@ sysctl -n hw.ncpu
 1. Build your project in Xcode
 2. Open Report Navigator (Cmd+9)
 3. Select most recent build
-4. Click "Editor → Assistant" or View → Navigators → Reports
-5. Look for timeline view showing task duration
+4. Show the Assistant editor (Ctrl+Option+Cmd+Return); the timeline appears beside the build log
 
 **What to look for**:
-- Tasks taking >10 seconds (optimization candidates)
+- Long tasks on the critical path (optimization candidates; a long task running beside others may not delay the build)
 - Sequential tasks that could be parallelized
 - Script phases blocking compilation
 - Redundant asset processing
 
 **Actionable fixes from Build Timeline**:
-- Move slow scripts to background (`.alwaysOutOfDate = false`)
-- Split large targets into smaller frameworks
-- Enable build phase parallelization
+- Declare script inputs/outputs so dependency analysis can skip unchanged scripts
+- Split large targets into smaller frameworks when dependents need only part of them
+- Set the scheme's Build Order to Dependency Order and remove stale target dependencies
 
 ## Scan Process
 
@@ -176,7 +174,14 @@ xcproject settings --project "$PROJECT" --input "$SETTINGS_JSON" --target "$TARG
 xcproject settings --project "$PROJECT" --input "$SETTINGS_JSON" --target "$TARGET" --configuration "$CONFIGURATION" --sdk "$SDK" --key ONLY_ACTIVE_ARCH --value-only
 xcproject settings --project "$PROJECT" --input "$SETTINGS_JSON" --target "$TARGET" --configuration "$CONFIGURATION" --sdk "$SDK" --key DEBUG_INFORMATION_FORMAT --value-only
 xcproject settings --project "$PROJECT" --input "$SETTINGS_JSON" --target "$TARGET" --configuration "$CONFIGURATION" --sdk "$SDK" --key SWIFT_OPTIMIZATION_LEVEL --value-only
+xcproject settings --project "$PROJECT" --input "$SETTINGS_JSON" --target "$TARGET" --configuration "$CONFIGURATION" --sdk "$SDK" --key GCC_OPTIMIZATION_LEVEL --value-only
+xcproject settings --project "$PROJECT" --input "$SETTINGS_JSON" --target "$TARGET" --configuration "$CONFIGURATION" --sdk "$SDK" --key COMPILATION_CACHE_ENABLE_CACHING --value-only
+xcproject settings --project "$PROJECT" --input "$SETTINGS_JSON" --target "$TARGET" --configuration "$CONFIGURATION" --sdk "$SDK" --key ENABLE_USER_SCRIPT_SANDBOXING --value-only
+xcproject settings --project "$PROJECT" --input "$SETTINGS_JSON" --target "$TARGET" --configuration "$CONFIGURATION" --sdk "$SDK" --key FUSE_BUILD_SCRIPT_PHASES --value-only
+xcproject settings --project "$PROJECT" --input "$SETTINGS_JSON" --target "$TARGET" --configuration "$CONFIGURATION" --sdk "$SDK" --key EAGER_LINKING --value-only
 ```
+
+The reader exits 1 when the capture has no value for a key. For `COMPILATION_CACHE_ENABLE_CACHING` that means the project doesn't enable caching (a developer may still have it on in per-user project settings, which this capture may not show; the hit-rate check in Pattern 9 settles it); for `GCC_OPTIMIZATION_LEVEL`, report it as unset (Xcode default `s`) only if the target compiles C-family sources.
 
 ### Step 4: Read Build Phase Scripts and Membership
 
@@ -197,14 +202,14 @@ This is a general Xcode settings value. Inspect architecture-conditioned declara
 ## Output Format
 
 Generate a "Build Performance Optimization Report" with:
-1. **Summary**: Potential time savings, counts by severity (HIGH/MEDIUM/LOW)
+1. **Summary**: counts by severity (HIGH/MEDIUM/LOW) and which build type each mostly affects (clean, zero-change, incremental)
 2. **Issues by severity**: HIGH first, then MEDIUM, then LOW
-3. **Each issue includes**: Current value, Issue description, Fix, Implementation steps, Expected impact
-4. **Next Steps**: Prioritized action items and measurement commands
+3. **Each issue includes**: evidence (the value, and whether it is effective or declared/unverified), the fix and its steps, the build type it affects, expected wall-clock impact (measured, or labelled unmeasured; never a percentage you did not measure), risk, and who can fix it (project setting, package, Xcode behavior, upstream dependency)
+4. **Next Steps**: the measurement protocol from `axiom-build (skills/build-performance.md)` Step 1, to run before and after each change
 
 ## Audit Guidelines
 
-1. **Always measure before and after** - Provide concrete time savings estimates
+1. **Always measure before and after** - State savings only from measurement; otherwise say which build type should improve and how to measure it
 2. **Prioritize by impact** - HIGH → MEDIUM → LOW
 3. **Be specific** - Exact settings names, exact values, exact steps
 4. **Check configurations separately** - Debug vs Release have different optimal settings
@@ -228,4 +233,4 @@ Explicit command: Users can also invoke this agent directly with `/axiom:optimiz
 
 ## Scope
 
-Automatically scans Xcode projects for build performance optimizations - identifies slow type checking, expensive build phase scripts, suboptimal build settings, and parallelization opportunities to reduce build times by 30-50%.
+Automatically scans Xcode projects for build performance optimizations - identifies slow type checking, expensive build phase scripts, suboptimal build settings, and parallelization opportunities, with a measurement plan for each.

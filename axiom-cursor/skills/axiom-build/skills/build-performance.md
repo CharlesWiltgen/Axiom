@@ -19,12 +19,12 @@ Systematic Xcode build performance analysis and optimization. **Core principle**
 
 ## Quick Win: Run the Agent First
 
-For automated scanning and quick wins:
+For an automated scan:
 ```bash
 /axiom-optimize-build
 ```
 
-The build-optimizer agent scans for common issues and provides immediate fixes. Use this skill for deep analysis.
+The build-optimizer agent scans for common issues and recommends fixes, each with a measurement plan; it doesn't edit the project. Use this skill for deep analysis.
 
 ## Project selection and effective settings
 
@@ -68,29 +68,29 @@ If `xcproject` is unavailable, Read both-format declarations and included xcconf
 
 ### Step 1: Measure Baseline (Required)
 
-**Why**: You can't improve what you don't measure. Baseline prevents placebo optimizations.
+**Why**: One run is noise. A baseline with its spread is what separates a real gain from a lucky run.
+
+After one warm-up build, time each build type at least 3 times with the same scheme, configuration, destination and DerivedData path. Use wall-clock time: axbuild's `command.durationMs`, or `time` with output redirected to a file (never piped).
+
+| Build type | Before each run | What it measures |
+|---|---|---|
+| Cold clean | `rm -rf "$DD"` | everything, nothing cached |
+| Clean | `xcodebuild "${ARGS[@]}" clean > "$LOGS/clean-$N.log" 2>&1` (untimed) | with compilation caching on this keeps `$DD/CompilationCache.noindex`, so it is a warm-cache build (Pattern 9) |
+| Zero-change | nothing | fixed overhead floor: whatever the zero-change log still runs (script phases without declared outputs always do) |
+| Incremental | a different body edit in one representative file each run (e.g. set a literal to the run number); revert after, then rebuild once untimed | the edit loop. With caching on, a repeated edit or a bare `touch` replays from the cache instead of compiling. In a multi-module project, also try a public-declaration edit, which may rebuild dependents |
 
 ```bash
-# Clean build (eliminates all caching), output to a file, not the terminal
-time xcodebuild clean build -scheme YourScheme -showBuildTimingSummary > clean.log 2>&1
-
-# Incremental build after a one-line change
-time xcodebuild build -scheme YourScheme -showBuildTimingSummary > incremental.log 2>&1
+# Dedicated DerivedData (the cache lives inside it), packages outside it so a cold clean doesn't time downloads, logs outside the repo.
+DD="${TMPDIR:-/tmp}/build-bench-dd"; PKGS="${TMPDIR:-/tmp}/build-bench-packages"; LOGS="${TMPDIR:-/tmp}/build-bench-logs"; mkdir -p "$LOGS"
+ARGS=(-scheme YourScheme -configuration Debug -destination "$DESTINATION" -derivedDataPath "$DD" -clonedSourcePackagesDirPath "$PKGS")
+pgrep -lx xcodebuild; echo "pgrep exit=$?"
+# Set DESTINATION, TYPE and N; each run appends its wall-clock time to times-$TYPE.txt (bash `real`, zsh `total`).
+{ time xcodebuild "${ARGS[@]}" build -showBuildTimingSummary > "$LOGS/bench-$TYPE-$N.log" 2>&1 ; } 2>> "$LOGS/times-$TYPE.txt"
 ```
 
-In Xcode: Product → Perform Action → Build with Timing Summary.
+Report each type's median and min–max. Call a change an improvement only when its median falls outside the baseline's min–max; a wide spread (thermal throttling, indexing, another build) means rerun, not conclude. In Xcode: Product → Perform Action → Build With Timing Summary.
 
-**Record**:
-- Total build time
-- Incremental build time (change one file, rebuild)
-- Which phase takes longest (compilation vs linking vs scripts)
-
-**Example baseline**:
-```
-Clean build: 247 seconds
-Incremental (1 file change): 12 seconds
-Longest phase: SwiftCompile (189s)
-```
+**Timing-summary categories are cumulative task time, not wall clock.** Xcode runs tasks in parallel, so `SwiftCompile | 128.4 seconds` can exceed the whole build's duration. A large category shows workload; only the Build Timeline (Step 2) shows whether it is on the critical path. A serial category (script phases, codesign) that is a large share of wall-clock time is the bottleneck even when other categories' totals are larger.
 
 ### Step 2: Analyze Build Timeline (Xcode 14+)
 
@@ -98,7 +98,7 @@ Longest phase: SwiftCompile (189s)
 1. Build your project (Cmd+B)
 2. Open Report Navigator (Cmd+9)
 3. Select latest build
-4. Show Assistant Editor (Cmd+Option+Return)
+4. Show Assistant Editor (Ctrl+Option+Cmd+Return)
 5. Build Timeline appears alongside build log
 
 **What to look for**:
@@ -108,13 +108,13 @@ The **critical path** is the shortest possible build time with unlimited CPU cor
 
 ```
 ┌─────────────────────────────────────────┐
-│  Critical Path: A → B → C → D (120s)   │
+│  Critical Path: B → D (60s)             │
 │                                         │
 │  Task A: 30s  ─────────┐               │
 │  Task B: 40s           ├─→ D: 20s      │
 │  Task C: 30s  ─────────┘               │
 │                                         │
-│  Even with 100 CPUs, build takes 120s  │
+│  Even with 100 CPUs, build takes 60s   │
 └─────────────────────────────────────────┘
 ```
 
@@ -147,63 +147,78 @@ App:       ░░░░████████████
 
 ### Step 3: Identify Bottlenecks (Decision Tree)
 
-**Is compilation the slowest phase?**
-├─ YES → Check type checking performance (Step 4)
-└─ NO → Is linking slow?
-    ├─ YES → Check link dependencies (Step 5)
-    └─ NO → Are scripts slow?
-        ├─ YES → Optimize build phase scripts (Step 6)
-        └─ NO → Check parallelization (Step 7)
+Judge "slow" by the Build Timeline's critical path, not by timing-summary totals (Step 1).
+
+**Is zero-change or incremental time the pain?**
+├─ YES → Script phases and fixed overhead (Pattern 2), Debug compilation mode (Pattern 3)
+└─ NO → Is compilation on the critical path?
+    ├─ YES → Type checking (Pattern 1), compilation caching (Pattern 9), module variants (Pattern 10)
+    └─ NO → Are targets waiting on each other?
+        ├─ YES → Dependencies and parallelization (Pattern 6), eager linking (Pattern 8)
+        └─ NO → Settings audit (Patterns 3–5)
 
 ## Optimization Patterns
 
 ### Pattern 1: Type Checking Performance (MEDIUM-HIGH IMPACT)
 
-**Symptom**: `SwiftCompile` takes >50% of build time.
+**Symptom**: Swift compilation is on the critical path (Step 2), or a few files dominate compile time.
 
 **Diagnosis**:
 
-Enable compiler warnings to find slow functions:
-
-Add to Debug build settings → Other Swift Flags (the bare `-warn-long-function-bodies 100` fails the build with `unexpected input file: 100`):
-```
--Xfrontend -warn-long-function-bodies=100
--Xfrontend -warn-long-expression-type-checking=100
+Pass the thresholds as a one-off command-line override instead of editing the project; it reaches Swift package targets too. Through axbuild (set up per axiom-build "Capture Build and Test Diagnostics") the warnings come back grouped by file with line numbers, which is the ranked hotspot list:
+```bash
+"$AXBUILD" xcodebuild -scheme YourScheme -destination "$DESTINATION" build \
+  'OTHER_SWIFT_FLAGS=$(inherited) -Xfrontend -warn-long-function-bodies=100 -Xfrontend -warn-long-expression-type-checking=100'
 ```
 
-Build → Xcode shows warnings:
+To keep them on, add the same two flags to Debug → Other Swift Flags. The bare `-warn-long-function-bodies 100` fails the build with `unexpected input file: 100`, and `-Xfrontend -debug-time-compilation` no longer exists (`unknown argument`, build fails).
+
+Xcode shows warnings:
 ```
-MyView.swift:42:6: warning: instance method 'calculateTotal(items:)' took 247ms to type-check (limit: 100ms)
-LoginViewModel.swift:18:13: warning: expression took 156ms to type-check (limit: 100ms)
+Sum.swift:2:11: warning: expression took 3305ms to type-check (limit: 100ms)
+<file>:<line>:<col>: warning: global function 'total' took <N>ms to type-check (limit: 100ms)
 ```
 
 **Fix slow type checking**:
 
 ```swift
-// ❌ SLOW - Complex type inference (247ms)
-func calculateTotal(items: [Item]) -> Double {
-    return items
-        .filter { $0.isActive }
-        .map { $0.price * $0.quantity }
-        .reduce(0, +)
+// ❌ SLOW - Apple's example. Swift 6.4.4 gives up: "the compiler is unable to type-check this expression in reasonable time"
+func sumNonOptional(i: Int?, j: Int?, k: Int?) -> Int? {
+   return [i, j, k].reduce(0) {
+      soFar, next in
+      soFar != nil && next != nil ? soFar! + next! : (soFar != nil ? soFar! : (next != nil ? next! : nil))
+   }
 }
 
-// ✅ FAST - Explicit types (12ms)
-func calculateTotal(items: [Item]) -> Double {
-    let activeItems: [Item] = items.filter { $0.isActive }
-    let prices: [Double] = activeItems.map { $0.price * $0.quantity }
-    let total: Double = prices.reduce(0, +)
-    return total
+// ✅ FAST - Same behavior in simple statements; type-checks in well under a second
+func sumNonOptional(i: Int?, j: Int?, k: Int?) -> Int? {
+   return [i, j, k].reduce(0) {
+      soFar, next in
+      if let soFar = soFar {
+         if let next = next { return soFar + next }
+         return soFar
+      } else {
+         return next
+      }
+   }
 }
 ```
 
+A short `filter`/`map`/`reduce` chain on concrete types is not slow on its own; let the warnings, not the code's shape, pick what to rewrite.
+
 **Common slow patterns**:
+- Nested ternaries mixing optionals, force-unwraps and overloaded operators in one expression (above)
 - Complex chained operations without intermediate types
 - Deeply nested closures
 - Large literals (dictionaries, arrays)
 - Operator overloading in complex expressions
 
-**Expected impact**: 10-30% faster compilation for affected files.
+**Apple's other compile-time practices** (/xcode/improving-build-efficiency-with-good-coding-practices):
+- Type delegates with a protocol, not `AnyObject?`: calling a method on `AnyObject` makes the compiler search every known type for it.
+- Mixed Swift/Objective-C: keep the bridging header to what Swift uses (move the rest to an internal header or category), and mark Swift members `private` when Objective-C doesn't need them, which keeps them out of the generated `-Swift.h`.
+- C-family imports: include the framework name (`#import <MyKit/MyKit.h>`) so the compiler can use the module map; custom frameworks need `DEFINES_MODULE = YES`.
+
+**Expected impact**: confined to the files the warnings name; re-measure (Step 1) to see whether it moved wall-clock time.
 
 #### SwiftUI nested containers `OS27`
 
@@ -229,17 +244,19 @@ Consequences:
 
 ### Pattern 2: Build Phase Script Optimization (HIGH IMPACT)
 
-**Symptom**: Build Timeline shows long script phases in Debug builds.
+**Symptom**: Long `PhaseScriptExecution` in Debug or zero-change builds, or the build log warns `Run script build phase '…' will be run during every build because it does not specify any outputs`.
+
+By default Xcode runs a script phase on every build, serially with other tasks. Once it declares at least one input and one output file (with "Based on dependency analysis" on), it runs only when an input changed or an output is missing. Declare every file the script reads and writes; an undeclared read won't retrigger it. Apple's workaround for a script with no real inputs or outputs is a never-changing input file and a static output file it writes; use it only when the script truly reads nothing that changes, and otherwise guard by configuration. Long lists go in `.xcfilelist` files.
 
 **Common culprits**:
 - dSYM/Crashlytics uploads running in Debug
-- Asset processing on every build
-- Code generation scripts without caching
+- Asset processing or code generation with no declared inputs/outputs
+- Formatters or linters that rewrite sources during the build: a file rewritten with identical content still gets a new timestamp, and Xcode reruns its compile and module-emit tasks (replayed from the cache when compilation caching is on). Lint without writing in the build; format in a pre-commit hook
 
-**Fix**: Make scripts conditional
+**Fix**: Make release-only scripts conditional
 
 ```bash
-# ❌ BAD - Runs in ALL configurations (adds 6+ seconds to debug builds; Crashlytics via SPM)
+# ❌ BAD - Runs in ALL configurations, including every Debug build (Crashlytics via SPM)
 #!/bin/bash
 "${BUILD_DIR%/Build/*}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/run"
 
@@ -249,19 +266,13 @@ case "${CONFIGURATION}" in
     Debug*) ;;
     *) "${BUILD_DIR%/Build/*}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/run" ;;
 esac
-
-# Example savings: 6.3 seconds per incremental debug build
 ```
 
-**Script Phase Sandboxing** (Xcode 14+)
+#### Script Phase Sandboxing
 
-Enable to prevent data races and improve parallelization:
+`ENABLE_USER_SCRIPT_SANDBOXING = YES` (the new-project template default; the setting itself defaults to NO, so older projects lack it):
 
-```
-Build Settings → User Script Sandboxing → YES
-```
-
-**Why**: Forces you to declare inputs/outputs explicitly, enabling parallel execution.
+**Why**: The sandbox blocks undeclared file access by scripts, so the declared inputs/outputs that dependency analysis and parallel scripts rely on are complete.
 
 ```bash
 # Script phase with proper inputs/outputs
@@ -272,18 +283,18 @@ Input Files:
 Output Files:
   $(DERIVED_FILE_DIR)/output.html
 
-# Now Xcode knows dependencies and can parallelize safely
+# Now Xcode skips the script while inputs are unchanged and outputs exist
 ```
 
-**Parallel Script Execution**:
+#### Parallel Script Execution
 
 ```
 Build Settings → FUSE_BUILD_SCRIPT_PHASES → YES
 ```
 
-**⚠️ WARNING**: Only enable if ALL scripts have correct inputs/outputs declared. Otherwise you'll get data races.
+It lets *consecutive* script phases run in parallel when each fully specifies its inputs and outputs. **⚠️ WARNING**: Only enable if ALL scripts have correct inputs/outputs declared. Otherwise scripts can race.
 
-**Expected impact**: 5-10 seconds saved per incremental debug build.
+**Expected impact**: whatever the skipped scripts cost. A guarded or dependency-analyzed script drops out of every zero-change and incremental build, so read its `PhaseScriptExecution` time from the baseline.
 
 ---
 
@@ -323,7 +334,7 @@ Release: SWIFT_COMPILATION_MODE = wholemodule;
 3. Set Debug to "Incremental"
 4. Set Release to "Whole Module"
 
-**Expected impact**: 40-60% faster incremental debug builds.
+**Expected impact**: in `wholemodule`, any edit recompiles the whole module, so the incremental-build gain grows with module size.
 
 ---
 
@@ -348,7 +359,7 @@ xcproject settings --project "$PROJECT" --input "$SETTINGS_JSON" --target "$TARG
 2. Set Debug to YES
 3. Keep Release as NO
 
-**Expected impact**: 40-50% faster debug builds (half the architectures).
+**Expected impact**: compile and link work scales with the number of architectures built, so dropping to one removes the rest.
 
 ---
 
@@ -373,7 +384,7 @@ xcproject settings --project "$PROJECT" --input "$SETTINGS_JSON" --target "$TARG
 2. Set Debug to "DWARF"
 3. Set Release to "DWARF with dSYM File"
 
-**Expected impact**: 3-5 seconds saved per debug build.
+**Expected impact**: removes dSYM generation from every Debug build that relinks; largest for big binaries and many embedded frameworks.
 
 ---
 
@@ -384,8 +395,8 @@ xcproject settings --project "$PROJECT" --input "$SETTINGS_JSON" --target "$TARG
 **Check scheme configuration**:
 1. Product → Scheme → Edit Scheme
 2. Build tab
-3. Check "Parallelize Build" checkbox
-4. Verify target order allows parallelization
+3. Set Build Order to **Dependency Order** (Manual Order builds targets in list order)
+4. Make target dependencies accurate: a stale dependency serializes targets that could build in parallel; a missing one builds against an old product
 
 **Dependency graph example**:
 
@@ -413,7 +424,7 @@ Framework B: ░░░░░░░░████████
 App:         ░░░░░░░░░░░░░░░░████
 ```
 
-**Expected impact**: Proportional to number of independent targets (e.g., 2 parallel targets = ~2x faster).
+**Expected impact**: bounded by the critical path; splitting a monolithic target can help when its dependents need just part of it (Apple: refactor targets to improve parallelism, then measure).
 
 ---
 
@@ -438,57 +449,42 @@ App:       ░░░░░░███████████
            Starts as soon as module emitted
 ```
 
-**Automatic**: No configuration needed, works in Xcode 14+ with Swift 5.7+.
+**Automatic**: No configuration needed.
 
-**Expected impact**: Reduces idle time in multi-target builds by 20-40%.
-
----
-
-### Pattern 8: Eager Linking (Xcode 14+)
-
-**What it is**: Linking can start before all compilation finishes if the module is ready.
-
-**Impact**: Further reduces critical path in dependency chains.
-
-**Automatic**: Works in Xcode 14+ automatically.
+**Expected impact**: less idle time in multi-target builds; visible in the Build Timeline as dependents starting before their dependency finishes compiling.
 
 ---
 
-### Pattern 9: Compilation Caching (Xcode 26+, CRITICAL)
+### Pattern 8: Eager Linking
 
-**What it is**: Xcode 26 introduces compilation caching that reuses previously compiled artifacts across clean builds.
+**What it is**: `EAGER_LINKING = YES` makes Xcode emit a TBD for **Swift-only framework and dynamic library targets**, so targets that link against them can link before the dependency itself finishes linking.
 
-**Build Settings**:
+**Not automatic**: the setting defaults to `NO`, and new-project templates don't set it.
 
-```
-Build Settings → COMPILATION_CACHE_ENABLE_CACHING → YES
-```
+**When it helps**: dependency chains of Swift-only frameworks or dylibs where the Build Timeline shows dependents waiting on `Ld`. A single-target app, static libraries and mixed-language frameworks gain nothing.
 
-**How it works**:
-- Caches compilation results based on input file content and compiler flags
-- Works across clean builds — even after `xcodebuild clean`, cached artifacts can be reused
-- Significantly reduces CI/CD build times where clean builds are common
+---
 
-**When to enable**:
-- CI/CD pipelines with frequent clean builds
-- Teams sharing build artifacts
-- Projects with stable dependencies
+### Pattern 9: Compilation Caching (Xcode 26+)
 
-**Verification**:
+**What it is**: Opt-in caching of Swift and C-family compilation results, keyed on inputs and compiler options. When the same sources are compiled again it replays the cached outputs. Branch switches and clean builds benefit most.
+
+**Enable**: `COMPILATION_CACHE_ENABLE_CACHING = YES` ("Enable Compilation Caching"). It is off unless set; new-project templates don't set it. Set it in the project, in an xcconfig, or in per-user project settings to try it without committing anything. Local Swift package targets are cached when the setting is only at project level; remote packages are unverified.
+
+**Where the cache lives**: `$DD/CompilationCache.noindex` when `-derivedDataPath $DD` is passed, otherwise in the per-user Developer Tools cache. `xcodebuild clean` keeps it, so after the first build "clean" builds are warm-cache builds. Delete it to measure a cold build (Step 1).
+
+**Verify it is working**:
 ```bash
-# Build with caching enabled
-xcodebuild build -scheme YourScheme \
-  COMPILATION_CACHE_ENABLE_CACHING=YES
-
-# Check build log for cache information
+# Step 1's ARGS. Build 1 fills the cache; the build after clean shows the hit rate.
+# Add COMPILATION_CACHE_ENABLE_CACHING=YES to both builds only to try caching before setting it.
+xcodebuild "${ARGS[@]}" build COMPILATION_CACHE_ENABLE_DIAGNOSTIC_REMARKS=YES > "$LOGS/cache-1.log" 2>&1
+xcodebuild "${ARGS[@]}" clean > "$LOGS/cache-clean.log" 2>&1
+xcodebuild "${ARGS[@]}" build COMPILATION_CACHE_ENABLE_DIAGNOSTIC_REMARKS=YES > "$LOGS/cache-2.log" 2>&1
+grep 'hits /' "$LOGS/cache-2.log"    # note: 4 hits / 4 cacheable tasks (100%)
 ```
+After a clean, compile tasks always run, so no `hits /` line in `cache-2.log` means caching is off for that build. Per-task `Cache hit` / `Cache miss` lines name the targets. A first build is all misses. If a rebuild after `clean` gets few hits, first check that inputs, build options, DerivedData and package paths match the earlier build. Linking is not a cached task.
 
-**Current limitations** (Xcode 26):
-- Swift Package Manager dependencies not yet cacheable
-- CompileStoryboard, CompileXIB, DataModelCompile, Ld tasks not cacheable
-- Cache requires time to populate on first run
-
-**Expected impact**: 20-40% faster clean builds after initial cache population (up to 70%+ for favorable projects).
+**Expected impact**: depends on how much is recompiled unchanged. Compare the clean-build median with caching off and on, the "on" runs after one build that fills the cache (Step 1); report that first build's cost separately.
 
 ---
 
@@ -573,7 +569,7 @@ After:  2 UIKit variants (unified settings)
 Impact: Fewer module builds = faster incremental builds
 ```
 
-**Expected impact**: 10-30% faster builds by reducing duplicate module compilation.
+**Expected impact**: each variant removed is one fewer build of that module; the modules report gives the count before and after.
 
 **Note: Swift Build** (Xcode 26+): Xcode now uses Swift Build, Apple's open-source build engine. This provides more predictable builds, better SPM integration, and cross-platform support (Linux, Windows, Android). No configuration needed.
 
@@ -585,31 +581,20 @@ Impact: Fewer module builds = faster incremental builds
 
 **Required steps**:
 
-1. **Baseline** (before changes):
-   ```bash
-   time xcodebuild clean build -scheme YourScheme > baseline.log 2>&1
-   ```
+1. **Baseline**: the Step 1 runs for the build types the user cares about.
 
 2. **Apply ONE optimization at a time**
 
-3. **Measure improvement**:
-   ```bash
-   time xcodebuild clean build -scheme YourScheme > optimized.log 2>&1
-   ```
+3. **Re-measure** with the identical command, DerivedData path, destination and run count.
 
-4. **Compare** the wall-clock times `time` printed (`real` in bash, `total` in zsh, not zsh's leading `user` CPU time). xcodebuild's own log ends with `** BUILD SUCCEEDED **` and no duration, so grep it only to confirm both builds succeeded:
+4. **Compare** medians and ranges per build type. With `time`, read wall-clock (`real` in bash, `total` in zsh, not zsh's leading `user` CPU time). xcodebuild's log ends with `** BUILD SUCCEEDED **` and no duration, so grep it only to confirm every run succeeded:
    ```bash
-   grep -c '\*\* BUILD SUCCEEDED \*\*' baseline.log optimized.log
+   grep -c '\*\* BUILD SUCCEEDED \*\*' "$LOGS"/bench-*.log
    ```
 
 Redirect to a file rather than piping xcodebuild into `tee` or `grep`: interrupting a pipeline orphans the build.
 
-**Example**:
-```
-Baseline:   247.3 s
-Optimized:  156.8 s
-Improvement: 90.5 seconds (36.6% faster)
-```
+Report wall-clock change per build type, plus its range. If timing-summary totals fell but wall clock didn't, say so: the removed work ran in parallel with equally long work. A change can trade one build type for another (caching costs the first build, speeds the rest); present both numbers rather than calling it a regression.
 
 ### Build Timeline Visual Verification
 
@@ -624,42 +609,6 @@ Improvement: 90.5 seconds (36.6% faster)
 - Parallel target builds
 
 **Critical path**: Should be visibly shorter.
-
----
-
-## Real-World Optimization Examples
-
-### Example 1: Large iOS App (50+ source files)
-
-**Baseline**:
-- Clean build: 247 seconds
-- Incremental (1 file): 12 seconds
-
-**Optimizations applied**:
-1. Debug compilation mode: singlefile (saved 89s)
-2. Build Active Architecture: YES (saved 45s)
-3. Conditional dSYM upload script (saved 6.3s per incremental)
-
-**Result**:
-- Clean build: 156 seconds (36% faster)
-- Incremental: 5.7 seconds (52% faster)
-
----
-
-### Example 2: Multi-Framework Project
-
-**Baseline**:
-- 5 frameworks built serially
-- Total: 189 seconds
-
-**Optimizations applied**:
-1. Enabled parallel builds in scheme
-2. Fixed unnecessary dependencies
-3. Emit module optimization (automatic in Xcode 14)
-
-**Result**:
-- Total: 94 seconds (50% faster)
-- Critical path reduced from 189s to 94s
 
 ---
 
@@ -710,7 +659,7 @@ Improvement: 90.5 seconds (36.6% faster)
 ### Problem: Builds Still Slow After Optimizations
 
 **Check**:
-1. Did you clean before measuring? (`xcodebuild clean`)
+1. Same build type, DerivedData path and run count as the baseline? (With caching on, `xcodebuild clean` keeps the cache; see Step 1)
 2. Are you measuring the right build? (Debug vs Release)
 3. Is your machine thermal throttling? (Activity Monitor → CPU tab)
 4. Are other apps using CPU? (Quit Xcode, Docker, VMs during measurement)
@@ -720,7 +669,7 @@ Improvement: 90.5 seconds (36.6% faster)
 ### Problem: Build Timeline Shows No Parallelization
 
 **Check**:
-1. Scheme → Parallelize Build checked?
+1. Scheme → Build → Build Order set to Dependency Order?
 2. Are targets actually independent? (Check dependency graph)
 3. Do targets have unnecessary explicit dependencies?
 
@@ -732,7 +681,7 @@ Improvement: 90.5 seconds (36.6% faster)
 1. Added flags to correct configuration? (Debug, not Release)
 2. Syntax correct? `-Xfrontend -warn-long-function-bodies=100` (the bare `-warn-long-function-bodies 100` fails the build)
 3. Building the right scheme?
-4. Clean build to force recompilation
+4. Force recompilation: a no-change build compiles nothing, so build after `clean` (with caching on, cache hits replay the warnings recorded at first compile)
 
 ---
 
@@ -742,20 +691,18 @@ Improvement: 90.5 seconds (36.6% faster)
 
 ```bash
 # Find slowest files to compile
-xcodebuild -workspace YourApp.xcworkspace \
-  -scheme YourScheme \
-  clean build \
-  OTHER_SWIFT_FLAGS='$(inherited) -Xfrontend -debug-time-function-bodies' > timing.log 2>&1
-grep ".[0-9]ms" timing.log | sort -nr | head -20
+# Step 1's ARGS, so the clean doesn't wipe the normal DerivedData
+xcodebuild "${ARGS[@]}" clean build COMPILATION_CACHE_ENABLE_CACHING=NO \
+  OTHER_SWIFT_FLAGS='$(inherited) -Xfrontend -debug-time-function-bodies' > "$LOGS/timing.log" 2>&1
+grep ".[0-9]ms" "$LOGS/timing.log" | sort -nr | head -20
 ```
 
 **Output** (tab-separated: time, location, declaration):
 ```
-247.30ms	/path/MyViewModel.swift:42:6	instance method MyApp.(file).MyViewModel.calculateTotal(items:)@/path/MyViewModel.swift:42:6
-156.80ms	/path/LoginView.swift:18:9	getter MyApp.(file).LoginView.body.getter@/path/LoginView.swift:18:9
+15.46ms	/path/App/Totals.swift:1:6	global function App.(file).total@/path/App/Totals.swift:1:6
 ```
 
-**Action**: Add explicit types to slowest functions.
+**Action**: Simplify or annotate the slowest functions (Pattern 1).
 
 ---
 
@@ -769,7 +716,7 @@ Ld (7 tasks) | 12.3 seconds
 PhaseScriptExecution (3 tasks) | 6.7 seconds
 ```
 
-**Action**: Optimize the longest phase first.
+**Action**: Start from the longest category, but the totals are cumulative across parallel tasks; confirm in the Build Timeline that it is on the critical path before optimizing it.
 
 ---
 
@@ -778,9 +725,9 @@ PhaseScriptExecution (3 tasks) | 6.7 seconds
 Before considering your build optimized:
 
 **Measurement**
-- [ ] Measured baseline (clean + incremental)
-- [ ] Verified improvement in Build Timeline
-- [ ] Documented baseline → optimized comparison
+- [ ] Baseline of ≥3 runs per build type (cold clean, clean, zero-change, incremental), median and range
+- [ ] Improvement is outside the baseline range, in wall-clock time
+- [ ] Verified in the Build Timeline
 
 **Compilation Settings**
 - [ ] Debug uses incremental compilation
@@ -790,13 +737,14 @@ Before considering your build optimized:
 - [ ] Fixed slow type-checking functions (>100ms)
 
 **Parallelization**
-- [ ] Parallelize Build enabled in scheme
-- [ ] No unnecessary target dependencies
-- [ ] Build phase scripts are conditional (skip in Debug when possible)
-- [ ] Enabled script sandboxing if using parallel scripts
+- [ ] Scheme Build Order is Dependency Order
+- [ ] Target dependencies accurate (none stale, none missing)
+- [ ] Every script phase declares inputs and outputs; release-only scripts skip Debug
+- [ ] Script sandboxing on before parallel scripts
+- [ ] Eager linking evaluated for Swift-only framework chains
 
 **Xcode 26+ (if applicable)**
-- [ ] Compilation caching enabled for CI/CD (`COMPILATION_CACHE_ENABLE_CACHING`)
+- [ ] Compilation caching enabled and its hit rate checked (`COMPILATION_CACHE_ENABLE_DIAGNOSTIC_REMARKS`)
 - [ ] Checked module variants (Modules Report in build log, see Pattern 10)
 - [ ] Unified build settings at project level to reduce module variants
 - [ ] Explicitly Built Modules enabled (default for Swift in Xcode 26)
@@ -807,10 +755,7 @@ Before considering your build optimized:
 
 **WWDC**: 2018-408, 2022-110364, 2024-10171, 2025-247, 2026-269
 
-**Docs**: /xcode/improving-the-speed-of-incremental-builds, /xcode/building-your-project-with-explicit-module-dependencies, /swiftui/contentbuilder, /technotes/tn3211
+**Docs**: /xcode/improving-the-speed-of-incremental-builds, /xcode/improving-build-efficiency-with-good-coding-practices, /xcode/building-your-project-with-explicit-module-dependencies, /swiftui/contentbuilder, /technotes/tn3211
 
 **Tools**: Xcode Build Timeline (Xcode 14+), Build with Timing Summary (Product → Perform Action), Modules Report (Xcode 16+), Instruments Time Profiler
 
----
-
-**Remember**: Build performance optimization is about systematic measurement and targeted improvements. Optimize the critical path first, measure everything, and verify improvements in the Build Timeline.

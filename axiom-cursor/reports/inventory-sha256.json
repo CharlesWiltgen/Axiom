@@ -23,8 +23,8 @@
     },
     {
       "path": "agents/build-optimizer.md",
-      "sha256": "8a1b9b1fd55db6812df59a47b79a257559cca22e49944102284c3fd06fa30f0e",
-      "bytes": 10180
+      "sha256": "35cd861d1f8fabe5ae9074dfc39e38472e4472ce5d390f48006d1f8ded0e6865",
+      "bytes": 13605
     },
     {
       "path": "agents/camera-auditor.md",
@@ -278,8 +278,8 @@
     },
     {
       "path": "commands/axiom-optimize-build.md",
-      "sha256": "351d8506e5b5a501e362560a7f4607c91ad58bb6ac25ac712d4de7322f4f3c86",
-      "bytes": 1311
+      "sha256": "230fca01b01271e9d795f41f3fe981039690d6568b6ee2e04fac66085158833d",
+      "bytes": 1420
     },
     {
       "path": "commands/axiom-profile.md",
@@ -533,8 +533,8 @@
     },
     {
       "path": "skills/axiom-build/SKILL.md",
-      "sha256": "8b8101ad345ae4ecefcc00abc843517b69b6c31c51fcb2d1685766994709eecd",
-      "bytes": 20086
+      "sha256": "feca2c1b246d5ec300c80cfd0f9114a478edc9178b50308dd4ada64eff1a5954",
+      "bytes": 20095
     },
     {
       "path": "skills/axiom-build/skills/build-debugging.md",
@@ -543,8 +543,8 @@
     },
     {
       "path": "skills/axiom-build/skills/build-performance.md",
-      "sha256": "2d609b858c1335d4e489b4569b9f84b194a8dd6616bfea70934b83a84972ac9f",
-      "bytes": 30951
+      "sha256": "c6e72b776241d59aedc888163aa4ef1c16baf8096b935731c81058a9678a813d",
+      "bytes": 37548
     },
     {
       "path": "skills/axiom-build/skills/lldb-ref.md",
@@ -1974,7 +1974,7 @@
   ],
   "totals": {
     "files": 394,
-    "bytes": 8234483
+    "bytes": 8244623
   },
   "excludedMirrors": 32,
   "classes": {

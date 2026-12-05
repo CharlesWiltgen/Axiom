@@ -149,7 +149,7 @@ This router invokes specialized skills based on the specific issue:
 - Suboptimal build settings
 - Want parallelization opportunities
 
-**Why build-optimizer**: Scans Xcode projects for build performance optimizations — slow type checking, expensive scripts, suboptimal settings — to reduce build times by 30-50%.
+**Why build-optimizer**: Scans Xcode projects for build performance optimizations — slow type checking, expensive scripts, suboptimal settings — with a measurement plan for each finding.
 
 **Invoke**: Delegate to the `build-optimizer` subagent or `/axiom-optimize-build`
 
