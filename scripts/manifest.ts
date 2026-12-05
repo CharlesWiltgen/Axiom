@@ -175,51 +175,6 @@ function generateSkillsSection(categories: Record<string, ListingSkill[]>): stri
 }
 
 /**
- * A short label for an agent: its first trigger, or the phrase before the first clause
- * marker. Used only for Codex's `short_description` display label; /axiom:ask shows the
- * whole first sentence (agentFirstSentence), because the model routes on every trigger.
- * Separators inside parentheses, quotes or code spans never cut.
- */
-export function agentSummary(description: string): string {
-  const prefix = description.match(/^Use (?:this agent )?(when|to|for) (?:the user (?:mentions|wants(?: to)?|has) )?/i);
-  const isTriggerList = prefix?.[1].toLowerCase() === "when";
-  const text = prefix ? description.slice(prefix[0].length) : description;
-
-  const markers = String.raw` ?—| – | - | including | such as |${SENTENCE_PERIOD}(?=\s)`;
-  const clauseMarker = new RegExp(isTriggerList ? `,|${markers}` : markers, "yu");
-  // An unpaired backtick is a stray character, not the start of a code span.
-  const backticksPair = (text.match(/`/g)?.length ?? 0) % 2 === 0;
-  let depth = 0;
-  let quoted = false;
-  let singleQuoted = false;
-  let code = false;
-  let end = text.length;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (ch === "`" && backticksPair) code = !code;
-    else if (code) continue;
-    else if (ch === '"') {
-      // After a digit a straight quote is an inch mark (13").
-      if (quoted) quoted = false;
-      else if (!/\d/.test(text[i - 1] ?? "")) quoted = true;
-    } else if (ch === "‘") singleQuoted = true;
-    else if (ch === "’") {
-      // Followed by a letter it is an apostrophe ("don’t", "app’s"), not a closing quote.
-      if (!/\p{L}/u.test(text[i + 1] ?? "")) singleQuoted = false;
-    } else if (ch === "(" || ch === "“") depth++;
-    else if (ch === ")" || ch === "”") depth = Math.max(0, depth - 1);
-    else if (depth === 0 && !quoted && !singleQuoted) {
-      clauseMarker.lastIndex = i;
-      if (clauseMarker.test(text)) {
-        end = i;
-        break;
-      }
-    }
-  }
-  return text.slice(0, end).trim().replace(/\.$/, "");
-}
-
-/**
  * The agent's first sentence, with "Use this agent when/to/for" shortened to "Use when/to/for".
  * /axiom:ask routes agents from this text, so it keeps every trigger term (Axiom-ir1f).
  */

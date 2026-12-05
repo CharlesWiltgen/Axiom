@@ -5,7 +5,7 @@ import { readPluginTreeSync, scanPluginTreeSync } from "../axiom-mcp/src/loader/
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { agentFirstSentence, agentSummary, generateAskMd, manifestCommandsFromDisk, manifestUpdates, readAgentsFromDisk, renderPluginReadmeTables, validateSkillCategories } from "./manifest.ts";
+import { agentFirstSentence, generateAskMd, manifestCommandsFromDisk, manifestUpdates, readAgentsFromDisk, renderPluginReadmeTables, validateSkillCategories } from "./manifest.ts";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const pluginDir = path.join(root, ".claude-plugin/plugins/axiom");
@@ -146,84 +146,6 @@ test("manifestCommandsFromDisk keeps the committed order, appends new commands, 
 test("the committed commands[] matches the command files on disk", () => {
   const manifest = committedManifest();
   assert.deepEqual(manifest.commands, manifestCommandsFromDisk(tree, manifest.commands));
-});
-
-// Axiom-9uyr: the summary was cut at the first comma or em dash, which split
-// parentheses ("a crash log (.ips"), noun lists ("scan Swift code for camera")
-// and kept prefixes the generator meant to strip ("Use when …").
-test("agentSummary keeps each agent's key phrase whole", () => {
-  const cases: [description: string, expected: string][] = [
-    [
-      "Use this agent to scan Swift code for camera, video, and audio capture issues including deprecated APIs, missing interruption handlers, and permission anti-patterns.",
-      "scan Swift code for camera, video, and audio capture issues",
-    ],
-    [
-      "Use this agent when the user has a crash log (.ips, MetricKit JSON, or pasted text) that needs analysis.",
-      "a crash log (.ips, MetricKit JSON, or pasted text) that needs analysis",
-    ],
-    [
-      "Use when the user wants to triage a CORPUS of production crashes from an aggregator (Sentry, App Store Connect) — grouped, counted issues — rather than a single crash file.",
-      "triage a CORPUS of production crashes from an aggregator (Sentry, App Store Connect)",
-    ],
-    [
-      "Use this agent for closed-loop test debugging - automatically analyzes test failures, suggests fixes.",
-      "closed-loop test debugging",
-    ],
-    [
-      "Use this agent for iOS Simulator testing — driving the UI (tap, type, scroll), screenshots.",
-      "iOS Simulator testing",
-    ],
-    [
-      "Use this agent when the user mentions accessibility checking, App Store submission, code review, or WCAG compliance.",
-      "accessibility checking",
-    ],
-    [
-      "Use this agent when the user wants to add in-app purchases, implement StoreKit 2, or set up subscriptions.",
-      "add in-app purchases",
-    ],
-    [
-      'Use this agent when the user mentions "logic in view, not model" problems, or testability issues.',
-      '"logic in view, not model" problems',
-    ],
-    ["Scans Swift code for camera, video, and audio issues.", "Scans Swift code for camera, video, and audio issues"],
-    ["Use this agent to audit code such as views, models.", "audit code"],
-    [
-      "Use this agent when the user mentions a log (.ips, or (nested, parens)) issue, or more.",
-      "a log (.ips, or (nested, parens)) issue",
-    ],
-    ["Use this agent when the user mentions “curly, quoted” problems, or more.", "“curly, quoted” problems"],
-    ["Use this agent for iOS testing – driving the UI, screenshots.", "iOS testing"],
-    // Axiom-kb0u: the rule above missed each of these shapes.
-    ["Use this agent when the user mentions memory audits—retain cycles, timers.", "memory audits"],
-    ["Use this agent for memory audits—retain cycles, timers.", "memory audits"],
-    ["Use this agent to scan Swift code for leaks. It reports retain cycles, timers.", "scan Swift code for leaks"],
-    ["Use this agent when the user mentions leaks. Also covers retain cycles, timers.", "leaks"],
-    ["Use this agent to scan views, e.g. lists and grids. It reports issues.", "scan views, e.g. lists and grids"],
-    ["Use this agent when the user mentions `foo, bar` errors, or more.", "`foo, bar` errors"],
-    ["Use this agent when the user mentions ‘logic in view, not model’ problems, or more.", "‘logic in view, not model’ problems"],
-    ['Use this agent when the user mentions iPad (13") layout, Stage Manager, or multitasking.', 'iPad (13") layout'],
-    ['Use this agent when the user mentions a 13" iPad layout, Stage Manager, or multitasking.', 'a 13" iPad layout'],
-    ["use this agent when the user mentions leaks, retain cycles.", "leaks"],
-    ["Use this agent when the user mentions a) setup, b) teardown, or c) both.", "a) setup"],
-    // Second review round: apostrophes, abbreviations, punctuation before a quote, an open backtick.
-    ["Use this agent when the user mentions leaks (the app’s cycles, timers), or more.", "leaks (the app’s cycles, timers)"],
-    ["Use this agent when the user mentions ‘don’t block, ever’ warnings, or more.", "‘don’t block, ever’ warnings"],
-    ["Use this agent to check U.S. tax rules for IAP. It reports issues.", "check U.S. tax rules for IAP"],
-    ["Use this agent when the user mentions U.S. storefronts, pricing.", "U.S. storefronts"],
-    ["Use this agent to scan views. E.g. lists and grids.", "scan views"],
-    ['Use this agent when the user mentions errors like:"a, b" or more, or others.', 'errors like:"a, b" or more'],
-    ["Use this agent when the user mentions `foo errors, or more. It reports things.", "`foo errors"],
-    // Third round: a contraction, a possessive or a non-ASCII letter before the period is not an abbreviation.
-    ["Use this agent to check what the user's. It reports issues.", "check what the user's"],
-    ["Use this agent to find code that isn't. It reports issues.", "find code that isn't"],
-    ["Use this agent to audit the café. It reports issues.", "audit the café"],
-    ["Use this agent to compare SwiftUI VS. UIKit layouts, or more.", "compare SwiftUI VS. UIKit layouts, or more"],
-    ["Use this agent when the user wants a comprehensive project-wide audit, or a scan.", "a comprehensive project-wide audit"],
-  ];
-  assert.deepEqual(
-    cases.map(([description]) => agentSummary(description)),
-    cases.map(([, expected]) => expected),
-  );
 });
 
 // Axiom-ir1f: ask.md is the list the model routes agents from, and cutting each entry to

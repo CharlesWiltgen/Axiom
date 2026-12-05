@@ -18,8 +18,8 @@ import { readPluginTreeSync } from '../axiom-mcp/src/loader/plugin-tree.ts';
 import type { Suite } from '../axiom-mcp/src/loader/plugin-tree.ts';
 import { stripMcpClientNotes } from '../axiom-mcp/src/tools/mcp-notes.ts';
 import { copyCodexTools } from './swift-tool.ts';
-import { agentFirstSentence, agentSummary } from './manifest.ts';
-import { parseAgentDescription } from './audit-parity.ts';
+import { agentFirstSentence } from './manifest.ts';
+import { codexShortDescription, validateCodexLabels, LABEL_GUIDANCE } from './codex-labels.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const root = path.dirname(path.dirname(__filename));
@@ -68,6 +68,27 @@ const ccManifest = JSON.parse(
 );
 const version = ccManifest.version;
 
+// This writes the Codex variant, so a plugin layout the reader cannot represent stops it first.
+const tree = readPluginTreeSync(path.join(root, '.claude-plugin/plugins/axiom'));
+
+// Every emitted skill needs a Codex UI label. Check the whole map now, before the output
+// is deleted, so a missing label fails with every problem listed and nothing half-written.
+const labelProblems = validateCodexLabels([
+  ...tree.suites
+    .filter((suite) => !EXCLUDE_SKILLS.has(suite.name))
+    .filter((suite) => {
+      const fm = parseFrontmatter(fs.readFileSync(suite.skillFile, 'utf8'));
+      return fm.name && fm.description;
+    })
+    .map((suite) => ({ name: suite.name, source: `skills/${suite.name}/SKILL.md` })),
+  ...tree.agents
+    .filter((agent) => isEmittableAgent(matter(fs.readFileSync(agent.path, 'utf8')).data))
+    .map((agent) => ({ name: agentToSkillName(agent.name), source: `agents/${agent.name}.md` })),
+]);
+if (labelProblems.length > 0) {
+  throw new Error(`Codex labels:\n  ${labelProblems.join('\n  ')}\n${LABEL_GUIDANCE}`);
+}
+
 // Clean and recreate output. A custom --output was verified new or empty above, so it
 // is never deleted: removing it here would reopen the gap between check and delete.
 if (OUTPUT_DIR === DEFAULT_OUTPUT && fs.existsSync(OUTPUT_DIR)) {
@@ -104,6 +125,7 @@ const CASE_MAP: Record<string, string> = {
   xclog: 'xclog', sqlitedata: 'SQLiteData', metrickit: 'MetricKit',
   alarmkit: 'AlarmKit', shazamkit: 'ShazamKit', musickit: 'MusicKit',
   carplay: 'CarPlay', haptics: 'Haptics',
+  ai: 'AI', macos: 'macOS', watchos: 'watchOS', spm: 'SPM',
 };
 
 // Derive display name: "axiom-swiftui-performance" → "SwiftUI Performance"
@@ -114,23 +136,6 @@ function toDisplayName(skillName: string): string {
     .map(w => CASE_MAP[w] || w.charAt(0).toUpperCase() + w.slice(1))
     .join(' ');
 }
-
-// Derive short_description from full description
-function toShortDescription(description: string): string {
-  // Strip the "Use when" / "Use to" / "Use for" prefix
-  let short = description.replace(/^Use (?:when|to|for)\b\s*/i, '');
-  // Take up to first period, em dash, or " - " delimiter — but only if we'd keep 20+ chars
-  const end = short.search(/\.\s|—|\s-\s/);
-  if (end >= 20) short = short.slice(0, end);
-  if (short.length > 120) short = short.slice(0, 117) + '...';
-  // Escape for YAML double-quoted string (backslashes first, then quotes) and trim
-  short = short.replace(/\\/g, '\\\\').replace(/"/g, '\\"').trim();
-  // Keep a word that carries its own inner capital as written ("iOS", not "IOS").
-  return /^[a-z]+[A-Z]/.test(short) ? short : short.charAt(0).toUpperCase() + short.slice(1);
-}
-
-// This writes the Codex variant, so a plugin layout the reader cannot represent stops it first.
-const tree = readPluginTreeSync(path.join(root, '.claude-plugin/plugins/axiom'));
 
 interface SkillEntry {
   suite: Suite;
@@ -321,8 +326,8 @@ for (const skill of skillEntries) {
     fs.mkdirSync(agentsDir, { recursive: true });
     const yaml = [
       'interface:',
-      `  display_name: "${toDisplayName(skill.name)}"`,
-      `  short_description: "${toShortDescription(skill.frontmatter.description)}"`,
+      `  display_name: ${JSON.stringify(toDisplayName(skill.name))}`,
+      `  short_description: ${JSON.stringify(codexShortDescription(skill.name))}`,
       '',
     ].join('\n');
     fs.writeFileSync(path.join(agentsDir, 'openai.yaml'), yaml);
@@ -593,13 +598,11 @@ for (const agent of tree.agents) {
   // name the skill as `$skill-name`, which is how a user invokes an explicit-only
   // skill. Codex's own review-agent sample pairs the two for this reason.
   const displayName = toDisplayName(skillName);
-  // A short display label ("Accessibility checking"); /axiom:ask shows the full first sentence.
-  const triggerLine = (parseAgentDescription(content) ?? '').split('\n').find((l) => l.trim()) ?? '';
-  const shortDesc = toShortDescription(agentSummary(triggerLine.trim()) || description);
+  const shortDesc = codexShortDescription(skillName);
   const yaml = [
     'interface:',
-    `  display_name: "${displayName}"`,
-    `  short_description: "${shortDesc}"`,
+    `  display_name: ${JSON.stringify(displayName)}`,
+    `  short_description: ${JSON.stringify(shortDesc)}`,
     `  default_prompt: "Use $${skillName} to ${toDefaultPromptTask(skillName)}"`,
     'policy:',
     '  allow_implicit_invocation: false',

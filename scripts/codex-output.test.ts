@@ -271,26 +271,14 @@ test("no generated Codex skill describes itself as an agent", () => {
   assert.deepEqual(offenders, []);
 });
 
-// Axiom-kb0u: once "Use this agent for/to" became "Use for/to", toShortDescription
-// stripped only "Use when|for" and capitalized the first letter, giving
-// "Use to scan…" and "IOS Simulator testing".
-test("generated Codex short descriptions drop the Use prefix and keep a word's own casing", () => {
+// Codex shows display_name in its skill list; the name is derived from the skill's folder,
+// so a word without a CASE_MAP entry is capitalized naively ("Macos", "Resolve Spm").
+test("generated Codex display names keep Apple and acronym casing", () => {
   const skillsDir = path.join(root, "axiom-codex/skills");
-  const shorts = fs
+  const names = fs
     .readdirSync(skillsDir)
     .map((name) => path.join(skillsDir, name, "agents/openai.yaml"))
     .filter((file) => fs.existsSync(file))
-    .map((file) => /short_description: "(.*)"/.exec(fs.readFileSync(file, "utf8"))?.[1] ?? "");
-  assert.deepEqual(shorts.filter((s) => /^Use (when|to|for)\b|^(IOS|IPadOS|IPad|IPhone|MacOS|WatchOS|TvOS|VisionOS)\b/.test(s)), []);
-});
-
-// Agent-derived Codex skills used the description minus "Use when", so 41 short
-// descriptions began "The user mentions…"; they now carry the /axiom:ask phrase (Axiom-kb0u).
-test("agent-derived Codex short descriptions carry the agent's key phrase, not 'The user …'", () => {
-  const skillsDir = path.join(root, "axiom-codex/skills");
-  const offenders = fs
-    .readdirSync(skillsDir)
-    .map((name) => path.join(skillsDir, name, "agents/openai.yaml"))
-    .filter((file) => fs.existsSync(file) && /short_description: "The user\b/.test(fs.readFileSync(file, "utf8")));
-  assert.deepEqual(offenders, []);
+    .map((file) => /display_name: "(.*)"/.exec(fs.readFileSync(file, "utf8"))?.[1] ?? "");
+  assert.deepEqual(names.filter((s) => /\b(Ai|Ios|Ipados|Macos|Watchos|Tvos|Visionos|Spm|Ui|Ux|Mcp|Iap|Grdb)\b/.test(s)), []);
 });
