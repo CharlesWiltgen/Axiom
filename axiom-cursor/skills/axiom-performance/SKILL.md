@@ -198,7 +198,8 @@ Use this router when:
 10c. Building a crash reporter extension (process crashes at crash time)? → metrickit-ref (Part 10)
 11. Profile with GUI (Instruments)? → performance-profiling
 12. Profile with CLI (xctrace)? → xctrace-ref
-13. Run automated profile now? → performance-profiler agent
+13. Run automated profile now? → performance-profiler agent (SwiftUI views and body updates too: it records the SwiftUI template)
+13a. Slow SwiftUI views, body updates, janky scrolling? → See axiom-swiftui (skills/swiftui-performance.md), which covers reading the SwiftUI template headless with `xcprof`
 14. General slow/lag? → performance-profiling
 14a. Slow GRDB/SQLite queries (EXPLAIN QUERY PLAN, index design, cursors)? → See axiom-data (skills/grdb-performance.md)
 15. Want proactive memory leak scan? → memory-auditor (Agent)

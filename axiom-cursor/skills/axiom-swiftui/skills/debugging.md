@@ -116,7 +116,7 @@ MyView: (no output)
 
 ## View Not Updating Decision Tree
 
-The most common frustration: you changed @State but the view didn't redraw. The root cause is always one of four things.
+The most common frustration: you changed @State but the view didn't redraw. The root cause is usually one of these five.
 
 ### Step 1: Can You Reproduce in a Minimal Preview?
 

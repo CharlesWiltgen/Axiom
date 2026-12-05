@@ -1,7 +1,7 @@
 ---
 name: swiftui-performance-analyzer
 description: |
-  Use this agent when the user mentions SwiftUI performance, janky scrolling, slow animations, or view update issues — expensive bodies, formatters, whole-collection dependencies, and missing lazy containers.
+  Use this agent when the user mentions SwiftUI performance, janky scrolling, slow animations, or view update issues and wants the code scanned — expensive bodies, formatters, whole-collection dependencies, and missing lazy containers.
 model: sonnet
 background: true
 color: purple

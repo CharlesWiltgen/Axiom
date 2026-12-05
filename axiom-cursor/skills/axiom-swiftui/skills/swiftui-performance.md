@@ -1,3 +1,7 @@
+## Cursor MCP Tool Boundary
+
+The `xclog`, `xcsym`, and `xcprof` examples below are reference syntax, not executable commands for Cursor. Map each subcommand to the same-named MCP tool—for example, `xclog launch` to `axiom_xclog_launch`, `xcsym crash` to `axiom_xcsym_crash`, and `xcprof record` to `axiom_xcprof_record`—and preserve its arguments as structured fields. Do not run a bare helper binary. If a required MCP tool is unavailable, stop and report that the Axiom MCP integration is missing; do not fall back to a same-named executable.
+
 
 # SwiftUI Performance Optimization
 
@@ -182,6 +186,36 @@ Full measurements, the eviction boundary, and the one fix that covers both cycle
 3. Choose **SwiftUI template** from template chooser
 4. Click Record button
 
+### Headless: Record and Read It With xcprof
+
+Without the Instruments window, `xcprof` records the SwiftUI template and reads its SwiftUI and Time Profiler tables into JSON (`axiom-tools (skills/xcprof-ref.md)`; MCP clients: `axiom_xcprof_record` with `template: "SwiftUI"`, `attach`, `timeLimit` and, for a device, `device`; then `axiom_xcprof_analyze`). The `performance-profiler` agent (`/axiom-profile`) runs these steps for you. The same limits apply: a Release build on a Mac or a physical device, never the Simulator. `SUPPORTED_PLATFORMS` in `xcodebuild -showBuildSettings -scheme <Scheme> -json` says which.
+
+```bash
+xcprof record --template SwiftUI --attach MyApp --time-limit 10s --no-prompt                       # Mac app
+xcprof record --template SwiftUI --device "<name|udid>" --attach MyApp --time-limit 10s --no-prompt # device
+xcprof analyze "<trace>" --json   # 1–2 min; give the command a timeout of at least 5 min
+```
+
+SwiftUI attributes only views created after the recording starts. Attached to a screen that's already built, every update records as `[unknown view: created before tracing started?]` and `swiftui` reads `partial` (measured on a Mac: 138,218 updates, none attributed). So start the recording, then open the slow screen so it's built fresh (push or present it; a tab or screen the app keeps alive stays unattributed, so launch with the recording instead) and repeat the slow interaction for the 10 s. Launching the app with the recording also works if the app keeps running past the time limit: one that exits first loses the SwiftUI data.
+
+| `swiftui` field | Answers | Instruments equivalent |
+|---|---|---|
+| `views[]` by `total_ms`, with `updates`, `avg_us`, `max_us`, `long` | Which bodies cost the most in total, including cheap views that update thousands of times | View Body Updates summary (Long View Body Updates omits the cheap ones) |
+| `views[].hot`, `framework_pct` | Which app functions each view's updates ran, by share of samples; `framework_pct` is the share with no app frame (SwiftUI, system, and your own frameworks that define no SwiftUI views and weren't passed to `--user-binary`) | Time Profiler over the update (Problem 1) |
+| `views[].no_output` | Updates that changed nothing downstream | — |
+| `views[].causes`, `sources[]` with `changes`, `per_s`, `body_ms`, `fan_out`, `views` | Which state change drove the updates, and how many bodies each change re-ran | Show Causes, Cause & Effect Graph (Problem 2) |
+
+Reading it:
+- `swiftui` `partial` with no `swiftui` section → read its `note`. Empty table: nothing was captured (Simulator, or the launched app exited), so re-record; it never means "SwiftUI did no work". No app view update attributed, with updates from views created before recording: start recording, then open the screen. Export failed or timed out: the data is in the trace, so re-run `analyze` with more time or record less. Rows for another pid: attach to the app's own process.
+- `fan_out` close to the number of rows on screen → one change re-runs every row: a broad dependency (Problem 2). A low `fan_out` doesn't rule this out, since `changes` counts changes that re-ran nothing: check the source's `body_updates` and `views`.
+- `no_output` close to `updates` → the body re-runs although its output never changes. One cause, seen in a probe at 245 of 246 updates: an `ObservableObject` whose `@Published` property changes while the view doesn't read it. Migrate to `@Observable` or narrow the dependency.
+- `hot` names an `@Observable` class's `access(keyPath:)` → the body reads a tracked property many times. In one probe, 75% of an expensive body's time came from reading a property inside a loop. Read it once into a local. An optimized build can inline it into `body.getter`, so its absence rules nothing out.
+- High `framework_pct` and no dominant app function → the time is in code outside your app binary, usually SwiftUI's own work for that view: make it update less often (`sources`) or build less. If the app's non-view code lives in its own dynamic frameworks, re-run `analyze` with `--user-binary` first.
+- `hot` names start with `0x` → an unsymbolicated device build: pass `--dsym`. Few `hot_samples` → a rough split (Time Profiler sampled every 100 µs on the measured Mac and iPad, about 10 samples per millisecond of updates).
+- `app_body_ms` small next to `hangs.total_ms` or the interaction, and no note counts updates from views created before recording → your view bodies aren't the cost. (If a note does, those views' time is missing: re-record with the screen opened after the recording starts.) Check `user_frames` for where the time went. SwiftUI's own layout and rendering aren't in `app_body_ms`, so open the trace and check Update Groups and Hitches before concluding the problem is outside SwiftUI (When SwiftUI Isn't the Problem).
+- Not reported: hitches, and where in your code a state change happened (the graph's node backtraces). Open the trace (`open "<trace>"`) for those.
+- Verify a fix by recording the same interaction again and comparing the view's `updates` and `total_ms` and its source's `fan_out`. `xcprof compare` doesn't diff the SwiftUI section.
+
 ### Template Contents
 
 The SwiftUI template includes three instruments:
@@ -295,6 +329,8 @@ Frame 1:
    - Detail pane → Dropdown → Choose "Long View Body Updates summary"
 
 ### Analyzing with Time Profiler
+
+Headless, the view's `hot` and `framework_pct` already answer this (see Headless: Record and Read It With xcprof).
 
 **Workflow**:
 1. Find long update in Long View Body Updates summary
@@ -507,6 +543,8 @@ After implementing fix:
 2. Check Long View Body Updates summary
 3. **Verify your view is gone from the list** (or significantly reduced)
 
+Headless: record the same interaction with `xcprof` and compare the view's `updates`, `total_ms` and `long`.
+
 **Note**: Updates at app launch may still be long (building initial view hierarchy) — this is normal and won't cause hitches during scrolling.
 
 ---
@@ -535,6 +573,8 @@ Even if individual updates are fast, **too many updates add up**:
 2. Highlight relevant portion of timeline
 3. Expand hierarchy in detail pane
 4. **Count updates** — more than expected?
+
+Headless: each view's `updates`, and in `sources` how many bodies each change re-ran (`fan_out`) and which views they were. Repeat a single tap several times during the recording so it dominates the counts; `--start-ms`/`--end-ms` narrow the window when you know when it happened, such as a hang's `start_ms`.
 
 ### Understanding SwiftUI's Data Model
 
@@ -807,7 +847,7 @@ struct ContentView: View {
 - [ ] Identify specific slow interactions to profile
 
 ### During Profiling
-- [ ] Use SwiftUI template in Instruments 26
+- [ ] Use SwiftUI template in Instruments 26, or record it headless with `xcprof record --template SwiftUI`
 - [ ] Focus on Long View Body Updates lane first
 - [ ] Check Update Groups lane (empty = problem outside SwiftUI)
 - [ ] Record realistic user workflows (not artificial scenarios)
@@ -1105,7 +1145,7 @@ ChildView(scrollPosition: scrollPosition)
 ### Step-by-Step Process
 
 1. **Reproduce issue** — Identify specific slow interaction
-2. **Profile with Instruments** — SwiftUI template
+2. **Profile with Instruments** — SwiftUI template, or headless with `xcprof` (see Headless: Record and Read It With xcprof)
 3. **Check Update Groups lane** — SwiftUI doing work when slow?
 4. **Identify problem type**:
    - Long View Body Updates? → Section on Long Updates
@@ -1156,7 +1196,7 @@ Problem likely elsewhere:
 
 **Docs**: /xcode/understanding-hitches-in-your-app, /xcode/understanding-hangs-in-your-app, /xcode/improving-your-app-s-performance, /xcode/understanding-and-improving-swiftui-performance
 
-**Skills**: skills/debugging-diag.md, skills/debugging.md, axiom-performance (skills/memory-debugging.md), axiom-build (skills/xcode-debugging.md)
+**Skills**: skills/debugging-diag.md, skills/debugging.md, axiom-tools (skills/xcprof-ref.md), axiom-performance (skills/memory-debugging.md), axiom-build (skills/xcode-debugging.md)
 
 ---
 

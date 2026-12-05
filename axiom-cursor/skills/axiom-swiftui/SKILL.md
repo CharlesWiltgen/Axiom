@@ -32,7 +32,8 @@ Delegate to the appropriate Cursor subagent when this router calls for a special
 | Layout breaks on iPad/rotation | See `skills/layout.md` |
 | State lost on resize/rotation (scroll, selection, focus, drafts) | See `skills/layout.md` (State Survives the Transition) |
 | Layout API reference | See `skills/layout-ref.md` |
-| Performance/lag/slow scroll | See `skills/swiftui-performance.md` |
+| Performance/lag/slow scroll, including profiling it headless with `xcprof` | See `skills/swiftui-performance.md` |
+| Views update too often, one change redraws many views, or what drives an update | See `skills/swiftui-performance.md` (Problem 2; measure with `xcprof`), then `skills/debugging-diag.md` Pattern D2 |
 | Architecture/testability | See `skills/architecture.md` |
 | `@State` object rebuilt every view init, or an `init` assignment ignored at runtime | See `skills/architecture.md` (`@State` is a macro now) |
 | Animation issues | See `skills/animation-ref.md` |
@@ -83,6 +84,7 @@ These topics are part of the broader iOS UI domain but live in separate suites:
 **axiom-swiftui vs axiom-performance**: When UI is slow (e.g., "SwiftUI List slow"):
 1. **Try axiom-swiftui FIRST** — Domain-specific fixes (LazyVStack, view identity, @State optimization) often solve UI performance in 5 minutes
 2. **Only use axiom-performance** if domain fixes don't help — Profiling takes longer and may confirm what domain knowledge already knows
+3. **The user asks to profile or measure** → profile now: `skills/swiftui-performance.md` (Headless section) or the `performance-profiler` agent
 
 ## Decision Tree
 
@@ -94,7 +96,7 @@ digraph swiftui {
     start -> what;
     what -> "skills/debugging.md" [label="view not updating"];
     what -> "skills/nav.md" [label="navigation"];
-    what -> "skills/swiftui-performance.md" [label="slow/lag"];
+    what -> "skills/swiftui-performance.md" [label="slow/lag, updates too often"];
     what -> "skills/layout.md" [label="adaptive layout"];
     what -> "skills/containers-ref.md" [label="stacks/grids/outlines"];
     what -> "skills/architecture.md" [label="feature architecture"];
@@ -120,6 +122,7 @@ digraph swiftui {
 
 - Architecture audit → Delegate to the `swiftui-architecture-auditor` subagent
 - Performance scan → Delegate to the `swiftui-performance-analyzer` subagent or `/axiom-audit` swiftui-performance
+- Profile the running app (SwiftUI template on a Mac or device, read with `xcprof`) → Delegate to the `performance-profiler` subagent or `/axiom-profile`
 - Navigation audit → Delegate to the `swiftui-nav-auditor` subagent or `/axiom-audit` swiftui-nav
 - Layout audit → Delegate to the `swiftui-layout-auditor` subagent or `/axiom-audit` swiftui-layout
 - UX flow audit → Delegate to the `ux-flow-auditor` subagent or `/axiom-audit` ux-flow

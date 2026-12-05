@@ -1,3 +1,7 @@
+## Cursor MCP Tool Boundary
+
+The `xclog`, `xcsym`, and `xcprof` examples below are reference syntax, not executable commands for Cursor. Map each subcommand to the same-named MCP tool—for example, `xclog launch` to `axiom_xclog_launch`, `xcsym crash` to `axiom_xcsym_crash`, and `xcprof record` to `axiom_xcprof_record`—and preserve its arguments as structured fields. Do not run a bare helper binary. If a required MCP tool is unavailable, stop and report that the Axiom MCP integration is missing; do not fall back to a same-named executable.
+
 
 # SwiftUI Debugging Diagnostics
 
@@ -199,6 +203,8 @@ MyView: @self, @identity, __count changed.
 - Build in Release mode
 - A Mac or physical device (the iOS Simulator records no SwiftUI data)
 
+**Headless (no Instruments window)**: record and analyze with `xcprof` in place of steps 1–2, starting the recording before the screen appears (commands and fields: `skills/swiftui-performance.md`, Headless: Record and Read It With xcprof). Step 3 → each view's `long`, `max_us` and `hot`. Step 4 → `updates`, `no_output` and `causes`. Step 5 → `sources` with `fan_out` and `views`. Where a value was set (a node's backtrace) still needs the trace opened in Instruments.
+
 **Steps**:
 
 #### 1. Launch Instruments (5 min)
@@ -264,7 +270,7 @@ xcodebuild build -scheme YourScheme -configuration Release
 
 **Verification**:
 - Record new trace after fix
-- Compare before/after update counts
+- Compare before/after update counts (headless: the view's `updates` and `total_ms`, the source's `fan_out`)
 - Verify red/orange bars reduced or eliminated
 
 **Cross-reference**: `skills/swiftui-performance.md` skill for detailed Instruments workflows
@@ -593,6 +599,9 @@ xcodebuild build -scheme YourApp -configuration Release
 ```bash
 # Launch Instruments with SwiftUI template
 # Command-I in Xcode
+# Headless: xcprof record --template SwiftUI --device <device> --attach YourApp --time-limit 10s --no-prompt,
+#   reproducing while it records (open the screen after recording starts), then xcprof analyze "<trace>" --json
+#   (skills/swiftui-performance.md, Headless: Record and Read It With xcprof)
 
 # Record while reproducing freeze
 # Look for:

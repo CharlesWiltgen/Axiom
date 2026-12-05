@@ -12,7 +12,7 @@ MCP-only clients: follow the agent's instructions from `axiom_get_agent` with `a
 ## What It Does
 
 The agent will:
-1. Detect available simulators and running apps
+1. Detect available simulators, devices and running apps (SwiftUI needs a Mac app or a physical device; the Simulator records no SwiftUI data)
 2. Help you select what to profile
 3. Record a trace with `xcprof record` (MCP-only clients: `axiom_xcprof_record`) — preset-based, bounded by `--max-duration`, and gated (launch / system-wide capture require explicit opt-in)
 4. Analyze it with `xcprof analyze --json` (MCP-only clients: `axiom_xcprof_analyze` with `trace`) — back-references resolved, system frames filtered, work attributed to user code
@@ -23,14 +23,16 @@ The agent will:
 `xcprof analyze` produces structured findings for:
 
 - **CPU Profiler** — hot functions and CPU bottlenecks (`cpu` preset)
-- **Hangs** — measured hangs with start and duration (`cpu`, `network`, `full` and `full-ios` presets)
+- **Hangs** — measured hangs with start and duration (`cpu`, `network`, `full` and `full-ios` presets, and the SwiftUI template)
 - **Network Connections** — socket-level connection stats (`network` preset)
+- **SwiftUI** — views ranked by body time, the state changes that caused their updates, and the app functions those updates ran (the SwiftUI template, which adds Time Profiler, Hangs and Hitches)
 
 These are recorded but **not** parsed by `analyze` — open the trace in Instruments (`open <trace>`) for their views:
 
 - **Allocations / Leaks** — memory usage and growth (`analyze` reports them `not_exportable`)
 - **Power Profiler** — energy (on-device iOS; `not_exportable` on macOS)
-- **SwiftUI**, **Swift Tasks/Actors** — recorded alongside CPU Profiler
+- **Swift Tasks/Actors** — recorded alongside CPU Profiler
+- **Hitches** — recorded by the SwiftUI template
 
 ## Prefer Natural Language?
 
@@ -40,3 +42,4 @@ You can also trigger this agent by saying:
 - "Check for memory leaks"
 - "Profile my app's launch time"
 - "Run a headless performance trace"
+- "Profile which SwiftUI views make my list scroll badly"

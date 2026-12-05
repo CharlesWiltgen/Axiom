@@ -1,6 +1,6 @@
 ---
 name: axiom-analyze-swiftui-performance
-description: Use when the user mentions SwiftUI performance, janky scrolling, slow animations, or view update issues — expensive bodies, formatters, whole-collection dependencies, and missing lazy containers.
+description: Use when the user mentions SwiftUI performance, janky scrolling, slow animations, or view update issues and wants the code scanned — expensive bodies, formatters, whole-collection dependencies, and missing lazy containers.
 license: MIT
 ---
 # SwiftUI Performance Analyzer Agent

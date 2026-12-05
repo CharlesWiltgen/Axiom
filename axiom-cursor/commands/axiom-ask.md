@@ -92,7 +92,7 @@ When user asks to "audit", "review", "scan", or "check" code, delegate to the ap
 - **memory-auditor** — Use when the user mentions memory leak prevention, code review for memory issues, or proactive leak checking — retain cycles, leaks, and Timer/observer patterns.
 - **modernization-helper** — Use when the user wants to modernize iOS code, migrate from ObservableObject to @Observable, update @StateObject to @State, or adopt modern SwiftUI APIs.
 - **networking-auditor** — Use when the user mentions networking review, deprecated APIs, connection issues, or App Store submission prep.
-- **performance-profiler** — Use when the user wants automated performance profiling, headless Instruments analysis, or CLI-based trace collection.
+- **performance-profiler** — Use when the user wants automated performance profiling, headless Instruments analysis, or CLI-based trace collection, including measuring slow SwiftUI views.
 - **resize-auditor** — Use when the user mentions window resizing support, resizable-window readiness, iPhone Mirroring compatibility, iPhone Duo readiness, scene-lifecycle migration checking, or preparing an app for the 27-cycle resizing model.
 - **screenshot-validator** — Use when the user mentions App Store screenshot validation, screenshot review, checking screenshots before submission, or verifying screenshot dimensions and content.
 - **security-privacy-scanner** — Use when the user mentions security review, App Store submission prep, Privacy Manifest requirements, hardcoded credentials, or sensitive data storage.
@@ -107,7 +107,7 @@ When user asks to "audit", "review", "scan", or "check" code, delegate to the ap
 - **swiftui-architecture-auditor** — Use when the user mentions SwiftUI architecture review, separation of concerns, testability issues, or "logic in view" problems.
 - **swiftui-layout-auditor** — Use when the user mentions SwiftUI layout review, adaptive layout issues, GeometryReader problems, or multi-device layout checking.
 - **swiftui-nav-auditor** — Use when the user mentions SwiftUI navigation issues, deep linking problems, state restoration bugs, or navigation architecture review.
-- **swiftui-performance-analyzer** — Use when the user mentions SwiftUI performance, janky scrolling, slow animations, or view update issues — expensive bodies, formatters, whole-collection dependencies, and missing lazy containers.
+- **swiftui-performance-analyzer** — Use when the user mentions SwiftUI performance, janky scrolling, slow animations, or view update issues and wants the code scanned — expensive bodies, formatters, whole-collection dependencies, and missing lazy containers.
 - **test-debugger** — Use for closed-loop test debugging - automatically analyzes test failures, suggests fixes, and re-runs tests until passing.
 - **test-failure-analyzer** — Use when the user mentions flaky tests, tests that pass locally but fail in CI, race conditions in tests, or needs to diagnose WHY a specific test fails.
 - **test-runner** — Use when the user wants to run XCUITests, parse test results, view test failures, or export test attachments.

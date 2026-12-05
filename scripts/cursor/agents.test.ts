@@ -169,7 +169,8 @@ test("preserves concrete profiling arguments in emitted MCP guidance", () => {
   const content = transformAgent(profiler, "full").file.content;
 
   assert.match(content, /axiom_xcprof_record[^\n]*preset: "cpu"[^\n]*attach: "<app>"[^\n]*timeLimit: "10s"/);
-  assert.match(content, /axiom_xcprof_record[^\n]*instruments: \["SwiftUI", "CPU Profiler"\][^\n]*attach: "<app>"[^\n]*timeLimit: "10s"/);
+  assert.match(content, /axiom_xcprof_record[^\n]*template: "SwiftUI"[^\n]*attach: "<app>"[^\n]*timeLimit: "10s"[^\n]*device: "<name or UDID>"/);
+  assert.match(content, /axiom_xcprof_record[^\n]*instruments: \["Swift Tasks", "Swift Actors", "CPU Profiler"\][^\n]*attach: "<app>"[^\n]*timeLimit: "10s"/);
   // These two now come from the canonical MCP-only clients notes, which name the params.
   assert.match(content, /`axiom_xcprof_analyze` with `trace`, `startMs`, and `endMs`/);
   assert.match(content, /`axiom_xcprof_compare` with `baseline` and `current`/);
