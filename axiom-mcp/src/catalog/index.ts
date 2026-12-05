@@ -1,4 +1,5 @@
-import { Skill, Agent } from '../loader/parser.js';
+import type { Skill, Agent } from '../loader/parser.js';
+import { SUB_SKILL_SEPARATOR } from '../loader/parser.js';
 
 /**
  * Map annotation category slugs to human-readable catalog labels.
@@ -21,30 +22,57 @@ export const SLUG_TO_LABEL: Record<string, string> = {
   'games': 'Games',
   'testing': 'Testing',
   'shipping': 'Shipping & Distribution',
+  'security': 'Security & Privacy',
+  'payments': 'Payments & Wallet',
+  'health': 'Health & Fitness',
+  'swift': 'Swift Language',
+  'macos': 'macOS',
+  'watchos': 'watchOS',
+  'tools': 'Tools & Docs',
   'general': 'General',
 };
 
 /**
- * Categories derived from the 13 router skills.
- * Each maps a router name to a human-readable category label.
+ * The catalog category of every skill suite, as a SLUG_TO_LABEL slug. The single source
+ * for a sub-skill's category: the annotation generator writes it into each entry, and
+ * catalogCategoryLabel falls back to it for a sub-skill not yet annotated. Guessing from
+ * suite names filed 64 sub-skills under "General" (Axiom-59x1). A new suite fails the
+ * annotation generator until it is added here.
  */
-const ROUTER_CATEGORIES: Record<string, string> = {
-  'axiom-build': 'Build & Environment',
-  'axiom-swiftui': 'UI & Design',
-  'axiom-data': 'Data & Persistence',
-  'axiom-concurrency': 'Concurrency & Async',
-  'axiom-performance': 'Performance',
-  'axiom-networking': 'Networking',
-  'axiom-integration': 'System Integration',
-  'axiom-media': 'Media',
-  'axiom-accessibility': 'Accessibility',
-  'axiom-ai': 'Apple Intelligence & ML',
-  'axiom-vision': 'Computer Vision',
-  'axiom-graphics': 'Graphics & Metal',
-  'axiom-games': 'Games',
-  'axiom-testing': 'Testing',
-  'axiom-macos': 'macOS',
+export const SUITE_CATEGORY_SLUGS: Record<string, string> = {
+  'axiom-accessibility': 'accessibility',
+  'axiom-ai': 'ai',
+  'axiom-apple-docs': 'tools',
+  'axiom-build': 'build',
+  'axiom-concurrency': 'concurrency',
+  'axiom-data': 'data',
+  'axiom-design': 'ui',
+  'axiom-games': 'games',
+  'axiom-graphics': 'graphics',
+  'axiom-health': 'health',
+  'axiom-integration': 'integration',
+  'axiom-location': 'integration',
+  'axiom-macos': 'macos',
+  'axiom-media': 'media',
+  'axiom-networking': 'networking',
+  'axiom-payments': 'payments',
+  'axiom-performance': 'performance',
+  'axiom-security': 'security',
+  'axiom-shipping': 'shipping',
+  'axiom-swift': 'swift',
+  'axiom-swiftui': 'ui',
+  'axiom-testing': 'testing',
+  'axiom-tools': 'tools',
+  'axiom-uikit': 'ui',
+  'axiom-vision': 'vision',
+  'axiom-watchos': 'watchos',
+  'axiom-xcode-mcp': 'build',
 };
+
+/** Catalog label → slug, so search accepts either (Axiom-59x1). */
+export const LABEL_TO_SLUG: Record<string, string> = Object.fromEntries(
+  Object.entries(SLUG_TO_LABEL).map(([slug, label]) => [label, slug]),
+);
 
 interface CatalogCategory {
   label: string;
@@ -59,47 +87,7 @@ export interface CatalogResult {
 }
 
 /**
- * Extract skill names referenced in a router skill's content.
- * Looks for patterns like `/skill axiom-xxx` or `→ skill-name`
- */
-function extractRouterReferences(content: string): string[] {
-  const refs: string[] = [];
-
-  // Match /skill axiom-xxx patterns
-  const skillPattern = /\/skill\s+(axiom-[\w-]+)/g;
-  let match;
-  while ((match = skillPattern.exec(content)) !== null) {
-    refs.push(match[1]);
-  }
-
-  return refs;
-}
-
-/**
- * Build a category map from router skills.
- * For each router, extract referenced skills and assign them to that category.
- */
-function buildRouterCategoryMap(skills: Map<string, Skill>): Map<string, string> {
-  const skillToCategory = new Map<string, string>();
-
-  for (const [routerName, categoryLabel] of Object.entries(ROUTER_CATEGORIES)) {
-    const router = skills.get(routerName);
-    if (!router) continue;
-
-    const refs = extractRouterReferences(router.content);
-    for (const ref of refs) {
-      if (skills.has(ref)) {
-        skillToCategory.set(ref, categoryLabel);
-      }
-    }
-  }
-
-  return skillToCategory;
-}
-
-/**
- * Map Apple doc filename patterns to existing categories.
- * NOTE: Duplicated in scripts/generate-annotations.ts — keep both in sync.
+ * Map Apple doc filename patterns (loaded from Xcode at runtime) to existing categories.
  */
 const APPLE_DOC_CATEGORIES: Record<string, string> = {
   'swiftui': 'UI & Design',
@@ -126,8 +114,7 @@ const APPLE_DOC_CATEGORIES: Record<string, string> = {
 };
 
 /**
- * Infer category from skill name when no annotation or router reference exists.
- * NOTE: Duplicated in scripts/generate-annotations.ts (with CATEGORY_OVERRIDES) — keep both in sync.
+ * Infer a category from a skill's name: Apple docs, and skills outside any suite.
  */
 function inferCategoryFromName(name: string): string {
   // Apple diagnostics go to Build & Environment
@@ -162,6 +149,18 @@ function inferCategoryFromName(name: string): string {
 }
 
 /**
+ * A skill's catalog label: its annotation, else its suite's category, else a guess from its
+ * name (Apple docs). The catalog and the search index both use it, so a category filter
+ * returns the same skills in both.
+ */
+export function catalogCategoryLabel(name: string, skill: Pick<Skill, 'category'>): string {
+  const annotationLabel = skill.category && Object.hasOwn(SLUG_TO_LABEL, skill.category) ? SLUG_TO_LABEL[skill.category] : undefined;
+  const suite = name.includes(SUB_SKILL_SEPARATOR) ? name.split(SUB_SKILL_SEPARATOR)[0] : undefined;
+  const suiteSlug = suite && Object.hasOwn(SUITE_CATEGORY_SLUGS, suite) ? SUITE_CATEGORY_SLUGS[suite] : undefined;
+  return annotationLabel || (suiteSlug ? SLUG_TO_LABEL[suiteSlug] : undefined) || inferCategoryFromName(name);
+}
+
+/**
  * Build a structured catalog from skills and agents.
  * Router skills are excluded from the catalog output.
  */
@@ -170,21 +169,17 @@ export function buildCatalog(
   agents: Map<string, Agent>,
   filterCategory?: string,
 ): CatalogResult {
-  const routerCategoryMap = buildRouterCategoryMap(skills);
   const categories: Record<string, CatalogCategory> = {};
   let totalSkills = 0;
+  // Accept a slug ("security") as well as a label, as search does.
+  const wantedLabel = filterCategory && Object.hasOwn(SLUG_TO_LABEL, filterCategory) ? SLUG_TO_LABEL[filterCategory] : filterCategory;
 
   for (const [name, skill] of skills) {
     // Exclude routers and meta skills from catalog
     if (skill.skillType === 'router' || skill.skillType === 'meta') continue;
 
-    // Priority chain: annotation slug > router reference > name heuristic
-    const annotationLabel = skill.category ? SLUG_TO_LABEL[skill.category] : undefined;
-    const category = annotationLabel
-      || routerCategoryMap.get(name)
-      || inferCategoryFromName(name);
-
-    if (filterCategory && category !== filterCategory) continue;
+    const category = catalogCategoryLabel(name, skill);
+    if (wantedLabel && category !== wantedLabel) continue;
 
     if (!categories[category]) {
       categories[category] = { label: category, skills: [] };

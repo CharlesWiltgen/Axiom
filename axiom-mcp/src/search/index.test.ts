@@ -202,6 +202,20 @@ describe('search', () => {
   });
 });
 
+// Axiom-59x1: the catalog shows labels ("Security & Privacy") while search stored slugs,
+// so a category read from the catalog and passed to search found nothing.
+describe('search category filter', () => {
+  const skills = new Map<string, Skill>([
+    ['axiom-security--keychain', makeSkill({ name: 'axiom-security--keychain', description: 'keychain storage', category: 'security' })],
+    ['axiom-data--keychain-sync', makeSkill({ name: 'axiom-data--keychain-sync', description: 'keychain sync', category: 'data' })],
+  ]);
+  const index = buildIndex(skills);
+  it('accepts the catalog label or the slug', () => {
+    const names = (category: string) => search(index, 'keychain', { category }, skills).map((r) => r.name);
+    expect([names('Security & Privacy'), names('security')]).toEqual([['axiom-security--keychain'], ['axiom-security--keychain']]);
+  });
+});
+
 describe('addSkills', () => {
   it('incrementally adds new skills to an existing index', () => {
     const originalSkills = new Map<string, Skill>([
@@ -360,5 +374,20 @@ describe('serializeIndex / deserializeIndex roundtrip', () => {
     const restoredResults = search(restored, 'performance', {}, skills);
 
     expect(restoredResults).toEqual(originalResults);
+  });
+});
+
+describe('search category filter agrees with the catalog', () => {
+  // An Apple doc has no annotation; the catalog files it by name, and search must too.
+  const skills = new Map<string, Skill>([
+    ['apple-guide-swiftui-toolbar', makeSkill({ name: 'apple-guide-swiftui-toolbar', description: 'swiftui toolbar guide' })],
+    ['axiom-watchos--swiftui-new', makeSkill({ name: 'axiom-watchos--swiftui-new', description: 'swiftui on the watch' })],
+  ]);
+  const index = buildIndex(skills);
+  it('finds an unannotated skill under the category the catalog shows it in', () => {
+    const names = (category: string) => search(index, 'swiftui', { category }, skills).map((r) => r.name);
+    expect([names('UI & Design'), names('ui'), names('watchOS')]).toEqual([
+      ['apple-guide-swiftui-toolbar'], ['apple-guide-swiftui-toolbar'], ['axiom-watchos--swiftui-new'],
+    ]);
   });
 });

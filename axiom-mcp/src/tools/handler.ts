@@ -59,7 +59,7 @@ export class DynamicToolsHandler {
             properties: {
               category: {
                 type: 'string',
-                description: 'Filter to one category (e.g. "UI & Design"); omit for all.',
+                description: 'Filter to one category: a label such as "UI & Design", or its slug ("ui"); omit for all.',
               },
               includeDescriptions: {
                 type: 'boolean',
@@ -96,7 +96,7 @@ export class DynamicToolsHandler {
               },
               category: {
                 type: 'string',
-                description: 'Filter by category name.',
+                description: 'Filter by category: a catalog label such as "Security & Privacy", or its slug ("security").',
               },
               source: {
                 type: 'string',

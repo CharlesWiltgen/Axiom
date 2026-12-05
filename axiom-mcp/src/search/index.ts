@@ -1,5 +1,6 @@
+import { catalogCategoryLabel, LABEL_TO_SLUG } from '../catalog/index.js';
 import MiniSearch, { type AsPlainObject } from 'minisearch';
-import { Skill, SkillType, SkillSource } from '../loader/parser.js';
+import type { Skill, SkillType, SkillSource } from '../loader/parser.js';
 
 const STOPWORDS = new Set([
   'a', 'an', 'and', 'are', 'as', 'at', 'be', 'by', 'for', 'from',
@@ -107,7 +108,8 @@ function toDocument(name: string, skill: Skill): SkillDocument {
     body: skill.content,
     skillType: skill.skillType,
     source: skill.source,
-    category: skill.category || '',
+    // The slug of the catalog's label, so a category filter returns what the catalog lists.
+    category: LABEL_TO_SLUG[catalogCategoryLabel(name, skill)] ?? '',
   };
 }
 
@@ -175,6 +177,10 @@ export function search(
   if (queryTerms.length === 0) return [];
 
   const limit = options?.limit ?? 10;
+  // The catalog shows labels and the index stores slugs; accept either (Axiom-59x1).
+  const wantedCategory = options?.category && Object.hasOwn(LABEL_TO_SLUG, options.category)
+    ? LABEL_TO_SLUG[options.category]
+    : options?.category;
 
   const miniResults = index._engine.search(query, {
     fuzzy: 0.2,
@@ -182,7 +188,7 @@ export function search(
     combineWith: 'AND',
     filter: (result) => {
       if (options?.skillType && result.skillType !== options.skillType) return false;
-      if (options?.category && result.category !== options.category) return false;
+      if (wantedCategory && result.category !== wantedCategory) return false;
       if (options?.source && result.source !== options.source) return false;
       return true;
     },
