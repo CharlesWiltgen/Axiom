@@ -38,7 +38,7 @@ Questions you can ask your assistant that will draw from this skill:
 - `NavigationPath` integration, plus approaches for coordinator and custom routing
 - State configuration links that set up error, empty, or premium states, including several at once from query parameters
 - A screenshot helper link that sets up a screen and signals when it's ready to capture
-- Registering the scheme in Info.plist and stripping it from Release builds
+- Registering the scheme in Debug configurations only, so release builds never carry it
 - Common mistakes: duplicating navigation logic instead of reusing it, leaving debug code in production, and force-unwrapping query parameters
 
 ### Simulator Integration
@@ -123,7 +123,9 @@ Replace `<UDID>` with your simulator's identifier from `xcrun simctl list device
 
 The first time you open a `debug://` URL on a simulator, and again after you reinstall the app, an alert asks whether to open it in your app. `openurl` still reports success while the alert is up, but your app receives nothing. Tap **Open** once by hand, or ask your assistant to pre-approve the scheme.
 
-### Add the URL Scheme to Info.plist
+### Register the URL Scheme in Debug Builds Only
+
+Give your Debug configurations their own copy of the target's Info.plist file with the scheme added, and leave it out of the file every other configuration uses. If the copy already has a `CFBundleURLTypes` key, add only the inner `<dict>` below to its array. Otherwise add the whole block inside the copy's top-level `<dict>`:
 
 ```xml
 <key>CFBundleURLTypes</key>
@@ -139,7 +141,13 @@ The first time you open a `debug://` URL on a simulator, and again after you rei
 </array>
 ```
 
-Remove the scheme from Release builds with a Run Script build phase, or use a separate Info.plist for the Debug configuration.
+Then point Debug builds at the copy:
+
+1. Select your target, open **Build Settings**, and show **All**.
+2. Find **Info.plist File** and expand it to show a row per configuration.
+3. Enter the Debug copy on the **Debug** row, and on any other Debug configuration you have. Leave the other rows on the original file.
+
+Beta, TestFlight and App Store builds then can't include the scheme. Don't strip the scheme with a Run Script build phase instead. With script sandboxing, the default for new targets, the script can't edit the built Info.plist, and a script that ignores errors ships the scheme anyway. Without sandboxing, deleting the first URL type can remove your production scheme.
 
 ## Documentation Scope
 

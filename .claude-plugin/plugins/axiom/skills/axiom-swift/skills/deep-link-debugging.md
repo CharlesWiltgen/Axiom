@@ -286,15 +286,25 @@ xcrun simctl openurl $UDID "debug://recipe-error"
 
 ---
 
-### Pattern 4: Info.plist Configuration (DEBUG only)
+### Pattern 4: Register the Scheme in Debug Configurations Only
 
-Register the debug URL scheme ONLY in debug builds.
+Keep `debug` out of the Info.plist file that release builds use, and give each Debug configuration a copy that adds it. A release build then cannot carry the scheme, whatever its configuration is called.
 
-**Step 1**: Add scheme to Info.plist
+**Step 1**: The base file is whatever **Info.plist File** (`INFOPLIST_FILE`) the target already uses; create one (`URLTypes.plist`) if it has none. It lists only your production schemes, or has no `CFBundleURLTypes`.
+
+**Step 2**: Copy it to a Debug file (`Info-Debug.plist`) and add the `debug` entry: append its `<dict>` to the copy's existing `CFBundleURLTypes` array, or add the whole key inside the top-level `<dict>` if there is none. The copy's key then reads:
 
 ```xml
 <key>CFBundleURLTypes</key>
 <array>
+    <dict>
+        <key>CFBundleURLSchemes</key>
+        <array>
+            <string>myapp</string>
+        </array>
+        <key>CFBundleURLName</key>
+        <string>com.example.myapp</string>
+    </dict>
     <dict>
         <key>CFBundleURLSchemes</key>
         <array>
@@ -306,20 +316,13 @@ Register the debug URL scheme ONLY in debug builds.
 </array>
 ```
 
-**Step 2**: Strip from release builds
+**Step 3**: In the target's build settings, override **Info.plist File** to the Debug file for Debug and every other Debug configuration (Debug-Staging, …); the other configurations keep the base file. Keep both files out of Copy Bundle Resources.
 
-Add a Run Script phase to your target's Build Phases (runs BEFORE "Copy Bundle Resources"):
+With `GENERATE_INFOPLIST_FILE = YES` (the default for new targets), Xcode merges the file into the generated Info.plist, so it holds only the keys Xcode doesn't generate. With `GENERATE_INFOPLIST_FILE = NO` the Debug file is a full copy; keep everything but the debug entry identical in both.
 
-```bash
-# Strip debug URL scheme from Release builds
-if [ "${CONFIGURATION}" = "Release" ]; then
-    echo "Removing debug URL scheme from Info.plist"
+**Verify** a Release build: `plutil -extract CFBundleURLTypes json -o - "<built .app>/Info.plist"` must not list `debug` ("No value at that key path" also passes: the app has no URL types).
 
-    /usr/libexec/PlistBuddy -c "Delete :CFBundleURLTypes:0" "${BUILT_PRODUCTS_DIR}/${INFOPLIST_PATH}" 2>/dev/null || true
-fi
-```
-
-**Alternative**: Use separate Info.plist files for Debug vs Release configurations in Build Settings.
+**Don't strip the scheme with a Run Script phase.** With user script sandboxing on (the default for new targets), `PlistBuddy` is denied writing the built Info.plist; `2>/dev/null || true` hides the denial, so the scheme ships. With sandboxing off, `Delete :CFBundleURLTypes:0` removes whichever entry is first, which can be your production scheme. Avoid `INFOPLIST_PREPROCESS` with `#ifdef` too: the preprocessor cuts any unquoted `//`, so a value such as `<string>https://example.com</string>` becomes `<string>https:` and the build fails (the DOCTYPE URL survives because it is quoted).
 
 ---
 
@@ -399,7 +402,7 @@ Use `#if DEBUG` to ensure code is stripped from release builds.
 # Boot by UDID (pick one from `xcrun simctl list devices available`)
 xcrun simctl boot $UDID
 
-# Install a Debug build (Release strips the scheme and #if DEBUG removes the handler; `simctl launch` does not install)
+# Install a Debug build (Release has no scheme and #if DEBUG removes the handler; `simctl launch` does not install)
 xcrun simctl install $UDID path/to/YourApp.app
 
 # First run on this simulator: pre-approve the debug scheme here, before launching,
@@ -503,7 +506,7 @@ Before using debug deep links in automated workflows:
 - [ ] All deep links tested manually in simulator
 - [ ] Parameters validated (don't force unwrap)
 - [ ] Deep links integrate with existing navigation (don't duplicate logic)
-- [ ] URL scheme stripped from Release builds (script or separate Info.plist)
+- [ ] Scheme registered only in Debug configurations (per-configuration Info.plist File); a Release build's Info.plist has no `debug`
 - [ ] Documented in README or comments for other developers
 - [ ] Works with `/axiom:screenshot` command
 - [ ] Works with `simulator-tester` agent
@@ -662,7 +665,7 @@ Debug deep links enable:
 
 **Remember**:
 1. Wrap ALL debug code in `#if DEBUG`
-2. Strip URL scheme from release builds
+2. Register the URL scheme in Debug configurations only
 3. Integrate with existing navigation, don't duplicate
 4. Validate all parameters (no force unwraps)
 5. Document for team members
