@@ -39,7 +39,7 @@ export function docStatValues(stats) {
     agents: stats.agents ?? 0,
     commands: stats.commands ?? 0,
     // Top-level skill suites — the "27 skill routers" figure. Distinct from
-    // `skills` (330 files across all layers); this is the layer-1 router count.
+    // `skills` (the sub-skills scripts/skill-map.ts counts); this is the layer-1 router count.
     routers: stats.routers ?? 0,
   };
 }
@@ -69,7 +69,7 @@ export const DOC_STAT_FILES = [
   // Added with the native Cursor plugin (beta.49). Both restate router/agent/
   // command counts in prose; without registration they drift on the next skill
   // or agent addition, exactly as install.md and xcode-setup.md did before.
-  { file: "docs/start/pi-install.md", markers: { agents: 2, commands: 2, skills: 3 } },
+  { file: "docs/start/pi-install.md", markers: { agents: 2, commands: 3, skills: 3 } },
   { file: "docs/start/cursor-install.md", markers: { routers: 2, agents: 5, commands: 2 } },
   { file: "README.md", markers: { routers: 1, agents: 1, commands: 1 } },
   { file: "docs/commands/utility/ask.md", markers: { agents: 1 } },

@@ -22,6 +22,8 @@
  * Tests in inline-auditors.test.ts exercise these functions.
  */
 import { MCP_TOOL_NAMES } from "../axiom-mcp/src/tools/binaries.ts";
+// The generated-copy test lives with the one plugin-tree reader, which both packages use.
+import { GENERATED_PREFIX, isGeneratedSubSkill } from "../axiom-mcp/src/loader/plugin-tree.ts";
 
 /** "xclog, xcsym and xcprof steps with the `axiom_xclog_*`, … tools", from the server's tool list. */
 const WRAPPED_BINARY_NAMES = Object.keys(MCP_TOOL_NAMES);
@@ -97,20 +99,7 @@ export function generatedMarkerFor(agentName: string): string {
   return GENERATED_MARKER.replace("{agent}", agentName);
 }
 
-/** Stable prefix of every generated sub-skill's first line. */
-export const GENERATED_PREFIX = "<!-- GENERATED from agents/";
-
-/**
- * True for a sub-skill file this generator produced.
- *
- * Component counters (set-version.js, pre-deploy.ts) use this to EXCLUDE these
- * files from the advertised skill count. They are mirrors of agents that are
- * already counted in the agent total — counting them too would inflate the
- * headline number with duplicated content rather than new capability.
- */
-export function isGeneratedSubSkill(content: string): boolean {
-  return content.startsWith(GENERATED_PREFIX);
-}
+export { GENERATED_PREFIX, isGeneratedSubSkill };
 
 /** Recover the source agent name from a generated file's marker line. Returns
  * null for hand-written files. Lets callers detect ORPHANS — generated files
@@ -323,6 +312,20 @@ export interface RouterNoteTarget {
   remote: Array<{ agent: string; suite: string }>;
 }
 
+/** A file's content without the generated "Can't launch Axiom agents?" note. */
+export function stripInlineNote(content: string): string {
+  return content.replace(new RegExp(`${escapeRegExp(NOTE_BEGIN)}[\\s\\S]*?${escapeRegExp(NOTE_END)}`), "");
+}
+
+/**
+ * Whether text names an agent. `\b` is not enough: agent names contain hyphens, and `-`
+ * is a non-word character, so /\bmemory-auditor\b/ matches inside `memory-auditor-v2`.
+ * Exclude an adjacent word character or hyphen.
+ */
+export function mentionsAgent(text: string, agent: string): boolean {
+  return new RegExp(`(?<![\\w-])${escapeRegExp(agent)}(?![\\w-])`).test(text);
+}
+
 /**
  * Find which auditors each suite mentions, by scanning its own content.
  *
@@ -344,14 +347,9 @@ export function deriveSuiteReferences(
     const found = new Set<string>();
     for (const file of files) {
       if (isGeneratedSubSkill(file)) continue;
-      const content = file.replace(new RegExp(`${escapeRegExp(NOTE_BEGIN)}[\\s\\S]*?${escapeRegExp(NOTE_END)}`), "");
+      const content = stripInlineNote(file);
       for (const agent of agentNames) {
-        // `\b` is not enough: agent names contain hyphens, and `-` is a
-        // non-word character, so /\bmemory-auditor\b/ happily matches inside
-        // `memory-auditor-v2`. Exclude an adjacent word char OR hyphen.
-        if (new RegExp(`(?<![\\w-])${escapeRegExp(agent)}(?![\\w-])`).test(content)) {
-          found.add(agent);
-        }
+        if (mentionsAgent(content, agent)) found.add(agent);
       }
     }
     if (found.size > 0) refs[suite] = [...found].sort();

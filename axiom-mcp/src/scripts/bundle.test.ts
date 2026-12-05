@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import { computeBundleStats, generateBundle, copyToolBinaries } from './bundle.js';
-import { isGeneratedSubSkill } from '../loader/parser.js';
+import { isGeneratedSubSkill } from '../loader/plugin-tree.js';
 import type { BundleV2 } from '../loader/types.js';
 import { makeSkill, makeAgent } from '../test-helpers.js';
 import { mkdtemp, rm, mkdir, writeFile, readFile, stat, symlink } from 'fs/promises';
@@ -172,6 +172,9 @@ describe('generateBundle reference file discovery', () => {
     await mkdir(join(tmpDir, 'skills', 'axiom-test-suite', 'skills'), { recursive: true });
     await mkdir(join(tmpDir, 'commands'), { recursive: true });
     await mkdir(join(tmpDir, 'agents'), { recursive: true });
+    // A plugin needs an agent and a command for its tree to be valid.
+    await writeFile(join(tmpDir, 'agents', 'fixture-agent.md'), '---\nname: fixture-agent\ndescription: A fixture agent.\n---\n\n# Fixture\n');
+    await writeFile(join(tmpDir, 'commands', 'fixture.md'), '---\ndescription: A fixture command.\n---\n\n# Fixture\n');
 
     // Suite SKILL.md with frontmatter
     await writeFile(
@@ -299,27 +302,39 @@ describe('generateBundle fails on a source it cannot parse', () => {
     await mkdir(join(tmpDir, 'skills', 'axiom-ok', 'skills'), { recursive: true });
     await mkdir(join(tmpDir, 'commands'), { recursive: true });
     await mkdir(join(tmpDir, 'agents'), { recursive: true });
+    // A plugin needs an agent and a command for its tree to be valid.
+    await writeFile(join(tmpDir, 'agents', 'fixture-agent.md'), '---\nname: fixture-agent\ndescription: A fixture agent.\n---\n\n# Fixture\n');
+    await writeFile(join(tmpDir, 'commands', 'fixture.md'), '---\ndescription: A fixture command.\n---\n\n# Fixture\n');
     await writeFile(join(tmpDir, 'skills', 'axiom-ok', 'SKILL.md'), '---\nname: axiom-ok\ndescription: Use when OK.\n---\n\n# OK\n');
+    await writeFile(join(tmpDir, 'skills', 'axiom-ok', 'skills', 'guide.md'), '# Guide\n');
   });
+  // A suite needs a sub-skill to be a suite at all.
+  const brokenSuite = async (text: string) => {
+    await mkdir(join(tmpDir, 'skills', 'axiom-broken', 'skills'), { recursive: true });
+    await writeFile(join(tmpDir, 'skills', 'axiom-broken', 'skills', 'guide.md'), '# Guide\n');
+    await writeFile(join(tmpDir, 'skills', 'axiom-broken', 'SKILL.md'), text);
+  };
   afterEach(async () => { await rm(tmpDir, { recursive: true, force: true }); });
 
   // Distinct text per case: gray-matter caches by input string before parsing, so a
   // second parse of identical broken text returns the cached result without throwing.
-  const broken = (label: string) => `---\nname: broken-${label}\ndescription: "unterminated\n---\n\n# Broken\n`;
+  // The name matches the folder or file, so the plugin-tree reader accepts the layout and
+  // the parse failure is what the bundle reports.
+  const broken = (name: string, label: string) => `---\nname: ${name}\ndescription: "unterminated ${label}\n---\n\n# Broken\n`;
 
   it.each([
     ['a suite SKILL.md', ['skills', 'axiom-broken', 'SKILL.md']],
     ['a command', ['commands', 'broken.md']],
     ['an agent', ['agents', 'broken.md']],
   ])('rejects with SkillSourceError naming %s whose frontmatter does not parse', async (_label, parts) => {
-    await mkdir(join(tmpDir, ...parts.slice(0, -1)), { recursive: true });
-    await writeFile(join(tmpDir, ...parts), broken(parts.join('-')));
+    const text = broken(parts[0] === 'skills' ? 'axiom-broken' : 'broken', parts.join('-'));
+    if (parts[0] === 'skills') await brokenSuite(text);
+    else await writeFile(join(tmpDir, ...parts), text);
     await expect(generateBundle(tmpDir)).rejects.toMatchObject({ name: 'SkillSourceError', path: join(tmpDir, ...parts) });
   });
 
   it('rejects every time, not only the first, when the same broken source is bundled twice', async () => {
-    await mkdir(join(tmpDir, 'skills', 'axiom-broken'), { recursive: true });
-    await writeFile(join(tmpDir, 'skills', 'axiom-broken', 'SKILL.md'), broken('twice'));
+    await brokenSuite(broken('axiom-broken', 'twice'));
     const outcomes = [];
     for (const _ of [1, 2]) outcomes.push(await generateBundle(tmpDir).then(() => 'bundled', (e: Error) => e.name));
     expect(outcomes).toEqual(['SkillSourceError', 'SkillSourceError']);
@@ -331,10 +346,24 @@ describe('generateBundle fails on a source it cannot parse', () => {
     await symlink('user@host.123:1700000000', join(tmpDir, 'commands', '.#fix.md'));
     await writeFile(join(tmpDir, 'agents', '._auditor.md'), Buffer.from([0, 5, 22, 7]));
     const bundle = await generateBundle(tmpDir);
-    expect([Object.keys(bundle.skills), Object.keys(bundle.commands), Object.keys(bundle.agents)]).toEqual([['axiom-ok'], [], []]);
+    expect([Object.keys(bundle.skills), Object.keys(bundle.commands), Object.keys(bundle.agents)]).toEqual([['axiom-ok', 'axiom-ok--guide'], ['fixture'], ['fixture-agent']]);
+  });
+
+  it('refuses a plugin layout the plugin-tree reader cannot represent, such as a symlinked suite', async () => {
+    const outside = await mkdtemp(join(tmpdir(), 'axiom-bundle-outside-'));
+    try {
+      await writeFile(join(outside, 'SKILL.md'), '---\nname: axiom-linked\ndescription: Use when linked.\n---\n\n# Linked\n');
+      await symlink(outside, join(tmpDir, 'skills', 'axiom-linked'));
+      await expect(generateBundle(tmpDir)).rejects.toMatchObject({
+        name: 'PluginLayoutError',
+        problems: ['skills/axiom-linked: is a symlink; links are never followed'],
+      });
+    } finally {
+      await rm(outside, { recursive: true, force: true });
+    }
   });
 
   it('still bundles a plugin whose sources all parse', async () => {
-    expect(Object.keys((await generateBundle(tmpDir)).skills)).toEqual(['axiom-ok']);
+    expect(Object.keys((await generateBundle(tmpDir)).skills)).toEqual(['axiom-ok', 'axiom-ok--guide']);
   });
 });

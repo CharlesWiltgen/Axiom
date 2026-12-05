@@ -3,7 +3,6 @@ name: axiom-screenshot
 description: "Capture screenshot from a booted iOS Simulator"
 ---
 
-
 # Capture Simulator Screenshot
 
 Take a screenshot of the currently booted iOS Simulator and display it for analysis.

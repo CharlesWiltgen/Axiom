@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { EventEmitter } from 'events';
-import { mkdtemp, mkdir, writeFile, rm } from 'fs/promises';
+import { mkdtemp, mkdir, writeFile, rm, symlink } from 'fs/promises';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import { classifyChange, DevLoader, stopWatchingWhenInputCloses } from './dev-loader.js';
@@ -77,6 +77,7 @@ Main entry points.
     await mkdir(refsDir, { recursive: true });
     await mkdir(join(tmpPlugin, 'commands'), { recursive: true });
     await mkdir(join(tmpPlugin, 'agents'), { recursive: true });
+    await writeFile(join(tmpPlugin, 'commands', 'fixture.md'), '---\ndescription: A fixture command.\n---\n\n# Fixture\n', 'utf-8');
 
     await writeFile(join(skillDir, 'SKILL.md'), skillFrontmatter, 'utf-8');
     await writeFile(join(refsDir, 'patterns.md'), patternsContent, 'utf-8');
@@ -180,5 +181,84 @@ describe('stopWatchingWhenInputCloses', () => {
     input.emit(event === 'end' ? 'close' : 'end');
 
     expect(loader.stopWatching.mock.calls.length).toBe(2);
+  });
+});
+
+describe('DevLoader plugin path and broken files', () => {
+  it('fails on a plugin path with no skills/ folder instead of serving nothing', async () => {
+    const empty = await mkdtemp(join(tmpdir(), 'axiom-devloader-empty-'));
+    try {
+      const logger = { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} };
+      const loader = new DevLoader(empty, logger as any, { mode: 'dev', logLevel: 'error', enableAppleDocs: false } as any);
+      await expect(loader.loadSkills()).rejects.toThrow(/Can't read the plugin at .*skills\/: missing/);
+    } finally {
+      await rm(empty, { recursive: true, force: true });
+    }
+  });
+
+  it('serves the other agents when one agent file does not parse, and warns about it', async () => {
+    const plugin = await mkdtemp(join(tmpdir(), 'axiom-devloader-agents-'));
+    try {
+      await mkdir(join(plugin, 'skills', 'axiom-a', 'skills'), { recursive: true });
+      await mkdir(join(plugin, 'commands'));
+      await mkdir(join(plugin, 'agents'));
+      await writeFile(join(plugin, 'commands', 'fixture.md'), '---\ndescription: A fixture command.\n---\n\n# Fixture\n', 'utf-8');
+      await writeFile(join(plugin, 'skills', 'axiom-a', 'SKILL.md'), '---\nname: axiom-a\ndescription: Use when A.\n---\n\n# A\n', 'utf-8');
+      await writeFile(join(plugin, 'skills', 'axiom-a', 'skills', 'guide.md'), '# Guide\n', 'utf-8');
+      await writeFile(join(plugin, 'agents', 'good.md'), '---\nname: good\ndescription: Good.\n---\n\n# Good\n', 'utf-8');
+      await writeFile(join(plugin, 'agents', 'broken.md'), '---\ndescription: "unterminated\n---\n', 'utf-8');
+      const warn = vi.fn();
+      const logger = { debug: () => {}, info: () => {}, warn, error: () => {} };
+      const loader = new DevLoader(plugin, logger as any, { mode: 'dev', logLevel: 'error', enableAppleDocs: false } as any);
+      expect({
+        agents: [...(await loader.loadAgents()).keys()],
+        warned: warn.mock.calls.some(([message]) => String(message).includes('broken.md')),
+      }).toEqual({ agents: ['good'], warned: true });
+    } finally {
+      await rm(plugin, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('DevLoader layout problems', () => {
+  it('serves the valid rest of the plugin and warns once for each layout problem', async () => {
+    // The bundler refuses these layouts; a live dev server reports them and keeps serving,
+    // so one stray link or folder never takes every skill down.
+    const plugin = await mkdtemp(join(tmpdir(), 'axiom-devloader-layout-'));
+    const outside = await mkdtemp(join(tmpdir(), 'axiom-devloader-outside-'));
+    try {
+      const real = join(plugin, 'skills', 'axiom-real');
+      await mkdir(join(real, 'skills'), { recursive: true });
+      await mkdir(join(plugin, 'skills', 'not-a-suite'), { recursive: true });
+      await mkdir(join(plugin, 'commands'), { recursive: true });
+      await mkdir(join(plugin, 'agents'), { recursive: true });
+      await writeFile(join(plugin, 'commands', 'fixture.md'), '---\ndescription: A fixture command.\n---\n\n# Fixture\n', 'utf-8');
+      await writeFile(join(plugin, 'agents', 'fixture-agent.md'), '---\nname: fixture-agent\ndescription: A fixture agent.\n---\n\n# Fixture\n', 'utf-8');
+      await writeFile(join(real, 'SKILL.md'), '---\nname: axiom-real\ndescription: Use when real.\n---\n\n# Real\n', 'utf-8');
+      await writeFile(join(real, 'skills', 'guide.md'), '# Guide\n\nA guide.\n', 'utf-8');
+      await writeFile(join(plugin, 'agents', '.draft.md'), '---\nname: draft\ndescription: Draft.\n---\n', 'utf-8');
+      await writeFile(join(outside, 'SKILL.md'), '---\nname: axiom-linked\ndescription: Use when linked.\n---\n\n# Linked\n', 'utf-8');
+      await writeFile(join(outside, 'extra.md'), '# Extra\n\nNot a real sub-skill.\n', 'utf-8');
+      await symlink(outside, join(plugin, 'skills', 'axiom-linked'));
+      await symlink(join(outside, 'extra.md'), join(real, 'skills', 'extra.md'));
+      const warn = vi.fn();
+      const logger = { debug: () => {}, info: () => {}, warn, error: () => {} };
+      const loader = new DevLoader(plugin, logger as any, { mode: 'dev', logLevel: 'error', enableAppleDocs: false } as any);
+      const names = [...(await loader.loadSkills()).keys()].sort();
+      const agents = [...(await loader.loadAgents()).keys()];
+      await loader.loadCommands();   // a second and third scan: the same problems are not logged again
+      expect({ names, agents, warnings: warn.mock.calls.map(([message]) => message) }).toEqual({
+        names: ['axiom-real', 'axiom-real--guide'],
+        agents: ['fixture-agent'],
+        warnings: [
+          'Plugin layout: skills/axiom-linked: is a symlink; links are never followed',
+          'Plugin layout: skills/axiom-real/skills/extra.md: is a symlink; links are never followed',
+          'Plugin layout: skills/not-a-suite/: every folder under skills/ must be a router suite with a SKILL.md',
+        ],
+      });
+    } finally {
+      await rm(plugin, { recursive: true, force: true });
+      await rm(outside, { recursive: true, force: true });
+    }
   });
 });

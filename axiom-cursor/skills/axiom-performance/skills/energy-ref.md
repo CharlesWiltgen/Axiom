@@ -78,7 +78,7 @@ From WWDC25-226: Capture traces in real-world conditions.
 
 **Key insight**: Values are scores for comparison, not absolute measurements. Compare before/after traces on the same device.
 
-### Comparing Before/After (Example from WWDC25-226)
+### Comparing Before/After (Example from WWDC25)
 
 ```swift
 // Before optimization: CPU Power Impact = 21
@@ -551,7 +551,7 @@ func startExport() {
 }
 ```
 
-### EMRCA Principles (from WWDC25-227)
+### EMRCA Principles (from WWDC25)
 
 Background tasks must be:
 

@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import matter from "gray-matter";
 import { transformCommand } from "./commands.ts";
@@ -323,4 +326,10 @@ test("rejects a Claude-only Skill tool instruction, since Cursor documents no Sk
     () => assertNoUnsupportedClaudeTokens("2. **Invoke matching skill** using the Skill tool"),
     /unsupported Claude token: Skill tool/,
   );
+});
+
+test("a rendered command never opens its body with a doubled blank line", () => {
+  const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../axiom-cursor/commands");
+  const doubled = fs.readdirSync(dir).filter((f) => /^---\n[\s\S]*?\n---\n(?:[^\n]*\n)?\n\n/.test(fs.readFileSync(path.join(dir, f), "utf8")));
+  assert.deepEqual(doubled, []);
 });

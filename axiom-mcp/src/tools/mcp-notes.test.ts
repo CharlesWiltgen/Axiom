@@ -8,6 +8,7 @@ import {
 } from './mcp-notes.js';
 import { createBinaryToolProviders } from './providers.js';
 import { CLI_ONLY_BINARIES } from './binaries.js';
+import { contentFiles, readPluginTree } from '../loader/plugin-tree.js';
 import { DynamicToolsHandler } from './handler.js';
 import type { Loader } from '../loader/types.js';
 import { Logger, type Config } from '../config.js';
@@ -277,11 +278,8 @@ describe('MCP-only clients notes in served text', () => {
 
   beforeAll(async () => {
     otherTools = (await new DynamicToolsHandler({} as Loader, logger).listTools()).tools;
-    const files = [
-      ...(await readdir(join(pluginDir, 'agents'))).map((f) => `agents/${f}`),
-      ...(await readdir(join(pluginDir, 'commands'))).map((f) => `commands/${f}`),
-      ...(await readdir(join(pluginDir, 'skills'), { recursive: true })).map((f) => `skills/${f}`),
-    ].filter((f) => f.endsWith('.md'));
+    // Every markdown file the plugin serves, from the plugin-tree reader every tool shares.
+    const files = contentFiles(await readPluginTree(pluginDir)).map((f) => f.slice(pluginDir.length + 1).split('\\').join('/'));
     for (const file of files) {
       const text = await readFile(join(pluginDir, file), 'utf-8');
       // Agent text needs a note at every wrapped command; hand-written skills teach the CLI and

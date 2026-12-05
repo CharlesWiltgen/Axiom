@@ -20,6 +20,8 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { readPluginTreeSync } from "../axiom-mcp/src/loader/plugin-tree.ts";
+import type { PluginTree } from "../axiom-mcp/src/loader/plugin-tree.ts";
 
 export const LISTING_BUDGET_FRACTION = 0.01;
 
@@ -99,22 +101,12 @@ function frontmatterDescription(skillMd: string, name: string): string {
   return value;
 }
 
-/** The entries Claude Code actually lists: one per skills/<name>/SKILL.md. */
-export function readShippedListing(pluginDir: string): ListingEntry[] {
-  const skillsDir = path.join(pluginDir, "skills");
-  return fs
-    .readdirSync(skillsDir, { withFileTypes: true })
-    .filter((e) => e.isDirectory())
-    .map((e) => e.name)
-    .filter((name) => fs.existsSync(path.join(skillsDir, name, "SKILL.md")))
-    .sort()
-    .map((name) => ({
-      name,
-      description: frontmatterDescription(
-        fs.readFileSync(path.join(skillsDir, name, "SKILL.md"), "utf8"),
-        name,
-      ),
-    }));
+/** The listing entries Claude Code gets from Axiom: one per router suite in the plugin tree. */
+export function readShippedListing(tree: PluginTree): ListingEntry[] {
+  return tree.suites.map((suite) => ({
+    name: suite.name,
+    description: frontmatterDescription(fs.readFileSync(suite.skillFile, "utf8"), suite.name),
+  }));
 }
 
 export function auditListing(entries: ListingEntry[]): ListingAudit {
@@ -129,8 +121,8 @@ export function auditListing(entries: ListingEntry[]): ListingAudit {
 }
 
 /** `node scripts/skill-listing.ts` — the human-runnable form of the CI gate. */
-export function reportListing(pluginDir: string): string {
-  const entries = readShippedListing(pluginDir);
+export function reportListing(tree: PluginTree): string {
+  const entries = readShippedListing(tree);
   const audit = auditListing(entries);
   const lines = [...entries]
     .sort((a, b) => b.description.length - a.description.length)
@@ -157,10 +149,10 @@ export function reportListing(pluginDir: string): string {
  * that differed from what Claude was given.
  */
 export function manifestSkillsFromDisk(
-  pluginDir: string,
+  tree: PluginTree,
   previousOrder: string[] = [],
 ): ListingEntry[] {
-  const onDisk = readShippedListing(pluginDir).filter(
+  const onDisk = readShippedListing(tree).filter(
     (e) => !MANIFEST_EXCLUDED_SKILLS.has(e.name),
   );
   const byName = new Map(onDisk.map((e) => [e.name, e]));
@@ -173,8 +165,6 @@ export function manifestSkillsFromDisk(
 
 if (import.meta.filename === process.argv[1]) {
   console.log(
-    reportListing(
-      path.join(path.dirname(import.meta.filename), "../.claude-plugin/plugins/axiom"),
-    ),
+    reportListing(readPluginTreeSync(path.join(path.dirname(import.meta.filename), "../.claude-plugin/plugins/axiom"))),
   );
 }

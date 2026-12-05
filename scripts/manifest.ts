@@ -21,7 +21,9 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { parseAgentDescription } from "./audit-parity.ts";
 import { manifestSkillsFromDisk, readShippedListing } from "./skill-listing.ts";
+import type { PluginTree } from "../axiom-mcp/src/loader/plugin-tree.ts";
 
 export interface ListingSkill {
   name: string;
@@ -34,94 +36,97 @@ export interface ManifestUpdate {
   label: string;
 }
 
-// Category mapping patterns for skills
-// Ordered from most specific to least specific to prevent greedy matching
-const CATEGORY_PATTERNS: Record<string, string[]> = {
-  Utility: ["getting-started"],
-  Testing: ["testing", "ui-testing", "simulator"],
-  "Persistence & Storage": [
-    "swiftdata",
-    "grdb",
-    "sqlite",
-    "cloudkit",
-    "icloud",
-    "storage",
-    "realm",
-    "core-data",
-    "database",
-    "cloud-sync",
-  ],
-  Integration: [
-    "networking",
-    "app-intent",
-    "storekit",
-    "in-app",
-    "foundation-model",
-    "extension",
-    "widget",
-    "avfoundation",
-    "now-playing",
-    "app-shortcut",
-    "core-spotlight",
-    "app-discovera",
-    "network-framework",
-  ],
-  "Build & Environment": ["build", "xcode"],
-  "Code Quality": ["concurrency", "codable"],
-  "UI & Design": [
-    "swiftui",
-    "hig",
-    "liquid-glass",
-    "layout",
-    "nav",
-    "gesture",
-    "textkit",
-    "typography",
-    "animation",
-    "auto-layout",
-    "accessibility",
-  ],
-  Debugging: ["debugging", "profiling", "memory", "objc-block"],
+/**
+ * The /axiom:ask section for each router. Explicit rather than matched: a substring
+ * match on name and description filed axiom-games, axiom-macos and axiom-shipping under
+ * "Build & Environment" ("building ANY 2D or 3D game") and axiom-ai under "Testing"
+ * (Axiom-kb0u). A new router fails generation until it is given a section here.
+ */
+export const SKILL_CATEGORIES: Record<string, string> = {
+  "axiom-apple-docs": "Utility",
+  "axiom-build": "Build & Environment",
+  "axiom-xcode-mcp": "Build & Environment",
+  "axiom-swiftui": "UI & Design",
+  "axiom-uikit": "UI & Design",
+  "axiom-design": "UI & Design",
+  "axiom-accessibility": "UI & Design",
+  "axiom-swift": "Code Quality",
+  "axiom-concurrency": "Code Quality",
+  "axiom-performance": "Debugging & Performance",
+  "axiom-data": "Persistence & Storage",
+  "axiom-integration": "Integration",
+  "axiom-networking": "Integration",
+  "axiom-media": "Integration",
+  "axiom-location": "Integration",
+  "axiom-health": "Integration",
+  "axiom-payments": "Integration",
+  "axiom-security": "Integration",
+  "axiom-ai": "AI, Vision & Graphics",
+  "axiom-vision": "AI, Vision & Graphics",
+  "axiom-graphics": "AI, Vision & Graphics",
+  "axiom-games": "AI, Vision & Graphics",
+  "axiom-macos": "Platforms",
+  "axiom-watchos": "Platforms",
+  "axiom-testing": "Testing",
+  "axiom-shipping": "Shipping",
 };
 
-/** Categorize a skill based on its name and description. */
-function categorizeSkill(skillName: string, description: string): string {
-  const lowerName = skillName.toLowerCase();
-  const lowerDesc = description.toLowerCase();
+export const CATEGORY_ORDER = [
+  "Utility",
+  "Build & Environment",
+  "UI & Design",
+  "Code Quality",
+  "Debugging & Performance",
+  "Persistence & Storage",
+  "Integration",
+  "AI, Vision & Graphics",
+  "Platforms",
+  "Testing",
+  "Shipping",
+];
 
-  // First pass: match by NAME only (more reliable)
-  for (const [category, patterns] of Object.entries(CATEGORY_PATTERNS)) {
-    for (const pattern of patterns) {
-      if (lowerName.includes(pattern)) {
-        return category;
-      }
+/** Problems with SKILL_CATEGORIES against the manifest's skill names. */
+export function validateSkillCategories(
+  names: string[],
+  categories: Record<string, string> = SKILL_CATEGORIES,
+  order: readonly string[] = CATEGORY_ORDER,
+): string[] {
+  const errors: string[] = [];
+  for (const name of names) {
+    const category = Object.hasOwn(categories, name) ? categories[name] : undefined;
+    if (!category) errors.push(`${name} has no section in SKILL_CATEGORIES`);
+    else if (!order.includes(category)) {
+      errors.push(`${name} is in section "${category}", which is not in CATEGORY_ORDER, so it would vanish from /axiom:ask`);
     }
   }
-
-  // Second pass: match by description (fallback)
-  for (const [category, patterns] of Object.entries(CATEGORY_PATTERNS)) {
-    for (const pattern of patterns) {
-      if (lowerDesc.includes(pattern)) {
-        return category;
-      }
-    }
+  for (const name of Object.keys(categories)) {
+    if (!names.includes(name)) errors.push(`${name} has a section in SKILL_CATEGORIES but is not a manifest skill`);
   }
-
-  // Default to Debugging for diagnostic skills
-  if (skillName.endsWith("-diag")) {
-    return "Debugging";
-  }
-
-  // Default category for unmatched skills
-  return "Integration";
+  return errors;
 }
+
+function categorizeSkill(skillName: string): string {
+  const category = Object.hasOwn(SKILL_CATEGORIES, skillName) ? SKILL_CATEGORIES[skillName] : undefined;
+  if (!category || !CATEGORY_ORDER.includes(category)) {
+    throw new Error(`${skillName} has no /axiom:ask section in CATEGORY_ORDER: add it to SKILL_CATEGORIES, or add its section to CATEGORY_ORDER, in scripts/manifest.ts`);
+  }
+  return category;
+}
+
+/**
+ * A period that ends a sentence: not after a one-letter word ("e.g.", "i.e.", "U.S.") or
+ * "vs". The caller requires whitespace or the end after it, so "6.2" and ".swift" never match.
+ * Word edges are spelled out because `\b` is ASCII-only even under the `u` flag: it found a
+ * "one-letter word" at the end of "café", "isn't" and "user's".
+ */
+export const SENTENCE_PERIOD = String.raw`(?<!(?:^|[^\p{L}\p{N}'’])\p{L}|(?:^|[^\p{L}\p{N}])[Vv][Ss])\.`;
 
 /** Group skills by category. */
 function categorizeSkills(skills: ListingSkill[]): Record<string, ListingSkill[]> {
   const categories: Record<string, ListingSkill[]> = {};
 
   for (const skill of skills) {
-    const category = categorizeSkill(skill.name, skill.description);
+    const category = categorizeSkill(skill.name);
 
     if (!categories[category]) {
       categories[category] = [];
@@ -132,7 +137,7 @@ function categorizeSkills(skills: ListingSkill[]): Record<string, ListingSkill[]
 
   // Sort skills within each category by name
   for (const category of Object.keys(categories)) {
-    categories[category].sort((a, b) => a.name.localeCompare(b.name));
+    categories[category].sort((a, b) => a.name.localeCompare(b.name, "en"));
   }
 
   return categories;
@@ -142,19 +147,7 @@ function categorizeSkills(skills: ListingSkill[]): Record<string, ListingSkill[]
 function generateSkillsSection(categories: Record<string, ListingSkill[]>): string {
   let markdown = "## Skills Reference\n\n";
 
-  // Define category order (matching our docs structure)
-  const categoryOrder = [
-    "Utility",
-    "Build & Environment",
-    "UI & Design",
-    "Code Quality",
-    "Debugging",
-    "Persistence & Storage",
-    "Integration",
-    "Testing",
-  ];
-
-  for (const category of categoryOrder) {
+  for (const category of CATEGORY_ORDER) {
     const skills = categories[category];
     if (!skills || skills.length === 0) continue;
 
@@ -163,7 +156,8 @@ function generateSkillsSection(categories: Record<string, ListingSkill[]>): stri
     for (const skill of skills) {
       // Truncate description to first sentence or 120 chars
       let desc = skill.description;
-      const firstSentence = desc.match(/^[^.!?]+[.!?]/);
+      // The stop must be followed by whitespace or the end: "Swift 6.2" and ".swift" are not sentence ends.
+      const firstSentence = desc.match(new RegExp(String.raw`^[\s\S]*?(?:${SENTENCE_PERIOD}|[!?])(?=\s|$)`, "u"));
       if (firstSentence) {
         desc = firstSentence[0];
       } else if (desc.length > 120) {
@@ -176,31 +170,45 @@ function generateSkillsSection(categories: Record<string, ListingSkill[]>): stri
     markdown += "\n";
   }
 
-  return markdown;
+  // The template supplies the blank line after each section.
+  return markdown.trimEnd();
 }
 
 /**
- * The key phrase /axiom:ask shows for an agent. "Use this agent when …"
- * descriptions are trigger lists, so the first list item stands for the agent;
- * "to …" and "for …" descriptions are verb or noun phrases whose commas belong
- * to the phrase, so they end only at a clause marker. Separators inside
- * parentheses or quotes never cut.
+ * A short label for an agent: its first trigger, or the phrase before the first clause
+ * marker. Used only for Codex's `short_description` display label; /axiom:ask shows the
+ * whole first sentence (agentFirstSentence), because the model routes on every trigger.
+ * Separators inside parentheses, quotes or code spans never cut.
  */
 export function agentSummary(description: string): string {
-  const prefix = description.match(/^Use (?:this agent )?(when|to|for) (?:the user mentions )?/i);
+  const prefix = description.match(/^Use (?:this agent )?(when|to|for) (?:the user (?:mentions|wants(?: to)?|has) )?/i);
   const isTriggerList = prefix?.[1].toLowerCase() === "when";
   const text = prefix ? description.slice(prefix[0].length) : description;
 
-  const clauseMarker = isTriggerList ? /,| —| – | - | including | such as /y : / —| – | - | including | such as /y;
+  const markers = String.raw` ?—| – | - | including | such as |${SENTENCE_PERIOD}(?=\s)`;
+  const clauseMarker = new RegExp(isTriggerList ? `,|${markers}` : markers, "yu");
+  // An unpaired backtick is a stray character, not the start of a code span.
+  const backticksPair = (text.match(/`/g)?.length ?? 0) % 2 === 0;
   let depth = 0;
   let quoted = false;
+  let singleQuoted = false;
+  let code = false;
   let end = text.length;
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
-    if (ch === '"') quoted = !quoted;
-    else if (ch === "(" || ch === "“") depth++;
+    if (ch === "`" && backticksPair) code = !code;
+    else if (code) continue;
+    else if (ch === '"') {
+      // After a digit a straight quote is an inch mark (13").
+      if (quoted) quoted = false;
+      else if (!/\d/.test(text[i - 1] ?? "")) quoted = true;
+    } else if (ch === "‘") singleQuoted = true;
+    else if (ch === "’") {
+      // Followed by a letter it is an apostrophe ("don’t", "app’s"), not a closing quote.
+      if (!/\p{L}/u.test(text[i + 1] ?? "")) singleQuoted = false;
+    } else if (ch === "(" || ch === "“") depth++;
     else if (ch === ")" || ch === "”") depth = Math.max(0, depth - 1);
-    else if (depth === 0 && !quoted) {
+    else if (depth === 0 && !quoted && !singleQuoted) {
       clauseMarker.lastIndex = i;
       if (clauseMarker.test(text)) {
         end = i;
@@ -211,6 +219,15 @@ export function agentSummary(description: string): string {
   return text.slice(0, end).trim().replace(/\.$/, "");
 }
 
+/**
+ * The agent's first sentence, with "Use this agent when/to/for" shortened to "Use when/to/for".
+ * /axiom:ask routes agents from this text, so it keeps every trigger term (Axiom-ir1f).
+ */
+export function agentFirstSentence(description: string): string {
+  const sentence = description.match(new RegExp(String.raw`^[\s\S]*?${SENTENCE_PERIOD}(?=\s|$)`, "u"))?.[0] ?? description;
+  return sentence.trim().replace(/^Use this agent (when|to|for)\b/i, "Use $1");
+}
+
 /** Generate agents section markdown. */
 function generateAgentsSection(agents: ListingSkill[]): string {
   let markdown = "## Agents Reference\n\n";
@@ -218,15 +235,27 @@ function generateAgentsSection(agents: ListingSkill[]): string {
     'When user asks to "audit", "review", "scan", or "check" code, launch the appropriate agent:\n\n';
 
   // Sort agents by name
-  const sortedAgents = [...agents].sort((a, b) => a.name.localeCompare(b.name));
+  const sortedAgents = [...agents].sort((a, b) => a.name.localeCompare(b.name, "en"));
 
   for (const agent of sortedAgents) {
-    markdown += `- **${agent.name}** — ${agentSummary(agent.description)}\n`;
+    markdown += `- **${agent.name}** — ${agentFirstSentence(agent.description)}\n`;
   }
 
-  markdown += "\n";
+  return markdown.trimEnd();
+}
 
-  return markdown;
+/**
+ * The manifest's `commands[]`: every top-level `commands/*.md`, in the committed
+ * order, with new files appended alphabetically. Hand-maintained, it let a command
+ * file go unlisted through every gate, and the Cursor build, which reads this
+ * array, silently dropped it (Axiom-k05u).
+ */
+export function manifestCommandsFromDisk(tree: PluginTree, committed: string[]): string[] {
+  const onDisk = tree.commands.map((c) => `./commands/${c.file}`);
+  const present = new Set(onDisk);
+  const kept = committed.filter((c, i) => present.has(c) && committed.indexOf(c) === i);
+  const added = onDisk.filter((c) => !kept.includes(c)).sort();
+  return [...kept, ...added];
 }
 
 // Read agents from disk — name + description from each agent's frontmatter.
@@ -237,59 +266,19 @@ function generateAgentsSection(agents: ListingSkill[]): string {
 // `claudeCode.agents` therefore always yielded [], so /axiom:ask shipped
 // claiming "0 autonomous agents" with an empty Agents Reference — the
 // natural-language entry point could not route to any of them.
-/**
- * The manifest's `commands[]`: every top-level `commands/*.md`, in the committed
- * order, with new files appended alphabetically. Hand-maintained, it let a command
- * file go unlisted through every gate, and the Cursor build, which reads this
- * array, silently dropped it (Axiom-k05u).
- */
-export function manifestCommandsFromDisk(pluginDir: string, committed: string[]): string[] {
-  const commandsDir = path.join(pluginDir, "commands");
-  if (!fs.existsSync(commandsDir)) return [];   // callers' floors report the missing directory
-  const onDisk = fs
-    .readdirSync(commandsDir, { withFileTypes: true })
-    .filter((e) => e.isFile() && e.name.endsWith(".md"))
-    .map((e) => `./commands/${e.name}`);
-  const present = new Set(onDisk);
-  const kept = committed.filter((c, i) => present.has(c) && committed.indexOf(c) === i);
-  const added = onDisk.filter((c) => !kept.includes(c)).sort();
-  return [...kept, ...added];
-}
-
-export function readAgentsFromDisk(agentsDir: string): ListingSkill[] {
-  if (!fs.existsSync(agentsDir)) return [];
-  return fs
-    .readdirSync(agentsDir)
-    .filter((f) => f.endsWith(".md"))
-    .map((f) => {
-      const content = fs.readFileSync(path.join(agentsDir, f), "utf8");
-      const fm = content.match(/^---\n([\s\S]*?)\n---/);
-      const name = f.replace(/\.md$/, "");
-      if (!fm) return { name, description: "" };
-      // description is a `|` block scalar in every agent; take its first
-      // non-empty line, which is the trigger sentence.
-      const lines = fm[1].split("\n");
-      let description = "";
-      for (let i = 0; i < lines.length; i++) {
-        if (!/^description:\s*[|>][-+]?\s*$/.test(lines[i])) continue;
-        for (let j = i + 1; j < lines.length; j++) {
-          if (/^[a-zA-Z][\w-]*:/.test(lines[j])) break;
-          const text = lines[j].trim();
-          if (text) {
-            description = text;
-            break;
-          }
-        }
-        break;
-      }
-      return { name, description };
-    });
+export function readAgentsFromDisk(tree: PluginTree): ListingSkill[] {
+  return tree.agents.map((agent) => {
+    // The first non-empty line of the description is the trigger sentence, whether the
+    // description is a block scalar or written on one line.
+    const description = parseAgentDescription(fs.readFileSync(agent.path, "utf8")) ?? "";
+    return { name: agent.name, description: description.split("\n").find((l) => l.trim())?.trim() ?? "" };
+  });
 }
 
 /** Generate the complete ask.md from the template plus the manifest and agents. */
-export function generateAskMd(claudeCode: { skills?: ListingSkill[] }, agentsDir: string): string {
+export function generateAskMd(claudeCode: { skills?: ListingSkill[] }, tree: PluginTree): string {
   const skills = claudeCode.skills || [];
-  const agents = readAgentsFromDisk(agentsDir);
+  const agents = readAgentsFromDisk(tree);
 
   // Group skills by category
   const categories = categorizeSkills(skills);
@@ -302,11 +291,12 @@ export function generateAskMd(claudeCode: { skills?: ListingSkill[] }, agentsDir
   const templatePath = path.join(import.meta.dirname, "templates/ask.md.template");
   const template = fs.readFileSync(templatePath, "utf8");
 
+  // Function replacers: a string replacement expands "$&" and friends from the descriptions.
   return template
-    .replace("{{skillCount}}", String(skills.length))
-    .replace("{{agentCount}}", String(agents.length))
-    .replace("{{skillsSection}}", skillsSection)
-    .replace("{{agentsSection}}", agentsSection);
+    .replace("{{skillCount}}", () => String(skills.length))
+    .replace("{{agentCount}}", () => String(agents.length))
+    .replace("{{skillsSection}}", () => skillsSection)
+    .replace("{{agentsSection}}", () => agentsSection);
 }
 
 const frontmatterField = (file: string, field: string): string =>
@@ -318,26 +308,39 @@ const cell = (text: string) => text.replace(/\|/g, "\\|");
  * the routers and commands changed under it (found 2026-10-13). Its router and command
  * tables are generated from frontmatter between markers; everything else is hand-written.
  */
-export function renderPluginReadmeTables(readme: string, pluginDir: string): string {
+export function renderPluginReadmeTables(readme: string, tree: PluginTree): string {
   // readShippedListing reads only the frontmatter and refuses a block-scalar description,
   // which a whole-file regex would render as ">".
-  const routers = readShippedListing(pluginDir).map(({ name, description }) => {
+  const routers = readShippedListing(tree).map(({ name, description }) => {
     const text = description.replace(/^Use when\s+/, "");
     return `| \`${name}\` | ${cell(text.charAt(0).toUpperCase() + text.slice(1))} |`;
   });
-  const commandsDir = path.join(pluginDir, "commands");
-  const commands = fs.readdirSync(commandsDir)
-    .filter((f) => f.endsWith(".md"))
-    .sort()
-    .map((f) => `| \`/axiom:${f.slice(0, -3)}\` | ${cell(frontmatterField(path.join(commandsDir, f), "description"))} |`);
+  const commands = tree.commands
+    .map((c) => `| \`/axiom:${c.name}\` | ${cell(frontmatterField(c.path, "description"))} |`);
   const tables: Record<string, string> = {
     ROUTERS: ["| Router | Use it when |", "|--------|-------------|", ...routers].join("\n"),
     COMMANDS: ["| Command | What it does |", "|---------|--------------|", ...commands].join("\n"),
   };
-  return readme.replace(
-    /(<!-- AXIOM_README_(ROUTERS|COMMANDS)_BEGIN -->\n)[\s\S]*?(\n<!-- AXIOM_README_\2_END -->)/g,
-    (_m, begin: string, key: string, end: string) => `${begin}${tables[key]}${end}`,
+  for (const key of ["ROUTERS", "COMMANDS"]) {
+    for (const edge of ["BEGIN", "END"]) {
+      const marker = `<!-- AXIOM_README_${key}_${edge} -->`;
+      if (readme.split(marker).length !== 2) throw new Error(`README.md must contain ${marker} exactly once`);
+    }
+  }
+  // Each table must actually be rewritten: markers in the wrong order, or text after one,
+  // leave the replace matching nothing, and a stale table would pass as current.
+  const rewritten = new Set<string>();
+  const out = readme.replace(
+    /(<!-- AXIOM_README_(ROUTERS|COMMANDS)_BEGIN -->(\r?\n))(?:[\s\S]*?\r?\n)?(<!-- AXIOM_README_\2_END -->)/g,
+    (_m, begin: string, key: string, eol: string, end: string) => {
+      rewritten.add(key);
+      return `${begin}${tables[key].split("\n").join(eol)}${eol}${end}`;
+    },
   );
+  for (const key of ["ROUTERS", "COMMANDS"]) {
+    if (!rewritten.has(key)) throw new Error(`README.md ${key} table markers are out of order or malformed`);
+  }
+  return out;
 }
 
 /**
@@ -353,18 +356,19 @@ export function renderPluginReadmeTables(readme: string, pluginDir: string): str
 export function manifestUpdates(
   claudeCode: { skills?: ListingSkill[]; commands?: string[] },
   pluginDir: string,
+  tree: PluginTree,
 ): ManifestUpdate[] {
   claudeCode.skills = manifestSkillsFromDisk(
-    pluginDir,
+    tree,
     (claudeCode.skills ?? []).map((s) => s.name),
   );
-  claudeCode.commands = manifestCommandsFromDisk(pluginDir, claudeCode.commands ?? []);
+  claudeCode.commands = manifestCommandsFromDisk(tree, claudeCode.commands ?? []);
 
-  // Queue the README only when its tables changed: --tag treats every queued path as an
-  // expected dirty file, and the README's prose is hand-written.
+  // Queue the README only when its tables changed: its prose is hand-written, and
+  // set-version --tag refuses a run that would still change a queued file.
   const readmePath = path.join(pluginDir, "README.md");
   const readme = fs.readFileSync(readmePath, "utf8");
-  const renderedReadme = renderPluginReadmeTables(readme, pluginDir);
+  const renderedReadme = renderPluginReadmeTables(readme, tree);
 
   return [
     {
@@ -374,7 +378,7 @@ export function manifestUpdates(
     },
     {
       path: path.join(pluginDir, "commands/ask.md"),
-      content: generateAskMd(claudeCode, path.join(pluginDir, "agents")),
+      content: generateAskMd(claudeCode, tree),
       label: ".claude-plugin/plugins/axiom/commands/ask.md",
     },
     ...(renderedReadme === readme

@@ -79,9 +79,21 @@ describe("generated Codex helpers", () => {
           assert.equal(signature.status, 0, `${name}: ${signature.stderr}`);
         }
         // Each refuses to start without its supervisor; a library that cannot load kills it instead.
-        for (const [name, status] of [["axui-mac-worker", 64], ["axui-simulator-worker", 64], ["axui-legacy-tree-worker", 2]] as const) {
-          const worker = spawnSync(path.join(runtime, name), [], { encoding: "utf8", timeout: 30_000, stdio: ["ignore", "pipe", "pipe"] });
-          assert.deepEqual([worker.status, worker.signal], [status, null], `${name}: ${worker.stderr}`);
+        // Stdin is a FIFO this process holds open, as a supervisor's pipe would be. With stdin at
+        // /dev/null the parent-EOF watchdog raced the usage check and exited 74 instead of 64 in
+        // about 1% of launches (measured 13 of 1,200; 0 of 1,200 with the FIFO). The child inherits
+        // the read-write handle, so it never sees end-of-input: SIGKILL keeps the timeout a real bound.
+        // The race itself is in the workers, which start the watchdog before the usage check.
+        const fifo = path.join(temp, "worker-stdin");
+        assert.equal(spawnSync("/usr/bin/mkfifo", [fifo]).status, 0);
+        const stdin = fs.openSync(fifo, "r+");
+        try {
+          for (const [name, status] of [["axui-mac-worker", 64], ["axui-simulator-worker", 64], ["axui-legacy-tree-worker", 2]] as const) {
+            const worker = spawnSync(path.join(runtime, name), [], { encoding: "utf8", timeout: 30_000, stdio: [stdin, "pipe", "pipe"], killSignal: "SIGKILL" });
+            assert.deepEqual([worker.status, worker.signal], [status, null], `${name}: ${worker.stderr}`);
+          }
+        } finally {
+          fs.closeSync(stdin);
         }
         for (const name of ["axui", "axui-legacy-tree-worker", "axui-mac-worker", "axui-simulator-worker", "axui-computed-voiceover"]) {
           const archs = spawnSync("/usr/bin/lipo", ["-archs", path.join(runtime, name)], { encoding: "utf8" });

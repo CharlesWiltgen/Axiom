@@ -1,6 +1,6 @@
 interface:
   display_name: "Modernize"
-  short_description: "The user wants to modernize iOS code, migrate from ObservableObject to @Observable, update @StateObject to @State, or..."
+  short_description: "Modernize iOS code"
   default_prompt: "Use $axiom-modernize to modernize this project."
 policy:
   allow_implicit_invocation: false

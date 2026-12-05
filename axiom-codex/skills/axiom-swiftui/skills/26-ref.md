@@ -1369,7 +1369,7 @@ Apps must support resizable windows on iPad.
 
 - **Performance**: Profile with new SwiftUI Instrument; use lazy stacks in nested ScrollViews; trust automatic list performance improvements
 - **Liquid Glass**: Recompile and test first; use toolbar spacers; attach `.toolbar {}` to individual views (not NavigationStack); remove `presentationBackground` from sheets; use `GlassEffectContainer` for nearby glass elements
-- **Layout**: `.padding()` and `.safeAreaPadding()` add the same spacing on a safe-area device — use `.ignoresSafeArea()` when you actually want content at the edge. See `skills/layout-ref.md` for the measured comparison
+- **Layout**: `.padding()` and `.safeAreaPadding()` frame content identically, but `.safeAreaPadding` reports its length as safe area to descendants, so shape-style backgrounds bleed through it. Both move a `ScrollView`'s indicator in; `.contentMargins(_:_:for: .scrollContent)` keeps it at the edge. Use `.ignoresSafeArea()` only when you want content at the edge. See `skills/layout-ref.md` for the measured comparison
 - **Rich Text**: Bind `AttributedString` to `TextEditor`; constrain attributes for your UX
 - **Spatial (visionOS)**: Use `Alignment3D` for depth; `.manipulable()` only where it makes sense
 

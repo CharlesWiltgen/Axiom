@@ -1,5 +1,5 @@
 /**
- * Tests for scripts/docs-lint.ts (pre-deploy check 12u).
+ * Tests for scripts/docs-lint.ts (pre-deploy checks 12u, 12u-bis, 12v, 12w, 12x and 12y).
  *
  * Four defect classes that shipped on many docs pages without any review or gate
  * catching them, measured 2026-10-13 across 403 pages: "ask Claude" on 126 pages
@@ -10,7 +10,10 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { findMissingSidebarTargets, findMissingTools, findUnreachablePages, findNonLiteralSidebarLinks, findPluginReadmeDrift, lintDocPage, nestedFenceViolations, sidebarLinkTargets } from "./docs-lint.ts";
+import path from "node:path";
+import { readPluginTreeSync } from "../axiom-mcp/src/loader/plugin-tree.ts";
+import { readPluginMarkdown } from "./shared-sections.ts";
+import { findMissingSidebarTargets, findMissingTools, findUnreachablePages, findNonLiteralSidebarLinks, findPluginReadmeDrift, lintDocPage, lintPluginMarkdown, nestedFenceViolations, sidebarLinkTargets } from "./docs-lint.ts";
 
 const ROUTERS = new Set(["axiom-networking", "axiom-swiftui", "axiom-performance"]);
 const rules = (content: string) => lintDocPage(content, ROUTERS).map((f) => f.rule);
@@ -207,6 +210,71 @@ describe("lintDocPage — scope line against the real skills", () => {
   it("checks link ownership against a Related Skills heading too", () => {
     const page = scoped("energy-diag", " (in the `axiom-performance` suite)") + "\nSee [energy](/skills/debugging/energy).\n\n## Related Skills\n\n- [energy](/skills/debugging/energy) – patterns\n";
     assert.deepEqual(lint(page, "docs/diagnostic/energy-diag.md"), ["scope-related-dup"]);
+  });
+});
+
+// Ported from scripts/qa-check.sh, which ran only by hand (Axiom-a2lh).
+describe("lintDocPage — headings ending in a colon", () => {
+  it("flags one at any level, but not inside code", () => {
+    assert.deepEqual(rules("## Overview:\n\n```bash\n# a comment:\n```\n# Title:\n"), ["colon-heading", "colon-heading"]);
+  });
+});
+
+describe("lintDocPage — WWDC session numbers in headings", () => {
+  it("flags a session number in a heading at any level", () => {
+    assert.deepEqual(rules("## Apple Intelligence (WWDC 2025-260)\n\n### Batching — Session 10031\n\n## Tool calling (WWDC2025-286)\n\n## From WWDC 2025-260 Apple Intelligence\n"), ["wwdc-session-in-heading", "wwdc-session-in-heading", "wwdc-session-in-heading", "wwdc-session-in-heading"]);
+  });
+  const clean: Array<[string, string]> = [
+    ["a year label", "### Part 10: WWDC25 Changes\n"],
+    ["a year range", "## What changed 2024-2025\n"],
+    ["a year range after WWDC", "## WWDC 2025-2026 changes\n"],
+    ["a date", "## Released 2025-01-15\n"],
+    ["a code example header with its timestamp, which the style guide allows", "#### From WWDC 2025-241:9:32\n"],
+    ["a code example header naming only its session", "#### From WWDC 2021-10114\n"],
+    ["a code example header citing two sessions", "#### From WWDC 2025-241:9:32, 2021-10114\n"],
+    ["a resources heading", "## WWDC 2025 Sessions\n"],
+    ["a session number in prose", "Apple covered this in WWDC 2025-260.\n"],
+    ["a session number in a code block", "```\n## WWDC 2025-260\n```\n"],
+  ];
+  for (const [name, content] of clean) {
+    it(`leaves ${name} alone`, () => assert.deepEqual(rules(content), []));
+  }
+});
+
+describe("lintPluginMarkdown", () => {
+  const found = (rel: string, content: string) => lintPluginMarkdown(rel, content).map((f) => `${f.line} ${f.rule}`);
+  it("flags a heading at any level that ends in a colon, outside code", () => {
+    assert.deepEqual(found("skills/axiom-a/skills/x.md", "## Overview:\n\n```bash\n# a shell comment:\n```\n### Steps:  \n# Title:\n"), ["1 colon-heading", "6 colon-heading", "7 colon-heading"]);
+  });
+
+  it("flags a WWDC session number in a plugin heading, but not a code example header", () => {
+    assert.deepEqual(found("skills/axiom-a/skills/x.md", "### Pattern 6: Parallelization (WWDC 2018-408)\n#### From WWDC 2025-241:9:32\n"), ["1 wwdc-session-in-heading"]);
+  });
+  it("flags every shell form qa-check caught, in prose and in code, but not a fenced Critical Rules example", () => {
+    const text = "Use `bash -c 'x'` or `sh -ec 'y'`.\n```bash\nfind . | xargs grep x\n```\n```markdown\n## Critical Rules\n```\n";
+    assert.deepEqual(found("agents/a.md", text), ["1 shell-piping", "3 shell-piping"]);
+  });
+
+  it("flags a Critical Rules section and shell piping in an agent, but not elsewhere", () => {
+    const text = "## Critical Rules\n\nRun `find . | xargs grep x` or `sh -c 'y'`.\nNote: Cannot use xargs here.\n";
+    assert.deepEqual([found("agents/a.md", text), found("skills/axiom-a/SKILL.md", text)], [
+      ["1 critical-rules", "3 shell-piping"],
+      [],
+    ]);
+  });
+  // A router's frontmatter is checked against an allowlist by the Cursor build
+  // (CURSOR_ALLOWED_SKILL_FIELDS), which pre-deploy runs; a sub-skill has none at all.
+  it("flags frontmatter in a sub-skill, but not in a router or an agent", () => {
+    const text = "---\nname: x\nskill_type: discipline\n---\n\n# X\n";
+    assert.deepEqual(
+      [found("skills/axiom-a/skills/x.md", text), found("skills/axiom-a/SKILL.md", text), found("agents/a.md", text)],
+      [["1 subskill-frontmatter"], [], []],
+    );
+  });
+  it("passes on the real plugin's markdown", () => {
+    const pluginDir = path.join(import.meta.dirname, "../.claude-plugin/plugins/axiom");
+    const files = readPluginMarkdown(pluginDir, readPluginTreeSync(pluginDir));
+    assert.deepEqual(Object.entries(files).flatMap(([rel, content]) => lintPluginMarkdown(rel, content).map((f) => `${rel}:${f.line} ${f.rule}`)), []);
   });
 });
 

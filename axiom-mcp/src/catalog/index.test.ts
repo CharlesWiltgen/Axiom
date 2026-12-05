@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { buildCatalog } from './index.js';
+import { join } from 'path';
+import { buildCatalog, SLUG_TO_LABEL, SUITE_CATEGORY_SLUGS } from './index.js';
 import type { Skill, Agent } from '../loader/parser.js';
 import { makeSkill, makeAgent } from '../test-helpers.js';
+import { readPluginTreeSync } from '../loader/plugin-tree.js';
 
 describe('buildCatalog', () => {
   it('categorizes skills and includes agents', () => {
@@ -143,5 +145,38 @@ describe('buildCatalog', () => {
     expect(result.totalAgents).toBe(0);
     expect(result.agents).toEqual([]);
     expect(Object.keys(result.categories)).toEqual([]);
+  });
+});
+
+// Axiom-59x1: the router map named 15 of 26 suites and the annotation generator guessed from
+// suite names, so every sub-skill of security, payments, health, macOS, watchOS, swift and
+// tools landed in "General" (64 skills).
+describe('SUITE_CATEGORY_SLUGS', () => {
+  it('names every suite in the plugin, and each slug has a catalog label', () => {
+    const suites = readPluginTreeSync(join(import.meta.dirname, '../../../.claude-plugin/plugins/axiom')).suites.map((s) => s.name);
+    expect(Object.keys(SUITE_CATEGORY_SLUGS).sort()).toEqual(suites);
+    expect(Object.values(SUITE_CATEGORY_SLUGS).filter((slug) => !SLUG_TO_LABEL[slug])).toEqual([]);
+    expect(Object.values(SUITE_CATEGORY_SLUGS)).not.toContain('general');
+  });
+});
+
+describe('buildCatalog suite fallback', () => {
+  it('files a sub-skill with no annotation under its suite category, not General', () => {
+    const skills = new Map<string, Skill>([
+      ['axiom-watchos--complications-new', makeSkill({ name: 'axiom-watchos--complications-new', description: 'New complications' })],
+    ]);
+    const result = buildCatalog(skills, new Map());
+    expect(Object.keys(result.categories)).toEqual(['watchOS']);
+  });
+});
+
+describe('buildCatalog category filter', () => {
+  it('accepts a slug as well as a label', () => {
+    const skills = new Map<string, Skill>([
+      ['axiom-security--keychain', makeSkill({ name: 'axiom-security--keychain', description: 'Keychain', category: 'security' })],
+      ['axiom-data--swiftdata', makeSkill({ name: 'axiom-data--swiftdata', description: 'SwiftData', category: 'data' })],
+    ]);
+    const names = (filter: string) => Object.values(buildCatalog(skills, new Map(), filter).categories).flatMap((c) => c.skills.map((s) => s.name));
+    expect([names('Security & Privacy'), names('security')]).toEqual([['axiom-security--keychain'], ['axiom-security--keychain']]);
   });
 });

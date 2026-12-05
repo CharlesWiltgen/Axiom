@@ -271,7 +271,7 @@ Use this skill when you encounter:
 - Handing App Clip data off to the full app on upgrade
 - "My App Clip link does nothing"
 
-**Why app-clips**: App Clips ship embedded in the full app and live under tight size (10/15/100 MB), entitlement, and capability limits. The discipline covers the size tiers, entitlements, AASA, and data handoff; the reference has the tables.
+**Why app-clips**: App Clips ship embedded in the full app and live under tight size (15 MB with any physical invocation, 100 MB digital-only), entitlement, and capability limits. The discipline covers the size tiers, entitlements, AASA, and data handoff; the reference has the tables.
 
 **Reference**: `skills/app-clips.md`, `skills/app-clips-ref.md`
 

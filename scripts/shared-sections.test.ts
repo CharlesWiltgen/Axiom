@@ -14,12 +14,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { GENERATED_PREFIX } from "./inline-auditors.ts";
+import { readPluginTreeSync, scanPluginTreeSync } from "../axiom-mcp/src/loader/plugin-tree.ts";
 import {
   checkSharedSections,
   endMarkerFor,
   findSection,
   MIN_SHARED_PARAGRAPH,
   readCommittedVersions,
+  readPluginMarkdown,
   replaceSection,
   type SharedSection,
   sharedSectionErrors,
@@ -529,9 +531,37 @@ describe("command line", () => {
   });
 });
 
+describe("readPluginMarkdown", () => {
+  it("reads the content tree through the plugin-tree reader and the rest of the plugin, following no link", () => {
+    const pluginDir = fs.mkdtempSync(path.join(os.tmpdir(), "shared-sections-plugin-"));
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), "shared-sections-outside-"));
+    try {
+      const write = (rel: string) => {
+        fs.mkdirSync(path.dirname(path.join(pluginDir, rel)), { recursive: true });
+        fs.writeFileSync(path.join(pluginDir, rel), `# ${rel}\n`);
+      };
+      for (const rel of ["skills/axiom-a/SKILL.md", "skills/axiom-a/skills/guide.md", "skills/axiom-a/skills/.draft.md", "agents/fixer.md", "commands/audit.md", "hooks/notes.md", "README.md"]) write(rel);
+      fs.writeFileSync(path.join(outside, "x.md"), "# X\n");
+      fs.symlinkSync(outside, path.join(pluginDir, "hooks/linked"));
+      fs.symlinkSync(outside, path.join(pluginDir, "skills/axiom-linked"));
+      assert.deepEqual(Object.keys(readPluginMarkdown(pluginDir, scanPluginTreeSync(pluginDir))), [
+        "README.md",
+        "agents/fixer.md",
+        "commands/audit.md",
+        "hooks/notes.md",
+        "skills/axiom-a/SKILL.md",
+        "skills/axiom-a/skills/guide.md",
+      ]);
+    } finally {
+      fs.rmSync(pluginDir, { recursive: true, force: true });
+      fs.rmSync(outside, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("plugin repository", () => {
   it("has every registered copy matching its source and no unregistered copies", () => {
     const pluginDir = path.join(import.meta.dirname!, "../.claude-plugin/plugins/axiom");
-    assert.deepEqual(checkSharedSections(pluginDir), { errors: [], warnings: [] });
+    assert.deepEqual(checkSharedSections(pluginDir, readPluginTreeSync(pluginDir)), { errors: [], warnings: [] });
   });
 });

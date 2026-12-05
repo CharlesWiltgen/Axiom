@@ -13,7 +13,7 @@
  * Recognized forms (the `axiom:` plugin prefix is informational — resolution
  * is by basename existence, NOT suite-correct routing; check-cross-refs.js
  * owns structural sibling/child correctness):
- *   /skill axiom-build          bare name — top-level routers/standalone skills
+ *   /skill axiom-build          bare name — a router suite
  *   /skill axiom:build-perf     plugin-namespaced — `<name>` is the lookup key
  *
  * `validTargets` must contain top-level skill names (e.g. "axiom-build") AND

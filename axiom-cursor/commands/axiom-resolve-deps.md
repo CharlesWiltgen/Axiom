@@ -3,7 +3,6 @@ name: axiom-resolve-deps
 description: "Diagnose and resolve Swift Package Manager dependency conflicts (Delegate to the `spm-conflict-resolver` subagent)"
 ---
 
-
 # Resolve Dependency Conflicts
 
 Delegate to the **spm-conflict-resolver** subagent to diagnose Swift Package Manager resolution failures, version conflicts, and the link errors they cause.

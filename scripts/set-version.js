@@ -7,7 +7,8 @@ import { VERSION_RE, VERSION_CORE } from './version-regex.js';
 import { isCursorGeneratedPath } from './cursor-output.js';
 import { isCodexGeneratedPath } from './codex-output.js';
 import { DOC_STAT_FILES, docStatValues, foldDocStats } from './doc-stats.js';
-import { isGeneratedSubSkill } from './inline-auditors.ts';
+import { renderSkillMap, skillMapJson, skillTotals } from './skill-map.ts';
+import { readPluginTreeSync } from '../axiom-mcp/src/loader/plugin-tree.ts';
 import { manifestUpdates } from './manifest.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -30,86 +31,23 @@ const root = path.join(__dirname, '..');
 const pluginDir = path.join(root, '.claude-plugin/plugins/axiom');
 
 try {
-  // Auto-count components
-  const skillsDir = path.join(pluginDir, 'skills');
-  if (!fs.existsSync(skillsDir)) {
-    throw new Error(`Skills directory not found: ${skillsDir}`);
-  }
-  // Recursively find all skill content units.
-  // A "skill" is either:
-  //   - A standalone SKILL.md (directory has no skills/ subdir)
-  //   - Each skills/*.md file in a skill suite (directory has skills/ subdir)
-  // Skill suite SKILL.md files are routers, not counted as skills.
-  const skillNames = [];
-  let suiteCount = 0;
-  function findSkills(dir) {
-    for (const name of fs.readdirSync(dir)) {
-      const fullPath = path.join(dir, name);
-      const stat = fs.statSync(fullPath, { throwIfNoEntry: false });
-      if (!stat?.isDirectory()) continue;
-      const skillFile = path.join(fullPath, 'SKILL.md');
-      const refsDir = path.join(fullPath, 'skills');
-      if (fs.existsSync(skillFile)) {
-        if (fs.existsSync(refsDir) && fs.statSync(refsDir).isDirectory()) {
-          // Skill suite: count each skills/*.md as a skill, not the SKILL.md
-          suiteCount++;
-          for (const ref of fs.readdirSync(refsDir)) {
-            if (!ref.endsWith('.md')) continue;
-            // Router-inlined auditors are generated mirrors of agents (already
-            // counted in the agent total) — see scripts/inline-auditors.ts.
-            // Counting them here would inflate the advertised skill count with
-            // duplicated content rather than new capability.
-            const refContent = fs.readFileSync(path.join(refsDir, ref), 'utf8');
-            if (isGeneratedSubSkill(refContent)) continue;
-            skillNames.push(ref.replace(/\.md$/, ''));
-          }
-        } else {
-          // Standalone skill
-          skillNames.push(name);
-        }
-      }
-      // Recurse into subdirectories (e.g., axiom-ios-ml/coreml/)
-      findSkills(fullPath);
-    }
-  }
-  findSkills(skillsDir);
-
-  const skillsCount = skillNames.length;
-
-  // Count skills by type
-  let disciplineCount = 0;
-  let referenceCount = 0;
-  let diagnosticCount = 0;
-
-  for (const skillName of skillNames) {
-    if (skillName.endsWith('-ref')) {
-      referenceCount++;
-    } else if (skillName.endsWith('-diag')) {
-      diagnosticCount++;
-    } else {
-      disciplineCount++;
-    }
-  }
-
-  const agentsDir = path.join(pluginDir, 'agents');
-  if (!fs.existsSync(agentsDir)) {
-    throw new Error(`Agents directory not found: ${agentsDir}`);
-  }
-  const agentsCount = fs.readdirSync(agentsDir)
-    .filter(name => {
-      const stat = fs.statSync(path.join(agentsDir, name), { throwIfNoEntry: false });
-      return stat?.isFile() && name.endsWith('.md');
-    }).length;
-
-  const commandsDir = path.join(pluginDir, 'commands');
-  if (!fs.existsSync(commandsDir)) {
-    throw new Error(`Commands directory not found: ${commandsDir}`);
-  }
-  const commandsCount = fs.readdirSync(commandsDir)
-    .filter(name => {
-      const stat = fs.statSync(path.join(commandsDir, name), { throwIfNoEntry: false });
-      return stat?.isFile() && name.endsWith('.md');
-    }).length;
+  // One strict read of the plugin tree (axiom-mcp/src/loader/plugin-tree.ts) feeds every
+  // count and generated file below: a layout it cannot represent, a missing skills/,
+  // agents/ or commands/ included, stops the run before any write.
+  const tree = readPluginTreeSync(pluginDir);
+  // Skills are counted once, by scripts/skill-map.ts: the Skill Map cards, stats.json and
+  // metadata.txt all come from the same render, so the headline totals equal the card sums
+  // (Axiom-792k).
+  const skillMapCards = renderSkillMap(tree);
+  const {
+    discipline: disciplineCount,
+    reference: referenceCount,
+    diagnostic: diagnosticCount,
+    skills: skillsCount,
+    routers: suiteCount,
+  } = skillTotals(skillMapCards);
+  const agentsCount = tree.agents.length;
+  const commandsCount = tree.commands.length;
 
   // Generate stats.json for VitePress
   const statsPath = path.join(root, 'docs/.vitepress/theme/stats.json');
@@ -133,6 +71,13 @@ try {
     label: 'docs/.vitepress/theme/stats.json'
   });
 
+  // The Skill Map page's per-suite cards, from the same render as the totals above.
+  updates.push({
+    path: path.join(root, 'docs/.vitepress/theme/skill-map.json'),
+    content: skillMapJson(skillMapCards),
+    label: 'docs/.vitepress/theme/skill-map.json'
+  });
+
   // 1. Read and prepare claude-code.json update
   const claudeCodePath = path.join(pluginDir, 'claude-code.json');
   if (!fs.existsSync(claudeCodePath)) {
@@ -148,7 +93,7 @@ try {
   // Regenerate the frontmatter-derived artifacts — the skills array and the
   // /axiom:ask built from it. Same code path as `npm run build:manifest`, so a
   // content-only regeneration and a release cannot diverge.
-  updates.push(...manifestUpdates(claudeCode, pluginDir));
+  updates.push(...manifestUpdates(claudeCode, pluginDir, tree));
 
   // 1b. Prepare .claude-plugin/plugin.json — the manifest Claude Code actually
   // reads. Without it the plugin name falls back to the install directory (a
@@ -318,15 +263,22 @@ try {
     throw new Error(`set-version would write ${[...new Set(duplicates)].map((p) => path.relative(root, p)).join(', ')} more than once; merge those updates`);
   }
 
-  // --tag preflight: refuse on dirty tree (other than expected files) or existing tag
+  // --tag preflight: refuse when this run would change a file, on a dirty tree (other than
+  // Cursor/Codex output, regenerated below), or on an existing tag
   if (tagFlag) {
-    // Only files this run will actually change may be dirty. Every update is queued even when
-    // its content already matches disk (package.json, config.ts, marketplace.json…), so trusting
-    // the whole queue let an uncommitted version bump, or a hand edit to any always-queued file,
-    // pass this check and tag a HEAD that lacks it.
-    const expectedRelative = new Set(updates
+    // Every update is queued even when its content already matches disk, so the check below
+    // compares content: any queued file this run would still change means HEAD lacks it.
+    const wouldChange = new Set(updates
       .filter((u) => !fs.existsSync(u.path) || fs.readFileSync(u.path, 'utf8') !== u.content)
       .map((u) => path.relative(root, u.path)));
+    // The tag names HEAD, so a run that would still change a file would tag a commit that
+    // lacks it. /xpublish bumps and commits first, then tags, so this run must be a no-op.
+    if (wouldChange.size) {
+      throw new Error(
+        `--tag refused: this run would still change files HEAD does not have. Run without --tag, commit the result, then tag:\n  ` +
+        [...wouldChange].join('\n  ')
+      );
+    }
     let status;
     try {
       status = execSync('git status --porcelain', { cwd: root, encoding: 'utf8' });
@@ -340,7 +292,7 @@ try {
     // still blocks. (Codex joined this carve-out on 2026-09-05, when set-version
     // started regenerating it — before that it was correctly treated as a sibling.)
     const unexpected = dirtyFiles.filter(
-      (f) => !expectedRelative.has(f) && !isCursorGeneratedPath(f) && !isCodexGeneratedPath(f),
+      (f) => !isCursorGeneratedPath(f) && !isCodexGeneratedPath(f),
     );
     if (unexpected.length) {
       throw new Error(
@@ -402,6 +354,13 @@ try {
 
   // Create annotated tag (after successful writes) if --tag passed
   if (tagFlag) {
+    // The Cursor and Codex builds above may have rewritten output that HEAD lacks; the
+    // preflight exempted those paths because this run regenerates them. Tag only a HEAD
+    // that already matches what this run produced.
+    const leftover = execSync('git status --porcelain', { cwd: root, encoding: 'utf8' }).trim();
+    if (leftover) {
+      throw new Error(`--tag refused: the working tree differs from HEAD after regeneration; commit it, then tag:\n  ${leftover.split('\n').join('\n  ')}`);
+    }
     try {
       execSync(`git tag -a v${version} -m "Axiom v${version}"`, { cwd: root, stdio: 'pipe' });
     } catch (err) {
@@ -411,7 +370,7 @@ try {
 
   // Success - print summary
   console.log(`✓ Version set to ${version}`);
-  console.log(`  Skills: ${skillsCount} (${disciplineCount} discipline, ${referenceCount} reference, ${diagnosticCount} diagnostic)${suiteCount > 0 ? ` across ${suiteCount} skill suite(s)` : ''}`);
+  console.log(`  Skills: ${skillsCount} (${disciplineCount} discipline, ${referenceCount} reference, ${diagnosticCount} diagnostic) across ${suiteCount} skill suites`);
   console.log(`  Agents: ${agentsCount}`);
   console.log(`  Commands: ${commandsCount}`);
   console.log();

@@ -2,23 +2,27 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { allSubSkills, scanPluginTreeSync } from '../axiom-mcp/src/loader/plugin-tree.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const root = path.join(__dirname, '..');
-// An optional argument points the check at another skills tree (tests use it).
-const skillsRoot = process.argv[2] ? path.resolve(process.argv[2]) : path.join(root, '.claude-plugin/plugins/axiom/skills');
+// An optional argument points the check at another plugin folder (tests use it).
+const pluginDir = process.argv[2] ? path.resolve(process.argv[2]) : path.join(root, '.claude-plugin/plugins/axiom');
+const skillsRoot = path.join(pluginDir, 'skills');
+// The plugin-tree reader every tool shares. Pre-deploy runs this as a separate process and
+// reports layout problems in check 9, so this checks the valid rest and says what it skipped.
+const tree = scanPluginTreeSync(pluginDir);
+if (tree.problems.length) {
+  console.log(`⚠ ${tree.problems.length} plugin layout problem(s), such as ${tree.problems[0]}; checked the rest (pre-deploy check 9 lists them all)`);
+}
 const manifestPath = path.join(root, '.claude-plugin/plugins/axiom/claude-code.json');
 
 const NON_SUITE_AXIOM_TOKENS = new Set(['axiom-mcp', 'axiom-marketplace']);
 
 const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 const manifestSuites = new Set(manifest.skills.map(s => s.name));
-const filesystemSuites = new Set(
-  fs.readdirSync(skillsRoot, { withFileTypes: true })
-    .filter(e => e.isDirectory() && e.name.startsWith('axiom-'))
-    .map(e => e.name)
-);
+const filesystemSuites = new Set(tree.suites.map(s => s.name).filter(name => name.startsWith('axiom-')));
 const validSuites = new Set([...manifestSuites, ...filesystemSuites]);
 // axiom-tools is intentionally NOT in claude-code.json: it's the always-on
 // onboarding/tools suite injected via the session-start hook (not a routed
@@ -29,18 +33,14 @@ const unmanifested = [...filesystemSuites].filter(s => !manifestSuites.has(s) &&
 
 const validChildren = new Map();
 const childToSuites = new Map();
-for (const suite of fs.readdirSync(skillsRoot)) {
-  const suiteSkillsDir = path.join(skillsRoot, suite, 'skills');
-  if (!fs.existsSync(suiteSkillsDir)) continue;
+for (const suite of tree.suites) {
   const children = new Set();
-  for (const f of fs.readdirSync(suiteSkillsDir)) {
-    if (!f.endsWith('.md')) continue;
-    const basename = f.replace(/\.md$/, '');
-    children.add(basename);
-    if (!childToSuites.has(basename)) childToSuites.set(basename, []);
-    childToSuites.get(basename).push(suite);
+  for (const sub of allSubSkills(suite)) {
+    children.add(sub.name);
+    if (!childToSuites.has(sub.name)) childToSuites.set(sub.name, []);
+    childToSuites.get(sub.name).push(suite.name);
   }
-  validChildren.set(suite, children);
+  validChildren.set(suite.name, children);
 }
 
 function levenshtein(a, b) {
@@ -89,13 +89,6 @@ function report(file, lineNum, severity, ref, hint) {
   (severity === 'error' ? errors : warnings).push(`${rel}:${lineNum}: ${msg}`);
 }
 
-function* walkSkillFiles(dir) {
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) yield* walkSkillFiles(full);
-    else if (entry.isFile() && entry.name.endsWith('.md')) yield full;
-  }
-}
 
 const SUITE_REF = /(?:[`*_]+)?\baxiom-([a-z0-9-]+)(?:[`*_]+)?(?:\s*\(([^)]*)\)|\/skills\/([a-z0-9-]+)\.md)?/g;
 const CHILD_PATH = /\bskills\/([a-z0-9-]+)\.md/g;
@@ -106,7 +99,7 @@ const FRONTMATTER = /^---\n[\s\S]*?\n---\n/;
 let filesScanned = 0;
 let refsChecked = 0;
 
-for (const file of walkSkillFiles(skillsRoot)) {
+for (const file of tree.suites.flatMap(s => [s.skillFile, ...allSubSkills(s).map(x => x.path)])) {
   filesScanned++;
   const rel = path.relative(skillsRoot, file);
   const fileSuite = rel.split(path.sep)[0];
@@ -186,13 +179,10 @@ if (errors.length) {
   console.log(`\n${errors.length} broken cross-reference${errors.length === 1 ? '' : 's'}.`);
   process.exit(1);
 }
-// Every suite SKILL.md and every skills/*.md listed independently above must have
-// been walked; a walk that drops sub-skills otherwise passes on what's left.
-const expectedFiles = [...validChildren.values()].reduce((n, c) => n + c.size, 0) +
-  fs.readdirSync(skillsRoot).filter(d => fs.existsSync(path.join(skillsRoot, d, 'SKILL.md'))).length;
-if (filesScanned === 0 || refsChecked === 0 || filesScanned < expectedFiles) {
+// The file list comes from the plugin-tree reader, whose completeness scripts/plugin-tree.test.ts
+// checks against git; this guards against an empty tree or a regex that stopped matching.
+if (filesScanned === 0 || refsChecked === 0) {
   const reason = filesScanned === 0 ? `no skill files under ${skillsRoot}`
-    : filesScanned < expectedFiles ? `scanned ${filesScanned} skill files but ${expectedFiles} exist`
     : `no \`skills/*.md\` references found in ${filesScanned} skill files`;
   console.log(`✖ ${reason}; the check can't vouch for anything.`);
   process.exit(1);

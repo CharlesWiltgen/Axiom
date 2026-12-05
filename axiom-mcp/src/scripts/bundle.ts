@@ -11,13 +11,14 @@
  *   node scripts/bundle.js /path/to/plugin
  */
 
-import { readdir, readFile, writeFile, mkdir, stat, copyFile, chmod } from 'fs/promises';
+import { readFile, writeFile, mkdir, stat, copyFile, chmod } from 'fs/promises';
 import { join } from 'path';
 import { fileURLToPath } from 'url';
-import { parseSkill, parseCommand, parseAgent, parseReferenceFile, applyAnnotations, isGeneratedSubSkill } from '../loader/parser.js';
+import { parseSkill, parseCommand, parseAgent, parseReferenceFile, applyAnnotations } from '../loader/parser.js';
+import { readPluginTree } from '../loader/plugin-tree.js';
 import type { Skill, SkillAnnotations } from '../loader/parser.js';
 import type { BundleV2 } from '../loader/types.js';
-import { SkillSourceError, isMissingFile, readExistingAnnotations, readSource } from './generate-annotations.js';
+import { SkillSourceError, readExistingAnnotations, readSource } from './generate-annotations.js';
 import { buildIndex, serializeIndex } from '../search/index.js';
 import { buildCatalog } from '../catalog/index.js';
 import { MCP_PACKAGED_BINARIES } from '../tools/binaries.js';
@@ -51,53 +52,25 @@ export async function generateBundle(pluginPath: string): Promise<BundleV2> {
   // Load annotations for MCP metadata
   const annotations = await loadAnnotations();
 
-  // Load skills recursively (skills/<name>/SKILL.md and skills/<parent>/<name>/SKILL.md)
-  const skillsDir = join(pluginPath, 'skills');
-
-  async function loadSkillsFromDir(dir: string): Promise<void> {
-    const entries = await readdir(dir);
-    for (const entry of entries) {
-      if (entry.startsWith('.')) continue;   // editor locks, AppleDouble copies, .DS_Store
-      const entryPath = join(dir, entry);
-      const entryStat = await stat(entryPath);
-
-      if (entryStat.isDirectory()) {
-        const skillFile = join(entryPath, 'SKILL.md');
-        const content = await readSource(skillFile);
-        // Load reference files from skills/ subdirectory (suite pattern)
-        if (content !== null) {
-          const skill = applyAnnotations(parseSource(skillFile, () => parseSkill(content, entry)), annotations);
-          bundle.skills[skill.name] = skill;
-          const refsDir = join(entryPath, 'skills');
-          let refEntries: string[] = [];
-          try {
-            refEntries = await readdir(refsDir);
-          } catch (error) {
-            if (!isMissingFile(error)) throw new SkillSourceError(refsDir, `can't be listed (${(error as Error).message})`, { cause: error });
-          }
-          for (const refFile of refEntries) {
-            // Dot files are editor locks and macOS AppleDouble copies, never sources.
-            if (refFile.startsWith('.') || !refFile.endsWith('.md')) continue;
-            const refPath = join(refsDir, refFile);
-            const refContent = await readSource(refPath, { mustExist: true });
-            if (refContent === null) continue;
-            // Bundling the inlined copies would double-count and trip the
-            // pre-deploy mcp-fidelity check. See isGeneratedSubSkill in loader/parser.ts.
-            if (isGeneratedSubSkill(refContent)) continue;
-            const refSkill = applyAnnotations(
-              parseSource(refPath, () => parseReferenceFile(refContent, refFile, entry)),
-              annotations,
-            );
-            bundle.skills[refSkill.name] = refSkill;
-          }
-        }
-        // Recurse into subdirectories (e.g., axiom-ai/coreml/)
-        await loadSkillsFromDir(entryPath);
-      }
+  // The plugin-tree reader every tool shares; a layout it cannot represent stops the bundle.
+  const tree = await readPluginTree(pluginPath);
+  for (const suite of tree.suites) {
+    const content = await readSource(suite.skillFile, { mustExist: true });
+    if (content === null) continue;
+    const skill = applyAnnotations(parseSource(suite.skillFile, () => parseSkill(content, suite.name)), annotations);
+    bundle.skills[skill.name] = skill;
+    // The tree keeps generated auditor copies apart: MCP ships each auditor as an agent,
+    // so bundling the copies would double-count and trip pre-deploy's mcp-fidelity check.
+    for (const sub of suite.subSkills) {
+      const refContent = await readSource(sub.path, { mustExist: true });
+      if (refContent === null) continue;
+      const refSkill = applyAnnotations(
+        parseSource(sub.path, () => parseReferenceFile(refContent, sub.file, suite.name)),
+        annotations,
+      );
+      bundle.skills[refSkill.name] = refSkill;
     }
   }
-
-  await loadSkillsFromDir(skillsDir);
   console.log(`Found ${Object.keys(bundle.skills).length} skills`);
 
   // Warn about orphaned annotation entries (typos, renames, deletions)
@@ -110,28 +83,20 @@ export async function generateBundle(pluginPath: string): Promise<BundleV2> {
   }
 
   // Load commands
-  const commandsDir = join(pluginPath, 'commands');
-  const commandFiles = (await readdir(commandsDir)).filter(f => !f.startsWith('.') && f.endsWith('.md'));
-  console.log(`Found ${commandFiles.length} command files`);
-
-  for (const file of commandFiles) {
-    const path = join(commandsDir, file);
-    const content = await readSource(path, { mustExist: true });
+  console.log(`Found ${tree.commands.length} command files`);
+  for (const file of tree.commands) {
+    const content = await readSource(file.path, { mustExist: true });
     if (content === null) continue;
-    const command = parseSource(path, () => parseCommand(content, file));
+    const command = parseSource(file.path, () => parseCommand(content, file.file));
     bundle.commands[command.name] = command;
   }
 
   // Load agents
-  const agentsDir = join(pluginPath, 'agents');
-  const agentFiles = (await readdir(agentsDir)).filter(f => !f.startsWith('.') && f.endsWith('.md'));
-  console.log(`Found ${agentFiles.length} agent files`);
-
-  for (const file of agentFiles) {
-    const path = join(agentsDir, file);
-    const content = await readSource(path, { mustExist: true });
+  console.log(`Found ${tree.agents.length} agent files`);
+  for (const file of tree.agents) {
+    const content = await readSource(file.path, { mustExist: true });
     if (content === null) continue;
-    const agent = parseSource(path, () => parseAgent(content, file));
+    const agent = parseSource(file.path, () => parseAgent(content, file.file));
     bundle.agents[agent.name] = agent;
   }
 

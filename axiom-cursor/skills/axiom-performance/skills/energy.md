@@ -256,7 +256,7 @@ func application(_ application: UIApplication,
 
 **Problem**: Loading all data upfront causes CPU spikes and memory pressure.
 
-#### ❌ Anti-Pattern — Eager loading (from WWDC25-226)
+#### ❌ Anti-Pattern — Eager loading (from WWDC25)
 ```swift
 // BAD: Creates and renders ALL views upfront
 // From WWDC25-226: This caused CPU spike and hang
@@ -278,7 +278,7 @@ LazyVStack {
 }
 ```
 
-#### ❌ Anti-Pattern — Repeated parsing (from WWDC25-226)
+#### ❌ Anti-Pattern — Repeated parsing (from WWDC25)
 ```swift
 // BAD: Parses JSON file on every location update
 // From WWDC25-226: Caused continuous CPU drain during commute
@@ -373,7 +373,7 @@ for try await update in CLLocationUpdate.liveUpdates() {
 
 **Problem**: Background tasks that run too long or too often drain battery.
 
-#### EMRCA Principles (from WWDC25-227)
+#### EMRCA Principles (from WWDC25)
 
 Your background work must be:
 - **E**fficient — Design lightweight, purpose-driven tasks
@@ -641,7 +641,7 @@ For app-level reactions outside a view hierarchy, observe the typed notification
 
 ## Real-World Examples
 
-### Example 1: Video Streaming App with Eager Loading (WWDC25-226)
+### Example 1: Video Streaming App with Eager Loading (WWDC25)
 
 **Symptom**: CPU power impact jumped from 1 to 21 when opening Library pane. UI hung.
 
@@ -672,7 +672,7 @@ LazyVStack {
 
 ---
 
-### Example 2: Location-Based Suggestions with Repeated Parsing (WWDC25-226)
+### Example 2: Location-Based Suggestions with Repeated Parsing (WWDC25)
 
 **Symptom**: User commuting reported massive battery drain. Developer couldn't reproduce at desk.
 

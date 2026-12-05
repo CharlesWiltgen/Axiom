@@ -1,6 +1,6 @@
 ---
 name: axiom-audit-camera
-description: Use this agent to scan Swift code for camera, video, and audio capture issues including deprecated APIs, missing interruption handlers, threading violations, and permission anti-patterns.
+description: Use to scan Swift code for camera, video, and audio capture issues including deprecated APIs, missing interruption handlers, threading violations, and permission anti-patterns.
 license: MIT
 ---
 # Camera & Capture Auditor Agent

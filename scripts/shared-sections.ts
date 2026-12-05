@@ -28,7 +28,8 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { parseReferenceFile } from "../axiom-mcp/src/loader/parser.ts";
-import { isGeneratedSubSkill } from "./inline-auditors.ts";
+import { contentFiles, isGeneratedSubSkill, readPluginTreeSync } from "../axiom-mcp/src/loader/plugin-tree.ts";
+import type { PluginTree } from "../axiom-mcp/src/loader/plugin-tree.ts";
 
 export type SharedSection = { heading: string; source: string; targets: string[] };
 
@@ -400,15 +401,31 @@ export function syncSharedSections(
   return { files: working, changed: [...changed], errors };
 }
 
-function readPluginMarkdown(pluginDir: string): Record<string, string> {
+/**
+ * Every markdown file in the plugin, keyed by its path relative to the plugin. skills/,
+ * agents/ and commands/ come from the plugin tree, so this sees what every other tool
+ * sees; the rest of the plugin (hooks/, tools/, the README) is walked too, so a pasted
+ * copy there is still reported. No link is followed.
+ */
+export function readPluginMarkdown(pluginDir: string, tree: PluginTree): Record<string, string> {
+  const found = contentFiles(tree);
+  const walk = (dir: string) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (dir === pluginDir && CONTENT_ROOTS.has(entry.name)) continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.isFile() && entry.name.endsWith(".md")) found.push(full);
+    }
+  };
+  walk(pluginDir);
   const files: Record<string, string> = {};
-  for (const entry of fs.readdirSync(pluginDir, { recursive: true, withFileTypes: true })) {
-    if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
-    const full = path.join(entry.parentPath, entry.name);
-    files[path.relative(pluginDir, full).split(path.sep).join("/")] = fs.readFileSync(full, "utf8");
+  for (const full of found.map((f) => path.relative(pluginDir, f).split(path.sep).join("/")).sort()) {
+    files[full] = fs.readFileSync(path.join(pluginDir, full), "utf8");
   }
   return files;
 }
+
+const CONTENT_ROOTS = new Set(["skills", "agents", "commands"]);
 
 /**
  * The HEAD version of each of `files` (paths relative to `dir`). A file new since
@@ -443,10 +460,10 @@ export function readCommittedVersions(
 const registeredFiles =
   () => [...new Set(SHARED_SECTIONS.flatMap((s) => [s.source, ...s.targets]))];
 
-export function checkSharedSections(pluginDir: string): { errors: string[]; warnings: string[] } {
+export function checkSharedSections(pluginDir: string, tree: PluginTree): { errors: string[]; warnings: string[] } {
   const committed = readCommittedVersions(pluginDir, registeredFiles());
   return {
-    errors: sharedSectionErrors(SHARED_SECTIONS, readPluginMarkdown(pluginDir), [
+    errors: sharedSectionErrors(SHARED_SECTIONS, readPluginMarkdown(pluginDir, tree), [
       committed.versions,
     ]),
     warnings: committed.warnings,
@@ -467,15 +484,16 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === import.meta.filename
     console.error(`✗ ${note}`);
     process.exit(1);
   };
+  const tree = readPluginTreeSync(pluginDir);   // run on its own, a layout problem stops it
   const committed = readCommittedVersions(pluginDir, registeredFiles());
   for (const warning of committed.warnings) console.error(`  ! ${warning}`);
   if (args[0] === "--check") {
-    const { errors } = checkSharedSections(pluginDir);
+    const { errors } = checkSharedSections(pluginDir, tree);
     if (errors.length > 0) fail(errors, "shared sections out of sync");
   } else {
     // Check the result before writing any of it, so a stray copy or a misplaced
     // section stops the build with the tree untouched.
-    const before = readPluginMarkdown(pluginDir);
+    const before = readPluginMarkdown(pluginDir, tree);
     const sync = syncSharedSections(SHARED_SECTIONS, before);
     if (sync.errors.length > 0) fail(sync.errors, "nothing written");
     const after = sharedSectionErrors(SHARED_SECTIONS, sync.files, [before, committed.versions]);

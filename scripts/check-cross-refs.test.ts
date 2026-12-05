@@ -6,8 +6,9 @@ import path from "node:path";
 import test from "node:test";
 
 const script = path.join(import.meta.dirname, "check-cross-refs.js");
-const run = (skillsRoot?: string) =>
-  spawnSync("node", [script, ...(skillsRoot ? [skillsRoot] : [])], { encoding: "utf8" });
+// The optional argument is a plugin folder; its skills/ is read through the plugin-tree reader.
+const run = (pluginDir?: string) =>
+  spawnSync("node", [script, ...(pluginDir ? [pluginDir] : [])], { encoding: "utf8" });
 
 // Axiom-ayow: the checker printed "all cross-references valid" without checking
 // that it had scanned any file or resolved any reference, so a broken walk or
@@ -25,8 +26,9 @@ test("fails when the skills tree holds no skill files", () => {
 test("fails when the skill files contain no cross-references to check", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cross-refs-none-"));
   try {
-    fs.mkdirSync(path.join(dir, "axiom-a", "skills"), { recursive: true });
-    fs.writeFileSync(path.join(dir, "axiom-a", "SKILL.md"), "---\nname: axiom-a\n---\n\n# A\n\nNo references here.\n");
+    fs.mkdirSync(path.join(dir, "skills", "axiom-a", "skills"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "skills", "axiom-a", "SKILL.md"), "---\nname: axiom-a\n---\n\n# A\n\nNo references here.\n");
+    fs.writeFileSync(path.join(dir, "skills", "axiom-a", "skills", "guide.md"), "# Guide\n\nNone here either.\n");
     const result = run(dir);
     assert.deepEqual([result.status, /no `skills\/\*\.md` references/.test(result.stdout + result.stderr)], [1, true], result.stdout);
   } finally {
@@ -36,9 +38,9 @@ test("fails when the skill files contain no cross-references to check", () => {
 
 function suiteFixture(skillMd: string): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cross-refs-fixture-"));
-  fs.mkdirSync(path.join(dir, "axiom-a", "skills"), { recursive: true });
-  fs.writeFileSync(path.join(dir, "axiom-a", "skills", "guide.md"), "# Guide\n");
-  fs.writeFileSync(path.join(dir, "axiom-a", "SKILL.md"), `---\nname: axiom-a\n---\n\n${skillMd}\n`);
+  fs.mkdirSync(path.join(dir, "skills", "axiom-a", "skills"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "skills", "axiom-a", "skills", "guide.md"), "# Guide\n");
+  fs.writeFileSync(path.join(dir, "skills", "axiom-a", "SKILL.md"), `---\nname: axiom-a\n---\n\n${skillMd}\n`);
   return dir;
 }
 

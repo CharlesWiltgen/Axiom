@@ -1,10 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile } from 'fs/promises';
 import { tmpdir } from 'os';
+import { readPluginTree } from '../loader/plugin-tree.js';
 import { join } from 'path';
 import {
   AnnotationsFileError,
   SkillSourceError,
+  SuiteCategoryError,
+  annotationCategory,
   extractTags,
   loadSkillSources,
   readExistingAnnotations,
@@ -110,49 +113,97 @@ describe('writeAnnotationsAtomically', () => {
 describe('loadSkillSources', () => {
   // A source that fails to parse used to be skipped, so the prune step deleted its
   // curated annotations and exited 0 (one YAML typo in a router lost 25 entries).
+  // The fixture is a plugin folder, read through the plugin-tree reader.
   let dir: string;
-  beforeEach(async () => { dir = await mkdtemp(join(tmpdir(), 'axiom-skill-sources-')); });
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'axiom-skill-sources-'));
+    await mkdir(join(dir, 'agents'));
+    await mkdir(join(dir, 'commands'));
+    // A plugin needs an agent and a command for its tree to be valid.
+    await writeFile(join(dir, 'agents', 'fixture-agent.md'), '---\nname: fixture-agent\ndescription: A fixture agent.\n---\n\n# Fixture\n');
+    await writeFile(join(dir, 'commands', 'fixture.md'), '---\ndescription: A fixture command.\n---\n\n# Fixture\n');
+  });
   afterEach(async () => { await rm(dir, { recursive: true, force: true }); });
+  // main() reads the tree strictly, then loads it, so these tests do the same.
+  const load = async () => loadSkillSources(await readPluginTree(dir));
 
   const suite = async (name: string, frontmatter: string, refs: Record<string, string> = {}) => {
-    await mkdir(join(dir, name, 'skills'), { recursive: true });
-    await writeFile(join(dir, name, 'SKILL.md'), `---\n${frontmatter}\n---\n\n# ${name}\n`, 'utf-8');
-    for (const [file, body] of Object.entries(refs)) await writeFile(join(dir, name, 'skills', file), body, 'utf-8');
+    await mkdir(join(dir, 'skills', name, 'skills'), { recursive: true });
+    await writeFile(join(dir, 'skills', name, 'SKILL.md'), `---\n${frontmatter}\n---\n\n# ${name}\n`, 'utf-8');
+    for (const [file, body] of Object.entries(refs)) await writeFile(join(dir, 'skills', name, 'skills', file), body, 'utf-8');
   };
 
-  it('loads suites, their sub-skills, and skips directories without a SKILL.md', async () => {
+  it('loads suites and their sub-skills', async () => {
     await suite('axiom-a', 'name: axiom-a\ndescription: Use when A.', { 'guide.md': '# Guide\n\nA guide.\n' });
-    await mkdir(join(dir, 'not-a-skill'));
-    expect([...(await loadSkillSources(dir)).keys()].sort()).toEqual(['axiom-a', 'axiom-a--guide']);
+    expect([...(await load()).keys()].sort()).toEqual(['axiom-a', 'axiom-a--guide']);
   });
 
   it('classifies suites the way the MCP server does: a SKILL.md that routes to skills/*.md is a router', async () => {
     // Axiom-ss4m: a name rule (^axiom-ios-) outlived the router naming, so 26 of 27
     // routers were read as annotation targets.
     await suite('axiom-a', 'name: axiom-a\ndescription: Use when A.', { 'guide.md': '# Guide\n\nA guide.\n' });
-    await writeFile(join(dir, 'axiom-a', 'SKILL.md'), '---\nname: axiom-a\ndescription: Use when A.\n---\n\nSee `skills/guide.md`.\n', 'utf-8');
-    const types = Object.fromEntries([...(await loadSkillSources(dir))].map(([name, info]) => [name, info.skillType]));
+    await writeFile(join(dir, 'skills', 'axiom-a', 'SKILL.md'), '---\nname: axiom-a\ndescription: Use when A.\n---\n\nSee `skills/guide.md`.\n', 'utf-8');
+    const types = Object.fromEntries([...(await load())].map(([name, info]) => [name, info.skillType]));
     expect(types).toEqual({ 'axiom-a': 'router', 'axiom-a--guide': 'discipline' });
   });
 
   it('throws SkillSourceError naming the file when a SKILL.md frontmatter does not parse', async () => {
-    await suite('axiom-a', 'name: axiom-a\ndescription: "unterminated Use when A.');
-    await expect(loadSkillSources(dir)).rejects.toMatchObject({
+    await suite('axiom-a', 'name: axiom-a\ndescription: "unterminated Use when A.', { 'guide.md': '# Guide\n' });
+    await expect(load()).rejects.toMatchObject({
       name: 'SkillSourceError',
-      path: join(dir, 'axiom-a', 'SKILL.md'),
+      path: join(dir, 'skills', 'axiom-a', 'SKILL.md'),
     });
   });
 
   it('skips dot-prefixed sub-skill files: editor lock links and macOS AppleDouble copies', async () => {
     await suite('axiom-a', 'name: axiom-a\ndescription: Use when A.', { 'guide.md': '# Guide\n\nA guide.\n' });
-    await writeFile(join(dir, 'axiom-a', 'skills', '._guide.md'), Buffer.from([0, 5, 22, 7, 0, 2]));
-    await symlink('user@host.123:1700000000', join(dir, 'axiom-a', 'skills', '.#guide.md'));
-    expect([...(await loadSkillSources(dir)).keys()].sort()).toEqual(['axiom-a', 'axiom-a--guide']);
+    await writeFile(join(dir, 'skills', 'axiom-a', 'skills', '._guide.md'), Buffer.from([0, 5, 22, 7, 0, 2]));
+    await symlink('user@host.123:1700000000', join(dir, 'skills', 'axiom-a', 'skills', '.#guide.md'));
+    expect([...(await load()).keys()].sort()).toEqual(['axiom-a', 'axiom-a--guide']);
   });
 
-  it('throws SkillSourceError for an unreadable sub-skill instead of skipping it', async () => {
-    await suite('axiom-a', 'name: axiom-a\ndescription: Use when A.');
-    await mkdir(join(dir, 'axiom-a', 'skills', 'broken.md'));
-    await expect(loadSkillSources(dir)).rejects.toBeInstanceOf(SkillSourceError);
+  // A skipped source looks deleted to the prune step, so a layout the reader cannot
+  // represent stops the run instead.
+  it.each([
+    ['a folder that is not a suite', async () => { await mkdir(join(dir, 'skills', 'not-a-skill')); },
+      'skills/not-a-skill/: every folder under skills/ must be a router suite with a SKILL.md'],
+    ['a folder among the sub-skills', async () => { await mkdir(join(dir, 'skills', 'axiom-a', 'skills', 'broken.md')); },
+      'skills/axiom-a/skills/broken.md: sub-skills are files, not folders'],
+    ['a symlinked suite', async () => { await symlink(tmpdir(), join(dir, 'skills', 'axiom-linked')); },
+      'skills/axiom-linked: is a symlink; links are never followed'],
+  ])('refuses %s with PluginLayoutError', async (_case, plant, problem) => {
+    await suite('axiom-a', 'name: axiom-a\ndescription: Use when A.', { 'guide.md': '# Guide\n' });
+    await plant();
+    await expect(load()).rejects.toMatchObject({ name: 'PluginLayoutError', problems: [problem] });
+  });
+});
+
+// Axiom-59x1: sub-skills take their suite's category on every run, so an entry the
+// generator wrote once with a guessed "general" no longer sticks.
+describe('annotationCategory', () => {
+  it('takes a sub-skill category from its suite and refuses an unknown suite', () => {
+    expect(annotationCategory('axiom-security--keychain', 'axiom-security')).toBe('security');
+    expect(annotationCategory('axiom-watchos--complications', 'axiom-watchos')).toBe('watchos');
+    expect(() => annotationCategory('axiom-new--x', 'axiom-new')).toThrow(SuiteCategoryError);
+    expect(() => annotationCategory('axiom-new--x', 'axiom-new')).toThrow(/axiom-new.*SUITE_CATEGORY_SLUGS/);
+  });
+
+  it('every committed suite annotation carries its suite category', async () => {
+    const committed: Record<string, { category?: string }> = JSON.parse(
+      await readFile(join(import.meta.dirname, '../../skill-annotations.json'), 'utf8'));
+    const wrong = Object.entries(committed)
+      .filter(([name]) => name.includes('--'))
+      .filter(([name, entry]) => entry.category !== annotationCategory(name, name.split('--')[0]))
+      .map(([name, entry]) => `${name}: ${entry.category}`);
+    expect(wrong).toEqual([]);
+  });
+});
+
+describe('extractTags category echo', () => {
+  // Only the skill's own category is an echo; another category's word is a real search term.
+  it("drops the skill's own category slug but keeps other category words", () => {
+    // axiom-location files under "integration", so that word is not also a name echo.
+    const tags = extractTags('Use when "security" or "integration" checks fail.', 'axiom-location--geofence', 'integration', 'reference', '# Geofence\n');
+    expect([tags.includes('security'), tags.includes('integration')]).toEqual([true, false]);
   });
 });

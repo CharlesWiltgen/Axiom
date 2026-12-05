@@ -41,17 +41,6 @@ export function isCodexGeneratedPath(relativePath) {
 export { CODEX_PLUGIN_ROOT };
 
 /**
- * True for a file in a source suite's `skills/` directory that the Codex build
- * copies: Markdown sub-skills only, never an editor swap file, backup or `.DS_Store`.
- *
- * @param {string} name
- * @returns {boolean}
- */
-export function isShippedSubSkillFile(name) {
-  return name.endsWith('.md') && !name.startsWith('.');
-}
-
-/**
  * @typedef {{ sha256: string, blob: string, mode: '100644' | '100755' | '120000' }} TreeEntry
  */
 

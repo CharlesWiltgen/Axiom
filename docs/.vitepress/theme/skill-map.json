@@ -1,0 +1,272 @@
+[
+  {
+    "suite": "axiom-build",
+    "title": "Build & Environment",
+    "link": "/skills/debugging/",
+    "color": "#4285f4",
+    "discipline": 4,
+    "reference": 1,
+    "diagnostic": 0,
+    "agents": 6
+  },
+  {
+    "suite": "axiom-xcode-mcp",
+    "title": "Xcode MCP",
+    "link": "/skills/xcode-mcp/",
+    "color": "#5b9bd5",
+    "discipline": 2,
+    "reference": 2,
+    "diagnostic": 0,
+    "agents": 0
+  },
+  {
+    "suite": "axiom-swiftui",
+    "title": "SwiftUI",
+    "link": "/skills/ui-design/",
+    "color": "#28a745",
+    "discipline": 11,
+    "reference": 7,
+    "diagnostic": 2,
+    "agents": 7
+  },
+  {
+    "suite": "axiom-uikit",
+    "title": "UIKit",
+    "link": "/skills/ui-design/",
+    "color": "#20c997",
+    "discipline": 7,
+    "reference": 2,
+    "diagnostic": 0,
+    "agents": 1
+  },
+  {
+    "suite": "axiom-design",
+    "title": "Design & HIG",
+    "link": "/skills/ui-design/",
+    "color": "#5cb85c",
+    "discipline": 4,
+    "reference": 4,
+    "diagnostic": 0,
+    "agents": 1
+  },
+  {
+    "suite": "axiom-accessibility",
+    "title": "Accessibility",
+    "link": "/skills/ui-design/",
+    "color": "#6c757d",
+    "discipline": 2,
+    "reference": 0,
+    "diagnostic": 1,
+    "agents": 3
+  },
+  {
+    "suite": "axiom-data",
+    "title": "Data & Persistence",
+    "link": "/skills/persistence/",
+    "color": "#0d6efd",
+    "discipline": 13,
+    "reference": 7,
+    "diagnostic": 4,
+    "agents": 7
+  },
+  {
+    "suite": "axiom-concurrency",
+    "title": "Concurrency",
+    "link": "/skills/concurrency/",
+    "color": "#6f42c1",
+    "discipline": 4,
+    "reference": 1,
+    "diagnostic": 1,
+    "agents": 1
+  },
+  {
+    "suite": "axiom-swift",
+    "title": "Swift Language",
+    "link": "/skills/concurrency/",
+    "color": "#f05138",
+    "discipline": 4,
+    "reference": 1,
+    "diagnostic": 0,
+    "agents": 2
+  },
+  {
+    "suite": "axiom-performance",
+    "title": "Performance",
+    "link": "/skills/debugging/",
+    "color": "#ffc107",
+    "discipline": 8,
+    "reference": 3,
+    "diagnostic": 1,
+    "agents": 5
+  },
+  {
+    "suite": "axiom-testing",
+    "title": "Testing",
+    "link": "/skills/testing/",
+    "color": "#dc3545",
+    "discipline": 5,
+    "reference": 0,
+    "diagnostic": 0,
+    "agents": 5
+  },
+  {
+    "suite": "axiom-networking",
+    "title": "Networking",
+    "link": "/skills/integration/",
+    "color": "#e67e22",
+    "discipline": 3,
+    "reference": 1,
+    "diagnostic": 1,
+    "agents": 1
+  },
+  {
+    "suite": "axiom-integration",
+    "title": "System Integration",
+    "link": "/skills/integration/",
+    "color": "#17a2b8",
+    "discipline": 21,
+    "reference": 20,
+    "diagnostic": 3,
+    "agents": 3
+  },
+  {
+    "suite": "axiom-location",
+    "title": "Location & Maps",
+    "link": "/skills/integration/",
+    "color": "#16a085",
+    "discipline": 2,
+    "reference": 2,
+    "diagnostic": 2,
+    "agents": 0
+  },
+  {
+    "suite": "axiom-media",
+    "title": "Media",
+    "link": "/skills/integration/",
+    "color": "#d35400",
+    "discipline": 15,
+    "reference": 7,
+    "diagnostic": 1,
+    "agents": 1
+  },
+  {
+    "suite": "axiom-payments",
+    "title": "Payments & Wallet",
+    "link": "/skills/integration/",
+    "color": "#27ae60",
+    "discipline": 6,
+    "reference": 5,
+    "diagnostic": 1,
+    "agents": 0
+  },
+  {
+    "suite": "axiom-security",
+    "title": "Security & Privacy",
+    "link": "/skills/security/",
+    "color": "#c0392b",
+    "discipline": 6,
+    "reference": 4,
+    "diagnostic": 2,
+    "agents": 1
+  },
+  {
+    "suite": "axiom-health",
+    "title": "Health & Fitness",
+    "link": "/skills/health/",
+    "color": "#e74c3c",
+    "discipline": 8,
+    "reference": 0,
+    "diagnostic": 0,
+    "agents": 0
+  },
+  {
+    "suite": "axiom-ai",
+    "title": "Apple Intelligence & ML",
+    "link": "/skills/machine-learning/",
+    "color": "#8e44ad",
+    "discipline": 13,
+    "reference": 4,
+    "diagnostic": 4,
+    "agents": 1
+  },
+  {
+    "suite": "axiom-vision",
+    "title": "Computer Vision",
+    "link": "/skills/computer-vision/",
+    "color": "#9b59b6",
+    "discipline": 1,
+    "reference": 1,
+    "diagnostic": 1,
+    "agents": 0
+  },
+  {
+    "suite": "axiom-graphics",
+    "title": "Graphics & 3D",
+    "link": "/skills/games/",
+    "color": "#7d3c98",
+    "discipline": 6,
+    "reference": 4,
+    "diagnostic": 2,
+    "agents": 0
+  },
+  {
+    "suite": "axiom-games",
+    "title": "Games",
+    "link": "/skills/games/",
+    "color": "#2ecc71",
+    "discipline": 2,
+    "reference": 1,
+    "diagnostic": 1,
+    "agents": 1
+  },
+  {
+    "suite": "axiom-macos",
+    "title": "macOS",
+    "link": "/skills/macos/",
+    "color": "#34495e",
+    "discipline": 11,
+    "reference": 1,
+    "diagnostic": 0,
+    "agents": 1
+  },
+  {
+    "suite": "axiom-watchos",
+    "title": "watchOS",
+    "link": "/skills/watchos/",
+    "color": "#1abc9c",
+    "discipline": 7,
+    "reference": 0,
+    "diagnostic": 1,
+    "agents": 0
+  },
+  {
+    "suite": "axiom-shipping",
+    "title": "Shipping",
+    "link": "/skills/shipping/",
+    "color": "#cb4335",
+    "discipline": 7,
+    "reference": 3,
+    "diagnostic": 1,
+    "agents": 4
+  },
+  {
+    "suite": "axiom-apple-docs",
+    "title": "Apple Docs",
+    "link": "/skills/integration/apple-docs",
+    "color": "#2c3e50",
+    "discipline": 1,
+    "reference": 0,
+    "diagnostic": 0,
+    "agents": 0
+  },
+  {
+    "suite": "axiom-tools",
+    "title": "Axiom Tools",
+    "link": "/tools/",
+    "color": "#7f8c8d",
+    "discipline": 1,
+    "reference": 5,
+    "diagnostic": 0,
+    "agents": 0
+  }
+]

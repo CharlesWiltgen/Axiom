@@ -27,7 +27,7 @@ import {
   FOOTPRINT_CEILINGS,
   measureFootprints,
 } from "./always-on-footprint.ts";
-import { SHARED_SECTIONS, checkSharedSections } from "./shared-sections.ts";
+import { SHARED_SECTIONS, checkSharedSections, readPluginMarkdown } from "./shared-sections.ts";
 import { type Census, CENSUS_FILE, GENERATED_END, GENERATED_START, interfaceDrift, readInterface, REFERENCE_FILE, renderSchemaReference, replaceGeneratedSection } from "./app-schemas.ts";
 import { checkCodexOutput } from "./codex-output.js";
 import {
@@ -67,6 +67,7 @@ import {
   validateAdvertisedAreas,
   parseAdvertisedAuditAreas,
   validateAdvertisedCommands,
+  validatePiCommands,
   AGENT_FRONTMATTER_KEYS,
 } from "./audit-parity.ts";
 import {
@@ -80,6 +81,7 @@ import {
   validateSidebarAgainstRegistry,
   type AuditRegistry,
 } from "./audit-areas.ts";
+import { AXIOM_COMMANDS as PI_COMMANDS } from "../axiom-pi/src/commands.ts";
 import {
   checkSkillInvocations,
   findSkillNameCollisions,
@@ -102,16 +104,22 @@ import {
 import { parsePorcelain, resolveGoBinaryStaleness, resolveStaleness } from "./staleness.ts";
 import { classifyNpmFailure, npmErrorCode, npmInstallEnvironment, runNpmDryRun } from "./npm-resolution.ts";
 import { findDashViolations } from "./docs-dashes.ts";
-import { findMissingSidebarTargets, findMissingTools, findUnreachablePages, findNonLiteralSidebarLinks, findPluginReadmeDrift, lintDocPage, nestedFenceViolations, sidebarLinkTargets, TOOL_ROSTER_SURFACES } from "./docs-lint.ts";
+import { findMissingSidebarTargets, findMissingTools, findUnreachablePages, findNonLiteralSidebarLinks, findPluginReadmeDrift, lintDocPage, lintPluginMarkdown, nestedFenceViolations, sidebarLinkTargets, TOOL_ROSTER_SURFACES } from "./docs-lint.ts";
 import { findIgnoredAuthoredFiles, resolvePluginBin } from "./plugin-layout.ts";
-import { generateAskMd, manifestCommandsFromDisk } from "./manifest.ts";
+import { generateAskMd, manifestCommandsFromDisk, renderPluginReadmeTables, validateSkillCategories } from "./manifest.ts";
+import { missingCardLinks, renderSkillMap, skillMapJson, skillTotals } from "./skill-map.ts";
 import { examinedGuard, trackedFilesIn } from "./examined.ts";
 import { renderCursorDistribution } from "./cursor/render.ts";
 import { compareCursorPaths } from "./cursor/compare.ts";
 import { validateCursorInventory } from "./cursor/inventory.ts";
+import { allSubSkills, contentFiles, scanPluginTreeSync } from "../axiom-mcp/src/loader/plugin-tree.ts";
 
 const root = path.resolve(import.meta.dirname!, "..");
 const pluginDir = path.join(root, ".claude-plugin/plugins/axiom");
+// Every check reads skills/, agents/ and commands/ through this one scan from the plugin-tree
+// reader all tools share (Axiom-zxvh). Its layout problems are reported once, in check 9;
+// every other check works on the valid tree it returns.
+const pluginTree = scanPluginTreeSync(pluginDir);
 
 let totalErrors = 0;
 let totalWarnings = 0;
@@ -360,7 +368,7 @@ heading("3. Skill Listing Budget");
   // Measured from skills/*/SKILL.md frontmatter — the text Claude Code actually
   // lists. This check previously read claude-code.json (which Claude Code never
   // reads) against a 15,000/300 limit that does not exist.
-  const audit = auditListing(readShippedListing(pluginDir));
+  const audit = auditListing(readShippedListing(pluginTree));
   const pct = Math.round((audit.total / audit.budget) * 100);
 
   if (audit.overBudget) {
@@ -397,7 +405,7 @@ heading("3b. Always-On Footprint");
   // listing checked above is only ~10% of it on Claude Code; agent descriptions
   // dominate. Harnesses running small-context non-Anthropic models pay this
   // total, and Claude Code's listing budget does not govern them.
-  const footprints = measureFootprints(root);
+  const footprints = measureFootprints(root, pluginTree);
   // A harness whose sources are missing measures 0 chars and would pass every ceiling.
   for (const f of footprints) requireExamined("footprint", `${f.harness} always-on characters`, f.total);
   for (const f of footprints) {
@@ -498,7 +506,7 @@ if (claudeCode) {
   // Both directions: a command file on disk but absent from commands[] passed the
   // existence loop above, and the Cursor build silently dropped it (Axiom-k05u).
   const committedCommands: string[] = claudeCode.commands ?? [];
-  const expectedCommands = manifestCommandsFromDisk(pluginDir, committedCommands);
+  const expectedCommands = manifestCommandsFromDisk(pluginTree, committedCommands);
   const commandsInSync = JSON.stringify(committedCommands) === JSON.stringify(expectedCommands);
   if (!commandsInSync) {
     const unlisted = expectedCommands.filter((c) => !committedCommands.includes(c));
@@ -525,7 +533,7 @@ if (claudeCode) {
   const committedSkills: { name: string; description: string }[] =
     claudeCode.skills ?? [];
   const generated = manifestSkillsFromDisk(
-    pluginDir,
+    pluginTree,
     committedSkills.map((s) => s.name),
   );
   const expectedDescriptions: Record<string, string> = Object.fromEntries(
@@ -579,12 +587,40 @@ if (claudeCode) {
   // /axiom:ask is generated from the manifest and the agent files. A hand edit, or
   // an agent description changed without regenerating, otherwise ships until the
   // next version bump rewrites it (Axiom-lsi0, Axiom-9uyr).
-  const askPath = path.join(pluginDir, "commands/ask.md");
-  const committedAsk = fs.existsSync(askPath) ? fs.readFileSync(askPath, "utf8") : "";
-  if (committedAsk === generateAskMd(claudeCode, path.join(pluginDir, "agents"))) {
-    console.log("  ✓ commands/ask.md matches its generator");
-  } else {
-    error("manifest-drift", "commands/ask.md differs from what the manifest and agent files generate — regenerate with `npm run build:manifest`");
+  // The plugin README's router and command tables are generated the same way. A category
+  // problem would make both sides agree while a router silently leaves /axiom:ask, so the
+  // category map is checked against the manifest first.
+  for (const msg of validateSkillCategories(committedSkills.map((s) => s.name))) {
+    error("manifest-drift", `scripts/manifest.ts: ${msg}`);
+  }
+  const regenerate = "regenerate with `npm run build:manifest`; a hand edit is overwritten, so edit the frontmatter, scripts/templates/ask.md.template or SKILL_CATEGORIES in scripts/manifest.ts instead";
+  const normalize = (text: string) => text.replace(/\r\n/g, "\n");
+  const firstDifference = (actual: string, expected: string) => {
+    const a = actual.split("\n");
+    const e = expected.split("\n");
+    const i = a.findIndex((line, n) => line !== e[n]);
+    const at = i < 0 ? Math.min(a.length, e.length) : i;
+    return `line ${at + 1}: on disk ${JSON.stringify(a[at] ?? "<end>")}, generated ${JSON.stringify(e[at] ?? "<end>")}`;
+  };
+  const generatedPairs: [label: string, file: string, generate: (committed: string) => string][] = [
+    ["commands/ask.md", "commands/ask.md", () => generateAskMd(claudeCode, pluginTree)],
+    ["README.md router and command tables", "README.md", (committed) => renderPluginReadmeTables(committed, pluginTree)],
+  ];
+  for (const [label, file, generate] of generatedPairs) {
+    const filePath = path.join(pluginDir, file);
+    const committed = normalize(fs.existsSync(filePath) ? fs.readFileSync(filePath, "utf8") : "");
+    let generated: string;
+    try {
+      generated = normalize(generate(committed));
+    } catch (e) {
+      error("manifest-drift", `${label} could not be generated: ${(e as Error).message}`);
+      continue;
+    }
+    if (committed === generated) {
+      console.log(`  ✓ ${label}: generated text is current`);
+    } else {
+      error("manifest-drift", `${label}: the file on disk differs from the generator at ${firstDifference(committed, generated)} — ${regenerate}`);
+    }
   }
 }
 
@@ -598,91 +634,52 @@ const allSkillNames = new Set<string>();
 // collisions (§5). Source of truth — supersedes a separate name Set.
 const childOccurrences = new Map<string, string[]>();
 let skillFilesChecked = 0;
-let skillContentCount = 0; // Content units: standalone SKILL.md + skills/*.md in skill suites
-let subSkillFilesChecked = 0; // skills/*.md files only (excludes routers + standalones); for MCP bundle fidelity
+let subSkillFilesChecked = 0; // skills/*.md files only (excludes routers); for MCP bundle fidelity
 
-function checkSkillsIn(dir: string): void {
-  if (!fs.existsSync(dir)) return;
-  for (const name of fs.readdirSync(dir)) {
-    const fullPath = path.join(dir, name);
-    const stat = fs.statSync(fullPath, { throwIfNoEntry: false });
-    if (!stat?.isDirectory()) continue;
-
-    const skillFile = path.join(fullPath, "SKILL.md");
-    if (fs.existsSync(skillFile)) {
-      skillFilesChecked++;
-
-      // Count content units: suites count skills/, standalone count SKILL.md
-      const refsDir = path.join(fullPath, "skills");
-      if (fs.existsSync(refsDir) && fs.statSync(refsDir).isDirectory()) {
-        // Router-inlined auditors are generated mirrors of agents (counted in
-        // the agent total) — excluded so the advertised skill count reflects
-        // capability, not duplication. See scripts/inline-auditors.ts.
-        const childMds = fs
-          .readdirSync(refsDir)
-          .filter((f: string) => f.endsWith(".md"))
-          .filter(
-            (f: string) =>
-              !isGeneratedSubSkill(fs.readFileSync(path.join(refsDir, f), "utf8")),
-          );
-        skillContentCount += childMds.length;
-        subSkillFilesChecked += childMds.length;
-        for (const f of childMds) {
-          const base = f.replace(/\.md$/, "");
-          const rel = path.relative(pluginDir, path.join(refsDir, f));
-          const seen = childOccurrences.get(base);
-          if (seen) seen.push(rel);
-          else childOccurrences.set(base, [rel]);
-        }
-      } else {
-        skillContentCount++;
-      }
-
-      const content = fs.readFileSync(skillFile, "utf8");
-
-      if (content.trim().length < 50) {
-        error(
-          "skill-integrity",
-          `${name}/SKILL.md is effectively empty (${content.trim().length} chars)`,
-        );
-      }
-
-      const fm = parseFrontmatter(content);
-      if (!fm) {
-        error("skill-integrity", `${name}/SKILL.md has no YAML frontmatter`);
-      } else {
-        if (!fm.name)
-          error(
-            "skill-integrity",
-            `${name}/SKILL.md missing required frontmatter field: name`,
-          );
-        if (!fm.description)
-          error(
-            "skill-integrity",
-            `${name}/SKILL.md missing required frontmatter field: description`,
-          );
-        if (!fm.license)
-          warn("skill-integrity", `${name}/SKILL.md missing license field`);
-
-        if (fm.name && fm.name !== name) {
-          warn(
-            "skill-integrity",
-            `${name}/SKILL.md frontmatter name "${fm.name}" doesn't match directory "${name}"`,
-          );
-        }
-      }
-
-      if (allSkillNames.has(name)) {
-        error("skill-integrity", `Duplicate skill name: "${name}"`);
-      }
-      allSkillNames.add(name);
-    }
-
-    checkSkillsIn(fullPath);
+for (const suite of pluginTree.suites) {
+  const name = suite.name;
+  skillFilesChecked++;
+  // Generated auditor copies are agents (counted in the agent total), so the tree keeps
+  // them apart and the advertised skill count reflects capability, not duplication.
+  subSkillFilesChecked += suite.subSkills.length;
+  for (const sub of suite.subSkills) {
+    const rel = path.relative(pluginDir, sub.path);
+    const seen = childOccurrences.get(sub.name);
+    if (seen) seen.push(rel);
+    else childOccurrences.set(sub.name, [rel]);
   }
-}
 
-checkSkillsIn(path.join(pluginDir, "skills"));
+  const content = fs.readFileSync(suite.skillFile, "utf8");
+
+  if (content.trim().length < 50) {
+    error(
+      "skill-integrity",
+      `${name}/SKILL.md is effectively empty (${content.trim().length} chars)`,
+    );
+  }
+
+  const fm = parseFrontmatter(content);
+  if (!fm) {
+    error("skill-integrity", `${name}/SKILL.md has no YAML frontmatter`);
+  } else {
+    if (!fm.name)
+      error(
+        "skill-integrity",
+        `${name}/SKILL.md missing required frontmatter field: name`,
+      );
+    if (!fm.description)
+      error(
+        "skill-integrity",
+        `${name}/SKILL.md missing required frontmatter field: description`,
+      );
+    if (!fm.license)
+      warn("skill-integrity", `${name}/SKILL.md missing license field`);
+
+    // A frontmatter name that differs from the folder is a plugin-tree problem (check 9).
+  }
+
+  allSkillNames.add(name);   // folder names, so they cannot repeat
+}
 if (requireExamined("skill-integrity", "SKILL.md files", skillFilesChecked, trackedCount(/^\.claude-plugin\/plugins\/axiom\/skills\/.+\/SKILL\.md$/)) && totalErrors === errorsBeforeSection5)
   console.log(
     `  ✓ ${skillFilesChecked} skill files checked (frontmatter, duplicates, emptiness)`,
@@ -733,64 +730,61 @@ const agentsExemptFromRouting = new Set<string>();
 // parseAgentDescription's block-scalar terminator can't silently rot (axiom-2jf).
 const seenAgentKeys = new Set<string>();
 
-if (fs.existsSync(agentsDir)) {
-  for (const file of fs.readdirSync(agentsDir)) {
-    if (!file.endsWith(".md")) continue;
-    agentFilesChecked++;
-    const content = fs.readFileSync(path.join(agentsDir, file), "utf8");
+for (const { file, path: agentPath } of pluginTree.agents) {
+  agentFilesChecked++;
+  const content = fs.readFileSync(agentPath, "utf8");
 
-    const fm = parseFrontmatter(content);
-    if (!fm) {
-      error("agent-integrity", `${file} has no YAML frontmatter`);
-    } else {
-      if (!fm.description && !fm.name) {
-        error(
-          "agent-integrity",
-          `${file} missing both name and description in frontmatter`,
-        );
-      }
-    }
-
-    const body = content.replace(/^---[\s\S]*?---\n?/, "").trim();
-    if (body.length < 20) {
-      error("agent-integrity", `${file} has effectively empty body`);
-    }
-
-    const agentName = file.replace(".md", "");
-    if (allAgentNames.has(agentName)) {
-      error("agent-integrity", `Duplicate agent name: "${agentName}"`);
-    }
-    allAgentNames.add(agentName);
-
-    // Opt-in is the literal lowercase string `true` — anything else (yes/True/
-    // typo) fails safe by leaving the agent subject to the §10 discovery check.
-    if (fm?.["exempt-from-routing"] === "true") {
-      agentsExemptFromRouting.add(agentName);
-    }
-
-    const fmBlock = content.match(/^---\n([\s\S]*?)\n---/);
-    if (fmBlock) {
-      for (const line of fmBlock[1].split("\n")) {
-        const k = line.match(/^([a-zA-Z][\w-]*):/);
-        if (k) seenAgentKeys.add(k[1]);
-      }
-    }
-  }
-  if (requireExamined("agent-integrity", "agent files", agentFilesChecked, trackedCount(/^\.claude-plugin\/plugins\/axiom\/agents\/[^/]+\.md$/)) && totalErrors === errorsBeforeSection6)
-    console.log(
-      `  ✓ ${agentFilesChecked} agent files checked` +
-        (agentsExemptFromRouting.size
-          ? ` (${agentsExemptFromRouting.size} routing-exempt)`
-          : ""),
-    );
-
-  for (const k of seenAgentKeys) {
-    if (!AGENT_FRONTMATTER_KEYS.has(k)) {
-      warn(
-        "agent-schema",
-        `Agent frontmatter key "${k}" is not in AGENT_FRONTMATTER_KEYS (scripts/audit-parity.ts) — add it so parseAgentDescription terminates a description block at it instead of swallowing its value`,
+  const fm = parseFrontmatter(content);
+  if (!fm) {
+    error("agent-integrity", `${file} has no YAML frontmatter`);
+  } else {
+    if (!fm.description && !fm.name) {
+      error(
+        "agent-integrity",
+        `${file} missing both name and description in frontmatter`,
       );
     }
+  }
+
+  const body = content.replace(/^---[\s\S]*?---\n?/, "").trim();
+  if (body.length < 20) {
+    error("agent-integrity", `${file} has effectively empty body`);
+  }
+
+  const agentName = file.replace(".md", "");
+  if (allAgentNames.has(agentName)) {
+    error("agent-integrity", `Duplicate agent name: "${agentName}"`);
+  }
+  allAgentNames.add(agentName);
+
+  // Opt-in is the literal lowercase string `true` — anything else (yes/True/
+  // typo) fails safe by leaving the agent subject to the §10 discovery check.
+  if (fm?.["exempt-from-routing"] === "true") {
+    agentsExemptFromRouting.add(agentName);
+  }
+
+  const fmBlock = content.match(/^---\n([\s\S]*?)\n---/);
+  if (fmBlock) {
+    for (const line of fmBlock[1].split("\n")) {
+      const k = line.match(/^([a-zA-Z][\w-]*):/);
+      if (k) seenAgentKeys.add(k[1]);
+    }
+  }
+}
+if (requireExamined("agent-integrity", "agent files", agentFilesChecked, trackedCount(/^\.claude-plugin\/plugins\/axiom\/agents\/[^/]+\.md$/)) && totalErrors === errorsBeforeSection6)
+  console.log(
+    `  ✓ ${agentFilesChecked} agent files checked` +
+      (agentsExemptFromRouting.size
+        ? ` (${agentsExemptFromRouting.size} routing-exempt)`
+        : ""),
+  );
+
+for (const k of seenAgentKeys) {
+  if (!AGENT_FRONTMATTER_KEYS.has(k)) {
+    warn(
+      "agent-schema",
+      `Agent frontmatter key "${k}" is not in AGENT_FRONTMATTER_KEYS (scripts/audit-parity.ts) — add it so parseAgentDescription terminates a description block at it instead of swallowing its value`,
+    );
   }
 }
 
@@ -804,19 +798,16 @@ const errorsBeforeSection7 = totalErrors;
 const commandsDir = path.join(pluginDir, "commands");
 let commandFilesChecked = 0;
 
-if (fs.existsSync(commandsDir)) {
-  for (const file of fs.readdirSync(commandsDir)) {
-    if (!file.endsWith(".md")) continue;
-    commandFilesChecked++;
-    const content = fs.readFileSync(path.join(commandsDir, file), "utf8");
+for (const { file, path: commandPath } of pluginTree.commands) {
+  commandFilesChecked++;
+  const content = fs.readFileSync(commandPath, "utf8");
 
-    const fm = parseFrontmatter(content);
-    if (!fm) {
-      error("command-integrity", `${file} has no YAML frontmatter`);
-    } else {
-      if (!fm.description) {
-        warn("command-integrity", `${file} missing description in frontmatter`);
-      }
+  const fm = parseFrontmatter(content);
+  if (!fm) {
+    error("command-integrity", `${file} has no YAML frontmatter`);
+  } else {
+    if (!fm.description) {
+      warn("command-integrity", `${file} missing description in frontmatter`);
     }
   }
 }
@@ -839,7 +830,7 @@ try {
 if (marketplace) {
   const plugin = marketplace.plugins?.find((p) => p.name === "axiom");
   if (plugin) versions["marketplace.json"] = plugin.version;
-  else warn("version", "axiom plugin not found in marketplace.json");
+  else error("version", "axiom plugin not found in marketplace.json, so its version wasn't checked");
 }
 
 const metadataPath = path.join(pluginDir, "hooks/metadata.txt");
@@ -853,16 +844,13 @@ if (fs.existsSync(configPath)) {
   const configContent = fs.readFileSync(configPath, "utf8");
   const vMatch = configContent.match(new RegExp(`• v(${VERSION_CORE})`));
   if (vMatch) versions["config.ts"] = vMatch[1];
-  else warn("version", "Version not found in docs/.vitepress/config.ts footer");
+  else error("version", "version not found in the docs/.vitepress/config.ts footer (\"• v<version>\"), so it wasn't checked");
+} else {
+  error("version", "docs/.vitepress/config.ts is missing, so the docs footer version wasn't checked");
 }
 
-const mcpPkgPath = path.join(root, "axiom-mcp/package.json");
-if (fs.existsSync(mcpPkgPath)) {
-  const mcpPkg = JSON.parse(fs.readFileSync(mcpPkgPath, "utf8"));
-  versions["axiom-mcp/package.json"] = mcpPkg.version;
-}
-
-// Every generated variant manifest that CARRIES a version must be listed here.
+// Every version-carrying file read by path must be listed here: the generated variant
+// manifests and the two package.json files.
 //
 // Codex was missing until 2026-09-05 and the omission was invisible: gate 12f
 // (Codex staleness) then compared skill/agent mtimes against the manifest, and a pure
@@ -877,7 +865,9 @@ if (fs.existsSync(mcpPkgPath)) {
 const VERSION_CARRYING_FILES: ReadonlyArray<readonly [label: string, relPath: string, rebuild: string]> = [
   ["Cursor plugin manifest", "axiom-cursor/.cursor-plugin/plugin.json", "npm run build:cursor"],
   ["Codex plugin manifest", "axiom-codex/.codex-plugin/plugin.json", "npm run build:codex"],
-  ["root package.json", "package.json", "node scripts/set-version.js <version>"],
+  ["root package.json", "package.json", "git checkout -- package.json"],
+  // The version npm publishes; a missing or malformed file used to be skipped or crash the gate.
+  ["axiom-mcp package.json", "axiom-mcp/package.json", "git checkout -- axiom-mcp/package.json"],
 ];
 
 for (const [label, relPath, rebuild] of VERSION_CARRYING_FILES) {
@@ -943,21 +933,66 @@ if (canonicalVersion && fs.existsSync(indexPath)) {
   }
 }
 
+// Rendered once for check 9 and check 12e-bis (Axiom-792k).
+let skillMapCards: ReturnType<typeof renderSkillMap> | undefined;
+let skillMapTotals: ReturnType<typeof skillTotals> | undefined;
+let skillMapError: string | undefined;
+// Counted only on a tree with no layout problems: counts from a partial tree would add
+// misleading drift errors to the problems check 9 already reports.
+if (pluginTree.problems.length === 0) {
+  try {
+    skillMapCards = renderSkillMap(pluginTree);
+    skillMapTotals = skillTotals(skillMapCards);
+  } catch (e) {
+    skillMapError = (e as Error).message;
+  }
+}
+
 heading("9. Metadata Accuracy");
 
-if (fs.existsSync(metadataPath)) {
+// Layout problems from the shared plugin-tree scan, reported here once for every check.
+// The reader's completeness is checked against git in scripts/plugin-tree.test.ts.
+for (const problem of pluginTree.problems) {
+  error("plugin-layout", `${problem} — every tool reads the plugin through axiom-mcp/src/loader/plugin-tree.ts`);
+}
+if (pluginTree.problems.length === 0) console.log("  ✓ plugin layout: every skill, agent and command is where the shared reader expects it");
+else warn("metadata", "metadata.txt, stats.json and the Skill Map counts were not checked: fix the plugin layout problems first");
+
+// The count set-version.js writes, from scripts/skill-map.ts (Axiom-792k). metadata.txt and
+// every stats.json skill field must equal it. Reported whether or not metadata.txt exists,
+// since 12e-bis relies on this check for render errors.
+if (skillMapError) {
+  error("metadata", `cannot count skills: ${skillMapError}`);
+} else if (skillMapTotals) {
+  const statsFile = path.join(root, "docs/.vitepress/theme/stats.json");
+  const stats = fs.existsSync(statsFile) ? JSON.parse(fs.readFileSync(statsFile, "utf8")) : {};
+  const statsDrift = ([
+    ["disciplineSkills", skillMapTotals.discipline],
+    ["referenceSkills", skillMapTotals.reference],
+    ["diagnosticSkills", skillMapTotals.diagnostic],
+    ["routers", skillMapTotals.routers],
+  ] as const).filter(([key, value]) => stats[key] !== value);
+  for (const [key, value] of statsDrift) {
+    error("metadata", `stats.json ${key} is ${stats[key]}, the plugin has ${value} — run \`node scripts/set-version.js <current-version>\``);
+  }
+  if (statsDrift.length === 0) console.log("  ✓ stats.json skill and router counts match the plugin");
+}
+
+if (pluginTree.problems.length > 0) {
+  // Counted from a partial tree, every metadata line would also read as drift; the layout
+  // problems above say what to fix, and the warning that the counts were skipped is above.
+} else if (fs.existsSync(metadataPath)) {
   const lines = fs.readFileSync(metadataPath, "utf8").trim().split("\n");
   const metaSkills = parseInt(lines[1], 10);
   const metaAgents = parseInt(lines[2], 10);
   const metaCommands = parseInt(lines[3], 10);
 
-  if (metaSkills !== skillContentCount) {
-    error(
-      "metadata",
-      `metadata.txt says ${metaSkills} skills, filesystem has ${skillContentCount} content units`,
-    );
-  } else {
-    console.log(`  ✓ Skill count matches: ${metaSkills}`);
+  if (skillMapTotals) {
+    if (metaSkills !== skillMapTotals.skills) {
+      error("metadata", `metadata.txt says ${metaSkills} skills, the plugin has ${skillMapTotals.skills} — run \`node scripts/set-version.js <current-version>\``);
+    } else {
+      console.log(`  ✓ Skill count matches: ${metaSkills}`);
+    }
   }
 
   if (metaAgents !== agentFilesChecked) {
@@ -986,7 +1021,7 @@ heading("10. Skill Invocation Cross-References");
 const routerSkillNames = (claudeCode?.skills || []).map((s) => s.name);
 
 // A `/skill <name>` invocation must resolve to a real skill — a top-level
-// router/standalone (allSkillNames) OR a child sub-skill (childOccurrences).
+// router (allSkillNames) OR a child sub-skill (childOccurrences).
 // Scanning ALL skill bodies (routers + children), agents, and commands — not
 // just routers — and accepting both `/skill axiom-X` and `/skill axiom:X`
 // forms. The original ios-ml dead end (`/skill coreml` in a sub-skill, no
@@ -999,37 +1034,18 @@ const validSkillTargets = new Set<string>([
 let crossRefChecked = 0;
 let brokenRefs = 0;
 
-const invocationScanDirs = [
-  path.join(pluginDir, "skills"),
-  path.join(pluginDir, "agents"),
-  path.join(pluginDir, "commands"),
-];
-for (const dir of invocationScanDirs) {
-  if (!fs.existsSync(dir)) continue;
-  const walk = (d: string) => {
-    for (const entry of fs.readdirSync(d, { withFileTypes: true })) {
-      const full = path.join(d, entry.name);
-      if (entry.isDirectory()) {
-        walk(full);
-      } else if (entry.name.endsWith(".md")) {
-        const invocations = checkSkillInvocations(
-          fs.readFileSync(full, "utf8"),
-          validSkillTargets,
-        );
-        for (const inv of invocations) {
-          crossRefChecked++;
-          if (!inv.resolved) {
-            error(
-              "cross-ref",
-              `${path.relative(pluginDir, full)}:${inv.line} invokes "/skill ${inv.raw}" but "${inv.name}" is not a known skill (router or child)`,
-            );
-            brokenRefs++;
-          }
-        }
-      }
+for (const full of contentFiles(pluginTree)) {
+  const invocations = checkSkillInvocations(fs.readFileSync(full, "utf8"), validSkillTargets);
+  for (const inv of invocations) {
+    crossRefChecked++;
+    if (!inv.resolved) {
+      error(
+        "cross-ref",
+        `${path.relative(pluginDir, full)}:${inv.line} invokes "/skill ${inv.raw}" but "${inv.name}" is not a known skill (router or child)`,
+      );
+      brokenRefs++;
     }
-  };
-  walk(dir);
+  }
 }
 
 if (requireExamined("skill-invocations", "/skill invocations", crossRefChecked) && brokenRefs === 0) {
@@ -1243,37 +1259,31 @@ const staleIosPattern = /\bios-(build|ui|data|concurrency|performance|networking
 let staleRefCount = 0;
 let staleScanFiles = 0;
 
-function scanForStaleRefs(dir: string): void {
-  if (!fs.existsSync(dir)) return;
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      scanForStaleRefs(full);
-    } else if (entry.name.endsWith(".md")) {
-      staleScanFiles++;
-      const content = fs.readFileSync(full, "utf8");
-      const relPath = path.relative(pluginDir, full);
+// Skills and agents, from the shared scan (commands are not scanned, as before).
+const staleScanTargets = [
+  ...pluginTree.suites.flatMap((suite) => [suite.skillFile, ...allSubSkills(suite).map((sub) => sub.path)]),
+  ...pluginTree.agents.map((agent) => agent.path),
+];
+for (const full of staleScanTargets) {
+  staleScanFiles++;
+  const content = fs.readFileSync(full, "utf8");
+  const relPath = path.relative(pluginDir, full);
 
-      // Skip file path contexts (e.g. skills/ios-ml.md is a valid path)
-      const lines = content.split("\n");
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i];
-        // Find ios-* patterns not preceded by / (file path) or . (extension)
-        const lineMatches = line.matchAll(staleIosPattern);
-        for (const m of lineMatches) {
-          // Skip if this is a file path reference (e.g., skills/ios-ml.md)
-          const charBefore = m.index! > 0 ? line[m.index! - 1] : " ";
-          if (charBefore === "/") continue;
-          error("stale-refs", `"${m[0]}" in ${relPath}:${i + 1} — use axiom-* name instead`);
-          staleRefCount++;
-        }
-      }
+  // Skip file path contexts (e.g. skills/ios-ml.md is a valid path)
+  const lines = content.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    // Find ios-* patterns not preceded by / (file path) or . (extension)
+    const lineMatches = line.matchAll(staleIosPattern);
+    for (const m of lineMatches) {
+      // Skip if this is a file path reference (e.g., skills/ios-ml.md)
+      const charBefore = m.index! > 0 ? line[m.index! - 1] : " ";
+      if (charBefore === "/") continue;
+      error("stale-refs", `"${m[0]}" in ${relPath}:${i + 1} — use axiom-* name instead`);
+      staleRefCount++;
     }
   }
 }
-
-scanForStaleRefs(path.join(pluginDir, "skills"));
-scanForStaleRefs(path.join(pluginDir, "agents"));
 
 if (
   requireExamined("stale-refs", "skill and agent files", staleScanFiles, trackedCount(/^\.claude-plugin\/plugins\/axiom\/(skills|agents)\/.+\.md$/)) &&
@@ -1297,25 +1307,9 @@ if (fs.existsSync(bundlePath)) {
   const bundleMtime = fs.statSync(bundlePath).mtimeMs;
 
   // Collect source files whose mtime is newer than the built bundle.
-  const newerFiles: string[] = [];
-  const sourceDirs = [
-    path.join(pluginDir, "skills"),
-    path.join(pluginDir, "agents"),
-    path.join(pluginDir, "commands"),
-  ];
-  for (const dir of sourceDirs) {
-    if (!fs.existsSync(dir)) continue;
-    const walk = (d: string) => {
-      for (const entry of fs.readdirSync(d, { withFileTypes: true })) {
-        const full = path.join(d, entry.name);
-        if (entry.isDirectory()) walk(full);
-        else if (entry.name.endsWith(".md") && fs.statSync(full).mtimeMs > bundleMtime) {
-          newerFiles.push(path.relative(root, full));
-        }
-      }
-    };
-    walk(dir);
-  }
+  const newerFiles = contentFiles(pluginTree)
+    .filter((full) => fs.statSync(full).mtimeMs > bundleMtime)
+    .map((full) => path.relative(root, full));
 
   // skill-annotations.json also feeds the bundle.
   const annotationsPath = path.join(root, "axiom-mcp/skill-annotations.json");
@@ -1553,14 +1547,9 @@ if (!fs.existsSync(auditCmdPath)) {
   // so the 31 table-listed agents aren't read from disk twice.
   const allAgentFiles: Record<string, string> = { ...agentFileContents };
   if (fs.existsSync(agentsDirParity)) {
-    for (const f of fs.readdirSync(agentsDirParity)) {
-      if (!f.endsWith(".md")) continue;
-      const name = f.replace(/\.md$/, "");
-      if (name in allAgentFiles) continue;
-      allAgentFiles[name] = fs.readFileSync(
-        path.join(agentsDirParity, f),
-        "utf8",
-      );
+    for (const agent of pluginTree.agents) {
+      if (agent.name in allAgentFiles) continue;
+      allAgentFiles[agent.name] = fs.readFileSync(agent.path, "utf8");
     }
   } else {
     error("audit-parity", `${agentsDirParity} not found`);
@@ -1651,13 +1640,7 @@ if (!fs.existsSync(inlineAgentsDir)) {
   error("auditor-inline", `${inlineAgentsDir} not found`);
 } else {
   const agentContents: Record<string, string> = {};
-  for (const file of fs.readdirSync(inlineAgentsDir)) {
-    if (!file.endsWith(".md")) continue;
-    agentContents[file.replace(/\.md$/, "")] = fs.readFileSync(
-      path.join(inlineAgentsDir, file),
-      "utf8",
-    );
-  }
+  for (const agent of pluginTree.agents) agentContents[agent.name] = fs.readFileSync(agent.path, "utf8");
 
   const coverageErrors = validateHomeCoverage(agentContents);
   for (const msg of coverageErrors) error("auditor-inline", `(coverage) ${msg}`);
@@ -1685,23 +1668,16 @@ if (!fs.existsSync(inlineAgentsDir)) {
   const actual: Record<string, string> = {};
   const suiteContents: Record<string, string[]> = {};
   const unattributable: string[] = [];
-  for (const suite of fs.readdirSync(inlineSkillsDir)) {
-    const suiteDir = path.join(inlineSkillsDir, suite);
-    if (!fs.statSync(suiteDir, { throwIfNoEntry: false })?.isDirectory()) continue;
-    const files: string[] = [];
-    const routerMd = path.join(suiteDir, "SKILL.md");
-    if (fs.existsSync(routerMd)) files.push(fs.readFileSync(routerMd, "utf8"));
-    const subDir = path.join(suiteDir, "skills");
-    if (fs.existsSync(subDir)) {
-      for (const f of fs.readdirSync(subDir)) {
-        if (!f.endsWith(".md")) continue;
-        const content = fs.readFileSync(path.join(subDir, f), "utf8");
-        files.push(content);
-        if (!isGeneratedSubSkill(content)) continue;
-        const source = generatedSourceAgent(content);
-        if (source) actual[source] = content;
-        else unattributable.push(`${suite}/skills/${f}`);
-      }
+  for (const listed of pluginTree.suites) {
+    const suite = listed.name;
+    const files = [fs.readFileSync(listed.skillFile, "utf8")];
+    for (const sub of allSubSkills(listed)) {
+      const content = fs.readFileSync(sub.path, "utf8");
+      files.push(content);
+      if (!isGeneratedSubSkill(content)) continue;
+      const source = generatedSourceAgent(content);
+      if (source) actual[source] = content;
+      else unattributable.push(`${suite}/skills/${sub.file}`);
     }
     suiteContents[suite] = files;
   }
@@ -1760,7 +1736,7 @@ if (!fs.existsSync(inlineAgentsDir)) {
 
 heading("12d-ter. Shared Section Parity");
 
-const { errors: sharedSectionErrors, warnings: sharedSectionWarnings } = checkSharedSections(pluginDir);
+const { errors: sharedSectionErrors, warnings: sharedSectionWarnings } = checkSharedSections(pluginDir, pluginTree);
 for (const msg of sharedSectionErrors) error("shared-section", msg);
 for (const msg of sharedSectionWarnings) warn("shared-section", msg);
 if (sharedSectionErrors.length === 0) {
@@ -1837,7 +1813,7 @@ heading("12d-quater. App Schema Census");
 // that no hand-edit slips drift through to a release.
 //
 // Source of truth: docs/.vitepress/theme/stats.json (also written by
-// set-version.js from the live filesystem walk).
+// set-version.js from scripts/skill-map.ts's count).
 
 heading("12e. README Stats-Block Parity");
 
@@ -1906,6 +1882,28 @@ if (!fs.existsSync(statsPath)) {
         `  ✓ README counts match stats.json (${expectedSkills} skills, ${expectedAgents} agents, ${expectedCommands} commands)`,
       );
     }
+  }
+}
+
+// ── 12e-bis. Skill Map Counts ──
+// The Skill Map page's per-suite cards are generated from the plugin (scripts/skill-map.ts);
+// they were once typed by hand and drifted (Axiom-792k). Their links are Vue :href values,
+// which VitePress's dead-link check does not see, so they are checked here.
+heading("12e-bis. Skill Map Counts");
+{
+  const skillMapPath = path.join(root, "docs/.vitepress/theme/skill-map.json");
+  // A render failure is already reported by check 9.
+  if (skillMapCards) {
+    const rendered = skillMapJson(skillMapCards);
+    const committed = fs.existsSync(skillMapPath) ? fs.readFileSync(skillMapPath, "utf8").replace(/\r\n/g, "\n") : "";
+    if (committed === rendered) {
+      console.log("  ✓ docs/.vitepress/theme/skill-map.json matches the plugin's suites");
+    } else {
+      error("skill-map", "docs/.vitepress/theme/skill-map.json is stale — run `npm run build:skill-map`");
+    }
+  }
+  for (const missing of missingCardLinks(path.join(root, "docs"))) {
+    error("skill-map", `Skill Map card links to a page that does not exist: ${missing}`);
   }
 }
 
@@ -2289,22 +2287,16 @@ if (
 heading("12u. Docs Page Hygiene");
 
 // "Claude" for the assistant, a Documentation Scope line naming a different skill,
-// links repeated between Documentation Scope and Related, and " -- " as a dash.
+// links repeated between Documentation Scope and Related, " -- " as a dash, and (ported
+// from qa-check.sh, Axiom-a2lh) a heading ending in a colon or holding a WWDC session number.
 // Each shipped on dozens of pages through every review, so the rules and their
 // tests live in scripts/docs-lint.ts and this check fails on any of them.
 {
   const hygiene: string[] = [];
-  const skillsDir = path.join(pluginDir, "skills");
-  const routers = new Set(
-    fs.readdirSync(skillsDir, { withFileTypes: true })
-      .filter((d) => d.isDirectory() && fs.existsSync(path.join(skillsDir, d.name, "SKILL.md")))
-      .map((d) => d.name),
-  );
+  const routers = new Set(pluginTree.suites.map((suite) => suite.name));
   const subSkills = new Map<string, string[]>();
-  for (const suite of routers) {
-    const dir = path.join(skillsDir, suite, "skills");
-    if (!fs.existsSync(dir)) continue;
-    for (const f of fs.readdirSync(dir)) if (f.endsWith(".md")) subSkills.set(f.slice(0, -3), [...(subSkills.get(f.slice(0, -3)) ?? []), suite]);
+  for (const suite of pluginTree.suites) {
+    for (const sub of allSubSkills(suite)) subSkills.set(sub.name, [...(subSkills.get(sub.name) ?? []), suite.name]);
   }
   // Counted, so a missing docs/ or an empty walk can't read as a clean pass (Axiom-ayow).
   let pagesLinted = 0;
@@ -2329,7 +2321,7 @@ heading("12u. Docs Page Hygiene");
   for (const readme of [".claude-plugin/plugins/axiom/README.md", "axiom-mcp/README.md"])
     for (const f of lintDocPage(fs.readFileSync(path.join(root, readme), "utf8")))
       hygiene.push(`${readme}:${f.line} [${f.rule}] ${f.message}`);
-  if (hygieneExamined && hygiene.length === 0) console.log(`  ✓ ${pagesLinted} docs pages and the package READMEs pass the hygiene rules (assistant naming, scope line, link ownership, dashes)`);
+  if (hygieneExamined && hygiene.length === 0) console.log(`  ✓ ${pagesLinted} docs pages and the package READMEs pass the hygiene rules (assistant naming, scope line, link ownership, dashes, heading colons and WWDC session numbers)`);
   else {
     const CAP = 25;
     for (const v of hygiene.slice(0, CAP)) error("docs-hygiene", v);
@@ -2337,12 +2329,26 @@ heading("12u. Docs Page Hygiene");
   }
 }
 
+heading("12u-bis. Plugin Markdown Hygiene");
+// Ported from scripts/qa-check.sh, which ran only by hand (Axiom-a2lh): the heading rules
+// docs pages share (a heading ending in a colon, a WWDC session number in a heading),
+// "Critical Rules" sections and xargs / sh -c in agents, and frontmatter in a sub-skill.
+// A router's frontmatter is held to an allowlist by the Cursor render (12r). The rules and
+// their tests are in scripts/docs-lint.ts.
+{
+  const files = readPluginMarkdown(pluginDir, pluginTree);
+  const findings = Object.entries(files).flatMap(([rel, content]) =>
+    lintPluginMarkdown(rel, content).map((f) => `${rel}:${f.line} [${f.rule}] ${f.message}`));
+  for (const finding of findings) error("plugin-markdown", finding);
+  const examined = requireExamined("plugin-markdown", "plugin markdown files", Object.keys(files).length, trackedCount(/^\.claude-plugin\/plugins\/axiom\/.*\.md$/));
+  if (examined && findings.length === 0) console.log(`  ✓ ${Object.keys(files).length} plugin markdown files pass the hygiene rules`);
+}
+
 heading("12w. Plugin README Accuracy");
 {
-  const skillsDir = path.join(pluginDir, "skills");
-  const routers = new Set(fs.readdirSync(skillsDir).filter((d) => fs.existsSync(path.join(skillsDir, d, "SKILL.md"))));
+  const routers = new Set(pluginTree.suites.map((suite) => suite.name));
   const listDir = (dir: string) => (fs.existsSync(dir) ? fs.readdirSync(dir) : []);   // missing → the floors below report it
-  const commands = new Set(listDir(path.join(pluginDir, "commands")).filter((f) => f.endsWith(".md")).map((f) => f.slice(0, -3)));
+  const commands = new Set(pluginTree.commands.map((command) => command.name));
   const tools = new Set(listDir(path.join(pluginDir, "tools")).filter((f) => !f.startsWith(".")));
   // Package directories and marketplace names are axiom-* tokens that are not skills.
   const otherNames = new Set([
@@ -2430,14 +2436,19 @@ heading("12y. Nested Code Fences");
       if (entry.name === ".vitepress" || entry.name === "node_modules") continue;
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) walk(full);
-      else if (entry.name.endsWith(".md")) {
+      else if (entry.isFile() && entry.name.endsWith(".md")) {   // a dangling editor lock is a link, not a file
         filesScanned++;
         for (const line of nestedFenceViolations(fs.readFileSync(full, "utf8")))
           nested.push(`${path.relative(root, full)}:${line}`);
       }
     }
   };
-  walk(pluginDir);
+  // The plugin's markdown, read the way the shared-section check reads it: the content tree
+  // from the plugin tree, the rest of the plugin by a walk that follows no link.
+  for (const [rel, content] of Object.entries(readPluginMarkdown(pluginDir, pluginTree))) {
+    filesScanned++;
+    for (const line of nestedFenceViolations(content)) nested.push(`${path.relative(root, path.join(pluginDir, rel))}:${line}`);
+  }
   const pluginFiles = filesScanned;
   walk(path.join(root, "docs"));
   const docsFiles = filesScanned - pluginFiles;
@@ -2548,6 +2559,13 @@ heading("12k. Pi Install Manifest");
         console.log(`  ✓ Pi manifest paths resolve (${declared.map(([, p]) => p).join(", ")})`);
       }
     }
+  }
+  // Every plugin command needs a Pi port (Axiom-muad).
+  const pluginCommands = pluginTree.commands.map((command) => command.name);
+  const piCommandErrors = validatePiCommands(pluginCommands, PI_COMMANDS.map((c) => c.name));
+  for (const msg of piCommandErrors) error("pi-commands", msg);
+  if (piCommandErrors.length === 0) {
+    console.log(`  ✓ ${pluginCommands.length} plugin commands each have a Pi port`);
   }
 
   // Pi runs a bare `npm install --omit=dev` in its clone. --omit=dev skips
@@ -3026,14 +3044,7 @@ heading("12o. Codex Pointer Resolution");
     // 12o passed a tree whose PRIMARY invoke instructions ("Launch `build-fixer`
     // agent or `/axiom:fix-build`") all dangled, while every cross-reference
     // resolved. Check the instruction, not just the citation.
-    const sourceAgents = new Set(
-      fs.existsSync(path.join(root, ".claude-plugin/plugins/axiom/agents"))
-        ? fs
-            .readdirSync(path.join(root, ".claude-plugin/plugins/axiom/agents"))
-            .filter((f) => f.endsWith(".md"))
-            .map((f) => path.basename(f, ".md"))
-        : [],
-    );
+    const sourceAgents = new Set(pluginTree.agents.map((agent) => agent.name));
     for (const f of mdFiles) {
       const text = fs.readFileSync(f, "utf8");
       for (const m of text.matchAll(/Launch `([a-z0-9-]+)` agent/g)) {
@@ -3095,7 +3106,7 @@ heading("12q. Command Invocation Policy");
   if (!fs.existsSync(cmdDir)) {
     error("command-policy", "commands/ not found, so the invocation policy wasn't checked");
   } else {
-    for (const f of fs.readdirSync(cmdDir).filter((f) => f.endsWith(".md")).sort()) {
+    for (const { file: f } of pluginTree.commands) {
       if (hasKey(path.join(cmdDir, f))) {
         checked++;
       } else {
@@ -3186,12 +3197,8 @@ heading("12r. Cursor Generated Distribution");
 
     const count = (prefix: string, suffix: string) => [...actual.keys()].filter((file) => file.startsWith(prefix) && file.endsWith(suffix)).length;
     const canonicalManifest = JSON.parse(fs.readFileSync(path.join(pluginDir, "claude-code.json"), "utf8")) as { commands?: unknown[] };
-    const canonicalRouters = fs.readdirSync(path.join(pluginDir, "skills"), { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(pluginDir, "skills", entry.name, "SKILL.md")))
-      .map((entry) => entry.name);
-    const canonicalAgents = fs.readdirSync(path.join(pluginDir, "agents"))
-      .filter((file) => file.endsWith(".md"))
-      .map((file) => path.basename(file, ".md"));
+    const canonicalRouters = pluginTree.suites.map((suite) => suite.name);
+    const canonicalAgents = pluginTree.agents.map((agent) => agent.name);
     const canonicalCommands = (canonicalManifest.commands ?? [])
       .map((entry) => path.posix.basename(String(entry), ".md"));
     if (
@@ -3315,20 +3322,12 @@ heading("12r. Cursor Generated Distribution");
 heading("12p. Codex Invocation Policy");
 {
   const codexSkills = path.join(root, "axiom-codex/skills");
-  const agentsSrc = path.join(root, ".claude-plugin/plugins/axiom/agents");
 
   // Derive the agent-skill set from the source agents through the SAME naming
   // function the builder uses. A name-shaped guess misclassifies both ways:
   // axiom-health and axiom-testing are routers that read verb-first, and
   // axiom-swift-simplifier is an agent-skill that does not.
-  const agentSkillNames = new Set(
-    fs.existsSync(agentsSrc)
-      ? fs
-          .readdirSync(agentsSrc)
-          .filter((f) => f.endsWith(".md"))
-          .map((f) => agentToSkillName(path.basename(f, ".md")))
-      : [],
-  );
+  const agentSkillNames = new Set(pluginTree.agents.map((agent) => agentToSkillName(agent.name)));
 
   if (!fs.existsSync(codexSkills) || agentSkillNames.size === 0) {
     // The Codex variant is committed, so a missing tree is broken, not unbuilt.
@@ -3427,10 +3426,10 @@ heading("12p. Codex Invocation Policy");
 
 heading("Phase 1 Summary (Static)");
 console.log(
-  `  Skills: ${skillFilesChecked} | Agents: ${agentFilesChecked} | Commands: ${commandFilesChecked}`,
+  `  Suites: ${skillFilesChecked} | Skills: ${subSkillFilesChecked} | Agents: ${agentFilesChecked} | Commands: ${commandFilesChecked}`,
 );
 console.log(
-  `  Cross-refs: ${crossRefChecked} | Routers: ${routerSkillNames.length}`,
+  `  Cross-refs: ${crossRefChecked} | Manifest routers: ${routerSkillNames.length}`,
 );
 
 if (errors.length > 0) {
@@ -3587,10 +3586,9 @@ try {
     const bundleAgentCount = Object.keys(bundle.agents || {}).length;
     const bundleCommandCount = Object.keys(bundle.commands || {}).length;
 
-    // The bundle keys one entry per skill markdown file: every SKILL.md (routers +
-    // standalones = skillFilesChecked) plus every skills/*.md sub-skill
-    // (subSkillFilesChecked). NOT skillContentCount, which folds standalone SKILL.md
-    // into the sub-skill tally and would over-count standalones here.
+    // The bundle keys one entry per skill markdown file: every router SKILL.md
+    // (skillFilesChecked) plus every skills/*.md sub-skill
+    // (subSkillFilesChecked). Check 9 already ties those two counts to skill-map.ts.
     const expectedBundleSkills = skillFilesChecked + subSkillFilesChecked;
     if (bundleSkillCount !== expectedBundleSkills) {
       error("mcp-fidelity", `bundle has ${bundleSkillCount} skills, source has ${expectedBundleSkills} (${skillFilesChecked} SKILL.md + ${subSkillFilesChecked} sub-skills)`);
@@ -3678,22 +3676,15 @@ try {
     // dirs against a router-only expected count is why this check could never
     // match (65 vs 24) and silently passed. Exclude list + math are shared with
     // build-codex via scripts/codex-exclude.js so they can't drift (axiom-altb).
-    const sourceRouterNames = fs.readdirSync(path.join(pluginDir, "skills"), { withFileTypes: true })
-      .filter((d: fs.Dirent) => d.isDirectory() && fs.existsSync(path.join(pluginDir, "skills", d.name, "SKILL.md")))
-      .map((d: fs.Dirent) => d.name);
+    const sourceRouterNames = pluginTree.suites.map((suite) => suite.name);
     // Count agents the way build-codex EMITS them — only those whose frontmatter
     // has both name and description (isEmittableAgent, shared with build-codex).
     // A raw .md count would include a description-less agent that build-codex skips,
     // failing a correct build. Note Phase 1 §6 only errors when BOTH are missing,
     // so it does not cover the name-only case — the gate must filter here too.
-    const sourceAgentsDir = path.join(pluginDir, "agents");
-    const sourceAgentCount = fs.existsSync(sourceAgentsDir)
-      ? fs.readdirSync(sourceAgentsDir)
-          .filter((f: string) => f.endsWith(".md"))
-          .filter((f: string) =>
-            isEmittableAgent(parseFrontmatter(fs.readFileSync(path.join(sourceAgentsDir, f), "utf8"))),
-          ).length
-      : 0;
+    const sourceAgentCount = pluginTree.agents
+      .filter((agent) => isEmittableAgent(parseFrontmatter(fs.readFileSync(agent.path, "utf8"))))
+      .length;
     const shippedRouters = shippedRouterCount(sourceRouterNames);
     const expectedCount = expectedCodexSkillCount(sourceRouterNames, sourceAgentCount);
 
@@ -3869,7 +3860,7 @@ if (totalErrors > 0) {
 
 heading("Final Summary");
 console.log(
-  `  Phase 1: ✓ Static validation (${skillFilesChecked} skills, ${agentFilesChecked} agents, ${commandFilesChecked} commands)`,
+  `  Phase 1: ✓ Static validation (${subSkillFilesChecked} skills in ${skillFilesChecked} suites, ${agentFilesChecked} agents, ${commandFilesChecked} commands)`,
 );
 console.log("  Phase 2: ✓ Build validation (MCP tests + bundle + Codex + Go tools + VitePress + axiom-pi)");
 

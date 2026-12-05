@@ -1,6 +1,8 @@
-import { readdir, readFile, stat, watch } from 'fs/promises';
+import { readFile, watch } from 'fs/promises';
 import { join } from 'path';
-import { parseSkill, parseCommand, parseAgent, parseReferenceFile, applyAnnotations, filterSkillSections, isGeneratedSubSkill } from './parser.js';
+import { parseSkill, parseCommand, parseAgent, parseReferenceFile, applyAnnotations, filterSkillSections } from './parser.js';
+import { scanPluginTree } from './plugin-tree.js';
+import type { PluginTreeScan } from './plugin-tree.js';
 import { resolveSkillName } from './skill-names.js';
 import type { Skill, Command, Agent, SkillSection, SkillAnnotations } from './parser.js';
 import type { Config, Logger } from '../config.js';
@@ -34,6 +36,28 @@ export class DevLoader implements Loader {
     private logger: Logger,
     private config?: Config,
   ) {}
+
+  private loggedProblems = '';
+
+  /**
+   * The plugin tree, from the reader every tool shares. The bundler refuses a layout
+   * problem; a live dev server logs each one (once, until they change) and serves the
+   * valid rest, so one stray link or folder never takes every skill down. No skills/ at
+   * all means the plugin path is wrong, which fails as it always has.
+   */
+  private async scanTree(): Promise<PluginTreeScan> {
+    const scan = await scanPluginTree(this.pluginPath);
+    const skillsRoot = scan.problems.find((p) => p.startsWith('skills/: ') || p.startsWith('skills: '));
+    if (skillsRoot) {
+      throw new Error(`Can't read the plugin at ${this.pluginPath} (${skillsRoot}); set AXIOM_DEV_PATH to the plugin folder`);
+    }
+    const problems = scan.problems.join('\n');
+    if (problems !== this.loggedProblems) {
+      for (const problem of scan.problems) this.logger.warn(`Plugin layout: ${problem}`);
+      this.loggedProblems = problems;
+    }
+    return scan;
+  }
 
   /**
    * Load MCP annotations from skill-annotations.json (co-located with axiom-mcp/)
@@ -74,71 +98,35 @@ export class DevLoader implements Loader {
       const annotations = await this.loadAnnotations();
       let loadedCount = 0;
 
-      // Recursively load skills from directory and subdirectories
-      const loadFromDir = async (dir: string): Promise<void> => {
-        const entries = await readdir(dir);
-        for (const entry of entries) {
-          const entryPath = join(dir, entry);
-          const entryStat = await stat(entryPath);
-
-          if (entryStat.isDirectory()) {
-            const skillFile = join(entryPath, 'SKILL.md');
-            let content: string | null = null;
-            try {
-              content = await readFile(skillFile, 'utf-8');
-            } catch {
-              this.logger.debug(`No SKILL.md in ${entry}, skipping`);
-            }
-            if (content) {
-              let skillLoaded = false;
-              try {
-                const skill = applyAnnotations(parseSkill(content, entry), annotations);
-                this.skillsCache.set(skill.name, skill);
-                this.logger.debug(`Loaded skill: ${skill.name}`);
-                loadedCount++;
-                skillLoaded = true;
-              } catch (err) {
-                this.logger.warn(`Failed to parse skill ${entry}: ${(err as Error).message}`);
-              }
-
-              // Load reference files from skills/ subdirectory (suite pattern)
-              if (skillLoaded) {
-                const refsDir = join(entryPath, 'skills');
-                try {
-                  const refEntries = await readdir(refsDir);
-                  for (const refFile of refEntries) {
-                    if (!refFile.endsWith('.md')) continue;
-                    try {
-                      const refContent = await readFile(join(refsDir, refFile), 'utf-8');
-                      // Inlined auditor copies are generated for harnesses that
-                      // cannot invoke an agent; MCP ships each auditor as a
-                      // first-class agent, so the bundler drops them. Dev mode
-                      // must drop them identically or dev and prod disagree on
-                      // the skill set, the catalog counts, and the search corpus.
-                      if (isGeneratedSubSkill(refContent)) continue;
-                      const refSkill = applyAnnotations(
-                        parseReferenceFile(refContent, refFile, entry),
-                        annotations,
-                      );
-                      this.skillsCache.set(refSkill.name, refSkill);
-                      this.logger.debug(`Loaded reference: ${refSkill.name}`);
-                      loadedCount++;
-                    } catch (refErr) {
-                      this.logger.warn(`Failed to parse reference ${entry}/skills/${refFile}: ${(refErr as Error).message}`);
-                    }
-                  }
-                } catch {
-                  // No skills/ directory — not a suite, that's fine
-                }
-              }
-            }
-            // Recurse into subdirectories (e.g., axiom-ai/coreml/)
-            await loadFromDir(entryPath);
+      for (const suite of (await this.scanTree()).suites) {
+        let skillLoaded = false;
+        try {
+          const skill = applyAnnotations(parseSkill(await readFile(suite.skillFile, 'utf-8'), suite.name), annotations);
+          this.skillsCache.set(skill.name, skill);
+          this.logger.debug(`Loaded skill: ${skill.name}`);
+          loadedCount++;
+          skillLoaded = true;
+        } catch (err) {
+          this.logger.warn(`Failed to parse skill ${suite.name}: ${(err as Error).message}`);
+        }
+        if (!skillLoaded) continue;
+        // The tree keeps generated auditor copies apart: MCP ships each auditor as a
+        // first-class agent and the bundler drops the copies, so dev mode serves the same set.
+        for (const sub of suite.subSkills) {
+          try {
+            const refSkill = applyAnnotations(
+              parseReferenceFile(await readFile(sub.path, 'utf-8'), sub.file, suite.name),
+              annotations,
+            );
+            this.skillsCache.set(refSkill.name, refSkill);
+            this.logger.debug(`Loaded reference: ${refSkill.name}`);
+            loadedCount++;
+          } catch (refErr) {
+            this.logger.warn(`Failed to parse reference ${suite.name}/skills/${sub.file}: ${(refErr as Error).message}`);
           }
         }
-      };
+      }
 
-      await loadFromDir(skillsDir);
       this.logger.info(`Found ${loadedCount} skills`);
 
       // Load Apple docs from Xcode (runtime, not bundled)
@@ -175,14 +163,12 @@ export class DevLoader implements Loader {
     this.logger.debug(`Loading commands from: ${commandsDir}`);
 
     try {
-      const files = await readdir(commandsDir);
-      const commandFiles = files.filter(f => f.endsWith('.md'));
+      const commandFiles = (await this.scanTree()).commands;
 
       this.logger.info(`Found ${commandFiles.length} command files`);
 
-      for (const file of commandFiles) {
+      for (const { file, path: filePath } of commandFiles) {
         try {
-          const filePath = join(commandsDir, file);
           const content = await readFile(filePath, 'utf-8');
           const command = parseCommand(content, file);
           this.commandsCache.set(command.name, command);
@@ -207,18 +193,18 @@ export class DevLoader implements Loader {
     this.logger.debug(`Loading agents from: ${agentsDir}`);
 
     try {
-      const files = await readdir(agentsDir);
-      const agentFiles = files.filter(f => f.endsWith('.md'));
+      const agentFiles = (await this.scanTree()).agents;
 
       this.logger.info(`Found ${agentFiles.length} agent files`);
 
-      for (const file of agentFiles) {
-        const filePath = join(agentsDir, file);
-        const content = await readFile(filePath, 'utf-8');
-        const agent = parseAgent(content, file);
-
-        this.agentsCache.set(agent.name, agent);
-        this.logger.debug(`Loaded agent: ${agent.name}`);
+      for (const { file, path: filePath } of agentFiles) {
+        try {
+          const agent = parseAgent(await readFile(filePath, 'utf-8'), file);
+          this.agentsCache.set(agent.name, agent);
+          this.logger.debug(`Loaded agent: ${agent.name}`);
+        } catch (err) {
+          this.logger.warn(`Failed to parse agent ${file}, skipping: ${(err as Error).message}`);
+        }
       }
 
       return this.agentsCache;

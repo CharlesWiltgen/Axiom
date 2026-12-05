@@ -16,13 +16,13 @@ export interface Config {
  *
  * Environment variables:
  * - AXIOM_MCP_MODE: 'development' or 'production' (default: 'production')
- * - AXIOM_DEV_PATH: Path to Claude Code plugin for dev mode (default: ~/Projects/Axiom/plugins/axiom)
+ * - AXIOM_DEV_PATH: Path to Claude Code plugin for dev mode (default: ~/Projects/Axiom/.claude-plugin/plugins/axiom)
  * - AXIOM_LOG_LEVEL: Log level (default: 'info')
  */
 export function loadConfig(): Config {
   const mode = (process.env.AXIOM_MCP_MODE || 'production') as ServerMode;
 
-  const defaultDevPath = join(homedir(), 'Projects', 'Axiom', 'plugins', 'axiom');
+  const defaultDevPath = join(homedir(), 'Projects', 'Axiom', '.claude-plugin', 'plugins', 'axiom');
   const devSourcePath = mode === 'development'
     ? (process.env.AXIOM_DEV_PATH || defaultDevPath)
     : undefined;

@@ -11,6 +11,7 @@ import {
   rewriteCursorInvocations,
   WRAPPED_BINARY_PATTERN,
 } from "./references.ts";
+import { SENTENCE_PERIOD } from "../manifest.ts";
 import type {
   AgentProfile,
   Authority,
@@ -28,7 +29,8 @@ export function normalizeAgentDescription(value: unknown): string {
   }
   const firstParagraph = value.trim().split(/\n[ \t]*\n/, 1)[0] ?? "";
   const normalizedParagraph = firstParagraph.replace(/\s+/g, " ").trim();
-  const firstSentence = normalizedParagraph.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? normalizedParagraph;
+  // The sentence rule /axiom:ask uses, so "e.g." and "U.S." do not end it.
+  const firstSentence = normalizedParagraph.match(new RegExp(String.raw`^.*?(?:${SENTENCE_PERIOD}|[!?])(?=\s|$)`, "u"))?.[0] ?? normalizedParagraph;
   const description = rewriteCursorMcpWorkflows(rewriteCursorInvocations(firstSentence.replace(/\bCLI-based\b/g, "MCP-based")));
   assertNoUnsupportedClaudeTokens(description);
   return description;

@@ -7,19 +7,23 @@
  * fields. Tags get 2x boost in MiniSearch BM25 scoring — same as description,
  * higher than body (1x).
  *
- * Preserves existing manual annotations. Only generates for unannotated skills.
+ * Preserves each existing entry's tags and related skills; a sub-skill's category always
+ * comes from its suite in SUITE_CATEGORY_SLUGS. Only unannotated skills get new tags.
  *
  * Usage:
  *   npm run build && node dist/scripts/generate-annotations.js [plugin-path]
  */
 
-import { readdir, readFile, rename, rm, writeFile, stat } from 'fs/promises';
+import { readFile, rename, rm, writeFile } from 'fs/promises';
 import { basename, dirname, join } from 'path';
 import { randomBytes } from 'crypto';
 import { fileURLToPath } from 'url';
 import matter from 'gray-matter';
-import { inferSkillType, isGeneratedSubSkill, outsideFences, referenceDescription } from '../loader/parser.js';
+import { inferSkillType, outsideFences, referenceDescription, SUB_SKILL_SEPARATOR } from '../loader/parser.js';
+import { readPluginTree } from '../loader/plugin-tree.js';
+import type { PluginTree } from '../loader/plugin-tree.js';
 import type { SkillType } from '../loader/parser.js';
+import { SUITE_CATEGORY_SLUGS } from '../catalog/index.js';
 
 // --- Types ---
 
@@ -125,27 +129,27 @@ interface SkillInfo {
   parentSuite?: string;  // For reference files within suites
 }
 
-// --- Category label → slug mapping ---
+// --- Category ---
 
-export const CATEGORY_SLUGS: Record<string, string> = {
-  'Build & Environment': 'build',
-  'UI & Design': 'ui',
-  'Data & Persistence': 'data',
-  'Concurrency & Async': 'concurrency',
-  'Performance': 'performance',
-  'Networking': 'networking',
-  'System Integration': 'integration',
-  'Accessibility': 'accessibility',
-  'Apple Intelligence': 'ai',
-  'Machine Learning': 'ml',
-  'Computer Vision': 'vision',
-  'Graphics & Metal': 'graphics',
-  'Games': 'games',
-  'Testing': 'testing',
-  'Media': 'media',
-  'Shipping': 'shipping',
-  'General': 'general',
-};
+/** A suite has no entry in SUITE_CATEGORY_SLUGS, so its sub-skills have no category. */
+export class SuiteCategoryError extends Error {
+  override readonly name = 'SuiteCategoryError';
+  constructor(readonly suite: string) {
+    super(`${suite} has no category in SUITE_CATEGORY_SLUGS (axiom-mcp/src/catalog/index.ts); add it there and rerun.`);
+  }
+}
+
+/**
+ * An annotation's category slug: the suite's entry in SUITE_CATEGORY_SLUGS. Every annotated
+ * skill is a sub-skill (`suite--file`) or a suite's own SKILL.md, so a suite always exists;
+ * Apple docs load from Xcode at runtime and never reach this generator (Axiom-59x1).
+ */
+export function annotationCategory(name: string, parentSuite?: string): string {
+  const suite = parentSuite ?? name;
+  const slug = Object.hasOwn(SUITE_CATEGORY_SLUGS, suite) ? SUITE_CATEGORY_SLUGS[suite] : undefined;
+  if (!slug) throw new SuiteCategoryError(suite);
+  return slug;
+}
 
 // Words too generic to be useful as search tags
 const NOISE_WORDS = new Set([
@@ -176,78 +180,6 @@ const NOISE_WORDS = new Set([
   'troubleshooting', 'checklist', 'when', 'what', 'how', 'why',
 ]);
 
-// --- Category overrides for names where heuristic order causes mismatches ---
-// e.g., "metal-migration" matches "migration" → data before "metal" → graphics
-
-const CATEGORY_OVERRIDES: Record<string, string> = {
-  // Suite-level overrides (suite names don't contain framework-specific keywords)
-  'axiom-ai': 'Apple Intelligence',
-  'axiom-design': 'UI & Design',
-  'axiom-integration': 'System Integration',
-  'axiom-location': 'System Integration',
-  'axiom-media': 'Media',
-  'axiom-security': 'General',
-  'axiom-swift': 'General',
-  'axiom-shipping': 'Shipping',
-  'axiom-tools': 'General',
-};
-
-// Apple doc filename patterns → category (mirrors catalog/index.ts APPLE_DOC_CATEGORIES)
-const APPLE_DOC_CATEGORIES: Record<string, string> = {
-  'swiftui': 'UI & Design',
-  'uikit': 'UI & Design',
-  'appkit': 'UI & Design',
-  'widgetkit': 'System Integration',
-  'swift-concurrency': 'Concurrency & Async',
-  'swift-inlinearray': 'Performance',
-  'swiftdata': 'Data & Persistence',
-  'storekit': 'System Integration',
-  'foundationmodels': 'Apple Intelligence',
-  'appintents': 'System Integration',
-  'mapkit': 'System Integration',
-  'swift-charts': 'UI & Design',
-  'implementing-visual': 'Computer Vision',
-  'implementing-assistive': 'Accessibility',
-  'widgets-for-visionos': 'System Integration',
-  'foundation-attributedstring': 'UI & Design',
-  'alarmkit': 'System Integration',
-  'webkit': 'UI & Design',
-  'toolbar': 'UI & Design',
-  'styled-text': 'UI & Design',
-  'liquid-glass': 'UI & Design',
-};
-
-// --- Category inference (mirrors catalog/index.ts inferCategoryFromName) ---
-
-// NOTE: Duplicated from catalog/index.ts (without CATEGORY_OVERRIDES) — keep both in sync.
-export function inferCategoryFromName(name: string): string {
-  if (CATEGORY_OVERRIDES[name]) return CATEGORY_OVERRIDES[name];
-  if (name.startsWith('apple-diag-')) return 'Build & Environment';
-  if (name.startsWith('apple-guide-')) {
-    for (const [pattern, category] of Object.entries(APPLE_DOC_CATEGORIES)) {
-      if (name.includes(pattern)) return category;
-    }
-    return 'General';
-  }
-  if (name.includes('build') || name.includes('xcode') || name.includes('spm') || name.includes('asc-mcp')) return 'Build & Environment';
-  if (name.includes('swiftui') || name.includes('uikit') || name.includes('layout') || name.includes('liquid-glass') || name.includes('hig') || name.includes('typography') || name.includes('textkit') || name.includes('animation') || name.includes('ui-recording') || name.includes('ui-testing') || name.includes('sf-symbols') || name.includes('tvos') || name.includes('pencilkit') || name.includes('paperkit')) return 'UI & Design';
-  if (name.includes('data') || name.includes('sqlite') || name.includes('grdb') || name.includes('realm') || name.includes('codable') || name.includes('cloud') || name.includes('storage') || name.includes('migration') || name.includes('icloud')) return 'Data & Persistence';
-  if (name.includes('concurrency') || name.includes('async') || name.includes('synchroniz') || name.includes('isolated')) return 'Concurrency & Async';
-  if (name.includes('performance') || name.includes('energy') || name.includes('memory') || name.includes('profil') || name.includes('hang') || name.includes('display')) return 'Performance';
-  if (name.includes('network') || name.includes('url')) return 'Networking';
-  if (name.includes('accessibility')) return 'Accessibility';
-  if (name.includes('test') || name.includes('xctest') || name.includes('xctrace') || name.includes('axe')) return 'Testing';
-  if (name.includes('camera') || name.includes('photo') || name.includes('haptic') || name.includes('now-playing') || name.includes('shazamkit') || name.includes('avfoundation') || name.includes('musickit') || name.includes('carplay') || name.includes('dockkit')) return 'Media';
-  if (name.includes('vision')) return 'Computer Vision';
-  if (name.includes('foundation-model') || name.includes('intelligence') || name.includes('coreml') || name === 'speech') return 'Apple Intelligence';
-  if (name.includes('metal') || name.includes('graphics')) return 'Graphics & Metal';
-  if (name.includes('spritekit') || name.includes('scenekit') || name.includes('game')) return 'Games';
-  if (name.includes('debug')) return 'Build & Environment';
-  if (name.includes('triage') || name.includes('app-store-connect')) return 'Build & Environment';
-  if (name.includes('intent') || name.includes('shortcut') || name.includes('widget') || name.includes('extension') || name.includes('storekit') || name.includes('iap') || name.includes('localization') || name.includes('spotlight') || name.includes('privacy') || name.includes('deep-link') || name.includes('app-store') || name.includes('background-process') || name.includes('shipping') || name.includes('push-notif') || name.includes('timer-pattern') || name.includes('eventkit') || name.includes('contacts') || name.includes('alarmkit') || name.includes('live-activit') || name.includes('accessorysetupkit') || name.includes('weatherkit') || name.includes('callkit') || name.includes('app-clip')) return 'System Integration';
-  if (name.includes('docs-research') || name.includes('getting-started')) return 'General';
-  return 'General';
-}
 
 // --- Tag extraction ---
 
@@ -259,7 +191,7 @@ const GENERIC_TAGS = new Set([
 export function extractTags(
   description: string,
   skillName: string,
-  _categorySlug: string,
+  categorySlug: string,
   _skillType: string,
   content?: string,
 ): string[] {
@@ -376,10 +308,10 @@ export function extractTags(
     }
   }
 
-  // Remove category-slug echo and generic tags
-  const allCategorySlugs = new Set(Object.values(CATEGORY_SLUGS));
+  // Remove the echo of the skill's own category and generic tags. Another category's word
+  // ("security" on a networking skill) is a real search term and stays.
   for (const tag of Array.from(tags)) {
-    if (allCategorySlugs.has(tag) || GENERIC_TAGS.has(tag)) {
+    if (tag === categorySlug || GENERIC_TAGS.has(tag)) {
       tags.delete(tag);
     }
   }
@@ -477,69 +409,40 @@ export function findRelatedSkills(
 }
 
 /**
- * Every skill and sub-skill under `skillsDir`. A directory with no SKILL.md, or a
- * suite with no skills/ folder, is skipped; any other read or parse failure throws,
- * because a skipped source looks deleted and the prune step drops its curated
- * annotations (Axiom-dfd).
+ * Every skill and sub-skill in the plugin tree. Any read or parse failure throws: a skipped
+ * source looks deleted and the prune step drops its curated annotations (Axiom-dfd), which
+ * is also why main() reads the tree strictly.
  */
-export async function loadSkillSources(skillsDir: string): Promise<Map<string, SkillInfo>> {
+export async function loadSkillSources(tree: PluginTree): Promise<Map<string, SkillInfo>> {
   const skills = new Map<string, SkillInfo>();
+  for (const suite of tree.suites) {
+    const raw = await readSource(suite.skillFile, { mustExist: true });
+    if (raw === null) continue;
+    let parsed: matter.GrayMatterFile<string>;
+    try {
+      parsed = matter(raw, {});   // options bypass gray-matter's cache, which keeps broken input from throwing twice
+    } catch (error) {
+      throw new SkillSourceError(suite.skillFile, `frontmatter doesn't parse (${(error as Error).message})`, { cause: error });
+    }
+    const name = parsed.data.name || suite.name;
+    const description = parsed.data.description || '';
+    skills.set(name, { name, description, content: parsed.content, skillType: inferSkillType(name, parsed.content) });
 
-  async function loadSkillsFromDir(dir: string): Promise<void> {
-    const entries = await readdir(dir);
-    for (const entry of entries) {
-      if (entry.startsWith('.')) continue;   // editor locks, AppleDouble copies, .DS_Store
-      const entryPath = join(dir, entry);
-      const entryStat = await stat(entryPath);
-      if (!entryStat.isDirectory()) continue;
-
-      const skillFile = join(entryPath, 'SKILL.md');
-      const raw = await readSource(skillFile);
-      if (raw !== null) {
-        let parsed: matter.GrayMatterFile<string>;
-        try {
-          parsed = matter(raw, {});   // options bypass gray-matter's cache, which keeps broken input from throwing twice
-        } catch (error) {
-          throw new SkillSourceError(skillFile, `frontmatter doesn't parse (${(error as Error).message})`, { cause: error });
-        }
-        const name = parsed.data.name || entry;
-        const description = parsed.data.description || '';
-        skills.set(name, { name, description, content: parsed.content, skillType: inferSkillType(name, parsed.content) });
-
-        // Load reference files from skills/ subdirectory (mirrors dev-loader.ts)
-        const refsDir = join(entryPath, 'skills');
-        let refEntries: string[] = [];
-        try {
-          refEntries = await readdir(refsDir);
-        } catch (error) {
-          if (!isMissingFile(error)) throw new SkillSourceError(refsDir, `can't be listed (${(error as Error).message})`, { cause: error });
-        }
-        for (const refFile of refEntries) {
-          // Dot files are editor locks and macOS AppleDouble copies, never sources.
-          if (refFile.startsWith('.') || !refFile.endsWith('.md')) continue;
-          const refPath = join(refsDir, refFile);
-          const refContent = await readSource(refPath, { mustExist: true });
-          if (refContent === null) continue;
-          // The bundler drops these, so annotating them only produces entries
-          // that bundle.ts then reports as orphaned.
-          if (isGeneratedSubSkill(refContent)) continue;
-          const refName = `${entry}--${refFile.replace(/\.md$/, '')}`;
-          skills.set(refName, {
-            name: refName,
-            description: referenceDescription(refContent),
-            content: refContent,
-            skillType: inferSkillType(refName, refContent, true),
-            parentSuite: entry,
-          });
-        }
-      }
-
-      // Recurse into subdirectories
-      await loadSkillsFromDir(entryPath);
+    // Generated auditor copies are kept apart by the tree: the bundler drops them, so
+    // annotating them would only produce entries bundle.ts then reports as orphaned.
+    for (const sub of suite.subSkills) {
+      const refContent = await readSource(sub.path, { mustExist: true });
+      if (refContent === null) continue;
+      const refName = `${suite.name}${SUB_SKILL_SEPARATOR}${sub.name}`;
+      skills.set(refName, {
+        name: refName,
+        description: referenceDescription(refContent),
+        content: refContent,
+        skillType: inferSkillType(refName, refContent, true),
+        parentSuite: suite.name,
+      });
     }
   }
-
-  await loadSkillsFromDir(skillsDir);
   return skills;
 }
 
@@ -548,7 +451,7 @@ export async function loadSkillSources(skillsDir: string): Promise<Map<string, S
 async function main() {
   const pluginPath = process.argv[2] || join(process.cwd(), '../.claude-plugin/plugins/axiom');
   const annotationsPath = join(process.cwd(), 'skill-annotations.json');
-  const skillsDir = join(pluginPath, 'skills');
+  const skillsDir = join(pluginPath, 'skills');   // logged; the reader takes the plugin folder
 
   console.log('Axiom MCP — Annotation Generator');
   console.log('=================================');
@@ -557,7 +460,7 @@ async function main() {
   console.log();
 
   // 1. Read all skill frontmatters and content
-  const skills = await loadSkillSources(skillsDir);
+  const skills = await loadSkillSources(await readPluginTree(pluginPath));
 
   const routerCount = Array.from(skills.values()).filter(s => s.skillType === 'router').length;
   const metaCount = Array.from(skills.values()).filter(s => s.skillType === 'meta').length;
@@ -575,25 +478,23 @@ async function main() {
   const annotations: Record<string, AnnotationEntry> = { ...existing };
   let generated = 0;
   let preserved = 0;
+  let recategorized = 0;
 
   for (const [name, info] of skills) {
     // Skip routers and meta
     if (info.skillType === 'router' || info.skillType === 'meta') continue;
 
-    // Preserve existing annotations
+    // Existing annotations keep their tags and related skills, but a sub-skill's category
+    // always follows its suite (Axiom-59x1).
+    const categorySlug = annotationCategory(name, info.parentSuite);
     if (existing[name]) {
+      if (existing[name].category !== categorySlug) {
+        annotations[name] = { ...existing[name], category: categorySlug };
+        recategorized++;
+      }
       preserved++;
       continue;
     }
-
-    // Inherit category from parent suite if this is a reference file
-    let categoryLabel: string;
-    if (info.parentSuite) {
-      categoryLabel = inferCategoryFromName(info.parentSuite);
-    } else {
-      categoryLabel = inferCategoryFromName(name);
-    }
-    const categorySlug = CATEGORY_SLUGS[categoryLabel] || 'general';
     const tags = extractTags(info.description, name, categorySlug, info.skillType, info.content);
     const related = findRelatedSkills(name, info.content, allNames);
 
@@ -653,7 +554,7 @@ async function main() {
 
   console.log();
   console.log('Results:');
-  console.log(`  Preserved: ${preserved} existing annotations`);
+  console.log(`  Preserved: ${preserved} existing annotations (${recategorized} moved to their suite category)`);
   console.log(`  Generated: ${generated} new annotations`);
   if (pruned > 0) console.log(`  Pruned:    ${pruned} stale annotations`);
   if (staleRelated > 0) console.log(`  Cleaned:   ${staleRelated} stale related references`);

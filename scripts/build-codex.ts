@@ -12,15 +12,18 @@ import {
 } from './codex-exclude.js';
 import { translateHooksToCodex, shouldCopyHookScript } from './codex-hooks.js';
 import { adaptHealthCheckForCodex } from './codex-auditors.js';
-import { isGeneratedSubSkill, parseAgentTools } from './inline-auditors.ts';
-import { checkCodexOutput, isShippedSubSkillFile } from './codex-output.js';
+import { parseAgentTools } from './inline-auditors.ts';
+import { checkCodexOutput } from './codex-output.js';
+import { readPluginTreeSync } from '../axiom-mcp/src/loader/plugin-tree.ts';
+import type { Suite } from '../axiom-mcp/src/loader/plugin-tree.ts';
 import { stripMcpClientNotes } from '../axiom-mcp/src/tools/mcp-notes.ts';
 import { copyCodexTools } from './swift-tool.ts';
+import { agentFirstSentence, agentSummary } from './manifest.ts';
+import { parseAgentDescription } from './audit-parity.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const root = path.dirname(path.dirname(__filename));
 
-const SOURCE_SKILLS = path.join(root, '.claude-plugin/plugins/axiom/skills');
 // `--output <absolute dir>` renders somewhere other than axiom-codex/, so a fresh
 // render can be compared with the committed tree; it must be new or empty. `--check`
 // does that comparison (codex-output.js) and exits 1 on any difference.
@@ -114,44 +117,35 @@ function toDisplayName(skillName: string): string {
 
 // Derive short_description from full description
 function toShortDescription(description: string): string {
-  // Strip "Use when" / "Use for" prefix
-  let short = description.replace(/^Use (?:when|for)\s*/i, '');
+  // Strip the "Use when" / "Use to" / "Use for" prefix
+  let short = description.replace(/^Use (?:when|to|for)\b\s*/i, '');
   // Take up to first period, em dash, or " - " delimiter — but only if we'd keep 20+ chars
   const end = short.search(/\.\s|—|\s-\s/);
   if (end >= 20) short = short.slice(0, end);
   if (short.length > 120) short = short.slice(0, 117) + '...';
   // Escape for YAML double-quoted string (backslashes first, then quotes) and trim
   short = short.replace(/\\/g, '\\\\').replace(/"/g, '\\"').trim();
-  return short.charAt(0).toUpperCase() + short.slice(1);
+  // Keep a word that carries its own inner capital as written ("iOS", not "IOS").
+  return /^[a-z]+[A-Z]/.test(short) ? short : short.charAt(0).toUpperCase() + short.slice(1);
 }
 
-// Recursively find all SKILL.md files (supports nested skills like axiom-ios-ml/coreml/)
+// This writes the Codex variant, so a plugin layout the reader cannot represent stops it first.
+const tree = readPluginTreeSync(path.join(root, '.claude-plugin/plugins/axiom'));
+
 interface SkillEntry {
-  name: string;       // from frontmatter or directory name
-  sourcePath: string; // full path to SKILL.md
-  content: string;    // file content
+  suite: Suite;
+  name: string;       // the suite's folder name; pre-deploy requires the frontmatter name to match
+  content: string;    // SKILL.md content
   frontmatter: Record<string, string>;
 }
 
-function findSkillEntries(dir: string): SkillEntry[] {
-  const results: SkillEntry[] = [];
-  const entries = fs.readdirSync(dir, { withFileTypes: true });
-  for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
-    const entryPath = path.join(dir, entry.name);
-    const skillFile = path.join(entryPath, 'SKILL.md');
-    if (fs.existsSync(skillFile)) {
-      const content = fs.readFileSync(skillFile, 'utf8');
-      const fm = parseFrontmatter(content);
-      const name = fm.name || entry.name;
-      if (!EXCLUDE_SKILLS.has(name)) {
-        results.push({ name, sourcePath: skillFile, content, frontmatter: fm });
-      }
-    }
-    // Recurse into subdirectories
-    results.push(...findSkillEntries(entryPath));
-  }
-  return results;
+function findSkillEntries(): SkillEntry[] {
+  return tree.suites
+    .filter((suite) => !EXCLUDE_SKILLS.has(suite.name))
+    .map((suite) => {
+      const content = fs.readFileSync(suite.skillFile, 'utf8');
+      return { suite, name: suite.name, content, frontmatter: parseFrontmatter(content) };
+    });
 }
 
 // Verbs agentToSkillName puts first, so a skill name reads as an instruction.
@@ -280,24 +274,14 @@ function rewriteAgentInvokesForCodex(content: string): string {
 }
 
 // Copy skills and generate openai.yaml
-const skillEntries = findSkillEntries(SOURCE_SKILLS);
+const skillEntries = findSkillEntries();
 
 // Every skill name the Codex build will emit, so the rewrite above only redirects to
 // targets that actually ship. Derived from the source agents through the same naming
 // function the builder and the pre-deploy gate use.
-const sourceAgentNames = new Set<string>(
-  fs
-    .readdirSync(path.join(root, ".claude-plugin/plugins/axiom/agents"))
-    .filter((f) => f.endsWith(".md"))
-    .map((f) => path.basename(f, ".md")),
-);
+const sourceAgentNames = new Set<string>(tree.agents.map((agent) => agent.name));
 
-const codexSkillNames = new Set<string>(
-  fs
-    .readdirSync(path.join(root, '.claude-plugin/plugins/axiom/agents'))
-    .filter((f) => f.endsWith('.md'))
-    .map((f) => agentToSkillName(path.basename(f, '.md'))),
-);
+const codexSkillNames = new Set<string>(tree.agents.map((agent) => agentToSkillName(agent.name)));
 
 let copied = 0;
 for (const skill of skillEntries) {
@@ -313,7 +297,7 @@ for (const skill of skillEntries) {
     )
   );
 
-  // Copy skills/ directory if it exists (skill suites).
+  // Copy the suite's sub-skills (every suite has a skills/ folder; the plugin tree requires it).
   //
   // Router-inlined auditors are SKIPPED here. They exist so harnesses that
   // install via the Agent-Skills spec can reach an auditor's procedure at all;
@@ -321,22 +305,14 @@ for (const skill of skillEntries) {
   // from the agent-conversion pass below, with proper frontmatter and
   // disable-model-invocation. Copying them too would ship each procedure twice
   // in one plugin (~459 KB) under two different names.
-  const refsDir = path.join(path.dirname(skill.sourcePath), 'skills');
-  if (fs.existsSync(refsDir)) {
-    const destRefs = path.join(destDir, 'skills');
-    fs.mkdirSync(destRefs, { recursive: true });
-    for (const ref of fs.readdirSync(refsDir)) {
-      if (!isShippedSubSkillFile(ref)) continue;
-      const refPath = path.join(refsDir, ref);
-      if (isGeneratedSubSkill(fs.readFileSync(refPath, 'utf8'))) continue;
-      if (isExcludedSubSkill(skill.name, ref)) continue;
-      // Sub-skills cite agents and /axiom: commands too, so they need the same
-      // translation as routers — a verbatim copy reintroduces the dangling invokes.
-      fs.writeFileSync(
-        path.join(destRefs, ref),
-        rewriteAgentInvokesForCodex(fs.readFileSync(refPath, "utf8"))
-      );
-    }
+  // The tree keeps generated copies apart, so only hand-written sub-skills are listed here.
+  const destRefs = path.join(destDir, 'skills');
+  fs.mkdirSync(destRefs, { recursive: true });
+  for (const sub of skill.suite.subSkills) {
+    if (isExcludedSubSkill(skill.name, sub.file)) continue;
+    // Sub-skills cite agents and /axiom: commands too, so they need the same
+    // translation as routers — a verbatim copy reintroduces the dangling invokes.
+    fs.writeFileSync(path.join(destRefs, sub.file), rewriteAgentInvokesForCodex(fs.readFileSync(sub.path, 'utf8')));
   }
 
   // Generate agents/openai.yaml from frontmatter
@@ -515,7 +491,6 @@ for (const file of fs.readdirSync(SOURCE_HOOKS)) {
 }
 
 // --- Convert agents to on-demand Codex skills ---
-const SOURCE_AGENTS = path.join(root, '.claude-plugin/plugins/axiom/agents');
 
 // Agents that declare Bash need interactive capabilities, and their Codex skill
 // says so. Derived from the agent's own tools: declaration rather than a
@@ -535,27 +510,18 @@ function agentDescriptionToSkillDescription(desc: string): string {
     .replace(/<example>[\s\S]*?<\/example>/g, '')
     .replace(/Explicit command:.*$/gm, '')
     .trim();
-  // Take the first sentence. The terminating period must be followed by whitespace
-  // or end-of-string: Axiom descriptions are full of file extensions (`.ips`,
-  // `.crash`, `.xccrashpoint`), and a plain /^[^.]+\./ ended the sentence at the
-  // first of those. crash-analyzer's description became "Use when the user has a
-  // crash log (." — the string Codex actually routes on (Axiom-izi).
-  const firstSentence = clean.match(/^[\s\S]*?\.(?=\s|$)/)?.[0] || clean.split('\n')[0];
-  let result = firstSentence.trim();
-  // Convert from "Use this agent when..." to "Use when..."
-  result = result.replace(/^Use this agent when/i, 'Use when');
+  // The first sentence of the description's first line, as /axiom:ask shows it. A period ends
+  // it only before whitespace, so `.ips` (Axiom-izi), "e.g." and "U.S." don't.
+  let result = agentFirstSentence(clean.split('\n').find((l) => l.trim())?.trim() ?? '');
   if (result.length > 250) result = result.slice(0, 247) + '...';
   return result;
 }
 
-const agentFiles = fs.readdirSync(SOURCE_AGENTS)
-  .filter(f => f.endsWith('.md'));
-
 let agentsCopied = 0;
-for (const file of agentFiles) {
-  const agentName = file.replace(/\.md$/, '');
+for (const agent of tree.agents) {
+  const agentName = agent.name;
   const skillName = agentToSkillName(agentName);
-  const content = fs.readFileSync(path.join(SOURCE_AGENTS, file), 'utf8');
+  const content = fs.readFileSync(agent.path, 'utf8');
   const { data: fm, content: body } = matter(content);
 
   if (!isEmittableAgent(fm)) {
@@ -627,7 +593,9 @@ for (const file of agentFiles) {
   // name the skill as `$skill-name`, which is how a user invokes an explicit-only
   // skill. Codex's own review-agent sample pairs the two for this reason.
   const displayName = toDisplayName(skillName);
-  const shortDesc = toShortDescription(description);
+  // A short display label ("Accessibility checking"); /axiom:ask shows the full first sentence.
+  const triggerLine = (parseAgentDescription(content) ?? '').split('\n').find((l) => l.trim()) ?? '';
+  const shortDesc = toShortDescription(agentSummary(triggerLine.trim()) || description);
   const yaml = [
     'interface:',
     `  display_name: "${displayName}"`,

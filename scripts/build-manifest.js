@@ -25,6 +25,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { manifestUpdates } from "./manifest.ts";
+import { readPluginTreeSync } from "../axiom-mcp/src/loader/plugin-tree.ts";
 
 const scriptsDir = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(scriptsDir, "..");
@@ -72,7 +73,9 @@ function main() {
   }
 
   const claudeCode = JSON.parse(fs.readFileSync(claudeCodePath, "utf8"));
-  const updates = manifestUpdates(claudeCode, pluginDir);
+  // This writes claude-code.json, ask.md and the README, so a layout the plugin-tree reader
+  // cannot represent stops it before a suite, agent or command silently drops out.
+  const updates = manifestUpdates(claudeCode, pluginDir, readPluginTreeSync(pluginDir));
 
   // Write to a temp file and rename, as set-version.js does: an interrupted run
   // then leaves the previous manifest and ask.md together, rather than a
@@ -127,6 +130,11 @@ function main() {
 
   if (!stale) {
     console.log("\nDistributions are current — nothing to rebuild.");
+    return;
+  }
+  // `npm run build` passes --no-cascade because it rebuilds all three distributions itself.
+  if (process.argv.includes("--no-cascade")) {
+    console.log("\nDistributions are stale; --no-cascade leaves them to the caller.");
     return;
   }
   runCascade();

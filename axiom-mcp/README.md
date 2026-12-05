@@ -298,12 +298,12 @@ license: MIT
 ---
 ```
 
-MCP search/catalog annotations (category, tags, related) live in `skill-annotations.json`, keyed by the same ids. `pnpm run annotations` (also part of `build:bundle`) adds an entry for each skill that lacks one and keeps existing entries, so you can edit an entry by hand:
+MCP search/catalog annotations (category, tags, related) live in `skill-annotations.json`, keyed by the same ids. `pnpm run annotations` (also part of `build:bundle`) adds an entry for each skill that lacks one and keeps each entry's `tags` and `related`, so you can edit those by hand. A skill's `category` always comes from its suite in `SUITE_CATEGORY_SLUGS` (`src/catalog/index.ts`), and a new suite must be added there before the build succeeds:
 
 ```json
 {
-  "my-skill": {
-    "category": "debugging",
+  "axiom-build--my-skill": {
+    "category": "build",
     "tags": ["xcode", "swift", "performance"],
     "related": ["axiom-build--xcode-debugging", "axiom-swiftui"]
   }

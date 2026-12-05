@@ -26,6 +26,8 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { readPluginTreeSync } from "../axiom-mcp/src/loader/plugin-tree.ts";
+import type { PluginTree } from "../axiom-mcp/src/loader/plugin-tree.ts";
 
 /** Claude Code reports its listing budget in chars at roughly this ratio. */
 export const CHARS_PER_TOKEN = 3;
@@ -145,7 +147,8 @@ export function sessionStartSpanChars(skillFile: string): number {
  */
 export const SESSION_START_SPAN_CEILING = 5_500;
 
-export function measureFootprints(root: string): HarnessFootprint[] {
+/** `tree` is the canonical plugin's; the generated Cursor and Codex trees have their own layouts, read by glob(). */
+export function measureFootprints(root: string, tree: PluginTree): HarnessFootprint[] {
   const cc = path.join(root, ".claude-plugin/plugins/axiom");
   const toolsSkill = path.join(cc, "skills/axiom-tools/SKILL.md");
 
@@ -157,9 +160,9 @@ export function measureFootprints(root: string): HarnessFootprint[] {
 
   return [
     withTotal("claude-code", [
-      part("skill listing", glob(path.join(cc, "skills"), /^$/)),
-      part("agent listing", glob(path.join(cc, "agents"), /\.md$/)),
-      part("command listing", glob(path.join(cc, "commands"), /\.md$/)),
+      part("skill listing", tree.suites.map((s) => s.skillFile)),
+      part("agent listing", tree.agents.map((a) => a.path)),
+      part("command listing", tree.commands.map((c) => c.path)),
       {
         label: "session-start hook injection",
         count: 1,
@@ -181,7 +184,7 @@ export function measureFootprints(root: string): HarnessFootprint[] {
 
 export function reportFootprints(root: string): string {
   const out: string[] = ["Axiom always-on footprint (context cost before the user speaks)", ""];
-  for (const f of measureFootprints(root)) {
+  for (const f of measureFootprints(root, readPluginTreeSync(path.join(root, ".claude-plugin/plugins/axiom")))) {
     const ceiling = FOOTPRINT_CEILINGS[f.harness] ?? Infinity;
     const flag = f.total > ceiling ? `  OVER CEILING ${ceiling}` : "";
     out.push(

@@ -119,7 +119,7 @@ let assumedWidth = view.bounds.width - view.safeAreaInsets.left * 2
 let contentWidth = view.bounds.inset(by: view.safeAreaInsets).width
 ```
 
-Layout margins are asymmetric too. SwiftUI places content inside the safe area by default; let backgrounds extend with `.ignoresSafeArea()`, and in UIKit size backgrounds to `view.bounds`. With Auto Layout, constrain to `safeAreaLayoutGuide` / `layoutMarginsGuide` — each side stays independent (axiom-uikit (skills/adaptive-layout.md)). Under right-to-left languages the bar stays on the hardware side, so never assume the trailing inset is the larger one.
+Layout margins are asymmetric too. SwiftUI places content inside the safe area by default; let backgrounds extend with `.ignoresSafeArea()` or a shape-style `.background(_:)`, and in UIKit size backgrounds to `view.bounds`. From 27.1, inset SwiftUI content with `.contentMargins(for: .container, edges: .horizontal)` rather than a literal; Apple documents that guide as asymmetric next to a vertical bar (skills/layout-ref.md, ContentMarginGuide). With Auto Layout, constrain to `safeAreaLayoutGuide` / `layoutMarginsGuide` — each side stays independent (axiom-uikit (skills/adaptive-layout.md)). Under right-to-left languages the bar stays on the hardware side, so never assume the trailing inset is the larger one.
 
 #### Offer a tab sidebar on the inner display `iOS27`
 

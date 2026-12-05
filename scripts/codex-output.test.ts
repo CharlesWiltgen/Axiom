@@ -10,7 +10,6 @@ import {
   diffTrees,
   gitVisiblePaths,
   isCodexGeneratedPath,
-  isShippedSubSkillFile,
   readTree,
   stagedDifferences,
 } from "./codex-output.js";
@@ -230,19 +229,6 @@ test("stagedDifferences catches staged changes the working tree no longer shows"
   }
 });
 
-test("isShippedSubSkillFile copies Markdown sub-skills, not editor or OS files", () => {
-  for (const [name, shipped] of [
-    ["build-debugging.md", true],
-    [".build-debugging.md.swp", false],
-    [".DS_Store", false],
-    ["._build-debugging.md", false],
-    ["notes.txt", false],
-    ["build-debugging.md~", false],
-  ] as const) {
-    assert.equal(isShippedSubSkillFile(name), shipped, name);
-  }
-});
-
 test("compareWithRender reports working-tree and staged differences together", () => {
   const repo = tempDir("compare");
   const rendered = tempDir("compare-render");
@@ -272,4 +258,39 @@ test("compareWithRender reports working-tree and staged differences together", (
     fs.rmSync(repo, { recursive: true, force: true });
     fs.rmSync(rendered, { recursive: true, force: true });
   }
+});
+
+// Axiom-kb0u: build-codex rewrote only "Use this agent when", so agents whose
+// descriptions start "Use this agent to" or "for" shipped as Codex skills that
+// called themselves an agent.
+test("no generated Codex skill describes itself as an agent", () => {
+  const skillsDir = path.join(root, "axiom-codex/skills");
+  const offenders = fs
+    .readdirSync(skillsDir)
+    .filter((name) => /^description:\s*["']?Use this agent\b/m.test(fs.readFileSync(path.join(skillsDir, name, "SKILL.md"), "utf8")));
+  assert.deepEqual(offenders, []);
+});
+
+// Axiom-kb0u: once "Use this agent for/to" became "Use for/to", toShortDescription
+// stripped only "Use when|for" and capitalized the first letter, giving
+// "Use to scan…" and "IOS Simulator testing".
+test("generated Codex short descriptions drop the Use prefix and keep a word's own casing", () => {
+  const skillsDir = path.join(root, "axiom-codex/skills");
+  const shorts = fs
+    .readdirSync(skillsDir)
+    .map((name) => path.join(skillsDir, name, "agents/openai.yaml"))
+    .filter((file) => fs.existsSync(file))
+    .map((file) => /short_description: "(.*)"/.exec(fs.readFileSync(file, "utf8"))?.[1] ?? "");
+  assert.deepEqual(shorts.filter((s) => /^Use (when|to|for)\b|^(IOS|IPadOS|IPad|IPhone|MacOS|WatchOS|TvOS|VisionOS)\b/.test(s)), []);
+});
+
+// Agent-derived Codex skills used the description minus "Use when", so 41 short
+// descriptions began "The user mentions…"; they now carry the /axiom:ask phrase (Axiom-kb0u).
+test("agent-derived Codex short descriptions carry the agent's key phrase, not 'The user …'", () => {
+  const skillsDir = path.join(root, "axiom-codex/skills");
+  const offenders = fs
+    .readdirSync(skillsDir)
+    .map((name) => path.join(skillsDir, name, "agents/openai.yaml"))
+    .filter((file) => fs.existsSync(file) && /short_description: "The user\b/.test(fs.readFileSync(file, "utf8")));
+  assert.deepEqual(offenders, []);
 });

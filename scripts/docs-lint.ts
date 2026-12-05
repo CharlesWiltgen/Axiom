@@ -1,5 +1,7 @@
 /**
- * Pre-deploy check 12u: docs page hygiene the review checklist kept missing.
+ * Pre-deploy checks 12u (docs pages) and 12u-bis (the plugin's own markdown): hygiene the
+ * review checklist kept missing. lintPluginMarkdown and the WWDC heading rule were ported
+ * from scripts/qa-check.sh, which ran only by hand (Axiom-a2lh).
  *
  * Measured 2026-10-13 across 403 docs pages, each class shipped through every
  * review pass because a reviewer can skim past it: "ask Claude" on 126 pages
@@ -7,10 +9,11 @@
  * different skill than the page's frontmatter on 67, Documentation Scope
  * repeating Related links on 113, and " -- " standing in for a dash on 14.
  * The rules live in .claude/rules/documentation-standards.md (Editorial
- * Standards) and documentation-style.md (Dashes).
+ * Standards) and documentation-style.md (Dashes, Markdown Headers, WWDC Session
+ * References).
  */
 
-export type DocLintRule = "double-hyphen" | "claude-as-assistant" | "scope-skill" | "scope-suite" | "scope-missing" | "scope-related-dup";
+export type DocLintRule = "double-hyphen" | "claude-as-assistant" | "colon-heading" | "wwdc-session-in-heading" | "scope-skill" | "scope-suite" | "scope-missing" | "scope-related-dup";
 
 export interface DocLintFinding {
   line: number;
@@ -22,6 +25,30 @@ export interface DocLintFinding {
 // Claude Code, the Claude app (desktop, mobile), a Claude account, claude.ai.
 const CLAUDE_AS_ASSISTANT =
   /\bClaude\b(?!\s+(?:Code|Desktop|desktop|Agent|API|Opus|Sonnet|Haiku|Fable|Tag|Cowork|Max|Pro|Team|Enterprise|[Aa]pp|mobile|account|Developer|in Chrome)\b|\.ai\b)/g;
+
+// A WWDC session number: "WWDC 2025-260", "WWDC2025-260", "WWDC25-286", "2025-10031", or
+// "Session 10031". A year range ("2024-2025") and a date ("2025-01-15") are not.
+const WWDC_SESSION = /(?<![\d-])(?:19|20)\d{2}-(?!(?:19|20)\d{2}\b)\d{3,5}\b|\bWWDC\s*(?:\d{2}|\d{4})-(?!(?:19|20)\d{2}\b)\d{3,5}\b|\bSession\s+\d{3,5}\b/i;
+// "#### From WWDC 286:5:51" heads a code example, which the style guide allows: a heading
+// that is only the source, sessions with optional timestamps, and no feature name.
+const CODE_EXAMPLE_HEADING = /^#{1,6}[ \t]+From WWDC[ \t]+[\d:, \t-]+$/;
+
+/**
+ * The heading rules docs pages and plugin files share (documentation-style.md §Markdown
+ * Headers, §WWDC Session References), over text whose code is already masked.
+ */
+function headingFindings(fenced: string): Array<{ index: number; rule: "colon-heading" | "wwdc-session-in-heading"; message: string }> {
+  const found: Array<{ index: number; rule: "colon-heading" | "wwdc-session-in-heading"; message: string }> = [];
+  for (const m of fenced.matchAll(/^#{1,6}[ \t].*$/gm)) {
+    if (/:[ \t]*$/.test(m[0])) {
+      found.push({ index: m.index, rule: "colon-heading", message: "heading ends in a colon; the heading itself is the label (documentation-style.md §Markdown Headers)" });
+    }
+    if (WWDC_SESSION.test(m[0]) && !CODE_EXAMPLE_HEADING.test(m[0])) {
+      found.push({ index: m.index, rule: "wwdc-session-in-heading", message: "WWDC session number in a heading; move it to the Resources section (documentation-style.md §WWDC Session References)" });
+    }
+  }
+  return found;
+}
 
 const blank = (s: string) => s.replace(/[^\n]/g, " ");
 // Masks inline material with a non-space, non-letter character, so a dash beside a code span
@@ -117,6 +144,7 @@ export function lintDocPage(
   for (const m of prose.matchAll(/(?<=[^\s|])[ \t]+-{2,3}[ \t]+(?=[^\s|])|(?<=[A-Za-z])--(?=[A-Za-z])/g)) {
     findings.push({ line: lineOf(prose, m.index + m[0].indexOf("-")), rule: "double-hyphen", message: "\"--\" used as a dash; use a spaced em-dash \" — \" in prose, or an en-dash \" – \" after a list-led label (documentation-style.md §Dashes)" });
   }
+  for (const f of headingFindings(fenced)) findings.push({ line: lineOf(fenced, f.index), rule: f.rule, message: f.message });
   for (const m of prose.matchAll(CLAUDE_AS_ASSISTANT)) {
     findings.push({ line: lineOf(prose, m.index), rule: "claude-as-assistant", message: "\"Claude\" used for the assistant; Axiom serves several harnesses, so say \"your assistant\"" });
   }
@@ -346,4 +374,39 @@ export function nestedFenceViolations(markdown: string): number[] {
   });
   if (open !== null) violations.push(openLine);
   return violations;
+}
+
+export type PluginLintRule = "colon-heading" | "wwdc-session-in-heading" | "critical-rules" | "shell-piping" | "subskill-frontmatter";
+
+export interface PluginLintFinding {
+  line: number;
+  rule: PluginLintRule;
+  message: string;
+}
+
+/**
+ * Markdown hygiene for the plugin's own files, ported from scripts/qa-check.sh, which ran
+ * only by hand (Axiom-a2lh): the heading rules docs pages share, plus agent and sub-skill
+ * rules. `rel` is the file's path inside the plugin folder, which decides which apply.
+ */
+export function lintPluginMarkdown(rel: string, content: string): PluginLintFinding[] {
+  const findings: PluginLintFinding[] = [];
+  const fenced = maskFences(content);
+  const add = (index: number, rule: PluginLintRule, message: string) => findings.push({ line: lineOf(fenced, index), rule, message });
+  for (const f of headingFindings(fenced)) add(f.index, f.rule, f.message);
+  if (rel.startsWith("agents/")) {
+    for (const m of fenced.matchAll(/^## Critical Rules\b/gm)) {
+      add(m.index, "critical-rules", "agents use an \"Audit Guidelines\" section, not \"Critical Rules\"");
+    }
+    // Commands are what matter here, so code is read too; a line explaining not to use them is fine.
+    for (const m of content.matchAll(/^.*(?:\bxargs\b|\b(?:ba|z|k|da)?sh\s+-[a-z]*c\b).*$/gm)) {
+      if (!m[0].includes("Note: Cannot use")) add(m.index, "shell-piping", "xargs or sh -c in an agent; write the search with the Grep and Glob tools, or as one plain command");
+    }
+  }
+  // A router's frontmatter is held to an allowlist by the Cursor build (CURSOR_ALLOWED_SKILL_FIELDS),
+  // which pre-deploy runs; a sub-skill has no frontmatter at all.
+  if (/^skills\/[^/]+\/skills\/[^/]+\.md$/.test(rel) && /^---[ \t]*\r?\n/.test(content)) {
+    add(0, "subskill-frontmatter", "a sub-skill has no frontmatter; only its suite's SKILL.md does");
+  }
+  return findings.sort((a, b) => a.line - b.line);
 }

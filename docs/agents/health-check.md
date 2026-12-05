@@ -41,7 +41,7 @@ These apply to every iOS project:
 
 ### Conditional Auditors
 
-Triggered by framework signals in the codebase (e.g., `import SwiftUI` triggers SwiftUI auditors, `@Model` triggers SwiftData auditor). Approximately 20 conditional auditors cover SwiftUI, persistence, concurrency, networking, camera, AI, games, and more.
+Triggered by framework signals in the codebase (e.g., `import SwiftUI` triggers the SwiftUI auditors, `@Model` triggers the SwiftData auditor). They cover SwiftUI, persistence, concurrency, networking, camera, AI, games, and more.
 
 ### Output
 

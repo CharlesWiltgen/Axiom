@@ -36,23 +36,19 @@ import {
   validateHomeCoverage,
 } from "./inline-auditors.ts";
 import { parseBodyTable } from "./audit-parity.ts";
+import { allSubSkills, readPluginTreeSync } from "../axiom-mcp/src/loader/plugin-tree.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PLUGIN = path.join(root, ".claude-plugin/plugins/axiom");
-const AGENTS_DIR = path.join(PLUGIN, "agents");
 const SKILLS_DIR = path.join(PLUGIN, "skills");
 const AUDIT_CMD = path.join(PLUGIN, "commands/audit.md");
 
 const check = process.argv.includes("--check");
+// This writes into the tree, so a layout the reader cannot represent stops it before any write.
+const tree = readPluginTreeSync(PLUGIN);
 
 const agentContents: Record<string, string> = {};
-for (const file of fs.readdirSync(AGENTS_DIR)) {
-  if (!file.endsWith(".md")) continue;
-  agentContents[file.replace(/\.md$/, "")] = fs.readFileSync(
-    path.join(AGENTS_DIR, file),
-    "utf8",
-  );
-}
+for (const agent of tree.agents) agentContents[agent.name] = fs.readFileSync(agent.path, "utf8");
 
 // A new auditor with no home would be silently unreachable on 44 of 45
 // harnesses — the exact bug this mechanism exists to fix. Fail loudly.
@@ -74,24 +70,14 @@ function readSuites(): {
 } {
   const contents: Record<string, string[]> = {};
   const generatedOnDisk: Array<{ suite: string; file: string; content: string }> = [];
-  for (const suite of fs.readdirSync(SKILLS_DIR)) {
-    const suiteDir = path.join(SKILLS_DIR, suite);
-    if (!fs.statSync(suiteDir, { throwIfNoEntry: false })?.isDirectory()) continue;
-    const files: string[] = [];
-    const skillMd = path.join(suiteDir, "SKILL.md");
-    if (fs.existsSync(skillMd)) files.push(fs.readFileSync(skillMd, "utf8"));
-    const subDir = path.join(suiteDir, "skills");
-    if (fs.existsSync(subDir)) {
-      for (const f of fs.readdirSync(subDir)) {
-        if (!f.endsWith(".md")) continue;
-        const content = fs.readFileSync(path.join(subDir, f), "utf8");
-        files.push(content);
-        if (isGeneratedSubSkill(content)) {
-          generatedOnDisk.push({ suite, file: f, content });
-        }
-      }
+  for (const suite of tree.suites) {
+    const files = [fs.readFileSync(suite.skillFile, "utf8")];
+    for (const sub of allSubSkills(suite)) {
+      const content = fs.readFileSync(sub.path, "utf8");
+      files.push(content);
+      if (isGeneratedSubSkill(content)) generatedOnDisk.push({ suite: suite.name, file: sub.file, content });
     }
-    contents[suite] = files;
+    contents[suite.name] = files;
   }
   return { contents, generatedOnDisk };
 }

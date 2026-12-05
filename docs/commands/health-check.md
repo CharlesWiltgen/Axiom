@@ -75,4 +75,4 @@ Results appear in two places:
 ## Related
 
 - [Audit Command](/commands/utility/audit) – Run individual auditors by domain
-- [Memory Auditor](/agents/memory-auditor) – One of the 26 individual auditors health-check orchestrates
+- [Memory Auditor](/agents/memory-auditor) – One of the auditors health-check runs

@@ -2,7 +2,7 @@
   <div class="skill-map-grid">
     <a
       v-for="domain in domains"
-      :key="domain.name"
+      :key="domain.suite"
       :href="withBase(domain.link)"
       class="domain-card"
       :style="{ borderLeftColor: domain.color }"
@@ -17,111 +17,22 @@
 
 <script setup>
 import { withBase } from 'vitepress'
+// Generated from the plugin by `npm run build:skill-map`; pre-deploy fails when it is stale.
+import cards from '../skill-map.json'
 
-const domains = [
-  {
-    name: 'Build & Environment',
-    link: '/skills/debugging/',
-    color: '#4285f4',
-    counts: ['6 discipline', '2 reference', '6 agents', '5 commands']
-  },
-  {
-    name: 'UI & Design',
-    link: '/skills/ui-design/',
-    color: '#28a745',
-    counts: ['15 discipline', '7 reference', '1 diagnostic', '5 agents', '4 commands']
-  },
-  {
-    name: 'Data & Persistence',
-    link: '/skills/persistence/',
-    color: '#0d6efd',
-    counts: ['11 discipline', '6 reference', '4 diagnostic', '4 agents', '4 commands']
-  },
-  {
-    name: 'Concurrency',
-    link: '/skills/concurrency/',
-    color: '#6f42c1',
-    counts: ['6 discipline', '1 agent', '1 command']
-  },
-  {
-    name: 'Performance',
-    link: '/skills/debugging/',
-    color: '#ffc107',
-    counts: ['8 discipline', '4 reference', '1 diagnostic', '3 agents', '4 commands']
-  },
-  {
-    name: 'Testing',
-    link: '/skills/testing/',
-    color: '#dc3545',
-    counts: ['5 discipline', '1 reference', '5 agents', '1 command']
-  },
-  {
-    name: 'Networking',
-    link: '/skills/integration/',
-    color: '#e67e22',
-    counts: ['3 discipline', '1 reference', '1 diagnostic', '1 agent', '1 command']
-  },
-  {
-    name: 'Integration',
-    link: '/skills/integration/',
-    color: '#17a2b8',
-    counts: ['13 discipline', '10 reference', '3 diagnostic', '3 agents', '1 command']
-  },
-  {
-    name: 'Accessibility',
-    link: '/skills/ui-design/',
-    color: '#6c757d',
-    counts: ['1 diagnostic', '1 agent', '1 command']
-  },
-  {
-    name: 'Apple Intelligence',
-    link: '/skills/machine-learning/',
-    color: '#8e44ad',
-    counts: ['1 discipline', '1 reference', '1 diagnostic']
-  },
-  {
-    name: 'Computer Vision',
-    link: '/skills/computer-vision/',
-    color: '#9b59b6',
-    counts: ['1 discipline', '1 reference', '1 diagnostic']
-  },
-  {
-    name: 'Graphics & 3D',
-    link: '/skills/games/',
-    color: '#7d3c98',
-    counts: ['3 discipline', '2 reference', '2 diagnostic']
-  },
-  {
-    name: 'Games',
-    link: '/skills/games/',
-    color: '#2ecc71',
-    counts: ['3 discipline', '3 reference', '2 diagnostic', '1 agent', '1 command']
-  },
-  {
-    name: 'Machine Learning',
-    link: '/skills/machine-learning/',
-    color: '#af7ac5',
-    counts: ['2 discipline', '1 reference', '1 diagnostic']
-  },
-  {
-    name: 'Shipping',
-    link: '/skills/shipping/',
-    color: '#cb4335',
-    counts: ['2 discipline', '1 reference', '1 diagnostic', '2 agents', '1 command']
-  },
-  {
-    name: 'Xcode MCP',
-    link: '/skills/xcode-mcp/',
-    color: '#5b9bd5',
-    counts: ['2 discipline', '1 reference']
-  },
-  {
-    name: 'Apple Docs',
-    link: '/skills/integration/',
-    color: '#2c3e50',
-    counts: ['20 Apple guides', '32 Swift diagnostics']
-  }
-]
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
+const domains = cards.map((card) => ({
+  suite: card.suite,
+  name: card.title,
+  link: card.link,
+  color: card.color,
+  counts: [
+    card.discipline && `${card.discipline} discipline`,
+    card.reference && `${card.reference} reference`,
+    card.diagnostic && `${card.diagnostic} diagnostic`,
+    card.agents && plural(card.agents, 'agent'),
+  ].filter(Boolean),
+}))
 </script>
 
 <style scoped>

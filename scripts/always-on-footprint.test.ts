@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import matter from "gray-matter";
+import { readPluginTreeSync } from "../axiom-mcp/src/loader/plugin-tree.ts";
 import test from "node:test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,17 +14,18 @@ import {
 } from "./always-on-footprint.ts";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const tree = readPluginTreeSync(path.join(root, ".claude-plugin/plugins/axiom"));
 
 // "Always-on" = what Axiom puts in the model's context before the user has said
 // anything. The skill listing is only ~10% of it on Claude Code; agent
 // descriptions dominate. Measuring only the listing hid that for a long time.
 test("measures every harness Axiom ships to", () => {
-  const names = measureFootprints(root).map((f) => f.harness).sort();
+  const names = measureFootprints(root, tree).map((f) => f.harness).sort();
   assert.deepEqual(names, ["claude-code", "codex", "cursor", "mcp"]);
 });
 
 test("every harness reports parts that sum to its total", () => {
-  for (const f of measureFootprints(root)) {
+  for (const f of measureFootprints(root, tree)) {
     assert.equal(
       f.total,
       f.parts.reduce((n, p) => n + p.chars, 0),
@@ -38,7 +40,7 @@ test("every harness reports parts that sum to its total", () => {
 // listing as negligible. The floor is well under the real value (Axiom-2fa cut
 // it to ~6k) and far over what a single-line reader can produce.
 test("reads block-scalar agent descriptions, not just the sigil", () => {
-  const cc = measureFootprints(root).find((f) => f.harness === "claude-code");
+  const cc = measureFootprints(root, tree).find((f) => f.harness === "claude-code");
   const agents = cc!.parts.find((p) => p.label === "agent listing");
   assert.ok(agents, "claude-code should measure an agent listing");
   assert.ok(
@@ -55,7 +57,7 @@ test("reads block-scalar agent descriptions, not just the sigil", () => {
 // reader. (Axiom-dylr; the same silent-zero class bit run.py's hook path and an
 // ad-hoc crash-triage check on 2026-09-15.)
 test("reads the inline skill descriptions every SKILL.md uses", () => {
-  const cc = measureFootprints(root).find((f) => f.harness === "claude-code");
+  const cc = measureFootprints(root, tree).find((f) => f.harness === "claude-code");
   const skills = cc!.parts.find((p) => p.label === "skill listing");
   assert.ok(skills, "claude-code should measure a skill listing");
 
@@ -106,7 +108,7 @@ test("reads the inline skill descriptions every SKILL.md uses", () => {
 // this ratio rather than silently costing every session ~33k chars.
 test("claude-code and cursor carry the same agents for about the same cost", () => {
   const by = Object.fromEntries(
-    measureFootprints(root).map((f) => [f.harness, f]),
+    measureFootprints(root, tree).map((f) => [f.harness, f]),
   );
   const ccAgents = by["claude-code"].parts.find((p) => p.label === "agent listing")!;
   const cursorAgents = by["cursor"].parts.find((p) => p.label === "agent listing")!;
@@ -121,7 +123,7 @@ test("claude-code and cursor carry the same agents for about the same cost", () 
 // The ratchet. These only ever move DOWN. Raising one to make a build pass
 // silently re-opens the growth this file exists to catch.
 test("no harness exceeds its tracked ceiling", () => {
-  for (const f of measureFootprints(root)) {
+  for (const f of measureFootprints(root, tree)) {
     const ceiling = FOOTPRINT_CEILINGS[f.harness];
     assert.ok(ceiling, `${f.harness} has no ceiling`);
     assert.ok(
@@ -146,7 +148,7 @@ test("counts only the marked span the session-start hook injects", () => {
     `session-start span ${span} exceeds ${SESSION_START_SPAN_CEILING}: with the hook's run-time facts ` +
       `it would pass Claude Code's 10,000-char hook limit — shrink the span`,
   );
-  const cc = measureFootprints(root).find((f) => f.harness === "claude-code")!;
+  const cc = measureFootprints(root, tree).find((f) => f.harness === "claude-code")!;
   assert.equal(cc.parts.find((p) => p.label === "session-start hook injection")!.chars, span);
 });
 

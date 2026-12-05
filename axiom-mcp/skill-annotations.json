@@ -279,7 +279,7 @@
     ]
   },
   "axiom-apple-docs--apple-docs-research": {
-    "category": "general",
+    "category": "tools",
     "tags": [
       "don",
       "html",
@@ -1054,7 +1054,7 @@
     ]
   },
   "axiom-health--authorization-and-privacy": {
-    "category": "general",
+    "category": "health",
     "tags": [
       "healthkit"
     ],
@@ -1064,7 +1064,7 @@
     ]
   },
   "axiom-health--clinical-and-mobility": {
-    "category": "general",
+    "category": "health",
     "tags": [
       "fhir"
     ],
@@ -1073,7 +1073,7 @@
     ]
   },
   "axiom-health--fundamentals": {
-    "category": "general",
+    "category": "health",
     "tags": [
       "healthkit"
     ],
@@ -1083,7 +1083,7 @@
     ]
   },
   "axiom-health--queries": {
-    "category": "general",
+    "category": "health",
     "tags": [
       "healthkit"
     ],
@@ -1094,7 +1094,7 @@
     ]
   },
   "axiom-health--sync-and-background": {
-    "category": "general",
+    "category": "health",
     "tags": [
       "healthkit"
     ],
@@ -1104,13 +1104,13 @@
     ]
   },
   "axiom-health--wellbeing-and-medications": {
-    "category": "general",
+    "category": "health",
     "related": [
       "axiom-health"
     ]
   },
   "axiom-health--workoutkit": {
-    "category": "general",
+    "category": "health",
     "tags": [
       "healthkit"
     ],
@@ -1120,7 +1120,7 @@
     ]
   },
   "axiom-health--workouts": {
-    "category": "general",
+    "category": "health",
     "tags": [
       "healthkit"
     ],
@@ -1805,7 +1805,7 @@
     ]
   },
   "axiom-macos--appkit-interop": {
-    "category": "general",
+    "category": "macos",
     "tags": [
       "@observable"
     ],
@@ -1816,13 +1816,13 @@
     ]
   },
   "axiom-macos--appkit-modernization": {
-    "category": "general",
+    "category": "macos",
     "related": [
       "axiom-macos"
     ]
   },
   "axiom-macos--direct-distribution": {
-    "category": "general",
+    "category": "macos",
     "tags": [
       "dmg"
     ],
@@ -1833,7 +1833,7 @@
     ]
   },
   "axiom-macos--ios-apps-on-mac": {
-    "category": "general",
+    "category": "macos",
     "tags": [
       "designed-for-ipad",
       "designed-for-iphone"
@@ -1843,7 +1843,7 @@
     ]
   },
   "axiom-macos--menus-and-commands": {
-    "category": "general",
+    "category": "macos",
     "tags": [
       "@state",
       "appkit",
@@ -1855,7 +1855,7 @@
     ]
   },
   "axiom-macos--sandbox-and-file-access": {
-    "category": "general",
+    "category": "macos",
     "tags": [
       "appkit",
       "testflight",
@@ -1868,7 +1868,7 @@
     ]
   },
   "axiom-macos--screencapturekit": {
-    "category": "general",
+    "category": "macos",
     "tags": [
       "gpu"
     ],
@@ -1878,14 +1878,14 @@
     ]
   },
   "axiom-macos--screencapturekit-ref": {
-    "category": "general",
+    "category": "macos",
     "related": [
       "axiom-macos",
       "axiom-macos--screencapturekit"
     ]
   },
   "axiom-macos--settings": {
-    "category": "general",
+    "category": "macos",
     "tags": [
       "@appstorage",
       "settingslink"
@@ -1895,7 +1895,7 @@
     ]
   },
   "axiom-macos--swiftui-differences": {
-    "category": "general",
+    "category": "macos",
     "tags": [
       "appkit",
       "disclosuretablerow",
@@ -1910,7 +1910,7 @@
     ]
   },
   "axiom-macos--touch": {
-    "category": "general",
+    "category": "macos",
     "tags": [
       "appkit",
       "macbook"
@@ -1920,7 +1920,7 @@
     ]
   },
   "axiom-macos--windows": {
-    "category": "general",
+    "category": "macos",
     "tags": [
       "documentgroup",
       "windowgroup"
@@ -2249,7 +2249,7 @@
     ]
   },
   "axiom-payments--apple-pay": {
-    "category": "general",
+    "category": "payments",
     "tags": [
       "mig",
       "psp"
@@ -2260,7 +2260,7 @@
     ]
   },
   "axiom-payments--apple-pay-ref": {
-    "category": "general",
+    "category": "payments",
     "tags": [
       "mig",
       "passkit"
@@ -2271,7 +2271,7 @@
     ]
   },
   "axiom-payments--apple-pay-vs-iap": {
-    "category": "general",
+    "category": "payments",
     "tags": [
       "hig",
       "psp",
@@ -2282,7 +2282,7 @@
     ]
   },
   "axiom-payments--apple-pay-web": {
-    "category": "general",
+    "category": "payments",
     "tags": [
       "aug",
       "id",
@@ -2295,7 +2295,7 @@
     ]
   },
   "axiom-payments--apple-pay-web-ref": {
-    "category": "general",
+    "category": "payments",
     "tags": [
       "applepaypayment",
       "applepaypaymentcontact",
@@ -2312,7 +2312,7 @@
     ]
   },
   "axiom-payments--payments-diag": {
-    "category": "general",
+    "category": "payments",
     "tags": [
       "psp"
     ],
@@ -2321,7 +2321,7 @@
     ]
   },
   "axiom-payments--tap-to-pay": {
-    "category": "general",
+    "category": "payments",
     "tags": [
       "hig",
       "nfc",
@@ -2338,7 +2338,7 @@
     ]
   },
   "axiom-payments--tap-to-pay-ref": {
-    "category": "general",
+    "category": "payments",
     "tags": [
       "customerengagementsession",
       "hig",
@@ -2358,13 +2358,13 @@
     ]
   },
   "axiom-payments--wallet-extensions-ref": {
-    "category": "general",
+    "category": "payments",
     "related": [
       "axiom-payments"
     ]
   },
   "axiom-payments--wallet-orders": {
-    "category": "general",
+    "category": "payments",
     "tags": [
       "addordertowalletbutton",
       "financekit",
@@ -2376,7 +2376,7 @@
     ]
   },
   "axiom-payments--wallet-passes": {
-    "category": "general",
+    "category": "payments",
     "tags": [
       "csr",
       "https",
@@ -2389,7 +2389,7 @@
     ]
   },
   "axiom-payments--wallet-passes-ref": {
-    "category": "general",
+    "category": "payments",
     "tags": [
       "nfc",
       "passfields",
@@ -2556,7 +2556,7 @@
     ]
   },
   "axiom-security--agentic-security": {
-    "category": "general",
+    "category": "security",
     "tags": [
       "llm"
     ],
@@ -2565,7 +2565,7 @@
     ]
   },
   "axiom-security--app-attest": {
-    "category": "general",
+    "category": "security",
     "tags": [
       "devicecheck"
     ],
@@ -2574,7 +2574,7 @@
     ]
   },
   "axiom-security--code-signing": {
-    "category": "general",
+    "category": "security",
     "tags": [
       "cd",
       "ci",
@@ -2589,7 +2589,7 @@
     ]
   },
   "axiom-security--code-signing-diag": {
-    "category": "general",
+    "category": "security",
     "tags": [
       "ci",
       "itms",
@@ -2603,7 +2603,7 @@
     ]
   },
   "axiom-security--code-signing-ref": {
-    "category": "general",
+    "category": "security",
     "tags": [
       "cli",
       "cms",
@@ -2626,7 +2626,7 @@
     ]
   },
   "axiom-security--cryptokit": {
-    "category": "general",
+    "category": "security",
     "tags": [
       "aes",
       "dsa",
@@ -2643,7 +2643,7 @@
     ]
   },
   "axiom-security--cryptokit-ref": {
-    "category": "general",
+    "category": "security",
     "tags": [
       "aead",
       "aes",
@@ -2669,13 +2669,13 @@
     ]
   },
   "axiom-security--file-protection-ref": {
-    "category": "general",
+    "category": "security",
     "related": [
       "axiom-security"
     ]
   },
   "axiom-security--keychain": {
-    "category": "general",
+    "category": "security",
     "tags": [
       "secitem",
       "userdefaults"
@@ -2687,7 +2687,7 @@
     ]
   },
   "axiom-security--keychain-diag": {
-    "category": "general",
+    "category": "security",
     "tags": [
       "afterfirstunlock"
     ],
@@ -2698,7 +2698,7 @@
     ]
   },
   "axiom-security--keychain-ref": {
-    "category": "general",
+    "category": "security",
     "tags": [
       "biometrytype",
       "crud",
@@ -2717,7 +2717,7 @@
     ]
   },
   "axiom-security--passkeys": {
-    "category": "general",
+    "category": "security",
     "tags": [
       "aasa",
       "autofill"
@@ -2852,7 +2852,7 @@
     ]
   },
   "axiom-swift--deep-link-debugging": {
-    "category": "general",
+    "category": "swift",
     "tags": [
       "debug",
       "navigationpath",
@@ -2865,7 +2865,7 @@
     ]
   },
   "axiom-swift--ownership-conventions": {
-    "category": "general",
+    "category": "swift",
     "tags": [
       "arc",
       "inlinearray"
@@ -2875,14 +2875,14 @@
     ]
   },
   "axiom-swift--swift-modern": {
-    "category": "general",
+    "category": "swift",
     "related": [
       "axiom-swift",
       "axiom-concurrency"
     ]
   },
   "axiom-swift--transferable-ref": {
-    "category": "general",
+    "category": "swift",
     "tags": [
       "codablerepresentation",
       "coretransferable",
@@ -2898,7 +2898,7 @@
     ]
   },
   "axiom-swift--tvos": {
-    "category": "general",
+    "category": "swift",
     "tags": [
       "@focusstate",
       "hls",
@@ -3250,7 +3250,7 @@
     ]
   },
   "axiom-tools--axui-ref": {
-    "category": "general",
+    "category": "tools",
     "tags": [
       "accessibility",
       "hid",
@@ -3265,7 +3265,7 @@
     ]
   },
   "axiom-tools--device-control-ref": {
-    "category": "general",
+    "category": "tools",
     "tags": [
       "cli",
       "udid"
@@ -3277,14 +3277,14 @@
     ]
   },
   "axiom-tools--getting-started": {
-    "category": "general",
+    "category": "tools",
     "related": [
       "axiom-tools",
       "axiom-concurrency"
     ]
   },
   "axiom-tools--xclog-ref": {
-    "category": "general",
+    "category": "tools",
     "tags": [
       "json",
       "pid"
@@ -3294,7 +3294,7 @@
     ]
   },
   "axiom-tools--xcprof-ref": {
-    "category": "general",
+    "category": "tools",
     "tags": [
       "couldnt-measure",
       "cpu",
@@ -3308,7 +3308,7 @@
     ]
   },
   "axiom-tools--xcsym-ref": {
-    "category": "general",
+    "category": "tools",
     "tags": [
       "clt",
       "deriveddata",
@@ -3469,7 +3469,7 @@
     ]
   },
   "axiom-watchos--background-and-networking": {
-    "category": "general",
+    "category": "watchos",
     "tags": [
       "watchkit"
     ],
@@ -3480,7 +3480,7 @@
     ]
   },
   "axiom-watchos--controls-and-live-activities": {
-    "category": "general",
+    "category": "watchos",
     "tags": [
       "activityattributes",
       "activityconfiguration",
@@ -3492,7 +3492,7 @@
     ]
   },
   "axiom-watchos--design-for-watchos": {
-    "category": "general",
+    "category": "watchos",
     "tags": [
       "navigationsplitview",
       "navigationstack",
@@ -3506,7 +3506,7 @@
     ]
   },
   "axiom-watchos--modernization": {
-    "category": "general",
+    "category": "watchos",
     "tags": [
       "clockkit",
       "watchkit",
@@ -3519,7 +3519,7 @@
     ]
   },
   "axiom-watchos--platform-basics": {
-    "category": "general",
+    "category": "watchos",
     "tags": [
       "watchkit"
     ],
@@ -3531,7 +3531,7 @@
     ]
   },
   "axiom-watchos--smart-stack-and-complications": {
-    "category": "general",
+    "category": "watchos",
     "tags": [
       "clockkit",
       "relevancekit",
@@ -3544,14 +3544,14 @@
     ]
   },
   "axiom-watchos--watch-connectivity": {
-    "category": "general",
+    "category": "watchos",
     "related": [
       "axiom-watchos",
       "axiom-networking"
     ]
   },
   "axiom-watchos--watch-device-diag": {
-    "category": "general",
+    "category": "watchos",
     "related": [
       "axiom-watchos"
     ]

@@ -263,7 +263,7 @@ export function transformCommand(command: SourceCommand): VirtualFile {
     "---",
     "",
     ...(hasArguments(command.frontmatter) ? [ARGUMENT_SAFETY_BOUNDARY, ""] : []),
-    body,
+    body.replace(/^\n+/, ""),   // the blank line above already separates the body
   ].join("\n");
 
   return {

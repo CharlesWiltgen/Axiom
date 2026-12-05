@@ -12,7 +12,7 @@ This reference covers all SwiftUI layout APIs for building adaptive interfaces:
 - **Layout Protocol** — Custom layout algorithms
 - **onGeometryChange** — Efficient geometry reading
 - **GeometryReader** — Layout-phase geometry access
-- **Safe Area Padding** — .safeAreaPadding() vs .padding()
+- **Safe Area Padding** — .safeAreaPadding() vs .padding(), scroll-view content margins, backgrounds, ContentMarginGuide
 - **Size Classes** — Coarse roomy-vs-constrained signal that follows the window, even for a `.phone` idiom (see below)
 - **Window APIs** — Resizable windows everywhere, menu bar, size preferences, live-resize signal
 
@@ -405,9 +405,9 @@ ScrollView {
 .safeAreaPadding(.horizontal)
 ```
 
-**Key insight**: a container already lays out inside the safe area — a `ScrollView` puts its content at the same place under either modifier. Measured on iPhone 17 (iOS 27.2, 402×874 screen, safe area 62 top / 34 bottom): the content's top edge sits at y=62 with `.padding(.horizontal)`, at y=62 with `.safeAreaPadding(.horizontal)`, and at y=0 with `.ignoresSafeArea()`. Only the last one carries content under the island.
+**Key insight**: a `ScrollView` already starts its content at the safe-area boundary, so it puts its content at the same place under either modifier. Measured on iPhone 17 (iOS 27.2, 402×874 screen, safe area 62 top / 34 bottom): the content's top edge sits at y=62 with `.padding(.horizontal)`, at y=62 with `.safeAreaPadding(.horizontal)`, and at y=0 with `.ignoresSafeArea()`. Only the last one carries content under the island.
 
-The two padding forms differ, just not in where the content lands — the frames come out identical. `.padding` is a plain layout inset; `.safeAreaPadding` adds its length to the *safe area* the modified view reports to its descendants. Measured, in identical 370-point-wide frames, a descendant reports 16 points of leading and trailing safe area under `.safeAreaPadding(.horizontal)` and none under `.padding(.horizontal)`. Reach for `.safeAreaPadding` when the inset should read as safe area to what is inside, and `.padding` for spacing between your own views.
+The two padding forms differ, just not in where the content lands — the frames come out identical. `.padding` is a plain layout inset; `.safeAreaPadding` adds its length to the *safe area* the modified view reports to its descendants. Measured, in identical 370-point-wide frames, a descendant reports 16 points of leading and trailing safe area under `.safeAreaPadding(.horizontal)` and none under `.padding(.horizontal)`. Reach for `.safeAreaPadding` when the inset should read as safe area to what is inside, and `.padding` for spacing between your own views. It shows in backgrounds: `content.background(.red).safeAreaPadding(40)` paints red out to the window edge, through the 40 points and the device insets beyond them, while `.padding(40)` stops the red at the content's edge (see Backgrounds Extend Through a View's Own Insets).
 
 ### When to Use Each
 
@@ -487,9 +487,10 @@ ScrollView {
         }
     }
 }
-.safeAreaPadding(.horizontal, 16)  // Content inset from edges + safe areas
-.safeAreaPadding(.vertical, 8)
+.safeAreaPadding(.horizontal)  // system margin; the scroll indicator moves in with it
 ```
+
+A card's bare shape-style background (`.background(.thinMaterial)`) bleeds to the window edge here too; use the closure form or `ignoresSafeAreaEdges: []`. To keep the indicator at the window edge, use `.contentMargins(_:_:for: .scrollContent)` instead — see Scroll Views Turn Safe Area into Content Margins.
 
 #### Full-Screen Background with Safe Content
 
@@ -533,7 +534,7 @@ VStack {
 ```
 Does your content extend to screen edges?
 ├─ YES → Use .safeAreaPadding()
-│   ├─ Is it scrollable? → .safeAreaPadding(.horizontal/.vertical)
+│   ├─ Is it scrollable? → .safeAreaPadding(.horizontal), or .contentMargins(.horizontal, margins, for: .scrollContent) to keep the indicator at the edge (27.1: margins read from the guide, see FeedView)
 │   └─ Is it full-screen? → .safeAreaPadding(.all)
 │
 └─ NO (contained within a safe container like List/Form)
@@ -548,7 +549,86 @@ content
     .safeAreaPadding(.horizontal, 20)
     .background(.red.opacity(0.2))  // Shows padding area
     .border(.blue)  // Shows content bounds
+
+// Read the insets this view actually has
+content
+    .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { insets in
+        print("safe-area insets:", insets)
+    }
 ```
+
+Every view has its own safe-area insets, nonzero only on the edges that reach the safe-area boundary; on those edges the inset is the distance to the window edge. Measured on iPhone 17 (62 top, 34 bottom): two flexible views splitting a `VStack` report top 62 / bottom 0 and top 0 / bottom 34; the view inside a `.padding()` reports none while the padding view reports both; content in a `NavigationStack` with a large title reports 168 on top, because the stack takes the bars out of its content's safe area. An inset that reads 0 where you expected one usually means a modifier between that view and the boundary.
+
+### Scroll Views Turn Safe Area into Content Margins
+
+A `ScrollView` does not keep its content inside the safe area; it turns its insets into content margins. At rest the first row starts at the top boundary, and scrolled rows pass under the status bar and home indicator while reporting zero insets of their own. `.safeAreaInset(edge:)` on a scroll view adds to that margin: rows scroll behind the inset view, and at the end the last row stops `spacing` above it (the system default spacing, 8 points on iPhone 17; `spacing: 0` makes it flush).
+
+To inset scroll content horizontally, the two modifiers put rows in the same place and differ in everything else. Measured on iPhone 17, iOS 26.5 and 27.3, 24 points per side:
+
+| | `.safeAreaPadding(.horizontal, 24)` | `.contentMargins(.horizontal, 24, for: .scrollContent)` |
+|---|---|---|
+| The `ScrollView`'s own frame | narrowed 24 per side | full width |
+| Rows' safe-area insets | 24 leading and trailing | 0 |
+| Scroll indicator | moves in with the content | stays at the window edge |
+| Row `.background(.orange)` (shape style) | reaches the window edge | stops at the row edge |
+| Row `.background { Color.orange }` (view) | stops at the row edge | stops at the row edge |
+
+Choose by those differences: full-bleed row backgrounds need `.safeAreaPadding`; an indicator at the edge needs `.scrollContent`. Without a placement, `.contentMargins` uses `.automatic`, which a `ScrollView` applies to content *and* indicators (Apple's doc comment).
+
+**`nil` adds no margin.** `.contentMargins(.horizontal, nil, for: .scrollContent)` keeps the container's default: measured 0 on a `ScrollView`, and a `List`'s margins unchanged. `.safeAreaPadding(.horizontal)` gives the system margin (16 on iPhone 17 portrait) but moves the indicator in. From 27.1, read the system margin and pass it, which keeps the indicator at the window edge (measured on iPhone 17, iOS 27.3: rows at x16 from the first logged frame, indicator at the edge):
+
+```swift
+@available(anyAppleOS 27.1, *)
+struct FeedView: View {
+    @State private var margins = EdgeInsets()
+
+    var body: some View {
+        ScrollView { FeedRows() }
+            .contentMargins(.horizontal, margins, for: .scrollContent)
+            .onGeometryChange(for: EdgeInsets.self) {
+                $0.contentMargins(for: .container, edges: .horizontal)
+            } action: { margins = $0 }
+    }
+}
+```
+
+Before 27.1 there is no system value to pass; `.safeAreaPadding(.horizontal)` is the literal-free choice.
+
+### Backgrounds Extend Through a View's Own Insets
+
+A shape-style background fills the modified view's safe-area insets as well as its frame — `ignoresSafeAreaEdges` defaults to `.all`. That covers `.background(.red)` and also `.background(Color.red)`, since `Color` resolves to the same overload. So a header sitting on the top boundary gets its color under the status bar with no `.ignoresSafeArea()`. The closure form `.background { Color.red }` and `.background(.red, ignoresSafeAreaEdges: [])` stop at the frame. Measured on iOS 26.5 and 27.3. A view with no insets has nothing to extend through, which is why the same row background behaves differently in the scroll-view table above.
+
+### System Margins: ContentMarginGuide `OS27`
+
+From 27.1, `ContentMarginGuide.container` vends what Apple calls the system layout margins: 16 to 20 points on iPhone, larger on platforms like tvOS, and asymmetric on iPhone Duo next to a vertical bar (doc comment). Measured on iPhone 17 portrait: 16 leading and trailing, 0 top and bottom — the same 16 that `.padding(.horizontal)` and `.safeAreaPadding(.horizontal)` give there. Apple documents the guide, not `.padding`, as asymmetric, so prefer it where the two sides can differ.
+
+```swift
+@available(anyAppleOS 27.1, *)
+struct AlbumsScreen: View {
+    var body: some View {
+        NavigationStack {
+            AlbumGrid()
+                .contentMargins(for: .container, edges: .horizontal)
+        }
+    }
+}
+```
+
+- **It insets the view's own frame**, like padding — not the scroll-content margins of `.contentMargins(_:_:for:)`, despite the shared name. On a `ScrollView` it narrows the scroll view itself (measured x16, width 370), so the indicator and clipping move in too.
+- **`alignment:` did not move a smaller view on iOS 27.2 or 27.3.** Apple's doc-comment example, a compose button in a `ZStack` with `.contentMargins(for: .container, alignment: .bottomTrailing)`, stays centered, as does a fixed-size view. Align with a flexible frame first:
+
+```swift
+@available(anyAppleOS 27.1, *)
+struct ComposeOverlay: View {
+    var body: some View {
+        ComposeButton()
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+            .contentMargins(for: .container)  // 16 from the trailing edge, on the bottom safe-area edge
+    }
+}
+```
+
+- **Read the value** where you draw yourself: `GeometryProxy.contentMargins(for: .container, edges: .horizontal)` returns `EdgeInsets`, with 0 on edges outside the set.
 
 ### Migration from Manual Safe Area Handling
 
@@ -584,6 +664,30 @@ ScrollView {
 ```swift
 Color.blue
     .ignoresSafeArea()  // Extends to absolute screen edges
+```
+
+It zeroes the view's insets on the given edges and grows its frame into them; a flexible view fills the growth.
+
+- **Regions.** The default is `.all`. `.container` is the device edges and "top and bottom bars" (Apple's `SafeAreaRegions` docs); `.keyboard` is the software keyboard. Measured on iPhone 17, iOS 27.3, with a text field at the bottom of a stack: under `.ignoresSafeArea(.container)` the stack reaches both screen edges and the field still rises above the keyboard; under `.ignoresSafeArea()` or `.ignoresSafeArea(.keyboard)` the field stays where it was, behind the keyboard.
+- **A fixed-size view leaves a gap.** It keeps its size and is aligned to the ignored edge, so a blank strip the size of the inset opens before the next view:
+
+```swift
+VStack(spacing: 0) {
+    Color.red.frame(height: 100)
+        .ignoresSafeArea(edges: .top)  // iPhone 17: red at y 0–100, blank 100–162, next view at 162
+    content
+}
+```
+
+`ignoresSafeArea(_:edges:alignment:)` `OS27` positions the view inside the grown frame (`.center`: 31–131, `.bottom`: 62–162), but a fixed height cannot both reach the edge and touch the next view. Let the color grow instead, with a shape-style background on the fixed-height view:
+
+```swift
+VStack(spacing: 0) {
+    header
+        .frame(height: 100)
+        .background(.red)  // red continues under the status bar; header stays in the safe area
+    content
+}
 ```
 
 ### Why It Matters

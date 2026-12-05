@@ -1,11 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { existsSync, readdirSync, readFileSync, statSync } from 'fs';
+import { existsSync, readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { fileURLToPath } from 'url';
 import { DynamicToolsHandler } from './tools/handler.js';
 import { CLI_ONLY_BINARIES, MCP_TOOL_NAMES } from './tools/binaries.js';
 import type { Loader } from './loader/types.js';
 import { Logger, type Config } from './config.js';
+import { contentFiles, readPluginTree, readPluginTreeSync } from './loader/plugin-tree.js';
 import { detectXcode, loadAppleDocs } from './loader/xcode-docs.js';
 import { loadSkillSources } from './scripts/generate-annotations.js';
 
@@ -30,13 +31,22 @@ async function registeredTools(): Promise<Set<string>> {
   ]);
 }
 
+const pluginDir = join(repo, '.claude-plugin/plugins/axiom');
+const CONTENT_ROOTS = new Set(['skills', 'agents', 'commands']);
+
+/** Markdown under `dir`, following no link; the plugin's content comes from the plugin-tree reader. */
 function markdownFiles(dir: string): string[] {
+  if (dir === pluginDir) return [...contentFiles(readPluginTreeSync(pluginDir)), ...walkMarkdown(dir, true)];
+  return walkMarkdown(dir, false);
+}
+
+function walkMarkdown(dir: string, skipContent: boolean): string[] {
   if (!existsSync(dir)) return [];
-  return readdirSync(dir).flatMap((entry) => {
-    if (entry === 'node_modules' || entry === '.vitepress') return [];
-    const full = join(dir, entry);
-    if (statSync(full).isDirectory()) return markdownFiles(full);
-    return entry.endsWith('.md') ? [full] : [];
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    if (entry.name === 'node_modules' || entry.name === '.vitepress' || (skipContent && CONTENT_ROOTS.has(entry.name))) return [];
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) return walkMarkdown(full, false);
+    return entry.isFile() && entry.name.endsWith('.md') ? [full] : [];
   });
 }
 
@@ -122,7 +132,7 @@ describe('skill-annotations.json', () => {
   // never used; the 26 that existed were heuristic output from a misclassification.
   it('carries no entry for a router or meta skill', async () => {
     const annotations = JSON.parse(readFileSync(join(repo, 'axiom-mcp/skill-annotations.json'), 'utf8')) as Record<string, unknown>;
-    const skills = await loadSkillSources(join(repo, '.claude-plugin/plugins/axiom/skills'));
+    const skills = await loadSkillSources(await readPluginTree(join(repo, '.claude-plugin/plugins/axiom')));
     const routerOrMeta = [...skills.values()].filter((s) => s.skillType === 'router' || s.skillType === 'meta').map((s) => s.name);
     expect({ checked: routerOrMeta.length > 0, annotated: routerOrMeta.filter((name) => name in annotations) })
       .toEqual({ checked: true, annotated: [] });

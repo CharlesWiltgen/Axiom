@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import matter from "gray-matter";
+import { readPluginTreeSync } from "../axiom-mcp/src/loader/plugin-tree.ts";
 import {
   type ListingEntry,
   LISTING_BUDGET,
@@ -21,6 +22,7 @@ const pluginDir = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
   "../.claude-plugin/plugins/axiom",
 );
+const tree = readPluginTreeSync(pluginDir);
 
 // The constants are the whole point of this module: the previous gates encoded
 // 8,000/250 and 15,000/300, none of which are limits Claude Code applies.
@@ -50,7 +52,7 @@ test("budget converts tokens to chars; it is not context x 1%", () => {
 // claude-code.json, which Claude Code never reads. axiom-tools is absent from
 // that manifest and present on disk, so its presence here proves the source.
 test("reads the listing Claude Code ships, not the manifest", () => {
-  const entries = readShippedListing(pluginDir);
+  const entries = readShippedListing(tree);
   assert.ok(
     entries.some((e) => e.name === "axiom-tools"),
     "axiom-tools ships a SKILL.md but is absent from claude-code.json",
@@ -61,7 +63,7 @@ test("reads the listing Claude Code ships, not the manifest", () => {
 });
 
 test("every shipped entry carries the frontmatter description verbatim", () => {
-  const entries = readShippedListing(pluginDir);
+  const entries = readShippedListing(tree);
   const shipping = entries.find((e) => e.name === "axiom-shipping");
   assert.ok(shipping, "axiom-shipping should be on disk");
   // Derived with gray-matter, not with the loader's own parse rule: an expectation
@@ -121,7 +123,7 @@ test("auditListing flags Axiom's self-imposed share before the hard limit", () =
 });
 
 test("the shipped listing fits both the hard budget and Axiom's policy share", () => {
-  const audit = auditListing(readShippedListing(pluginDir));
+  const audit = auditListing(readShippedListing(tree));
   assert.equal(audit.overBudget, false, `${audit.total} > ${LISTING_BUDGET}`);
   assert.equal(
     audit.overPolicy,
@@ -135,7 +137,7 @@ test("the shipped listing fits both the hard budget and Axiom's policy share", (
 // claude-code.json and the SKILL.md frontmatter. /axiom:ask is generated from
 // the manifest array, so drift shipped stale trigger text to users.
 test("the committed manifest matches what disk generates", () => {
-  const generated = manifestSkillsFromDisk(pluginDir);
+  const generated = manifestSkillsFromDisk(tree);
   const committed = JSON.parse(
     fs.readFileSync(path.join(pluginDir, "claude-code.json"), "utf8"),
   ).skills as ListingEntry[];
@@ -159,7 +161,7 @@ test("the committed manifest matches what disk generates", () => {
 // reshuffle it, or every version bump carries a spurious reordering diff.
 test("manifest generation preserves the curated order and appends newcomers", () => {
   const previous = ["axiom-swiftui", "axiom-build"];
-  const generated = manifestSkillsFromDisk(pluginDir, previous);
+  const generated = manifestSkillsFromDisk(tree, previous);
   assert.deepEqual(generated.slice(0, 2).map((e) => e.name), previous);
   const rest = generated.slice(2).map((e) => e.name);
   assert.deepEqual(rest, [...rest].sort(), "newcomers append in stable order");
@@ -169,12 +171,12 @@ test("manifest generation preserves the curated order and appends newcomers", ()
 // A skill deleted from disk must leave the manifest, not linger because it is
 // named in the previous order.
 test("manifest generation drops names that no longer exist on disk", () => {
-  const generated = manifestSkillsFromDisk(pluginDir, ["axiom-deleted-suite"]);
+  const generated = manifestSkillsFromDisk(tree, ["axiom-deleted-suite"]);
   assert.equal(generated.some((e) => e.name === "axiom-deleted-suite"), false);
 });
 
 test("manifest generation preserves the deliberate axiom-tools exclusion", () => {
-  const generated = manifestSkillsFromDisk(pluginDir);
+  const generated = manifestSkillsFromDisk(tree);
   assert.ok(MANIFEST_EXCLUDED_SKILLS.has("axiom-tools"));
   assert.equal(
     generated.some((e) => e.name === "axiom-tools"),

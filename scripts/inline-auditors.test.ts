@@ -12,7 +12,6 @@
 import { outsideFences as mcpOutsideFences } from "../axiom-mcp/src/loader/parser.ts";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import {
   AUDITOR_HOMES,
   GENERATED_PREFIX,
@@ -620,25 +619,8 @@ describe("validateHomeCoverage", () => {
   });
 });
 
-describe("cross-package marker", () => {
-  it("matches axiom-mcp's necessarily-duplicated copy", () => {
-    // The published axiom-mcp package cannot reach this repo, so the marker is
-    // duplicated there by necessity — previously "kept in sync" by a comment
-    // only. Asserted from here rather than from the MCP suite so that package
-    // stays runnable from a standalone checkout or tarball. A drifted marker
-    // silently stops skipping the generated auditor copies, and dev, prod and
-    // Codex would disagree on the skill set again.
-    const mcpParser = readFileSync(
-      new URL("../axiom-mcp/src/loader/parser.ts", import.meta.url),
-      "utf8",
-    );
-    const mcpPrefix = mcpParser.match(/GENERATED_PREFIX = '([^']+)'/)?.[1];
-    assert.equal(mcpPrefix, GENERATED_PREFIX);
-  });
-});
-
-// inline-auditors keeps its own copy so it stays import-free (set-version.js and
-// the Codex/Cursor builders load it); the MCP server's parser owns the rule.
+// inline-auditors keeps its own outsideFences so it stays free of the parser's
+// dependencies (set-version.js and the Codex/Cursor builders load it).
 describe("outsideFences parity with axiom-mcp's parser", () => {
   const cases: string[][] = [
     ["```", "# a", "```", "b"],

@@ -1,7 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
-import { isGeneratedSubSkill, parseAgentTools } from "../inline-auditors.ts";
+import { parseAgentTools } from "../inline-auditors.ts";
+import { readPluginTreeSync } from "../../axiom-mcp/src/loader/plugin-tree.ts";
+import type { PluginTree } from "../../axiom-mcp/src/loader/plugin-tree.ts";
 import { compareCursorPaths } from "./compare.ts";
 import {
   CURSOR_ALLOWED_AGENT_FIELDS,
@@ -17,6 +19,8 @@ import type {
   VirtualFile,
 } from "./types.ts";
 
+// Also Axiom's router frontmatter policy for every harness: pre-deploy relies on the Cursor
+// render (check 12r) to refuse any other field, as docs-lint.ts lintPluginMarkdown notes, so widening this widens it.
 export const CURSOR_ALLOWED_SKILL_FIELDS = new Set(["name", "description", "license"]);
 export const CURSOR_ALLOWED_COMMAND_FIELDS = new Set([
   "name",
@@ -27,7 +31,6 @@ export const CURSOR_ALLOWED_COMMAND_FIELDS = new Set([
   "allowed-tools",
 ]);
 
-const RESOURCE_DIRECTORIES = new Set(["skills", "references", "scripts", "assets"]);
 const RUNTIME_FILES = [
   "hooks/posttool-bash-hints.py",
   "hooks/pretool-crash-route.py",
@@ -56,49 +59,6 @@ function readRegularFile(filename: string, executableForbidden = false): string 
   return fs.readFileSync(filename, "utf8");
 }
 
-function sortedDirectoryEntries(directory: string): fs.Dirent[] {
-  const stat = fs.lstatSync(directory);
-  if (stat.isSymbolicLink()) throw new Error(`symlinked canonical input: ${directory}`);
-  if (!stat.isDirectory()) throw new Error(`canonical input is not a directory: ${directory}`);
-  return fs.readdirSync(directory, { withFileTypes: true }).sort((left, right) => compareCursorPaths(left.name, right.name));
-}
-
-function collectResources(pluginRoot: string, skillDirectory: string): {
-  resources: VirtualFile[];
-  excludedMirrors: number;
-} {
-  const resources: VirtualFile[] = [];
-  let excludedMirrors = 0;
-  const collect = (directory: string): void => {
-    for (const entry of sortedDirectoryEntries(directory)) {
-      const filename = path.join(directory, entry.name);
-      if (entry.isSymbolicLink()) throw new Error(`symlinked canonical input: ${filename}`);
-      if (entry.isDirectory()) {
-        collect(filename);
-      } else if (entry.isFile()) {
-        const content = readRegularFile(filename, true);
-        if (isGeneratedSubSkill(content)) {
-          excludedMirrors++;
-          continue;
-        }
-        const relative = path.relative(pluginRoot, filename).split(path.sep).join("/");
-        assertSafeRelativePath(relative);
-        resources.push({ path: relative, content, mode: 0o644 });
-      } else {
-        throw new Error(`unsupported router resource: ${filename}`);
-      }
-    }
-  };
-
-  for (const entry of sortedDirectoryEntries(skillDirectory)) {
-    if (!RESOURCE_DIRECTORIES.has(entry.name)) continue;
-    if (entry.isSymbolicLink()) throw new Error(`symlinked canonical input: ${path.join(skillDirectory, entry.name)}`);
-    if (!entry.isDirectory()) throw new Error(`router resource root is not a directory: ${entry.name}`);
-    collect(path.join(skillDirectory, entry.name));
-  }
-  return { resources: resources.sort((left, right) => compareCursorPaths(left.path, right.path)), excludedMirrors };
-}
-
 function parseMarkdown(filename: string, allowedFields: ReadonlySet<string>): {
   frontmatter: Record<string, unknown>;
   body: string;
@@ -113,46 +73,41 @@ function parseMarkdown(filename: string, allowedFields: ReadonlySet<string>): {
   return { frontmatter, body: parsed.content };
 }
 
-function loadSkills(pluginRoot: string): { skills: SourceSkill[]; excludedMirrors: number } {
-  const skillsRoot = path.join(pluginRoot, "skills");
+// Skills, sub-skills and agents come from the plugin-tree reader, which every tool shares;
+// the checks below are Cursor's own, on what it is about to generate.
+function loadSkills(pluginRoot: string, tree: PluginTree): { skills: SourceSkill[]; excludedMirrors: number } {
   let excludedMirrors = 0;
-  const skills = sortedDirectoryEntries(skillsRoot).map((entry) => {
-    const skillDirectory = path.join(skillsRoot, entry.name);
-    if (entry.isSymbolicLink()) throw new Error(`symlinked canonical input: ${skillDirectory}`);
-    if (!entry.isDirectory()) throw new Error(`skill is not a directory: ${entry.name}`);
-    const filename = path.join(skillDirectory, "SKILL.md");
-    const { frontmatter, body } = parseMarkdown(filename, CURSOR_ALLOWED_SKILL_FIELDS);
-    if (frontmatter.name !== entry.name) {
-      throw new Error(`skill frontmatter name must match directory: ${entry.name}`);
+  const skills = tree.suites.map((suite) => {
+    const { frontmatter, body } = parseMarkdown(suite.skillFile, CURSOR_ALLOWED_SKILL_FIELDS);
+    if (frontmatter.name !== suite.name) {
+      throw new Error(`skill frontmatter name must match directory: ${suite.name}`);
     }
-    const resources = collectResources(pluginRoot, skillDirectory);
-    excludedMirrors += resources.excludedMirrors;
+    // Generated auditor mirrors are agents in Cursor, so they are counted, not shipped.
+    excludedMirrors += suite.generatedCopies.length;
+    const resources: VirtualFile[] = suite.subSkills.map((sub) => {
+      const relative = path.relative(pluginRoot, sub.path).split(path.sep).join("/");
+      assertSafeRelativePath(relative);
+      return { path: relative, content: readRegularFile(sub.path, true), mode: 0o644 };
+    });
     return {
-      name: entry.name,
-      relativeDir: `skills/${entry.name}`,
+      name: suite.name,
+      relativeDir: `skills/${suite.name}`,
       frontmatter,
       body,
-      resources: resources.resources,
+      resources: resources.sort((left, right) => compareCursorPaths(left.path, right.path)),
     };
   });
   return { skills, excludedMirrors };
 }
 
-function loadAgents(pluginRoot: string): SourceAgent[] {
-  const agentsRoot = path.join(pluginRoot, "agents");
-  return sortedDirectoryEntries(agentsRoot)
-    .filter((entry) => entry.name.endsWith(".md"))
-    .map((entry) => {
-      const filename = path.join(agentsRoot, entry.name);
-      if (entry.isSymbolicLink()) throw new Error(`symlinked canonical input: ${filename}`);
-      if (!entry.isFile()) throw new Error(`agent is not a regular file: ${entry.name}`);
-      const { frontmatter, body } = parseMarkdown(filename, CURSOR_ALLOWED_AGENT_FIELDS);
-      const name = path.basename(entry.name, ".md");
-      if (frontmatter.name !== name) throw new Error(`agent frontmatter name must match filename: ${entry.name}`);
-      const parsedTools = parseAgentTools(readRegularFile(filename));
-      if (parsedTools.kind !== "ok") throw new Error(`unparseable agent tools: ${entry.name}`);
-      return { name, filename: entry.name, frontmatter, body, tools: parsedTools.tools };
-    });
+function loadAgents(tree: PluginTree): SourceAgent[] {
+  return tree.agents.map((agent) => {
+    const { frontmatter, body } = parseMarkdown(agent.path, CURSOR_ALLOWED_AGENT_FIELDS);
+    if (frontmatter.name !== agent.name) throw new Error(`agent frontmatter name must match filename: ${agent.file}`);
+    const parsedTools = parseAgentTools(readRegularFile(agent.path));
+    if (parsedTools.kind !== "ok") throw new Error(`unparseable agent tools: ${agent.file}`);
+    return { name: agent.name, filename: agent.file, frontmatter, body, tools: parsedTools.tools };
+  });
 }
 
 function loadCommands(pluginRoot: string, manifestCommands: unknown): SourceCommand[] {
@@ -230,9 +185,10 @@ export function loadCursorSource(root: string): CursorSource {
   for (const field of ["version", "description", "author", "license"] as const) {
     if (typeof manifest[field] !== "string") throw new Error(`manifest ${field} must be a string`);
   }
-  const loadedSkills = loadSkills(pluginRoot);
+  const tree = readPluginTreeSync(pluginRoot);   // a layout the reader cannot represent stops the build here
+  const loadedSkills = loadSkills(pluginRoot, tree);
   const skills = loadedSkills.skills;
-  const agents = loadAgents(pluginRoot);
+  const agents = loadAgents(tree);
   const manifestSkillNames = assertSkillInventory(skills, manifest.skills);
   const commands = loadCommands(pluginRoot, manifest.commands);
   assertCursorCapabilityInventory({
