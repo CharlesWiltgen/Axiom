@@ -15,8 +15,9 @@ import {
 } from './binary-exec.js';
 import { MCP_TOOL_NAMES } from './binaries.js';
 
-// Default ceiling on a single xcprof invocation. analyze/compare/doctor finish
-// well within this; record bounds itself (--max-duration default 60s + a
+// Default ceiling on a single xcprof invocation. doctor and CPU/hang analyze
+// finish well within this, but analyze of a 10 s SwiftUI trace takes 1–2 min
+// (mostly xctrace export); record bounds itself (--max-duration default 60s + a
 // finalization grace), so 300s covers the common capture. Long recordings can
 // raise it via AXIOM_XCPROF_TIMEOUT (seconds).
 const DEFAULT_TIMEOUT_MS = 300_000;
@@ -41,6 +42,14 @@ export function resolveXcprofPath(
 function timeoutMs(env: NodeJS.ProcessEnv = process.env): number {
   const n = Number(env.AXIOM_XCPROF_TIMEOUT);
   return Number.isFinite(n) && n > 0 ? n * 1000 : DEFAULT_TIMEOUT_MS;
+}
+
+// analyze gets a --deadline this far under the server's limit, so a slow
+// SwiftUI export ends as a partial report rather than a killed call.
+const DEADLINE_MARGIN_S = 20;
+
+function analyzeDeadline(env: NodeJS.ProcessEnv = process.env): string {
+  return `${Math.max(1, Math.floor(timeoutMs(env) / 1000) - DEADLINE_MARGIN_S)}s`;
 }
 
 function defaultExec(env: NodeJS.ProcessEnv = process.env): XcprofExec {
@@ -89,15 +98,15 @@ export class XcprofTools implements BinaryToolProvider {
       },
       {
         name: 'axiom_xcprof_analyze',
-        description: 'Analyze an existing .trace bundle and return structured CPU/hang/network findings as JSON. Use to find main-thread stalls, heavy stacks, and user-code attribution. macOS + Xcode only.',
+        description: 'Analyze an existing .trace bundle and return structured CPU/hang/network/SwiftUI findings as JSON. Use to find main-thread stalls, heavy stacks, user-code attribution, and the SwiftUI views and state that cost the most body time. macOS + Xcode only.',
         inputSchema: {
           type: 'object',
           properties: {
             trace: { type: 'string', description: 'Path to the .trace bundle to analyze.' },
-            startMs: { type: 'number', description: 'Scope analysis to samples at or after this offset (ms).' },
-            endMs: { type: 'number', description: 'Scope analysis to samples at or before this offset (ms).' },
+            startMs: { type: 'number', description: 'Start of the analysis window (ms). Scopes CPU samples and SwiftUI updates; hangs that overlap the window are kept.' },
+            endMs: { type: 'number', description: 'End of the analysis window (ms). Scopes CPU samples and SwiftUI updates; hangs that overlap the window are kept.' },
             hangThresholdMs: { type: 'number', description: 'Main-thread gap (ms) counted as a candidate stall. Default 250.' },
-            userBinary: { type: 'string', description: 'Comma-separated binary names to attribute as user code (default: all non-system frames).' },
+            userBinary: { type: 'string', description: 'Comma-separated extra binary names to treat as user code, such as embedded frameworks; the target and the binaries defining the app\'s SwiftUI views always count.' },
             dsym: { type: 'string', description: 'Path to a .dSYM or Mach-O for symbolication (default: auto-discover by UUID).' },
           },
           required: ['trace'],
@@ -118,7 +127,7 @@ export class XcprofTools implements BinaryToolProvider {
           properties: {
             baseline: { type: 'string', description: 'Path to the baseline .trace bundle.' },
             current: { type: 'string', description: 'Path to the current .trace bundle.' },
-            failOnRegression: { type: 'boolean', description: 'Exit non-zero (gate CI) if a CPU regression meets the threshold, or if both traces recorded hangs and the current one has more hangs or more severe hangs. Also if CPU or hangs is in only one trace, nothing is in common, or every app frame among a trace\'s top frames is a raw address (exit 4; `not_comparable` names them).' },
+            failOnRegression: { type: 'boolean', description: 'Exit non-zero (gate CI) if a CPU regression meets the threshold, or if both traces recorded hangs and the current one has more hangs or more severe hangs. Also exit 4 (`not_comparable` names them) if CPU or hangs is in only one trace, nothing is in common, the traces\' CPU comes from different instruments or failed to export, or every app frame among a trace\'s top frames is a raw address.' },
             thresholdPct: { type: 'number', description: 'CPU-share increase (percentage points) counted as a regression. Default 5.' },
             dsym: { type: 'string', description: 'Path to a .dSYM or Mach-O; it symbolicates only the trace whose build UUID it matches (default: auto-discover each by UUID).' },
           },
@@ -144,7 +153,7 @@ export class XcprofTools implements BinaryToolProvider {
             allowLaunch: { type: 'boolean', description: 'Explicitly permit launching the process named in `launch`.' },
             allowAllProcesses: { type: 'boolean', description: 'Explicitly permit system-wide --all-processes capture.' },
             preset: { type: 'string', enum: PRESETS, description: 'Instrument preset (default cpu).' },
-            template: { type: 'string', description: 'Record a single Instruments template instead of a preset.' },
+            template: { type: 'string', description: 'Record a single Instruments template instead of a preset, e.g. "SwiftUI" (Mac or physical device; the iOS Simulator records no SwiftUI data).' },
             instruments: { type: 'array', items: { type: 'string' }, description: 'Add instruments by name (overrides preset).' },
             timeLimit: { type: 'string', description: 'Recording duration, e.g. "30s" or "500ms" (capped by maxDuration).' },
             maxDuration: { type: 'string', description: 'Hard ceiling on duration (default 60s).' },
@@ -193,7 +202,7 @@ export class XcprofTools implements BinaryToolProvider {
 
       case 'axiom_xcprof_analyze': {
         const trace = requireString(args.trace, 'trace');
-        const argv = ['analyze', '--json'];
+        const argv = ['analyze', '--json', '--deadline', analyzeDeadline()];
         if (Number.isFinite(args.startMs)) argv.push('--start-ms', String(args.startMs));
         if (Number.isFinite(args.endMs)) argv.push('--end-ms', String(args.endMs));
         if (Number.isFinite(args.hangThresholdMs)) argv.push('--hang-threshold-ms', String(args.hangThresholdMs));

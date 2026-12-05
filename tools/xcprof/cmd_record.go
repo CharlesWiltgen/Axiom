@@ -29,8 +29,9 @@ const recordExecGrace = 120 * time.Second
 // presets map a preset name to a verified-on-Xcode-26 instrument set. Two
 // instrument choices are deliberate and verified empirically (axiom-o4sg), NOT
 // from memory:
-//   - cpu uses "CPU Profiler" (schema cpu-profile, which analyze parses), NOT
-//     "Time Profiler" (time-profile/time-sample, unparsed).
+//   - cpu uses "CPU Profiler" (schema cpu-profile). analyze also reads Time
+//     Profiler's time-profile, for traces (such as the SwiftUI template's)
+//     that have no cpu-profile.
 //   - Hangs (schema potential-hangs) rides along with CPU Profiler: analyze
 //     reports its measured hangs instead of only guessing from sample gaps.
 //     Verified recording both together on Xcode 27.2 and 27.3 beta 2.

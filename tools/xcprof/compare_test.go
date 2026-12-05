@@ -6,12 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // hf builds a HotFrame with the cycle-share + approximate-ms fields compare
@@ -633,10 +635,16 @@ func TestRunCompareGate(t *testing.T) {
 		}
 		return nil, errors.New("unknown trace " + trace)
 	}
-	exportTable = func(_ context.Context, trace, xpath string) ([]byte, error) {
+	origStream := streamTable
+	t.Cleanup(func() { streamTable = origStream })
+	streamTable = func(_ context.Context, _, schema string, _ time.Duration, consume func(io.Reader) error) error {
+		if schema != cpuProfileSchema {
+			return errors.New("unexpected stream of " + schema)
+		}
+		return consume(bytes.NewReader(loadFixture(t, "cpu-profile.xml")))
+	}
+	exportTable = func(_ context.Context, trace, schema string) ([]byte, error) {
 		switch {
-		case xpath == cpuProfileXPath:
-			return loadFixture(t, "cpu-profile.xml"), nil
 		case filepath.Base(trace) == "none.trace":
 			return loadFixture(t, "potential-hangs-empty.xml"), nil
 		}
@@ -731,7 +739,7 @@ func TestIdleTraceIsNamedAsIdle(t *testing.T) {
 		base AnalyzeReport
 		note string
 	}{
-		{"idle", idle, "the baseline trace recorded the CPU Profiler but has no samples"},
+		{"idle", idle, "the baseline trace has a CPU table but no samples"},
 		{"not recorded", unrecorded, "CPU samples were recorded in only the current trace"},
 	} {
 		rep := diffReports(c.base, busy, thresh)

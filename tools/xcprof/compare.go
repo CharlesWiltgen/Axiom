@@ -13,7 +13,8 @@ import (
 const compareTopN = 15
 
 // FrameDelta is one function's change between two traces, matched by (binary,
-// name). Percentages are percentage-POINTS of CPU-cycle share — the comparable
+// name). Percentages are percentage-POINTS of CPU-cycle (or, for Time Profiler,
+// sampled-time) share — the comparable
 // quantity across traces of different total work (raw cycle-weights and ms are
 // not directly comparable between runs). The *MS deltas are the approximate
 // sample-share wall-time shift, informational only.
@@ -96,6 +97,8 @@ type CompareReport struct {
 	Regressed        bool          `json:"regressed"`
 	// CPUCompared is whether CPU frames were diffed; the verdict reads it.
 	CPUCompared bool `json:"cpu_compared"`
+	// CPUSource is the CPU table both traces' frames came from, when diffed.
+	CPUSource string `json:"cpu_source,omitempty"`
 	// NotComparable names what the gate covers ("cpu", "hangs") but could not compare:
 	// only one trace has it, or its CPU frames are all raw addresses. It names both when
 	// nothing could be compared. A pass needs !Regressed and an empty NotComparable.
@@ -147,6 +150,28 @@ func diffReports(baseline, current AnalyzeReport, thresholdPct float64) CompareR
 	// Frame deltas only when both traces sampled the CPU: against an unmeasured
 	// trace every frame would read as new or gone.
 	switch {
+	case cpuExportFailed(baseline) || cpuExportFailed(current):
+		rep.NotComparable = append(rep.NotComparable, "cpu")
+		var sides, reasons []string
+		for _, side := range []struct {
+			name string
+			rep  AnalyzeReport
+		}{{"baseline", baseline}, {"current", current}} {
+			if cpuExportFailed(side.rep) {
+				sides = append(sides, side.name)
+				reasons = append(reasons, strings.TrimPrefix(supportOf(side.rep, "cpu").Note, cpuExportFailedPrefix))
+			}
+		}
+		owner := "the " + sides[0] + " trace's"
+		if len(sides) == 2 {
+			owner = "the baseline and current traces'"
+		}
+		rep.Notes = append(rep.Notes, fmt.Sprintf("%s CPU export failed (%s), so CPU was not compared", owner, strings.Join(slices.Compact(reasons), "; ")))
+	case cpuMeasured(baseline) && cpuMeasured(current) && baseline.CPUSource != current.CPUSource:
+		rep.NotComparable = append(rep.NotComparable, "cpu")
+		rep.Notes = append(rep.Notes, fmt.Sprintf(
+			"the traces' CPU data comes from different instruments (%s and %s), whose shares measure different things; record both with the same template or preset",
+			baseline.CPUSource, current.CPUSource))
 	case cpuMeasured(baseline) && cpuMeasured(current) && (rawAppFrames(baseline) || rawAppFrames(current)):
 		rep.NotComparable = append(rep.NotComparable, "cpu")
 		var raw []string
@@ -172,7 +197,7 @@ func diffReports(baseline, current AnalyzeReport, thresholdPct float64) CompareR
 		}
 		if hasCPUTable(missingRep) {
 			rep.Notes = append(rep.Notes, fmt.Sprintf(
-				"the %s trace recorded the CPU Profiler but has no samples (idle, or too short a window); frame deltas omitted. Exercise the same workload in both", missing))
+				"the %s trace has a CPU table but no samples (idle, or too short a window); frame deltas omitted. Exercise the same workload in both", missing))
 		} else {
 			rep.Notes = append(rep.Notes, fmt.Sprintf(
 				"CPU samples were recorded in only the %s trace; frame deltas omitted (can't compare measured against unmeasured)", recorded))
@@ -251,6 +276,9 @@ func diffReports(baseline, current AnalyzeReport, thresholdPct float64) CompareR
 
 	cpuCompared := cpuMeasured(baseline) && cpuMeasured(current) && !slices.Contains(rep.NotComparable, "cpu")
 	rep.CPUCompared = cpuCompared
+	if cpuCompared {
+		rep.CPUSource = baseline.CPUSource
+	}
 	if !cpuCompared && rep.Hangs == nil {
 		raw := slices.Contains(rep.NotComparable, "cpu") && cpuMeasured(baseline) && cpuMeasured(current)
 		rep.NotComparable = []string{"cpu", "hangs"}
@@ -259,18 +287,43 @@ func diffReports(baseline, current AnalyzeReport, thresholdPct float64) CompareR
 		}
 	}
 
+	if supportOf(baseline, "swiftui").Note == swiftUISkippedNote || supportOf(current, "swiftui").Note == swiftUISkippedNote {
+		rep.Notes = append(rep.Notes, "SwiftUI tables were not read; compare doesn't diff SwiftUI yet, so run analyze on each trace and compare views and sources")
+	}
 	if skipped > 0 {
 		rep.Notes = append(rep.Notes, fmt.Sprintf(
 			"%d unsymbolicated frame(s) excluded from matching (raw addresses don't match across builds); pass --dsym for symbol-level deltas", skipped))
 	}
 	if len(rep.Regressions) > 0 || len(rep.Improvements) > 0 {
+		share := "CPU-cycle share; ms deltas are approximate (sample-share × window)"
+		if baseline.CPUSource == timeProfileSchema {
+			share = "sampled-time share; ms deltas are sampled time (samples × interval)"
+		}
 		rep.Notes = append(rep.Notes,
-			"deltas are percentage-points of CPU-cycle share; ms deltas are approximate (sample-share × window); a frame absent from the other trace's top frames is treated as 0% (it may have been just below the top-frame cutoff)")
+			"deltas are percentage-points of "+share+"; a frame absent from the other trace's top frames is treated as 0% (it may have been just below the top-frame cutoff)")
 	}
 	return rep
 }
 
-// hasCPUTable: the trace recorded the CPU Profiler, whether or not it has samples.
+// cpuExportFailedPrefix starts the cpu support note when its export failed.
+const cpuExportFailedPrefix = "export failed, so CPU is not reported (the other families stand): "
+
+// cpuExportFailed: the trace has a CPU table, but exporting it failed.
+func cpuExportFailed(r AnalyzeReport) bool {
+	f := supportOf(r, "cpu")
+	return f.Status == statusPartial && strings.HasPrefix(f.Note, cpuExportFailedPrefix)
+}
+
+// supportOf returns a family's row of a report's support matrix.
+func supportOf(r AnalyzeReport, family string) FamilyStatus {
+	i := slices.IndexFunc(r.Support, func(f FamilyStatus) bool { return f.Family == family })
+	if i < 0 {
+		return FamilyStatus{}
+	}
+	return r.Support[i]
+}
+
+// hasCPUTable: the trace has a CPU table (CPU Profiler or Time Profiler), whether or not it has samples.
 func hasCPUTable(r AnalyzeReport) bool {
 	return slices.ContainsFunc(r.Support, func(f FamilyStatus) bool {
 		return f.Family == "cpu" && (f.Status == statusAvailable || f.Status == statusPartial)

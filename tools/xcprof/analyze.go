@@ -33,7 +33,7 @@ type familyDef struct {
 //     exportable:true with schemas + drops the note (the host-platform gate moves
 //     into supportMatrix, not this flag).
 var families = []familyDef{
-	{name: "cpu", schemas: []string{"cpu-profile"}, exportable: true, partialNote: "cpu-profile table present but no samples parsed"},
+	{name: "cpu", schemas: cpuSchemas, exportable: true, partialNote: "CPU table present but no samples parsed"},
 	{name: "memory", exportable: false, // permanent — event store, never exportable
 		note: "Allocations/Leaks data isn't available via xctrace export (it lives in the trace event store); open the trace in Instruments.app for memory analysis"},
 	{name: "network", schemas: []string{"network-connection-stat"}, exportable: true, partialNote: "network-connection-stat table present but no connections parsed"},
@@ -41,6 +41,9 @@ var families = []familyDef{
 		note: "Power Profiler is iOS/iPadOS-only and isn't exported on macOS; on-device energy parsing is a future, device-verified addition"},
 	{name: "hangs", schemas: []string{potentialHangsSchema}, exportable: true, emptyMeasured: true,
 		partialNote: "potential-hangs table present but its export was empty"},
+	// swiftui: buildReport replaces this row from swiftUIInput.evaluate, which
+	// tells an empty recording from a failed or skipped export.
+	{name: "swiftui", schemas: []string{swiftUIUpdatesSchema}, exportable: true, partialNote: swiftUIEmptyNote},
 }
 
 // supportMatrix reports, per family, whether xcprof measured it. parsed holds
@@ -79,32 +82,34 @@ func supportMatrix(toc *TOC, parsed map[string]int) []FamilyStatus {
 }
 
 // HotFrame aggregates one function across all samples. Inclusive/Self are raw
-// cycle-weights (the export's "Cycles" column — work, not time). The *Pct fields
-// are the exact share of total cycles; the *MS fields are an APPROXIMATE
-// wall-time estimate from sample share, not derived from cycles (cycles→time
-// needs per-core frequency under DVFS, which the trace doesn't carry).
+// weights in the CPU table's unit (AnalyzeReport.CPUSource): cycles for
+// cpu-profile, sampled ns for time-profile. The *Pct fields are the share of
+// total weight. The *MS fields are sampled time for time-profile, and for
+// cpu-profile an APPROXIMATE wall-time from sample share, never derived from
+// cycles (cycles→time needs per-core frequency under DVFS, which the trace
+// doesn't carry).
 type HotFrame struct {
 	Name         string  `json:"name"`
 	Binary       string  `json:"binary,omitempty"`
-	Inclusive    int64   `json:"inclusive"`     // cycle-weight where this frame appears anywhere in the stack
-	Self         int64   `json:"self"`          // cycle-weight where this frame is the leaf
+	Inclusive    int64   `json:"inclusive"`     // weight where this frame appears anywhere in the stack
+	Self         int64   `json:"self"`          // weight where this frame is the leaf
 	Samples      int     `json:"samples"`       // samples where it appears
 	SelfSamples  int     `json:"self_samples"`  // samples where it is the leaf
-	InclusivePct float64 `json:"inclusive_pct"` // % of total cycles (exact)
-	SelfPct      float64 `json:"self_pct"`      // % of total cycles (exact)
-	InclusiveMS  float64 `json:"inclusive_ms"`  // approx wall-time (sample share × window)
-	SelfMS       float64 `json:"self_ms"`       // approx wall-time (sample share × window)
+	InclusivePct float64 `json:"inclusive_pct"` // % of total weight
+	SelfPct      float64 `json:"self_pct"`      // % of total weight
+	InclusiveMS  float64 `json:"inclusive_ms"`  // see the type comment
+	SelfMS       float64 `json:"self_ms"`       // see the type comment
 	System       bool    `json:"system"`
 }
 
 // MainThreadStats summarizes main-thread activity. The stall signal is
-// approximate: cpu-profile only samples running threads, so a large gap
+// approximate: the CPU tables sample running threads only, so a large gap
 // between consecutive main-thread samples is a *candidate* stall, not a
 // confirmed hang. HangsReport carries what the Hangs instrument measured.
 type MainThreadStats struct {
 	Samples         int     `json:"samples"`
-	Weight          int64   `json:"weight"`     // raw cycle-weight on the main thread
-	WeightPct       float64 `json:"weight_pct"` // main-thread share of total cycles
+	Weight          int64   `json:"weight"`     // raw weight on the main thread, in the CPU table's unit
+	WeightPct       float64 `json:"weight_pct"` // main-thread share of total weight
 	MaxGapMS        int64   `json:"max_gap_ms"`
 	GapThresholdMS  int64   `json:"gap_threshold_ms"`
 	CandidateStalls int     `json:"candidate_stalls"`
@@ -120,19 +125,24 @@ func totalCycleWeight(samples []Sample) int64 {
 	return t
 }
 
-// enrichWeights fills the percentage and approximate-millisecond fields on each
-// frame. Pct is the exact share of total CPU cycles. MS is approximate: it
-// scales the frame's *sample* share by the analyzed window, because each sample
-// represents a fixed wall-clock interval regardless of CPU frequency — a more
-// honest time proxy than scaling cycles (which vary with DVFS). Both guards are
-// no-ops when there is nothing to measure (empty trace or scoped-out window).
-func enrichWeights(frames []HotFrame, totalCycles int64, totalSamples int, windowSec float64) {
+// enrichWeights fills the percentage and millisecond fields on each frame. Pct
+// is the exact share of the total weight. With Time Profiler weights
+// (sampledNS), weight is sampled time and MS is that sampled time. With CPU Profiler cycles,
+// MS is approximate: it scales the frame's *sample* share by the analyzed
+// window, because each sample represents a fixed wall-clock interval regardless
+// of CPU frequency — a more honest time proxy than scaling cycles (which vary
+// with DVFS). Both guards are no-ops when there is nothing to measure.
+func enrichWeights(frames []HotFrame, totalCycles int64, totalSamples int, windowSec float64, sampledNS bool) {
 	for i := range frames {
 		if totalCycles > 0 {
 			frames[i].InclusivePct = round2(100 * float64(frames[i].Inclusive) / float64(totalCycles))
 			frames[i].SelfPct = round2(100 * float64(frames[i].Self) / float64(totalCycles))
 		}
-		if totalSamples > 0 && windowSec > 0 {
+		switch {
+		case sampledNS:
+			frames[i].InclusiveMS = round1(float64(frames[i].Inclusive) / 1e6)
+			frames[i].SelfMS = round1(float64(frames[i].Self) / 1e6)
+		case totalSamples > 0 && windowSec > 0:
 			frames[i].InclusiveMS = round1(float64(frames[i].Samples) / float64(totalSamples) * windowSec * 1000)
 			frames[i].SelfMS = round1(float64(frames[i].SelfSamples) / float64(totalSamples) * windowSec * 1000)
 		}

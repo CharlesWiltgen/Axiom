@@ -42,6 +42,7 @@ func TestSupportMatrix(t *testing.T) {
 		"network": statusNotPresent,
 		"energy":  statusNotExportable,
 		"hangs":   statusNotPresent,
+		"swiftui": statusNotPresent,
 	}
 	for _, f := range supportMatrix(toc, map[string]int{"cpu": 21}) {
 		if want[f.Family] != f.Status {

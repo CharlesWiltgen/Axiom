@@ -7,8 +7,9 @@ import (
 
 // renderMarkdown renders an AnalyzeReport as a terse markdown report following
 // the fixed section order. Markdown stays cheap for an LLM while remaining
-// human-glanceable; frame cost is shown as % of CPU cycles plus an approximate
-// wall-time in ms (see enrichWeights for why ms is sample-derived).
+// human-glanceable; frame cost is shown as % of the CPU weight (cycles or
+// sampled time) plus ms: approximate for cycles, sampled time for Time
+// Profiler (see enrichWeights).
 func renderMarkdown(r AnalyzeReport) string {
 	var b strings.Builder
 	s := r.Summary
@@ -40,7 +41,12 @@ func renderMarkdown(r AnalyzeReport) string {
 	}
 
 	// 3. CPU / Time Profiler
-	fmt.Fprintf(&b, "\n## CPU (%d samples)\n", r.CPUSamples)
+	if r.CPUSource != "" {
+		fmt.Fprintf(&b, "\n## CPU (%d samples, %s)\n", r.CPUSamples, r.CPUSource)
+	} else {
+		fmt.Fprintf(&b, "\n## CPU (%d samples)\n", r.CPUSamples)
+	}
+	ms := msFormatter(r.CPUSource)
 	if len(r.HotFrames) == 0 {
 		b.WriteString("- no hot frames\n")
 	} else {
@@ -50,8 +56,8 @@ func renderMarkdown(r AnalyzeReport) string {
 			if hf.System {
 				tag = " ⟨sys⟩"
 			}
-			fmt.Fprintf(&b, "| %s%s | %s | %.1f%% (~%.0fms) | %.1f%% (~%.0fms) | %d |\n",
-				hf.Name, tag, hf.Binary, hf.InclusivePct, hf.InclusiveMS, hf.SelfPct, hf.SelfMS, hf.Samples)
+			fmt.Fprintf(&b, "| %s%s | %s | %.1f%% (%s) | %.1f%% (%s) | %d |\n",
+				hf.Name, tag, hf.Binary, hf.InclusivePct, ms(hf.InclusiveMS), hf.SelfPct, ms(hf.SelfMS), hf.Samples)
 		}
 	}
 
@@ -91,8 +97,8 @@ func renderMarkdown(r AnalyzeReport) string {
 	} else {
 		b.WriteString("| function | binary | self | inclusive |\n|---|---|---|---|\n")
 		for _, hf := range r.UserFrames {
-			fmt.Fprintf(&b, "| %s | %s | %.1f%% (~%.0fms) | %.1f%% (~%.0fms) |\n",
-				hf.Name, hf.Binary, hf.SelfPct, hf.SelfMS, hf.InclusivePct, hf.InclusiveMS)
+			fmt.Fprintf(&b, "| %s | %s | %.1f%% (%s) | %.1f%% (%s) |\n",
+				hf.Name, hf.Binary, hf.SelfPct, ms(hf.SelfMS), hf.InclusivePct, ms(hf.InclusiveMS))
 		}
 	}
 
@@ -113,6 +119,57 @@ func renderMarkdown(r AnalyzeReport) string {
 		}
 	}
 
+	// 6b. SwiftUI (view body updates and what invalidated them)
+	if r.SwiftUI != nil {
+		sw := r.SwiftUI
+		fmt.Fprintf(&b, "\n## SwiftUI (%d view body updates; app views %.2fms)\n", sw.BodyUpdates, sw.AppBodyMS)
+		b.WriteString("- views ranked by total body time (updates × avg); long = updates ≥500 µs, the only ones Instruments' long-update summaries list; no-output = updates that changed nothing downstream\n")
+		if len(sw.Views) == 0 {
+			b.WriteString("- no app view body updates in the analyzed window\n")
+		} else {
+			if sw.ViewsTotal > len(sw.Views) {
+				fmt.Fprintf(&b, "- top %d of %d app views\n", len(sw.Views), sw.ViewsTotal)
+			}
+			b.WriteString("| view | module | updates | total ms | avg µs | max µs | long | no-output | causes |\n|---|---|---|---|---|---|---|---|---|\n")
+			for _, v := range sw.Views {
+				fmt.Fprintf(&b, "| %s | %s | %d | %.2f | %.2f | %.2f | %d | %d | %s |\n",
+					v.View, v.Module, v.Updates, v.TotalMS, v.AvgUS, v.MaxUS, v.Long, v.NoOutput, strings.Join(v.Causes, ", "))
+			}
+		}
+		for _, v := range sw.Views {
+			if v.HotSamples == 0 {
+				continue
+			}
+			parts := make([]string, len(v.Hot))
+			for i, h := range v.Hot {
+				parts[i] = fmt.Sprintf("%s (%s) %.2f%%", h.Function, h.Binary, h.Pct)
+			}
+			if len(parts) == 0 {
+				fmt.Fprintf(&b, "- %s spent its updates in framework code only (%d samples)\n", v.View, v.HotSamples)
+				continue
+			}
+			fmt.Fprintf(&b, "- %s spent its updates in: %s; framework code %.2f%% (%d samples)\n", v.View, strings.Join(parts, ", "), v.FrameworkPct, v.HotSamples)
+		}
+		if len(sw.Sources) > 0 {
+			b.WriteString("- app-defined invalidation sources, ranked by the body time they triggered; fan-out = body updates per change; an update with two sources counts toward both\n")
+			if sw.SourcesTotal > len(sw.Sources) {
+				fmt.Fprintf(&b, "- top %d of %d sources\n", len(sw.Sources), sw.SourcesTotal)
+			}
+			b.WriteString("| source | changes | per s | body updates | body ms | fan-out | views |\n|---|---|---|---|---|---|---|\n")
+			for _, s := range sw.Sources {
+				perSec, fanOut := "—", "—"
+				if s.PerSec != nil {
+					perSec = fmt.Sprintf("%.2f", *s.PerSec)
+				}
+				if s.FanOut != nil {
+					fanOut = fmt.Sprintf("%.1f", *s.FanOut)
+				}
+				fmt.Fprintf(&b, "| %s | %d | %s | %d | %.2f | %s | %s |\n",
+					s.Source, s.Changes, perSec, s.BodyUpdates, s.BodyMS, fanOut, strings.Join(s.Views, ", "))
+			}
+		}
+	}
+
 	// 7. (other families) collapse into Support above.
 	// 8. Notes / caveats
 	if len(r.Notes) > 0 {
@@ -122,6 +179,15 @@ func renderMarkdown(r AnalyzeReport) string {
 		}
 	}
 	return b.String()
+}
+
+// msFormatter prints a frame's ms: sampled time for Time Profiler, an
+// approximation (~, whole ms) for CPU Profiler cycles.
+func msFormatter(source string) func(float64) string {
+	if source == timeProfileSchema {
+		return func(ms float64) string { return fmt.Sprintf("%.1fms", ms) }
+	}
+	return func(ms float64) string { return fmt.Sprintf("~%.0fms", ms) }
 }
 
 // humanBytes renders a byte count in binary units (KiB/MiB/GiB) for the

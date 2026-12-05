@@ -1503,8 +1503,8 @@
     },
     {
       "path": "skills/axiom-performance/skills/xctrace-ref.md",
-      "sha256": "6beb06bc2d10adc6fe12a9c02247873781b26da983668cff45addbb54e760956",
-      "bytes": 16148
+      "sha256": "6c116aaa191f890c3bd7bc760ae8872878d2c4ec900fb75d02bd72d558455f4b",
+      "bytes": 17694
     },
     {
       "path": "skills/axiom-security/SKILL.md",
@@ -1688,8 +1688,8 @@
     },
     {
       "path": "skills/axiom-swiftui/skills/debugging-diag.md",
-      "sha256": "5f6bd87fa49fab4d19d4994e27651db839bf3f2a1a77566b79971f29dd71e456",
-      "bytes": 25449
+      "sha256": "41fd711ddc9e5708fc02ee736b60e4c7b97610dc6c624913d251d54d81c8c3a3",
+      "bytes": 25492
     },
     {
       "path": "skills/axiom-swiftui/skills/debugging.md",
@@ -1758,8 +1758,8 @@
     },
     {
       "path": "skills/axiom-swiftui/skills/swiftui-performance.md",
-      "sha256": "9b5087d2eb2f393f0d4ce5315678d741867a0874ee267f8d00ec6a66a30ce8f8",
-      "bytes": 40930
+      "sha256": "25eb65b9ba4eda1cf2852509f7b0226b11256fafaf838ea9ca932aca4a29c90c",
+      "bytes": 41458
     },
     {
       "path": "skills/axiom-swiftui/skills/toolbars.md",
@@ -1823,8 +1823,8 @@
     },
     {
       "path": "skills/axiom-tools/skills/xcprof-ref.md",
-      "sha256": "ce135b13702951d1370e19da94521c68d097969ed012c42e08bb47606f48e548",
-      "bytes": 18686
+      "sha256": "f7f06d44fa4b8a6e07514f0c556ab5b746efd70ab359305c4d4bf781ad866511",
+      "bytes": 25703
     },
     {
       "path": "skills/axiom-tools/skills/xcsym-ref.md",
@@ -1974,7 +1974,7 @@
   ],
   "totals": {
     "files": 394,
-    "bytes": 8244623
+    "bytes": 8253757
   },
   "excludedMirrors": 32,
   "classes": {

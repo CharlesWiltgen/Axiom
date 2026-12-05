@@ -5,11 +5,15 @@ import (
 	"testing"
 )
 
-// cpuFamily wraps the cpu-profile fixture in the schema-keyed families map that
-// buildOpts now carries (mirrors what analyzeTrace builds from a real export).
-func cpuFamily(t *testing.T) map[string][]byte {
+// cpuSamples parses the cpu-profile fixture into the samples buildOpts carries
+// (mirrors what analyzeTrace streams from a real export).
+func cpuSamples(t *testing.T) []Sample {
 	t.Helper()
-	return map[string][]byte{cpuProfileSchema: loadFixture(t, "cpu-profile.xml")}
+	samples, err := parseCPUProfile(loadFixture(t, "cpu-profile.xml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return samples
 }
 
 // mustTOC parses a TOC fixture for buildOpts, which now takes the resolved *TOC
@@ -49,7 +53,7 @@ func TestEnrichWeights(t *testing.T) {
 	samples, _ := parseCPUProfile(loadFixture(t, "cpu-profile.xml"))
 	hot := aggregateHotFrames(samples, 0)
 	const windowSec = 3.450364 // toc.xml duration
-	enrichWeights(hot, totalCycleWeight(samples), len(samples), windowSec)
+	enrichWeights(hot, totalCycleWeight(samples), len(samples), windowSec, false)
 
 	byName := map[string]HotFrame{}
 	selfSampleSum := 0
@@ -106,14 +110,14 @@ func TestAggregateHotFramesRecursionCountsSampleOnce(t *testing.T) {
 func TestEnrichWeightsZeroGuards(t *testing.T) {
 	// Empty trace / fully-scoped-out window must not divide by zero.
 	frames := []HotFrame{{Name: "x", Inclusive: 5, Self: 5, Samples: 1, SelfSamples: 1}}
-	enrichWeights(frames, 0, 0, 0)
+	enrichWeights(frames, 0, 0, 0, false)
 	if frames[0].InclusivePct != 0 || frames[0].InclusiveMS != 0 {
 		t.Errorf("zero totals must leave derived fields at 0, got %+v", frames[0])
 	}
 	// Cycles known but window collapsed: the pct guard populates, the ms guard
 	// stays suppressed — the two guards are independent.
 	f2 := []HotFrame{{Inclusive: 5, Self: 5, Samples: 1, SelfSamples: 1}}
-	enrichWeights(f2, 10, 1, 0)
+	enrichWeights(f2, 10, 1, 0, false)
 	if f2[0].InclusivePct != 50 || f2[0].SelfPct != 50 || f2[0].InclusiveMS != 0 || f2[0].SelfMS != 0 {
 		t.Errorf("want pct populated (50%%) and ms suppressed (0); got %+v", f2[0])
 	}
@@ -153,7 +157,7 @@ func TestScopeByTime(t *testing.T) {
 }
 
 func TestBuildReportEndToEnd(t *testing.T) {
-	rep, err := buildReport(buildOpts{trace: "cpu.trace", toc: mustTOC(t, "toc.xml"), families: cpuFamily(t), hangMS: 250})
+	rep, err := buildReport(buildOpts{trace: "cpu.trace", toc: mustTOC(t, "toc.xml"), cpu: cpuInput{source: cpuProfileSchema, read: cpuRead{samples: cpuSamples(t)}}, hangMS: 250})
 	if err != nil {
 		t.Fatalf("buildReport: %v", err)
 	}
@@ -181,7 +185,7 @@ func TestBuildReportEndToEnd(t *testing.T) {
 }
 
 func TestBuildReportScopedWindow(t *testing.T) {
-	rep, _ := buildReport(buildOpts{trace: "cpu.trace", toc: mustTOC(t, "toc.xml"), families: cpuFamily(t), startMS: 600, endMS: 700, hangMS: 250})
+	rep, _ := buildReport(buildOpts{trace: "cpu.trace", toc: mustTOC(t, "toc.xml"), cpu: cpuInput{source: cpuProfileSchema, read: cpuRead{samples: cpuSamples(t)}}, startMS: 600, endMS: 700, hangMS: 250})
 	if rep.Scope == nil || rep.Scope.SamplesInScope != 2 {
 		t.Errorf("scoped report should report 2 samples in 600-700ms window, got %+v", rep.Scope)
 	}
@@ -194,7 +198,7 @@ func TestBuildReportScopeDoesNotDowngradeSupport(t *testing.T) {
 	// A window past the trace end excludes every sample, but the trace DID
 	// contain cpu data — the support matrix is trace-level, so cpu must stay
 	// "available", not flip to "partial — no samples parsed".
-	rep, _ := buildReport(buildOpts{trace: "cpu.trace", toc: mustTOC(t, "toc.xml"), families: cpuFamily(t), startMS: 999000, endMS: 1000000, hangMS: 250})
+	rep, _ := buildReport(buildOpts{trace: "cpu.trace", toc: mustTOC(t, "toc.xml"), cpu: cpuInput{source: cpuProfileSchema, read: cpuRead{samples: cpuSamples(t)}}, startMS: 999000, endMS: 1000000, hangMS: 250})
 	if rep.CPUSamples != 0 {
 		t.Fatalf("expected 0 samples in an out-of-range window, got %d", rep.CPUSamples)
 	}
@@ -248,7 +252,7 @@ func TestBuildReportNetwork(t *testing.T) {
 }
 
 func TestRenderMarkdownSectionOrder(t *testing.T) {
-	rep, _ := buildReport(buildOpts{trace: "cpu.trace", toc: mustTOC(t, "toc.xml"), families: cpuFamily(t), hangMS: 250})
+	rep, _ := buildReport(buildOpts{trace: "cpu.trace", toc: mustTOC(t, "toc.xml"), cpu: cpuInput{source: cpuProfileSchema, read: cpuRead{samples: cpuSamples(t)}}, hangMS: 250})
 	md := renderMarkdown(rep)
 	sections := []string{"## Summary", "## Support", "## CPU", "## Main thread", "## Top user-code frames"}
 	last := -1

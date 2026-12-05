@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { join } from 'node:path';
 import { XcprofTools, resolveXcprofPath, type XcprofExec, type XcprofExecResult } from './xcprof.js';
 
@@ -70,10 +70,34 @@ describe('XcprofTools.callTool argv mapping', () => {
       trace: 'a.trace', startMs: 100, endMs: 700, hangThresholdMs: 300, userBinary: 'App', dsym: 'A.dSYM',
     });
     expect(calls[0]).toEqual([
-      'analyze', '--json',
+      'analyze', '--json', '--deadline', '280s',
       '--start-ms', '100', '--end-ms', '700', '--hang-threshold-ms', '300',
       '--user-binary', 'App', '--dsym', 'A.dSYM', '--', 'a.trace',
     ]);
+  });
+
+  // analyze finishes inside the server's own limit, so a slow SwiftUI export
+  // comes back as a partial report instead of a killed call.
+  it('analyze passes a deadline 20 s under the server timeout', async () => {
+    const { calls, exec } = recorder();
+    vi.stubEnv('AXIOM_XCPROF_TIMEOUT', '600');
+    try {
+      await toolsWith(exec).callTool('axiom_xcprof_analyze', { trace: 'a.trace' });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(calls[0]).toEqual(['analyze', '--json', '--deadline', '580s', '--', 'a.trace']);
+  });
+
+  it('analyze keeps the 20 s margin even under a small server timeout', async () => {
+    const { calls, exec } = recorder();
+    vi.stubEnv('AXIOM_XCPROF_TIMEOUT', '30');
+    try {
+      await toolsWith(exec).callTool('axiom_xcprof_analyze', { trace: 'a.trace' });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(calls[0]).toEqual(['analyze', '--json', '--deadline', '10s', '--', 'a.trace']);
   });
 
   it('analyze rejects a missing trace path', async () => {

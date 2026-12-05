@@ -39,15 +39,6 @@ func tocWithHangs(t *testing.T) *TOC {
 	return toc
 }
 
-func supportOf(rep AnalyzeReport, family string) FamilyStatus {
-	for _, f := range rep.Support {
-		if f.Family == family {
-			return f
-		}
-	}
-	return FamilyStatus{}
-}
-
 // markdownSection returns one "## " section of a rendered report, heading included.
 func markdownSection(md, heading string) string {
 	i := strings.Index(md, heading)
@@ -141,8 +132,7 @@ func TestBuildReportHangs(t *testing.T) {
 			HangsReport{TopByDuration: []Hang{}}},
 	}
 	for _, c := range cases {
-		rep, err := buildReport(buildOpts{trace: "cpu.trace", toc: tocWithHangs(t), families: map[string][]byte{
-			cpuProfileSchema:     loadFixture(t, "cpu-profile.xml"),
+		rep, err := buildReport(buildOpts{trace: "cpu.trace", toc: tocWithHangs(t), cpu: cpuInput{source: cpuProfileSchema, read: cpuRead{samples: cpuSamples(t)}}, families: map[string][]byte{
 			potentialHangsSchema: loadFixture(t, c.fixture),
 		}, hangMS: 250})
 		if err != nil {
@@ -160,7 +150,7 @@ func TestBuildReportHangs(t *testing.T) {
 func TestBuildReportHangsTableNotExported(t *testing.T) {
 	// The TOC declares potential-hangs but its export came back empty: the
 	// analysis still succeeds, and hangs reads partial rather than measured.
-	rep, err := buildReport(buildOpts{trace: "cpu.trace", toc: tocWithHangs(t), families: cpuFamily(t), hangMS: 250})
+	rep, err := buildReport(buildOpts{trace: "cpu.trace", toc: tocWithHangs(t), cpu: cpuInput{source: cpuProfileSchema, read: cpuRead{samples: cpuSamples(t)}}, hangMS: 250})
 	if err != nil {
 		t.Fatalf("buildReport: %v", err)
 	}
@@ -174,7 +164,7 @@ func TestBuildReportHangsTableNotExported(t *testing.T) {
 }
 
 func TestBuildReportWithoutHangsTable(t *testing.T) {
-	rep, err := buildReport(buildOpts{trace: "cpu.trace", toc: mustTOC(t, "toc.xml"), families: cpuFamily(t), hangMS: 250})
+	rep, err := buildReport(buildOpts{trace: "cpu.trace", toc: mustTOC(t, "toc.xml"), cpu: cpuInput{source: cpuProfileSchema, read: cpuRead{samples: cpuSamples(t)}}, hangMS: 250})
 	if err != nil {
 		t.Fatalf("buildReport: %v", err)
 	}
@@ -188,21 +178,25 @@ func TestBuildReportWithoutHangsTable(t *testing.T) {
 
 func TestHangNotes(t *testing.T) {
 	cases := []struct {
-		name     string
-		toc      func(*testing.T) *TOC
-		families func(*testing.T) map[string][]byte
-		want     []string
+		name  string
+		toc   func(*testing.T) *TOC
+		hangs bool
+		cpu   bool
+		want  []string
 	}{
-		{"hangs and cpu", tocWithHangs, func(t *testing.T) map[string][]byte {
-			return map[string][]byte{cpuProfileSchema: loadFixture(t, "cpu-profile.xml"), potentialHangsSchema: loadFixture(t, "potential-hangs.xml")}
-		}, []string{noteHangsMeasured}},
-		{"hangs only", tocWithHangs, func(t *testing.T) map[string][]byte {
-			return map[string][]byte{potentialHangsSchema: loadFixture(t, "potential-hangs.xml")}
-		}, nil},
-		{"cpu only", func(t *testing.T) *TOC { return mustTOC(t, "toc.xml") }, cpuFamily, []string{noteStallsApproximate}},
+		{"hangs and cpu", tocWithHangs, true, true, []string{noteHangsMeasured}},
+		{"hangs only", tocWithHangs, true, false, nil},
+		{"cpu only", func(t *testing.T) *TOC { return mustTOC(t, "toc.xml") }, false, true, []string{noteStallsApproximate}},
 	}
 	for _, c := range cases {
-		rep, err := buildReport(buildOpts{trace: "t.trace", toc: c.toc(t), families: c.families(t), hangMS: 250})
+		opts := buildOpts{trace: "t.trace", toc: c.toc(t), families: map[string][]byte{}, hangMS: 250}
+		if c.hangs {
+			opts.families[potentialHangsSchema] = loadFixture(t, "potential-hangs.xml")
+		}
+		if c.cpu {
+			opts.cpu = cpuInput{source: cpuProfileSchema, read: cpuRead{samples: cpuSamples(t)}}
+		}
+		rep, err := buildReport(opts)
 		if err != nil {
 			t.Fatalf("%s: buildReport: %v", c.name, err)
 		}
@@ -242,8 +236,7 @@ func TestRenderMarkdownHangsSection(t *testing.T) {
 		{"none in a scoped window", "potential-hangs.xml", 3806, 4954, "## Hangs (0, 0 severe)\n- none in the analyzed window\n"},
 	}
 	for _, c := range cases {
-		rep, err := buildReport(buildOpts{trace: "cpu.trace", toc: tocWithHangs(t), families: map[string][]byte{
-			cpuProfileSchema:     loadFixture(t, "cpu-profile.xml"),
+		rep, err := buildReport(buildOpts{trace: "cpu.trace", toc: tocWithHangs(t), cpu: cpuInput{source: cpuProfileSchema, read: cpuRead{samples: cpuSamples(t)}}, families: map[string][]byte{
 			potentialHangsSchema: loadFixture(t, c.fixture),
 		}, startMS: c.startMS, endMS: c.endMS, hangMS: 250})
 		if err != nil {
@@ -318,7 +311,7 @@ func TestAnalyzeTraceExportsHangs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{`/trace-toc/run[@number="1"]/data/table[@schema="potential-hangs"]`}
+	want := []string{potentialHangsSchema}
 	if !reflect.DeepEqual(paths, want) || rep.Hangs == nil || rep.Hangs.Count != 2 {
 		t.Errorf("exported %v with hangs %+v, want %v and 2 hangs", paths, rep.Hangs, want)
 	}

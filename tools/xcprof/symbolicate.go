@@ -21,7 +21,8 @@ type symbolizeResult struct {
 	Attempted  bool
 	Explicit   bool // a --dsym path was supplied (changes the unresolved-note wording)
 	Resolved   int
-	Unresolved int // address frames still unnamed (no UUID, no dSYM, or atos miss)
+	Unresolved int  // address frames still unnamed (no UUID, no dSYM, or atos miss)
+	Skipped    bool // the run's --deadline had passed, so nothing was tried
 }
 
 // findDsymFn and atosResolveFn are the impure shell-outs behind function vars

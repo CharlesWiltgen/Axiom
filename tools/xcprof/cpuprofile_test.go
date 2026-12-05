@@ -1,10 +1,17 @@
 package main
 
 import (
+	"bytes"
 	"os"
 	"reflect"
 	"testing"
 )
+
+// parseCPUProfile reads a whole CPU table export into its samples.
+func parseCPUProfile(data []byte) ([]Sample, error) {
+	read, err := readCPU(bytes.NewReader(data))
+	return read.samples, err
+}
 
 func loadFixture(t *testing.T, name string) []byte {
 	t.Helper()
@@ -18,7 +25,7 @@ func loadFixture(t *testing.T, name string) []byte {
 const wantSamples = 21 // rows in testdata/cpu-profile.xml
 
 func TestParseCPUProfileDirectFrames(t *testing.T) {
-	const directFrames = `<trace-query-result><node>
+	const directFrames = `<trace-query-result><node><schema><col><mnemonic>time</mnemonic></col><col><mnemonic>thread</mnemonic></col><col><mnemonic>weight</mnemonic></col><col><mnemonic>stack</mnemonic></col></schema>
 <row><sample-time id="1">100</sample-time><thread id="2" fmt="Main Thread (Example, pid: 101)"/><cycle-weight id="3">100</cycle-weight><tagged-backtrace id="4"><frame id="5" name="compute" addr="0x100001100"><binary id="6" name="Example" UUID="AAAAAAAA-0000-0000-0000-000000000002" arch="arm64" load-addr="0x100000000" path="/example/Example"/></frame><frame id="7" name="main" addr="0x100001000"><binary ref="6"/></frame></tagged-backtrace></row>
 <row><sample-time id="8">200</sample-time><thread ref="2"/><cycle-weight ref="3"/><tagged-backtrace ref="4"/></row>
 <row><sample-time id="9">300</sample-time><thread ref="2"/><cycle-weight id="10">25</cycle-weight><tagged-backtrace id="11"><frame id="12" name="other" addr="0x100001200"><binary ref="6"/></frame><frame ref="7"/></tagged-backtrace></row>

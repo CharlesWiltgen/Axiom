@@ -197,6 +197,7 @@ MyView: @self, @identity, __count changed.
 **Prerequisites**:
 - Xcode 26+ installed
 - Build in Release mode
+- A Mac or physical device (the iOS Simulator records no SwiftUI data)
 
 **Steps**:
 
@@ -230,7 +231,7 @@ xcodebuild build -scheme YourScheme -configuration Release
 - Highlight time range of user action (e.g., tapping favorite button)
 - Expand hierarchy in detail pane
 - **Count updates** — more than expected?
-- Hover over view → Click arrow → "Show Cause & Effect Graph"
+- Hover over view → Click arrow → "Show Causes"
 
 #### 5. Interpret Cause & Effect Graph (5 min)
 
@@ -843,7 +844,7 @@ grep -r "\.id(" --include="*.swift" .
 **Cause & Effect Graph**:
 1. Expand hierarchy in detail pane
 2. Hover over view name → Click arrow
-3. Choose "Show Cause & Effect Graph"
+3. Choose "Show Causes"
 4. Click nodes to see:
    - State change node → Backtrace
    - View body node → Dependencies

@@ -54,12 +54,14 @@ type AnalyzeReport struct {
 	Summary    Summary          `json:"summary"`
 	Support    []FamilyStatus   `json:"support"`
 	CPUSamples int              `json:"cpu_samples"`
+	CPUSource  string           `json:"cpu_source,omitempty"` // cpu-profile (cycles) or time-profile (sampled time)
 	Scope      *ScopeInfo       `json:"scope,omitempty"`
 	HotFrames  []HotFrame       `json:"hot_frames,omitempty"`
 	UserFrames []HotFrame       `json:"user_frames,omitempty"`
 	MainThread *MainThreadStats `json:"main_thread,omitempty"`
 	Network    *NetworkReport   `json:"network,omitempty"`
 	Hangs      *HangsReport     `json:"hangs,omitempty"`
+	SwiftUI    *SwiftUIReport   `json:"swiftui,omitempty"`
 	Notes      []string         `json:"notes,omitempty"`
 }
 

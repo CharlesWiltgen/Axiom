@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -8,8 +9,12 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
+	"syscall"
+	"time"
 )
 
 // xctraceMissingTemplate is xctrace's verbatim phrase (Xcode 26) when
@@ -30,12 +35,6 @@ func isMissingExportableTables(err error) bool {
 	return err != nil && strings.Contains(err.Error(), xctraceMissingTemplate)
 }
 
-// cpuProfileXPath / netStatXPath target run 1 — the same run parseTOC selects.
-// If multi-run selection is ever added, all must change together.
-const cpuProfileXPath = `/trace-toc/run[@number="1"]/data/table[@schema="cpu-profile"]`
-const netStatXPath = `/trace-toc/run[@number="1"]/data/table[@schema="network-connection-stat"]`
-const potentialHangsXPath = `/trace-toc/run[@number="1"]/data/table[@schema="potential-hangs"]`
-
 // cpuProfileSchema / netStatSchema are the exportable tables xcprof parses.
 // netStatSchema is the socket-statistics table (the "Network Connections"
 // instrument). Verified on Xcode 26 — NOT http-traffic, which the Phase 1
@@ -43,19 +42,10 @@ const potentialHangsXPath = `/trace-toc/run[@number="1"]/data/table[@schema="pot
 const cpuProfileSchema = "cpu-profile"
 const netStatSchema = "network-connection-stat"
 
-// exportSpecs lists each schema xcprof can parse and the run-1 xpath that
-// exports it. analyzeTrace exports every spec the TOC declares into
-// buildOpts.families, keyed by schema — a table-driven replacement for the
-// per-family if-chain, so a new exportable family is one entry here plus one
-// dispatch block in buildReport.
-var exportSpecs = []struct {
-	schema string
-	xpath  string
-}{
-	{cpuProfileSchema, cpuProfileXPath},
-	{netStatSchema, netStatXPath},
-	{potentialHangsSchema, potentialHangsXPath},
-}
+// bufferedSchemas are the small tables analyzeTrace exports whole into
+// buildOpts.families, keyed by schema; buildReport parses each. The CPU and
+// SwiftUI tables are too large for that and stream instead.
+var bufferedSchemas = []string{netStatSchema, potentialHangsSchema}
 
 // exportTOC and exportTable are indirected so tests can drive analysis from
 // fixtures without a real .trace.
@@ -67,16 +57,17 @@ var exportTOC = func(ctx context.Context, trace string) ([]byte, error) {
 	return res.Stdout, nil
 }
 
-var exportTable = func(ctx context.Context, trace, xpath string) ([]byte, error) {
-	res, err := ExecRun(ctx, 0, "xcrun", "xctrace", "export", "--input", trace, "--xpath", xpath)
-	if err != nil {
-		return nil, err
-	}
-	return res.Stdout, nil
+var exportTable = func(ctx context.Context, trace, schema string) ([]byte, error) {
+	var buf bytes.Buffer
+	err := streamTable(ctx, trace, schema, DefaultExecTimeout(), func(r io.Reader) error {
+		_, err := io.Copy(&buf, r)
+		return err
+	})
+	return buf.Bytes(), err
 }
 
 const noteHangsMeasured = "Hangs lists what the Hangs instrument measured; the Main thread gap figures are an approximate cross-check"
-const noteStallsApproximate = "main-thread stall figures are approximate (cpu-profile samples running threads only); record with the Hangs instrument (the cpu, network, full and full-ios presets include it) for measured hangs"
+const noteStallsApproximate = "main-thread stall figures are approximate (CPU samples cover running threads only); record with the Hangs instrument (the cpu, network, full and full-ios presets include it) for measured hangs"
 
 // buildOpts bundles the inputs to buildReport. Grouping them behind named
 // fields removes the silent-transposition risk of the old positional signature
@@ -92,6 +83,8 @@ type buildOpts struct {
 	hangMS    int64
 	userHints []string
 	symbolize func([]Sample) symbolizeResult
+	swiftui   *swiftUIInput // nil when the TOC declares no SwiftUI table
+	cpu       cpuInput      // streamed CPU samples and the table they came from
 }
 
 // buildReport is the pure orchestration: parsed TOC + table bytes -> report.
@@ -123,14 +116,8 @@ func buildReport(opts buildOpts) (AnalyzeReport, error) {
 	// only when the TOC declared its schema, so non-empty bytes ARE the presence
 	// signal. (The support matrix still reads toc.hasSchema independently, so a
 	// present-but-empty table reports `partial`, not silence.)
-	var samples []Sample
-	if b := opts.families[cpuProfileSchema]; len(b) > 0 {
-		parsed, err := parseCPUProfile(b)
-		if err != nil {
-			return AnalyzeReport{}, err
-		}
-		samples = parsed
-	}
+	samples := opts.cpu.read.samples
+	rep.CPUSource = opts.cpu.source
 
 	// Network is independent of the cpu/scope path: it aggregates its own table.
 	var netConns int
@@ -175,6 +162,27 @@ func buildReport(opts buildOpts) (AnalyzeReport, error) {
 		parsed["hangs"] = len(hangEvents)
 	}
 	rep.Support = supportMatrix(toc, parsed)
+	if opts.cpu.err != nil {
+		for i := range rep.Support {
+			if rep.Support[i].Family == "cpu" {
+				rep.Support[i] = FamilyStatus{Family: "cpu", Status: statusPartial,
+					Note: cpuExportFailedPrefix + opts.cpu.err.Error()}
+			}
+		}
+	}
+	swW := swiftUIWindow{startMS: opts.startMS, endMS: opts.endMS, pid: toc.Target.PID}
+	if in := opts.swiftui; in != nil {
+		w := swW
+		windowSec := analyzedWindowSec(rep.Summary.DurationSec, opts.startMS, opts.endMS, opts.startMS > 0 || opts.endMS > 0)
+		status, section, notes := in.evaluate(w, windowSec, 15)
+		rep.SwiftUI = section
+		rep.Notes = append(rep.Notes, notes...)
+		for i := range rep.Support {
+			if rep.Support[i].Family == status.Family {
+				rep.Support[i] = status
+			}
+		}
+	}
 
 	// Resolve raw-address frames before aggregation so hot/user frames carry
 	// names. No-op (no shell-out) when nothing needs symbolicating.
@@ -183,16 +191,28 @@ func buildReport(opts buildOpts) (AnalyzeReport, error) {
 		symRes = opts.symbolize(samples)
 	}
 
+	// App code: the target, --user-binary hints, and the binary images that
+	// define the app's SwiftUI views (Instruments' own app/system split).
+	userBinaries := userBinarySet(toc.Target.Name, opts.userHints)
+	if opts.swiftui != nil && opts.swiftui.tables != nil {
+		for module := range appModules(opts.swiftui.tables, swW) {
+			userBinaries[module] = true
+		}
+		if rep.SwiftUI != nil && len(samples) > 0 {
+			attributeUpdates(rep.SwiftUI, opts.swiftui.tables, samples, swW, userBinaries, 3)
+		}
+	}
+
 	if len(samples) > 0 {
-		userBinaries := userBinarySet(toc.Target.Name, opts.userHints)
 		rep.HotFrames = aggregateHotFrames(samples, 15)
 		rep.UserFrames = topUserFrames(samples, userBinaries, 15)
 		mt := mainThreadStats(samples, opts.hangMS)
 
 		totalCycles := totalCycleWeight(samples)
 		windowSec := analyzedWindowSec(rep.Summary.DurationSec, opts.startMS, opts.endMS, rep.Scope != nil)
-		enrichWeights(rep.HotFrames, totalCycles, len(samples), windowSec)
-		enrichWeights(rep.UserFrames, totalCycles, len(samples), windowSec)
+		sampledNS := opts.cpu.source == timeProfileSchema
+		enrichWeights(rep.HotFrames, totalCycles, len(samples), windowSec, sampledNS)
+		enrichWeights(rep.UserFrames, totalCycles, len(samples), windowSec, sampledNS)
 		if totalCycles > 0 {
 			mt.WeightPct = round2(100 * float64(mt.Weight) / float64(totalCycles))
 		}
@@ -205,12 +225,23 @@ func buildReport(opts buildOpts) (AnalyzeReport, error) {
 	case rep.MainThread != nil:
 		rep.Notes = append(rep.Notes, noteStallsApproximate)
 	}
-	if len(rep.HotFrames) > 0 {
+	switch {
+	case len(rep.HotFrames) > 0 && opts.cpu.source == timeProfileSchema:
+		rep.Notes = append(rep.Notes, timeProfileNote(opts.cpu.read.intervalNS))
+	case len(rep.HotFrames) > 0:
 		rep.Notes = append(rep.Notes,
 			"frame % is share of CPU cycles; ms is approximate (sample-share × window), since cycle-weight is cycles, not time",
 		)
 	}
+	if n := opts.cpu.read.waiting; n > 0 {
+		rep.Notes = append(rep.Notes, fmt.Sprintf("%d waiting-thread sample(s) left out (recorded with Record Waiting Threads); CPU figures cover running threads", n))
+	}
+	if n := opts.cpu.read.unresolved; n > 0 {
+		rep.Notes = append(rep.Notes, fmt.Sprintf("%d CPU cell(s) referred to values xcprof does not keep; their stacks read as empty", n))
+	}
 	switch {
+	case symRes.Skipped && symbolNeeded(rep.HotFrames):
+		rep.Notes = append(rep.Notes, "symbolication skipped: the --deadline was reached; frames stay raw addresses")
 	case symRes.Attempted && symRes.Unresolved > 0 && symRes.Explicit:
 		rep.Notes = append(rep.Notes, fmt.Sprintf(
 			"%d address frame(s) unresolved by the supplied --dsym (resolved %d); it may not cover every image or the UUID may not match",
@@ -243,6 +274,8 @@ type analyzeOpts struct {
 	hang      int64
 	dsym      string
 	userHints []string
+	swiftui   bool          // stream the SwiftUI tables; compare leaves it off
+	deadline  time.Duration // whole-run budget; 0 for none
 }
 
 // parseAnalyzeArgs extracts the single <trace> positional and the flags. Go's
@@ -261,6 +294,7 @@ func parseAnalyzeArgs(args []string) (string, analyzeOpts, int) {
 	userBinary := fs.String("user-binary", "", "comma-separated binary names to attribute as user code (when set, only the target binary + these count; default: all non-system frames)")
 	dsym := fs.String("dsym", "", "path to a .dSYM bundle or Mach-O for symbolicating raw-address frames (default: auto-discover by UUID via Spotlight)")
 	open := fs.Bool("open", false, "after analysis, open the trace in Instruments.app")
+	deadline := fs.Duration("deadline", 0, "finish within this duration, e.g. 280s; the CPU and SwiftUI exports stop early and report partial (0: no limit)")
 
 	positionals, err := parseInterspersed(fs, args)
 	if err != nil {
@@ -274,8 +308,12 @@ func parseAnalyzeArgs(args []string) (string, analyzeOpts, int) {
 		fmt.Fprintf(os.Stderr, "analyze: unexpected extra argument %q (one trace only)\n", positionals[1])
 		return "", analyzeOpts{}, 2
 	}
+	if *deadline < 0 {
+		fmt.Fprintf(os.Stderr, "analyze: --deadline must not be negative (got %s)\n", *deadline)
+		return "", analyzeOpts{}, 2
+	}
 	trace := positionals[0]
-	opts := analyzeOpts{asJSON: *asJSON, both: *both, open: *open, startMS: *startMS, endMS: *endMS, hang: *hang, dsym: *dsym}
+	opts := analyzeOpts{asJSON: *asJSON, both: *both, open: *open, startMS: *startMS, endMS: *endMS, hang: *hang, dsym: *dsym, swiftui: true, deadline: *deadline}
 	for _, h := range strings.Split(*userBinary, ",") {
 		if h = strings.TrimSpace(h); h != "" {
 			opts.userHints = append(opts.userHints, h)
@@ -303,18 +341,50 @@ func analyzeTrace(ctx context.Context, trace string, opts analyzeOpts) (AnalyzeR
 	if err != nil {
 		return AnalyzeReport{}, err
 	}
+	// The small tables first: a CPU export that uses up the --deadline must not
+	// starve them.
 	families := map[string][]byte{}
-	for _, spec := range exportSpecs {
-		if !toc.hasSchema(spec.schema) {
+	for _, schema := range bufferedSchemas {
+		if !toc.hasSchema(schema) {
 			continue
 		}
-		b, terr := exportTable(ctx, trace, spec.xpath)
+		b, terr := exportTable(ctx, trace, schema)
 		if terr != nil {
-			return AnalyzeReport{}, fmt.Errorf("export %s: %w", spec.schema, terr)
+			return AnalyzeReport{}, fmt.Errorf("export %s: %w", schema, terr)
 		}
-		families[spec.schema] = b
+		families[schema] = b
+	}
+	var cpu cpuInput
+	if i := slices.IndexFunc(cpuSchemas, toc.hasSchema); i >= 0 {
+		cpu.source = cpuSchemas[i]
+		timeout, err := exportBudget(ctx, cpuExportTimeout(toc.DurationSec))
+		if err == nil {
+			err = streamTable(ctx, trace, cpu.source, timeout, func(r io.Reader) error {
+				var rerr error
+				cpu.read, rerr = readCPU(r)
+				return rerr
+			})
+		}
+		if errors.Is(ctx.Err(), context.Canceled) {
+			return AnalyzeReport{}, fmt.Errorf("analyze %s: %w", filepath.Base(trace), ctx.Err())
+		}
+		if err != nil {
+			cpu.read, cpu.err = cpuRead{}, fmt.Errorf("export %s: %w", cpu.source, err)
+		}
+	}
+	var sw *swiftUIInput
+	if toc.hasSchema(swiftUIUpdatesSchema) {
+		sw = readSwiftUI(ctx, trace, toc, opts.swiftui)
+		// A cancellation (Ctrl-C, SIGTERM) ends the run; an expired --deadline
+		// does not: what was read still reports.
+		if errors.Is(ctx.Err(), context.Canceled) {
+			return AnalyzeReport{}, fmt.Errorf("analyze %s: %w", filepath.Base(trace), ctx.Err())
+		}
 	}
 	symbolize := func(samples []Sample) symbolizeResult {
+		if ctx.Err() != nil {
+			return symbolizeResult{Skipped: true}
+		}
 		return symbolizeSamples(ctx, samples, opts.dsym)
 	}
 	return buildReport(buildOpts{
@@ -326,7 +396,62 @@ func analyzeTrace(ctx context.Context, trace string, opts analyzeOpts) (AnalyzeR
 		hangMS:    opts.hang,
 		userHints: opts.userHints,
 		symbolize: symbolize,
+		swiftui:   sw,
+		cpu:       cpu,
 	})
+}
+
+// exportDeadlineMargin is the time a --deadline keeps back from the CPU and
+// SwiftUI exports, so the report is written before the caller's own limit.
+// A variable only so tests can shorten it.
+var exportDeadlineMargin = 15 * time.Second
+
+var errNoTimeLeft = errors.New("skipped: --deadline left too little time; raise it or record a shorter interaction")
+
+// exportBudget fits an export's timeout to a context deadline: the time left
+// minus exportDeadlineMargin, or errNoTimeLeft when none is.
+func exportBudget(ctx context.Context, timeout time.Duration) (time.Duration, error) {
+	deadline, ok := ctx.Deadline()
+	if !ok {
+		return timeout, nil
+	}
+	left := time.Until(deadline) - exportDeadlineMargin
+	if left <= 0 {
+		return 0, errNoTimeLeft
+	}
+	return min(timeout, left), nil
+}
+
+// readSwiftUI streams the SwiftUI tables into records. A failed export leaves
+// the error for the support matrix instead of failing the analysis; read false
+// (compare) skips both exports. Under a context deadline each export gets the
+// time left minus exportDeadlineMargin.
+func readSwiftUI(ctx context.Context, trace string, toc *TOC, read bool) *swiftUIInput {
+	in := &swiftUIInput{skipped: !read}
+	if !read {
+		return in
+	}
+	export := func(schema string, consume func(io.Reader) error) error {
+		timeout, err := exportBudget(ctx, exportTimeout(toc.DurationSec))
+		if err == nil {
+			err = streamTable(ctx, trace, schema, timeout, consume)
+		}
+		if err != nil {
+			return fmt.Errorf("export %s: %w", schema, err)
+		}
+		return nil
+	}
+	t := newSwiftUITables()
+	if in.err = export(swiftUIUpdatesSchema, t.readUpdates); in.err != nil {
+		return in
+	}
+	in.tables = t
+	if toc.hasSchema(swiftUICausesSchema) {
+		if in.err = export(swiftUICausesSchema, t.readCauses); in.err != nil {
+			t.Edges, t.HasCauses = nil, false
+		}
+	}
+	return in
 }
 
 func runAnalyze(out io.Writer, args []string) int {
@@ -339,7 +464,14 @@ func runAnalyze(out io.Writer, args []string) int {
 		return 2
 	}
 
-	ctx := context.Background()
+	// Stop the export's process group on Ctrl-C or the MCP server's SIGTERM.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	defer stop()
+	if opts.deadline > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, opts.deadline)
+		defer cancel()
+	}
 	rep, err := analyzeTrace(ctx, trace, opts)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "analyze:", err)
@@ -348,7 +480,9 @@ func runAnalyze(out io.Writer, args []string) int {
 
 	code = writeAnalyze(out, rep, opts.asJSON, opts.both)
 	if opts.open {
-		_, _ = ExecRun(ctx, 0, "open", trace)
+		if _, err := ExecRun(context.Background(), 0, "open", trace); err != nil {
+			fmt.Fprintln(os.Stderr, "analyze: open in Instruments:", err)
+		}
 	}
 	return code
 }

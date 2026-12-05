@@ -8,7 +8,9 @@ import (
 	"io"
 	"math"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 )
 
 // compareOpts holds the parsed `compare` flags.
@@ -30,7 +32,7 @@ func parseCompareArgs(args []string) (string, string, compareOpts, int) {
 	fs.SetOutput(os.Stderr)
 	human := fs.Bool("human", false, "human-readable markdown (default: compact JSON)")
 	both := fs.Bool("both", false, "emit markdown then compact JSON")
-	failOn := fs.Bool("fail-on-regression", false, "exit 3 if a CPU regression meets --threshold-pct or hangs regressed (more hangs or more severe hangs), 4 if CPU or hangs is in only one trace, the traces share neither, or app frames are raw addresses")
+	failOn := fs.Bool("fail-on-regression", false, "exit 3 if a CPU regression meets --threshold-pct or hangs regressed (more hangs or more severe hangs), 4 if CPU or hangs is in only one trace, the traces share neither, their CPU comes from different instruments or failed to export, or app frames are raw addresses")
 	threshold := fs.Float64("threshold-pct", 5.0, "inclusive CPU-share increase (percentage points) counted as a regression")
 	dsym := fs.String("dsym", "", "path to a .dSYM/Mach-O; symbolicate frames whose build UUID it matches (default: auto-discover each by UUID)")
 
@@ -76,7 +78,8 @@ func runCompare(out io.Writer, args []string) int {
 		}
 	}
 
-	ctx := context.Background()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	defer stop()
 	// userHints/startMS/endMS are intentionally unset: compare diffs the hot-frame
 	// tables (not the user-frame view --user-binary tunes) over the full trace.
 	aOpts := analyzeOpts{dsym: opts.dsym, hang: 250}
@@ -205,7 +208,11 @@ func renderCompareMarkdown(rep CompareReport) string {
 			b.WriteString("- none\n")
 			return
 		}
-		b.WriteString("| function | binary | incl % (base→cur) | self Δpp | ~ms Δ | severity |\n|---|---|---|---|---|---|\n")
+		msHead, msFmt := "~ms Δ", "%+.0f"
+		if rep.CPUSource == timeProfileSchema {
+			msHead, msFmt = "ms Δ", "%+.1f"
+		}
+		b.WriteString("| function | binary | incl % (base→cur) | self Δpp | " + msHead + " | severity |\n|---|---|---|---|---|---|\n")
 		for _, d := range rows {
 			tag := ""
 			if d.System {
@@ -215,7 +222,7 @@ func renderCompareMarkdown(rep CompareReport) string {
 			if d.Kind != "changed" {
 				kind = " (" + d.Kind + ")"
 			}
-			fmt.Fprintf(&b, "| %s%s%s | %s | %.1f→%.1f (%+.1f) | %+.1f | %+.0f | %.0f |\n",
+			fmt.Fprintf(&b, "| %s%s%s | %s | %.1f→%.1f (%+.1f) | %+.1f | "+msFmt+" | %.0f |\n",
 				d.Name, tag, kind, d.Binary, d.BaselineInclPct, d.CurrentInclPct, d.InclPctDelta, d.SelfPctDelta, d.InclMSDelta, d.Severity)
 		}
 		if total > len(rows) {

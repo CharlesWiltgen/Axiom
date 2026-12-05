@@ -174,6 +174,7 @@ Full measurements, the eviction boundary, and the one fix that covers both cycle
 - Install Xcode 26
 - Update devices to latest OS releases (support for recording SwiftUI traces)
 - Build app in Release mode for accurate profiling
+- Record on a physical device or a Mac. The iOS Simulator (Xcode 27.3) records no SwiftUI data, and the SwiftUI template fails there because its Hitches instrument is unsupported
 
 **Launch**:
 1. Open project in Xcode
@@ -198,6 +199,7 @@ The SwiftUI template includes three instruments:
 #### Lane 2: Long View Body Updates
 - Highlights when `body` property takes too long
 - **Most common performance issue** — start here
+- Flags only updates over 500 µs. A body that runs thousands of times at a few microseconds each never appears in the Long View Body Updates summary, yet its count × average duration can still cost the main thread more than one red bar. Check the full View Body Updates summary for counts too
 
 #### Lane 3: Long Representable Updates
 - Identifies slow UIViewRepresentable/NSViewRepresentable updates
@@ -208,7 +210,7 @@ The SwiftUI template includes three instruments:
 
 ### Color-Coding System
 
-Bar color encodes **how long an update ran**, not a probability of trouble. Apple's thresholds for the Long View Body Updates lane: orange lines for view body calculations longer than 500 microseconds, red for calculations longer than 1000 microseconds (`/xcode/understanding-and-improving-swiftui-performance`). Updates under both thresholds are drawn in gray.
+Bar color encodes **how long an update ran**, not a probability of trouble. Apple's thresholds for the Long View Body Updates lane: orange lines for view body calculations longer than 500 microseconds, red for calculations longer than 1000 microseconds (`/xcode/understanding-and-improving-swiftui-performance`).
 
 Duration is still the priority order. One millisecond is roughly a sixteenth of a 60 Hz frame (16.7 ms) and an eighth of a 120 Hz frame, spent on a single view, and the longer an update runs the more likely it is to miss the commit deadline. Start at the longest red bars.
 
@@ -590,7 +592,7 @@ struct OnOffView: View {
 **Accessing graph**:
 1. Detail pane → Expand hierarchy to find view
 2. Hover over view name → Click arrow
-3. Choose **"Show Cause & Effect Graph"**
+3. Choose **"Show Causes"**
 
 ### Example: Favorites List Problem
 
@@ -800,7 +802,7 @@ struct ContentView: View {
 
 ### Before Profiling
 - [ ] Build in Release mode (Debug mode has overhead)
-- [ ] Test on real devices (Simulator performance ≠ real device)
+- [ ] Test on a real device or a Mac (the iOS Simulator records no SwiftUI data)
 - [ ] Update device to latest OS (SwiftUI trace support)
 - [ ] Identify specific slow interactions to profile
 
@@ -819,7 +821,7 @@ struct ContentView: View {
 - [ ] Check if work can be moved to model layer
 
 ### Analyzing Unnecessary Updates
-- [ ] Count view body updates - more than expected?
+- [ ] Count view body updates - more than expected? Rank by count × average duration, not by the long-updates summary, which omits cheap frequent updates
 - [ ] Use Cause & Effect Graph to trace data flow
 - [ ] Check for whole array/collection dependencies
 - [ ] Verify each view depends only on relevant data

@@ -120,8 +120,10 @@ SwiftUI view body analysis.
 xcrun xctrace record --instrument 'SwiftUI' --attach 'MyApp' --time-limit 10s --output swiftui.trace
 ```
 
-**Schema**: `swiftui`
+**Schemas**: `swiftui-updates` (one row per update: `view-name`, `duration`, `severity`, `downstream-events`), `swiftui-causes` (cause-graph edges: `source-node` → `destination-node`), `swiftui-update-groups`, `swiftui-changes`. Volume is high: 120K–235K update rows for 10 s of a busy view, and 235K rows exported to ~0.9 GB of XML, so export one table at a time and stream-parse it.
+**Read summaries with `show` first (27.3b2)**: `xctrace toc <trace>` lists the details; `xctrace show <trace> --track SwiftUI --summary "Summary: All Updates" --format json` gives per-view count, total/avg/max duration and downstream cost in ~2 s, instead of a ~0.9 GB XML export that took 81 s. `--track "SwiftUI/View Body Updates" --summary "Summary: Long View Body Updates"` holds only long updates (Apple's 500 µs threshold). The Cause & Effect Graph is a `[graph]` detail that `show` cannot print: export `swiftui-causes` for it.
 **Use for**: Finding excessive view updates, body re-evaluations
+**Record on a Mac or a physical device.** On the iOS Simulator (Xcode 27.3) the SwiftUI instrument records nothing ("Trace file had no SwiftUI data"), and the SwiftUI template fails outright because its Hitches instrument is unsupported there. With `--launch`, keep the app running until the time limit ends the recording: an app that exits first leaves the SwiftUI tables empty.
 
 ### Swift Concurrency
 Actor and Task analysis.
@@ -357,8 +359,8 @@ xcrun xctrace record --instrument 'CPU Profiler' --all-processes --time-limit 5s
 
 ### Empty Trace Export
 
-**Cause**: Recording too short or no activity during recording
-**Fix**: Increase `--time-limit` or ensure app is actively used during recording
+**Cause**: Recording too short or no activity during recording. For SwiftUI tables: an iOS Simulator target, or a `--launch`ed app that exited before the time limit (see SwiftUI above)
+**Fix**: Increase `--time-limit` or exercise the app while recording; for SwiftUI tables, record on a Mac or device and keep a `--launch`ed app running past the time limit
 
 ### Symbolication Issues
 
@@ -415,7 +417,7 @@ xcrun sample 12345 5 -file output.txt
 1. **Privacy restrictions**: Some instruments require privacy permissions granted in System Preferences
 2. **Device support**: Physical device profiling requires Developer Mode enabled
 3. **Background apps**: Limited profiling of backgrounded apps
-4. **Export format**: XML only (no JSON export)
+4. **Export format**: `export` is XML only; `show --format json` (27.3b2) returns details as JSON
 5. **Template vs Instrument**: In Xcode 26+, templates may not export properly
 
 ## Resources
