@@ -12,6 +12,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  validatePiCommands,
   parseFrontmatterAreas,
   parseBodyTable,
   parseDocAreas,
@@ -1347,5 +1348,20 @@ body`,
       },
     });
     assert.deepEqual(errs, []);
+  });
+});
+
+// Axiom-muad: resolve-deps, modernize and siri reached Claude Code but never Pi,
+// and nothing compared the two command sets.
+describe("validatePiCommands", () => {
+  it("accepts a Pi command for every plugin command", () => {
+    assert.deepEqual(validatePiCommands(["ask", "siri"], ["axiom-siri", "axiom-ask"]), []);
+  });
+  it("reports a missing port, an unknown Pi command, and a duplicate", () => {
+    assert.deepEqual(validatePiCommands(["ask", "siri"], ["axiom-ask", "axiom-legacy", "axiom-ask"]), [
+      "/axiom:siri has no Pi port: add axiom-siri to AXIOM_COMMANDS in axiom-pi/src/commands.ts",
+      "Pi registers /axiom-legacy, but there is no commands/legacy.md",
+      "Pi registers /axiom-ask more than once",
+    ]);
   });
 });

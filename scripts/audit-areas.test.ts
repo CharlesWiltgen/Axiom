@@ -22,6 +22,7 @@ import {
   generatedRegions,
   validateHealthCheckCoverage,
   validateSuggestionCoverage,
+  renderPiAreas,
   MARKERS,
   expectedSidebarGroups,
   validateSidebarAgainstRegistry,
@@ -294,6 +295,13 @@ describe("validateSuggestionCoverage", () => {
   });
   it("accepts an exempted area", () => {
     assert.deepEqual(validateSuggestionCoverage(registry, text, { build: "needs a build" }), []);
+  });
+});
+
+// Axiom-kb0u: Pi's hand-kept completion list had drifted to 27 of 34 areas, so it is now generated.
+describe("renderPiAreas", () => {
+  it("renders 'all' then every area in canonical order, one quoted entry per line", () => {
+    assert.equal(renderPiAreas(registry), '  "all",\n  "build",\n  "icloud",\n  "swiftdata",');
   });
 });
 

@@ -18,14 +18,45 @@ export type AxiomCommand = {
   prompt: (args: string) => string;
 };
 
-/** Audit areas accepted by `/axiom-audit` (mirrors the Claude command argument). */
+/** Audit areas accepted by `/axiom-audit`, generated from the same registry as the Claude command. */
 export const AUDIT_AREAS = [
-  "all", "memory", "concurrency", "accessibility", "energy",
-  "swiftui-performance", "swiftui-architecture", "swiftui-nav", "swiftui-layout",
-  "swift-performance", "core-data", "swiftdata", "database-schema", "networking",
-  "codable", "icloud", "storage", "liquid-glass", "textkit", "testing", "build",
-  "spritekit", "security", "modernization", "camera", "foundation-models",
-  "screenshots", "ux-flow",
+// AXIOM_AUDIT_PI_BEGIN — generated from scripts/audit-areas.json by `npm run build:audit-areas`
+  "all",
+  "build",
+  "codable",
+  "core-data",
+  "energy",
+  "memory",
+  "modernization",
+  "swift-performance",
+  "swift-simplify",
+  "test-failures",
+  "testing",
+  "concurrency",
+  "liquid-glass",
+  "resize",
+  "swiftui-architecture",
+  "swiftui-layout",
+  "swiftui-nav",
+  "swiftui-performance",
+  "textkit",
+  "touch",
+  "ux-flow",
+  "camera",
+  "foundation-models",
+  "iap",
+  "networking",
+  "siri-ai",
+  "database-schema",
+  "grdb-performance",
+  "icloud",
+  "storage",
+  "swiftdata",
+  "accessibility",
+  "spritekit",
+  "screenshots",
+  "security",
+// AXIOM_AUDIT_PI_END
 ] as const;
 
 const AXUI_WORKFLOW = "Read axiom-tools (axui-ref) first and follow its launcher selection rules. Pin the exact simulator UUID and app bundle ID, and observe before input. Do not substitute AXe if axui is unavailable. ";
@@ -40,6 +71,20 @@ export const AXIOM_COMMANDS: readonly AxiomCommand[] = [
       "(`pgrep -lx xcodebuild`; investigate before stopping any), Derived Data, the SPM cache, and simulator " +
       "state before touching code — then fix the confirmed cause, asking before anything " +
       "destructive, and verify it builds.",
+  },
+  {
+    name: "axiom-resolve-deps",
+    description: "Diagnose and resolve Swift Package Manager dependency conflicts",
+    prompt: (args) =>
+      `My Swift Package Manager dependencies won't resolve or build${args.trim() ? ` (${args.trim()})` : ""}. ` +
+      "Use axiom-build (skills/build-debugging.md, Issue 1: SPM Package Not Found and Issue 5: " +
+      "SPM Version Conflicts): read Package.swift and Package.resolved (an app without " +
+      "Package.swift keeps it in *.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/) to map " +
+      "the declared and resolved graphs, find packages that need incompatible versions of a " +
+      "shared dependency, trace \"No such module\" to an unresolved or misnamed product, " +
+      "diagnose duplicate-symbol link errors from a package linked twice, and check Swift 6 " +
+      "language-mode compatibility. Then propose concrete version pins or Package.swift edits " +
+      "with the tradeoff of each, asking before changing or deleting any file or clearing a cache.",
   },
   {
     name: "axiom-audit",
@@ -68,6 +113,17 @@ export const AXIOM_COMMANDS: readonly AxiomCommand[] = [
       "Run a full Axiom health check on this project — audit across memory, " +
       "concurrency, data safety, performance, networking, security, and " +
       "accessibility, then give one prioritized, de-duplicated report.",
+  },
+  {
+    name: "axiom-modernize",
+    description: "Migrate legacy iOS patterns to modern equivalents",
+    prompt: () =>
+      "Run an Axiom modernization audit on this codebase (axiom-build, " +
+      "skills/modernization-helper.md): ObservableObject and @Published that should become " +
+      "@Observable, @StateObject and @ObservedObject that should become @State or @Bindable, " +
+      "deprecated SwiftUI APIs and their replacements, and UIKit patterns with a modern SwiftUI " +
+      "or scene-lifecycle equivalent. Give a migration path per finding, with file:line, so I " +
+      "can adopt it incrementally.",
   },
   {
     name: "axiom-analyze-crash",
@@ -152,6 +208,25 @@ export const AXIOM_COMMANDS: readonly AxiomCommand[] = [
     prompt: (args) =>
       `Capture a simulator screenshot${args.trim() ? ` of ${args.trim()}` : " of the current screen"} ` +
       "and verify the UI state (no placeholder text, correct layout, no debug overlays).",
+  },
+  {
+    name: "axiom-siri",
+    description: "Siri AI readiness: audit, build, metadata analyzer, App Skills (Xcode 27.3)",
+    prompt: (args) =>
+      `Run the Siri AI readiness loop${args.trim() ? ` for the ${args.trim()} scheme` : ""} ` +
+      "from axiom-integration (skills/siri-ai.md). Confirm `xcrun -f sirimetadataanalyzer` " +
+      "resolves; if it doesn't, the selected developer directory is an Xcode older than 27.3 or " +
+      "the Command Line Tools (`xcode-select -p`), so run only the source audit and stop, and if " +
+      "a newer Xcode is installed, ask before selecting another Xcode. Audit the source with " +
+      "skills/siri-ai-auditor.md and fix CRITICAL findings before building. Build following " +
+      "axiom-build's Capture Build and Test Diagnostics (xcodebuild inventory first, axbuild), and " +
+      "fix any ExtractAppIntentsMetadata errors before analyzing. Locate the .app with " +
+      "`xcodebuild -showBuildSettings` using the build's exact -workspace/-project, -scheme, " +
+      "-configuration and -destination, confirm it is newer than this build's start, and confirm " +
+      "it has Metadata.appintents/extract.actionsdata. Then run " +
+      "`xcrun sirimetadataanalyzer <App.app> --format json` and fix each finding, check that App " +
+      "Skills compiled, rebuild until the analyzer exits 0, and offer SiriEvaluations scenarios; " +
+      "ask before using any device.",
   },
   {
     name: "axiom-status",

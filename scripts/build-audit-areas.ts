@@ -4,13 +4,14 @@
  *   npm run build:audit-areas            # write
  *   npm run build:audit-areas -- --check # verify only, non-zero on drift
  *
- * Five regions, each delimited by BEGIN/END markers so the surrounding
+ * Six regions, each delimited by BEGIN/END markers so the surrounding
  * hand-authored prose is untouched:
  *
  *   commands/audit.md          `argument:` line  (hash markers, in frontmatter)
  *   commands/audit.md          body table        (html markers)
  *   commands/audit.md          priority order    (html markers)
  *   docs/commands/utility/audit.md  grouped tables and priority levels (html markers)
+ *   axiom-pi/src/commands.ts   /axiom-audit completions (line markers)
  *
  * The docs sidebar is NOT generated: each of its groups interleaves audit
  * entries with unrelated commands, so the audit rows are not a spliceable
@@ -34,6 +35,7 @@ import {
   validateRegistry,
   type AuditRegistry,
 } from "./audit-areas.ts";
+import type { GeneratedRegion } from "./audit-areas.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -57,7 +59,7 @@ const drift: string[] = [];
 const errors: string[] = [];
 
 // Group by file so two regions in one file compose rather than clobber.
-const byFile = new Map<string, Target[]>();
+const byFile = new Map<string, GeneratedRegion[]>();
 for (const t of targets) {
   const list = byFile.get(t.file) ?? [];
   list.push(t);

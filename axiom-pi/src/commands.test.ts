@@ -2,13 +2,12 @@ import { describe, it, expect } from "vitest";
 import { AXIOM_COMMANDS, AUDIT_AREAS } from "./commands.ts";
 
 describe("AXIOM_COMMANDS", () => {
-  it("registers exactly the 15 Axiom commands, in order", () => {
-    expect(AXIOM_COMMANDS.map((c) => c.name)).toEqual([
-      "axiom-fix-build", "axiom-audit", "axiom-health-check", "axiom-analyze-crash",
-      "axiom-triage", "axiom-console", "axiom-ui", "axiom-profile",
-      "axiom-compare-traces", "axiom-optimize-build", "axiom-run-tests",
-      "axiom-test-simulator", "axiom-screenshot", "axiom-status", "axiom-ask",
-    ]);
+  // Parity with the plugin's commands/*.md is pre-deploy check 12k (validatePiCommands);
+  // a hand-kept list here would be a third copy of the set.
+  it("registers unique /axiom-* command names", () => {
+    const names = AXIOM_COMMANDS.map((c) => c.name);
+    expect(new Set(names).size).toBe(names.length);
+    expect(names.filter((n) => !/^axiom-[a-z-]+$/.test(n))).toEqual([]);
   });
 
   it("gives every command a non-empty prompt for both empty and non-empty args", () => {
@@ -65,5 +64,39 @@ describe("native UI commands", () => {
     expect(prompt).toContain("exact simulator UUID and app bundle ID");
     expect(prompt).toContain("Do not substitute AXe");
     expect(prompt).not.toMatch(/\bxcui\b|axiom_axui_/);
+  });
+});
+
+// Axiom-muad: these three were added to Claude Code after the Pi port and never followed.
+describe("axiom-resolve-deps prompt", () => {
+  const cmd = AXIOM_COMMANDS.find((c) => c.name === "axiom-resolve-deps")!;
+  it("maps both dependency graphs and asks before editing Package.swift", () => {
+    expect(cmd.prompt("")).toContain("Package.resolved");
+    expect(cmd.prompt("")).toContain("asking before changing or deleting any file or clearing a cache");
+    expect(cmd.prompt("")).toContain("skills/build-debugging.md");
+  });
+});
+
+describe("axiom-modernize prompt", () => {
+  const cmd = AXIOM_COMMANDS.find((c) => c.name === "axiom-modernize")!;
+  it("runs the modernization audit with a migration path per finding", () => {
+    expect(cmd.prompt("")).toContain("modernization");
+    expect(cmd.prompt("")).toContain("@Observable");
+  });
+});
+
+describe("axiom-siri prompt", () => {
+  const cmd = AXIOM_COMMANDS.find((c) => c.name === "axiom-siri")!;
+  it("runs the readiness loop through the metadata analyzer, naming the scheme when given", () => {
+    expect(cmd.prompt("")).toContain("sirimetadataanalyzer");
+    expect(cmd.prompt("MyApp")).toContain("MyApp");
+  });
+  it("keeps the canonical safeguards", () => {
+    const prompt = cmd.prompt("");
+    for (const clause of ["ask before selecting another Xcode", "ask before using any device", "only the source audit and stop",
+      "fix CRITICAL findings before building", "xcodebuild inventory first", "ExtractAppIntentsMetadata",
+      "-showBuildSettings", "newer than this build's start", "extract.actionsdata"]) {
+      expect(prompt).toContain(clause);
+    }
   });
 });

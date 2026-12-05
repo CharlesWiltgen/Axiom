@@ -16,11 +16,9 @@ layers Pi can't get from skills alone:
 
 ### Commands
 
-`/axiom-fix-build`, `/axiom-audit <area>`, `/axiom-health-check`,
-`/axiom-analyze-crash`, `/axiom-triage`, `/axiom-console`, `/axiom-ui`,
-`/axiom-profile`, `/axiom-compare-traces`, `/axiom-optimize-build`,
-`/axiom-run-tests`, `/axiom-test-simulator`, `/axiom-screenshot`,
-`/axiom-status`, `/axiom-ask`.
+One `/axiom-*` command for every Axiom command, such as `/axiom-fix-build`,
+`/axiom-audit <area>`, `/axiom-analyze-crash`, `/axiom-resolve-deps` and `/axiom-siri`.
+Type `/axiom-` in Pi to list them all.
 
 `/axiom-audit` offers the audit areas (memory, concurrency, security, …) as
 argument completions.
@@ -36,11 +34,10 @@ argument completions.
   verified absolute launcher path for your checkout as described in the
   [Pi setup guide](https://charleswiltgen.github.io/Axiom/start/pi-install#command-line-helpers).
 - **Swift write guardrail** (`tool_result`) — flags `@State` declarations in
-  written `.swift` files that are missing an explicit access level.
+  written `.swift` files that are missing an explicit access level, and SwiftData
+  to-many `@Relationship` properties without a default.
 - **Crash-file routing** (`tool_call`) — when a `.ips`/`.crash`/`.xccrashpoint`
   file is read, suggests the right `xcsym` command.
-- **Bash skill hints** (`tool_result`) — scans command output for known iOS
-  error signatures and points at the matching skill.
 
 The tool hooks are also gated to Apple projects, with the same
 `AXIOM_SESSION_CONTEXT` override; they check on each call rather than once per

@@ -2,12 +2,13 @@
  * Audit-area registry rendering — pure, I/O free.
  *
  * `scripts/audit-areas.json` is the single source for the /axiom:audit
- * area list. Four surfaces are rendered from it:
+ * area list. Five surfaces are rendered from it:
  *
  *   1. the `argument:` list in commands/audit.md      (Axiom's own registry)
  *   2. the `## Available Audits` body table there     (for-LLM routing text)
  *   3. the grouped tables in docs/commands/utility/audit.md  (human prose)
  *   4. the audit links in the docs sidebar            (navigation)
+ *   5. Pi's `/axiom-audit` completions in axiom-pi/src/commands.ts
  *
  * Surfaces 1-2 and 3-4 deliberately carry DIFFERENT description text:
  * `detects` is what the model reads to pick an agent, `docsDetects` is
@@ -58,6 +59,7 @@ export const MARKERS = {
   priority: "AXIOM_AUDIT_PRIORITY",
   docsPriority: "AXIOM_AUDIT_DOCS_PRIORITY",
   sidebar: "AXIOM_AUDIT_SIDEBAR",
+  pi: "AXIOM_AUDIT_PI",
 } as const;
 
 /**
@@ -217,11 +219,12 @@ export function validateSuggestionCoverage(
 /** Repo-relative files that hold generated regions. */
 export const AUDIT_COMMAND_FILE = ".claude-plugin/plugins/axiom/commands/audit.md";
 export const AUDIT_DOCS_FILE = "docs/commands/utility/audit.md";
+export const PI_COMMANDS_FILE = "axiom-pi/src/commands.ts";
 
 export interface GeneratedRegion {
   file: string;
   marker: string;
-  style: "html" | "hash";
+  style: "html" | "line" | "hash";
   content: string;
   label: string;
 }
@@ -238,7 +241,13 @@ export function generatedRegions(registry: AuditRegistry): GeneratedRegion[] {
     { file: AUDIT_COMMAND_FILE, marker: MARKERS.priority, style: "html", content: renderPriorityOrder(registry), label: "commands/audit.md priority order" },
     { file: AUDIT_DOCS_FILE, marker: MARKERS.docsTable, style: "html", content: renderDocsTables(registry), label: "docs/commands/utility/audit.md grouped tables" },
     { file: AUDIT_DOCS_FILE, marker: MARKERS.docsPriority, style: "html", content: renderPriorityLevels(registry), label: "docs/commands/utility/audit.md priority levels" },
+    { file: PI_COMMANDS_FILE, marker: MARKERS.pi, style: "line", content: renderPiAreas(registry), label: "axiom-pi /axiom-audit completions" },
   ];
+}
+
+/** Pi's `/axiom-audit` completions: "all", then every area in canonical order. */
+export function renderPiAreas(registry: AuditRegistry): string {
+  return ["all", ...orderAreas(registry).map((a) => a.area)].map((area) => `  "${area}",`).join("\n");
 }
 
 /** Non-empty tiers in severity order, each with its areas alphabetical. */

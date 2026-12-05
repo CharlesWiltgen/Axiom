@@ -20,6 +20,9 @@
  * Plus E — every agent name in B's column 2 must resolve to a real file
  * under .claude-plugin/plugins/axiom/agents/<agent>.md.
  *
+ * It also holds the command-name checks: advertised `/axiom:*` commands resolve, and
+ * every plugin command has a Pi port (validatePiCommands).
+ *
  * This module is I/O free. Callers read files and pass strings in; the
  * caller (pre-deploy.ts) handles agent-file-existence checks and error
  * reporting. Tests in audit-parity.test.ts exercise these functions.
@@ -818,4 +821,25 @@ export function validateAdvertisedCommands(
   }
 
   return errors;
+}
+
+/**
+ * Every plugin command needs a Pi port, `axiom-<name>` in axiom-pi's AXIOM_COMMANDS: the Pi
+ * README and install guide both promise one per command. resolve-deps, modernize and siri
+ * reached Claude Code but never Pi, because nothing compared the two sets (Axiom-muad).
+ */
+export function validatePiCommands(pluginCommands: readonly string[], piCommands: readonly string[]): string[] {
+  const plugin = new Set(pluginCommands);
+  const pi = new Set(piCommands);
+  return [
+    ...pluginCommands
+      .filter((name) => !pi.has(`axiom-${name}`))
+      .map((name) => `/axiom:${name} has no Pi port: add axiom-${name} to AXIOM_COMMANDS in axiom-pi/src/commands.ts`),
+    ...[...pi]
+      .filter((name) => !plugin.has(name.replace(/^axiom-/, "")))
+      .map((name) => `Pi registers /${name}, but there is no commands/${name.replace(/^axiom-/, "")}.md`),
+    ...[...pi]
+      .filter((name) => piCommands.indexOf(name) !== piCommands.lastIndexOf(name))
+      .map((name) => `Pi registers /${name} more than once`),
+  ];
 }
