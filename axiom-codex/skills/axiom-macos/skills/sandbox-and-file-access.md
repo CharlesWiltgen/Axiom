@@ -24,10 +24,10 @@ If you're doing ANY of these, STOP and use the patterns in this skill:
 
 #### 1. Never testing in a sandboxed environment
 ```swift
-// You built and ran from Xcode, it worked, you shipped.
+// Debug signed without App Sandbox, Release with it: it worked in Xcode, you shipped.
 // Then users report "can't open files" or "settings lost."
 ```
-**Why this fails**: Xcode debug builds do NOT enable the sandbox by default. Your app has full disk access during development. Every file operation that works in debug can silently fail in release. This is the #1 cause of "works on my machine" bugs in macOS development.
+**Why this fails**: A build is sandboxed only if it is signed with the `com.apple.security.app-sandbox` entitlement; the build configuration doesn't decide it. A target without the App Sandbox capability is unrestricted by the sandbox in every configuration (privacy prompts and file permissions still apply), and when Debug and Release sign different entitlements, file operations that work in one can fail in the other. This is the #1 cause of "works on my machine" bugs in macOS development.
 
 #### 2. Hardcoding file paths
 ```swift
@@ -78,14 +78,19 @@ The App Sandbox is a kernel-level access control system. It restricts your app t
 
 Everything else is denied at the kernel level. No amount of error handling in your code can work around a sandbox denial — the operation simply fails.
 
-### Why Debug Builds Bypass It
+### When a Build Isn't Sandboxed
 
-Xcode's default debug configuration does NOT sandbox your app. This means:
-- `FileManager` calls succeed on any path
-- Network connections work without entitlements
-- Hardware access works without permission prompts
+Only the signed `com.apple.security.app-sandbox` entitlement turns the sandbox on. Xcode's macOS app template sets `ENABLE_APP_SANDBOX = YES` for every configuration, so a new app is sandboxed in Debug and Release alike. A build without the entitlement is unsandboxed whatever its configuration:
+- `FileManager` calls succeed on any path file permissions and privacy grants allow
+- Network connections work without network entitlements
+- Camera and microphone need no sandbox entitlement (Hardened Runtime still needs `com.apple.security.device.camera` / `device.audio-input`, and privacy prompts still appear)
 
-This is convenient for development but dangerous for shipping. You must test in the sandbox before release.
+When sandbox behavior differs between Debug and Release, first check whether they sign different entitlements (separate `.entitlements` files, or a per-configuration `ENABLE_APP_SANDBOX`):
+
+```bash
+codesign -d --entitlements - Debug/MyApp.app
+codesign -d --entitlements - Release/MyApp.app
+```
 
 ### How to Test in the Sandbox
 
@@ -95,9 +100,9 @@ This is convenient for development but dangerous for shipping. You must test in 
 3. View > Columns > Sandbox
 4. Check that your app shows "Yes" in the Sandbox column
 
-If it shows "No", your app is not sandboxed in debug. To enable it:
+If it shows "No", this build is not sandboxed. To enable it:
 
-#### Method 2: Enable sandbox in debug
+#### Method 2: Add the App Sandbox capability
 1. Select your target in Xcode
 2. Signing & Capabilities tab
 3. Add "App Sandbox" capability if not present
@@ -109,7 +114,7 @@ If it shows "No", your app is not sandboxed in debug. To enable it:
 xcodebuild archive -scheme MyApp -archivePath MyApp.xcarchive
 xcodebuild -exportArchive -archivePath MyApp.xcarchive \
   -exportOptionsPlist ExportOptions.plist -exportPath ./build
-# Run the exported app — it will be sandboxed
+# Sandboxed only if signed with com.apple.security.app-sandbox; exporting doesn't add it
 ```
 
 #### Method 4: TestFlight
@@ -477,7 +482,7 @@ log stream --predicate "subsystem == 'com.apple.sandbox.reporting'" --level debu
 
 | Mistake | Symptom | Fix |
 |---------|---------|-----|
-| Not testing in sandbox | Works in debug, crashes in release | Enable sandbox in debug OR test release/TestFlight builds |
+| Not testing in sandbox | Works in one configuration, fails in another | Sign every configuration with the App Sandbox entitlement; compare with `codesign -d --entitlements -` |
 | Not calling `stopAccessingSecurityScopedResource()` | File access stops working after many open/close cycles | Always use `defer` to balance every `start` with `stop` |
 | Storing bookmarks in UserDefaults | Bookmark data lost or corrupted | Store in dedicated file in app container |
 | Not checking `bookmarkDataIsStale` | Access fails after file is moved/renamed | Check flag and recreate bookmark when stale |

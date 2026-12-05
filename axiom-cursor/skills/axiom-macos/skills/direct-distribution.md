@@ -74,7 +74,7 @@ This is the end-to-end workflow from signed code to delivered product. Complete 
   security find-identity -p codesigning -v
   # Look for "Developer ID Application: <Name> (<TeamID>)"
   ```
-- [ ] Create distribution entitlements file (remove `com.apple.security.get-task-allow`, set `com.apple.developer.aps` to "production" if using push)
+- [ ] Create distribution entitlements file (remove `com.apple.security.get-task-allow`, set `com.apple.developer.aps-environment`, the macOS push key, to "production" if using push; other platforms use `aps-environment`)
 - [ ] Verify entitlements file is ASCII XML with LF line endings, no BOM:
   ```bash
   plutil -convert xml1 MyApp.entitlements
@@ -314,12 +314,7 @@ For zip distribution: staple the `.app` first, then create the zip with `ditto`.
 
 ### Stapler Troubleshooting
 
-If stapling fails with caching errors:
-
-```bash
-sudo killall -9 trustd
-sudo rm /Library/Keychains/crls/valid.sqlite3
-```
+Skip Apple's `killall trustd` / `/Library/Keychains/crls/valid.sqlite3` workaround: it applies only to error -68 on macOS 10.13. See the `stapler` man page for exit codes.
 
 If stapling reports error 65, see Quinn's "Resolving Error 65 When Stapling" forum post.
 

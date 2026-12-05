@@ -175,12 +175,16 @@ DEVELOPMENT_TEAM = YOURTEAMID
 Certificates expire after 1 year (5 years for Developer ID). When a cert expires:
 
 1. **Don't revoke the expired cert** — it's already expired; revoking removes it from the portal and invalidates any profiles still referencing it
+
+If you use fastlane match, do this instead of steps 2–6: run `MATCH_RENEW_EXPIRED_CERTS=true MATCH_FORCE=true fastlane match [type]` on your machine, not in CI (CI runs read-only). `renew_expired_certs` replaces the expired cert in match storage without revoking anything on the portal, and `force` regenerates the profiles with it. Then run `MATCH_FORCE=true fastlane match [type]` for every other profile type on the same cert (`appstore` and `adhoc` share the distribution cert), or those profiles keep the expired one. Developer ID renewal needs the Account Holder's Apple ID login, not an API key. Don't `match nuke` to renew: by default it revokes every certificate of that type and deletes their profiles, and fastlane warns that Ad Hoc and Enterprise builds stop working after a nuke.
+
+Without match:
+
 2. Create a new certificate in Apple Developer Portal
 3. Download and install the new certificate
 4. Edit ALL provisioning profiles that used the old cert → select the new cert → regenerate
 5. Download and install updated profiles
 6. Update CI with the new .p12 and profiles
-7. If using fastlane match: `fastlane match nuke [type]` then `fastlane match [type]`
 
 **Team coordination**: Notify the team before regenerating. Distribution certs are shared — regenerating one affects everyone.
 
@@ -233,7 +237,7 @@ If using automatic signing, Xcode handles steps 1 and 3 automatically.
 
 | Capability | Entitlement Key | Profile Requirement |
 |-----------|-----------------|---------------------|
-| Push Notifications | `aps-environment` | Must be in profile |
+| Push Notifications | `aps-environment` (`com.apple.developer.aps-environment` on macOS) | Must be in profile |
 | App Groups | `com.apple.security.application-groups` | Must be in profile |
 | Associated Domains | `com.apple.developer.associated-domains` | Must be in profile |
 | Sign in with Apple | `com.apple.developer.applesignin` | Must be in profile |

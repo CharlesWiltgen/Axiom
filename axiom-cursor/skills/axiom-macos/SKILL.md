@@ -18,6 +18,7 @@ Delegate to the appropriate Cursor subagent when this router calls for a special
 |----------------|-----------|
 | Window management (WindowGroup, Window, MenuBarExtra, DocumentGroup) | See `skills/windows.md` |
 | Menu bar, commands, keyboard shortcuts | See `skills/menus-and-commands.md` |
+| Settings window (⌘,), `SettingsLink`, `@AppStorage` preferences | See `skills/settings.md` |
 | Table, Inspector, NavigationSplitView, focus | See `skills/swiftui-differences.md` |
 | App Sandbox, file access, security-scoped bookmarks | See `skills/sandbox-and-file-access.md` |
 | Another team's app or app group container access denied without a prompt (`OS27`) | See `skills/sandbox-and-file-access.md` |
@@ -75,6 +76,7 @@ digraph macos {
     start -> what;
     what -> "skills/windows.md" [label="windows/scenes"];
     what -> "skills/menus-and-commands.md" [label="menus/commands/shortcuts"];
+    what -> "skills/settings.md" [label="Settings window/preferences"];
     what -> "skills/swiftui-differences.md" [label="Table/Inspector/focus/macOS SwiftUI"];
     what -> "skills/sandbox-and-file-access.md" [label="sandbox/file access"];
     what -> "skills/direct-distribution.md" [label="distribution/notarization/updates"];

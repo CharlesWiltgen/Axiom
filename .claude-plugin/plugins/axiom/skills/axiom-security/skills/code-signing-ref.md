@@ -473,10 +473,14 @@ fastlane match appstore
 # CI: read-only mode (never create, only fetch)
 fastlane match appstore --readonly
 
-# Force regenerate (revokes existing)
-fastlane match nuke distribution  # Revoke all distribution certs
+# Renew an expired cert (no portal revocation) and regenerate its profiles; run locally, not in CI
+MATCH_RENEW_EXPIRED_CERTS=true MATCH_FORCE=true fastlane match appstore
+MATCH_FORCE=true fastlane match adhoc   # same distribution cert: regenerate its profiles too
+
+# Clean slate only: revokes every cert of the type, deletes their profiles,
+# and stops Ad Hoc / Enterprise builds working (fastlane docs)
+fastlane match nuke distribution  # Also: nuke development, nuke enterprise
 fastlane match appstore           # Generate fresh
-# Also: nuke development, nuke enterprise
 ```
 
 ### Environment Variables for CI

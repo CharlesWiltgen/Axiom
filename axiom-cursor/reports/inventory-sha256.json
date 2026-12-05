@@ -1163,8 +1163,8 @@
     },
     {
       "path": "skills/axiom-macos/SKILL.md",
-      "sha256": "17ded16b8adbbd21be7c92793e262d958bd10fd3d0755da904ce9a3c15ae8bef",
-      "bytes": 5811
+      "sha256": "8a1a632df6dba8ab6983fac1ec399b07fd48eef4a651d025fcecf5736668c93b",
+      "bytes": 5980
     },
     {
       "path": "skills/axiom-macos/skills/appkit-interop.md",
@@ -1178,8 +1178,8 @@
     },
     {
       "path": "skills/axiom-macos/skills/direct-distribution.md",
-      "sha256": "3174cc613658b8e5c5939112a76babc13541496e8db75cb7512984f616caf8f8",
-      "bytes": 19646
+      "sha256": "384c2b6a4a2b132cef2458b9a3f5dd5eea8cd70b70266fcd95dfbf51e7f5a28a",
+      "bytes": 19769
     },
     {
       "path": "skills/axiom-macos/skills/ios-apps-on-mac.md",
@@ -1193,8 +1193,8 @@
     },
     {
       "path": "skills/axiom-macos/skills/sandbox-and-file-access.md",
-      "sha256": "b8014bd9b30c18f5b4cfc90a0d1732c703e37e69217c77c13425c4ce716358b9",
-      "bytes": 24156
+      "sha256": "a653e5fdb96003c3cf34e4b1b4973b7975dc468a46e5fceca7deac3a26483562",
+      "bytes": 25089
     },
     {
       "path": "skills/axiom-macos/skills/screencapturekit-ref.md",
@@ -1528,13 +1528,13 @@
     },
     {
       "path": "skills/axiom-security/skills/code-signing-ref.md",
-      "sha256": "12a6649cfc4926628be501e77d4b41fac6adbc69b69044e5534fc0be09d172e9",
-      "bytes": 23378
+      "sha256": "cbb810ac7d2561533ae48a4b0768ecd8495e4ea7c84fcc8eccabb9dfa5d9945b",
+      "bytes": 23713
     },
     {
       "path": "skills/axiom-security/skills/code-signing.md",
-      "sha256": "4bd2bdf5e81dfd6beac2b21632c0469baf0a616d6a88e0fbd036d3e72344c916",
-      "bytes": 19938
+      "sha256": "50dfcdaf8fab25e245defa485e5db82353b3f3293929719811fd1fdc315010b9",
+      "bytes": 20714
     },
     {
       "path": "skills/axiom-security/skills/cryptokit-ref.md",
@@ -1974,7 +1974,7 @@
   ],
   "totals": {
     "files": 394,
-    "bytes": 8232147
+    "bytes": 8234483
   },
   "excludedMirrors": 32,
   "classes": {
