@@ -377,7 +377,7 @@ xcproject settings --project "$PROJECT" --input "$SETTINGS_JSON" --target "$TARG
 
 ---
 
-### Pattern 6: Target Parallelization (WWDC 2018-408)
+### Pattern 6: Target Parallelization
 
 **Symptom**: Build Timeline shows targets building sequentially when they could be parallel.
 
