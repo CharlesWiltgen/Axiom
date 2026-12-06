@@ -20,7 +20,8 @@
               "type": "AudioItem",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "addToPlaylist",
@@ -36,12 +37,14 @@
               "type": ".audio.playlist",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "createStation",
           "available": "OS27",
-          "parameters": []
+          "parameters": [],
+          "tool": "blocked"
         },
         {
           "name": "playAudio",
@@ -67,13 +70,15 @@
               "type": ".audio.warmupAudioQueueResult",
               "optional": true
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "recognizeAudio",
           "available": "OS27",
           "parameters": [],
-          "returns": "[AudioItem]"
+          "returns": "[AudioItem]",
+          "tool": "blocked"
         },
         {
           "name": "updateAudioAffinity",
@@ -89,7 +94,8 @@
               "type": "AudioItem",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "warmupAudioQueue",
@@ -106,7 +112,8 @@
               "optional": false
             }
           ],
-          "returns": ".audio.warmupAudioQueueResult"
+          "returns": ".audio.warmupAudioQueueResult",
+          "tool": "blocked"
         }
       ],
       "entities": [
@@ -658,7 +665,8 @@
               "optional": false
             }
           ],
-          "returns": ".calendar.event"
+          "returns": ".calendar.event",
+          "tool": "blocked"
         },
         {
           "name": "deleteEvent",
@@ -674,7 +682,8 @@
               "type": ".calendar.eventSpan",
               "optional": true
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "updateEvent",
@@ -736,7 +745,8 @@
               "optional": true
             }
           ],
-          "returns": ".calendar.event"
+          "returns": ".calendar.event",
+          "tool": "blocked"
         }
       ],
       "entities": [
@@ -917,7 +927,8 @@
               "type": ".camera.captureMode",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "setDevice",
@@ -928,7 +939,8 @@
               "type": ".camera.captureDevice",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "startCapture",
@@ -949,17 +961,20 @@
               "type": ".camera.captureDuration",
               "optional": true
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "stopCapture",
           "available": "iOS 18+, macOS 15+, visionOS 2+",
-          "parameters": []
+          "parameters": [],
+          "tool": "allowed"
         },
         {
           "name": "switchDevice",
           "available": "iOS 18+, macOS 15+, visionOS 2+",
-          "parameters": []
+          "parameters": [],
+          "tool": "blocked"
         }
       ],
       "entities": [],
@@ -996,7 +1011,8 @@
               "type": "[.clock.timer]",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "createAlarm",
@@ -1023,7 +1039,8 @@
               "optional": false
             }
           ],
-          "returns": ".clock.alarm"
+          "returns": ".clock.alarm",
+          "tool": "blocked"
         },
         {
           "name": "createTimer",
@@ -1045,7 +1062,8 @@
               "optional": true
             }
           ],
-          "returns": ".clock.timer"
+          "returns": ".clock.timer",
+          "tool": "blocked"
         },
         {
           "name": "deleteAlarm",
@@ -1057,7 +1075,8 @@
               "type": "[.clock.alarm]",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "dismissAlarm",
@@ -1069,7 +1088,8 @@
               "optional": false
             }
           ],
-          "returns": ".clock.alarm"
+          "returns": ".clock.alarm",
+          "tool": "blocked"
         },
         {
           "name": "lapStopwatch",
@@ -1080,7 +1100,8 @@
               "type": ".clock.stopwatch",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "pauseTimer",
@@ -1091,7 +1112,8 @@
               "type": ".clock.timer",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "resetStopwatch",
@@ -1102,7 +1124,8 @@
               "type": ".clock.stopwatch",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "resumeTimer",
@@ -1113,7 +1136,8 @@
               "type": ".clock.timer",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "snoozeAlarm",
@@ -1130,13 +1154,15 @@
               "optional": false
             }
           ],
-          "returns": ".clock.alarm"
+          "returns": ".clock.alarm",
+          "tool": "blocked"
         },
         {
           "name": "startStopwatch",
           "available": "OS27",
           "parameters": [],
-          "returns": ".clock.stopwatch"
+          "returns": ".clock.stopwatch",
+          "tool": "blocked"
         },
         {
           "name": "stopStopwatch",
@@ -1147,7 +1173,8 @@
               "type": ".clock.stopwatch",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "updateAlarm",
@@ -1184,7 +1211,8 @@
               "optional": true
             }
           ],
-          "returns": ".clock.alarm"
+          "returns": ".clock.alarm",
+          "tool": "blocked"
         },
         {
           "name": "updateTimer",
@@ -1211,7 +1239,8 @@
               "optional": false
             }
           ],
-          "returns": ".clock.timer"
+          "returns": ".clock.timer",
+          "tool": "blocked"
         }
       ],
       "entities": [
@@ -1354,7 +1383,8 @@
               "type": "[.mail.message]",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "createDraft",
@@ -1396,7 +1426,8 @@
               "optional": false
             }
           ],
-          "returns": ".mail.draft"
+          "returns": ".mail.draft",
+          "tool": "blocked"
         },
         {
           "name": "deleteDraft",
@@ -1408,7 +1439,8 @@
               "type": "[.mail.draft]",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "deleteMail",
@@ -1420,7 +1452,8 @@
               "type": "[.mail.message]",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "forwardMail",
@@ -1466,7 +1499,8 @@
               "type": "[IntentPerson]",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "openDraft",
@@ -1478,7 +1512,8 @@
               "type": ".mail.draft",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "openMessage",
@@ -1490,7 +1525,8 @@
               "type": ".mail.message",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "replyMail",
@@ -1541,7 +1577,8 @@
               "type": "[IntentPerson]",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "saveDraft",
@@ -1552,7 +1589,8 @@
               "type": ".mail.draft",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "sendDraft",
@@ -1568,7 +1606,8 @@
               "type": ".mail.draft",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "updateDraft",
@@ -1614,7 +1653,8 @@
               "type": "[IntentPerson]",
               "optional": true
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "updateMail",
@@ -1645,7 +1685,8 @@
               "type": "[.mail.message]",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         }
       ],
       "entities": [
@@ -1848,7 +1889,8 @@
               "type": ".maps.incident",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "shareETA",
@@ -1859,7 +1901,8 @@
               "type": "IntentPerson",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "startNavigation",
@@ -1889,7 +1932,8 @@
           "returns": ".maps.navigationSession",
           "warnings": [
             "App Intents use case 'Start Navigation' is missing the schema 'maps.placeIntentValueQuery'. Fix-it: `extension .maps.place: IntentValueQuery { func values(for input: [GeoToolbox.PlaceDescriptor]) async throws -> [.maps.place] }`"
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "stopNavigation",
@@ -1900,7 +1944,8 @@
               "type": ".maps.navigationSession",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "stopShareETA",
@@ -1911,7 +1956,8 @@
               "type": "IntentPerson",
               "optional": true
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "updateNavigationWaypoints",
@@ -1928,7 +1974,8 @@
               "optional": false
             }
           ],
-          "returns": ".maps.navigationSession"
+          "returns": ".maps.navigationSession",
+          "tool": "blocked"
         }
       ],
       "entities": [
@@ -2206,7 +2253,8 @@
               "type": "AttributedString",
               "optional": true
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "editSentMessage",
@@ -2222,7 +2270,8 @@
               "type": ".messages.message",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "sendMessage",
@@ -2277,7 +2326,8 @@
               "optional": true
             }
           ],
-          "returns": "[.messages.message]"
+          "returns": "[.messages.message]",
+          "tool": "blocked"
         },
         {
           "name": "setMessageReadStatus",
@@ -2293,7 +2343,8 @@
               "type": ".messages.message",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "unsendMessage",
@@ -2304,7 +2355,8 @@
               "type": ".messages.message",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         }
       ],
       "entities": [
@@ -2532,7 +2584,8 @@
               "optional": false
             }
           ],
-          "returns": ".notes.note"
+          "returns": ".notes.note",
+          "tool": "blocked"
         },
         {
           "name": "createNote",
@@ -2567,7 +2620,8 @@
               "optional": false
             }
           ],
-          "returns": ".notes.note"
+          "returns": ".notes.note",
+          "tool": "blocked"
         },
         {
           "name": "updateNote",
@@ -2602,7 +2656,8 @@
               "optional": false
             }
           ],
-          "returns": ".notes.note"
+          "returns": ".notes.note",
+          "tool": "blocked"
         }
       ],
       "entities": [
@@ -2702,7 +2757,8 @@
               "type": "CallDestination",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         }
       ],
       "entities": [
@@ -2756,7 +2812,8 @@
               "type": "[.photos.asset]",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "cleanupPhoto",
@@ -2767,7 +2824,8 @@
               "type": ".photos.asset",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "copyEdits",
@@ -2778,7 +2836,8 @@
               "type": ".photos.asset",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "createAlbum",
@@ -2790,7 +2849,8 @@
               "optional": false
             }
           ],
-          "returns": ".photos.album"
+          "returns": ".photos.album",
+          "tool": "blocked"
         },
         {
           "name": "createAssets",
@@ -2802,7 +2862,8 @@
               "optional": false
             }
           ],
-          "returns": "[.photos.asset]"
+          "returns": "[.photos.asset]",
+          "tool": "blocked"
         },
         {
           "name": "crop",
@@ -2813,7 +2874,8 @@
               "type": ".photos.asset",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "deleteAlbum",
@@ -2825,7 +2887,8 @@
               "type": "[.photos.album]",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "deleteAssets",
@@ -2837,7 +2900,8 @@
               "type": "[.photos.asset]",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "duplicateAssets",
@@ -2849,7 +2913,8 @@
               "optional": false
             }
           ],
-          "returns": "[.photos.asset]"
+          "returns": "[.photos.asset]",
+          "tool": "allowed"
         },
         {
           "name": "editAsset",
@@ -2860,7 +2925,8 @@
               "type": ".photos.asset",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "openAlbum",
@@ -2872,7 +2938,8 @@
               "type": ".photos.album",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "openAsset",
@@ -2885,7 +2952,8 @@
               "type": ".photos.asset",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "pasteEdits",
@@ -2896,7 +2964,8 @@
               "type": "[.photos.asset]",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "postToSharedAlbum",
@@ -2922,7 +2991,8 @@
               "type": ".photos.album",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "removeAssetsFromAlbum",
@@ -2938,7 +3008,8 @@
               "type": "[.photos.asset]",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "search",
@@ -2951,7 +3022,8 @@
               "type": "StringSearchCriteria",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "setDepth",
@@ -2967,7 +3039,8 @@
               "type": "Double",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "setExposure",
@@ -2983,7 +3056,8 @@
               "type": "Double",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "setFilter",
@@ -2999,7 +3073,8 @@
               "type": ".photos.asset",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "setRotation",
@@ -3015,7 +3090,8 @@
               "type": ".photos.asset",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "setSaturation",
@@ -3031,7 +3107,8 @@
               "type": "Double",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "setWarmth",
@@ -3047,7 +3124,8 @@
               "type": "Double",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "straighten",
@@ -3058,7 +3136,8 @@
               "type": ".photos.asset",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "toggleDepth",
@@ -3074,7 +3153,8 @@
               "type": ".photos.asset",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "toggleSuggestedEdits",
@@ -3090,7 +3170,8 @@
               "type": ".photos.asset",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "updateAlbum",
@@ -3106,7 +3187,8 @@
               "type": ".photos.album",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "updateAsset",
@@ -3132,7 +3214,8 @@
               "type": "[.photos.asset]",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "updateRecognizedPerson",
@@ -3153,7 +3236,8 @@
               "type": ".photos.recognizedPerson",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         }
       ],
       "entities": [
@@ -3307,7 +3391,8 @@
               "optional": false
             }
           ],
-          "returns": ".reminders.list"
+          "returns": ".reminders.list",
+          "tool": "blocked"
         },
         {
           "name": "createReminder",
@@ -3372,7 +3457,8 @@
               "optional": false
             }
           ],
-          "returns": ".reminders.reminder"
+          "returns": ".reminders.reminder",
+          "tool": "blocked"
         },
         {
           "name": "createSection",
@@ -3389,7 +3475,8 @@
               "optional": false
             }
           ],
-          "returns": ".reminders.section"
+          "returns": ".reminders.section",
+          "tool": "blocked"
         },
         {
           "name": "deleteReminders",
@@ -3401,7 +3488,8 @@
               "type": "[.reminders.reminder]",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "updateReminder",
@@ -3463,7 +3551,8 @@
               "optional": true
             }
           ],
-          "returns": ".reminders.reminder"
+          "returns": ".reminders.reminder",
+          "tool": "blocked"
         }
       ],
       "entities": [
@@ -3634,7 +3723,8 @@
               "type": "AppEntity",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "search",
@@ -3647,7 +3737,8 @@
               "type": "StringSearchCriteria",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "searchInApp",
@@ -3659,7 +3750,8 @@
               "type": "StringSearchCriteria",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         }
       ],
       "entities": [],
@@ -3680,7 +3772,8 @@
               "type": "WatchListContent",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "playContent",
@@ -3691,7 +3784,8 @@
               "type": "VideoContent",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "playTrailer",
@@ -3702,7 +3796,8 @@
               "type": "TrailerContent",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "removeFromWatchList",
@@ -3713,7 +3808,8 @@
               "type": "WatchListContent",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         }
       ],
       "entities": [
@@ -4141,7 +4237,8 @@
           "parameters": [],
           "statics": [
             "static let supportedModes: IntentModes = .foreground"
-          ]
+          ],
+          "tool": "blocked"
         }
       ],
       "entities": [],
@@ -4162,7 +4259,8 @@
               "type": "VisualIntelligence.SemanticContentDescriptor",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         }
       ],
       "entities": [],
@@ -4188,7 +4286,8 @@
               "type": ".books.book",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "openBook",
@@ -4200,7 +4299,8 @@
               "type": ".books.book",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "playAudiobook",
@@ -4212,7 +4312,8 @@
               "type": ".books.audiobook",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "search",
@@ -4225,7 +4326,8 @@
               "type": "StringSearchCriteria",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "updateCharacterSpacing",
@@ -4241,7 +4343,8 @@
               "type": ".books.settings",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "updateFontSize",
@@ -4257,7 +4360,8 @@
               "type": ".books.settings",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "updateLineSpacing",
@@ -4273,7 +4377,8 @@
               "type": ".books.settings",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "updateSettings",
@@ -4309,7 +4414,8 @@
               "type": ".books.theme",
               "optional": true
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "updateWordSpacing",
@@ -4325,7 +4431,8 @@
               "type": ".books.settings",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         }
       ],
       "entities": [
@@ -4512,7 +4619,8 @@
               "optional": false
             }
           ],
-          "returns": ".browser.bookmark"
+          "returns": ".browser.bookmark",
+          "tool": "allowed"
         },
         {
           "name": "bookmarkURL",
@@ -4529,7 +4637,8 @@
               "optional": false
             }
           ],
-          "returns": ".browser.bookmark"
+          "returns": ".browser.bookmark",
+          "tool": "allowed"
         },
         {
           "name": "clearHistory",
@@ -4540,7 +4649,8 @@
               "type": ".browser.clearHistoryTimeFrame",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "closeTabs",
@@ -4551,7 +4661,8 @@
               "type": "[.browser.tab]",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "closeWindows",
@@ -4562,7 +4673,8 @@
               "type": "[.browser.window]",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "createTab",
@@ -4579,7 +4691,8 @@
               "optional": true
             }
           ],
-          "returns": ".browser.tab"
+          "returns": ".browser.tab",
+          "tool": "allowed"
         },
         {
           "name": "createWindow",
@@ -4591,7 +4704,8 @@
               "optional": false
             }
           ],
-          "returns": ".browser.window"
+          "returns": ".browser.window",
+          "tool": "allowed"
         },
         {
           "name": "deleteBookmarks",
@@ -4603,7 +4717,8 @@
               "type": "[.browser.bookmark]",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "findOnPage",
@@ -4619,7 +4734,8 @@
               "type": ".browser.tab",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "openBookmark",
@@ -4636,7 +4752,8 @@
               "type": ".browser.bookmark",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "openURLInTab",
@@ -4652,7 +4769,8 @@
               "type": "URL",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "search",
@@ -4665,7 +4783,8 @@
               "type": "StringSearchCriteria",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "switchTab",
@@ -4677,7 +4796,8 @@
               "type": ".browser.tab",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         }
       ],
       "entities": [
@@ -4791,7 +4911,8 @@
               "optional": false
             }
           ],
-          "returns": ".files.file"
+          "returns": ".files.file",
+          "tool": "allowed"
         },
         {
           "name": "deleteFiles",
@@ -4803,7 +4924,8 @@
               "type": "[.files.file]",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "moveFiles",
@@ -4819,7 +4941,8 @@
               "type": "[.files.file]",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "openFile",
@@ -4831,7 +4954,8 @@
               "type": ".files.file",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "renameFile",
@@ -4847,7 +4971,8 @@
               "type": ".files.file",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         }
       ],
       "entities": [
@@ -4880,7 +5005,8 @@
         {
           "name": "createAudioEntry",
           "available": "iOS 18+, macOS 15+, visionOS 2+",
-          "parameters": []
+          "parameters": [],
+          "tool": "allowed"
         },
         {
           "name": "createEntry",
@@ -4914,7 +5040,8 @@
               "optional": true
             }
           ],
-          "returns": ".journal.entry"
+          "returns": ".journal.entry",
+          "tool": "allowed"
         },
         {
           "name": "deleteEntry",
@@ -4926,7 +5053,8 @@
               "type": "[.journal.entry]",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "search",
@@ -4939,7 +5067,8 @@
               "type": "StringSearchCriteria",
               "optional": false
             }
-          ]
+          ],
+          "tool": "blocked"
         },
         {
           "name": "updateEntry",
@@ -4977,7 +5106,8 @@
               "type": "String",
               "optional": true
             }
-          ]
+          ],
+          "tool": "allowed"
         }
       ],
       "entities": [
@@ -5040,7 +5170,8 @@
               "type": ".presentation.slide",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "addCommentToSlide",
@@ -5056,7 +5187,8 @@
               "type": ".presentation.slide",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "addImageToSlide",
@@ -5075,7 +5207,8 @@
               "type": ".presentation.slide",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "addTextBoxToSlide",
@@ -5091,7 +5224,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "addVideoToSlide",
@@ -5110,7 +5244,8 @@
                 "public.movie"
               ]
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "addWebVideoToSlide",
@@ -5126,7 +5261,8 @@
               "type": "URL",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "create",
@@ -5138,7 +5274,8 @@
               "optional": true
             }
           ],
-          "returns": ".presentation.document"
+          "returns": ".presentation.document",
+          "tool": "allowed"
         },
         {
           "name": "createSlide",
@@ -5155,7 +5292,8 @@
               "optional": true
             }
           ],
-          "returns": ".presentation.slide"
+          "returns": ".presentation.slide",
+          "tool": "allowed"
         },
         {
           "name": "deleteSlide",
@@ -5167,7 +5305,8 @@
               "type": "[.presentation.slide]",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "open",
@@ -5179,7 +5318,8 @@
               "type": ".presentation.document",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "openSlide",
@@ -5191,7 +5331,8 @@
               "type": ".presentation.slide",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "setSlideTitle",
@@ -5207,7 +5348,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "startPlayback",
@@ -5223,7 +5365,8 @@
               "type": ".presentation.slide",
               "optional": true
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "stopPlayback",
@@ -5234,7 +5377,8 @@
               "type": ".presentation.document",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "update",
@@ -5250,7 +5394,8 @@
               "type": ".presentation.document",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         }
       ],
       "entities": [
@@ -5316,7 +5461,8 @@
               "type": "[.reader.page]",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "enhanceDocuments",
@@ -5327,7 +5473,8 @@
               "type": "[.reader.document]",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "insertPages",
@@ -5348,7 +5495,8 @@
               "type": ".reader.page",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "openDocument",
@@ -5359,7 +5507,8 @@
               "type": "[IntentFile]",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "openPage",
@@ -5371,7 +5520,8 @@
               "type": ".reader.page",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "resizeDocuments",
@@ -5392,7 +5542,8 @@
               "type": "Double",
               "optional": true
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "rotateDocuments",
@@ -5408,7 +5559,8 @@
               "type": "Bool",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "rotatePages",
@@ -5424,7 +5576,8 @@
               "type": "[.reader.page]",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "searchDocuments",
@@ -5440,7 +5593,8 @@
               "type": "[.reader.document]",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         }
       ],
       "entities": [
@@ -5513,7 +5667,8 @@
               "type": ".spreadsheet.sheet",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "addCommentToSheet",
@@ -5529,7 +5684,8 @@
               "type": ".spreadsheet.sheet",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "addImageToSheet",
@@ -5548,7 +5704,8 @@
               "type": ".spreadsheet.sheet",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "addTextBoxToSheet",
@@ -5564,7 +5721,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "addVideoToSheet",
@@ -5583,7 +5741,8 @@
                 "public.movie"
               ]
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "addWebVideoToSheet",
@@ -5599,7 +5758,8 @@
               "type": "URL",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "create",
@@ -5611,7 +5771,8 @@
               "optional": true
             }
           ],
-          "returns": ".spreadsheet.document"
+          "returns": ".spreadsheet.document",
+          "tool": "allowed"
         },
         {
           "name": "createSheet",
@@ -5623,7 +5784,8 @@
               "optional": false
             }
           ],
-          "returns": ".spreadsheet.sheet"
+          "returns": ".spreadsheet.sheet",
+          "tool": "allowed"
         },
         {
           "name": "delete",
@@ -5635,7 +5797,8 @@
               "type": "[.spreadsheet.document]",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "deleteSheet",
@@ -5647,7 +5810,8 @@
               "type": "[.spreadsheet.sheet]",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "open",
@@ -5659,7 +5823,8 @@
               "type": ".spreadsheet.document",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "openSheet",
@@ -5671,7 +5836,8 @@
               "type": ".spreadsheet.sheet",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "update",
@@ -5687,7 +5853,8 @@
               "type": ".spreadsheet.document",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "updateSheet",
@@ -5708,7 +5875,8 @@
               "type": ".spreadsheet.sheet",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         }
       ],
       "entities": [
@@ -5774,7 +5942,8 @@
               "optional": true
             }
           ],
-          "returns": ".whiteboard.board"
+          "returns": ".whiteboard.board",
+          "tool": "allowed"
         },
         {
           "name": "createItem",
@@ -5805,7 +5974,8 @@
               "type": "URL",
               "optional": true
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "deleteBoard",
@@ -5817,7 +5987,8 @@
               "type": "[.whiteboard.board]",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "deleteItem",
@@ -5829,7 +6000,8 @@
               "type": "[.whiteboard.item]",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "openBoard",
@@ -5841,7 +6013,8 @@
               "type": ".whiteboard.board",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "updateBoard",
@@ -5857,7 +6030,8 @@
               "type": "String",
               "optional": true
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "updateItem",
@@ -5878,7 +6052,8 @@
               "type": ".whiteboard.item",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         }
       ],
       "entities": [
@@ -5976,7 +6151,8 @@
               "type": ".wordProcessor.page",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "addImageToPage",
@@ -5995,7 +6171,8 @@
               "type": ".wordProcessor.page",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "addTextBoxToPage",
@@ -6011,7 +6188,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "addVideoToPage",
@@ -6030,7 +6208,8 @@
                 "public.movie"
               ]
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "addWebVideoToPage",
@@ -6046,7 +6225,8 @@
               "type": "URL",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "create",
@@ -6057,7 +6237,8 @@
               "type": ".wordProcessor.template",
               "optional": true
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "createPage",
@@ -6073,7 +6254,8 @@
               "type": "String",
               "optional": true
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "open",
@@ -6085,7 +6267,8 @@
               "type": ".wordProcessor.document",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         },
         {
           "name": "openPage",
@@ -6097,7 +6280,8 @@
               "type": ".wordProcessor.page",
               "optional": false
             }
-          ]
+          ],
+          "tool": "allowed"
         }
       ],
       "entities": [

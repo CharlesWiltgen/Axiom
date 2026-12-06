@@ -103,11 +103,11 @@ What the macro accepts in the 27.3 SDK, `.tool` on every schema intent (a record
 
 | Domain | `.tool` |
 |---|---|
-| Audio, Calendar, Clock, Mail, Maps, Messages, Notes, Phone, Reminders, System, Video | Blocked, every intent |
+| Assistant, Audio, Calendar, Clock, Mail, Maps, Messages, Notes, Phone, Reminders, System, Video | Blocked, every intent |
 | Camera | Allowed: `openInCaptureMode`, `setDevice`, `stopCapture`. Blocked: `startCapture`, `switchDevice` |
 | Photos | Allowed: `copyEdits`, `deleteAssets`, `duplicateAssets`, `pasteEdits`, `setDepth`, `setExposure`, `setRotation`, `setSaturation`, `straighten`, `toggleDepth`, `updateAsset`, `updateRecognizedPerson`. The other 16 are blocked |
-| Books, Browser, Files, Journal, Presentation, Reader, Spreadsheet, Whiteboard, WordProcessor | Allowed, except `browser.search` |
-| Assistant, Visual Intelligence | Allowed; don't add it |
+| Books, Browser, Files, Journal, Presentation, Reader, Spreadsheet, Whiteboard, WordProcessor | Allowed, except `books.search`, `browser.search`, `journal.search` |
+| Visual Intelligence | Allowed; don't add it |
 
 Accepting `.tool` doesn't mean the intent needs it: DocC gives Siri phrases for Photos intents the macro accepts (`deleteAssets`, `straighten`) and for `camera.openInCaptureMode`. Don't adopt the deprecated `books.search`, `journal.search`, `books.playAudiobook`, or `browser.search` (use `.system.searchInApp`, `.audio.playAudio`), and never put `.tool` on a search schema: Siri finds entities itself. `@AppEntity(.generable, schema:)` exists, but no entity schema is transient, so don't use it.
 

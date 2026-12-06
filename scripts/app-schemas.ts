@@ -64,6 +64,8 @@ export type IntentShape = {
   statics?: string[];
   warnings?: string[];
   deprecated?: string;
+  /** Whether the @AppIntent macro accepts `.tool` with this schema: a record of the compiler, not of Siri. */
+  tool?: "allowed" | "blocked";
 };
 export type EntityShape = { name: string; available: string; conformance?: string; properties: Member[]; deprecated?: string };
 export type EnumShape = { name: string; available: string; cases: string[]; deprecated?: string };
@@ -540,6 +542,29 @@ export function floorText(tag: string, floor = CONTENT_FLOOR): string {
   return tag.replace(new RegExp(`\\b(\\w+) ${floor.replace(/\./g, "\\.")}\\+`, "g"), "$1");
 }
 
+const TOOL_REJECTION = /Tool\.swift:(\d+):\d+: error: 'ToolIntent' can't be adopted by an intent that conforms to '[^']+'/g;
+
+/**
+ * The lines on which the @AppIntent macro refused `.tool`, from a typecheck log. Matched by line, not
+ * by name: the message names the schema for most intents but only a protocol for some
+ * (`ShowInAppSearchResultsIntent` for books.search and journal.search on 27.3 beta 2).
+ */
+export function parseToolRejections(log: string): Set<number> {
+  return new Set([...log.matchAll(TOOL_REJECTION)].map((m) => Number(m[1])));
+}
+
+/** A domain's `.tool` results for its Tier line, naming the shorter side; empty without a result for every intent. */
+export function toolLine(intents: IntentShape[]): string {
+  if (intents.length === 0 || intents.some((i) => !i.tool)) return "";
+  const allowed = intents.filter((i) => i.tool === "allowed").map((i) => `\`${i.name}\``);
+  const blocked = intents.filter((i) => i.tool === "blocked").map((i) => `\`${i.name}\``);
+  const text = blocked.length === 0 ? "allowed on every intent"
+    : allowed.length === 0 ? "blocked on every intent"
+    : allowed.length <= blocked.length ? `allowed on ${allowed.join(", ")}; blocked on the rest`
+    : `blocked on ${blocked.join(", ")}; allowed on the rest`;
+  return ` **\`.tool\`**: ${text}.`;
+}
+
 export function renderSchemaReference(census: Census, floor = CONTENT_FLOOR): string {
   const out: string[] = [];
   const confirmed = census.unconfirmed.length === 0
@@ -586,7 +611,8 @@ export function renderSchemaReference(census: Census, floor = CONTENT_FLOOR): st
       if (s.deprecated) cell += `, deprecated in ${s.deprecated.replace(/(\.[a-z]\w*\.\w+)/g, "`$1`")}`;
       return cell;
     };
-    out.push(`## ${upperFirst(domain.name)}`, "", `**Tier**: ${TIER_TEXT[domain.tier]}. **Platforms**: ${floorText(platforms, floor)}`, "");
+    const tool = toolLine(domain.intents);
+    out.push(`## ${upperFirst(domain.name)}`, "", `**Tier**: ${TIER_TEXT[domain.tier]}. **Platforms**: ${floorText(platforms, floor)}${tool ? `.${tool}` : ""}`, "");
     if (domain.intents.length > 0) {
       out.push("| Intent | Required parameters | Returns |", "|---|---|---|");
       for (const i of domain.intents) {
@@ -810,6 +836,40 @@ export const unionNameOf = (c: Pick<CensusRun, "decls" | "unionDatabase">, k: st
   return [names.get(id), `${id} in ${file ?? "a schema database (xcrun found no appintentsmetadataprocessor)"}${why}`];
 };
 const membersOf = (c: CensusRun, k: string) => (c.shapes.members.get(k) ?? []).slice().sort((a, b) => byCode(a.name, b.name));
+
+/**
+ * Typechecks `@AppIntent(.tool, schema:)` on every schema intent in one file and reads the macro's
+ * refusals by line. No refusal at all, another error on an @AppIntent line, or a refusal on a line
+ * that holds no intent each stop the pass rather than guess.
+ */
+function toolAdoption(dir: string, decls: SchemaDecl[], sdkPath: string, sdkVersion: string): Map<string, "allowed" | "blocked"> {
+  const intents = decls.filter((d) => d.kind === "intent");
+  const lines = ["import AppIntents"];
+  const at = new Map<number, SchemaDecl>();
+  intents.forEach((d, i) => {
+    lines.push("", `@AppIntent(.tool, schema: .${d.domain}.${d.name})`);
+    at.set(lines.length, d);
+    lines.push(`struct ToolProbe${i}: AppIntent {}`);
+  });
+  const file = path.join(dir, "Tool.swift");
+  fs.writeFileSync(file, lines.join("\n"));
+  const result = spawnSync("xcrun", ["swiftc", "-typecheck", "-sdk", sdkPath, "-target", `arm64-apple-ios${sdkVersion}`, file], { encoding: "utf8" });
+  if (result.error) throw new Error(`the .tool probe could not run swiftc: ${result.error.message}`);
+  const log = `${result.stdout}${result.stderr}`;
+  const logPath = path.join(dir, "tool.log");
+  fs.writeFileSync(logPath, log);
+  const refused = parseToolRejections(log);
+  if (refused.size === 0) throw new Error(`the .tool probe found no refusal among ${intents.length} intents, so the macros likely never expanded; see ${logPath}`);
+  const other = [...log.matchAll(/Tool\.swift:(\d+):\d+: error: (.*)/g)]
+    .filter((m) => at.has(Number(m[1])) && !/^'ToolIntent' can't be adopted by an intent that conforms to '[^']+'/.test(m[2]));
+  if (other.length > 0) {
+    throw new Error(`the .tool probe failed on ${other.length} @AppIntent line(s) for another reason, so those intents have no result: ${other.slice(0, 5).map((m) => m[2]).join("; ")}; see ${logPath}`);
+  }
+  const stray = [...refused].filter((l) => !at.has(l));
+  if (stray.length > 0) throw new Error(`the .tool probe refused lines ${stray.join(", ")}, which hold no schema intent; see ${logPath}`);
+  const blocked = new Set([...refused].map((l) => key(at.get(l)!)));
+  return new Map(intents.map((d) => [key(d), blocked.has(key(d)) ? "blocked" : "allowed"]));
+}
 
 function run(command: string, args: string[], cwd?: string): string {
   const result = spawnSync(command, args, { cwd, encoding: "utf8" });
@@ -1328,6 +1388,7 @@ export function runCensus(): Census {
   const unconfirmed = confirm(c);
   const single = unconfirmed.length === 0 ? singleCase(c) : new Map<string, SingleCase>();
   if (unconfirmed.length === 0) substitutes(c);
+  const tool = toolAdoption(dir, decls, sdkPath, sdkVersion);
 
   const tierOrder = Object.keys(TIER_TEXT);
   const domainOrder = unique(decls.map((d) => d.domain))
@@ -1343,6 +1404,7 @@ export function runCensus(): Census {
       intents: byName(of("intent").map((d) => ({
         ...base(d), conformance: c.shapes.conformance.get(key(d)), parameters: membersOf(c, key(d)),
         returns: c.shapes.returns.get(key(d)), statics: c.shapes.statics.get(key(d)), warnings: c.shapes.warnings.get(key(d)),
+        tool: tool.get(key(d)),
       }))),
       entities: byName(of("entity").map((d) => ({
         ...base(d), conformance: c.shapes.conformance.get(key(d)), properties: membersOf(c, key(d)),

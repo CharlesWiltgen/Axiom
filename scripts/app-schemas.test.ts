@@ -29,6 +29,8 @@ import {
   processorType,
   REFERENCE_FILE,
   renderSchemaReference,
+  parseToolRejections,
+  toolLine,
   atContentFloor,
   floorText,
   readUnionNames,
@@ -1081,5 +1083,94 @@ describe("Available domains table in app-intents-ref", () => {
       listed.sort(),
       census.domains.map((d): [string, string] => [d.name.toLowerCase(), d.tier]).sort(),
     );
+  });
+});
+
+// Refusals are matched by line: the macro names the schema, or for some intents only a protocol.
+describe("parseToolRejections", () => {
+  it("collects each Tool.swift line the @AppIntent macro refused .tool on, once", () => {
+    const line = (id: string) =>
+      `error: 'ToolIntent' can't be adopted by an intent that conforms to '${id}' because the schema is in a primary domain (from macro 'AppIntent')`;
+    const log = [
+      `Tool.swift:3:27: ${line(".messages.sendMessage")}`,
+      `   |                           \`- ${line(".messages.sendMessage")}`,
+      "Tool.swift:4:8: error: type 'ToolProbe0' does not conform to protocol 'AppIntent'",
+      `Tool.swift:9:27: ${line(".camera.startCapture")}`,
+      // 27.3 beta 2: no reason clause for .assistant.activate, and a protocol instead of the schema for books.search.
+      "Tool.swift:12:27: error: 'ToolIntent' can't be adopted by an intent that conforms to '.assistant.activate' (from macro 'AppIntent')",
+      "Tool.swift:15:27: error: 'ToolIntent' can't be adopted by an intent that conforms to 'ShowInAppSearchResultsIntent' (from macro 'AppIntent')",
+    ].join("\n");
+    assert.deepEqual([...parseToolRejections(log)].sort((a, b) => a - b), [3, 9, 12, 15]);
+  });
+});
+
+describe("renderSchemaReference .tool", () => {
+  it("appends a domain's .tool result to its Tier line", () => {
+    const census: Census = structuredClone(SMALL);
+    for (const i of census.domains[0].intents) i.tool = "blocked";
+    const tier = renderSchemaReference(census, NO_FLOOR).split("\n").find((l) => l.startsWith("**Tier**"));
+    assert.equal(tier, "**Tier**: Primary. **Platforms**: OS27. **`.tool`**: blocked on every intent.");
+  });
+});
+
+describe("toolLine", () => {
+  const intent = (name: string, tool: "allowed" | "blocked") => ({ name, available: "OS27", parameters: [], tool });
+  it("summarizes a domain's .tool results, naming the shorter side", () => {
+    assert.deepEqual(
+      [
+        toolLine([intent("a", "blocked"), intent("b", "blocked")]),
+        toolLine([intent("a", "allowed"), intent("b", "allowed")]),
+        toolLine([intent("a", "allowed"), intent("b", "blocked"), intent("c", "blocked")]),
+        toolLine([intent("a", "allowed"), intent("b", "allowed"), intent("c", "blocked")]),
+        toolLine([{ name: "a", available: "OS27", parameters: [] }]),
+      ],
+      [
+        " **`.tool`**: blocked on every intent.",
+        " **`.tool`**: allowed on every intent.",
+        " **`.tool`**: allowed on `a`; blocked on the rest.",
+        " **`.tool`**: blocked on `c`; allowed on the rest.",
+        "",
+      ],
+    );
+  });
+});
+
+// siri-ai.md summarizes the census's .tool results by hand; a beta that moves the boundary fails here.
+describe("siri-ai.md .tool table", () => {
+  it("agrees with the census for every schema domain", () => {
+    const census: Census = JSON.parse(fs.readFileSync(CENSUS_FILE, "utf8"));
+    const doc = fs.readFileSync(path.join(import.meta.dirname, "../.claude-plugin/plugins/axiom/skills/axiom-integration/skills/siri-ai.md"), "utf8");
+    const table = doc.slice(doc.indexOf("| Domain | `.tool` |")).split("\n\n")[0].split("\n").slice(2);
+    const key = (s: string) => s.replace(/\s+/g, "").toLowerCase();
+    const names = (cell: string) => [...cell.matchAll(/`(?:\w+\.)?(\w+)`/g)].map((m) => m[1]);
+    const mismatches: string[] = [];
+    const seen = new Set<string>();
+    for (const row of table) {
+      const [, domainsCell, rule] = row.split("|").map((c) => c.trim());
+      for (const label of domainsCell.split(",").map((d) => d.trim())) {
+        const domain = census.domains.find((d) => key(d.name) === key(label));
+        if (!domain) { mismatches.push(`${label}: no such census domain`); continue; }
+        seen.add(domain.name);
+        const allowed = domain.intents.filter((i) => i.tool === "allowed").map((i) => i.name).sort();
+        const blocked = domain.intents.filter((i) => i.tool === "blocked").map((i) => i.name).sort();
+        if (allowed.length + blocked.length !== domain.intents.length) { mismatches.push(`${label}: census has no .tool result for every intent`); continue; }
+        let ok: boolean;
+        if (rule.startsWith("Blocked, every intent")) ok = allowed.length === 0;
+        else if (rule.startsWith("Allowed, except")) {
+          const own = [...rule.matchAll(/`(\w+)\.(\w+)`/g)].filter((m) => key(m[1]) === key(domain.name)).map((m) => m[2]).sort();
+          ok = JSON.stringify(blocked) === JSON.stringify(own);
+        }
+        else if (/^Allowed[;,]/.test(rule) && !rule.includes(":")) ok = blocked.length === 0;
+        else if (rule.startsWith("Allowed:")) {
+          const [allowedPart, blockedPart] = rule.split(/\. (?=Blocked:|The other)/);
+          const other = blockedPart?.match(/^The other (\d+) are blocked/);
+          ok = JSON.stringify(allowed) === JSON.stringify(names(allowedPart).sort()) &&
+            (other ? blocked.length === Number(other[1]) : JSON.stringify(blocked) === JSON.stringify(names(blockedPart ?? "").sort()));
+        } else ok = false;
+        if (!ok) mismatches.push(`${label}: table says "${rule}", census allows [${allowed.join(", ")}] and blocks [${blocked.join(", ")}]`);
+      }
+    }
+    for (const d of census.domains) if (d.intents.length > 0 && !seen.has(d.name)) mismatches.push(`${d.name}: missing from the table`);
+    assert.deepEqual(mismatches, []);
   });
 });
