@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -1103,5 +1104,196 @@ func TestRunRecordFailedLaunchRetrySaysItRanTwice(t *testing.T) {
 	code := runRecord(&buf, []string{"--preset", "cpu", "--allow-launch", "--time-limit", "1s", "--output", filepath.Join(root, "run.trace"), "--", "/usr/bin/true"})
 	if code != 2 || !strings.Contains(buf.String(), "was retried without Hangs. The --launch target ran twice") {
 		t.Errorf("exit %d; output: %s", code, buf.String())
+	}
+}
+
+const testDeviceList = `== Devices ==
+Test Mac (2) (00000000-0000-0000-0000-00000000000A)
+Test iPad (27.3) (00000000-000000000000000B)
+Twin (27.3) (00000000-000000000000000C)
+Twin (27.2) (00000000-000000000000000D)
+Pat’s Watch (S9) (26.5) (00000000-0000000000000010)
+Solo (27.3.1) (00000000-0000000000000011)
+
+== Devices Offline ==
+Away iPhone (27.3) (00000000-000000000000000E)
+
+== Simulators ==
+iPad (A16) Simulator (26.5) (00000000-0000-0000-0000-00000000000F)
+Solo Simulator (27.3) (00000000-0000-0000-0000-000000000012)
+Spare iPhone Simulator (26.5) (26.5) (00000000-0000-0000-0000-000000000013)
+`
+
+func TestParseXctraceDevices(t *testing.T) {
+	got := parseXctraceDevices([]byte(testDeviceList))
+	want := []xctraceDevice{
+		{Name: "Test Mac (2)", UDID: "00000000-0000-0000-0000-00000000000A"},
+		{Name: "Test iPad", OS: "27.3", UDID: "00000000-000000000000000B"},
+		{Name: "Twin", OS: "27.3", UDID: "00000000-000000000000000C"},
+		{Name: "Twin", OS: "27.2", UDID: "00000000-000000000000000D"},
+		{Name: "Pat’s Watch (S9)", OS: "26.5", UDID: "00000000-0000000000000010"},
+		{Name: "Solo", OS: "27.3.1", UDID: "00000000-0000000000000011"},
+		{Name: "Away iPhone", OS: "27.3", UDID: "00000000-000000000000000E", Offline: true},
+		{Name: "iPad (A16)", OS: "26.5", UDID: "00000000-0000-0000-0000-00000000000F", Simulator: true},
+		{Name: "Solo", OS: "27.3", UDID: "00000000-0000-0000-0000-000000000012", Simulator: true},
+		{Name: "Spare iPhone", OS: "26.5", UDID: "00000000-0000-0000-0000-000000000013", Simulator: true},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("parseXctraceDevices = %+v\nwant %+v", got, want)
+	}
+}
+
+// Over Wi-Fi (iPadOS 27.3, Xcode 27.3) `--device <UDID> --attach` fails with
+// "Cannot find process" while the device's name attaches, and an idle device is
+// listed offline until a devicectl call wakes it. Only physical devices are touched.
+func TestResolveRecordDevice(t *testing.T) {
+	devices := parseXctraceDevices([]byte(testDeviceList))
+	cases := []struct {
+		name, device             string
+		attach                   bool
+		arg, wake, noteSubstring string
+	}{
+		{"attach by UDID uses the name", "00000000-000000000000000B", true, "Test iPad", "00000000-000000000000000B", ""},
+		{"attach by name keeps it", "Test iPad", true, "Test iPad", "00000000-000000000000000B", ""},
+		{"launch by UDID keeps it", "00000000-000000000000000B", false, "00000000-000000000000000B", "00000000-000000000000000B", ""},
+		{"shared name keeps the UDID", "00000000-000000000000000C", true, "00000000-000000000000000C", "00000000-000000000000000C", "more than one listed device is named Twin"},
+		{"a simulator's name counts as shared", "00000000-0000000000000011", true, "00000000-0000000000000011", "00000000-0000000000000011", "more than one listed device is named Solo"},
+		{"a Mac named with (2) is not woken", "00000000-0000-0000-0000-00000000000A", true, "00000000-0000-0000-0000-00000000000A", "", ""},
+		{"offline device is woken and named", "00000000-000000000000000E", true, "Away iPhone", "00000000-000000000000000E", ""},
+		{"simulator passes through", "00000000-0000-0000-0000-00000000000F", true, "00000000-0000-0000-0000-00000000000F", "", ""},
+		{"unlisted device passes through", "Nowhere", true, "Nowhere", "", ""},
+	}
+	for _, c := range cases {
+		arg, wake, note := resolveRecordDevice(c.device, c.attach, devices)
+		noteOK := (c.noteSubstring == "" && note == "") || (c.noteSubstring != "" && strings.Contains(note, c.noteSubstring))
+		if arg != c.arg || wake != c.wake || !noteOK {
+			t.Errorf("%s: arg, wake, note = %q, %q, %q; want %q, %q, note containing %q", c.name, arg, wake, note, c.arg, c.wake, c.noteSubstring)
+		}
+	}
+}
+
+func stubDeviceHooks(t *testing.T, list string, calls *[]string) {
+	t.Helper()
+	origList, origWake, origRun := listXctraceDevices, wakeDevice, runRecordCmd
+	t.Cleanup(func() { listXctraceDevices, wakeDevice, runRecordCmd = origList, origWake, origRun })
+	listXctraceDevices = func(context.Context) ([]byte, error) { return []byte(list), nil }
+	wakeDevice = func(_ context.Context, udid string) error {
+		*calls = append(*calls, "wake "+udid)
+		return nil
+	}
+}
+
+func TestRunRecordWakesTheDeviceAndAttachesByName(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("XCPROF_TRACE_ROOT", root)
+	var calls []string
+	stubDeviceHooks(t, testDeviceList, &calls)
+	runRecordCmd = func(_ context.Context, _ time.Duration, argv []string) (ExecResult, error) {
+		calls = append(calls, "record "+strings.Join(argv, " "))
+		out := argv[slices.Index(argv, "--output")+1]
+		return ExecResult{}, os.MkdirAll(out, 0o755)
+	}
+	var buf bytes.Buffer
+	code := runRecord(&buf, []string{"--template", "SwiftUI", "--device", "00000000-000000000000000B", "--attach", "MyApp", "--output", filepath.Join(root, "t.trace")})
+	if code != 0 {
+		t.Fatalf("exit = %d; output: %s", code, buf.String())
+	}
+	want := []string{"wake 00000000-000000000000000B", "record " + strings.Join(buildRecordArgv(recordSpec{template: "SwiftUI", device: "Test iPad", attach: "MyApp", output: filepath.Join(root, "t.trace"), timeLimit: "60s"}), " ")}
+	if !reflect.DeepEqual(calls, want) {
+		t.Errorf("calls = %q\nwant %q", calls, want)
+	}
+}
+
+func TestRunRecordDryRunNamesTheDeviceWithoutWakingIt(t *testing.T) {
+	t.Setenv("XCPROF_TRACE_ROOT", t.TempDir())
+	var calls []string
+	stubDeviceHooks(t, testDeviceList, &calls)
+	var buf bytes.Buffer
+	if code := runRecord(&buf, []string{"--template", "SwiftUI", "--device", "00000000-000000000000000B", "--attach", "MyApp", "--dry-run"}); code != 0 {
+		t.Fatalf("exit = %d; output: %s", code, buf.String())
+	}
+	var rep RecordReport
+	if err := json.Unmarshal(buf.Bytes(), &rep); err != nil {
+		t.Fatal(err)
+	}
+	got := []any{calls, slices.Contains(rep.Command, "Test iPad")}
+	if want := []any{[]string(nil), true}; !reflect.DeepEqual(got, want) {
+		t.Errorf("wake calls, command names the device = %v, want %v", got, want)
+	}
+}
+
+func TestRunRecordExplainsADeviceBootTimeout(t *testing.T) {
+	t.Setenv("XCPROF_TRACE_ROOT", t.TempDir())
+	var calls []string
+	stubDeviceHooks(t, testDeviceList, &calls)
+	runRecordCmd = func(context.Context, time.Duration, []string) (ExecResult, error) {
+		return ExecResult{Stderr: []byte("Timed out waiting for device to boot: Test iPad (27.3)\n")}, fmt.Errorf("xcrun: exit status 13")
+	}
+	var buf bytes.Buffer
+	if code := runRecord(&buf, []string{"--preset", "cpu", "--device", "Test iPad", "--attach", "MyApp"}); code != 2 {
+		t.Fatalf("exit = %d, want 2", code)
+	}
+	var rep RecordReport
+	if err := json.Unmarshal(buf.Bytes(), &rep); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(rep.Problems, deviceBootTimeoutHint) {
+		t.Errorf("problems lack the boot-timeout explanation: %q", rep.Problems)
+	}
+}
+
+func recordFailingWithBootTimeout() func(context.Context, time.Duration, []string) (ExecResult, error) {
+	return func(context.Context, time.Duration, []string) (ExecResult, error) {
+		return ExecResult{Stderr: []byte("Timed out waiting for device to boot: Test iPad (27.3)\n")}, fmt.Errorf("xcrun: exit status 13")
+	}
+}
+
+func runRecordReport(t *testing.T, args ...string) RecordReport {
+	t.Helper()
+	var buf bytes.Buffer
+	runRecord(&buf, args)
+	var rep RecordReport
+	if err := json.Unmarshal(buf.Bytes(), &rep); err != nil {
+		t.Fatalf("invalid JSON: %v\n%s", err, buf.String())
+	}
+	return rep
+}
+
+// A failed wake means the device itself is unreachable, so "retry" is the wrong advice.
+func TestRunRecordExplainsAnUnreachableDevice(t *testing.T) {
+	t.Setenv("XCPROF_TRACE_ROOT", t.TempDir())
+	var calls []string
+	stubDeviceHooks(t, testDeviceList, &calls)
+	wakeDevice = func(context.Context, string) error { return errors.New("devicectl: device not found") }
+	runRecordCmd = recordFailingWithBootTimeout()
+	rep := runRecordReport(t, "--preset", "cpu", "--device", "Test iPad", "--attach", "MyApp")
+	got := []bool{slices.Contains(rep.Problems, deviceUnreachableHint), slices.Contains(rep.Problems, deviceBootTimeoutHint), slices.ContainsFunc(rep.Notes, func(n string) bool { return strings.Contains(n, "devicectl: device not found") })}
+	if want := []bool{true, false, true}; !reflect.DeepEqual(got, want) {
+		t.Errorf("unreachable hint, boot hint, wake error noted = %v, want %v\nproblems %q\nnotes %q", got, want, rep.Problems, rep.Notes)
+	}
+}
+
+// The hint concerns a device xcprof woke; a simulator's or unlisted device's
+// failure keeps xctrace's own message.
+func TestRunRecordAddsNoDeviceHintWithoutAWake(t *testing.T) {
+	t.Setenv("XCPROF_TRACE_ROOT", t.TempDir())
+	var calls []string
+	stubDeviceHooks(t, testDeviceList, &calls)
+	runRecordCmd = recordFailingWithBootTimeout()
+	rep := runRecordReport(t, "--preset", "cpu", "--device", "00000000-0000-0000-0000-00000000000F", "--attach", "MyApp")
+	if slices.Contains(rep.Problems, deviceBootTimeoutHint) || slices.Contains(rep.Problems, deviceUnreachableHint) || len(calls) != 0 {
+		t.Errorf("simulator recording got a device hint or a wake: problems %q, calls %q", rep.Problems, calls)
+	}
+}
+
+func TestRunRecordNotesAFailedDeviceLookup(t *testing.T) {
+	t.Setenv("XCPROF_TRACE_ROOT", t.TempDir())
+	var calls []string
+	stubDeviceHooks(t, testDeviceList, &calls)
+	listXctraceDevices = func(context.Context) ([]byte, error) { return nil, errors.New("xctrace: list failed") }
+	rep := runRecordReport(t, "--preset", "cpu", "--device", "00000000-000000000000000B", "--attach", "MyApp", "--dry-run")
+	got := []any{slices.Contains(rep.Command, "00000000-000000000000000B"), slices.ContainsFunc(rep.Notes, func(n string) bool { return strings.Contains(n, "xctrace: list failed") })}
+	if want := []any{true, true}; !reflect.DeepEqual(got, want) {
+		t.Errorf("UDID passed unchanged, failure noted = %v, want %v (notes %q)", got, want, rep.Notes)
 	}
 }

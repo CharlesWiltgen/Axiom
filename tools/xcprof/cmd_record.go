@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"syscall"
@@ -150,6 +151,87 @@ func (s *stringList) Set(v string) error {
 // xctrace. Production runs `xcrun`, interrupting it on cancellation so it saves the trace.
 var runRecordCmd = func(ctx context.Context, timeout time.Duration, argv []string) (ExecResult, error) {
 	return ExecRunInterruptible(ctx, timeout, recordInterruptGrace, "xcrun", argv...)
+}
+
+// xctraceDevice is one device from `xctrace list devices`; OS is empty for the
+// host Mac. Offline devices include a Wi-Fi device whose connection is idle.
+type xctraceDevice struct {
+	Name, OS, UDID     string
+	Offline, Simulator bool
+}
+
+// listXctraceDevices and wakeDevice are indirected so tests drive runRecord
+// without a device.
+var listXctraceDevices = func(ctx context.Context) ([]byte, error) {
+	res, err := ExecRun(ctx, 20*time.Second, "xcrun", "xctrace", "list", "devices")
+	return res.Stdout, err
+}
+
+// wakeDevice brings up an idle connection to a device. Over Wi-Fi (iPadOS 27.3,
+// Xcode 27.3) xctrace lists the device offline and fails every recording with
+// "Timed out waiting for device to boot" after about 15 s idle, while devicectl
+// revives it.
+var wakeDevice = func(ctx context.Context, udid string) error {
+	_, err := ExecRun(ctx, 30*time.Second, "xcrun", "devicectl", "--timeout", "20", "device", "info", "processes", "--device", udid)
+	return err
+}
+
+const deviceUnreachableHint = "neither xctrace nor devicectl could reach the device (see notes): unlock it and keep it on this Mac's network, or connect it by USB, then retry"
+
+const deviceBootTimeoutHint = "xctrace could not reach the device although it is connected: over Wi-Fi the connection goes idle when unused (15 s in testing) and xctrace doesn't wake it; xcprof wakes it with devicectl just before recording, so retry, and if it keeps failing, connect the device by USB"
+
+// The OS version is dotted, so a Mac named "MacBook Pro (2)" keeps its suffix.
+var xctraceDeviceLine = regexp.MustCompile(`^(.+?)(?: \(([0-9]+(?:\.[0-9]+)+)\))? \(([0-9A-Fa-f-]+)\)$`)
+
+// parseXctraceDevices reads the devices, offline devices and simulators, with
+// " Simulator" and anything after it trimmed from a simulator's name.
+func parseXctraceDevices(out []byte) []xctraceDevice {
+	var devices []xctraceDevice
+	section := ""
+	for _, line := range strings.Split(string(out), "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "==") {
+			section = line
+			continue
+		}
+		m := xctraceDeviceLine.FindStringSubmatch(line)
+		if m == nil || (section != "== Devices ==" && section != "== Devices Offline ==" && section != "== Simulators ==") {
+			continue
+		}
+		sim := section == "== Simulators =="
+		name := m[1]
+		if i := strings.LastIndex(name, " Simulator"); sim && i >= 0 {
+			name = name[:i] // also drops the repeated version in "iPhone 17 Simulator (26.5) (26.5)"
+		}
+		devices = append(devices, xctraceDevice{Name: name, OS: m[2], UDID: m[3], Offline: section == "== Devices Offline ==", Simulator: sim})
+	}
+	return devices
+}
+
+// resolveRecordDevice returns the --device value to pass xctrace, the UDID of a
+// listed physical device (online or offline) to wake first, and a note. Over Wi-Fi (iPadOS 27.3,
+// Xcode 27.3) `--device <UDID> --attach` fails with "Cannot find process" while
+// the device's name attaches, so an attach by UDID uses the name when no other
+// listed device, simulators included, has it.
+func resolveRecordDevice(device string, attach bool, devices []xctraceDevice) (arg, wake, note string) {
+	i := slices.IndexFunc(devices, func(d xctraceDevice) bool { return !d.Simulator && (d.UDID == device || d.Name == device) })
+	if i < 0 || devices[i].OS == "" {
+		return device, "", ""
+	}
+	d := devices[i]
+	if !attach || device != d.UDID {
+		return device, d.UDID, ""
+	}
+	named := 0
+	for _, o := range devices {
+		if o.Name == d.Name {
+			named++
+		}
+	}
+	if named > 1 {
+		return device, d.UDID, "more than one listed device is named " + d.Name + ", so --attach keeps the UDID, which xctrace couldn't attach with over Wi-Fi in testing; rename one device or connect by USB if the recording fails"
+	}
+	return d.Name, d.UDID, ""
 }
 
 // recordInterruptGrace is how long an interrupted xctrace gets to save its trace
@@ -510,6 +592,19 @@ func runRecord(out io.Writer, args []string) int {
 	if len(spec.launchCmd) > 0 && spec.device == "" {
 		spec.launchToken = newRecordToken()
 	}
+	var deviceNotes []string
+	wakeUDID := ""
+	if o.device != "" {
+		if list, lerr := listXctraceDevices(context.Background()); lerr != nil {
+			deviceNotes = append(deviceNotes, "could not list devices to check --device, so it was passed to xctrace unchanged: "+lerr.Error())
+		} else {
+			var note string
+			spec.device, wakeUDID, note = resolveRecordDevice(o.device, o.attach != "", parseXctraceDevices(list))
+			if note != "" {
+				deviceNotes = append(deviceNotes, note)
+			}
+		}
+	}
 	argv := buildRecordArgv(spec)
 
 	rep := RecordReport{
@@ -525,6 +620,7 @@ func runRecord(out io.Writer, args []string) int {
 		TargetMode:  targetMode(o),
 		TimeLimit:   limit,
 		Command:     append([]string{"xcrun"}, argv...),
+		Notes:       deviceNotes,
 	}
 
 	if o.dryRun {
@@ -552,6 +648,12 @@ func runRecord(out io.Writer, args []string) int {
 	// signal handling returns for the export that follows.
 	sigCtx, stopSignals := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	limitD, _ := time.ParseDuration(limit) // limit is normalized; parse can't fail
+	var wakeErr error
+	if wakeUDID != "" {
+		if wakeErr = wakeDevice(sigCtx, wakeUDID); wakeErr != nil {
+			rep.Notes = append(rep.Notes, "devicectl could not reach the device before recording: "+wakeErr.Error())
+		}
+	}
 	res, runErr := runRecordCmd(sigCtx, limitD+recordExecGrace, argv)
 	ctx := context.WithoutCancel(sigCtx)
 	if spec.launchToken != "" {
@@ -573,6 +675,11 @@ func runRecord(out io.Writer, args []string) int {
 			retrySpec := spec
 			retrySpec.instruments = kept
 			argv = buildRecordArgv(retrySpec)
+			if wakeUDID != "" {
+				if wakeErr = wakeDevice(sigCtx, wakeUDID); wakeErr != nil {
+					rep.Notes = append(rep.Notes, "devicectl could not reach the device before the retry: "+wakeErr.Error())
+				}
+			}
 			res, runErr = runRecordCmd(sigCtx, limitD+recordExecGrace, argv)
 			if spec.launchToken != "" {
 				second := cleanupLaunch(ctx, spec.launchToken, launchCommandLines(spec.launchCmd, cwd))
@@ -630,6 +737,13 @@ func runRecord(out io.Writer, args []string) int {
 		}
 		if s := strings.TrimSpace(string(res.Stderr)); s != "" {
 			rep.Problems = append(rep.Problems, s)
+		}
+		if wakeUDID != "" && strings.Contains(string(res.Stderr), "Timed out waiting for device to boot") {
+			if wakeErr != nil {
+				rep.Problems = append(rep.Problems, deviceUnreachableHint)
+			} else {
+				rep.Problems = append(rep.Problems, deviceBootTimeoutHint)
+			}
 		}
 		_ = writeRecord(out, rep, o.human)
 		return 2

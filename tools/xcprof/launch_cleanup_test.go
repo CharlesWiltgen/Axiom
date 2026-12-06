@@ -418,6 +418,9 @@ func TestRunRecordSkipsLocalCleanupWithoutALocalLaunch(t *testing.T) {
 		t.Fatal("local processes must not be inventoried")
 		return nil, nil
 	}
+	origDevices := listXctraceDevices
+	t.Cleanup(func() { listXctraceDevices = origDevices })
+	listXctraceDevices = func(context.Context) ([]byte, error) { return nil, nil }
 	root := t.TempDir()
 	t.Setenv("XCPROF_TRACE_ROOT", root)
 	orig := runRecordCmd
