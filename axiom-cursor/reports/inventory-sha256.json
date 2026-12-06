@@ -938,8 +938,8 @@
     },
     {
       "path": "skills/axiom-integration/skills/app-schemas-ref.md",
-      "sha256": "168141c0f0073ccddd9c79ae343761d1d2bdd4bef1ddb966f006c3369d66dd4a",
-      "bytes": 44297
+      "sha256": "2535e43cc4b35d38065bcdda487a559d24477affab75fcfec6cb28f5115b8b15",
+      "bytes": 45706
     },
     {
       "path": "skills/axiom-integration/skills/app-shortcuts-ref.md",
@@ -1078,8 +1078,8 @@
     },
     {
       "path": "skills/axiom-integration/skills/siri-ai.md",
-      "sha256": "23aff28ba29d7d0329b795bdbb634326a9b7260740029d2de23b40766881c057",
-      "bytes": 33203
+      "sha256": "2f2bff2a6d4798d97e6f07249b07070838c644013fe4375c4b2a6be143c6f604",
+      "bytes": 34203
     },
     {
       "path": "skills/axiom-integration/skills/siri-audio-diag.md",
@@ -1098,8 +1098,8 @@
     },
     {
       "path": "skills/axiom-integration/skills/siri-evaluations-ref.md",
-      "sha256": "57aaf08ab7320165eb11c5e7bf920cef314160d1de86752725b6c365952aaef8",
-      "bytes": 19806
+      "sha256": "abb937969647453d250f72220675888df442bf7f40829e3f2cadf17482f5e77f",
+      "bytes": 20615
     },
     {
       "path": "skills/axiom-integration/skills/siri-notes-reminders.md",
@@ -1788,8 +1788,8 @@
     },
     {
       "path": "skills/axiom-testing/skills/ui-testing.md",
-      "sha256": "7a904674c6fc7dab6b1d31dae8e17a04f958935d73cc7ab5a33a570ea98582dd",
-      "bytes": 52599
+      "sha256": "a82c2999c918bc294322367667b3db2672c37fbf769619954082c0c24a5ab400",
+      "bytes": 53175
     },
     {
       "path": "skills/axiom-testing/skills/xctest-automation.md",
@@ -1974,7 +1974,7 @@
   ],
   "totals": {
     "files": 394,
-    "bytes": 8270296
+    "bytes": 8274090
   },
   "excludedMirrors": 32,
   "classes": {

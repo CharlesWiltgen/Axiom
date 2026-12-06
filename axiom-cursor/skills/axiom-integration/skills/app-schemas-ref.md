@@ -9,6 +9,7 @@ What the build enforces for every App Intents system schema (`@AppIntent(schema:
 - **Unions.** A capitalized name that is not a Swift type, such as `AudioItem`, is a `@UnionValue` enum of your own; Xcode 27.1's build messages call it `AudioItemCases`, and 27.2 spells out `a @UnionValue with cases limited to the types …`. You choose the enum's name and its case names. Each case's payload type comes from the union's row. In the last column, `yes` means the build accepted the union cut to only its first case and to only its last, and rejected it cut to one wrong case. `no` means a cut failed. `unverified` means the wrong case also built, so the cuts prove nothing. Middle cases were not tested alone. Every entity a union wraps must also be resolvable (below).
 - **Adopting a schema means adopting what it names.** `createReminder` takes `.reminders.list`, `.reminders.section` and `.reminders.locationTrigger`, so each needs a type of yours adopting that schema, with that schema's own required members, down to the enums they use.
 - **Parameter entities must be resolvable.** Every entity an intent takes as a parameter, and every entity a union wraps, needs `IndexedEntity`, `UniqueAppEntity` or `TransientAppEntity`, a default `EntityStringQuery`, or an `IntentValueQuery` returning that type. The build enforces it, and the tables do not show it. Measured in Audio, Notes and Reminders. An entity used only as a property, such as `.notes.account`, builds with a plain `EntityQuery`.
+- **`.tool`** on a Tier line is what the `@AppIntent(.tool, schema:)` macro accepts per intent, not advice to adopt it: which intents should is in `skills/siri-ai.md` (Schema intents).
 - **A protocol after a name** means the schema macro adds that conformance, so Swift demands its members before the schema check runs:
   - `OpenIntent` needs `target`.
   - `DeleteIntent` needs `entities`.
@@ -46,7 +47,7 @@ Census: Xcode 27.3 (27C5035i), iphoneos 27.3 SDK. A control build adopting every
 
 ## Audio
 
-**Tier**: Primary. **Platforms**: OS27
+**Tier**: Primary. **Platforms**: OS27. **`.tool`**: blocked on every intent.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -95,7 +96,7 @@ Census: Xcode 27.3 (27C5035i), iphoneos 27.3 SDK. A control build adopting every
 
 ## Calendar
 
-**Tier**: Primary. **Platforms**: OS27
+**Tier**: Primary. **Platforms**: OS27. **`.tool`**: blocked on every intent.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -124,7 +125,7 @@ Enums with no required cases: `attendeeType`
 
 ## Camera
 
-**Tier**: Primary. **Platforms**: iOS, macOS, visionOS
+**Tier**: Primary. **Platforms**: iOS, macOS, visionOS. **`.tool`**: blocked on `startCapture`, `switchDevice`; allowed on the rest.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -138,7 +139,7 @@ Enums with no required cases: `captureDevice`, `captureDuration`, `captureMode`
 
 ## Clock
 
-**Tier**: Primary. **Platforms**: OS27
+**Tier**: Primary. **Platforms**: OS27. **`.tool`**: blocked on every intent.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -171,7 +172,7 @@ Enums with no required cases: `captureDevice`, `captureDuration`, `captureMode`
 
 ## Mail
 
-**Tier**: Primary. **Platforms**: iOS, macOS, visionOS
+**Tier**: Primary. **Platforms**: iOS, macOS, visionOS. **`.tool`**: blocked on every intent.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -200,7 +201,7 @@ Enums with no required cases: `category`
 
 ## Maps
 
-**Tier**: Primary. **Platforms**: OS27
+**Tier**: Primary. **Platforms**: OS27. **`.tool`**: blocked on every intent.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -236,7 +237,7 @@ Build warnings (the build still succeeds):
 
 ## Messages
 
-**Tier**: Primary. **Platforms**: OS27
+**Tier**: Primary. **Platforms**: OS27. **`.tool`**: blocked on every intent.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -266,7 +267,7 @@ Enums with no required cases: `conversationAttribute`, `customReaction`, `messag
 
 ## Notes
 
-**Tier**: Primary. **Platforms**: OS27
+**Tier**: Primary. **Platforms**: OS27. **`.tool`**: blocked on every intent.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -282,7 +283,7 @@ Enums with no required cases: `conversationAttribute`, `customReaction`, `messag
 
 ## Phone
 
-**Tier**: Primary. **Platforms**: OS27
+**Tier**: Primary. **Platforms**: OS27. **`.tool`**: blocked on every intent.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -302,7 +303,7 @@ Enums with no required cases: `conversationAttribute`, `customReaction`, `messag
 
 ## Photos
 
-**Tier**: Primary. **Platforms**: iOS, macOS, visionOS
+**Tier**: Primary. **Platforms**: iOS, macOS, visionOS. **`.tool`**: allowed on `copyEdits`, `deleteAssets`, `duplicateAssets`, `pasteEdits`, `setDepth`, `setExposure`, `setRotation`, `setSaturation`, `straighten`, `toggleDepth`, `updateAsset`, `updateRecognizedPerson`; blocked on the rest.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -345,7 +346,7 @@ Enums with no required cases: `albumType`, `assetType`, `filterType`, `rotationD
 
 ## Reminders
 
-**Tier**: Primary. **Platforms**: OS27
+**Tier**: Primary. **Platforms**: OS27. **`.tool`**: blocked on every intent.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -370,7 +371,7 @@ Enums with no required cases: `albumType`, `assetType`, `filterType`, `rotationD
 
 ## System
 
-**Tier**: Primary. **Platforms**: OS27
+**Tier**: Primary. **Platforms**: OS27. **`.tool`**: blocked on every intent.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -380,7 +381,7 @@ Enums with no required cases: `albumType`, `assetType`, `filterType`, `rotationD
 
 ## Video
 
-**Tier**: Primary. **Platforms**: iOS 27.3+, tvOS 27.3+, visionOS 27.3+; not macOS
+**Tier**: Primary. **Platforms**: iOS 27.3+, tvOS 27.3+, visionOS 27.3+; not macOS. **`.tool`**: blocked on every intent.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -414,7 +415,7 @@ Enums with no required cases: `albumType`, `assetType`, `filterType`, `rotationD
 
 ## Assistant
 
-**Tier**: Single-purpose. **Platforms**: iOS 26.2+; not macOS/visionOS
+**Tier**: Single-purpose. **Platforms**: iOS 26.2+; not macOS/visionOS. **`.tool`**: blocked on every intent.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -422,7 +423,7 @@ Enums with no required cases: `albumType`, `assetType`, `filterType`, `rotationD
 
 ## VisualIntelligence
 
-**Tier**: Single-purpose. **Platforms**: iOS, macOS 27+; not visionOS
+**Tier**: Single-purpose. **Platforms**: iOS, macOS 27+; not visionOS. **`.tool`**: allowed on every intent.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -430,7 +431,7 @@ Enums with no required cases: `albumType`, `assetType`, `filterType`, `rotationD
 
 ## Books
 
-**Tier**: Shortcuts-specific. **Platforms**: iOS, macOS, visionOS
+**Tier**: Shortcuts-specific. **Platforms**: iOS, macOS, visionOS. **`.tool`**: blocked on `search`; allowed on the rest.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -454,7 +455,7 @@ Enums with no required cases: `contentType`, `font`, `fontSize`, `navigationDire
 
 ## Browser
 
-**Tier**: Shortcuts-specific. **Platforms**: iOS, macOS, visionOS
+**Tier**: Shortcuts-specific. **Platforms**: iOS, macOS, visionOS. **`.tool`**: blocked on `search`; allowed on the rest.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -484,7 +485,7 @@ Enums with no required cases: `clearHistoryTimeFrame`
 
 ## Files
 
-**Tier**: Shortcuts-specific. **Platforms**: iOS, macOS, visionOS
+**Tier**: Shortcuts-specific. **Platforms**: iOS, macOS, visionOS. **`.tool`**: allowed on every intent.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -500,7 +501,7 @@ Enums with no required cases: `clearHistoryTimeFrame`
 
 ## Journal
 
-**Tier**: Shortcuts-specific. **Platforms**: iOS, macOS, visionOS
+**Tier**: Shortcuts-specific. **Platforms**: iOS, macOS, visionOS. **`.tool`**: blocked on `search`; allowed on the rest.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -516,7 +517,7 @@ Enums with no required cases: `clearHistoryTimeFrame`
 
 ## Presentation
 
-**Tier**: Shortcuts-specific. **Platforms**: iOS, macOS, visionOS
+**Tier**: Shortcuts-specific. **Platforms**: iOS, macOS, visionOS. **`.tool`**: allowed on every intent.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -544,7 +545,7 @@ Enums with no required cases: `clearHistoryTimeFrame`
 
 ## Reader
 
-**Tier**: Shortcuts-specific. **Platforms**: iOS, macOS, visionOS
+**Tier**: Shortcuts-specific. **Platforms**: iOS, macOS, visionOS. **`.tool`**: allowed on every intent.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -567,7 +568,7 @@ Enums with no required cases: `documentKind`
 
 ## Spreadsheet
 
-**Tier**: Shortcuts-specific. **Platforms**: iOS, macOS, visionOS
+**Tier**: Shortcuts-specific. **Platforms**: iOS, macOS, visionOS. **`.tool`**: allowed on every intent.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -594,7 +595,7 @@ Enums with no required cases: `documentKind`
 
 ## Whiteboard
 
-**Tier**: Shortcuts-specific. **Platforms**: iOS, macOS, visionOS
+**Tier**: Shortcuts-specific. **Platforms**: iOS, macOS, visionOS. **`.tool`**: allowed on every intent.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -615,7 +616,7 @@ Enums with no required cases: `color`, `itemType`
 
 ## WordProcessor
 
-**Tier**: Shortcuts-specific. **Platforms**: iOS, macOS, visionOS
+**Tier**: Shortcuts-specific. **Platforms**: iOS, macOS, visionOS. **`.tool`**: allowed on every intent.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
