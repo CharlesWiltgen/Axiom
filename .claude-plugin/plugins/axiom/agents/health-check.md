@@ -97,7 +97,7 @@ Run these only when their framework signals are present in the codebase:
 | `AVCaptureSession` | camera-auditor |
 | `LanguageModelSession` or `@Generable` | foundation-models-auditor |
 | `import StoreKit` or `Product.products(for:` or `Transaction.updates` | iap-auditor |
-| `@AppIntent(.tool` or `@AppIntent([.tool` or `ToolIntent`, `@Dependency` in a file that also contains `AppIntent`, or a `.skillsbundle` exists | siri-ai-auditor |
+| `import AppIntents`, or a `.skillsbundle` exists | siri-ai-auditor |
 | `import SpriteKit` | spritekit-auditor |
 | `NWConnection` or `NetworkConnection` | networking-auditor |
 | `NSUbiquitousKeyValueStore` or `CKContainer` or `CloudKit` | icloud-auditor |

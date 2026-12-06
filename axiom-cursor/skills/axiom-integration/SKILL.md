@@ -22,6 +22,7 @@ Delegate to the appropriate Cursor subagent when this router calls for a special
 | Testing how Siri uses the app — SiriEvaluations, `SiriScenario`, `UserTurn`, `Calls`/`Finds`/`Loads` expectations, Siri evaluation reports (27.3) | See `skills/siri-evaluations-ref.md` |
 | Siri playback in an audio app ("play X in MyApp"), `.audio.*` schemas, `AudioSearch`, `INPlayMediaIntent` | See `skills/siri-audio.md` |
 | Audio schema members, parameters, enum cases, build errors; SiriKit media setup and authorization | See `skills/siri-audio-ref.md` |
+| Siri playback in a video app ("play X in MyApp"), `.video.*` schemas, `VideoSearch`, watch list | See `skills/siri-ai.md` (Video apps) |
 | Any schema domain's required parameters, properties, enum cases, return types, deprecated schemas; `Missing required parameter`/`property` and other schema build errors | See `skills/app-schemas-ref.md` |
 | Notes, to-do, or list app and Siri — SiriKit Lists/Notes (`INAddTasksIntent`, `INCreateNoteIntent`) deprecated in 27, `.notes.*`/`.reminders.*` schemas, watchOS | See `skills/siri-notes-reminders.md` |
 | Siri audio playback fails — "I can't play that", "hasn't added support for that with Siri", works only while the app is open, duplicate results | See `skills/siri-audio-diag.md` |
@@ -107,9 +108,10 @@ digraph integration {
 
 1. Siri / App Intents / entity queries? → `skills/app-intents.md` (traps every intent must pass), then `skills/app-intents-ref.md` (API)
 1a. Audio app and Siri — "play X in MyApp", Audio schema domain, `AudioSearch`, SiriKit `INPlayMediaIntent`? → `skills/siri-audio.md`; exact shapes `skills/siri-audio-ref.md`; Siri won't play `skills/siri-audio-diag.md`
-1b. Adopting any `@AppIntent(schema:)`/`@AppEntity(schema:)`/`@AppEnum(schema:)`, or a schema build error? → `skills/app-schemas-ref.md` (every domain's required shape; migrating SiriKit Lists/Notes → 1c)
-1c. Notes/lists/to-do app and Siri, or SiriKit Lists/Notes deprecation warnings? → `skills/siri-notes-reminders.md`
-1d. Siri AI (27.3) calling the app's own actions — `@AppIntent(.tool)` (custom or Shortcuts-specific schema intents), `@AppEntity(.generable)`, property descriptions/visibility, card snippets, App Skills (`Skills.skillsbundle`), `sirimetadataanalyzer`, "make my app work with Siri AI / Apple Intelligence"? → `skills/siri-ai.md`; testing it with SiriEvaluations → `skills/siri-evaluations-ref.md`
+1b. Video app and Siri — "play X in MyApp", Video schema domain, `VideoSearch`, watch list? → `skills/siri-ai.md` (Video apps); exact shapes `skills/app-schemas-ref.md` (Video)
+1c. Adopting any `@AppIntent(schema:)`/`@AppEntity(schema:)`/`@AppEnum(schema:)`, or a schema build error? → `skills/app-schemas-ref.md` (every domain's required shape; migrating SiriKit Lists/Notes → 1d)
+1d. Notes/lists/to-do app and Siri, or SiriKit Lists/Notes deprecation warnings? → `skills/siri-notes-reminders.md`
+1e. Siri AI (27.3) calling the app's own actions — `@AppIntent(.tool)` (custom or Shortcuts-specific schema intents), `@AppEntity(.generable)`, property descriptions/visibility, card snippets, App Skills (`Skills.skillsbundle`), `sirimetadataanalyzer`, "make my app work with Siri AI / Apple Intelligence"? → `skills/siri-ai.md`; testing it with SiriEvaluations → `skills/siri-evaluations-ref.md`
 2. App Shortcuts / phrases? → `skills/app-shortcuts-ref.md`
 3. App discoverability / Spotlight strategy? → `skills/app-discoverability.md`, `skills/core-spotlight-ref.md`
 3a. LLM search over your app's index (SpotlightSearchTool, LanguageModelSession tool-calling)? → `skills/core-spotlight-ref.md`
@@ -117,7 +119,7 @@ digraph integration {
 4a. Live Activities / Dynamic Island / push-to-start / broadcast? → `skills/live-activities.md`, `skills/live-activities-ref.md`
 5. In-app purchases / StoreKit? → `skills/in-app-purchases.md`, `skills/storekit-ref.md`
 5a. Subscription billing plans (12-month commitment), bundles/suites, group/volume purchasing, retention offers, offer-code redemption? → `skills/storekit-ref.md`
-6. The system Calendar or Reminders store (EventKit)? → `skills/eventkit.md`, `skills/eventkit-ref.md`. Siri for your own app's reminders or notes → 1c
+6. The system Calendar or Reminders store (EventKit)? → `skills/eventkit.md`, `skills/eventkit-ref.md`. Siri for your own app's reminders or notes → 1d
 7. Contacts / contact picker? → `skills/contacts.md`, `skills/contacts-ref.md`
 8. Localization mechanics (String Catalogs, plurals, RTL)? → `skills/localization.md`
 8a. Localization research (Apple terminology, glossary, pseudolocalization, TMS)? → `skills/localization-research-ref.md`

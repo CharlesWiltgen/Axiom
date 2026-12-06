@@ -73,8 +73,8 @@
     },
     {
       "path": "agents/health-check.md",
-      "sha256": "e7fc34a525a75376b0cca3e41c203bbb058eeb562a69ce9fc709bc825e6cae08",
-      "bytes": 10316
+      "sha256": "1cf07dd371c41e0492a51dcf6be0b4fe55281d98734328abd0212d8d3d0e90b5",
+      "bytes": 10222
     },
     {
       "path": "agents/iap-auditor.md",
@@ -248,8 +248,8 @@
     },
     {
       "path": "commands/axiom-audit.md",
-      "sha256": "f29abe531e863ef663d476207925320bfbb184954baa7f6d00acf76a704ef659",
-      "bytes": 15282
+      "sha256": "13c31eecc07a55108271d9bde329d5a1c3437d2f419b0afd7b92fc86450c79aa",
+      "bytes": 15268
     },
     {
       "path": "commands/axiom-compare-traces.md",
@@ -903,8 +903,8 @@
     },
     {
       "path": "skills/axiom-integration/SKILL.md",
-      "sha256": "44c8c57b18e1881627230709ea3e0d34e86534e7e8f1d14b6426c648133d60e8",
-      "bytes": 21601
+      "sha256": "58b944aab148f8c4e1c9f2608af81fc45a4aea97eaa2cbc6ed712739c8af1aaa",
+      "bytes": 21921
     },
     {
       "path": "skills/axiom-integration/skills/accessorysetupkit-ref.md",
@@ -928,8 +928,8 @@
     },
     {
       "path": "skills/axiom-integration/skills/app-intents-ref.md",
-      "sha256": "eb03fe7e2a07ae316287ccb268abbfaba0d43b9800b22daf2362d7480dfd0a4d",
-      "bytes": 79191
+      "sha256": "9d7841d3875bbb3a0f7b599b7d8c0855344df7c808d22c272815cda91d8fc624",
+      "bytes": 84275
     },
     {
       "path": "skills/axiom-integration/skills/app-intents.md",
@@ -1078,8 +1078,8 @@
     },
     {
       "path": "skills/axiom-integration/skills/siri-ai.md",
-      "sha256": "2f2bff2a6d4798d97e6f07249b07070838c644013fe4375c4b2a6be143c6f604",
-      "bytes": 34203
+      "sha256": "3e258a638a9ecf8ffc082eb4bbf1694bbf36258f02f55a2736fb50c4337cfa3d",
+      "bytes": 35107
     },
     {
       "path": "skills/axiom-integration/skills/siri-audio-diag.md",
@@ -1974,7 +1974,7 @@
   ],
   "totals": {
     "files": 394,
-    "bytes": 8274090
+    "bytes": 8280290
   },
   "excludedMirrors": 32,
   "classes": {

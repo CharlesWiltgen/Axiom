@@ -95,6 +95,46 @@ List(landmarks) { landmark in
 }
 ```
 
+Not a view per entity (Canvas, Metal, `CALayer`, a custom list or tab strip that tracks its own selection)? Return elements on demand: SwiftUI `.appEntityUIElements { context in … }`, UIKit/AppKit `view.appEntityUIElementProvider = { view, context in … }`. Return the elements that match any of `context.requests` (`.visible(rect:)`: intersects the rect; `.selected`), `bounds` in the providing view's coordinates; order doesn't matter. In UIKit and AppKit, capture the state and reassign the closure when it changes. `ElementsRequest` is non-frozen, so Swift 6 requires `@unknown default`. Not `context.queryRect` (no such member) or bare `State(isSelected:)` (write `.init(isSelected:)`), as Apple's doc samples do.
+
+```swift
+Canvas { ctx, _ in for note in notes { ctx.fill(Path(note.frame), with: .color(.yellow)) } }
+    .appEntityUIElements { context in
+        notes.compactMap { note in
+            let wanted = context.requests.contains {
+                switch $0 {
+                case .visible(let rect): note.frame.intersects(rect)
+                case .selected: note.isSelected
+                @unknown default: false
+                }
+            }
+            guard wanted else { return nil }
+            return AppEntityUIElement(
+                identifier: EntityIdentifier(for: NoteEntity.self, identifier: note.id),
+                bounds: note.frame,
+                state: .init(isSelected: note.isSelected))
+        }
+    }
+```
+
+UIKit and AppKit tables and collections: don't tag reused cells. Set `appIntentsDataSource` (a weak reference) and return an identifier per row or item: `UITableViewAppIntentsDataSource`, `UICollectionViewAppIntentsDataSource`, `NSTableViewAppIntentsDataSource` (also has `outlineView(_:appEntityIdentifierFor:)` for `NSOutlineView`), `NSCollectionViewAppIntentsDataSource`. Every requirement has a default, so a wrong label or a non-optional return compiles and is never called. Swift warns ("nearly matches defaulted requirement") only when the conformance is declared in its own extension, so declare it there and copy the signature exactly. `appEntityIdentifier` exists on `UIView`/`NSView`, not on view controllers.
+
+```swift
+final class NotesViewController: UIViewController, UITableViewAppIntentsDataSource {
+    let tableView = UITableView()
+    var notes: [Note] = []
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        tableView.appIntentsDataSource = self
+    }
+
+    func tableView(_ tableView: UITableView, appEntityIdentifierForRowAt indexPath: IndexPath) -> EntityIdentifier? {
+        EntityIdentifier(for: NoteEntity.self, identifier: notes[indexPath.row].id)
+    }
+}
+```
+
 ---
 
 ## Core Concepts
@@ -1359,7 +1399,7 @@ struct TimezoneQuery: EnumerableEntityQuery {
 
 ### On-Screen Content Tagging
 
-Tag the active screen so Spotlight suggests its entity for parameters. SwiftUI, lists and selection: Onscreen Entities above. In UIKit, a view takes `view.appEntityIdentifier`; a view controller sets its `NSUserActivity`:
+Tag the active screen so Spotlight suggests its entity for parameters. SwiftUI, lists and selection: Onscreen Entities above. In UIKit and AppKit, a view takes `view.appEntityIdentifier`; tables and collections use `appIntentsDataSource`, custom-drawn views `appEntityUIElementProvider` (Onscreen Entities above); a view controller sets its `NSUserActivity`:
 
 ```swift
 // In your detail view controller
@@ -1572,6 +1612,35 @@ struct SendMessageIntent {
 
 `@AppEntity` / `@AppIntent` / `@AppEnum` replace the deprecated `@AssistantEntity` / `@AssistantIntent` / `@AssistantEnum` (the SDK marks the old names `deprecated, renamed:` to these). Adopt `IndexedEntity` so Siri resolves your content by *meaning* (semantic search over the Spotlight index), not just exact text — the recommended path for the best Siri experience; use `EntityStringQuery` when data is too large/remote/volatile to index.
 
+#### Moving an existing intent onto a schema
+
+If its parameters already match the schema and the deployment target is at least the schema's release, add the macro; nothing else changes. Otherwise saved shortcuts break: leave the old intent alone and add a schema intent beside it, marked `isAssistantOnly` so Shortcuts doesn't show a duplicate pair. Below the schema's release, gate the new intent and its schema types (`skills/app-schemas-ref.md`, Platforms), never the old one.
+
+```swift
+@AppIntent(schema: .video.playContent)
+struct PlayVideoIntent {
+    static let isAssistantOnly = true
+    var content: VideoContent
+    func perform() async throws -> some IntentResult { .result() }
+}
+```
+
+Later, remove `isAssistantOnly` so the new intent shows in Shortcuts, then deprecate the old one so Shortcuts points people to it, and delete it in a later release:
+
+```swift
+struct PlayMovieIntent: AppIntent, DeprecatedAppIntent {
+    static let title: LocalizedStringResource = "Play Movie"
+    static var deprecation: IntentDeprecation<PlayVideoIntent> { .init(message: "Use Play Video instead.", replacedBy: PlayVideoIntent.self) }
+    @Parameter var movie: MovieEntity
+    func perform() async throws -> some IntentResult { .result() }
+}
+```
+
+- Only schema types read `isAssistantOnly` (`@AppIntent/@AppEntity/@AppEnum(schema:)`). On a plain or `@AppIntent(.tool)` intent it compiles and exports nothing (measured in the exported metadata).
+- Don't use `isDiscoverable = false` for this: its doc comment says it hides the intent from Siri and Spotlight as well as Shortcuts.
+- Below 27.3 the old intent can't name a 27.3 type: keep it `: AppIntent` and add the deprecation in an `@available(iOS 27.3, tvOS 27.3, visionOS 27.3, *) @available(macOS, unavailable) @available(watchOS, unavailable) extension PlayMovieIntent: DeprecatedAppIntent { … }` (compiles at a 26 target; whether it exports there is unmeasured).
+- Apple's Xcode guide says to remove `isAssistantOnly` after retiring the old intent; DocC says before. Follow DocC, or people have nothing to rebuild their shortcuts with.
+
 ### Available domains
 
 Apple groups the domains in three tiers. It documents the primary domains as making actions available to Apple Intelligence and Siri, and the Shortcuts-specific domains as making them available in the Shortcuts app.
@@ -1593,7 +1662,7 @@ No domain exists on watchOS; on tvOS there is only Video (from 27.3) plus `.syst
 
 ### Use-case groups `OS27`
 
-Some Siri flows need several schemas, called a use-case group: Message Sending (`sendMessage` + `draftMessage`), Mail Composing, Replying, and Forwarding (with `saveDraft`, `updateDraft`, `sendDraft`), Cancel Alarm (`dismissAlarm` + `updateAlarm`), Start Navigation (with a `maps.place` `IntentValueQuery`), Play Audio, Play Video (`playContent` + an `IntentValueQuery`), and Install Application. Adopt part of a group and the build **warns**, with a fix-it stub: `App Intents use case 'Message Sending' is missing the schema 'messages.draftMessage'`. The build still succeeds (measured on Xcode 27.3 beta 27C5020n), but Apple says to adopt the whole group to reach Siri AI, so treat the warning as required work. Fill in the stub: wire your entities and inject dependencies. `perform()` has no actor isolation: `await` main-actor calls, and mark it `@MainActor` only when most of it is UI work. A Siri run may have no scene, so update the model, not view state (`skills/app-intents.md`).
+Some Siri flows need several schemas, called a use-case group: Message Sending (`sendMessage` + `draftMessage`), Mail Composing, Replying, and Forwarding (with `saveDraft`, `updateDraft`, `sendDraft`), Cancel Alarm (`dismissAlarm` + `updateAlarm`), Start Navigation (with a `maps.place` `IntentValueQuery`), Play Audio and Play Video (`playAudio`/`playContent` + an `IntentValueQuery`), and Install Application. Adopt part of a group and the build **warns** (not for Play Audio or Play Video: on 27.3 beta 2 the toolchain defines them without the query, and a `VideoSearch` query doesn't compile yet, `skills/siri-ai.md` Video apps), with a fix-it stub: `App Intents use case 'Message Sending' is missing the schema 'messages.draftMessage'`. The build still succeeds (measured on Xcode 27.3 beta 27C5020n), but Apple says to adopt the whole group to reach Siri AI, so treat the warning as required work. Fill in the stub: wire your entities and inject dependencies. `perform()` has no actor isolation: `await` main-actor calls, and mark it `@MainActor` only when most of it is UI work. A Siri run may have no scene, so update the model, not view state (`skills/app-intents.md`).
 
 Extra members beyond a schema: an extra intent `@Parameter` must be optional (`Intent parameters not defined by AppSchemaIntent 'calendar.createEvent' must be optional`, a halting error). An extra entity property can be non-optional, but it's exported only with `@Property`; schema-defined properties get it implicitly. Apple says Apple Intelligence reads only schema-defined members and extras serve Shortcuts.
 

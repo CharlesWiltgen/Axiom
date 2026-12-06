@@ -224,7 +224,7 @@ If no area argument:
    - Find NavigationStack/sheet/TabView → suggest ux-flow audit
    - Find NavigationStack paths or deep-link handling (`.onOpenURL`, `NavigationPath`) → suggest swiftui-nav audit
    - Find `import StoreKit` / `Product.products(for:` / `Transaction.updates` → suggest iap audit
-   - Find `ToolIntent` / `@AppIntent(.tool` / a `.skillsbundle` → suggest siri-ai audit
+   - Find `import AppIntents` / a `.skillsbundle` → suggest siri-ai audit
    - Find `import GRDB` / `DatabaseQueue` / `DatabasePool` → suggest grdb-performance audit
    - Find NSTextLayoutManager / TextKit usage → suggest textkit audit
    - Find NWConnection / NetworkConnection / URLSession → suggest networking audit
