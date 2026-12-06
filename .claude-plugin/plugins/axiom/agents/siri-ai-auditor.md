@@ -40,6 +40,7 @@ Grep:
   - `EntityQuery|EntityStringQuery|EnumerableEntityQuery|IndexedEntityQuery|EntityPropertyQuery` — queries
   - `@Dependency|@AppDependency|AppDependencyManager`      — dependencies
   - `indexAppEntities|IndexedEntity`                       — Spotlight indexing
+  - `authenticationPolicy`                                 — intent, entity and property policies
   - `IPHONEOS_DEPLOYMENT_TARGET|MACOSX_DEPLOYMENT_TARGET|XROS_DEPLOYMENT_TARGET|WATCHOS_DEPLOYMENT_TARGET|TVOS_DEPLOYMENT_TARGET|SUPPORTED_PLATFORMS` — targets
 ```
 
@@ -92,8 +93,10 @@ An entity `id` built from `UUID()` at construction, an array index, a database r
 ### 13. AppEnum Values That Move (MEDIUM/HIGH)
 `enum X: Int, AppEnum` with implicit raw values, or `String, AppEnum` cases without explicit `= "…"`, used as a tool or intent parameter. Saved shortcuts store the raw value. Also any case missing from `caseDisplayRepresentations` (HIGH/HIGH: run-time crash).
 
-### 14. Sensitive Property Still Discoverable (HIGH/MEDIUM)
+### 14. Sensitive Property Exposed (HIGH/MEDIUM)
 `visibility: .internal` combined with `indexingKey:` or `customIndexingKey:`; or `.internal` on a schema-defined property of an `@AppEntity(schema:)` type, which the schema still maps to a Spotlight key (measured: `.photos.asset` `location` → `place`). Fix: keep the data out of that property.
+
+Also a tool whose return type contains an entity `E` (`ReturnsValue<E>`, `ReturnsValue<E?>`, `ReturnsValue<[E]>`) when the tool's effective `authenticationPolicy` is weaker than the strictest one `E` sets: `static let`/`static var authenticationPolicy` on `E` or an extension of it (27.3), or `authenticationPolicy:` on any `@Property`/`@ComputedProperty`/`@DeferredProperty`. Order: `.alwaysAllowed` < `.requiresAuthentication` < `.requiresLocalDeviceAuthentication`. Resolve the tool's policy through protocol extensions; a missing one is `.alwaysAllowed`, except on a schema intent, which inherits the schema's default (MEDIUM/LOW: the default isn't in the source, and 176 of 367 schema intents default to `.alwaysAllowed`). An explicit policy on a schema intent is the effective one, since a weaker one fails the build. `.requiresAuthentication` against a `.requiresLocalDeviceAuthentication` property is MEDIUM/LOW (untested: it runs on a locked device when an unlocked Apple Watch makes the request). On iPadOS 27.3 beta 3, Siri read the protected property off the returned entity on a locked device. Fix: give the tool that strictest policy (with it, Siri asked for the unlock; measured on one app); it then won't run locked, even for unprotected properties. On a schema intent, if the build then fails with `requires that 'authenticationPolicy' be at least as restrictive as …`, the default already covers the entity: remove the line.
 
 ### 15. Generable Entity Holding an App-Owned Entity (CRITICAL/HIGH)
 An `@AppEntity(.generable)` / `GenerableEntity` type with a property whose type is a non-generable `AppEntity`. The build's metadata step fails and exports no App Intents metadata at all. Fix: move it to its own intent parameter.

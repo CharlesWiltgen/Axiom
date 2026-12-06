@@ -8,7 +8,7 @@ Scans your App Intents code and App Skills to check whether Siri AI can find, ch
 - Checks that tools have the titles and descriptions Siri's model reads, and that the entities they use expose described properties Siri can read and find
 - Finds intents that crash when Siri launches your app in the background because a `@Dependency` value is registered too late, and dependencies declared on entities or enums, which are never filled in
 - Finds results the system can't see, errors Siri shows as "something went wrong", irreversible work that can repeat when an intent re-runs, donations made from inside an intent, and URL opening that fails in an extension
-- Checks entity identifiers and enum values that saved shortcuts depend on, and sensitive properties that stay discoverable in Spotlight
+- Checks entity identifiers and enum values that saved shortcuts depend on, sensitive properties that stay discoverable in Spotlight, and tools that return protected entity data without requiring an unlock
 - Validates `Skills.skillsbundle` files, where one error means the app ships no skills at all
 - Flags tools for requests a built-in app already handles, such as creating a meeting or setting a timer. In testing, those requests went to the built-in app unless they named the app, even when its content was indexed. The auditor suggests adopting the matching schema or making the tool's description app-specific, and showing users example requests that include your app's name
 - Finds look-up tools that speak their answer, which ends Siri's turn before an App Skill's acting tool can run
