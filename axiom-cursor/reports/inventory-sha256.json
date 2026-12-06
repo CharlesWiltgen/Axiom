@@ -113,8 +113,8 @@
     },
     {
       "path": "agents/performance-profiler.md",
-      "sha256": "84462863fe12f0263fa1292a0256999c9294184f24aca2a886de4904026ef2fd",
-      "bytes": 18437
+      "sha256": "21d08431400da7956c3766c6780723e0352e318ae73820c0a4cde11d721c92a3",
+      "bytes": 18810
     },
     {
       "path": "agents/resize-auditor.md",
@@ -438,8 +438,8 @@
     },
     {
       "path": "skills/axiom-ai/skills/coreml-diag.md",
-      "sha256": "8c26a8fccb66b3300f7ea6e7ce03f3d42ff87bd7bacfb245fb8375ffe37a74cd",
-      "bytes": 17058
+      "sha256": "540735a6abf72135f5757e994695d3f31c261077c277357f32da02242afd197e",
+      "bytes": 17067
     },
     {
       "path": "skills/axiom-ai/skills/coreml-ref.md",
@@ -1503,8 +1503,8 @@
     },
     {
       "path": "skills/axiom-performance/skills/xctrace-ref.md",
-      "sha256": "3ffacf7d4effc0e62228a414c58914813c163f1d59eb20cb7259a82b3eea59de",
-      "bytes": 17968
+      "sha256": "4b6eccc5f939e0d12ca7f7c57286cff58cdfd91a76b207e04fdef53324c9cfcd",
+      "bytes": 18528
     },
     {
       "path": "skills/axiom-security/SKILL.md",
@@ -1823,8 +1823,8 @@
     },
     {
       "path": "skills/axiom-tools/skills/xcprof-ref.md",
-      "sha256": "c3e2ed111e840ee7ebd641b89f718d6549b5f8cd1286328300cc3c754abc521a",
-      "bytes": 26251
+      "sha256": "97eabcbeace80cbac12638bb8a74547b9aa7716a345deb4624b2ef03e1d999be",
+      "bytes": 26967
     },
     {
       "path": "skills/axiom-tools/skills/xcsym-ref.md",
@@ -1974,7 +1974,7 @@
   ],
   "totals": {
     "files": 394,
-    "bytes": 8268638
+    "bytes": 8270296
   },
   "excludedMirrors": 32,
   "classes": {

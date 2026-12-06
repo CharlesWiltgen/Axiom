@@ -181,6 +181,7 @@ Use `xcprof compare <baseline> <current>` (MCP-only clients: `axiom_xcprof_compa
 | every family `not_present` | wrong preset for the question | re-record with the matching preset |
 | frames are `0x…` | stripped build | pass `--dsym <path>` (MCP-only clients: `dsym`) |
 | SwiftUI template recording fails on a simulator (Hitches unsupported) | the Simulator can't record SwiftUI | record on a Mac or a physical device |
+| record fails: "xctrace could not reach the device although it is connected" or "neither xctrace nor devicectl could reach the device" | an idle Wi-Fi connection the automatic wake didn't revive, or a device that is locked or off the Mac's network | retry once; if it fails again, ask the user to unlock the device and keep it on the Mac's network, or connect it by USB |
 | `swiftui` `partial`: no app view update attributed (views created before recording started) | attached to a screen that was already built | start the recording, then open the slow screen |
 
 ## Tips for better profiles

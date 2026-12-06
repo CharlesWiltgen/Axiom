@@ -64,6 +64,8 @@ xcrun xctrace record --instrument 'CPU Profiler' --device 'iPhone 17 Pro' --atta
 xcrun xctrace record --instrument 'CPU Profiler' --device 1A2B3C4D-5E6F-7890-ABCD-EF1234567890 --all-processes --time-limit 10s
 ```
 
+**Physical device over Wi-Fi** (iPadOS 27.3, Xcode 27.3; not tested over USB): attach with the device's name, since `--device <UDID> --attach` fails with "Cannot find process" while the name attaches (`--device <UDID> --launch` worked). An idle wireless connection lists the device under `== Devices Offline ==` and makes every recording fail after ~30 s with "Timed out waiting for device to boot", although the device is reachable: run `xcrun devicectl device info processes --device <udid>` just before `xctrace record`. `xcprof record` does both for you.
+
 ### Recording Options
 
 | Flag | Description |

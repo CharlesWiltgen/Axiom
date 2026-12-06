@@ -19,7 +19,7 @@ Runtime failures of your own Core ML models (`MLModel`, `.mlpackage` compiled to
 2. Profile on a device. Xcode 27.1 ships the Core ML instrument but **no Core ML template**; add it by name:
 
 ```bash
-xcrun xctrace record --template 'Time Profiler' --instrument 'Core ML' --instrument 'Neural Engine' --instrument 'GPU' --device <UDID> --attach <AppName>
+xcrun xctrace record --template 'Time Profiler' --instrument 'Core ML' --instrument 'Neural Engine' --instrument 'GPU' --device '<device name>' --attach <AppName>
 ```
 
 3. Separate `Load` intervals from `Prediction` intervals before optimizing either.
