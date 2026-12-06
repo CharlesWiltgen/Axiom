@@ -657,18 +657,18 @@ struct BookEntity: AppEntity {
 ### Authentication Policies
 
 ```swift
-struct ViewAccountIntent: AppIntent {
-    // No authentication required
+struct StartTimerIntent: AppIntent {
+    // Runs on a locked device; return nothing that needs an unlock
     static let authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
 }
 
 struct TransferMoneyIntent: AppIntent {
-    // Requires user to be logged in
+    // Needs an unlocked device; a request from an unlocked paired device (Apple Watch) counts
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 }
 
 struct UnlockVaultIntent: AppIntent {
-    // Requires device unlock (Face ID/Touch ID/passcode)
+    // Needs the device running the intent unlocked, whichever device asked
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
 }
 ```
@@ -679,7 +679,7 @@ struct UnlockVaultIntent: AppIntent {
 
 A schema-adopting intent becomes a tool in the Siri Toolbox — the *model* decides when to call it and generates its arguments, so prompt injection can attempt to invoke your intent without user intent. The App Intents system adds two guardrails:
 
-**Inherited authentication policy.** Schemas carry their own default `authenticationPolicy`, set internally based on each schema's sensitivity and the data it handles. Your intent is automatically assigned the schema's default — no code needed. You can still set the property explicitly; never go weaker than the schema's default. A weaker override is **not** a compiler diagnostic — a plain `swiftc` build accepts `.alwaysAllowed` on any schema — so don't wait for a build error to catch it; the schema-validation machinery carries the `valueLowerThanMinimum` check. Review your intents with lock-screen behavior in mind — Siri runs on the lock screen, so an attacker in physical possession of a locked device can attempt to invoke intents.
+**Inherited authentication policy.** Schemas carry their own default `authenticationPolicy`, set internally based on each schema's sensitivity and the data it handles. Your intent is automatically assigned the schema's default — no code needed. You can set the property explicitly, but only at least as strict as the default: a weaker one compiles, then fails the build in the App Intents metadata step, which exports no metadata at all: `AppSchemaIntent 'photos.openAlbum' requires that 'authenticationPolicy' be at least as restrictive as '.requiresLocalDeviceAuthentication'` (Xcode 27.3 beta 2). Inheriting the default doesn't mean a locked device is refused: 176 of the 367 schema intents in the toolchain's schema database default to `.alwaysAllowed` (49 `.requiresAuthentication`, 142 `.requiresLocalDeviceAuthentication`). Review your intents with lock-screen behavior in mind — Siri runs on the lock screen, so an attacker in physical possession of a locked device can attempt to invoke intents.
 
 **Risk-based contextual confirmations.** Schemas also carry internal risk metadata derived from side effects — deleting device state, exfiltrating data, and updating shared content are flagged risky. Before execution, the system combines that static metadata with dynamic system state to evaluate overall risk; high-risk invocations trigger an automatic user confirmation, and declining blocks execution entirely. Risk is subtle: even a seemingly harmless `createTimer` schema accepts a model-generated label string an attacker could poison and later read back via a list query — which is why the dynamic-state half of the evaluation exists and why low-stakes schemas still confirm in some contexts.
 

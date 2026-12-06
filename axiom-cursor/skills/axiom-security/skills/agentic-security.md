@@ -167,7 +167,7 @@ struct DeletePhotoIntent: DeleteIntent {
 }
 ```
 
-This example is a plain custom intent; the property works the same on schema-adopting intents. For those, from the 27 cycle: each schema carries a **default** `authenticationPolicy` based on its sensitivity, automatically assigned to your intent. You can override it — but only to a **stricter** policy; a weaker override is a build error that reports the minimum allowed policy.
+This example is a plain custom intent; the property works the same on schema-adopting intents. For those, from the 27 cycle: each schema carries a **default** `authenticationPolicy` based on its sensitivity, automatically assigned to your intent. You can override it — but only to one **at least as strict**; a weaker override is a build error that reports the minimum allowed policy.
 
 Review every intent with lock-screen behavior in mind: would you be comfortable with this action running on a device you just lost?
 

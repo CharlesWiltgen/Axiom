@@ -138,8 +138,8 @@
     },
     {
       "path": "agents/siri-ai-auditor.md",
-      "sha256": "3f4cf450377e13b4ca5d1e8efbf4d92b5800e66429cc5c6149b27934f5e223d2",
-      "bytes": 19913
+      "sha256": "bfa3815d84d711b7d6285d13244b13ca19429bdfc0f5e10b26ac69e4499c02ef",
+      "bytes": 21448
     },
     {
       "path": "agents/spm-conflict-resolver.md",
@@ -928,8 +928,8 @@
     },
     {
       "path": "skills/axiom-integration/skills/app-intents-ref.md",
-      "sha256": "cf15648d21e22fdccb2617ce3daf1e447f1d46733dfe799299575e62720e347b",
-      "bytes": 84696
+      "sha256": "f141190dbd0ebb6606f67926b5483a323cc1048dd09aeb91e27fb43fc066869a",
+      "bytes": 85064
     },
     {
       "path": "skills/axiom-integration/skills/app-intents.md",
@@ -1078,8 +1078,8 @@
     },
     {
       "path": "skills/axiom-integration/skills/siri-ai.md",
-      "sha256": "3e258a638a9ecf8ffc082eb4bbf1694bbf36258f02f55a2736fb50c4337cfa3d",
-      "bytes": 35107
+      "sha256": "4cda8b53170dcf83686aa667eb56c1610bbbb7946f27f07c851a22cc01de56bb",
+      "bytes": 36986
     },
     {
       "path": "skills/axiom-integration/skills/siri-audio-diag.md",
@@ -1098,8 +1098,8 @@
     },
     {
       "path": "skills/axiom-integration/skills/siri-evaluations-ref.md",
-      "sha256": "abb937969647453d250f72220675888df442bf7f40829e3f2cadf17482f5e77f",
-      "bytes": 20615
+      "sha256": "691b3486370b6e217b16423cbab191e0681e5d6520b094d81d35ca3e1d53cb9e",
+      "bytes": 20994
     },
     {
       "path": "skills/axiom-integration/skills/siri-notes-reminders.md",
@@ -1513,8 +1513,8 @@
     },
     {
       "path": "skills/axiom-security/skills/agentic-security.md",
-      "sha256": "9cf3626558ae031554f77f271e421c90001a85a728a8f886ce57e2ba816f86a9",
-      "bytes": 17442
+      "sha256": "0df8b3747826f544ef3341d69e008c191d63c77a73b190ed15882eb6a7658578",
+      "bytes": 17447
     },
     {
       "path": "skills/axiom-security/skills/app-attest.md",
@@ -1974,7 +1974,7 @@
   ],
   "totals": {
     "files": 394,
-    "bytes": 8282057
+    "bytes": 8286223
   },
   "excludedMirrors": 32,
   "classes": {
