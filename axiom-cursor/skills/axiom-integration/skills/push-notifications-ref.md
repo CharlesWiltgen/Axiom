@@ -610,6 +610,29 @@ try await UNUserNotificationCenter.current().add(request)
 
 ---
 
+## Notification Entities `OS27`
+
+Attach the app entities a notification is about, so Siri and Apple Intelligence can use them as context (Apple's "Providing contextual cues to Apple Intelligence and Siri"). The property is plural, `UNMutableNotificationContent.appEntityIdentifiers: [EntityIdentifier]`, from the UserNotifications–AppIntents cross-import overlay (import both); the article's singular `appEntityIdentifier` doesn't exist. Attach only entities the notification is about.
+
+```swift
+import AppIntents
+import UserNotifications
+
+func notifyShipped(_ order: OrderEntity) async throws {
+    let content = UNMutableNotificationContent()
+    content.title = "Your order shipped"
+    if #available(anyAppleOS 27, *) {
+        content.appEntityIdentifiers = [EntityIdentifier(for: order)]
+    }
+    let request = UNNotificationRequest(identifier: order.id, content: content, trigger: nil)
+    try await UNUserNotificationCenter.current().add(request)
+}
+```
+
+Remote notifications: Apple's APNs payload docs define no entity key. Send your own ID in the payload (with `"mutable-content": 1`) and set `EntityIdentifier(for: OrderEntity.self, identifier: id)` on the `mutableCopy()` in the service extension (unlike Now Playing's, this property isn't extension-unavailable). Whether the system resolves entities set there is unmeasured.
+
+---
+
 ## Live Activity Push Headers
 
 ### Required Headers

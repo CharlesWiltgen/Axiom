@@ -135,6 +135,8 @@ final class NotesViewController: UIViewController, UITableViewAppIntentsDataSour
 }
 ```
 
+Beyond views `OS27`, system surfaces that show your data take entities too: notifications (`content.appEntityIdentifiers`; `skills/push-notifications-ref.md` (Notification Entities)), Now Playing (`axiom-media (skills/now-playing.md)`, Entity annotations), alarms (`skills/alarmkit-ref.md` (App Entity Association)). None of them uses `AppEntityAnnotatable`, and conforming another type to it yourself delivers nothing.
+
 ---
 
 ## Core Concepts

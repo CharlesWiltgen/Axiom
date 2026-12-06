@@ -43,6 +43,7 @@ Questions you can ask your assistant that will draw from this reference:
 - Categories and actions (`UNNotificationCategory`, `UNNotificationAction`, action icons)
 - Service extension API (`UNNotificationServiceExtension` lifecycle, attachment types and limits, `mutable-content`)
 - Local notifications (time, calendar, and location triggers, and their limitations)
+- Notification entities (`appEntityIdentifiers`, so Siri and Apple Intelligence can use the app entities a notification is about as context)
 - Live Activity push (headers, event types, update, start, and end payloads, push-to-start and activity push tokens)
 - Broadcast push API (channel model, channel storage policies)
 - Command-line testing (JWT generation, curl, Simulator push and payload files)

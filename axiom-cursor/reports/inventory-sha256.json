@@ -928,8 +928,8 @@
     },
     {
       "path": "skills/axiom-integration/skills/app-intents-ref.md",
-      "sha256": "9d7841d3875bbb3a0f7b599b7d8c0855344df7c808d22c272815cda91d8fc624",
-      "bytes": 84275
+      "sha256": "cf15648d21e22fdccb2617ce3daf1e447f1d46733dfe799299575e62720e347b",
+      "bytes": 84696
     },
     {
       "path": "skills/axiom-integration/skills/app-intents.md",
@@ -1058,8 +1058,8 @@
     },
     {
       "path": "skills/axiom-integration/skills/push-notifications-ref.md",
-      "sha256": "bfd5525b9662fc0aa13de6e0c522a71ea93a8c383719d91a0f9b2c81c68501dc",
-      "bytes": 23903
+      "sha256": "55f76a8cf7ed7e8686033f3cec2e63af3c1cf321d006c9b2965b0692d55684f1",
+      "bytes": 25249
     },
     {
       "path": "skills/axiom-integration/skills/push-notifications.md",
@@ -1974,7 +1974,7 @@
   ],
   "totals": {
     "files": 394,
-    "bytes": 8280290
+    "bytes": 8282057
   },
   "excludedMirrors": 32,
   "classes": {
