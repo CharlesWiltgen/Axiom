@@ -1,6 +1,6 @@
 # Skill Map
 
-Visual overview of Axiom's two-layer routing architecture. <!--ax:routers-->27<!--/ax--> routers organize <!--ax:skills-->289<!--/ax--> skills, <!--ax:agents-->44<!--/ax--> agents, and <!--ax:commands-->18<!--/ax--> commands into discoverable domains.
+Visual overview of Axiom's two-layer routing architecture. <!--ax:routers-->27<!--/ax--> routers organize <!--ax:skills-->290<!--/ax--> skills, <!--ax:agents-->44<!--/ax--> agents, and <!--ax:commands-->18<!--/ax--> commands into discoverable domains.
 
 ## How It Works
 
@@ -23,7 +23,7 @@ Each card is one router. **Discipline** skills teach idiomatic workflows and bes
 | Category | Count |
 |----------|-------|
 | Routers | <!--ax:routers-->27<!--/ax--> |
-| Skills | <!--ax:skills-->289<!--/ax--> |
+| Skills | <!--ax:skills-->290<!--/ax--> |
 | Agents | <!--ax:agents-->44<!--/ax--> |
 | Commands | <!--ax:commands-->18<!--/ax--> |
 

@@ -1682,6 +1682,26 @@
       "axiom-integration--eventkit"
     ]
   },
+  "axiom-integration--siri-video": {
+    "category": "integration",
+    "tags": [
+      "siri",
+      "playcontent",
+      "videosearch",
+      "watchlist",
+      "trailer",
+      "movie",
+      "tvos",
+      "streaming"
+    ],
+    "related": [
+      "axiom-integration",
+      "axiom-integration--app-schemas-ref",
+      "axiom-integration--siri-ai",
+      "axiom-integration--siri-audio",
+      "axiom-media--now-playing"
+    ]
+  },
   "axiom-integration--storekit-ref": {
     "category": "integration",
     "tags": [

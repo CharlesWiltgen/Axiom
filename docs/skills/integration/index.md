@@ -30,6 +30,7 @@ flowchart LR
         app_intents_ref["app-intents-ref"]:::reference
         siri_ai["siri-ai"]:::discipline
         siri_audio["siri-audio"]:::discipline
+        siri_video["siri-video"]:::discipline
         siri_notes_reminders["siri-notes-reminders"]:::discipline
         app_discoverability["app-discoverability"]:::discipline
         extensions_widgets["extensions-widgets"]:::discipline
@@ -184,6 +185,18 @@ Making "play X in MyApp" work with every kind of Siri:
 **When to use:** Adding Siri playback, liking, or add-to-playlist to a music, podcast, audiobook, or radio app, or debugging Siri requests that don't play
 
 **Requirements:** iOS, iPadOS, macOS, or visionOS 27+ (Audio schemas)
+
+### [Siri for Video Apps](./siri-video)
+
+Making "play X in MyApp", trailers, and the watch list work with Siri AI:
+- **Video schema domain** – Movie, TV show, season, episode, and creator-video entities, plus the play, trailer, and watch-list intents
+- **Findable titles** – A searchable query everywhere, and Spotlight indexing except on tvOS, whose SDK has none
+- **The search query gap** – The `VideoSearch` query Apple describes doesn't compile yet; playback works without it
+- **Shared targets** – One file for iOS, tvOS, and visionOS that stays out of native macOS and watchOS
+
+**When to use:** Adding Siri playback, trailers, or a watch list to a video, streaming, or TV app, or checking why a play request seems to do nothing
+
+**Requirements:** iOS, iPadOS, tvOS, or visionOS 27.3+ on a device with Apple Intelligence
 
 ### [Siri for Notes, Lists, and Reminders Apps](./siri-notes-reminders)
 

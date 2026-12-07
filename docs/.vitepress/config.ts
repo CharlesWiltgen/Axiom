@@ -472,6 +472,7 @@ export default withMermaid(defineConfig({
             { text: 'Siri AI: Custom Actions and Content', link: '/skills/integration/siri-ai' },
             { text: 'Siri for Audio Apps', link: '/skills/integration/siri-audio' },
             { text: 'Siri for Notes, Lists, and Reminders Apps', link: '/skills/integration/siri-notes-reminders' },
+            { text: 'Siri for Video Apps', link: '/skills/integration/siri-video' },
             { text: 'Suggested Actions (Apple Intelligence)', link: '/skills/integration/suggested-actions' },
             { text: 'System Media Routing (Casting)', link: '/skills/integration/system-media-routing' },
             { text: 'Tap to Pay on iPhone', link: '/skills/integration/tap-to-pay' },

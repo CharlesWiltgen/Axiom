@@ -158,6 +158,7 @@ Skills are the Apple-platform guidance Axiom gives your assistant, which loads t
 | [**photo-library**](/skills/integration/photo-library) | `PHPickerViewController`, `PhotosPicker`, photo selection and access |
 | [**siri-audio**](/skills/integration/siri-audio) | Siri playback in audio apps — the Audio schema domain (iOS 27), SiriKit media for classic Siri, and Now Playing commands |
 | [**siri-notes-reminders**](/skills/integration/siri-notes-reminders) | Siri in notes, list, and to-do apps — moving from the deprecated SiriKit Lists and Notes intents to the Notes and Reminders schemas (iOS 27) |
+| [**siri-video**](/skills/integration/siri-video) | Siri playback in video apps — the Video schema domain (27.3), findable titles on iOS and tvOS, trailers, and the watch list |
 | [**storekit-ref**](/reference/storekit-ref) | Complete StoreKit 2 API reference, including the iOS 26.4 and OS 27 additions |
 | [**tvos**](/skills/integration/tvos) | tvOS development — focus engine, top shelf, platform differences |
 

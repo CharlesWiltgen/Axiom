@@ -21,13 +21,13 @@ license: MIT
 
 | Symptom / Task | Reference |
 |----------------|-----------|
-| App Intents API lookup — a specific type, protocol, or modifier (writing or reviewing intents → `skills/app-intents.md` first; audio apps → `skills/siri-audio.md`) | See `skills/app-intents-ref.md` |
+| App Intents API lookup — a specific type, protocol, or modifier (writing or reviewing intents → `skills/app-intents.md` first; audio apps → `skills/siri-audio.md`; video apps → `skills/siri-video.md`) | See `skills/app-intents-ref.md` |
 | Writing or reviewing ANY App Intent, entity, or query — cold-launch `@Dependency` crash, `perform()` running twice, errors Siri shows as generic, results the system can't see, donations, `AppEnum` raw values, stable entity ids, long-running intents | See `skills/app-intents.md` |
 | Siri AI or Apple Intelligence calling custom actions — `@AppIntent(.tool)`, `ToolIntent`, `@AppEntity(.generable)`, property `description:`/`visibility:`, card snippets, `Skills.skillsbundle` App Skills, `sirimetadataanalyzer`, "make my app work with Siri AI" (27.3) | See `skills/siri-ai.md` |
 | Testing how Siri uses the app — SiriEvaluations, `SiriScenario`, `UserTurn`, `Calls`/`Finds`/`Loads` expectations, Siri evaluation reports (27.3) | See `skills/siri-evaluations-ref.md` |
 | Siri playback in an audio app ("play X in MyApp"), `.audio.*` schemas, `AudioSearch`, `INPlayMediaIntent` | See `skills/siri-audio.md` |
 | Audio schema members, parameters, enum cases, build errors; SiriKit media setup and authorization | See `skills/siri-audio-ref.md` |
-| Siri playback in a video app ("play X in MyApp"), `.video.*` schemas, `VideoSearch`, watch list | See `skills/siri-ai.md` (Video apps) |
+| Siri playback in a video, streaming, or TV app ("play X in MyApp", movies, shows, tvOS), `.video.*` schemas, `VideoSearch`, trailers, watch list/watchlist | See `skills/siri-video.md` |
 | Any schema domain's required parameters, properties, enum cases, return types, deprecated schemas; `Missing required parameter`/`property` and other schema build errors | See `skills/app-schemas-ref.md` |
 | Notes, to-do, or list app and Siri — SiriKit Lists/Notes (`INAddTasksIntent`, `INCreateNoteIntent`) deprecated in 27, `.notes.*`/`.reminders.*` schemas, watchOS | See `skills/siri-notes-reminders.md` |
 | Siri audio playback fails — "I can't play that", "hasn't added support for that with Siri", works only while the app is open, duplicate results | See `skills/siri-audio-diag.md` |
@@ -88,6 +88,7 @@ digraph integration {
     what -> "skills/siri-ai.md" [label="Siri AI custom\nactions (27.3)"];
     what -> "skills/siri-evaluations-ref.md" [label="test how Siri\nuses the app"];
     what -> "skills/siri-audio.md" [label="Siri playback in\nan audio app"];
+    what -> "skills/siri-video.md" [label="Siri playback in\na video app"];
     what -> "skills/app-schemas-ref.md" [label="schema domain\nshape / build error"];
     what -> "skills/siri-notes-reminders.md" [label="Siri in a notes /\nlist / to-do app"];
     what -> "skills/app-shortcuts-ref.md" [label="Shortcuts / phrases"];
@@ -113,7 +114,7 @@ digraph integration {
 
 1. Siri / App Intents / entity queries? → `skills/app-intents.md` (traps every intent must pass), then `skills/app-intents-ref.md` (API)
 1a. Audio app and Siri — "play X in MyApp", Audio schema domain, `AudioSearch`, SiriKit `INPlayMediaIntent`? → `skills/siri-audio.md`; exact shapes `skills/siri-audio-ref.md`; Siri won't play `skills/siri-audio-diag.md`
-1b. Video app and Siri — "play X in MyApp", Video schema domain, `VideoSearch`, watch list? → `skills/siri-ai.md` (Video apps); exact shapes `skills/app-schemas-ref.md` (Video)
+1b. Video, streaming, or TV app and Siri (iOS, tvOS, visionOS) — "play X in MyApp", movies/shows, Video schema domain, `VideoSearch`, trailers, watch list/watchlist? → `skills/siri-video.md`; exact shapes `skills/app-schemas-ref.md` (Video)
 1c. Adopting any `@AppIntent(schema:)`/`@AppEntity(schema:)`/`@AppEnum(schema:)`, or a schema build error? → `skills/app-schemas-ref.md` (every domain's required shape; migrating SiriKit Lists/Notes → 1d)
 1d. Notes/lists/to-do app and Siri, or SiriKit Lists/Notes deprecation warnings? → `skills/siri-notes-reminders.md`
 1e. Siri AI (27.3) calling the app's own actions — `@AppIntent(.tool)` (custom or Shortcuts-specific schema intents), `@AppEntity(.generable)`, property descriptions/visibility, card snippets, App Skills (`Skills.skillsbundle`), `sirimetadataanalyzer`, "make my app work with Siri AI / Apple Intelligence"? → `skills/siri-ai.md`; testing it with SiriEvaluations → `skills/siri-evaluations-ref.md`
