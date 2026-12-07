@@ -23,6 +23,7 @@ What the build enforces for every App Intents system schema (`@AppIntent(schema:
 - **Tiers** follow Apple's grouping. Apple documents Primary domains for Apple Intelligence and Siri, Shortcuts-specific domains for the Shortcuts app, and Single-purpose domains each for one system feature (the Japan side-button assistant, visual intelligence).
 - **Platforms.** No domain exists on watchOS. On tvOS there is only Video (27.3) and the one System row tagged tvOS, `.system.searchInApp` (27.3 beta 2 SDK). A domain's Platforms value applies to each of its rows unless the row is tagged. A row's tag is the newest release among the row itself and every type it names, schema or not; releases at the OS 26 floor print as the bare platform. For a deployment target below a row's release, gate every schema type, union and query with `@available` for that release, and exclude the platforms the domain lacks — watchOS and tvOS for every domain but Video (`.system.searchInApp` excludes only watchOS): for 27, `@available(anyAppleOS 27, *) @available(watchOS, unavailable) @available(tvOS, unavailable)`. Video is on tvOS but not macOS, so exclude watchOS and macOS instead. Without the exclusions, any target that also builds for a missing platform fails with `'reminders' is unavailable in watchOS` (or that domain's name).
 - **"deprecated in 27; use `.x.y`"** is the SDK's own deprecation. The replacements are themselves `OS27`. On a 27 deployment target, adopt the replacement. Below that, keep the deprecated schema for older releases and gate the replacement with `@available`.
+- **Default `authenticationPolicy`** is what the schema assigns to an intent that sets none, and the entity default Siri followed on a locked device (from the toolchain's schema database; `.alwaysAllowed` runs on a locked device). An explicit policy on a schema intent may only be at least as strict: a weaker one fails the build (`skills/app-intents-ref.md`, Inherited authentication policy). On a locked device, Siri's answers about a schema entity's properties followed the entity default, mostly without calling the app's tool (`skills/siri-ai.md`, Schema entities).
 - **Build warnings** under a domain are use-case checks. The build succeeds without them, but the named use case is incomplete. Each carries Xcode's fix-it. Only the census's own control code is shown here; leaving out another member of a group (Message Sending, Mail Composing/Replying/Forwarding, Cancel Alarm) gives the same kind of warning, measured on 27C5020n. On Xcode 27.2 the Maps warning printed only in a control build that also had schema errors; from 27.3 it prints in the clean build.
 
 ## Build Errors
@@ -48,6 +49,7 @@ Census: Xcode 27.3 (27C5035i), iphoneos 27.3 SDK. A control build adopting every
 ## Audio
 
 **Tier**: Primary. **Platforms**: OS27. **`.tool`**: blocked on every intent.
+**Default `authenticationPolicy`**: intents `.alwaysAllowed`; entities `.alwaysAllowed`.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -97,6 +99,7 @@ Census: Xcode 27.3 (27C5035i), iphoneos 27.3 SDK. A control build adopting every
 ## Calendar
 
 **Tier**: Primary. **Platforms**: OS27. **`.tool`**: blocked on every intent.
+**Default `authenticationPolicy`**: intents `.requiresAuthentication`, except `.alwaysAllowed` (`createEvent`); entities `.requiresAuthentication`, except `.alwaysAllowed` (`calendar`).
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -126,6 +129,7 @@ Enums with no required cases: `attendeeType`
 ## Camera
 
 **Tier**: Primary. **Platforms**: iOS, macOS, visionOS. **`.tool`**: blocked on `startCapture`, `switchDevice`; allowed on the rest.
+**Default `authenticationPolicy`**: intents `.alwaysAllowed`.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -140,6 +144,7 @@ Enums with no required cases: `captureDevice`, `captureDuration`, `captureMode`
 ## Clock
 
 **Tier**: Primary. **Platforms**: OS27. **`.tool`**: blocked on every intent.
+**Default `authenticationPolicy`**: intents `.alwaysAllowed`; entities `.alwaysAllowed`.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -173,6 +178,7 @@ Enums with no required cases: `captureDevice`, `captureDuration`, `captureMode`
 ## Mail
 
 **Tier**: Primary. **Platforms**: iOS, macOS, visionOS. **`.tool`**: blocked on every intent.
+**Default `authenticationPolicy`**: intents `.requiresAuthentication`, except `.requiresLocalDeviceAuthentication` (`openDraft`, `openMessage`); entities `.requiresAuthentication`, except `.requiresLocalDeviceAuthentication` (`mailbox`, `thread`).
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -202,6 +208,7 @@ Enums with no required cases: `category`
 ## Maps
 
 **Tier**: Primary. **Platforms**: OS27. **`.tool`**: blocked on every intent.
+**Default `authenticationPolicy`**: intents `.alwaysAllowed`, except `.requiresAuthentication` (`shareETA`, `stopShareETA`); entities `.requiresLocalDeviceAuthentication`, except `.alwaysAllowed` (`currentLocation`), `.requiresAuthentication` (`navigationSession`, `place`).
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -238,6 +245,7 @@ Build warnings (the build still succeeds):
 ## Messages
 
 **Tier**: Primary. **Platforms**: OS27. **`.tool`**: blocked on every intent.
+**Default `authenticationPolicy`**: intents `.alwaysAllowed`; entities `.requiresAuthentication`, except `.alwaysAllowed` (`conversation`).
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -268,6 +276,7 @@ Enums with no required cases: `conversationAttribute`, `customReaction`, `messag
 ## Notes
 
 **Tier**: Primary. **Platforms**: OS27. **`.tool`**: blocked on every intent.
+**Default `authenticationPolicy`**: intents `.requiresAuthentication`, except `.alwaysAllowed` (`createNote`); entities `.requiresAuthentication`, except `.requiresLocalDeviceAuthentication` (`account`).
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -284,6 +293,7 @@ Enums with no required cases: `conversationAttribute`, `customReaction`, `messag
 ## Phone
 
 **Tier**: Primary. **Platforms**: OS27. **`.tool`**: blocked on every intent.
+**Default `authenticationPolicy`**: intents `.alwaysAllowed`; entities `.alwaysAllowed`.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -304,6 +314,7 @@ Enums with no required cases: `conversationAttribute`, `customReaction`, `messag
 ## Photos
 
 **Tier**: Primary. **Platforms**: iOS, macOS, visionOS. **`.tool`**: allowed on `copyEdits`, `deleteAssets`, `duplicateAssets`, `pasteEdits`, `setDepth`, `setExposure`, `setRotation`, `setSaturation`, `straighten`, `toggleDepth`, `updateAsset`, `updateRecognizedPerson`; blocked on the rest.
+**Default `authenticationPolicy`**: intents `.requiresLocalDeviceAuthentication`; entities `.requiresLocalDeviceAuthentication`.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -347,6 +358,7 @@ Enums with no required cases: `albumType`, `assetType`, `filterType`, `rotationD
 ## Reminders
 
 **Tier**: Primary. **Platforms**: OS27. **`.tool`**: blocked on every intent.
+**Default `authenticationPolicy`**: intents `.alwaysAllowed`, except `.requiresAuthentication` (`deleteReminders`), `.requiresLocalDeviceAuthentication` (`createSection`); entities `.requiresAuthentication`, except `.alwaysAllowed` (`list`, `section`).
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -372,6 +384,7 @@ Enums with no required cases: `albumType`, `assetType`, `filterType`, `rotationD
 ## System
 
 **Tier**: Primary. **Platforms**: OS27. **`.tool`**: blocked on every intent.
+**Default `authenticationPolicy`**: intents `.requiresLocalDeviceAuthentication`.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -382,6 +395,7 @@ Enums with no required cases: `albumType`, `assetType`, `filterType`, `rotationD
 ## Video
 
 **Tier**: Primary. **Platforms**: iOS 27.3+, tvOS 27.3+, visionOS 27.3+; not macOS. **`.tool`**: blocked on every intent.
+**Default `authenticationPolicy`**: intents `.requiresAuthentication`, except `.alwaysAllowed` (`addToWatchList`); entities `.alwaysAllowed`, except `.requiresAuthentication` (`freeformVideo`).
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -416,6 +430,7 @@ Enums with no required cases: `albumType`, `assetType`, `filterType`, `rotationD
 ## Assistant
 
 **Tier**: Single-purpose. **Platforms**: iOS 26.2+; not macOS/visionOS. **`.tool`**: blocked on every intent.
+**Default `authenticationPolicy`**: intents `.requiresLocalDeviceAuthentication`.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -424,6 +439,7 @@ Enums with no required cases: `albumType`, `assetType`, `filterType`, `rotationD
 ## VisualIntelligence
 
 **Tier**: Single-purpose. **Platforms**: iOS, macOS 27+; not visionOS. **`.tool`**: allowed on every intent.
+**Default `authenticationPolicy`**: intents `.requiresLocalDeviceAuthentication`.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -432,6 +448,7 @@ Enums with no required cases: `albumType`, `assetType`, `filterType`, `rotationD
 ## Books
 
 **Tier**: Shortcuts-specific. **Platforms**: iOS, macOS, visionOS. **`.tool`**: blocked on `search`; allowed on the rest.
+**Default `authenticationPolicy`**: intents `.requiresLocalDeviceAuthentication`; entities `.requiresAuthentication`, except `.alwaysAllowed` (`audiobook`).
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -456,6 +473,7 @@ Enums with no required cases: `contentType`, `font`, `fontSize`, `navigationDire
 ## Browser
 
 **Tier**: Shortcuts-specific. **Platforms**: iOS, macOS, visionOS. **`.tool`**: blocked on `search`; allowed on the rest.
+**Default `authenticationPolicy`**: intents `.requiresLocalDeviceAuthentication`; entities `.requiresLocalDeviceAuthentication`.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -486,6 +504,7 @@ Enums with no required cases: `clearHistoryTimeFrame`
 ## Files
 
 **Tier**: Shortcuts-specific. **Platforms**: iOS, macOS, visionOS. **`.tool`**: allowed on every intent.
+**Default `authenticationPolicy`**: intents `.requiresAuthentication`, except `.requiresLocalDeviceAuthentication` (`openFile`); entities `.requiresLocalDeviceAuthentication`.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -502,6 +521,7 @@ Enums with no required cases: `clearHistoryTimeFrame`
 ## Journal
 
 **Tier**: Shortcuts-specific. **Platforms**: iOS, macOS, visionOS. **`.tool`**: blocked on `search`; allowed on the rest.
+**Default `authenticationPolicy`**: intents `.requiresLocalDeviceAuthentication`; entities `.requiresLocalDeviceAuthentication`.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -518,6 +538,7 @@ Enums with no required cases: `clearHistoryTimeFrame`
 ## Presentation
 
 **Tier**: Shortcuts-specific. **Platforms**: iOS, macOS, visionOS. **`.tool`**: allowed on every intent.
+**Default `authenticationPolicy`**: intents `.requiresLocalDeviceAuthentication`; entities `.requiresLocalDeviceAuthentication`.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -546,6 +567,7 @@ Enums with no required cases: `clearHistoryTimeFrame`
 ## Reader
 
 **Tier**: Shortcuts-specific. **Platforms**: iOS, macOS, visionOS. **`.tool`**: allowed on every intent.
+**Default `authenticationPolicy`**: intents `.requiresLocalDeviceAuthentication`; entities `.requiresLocalDeviceAuthentication`.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -569,6 +591,7 @@ Enums with no required cases: `documentKind`
 ## Spreadsheet
 
 **Tier**: Shortcuts-specific. **Platforms**: iOS, macOS, visionOS. **`.tool`**: allowed on every intent.
+**Default `authenticationPolicy`**: intents `.requiresLocalDeviceAuthentication`; entities `.requiresLocalDeviceAuthentication`.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -596,6 +619,7 @@ Enums with no required cases: `documentKind`
 ## Whiteboard
 
 **Tier**: Shortcuts-specific. **Platforms**: iOS, macOS, visionOS. **`.tool`**: allowed on every intent.
+**Default `authenticationPolicy`**: intents `.requiresLocalDeviceAuthentication`; entities `.requiresLocalDeviceAuthentication`.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
@@ -617,6 +641,7 @@ Enums with no required cases: `color`, `itemType`
 ## WordProcessor
 
 **Tier**: Shortcuts-specific. **Platforms**: iOS, macOS, visionOS. **`.tool`**: allowed on every intent.
+**Default `authenticationPolicy`**: intents `.requiresLocalDeviceAuthentication`; entities `.requiresLocalDeviceAuthentication`.
 
 | Intent | Required parameters | Returns |
 |---|---|---|
