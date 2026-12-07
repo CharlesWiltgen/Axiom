@@ -7,11 +7,14 @@
  * committed census and reference, so CI fails when either was edited without the other.
  */
 
+import type { Policy } from "./app-schemas.ts";
+import { spawnSync } from "node:child_process";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import {
   acceptedSubstitutes,
   assemble,
@@ -31,6 +34,10 @@ import {
   renderSchemaReference,
   parseToolRejections,
   toolLine,
+  policyLine,
+  policyDrift,
+  schemaPolicies,
+  readSchemaPolicies,
   atContentFloor,
   floorText,
   readUnionNames,
@@ -302,10 +309,22 @@ describe("schemaUnionNames", () => {
   });
 });
 
+// The live-database comparisons hold only for the toolchain the census was taken with; on another, pre-deploy
+// 12d-quater warns and asks for a census run instead.
+const CENSUS_SDK: string = JSON.parse(fs.readFileSync(CENSUS_FILE, "utf8")).sdk;
+// A newer SDK the parser rejects must not take the whole file down; its version alone decides the skip.
+let installedSdk: string | undefined;
+try {
+  installedSdk = readInterface()?.sdkVersion;
+} catch {
+  installedSdk = spawnSync("xcrun", ["--sdk", "iphoneos", "--show-sdk-version"], { encoding: "utf8" }).stdout?.trim() || undefined;
+}
+const otherToolchain = installedSdk !== undefined && CENSUS_SDK !== `iphoneos ${installedSdk}` && `the census is for ${CENSUS_SDK}, not the installed iphoneos ${installedSdk}; run node scripts/app-schemas.ts census`;
+
 describe("readUnionNames", () => {
   const database = readUnionNames();
   const present = database.file !== undefined && fs.existsSync(database.file);
-  it("names, for every member and result the committed census types with a union, the union the census records", { skip: !present && `no schema database (${database.file ?? "no Xcode"})` }, () => {
+  it("names, for every member and result the committed census types with a union, the union the census records", { skip: (!present && `no schema database (${database.file ?? "no Xcode"})`) || otherToolchain }, () => {
     assert.equal(database.error, undefined);
     const census: Census = JSON.parse(fs.readFileSync(CENSUS_FILE, "utf8"));
     const ids = new Map(readInterface()!.decls.map((d) => [`${d.domain}.${d.kind}.${d.name}`, d.id]));
@@ -331,8 +350,10 @@ describe("readUnionNames", () => {
     assert.deepEqual(actual, expected);
   });
 
-  it("keeps, rather than throws, an error reading the database, with the file it read", () => {
-    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "app-schemas-test-")), "AppIntentSchemas.sqlite");
+  it("keeps, rather than throws, an error reading the database, with the file it read", (t) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "app-schemas-test-"));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const file = path.join(dir, "AppIntentSchemas.sqlite");
     fs.writeFileSync(file, "not a database");
     const read = readUnionNames(file);
     assert.deepEqual({ file: read.file, names: [...read.names], failed: read.error instanceof Error }, { file, names: [], failed: true });
@@ -1172,5 +1193,187 @@ describe("siri-ai.md .tool table", () => {
     }
     for (const d of census.domains) if (d.intents.length > 0 && !seen.has(d.name)) mismatches.push(`${d.name}: missing from the table`);
     assert.deepEqual(mismatches, []);
+  });
+});
+
+describe("policyLine", () => {
+  const intent = (name: string, policy?: Policy) => ({ name, available: "OS27", parameters: [], policy });
+  const entity = (name: string, policy?: Policy) => ({ name, available: "OS27", properties: [], policy });
+  it("names each kind's most common default, then the exceptions with their names", () => {
+    assert.deepEqual(
+      [
+        policyLine([intent("a", "requiresLocalDeviceAuthentication"), intent("b", "requiresLocalDeviceAuthentication")], []),
+        policyLine(
+          [intent("a", "alwaysAllowed"), intent("b", "requiresLocalDeviceAuthentication"), intent("c", "requiresLocalDeviceAuthentication"), intent("d", "requiresAuthentication")],
+          [entity("x", "alwaysAllowed")],
+        ),
+        policyLine([intent("a", "alwaysAllowed")], [entity("x", "requiresAuthentication"), entity("y", "alwaysAllowed"), entity("z", "alwaysAllowed"), entity("w", "requiresAuthentication"), entity("v", "alwaysAllowed")]),
+        policyLine([intent("a", "alwaysAllowed"), intent("b", "requiresLocalDeviceAuthentication")], []),
+        policyLine([], []),
+      ],
+      [
+        "**Default `authenticationPolicy`**: intents `.requiresLocalDeviceAuthentication`.",
+        "**Default `authenticationPolicy`**: intents `.requiresLocalDeviceAuthentication`, except `.alwaysAllowed` (`a`), `.requiresAuthentication` (`d`); entities `.alwaysAllowed`.",
+        "**Default `authenticationPolicy`**: intents `.alwaysAllowed`; entities `.alwaysAllowed`, except `.requiresAuthentication` (`x`, `w`).",
+        "**Default `authenticationPolicy`**: intents `.requiresLocalDeviceAuthentication`, except `.alwaysAllowed` (`a`).",
+        "",
+      ],
+    );
+  });
+
+  it("refuses a domain where only some schemas have a policy, naming one without", () => {
+    assert.throws(() => policyLine([intent("a", "alwaysAllowed"), intent("b")], []), /\bb\b.*no default authenticationPolicy/);
+  });
+
+  it("renders nothing for a census taken before policies were recorded", () => {
+    assert.equal(policyLine([intent("a")], [entity("x")]), "");
+  });
+});
+
+describe("schemaPolicies", () => {
+  it("maps each schema to its newest version's policy, whatever the row order", () => {
+    const rows = [
+      { domain: "photos", id: "PhotoEntity", version: [1, 1, 0], policy: 2 },
+      { domain: "photos", id: "PhotoEntity", version: [1, 0, 0], policy: 0 },
+      { domain: "books", id: "BookEntity", version: [1, 0, 0], policy: 1 },
+    ];
+    assert.deepEqual([...schemaPolicies(rows)], [
+      ["photos.PhotoEntity", "requiresLocalDeviceAuthentication"],
+      ["books.BookEntity", "requiresAuthentication"],
+    ]);
+  });
+
+  it("refuses a policy value it does not know, or none, naming the schema", () => {
+    assert.throws(() => schemaPolicies([{ domain: "x", id: "YIntent", version: [1, 0, 0], policy: 7 }]), /x\.YIntent.*7/);
+    assert.throws(() => schemaPolicies([{ domain: "x", id: "ZIntent", version: [1, 0, 0], policy: Number.NaN }]), /x\.ZIntent.*NaN/);
+  });
+
+  it("refuses two different policies for the same schema version", () => {
+    assert.throws(() => schemaPolicies([
+      { domain: "x", id: "Same", version: [1, 0, 0], policy: 0 },
+      { domain: "x", id: "Same", version: [1, 0, 0], policy: 2 },
+    ]), /x\.Same 1\.0\.0 is both alwaysAllowed and requiresLocalDeviceAuthentication/);
+  });
+});
+
+describe("readSchemaPolicies", () => {
+  const database = readSchemaPolicies();
+  const present = database.file !== undefined && fs.existsSync(database.file);
+  it("gives every intent and entity the committed census lists the policy the census records", { skip: (!present && `no schema database (${database.file ?? "no Xcode"})`) || otherToolchain }, () => {
+    assert.equal(database.error, undefined);
+    const census: Census = JSON.parse(fs.readFileSync(CENSUS_FILE, "utf8"));
+    const ids = new Map(readInterface()!.decls.map((d) => [`${d.domain}.${d.kind}.${d.name}`, d.id]));
+    const expected: Array<[string, Policy | undefined]> = [];
+    const actual: Array<[string, Policy | undefined]> = [];
+    for (const d of census.domains) {
+      for (const [kind, list] of [["intent", d.intents], ["entity", d.entities]] as const) {
+        for (const s of list) {
+          const k = `${d.name}.${ids.get(`${d.name}.${kind}.${s.name}`)}`;
+          expected.push([k, s.policy]);
+          actual.push([k, database.policies.get(k)]);
+        }
+      }
+    }
+    assert.ok(expected.length > 0);
+    assert.deepEqual(actual, expected);
+  });
+
+  it("keeps, rather than throws, an error reading the database, with the file it read", (t) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "app-schemas-test-"));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const file = path.join(dir, "AppIntentSchemas.sqlite");
+    fs.writeFileSync(file, "not a database");
+    const read = readSchemaPolicies(file);
+    assert.deepEqual({ file: read.file, policies: [...read.policies], failed: read.error instanceof Error }, { file, policies: [], failed: true });
+  });
+
+  // The pre-commit hook runs pre-deploy under Deno, whose node:sqlite opens neither the immutable URI nor the
+  // read-only toolchain file; it must still read the database.
+  const deno = spawnSync("deno", ["--version"], { encoding: "utf8" }).status === 0;
+  it("reads the schema database under Deno with the pre-commit hook's permissions", { skip: (!present && "no schema database") || (!deno && "no deno") }, (t) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "app-schemas-deno-"));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const script = path.join(dir, "read.ts");
+    fs.writeFileSync(script, `import { readSchemaPolicies } from ${JSON.stringify(pathToFileURL(path.join(import.meta.dirname, "app-schemas.ts")).href)};\nconst r = readSchemaPolicies();\nconsole.log(JSON.stringify({ error: r.error?.message ?? null, size: r.policies.size }));\n`);
+    // TMPDIR is the hook's --allow-write directory; any copy the reader makes there must be gone afterwards.
+    const run = spawnSync("deno", ["run", "--allow-read", "--allow-run", "--allow-env", `--allow-write=${dir}`, script], { encoding: "utf8", env: { ...process.env, TMPDIR: dir } });
+    const line = run.stdout.trim().split("\n").at(-1) ?? "";
+    assert.deepEqual({ result: JSON.parse(line || "{}"), left: fs.readdirSync(dir) }, { result: { error: null, size: database.policies.size }, left: ["read.ts"] }, run.stderr);
+  });
+
+  it("reads the two schemas measured on a locked device", { skip: (!present && "no schema database") || otherToolchain }, () => {
+    assert.deepEqual(
+      [database.policies.get("wordProcessor.WordProcessorDocumentEntity"), database.policies.get("books.AudiobookEntity")],
+      ["requiresLocalDeviceAuthentication", "alwaysAllowed"],
+    );
+  });
+});
+
+describe("renderSchemaReference policy line", () => {
+  it("puts the default-policy line under the tier line", () => {
+    const census: Census = {
+      xcode: "X", sdk: "S", unconfirmed: [], types: {},
+      domains: [{
+        name: "books", tier: "shortcuts", enums: [], unions: {}, singleCase: {},
+        intents: [{ name: "openBook", available: "OS27", parameters: [], policy: "requiresLocalDeviceAuthentication" }],
+        entities: [{ name: "audiobook", available: "OS27", properties: [], policy: "alwaysAllowed" }],
+      }],
+    };
+    assert.deepEqual(renderSchemaReference(census, NO_FLOOR).split("\n").slice(2, 7), [
+      "## Books",
+      "",
+      "**Tier**: Shortcuts-specific. **Platforms**: OS27",
+      "**Default `authenticationPolicy`**: intents `.requiresLocalDeviceAuthentication`; entities `.alwaysAllowed`.",
+      "",
+    ]);
+  });
+});
+
+// Prose that quotes the census's default-policy counts; a census that moves them fails here, as does rewording that hides them.
+describe("default-policy counts in prose", () => {
+  const PROSE = ["siri-ai.md", "app-intents-ref.md"];
+  const COUNTS = /(\d+) (intent|entity) schemas: (\d+) `\.alwaysAllowed`, (\d+) `\.requiresAuthentication`, (\d+) `\.requiresLocalDeviceAuthentication`/g;
+  it("agree with the committed census wherever they appear", () => {
+    const census: Census = JSON.parse(fs.readFileSync(CENSUS_FILE, "utf8"));
+    const tally = (list: Array<{ policy?: Policy }>) => [list.length, ...(["alwaysAllowed", "requiresAuthentication", "requiresLocalDeviceAuthentication"] as const).map((p) => list.filter((s) => s.policy === p).length)];
+    const expected = { intent: tally(census.domains.flatMap((d) => d.intents)), entity: tally(census.domains.flatMap((d) => d.entities)) };
+    const found = PROSE.map((file) => {
+      const text = fs.readFileSync(path.join(import.meta.dirname, "../.claude-plugin/plugins/axiom/skills/axiom-integration/skills", file), "utf8");
+      return [file, [...text.matchAll(COUNTS)].map((m) => [m[2], m.slice(1, 2).concat(m.slice(3, 6)).map(Number)])] as const;
+    });
+    assert.deepEqual(found.map(([file, list]) => [file, list.length > 0]), PROSE.map((file) => [file, true]));
+    for (const [file, list] of found) {
+      for (const [kind, counts] of list) assert.deepEqual([file, kind, counts], [file, kind, expected[kind as "intent" | "entity"]]);
+    }
+  });
+});
+
+describe("policyDrift", () => {
+  const decls = [
+    { domain: "notes", kind: "intent" as const, name: "createNote", id: "CreateNoteIntent", available: "OS27" },
+    { domain: "notes", kind: "entity" as const, name: "note", id: "NoteEntity", available: "OS27" },
+  ];
+  const census = (create?: Policy, note?: Policy, extra = false): Census => ({
+    xcode: "", sdk: "", unconfirmed: [], types: {},
+    domains: [{
+      name: "notes", tier: "primary", unions: {}, singleCase: {}, enums: [],
+      intents: [{ name: "createNote", available: "OS27", parameters: [], policy: create }],
+      entities: [{ name: "note", available: "OS27", properties: [], policy: note }, ...(extra ? [{ name: "gone", available: "OS27", properties: [], policy: "alwaysAllowed" as Policy }] : [])],
+    }],
+  });
+  const database = new Map<string, Policy>([["notes.CreateNoteIntent", "alwaysAllowed"], ["notes.NoteEntity", "requiresAuthentication"]]);
+  it("lists each schema whose database default differs from the census, skipping schemas the SDK no longer has", () => {
+    assert.deepEqual(
+      [
+        policyDrift(decls, database, census("alwaysAllowed", "requiresAuthentication")),
+        policyDrift(decls, database, census("alwaysAllowed", "requiresLocalDeviceAuthentication", true)),
+        policyDrift(decls, database, census(undefined, "requiresAuthentication")),
+      ],
+      [
+        [],
+        ["notes.entity.note requiresLocalDeviceAuthentication → requiresAuthentication"],
+        ["notes.intent.createNote none → alwaysAllowed"],
+      ],
+    );
   });
 });

@@ -21,7 +21,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         },
         {
           "name": "addToPlaylist",
@@ -38,13 +39,15 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         },
         {
           "name": "createStation",
           "available": "OS27",
           "parameters": [],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         },
         {
           "name": "playAudio",
@@ -71,14 +74,16 @@
               "optional": true
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         },
         {
           "name": "recognizeAudio",
           "available": "OS27",
           "parameters": [],
           "returns": "[AudioItem]",
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         },
         {
           "name": "updateAudioAffinity",
@@ -95,7 +100,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         },
         {
           "name": "warmupAudioQueue",
@@ -113,7 +119,8 @@
             }
           ],
           "returns": ".audio.warmupAudioQueueResult",
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         }
       ],
       "entities": [
@@ -141,7 +148,8 @@
               "type": "String",
               "optional": true
             }
-          ]
+          ],
+          "policy": "alwaysAllowed"
         },
         {
           "name": "algorithmicRadioStation",
@@ -157,7 +165,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "policy": "alwaysAllowed"
         },
         {
           "name": "ambientSound",
@@ -168,7 +177,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "policy": "alwaysAllowed"
         },
         {
           "name": "artist",
@@ -179,7 +189,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "policy": "alwaysAllowed"
         },
         {
           "name": "audiobook",
@@ -225,7 +236,8 @@
               "type": "String",
               "optional": true
             }
-          ]
+          ],
+          "policy": "alwaysAllowed"
         },
         {
           "name": "classicalMusicRecording",
@@ -261,7 +273,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "policy": "alwaysAllowed"
         },
         {
           "name": "liveRadioStation",
@@ -277,7 +290,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "policy": "alwaysAllowed"
         },
         {
           "name": "newsBrief",
@@ -303,7 +317,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "policy": "alwaysAllowed"
         },
         {
           "name": "newsProvider",
@@ -314,7 +329,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "policy": "alwaysAllowed"
         },
         {
           "name": "playlist",
@@ -340,7 +356,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "policy": "alwaysAllowed"
         },
         {
           "name": "podcastCollection",
@@ -351,7 +368,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "policy": "alwaysAllowed"
         },
         {
           "name": "podcastEpisode",
@@ -382,7 +400,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "policy": "alwaysAllowed"
         },
         {
           "name": "podcastShow",
@@ -398,7 +417,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "policy": "alwaysAllowed"
         },
         {
           "name": "radioShow",
@@ -409,7 +429,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "policy": "alwaysAllowed"
         },
         {
           "name": "radioShowEpisode",
@@ -435,7 +456,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "policy": "alwaysAllowed"
         },
         {
           "name": "song",
@@ -481,7 +503,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "policy": "alwaysAllowed"
         },
         {
           "name": "songCollection",
@@ -492,12 +515,14 @@
               "type": "String",
               "optional": true
             }
-          ]
+          ],
+          "policy": "alwaysAllowed"
         },
         {
           "name": "warmupAudioQueueResult",
           "available": "OS27",
-          "properties": []
+          "properties": [],
+          "policy": "alwaysAllowed"
         }
       ],
       "enums": [
@@ -666,7 +691,8 @@
             }
           ],
           "returns": ".calendar.event",
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         },
         {
           "name": "deleteEvent",
@@ -683,7 +709,8 @@
               "optional": true
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresAuthentication"
         },
         {
           "name": "updateEvent",
@@ -746,7 +773,8 @@
             }
           ],
           "returns": ".calendar.event",
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresAuthentication"
         }
       ],
       "entities": [
@@ -774,7 +802,8 @@
               "type": ".calendar.attendeeType",
               "optional": true
             }
-          ]
+          ],
+          "policy": "requiresAuthentication"
         },
         {
           "name": "calendar",
@@ -785,7 +814,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "policy": "alwaysAllowed"
         },
         {
           "name": "event",
@@ -861,7 +891,8 @@
               "type": "URL",
               "optional": true
             }
-          ]
+          ],
+          "policy": "requiresAuthentication"
         }
       ],
       "enums": [
@@ -928,7 +959,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "alwaysAllowed"
         },
         {
           "name": "setDevice",
@@ -940,7 +972,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "alwaysAllowed"
         },
         {
           "name": "startCapture",
@@ -962,19 +995,22 @@
               "optional": true
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         },
         {
           "name": "stopCapture",
           "available": "iOS 18+, macOS 15+, visionOS 2+",
           "parameters": [],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "alwaysAllowed"
         },
         {
           "name": "switchDevice",
           "available": "iOS 18+, macOS 15+, visionOS 2+",
           "parameters": [],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         }
       ],
       "entities": [],
@@ -1012,7 +1048,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         },
         {
           "name": "createAlarm",
@@ -1040,7 +1077,8 @@
             }
           ],
           "returns": ".clock.alarm",
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         },
         {
           "name": "createTimer",
@@ -1063,7 +1101,8 @@
             }
           ],
           "returns": ".clock.timer",
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         },
         {
           "name": "deleteAlarm",
@@ -1076,7 +1115,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         },
         {
           "name": "dismissAlarm",
@@ -1089,7 +1129,8 @@
             }
           ],
           "returns": ".clock.alarm",
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         },
         {
           "name": "lapStopwatch",
@@ -1101,7 +1142,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         },
         {
           "name": "pauseTimer",
@@ -1113,7 +1155,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         },
         {
           "name": "resetStopwatch",
@@ -1125,7 +1168,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         },
         {
           "name": "resumeTimer",
@@ -1137,7 +1181,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         },
         {
           "name": "snoozeAlarm",
@@ -1155,14 +1200,16 @@
             }
           ],
           "returns": ".clock.alarm",
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         },
         {
           "name": "startStopwatch",
           "available": "OS27",
           "parameters": [],
           "returns": ".clock.stopwatch",
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         },
         {
           "name": "stopStopwatch",
@@ -1174,7 +1221,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         },
         {
           "name": "updateAlarm",
@@ -1212,7 +1260,8 @@
             }
           ],
           "returns": ".clock.alarm",
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         },
         {
           "name": "updateTimer",
@@ -1240,7 +1289,8 @@
             }
           ],
           "returns": ".clock.timer",
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         }
       ],
       "entities": [
@@ -1278,7 +1328,8 @@
               "type": ".clock.alarmTriggerState",
               "optional": false
             }
-          ]
+          ],
+          "policy": "alwaysAllowed"
         },
         {
           "name": "stopwatch",
@@ -1304,7 +1355,8 @@
               "type": ".clock.stopwatchState",
               "optional": false
             }
-          ]
+          ],
+          "policy": "alwaysAllowed"
         },
         {
           "name": "timer",
@@ -1335,7 +1387,8 @@
               "type": ".clock.timerState",
               "optional": false
             }
-          ]
+          ],
+          "policy": "alwaysAllowed"
         }
       ],
       "enums": [
@@ -1384,7 +1437,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresAuthentication"
         },
         {
           "name": "createDraft",
@@ -1427,7 +1481,8 @@
             }
           ],
           "returns": ".mail.draft",
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresAuthentication"
         },
         {
           "name": "deleteDraft",
@@ -1440,7 +1495,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresAuthentication"
         },
         {
           "name": "deleteMail",
@@ -1453,7 +1509,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresAuthentication"
         },
         {
           "name": "forwardMail",
@@ -1500,7 +1557,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresAuthentication"
         },
         {
           "name": "openDraft",
@@ -1513,7 +1571,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "openMessage",
@@ -1526,7 +1585,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "replyMail",
@@ -1578,7 +1638,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresAuthentication"
         },
         {
           "name": "saveDraft",
@@ -1590,7 +1651,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresAuthentication"
         },
         {
           "name": "sendDraft",
@@ -1607,7 +1669,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresAuthentication"
         },
         {
           "name": "updateDraft",
@@ -1654,7 +1717,8 @@
               "optional": true
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresAuthentication"
         },
         {
           "name": "updateMail",
@@ -1686,7 +1750,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresAuthentication"
         }
       ],
       "entities": [
@@ -1704,7 +1769,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "policy": "requiresAuthentication"
         },
         {
           "name": "draft",
@@ -1745,7 +1811,8 @@
               "type": "[IntentPerson]",
               "optional": false
             }
-          ]
+          ],
+          "policy": "requiresAuthentication"
         },
         {
           "name": "mailbox",
@@ -1761,7 +1828,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "message",
@@ -1842,7 +1910,8 @@
               "type": "[IntentPerson]",
               "optional": false
             }
-          ]
+          ],
+          "policy": "requiresAuthentication"
         },
         {
           "name": "thread",
@@ -1863,7 +1932,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "policy": "requiresLocalDeviceAuthentication"
         }
       ],
       "enums": [
@@ -1890,7 +1960,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         },
         {
           "name": "shareETA",
@@ -1902,7 +1973,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresAuthentication"
         },
         {
           "name": "startNavigation",
@@ -1933,7 +2005,8 @@
           "warnings": [
             "App Intents use case 'Start Navigation' is missing the schema 'maps.placeIntentValueQuery'. Fix-it: `extension .maps.place: IntentValueQuery { func values(for input: [GeoToolbox.PlaceDescriptor]) async throws -> [.maps.place] }`"
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         },
         {
           "name": "stopNavigation",
@@ -1945,7 +2018,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         },
         {
           "name": "stopShareETA",
@@ -1957,7 +2031,8 @@
               "optional": true
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresAuthentication"
         },
         {
           "name": "updateNavigationWaypoints",
@@ -1975,14 +2050,16 @@
             }
           ],
           "returns": ".maps.navigationSession",
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         }
       ],
       "entities": [
         {
           "name": "currentLocation",
           "available": "OS27",
-          "properties": []
+          "properties": [],
+          "policy": "alwaysAllowed"
         },
         {
           "name": "navigationSession",
@@ -2009,7 +2086,8 @@
               "type": "[MapsLocation]",
               "optional": false
             }
-          ]
+          ],
+          "policy": "requiresAuthentication"
         },
         {
           "name": "operatingHours",
@@ -2050,7 +2128,8 @@
               "type": "[.maps.operatingTimeRange]",
               "optional": false
             }
-          ]
+          ],
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "operatingTimeRange",
@@ -2066,7 +2145,8 @@
               "type": "DateComponents",
               "optional": false
             }
-          ]
+          ],
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "place",
@@ -2119,7 +2199,8 @@
               "type": "[.maps.rating]",
               "optional": false
             }
-          ]
+          ],
+          "policy": "requiresAuthentication"
         },
         {
           "name": "rating",
@@ -2145,7 +2226,8 @@
               "type": "Double",
               "optional": false
             }
-          ]
+          ],
+          "policy": "requiresLocalDeviceAuthentication"
         }
       ],
       "enums": [
@@ -2254,7 +2336,8 @@
               "optional": true
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         },
         {
           "name": "editSentMessage",
@@ -2271,7 +2354,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         },
         {
           "name": "sendMessage",
@@ -2327,7 +2411,8 @@
             }
           ],
           "returns": "[.messages.message]",
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         },
         {
           "name": "setMessageReadStatus",
@@ -2344,7 +2429,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         },
         {
           "name": "unsendMessage",
@@ -2356,7 +2442,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         }
       ],
       "entities": [
@@ -2399,7 +2486,8 @@
               "type": "[.messages.messagePerson]",
               "optional": false
             }
-          ]
+          ],
+          "policy": "alwaysAllowed"
         },
         {
           "name": "customAttachment",
@@ -2415,7 +2503,8 @@
               "type": "AttributedString",
               "optional": true
             }
-          ]
+          ],
+          "policy": "requiresAuthentication"
         },
         {
           "name": "message",
@@ -2506,7 +2595,8 @@
               "type": "AttributedString",
               "optional": true
             }
-          ]
+          ],
+          "policy": "requiresAuthentication"
         },
         {
           "name": "messagePerson",
@@ -2517,7 +2607,8 @@
               "type": "IntentPerson",
               "optional": false
             }
-          ]
+          ],
+          "policy": "requiresAuthentication"
         }
       ],
       "enums": [
@@ -2585,7 +2676,8 @@
             }
           ],
           "returns": ".notes.note",
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresAuthentication"
         },
         {
           "name": "createNote",
@@ -2621,7 +2713,8 @@
             }
           ],
           "returns": ".notes.note",
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         },
         {
           "name": "updateNote",
@@ -2657,7 +2750,8 @@
             }
           ],
           "returns": ".notes.note",
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresAuthentication"
         }
       ],
       "entities": [
@@ -2670,7 +2764,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "folder",
@@ -2691,7 +2786,8 @@
               "type": ".notes.folder",
               "optional": true
             }
-          ]
+          ],
+          "policy": "requiresAuthentication"
         },
         {
           "name": "note",
@@ -2732,7 +2828,8 @@
               "type": "AttributedString",
               "optional": false
             }
-          ]
+          ],
+          "policy": "requiresAuthentication"
         }
       ],
       "enums": [],
@@ -2758,7 +2855,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         }
       ],
       "entities": [
@@ -2771,7 +2869,8 @@
               "type": "IntentPerson",
               "optional": false
             }
-          ]
+          ],
+          "policy": "alwaysAllowed"
         }
       ],
       "enums": [
@@ -2813,7 +2912,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "cleanupPhoto",
@@ -2825,7 +2925,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "copyEdits",
@@ -2837,7 +2938,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "createAlbum",
@@ -2850,7 +2952,8 @@
             }
           ],
           "returns": ".photos.album",
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "createAssets",
@@ -2863,7 +2966,8 @@
             }
           ],
           "returns": "[.photos.asset]",
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "crop",
@@ -2875,7 +2979,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "deleteAlbum",
@@ -2888,7 +2993,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "deleteAssets",
@@ -2901,7 +3007,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "duplicateAssets",
@@ -2914,7 +3021,8 @@
             }
           ],
           "returns": "[.photos.asset]",
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "editAsset",
@@ -2926,7 +3034,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "openAlbum",
@@ -2939,7 +3048,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "openAsset",
@@ -2953,7 +3063,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "pasteEdits",
@@ -2965,7 +3076,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "postToSharedAlbum",
@@ -2992,7 +3104,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "removeAssetsFromAlbum",
@@ -3009,7 +3122,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "search",
@@ -3023,7 +3137,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "setDepth",
@@ -3040,7 +3155,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "setExposure",
@@ -3057,7 +3173,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "setFilter",
@@ -3074,7 +3191,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "setRotation",
@@ -3091,7 +3209,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "setSaturation",
@@ -3108,7 +3227,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "setWarmth",
@@ -3125,7 +3245,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "straighten",
@@ -3137,7 +3258,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "toggleDepth",
@@ -3154,7 +3276,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "toggleSuggestedEdits",
@@ -3171,7 +3294,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "updateAlbum",
@@ -3188,7 +3312,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "updateAsset",
@@ -3215,7 +3340,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "updateRecognizedPerson",
@@ -3237,7 +3363,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         }
       ],
       "entities": [
@@ -3260,7 +3387,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "asset",
@@ -3328,7 +3456,8 @@
               "type": "Double",
               "optional": true
             }
-          ]
+          ],
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "recognizedPerson",
@@ -3344,7 +3473,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "policy": "requiresLocalDeviceAuthentication"
         }
       ],
       "enums": [
@@ -3392,7 +3522,8 @@
             }
           ],
           "returns": ".reminders.list",
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         },
         {
           "name": "createReminder",
@@ -3458,7 +3589,8 @@
             }
           ],
           "returns": ".reminders.reminder",
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         },
         {
           "name": "createSection",
@@ -3476,7 +3608,8 @@
             }
           ],
           "returns": ".reminders.section",
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "deleteReminders",
@@ -3489,7 +3622,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresAuthentication"
         },
         {
           "name": "updateReminder",
@@ -3552,7 +3686,8 @@
             }
           ],
           "returns": ".reminders.reminder",
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         }
       ],
       "entities": [
@@ -3570,7 +3705,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "policy": "requiresAuthentication"
         },
         {
           "name": "list",
@@ -3586,7 +3722,8 @@
               "type": ".reminders.listType",
               "optional": false
             }
-          ]
+          ],
+          "policy": "alwaysAllowed"
         },
         {
           "name": "locationTrigger",
@@ -3604,7 +3741,8 @@
               "alsoAccepts": "CLPlacemark",
               "alsoAcceptsFrom": "iOS 27.0"
             }
-          ]
+          ],
+          "policy": "requiresAuthentication"
         },
         {
           "name": "reminder",
@@ -3670,7 +3808,8 @@
               "type": "[URL]",
               "optional": false
             }
-          ]
+          ],
+          "policy": "requiresAuthentication"
         },
         {
           "name": "section",
@@ -3686,7 +3825,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "policy": "alwaysAllowed"
         }
       ],
       "enums": [
@@ -3724,7 +3864,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "search",
@@ -3738,7 +3879,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "searchInApp",
@@ -3751,7 +3893,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresLocalDeviceAuthentication"
         }
       ],
       "entities": [],
@@ -3773,7 +3916,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "alwaysAllowed"
         },
         {
           "name": "playContent",
@@ -3785,7 +3929,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresAuthentication"
         },
         {
           "name": "playTrailer",
@@ -3797,7 +3942,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresAuthentication"
         },
         {
           "name": "removeFromWatchList",
@@ -3809,7 +3955,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresAuthentication"
         }
       ],
       "entities": [
@@ -3832,7 +3979,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "policy": "alwaysAllowed"
         },
         {
           "name": "freeformVideo",
@@ -3898,7 +4046,8 @@
               "type": "Int",
               "optional": true
             }
-          ]
+          ],
+          "policy": "requiresAuthentication"
         },
         {
           "name": "image",
@@ -3924,7 +4073,8 @@
               "type": "Int",
               "optional": true
             }
-          ]
+          ],
+          "policy": "alwaysAllowed"
         },
         {
           "name": "movie",
@@ -3970,7 +4120,8 @@
               "type": "[URL]",
               "optional": false
             }
-          ]
+          ],
+          "policy": "alwaysAllowed"
         },
         {
           "name": "person",
@@ -4006,7 +4157,8 @@
               "type": "URL",
               "optional": true
             }
-          ]
+          ],
+          "policy": "alwaysAllowed"
         },
         {
           "name": "tvEpisode",
@@ -4067,7 +4219,8 @@
               "type": ".video.tvShow",
               "optional": false
             }
-          ]
+          ],
+          "policy": "alwaysAllowed"
         },
         {
           "name": "tvSeason",
@@ -4113,7 +4266,8 @@
               "type": ".video.tvShow",
               "optional": false
             }
-          ]
+          ],
+          "policy": "alwaysAllowed"
         },
         {
           "name": "tvShow",
@@ -4164,7 +4318,8 @@
               "type": "[URL]",
               "optional": false
             }
-          ]
+          ],
+          "policy": "alwaysAllowed"
         }
       ],
       "enums": [
@@ -4238,7 +4393,8 @@
           "statics": [
             "static let supportedModes: IntentModes = .foreground"
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresLocalDeviceAuthentication"
         }
       ],
       "entities": [],
@@ -4260,7 +4416,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         }
       ],
       "entities": [],
@@ -4287,7 +4444,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "openBook",
@@ -4300,7 +4458,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "playAudiobook",
@@ -4313,7 +4472,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "search",
@@ -4327,7 +4487,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "updateCharacterSpacing",
@@ -4344,7 +4505,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "updateFontSize",
@@ -4361,7 +4523,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "updateLineSpacing",
@@ -4378,7 +4541,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "updateSettings",
@@ -4415,7 +4579,8 @@
               "optional": true
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "updateWordSpacing",
@@ -4432,7 +4597,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         }
       ],
       "entities": [
@@ -4470,7 +4636,8 @@
               "type": "URL",
               "optional": true
             }
-          ]
+          ],
+          "policy": "alwaysAllowed"
         },
         {
           "name": "book",
@@ -4506,7 +4673,8 @@
               "type": "URL",
               "optional": true
             }
-          ]
+          ],
+          "policy": "requiresAuthentication"
         },
         {
           "name": "settings",
@@ -4542,7 +4710,8 @@
               "type": ".books.theme",
               "optional": false
             }
-          ]
+          ],
+          "policy": "requiresAuthentication"
         }
       ],
       "enums": [
@@ -4620,7 +4789,8 @@
             }
           ],
           "returns": ".browser.bookmark",
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "bookmarkURL",
@@ -4638,7 +4808,8 @@
             }
           ],
           "returns": ".browser.bookmark",
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "clearHistory",
@@ -4650,7 +4821,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "closeTabs",
@@ -4662,7 +4834,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "closeWindows",
@@ -4674,7 +4847,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "createTab",
@@ -4692,7 +4866,8 @@
             }
           ],
           "returns": ".browser.tab",
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "createWindow",
@@ -4705,7 +4880,8 @@
             }
           ],
           "returns": ".browser.window",
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "deleteBookmarks",
@@ -4718,7 +4894,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "findOnPage",
@@ -4735,7 +4912,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "openBookmark",
@@ -4753,7 +4931,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "openURLInTab",
@@ -4770,7 +4949,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "search",
@@ -4784,7 +4964,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "switchTab",
@@ -4797,7 +4978,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         }
       ],
       "entities": [
@@ -4815,7 +4997,8 @@
               "type": "URL",
               "optional": false
             }
-          ]
+          ],
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "readingListItem",
@@ -4831,7 +5014,8 @@
               "type": "URL",
               "optional": false
             }
-          ]
+          ],
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "tab",
@@ -4852,7 +5036,8 @@
               "type": "URL",
               "optional": true
             }
-          ]
+          ],
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "tabGroup",
@@ -4863,7 +5048,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "window",
@@ -4879,7 +5065,8 @@
               "type": "[.browser.tab]",
               "optional": false
             }
-          ]
+          ],
+          "policy": "requiresLocalDeviceAuthentication"
         }
       ],
       "enums": [
@@ -4912,7 +5099,8 @@
             }
           ],
           "returns": ".files.file",
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresAuthentication"
         },
         {
           "name": "deleteFiles",
@@ -4925,7 +5113,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresAuthentication"
         },
         {
           "name": "moveFiles",
@@ -4942,7 +5131,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresAuthentication"
         },
         {
           "name": "openFile",
@@ -4955,7 +5145,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "renameFile",
@@ -4972,7 +5163,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresAuthentication"
         }
       ],
       "entities": [
@@ -4991,7 +5183,8 @@
               "type": "Date",
               "optional": true
             }
-          ]
+          ],
+          "policy": "requiresLocalDeviceAuthentication"
         }
       ],
       "enums": [],
@@ -5006,7 +5199,8 @@
           "name": "createAudioEntry",
           "available": "iOS 18+, macOS 15+, visionOS 2+",
           "parameters": [],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "createEntry",
@@ -5041,7 +5235,8 @@
             }
           ],
           "returns": ".journal.entry",
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "deleteEntry",
@@ -5054,7 +5249,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "search",
@@ -5068,7 +5264,8 @@
               "optional": false
             }
           ],
-          "tool": "blocked"
+          "tool": "blocked",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "updateEntry",
@@ -5107,7 +5304,8 @@
               "optional": true
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         }
       ],
       "entities": [
@@ -5142,7 +5340,8 @@
               "type": "String",
               "optional": true
             }
-          ]
+          ],
+          "policy": "requiresLocalDeviceAuthentication"
         }
       ],
       "enums": [],
@@ -5171,7 +5370,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "addCommentToSlide",
@@ -5188,7 +5388,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "addImageToSlide",
@@ -5208,7 +5409,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "addTextBoxToSlide",
@@ -5225,7 +5427,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "addVideoToSlide",
@@ -5245,7 +5448,8 @@
               ]
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "addWebVideoToSlide",
@@ -5262,7 +5466,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "create",
@@ -5275,7 +5480,8 @@
             }
           ],
           "returns": ".presentation.document",
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "createSlide",
@@ -5293,7 +5499,8 @@
             }
           ],
           "returns": ".presentation.slide",
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "deleteSlide",
@@ -5306,7 +5513,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "open",
@@ -5319,7 +5527,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "openSlide",
@@ -5332,7 +5541,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "setSlideTitle",
@@ -5349,7 +5559,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "startPlayback",
@@ -5366,7 +5577,8 @@
               "optional": true
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "stopPlayback",
@@ -5378,7 +5590,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "update",
@@ -5395,7 +5608,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         }
       ],
       "entities": [
@@ -5408,7 +5622,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "slide",
@@ -5429,7 +5644,8 @@
               "type": "String",
               "optional": true
             }
-          ]
+          ],
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "template",
@@ -5440,7 +5656,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "policy": "requiresLocalDeviceAuthentication"
         }
       ],
       "enums": [],
@@ -5462,7 +5679,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "enhanceDocuments",
@@ -5474,7 +5692,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "insertPages",
@@ -5496,7 +5715,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "openDocument",
@@ -5508,7 +5728,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "openPage",
@@ -5521,7 +5742,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "resizeDocuments",
@@ -5543,7 +5765,8 @@
               "optional": true
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "rotateDocuments",
@@ -5560,7 +5783,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "rotatePages",
@@ -5577,7 +5801,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "searchDocuments",
@@ -5594,7 +5819,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         }
       ],
       "entities": [
@@ -5622,7 +5848,8 @@
               "type": "Int",
               "optional": true
             }
-          ]
+          ],
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "page",
@@ -5633,7 +5860,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "policy": "requiresLocalDeviceAuthentication"
         }
       ],
       "enums": [
@@ -5668,7 +5896,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "addCommentToSheet",
@@ -5685,7 +5914,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "addImageToSheet",
@@ -5705,7 +5935,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "addTextBoxToSheet",
@@ -5722,7 +5953,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "addVideoToSheet",
@@ -5742,7 +5974,8 @@
               ]
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "addWebVideoToSheet",
@@ -5759,7 +5992,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "create",
@@ -5772,7 +6006,8 @@
             }
           ],
           "returns": ".spreadsheet.document",
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "createSheet",
@@ -5785,7 +6020,8 @@
             }
           ],
           "returns": ".spreadsheet.sheet",
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "delete",
@@ -5798,7 +6034,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "deleteSheet",
@@ -5811,7 +6048,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "open",
@@ -5824,7 +6062,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "openSheet",
@@ -5837,7 +6076,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "update",
@@ -5854,7 +6094,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "updateSheet",
@@ -5876,7 +6117,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         }
       ],
       "entities": [
@@ -5889,7 +6131,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "sheet",
@@ -5910,7 +6153,8 @@
               "type": ".spreadsheet.document",
               "optional": false
             }
-          ]
+          ],
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "template",
@@ -5921,7 +6165,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "policy": "requiresLocalDeviceAuthentication"
         }
       ],
       "enums": [],
@@ -5943,7 +6188,8 @@
             }
           ],
           "returns": ".whiteboard.board",
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "createItem",
@@ -5975,7 +6221,8 @@
               "optional": true
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "deleteBoard",
@@ -5988,7 +6235,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "deleteItem",
@@ -6001,7 +6249,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "openBoard",
@@ -6014,7 +6263,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "updateBoard",
@@ -6031,7 +6281,8 @@
               "optional": true
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "updateItem",
@@ -6053,7 +6304,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         }
       ],
       "entities": [
@@ -6076,7 +6328,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "item",
@@ -6112,7 +6365,8 @@
               "type": "Double",
               "optional": false
             }
-          ]
+          ],
+          "policy": "requiresLocalDeviceAuthentication"
         }
       ],
       "enums": [
@@ -6152,7 +6406,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "addImageToPage",
@@ -6172,7 +6427,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "addTextBoxToPage",
@@ -6189,7 +6445,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "addVideoToPage",
@@ -6209,7 +6466,8 @@
               ]
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "addWebVideoToPage",
@@ -6226,7 +6484,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "create",
@@ -6238,7 +6497,8 @@
               "optional": true
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "createPage",
@@ -6255,7 +6515,8 @@
               "optional": true
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "open",
@@ -6268,7 +6529,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "openPage",
@@ -6281,7 +6543,8 @@
               "optional": false
             }
           ],
-          "tool": "allowed"
+          "tool": "allowed",
+          "policy": "requiresLocalDeviceAuthentication"
         }
       ],
       "entities": [
@@ -6304,7 +6567,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "page",
@@ -6320,7 +6584,8 @@
               "type": "Int",
               "optional": false
             }
-          ]
+          ],
+          "policy": "requiresLocalDeviceAuthentication"
         },
         {
           "name": "template",
@@ -6331,7 +6596,8 @@
               "type": "String",
               "optional": false
             }
-          ]
+          ],
+          "policy": "requiresLocalDeviceAuthentication"
         }
       ],
       "enums": [],

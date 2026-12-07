@@ -36,6 +36,7 @@ Questions you can ask your assistant that will draw from this reference:
 - Rules for extra members: extra intent parameters must be optional, and extra entity properties need `@Property`
 - Conformances the schema macros add (`OpenIntent`, `DeleteIntent`, `ShowInAppSearchResultsIntent`, `FileEntity`, `UniqueAppEntity`)
 - Content-type requirements for file parameters, static members, deprecations, and use-case build warnings
+- Each domain's default `authenticationPolicy`, which decides whether its intents and entities work on a locked device, and which intents accept `.tool`
 - Each schema build error and its fix
 
 ### Primary Domains (Apple Intelligence and Siri)

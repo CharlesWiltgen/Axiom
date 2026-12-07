@@ -28,7 +28,7 @@ import {
   measureFootprints,
 } from "./always-on-footprint.ts";
 import { SHARED_SECTIONS, checkSharedSections, readPluginMarkdown } from "./shared-sections.ts";
-import { type Census, CENSUS_FILE, GENERATED_END, GENERATED_START, interfaceDrift, readInterface, REFERENCE_FILE, renderSchemaReference, replaceGeneratedSection } from "./app-schemas.ts";
+import { type Census, CENSUS_FILE, GENERATED_END, GENERATED_START, interfaceDrift, policyDrift, readInterface, readSchemaPolicies, REFERENCE_FILE, renderSchemaReference, replaceGeneratedSection } from "./app-schemas.ts";
 import { checkCodexOutput } from "./codex-output.js";
 import {
   NPM_PACKAGE,
@@ -1751,8 +1751,9 @@ if (sharedSectionErrors.length === 0) {
 // app-schemas-ref.md is rendered from scripts/app-schemas.json, a build census of every
 // App Intents schema. Fails when the reference was edited without the census (or the
 // reverse), when the census still has rows its control build rejected, or when the installed
-// iphoneos SDK of the census's own version lists different schemas. A newer SDK with different
-// schemas warns: a new Xcode landed and `node scripts/app-schemas.ts census` has not run.
+// iphoneos SDK of the census's own version lists different schemas, or the toolchain's schema
+// database gives a schema a different default authenticationPolicy. A newer SDK with either
+// difference warns: a new Xcode landed and `node scripts/app-schemas.ts census` has not run.
 // Tests: scripts/app-schemas.test.ts.
 
 heading("12d-quater. App Schema Census");
@@ -1798,8 +1799,32 @@ heading("12d-quater. App Schema Census");
       error("app-schemas", message);
     } else warn("app-schemas", message);
   }
+  // Default policies live in the toolchain's schema database, which the interface diff can't see.
+  let policyDifferences: string[] = [];
+  let policyUnchecked = !installed;
+  if (installed) {
+    const sameSdk = census.sdk === `iphoneos ${installed.sdkVersion}`;
+    const database = readSchemaPolicies();
+    if (database.error || !database.file || !fs.existsSync(database.file)) {
+      const message = `could not read default authenticationPolicy from the schema database ${database.file ?? "(no appintentsmetadataprocessor)"}${database.error ? `: ${database.error.message}` : ", which does not exist"}`;
+      policyUnchecked = true;
+      if (sameSdk) {
+        failed = true;
+        error("app-schemas", message);
+      } else warn("app-schemas", message);
+    } else {
+      policyDifferences = policyDrift(installed.decls, database.policies, census);
+      if (policyDifferences.length > 0) {
+        const message = `the installed toolchain's schema database gives ${policyDifferences.length} schema(s) a different default authenticationPolicy than the ${census.sdk} census (${policyDifferences.slice(0, 3).join("; ")}); run node scripts/app-schemas.ts census`;
+        if (sameSdk) {
+          failed = true;
+          error("app-schemas", message);
+        } else warn("app-schemas", message);
+      }
+    }
+  }
   if (!failed) {
-    const sdkNote = !installed ? "; installed SDK not compared" : drift.length > 0 ? "; installed SDK drift is a warning" : " and the installed SDK";
+    const sdkNote = !installed ? "; installed SDK not compared" : drift.length > 0 || policyDifferences.length > 0 ? "; installed SDK drift is a warning" : policyUnchecked ? " and the installed SDK; default policies not compared" : " and the installed SDK";
     console.log(`  ✓ schema census (${census.sdk}) matches its reference${sdkNote}`);
   }
 }

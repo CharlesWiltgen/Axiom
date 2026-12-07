@@ -66,8 +66,11 @@ export type IntentShape = {
   deprecated?: string;
   /** Whether the @AppIntent macro accepts `.tool` with this schema: a record of the compiler, not of Siri. */
   tool?: "allowed" | "blocked";
+  /** The schema's default `authenticationPolicy`, from the toolchain's schema database. */
+  policy?: Policy;
 };
-export type EntityShape = { name: string; available: string; conformance?: string; properties: Member[]; deprecated?: string };
+export type EntityShape = { name: string; available: string; conformance?: string; properties: Member[]; deprecated?: string; policy?: Policy };
+export type Policy = "alwaysAllowed" | "requiresAuthentication" | "requiresLocalDeviceAuthentication";
 export type EnumShape = { name: string; available: string; cases: string[]; deprecated?: string };
 export type DomainCensus = {
   name: string;
@@ -268,6 +271,12 @@ export function processorType(raw: string, ids: Map<string, string>, unions: Map
   return type;
 }
 
+/** Whether schema version `a` is newer than `b`; a missing part counts as 0. */
+function newerSchemaVersion(a: number[] = [], b: number[] = []): boolean {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
+  return false;
+}
+
 /**
  * The union each schema member (`SendMessageIntent#destination`) or result (`…#perform()`) takes, from
  * rows of the processor's schema database, whose types wrap others as `optional`, `array` or `set`. Only a
@@ -276,15 +285,11 @@ export function processorType(raw: string, ids: Map<string, string>, unions: Map
 export function schemaUnionNames(
   schemas: Array<{ id: string; version?: number[]; members: Array<{ name: string; type: unknown }>; result?: unknown }>,
 ): Map<string, string> {
-  const newer = (a: number[] = [], b: number[] = []) => {
-    for (let i = 0; i < Math.max(a.length, b.length); i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
-    return false;
-  };
   const latest = new Map<string, (typeof schemas)[number][]>();
   for (const s of schemas) {
     const kept = latest.get(s.id)?.[0];
-    if (!kept || newer(s.version, kept.version)) latest.set(s.id, [s]);
-    else if (!newer(kept.version, s.version)) latest.get(s.id)!.push(s);
+    if (!kept || newerSchemaVersion(s.version, kept.version)) latest.set(s.id, [s]);
+    else if (!newerSchemaVersion(kept.version, s.version)) latest.get(s.id)!.push(s);
   }
   const unionIn = (type: unknown): string | undefined => {
     if (!type || typeof type !== "object") return undefined;
@@ -565,6 +570,29 @@ export function toolLine(intents: IntentShape[]): string {
   return ` **\`.tool\`**: ${text}.`;
 }
 
+// The index is the database's `_authenticationPolicy` (IntentAuthenticationPolicy's case order): weakest to strictest.
+const POLICY_ORDER: Policy[] = ["alwaysAllowed", "requiresAuthentication", "requiresLocalDeviceAuthentication"];
+
+/**
+ * A domain's default `authenticationPolicy` per kind: the most common one (on a tie, the stricter), then the others
+ * with the schemas that have them. Empty for a census without policies; throws when only some schemas have one.
+ */
+export function policyLine(intents: IntentShape[], entities: EntityShape[]): string {
+  const all = [...intents, ...entities];
+  const missing = all.filter((s) => !s.policy);
+  if (all.length === 0 || missing.length === all.length) return "";
+  if (missing.length > 0) throw new Error(`${missing.map((s) => s.name).join(", ")}: no default authenticationPolicy in a domain whose other schemas have one; run node scripts/app-schemas.ts census`);
+  const describe = (list: Array<{ name: string; policy?: Policy }>) => {
+    const groups = POLICY_ORDER.map((policy) => ({ policy, names: list.filter((s) => s.policy === policy).map((s) => `\`${s.name}\``) }))
+      .filter((g) => g.names.length > 0);
+    const common = groups.reduce((a, b) => (b.names.length >= a.names.length ? b : a));
+    const others = groups.filter((g) => g !== common).map((g) => `\`.${g.policy}\` (${g.names.join(", ")})`);
+    return `\`.${common.policy}\`${others.length > 0 ? `, except ${others.join(", ")}` : ""}`;
+  };
+  const parts = [["intents", intents], ["entities", entities]] as const;
+  return `**Default \`authenticationPolicy\`**: ${parts.filter(([, list]) => list.length > 0).map(([kind, list]) => `${kind} ${describe(list)}`).join("; ")}.`;
+}
+
 export function renderSchemaReference(census: Census, floor = CONTENT_FLOOR): string {
   const out: string[] = [];
   const confirmed = census.unconfirmed.length === 0
@@ -612,7 +640,8 @@ export function renderSchemaReference(census: Census, floor = CONTENT_FLOOR): st
       return cell;
     };
     const tool = toolLine(domain.intents);
-    out.push(`## ${upperFirst(domain.name)}`, "", `**Tier**: ${TIER_TEXT[domain.tier]}. **Platforms**: ${floorText(platforms, floor)}${tool ? `.${tool}` : ""}`, "");
+    const policy = policyLine(domain.intents, domain.entities);
+    out.push(`## ${upperFirst(domain.name)}`, "", `**Tier**: ${TIER_TEXT[domain.tier]}. **Platforms**: ${floorText(platforms, floor)}${tool ? `.${tool}` : ""}`, ...(policy ? [policy] : []), "");
     if (domain.intents.length > 0) {
       out.push("| Intent | Required parameters | Returns |", "|---|---|---|");
       for (const i of domain.intents) {
@@ -1308,13 +1337,8 @@ export type UnionDatabase = { file?: string; names: Map<string, string>; error?:
  * empty without the database, which leaves any nameless union to fail in `processorType`.
  */
 export function readUnionNames(databaseFile?: string): UnionDatabase {
-  let file = databaseFile;
-  if (!file) {
-    const processor = spawnSync("xcrun", ["--find", "appintentsmetadataprocessor"], { encoding: "utf8" });
-    if (processor.status !== 0) return { names: new Map() };
-    file = path.resolve(path.dirname(processor.stdout.trim()), "../lib/AppIntentSchemas.framework/Resources/AppIntentSchemas.sqlite");
-  }
-  if (!fs.existsSync(file)) return { file, names: new Map() };
+  const file = databaseFile ?? schemaDatabaseFile();
+  if (!file || !fs.existsSync(file)) return { file, names: new Map() };
   // A census that never meets a nameless union does not need the database, so a failure here waits for one that does.
   try {
     return { file, names: readDatabase(file) };
@@ -1323,23 +1347,111 @@ export function readUnionNames(databaseFile?: string): UnionDatabase {
   }
 }
 
-function readDatabase(file: string): Map<string, string> {
+/** The schema database appintentsmetadataprocessor ships beside it, or `undefined` without Xcode. */
+function schemaDatabaseFile(): string | undefined {
+  const processor = spawnSync("xcrun", ["--find", "appintentsmetadataprocessor"], { encoding: "utf8" });
+  if (processor.status !== 0) return undefined;
+  return path.resolve(path.dirname(processor.stdout.trim()), "../lib/AppIntentSchemas.framework/Resources/AppIntentSchemas.sqlite");
+}
+
+// entitySchema stores versions as TEXT.
+const VERSION_COLUMNS = "CAST(versionMajor AS INTEGER) AS major, CAST(versionMinor AS INTEGER) AS minor, CAST(versionPatch AS INTEGER) AS patch";
+
+function withDatabase<T>(file: string, read: (db: DatabaseSync) => T): T {
   // A plain read-only open of the toolchain's copy fails with "unable to open database file"; immutable does not.
-  const db = new DatabaseSync(`${pathToFileURL(file).href}?immutable=1`, { readOnly: true });
+  // Deno's node:sqlite (the pre-commit hook runs pre-deploy under Deno) opens neither, so fall back to a copy.
+  let db: DatabaseSync;
+  let copyDir: string | undefined;
   try {
+    db = new DatabaseSync(`${pathToFileURL(file).href}?immutable=1`, { readOnly: true });
+  } catch (uriError) {
+    try {
+      copyDir = fs.mkdtempSync(path.join(os.tmpdir(), "app-schemas-db-"));
+      const copy = path.join(copyDir, path.basename(file));
+      fs.copyFileSync(file, copy);
+      db = new DatabaseSync(copy, { readOnly: true });
+    } catch (copyError) {
+      if (copyDir) fs.rmSync(copyDir, { recursive: true, force: true });
+      throw new Error(`could not open ${file} (${(uriError as Error).message}), nor a copy of it (${(copyError as Error).message})`);
+    }
+  }
+  try {
+    return read(db);
+  } finally {
+    try {
+      db.close();
+    } finally {
+      if (copyDir) fs.rmSync(copyDir, { recursive: true, force: true });
+    }
+  }
+}
+
+function readDatabase(file: string): Map<string, string> {
+  return withDatabase(file, (db) => {
     const parse = (json: unknown) => (typeof json === "string" ? JSON.parse(json) : null);
-    // entitySchema stores versions as TEXT.
-    const version = "CAST(versionMajor AS INTEGER) AS major, CAST(versionMinor AS INTEGER) AS minor, CAST(versionPatch AS INTEGER) AS patch";
     const rows = [
-      ...db.prepare(`SELECT id, ${version}, _parameters AS members, _result AS result FROM intentSchema`).all(),
-      ...db.prepare(`SELECT id, ${version}, _properties AS members FROM entitySchema`).all(),
+      ...db.prepare(`SELECT id, ${VERSION_COLUMNS}, _parameters AS members, _result AS result FROM intentSchema`).all(),
+      ...db.prepare(`SELECT id, ${VERSION_COLUMNS}, _properties AS members FROM entitySchema`).all(),
     ];
     return schemaUnionNames(rows.map((r) => ({
       id: String(r.id), version: [Number(r.major), Number(r.minor), Number(r.patch)], members: parse(r.members) ?? [], result: parse(r.result),
     })));
-  } finally {
-    db.close();
+  });
+}
+
+export type PolicyRow = { domain: string; id: string; version: number[]; policy: number };
+
+/** `domain.Id` to the default `authenticationPolicy` of the schema's newest version (0/1/2 in the database). */
+export function schemaPolicies(rows: PolicyRow[]): Map<string, Policy> {
+  const newest = new Map<string, PolicyRow>();
+  for (const row of rows) {
+    const key = `${row.domain}.${row.id}`;
+    const policy = POLICY_ORDER[row.policy];
+    if (!policy) throw new Error(`schema ${key} has authenticationPolicy ${row.policy}, which the census doesn't know; extend POLICY_ORDER`);
+    const seen = newest.get(key);
+    if (seen && !newerSchemaVersion(row.version, seen.version) && !newerSchemaVersion(seen.version, row.version) && seen.policy !== row.policy) {
+      throw new Error(`schema database: ${key} ${row.version.join(".")} is both ${POLICY_ORDER[seen.policy]} and ${policy}`);
+    }
+    if (!seen || newerSchemaVersion(row.version, seen.version)) newest.set(key, row);
   }
+  return new Map([...newest].map(([key, row]) => [key, POLICY_ORDER[row.policy]]));
+}
+
+export type PolicyDatabase = { file?: string; policies: Map<string, Policy>; error?: Error };
+
+/** Default policies from the schema database, keyed `domain.Id`; an error reading it is kept, not thrown. */
+export function readSchemaPolicies(databaseFile?: string): PolicyDatabase {
+  const file = databaseFile ?? schemaDatabaseFile();
+  if (!file || !fs.existsSync(file)) return { file, policies: new Map() };
+  try {
+    return { file, policies: withDatabase(file, (db) => schemaPolicies(["intentSchema", "entitySchema"].flatMap((table) =>
+      db.prepare(`SELECT domainID AS domain, id, ${VERSION_COLUMNS}, _authenticationPolicy AS policy FROM ${table}`).all().map((r) => ({
+        domain: String(r.domain), id: String(r.id), version: [Number(r.major), Number(r.minor), Number(r.patch)],
+        // A NULL would read as 0, the weakest policy; NaN fails schemaPolicies' check instead.
+        policy: typeof r.policy === "number" ? r.policy : Number.NaN,
+      }))))) };
+  } catch (error) {
+    return { file, policies: new Map(), error: error as Error };
+  }
+}
+
+/**
+ * Schemas whose default policy in the schema database differs from the census's, as
+ * `domain.kind.name census → database`. Schemas only one side has are interfaceDrift's to report.
+ */
+export function policyDrift(decls: SchemaDecl[], policies: Map<string, Policy>, census: Census): string[] {
+  const ids = new Map(decls.map((d) => [`${d.domain}.${d.kind}.${d.name}`, d.id]));
+  const drift: string[] = [];
+  for (const domain of census.domains) {
+    for (const [kind, list] of [["intent", domain.intents], ["entity", domain.entities]] as const) {
+      for (const s of list) {
+        const id = ids.get(`${domain.name}.${kind}.${s.name}`);
+        const installed = id ? policies.get(`${domain.name}.${id}`) : undefined;
+        if (installed && installed !== s.policy) drift.push(`${domain.name}.${kind}.${s.name} ${s.policy ?? "none"} → ${installed}`);
+      }
+    }
+  }
+  return drift;
 }
 
 /** The installed iphoneos SDK's schemas, or `undefined` without Xcode (CI on Linux). */
@@ -1359,6 +1471,16 @@ export function runCensus(): Census {
   const sdk = readInterface();
   if (!sdk) throw new Error("xcrun found no iphoneos SDK; the census needs Xcode");
   const { decls, sdkVersion, sdkPath } = sdk;
+  // Every intent and entity needs a default policy; check before the probe builds, which take minutes.
+  const policyDatabase = readSchemaPolicies();
+  if (policyDatabase.error || !policyDatabase.file || !fs.existsSync(policyDatabase.file)) {
+    throw new Error(`no default authenticationPolicy can be read from the schema database ${policyDatabase.file ?? "(no appintentsmetadataprocessor)"}${policyDatabase.error ? `: ${policyDatabase.error.message}` : ", which does not exist"}`);
+  }
+  const policies = policyDatabase.policies;
+  const unpoliced = decls.filter((d) => d.kind !== "enum" && !policies.has(`${d.domain}.${d.id}`));
+  if (unpoliced.length > 0) {
+    throw new Error(`the schema database ${policyDatabase.file} has no authenticationPolicy for ${unpoliced.map((d) => `.${d.domain}.${d.name} (${d.id})`).join(", ")}`);
+  }
   const [xcodeLine, buildLine] = run("xcodebuild", ["-version"]).split("\n");
   const xcode = `${xcodeLine} (${buildLine.replace("Build version ", "")})`;
   const unclassified = unique(decls.map((d) => d.domain)).filter((d) => !DOMAIN_TIERS[d]);
@@ -1389,6 +1511,7 @@ export function runCensus(): Census {
   const single = unconfirmed.length === 0 ? singleCase(c) : new Map<string, SingleCase>();
   if (unconfirmed.length === 0) substitutes(c);
   const tool = toolAdoption(dir, decls, sdkPath, sdkVersion);
+  const policyOf = (d: SchemaDecl) => policies.get(`${d.domain}.${d.id}`)!;
 
   const tierOrder = Object.keys(TIER_TEXT);
   const domainOrder = unique(decls.map((d) => d.domain))
@@ -1404,10 +1527,10 @@ export function runCensus(): Census {
       intents: byName(of("intent").map((d) => ({
         ...base(d), conformance: c.shapes.conformance.get(key(d)), parameters: membersOf(c, key(d)),
         returns: c.shapes.returns.get(key(d)), statics: c.shapes.statics.get(key(d)), warnings: c.shapes.warnings.get(key(d)),
-        tool: tool.get(key(d)),
+        tool: tool.get(key(d)), policy: policyOf(d),
       }))),
       entities: byName(of("entity").map((d) => ({
-        ...base(d), conformance: c.shapes.conformance.get(key(d)), properties: membersOf(c, key(d)),
+        ...base(d), conformance: c.shapes.conformance.get(key(d)), properties: membersOf(c, key(d)), policy: policyOf(d),
       }))),
       enums: byName(of("enum").map((d) => ({ ...base(d), cases: (c.shapes.cases.get(key(d)) ?? []).slice().sort(byCode) }))),
       unions: Object.fromEntries(unions.map((name) => [name, c.shapes.unions.get(name)!])),
