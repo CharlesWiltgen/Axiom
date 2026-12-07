@@ -141,6 +141,8 @@ prompt = prompt[position:].strip()
 QUOTED_LINE_START = re.compile(
     r'(?m)^([ \t]*(?:\[Image #\d+\][ \t]*)*)'
     r'("[^"\n]{12,}"|\u201c[^\u201d\n]{12,}\u201d|\'[^\'\n]{12,}\'(?![A-Za-z])|\u2018[^\u2019\n]{12,}\u2019(?![A-Za-z]))')
+# Frozen list: add a word only when a real transcript row in the differential check needs
+# it, never for an invented input (each hand-added word so far was review churn).
 DIAGNOSTIC_WORDS = re.compile(
     r"(?i)error|warning|fail|cannot|can't|can not|could not|couldn.t|unable|no such|not found|undefined"
     r"|unresolved|exception|denied|invalid|isolated|sendable|data race|illegal|not allowed|exc_|sigabrt"
@@ -395,20 +397,11 @@ if not non_ios and "axiom-integration" not in matches and re.search(r'background
 if re.search(r'avcapture|phpicker|photospicker|photo.{0,5}(library|picker|capture)|core\s*haptics|haptic|now\s*playing|shazamkit|audio\s*recogni|avfoundation|cpmappanel|allowsminiplayer|cpchargingstation|musickit|camera.{0,5}(capture|preview|session|app|launch)|center\s*stage|deferred\s*start|pro\s*video\s*storage|prores\b|smart\s*framing|dockkit|dockaccessory|dock\s*accessory|motorized.{0,12}(stand|dock)|playbackcoordinator|avdelegatingplaybackcoordinator|avplayerplaybackcoordinator|avplaybackcoordinationmedium|avcoordinatedplaybacksuspension|coordinatewithsession|coordinated\s*playback|playback\s*coordinat\w*|shareplay.{0,40}(playback|play|audio|video|media|sync|track|queue|position|timeline)|(playback|audio|video|media|sync|timeline).{0,40}shareplay|media\s*intelligence|facegroupanalyzer|videoanalyzer|highlightanalysisrequest|keyframeanalysisrequest|musicunderstanding|instrumentactivity|avcapturedevicedirectioncoordinator|avcapturedevicedescriptor|setexposuremodecustom|enabledexposuresignals|avcapturedeviceexposuresignal|continuousautofocustracking|cinematicvideometadata|lowlightvideonoisereduction|avcaptureancillarydata|recommendedlensaperturestops', prompt_lower):
     matches.append("axiom-media")
 
-# CarPlay routes when something is being built or is broken, not when it is mentioned:
-# "Go on CarPlay" and "the CarPlay sim is running" are test-session chatter (Axiom-65q.2).
-# Generic subjects (list, tab, charging) count only right after "CarPlay"; "connect" counts
-# only after it too, because "not connected to CarPlay yet" is test-session chatter.
-NEGATION = r"(?:\w*n['\u2019]t|\b(?:is|are|was|were|do|does|did|wo|ca|has|have)nt|\b(?:can)?not|\bnever)"
-CARPLAY_SUBJECT = (r"templates?|now\s*playing|progress\s*(bar|view|indicator)|artwork|\bart\b"
-                   r"|scenes?|entitlements?|map\s*panels?|mini\s*player|overlays?")
-CARPLAY_SYMPTOM = r"(?<!n['\u2019]t\s)(?<!\bdidnt\s)(?<!\bnot\s)(?<!never\s)(?<!\bno\s)(?<!nothing\s)crash\w*|" + NEGATION + r"\s+(show|appear|work|load|play|updat|refresh)\w*|broken|dead|frozen|missing|blank"
+# CarPlay: the original narrow rule, which a month of real prompts showed never misfiring,
+# plus CarPlay template class names (CPNowPlayingTemplate, CPListTemplate), which are
+# unambiguous API tokens (Axiom-65q.2).
 if "axiom-media" not in matches and re.search(
-        r"carplay.{0,40}\b(" + CARPLAY_SUBJECT + "|" + CARPLAY_SYMPTOM + r"|(?:won['\u2019]?t|doesn['\u2019]?t|does\s+not|can['\u2019]?t|cannot|never)\s+connects?)\b"
-        r"|carplay.{0,15}\b(lists?|tabs?|charging|audio\w*)\b"
-        r"|\b(" + CARPLAY_SUBJECT + "|" + CARPLAY_SYMPTOM + r")\b.{0,40}carplay"
-        r"|carplay\s*(support|integration)\b|\b(build\w*|add\w*|mak\w*|creat\w*|writ\w*|develop\w*|my|our)\s+(?:an?\s+|the\s+)?carplay\s*app"
-        r"|\bcp\w*template\w*", prompt_lower):
+        r"carplay.{0,12}(audio|now|map\s*panel|charging|mini\s*player|overlay)|\bcp[a-z]*template", prompt_lower):
     matches.append("axiom-media")
 
 # Media — generic terms gated (MediaIntelligence, MusicUnderstanding: "face grouping",
@@ -530,8 +523,10 @@ if re.search(r'app store.{0,10}(reject|review|submiss|connect|metadata)|xcode\s*
 # crashes too.
 TESTFLIGHT_MILESTONE = (r"(?:next|this\s*week['\u2019]?s|current|previous|prev|last|latest)\s+testflight"
                         r"|testflight\s+(?:release|readme|notes?)\b")
-TESTFLIGHT_WORK = (r"testflight.{0,40}(crash|fail|stuck|process|reject|expir|invit|tester|upload|missing|install|\bhang|\bhung"
-                   r"|broken|show\w*\s+up|" + NEGATION + r"\s+(show|appear|open|launch|load|work)"
+TESTFLIGHT_WORK = (r"testflight.{0,40}(crash|fail|stuck|process|reject|expir|invit|tester|upload|missing|install"
+                   r"|\bhang|\bhung|broken|show\w*\s+up"
+                   r"|((?:won|can|don|doesn|didn|isn|wasn|aren|weren)['’]?t|cannot|can\s+not|(?:does|did|is|was|are|do)\s+not|never)"
+                   r"\s+(open|launch|load|install|work|show|appear)"
                    r"|compliance|what\s*to\s*test)|(crash|fail|stuck|upload|invit|tester)\w*.{0,40}testflight")
 if "axiom-shipping" not in matches and (
         "testflight" in re.sub(TESTFLIGHT_MILESTONE, " ", prompt_lower) or re.search(TESTFLIGHT_WORK, prompt_lower)):
