@@ -266,7 +266,7 @@ This router invokes specialized skills based on the specific issue:
 
 **Why xclog-ref**: Xcode's debug console isn't accessible externally. xclog combines simctl stdout/stderr with `log stream` JSON to capture everything print(), NSLog(), os_log(), and Logger emit — with structured fields (level, subsystem, category) for automated analysis.
 
-**Invoke**: `/axiom:console` (Claude Code only)
+**Invoke**: `/axiom:console` (Claude Code only), or read axiom-tools (skills/xclog-ref.md)
 
 ---
 
@@ -297,14 +297,14 @@ This router invokes specialized skills based on the specific issue:
 6. Want automated build fix (environment-first diagnostics)? → build-fixer (Agent)
 7. Want build time optimization scan? → build-optimizer (Agent)
 8. Modernization/deprecated APIs? → modernization-helper (Agent)
-9. TestFlight crash/feedback? → testflight-triage
-10. Navigating App Store Connect? → app-store-connect-ref
+9. TestFlight crash/feedback? → See axiom-shipping (skills/testflight-triage.md)
+10. Navigating App Store Connect? → See axiom-shipping (skills/app-store-connect-ref.md)
 11. Have a crash log (.ips/.crash)? → crash-analyzer (Agent)
-12. MetricKit setup/parsing? → metrickit-ref
-13. App hang/freeze/watchdog? → hang-diagnostics
+12. MetricKit setup/parsing? → See axiom-performance (skills/metrickit-ref.md)
+13. App hang/freeze/watchdog? → See axiom-performance (skills/hang-diagnostics.md)
 14. Need to reproduce crash interactively / inspect runtime state? → lldb
-15. Code signing error (certificate, profile, entitlement, Keychain)? → code-signing / code-signing-diag
-16. Need to see runtime console output (print/os_log)? → xclog-ref or `/axiom:console` (Claude Code only)
+15. Code signing error (certificate, profile, entitlement, Keychain)? → See axiom-security (skills/code-signing.md) / axiom-security (skills/code-signing-diag.md)
+16. Need to see runtime console output (print/os_log)? → axiom-tools (skills/xclog-ref.md) or `/axiom:console` (Claude Code only)
 
 ## Anti-Rationalization
 

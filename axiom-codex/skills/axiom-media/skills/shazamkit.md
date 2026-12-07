@@ -22,14 +22,14 @@ Do NOT use this skill for:
 - Sound classification (laughter, applause, speech) — use `SoundAnalysis`/`MLSoundClassifier`
 - Audio playback or recording — use **avfoundation-ref**
 - MusicKit integration — use MusicKit docs
-- General microphone permission patterns — use **privacy-ux**
+- General microphone permission patterns — use **axiom-integration** (skills/privacy-ux.md)
 
 ## Related Skills
 
 - **shazamkit-ref** — Complete ShazamKit API reference (all classes, methods, properties)
 - **avfoundation-ref** — Audio engine patterns if using SHSession with custom buffers
-- **privacy-ux** — Microphone permission UX best practices
-- **swift-concurrency** — Async/await patterns for managed sessions
+- **axiom-integration** (skills/privacy-ux.md) — Microphone permission UX best practices
+- **axiom-concurrency** (skills/swift-concurrency.md) — Async/await patterns for managed sessions
 
 ---
 
@@ -626,4 +626,4 @@ Also: show Apple Music attribution when displaying matched song details, per App
 
 **Docs**: /shazamkit, /shazamkit/shmanagedsession, /shazamkit/shsession, /shazamkit/shcustomcatalog
 
-**Skills**: shazamkit-ref, avfoundation-ref, privacy-ux, swift-concurrency
+**Skills**: shazamkit-ref, avfoundation-ref, axiom-integration (skills/privacy-ux.md), axiom-concurrency (skills/swift-concurrency.md)

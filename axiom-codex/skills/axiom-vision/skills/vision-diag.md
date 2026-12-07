@@ -141,7 +141,7 @@ if Thread.isMainThread {
 
 **Expected output**:
 - ✅ Background thread → Correct
-- ❌ Main thread → Move to `DispatchQueue.global()`
+- ❌ Main thread → Pattern 5a (move the request into a `@concurrent` function)
 
 ## Decision Tree
 
@@ -427,16 +427,20 @@ if let faces = request.results as? [VNFaceObservation] {
 let request = VNGenerateForegroundInstanceMaskRequest()
 try handler.perform([request])  // Blocks UI for the request's full duration
 
-// AFTER (correct)
-DispatchQueue.global(qos: .userInitiated).async {
+// AFTER (correct): a @concurrent function runs on the concurrent pool, never the main actor
+@concurrent
+func foregroundMask(in cgImage: CGImage) async throws -> VNInstanceMaskObservation? {
+    let handler = VNImageRequestHandler(cgImage: cgImage)
     let request = VNGenerateForegroundInstanceMaskRequest()
-    try? handler.perform([request])
-
-    DispatchQueue.main.async {
-        // Update UI
-    }
+    try handler.perform([request])  // blocks a pool thread, not the UI
+    return request.results?.first
 }
+
+// From @MainActor code: the await suspends, the UI stays live
+mask = try await foregroundMask(in: cgImage)
 ```
+
+A GCD version that builds the handler outside and captures it in `DispatchQueue.global().async`'s `@Sendable` closure draws a non-Sendable capture warning under Swift 6. Building the handler inside a `@concurrent` function avoids the capture and keeps the hop back to the main actor checked by the compiler. With the modern API (`GenerateForegroundInstanceMaskRequest().perform(on: cgImage)`) no wrapper is needed. Which isolation to give the surrounding code (`@concurrent` vs `nonisolated`, what crosses back to the main actor) is covered in axiom-concurrency (skills/swift-concurrency.md).
 
 **Time to fix**: 15 min
 
@@ -991,20 +995,16 @@ func scaled(_ point: CGPoint, to size: CGSize) -> CGPoint {
 @IBAction func analyzeTapped(_ sender: UIButton) {
     showLoadingIndicator()
 
-    DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-        let request = VNGenerateForegroundInstanceMaskRequest()
-        // ... perform request
-
-        DispatchQueue.main.async {
-            self?.hideLoadingIndicator()
-            self?.updateUI(with: results)
-        }
+    Task {
+        let mask = try? await foregroundMask(in: cgImage)  // Pattern 5a
+        hideLoadingIndicator()
+        updateUI(with: mask)
     }
 }
 ```
 
 **Communicate to PM**:
-"App Store rejection due to Vision processing on main thread. Fixed by moving to background queue (industry standard). Testing on iPhone 12 confirms fix. Safe to resubmit."
+"App Store rejection due to Vision processing on main thread. Fixed by moving the request off the main thread. Testing on iPhone 12 confirms fix. Safe to resubmit."
 
 ## Quick Reference Table
 
@@ -1036,4 +1036,4 @@ func scaled(_ point: CGPoint, to size: CGSize) -> CGPoint {
 
 **Docs**: /vision, /vision/vnrecognizetextrequest, /visionkit
 
-**Skills**: skills/vision-framework.md, skills/vision-ref.md
+**Skills**: skills/vision-framework.md, skills/vision-ref.md, axiom-concurrency (skills/swift-concurrency.md)

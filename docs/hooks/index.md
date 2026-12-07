@@ -42,7 +42,7 @@ Each assistant gets the same intent, but the surface differs. Codex has no `Read
 
 **Event** – On each user prompt (Claude Code, Codex, Cursor)
 
-Analyzes your message for Apple-platform intent and injects a specific skill recommendation before the model responds. This is the main mechanism that makes Axiom skills fire automatically. A negative gate avoids false positives on non-Apple work such as TypeScript, React, or Python.
+Analyzes your message for Apple-platform intent and injects a specific skill recommendation before the model responds. It adds a direct pointer on top of your assistant's own skill choice, which it makes from the skills' descriptions. A quotation at the start of a line is skipped, because it usually repeats your assistant's earlier answer, unless it looks like an error message, is a short term, or is all you typed. A negative gate avoids false positives on non-Apple work such as TypeScript, React, or Python.
 
 ```
 You type: "My SwiftUI view isn't updating when the data changes"

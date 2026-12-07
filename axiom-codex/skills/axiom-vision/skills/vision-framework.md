@@ -867,16 +867,19 @@ try handler.perform([request])  // Blocks UI!
 
 **Right**:
 ```swift
-DispatchQueue.global(qos: .userInitiated).async {
+@concurrent
+func foregroundMask(in image: CGImage) async throws -> VNInstanceMaskObservation? {
     let request = VNGenerateForegroundInstanceMaskRequest()
     let handler = VNImageRequestHandler(cgImage: image)
-    try handler.perform([request])
-
-    DispatchQueue.main.async {
-        // Update UI
-    }
+    try handler.perform([request])  // blocks a pool thread, not the UI
+    return request.results?.first
 }
+
+// From @MainActor code
+mask = try await foregroundMask(in: image)
 ```
+
+See skills/vision-diag.md Pattern 5a, and axiom-concurrency (skills/swift-concurrency.md) for `@concurrent`.
 
 **Why it matters**: Vision is resource-intensive. Blocking main thread freezes UI.
 

@@ -1235,9 +1235,9 @@ Design & Originality (4.2/4.3):
 ## Cross-References
 
 - **app-store-connect-ref** — ASC crash analysis, TestFlight feedback, metrics dashboards
-- **privacy-ux** — Privacy manifest implementation details and required reason APIs
-- **storekit-ref** — StoreKit 2 IAP/subscription implementation
-- **accessibility-diag** — Accessibility compliance (VoiceOver, Dynamic Type, WCAG)
+- **axiom-integration** (skills/privacy-ux.md) — Privacy manifest implementation details and required reason APIs
+- **axiom-integration** (skills/storekit-ref.md) — StoreKit 2 IAP/subscription implementation
+- **axiom-accessibility** (skills/accessibility-diag.md) — Accessibility compliance (VoiceOver, Dynamic Type, WCAG)
 - **axiom-build** — Build and signing issues that cause Binary Rejected
 - **axiom-tools (skills/xcsym-ref.md)** — Symbolicate reviewer crash `.ips` files, get `pattern_tag` + crashed-thread frames
 
@@ -1247,4 +1247,4 @@ Design & Originality (4.2/4.3):
 
 **Docs**: /app-store/review/guidelines, /distribute/app-review, /support/offering-account-deletion-in-your-app, /contact/app-store/?topic=appeal
 
-**Skills**: app-store-connect-ref, privacy-ux, storekit-ref, accessibility-diag, axiom-tools (skills/xcsym-ref.md)
+**Skills**: app-store-connect-ref, axiom-integration (skills/privacy-ux.md), axiom-integration (skills/storekit-ref.md), axiom-accessibility (skills/accessibility-diag.md), axiom-tools (skills/xcsym-ref.md)

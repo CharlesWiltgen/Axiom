@@ -908,7 +908,7 @@ rg "AppStore\.sync|Transaction\.all" --type swift
 - [ ] TestFlight beta testers confirm purchase flows work
 - [ ] Server-side validation works (if using backend)
 
-### App Store Connect Submission (see **app-store-submission** for full checklist)
+### App Store Connect Submission (see **axiom-shipping** (skills/app-store-submission.md) for full checklist)
 
 - [ ] **Review screenshot uploaded** for each IAP product (shows purchase UI — review-only, not on App Store)
 - [ ] **IAP products attached to this version** (first submission: App Version → In-App Purchases section → Select → checkbox each product)

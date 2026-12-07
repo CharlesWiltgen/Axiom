@@ -32,12 +32,12 @@ Widgets are SwiftUI **archived snapshots** rendered on a timeline by the system.
 - Pure App Intents questions (use **app-intents-ref** skill)
 - SwiftUI layout issues (use **axiom-swiftui** layout reference)
 - Performance optimization (use **axiom-swiftui** performance reference)
-- Debugging crashes (use **xcode-debugging** skill)
+- Debugging crashes (use **axiom-build** (skills/xcode-debugging.md))
 
 ## Related Skills
 
 - **app-intents-ref** — App Intents for interactive widgets and configuration
-- **swift-concurrency** — Async/await patterns for widget data loading
+- **axiom-concurrency** (skills/swift-concurrency.md) — Async/await patterns for widget data loading
 - **axiom-swiftui** (performance reference) — Optimizing widget rendering
 - **axiom-swiftui** (layout reference) — Complex widget layouts
 - **extensions-widgets** — Discipline skill with anti-patterns and debugging

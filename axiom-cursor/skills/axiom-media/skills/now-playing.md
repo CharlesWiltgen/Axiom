@@ -41,8 +41,8 @@ The 27 releases add a Swift-native **NowPlaying framework** (`import NowPlaying`
 
 ## Related Skills
 
-- **swift-concurrency** - For @MainActor patterns, weak self in closures, async artwork loading
-- **memory-debugging** - For retain cycles in command handlers
+- **axiom-concurrency** (skills/swift-concurrency.md) - For @MainActor patterns, weak self in closures, async artwork loading
+- **axiom-performance** (skills/memory-debugging.md) - For retain cycles in command handlers
 - **avfoundation-ref** - For AVAudioSession configuration details
 - **system-media-routing** - Media Sharing Extensions (AVSystemRouting): playing to non-AirPlay devices through the system device picker
 

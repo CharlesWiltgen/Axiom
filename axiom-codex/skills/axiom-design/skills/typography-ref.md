@@ -122,6 +122,8 @@ Text("Spacious paragraph")
 
 ### Dynamic Type
 
+Making text scale is covered here. Whether the screen still works at the accessibility sizes (truncation, reflow, tap targets) is axiom-accessibility (skills/accessibility-diag.md).
+
 **Automatic Scaling** (iOS):
 Text styles scale automatically based on user preferences from Settings → Display & Brightness → Text Size.
 

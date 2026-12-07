@@ -129,6 +129,36 @@ while hand_back := HAND_BACK_START.match(prompt, position):
     position = closing_tag.end() if closing_tag else len(prompt)
 prompt = prompt[position:].strip()
 
+# Quoted replies (Axiom-65q.2). A quotation that opens a line usually repeats the
+# assistant's last answer before the user replies to it. That text is already in the
+# model's context, so routing on it adds the least new information, and in a month of real
+# sessions it caused 24 of 49 off-target fires. The step cannot tell whose words a quote
+# holds, so it keeps quotes that read as diagnostics (the user's evidence) and short quoted
+# terms, and never strips a prompt to nothing. [ \t]* rather than \s* keeps a run of blank
+# lines from making the scan quadratic; it runs before the length guard and the cap, like
+# the two strips above. Accepted losses: a user's own quoted bug report or UI string is not
+# routed on, and a single-quoted line containing an apostrophe escapes the strip.
+QUOTED_LINE_START = re.compile(
+    r'(?m)^([ \t]*(?:\[Image #\d+\][ \t]*)*)'
+    r'("[^"\n]{12,}"|\u201c[^\u201d\n]{12,}\u201d|\'[^\'\n]{12,}\'(?![A-Za-z])|\u2018[^\u2019\n]{12,}\u2019(?![A-Za-z]))')
+DIAGNOSTIC_WORDS = re.compile(
+    r"(?i)error|warning|fail|cannot|can't|can not|could not|couldn.t|unable|no such|not found|undefined"
+    r"|unresolved|exception|denied|invalid|isolated|sendable|data race|illegal|not allowed|exc_|sigabrt"
+    r"|does not conform|has no member|missing|ambiguous|not compiled|doesn.t include|timed out|terminated"
+    r"|main thread checker|itms-\d|(?<![\w`])'[^'\n]{1,60}'(?![a-z])")
+
+
+def _strip_quoted_reply(quote):
+    text = quote.group(2)
+    if DIAGNOSTIC_WORDS.search(text[1:-1]) or len(text.split()) < 4:
+        return quote.group(0)
+    return quote.group(1) + " "
+
+
+_own_words = QUOTED_LINE_START.sub(_strip_quoted_reply, prompt).strip()
+if re.sub(r'\[Image #\d+\]', '', _own_words).strip():
+    prompt = _own_words
+
 if not prompt or len(prompt) < 5:
     print("{}")
     sys.exit(0)
@@ -347,7 +377,7 @@ if not non_ios and "axiom-networking" not in matches and re.search(r'api.{0,5}(c
     matches.append("axiom-networking")
 
 # Testing
-if re.search(r'xctest|xcuitest|swift\s*testing|@test\b|@suite\b|#expect\b|ui\s*test.{0,10}(fail|flak|slow|crash|record)|test.{0,10}(without simulator|faster|speed)|xcuivoiceoverservice|voiceoverservice|voice\s*over.{0,30}(ui\s*test|xctest|assert|spoken|utterance)|(ui\s*test|xctest).{0,30}voice\s*over|pseudoloc|nsdoublelocalizedstrings|appletextdirection|applelanguages|test\w*.{0,25}(resiz|window\s*sizes|rtl|right.to.left)|(resiz|rtl).{0,20}test', prompt_lower):
+if re.search(r'(xcode|xctest|xcresult|test\s*plan).{0,40}coverage|coverage.{0,40}(xcode|xctest|xcresult|test\s*plan)|scheme.{0,40}code\s*coverage|code\s*coverage.{0,40}scheme|xctest|xcuitest|swift\s*testing|@test\b|@suite\b|#expect\b|ui\s*test.{0,10}(fail|flak|slow|crash|record)|test.{0,10}(without simulator|faster|speed)|xcuivoiceoverservice|voiceoverservice|voice\s*over.{0,30}(ui\s*test|xctest|assert|spoken|utterance)|(ui\s*test|xctest).{0,30}voice\s*over|pseudoloc|nsdoublelocalizedstrings|appletextdirection|applelanguages|test\w*.{0,25}(resiz|window\s*sizes|rtl|right.to.left)|(resiz|rtl).{0,20}test', prompt_lower):
     matches.append("axiom-testing")
 
 # Integration
@@ -362,7 +392,23 @@ if not non_ios and "axiom-integration" not in matches and re.search(r'background
     matches.append("axiom-integration")
 
 # Media
-if re.search(r'avcapture|phpicker|photospicker|photo.{0,5}(library|picker|capture)|core\s*haptics|haptic|now\s*playing|shazamkit|audio\s*recogni|avfoundation|carplay.{0,12}(audio|now|map\s*panel|charging|mini\s*player|overlay)|cpmappanel|allowsminiplayer|cpchargingstation|musickit|camera.{0,5}(capture|preview|session|app|launch)|center\s*stage|deferred\s*start|pro\s*video\s*storage|prores\b|smart\s*framing|dockkit|dockaccessory|dock\s*accessory|motorized.{0,12}(stand|dock)|playbackcoordinator|avdelegatingplaybackcoordinator|avplayerplaybackcoordinator|avplaybackcoordinationmedium|avcoordinatedplaybacksuspension|coordinatewithsession|coordinated\s*playback|playback\s*coordinat\w*|shareplay.{0,40}(playback|play|audio|video|media|sync|track|queue|position|timeline)|(playback|audio|video|media|sync|timeline).{0,40}shareplay|media\s*intelligence|facegroupanalyzer|videoanalyzer|highlightanalysisrequest|keyframeanalysisrequest|musicunderstanding|instrumentactivity|avcapturedevicedirectioncoordinator|avcapturedevicedescriptor|setexposuremodecustom|enabledexposuresignals|avcapturedeviceexposuresignal|continuousautofocustracking|cinematicvideometadata|lowlightvideonoisereduction|avcaptureancillarydata|recommendedlensaperturestops', prompt_lower):
+if re.search(r'avcapture|phpicker|photospicker|photo.{0,5}(library|picker|capture)|core\s*haptics|haptic|now\s*playing|shazamkit|audio\s*recogni|avfoundation|cpmappanel|allowsminiplayer|cpchargingstation|musickit|camera.{0,5}(capture|preview|session|app|launch)|center\s*stage|deferred\s*start|pro\s*video\s*storage|prores\b|smart\s*framing|dockkit|dockaccessory|dock\s*accessory|motorized.{0,12}(stand|dock)|playbackcoordinator|avdelegatingplaybackcoordinator|avplayerplaybackcoordinator|avplaybackcoordinationmedium|avcoordinatedplaybacksuspension|coordinatewithsession|coordinated\s*playback|playback\s*coordinat\w*|shareplay.{0,40}(playback|play|audio|video|media|sync|track|queue|position|timeline)|(playback|audio|video|media|sync|timeline).{0,40}shareplay|media\s*intelligence|facegroupanalyzer|videoanalyzer|highlightanalysisrequest|keyframeanalysisrequest|musicunderstanding|instrumentactivity|avcapturedevicedirectioncoordinator|avcapturedevicedescriptor|setexposuremodecustom|enabledexposuresignals|avcapturedeviceexposuresignal|continuousautofocustracking|cinematicvideometadata|lowlightvideonoisereduction|avcaptureancillarydata|recommendedlensaperturestops', prompt_lower):
+    matches.append("axiom-media")
+
+# CarPlay routes when something is being built or is broken, not when it is mentioned:
+# "Go on CarPlay" and "the CarPlay sim is running" are test-session chatter (Axiom-65q.2).
+# Generic subjects (list, tab, charging) count only right after "CarPlay"; "connect" counts
+# only after it too, because "not connected to CarPlay yet" is test-session chatter.
+NEGATION = r"(?:\w*n['\u2019]t|\b(?:is|are|was|were|do|does|did|wo|ca|has|have)nt|\b(?:can)?not|\bnever)"
+CARPLAY_SUBJECT = (r"templates?|now\s*playing|progress\s*(bar|view|indicator)|artwork|\bart\b"
+                   r"|scenes?|entitlements?|map\s*panels?|mini\s*player|overlays?")
+CARPLAY_SYMPTOM = r"(?<!n['\u2019]t\s)(?<!\bdidnt\s)(?<!\bnot\s)(?<!never\s)(?<!\bno\s)(?<!nothing\s)crash\w*|" + NEGATION + r"\s+(show|appear|work|load|play|updat|refresh)\w*|broken|dead|frozen|missing|blank"
+if "axiom-media" not in matches and re.search(
+        r"carplay.{0,40}\b(" + CARPLAY_SUBJECT + "|" + CARPLAY_SYMPTOM + r"|(?:won['\u2019]?t|doesn['\u2019]?t|does\s+not|can['\u2019]?t|cannot|never)\s+connects?)\b"
+        r"|carplay.{0,15}\b(lists?|tabs?|charging|audio\w*)\b"
+        r"|\b(" + CARPLAY_SUBJECT + "|" + CARPLAY_SYMPTOM + r")\b.{0,40}carplay"
+        r"|carplay\s*(support|integration)\b|\b(build\w*|add\w*|mak\w*|creat\w*|writ\w*|develop\w*|my|our)\s+(?:an?\s+|the\s+)?carplay\s*app"
+        r"|\bcp\w*template\w*", prompt_lower):
     matches.append("axiom-media")
 
 # Media — generic terms gated (MediaIntelligence, MusicUnderstanding: "face grouping",
@@ -473,8 +519,38 @@ if not non_ios and "axiom-graphics" not in matches and re.search(r'nav(igation)?
     matches.append("axiom-graphics")
 
 # App Store / Shipping
-if re.search(r'app store.{0,10}(reject|review|submiss|connect|metadata)|testflight|privacy manifest|app review|export compliance|age rating|app.{0,5}(submit|upload|distribut)|app\s*clip|asset\s*librar\w*.{0,40}(app\s*store|connect|review)|(app\s*store|connect).{0,40}asset\s*librar|creative\s*assets?.{0,60}(app\s*store|connect|submi|review)|(app\s*store|connect).{0,60}creative\s*assets?|uilaunchscreen|launch\s*screen.{0,25}(requir|reject|submi|store|missing|mandat|validat)|(missing|no|without)\s+launch\s*screen', prompt_lower):
+if re.search(r'app store.{0,10}(reject|review|submiss|connect|metadata)|xcode\s*cloud|privacy manifest|app review|export compliance|age rating|app.{0,5}(submit|upload|distribut)|app\s*clip|asset\s*librar\w*.{0,40}(app\s*store|connect|review)|(app\s*store|connect).{0,40}asset\s*librar|creative\s*assets?.{0,60}(app\s*store|connect|submi|review)|(app\s*store|connect).{0,60}creative\s*assets?|uilaunchscreen|launch\s*screen.{0,25}(requir|reject|submi|store|missing|mandat|validat)|(missing|no|without)\s+launch\s*screen', prompt_lower):
     matches.append("axiom-shipping")
+
+# TestFlight named as a release milestone ("next TestFlight release", "the TestFlight readme")
+# is planning talk: 12 of 15 real fires on bare "testflight" were that (Axiom-65q.2). Any other
+# mention still routes, and so does a milestone mention beside TestFlight work or a symptom
+# ("the latest TestFlight build crashes", "TestFlight release stuck in Processing"). Crash
+# triage is the crash-corpus side of shipping; gated because web and Android teams triage
+# crashes too.
+TESTFLIGHT_MILESTONE = (r"(?:next|this\s*week['\u2019]?s|current|previous|prev|last|latest)\s+testflight"
+                        r"|testflight\s+(?:release|readme|notes?)\b")
+TESTFLIGHT_WORK = (r"testflight.{0,40}(crash|fail|stuck|process|reject|expir|invit|tester|upload|missing|install|\bhang|\bhung"
+                   r"|broken|show\w*\s+up|" + NEGATION + r"\s+(show|appear|open|launch|load|work)"
+                   r"|compliance|what\s*to\s*test)|(crash|fail|stuck|upload|invit|tester)\w*.{0,40}testflight")
+if "axiom-shipping" not in matches and (
+        "testflight" in re.sub(TESTFLIGHT_MILESTONE, " ", prompt_lower) or re.search(TESTFLIGHT_WORK, prompt_lower)):
+    matches.append("axiom-shipping")
+if not non_ios and "axiom-shipping" not in matches and re.search(r'triage.{0,40}crash|crash\w*.{0,40}triage', prompt_lower):
+    matches.append("axiom-shipping")
+
+# Xcode Organizer: crash logs and feedback are shipping work, hang/energy/launch/disk-write
+# reports are performance work. "Organizer" alone is an everyday word (file organizer,
+# event organizer), so these need Xcode or a "... reports/logs" phrase beside it.
+ORGANIZER_CONTEXT = r"xcode|\b(crash|hang|energy|feedback|launch|disk\s*write)\w*\s+(reports?|logs?)\b"
+if re.search(r"\borganizer\b", prompt_lower) and re.search(ORGANIZER_CONTEXT, prompt_lower):
+    if "axiom-shipping" not in matches and re.search(
+            r"\borganizer\b.{0,40}\b(crash|feedback)|\b(crash|feedback)\w*.{0,40}\borganizer\b", prompt_lower):
+        matches.append("axiom-shipping")
+    if "axiom-performance" not in matches and re.search(
+            r"\borganizer\b.{0,40}\b(hang|energy|metric|launch|disk\s*write)"
+            r"|\b(hang|energy|metric)\w*.{0,40}\borganizer\b", prompt_lower):
+        matches.append("axiom-performance")
 
 # Shipping — generic commerce terms gated
 if not non_ios and "axiom-shipping" not in matches and re.search(r'retention\s*messag\w*.{0,60}(subscription|cancel|app\s*store|storekit)|(subscription|cancel\w*|storekit|app\s*store).{0,60}retention\s*messag|product\s*page\s*header|volume\s*(purchas|pricing).{0,50}(subscription|seat|app\s*store|\basm\b|\babm\b|apple)|(subscription|seat\w*|app\s*store|\basm\b|\babm\b).{0,50}volume\s*(purchas|pricing)|group\s*purchas|(group|organization)s?\b.{0,20}subscription|subscription.{0,20}(group|organization)|(subscription|purchas\w*|storekit|app\s*store).{0,60}seat.{0,15}(count|pricing|assign)|seat.{0,15}(count|pricing|assign).{0,60}(subscription|purchas\w*|storekit|volume\s*pricing)', prompt_lower):
@@ -548,7 +624,9 @@ if re.search(r'keychain|secitem|seckey|secaccess|passkey.{0,5}(implement|add|cre
     matches.append("axiom-security")
 
 # Apple docs (iOS version uncertainty, API lookups)
-if re.search(r'ios (19|2[0-9])|does.*ios.*exist|current.*ios|which ios|what.*ios.*version|wwdc.{0,5}(session|video|transcript|20\d\d)', prompt_lower):
+if re.search(r'\b(is|was|has|will)\s+ios\s*(19|2[0-9])(\.\d+)?\s+(?:(?:been|be|even|already|officially|actually)\s+)?(out|real|released|available|a\s+thing)\b'
+              r'|\bios\s*(19|2[0-9])(\.\d+)?\s+(is|was|has\s+been)\s+(out|real|released|available|a\s+thing)\b'
+              r'|does.*ios.*exist|\bcurrent\b.{0,30}\bios\b|which ios|what.*ios.*version|wwdc.{0,5}(session|video|transcript|20\d\d)', prompt_lower):
     matches.append("axiom-apple-docs")
 
 # Xcode MCP

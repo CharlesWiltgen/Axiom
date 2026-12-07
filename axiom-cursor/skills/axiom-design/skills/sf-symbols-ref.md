@@ -819,6 +819,8 @@ barButtonItem.removeSymbolEffect(ofType: PulseSymbolEffect.self)
 
 ## Part 9: Accessibility
 
+Symbol-specific behavior is covered here. For the screen as a whole (VoiceOver order, contrast, touch targets), use axiom-accessibility.
+
 ### Labels
 
 ```swift

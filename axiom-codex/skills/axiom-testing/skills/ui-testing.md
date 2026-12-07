@@ -197,6 +197,8 @@ This is the assertion that catches an accessible-looking UI that reads badly: a 
 
 Utterances are localized speech. Unlike Pattern 4's identifiers, the string *is* what's under test, so run these tests on a fixed locale rather than applying the hardcoded-label rule below.
 
+Driving VoiceOver and asserting on what it says is covered here. What it *should* say (labels, traits, hints, reading order) is axiom-accessibility (skills/accessibility-diag.md).
+
 ### Pattern 8: Testing App Intents through the system `OS27`
 
 AppIntentsTesting runs the app's intents out of process from a UI test, through the same App Intents stack as Siri and Shortcuts, and reads back their results.

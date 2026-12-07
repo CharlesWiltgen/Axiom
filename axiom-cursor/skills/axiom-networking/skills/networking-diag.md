@@ -1200,7 +1200,7 @@ if case .failed(let error) = state {
 
 ### For Related Issues
 
-**swift-concurrency skill** — If using async/await:
+**axiom-concurrency** (skills/swift-concurrency.md) — If using async/await:
 - Pattern 3: Weak self in Task closures (similar memory leak prevention)
 - @MainActor usage for connection state updates
 - Task cancellation when connection fails

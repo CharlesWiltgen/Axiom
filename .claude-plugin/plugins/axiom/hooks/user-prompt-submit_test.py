@@ -1141,6 +1141,53 @@ class TestPositiveRouting(unittest.TestCase):
         ):
             self.assertIn("axiom-design", routed_skills(prompt), prompt)
 
+    def test_real_use_recall_gaps(self):
+        """Prompts shaped like ones that named their task but were missed or misrouted in a
+        month of real sessions (Axiom-65q.2). Each suite listed owns the topic in its skills."""
+        cases = {
+            "When I try to enable Xcode Cloud I get this error": "axiom-shipping",
+            "Our Xcode Cloud workflow fails at the archive step": "axiom-shipping",
+            "Can you read the feedback in the Xcode Organizer?": "axiom-shipping",
+            "I downloaded all the crash logs in Xcode's Organizer, please triage them": "axiom-shipping",
+            "Please triage the crash reports from our latest build": "axiom-shipping",
+            "The Xcode Organizer shows a spike in hang reports": "axiom-performance",
+            "Why are the energy reports in Organizer so bad this release?": "axiom-performance",
+            "The progress bar is frozen on CarPlay while the music keeps playing": "axiom-media",
+            "How do I add a list template to my CarPlay app?": "axiom-media",
+            "Album artwork doesn't appear on CarPlay": "axiom-media",
+            "CarPlay overlays are drawn behind the map": "axiom-media",
+            "How do I use CarPlay templates in my audiobook app?": "axiom-media",
+            "Which CarPlay entitlements do I need for a navigation app?": "axiom-media",
+            "CarPlay scenes never connect on iOS 27": "axiom-media",
+            "My app isn't showing up in CarPlay": "axiom-media",
+            "CPListTemplate items don't update on CarPlay": "axiom-media",
+            "How do I declare CarPlay scenes in Info.plist?": "axiom-media",
+            "Add CarPlay map panels to my navigation app": "axiom-media",
+            "CarPlay won't connect after the update": "axiom-media",
+            "In CarPlay, CPNowPlayingTemplate shows the wrong title": "axiom-media",
+            "Add a CPListTemplate to CarPlay": "axiom-media",
+            "Building a CarPlay audiobook app": "axiom-media",
+            "CarPlay audio stops when the phone locks": "axiom-media",
+            "My app crashes when CarPlay connects": "axiom-media",
+            "I'm building a CarPlay app": "axiom-media",
+            "CarPlay cannot connect to my app": "axiom-media",
+            "Has iOS 27 been released yet?": "axiom-apple-docs",
+            "Has iOS 26 been released to all devices?": "axiom-apple-docs",
+            "Is iOS 27 already out?": "axiom-apple-docs",
+            "When will iOS 27 be released?": "axiom-apple-docs",
+            "Was iOS 26.1 released?": "axiom-apple-docs",
+            "Why does Xcode only show 4% code coverage for my tests?": "axiom-testing",
+            "How do I export coverage from an xcresult bundle?": "axiom-testing",
+            "Pull the TestFlight feedback since Monday and summarize it": "axiom-shipping",
+            "Is iOS 27 out yet, or is it still in beta?": "axiom-apple-docs",
+            "Is iOS 27 available yet?": "axiom-apple-docs",
+            "iOS 27 is out, so update the docs": "axiom-apple-docs",
+            "What's the current iOS version?": "axiom-apple-docs",
+            "Enable code coverage in my scheme": "axiom-testing",
+        }
+        for prompt, skill in cases.items():
+            self.assertIn(skill, routed_skills(prompt), prompt)
+
 
 class TestNegativeRouting(unittest.TestCase):
     """Known false-positive traps must NOT trigger."""
@@ -1596,6 +1643,103 @@ class TestNegativeRouting(unittest.TestCase):
             "After installing Carthage 0.39, how do I add a binary framework?")
         self.assertNotIn("axiom-build", skills)
 
+    def test_testflight_as_a_release_milestone_does_not_route(self):
+        """TestFlight named as a release milestone is planning talk, not shipping work:
+        12 of 15 real fires on bare "testflight" were this (Axiom-65q.2)."""
+        for prompt in (
+            "Is this fix going into the next TestFlight release?",
+            "This week's TestFlight build has to be better than the last one",
+            "Draft the notes for the TestFlight release",
+            "Anchor the changelog on the previous TestFlight",
+            "Is that captured in the issue for the current TestFlight readme?",
+            "Write the TestFlight release notes from the changelog",
+            "The next TestFlight release changes the onboarding copy",
+            "Before the next TestFlight release, finish the agent workflow",
+            "Is the next TestFlight release blocked on the current work?",
+            "This week\u2019s TestFlight build has to be better than the last one",
+        ):
+            self.assertNotIn("axiom-shipping", routed_skills(prompt), prompt)
+
+    def test_testflight_as_an_action_still_routes(self):
+        for prompt in (
+            "How do I get my Mac Catalyst build into TestFlight?",
+            "Can I TestFlight my iPad app on Apple silicon Macs?",
+            "How do I deploy my app to TestFlight for beta testing?",
+            "Users on TestFlight report a crash when they open settings",
+            "The latest TestFlight build crashes on launch",
+            "Users on the latest TestFlight report a crash when they open settings",
+            "Our TestFlight release is stuck in Processing",
+            "How do I add TestFlight release notes for testers?",
+            "My latest TestFlight build isn't showing up",
+            "The current TestFlight build is broken on iPad",
+            "The latest TestFlight build hangs on launch",
+            "My latest TestFlight build won't open",
+            "The latest TestFlight build cannot open on iPad",
+        ):
+            self.assertIn("axiom-shipping", routed_skills(prompt), prompt)
+
+    def test_mentioning_an_os_version_is_not_a_docs_question(self):
+        """A passing "iOS 26" is everyday vocabulary; apple-docs is for version
+        uncertainty. 0 of 12 real bare-version fires were docs questions (Axiom-65q.2)."""
+        for prompt in (
+            "Before we talk about raising the iOS 26 floor, what's left?",
+            "The minimum stays iOS 26.1 for now",
+            "Create an issue to match the iOS 27 list in our app",
+        ):
+            self.assertNotIn("axiom-apple-docs", routed_skills(prompt), prompt)
+
+    def test_generic_organizer_coverage_and_version_words_do_not_route(self):
+        cases = {
+            "Can you change the file organizer script to skip hidden files?": "axiom-performance",
+            "Collect feedback for the conference organizer": "axiom-shipping",
+            "Our event organizer dashboard shows energy metrics per venue": "axiom-performance",
+            "What's the coverage of the dark mode color scheme across our screens?": "axiom-testing",
+            "Since iOS 26 my RealityView renders black": "axiom-apple-docs",
+            "iOS 26 existing users lose their settings": "axiom-apple-docs",
+            "Test on an iOS 27 real device, not the simulator": "axiom-apple-docs",
+            "iOS 26 users get logged out after updating": "axiom-apple-docs",
+            "How do I make concurrent downloads faster on iOS?": "axiom-apple-docs",
+            "I keep getting concurrently-executing code warnings on iOS 26": "axiom-apple-docs",
+        }
+        for prompt, skill in cases.items():
+            self.assertNotIn(skill, routed_skills(prompt), prompt)
+
+    def test_carplay_status_chatter_does_not_route(self):
+        """Saying CarPlay is on or launched is test-session chatter; CarPlay routes to
+        media when something is being built or is broken (Axiom-65q.2)."""
+        for prompt in (
+            "Go on CarPlay",
+            "The CarPlay simulator is running now",
+            "I've launched the CarPlay sim and the phone is unlocked",
+            "Not on CarPlay yet, still on the phone",
+            "Note: CarPlay is connected now",
+            "I've launched another CarPlay sim",
+            "Nothing is on CarPlay yet",
+            "Open the table view on CarPlay",
+            "Keep listening on CarPlay",
+            "What's the deadline for the CarPlay release?",
+            "CarPlay is now connected",
+            "Post a CarPlay progress update in the channel",
+            "The CarPlay deadline is Friday",
+            "Keep the current playlist on CarPlay",
+            "Recent work on CarPlay is in the branch",
+            "The CarPlay sim is running; the current work is on the phone",
+            "I'm not connected to CarPlay yet",
+            "I haven't connected CarPlay yet",
+            "Make a list of what's left before the CarPlay release",
+            "My phone is charging and CarPlay is up",
+            "Close those tabs and go on CarPlay",
+            "CarPlay isn't connected yet",
+            "CarPlay hasn't connected yet",
+            "CarPlay didn't crash this time",
+            "No crash on CarPlay this time",
+            "Nothing crashed on CarPlay",
+            "Play some audio on CarPlay",
+            "Launch the CarPlay app in the simulator",
+            "Open the CarPlay app",
+        ):
+            self.assertNotIn("axiom-media", routed_skills(prompt), prompt)
+
 
 class TestHarnessReminderStripping(unittest.TestCase):
     """Harness-injected <system-reminder> blocks are not the user's words (GH #56).
@@ -1758,6 +1902,70 @@ class TestHarnessReminderStripping(unittest.TestCase):
             f"{filler}\nnavigationstack path persistence across launches")
         self.assertIn("axiom-swiftui", skills)
 
+
+class TestQuotedReplyRouting(unittest.TestCase):
+    """A quotation that opens a line usually repeats the assistant's last answer, which is
+    already in the model's context, so routing on it adds the least new information and
+    caused most real off-target fires (Axiom-65q.2). Such a quote is not routed on unless
+    it reads as a diagnostic or is a short term, and a prompt is never stripped to nothing."""
+
+    def test_quoted_assistant_text_alone_does_not_route(self):
+        for prompt in (
+            '"The TestFlight crash spike came from the widget timeline reload." OK, what next?',
+            "'Keychain items survive reinstall, so the stale login comes back.' Interesting",
+            '[Image #1] "The CloudKit schema still needs deploying to production." Noted',
+            '\u201cThe CloudKit schema still needs deploying to production.\u201d Noted',
+            '\u2018The CloudKit schema still needs deploying to production.\u2019 Noted',
+            "\"It's the user's SwiftData store that's stale after the migration.\" OK",
+            "\"It's the users' SwiftData store that's stale after the migration.\" OK",
+            "\"iOS 26's SwiftData store keeps the users' old data after the migration.\" OK",
+            "'SwiftData saves on the main context here.' Sure",
+            '"SwiftData saves on the main context here." Sure\n\n"CarPlay templates refresh on launch." Fine',
+        ):
+            self.assertEqual(routed_skills(prompt), set(), prompt)
+
+    def test_users_own_words_after_a_quote_still_route(self):
+        self.assertIn("axiom-data", routed_skills(
+            '"Let\'s look at that later." The SwiftData migration crashes on launch'))
+
+    def test_quoted_diagnostics_still_route(self):
+        """Each route comes only from inside the quote, so stripping it would lose it."""
+        cases = {
+            "\"Use of unresolved identifier 'ModelContainer'\" in my app target": "axiom-build",
+            "\"Sending 'self' risks causing data races\" - how do I fix this?": "axiom-concurrency",
+            "\"Missing argument for parameter 'modelContext' in call\" how do I fix this": "axiom-data",
+            "\"Module 'GRDB' was not compiled for testing\" when I run tests": "axiom-data",
+            "\"No signing certificate 'iOS Distribution' found\" while archiving": "axiom-security",
+            "\"Main Thread Checker: UI API called on a background thread: -[UIView setNeedsLayout]\" fix": "axiom-uikit",
+            "\"Ambiguous use of init in my SwiftData model\" fix": "axiom-data",
+            "\"URLSession task timed out after 60 seconds\" fix": "axiom-networking",
+            "\"Missing package product SwiftDataKit in target\" fix": "axiom-data",
+            "\"Illegal attempt to establish a relationship 'folder' between objects in different contexts\"":
+                "axiom-concurrency",
+        }
+        for prompt, skill in cases.items():
+            self.assertIn(skill, routed_skills(prompt), prompt)
+
+    def test_short_quoted_terms_and_whole_quoted_prompts_still_route(self):
+        cases = {
+            '"Liquid Glass" breaks my tab bar on iOS 26': "axiom-design",
+            '"How do I migrate my SwiftData model to a new schema version?"': "axiom-data",
+            "'Tis the season: SwiftData models in my widgets won't refresh": "axiom-data",
+            "\u2018Tis the season: SwiftData models in my widgets won\u2019t refresh": "axiom-data",
+            '[Image #1] "Why does my SwiftUI list stutter when scrolling fast?"': "axiom-swiftui",
+            '[Image #1]\n"Why does my SwiftUI list stutter when scrolling fast?"': "axiom-swiftui",
+        }
+        for prompt, skill in cases.items():
+            self.assertIn(skill, routed_skills(prompt), prompt)
+
+    def test_quote_scan_is_linear_on_blank_line_runs(self):
+        for payload in (
+            '"My SwiftUI log:\n' + "\n" * 40000 + "done",
+            '"My SwiftUI log:\r\n' + "\r\n" * 40000 + "done",
+        ):
+            started = time.monotonic()
+            run_hook_in(payload, env_override={"AXIOM_SESSION_CONTEXT": "always"})
+            self.assertLess(time.monotonic() - started, 2.0)
 
 class TestSubagentHandbackStripping(unittest.TestCase):
     # Captured from Claude Code 2.1.296, auto permission mode, GH #62.
