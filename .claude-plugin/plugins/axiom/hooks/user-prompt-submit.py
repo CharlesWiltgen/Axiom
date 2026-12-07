@@ -140,14 +140,14 @@ prompt = prompt[position:].strip()
 # routed on, and a single-quoted line containing an apostrophe escapes the strip.
 QUOTED_LINE_START = re.compile(
     r'(?m)^([ \t]*(?:\[Image #\d+\][ \t]*)*)'
-    r'("[^"\n]{12,}"|\u201c[^\u201d\n]{12,}\u201d|\'[^\'\n]{12,}\'(?![A-Za-z])|\u2018[^\u2019\n]{12,}\u2019(?![A-Za-z]))')
+    r'("[^"\n]{12,}"(?![A-Za-z])|\u201c[^\u201d\n]{12,}\u201d(?![A-Za-z])|\'[^\'\n]{12,}\'(?![A-Za-z])|\u2018[^\u2019\n]{12,}\u2019(?![A-Za-z]))')
 # Frozen list: add a word only when a real transcript row in the differential check needs
 # it, never for an invented input (each hand-added word so far was review churn).
 DIAGNOSTIC_WORDS = re.compile(
     r"(?i)error|warning|fail|cannot|can't|can not|could not|couldn.t|unable|no such|not found|undefined"
     r"|unresolved|exception|denied|invalid|isolated|sendable|data race|illegal|not allowed|exc_|sigabrt"
     r"|does not conform|has no member|missing|ambiguous|not compiled|doesn.t include|timed out|terminated"
-    r"|main thread checker|itms-\d|(?<![\w`])'[^'\n]{1,60}'(?![a-z])")
+    r"|main thread checker|itms-\d|(?<![\w`])['‘’][^'‘’\n]{1,60}['’](?![a-z])")
 
 
 def _strip_quoted_reply(quote):
@@ -379,7 +379,7 @@ if not non_ios and "axiom-networking" not in matches and re.search(r'api.{0,5}(c
     matches.append("axiom-networking")
 
 # Testing
-if re.search(r'(xcode|xctest|xcresult|test\s*plan).{0,40}coverage|coverage.{0,40}(xcode|xctest|xcresult|test\s*plan)|scheme.{0,40}code\s*coverage|code\s*coverage.{0,40}scheme|xctest|xcuitest|swift\s*testing|@test\b|@suite\b|#expect\b|ui\s*test.{0,10}(fail|flak|slow|crash|record)|test.{0,10}(without simulator|faster|speed)|xcuivoiceoverservice|voiceoverservice|voice\s*over.{0,30}(ui\s*test|xctest|assert|spoken|utterance)|(ui\s*test|xctest).{0,30}voice\s*over|pseudoloc|nsdoublelocalizedstrings|appletextdirection|applelanguages|test\w*.{0,25}(resiz|window\s*sizes|rtl|right.to.left)|(resiz|rtl).{0,20}test', prompt_lower):
+if re.search(r'(xcode|xctest|xcresult).{0,40}coverage|coverage.{0,40}(xcode|xctest|xcresult)|xctest|xcuitest|swift\s*testing|@test\b|@suite\b|#expect\b|ui\s*test.{0,10}(fail|flak|slow|crash|record)|test.{0,10}(without simulator|faster|speed)|xcuivoiceoverservice|voiceoverservice|voice\s*over.{0,30}(ui\s*test|xctest|assert|spoken|utterance)|(ui\s*test|xctest).{0,30}voice\s*over|pseudoloc|nsdoublelocalizedstrings|appletextdirection|applelanguages|test\w*.{0,25}(resiz|window\s*sizes|rtl|right.to.left)|(resiz|rtl).{0,20}test', prompt_lower):
     matches.append("axiom-testing")
 
 # Integration
@@ -400,9 +400,17 @@ if re.search(r'avcapture|phpicker|photospicker|photo.{0,5}(library|picker|captur
 # CarPlay: the original narrow rule, which a month of real prompts showed never misfiring,
 # plus CarPlay template class names (CPNowPlayingTemplate, CPListTemplate), which are
 # unambiguous API tokens (Axiom-65q.2).
-if "axiom-media" not in matches and re.search(
-        r"carplay.{0,12}(audio|now|map\s*panel|charging|mini\s*player|overlay)|\bcp[a-z]*template", prompt_lower):
+if "axiom-media" not in matches and (
+        re.search(r"carplay.{0,12}(audio|now|map\s*panel|charging|mini\s*player|overlay)", prompt_lower)
+        or (not non_ios and re.search(r"\bcp[a-z]*template", prompt_lower))):
     matches.append("axiom-media")
+
+# Coverage via a test plan or scheme counts only beside an Apple signal: both words are general
+# testing vocabulary (and Scheme is a language). Xcode, XCTest and xcresult are Apple-only.
+if "axiom-testing" not in matches and ios_signal and re.search(
+        r"test\s*plan.{0,40}coverage|coverage.{0,40}test\s*plan|scheme.{0,40}code\s*coverage|code\s*coverage.{0,40}scheme",
+        prompt_lower):
+    matches.append("axiom-testing")
 
 # Media — generic terms gated (MediaIntelligence, MusicUnderstanding: "face grouping",
 # "highlight reel", "key frames", "photos by person", "tempo", "bpm", "beatsPerMinute",

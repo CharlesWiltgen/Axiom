@@ -378,8 +378,8 @@
     },
     {
       "path": "scripts/user-prompt-submit.py",
-      "sha256": "c024bca335a4a3c0a8f7836f3dd58c53cbbdf9824803022789919092d7ae0c1c",
-      "bytes": 58676
+      "sha256": "a978c27f3567a7145410bad51681e1558ed3f7e1e966929791955a972849ac05",
+      "bytes": 59132
     },
     {
       "path": "scripts/version_context.py",
@@ -1979,7 +1979,7 @@
   ],
   "totals": {
     "files": 395,
-    "bytes": 8317064
+    "bytes": 8317520
   },
   "excludedMirrors": 32,
   "classes": {

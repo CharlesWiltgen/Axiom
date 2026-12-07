@@ -1171,7 +1171,12 @@ class TestPositiveRouting(unittest.TestCase):
             "Is iOS 27 available yet?": "axiom-apple-docs",
             "iOS 27 is out, so update the docs": "axiom-apple-docs",
             "What's the current iOS version?": "axiom-apple-docs",
-            "Enable code coverage in my scheme": "axiom-testing",
+            "Enable code coverage in my Xcode scheme": "axiom-testing",
+            "How do I turn on code coverage in my iOS test plan?": "axiom-testing",
+            "How do I see coverage for my iOS test plan?": "axiom-testing",
+            "My iOS test plan coverage report is empty": "axiom-testing",
+            "Show test coverage per target in my iOS test plan": "axiom-testing",
+            "Add a CPPointOfInterestTemplate to my CarPlay app": "axiom-media",
         }
         for prompt, skill in cases.items():
             self.assertIn(skill, routed_skills(prompt), prompt)
@@ -1691,6 +1696,11 @@ class TestNegativeRouting(unittest.TestCase):
             "What's the coverage of the dark mode color scheme across our screens?": "axiom-testing",
             "Since iOS 26 my RealityView renders black": "axiom-apple-docs",
             "Rename cpp_templates.h to match the new module": "axiom-media",
+            "cpptemplate in my Python script": "axiom-media",
+            "Generate a test plan with coverage targets in my Python script": "axiom-testing",
+            "Scheme code coverage in my Python script": "axiom-testing",
+            "How do I measure code coverage for my Racket/Scheme project?": "axiom-testing",
+            "Code coverage per scheme in my Rust workspace": "axiom-testing",
             "Show me the cp_template function": "axiom-media",
             "iOS 26 existing users lose their settings": "axiom-apple-docs",
             "Test on an iOS 27 real device, not the simulator": "axiom-apple-docs",
@@ -1920,6 +1930,12 @@ class TestQuotedReplyRouting(unittest.TestCase):
         ):
             self.assertEqual(routed_skills(prompt), set(), prompt)
 
+    def test_a_nested_opening_quote_does_not_close_the_quotation(self):
+        """A quote mark followed directly by a letter opens a nested quotation; it must not be
+        read as the end of the line-leading one, or words after it get stripped too."""
+        self.assertIn("axiom-shipping", routed_skills(
+            '"Bug report about the latest TestFlight build: "the app never loads past the splash screen" from a tester" ok'))
+
     def test_users_own_words_after_a_quote_still_route(self):
         self.assertIn("axiom-data", routed_skills(
             '"Let\'s look at that later." The SwiftData migration crashes on launch'))
@@ -1932,6 +1948,7 @@ class TestQuotedReplyRouting(unittest.TestCase):
             "\"Missing argument for parameter 'modelContext' in call\" how do I fix this": "axiom-data",
             "\"Module 'GRDB' was not compiled for testing\" when I run tests": "axiom-data",
             "\"No signing certificate 'iOS Distribution' found\" while archiving": "axiom-security",
+            "\"No signing certificate \u2019iOS Distribution\u2019 found\" while archiving": "axiom-security",
             "\"Main Thread Checker: UI API called on a background thread: -[UIView setNeedsLayout]\" fix": "axiom-uikit",
             "\"Ambiguous use of init in my SwiftData model\" fix": "axiom-data",
             "\"URLSession task timed out after 60 seconds\" fix": "axiom-networking",
