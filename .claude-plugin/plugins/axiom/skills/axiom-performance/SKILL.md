@@ -209,12 +209,12 @@ Use this router when:
 17. Want Swift performance audit (ARC, generics, collections)? → swift-performance-analyzer (Agent)
 18. Need to inspect variable/thread state at runtime? → See axiom-build (skills/lldb.md)
 19. Need exact LLDB command syntax? → See axiom-build (skills/lldb-ref.md)
-20. Timer stops during scrolling? → timer-patterns (RunLoop mode)
-21. EXC_BREAKPOINT (SIGTRAP) crash with DispatchSourceTimer — `BUG IN CLIENT OF LIBDISPATCH`? → timer-patterns (4 crash patterns)
-22. Choosing between Timer, DispatchSourceTimer, Combine timer, async timer? → timer-patterns
-23. Need timer API syntax/lifecycle? → timer-patterns-ref
-24. Code review for outdated Swift patterns? → swift-modern
-25. Claude generating legacy APIs (DateFormatter, CGFloat, DispatchQueue)? → swift-modern
+20. Timer stops during scrolling? → See axiom-integration (skills/timer-patterns.md) (RunLoop mode)
+21. EXC_BREAKPOINT (SIGTRAP) crash with DispatchSourceTimer — `BUG IN CLIENT OF LIBDISPATCH`? → See axiom-integration (skills/timer-patterns.md) (4 crash patterns)
+22. Choosing between Timer, DispatchSourceTimer, Combine timer, async timer? → See axiom-integration (skills/timer-patterns.md)
+23. Need timer API syntax/lifecycle? → See axiom-integration (skills/timer-patterns-ref.md)
+24. Code review for outdated Swift patterns? → See axiom-swift (skills/swift-modern.md)
+25. Claude generating legacy APIs (DateFormatter, CGFloat, DispatchQueue)? → See axiom-swift (skills/swift-modern.md)
 26. Need to see runtime console output before profiling? → axiom-tools (skills/xclog-ref.md) or `/axiom:console`
 27. Have an `.ips`, MetricKit, or legacy `.crash` text file to symbolicate/triage? → axiom-tools (skills/xcsym-ref.md) or `/axiom:analyze-crash`
 
@@ -237,9 +237,9 @@ Use this router when:
 | "I'll just add print statements to debug this" | Print-debug cycles cost 3-5 min each (build + run + reproduce). An LLDB breakpoint costs 30 seconds. axiom-build (skills/lldb.md) has the commands. |
 | "I can't see what the app is logging" | xclog captures print() + os_log from the simulator with structured JSON. `/axiom:console`. |
 | "I'll hand-parse this .ips JSON to see the top frame" | xcsym parses, discovers dSYMs, symbolicates, and categorizes in one call — structured JSON with pattern_tag. `/axiom:analyze-crash`. |
-| "I'll just use Timer.scheduledTimer, it's simpler" | Timer stops during scrolling (`.default` mode), retains its target (leak). timer-patterns has the decision tree. |
-| "DispatchSourceTimer crashed but it's intermittent, let's ship" | DispatchSourceTimer has 4 crash patterns that are ALL deterministic. timer-patterns diagnoses which one. |
-| "Claude already knows modern Swift" | Claude defaults to pre-5.5 patterns (Date(), CGFloat, filter().count). swift-modern has the correction table. |
+| "I'll just use Timer.scheduledTimer, it's simpler" | Timer stops during scrolling (`.default` mode), retains its target (leak). axiom-integration (skills/timer-patterns.md) has the decision tree. |
+| "DispatchSourceTimer crashed but it's intermittent, let's ship" | DispatchSourceTimer has 4 crash patterns that are ALL deterministic. axiom-integration (skills/timer-patterns.md) diagnoses which one. |
+| "Claude already knows modern Swift" | Claude defaults to pre-5.5 patterns (Date(), CGFloat, filter().count). axiom-swift (skills/swift-modern.md) has the correction table. |
 | "MetricKit is that old MX delegate API" | The 27 cycle rebuilt it: MetricManager AsyncSequence streams, typed metrics, per-state aggregation. metrickit-ref Part 1 has the new surface. |
 | "My field metrics are one blended average, can't tell which screen is slow" | StateReporting splits every metric by app state you define (per-tab, per-experiment). metrickit-ref Part 1. |
 | "No single function is hot, so the profile is useless" | Scattered overhead (dynamic dispatch, retain/release, existentials) hides in flame graphs. Top Functions mode merges it. performance-profiling. |

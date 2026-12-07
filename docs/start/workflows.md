@@ -4,7 +4,7 @@
 
 When adding Apple Intelligence features to your app:
 
-1. Use `axiom:foundation-models` skill
+1. Ask about Foundation Models; the `axiom-ai` skill covers it
 2. Check device availability with `SystemLanguageModel.default.availability`
 3. Design `@Generable` schema for structured output
 4. Implement streaming with `PartiallyGenerated` for better UX
@@ -15,7 +15,7 @@ When adding Apple Intelligence features to your app:
 
 When adding Liquid Glass to your app:
 
-1. Use `axiom:liquid-glass` skill
+1. Ask about Liquid Glass; the `axiom-design` skill covers it
 2. Review Regular vs Clear variant decision criteria
 3. Apply `.glassEffect()` to navigation layer elements
 4. Run the Expert Review Checklist (7 sections) to validate implementation
@@ -25,7 +25,7 @@ When adding Liquid Glass to your app:
 
 When app feels sluggish or animations stutter:
 
-1. Use `axiom:swiftui-performance` skill
+1. Use the `axiom-swiftui` skill
 2. Profile with Instruments 26 using SwiftUI template
 3. Check Long View Body Updates lane for expensive operations
 4. Use Cause & Effect Graph to identify unnecessary updates
@@ -35,7 +35,7 @@ When app feels sluggish or animations stutter:
 
 When writing UI tests for new features:
 
-1. Use `axiom:ui-testing` skill
+1. Use the `axiom-testing` skill
 2. Record interactions with Recording UI Automation (Xcode 26)
 3. Replay across devices, languages, and configurations
 4. Review video recordings to debug failures
@@ -45,7 +45,7 @@ When writing UI tests for new features:
 
 When you encounter BUILD FAILED or mysterious Xcode issues:
 
-1. Use `axiom:xcode-debugging` skill
+1. Use the `axiom-build` skill, which checks the Xcode environment first
 2. Run mandatory environment checks (Derived Data, processes, simulators)
 3. Follow the decision tree for your specific error
 4. Apply quick fixes before debugging code
@@ -54,7 +54,7 @@ When you encounter BUILD FAILED or mysterious Xcode issues:
 
 When you see actor isolation or Sendable errors:
 
-1. Use `axiom:swift-concurrency` skill
+1. Use the `axiom-concurrency` skill
 2. Match your error to the decision tree
 3. Copy the relevant pattern template (delegate capture, weak self, etc.)
 4. Run the code review checklist
@@ -63,7 +63,7 @@ When you see actor isolation or Sendable errors:
 
 When adding database columns or changing schema:
 
-1. Use `axiom:database-migration` skill
+1. Use the `axiom-data` skill
 2. Follow safe patterns (additive, transactional, and idempotent outside the migrator)
 3. Write tests for both fresh install and migration paths
 4. Test manually on device before shipping

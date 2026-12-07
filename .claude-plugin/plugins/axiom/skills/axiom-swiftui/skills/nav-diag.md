@@ -127,7 +127,7 @@ Navigation problem?
 │  │
 │  └─ Pop when shouldn't?
 │     ├─ External code calling removeLast? → Pattern 2a (Unexpected Modification)
-│     ├─ Task cancelled? → See swift-concurrency skill (Task cancellation)
+│     ├─ Task cancelled? → See axiom-concurrency (skills/swift-concurrency.md) (Task cancellation)
 │     └─ MainActor issue? → Pattern 2d (Threading)
 │
 ├─ Deep link not working?
@@ -1356,7 +1356,7 @@ var path: NavigationPath { NavigationPath() }  // ❌ Reset every time
 
 ### For Related Issues
 
-**swift-concurrency skill** — If MainActor issues:
-- Pattern 3: @MainActor isolation patterns
+**axiom-concurrency** (skills/swift-concurrency.md) — If MainActor issues:
+- Pattern 8: MainActor for UI Code
 - Async/await with UI updates
 - Task cancellation handling

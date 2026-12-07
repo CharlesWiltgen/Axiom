@@ -64,50 +64,50 @@ Based on answers, recommend 3-5 skills using this matrix:
 
 ### If "Debugging an issue"
 
-**Always recommend**: axiom:xcode-debugging (universal starting point)
+**Always recommend**: axiom-build (skills/xcode-debugging.md) (universal starting point)
 
 **Then add based on pain points**:
-- Xcode/build → xcode-debugging, axiom-build (skills/build-debugging.md)
-- Memory leaks → memory-debugging, axiom-performance (skills/objc-block-retain-cycles.md)
+- Xcode/build → axiom-build (skills/xcode-debugging.md), axiom-build (skills/build-debugging.md)
+- Memory leaks → axiom-performance (skills/memory-debugging.md), axiom-performance (skills/objc-block-retain-cycles.md)
 - UI/animation (SwiftUI) → axiom-swiftui (debugging, performance references)
-- UI/animation (UIKit) → uikit-animation-debugging, axiom-uikit (skills/auto-layout-debugging.md)
-- Database → database-migration, axiom-data (skills/sqlitedata-migration.md) (decision guide)
+- UI/animation (UIKit) → axiom-uikit (skills/uikit-animation-debugging.md), axiom-uikit (skills/auto-layout-debugging.md)
+- Database → axiom-data (skills/database-migration.md), axiom-data (skills/sqlitedata-migration.md) (decision guide)
 - Networking → axiom-networking
-- Concurrency → swift-concurrency
-- Accessibility → accessibility-diag
+- Concurrency → axiom-concurrency (skills/swift-concurrency.md)
+- Accessibility → axiom-accessibility (skills/accessibility-diag.md)
 
 ### If "Optimizing performance"
 
 **SwiftUI stack**:
-1. performance-profiling (decision trees for tools)
+1. axiom-performance (skills/performance-profiling.md) (decision trees for tools)
 2. axiom-swiftui (performance reference — SwiftUI Instrument)
 3. axiom-swiftui (debugging reference — view update issues)
 
 **UIKit/Mixed**:
-1. performance-profiling (Instruments guide)
-2. memory-debugging (leak detection)
-3. uikit-animation-debugging (CAAnimation issues)
+1. axiom-performance (skills/performance-profiling.md) (Instruments guide)
+2. axiom-performance (skills/memory-debugging.md) (leak detection)
+3. axiom-uikit (skills/uikit-animation-debugging.md) (CAAnimation issues)
 
 ### If "Adding new features"
 
 **Design decisions**:
-- hig (quick design decisions, checklists)
-- hig-ref (comprehensive HIG reference)
+- axiom-design (skills/hig.md) (quick design decisions, checklists)
+- axiom-design (skills/hig-ref.md) (comprehensive HIG reference)
 
 **Platform features**:
-- liquid-glass (material design system)
-- foundation-models (on-device AI)
+- axiom-design (skills/liquid-glass.md) (material design system)
+- axiom-ai (skills/foundation-models.md) (on-device AI)
 - axiom-swiftui (SwiftUI feature reference)
 
 **Navigation patterns**:
 - axiom-swiftui (navigation reference — Tab/Sidebar, deep linking)
 
 **Integrations**:
-- app-intents-ref (Siri, Shortcuts, Spotlight)
-- networking (Network.framework modern patterns)
+- axiom-integration (skills/app-intents-ref.md) (Siri, Shortcuts, Spotlight)
+- axiom-networking (skills/networking-discipline.md) (Network.framework modern patterns)
 
 **Data persistence**:
-- Ask: "Which persistence framework?" → swiftdata, axiom-data (skills/sqlitedata.md), or grdb
+- Ask: "Which persistence framework?" → axiom-data (skills/swiftdata.md), axiom-data (skills/sqlitedata.md), or axiom-data (skills/grdb.md)
 - Migration: axiom-data (skills/sqlitedata-migration.md), axiom-data (skills/realm-migration-ref.md)
 
 ### If "Code review / quality check"
@@ -136,7 +136,7 @@ After gathering answers, output:
 Based on your answers, here are the skills most relevant to you right now:
 
 ### [Icon] [Category Name]
-**axiom:[skill-name]** — [One-line description]
+**axiom-[suite]** (skills/[file].md) — [One-line description]
 > Try: "[Example prompt they can use immediately]"
 
 [Repeat for 3-5 skills]
@@ -164,28 +164,28 @@ Include this reference section in every response for browsing:
 ### Debugging & Troubleshooting
 
 **Environment & Build Issues**
-- **xcode-debugging** — BUILD FAILED, simulator hangs, zombie processes, environment-first diagnostics
-- **build-debugging** — Dependency conflicts, CocoaPods/SPM failures, Multiple commands produce
+- **axiom-build** (skills/xcode-debugging.md) — BUILD FAILED, simulator hangs, zombie processes, environment-first diagnostics
+- **axiom-build** (skills/build-debugging.md) — Dependency conflicts, CocoaPods/SPM failures, Multiple commands produce
 
 **Memory & Performance**
-- **memory-debugging** — Memory growth, retain cycles, leak diagnosis with Instruments
-- **performance-profiling** — Decision trees for Instruments (Time Profiler, Allocations, Core Data, Energy)
-- **objc-block-retain-cycles** — Objective-C block memory leaks, weak-strong pattern
+- **axiom-performance** (skills/memory-debugging.md) — Memory growth, retain cycles, leak diagnosis with Instruments
+- **axiom-performance** (skills/performance-profiling.md) — Decision trees for Instruments (Time Profiler, Allocations, Core Data, Energy)
+- **axiom-performance** (skills/objc-block-retain-cycles.md) — Objective-C block memory leaks, weak-strong pattern
 
 **UI Debugging**
 - **axiom-swiftui** (debugging reference) — View update issues, struct mutation, binding identity, view recreation
 - **axiom-swiftui** (performance reference) — SwiftUI Instrument, long view bodies, Cause & Effect Graph
-- **uikit-animation-debugging** — CAAnimation completion, spring physics, gesture+animation jank
-- **auto-layout-debugging** — Auto Layout conflicts, constraint debugging (not yet in manifest)
+- **axiom-uikit** (skills/uikit-animation-debugging.md) — CAAnimation completion, spring physics, gesture+animation jank
+- **axiom-uikit** (skills/auto-layout-debugging.md) — Auto Layout conflicts, constraint debugging
 
 ### Concurrency & Async
-- **swift-concurrency** — Swift 6 strict concurrency, @concurrent, actor isolation, Sendable, data races
+- **axiom-concurrency** (skills/swift-concurrency.md) — Swift 6 strict concurrency, @concurrent, actor isolation, Sendable, data races
 
 ### UI & Design
 
 **Liquid Glass (Material Design)**
-- **liquid-glass** — Implementation, Regular vs Clear variants, design review defense
-- **liquid-glass-ref** — Complete app-wide adoption guide (icons, controls, navigation, windows)
+- **axiom-design** (skills/liquid-glass.md) — Implementation, Regular vs Clear variants, design review defense
+- **axiom-design** (skills/liquid-glass-ref.md) — Complete app-wide adoption guide (icons, controls, navigation, windows)
 
 **Layout & Navigation**
 - **axiom-swiftui** (layout reference) — ViewThatFits vs AnyLayout vs onGeometryChange, decision trees, free-form windows
@@ -193,42 +193,42 @@ Include this reference section in every response for browsing:
 - **axiom-swiftui** (navigation diagnostics) — Navigation not responding, unexpected pops, deep link failures, state loss
 
 ### Testing
-- **ui-testing** — Recording UI Automation (Xcode 26), condition-based waiting, accessibility-first patterns
+- **axiom-testing** (skills/ui-testing.md) — Recording UI Automation (Xcode 26), condition-based waiting, accessibility-first patterns
 
 ### Persistence
 
 **Frameworks**
-- **swiftdata** — @Model, @Query, @Relationship, CloudKit, Swift 6 concurrency
-- **sqlitedata** — Point-Free SQLiteData, @Table, FTS5, CTEs, JSON aggregation, CloudKit sync
-- **grdb** — Raw SQL, complex joins, ValueObservation, DatabaseMigrator, performance
-- **database-migration** — Safe schema evolution for SQLite/GRDB, additive migrations, prevents data loss
+- **axiom-data** (skills/swiftdata.md) — @Model, @Query, @Relationship, CloudKit, Swift 6 concurrency
+- **axiom-data** (skills/sqlitedata.md) — Point-Free SQLiteData, @Table, FTS5, CTEs, JSON aggregation, CloudKit sync
+- **axiom-data** (skills/grdb.md) — Raw SQL, complex joins, ValueObservation, DatabaseMigrator, performance
+- **axiom-data** (skills/database-migration.md) — Safe schema evolution for SQLite/GRDB, additive migrations, prevents data loss
 
 **Migration Guides**
-- **sqlitedata-migration** — Decision guide, pattern equivalents, performance benchmarks
-- **realm-migration-ref** — Realm → SwiftData migration (Realm Device Sync sunset Sept 2025)
+- **axiom-data** (skills/sqlitedata-migration.md) — Decision guide, pattern equivalents, performance benchmarks
+- **axiom-data** (skills/realm-migration-ref.md) — Realm → SwiftData migration (Realm Device Sync sunset Sept 2025)
 
 ### Networking
-- **networking** — Network.framework, NetworkConnection, structured concurrency
-- **networking-diag** — Connection timeouts, TLS failures, data not arriving, performance issues
-- **network-framework-ref** — Complete API reference, TLV framing, Coder protocol, Wi-Fi Aware
+- **axiom-networking** (skills/networking-discipline.md) — Network.framework, NetworkConnection, structured concurrency
+- **axiom-networking** (skills/networking-diag.md) — Connection timeouts, TLS failures, data not arriving, performance issues
+- **axiom-networking** (skills/network-framework-ref.md) — Complete API reference, TLV framing, Coder protocol, Wi-Fi Aware
 
 ### Apple Intelligence
-- **foundation-models** — On-device AI, LanguageModelSession, @Generable, streaming, tool calling
-- **foundation-models-diag** — Context exceeded, guardrails, slow generation, availability issues
-- **foundation-models-ref** — Complete API reference, all 26 WWDC examples
+- **axiom-ai** (skills/foundation-models.md) — On-device AI, LanguageModelSession, @Generable, streaming, tool calling
+- **axiom-ai** (skills/foundation-models-diag.md) — Context exceeded, guardrails, slow generation, availability issues
+- **axiom-ai** (skills/foundation-models-ref.md) — Complete API reference, all 26 WWDC examples
 
 ### Design & UI Guidelines
-- **hig** — Quick design decisions, color/background/typography choices, HIG compliance checklists
-- **hig-ref** — Comprehensive Human Interface Guidelines reference with code examples
+- **axiom-design** (skills/hig.md) — Quick design decisions, color/background/typography choices, HIG compliance checklists
+- **axiom-design** (skills/hig-ref.md) — Comprehensive Human Interface Guidelines reference with code examples
 
 ### Integrations
-- **app-intents-ref** — Siri, Apple Intelligence, Shortcuts, Spotlight
+- **axiom-integration** (skills/app-intents-ref.md) — Siri, Apple Intelligence, Shortcuts, Spotlight
 - **axiom-swiftui** (feature reference) — SwiftUI features, @Animatable, 3D layout, WebView, AttributedString
-- **avfoundation-ref** — Audio APIs, bit-perfect DAC, spatial audio, ASAF/APAC
+- **axiom-media** (skills/avfoundation-ref.md) — Audio APIs, bit-perfect DAC, spatial audio, ASAF/APAC
 
 ### Diagnostics (Systematic Troubleshooting)
-- **accessibility-diag** — VoiceOver, Dynamic Type, color contrast, WCAG compliance, App Store defense
-- **core-data-diag** — Schema migration crashes, thread-confinement, N+1 queries
+- **axiom-accessibility** (skills/accessibility-diag.md) — VoiceOver, Dynamic Type, color contrast, WCAG compliance, App Store defense
+- **axiom-data** (skills/core-data-diag.md) — Schema migration crashes, thread-confinement, N+1 queries
 
 ### Audit Commands (Quick Scans)
 - `/axiom:audit accessibility` — VoiceOver labels, Dynamic Type, contrast, touch targets
@@ -247,17 +247,17 @@ Include this reference section in every response for browsing:
 ## Quick Decision Trees
 
 **"My build is failing"**
-→ Start: axiom:xcode-debugging
-→ If dependency issue: axiom:build-debugging
+→ Start: axiom-build (skills/xcode-debugging.md)
+→ If dependency issue: axiom-build (skills/build-debugging.md)
 
 **"App is slow"**
-→ Start: axiom:performance-profiling (decision trees)
+→ Start: axiom-performance (skills/performance-profiling.md) (decision trees)
 → If SwiftUI: axiom-swiftui (performance reference)
-→ If memory grows: axiom:memory-debugging
+→ If memory grows: axiom-performance (skills/memory-debugging.md)
 
 **"Memory leak"**
-→ Start: axiom:memory-debugging
-→ If Objective-C blocks: axiom:objc-block-retain-cycles
+→ Start: axiom-performance (skills/memory-debugging.md)
+→ If Objective-C blocks: axiom-performance (skills/objc-block-retain-cycles.md)
 
 **"SwiftUI view issues"**
 → Start: axiom-swiftui (debugging reference)
@@ -268,12 +268,12 @@ Include this reference section in every response for browsing:
 → For patterns: axiom-swiftui (navigation reference)
 
 **"Which database?"**
-→ Decision guide: axiom:sqlitedata-migration
-→ Then: axiom:swiftdata, axiom:sqlitedata, or axiom:grdb
+→ Decision guide: axiom-data (skills/sqlitedata-migration.md)
+→ Then: axiom-data (skills/swiftdata.md), axiom-data (skills/sqlitedata.md), or axiom-data (skills/grdb.md)
 
 **"iOS 26 design"**
-→ Start: axiom:liquid-glass
-→ Complete guide: axiom:liquid-glass-ref
+→ Start: axiom-design (skills/liquid-glass.md)
+→ Complete guide: axiom-design (skills/liquid-glass-ref.md)
 
 **"Code quality check"**
 → Run: `/axiom:audit accessibility`, `/axiom:audit concurrency`, `/axiom:audit memory`
@@ -284,12 +284,10 @@ Include this reference section in every response for browsing:
 Axiom skills load automatically — you don't need to memorize names or commands.
 
 **Automatic triggering** (most common): Just describe your problem naturally. Claude detects which skill applies and loads it.
-- "My SwiftData CloudKit sync isn't working" → loads `cloud-sync-diag`
-- "I'm getting Sendable errors in Swift 6" → loads `swift-concurrency`
+- "My SwiftData CloudKit sync isn't working" → loads `axiom-data (skills/cloud-sync-diag.md)`
+- "I'm getting Sendable errors in Swift 6" → loads `axiom-concurrency (skills/swift-concurrency.md)`
 
-**Explicit invocation**: If you know the skill name, invoke it directly:
-- `/skill axiom-concurrency`
-- See axiom-design (skills/liquid-glass.md)
+**Explicit invocation**: Only the suite names (`axiom-concurrency`, `axiom-data`, …) are skills. Everything else here is a file inside a suite, written `axiom-data (skills/grdb.md)`: name the suite or describe the topic, and the assistant opens that file.
 
 **Audit commands**: Run automated scans with slash commands:
 - `/axiom:audit memory` — scans for memory leak patterns

@@ -31,17 +31,17 @@ Complete reference for every App Store submission requirement:
 #### Do NOT use when
 - Deciding if your app is ready to submit (use **app-store-submission**)
 - Troubleshooting a rejection (use **app-store-diag**)
-- Implementing in-app purchases (use **storekit-ref**)
-- Writing privacy manifest code (use **privacy-ux**)
-- Auditing accessibility compliance (use **accessibility-diag**)
+- Implementing in-app purchases (use **axiom-integration** (skills/storekit-ref.md))
+- Writing privacy manifest code (use **axiom-integration** (skills/privacy-ux.md))
+- Auditing accessibility compliance (use **axiom-accessibility** (skills/accessibility-diag.md))
 
 ## Related Skills
 
 - **app-store-submission** — Discipline skill with pre-flight checklist and workflow
 - **app-store-diag** — Rejection troubleshooting and appeal guidance
-- **privacy-ux** — Privacy manifest implementation, ATT UX, permission requests
-- **storekit-ref** — StoreKit 2 API reference for IAP implementation
-- **accessibility-diag** — Accessibility compliance scanning and VoiceOver testing
+- **axiom-integration** (skills/privacy-ux.md) — Privacy manifest implementation, ATT UX, permission requests
+- **axiom-integration** (skills/storekit-ref.md) — StoreKit 2 API reference for IAP implementation
+- **axiom-accessibility** (skills/accessibility-diag.md) — Accessibility compliance scanning and VoiceOver testing
 
 ## Key Terminology
 
@@ -1134,4 +1134,4 @@ Authentication requires an API key from App Store Connect (Users and Access > In
 
 **Docs**: /app-store/review/guidelines, /app-store/submitting, /app-store/app-privacy-details, /help/app-store-connect
 
-**Skills**: app-store-submission, app-store-diag, privacy-ux, storekit-ref, accessibility-diag
+**Skills**: app-store-submission, app-store-diag, axiom-integration (skills/privacy-ux.md), axiom-integration (skills/storekit-ref.md), axiom-accessibility (skills/accessibility-diag.md)
