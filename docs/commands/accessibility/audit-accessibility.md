@@ -1,172 +1,102 @@
 ---
 name: audit-accessibility
-description: Comprehensive accessibility audit — detects VoiceOver label issues, Dynamic Type violations, color contrast failures, touch target size problems, keyboard navigation gaps, and Reduce Motion support with file:line references and WCAG compliance ratings
-allowed-tools: Glob(*.swift), Grep(*)
+description: Scan your Swift code for accessibility problems — VoiceOver labels, Dynamic Type, color contrast, touch targets, Reduce Motion and keyboard navigation — with file:line references and WCAG levels
 ---
 
-# Accessibility Audit
+# /axiom:audit accessibility
 
-I'll perform a comprehensive accessibility audit of your iOS/macOS codebase, checking for the most critical issues that affect users with disabilities and decide which Accessibility Nutrition Labels your app can truthfully claim.
+Scans your SwiftUI and UIKit code for the problems that stop people with disabilities from using your app, and reports each finding with its file, line, severity and WCAG guideline. Its findings also show where a VoiceOver, Larger Text, Sufficient Contrast, Differentiate Without Color Alone or Reduced Motion claim in your Accessibility Nutrition Labels isn't supported yet. The command launches the accessibility-auditor agent, which only reads and searches your code; it never changes it.
 
-## What I'll Check
+## When to Use
 
-### 1. VoiceOver Labels & Hints (CRITICAL)
-**Pattern**: Missing `accessibilityLabel`, generic labels ("Button"), missing `accessibilityHint`
-**Impact**: Users with vision disabilities cannot understand UI purpose
+Run this command when:
+- You're preparing an App Store submission, or filling in Accessibility Nutrition Labels
+- You've added custom controls, gestures or animations
+- Users report VoiceOver or text-size problems
+- You've adopted custom fonts
+- You're preparing a release
+
+## What It Scans
+
+### Eight Known Anti-Patterns
+
+| Pattern | Severity | What it looks for |
+|---------|----------|-------------------|
+| Missing VoiceOver labels | Critical | Buttons and images with no `accessibilityLabel` |
+| Fixed font sizes | High | `.font(.system(size:))` and `UIFont.systemFont(ofSize:)` that don't scale with Dynamic Type |
+| Custom font scaling | High | UIKit custom fonts without `UIFontMetrics`, and SwiftUI `.custom(_:fixedSize:)` |
+| Color contrast | High | Low-contrast text, and color used as the only signal |
+| Layout scaling | Medium | Fixed padding and spacing with no `@ScaledMetric` |
+| Touch targets | Medium | Tappable elements smaller than 44×44 points |
+| Reduce Motion | Medium | Animations that ignore the Reduce Motion setting |
+| Keyboard navigation | Medium | Missing keyboard shortcuts and focus on iPadOS and macOS |
+
+The agent reads the surrounding code for every match before reporting it, so decorative images hidden from VoiceOver, `Image(systemName:)`, `.swipeActions` (exposed through the Actions rotor) and sizes driven by `@ScaledMetric` aren't flagged.
+
+### What's Missing
+
+Beyond the known patterns, the agent maps the app's screens and controls, then looks for what's absent:
+- Flows VoiceOver users can't complete, such as gesture-only actions with no `accessibilityAction`
+- Custom-drawn views that expose nothing to assistive technologies
+- Sheets and alerts that leave VoiceOver focus behind
+- Meaningful images marked as decorative
+- Screens that break at the largest accessibility text sizes
+- Findings that combine into something worse, such as an unlabeled button in a purchase flow
+
+## Usage
+
+```
+/axiom:audit accessibility
+```
+
+In Cursor and Pi the command is `/axiom-audit accessibility`. In Codex, ask for the `axiom-audit-accessibility` skill. You can also just ask your assistant to check your app for accessibility issues.
+
+The report includes:
+- An accessibility surface map: the app's screens, custom controls and gestures
+- Issue counts by severity
+- An accessibility health score of **COMPLIANT**, **GAPS**, or **NON-COMPLIANT**, with VoiceOver label coverage, Dynamic Type coverage, and violation counts for WCAG levels A, AA and AAA
+- Each issue with its `file:line`, WCAG guideline, impact, and a code fix
+- A testing checklist for VoiceOver, the largest text size, Reduce Motion and keyboard navigation
+
+When a category has more than 50 issues, the report shows the top 10 and the total. The audit reads source code only; to check speech and settings on a running simulator, use [simulator-tester](/agents/simulator-tester).
+
+## Example Output
+
+An excerpt, in the agent's report format:
+
+```markdown
+## Accessibility Health Score
+
+| Metric | Value |
+|--------|-------|
+| VoiceOver label coverage | 42 interactive elements, 41 with labels (98%) |
+| WCAG Level A | 1 violation |
+| WCAG Level AA | 1 violation |
+| **Health** | **NON-COMPLIANT** |
+
+## Issues by Severity
+
+### [CRITICAL/HIGH] Missing VoiceOver Labels: Add-to-cart button has no label
+**File**: ProductCard.swift:42
+**Phase**: 4: Compound
 **WCAG**: 4.1.2 Name, Role, Value (Level A)
+**Issue**: An icon-only button in the purchase flow has no `accessibilityLabel`
+**Impact**: VoiceOver users can't add items to the cart
+**Fix**: `.accessibilityLabel("Add to cart")`
 
-### 2. Dynamic Type Support (HIGH)
-**Pattern**: Fixed font sizes, hardcoded `UIFont.systemFont(ofSize:)`, missing `.font(.body)` in SwiftUI
-**Impact**: Users with vision disabilities cannot read text
+### [HIGH/HIGH] Fixed Font Sizes: Price label uses a fixed 17-point font
+**File**: PriceLabel.swift:18
+**Phase**: 2: Detection
 **WCAG**: 1.4.4 Resize Text (Level AA)
-
-### 3. Color Contrast (HIGH)
-**Pattern**: Low contrast text/background combinations, missing `.accessibilityDifferentiateWithoutColor`
-**Impact**: Users with vision disabilities cannot read content
-**WCAG**: 1.4.3 Contrast (Minimum) (Level AA - 4.5:1 for text, 3:1 for large text)
-
-### 4. Touch Target Sizes (MEDIUM)
-**Pattern**: Buttons/tappable areas smaller than 44x44pt
-**Impact**: Users with motor disabilities cannot tap accurately
-**WCAG**: 2.5.5 Target Size (Level AAA - 44x44pt)
-
-### 5. Keyboard Navigation (iPadOS/macOS) (MEDIUM)
-**Pattern**: Missing keyboard shortcuts, non-focusable interactive elements
-**Impact**: Users who cannot use touch/mouse cannot navigate
-**WCAG**: 2.1.1 Keyboard (Level A)
-
-### 6. Reduce Motion Support (MEDIUM)
-**Pattern**: Animations without `UIAccessibility.isReduceMotionEnabled` checks
-**Impact**: Users with vestibular disorders experience discomfort/nausea
-**WCAG**: 2.3.3 Animation from Interactions (Level AAA)
-
-### 7. Common Violations (HIGH)
-**Pattern**: Images without labels, buttons with wrong traits, inaccessible custom controls
-**Impact**: VoiceOver users cannot understand or interact with UI
-**WCAG**: Multiple (1.1.1 Non-text Content, 4.1.2 Name Role Value)
-
-## Audit Process
-
-1. **Glob** for all Swift files: `**/*.swift`
-2. **Search** for accessibility anti-patterns using regex
-3. **Report** findings with:
-   - `file:line` references
-   - Severity: CRITICAL/HIGH/MEDIUM/LOW
-   - WCAG guideline reference
-   - Fix recommendation
-   - Link to `axiom:accessibility-debugging` skill for detailed remediation
-
-## Output Format
-
-```
-=== ACCESSIBILITY AUDIT RESULTS ===
-
-CRITICAL Issues (users can't complete a task):
-- src/Views/ProductCard.swift:42 - Missing accessibilityLabel on Button
-  WCAG 4.1.2 (Level A)
-  Fix: Add .accessibilityLabel("Add to cart")
-
-HIGH Issues (Major Usability Impact):
-- src/Views/PriceLabel.swift:18 - Fixed font size (17pt)
-  WCAG 1.4.4 (Level AA)
-  Fix: Use .font(.body) or UIFontMetrics.default.scaledFont(for:)
-
-MEDIUM Issues (Moderate Usability Impact):
-- src/Views/CloseButton.swift:25 - Touch target 32x32pt (should be 44x44pt)
-  WCAG 2.5.5 (Level AAA)
-  Fix: Increase frame to 44x44pt or add .frame(minWidth: 44, minHeight: 44)
-
-=== NEXT STEPS ===
-
-For detailed remediation guidance, use:
-  /skill axiom:accessibility-debugging
-
-WCAG Compliance Level:
-- Level A: ❌ (4 violations)
-- Level AA: ❌ (2 violations)
-- Level AAA: ⚠️ (1 violation)
+**Issue**: `.font(.system(size: 17))` doesn't scale with Dynamic Type
+**Impact**: The price stays small at larger text sizes
+**Fix**: `.font(.body)`
 ```
 
-## Detection Patterns
+## Related
 
-### VoiceOver Labels
-```swift
-// BAD - No label
-Button(action: {}) {
-  Image(systemName: "plus")
-}
-
-// BAD - Generic label
-.accessibilityLabel("Button")
-
-// GOOD
-.accessibilityLabel("Add item to cart")
-```
-
-### Dynamic Type
-```swift
-// BAD - Fixed size
-.font(.system(size: 17))
-UIFont.systemFont(ofSize: 17)
-
-// GOOD
-.font(.body)
-UIFont.preferredFont(forTextStyle: .body)
-UIFontMetrics.default.scaledFont(for: customFont)
-```
-
-### Color Contrast
-```swift
-// BAD - Low contrast
-Text("Warning").foregroundStyle(.yellow) // on white background
-
-// GOOD - High contrast or differentiator
-Text("Warning")
-  .foregroundStyle(.orange) // 4.5:1+ contrast
-  .accessibilityShowsLargeContentViewer() // fallback
-```
-
-### Touch Targets
-```swift
-// BAD - Too small
-Button("X") {}.frame(width: 24, height: 24)
-
-// GOOD - 44x44pt hit region, per the HIG
-Button("X") {}.frame(minWidth: 44, minHeight: 44)
-```
-
-### Reduce Motion
-```swift
-// BAD - Always animates
-withAnimation(.spring()) { }
-
-// GOOD - Respects preference
-if !UIAccessibility.isReduceMotionEnabled {
-  withAnimation(.spring()) { }
-}
-```
-
-## Search Queries I'll Run
-
-1. **Missing Labels**: `Grep "Image\(|Button\(|Link\(" -A 5` (check for missing `.accessibilityLabel`)
-2. **Fixed Fonts**: `Grep "\.font\(\.system\(size:|UIFont\.systemFont\(ofSize:"`
-3. **Generic Labels**: `Grep "accessibilityLabel\(\"(Button|Image|Icon|View)\"\)"`
-4. **Small Targets**: `Grep "\.frame\((width|height):\s*([0-9]|[1-3][0-9])\)"` (< 44pt)
-5. **Missing Motion Check**: `Grep "withAnimation|\.animation\(" -B 5` (no `isReduceMotionEnabled` check)
-6. **Images Without Labels**: `Grep "Image\(" -A 3` (check for `.accessibilityLabel` or `.accessibilityHidden(true)`)
-
-## Limitations
-
-- **Cannot detect**: Runtime contrast issues, actual rendered sizes, VoiceOver navigation order
-- **False positives**: Decorative images (should be `.accessibilityHidden(true)`), spacer views
-- **Use Accessibility Inspector** for runtime validation after fixes
-
-## Post-Audit
-
-After fixing issues:
-1. Run Accessibility Inspector (Xcode → Open Developer Tool)
-2. Test VoiceOver navigation and interactions on a physical device. For speech checks on a supported simulator, see [axui](/reference/axui-ref).
-3. Test with Dynamic Type (Settings → Accessibility → Display & Text Size)
-4. Test with Reduce Motion (Settings → Accessibility → Motion → Reduce Motion)
-
-For comprehensive debugging: `/skill axiom:accessibility-debugging`
+- [accessibility-auditor](/agents/accessibility-auditor) – The agent this command runs
+- [accessibility-diag](/diagnostic/accessibility-diag) – Fixing each kind of finding, and verifying the result with VoiceOver and Accessibility Inspector
+- [typography-ref](/reference/typography-ref) – Text styles and Dynamic Type, for the font findings
+- [ux-flow-auditor](/agents/ux-flow-auditor) – Finds dead ends and dismiss traps, which also strand VoiceOver users
+- [health-check](/agents/health-check) – Runs this audit together with every other relevant auditor

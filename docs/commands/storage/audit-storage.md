@@ -1,191 +1,97 @@
 ---
 name: audit-storage
-description: Comprehensive file storage audit — detects files in wrong locations, missing backup exclusions, missing file protection, and storage anti-patterns with file:line references and risk severity ratings
-allowed-tools: Glob(*.swift), Grep(*)
+description: Scan your Swift code for file storage mistakes — data in tmp/, backup bloat, missing file protection, wrong locations and oversized UserDefaults — with file:line references and severity ratings
 ---
 
-# File Storage Audit
+# /axiom:audit storage
 
-I'll perform a comprehensive file storage audit of your iOS/macOS codebase, checking for the most critical issues that cause data loss, backup bloat, and file access errors.
+Scans your Swift code for the storage mistakes that lose user data, fill the user's iCloud backup, or leave sensitive data exposed, and reports each finding with its file, line and severity. The command launches the storage-auditor agent, which only reads and searches your code; it never changes it.
 
-## What I'll Check
+## When to Use
 
-### 1. Files in tmp/ Directory (CRITICAL)
-**Pattern**: File writes to `NSTemporaryDirectory()` or `tmp/` that aren't truly temporary
-**Impact**: iOS aggressively purges tmp/ - users lose data
-**Risk**: Data loss after device restart or storage pressure
+Run this command when:
+- Users report files or downloads that disappeared
+- Your app's iCloud backup is larger than it should be
+- You write tokens, credentials or personal data to disk
+- A widget or extension can't see data the app wrote
+- You're preparing a release
 
-### 2. Large Files Missing isExcludedFromBackup (HIGH)
-**Pattern**: Files >1MB in Documents/ or Application Support/ without `isExcludedFromBackup`
-**Impact**: User's iCloud quota filled unnecessarily
-**Risk**: Backup bloat, iCloud storage pressure
+## What It Scans
 
-### 3. Missing File Protection (MEDIUM)
-**Pattern**: File writes without specifying `FileProtectionType`
-**Impact**: Sensitive data not encrypted at rest
-**Risk**: Security vulnerability, unauthorized data access
+### Five Known Anti-Patterns
 
-### 4. Wrong Storage Location (HIGH)
-**Pattern**: Files stored in inappropriate directories
-**Examples**:
-- User content in Application Support/ (not visible in Files app)
-- Re-downloadable content in Documents/ (backup bloat)
-- App data in tmp/ (data loss)
-**Impact**: User confusion, data loss, backup bloat
+| Pattern | Severity | What it looks for |
+|---------|----------|-------------------|
+| Data in tmp/ | Critical | Files written to `tmp/` that need to outlive the moment; iOS purges `tmp/` while the app isn't running |
+| Backup bloat | High | Large regenerable files in Documents/ or Application Support/ without `isExcludedFromBackup` |
+| Wrong location | High | User content hidden in Application Support/, caches and downloads in Documents/, app state in `tmp/` |
+| Missing file protection | Medium | Sensitive writes that rely on the default protection level instead of `.complete` |
+| Large UserDefaults | Medium | Data blobs and growing collections stored in UserDefaults |
 
-### 5. UserDefaults Abuse (MEDIUM)
-**Pattern**: Storing >1MB data in UserDefaults
-**Impact**: Performance degradation on app launch
-**Risk**: Not designed for large data storage
+The agent reads the surrounding code for every match before reporting it, so a staging file deleted within the same call, a small configuration file, or a public thumbnail cache isn't flagged. Files in Caches/ are already excluded from backup.
 
-## Audit Process
+### What's Missing
 
-1. **Glob** for all Swift files: `**/*.swift`
-2. **Search** for storage anti-patterns using regex
-3. **Report** findings with:
-   - `file:line` references
-   - Severity: CRITICAL/HIGH/MEDIUM/LOW
-   - Risk description
-   - Fix recommendation
-   - Link to `axiom:storage` skill for decision framework
+Beyond the known patterns, the agent maps where the app stores data, then looks for what's absent:
+- Tokens and credentials kept in files instead of the Keychain
+- Extensions and widgets that need an App Group container the app doesn't use
+- Caches with no size limit or eviction
+- Files left behind when the record they belong to is deleted
+- No handling for a full disk, or for a user signed out of iCloud
+- Findings that combine into something worse, such as a token in a file, which goes into device backups even with `.complete` protection
 
-## Output Format
+## Usage
 
 ```
-=== FILE STORAGE AUDIT RESULTS ===
-
-CRITICAL Issues (Data Loss Risk):
-- src/Managers/DownloadManager.swift:45 - Writing to tmp/
-  Risk: iOS purges tmp/ aggressively - downloads will be lost
-  Fix: Move to Caches/ with isExcludedFromBackup:
-    let cacheURL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-    var resourceValues = URLResourceValues()
-    resourceValues.isExcludedFromBackup = true
-    try downloadURL.setResourceValues(resourceValues)
-
-HIGH Issues (Backup Bloat / Wrong Location):
-- src/Cache/ImageCache.swift:67 - Large files in Documents/ without backup exclusion
-  Impact: 500MB backed to iCloud (wastes user quota)
-  Fix: Either move to Caches/ OR set isExcludedFromBackup
-
-MEDIUM Issues (Security / Performance):
-- src/Services/AuthManager.swift:34 - Writing token without file protection
-  Risk: Sensitive data not encrypted at rest
-  Fix: try tokenData.write(to: tokenURL, options: .completeFileProtection)
-
-=== NEXT STEPS ===
-
-For storage decision framework:
-  /skill axiom:storage
-
-For debugging missing files:
-  /skill axiom:storage-diag
-
-Storage Summary:
-- CRITICAL Issues: 1 (immediate data loss risk)
-- HIGH Issues: 2 (backup bloat, wrong location)
-- MEDIUM Issues: 1 (security risk)
+/axiom:audit storage
 ```
 
-## Detection Patterns
+In Cursor and Pi the command is `/axiom-audit storage`. In Codex, ask for the `axiom-audit-storage` skill. You can also just ask your assistant to check how your app stores files.
 
-### Files in tmp/
-```swift
-// BAD - Data loss risk
-let tmpURL = FileManager.default.temporaryDirectory
-try data.write(to: tmpURL.appendingPathComponent("download.pdf"))
+The report includes:
+- A storage map: which locations the app uses, and for what
+- Issue counts by severity
+- A storage health score of **SAFE**, **FRAGILE**, or **DANGEROUS**
+- Coverage counts: how many regenerable writes set backup exclusion, and how many writes set explicit file protection
+- Each issue with its `file:line`, impact, and a code fix
 
-// GOOD - Survives reboot
-let cacheURL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-let downloadURL = cacheURL.appendingPathComponent("download.pdf")
-try data.write(to: downloadURL)
-var resourceValues = URLResourceValues()
-resourceValues.isExcludedFromBackup = true
-try downloadURL.setResourceValues(resourceValues)
+When a category has more than 50 issues, the report shows the top 10 and the total.
+
+## Example Output
+
+An excerpt, in the agent's report format:
+
+```markdown
+## Storage Health Score
+
+| Metric | Value |
+|--------|-------|
+| Sensitive data in Keychain | no (1 token file) |
+| tmp/ usage | persistence-intent |
+| **Health** | **DANGEROUS** |
+
+## Issues by Severity
+
+### [CRITICAL/HIGH] Files in tmp/: Downloads written to tmp/
+**File**: DownloadManager.swift:45
+**Phase**: 2: Detection
+**Issue**: Completed downloads are moved into `tmp/` and never moved out
+**Impact**: iOS purges `tmp/` while the app isn't running, and the downloads are lost
+**Fix**: Move them to Caches/, which iOS clears only when storage runs low and doesn't back up
+
+### [HIGH/HIGH] Sensitive Data: Auth token written to a file
+**File**: AuthManager.swift:34
+**Phase**: 4: Compound
+**Issue**: The refresh token is written to Application Support/
+**Impact**: The token is copied into device backups and comes back on any device they're restored to
+**Fix**: Store it in the Keychain with `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`
 ```
 
-### Missing Backup Exclusion
-```swift
-// BAD - Backs up re-downloadable content
-let documentsURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-try largeImage.write(to: documentsURL.appendingPathComponent("cached.jpg"))
+## Related
 
-// GOOD - Excluded from backup
-var resourceValues = URLResourceValues()
-resourceValues.isExcludedFromBackup = true
-try imageURL.setResourceValues(resourceValues)
-```
-
-### Missing File Protection
-```swift
-// BAD - No encryption
-try tokenData.write(to: tokenURL)
-
-// GOOD - Encrypted at rest
-try tokenData.write(to: tokenURL, options: .completeFileProtection)
-```
-
-### Wrong Location
-```swift
-// BAD - User docs in hidden location
-let appSupportURL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-try userDocument.write(to: appSupportURL.appendingPathComponent("report.pdf"))
-
-// GOOD - User-visible in Files app
-let documentsURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-try userDocument.write(to: documentsURL.appendingPathComponent("report.pdf"))
-```
-
-### UserDefaults Abuse
-```swift
-// BAD - Large data in UserDefaults
-UserDefaults.standard.set(largeData, forKey: "cache") // 2MB+
-
-// GOOD - Use file storage
-let appSupportURL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-let cacheURL = appSupportURL.appendingPathComponent("cache.json")
-try largeData.write(to: cacheURL)
-```
-
-## Search Queries I'll Run
-
-1. **tmp/ Usage**: `Grep "NSTemporaryDirectory|temporaryDirectory|/tmp/"`
-2. **Backup Exclusion**: `Grep "\.write\(to:|Data\(contentsOf:" -A 5` (check for `isExcludedFromBackup`)
-3. **File Protection**: `Grep "\.write\(to:|createFile" -A 5` (check for `.completeFileProtection`)
-4. **UserDefaults Size**: `Grep "UserDefaults.*set.*Data\(|UserDefaults.*set.*\["`
-5. **Wrong Locations**: `Grep "/Documents/|/Library/|/tmp/"` (hardcoded paths)
-
-## Storage Location Decision Tree
-
-```
-What are you storing?
-
-User-created documents (PDF, images, text)?
-  → Documents/ (user-visible in Files app, backed up)
-
-App data (settings, cache, state)?
-  ├─ Can regenerate/re-download? → Caches/ + isExcludedFromBackup
-  └─ Can't regenerate? → Application Support/ (backed up, hidden)
-
-Truly temporary (<1 hour lifetime)?
-  → tmp/ (aggressive purging)
-```
-
-## Limitations
-
-- **Cannot detect**: Runtime file sizes, actual backup size, runtime storage pressure
-- **False positives**: Truly temporary files in tmp/ (deleted within minutes)
-- **Test with low storage** scenarios after fixes
-
-## Post-Audit
-
-After fixing issues:
-1. Test file persistence after device reboot
-2. Test storage pressure (fill device to <500MB free)
-3. Check backup size: Settings → [Profile] → iCloud → Manage Storage → [App]
-4. Verify file locations with Files app
-
-For comprehensive storage guidance:
-- `/skill axiom:storage` – Storage decision framework
-- `/skill axiom:file-protection-ref` – Encryption details
-- `/skill axiom:storage-management-ref` – Purging policies
+- [storage-auditor](/agents/storage-auditor) – The agent this command runs
+- [storage](/skills/persistence/storage) – Deciding where each kind of data belongs, once the audit has found what's misplaced
+- [storage-diag](/diagnostic/storage-diag) – Diagnosing files that already disappeared or backups that already grew
+- [file-protection-ref](/reference/file-protection-ref) – What each protection level allows, for the file-protection findings
+- [security-privacy-scanner](/agents/security-privacy-scanner) – Scans for secrets and credentials beyond the ones stored in files
+- [health-check](/agents/health-check) – Runs this audit together with every other relevant auditor
