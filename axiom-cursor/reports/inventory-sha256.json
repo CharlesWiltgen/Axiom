@@ -138,8 +138,8 @@
     },
     {
       "path": "agents/siri-ai-auditor.md",
-      "sha256": "9120004cfaced5547aca06a1f676fe875a124f40ebb3a8bca12732eaa34372a0",
-      "bytes": 22670
+      "sha256": "b46b46739de5909daf1dec4c296307eb405b06a8cc8f4988fe42abfe41442a4a",
+      "bytes": 23042
     },
     {
       "path": "agents/spm-conflict-resolver.md",
@@ -933,8 +933,8 @@
     },
     {
       "path": "skills/axiom-integration/skills/app-intents.md",
-      "sha256": "6a4aa5569e84cf507cd7d9ed74eeb7011453e894e8fcb5986b657b24a5f470af",
-      "bytes": 16792
+      "sha256": "f712dc8ab82a8a6453618f02b69068160d2799502819cbb108db53d4e23e21a0",
+      "bytes": 16877
     },
     {
       "path": "skills/axiom-integration/skills/app-schemas-ref.md",
@@ -1974,7 +1974,7 @@
   ],
   "totals": {
     "files": 394,
-    "bytes": 8293581
+    "bytes": 8294038
   },
   "excludedMirrors": 32,
   "classes": {
