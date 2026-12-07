@@ -1098,8 +1098,8 @@
     },
     {
       "path": "skills/axiom-integration/skills/siri-evaluations-ref.md",
-      "sha256": "f37b520dafc7ed143572bd63384bfe98e940b1e02fa05592a550d8a4fd3ff2f9",
-      "bytes": 21252
+      "sha256": "b04ce3e9a369fb6d352cb55a2ecc21dc80694eb38fc124b2b4d23f6fdbcc5dc3",
+      "bytes": 21644
     },
     {
       "path": "skills/axiom-integration/skills/siri-notes-reminders.md",
@@ -1113,8 +1113,8 @@
     },
     {
       "path": "skills/axiom-integration/skills/storekit-ref.md",
-      "sha256": "0d26c234cca6417180a5edcc606abbd08587902eb6ee12a65ae0704016981651",
-      "bytes": 58620
+      "sha256": "4b6a193fe1420fa6c8dad049e1f2d02bb05ee1bcd6f6088541550180be3e2c02",
+      "bytes": 59015
     },
     {
       "path": "skills/axiom-integration/skills/timer-patterns-ref.md",
@@ -1223,8 +1223,8 @@
     },
     {
       "path": "skills/axiom-macos/skills/touch.md",
-      "sha256": "f9271b017538f1184b8bedabef9e85bf2f11b6aa6e75e1a2973a0fba94f5f2da",
-      "bytes": 31997
+      "sha256": "b4e5b7a5aad1c41bc7d7e691761ef0971a62a95b6f44bb2dd14dcd957cb22651",
+      "bytes": 32373
     },
     {
       "path": "skills/axiom-macos/skills/windows.md",
@@ -1979,7 +1979,7 @@
   ],
   "totals": {
     "files": 395,
-    "bytes": 8306196
+    "bytes": 8307359
   },
   "excludedMirrors": 32,
   "classes": {

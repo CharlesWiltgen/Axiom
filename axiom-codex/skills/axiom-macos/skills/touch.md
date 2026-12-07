@@ -336,6 +336,8 @@ struct StoveControls: View {
 }
 ```
 
+Measured on macOS 27.3 beta 3, without touch input: `.directTouchSystemGesturesDisabled(true)` on a window's root view set that window's `disablesDirectTouchSystemGestures` to `true`, and `false` set it back, so a test can check the SwiftUI modifier through the `NSWindow` property. A modifier on a subview, and whether a three-finger swipe is then blocked, weren't checked.
+
 Use them only when an interaction the system gestures block is critical — the talk's game disables them only while the burners are on screen, because three fingers on three sliders would otherwise open Mission Control mid-crisis.
 
 ### 9. Drag, Context Menus, and Hover
