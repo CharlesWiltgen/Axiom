@@ -128,12 +128,12 @@ Run all 9 detection patterns. For every grep match, use Read to verify the surro
 
 ### Pattern 5: Missing save() After Mutations (HIGH/MEDIUM)
 
-**Issue**: Implicit autosave is best-effort — relying on it loses data on crashes or backgrounding.
+**Issue**: A `ModelContext` you create yourself (`ModelContext(container)`, including the one a `@ModelActor` builds) has `autosaveEnabled` off by default, so its inserts and deletes are lost unless something calls `save()`. Only the container's `mainContext` turns autosave on, and that is the context `.modelContainer(...)` injects.
 **Search**:
-- `context\.(insert|delete)\(` — count mutations
-- `context\.save\(\)` — count saves
-**Verify**: Read files where mutation count significantly exceeds save count; check whether autosave is really on — `.modelContainer(...)` with `isAutosaveEnabled: true` (the default) or `context.autosaveEnabled`.
-**Fix**: Call `try context.save()` after mutations, especially in background contexts.
+- `ModelContext\(` — contexts created by hand; `@ModelActor` — actor-owned contexts
+- `\.(insert|delete)\(` — mutations; `\.save\(\)` — saves
+**Verify**: Read files that mutate a hand-made or `@ModelActor` context; flag the path when no `save()` follows and the code never sets `autosaveEnabled = true`. Mutations on the injected `mainContext` with autosave left on are not a finding (see False Positives).
+**Fix**: Call `try context.save()` after the mutations on that context.
 
 ### Pattern 6: Updating Both Sides of Bidirectional Relationship (HIGH/MEDIUM)
 
@@ -191,7 +191,7 @@ Bump severity for these combinations:
 | Finding A | + Finding B | = Compound | Severity |
 |-----------|------------|-----------|----------|
 | Missing models in VersionedSchema (Pattern 1) | Production app with active users | Silent data loss across versions, no error surfaced | CRITICAL |
-| Detached task on @Environment context (Pattern 4) | Missing save() (Pattern 5) | Data races AND lost work — both correctness and durability fail | CRITICAL |
+| Detached task on @Environment context (Pattern 4) | Missing save() on a hand-made or `@ModelActor` context in the same flow (Pattern 5) | Data races AND lost work — both correctness and durability fail | CRITICAL |
 | Array relationship without default (Pattern 2) | CloudKit sync configured | Sync conflicts on empty arrays cascade through dependent records | HIGH |
 | Over-indexing (Pattern 8) | Insert-heavy model (loop with .insert) | Each insert pays N index updates → batch import becomes orders of magnitude slower | HIGH |
 | N+1 in loop (Pattern 7) | List/ForEach view binding | UI freeze AND high CPU — user sees both jank and battery drain | HIGH |
@@ -214,13 +214,13 @@ Cross-auditor overlap notes:
 | Schema registration coverage | M of N models registered in VersionedSchema (Z%) |
 | Migration plan coverage | Stages defined / oldest supported version reachable |
 | Context isolation | Background work uses dedicated ModelContext (yes/no) |
-| Mutation/save ratio | M saves per N mutations (Z%) |
+| Background-context saves | M of N hand-made or `@ModelActor` contexts save after mutating (Z%) |
 | CloudKit conformance | All models meet CloudKit requirements (yes/no/N/A) |
 | Indexes per model | M #Index declarations across N models |
 | **Health** | **SAFE / FRAGILE / DANGEROUS** |
 
 Scoring:
-- **SAFE**: No CRITICAL issues, every @Model registered in a VersionedSchema, background work uses dedicated contexts, migration plan covers all supported versions, mutation/save ratio ~1:1.
+- **SAFE**: No CRITICAL issues, every @Model registered in a VersionedSchema, background work uses dedicated contexts, migration plan covers all supported versions, every hand-made or `@ModelActor` context saves its mutations.
 - **FRAGILE**: No CRITICAL issues, but some MEDIUM patterns (over-indexing, N+1 loops, missing chunking) or completeness gaps (stale predicates, missing sortBy).
 - **DANGEROUS**: Any CRITICAL issue (missing schema models, decode-crashing relationships, fetch in didMigrate, race + data-loss compounds).
 

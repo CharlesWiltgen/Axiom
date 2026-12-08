@@ -134,7 +134,7 @@ Run all 6 detection patterns. For every grep match, use Read to verify the surro
 
 ### Pattern 1: TextKit 1 Fallback Triggers (CRITICAL/HIGH)
 
-**Issue**: Direct `.layoutManager` access on a TextKit 2 text view causes a one-way silent fallback to TextKit 1. The inline Writing Tools experience goes with it — UIKit rewrites the view's `writingToolsBehavior` to `.limited`, the overlay-panel experience, when the fallback fires — and any cached TextKit 2 objects stop functioning.
+**Issue**: Direct `.layoutManager` access on a TextKit 2 text view causes a one-way silent fallback to TextKit 1. The inline Writing Tools experience goes with it — a TextKit 1 view gets only the panel experience — and any cached TextKit 2 objects stop functioning.
 **Search**:
 - `\.layoutManager\b` (where the receiver is a `UITextView` or `NSTextView`)
 - Verify by inspection that the result is used (not just a no-op reference)
@@ -144,7 +144,7 @@ Run all 6 detection patterns. For every grep match, use Read to verify the surro
 if let textLayoutManager = textView.textLayoutManager {
     // TextKit 2 path
 } else {
-    // TextKit 1: textLayoutManager is nil, and layoutManager is non-optional here
+    // TextKit 1: textLayoutManager is nil. UITextView's layoutManager is non-optional; NSTextView's is optional
     let layoutManager = textView.layoutManager
 }
 ```
@@ -181,8 +181,8 @@ if let textLayoutManager = textView.textLayoutManager {
 - `NSTextLayoutManager.*NSRange`
 - `NSTextContentManager.*NSRange`
 - `enumerateTextLayoutFragments\(from:.*NSRange`
-- `textParagraphWithRange` — `NSTextContentManagerDelegate` bridge, which does take an `NSRange`
-**Verify**: Read matching files; check whether the call wraps `textContentManager.location(_:offsetBy:)` to convert to `NSTextLocation`. The first four patterns are single-line and order-sensitive: they miss `textLayoutManager.textRange(from: nsRange)`, where the type name never sits next to the property — read the surrounding code, not just the match.
+- `textParagraphWithRange` — `NSTextContentStorageDelegate` bridge, which does take an `NSRange`
+**Verify**: Read matching files; check whether the call wraps `textContentManager.location(_:offsetBy:)` to convert to `NSTextLocation`. The first four patterns are single-line and order-sensitive: they miss an `NSRange` that reaches a TextKit 2 call through a variable built on an earlier line, where the type name never sits next to the property — read the surrounding code, not just the match.
 **Fix**:
 ```swift
 guard
@@ -227,7 +227,7 @@ Using the TextKit Map from Phase 1 and your domain knowledge, check for what's *
 | Are large attributed-string assignments (loading a saved document) performed off-main and applied via `textStorage.setAttributedString` on main? | Main-thread stalls | A 100KB attributed string can stall the main thread for 100-500ms during typing if applied incorrectly (estimate; not measured) |
 | Does the editor disable autosave / undo registration / autocorrection during an active Writing Tools session? | Writing Tools UX corruption | Undo entries from the system rewrite get tangled with user undo; autocorrect steals focus from Writing Tools UI |
 | For custom `NSTextLayoutFragment` subclasses, are RTL languages tested (mirrored bounds, baseline metrics, fragment rendering origin)? | Custom-fragment RTL bug | Custom rendering looks correct in English and breaks subtly on Arabic; QA misses it |
-| For SwiftUI `TextEditor`, is Writing Tools support assumed (TextEditor wires it automatically)? Or is a UIViewRepresentable wrapper short-circuiting that? | Lost-by-wrapping | Wrapping `UITextView` to add a feature unintentionally forces the TextKit 1 path, which drops Writing Tools to the panel experience; user reports "feature missing" |
+| For SwiftUI `TextEditor`, is Writing Tools support assumed (TextEditor wires it automatically)? Or is a UIViewRepresentable wrapper short-circuiting that? | Lost-by-wrapping | Wrapping `UITextView` keeps TextKit 2 unless the wrapper uses a TextKit 1 API (notably `.layoutManager` or `textContainer.layoutManager`), which falls back to TextKit 1 and drops Writing Tools to the panel experience; a wrapper that doesn't forward the Writing Tools properties loses them too; user reports "feature missing" |
 
 Require evidence from the Phase 1 map — don't speculate without reading the code.
 

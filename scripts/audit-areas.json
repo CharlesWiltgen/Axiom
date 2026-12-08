@@ -157,8 +157,8 @@
       "area": "swiftui-architecture",
       "agent": "swiftui-architecture-auditor",
       "group": "UI & Design",
-      "detects": "Logic in view, MVVM/TCA patterns, boundary violations",
-      "docsDetects": "Logic in views, MVVM/TCA boundary violations",
+      "detects": "Logic in view bodies, async business logic in views, property wrapper misuse, god view models, testability boundary violations",
+      "docsDetects": "Logic in views, property wrapper misuse, god view models, testability boundaries",
       "docPath": "/commands/ui-design/audit-swiftui-architecture",
       "priority": "medium",
       "priorityNote": "Logic in views, testability"
@@ -237,11 +237,11 @@
       "area": "iap",
       "agent": "iap-auditor",
       "group": "Integration",
-      "detects": "Missing transaction.finish(), weak receipt validation, missing restore, subscription status tracking, StoreKit test config gaps",
-      "docsDetects": "Missing `transaction.finish()`, weak receipt validation, missing restore, subscription tracking",
+      "detects": "Missing transaction.finish(), unchecked transaction verification, missing restore, subscription status tracking, StoreKit test config gaps",
+      "docsDetects": "Missing `transaction.finish()`, unchecked transaction verification, missing restore, subscription tracking",
       "docPath": "/commands/integration/audit-iap",
       "priority": "high",
-      "priorityNote": "Unfinished transactions, missing restore, receipt validation"
+      "priorityNote": "Unfinished transactions, missing restore, transaction verification"
     },
     {
       "area": "networking",
@@ -307,11 +307,11 @@
       "area": "swiftdata",
       "agent": "swiftdata-auditor",
       "group": "Storage",
-      "detects": "@Model correctness, missing VersionedSchema models, relationship defaults, migration timing, N+1",
-      "docsDetects": "@Model correctness, VersionedSchema, relationship defaults",
+      "detects": "Missing VersionedSchema models, relationship defaults, migration timing, unsaved background-context writes, N+1",
+      "docsDetects": "VersionedSchema, relationship defaults, migration timing",
       "docPath": "/commands/storage/audit-swiftdata",
       "priority": "critical",
-      "priorityNote": "@Model correctness, migration safety, relationship defaults"
+      "priorityNote": "Migration safety, relationship defaults"
     },
     {
       "area": "accessibility",

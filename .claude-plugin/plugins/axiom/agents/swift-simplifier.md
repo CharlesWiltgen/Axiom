@@ -94,7 +94,7 @@ Severity = readability impact (HIGH/MEDIUM/LOW). Each pattern carries its safety
 
 | Pattern | Grep | Rewrite | PRECONDITION |
 |---------|------|---------|--------------|
-| Always-true availability guard | `if #available\(` | unwrap the guard | the guarded floor (e.g. `iOS 26`) is ≤ the project's deployment target. Read `IPHONEOS_DEPLOYMENT_TARGET` (or the package floor); align with Axiom's "latest two OS lines" floor |
+| Always-true availability guard | `if #available\(` | unwrap the guard | the guarded floor (e.g. `iOS 26`) is ≤ the project's deployment target. Read `IPHONEOS_DEPLOYMENT_TARGET` (or the package floor) — the project's target decides, not Axiom's content floor |
 
 ### ADVISORY (report at LOW, warn explicitly)
 

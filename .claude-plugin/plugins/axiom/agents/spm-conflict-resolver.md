@@ -51,9 +51,10 @@ Read complete structured values. In JSON5, follow top-level `packages` (includin
 
 **Detection**:
 ```bash
-swift package show-dependencies --format json 2>&1 | grep -i "could not be resolved"
-swift package diagnose-api-breaking-changes
+swift package resolve 2>&1 | grep -i -A20 "could not be resolved"
 ```
+
+The resolver's message names the packages and the constraints that clash; read it whole. (`swift package diagnose-api-breaking-changes` is not a conflict detector: it diffs a package's API against a baseline revision you supply.)
 
 **Resolution Strategy**:
 1. Check if newer versions of conflicting packages exist
@@ -73,58 +74,47 @@ swift package diagnose-api-breaking-changes
 
 ### Pattern 2: Duplicate Symbols (CRITICAL)
 
-**Issue**: Same library linked twice (static + dynamic, or two versions)
-**Symptom**: `duplicate symbol _... in: ... and ...`
+**Issue**: The same code reaches one link, or one process, twice. SwiftPM itself never duplicates a source package: every package appears once in the graph, and a dependency shared by several packages (or depended on both directly and transitively) is built once. A duplicate comes from outside that rule: a binary target or vendored XCFramework that embeds a library you also get as a package, or a static package product linked into two Xcode targets that load into one process (the app and its embedded framework).
+**Symptom**: `duplicate symbol _... in: ... and ...` at link time, or the runtime warning `Class X is implemented in both ... and ...`
 
 **Detection**:
 ```bash
-# Inspect selected package-product and framework-phase relationships, then Read the graph.
+# 1. The linker error names both copies: read the two paths after "in:"
+# 2. Binary targets that may embed a library you also depend on
+grep -rn "binaryTarget" Package.swift
+# 3. Which targets link which package products (Xcode projects)
 xcproject inspect --project "$PROJECT" --target "$TARGET"
-
-# Check Package.resolved for same package twice
-# Option 1: With jq (if installed)
-cat Package.resolved | jq '.pins[] | .identity' | sort | uniq -d
-
-# Option 2: Without jq
-swift package show-dependencies --format json 2>/dev/null | grep -o '"identity"[^,]*' | sort | uniq -d
 ```
+
+Run step 3 for every target that ends up in the same process. A static product listed by both the app target and a framework target it embeds is the usual cause. Package.resolved cannot show this: it holds one pin per package identity, so it never lists a package twice.
 
 **Resolution Strategy**:
-1. Ensure package is listed only once in Package.swift
-2. Check for packages that bundle the same dependency
-3. Use `package` vs `target` linking appropriately
-
-```swift
-// ❌ Problem: PackageA bundles Alamofire, you also depend on it directly
-.package(url: "https://github.com/A/PackageA", from: "1.0.0"),  // Has Alamofire inside
-.package(url: "https://github.com/Alamofire/Alamofire", from: "5.8.0"),  // Duplicate!
-
-// ✅ Resolution: Remove direct Alamofire dependency
-.package(url: "https://github.com/A/PackageA", from: "1.0.0"),
-// Use Alamofire transitively through PackageA
-```
+1. Link the static product into one target only (the framework), and let the app reach it through that framework
+2. Or make it dynamic, so one copy loads
+3. Replace a binary target that embeds a library with a build that doesn't, or drop the separate package dependency on that library
 
 ### Pattern 3: Swift 6 Language Mode Mismatch (HIGH)
 
-**Issue**: Package requires different Swift language mode
-**Symptom**: `module was compiled with Swift 5 mode but client is using Swift 6`
+**Issue**: Language modes are per module, so a Swift 5-mode dependency links into a Swift 6 app without conflict; it is never a resolution or link error. Two real failures share the "Swift 6 package" description. A dependency whose `swift-tools-version` is newer than the installed toolchain fails at resolution, and a package that adopts Swift 6 mode before its code is ready fails to compile with concurrency errors inside the dependency.
+**Symptom**: `package 'x' is using Swift tools version 6.4.0 but the installed version is 6.1.0`, or concurrency errors in a dependency's sources after an update
 
 **Detection**:
 ```bash
-grep -r "swiftLanguageMode" Package.swift
-grep -r "swift-tools-version" Package.swift
+head -1 Package.swift                      # this package's tools version
+swift --version                            # installed toolchain
+grep -rn "swiftLanguageMode" Package.swift
 ```
 
 **Resolution Strategy**:
-1. Update package to Swift 6 compatible version
-2. Set explicit language mode for problematic targets
-3. Use `.enableExperimentalFeature("StrictConcurrency")` as bridge
+1. Tools version too new: update Xcode, or pin the dependency to the last release whose tools version your toolchain supports
+2. Errors inside a dependency: pin the previous release and report upstream; you can't change a dependency's language mode from your manifest
+3. For your own targets, set the mode per target with `.swiftLanguageMode(...)`
 
 ```swift
 // Package.swift
 let package = Package(
     name: "MyApp",
-    platforms: [.iOS(.v18)],
+    platforms: [.iOS(.v26)],
     products: [...],
     dependencies: [...],
     targets: [
@@ -132,9 +122,7 @@ let package = Package(
             name: "MyApp",
             dependencies: [...],
             swiftSettings: [
-                .swiftLanguageMode(.v6),  // Set explicit mode
-                // Or for gradual migration:
-                .enableExperimentalFeature("StrictConcurrency")
+                .swiftLanguageMode(.v6)  // per target; dependencies keep their own mode
             ]
         )
     ]
@@ -165,8 +153,8 @@ swift package resolve
 
 ### Pattern 5: Macro Target Build Failure (MEDIUM)
 
-**Issue**: Swift macro packages need special permissions
-**Symptom**: `macro target requires Xcode 15+` or sandbox errors
+**Issue**: Xcode refuses to run a package's macros or build plugins until you trust them
+**Symptom**: an error that the macro or plugin "must be enabled before it can be used", in Xcode or from a command-line `xcodebuild`
 
 **Detection**:
 ```bash
@@ -175,16 +163,11 @@ grep -r ".macro(" Package.swift
 ```
 
 **Resolution Strategy**:
-1. Ensure Xcode 15+ for macro support
-2. Trust the macro package in Xcode
-3. Add `--disable-sandbox` for command-line builds if needed
+1. In Xcode, select the error in the Issue navigator and choose Trust & Enable
+2. On CI, where nobody can click, pass the validation-skip flags, which trust every macro and plugin in the graph (a security risk for packages you haven't reviewed)
 
 ```bash
-# Trust macro in Xcode
-# Product → Swift Packages → Trust & Enable Package Plugin
-
-# Command line (last resort)
-swift build --disable-sandbox
+xcodebuild -skipMacroValidation -skipPackagePluginValidation ...
 ```
 
 ### Pattern 6: Platform Version Mismatch (MEDIUM)
@@ -208,8 +191,8 @@ grep -r ".iOS\|.macOS\|.watchOS" Package.swift
 let package = Package(
     name: "MyApp",
     platforms: [
-        .iOS(.v18),  // Must meet or exceed dependency requirements
-        .macOS(.v15)
+        .iOS(.v26),  // Must meet or exceed dependency requirements
+        .macOS(.v26)
     ],
     ...
 )
@@ -228,10 +211,9 @@ cat Package.resolved
 
 # Show dependency tree
 swift package show-dependencies --format text
-
-# Check for issues
-swift package diagnose-api-breaking-changes 2>&1 || true
 ```
+
+In an Xcode project there is no root `Package.resolved`: read `*.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` (or the `.xcworkspace`'s own `xcshareddata/swiftpm/`).
 
 ### Step 2: Identify Conflicts
 
@@ -314,28 +296,14 @@ cat deps.json | jq '.dependencies[].dependencies[] | .name' | sort | uniq -c | s
 
 ## HIGH Issues
 
-### Swift 6 Language Mode Mismatch
+### Swift Tools Version Too New
 
-**Package**: OldPackage v1.2.3
-**Issue**: Compiled with Swift 5 mode, your target uses Swift 6
+**Package**: NewPackage 3.0.0
+**Issue**: `package 'newpackage' is using Swift tools version 6.4.0 but the installed version is 6.1.0`
 
-**Resolution**:
+**Resolution**: update Xcode, or pin the last release your toolchain supports:
 ```swift
-// Add to target's swiftSettings
-.target(
-    name: "MyApp",
-    dependencies: ["OldPackage"],
-    swiftSettings: [
-        // Enable Swift 6 for your code
-        .swiftLanguageMode(.v6),
-        // OldPackage will use its own mode
-    ]
-)
-```
-
-Or use gradual migration:
-```swift
-.enableExperimentalFeature("StrictConcurrency")
+.package(url: "https://github.com/Example/NewPackage", "2.0.0"..<"3.0.0")
 ```
 
 ## Resolution Commands
@@ -407,10 +375,6 @@ No conflicts detected.
   ```bash
   swift package update
   ```
-- Check for security advisories:
-  ```bash
-  swift package diagnose-api-breaking-changes
-  ```
 ````
 
 ## Common SPM Commands Reference
@@ -438,9 +402,6 @@ rm -rf .build
 rm Package.resolved
 swift package resolve
 
-# Diagnose issues
-swift package diagnose-api-breaking-changes
-
 # Edit package locally (for debugging)
 swift package edit PackageName
 swift package unedit PackageName
@@ -454,8 +415,8 @@ File → Packages → Reset Package Caches
 File → Packages → Resolve Package Versions
 File → Packages → Update to Latest Package Versions
 
-# Trust macro package:
-Product → Swift Packages → Trust & Enable Package Plugin
+# Trust a macro or plugin package:
+Issue navigator → select the macro/plugin error → Trust & Enable
 ```
 
 ## Invocation Examples

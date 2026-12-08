@@ -100,7 +100,7 @@ Run all 11 existing detection patterns. For every grep match, use Read to verify
 **Pattern**: Collection operations that depend on entire collection in view body
 **Search**: `.contains(`, `.first(where:`, `.filter(` — verify near `var body`
 **Issue**: View updates when ANY item changes, not just relevant items
-**Fix**: Narrow the dependency — per-item view models or a finer-grained source (rule 1). A `Set` changes the lookup cost only: the read still registers a dependency on the whole property
+**Fix**: Narrow the dependency — per-item view models or a finer-grained source. A `Set` changes the lookup cost only: the read still registers a dependency on the whole property
 **Note**: Small collections (<10 items) are cheap to scan; a `Set` lowers the scan cost, not the dependency
 
 ### 5. Missing Lazy Loading (MEDIUM)
@@ -160,7 +160,7 @@ Using the Performance Context Map from Phase 1 and your domain knowledge, check 
 | Question | What it detects | Why it matters |
 |----------|----------------|----------------|
 | Are any of the Phase 2 patterns inside scrolling cell views (List row, LazyVStack item)? | Anti-patterns amplified by scrolling | A formatter in a settings screen pays that cost once; the same formatter in a List cell pays it again for every visible row on every pass |
-| Do views inside ForEach/List access @Observable properties that change frequently? | Unnecessary cell rebuilds | @Observable tracks the properties a view reads, so the defect is a frequently-changing property that cells do read. With ObservableObject/@Published invalidation is whole-object: any change rebuilds every cell that reads any property (rule 10) |
+| Do views inside ForEach/List access @Observable properties that change frequently? | Unnecessary cell rebuilds | @Observable tracks the properties a view reads, so the defect is a frequently-changing property that cells do read. With ObservableObject/@Published invalidation is whole-object: any change rebuilds every cell that reads any property |
 | Are there views that create child views conditionally based on data that changes often, including through a conditional-modifier helper (`.if(cond) { $0… }`)? | Structural identity thrashing | if/else (including inside a `.if` helper) toggling between views destroys and recreates instead of updating, resetting state; the fix is to pass the condition into a modifier (`.opacity(cond ? 0 : 1)`, `.disabled(cond)`) |
 | Do any scrolling views have deep view hierarchies (>5 levels of nesting)? | Deep hierarchy in hot path | SwiftUI diffing cost scales with tree depth — deep cells in fast scrolling = dropped frames |
 | Are there GeometryReader usages inside scrolling cells? | GeometryReader in hot path | GeometryReader takes all the space offered and re-runs its content whenever geometry changes — acceptable in static views, expensive in scrolling. For position-driven visual effects (fade or scale near the edge) use `.scrollTransition` or `.visualEffect { content, proxy in … }`; they apply visual-only changes (opacity, scale, offset, blur), so for layout or state use `onGeometryChange(for:of:action:)` |

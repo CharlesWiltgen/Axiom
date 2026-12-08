@@ -26,7 +26,7 @@ Skip: `*Tests.swift`, `*Previews.swift`, `*/Pods/*`, `*/Carthage/*`, `*/.build/*
 
 ## Phase 0: Determine Audit Scope and User Intent
 
-Before anything else, parse the launch prompt for three optional blocks emitted by the `/axiom:health-check` command:
+Before anything else, parse the launch prompt for four optional blocks emitted by the `/axiom:health-check` command:
 
 ### `DIFF SCOPE` block
 
@@ -42,6 +42,18 @@ Determines the audit's file universe:
 
 - **Full audit (default).** No `DIFF SCOPE` block. Phase 1 globs the whole project; Phase 2 lets each auditor scan freely; Phase 4 reports "Scope: full project audit."
 - **Diff-scoped audit.** A `DIFF SCOPE` block is present. The provided file list is the universe — Phase 1 uses it directly (no Glob), Phase 2 forwards it to every auditor as a hard constraint, and Phase 4 declares the scope in the report header.
+
+### `COMPILER DIAGNOSTICS` block
+
+```
+COMPILER DIAGNOSTICS
+Scheme: <scheme> | Destination: <destination> | Build status: <succeeded|failed>
+Flags: -strict-concurrency=complete
+Diagnostics (N):
+<file>:<line> [<issueType>] <message>
+```
+
+or the single line `COMPILER DIAGNOSTICS: unavailable (<reason>)`. Keep the block as received, apart from the diff-scope filter below; Phase 2 forwards it to concurrency-auditor, which uses it in place of its grep patterns for the questions the compiler answers. Don't interpret the diagnostics yourself. In diff-scoped mode, keep only the diagnostic lines whose file is in the `DIFF SCOPE` list, and update `N`. If the lane was unavailable, say so in the user-facing summary.
 
 ### `EXCLUSIONS` line
 
@@ -59,7 +71,7 @@ Emphasis affects **ordering and highlighting, never inclusion or exclusion**:
 
 If no `USER EMPHASIS` block is present, fall back to severity-only ordering.
 
-Record the mode (full vs diff-scoped), scope metadata (base ref, merge-base SHA, file list, count), exclusions, and emphasis text. Subsequent phases reference this.
+Record the mode (full vs diff-scoped), scope metadata (base ref, merge-base SHA, file list, count), the compiler-diagnostics block if any, exclusions, and emphasis text. Subsequent phases reference this.
 
 ## Phase 1: Detect Which Auditors to Run
 
@@ -137,6 +149,8 @@ Files (N):
 ```
 
 The file list is the same one from Phase 0. Auditors will narrow their Glob accordingly, which is the entire reason this mode is fast — no wasted scan of unchanged files.
+
+**If Phase 0 recorded a `COMPILER DIAGNOSTICS` block** (or its `unavailable` line), append it to concurrency-auditor's launch prompt. No other auditor reads it. If concurrency-auditor isn't in the run list, say in the report that the compiler lane's diagnostics went unused.
 
 While auditors run, inform the user:
 - Audit scope (full vs `diff vs <base>`, plus file count if diff-scoped)

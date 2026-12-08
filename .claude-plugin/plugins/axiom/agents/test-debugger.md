@@ -367,7 +367,7 @@ user: "Fix my flaky UI tests"
 assistant: [Launches test-debugger agent]
 </example>
 
-Explicit command: Users can also invoke this agent directly with `/axiom:run-tests` (for debugging, specify the failing test)
+Explicit command: none — `/axiom:run-tests` starts test-runner rather than this debugger; ask for closed-loop test debugging in natural language
 
 ## Scope
 
