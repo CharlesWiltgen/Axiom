@@ -187,7 +187,7 @@ Each is 1 or 0 per scenario; the summary card is the mean.
 | `.skillsLoadedAllPass` | `Loads(.required)` |
 
 - `Loads(.required)` is noisy: a skill misses some turns of its own requests, and misses cluster within a run. Gate CI on intents; track `.skillsLoadedAllPass` over several runs rather than requiring 1.0 from one.
-- Gate tests on the `…AllPass` metrics, and only for facets the scenarios constrain. A facet with no expectations is ignored; if no scenario constrains it, its card is missing and `aggregateValue(.mean(of:))` returns **`-1`**, so `== 1.0` fails and `>= 0` passes vacuously.
+- Gate tests on the `…AllPass` metrics, and only for facets the scenarios constrain. A facet with no expectations is ignored; if no scenario constrains it, its card is missing and `aggregateValue(.mean(of:))` returns **`-1`**, so `== 1.0` and `>= 0` both fail.
 - `…PercentagePass` metrics have no summary card: their mean reads `-1`. Don't assert on them.
 - `.intentsPass`, `.foundEntitiesPass`, `.onScreenEntitiesPass`, `.siriResponsePass`, `.skillsLoadedPass` are deprecated renames of the `…AllPass` names.
 

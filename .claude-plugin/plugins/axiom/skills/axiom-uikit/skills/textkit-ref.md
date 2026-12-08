@@ -245,8 +245,10 @@ Happens when you access `.layoutManager` property.
 // Check TextKit 2 first
 if let textLayoutManager = textView.textLayoutManager {
     // TextKit 2 code
-} else if let layoutManager = textView.layoutManager {
-    // TextKit 1 fallback (old OS versions)
+} else {
+    // nil textLayoutManager means TextKit 1 is already in use, so this access triggers no fallback
+    let layoutManager = textView.layoutManager   // non-optional on UITextView, optional on NSTextView
+    // TextKit 1 code
 }
 ```
 
