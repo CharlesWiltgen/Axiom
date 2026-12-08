@@ -39,7 +39,7 @@ Questions you can ask your assistant that will draw from this reference:
 - Recording options: `--output`, `--time-limit`, `--no-prompt`, `--append-run`, `--run-name`, `--target-stdin`, `--show-recording-options`, `--recording-options`
 - Core instruments: CPU Profiler, Allocations, Leaks, SwiftUI, Swift Concurrency
 - The full list of more than 50 instruments
-- Reading traces without XML (Xcode 27.2 and later): `toc`, `show` (call trees, summaries and lists as text, with Markdown, JSON and call-tree focus from Xcode 27.3 beta 2), `triage --style hangs`, and `list runs`
+- Reading traces without XML (Xcode 27.2 and later): `toc`, `show` (call trees, summaries and lists as text, with Markdown, JSON and call-tree focus from Xcode 27.3 beta 2, and object graphs such as the Task Forest and Cause & Effect Graph from the 27.3 RC, which also moves filtering into `--function`), `triage --style hangs`, and `list runs`
 - XML export with `--toc` (table of contents) and `--xpath` (specific tables)
 - CPU profile schema columns and how to read them
 - Process discovery for simulator apps
