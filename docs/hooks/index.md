@@ -63,6 +63,8 @@ Injects iOS and Xcode version ground truth, so the model never insists that a ne
 
 Gives a spawned subagent the same compact Axiom skill menu, so it inherits Axiom's expertise instead of starting blind. It skips agent types that don't do Apple-platform work (beads, plugin-dev, and similar) to avoid wasting context.
 
+An agent type whose name ends in `-noskills` never receives the menu. The suffix is reserved for agents that measure how a task goes without Axiom, so name your own agents something else.
+
 ### Bash Error → Skill Hint
 
 **Event** – After a Bash command (all assistants)
