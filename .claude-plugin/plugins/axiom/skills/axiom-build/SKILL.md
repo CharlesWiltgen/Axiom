@@ -206,7 +206,7 @@ This router invokes specialized skills based on the specific issue:
 - Identify crash pattern from exception type
 - Check symbolication status
 
-**Why crash-analyzer**: Autonomous agent that parses crash reports, identifies patterns (null pointer, Swift runtime, watchdog, jetsam), and generates actionable analysis.
+**Why crash-analyzer**: Autonomous agent that parses crash reports, identifies patterns (force unwrap, bad memory access, concurrency violation, watchdog, jetsam), and generates actionable analysis.
 
 **Invoke**: Launch `crash-analyzer` agent or `/axiom:analyze-crash`
 

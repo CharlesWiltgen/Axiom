@@ -58,7 +58,7 @@ First load per (compiled-model **path**, configuration, device) → **device spe
 - Keep loaded across a run of predictions; never reload per prediction
 - Unload if unused for a while — cache makes reload cheaper
 - Pre-warm before the user reaches the feature (screen appears, after onboarding)
-- Verify with the Core ML instrument (`--instrument 'Core ML'`; Xcode 27.1 has no Core ML template), ML Program load labels: `Load (prepare and cache)` = uncached, `Load (cached)` = cache hit; plain `Load` = not an ML Program
+- Verify with the Core ML instrument (the `Core ML` template, or `--instrument 'Core ML'` on any template), ML Program load labels: `Load (prepare and cache)` = uncached, `Load (cached)` = cache hit; plain `Load` = not an ML Program
 - Shape-change and latency tuning: `optimizationHints` → `coreml-ref.md` Part 1
 
 ## Predictions Under Swift 6

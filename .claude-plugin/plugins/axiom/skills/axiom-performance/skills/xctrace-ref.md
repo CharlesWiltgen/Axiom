@@ -42,7 +42,7 @@ xcrun xctrace record --instrument 'CPU Profiler' --attach 'AppName' --time-limit
 xcrun xctrace record --template 'Time Profiler' --attach 'AppName' --time-limit 10s --output trace.trace
 ```
 
-**Note**: In Xcode 26+, use `--instrument` instead of `--template` for reliable export. Templates may produce traces with "Document Missing Template Error" on export.
+**Note**: In Xcode 26+, use `--instrument` instead of `--template` for reliable export. Templates may produce traces with "Document Missing Template Error" on export. The SwiftUI template is the exception: record it with `--template SwiftUI` (see SwiftUI below), whose tables export on Xcode 27.3; `--instrument SwiftUI` alone records no Time Profiler or Hangs data.
 
 ### Target Selection
 
@@ -417,7 +417,7 @@ xcrun sample 12345 5 -file output.txt
 2. **Device support**: Physical device profiling requires Developer Mode enabled
 3. **Background apps**: Limited profiling of backgrounded apps
 4. **Export format**: `export` is XML only; `show --format json` (27.3b2) returns details as JSON
-5. **Template vs Instrument**: In Xcode 26+, templates may not export properly
+5. **Template vs Instrument**: In Xcode 26+, templates may not export properly (the SwiftUI template is the exception; see SwiftUI)
 
 ## Resources
 

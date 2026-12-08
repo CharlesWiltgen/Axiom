@@ -349,7 +349,7 @@ backgroundContext.perform {
         // Fetch on the context's own queue; only object IDs leave it
         let userIDs = try backgroundContext.fetch(userRequest).map(\.objectID)
 
-        DispatchQueue.main.async {
+        Task { @MainActor in
             // Re-materialize each object in the main-queue context
             self.objects = userIDs.map { self.viewContext.object(with: $0) }
         }
@@ -385,11 +385,11 @@ let users = try await viewContext.perform {
 // synchronous fetch is safe here — there is no async `fetch` to await
 let directUsers = try container.viewContext.fetch(userRequest)
 
-// For background work:
-let backgroundUsers = try await backgroundContext.perform {
-    try backgroundContext.fetch(userRequest)
+// For background work: only object IDs leave the private queue
+let backgroundIDs = try await backgroundContext.perform {
+    try backgroundContext.fetch(userRequest).map(\.objectID)
 }
-// Fetch happens on background queue, thread-safe
+// Re-materialize on the caller's context with viewContext.object(with:)
 ```
 
 #### ❌ WRONG (Mixing Swift Concurrency with DispatchQueue)
