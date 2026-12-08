@@ -55,7 +55,7 @@ completion(result)
 
 This is the most common path because it ties order tracking to the Apple Pay confirmation moment — zero extra customer interaction.
 
-### Path 2 — `AddOrderToWalletButton` (FinanceKitUI, iOS 17+)
+### Path 2 — `AddOrderToWalletButton` (FinanceKitUI)
 
 For non-Apple-Pay purchases, or when you want an explicit add-to-wallet step:
 
@@ -221,7 +221,7 @@ If the underlying request is "show the user when their subscription renews" or "
 | Read current subscription state, renewal date, expiration, trial-end | StoreKit 2 | `Product.SubscriptionInfo.Status` (latest verification, renewal info, expiration intent) |
 | Show renewal countdown / trial countdown on lock screen + Dynamic Island | ActivityKit | `ActivityAttributes` + `Activity<Attributes>.request(...)` |
 | Show renewal date on home screen / Smart Stack | WidgetKit | TimelineProvider keyed off `Product.SubscriptionInfo.Status.renewalDate` |
-| Send the user to Apple's cancel/manage UI | StoreKit | `AppStore.showManageSubscriptions(in:)` (iOS 15+) or `Environment(\.openURL)` to `itms-apps://...` |
+| Send the user to Apple's cancel/manage UI | StoreKit | `AppStore.showManageSubscriptions(in:)` or `Environment(\.openURL)` to `itms-apps://...` |
 | Notify on renewal / lapse server-side | App Store Server Notifications V2 | `RENEWAL`, `DID_FAIL_TO_RENEW`, `EXPIRED` events |
 
 This stack:
