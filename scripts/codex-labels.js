@@ -74,7 +74,7 @@ export const CODEX_SHORT_DESCRIPTIONS = Object.freeze({
   'axiom-audit-textkit': 'Audit TextKit, text views and Writing Tools support',
   'axiom-audit-touch': 'Audit a Mac app for touch input support',
   'axiom-audit-ux-flow': 'Audit user flows for dead ends and missing states',
-  'axiom-debug-tests': 'Fix failing tests and re-run them until they pass',
+  'axiom-debug-tests': 'Fix failing tests and re-run them, up to 3 tries',
   'axiom-fix-build': 'Diagnose and fix Xcode build failures',
   'axiom-health-check': 'Run every relevant auditor across a project',
   'axiom-implement-iap': 'Add StoreKit 2 purchases and subscriptions',

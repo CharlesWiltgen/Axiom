@@ -1,6 +1,6 @@
 ---
 name: analyze-crash
-description: Parse and analyze iOS/macOS crash logs (.ips, .crash, or pasted text) to identify root cause
+description: Parse and analyze iOS/macOS crash logs (.ips, MetricKit JSON, .crash, .xccrashpoint, or pasted text) to identify root cause
 disable-model-invocation: true
 ---
 
@@ -12,10 +12,10 @@ MCP-only clients: follow the agent's instructions from `axiom_get_agent` with `a
 ## What It Does
 
 The agent will:
-1. Parse the crash report (JSON .ips or text .crash format)
+1. Parse the crash report (JSON .ips, MetricKit JSON, .xccrashpoint bundle, or text .crash format)
 2. Extract key fields (exception type, codes, crashed thread, frames)
 3. Check symbolication status
-4. Categorize by crash pattern (null pointer, Swift runtime, watchdog, jetsam, etc.)
+4. Categorize by crash pattern (force unwrap, bad memory access, concurrency violation, watchdog, jetsam, etc.)
 5. Generate actionable analysis with specific next steps
 
 ## Crash Sources

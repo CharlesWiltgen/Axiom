@@ -16,7 +16,7 @@ The agent will:
 1. Scan for `ObservableObject` / `@Published` that should become `@Observable`
 2. Find `@StateObject` and `@ObservedObject` that should become `@State` / `@Bindable`
 3. Flag deprecated SwiftUI APIs still in use, with their replacements
-4. Identify UIKit patterns that have a modern SwiftUI or scene-lifecycle equivalent
+4. Find completion-handler APIs (`completion: @escaping`, `completionHandler:`) that should become `async`/`await`
 5. Give a migration path per finding rather than a bare list, so you can adopt incrementally
 
 ## Prefer Natural Language?

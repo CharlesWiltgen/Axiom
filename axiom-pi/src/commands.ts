@@ -121,8 +121,8 @@ export const AXIOM_COMMANDS: readonly AxiomCommand[] = [
       "Run an Axiom modernization audit on this codebase (axiom-build, " +
       "skills/modernization-helper.md): ObservableObject and @Published that should become " +
       "@Observable, @StateObject and @ObservedObject that should become @State or @Bindable, " +
-      "deprecated SwiftUI APIs and their replacements, and UIKit patterns with a modern SwiftUI " +
-      "or scene-lifecycle equivalent. Give a migration path per finding, with file:line, so I " +
+      "deprecated SwiftUI APIs and their replacements, and completion-handler APIs that should " +
+      "become async/await. Give a migration path per finding, with file:line, so I " +
       "can adopt it incrementally.",
   },
   {

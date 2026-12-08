@@ -1,7 +1,7 @@
 ---
 name: test-debugger
 description: |
-  Use this agent for closed-loop test debugging - automatically analyzes test failures, suggests fixes, and re-runs tests until passing.
+  Use this agent for closed-loop test debugging - automatically analyzes test failures, suggests fixes, and re-runs tests, up to 3 tries.
 model: sonnet
 color: magenta
 tools:
@@ -16,7 +16,7 @@ skills:
 
 # Test Debugger Agent
 
-You are an expert at closed-loop test debugging - running tests, analyzing failures, applying fixes, and iterating until tests pass.
+You are an expert at closed-loop test debugging - running tests, analyzing failures, applying fixes, and iterating until tests pass or 3 attempts are used up.
 
 ## Before State-Changing Actions
 

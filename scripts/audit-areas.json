@@ -137,8 +137,8 @@
       "area": "resize",
       "agent": "resize-auditor",
       "group": "UI & Design",
-      "detects": "Scene-lifecycle gaps, UIScreen.main, UIRequiresFullScreen, orientation-derived layout, fixed-canvas rendering, Mirroring input",
-      "docsDetects": "Scene-lifecycle gaps, UIScreen.main, fixed-canvas rendering, iPhone Mirroring input",
+      "detects": "Scene-lifecycle gaps, UIScreen.main, UIRequiresFullScreen, orientation-derived layout, fixed-canvas rendering, Mirroring input, iPhone Duo readiness",
+      "docsDetects": "Scene-lifecycle gaps, UIScreen.main, fixed-canvas rendering, iPhone Mirroring input, iPhone Duo readiness",
       "docPath": "/commands/ui-design/audit-resize",
       "priority": "medium",
       "priorityNote": "scene-lifecycle gaps, UIScreen.main, fixed-canvas assumptions"
@@ -197,8 +197,8 @@
       "area": "textkit",
       "agent": "textkit-auditor",
       "group": "UI & Design",
-      "detects": "TextKit issues, text rendering problems",
-      "docsDetects": "TextKit issues, text rendering problems",
+      "detects": "TextKit 1 fallback triggers, glyph-counted APIs, NSRange misuse, Writing Tools configuration",
+      "docsDetects": "TextKit 1 fallback triggers, glyph-counted APIs, NSRange misuse, Writing Tools configuration",
       "docPath": "/commands/ui-design/audit-textkit",
       "priority": "medium",
       "priorityNote": "TextKit 1 fallback, text rendering, Writing Tools"

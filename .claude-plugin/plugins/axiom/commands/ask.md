@@ -107,7 +107,7 @@ When user asks to "audit", "review", "scan", or "check" code, launch the appropr
 - **swiftui-layout-auditor** — Use when the user mentions SwiftUI layout review, adaptive layout issues, GeometryReader problems, or multi-device layout checking.
 - **swiftui-nav-auditor** — Use when the user mentions SwiftUI navigation issues, deep linking problems, state restoration bugs, or navigation architecture review.
 - **swiftui-performance-analyzer** — Use when the user mentions SwiftUI performance, janky scrolling, slow animations, or view update issues and wants the code scanned — expensive bodies, formatters, whole-collection dependencies, and missing lazy containers.
-- **test-debugger** — Use for closed-loop test debugging - automatically analyzes test failures, suggests fixes, and re-runs tests until passing.
+- **test-debugger** — Use for closed-loop test debugging - automatically analyzes test failures, suggests fixes, and re-runs tests, up to 3 tries.
 - **test-failure-analyzer** — Use when the user mentions flaky tests, tests that pass locally but fail in CI, race conditions in tests, or needs to diagnose WHY a specific test fails.
 - **test-runner** — Use when the user wants to run XCUITests, parse test results, view test failures, or export test attachments.
 - **testing-auditor** — Use when the user wants to audit test quality, find flaky test patterns, speed up test execution, or prepare for Swift Testing migration.

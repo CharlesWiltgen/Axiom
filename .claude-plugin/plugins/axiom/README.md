@@ -57,7 +57,7 @@ Ask your question; your assistant loads the router that matches it, and the rout
 <!-- AXIOM_README_COMMANDS_BEGIN -->
 | Command | What it does |
 |---------|--------------|
-| `/axiom:analyze-crash` | Parse and analyze iOS/macOS crash logs (.ips, .crash, or pasted text) to identify root cause |
+| `/axiom:analyze-crash` | Parse and analyze iOS/macOS crash logs (.ips, MetricKit JSON, .crash, .xccrashpoint, or pasted text) to identify root cause |
 | `/axiom:ask` | Ask a question about iOS/Swift development - routes to the right Axiom skill or agent |
 | `/axiom:audit` | Smart audit selector - analyzes your project and suggests relevant audits |
 | `/axiom:compare-traces` | Diff two performance traces for regressions with xcprof compare |
@@ -88,9 +88,8 @@ Ask your question; your assistant loads the router that matches it, and the rout
 | A session starts | Adds Apple-platform context (the Xcode and SDK you've switched to, and how to find Axiom's skills) in Apple projects, and puts the bundled tools on your `PATH` |
 | You send a prompt | Suggests the Axiom skill that matches it |
 | A subagent starts | Gives it the same skill routing and version facts |
-| Your assistant reads a crash file | Routes `.ips` and `.crash` files to `xcsym` |
-| A shell command finishes | Points to the relevant skill after build or test output |
-| Your assistant writes Swift | Flags risky patterns as they're written, such as a `@State` property without an access level |
+| Your assistant reads a crash file | Routes `.ips`, `.crash` and `.xccrashpoint` files to `xcsym` |
+| A build or test command finishes | Flags a long failing `xcodebuild` run, a slow test run, or truncated build output, and suggests the next step |
 
 Outside Apple projects, the hooks stay silent apart from the `PATH` change. Set `AXIOM_SESSION_CONTEXT=always` or `never` to override the detection.
 
