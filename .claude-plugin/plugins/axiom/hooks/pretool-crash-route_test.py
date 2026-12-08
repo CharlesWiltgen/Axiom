@@ -138,6 +138,12 @@ class TestCrashPathRouting(unittest.TestCase):
         hint = payload["hookSpecificOutput"]["additionalContext"]
         self.assertIn(p, hint)
 
+    def test_hint_keeps_the_original_case_of_the_path(self):
+        p = "/Volumes/Data/Crashes/MyApp.IPS"
+        out, _ = run_hook(read_payload(p))
+        hint = json.loads(out)["hookSpecificOutput"]["additionalContext"]
+        self.assertIn(p, hint)
+
 
 class TestClassifyPath(unittest.TestCase):
     """Unit tests for the classifier, loaded directly for finer-grained
@@ -162,6 +168,15 @@ class TestClassifyPath(unittest.TestCase):
     def test_plain_crash_types(self):
         self.assertEqual(self.classify("/tmp/x.ips"), "ips")
         self.assertEqual(self.classify("/tmp/x.crash"), "crash_text")
+
+    def test_extensions_match_case_insensitively(self):
+        self.assertEqual(
+            [self.classify(p) for p in (
+                "/tmp/x.IPS", "/tmp/x.Crash", "/a/b.XCCrashPoint",
+                "/a/b.XCCrashPoint/Filters/X/Logs/y.CRASH", "/a/b.xcCrashpoint/Filters/X/PointInfo.json",
+            )],
+            ["ips", "crash_text", "xccrashpoint_bundle_root", "xccrashpoint_inner_crash", "xccrashpoint_inner_other"],
+        )
 
     def test_xccrashpoint_variants(self):
         self.assertEqual(self.classify("/a/b.xccrashpoint"), "xccrashpoint_bundle_root")

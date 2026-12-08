@@ -86,8 +86,9 @@ type CrashKind =
   | "";
 
 /** Categorize a path so the caller can pick the right crash hint. */
-export function classifyCrashPath(p: string): CrashKind {
-  if (!p) return "";
+export function classifyCrashPath(path: string): CrashKind {
+  if (!path) return "";
+  const p = path.toLowerCase(); // macOS volumes are case-insensitive: App.IPS is an .ips file
   if (p.endsWith(".xccrashpoint") || p.endsWith(".xccrashpoint/")) return "xccrashpoint_bundle_root";
   if (p.includes(".xccrashpoint/")) {
     return p.endsWith(".crash") ? "xccrashpoint_inner_crash" : "xccrashpoint_inner_other";

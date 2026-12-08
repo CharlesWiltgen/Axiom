@@ -97,6 +97,19 @@ describe("classifyCrashPath", () => {
       "xccrashpoint_inner_crash", "xccrashpoint_inner_other", "",
     ]);
   });
+
+  it("matches crash extensions case-insensitively", () => {
+    expect([
+      classifyCrashPath("/x/a.IPS"),
+      classifyCrashPath("/x/a.Crash"),
+      classifyCrashPath("/x/Foo.XCCrashPoint"),
+      classifyCrashPath("/x/Foo.XCCrashPoint/Logs/a.CRASH"),
+      classifyCrashPath("/x/Foo.xcCrashpoint/Info.plist"),
+    ]).toEqual([
+      "ips", "crash_text", "xccrashpoint_bundle_root",
+      "xccrashpoint_inner_crash", "xccrashpoint_inner_other",
+    ]);
+  });
 });
 
 describe("crashFileHint", () => {
@@ -104,6 +117,10 @@ describe("crashFileHint", () => {
     const hint = crashFileHint("/tmp/foo.ips");
     expect(hint).toContain("xcsym crash");
     expect(hint).toContain("/tmp/foo.ips");
+  });
+
+  it("keeps the original case of the path", () => {
+    expect(crashFileHint("/Volumes/Data/Crashes/MyApp.IPS")).toContain("/Volumes/Data/Crashes/MyApp.IPS");
   });
 
   it("is null for a non-crash path", () => {
