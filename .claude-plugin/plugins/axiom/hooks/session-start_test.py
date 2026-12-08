@@ -87,7 +87,7 @@ def padded_dir(root: str, length: int, leaf: str) -> str:
     return os.path.join(root, "p" * pad, leaf)
 
 
-TRUNCATION_CHECKED_TOOLS = ("xclog", "xcsym", "xcprof")
+TRUNCATION_CHECKED_TOOLS = ("xclog", "xcsym", "xcprof", "xcproject")
 
 
 def fake_install(
@@ -557,8 +557,8 @@ class TestBundledToolRoster(_InApple):
         plugin_root, fake_xcode = fake_install(self.root, truncated=True)
         c = context(run_in(self.project, {"AXIOM_XCODE_PATH": fake_xcode}, plugin_root))
         roster = next(line for line in c.splitlines() if line.startswith("**Bundled tools**"))
-        listed = [name for name in ("axbuild", "xcproject", *TRUNCATION_CHECKED_TOOLS) if name in roster]
-        self.assertEqual(listed, ["axbuild", "xcproject"])
+        listed = [name for name in ("axbuild", *TRUNCATION_CHECKED_TOOLS) if name in roster]
+        self.assertEqual(listed, ["axbuild"])
 
     def test_roster_omitted_when_tools_is_empty(self):
         plugin_root, fake_xcode = fake_install(self.root)

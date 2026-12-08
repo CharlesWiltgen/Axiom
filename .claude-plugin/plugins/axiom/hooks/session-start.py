@@ -300,6 +300,24 @@ except OSError as error:
     hook_diagnostics.record_exception(error)
     pass
 
+# Detect a truncated xcproject binary. Only the warning is needed: the roster
+# below announces a healthy one.
+xcproject_path = os.path.join(tools_dir, "xcproject")
+xcproject_context = ""
+MIN_XCPROJECT_SIZE = 1_000_000
+try:
+    if os.path.isfile(xcproject_path):
+        xcproject_size = os.path.getsize(xcproject_path)
+        if xcproject_size < MIN_XCPROJECT_SIZE:
+            truncated_tools.add("xcproject")
+            xcproject_context = f"""
+
+---
+
+**xcproject binary appears truncated** ({xcproject_size:,} bytes at `{xcproject_path}`; expected ≥{MIN_XCPROJECT_SIZE:,}). Likely cause: interrupted plugin install. Tell the user to reinstall the Axiom plugin. Do NOT call `xcproject` — read build settings with `xcodebuild -showBuildSettings` until the user reinstalls."""
+except OSError as error:
+    hook_diagnostics.record_exception(error)
+
 # Bundled tool roster, derived from tools/ at run time so a new tool cannot be
 # left out of the session facts. Names only — the lines above carry paths and
 # usage; the roster exists so the model knows every tool that ships. A tool
@@ -332,7 +350,7 @@ if sys.platform == "darwin":
         hook_diagnostics.record_exception(error)
 
 if apple_silicon:
-    tool_context = f"{xclog_context}{xcsym_context}{axui_context}{xcprof_context}{tool_roster_context}"
+    tool_context = f"{xclog_context}{xcsym_context}{axui_context}{xcprof_context}{xcproject_context}{tool_roster_context}"
 elif bundled_tools:
     tool_context = f"""
 
