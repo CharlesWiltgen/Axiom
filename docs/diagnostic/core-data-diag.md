@@ -10,7 +10,7 @@ Systematic troubleshooting for Core Data crashes after a schema change, objects 
 ## Symptoms This Diagnoses
 
 Use when you're experiencing:
-- A launch crash with `NSCocoaErrorDomain 134100` ("The managed object model version used to open the persistent store is incompatible with the one that was used to create the store") after a schema change
+- A launch crash after a schema change: `NSCocoaErrorDomain 134100` ("The managed object model version used to open the persistent store is incompatible with the one that was used to create the persistent store.") when automatic migration is off, or `134140` ("missing mapping model") when it is on and the change can't be inferred
 - A migration that works in the Simulator but crashes on users' devices
 - A migration that fails with `NSCocoaErrorDomain 134110` after you add a required attribute without a default
 - An attribute type change, such as `String` to `Date`, that automatic migration can't handle
@@ -21,7 +21,7 @@ Use when you're experiencing:
 
 ## Example Prompts
 
-- "My app crashes on launch with error 134100 after I added an attribute."
+- "My app crashes on launch with error 134110 after I added a required attribute."
 - "How do I change an attribute's type from String to Date without losing data?"
 - "Why does my migration work in the Simulator but crash on users' devices?"
 - "How do I find Core Data objects that are used on the wrong thread?"
@@ -36,15 +36,15 @@ Your assistant guides you through three steps.
 ### Step 1: Gather Evidence
 
 Before changing code:
-1. Record the exact crash message: `134100` means the store and the app's model don't match
-2. Compare the store's model version identifiers with the app's current model
+1. Record the exact error code: `134100` (store and model don't match, automatic migration off), `134140` (no mapping model, as for a type change) or `134110` (migration failed, as for a new required attribute with no default)
+2. Check whether the store's metadata is compatible with the app's current model (model version identifiers can't tell you, because they're empty unless you set them)
 3. Check which thread and context touch each managed object, and launch with `-com.apple.CoreData.ConcurrencyDebug 1` to trap off-queue access
 4. Launch with `-com.apple.CoreData.SQLDebug 1` and count the SQL queries each screen issues
 5. Check whether SwiftData and Core Data both open the same store
 
 ### Step 2: Check the Most Common Cause First
 
-The most common cause of an incompatible-store crash is editing the existing `.xcdatamodel` in place instead of adding a new model version. Your assistant checks for more than one model version in the `.xcdatamodeld` bundle, then confirms that automatic lightweight migration is turned on (`shouldMigrateStoreAutomatically` and `shouldInferMappingModelAutomatically`). It's off by default on a raw `NSPersistentStoreCoordinator`, and turning it on resolves most crashes from additive changes.
+The most common cause of an incompatible-store crash is editing the existing `.xcdatamodel` in place instead of adding a new model version. Your assistant checks for more than one model version in the `.xcdatamodeld` bundle, then confirms that automatic lightweight migration is turned on (`shouldMigrateStoreAutomatically` and `shouldInferMappingModelAutomatically`). `NSPersistentContainer` turns both on by default; a raw `NSPersistentStoreCoordinator` leaves them off, and turning them on resolves most crashes from additive changes.
 
 A Simulator that was reset starts from an empty store, so the migration never runs there. The skill has you test every migration on a device that holds real data.
 

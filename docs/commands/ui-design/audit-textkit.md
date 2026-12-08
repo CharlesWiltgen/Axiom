@@ -1,23 +1,24 @@
 ---
 name: audit-textkit
-description: Scan for TextKit 1 fallback triggers, glyph-counted APIs, and missing Writing Tools integration
+description: Scan for TextKit 1 fallback triggers, glyph-counted APIs, and unstated Writing Tools configuration
 ---
 
 # audit-textkit
 
-Scan for TextKit 1 fallback triggers, deprecated glyph APIs, and missing Writing Tools integration.
+Scan for TextKit 1 fallback triggers, glyph-counted APIs, and unstated Writing Tools configuration.
 
 ## What This Command Does
 
-Launches the **textkit-auditor** agent to detect issues that prevent Writing Tools integration and cause incorrect behavior with complex scripts (Arabic, Kannada, Thai).
+Launches the **textkit-auditor** agent to detect issues that cost the inline Writing Tools experience and cause incorrect behavior with complex scripts (Arabic, Kannada, Thai).
 
 ## What It Checks
 
-1. **TextKit 1 Fallback Triggers** – Direct `.layoutManager` access that causes one-way fallback to TextKit 1
-2. **Deprecated Glyph APIs** – `numberOfGlyphs`, `glyphRange`, `glyphIndex` that break with complex scripts
-3. **NSRange with TextKit 2** – Using NSRange instead of NSTextRange/NSTextLocation
-4. **Missing Writing Tools Integration** – No `writingToolsBehavior` configuration
-5. **Missing State Awareness** – Text mutations without `isWritingToolsActive` checks
+1. **TextKit 1 Fallback Triggers** – Direct `.layoutManager` access that causes one-way fallback to TextKit 1, leaving Writing Tools only its panel experience
+2. **Direct NSLayoutManager Usage** – Constructing an `NSLayoutManager` or adopting `NSLayoutManagerDelegate`, which ties the view to TextKit 1
+3. **Glyph-Counted APIs** – `numberOfGlyphs`, `glyphRange`, `glyphIndex` that break with complex scripts
+4. **NSRange with TextKit 2** – An `NSRange` reaching TextKit 2 APIs without explicit conversion, treating an `NSTextLocation` offset as a UTF-16 offset
+5. **Unstated Writing Tools Configuration** – Edit views that leave `writingToolsBehavior` or `allowedWritingToolsResultOptions` at defaults that don't fit the editor, such as a plain-text editor accepting rich results
+6. **Missing State Awareness** – Text mutations without `isWritingToolsActive` checks
 
 ## Related Agent
 

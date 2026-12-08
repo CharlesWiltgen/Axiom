@@ -42,9 +42,8 @@ Swift 5 mode would silently run the offending code on the wrong thread. Swift 6 
 ```dot
 digraph diag {
     "Crash symbol?" [shape=diamond];
-    "Closure passed to SDK?" [shape=diamond];
+    "Closure passed to SDK or Combine?" [shape=diamond];
     "Delegate method on @MainActor class?" [shape=diamond];
-    "Combine pipeline?" [shape=diamond];
     "Used assumeIsolated?" [shape=diamond];
 
     "Pattern 1: Closure isolation inheritance" [shape=box];
@@ -52,12 +51,11 @@ digraph diag {
     "Pattern 3: assumeIsolated misuse" [shape=box];
     "Pattern 4: Actor reentrancy staleness" [shape=box];
 
-    "Crash symbol?" -> "Closure passed to SDK?" [label="_dispatch_assert_queue_fail"];
+    "Crash symbol?" -> "Closure passed to SDK or Combine?" [label="_dispatch_assert_queue_fail"];
     "Crash symbol?" -> "Delegate method on @MainActor class?" [label="_swift_task_checkIsolatedSwift"];
 
-    "Closure passed to SDK?" -> "Pattern 1: Closure isolation inheritance" [label=".map, .sink"];
-    "Closure passed to SDK?" -> "Combine pipeline?" [label="not a Combine operator"];
-    "Combine pipeline?" -> "Pattern 1: Closure isolation inheritance" [label="yes — receive(on:) placement matters"];
+    "Closure passed to SDK or Combine?" -> "Pattern 1: Closure isolation inheritance" [label="yes — performChanges, .map, .sink"];
+    "Closure passed to SDK or Combine?" -> "Delegate method on @MainActor class?" [label="no"];
 
     "Delegate method on @MainActor class?" -> "Pattern 2: Delegate isolation inheritance" [label="yes"];
     "Delegate method on @MainActor class?" -> "Used assumeIsolated?" [label="no"];
@@ -168,7 +166,7 @@ When an entire class is `@MainActor`-isolated, **every method inherits that isol
 ### CLLocationManagerDelegate
 
 ```swift
-// ❌ Does not compile — CLLocationManagerDelegate is nonisolated, so a `@MainActor` witness is rejected
+// ❌ Rejected, or silently isolated — CLLocationManagerDelegate is nonisolated
 @MainActor
 class LocationManager: NSObject, CLLocationManagerDelegate {
     func locationManager(
@@ -180,7 +178,7 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
 }
 ```
 
-Unlike a silent runtime trap, this never reaches a device: the compiler rejects the conformance outright (`#ConformanceIsolation`), so there is nothing to diagnose at runtime. The fix-it menu is the same one analyzed under `PHPhotoLibraryChangeObserver` below — see the fix-it table there; only `nonisolated` on the witness is correct.
+What the compiler does depends on `InferIsolatedConformances`. Without it, the conformance is rejected (`#ConformanceIsolation`) with the fix-it menu analyzed under `PHPhotoLibraryChangeObserver` below. With it — enabled by `SWIFT_APPROACHABLE_CONCURRENCY = YES`, which new Xcode projects set — the compiler infers a `@MainActor` conformance and the build is clean, with no diagnostic at all. Core Location calls the delegate on the run loop of the thread that created the `CLLocationManager`, so that inferred conformance holds only while the manager is created on the main thread; create it on any other thread and the witness traps. `nonisolated` on the witness is the fix that does not depend on where the manager was created.
 
 **Fix — `nonisolated` on the delegate method, then `Task { @MainActor in }` for UI work.**
 
@@ -218,7 +216,7 @@ Reach for `Task.detached` only when you deliberately want a clean slate (no inhe
 
 ### PHPhotoLibraryChangeObserver
 
-The protocol is **nonisolated** — the header states the callback "is invoked on an arbitrary serial queue", and it carries no `NS_SWIFT_UI_ACTOR` and no apinotes actor entry. Conforming a `@MainActor` class is therefore a Swift 6 **compile error**, not a silent trap:
+The protocol is **nonisolated** — the header states the callback "is invoked on an arbitrary serial queue", and it carries no `NS_SWIFT_UI_ACTOR` and no apinotes actor entry. Without `InferIsolatedConformances`, conforming a `@MainActor` class is a Swift 6 **compile error**:
 
 ```
 error: conformance of 'VM' to protocol 'PHPhotoLibraryChangeObserver' crosses into
@@ -227,7 +225,7 @@ note: main actor-isolated instance method 'photoLibraryDidChange'
       cannot satisfy nonisolated requirement
 ```
 
-**The trap is the fix-it menu.** That error offers three remedies. Two of them build clean and hand you `_swift_task_checkIsolatedSwift` / `_dispatch_assert_queue_fail` on device.
+**The trap is the fix-it menu.** That error offers three remedies. Two of them build clean and hand you `_swift_task_checkIsolatedSwift` / `_dispatch_assert_queue_fail` on device. With `InferIsolatedConformances` on (`SWIFT_APPROACHABLE_CONCURRENCY = YES`, the new-project default) there is no error to read: the compiler silently picks the isolated conformance, the third row below.
 
 | Fix-it | Builds | Runtime |
 |--------|--------|---------|
@@ -252,8 +250,6 @@ Marking the method `nonisolated` is **not** a workaround against the SDK — it 
 ### Other delegates with the same trap
 
 - `PHPhotoLibraryPersistentChangesObserver` `OS27` — identical "arbitrary serial queue" contract and identical fix-it trap as `PHPhotoLibraryChangeObserver` above (iOS/macOS/tvOS/visionOS 27)
-- `AVAudioPlayerDelegate` — audio completion callbacks
-- `WKNavigationDelegate` — navigation callbacks may arrive off-main
 - `URLSessionDelegate` — completion handlers run on session's delegate queue
 - Any third-party SDK delegate that does not document main-thread delivery
 

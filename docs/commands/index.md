@@ -29,7 +29,7 @@ This routes your question to the right Axiom skill or agent automatically.
 | [**`/axiom:health-check`**](./health-check) | Auto-detect relevant auditors, run in parallel, deduplicate findings | Prioritized report with executive summary + per-domain details |
 | [**`/axiom:modernize`**](./debugging/modernize) | Legacy iOS patterns: `ObservableObject`, `@StateObject`, deprecated SwiftUI APIs | A migration path for each finding |
 | [**`/axiom:optimize-build`**](./build/optimize-build) | Build performance bottlenecks, compilation settings, build phase scripts, type checking issues | Optimization recommendations with time savings estimates |
-| [**`/axiom:profile`**](./debugging/profile) | Automated performance profiling via xctrace CLI (CPU, memory, leaks, SwiftUI) | Trace recording, export, and analysis summary |
+| [**`/axiom:profile`**](./debugging/profile) | Automated performance profiling via the `xcprof` CLI (CPU, memory, leaks, SwiftUI) | Trace recording, export, and analysis summary |
 | [**`/axiom:resolve-deps`**](./build/resolve-deps) | Swift Package Manager resolution failures, version conflicts, and the link errors they cause | An explanation of the conflict and how to resolve it |
 | [**`/axiom:run-tests`**](./testing/run-tests) | Run XCUITests and parse .xcresult bundles for structured results | Test results with failure analysis and attachment export |
 | [**`/axiom:screenshot`**](./testing/screenshot) | Quick screenshot capture from booted iOS Simulator | Screenshot file path + visual analysis |
@@ -93,7 +93,7 @@ Commands output results with `file:line` references and link to relevant skills 
 - `/axiom:compare-traces` – Diff two performance traces for regressions
 - `/axiom:console` – Capture simulator console output (print + os_log) as structured JSON
 - `/axiom:modernize` – Migrate legacy iOS patterns to modern equivalents
-- `/axiom:profile` – Automated performance profiling via xctrace CLI
+- `/axiom:profile` – Automated performance profiling via the `xcprof` CLI
 - `/axiom:triage` – Rank production crashes and hangs from Sentry or App Store Connect
 
 ### Integration
@@ -146,7 +146,7 @@ The `/axiom:audit` command supports these areas:
 ### Integration
 - `camera` – Camera capture issues, deprecated APIs
 - `foundation-models` – Foundation Models availability, session lifecycle
-- `iap` – Missing `transaction.finish()`, weak receipt validation, missing restore, subscription tracking
+- `iap` – Missing `transaction.finish()`, unchecked transaction verification, missing restore, subscription tracking
 - `networking` – Deprecated networking APIs
 - `siri-ai` – Siri AI readiness: tools, entities, dependencies, results, App Skills
 - `spritekit` – Physics bitmask issues, draw call waste

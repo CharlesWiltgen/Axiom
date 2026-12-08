@@ -104,7 +104,7 @@ Run all 12 existing detection patterns. For every grep match, use Read to verify
 **Pattern**: if/else switching between VStack and HStack
 **Search**: `if.*\{` near `VStack` and `HStack` in same scope — read context to check for if/else switching
 **Issue**: Switching stack types destroys and recreates all child views, losing scroll position, text field focus, and animation state
-**Fix**: Use `AnyLayout` with `HStackLayout`/`VStackLayout`, or `ViewThatFits`
+**Fix**: Use `AnyLayout` with `HStackLayout`/`VStackLayout`
 
 ### 6. Nested GeometryReaders (HIGH)
 
@@ -165,7 +165,7 @@ Using the Layout Strategy Map from Phase 1 and your domain knowledge, check for 
 | Do layouts work in iPad Split View and Slide Over (roughly half screen width)? | Missing multitasking support | iPad users in Split View see layouts designed for full-width — text truncates, images clip, buttons stack wrong |
 | Are there views that use fixed widths close to the smallest device width (320pt iPhone SE)? | Near-edge fixed sizing | A 300pt fixed frame on a 320pt screen leaves 10pt margins — one Dynamic Type bump and content clips |
 | Do adaptive layouts preserve view identity when switching between compact and regular size classes? | Identity loss on adaptation | if/else between VStack and HStack destroys child state — user loses scroll position mid-interaction |
-| Is GeometryReader used inside ScrollView or List cells? | GeometryReader in scrolling context | A GeometryReader in a scrolling context is proposed an unspecified height and falls back to its 10×10 ideal size, so it renders all but invisibly — constrain it with `.frame(...)` or use `onGeometryChange` |
+| Is GeometryReader used inside ScrollView or List cells? | GeometryReader in scrolling context | A GeometryReader in a scroll view is proposed no length along the scroll axis and falls back to its 10-point ideal length on that axis only — in a vertical `ScrollView` it is full width but 10 pt tall, and its content spills over the views that follow. Constrain it with `.frame(...)` or use `onGeometryChange` |
 | Are there layouts that assume a single window size (no Stage Manager, no free-form windows)? | Missing resizable-window support | iOS 26 introduced free-form resizing; at 27 every window resizes, iPhone included — layouts that assume fixed dimensions will break |
 | Does the app handle landscape orientation on iPhone, or only portrait? | Missing landscape support | Users who rotate their phone see a broken layout if the app only considered portrait |
 | Are there views with many fixed `.frame()` calls that could use flexible alternatives? | Over-constrained layout | Fixed dimensions fight SwiftUI's flexible layout system — harder to maintain, more breakage |
@@ -178,7 +178,7 @@ Bump severity for these combinations:
 
 | Finding A | + Finding B | = Compound | Severity |
 |-----------|------------|-----------|----------|
-| GeometryReader in stack | Inside ScrollView/List | Collapses to its 10×10 ideal size — near-invisible | CRITICAL |
+| GeometryReader in stack | Inside ScrollView/List | Collapses to its 10-point ideal length along the scroll axis — a 10 pt strip whose content overlaps its neighbors | CRITICAL |
 | UIScreen.main.bounds | Used for layout decisions | Stale values break multitasking | CRITICAL |
 | Conditional VStack/HStack | In main content view | User loses state on rotation/resize | CRITICAL |
 | Large fixed frame (>300pt) | No size class checking | Clips on iPhone SE and iPad Split View | HIGH |

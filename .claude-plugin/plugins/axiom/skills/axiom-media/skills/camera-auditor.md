@@ -252,7 +252,7 @@ Bump severity for these combinations:
 | Missing `setActive(false)` on session end (Phase 3) | Multiple capture sessions in app lifecycle | Cross-session audio interference; other apps' audio stays ducked indefinitely | MEDIUM |
 | Missing `runtimeErrorNotification` observer (Phase 3) | No restart logic | Single runtime error permanently kills the camera until app relaunch | HIGH |
 | Concurrent session queue (Phase 3) | Multiple `addInput`/`addOutput` calls | Reconfiguration race → "Cannot add input/output" runtime error | HIGH |
-| `AVCaptureMultiCamSession` (Phase 3) | No `isMultiCamSupported` check | Unsupported multi-cam configuration on hardware without multi-cam support | CRITICAL |
+| `AVCaptureMultiCamSession` (Phase 3) | No `isMultiCamSupported` check | Multi-camera feature cannot run on hardware without multi-cam support, and there is no single-camera `AVCaptureSession` fallback | HIGH |
 | Hot session in background (Phase 3) | Movie file output recording | OS may kill the recording process; battery drain compounds the problem | MEDIUM |
 | Permission denied UI (Phase 3) | No `didBecomeActiveNotification` observer | User grants in Settings, returns, still sees denial — believes feature is broken | MEDIUM |
 
@@ -280,7 +280,7 @@ Cross-auditor overlap notes:
 Scoring:
 - **RELIABLE**: No CRITICAL issues, all session work on a dedicated serial queue, full interruption coverage (camera + audio + runtime error), `RotationCoordinator` for rotation, AVAudioSession deactivated on end, permission UX handles denial-then-grant, modern picker for photo selection.
 - **FRAGILE**: No CRITICAL issues, but some HIGH/MEDIUM patterns (deprecated videoOrientation, missing `setActive(false)`, partial interruption coverage). Camera works in the happy path but fails on phone-call interruption or rotation lock.
-- **BROKEN**: Any CRITICAL issue (main-thread session start blocking UI, missing interruption + audio capture, missing purpose strings, AVCaptureMultiCamSession without support check, AVAudioSession `.playback` for video recording producing silent files).
+- **BROKEN**: Any CRITICAL issue (main-thread session start blocking UI, missing interruption + audio capture, missing purpose strings).
 
 ## Output Format
 
@@ -313,8 +313,8 @@ Scoring:
 **Cross-Auditor Notes**: [if overlapping with another auditor]
 
 ## Recommendations
-1. [Immediate actions — CRITICAL fixes (purpose strings, main-thread session work, multi-cam guards)]
-2. [Short-term — HIGH fixes (interruption observers, RotationCoordinator migration, audio category)]
+1. [Immediate actions — CRITICAL fixes (purpose strings, main-thread session work)]
+2. [Short-term — HIGH fixes (interruption observers, RotationCoordinator migration, audio category, multi-cam support checks)]
 3. [Long-term — completeness gaps from Phase 3 (Open-Settings UX, runtime error recovery, audio deactivation)]
 4. [Test plan — phone-call interruption, Control Center pull-down, permission denial then grant, rotation lock, multi-cam unsupported device]
 ```

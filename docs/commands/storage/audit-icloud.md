@@ -17,6 +17,8 @@ Scan your codebase for iCloud anti-patterns that cause sync failures, data confl
 - **Missing CloudKit error handling** – Operations without CKError handling (quotaExceeded, serverRecordChanged, notAuthenticated)
 - **Missing entitlement checks** – Accessing ubiquitous container without checking availability
 - **SwiftData + CloudKit anti-patterns** – Using @Attribute(.unique) with CloudKit sync
+- **CKSyncEngine batches over the 250-record cap** – A hand-built change batch fails the whole request with `CKError.limitExceeded`
+- **Persisted or shipped `ExportedAssetID`** – Valid only on the creating device and only for a few days, so a stored ID later fails to import
 
 ### MEDIUM (Data Loss Risk)
 - **Missing conflict resolution** – Not handling hasUnresolvedConflicts for iCloud Drive

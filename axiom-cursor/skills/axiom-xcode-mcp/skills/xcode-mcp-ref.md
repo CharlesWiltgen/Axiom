@@ -524,7 +524,7 @@ group-item control.
 #### Field names by build
 
 A client that reads the earlier field names finds no snapshot path and no override lists in
-the output of 27.2 (RC and release). Read field paths from the live `outputSchema`.
+the output from the 27.2 RC on. Read field paths from the live `outputSchema`.
 
 | Field | 27.2 (27B52; RC 27B48) | 27.2 beta 2 (27B5028f) | 27.1 RC (27A9275) and earlier |
 |---|---|---|---|

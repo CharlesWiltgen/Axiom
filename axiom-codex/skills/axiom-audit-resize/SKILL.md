@@ -184,8 +184,8 @@ For every grep match, use Read to verify the surrounding context before reportin
 
 **Pattern**: Scene-activation calls that can't report failure
 **Search**: `requestSceneSessionActivation`, `activateSceneSession\(for:` — Read the `errorHandler` argument
-**Issue**: `requestSceneSessionActivation` is headed for deprecation, and a nil or empty error handler hides failures. iPhone Duo's outer display can't create windows, so requests there fail — and `supportsMultipleWindows` is `true` on both displays once the scene manifest opts in, so it can't tell you which display you're on (measured on the 27.1 Duo simulator)
-**Fix**: `UIApplication.shared.activateSceneSession(for: request) { error in … }` with a real fallback; in menus, `UIWindowScene.ActivationAction`, which hides itself when new windows aren't available — preferred over gating on `supportsMultipleWindows` alone
+**Issue**: `requestSceneSessionActivation` is headed for deprecation, and a nil or empty error handler hides failures. iPhone Duo's outer display can't create windows, so requests there fail. Neither flag tells you which display you're on: SwiftUI's `@Environment(\.supportsMultipleWindows)` is `true` on both displays once the scene manifest opts in (measured on the 27.1 Duo simulator), and UIKit's `UIApplication.shared.supportsMultipleScenes` is documented as YES when the plist opts in and the environment allows multiple scenes for at least one system type
+**Fix**: `UIApplication.shared.activateSceneSession(for: request) { error in … }` with a real fallback; in menus, `UIWindowScene.ActivationAction`, which runs its alternate action where new windows aren't available, or hides when it has none — preferred over gating on `supportsMultipleScenes` or `supportsMultipleWindows` alone
 
 ## Phase 3: Reason About Resize Completeness
 

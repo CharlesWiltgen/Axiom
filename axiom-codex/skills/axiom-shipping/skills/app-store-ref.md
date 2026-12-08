@@ -316,7 +316,7 @@ This produces a PDF summarizing privacy manifests from your app and all embedded
 | Active keyboard | `activeInputModes` | 54BD.1 (customize UI for keyboard), 3EC4.1 (custom keyboard app) |
 | User defaults | `UserDefaults` (all access requires declaration) | CA92.1 (access info from same app), 1C8F.1 (same App Group), C56D.1 (third-party SDK wrapper), AC6B.1 (managed app configuration) |
 
-That is the complete set in Xcode 27.2's `.xcprivacy` schema — five categories, 17 codes. Declare the code that matches the actual use, not the most familiar one.
+That is the complete set in Xcode's `.xcprivacy` schema as of Xcode 27.3 — five categories, 17 codes. Declare the code that matches the actual use, not the most familiar one.
 
 ### App Privacy Details (Nutrition Labels)
 

@@ -5,129 +5,61 @@ description: Purge priorities, disk space APIs, backup exclusion — complete st
 
 # Storage Management Reference
 
-Comprehensive reference for storage pressure, purging policies, disk space checking, and URL resource values.
+A reference for how iOS reclaims storage, how to check free space correctly, and how to keep re-downloadable files out of backups. It answers the question developers usually start with: "Does iOS let me mark a file as 'purge as last resort'?"
 
-## Overview
+## When to Use This Reference
 
-**Answers the question**: "Does iOS provide purge priority APIs?"
+Use this reference when:
+- You want to control which files the system deletes first under storage pressure
+- You need to check free space before a download or a large write
+- Your app's backup is too large and you need to exclude re-downloadable files
+- You're handling a full disk when saving user content
+- You're building cache cleanup that runs when storage gets low
 
-iOS provides two approaches:
-1. **Location-based purging** (implicit): tmp/ → Caches/ → never (Documents/)
-2. **Capacity checking** (explicit): volumeAvailableCapacityForImportant vs Opportunistic
+## Example Prompts
 
-## URL Resource Values
+Questions you can ask your assistant that will draw from this reference:
+
+- "Can I mark a file so iOS purges it last?"
+- "What's the difference between `volumeAvailableCapacityForImportantUsage` and `volumeAvailableCapacityForOpportunisticUsage`?"
+- "Should I check free space before saving a user's document?"
+- "How do I exclude downloaded media from iCloud backup?"
+- "How do I detect a full disk when a write fails?"
+- "How do I calculate how much space my cache folder uses?"
+
+## What's Covered
+
+### Purge Priority
+- iOS has no per-file purge-priority flag; priority comes from the directory a file lives in
+- `tmp/` is purged when your app isn't running, `Library/Caches/` under storage pressure, and `Documents/` and `Application Support/` not while the app is installed
+- tvOS is different: every directory there is purgeable
 
 ### Disk Space APIs
+- `volumeAvailableCapacityForImportantUsageKey` for content the user asked to keep locally that can still be re-fetched
+- `volumeAvailableCapacityForOpportunisticUsageKey` for caches, thumbnails and prefetching
+- Neither key is a reservation: never gate an irreplaceable write on a capacity check — attempt it and handle failure
+- Recognizing a full disk: `CocoaError.fileWriteOutOfSpace` (640), with `ENOSPC` (28) underneath
 
-```swift
-// For must-save data
-let values = try url.resourceValues(forKeys: [
-    .volumeAvailableCapacityForImportantUsageKey
-])
-let importantSpace = values.volumeAvailableCapacityForImportantUsage
+### Backup Exclusion
+- `isExcludedFromBackup` for re-downloadable files outside `Caches/`
+- What to exclude and what must always be backed up
 
-// For optional caches
-let values = try url.resourceValues(forKeys: [
-    .volumeAvailableCapacityForOpportunisticUsageKey
-])
-let cacheSpace = values.volumeAvailableCapacityForOpportunisticUsage
-```
+### Storage Pressure and Cleanup
+- Detecting low storage and cleaning caches proactively
+- Running cleanup in a `BGProcessingTask`
+- Measuring file and directory sizes with `totalFileAllocatedSizeKey`
 
-### Backup Control
+### File Protection Quick Reference
+- The `FileProtectionType` levels and when each is readable
 
-```swift
-// Exclude re-downloadable files from backup
-var resourceValues = URLResourceValues()
-resourceValues.isExcludedFromBackup = true
-try url.setResourceValues(resourceValues)
-```
+## Documentation Scope
 
-### Purgeable Files
+This page documents the `storage-management-ref` skill (in the `axiom-data` suite). It covers the storage APIs themselves; choosing a directory or a persistence framework is a separate decision.
 
-```swift
-// Mark as purgeable candidate
-var resourceValues = URLResourceValues()
-resourceValues.isPurgeable = true
-try url.setResourceValues(resourceValues)
-```
+- For deciding where a file belongs, see [storage](/skills/persistence/storage)
+- For full file encryption guidance, see [file-protection-ref](/reference/file-protection-ref)
 
-## Purge Priority Hierarchy
+## Related
 
-### System Purge Behavior
-
-```
-PURGED FIRST (Aggressive):
-└── tmp/ — Hours to days
-
-PURGED SECOND (Storage Pressure):
-└── Caches/ — Weeks to months
-
-NEVER PURGED:
-├── Documents/
-└── Application Support/
-```
-
-### Implementation Strategy
-
-```swift
-enum FilePriority {
-    case essential    // Documents/, App Support/
-    case cacheable    // Caches/
-    case temporary    // tmp/
-}
-
-func saveFile(data: Data, priority: FilePriority) {
-    let url = getURL(for: priority)
-    try data.write(to: url)
-
-    if priority == .cacheable {
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        try url.setResourceValues(values)
-    }
-}
-```
-
-## Common Patterns
-
-### Check Space Before Saving
-
-```swift
-func shouldDownload(size: Int64, isEssential: Bool) -> Bool {
-    let key: URLResourceKey = isEssential
-        ? .volumeAvailableCapacityForImportantUsageKey
-        : .volumeAvailableCapacityForOpportunisticUsageKey
-
-    let values = try? url.resourceValues(forKeys: [key])
-    let available = isEssential
-        ? values?.volumeAvailableCapacityForImportantUsage
-        : values?.volumeAvailableCapacityForOpportunisticUsage
-
-    return size < (available ?? 0)
-}
-```
-
-### Proactive Cache Cleanup
-
-```swift
-func cleanupIfNeeded() {
-    let values = try? url.resourceValues(forKeys: [
-        .volumeAvailableCapacityForOpportunisticUsageKey
-    ])
-
-    if let available = values?.volumeAvailableCapacityForOpportunisticUsage,
-       available < 200_000_000 {  // < 200 MB
-        deleteOldestCacheFiles()
-    }
-}
-```
-
-## Use This Skill When
-
-- Understanding purge priorities ("purge as last resort")
-- Checking available disk space
-- Excluding files from backup
-- Handling storage pressure
-- Implementing cache management
-
-**Related**: storage, storage-diag, file-protection-ref
+- [storage-diag](/diagnostic/storage-diag) – Diagnose files that disappeared, oversized backups and file access errors
+- [storage-auditor](/agents/storage-auditor) – Scans your code for files in the wrong directory, missing backup exclusions and file protection gaps

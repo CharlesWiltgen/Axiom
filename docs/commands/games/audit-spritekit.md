@@ -13,11 +13,11 @@ Launches the **spritekit-auditor** agent to find scene-graph and physics issues 
 
 ## What It Checks
 
-1. **Physics bitmask issues** – `categoryBitMask` and `contactTestBitMask` set in conflicting ways, causing missed collisions or false positives
-2. **Draw-call waste** – texture atlas misuse, unbatched sprite renders, redundant `SKShapeNode` allocations per frame
+1. **Physics bitmask issues** – default `0xFFFFFFFF` masks, missing `contactTestBitMask`, and magic-number bitmasks with no named `PhysicsCategory`, causing missed or phantom contacts
+2. **Draw-call waste** – `SKShapeNode` used for gameplay sprites, and many separate `imageNamed:` textures instead of a texture atlas
 3. **Node accumulation** – nodes added to the scene that are never removed, causing the tree to grow indefinitely
-4. **Action leaks** – `SKAction` sequences with retain cycles via closures, or repeating actions never cancelled
-5. **Coordinate confusion** – mixing scene/view/screen coordinate spaces, especially around `convertPoint(toView:)`
+4. **Action leaks** – strong `self` captured in `SKAction.run` closures, or `repeatForever` actions run without a key to cancel them
+5. **Coordinate confusion** – touch locations read in view coordinates (`touch.location(in: view)`) instead of scene coordinates
 
 ## Related Agent
 

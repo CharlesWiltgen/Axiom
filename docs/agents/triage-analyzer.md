@@ -1,6 +1,6 @@
 # triage-analyzer
 
-Pulls grouped crash issues from Sentry or App Store Connect, classifies and clusters crash families, filters suspension/idle-runloop noise, and produces a ranked impact report.
+Pulls grouped crash and hang issues from Sentry or App Store Connect, classifies and clusters crash families, flags likely noise such as suspension/idle-runloop hangs without hiding it, and produces a ranked impact report.
 
 ## How to Use This Agent
 
@@ -21,10 +21,10 @@ Pulls grouped crash issues from Sentry or App Store Connect, classifies and clus
 
 1. **Pull grouped issues** – Fetches recent crash groups from Sentry (via API) or App Store Connect (via ASC MCP or manual export)
 2. **Classify crash families** – Maps each group to a crash pattern (null pointer, watchdog, Swift runtime error, OOM, etc.) using xcsym pattern tags where available
-3. **Filter suspension noise** – Identifies idle-runloop and background-termination events that the OS generates but which aren't true app crashes; flags them rather than hiding them so you can make the call
+3. **Flag likely noise** – Marks idle-runloop hangs that are likely suspension, crashes with no app frames on the crashed thread, and issues that look fixed in a newer build; flags them rather than hiding them so you can make the call
 4. **Cluster related groups** – Merges crash groups that share the same root cause but surface under different threads or stack variants
-5. **Rank by impact** – Orders the final list by affected-user count and session crash rate, and flags groups that appeared or worsened after the most recent build
-6. **Report** – Produces a ranked triage table: crash family, pattern, affected users, noise flag, and a suggested next step (investigate, monitor, or dismiss)
+5. **Rank by impact** – Orders the real-bug families by affected-user count
+6. **Report** – Lists each real-bug family with its pattern, users, top frames, root-cause hypothesis and next step, then a review-before-closing table of the noise-flagged issues, least safe to deprioritize first
 
 ## Related
 

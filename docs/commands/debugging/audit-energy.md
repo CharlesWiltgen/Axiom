@@ -13,11 +13,12 @@ Launches the **energy-auditor** agent to flag patterns that quietly burn battery
 
 ## What It Checks
 
-1. **Timer abuse** – high-frequency `Timer.scheduledTimer` calls and `RunLoop` polling
-2. **Polling instead of push** – repeated network fetches where a server-push or `URLSession` listener would suffice
+1. **Timer abuse** – timers without `tolerance`, high-frequency timers, and repeating timers that are never invalidated
+2. **Polling instead of push** – network fetches on a timer where push notifications or a discretionary `URLSession` would do
 3. **Continuous location** – `startUpdatingLocation` without `stop`, or `desiredAccuracy` set higher than the use-case needs
 4. **Animation leaks** – running animations on hidden views, infinite repeats not cancelled in `viewWillDisappear`
-5. **Background mode misuse** – declared background modes that aren't actually needed for the feature
+5. **Background mode misuse** – declared background modes with no matching code, audio sessions never deactivated, `BGTaskScheduler` tasks that never call `setTaskCompleted`
+6. **Network, GPU and disk waste** – many small unbatched requests, blur and heavy shadows over dynamic content, frequent small writes
 
 ## Related Agent
 

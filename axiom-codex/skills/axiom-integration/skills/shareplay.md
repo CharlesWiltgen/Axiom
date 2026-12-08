@@ -43,7 +43,7 @@ For coordinated audio/video playback, use axiom-media (`skills/shareplay-playbac
 
 Setup is one entitlement, `com.apple.developer.group-session`, and **no Info.plist keys**.
 
-Nothing was added to GroupActivities in the 27 SDK line — the iOS and visionOS interfaces are identical between the 27.0 and 27.2 SDKs apart from their header lines. Guidance here is written against the 27.2 interface.
+Nothing was added to GroupActivities in the 27 SDK line — through the 27.3 SDK, neither the iOS nor the visionOS interface carries a 27.x availability annotation.
 
 ## Critical Gotchas
 

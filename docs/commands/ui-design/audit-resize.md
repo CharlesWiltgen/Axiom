@@ -18,7 +18,8 @@ Launches the **resize-auditor** agent to sweep UIKit code, Info.plist, and the s
 3. **Fixed-canvas assumptions** – cached window geometry, hardcoded device-size constants
 4. **Rendering surfaces** – Metal `drawableSize` and SpriteKit scale modes without live-resize handling
 5. **iPhone Mirroring input** – custom gestures missing scroll-type masks or making touch-type assumptions
-6. **Completeness** – minimum window size, resize throttling, per-scene state restoration, multi-window opt-in
+6. **iPhone Duo readiness** – per-side safe-area math, hand-built bars that can't move to the side, and window requests without error handling
+7. **Completeness** – minimum window size, resize throttling, per-scene state restoration, multi-window opt-in
 
 ## Usage
 

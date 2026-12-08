@@ -8,7 +8,7 @@ Explicit ownership modifiers for performance optimization and noncopyable type s
 ✅ **Use when:**
 - Large value types being passed read-only (make copies inside the callee explicit)
 - Working with noncopyable types (`~Copyable`)
-- Reducing ARC retain/release traffic
+- Reducing ARC traffic when a callee stores or forwards a reference (`consuming`, Pattern 6)
 - Factory methods that consume builder objects
 - Performance-critical code where copies show in profiling
 
@@ -186,6 +186,28 @@ func inspectBorrowing(_ obj: borrowing ExpensiveObject) -> String {
 }
 ```
 
+The modifier that can remove ARC traffic is `consuming`, on a parameter the callee
+stores or forwards. A borrowed reference must be retained before it is stored; an
+owned (+1) one is moved in. At `-O`, the default version below keeps a
+`strong_retain` that the `consuming` version does not:
+
+```swift
+final class Cache { var current: ExpensiveObject? }
+
+// Default (borrowed): the body retains `obj` to store it
+func remember(_ obj: ExpensiveObject, in cache: Cache) {
+    cache.current = obj
+}
+
+// `consuming`: the caller hands over its +1 and the store needs no retain
+func rememberConsuming(_ obj: consuming ExpensiveObject, in cache: Cache) {
+    cache.current = obj
+}
+```
+
+The retain moves to the caller only when it still needs the value afterwards; a
+caller passing its last use transfers the reference for free.
+
 ### Pattern 7: Consuming Method on Self
 
 ```swift
@@ -232,7 +254,8 @@ mutating func cache(_ value: borrowing LargeValue) {
 ### Mistake 3: Consuming When Borrowing Suffices
 
 ```swift
-// ❌ Consumes unnecessarily — caller loses access
+// ❌ Consumes unnecessarily — `Data` is copyable, so a caller that keeps using
+//    its value passes a copy; the callee takes ownership it never needed
 func validate(_ data: consuming Data) -> Bool {
     data.count > 0
 }
@@ -295,7 +318,7 @@ struct Token: ~Copyable {
 
 - Large structs (arrays, dictionaries, custom value types)
 - High-frequency function calls in tight loops
-- Reference types where ARC traffic is measurable
+- Reference parameters the callee stores, where ARC traffic is measurable (`consuming`; reads are already +0)
 - Noncopyable types (required, not optional)
 
 ### When to Skip
@@ -544,7 +567,7 @@ func buildIDs() {
 func consumeIDs(_ x: consuming UniqueArray<Int>) { _ = x.count }
 ```
 
-`Ref`/`MutableRef` are the single-value analog of `Span`/`MutableSpan`: non-escapable, so the borrow can't outlive its source. On the concurrency side, `withTaskCancellationShield` is usable now and the single-resume `Continuation` is present but limited through 27.1 — see axiom-concurrency (skills/swift-concurrency-ref.md).
+`Ref`/`MutableRef` are the single-value analog of `Span`/`MutableSpan`: non-escapable, so the borrow can't outlive its source. On the concurrency side, `withTaskCancellationShield` is usable now and the single-resume `Continuation` is present but limited through 27.3 — see axiom-concurrency (skills/swift-concurrency-ref.md).
 
 Paren-free optional existentials and opaque types now compile under Swift 6.4 — `var overlay: any Drawable?` and `some P?` no longer have to be written `(any Drawable)?`.
 
@@ -586,11 +609,11 @@ where S: ~Copyable & ~Escapable, S.Element == Int, S.Failure == Never {
 
 Drop the `S.Failure == Never` constraint and the loop must be written `for try x in s` in a `throws` function.
 
-### Announced for 6.4, absent from Xcode 27.0 and 27.1
+### Announced for 6.4, absent through Xcode 27.3
 
-Two stdlib features announced at WWDC 2026-262 are not in Xcode 27.0 or 27.1 (swiftlang-6.4.0.34.1; compile-verified on both):
+Two stdlib features announced at WWDC 2026-262 are not in Xcode 27.0 through the 27.3 RC (compile-verified on 27.0, 27.1 and the 27.3 RC, swiftlang-6.4.4.3.6):
 
-| Feature | State in 27.0 / 27.1 |
+| Feature | State through 27.3 |
 |---------|---------------|
 | `Dictionary.mapKeyedValues` | Absent |
 | `FilePath` as a stdlib type | Still requires `import System` |
@@ -613,8 +636,8 @@ Need explicit ownership?
 │  ├─ Read-only? → borrowing
 │  └─ Final use? → consuming
 ├─ ARC traffic visible in profiler?
-│  ├─ Read-only? → borrowing
-│  └─ Transferring ownership? → consuming
+│  ├─ Read-only? → nothing to gain: parameters are already +0
+│  └─ Callee stores or forwards it? → consuming
 └─ Otherwise → Let compiler choose
 ```
 

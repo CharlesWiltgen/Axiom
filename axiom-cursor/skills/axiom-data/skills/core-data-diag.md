@@ -8,9 +8,9 @@ Core Data issues manifest as production crashes from schema mismatches, mysterio
 ## Red Flags — Suspect Core Data Issue
 
 If you see ANY of these, suspect a Core Data misunderstanding, not framework breakage:
-- 🚩 **#1 root cause** Edited the existing `.xcdatamodel` in place instead of adding a new model version. Any field added/renamed/retyped this way silently rewrites v1 of the model — the on-disk store now mismatches it, and existing devices fail with `NSCocoaErrorDomain 134100`, "The managed object model version used to open the persistent store is incompatible with the one that was used to create the store." Check first: is there more than one `.xcdatamodel` inside the `.xcdatamodeld` bundle?
-- Crash on production launch: `NSCocoaErrorDomain 134100` after a schema change
-- Crash message: `localizedDescription` reads "The managed object model version used to open the persistent store is incompatible with the one that was used to create the store", while the `CoreData: error:` log line for the same failure ends with "The model used to open the store is incompatible with the one used to create the store"
+- 🚩 **#1 root cause** Edited the existing `.xcdatamodel` in place instead of adding a new model version. Any field added/renamed/retyped this way silently rewrites v1 of the model, so the on-disk store no longer matches any version the app ships. With automatic migration off, existing devices fail with `NSCocoaErrorDomain 134100`, "The managed object model version used to open the persistent store is incompatible with the one that was used to create the persistent store." With it on (`NSPersistentContainer`'s default), an inferable change can still load, but a type change fails `134140` ("missing mapping model") and a required attribute without a model default fails `134110`. Check first: is there more than one `.xcdatamodel` inside the `.xcdatamodeld` bundle?
+- Crash on production launch: `NSCocoaErrorDomain 134100`, `134110` or `134140` after a schema change
+- Crash message: `localizedDescription` reads "The managed object model version used to open the persistent store is incompatible with the one that was used to create the persistent store", while the `CoreData: error:` log line for the same failure ends with "The model used to open the store is incompatible with the one used to create the store"
 - Thread-confinement violation: off-queue object access — silent unless the process is launched with `-com.apple.CoreData.ConcurrencyDebug 1`, which traps in `_PFAssertSafeMultiThreadedAccess_`
 - App suddenly slow after adding a User→Posts relationship
 - SwiftData app needs complex features; considering mixing Core Data alongside
@@ -24,10 +24,10 @@ If you see ANY of these, suspect a Core Data misunderstanding, not framework bre
 
 #### First fix to try — enable automatic lightweight migration
 
-Most "incompatible store" crashes from additive changes are resolved by turning ON inferred migration (it is OFF by default on a raw coordinator). Always confirm this is set before authoring any custom migration:
+`NSPersistentContainer` migrates and infers mapping models by default (both store-description flags default to `true`); a raw coordinator does neither unless you pass the options, and fails with `134100` instead. Before authoring any custom migration, confirm nothing turned these off:
 
 ```swift
-// NSPersistentContainer (preferred)
+// NSPersistentContainer (preferred) — both default to true; confirm nothing set them false
 let description = container.persistentStoreDescriptions.first!
 description.shouldMigrateStoreAutomatically = true
 description.shouldInferMappingModelAutomatically = true
@@ -42,7 +42,7 @@ try coordinator.addPersistentStore(
 )
 ```
 
-This only works when the change is inferable (add optional, add required-with-default, remove, rename-with-renaming-identifier) AND a new model version exists. It can NEVER infer an attribute type change.
+This only works when the change is inferable (add optional, add required-with-default, remove, rename-with-renaming-identifier). It can NEVER infer an attribute type change, which fails with `134140`.
 
 ## Mandatory First Steps
 
@@ -51,7 +51,9 @@ This only works when the change is inferable (add optional, add required-with-de
 ```swift
 // 1. Identify the crash/issue type
 // Screenshot the crash message and note:
-//   - NSCocoaErrorDomain 134100 = schema mismatch
+//   - NSCocoaErrorDomain 134100 = schema mismatch, automatic migration off
+//   - 134140 = no mapping model (change can't be inferred, e.g. a type change)
+//   - 134110 = migration failed (e.g. new required attribute with no model default)
 //   - off-queue object access = thread-confinement (traps only under
 //     -com.apple.CoreData.ConcurrencyDebug 1)
 //   - Slow performance = N+1 queries or fetch size issues
@@ -59,28 +61,22 @@ This only works when the change is inferable (add optional, add required-with-de
 // Record: "Crash type: [exact message]"
 
 // 2. Check if it's schema mismatch
-// Compare these:
-let coordinator = persistentStoreCoordinator
-let model = coordinator.managedObjectModel
-let store = coordinator.persistentStores.first
+// Compare the store's entity hashes with the app's current model. (Version
+// identifiers can't tell you: they're empty unless set in the model inspector.)
+let model = persistentStoreCoordinator.managedObjectModel
 
-// Get actual store schema version:
 do {
     let metadata = try NSPersistentStoreCoordinator.metadataForPersistentStore(
         ofType: NSSQLiteStoreType,
         at: storeURL,
         options: nil
     )
-    print("Store version identifier: \(metadata[NSStoreModelVersionIdentifiersKey] ?? "unknown")")
-
-    // Get app's current model version:
-    print("App model version: \(model.versionIdentifiers)")
-
-    // If different = schema mismatch
+    let matches = model.isConfiguration(withName: nil, compatibleWithStoreMetadata: metadata)
+    print("Store matches current model: \(matches)")  // false = schema mismatch
 } catch {
     print("Schema check error: \(error)")
 }
-// Record: "Store version vs. app model: match or mismatch?"
+// Record: "Store vs. app model: match or mismatch?"
 
 // 3. Check thread-confinement for concurrency errors
 // For any NSManagedObject access:
@@ -116,7 +112,7 @@ print("Using both SwiftData and Core Data on same store?")
 
 Before changing ANY code, identify ONE of these:
 
-1. If the error is `NSCocoaErrorDomain 134100` AND store/model versions differ → Schema mismatch (not user error)
+1. If the error is `NSCocoaErrorDomain 134100`, `134110` or `134140` AND the store doesn't match the current model → Schema mismatch (not user error)
 2. If objects are touched off their context's queue (trap it with `-com.apple.CoreData.ConcurrencyDebug 1`) → Thread-confinement (not thread-safe design)
 3. If performance degrades with relationship access → N+1 queries (check SQL log)
 4. If SwiftData and Core Data code exist together → Conflicting data layers (architectural issue)
@@ -132,7 +128,7 @@ Before changing ANY code, identify ONE of these:
 
 ```
 Core Data problem suspected?
-├─ Crash: NSCocoaErrorDomain 134100 / "incompatible store"?
+├─ Crash: NSCocoaErrorDomain 134100 / 134110 / 134140 at store load?
 │  └─ YES → Schema mismatch (store ≠ app model)
 │     ├─ Edited the .xcdatamodel in place? → Add a NEW model version first
 │     ├─ Add new required field / remove / rename? → Pattern 1a (lightweight migration)
@@ -158,7 +154,7 @@ Core Data problem suspected?
 └─ Migration works locally but crashes in production?
    └─ YES → Testing gap
       ├─ Didn't test with real data? → Pattern 5a (production testing)
-      ├─ Schema change affects large dataset? → Pattern 5b (migration safety)
+      ├─ Schema change affects large dataset? → Pattern 5a (test on a production-size copy)
       └─ Need verification before shipping? → Pattern 5b (pre-deployment checklist)
 ```
 
@@ -345,22 +341,17 @@ This is silent by default — it compiles under Swift 5 and usually returns a ro
 
 #### ✅ CORRECT (Use private queue context for background work)
 ```swift
-// Create background context
-let backgroundContext = NSManagedObjectContext(concurrencyType: .privateQueueConcurrencyType)
-backgroundContext.parent = viewContext
+// Private-queue context, from the container
+let backgroundContext = container.newBackgroundContext()
 
-// Fetch on background thread
 backgroundContext.perform {
     do {
-        let results = try backgroundContext.fetch(userRequest)
-
-        // Convert to lightweight representation BEFORE main thread
-        let userIDs = results.map { $0.id }  // Just the IDs, not full objects
+        // Fetch on the context's own queue; only object IDs leave it
+        let userIDs = try backgroundContext.fetch(userRequest).map(\.objectID)
 
         DispatchQueue.main.async {
-            // On main thread, fetch full objects from main context
-            let mainResults = try self.viewContext.fetch(request)
-            self.objects = mainResults
+            // Re-materialize each object in the main-queue context
+            self.objects = userIDs.map { self.viewContext.object(with: $0) }
         }
     } catch {
         print("Fetch error: \(error)")
@@ -369,9 +360,9 @@ backgroundContext.perform {
 ```
 
 #### Why this works
-- Background context fetches on background thread (safe)
-- Converts heavy objects to lightweight values (safe to pass to main)
-- Main context fetches on main thread (safe)
+- Background context fetches on its own private queue (safe)
+- `NSManagedObjectID` is the one Core Data value that is safe to pass between contexts
+- The main-queue context turns each ID back into an object on the main thread (safe)
 - No thread-confined objects crossing thread boundaries
 
 **Time cost** 10 minutes to restructure
@@ -573,36 +564,35 @@ let results = try backgroundContext.performAndWait {
 #### MANDATORY Pre-Deployment Checklist
 
 ```swift
-// Step 1: Export production database
-// From running app in simulator or real device:
-// ~/Library/Developer/CoreData/[AppName]/
-// Copy entire [AppName].sqlite database
+// Step 1: Copy the production store
+// Download the app's container (Xcode → Devices and Simulators → Download Container)
+// and keep its Library/Application Support directory: [Model].sqlite plus -wal and -shm
 
 // Step 2: Create migration test
-@MainActor @Test func testProductionDataMigration() throws {
-    // Copy production database to test location
-    let testDB = tempDirectory.appendingPathComponent("test.sqlite")
-    try FileManager.default.copyItem(at: prodDatabase, to: testDB)
+@MainActor @Test func productionDataMigrates() throws {
+    // Copy the whole store directory, so the -wal/-shm siblings come along
+    let testDir = tempDirectory.appendingPathComponent("store")
+    try FileManager.default.copyItem(at: prodStoreDirectory, to: testDir)
+    let testDB = testDir.appendingPathComponent("Model.sqlite")
 
-    // Attempt migration
-    let config = ModelConfiguration(url: testDB)
-    let container = try ModelContainer(for: User.self, configurations: config)
-
-    // Verify data integrity
-    let context = container.mainContext
-    let allUsers = try context.fetch(FetchDescriptor<User>())
+    // Attempt migration: load it with the app's current model, as the app would
+    let container = NSPersistentContainer(name: "Model")
+    container.persistentStoreDescriptions = [NSPersistentStoreDescription(url: testDB)]
+    var loadError: Error?
+    container.loadPersistentStores { _, error in loadError = error }
+    if let loadError { throw loadError }
 
     // Spot checks: verify specific records migrated correctly
-    guard let user1 = allUsers.first(where: { $0.id == "test-id-1" }) else {
-        throw MigrationError.missingUser
-    }
+    let request = NSFetchRequest<User>(entityName: "User")
+    request.predicate = NSPredicate(format: "id == %@", "test-id-1")
+    let user1 = try #require(try container.viewContext.fetch(request).first)
 
     // Check derived data is correct
-    XCTAssertEqual(user1.name, "Expected Name")
-    XCTAssertNotNil(user1.createdAt)
+    #expect(user1.name == "Expected Name")
+    #expect(user1.createdAt != nil)
 
     // Check relationships
-    XCTAssertEqual(user1.posts.count, expectedPostCount)
+    #expect(user1.posts?.count == expectedPostCount)
 }
 
 // Step 3: Run test against real production data
@@ -648,7 +638,8 @@ let results = try backgroundContext.performAndWait {
 | Issue | Check | Fix |
 |-------|-------|-----|
 | "Incompatible store" crash | Is there >1 `.xcdatamodel` in the bundle? | Add a NEW model version; never edit the existing one in place |
-| `NSCocoaErrorDomain 134100` | Do store/model versions match? | Enable shouldInfer/MigrateStoreAutomatically; add a model version |
+| `NSCocoaErrorDomain 134100` | Is automatic migration off? | Turn on both automatic-migration options; add a model version |
+| `134140` or `134110` at load | Is the change inferable, and does every new required attribute have a model default? | Add the model default, or migrate in stages (Pattern 1b) |
 | Changed an attribute's type | Can it be inferred? (No — never) | Rename old → add new typed attribute → in-code backfill |
 | Off-queue object access (silent unless `-com.apple.CoreData.ConcurrencyDebug 1`) | Is the fetch happening on the context's queue? | Use private queue context for background work |
 | App became slow | Are relationships being prefetched? | Add relationshipKeyPathsForPrefetching |
@@ -702,8 +693,8 @@ If you've spent >30 minutes and the Core Data issue persists:
 - Fix: ALWAYS test on real device or with production database copy
 
 ❌ **Assuming default values protect against data loss**
-- Default values only work for new records, not existing data
-- Fix: Backfill existing rows via a staged migration or one-shot — see Pattern 1b
+- A model default fills existing rows during migration, but with one constant for every row — it can't derive a per-row value
+- Fix: Backfill per-row values via a staged migration or one-shot — see Pattern 1b
 
 ❌ **Accessing Core Data objects across threads without conversion**
 - Objects are thread-confined, can't cross thread boundaries
@@ -848,7 +839,7 @@ I'm flagging this decision proactively so we can:
 
 #### Scenario
 - Production app crashing for 100% of users after update
-- Error: `NSCocoaErrorDomain 134100` ("The managed object model version used to open the persistent store is incompatible with the one that was used to create the store")
+- Error: `NSCocoaErrorDomain 134100` ("The managed object model version used to open the persistent store is incompatible with the one that was used to create the persistent store.")
 - CTO says: "Delete the database and ship hotfix in 2 hours"
 - 500,000 active users with average 6 months of data each
 

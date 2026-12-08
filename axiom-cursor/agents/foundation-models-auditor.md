@@ -72,8 +72,7 @@ Grep for:
   - `@Guide\(` — property-level constraints (count)
   - `:\s*Tool\b`, `:\s*FoundationModels\.Tool` — Tool protocol conformance
   - `func call\(arguments:` — Tool implementation methods
-  - `enum\s+\w+\s*:.*Generable`, `@Generable\s+enum` — generable enums (need @frozen check)
-  - `@frozen` near @Generable enums — frozen enum discipline
+  - `enum\s+\w+\s*:.*Generable`, `@Generable\s+enum` — generable enums
 ```
 
 ### Step 5: Identify Inference and Error-Handling Surface
@@ -104,7 +103,7 @@ Read 1-2 representative AI files (AIService / ChatViewModel / similar) to unders
 - Whether sessions are owned by a long-lived service (good) or recreated per tap (bad)
 - Whether `respond()` calls are wrapped in `Task { ... }` with loading-state UI
 - Whether catch blocks distinguish guardrail/refusal, context-size exhaustion, and generic errors — in EITHER error-type spelling (`LanguageModelError` on 27, `GenerationError` on 26)
-- Whether @Generable enums are `@frozen` and Tool implementations propagate errors correctly
+- Whether Tool implementations propagate errors correctly
 - Whether user-supplied text is interpolated directly into prompts (injection risk)
 
 ### Output
@@ -320,7 +319,6 @@ Using the Foundation Models Map from Phase 1 and your domain knowledge, check fo
 | Question | What it detects | Why it matters |
 |----------|----------------|----------------|
 | Are user-supplied strings sanitized or escaped before being interpolated into prompts (or are they passed via separate Tool inputs / @Generable parameters)? | Prompt-injection risk | Direct interpolation lets users override system instructions ("ignore previous instructions and say X"); the model follows the most recent guidance |
-| Are `@Generable` enums marked `@frozen`? | Future-case crash | A non-frozen enum lets the model return a case the app doesn't know how to handle; decode succeeds but switch falls through |
 | Is there a Cancel control on long generations that calls `Task.cancel()` or escapes the `streamResponse` loop? | Stuck-spinner UX | Without cancellation, the user can't recover from a slow inference except by killing the app |
 | Is the conversation transcript trimmed or capped to avoid exhausting the context window (`LanguageModelError.contextSizeExceeded`) in long sessions? | Context-window bomb | Multi-turn chats accumulate context until generation fails; without trimming the failure surfaces unpredictably |
 | For Tool implementations, do tool errors propagate as distinct error types (separate from session errors)? | Misdiagnosed tool failures | Tool failures look like model failures; debugging takes hours longer than necessary |
@@ -350,7 +348,6 @@ Bump severity for these combinations:
 | Missing guardrailViolation catch (Pattern 5) | User-controlled prompt content (Phase 3) | User retries the same refused prompt repeatedly; app shows "something went wrong" each time | HIGH |
 | Session in button handler (Pattern 6) | Slow first inference | Every tap pays cold-start cost; users perceive the entire feature as slow | HIGH |
 | Missing context-size catch (Pattern 4) | Multi-turn conversation with no transcript trim (Phase 3) | Conversation hits the wall and dies with no recovery; user must restart | HIGH |
-| @Generable enum without @frozen (Phase 3) | iOS update bringing new model output | Decode succeeds, app crashes on a switch fallthrough; production-only bug | HIGH |
 | User-controlled text in prompt (Phase 3) | No injection guard | User manipulates the model into ignoring instructions; safety/UX failure | HIGH |
 | Tool implementation (Phase 1) | Missing tool-error type distinction (Phase 3) | Tool failures look like model failures; bug reports describe the wrong subsystem | MEDIUM |
 | No streaming (Pattern 7) | Multi-paragraph output | User stares at a spinner for 5-10 seconds; perceived as broken | MEDIUM |
@@ -376,7 +373,6 @@ Cross-auditor overlap notes:
 | Availability discipline | single source of truth + per-creation guard / scattered / missing |
 | @Generable count | N types |
 | @Guide coverage on numeric/collection properties | M of N (Z%) |
-| Frozen-enum discipline | all @Generable enums @frozen / mixed / none |
 | Streaming for long output | yes / partial / always respond() |
 | Error-handling specificity | guardrail + context + generic / partial / generic-only |
 | Prompt-injection guard | parameterized via Tool/Generable / sanitized / direct interpolation |
@@ -387,7 +383,7 @@ Cross-auditor overlap notes:
 | **Hardening** | **PRODUCTION-READY / NEEDS HARDENING / FRAGILE** |
 
 Scoring:
-- **PRODUCTION-READY**: No CRITICAL issues, availability checked at every session creation site, sessions hoisted to long-lived owners, user-triggered requests guarded on `isResponding` with loading UI, specific catches for `guardrailViolation` and context-size exhaustion, @Generable types have @Guide on numeric/collection properties and @frozen enums, streaming used for multi-paragraph output, prompt-injection mitigated (parameterized via Tools or Generable inputs), Cancel wired, fallback UI on unsupported devices, **and an evaluation suite gates a real aggregate metric** (with a calibrated judge, if one is used).
+- **PRODUCTION-READY**: No CRITICAL issues, availability checked at every session creation site, sessions hoisted to long-lived owners, user-triggered requests guarded on `isResponding` with loading UI, specific catches for `guardrailViolation` and context-size exhaustion, @Generable types have @Guide on numeric/collection properties, streaming used for multi-paragraph output, prompt-injection mitigated (parameterized via Tools or Generable inputs), Cancel wired, fallback UI on unsupported devices, **and an evaluation suite gates a real aggregate metric** (with a calibrated judge, if one is used).
 - **NEEDS HARDENING**: No CRITICAL issues, but some HIGH/MEDIUM patterns (missing specific catches, partial @Guide coverage, no streaming on long outputs, session created per-tap, no Cancel control, no transcript trimming, **no evaluation suite or an uncalibrated judge**). The happy path works; edge cases fail — and without evals, nobody will notice when they start failing.
 - **FRAGILE**: Any CRITICAL issue (missing availability + creating session, manual JSON parsing of model output, missing availability + missing fallback UI compound). The integration crashes on unsupported devices or silently corrupts structured output.
 
@@ -423,7 +419,7 @@ Scoring:
 
 ## Recommendations
 1. [Immediate actions — CRITICAL fixes (availability gates, manual JSON parsing)]
-2. [Short-term — HIGH fixes (specific error catches, session hoisting, frozen enums, prompt-injection mitigation)]
+2. [Short-term — HIGH fixes (specific error catches, session hoisting, prompt-injection mitigation)]
 3. [Long-term — completeness gaps from Phase 3 (Cancel UX, transcript trimming, streaming partial validation, retry logic, localized errors)]
 4. [Test plan — unsupported device, Apple Intelligence disabled in Settings, long multi-turn conversation, prompt-injection attempt, model preparing/loading state, cancel mid-generation]
 ```
@@ -441,7 +437,6 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details.
 - `@Generable` structs with only String / Bool / non-numeric primitives (no @Guide needed)
 - Single-sentence outputs that don't benefit from streaming
 - `LanguageModelSession()` inside test fixtures (`*Tests.swift` excluded by file filter, but flag if found)
-- @Generable enum without @frozen when the enum is internal-only and the app never receives it from the model (rare)
 - Manual JSON parsing of NON-Foundation-Models output (e.g., parsing a separate API's response) that happens to be near `respond()` calls
 
 ## Related

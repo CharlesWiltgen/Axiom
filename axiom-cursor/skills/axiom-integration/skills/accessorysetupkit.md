@@ -24,7 +24,7 @@ For the full type/property surface (every descriptor field, event case, and the 
 
 ## System Requirements
 
-iOS and iPadOS only — no macOS, watchOS, or tvOS. **watchOS:** once your iOS app sets up an accessory through AccessorySetupKit, its companion watchOS app can use CoreBluetooth with that accessory and any others.
+iOS and iPadOS only — no macOS, Mac Catalyst, watchOS, tvOS, or visionOS. **watchOS:** once your iOS app sets up an accessory through AccessorySetupKit, its companion watchOS app can use CoreBluetooth with that accessory and any others.
 
 ## Critical Gotchas
 

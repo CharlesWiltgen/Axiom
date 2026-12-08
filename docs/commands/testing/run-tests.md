@@ -1,6 +1,6 @@
 # /axiom:run-tests
 
-Run XCUITests and parse results using the test-runner or test-debugger agent.
+Run XCUITests and parse results using the test-runner agent.
 
 ## Command
 

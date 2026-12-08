@@ -13,11 +13,11 @@ Launches the **swift-performance-analyzer** agent to surface Swift-language perf
 
 ## What It Checks
 
-1. **ARC issues** – excessive retain/release in hot paths, `@inlinable` opportunities, missing `consume`/`borrow` ownership
-2. **Allocation patterns** – `Array.append` in tight loops without `reserveCapacity`, repeated `String` concatenation, unnecessary boxing
-3. **Generic specialization** – public generics without `@inlinable` that compile to slow witness-table dispatch
+1. **ARC issues** – `weak` where `unowned` would do, `[weak self]` that is immediately unwrapped, and closures that capture all of `self` for one property
+2. **Allocation patterns** – `append` in loops without `reserveCapacity`, `Array` where `ContiguousArray` would do, and expensive `hash(into:)` implementations
+3. **Generic specialization** – hot-path generics called with only one or two concrete types and no `@_specialize` hint
 4. **Existential overhead** – `any Protocol` parameters where `some Protocol` would specialize
-5. **COW pitfalls** – copy-on-write types being mutated through multiple references, defeating value semantics
+5. **Copies and COW pitfalls** – large struct parameters that a function stores or mutates without `consuming` or `inout`, and custom copy-on-write types that mutate without checking `isKnownUniquelyReferenced`
 
 ## Related Agent
 

@@ -30,7 +30,7 @@ Grep for:
   - `class\s+\w+\s*:\s*SKScene` — every SKScene subclass
   - `class\s+\w+\s*:\s*SKNode` — custom SKNode subclasses (often own touch handling)
   - `class\s+\w+\s*:\s*SKSpriteNode` — custom sprite subclasses
-  - `SKView\(` or `.modelContainer\(SKView` or `SpriteView\(` — host integration (UIKit/SwiftUI)
+  - `SKView\(` or `as[!?] SKView` or `SpriteView\(` — host integration (UIKit/SwiftUI)
 ```
 
 ### Step 2: Identify Physics Configuration
@@ -243,7 +243,7 @@ Cross-auditor overlap notes:
 Scoring:
 - **PERFORMANT**: No CRITICAL issues, named PhysicsCategory constants on every body, balanced add/remove with cleanup paths, `[weak self]` in all action closures, gameplay textures atlased, debug overlays gated `#if DEBUG`, hot spawns pooled, time-step clamped.
 - **DEGRADED**: No CRITICAL issues, but some HIGH/MEDIUM patterns (SKShapeNode in gameplay, missing pooling on burst spawns, occasional strong-self captures, missing atlas, no time-step clamp). Game runs but jank is noticeable on older devices or after long sessions.
-- **UNPLAYABLE**: Any CRITICAL issue (default bitmask compounding with active contact delegate, leaked scene with running infinite actions, runaway node accumulation in `update()`, or compound: silent input dead zones + custom-anchor coordinate confusion).
+- **UNPLAYABLE**: Any CRITICAL issue (default bitmask compounding with active contact delegate, leaked scene with running infinite actions).
 
 ## Output Format
 
@@ -276,7 +276,7 @@ Scoring:
 **Cross-Auditor Notes**: [if overlapping with another auditor]
 
 ## Recommendations
-1. [Immediate actions — CRITICAL fixes (bitmask discipline, leaked-scene cleanup, runaway spawns)]
+1. [Immediate actions — CRITICAL fixes (bitmask discipline, leaked-scene cleanup)]
 2. [Short-term — HIGH fixes (atlas migration, pooling, time-step clamping)]
 3. [Long-term — completeness gaps from Phase 3 (texture preload, layer structure, async asset loading)]
 4. [Test plan — `showsNodeCount` over 5 minutes, `showsDrawCount` per scene, scene-transition memory check, fast-body tunneling test]

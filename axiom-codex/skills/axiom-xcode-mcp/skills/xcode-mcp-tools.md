@@ -146,17 +146,17 @@ Render SwiftUI previews and verify UI changes visually.
 
 **Use cases**: Verifying layout changes, checking dark mode appearance, confirming Liquid Glass effects render correctly.
 
-**Read the image path from the build's output schema.** Xcode 27.2 (27B52; RC 27B48) returns it as
+**Read the image path from the build's output schema.** From the Xcode 27.2 RC (27B48), the tool returns it as
 `snapshot.path` and groups every supported override under `supportedOverrides`
 (`canvasControls`, `localizations`, `previewVariants`, `renderDestinations`, `displayModes`).
 Earlier 27 builds return `previewSnapshotPath` and top-level `supportedLocalizations`,
 `supportedPreviewVariantOverrides`, and `supportedCanvasControlOverrides` — a client reading
-the old names finds no snapshot path or override lists on the 27.2 RC and release. The per-build table is in
+the old names finds no snapshot path or override lists from the 27.2 RC on. The per-build table is in
 `axiom-xcode-mcp (skills/xcode-mcp-ref.md)`.
 
 `RenderPreview` also takes `previewLocalizationOverride` (a locale identifier), `previewVariantOverrides`, and `previewCanvasControlOverrides` — use values returned by a previous invocation rather than guessing (from the 27.3 RC, a multi-select variant group takes a list and child groups such as iPhone Duo's Inner Display Partially Open are listed; see `previewVariantGroups` in `axiom-xcode-mcp (skills/xcode-mcp-ref.md)`), and don't run calls in parallel while passing a localization override. Default `timeout` is 120s.
 
-### Capture an Interactive Preview on Xcode 27.2
+### Capture an Interactive Preview (Xcode 27.2 RC and Later)
 
 Xcode 27.2 (from the RC) adds `displayMode`: `static` (the default) captures a static snapshot;
 `interactive` runs the preview, then captures it after `snapshotDelay` seconds. Pass only a
@@ -166,7 +166,7 @@ call fails. Builds before the 27.2 RC have neither input.
 
 ### Choose a Render Destination
 
-**Check the live schema first.** Xcode 27.2 (RC and release) returns destinations in
+**Check the live schema first.** From the Xcode 27.2 RC, destinations are in
 `supportedOverrides.renderDestinations`; 27.2 beta 2 (27B5028f) returns them in
 `availableRenderDestinations`. Both accept `preferredRenderDestination`. The 27.1 RC
 (27A9275) has neither; use automatic rendering on that build.

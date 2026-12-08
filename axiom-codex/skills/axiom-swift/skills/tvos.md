@@ -5,7 +5,7 @@
 
 tvOS shares UIKit and SwiftUI with iOS but diverges in critical ways that catch every iOS developer. The three most dangerous assumptions: (1) local files persist, (2) WebView exists, (3) focus works like @FocusState.
 
-**Core principle** tvOS is not "iOS on TV." It has a dual focus system, no guaranteed-persistent local storage, no WebView, and a remote with two incompatible generations. Treat it as its own platform.
+**Core principle** tvOS is not "iOS on TV." It has a dual focus system, purgeable local files (only 512 KB of `UserDefaults` is guaranteed to persist), no WebView, and a remote with two incompatible generations. Treat it as its own platform.
 
 **tvOS 26** Adopts Liquid Glass design language with new app icon system. See `axiom-design (skills/liquid-glass.md)` for implementation patterns.
 
@@ -15,7 +15,7 @@ Before shipping a tvOS port, verify these five areas — they account for 90% of
 
 | Area | Check | Section |
 |------|-------|---------|
-| Storage | No guaranteed-persistent local files — everything is purgeable | §3 |
+| Storage | Every local file is purgeable; only 512 KB of `UserDefaults` is guaranteed to persist | §3 |
 | Focus | Dual system working, focus guides for gaps | §1 |
 | WebView | Replaced with JavaScriptCore or native rendering | §4 |
 | Text input | Shadow input or fullscreen keyboard handled | §6 |
@@ -38,7 +38,7 @@ These are real questions developers ask that this skill answers:
 -> The skill explains the dual focus system (UIKit Focus Engine vs @FocusState) and common traps
 
 #### 2. "My tvOS app loses all data between launches"
--> The skill explains there is no guaranteed-persistent local storage and shows the iCloud-first pattern
+-> The skill explains that local files are purgeable, that only 512 KB of `UserDefaults` persists, and shows the iCloud-first pattern
 
 #### 3. "How do I handle Siri Remote input in SwiftUI on tvOS?"
 -> The skill covers both generations of remote and the three input layers (SwiftUI, UIKit gestures, GameController)
@@ -50,10 +50,10 @@ These are real questions developers ask that this skill answers:
 
 If ANY of these appear, STOP:
 
-- "I'll just use the same storage code as iOS" — tvOS has no guaranteed-persistent local storage; every local file is purgeable
+- "I'll just use the same storage code as iOS" — every local file on tvOS is purgeable; only 512 KB of `UserDefaults` is guaranteed to persist
 - "WebView will work for this" — No WebView on tvOS at all (Apple HIG: "Not supported in tvOS")
 - "@FocusState handles focus" — tvOS has a dual focus system; @FocusState alone is incomplete
-- "I'll save to Application Support" — Purgeable like everything else; the system deletes files when app is not running
+- "I'll save to Application Support" — Purgeable like every other directory; when space is low and the app is not running, the system can delete its files
 - "Standard UITextField will work" — tvOS text input triggers a fullscreen keyboard; consider the shadow input pattern
 - "I'll just use the same AVPlayer code" — tvOS needs .ambient audio session on launch, custom Menu button handling, and buffer tuning. Default iOS AVPlayer setup causes audio session conflicts and broken back navigation.
 
@@ -306,7 +306,7 @@ let panGesture = UIPanGestureRecognizer(target: self, action: #selector(handlePa
 
 ## 3. Storage Constraints
 
-**This is the most dangerous iOS assumption on tvOS.** tvOS has no guaranteed-persistent local storage. The directories below all exist — the question the table answers is which of them you can rely on, and the answer is none of them once your app is not running. Skipping iCloud integration means 2-3 weeks debugging intermittent "data disappears" bugs that only happen on real devices between app launches.
+**This is the most dangerous iOS assumption on tvOS.** The only local storage tvOS guarantees to persist is 512 KB of `UserDefaults`. The directories below all exist — the question the table answers is which of them you can rely on, and the answer is none of them: when space is low and your app is not running, the system can delete their contents. Skipping iCloud integration means 2-3 weeks debugging intermittent "data disappears" bugs that only happen on real devices between app launches.
 
 From Apple's (now-retired) App Programming Guide for tvOS: "Every app developed for the new Apple TV **must be able to store data in iCloud** and retrieve it in a way that provides a great customer experience." That sentence dates from 2017 and states the consequence of purgeable storage rather than a submission rule — but the design implication is unchanged: the app that works with zero local data is the app that survives tvOS.
 
@@ -322,14 +322,14 @@ From Apple's (now-retired) App Programming Guide for tvOS: "Every app developed 
 ### Size Limits
 
 - **App bundle**: 4 GB maximum
-- **NSUserDefaults / UserDefaults**: Small — the tvOS guide documents a 500 KB allowance here — and not a substitute for iCloud: too little for data you expect to still be there next launch
+- **NSUserDefaults / UserDefaults**: the only local storage that persists, and capped. The tvOS SDK header: "a warning notification will be posted at 512kB, and the process terminated at 1MB" (`UserDefaults.sizeLimitExceededNotification`). Enough for settings and small state; anything larger belongs in iCloud
 - **On-demand resources**: Available for read-only assets the OS manages
 - **Local cache**: No guaranteed size; system can purge while app is not running
 
 ### What This Means
 
 - Every local file can vanish between app launches
-- SQLite databases stored locally will be deleted
+- SQLite databases stored locally can be deleted
 - Your app must survive with zero local data
 - Downloaded data is NOT deleted while the app is running — only between sessions
 
@@ -360,7 +360,7 @@ func loadData() async throws -> [Item] {
 | Solution | tvOS Viability | Notes |
 |----------|---------------|-------|
 | SQLiteData + CloudKit SyncEngine | Recommended | iCloud is persistent; local is just cache |
-| SwiftData + CloudKit | Works, but fragile | No persistent local-only storage; ModelContainer must be configured for CloudKit from day one — adding sync later requires migration; system database deletion triggers full re-sync on next launch |
+| SwiftData + CloudKit | Works, but fragile | The local store is purgeable; ModelContainer must be configured for CloudKit from day one — adding sync later requires migration; system database deletion triggers full re-sync on next launch |
 | CoreData + CloudKit | Dangerous | Space inflation from CloudKit metadata |
 | Local-only GRDB/SQLite | Unreliable | System deletes the database file |
 | NSUbiquitousKeyValueStore | Good for small data | 1 MB limit, key-value only |
@@ -742,7 +742,7 @@ extension View {
 |---------|---------|
 | "I'll just use the same code as iOS" | tvOS diverges in storage, focus, input, and web views. You will hit walls. |
 | "Focus works like iOS" | tvOS has a dual focus system (UIKit Focus Engine + SwiftUI @FocusState). @FocusState alone is insufficient. |
-| "Local storage is fine for now" | No local data is guaranteed to persist on tvOS. Anything the user expects to still be there next launch belongs in iCloud. |
+| "Local storage is fine for now" | No local file is guaranteed to persist on tvOS; only 512 KB of `UserDefaults` is. Anything larger that the user expects to still be there next launch belongs in iCloud. |
 | "WebView will work" | Apple HIG: web views are "Not supported in tvOS." JavaScriptCore only (no DOM). |
 | "I'll handle text input with TextField" | UITextField triggers a fullscreen keyboard. Consider shadow input pattern or UISearchController for better UX. |
 | "I only need to test on Simulator" | Focus Engine and performance require real device testing. |

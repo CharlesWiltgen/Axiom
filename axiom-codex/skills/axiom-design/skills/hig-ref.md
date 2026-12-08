@@ -1006,7 +1006,7 @@ Very small display — glanceable, minimal interaction. Full-bleed content, mini
 
 **Text input**: Standard text fields trigger a fullscreen system keyboard. For better UX, use the shadow input pattern (Button UI + hidden CocoaTextField). See `axiom-swift (skills/tvos.md)` for implementation details.
 
-**Storage**: No persistent local storage. All local files are cache that the system deletes. See `axiom-swift (skills/tvos.md)` for data strategy.
+**Storage**: Every local file is purgeable — when space is low and the app is not running, the system can delete it. Only 512 KB of `UserDefaults` is guaranteed to persist. See `axiom-swift (skills/tvos.md)` for data strategy.
 
 ### visionOS
 

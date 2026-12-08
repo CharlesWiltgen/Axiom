@@ -122,7 +122,7 @@ For Foundation Models this is not a corner case. `LanguageModelError.guardrailVi
 
 **The two legitimate uses of `.ignore` are not the same thing.** "This sample has no ground truth for this metric" is correct. "The model didn't answer" is a bug in your evaluation.
 
-The same silence bites tool evaluation: forget the transcript and `ToolCallEvaluator` throws, the runner *records* the throw rather than propagating it, the trajectory metric column materializes as an all-`.ignore` column that **looks present and healthy**, `aggregateValue` on it returns **-1**, and the suite goes green with zero tool coverage.
+The same silence bites tool evaluation: forget the transcript and `ToolCallEvaluator` throws, the runner *records* the throw rather than propagating it, the trajectory metric column materializes as an all-`.ignore` column that **looks present and healthy**, `aggregateValue` on it returns **-1**, and unless a `>=` or `==` gate asserts on it, the suite goes green with zero tool coverage.
 
 ### ❌ Evaluating only the output of an agentic feature
 
@@ -431,7 +431,7 @@ A model that picks the wrong tool, passes bad arguments, or calls tools out of o
 
 Three judgments matter here; the construct syntax lives in the reference.
 
-**Capture the transcript, or your tool metrics silently become nothing.** `ToolCallEvaluator` needs `session.transcript.structuredTranscript` on the `ModelSubject`. Forget it and the evaluator throws — but the runner *records* that throw instead of propagating it. The metric column still appears (all `.ignore`, so it looks healthy), aggregates over an empty set, and reads back as **-1**. Your suite goes green having measured no tool behavior at all. Assert the `EvaluatorErrors` column is absent.
+**Capture the transcript, or your tool metrics silently become nothing.** `ToolCallEvaluator` needs `session.transcript.structuredTranscript` on the `ModelSubject`. Forget it and the evaluator throws — but the runner *records* that throw instead of propagating it. The metric column still appears (all `.ignore`, so it looks healthy), aggregates over an empty set, and reads back as **-1**. Unless a `>=` or `==` gate asserts on it, your suite goes green having measured no tool behavior at all. Assert the `EvaluatorErrors` column is absent.
 
 **Enforce ordering only where ordering is genuinely required** (search must precede fetch-details, because otherwise there's no ID yet). Over-constraining a trajectory turns every legitimate model retry or exploratory call into a red build, and the team learns to ignore the suite.
 
@@ -532,7 +532,7 @@ That is one long afternoon and it is the difference between shipping with a numb
 | "Evaluating our evaluator is overkill" | It's the cheapest thing in the loop, and everything downstream depends on it. |
 | "The refusals aren't our problem — they're the model's guardrails, not our bug" | They're *your users' experience*, and a throwing `subject(from:)` deletes them from your denominator. Your score goes **up** as your feature refuses more people. |
 | "The eval gate keeps flapping, let's loosen the threshold" | You're tuning against noise you never measured. Pin the subject to greedy, measure the run-to-run spread, then set a threshold coarser than it. |
-| "CI is green, so the model is fine" | Check that the model was *available* on the runner. Every sample erroring produces an empty aggregate, which is not a failing gate — it's a passing one. |
+| "CI is green, so the model is fine" | Check that the model was *available* on the runner. When every sample errors, no aggregate is computed and `aggregateValue` returns `-1`: a `>=` floor fails as if quality collapsed, and a `<=` ceiling (error or refusal rate) passes. |
 
 ---
 

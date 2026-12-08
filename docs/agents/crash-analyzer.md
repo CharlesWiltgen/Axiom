@@ -1,6 +1,6 @@
 # crash-analyzer
 
-Parses crash reports (.ips, .crash, or pasted text), checks symbolication status, categorizes by crash pattern, and generates actionable diagnostics.
+Parses crash reports (.ips, MetricKit JSON, .crash, or pasted text), checks symbolication status, categorizes by crash pattern, and generates actionable diagnostics.
 
 ## How to Use This Agent
 
@@ -17,10 +17,10 @@ Parses crash reports (.ips, .crash, or pasted text), checks symbolication status
 
 ## What It Does
 
-1. **Parse crash report** – JSON .ips or text .crash format
+1. **Parse crash report** – JSON .ips, MetricKit JSON, .xccrashpoint bundles or text .crash format
 2. **Extract key fields** – Exception type, codes, crashed thread, frames
-3. **Check symbolication status** – Identifies unsymbolicated frames
-4. **Categorize by crash pattern** – Null pointer, Swift runtime, watchdog, jetsam, etc.
+3. **Check symbolication status** – Symbolicates with xcsym and reports missing or mismatched dSYMs
+4. **Categorize by crash pattern** – Force unwrap, bad memory access, concurrency violation, watchdog, jetsam, etc.
 5. **Generate actionable analysis** – Specific next steps for fixing
 
 ## Related

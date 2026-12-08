@@ -53,7 +53,7 @@ CarPlay apps don't draw their own controls. They pick from a fixed set of templa
 
 ### Driver distraction is the framing principle
 
-"CarPlay is designed for the driver, not for passengers." Every rule in the HIG exists to keep eyes on the road. When you find yourself wanting to add a feature "while we're here", ask whether it serves a driving task. If it doesn't, leave it on iPhone.
+"CarPlay is designed for drivers to use while they're driving." Every rule in the HIG exists to keep eyes on the road. When you find yourself wanting to add a feature "while we're here", ask whether it serves a driving task. If it doesn't, leave it on iPhone.
 
 ### iPhone-locked is the default test path
 
@@ -78,7 +78,7 @@ This page documents the `carplay-hig` skill (in the `axiom-media` suite), the de
 ### Primary sources (Apple)
 
 - [CarPlay HIG](https://developer.apple.com/design/human-interface-guidelines/carplay) – Apple's design guidance for CarPlay apps
-- [CarPlay Developer Guide](https://developer.apple.com/download/files/CarPlay-Developer-Guide.pdf) (Jun 2026) – Entitlement request, template availability, per-category rules, asset sizes
+- [CarPlay Developer Guide](https://developer.apple.com/download/files/CarPlay-Developer-Guide.pdf) (Oct 2026) – Entitlement request, template availability, per-category rules, asset sizes
 - [CarPlay Audio App Programming Guide](https://developer.apple.com/carplay/documentation/CarPlay-Audio-App-Programming-Guide.pdf) (Mar 2017) – Legacy MediaPlayer path notes that still apply to iPhone-locked data access
 - [CarPlay for developers](https://developer.apple.com/carplay/) – Where you request the entitlement
 

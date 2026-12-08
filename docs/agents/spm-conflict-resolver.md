@@ -29,16 +29,16 @@ Package analysis follows full version constraints, local paths, target product m
 ### Critical Issues
 
 - **Version range conflicts** – Two packages require incompatible versions of shared dependency
-- **Duplicate symbols** – Same library linked twice (static + dynamic, or two versions)
+- **Duplicate symbols** – The same code linked twice, from a binary target that embeds a library you also get as a package, or a static product linked into two targets in one process
 
 ### High Priority
 
-- **Swift 6 language mode mismatch** – Package compiled with Swift 5 but client uses Swift 6
+- **Swift 6 package problems** – A dependency whose tools version is newer than your toolchain, or that fails to compile after adopting Swift 6 mode
 - **Missing transitive dependency** – Stale or corrupted Package.resolved
 
 ### Medium Priority
 
-- **Macro target build failure** – Swift macros need special Xcode permissions
+- **Untrusted macros and plugins** – Xcode won't run a package's macros or build plugins until you trust them
 - **Platform version mismatch** – Package requires higher iOS/macOS version
 
 ## Example Output

@@ -6,7 +6,7 @@ Point-Free's [swift-sharing](https://github.com/pointfreeco/swift-sharing) gives
 
 **Core principle** A shared value is a *reference* with a persistence strategy attached. Reads observe; writes go through `withLock`; loading and failure are first-class state you can render, not exceptions you swallow.
 
-**Requires** Sharing 2.10's manifest is `swift-tools-version: 6.4` (2.9: 6.1, 2.8: 6.0, 2.7.4 and earlier: 5.9), and package traits need 6.1+. SwiftPM refuses a manifest whose tools-version exceeds the installed toolchain, so a Swift 5.9 toolchain cannot consume Sharing 2.10 at all. Sharing 2.8.0+ matters on Swift 6.3 toolchains — see the first anti-pattern.
+**Requires** Swift 5.9+ for every 2.x release. Each release keeps a Swift 5.9 manifest (`Package.swift` through 2.7.4, `Package@swift-5.9.swift` after) alongside newer ones — 2.10's `Package.swift` is tools-version 6.4 — and SwiftPM loads the newest manifest the toolchain supports. Package traits exist only in manifests at 6.1+ (see Package Traits). Sharing 2.8.0+ matters on Swift 6.3 toolchains — see the first anti-pattern.
 
 ## When to Use
 
@@ -252,7 +252,7 @@ prepareDependencies {
 | `IdentifiedCollections` | On | Derive `Shared` elements from shared collections |
 | `CasePaths` | Off | Case-path dynamic member lookup on shared enums |
 
-Traits first appear in the 2.9.0 manifest, which declares `swift-tools-version: 6.1`; a Swift 6.0 toolchain cannot load that manifest at all and resolves 2.8.x instead, where no traits exist.
+Traits first appear in 2.9.0, and only in its 6.1+ manifest. A toolchain older than Swift 6.1 still resolves 2.9 and 2.10 but loads their `Package@swift-6.0.swift` or `-5.9.swift`, which declare no traits: `CustomDump` and `IdentifiedCollections` are compiled in unconditionally and the `CasePaths` integration is absent.
 
 ## Relationship to SQLiteData
 
@@ -268,4 +268,4 @@ Consequence worth knowing: SQLiteData depends on swift-sharing 2.3.0+, so a proj
 
 ---
 
-**Framework:** Sharing 2.10+ (manifest swift-tools-version 6.4; 2.9: 6.1; 2.8: 6.0; ≤2.7.4: 5.9; traits need 6.1+)
+**Framework:** Sharing 2.10+ (Swift 5.9+ via version-specific manifests; traits need Swift 6.1+)

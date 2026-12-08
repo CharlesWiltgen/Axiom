@@ -570,9 +570,11 @@ Set encryption level per file. See axiom-security (skills/file-protection-ref.md
 | Level | When Accessible | Use For |
 |-------|----------------|---------|
 | `.complete` | Only while unlocked | Passwords, tokens, health data |
-| `.completeUnlessOpen` | After first unlock if already open | Active downloads, media recording |
+| `.completeUnlessOpen` | While unlocked; a file opened while unlocked stays readable after lock, and new files can be created while locked | Active downloads, media recording |
 | `.completeUntilFirstUserAuthentication` | After first unlock (default) | Most app data |
 | `.none` | Always, even before unlock | Background fetch data, push payloads |
+
+The SDK also declares `.completeWhenUserInactive` (not on macOS). Apple documents no access rule for it, so test before relying on it.
 
 ```swift
 // Set protection on file

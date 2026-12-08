@@ -53,10 +53,10 @@ These are real questions developers ask that this skill is designed to answer:
 → The skill explains CloudKit constraints: all properties must be optional or have defaults, explains why (network timing), and shows fixes
 
 #### 6. "I want to show users when their data is syncing to iCloud and what happens when they're offline."
-→ The skill shows monitoring sync status with notifications, detecting network connectivity, and offline-aware UI patterns
+→ The skill points to `skills/cloud-sync.md`, which covers sync-status monitoring and offline-aware UI
 
 #### 7. "I need to share a playlist with other users. How do I implement CloudKit record sharing?"
-→ The skill covers CloudKit record sharing patterns with owner/permission tracking and sharing metadata
+→ SwiftData has no sharing API; the skill routes record sharing to SQLiteData and CKShare to `skills/cloudkit-ref.md`
 
 #### Performance & Optimization
 
@@ -268,7 +268,7 @@ For types you *do* own, model them as `@Model` or supported value types so you c
 
 SwiftData supports class inheritance for hierarchical models. Use when you have a clear IS-A relationship (e.g., `BusinessTrip` IS-A `Trip`) and need both broad queries (all trips) and type-specific queries.
 
-**A subclass needs an availability stamp even at a 26 deployment target.** Without one the macro reports `A PersistentModel Subclass is required to have platform availability specified`. `@available(anyAppleOS 26, *)` or `@available(iOS 26, *)` satisfies it on iOS and macOS; keep the stamp on the base class and every subclass.
+**A subclass needs an availability stamp even at a 26 deployment target.** Without one the macro reports `A PersistentModel Subclass is required to have platform availability specified`. `@available(anyAppleOS 26, *)` or `@available(iOS 26, *)` satisfies it in both iOS and macOS builds. The base class needs no stamp; every subclass does.
 
 ### Base and Subclass Pattern
 
@@ -349,8 +349,20 @@ func tripFilter(for destinations: [String]) -> Predicate<Trip> {
     }
     return Predicate(any: clauses)        // OR; use `all:` for AND
 }
-// ...
-@Query(filter: tripFilter(for: selectedDestinations)) var matching: [Trip]
+
+// A property initializer can't read instance state, so build the query in `init`.
+@available(anyAppleOS 27, *)
+struct MatchingTrips: View {
+    @Query var matching: [Trip]
+
+    init(selectedDestinations: [String]) {
+        _matching = Query(filter: tripFilter(for: selectedDestinations))
+    }
+
+    var body: some View {
+        List(matching) { Text($0.destination) }
+    }
+}
 ```
 
 Guard the empty-collection case: by the usual AND/OR identity an empty `all:` matches everything and an empty `any:` matches nothing, so "no filters selected" should be handled explicitly rather than fed in as `[]`. Before `OS27`, compose at runtime by folding subpredicates with `.evaluate(_:)` inside one outer compile-time `#Predicate`:
@@ -630,7 +642,7 @@ try modelContext.save()
 
 ## Swift 6 Concurrency
 
-> **Threading errors are isolation bugs.** If you're seeing `Illegal attempt to establish a relationship between objects in different contexts` from a background notification, push handler, or `BGTaskScheduler` callback, the root cause is usually closure isolation inheritance — the work that fetches in a background `ModelContext` and the work that writes the relationship are running on different actors. Read this section AND axiom-concurrency (skills/isolation-inheritance-diag.md) Pattern 1 for the full runtime-crash catalog.
+> **`Illegal attempt to establish a relationship between objects in different contexts`** means what it says: the two models belong to different `ModelContext`s, typically one fetched in a background context (a background notification, push handler, or `BGTaskScheduler` callback) and the other from the main context. Pass the `persistentModelID` across and re-fetch the model in the context that writes the relationship (`context.model(for:)`); models are not `Sendable` (see Model Isolation below).
 
 ### Model Isolation
 
@@ -1213,21 +1225,28 @@ struct TracksView: View {
 
 ### Undo/Redo
 
-Undo is **opt-in**. `modelContext.undoManager` is `nil` by default, and `@Environment(\.undoManager)` is SwiftUI's own manager — it does not register the context's changes:
-
-```swift
-func deleteTrack(_ track: Track, in modelContext: ModelContext) {
-    modelContext.delete(track)
-}
-```
-
-Turn it on at the container modifier — `isUndoEnabled` defaults to `false`:
+Undo is **opt-in**. `modelContext.undoManager` is `nil` by default, so the context's changes are not registered with any manager, including `@Environment(\.undoManager)`. Turn it on at the container modifier — `isUndoEnabled` defaults to `false`:
 
 ```swift
 .modelContainer(for: Track.self, isUndoEnabled: true)
 ```
 
-Or attach your own manager: `modelContext.undoManager = UndoManager()`. Undo covers changes since the last `save()`: undoing a saved insert and then saving again deletes the persisted row, and undoing a saved delete does not bring it back.
+The context then registers its changes with the environment's `undoManager`, so the view's own manager undoes them:
+
+```swift
+struct TrackRow: View {
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.undoManager) private var undoManager
+    let track: Track
+
+    var body: some View {
+        Button("Delete") { modelContext.delete(track) }
+        Button("Undo") { undoManager?.undo() }
+    }
+}
+```
+
+Without the modifier, attach your own: `modelContext.undoManager = UndoManager()`. A `save()` does not clear the undo stack: undoing a saved insert and then saving again deletes the persisted row, while undoing a saved delete does not bring it back.
 
 ## Migration from Realm & Core Data
 

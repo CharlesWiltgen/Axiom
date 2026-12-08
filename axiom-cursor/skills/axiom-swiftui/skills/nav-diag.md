@@ -20,7 +20,7 @@ If you see ANY of these, suspect a code issue, not framework breakage:
 - Navigation state lost when app backgrounds
 - Same NavigationLink pushes twice
 - Navigation animation stuck or janky
-- Crash with `navigationDestination` in stack trace
+- Pushed screen shows only a yellow warning triangle
 
 - ❌ **FORBIDDEN** "SwiftUI navigation is broken, let's wrap UINavigationController"
   - NavigationStack is used by Apple's own apps
@@ -92,7 +92,7 @@ Before changing ANY code, identify ONE of these:
 2. If onChange fires but nothing pushes → navigationDestination not in scope (check placement)
 3. If pushes then immediately pops → View identity change or path reset (check @State location)
 4. If deep link fails → Timing or MainActor issue (check thread)
-5. If crash → Force unwrap on path decode or missing type registration
+5. If crash → Force unwrap on path decode or off-main path mutation (a missing type registration doesn't crash: the pushed screen shows a yellow warning triangle)
 
 #### If diagnostics are contradictory or unclear
 - STOP. Do NOT proceed to patterns yet
@@ -118,6 +118,9 @@ Navigation problem?
 │  │
 │  └─ Using view-based link?
 │     └─ → Pushes, but adds no path value (nav-ref 1.2)
+│
+├─ Pushed screen shows only a yellow warning triangle?
+│  └─ → Pattern 5b (Missing Destination)
 │
 ├─ Unexpected pop back?
 │  ├─ Immediate pop after push?
@@ -176,9 +179,6 @@ Navigation problem?
    ├─ EXC_BAD_ACCESS in navigation code?
    │  └─ → Pattern 2d (Off-main path mutation)
    │
-   ├─ Fatal error: type not registered?
-   │  └─ → Pattern 5b (Missing Destination)
-   │
    └─ Decode failure on restore?
       └─ → Pattern 5c (Restoration Crash)
 ```
@@ -191,7 +191,7 @@ Before proceeding to a pattern:
 2. **Unexpected pop** → Find WHAT is modifying path (logging), then Pattern 2
 3. **Deep link fails** → Verify URL received (print in onOpenURL), then Pattern 3
 4. **State lost** → Identify WHEN lost (tab switch vs background), then Pattern 4
-5. **Crash** → Get full stack trace, then Pattern 5
+5. **Crash** → Get full stack trace, then Pattern 5c (decode on restore) or 2d (off-main path mutation)
 
 #### Apply ONE pattern at a time
 - Implement the fix from one pattern
@@ -858,7 +858,7 @@ Avoid these inside a `Tab(role: .search)` TabView's subtree until Apple confirms
 **Time cost** 10-15 minutes
 
 #### Symptom
-- `path.append` of an unregistered type pushes a blank screen, with no crash
+- `path.append` of an unregistered type pushes a screen showing only a yellow warning triangle, with no crash
 - A `NavigationLink(value:)` for an unregistered type does nothing, and SwiftUI logs "A NavigationLink is presenting a value of type … but there is no matching navigationDestination declaration visible from the location of the link. The link cannot be activated."
 - Happens when pushing certain types
 
@@ -1260,7 +1260,7 @@ A link in an earlier column sets the view the detail stack displays over its roo
 | State lost on tab switch | Shared NavigationStack | Check Tab structure | 4a | 15-20 min |
 | State lost on background | No persistence | Add SceneStorage | 4b | 20-25 min |
 | Crash on launch (decode) | Force unwrap decode | Error handling | 5c | 15-20 min |
-| Blank pushed screen (no crash) | Missing registration | List all types | 5b | 10-15 min |
+| Pushed screen shows a yellow warning triangle (no crash) | Missing registration | List all types | 5b | 10-15 min |
 | Sidebar missing on iPad | columnVisibility | Check binding | 6a | 10-15 min |
 | Blank detail on iPad | No default detail | Add ContentUnavailableView | 6b | 10 min |
 | Works iPhone, broken iPad | Platform adaptation | Test both size classes | 6c | 15-20 min |

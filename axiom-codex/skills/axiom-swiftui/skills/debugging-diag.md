@@ -127,7 +127,7 @@ struct MyView: View {
 }
 ```
 
-**Output interpretation** (measured on iOS 27.2):
+**Output interpretation** (measured on iOS 27.2 and 27.3):
 
 ```
 # One line per body call: the causes are comma-joined on it, and the line ends with a period
@@ -138,7 +138,7 @@ MyView: @self changed.
 → Check parent code - what triggered recreation?
 
 # Scenario 2: state property changed
-MyView: _count changed.
+MyView: __count changed.
 → A dynamic property of this body changed, reported by its physical name:
 → `@State var count` prints `_count`, `@State private var count` prints `__count`
 → Expected if you modified count

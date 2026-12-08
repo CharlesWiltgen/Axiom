@@ -266,31 +266,7 @@ func fetchUser(id: String) async throws -> User {
 }
 ```
 
-### Pattern 7: withAnimation Closures → Animation Parameter (LOW)
-
-**Why migrate**: Cleaner API, avoids closure
-
-**Detection**:
-```
-Grep: withAnimation.*\{
-```
-
-```swift
-// ❌ LEGACY
-withAnimation(.spring()) {
-    isExpanded.toggle()
-}
-
-// ✅ MODERN (simple cases)
-isExpanded.toggle()
-// Apply animation to view:
-.animation(.spring(), value: isExpanded)
-
-// Or use new binding animation:
-$isExpanded.animation(.spring()).wrappedValue.toggle()
-```
-
-### Pattern 8: Swift Language Modernization (LOW)
+### Pattern 7: Swift Language Modernization (LOW)
 
 **Why migrate**: Clearer, more efficient, modern Swift idioms
 
@@ -351,8 +327,9 @@ Grep: completionHandler:
 - async/await adoption
 
 **LOW Priority** (minor improvements):
-- Animation syntax
 - Minor API updates
+
+Don't flag `withAnimation`: it is current API, not legacy. It animates every view change caused by the state changes in its body, while `.animation(_:value:)` scopes animation to one view and one value, so rewriting one as the other changes what animates.
 
 ## Output Format
 

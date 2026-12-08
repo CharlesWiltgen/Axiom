@@ -41,7 +41,7 @@ Type-safe SQLite persistence using SQLiteData (pointfreeco/sqlite-data) by Point
     var title = ""                  // Default = non-nullable
     var notes: String?              // Optional = nullable
     @Column(as: Color.HexRepresentation.self)
-    var color: Color = .blue        // Custom representation
+    var color: Color = .blue        // Your own representation type — see Column Customization
     @Ephemeral var isSelected = false  // Not persisted
 }
 
@@ -225,6 +225,8 @@ nonisolated struct RemindersList: Hashable, Identifiable {
     var title = ""
 }
 ```
+
+`Color.HexRepresentation` is not library API: the Reminders example defines it (`Examples/Reminders/Helpers.swift`) as a struct conforming to `QueryBindable`, `QueryDecodable` and `QueryRepresentable` that stores the color as an `Int64`. Write your own the same way for any type the library can't store.
 
 ### Foreign Keys
 
@@ -1020,7 +1022,7 @@ See `skills/grdb.md` for raw SQL patterns, ValueObservation, and DatabaseMigrato
 
 ## tvOS
 
-SQLiteData with CloudKit SyncEngine is the **recommended tvOS data solution**. tvOS has no guaranteed-persistent local storage — `Documents`, `Caches`, and `Application Support` are separate directories that all exist, and none of them is reliable once the app is not running. With SyncEngine, iCloud is your persistent store and the local database is just a cache that rebuilds automatically after deletion. See axiom-swift (skills/tvos.md) for full tvOS storage constraints.
+SQLiteData with CloudKit SyncEngine is the **recommended tvOS data solution**. On tvOS every local file is purgeable and only 512 KB of `UserDefaults` is guaranteed to persist — `Documents`, `Caches`, and `Application Support` all exist, and when space is low and the app is not running the system can delete their contents. With SyncEngine, iCloud is your persistent store and the local database is just a cache that rebuilds automatically after deletion. See axiom-swift (skills/tvos.md) for full tvOS storage constraints.
 
 ---
 

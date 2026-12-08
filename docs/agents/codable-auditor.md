@@ -19,14 +19,14 @@ Scans Swift code for Codable safety violations, architectural gaps, and semantic
 ## What It Does
 
 ### Detection — Known Anti-Patterns (Phase 2)
-1. **Manual JSON String Building** (HIGH) — String interpolation in JSON, injection vulnerabilities, escaping bugs
-2. **try? Swallowing DecodingError** (HIGH) — Silent decode failures, data loss without logs
-3. **Dict-as-Payload + JSONSerialization** (MEDIUM) — Untyped `[String: Any]` request bodies
-4. **JSONSerialization + Cast Chain on Reads** (MEDIUM) — Legacy pattern, no type safety
-5. **Date Without Decoder Strategy** (MEDIUM) — Timezone bugs, intermittent failures across regions
-6. **DateFormatter Without Locale/TimeZone** (MEDIUM) — Locale-dependent parsing failures
-7. **Optional-to-Avoid-Decode-Errors** (MEDIUM) — Masks structural problems, crashes later
-8. **Empty or Context-less Catch Blocks** (LOW) — Missing debugging information
+1. **Manual JSON String Building** (HIGH) – String interpolation in JSON, injection vulnerabilities, escaping bugs
+2. **try? Swallowing DecodingError** (HIGH) – Silent decode failures, data loss without logs
+3. **Dict-as-Payload + JSONSerialization** (MEDIUM) – Untyped `[String: Any]` request bodies
+4. **JSONSerialization + Cast Chain on Reads** (MEDIUM) – Legacy pattern, no type safety
+5. **Date Without Decoder Strategy** (MEDIUM) – The default strategy expects a number, so ISO 8601 dates fail with `typeMismatch`
+6. **DateFormatter Without Locale/TimeZone** (MEDIUM) – Locale-dependent parsing failures
+7. **Optional-to-Avoid-Decode-Errors** (MEDIUM) – Masks the root cause, such as missing CodingKeys or a wrong date strategy
+8. **Empty or Context-less Catch Blocks** (LOW) – Missing debugging information
 
 ### Completeness Reasoning (Phase 3)
 9. **Missing CodingKeys for snake_case** – The most common Codable bug; camelCase struct + snake_case API with no mapping

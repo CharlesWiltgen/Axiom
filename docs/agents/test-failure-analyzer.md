@@ -18,9 +18,10 @@ Diagnoses WHY tests fail, especially intermittent/flaky failures in Swift Testin
 
 ## What It Does
 
-### Critical (Will Cause Intermittent Failures)
+### Critical (Will Fail)
 - **Missing `await confirmation`** – Async callback without proper waiting
 - **Missing `@MainActor`** – Tests that call main-actor UI types without `@MainActor` (a build failure in every Swift mode, not a flake)
+- **Test-generated crashes** – A test that crashes the process; the agent reads the `.ips` crash report before the source
 
 ### High Priority (Parallel Execution Failures)
 - **Shared mutable state** – `static var` in test suites causing race conditions
@@ -31,7 +32,7 @@ Diagnoses WHY tests fail, especially intermittent/flaky failures in Swift Testin
 - **Missing `.serialized` trait** – Tests with shared resources run in parallel
 
 ### Low Priority (Edge Cases)
-- **Date comparisons** – Timezone/DST-dependent assertions
+- **Date comparisons** – Assertions against a fresh `Date()`, a reference that moves while the test runs
 
 ## Example Output
 
@@ -69,7 +70,7 @@ After fixes, verify stability:
 swift test --parallel --num-workers 8
 
 # Run specific test repeatedly
-swift test --filter "TestName" --iterations 100
+swift test --filter "TestName" --maximum-repetitions 100
 ```
 
 ## Related

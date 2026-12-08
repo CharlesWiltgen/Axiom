@@ -18,14 +18,14 @@ Scans Core Data code for safety violations, architectural gaps, and production r
 ## What It Does
 
 ### Safety Violations
-1. **Schema Migration Safety** (CRITICAL) — Missing lightweight migration options
-2. **Thread-Confinement Violations** (CRITICAL) — NSManagedObject accessed from wrong threads
-3. **N+1 Query Patterns** (MEDIUM) — Relationship access in loops without prefetching
-4. **Production Risk Patterns** (CRITICAL) — Hard-coded store deletion, try! on migration
-5. **Performance Issues** (LOW) — Missing fetchBatchSize, no faulting controls
+1. **Schema Migration Safety** (CRITICAL) – Missing lightweight migration options
+2. **Thread-Confinement Violations** (CRITICAL) – NSManagedObject accessed from wrong threads
+3. **N+1 Query Patterns** (MEDIUM) – Relationship access in loops without prefetching
+4. **Production Risk Patterns** (CRITICAL) – Store deletion outside `#if DEBUG`, `try!` on store loading or saves
+5. **Performance Issues** (LOW) – Missing fetchBatchSize, no faulting controls
 
 ### Completeness Checks
-6. **Missing merge policy** – Conflicts crash instead of resolving
+6. **Missing merge policy** – Conflicting saves fail instead of resolving
 7. **Missing auto-merge from parent** – Stale UI after background saves
 8. **Singleton context abuse** – viewContext used for background work
 9. **Unsafe object passing** – NSManagedObject across threads instead of objectID

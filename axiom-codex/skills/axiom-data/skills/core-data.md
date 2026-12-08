@@ -111,7 +111,7 @@ class CloudKitStack {
 
 ## Concurrency Patterns
 
-> **Threading errors are isolation bugs.** If you're seeing `Illegal attempt to establish a relationship between objects in different contexts`, or a trap in `_PFAssertSafeMultiThreadedAccess_`, this is a Swift 6 isolation problem expressed through Core Data's threading rules. Read this section AND axiom-concurrency (skills/isolation-inheritance-diag.md) for the runtime-crash catalog. Core Data's own trap: `perform` closures are `@Sendable`, so they never inherit `@MainActor` — touching main-actor state inside one is diagnosed (`#ActorIsolatedCall`) and runs off the main actor. Hop with `Task { @MainActor in }`, or use the context's own queue.
+> **Threading errors.** A trap in `_PFAssertSafeMultiThreadedAccess_` means a managed object was touched off its context's queue. `Illegal attempt to establish a relationship between objects in different contexts` means two objects from different contexts were related; pass the `objectID` and re-fetch with `context.object(with:)` in the context doing the write. Core Data's own trap: `perform` closures are `@Sendable`, so they never inherit `@MainActor` — touching main-actor state inside one is diagnosed (`#ActorIsolatedCall`) and runs off the main actor. Hop with `Task { @MainActor in }`, or use the context's own queue.
 
 ### The Golden Rule
 

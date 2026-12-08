@@ -655,7 +655,7 @@ If you see ANY of these symptoms:
 3. Over-engineer migrations (distrust the system)
 
 #### DO
-1. Profile with SQL tracing (`db.trace`, configured on the queue)
+1. Profile with SQL tracing (`db.trace(options: .profile)`, configured on the queue)
 2. Use `EXPLAIN QUERY PLAN` to understand execution
 3. Trust GRDB's migration versioning system
 4. **Apply `PRAGMA optimize` on connection setup and periodically** — single biggest cheap perf win. See `skills/grdb-performance.md` §4 for the exact pattern.
@@ -667,15 +667,15 @@ If you see ANY of these symptoms:
 ```swift
 var config = Configuration()
 
-// Enable tracing to see SQL execution
+// Enable tracing with durations (the default `.statement` option logs SQL only)
 config.prepareDatabase { db in
-    db.trace { print($0) }
+    db.trace(options: .profile) { print($0) }  // "0.012s SELECT ..."
 }
 let database = try DatabaseQueue(path: dbPath, configuration: config)
 
 // Run the slow query
 try database.read { db in
-    let results = try Track.fetchAll(db)  // Watch output for execution time
+    let results = try Track.fetchAll(db)  // each traced line starts with its duration
 }
 
 // Use EXPLAIN QUERY PLAN to understand execution:

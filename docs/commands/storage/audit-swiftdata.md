@@ -1,11 +1,11 @@
 ---
 name: audit-swiftdata
-description: Scan for SwiftData @Model bugs — struct models, missing VersionedSchema, relationship defaults, N+1 queries
+description: Scan for SwiftData bugs — missing VersionedSchema models, relationship defaults, migration timing, unsaved background writes, N+1 queries
 ---
 
 # audit-swiftdata
 
-Scan SwiftData code for `@Model` correctness, migration safety, and query patterns that cause silent data loss or runtime crashes.
+Scan SwiftData code for migration safety, context misuse, and query patterns that cause silent data loss or runtime crashes.
 
 ## What This Command Does
 
@@ -13,11 +13,11 @@ Launches the **swiftdata-auditor** agent to catch the most common SwiftData mist
 
 ## What It Checks
 
-1. **@Model on struct** – `@Model` requires a `class`; structs compile but never persist
-2. **Missing VersionedSchema** – production schemas without versioning, blocking safe migrations
-3. **Relationship defaults** – `@Relationship` properties without explicit `deleteRule` or `inverse`, causing leaks or orphans
-4. **Migration timing** – schema changes shipped without a `MigrationPlan`, risking data loss on upgrade
-5. **N+1 query patterns** – fetching a parent then iterating to load children one-by-one
+1. **Missing VersionedSchema models** – an `@Model` class left out of a schema's `models` array, so migration drops its data
+2. **Relationship defaults** – an array relationship without `= []`, which crashes when SwiftData reads nil
+3. **Migration timing** – fetching old-shape data in `didMigrate` instead of `willMigrate`
+4. **Context misuse** – the `@Environment` model context captured by a detached task, and contexts you create yourself that never call `save()`
+5. **Relationship and query patterns** – updating both sides of an inverse relationship, N+1 fetches in relationship loops, over-indexing, and batch inserts without chunking
 
 ## Related Agent
 

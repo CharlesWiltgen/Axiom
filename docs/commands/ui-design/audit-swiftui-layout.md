@@ -13,11 +13,11 @@ Launches the **swiftui-layout-auditor** agent to flag layout patterns that look 
 
 ## What It Checks
 
-1. **GeometryReader misuse** – using `GeometryReader` where a layout container would suffice, or for sizing decisions that should respond to environment
-2. **Deprecated screen APIs** – `UIScreen.main.bounds` and other window-coordinate calls that fail in multi-window contexts
+1. **GeometryReader misuse** – a `GeometryReader` in a stack with no `.frame()`, nested readers, and readers used only for percentage sizing that `containerRelativeFrame` handles
+2. **Deprecated screen APIs** – `UIScreen.main` and `UIDevice.current.orientation`, which return stale values under multitasking and window resizing
 3. **Hardcoded breakpoints** – magic-number widths instead of `horizontalSizeClass` or `ViewThatFits`
 4. **Identity loss** – conditional `HStack`/`VStack` swaps that destroy and recreate child views, losing animation continuity
-5. **Missing safe-area handling** – fixed insets that don't account for keyboard, Dynamic Island, or external displays
+5. **Controls under `.ignoresSafeArea()`** – buttons and other controls extended under the status bar, the Dynamic Island, or window controls, where people can't reach them
 
 ## Related Agent
 

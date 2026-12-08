@@ -9,15 +9,15 @@ Scan AVFoundation camera and capture code for deprecated APIs and threading issu
 
 ## What This Command Does
 
-Launches the **camera-auditor** agent to flag capture-pipeline patterns that worked in earlier iOS releases but now silently fail — particularly around interruption handling, session configuration on the wrong queue, and deprecated capture APIs.
+Launches the **camera-auditor** agent to flag capture-pipeline patterns that freeze the UI or fail silently — particularly around interruption handling, session work on the main thread, and deprecated capture APIs.
 
 ## What It Checks
 
-1. **Deprecated camera APIs** – `AVCaptureStillImageOutput`, legacy preset constants, removed delegate methods
+1. **Deprecated camera APIs** – `videoOrientation` instead of `RotationCoordinator`, `AVCaptureDevice.devices()` instead of `DiscoverySession`, `UIImagePickerController` for photo-library selection
 2. **Missing interruption handlers** – no observer for `AVCaptureSession.wasInterruptedNotification`, so a phone call stops the session with no UI feedback — preview stays black and the app looks frozen until the interruption ends
-3. **Threading violations** – session configuration off the dedicated session queue, causing crashes in `commitConfiguration()`
-4. **Permission anti-patterns** – capture started before authorization granted, or no fallback when denied
-5. **Photo/video output mismatches** – output type chosen at runtime in a way that prevents preset compatibility
+3. **Threading violations** – `startRunning()`, `stopRunning()` or reconfiguration on the main thread, which blocks the UI for 1–3 seconds, and changes made outside a `beginConfiguration()`/`commitConfiguration()` block
+4. **Permission anti-patterns** – missing camera, microphone or photo-library purpose strings, a photo-library permission request that `PhotosPicker` doesn't need, no Open Settings guidance after denial
+5. **Audio and capture settings** – an `AVAudioSession` category that records silent video, `photoQualityPrioritization` set to `.quality`, a 27-cycle capture property set while its `automatically…` flag is still `true`
 
 ## Related Agent
 

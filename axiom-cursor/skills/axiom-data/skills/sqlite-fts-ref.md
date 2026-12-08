@@ -244,7 +244,7 @@ Apply your normalization (§4) inside the trigger if your source columns hold th
 
 After a batch import or migration, drop the index contents and rebuild from the source table.
 
-The sync triggers are schema objects, so they fire for every SQL writer in every process — there is no per-connection registration to worry about. The hazard is ordering: a process that writes the source table before the migration has created the FTS table and its triggers mirrors nothing into the index, and it drifts from that point on. Run the same versioned migration in every process before it writes. See `grdb-app-groups.md` §2.
+The sync triggers are schema objects, so they fire for every SQL writer in every process. The hazard is ordering: a process that writes the source table before the migration has created the FTS table and its triggers mirrors nothing into the index, and it drifts from that point on. Run the same versioned migration in every process before it writes. See `grdb-app-groups.md` §2.
 
 ```sql
 INSERT INTO book_ft(book_ft) VALUES('rebuild');

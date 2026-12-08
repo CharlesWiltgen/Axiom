@@ -55,7 +55,7 @@ Skip: `*/Pods/*`, `*/Carthage/*`, `*/.build/*`, `*/DerivedData/*`, `*/scratch/*`
 
 ### Pattern 2: `@MainActor` Missing on UI Tests (CRITICAL)
 
-**Issue**: Swift 6 requires explicit actor isolation
+**Issue**: A non-isolated test calls main actor-isolated members
 **Why it fails**: Calling a main actor-isolated member from a non-isolated test is a compile error in every language mode — Swift 5 (minimal or complete checking) and Swift 6 alike — so it breaks the build rather than flaking. Construction depends on the mode: an explicit `init()` is rejected off-actor too, while Swift 6 accepts the implicit one. A runtime race is possible only when the UI-touching type is *not* isolated (an unannotated `ObservableObject`); that is the shape to flag as flaky.
 **Detection**: Tests accessing UI types without @MainActor
 
@@ -265,7 +265,7 @@ For each match:
 # Test Failure Analysis Results
 
 ## Summary
-- **CRITICAL Issues**: [count] (Will cause intermittent failures)
+- **CRITICAL Issues**: [count] (Will fail: intermittently, or at build time)
 - **HIGH Issues**: [count] (Likely flaky in parallel execution)
 - **MEDIUM Issues**: [count] (May cause timing issues)
 - **LOW Issues**: [count] (Edge case failures)
@@ -350,9 +350,9 @@ swift test --filter "TestName" --maximum-repetitions 100
 
 ## Severity Definitions
 
-**CRITICAL**: Will definitely cause intermittent failures
-- Missing `confirmation` for async callbacks
-- Missing `@MainActor` for UI tests
+**CRITICAL**: Will definitely fail
+- Missing `confirmation` for async callbacks (intermittent)
+- Missing `@MainActor` for UI tests (build failure in every language mode, not a flake)
 - Test-generated crashes (`.ips` artifacts) — run xcsym before diagnosing
 
 **HIGH**: Likely to cause parallel execution failures
@@ -364,7 +364,7 @@ swift test --filter "TestName" --maximum-repetitions 100
 - Missing `.serialized` for shared resources
 
 **LOW**: Edge case failures
-- Date/timezone assertions
+- Assertions against a fresh `Date()`
 - Locale-dependent comparisons
 
 ## False Positives to Avoid

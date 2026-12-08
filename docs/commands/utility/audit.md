@@ -63,7 +63,7 @@ Grouped to mirror the sidebar exactly — same group names, same group order, sa
 |------|----------------|
 | `liquid-glass` | iOS 26 adoption opportunities, toolbar improvements |
 | `resize` | Scene-lifecycle gaps, UIScreen.main, fixed-canvas rendering, iPhone Mirroring input |
-| `swiftui-architecture` | Logic in views, MVVM/TCA boundary violations |
+| `swiftui-architecture` | Logic in views, property wrapper misuse, god view models, testability boundaries |
 | `swiftui-layout` | GeometryReader misuse, deprecated screen APIs, hardcoded breakpoints |
 | `swiftui-nav` | NavigationStack issues, path management, deep linking |
 | `swiftui-performance` | Expensive body, formatters, missing lazy containers |
@@ -76,7 +76,7 @@ Grouped to mirror the sidebar exactly — same group names, same group order, sa
 |------|----------------|
 | `camera` | Deprecated camera APIs, missing interruption handlers |
 | `foundation-models` | Availability checks, concurrent requests, guardrail handling |
-| `iap` | Missing `transaction.finish()`, weak receipt validation, missing restore, subscription tracking |
+| `iap` | Missing `transaction.finish()`, unchecked transaction verification, missing restore, subscription tracking |
 | `networking` | Deprecated APIs (SCNetworkReachability), anti-patterns |
 | `siri-ai` | Siri AI readiness: tools, entities, dependencies, results, App Skills |
 
@@ -87,7 +87,7 @@ Grouped to mirror the sidebar exactly — same group names, same group order, sa
 | `grdb-performance` | SQL string interpolation, missing FK indexes, `PRAGMA optimize`, app-group WAL and suspension defense, silent observation staleness |
 | `icloud` | iCloud entitlements, file coordination, CloudKit errors |
 | `storage` | File protection, backup exclusions, storage strategies |
-| `swiftdata` | @Model correctness, VersionedSchema, relationship defaults |
+| `swiftdata` | VersionedSchema, relationship defaults, migration timing |
 
 ### Accessibility
 | Area | What It Checks |

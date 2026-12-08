@@ -260,8 +260,8 @@ Cross-auditor overlap notes:
 
 Scoring:
 - **READY**: 0 CRITICAL, restore + terms + odds all present, all subscription states handled, verification on every granting path, .storekit file committed
-- **NEEDS WORK**: No CRITICAL, but HIGH issues present (partial subscription state coverage, missing intro eligibility, missing appAccountToken when server-side validates)
-- **NOT READY**: Any CRITICAL — missing finish() / missing listener / missing verification / missing restore / missing subscription terms / missing loot box odds
+- **NEEDS WORK**: No CRITICAL, but HIGH issues present (missing subscription terms or loot box odds, partial subscription state coverage, missing intro eligibility, missing appAccountToken when server-side validates)
+- **NOT READY**: Any CRITICAL — missing finish() / missing listener / missing verification / missing restore
 
 ## Output Format
 
@@ -359,4 +359,4 @@ Explicit command: Users can also invoke this agent directly with `/axiom-audit` 
 
 ## Scope
 
-Automatically audits existing IAP code to detect missing transaction.finish() calls, weak receipt validation, missing restore functionality, subscription status tracking issues, and StoreKit testing configuration gaps - prevents revenue loss, App Store rejections, and customer support issues.
+Automatically audits existing IAP code to detect missing transaction.finish() calls, unchecked transaction verification, missing restore functionality, subscription status tracking issues, and StoreKit testing configuration gaps - prevents revenue loss, App Store rejections, and customer support issues.

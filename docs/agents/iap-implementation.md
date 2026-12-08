@@ -20,7 +20,7 @@ Implements complete StoreKit 2 IAP solution following testing-first workflow wit
 3. **Transaction Listener** – Handles renewals, Family Sharing, offer codes
 4. **Transaction Verification** – Secure verification against fraud
 5. **Purchase Flows** – Buy, restore, subscription management
-6. **Unit Tests** – Comprehensive test coverage
+6. **Purchase UI** – Custom purchase buttons or StoreKit views, plus a Restore Purchases button
 7. **Testing Instructions** – How to test before App Store submission
 
 ## Implementation Phases
@@ -37,15 +37,18 @@ Implements complete StoreKit 2 IAP solution following testing-first workflow wit
 - Set up for local testing
 
 ### Phase 3: Core Implementation
-- StoreManager singleton with purchase logic
+- Centralized StoreManager with purchase logic
 - Transaction listener for background updates
 - Verification and entitlement granting
 - Restore purchases functionality
 
-### Phase 4: Testing & Verification
-- Unit tests for purchase flows
-- Manual testing instructions
-- Edge case validation
+### Phase 4: Purchase UI and Subscriptions
+- Custom purchase buttons or StoreKit views (`StoreView`, `SubscriptionStoreView`)
+- Subscription status handling, if you sell subscriptions
+- Restore Purchases button
+
+### Phase 5: Testing Instructions
+- Local testing with the `.storekit` file, then sandbox, TestFlight, and production
 
 ## Related
 

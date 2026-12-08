@@ -5,8 +5,8 @@ Scans SpriteKit game code for anti-patterns and architectural gaps — both know
 ## What It Does
 
 - Detects 8 known anti-patterns (default `0xFFFFFFFF` bitmasks, `SKShapeNode` for gameplay sprites, unbalanced `addChild`/`removeFromParent`, strong `self` in `SKAction` closures, view-coordinates in touch handlers, missing `isUserInteractionEnabled` on custom touch nodes, missing object pooling for hot spawns, missing debug overlays)
-- Identifies architectural gaps (`physicsWorld.contactDelegate` set but bitmasks ungated, scene transitions without `removeAllActions()` and child cleanup, no offscreen/TTL cleanup for spawn-in-`update()` patterns, missing time-step clamping that lets the spiral-of-death teleport bodies through walls after backgrounding, gameplay textures not atlased, fast bodies without `usesPreciseCollisionDetection`, debug overlays not gated `#if DEBUG`, custom SKNode subclasses not releasing state on removal, no async texture preload, HUD attached to scene root instead of camera)
-- Correlates findings that compound into higher severity (default bitmask + active `didBegin`, leaked scene + running infinite actions, node accumulation + spawn from `update()`, silent input dead zones + custom anchor points)
+- Identifies architectural gaps (contact bitmasks set but no `physicsWorld.contactDelegate`, scene transitions without `removeAllActions()` and child cleanup, no offscreen/TTL cleanup for spawn-in-`update()` patterns, missing time-step clamping that lets the spiral-of-death teleport bodies through walls after backgrounding, gameplay textures not atlased, fast bodies without `usesPreciseCollisionDetection`, debug overlays not gated `#if DEBUG`, custom SKNode subclasses not releasing state on removal, no async texture preload, HUD attached to scene root instead of camera)
+- Correlates findings that compound into higher severity (default bitmask + active `didBegin`, leaked scene + running infinite actions, node accumulation + spawn from `update()`, view-coordinate touches + custom anchor points)
 - Produces a SpriteKit Health Score (PERFORMANT / DEGRADED / UNPLAYABLE)
 
 ## How to Use

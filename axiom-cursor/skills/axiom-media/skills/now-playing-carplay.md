@@ -58,11 +58,11 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate, CPTemplateApplicationSc
 }
 ```
 
-Source: *CarPlay Developer Guide*, Jun 2026, p.33.
+Source: *CarPlay Developer Guide*, Oct 2026, p.34.
 
 ## Sports Mode
 
-The Now Playing template supports a **sports mode** for apps that stream live or pre-recorded sporting events. Sports mode augments standard Now Playing metadata (playback controls, state, elapsed time) with team images, scores, a countdown/count-up clock, standings, and possession indicators. Source: *CarPlay Developer Guide*, Jun 2026, p.22.
+The Now Playing template supports a **sports mode** for apps that stream live or pre-recorded sporting events. Sports mode augments standard Now Playing metadata (playback controls, state, elapsed time) with team images, scores, a countdown/count-up clock, standings, and possession indicators. Source: *CarPlay Developer Guide*, Oct 2026, p.23.
 
 "If your app is capable of showing sports scores, you can populate your app's existing now playing template with additional text and images to represent scores for any sport that involves 2 teams."
 
@@ -113,7 +113,7 @@ CarPlay audio apps require both a background mode and the CarPlay audio entitlem
 <true/>
 ```
 
-**The entitlement is not automatic.** You request it at [developer.apple.com/carplay](https://developer.apple.com/carplay) and Apple reviews your app before granting it. The older `com.apple.developer.playable-content` entitlement (which paired with the `MPPlayableContent` APIs) is deprecated; apps supporting only that path still run but cannot customize the CarPlay UI. Source: *CarPlay Developer Guide*, Jun 2026, p.12, p.67.
+**The entitlement is not automatic.** You request it at [developer.apple.com/carplay](https://developer.apple.com/carplay) and Apple reviews your app before granting it. The older `com.apple.developer.playable-content` entitlement (which paired with the `MPPlayableContent` APIs) is deprecated; apps supporting only that path still run but cannot customize the CarPlay UI. Source: *CarPlay Developer Guide*, Oct 2026, p.13, p.68.
 
 See `carplay-hig.md` for the full entitlement request flow and what Apple reviews.
 
@@ -141,7 +141,7 @@ See `carplay-hig.md` for the full entitlement request flow and what Apple review
 
 **CarPlay Simulator:**
 
-More faithful than Xcode Simulator — includes screen sizes, dark mode signaling, and instrument cluster scenarios. The standalone Mac app is in *Additional Tools for Xcode* (Xcode → Open Developer Tool → More Developer Tools…, Hardware folder). Source: *CarPlay Developer Guide*, Jun 2026, p.8.
+More faithful than Xcode Simulator — includes screen sizes, dark mode signaling, and instrument cluster scenarios. The standalone Mac app is in *Additional Tools for Xcode* (Xcode → Open Developer Tool → More Developer Tools…, Hardware folder). Source: *CarPlay Developer Guide*, Oct 2026, p.9.
 
 On Xcode 27 it is also built in: open it from Device Hub's **CarPlay Simulator** menu item. Both need a physical iPhone connected to the Mac, and neither can drive a simulator (verified against Xcode 27.1).
 
@@ -164,7 +164,7 @@ Required for features Simulator can't reproduce — iPhone-locked behavior, actu
 
 **Primary sources:**
 
-- *CarPlay Developer Guide*, Jun 2026 — p.12 (entitlements), p.22 (sports mode), p.33 (Now Playing template code)
+- *CarPlay Developer Guide*, Oct 2026 — p.13 (entitlements), p.23 (sports mode), p.34 (Now Playing template code)
 - *CarPlay Audio App Programming Guide*, March 2017 — legacy MediaPlayer path, still useful for iPhone-locked data access limits
 
 **Related Axiom skills:**

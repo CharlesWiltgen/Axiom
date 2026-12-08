@@ -147,7 +147,7 @@ Using the Navigation Architecture Map from Phase 1 and your domain knowledge, ch
 
 | Question | What it detects | Why it matters |
 |----------|----------------|----------------|
-| Are there .navigationDestination registrations for every type that could be pushed onto the NavigationPath? | Orphan path types | Pushing an unregistered type silently fails — the view never appears, no error |
+| Are there .navigationDestination registrations for every type that could be pushed onto the NavigationPath? | Orphan path types | `path.append` of an unregistered type pushes a screen showing only a yellow warning triangle, with no crash and no log line; a `NavigationLink(value:)` for one doesn't push, and SwiftUI logs a fault |
 | Do deep link handlers cover all screens that should be externally reachable? | Incomplete deep link coverage | Marketing, notifications, and widgets link to screens that have no URL handler |
 | Is NavigationPath data preserved and restored across app termination? | State restoration gap | User navigates 3 levels deep, app is killed, relaunches to root — lost context |
 | Are there navigation destinations that receive IDs but don't validate the entity exists? | Missing data validation on navigation | Deep link to deleted item shows empty/crash screen |
@@ -164,7 +164,7 @@ Bump severity for these combinations:
 | Finding A | + Finding B | = Compound | Severity |
 |-----------|------------|-----------|----------|
 | Missing NavigationPath | Deep link handler exists | Deep links received but can't navigate programmatically | CRITICAL |
-| Orphan .navigationDestination type | Type pushed in deep link handler | Deep link silently fails to show destination | CRITICAL |
+| Orphan .navigationDestination type | Type pushed in deep link handler | Deep link pushes a warning-triangle screen instead of the destination | CRITICAL |
 | No state preservation | Deep navigation depth possible | User loses complex navigation state on app kill | HIGH |
 | Duplicate .navigationDestination type | Used in different tabs | Type collision causes wrong tab's view to appear | HIGH |
 | Deprecated NavigationLink | In core navigation flow | Migration debt in critical path | HIGH |

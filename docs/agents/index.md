@@ -71,7 +71,7 @@ Agents are autonomous problem-solvers that:
 - **memory-auditor** – Finds memory leak patterns and architectural issues (missing cleanup paths, unbounded collection growth, inconsistent resource lifecycle management)
 - **swift-performance-analyzer** – Detects Swift performance issues and context-dependent overhead (ARC in hot paths, copies in tight loops, actor hops in iteration, existential types in hot paths)
 - **swift-simplifier** – Reports behavior-preserving Swift simplifications (guard/optional cleanups, if/switch expressions, collection idioms, redundant boilerplate, dead availability guards), each tagged SAFE/PRECONDITION/ADVISORY
-- **textkit-auditor** – Scans for TextKit issues and architectural gaps (TextKit 1 fallback triggers, glyph-counted APIs that break on complex scripts, missing Writing Tools configuration, missing `isWritingToolsActive` guards on programmatic mutations, SwiftUI wrappers dropping TextKit 2 properties, RTL-untested custom layout fragments)
+- **textkit-auditor** – Scans for TextKit issues and architectural gaps (TextKit 1 fallback triggers, glyph-counted APIs that break on complex scripts, unstated Writing Tools configuration, missing `isWritingToolsActive` guards on programmatic mutations, SwiftUI wrappers dropping TextKit 2 properties, RTL-untested custom layout fragments)
 
 ### UI & Design
 - **liquid-glass-auditor** – Identifies Liquid Glass adoption opportunities and completeness gaps (glass effects, semantic toolbar placement, migration from old blur effects, Regular vs Clear variant discipline for media surfaces, glass-on-glass nesting, accessibility re-check after adoption, `Tab(role: .search)`, the `UIDesignRequiresCompatibility` opt-out); scores ADOPTED / PARTIAL / NOT ADOPTED
@@ -86,13 +86,14 @@ Agents are autonomous problem-solvers that:
 ### Persistence & Storage
 - **core-data-auditor** – Scans Core Data for safety violations and architectural gaps (missing migration options, thread-confinement errors, N+1 queries, singleton context abuse, missing merge policies)
 - **database-schema-auditor** – Scans database migration and schema code for safety violations and architectural gaps (unsafe ALTER TABLE, DROP operations, missing idempotency, FK constraints declared but not enforced, incomplete upgrade paths)
+- **grdb-performance-auditor** – Scans GRDB and SQLite code for performance and correctness issues (raw SQL interpolation, missing FK indexes, app-group journal mode and suspension handling, `INSERT OR REPLACE` misused as an upsert, observations on `WITHOUT ROWID` tables that never update); scores SAFE / FRAGILE / DANGEROUS
 - **icloud-auditor** – Scans for iCloud integration issues and architectural gaps (missing NSFileCoordinator, incomplete CKError matrix coverage, missing account-change observation, polling instead of CKSubscriptions, SwiftData + CloudKit unsupported features, missing fallback UX when iCloud is unavailable)
 - **storage-auditor** – Detects file storage mistakes and architectural gaps (files in wrong locations, missing backup exclusions, missing file protection, sensitive data in files instead of Keychain, missing App Group containers, unbounded cache growth, orphan files after entity deletion)
-- **swiftdata-auditor** – Scans SwiftData code for safety violations and architectural gaps (struct models, missing schema registration, array relationships without defaults, background context misuse, N+1 patterns, stale predicates, CloudKit conformance gaps)
+- **swiftdata-auditor** – Scans SwiftData code for safety violations and architectural gaps (missing schema registration, array relationships without defaults, background context misuse, N+1 patterns, stale predicates, CloudKit conformance gaps)
 
 ### Integration
 - **camera-auditor** – Scans for camera/audio capture issues and architectural gaps (deprecated APIs, missing interruption handlers, main-thread session work, missing runtime-error recovery, concurrent session queues, stuck permission-denied UI, missing audio session deactivation, missing `RotationCoordinator`, multi-cam without support guards)
-- **foundation-models-auditor** – Scans Foundation Models / Apple Intelligence code for anti-patterns and architectural gaps (missing availability checks, concurrent requests on one session, manual JSON parsing, missing specific error catches, prompt-injection risk, `@Generable` enums without `@frozen`, missing Cancel UX, missing transcript trimming, stale availability cache, partial-output validation gaps); scores PRODUCTION-READY / NEEDS HARDENING / FRAGILE
+- **foundation-models-auditor** – Scans Foundation Models / Apple Intelligence code for anti-patterns and architectural gaps (missing availability checks, concurrent requests on one session, manual JSON parsing, missing specific error catches, prompt-injection risk, missing Cancel UX, missing transcript trimming, stale availability cache, partial-output validation gaps); scores PRODUCTION-READY / NEEDS HARDENING / FRAGILE
 - **siri-ai-auditor** – Scans App Intents code and App Skills for Siri AI readiness (search tools, missing tool metadata, entities Siri can't read or find, cold-launch dependency crashes, undeclared results, errors shown as generic, App Skill file errors); scores READY / NEEDS WORK / BLOCKED
 - **networking-auditor** – Scans for deprecated networking APIs, anti-patterns, and completeness gaps (missing transition handling, TLS coverage, connection cleanup, framework selection)
 - **iap-auditor** – Audits IAP code for missing transaction.finish(), weak verification, missing Transaction.updates listener, missing restore, partial subscription state coverage, missing promoted-purchase handler (SK1), subscription status not observed mid-session, missing intro eligibility checks, subscription terms and loot box odds disclosure gaps, and compound rejection-risk combinations; scores IAP health READY/NEEDS WORK/NOT READY
@@ -103,7 +104,7 @@ Agents are autonomous problem-solvers that:
 - **security-privacy-scanner** – Scans for hardcoded credentials, insecure token storage, Privacy Manifest coverage gaps (cross-referenced against Required Reason APIs actually used), ATS violations, missing ATT descriptions, missing usage descriptions, missing export compliance, weak Keychain ACLs, over-broad entitlements, and third-party SDK manifest gaps; scores security posture HARDENED/GAPS/VULNERABLE
 
 ### Testing
-- **performance-profiler** – Automated performance profiling via xctrace CLI (CPU Profiler, Allocations, Leaks, SwiftUI, Swift Tasks)
+- **performance-profiler** – Records and analyzes Instruments traces with the `xcprof` CLI, no Instruments GUI required (CPU, memory, network, energy, SwiftUI, Swift Tasks)
 - **simulator-tester** – Automated simulator testing with visual verification (screenshots, video, location simulation, push notifications, permissions, deep links, log analysis) for closed-loop debugging
 - **test-debugger** – Closed-loop test debugging: analyzes failures, suggests fixes, re-runs tests until passing
 - **test-failure-analyzer** – Diagnoses flaky tests, race conditions, and tests that pass locally but fail in CI
@@ -116,6 +117,7 @@ Agents are autonomous problem-solvers that:
 ### Misc
 - **crash-analyzer** – Parses crash reports (.ips, .crash), checks symbolication, categorizes by crash pattern, generates actionable diagnostics
 - **modernization-helper** – Scans for legacy patterns and provides migration paths to modern APIs (ObservableObject to @Observable, etc.)
+- **triage-analyzer** – Triages a corpus of production crashes and hangs from Sentry or App Store Connect: classifies and clusters them into families ranked by affected users, and flags likely noise for review without hiding it
 
 ## Why Agents?
 
@@ -133,7 +135,7 @@ Agents are autonomous problem-solvers that:
 ## Agent Architecture
 
 All agents:
-- Use **sonnet model** for architectural reasoning and pattern detection
+- Use **sonnet model** for architectural reasoning and pattern detection, except modernization-helper (haiku) and triage-analyzer (opus)
 - Provide **file:line references** for easy fixing
 - Include **severity ratings** (CRITICAL/HIGH/MEDIUM/LOW)
 - Show **before/after code examples**

@@ -32,6 +32,7 @@ Questions you can ask your assistant that will draw from this reference:
 - "How do I update trip estimates without spamming the system?"
 - "What multitouch gestures does `CPMapTemplate` deliver?"
 - "How do I show a CarPlay map panel for route choices on iOS 27?"
+- "How do I share my route with the vehicle so its EV routing can add a charging stop?"
 - "How do I tell whether the vehicle is using my route (route sharing) on iOS 27?"
 - "How do I surface an EV charging stop with `CPChargingStationConnection`?"
 - "How do I handle `mapTemplateDidCancelNavigation` when the car's native nav takes over?"
@@ -46,7 +47,9 @@ Questions you can ask your assistant that will draw from this reference:
 - **Re-routing** – `resumeTrip(updatedRouteSegments:currentSegment:rerouteReason:)` (iOS 26.4+), which deprecates `resumeTrip(updatedRouteInformation:)`, and `resumeNavigation(updatedTrip:…)` for a replacement trip (iOS 27)
 - **Map panels and EV charging (iOS 27)** – `CPMapPanel` overlays shown with `showPanel` or `pushPanel` over `CPMapTemplate`, built from trips, travel estimates, route choices, route details, charging connections, and waypoints; `CPChargingStationConnection` (connector, voltage, power) for EV charging stops
 - **Multi-stop waypoints** – `CPNavigationWaypoint` (iOS 26.4) and its removal delegate callbacks, plus `nameVariants` and `addressVariants` (iOS 27)
-- **Route sharing and the options panel (iOS 27)** – `isRouteSharingSupported`, `isRouteSharingEnabled`, `mapTemplate(_:didUpdateRouteSharingEnabled:)`, and `CPNavigationSession.optionsPanel`
+- **Destination sharing (iOS 26.4)** – `CPTrip.hasShareableDestination`, and `mapTemplate(_:willShareDestinationFor:)`, `mapTemplate(_:didShareDestinationFor:)`, and `mapTemplate(_:didFailToShareDestinationFor:error:)`
+- **Route sharing (iOS 26.4)** – `mapTemplateShouldProvideRouteSharing(_:)`, `CPTrip.routeSegmentsAvailableForRegion`, `addRouteSegments(_:)` and `currentSegment`, `mapTemplate(_:didReceiveUpdatedRouteSource:)`, vehicle-initiated waypoints through `mapTemplate(_:didRequestToInsert:into:completion:)`, and `mapTemplate(_:didReceiveRequestForDestination:)`
+- **Route-sharing state and the options panel (iOS 27)** – `isRouteSharingSupported`, `isRouteSharingEnabled`, `mapTemplate(_:didUpdateRouteSharingEnabled:)`, and `CPNavigationSession.optionsPanel`
 - **`CPManeuver` content** – Light and dark symbol sets, instruction variants in descending length order, attributed instruction variants with embedded images, and maneuver metadata (`maneuverType`, `maneuverState`, `junctionType`, `trafficSide`, lane guidance)
 - **Lane guidance through the second maneuver** – The 120 × 18 pt symbol-only convention and `CPManeuverDisplayStyleSymbolOnly` (`.symbolOnly` in Swift)
 - **Estimate updates** – `CPNavigationSession.updateEstimates(_:for:)` per maneuver, `CPMapTemplate.updateEstimates(_:for:)` per trip, and updating only on significant changes
@@ -75,6 +78,6 @@ This page documents the `carplay-navigation-ref` skill (in the `axiom-media` sui
 
 ## Resources
 
-**CarPlay Developer Guide** (June 2026): navigation rules p. 6, instrument cluster and HUD pp. 34 and 53–58, base view p. 35, route guidance lifecycle pp. 43–48, multitouch p. 49, scene manifest pp. 63–64
+**CarPlay Developer Guide** (October 2026): navigation rules p. 7, instrument cluster and HUD pp. 35 and 54–59, base view p. 36, route guidance lifecycle pp. 44–49, multitouch p. 50, scene manifest pp. 64–65
 
 **WWDC**: 2026-212, 2025-216, 2022-10016, 2020-10635, 2018-213

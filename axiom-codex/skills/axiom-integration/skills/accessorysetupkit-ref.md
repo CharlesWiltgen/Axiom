@@ -12,7 +12,7 @@ Comprehensive API reference for AccessorySetupKit: the session, discovery descri
 - **ASAccessoryEvent** — Delivered to the session's event handler (`eventType`, `accessory`, `error`).
 - **ASAccessorySettings** — Configuration applied when finishing a multi-step authorization.
 
-Availability: iOS and iPadOS only — no macOS / watchOS / tvOS. `ASMigrationDisplayItem.wifiAwarePairedDeviceID` is iOS 26.1+. Channel Sounding (Part 7) iOS 27.0+.
+Availability: iOS and iPadOS only — no macOS, Mac Catalyst, watchOS, tvOS, or visionOS. `ASMigrationDisplayItem.wifiAwarePairedDeviceID` is iOS 26.1+. Channel Sounding (Part 7) iOS 27.0+.
 
 ---
 

@@ -37,9 +37,9 @@ license: MIT
 | Legacy delegate callbacks | See `skills/assume-isolated.md` |
 | Warning-free build crashes with `_dispatch_assert_queue_fail` | See `skills/isolation-inheritance-diag.md` |
 | Crash signature `_swift_task_checkIsolatedSwift` | See `skills/isolation-inheritance-diag.md` |
-| Core Data `context.perform` runtime crash inside @MainActor class | See `skills/isolation-inheritance-diag.md` |
+| Core Data `context.perform` inside an @MainActor class (`@Sendable` block, never inherits the actor) | See axiom-data (skills/core-data.md) |
 | Combine `.map`/`.sink` crash from receive(on:) placement | See `skills/isolation-inheritance-diag.md` |
-| Delegate method crash from isolation inheritance (CLLocationManager, NSDocument, AVAudioPlayerDelegate, WKNavigationDelegate, PHPhotoLibraryChangeObserver) | See `skills/isolation-inheritance-diag.md` |
+| Delegate method crash from isolation inheritance (CLLocationManager, PHPhotoLibraryChangeObserver) | See `skills/isolation-inheritance-diag.md` |
 | PhotoKit `performChanges` block traps on PhotoKit's queue | See `skills/isolation-inheritance-diag.md` |
 | Actor reentrancy / stale state across await | See `skills/isolation-inheritance-diag.md` |
 | Swift Concurrency Instruments template | See `skills/concurrency-profiling.md` |
@@ -124,8 +124,8 @@ digraph concurrency {
 
 **Runtime Isolation Crashes** (`skills/isolation-inheritance-diag.md`):
 - `_dispatch_assert_queue_fail` and `_swift_task_checkIsolatedSwift` signatures
-- Closure isolation inheritance (Core Data `perform`, Combine `.map`, NotificationCenter `.sink`)
-- Delegate method isolation inheritance (CLLocationManager, NSDocument, AVAudioPlayerDelegate, WKNavigationDelegate)
+- Closure isolation inheritance (PhotoKit `performChanges`, Combine `.map`, NotificationCenter `.sink`)
+- Delegate method isolation inheritance (CLLocationManager, PHPhotoLibraryChangeObserver)
 - `MainActor.assumeIsolated` misuse
 - Actor reentrancy state staleness
 
@@ -175,7 +175,7 @@ User: "My warning-free Swift 6 build crashes in production with _dispatch_assert
 → Read: `skills/isolation-inheritance-diag.md`
 
 User: "Core Data `context.perform` crashes inside an @MainActor view model"
-→ Read: `skills/isolation-inheritance-diag.md`
+→ See axiom-data (skills/core-data.md)
 
 User: "CLLocationManager delegate method is crashing with _swift_task_checkIsolatedSwift"
 → Read: `skills/isolation-inheritance-diag.md`

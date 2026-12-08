@@ -872,7 +872,7 @@ A NEW framework (iOS 27, iPadOS 27, macOS 27, visionOS 27) for shipping a crash 
 
 ### Extension Setup
 
-Two configuration points, both supplied by Xcode's "Crash Reporter Extension" template:
+Two configuration points. Xcode's "Crash Reporter Extension" target template supplies both, but only for iOS; on macOS and visionOS, add them by hand to an app extension target:
 
 - **Extension point identifier** — the extension's Info.plist declares it:
 

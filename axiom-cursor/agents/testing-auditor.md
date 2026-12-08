@@ -214,7 +214,7 @@ nonisolated final class MyTests: XCTestCase {
 
 #### 4.2 Missing @MainActor on UI Tests
 **Detection**: Tests accessing @MainActor types without isolation
-**Issue**: Swift 6 strict concurrency requires explicit isolation
+**Issue**: Calling a main actor-isolated member from a non-isolated test is a compile error in every language mode, so the test target does not build
 **Fix**: Add `@MainActor` to test function
 
 ### Category 5: Test Quality Issues (MEDIUM/LOW)

@@ -70,7 +70,7 @@ Present this map in the output before proceeding.
 
 ## Phase 2: Pattern Detectors
 
-Run the six detection patterns. For every grep match, use Read to verify the surrounding context before reporting — grep patterns have high recall but need contextual verification. Each detector is **gated** on the framework classification from Phase 1.
+Run the 11 detection patterns (Pattern 8 is optional). For every grep match, use Read to verify the surrounding context before reporting — grep patterns have high recall but need contextual verification. Each detector is **gated** on the framework classification from Phase 1.
 
 ### Pattern 1: Raw SQL with String Interpolation (CRITICAL/HIGH)
 

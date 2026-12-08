@@ -114,19 +114,20 @@ func processFile() throws {
 ### Ownership Annotations
 
 ```swift
-// consuming - takes ownership, caller cannot use after
-func process(consuming data: [UInt8]) {
-    // data is consumed
+// consuming - the callee owns the value; a caller passing its last use moves it
+// in, otherwise the caller copies (a copyable value stays usable by the caller)
+func process(_ data: consuming [UInt8]) {
+    data.append(0)  // a consuming parameter is mutable in the callee
 }
 
-// borrowing - temporary access without ownership
-func validate(borrowing data: [UInt8]) -> Bool {
-    // data can still be used by caller
-    return data.count > 0
+// borrowing - read-only access; already the default for ordinary parameters,
+// so this documents intent and generates the same code
+func validate(_ data: borrowing [UInt8]) -> Bool {
+    data.count > 0
 }
 
-// inout - mutable access
-func modify(inout data: [UInt8]) {
+// inout - mutable access, written back to the caller
+func modify(_ data: inout [UInt8]) {
     data.append(0)
 }
 ```
@@ -985,7 +986,7 @@ Use for building byte arrays, binary serialization, image pixel data. Apple's Sw
 
 ### Temporary Allocation
 
-`withTemporaryAllocation(of:capacity:)` / `(byteCount:alignment:)` is the safe successor to `withUnsafeTemporaryAllocation`: same scoped, stack-or-heap temporary storage, but the closure receives an `OutputSpan`/`OutputRawSpan` instead of a raw buffer pointer. It needs the Xcode 27 toolchain, not an OS 27 runtime: it (and `OutputSpan`/`OutputRawSpan`) is `@_alwaysEmitIntoClient`, emitted into your binary, and available below the floor. No `@available` gate.
+`withTemporaryAllocation(of:capacity:)` / `(byteCount:alignment:)` is the safe successor to `withUnsafeTemporaryAllocation`: same scoped, stack-or-heap temporary storage, but the closure receives an `OutputSpan`/`OutputRawSpan` instead of a raw buffer pointer. It needs the Xcode 27 toolchain, not an OS 27 runtime: it (and `OutputSpan`/`OutputRawSpan`) is `@_alwaysEmitIntoClient`, emitted into your binary, so it needs no `@available` gate.
 
 ```swift
 func fill(keeping capacity: Int) -> Int {

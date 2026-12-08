@@ -28,7 +28,7 @@ Use when you're experiencing:
 - "Getting 'iCloud account not available' error"
 - "CloudKit quota exceeded — what do I tell users?"
 - "How do I handle CKError.serverRecordChanged?"
-- "Sync worked in TestFlight but fails in the App Store build"
+- "Sync worked when I ran from Xcode but fails in TestFlight"
 - "SwiftData CloudKit sync stopped working"
 - "iCloud Drive files won't upload"
 
@@ -45,7 +45,7 @@ Check account status first:
   ├─ .restricted → Parental controls or corporate restrictions
   └─ .temporarilyUnavailable → Network issue or iCloud outage
 
-Worked in development, fails after release:
+Worked from Xcode, fails in TestFlight or the App Store:
   └─ Production schema never deployed (not a quota problem)
      → CloudKit Console → Deploy Schema to Production
 

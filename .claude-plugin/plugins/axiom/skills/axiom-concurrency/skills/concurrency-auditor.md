@@ -129,8 +129,8 @@ Patterns 1, 2, 3, 6, and 7 are unaffected — the compiler has nothing to say ab
 
 **Pattern**: Image/video processing, parsing, heavy computation without `@concurrent` (Swift 6.2+)
 **Search**: Functions with CPU-heavy keywords (process, parse, encode, decode, compress, render) that are async but lack `@concurrent`. Read the function body to confirm significant computation before flagging — name matching alone produces false positives.
-**Issue**: Blocks cooperative thread pool, starving other async work
-**Fix**: Add `@concurrent` attribute
+**Issue**: The work runs on the caller's actor. A `@MainActor` function always does, and a `nonisolated async` one does too under `NonisolatedNonsendingByDefault` (on when `SWIFT_APPROACHABLE_CONCURRENCY = YES`), so a call from UI code runs the computation on the main thread and freezes the UI. Without that setting a plain `nonisolated async` function already runs on the global concurrent executor — not a finding (see Phase 3).
+**Fix**: Add `@concurrent`, which runs the function on the global concurrent executor, off the caller's actor. A method of a `@MainActor` type accepts it; a function itself marked `@MainActor` does not ("multiple actor-isolation attributes"), so remove that attribute first
 
 ### 8. Thread Confinement Violations (HIGH/HIGH)
 
@@ -151,7 +151,7 @@ Using the Isolation Architecture Map from Phase 1 and your domain knowledge, che
 | Is there GCD usage (`DispatchQueue`, `DispatchGroup`) alongside modern async/await? | Legacy bridge patterns in new code | Mixing GCD and actors for the same state creates incoherent isolation |
 | Do stored Tasks have cleanup in deinit or onDisappear? | Missing cancellation | Zombie Tasks continue running after the owning object is gone |
 | Are `@unchecked Sendable`, `@preconcurrency`, `nonisolated(unsafe)` used without migration comments? | Permanent escape hatches | These should be temporary bridges, not permanent fixtures |
-| Is there CPU-intensive work in async functions without `@concurrent`? | Missing background offload | Starves the cooperative thread pool |
+| Is there CPU-intensive work in async functions without `@concurrent`? | Missing background offload | Runs on the caller's actor — the main thread when called from UI code (see Pattern 7) |
 | Do async sequences (`for await`) have proper cancellation and cleanup? | Missing lifecycle management | Infinite sequences retain their consuming Task forever |
 | Is the isolation architecture consistent? (e.g., mixing actors and GCD for the same state) | Incoherent concurrency strategy | Two concurrency models protecting the same state = neither works |
 

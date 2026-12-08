@@ -18,7 +18,7 @@ Launches the **modernization-helper** agent. It reports each legacy pattern with
 1. **`ObservableObject` / `@Published`** – the `@Observable` macro replacement, and what changes about view updates
 2. **`@StateObject` / `@ObservedObject`** – when these become `@State` and `@Bindable`
 3. **Deprecated SwiftUI APIs** – still-compiling calls that have a current replacement
-4. **UIKit patterns with a modern equivalent** – including scene-lifecycle migrations
+4. **Completion handlers** – `@escaping` callback APIs that become `async`/`await`
 5. **Migration order** – which changes are safe in isolation and which have to move together
 
 ## Usage

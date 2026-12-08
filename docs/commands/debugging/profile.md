@@ -1,6 +1,6 @@
 # /axiom:profile
 
-Run automated performance profiling via xctrace CLI (launches the `performance-profiler` agent).
+Run automated performance profiling via the `xcprof` CLI, which drives `xctrace` (launches the `performance-profiler` agent).
 
 ## Command
 
@@ -12,9 +12,9 @@ Run automated performance profiling via xctrace CLI (launches the `performance-p
 
 1. **Detect targets** – Finds booted simulators, connected devices and running apps (SwiftUI needs a Mac app or a physical device)
 2. **Select instrument** – CPU Profiler, Allocations, Leaks, SwiftUI, or Swift Tasks
-3. **Record trace** – Captures performance data via xctrace CLI
-4. **Export and analyze** – Processes trace data programmatically
-5. **Report findings** – Severity-rated results with recommendations
+3. **Record trace** – Captures a time-bounded trace with `xcprof record`
+4. **Analyze** – `xcprof analyze` turns the trace into structured results and attributes work to your app's code
+5. **Report findings** – Top app-code frames, hangs, and a per-instrument support matrix that names anything not measured, with recommendations
 
 ## When to Use
 

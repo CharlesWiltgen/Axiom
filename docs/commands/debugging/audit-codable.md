@@ -13,16 +13,18 @@ Scan for Codable anti-patterns and JSON serialization issues that cause silent d
 ### High-Severity Anti-Patterns
 - **Manual JSON string building** – Injection risk, escaping bugs, no type safety
 - **try? swallowing DecodingError** – Silent failures, data loss, debugging nightmares
-- **String interpolation in JSON** – Injection vulnerabilities, breaks on special characters
 
 ### Medium-Severity Issues
 - **JSONSerialization instead of Codable** – Legacy pattern, 3x more boilerplate, harder to maintain
-- **Date properties without explicit strategy** – Timezone bugs, intermittent failures
+- **Date properties without explicit strategy** – ISO 8601 dates fail to decode with the default strategy
 - **DateFormatter without locale/timezone** – Locale-dependent parsing failures
 - **Optional properties to avoid decode errors** – Masks structural problems
 
 ### Low-Severity Issues
 - **Missing error context in catch blocks** – No debugging information when decoding fails
+
+### Completeness Checks
+- **What's missing** – camelCase structs with no snake_case mapping, String enums with no unknown case, encoder and decoder strategies that disagree across files, property wrappers that silently fall back, and API fields the struct drops
 
 ## Example Output
 
@@ -54,7 +56,7 @@ Scan for Codable anti-patterns and JSON serialization issues that cause silent d
 ### 🟡 Medium Priority (2 issues)
 - **src/Models/User.swift:23** – Date property without explicit strategy
   **Fix**: Set decoder.dateDecodingStrategy = .iso8601
-  **Impact**: Prevents timezone bugs
+  **Impact**: ISO 8601 dates fail with `typeMismatch`
 
 - **src/Legacy/OldAPI.swift:67** – JSONSerialization usage (migrate to Codable)
   **Fix**: Use modern Codable

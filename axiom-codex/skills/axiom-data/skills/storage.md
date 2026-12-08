@@ -502,9 +502,9 @@ The container directories all exist — `Documents/`, `Library/Application Suppo
 | Application Support | Exists, but you must create it and it is not a persistence guarantee |
 | Caches | May be deleted when space is low and the app is not running |
 | tmp | May be deleted when the app is not running |
-| UserDefaults | 500 KB allowance in Apple's tvOS App Programming Guide (vs 4 MB on iOS) |
+| UserDefaults | Persists, but capped: the tvOS SDK posts `sizeLimitExceededNotification` at 512 KB and terminates the process at 1 MB (no local limit on other platforms) |
 
-**Design iCloud-first.** Your tvOS app must survive starting from zero: keep working when every local file is gone, and expect local data to be evicted between launches. The 500 KB figure is the allowance Apple's tvOS guide documents, not a limit the runtime enforces.
+**Design iCloud-first.** Your tvOS app must survive starting from zero: keep working when every local file is gone, and expect local data to be evicted between launches.
 
 **Recommended**: Use iCloud (CloudKit, NSUbiquitousKeyValueStore, or iCloud Drive) as primary storage. Treat local files as cache only. See axiom-swift (skills/tvos.md) for full tvOS storage patterns.
 

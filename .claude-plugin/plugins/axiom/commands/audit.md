@@ -35,7 +35,7 @@ If no area specified → analyze project and suggest relevant audits
 | concurrency | concurrency-auditor | Swift 6 data races, unsafe Task captures, actor isolation |
 | liquid-glass | liquid-glass-auditor | iOS 26 adoption opportunities, toolbar improvements |
 | resize | resize-auditor | Scene-lifecycle gaps, UIScreen.main, UIRequiresFullScreen, orientation-derived layout, fixed-canvas rendering, Mirroring input |
-| swiftui-architecture | swiftui-architecture-auditor | Logic in view, MVVM/TCA patterns, boundary violations |
+| swiftui-architecture | swiftui-architecture-auditor | Logic in view bodies, async business logic in views, property wrapper misuse, god view models, testability boundary violations |
 | swiftui-layout | swiftui-layout-auditor | GeometryReader misuse, deprecated screen APIs, hardcoded breakpoints, identity loss |
 | swiftui-nav | swiftui-nav-auditor | NavigationStack issues, path management, deep linking |
 | swiftui-performance | swiftui-performance-analyzer | Expensive body, formatters, whole-collection dependencies, missing lazy |
@@ -44,14 +44,14 @@ If no area specified → analyze project and suggest relevant audits
 | ux-flow | ux-flow-auditor | Dead-end views, dismiss traps, buried CTAs, missing empty/loading/error states, accessibility dead ends |
 | camera | camera-auditor | Deprecated camera APIs, missing interruption handlers, threading violations |
 | foundation-models | foundation-models-auditor | Missing availability checks, concurrent requests on one session, manual JSON parsing, guardrail handling |
-| iap | iap-auditor | Missing transaction.finish(), weak receipt validation, missing restore, subscription status tracking, StoreKit test config gaps |
+| iap | iap-auditor | Missing transaction.finish(), unchecked transaction verification, missing restore, subscription status tracking, StoreKit test config gaps |
 | networking | networking-auditor | Deprecated APIs (SCNetworkReachability), anti-patterns |
 | siri-ai | siri-ai-auditor | Search tools, tool metadata Siri can't use, invisible entity properties, cold-launch dependency crashes, undeclared results, App Skill file errors |
 | database-schema | database-schema-auditor | Unsafe ALTER TABLE, DROP operations, missing idempotency, FK misuse, transaction safety |
 | grdb-performance | grdb-performance-auditor | Raw SQL string interpolation, missing FK indexes, missing PRAGMA optimize, app-group WAL and suspension defense, INSERT OR REPLACE misused as upsert, observation on WITHOUT ROWID tables |
 | icloud | icloud-auditor | iCloud integration issues, entitlements |
 | storage | storage-auditor | File protection, storage strategies, data management |
-| swiftdata | swiftdata-auditor | @Model correctness, missing VersionedSchema models, relationship defaults, migration timing, N+1 |
+| swiftdata | swiftdata-auditor | Missing VersionedSchema models, relationship defaults, migration timing, unsaved background-context writes, N+1 |
 | accessibility | accessibility-auditor | VoiceOver labels, Dynamic Type, color contrast, WCAG compliance |
 | spritekit | spritekit-auditor | Physics bitmask issues, draw call waste, node accumulation, action leaks |
 | screenshots | screenshot-validator | Placeholder text, wrong dimensions, debug indicators, broken UI, competitor references |
@@ -87,12 +87,12 @@ When running multiple audits (either user-requested or from smart suggestions):
    - grdb-performance → Upserts that silently delete child rows or reset columns, app-group WAL and suspension, raw SQL interpolation
    - icloud → NSFileCoordinator violations
    - storage → Files in wrong locations
-   - swiftdata → @Model correctness, migration safety, relationship defaults
+   - swiftdata → Migration safety, relationship defaults
 
 2. **HIGH audits** (production crashes, App Store rejection):
    - concurrency → Swift 6 data races
    - energy → Timer abuse, polling, continuous location
-   - iap → Unfinished transactions, missing restore, receipt validation
+   - iap → Unfinished transactions, missing restore, transaction verification
    - memory → Retain cycles, leaks
    - networking → Deprecated APIs, ANR risk
    - security → Hardcoded credentials, Privacy Manifests, ATS

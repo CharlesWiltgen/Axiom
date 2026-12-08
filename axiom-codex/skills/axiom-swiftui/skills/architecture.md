@@ -201,7 +201,7 @@ struct MenuView: View {
 
 // ✅ @Bindable — Need bindings to a parent-owned @Observable class
 struct DonutRow: View {
-    @Bindable var donut: DonutModel  // Parent owns it
+    @Bindable var donut: Donut  // Parent owns it
 
     var body: some View {
         TextField("Name", text: $donut.name)  // Need binding
@@ -267,7 +267,7 @@ struct ReportView: View {
 }
 ```
 
-TN3211 documents the ❌ form as an error, but Xcode 27.0 (27A266a) and 27.2 compile it with no diagnostic. The compiler is not a reliable gate here; order it correctly regardless.
+TN3211 documents the ❌ form as an error, but Xcode 27.0 (27A266a), 27.2 and 27.3 RC compile it with no diagnostic. The compiler is not a reliable gate here; order it correctly regardless.
 
 #### The silent one — never pair an inline initial value with an `init` assignment
 

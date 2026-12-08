@@ -13,11 +13,11 @@ Launches the **security-privacy-scanner** agent to find credentials checked into
 
 ## What It Checks
 
-1. **API keys in code** – credential-shaped strings (npm, AWS, Anthropic, OpenAI, Bearer tokens) anywhere in tracked files
-2. **Insecure storage** – tokens or PII in `UserDefaults`/`@AppStorage` instead of the Keychain
-3. **Missing Privacy Manifests** – `PrivacyInfo.xcprivacy` not present for SDKs that require declarations
+1. **API keys in code** – AWS, OpenAI, and GitHub keys, PEM private keys, and string literals assigned to `apiKey`, `secret`, `token`, or `password`
+2. **Insecure storage** – tokens, keys, or passwords in `UserDefaults`/`@AppStorage` instead of the Keychain
+3. **Missing Privacy Manifests** – Required Reason APIs used without a `PrivacyInfo.xcprivacy` declaration, and bundled SDKs that ship no manifest of their own
 4. **ATS violations** – `NSAllowsArbitraryLoads` or per-domain exceptions without justification
-5. **Logging sensitive data** – `print`/`os_log` calls that emit tokens, emails, or other PII to the system log
+5. **Logging sensitive data** – `print`, `Logger`, `os_log`, and `NSLog` calls that emit passwords or tokens
 
 ## Related Agent
 

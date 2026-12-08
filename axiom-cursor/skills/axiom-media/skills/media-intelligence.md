@@ -142,14 +142,14 @@ The request/result pair conforms to `VideoAnalyzer.Request`/`VideoAnalyzer.Resul
 
 ## Caveats
 
-- **Vision's face detection can't run in the Simulator under the 27 SDKs** — it cannot create an inference context (`com.apple.Vision` Code 9, "Could not create inference context"; the failure is request-specific, not order or context exhaustion — see Simulator Vision failures below for the other requests). MediaIntelligence surfaces the face-detection failure as an **uncatchable `Fatal error`** (`SWIFT TASK CONTINUATION MISUSE: detectFaces(with:) tried to resume its continuation more than once, throwing faceDetectionFailed(...)`; the process is killed by signal 5), not a thrown error — `try`/`catch` cannot contain it and `MediaIntelligenceError` has no case for it, so there is nothing to fall back to at runtime. The face-detection path in `FaceGroupAnalyzer` must be compiled out with `#if !targetEnvironment(simulator)`.
+- **Vision's face detection can't run in the Simulator under the 27 SDKs** — it cannot create an inference context (`com.apple.Vision` Code 9, "Could not create inference context"; other requests fail differently, see Simulator Vision failures below). MediaIntelligence surfaces the face-detection failure as an **uncatchable `Fatal error`** (`SWIFT TASK CONTINUATION MISUSE: detectFaces(with:) tried to resume its continuation more than once, throwing faceDetectionFailed(...)`; the process is killed by signal 5), not a thrown error — `try`/`catch` cannot contain it and `MediaIntelligenceError` has no case for it, so there is nothing to fall back to at runtime. The face-detection path in `FaceGroupAnalyzer` must be compiled out with `#if !targetEnvironment(simulator)`.
 - **The working directory is the analyzer's, not yours.** It must exist before `init` (create it with `FileManager`), never edit its contents by hand, and keep your own data — user-assigned person names, favorites — outside it, or `purge` takes them with it.
 - **Asset IDs must be unique across the library and stable across launches.** Re-inserting an existing ID replaces that asset's face data — colliding IDs silently overwrite each other; a fresh ID re-imports the image as a new asset, so random per-run IDs re-ingest the whole library on every launch.
 - **Entities are clusters, not verified identities.** No grouping-confidence value is exposed; one person can split across entities, and similar faces can merge. Layer user naming/correction on top rather than trusting groupings blind.
 
 ### Simulator Vision failures
 
-In the 27.2 Simulator, hand-pose and text-recognition requests run; these fail, and the error differs by request and API, so don't match on the Code 9 string alone:
+Measured in the iOS 27.2 and 27.3 Simulators: hand-pose and text-recognition requests run; these fail, and the error differs by request and API, so don't match on the Code 9 string alone:
 
 | Request | `VNRequest` error | Swift `perform(on:)` error |
 |---|---|---|

@@ -25,19 +25,19 @@ Maps your IAP architecture (StoreKit version, product types, centralization patt
 - **Missing VerificationResult checks** – Fraudulent receipts granted entitlements
 - **Missing Transaction.updates listener** – Renewals, Family Sharing, offer codes silently lost
 - **Missing restore functionality** – Guideline 3.1.1 rejection; users can't recover purchases
-- **Missing subscription terms display** – Guideline 3.1.2(a) rejection
-- **Missing loot box odds disclosure** – Guideline 3.1.1 rejection
 
 ### High (Subscriber UX and Store Policy)
+- **Missing subscription terms display** – Guideline 3.1.2(c) rejection
+- **Missing loot box odds disclosure** – Guideline 3.1.1 rejection
 - **Partial subscription state coverage** – Billing retry and grace period users lose access
 - **Subscription status read but not observed mid-session** – One-shot read at launch misses mid-session expiry / renewal; users see stale Pro state until relaunch
-- **Missing promoted-purchase handler (StoreKit 1)** – Class adopts `SKPaymentTransactionObserver` without `paymentQueue(_:shouldAddStorePayment:)`; promoted IAPs from the App Store product page silently fail
+- **Missing promoted-purchase handler** – A StoreKit 1 class adopts `SKPaymentTransactionObserver` without `paymentQueue(_:shouldAddStorePayment:for:)`, or a StoreKit 2 app with promoted IAPs listed has no `PurchaseIntent.intents` consumer; promoted IAPs from the App Store product page silently fail
 - **Missing intro offer eligibility check** – Ineligible users charged full price after seeing intro pricing
-- **Missing appAccountToken** – Server cannot tie transactions to user accounts
 - **Missing StoreKit configuration file** – No local testing; every change requires App Store Connect round-trip
 - **Hardcoded prices** – Wrong currency shown to international users
 
 ### Medium (Architecture and Coverage)
+- **Missing appAccountToken** – Server cannot tie transactions to user accounts
 - **Scattered purchase calls** – No centralized StoreManager; duplicated verification logic
 - **Missing offer code / promotional offer handling** – Marketing campaigns fail silently
 - **Missing Family Sharing handling** – Shared entitlements granted or blocked incorrectly

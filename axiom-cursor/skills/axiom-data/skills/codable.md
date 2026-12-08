@@ -121,7 +121,7 @@ Automatic synthesis fails when:
 
 A wrapper whose own type conforms to Codable does synthesize — but the synthesized form encodes the wrapper object, so `@Clamped var retries: Int` comes out as `{"retries":{"wrappedValue":3}}`. Flat keys need manual `init(from:)`/`encode(to:)`.
 
-**Class inheritance** is the opposite failure: nothing errors and no synthesis happens. A subclass inherits the superclass's conformance, so its own properties are silently dropped in both directions — encoding writes only the superclass's keys, and decoding never restores the rest. Override both directions and call `super`:
+**Class inheritance** is the opposite failure when every property a subclass adds has a default value: nothing errors and no synthesis happens. The subclass inherits the superclass's conformance, so its own properties are silently dropped in both directions — encoding writes only the superclass's keys, and decoding never restores the rest. (A subclass property without a default fails to compile instead: `'required' initializer 'init(from:)' must be provided by subclass of 'Base'`.) Override both directions and call `super`:
 
 ```swift
 class Base: Codable {

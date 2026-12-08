@@ -66,6 +66,6 @@ This page documents the `carplay-templates-ref` skill (in the `axiom-media` suit
 
 ## Resources
 
-**CarPlay Developer Guide** (June 2026): template and category matrix and depth limits p. 14, per-template specs pp. 15–26, asset sizes pp. 28 and 39, Now Playing template code p. 33
+**CarPlay Developer Guide** (October 2026): template and category matrix and depth limits p. 15, per-template specs pp. 16–27, asset sizes pp. 29 and 40, Now Playing template code p. 34
 
 **WWDC**: 2026-212, 2025-216, 2022-10016, 2020-10635, 2018-213

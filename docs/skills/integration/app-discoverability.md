@@ -37,7 +37,7 @@ Do NOT use this skill when:
 - **Six-step discoverability strategy** – App Intents first (everything builds on them), App Shortcuts second (instant availability without user setup), Core Spotlight third (content indexing), NSUserActivity fourth (high-value screens), clear metadata fifth, usage-based boosting sixth
 - **API decision tree** – which framework to use for actions vs. content vs. screens vs. entity linkage
 - **"One evening" implementation pattern** – define 1-3 core intents, add an AppShortcutsProvider, index top-level content, attach NSUserActivity to detail screens, test in Spotlight and Shortcuts
-- **Batch indexing discipline** – never index everything; batch in 100s during background processing; use `beginBatch()`/`endBatch()` for atomic updates on 50,000+ items
+- **Batch indexing discipline** – index in batches during background processing rather than at launch; for a very large library, use batch mode on a named `CSSearchableIndex`, since batching is unsupported on the index `default()` returns
 - **Spotlight debugging checklist** – verification steps, common indexing mistakes table (missing `title`, no keywords, stale unique identifiers, quota issues)
 - **Six anti-patterns** – implementing intents without AppShortcutsProvider, indexing everything, generic intent metadata, no SiriTipView promotion, marking every screen `isEligibleForPrediction`, leaving NSUserActivity disconnected from App Intent entities
 - **Code review checklist** – App Intents, App Shortcuts, Core Spotlight, NSUserActivity, user education, testing

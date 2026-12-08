@@ -7,13 +7,13 @@ Reference for all 12 CarPlay templates — purpose, per-category availability, i
 
 ## Overview
 
-CarPlay apps are built from a fixed set of UI templates that iOS renders onto the CarPlay screen. Your app selects which template to show (the controller) and supplies data (the model); iOS handles the view. Attempting to use an unsupported template for your app category triggers a runtime exception. Source: *CarPlay Developer Guide*, Jun 2026, p.14.
+CarPlay apps are built from a fixed set of UI templates that iOS renders onto the CarPlay screen. Your app selects which template to show (the controller) and supplies data (the model); iOS handles the view. Attempting to use an unsupported template for your app category triggers a runtime exception. Source: *CarPlay Developer Guide*, Oct 2026, p.15.
 
 Your app stacks templates on the screen using `CPInterfaceController.pushTemplate(_:animated:completion:)` and navigates back with `popTemplate(animated:completion:)`. Each category has a maximum depth; attempts to push beyond the depth throw a runtime exception.
 
 ## Template × Category Availability
 
-Source: *CarPlay Developer Guide*, Jun 2026, p.14.
+Source: *CarPlay Developer Guide*, Oct 2026, p.15.
 
 | Template | Audio / Video | Comm | Driving task / Voice conv. | EV / Fueling / Parking / QSR | Public safety | Navigation |
 |---|---|---|---|---|---|---|
@@ -30,18 +30,18 @@ Source: *CarPlay Developer Guide*, Jun 2026, p.14.
 | Search | ●² |   |   | ●² | ●² | ● |
 | Voice control | ●² | ●² | ●¹ | ●² | ●² | ● |
 
-*¹ iOS 26.4 or later (new for driving-task apps; voice-based conversational apps are iOS 26.4+ by definition). ² iOS 27 or later.*
+*¹ From iOS 26.4 (new for driving-task apps; the voice-based conversational category itself starts at iOS 26.4). ² `iOS27`.*
 
 *Search is the exception in the shared EV / Fueling / Parking / QSR column — quick food ordering apps cannot use it.*
 
 ## Template Depth Limits
 
-Source: *CarPlay Developer Guide*, Jun 2026, p.14.
+Source: *CarPlay Developer Guide*, Oct 2026, p.15, which omits video; the video row comes from the `CPInterfaceController.pushTemplate(_:animated:completion:)` doc comment, which lists every category.
 
 | Category | Max template depth |
 |---|---|
 | Audio | 5 |
-| Video | 5 (same as audio) |
+| Video | 5 |
 | Communication | 5 |
 | EV charging | 5 |
 | Parking | 5 |
@@ -49,8 +49,8 @@ Source: *CarPlay Developer Guide*, Jun 2026, p.14.
 | Navigation | 5 |
 | Fueling | 3 |
 | Voice-based conversational | 3 |
-| Driving task | 2 (iOS ≤ 26.3) / 3 (iOS 26.4+) |
-| Quick food ordering | 2 (iOS ≤ 26.3) / 3 (iOS 26.4+) |
+| Driving task | 2 before iOS 26.4; 3 from iOS 26.4 |
+| Quick food ordering | 2 before iOS 26.4; 3 from iOS 26.4 |
 
 The depth includes the root template. Push beyond the limit and CarPlay throws at runtime.
 
@@ -66,7 +66,7 @@ The depth includes the root template. Push beyond the limit and CarPlay throws a
 
 **Category availability**: all.
 
-Source: *Developer Guide* p.15.
+Source: *Developer Guide* p.16.
 
 ---
 
@@ -80,7 +80,7 @@ Source: *Developer Guide* p.15.
 
 **Category availability**: all.
 
-Source: *Developer Guide* p.15.
+Source: *Developer Guide* p.16.
 
 ---
 
@@ -96,7 +96,7 @@ Source: *Developer Guide* p.15.
 
 **Category availability**: Communication, Public safety, Navigation.
 
-Source: *Developer Guide* p.16.
+Source: *Developer Guide* p.17.
 
 ---
 
@@ -113,7 +113,7 @@ Source: *Developer Guide* p.16.
 
 **Category availability**: all.
 
-Source: *Developer Guide* p.16, p.28.
+Source: *Developer Guide* p.17, p.29.
 
 ---
 
@@ -130,7 +130,7 @@ Source: *Developer Guide* p.16, p.28.
 
 **Category availability**: all except Audio / Video.
 
-Source: *Developer Guide* p.17.
+Source: *Developer Guide* p.18.
 
 ---
 
@@ -180,7 +180,7 @@ If your list handler initiates async work and doesn't immediately call `completi
 
 **Category availability**: all.
 
-Source: *Developer Guide* p.18, p.32.
+Source: *Developer Guide* p.19, p.33.
 
 ---
 
@@ -200,7 +200,7 @@ Source: *Developer Guide* p.18, p.32.
 
 **Category availability**: Navigation only.
 
-Source: *Developer Guide* p.36, p.49. For the full navigation-app lifecycle (startup, route guidance, instrument cluster/HUD, metadata), see `carplay-navigation-ref.md`.
+Source: *Developer Guide* p.37, p.50. For the full navigation-app lifecycle (startup, route guidance, instrument cluster/HUD, metadata), see `carplay-navigation-ref.md`.
 
 ---
 
@@ -248,7 +248,7 @@ Configure at connection time, not when pushed — iOS may display the template o
 
 **Category availability**: Audio / Video, Communication, Public safety.
 
-Source: *Developer Guide* p.21-22, p.33.
+Source: *Developer Guide* p.22-23, p.34.
 
 ---
 
@@ -266,7 +266,7 @@ Source: *Developer Guide* p.21-22, p.33.
 
 **Category availability**: Driving task, EV charging, Fueling, Parking, Public safety, Quick food ordering.
 
-Source: *Developer Guide* p.23.
+Source: *Developer Guide* p.24.
 
 ---
 
@@ -284,11 +284,11 @@ Source: *Developer Guide* p.23.
 - Many cars limit when the keyboard may be shown (see *Keyboard and list restrictions* in `carplay-navigation-ref.md`).
 - Results are `CPListItem` elements.
 
-**Category availability**: Navigation, plus Audio/Video, EV charging, Fueling, Parking, and Public safety (iOS 27+). Not available to quick food ordering apps.
+**Category availability**: Navigation, plus Audio/Video, EV charging, Fueling, Parking, and Public safety (`iOS27`). Not available to quick food ordering apps.
 
-**iOS version**: iOS 27+ for categories other than navigation.
+**iOS version**: `iOS27` for categories other than navigation.
 
-Source: *Developer Guide* p.24.
+Source: *Developer Guide* p.25.
 
 ---
 
@@ -308,7 +308,7 @@ Source: *Developer Guide* p.24.
 
 **Category availability**: all.
 
-Source: *Developer Guide* p.25, p.28.
+Source: *Developer Guide* p.26, p.29.
 
 ---
 
@@ -318,29 +318,29 @@ Source: *Developer Guide* p.25, p.28.
 
 **Use when**:
 - CarPlay navigation apps.
-- Voice-based conversational apps (iOS 26.4+).
-- Driving task apps (iOS 26.4+), and all other categories (iOS 27+).
+- Voice-based conversational apps (from iOS 26.4).
+- Driving task apps (from iOS 26.4), and all other categories (`iOS27`).
 
 **Constraints**:
 - Must be displayed while voice-based services are active.
 - To work well with other car audio, activate the audio session only when voice is in use (see *Audio handling* in the Developer Guide).
-- iOS 26.4+: up to 2 action buttons plus leading and trailing navigation bar buttons. Read `CPVoiceControlState.maximumActionButtonCount` rather than hardcoding a count.
+- From iOS 26.4: up to 2 action buttons plus leading and trailing navigation bar buttons. Read `CPVoiceControlState.maximumActionButtonCount` rather than hardcoding a count.
 
 **Category availability**: All categories.
 
-**iOS version**: iOS 26.4+ for driving task and voice-based conversational; iOS 27+ for the other non-navigation categories.
+**iOS version**: from iOS 26.4 for driving task and voice-based conversational; `iOS27` for the other non-navigation categories.
 
-**iOS 27 additions** (`iOS27`):
+**Additions** `iOS27`:
 - `CPVoiceControlState.backgroundImage` (set via `CPVoiceControlState(identifier:titleVariants:image:backgroundImage:repeats:)`) — a background image behind the voice-control UI.
 - Present it as an **overlay** over another template (e.g. over `CPMapTemplate`) instead of full-screen, via `CPInterfaceController.showOverlayTemplate(_:animated:completion:)` / `hideOverlayTemplate(animated:completion:)`. (The overlay is restricted to `CPVoiceControlTemplate` — no other template type may be shown as an overlay.)
 
-Source: *Developer Guide* p.26.
+Source: *Developer Guide* p.27.
 
 ---
 
 ## Asset Size Reference
 
-Source: *Developer Guide* p.28. All sizes are maximum; smaller icons render fine.
+Source: *Developer Guide* p.29. All sizes are maximum; smaller icons render fine.
 
 | Element | Max points | 3x pixels | 2x pixels |
 |---|---|---|---|
@@ -349,11 +349,11 @@ Source: *Developer Guide* p.28. All sizes are maximum; smaller icons render fine
 | Now playing action button | 20 × 20 | 60 × 60 | 40 × 40 |
 | Tab bar icon | 24 × 24 | 72 × 72 | 48 × 48 |
 
-For navigation-specific maneuver symbols and dashboard junction images, see `carplay-navigation-ref.md` (Developer Guide p.39).
+For navigation-specific maneuver symbols and dashboard junction images, see `carplay-navigation-ref.md` (Developer Guide p.40).
 
 ### Trait collection and runtime scale
 
-If you need the CarPlay screen scale at runtime, use `carTraitCollection` (not `traitCollection` — that returns the iPhone screen scale). **Only use `carTraitCollection` for display scale**; other parameters on it return iPhone values, not car values (Dev Guide p.28). For list item image sizing, read `maximumImageSize` on `CPListItem`; for image rows read it on the element (`CPListImageRowItemRowElement`, `…CardElement`, `…CondensedElement`, `…GridElement`, `…ImageGridElement`) — `CPListImageRowItem.maximumImageSize` is deprecated in iOS 26.
+If you need the CarPlay screen scale at runtime, use `carTraitCollection` (not `traitCollection` — that returns the iPhone screen scale). **Only use `carTraitCollection` for display scale**; other parameters on it return iPhone values, not car values (Dev Guide p.29). For list item image sizing, read `maximumImageSize` on `CPListItem`; for image rows read it on the element (`CPListImageRowItemRowElement`, `…CardElement`, `…CondensedElement`, `…GridElement`, `…ImageGridElement`) — `CPListImageRowItem.maximumImageSize` is deprecated in iOS 26.
 
 ### Dark / light adaptation
 
@@ -377,7 +377,7 @@ CarPlay signals light/dark via `contentStyle` on your scene. Observe `contentSty
 
 ## Resources
 
-**Primary source**: *CarPlay Developer Guide*, Jun 2026, pp.14-26, p.33.
+**Primary source**: *CarPlay Developer Guide*, Oct 2026, pp.15-27, p.34.
 
 **Related Axiom skills:**
 

@@ -171,8 +171,8 @@ LIBDISPATCH_COOPERATIVE_POOL_STRICT=1
 Forces the cooperative pool to a single thread, so with only one worker a blocked task
 stalls everything instead of merely occupying one of several threads. Measured on
 macOS 27 / Swift 6.4: 8 concurrent CPU-bound tasks ran on 8 threads without the flag,
-on 1 thread with it. The identifier is present in the libdispatch shipped with the
-iOS 27 simulator runtime.
+on 1 thread with it. The iOS 27 simulator runtime's libdispatch contains the same flag;
+set it under the scheme's Run > Environment Variables.
 
 ## Workflow 4: Priority Inversion
 

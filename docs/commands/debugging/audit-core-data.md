@@ -10,10 +10,10 @@ Scan your Swift codebase and Core Data models for the 5 most common Core Data is
 
 ## What This Command Checks
 
-1. **Schema Migration Safety** – Missing lightweight migration options, schema version mismatches
+1. **Schema Migration Safety** – Missing lightweight migration options on a legacy `NSPersistentStoreCoordinator` setup
 2. **Thread-Confinement Violations** – NSManagedObject accessed from wrong threads
 3. **N+1 Query Patterns** – Relationship access in loops without prefetching
-4. **Production Risk Patterns** – Delete store patterns, missing migration testing
+4. **Production Risk Patterns** – Store deletion outside `#if DEBUG`, `try!` on store loading or saves
 5. **Performance Issues** – Missing batch sizes, no faulting controls
 
 ## When to Use
@@ -30,14 +30,18 @@ Run this command when:
 ### 🔴 Critical Issues (Crashes/Data Loss)
 
 #### Schema Migration Safety
-- Missing `NSMigratePersistentStoresAutomaticallyOption`
-- Store deletion without migration path (100% data loss)
-- Schema changes without version increments
+- Missing `NSMigratePersistentStoresAutomaticallyOption` or `NSInferMappingModelAutomaticallyOption`
+- Multiple model versions with no migration options (every user crashes on update)
 
 #### Thread-Confinement Violations
 - NSManagedObject accessed outside `perform/performAndWait`
 - Objects passed between threads or actors
 - Background fetch without proper context usage
+
+#### Production Risk Patterns
+- `try!` on `addPersistentStore` or `context.save()`
+- Store files removed with `FileManager` outside `#if DEBUG` (permanent data loss)
+- Save helpers with no error handling
 
 ### 🟡 Medium Priority (Performance)
 
@@ -46,23 +50,16 @@ Run this command when:
 - Missing `relationshipKeyPathsForPrefetching`
 - Fetch requests that trigger hundreds of queries
 
-#### Production Risk Patterns
-- Hard-coded store paths
-- Missing migration unit tests
-- No rollback strategy for failed migrations
-
 ### 🟢 Low Priority (Optimization)
 
 #### Performance Issues
 - Missing fetch batch sizes
 - No faulting controls on large datasets
-- Inefficient predicate patterns
 
 ## Running the Audit
 
 ```bash
-# In Claude Code
-/audit-core-data
+/axiom:audit core-data
 ```
 
 The command will:
@@ -75,10 +72,12 @@ The command will:
 ## Example Output
 
 ```
-🔴 CRITICAL: Schema Migration Safety (3 issues)
+🔴 CRITICAL: Schema Migration Safety (1 issue)
   - AppDelegate.swift:45 - Missing migration options
-  - CoreDataStack.swift:23 - Store deletion detected
-  - User.xcdatamodeld — Schema version not incremented
+
+🔴 CRITICAL: Production Risk Patterns (2 issues)
+  - CoreDataStack.swift:23 - Store deletion outside #if DEBUG
+  - PersistenceController.swift:58 - try! on context.save()
 
 🟡 MEDIUM: N+1 Query Patterns (7 issues)
   - UserListView.swift:67 - Relationship access in loop

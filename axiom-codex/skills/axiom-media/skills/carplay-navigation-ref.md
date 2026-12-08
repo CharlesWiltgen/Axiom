@@ -15,19 +15,21 @@ Navigation apps have more capabilities than any other CarPlay category:
 - **HUD metadata** for maneuver display in head-up displays and smaller cluster screens
 - **Multitouch gestures**
 
-This additional surface area carries additional rules. The base-view-is-for-maps-only rule (Dev Guide p.6 rule #2) is the one most navigation devs violate.
+This additional surface area carries additional rules. The base-view-is-for-maps-only rule (Dev Guide p.7 rule #2) is the one most navigation devs violate.
 
 ## Supported Displays
 
-Source: *CarPlay Developer Guide*, Jun 2026, p.34.
+Source: *CarPlay Developer Guide*, Oct 2026, p.35.
 
-Four display surfaces: the center display, CarPlay Dashboard, the instrument cluster, and HUD metadata.
+- Map in the center display; a second map in CarPlay Dashboard or the instrument cluster display; upcoming maneuvers shared with the vehicle (cluster and HUD metadata); touch gestures
+- From iOS 26.4: share the destination, and share the route, with the vehicle
+- `iOS27`: map panels
 
 "Support these capabilities for a seamless experience in all vehicle configurations."
 
 ## Base View
 
-Source: *Developer Guide* p.35, reinforced at p.6 (Guidelines rule #2).
+Source: *Developer Guide* p.36, reinforced at p.7 (Guidelines rule #2).
 
 **Rule:** "The base view must be used exclusively to draw a map, and cannot be used to draw alerts, overlays, or other UI elements. All UI elements that appear on the screen, including the navigation bar and map buttons, must be implemented using other templates."
 
@@ -39,7 +41,7 @@ Source: *Developer Guide* p.35, reinforced at p.6 (Guidelines rule #2).
 
 ## Startup
 
-Source: *Developer Guide* p.42.
+Source: *Developer Guide* p.43.
 
 ### Application scene manifest
 
@@ -99,7 +101,7 @@ Navigation apps declare two CarPlay scenes — one for the main window, one for 
 </dict>
 ```
 
-Source: *Developer Guide* p.63-64.
+Source: *Developer Guide* p.64-65.
 
 ### Scene delegate lifecycle
 
@@ -123,7 +125,7 @@ func templateApplicationScene(
 }
 ```
 
-Retain references to both the `CPInterfaceController` and the `CPWindow` for the duration of the CarPlay session. Source: *Developer Guide* p.42.
+Retain references to both the `CPInterfaceController` and the `CPWindow` for the duration of the CarPlay session. Source: *Developer Guide* p.43.
 
 ### Initial map template buttons
 
@@ -133,7 +135,7 @@ Retain references to both the `CPInterfaceController` and the `CPWindow` for the
 
 ## Route Guidance Lifecycle
 
-Source: *Developer Guide* p.43.
+Source: *Developer Guide* p.44.
 
 ```dot
 digraph routeguidance {
@@ -161,7 +163,7 @@ digraph routeguidance {
 
 "You may present multiple templates in succession to support hierarchical selection. For example, you can show a list template that includes list items which lead to additional sublists when selected. Be sure to set `showsDisclosureIndicator` to `true` for list items that support hierarchical browsing, and push a new list template when the list item is selected. **Hierarchical selections must never exceed five levels of depth.**"
 
-Source: *Developer Guide* p.44.
+Source: *Developer Guide* p.45.
 
 ### Preview
 
@@ -172,15 +174,15 @@ Source: *Developer Guide* p.44.
 - Always provide travel estimates via `CPMapTemplate.updateEstimates(_:for:)` and update them when remaining time or distance changes.
 - You can customize the names of the start, overview, and additional-routes buttons in the trip preview panel.
 
-Source: *Developer Guide* p.44.
+Source: *Developer Guide* p.45.
 
 ### Trip preview panel
 
-Displays up to 12 potential destinations. "The trip preview panel is typically the result of a destination search. When a trip is being previewed, show a visual representation of that trip in your base view." (p.37)
+Displays up to 12 potential destinations. "The trip preview panel is typically the result of a destination search. When a trip is being previewed, show a visual representation of that trip in your base view." (p.38)
 
 ### Route choice panel
 
-Displays potential routes for a trip. "Each route should have a clear description. For example, a summary and optional description for a route could be 'Via I-280 South' and 'Traffic is light.'" (p.37)
+Displays potential routes for a trip. "Each route should have a clear description. For example, a summary and optional description for a route could be 'Via I-280 South' and 'Traffic is light.'" (p.38)
 
 ### Map panels `iOS27`
 
@@ -218,7 +220,7 @@ reports edits via `mapTemplate(_:didRequestToRemove:)` (the ObjC selector is
 (both `[String]`) so the display string can be shortened to fit the vehicle's width — pick from the
 variants rather than truncating a single string yourself.
 
-**EV charging** `iOS27` — `CPChargingStationConnection` describes a charger a vehicle can route to: a `connector` (`CPChargingStationConnectionConnector` — `.ccs1`/`.ccs2`/`.j1772`/`.chaDeMo`/`.mennekes`/`.gbtDC`/`.gbtAC`/`.nacsDC`/`.nacsAC`), a `voltage` (`Measurement<UnitElectricPotentialDifference>`), and a `power` (`Measurement<UnitPower>`). Surface it as a `CPMapPanelItem` so the driver can pick a charging stop; an EV vehicle can also propose one back through CarPlay's route-sharing flow (`CPMapTemplateDelegate.mapTemplateShouldProvideRouteSharing` + `CPTrip.routeSegmentsAvailableForRegion`, iOS 26.4+).
+**EV charging** `iOS27` — `CPChargingStationConnection` describes a charger a vehicle can route to: a `connector` (`CPChargingStationConnectionConnector` — `.ccs1`/`.ccs2`/`.j1772`/`.chaDeMo`/`.mennekes`/`.gbtDC`/`.gbtAC`/`.nacsDC`/`.nacsAC`), a `voltage` (`Measurement<UnitElectricPotentialDifference>`), and a `power` (`Measurement<UnitPower>`). Surface it as a `CPMapPanelItem` so the driver can pick a charging stop; an EV can also ask to add a charging stop while you share your route (see *Share route with the vehicle* below).
 
 Source: WWDC26-212; CarPlay SDK headers (iOS 27.0).
 
@@ -239,7 +241,7 @@ func mapTemplate(_ mapTemplate: CPMapTemplate, startedTrip trip: CPTrip, using r
 }
 ```
 
-Source: *Developer Guide* p.45.
+Source: *Developer Guide* p.46.
 
 ### View trip information and upcoming maneuvers
 
@@ -254,13 +256,13 @@ During turn-by-turn guidance, update `upcomingManeuvers` with information on upc
 
 If you provide a second maneuver, customize its appearance via `CPManeuverDisplayStyle` returned by `CPMapTemplateDelegate`. The display style only applies to the second maneuver.
 
-Source: *Developer Guide* p.46.
+Source: *Developer Guide* p.47.
 
 ### Lane guidance (via the second maneuver)
 
 "If your app provides lane guidance information, you must use the second maneuver to show lane guidance. Create a second maneuver containing `symbolSet` with dark and light images that occupy the full width of the guidance panel (**maximum size 120pt × 18pt**), provide an empty array for `instructionVariants`, and in the `CPMapTemplateDelegate`, return a symbol style of `CPManeuverDisplayStyleSymbolOnly` for the maneuver."
 
-Source: *Developer Guide* p.47. The guide is written against the Objective-C API; in Swift that constant is spelled `.symbolOnly`.
+Source: *Developer Guide* p.48. The guide is written against the Objective-C API; in Swift that constant is spelled `.symbolOnly`.
 
 ### Estimate updates
 
@@ -286,7 +288,7 @@ mapTemplate.present(navigationAlert: alert, animated: true)
 
 Alerts support longer subtitle text, no action buttons (simple close), and action buttons with custom colors.
 
-Source: *Developer Guide* p.47.
+Source: *Developer Guide* p.41, p.48.
 
 #### Avatar alerts and an action array `iOS27`
 
@@ -321,20 +323,62 @@ rather than hardcoding — `CPNavigationAlert.maximumActionsCount`,
 
 "When route guidance is paused, canceled, or finished, call the appropriate method in `CPNavigationSession`. In some cases, CarPlay route guidance may be canceled by the system. For example, if the car's native navigation system starts route guidance, CarPlay route guidance automatically terminates. In this case, your delegate will receive `mapTemplateDidCancelNavigation` and you should end route guidance immediately."
 
-Source: *Developer Guide* p.48, reinforcing navigation rule #6 on p.6.
+Source: *Developer Guide* p.49, reinforcing navigation rule #6 on p.7.
 
 ### Re-route (segments form from iOS 26.4)
 
-"When route guidance is paused you can return to an active guidance state by using the `CPNavigationSession` method `resumeTrip(updatedRouteSegments:currentSegment:rerouteReason:)` (**iOS 26.4+**)."
+"When route guidance is paused you can return to an active guidance state by using the `CPNavigationSession` method `resumeTrip(updatedRouteSegments:currentSegment:rerouteReason:)`." That method is iOS 26.4.
 
 The earlier form, `resumeTrip(updatedRouteInformation:)` with a `CPRouteInformation` object, is **deprecated as of iOS 26.4** — keep it only for deployments that still target 26.0 through 26.3. iOS 27 adds `resumeNavigation(updatedTrip:…)` for when the destination itself changes (see *Reroute with a replacement trip* below).
 
-Source: *Developer Guide* p.48.
+Source: *Developer Guide* p.49.
 
-### Route sharing `iOS27`
+### Share destination with the vehicle — from iOS 26.4
 
-The built-in system can consume your route to drive vehicle features (range estimation, charging
-stops, cluster displays). `CPNavigationSession` exposes both halves:
+Lets the driver hand your trip's destination to the vehicle's built-in navigation. Set
+`hasShareableDestination = true` on the `CPTrip`; if the vehicle can accept a destination, a share
+button appears during route selection, followed by a confirmation alert. CarPlay sends the trip's
+`destinationWaypoint` (name, address, coordinates), not the deprecated `destination` map item.
+`CPMapTemplateDelegate` reports the outcome:
+
+| Callback | When |
+|---|---|
+| `mapTemplate(_:willShareDestinationFor:)` | the destination is about to be sent |
+| `mapTemplate(_:didShareDestinationFor:)` | the vehicle accepted it |
+| `mapTemplate(_:didFailToShareDestinationFor:error:)` | the vehicle could not use it |
+
+Source: *CarPlay Developer Guide*, Oct 2026, p.60.
+
+### Share route with the vehicle — from iOS 26.4
+
+Vehicles with driver-assistance or EV routing features work best when they know your route: they
+may offer lane guidance, match their own route to yours, or give feedback based on charge state.
+
+- Opt in by returning `true` from `mapTemplateShouldProvideRouteSharing(_:)`. Per trip,
+  `CPTrip.routeSegmentsAvailableForRegion` (default `true`) turns it off where it isn't available,
+  such as an unsupported region.
+- Fill the session's `routeSegments` in chronological order with `addRouteSegments(_:)`, and keep
+  `currentSegment` current as the trip progresses. A `CPRouteSegment` is one leg: origin,
+  destination, coordinates, maneuvers, and lane guidance.
+- To change the route, `pauseTrip(for:description:)`, then
+  `resumeTrip(updatedRouteSegments:currentSegment:rerouteReason:)` with the new segments.
+- `mapTemplate(_:didReceiveUpdatedRouteSource:)` reports how the vehicle is using your destination
+  and route (`CPRouteSource`).
+
+**Vehicle-initiated waypoints.** While navigating, a vehicle can ask to add a stop, such as an EV
+adding a charger: `mapTemplate(_:didRequestToInsert:into:completion:)` delivers a
+`CPNavigationWaypoint` and the segment. Call the completion with updated `CPTravelEstimates` to use
+the default UI, then watch `mapTemplate(_:waypoint:accepted:forSegment:)`; leave it uncalled to show
+your own UI. Once the stop is accepted, pause the trip and resume it with segments that include it.
+When not navigating, the request arrives as `mapTemplate(_:didReceiveRequestForDestination:)`: show
+a trip preview for that destination.
+
+Source: *CarPlay Developer Guide*, Oct 2026, p.61.
+
+#### Route-sharing state `iOS27`
+
+`CPNavigationSession` reports whether the vehicle supports route sharing and whether a vehicle
+feature is using it:
 
 | Property | Meaning |
 |---|---|
@@ -382,7 +426,7 @@ session.optionsPanel = CPMapPanel(/* sections, button configuration */)
 
 ## Multitouch
 
-Source: *Developer Guide* p.49, *WWDC25-216*.
+Source: *Developer Guide* p.50, *WWDC25-216*.
 
 "Many vehicles support touch gestures to zoom, pitch, and rotate maps. If a vehicle supports touch gestures in CarPlay, drivers can also interact with your navigation app."
 
@@ -392,11 +436,11 @@ Source: *Developer Guide* p.49, *WWDC25-216*.
 - **Pitch**: two-finger slide up, two-finger slide down.
 - **Rotate**: two-finger clockwise rotate, two-finger counterclockwise rotate.
 
-Respect the HIG: "Touch gestures must only be used for their intended purpose on the map (pan, zoom, pitch, and rotate)." (*Developer Guide* p.6 navigation rule #5).
+Respect the HIG: "Touch gestures must only be used for their intended purpose on the map (pan, zoom, pitch, and rotate)." (*Developer Guide* p.7 navigation rule #5).
 
 ## Keyboard and List Restrictions
 
-Source: *Developer Guide* p.50.
+Source: *Developer Guide* p.51.
 
 "Some cars limit keyboard use and the lengths of lists while driving. iOS automatically disables the keyboard and reduces list lengths when the car indicates it should do so. However, if your app needs to adjust other user interface elements in response to these changes, you can receive notifications when the limits change."
 
@@ -419,7 +463,7 @@ func sessionConfiguration(
 
 ## Voice Prompts
 
-Source: *Developer Guide* p.51-52, and *Developer Guide* p.6 navigation rule #7 ("Correctly handle audio").
+Source: *Developer Guide* p.52-53, and *Developer Guide* p.7 navigation rule #7 ("Correctly handle audio").
 
 ### Audio session configuration
 
@@ -461,7 +505,7 @@ Check `AVAudioSession.promptStyle` before playing each voice prompt:
 
 ## Second Map in CarPlay Dashboard or Instrument Cluster
 
-Source: *Developer Guide* p.53-54.
+Source: *Developer Guide* p.54-55.
 
 "People using your navigation app want to see important information, even when your app is not the foreground app in CarPlay."
 
@@ -490,7 +534,7 @@ Observe safe areas and light/dark mode (via `contentStyle` on the cluster scene,
 
 ## Metadata in Instrument Cluster or HUD
 
-Source: *Developer Guide* p.55-58. "Metadata can include maneuver state, maneuver type (e.g. 'turn right', 'make a U-turn'), junction type, and lane guidance information."
+Source: *Developer Guide* p.56-59. "Metadata can include maneuver state, maneuver type (e.g. 'turn right', 'make a U-turn'), junction type, and lane guidance information."
 
 ### Declaring support
 
@@ -553,11 +597,11 @@ Lane angles specify angles (or a single angle) between -180° and +180°. Lane s
 | `good` | The vehicle can take this lane, but may need to move lanes again before upcoming maneuvers |
 | `preferred` | The vehicle should take this lane to be in the best position for upcoming maneuvers |
 
-Source: *Developer Guide* p.58.
+Source: *Developer Guide* p.59.
 
 ## Maneuver Symbol Asset Sizes
 
-Source: *Developer Guide* p.39. Provide variants for light and dark interfaces.
+Source: *Developer Guide* p.40. Provide variants for light and dark interfaces.
 
 | Element | Max points | 3x pixels | 2x pixels |
 |---|---|---|---|
@@ -573,7 +617,7 @@ By default `symbolImage` defines what appears in both your app and the CarPlay D
 
 ## Testing Your Navigation App
 
-Source: *Developer Guide* p.61-62. Test different display configurations to ensure your map drawing code works correctly. CarPlay supports landscape and portrait and scales from 2x at low resolutions to 3x at high resolutions.
+Source: *Developer Guide* p.62-63. Test different display configurations to ensure your map drawing code works correctly. CarPlay supports landscape and portrait and scales from 2x at low resolutions to 3x at high resolutions.
 
 ### Recommended screen sizes
 
@@ -620,7 +664,7 @@ In CarPlay Simulator, start an active navigation session, click **Navigation** t
 
 ## Resources
 
-**Primary source**: *CarPlay Developer Guide*, Jun 2026, pp.34-64.
+**Primary source**: *CarPlay Developer Guide*, Oct 2026, pp.35-65.
 
 **Related Axiom skills:**
 

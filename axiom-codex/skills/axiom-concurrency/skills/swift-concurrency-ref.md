@@ -853,11 +853,10 @@ Match `concurrency` to the work's profile: 2–4 for CPU-bound work, 8–16 for 
 
 | Gotcha | Symptom | Fix |
 |---|---|---|
-| async let unused | Work still executes; the only signal is a #NoUsage warning | Assign all async let results or use withDiscardingTaskGroup |
+| async let never awaited | The child still starts, then is implicitly cancelled and awaited at scope exit; the only signal is `initialization of immutable value 'x' was never used` (#NoUsage) | Await the binding, or use withDiscardingTaskGroup |
 | TaskGroup accumulating memory | Memory grows with 10K+ tasks | Process results as they arrive, don't collect all |
 | Capturing mutable state in addTask | "Mutation of captured var" | Use let binding or actor |
 | Not handling partial failure | Some tasks succeed, some fail | Use group.next() and handle errors individually |
-| async let never awaited | "initialization of immutable value was never used" (#NoUsage) | Await the binding, or use withDiscardingTaskGroup |
 | Returning from group early | Remaining tasks still run | Call group.cancelAll() before returning |
 
 ---
@@ -1331,11 +1330,11 @@ func fastBridge() async -> Data {
 
 **Use checked continuations during development, switch to unsafe only after thorough testing and when profiling shows the check is a bottleneck.**
 
-### Single-Resume `Continuation` (OS27 — limited through 27.1)
+### Single-Resume `Continuation` (OS27 — limited through 27.3)
 
 Swift 6.4 adds `withContinuation`, vending a `~Copyable` `Continuation` whose `resume` methods are `consuming` — so a **double-resume is a build error** (`'c' consumed more than once`) rather than a runtime crash. It is the statically-checked successor to `withCheckedContinuation`.
 
-**Not a drop-in replacement in 27.0 or 27.1.** Because the continuation is `~Copyable`, resuming it from an `@escaping` callback does not compile — `noncopyable 'c' cannot be consumed when captured by an escaping closure or borrowed by a non-Escapable type` — which is exactly the delegate / completion-handler bridging that `withCheckedContinuation` is for. Only synchronous resume inside the `withContinuation` body works today; never-resuming is **not** diagnosed.
+**Not a drop-in replacement through 27.3.** Because the continuation is `~Copyable`, resuming it from an `@escaping` callback does not compile — `noncopyable 'c' cannot be consumed when captured by an escaping closure or borrowed by a non-Escapable type` — which is exactly the delegate / completion-handler bridging that `withCheckedContinuation` is for. Only synchronous resume inside the `withContinuation` body works today; never-resuming is **not** diagnosed.
 
 ```swift
 @available(anyAppleOS 27, *)
@@ -1347,7 +1346,7 @@ func value() async -> Int {
 }
 ```
 
-Keep `withCheckedContinuation` for real callback bridging: Xcode 27.0 and 27.1 (swiftlang-6.4.0.34.1) ship with the escaping-closure limitation (re-probed at SIL on both builds). On a newer toolchain, compile the commented escaping line before relying on it.
+Keep `withCheckedContinuation` for real callback bridging: Xcode 27.0 through the 27.3 RC (swiftlang-6.4.4.3.6) ship with the escaping-closure limitation (re-probed at SIL on 27.0, 27.1 and the 27.3 RC). On a newer toolchain, compile the commented escaping line before relying on it.
 
 ### Continuation Gotcha Table
 

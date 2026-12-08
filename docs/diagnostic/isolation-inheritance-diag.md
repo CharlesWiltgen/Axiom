@@ -20,8 +20,8 @@ Use when you're experiencing:
 - PhotoKit `PHPhotoLibrary.performChanges` blocks crashing when called from a `@MainActor` type
 - Combine `.map` / `.filter` / `.sink` operators crashing when the publisher emits off-main
 - `NotificationCenter.default.publisher(...).sink` crashing when notifications are posted from background threads
-- Delegate methods on `@MainActor` classes (`AVAudioPlayerDelegate`, `WKNavigationDelegate`, `URLSessionDelegate`) crashing on a framework callback
-- `PHPhotoLibraryChangeObserver` or `CLLocationManagerDelegate` conformance errors where the compiler's `@preconcurrency` fix-it produces a clean build that still crashes
+- Delegate methods on `@MainActor` classes (`URLSessionDelegate` and others with background-queue callbacks) crashing on a framework callback
+- `PHPhotoLibraryChangeObserver` or `CLLocationManagerDelegate` conformances that crash on device after a clean build, whether from the compiler's `@preconcurrency` fix-it or from an isolated conformance the compiler inferred without any error
 - `MainActor.assumeIsolated` crashing when the caller turns out not to be on main
 - Stale state or precondition failures after `await` inside actors (reentrancy)
 
@@ -97,7 +97,7 @@ For Combine, the position of `.receive(on:)` matters: it must come *before* any 
 
 When a class is `@MainActor`, every method inherits that isolation, including delegate methods. SDKs that deliver callbacks on their own queues then trip the runtime check.
 
-For nonisolated `@objc` protocols such as `PHPhotoLibraryChangeObserver` and `CLLocationManagerDelegate`, Swift 6 rejects the `@MainActor` conformance at compile time, and the trap is the fix-it menu. Two of its three options, `@preconcurrency` and an isolated conformance, build clean and still crash on device, because the compiler can't see the SDK's call site. Only `nonisolated` on the method is correct:
+For nonisolated `@objc` protocols such as `PHPhotoLibraryChangeObserver` and `CLLocationManagerDelegate`, what Swift 6 does with a `@MainActor` conformance depends on `InferIsolatedConformances`. Without it, the conformance is a compile error, and the trap is the fix-it menu: two of its three options, `@preconcurrency` and an isolated conformance, build clean and still crash on device, because the compiler can't see the SDK's call site. With it on (`SWIFT_APPROACHABLE_CONCURRENCY = YES`, which new Xcode projects set), there's no error at all: the compiler silently infers the isolated conformance, which crashes the same way. Only `nonisolated` on the method is correct:
 
 ```swift
 // ✅ nonisolated matches the protocol's real signature, then hop to the main actor
@@ -109,7 +109,7 @@ final class GalleryModel: NSObject, PHPhotoLibraryChangeObserver {
 }
 ```
 
-The same applies to `AVAudioPlayerDelegate`, `WKNavigationDelegate`, `URLSessionDelegate`, and any SDK delegate that doesn't document main-thread delivery.
+The same applies to `URLSessionDelegate` and any SDK delegate that doesn't document main-thread delivery.
 
 To move work *off* the main actor, use `Task { @concurrent in }` (Swift 6.2 and later) rather than `Task.detached`, which drops the task's priority and `@TaskLocal` values such as trace IDs.
 

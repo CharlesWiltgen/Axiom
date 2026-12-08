@@ -77,8 +77,8 @@ Run all 7 existing detection patterns. For every grep match, use Read to verify 
 **Search**:
 - `apiKey.*=.*"[^"]+"`, `api_key.*=.*"[^"]+"`, `secret.*=.*"[^"]+"`, `token.*=.*"[^"]+"`, `password.*=.*"[^"]+"`
 - AWS: `AKIA[0-9A-Z]{16}`
-- OpenAI: `sk-[a-zA-Z0-9]{24,}`
-- GitHub: `ghp_[a-zA-Z0-9]{36}`
+- OpenAI: `\bsk-(proj-)?[A-Za-z0-9_-]{20,}`
+- GitHub: `ghp_[a-zA-Z0-9]{36}`, `github_pat_[A-Za-z0-9_]{22,}`
 - PEM: `-----BEGIN.*PRIVATE KEY-----`
 
 **Issue**: Keys are extractable from binary via `strings` or Hopper

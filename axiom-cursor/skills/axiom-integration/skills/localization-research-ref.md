@@ -209,7 +209,7 @@ Edit scheme → Run → Options → **Application Language**:
 
 | Setting | Purpose |
 |---------|---------|
-| **Accented Pseudolanguage** | Accents every character. Measured: the character count is unchanged (16 → 16; 42 UTF-8 bytes) because the diacritics are combining marks — a character-set test, not a length test. |
+| **Accented Pseudolanguage** | Accents every character. Measured on `Welcome to WWDC!`: still 16 Swift `Character`s (16 → 42 UTF-8 bytes) because the diacritics are combining marks — a character-set test, not a length test. |
 | **Right-to-Left Pseudolanguage** | Mirrors layout, reverses text direction. Stress-tests RTL without needing Arabic/Hebrew content. |
 | **Double-Length Pseudolanguage** | Duplicates every string. Extreme stress test for wrapping/truncation. |
 | **Bounded String Pseudolanguage** | Wraps each string in `[# ... #]` brackets (measured: `Welcome to WWDC!` → `[# Welcome to WWDC! #]`). Reveals non-localized (hardcoded) strings instantly. |

@@ -11,7 +11,7 @@ Scan SwiftUI code for architectural anti-patterns (launches `swiftui-architectur
 ## What It Checks
 
 ### Correctness
-- **Async Boundaries**: Detects `withAnimation` patterns that cross `await` boundaries
+- **Async Boundaries**: Detects `Task {}` and `.task` bodies in views that run multi-step business logic, such as `URLSession` or `FileManager` calls, instead of delegating to a model
 - **Source of Truth**: Detects `@State var item: Item` patterns that copy passed-in models
 
 ### Testability & Separation

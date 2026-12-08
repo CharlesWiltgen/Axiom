@@ -75,10 +75,10 @@ Run all 8 existing detection patterns. For every grep match, use Read to verify 
 
 ### 1. Unnecessary Copies (HIGH)
 
-**Pattern**: Large structs passed by value without ownership annotations
-**Search**: Structs with >5 stored properties or containing Array/Dictionary — check functions that take them as parameters without `borrowing`, `consuming`, or `inout`. For custom COW types, check for missing `isKnownUniquelyReferenced` before mutation.
-**Issue**: Expensive implicit copies on every function call; COW types without uniqueness check copy on every mutation
-**Fix**: Use `borrowing` for read-only, `consuming` for ownership transfer; add `isKnownUniquelyReferenced` guard in COW mutating methods
+**Pattern**: Large struct parameters that the callee stores or mutates; COW types without a uniqueness check
+**Search**: Structs with >5 stored properties or containing Array/Dictionary — find ordinary functions and methods that take one as a parameter and then store it (`self.x = param`, appending it to a collection) or copy it into a `var` to mutate, with no `consuming` or `inout`. For custom COW types, check for missing `isKnownUniquelyReferenced` before mutation.
+**Issue**: Ordinary function parameters are already borrowed (+0), so passing a large struct costs nothing until the callee stores or mutates it. Storing it then retains every reference field, and mutating a copy whose COW buffer is still shared copies the storage. COW types without a uniqueness check copy on every mutation.
+**Fix**: `consuming` on a parameter the callee stores or mutates, so a caller passing its last use moves the value instead of copying it; `inout` when the caller wants the mutation back; add an `isKnownUniquelyReferenced` guard in COW mutating methods. Never flag a read-only parameter for lacking `borrowing`: that is the default and generates identical code. Initializer and setter parameters are already owned (`consuming`), so don't flag those either.
 **Note**: Only flag for large types. Small structs (2-3 fields, no collections) are fine by value.
 
 ### 2. Excessive ARC Traffic (CRITICAL)
@@ -114,7 +114,7 @@ Run all 8 existing detection patterns. For every grep match, use Read to verify 
 **Pattern**: Structs with collections or many properties passed by value
 **Search**: Structs containing `var.*: \[`, `var.*: Dictionary`, `var.*: Set` — structs with Array/Dictionary/Set as stored properties
 **Issue**: COW copy-on-write semantics mean sharing is cheap, but mutation triggers full copy
-**Fix**: Use `borrowing`/`consuming`, or switch to class for frequently-mutated large types
+**Fix**: `consuming` or `inout` where a callee mutates a parameter, so the buffer stays unique; or switch to a class for frequently-mutated large types
 
 ### 7. Inlining Issues (LOW)
 
@@ -174,7 +174,7 @@ Also note overlaps with other auditors:
 
 | Metric | Value |
 |--------|-------|
-| Value type efficiency | N large structs, M with ownership annotations (Z%) |
+| Value type efficiency | N large-struct parameters stored or mutated by the callee, M taken `consuming`/`inout` (Z%) |
 | ARC discipline | N weak references, M appropriate (Z% correct weak/unowned) |
 | Generic specialization | N `any` usages, M that could be `some` or concrete (Z% specialized) |
 | Collection efficiency | N append loops, M with reserveCapacity (Z%) |

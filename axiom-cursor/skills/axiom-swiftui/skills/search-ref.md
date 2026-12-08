@@ -195,7 +195,7 @@ Pass a `suggestions` closure to `.searchable`:
 }
 ```
 
-The 27.2 SDK marks this overload deprecated with the message "Use the searchable modifier with the searchSuggestions modifier" — the diagnostic is still gated, so the compiler stays silent and existing code needs no change.
+The SDK soft-deprecates this overload (`deprecated: 100000.0`, a future release) with the message "Use the searchable modifier with the searchSuggestions modifier". A soft deprecation produces no compiler warning, so existing code needs no change yet.
 
 The current spelling splits the suggestions into their own modifier:
 

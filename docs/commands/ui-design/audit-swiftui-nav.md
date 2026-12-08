@@ -12,7 +12,7 @@ Scan SwiftUI navigation for architecture and correctness issues (launches `swift
 
 ### Critical Issues
 - **Deep link gaps**: Missing `.onOpenURL` or URL scheme registration
-- **State corruption**: Mixing `NavigationLink` types incorrectly
+- **Unregistered deep link destinations**: A deep link pushes a type with no matching `.navigationDestination`
 
 ### High Priority
 - **Missing NavigationPath**: Prevents programmatic navigation

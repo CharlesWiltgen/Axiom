@@ -665,7 +665,7 @@ func loadImage(
 
 **Use case**: Keep your gallery UI in sync with Photos app.
 
-`PHPhotoLibraryChangeObserver` is **nonisolated** — the callback arrives on an arbitrary serial queue. Under Swift 6, conforming a `@MainActor` type without marking the method `nonisolated` is a compile error, and two of the compiler's three fix-its (`@preconcurrency`, isolated conformance) build clean but crash on device with `_dispatch_assert_queue_fail`. See axiom-concurrency (skills/isolation-inheritance-diag.md).
+`PHPhotoLibraryChangeObserver` is **nonisolated** — the callback arrives on an arbitrary serial queue. Without `InferIsolatedConformances`, conforming a `@MainActor` type without marking the method `nonisolated` is a Swift 6 compile error, and two of the compiler's three fix-its (`@preconcurrency`, isolated conformance) build clean but crash on device with `_dispatch_assert_queue_fail`. With `InferIsolatedConformances` on (`SWIFT_APPROACHABLE_CONCURRENCY = YES`, which new Xcode projects set), there is no error: the compiler silently infers the isolated conformance, which crashes the same way. See axiom-concurrency (skills/isolation-inheritance-diag.md).
 
 ```swift
 import Photos

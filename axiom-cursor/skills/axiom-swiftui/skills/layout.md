@@ -245,7 +245,7 @@ ScrollView { CheckoutForm() }
     .scrollBounceBehavior(.basedOnSize)   // no bounce while everything fits
 ```
 
-**View identity survives the flip:** `ViewThatFits` keeps every branch in the tree and only changes which one it displays, so `@State` inside `CheckoutForm` is preserved when the fit flips — measured across a fit flip, the branch came back with the same state, while the same child behind an `if`/`else` was rebuilt with fresh state. Drafts and focus still belong in the model (see State Survives the Transition below).
+**State does not carry across the flip:** the two `CheckoutForm`s are separate views, each with its own `@State`, so what the user typed into one isn't in the other. Measured on iOS 27.3: the first branch kept its state across repeated flips, but the `ScrollView` branch came back with fresh state every time, as did both children of an `if`/`else`. Keep drafts and focus in the model (see State Survives the Transition below).
 
 ---
 
@@ -345,7 +345,7 @@ NavigationSplitView {
 Apple's guideline above is about *layout* reverting; the same bar applies to *state*. A resize or a stack↔split adaptation must not cost the user their place — scroll position, selection, focus, a half-typed draft, playing media. State survives when two things are true:
 
 1. **It lives in your model, not in the view tree.** Anything held in `@State` inside a view that only exists in one layout branch dies when the branch switches.
-2. **View identity is preserved across the change.** `if wide { HStack {...} } else { VStack {...} }` destroys and recreates the children — with their scroll positions, focus, and in-flight text — even if your model is intact. Use `AnyLayout`/`ViewThatFits` (see Tool Selection and Patterns 1-2 above; the `swiftui-layout-auditor` flags this as identity loss).
+2. **View identity is preserved across the change.** `if wide { HStack {...} } else { VStack {...} }` destroys and recreates the children — with their scroll positions, focus, and in-flight text — even if your model is intact. Use `AnyLayout` (see Pattern 2 above; the `swiftui-layout-auditor` flags this as identity loss).
 
 #### Where each kind of state lives
 

@@ -75,7 +75,7 @@ var body: some View {
 }
 ```
 
-**Output interpretation** (measured on iOS 27.2):
+**Output interpretation** (measured on iOS 27.2 and 27.3):
 ```
 MyView: @self, @identity, __count changed.
   - One line per body call, every cause of that call comma-joined on it, and a period at the end
@@ -1246,7 +1246,7 @@ SwiftUI previews don't always match simulator behavior:
 
 `xcrun simctl` accepts the literal `booted` for "whichever device happens to be booted", which stops meaning the device you want the moment a second one is running. The two commands in this section fail differently when that happens:
 
-- `simctl io … screenshot` **fails silently** — exit 0, no error, and you get a PNG of another device (a booted Apple TV's TVOut display) that reads as a plausible before/after image
+- `simctl io … screenshot` **fails silently** — exit 0, no error, and you get a PNG of another device that reads as a plausible before/after image
 - `simctl openurl` **fails loudly** — `An error was encountered processing the command (domain=LSApplicationWorkspaceErrorDomain, code=115): Simulator device failed to open debug://problem-screen.`
 
 Resolve the UDID once and pass it to every command:

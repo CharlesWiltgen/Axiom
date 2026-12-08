@@ -1,7 +1,7 @@
 
 # SharePlay (GroupActivities) — API Reference
 
-Signatures verified against the iOS 27 SDK `.swiftinterface`. **Nothing was added to GroupActivities in the 27 SDK line** — the iOS and visionOS interfaces are identical between the 27.0 and 27.2 SDKs apart from their header lines.
+Signatures verified against the iOS 27 SDK `.swiftinterface`. **Nothing was added to GroupActivities in the 27 SDK line** — through the 27.3 SDK, neither the iOS nor the visionOS interface carries a 27.x availability annotation.
 
 Every symbol below is `@available(watchOS, unavailable)`.
 

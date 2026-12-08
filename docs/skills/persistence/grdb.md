@@ -71,7 +71,7 @@ Questions you can ask your assistant that will draw from this skill:
 - Batching writes in a single transaction
 - Prepared statements
 - Index creation and `EXPLAIN QUERY PLAN`
-- `db.trace` for profiling slow queries
+- `db.trace(options: .profile)` for timing slow queries
 
 ### Encryption at Rest
 - When SQLCipher is the answer and when file-level Data Protection already is

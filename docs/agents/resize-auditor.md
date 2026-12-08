@@ -12,7 +12,7 @@ Scans UIKit code, Info.plist, and the scene manifest for assumptions that can br
 - Checks iPhone Duo readiness — per-side safe-area math, hand-built bars that can't move to the side, and window requests without error handling
 - Reasons about completeness: minimum window size, resize throttling, per-scene state restoration, multi-window opt-in
 - Produces a Resize Readiness Score (RESIZE-READY / PARTIAL / FIXED-CANVAS)
-- Can finish with `axui resize sweep` on a simulator that supports app resizing. The report records effective sizes, a capture for each breakpoint, and any requested identifier assertion.
+- Recommends validating the fixes with a scoped `axui resize sweep` on a simulator that supports app resizing, which records effective sizes, a capture for each breakpoint, and any requested identifier assertion
 
 ## How to Use
 

@@ -14,9 +14,9 @@ Launches the **spm-conflict-resolver** agent. It reads `Package.swift` and `Pack
 ## What It Checks
 
 1. **Version conflicts** – two packages requiring incompatible versions of a shared transitive dependency
-2. **"No such module"** – traced back to an unresolved package, a renamed product, or a target that never declared the dependency
-3. **Duplicate symbol link errors** – usually the same package vendored twice through different paths
-4. **Swift 6 compatibility** – packages that don't build under the language mode your target uses
+2. **"No such module"** – a dependency of a dependency missing because `Package.resolved` is stale or corrupted
+3. **Duplicate symbol link errors** – a binary target that embeds a library you also get as a package, or a static product linked into two targets in one process
+4. **Swift 6 compatibility** – dependencies whose tools version is newer than your toolchain, or that fail to compile after adopting Swift 6 mode
 5. **Resolution vs. build failures** – distinguishing "SPM cannot pick versions" from "SPM picked versions that don't compile together"
 
 ## Usage

@@ -139,12 +139,13 @@ Run all 11 detection patterns. For every grep match, use Read to verify the surr
 
 ### Pattern 9: Batch Insert Outside Transaction (MEDIUM/MEDIUM)
 
-**Issue**: Each INSERT outside a transaction triggers a disk sync. 1000 inserts = 1000 syncs = 30 seconds instead of < 1 second.
+**Issue**: Each INSERT outside a transaction is its own commit, with its own disk sync, so a loop of N inserts pays N commits where one transaction pays one. In GRDB this happens when the loop opens a write per item (`for item in items { try dbQueue.write { … } }`) or runs inside `inDatabase` / `writeWithoutTransaction`, which do not open a transaction.
 **Search**:
-- `for\s+\w+\s+in\s+\w+\s*\{` — loop headers
-- `\.insert\(db\)`, `execute\(sql:` — insert sites; Read whether the enclosing loop sits inside `db.write { }` or `db.inTransaction { }`
-**Verify**: Read matching files; check whether the loop is inside `db.write { }` or `db.inTransaction { }`.
-**Fix**: Wrap in a single transaction: `try db.write { db in for item in items { try item.insert(db) } }`
+- `for\s+.+?\s+in\s+.+\{` — loop headers (also matches tuple patterns, `.enumerated()`, `self.items`, `try fetchAll(db)`)
+- `\.(insert|upsert|save|inserted|insertAndFetch|upsertAndFetch)\(db`, `execute\(sql:` — insert sites
+- `inDatabase\s*\{`, `writeWithoutTransaction\s*\{` — non-transactional access
+**Verify**: Read matching files; flag a loop that calls `write` per iteration, or a loop inside `inDatabase` / `writeWithoutTransaction`. A loop already inside one `write { }` or `inTransaction { }` is fine.
+**Fix**: Wrap in a single transaction: `try dbQueue.write { db in for item in items { try item.insert(db) } }`
 
 ### Pattern 10: CREATE TABLE/INDEX Without IF NOT EXISTS (MEDIUM/LOW)
 

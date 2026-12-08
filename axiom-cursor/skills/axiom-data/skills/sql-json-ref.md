@@ -260,7 +260,7 @@ struct Player: Codable, FetchableRecord, PersistableRecord {
 }
 ```
 
-GRDB's default `databaseJSONEncoder(for:)` already sorts keys — its comment is "guarantee some stability in order to ease record comparison" — and it also sets `.base64` for `Data`, `.millisecondsSince1970` for `Date`, `.throw` for non-conforming floats, and the `databaseEncodingUserInfo` dictionary; the default decoder mirrors all four. Override it only to change one of those, and keep the rest. A bare `JSONEncoder` writes a `Date` as its reference-date offset (`-978307200` for the epoch, where GRDB writes `0`), which GRDB's default decoder then reads back as 1969 — an on-disk format change for every existing row, to fix a key-order problem that was never there.
+GRDB's default `databaseJSONEncoder(for:)` already sorts keys — its comment is "guarantee some stability in order to ease record comparison" — and it also sets `.base64` for `Data`, `.millisecondsSince1970` for `Date`, `.throw` for non-conforming floats, and the `databaseEncodingUserInfo` dictionary; the default decoder mirrors all four. Override it only to change one of those, and keep the rest. A bare `JSONEncoder` writes a `Date` as its reference-date offset (`-978307200` for the epoch, where GRDB writes `0`), which GRDB's default decoder then reads back as 1969 — an on-disk format change for every existing row.
 
 Query JSON with `JSONColumn` and the `Database.json*` functions (the `->`/`->>` operators are available on `SQLJSONExpressible` conformers):
 
@@ -275,7 +275,7 @@ let players = try Player
 // .jsonGroupArray(_:filter:), .jsonGroupObject(key:value:filter:), .jsonIsValid(_:)
 ```
 
-**JSONB** support through GRDB's query interface (`Database.jsonb*`, added in **GRDB 7**) is compiled away unless GRDB is built against a vendored SQLite (`GRDBCUSTOMSQLITE`, SQLCipher, a static build) — against the system SQLite the helpers do not exist and the call does not compile, so they are not an availability question at all. As elsewhere, index a hot field with a generated column (§4) rather than filtering on an extract.
+**JSONB** support through GRDB's query interface (`Database.jsonb*`, added in **GRDB 7**) is compiled away unless GRDB is built against a vendored SQLite (`GRDBCUSTOMSQLITE`, SQLCipher, a static build) — against the system SQLite the helpers do not exist and the call does not compile. As elsewhere, index a hot field with a generated column (§4) rather than filtering on an extract.
 
 ```swift
 // Raw SQL escape hatch — always bind, never interpolate user input

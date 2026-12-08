@@ -31,7 +31,7 @@ Scans for legacy iOS patterns and provides migration paths to modern APIs with c
 - **Completion handlers to async/await** – Cleaner code, better error handling
 
 ### Low Priority (Minor Improvements)
-- **withAnimation closures** – Animation parameter style improvements
+- **Swift language idioms** – Older Swift API forms with a modern replacement, such as `Task.sleep(nanoseconds:)` (MEDIUM when in a hot path)
 
 ## Example Output
 

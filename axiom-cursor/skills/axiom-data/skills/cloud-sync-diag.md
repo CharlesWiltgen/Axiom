@@ -145,10 +145,10 @@ CloudKit data not syncing?
 │
 ├─ CKError.quotaExceeded?
 │   └─ CloudKit storage quota — the user's (private database) or the container's
-│      (public database). One meaning, not an umbrella.
+│      (public database)
 │       → Prompt user to purchase more storage / delete old data
 │
-├─ Dev/TestFlight worked, then the release fails?
+├─ Worked from Xcode, fails in TestFlight or the App Store?
 │   └─ NOT quotaExceeded — Production schema was never deployed
 │       1. Unknown record type → CKError.unknownItem
 │       2. Query on a field that isn't marked queryable → CKError.invalidArguments
@@ -215,7 +215,7 @@ if error.code == .accountTemporarilyUnavailable {
 
 ### CKError.quotaExceeded
 
-**Cause**: The user (private database) or your container (public database) is out of CloudKit storage. One meaning, not an umbrella — Apple documents this code as a storage error only.
+**Cause**: The user (private database) or your container (public database) is out of CloudKit storage. Apple documents this code as a storage error only.
 
 **Diagnosis** — check the underlying error before alerting, and rule out the undeployed-schema failure first (it is a different error, see below):
 

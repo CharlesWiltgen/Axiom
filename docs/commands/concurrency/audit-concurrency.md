@@ -12,10 +12,12 @@ Scan your Swift codebase for common Swift 6 concurrency anti-patterns and violat
 
 1. **Missing @MainActor on UI Classes** – ObservableObjects and other UI-state classes without @MainActor (view controllers and views inherit it from UIKit)
 2. **Unsafe Task Self Capture** – Tasks capturing self strongly without [weak self]
-3. **Sendable Violations** – Non-Sendable types crossing actor boundaries
-4. **Improper Actor Isolation** – Unsafe data access from actor contexts
-5. **Missing Weak Self in Stored Tasks** – Stored Task properties that leak memory
-6. **Thread Confinement Violations** – MainActor property access from background contexts
+3. **Unsafe Delegate Callbacks** – `nonisolated` delegate methods that capture self in a Task
+4. **Sendable Violations** – Non-Sendable types crossing actor boundaries
+5. **Improper Actor Isolation** – Actor properties accessed without `await`
+6. **Missing Weak Self in Stored Tasks** – Stored Task properties that leak memory
+7. **Missing @concurrent on CPU Work** – Heavy computation that stays on the caller's actor, freezing the UI when called from UI code
+8. **Thread Confinement Violations** – MainActor property access from background contexts
 
 ## When to Use
 
@@ -28,7 +30,7 @@ Run this command when:
 
 ## Concurrency Issues
 
-### 🔴 Critical (Crashes/Memory Leaks)
+### 🔴 Critical (Crashes)
 
 #### Missing @MainActor on UI Classes
 ```swift
@@ -44,6 +46,8 @@ class ProfileViewModel: ObservableObject {
 }
 ```
 
+### 🟡 High Priority (Data Races and Leaks)
+
 #### Unsafe Task Self Capture
 ```swift
 // ❌ LEAKS: Task captures self strongly
@@ -58,8 +62,6 @@ loadTask = Task { [weak self] in
     self.data = await fetchData()
 }
 ```
-
-### 🟡 High Priority (Data Races)
 
 #### Sendable Violations
 ```swift
@@ -78,24 +80,11 @@ struct UserData: Sendable {
 }
 ```
 
-#### Improper Actor Isolation
-```swift
-// ❌ DATA RACE: Using actor data without isolation
-let result = await dataActor.getData()
-result.mutate()  // Unsafe if result is mutable reference type!
-
-// ✅ SAFE: Copy data before leaving actor context
-let result = await dataActor.getData().copy()
-result.mutate()  // Safe - working with copy
-```
-
-### 🟢 Medium Priority (Warnings)
-
 #### Thread Confinement Violations
 ```swift
-// ❌ WARNING: MainActor property accessed in detached task
+// ❌ DATA RACE: MainActor property accessed in detached task
 Task.detached {
-    print(self.mainActorProperty)  // Warning!
+    print(self.mainActorProperty)  // Error in Swift 6
 }
 
 // ✅ SAFE: Capture value before detaching
@@ -105,16 +94,26 @@ Task.detached {
 }
 ```
 
+### 🟢 Medium Priority (Compiler Errors)
+
+#### Improper Actor Isolation
+```swift
+// ❌ ERROR: Actor-isolated property read without await
+let count = cache.count
+
+// ✅ SAFE: Cross the isolation boundary with await
+let count = await cache.count
+```
+
 ## Running the Audit
 
 ```bash
-# In Claude Code
-/audit-concurrency
+/axiom:audit concurrency
 ```
 
 The command will:
 1. Find all Swift files in your project
-2. Scan for the 6 concurrency patterns above
+2. Scan for the 8 concurrency patterns above
 3. Report findings with `file:line` references
 4. Prioritize by severity (Critical → Medium)
 5. Suggest fixes from swift-concurrency skill
@@ -127,7 +126,7 @@ The command will:
   - SettingsStore.swift:23 - ObservableObject without @MainActor
   Impact: Potential data race crashes
 
-🔴 CRITICAL: Unsafe Task Self Capture (2 issues)
+🟡 HIGH: Unsafe Task Self Capture (2 issues)
   - NetworkManager.swift:45 - Task captures self without [weak self]
   - ImageLoader.swift:67 - Stored task property leaks memory
   Impact: Memory leaks, retain cycles
@@ -137,9 +136,9 @@ The command will:
   - UserSession.swift:34 - Mutable reference type in @Sendable closure
   Impact: Data race warnings, potential crashes
 
-🟢 MEDIUM: Thread Confinement (1 issue)
+🟡 HIGH: Thread Confinement (1 issue)
   - BackgroundSync.swift:56 - MainActor property in detached task
-  Impact: Compiler warnings
+  Impact: Crashes or data corruption
 ```
 
 ## Next Steps

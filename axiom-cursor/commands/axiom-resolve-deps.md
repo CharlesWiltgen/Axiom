@@ -13,8 +13,8 @@ The agent will:
 1. Read `Package.swift` and `Package.resolved` to map the declared and resolved dependency graphs
 2. Identify version conflicts where two packages require incompatible versions of a shared dependency
 3. Trace "No such module" errors back to an unresolved or misnamed product
-4. Diagnose duplicate-symbol link errors caused by a package vendored twice
-5. Check Swift 6 language-mode compatibility across the graph
+4. Diagnose duplicate-symbol link errors caused by code that reaches the link twice (an embedding binary target, or a static product linked into two targets)
+5. Check Swift 6 compatibility: tools versions against the installed toolchain, and dependencies that fail in Swift 6 mode
 6. Propose concrete version pins or `Package.swift` edits, with the tradeoff of each
 
 ## Prefer Natural Language?

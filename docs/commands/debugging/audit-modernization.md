@@ -15,9 +15,9 @@ Launches the **modernization-helper** agent to identify code still using older p
 
 1. **ObservableObject → @Observable** – classes using the older protocol that should adopt the macro
 2. **@StateObject → @State** – `@StateObject` declarations on `@Observable` types (which require `@State`)
-3. **Deprecated APIs** – calls to deprecated SwiftUI/UIKit APIs flagged with the corresponding `@available` replacement
-4. **Combine → AsyncSequence** – `Publisher` chains that translate cleanly to `for await`
-5. **Async legacy bridges** – `withCheckedContinuation` calls where a modern async API now exists
+3. **@ObservedObject / @EnvironmentObject → plain property, @Bindable, or @Environment** – once the model is `@Observable`
+4. **Deprecated SwiftUI modifiers** – `onChange(of:perform:)` moved to the two-parameter `onChange(of:initial:_:)`
+5. **Completion handlers → async/await** – `completion: @escaping` and `completionHandler:` APIs
 
 ## Related Agent
 
