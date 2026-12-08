@@ -3,7 +3,7 @@ name: audit-siri-ai
 description: Scan App Intents code and App Skills for Siri AI readiness — search tools, missing tool metadata, entities Siri can't read or find, cold-launch dependency crashes, undeclared results, App Skill errors
 ---
 
-# audit-siri-ai
+# /axiom:audit siri-ai
 
 Scan your App Intents code and App Skills for problems that keep Siri AI from finding, choosing, or running your app's actions in the 27.3 Siri AI Developer Preview.
 

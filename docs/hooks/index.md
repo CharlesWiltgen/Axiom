@@ -85,7 +85,7 @@ Advises running `xcsym crash --format=summary <path>` first (in Cursor, the `axi
 
 ## Hook Outputs
 
-A hook returns `hookSpecificOutput.additionalContext`: advisory text added to your assistant's context, such as routing, build hints and crash-file guidance. No Axiom hook blocks an action, so your assistant weighs the advice without being forced.
+In Claude Code and Codex, a hook returns `hookSpecificOutput.additionalContext`: advisory text added to your assistant's context, such as routing, build hints and crash-file guidance. Cursor and Pi deliver their hooks' advice through their own channels. No Axiom hook blocks an action, so your assistant weighs the advice without being forced.
 
 ## Disabling
 

@@ -4,7 +4,7 @@ Scans SwiftUI codebases for Liquid Glass adoption opportunities AND adoption-com
 
 ## Project Formats and Settings
 
-The auditor reads both `project.pbxproj` and JSON5 `project.xcproj` inside `.xcodeproj`, including nested layouts. Select the actual project, target, configuration and SDK. It reads declarations and xcconfig files and labels unresolved values. The owning workflow can supply `xcproject` inspection output and a fresh matching Xcode settings capture obtained within authorized scope. An Xcode query can resolve packages or write state, so the file-read auditor does not run it. Source findings retain target membership and synchronized-folder exclusions.
+The auditor finds your project in either format (`project.pbxproj` or the newer `project.xcproj`), including nested projects, and reads its build settings and `.xcconfig` files. It doesn't run Xcode, so settings it can't confirm are reported as declared rather than resolved, and a finding names a target only when that target's file membership confirms it compiles the file.
 
 ## Note on Audit Framing
 

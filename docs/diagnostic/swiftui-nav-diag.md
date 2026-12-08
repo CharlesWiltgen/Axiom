@@ -19,7 +19,7 @@ Use when you're experiencing:
 - Navigation state lost when the app goes to the background
 - Same `NavigationLink` pushes twice
 - Navigation animation stuck or janky
-- Pushing certain types shows a yellow warning symbol instead of the destination, with no crash
+- Pushing certain types shows a yellow warning triangle instead of the destination, with no crash
 - Crash decoding restored navigation state at launch
 - Sidebar missing or a blank detail view on iPad
 - Search tab doesn't morph from its tab icon on first activation (iOS 26)

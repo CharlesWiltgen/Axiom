@@ -3,7 +3,7 @@ name: audit-screenshots
 description: Scan App Store screenshots for placeholder text, wrong dimensions, debug indicators, broken UI, competitor refs
 ---
 
-# audit-screenshots
+# /axiom:audit screenshots
 
 Scan the App Store screenshot folder for content that would trigger reviewer rejection or look unprofessional in the listing.
 
@@ -19,6 +19,16 @@ Launches the **screenshot-validator** agent to visually inspect each screenshot 
 4. **Broken UI** – clipped text, overlapping views, missing assets, images in loading state
 5. **Competitor references** – logos or brand names of competing apps visible in the frame
 
-## Related Agent
+## Usage
+
+```
+/axiom:audit screenshots
+```
+
+In Cursor and Pi the command is `/axiom-audit screenshots`. In Codex, ask for the `axiom-validate-screenshots` skill. You can also just ask your assistant to check your App Store screenshots.
+
+The agent asks for your screenshot folder if you don't name one.
+
+## Related
 
 - [screenshot-validator](/agents/screenshot-validator) – The agent that powers this command

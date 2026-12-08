@@ -54,7 +54,7 @@ Overall IAP health: **READY / NEEDS WORK / NOT READY** based on rejection-risk p
 
 ## Related
 
-- **in-app-purchases** skill — Complete StoreKit 2 implementation guide
-- **storekit-ref** reference — Comprehensive StoreKit 2 API reference
-- **iap-implementation** agent — Use to implement full IAP flow when starting fresh
-- **security-privacy-scanner** agent — Use for adjacent receipt-validation security concerns
+- [in-app-purchases](/skills/integration/in-app-purchases) – Complete StoreKit 2 implementation guide
+- [storekit-ref](/reference/storekit-ref) – Comprehensive StoreKit 2 API reference
+- [iap-implementation](/agents/iap-implementation) – Use to implement full IAP flow when starting fresh
+- [security-privacy-scanner](/agents/security-privacy-scanner) – Use for adjacent receipt-validation security concerns

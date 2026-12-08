@@ -41,7 +41,7 @@ Questions you can ask your assistant that will draw from this reference:
 - Per-state metrics: StateReporting domains, state transitions, the `@ReportableMetadata` macro, and state-grouped report encoding
 - Crash reporter extensions (27 releases; iOS, iPadOS, macOS, visionOS): the CrashReportExtension framework, `CrashedProcess`, in-extension symbolication, binary image inventory, and extension setup
 - Migration map from the soft-deprecated `MX*` API to the 27 API
-- `MXMetricManagerSubscriber` setup, registration timing, and development testing (legacy)
+- `MXMetricManagerSubscriber` setup (an `NSObject` subclass whose callbacks stay off the main actor, since MetricKit calls them on a background queue), registration timing, and development testing (legacy)
 - `MXMetricPayload`: CPU, memory, launch time histograms, app exits, scroll hitches, disk I/O, network, signpost metrics, JSON export
 - `MXDiagnosticPayload`: crash, hang, disk write exception, and CPU exception diagnostics
 - `MXCallStackTree` JSON parsing and symbolication with `atos`

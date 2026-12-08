@@ -37,6 +37,8 @@ Questions you can ask your assistant that will draw from this skill:
 - "How do I run my UI tests in RTL with AppleLanguages?"
 - "How do I test my app at different window sizes automatically?"
 - "How do I drive VoiceOver from a UI test and check what it reads for my button?"
+- "My VoiceOver UI test throws .noSpeech on a freshly booted simulator."
+- "My UI tests on a device fail with 'Timed out while enabling automation mode' before any test runs."
 - "How do I test my App Intents without running them through Siri by hand?"
 
 ## What This Skill Provides
@@ -58,7 +60,7 @@ Questions you can ask your assistant that will draw from this skill:
 - Avoiding hardcoded localized labels
 - Reviewing elements with Accessibility Inspector
 - `performAccessibilityAudit()` in tests
-- `XCUIDevice.shared.voiceOverService` (OS 27) – moves the VoiceOver cursor so you can assert the spoken output
+- `XCUIDevice.shared.voiceOverService` (OS 27) – moves the VoiceOver cursor so you can assert the spoken output; it also runs on simulators, with a readiness check for a freshly booted one
 
 ### App Intents (OS 27)
 - AppIntentsTesting runs your intents out of process, through the same stack as Siri and Shortcuts, and checks their results

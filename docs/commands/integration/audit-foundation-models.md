@@ -3,7 +3,7 @@ name: audit-foundation-models
 description: Scan Foundation Models / Apple Intelligence code for missing availability checks, concurrent requests, manual JSON parsing, guardrail handling
 ---
 
-# audit-foundation-models
+# /axiom:audit foundation-models
 
 Scan Foundation Models / Apple Intelligence integration code for issues that crash on unsupported devices, drop requests, or mishandle guardrail responses.
 
@@ -20,7 +20,15 @@ Launches the **foundation-models-auditor** agent to flag the most common mistake
 5. **Session lifecycle** – sessions created in a button handler instead of reused, and multi-turn transcripts never trimmed before the context window fills
 6. **Evaluations** – a shipping AI feature with no evaluation suite, a model judge never calibrated against human ratings, or an evaluation that asserts nothing
 
-## Related Agent
+## Usage
+
+```
+/axiom:audit foundation-models
+```
+
+In Cursor and Pi the command is `/axiom-audit foundation-models`. In Codex, ask for the `axiom-audit-foundation-models` skill. You can also just ask your assistant to check your Foundation Models code.
+
+## Related
 
 - [foundation-models-auditor](/agents/foundation-models-auditor) – The agent that powers this command
 - [foundation-models-ref](/reference/foundation-models-ref) – Foundation Models reference

@@ -50,7 +50,7 @@ Questions you can ask your assistant that will draw from this reference:
 - `ExportOptions.plist` format and export methods
 
 ### fastlane match and CI
-- match setup, `Matchfile`, read-only CI mode, environment variables, a CI `Fastfile`
+- match setup, `Matchfile`, read-only CI mode, renewing an expired certificate (`renew_expired_certs`) without `match nuke`, environment variables, a CI `Fastfile`
 - Complete CI keychain setup and cleanup scripts, with a GitHub Actions example
 - Xcode Cloud's managed signing
 

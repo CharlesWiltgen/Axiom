@@ -8,7 +8,7 @@ Diff two Instruments `.trace` recordings for performance regressions using `xcpr
 /axiom:compare-traces
 ```
 
-## What It Scans
+## What It Checks
 
 - **Function-level CPU deltas** – change in inclusive/self CPU-cycle share per function, matched by name across the two traces
 - **Regressions vs improvements** – separated and sorted by severity (% delta × absolute time)

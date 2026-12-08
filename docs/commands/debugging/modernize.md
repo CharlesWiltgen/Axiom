@@ -3,11 +3,11 @@ name: modernize
 description: Find legacy iOS patterns and get a migration path for each — @Observable, @State, deprecated SwiftUI APIs
 ---
 
-# modernize
+# /axiom:modernize
 
 Find legacy patterns in your codebase and get the migration path for each one.
 
-Shorthand for [`/axiom:audit modernization`](/commands/debugging/audit-modernization) — same agent, fewer keystrokes.
+Shorthand for `/axiom:audit modernization` — same agent, fewer keystrokes.
 
 ## What This Command Does
 
@@ -16,8 +16,8 @@ Launches the **modernization-helper** agent. It reports each legacy pattern with
 ## What It Checks
 
 1. **`ObservableObject` / `@Published`** – the `@Observable` macro replacement, and what changes about view updates
-2. **`@StateObject` / `@ObservedObject`** – when these become `@State` and `@Bindable`
-3. **Deprecated SwiftUI APIs** – still-compiling calls that have a current replacement
+2. **`@StateObject` / `@ObservedObject` / `@EnvironmentObject`** – when these become `@State`, `@Bindable`, or `@Environment`
+3. **Deprecated SwiftUI modifiers** – `onChange(of:perform:)`, which becomes `onChange(of:initial:_:)`
 4. **Completion handlers** – `@escaping` callback APIs that become `async`/`await`
 5. **Migration order** – which changes are safe in isolation and which have to move together
 

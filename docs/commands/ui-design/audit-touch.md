@@ -3,7 +3,7 @@ name: audit-touch
 description: Scan a Mac app for touch readiness on touch-display Macs and Sidecar — custom recognizers, mouseDown overrides, tracking loops, hover-only actions
 ---
 
-# audit-touch
+# /axiom:audit touch
 
 Scan your Mac app for what breaks when someone touches it, on the touch-display MacBook Pro or an iPad connected over Sidecar.
 

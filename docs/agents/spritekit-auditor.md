@@ -24,12 +24,12 @@ Scans SpriteKit game code for anti-patterns and architectural gaps — both know
 
 ## Related
 
-- **spritekit** skill — architecture patterns, PhysicsCategory discipline, camera/world/HUD layering, and the spiral-of-death clamp
-- **spritekit-ref** skill — full SKNode/SKAction/physics API reference
-- **spritekit-diag** skill — decision trees for contacts not firing, tunneling, frame drops, scene-transition crashes
-- **memory-auditor** agent — overlaps on `[weak self]` capture in `SKAction.run` closures
-- **concurrency-auditor** agent — overlaps on main-thread asset loading and `update(_:)` workload
-- **swift-performance-analyzer** agent — overlaps on per-frame allocation hot paths
-- **swiftui-performance-analyzer** agent — overlaps on `SpriteView` re-creation churn from parent re-renders
-- **energy-auditor** agent — overlaps on always-on debug overlays in shipping builds
-- **health-check** agent — includes spritekit-auditor in project-wide scans
+- [spritekit](/skills/games/spritekit) – architecture patterns, PhysicsCategory discipline, camera/world/HUD layering, and the spiral-of-death clamp
+- [spritekit-ref](/reference/spritekit-ref) – full SKNode/SKAction/physics API reference
+- [spritekit-diag](/diagnostic/spritekit-diag) – decision trees for contacts not firing, tunneling, frame drops, scene-transition crashes
+- [memory-auditor](/agents/memory-auditor) – overlaps on `[weak self]` capture in `SKAction.run` closures
+- [concurrency-auditor](/agents/concurrency-auditor) – overlaps on main-thread asset loading and `update(_:)` workload
+- [swift-performance-analyzer](/agents/swift-performance-analyzer) – overlaps on per-frame allocation hot paths
+- [swiftui-performance-analyzer](/agents/swiftui-performance-analyzer) – overlaps on `SpriteView` re-creation churn from parent re-renders
+- [energy-auditor](/agents/energy-auditor) – overlaps on always-on debug overlays in shipping builds
+- [health-check](/agents/health-check) – includes spritekit-auditor in project-wide scans

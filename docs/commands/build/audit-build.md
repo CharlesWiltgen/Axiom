@@ -3,7 +3,7 @@ name: audit-build
 description: Scan the project for build-time problems — build settings, script phases, slow type checking and package plugins
 ---
 
-# audit-build
+# /axiom:audit build
 
 Scans your Xcode project for what makes builds slow, as the `build` area of `/axiom:audit`. It launches the `build-optimizer` agent, the same agent as [/axiom:optimize-build](/commands/build/optimize-build).
 
@@ -13,9 +13,9 @@ Scans your Xcode project for what makes builds slow, as the `build` area of `/ax
 /axiom:audit build
 ```
 
-In Pi, use `/axiom-audit build`.
+In Cursor and Pi, use `/axiom-audit build`. In Codex, ask for the `axiom-optimize-build` skill.
 
-## What It Scans
+## What It Checks
 
 1. **Build Settings** – Compilation mode, architecture settings, optimization levels, debug information format, compilation caching and script sandboxing, for Debug and Release
 2. **Build Phase Scripts** – Scripts that run on every build because they don't declare inputs and outputs, and release-only scripts that also run in Debug

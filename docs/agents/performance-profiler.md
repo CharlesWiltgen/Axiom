@@ -45,8 +45,8 @@ Unlike a grep-the-XML pipeline that returns empty when a family wasn't measured,
 
 ## Related
 
-- **xcprof-ref** – The `xcprof` CLI the agent drives (record/analyze/doctor, presets, security gates)
-- **performance-profiling** – Manual Instruments decision trees and workflows
-- **hang-diagnostics** – Confirm main-thread hangs the CPU signal only flags
-- **swiftui-performance** – How to fix the slow SwiftUI views the report names
-- **xctrace-ref** – Raw `xctrace` CLI (fallback reference)
+- [xcprof-ref](/reference/xcprof-ref) – The `xcprof` CLI the agent drives (record/analyze/doctor, presets, security gates)
+- [performance-profiling](/skills/debugging/performance-profiling) – Manual Instruments decision trees and workflows
+- [hang-diagnostics](/skills/debugging/hang-diagnostics) – Confirm main-thread hangs the CPU signal only flags
+- [swiftui-performance](/skills/ui-design/swiftui-performance) – How to fix the slow SwiftUI views the report names
+- [xctrace-ref](/reference/xctrace-ref) – Raw `xctrace` CLI (fallback reference)

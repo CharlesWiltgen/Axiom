@@ -8,7 +8,7 @@ apple_platforms: iOS, iPadOS, tvOS, visionOS 27.3+ (Video schema domain; not mac
 
 # Siri for Video Apps
 
-This skill helps your assistant make Siri requests like "play Severance in MyApp", "play the trailer for Silo", and "add The Morning Show to my watchlist" work in a video, streaming, or TV app. Only Siri AI, the new Siri built on Apple Intelligence, is documented to reach a video app's content: Apple lists SiriKit's media intents as audio only, so there is no documented classic-Siri path for video. The skill covers which Video schema intents to adopt, how Siri finds your titles on each platform, the search query Apple describes, which the SDK can build from the Xcode 27.3 RC, and how to share the code with tvOS and macOS targets.
+This skill helps your assistant make Siri requests like "play Severance in MyApp", "play the trailer for Silo", and "add The Morning Show to my watchlist" work in a video, streaming, or TV app. Only Siri AI, the new Siri built on Apple Intelligence, is documented to reach a video app's content: Apple lists SiriKit's media intents as audio only, so there is no documented classic-Siri path for video.
 
 Part of the **axiom-integration** suite (`skills/siri-video.md`).
 
@@ -45,6 +45,7 @@ Use this skill when you're:
 - [siri-audio](/skills/integration/siri-audio) – The same job for audio apps, where SiriKit still matters
 - [app-intents](/skills/integration/app-intents) – Traps every intent must avoid, such as dependencies that aren't ready when Siri launches your app
 - [now-playing](/skills/integration/now-playing) – The player and the remote commands Siri uses for "pause" and "skip"
+- [siri-evaluations-ref](/reference/siri-evaluations-ref) – Writing and running the SiriEvaluations tests this skill says to read against your app's own playback record
 
 ## Resources
 

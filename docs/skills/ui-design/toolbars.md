@@ -31,7 +31,7 @@ Questions you can ask your assistant that will draw from this skill:
 - "My toolbar items aren't showing up. What's wrong?"
 - "Should I use `ToolbarItem` or `ToolbarItemGroup`?"
 - "How do I make my toolbar customizable so users can rearrange items?"
-- "I'm getting a deprecation warning on `.navigationBarLeading`. What's the replacement?"
+- "Should I still use `.navigationBarLeading`? What's the replacement?"
 - "Why won't a `Spacer()` between my toolbar items compile?"
 - "What does Apple's HIG say about Cancel and Done buttons in a sheet?"
 - "How do I control which toolbar items collapse into the overflow menu?" (iOS 27)

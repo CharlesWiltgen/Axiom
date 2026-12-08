@@ -3,7 +3,7 @@ name: audit-security
 description: Scan for hardcoded API keys, insecure storage, missing Privacy Manifests, ATS violations
 ---
 
-# audit-security
+# /axiom:audit security
 
 Scan the codebase for security and privacy issues that risk credential exposure or App Store rejection.
 
@@ -19,6 +19,14 @@ Launches the **security-privacy-scanner** agent to find credentials checked into
 4. **ATS violations** – `NSAllowsArbitraryLoads` or per-domain exceptions without justification
 5. **Logging sensitive data** – `print`, `Logger`, `os_log`, and `NSLog` calls that emit passwords or tokens
 
-## Related Agent
+## Usage
+
+```
+/axiom:audit security
+```
+
+In Cursor and Pi the command is `/axiom-audit security`. In Codex, ask for the `axiom-scan-security-privacy` skill. You can also just ask your assistant to check your app for security and privacy issues.
+
+## Related
 
 - [security-privacy-scanner](/agents/security-privacy-scanner) – The agent that powers this command

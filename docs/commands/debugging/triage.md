@@ -11,8 +11,8 @@ Pull, classify, and rank production crash issues from Sentry or App Store Connec
 
 ## What It Does
 
-1. **Fetch grouped issues** – Pulls recent crash groups from Sentry or App Store Connect
-2. **Classify crash families** – Maps each group to a `pattern_tag` (null pointer, Swift runtime, watchdog, etc.)
+1. **Fetch grouped issues** – Pulls unresolved crash and hang groups from Sentry or App Store Connect
+2. **Classify crash families** – Maps each group to a `pattern_tag` (force unwrap, bad memory access, watchdog, etc.)
 3. **Flag likely noise** – Marks likely suspension hangs (idle run loop), crashes with no app frames, and issues that look fixed in a newer build, for review rather than dismissal
 4. **Cluster related groups** – Merges issues that share the same root cause across different stack variants
 5. **Rank by impact** – Orders real-bug families by affected-user count
@@ -21,8 +21,8 @@ Pull, classify, and rank production crash issues from Sentry or App Store Connec
 ## When to Use
 
 - You have a backlog of Sentry or App Store Connect crash groups and need to prioritize
-- A release just shipped and you want to confirm what's regressed vs. pre-existing
-- You suspect suspension/idle-runloop noise is inflating your crash count
+- A release just shipped and you want its top crash families ranked by users affected
+- You suspect suspension/idle-runloop noise is inflating your hang count
 - You need a team-readable report of the top crash families before a sprint
 
 ## Related

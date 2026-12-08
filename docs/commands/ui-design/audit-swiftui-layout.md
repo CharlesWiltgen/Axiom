@@ -3,7 +3,7 @@ name: audit-swiftui-layout
 description: Scan SwiftUI layouts for GeometryReader misuse, deprecated screen APIs, hardcoded breakpoints, identity loss
 ---
 
-# audit-swiftui-layout
+# /axiom:audit swiftui-layout
 
 Scan SwiftUI layout code for patterns that break across device sizes or cause unexpected re-layouts.
 
@@ -15,11 +15,22 @@ Launches the **swiftui-layout-auditor** agent to flag layout patterns that look 
 
 1. **GeometryReader misuse** – a `GeometryReader` in a stack with no `.frame()`, nested readers, and readers used only for percentage sizing that `containerRelativeFrame` handles
 2. **Deprecated screen APIs** – `UIScreen.main` and `UIDevice.current.orientation`, which return stale values under multitasking and window resizing
-3. **Hardcoded breakpoints** – magic-number widths instead of `horizontalSizeClass` or `ViewThatFits`
-4. **Identity loss** – conditional `HStack`/`VStack` swaps that destroy and recreate child views, losing animation continuity
-5. **Controls under `.ignoresSafeArea()`** – buttons and other controls extended under the status bar, the Dynamic Island, or window controls, where people can't reach them
+3. **UIRequiresFullScreen** – the deprecated Info.plist key, which no longer opts an app out of resizing
+4. **Hardcoded breakpoints** – magic-number widths instead of `horizontalSizeClass` or `ViewThatFits`
+5. **Size class as orientation** – `horizontalSizeClass` compared to infer portrait or landscape
+6. **Identity loss** – conditional `HStack`/`VStack` swaps that destroy and recreate child views, losing animation continuity
+7. **Controls under `.ignoresSafeArea()`** – buttons and other controls extended under the status bar, the Dynamic Island, or window controls, where people can't reach them
+8. **Hand-built toolbar rows** – rows of action buttons pinned to an edge instead of `.toolbar`, which can't join overflow or move to the side on iPhone Duo
 
-## Related Agent
+## Usage
+
+```
+/axiom:audit swiftui-layout
+```
+
+In Cursor and Pi the command is `/axiom-audit swiftui-layout`. In Codex, ask for the `axiom-audit-swiftui-layout` skill. You can also just ask your assistant to check your SwiftUI layouts for adaptivity problems.
+
+## Related
 
 - [swiftui-layout-auditor](/agents/swiftui-layout-auditor) – The agent that powers this command
 - [swiftui-layout-ref](/reference/swiftui-layout-ref) – SwiftUI layout reference

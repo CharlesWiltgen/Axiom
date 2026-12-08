@@ -3,7 +3,7 @@ name: audit-test-failures
 description: Diagnose why a specific test fails or flakes — missing await confirmation, @MainActor gaps, shared suite state, ordering dependencies
 ---
 
-# audit-test-failures
+# /axiom:audit test-failures
 
 Diagnose the root cause of a test that fails intermittently, passes locally but fails in CI, or only fails when run alongside other tests.
 
@@ -29,9 +29,11 @@ This is the *diagnostic* counterpart to [audit-testing](/commands/testing/audit-
 /axiom:audit test-failures
 ```
 
+In Cursor and Pi the command is `/axiom-audit test-failures`. In Codex, ask for the `axiom-analyze-test-failures` skill. You can also just ask your assistant why a test is flaky.
+
 ## Related
 
 - [test-failure-analyzer](/agents/test-failure-analyzer) – The agent that powers this command
 - [audit-testing](/commands/testing/audit-testing) – Suite-wide quality survey rather than one failing test
-- [test-debugger](/agents/test-debugger) – Closed-loop debugging that re-runs tests until they pass, once you know the cause
+- [test-debugger](/agents/test-debugger) – Closed-loop debugging that applies fixes and re-runs tests, up to 3 times, once you know the cause
 - [run-tests](/commands/testing/run-tests) – Run tests and parse the `.xcresult` for failures

@@ -19,8 +19,8 @@ Pulls grouped crash and hang issues from Sentry or App Store Connect, classifies
 
 ## What It Does
 
-1. **Pull grouped issues** – Fetches recent crash groups from Sentry (via API) or App Store Connect (via ASC MCP or manual export)
-2. **Classify crash families** – Maps each group to a crash pattern (null pointer, watchdog, Swift runtime error, OOM, etc.) using xcsym pattern tags where available
+1. **Pull grouped issues** – Fetches unresolved crash and hang groups from Sentry (via its API) or App Store Connect (via the ASC MCP server, or an Xcode Organizer export for App Store crashes)
+2. **Classify crash families** – Maps each group to a crash pattern (force unwrap, watchdog, bad memory access, out-of-memory, etc.) using xcsym pattern tags where available
 3. **Flag likely noise** – Marks idle-runloop hangs that are likely suspension, crashes with no app frames on the crashed thread, and issues that look fixed in a newer build; flags them rather than hiding them so you can make the call
 4. **Cluster related groups** – Merges crash groups that share the same root cause but surface under different threads or stack variants
 5. **Rank by impact** – Orders the real-bug families by affected-user count
@@ -28,6 +28,7 @@ Pulls grouped crash and hang issues from Sentry or App Store Connect, classifies
 
 ## Related
 
-- [crash-analyzer](/agents/crash-analyzer) – Use when you have a single `.ips` or `.crash` report; triage-analyzer works on aggregated groups, not individual files
+- [crash-analyzer](/agents/crash-analyzer) – For a single crash report (.ips, MetricKit JSON, .xccrashpoint or .crash); triage-analyzer works on aggregated groups
+- [testflight-triage](/skills/debugging/testflight-triage) – For the local Xcode Organizer corpus of .xccrashpoint bundles, which this agent doesn't read
 - [production-triage](/skills/debugging/production-triage) – The skill that provides Sentry/ASC fetch patterns, noise classification rules, and clustering heuristics
 - [xcsym Reference](/reference/xcsym-ref) – The crash symbolication tool whose `pattern_tag` output the agent uses to classify families

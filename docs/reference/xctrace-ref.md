@@ -35,9 +35,9 @@ Questions you can ask your assistant that will draw from this reference:
 ## What's Covered
 
 - Recording traces with the `--instrument` and `--template` flags
-- Target selection: attach by name or PID, launch, all processes, a specific simulator or device
+- Target selection: attach by name or PID, launch, all processes, a specific simulator or device, including a Wi-Fi-connected device (attach by name, wake an idle connection with `devicectl`)
 - Recording options: `--output`, `--time-limit`, `--no-prompt`, `--append-run`, `--run-name`, `--target-stdin`, `--show-recording-options`, `--recording-options`
-- Core instruments: CPU Profiler, Allocations, Leaks, SwiftUI, Swift Concurrency
+- Core instruments: CPU Profiler, Allocations, Leaks, SwiftUI (the SwiftUI template's `swiftui-updates` and `swiftui-causes` tables; nothing records on the iOS Simulator), Swift Concurrency
 - The full list of more than 50 instruments
 - Reading traces without XML (Xcode 27.2 and later): `toc`, `show` (call trees, summaries and lists as text, with Markdown, JSON and call-tree focus from Xcode 27.3 beta 2, and object graphs such as the Task Forest and Cause & Effect Graph from the 27.3 RC, which also moves filtering into `--function`), `triage --style hangs`, and `list runs`
 - XML export with `--toc` (table of contents) and `--xpath` (specific tables)
@@ -46,9 +46,9 @@ Questions you can ask your assistant that will draw from this reference:
 - A CI/CD script for automated profiling
 - Before-and-after comparison with `xcprof compare` instead of diffing XML by hand
 - Troubleshooting: template errors in Xcode 26 and later, attach failures, empty traces, symbolication with `xctrace symbolicate`
-- The Xcode 26 gotcha: prefer `--instrument` to `--template` for reliable export
+- The Xcode 26 gotcha: prefer `--instrument` to `--template` for reliable export, except for the SwiftUI template
 - Post-processing with `filtercalltree` (invert, charge library costs to callers, prune) and quick checks with `sample`
-- Limitations: privacy permissions, Developer Mode for physical devices, backgrounded apps, XML-only export
+- Limitations: privacy permissions, Developer Mode for physical devices, backgrounded apps, and `export` being XML-only (`show --format json` returns JSON from Xcode 27.3 beta 2)
 
 ## Key Pattern
 

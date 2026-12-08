@@ -26,3 +26,4 @@ Parse and analyze iOS/macOS crash logs to identify root cause (launches the `cra
 
 - [crash-analyzer](/agents/crash-analyzer) – The agent behind this command
 - [testflight-triage](/skills/debugging/testflight-triage) – Crash investigation using Xcode Organizer
+- [/axiom:triage](/commands/debugging/triage) – Use this instead when you have many grouped crashes from Sentry or App Store Connect, not one file

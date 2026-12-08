@@ -11,7 +11,7 @@ In Claude Code, the session hook adds the installed plugin's `tools/` folder to 
 | [**axbuild**](#axbuild) | Run `xcodebuild`, `swift build` or `swift test` and get a short JSON summary of errors and failed tests, while the full log and report are saved |
 | [**xcproject**](#xcproject) | Inspect Xcode project structure and read captured build settings without modifying the project |
 | [**xclog**](/reference/xclog-ref) | Capture simulator and device console output (`print`, `os_log`, `Logger`) as structured JSON/JSONL |
-| [**xcprof**](/reference/xcprof-ref) | Record and analyze Instruments traces — CPU bottlenecks attributed to your own code, and a clear report of what it couldn't measure rather than a false "no findings" |
+| [**xcprof**](/reference/xcprof-ref) | Record and analyze Instruments traces — CPU bottlenecks attributed to your own code, hangs, network connections and SwiftUI view updates, and a clear report of what it couldn't measure rather than a false "no findings" |
 | [**xcsym**](/reference/xcsym-ref) | Symbolicate and triage crash reports (`.ips`, MetricKit, legacy `.crash`, `.xccrashpoint`) with automatic dSYM discovery |
 | [**axui**](/reference/axui-ref) | Run scoped UI journeys, audit simulator accessibility, read actual VoiceOver speech on supported simulators, and compare computed traversal |
 

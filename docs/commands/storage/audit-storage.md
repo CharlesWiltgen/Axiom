@@ -16,7 +16,7 @@ Run this command when:
 - A widget or extension can't see data the app wrote
 - You're preparing a release
 
-## What It Scans
+## What It Checks
 
 ### Five Known Anti-Patterns
 

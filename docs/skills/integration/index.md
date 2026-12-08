@@ -518,7 +518,7 @@ Map implementation patterns for SwiftUI and UIKit:
 
 ### [tvOS](./tvos)
 
-tvOS app development: the focus engine, top shelf, and platform differences from iOS.
+tvOS app development: the focus engine, purgeable storage, Siri Remote input, and platform differences from iOS.
 
 **When to use:** Building a tvOS app, adapting an iOS app for Apple TV, or implementing focus behavior
 

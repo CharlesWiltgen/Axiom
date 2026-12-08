@@ -4,7 +4,7 @@ description: Scan Swift code for concurrency issues and violations before runnin
 allowed-tools: Glob(*.swift), Grep(*)
 ---
 
-# Swift Concurrency Audit
+# /axiom:audit concurrency
 
 Scan your Swift codebase for common Swift 6 concurrency anti-patterns and violations that cause data races, crashes, and memory leaks.
 
@@ -71,7 +71,7 @@ class UserData {
 }
 
 Task { @MainActor in
-    await actor.process(userData)  // Warning: UserData is not Sendable
+    await actor.process(userData)  // Error in Swift 6: sending 'userData' risks causing data races
 }
 
 // ✅ SAFE: Make Sendable or use value types
@@ -121,17 +121,17 @@ The command will:
 ## Example Output
 
 ```
-🔴 CRITICAL: Missing @MainActor (4 issues)
+🔴 CRITICAL: Missing @MainActor (2 issues)
   - ProfileViewModel.swift:12 - ObservableObject without @MainActor
   - SettingsStore.swift:23 - ObservableObject without @MainActor
   Impact: Potential data race crashes
 
 🟡 HIGH: Unsafe Task Self Capture (2 issues)
   - NetworkManager.swift:45 - Task captures self without [weak self]
-  - ImageLoader.swift:67 - Stored task property leaks memory
+  - ImageLoader.swift:67 - Task captures self without [weak self]
   Impact: Memory leaks, retain cycles
 
-🟡 HIGH: Sendable Violations (3 issues)
+🟡 HIGH: Sendable Violations (2 issues)
   - DataManager.swift:89 - Non-Sendable class crossing actor boundary
   - UserSession.swift:34 - Mutable reference type in @Sendable closure
   Impact: Data race warnings, potential crashes
@@ -145,33 +145,38 @@ The command will:
 
 After running the audit:
 
-1. **Fix Critical issues immediately** – These cause crashes and memory leaks
+1. **Fix Critical issues immediately** – These cause crashes
 2. **Address High priority issues** – Enable strict concurrency checking
-3. **Resolve Medium priority warnings** – Clean build before shipping
+3. **Resolve Medium priority issues** – Actor-isolation errors, stored tasks that leak, and CPU work that blocks the caller's actor
 
-For detailed fix patterns, use the [swift-concurrency](/skills/concurrency/swift-concurrency) skill:
+For detailed fix patterns, ask your assistant:
 
 ```
 "How do I fix these Swift concurrency issues?"
 ```
 
-The skill provides copy-paste templates for:
-- Pattern 1: Sendable types
-- Pattern 2: Value capture before task
+The swift-concurrency skill provides copy-paste templates for:
+- Pattern 1: Sendable enums and structs
+- Pattern 2: Delegate value capture
 - Pattern 3: Weak self in tasks
-- Pattern 4: Atomic snapshots
-- And 8 more patterns for data persistence
+- Pattern 4: Background work with `@concurrent`
+- Patterns 5–12: isolated conformances, `#isolation` capture, task timeouts, MainActor UI code, and four data-persistence patterns (SwiftData, Core Data, GRDB)
 
 ## Real-World Impact
 
 #### Before audit
-- 2-4 hours debugging mysterious crashes
+- 2–4 hours debugging mysterious crashes
 - Data races discovered in production
 - Actor isolation errors blocking Swift 6 migration
 
 #### After audit
-- 5-10 minutes to identify all concurrency issues
+- 5–10 minutes to find the common concurrency issues
 - Fix most issues with ~5 lines of code
 - Smooth Swift 6 strict concurrency migration
 
 Run this command periodically to catch concurrency regressions early.
+
+## Related
+
+- [concurrency-auditor](/agents/concurrency-auditor) – The agent that powers this command
+- [swift-concurrency](/skills/concurrency/swift-concurrency) – Fix patterns for each finding this audit reports

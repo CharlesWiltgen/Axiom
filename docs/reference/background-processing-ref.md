@@ -38,7 +38,7 @@ Questions you can ask your assistant that will draw from this reference:
 - **`BGAppRefreshTask`** – ~30-second runtime, scheduling with `earliestBeginDate`, `BGTaskScheduler.Error` cases, continuous refresh pattern
 - **Async submission (iOS and tvOS 27)** – `submitTaskRequest(_:)`, which replaces the deprecated synchronous `submit(_:)`
 - **`BGProcessingTask`** – Multi-minute runtime, `requiresExternalPower` and `requiresNetworkConnectivity`, progress checkpointing, CPU Monitor disabled while on external power
-- **`BGContinuedProcessingTask` (iOS only)** – User-initiated work with system progress UI, dynamic registration, wildcard identifiers, `.fail` and `.queue` strategies, mandatory progress reporting, GPU access
+- **`BGContinuedProcessingTask` (iOS only)** – User-initiated work with system progress UI, dynamic registration, wildcard identifiers, `.fail` and `.queue` strategies, mandatory progress reporting, GPU access, and the Neural Engine entitlement (`continued-processing.inference`) that any background Neural Engine work needs (iOS 27)
 - **`beginBackgroundTask`** – ~30-second finalization window, prompt `endBackgroundTask` cleanup
 - **Background `URLSession`** – Discretionary downloads, `sessionSendsLaunchEvents`, the AppDelegate handler, delegate lifecycle
 - **Testing** – LLDB commands that simulate launch and expiration, Console filters, `getPendingTaskRequests`

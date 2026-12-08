@@ -4,7 +4,7 @@ description: Quick audit for Core Data safety violations — detects schema migr
 allowed-tools: Glob(*.swift, *.xcdatamodeld), Grep(*)
 ---
 
-# Core Data Safety Audit
+# /axiom:audit core-data
 
 Scan your Swift codebase and Core Data models for the 5 most common Core Data issues that cause production crashes and data loss.
 
@@ -91,17 +91,17 @@ The command will:
 
 After running the audit:
 
-1. **Fix Critical issues immediately** – These cause production crashes
+1. **Fix Critical issues immediately** – These cause production crashes and data loss
 2. **Review Medium issues** – Address before next release
 3. **Document Low issues** – Add to technical debt backlog
 
-For detailed fix guidance, use the [core-data-diag](/diagnostic/core-data-diag) skill:
+For detailed fix guidance, ask your assistant:
 
 ```
 "How do I fix these Core Data migration issues?"
 ```
 
-The skill provides:
+The core-data-diag skill provides:
 - Safe migration patterns
 - Thread-confinement solutions
 - N+1 query prevention
@@ -120,3 +120,8 @@ The skill provides:
 - Proactive migration testing prevents data loss
 
 Run this command before every release to catch Core Data regressions early.
+
+## Related
+
+- [core-data-auditor](/agents/core-data-auditor) – The agent that powers this command
+- [core-data-diag](/diagnostic/core-data-diag) – Fix guidance for each finding

@@ -3,7 +3,7 @@ name: audit-camera
 description: Scan camera/video/audio capture code for deprecated APIs, missing interruption handlers, threading violations
 ---
 
-# audit-camera
+# /axiom:audit camera
 
 Scan AVFoundation camera and capture code for deprecated APIs and threading issues that cause silent capture failures.
 
@@ -19,7 +19,15 @@ Launches the **camera-auditor** agent to flag capture-pipeline patterns that fre
 4. **Permission anti-patterns** – missing camera, microphone or photo-library purpose strings, a photo-library permission request that `PhotosPicker` doesn't need, no Open Settings guidance after denial
 5. **Audio and capture settings** – an `AVAudioSession` category that records silent video, `photoQualityPrioritization` set to `.quality`, a 27-cycle capture property set while its `automatically…` flag is still `true`
 
-## Related Agent
+## Usage
+
+```
+/axiom:audit camera
+```
+
+In Cursor and Pi the command is `/axiom-audit camera`. In Codex, ask for the `axiom-audit-camera` skill. You can also just ask your assistant to check your camera capture code.
+
+## Related
 
 - [camera-auditor](/agents/camera-auditor) – The agent that powers this command
 - [camera-capture-ref](/reference/camera-capture-ref) – Camera capture reference

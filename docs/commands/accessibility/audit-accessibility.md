@@ -5,18 +5,18 @@ description: Scan your Swift code for accessibility problems — VoiceOver label
 
 # /axiom:audit accessibility
 
-Scans your SwiftUI and UIKit code for the problems that stop people with disabilities from using your app, and reports each finding with its file, line, severity and WCAG guideline. Its findings also show where a VoiceOver, Larger Text, Sufficient Contrast, Differentiate Without Color Alone or Reduced Motion claim in your Accessibility Nutrition Labels isn't supported yet. The command launches the accessibility-auditor agent, which only reads and searches your code; it never changes it.
+Scans your SwiftUI and UIKit code for the problems that stop people with disabilities from using your app, and reports each finding with its file, line, severity and WCAG guideline. The command launches the accessibility-auditor agent, which only reads your code; it never changes it.
 
 ## When to Use
 
 Run this command when:
-- You're preparing an App Store submission, or filling in Accessibility Nutrition Labels
+- You're preparing an App Store submission, or filling in Accessibility Nutrition Labels: the findings show where a VoiceOver, Larger Text, Sufficient Contrast, Differentiate Without Color Alone or Reduced Motion claim isn't supported yet
 - You've added custom controls, gestures or animations
 - Users report VoiceOver or text-size problems
 - You've adopted custom fonts
 - You're preparing a release
 
-## What It Scans
+## What It Checks
 
 ### Eight Known Anti-Patterns
 

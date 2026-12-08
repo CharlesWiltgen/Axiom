@@ -11,9 +11,9 @@ description: Parameter ownership modifiers for performance optimization — borr
 ## When to Use
 
 ✅ **Use this skill when**:
-- Large value types being passed read-only (avoid copies)
+- Large value types being passed read-only (make copies inside the function explicit)
 - Working with noncopyable types (`~Copyable`)
-- Reducing ARC retain/release traffic
+- Reducing ARC traffic when a function stores or forwards a reference it receives (`consuming`)
 - Factory methods that consume builder objects
 - Performance-critical code where copies show in profiling
 - Iterating a `Span`, `InlineArray`, or `UniqueArray` without copying it (iOS 27 `Iterable`)
@@ -44,7 +44,7 @@ description: Parameter ownership modifiers for performance optimization — borr
 ### Read-Only Large Struct
 
 ```swift
-// ✅ Explicit borrow — no copy
+// ✅ Explicit borrow — documents intent; copies inside must be written `copy buffer`
 func process(_ buffer: borrowing LargeBuffer) -> Int {
     buffer.data.count
 }

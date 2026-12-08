@@ -1,6 +1,6 @@
 # Commands
 
-Quick automated scans and workflows for your codebase. Run one by typing its name: `/axiom:audit` in Claude Code, or `/axiom-audit` in Cursor and Pi.
+Quick automated scans and workflows for your codebase. Run one by typing its name: `/axiom:audit` in Claude Code, or `/axiom-audit` in Cursor and Pi. In Codex, ask for the matching skill, such as `axiom-audit-memory`.
 
 ## Start Here
 
@@ -21,15 +21,15 @@ This routes your question to the right Axiom skill or agent automatically.
 | Command | What It Checks | Output |
 |---------|----------------|--------|
 | [**`/axiom:ask`**](./utility/ask) | Natural language entry point to all Axiom skills | Triggers the right skill or agent |
-| [**`/axiom:audit`**](./utility/audit) | Unified audit command - smart selector or direct area targeting | Suggestions or specific audit execution |
-| [**`/axiom:analyze-crash`**](./debugging/analyze-crash) | Parse and analyze crash logs (.ips, .crash) to identify root cause | Crash pattern categorization and actionable diagnostics |
+| [**`/axiom:audit`**](./utility/audit) | Unified audit command — smart selector or direct area targeting | Suggestions or specific audit execution |
+| [**`/axiom:analyze-crash`**](./debugging/analyze-crash) | Parse and analyze crash logs (.ips, MetricKit, .xccrashpoint, .crash) to identify root cause | Crash pattern categorization and actionable diagnostics |
 | [**`/axiom:compare-traces`**](./debugging/compare-traces) | Two Instruments `.trace` recordings, diffed with `xcprof compare` | Function-level CPU-share deltas, with an exit code for CI gating |
 | [**`/axiom:console`**](./debugging/console) | Simulator console output — print(), os_log(), Logger — as structured JSON | Guided capture with bounded defaults |
 | [**`/axiom:fix-build`**](./build/fix-build) | Xcode build failures, environment issues, zombie processes, Derived Data, SPM cache, simulator state | Automatic diagnostics and fixes with verification |
 | [**`/axiom:health-check`**](./health-check) | Auto-detect relevant auditors, run in parallel, deduplicate findings | Prioritized report with executive summary + per-domain details |
 | [**`/axiom:modernize`**](./debugging/modernize) | Legacy iOS patterns: `ObservableObject`, `@StateObject`, deprecated SwiftUI APIs | A migration path for each finding |
 | [**`/axiom:optimize-build`**](./build/optimize-build) | Build performance bottlenecks, compilation settings, build phase scripts, type checking issues | Optimization recommendations with time savings estimates |
-| [**`/axiom:profile`**](./debugging/profile) | Automated performance profiling via the `xcprof` CLI (CPU, memory, leaks, SwiftUI) | Trace recording, export, and analysis summary |
+| [**`/axiom:profile`**](./debugging/profile) | Automated performance profiling via the `xcprof` CLI (CPU, hangs, SwiftUI; memory traces open in Instruments) | Top app-code frames, hangs, and a support matrix of what was measured |
 | [**`/axiom:resolve-deps`**](./build/resolve-deps) | Swift Package Manager resolution failures, version conflicts, and the link errors they cause | An explanation of the conflict and how to resolve it |
 | [**`/axiom:run-tests`**](./testing/run-tests) | Run XCUITests and parse .xcresult bundles for structured results | Test results with failure analysis and attachment export |
 | [**`/axiom:screenshot`**](./testing/screenshot) | Quick screenshot capture from booted iOS Simulator | Screenshot file path + visual analysis |
@@ -129,7 +129,7 @@ The `/axiom:audit` command supports these areas:
 - `concurrency` – Swift 6 strict concurrency
 - `energy` – Battery drain, timer abuse, polling
 - `memory` – Memory leak detection
-- `security` / `privacy` – Hardcoded credentials, Privacy Manifests, ATS
+- `modernization` – Legacy pattern migration (ObservableObject → @Observable)
 - `swift-performance` – ARC and allocation issues
 - `swift-simplify` – Behavior-preserving Swift clarity cleanups
 - `test-failures` – Why a specific test fails or flakes
@@ -149,11 +149,13 @@ The `/axiom:audit` command supports these areas:
 - `iap` – Missing `transaction.finish()`, unchecked transaction verification, missing restore, subscription tracking
 - `networking` – Deprecated networking APIs
 - `siri-ai` – Siri AI readiness: tools, entities, dependencies, results, App Skills
+
+### Games
 - `spritekit` – Physics bitmask issues, draw call waste
 
 ### Shipping
 - `screenshots` – App Store screenshot validation
-- `modernization` – Legacy pattern migration (ObservableObject → @Observable)
+- `security` – Hardcoded credentials, Privacy Manifests, ATS
 
 ### Project-Wide
 - `all` – Run all relevant auditors via `/axiom:health-check`

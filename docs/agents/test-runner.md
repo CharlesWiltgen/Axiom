@@ -21,7 +21,7 @@ Runs selected tests with axbuild and analyzes retained logs and structured test 
 2. **Run tests** – Runs `xcodebuild test` through axbuild on the right simulator, keeping the full log and result bundle
 3. **Parse results** – Combines the build log with structured test results and flags anything axbuild couldn't collect or left out of the summary
 4. **Report failures** – Shows failure messages, file:line locations, and screenshots
-5. **Export attachments** – Saves failure screenshots and logs, and keeps the result bundle for coverage and deeper inspection
+5. **Export attachments** – Saves failure screenshots and videos, and keeps the result bundle for coverage, console logs and deeper inspection
 
 axbuild saves the full report even when failure details don't fit in the chat, and the agent reads it before re-running anything. If the report can't tell how many tests failed, the agent says so instead of reporting zero. Where axbuild isn't available (Cursor, MCP, or Pi without it on PATH), the agent saves test output to a log file instead.
 

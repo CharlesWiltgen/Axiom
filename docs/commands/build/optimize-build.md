@@ -8,9 +8,9 @@ Scans your Xcode project for what makes builds slow and recommends fixes, each w
 /axiom:optimize-build
 ```
 
-In Pi, use `/axiom-optimize-build`.
+In Cursor and Pi, use `/axiom-optimize-build`. In Codex, ask for the `axiom-optimize-build` skill.
 
-## What It Scans
+## What It Checks
 
 1. **Build Settings** – Compilation mode, architecture settings, optimization levels, debug information format, compilation caching and script sandboxing, for Debug and Release
 2. **Build Phase Scripts** – Scripts that run on every build because they don't declare inputs and outputs, and release-only scripts that also run in Debug

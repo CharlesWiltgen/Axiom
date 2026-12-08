@@ -3,7 +3,7 @@ name: audit-grdb-performance
 description: Scan GRDB and SQLite code for SQL injection, missing indexes, app-group sharing gaps, and silently stale observations
 ---
 
-# audit-grdb-performance
+# /axiom:audit grdb-performance
 
 Scan GRDB-backed code for performance and correctness problems that don't announce themselves — slow queries, unsafe raw SQL, and observations that quietly stop updating.
 

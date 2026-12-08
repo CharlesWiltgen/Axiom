@@ -3,11 +3,11 @@ name: audit-networking
 description: Scan for deprecated networking APIs and anti-patterns with fix recommendations
 ---
 
-# Networking Audit
+# /axiom:audit networking
 
 Quick automated scan to identify deprecated networking APIs and anti-patterns in your Swift/Objective-C codebase.
 
-## What It Scans
+## What It Checks
 
 ### Deprecated APIs
 | Pattern | Risk | Replacement |

@@ -130,12 +130,7 @@ func migrateToSQLiteData() async throws {
 
 **SwiftData limitation**: Can only sync, cannot share records
 
-**SQLiteData advantage**:
-```swift
-// Full CloudKit sharing support
-let share = CKShare(rootRecord: record)
-try await database.share(record, with: share)
-```
+**SQLiteData**: shares a record with `syncEngine.share(record:configure:)` and presents the system sharing sheet with `CloudSharingView`. Core Data can also share (`NSPersistentCloudKitContainer.share(_:to:)`); otherwise you drive `CKSyncEngine` and `CKShare` yourself.
 
 ## Performance Comparison
 

@@ -3,7 +3,7 @@ name: audit-swift-simplify
 description: Report behavior-preserving Swift simplifications — guard/optional cleanups, if/switch expressions, collection idioms, redundant boilerplate
 ---
 
-# audit-swift-simplify
+# /axiom:audit swift-simplify
 
 Report behavior-preserving ways to make Swift clearer and more idiomatic — without changing what the code does. Point it at a file, a subsystem, or the whole project.
 

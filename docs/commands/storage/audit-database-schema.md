@@ -3,7 +3,7 @@ name: audit-database-schema
 description: Scan database migration code for unsafe ALTER TABLE, DROP operations, missing idempotency, FK misuse
 ---
 
-# audit-database-schema
+# /axiom:audit database-schema
 
 Scan database migration and schema-evolution code for patterns that risk data loss or migration crashes.
 
@@ -18,8 +18,16 @@ Launches the **database-schema-auditor** agent to flag dangerous SQL patterns in
 3. **Missing idempotency** – DDL outside the migrator that fails when it runs again
 4. **Foreign-key misuse** – `INSERT OR REPLACE` on tables whose children cascade-delete, a foreign key added to an existing table without an orphan check, and enforcement switched off (`PRAGMA foreign_keys = OFF`, `foreignKeysEnabled = false`)
 5. **Batch inserts outside a transaction** – insert loops that run outside `db.write { }` or `db.inTransaction { }` and pay one disk sync per row (code inside `registerMigration` already runs in a transaction, so it needs no `BEGIN`)
-6. **Merged migrations** – GRDB `merging:` registrations that skip schema steps for partly upgraded databases, rely on GRDB 7.8.0, or check migration state before migrating
+6. **Merged migrations** – GRDB `merging:` registrations that skip schema steps for partly upgraded databases, rely on GRDB 7.8.0, or call `hasBeenSuperseded` before `migrate()`, which locks out every upgrading user
 
-## Related Agent
+## Usage
+
+```
+/axiom:audit database-schema
+```
+
+In Cursor and Pi the command is `/axiom-audit database-schema`. In Codex, ask for the `axiom-audit-database-schema` skill. You can also just ask your assistant to check your database migrations.
+
+## Related
 
 - [database-schema-auditor](/agents/database-schema-auditor) – The agent that powers this command

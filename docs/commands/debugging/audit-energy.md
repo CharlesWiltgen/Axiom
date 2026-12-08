@@ -3,13 +3,13 @@ name: audit-energy
 description: Scan for battery-drain anti-patterns — timer abuse, polling, continuous location, background-mode misuse
 ---
 
-# audit-energy
+# /axiom:audit energy
 
 Scan the codebase for battery-drain anti-patterns and energy-inefficient APIs.
 
 ## What This Command Does
 
-Launches the **energy-auditor** agent to flag patterns that quietly burn battery — timers that never fire usefully, polling where push would do, continuous location requests, and background modes used where a one-shot suffices.
+Launches the **energy-auditor** agent to flag patterns that quietly burn battery — timers that never fire usefully, polling where push would do, continuous location requests, and background modes declared but never used.
 
 ## What It Checks
 
@@ -20,7 +20,15 @@ Launches the **energy-auditor** agent to flag patterns that quietly burn battery
 5. **Background mode misuse** – declared background modes with no matching code, audio sessions never deactivated, `BGTaskScheduler` tasks that never call `setTaskCompleted`
 6. **Network, GPU and disk waste** – many small unbatched requests, blur and heavy shadows over dynamic content, frequent small writes
 
-## Related Agent
+## Usage
+
+```
+/axiom:audit energy
+```
+
+In Cursor and Pi the command is `/axiom-audit energy`. In Codex, ask for the `axiom-audit-energy` skill. You can also just ask your assistant to check your app for battery drain.
+
+## Related
 
 - [energy-auditor](/agents/energy-auditor) – The agent that powers this command
 - [energy-ref](/reference/energy-ref) – Energy optimization reference

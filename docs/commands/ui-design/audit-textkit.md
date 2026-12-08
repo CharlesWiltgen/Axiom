@@ -3,7 +3,7 @@ name: audit-textkit
 description: Scan for TextKit 1 fallback triggers, glyph-counted APIs, and unstated Writing Tools configuration
 ---
 
-# audit-textkit
+# /axiom:audit textkit
 
 Scan for TextKit 1 fallback triggers, glyph-counted APIs, and unstated Writing Tools configuration.
 
@@ -20,7 +20,15 @@ Launches the **textkit-auditor** agent to detect issues that cost the inline Wri
 5. **Unstated Writing Tools Configuration** – Edit views that leave `writingToolsBehavior` or `allowedWritingToolsResultOptions` at defaults that don't fit the editor, such as a plain-text editor accepting rich results
 6. **Missing State Awareness** – Text mutations without `isWritingToolsActive` checks
 
-## Related Agent
+## Usage
+
+```
+/axiom:audit textkit
+```
+
+In Cursor and Pi the command is `/axiom-audit textkit`. In Codex, ask for the `axiom-audit-textkit` skill. You can also just ask your assistant to check your TextKit code.
+
+## Related
 
 - [textkit-auditor](/agents/textkit-auditor) – The agent that powers this command
 - [textkit-ref](/reference/textkit-ref) – Complete TextKit 2 reference and migration guide

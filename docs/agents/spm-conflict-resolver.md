@@ -4,9 +4,7 @@ Analyzes Package.swift and Package.resolved to diagnose and resolve Swift Packag
 
 ## Project Formats and Settings
 
-Project discovery supports both `project.pbxproj` and JSON5 `project.xcproj` inside `.xcodeproj`, including nested layouts. Select the project and target explicitly. `xcproject` provides structural inspection when available; otherwise the agent reads the package/product/phase graph. Structural inspection does not resolve packages. Compare declarations with the matching `Package.resolved` before reporting actual package versions.
-
-Package analysis follows full version constraints, local paths, target product memberships and framework-phase references in either format. Declared packages remain separate from versions in `Package.resolved`.
+The agent finds your project in either format (`project.pbxproj` or the newer `project.xcproj`), including nested projects, and checks one project and target at a time. Reading which packages each target declares and links doesn't resolve them, so it checks `Package.resolved` before it reports a version.
 
 ## How to Use This Agent
 

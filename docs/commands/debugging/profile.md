@@ -19,7 +19,7 @@ Run automated performance profiling via the `xcprof` CLI, which drives `xctrace`
 ## When to Use
 
 - You want to profile CPU usage without opening Instruments
-- You need to check for memory leaks from the command line
+- You want to record an Allocations or Leaks trace from the command line, then read it in Instruments
 - You want to analyze app launch time
 - You want to know which SwiftUI views make an interaction slow, and what made them update
 - You need headless performance tracing for CI
@@ -28,3 +28,4 @@ Run automated performance profiling via the `xcprof` CLI, which drives `xctrace`
 
 - [performance-profiler](/agents/performance-profiler) – The agent behind this command
 - [performance-profiling](/skills/debugging/performance-profiling) – Manual Instruments workflows
+- [/axiom:compare-traces](/commands/debugging/compare-traces) – Diff two traces from this command to catch regressions

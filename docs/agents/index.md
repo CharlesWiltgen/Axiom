@@ -1,6 +1,6 @@
 # Autonomous Agents
 
-Axiom includes <!--ax:agents-->44<!--/ax--> autonomous agents that automatically detect and diagnose common iOS development issues.
+Axiom includes <!--ax:agents-->44<!--/ax--> autonomous agents that automatically detect and diagnose common Apple-platform development issues.
 
 ## What Are Agents?
 
@@ -12,7 +12,7 @@ Agents are autonomous problem-solvers that:
 
 ## How to Use Agents
 
-**Natural language (recommended)** — Just describe what you want:
+**Natural language (recommended):** Just describe what you want:
 
 - "Check my code for accessibility issues" → **accessibility-auditor** triggers
 - "Scan for memory leaks" → **memory-auditor** triggers
@@ -32,7 +32,7 @@ Agents are autonomous problem-solvers that:
 - "Validate my App Store screenshots" → **screenshot-validator** triggers
 - "Take a screenshot to verify this fix" → **simulator-tester** triggers
 
-**Explicit commands** — For direct invocation:
+**Explicit commands:** For direct invocation:
 
 ```bash
 /axiom:audit accessibility
@@ -65,7 +65,7 @@ Agents are autonomous problem-solvers that:
 
 ### Code Quality
 - **accessibility-auditor** – Scans for accessibility violations and architectural issues (inaccessible flows, gesture-only paths, inconsistent label coverage, WCAG compliance)
-- **codable-auditor** – Detects Codable safety violations and semantic gaps (silent field drops, wrapper-hidden fallbacks, cross-file strategy drift, enum future-case crashes, CodingKeys mismatches) beyond the obvious anti-patterns
+- **codable-auditor** – Detects Codable safety violations and semantic gaps (silent field drops, wrapper-hidden fallbacks, cross-file strategy drift, enum future-case decode failures, CodingKeys mismatches) beyond the obvious anti-patterns
 - **concurrency-auditor** – Detects Swift 6 concurrency violations and architectural issues (missing isolation, incoherent strategies, incomplete cancellation, permanent escape hatches)
 - **energy-auditor** – Scans for energy anti-patterns and unnecessary background work (timers for inactive features, location when not on map, unused background modes, lifecycle asymmetries)
 - **memory-auditor** – Finds memory leak patterns and architectural issues (missing cleanup paths, unbounded collection growth, inconsistent resource lifecycle management)
@@ -96,7 +96,7 @@ Agents are autonomous problem-solvers that:
 - **foundation-models-auditor** – Scans Foundation Models / Apple Intelligence code for anti-patterns and architectural gaps (missing availability checks, concurrent requests on one session, manual JSON parsing, missing specific error catches, prompt-injection risk, missing Cancel UX, missing transcript trimming, stale availability cache, partial-output validation gaps); scores PRODUCTION-READY / NEEDS HARDENING / FRAGILE
 - **siri-ai-auditor** – Scans App Intents code and App Skills for Siri AI readiness (search tools, missing tool metadata, entities Siri can't read or find, cold-launch dependency crashes, undeclared results, errors shown as generic, App Skill file errors); scores READY / NEEDS WORK / BLOCKED
 - **networking-auditor** – Scans for deprecated networking APIs, anti-patterns, and completeness gaps (missing transition handling, TLS coverage, connection cleanup, framework selection)
-- **iap-auditor** – Audits IAP code for missing transaction.finish(), weak verification, missing Transaction.updates listener, missing restore, partial subscription state coverage, missing promoted-purchase handler (SK1), subscription status not observed mid-session, missing intro eligibility checks, subscription terms and loot box odds disclosure gaps, and compound rejection-risk combinations; scores IAP health READY/NEEDS WORK/NOT READY
+- **iap-auditor** – Audits IAP code for missing transaction.finish(), unchecked transaction verification, missing Transaction.updates listener, missing restore, partial subscription state coverage, missing promoted-purchase handler, subscription status not observed mid-session, missing intro eligibility checks, subscription terms and loot box odds disclosure gaps, and compound rejection-risk combinations; scores IAP health READY/NEEDS WORK/NOT READY
 - **iap-implementation** – Implements complete StoreKit 2 IAP solution with testing-first workflow (.storekit configuration, centralized StoreManager, transaction handling, subscription management, restore purchases)
 
 ### Shipping
@@ -106,7 +106,7 @@ Agents are autonomous problem-solvers that:
 ### Testing
 - **performance-profiler** – Records and analyzes Instruments traces with the `xcprof` CLI, no Instruments GUI required (CPU, memory, network, energy, SwiftUI, Swift Tasks)
 - **simulator-tester** – Automated simulator testing with visual verification (screenshots, video, location simulation, push notifications, permissions, deep links, log analysis) for closed-loop debugging
-- **test-debugger** – Closed-loop test debugging: analyzes failures, suggests fixes, re-runs tests until passing
+- **test-debugger** – Closed-loop test debugging: analyzes failures, suggests fixes, and re-runs tests, up to 3 times before handing back to you
 - **test-failure-analyzer** – Diagnoses flaky tests, race conditions, and tests that pass locally but fail in CI
 - **test-runner** – Runs XCUITests, parses .xcresult bundles, provides structured results with failure analysis
 - **testing-auditor** – Finds flaky patterns, identifies untested critical paths, checks speed improvements, and evaluates Swift Testing migration readiness
@@ -115,27 +115,15 @@ Agents are autonomous problem-solvers that:
 - **spritekit-auditor** – Scans SpriteKit code for anti-patterns and architectural gaps (physics bitmask issues, draw call waste, action memory leaks, leaked scenes from missing transition cleanup, runaway node accumulation, missing time-step clamping, HUD on scene root instead of camera, missing async texture preload)
 
 ### Misc
-- **crash-analyzer** – Parses crash reports (.ips, .crash), checks symbolication, categorizes by crash pattern, generates actionable diagnostics
+- **crash-analyzer** – Parses crash reports (.ips, MetricKit JSON, .xccrashpoint, .crash), checks symbolication, categorizes by crash pattern, generates actionable diagnostics
 - **modernization-helper** – Scans for legacy patterns and provides migration paths to modern APIs (ObservableObject to @Observable, etc.)
 - **triage-analyzer** – Triages a corpus of production crashes and hangs from Sentry or App Store Connect: classifies and clusters them into families ranked by affected users, and flags likely noise for review without hiding it
 
-## Why Agents?
-
-**Before** (Commands):
-- User must remember `/axiom:audit accessibility`
-- Manual invocation every time
-- Duplication between command and skill implementations
-
-**After** (Agents):
-- Natural language: "check accessibility"
-- Automatic triggering based on context
-- One source of truth, zero duplication
-- Scales better (agents = files + commands, not duplicated implementations)
-
 ## Agent Architecture
 
-All agents:
-- Use **sonnet model** for architectural reasoning and pattern detection, except modernization-helper (haiku) and triage-analyzer (opus)
+All agents use the **sonnet model**, except modernization-helper (haiku) and triage-analyzer (opus).
+
+The auditors also:
 - Provide **file:line references** for easy fixing
 - Include **severity ratings** (CRITICAL/HIGH/MEDIUM/LOW)
 - Show **before/after code examples**

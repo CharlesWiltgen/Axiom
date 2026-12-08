@@ -44,7 +44,7 @@ var body: some View {
 
 Read the output, one line per body call:
 - `@self changed` → The parent passed a new instance of the view; check what made the parent recreate it
-- `_count changed` → That dynamic property changed, reported by its stored name (`@State var count` prints `_count`)
+- `_count changed` or `__count changed` → That dynamic property changed, reported by its stored name (`@State var count` prints `_count`, `@State private var count` prints `__count`)
 - An environment property's name → An environment value changed; continue with D4
 - `@identity` for a view that is already on screen → The view's state was recycled for a new instance; continue with D3 (a view's first appearance prints `@identity` too, so it means nothing there)
 - Nothing logged → The body isn't being called; continue with D3
@@ -59,7 +59,7 @@ For cases `Self._printChanges()` can't explain, use the SwiftUI instrument. It n
 3. Check the Long View Body Updates lane for expensive views
 4. Use the Cause & Effect Graph to trace the data flow
 
-Without the Instruments window, your assistant can record the same template with `xcprof` and read it instead, starting the recording before the slow screen appears: views ranked by body time, the app functions their updates ran, and the state changes that re-ran them. Finding where in your code a value was set still takes the graph in Instruments.
+Without the Instruments window, your assistant can record the same template with [xcprof](/reference/xcprof-ref), Axiom's command-line trace recorder, and read it instead, starting the recording before the slow screen appears: views ranked by body time, the app functions their updates ran, and the state changes that re-ran them. Finding where in your code a value was set still takes the graph in Instruments.
 
 ### Pattern D3: View Identity Investigation
 

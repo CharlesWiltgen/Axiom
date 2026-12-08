@@ -757,6 +757,7 @@ export default withMermaid(defineConfig({
             { text: 'Foundation Models Custom Adapter Diagnostics', link: '/diagnostic/foundation-models-adapters-diag' },
             { text: 'Evaluations Diagnostics', link: '/diagnostic/foundation-models-evaluations-diag' },
             { text: 'Isolation Inheritance Diagnostics', link: '/diagnostic/isolation-inheritance-diag' },
+            { text: 'Keychain Diagnostics', link: '/diagnostic/keychain-diag' },
             { text: 'MapKit Diagnostics', link: '/diagnostic/mapkit-diag' },
             { text: 'Metal Migration Diagnostics', link: '/diagnostic/metal-migration-diag' },
             { text: 'Networking Diagnostics', link: '/diagnostic/networking-diag' },
@@ -782,7 +783,7 @@ export default withMermaid(defineConfig({
 
     footer: {
       message: 'Released under the MIT License',
-      copyright: 'Copyright © 2026 Charles Wiltgen • v27.9.2'
+      copyright: 'Copyright © 2026 Charles Wiltgen • v27.9.3'
     }
   }
 }))

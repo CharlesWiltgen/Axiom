@@ -41,7 +41,7 @@ Real questions developers ask that this skill answers:
 - **Order package structure** – required fields, signing chain (PKCS #7 detached plus WWDR plus S/MIME signing-time, same pattern as `.pkpass`)
 - **Status lifecycle** – `orderPlaced`, `processing`, `readyForPickup`, `pickedUp`, `shipped`, `onTheWay`, `outForDelivery`, `delivered`, `issue`, `cancelled`; `shippingType` (iOS 17+) for shipping/delivery/pickup rendering
 - **HIG discipline** – add orders with partial data; 300×300 solid-background line-item images; universal links for "Manage Order"; suppress in-app push when Wallet has the order
-- **Maps integration** (iOS 17+) — real geo coordinates for pickup; the "time to leave for pickup" Siri Suggestion
+- **Maps integration** (iOS 17+) – real geo coordinates for pickup; the "time to leave for pickup" Siri Suggestion
 - **Why subscriptions are not Orders** – the system-surface misuse cost (Order-Tracking widget, Messages share preview, Maps Siri Suggestions, Wallet grouping algorithm, App Review)
 - **Canonical subscription-tracking surface** – StoreKit 2 `Product.SubscriptionInfo.Status`, ActivityKit for lock-screen countdowns, WidgetKit for renewal dates, App Store Server Notifications V2 — the pushback toolkit when someone proposes Wallet Orders for renewals
 

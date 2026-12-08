@@ -24,11 +24,11 @@ Scans SwiftData code for safety violations and architectural gaps — from known
 
 ## Related
 
-- **swiftdata** skill — use to fix issues this auditor finds, including @Model patterns, @Query usage, and CloudKit integration
-- **swiftdata-migration** skill — schema migration strategies, VersionedSchema design, and stage planning
-- **swiftdata-migration-diag** skill — migration crash troubleshooting
-- **database-schema-auditor** agent — overlaps on the SQLite layer underneath SwiftData
-- **core-data-auditor** agent — overlaps when projects mix Core Data and SwiftData
-- **icloud-auditor** agent — overlaps on CloudKit-synced @Model classes
-- **swiftui-performance-analyzer** agent — overlaps on @Query in heavy views
-- **health-check** agent — includes swiftdata-auditor in project-wide scans
+- [swiftdata](/skills/persistence/swiftdata) – use to fix issues this auditor finds, including @Model patterns, @Query usage, and CloudKit integration
+- [swiftdata-migration](/skills/persistence/swiftdata-migration) – schema migration strategies, VersionedSchema design, and stage planning
+- [swiftdata-migration-diag](/diagnostic/swiftdata-migration-diag) – migration crash troubleshooting
+- [database-schema-auditor](/agents/database-schema-auditor) – overlaps on the SQLite layer underneath SwiftData
+- [core-data-auditor](/agents/core-data-auditor) – overlaps when projects mix Core Data and SwiftData
+- [icloud-auditor](/agents/icloud-auditor) – overlaps on CloudKit-synced @Model classes
+- [swiftui-performance-analyzer](/agents/swiftui-performance-analyzer) – overlaps on @Query in heavy views
+- [health-check](/agents/health-check) – includes swiftdata-auditor in project-wide scans

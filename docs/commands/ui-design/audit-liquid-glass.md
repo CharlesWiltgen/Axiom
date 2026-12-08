@@ -3,11 +3,11 @@ name: audit-liquid-glass
 description: Automated scan for Liquid Glass adoption opportunities and migration from old blur effects
 ---
 
-# Liquid Glass Audit
+# /axiom:audit liquid-glass
 
 Scan your SwiftUI codebase for Liquid Glass adoption opportunities, toolbar improvements, and migration opportunities from older blur effects.
 
-## What It Scans
+## What It Checks
 
 ### High Priority
 - `UIBlurEffect`, `NSVisualEffectView`, and SwiftUI `Material` on surfaces that float over content

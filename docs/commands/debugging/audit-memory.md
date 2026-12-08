@@ -17,7 +17,7 @@ Run this command when:
 - You've added timers, observers, or closure-based callbacks
 - You're preparing a release
 
-## What It Scans
+## What It Checks
 
 ### Six Known Leak Patterns
 

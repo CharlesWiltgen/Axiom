@@ -5,8 +5,8 @@ Scans Swift code for TextKit issues — both known anti-patterns like silent Tex
 ## What It Does
 
 - Detects 6 known anti-patterns (direct `.layoutManager` access forcing one-way TextKit 1 fallback, `NSLayoutManager` direct instantiation or delegate adoption, glyph-counted APIs `numberOfGlyphs`/`glyphRange`/`glyphIndex`, `NSRange` passed to TextKit 2 APIs without conversion, unstated `writingToolsBehavior`/`allowedWritingToolsResultOptions` on edit views, missing `isWritingToolsActive` guard on programmatic mutations)
-- Identifies architectural gaps (missing fallback detection — `textLayoutManager == nil` on UIKit, `willSwitchToNSLayoutManagerNotification` on AppKit — so silent fallback goes undetected, glyph APIs in measurement code that "works" for English but breaks for international users, `allowedWritingToolsResultOptions` not matched to editor content model, missing `textViewWritingToolsWillBegin`/`textViewWritingToolsDidEnd` lifecycle gating, SwiftUI `UIViewRepresentable`/`NSViewRepresentable` wrappers not forwarding TextKit 2 properties, NSAttributedString custom attributes not verified to round-trip through TextKit 2, large attributed-string assignments on main thread, autosave/undo not disabled during Writing Tools sessions, custom `NSTextLayoutFragment` subclasses untested on RTL, a `UIViewRepresentable` text view used in place of SwiftUI `TextEditor` whose wrapper uses a TextKit 1 API such as `.layoutManager` (which falls back to TextKit 1 and drops Writing Tools to the panel experience) or doesn't forward the Writing Tools properties)
-- Correlates findings that compound into higher severity (`.layoutManager` access loses the inline Writing Tools experience, glyph APIs + non-English locales corrupts layout, missing `isWritingToolsActive` check + autosave timer corrupts mid-generation results, `NSLayoutManager` subclass + custom rendering blocks any migration path)
+- Identifies architectural gaps (missing fallback detection — `textLayoutManager == nil` on UIKit, `willSwitchToNSLayoutManagerNotification` on AppKit — so silent fallback goes undetected, glyph APIs in measurement code that "works" for English but breaks for international users, `allowedWritingToolsResultOptions` not matched to editor content model, missing `textViewWritingToolsWillBegin`/`textViewWritingToolsDidEnd` lifecycle gating, SwiftUI `UIViewRepresentable`/`NSViewRepresentable` wrappers not forwarding TextKit 2 properties, NSAttributedString custom attributes not verified to round-trip through TextKit 2, large attributed-string assignments on main thread, autosave/undo not disabled during Writing Tools sessions, custom `NSTextLayoutFragment` subclasses untested on RTL, a `UIViewRepresentable` text view used instead of `TextEditor` that calls a TextKit 1 API such as `.layoutManager`, which drops Writing Tools to the panel experience, or doesn't forward the Writing Tools properties)
+- Correlates findings that compound into higher severity (`.layoutManager` access loses the inline Writing Tools experience, glyph APIs + non-English locales corrupt layout, missing `isWritingToolsActive` check + autosave timer corrupts mid-generation results, `NSLayoutManager` subclass + custom rendering blocks any migration path)
 - Produces a TextKit Modernity Health Score (MODERN / MIXED / LEGACY)
 
 ## How to Use
@@ -25,10 +25,10 @@ Scans Swift code for TextKit issues — both known anti-patterns like silent Tex
 
 ## Related
 
-- **textkit-ref** skill (axiom-uikit) — TextKit 2 architecture, migration patterns from TextKit 1, Writing Tools integration, SwiftUI TextEditor + AttributedString
-- **accessibility-auditor** agent — overlaps on accessibility regressions when TextKit 1 fallback fires (rotor, Mark Up, navigation)
-- **concurrency-auditor** agent — overlaps on background `NSAttributedString` construction crossing actor boundaries
-- **swift-performance-analyzer** agent — overlaps on main-thread stalls when loading large documents
-- **swiftui-performance-analyzer** agent — overlaps on SwiftUI `UIViewRepresentable` wrappers re-creating text views on every render
-- **storage-auditor** agent — overlaps on saved-document file location and protection
-- **health-check** agent — includes textkit-auditor in project-wide scans
+- [textkit-ref](/reference/textkit-ref) – TextKit 2 architecture, migration patterns from TextKit 1, Writing Tools integration, SwiftUI TextEditor + AttributedString
+- [accessibility-auditor](/agents/accessibility-auditor) – overlaps on accessibility regressions when TextKit 1 fallback fires (rotor, Mark Up, navigation)
+- [concurrency-auditor](/agents/concurrency-auditor) – overlaps on background `NSAttributedString` construction crossing actor boundaries
+- [swift-performance-analyzer](/agents/swift-performance-analyzer) – overlaps on main-thread stalls when loading large documents
+- [swiftui-performance-analyzer](/agents/swiftui-performance-analyzer) – overlaps on SwiftUI `UIViewRepresentable` wrappers re-creating text views on every render
+- [storage-auditor](/agents/storage-auditor) – overlaps on saved-document file location and protection
+- [health-check](/agents/health-check) – includes textkit-auditor in project-wide scans

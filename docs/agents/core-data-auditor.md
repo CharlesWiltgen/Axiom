@@ -39,7 +39,7 @@ Reports overall production readiness as **PRODUCTION READY**, **NEEDS HARDENING*
 
 ## Related
 
-- **core-data-diag** skill — Comprehensive Core Data diagnostics with production crisis defense; use to fix issues this auditor finds
-- **database-migration** skill — Safe schema evolution patterns
-- **concurrency-auditor** agent — Investigates thread-safety issues this auditor finds
-- **swiftui-performance-analyzer** agent — Investigates N+1 query jank this auditor finds
+- [core-data-diag](/diagnostic/core-data-diag) – Comprehensive Core Data diagnostics with production crisis defense; use to fix issues this auditor finds
+- [database-migration](/skills/persistence/database-migration) – Safe schema evolution patterns
+- [concurrency-auditor](/agents/concurrency-auditor) – Investigates thread-safety issues this auditor finds
+- [swiftui-performance-analyzer](/agents/swiftui-performance-analyzer) – Investigates N+1 query jank this auditor finds

@@ -36,9 +36,9 @@ Use this skill when you're:
 
 - **Adoption order** – The steps from finding or creating intents to testing on a device, and which actions should become tools, including purchases and bookings
 - **Tool intents** – When Siri can call a tool, the 40-tool limit per app, the titles and descriptions Siri's model reads, return values and error messages, and how Siri finds entities without a search tool
-- **Schema intents** – Which schema intents accept `.tool`, measured for every schema intent on the 27.3 beta, since the boundary doesn't follow Apple's domain tiers exactly
+- **Schema intents** – Which schema intents accept `.tool`, measured for every schema intent against the Xcode 27.3 RC, since the boundary doesn't follow Apple's domain tiers exactly
 - **Generable entities** – Values Siri writes itself, what they may contain, and the build error that stops all App Intents metadata from exporting
-- **Entity properties** – Descriptions, per-property and entity-wide authentication, which Spotlight key to index each value under, and `visibility: .internal`, plus a fallback for apps that ship before 27.3
+- **Entity properties** – Descriptions, per-property and entity-wide authentication, what Siri shows on a locked device and the policy a tool that returns an entity needs, which Spotlight key to index each value under, and `visibility: .internal`, plus a fallback for apps that ship before 27.3
 - **Card snippets** – Branded cards for entities in compact and standard sizes, how to style them, and what is safe to show on them
 - **App Skills** – The `Skills.skillsbundle` layout, `SKILL.md` rules, and the exact build diagnostics, including the silent failure when the bundle isn't in Copy Bundle Resources
 - **Siri Metadata Analyzer** – Running `sirimetadataanalyzer`, its exit codes, and the findings Apple names
@@ -59,6 +59,7 @@ This page documents the `siri-ai` skill (in the `axiom-integration` suite). Its 
 - [core-spotlight-ref](/reference/core-spotlight-ref) – Indexing entities in Spotlight, which is how Siri finds the entities your tools act on
 - [app-shortcuts-ref](/reference/app-shortcuts-ref) – Fixed-phrase App Shortcuts, which work in every Siri, not only Siri AI
 - [siri-notes-reminders](/skills/integration/siri-notes-reminders) – Schema adoption for notes and to-do apps, where the schema already reaches Siri
+- [siri-video](/skills/integration/siri-video) – Schema adoption for video, streaming, and TV apps, where the Video domain already reaches Siri AI and `.tool` is a build error
 - [siri-ai-auditor](/agents/siri-ai-auditor) – Scans your code for the problems this skill describes
 - [/axiom:siri](/commands/integration/siri) – Runs the audit, build, metadata analyzer, and App Skills check as one loop
 

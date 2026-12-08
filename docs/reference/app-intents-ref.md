@@ -39,6 +39,8 @@ Questions you can ask your assistant that will draw from this reference:
 - "How do I give my intent access to my app's database?"
 - "How do I keep an intent running longer than 30 seconds in the background?"
 - "How can my entity query read another parameter of the intent?"
+- "How do I let Siri see the items in my custom-drawn canvas or my UIKit table?"
+- "How do I move my existing intent onto an app schema without breaking people's shortcuts?"
 
 ## What's Covered
 
@@ -65,15 +67,17 @@ Questions you can ask your assistant that will draw from this reference:
 
 ### Authentication and Security
 - `IntentAuthenticationPolicy`
-- Schema-inherited policies and risk-based confirmations (iOS 27+)
+- Schema-inherited policies (a weaker explicit policy fails the build) and risk-based confirmations (iOS 27+)
 
 ### App Schemas
 - `@AppEntity`, `@AppIntent`, and `@AppEnum(schema:)` macros, which replace the deprecated `@Assistant…` macros
+- Moving an existing intent onto a schema without breaking saved shortcuts: `isAssistantOnly`, then `DeprecatedAppIntent`
 - System schema domains, grouped by Apple's three tiers: primary domains for Apple Intelligence and Siri (the 27 cycle adds Audio, Calendar, Clock, Maps, Messages, Notes, Phone, and Reminders, and 27.3 adds Video), single-purpose domains (Visual Intelligence, Assistant), and Shortcuts-specific domains such as Books, Files, and Spreadsheet
 - Xcode schema-completeness build errors with fix-its (iOS 27)
 - Xcode code snippets (`calendar_event`, `system_open`) that scaffold a whole schema conformance
 - Cross-app content: on-screen annotations and `Transferable` export
-- On-screen entities in SwiftUI: `userActivity` for one item, `appEntityIdentifier` per view or list row
+- On-screen entities: `userActivity` for one item, `appEntityIdentifier` per view or list row, `appEntityUIElements` / `appEntityUIElementProvider` for custom-drawn views (Canvas, Metal, `CALayer`), and `appIntentsDataSource` for UIKit and AppKit tables and collections (`UITableViewAppIntentsDataSource`, `NSTableViewAppIntentsDataSource`, …)
+- Entities on system surfaces: notifications (`appEntityIdentifiers`), Now Playing, and alarms (iOS 27)
 
 ### Apple Intelligence
 - The Use Model action in Shortcuts

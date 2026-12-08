@@ -1,10 +1,12 @@
 # Example Workflows
 
+Step-by-step paths through common Apple-platform tasks, each starting from the Axiom skill your assistant loads for it.
+
 ## Implementing On-Device AI with Foundation Models
 
 When adding Apple Intelligence features to your app:
 
-1. Ask about Foundation Models; the `axiom-ai` skill covers it
+1. Use the `axiom-ai` skill
 2. Check device availability with `SystemLanguageModel.default.availability`
 3. Design `@Generable` schema for structured output
 4. Implement streaming with `PartiallyGenerated` for better UX
@@ -15,7 +17,7 @@ When adding Apple Intelligence features to your app:
 
 When adding Liquid Glass to your app:
 
-1. Ask about Liquid Glass; the `axiom-design` skill covers it
+1. Use the `axiom-design` skill
 2. Review Regular vs Clear variant decision criteria
 3. Apply `.glassEffect()` to navigation layer elements
 4. Run the Expert Review Checklist (7 sections) to validate implementation

@@ -5,7 +5,7 @@ Scans SwiftUI layout code for issues — from known anti-patterns like GeometryR
 ## What It Does
 
 - Detects 12 known layout violations (GeometryReader in stacks, deprecated UIScreen/UIDevice, UIRequiresFullScreen, size class misuse, conditional stacks, hardcoded breakpoints, controls under `.ignoresSafeArea()`, hand-built toolbar rows, and more)
-- Identifies layout completeness gaps (missing multitasking support, near-edge fixed sizing, GeometryReader in scroll contexts, layouts that assume one window size when every window resizes at 27)
+- Identifies layout completeness gaps (missing multitasking support, near-edge fixed sizing, GeometryReader in scroll contexts, layouts that assume one window size, though every window resizes in iOS and iPadOS 27)
 - Correlates findings that compound into higher severity
 - Produces a Layout Health Score (ADAPTIVE / RIGID / BROKEN)
 
@@ -23,8 +23,8 @@ Scans SwiftUI layout code for issues — from known anti-patterns like GeometryR
 
 ## Related
 
-- **swiftui-layout** skill – adaptive layout decision trees (ViewThatFits, AnyLayout, onGeometryChange)
-- **swiftui-layout-ref** skill – complete SwiftUI layout API reference
-- **swiftui-performance-analyzer** agent – overlaps on non-lazy ForEach and GeometryReader in scrolling contexts
-- **accessibility-auditor** agent – overlaps on fixed dimensions that clip with Dynamic Type
-- **[iphone-duo](/skills/ui-design/iphone-duo)** skill – why hand-built bars and controls under `.ignoresSafeArea()` break on iPhone Duo
+- [swiftui-layout](/skills/ui-design/swiftui-layout) – adaptive layout decision trees (ViewThatFits, AnyLayout, onGeometryChange)
+- [swiftui-layout-ref](/reference/swiftui-layout-ref) – complete SwiftUI layout API reference
+- [swiftui-performance-analyzer](/agents/swiftui-performance-analyzer) – overlaps on non-lazy ForEach and GeometryReader in scrolling contexts
+- [accessibility-auditor](/agents/accessibility-auditor) – overlaps on fixed dimensions that clip with Dynamic Type
+- [iphone-duo](/skills/ui-design/iphone-duo) – why hand-built bars and controls under `.ignoresSafeArea()` break on iPhone Duo

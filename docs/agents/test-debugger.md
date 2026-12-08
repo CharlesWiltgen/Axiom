@@ -1,6 +1,6 @@
 # test-debugger
 
-Closed-loop test debugging — automatically analyzes test failures, suggests fixes, and re-runs tests until passing. Combines test-runner with intelligent failure analysis.
+Closed-loop test debugging — analyzes test failures, suggests fixes, and re-runs the tests, up to 3 times before handing back to you. Combines test-runner with failure analysis.
 
 ## How to Use This Agent
 
@@ -21,6 +21,8 @@ Closed-loop test debugging — automatically analyzes test failures, suggests fi
 
 ## Related
 
-- **swift-testing** – Modern Swift Testing framework patterns
-- **ui-testing** – XCUITest patterns and condition-based waiting
-- **testing-async** – Async test patterns with confirmation
+- [test-runner](/agents/test-runner) – Runs tests and reports results without changing code; `/axiom:run-tests` launches it
+- [test-failure-analyzer](/agents/test-failure-analyzer) – Diagnoses why a flaky test fails by reading the code, without running it
+- [swift-testing](/skills/testing/swift-testing) – Modern Swift Testing framework patterns
+- [ui-testing](/skills/ui-design/ui-testing) – XCUITest patterns and condition-based waiting
+- [testing-async](/skills/testing/testing-async) – Async test patterns with confirmation

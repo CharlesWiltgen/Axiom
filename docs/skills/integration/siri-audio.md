@@ -42,6 +42,7 @@ Use this skill when you're:
 
 - [siri-audio-ref](/reference/siri-audio-ref) – The exact required members, parameters, enum cases, and build errors for each Audio schema this skill tells you to adopt, plus the SiriKit media API
 - [siri-audio-diag](/diagnostic/siri-audio-diag) – Fixes for "I can't play that", "hasn't added support for that with Siri", and cold-start failures
+- [siri-video](/skills/integration/siri-video) – The same job for video, streaming, and TV apps, which only Siri AI is documented to reach
 - [app-intents-ref](/reference/app-intents-ref) – The App Intents framework the Audio schemas build on
 - [now-playing](/skills/integration/now-playing) – The player, Now Playing metadata, and the remote commands Siri uses for "pause" and "next"
 - [core-spotlight-ref](/reference/core-spotlight-ref) – Indexing the entities Siri searches

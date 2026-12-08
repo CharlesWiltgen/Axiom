@@ -3,7 +3,7 @@ name: audit-swift-performance
 description: Scan for Swift-language performance anti-patterns — ARC overhead, allocation hotspots, missing generic specialization
 ---
 
-# audit-swift-performance
+# /axiom:audit swift-performance
 
 Scan for performance anti-patterns at the Swift language level — overhead from ARC, unnecessary allocations, and code that prevents the optimizer from specializing generics.
 
@@ -19,6 +19,14 @@ Launches the **swift-performance-analyzer** agent to surface Swift-language perf
 4. **Existential overhead** – `any Protocol` parameters where `some Protocol` would specialize
 5. **Copies and COW pitfalls** – large struct parameters that a function stores or mutates without `consuming` or `inout`, and custom copy-on-write types that mutate without checking `isKnownUniquelyReferenced`
 
-## Related Agent
+## Usage
+
+```
+/axiom:audit swift-performance
+```
+
+In Cursor and Pi the command is `/axiom-audit swift-performance`. In Codex, ask for the `axiom-analyze-swift-performance` skill. You can also just ask your assistant to check your Swift code for performance problems.
+
+## Related
 
 - [swift-performance-analyzer](/agents/swift-performance-analyzer) – The agent that powers this command

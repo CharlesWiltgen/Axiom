@@ -1,6 +1,6 @@
 # crash-analyzer
 
-Parses crash reports (.ips, MetricKit JSON, .crash, or pasted text), checks symbolication status, categorizes by crash pattern, and generates actionable diagnostics.
+Parses crash reports (.ips, MetricKit JSON, .xccrashpoint bundles, .crash, or pasted text), checks symbolication status, categorizes by crash pattern, and generates actionable diagnostics.
 
 ## How to Use This Agent
 
@@ -25,5 +25,8 @@ Parses crash reports (.ips, MetricKit JSON, .crash, or pasted text), checks symb
 
 ## Related
 
-- **testflight-triage** – Crash investigation using Xcode Organizer
-- **performance-profiling** – Instruments workflows for diagnosing performance crashes
+- [xcsym Reference](/reference/xcsym-ref) – The symbolication tool the agent runs, for dSYM problems you want to work through yourself
+- [triage-analyzer](/agents/triage-analyzer) – For many grouped crashes from Sentry or App Store Connect rather than one report
+- [hang-diagnostics](/skills/debugging/hang-diagnostics) – For hang reports, which the agent hands off rather than analyzes
+- [testflight-triage](/skills/debugging/testflight-triage) – Crash investigation using Xcode Organizer
+- [performance-profiling](/skills/debugging/performance-profiling) – Instruments workflows for diagnosing performance crashes

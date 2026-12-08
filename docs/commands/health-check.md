@@ -1,4 +1,4 @@
-# Health Check
+# /axiom:health-check
 
 Comprehensive project health check that auto-detects relevant auditors, runs them in parallel, and produces a single prioritized report.
 

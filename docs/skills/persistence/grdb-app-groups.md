@@ -59,7 +59,7 @@ Questions you can ask your assistant that will draw from this skill:
 - Why an explicit `.complete` breaks widgets after auto-lock
 - `.completeUntilFirstUserAuthentication` for shared databases
 - Applying one class to all three files (`.db`, `-wal`, `-shm`), and again after any migration that recreates them
-- Why `.completeWhenUserInactive` blocks widget reads during idle periods
+- Why `.completeWhenUserInactive` isn't the class for widget-shared databases (Apple documents no access rule for it)
 
 ### Suspension Defense (`0xDEAD10CC`)
 - How the iOS suspension watchdog terminates an app that still holds SQLite locks

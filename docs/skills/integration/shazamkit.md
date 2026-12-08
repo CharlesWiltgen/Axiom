@@ -1,20 +1,19 @@
 ---
 name: shazamkit
-description: Audio recognition and custom audio matching skill suite
-skill_type: suite
-version: 1.0
+description: Audio recognition against the Shazam catalog and custom audio catalogs with ShazamKit
+skill_type: discipline
 ---
 
 # ShazamKit
 
-Two skills covering audio recognition against the Shazam music catalog and custom audio catalogs. Built around `SHManagedSession`, which eliminates AVAudioEngine boilerplate entirely.
+Audio recognition against the Shazam music catalog and custom audio catalogs, built around `SHManagedSession`, which eliminates AVAudioEngine boilerplate entirely.
 
-## Skills in This Suite
+## Skills
 
 | Skill | Type | What It Covers |
 |-------|------|----------------|
-| **axiom-shazamkit** | Discipline | API era decision tree, use case decision tree, setup checklist, modern vs legacy path, custom catalogs, Shazam CLI, library management, signature generation, 5 anti-patterns, 2 pressure scenarios |
-| **axiom-shazamkit-ref** | Reference | SHManagedSession, SHSession, SHCustomCatalog, SHSignatureGenerator, SHMediaItem, SHMatchedMediaItem, SHLibrary, SHMediaLibrary, SHSignature, SHCatalog, SHMatch, SHError, SHMediaItemProperty, Shazam CLI commands |
+| **shazamkit** | Discipline | API era decision tree, use case decision tree, setup checklist, modern vs legacy path, custom catalogs, Shazam CLI, library management, signature generation, 5 anti-patterns, 2 pressure scenarios |
+| **shazamkit-ref** | Reference | SHManagedSession, SHSession, SHCustomCatalog, SHSignatureGenerator, SHMediaItem, SHMatchedMediaItem, SHLibrary, SHMediaLibrary, SHSignature, SHCatalog, SHMatch, SHError, SHMediaItemProperty, Shazam CLI commands |
 
 ## When to Use
 
@@ -92,6 +91,10 @@ Shazam catalog matching **silently fails** without the ShazamKit App Service ena
 | Creating many small signatures per media | Poor accuracy, boundary overlaps | One signature per asset, use timed media items |
 | Keeping mic recording after match | Privacy violation, resource waste | Call `session.cancel()` immediately |
 | Writing to library without user opt-in | User trust violation | Always let user choose to save |
+
+## Documentation Scope
+
+This page documents the `shazamkit` skill (in the `axiom-media` suite). For the full API, see the [ShazamKit Reference](/reference/shazamkit-ref).
 
 ## Related
 

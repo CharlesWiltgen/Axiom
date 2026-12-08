@@ -3,7 +3,7 @@ name: resolve-deps
 description: Diagnose Swift Package Manager resolution failures, version conflicts, and the link errors they cause
 ---
 
-# resolve-deps
+# /axiom:resolve-deps
 
 Diagnose why Swift Package Manager won't resolve, or why a package that resolved still won't build.
 

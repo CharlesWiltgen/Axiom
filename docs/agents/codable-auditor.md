@@ -45,11 +45,11 @@ Reports overall serialization hygiene as **SAFE**, **HARDENING NEEDED**, or **UN
 
 ## Related
 
-- **codable** skill — Comprehensive Codable patterns and anti-patterns; use to fix issues this auditor finds
-- **axiom-concurrency** skill — Codable + Sendable for crossing actor boundaries
-- **concurrency-auditor** agent — Investigates Sendable gaps this auditor identifies
-- **swiftdata-auditor** agent — Investigates @Model Codable relationships this auditor flags
-- **ux-flow-auditor** agent — Investigates missing error UI for decode failures this auditor finds
+- [codable](/skills/persistence/codable) – Comprehensive Codable patterns and anti-patterns; use to fix issues this auditor finds
+- [swift-concurrency](/skills/concurrency/swift-concurrency) – Codable + Sendable for crossing actor boundaries
+- [concurrency-auditor](/agents/concurrency-auditor) – Investigates Sendable gaps this auditor identifies
+- [swiftdata-auditor](/agents/swiftdata-auditor) – Investigates @Model Codable relationships this auditor flags
+- [ux-flow-auditor](/agents/ux-flow-auditor) – Investigates missing error UI for decode failures this auditor finds
 
 ## Why This Matters
 

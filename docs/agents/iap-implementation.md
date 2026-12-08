@@ -52,6 +52,6 @@ Implements complete StoreKit 2 IAP solution following testing-first workflow wit
 
 ## Related
 
-- **in-app-purchases** skill — Complete StoreKit 2 implementation guide
-- **storekit-ref** reference — Comprehensive StoreKit 2 API reference
-- **iap-auditor** agent — Audit existing IAP implementations
+- [in-app-purchases](/skills/integration/in-app-purchases) – Complete StoreKit 2 implementation guide
+- [storekit-ref](/reference/storekit-ref) – Comprehensive StoreKit 2 API reference
+- [iap-auditor](/agents/iap-auditor) – Audit existing IAP implementations

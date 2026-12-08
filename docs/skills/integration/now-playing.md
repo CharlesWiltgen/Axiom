@@ -161,7 +161,7 @@ This page documents the `now-playing` skill (in the `axiom-media` suite), which 
 
 - [now-playing-carplay](/reference/now-playing-carplay) – CarPlay Now Playing details: `CPNowPlayingTemplate` buttons, entitlement setup, and CarPlay-specific debugging
 - [now-playing-musickit](/reference/now-playing-musickit) – `ApplicationMusicPlayer` publishing and hybrid apps that mix Apple Music with your own content
-- [siri-audio](/skills/integration/siri-audio) – "Play X in MyApp" and other Siri requests that start playback, which go through App Intents rather than Now Playing commands
+- [siri-audio](/skills/integration/siri-audio) and [siri-video](/skills/integration/siri-video) – "Play X in MyApp" and other Siri requests that start playback in audio and video apps, which go through App Intents rather than Now Playing commands
 - [system-media-routing](/skills/integration/system-media-routing) – Media Sharing Extensions: playing to non-AirPlay speakers and TVs through the system device picker, the third topic of the NowPlaying WWDC session
 - [avfoundation-ref](/reference/avfoundation-ref) – `AVAudioSession` configuration in depth, plus spatial audio formats
 - [memory-debugging](/skills/debugging/memory-debugging) – Retain cycle diagnosis in closure-based command handlers

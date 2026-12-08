@@ -27,7 +27,7 @@ Scans your Xcode project for what makes builds slow and recommends fixes, each w
 /axiom:optimize-build
 ```
 
-In Pi, use `/axiom-optimize-build`.
+In Cursor and Pi, use `/axiom-optimize-build`. In Codex, ask for the `axiom-optimize-build` skill.
 
 ## Related
 

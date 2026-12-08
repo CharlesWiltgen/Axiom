@@ -18,7 +18,7 @@ Use this skill when:
 - Reading code coverage after a test run
 - Running test iterations and trying to avoid full-suite runs on every change
 - Rendering SwiftUI previews to verify a layout change
-- Rendering an interactive preview or choosing a preview render destination on Xcode 27.2
+- Rendering an interactive preview or choosing a preview render destination on Xcode 27.2 or later
 - `DocumentationSearch` or `GetCodeCoverage` is missing from the tool list
 - About to call `XcodeRM`, which moves files to the Trash by default
 - A tool call is rejected with "This agent isn't approved to use Xcode's tools yet" — or, on Xcode 27 beta 5 and earlier, hangs with no error at all
@@ -43,7 +43,7 @@ Use this skill when:
 - **Workspace targeting and bootstrap** – which identifier each 27.3 beta 2 surface takes (`workspaceIdentifier` from `XcodeListWorkspaces`, `tabIdentifier` from `XcodeListWindows`); headless, `XcodeListWorkspaces` first, then open an existing project with `XcodeOpenWorkspace` or create one with `XcodeListTemplates` and `XcodeNewProject`; cache the returned identifier for targeted calls, even when only one project is open
 - **BuildFix loop** – `BuildProject` → `GetBuildLog` (filtered by severity) → `XcodeRefreshCodeIssuesInFile` → edit with your assistant's own file tools → repeat (max 5 iterations); fall back to environment-first diagnostics when the same error survives 3 attempts
 - **TestFix loop** – `GetTestList` → `RunSomeTests` for fast iteration → edit → `RunAllTests` for final verification → `GetCodeCoverage` on Xcode 27.3 beta 2, plus the `{targetName, testIdentifier}` specifier shape and the 100-test inline cap
-- **PreviewVerify workflow** – localization, variant, and group-item overrides; interactive capture with a snapshot delay on Xcode 27.2; destination selection on 27.2 builds, with a check that the requested destination was actually used; and the output fields renamed from the 27.2 RC, which clients written for earlier builds miss
+- **PreviewVerify workflow** – localization, variant, and group-item overrides (multi-select and child variant groups from the Xcode 27.3 RC); interactive capture with a snapshot delay from the Xcode 27.2 RC on; destination selection on Xcode 27.2 and later, with a check that the requested destination was actually used; and the output fields renamed from the 27.2 RC, which clients written for earlier builds miss
 - **Debugger inspection** – attaching the debugger and checking that the process is stopped, plus the tool's advice, since 27.2 beta 2, to inspect variables with `p` or `v`
 - **IssueTriage workflow** – server-side severity, pattern, and glob filtering on `GetBuildLog` for project-wide diagnostics; `XcodeRefreshCodeIssuesInFile` for a single file
 - **File operations** – why your assistant's own file tools are the dependable choice on every build and surface, the Xcode file tools that 27.3 beta 2 lists only when attached, what happens to a new file in a classic group, and confirmation before `XcodeRM` or `XcodeMV`

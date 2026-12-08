@@ -22,6 +22,16 @@ description: Instruments workflows for async/await — Swift Concurrency templat
 - Memory issues unrelated to concurrency (use Allocations)
 - Haven't confirmed concurrency is the bottleneck
 
+## Example Prompts
+
+Questions you can ask your assistant that will draw from this skill:
+
+- "My UI stutters while async work runs. How do I find the task blocking the main thread in Instruments?"
+- "How do I tell whether my actor is a contention bottleneck?"
+- "My tasks are queued but never run. Is the cooperative thread pool exhausted?"
+- "How can I make thread pool starvation easier to reproduce while debugging?"
+- "A high-priority task keeps waiting on a low-priority one. How do I trace it?"
+
 ## Swift Concurrency Template
 
 ### What It Shows
@@ -65,10 +75,18 @@ description: Instruments workflows for async/await — Swift Concurrency templat
 
 **Debug flag**:
 ```
-SWIFT_CONCURRENCY_COOPERATIVE_THREAD_BOUNDS=1
+LIBDISPATCH_COOPERATIVE_POOL_STRICT=1
 ```
 
-## Related Skills
+It forces the cooperative pool to one thread, so a blocked task stalls everything. Set it under the scheme's Run > Environment Variables.
+
+## Documentation Scope
+
+This page documents the `concurrency-profiling` skill (in the `axiom-concurrency` suite), which your assistant draws on when you profile async/await code with the Swift Concurrency template in Instruments.
+
+- For interactive thread-state inspection in the debugger, see [lldb](/skills/debugging/lldb)
+
+## Related
 
 - [Swift Concurrency](./swift-concurrency) – Concurrency patterns
 - [Synchronization](./synchronization) – Mutex vs actor decisions

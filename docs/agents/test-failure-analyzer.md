@@ -54,7 +54,7 @@ Diagnoses WHY tests fail, especially intermittent/flaky failures in Swift Testin
   }
   ```
   - **Root cause**: Test completes before async callback
-  - **Fix**: Wrap in `await confirmation { ... }`
+  - **Fix**: Run the callback inside `await confirmation { ... }`, bridged with `withCheckedContinuation`; `confirmation` doesn't wait for a callback that fires after its closure returns
 
 ### HIGH: Shared Mutable State
 - `Tests/CacheTests.swift:12` – `static var testCache`

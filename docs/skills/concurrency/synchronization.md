@@ -21,6 +21,17 @@ description: Thread-safe primitives for performance-critical code — Mutex, OSA
 - Need suspension points (use actors)
 - Simple cases where actor is sufficient
 
+## Example Prompts
+
+Questions you can ask your assistant that will draw from this skill:
+
+- "Should I protect this cache with a `Mutex` or an actor?"
+- "How do I build a thread-safe counter without an actor hop?"
+- "Why won't `await` compile inside `mutex.withLock`?"
+- "Is it safe to call `DispatchSemaphore.wait()` inside a `Task`?"
+- "How do I run async cleanup from `applicationWillTerminate`?"
+- "Which memory ordering should my `Atomic` use?"
+
 ## When to Use Mutex vs Actor
 
 | Need | Use | Reason |
@@ -62,9 +73,9 @@ lock.withLock { state in
 ## Critical Warning: Never Hold Locks Across Await
 
 ```swift
-// ❌ DEADLOCK RISK
+// ❌ Won't compile: withLock takes a synchronous closure, so it cannot suspend
 mutex.withLock {
-    await someAsyncWork()  // Task suspends while holding lock!
+    await someAsyncWork()
 }
 
 // ✅ SAFE: Release before await
@@ -73,7 +84,13 @@ let result = await process(value)
 mutex.withLock { $0 = result }
 ```
 
-## Related Skills
+## Documentation Scope
+
+This page documents the `synchronization` skill (in the `axiom-concurrency` suite), which your assistant draws on when you choose between `Mutex`, `OSAllocatedUnfairLock`, `Atomic`, and actors.
+
+- For the performance cost of actor hops and other Swift overheads, see [swift-performance](./swift-performance)
+
+## Related
 
 - [Swift Concurrency](./swift-concurrency) – Actor-based concurrency
 - [Concurrency Profiling](./concurrency-profiling) – Diagnose contention issues

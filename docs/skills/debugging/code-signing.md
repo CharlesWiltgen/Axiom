@@ -23,6 +23,7 @@ Questions you can ask your assistant that will draw from this skill:
 - "How do I configure code signing for GitHub Actions?"
 - "Why does code signing work locally but fail in CI?"
 - "My provisioning profile expired. What do I do?"
+- "My distribution certificate expired and we use fastlane match. How do I renew it without breaking Ad Hoc builds?"
 - "How do I add push notification entitlements to my profile?"
 
 ## What This Skill Provides

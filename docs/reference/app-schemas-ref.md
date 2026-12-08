@@ -36,7 +36,7 @@ Questions you can ask your assistant that will draw from this reference:
 - Rules for extra members: extra intent parameters must be optional, and extra entity properties need `@Property`
 - Conformances the schema macros add (`OpenIntent`, `DeleteIntent`, `ShowInAppSearchResultsIntent`, `FileEntity`, `UniqueAppEntity`)
 - Content-type requirements for file parameters, static members, deprecations, and use-case build warnings
-- Each domain's default `authenticationPolicy`, which decides whether its intents and entities work on a locked device, and which intents accept `.tool`
+- Each domain's default `authenticationPolicy`, which decides whether its intents and entities work on a locked device, and which intents accept `.tool` (`@AppIntent(.tool, schema:)`, which lets Siri AI call the intent as a tool)
 - Each schema build error and its fix
 
 ### Primary Domains (Apple Intelligence and Siri)
@@ -61,6 +61,7 @@ This page documents the `app-schemas-ref` skill (in the `axiom-integration` suit
 ## Related
 
 - [siri-audio](/skills/integration/siri-audio) – Approach and build order for an audio app adopting the Audio domain
+- [siri-video](/skills/integration/siri-video) – Approach and build order for a video, streaming, or TV app adopting the Video domain
 - [siri-notes-reminders](/skills/integration/siri-notes-reminders) – Moving a SiriKit Lists/Notes app to the Notes and Reminders domains
 - [app-shortcuts-ref](/reference/app-shortcuts-ref) – App Shortcuts, which expose your schema intents with spoken phrases
 - [core-spotlight-ref](/reference/core-spotlight-ref) – Spotlight indexing for `IndexedEntity`, one way to make schema entities resolvable

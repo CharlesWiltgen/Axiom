@@ -140,7 +140,7 @@ func textViewWritingToolsDidEnd(_ textView: UITextView) {
 
 ## Related
 
-- [textkit-auditor](/agents/textkit-auditor) – scans your codebase for TextKit 1 fallback triggers, glyph-based APIs and missing Writing Tools configuration
+- [textkit-auditor](/agents/textkit-auditor) – scans your codebase for TextKit 1 fallback triggers, glyph-counted APIs and unstated Writing Tools configuration
 - [typography-ref](/reference/typography-ref) – fonts, text styles and Dynamic Type
 
 ## Resources

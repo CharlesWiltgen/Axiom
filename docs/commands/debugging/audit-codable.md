@@ -91,16 +91,13 @@ Review all HIGH priority issues before shipping.
 ```
 Catch Codable anti-patterns early.
 
-## Related Skills
+## Related
 
-- **codable** – Comprehensive Codable patterns and anti-patterns guide
-- **swift-concurrency** – Codable + Sendable patterns for async code
-- **networking** – Network.framework Coder protocol
-- **swiftdata** – @Model Codable conformance for CloudKit
-
-## Related Agents
-
-- **codable-auditor** – Autonomous agent that runs this audit (can be triggered with natural language: "check my Codable code")
+- [codable-auditor](/agents/codable-auditor) – The agent that powers this command; you can also ask your assistant to "check my Codable code"
+- [codable](/skills/persistence/codable) – The Codable patterns and anti-patterns behind each finding
+- [swift-concurrency](/skills/concurrency/swift-concurrency) – Codable types that cross actors and need `Sendable`
+- [networking](/skills/integration/networking) – Network.framework's `Coder` protocol
+- [swiftdata](/skills/persistence/swiftdata) – Codable properties on `@Model` types
 
 ## Why This Command Matters
 

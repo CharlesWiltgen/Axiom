@@ -69,7 +69,7 @@ Each part ends with a gotcha table of symptoms and fixes.
 ### Continuations
 - `withCheckedContinuation`, `withCheckedThrowingContinuation`, the resume-exactly-once rule
 - Bridging delegates, unsafe continuations
-- Single-resume `Continuation` (Swift 6.4), with its 27.0–27.1 limitation
+- Single-resume `Continuation` (Swift 6.4), with its limitation through 27.3
 
 ### Migration Patterns
 - DispatchQueue to actor, DispatchGroup to TaskGroup, completion handler to async

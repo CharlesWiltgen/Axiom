@@ -34,4 +34,4 @@ Scans UIKit code, Info.plist, and the scene manifest for assumptions that can br
 - [swiftui-layout-auditor](/agents/swiftui-layout-auditor) – the SwiftUI-side counterpart; run both on mixed codebases
 - [spritekit-auditor](/agents/spritekit-auditor) – deeper SpriteKit findings beyond the resize strategy
 - [iPhone Duo](/skills/ui-design/iphone-duo) – the adaptation rules behind the Duo checks
-- [axui Reference](/reference/axui-ref) – Run a scoped simulator resize sweep and verify restoration.
+- [axui Reference](/reference/axui-ref) – running a scoped simulator resize sweep and verifying restoration

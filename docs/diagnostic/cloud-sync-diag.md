@@ -43,7 +43,7 @@ Check account status first:
   await container.accountStatus()
   ├─ .noAccount → User not signed into iCloud
   ├─ .restricted → Parental controls or corporate restrictions
-  └─ .temporarilyUnavailable → Network issue or iCloud outage
+  └─ .temporarilyUnavailable → Signed in, but the account isn't ready for CloudKit; wait for .CKAccountChanged
 
 Worked from Xcode, fails in TestFlight or the App Store:
   └─ Production schema never deployed (not a quota problem)
@@ -107,7 +107,7 @@ if let url = FileManager.default.url(
 | `quotaExceeded` | The user's (private database) or your container's (public database) CloudKit storage is full | Prompt the user to free space |
 | `serverRecordChanged` | Saving a stale record, or a true concurrent edit | Fetch, modify, then save; merge records only for real multi-device conflicts |
 | `networkUnavailable` | No connection | Queue for retry |
-| `accountTemporarilyUnavailable` | iCloud temporarily unavailable or the user signed out | Retry with backoff |
+| `accountTemporarilyUnavailable` | The iCloud account is signed in but not ready for CloudKit (a signed-out user's account status is `.noAccount` instead, and their operations fail with `notAuthenticated`) | Keep cached data, stop enqueuing operations, and retry after `.CKAccountChanged` reports `.available` |
 | `unknownItem` or `invalidArguments` after release | Production schema not deployed | Deploy the schema to Production in the CloudKit Console |
 | `limitExceeded` from `CKSyncEngine` | A change batch exceeded the 250-record cap | Build batches with `CKSyncEngine.RecordZoneChangeBatch(pendingChanges:recordProvider:)` |
 

@@ -4,11 +4,11 @@ Scans Foundation Models (Apple Intelligence) code for issues — both known anti
 
 ## Project Formats and Settings
 
-The auditor reads both `project.pbxproj` and JSON5 `project.xcproj` inside `.xcodeproj`, including nested layouts. Select the actual project, target, configuration and SDK. It reads declarations and xcconfig files and labels unresolved values. The owning workflow can supply `xcproject` inspection output and a fresh matching Xcode settings capture obtained within authorized scope. An Xcode query can resolve packages or write state, so the file-read auditor does not run it. Source findings retain target membership and synchronized-folder exclusions.
+The auditor finds your project in either format (`project.pbxproj` or the newer `project.xcproj`), including nested projects, and reads its build settings and `.xcconfig` files. It doesn't run Xcode, so settings it can't confirm are reported as declared rather than resolved, and a finding names a target only when that target's file membership confirms it compiles the file.
 
 ## What It Does
 
-- Detects 14 known anti-patterns (no `SystemLanguageModel.default.availability` check before `LanguageModelSession()`, a second request started while the session `isResponding`, manual `JSONDecoder` of model output instead of `@Generable`, no catch for context-size exhaustion, no catch for `guardrailViolation`, session created in a button handler, no streaming for long generations, missing `@Guide` on `@Generable` properties, nested type without `@Generable`, no fallback UI when unavailable, no evaluation suite for a shipping AI feature, an uncalibrated model judge, an evaluation that asserts nothing, and an incomplete 27-cycle error migration)
+- Detects 14 known anti-patterns (no `SystemLanguageModel.default.availability` check before `LanguageModelSession()`, a second request started while the session `isResponding`, manual `JSONDecoder` of model output instead of `@Generable`, no catch for context-size exhaustion, no catch for `guardrailViolation`, session created in a button handler, no streaming for long generations, missing `@Guide` on `@Generable` properties, nested type without `@Generable`, no fallback UI when unavailable, no evaluation suite for a shipping AI feature, an uncalibrated model judge, an evaluation that asserts nothing, and an incomplete migration to the OS 27 error types)
 - Identifies architectural gaps (user-controlled text interpolated directly into prompts without injection mitigation, missing Cancel control + `Task.cancel()` on streaming, no transcript trimming so multi-turn chats hit the context-window wall, Tool errors not distinguished from session errors, stale availability assumption when user toggles Apple Intelligence in Settings, streaming partial outputs displayed without empty/malformed validation, no session pooling across features, English-only error strings in localized apps, privacy-disclosure gap for on-device AI processing, optional-property output not validated, no retry on transient errors)
 - Correlates findings that compound into higher severity (missing availability + no fallback UI = broken feature with no explanation, manual JSON + nested types = silent field drops, missing guardrail catch + user-controlled prompts = retry loop on safety refusal)
 - Produces a Foundation Models Hardening Health Score (PRODUCTION-READY / NEEDS HARDENING / FRAGILE)
@@ -31,13 +31,13 @@ The auditor reads both `project.pbxproj` and JSON5 `project.xcproj` inside `.xco
 
 ## Related
 
-- **foundation-models** skill (axiom-ai) — on-device AI implementation patterns
-- **foundation-models-ref** skill (axiom-ai) — complete API reference with WWDC 2025 examples
-- **foundation-models-diag** skill (axiom-ai) — Foundation Models troubleshooting
-- **concurrency-auditor** agent — overlaps on UI freezes from synchronous main-actor work around generation
-- **memory-auditor** agent — overlaps on long-lived session ownership and retain cycles
-- **codable-auditor** agent — overlaps on `@Generable` decode-time issues (silent field drops, future-case enum decode)
-- **energy-auditor** agent — overlaps on repeated inference battery cost
-- **security-privacy-scanner** agent — overlaps on user content in prompts and privacy manifest disclosure
-- **iap-auditor** agent — overlaps when AI features are gated by purchase entitlement
-- **health-check** agent — includes foundation-models-auditor in project-wide scans
+- [foundation-models](/skills/integration/foundation-models) – on-device AI implementation patterns
+- [foundation-models-ref](/reference/foundation-models-ref) – complete API reference with WWDC 2025 examples
+- [foundation-models-diag](/diagnostic/foundation-models-diag) – Foundation Models troubleshooting
+- [concurrency-auditor](/agents/concurrency-auditor) – overlaps on UI freezes from synchronous main-actor work around generation
+- [memory-auditor](/agents/memory-auditor) – overlaps on long-lived session ownership and retain cycles
+- [codable-auditor](/agents/codable-auditor) – overlaps on `@Generable` decode-time issues (silent field drops, future-case enum decode)
+- [energy-auditor](/agents/energy-auditor) – overlaps on repeated inference battery cost
+- [security-privacy-scanner](/agents/security-privacy-scanner) – overlaps on user content in prompts and privacy manifest disclosure
+- [iap-auditor](/agents/iap-auditor) – overlaps when AI features are gated by purchase entitlement
+- [health-check](/agents/health-check) – includes foundation-models-auditor in project-wide scans

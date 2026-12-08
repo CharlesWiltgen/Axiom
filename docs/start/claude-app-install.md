@@ -11,7 +11,7 @@ Each place you use your account loads a different part of the plugin:
 | <!--ax:routers-->27<!--/ax--> skill routers and the <!--ax:skills-->290<!--/ax--> skills beneath them | Yes | Yes | Yes |
 | <!--ax:commands-->18<!--/ax--> commands | Applied as skills when they fit | Yes, as `/axiom:<command>` | Yes |
 | <!--ax:agents-->44<!--/ax--> agents | No | Yes | Yes |
-| Hooks (session context, skill routing, subagent guidance) | No | Yes | Yes |
+| Hooks (session context, skill routing, terminal hints, crash-report routing, subagent guidance) | No | Yes | Yes |
 
 Chat and Cowork supply guidance, not the native axui runtime. To run axui and the other bundled command-line tools on an Apple Silicon Mac, use the Claude Code plugin, including in Claude Desktop's Code tab. See [Tools](/tools/).
 

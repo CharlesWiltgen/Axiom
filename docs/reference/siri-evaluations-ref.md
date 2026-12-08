@@ -25,12 +25,14 @@ Questions you can ask your assistant that will draw from this reference:
 - "Can I run Siri evaluations in the Simulator?"
 - "How do I check an `Int` parameter in a Siri expectation?"
 - "Why did this Siri scenario fail?"
+- "My evaluation says Siri never called my play intent, but the video played. Which is right?"
 
 ## What's Covered
 
 ### Setup
-- Device, Siri, Apple Intelligence, and signing requirements, including running on a Mac
+- Device, Siri, Apple Intelligence, and signing requirements, including running on a Mac, and why a Mac app's product name must match the name people say
 - Siri's daily request limit, and runs that end before producing results
+- A test runner that times out enabling Automation Mode before any scenario runs
 - Test target deployment target, imports, and test target type
 
 ### Writing Scenarios

@@ -3,11 +3,11 @@ name: audit-icloud
 description: Comprehensive iCloud integration audit for file coordination, CloudKit errors, and sync patterns
 ---
 
-# iCloud Integration Audit
+# /axiom:audit icloud
 
 Scan your codebase for iCloud anti-patterns that cause sync failures, data conflicts, and CloudKit errors.
 
-## What It Scans
+## What It Checks
 
 ### CRITICAL (Data Corruption Risk)
 - **Missing NSFileCoordinator** – Reading/writing iCloud Drive files without coordination causes race conditions with sync
@@ -20,9 +20,9 @@ Scan your codebase for iCloud anti-patterns that cause sync failures, data confl
 - **CKSyncEngine batches over the 250-record cap** – A hand-built change batch fails the whole request with `CKError.limitExceeded`
 - **Persisted or shipped `ExportedAssetID`** – Valid only on the creating device and only for a few days, so a stored ID later fails to import
 
-### MEDIUM (Data Loss Risk)
+### MEDIUM
 - **Missing conflict resolution** – Not handling hasUnresolvedConflicts for iCloud Drive
-- **Legacy CloudKit APIs** – Using CKDatabase operations instead of CKSyncEngine
+- **Legacy CloudKit sync** – Hand-rolled `CKFetchRecordZoneChangesOperation` change-token plumbing that `CKSyncEngine` replaces (a maintenance burden, not a data-loss bug)
 
 ## Usage
 
@@ -62,5 +62,6 @@ All CloudKit operations should handle:
 
 ## Related
 
+- [icloud-auditor](/agents/icloud-auditor) – The agent that powers this command
 - [cloud-sync-diag](/diagnostic/cloud-sync-diag) – Sync troubleshooting
 - [swiftdata](/skills/persistence/swiftdata) – SwiftData CloudKit integration

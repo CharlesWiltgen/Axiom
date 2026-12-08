@@ -39,7 +39,7 @@ Questions you can ask your assistant that will draw from this skill:
 
 ### The SwiftUI Instrument (Instruments 26)
 - Four track lanes: Update Groups, Long View Body Updates, Long Representable Updates, and Other Long Updates
-- Color coding by duration: orange past 500 µs, red past 1,000 µs, and gray below both; start with the longest red bars
+- Color coding by duration: orange past 500 µs and red past 1,000 µs; start with the longest red bars
 - The Cause & Effect Graph for tracing data flow
 - Time Profiler integration for CPU analysis
 - What an empty Update Groups lane during a slowdown tells you: the problem is outside SwiftUI
@@ -60,6 +60,7 @@ Questions you can ask your assistant that will draw from this skill:
 
 ### Problem 2: Unnecessary View Updates
 - Counting updates and comparing against what you expect
+- Ranking views by update count × average duration, since the Long View Body Updates summary leaves out cheap updates that run thousands of times
 - Tracing data flow with the Cause & Effect Graph
 - Dependencies on a whole array or collection, and per-row view models that fix them
 - Why a struct-valued property is a single dependency, and when to split its fast-changing fields out

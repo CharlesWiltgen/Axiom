@@ -62,12 +62,12 @@ Grouped to mirror the sidebar exactly — same group names, same group order, sa
 | Area | What It Checks |
 |------|----------------|
 | `liquid-glass` | iOS 26 adoption opportunities, toolbar improvements |
-| `resize` | Scene-lifecycle gaps, UIScreen.main, fixed-canvas rendering, iPhone Mirroring input |
+| `resize` | Scene-lifecycle gaps, UIScreen.main, fixed-canvas rendering, iPhone Mirroring input, iPhone Duo readiness |
 | `swiftui-architecture` | Logic in views, property wrapper misuse, god view models, testability boundaries |
 | `swiftui-layout` | GeometryReader misuse, deprecated screen APIs, hardcoded breakpoints |
 | `swiftui-nav` | NavigationStack issues, path management, deep linking |
 | `swiftui-performance` | Expensive body, formatters, missing lazy containers |
-| `textkit` | TextKit issues, text rendering problems |
+| `textkit` | TextKit 1 fallback triggers, glyph-counted APIs, NSRange misuse, Writing Tools configuration |
 | `touch` | Touch readiness on touch-display Macs and Sidecar: tracking loops, mouseDown overrides, hover-only actions |
 | `ux-flow` | Dead-end views, dismiss traps, missing empty/loading/error states |
 
