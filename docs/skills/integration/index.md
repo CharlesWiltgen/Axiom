@@ -191,7 +191,7 @@ Making "play X in MyApp" work with every kind of Siri:
 Making "play X in MyApp", trailers, and the watch list work with Siri AI:
 - **Video schema domain** – Movie, TV show, season, episode, and creator-video entities, plus the play, trailer, and watch-list intents
 - **Findable titles** – A searchable query everywhere, and Spotlight indexing except on tvOS, whose SDK has none
-- **The search query gap** – The `VideoSearch` query Apple describes doesn't compile yet; playback works without it
+- **The search query** – The `VideoSearch` query Apple describes, which compiles from the Xcode 27.3 RC (not Mac Catalyst)
 - **Shared targets** – One file for iOS, tvOS, and visionOS that stays out of native macOS and watchOS
 
 **When to use:** Adding Siri playback, trailers, or a watch list to a video, streaming, or TV app, or checking why a play request seems to do nothing
