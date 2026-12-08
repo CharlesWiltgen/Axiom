@@ -135,7 +135,7 @@ digraph swiftui {
 |---------|---------|
 | "Simple SwiftUI layout, no need" | SwiftUI layout has 12 gotchas. `skills/layout.md` covers all of them. |
 | "I know how NavigationStack works" | Navigation has state restoration, deep linking, and identity traps. `skills/nav.md` prevents 2-hour debugging. |
-| "It's just a view not updating" | View update failures have 4 root causes. `skills/debugging.md` diagnoses in 5 min. |
+| "It's just a view not updating" | View update failures have 5 common root causes. `skills/debugging.md` diagnoses in 5 min. |
 | "I'll just add .animation()" | Animation issues compound. `skills/animation-ref.md` has the correct patterns. |
 | "No architecture needed" | Even small features benefit from separation. `skills/architecture.md` prevents refactoring debt. |
 | "I know .searchable" | Search has 6 gotchas. `skills/search-ref.md` covers all of them. |

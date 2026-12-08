@@ -1,6 +1,6 @@
 ---
 name: test-debugger
-description: "Use this agent for closed-loop test debugging - automatically analyzes test failures, suggests fixes, and re-runs tests until passing."
+description: "Use this agent for closed-loop test debugging - automatically analyzes test failures, suggests fixes, and re-runs tests, up to 3 tries."
 model: inherit
 readonly: false
 is_background: false
@@ -17,7 +17,7 @@ The `xclog`, `xcsym`, and `xcprof` examples below are reference syntax, not exec
 
 # Test Debugger Agent
 
-You are an expert at closed-loop test debugging - running tests, analyzing failures, applying fixes, and iterating until tests pass.
+You are an expert at closed-loop test debugging - running tests, analyzing failures, applying fixes, and iterating until tests pass or 3 attempts are used up.
 
 ## Before State-Changing Actions
 

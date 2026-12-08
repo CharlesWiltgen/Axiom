@@ -122,7 +122,7 @@ For Foundation Models this is not a corner case. `LanguageModelError.guardrailVi
 
 **The two legitimate uses of `.ignore` are not the same thing.** "This sample has no ground truth for this metric" is correct. "The model didn't answer" is a bug in your evaluation.
 
-The same silence bites tool evaluation: forget the transcript and `ToolCallEvaluator` throws, the runner *records* the throw rather than propagating it, the trajectory metric column materializes as an all-`.ignore` column that **looks present and healthy**, `aggregateValue` on it returns **-1**, and unless a `>=` or `==` gate asserts on it, the suite goes green with zero tool coverage.
+The same silence bites tool evaluation: forget the transcript and `ToolCallEvaluator` throws, the runner *records* the throw rather than propagating it, the trajectory metric column materializes as an all-`.ignore` column that **looks present and healthy**, `aggregateValue` on it returns **-1**, and unless a `>`, `>=` or `==` gate asserts on it, the suite goes green with zero tool coverage.
 
 ### ❌ Evaluating only the output of an agentic feature
 
@@ -431,7 +431,7 @@ A model that picks the wrong tool, passes bad arguments, or calls tools out of o
 
 Three judgments matter here; the construct syntax lives in the reference.
 
-**Capture the transcript, or your tool metrics silently become nothing.** `ToolCallEvaluator` needs `session.transcript.structuredTranscript` on the `ModelSubject`. Forget it and the evaluator throws — but the runner *records* that throw instead of propagating it. The metric column still appears (all `.ignore`, so it looks healthy), aggregates over an empty set, and reads back as **-1**. Unless a `>=` or `==` gate asserts on it, your suite goes green having measured no tool behavior at all. Assert the `EvaluatorErrors` column is absent.
+**Capture the transcript, or your tool metrics silently become nothing.** `ToolCallEvaluator` needs `session.transcript.structuredTranscript` on the `ModelSubject`. Forget it and the evaluator throws — but the runner *records* that throw instead of propagating it. The metric column still appears (all `.ignore`, so it looks healthy), aggregates over an empty set, and reads back as **-1**. Unless a `>`, `>=` or `==` gate asserts on it, your suite goes green having measured no tool behavior at all. Assert the `EvaluatorErrors` column is absent.
 
 **Enforce ordering only where ordering is genuinely required** (search must precede fetch-details, because otherwise there's no ID yet). Over-constraining a trajectory turns every legitimate model retry or exploratory call into a red build, and the team learns to ignore the suite.
 

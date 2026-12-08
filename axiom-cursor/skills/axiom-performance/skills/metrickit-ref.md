@@ -278,7 +278,7 @@ class AppMetricsSubscriber: NSObject, MXMetricManagerSubscriber {
 }
 ```
 
-MetricKit calls both `didReceive` methods on a background queue. In a target whose default isolation is `MainActor` the methods compile with no warning, but they become main-actor methods. In Swift 6 language mode the background call traps (SIGTRAP on the first call); in Swift 5 mode, which Xcode's app template uses, it runs off the main actor unchecked, a silent data race. Mark them `nonisolated` either way, along with everything they call synchronously (`processMetrics`, `processDiagnostics` and the payload `process*` helpers in Parts 3–4), and hop to the main actor only for UI work. The protocol refines `NSObjectProtocol`, so a subscriber must subclass `NSObject`.
+MetricKit calls both `didReceive` methods on a background queue. In a target whose default isolation is `MainActor`, leaving off `nonisolated` makes them main-actor methods and the conformance main-actor-isolated. The compiler objects only where that conformance is used from nonisolated code, such as this `deinit`'s `remove(self)` (an error in Swift 6 mode, a warning in Swift 5 mode); a subscriber with no such use compiles silently. In Swift 6 language mode the background call traps (SIGTRAP on the first call); in Swift 5 mode, which Xcode's app template uses, it runs off the main actor unchecked, a silent data race. Mark them `nonisolated` either way, along with everything they call synchronously (`processMetrics`, `processDiagnostics` and the payload `process*` helpers in Parts 3–4), and hop to the main actor only for UI work. The protocol refines `NSObjectProtocol`, so a subscriber must subclass `NSObject`.
 
 ### Registration Timing
 

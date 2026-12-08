@@ -285,7 +285,7 @@ func testExample() {
 }
 ```
 
-On a physical device, `The test runner failed to initialize for UI testing. (Underlying Error: Timed out while enabling automation mode.)` before any test likely means the device is waiting for approval: ask the developer to unlock it, approve automation when prompted, and check Settings > Developer > Enable UI Automation, then rerun. Don't change the tests. On one Wi-Fi-connected iPad, one approval cleared it after an iPadOS 27.3 update, and it came back for a runner rebuilt about 14 hours later on the same OS, so an unattended run can't count on an earlier approval.
+On a physical device, `The test runner failed to initialize for UI testing. (Underlying Error: Timed out while enabling automation mode.)` before any test likely means the device is waiting for approval: ask the developer to unlock it, approve automation when prompted, and check Settings > Developer > Enable UI Automation, then rerun. Don't change the tests. An approval doesn't reliably carry over: a rebuilt test runner can need approval again on the same OS, so an unattended run can't count on an earlier one.
 
 ## Common Mistakes
 

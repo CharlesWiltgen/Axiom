@@ -173,7 +173,7 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
         _ manager: CLLocationManager,
         didUpdateLocations locations: [CLLocation]
     ) {
-        updateMap(with: locations)   // main actor-isolated witness cannot satisfy the nonisolated requirement
+        updateMap(with: locations)   // without InferIsolatedConformances: rejected (#ConformanceIsolation); with it: builds, traps if the manager was created off-main
     }
 }
 ```

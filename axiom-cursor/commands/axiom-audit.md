@@ -29,12 +29,12 @@ If no area specified → analyze project and suggest relevant audits
 | testing | testing-auditor | Flaky tests, slow tests, Swift Testing migration, test quality |
 | concurrency | concurrency-auditor | Swift 6 data races, unsafe Task captures, actor isolation |
 | liquid-glass | liquid-glass-auditor | iOS 26 adoption opportunities, toolbar improvements |
-| resize | resize-auditor | Scene-lifecycle gaps, UIScreen.main, UIRequiresFullScreen, orientation-derived layout, fixed-canvas rendering, Mirroring input |
+| resize | resize-auditor | Scene-lifecycle gaps, UIScreen.main, UIRequiresFullScreen, orientation-derived layout, fixed-canvas rendering, Mirroring input, iPhone Duo readiness |
 | swiftui-architecture | swiftui-architecture-auditor | Logic in view bodies, async business logic in views, property wrapper misuse, god view models, testability boundary violations |
 | swiftui-layout | swiftui-layout-auditor | GeometryReader misuse, deprecated screen APIs, hardcoded breakpoints, identity loss |
 | swiftui-nav | swiftui-nav-auditor | NavigationStack issues, path management, deep linking |
 | swiftui-performance | swiftui-performance-analyzer | Expensive body, formatters, whole-collection dependencies, missing lazy |
-| textkit | textkit-auditor | TextKit issues, text rendering problems |
+| textkit | textkit-auditor | TextKit 1 fallback triggers, glyph-counted APIs, NSRange misuse, Writing Tools configuration |
 | touch | touch-auditor | Mac touch readiness: custom recognizers that never finish, control subclasses overriding mouseDown, tracking loops, hover-only actions, small hit targets |
 | ux-flow | ux-flow-auditor | Dead-end views, dismiss traps, buried CTAs, missing empty/loading/error states, accessibility dead ends |
 | camera | camera-auditor | Deprecated camera APIs, missing interruption handlers, threading violations |

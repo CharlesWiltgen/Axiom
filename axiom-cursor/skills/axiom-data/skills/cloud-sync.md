@@ -317,10 +317,12 @@ try await cloudKit.save(record)
 
 // ✅ CORRECT: Exponential backoff
 func saveWithRetry(_ record: CKRecord, attempts: Int = 3) async throws {
-    // Only these are worth retrying — a conflict or a schema error never is
+    // Only these are worth retrying — a conflict or a schema error never is.
+    // .accountTemporarilyUnavailable isn't either: the account is signed in but not
+    // ready, so stop enqueuing and wait for .CKAccountChanged (cloud-sync-diag.md)
     let retryable: Set<CKError.Code> = [
         .networkUnavailable, .networkFailure, .serviceUnavailable,
-        .requestRateLimited, .zoneBusy, .accountTemporarilyUnavailable
+        .requestRateLimited, .zoneBusy
     ]
 
     for attempt in 0..<attempts {
@@ -373,7 +375,7 @@ Before sync will work:
 
 3. **CloudKit Console (before App Store submission)**
    - ✓ Schema deployed to Production (record types, fields, indexes)
-   - ✓ Test with Production environment in Xcode scheme to verify queries work
+   - ✓ Verify queries on a TestFlight build, which runs against Production
 
 4. **Device**
    - ✓ Signed into iCloud

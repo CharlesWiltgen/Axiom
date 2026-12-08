@@ -187,7 +187,7 @@ for suffix in ["", "-wal", "-shm"] {
 }
 ```
 
-A fifth class, `.completeWhenUserInactive` (not macOS), is encrypted after a short user-inactive period. Useful for sensitive data that should be readable while the user is actively interacting but encrypted shortly after they stop. For app-group sharing with widgets, `.completeUntilFirstUserAuthentication` remains the right choice; `.completeWhenUserInactive` would block widget reads during idle periods, which is exactly when widgets refresh.
+A fifth class, `.completeWhenUserInactive` (not macOS), is declared in the SDK, but Apple documents no access rule for it. For app-group sharing with widgets, `.completeUntilFirstUserAuthentication` remains the right choice.
 
 Apply this **at first open, and again after any migration that recreates files** (e.g., a `VACUUM INTO` migration). Migrations that drop and recreate the WAL file lose the protection attribute and silently fall back to the platform default (`.completeUntilFirstUserAuthentication`), so re-apply whatever class the app requires.
 

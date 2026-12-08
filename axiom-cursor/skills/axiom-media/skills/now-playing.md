@@ -307,53 +307,47 @@ class PlayerService {
 // ✅ CORRECT — Targets registered, with proper configuration
 @MainActor
 class PlayerService {
-    private var commandTargets: [Any] = []  // Tokens for removeTarget(_:); the center keeps each target alive
-
     func setupCommands() {
         let commandCenter = MPRemoteCommandCenter.shared()
 
         // ✅ Play command
-        let playTarget = commandCenter.playCommand.addTarget { [weak self] _ in
+        commandCenter.playCommand.addTarget { [weak self] _ in
             self?.player.play()
             self?.updateNowPlayingPlaybackState(isPlaying: true)
             return .success
         }
-        commandTargets.append(playTarget)
 
         // ✅ Pause command
-        let pauseTarget = commandCenter.pauseCommand.addTarget { [weak self] _ in
+        commandCenter.pauseCommand.addTarget { [weak self] _ in
             self?.player.pause()
             self?.updateNowPlayingPlaybackState(isPlaying: false)
             return .success
         }
-        commandTargets.append(pauseTarget)
 
         // ✅ Skip forward - set preferredIntervals BEFORE adding target
         commandCenter.skipForwardCommand.preferredIntervals = [15.0]
-        let skipForwardTarget = commandCenter.skipForwardCommand.addTarget { [weak self] event in
+        commandCenter.skipForwardCommand.addTarget { [weak self] event in
             guard let skipEvent = event as? MPSkipIntervalCommandEvent else {
                 return .commandFailed
             }
             self?.skip(by: skipEvent.interval)
             return .success
         }
-        commandTargets.append(skipForwardTarget)
 
         // ✅ Skip backward
         commandCenter.skipBackwardCommand.preferredIntervals = [15.0]
-        let skipBackwardTarget = commandCenter.skipBackwardCommand.addTarget { [weak self] event in
+        commandCenter.skipBackwardCommand.addTarget { [weak self] event in
             guard let skipEvent = event as? MPSkipIntervalCommandEvent else {
                 return .commandFailed
             }
             self?.skip(by: -skipEvent.interval)
             return .success
         }
-        commandTargets.append(skipBackwardTarget)
     }
 
     // Teardown happens here: a `deinit` is nonisolated, so the removal cannot live
     // in a MainActor-isolated method. Removing the targets needs no isolation, and
-    // removeTarget(nil) is what releases them; `commandTargets` only holds tokens.
+    // removeTarget(nil) releases each handler the center retains.
     deinit {
         let commandCenter = MPRemoteCommandCenter.shared()
         commandCenter.playCommand.removeTarget(nil)

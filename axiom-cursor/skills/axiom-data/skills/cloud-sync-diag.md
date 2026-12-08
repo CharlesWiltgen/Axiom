@@ -83,7 +83,7 @@ func checkICloudStatus() async {
         case .couldNotDetermine:
             print("⚠️ Could not determine status")
         case .temporarilyUnavailable:
-            print("⚠️ Temporarily unavailable (retry)")
+            print("⚠️ Signed in, but not ready for CloudKit: keep cached data, wait for .CKAccountChanged")
         @unknown default:
             print("⚠️ Unknown status")
         }
@@ -141,7 +141,7 @@ CloudKit data not syncing?
 │   ├─ Check: await container.accountStatus()
 │   ├─ .noAccount → User not signed into iCloud
 │   ├─ .restricted → Parental controls or corporate restrictions
-│   └─ .temporarilyUnavailable → Network issue or iCloud outage
+│   └─ .temporarilyUnavailable → Signed in, but the account isn't ready for CloudKit; wait for .CKAccountChanged
 │
 ├─ CKError.quotaExceeded?
 │   └─ CloudKit storage quota — the user's (private database) or the container's
@@ -202,13 +202,18 @@ iCloud Drive files not syncing?
 
 ### CKError.accountTemporarilyUnavailable
 
-**Cause**: iCloud servers temporarily unavailable or user signed out
+**Cause**: The iCloud account is signed in but isn't ready to support CloudKit operations (CloudKit SDK). A signed-out user's account status is `.noAccount` (operations fail with `.notAuthenticated`), and an outage is `serviceUnavailable`.
 
-**Fix**:
+**Fix**: keep cached data, stop enqueuing operations, and retry once `.CKAccountChanged` reports `.available`:
 ```swift
 if error.code == .accountTemporarilyUnavailable {
-    // Retry with exponential backoff
-    try await Task.sleep(for: .seconds(5))
+    // Keep cached data and enqueue nothing until the account is ready again
+    let accountChanges = NotificationCenter.default.notifications(named: .CKAccountChanged)
+    if try await container.accountStatus() != .available {
+        for await _ in accountChanges {
+            if try await container.accountStatus() == .available { break }
+        }
+    }
     try await retryOperation()
 }
 ```

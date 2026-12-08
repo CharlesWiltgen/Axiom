@@ -149,6 +149,10 @@ digraph integration {
 - Audio schemas, `AudioSearch` resolution, SiriKit `INPlayMediaIntent` → **stay here** (siri-audio)
 - Player, Now Playing session, remote commands, `appEntityIdentifiers` on now-playing content → **also invoke axiom-media** (skills/now-playing.md)
 
+**Siri + video playback** ("play X in MyApp", trailers, watch list, "pause"):
+- Video schemas, `VideoSearch` query, findable titles on tvOS → **stay here** (siri-video)
+- Player, Now Playing session, remote commands → **also invoke axiom-media** (skills/now-playing.md)
+
 **App Intents + security** (lock-screen intent risk, prompt injection via Siri):
 - Intent/schema API surface → **stay here** (app-intents-ref)
 - Threat modeling, authenticationPolicy gating, schema risk metadata → **also invoke axiom-security** (skills/agentic-security.md)

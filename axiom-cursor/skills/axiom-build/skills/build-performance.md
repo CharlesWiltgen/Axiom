@@ -165,7 +165,7 @@ Judge "slow" by the Build Timeline's critical path, not by timing-summary totals
 
 **Diagnosis**:
 
-Pass the thresholds as a one-off command-line override instead of editing the project; it reaches Swift package targets too. Through axbuild (set up per axiom-build "Capture Build and Test Diagnostics") the warnings come back grouped by file with line numbers, which is the ranked hotspot list:
+Pass the thresholds as a one-off command-line override instead of editing the project; it reaches Swift package targets too. Through axbuild (set up per axiom-build "Capture Build and Test Diagnostics") the warnings come back grouped by file with line numbers, each naming its type-check time (the full set is in `artifacts.report` when the bounded JSON omits some):
 ```bash
 "$AXBUILD" xcodebuild -scheme YourScheme -destination "$DESTINATION" build \
   'OTHER_SWIFT_FLAGS=$(inherited) -Xfrontend -warn-long-function-bodies=100 -Xfrontend -warn-long-expression-type-checking=100'

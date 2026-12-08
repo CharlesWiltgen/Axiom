@@ -986,6 +986,8 @@ Do not generalize this to `ComputeGraph` — that one *is* a real top-level fram
 ### Frame shape
 
 ```swift
+import Metal
+import QuartzCore
 import RealityKit
 
 @available(anyAppleOS 27, *)

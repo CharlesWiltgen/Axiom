@@ -286,7 +286,7 @@ NeuralNetwork models: `case .neuralNetwork(let network)` → `network.layers` �
 | Tool | Shows |
 |---|---|
 | Xcode model → Performance → + → device + compute units → Run Test | load/prediction times, compute-unit split; per-op estimated time and device support; hover an unsupported op for the reason; export and compare reports |
-| Instruments: any template + the Core ML instrument (`xctrace record --instrument 'Core ML'`; Xcode 27.1 ships no Core ML template) — command → `coreml-diag.md` First Steps | load events (labels → `coreml-deployment.md`), predictions, compute-unit activity; add the Neural Engine, GPU, Allocations instruments |
+| Instruments: the Core ML template (`xctrace record --template 'Core ML'`), or any template + `--instrument 'Core ML'` — command → `coreml-diag.md` First Steps | load events (labels → `coreml-deployment.md`), predictions, compute-unit activity; add the Neural Engine, GPU, Allocations instruments |
 
 ## Part 9 — Deployment Targets
 

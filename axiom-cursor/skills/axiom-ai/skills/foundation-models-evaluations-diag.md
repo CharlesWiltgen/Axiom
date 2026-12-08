@@ -191,7 +191,7 @@ precondition(k != -1, "alignment was never computed — check the label")
 
 **Cause**: You didn't attach the transcript. `ToolCallEvaluator` throws `EvaluationError.missingTranscript` — but that throw is **caught by the runner and recorded in the `EvaluatorErrors` column, not propagated**.
 
-Here is the part that misleads people: the metric column **still materializes** — as an all-`.ignore` column. So it is present, `containsColumn("ToolsAllPass", Metric.self)` returns **true**, and everything looks healthy. But an all-`.ignore` metric aggregates over an *empty set*, so no aggregate row is emitted, and `aggregateValue` falls through to the not-found sentinel `-1`. Unless a `>=` or `==` gate asserts on that metric — `-1` fails it — the suite stays green having measured **zero** tool behavior.
+Here is the part that misleads people: the metric column **still materializes** — as an all-`.ignore` column. So it is present, `containsColumn("ToolsAllPass", Metric.self)` returns **true**, and everything looks healthy. But an all-`.ignore` metric aggregates over an *empty set*, so no aggregate row is emitted, and `aggregateValue` falls through to the not-found sentinel `-1`. Unless a `>`, `>=` or `==` gate asserts on that metric — `-1` fails it — the suite stays green having measured **zero** tool behavior.
 
 **Do not check for a missing column.** It's there. Check the error column.
 
@@ -219,7 +219,7 @@ func subject(from sample: ModelSample<String>) async throws -> ModelSubject<Stri
 **Still `-1` after attaching the transcript?** Two more causes, and neither trips `EvaluatorErrors` — so the confirm step above comes back *clean* while the metric stays broken:
 
 1. **The aggregation was never registered.** `aggregateValue` reads back a precomputed aggregate; without `aggregator.computeMean(of: toolsAllPass)` you get `-1` no matter how healthy the metric is. (Pattern 2, cause 1.)
-2. **No sample carries a `TrajectoryExpectation`.** `ModelSample.init(…, expectations:)` defaults to **nil**, and `ToolCallEvaluator` is constrained on `Input.Expectation == TrajectoryExpectation` — a constraint your sample type satisfies **by type, not by content**. A dataset with zero expectations compiles, runs, reports `-1` because there was simply nothing to score, and stays green unless a `>=` or `==` gate asserts on that metric. Nothing threw, so `EvaluatorErrors` is absent and looks fine.
+2. **No sample carries a `TrajectoryExpectation`.** `ModelSample.init(…, expectations:)` defaults to **nil**, and `ToolCallEvaluator` is constrained on `Input.Expectation == TrajectoryExpectation` — a constraint your sample type satisfies **by type, not by content**. A dataset with zero expectations compiles, runs, reports `-1` because there was simply nothing to score, and stays green unless a `>`, `>=` or `==` gate asserts on that metric. Nothing threw, so `EvaluatorErrors` is absent and looks fine.
 
 Check `dataset.samples.filter { $0.expectations != nil }.count` before you believe any trajectory number.
 
