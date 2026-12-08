@@ -35,8 +35,8 @@ Use when:
 #### 4. "How do I make my toolbar customizable so users can rearrange items?"
 → Pattern using `.toolbar(id: "...")` + `customizationBehavior` + `ToolbarSpacer(.flexible)`.
 
-#### 5. "I'm getting a deprecation warning on .navigationBarLeading."
-→ Replace with `.topBarLeading` (renamed for cross-platform clarity). Same for `.navigationBarTrailing` → `.topBarTrailing`.
+#### 5. "Should I still use .navigationBarLeading?"
+→ Use `.topBarLeading` (renamed for cross-platform clarity). Same for `.navigationBarTrailing` → `.topBarTrailing`. The old names are soft-deprecated (`deprecated: 100000.0`), so the compiler doesn't warn; don't wait for a warning to migrate.
 
 ---
 

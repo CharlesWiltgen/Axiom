@@ -698,13 +698,16 @@ try AVAudioSession.sharedInstance().setCategory(.playback)
 
 // 3. Set Now Playing info (recommended)
 // Elapsed time is seconds as an NSNumber — a player node's node time is not playback time.
+// Player time counts from when the player started, and stop() resets it to 0, so after a
+// seek (stop, scheduleSegment from a new frame, play) add the segment's start, `segmentStart`,
+// in seconds: startingFrame / file.processingFormat.sampleRate.
 // playerTime(forNodeTime:) is nil whenever the player is not playing — paused, stopped, or never
 // started — and no API call tells those apart. So keep your own `lastKnownElapsed`: written as
 // playback advances, reset to 0 when a new item is loaded. Reading the lock screen's dictionary
 // instead would republish the previous item's elapsed on a track change, which starts at 0.
 let elapsed = player.lastRenderTime
     .flatMap { player.playerTime(forNodeTime: $0) }
-    .map { Double($0.sampleTime) / $0.sampleRate }
+    .map { segmentStart + Double($0.sampleTime) / $0.sampleRate }
     ?? lastKnownElapsed
 
 let nowPlayingInfo: [String: Any] = [
