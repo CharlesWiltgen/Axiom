@@ -156,8 +156,8 @@ import FoundationModels
 @available(anyAppleOS 27, *)
 @Test("Book tagging quality",
       .enabled(if: SystemLanguageModel.default.isAvailable),   // else every sample errors,
-                                                               // every metric is .ignore, and
-                                                               // the empty aggregate PASSES
+                                                               // nothing aggregates, and
+                                                               // aggregateValue returns -1
       .evaluates(BookTaggingEvaluation()))
 func bookTagging() async throws {
     let e = BookTaggingEvaluation()
@@ -166,7 +166,7 @@ func bookTagging() async throws {
 }
 ```
 
-The `.enabled(if:)` guard is not optional politeness. An unavailable model produces an aggregate over an *empty set*, which is not a failing gate — it's a passing one.
+The `.enabled(if:)` guard is not optional politeness. An unavailable model leaves nothing to aggregate, so `aggregateValue` returns its not-found sentinel, `-1`: this `>=` gate fails as if quality collapsed, and a `<=` ceiling gate (an error or refusal rate) would pass. Guard so the test skips instead.
 
 `Evaluations.framework` is a Developer framework, so it links into the test target like Swift Testing itself. See axiom-ai (`skills/foundation-models-evaluations.md`) for the discipline and axiom-ai (`skills/foundation-models-evaluations-ref.md`) for the API.
 
