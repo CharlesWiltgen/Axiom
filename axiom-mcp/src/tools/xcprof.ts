@@ -48,8 +48,14 @@ function timeoutMs(env: NodeJS.ProcessEnv = process.env): number {
 // SwiftUI export ends as a partial report rather than a killed call.
 const DEADLINE_MARGIN_S = 20;
 
-function analyzeDeadline(env: NodeJS.ProcessEnv = process.env): string {
-  return `${Math.max(1, Math.floor(timeoutMs(env) / 1000) - DEADLINE_MARGIN_S)}s`;
+// xcprof keeps this much of a --deadline back from the CPU and SwiftUI exports
+// (exportDeadlineMargin in tools/xcprof/cmd_analyze.go); a deadline no longer
+// than it skips both exports, so none is sent.
+const XCPROF_EXPORT_MARGIN_S = 15;
+
+function analyzeDeadline(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const s = Math.floor(timeoutMs(env) / 1000) - DEADLINE_MARGIN_S;
+  return s > XCPROF_EXPORT_MARGIN_S ? `${s}s` : undefined;
 }
 
 function defaultExec(env: NodeJS.ProcessEnv = process.env): XcprofExec {
@@ -202,7 +208,8 @@ export class XcprofTools implements BinaryToolProvider {
 
       case 'axiom_xcprof_analyze': {
         const trace = requireString(args.trace, 'trace');
-        const argv = ['analyze', '--json', '--deadline', analyzeDeadline()];
+        const deadline = analyzeDeadline();
+        const argv = ['analyze', '--json', ...(deadline ? ['--deadline', deadline] : [])];
         if (Number.isFinite(args.startMs)) argv.push('--start-ms', String(args.startMs));
         if (Number.isFinite(args.endMs)) argv.push('--end-ms', String(args.endMs));
         if (Number.isFinite(args.hangThresholdMs)) argv.push('--hang-threshold-ms', String(args.hangThresholdMs));

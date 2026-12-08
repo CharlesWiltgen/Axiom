@@ -89,15 +89,21 @@ describe('XcprofTools.callTool argv mapping', () => {
     expect(calls[0]).toEqual(['analyze', '--json', '--deadline', '580s', '--', 'a.trace']);
   });
 
-  it('analyze keeps the 20 s margin even under a small server timeout', async () => {
+  // xcprof keeps 15 s of any --deadline back from its exports, so a deadline of
+  // 15 s or less would skip the CPU and SwiftUI exports outright.
+  it.each([
+    ['30', ['analyze', '--json', '--', 'a.trace']],
+    ['35', ['analyze', '--json', '--', 'a.trace']],
+    ['36', ['analyze', '--json', '--deadline', '16s', '--', 'a.trace']],
+  ])('analyze under a %s s server timeout sends %j', async (timeout, expected) => {
     const { calls, exec } = recorder();
-    vi.stubEnv('AXIOM_XCPROF_TIMEOUT', '30');
+    vi.stubEnv('AXIOM_XCPROF_TIMEOUT', timeout);
     try {
       await toolsWith(exec).callTool('axiom_xcprof_analyze', { trace: 'a.trace' });
     } finally {
       vi.unstubAllEnvs();
     }
-    expect(calls[0]).toEqual(['analyze', '--json', '--deadline', '10s', '--', 'a.trace']);
+    expect(calls[0]).toEqual(expected);
   });
 
   it('analyze rejects a missing trace path', async () => {
