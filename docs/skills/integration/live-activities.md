@@ -61,7 +61,7 @@ Ship local `update(_:)` first (no entitlement), add per-activity `.token` push w
 
 ### Live Activities from Mac apps
 
-Mac apps can start their own Live Activities, which appear in the Dynamic Island on a Mac that has one and in the menu bar on other Macs. A universal app's existing Live Activity works unchanged. On the Mac, the `ActivityConfiguration` content view becomes the expanded menu-bar view. It needs the Xcode 27.3 SDK, which makes ActivityKit available from macOS 27.3 and Mac Catalyst 27.3. On the macOS 27.3 beta, a sandboxed app, which includes every Mac App Store app, can't start one; the skill covers a development-only workaround for testing during the beta.
+Mac apps can start their own Live Activities, which appear in the Dynamic Island on a Mac that has one and in the menu bar on other Macs. A universal app's existing Live Activity works unchanged. On the Mac, the `ActivityConfiguration` content view becomes the expanded menu-bar view. It needs the Xcode 27.3 SDK, which makes ActivityKit available from macOS 27.3 and Mac Catalyst 27.3. On the first macOS 27.3 beta, a sandboxed app, which includes every Mac App Store app, couldn't start one; in testing on the macOS 27.3 RC, a sandboxed app could.
 
 ### Keep `ContentState` on default Codable
 
