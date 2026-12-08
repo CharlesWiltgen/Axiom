@@ -159,9 +159,10 @@ Siri runs from the lock screen, so an attacker holding a locked device can attem
 
 ```swift
 struct DeletePhotoIntent: DeleteIntent {
-    var entities: [LooseLeafPhoto]
+    static let title: LocalizedStringResource = "Delete Photos"
+    @Parameter(title: "Photos") var entities: [LooseLeafPhoto]
 
-    static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     func perform() async throws -> some IntentResult { /* … */ }
 }

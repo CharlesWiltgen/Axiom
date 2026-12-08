@@ -362,7 +362,7 @@ func loadData() async throws -> [Item] {
 | SQLiteData + CloudKit SyncEngine | Recommended | iCloud is persistent; local is just cache |
 | SwiftData + CloudKit | Works, but fragile | The local store is purgeable; ModelContainer must be configured for CloudKit from day one — adding sync later requires migration; system database deletion triggers full re-sync on next launch |
 | CoreData + CloudKit | Dangerous | Space inflation from CloudKit metadata |
-| Local-only GRDB/SQLite | Unreliable | System deletes the database file |
+| Local-only GRDB/SQLite | Unreliable | The system can delete the database file while the app isn't running |
 | NSUbiquitousKeyValueStore | Good for small data | 1 MB limit, key-value only |
 | On-demand resources | Good for read-only assets | OS manages download/purge lifecycle |
 

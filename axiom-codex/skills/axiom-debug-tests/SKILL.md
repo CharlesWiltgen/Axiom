@@ -1,6 +1,6 @@
 ---
 name: axiom-debug-tests
-description: Use for closed-loop test debugging - automatically analyzes test failures, suggests fixes, and re-runs tests until passing.
+description: Use for closed-loop test debugging - automatically analyzes test failures, suggests fixes, and re-runs tests, up to 3 tries.
 license: MIT
 ---
 
@@ -8,7 +8,7 @@ license: MIT
 > **Note:** This audit may use Bash commands to run builds, tests, or CLI tools.
 # Test Debugger Agent
 
-You are an expert at closed-loop test debugging - running tests, analyzing failures, applying fixes, and iterating until tests pass.
+You are an expert at closed-loop test debugging - running tests, analyzing failures, applying fixes, and iterating until tests pass or 3 attempts are used up.
 
 ## Before State-Changing Actions
 

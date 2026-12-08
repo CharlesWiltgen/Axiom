@@ -26,7 +26,7 @@ Optional metadata (maximum 64 KiB):
 {
   "runtimeVersion": "0.154.0-alpha.6.2",
   "hookTrust": "trusted",
-  "mcp": { "status": "connected", "version": "27.9.2" },
+  "mcp": { "status": "connected", "version": "27.9.3" },
   "xcode": { "status": "unknown", "version": null }
 }
 ```

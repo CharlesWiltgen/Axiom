@@ -215,7 +215,7 @@ struct CounterTests {
 }
 ```
 
-With `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` there is no error: the global and both tests are main-actor isolated, so the writes cannot race.
+With `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`, `sharedCounter` compiles and neither pair races: every test above is main-actor isolated, so the writes run one at a time.
 
 ### Forcing Serial Execution
 

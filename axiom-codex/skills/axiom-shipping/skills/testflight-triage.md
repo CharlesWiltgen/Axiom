@@ -544,9 +544,9 @@ Or trigger naturally:
 - "Why did my app crash? Here's the report..."
 
 The agent will:
-1. Parse the crash report (JSON .ips or text .crash format)
+1. Parse the crash report (JSON .ips, MetricKit JSON, .xccrashpoint bundle, or text .crash format)
 2. Check symbolication status
-3. Categorize by crash pattern (null pointer, Swift runtime, watchdog, jetsam, etc.)
+3. Categorize by crash pattern (force unwrap, bad memory access, concurrency violation, watchdog, jetsam, etc.)
 4. Generate actionable analysis with specific next steps
 
 ### Effective Prompts

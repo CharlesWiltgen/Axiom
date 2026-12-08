@@ -392,7 +392,7 @@ A throwing **evaluator** only nullifies *its own* metric for that row — the ot
 
 ⚠️ **A throwing evaluator fails silently, and the wreckage *looks healthy*.** `EvaluationError.missingTranscript` and `ModelJudgeError` are **not** thrown out of `run()` — they're thrown from inside the evaluator, and the runner catches them like any other evaluator throw and records them in the `EvaluatorErrors` column.
 
-The deceptive part: the evaluator's metric column **still materializes** — as an all-`.ignore` column. So `containsColumn("ToolsAllPass", Metric.self)` returns **true** and everything looks fine. But an all-`.ignore` metric aggregates over an empty set, so **no aggregate row is emitted**, and `aggregateValue(.mean(of: toolsAllPass))` returns the not-found sentinel **-1**. Unless a `>=` or `==` gate asserts on that metric, which `-1` fails, your suite goes green with no trajectory coverage whatsoever.
+The deceptive part: the evaluator's metric column **still materializes** — as an all-`.ignore` column. So `containsColumn("ToolsAllPass", Metric.self)` returns **true** and everything looks fine. But an all-`.ignore` metric aggregates over an empty set, so **no aggregate row is emitted**, and `aggregateValue(.mean(of: toolsAllPass))` returns the not-found sentinel **-1**. Unless a `>`, `>=` or `==` gate asserts on that metric, which `-1` fails, your suite goes green with no trajectory coverage whatsoever.
 
 Don't check for a missing column — check `EvaluatorErrors`. The only thing that reliably throws out of `run()` is the **loader** (a missing dataset file).
 
@@ -497,7 +497,7 @@ A judge produces a numeric `Metric.scoring(_:rationale:)`, not pass/fail. **Cali
 
 ## Agentic / tool-call evaluation
 
-⚠️ **The subject must capture the transcript — and forgetting is silent.** `ToolCallEvaluator` throws `EvaluationError.missingTranscript`, but that throw is *caught by the runner and recorded*, not propagated. The `ToolsAllPass` / `ToolsPercentagePass` columns still appear — as all-`.ignore` columns, so they look present and healthy — but they aggregate over an empty set, `aggregateValue` on them returns **-1**, and unless a `>=` or `==` gate asserts on them, the suite goes green with zero trajectory coverage. Assert the `EvaluatorErrors` column is absent; do not check for a missing column.
+⚠️ **The subject must capture the transcript — and forgetting is silent.** `ToolCallEvaluator` throws `EvaluationError.missingTranscript`, but that throw is *caught by the runner and recorded*, not propagated. The `ToolsAllPass` / `ToolsPercentagePass` columns still appear — as all-`.ignore` columns, so they look present and healthy — but they aggregate over an empty set, `aggregateValue` on them returns **-1**, and unless a `>`, `>=` or `==` gate asserts on them, the suite goes green with zero trajectory coverage. Assert the `EvaluatorErrors` column is absent; do not check for a missing column.
 
 ```swift
 func subject(from sample: ModelSample<String>) async throws -> ModelSubject<String> {

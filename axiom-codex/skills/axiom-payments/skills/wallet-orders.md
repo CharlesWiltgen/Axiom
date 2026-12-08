@@ -244,7 +244,7 @@ Cite this stack when pushing back on Wallet-Orders-for-subscriptions proposals; 
 | Treating Orders like Passes | Different schema, different signing identity, different lifecycle | Read this skill plus `wallet-passes.md` to see the boundary |
 | `authenticationToken` shorter than 16 chars | Same constraint as pass tokens | ≥16 chars (32+ recommended) |
 | Lifestyle photos for line-item images | Don't scale at Wallet's display sizes | 300×300 solid-background product shots |
-| Forgetting `shippingType` on iOS 17+ | Wallet renders generic UI; loses pickup-vs-delivery distinction | Always set `shippingType` for iOS 17+ targets |
+| Forgetting `shippingType` on iOS 17+ | Wallet renders generic UI; loses pickup-vs-delivery distinction | Always set `shippingType` |
 
 ## Pre-Launch Checklist
 
@@ -256,7 +256,7 @@ Cite this stack when pushing back on Wallet-Orders-for-subscriptions proposals; 
 - [ ] APNs configured with Order Type ID Cert as topic
 - [ ] Notification dedup configured between in-app push and Wallet push
 - [ ] All status values mapped from your fulfillment system
-- [ ] `shippingType` set for iOS 17+ targets
+- [ ] `shippingType` set
 - [ ] Per-line-item images at 300×300 with solid backgrounds
 - [ ] Universal link for "Manage Order" tested (app fallback to web)
 - [ ] Pickup orders include real geo coordinates for Maps integration

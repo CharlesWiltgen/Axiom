@@ -118,23 +118,16 @@ What do you need to do?
 **NEVER run Vision on main thread**:
 
 ```swift
-let processingQueue = DispatchQueue(label: "com.yourapp.vision", qos: .userInitiated)
-
-processingQueue.async {
-    do {
-        let request = VNGenerateForegroundInstanceMaskRequest()
-        let handler = VNImageRequestHandler(cgImage: image)
-        try handler.perform([request])
-
-        // Process observations...
-
-        DispatchQueue.main.async {
-            // Update UI
-        }
-    } catch {
-        // Handle error
-    }
+@concurrent
+func foregroundMask(in image: CGImage) async throws -> VNInstanceMaskObservation? {
+    let request = VNGenerateForegroundInstanceMaskRequest()
+    let handler = VNImageRequestHandler(cgImage: image)
+    try handler.perform([request])  // blocks a pool thread, not the UI
+    return request.results?.first
 }
+
+// From @MainActor code: the await suspends, the UI stays live
+mask = try await foregroundMask(in: image)
 ```
 
 ### 3. Choose the Right Request Handler

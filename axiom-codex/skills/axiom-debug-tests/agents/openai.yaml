@@ -1,6 +1,6 @@
 interface:
   display_name: "Debug Tests"
-  short_description: "Fix failing tests and re-run them until they pass"
+  short_description: "Fix failing tests and re-run them, up to 3 tries"
   default_prompt: "Use $axiom-debug-tests to debug tests in this project."
 policy:
   allow_implicit_invocation: false

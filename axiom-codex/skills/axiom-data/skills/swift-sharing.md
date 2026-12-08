@@ -252,7 +252,7 @@ prepareDependencies {
 | `IdentifiedCollections` | On | Derive `Shared` elements from shared collections |
 | `CasePaths` | Off | Case-path dynamic member lookup on shared enums |
 
-Traits first appear in 2.9.0, and only in its 6.1+ manifest. A toolchain older than Swift 6.1 still resolves 2.9 and 2.10 but loads their `Package@swift-6.0.swift` or `-5.9.swift`, which declare no traits: `CustomDump` and `IdentifiedCollections` are compiled in unconditionally and the `CasePaths` integration is absent.
+Traits exist only in the 6.1+ manifests: `CasePaths` since 2.9.0, `CustomDump` and `IdentifiedCollections` since 2.10.0. A toolchain older than Swift 6.1 still resolves 2.9 and 2.10 but loads their `Package@swift-6.0.swift` or `-5.9.swift`, which declare no traits: `CustomDump` and `IdentifiedCollections` are compiled in unconditionally and the `CasePaths` integration is absent.
 
 ## Relationship to SQLiteData
 

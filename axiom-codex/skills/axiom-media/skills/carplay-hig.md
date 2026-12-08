@@ -135,21 +135,21 @@ digraph carplay_category {
 
 ### Category Matrix
 
-| Category | Entitlement | Min iOS | Template depth | Primary use |
+| Category | Entitlement | Needs | Template depth | Primary use |
 |---|---|---|---|---|
-| Audio | `com.apple.developer.carplay-audio` | 14 | 5 | Music, podcasts, audiobooks, radio |
-| Communication | `com.apple.developer.carplay-communication` | 14 | 5 | SiriKit messaging or VoIP calling |
-| Driving task | `com.apple.developer.carplay-driving-task` | 16 | 2 (iOS ≤26.3) / 3 (iOS 26.4+) | Tasks that *help with* the drive itself |
-| EV charging | `com.apple.developer.carplay-charging` | 14 | 5 | Find/pay for charging sessions |
-| Fueling | `com.apple.developer.carplay-fueling` | 16 | 3 | Find/pay for gasoline |
-| Navigation | `com.apple.developer.carplay-maps` | 12 | 5 | Turn-by-turn directions |
-| Parking | `com.apple.developer.carplay-parking` | 14 | 5 | Find/pay for parking |
-| Public safety | `com.apple.developer.carplay-public-safety` | 14 | 5 | Dispatch, routing, vehicle/location search |
-| Quick food ordering | `com.apple.developer.carplay-quick-ordering` | 14 | 2 (iOS ≤26.3) / 3 (iOS 26.4+) | Drive-thru / pickup QSR only |
-| Video | `com.apple.developer.carplay-video` | 27 | 5 | Video playback, AirPlay video streaming |
-| Voice-based conversational | `com.apple.developer.carplay-voice-based-conversation` | 26.4 | 3 | Voice-first conversational AI |
+| Audio | `com.apple.developer.carplay-audio` | — | 5 | Music, podcasts, audiobooks, radio |
+| Communication | `com.apple.developer.carplay-communication` | — | 5 | SiriKit messaging or VoIP calling |
+| Driving task | `com.apple.developer.carplay-driving-task` | — | 2 before iOS 26.4; 3 from iOS 26.4 | Tasks that *help with* the drive itself |
+| EV charging | `com.apple.developer.carplay-charging` | — | 5 | Find/pay for charging sessions |
+| Fueling | `com.apple.developer.carplay-fueling` | — | 3 | Find/pay for gasoline |
+| Navigation | `com.apple.developer.carplay-maps` | — | 5 | Turn-by-turn directions |
+| Parking | `com.apple.developer.carplay-parking` | — | 5 | Find/pay for parking |
+| Public safety | `com.apple.developer.carplay-public-safety` | — | 5 | Dispatch, routing, vehicle/location search |
+| Quick food ordering | `com.apple.developer.carplay-quick-ordering` | — | 2 before iOS 26.4; 3 from iOS 26.4 | Drive-thru / pickup QSR only |
+| Video | `com.apple.developer.carplay-video` | `iOS27` | 5 | Video playback, AirPlay video streaming |
+| Voice-based conversational | `com.apple.developer.carplay-voice-based-conversation` | from iOS 26.4 | 3 | Voice-first conversational AI |
 
-*Source: Developer Guide p.14, p.15; the video depth comes from the `CPInterfaceController.pushTemplate(_:animated:completion:)` doc comment, since the guide omits video.*
+*— = available at the OS 26 floor.* *Source: Developer Guide p.14, p.15; the video depth comes from the `CPInterfaceController.pushTemplate(_:animated:completion:)` doc comment, since the guide omits video.*
 
 ### Entitlement request flow
 
@@ -315,7 +315,7 @@ For tab bar icons, prefer SF Symbols for seamless integration with the system fo
 From HIG, *Developer Guide* p.30, and *CarPlay Audio App Programming Guide* (Mar 2017) p.19:
 
 - **Report errors in CarPlay, not on the connected iPhone.** Populate the item list or present an alert within CarPlay with a localized error description.
-- **"Never lock people out of CarPlay because the connected iPhone requires input."** "If people must resolve a problem on the connected iPhone, let them do so after the vehicle stops." (HIG)
+- **"Never direct people to pick up their iPhone to read or resolve an error."** "Never lock people out of CarPlay because the connected iPhone requires input." "If people must resolve a problem on the connected iPhone, let them do so after the vehicle stops." (HIG)
 - CarPlay is typically used while iPhone is locked. Test this path. You won't be able to access:
   - Files saved with `NSFileProtectionComplete`, or closed files saved with `NSFileProtectionCompleteUnlessOpen` (one opened while unlocked stays readable)
   - Keychain items with `kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly`, `kSecAttrAccessibleWhenUnlocked`, or `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`

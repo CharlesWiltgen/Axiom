@@ -16,11 +16,13 @@ Runtime failures of your own Core ML models (`MLModel`, `.mlpackage` compiled to
 ## First Steps
 
 1. Load threw → log `error.localizedDescription`, match **Load Failures**.
-2. Profile on a device. Xcode 27.1 ships the Core ML instrument but **no Core ML template**; add it by name:
+2. Profile on a device with the Core ML template, which records the Core ML, Neural Engine, GPU and CPU-sampling instruments together:
 
 ```bash
-xcrun xctrace record --template 'Time Profiler' --instrument 'Core ML' --instrument 'Neural Engine' --instrument 'GPU' --device '<device name>' --attach <AppName>
+xcrun xctrace record --template 'Core ML' --device '<device name>' --attach <AppName>
 ```
+
+If `xcrun xctrace list templates` shows no `Core ML` (an older Xcode), use `--template 'Time Profiler' --instrument 'Core ML' --instrument 'Neural Engine' --instrument 'GPU'` instead.
 
 3. Separate `Load` intervals from `Prediction` intervals before optimizing either.
 4. Per-op placement on the device (compiled `.mlmodelc` URL):
