@@ -629,10 +629,13 @@ heading("5. Skill Integrity");
 const errorsBeforeSection5 = totalErrors;
 
 const allSkillNames = new Set<string>();
-// Child sub-skill basename → path(s) it appears at. Keys are the child-skill
-// namespace (fed into the /skill resolver, §10); multi-value entries are
-// collisions (§5). Source of truth — supersedes a separate name Set.
+// Child sub-skill basename → path(s) it appears at, generated auditor copies
+// included, since every one installs under its basename. Multi-value entries are
+// collisions (§5).
 const childOccurrences = new Map<string, string[]>();
+// Hand-written sub-skill basenames only: the /skill resolver's targets (§10).
+// Generated auditor copies reach Codex, Cursor and MCP under other names or not at all.
+const subSkillNames = new Set<string>();
 let skillFilesChecked = 0;
 let subSkillFilesChecked = 0; // skills/*.md files only (excludes routers); for MCP bundle fidelity
 
@@ -641,8 +644,10 @@ for (const suite of pluginTree.suites) {
   skillFilesChecked++;
   // Generated auditor copies are agents (counted in the agent total), so the tree keeps
   // them apart and the advertised skill count reflects capability, not duplication.
+  // They still install under their own names, so the collision guard includes them.
   subSkillFilesChecked += suite.subSkills.length;
-  for (const sub of suite.subSkills) {
+  for (const sub of suite.subSkills) subSkillNames.add(sub.name);
+  for (const sub of allSubSkills(suite)) {
     const rel = path.relative(pluginDir, sub.path);
     const seen = childOccurrences.get(sub.name);
     if (seen) seen.push(rel);
@@ -685,9 +690,9 @@ if (requireExamined("skill-integrity", "SKILL.md files", skillFilesChecked, trac
     `  ✓ ${skillFilesChecked} skill files checked (frontmatter, duplicates, emptiness)`,
   );
 
-// Guard the /skill resolver's flat namespace (allSkillNames ∪ childOccurrences,
-// §10): a child basename in two suites, or one equal to a top-level skill name,
-// makes `/skill <name>` ambiguous about which file it reaches. Zero today; warn
+// Guard the flat namespace skills install into (allSkillNames ∪ childOccurrences):
+// a child basename in two suites, or one equal to a top-level skill name, leaves
+// two files under one name, so a reference to it is ambiguous. Zero today; warn
 // (not error) so a future collision surfaces for a human without blocking
 // unrelated work (axiom-n7c4).
 const skillNameCollisions = findSkillNameCollisions({
@@ -698,18 +703,18 @@ for (const c of skillNameCollisions) {
   if (c.kind === "duplicate-child") {
     warn(
       "skill-namespace",
-      `Child sub-skill basename "${c.name}" appears in ${c.locations.length} suites (${c.locations.join(", ")}) — /skill ${c.name} is ambiguous`,
+      `Child sub-skill basename "${c.name}" appears in ${c.locations.length} suites (${c.locations.join(", ")}) — both install as ${c.name}, so a reference to it is ambiguous`,
     );
   } else {
     warn(
       "skill-namespace",
-      `Child sub-skill "${c.name}" (${c.locations.join(", ")}) collides with the top-level skill "${c.name}" — /skill ${c.name} is ambiguous`,
+      `Child sub-skill "${c.name}" (${c.locations.join(", ")}) collides with the top-level skill "${c.name}" — both install as ${c.name}, so a reference to it is ambiguous`,
     );
   }
 }
 if (requireExamined("skill-namespace", "child sub-skill basenames", childOccurrences.size) && skillNameCollisions.length === 0) {
   console.log(
-    `  ✓ /skill namespace unambiguous (${childOccurrences.size} child basenames, none duplicated or shadowing a top-level skill)`,
+    `  ✓ skill namespace unambiguous (${childOccurrences.size} child basenames, none duplicated or shadowing a top-level skill)`,
   );
 }
 
@@ -1021,7 +1026,7 @@ heading("10. Skill Invocation Cross-References");
 const routerSkillNames = (claudeCode?.skills || []).map((s) => s.name);
 
 // A `/skill <name>` invocation must resolve to a real skill — a top-level
-// router (allSkillNames) OR a child sub-skill (childOccurrences).
+// router (allSkillNames) OR a hand-written child sub-skill (subSkillNames).
 // Scanning ALL skill bodies (routers + children), agents, and commands — not
 // just routers — and accepting both `/skill axiom-X` and `/skill axiom:X`
 // forms. The original ios-ml dead end (`/skill coreml` in a sub-skill, no
@@ -1029,7 +1034,7 @@ const routerSkillNames = (claudeCode?.skills || []).map((s) => s.name);
 // (axiom-39fb). Resolution logic lives in scripts/skill-invocations.ts.
 const validSkillTargets = new Set<string>([
   ...allSkillNames,
-  ...childOccurrences.keys(),
+  ...subSkillNames,
 ]);
 let crossRefChecked = 0;
 let brokenRefs = 0;
@@ -3790,8 +3795,9 @@ if (!goAvailable) {
       execSync("go test -count=1 -timeout 15m ./...", {
         cwd: moduleDir,
         stdio: "pipe",
-        // xcsym's full test suite runs ~550s. Go's default test timeout is 10m,
-        // so -timeout 15m is required; the JS timeout must exceed it.
+        // xcsym's suite took ~550s in April 2026 (a312b658) and about 3.5s since
+        // 33ede822 (May 2026). The 15m Go and 1000s JS limits are kept as a margin for a
+        // slow host; the JS timeout must exceed the Go one.
         timeout: 1000000,
       });
       console.log(`  ✓ ${module}: go test passes`);
