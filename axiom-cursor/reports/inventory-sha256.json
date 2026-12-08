@@ -33,8 +33,8 @@
     },
     {
       "path": "agents/codable-auditor.md",
-      "sha256": "6cf15d1f5c77ae2846a6ea637332dc7f69c493f692c5050e161e13faca424798",
-      "bytes": 20193
+      "sha256": "217dd4691fe9d491d6dcd198f6230dc2c3f371dede8ba8979ea4737b0647d03f",
+      "bytes": 20287
     },
     {
       "path": "agents/concurrency-auditor.md",
@@ -1974,7 +1974,7 @@
   ],
   "totals": {
     "files": 394,
-    "bytes": 8322675
+    "bytes": 8322769
   },
   "excludedMirrors": 32,
   "classes": {
