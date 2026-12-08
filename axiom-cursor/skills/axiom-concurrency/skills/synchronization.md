@@ -281,9 +281,9 @@ actor AsyncState {
 ### Mistake 2: Recursive Locking Attempt
 
 ```swift
-// ❌ Deadlock — OSAllocatedUnfairLock is non-recursive
+// ❌ Crashes — OSAllocatedUnfairLock is non-recursive
 lock.withLock {
-    doWork()  // If doWork() also calls withLock → deadlock
+    doWork()  // If doWork() also calls withLock → crash ("Trying to recursively lock an os_unfair_lock")
 }
 
 // ✅ Refactor to avoid nested locking
@@ -300,7 +300,7 @@ let gate = OSAllocatedUnfairLock()
 
 // ❌ Don't mix them
 gate.lock()
-gate.withLock { /* ... */ }  // Deadlock!
+gate.withLock { /* ... */ }  // Crashes at once: "Trying to recursively lock an os_unfair_lock"
 gate.unlock()
 
 // ✅ Pick one style

@@ -199,7 +199,7 @@ If your data classification genuinely requires `.complete` (health records, fina
 
 #### What is `0xDEAD10CC`?
 
-When iOS suspends an app, the OS waits a few seconds for in-flight work to wind down. If the app is still holding a SQLite file lock when the suspension watchdog fires, iOS terminates the process. The crash log records `Termination Reason: Namespace SPRINGBOARD, Code 0xDEAD10CC` ("dead lock") — the code lives in that field, not in `Exception Type`, which reads `EXC_CRASH (SIGKILL)`.
+When iOS suspends an app, the OS waits a few seconds for in-flight work to wind down. If the app is still holding a SQLite file lock when the suspension watchdog fires, iOS terminates the process. The crash log records `Termination Reason: Namespace RUNNINGBOARD, Code 0xdead10cc` ("dead lock"; some reports print the decimal `3735883980`) — the code lives in that field, not in `Exception Type`, which reads `EXC_CRASH (SIGKILL)`.
 
 This is invisible in development because the debugger prevents suspension. It manifests in TestFlight, App Review, and production — exactly when you can't debug it.
 

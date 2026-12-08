@@ -117,7 +117,7 @@ Run the six detection patterns. For every grep match, use Read to verify the sur
 ### Pattern 5: Missing `observesSuspensionNotifications` for Shared DB (HIGH/HIGH)
 
 **Gating**: App-group sharing detected == yes.
-**Issue**: iOS terminates apps holding SQLite locks during suspension with exception `0xDEAD10CC`. Invisible in development (debugger keeps process alive); manifests only in TestFlight, App Review, and production.
+**Issue**: iOS terminates apps holding SQLite locks during suspension with termination code `0xdead10cc`. Invisible in development (debugger keeps process alive); manifests only in TestFlight, App Review, and production.
 **Search**:
 - Files using `containerURL(forSecurityApplicationGroupIdentifier:)` near DB setup
 - In the same files: `observesSuspensionNotifications\s*=\s*true`

@@ -48,8 +48,8 @@
     },
     {
       "path": "agents/crash-analyzer.md",
-      "sha256": "ff243459c51fbb1bb3b4a9d49e1b80194b8585c648b0ed3aa5603a2026305250",
-      "bytes": 14349
+      "sha256": "8b1f0803d4e453a0f9815f18857d3a71817c2f9db68fb3719a0e4e62bd64f20f",
+      "bytes": 14424
     },
     {
       "path": "agents/database-schema-auditor.md",
@@ -68,8 +68,8 @@
     },
     {
       "path": "agents/grdb-performance-auditor.md",
-      "sha256": "1f44daf2d4194804c14c2e1d6d3ce509ce1f7aba5f045f1efb0a91b129aa89d9",
-      "bytes": 26835
+      "sha256": "e68cca9901cbe60d399556cff9f95d9de21067713752e68a1ddcb5fc21b9ea14",
+      "bytes": 26842
     },
     {
       "path": "agents/health-check.md",
@@ -588,8 +588,8 @@
     },
     {
       "path": "skills/axiom-concurrency/skills/synchronization.md",
-      "sha256": "d77a0405414321f7be3982a0e9684a2597cc5ecfaf9b46a4ef4a500b18da6332",
-      "bytes": 10104
+      "sha256": "b89fc180fa7b0ce0d622127f86f48659bfaf960bf77439c9527eac4a2a3c3b73",
+      "bytes": 10203
     },
     {
       "path": "skills/axiom-data/SKILL.md",
@@ -633,8 +633,8 @@
     },
     {
       "path": "skills/axiom-data/skills/grdb-app-groups.md",
-      "sha256": "d23d20c0c645118b4763a58ca6a442634178c34bb7ebc8711c60cc8127711627",
-      "bytes": 25505
+      "sha256": "2b2acf197ce84b18798a2180634aab5feb009df9ac7179b5b77b1be7b4e4c7a6",
+      "bytes": 25551
     },
     {
       "path": "skills/axiom-data/skills/grdb-performance.md",
@@ -1308,8 +1308,8 @@
     },
     {
       "path": "skills/axiom-media/skills/now-playing.md",
-      "sha256": "16b0ba6aa428e303aa6ea3614b5a547a2cc65f794e160cdd5bfffb66838b7422",
-      "bytes": 66984
+      "sha256": "f96abd44fb8daf281a19b45dbd383e61ae2dabd8449053b54140ad97f543581b",
+      "bytes": 67068
     },
     {
       "path": "skills/axiom-media/skills/photo-library-ref.md",
@@ -1974,7 +1974,7 @@
   ],
   "totals": {
     "files": 394,
-    "bytes": 8307757
+    "bytes": 8308068
   },
   "excludedMirrors": 32,
   "classes": {

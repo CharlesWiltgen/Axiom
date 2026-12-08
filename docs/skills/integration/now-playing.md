@@ -52,7 +52,7 @@ Questions you can ask your assistant that will draw from this skill:
 - Command targets (registering a target enables the command by default)
 - Skip intervals with `preferredIntervals`
 - Handler return values
-- Keeping strong references to targets, which `MPRemoteCommandCenter` doesn't retain
+- Capturing `self` weakly in handlers, because `MPRemoteCommandCenter` retains each target
 
 ### Artwork (Pattern 3)
 - `MPMediaItemArtwork` with a size handler that returns the image closest to the requested size

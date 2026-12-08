@@ -276,7 +276,6 @@ class PlayerService {
 - Play/pause buttons grayed out
 - Buttons visible but tapping does nothing
 - Skip buttons don't appear, or show 10s instead of your interval
-- Commands work once then stop
 
 ### BAD Code
 
@@ -286,7 +285,8 @@ class PlayerService {
     func setupCommands() {
         let commandCenter = MPRemoteCommandCenter.shared()
 
-        // ❌ Returned target discarded — MPRemoteCommandCenter does not retain it
+        // ❌ Strong self capture — the command center keeps this target registered,
+        // so it also keeps PlayerService alive
         commandCenter.playCommand.addTarget { _ in
             self.player.play()
             return .success
@@ -307,7 +307,7 @@ class PlayerService {
 // ✅ CORRECT — Targets registered, with proper configuration
 @MainActor
 class PlayerService {
-    private var commandTargets: [Any] = []  // Keep strong references
+    private var commandTargets: [Any] = []  // Tokens for removeTarget(_:); the center keeps each target alive
 
     func setupCommands() {
         let commandCenter = MPRemoteCommandCenter.shared()
@@ -353,7 +353,7 @@ class PlayerService {
 
     // Teardown happens here: a `deinit` is nonisolated, so the removal cannot live
     // in a MainActor-isolated method. Removing the targets needs no isolation, and
-    // the retained targets are released with `commandTargets` either way.
+    // removeTarget(nil) is what releases them; `commandTargets` only holds tokens.
     deinit {
         let commandCenter = MPRemoteCommandCenter.shared()
         commandCenter.playCommand.removeTarget(nil)
@@ -947,7 +947,7 @@ MediaPlayer path. On the NowPlaying path, Before Implementing, AVAudioSession Se
 - [ ] Skip commands have `preferredIntervals` set
 - [ ] Handlers return `.success` on success
 - [ ] Using correct command center (session's vs shared)
-- [ ] Command targets stored to prevent deallocation
+- [ ] Handlers capture self weakly (the center retains each target)
 - [ ] Commands removed in deinit
 
 ### Now Playing Info

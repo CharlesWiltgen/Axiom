@@ -78,7 +78,7 @@ If xcsym is still absent and no `axiom_xcsym_crash` MCP tool is available (older
 | `watchdog_termination` | Main thread blocked too long (0x8BADF00D) | Profile main thread; look for synchronous I/O, long loops, or deadlocks |
 | `user_force_quit` | User swiped the app closed (0xDEADFA11) | Not a bug — informational |
 | `background_task_expired` | UIApplication background task exceeded its window (0xBAADCA11) | Shorten background work or use `BGProcessingTask` / `BGAppRefreshTask` |
-| `data_protection_violation` | File accessed while device locked (0xdead10cc) | Use `.completeUntilFirstUserAuthentication` or equivalent data-protection class |
+| `data_protection_violation` | File or SQLite lock held across suspension (0xdead10cc) | Release locks before suspension: request background time for the write (`beginBackgroundTask`), or for GRDB set `observesSuspensionNotifications` |
 | `code_signing_killed` | Binary rejected after launch (0xc51bad0X) | Check signing state, entitlement consistency, TestFlight/archive profile alignment |
 | `jetsam_oom` | System killed for memory pressure | Check memory high-water marks via Instruments; look for leaks, cache growth, image/media buffering |
 | `cpu_resource_fatal` | Exceeded CPU/wakeups budget | Profile for spin loops, excessive timer wakeups, background CPU work |
