@@ -35,10 +35,10 @@ Use this skill when you're:
 ## What This Skill Provides
 
 - **Adoption order** – The steps from finding or creating intents to testing on a device, and which actions should become tools, including purchases and bookings
-- **Tool intents** – When Siri can call a tool, the titles and descriptions Siri's model reads, return values and error messages, and how Siri finds entities without a search tool
+- **Tool intents** – When Siri can call a tool, the 40-tool limit per app, the titles and descriptions Siri's model reads, return values and error messages, and how Siri finds entities without a search tool
 - **Schema intents** – Which schema intents accept `.tool`, measured for every schema intent on the 27.3 beta, since the boundary doesn't follow Apple's domain tiers exactly
 - **Generable entities** – Values Siri writes itself, what they may contain, and the build error that stops all App Intents metadata from exporting
-- **Entity properties** – Descriptions, per-property and entity-wide authentication, and `visibility: .internal`, plus a fallback for apps that ship before 27.3
+- **Entity properties** – Descriptions, per-property and entity-wide authentication, which Spotlight key to index each value under, and `visibility: .internal`, plus a fallback for apps that ship before 27.3
 - **Card snippets** – Branded cards for entities in compact and standard sizes, how to style them, and what is safe to show on them
 - **App Skills** – The `Skills.skillsbundle` layout, `SKILL.md` rules, and the exact build diagnostics, including the silent failure when the bundle isn't in Copy Bundle Resources
 - **Siri Metadata Analyzer** – Running `sirimetadataanalyzer`, its exit codes, and the findings Apple names
@@ -47,7 +47,7 @@ Use this skill when you're:
 
 ## Documentation Scope
 
-This page documents the `siri-ai` skill (in the `axiom-integration` suite). Its code samples are checked against the iOS 27.3 beta SDK.
+This page documents the `siri-ai` skill (in the `axiom-integration` suite). Its code samples are checked against the iOS 27.3 beta and RC SDKs.
 
 - For writing and running SiriEvaluations tests, see [siri-evaluations-ref](/reference/siri-evaluations-ref)
 - For each schema's required parameters and properties, see [app-schemas-ref](/reference/app-schemas-ref)
