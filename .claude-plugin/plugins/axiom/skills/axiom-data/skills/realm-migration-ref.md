@@ -764,7 +764,7 @@ class MigrationVerifier {
 
 | Issue | Cause | Solution |
 |-------|-------|----------|
-| "Property must have default" | CloudKit constraint | Add defaults: `var title: String = ""` |
+| Container fails to load with CloudKit enabled | CloudKit requires every attribute to be optional or have a default | Add defaults: `var title: String = ""` |
 | Relationships not synced | Missing inverse | Add `inverse: \Track.album` |
 | Sync stuck | CloudKit auth issue | Check Settings → iCloud → CloudKit |
 | Memory bloat during import | No chunking | Implement batch import (1000 at a time) |

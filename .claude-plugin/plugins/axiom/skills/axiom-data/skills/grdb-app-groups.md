@@ -96,7 +96,7 @@ let dbURL = dbDirectory.appending(path: "shared.sqlite")
 
 This also makes it easier to apply Data Protection to all three files in one place (see §4).
 
-**If your shared DB contains an FTS5 index:** sync triggers (`sqlite-fts-ref.md` §5) are schema objects, so they fire for every SQL writer in every process — there is no per-connection registration to worry about. The hazard is ordering: a process that writes the source table before the app's migration has created the FTS table and its triggers mirrors nothing into the index, and it drifts from that point on. Run the same versioned migration in every process before it writes (see `database-migration.md`).
+**If your shared DB contains an FTS5 index:** sync triggers (`sqlite-fts-ref.md` §5) are schema objects, so they fire for every SQL writer in every process. The hazard is ordering: a process that writes the source table before the app's migration has created the FTS table and its triggers mirrors nothing into the index, and it drifts from that point on. Run the same versioned migration in every process before it writes (see `database-migration.md`).
 
 ## 3 — Mandatory PRAGMAs and configuration
 
@@ -387,7 +387,7 @@ CFNotificationCenterAddObserver(
     },
     name,
     nil,
-    CFNotificationSuspensionBehavior.deliverImmediately   // ignored on the Darwin center; the argument takes an enum, not 0
+    CFNotificationSuspensionBehavior.deliverImmediately   // ignored by the Darwin center
 )
 ```
 

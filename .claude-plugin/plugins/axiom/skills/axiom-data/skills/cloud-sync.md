@@ -298,16 +298,16 @@ CloudKit has **separate schemas for Development and Production**, and the produc
 The SDK documents the rejection but not the code that carries it, so treat these as the codes seen in practice rather than a guarantee.
 
 ```
-❌ Works in Xcode/TestFlight (Development) → hard errors in App Store (Production)
+❌ Works from Xcode (Development) → hard errors in TestFlight and the App Store (Production)
    Queries and saves fail against a schema the server does not have.
 
 ✅ Before every App Store submission:
    1. CloudKit Console → Select container
    2. "Deploy Schema Changes" → Review changes → Deploy
-   3. Test with Production environment in Xcode scheme settings
+   3. Verify on a TestFlight build, which runs against Production
 ```
 
-**Time cost of skipping**: 3-7 days (rejection cycle + debugging "why does it work in TestFlight but not production?"). This is the #1 CloudKit gotcha for first-time submitters.
+**Time cost of skipping**: 3-7 days (rejection cycle + debugging "why does it work from Xcode but not in TestFlight?"). This is the #1 CloudKit gotcha for first-time submitters.
 
 ### 4. No Retry Logic
 
@@ -400,7 +400,6 @@ func performInitialSync(batchSize: Int = 200) async throws {
         // Process batch
         try await localStore.saveBatch(page.matchResults.compactMap { try? $0.1.get() })
 
-        // records(continuingMatchFrom:) is the cursor form — there is no continuationCursor: label
         guard let cursor = page.queryCursor else { break }
         page = try await database.records(
             continuingMatchFrom: cursor, desiredKeys: nil, resultsLimit: batchSize

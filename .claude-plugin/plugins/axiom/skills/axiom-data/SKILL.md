@@ -62,7 +62,7 @@ Use this skill when working with:
 | Encryption / signing / key management | See axiom-security (skills/cryptokit.md) |
 | CryptoKit API reference | See axiom-security (skills/cryptokit-ref.md) |
 | File protection, NSFileProtection | See axiom-security (skills/file-protection-ref.md) |
-| tvOS data persistence (no guaranteed-persistent local storage) | See axiom-swift (skills/tvos.md) |
+| tvOS data persistence (local files purgeable; only 512 KB of `UserDefaults` persists) | See axiom-swift (skills/tvos.md) |
 | tvOS + CloudKit SyncEngine | See `skills/sqlitedata.md` |
 
 ### Automated Scanning
@@ -73,7 +73,7 @@ Use this skill when working with:
 **Storage audit** → Launch `storage-auditor` agent or `/axiom:audit storage` (wrong file locations, missing backup exclusions, sensitive data on disk vs Keychain, missing App Group containers, unbounded cache growth, orphan files, compound risks like user data in tmp/ + critical content)
 **Database schema audit** → Launch `database-schema-auditor` agent or `/axiom:audit database-schema` (unsafe ALTER TABLE, DROP operations, missing idempotency, FK constraints declared but not enforced, incomplete upgrade paths, compound risks like INSERT OR REPLACE on FK-referenced tables)
 **GRDB performance audit** → Launch `grdb-performance-auditor` agent or `/axiom:audit grdb-performance` (raw SQL string interpolation, missing FK indexes in raw SQL, missing PRAGMA optimize for raw-GRDB apps, journal mode mismatch for app-group DBs, missing observesSuspensionNotifications for shared DBs, prefix-redundant indexes in raw SQL, legacy Record subclass, INSERT OR REPLACE misused as upsert, observation on WITHOUT ROWID tables, WITHOUT ROWID upsert bugs)
-**SwiftData audit** → Launch `swiftdata-auditor` agent or `/axiom:audit swiftdata` (struct models, missing schema registration, array relationships without defaults, background context misuse, N+1 patterns, stale predicates, CloudKit conformance gaps, compound risks like struct model + array relationship)
+**SwiftData audit** → Launch `swiftdata-auditor` agent or `/axiom:audit swiftdata` (models missing from the VersionedSchema, array relationships without defaults, fetches in didMigrate, background context misuse, N+1 patterns, stale predicates, CloudKit conformance gaps, compound risks like a detached-task context plus a missing save)
 
 ## Decision Tree
 

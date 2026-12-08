@@ -148,7 +148,7 @@ struct TaskListView: View {
 
 ## CloudKit Sharing (SwiftData Can't Do This)
 
-SwiftData supports CloudKit **sync** but NOT **sharing**. SQLiteData is the only persistence framework with a sharing API — Apple's own route is CloudKit's `CKSyncEngine` and `CKShare` by hand.
+SwiftData supports CloudKit **sync** but NOT **sharing**. SQLiteData has a sharing API, and so does Core Data (`NSPersistentCloudKitContainer.share(_:to:)`); otherwise you drive CloudKit's `CKSyncEngine` and `CKShare` by hand.
 
 ```swift
 // 1. Setup SyncEngine with sharing
