@@ -22,7 +22,7 @@ def run_hook(
     payload: dict, output: str = "", env_override: dict | None = None
 ) -> tuple[str, int]:
     """Invoke the hook with the given stdin payload + tool output env var."""
-    env = dict(os.environ, AXIOM_SESSION_CONTEXT="always", AXIOM_HARNESS="claude")
+    env = dict(os.environ, AXIOM_SESSION_CONTEXT="always")
     env["CLAUDE_TOOL_OUTPUT"] = output
     if env_override:
         env.update(env_override)
@@ -323,11 +323,11 @@ class TestCommandHelpers(unittest.TestCase):
 
 
 class TestEnvironmentOutput(unittest.TestCase):
-    def test_claude_retains_plain_text_environment_output(self):
+    def test_non_dict_tool_response_falls_back_to_environment_output(self):
         payload = bash_payload("xcodebuild build", duration_ms=70_000)
         payload["tool_response"] = "Build succeeded"
         self.assertEqual(
-            run_hook(payload, output="** BUILD FAILED **", env_override={"AXIOM_HARNESS": "claude"}),
+            run_hook(payload, output="** BUILD FAILED **"),
             ("💡 Long xcodebuild (70s) produced error-like output. Check active processes: `pgrep -lx xcodebuild` (exit 1 means none). Try: /axiom:fix-build\n", 0),
         )
 
@@ -417,7 +417,7 @@ class TestTruncatedBuildRecovery(unittest.TestCase):
             with self.subTest(response=response):
                 payload = bash_payload("xcodebuild build")
                 payload["tool_response"] = response
-                out, code = run_hook(payload, output, {"AXIOM_HARNESS": "claude"})
+                out, code = run_hook(payload, output)
                 self.assertEqual(code, 0)
                 self.assertNotIn("axbuild", out)
 
@@ -433,7 +433,7 @@ class TestClaudeCodeNativePayloads(unittest.TestCase):
         """Return the context Claude Code would add. Plain stdout from these events
         never reaches the model, so anything but additionalContext JSON fails."""
         env = {k: v for k, v in os.environ.items() if k != "CLAUDE_TOOL_OUTPUT"}
-        env.update(AXIOM_SESSION_CONTEXT="always", AXIOM_HARNESS="claude")
+        env.update(AXIOM_SESSION_CONTEXT="always")
         result = subprocess.run(
             ["python3", HOOK], input=json.dumps(payload), capture_output=True, text=True,
             timeout=30, env=env,

@@ -202,7 +202,7 @@ try:
 
 ---
 
-**xclog binary appears truncated** ({xclog_size:,} bytes at `{xclog_path}`; expected ≥{MIN_XCLOG_SIZE:,}). Likely cause: interrupted plugin install or disk-full mid-write. Tell the user to reinstall the Axiom plugin. Do NOT call `xclog` or `/axiom:console` — fall back to `xcrun simctl spawn ... log stream` for any console capture until the user reinstalls."""
+**xclog binary appears truncated** ({xclog_size:,} bytes; expected ≥{MIN_XCLOG_SIZE:,}). Likely cause: interrupted plugin install or disk-full mid-write. Tell the user to reinstall the Axiom plugin. Do NOT call `xclog` or `/axiom:console` — fall back to `xcrun simctl spawn ... log stream` for any console capture until the user reinstalls."""
         elif os.access(xclog_path, os.X_OK):
             xclog_context = f"""
 
@@ -239,7 +239,7 @@ try:
 
 ---
 
-**xcsym binary appears truncated** ({xcsym_size:,} bytes at `{xcsym_path}`; expected ≥{MIN_XCSYM_SIZE:,}). Likely cause: interrupted plugin install or disk-full mid-write. Tell the user to reinstall the Axiom plugin. Do NOT call `xcsym` or `/axiom:analyze-crash` — fall back to `atos`/`symbolicatecrash` for any crash analysis until the user reinstalls."""
+**xcsym binary appears truncated** ({xcsym_size:,} bytes; expected ≥{MIN_XCSYM_SIZE:,}). Likely cause: interrupted plugin install or disk-full mid-write. Tell the user to reinstall the Axiom plugin. Do NOT call `xcsym` or `/axiom:analyze-crash` — fall back to `atos`/`symbolicatecrash` for any crash analysis until the user reinstalls."""
         elif os.access(xcsym_path, os.X_OK):
             xcsym_context = f"""
 
@@ -289,7 +289,7 @@ try:
 
 ---
 
-**xcprof binary appears truncated** ({xcprof_size:,} bytes at `{xcprof_path}`; expected ≥{MIN_XCPROF_SIZE:,}). Likely cause: interrupted plugin install. Tell the user to reinstall the Axiom plugin. Do NOT call `xcprof` — fall back to `xcrun xctrace export` + manual XML parsing until the user reinstalls."""
+**xcprof binary appears truncated** ({xcprof_size:,} bytes; expected ≥{MIN_XCPROF_SIZE:,}). Likely cause: interrupted plugin install. Tell the user to reinstall the Axiom plugin. Do NOT call `xcprof` — fall back to `xcrun xctrace export` + manual XML parsing until the user reinstalls."""
         elif os.access(xcprof_path, os.X_OK):
             xcprof_context = f"""
 
@@ -314,7 +314,27 @@ try:
 
 ---
 
-**xcproject binary appears truncated** ({xcproject_size:,} bytes at `{xcproject_path}`; expected ≥{MIN_XCPROJECT_SIZE:,}). Likely cause: interrupted plugin install. Tell the user to reinstall the Axiom plugin. Do NOT call `xcproject` — read build settings with `xcodebuild -showBuildSettings` until the user reinstalls."""
+**xcproject binary appears truncated** ({xcproject_size:,} bytes; expected ≥{MIN_XCPROJECT_SIZE:,}). Likely cause: interrupted plugin install. Tell the user to reinstall the Axiom plugin. Do NOT call `xcproject` — read build settings with `xcodebuild -showBuildSettings` until the user reinstalls."""
+except OSError as error:
+    hook_diagnostics.record_exception(error)
+
+# Detect a truncated axbuild binary. It ships at about 0.9 MB, under the others'
+# 1 MB floor, so it gets its own. Only the warning is needed, as for xcproject.
+# No truncation warning names its path: the model must not call the tool, and the
+# paths pushed the all-truncated worst case past Claude Code's inline limit.
+axbuild_path = os.path.join(tools_dir, "axbuild")
+axbuild_context = ""
+MIN_AXBUILD_SIZE = 500_000
+try:
+    if os.path.isfile(axbuild_path):
+        axbuild_size = os.path.getsize(axbuild_path)
+        if axbuild_size < MIN_AXBUILD_SIZE:
+            truncated_tools.add("axbuild")
+            axbuild_context = f"""
+
+---
+
+**axbuild binary appears truncated** ({axbuild_size:,} bytes; expected ≥{MIN_AXBUILD_SIZE:,}). Tell the user to reinstall the Axiom plugin. Until then, do NOT call `axbuild`; redirect `xcodebuild` output to a log file and read that."""
 except OSError as error:
     hook_diagnostics.record_exception(error)
 
@@ -350,7 +370,7 @@ if sys.platform == "darwin":
         hook_diagnostics.record_exception(error)
 
 if apple_silicon:
-    tool_context = f"{xclog_context}{xcsym_context}{axui_context}{xcprof_context}{xcproject_context}{tool_roster_context}"
+    tool_context = f"{xclog_context}{xcsym_context}{axui_context}{xcprof_context}{xcproject_context}{axbuild_context}{tool_roster_context}"
 elif bundled_tools:
     tool_context = f"""
 

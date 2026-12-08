@@ -9,6 +9,7 @@ Run from the hooks dir:
 """
 from __future__ import annotations
 
+import itertools
 import json
 import os
 import plistlib
@@ -87,7 +88,7 @@ def padded_dir(root: str, length: int, leaf: str) -> str:
     return os.path.join(root, "p" * pad, leaf)
 
 
-TRUNCATION_CHECKED_TOOLS = ("xclog", "xcsym", "xcprof", "xcproject")
+TRUNCATION_CHECKED_TOOLS = ("xclog", "xcsym", "xcprof", "xcproject", "axbuild")
 
 
 def fake_install(
@@ -95,7 +96,7 @@ def fake_install(
 ) -> tuple[str, str]:
     """A worst case for the hook's output size: a long plugin root with every
     bundled tool, and a long Xcode path with for-LLM docs and version plists.
-    truncated=True leaves the size-checked tools below the hook's 1 MB floor,
+    truncated=True leaves the size-checked tools below the hook's size floors,
     whose warnings are longer than the normal tool lines.
     Returns (plugin_root, xcode_path)."""
     plugin_root = padded_dir(os.path.join(root, "plugins"), PLUGIN_ROOT_LEN, "axiom")
@@ -110,7 +111,7 @@ def fake_install(
     for tool in ("xclog", "xcsym", "axui", "xcprof", "axbuild", "xcproject"):
         path = os.path.join(plugin_root, "tools", tool)
         with open(path, "wb") as f:
-            # sparse; 1.1 MB clears the hook's 1 MB truncation floor
+            # sparse; 1.1 MB clears every truncation floor in the hook
             if tool == "axui":
                 if not truncated:
                     f.write(b"#!/bin/sh\n  for part in .axui.zip.0000; do\n")
@@ -312,13 +313,26 @@ class TestSessionStartContextSize(_InApple):
         self.assertLess(len(c), CLAUDE_CODE_CONTEXT_LIMIT)
 
     def test_worst_case_with_truncated_binaries_fits_claude_code_inline_limit(self):
-        # A truncation warning is longer than the tool line it replaces.
-        plugin_root, fake_xcode = fake_install(self.root, truncated=True)
-        c = context(run_in(self.project, {"AXIOM_XCODE_PATH": fake_xcode}, plugin_root))
-        for tool in TRUNCATION_CHECKED_TOOLS:
-            self.assertIn(f"**{tool} binary appears truncated**", c)
-        self.assertIn("**axui launcher appears incomplete**", c)
-        self.assertLess(len(c), CLAUDE_CODE_CONTEXT_LIMIT)
+        # A truncation warning replaces a tool's own line, where it has one, and
+        # drops the tool from the roster, so no single mix is always the largest.
+        # Measure every mix, at the largest size each floor allows.
+        plugin_root, fake_xcode = fake_install(self.root)
+        tools_dir = os.path.join(plugin_root, "tools")
+        for axui_complete in (False, True):
+            with open(os.path.join(tools_dir, "axui"), "w") as f:
+                if axui_complete:
+                    f.write("#!/bin/sh\n  for part in .axui.zip.0000; do\n")
+            for n in range(len(TRUNCATION_CHECKED_TOOLS) + 1):
+                for truncated in itertools.combinations(TRUNCATION_CHECKED_TOOLS, n):
+                    for tool in TRUNCATION_CHECKED_TOOLS:
+                        with open(os.path.join(tools_dir, tool), "wb") as f:
+                            f.truncate(499_999 if tool in truncated else 1_100_000)
+                    with self.subTest(axui_complete=axui_complete, truncated=truncated):
+                        c = context(run_in(self.project, {"AXIOM_XCODE_PATH": fake_xcode}, plugin_root))
+                        for tool in truncated:
+                            self.assertIn(f"**{tool} binary appears truncated**", c)
+                        self.assertEqual("**axui launcher appears incomplete**" in c, not axui_complete)
+                        self.assertLess(len(c), CLAUDE_CODE_CONTEXT_LIMIT)
 
     def test_session_facts_come_before_the_skill_text(self):
         # Tool paths and the installed toolchain are facts only this hook knows.
@@ -555,10 +569,11 @@ class TestBundledToolRoster(_InApple):
         # The roster says to run each listed tool with --help, and the warning
         # above says not to call a truncated one.
         plugin_root, fake_xcode = fake_install(self.root, truncated=True)
+        open(os.path.join(plugin_root, "tools", "axprobe"), "w").close()
         c = context(run_in(self.project, {"AXIOM_XCODE_PATH": fake_xcode}, plugin_root))
         roster = next(line for line in c.splitlines() if line.startswith("**Bundled tools**"))
-        listed = [name for name in ("axbuild", *TRUNCATION_CHECKED_TOOLS) if name in roster]
-        self.assertEqual(listed, ["axbuild"])
+        listed = [name for name in ("axprobe", *TRUNCATION_CHECKED_TOOLS) if name in roster]
+        self.assertEqual(listed, ["axprobe"])
 
     def test_roster_omitted_when_tools_is_empty(self):
         plugin_root, fake_xcode = fake_install(self.root)
