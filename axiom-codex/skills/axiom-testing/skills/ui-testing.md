@@ -195,6 +195,8 @@ XCTAssertEqual(try service.currentSpeech().utterance, "Submit, button")
 
 This is the assertion that catches an accessible-looking UI that reads badly: a control with a label but no trait speaks as "Submit" rather than "Submit, button", and an assertion that the label merely exists passes either way.
 
+It runs on iOS 27 simulators, not only on devices, but a freshly booted simulator can stay silent: `currentSpeech()` throws `.noSpeech`, and moves fail with `AXVoiceOverAutomationErrorDomain` error 3, a different domain from `XCUIVoiceOverService.Error`. On 27.2 this cleared after about 6 minutes (two runs); on 27.3, waiting has not been shown to clear it. Gate the first assertion on a nonempty `currentSpeech()` with a bounded deadline, and skip or fail with a clear message if none arrives. A fixed sleep is not a readiness check.
+
 Utterances are localized speech. Unlike Pattern 4's identifiers, the string *is* what's under test, so run these tests on a fixed locale rather than applying the hardcoded-label rule below.
 
 Driving VoiceOver and asserting on what it says is covered here. What it *should* say (labels, traits, hints, reading order) is axiom-accessibility (skills/accessibility-diag.md).

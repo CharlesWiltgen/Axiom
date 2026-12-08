@@ -23,7 +23,6 @@ from pathlib import Path
 CASES = (
     "normal",
     "nested-large",
-    "edit",
     "subagent",
     "timeout",
     "cancel",
@@ -36,13 +35,10 @@ CASES = (
 PROMPT = (
     "Authored Axiom lifecycle transport fixture; follow supplied synthetic tool calls."
 )
-HINT = "💡 Concurrency issue. Try: skill axiom-concurrency"
 HANDLERS = {
     "Axiom: SessionStart onboarding": "session-start",
     "Axiom: UserPromptSubmit routing": "user-prompt-submit",
     "Axiom: SubagentStart subagent guidance": "subagent-start",
-    "Axiom: PostToolUse terminal hints": "posttool-bash-hints",
-    "Axiom: PostToolUse Swift guardrails": "swift-guardrails",
 }
 OFFLOAD = (
     "AXIOM_OFFLOAD_HEAD\n"
@@ -462,7 +458,6 @@ def _run_case(binary, package, case, report):
                         state["requests"].append(
                             {
                                 "child": child,
-                                "hint_present": HINT in serialized,
                                 "startup_present": "Axiom provides Apple-platform development guidance."
                                 in serialized,
                                 "offload_preview": "AXIOM_OFFLOAD_HEAD" in serialized
@@ -488,12 +483,11 @@ def _run_case(binary, package, case, report):
                         if (
                             parent_requests == 0
                             and not child
-                            and case in ("normal", "nested-large", "edit", "subagent")
+                            and case in ("normal", "nested-large", "subagent")
                         ):
                             leaf = {
                                 "normal": "exec_command",
                                 "nested-large": "exec_command",
-                                "edit": "apply_patch",
                                 "subagent": "spawn_agent",
                             }[case]
                             candidate = next(
@@ -516,36 +510,18 @@ def _run_case(binary, package, case, report):
                                         "message": "AXIOM_CHILD_FIXTURE. Return AXIOM_CHILD_COMPLETE immediately.",
                                         "fork_context": False,
                                     }
-                                if case == "edit":
-                                    patch = "*** Begin Patch\n*** Add File: Fixture.swift\n+// Authored Axiom edit fixture\n*** End Patch"
-                                    args = {
-                                        "cmd": "apply_patch <<'AXIOM_PATCH'\n"
-                                        + patch
-                                        + "\nAXIOM_PATCH",
-                                        "yield_time_ms": 1000,
-                                        "max_output_tokens": 500,
-                                    }
-                                    if tool.get("type") == "custom":
-                                        item = {
-                                            "id": "fixture-call",
-                                            "type": "custom_tool_call",
-                                            "call_id": "fixture-call",
-                                            "name": name,
-                                            "input": patch,
-                                        }
-                                if item["type"] != "custom_tool_call":
-                                    item = {
-                                        "id": "fixture-call",
-                                        "type": "function_call",
-                                        "call_id": "fixture-call",
-                                        "name": name.rsplit(".", 1)[-1],
-                                        "arguments": json.dumps(args),
-                                        **(
-                                            {"namespace": name.rsplit(".", 1)[0]}
-                                            if "." in name
-                                            else {}
-                                        ),
-                                    }
+                                item = {
+                                    "id": "fixture-call",
+                                    "type": "function_call",
+                                    "call_id": "fixture-call",
+                                    "name": name.rsplit(".", 1)[-1],
+                                    "arguments": json.dumps(args),
+                                    **(
+                                        {"namespace": name.rsplit(".", 1)[0]}
+                                        if "." in name
+                                        else {}
+                                    ),
+                                }
                             else:
                                 report["capability_unavailable"] = leaf
                         if case == "subagent" and parent_requests == 1 and not child:
@@ -700,15 +676,15 @@ def _run_case(binary, package, case, report):
                     for h in hooks
                     if h.get("pluginId") == "axiom@axiom-disposable"
                 )
-                report["checks"]["installed_plugin_discovered"] = (
-                    len(
-                        [
-                            h
-                            for h in hooks
-                            if h.get("pluginId") == "axiom@axiom-disposable"
-                        ]
-                    )
-                    == 5
+                manifest = json.loads(
+                    (installed_package / "hooks/hooks.json").read_text()
+                )
+                report["checks"]["installed_plugin_discovered"] = len(
+                    [h for h in hooks if h.get("pluginId") == "axiom@axiom-disposable"]
+                ) == sum(
+                    len(group["hooks"])
+                    for groups in manifest["hooks"].values()
+                    for group in groups
                 )
                 report["checks"]["isolated_sources"] = all(
                     h["source"] in ("plugin", "user")
@@ -887,17 +863,14 @@ def _run_case(binary, package, case, report):
                         for r in report["hook_started"]
                     )
                 if case in ("normal", "nested-large"):
-                    report["checks"]["terminal_hint_transport_delivery"] = (
-                        len(state["requests"]) == 2
-                        and not state["requests"][0]["hint_present"]
-                        and state["requests"][1]["hint_present"]
-                    )
-                if case == "edit" and "capability_unavailable" not in report:
-                    report["checks"]["edit_dispatch_and_file_created"] = (
-                        workspace / "Fixture.swift"
-                    ).exists() and any(
-                        r["statusMessage"] == "Axiom: PostToolUse Swift guardrails"
-                        for r in production
+                    # The Codex build ships no PostToolUse Bash hook (codex-hooks.js
+                    # CODEX_EXCLUDED_HOOK_SCRIPTS), so a shell command runs no Axiom hook.
+                    report["checks"]["shell_command_runs_no_axiom_hook"] = bool(
+                        report.get("terminal_exit_codes")
+                    ) and not any(
+                        r["eventName"] == "postToolUse"
+                        for r in report["hook_started"]
+                        if r["source"] == "plugin"
                     )
                 if case == "subagent" and "capability_unavailable" not in report:
                     report["checks"]["subagent_dispatch"] = any(

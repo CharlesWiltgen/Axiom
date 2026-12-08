@@ -381,7 +381,6 @@ class TestHookDiagnostics(unittest.TestCase):
             "user-prompt-submit",
             "subagent-start",
             "posttool-bash-hints",
-            "swift-guardrails",
             "pretool-crash-route",
         ]:
             with self.subTest(hook=hook):
@@ -428,7 +427,6 @@ class TestHookDiagnostics(unittest.TestCase):
             "user-prompt-submit",
             "subagent-start",
             "posttool-bash-hints",
-            "swift-guardrails",
             "pretool-crash-route",
         ]:
             with self.subTest(hook=hook):
@@ -462,7 +460,6 @@ class TestDiagnosticsAreOptional(unittest.TestCase):
         "user-prompt-submit.py",
         "subagent-start.py",
         "posttool-bash-hints.py",
-        "swift-guardrails.py",
         "pretool-crash-route.py",
     )
 

@@ -16,7 +16,6 @@ const RUNTIME_FILES = [
   "scripts/cursor-hook-adapter.py",
   "scripts/posttool-bash-hints.py",
   "scripts/project_detect.py",
-  "scripts/swift-guardrails.py",
 ];
 
 function shippedRuntime(): Map<string, string> {

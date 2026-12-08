@@ -15,7 +15,6 @@ EVENTS = {
     "user-prompt-submit": "UserPromptSubmit",
     "subagent-start": "SubagentStart",
     "posttool-bash-hints": "PostToolUse",
-    "swift-guardrails": "PostToolUse",
     "pretool-crash-route": "PreToolUse",
 }
 EXCEPTION_CLASSES = {

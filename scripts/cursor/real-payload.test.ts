@@ -10,14 +10,15 @@ import test from "node:test";
  *
  * Every other adapter test builds its own payload, so they all agree with the
  * adapter's assumptions rather than with Cursor. These use the recorded shape:
- * postToolUse(Write) carries NO `cwd`, and `duration` arrives as a float.
+ * hook payloads carry NO `cwd` (pretool-read, prompt-submit, session-start and
+ * subagent-start alike), and postToolUse(Shell) `duration` arrives as a float.
  */
 
 const FIXTURE = JSON.parse(
   fs.readFileSync(path.join(import.meta.dirname!, "fixtures", "cursor-3.17.8-hook-payloads.json"), "utf8"),
 ) as Record<string, Record<string, unknown>>;
 
-// Exercise the SHIPPED artifact: the guardrails child is only co-located with the
+// Exercise the SHIPPED artifact: the canonical children are only co-located with the
 // adapter in the generated distribution, which is what a Cursor install actually runs.
 const ADAPTER = path.join(import.meta.dirname!, "..", "..", "axiom-cursor", "scripts", "cursor-hook-adapter.py");
 
@@ -40,36 +41,6 @@ function invoke(mode: string, payload: unknown, env: NodeJS.ProcessEnv = without
   assert.equal(result.status, 0, result.stderr);
   return { response: JSON.parse(result.stdout), stderr: result.stderr };
 }
-
-function swiftWorkspace(): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "axiom-real-payload-"));
-  fs.writeFileSync(
-    path.join(dir, "Counter.swift"),
-    "import SwiftUI\n\nstruct CounterView: View {\n    @State var count = 0\n    var body: some View { Text(\"\\(count)\") }\n}\n",
-  );
-  return dir;
-}
-
-test("live Cursor postToolUse(Write) omits cwd — the guardrails must still run", () => {
-  const workspace = swiftWorkspace();
-  try {
-    const payload = {
-      ...FIXTURE["post-write"],
-      workspace_roots: [workspace],
-      tool_input: { file_path: path.join(workspace, "Counter.swift"), content: "<redacted>" },
-    };
-    assert.ok(!("cwd" in payload), "the recorded Cursor payload has no cwd — do not add one");
-    const { response, stderr } = invoke("post-write", payload);
-    assert.doesNotMatch(stderr, /unsafe write cwd/, "must not reject a well-formed Cursor payload");
-    assert.match(
-      (response as { additional_context?: string }).additional_context ?? "",
-      /AXIOM_SWIFT_STATE_ACCESS/,
-      "the Swift guardrail must fire on a real Cursor write payload",
-    );
-  } finally {
-    fs.rmSync(workspace, { recursive: true, force: true });
-  }
-});
 
 test("live Cursor sends duration as a float — duration hints must still fire", () => {
   const payload = {
@@ -98,19 +69,6 @@ test("Cursor terminal hints name Cursor's /axiom- command form", () => {
   const context = (invoke("post-shell", payload).response as { additional_context?: string }).additional_context ?? "";
   assert.match(context, /Try: \/axiom-fix-build/);
   assert.doesNotMatch(context, /\/axiom:/);
-});
-
-test("Cursor terminal hints keep the Cursor protocol under an inherited Codex marker", () => {
-  const payload = {
-    ...FIXTURE["post-shell"],
-    tool_input: { command: "xcodebuild build" },
-    tool_output: JSON.stringify({ exitCode: 65, output: "** BUILD FAILED **\nerror: linker command failed" }),
-    duration: 240_000,
-  };
-  const context = (invoke("post-shell", payload, { ...process.env, AXIOM_HARNESS: "codex" }).response as { additional_context?: string }).additional_context ?? "";
-  // Codex's form would read "skill axiom-fix-build"; Cursor's names the command.
-  assert.match(context, /Long xcodebuild \(240s\)/);
-  assert.match(context, /Try: \/axiom-fix-build/);
 });
 
 test("live Cursor Shell tool_output is a JSON string keyed exitCode/output", () => {

@@ -20,15 +20,6 @@
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/posttool-bash-hints.py\""
           }
         ]
-      },
-      {
-        "matcher": "Write|Edit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/swift-guardrails.py\""
-          }
-        ]
       }
     ],
     "PostToolUseFailure": [

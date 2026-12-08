@@ -7,7 +7,7 @@ A native Cursor plugin for modern Apple platform development, generated from Axi
 - 27 skill routers
 - 44 agents
 - 18 `/axiom-*` commands
-- Advisory session, shell, and post-write hooks
+- Advisory session, prompt, read, subagent, and shell hooks
 - Automatic plugin-root MCP discovery
 - 32 generated mirrors intentionally excluded
 

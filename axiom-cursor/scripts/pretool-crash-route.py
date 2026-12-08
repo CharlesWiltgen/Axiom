@@ -71,6 +71,7 @@ def classify_path(path: str) -> str:
     """
     if not isinstance(path, str) or not path:
         return ""
+    path = path.lower()  # macOS volumes are case-insensitive: App.IPS is an .ips file
     # Bundle root: path ends in .xccrashpoint (no trailing slash) OR
     # ends in .xccrashpoint/ (some shells surface that shape).
     if path.endswith(".xccrashpoint") or path.endswith(".xccrashpoint/"):

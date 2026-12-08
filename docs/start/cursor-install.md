@@ -91,12 +91,11 @@ Cursor doesn't provide Axiom's canonical per-agent tool allowlists. Every genera
 
 ## Hooks
 
-The plugin registers Cursor hooks for session start, prompt submission, subagent start, file reads, and shell and write events after a tool runs. They add routing hints or diagnostics as `additional_context` where Cursor supports it.
+The plugin registers Cursor hooks for session start, prompt submission, subagent start, file reads, and shell commands after they run. They add routing hints or diagnostics as `additional_context` where Cursor supports it.
 
 - **Prompt hook** – The per-prompt router. Cursor's `beforeSubmitPrompt` supplies the prompt text and accepts `additional_context`, so Axiom's routing carries over: a prompt that matches a router is annotated with the skill to invoke before the model answers. It skips prompts under five characters.
 - **Subagent hook** – Adds Axiom skill awareness when a subagent starts, alongside the Required Skills preamble in each agent file. The hook is confirmed to fire and receive the subagent type, but whether its context reaches the subagent hasn't been verified, because a Cursor plan that refuses to start subagents can't demonstrate it. If it doesn't, the preamble still carries each agent's declared skills.
 - **Read hook** – Routes crash reports. Opening an `.ips`, legacy `.crash`, or `.xccrashpoint` path adds a note pointing at the `axiom_xcsym_crash` MCP tool instead of reading the raw file. It emits no `permission` field, so it never gates the read.
-- **Write hook** – Runs after the edit, so its findings never block or undo the change.
 
 Every hook shares these properties:
 

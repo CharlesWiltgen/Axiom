@@ -8,8 +8,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "e0a176c79f263341fec92e47b9f4f72119e34c20ed183072c54fc92ab2b525a4",
-      "bytes": 4445
+      "sha256": "58956608adb4536c43a23e47945a5e616ffecd95089f01a22b25943217053e82",
+      "bytes": 4457
     },
     {
       "path": "agents/accessibility-auditor.md",
@@ -328,8 +328,8 @@
     },
     {
       "path": "hooks/hooks.json",
-      "sha256": "9bceb38ff9082316e23ef2f176a3b3d9cd7ed30569fc9119e8dc1b166ca2dff3",
-      "bytes": 947
+      "sha256": "d4403dcb5d30c134f5cd31699468b5731b302ccbb99cd4c48538bb9cdb9c6d46",
+      "bytes": 807
     },
     {
       "path": "mcp.json",
@@ -338,28 +338,28 @@
     },
     {
       "path": "reports/capability-disposition.json",
-      "sha256": "9de43a988109a9d0e9bcac7ce6c6624b80cfa716d2e22492abccd5ae696aa798",
-      "bytes": 34383
+      "sha256": "dcb67a145276e2c12ef776b146fa4f5917b4aca4b6f93f1f66687fac5b2829ea",
+      "bytes": 34044
     },
     {
       "path": "scripts/cursor-hook-adapter.py",
-      "sha256": "02a3bfa1e1acb9fdafc33b248c4c290e57e2a150297e24604128f3b8d9fa7631",
-      "bytes": 27570
+      "sha256": "cf79e814813f43dba8df695bea90d161ca68e827a47607a936d4fd98fc396433",
+      "bytes": 17706
     },
     {
       "path": "scripts/hook_diagnostics.py",
-      "sha256": "027923c800db3e14bbab0152c512e630466914935657ac86f477b1a3e710ca8d",
-      "bytes": 5535
+      "sha256": "274819567cef400e8a1473f59715dc2a908103b6799363699cecd005fc2aaf4a",
+      "bytes": 5496
     },
     {
       "path": "scripts/posttool-bash-hints.py",
-      "sha256": "5fc91de3a7d82807a60b6f8d0cd780b9c979c1a8bb4702444f7b4e7b3649281d",
-      "bytes": 20422
+      "sha256": "7513835c4fbe45c6ff518ae097fcf92412800e6466036d55af54a68348982840",
+      "bytes": 19143
     },
     {
       "path": "scripts/pretool-crash-route.py",
-      "sha256": "586c4fda8a81bab2f673739a16e6676548228e40dc45747da55637934da9d31c",
-      "bytes": 6670
+      "sha256": "b60cb65a2ab7e74deaa2b5048a8d25df0d6a0ef71e25e0da83af6aaafcd4825d",
+      "bytes": 6757
     },
     {
       "path": "scripts/project_detect.py",
@@ -368,13 +368,8 @@
     },
     {
       "path": "scripts/subagent-start.py",
-      "sha256": "442754c23637675423768b0da6e281d55aa3613be6eb5532d26870ca2ab68c93",
-      "bytes": 8505
-    },
-    {
-      "path": "scripts/swift-guardrails.py",
-      "sha256": "0fcfd08df878d19953d5275bd637e5936e49740c27c09fd4436aa68c4497a4c8",
-      "bytes": 13811
+      "sha256": "848d36744302cc70af8fa35e787c293364df9df2724c1e08837b68cce2ed429c",
+      "bytes": 8478
     },
     {
       "path": "scripts/user-prompt-submit.py",
@@ -828,8 +823,8 @@
     },
     {
       "path": "skills/axiom-graphics/skills/realitykit-ref.md",
-      "sha256": "4cef17603f209fa65e99b1ef3f8e93ebbd6901dabec26cf68fd66b0734748def",
-      "bytes": 43463
+      "sha256": "e1456d92aecba5d9919ff7f1c3769a28c9b906908792ea9b140179de2034a105",
+      "bytes": 43503
     },
     {
       "path": "skills/axiom-graphics/skills/realitykit.md",
@@ -963,8 +958,8 @@
     },
     {
       "path": "skills/axiom-integration/skills/background-processing-ref.md",
-      "sha256": "754f289651ea1860a6532ec9a0f0b97c0b320351b351209023df757c8ad2f660",
-      "bytes": 22015
+      "sha256": "6c18fbeadc1462992a68267599d6d5312b792c55aee8339a2dc79cbf3156de09",
+      "bytes": 22395
     },
     {
       "path": "skills/axiom-integration/skills/background-processing.md",
@@ -1433,8 +1428,8 @@
     },
     {
       "path": "skills/axiom-payments/skills/wallet-orders.md",
-      "sha256": "fcea8a53c19c3d862b30f3249c913a0265def8c15827d985765680f7469752d5",
-      "bytes": 18641
+      "sha256": "69fab6a36a3a0c4f697613880823437a14662179d85900564f8a5ba5554657eb",
+      "bytes": 18622
     },
     {
       "path": "skills/axiom-payments/skills/wallet-passes-ref.md",
@@ -1483,8 +1478,8 @@
     },
     {
       "path": "skills/axiom-performance/skills/metrickit-ref.md",
-      "sha256": "7c41527717d864f8c7a191c6f89a7f424908589b3541af620966dd7d19c7c88d",
-      "bytes": 38945
+      "sha256": "8297f467e7718d2852934551f783343140845be4eab56f2af566f24c755cffcf",
+      "bytes": 40225
     },
     {
       "path": "skills/axiom-performance/skills/objc-block-retain-cycles.md",
@@ -1793,8 +1788,8 @@
     },
     {
       "path": "skills/axiom-testing/skills/ui-testing.md",
-      "sha256": "41db38edcbe08db38da000467ac02ed81875031e0e62369ce9b6e976c1c8f60b",
-      "bytes": 53356
+      "sha256": "4a8ad39186125976d4dca38440942f478464783c48c7b18009d31520a613fbd8",
+      "bytes": 53893
     },
     {
       "path": "skills/axiom-testing/skills/xctest-automation.md",
@@ -1978,8 +1973,8 @@
     }
   ],
   "totals": {
-    "files": 395,
-    "bytes": 8330939
+    "files": 394,
+    "bytes": 8307757
   },
   "excludedMirrors": 32,
   "classes": {

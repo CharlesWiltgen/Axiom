@@ -20,14 +20,11 @@ const EVENTS = new Set([
   "SessionStart",
   "UserPromptSubmit",
   "SubagentStart",
-  "PostToolUse",
 ]);
 export const HANDLERS = {
   "session-start.sh": true,
   "user-prompt-submit.py": true,
   "subagent-start.py": true,
-  "posttool-bash-hints.py": true,
-  "swift-guardrails.py": true,
 };
 
 // Extra files a healthy install carries for each Codex hook — everything the
@@ -51,8 +48,6 @@ export const HOOK_DEPENDENCIES = {
     "version_context.py",
     "xcode_path.py",
   ],
-  "posttool-bash-hints.py": ["project_detect.py", "hook_diagnostics.py"],
-  "swift-guardrails.py": ["project_detect.py", "hook_diagnostics.py"],
 };
 const LIMIT = 65536;
 

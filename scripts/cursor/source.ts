@@ -32,11 +32,11 @@ export const CURSOR_ALLOWED_COMMAND_FIELDS = new Set([
 ]);
 
 const RUNTIME_FILES = [
+  "hooks/hook_diagnostics.py",
   "hooks/posttool-bash-hints.py",
   "hooks/pretool-crash-route.py",
   "hooks/project_detect.py",
   "hooks/subagent-start.py",
-  "hooks/swift-guardrails.py",
   "hooks/user-prompt-submit.py",
   "hooks/version_context.py",
   "hooks/xcode_path.py",

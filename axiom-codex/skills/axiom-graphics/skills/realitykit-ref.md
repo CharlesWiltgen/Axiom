@@ -713,7 +713,8 @@ Pipeline: `ComputeNodeGraph` → `ComputeNodeGraph.Assembly` (resolves buffer/un
 import ComputeGraph
 import Metal
 
-@available(iOS 27, macOS 27, visionOS 27, tvOS 27, *)
+@available(anyAppleOS 27, *)
+@available(watchOS, unavailable)
 func makeSimulations(_ graph: ComputeNodeGraph, custom: any MTLLibrary,
                      queue: any MTLCommandQueue) async throws -> [ComputeGraphSimulation] {
     var descriptor = ComputeNodeGraph.PipelinesDescriptor(assembly: try ComputeNodeGraph.Assembly(graph))
@@ -722,7 +723,8 @@ func makeSimulations(_ graph: ComputeNodeGraph, custom: any MTLLibrary,
     return (0..<3).map { _ in ComputeGraphSimulation(pipelines: pipelines, commandQueue: queue) }
 }
 
-@available(iOS 27, macOS 27, visionOS 27, tvOS 27, *)
+@available(anyAppleOS 27, *)
+@available(watchOS, unavailable)
 func step(_ sim: ComputeGraphSimulation, dt: Float, buffer: any MTLCommandBuffer, encoder: any MTLComputeCommandEncoder) {
     sim.advance(.init(deltaTime: dt, commandBuffer: buffer, computeEncoder: encoder))  // every frame
 }
@@ -737,7 +739,8 @@ Everything nests under `ShaderGraph`: `NodeLibrary` (`.materialX138` / `.materia
 ```swift
 import RealityKit   // NOT `import ShaderGraph` — see the import rule in Part 11
 
-@available(iOS 27, macOS 27, visionOS 27, tvOS 27, *)
+@available(anyAppleOS 27, *)
+@available(watchOS, unavailable)
 func makeMaterial() async throws -> ShaderGraphMaterial {
     let library = ShaderGraph.NodeLibrary(version: .default)   // .default is a Version, not a library
     let graph = try ShaderGraph(named: "MyShader", inputs: [], outputs: [], nodeLibrary: library)
@@ -796,7 +799,8 @@ Elsewhere the guidance for a model that renders black is "add an image-based lig
 | `TextureSamplingQuality` | `.low` (**default**) / `.normal` / `.high` / `.veryHigh` |
 
 ```swift
-@available(iOS 27, macOS 27, visionOS 27, tvOS 27, *)
+@available(anyAppleOS 27, *)
+@available(watchOS, unavailable)
 func makeSkybox(device: MTLDevice, commandBuffer: MTLCommandBuffer,
                 equirect: MTLTexture) throws -> MTLTexture {
     let generator = SkyboxGenerator(device: device)
@@ -984,7 +988,8 @@ Do not generalize this to `ComputeGraph` — that one *is* a real top-level fram
 ```swift
 import RealityKit
 
-@available(iOS 27, macOS 27, visionOS 27, tvOS 27, *)
+@available(anyAppleOS 27, *)
+@available(watchOS, unavailable)
 func drawFrame(_ renderer: LowLevelRenderer,
                _ commandBuffer: MTLCommandBuffer,
                colorTexture: MTLTexture) {

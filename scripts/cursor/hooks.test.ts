@@ -109,7 +109,6 @@ test("renders the native Cursor hook manifest and non-executable runtime copies"
       ],
       postToolUse: [
         { command: "python3 ./scripts/cursor-hook-adapter.py post-shell", matcher: "Shell", timeout: 5 },
-        { command: "python3 ./scripts/cursor-hook-adapter.py post-write", matcher: "Write", timeout: 5 },
       ],
     },
   });
@@ -121,13 +120,12 @@ test("renders the native Cursor hook manifest and non-executable runtime copies"
     "scripts/pretool-crash-route.py",
     "scripts/project_detect.py",
     "scripts/subagent-start.py",
-    "scripts/swift-guardrails.py",
     "scripts/user-prompt-submit.py",
     "scripts/version_context.py",
     "scripts/xcode_path.py",
   ]);
   for (const file of files) assert.equal(file.mode, 0o644);
-  for (const filename of ["posttool-bash-hints.py", "project_detect.py", "swift-guardrails.py", "hook_diagnostics.py", "version_context.py", "xcode_path.py"]) {
+  for (const filename of ["posttool-bash-hints.py", "project_detect.py", "hook_diagnostics.py", "version_context.py", "xcode_path.py"]) {
     assert.equal(
       byPath.get(`scripts/${filename}`)!.content,
       fs.readFileSync(path.join(canonicalHooks, filename), "utf8"),
@@ -174,15 +172,8 @@ test("adapter fails open when project detection or a child runtime file is missi
   });
 
   withStagedAdapter((adapter, outputRoot) => {
-    fs.rmSync(path.join(outputRoot, "scripts", "swift-guardrails.py"));
-    assertFailOpen(
-      invoke(adapter, "post-write", JSON.stringify({
-        tool_name: "Write",
-        tool_input: { file_path: path.join(outputRoot, "Example.swift") },
-        cwd: outputRoot,
-      })),
-      "missing child",
-    );
+    fs.rmSync(path.join(outputRoot, "scripts", "pretool-crash-route.py"));
+    assertFailOpen(invoke(adapter, "pretool-read", JSON.stringify({ tool_name: "Read", tool_input: { file_path: path.join(outputRoot, "crash.ips") }, cwd: outputRoot })), "missing child");
   });
 });
 
@@ -209,46 +200,13 @@ test("adapter relays Axiom Shell hints as advisory context", () => {
   });
 });
 
-test("adapter relays Swift Write findings only as post-edit advisory context", () => {
-  withStagedAdapter((adapter, outputRoot) => {
-    const swiftFile = path.join(outputRoot, "Example.swift");
-    fs.writeFileSync(
-      swiftFile,
-      "struct Example {\n  @State var value = 0\n  @Relationship var children: [Child]\n}\n",
-      "utf8",
-    );
-
-    const { response } = invoke(adapter, "post-write", JSON.stringify({
-      tool_name: "Write",
-      tool_input: { file_path: swiftFile },
-      cwd: outputRoot,
-    }));
-
-    assert.deepEqual(Object.keys(response), ["additional_context"]);
-    assert.equal(
-      response.additional_context,
-      [
-        "AXIOM_SWIFT_STATE_ACCESS L2: Add an explicit access level to this @State property (usually @State private var).",
-        "AXIOM_SWIFTDATA_RELATIONSHIP_DEFAULT L3: Add a default (= []) to this to-many @Relationship.",
-      ].join("\n"),
-    );
-    assert.doesNotMatch(response.additional_context, new RegExp(swiftFile));
-    assert.doesNotMatch(response.additional_context, /value = 0/);
-    assert.equal(response.decision, undefined);
-    assert.equal(response.reason, undefined);
-    assert.equal(response.permission, undefined);
-    assert.equal(response.failClosed, undefined);
-  });
-});
-
-test("adapter gates Shell and Write children on the workspace, not its own cwd", () => {
+test("adapter gates Shell children on the workspace, not its own cwd", () => {
   withStagedAdapter((adapter, outputRoot) => {
     const launch = path.join(outputRoot, "launch");
     const apple = path.join(outputRoot, "apple");
     const plain = path.join(outputRoot, "plain");
     for (const directory of [launch, apple, plain]) fs.mkdirSync(path.join(directory, ".git"), { recursive: true });
     fs.writeFileSync(path.join(apple, "Package.swift"), "// swift-tools-version: 6.0\n", "utf8");
-    fs.writeFileSync(path.join(apple, "View.swift"), "struct V {\n  @State var count = 0\n}\n", "utf8");
     const options = {
       cwd: launch,
       env: Object.fromEntries(Object.entries(process.env).filter(([key]) => key !== "AXIOM_SESSION_CONTEXT")),
@@ -260,258 +218,19 @@ test("adapter gates Shell and Write children on the workspace, not its own cwd",
       duration: 300_001,
       workspace_roots: [workspace],
     }), 10_000, options).response;
-    const write = (roots: string[]) => invoke(adapter, "post-write", JSON.stringify({
-      tool_name: "Write",
-      tool_input: { file_path: path.join(apple, "View.swift") },
-      workspace_roots: roots,
-    }), 10_000, options).response;
-    const stateFinding = {
-      additional_context:
-        "AXIOM_SWIFT_STATE_ACCESS L2: Add an explicit access level to this @State property (usually @State private var).",
-    };
+    const slowTests = { additional_context: "💡 Slow test run (300s). Try: skill axiom-testing for parallelization, simulator reuse, .serialized traits" };
 
     assert.deepEqual(
-      {
-        appleShell: shell(apple),
-        plainShell: shell(plain),
-        appleWrite: write([apple]),
-        appleSecondRootWrite: write([plain, apple]),
-      },
-      {
-        appleShell: { additional_context: "💡 Slow test run (300s). Try: skill axiom-testing for parallelization, simulator reuse, .serialized traits" },
-        plainShell: {},
-        appleWrite: stateFinding,
-        appleSecondRootWrite: stateFinding,
-      },
-    );
-  });
-});
-
-test("adapter sends only a private validated snapshot path and cwd to the post-write child", () => {
-  withStagedAdapter((adapter, outputRoot) => {
-    const workspace = path.join(outputRoot, "workspace");
-    const swiftFile = path.join(workspace, "Sources", "Example.swift");
-    const capturedPayload = path.join(outputRoot, "captured-payload.json");
-    fs.mkdirSync(path.dirname(swiftFile), { recursive: true });
-    fs.writeFileSync(swiftFile, "struct Example {}\n", "utf8");
-    const child = path.join(outputRoot, "scripts", "swift-guardrails.py");
-    fs.writeFileSync(child, [
-      "import json",
-      "import pathlib",
-      "import sys",
-      `capture = ${JSON.stringify(capturedPayload)}`,
-      "payload = json.load(sys.stdin)",
-      "snapshot = pathlib.Path(payload['tool_input']['file_path'])",
-      "with open(capture, 'x', encoding='utf-8') as output:",
-      "    json.dump({'payload': payload, 'source': snapshot.read_text(encoding='utf-8')}, output, sort_keys=True)",
-      "",
-    ].join("\n"), "utf8");
-
-    const { response } = invoke(adapter, "post-write", JSON.stringify({
-      tool_name: "Write",
-      tool_input: {
-        file_path: path.join("Sources", "Example.swift"),
-        command: "*** Update File: ../../outside.swift\nSECRET_TOOL_INPUT",
-        content: "SECRET_SOURCE_BODY",
-      },
-      tool_output: "SECRET_TOOL_OUTPUT",
-      workspace_roots: [workspace],
-      cwd: workspace,
-      transcript_path: "/secret/transcript.jsonl",
-    }));
-    assert.deepEqual(response, {});
-    const captured = JSON.parse(fs.readFileSync(capturedPayload, "utf8"));
-    assert.equal(captured.source, "struct Example {}\n");
-    assert.notEqual(captured.payload.tool_input.file_path, fs.realpathSync(swiftFile));
-    assert.equal(path.basename(captured.payload.tool_input.file_path), "validated.swift");
-    assert.equal(fs.existsSync(captured.payload.tool_input.file_path), false);
-    assert.deepEqual(captured.payload, {
-      cwd: fs.realpathSync(workspace),
-      tool_input: { file_path: captured.payload.tool_input.file_path },
-      tool_name: "Write",
-    });
-  });
-});
-
-test("adapter scans the validated snapshot when the original Swift file is replaced", () => {
-  withStagedAdapter((adapter, outputRoot) => {
-    const workspace = path.join(outputRoot, "workspace");
-    const swiftFile = path.join(workspace, "Example.swift");
-    const capturedScan = path.join(outputRoot, "captured-scan.json");
-    const validatedSource = "struct Example {\n  @State var value = 0\n}\n";
-    const replacementSource = "struct Replacement {}\n";
-    fs.mkdirSync(workspace);
-    fs.writeFileSync(swiftFile, validatedSource, "utf8");
-    const child = path.join(outputRoot, "scripts", "swift-guardrails.py");
-    fs.writeFileSync(child, [
-      "import json",
-      "import pathlib",
-      "import sys",
-      `original = pathlib.Path(${JSON.stringify(swiftFile)})`,
-      `capture = pathlib.Path(${JSON.stringify(capturedScan)})`,
-      `original.write_text(${JSON.stringify(replacementSource)}, encoding='utf-8')`,
-      "payload = json.load(sys.stdin)",
-      "scan_path = pathlib.Path(payload['tool_input']['file_path'])",
-      "source = scan_path.read_text(encoding='utf-8')",
-      "capture.write_text(json.dumps({",
-      "    'payload': payload,",
-      "    'source': source,",
-      "    'scan_path': str(scan_path),",
-      "}), encoding='utf-8')",
-      "context = ''",
-      "if '@State var value' in source:",
-      "    context = (",
-      "        f'\\n⚠️ {scan_path}: @State without access control (use @State private var):\\n'",
-      "        '2:  @State var value = 0\\n'",
-      "    )",
-      "print(json.dumps({'hookSpecificOutput': {'additionalContext': context}}))",
-      "",
-    ].join("\n"), "utf8");
-
-    const { response } = invoke(adapter, "post-write", JSON.stringify({
-      tool_name: "Write",
-      tool_input: { file_path: swiftFile },
-      workspace_roots: [workspace],
-      cwd: workspace,
-    }));
-
-    assert.deepEqual(response, {
-      additional_context:
-        "AXIOM_SWIFT_STATE_ACCESS L2: Add an explicit access level to this @State property (usually @State private var).",
-    });
-    assert.equal(fs.readFileSync(swiftFile, "utf8"), replacementSource);
-    const captured = JSON.parse(fs.readFileSync(capturedScan, "utf8"));
-    assert.equal(captured.source, validatedSource);
-    assert.notEqual(captured.scan_path, fs.realpathSync(swiftFile));
-    assert.deepEqual(captured.payload, {
-      cwd: fs.realpathSync(workspace),
-      tool_input: { file_path: captured.scan_path },
-      tool_name: "Write",
-    });
-    assert.equal(fs.existsSync(captured.scan_path), false);
-  });
-});
-
-test("adapter rejects traversal, files outside the workspace, symlinks, and oversized files", () => {
-  withStagedAdapter((adapter, outputRoot) => {
-    const workspace = path.join(outputRoot, "workspace");
-    const outside = path.join(outputRoot, "Outside.swift");
-    const symlink = path.join(workspace, "Linked.swift");
-    const oversized = path.join(workspace, "Oversized.swift");
-    fs.mkdirSync(workspace);
-    fs.writeFileSync(outside, "struct Outside {}\n", "utf8");
-    fs.symlinkSync(outside, symlink);
-    fs.writeFileSync(oversized, "x".repeat(1024 * 1024 + 1), "utf8");
-
-    const event = (filePath: string) => JSON.stringify({
-      tool_name: "Write",
-      tool_input: { file_path: filePath },
-      workspace_roots: [workspace],
-      cwd: workspace,
-    });
-
-    assertFailOpen(invoke(adapter, "post-write", event("../Outside.swift")), "unsafe write path");
-    assertFailOpen(invoke(adapter, "post-write", event("..\\Outside.swift")), "unsafe write path");
-    assertFailOpen(invoke(adapter, "post-write", event(outside)), "unsafe write path");
-    assertFailOpen(invoke(adapter, "post-write", event(symlink)), "unsafe write file");
-    assertFailOpen(invoke(adapter, "post-write", event(oversized)), "write file too large");
-  });
-});
-
-test("adapter rejects malformed workspace boundaries and a cwd outside declared roots", () => {
-  withStagedAdapter((adapter, outputRoot) => {
-    const workspace = path.join(outputRoot, "workspace");
-    const otherWorkspace = path.join(outputRoot, "other-workspace");
-    const swiftFile = path.join(workspace, "Example.swift");
-    fs.mkdirSync(workspace);
-    fs.mkdirSync(otherWorkspace);
-    fs.writeFileSync(swiftFile, "struct Example {}\n", "utf8");
-
-    assertFailOpen(invoke(adapter, "post-write", JSON.stringify({
-      tool_name: "Write",
-      tool_input: { file_path: swiftFile },
-      workspace_roots: ["relative-root"],
-      cwd: workspace,
-    })), "unsafe workspace roots");
-    assertFailOpen(invoke(adapter, "post-write", JSON.stringify({
-      tool_name: "Write",
-      tool_input: { file_path: swiftFile },
-      workspace_roots: [otherWorkspace],
-      cwd: workspace,
-    })), "unsafe write cwd");
-  });
-});
-
-test("adapter emits only fixed diagnostics and validated line numbers from child output", () => {
-  withStagedAdapter((adapter, outputRoot) => {
-    const swiftFile = path.join(outputRoot, "Example.swift");
-    fs.writeFileSync(swiftFile, "struct Example {\n  @State var value = 0\n}\n", "utf8");
-    const child = path.join(outputRoot, "scripts", "swift-guardrails.py");
-    fs.writeFileSync(child, [
-      "import json",
-      "print(json.dumps({",
-      "    'decision': 'block',",
-      "    'reason': 'SECRET REASON',",
-      "    'hookSpecificOutput': {'additionalContext': (",
-      "        '\\n⚠️ /SECRET/PATH.swift: @State without access control (use @State private var):\\n'",
-      "        '2:SECRET SOURCE LINE\\n' + ('9' * 5000) + ':HUGE LINE NUMBER\\n999:OUT OF RANGE\\n'",
-      "        '\\n⚠️ /SECRET/PATH.swift: attacker controlled header:\\n1:SECRET EXTRA\\n'",
-      "    )},",
-      "}))",
-      "",
-    ].join("\n"), "utf8");
-
-    const { response } = invoke(adapter, "post-write", JSON.stringify({
-      tool_name: "Write",
-      tool_input: { file_path: swiftFile },
-      cwd: outputRoot,
-    }));
-    assert.deepEqual(response, {
-      additional_context:
-        "AXIOM_SWIFT_STATE_ACCESS L2: Add an explicit access level to this @State property (usually @State private var).",
-    });
-    assert.doesNotMatch(response.additional_context, /SECRET|PATH|SOURCE|REASON|attacker/);
-  });
-});
-
-test("adapter fails open instead of relaying unsupported child context", () => {
-  withStagedAdapter((adapter, outputRoot) => {
-    const swiftFile = path.join(outputRoot, "Example.swift");
-    fs.writeFileSync(swiftFile, "struct Example {}\n", "utf8");
-    fs.writeFileSync(
-      path.join(outputRoot, "scripts", "swift-guardrails.py"),
-      "import json\nprint(json.dumps({'hookSpecificOutput': {'additionalContext': 'SECRET CHILD TEXT'}}))\n",
-      "utf8",
-    );
-
-    assertFailOpen(
-      invoke(adapter, "post-write", JSON.stringify({
-        tool_name: "Write",
-        tool_input: { file_path: swiftFile },
-        cwd: outputRoot,
-      })),
-      "unsupported child output",
+      { appleShell: shell(apple), plainShell: shell(plain) },
+      { appleShell: slowTests, plainShell: {} },
     );
   });
 });
 
 test("adapter fails open for invalid child JSON", () => {
   withStagedAdapter((adapter, outputRoot) => {
-    const swiftFile = path.join(outputRoot, "Example.swift");
-    fs.writeFileSync(swiftFile, "struct Example {}\n", "utf8");
-    fs.writeFileSync(
-      path.join(outputRoot, "scripts", "swift-guardrails.py"),
-      "print('not json')\n",
-      "utf8",
-    );
-    assertFailOpen(
-      invoke(adapter, "post-write", JSON.stringify({
-        tool_name: "Write",
-        tool_input: { file_path: swiftFile },
-        cwd: outputRoot,
-      })),
-      "invalid child JSON",
-    );
+    fs.writeFileSync(path.join(outputRoot, "scripts", "pretool-crash-route.py"), "print('not json')\n", "utf8");
+    assertFailOpen(invoke(adapter, "pretool-read", JSON.stringify({ tool_name: "Read", tool_input: { file_path: path.join(outputRoot, "crash.ips") }, cwd: outputRoot })), "invalid child JSON");
   });
 });
 

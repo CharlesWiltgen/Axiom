@@ -31,11 +31,6 @@
         "command": "python3 ./scripts/cursor-hook-adapter.py post-shell",
         "matcher": "Shell",
         "timeout": 5
-      },
-      {
-        "command": "python3 ./scripts/cursor-hook-adapter.py post-write",
-        "matcher": "Write",
-        "timeout": 5
       }
     ]
   }

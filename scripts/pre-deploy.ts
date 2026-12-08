@@ -30,6 +30,7 @@ import {
 import { SHARED_SECTIONS, checkSharedSections, readPluginMarkdown } from "./shared-sections.ts";
 import { type Census, CENSUS_FILE, GENERATED_END, GENERATED_START, interfaceDrift, policyDrift, readInterface, readSchemaPolicies, REFERENCE_FILE, renderSchemaReference, replaceGeneratedSection } from "./app-schemas.ts";
 import { checkCodexOutput } from "./codex-output.js";
+import { HANDLERS as CODEX_DOCTOR_HANDLERS } from "./codex-doctor.mjs";
 import {
   NPM_PACKAGE,
   classifyReleaseSync,
@@ -2674,15 +2675,20 @@ heading("12l. Codex Hooks Fidelity");
     const emitted = JSON.parse(fs.readFileSync(codexHooksPath, "utf8")) as HooksManifest;
 
     // (1) Event coverage. A source event survives into Codex iff at least one of
-    // its groups can fire there (no matcher, or a matcher Codex supports). Re-derived
+    // its groups can fire there (see codexFires). Re-derived
     // from the source manifest rather than by calling translateHooksToCodex(), so a
     // translator *logic* regression is caught. (The shared exclusion constants are the
-    // one common dependency — the group/guardrail checks below backstop that vector.)
+    // one common dependency — check (2b) below backstops that vector.)
+    // A group Codex gets: its matcher names a Codex tool, and at least one of its
+    // commands runs a script the Codex build ships.
+    const codexFires = (g: HookGroup) =>
+      (g.matcher === undefined || !UNSUPPORTED_TOOL_MATCHERS.has(g.matcher)) &&
+      !((g.hooks ?? []).length > 0 && (g.hooks ?? []).every((h) =>
+        [...CODEX_EXCLUDED_HOOK_SCRIPTS].some((s) => (h.command ?? "").includes(`/hooks/${s}"`)),
+      ));
     const expectedEvents = Object.entries(src.hooks ?? {})
       .filter(([event]) => !UNSUPPORTED_EVENTS.has(event))
-      .filter(([, groups]) =>
-        groups.some((g) => g.matcher === undefined || !UNSUPPORTED_TOOL_MATCHERS.has(g.matcher)),
-      )
+      .filter(([, groups]) => groups.some(codexFires))
       .map(([event]) => event)
       .sort();
     const emittedEvents = Object.keys(emitted.hooks ?? {}).sort();
@@ -2696,15 +2702,15 @@ heading("12l. Codex Hooks Fidelity");
     }
 
     // (1b) Group/command survival. Event-key equality alone is vacuous: if a firable
-    // group is dropped from an event that survives via another group (e.g. Write|Edit
-    // lost while Bash keeps PostToolUse alive), check (1) stays green. So assert every
+    // group is dropped from an event that survives via another group, check (1)
+    // stays green. So assert every
     // source group Codex CAN fire reappears under its event with its commands present
     // (PLUGIN_ROOT-rewritten). matcher is stripped on matcherless events.
     let groupsOk = true;
     for (const [event, groups] of Object.entries(src.hooks ?? {})) {
       if (UNSUPPORTED_EVENTS.has(event)) continue;
       for (const g of groups) {
-        if (g.matcher !== undefined && UNSUPPORTED_TOOL_MATCHERS.has(g.matcher)) continue;
+        if (!codexFires(g)) continue;
         const wantMatcher =
           g.matcher !== undefined && !MATCHERLESS_EVENTS.has(event) ? g.matcher : undefined;
         const emittedGroup = (emitted.hooks?.[event] ?? []).find((eg) => eg.matcher === wantMatcher);
@@ -2723,17 +2729,8 @@ heading("12l. Codex Hooks Fidelity");
         }
       }
     }
-    // Targeted backstop for the shared-constant blind spot: the @State guardrail is the
-    // payload of this port, so assert it survived regardless of the exclusion sets.
-    const guardrailLives = (emitted.hooks?.PostToolUse ?? []).some((g) =>
-      (g.hooks ?? []).some((h) => (h.command ?? "").includes("swift-guardrails.py")),
-    );
-    if (!guardrailLives) {
-      error("codex-hooks", "swift-guardrails.py (@State guardrail) is missing from emitted Codex PostToolUse hooks");
-      groupsOk = false;
-    }
     if (groupsOk) {
-      console.log("  ✓ Every firable source hook group + the @State guardrail survive into Codex");
+      console.log("  ✓ Every firable source hook group survives into Codex");
     }
 
     // (2) Schema + harness-portability invariants on every emitted entry, and
@@ -2770,12 +2767,28 @@ heading("12l. Codex Hooks Fidelity");
           }
           const ref = h.command.match(/\$\{PLUGIN_ROOT\}\/hooks\/([A-Za-z0-9._-]+)/);
           if (ref) referencedScripts.add(ref[1]);
+          if (ref && CODEX_EXCLUDED_HOOK_SCRIPTS.has(ref[1])) {
+            error("codex-hooks", `${event} runs ${ref[1]}, which the Codex build excludes (CODEX_EXCLUDED_HOOK_SCRIPTS)`);
+            schemaOk = false;
+          }
         }
       }
     }
     const emittedHookCommands = Object.values(emitted.hooks ?? {}).flat().flatMap((g) => g.hooks ?? []).length;
     if (requireExamined("codex-hooks", "emitted hook commands", emittedHookCommands) && schemaOk) {
       console.log(`  ✓ ${emittedHookCommands} emitted hooks pass schema + portability invariants (PLUGIN_ROOT, stdin tool_input, valid matchers)`);
+    }
+
+    // (2b) Backstop for the shared-exclusion blind spot: checks (1) and (1b) derive their
+    // expectations from the exclusion sets the translator uses, so a hook dropped by adding
+    // it to CODEX_EXCLUDED_HOOK_SCRIPTS passes them. The doctor's HANDLERS list is kept
+    // separately, so the emitted hooks must run exactly the scripts it expects.
+    const doctorHandlers = Object.keys(CODEX_DOCTOR_HANDLERS).sort();
+    const emittedHandlers = [...referencedScripts].sort();
+    if (JSON.stringify(doctorHandlers) !== JSON.stringify(emittedHandlers)) {
+      error("codex-hooks", `Codex hooks run [${emittedHandlers.join(", ")}] but the doctor expects [${doctorHandlers.join(", ")}] (scripts/codex-doctor.mjs HANDLERS)`);
+    } else {
+      console.log(`  ✓ Codex hooks run exactly the doctor's handlers (${emittedHandlers.join(", ")})`);
     }
 
     // (3) Script copy fidelity. Every referenced script must be present in the
@@ -3264,7 +3277,6 @@ heading("12r. Cursor Generated Distribution");
     const hookRows = Array.isArray(disposition.hookDispositions) ? disposition.hookDispositions : [];
     const expectedGlobalHookIds = [
       "global:global:PostToolUse:Bash",
-      "global:global:PostToolUse:Write|Edit",
       "global:global:PostToolUseFailure:Bash",
       "global:global:PreToolUse:Read",
       "global:global:SessionStart:*",
@@ -3281,7 +3293,7 @@ heading("12r. Cursor Generated Distribution");
       && exactStrings(agentNames, canonicalAgents)
       && exactStrings(commandNames, canonicalCommands.map((name) => `axiom-${name}`))
       && exactStrings(disposition.authorityExpansions.map((row: { agent?: unknown }) => row.agent), canonicalAgents)
-      && Object.keys(disposition.dispositions ?? {}).length === 7
+      && Object.keys(disposition.dispositions ?? {}).length === expectedGlobalHookIds.length
       && exactStrings(routerRows.map((row: { name?: unknown }) => row.name), canonicalRouters)
       && routerRows.every((row: { disposition?: unknown; listedInCanonicalManifest?: unknown }) =>
         row.disposition === "generated-native-skill" && typeof row.listedInCanonicalManifest === "boolean")

@@ -3,7 +3,7 @@
   "agents": 44,
   "commands": 18,
   "excludedMirrors": 32,
-  "globalHookEntries": 7,
+  "globalHookEntries": 6,
   "perAgentHooks": 0,
   "releasedReadonlyBackground": 32,
   "releasedWritableForeground": 12,
@@ -422,7 +422,6 @@
   ],
   "dispositions": {
     "PostToolUse(Bash)": "postToolUse.additional_context",
-    "PostToolUse(Write|Edit)": "postToolUse.additional_context",
     "PostToolUseFailure(Bash)": "not-rendered",
     "PreToolUse(Read)": "preToolUse.additional_context",
     "SessionStart": "sessionStart.additional_context",
@@ -1254,16 +1253,6 @@
       "owner": null,
       "event": "PostToolUse",
       "matcher": "Bash",
-      "disposition": "postToolUse.additional_context",
-      "warning": null,
-      "advisory": null
-    },
-    {
-      "id": "global:global:PostToolUse:Write|Edit",
-      "source": "global",
-      "owner": null,
-      "event": "PostToolUse",
-      "matcher": "Write|Edit",
       "disposition": "postToolUse.additional_context",
       "warning": null,
       "advisory": null

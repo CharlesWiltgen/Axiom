@@ -322,37 +322,7 @@ class TestCommandHelpers(unittest.TestCase):
                     self.assertLess(time.monotonic() - start, 2.0)
 
 
-class TestCodexProtocol(unittest.TestCase):
-    def test_every_command_a_hint_names_has_a_codex_skill(self):
-        # Codex ships no /axiom:* commands, so each one a hint names needs a mapping.
-        import importlib.util
-        import re
-
-        spec = importlib.util.spec_from_file_location("posttool_bash_hints", HOOK)
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        with open(HOOK, encoding="utf-8") as source:
-            named = set(re.findall(r"/axiom:[a-z0-9-]+", source.read()))
-        self.assertEqual(named - set(mod._CODEX_COMMANDS), set())
-
-    def test_stdin_output_produces_one_structured_context_with_codex_skill_names(self):
-        payload = bash_payload("xcodebuild build", duration_ms=70_000)
-        payload["tool_response"] = "error: x\n** BUILD FAILED **"
-        out, code = run_hook(payload, env_override={"AXIOM_HARNESS": "codex"})
-        expected = {"hookSpecificOutput": {
-            "hookEventName": "PostToolUse",
-            "additionalContext": "💡 Long xcodebuild (70s) produced error-like output. Check active processes: `pgrep -lx xcodebuild` (exit 1 means none). Try: skill axiom-fix-build",
-        }}
-        self.assertEqual((out, code), (json.dumps(expected, ensure_ascii=False) + "\n", 0))
-
-    def test_codex_does_not_read_claude_environment_output(self):
-        payload = bash_payload("xcodebuild build", duration_ms=70_000)
-        payload["tool_response"] = "Build succeeded"
-        self.assertEqual(
-            run_hook(payload, output="** BUILD FAILED **", env_override={"AXIOM_HARNESS": "codex"}),
-            ("", 0),
-        )
-
+class TestEnvironmentOutput(unittest.TestCase):
     def test_claude_retains_plain_text_environment_output(self):
         payload = bash_payload("xcodebuild build", duration_ms=70_000)
         payload["tool_response"] = "Build succeeded"
@@ -360,69 +330,6 @@ class TestCodexProtocol(unittest.TestCase):
             run_hook(payload, output="** BUILD FAILED **", env_override={"AXIOM_HARNESS": "claude"}),
             ("💡 Long xcodebuild (70s) produced error-like output. Check active processes: `pgrep -lx xcodebuild` (exit 1 means none). Try: /axiom:fix-build\n", 0),
         )
-
-    def test_codex_output_object_reads_only_output_text(self):
-        for response, hinted in (({"output": "** BUILD FAILED **", "metadata": "ok"}, True),
-                                 ({"output": "ok", "metadata": "** BUILD FAILED **"}, False)):
-            with self.subTest(response=response):
-                payload = bash_payload("xcodebuild build", duration_ms=70_000)
-                payload["tool_response"] = response
-                out, code = run_hook(payload, env_override={"AXIOM_HARNESS": "codex"})
-                self.assertEqual((code, "Long xcodebuild" in out), (0, hinted))
-
-    def test_codex_missing_or_malformed_output_is_a_no_op(self):
-        for response in (None, {}, [], 123, {"output": 123}, {"metadata": "data race"}):
-            with self.subTest(response=response):
-                payload = bash_payload("xcodebuild test", duration_ms=300_001)
-                payload["tool_response"] = response
-                self.assertEqual(
-                    run_hook(payload, env_override={"AXIOM_HARNESS": "codex"}), ("", 0)
-                )
-
-    def test_codex_malformed_command_does_not_crash(self):
-        payload = bash_payload(duration_ms=300_001)
-        payload["tool_input"] = {"command": 123}
-        payload["tool_response"] = "Build succeeded"
-        self.assertEqual(
-            run_hook(payload, env_override={"AXIOM_HARNESS": "codex"}), ("", 0)
-        )
-
-    def test_codex_non_terminal_tools_are_a_no_op(self):
-        for name in ("apply_patch", "mcp__example__read", "spawn_agent"):
-            with self.subTest(name=name):
-                payload = bash_payload("xcodebuild test", duration_ms=300_001)
-                payload.update(tool_name=name, tool_response="Test passed")
-                self.assertEqual(
-                    run_hook(payload, env_override={"AXIOM_HARNESS": "codex"}), ("", 0)
-                )
-
-    def test_codex_preserves_slow_test_threshold(self):
-        for duration, expected in (
-            (300_000, ""),
-            (
-                300_001,
-                "💡 Slow test run (300s). Try: skill axiom-testing for parallelization, simulator reuse, .serialized traits",
-            ),
-        ):
-            with self.subTest(duration=duration):
-                payload = bash_payload("xcodebuild test", duration_ms=duration)
-                payload["tool_response"] = "Test passed"
-                out, code = run_hook(payload, env_override={"AXIOM_HARNESS": "codex"})
-                want = (
-                    json.dumps(
-                        {
-                            "hookSpecificOutput": {
-                                "hookEventName": "PostToolUse",
-                                "additionalContext": expected,
-                            }
-                        },
-                        ensure_ascii=False,
-                    )
-                    + "\n"
-                    if expected
-                    else ""
-                )
-                self.assertEqual((out, code), (want, 0))
 
 
 class TestTruncatedBuildRecovery(unittest.TestCase):
@@ -507,13 +414,12 @@ class TestTruncatedBuildRecovery(unittest.TestCase):
             {"output": output, "exit_code": 65},
             {"stdout": output, "success": False},
         ]:
-            for harness in ["claude", "codex"]:
-                with self.subTest(response=response, harness=harness):
-                    payload = bash_payload("xcodebuild build")
-                    payload["tool_response"] = response
-                    out, code = run_hook(payload, output, {"AXIOM_HARNESS": harness})
-                    self.assertEqual(code, 0)
-                    self.assertNotIn("axbuild", out)
+            with self.subTest(response=response):
+                payload = bash_payload("xcodebuild build")
+                payload["tool_response"] = response
+                out, code = run_hook(payload, output, {"AXIOM_HARNESS": "claude"})
+                self.assertEqual(code, 0)
+                self.assertNotIn("axbuild", out)
 
 
 class TestClaudeCodeNativePayloads(unittest.TestCase):

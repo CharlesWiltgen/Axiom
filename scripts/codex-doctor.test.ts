@@ -419,7 +419,7 @@ describe("inspectInstallation", () => {
     });
   });
 
-  it("should run the generated doctor from a clean unrelated cwd", () => {
+  it("should run the generated doctor from a clean unrelated cwd", async () => {
     const script = path.resolve("axiom-codex/scripts/doctor.mjs");
     const result = spawnSync(process.execPath, [script], {
       cwd: os.tmpdir(),
@@ -429,7 +429,8 @@ describe("inspectInstallation", () => {
     assert.equal(result.status, 0, result.stderr);
     const report = JSON.parse(result.stdout);
     assert.equal(report.package.status, "ok");
-    assert.equal(report.hooks.count, 5);
+    const manifest = JSON.parse(await fs.readFile(path.join("axiom-codex", "hooks/hooks.json"), "utf8"));
+    assert.equal(report.hooks.count, Object.values(manifest.hooks).flat().flatMap((group: { hooks: unknown[] }) => group.hooks).length);
     assert.equal(report.host.status, "not_supplied");
     if (process.platform === "darwin")
       assert.deepEqual(

@@ -22,8 +22,6 @@ class TestProjectScope(unittest.TestCase):
             (workspace / ".git").mkdir()
             external = root / "external"
             external.mkdir()
-            swift_file = external / "View.swift"
-            swift_file.write_text("struct V { @State var count = 0 }\n")
             cases = (
                 ("session-start.py", {}, "SessionStart"),
                 (
@@ -41,18 +39,10 @@ class TestProjectScope(unittest.TestCase):
                     {
                         "tool_name": "Bash",
                         "tool_input": {"command": "xcodebuild test"},
-                        "tool_response": {"output": "Test passed", "exit_code": 0},
+                        "tool_response": {"stdout": "Test passed", "stderr": ""},
                         "duration_ms": 300_001,
                     },
                     "Slow test run",
-                ),
-                (
-                    "swift-guardrails.py",
-                    {
-                        "tool_name": "Edit",
-                        "tool_input": {"file_path": str(swift_file)},
-                    },
-                    "@State",
                 ),
                 (
                     "pretool-crash-route.py",

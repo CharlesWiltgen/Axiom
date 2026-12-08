@@ -8,13 +8,12 @@ import os
 import re
 import selectors
 import signal
-import stat
 import subprocess
 import sys
 import tempfile
 import time
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Optional
 
 # Importing the sibling detector would otherwise write __pycache__ into the plugin
 # directory Cursor manages. A hook must not litter the user's install.
@@ -23,9 +22,6 @@ sys.dont_write_bytecode = True
 
 MAX_STDIN_BYTES = 1024 * 1024
 MAX_CHILD_OUTPUT_BYTES = 64 * 1024
-# Keep the post-write boundary deliberately small. Files above 1 MiB fail open
-# without a scan.
-MAX_POST_WRITE_FILE_BYTES = 1024 * 1024
 # The canonical router ignores prompts under 5 chars and — after stripping
 # harness notice elements — caps its scan at 2000 chars (GH #56). Do not cap
 # here: truncating first would defeat the child's strip-then-cap ordering.
@@ -37,20 +33,6 @@ MAX_SUBAGENT_CONTEXT_CHARS = 8192
 # and JSON emission if the canonical child reaches its internal deadline.
 CHILD_TIMEOUT_SECONDS = 3.75
 SCRIPT_DIRECTORY = os.path.dirname(os.path.abspath(__file__))
-
-_SWIFT_FINDINGS: Tuple[Tuple[str, str, str], ...] = (
-    (
-        "@State without access control (use @State private var):",
-        "AXIOM_SWIFT_STATE_ACCESS",
-        "Add an explicit access level to this @State property (usually @State private var).",
-    ),
-    (
-        "to-many @Relationship without a default (add = []):",
-        "AXIOM_SWIFTDATA_RELATIONSHIP_DEFAULT",
-        "Add a default (= []) to this to-many @Relationship.",
-    ),
-)
-
 
 class AdapterError(Exception):
     """A safely-reportable input or child-process failure."""
@@ -416,9 +398,6 @@ def post_shell(payload: Dict[str, Any]) -> Dict[str, str]:
     if isinstance(duration, (int, float)) and not isinstance(duration, bool) and duration > 0:
         canonical_payload["duration_ms"] = int(duration)
     environment = dict(os.environ)
-    # An inherited AXIOM_HARNESS=codex would make the child read stdin tool_response,
-    # which Cursor never sends, and silently drop every hint.
-    environment.pop("AXIOM_HARNESS", None)
     environment["CURSOR_TOOL_OUTPUT"] = output_text
     child_output = run_child("posttool-bash-hints.py", canonical_payload, environment, cwd=_workspace_root(payload))
     lines = [line.strip() for line in child_output.splitlines() if line.strip()]
@@ -437,237 +416,11 @@ def _has_control_characters(value: str) -> bool:
     return any(ord(character) < 32 or ord(character) == 127 for character in value)
 
 
-def _contained(pathname: str, roots: List[str]) -> bool:
-    for root in roots:
-        try:
-            if os.path.commonpath((pathname, root)) == root:
-                return True
-        except ValueError:
-            continue
-    return False
-
-
-def _validated_post_write_context(payload: Dict[str, Any]) -> Tuple[str, str, int, bytes, str]:
-    cwd_value = payload.get("cwd")
-    if cwd_value is None:
-        # Cursor's postToolUse(Write) payload carries workspace_roots but no cwd
-        # (verified against a live Cursor 3.17.8 capture). Fall back to the first
-        # workspace root; every validation below still applies to it unchanged.
-        roots_value = payload.get("workspace_roots")
-        if isinstance(roots_value, list) and roots_value and isinstance(roots_value[0], str):
-            cwd_value = roots_value[0]
-    if (
-        not isinstance(cwd_value, str)
-        or not cwd_value
-        or not os.path.isabs(cwd_value)
-        or _has_control_characters(cwd_value)
-    ):
-        raise AdapterError("unsafe write cwd")
-    try:
-        cwd = os.path.realpath(cwd_value)
-    except (OSError, ValueError):
-        raise AdapterError("unsafe write cwd")
-    if not os.path.isdir(cwd):
-        raise AdapterError("unsafe write cwd")
-
-    roots_value = payload.get("workspace_roots")
-    roots: List[str] = []
-    if roots_value is None:
-        roots.append(cwd)
-    else:
-        if not isinstance(roots_value, list) or not roots_value:
-            raise AdapterError("unsafe workspace roots")
-        for value in roots_value:
-            if (
-                not isinstance(value, str)
-                or not value
-                or not os.path.isabs(value)
-                or _has_control_characters(value)
-            ):
-                raise AdapterError("unsafe workspace roots")
-            try:
-                root = os.path.realpath(value)
-            except (OSError, ValueError):
-                raise AdapterError("unsafe workspace roots")
-            if not os.path.isdir(root):
-                raise AdapterError("unsafe workspace roots")
-            if root not in roots:
-                roots.append(root)
-        if not _contained(cwd, roots):
-            raise AdapterError("unsafe write cwd")
-
-    tool_input = payload.get("tool_input")
-    if not isinstance(tool_input, dict):
-        raise AdapterError("malformed write input")
-    file_path = tool_input.get("file_path")
-    if (
-        not isinstance(file_path, str)
-        or not file_path
-        or _has_control_characters(file_path)
-    ):
-        raise AdapterError("unsafe write path")
-    # Treat both separators as path syntax so the same boundary is safe on POSIX
-    # and Windows (where forward slashes are accepted as alternate separators).
-    if ".." in re.split(r"[\\/]", file_path):
-        raise AdapterError("unsafe write path")
-
-    unresolved = file_path if os.path.isabs(file_path) else os.path.join(cwd, file_path)
-    try:
-        file_status = os.lstat(unresolved)
-    except (OSError, ValueError):
-        raise AdapterError("unsafe write file")
-    if stat.S_ISLNK(file_status.st_mode) or not stat.S_ISREG(file_status.st_mode):
-        raise AdapterError("unsafe write file")
-
-    try:
-        resolved_file = os.path.realpath(unresolved)
-    except (OSError, ValueError):
-        raise AdapterError("unsafe write path")
-    if not _contained(resolved_file, roots):
-        raise AdapterError("unsafe write path")
-
-    open_flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
-    descriptor: Optional[int] = None
-    try:
-        descriptor = os.open(resolved_file, open_flags)
-        opened_status = os.fstat(descriptor)
-        if not stat.S_ISREG(opened_status.st_mode):
-            raise AdapterError("unsafe write file")
-        if opened_status.st_size > MAX_POST_WRITE_FILE_BYTES:
-            raise AdapterError("write file too large")
-        chunks = bytearray()
-        while len(chunks) <= MAX_POST_WRITE_FILE_BYTES:
-            chunk = os.read(
-                descriptor,
-                min(64 * 1024, MAX_POST_WRITE_FILE_BYTES + 1 - len(chunks)),
-            )
-            if not chunk:
-                break
-            chunks.extend(chunk)
-        if len(chunks) > MAX_POST_WRITE_FILE_BYTES:
-            raise AdapterError("write file too large")
-    except AdapterError:
-        raise
-    except (OSError, ValueError):
-        raise AdapterError("unsafe write file")
-    finally:
-        if descriptor is not None:
-            try:
-                os.close(descriptor)
-            except OSError:
-                pass
-
-    line_count = chunks.count(b"\n")
-    if chunks and not chunks.endswith(b"\n"):
-        line_count += 1
-    # The child's project gate must see the root that holds the file, which in a
-    # multi-root workspace need not be workspace_roots[0].
-    file_root = max((root for root in roots if _contained(resolved_file, [root])), key=len)
-    return resolved_file, cwd, line_count, bytes(chunks), file_root
-
-
-def _sanitized_swift_context(response: Dict[str, Any], line_count: int) -> str:
-    hook_output = response.get("hookSpecificOutput")
-    if not isinstance(hook_output, dict):
-        return ""
-    context = hook_output.get("additionalContext")
-    if not isinstance(context, str) or not context:
-        return ""
-
-    findings = {code: set() for _, code, _ in _SWIFT_FINDINGS}
-    active_code: Optional[str] = None
-    for line in context.splitlines():
-        active_code = next(
-            (
-                code
-                for header, code, _ in _SWIFT_FINDINGS
-                if line.startswith("⚠️ ") and line.endswith(": " + header)
-            ),
-            active_code,
-        )
-        if line.startswith("⚠️ ") and not any(
-            line.endswith(": " + header) for header, _, _ in _SWIFT_FINDINGS
-        ):
-            active_code = None
-            continue
-        if active_code is None:
-            continue
-        match = re.match(r"^([1-9][0-9]{0,8}):", line)
-        if match is None:
-            continue
-        line_number = int(match.group(1))
-        if line_number <= line_count:
-            findings[active_code].add(line_number)
-
-    diagnostics = []
-    for _, code, message in _SWIFT_FINDINGS:
-        diagnostics.extend(
-            "{} L{}: {}".format(code, line_number, message)
-            for line_number in sorted(findings[code])
-        )
-    if not diagnostics:
-        raise AdapterError("unsupported child output")
-    return "\n".join(diagnostics)
-
-
-def post_write(payload: Dict[str, Any]) -> Dict[str, str]:
-    if payload.get("tool_name") != "Write":
-        raise AdapterError("unexpected write tool")
-    child = os.path.join(SCRIPT_DIRECTORY, "swift-guardrails.py")
-    if not os.path.isfile(child):
-        raise AdapterError("missing child")
-    # Gate on the extension before any filesystem work. Validation reads up to
-    # MAX_POST_WRITE_FILE_BYTES, so validating first spends that I/O on files with no
-    # guardrails to run and reports "write file too large" for large non-Swift writes.
-    #
-    # Enforcement is unchanged: this hook is advisory, and no payload reaches the
-    # guardrails child on one path but not the other (a symlink is rejected by lstat
-    # before the suffix is ever consulted). The tradeoff is observability — for a
-    # non-.swift path, unsafe-cwd and workspace-boundary violations are no longer
-    # reported to stderr. A missing or non-string file_path still falls through to
-    # full validation and keeps its diagnostic.
-    tool_input = payload.get("tool_input")
-    if isinstance(tool_input, dict):
-        raw_path = tool_input.get("file_path")
-        if isinstance(raw_path, str) and not raw_path.endswith(".swift"):
-            return {}
-    file_path, cwd, line_count, validated_source, file_root = _validated_post_write_context(payload)
-    if not file_path.endswith(".swift"):
-        return {}
-    try:
-        with tempfile.TemporaryDirectory(prefix="axiom-cursor-swift-") as snapshot_directory:
-            snapshot_path = os.path.join(snapshot_directory, "validated.swift")
-            with open(snapshot_path, "xb") as snapshot_file:
-                snapshot_file.write(validated_source)
-            canonical_payload = {
-                "tool_name": "Write",
-                "tool_input": {"file_path": snapshot_path},
-                "cwd": cwd,
-            }
-            child_output = run_child("swift-guardrails.py", canonical_payload, cwd=file_root)
-    except AdapterError:
-        raise
-    except OSError:
-        raise AdapterError("snapshot failure")
-    if not child_output.strip():
-        return {}
-    try:
-        response = json.loads(child_output)
-    except json.JSONDecodeError:
-        raise AdapterError("invalid child JSON")
-    if not isinstance(response, dict):
-        raise AdapterError("invalid child JSON")
-    context = _sanitized_swift_context(response, line_count)
-    return {"additional_context": context} if context else {}
-
-
 def dispatch(mode: str, payload: Dict[str, Any]) -> Dict[str, str]:
     if mode == "session-start":
         return session_start(payload)
     if mode == "post-shell":
         return post_shell(payload)
-    if mode == "post-write":
-        return post_write(payload)
     if mode == "prompt-submit":
         return prompt_submit(payload)
     if mode == "pretool-read":

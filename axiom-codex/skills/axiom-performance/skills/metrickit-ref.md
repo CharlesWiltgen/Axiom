@@ -260,19 +260,21 @@ class AppMetricsSubscriber: NSObject, MXMetricManagerSubscriber {
 
     // MARK: - MXMetricManagerSubscriber
 
-    func didReceive(_ payloads: [MXMetricPayload]) {
+    nonisolated func didReceive(_ payloads: [MXMetricPayload]) {
         for payload in payloads {
             processMetrics(payload)
         }
     }
 
-    func didReceive(_ payloads: [MXDiagnosticPayload]) {
+    nonisolated func didReceive(_ payloads: [MXDiagnosticPayload]) {
         for payload in payloads {
             processDiagnostics(payload)
         }
     }
 }
 ```
+
+MetricKit calls both `didReceive` methods on a background queue. In a target whose default isolation is `MainActor` the methods compile with no warning, but they become main-actor methods. In Swift 6 language mode the background call traps (SIGTRAP on the first call); in Swift 5 mode, which Xcode's app template uses, it runs off the main actor unchecked, a silent data race. Mark them `nonisolated` either way, along with everything they call synchronously (`processMetrics`, `processDiagnostics` and the payload `process*` helpers in Parts 3–4), and hop to the main actor only for UI work. The protocol refines `NSObjectProtocol`, so a subscriber must subclass `NSObject`.
 
 ### Registration Timing
 
@@ -316,7 +318,7 @@ No code needed in debug builds — payloads are delivered immediately in develop
 ### Payload Structure
 
 ```swift
-func processMetrics(_ payload: MXMetricPayload) {
+nonisolated func processMetrics(_ payload: MXMetricPayload) {
     // Time range for this payload
     let start = payload.timeStampBegin
     let end = payload.timeStampEnd
@@ -344,7 +346,7 @@ func processMetrics(_ payload: MXMetricPayload) {
 ### CPU Metrics (MXCPUMetric)
 
 ```swift
-func processCPU(_ metrics: MXCPUMetric) {
+nonisolated func processCPU(_ metrics: MXCPUMetric) {
     // Cumulative CPU time
     let cpuTime = metrics.cumulativeCPUTime  // Measurement<UnitDuration>
 
@@ -356,7 +358,7 @@ func processCPU(_ metrics: MXCPUMetric) {
 ### Memory Metrics (MXMemoryMetric)
 
 ```swift
-func processMemory(_ metrics: MXMemoryMetric) {
+nonisolated func processMemory(_ metrics: MXMemoryMetric) {
     // Peak memory usage
     let peakMemory = metrics.peakMemoryUsage  // Measurement<UnitInformationStorage>
 
@@ -368,7 +370,7 @@ func processMemory(_ metrics: MXMemoryMetric) {
 ### Launch Metrics (MXAppLaunchMetric)
 
 ```swift
-func processLaunches(_ metrics: MXAppLaunchMetric) {
+nonisolated func processLaunches(_ metrics: MXAppLaunchMetric) {
     // First draw (cold launch) histogram
     let firstDrawHistogram = metrics.histogrammedTimeToFirstDraw
 
@@ -392,7 +394,7 @@ func processLaunches(_ metrics: MXAppLaunchMetric) {
 ### Application Exit Metrics (MXAppExitMetric)
 
 ```swift
-func processExits(_ metrics: MXAppExitMetric) {
+nonisolated func processExits(_ metrics: MXAppExitMetric) {
     let fg = metrics.foregroundExitData
     let bg = metrics.backgroundExitData
 
@@ -400,7 +402,6 @@ func processExits(_ metrics: MXAppExitMetric) {
     let fgNormal = fg.cumulativeNormalAppExitCount
     let fgWatchdog = fg.cumulativeAppWatchdogExitCount
     let fgMemoryLimit = fg.cumulativeMemoryResourceLimitExitCount
-    let fgMemoryPressure = fg.cumulativeMemoryPressureExitCount
     let fgBadAccess = fg.cumulativeBadAccessExitCount
     let fgIllegalInstruction = fg.cumulativeIllegalInstructionExitCount
     let fgAbnormal = fg.cumulativeAbnormalExitCount
@@ -409,13 +410,14 @@ func processExits(_ metrics: MXAppExitMetric) {
     let bgSuspended = bg.cumulativeSuspendedWithLockedFileExitCount
     let bgTaskTimeout = bg.cumulativeBackgroundTaskAssertionTimeoutExitCount
     let bgCPULimit = bg.cumulativeCPUResourceLimitExitCount
+    let bgMemoryPressure = bg.cumulativeMemoryPressureExitCount  // jetsam; background only, no foreground count
 }
 ```
 
 ### Scroll Hitch Metrics (MXAnimationMetric)
 
 ```swift
-func processHitches(_ metrics: MXAnimationMetric) {
+nonisolated func processHitches(_ metrics: MXAnimationMetric) {
     // Scroll hitch rate (hitches per scroll)
     let scrollHitchRate = metrics.scrollHitchTimeRatio  // Measurement<Unit>, dimensionless ratio
 }
@@ -424,7 +426,7 @@ func processHitches(_ metrics: MXAnimationMetric) {
 ### Disk I/O Metrics (MXDiskIOMetric)
 
 ```swift
-func processDiskIO(_ metrics: MXDiskIOMetric) {
+nonisolated func processDiskIO(_ metrics: MXDiskIOMetric) {
     let logicalWrites = metrics.cumulativeLogicalWrites  // Measurement<UnitInformationStorage>
 }
 ```
@@ -432,7 +434,7 @@ func processDiskIO(_ metrics: MXDiskIOMetric) {
 ### Network Metrics (MXNetworkTransferMetric)
 
 ```swift
-func processNetwork(_ metrics: MXNetworkTransferMetric) {
+nonisolated func processNetwork(_ metrics: MXNetworkTransferMetric) {
     let cellUpload = metrics.cumulativeCellularUpload
     let cellDownload = metrics.cumulativeCellularDownload
     let wifiUpload = metrics.cumulativeWifiUpload
@@ -457,7 +459,7 @@ func processImage(_ image: UIImage) {
 }
 
 // In metrics subscriber: read signpost data
-func processSignposts(_ metrics: MXSignpostMetric) {
+nonisolated func processSignposts(_ metrics: MXSignpostMetric) {
     let name = metrics.signpostName
     let category = metrics.signpostCategory
 
@@ -473,7 +475,7 @@ func processSignposts(_ metrics: MXSignpostMetric) {
 ### Exporting Payload as JSON
 
 ```swift
-func exportPayload(_ payload: MXMetricPayload) {
+nonisolated func exportPayload(_ payload: MXMetricPayload) {
     // JSON representation for upload to analytics
     let jsonData = payload.jsonRepresentation()
 
@@ -491,7 +493,7 @@ func exportPayload(_ payload: MXMetricPayload) {
 ### Payload Structure
 
 ```swift
-func processDiagnostics(_ payload: MXDiagnosticPayload) {
+nonisolated func processDiagnostics(_ payload: MXDiagnosticPayload) {
     // Crash diagnostics
     if let crashes = payload.crashDiagnostics {
         for crash in crashes {
@@ -525,7 +527,7 @@ func processDiagnostics(_ payload: MXDiagnosticPayload) {
 ### MXCrashDiagnostic
 
 ```swift
-func processCrash(_ diagnostic: MXCrashDiagnostic) {
+nonisolated func processCrash(_ diagnostic: MXCrashDiagnostic) {
     // Call stack tree (needs symbolication)
     let callStackTree = diagnostic.callStackTree
 
@@ -546,7 +548,7 @@ func processCrash(_ diagnostic: MXCrashDiagnostic) {
 ### MXHangDiagnostic
 
 ```swift
-func processHang(_ diagnostic: MXHangDiagnostic) {
+nonisolated func processHang(_ diagnostic: MXHangDiagnostic) {
     // How long the hang lasted
     let duration = diagnostic.hangDuration  // Measurement<UnitDuration>
 
@@ -558,7 +560,7 @@ func processHang(_ diagnostic: MXHangDiagnostic) {
 ### MXDiskWriteExceptionDiagnostic
 
 ```swift
-func processDiskWriteException(_ diagnostic: MXDiskWriteExceptionDiagnostic) {
+nonisolated func processDiskWriteException(_ diagnostic: MXDiskWriteExceptionDiagnostic) {
     // Total bytes written that triggered exception
     let totalWrites = diagnostic.totalWritesCaused  // Measurement<UnitInformationStorage>
 
@@ -570,7 +572,7 @@ func processDiskWriteException(_ diagnostic: MXDiskWriteExceptionDiagnostic) {
 ### MXCPUExceptionDiagnostic
 
 ```swift
-func processCPUException(_ diagnostic: MXCPUExceptionDiagnostic) {
+nonisolated func processCPUException(_ diagnostic: MXCPUExceptionDiagnostic) {
     // Total CPU time that triggered exception
     let totalCPUTime = diagnostic.totalCPUTime  // Measurement<UnitDuration>
 
@@ -732,21 +734,28 @@ The examples below use the legacy subscriber. The patterns themselves — analyt
 ### Upload to Analytics Service
 
 ```swift
-class MetricsUploader {
-    func upload(_ payload: MXMetricPayload) {
-        let jsonData = payload.jsonRepresentation()
+// Payloads aren't Sendable: serialize in the nonisolated didReceive, then hand off Data.
+//     let json = payload.jsonRepresentation()
+//     Task { [uploader] in await uploader.upload(json) }
+nonisolated final class MetricsUploader: Sendable {
+    let endpoint: URL
 
-        var request = URLRequest(url: analyticsEndpoint)
+    init(endpoint: URL) { self.endpoint = endpoint }
+
+    func upload(_ jsonData: Data) async {
+        var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = jsonData
 
-        URLSession.shared.dataTask(with: request) { _, response, error in
-            if let error = error {
-                // Queue for retry
-                self.queueForRetry(jsonData)
-            }
-        }.resume()
+        do {
+            _ = try await URLSession.shared.upload(for: request, from: jsonData)
+        } catch {
+            queueForRetry(jsonData)
+        }
+    }
+
+    func queueForRetry(_ jsonData: Data) {
+        // Persist and retry on the next launch
     }
 }
 ```
@@ -754,13 +763,13 @@ class MetricsUploader {
 ### Combine with Crash Reporter
 
 ```swift
-class HybridCrashReporter: MXMetricManagerSubscriber {
-    let crashlytics: Crashlytics // or Sentry, etc.
+class HybridCrashReporter: NSObject, MXMetricManagerSubscriber {
+    let crashlytics: Crashlytics // or Sentry, etc.; with MainActor default isolation its type must be Sendable to use from didReceive
 
-    func didReceive(_ payloads: [MXDiagnosticPayload]) {
+    nonisolated func didReceive(_ payloads: [MXDiagnosticPayload]) {
         for payload in payloads {
             // MetricKit captures crashes that traditional reporters might miss
-            // (e.g., watchdog kills, memory pressure exits)
+            // (e.g., watchdog kills)
 
             if let crashes = payload.crashDiagnostics {
                 for crash in crashes {
@@ -779,20 +788,20 @@ class HybridCrashReporter: MXMetricManagerSubscriber {
 ### Alert on Regressions
 
 ```swift
-class MetricsMonitor: MXMetricManagerSubscriber {
+class MetricsMonitor: NSObject, MXMetricManagerSubscriber {
     let thresholds = MetricThresholds(
         launchTime: 2.0,  // seconds
         hangRate: 0.01,   // 1% of sessions
         memoryPeak: 200   // MB
     )
 
-    func didReceive(_ payloads: [MXMetricPayload]) {
+    nonisolated func didReceive(_ payloads: [MXMetricPayload]) {
         for payload in payloads {
             checkThresholds(payload)
         }
     }
 
-    private func checkThresholds(_ payload: MXMetricPayload) {
+    nonisolated private func checkThresholds(_ payload: MXMetricPayload) {
         // Check launch time
         if let launches = payload.applicationLaunchMetrics {
             let p50 = calculateP50(launches.histogrammedTimeToFirstDraw)

@@ -72,7 +72,7 @@ function generatedReadme(report: CapabilityReport, version: string): string {
     `- ${report.routers} skill routers`,
     `- ${report.agents} agents`,
     `- ${report.commands} \`/axiom-*\` commands`,
-    "- Advisory session, shell, and post-write hooks",
+    "- Advisory session, prompt, read, subagent, and shell hooks",
     "- Automatic plugin-root MCP discovery",
     `- ${report.excludedMirrors} generated mirrors intentionally excluded`,
     "",

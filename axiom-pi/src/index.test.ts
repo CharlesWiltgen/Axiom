@@ -4,7 +4,6 @@ import type {
   ExtensionContext,
   ExtensionHandler,
   ToolCallEvent,
-  ToolResultEvent,
 } from "@earendil-works/pi-coding-agent";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -20,8 +19,6 @@ describe("axiomPi project gate", () => {
       fs.mkdirSync(path.join(workspace, ".git"));
       const external = path.join(root, "external");
       fs.mkdirSync(external);
-      const swiftFile = path.join(external, "View.swift");
-      fs.writeFileSync(swiftFile, "struct V { @State var count = 0 }\n");
       const listeners = new Map<string, unknown>();
       const messages: unknown[] = [];
       const api = {
@@ -37,10 +34,6 @@ describe("axiomPi project gate", () => {
       const call = listeners.get(
         "tool_call",
       ) as ExtensionHandler<ToolCallEvent>;
-      const result = listeners.get("tool_result") as ExtensionHandler<
-        ToolResultEvent,
-        unknown
-      >;
       const context = { cwd: workspace } as ExtensionContext;
       for (const testCase of [
         { apple: false, override: "", enabled: false },
@@ -65,24 +58,6 @@ describe("axiomPi project gate", () => {
           context,
         );
         expect(messages.length).toBe(testCase.enabled ? 1 : 0);
-        for (const event of [
-          {
-            type: "tool_result",
-            toolCallId: "write",
-            toolName: "write",
-            input: {
-              path: swiftFile,
-              content: "struct V { @State var count = 0 }",
-            },
-            content: [],
-            details: undefined,
-            isError: false,
-          },
-        ] satisfies ToolResultEvent[]) {
-          const output = await result(event, context);
-          if (testCase.enabled) expect(output).toHaveProperty("content");
-          else expect(output).toBeUndefined();
-        }
       }
     } finally {
       vi.unstubAllEnvs();

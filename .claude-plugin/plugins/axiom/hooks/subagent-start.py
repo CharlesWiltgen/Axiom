@@ -19,11 +19,11 @@ per-invocation env), so agent naming is the only channel available for this.
 Name an agent `-noskills` only when you intend it; the suppression is silent
 apart from a stderr note.
 
-SCOPE: this suppresses THIS hook only. Axiom's PostToolUse hooks still fire for
-such an agent — `posttool-bash-hints.py` appends skill hints to Bash output and
-`swift-guardrails.py` can block a Write/Edit citing an Axiom rule — and their
-payloads carry no `agent_type` to gate on. An agent that must stay clean should
-also be denied Bash/Write/Edit in its own definition.
+SCOPE: this suppresses THIS hook only. Axiom's PostToolUse hook still fires for
+such an agent — `posttool-bash-hints.py` can add build hints after a Bash command
+(Claude Code and Cursor; Codex ships without it) — and its payload carries no
+`agent_type` to gate on. An agent that must stay clean should also be denied Bash
+in its own definition.
 """
 
 from __future__ import annotations

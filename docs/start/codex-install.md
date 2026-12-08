@@ -44,7 +44,7 @@ Run `npx skills list -g` (or `npx skills list` for project-scoped) to see instal
 
 ### Codex plugin marketplace (full plugin, including hooks)
 
-`npx skills` installs the skill content. To install the **full Codex plugin** — skills, bundled helpers, an installation check, and Axiom's lifecycle hooks (compact session onboarding, automatic skill routing, subagent guidance, terminal diagnostic hints, and Swift write-time guardrails) — add Axiom as a native Codex plugin from its bundled marketplace:
+`npx skills` installs the skill content. To install the **full Codex plugin** — skills, bundled helpers, an installation check, and Axiom's lifecycle hooks (compact session onboarding, automatic skill routing, and subagent guidance) — add Axiom as a native Codex plugin from its bundled marketplace:
 
 ```bash
 codex plugin marketplace add CharlesWiltgen/Axiom
@@ -164,7 +164,7 @@ The Codex plugin includes the same skill content as the Claude Code plugin, with
 | Skills | Router suites and supporting guides | Same routers and references; auditor procedures are exposed as skills |
 | Agents | <!--ax:agents-->44<!--/ax--> autonomous auditors | All <!--ax:agents-->44<!--/ax-->, converted to skills you invoke by name (`axiom-audit-memory`, `axiom-fix-build`, …) |
 | Commands | <!--ax:commands-->18<!--/ax--> `/axiom:*` commands | Not supported in Codex plugins — use the equivalent agent-skill above |
-| Hooks | Lifecycle hooks (skill routing, Swift write guardrails, version ground truth) | Supported via the native plugin install — set `features.hooks = true` |
+| Hooks | Lifecycle hooks (skill routing, version ground truth, subagent guidance) | Supported via the native plugin install — set `features.hooks = true` |
 | Installation | `/plugin marketplace add` | `npx skills add`, native `codex plugin`, or manual marketplace |
 
 **The specialized skills Codex doesn't get as files.** All but one are auditor procedures that each router carries inline for assistants that can't run agents; Codex receives every one as a first-class skill instead, so shipping the file too would duplicate the same procedure under two names. The last is `getting-started`, which drives a Claude Code tool (`AskUserQuestion`) and cites `/axiom:*` commands that don't exist in Codex. Nothing else is withheld — every router and every reference ships.
@@ -180,6 +180,7 @@ The Codex plugin includes the same skill content as the Claude Code plugin, with
 
 - Hooks only run with the **native plugin install** (`codex plugin add axiom@axiom-marketplace`), not the `npx skills` skills-only install
 - Confirm `features.hooks = true` is set in `~/.codex/config.toml`, and that you approved the hook trust prompt on first run
+- An Axiom update that changes a hook needs your approval again. Interactive Codex asks; `codex exec` skips hooks you haven't approved without saying so. After updating Axiom, start Codex interactively once to approve its hooks
 - Codex runs hook commands through `sh -lc`, which sources your login profile — make sure your profile writes nothing to **stdout** (send any echoes to stderr or guard them behind a TTY check), or it can corrupt a hook's output
 - Hooks stay silent outside an Apple project by design. If your Apple project uses a layout the detector misses, set `AXIOM_SESSION_CONTEXT=always` in the environment you launch Codex from — see [Non-Apple Projects](/start/install#non-apple-projects)
 

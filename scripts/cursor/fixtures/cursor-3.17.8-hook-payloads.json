@@ -22,27 +22,6 @@
       "/private/tmp/claude-501/-Users-someone-Projects-Example/00000000-1111-2222-3333-444444444444/scratchpad/cursor-hook-probe"
     ]
   },
-  "post-write": {
-    "conversation_id": "<redacted-conversation_id>",
-    "cursor_version": "3.17.8",
-    "duration": 41.25,
-    "generation_id": "<redacted-generation_id>",
-    "hook_event_name": "postToolUse",
-    "model": "grok-4.6",
-    "session_id": "<redacted-session_id>",
-    "tool_input": {
-      "content": "<redacted-content>",
-      "file_path": "/private/tmp/claude-501/-Users-someone-Projects-Example/00000000-1111-2222-3333-444444444444/scratchpad/cursor-hook-probe/Sources/Demo/Counter.swift"
-    },
-    "tool_name": "Write",
-    "tool_output": "{\"file_path\":\"/private/tmp/claude-501/-Users-someone-Projects-Example/00000000-1111-2222-3333-444444444444/scratchpad/cursor-hook-probe/Sources/Demo/Counter.swift\",\"success\":true}",
-    "tool_use_id": "<redacted-tool_use_id>",
-    "transcript_path": "<redacted-transcript_path>",
-    "user_email": "<redacted-user_email>",
-    "workspace_roots": [
-      "/private/tmp/claude-501/-Users-someone-Projects-Example/00000000-1111-2222-3333-444444444444/scratchpad/cursor-hook-probe"
-    ]
-  },
   "pretool-read": {
     "conversation_id": "<redacted-conversation_id>",
     "cursor_version": "3.17.8",

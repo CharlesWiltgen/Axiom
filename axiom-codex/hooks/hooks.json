@@ -1,27 +1,5 @@
 {
   "hooks": {
-    "PostToolUse": [
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "AXIOM_HARNESS=codex python3 \"${PLUGIN_ROOT}/hooks/posttool-bash-hints.py\"",
-            "statusMessage": "Axiom: PostToolUse terminal hints"
-          }
-        ]
-      },
-      {
-        "matcher": "Write|Edit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "AXIOM_HARNESS=codex python3 \"${PLUGIN_ROOT}/hooks/swift-guardrails.py\"",
-            "statusMessage": "Axiom: PostToolUse Swift guardrails"
-          }
-        ]
-      }
-    ],
     "SessionStart": [
       {
         "hooks": [

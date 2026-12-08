@@ -370,6 +370,10 @@ if supportedResources.contains(.gpu) {
 }
 ```
 
+### Neural Engine Access `OS27`
+
+Any Neural Engine work while the app is in the background, inside a continued processing task or not, needs the `com.apple.developer.background-tasks.continued-processing.inference` entitlement (Core ML, Core AI, MPS Graph). Apple doesn't say what happens without it, so don't count on a CPU fallback. See axiom-ai (skills/coreml-deployment.md).
+
 ---
 
 ## Part 5: beginBackgroundTask

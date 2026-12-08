@@ -93,7 +93,7 @@ Axiom skills route automatically based on Apple-platform terms in your questions
 
 ## Non-Apple Projects
 
-Axiom's hooks detect whether your working directory is part of an Apple project (an Xcode project or workspace, a Swift package, Swift source files, a playground, or a Podfile) and stay **silent** when it isn't: no session context, skill routing, terminal hints, Swift write guardrails, crash-report routing, or subagent guidance. Opening Claude Code in a web, Node, or game-engine project stays clean. The one thing the hooks still do everywhere is add Axiom's bundled tools to your `PATH`.
+Axiom's hooks detect whether your working directory is part of an Apple project (an Xcode project or workspace, a Swift package, Swift source files, a playground, or a Podfile) and stay **silent** when it isn't: no session context, skill routing, terminal hints, crash-report routing, or subagent guidance. Opening Claude Code in a web, Node, or game-engine project stays clean. The one thing the hooks still do everywhere is add Axiom's bundled tools to your `PATH`.
 
 Override detection with the `AXIOM_SESSION_CONTEXT` environment variable, which survives plugin updates, unlike edits to plugin files:
 

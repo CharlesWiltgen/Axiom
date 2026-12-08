@@ -82,7 +82,7 @@ It adds:
 
 - **Commands** – One `/axiom-*` command for each of Axiom's <!--ax:commands-->18<!--/ax--> commands, such as `/axiom-fix-build`, `/axiom-audit <area>`, `/axiom-health-check`, `/axiom-analyze-crash`, and `/axiom-siri`. Each runs the matching skill in your current session.
 - **Session guardrail** – Injects the same iOS and Xcode version facts Axiom gives Claude Code and Codex, naming the Xcode you've switched to (so your assistant never claims a newer iOS "doesn't exist"), and lists which Axiom tools are on your `PATH`. It runs only in Apple projects; override that with `AXIOM_SESSION_CONTEXT=always` or `never` (see [Non-Apple Projects](/start/install#non-apple-projects)).
-- **Tool hooks** – On Swift writes and edits, flags `@State` without an access level and SwiftData to-many relationships without a default; when your assistant reads a crash file, points it to the right `xcsym` command. They also run only in Apple projects, with the same override.
+- **Crash-file hook** – When your assistant reads a crash file, points it to the right `xcsym` command. It also runs only in Apple projects, with the same override.
 
 ## Command-Line Helpers
 

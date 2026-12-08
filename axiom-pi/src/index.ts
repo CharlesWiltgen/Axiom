@@ -4,17 +4,14 @@
  * Skills are installed separately (`npx skills add CharlesWiltgen/Axiom -a pi`).
  * This extension adds the two layers Pi can't get from skills alone:
  *   - the `/axiom-*` commands (trigger the matching skill inline), and
- *   - the SessionStart / tool hooks (version ground truth, Swift guardrails,
- *     crash-file routing).
+ *   - the SessionStart / tool hooks (version ground truth, crash-file routing).
  */
 
 import type {
   ExtensionAPI,
   BeforeAgentStartEvent,
   ToolCallEvent,
-  ToolResultEvent,
 } from "@earendil-works/pi-coding-agent";
-import * as fs from "node:fs";
 
 import { AXIOM_COMMANDS } from "./commands.ts";
 import {
@@ -24,7 +21,7 @@ import {
   resolveContextDecision,
   type ResolvedTool,
 } from "./session.ts";
-import { crashFileHint, inputPath, toolResultHint } from "./guardrails.ts";
+import { crashFileHint, inputPath } from "./crash-route.ts";
 import { detectToolchain } from "./version-context.ts";
 
 export default function axiomPi(pi: ExtensionAPI): void {
@@ -89,16 +86,5 @@ export default function axiomPi(pi: ExtensionAPI): void {
     const hint = p ? crashFileHint(p) : null;
     if (!hint || !resolveContextDecision(ctx.cwd, process.env.AXIOM_SESSION_CONTEXT)) return;
     pi.sendMessage({ customType: "axiom-crash-hint", content: hint, display: true });
-  });
-
-  // --- Post-tool hooks: Swift guardrails ------------------------------------
-  // Advisory only — Pi appends to the tool result; it can't block. Mirrors the
-  // Claude Code / Codex guardrails minus format-on-save, which was retired as
-  // agentically hazardous (a silent reformat desyncs the file from the model's
-  // in-memory view and breaks its follow-up edits).
-  pi.on("tool_result", (event: ToolResultEvent, ctx) => {
-    const hint = toolResultHint(event, (p) => fs.readFileSync(p, "utf8"));
-    if (!hint || !resolveContextDecision(ctx.cwd, process.env.AXIOM_SESSION_CONTEXT)) return;
-    return { content: [...event.content, { type: "text", text: hint }] };
   });
 }

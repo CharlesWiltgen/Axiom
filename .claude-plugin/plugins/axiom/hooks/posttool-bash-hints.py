@@ -36,12 +36,11 @@ Output:
     Claude Code payloads (PostToolUse / PostToolUseFailure) get one
     ``hookSpecificOutput.additionalContext`` object, the channel that reaches the
     model; payloads without an event name (Cursor's adapter, tests) get plain-text
-    hint lines. Generated invocations set ``AXIOM_HARNESS=codex`` to read terminal text
-    from stdin ``tool_response`` (string or explicit ``output`` field) and
-    emit one PostToolUse ``hookSpecificOutput.additionalContext`` object.
-    Unknown response fields are not scanned; no hints produce no output.
-    Only Claude Code's PostToolUseFailure event establishes failure; Codex and
-    Cursor status is unverified, so truncated-build recovery stays silent there.
+    hint lines. Unknown response fields are not scanned; no hints produce no output.
+    Only Claude Code's PostToolUseFailure event establishes failure; Cursor status is
+    unverified, so truncated-build recovery stays silent there. The Codex build ships
+    without this hook: Codex's payload has no duration_ms or failure status, which
+    every hint needs (bd Axiom-3v1x).
     Error text never establishes failure.
 
 Exit code: always 0.
@@ -298,8 +297,6 @@ _BUILD_FAILURE_RE = re.compile(
 #          indicates parallelization opportunity.
 _SLOW_BUILD_MS = 60_000
 
-# Codex ships no /axiom:* commands; build-codex.ts maps each to the skill it emits.
-_CODEX_COMMANDS = {"/axiom:fix-build": "skill axiom-fix-build"}
 _SLOW_TEST_MS = 300_000
 
 
@@ -340,20 +337,11 @@ class BuildCompletion(NamedTuple):
     outcome: Literal["succeeded", "failed", "unknown"]
 
 
-def normalize_build_completion(
-    data: dict, codex: bool, environment_output: str
-) -> BuildCompletion | None:
+def normalize_build_completion(data: dict, environment_output: str) -> BuildCompletion:
     tool_input = data.get("tool_input")
     command = tool_input.get("command", "") if isinstance(tool_input, dict) else ""
     if not isinstance(command, str):
         command = ""
-    if codex:
-        response = data.get("tool_response")
-        output = response.get("output") if isinstance(response, dict) else response
-        if not isinstance(output, str):
-            return None
-        # Codex has no verified native completion-status contract.
-        return BuildCompletion(command, output, "unknown")
     # Claude Code (verified on 2.1.312) sets no output env var: success output is in
     # tool_response, and a failing command fires PostToolUseFailure with its output in
     # `error`. The event, not the text, establishes failure (it may also cover a
@@ -518,35 +506,15 @@ def main() -> int:
     except Exception as error:
         hook_diagnostics.record_exception(error)
 
-    codex = os.environ.get("AXIOM_HARNESS") == "codex"
-    completion = normalize_build_completion(
-        data, codex, os.environ.get("CLAUDE_TOOL_OUTPUT", "")
+    command, output, outcome = normalize_build_completion(
+        data, os.environ.get("CLAUDE_TOOL_OUTPUT", "")
     )
-    if completion is None:
-        return 0
-    command, output, outcome = completion
     duration_ms = data.get("duration_ms")
     if not isinstance(duration_ms, int):
         duration_ms = None
 
     hints = duration_hints(command, output, duration_ms) + truncated_build_hints(command, output, outcome)
-    if codex:
-        if hints:
-            context = "\n".join(hints)
-            for command, skill in _CODEX_COMMANDS.items():
-                context = context.replace(command, skill)
-            print(
-                json.dumps(
-                    {
-                        "hookSpecificOutput": {
-                            "hookEventName": "PostToolUse",
-                            "additionalContext": context,
-                        }
-                    },
-                    ensure_ascii=False,
-                )
-            )
-    elif data.get("hook_event_name") in ("PostToolUse", "PostToolUseFailure"):
+    if data.get("hook_event_name") in ("PostToolUse", "PostToolUseFailure"):
         # Claude Code shows a PostToolUse hook's plain stdout only in the transcript;
         # additionalContext is what reaches the model.
         if hints:

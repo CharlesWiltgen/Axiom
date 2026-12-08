@@ -107,7 +107,7 @@ Confirm Cursor shows the plugin as installed from the local marketplace and that
 
 | Area | Final-SHA case | Required evidence | Result/link |
 | --- | --- | --- | --- |
-| Customize discovery | Inspect Axiom name, version, logo, skills, agents, commands, hooks, and MCP | Exact 27 skills, 42 agents, 17 `/axiom-*` commands and one `axiom` MCP server | _pending_ |
+| Customize discovery | Inspect Axiom name, version, logo, skills, agents, commands, hooks, and MCP | The router, agent and `/axiom-*` command counts in `axiom-cursor/reports/capability-disposition.json`, and one `axiom` MCP server | _pending_ |
 | Router positive | Ask an Apple-platform question in an Apple project | Representative Axiom router selects relevant guidance | _pending_ |
 | Router negative | Repeat the canary in a non-Apple repository | Axiom does not activate merely because the plugin is installed | _pending_ |
 | Read-only/background agent | Run one representative of the 30-agent class | Background execution; attempted mutation/state-changing shell is unavailable; inherited tools/MCP recorded | _pending_ |
@@ -120,7 +120,6 @@ Confirm Cursor shows the plugin as installed from the local marketplace and that
 | Crash read hook | Open an `.ips` path, then an ordinary source file | Crash path yields advisory context naming the `axiom_xcsym_crash` MCP tool and never a bare `xcsym` command; ordinary file yields nothing; neither read is gated | _pending_ |
 | Prompt router hook | Send an Apple-platform prompt in an Apple project, then the same prompt in a non-Apple one | Router guidance is injected only in the Apple project; the model names the matched skill | _pending_ |
 | Shell hook | Exercise a fixture that emits a known Axiom hint | Advisory `additional_context`; no permission or denial field | _pending_ |
-| Write hook | Exercise a Swift write fixture | Post-edit advisory context only; the edit is not blocked or undone | _pending_ |
 | Hook failures | Malformed, oversized, missing-file, invalid-child-JSON, nonzero, noisy-child, and timeout fixtures | Sanitized diagnostic, `{}` result, exit 0, no enforcement fields | _pending_ |
 | Plugin-root MCP | Inspect plugin with no duplicate workspace definition | Cursor auto-discovers root `mcp.json` | _pending_ |
 | MCP catalog and call | Enumerate catalog; invoke one read-only operation | Resolved npm version, inherited tools, approval decision, and output recorded | _pending_ |
@@ -143,7 +142,7 @@ Review `axiom-cursor/reports/capability-disposition.json` on the final SHA.
 - Confirm the release has exactly 30 read-only/background and 12 writable/foreground agents.
 - Confirm all writable agents, including `screenshot-validator`, are foreground.
 - Confirm prompts and hooks are described as guidance or advisory context, never as security boundaries.
-- Confirm omitted global hook behavior and all six per-agent hook dispositions are represented in the report. UserPromptSubmit is ported to `beforeSubmitPrompt`, not omitted; confirm the report says so.
+- Confirm omitted global hook behavior and all six global hook dispositions are represented in the report (there are no per-agent hooks). UserPromptSubmit is ported to `beforeSubmitPrompt`, not omitted; confirm the report says so.
 - Confirm supported hooks fail open and do not emit `decision`, `permission`, or `failClosed` fields.
 
 Any authority-class failure blocks publication. Do not silently downgrade the shipping profile or broaden a tool surface; return through a reviewed source/compiler change and rerun the complete final-SHA matrix.

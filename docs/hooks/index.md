@@ -1,6 +1,6 @@
 # Hooks
 
-Axiom ships **event-driven hooks**: small scripts that run automatically at points in a coding session to inject context, route you to the right skill, and catch a few high-value Swift mistakes as code is written. They work in **Claude Code, Codex, Cursor, and Pi**, with some differences per assistant (see the matrix below).
+Axiom ships **event-driven hooks**: small scripts that run automatically at points in a coding session to inject context, route you to the right skill, and point you at the right tool when a build or crash report needs it. They work in **Claude Code, Codex, Cursor, and Pi**, with some differences per assistant (see the matrix below).
 
 ## What Are Hooks
 
@@ -8,27 +8,25 @@ Unlike skills, which your assistant reads when they're relevant, and commands, w
 
 - **Session start** – Inject iOS and Xcode version ground truth, and report available helpers
 - **Your prompt** – Route the request to the right Axiom skill
-- **After a command** – Suggest a skill based on error output
-- **After a file edit** – Flag risky Swift patterns
+- **After a build or test command** – Flag a slow, failing or truncated `xcodebuild` run
 - **Before reading a crash file** – Route it to the `xcsym` symbolicator
 - **Subagent start** – Give spawned agents the same Axiom awareness
 
-A hook returns JSON that either *injects context* (advisory) or *blocks an action* (forcing a fix). See [Hook Outputs](#hook-outputs).
+Every hook is advisory: it adds context for your assistant and never blocks an action. See [Hook Outputs](#hook-outputs).
 
 Every hook stays silent outside an Apple project, so a web or Node project stays clean. See [Non-Apple Projects](/start/install#non-apple-projects) for how detection works and how to override it.
 
 ## Support by Assistant
 
-Each assistant gets the same intent, but the surface differs. Codex has no `Read` tool, so it gets no crash-file routing. Cursor's and Pi's hooks are **advisory only**: they add context but can't block an action.
+Each assistant gets the same intent, but the surface differs. Codex has no `Read` tool, so it gets no crash-file routing.
 
 | Hook (event) | Claude Code | Codex | Cursor | Pi |
 |---|:---:|:---:|:---:|:---:|
 | Skill routing (per prompt) | ✓ | ✓ | ✓ | session context instead |
 | Session ground truth + helpers | ✓ | ✓ | ✓ | ✓ |
 | Subagent skill injection | ✓ | ✓ | ✓ (delivery unverified) | — (no subagents) |
-| Bash error → skill hint | ✓ | ✓ | ✓ | ✓ |
+| Build and test hints (after a Bash command) | ✓ | — (no duration or exit status) | ✓ | — |
 | Crash file → `xcsym` routing | ✓ | — (no `Read` tool) | ✓ (via the MCP server) | ✓ |
-| Swift guardrails (`@State`, `@Relationship`) | ✓ block + warn | ✓ block + warn | ✓ advisory | ✓ advisory |
 | **Enablement** | automatic | install + `features.hooks = true` | automatic (needs Python 3) | the `axiom-pi` extension |
 
 - **Claude Code** – Bundled in the plugin; nothing to enable. Cowork in Claude Desktop runs the hooks too; chat doesn't. See the [Claude app guide](/start/claude-app-install).
@@ -65,25 +63,19 @@ Gives a spawned subagent the same compact Axiom skill menu, so it inherits Axiom
 
 An agent type whose name ends in `-noskills` never receives the menu. The suffix is reserved for agents that measure how a task goes without Axiom, so name your own agents something else.
 
-### Bash Error → Skill Hint
+### Build and Test Hints
 
-**Event** – After a Bash command (all assistants)
+**Event** – After a Bash command (Claude Code, Cursor)
 
-Scans command output for Apple-platform error signatures and suggests the matching skill or command:
+Suggests a next step when a build or test run in the terminal goes badly:
 
-| Error signature | Suggested skill or command |
+| Situation | Suggestion |
 |---|---|
-| Auto Layout constraint conflict | `axiom-uikit` |
-| Actor-isolated / Sendable / data race | `axiom-concurrency` |
-| no such column / FOREIGN KEY / migration | `axiom-data` |
-| CKError / CKRecord | `axiom-data` |
-| iCloud Drive / `NSFileCoordinator` errors | `axiom-data` |
-| File not found / storage full / file protection | `axiom-data` |
-| retain cycle / memory leak | `axiom-performance` |
-| module not found / linker failed | `/axiom:fix-build` |
+| An `xcodebuild` build that runs over a minute and prints error output | Check for stuck `xcodebuild` processes, then `/axiom:fix-build` |
 | An `xcodebuild` test run over 5 minutes | `axiom-testing` |
-| An `xcodebuild` build over a minute with error output | `/axiom:fix-build` |
-| A failed build whose output was truncated | Use `axbuild` for the next build |
+| A failed build whose output was truncated (Claude Code) | Read the saved log, and use `axbuild` for the next build |
+
+It no longer maps error text to skills: compiler errors already name the problem, and that matching fired mostly on source and listings. Codex and Pi don't run it. Codex's hook payload carries no command duration or exit status, which every hint needs, so the Codex plugin leaves the hook out rather than start a process after every shell command.
 
 ### Crash-File Routing
 
@@ -91,28 +83,9 @@ Scans command output for Apple-platform error signatures and suggests the matchi
 
 Advises running `xcsym crash --format=summary <path>` first (in Cursor, the `axiom_xcsym_crash` MCP tool). `xcsym` symbolicates against local dSYMs and tags the crash pattern, so the model analyzes structured output instead of a raw, unsymbolicated file. It isn't available on Codex, which has no `Read` tool to intercept.
 
-### Swift Guardrails
-
-**Event** – After a Write or Edit of a `.swift` file (all assistants)
-
-Catches two latent bug classes the compiler can't:
-
-- **`@State` without an access level** – *Blocked* on Claude Code and Codex (advisory on Cursor and Pi). Without an explicit level, usually `private`, child views can create independent copies of the state, a silent data-flow bug. Fix: `@State private var`.
-- **SwiftData to-many `@Relationship` without a default** – *Advisory* on every assistant. A to-many array relationship with no `= []` compiles clean but crashes at runtime when SwiftData reads it. Fix: add `= []`. It ships as a warning rather than a hard block while its precision is proven in the wild.
-
-Add a trailing `// axiom-ignore` to silence both checks on a line, or `// axiom-ignore:state` or `// axiom-ignore:relationship` to silence one. These hooks do **not** reformat your code. Format-on-save was removed because a silent reformat desyncs the file from the model's in-memory view and breaks its follow-up edits; run `swiftformat` yourself or in your own tooling.
-
 ## Hook Outputs
 
-A hook returns JSON that controls what happens next:
-
-| Output | Effect |
-|---|---|
-| `hookSpecificOutput.additionalContext` | Injects advisory text into the model's context (routing, hints, the `@Relationship` warning) |
-| `decision: "block"` | Stops the action and makes the model fix it first (the `@State` guardrail on Claude Code and Codex) |
-| `reason` | The explanation shown when an action is blocked |
-
-A block is reserved for clear-cut rules with a trivial, unambiguous fix. Everything else is advisory, so the model weighs it without being forced; that's the safer default, and it keeps the hooks trustworthy enough to leave on.
+A hook returns `hookSpecificOutput.additionalContext`: advisory text added to your assistant's context, such as routing, build hints and crash-file guidance. No Axiom hook blocks an action, so your assistant weighs the advice without being forced.
 
 ## Disabling
 
