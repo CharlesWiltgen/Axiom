@@ -33,7 +33,10 @@ jobs:
           npm install --global pnpm@12.10.1
           pnpm --dir axiom-mcp install --frozen-lockfile --allow-build=esbuild
 
+      - name: Install locked Pi extension test dependencies
+        run: npm ci --prefix axiom-pi --ignore-scripts
+
       # The same command runs locally and in a manually requested hosted run.
-      # MCP reference/tool tests are part of this gate, alongside root and hook
-      # tests and the content scan. No artifacts or dependency caches are uploaded.
+      # MCP reference/tool tests and the Pi extension's tests and typecheck are
+      # part of this gate, alongside root and hook tests and the content scan. No artifacts or dependency caches are uploaded.
       - run: npm run check:ci

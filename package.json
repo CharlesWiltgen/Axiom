@@ -24,7 +24,7 @@
     "build:skill-map": "node scripts/skill-map.ts",
     "check:skill-map": "node scripts/skill-map.ts --check",
     "build:mcp": "cd axiom-mcp && pnpm run build:bundle",
-    "check:ci": "npm run test:unit && npm run test:hooks && npm run test:mcp && node scripts/leak-scan.ts",
+    "check:ci": "npm run test:unit && npm run test:hooks && npm run test:mcp && npm run test:pi && node scripts/leak-scan.ts",
     "check:codex": "node scripts/build-codex.ts --check",
     "check:cursor": "node scripts/build-cursor.ts --check",
     "check:refs": "node scripts/check-cross-refs.js",
@@ -38,7 +38,8 @@
     "test:hooks": "node scripts/test-hooks.ts",
     "test:routing": "node scripts/test-routing.ts",
     "test:unit": "node --test 'scripts/**/*.test.ts' 'tools/*/*.test.ts'",
-    "test:mcp": "npm --prefix axiom-mcp test"
+    "test:mcp": "npm --prefix axiom-mcp test",
+    "test:pi": "npm --prefix axiom-pi test && npm --prefix axiom-pi run typecheck"
   },
   "devDependencies": {
     "gray-matter": "^4.0.3",

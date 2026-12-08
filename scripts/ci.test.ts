@@ -10,8 +10,8 @@ const root = path.resolve(import.meta.dirname, "..");
 const scripts =
   JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).scripts;
 
-for (const failStage of ["", "test:mcp"]) {
-  test(`CI executes MCP checks and stops on their failure (fail=${failStage || "none"})`, () => {
+for (const failStage of ["", "test:mcp", "test:pi"]) {
+  test(`CI executes MCP and Pi checks and stops on their failure (fail=${failStage || "none"})`, () => {
     const fixture = fs.mkdtempSync(path.join(os.tmpdir(), "axiom-ci-"));
     try {
       const log = path.join(fixture, "commands");
@@ -44,6 +44,7 @@ for (const failStage of ["", "test:mcp"]) {
           "npm run test:unit",
           "npm run test:hooks",
           "npm run test:mcp",
+          ...(failStage === "test:mcp" ? [] : ["npm run test:pi"]),
           ...(failStage ? [] : ["node scripts/leak-scan.ts"]),
         ],
       });
@@ -100,6 +101,11 @@ for (const filename of ["test-suite.yml", "cursor-plugin.yml"]) {
         runs[install],
         /^pnpm --dir axiom-mcp install --frozen-lockfile --allow-build=esbuild$/m,
         "allow the locked esbuild install script required by Vitest",
+      );
+      const piInstall = runs.indexOf("npm ci --prefix axiom-pi --ignore-scripts");
+      assert.ok(
+        piInstall >= 0 && checks > piInstall,
+        "install locked Pi extension dependencies before invoking their tests",
       );
     }
   });
