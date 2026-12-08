@@ -1,11 +1,11 @@
 ---
 name: xcode-mcp-ref
-description: Tool parameters, return shapes, and build-specific behavior for Xcode's MCP server, verified against Xcode 27.3 beta 2
+description: Tool parameters, return shapes, and build-specific behavior for Xcode's MCP server, verified against the Xcode 27.3 RC
 ---
 
 # Xcode MCP Tool Reference
 
-Reference for Xcode's Model Context Protocol server, which lets an AI assistant drive Xcode directly. Covers both tool surfaces of Xcode 27.3 beta 2 (27C5035i, server version 25530.4) — 51 tools from the headless service and 58 when attached to a running Xcode window — and keeps the tools and fields that Xcode 27.0 through 27.3 beta 1 serve.
+Reference for Xcode's Model Context Protocol server, which lets an AI assistant drive Xcode directly. Covers both tool surfaces of the Xcode 27.3 RC (27C47, server version 25540), which lists the same tools as 27.3 beta 2: 51 from the headless service and 58 when attached to a running Xcode window. It keeps the tools and fields that Xcode 27.0 through 27.3 beta 1 serve.
 
 ## When to Use This Reference
 
@@ -61,7 +61,7 @@ Use this reference when:
 `XcodeListSchemes`, `XcodeSwitchScheme`, `XcodeListRunDestinations`, `XcodeSwitchRunDestination`
 
 ### Previews
-`RenderPreview`, `displayMode`, `snapshotDelay`, `preferredRenderDestination`, `snapshot.path`, `supportedOverrides`, `renderedDestination.identifier`, `groupItems`, `producibleOutputsByMode` (Xcode 27.3 beta), field names by build
+`RenderPreview`, `displayMode`, `snapshotDelay`, `preferredRenderDestination`, `snapshot.path`, `supportedOverrides`, `renderedDestination.identifier`, `groupItems`, `producibleOutputsByMode` (Xcode 27.3 beta), `previewVariantGroups` and multi-select `previewVariantOverrides` (Xcode 27.3 RC), field names by build
 
 ### Device interaction
 `DeviceInteractionStartSession`, `DeviceInteractionStartWorkspaceSession`, `DeviceInteractionInstallAndRun`, `DeviceInteractionSynthesize`, `DeviceInteractionEndSession`, and the Xcode 27.3 beta's move to simulator-only sessions and a hinge-angle command for foldable devices
@@ -85,7 +85,7 @@ Each tool entry adds notes on caveats that Apple's schema descriptions bury, amo
 
 ## Two Things That Trip Everyone Up
 
-**The tools depend on the build and the surface.** Xcode 27.3 beta 2 serves two. The headless service lists 51 tools. Attached to a running Xcode window, the bridge lists 58, adding the file and window tools but not the workspace-opening ones. With the headless server running, a plain `xcrun mcpbridge` connection reached the headless service even with a project open in Xcode; setting `MCP_XCODE_PID` to Xcode's process ID reached the window. Check the live list before calling a tool. A shorter list alone doesn't mean a workspace or approval problem.
+**The tools depend on the build and the surface.** From Xcode 27.3 beta 2 (and on the RC), Xcode serves two. The headless service lists 51 tools. Attached to a running Xcode window, the bridge lists 58, adding the file and window tools but not the workspace-opening ones. With the headless server running, a plain `xcrun mcpbridge` connection reached the headless service even with a project open in Xcode; setting `MCP_XCODE_PID` to Xcode's process ID reached the window. Check the live list before calling a tool. A shorter list alone doesn't mean a workspace or approval problem.
 
 **Always pass the workspace identifier.** The headless surface takes `workspaceIdentifier`, from `XcodeOpenWorkspace` or `XcodeListWorkspaces`. The attached surface takes `tabIdentifier`, from `XcodeListWindows`. From 27.0 through 27.3 beta 1 only `XcodeCloseWorkspace` listed `workspaceIdentifier` as required, but other tools still demanded it, even with a single workspace open. The error names the valid identifiers, so a missed one costs a round trip rather than a wrong-target write. Code written for one surface breaks on the other.
 

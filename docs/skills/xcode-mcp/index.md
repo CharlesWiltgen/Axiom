@@ -53,7 +53,7 @@ Questions you can ask your assistant that will draw from these skills:
 
 - **Setup guides** – Five MCP clients (Claude Code, Cursor, Codex, VS Code, Gemini CLI), in attached or headless mode
 - **Workflow patterns** – Workspace bootstrap, iterative BuildFix and TestFix loops, code coverage, preview verification, String Catalog translation
-- **Tool references** – Both Xcode 27.3 beta 2 tool surfaces (51 tools headless, 58 attached), the tools and fields that earlier builds still serve, return shapes, and gotchas
+- **Tool references** – Both tool surfaces of the Xcode 27.3 RC, the same as beta 2 (51 tools headless, 58 attached), the tools and fields that earlier builds still serve, return shapes, and gotchas
 - **Workspace targeting** – Which identifier each surface takes, and why one is required even with one project open
 - **Troubleshooting** – Hung calls, agent approval, empty tool lists, stale connections
 - **Conflict resolution** – When to use MCP tools, `xcodebuild`, or your assistant's standard file tools
@@ -68,7 +68,7 @@ The `axiom-xcode-mcp` router reads your question and loads one of four specializ
 | `axiom-xcode-mcp` | Router | Routes to the right specialized skill |
 | [`xcode-mcp-setup`](/skills/xcode-mcp/xcode-mcp-setup) | Discipline | Enable, connect, and troubleshoot per client |
 | [`xcode-mcp-tools`](/skills/xcode-mcp/xcode-mcp-tools) | Discipline | Workflow patterns, gotchas, workspace targeting |
-| [`xcode-mcp-ref`](/reference/xcode-mcp-ref) | Reference | Xcode 27.3 beta 2 tool schemas and the tools and fields that differ on other builds |
+| [`xcode-mcp-ref`](/reference/xcode-mcp-ref) | Reference | Xcode 27.3 RC tool schemas (the same tools as beta 2) and the tools and fields that differ on other builds |
 | [`axe-ref`](/reference/axe-ref) | Reference | Optional direct AXe simulator input (`tap`/`type`/`swipe`) |
 
 ## The Xcode MCP Tools
