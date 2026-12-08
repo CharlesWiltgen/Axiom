@@ -154,7 +154,7 @@ Earlier 27 builds return `previewSnapshotPath` and top-level `supportedLocalizat
 the old names finds no snapshot path or override lists on the 27.2 RC and release. The per-build table is in
 `axiom-xcode-mcp (skills/xcode-mcp-ref.md)`.
 
-`RenderPreview` also takes `previewLocalizationOverride` (a locale identifier), `previewVariantOverrides`, and `previewCanvasControlOverrides` — use values returned by a previous invocation rather than guessing, and don't run calls in parallel while passing a localization override. Default `timeout` is 120s.
+`RenderPreview` also takes `previewLocalizationOverride` (a locale identifier), `previewVariantOverrides`, and `previewCanvasControlOverrides` — use values returned by a previous invocation rather than guessing (from the 27.3 RC, a multi-select variant group takes a list and child groups such as iPhone Duo's Inner Display Partially Open are listed; see `previewVariantGroups` in `axiom-xcode-mcp (skills/xcode-mcp-ref.md)`), and don't run calls in parallel while passing a localization override. Default `timeout` is 120s.
 
 ### Capture an Interactive Preview on Xcode 27.2
 

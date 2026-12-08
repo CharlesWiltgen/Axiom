@@ -9,10 +9,12 @@ Complete reference for every tool exposed by Xcode's MCP server. `xcrun mcpbridg
 transport; on Xcode 27 the service behind it can run headless (`xcrun mcp-server`) — see
 `axiom-xcode-mcp (skills/xcode-mcp-setup.md)`.
 
-**Source**: live `tools/list` on Xcode 27.3 beta 2 (27C5035i, `serverInfo` 25530.4 on both
-surfaces), captured through `xcrun mcpbridge` with the headless server enabled and running.
+**Source**: live `tools/list` on Xcode 27.3 RC (27C47, `serverInfo` 25540 on both surfaces),
+captured through `xcrun mcpbridge` with the headless server enabled and running. The RC lists the
+same tools as 27.3 beta 2 (27C5035i, `serverInfo` 25530.4) on both surfaces; `RenderPreview`'s variant
+overrides changed (see RenderPreview), and headless `XcodeListWorkspaces` gained `_meta` `anthropic/alwaysLoad`.
 
-**27.3 beta 2 serves two tool surfaces again** (as beta 5 did). Which one a client gets depends on
+**From 27.3 beta 2 Xcode serves two tool surfaces again** (as beta 5 did). Which one a client gets depends on
 whether the bridge reaches the headless service or a running Xcode. Measured: with the headless
 server running, plain `xcrun mcpbridge` reached the headless service even with a project open in
 the Xcode window; `MCP_XCODE_PID=<Xcode pid>` reached the window. Nothing more about the routing
@@ -487,11 +489,21 @@ Changes the active run destination for the currently active scheme.
 
 Builds and renders a Preview and waits until a snapshot of the resulting UI is available.
 
-- **Params** (+ `workspaceIdentifier`): `sourceFilePath`* — The path to the file within the Xcode project organization…; `displayMode` — `static` (default) or `interactive`, from `supportedOverrides.displayModes`; `preferredRenderDestination` — object of optional `identifier`, `platformName`, `deviceModelName`, `systemVersion`; `previewCanvasControlOverrides` — `groupItemIndex`, `timelineIndex`, `toggleState`; `previewDefinitionIndexInFile` — The zero based index of the #Preview macro or PreviewProvider struct definition in the source…; `previewLocalizationOverride` — A locale identifier to preview in (e.g. "fr", "ja"); `previewVariantOverrides` — A dictionary mapping variant group names to variant names for any preview variants that should…; `snapshotDelay` — integer seconds an interactive preview runs before capture; `timeout` — The time in seconds to wait for the rendering of the preview to complete
+- **Params** (+ `workspaceIdentifier`): `sourceFilePath`* — The path to the file within the Xcode project organization…; `displayMode` — `static` (default) or `interactive`, from `supportedOverrides.displayModes`; `preferredRenderDestination` — object of optional `identifier`, `platformName`, `deviceModelName`, `systemVersion`; `previewCanvasControlOverrides` — `groupItemIndex`, `timelineIndex`, `toggleState`; `previewDefinitionIndexInFile` — The zero based index of the #Preview macro or PreviewProvider struct definition in the source…; `previewLocalizationOverride` — A locale identifier to preview in (e.g. "fr", "ja"); `previewVariantOverrides` — group name → variant name; from the 27.3 RC a multi-select group takes a list of names (an empty list turns every variant off); `snapshotDelay` — integer seconds an interactive preview runs before capture; `timeout` — The time in seconds to wait for the rendering of the preview to complete
 
-- **Returns**: `errors`*, `displayName`, `renderedDestination`, `snapshot` (`path`*), `sourceLineNumber`, `supportedOverrides` (`canvasControls`, `displayModes`, `localizations`, `previewVariants`, `renderDestinations`); from the Xcode 27.3 beta (27C5020n) also `producibleOutputsByMode` (`displayMode`*, `outputs`*) — the output fields each display mode returns, so you know what a `displayMode` yields before choosing it
+- **Returns**: `errors`*, `displayName`, `renderedDestination`, `snapshot` (`path`*), `sourceLineNumber`, `supportedOverrides` (`canvasControls`, `displayModes`, `localizations`, `previewVariants`, `renderDestinations`, and from the 27.3 RC `previewVariantGroups`); from the Xcode 27.3 beta (27C5020n) also `producibleOutputsByMode` (`displayMode`*, `outputs`*) — the output fields each display mode returns, so you know what a `displayMode` yields before choosing it
 
 - **Notes**: `timeout` defaults to 120s. Take every override value from the `supportedOverrides` of a previous call for the same active scheme (and, except for `preferredRenderDestination`, the same run destination) rather than guessing. Apple's input descriptions name output fields that don't exist — `groupItemIndexes` and `toggleState`; the real fields are `canvasControls.groupItems` and `canvasControls.toggleStates`. Don't call in parallel while passing `previewLocalizationOverride`. `snapshotDelay` applies only to `interactive`, counts against `timeout`, and must be at least 0 and less than `timeout`, or the call fails. `displayName` matches the canvas tab title; `sourceLineNumber` (1-based) separates previews that share a name.
+
+#### Variant groups (27.3 RC)
+
+`supportedOverrides.previewVariantGroups` describes only the groups in `previewVariants` that are
+multi-select (`multiSelect`; pass a list of variant names) or child groups scoped to a parent
+variant (`appliesWhenSelected`); it is omitted when the preview has neither. A child group can be
+overridden only while its parent variant is selected, and selecting the parent applies the child
+group's default unless you override it too. This is how to reach iPhone Duo's Inner Display
+Partially Open or a widget size's rendering options (release note 191843675). Earlier builds take
+one variant name per group and list no child groups.
 
 #### Destination selection
 

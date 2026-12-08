@@ -272,7 +272,7 @@ iOS/macOS/visionOS 27 only — unavailable on tvOS/watchOS.
 
 ### Picker Customization (27.3)
 
-iOS/macOS/visionOS 27.3 (Xcode 27.3 beta 2 SDK) — unavailable on tvOS/watchOS. The picker can now act as a step in your own flow: your title, prompt and button labels, a minimum selection, and buttons that call you instead of dismissing.
+iOS/macOS/visionOS 27.3 (Xcode 27.3 beta 2 SDK; names as of the RC SDK) — unavailable on tvOS/watchOS. The picker can now act as a step in your own flow: your title, prompt and button labels, a minimum selection, and buttons that call you instead of dismissing.
 
 ```swift
 @available(iOS 27.3, macOS 27.3, visionOS 27.3, *)
@@ -300,12 +300,12 @@ struct CoverPicker: View {
 | `.photosPickerOnPrimaryAction`, `.photosPickerOnSecondaryAction` | `pickerDidPerformPrimaryAction(_:)`, `pickerDidPerformSecondaryAction(_:)` (optional delegate methods) | The picker does **not** dismiss itself when these fire — dismiss it in the handler |
 | `.photosPickerAutomaticDismissDisabled(_:)` | — | Keeps the picker up after a selection completes |
 | `.photosPickerContainerIdentifier(_:)` | `containerIdentifier` | An asset collection's `localIdentifier`; one that doesn't resolve is ignored (`nil`, all items) |
-| — | `aspectRatio: PHPickerAspectRatio?` (`.device` or `PHPickerAspectRatio(_ ratio:)`, width ÷ height > 0) | Grid cell shape |
-| — | `PHPickerFilter.landscapeAspectRatio` | Filter on media shape |
+| `.photosPickerAspectRatio(_:)` | `aspectRatio: PHPickerAspectRatio?` (`.device` or `PHPickerAspectRatio(_ ratio:)`, width ÷ height > 0) | Grid cell shape |
+| — | `PHPickerFilter.landscapeAspectRatio`, `.portraitAspectRatio` | Filter on media shape |
 | — | `PHPickerSearchText.prefersAutomaticFocus` | Focuses the search field on open or on a live update |
-| — | `PHPickerResult.requestThumbnailImageURL(preferredSize: .small \| .standard, resultHandler:)` | The file is deleted when the handler returns; copy it to keep it |
+| `PhotosPickerItem.requestThumbnailImageURL(preferredSize:resultHandler:)` | `PHPickerResult.requestThumbnailImageURL(preferredSize: PHPickerThumbnailSize, resultHandler:)` (`.small`, `.standard`) | The file is deleted when the handler returns; copy it to keep it |
 
-`PHPickerConfiguration.Update` gains the same `title`/`prompt`/button/`minimumSelectionLimit`/`containerIdentifier` fields as optionals, for live changes through `updatePicker(using:)`. New `PHPickerCapabilities`: `.sidebar`, `.automaticModalInPresentation`, `.automaticPreferredContentSize`. PhotosUI also adds `PHPhotosUIError` (`.assetCollectionNotFound`, `.assetCollectionNotWritable`, `.assetCollectionCreationFailed`, `.sharedAlbumMigrationInProgress`, `.iCloudPhotosNotEnabled`).
+`PHPickerConfiguration.Update` gains the same `title`/`prompt`/button/`minimumSelectionLimit`/`containerIdentifier` fields as optionals, for live changes through `updatePicker(using:)`. New `PHPickerCapabilities`: `.sidebar`, `.automaticInteractiveDismissal`, `.automaticPreferredContentSize`. 27.3 beta 2 spelled two names differently: the `.automaticInteractiveDismissal` capability was `.automaticModalInPresentation`, and `PHPickerThumbnailSize` was `PHPickerResultThumbnailSize`; neither beta spelling compiles on the RC SDK. PhotosUI also adds `PHPhotosUIError` (`.assetCollectionNotFound`, `.assetCollectionNotWritable`, `.assetCollectionCreationFailed`, `.sharedAlbumMigrationInProgress`, `.iCloudPhotosNotEnabled`).
 
 ### Shared Album Sheets `OS27`
 

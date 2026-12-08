@@ -369,8 +369,8 @@ func canControl(_ bundleIDs: [String], askUser: Bool) -> Bool {
 ```
 
 - **The answer is advisory.** Each target app decides per request; a refused request fails with `kAXErrorAPIDisabled`, which now means "not allowed to make accessibility requests to that app". Handle that error on every request, and never cache the trust result: access can change at any time.
-- **Entitlements**: backup apps that rely on Full Disk Access, and assistive-technology apps that rely on Accessibility, can request an entitlement that keeps the pre-27.3 experience for new installs. Apple hasn't published the details yet (27.3 beta 2); for now, apps it already knows of keep the old experience without one.
-- **Known issues (27.3 beta 2)**: apps controlling others through System & App Protection Override may have trouble with Safari and other WebKit apps (192510863); apps that use the Core Graphics API to post input events "might not display a live activity properly", while the Accessibility API and listening event taps are unaffected (192728601).
+- **Entitlements**: backup apps that rely on Full Disk Access, and assistive-technology apps that rely on Accessibility, can request an entitlement that keeps the pre-27.3 experience for new installs. Apple hasn't published the details yet (27.3 RC notes: "Additional entitlement details will be available soon"); for now, apps it already knows of keep the old experience without one.
+- **Known issues in 27.3 beta 2; Apple lists both fixed from beta 3 (beta 3 and RC notes; not re-tested here)**: apps controlling others through System & App Protection Override may have trouble with Safari and other WebKit apps (192510863); apps that use the Core Graphics API to post input events "might not display a live activity properly", while the Accessibility API and listening event taps are unaffected (192728601).
 
 ## Entitlements
 

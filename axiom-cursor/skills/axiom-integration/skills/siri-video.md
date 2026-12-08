@@ -5,7 +5,7 @@ Making "play X in YourApp", "play the trailer for X", and watch-list requests wo
 
 | Path | Reached by | You build |
 |---|---|---|
-| App Intents Video schema domain (iOS, iPadOS, tvOS, visionOS 27.3) | Siri AI | schema entities, each findable, + `playContent`/`playTrailer`/`addToWatchList`/`removeFromWatchList` |
+| App Intents Video schema domain (iOS, iPadOS, tvOS, visionOS 27.3) | Siri AI | schema entities, each findable, + `playContent`/`playTrailer`/`addToWatchList`/`removeFromWatchList` + an `IntentValueQuery` over `VideoSearch` (27.3 RC SDK; not Mac Catalyst) |
 | Now Playing commands | Both Siris, while your app is the current player | `MPRemoteCommandCenter` commands + now-playing metadata |
 
 Exact required properties, parameters, and unions: `skills/app-schemas-ref.md` (Video). Generic App Intents traps (cold-launch dependencies, error types): `skills/app-intents.md`.
@@ -23,12 +23,13 @@ NOT for audio apps (`skills/siri-audio.md`), the player and Now Playing session 
 
 | Thought | Reality |
 |---|---|
-| "Apple says to pair `playContent` with an `IntentValueQuery` over `VideoSearch`, so I'll write one" | It doesn't compile on Xcode 27.3 beta 2 (iOS, tvOS, visionOS, Mac Catalyst): `VideoSearch` has no App Intents conformance, so `values(for: VideoSearch)` fails `does not conform to protocol 'IntentValueQuery'`. The same query over `AudioSearch` compiles. Without it, `playContent` still ran on iPadOS 27.3 beta 3 for "play X in YourApp", "watch X in YourApp", and "play X" (4 of 5 requests; once Siri asked "Which device?" instead). |
-| "Xcode will warn me if the playback group is incomplete" | No warning: the toolchain defines Play Video without the query, and a `playContent`-only build reports 0 warnings, though Apple's DocC says it warns. |
-| "SiriEvaluations says `playContent` wasn't called, so playback is broken" | Measured: SiriEvaluations scored every play request "not called" (7 of 7) and reported no reply for 6, including the 4 whose `perform()` ran by the app's own record (the 7th was Siri asking "Which device?"). Trailer and watch-list intents were reported called, with Siri's success reply. Judge `playContent` by what your app recorded. |
+| "The `VideoSearch` query doesn't compile, so skip it" | It compiles from the 27.3 RC SDK (27C47) on iOS, tvOS, and visionOS (step 4); 27.3 beta 2 rejected it with `does not conform to protocol 'IntentValueQuery'` (beta 1 had no `VideoSearch` at all), and Mac Catalyst still does. Without it, `playContent` ran on iPadOS 27.3 beta 3 for "play X in YourApp", "watch X in YourApp", and "play X" (4 of 5 requests; once Siri asked "Which device?" instead), and on the RC it ran for every title request with or without it. With it, Siri calls the query for app-named title requests, and it's the only thing "play something in YourApp" reaches (step 4). |
+| "`.unspecified` handles 'play something', so an empty search result is fine" | On the 27.3 RC "play something in YourApp" arrived as `.searchQuery("YourApp")`, then `.searchQuery("something")`, never as `.unspecified` (2 requests; with a fallback only the first arrived). An empty result made Siri say "Done." and `playContent` didn't run. Fall back to your `.unspecified` list when the text matches nothing, knowing its risk (step 4). |
+| "Xcode will warn me if the playback group is incomplete" | No warning: a `playContent`-only build reports 0 warnings on the 27.3 RC, as on beta 2, though Apple's DocC says it warns. Add the query without waiting for a warning. |
+| "SiriEvaluations says `playContent` wasn't called, so playback is broken" | Measured: SiriEvaluations scored every play request "not called" (7 of 7 on iPadOS 27.3 beta 3, 13 of 13 on the RC) and usually reported no reply, including the 13 whose `perform()` ran by the app's own record (4 on beta 3, 9 on the RC; the RC's other 4 were three "play something" turns and an unknown title, in none of which `perform()` ran). Trailer and watch-list intents were reported called, with Siri's success reply (beta 3; not re-run on the RC). Judge `playContent` by what your app recorded. |
 | "Add a SiriKit `INPlayMediaIntent` handler as the classic-Siri fallback, like audio" | Apple's `INPlayMediaIntent` page says "Siri Intents (audio only)", so don't build a SiriKit video fallback. Untested: the SDK still has `INMediaCategoryVideo` and the older `PlayVideoIntent` system intent (17.2). |
-| "`IndexedEntity` makes the movies findable everywhere" | The tvOS SDK has no `IndexedEntity` and no `indexAppEntities`, so the entity's `EntityStringQuery` is the only finder left there (untested on a tvOS device). |
-| "Gate the types `@available(macOS, unavailable)` and share the file with the Mac target" | The Video domain is unavailable in native macOS (`'video' is unavailable in macOS`), and with that gate the macro still fails the macOS build (`… does not conform to the 'Sendable' protocol`). Keep the file out of native macOS and watchOS with `#if`, although the 27.3 beta 3 release notes list macOS (189805051). Mac Catalyst compiles; whether Siri AI on a Mac reaches a Catalyst app's Video intents is untested. |
+| "`IndexedEntity` makes the movies findable everywhere" | The tvOS SDK has no `IndexedEntity` and no `indexAppEntities`, so the entity's `EntityStringQuery` and, from the 27.3 RC SDK, the `VideoSearch` query are what's left there (untested on a tvOS device). |
+| "Gate the types `@available(macOS, unavailable)` and share the file with the Mac target" | The Video domain is unavailable in native macOS (`'video' is unavailable in macOS`), and with that gate the macro still fails the macOS build (`… does not conform to the 'Sendable' protocol`). Keep the file out of native macOS and watchOS with `#if`, although the 27.3 beta 3 release notes list macOS (189805051). Mac Catalyst compiles the entities and intents but not the `VideoSearch` query (`#if !targetEnvironment(macCatalyst)`); whether Siri AI on a Mac reaches a Catalyst app's Video intents is untested. |
 | "Add `.tool` so Siri can call it" | `.tool` is a build error on every Video intent; the schema already reaches Siri. |
 | "I'll ask for confirmation before removing from the watch list" | The system already asks "Remove this from your watch list?" (SiriEvaluations shows "From YourApp: …"), and the intent ran after "Yes". |
 
@@ -170,8 +171,39 @@ Measured replies on iPadOS 27.3 beta 3: `playTrailer` "Done."; `addToWatchList` 
 
 Default policies: Video intents `.requiresAuthentication` except `addToWatchList` (`.alwaysAllowed`); entities `.alwaysAllowed` except `freeformVideo` (`skills/app-schemas-ref.md`, Video).
 
-### 4. The `VideoSearch` query, when an SDK supports it
-Apple's playback "use-case group" is `playContent` plus an `IntentValueQuery` over `VideoSearch`, whose `criteria` is `.unspecified` ("play something"), `.searchQuery(String)`, or `.urls([URL])`. Write your catalog search as a plain function over those three inputs now, so the query is a thin wrapper once `values(for: VideoSearch)` compiles. Re-check on each new Xcode; until then, findability comes from step 2.
+### 4. The `VideoSearch` query (27.3 RC)
+Apple's playback "use-case group" is `playContent` plus an `IntentValueQuery` over `VideoSearch`. The query compiles from the 27.3 RC SDK (27C47) on iOS, tvOS, and visionOS; no 27.3 beta compiled it (beta 1 had no `VideoSearch`; beta 2 rejected the query). Mac Catalyst still rejects it (`does not conform to protocol 'IntentValueQuery'`), so gate it out there. Return the `playContent` union (`PlayableVideo` in step 3). Nothing registers the query, yet Siri called it on an iPad (below); that it's matched by input and result type is inferred from Apple's audio pattern. Handle all three criteria, and when the search text matches nothing, return the same list as `.unspecified` rather than nothing (below).
+
+```swift
+import AppIntents
+import MediaIntents
+#if !os(macOS) && !os(watchOS) && !targetEnvironment(macCatalyst)
+
+@available(iOS 27.3, tvOS 27.3, visionOS 27.3, *)
+struct VideoSearchQuery: IntentValueQuery {
+    func values(for input: VideoSearch) async throws -> [PlayableVideo] {
+        let movies: [MovieEntity]
+        switch input.criteria {
+        case .searchQuery(let text):
+            let found = Catalog.search(text)
+            movies = found.isEmpty ? Catalog.continueWatching() : found
+        case .unspecified: movies = Catalog.continueWatching()
+        case .urls(let urls): movies = Catalog.movies(for: urls)
+        @unknown default: movies = []
+        }
+        return movies.map { .movie($0) }
+    }
+}
+#endif
+```
+
+The query adds to step 2's findability rather than replacing it. Keep the `EntityStringQuery` and the index: an app-less "play X" didn't call the query (below), and the trailer and watch-list intents take entities, not the query's result.
+
+Measured on iPadOS 27.3 RC (24C65), one iPad, the same app with and without the query:
+- Title requests naming the app ("play X in YourApp", "watch X in YourApp") called the query with the bare title (`.searchQuery("The Copper Lantern")`, 1 to 3 calls per request), then `playContent`. An app-less "play X" didn't call it (1 request). `playContent` ran for every title request: 4 of 4 without the query, 5 of 5 with it.
+- "Play something in YourApp" never arrived as `.unspecified` (2 requests): Siri sent `.searchQuery("YourApp")`, then `.searchQuery("something")` (with the fallback, only the first). With an empty result Siri said "Done." and `playContent` didn't run; without the query the turn never finished. With the fallback above, Siri asked "What would you like to play in YourApp?" and listed the titles.
+- With the fallback, a title not in the catalog didn't run `playContent`: Siri said it couldn't find it and listed the available titles (1 request).
+- The fallback's risk: it hands Siri unrelated titles for any text that matches nothing, including the app's own name, so a misheard or unknown title could play the wrong video. It was safe in the one unknown-title request, with a 3-title catalog returned as the fallback; a large catalog or a `continueWatching()` list is untested.
 
 ### 5. Context
 Annotate on-screen titles with `appEntityIdentifier` so Siri can resolve "this" to the title on screen (`skills/siri-ai.md`, "Context Siri also uses").
@@ -180,13 +212,15 @@ Annotate on-screen titles with `appEntityIdentifier` so Siri can resolve "this" 
 
 1. **Build**: metadata phase clean on every platform you ship (iOS and tvOS export separately; check both `Metadata.appintents/extract.actionsdata`).
 2. **Shortcuts app**: run each intent by hand.
-3. **Siri on a device**: "play X in YourApp", "watch X in YourApp", "play X" without the app name, the trailer, and add and remove. With SiriEvaluations, have `perform()` record what it played and check that record: the eval scores `playContent` as not called even when it ran. Check that the video actually appears on screen, not only that `perform()` ran: the measured probe only recorded the request, from an app already running in the background.
+3. **Siri on a device**: "play X in YourApp", "watch X in YourApp", "play X" without the app name, "play something in YourApp", a title you don't carry, the trailer, and add and remove. With SiriEvaluations, have `perform()` record what it played and check that record: the eval scores `playContent` as not called even when it ran. Check that the video actually appears on screen, not only that `perform()` ran: the measured probe only recorded the request, from an app already running in the background.
 
 ## Common Mistakes
 
 | Mistake | Cost | Fix |
 |---|---|---|
-| Waiting for the `VideoSearch` query before shipping | No Siri playback at all | Ship steps 2–3; the query is additive |
+| `VideoSearch` query that returns `[]` when the text matches nothing | "Play something in YourApp" gets "Done." and `playContent` doesn't run (27.3 RC, 1 request) | Return the `.unspecified` list instead, and test an unknown title (step 4) |
+| Treating the `VideoSearch` query as a replacement for step 2 | App-less "play X" didn't reach the query; trailer and watch-list intents still need findable entities; tvOS has no index (untested on a tvOS device) | Keep step 2; the query is additive |
+| `VideoSearch` query in the Mac Catalyst build | `does not conform to protocol 'IntentValueQuery'` | `#if !targetEnvironment(macCatalyst)` around the query |
 | Plain `EntityQuery` as the default query | Siri can't look titles up by name, and on tvOS no index exists to fall back on | `EntityStringQuery` |
 | `IndexedEntity` on the shared type | tvOS build fails `cannot find type 'IndexedEntity' in scope` | Conformance in a `#if !os(tvOS)` extension |
 | Video file in the macOS target | Build fails, even with `@available(macOS, unavailable)` | `#if !os(macOS) && !os(watchOS)` |

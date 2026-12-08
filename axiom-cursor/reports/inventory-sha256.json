@@ -928,18 +928,18 @@
     },
     {
       "path": "skills/axiom-integration/skills/app-intents-ref.md",
-      "sha256": "65b5241ed070ba98b47f300ceb2026860621e06d4210dd69bf68a214da1aa72d",
-      "bytes": 85521
+      "sha256": "0e2c91eeb39287bedcc87966cfb78aedef5e34ccc8e49248d21abca8cfbcbd5b",
+      "bytes": 85573
     },
     {
       "path": "skills/axiom-integration/skills/app-intents.md",
-      "sha256": "f712dc8ab82a8a6453618f02b69068160d2799502819cbb108db53d4e23e21a0",
-      "bytes": 16877
+      "sha256": "d8358874078c5a37e3988258c5f21413842082bba688628b5f4470cf870ab312",
+      "bytes": 16924
     },
     {
       "path": "skills/axiom-integration/skills/app-schemas-ref.md",
-      "sha256": "49f262826d16c10d87e74f2830a4700f6ac90d7aeb748603fe1352991dd16bfb",
-      "bytes": 49717
+      "sha256": "bca803e4718b3b9886644ecc2325b22aaaae247c84f21af8f380fcade4898d50",
+      "bytes": 49714
     },
     {
       "path": "skills/axiom-integration/skills/app-shortcuts-ref.md",
@@ -1023,13 +1023,13 @@
     },
     {
       "path": "skills/axiom-integration/skills/live-activities-ref.md",
-      "sha256": "02280837fe873c21f543b47f6c7be5ff6b30464b2fbbcee821039aa5e912546e",
-      "bytes": 11802
+      "sha256": "3173a2db368bc5530bd744c38a6634189c19b4a8c99542ac225fa25ff116511e",
+      "bytes": 11815
     },
     {
       "path": "skills/axiom-integration/skills/live-activities.md",
-      "sha256": "a588763d81b834b9da02ee2e46f60cf79789d58ec1ba6cb7b6ed66a5128d76da",
-      "bytes": 14500
+      "sha256": "f44ea52a3a86997a143ccadb9c7544d25f13b367cefc77dbb3df8f33a1e2f6d9",
+      "bytes": 14510
     },
     {
       "path": "skills/axiom-integration/skills/local-push-connectivity.md",
@@ -1078,8 +1078,8 @@
     },
     {
       "path": "skills/axiom-integration/skills/siri-ai.md",
-      "sha256": "0fb28b112cf881abc163e01d117710fc76a8e44ee959df2ac56084a7b46ab8cc",
-      "bytes": 37781
+      "sha256": "f02de3438a4e797611dae1b4c5e5fb7bea788f5b9d992a13888503b873d6bdb6",
+      "bytes": 40424
     },
     {
       "path": "skills/axiom-integration/skills/siri-audio-diag.md",
@@ -1098,8 +1098,8 @@
     },
     {
       "path": "skills/axiom-integration/skills/siri-evaluations-ref.md",
-      "sha256": "b04ce3e9a369fb6d352cb55a2ecc21dc80694eb38fc124b2b4d23f6fdbcc5dc3",
-      "bytes": 21644
+      "sha256": "2b49213e65154be933d352671b72ef9fb0e0acf9391fff4d3c3d7c0e863857b1",
+      "bytes": 22948
     },
     {
       "path": "skills/axiom-integration/skills/siri-notes-reminders.md",
@@ -1108,8 +1108,8 @@
     },
     {
       "path": "skills/axiom-integration/skills/siri-video.md",
-      "sha256": "df74c8db1f6a58e6e3ed34646c5e7b3a59e8bac4f4d73fb4dcb40b4db210e997",
-      "bytes": 12545
+      "sha256": "d7baf2515873333bee17c194ab30aab990c3662a0012b4ae37b07f7450e79573",
+      "bytes": 16642
     },
     {
       "path": "skills/axiom-integration/skills/storekit-ref.md",
@@ -1198,8 +1198,8 @@
     },
     {
       "path": "skills/axiom-macos/skills/sandbox-and-file-access.md",
-      "sha256": "a653e5fdb96003c3cf34e4b1b4973b7975dc468a46e5fceca7deac3a26483562",
-      "bytes": 25089
+      "sha256": "72613b0ce39d6bb3d216ddf09cd7983f6b7922d5a87c0715a9f6a9f8dad2f6f7",
+      "bytes": 25227
     },
     {
       "path": "skills/axiom-macos/skills/screencapturekit-ref.md",
@@ -1318,8 +1318,8 @@
     },
     {
       "path": "skills/axiom-media/skills/photo-library-ref.md",
-      "sha256": "117cdf3667319d5ae6f6aa87d887edca0ef34ec19d4038cca985a0ebb99c273e",
-      "bytes": 42462
+      "sha256": "b0cc50d70183579aa0ec6182b0724c2c4858e5dac71fd99194b3a35730c1710c",
+      "bytes": 42871
     },
     {
       "path": "skills/axiom-media/skills/photo-library.md",
@@ -1508,8 +1508,8 @@
     },
     {
       "path": "skills/axiom-performance/skills/xctrace-ref.md",
-      "sha256": "4b6eccc5f939e0d12ca7f7c57286cff58cdfd91a76b207e04fdef53324c9cfcd",
-      "bytes": 18528
+      "sha256": "3cbdc58628a45bf198663485f4548329897ab6f01a198fea55b97933da89d57d",
+      "bytes": 22049
     },
     {
       "path": "skills/axiom-security/SKILL.md",
@@ -1963,8 +1963,8 @@
     },
     {
       "path": "skills/axiom-xcode-mcp/skills/xcode-mcp-ref.md",
-      "sha256": "d3d56214855192c9794287e1cbcf456bab1915e7e772394aafa490abc30ebe3d",
-      "bytes": 50877
+      "sha256": "d31463a208acbfa7929c1d67c51e2d80d8ebe60df0eedeb9468bcfc33f0cc1a2",
+      "bytes": 51850
     },
     {
       "path": "skills/axiom-xcode-mcp/skills/xcode-mcp-setup.md",
@@ -1973,13 +1973,13 @@
     },
     {
       "path": "skills/axiom-xcode-mcp/skills/xcode-mcp-tools.md",
-      "sha256": "adbd2a6d64533bf63cb71665334bf38412d775e2d257ea65eec5e1dfbe5100f6",
-      "bytes": 23395
+      "sha256": "c5f9dd0349f74a1fc4e8b300906bc2842c50100159ab38579ac9559cfda552d2",
+      "bytes": 23610
     }
   ],
   "totals": {
     "files": 395,
-    "bytes": 8317520
+    "bytes": 8330939
   },
   "excludedMirrors": 32,
   "classes": {

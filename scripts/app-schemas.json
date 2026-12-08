@@ -1,5 +1,5 @@
 {
-  "xcode": "Xcode 27.3 (27C5035i)",
+  "xcode": "Xcode 27.3 (27C47)",
   "sdk": "iphoneos 27.3",
   "types": {
     "GeoToolbox.PlaceDescriptor": "iOS 26+, macOS 26+, visionOS 26+, watchOS 26+, tvOS 26+",
