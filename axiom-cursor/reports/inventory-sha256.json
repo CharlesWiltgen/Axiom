@@ -133,8 +133,8 @@
     },
     {
       "path": "agents/simulator-tester.md",
-      "sha256": "df729ad3c7d104791c3f93be0b1ea94bc1e6d1c63edb369c1e7c9742e4f11f73",
-      "bytes": 31859
+      "sha256": "0a776d1483e6de0daa35a4df395d975d8e80f78676d0ec3e70ed1107bb11ab2b",
+      "bytes": 32746
     },
     {
       "path": "agents/siri-ai-auditor.md",
@@ -1974,7 +1974,7 @@
   ],
   "totals": {
     "files": 394,
-    "bytes": 8364279
+    "bytes": 8365166
   },
   "excludedMirrors": 32,
   "classes": {

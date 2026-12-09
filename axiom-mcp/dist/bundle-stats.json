@@ -1,5 +1,5 @@
 {
-  "totalBytes": 14851055,
+  "totalBytes": 14851944,
   "skills": {
     "count": 317,
     "bytes": 8149558
@@ -10,10 +10,10 @@
   },
   "agents": {
     "count": 44,
-    "bytes": 808229
+    "bytes": 809118
   },
   "searchIndex": {
     "bytes": 5824676
   },
-  "generatedAt": "2026-12-09T17:35:42.011Z"
+  "generatedAt": "2026-12-09T18:07:57.143Z"
 }
