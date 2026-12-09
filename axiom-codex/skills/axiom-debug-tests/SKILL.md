@@ -146,13 +146,13 @@ grep -E "\.swift:[0-9]+" "<RUN_DIR>/xcodebuild.log"
 
 When a test can't find a UI element, determine whether the problem is in the test or the app BEFORE suggesting fixes:
 
-1. **Check the screenshot** — Is the expected element visible anywhere on screen?
-2. **If element is NOT visible**: Search the app source code for the element (grep for the expected text, identifier, or view name)
+1. **Check the exported UI hierarchy** (and any screenshot the test attached) — Is the expected element in it? If no `App UI hierarchy` file was exported, the app wasn't running when the test failed: check "Did the Test Crash?" and read the `Debug description for …` file, and don't conclude the element is missing.
+2. **If element is NOT in the hierarchy**: Search the app source code for the element (grep for the expected text, identifier, or view name)
    - Element not in source → **App bug**: element was never implemented. Report this — do NOT rewrite test queries. Do not search for partial matches or alternative element names. The element is missing, even if the developer says the test previously passed.
-   - Element in source but not rendered → **App bug**: element is in wrong view, behind a conditional, or not yet loaded. Report the specific issue. When the screenshot shows the wrong screen, verify the test's navigation steps against what's visible. If the test navigates correctly but the app fails to transition, this is an app navigation bug — do not add workarounds to the test.
-3. **If element IS visible**: The test query is wrong. Check accessibilityIdentifier, label text, element type.
+   - Element in source but not rendered → **App bug**: element is in wrong view, behind a conditional, or not yet loaded. Report the specific issue. When the hierarchy shows the wrong screen, verify the test's navigation steps against what's on screen. If the test navigates correctly but the app fails to transition, this is an app navigation bug — do not add workarounds to the test.
+3. **If element IS in the hierarchy**: The test query is wrong. Check accessibilityIdentifier, label text, element type.
 
-**Critical rule**: Do NOT iterate on test selector rewrites if the screenshot shows the element is missing from the UI. The test is correct — the app is incomplete.
+**Critical rule**: Do NOT iterate on test selector rewrites if the UI hierarchy shows the element is missing from the UI. The test is correct — the app is incomplete.
 
 ## Phase 4: Suggest Fixes
 
@@ -160,7 +160,7 @@ Based on pattern analysis, suggest specific code changes:
 
 ### Element Not Found Fix
 
-**If triage identified a test bug** (element visible but query wrong):
+**If triage identified a test bug** (element in the hierarchy but query wrong):
 
 ```swift
 // BEFORE (missing identifier)
@@ -292,11 +292,11 @@ Check result:
     ├─ Check for .ips crash artifacts → symbolicate them FIRST (Phase 3: "Did the Test Crash?")
     │   └─ pattern_tag guides the fix
     ├─ Export failure attachments
-    ├─ Read failure screenshot FIRST (multimodal analysis)
+    ├─ Read the exported UI hierarchy FIRST (and any screenshot the test attached)
     ├─ Analyze error pattern:
     │   ├─ Element not found:
-    │   │   ├─ Screenshot shows element → Fix test query/identifier
-    │   │   └─ Screenshot missing element → Search app source
+    │   │   ├─ Hierarchy shows element → Fix test query/identifier
+    │   │   └─ Hierarchy lacks element → Search app source
     │   │       ├─ Not implemented → Report: app needs this element
     │   │       └─ Wrong view/conditional → Report: app code bug
     │   ├─ Timeout → Check wait/timeout values
@@ -319,8 +319,8 @@ When analyzing failures, consider:
 
 ## Guidelines
 
-1. **Always export attachments** - Screenshots are invaluable
-2. **Read screenshots** - You're multimodal, analyze them
+1. **Always export attachments** - The UI hierarchy and query descriptions are invaluable
+2. **Read the UI hierarchy** - And any image the test attached; you're multimodal
 3. **One fix at a time** - Don't batch multiple changes
 4. **Verify each fix** - Re-run after each change
 5. **Get user confirmation** - Before editing code
@@ -338,7 +338,7 @@ When analyzing failures, consider:
 
 | Symptom | Quick Check | Likely Fix |
 |---------|-------------|------------|
-| "Failed to find element" | Screenshot shows element? | YES: Add identifier. NO: Check app source — element may not exist |
+| "Failed to find element" | UI hierarchy shows element? | YES: Add identifier. NO: Check app source — element may not exist |
 | "Timed out" | Check app loading | Increase timeout or optimize |
 | "Not hittable" | Keyboard visible? | Dismiss keyboard |
 | "Multiple matches" | Generic query? | Use specific identifier |
@@ -379,4 +379,4 @@ Explicit command: none — `axiom-run-tests` starts test-runner rather than this
 
 ## Scope
 
-Combines test-runner with intelligent failure analysis using screenshots, logs, and pattern recognition.
+Combines test-runner with intelligent failure analysis using the exported UI hierarchy, logs, and pattern recognition.
