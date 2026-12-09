@@ -73,8 +73,8 @@ Questions you can ask your assistant that will draw from this skill:
 - Replaying tests in Xcode Cloud
 
 ### Network Conditioning
-- An in-process `URLProtocol` harness that needs no sudo: latency and jitter, low bitrate, flaky or hard request failures, and offline, deterministic by default and CI-friendly
-- Network Link Conditioner and `dnctl` for conditioning the whole Mac, plus the on-device profile for real hardware
+- An in-process `URLProtocol` harness that needs no sudo: latency and jitter, low bitrate, flaky or hard request failures, and offline, applied to the app's real responses or to canned ones for deterministic, CI-friendly runs, with a log that shows which requests it conditioned
+- Network Link Conditioner, or `dnctl` with rules loaded into their own pf anchor so Internet Sharing and other pf users keep theirs, for conditioning the whole Mac, plus the on-device profile for real hardware
 - Optional toxiproxy for traffic the app's `URLSession` doesn't own; Axiom doesn't ship it, so the skill checks for it and falls back to the `URLProtocol` harness when it's missing
 - Running the same tests across device sizes and network speeds to catch failures that need both
 
