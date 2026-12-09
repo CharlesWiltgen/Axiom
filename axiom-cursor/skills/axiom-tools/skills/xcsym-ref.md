@@ -222,7 +222,7 @@ Top-level JSON emitted by `crash`:
 
 | Tier | Design target | Warns past | Contains |
 |---|---|---|---|
-| `summary` | ~2 KB | 4 KB | App, OS, exception, pattern_tag, crashed-thread top 3 frames, `images_summary` |
+| `summary` | ~2 KB | 4 KB | App, OS, exception, pattern_tag, crashed-thread top 5 frames, `images_summary` |
 | `standard` | ~12 KB | 50 KB | + full crashed thread, other threads' top frames, `images` |
 | `full` | n/a | 100 KB | + `all_threads` (every thread, every frame) |
 
@@ -247,10 +247,10 @@ Exit codes are subcommand-specific. Usage errors, tool errors, timeouts, and out
 | Code | Meaning | First thing to do |
 |---|---|---|
 | 0 | All images matched | — |
-| 2 | Input not found / unreadable / unsupported format OR main app dSYM missing | Check path exists; otherwise download the dSYM for the main UUID |
-| 3 | Main app UUID mismatch (or, when the main image has no UUID to check, any image's) | `xcsym find-dsym <uuid>` against the exact UUID from the crash |
-| 4 | Main app arch mismatch (or, when the main image has no UUID, any image's arch mismatch if none has a UUID mismatch) | User is on a different slice (arm64e vs arm64); use `find-dsym --arch` |
-| 7 | Main matched and other images missing/mismatched, or main unchecked and others missing | Partial success — frames in images whose dSYMs matched symbolicate, the rest won't |
+| 2 | Input not found / unreadable / unsupported format OR no dSYM found for the main image. The main image is the first used image: for `.ips` and `.crash` that's the crashed process's own executable (Apple's for `xctest`, a UI-test runner or `swiftpm-testing-helper`, so exit 2 is expected there; a Debug build's default `DEBUG_INFORMATION_FORMAT=dwarf` makes no dSYM either, yet its frames carried symbol, file and line because the build's intermediate files were on disk when the app crashed, measured); for MetricKit it's the first image met walking the first call stack from its leaf | Check the path exists. Expected for Apple executables and `dwarf` builds: check your own frames instead (`--format=standard` lists the whole crashed thread). For your own binary, fetch its dSYM or pass its folder in `--dsym-paths`, or rebuild with `DEBUG_INFORMATION_FORMAT=dwarf-with-dsym` (a `dwarf` build has none); then rerun with `--no-cache`, since the miss is cached for an hour |
+| 3 | Main app UUID mismatch; only with an explicit `--dsym`, since discovery matches by UUID | `xcsym find-dsym <uuid>` against the exact UUID from the crash |
+| 4 | Main app arch mismatch, including a discovered dSYM with the right UUID but the wrong slice | User is on a different slice (arm64e vs arm64); use `find-dsym --arch` |
+| 7 | Main matched and other images missing/mismatched | Partial success — frames in images whose dSYMs matched symbolicate, the rest won't |
 
 **`verify` — per-image-centric (note the 7 vs crash difference):**
 
@@ -274,7 +274,7 @@ Exit codes are subcommand-specific. Usage errors, tool errors, timeouts, and out
 
 **`list-dsyms`:** success/failure only (0/1/5/8); no symbolication-specific codes.
 
-On hang input (`bug_type=298`), `crash` exits 1 after writing a JSON reject to stdout of shape `{"tool":"xcsym","error":"hang_report","message":"...","input":"...","routing":"..."}`. Route the user to hang-diagnostics when you see `"error":"hang_report"`. A non-fatal EXC_RESOURCE report (CPU or wakeups warning) gets the same exit 1 with `"error":"non_fatal_resource"`: route it to `axiom-performance`.
+On hang input (`bug_type=298`), `crash` exits 1 after writing a JSON reject to stdout of shape `{"tool":"xcsym","error":"hang_report","message":"...","input":"...","routing":"..."}`. Route the user to hang-diagnostics when you see `"error":"hang_report"`. An EXC_RESOURCE report whose subtype says `NON-FATAL` or `WARNING` gets the same exit 1 with `"error":"non_fatal_resource"` (unless the SwiftUI update-loop rule fires, which lets it through as a crash): route it to `axiom-performance`.
 
 On unsupported input (anything that isn't `.ips`, MetricKit, Apple `.crash` text, or a `.xccrashpoint` bundle), `crash` exits 2 after writing `{"tool":"xcsym","error":"unsupported_format","message":"...","input":"...","routing":"..."}` to stdout. The routing field names the accepted formats.
 
@@ -314,22 +314,22 @@ Every `pattern_tag` xcsym can emit, with the rule that fires it:
 Source: `tools/xcsym/dsym.go`. Sources are tried first-hit-wins in this exact order:
 
 1. **Explicit path** — `--dsym`; applies to every image, so with it the other images report a UUID mismatch instead of being searched
-2. **UUID cache** — `~/Library/Caches/xcsym/uuid-index.json` (skip with `--no-cache`)
-3. **Spotlight** — `mdfind kMDItemContentType == com.apple.xcode.dsym` (skip with `--no-spotlight`)
-4. **Archives** — `~/Library/Developer/Xcode/Archives/**` (most recent first)
-5. **DerivedData** — `~/Library/Developer/Xcode/DerivedData/**/Build/Products/**`
+2. **UUID cache** — `~/Library/Caches/xcsym/uuid-index.json` (skip with `--no-cache`). A miss is remembered for an hour (`negative.json`); during that hour only `--dsym-paths` (or `XCSYM_DSYM_PATHS`) is searched for that UUID. A rebuild can keep the UUID (a `dwarf` → `dwarf-with-dsym` rebuild did, measured), so after rebuilding pass `--no-cache`, or the dSYM's folder in `--dsym-paths`
+3. **Spotlight** — `mdfind 'com_apple_xcode_dsym_uuids == "<UUID>"'` (skip with `--no-spotlight`)
+4. **Archives** — `~/Library/Developer/Xcode/Archives/**`
+5. **DerivedData** — `~/Library/Developer/Xcode/DerivedData/**`
 6. **Frameworks (cwd scan)** — walks the current working directory (no flag adds roots to this scan) for `*.xcframework`, `Carthage/Build`, and Pods layouts. Bounded by `XCSYM_FRAMEWORK_SCAN_TIMEOUT` (Go duration or integer seconds; default `500ms`) so an unrelated monorepo checkout can't stall discovery. An exhausted budget is swallowed as "no match" and the chain continues.
 7. **Downloads** — `~/Downloads/**` (for drag-and-dropped `App.dSYM.zip` files)
 8. **Toolchain** — current Xcode toolchain (system Swift dylibs bundled with Xcode.app)
 9. **Extra roots** (source `env`) — `--dsym-paths` (colon-separated), searched last; without the flag, `XCSYM_DSYM_PATHS` instead. The flag replaces the variable rather than adding to it
 
-`find-dsym` follows the same chain minus step 1 (it takes no `--dsym`). `list-dsyms --source=<name>` restricts scanning to a single root by name.
+Each root is walked once per run and each dSYM's UUIDs read once, then reused for every image. `find-dsym` follows the same chain minus step 1 (it takes no `--dsym`). `list-dsyms --source=<name>` restricts scanning to a single root by name.
 
 ## Troubleshooting
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| Exit 2, "main dSYM missing" | No archive for that UUID on this machine | Download the archive from App Store Connect; or pass its location in `--dsym-paths` (`XCSYM_DSYM_PATHS` applies only without that flag) |
+| Exit 2, "main dSYM missing" | No archive for that UUID on this machine, or a miss from the last hour is cached | Download the archive from App Store Connect and rerun with `--no-cache` (the failed run cached the miss for an hour); or pass its location in `--dsym-paths`, which is searched even then (`XCSYM_DSYM_PATHS` applies only without that flag) |
 | Exit 3, main UUID mismatch | Crash came from a different build than the archive on disk | `xcsym find-dsym <uuid>` against the exact UUID from the crash |
 | Exit 4, main arch mismatch | arm64 vs arm64e slice mismatch | Pass `--arch` to `find-dsym`; verify the archive contains the slice |
 | Exit 7, "main matched, others missing" | Third-party frameworks shipped without dSYMs | Expected for stripped dependencies; main app frames symbolicate |
@@ -339,7 +339,8 @@ Source: `tools/xcsym/dsym.go`. Sources are tried first-hit-wins in this exact or
 | `pattern_tag="unclassified"` | No rule matched | Read `pattern_reason` for inspected fields; file a gap report |
 | `size_warning` in output | Tier exceeded its warn threshold (4 KB summary / 50 KB standard / 100 KB full) | Switch to the next smaller tier — the warning text names it |
 | `{"error":"hang_report"}` on stdout, exit 1 | `.ips` is a hang (`bug_type=298`), not a crash | Use hang-diagnostics skill; `crash` rejects hangs by design |
-| `crash`/`verify` takes minutes on a long-lived dev machine | Per-image walks of a huge `~/Library/Developer/Xcode/DerivedData/**` (the `--no-cache`/`--no-spotlight` flags don't skip these) | Add `--no-defaults` to bypass all default search roots (Archives/DerivedData/Downloads/Toolchain/Frameworks(cwd)) — symbolicates from `--dsym`, the UUID cache, Spotlight and `--dsym-paths` (or `XCSYM_DSYM_PATHS` without it) only; add `--no-cache`/`--no-spotlight` to narrow further. Images found nowhere report Missing |
+| `{"error":"non_fatal_resource"}` on stdout, exit 1 | `.ips` is an `EXC_RESOURCE` whose subtype says `NON-FATAL` or `WARNING` | Route to `axiom-performance`; not a crash |
+| `crash`/`verify` takes tens of seconds on a long-lived dev machine | The first run reads every dSYM under the default roots (`~/Library/Developer/Xcode/DerivedData/**` above all) once: 401 dSYMs and a 71-image simulator crash took 19 s, measured. For an hour, later runs hit the cache for misses | Add `--no-defaults` to bypass all default search roots (Archives/DerivedData/Downloads/Toolchain/Frameworks(cwd)) — symbolicates from `--dsym`, the UUID cache, Spotlight and `--dsym-paths` (or `XCSYM_DSYM_PATHS` without it) only; add `--no-cache`/`--no-spotlight` to narrow further. Images found nowhere report Missing |
 
 ## Resources
 

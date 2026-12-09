@@ -162,10 +162,15 @@ Skip: `*/Pods/*`, `*/Carthage/*`, `*/.build/*`, `*/DerivedData/*`, `*/scratch/*`
 **Before analyzing the Swift source, read and symbolicate the crash.** Read the `.ips` first: v1 is one JSON object, v2 is a header line then a JSON body. Take `exception.type`/`subtype` and the crashed thread (`threads[faultingThread]`, else the one with `triggered: true`); its frames always carry `imageIndex`/`imageOffset`, and `symbol` may be missing. This agent only reads and searches, so it cannot run the commands below: if symbols are missing, finish what the `.ips` shows and ask for their output in your result. If you are following this procedure inline and can run shell commands, run them yourself.
 
 ```bash
-# List recent crashes
-ls -lt ~/Library/Logs/DiagnosticReports/*.ips 2>/dev/null | head -5
+# List recent crashes by the app or test runner (DiagnosticReports holds every process's)
+# (swift test runs Swift Testing inside swiftpm-testing-helper, so its crashes carry that name; measured)
+# then keep only those whose time falls in the test run
+ls -lt ~/Library/Logs/DiagnosticReports | grep -E ' (<App>|<UITestTarget>-Runner|xctest|swiftpm-testing-helper)-[0-9]{4}-[^ ]*\.ips$' | head -5
 
-# Full triage in one call (reads pattern_tag, crashed-thread frames, dSYM matches)
+# Full triage in one call (reads pattern_tag, crashed-thread frames, dSYM matches). A reject on stdout is not a
+# crash: hang_report -> hang diagnostics; non_fatal_resource -> axiom-performance; unsupported_format -> not a report.
+# Exit 2 is expected for xctest, UI-test runner and swiftpm-testing-helper reports (their executable is Apple's)
+# and for a Debug build's app report (Debug's default dwarf format makes no dSYM). Read the frames.
 xcsym crash --format=summary <path-to-ips>
 ```
 
@@ -179,9 +184,9 @@ Use the returned `pattern_tag` to route the fix:
 | `bad_memory_access` | Dangling reference (often weak-var captured in a Task after deallocation) |
 | `objc_exception` | NSException thrown from framework code — check `crashed_thread` for the origin |
 | `jetsam_oom` | Test accumulated memory (suite-level shared state) — run with `.serialized` |
-| `unclassified` | No rule matched. Common for Swift traps in test binaries: a force-unwrap of nil crashes as `EXC_BREAKPOINT`/SIGTRAP with an **empty** `exception.subtype` and no message anywhere in the `.ips` (the Swift runtime writes `Fatal error: Unexpectedly found nil...` to stderr, not to the report), so subtype-based rules cannot fire. Read `pattern_reason`, then the crashed-thread frames and the test log's `Fatal error:` line |
+| `unclassified` | No rule matched. Common for Swift traps in test binaries: a force-unwrap of nil crashes as `EXC_BREAKPOINT`/SIGTRAP with an **empty** `exception.subtype` and no message anywhere in the `.ips` (the Swift runtime writes `Fatal error: Unexpectedly found nil...` to stderr, not to the report), so subtype-based rules cannot fire. Read `pattern_reason`, then the crashed-thread frames and the `Fatal error:` line: in the test log under `swift test`, but for a UI test's app only in the simulator's log (`xcrun simctl spawn <UDID> log show --start "<run start>" --predicate 'process == "<App>" AND eventMessage CONTAINS "Fatal error"'`; the result bundle had no console log, measured). Without a shell, give the user that command, naming what to substitute (the simulator's UUID, the run's start time, the app's executable name) and which line to keep: the one whose PID matches the report's `pid` |
 
-Skip this pattern only when no `.ips` was produced (tests failed via assertion, not crash).
+Skip this pattern only when no `.ips` from the app or test runner falls in the run window; then say no crash report was found, not that the test failed by assertion (a hang, a timeout, a report not yet written or a CI-only failure look the same).
 
 ### Pattern 7: `#expect` with Date Comparisons (LOW)
 
@@ -243,7 +248,16 @@ Grep: @Suite\s+struct|@Suite\s*\(
 
 **Pattern 6 - Test-generated crashes**:
 ```
-Glob: ~/Library/Logs/DiagnosticReports/*.ips (modified since test run)
+Glob, one call per name, in /Users/<you>/Library/Logs/DiagnosticReports (an absolute path; if you don't know
+# the home folder, say so in your result): <App>-2*.ips, <UITestTarget>-Runner-2*.ips, xctest-2*.ips,
+# swiftpm-testing-helper-2*.ips (swift test runs Swift Testing in that helper); when you know the run's date,
+# narrow to <name>-YYYY-MM-DD-*.ips. Never glob *.ips: DiagnosticReports often holds hundreds of reports and
+# a capped result drops the newest (Claude Code's Glob returns at most 100, oldest first; measured). If a
+# result says it was truncated, don't conclude that no report fell in the window. Keep those whose first-line
+# "timestamp" falls in the test run (allow ~30 s after its end: reports are written after the crash).
+# Take the run's start and end from the user or a test log they point to (ask in your result). Without them, list
+# the matching reports with their timestamps as unattributed and don't diagnose from them. Local reports
+# never explain a failure seen only in CI.
 # Read each, then get it symbolicated as Pattern 6 describes, for pattern_tag + crashed frames
 ```
 
@@ -353,7 +367,7 @@ swift test --filter "TestName" --maximum-repetitions 100
 **CRITICAL**: Will definitely fail
 - Missing `confirmation` for async callbacks (intermittent)
 - Missing `@MainActor` for UI tests (build failure in every language mode, not a flake)
-- Test-generated crashes (`.ips` artifacts) — run xcsym before diagnosing
+- Test-generated crashes (`.ips` artifacts) — get the crash symbolicated (Pattern 6) before diagnosing
 
 **HIGH**: Likely to cause parallel execution failures
 - Shared mutable state (`static var`)

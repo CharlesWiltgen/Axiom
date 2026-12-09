@@ -76,10 +76,13 @@ xcodebuild -scheme YourApp \
 # - Core user flows complete without crash
 # - Edge cases: no network, low storage, interruptions
 
-# After testing, symbolicate any crashes to catch reviewer-blocking bugs early:
-ls ~/Library/Logs/DiagnosticReports/*.ips 2>/dev/null
-xcsym crash --format=summary <path>
-# A non-empty pattern_tag during pre-flight = a guaranteed 2.1 rejection
+# After testing, symbolicate your app's crashes to catch reviewer-blocking bugs early.
+# Device crash reports are not in ~/Library/Logs/DiagnosticReports (that holds the Mac's and
+# the Simulator's): get them from Xcode's Devices and Simulators window, or copy them with
+# xcrun devicectl device copy from --domain-type systemCrashLogs (see its --help).
+xcsym crash --format=summary <path-to-YourApp-ips>
+# pattern_tag names a known cause (unclassified = no rule matched). Any crash of your app on a
+# critical path is likely to be rejected under Guideline 2.1, whatever the tag.
 ```
 
 **Why it works**: Simulator hides real-device constraints — memory limits, cellular networking behavior, hardware-specific APIs, thermal throttling. App Review tests on physical devices.

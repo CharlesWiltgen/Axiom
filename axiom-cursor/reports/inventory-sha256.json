@@ -133,8 +133,8 @@
     },
     {
       "path": "agents/simulator-tester.md",
-      "sha256": "46ff8010abd9fc7cda46c511337d138e493d82306e634471a22d20705f6c1a9a",
-      "bytes": 19067
+      "sha256": "df729ad3c7d104791c3f93be0b1ea94bc1e6d1c63edb369c1e7c9742e4f11f73",
+      "bytes": 31859
     },
     {
       "path": "agents/siri-ai-auditor.md",
@@ -193,13 +193,13 @@
     },
     {
       "path": "agents/test-debugger.md",
-      "sha256": "30ce7ae53366c02c813b623529a9e45c4a839a0d1ca7684b038cc5460d5f31d5",
-      "bytes": 13688
+      "sha256": "4be8c4631dd959c4a0165700b614d6405e1ba4743d9c5e852265f626b234891d",
+      "bytes": 19389
     },
     {
       "path": "agents/test-failure-analyzer.md",
-      "sha256": "8aa95ebae1186e63cc7a910f24266917a92848f91eca6510d8d28f8bc61a793c",
-      "bytes": 17032
+      "sha256": "bb52644306a3bf830aa6371fa337ea3df9afd090dbedbef3512efb7681a77229",
+      "bytes": 19295
     },
     {
       "path": "agents/test-runner.md",
@@ -553,8 +553,8 @@
     },
     {
       "path": "skills/axiom-build/skills/xcode-debugging.md",
-      "sha256": "a5c75a5f4becc6296191f27d92cc62262162581d0b7f24029bcac5e3f8d604c5",
-      "bytes": 13946
+      "sha256": "7b2344b29f7d02dce14b1b9ae12113b969dfcd8f27cdc44fd91cbf1c6a2b934b",
+      "bytes": 14747
     },
     {
       "path": "skills/axiom-concurrency/SKILL.md",
@@ -1608,8 +1608,8 @@
     },
     {
       "path": "skills/axiom-shipping/skills/app-store-submission.md",
-      "sha256": "fb47c39f7f39943a8d24bfcec30e4fb2275b917cda68cf08edd351ae6d8fc11e",
-      "bytes": 33781
+      "sha256": "167681ea488d0bc0895e3e7b8eaae15d6c39e10ddfa8de09d019a2a424218c86",
+      "bytes": 34118
     },
     {
       "path": "skills/axiom-shipping/skills/asc-mcp.md",
@@ -1788,8 +1788,8 @@
     },
     {
       "path": "skills/axiom-testing/skills/ui-testing.md",
-      "sha256": "2881830e7ced91812212365d8f0c89dc43cf6696125122fe2f02125a4edb6ee0",
-      "bytes": 53834
+      "sha256": "14458b174e4b07220b735a969fc06b753d682e2e4d226c629e5e338ffd89b95c",
+      "bytes": 69781
     },
     {
       "path": "skills/axiom-testing/skills/xctest-automation.md",
@@ -1828,8 +1828,8 @@
     },
     {
       "path": "skills/axiom-tools/skills/xcsym-ref.md",
-      "sha256": "1375cb04954032803529ef494dc41698a15b215cbe7140e288a6ba568861e12e",
-      "bytes": 27867
+      "sha256": "925aac7614aa416a587671a00eee62ade723cc6e3d54d2089dcfce615d04b340",
+      "bytes": 29509
     },
     {
       "path": "skills/axiom-uikit/SKILL.md",
@@ -1974,7 +1974,7 @@
   ],
   "totals": {
     "files": 394,
-    "bytes": 8324796
+    "bytes": 8364279
   },
   "excludedMirrors": 32,
   "classes": {

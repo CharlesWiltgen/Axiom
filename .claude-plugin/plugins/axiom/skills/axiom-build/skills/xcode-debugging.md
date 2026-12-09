@@ -207,7 +207,7 @@ Test/build failing?
 ├─ Tests hang indefinitely?
 │  └─ Check simctl list → reboot simulator
 ├─ Tests crash?
-│  └─ Check ~/Library/Logs/DiagnosticReports/*.crash
+│  └─ Check ~/Library/Logs/DiagnosticReports/*.ips
 └─ Code logic bug?
    └─ Use systematic-debugging skill instead
 ```
@@ -281,14 +281,23 @@ Device-only bugs often need a *confluence* of conditions (e.g. landscape + a spe
 
 ```bash
 # Recent crashes
-ls -lt ~/Library/Logs/DiagnosticReports/*.crash | head -5
+ls -lt ~/Library/Logs/DiagnosticReports | grep '\.ips$' | head -5
 
-# Symbolicate a single address (if you have .dSYM)
-xcrun atos -o YourApp.app.dSYM/Contents/Resources/DWARF/YourApp \
-  -arch arm64 -l 0x100000000 0x<address>
+# Triage a report: pattern + symbolicated crashed thread (Axiom's xcsym)
+xcsym crash --format=summary MyCrash.ips
 
 # Symbolicate an entire crash log at once (LLDB Python script, may vary by Xcode version)
 xcrun crashlog MyCrash.ips
+
+# Symbolicate one frame. -o is the .dSYM's DWARF file (DEBUG_INFORMATION_FORMAT=dwarf-with-dsym; Debug's default
+# dwarf makes none) or, while the build's intermediate files exist, the built binary itself. Its UUID
+# (xcrun dwarfdump --uuid) must match the report's: a rebuilt binary named the wrong function (measured).
+# With ENABLE_DEBUG_DYLIB on (Debug), the code is in YourApp.debug.dylib; otherwise in YourApp.
+# The .ips gives that image's "base" (usedImages) and each frame's "imageOffset", both in decimal:
+# -l is the base and the address is base + imageOffset, minus 1 for a caller frame (any below the top
+# of its thread), or atos names the wrong line.
+xcrun atos -o YourApp.app.dSYM/Contents/Resources/DWARF/YourApp.debug.dylib \
+  -arch arm64 -l "$(printf '0x%x' <base>)" "$(printf '0x%x' $((<base> + <imageOffset> - 1)))"
 ```
 
 ## Common Mistakes

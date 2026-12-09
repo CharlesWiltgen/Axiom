@@ -34,52 +34,59 @@ RUN → CAPTURE → ANALYZE → SUGGEST → FIX → VERIFY → REPORT
 
 ## Phase 1: Run Tests
 
+Test on the simulator the user named, or list them (`xcrun simctl list devices available`) and confirm one. Never take the first booted simulator: another session's may be booted. Later steps call its UUID `<UDID>`.
+
 ```bash
 # Inventory running builds first (exit 1 = none, 0 = listed, 2/3 = inventory failed)
 pgrep -lx xcodebuild; echo "pgrep exit=$?"
 
-# Get booted simulator; print it, because shell variables do not persist between tool calls
-BOOTED_UDID=$(xcrun simctl list devices -j | jq -r '.devices | to_entries[] | .value[] | select(.state == "Booted") | .udid' | head -1)
-echo "BOOTED_UDID=$BOOTED_UDID"
+UDID='REPLACE_WITH_CONFIRMED_SIMULATOR_UUID'
 
 # Fresh run directory: xcodebuild refuses an existing result bundle, and concurrent runs must
 # not share files. Shell variables do not persist between tool calls; reuse the printed paths.
 RUN_DIR=$(mktemp -d "${TMPDIR:-/tmp}/axiom-debug.XXXXXX")
 RESULT_PATH="$RUN_DIR/result.xcresult"
+touch "$RUN_DIR/start"   # the crash-report window starts here (Phase 3)
 
 # Run specific failing tests
 xcodebuild test \
   -scheme "<SCHEME_NAME>UITests" \
-  -destination "platform=iOS Simulator,id=$BOOTED_UDID" \
+  -destination "platform=iOS Simulator,id=$UDID" \
   -resultBundlePath "$RESULT_PATH" \
   -only-testing:"<TARGET>/<TestClass>/<testMethod>" \
   > "$RUN_DIR/xcodebuild.log" 2>&1
 # Redirect to a file — never pipe xcodebuild through `tee`/`grep`/`tail` (a pipe orphans
 # the build if interrupted). Structured results come from $RESULT_PATH below.
 
-echo "Log: $RUN_DIR/xcodebuild.log  Results: $RESULT_PATH"
+echo "RUN_DIR=$RUN_DIR  Log: $RUN_DIR/xcodebuild.log  Results: $RESULT_PATH"
 ```
 
 ## Phase 2: Capture Evidence
 
 ```bash
-# Export failure attachments
+# Export the failing test's attachments (<RESULT_PATH> is the path Phase 1 printed). Not
+# --only-failures: on Xcode 27.3 it exported nothing for a failed UI test, because none of the
+# test's attachments was marked as the failure's (measured).
 ATTACHMENTS_DIR=$(mktemp -d "${TMPDIR:-/tmp}/axiom-debug-failures.XXXXXX")
+echo "ATTACHMENTS_DIR=$ATTACHMENTS_DIR"   # later steps read the exported files from here
 
+# Get detailed test results (failure messages with file and line, and each test's nodeIdentifier)
+xcrun xcresulttool get test-results tests --path "<RESULT_PATH>" > "$ATTACHMENTS_DIR/test-results.txt"
+jq -r '.. | objects | select(.nodeType? == "Test Case" and .result? == "Failed") | .nodeIdentifier' "$ATTACHMENTS_DIR/test-results.txt"
+
+# Then export one failed test's attachments by its nodeIdentifier (e.g. MyAppUITests/testMissingElement()).
+# For another failed test, use a new mktemp -d directory: a second export into this one left the
+# first test's manifest.json in place (measured).
 xcrun xcresulttool export attachments \
-  --path "$RESULT_PATH" \
-  --output-path "$ATTACHMENTS_DIR" \
-  --only-failures
+  --path "<RESULT_PATH>" \
+  --output-path "<ATTACHMENTS_DIR>" \
+  --test-id "<nodeIdentifier>"
 
-# Read manifest
-cat "$ATTACHMENTS_DIR/manifest.json" | jq '.attachments[] | {name, testName, uniformTypeIdentifier}'
-
-# Get console logs
-xcrun xcresulttool get log --path "$RESULT_PATH" --type console > "$ATTACHMENTS_DIR/console.log"
-
-# Get detailed test results
-xcrun xcresulttool get test-results tests --path "$RESULT_PATH" > "$ATTACHMENTS_DIR/test-results.txt"
+# List the exported files: test, attachment name, file
+jq -r '.[] | .testIdentifier as $t | .attachments[] | "\($t)  \(.suggestedHumanReadableName)  ->  \(.exportedFileName)"' "<ATTACHMENTS_DIR>/manifest.json"
 ```
+
+On Xcode 27.3 a failed UI test exported no screenshot (measured). It exported a screen recording (`.mp4`, which you can't read), the app's UI hierarchy if the app was still running (`App UI hierarchy for …`, a `.txt` listing every element with its type, identifier, label and frame), and, for a query that found nothing, a `Debug description for …` `.txt` with the query chain. Read those two text files; read a `.png` or `.jpeg` only if the test attached one itself. `xcresulttool get log --type console` printed `No console log available` for UI tests, so don't use it for the app's output.
 
 ## Phase 3: Analyze Failures
 
@@ -88,12 +95,22 @@ xcrun xcresulttool get test-results tests --path "$RESULT_PATH" > "$ATTACHMENTS_
 Before running UI-failure pattern recognition, check whether the test produced a crash artifact. A crash needs symbolication first — surface error messages from `xcodebuild` point at the test harness, not the actual crash site.
 
 ```bash
-# Any .ips produced during or just after the test run?
-ls -lt ~/Library/Logs/DiagnosticReports/*.ips 2>/dev/null | head -5
+# The test's own crash report, if the result bundle holds one (exported in Phase 2)
+jq -r '.[].attachments[] | select(.suggestedHumanReadableName | startswith("Crash Log")) | .exportedFileName' "<ATTACHMENTS_DIR>/manifest.json"
+
+# Without one: reports written since Phase 1's mark by the app or the test runner. DiagnosticReports
+# holds every process's, and the crash reporter writes a report seconds after the process dies, so poll.
+for i in $(seq 1 30); do find ~/Library/Logs/DiagnosticReports -newer "<RUN_DIR>/start" \( -name '<App>-[0-9][0-9][0-9][0-9]-*.ips' -o -name '<UITestTarget>-Runner-[0-9][0-9][0-9][0-9]-*.ips' -o -name 'xctest-[0-9][0-9][0-9][0-9]-*.ips' \) | grep . && break; sleep 1; done
 
 # Full triage — pattern_tag + symbolicated crashed thread in one call
 Call `axiom_xcsym_crash` with `file` and `format: "summary"`.
 ```
+
+A `Crash Log` attachment is the test's own report: `<ATTACHMENTS_DIR>/<file>` is the path to triage (on Xcode 27.3 the app's crash was attached, with the same PID and content as its copy in DiagnosticReports; measured). `<RUN_DIR>` is the directory Phase 1 printed, `<App>` the app's `CFBundleExecutable` (`xcrun simctl appinfo <UDID> <bundle-id>`), and `<UITestTarget>` the UI-test target's name. If `find` says the `start` file doesn't exist, the window is unknown: don't conclude there was no crash. There is no PID check here, so anything else that ran the same executable since the mark (another simulator, a later launch, a Mac build) can match: when that's possible, say the report may not be this test's.
+
+First check xcsym's stdout for a reject. `{"error":"hang_report"}` (exit 1) is a hang: route to `axiom-performance (skills/hang-diagnostics.md)`. `{"error":"non_fatal_resource"}` (exit 1) is a non-fatal `EXC_RESOURCE` diagnostic or warning, not a crash: report it as a performance finding (`axiom-performance`) and continue with Failure Pattern Recognition. `{"error":"unsupported_format"}` (exit 2) means the file isn't a crash report: skip it and use the next match.
+
+Exit 2 with report JSON on stdout means xcsym found no dSYM for the crashed process's main executable; exit 2 with only a `cannot read` message on stderr means the path is wrong or unreadable. With JSON it doesn't block triage: for `xctest-` and `<UITestTarget>-Runner-` reports the executable is Apple's, and a Debug build's default `DEBUG_INFORMATION_FORMAT=dwarf` makes no dSYM, so exit 2 is expected for both. Look for your app's and test's frames instead. The summary keeps the crashed thread's top 5, which can all be system frames (an Objective-C exception's usually are); if none of yours is there, run `axiom_xcsym_crash` with `file` and `format: "standard"`, which lists the whole crashed thread. From a simulator Debug build, the app's frames came back with symbol, file and line and no dSYM, because the build's intermediate files were on disk when the app crashed (measured). A frame of yours with no `symbol` needs the dSYM. Check whether the build makes one, writing to a file and never piping xcodebuild: `xcodebuild -showBuildSettings test -scheme <SCHEME_NAME>UITests -configuration Debug > "<RUN_DIR>/settings.txt"` (with `test` the UI-test target is listed too; without an action only the app's target was, measured), then `grep -E 'Build settings for action|DEBUG_INFORMATION_FORMAT' "<RUN_DIR>/settings.txt"` and read the value under each target. `dwarf` produces no `.dSYM`: rerun Phase 1 with `DEBUG_INFORMATION_FORMAT=dwarf-with-dsym` appended to `xcodebuild`, then run `axiom_xcsym_crash` with `file`, `format: "summary"` and `noCache: true`, because the rebuild kept the binary's UUID and xcsym remembers a miss for an hour (measured). Exit 7 means the main image's dSYM matched and some others didn't, which is usually enough.
 
 Feed the returned `pattern_tag` to the fix plan:
 
@@ -104,8 +121,7 @@ Feed the returned `pattern_tag` to the fix plan:
 | `swift_fatal_error` | Production code hit a `precondition`/`fatalError` under the test's input |
 | `jetsam_oom` | Test suite accumulated memory — add `.serialized` trait or reset shared state |
 | `objc_exception` | NSException from a framework — read `crashed_thread.frames` for the origin |
-
-If xcsym returns exit 2/3 ("main dSYM missing / UUID mismatch"), the crash came from a build xcsym can't find — build Debug against the same commit and retry.
+| `unclassified` | No rule matched. A Swift trap (a force-unwrap of nil) lands here as `EXC_BREAKPOINT`/SIGTRAP with an empty subtype (measured under `swift test` and on a simulator): read `pattern_reason` and the crashed-thread frames, then the trap's message, which the app logged before dying: `xcrun simctl spawn <UDID> log show --start "$(stat -f '%Sm' -t '%Y-%m-%d %H:%M:%S' "<RUN_DIR>/start")" --predicate 'process == "<App>" AND eventMessage CONTAINS "Fatal error"' --style compact`. It prints lines like `MyApp[69831:…] … MyAppApp.swift:47: Fatal error: Unexpectedly found nil while unwrapping an Optional value` (measured); use the one whose PID matches the report's `pid`, since later runs' traps appear too |
 
 ### Failure Pattern Recognition
 
@@ -122,15 +138,14 @@ If xcsym returns exit 2/3 ("main dSYM missing / UUID mismatch"), the crash came 
 ### Analysis Workflow
 
 ```bash
-# 1. Analyze failure screenshot FIRST
-# (Read the exported screenshot - you're multimodal)
+# 1. Read the exported UI hierarchy FIRST (and any screenshot the test attached) in <ATTACHMENTS_DIR>
 # Confirm: does the expected element appear in the UI?
 
 # 2. Check error message
-grep -A5 "Failure:" "$RUN_DIR/xcodebuild.log"
+grep -A5 "Failure:" "<RUN_DIR>/xcodebuild.log"
 
 # 3. Find file and line
-grep -E "\.swift:[0-9]+" "$RUN_DIR/xcodebuild.log"
+grep -E "\.swift:[0-9]+" "<RUN_DIR>/xcodebuild.log"
 
 # 4. Read the test code
 # (Use Read tool on the file:line from above)
@@ -234,9 +249,11 @@ Shall I apply this fix?
 ```bash
 # Re-run ONLY the failing test into a new result bundle
 VERIFY_PATH="$(mktemp -d "${TMPDIR:-/tmp}/axiom-verify.XXXXXX")/result.xcresult"
+touch "${VERIFY_PATH%/result.xcresult}/start"   # check this run for crashes as in Phase 3, with this directory
+echo "Verify dir: ${VERIFY_PATH%/result.xcresult}"
 xcodebuild test \
   -scheme "<SCHEME_NAME>UITests" \
-  -destination "platform=iOS Simulator,id=$BOOTED_UDID" \
+  -destination "platform=iOS Simulator,id=<UDID>" \
   -resultBundlePath "$VERIFY_PATH" \
   -only-testing:"<TARGET>/<TestClass>/<testMethod>" \
   > "${VERIFY_PATH%/result.xcresult}/xcodebuild.log" 2>&1
