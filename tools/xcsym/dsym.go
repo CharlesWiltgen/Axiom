@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -54,6 +55,46 @@ type Discoverer struct {
 	opts DiscovererOptions
 	mu   sync.Mutex
 	mem  map[string]DsymEntry // in-process memoization (uppercase UUID key)
+	// reads memoizes dwarfdump results per dSYM binary for this run: a crash
+	// with dozens of images otherwise re-reads every dSYM under every root once
+	// per missing image (71 images x 401 dSYMs took 8.5 min, measured).
+	reads uuidReadMemo
+}
+
+type uuidReadMemo struct {
+	mu    sync.Mutex
+	m     map[string][]UUIDEntry
+	roots map[string]rootIndex
+}
+
+type uuidReadMemoKey struct{}
+
+// readBundleUUIDs reads bin's UUIDs through the run's memo when ctx carries
+// one. A read dwarfdump rejected (a file that isn't Mach-O) is kept as no
+// UUIDs; any other failure (a timeout, a kill or crash by signal, a fork that failed) is retried.
+func readBundleUUIDs(ctx context.Context, bin string) ([]UUIDEntry, error) {
+	memo, _ := ctx.Value(uuidReadMemoKey{}).(*uuidReadMemo)
+	if memo == nil {
+		return readUUIDsFn(ctx, bin)
+	}
+	memo.mu.Lock()
+	cached, ok := memo.m[bin]
+	memo.mu.Unlock()
+	if ok {
+		return cached, nil
+	}
+	uuids, err := readUUIDsFn(ctx, bin)
+	var rejected *exec.ExitError
+	if err != nil && !(errors.As(err, &rejected) && rejected.Exited()) {
+		return nil, err
+	}
+	memo.mu.Lock()
+	if memo.m == nil {
+		memo.m = map[string][]UUIDEntry{}
+	}
+	memo.m[bin] = uuids
+	memo.mu.Unlock()
+	return uuids, err
 }
 
 // DsymEntry describes a dSYM on disk that matches a given UUID.
@@ -127,6 +168,7 @@ func (d *Discoverer) Find(ctx context.Context, uuid, arch string) (*DsymEntry, e
 		return &e, nil
 	}
 	d.mu.Unlock()
+	ctx = context.WithValue(ctx, uuidReadMemoKey{}, &d.reads)
 
 	// 0. Per-UUID explicit — highest precedence, narrowest scope.
 	if path, ok := d.opts.ExplicitByUUID[uuid]; ok {
@@ -145,6 +187,15 @@ func (d *Discoverer) Find(ctx context.Context, uuid, arch string) (*DsymEntry, e
 	// 2. Persistent cache (fast path across invocations).
 	if !d.opts.SkipCache && d.opts.Cache != nil {
 		if d.opts.Cache.IsNegative(uuid) {
+			// The miss may predate a rebuild that kept the UUID, so paths the
+			// caller named (--dsym-paths, XCSYM_DSYM_PATHS) are still searched.
+			entry, err := d.findInEnvPaths(ctx, uuid, arch)
+			if err != nil {
+				return nil, err
+			}
+			if entry != nil {
+				return d.memo(uuid, *entry), nil
+			}
 			return nil, fmt.Errorf("%w for UUID %s (negative cache)", ErrNotFound, uuid)
 		}
 		if ce, ok := d.opts.Cache.Get(uuid); ok {
@@ -325,7 +376,7 @@ func (d *Discoverer) findInFrameworks(ctx context.Context, uuid, arch string) (*
 	if len(roots) == 0 {
 		return nil, nil
 	}
-	scanCtx, cancel := context.WithTimeout(ctx, DefaultFrameworkScanTimeout())
+	scanCtx, cancel := context.WithTimeout(withBudgetedScan(ctx), DefaultFrameworkScanTimeout())
 	defer cancel()
 	entry, err := walkRoots(scanCtx, roots, uuid, arch, "frameworks")
 	if err != nil {
@@ -352,6 +403,87 @@ func (d *Discoverer) findInEnvPaths(ctx context.Context, uuid, arch string) (*Ds
 // slice UUIDs are content-hashes, so "same UUID, different arch across two
 // dSYMs" is physically impossible in real dwarfdump output).
 var walkForDsymUUIDFn = walkForDsymUUID
+
+// readUUIDsFn reads a dSYM binary's UUIDs; a var so tests can count and stub the reads.
+var readUUIDsFn = ReadUUIDs
+
+// walkDirFn walks a root; a var so tests can count the walks.
+var walkDirFn = func(root string, fn fs.WalkDirFunc) error { return filepath.WalkDir(root, fn) }
+
+type budgetedScanKey struct{}
+
+// withBudgetedScan marks ctx as a deadline-bounded scan (findInFrameworks),
+// which may reuse a walk its own deadline cut short; other callers re-walk.
+func withBudgetedScan(ctx context.Context) context.Context {
+	return context.WithValue(ctx, budgetedScanKey{}, true)
+}
+
+// rootIndex is one walk of a root: the .dSYM bundles in walk order, and the
+// error that stopped the walk early (nil when it finished).
+type rootIndex struct {
+	bundles []string
+	err     error
+}
+
+// forEachDsymBundle calls visit for each .dSYM bundle under root in walk
+// order, until visit returns false. It walks root once per run when ctx
+// carries the run's memo, recording the bundles. A walk its deadline cut
+// short is redone by a caller without a budget; one its visitor stopped is
+// not recorded. It returns the error that cut the walk short.
+func forEachDsymBundle(ctx context.Context, root string, visit func(bundle string) bool) error {
+	memo, _ := ctx.Value(uuidReadMemoKey{}).(*uuidReadMemo)
+	budgeted, _ := ctx.Value(budgetedScanKey{}).(bool)
+	if memo != nil {
+		memo.mu.Lock()
+		idx, ok := memo.roots[root]
+		memo.mu.Unlock()
+		if ok && (idx.err == nil || budgeted) {
+			for _, b := range idx.bundles {
+				if !visit(b) {
+					return nil
+				}
+			}
+			return idx.err
+		}
+	}
+	var bundles []string
+	var walkErr error
+	stopped := false
+	_ = walkDirFn(root, func(path string, dir fs.DirEntry, err error) error {
+		if ctx.Err() != nil {
+			walkErr = ctx.Err()
+			return filepath.SkipAll
+		}
+		if err != nil {
+			// Per-dir error (permission denied on one subdir) shouldn't abort
+			// the whole walk — just skip this subtree.
+			return filepath.SkipDir
+		}
+		if dir.IsDir() && strings.HasSuffix(path, ".dSYM") {
+			bundles = append(bundles, path)
+			if !visit(path) {
+				stopped = true
+				return filepath.SkipAll
+			}
+			return filepath.SkipDir
+		}
+		return nil
+	})
+	if memo != nil && !stopped {
+		memo.mu.Lock()
+		if memo.roots == nil {
+			memo.roots = map[string]rootIndex{}
+		}
+		if prev, ok := memo.roots[root]; !ok || prev.err != nil {
+			memo.roots[root] = rootIndex{bundles: bundles, err: walkErr}
+		}
+		memo.mu.Unlock()
+	}
+	if stopped {
+		return nil
+	}
+	return walkErr
+}
 
 // walkRoots walks the given roots in order, returning the best entry found.
 // An exact-arch match in any root wins immediately and short-circuits the
@@ -400,51 +532,37 @@ func walkRoots(ctx context.Context, roots []string, uuid, arch, source string) (
 // Returns an error only for ctx cancellation or tool timeouts — per-dSYM
 // read failures are swallowed so a malformed bundle can't abort the walk.
 func walkForDsymUUID(ctx context.Context, root, uuid, arch string) (*DsymEntry, error) {
-	var match *DsymEntry
-	var mismatch *DsymEntry
-	var walkErr error
-
-	_ = filepath.WalkDir(root, func(path string, dir fs.DirEntry, err error) error {
-		if walkErr != nil || match != nil {
-			return filepath.SkipAll
+	var match, mismatch *DsymEntry
+	var matchErr error
+	// After a match the walk goes on, so the run's record of this root is
+	// complete for the next image's lookup.
+	walkErr := forEachDsymBundle(ctx, root, func(bundle string) bool {
+		if match != nil {
+			return true
 		}
-		if ctx.Err() != nil {
-			walkErr = ctx.Err()
-			return filepath.SkipAll
-		}
+		entry, err := matchDsymBundle(ctx, bundle, uuid, arch)
 		if err != nil {
-			// Per-dir error (permission denied on one subdir) shouldn't abort
-			// the whole walk — just skip this subtree.
-			return filepath.SkipDir
-		}
-		if !dir.IsDir() {
-			return nil
-		}
-		if !strings.HasSuffix(path, ".dSYM") {
-			return nil
-		}
-		entry, mErr := matchDsymBundle(ctx, path, uuid, arch)
-		if mErr != nil {
-			walkErr = mErr
-			return filepath.SkipAll
+			matchErr = err
+			return false
 		}
 		if entry == nil {
-			return filepath.SkipDir
+			return true
 		}
 		if arch == "" || entry.Arch == arch {
 			match = entry
-			return filepath.SkipAll
-		}
-		if mismatch == nil {
+		} else if mismatch == nil {
 			mismatch = entry
 		}
-		return filepath.SkipDir
+		return true
 	})
-	if walkErr != nil {
-		return nil, walkErr
+	if matchErr != nil {
+		return nil, matchErr
 	}
 	if match != nil {
 		return match, nil
+	}
+	if walkErr != nil {
+		return nil, walkErr
 	}
 	return mismatch, nil
 }
@@ -464,7 +582,7 @@ func matchDsymBundle(ctx context.Context, bundlePath, uuid, arch string) (*DsymE
 	var fallback *DsymEntry
 	for _, e := range entries {
 		bin := filepath.Join(dwarf, e.Name())
-		uuids, err := ReadUUIDs(ctx, bin)
+		uuids, err := readBundleUUIDs(ctx, bin)
 		if err != nil {
 			if isHardToolError(ctx, err) {
 				return nil, err
