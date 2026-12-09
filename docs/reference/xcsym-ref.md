@@ -65,6 +65,8 @@ This page documents the `xcsym-ref` skill in the `axiom-tools` suite. xcsym is A
 
 - **Start with `crash`** – It detects the format, finds dSYMs, runs `atos`, categorizes the crash, and emits JSON. Reach for `verify`, `resolve`, or `find-dsym` only when `crash` reports a specific problem.
 - **Exit codes carry the diagnosis** – Codes 2, 3, 4, and 7 say why symbolication was incomplete, so read them before assuming the tool failed. Codes 5, 6, and 8 are real failures. Code 1 is a usage error, except from `crash` given a hang or a non-fatal CPU or wakeups report: it then returns JSON saying where to take the report instead.
+- **Exit 2 is often expected** – A Debug build's default debug format makes no dSYM, and crash reports from a test runner process (`xctest`, or a UI-test target's `-Runner` app) belong to Apple's executables, so `crash` exits 2 on both. Read your own frames anyway: the default `standard` tier lists the whole crashed thread.
+- **Misses are remembered for an hour** – When no dSYM matches a UUID, for the next hour xcsym looks for it only where you point it: `--dsym`, or the `--dsym-paths` folders (`XCSYM_DSYM_PATHS` without that flag). After rebuilding with a dSYM or downloading one, rerun with `--no-cache`, or pass its folder in `--dsym-paths`.
 - **Size tiers protect context** – `standard`, the default, covers the full crashed thread. Use `summary` for a quick look and `full` only when you need every thread.
 - **Formats are detected automatically** – `.ips`, MetricKit JSON, and legacy `.crash` text need no flags. In an `.xccrashpoint` bundle, xcsym picks the most recently modified Filter and the raw `.crash` over `LocallySymbolicated/`.
 
