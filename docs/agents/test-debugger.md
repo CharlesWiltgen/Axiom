@@ -15,7 +15,7 @@ Closed-loop test debugging — analyzes test failures, suggests fixes, and re-ru
 
 1. **Run failing tests** – Executes xcodebuild test for the specified target
 2. **Analyze failures** – Parses .xcresult bundles for error details, and symbolicates any crash report the run produced first
-3. **Suggest fixes** – Identifies root cause using screenshots, logs, and patterns; when the screenshot shows the app never rendered the element, reports an app bug instead of rewriting the test
+3. **Suggest fixes** – Identifies root cause using the app's exported UI hierarchy, logs, and patterns; when the hierarchy shows the app never rendered the element, reports an app bug instead of rewriting the test
 4. **Apply fixes** – Edits code one change at a time, after you confirm each
 5. **Re-run tests** – Verifies each fix, repeating up to 3 times before handing back to you
 
