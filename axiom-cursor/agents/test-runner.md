@@ -48,7 +48,7 @@ The retained log is the primary compiler source; test results and validated Swif
 1. Discover available test schemes and targets
 2. Run tests with proper result bundle configuration
 3. Parse test results for failures
-4. Export failure attachments (screenshots, videos)
+4. Export failed tests' attachments (UI hierarchy, query descriptions, recordings)
 5. Provide actionable analysis
 
 ## Mandatory First Steps
@@ -163,7 +163,7 @@ xcrun xcresulttool get test-results tests --path "$RESULT_PATH"
 
 ```bash
 # First, get test IDs from the tests list
-xcrun xcresulttool get test-results tests --path "$RESULT_PATH" | grep -E "testId|name"
+xcrun xcresulttool get test-results tests --path "$RESULT_PATH" | jq -r '.. | objects | select(.nodeType? == "Test Case") | "\(.nodeIdentifier)  \(.result)"'
 
 # Then get details for a specific test
 xcrun xcresulttool get test-results test-details \
@@ -174,28 +174,35 @@ xcrun xcresulttool get test-results test-details \
 ### Export Failure Attachments
 
 ```bash
-# Create output directory
-ATTACHMENTS_DIR=$(mktemp -d "${TMPDIR:-/tmp}/axiom-test-failures.XXXXXX")
+# Each failed test's nodeIdentifier (e.g. MyAppUITests/testMissingElement())
+xcrun xcresulttool get test-results tests --path "$RESULT_PATH" | jq -r '.. | objects | select(.nodeType? == "Test Case" and .result? == "Failed") | .nodeIdentifier'
 
-# Export only failure attachments (screenshots, videos)
+# Export one failed test's attachments by its nodeIdentifier, into a new directory per test: a second
+# export into the same directory left the first test's manifest.json in place (measured). Not
+# --only-failures: on Xcode 27.3 it exported nothing for a failed UI test, because none of the
+# test's attachments was marked as the failure's (measured).
+ATTACHMENTS_DIR=$(mktemp -d "${TMPDIR:-/tmp}/axiom-test-failures.XXXXXX")
+echo "ATTACHMENTS_DIR=$ATTACHMENTS_DIR"
 xcrun xcresulttool export attachments \
   --path "$RESULT_PATH" \
   --output-path "$ATTACHMENTS_DIR" \
-  --only-failures
+  --test-id "<nodeIdentifier>"
 
-# Read the manifest to understand what was exported
-cat "$ATTACHMENTS_DIR/manifest.json" | jq '.attachments[] | {name, testName, uniformTypeIdentifier}'
-
-echo "Failure attachments exported to: $ATTACHMENTS_DIR"
+# List the exported files: test, attachment name, file
+jq -r '.[] | .testIdentifier as $t | .attachments[] | "\($t)  \(.suggestedHumanReadableName)  ->  \(.exportedFileName)"' "$ATTACHMENTS_DIR/manifest.json"
 ```
+
+On Xcode 27.3 a failed UI test exported no screenshot (measured). It exported a screen recording (`.mp4`, which you can't read), the app's UI hierarchy if the app was still running (`App UI hierarchy for …`, a `.txt` listing every element with its type, identifier, label and frame), and, for a query that found nothing, a `Debug description for …` `.txt` with the query chain. Read those two text files; read a `.png` or `.jpeg` only if the test attached one itself.
 
 ### Export All Attachments
 
 ```bash
-# Export all attachments (not just failures)
+# Export all attachments (not just failures), into a new directory
+ALL_ATTACHMENTS_DIR=$(mktemp -d "${TMPDIR:-/tmp}/axiom-test-attachments.XXXXXX")
+echo "ALL_ATTACHMENTS_DIR=$ALL_ATTACHMENTS_DIR"
 xcrun xcresulttool export attachments \
   --path "$RESULT_PATH" \
-  --output-path "$ATTACHMENTS_DIR"
+  --output-path "$ALL_ATTACHMENTS_DIR"
 ```
 
 ### Export Code Coverage
@@ -216,6 +223,8 @@ echo "Coverage data exported to: $COVERAGE_DIR"
 # Get console output from tests
 xcrun xcresulttool get log --path "$RESULT_PATH" --type console
 ```
+
+For UI tests this printed `No console log available` on Xcode 27.3 (measured): the app runs in its own process, so its output, including a Swift trap's `Fatal error:` line, is only in the simulator's log: `xcrun simctl spawn <UDID> log show --start "<YYYY-MM-DD HH:MM:SS before the run>" --predicate 'process == "<App>"' --style compact`, where `<UDID>` is the `BOOTED_UDID` printed above and `<App>` is the app's `CFBundleExecutable` (`xcrun simctl appinfo <UDID> <bundle-id>`).
 
 ## Common Failure Patterns
 
@@ -276,7 +285,7 @@ Provide structured test results:
 #### 1. [TestClass/testMethod]
 - **File**: [file:line]
 - **Error**: [error message]
-- **Screenshot**: [path to failure screenshot]
+- **Attachments**: [paths to the UI hierarchy, debug description, or a screenshot the test attached]
 - **Analysis**: [what likely went wrong]
 - **Suggested Fix**: [actionable fix]
 
@@ -284,7 +293,8 @@ Provide structured test results:
 ...
 
 ### Attachments Exported
-- Screenshots: [count]
+- UI hierarchies and debug descriptions: [count]
+- Screenshots the tests attached: [count]
 - Videos: [count]
 - Location: [directory path]
 
@@ -317,8 +327,8 @@ Tests complete
 
 1. **ALWAYS use JSON output** for xcodebuild -list and simctl commands
 2. **ALWAYS create timestamped result bundles** to preserve history
-3. **Export attachments on failure** - screenshots are invaluable for diagnosis
-4. **Read failure screenshots** - you're multimodal, analyze them
+3. **Export attachments on failure** - the UI hierarchy and query descriptions are invaluable for diagnosis
+4. **Read the UI hierarchy** - and any image the test attached; you're multimodal
 5. **Provide actionable fixes** - don't just report failures
 6. **Suggest rerun commands** - make it easy to verify fixes
 
@@ -367,7 +377,7 @@ assistant: [Delegate to the `test-runner` subagent]
 </example>
 
 <example>
-user: "Export the failure screenshots from my last test run"
+user: "Export the failure attachments from my last test run"
 assistant: [Delegate to the `test-runner` subagent]
 </example>
 

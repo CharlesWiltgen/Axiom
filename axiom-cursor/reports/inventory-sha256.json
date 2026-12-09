@@ -3,12 +3,12 @@
   "files": [
     {
       "path": ".cursor-plugin/plugin.json",
-      "sha256": "5220590c63908b76ac5f5b5591e3dccc5e2095746bace8f1b5f3160256be5b62",
+      "sha256": "83047a11ac9cf665d382b831af3ae154fe0063eac655bc17e66ad87a65a42165",
       "bytes": 578
     },
     {
       "path": "README.md",
-      "sha256": "f02004b5388076c05829e10ac005712f4033f91ebc517d285305598b367d2225",
+      "sha256": "132182d9ae7676312ef521b2d651c6090accb0e5c24dbc92cf0e62cf56b54dc4",
       "bytes": 4457
     },
     {
@@ -193,8 +193,8 @@
     },
     {
       "path": "agents/test-debugger.md",
-      "sha256": "4be8c4631dd959c4a0165700b614d6405e1ba4743d9c5e852265f626b234891d",
-      "bytes": 19389
+      "sha256": "3bf824b8fe78798370362038e5d5031e78d798127493bd4af5bf89d3a86041ca",
+      "bytes": 19743
     },
     {
       "path": "agents/test-failure-analyzer.md",
@@ -203,8 +203,8 @@
     },
     {
       "path": "agents/test-runner.md",
-      "sha256": "abe09bd60b89e3c2b5975ac9a7ac5a241bddb571f94193b3328d43722a026e20",
-      "bytes": 13390
+      "sha256": "9f1d04fdb42190ad0e45301377ad69a15896ec82ee209841a48b51d441a7b7f2",
+      "bytes": 15330
     },
     {
       "path": "agents/testing-auditor.md",
@@ -293,8 +293,8 @@
     },
     {
       "path": "commands/axiom-run-tests.md",
-      "sha256": "c8f37ea9f824a247be43ce6942686db8c98d69dbb6e3839b118be90089c935c2",
-      "bytes": 1474
+      "sha256": "43f19f00424476b0954f13a4c976785fdf21764f7c25a6c579af77391889bf70",
+      "bytes": 1499
     },
     {
       "path": "commands/axiom-screenshot.md",
@@ -1828,8 +1828,8 @@
     },
     {
       "path": "skills/axiom-tools/skills/xcsym-ref.md",
-      "sha256": "925aac7614aa416a587671a00eee62ade723cc6e3d54d2089dcfce615d04b340",
-      "bytes": 29509
+      "sha256": "febb278e2cf7e93d2602fe7f2895692c865630570dfe7a0424f958e0cacdd4eb",
+      "bytes": 29687
     },
     {
       "path": "skills/axiom-uikit/SKILL.md",
@@ -1974,7 +1974,7 @@
   ],
   "totals": {
     "files": 394,
-    "bytes": 8365166
+    "bytes": 8367663
   },
   "excludedMirrors": 32,
   "classes": {

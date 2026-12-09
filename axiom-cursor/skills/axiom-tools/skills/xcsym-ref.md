@@ -323,7 +323,7 @@ Source: `tools/xcsym/dsym.go`. Sources are tried first-hit-wins in this exact or
 8. **Toolchain** — current Xcode toolchain (system Swift dylibs bundled with Xcode.app)
 9. **Extra roots** (source `env`) — `--dsym-paths` (colon-separated), searched last; without the flag, `XCSYM_DSYM_PATHS` instead. The flag replaces the variable rather than adding to it
 
-Each root is walked once per run and each dSYM's UUIDs read once, then reused for every image. `find-dsym` follows the same chain minus step 1 (it takes no `--dsym`). `list-dsyms --source=<name>` restricts scanning to a single root by name.
+Within a run, each root is walked once and each dSYM's UUIDs are read once, then reused for every later image. A framework scan its budget cut short is reused as far as it got, so later images don't search further in it; a read that was killed or never started is retried. `find-dsym` follows the same chain minus step 1 (it takes no `--dsym`). `list-dsyms --source=<name>` restricts scanning to a single root by name.
 
 ## Troubleshooting
 

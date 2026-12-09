@@ -31,7 +31,7 @@ Delegate to the `test-runner` subagent to:
 1. **Discover schemes** if not provided
 2. **Run tests** with the specified scheme/target
 3. **Parse results** using xcresulttool
-4. **Export failure attachments** (screenshots, videos)
+4. **Export failure attachments** (UI hierarchy, query descriptions, recordings)
 5. **Provide analysis** with actionable fixes
 
 Delegate to the `test-runner` subagent with this task:
