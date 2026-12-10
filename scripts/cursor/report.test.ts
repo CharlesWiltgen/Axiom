@@ -72,9 +72,9 @@ test("capability report explicitly accounts for MCP, every binary, and Cloud", (
     bundled: false,
   }]);
   assert.deepEqual(report.binaryDispositions, [
+    { name: "axsym", disposition: "external-via-axiom-mcp" },
     { name: "xclog", disposition: "external-via-axiom-mcp" },
     { name: "xcprof", disposition: "external-via-axiom-mcp" },
-    { name: "xcsym", disposition: "external-via-axiom-mcp" },
     { name: "axui", disposition: "separate-checkout-no-mcp-wrapper" },
   ]);
   assert.deepEqual(report.cloudDispositions, [{

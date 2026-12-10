@@ -55,7 +55,7 @@ import {
   extractDocStats,
   checkMarkerSpec,
 } from "./doc-stats.js";
-import { checkAxuiRendererBuild, checkSwiftToolBuild, checkCodexToolArtifacts, swiftToolNames } from "./swift-tool.ts";
+import { checkAxuiRendererBuild, checkSwiftToolBuild, checkCodexToolArtifacts, swiftToolInstallCommand, swiftToolNames, swiftToolSourceChecked } from "./swift-tool.ts";
 import { scanReferencedToolBinaries } from "../axiom-mcp/src/scripts/binary-coverage.ts";
 import { MCP_TOOL_BINARIES, MCP_PACKAGED_BINARIES } from "../axiom-mcp/src/tools/binaries.ts";
 import {
@@ -2178,8 +2178,39 @@ if (axuiRendererProblems.length === 0) console.log("  ✓ axui archive matches i
 
 for (const tool of swiftToolNames) {
   const swiftProblems = [...checkSwiftToolBuild(root, false, tool), ...(stagedPaths.size ? checkSwiftToolBuild(root, true, tool) : [])];
-  for (const problem of swiftProblems) error("swift-binary-staleness", `${problem}; run cd tools/${tool} && make install and stage source, binary${tool === "xcproject" ? ", license" : ""} and build-info together`);
-  if (!swiftProblems.length) console.log(`  ✓ ${tool} source, binary${tool === "xcproject" ? " and license" : ""} hashes match the recorded build`);
+  for (const problem of swiftProblems) {
+    // A checkout problem names its own fix; rebuilding there could record older source.
+    error("swift-binary-staleness", problem.includes("Axiom-Private-Tools") ? problem
+      : `${problem}; run ${swiftToolInstallCommand(tool)} and ${tool === "axsym" ? "stage the binary and build-info together (axsym's source is committed in Axiom-Private-Tools)" : `stage source, binary${tool === "xcproject" ? ", license" : ""} and build-info together`}`);
+  }
+  if (!swiftProblems.length && !swiftToolSourceChecked(root, tool)) {
+    warn("swift-binary-staleness", `${tool} binary matches its build record; its source was not checked (no ${tool === "axsym" ? ".private/src/axsym" : `tools/${tool}`} checkout)`);
+  } else if (!swiftProblems.length) {
+    console.log(`  ✓ ${tool} source, binary${tool === "xcproject" ? " and license" : ""} hashes match the recorded build`);
+  }
+}
+// Every shipped helper needs a source the gates above compare it with. Staleness only maps
+// source to binary, so a binary whose source was deleted (a port's leftover) ships unchecked.
+{
+  const toolsDir = path.join(pluginDir, "tools");
+  // Only axui's packed parts (or its unpacked runtime) and Finder metadata may hide behind a dot.
+  const support = (name: string) => /^\.axui\.zip\.\d{4}$/.test(name) || name === ".axui" || name === ".DS_Store";
+  const shipped = fs.statSync(toolsDir, { throwIfNoEntry: false })?.isDirectory()
+    ? fs.readdirSync(toolsDir).filter((name: string) => !support(name))
+    : [];
+  if (fs.existsSync(toolsDir) && !fs.statSync(toolsDir).isDirectory()) {
+    error("orphaned-tool-binary", "plugins/axiom/tools is not a directory");
+  }
+  const sourced = (name: string) =>
+    name === "axui" || (swiftToolNames as readonly string[]).includes(name) ||
+    fs.existsSync(path.join(root, "tools", name, "go.mod"));
+  const orphans = shipped.filter((name: string) => !sourced(name));
+  for (const name of orphans) {
+    error("orphaned-tool-binary", `plugins/axiom/tools/${name} has no source (no tools/${name}/go.mod, Swift build record or axui runtime); delete it, or add its source`);
+  }
+  if (!orphans.length && requireExamined("orphaned-tool-binary", "shipped helpers", shipped.length)) {
+    console.log(`  ✓ ${shipped.length} shipped helpers each have a source definition`);
+  }
 }
 for (const problem of checkCodexToolArtifacts(root, stagedPaths.size > 0)) error("codex-tool-distribution", `${problem}; run npm run build:codex and stage generated artifacts`);
 
@@ -2219,7 +2250,7 @@ if (mcpCoverageExamined && !mcpMissingFromList.length && !mcpUnusedInList.length
 heading("12s. Private Data in Shipped Content");
 
 // Axiom-1z8m: this class leaked four separate times — skill examples, the
-// xcsym/xcui fixtures, a Cursor hook fixture carrying a real session path and
+// crash-tool and xcui fixtures, a Cursor hook fixture carrying a real session path and
 // session UUID, and the bundled binaries embedding the maintainer's source
 // layout. No gate saw any of it, because the pre-commit hooks match file names
 // and directories only. Rules, allowances, and one test per rule live in
@@ -2917,15 +2948,18 @@ heading("12m. Codex Marketplace Manifest");
   }
 }
 
-// ── 12n. xcsym Noise-Rule Contract Parity ──
+// ── 12n. Noise-Rule Contract Parity ──
 
-// xcsym emits noise_flags[].{class,deprioritize_safety}, but nothing in the Go
-// reads the safety back — so the ONLY thing
-// tying the Go values to the skill's noise-class table (which is what an LLM
-// reads to interpret the output) was a maintainer remembering to edit both.
-// Axiom-pfp changed one safety value and had to hand-check the table; Axiom-417
-// asked for this gate. It ASSERTS, never generates: the table's Action column is
-// editorial guidance the tool must not own.
+// The crash tool emits noise_flags[].{class,deprioritize_safety}, but nothing in
+// the tool reads the safety back, so the only thing tying its values to the skill's
+// noise-class table (which is what an LLM reads to interpret the output) was a
+// maintainer remembering to edit both. Axiom-pfp changed one safety value and had
+// to hand-check the table; Axiom-417 asked for this gate. It ASSERTS, never
+// generates: the table's Action column is editorial guidance the tool must not own.
+//
+// The rules come from the SHIPPED binary (`axsym triage --noise-rules`, a hidden
+// flag), not from source: axsym's source is private, and what ships is what the
+// table must describe (ADR-006).
 //
 // Second half: the three standing notes carry the do-not-close-on-shape
 // warnings. triage-analyzer.md inlines them because axiom-shipping (which owns
@@ -2937,9 +2971,9 @@ heading("12m. Codex Marketplace Manifest");
 // that rationale is gone — Axiom-dtq treated the symptom, and the root cause was an
 // inherited suite exclusion nobody re-examined. Keep the inlining anyway: safety
 // text is worth carrying at the point of use, and this gate keeps the copies honest.
-heading("12n. xcsym Noise-Rule Contract Parity");
+heading("12n. Noise-Rule Contract Parity");
 {
-  const noiseGoPath = path.join(root, "tools/xcsym/triage_noise.go");
+  const axsymPath = path.join(pluginDir, "tools/axsym");
   const triageSkillPath = path.join(
     root,
     ".claude-plugin/plugins/axiom/skills/axiom-shipping/skills/production-triage.md",
@@ -2949,20 +2983,31 @@ heading("12n. xcsym Noise-Rule Contract Parity");
     ".claude-plugin/plugins/axiom/agents/triage-analyzer.md",
   );
 
-  if (!fs.existsSync(noiseGoPath) || !fs.existsSync(triageSkillPath)) {
+  if (!fs.existsSync(axsymPath) || !fs.existsSync(triageSkillPath)) {
     // Both are committed; a missing one is a rename this check didn't follow.
-    error("triage-noise", "tools/xcsym/triage_noise.go or production-triage.md is missing, so noise-class parity wasn't checked; update the paths here");
+    error("triage-noise", "plugins/axiom/tools/axsym or production-triage.md is missing, so noise-class parity wasn't checked; update the paths here");
+  } else if (process.platform !== "darwin") {
+    warn("triage-noise", "axsym runs only on macOS, so noise-class parity wasn't checked on this platform");
   } else {
-    const goSrc = fs.readFileSync(noiseGoPath, "utf8");
     const skillSrc = fs.readFileSync(triageSkillPath, "utf8");
 
-    // Each rule is one `noiseRules = append(noiseRules, NoiseRule{...})` block
-    // carrying a Class and returning `true, "<confidence>"` on its firing path.
-    const goRules = new Map<string, string>();
-    for (const block of goSrc.split("noiseRules = append(noiseRules, NoiseRule{").slice(1)) {
-      const cls = block.match(/Class:\s*"([^"]+)"/)?.[1];
-      const safety = block.match(/return\s+true,\s*"([^"]+)"/)?.[1];
-      if (cls && safety) goRules.set(cls, safety);
+    const shippedRules = new Map<string, string>();
+    let rulesRead = false;
+    try {
+      const listed = JSON.parse(execFileSync(axsymPath, ["triage", "--noise-rules"], {
+        encoding: "utf8",
+        timeout: 10_000,
+        stdio: ["ignore", "pipe", "pipe"],
+      }));
+      for (const rule of Array.isArray(listed?.noise_rules) ? listed.noise_rules : []) {
+        if (typeof rule?.class === "string" && typeof rule?.deprioritize_safety === "string") {
+          shippedRules.set(rule.class, rule.deprioritize_safety);
+        }
+      }
+      rulesRead = true;
+    } catch (err) {
+      const stderr = String((err as { stderr?: unknown }).stderr ?? "").trim();
+      error("noise-parity", `could not read the noise rules from the shipped axsym (triage --noise-rules): ${(err as Error).message.split("\n")[0]}${stderr ? ` — ${stderr}` : ""}`);
     }
 
     // Table rows look like: | `class` | Meaning | deprioritize safety | Action |
@@ -2972,28 +3017,30 @@ heading("12n. xcsym Noise-Rule Contract Parity");
       if (m) tableRows.set(m[1], m[2]);
     }
 
-    if (goRules.size === 0) {
-      error("noise-parity", `could not parse any noise rules out of ${path.relative(root, noiseGoPath)} — the parser needs updating`);
+    if (!rulesRead) {
+      // Reported above.
+    } else if (shippedRules.size === 0) {
+      error("noise-parity", "the shipped axsym listed no noise rules (triage --noise-rules), so noise-class parity wasn't checked");
     } else {
       let mismatches = 0;
-      for (const [cls, safety] of goRules) {
+      for (const [cls, safety] of shippedRules) {
         const documented = tableRows.get(cls);
         if (documented === undefined) {
-          error("noise-parity", `noise class "${cls}" is emitted by xcsym but has no row in the production-triage.md noise-class table`);
+          error("noise-parity", `noise class "${cls}" is emitted by axsym but has no row in the production-triage.md noise-class table`);
           mismatches++;
         } else if (documented !== safety) {
-          error("noise-parity", `noise class "${cls}": Go emits deprioritize_safety "${safety}" but the noise-class table documents "${documented}"`);
+          error("noise-parity", `noise class "${cls}": axsym emits deprioritize_safety "${safety}" but the noise-class table documents "${documented}"`);
           mismatches++;
         }
       }
       for (const cls of tableRows.keys()) {
-        if (!goRules.has(cls)) {
-          error("noise-parity", `the noise-class table documents "${cls}", but no xcsym rule emits it`);
+        if (!shippedRules.has(cls)) {
+          error("noise-parity", `the noise-class table documents "${cls}", but no axsym rule emits it`);
           mismatches++;
         }
       }
-      if (requireExamined("triage-noise", "xcsym noise classes", goRules.size) && mismatches === 0) {
-        console.log(`  ✓ ${goRules.size} xcsym noise classes match the production-triage.md table (class + deprioritize_safety)`);
+      if (requireExamined("triage-noise", "axsym noise classes", shippedRules.size) && mismatches === 0) {
+        console.log(`  ✓ ${shippedRules.size} axsym noise classes match the production-triage.md table (class + deprioritize_safety)`);
       }
     }
 
@@ -3317,9 +3364,9 @@ heading("12r. Cursor Generated Distribution");
         row.source === "global" && row.owner === null && row.warning === null && row.advisory === null)
       && JSON.stringify(disposition.mcpDispositions) === JSON.stringify([{ name: "axiom", disposition: "external-runtime-mcp", command: "npx -y axiom-mcp", bundled: false }])
       && JSON.stringify(disposition.binaryDispositions) === JSON.stringify([
+        { name: "axsym", disposition: "external-via-axiom-mcp" },
         { name: "xclog", disposition: "external-via-axiom-mcp" },
         { name: "xcprof", disposition: "external-via-axiom-mcp" },
-        { name: "xcsym", disposition: "external-via-axiom-mcp" },
         { name: "axui", disposition: "separate-checkout-no-mcp-wrapper" },
       ])
       && JSON.stringify(disposition.cloudDispositions) === JSON.stringify([{ name: "Cursor Cloud Agents", disposition: "unsupported" }]);
@@ -3807,8 +3854,8 @@ if (!goAvailable) {
       execSync("go test -count=1 -timeout 15m ./...", {
         cwd: moduleDir,
         stdio: "pipe",
-        // xcsym's suite took ~550s in April 2026 (a312b658) and about 3.5s since
-        // 33ede822 (May 2026). The 15m Go and 1000s JS limits are kept as a margin for a
+        // The Go crash tool's suite (since ported to Swift as axsym) took ~550s in April 2026
+        // (a312b658) and about 3.5s after 33ede822 (May 2026). The 15m Go and 1000s JS limits are kept as a margin for a
         // slow host; the JS timeout must exceed the Go one.
         timeout: 1000000,
       });

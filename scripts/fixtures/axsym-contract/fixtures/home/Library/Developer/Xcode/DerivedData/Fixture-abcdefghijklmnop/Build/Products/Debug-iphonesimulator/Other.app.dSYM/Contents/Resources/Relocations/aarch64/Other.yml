@@ -1,0 +1,10 @@
+---
+triple:          'arm64-apple-darwin'
+binary-path:     '/tmp/--------------------------------------------tmp.prZprdaxf0/Other'
+relocations:
+  - { offset: 0x26, size: 0x8, addend: 0x0, symName: _fixture_leaf, symObjAddr: 0x0, symBinAddr: 0x100000460, symSize: 0x38 }
+  - { offset: 0x41, size: 0x8, addend: 0x0, symName: _fixture_leaf, symObjAddr: 0x0, symBinAddr: 0x100000460, symSize: 0x38 }
+  - { offset: 0x69, size: 0x8, addend: 0x0, symName: _fixture_middle, symObjAddr: 0x38, symBinAddr: 0x100000498, symSize: 0x2C }
+  - { offset: 0x91, size: 0x8, addend: 0x0, symName: _fixture_entry, symObjAddr: 0x64, symBinAddr: 0x1000004C4, symSize: 0x40 }
+  - { offset: 0xB9, size: 0x8, addend: 0x0, symName: _main, symObjAddr: 0xA4, symBinAddr: 0x100000504, symSize: 0x50 }
+...

@@ -2,7 +2,7 @@
  * "MCP-only clients:" notes give the MCP form of a CLI instruction in canonical agent and
  * command text, for clients that have the `axiom_<binary>_*` tools but no shell binary:
  * inline after the instruction, as in
- *   `xcsym verify <file>` (MCP-only clients: `axiom_xcsym_verify` with `file`)
+ *   `axsym verify <file>` (MCP-only clients: `axiom_axsym_verify` with `file`)
  * or as a line after a fenced block or table, one `; `-separated entry per command (a single
  * entry covers every command of its tool). A leaf module with no imports: root scripts load
  * it as `.ts` under bare-node type-stripping, and the MCP server as `./mcp-notes.js`.
@@ -145,7 +145,7 @@ function shellSegments(line: string): string[] {
 
 // Words that run the command after them: shell keywords and wrappers like sudo or timeout.
 const COMMAND_OPENER = /^(?:(?:if|then|do|else|elif|while|until|!|sudo|time|exec|nohup|xargs(?:\s+-\S+)*|timeout\s+\S+)\s+|[({]\s*)+/;
-// A binary named by path ("$ROOT/tools/xcsym", <plugin-root>/tools/xcsym) runs as its basename.
+// A binary named by path ("$ROOT/tools/axsym", <plugin-root>/tools/axsym) runs as its basename.
 const BINARY_PATH = /^"?[^\s"]*\/([a-z][a-z0-9]*)"?(?=\s|$)/;
 
 /** The wrapped commands a shell line or backticked span runs, one per segment that opens with one. */
@@ -571,7 +571,7 @@ export function mcpCallMismatches(text: string, tools: NotedMcpTool[]): string[]
 
 export const FLAG_EXAMPLES: Readonly<Record<string, string>> = {
   xclog: '`--max-lines` → `maxLines`',
-  xcsym: '`--dsym-paths` → `dsymPaths`',
+  axsym: '`--dsym-paths` → `dsymPaths`',
   xcprof: '`--time-limit` → `timeLimit`',
 };
 

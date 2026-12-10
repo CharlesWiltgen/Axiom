@@ -7,7 +7,7 @@ import { isDeepStrictEqual } from "node:util";
 import { fileURLToPath } from "node:url";
 import { diffTrees, readTree } from "./codex-output.js";
 
-export const swiftToolNames = ["xcproject", "axbuild"] as const;
+export const swiftToolNames = ["xcproject", "axbuild", "axsym"] as const;
 export type SwiftToolName = typeof swiftToolNames[number];
 type SwiftToolBuildError = Error & { readonly domain: "swift-tool-build" };
 const plugin = ".claude-plugin/plugins/axiom";
@@ -17,13 +17,22 @@ function buildError(message: string): SwiftToolBuildError {
     domain: "swift-tool-build" as const,
   });
 }
+// axsym's source lives in the private Axiom-Private-Tools checkout. Its record also names
+// the private commit, which the checkout must contain, so a stale checkout is never rebuilt
+// over a newer binary.
+const privateCheckout = ".private/src";
 function definition(tool: SwiftToolName) {
   if (!swiftToolNames.includes(tool)) {
     throw buildError(`Unknown Swift tool: ${tool}`);
   }
-  const sourceRoot = `tools/${tool}`;
+  const privateRepo = tool === "axsym" ? privateCheckout : undefined;
+  const sourceRoot = privateRepo ? `${privateRepo}/${tool}` : `tools/${tool}`;
   return {
     sourceRoot,
+    privateRepo,
+    // Only the targets the shipped product compiles: axsym's dev probe is not one.
+    sourceDirs: (tool === "axsym" ? ["Sources/axsym", "Sources/AxSymCore"] : ["Sources"])
+      .map((dir) => `${sourceRoot}/${dir}`),
     fixedInputs: [
       `${sourceRoot}/Package.swift`,
       `${sourceRoot}/Makefile`,
@@ -41,6 +50,9 @@ function definition(tool: SwiftToolName) {
       : undefined,
   };
 }
+export function swiftToolInstallCommand(tool: SwiftToolName): string {
+  return `cd ${definition(tool).sourceRoot} && make install`;
+}
 function sha256(data: Buffer): string {
   return createHash("sha256").update(data).digest("hex");
 }
@@ -55,26 +67,69 @@ function readIndex(root: string, file: string): Buffer {
     maxBuffer: 64 * 1024 * 1024,
   });
 }
+function privateGit(root: string, repo: string, args: string[]): string {
+  const run = (argv: string[]) =>
+    execFileSync("git", ["-C", path.join(root, repo), ...argv], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      maxBuffer: 64 * 1024 * 1024,
+    });
+  // Inside an Axiom checkout that ignores it, a plain folder would answer for Axiom's repo.
+  let top = "";
+  try {
+    top = fs.realpathSync(run(["rev-parse", "--show-toplevel"]).trim());
+  } catch { /* not a repository at all */ }
+  if (top !== fs.realpathSync(path.join(root, repo))) {
+    throw buildError(`${repo} is not the root of its own git repository; check out Axiom-Private-Tools there`);
+  }
+  return run(args);
+}
+function privateHasCommit(root: string, repo: string, commit: string, descendant = "HEAD"): "missing" | "ancestor" | "unrelated" {
+  try {
+    privateGit(root, repo, ["cat-file", "-e", `${commit}^{commit}`]);
+  } catch (error) {
+    if ((error as SwiftToolBuildError).domain === "swift-tool-build") throw error;
+    return "missing";
+  }
+  try {
+    privateGit(root, repo, ["merge-base", "--is-ancestor", commit, descendant]);
+    return "ancestor";
+  } catch {
+    return "unrelated";
+  }
+}
+// A private tool's inputs are its checkout's HEAD: uncommitted source can never ship, so
+// it must not fail unrelated Axiom commits, and recording refuses a tree that differs.
 function buildInputs(
   root: string,
   tool: SwiftToolName,
   index: boolean,
 ): Record<string, string> {
   const spec = definition(tool);
-  const read = (file: string) =>
-    index ? readIndex(root, file) : fs.readFileSync(path.join(root, file));
+  const repo = spec.privateRepo;
+  const inRepo = (file: string) => repo ? path.relative(repo, file) : file;
+  const read = (file: string): Buffer =>
+    repo
+      ? execFileSync("git", ["-C", path.join(root, repo), "show", `HEAD:${inRepo(file)}`], {
+        stdio: ["ignore", "pipe", "pipe"],
+        maxBuffer: 64 * 1024 * 1024,
+      })
+      : index
+      ? readIndex(root, file)
+      : fs.readFileSync(path.join(root, file));
   if (
     !/\.executableTarget\s*\(/.test(read(spec.fixedInputs[0]).toString("utf8"))
   ) throw buildError(`${tool} Package.swift has no executable target`);
   const files = [...spec.fixedInputs];
-  if (index) {
+  if (repo) {
     files.push(
-      ...execFileSync("git", [
-        "ls-files",
-        "-z",
-        "--",
-        `${spec.sourceRoot}/Sources`,
-      ], { cwd: root, encoding: "utf8" }).split("\0").filter(productionSource),
+      ...privateGit(root, repo, ["ls-tree", "-r", "-z", "--name-only", "HEAD", "--", ...spec.sourceDirs.map(inRepo)])
+        .split("\0").filter(Boolean).map((file) => `${repo}/${file}`).filter(productionSource),
+    );
+  } else if (index) {
+    files.push(
+      ...execFileSync("git", ["ls-files", "-z", "--", ...spec.sourceDirs], { cwd: root, encoding: "utf8" })
+        .split("\0").filter(productionSource),
     );
   } else {
     const walk = (dir: string) => {
@@ -86,11 +141,40 @@ function buildInputs(
         }
       }
     };
-    walk(path.join(root, spec.sourceRoot, "Sources"));
+    for (const dir of spec.sourceDirs) walk(path.join(root, dir));
   }
   return Object.fromEntries(
     files.sort().map((file) => [file, sha256(read(file))]),
   );
+}
+/** Refuses a private tool whose working tree differs from HEAD in anything the build compiles. */
+export function assertPrivateInputsCommitted(root: string, tool: SwiftToolName): void {
+  const spec = definition(tool);
+  const repo = spec.privateRepo;
+  if (!repo) return;
+  const fixed = new Set(spec.fixedInputs);
+  // -z porcelain: "XY path", and a rename or copy adds its source as the next bare field.
+  const fields = privateGit(root, repo, [
+    "status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignored=traditional", "--",
+    ...[...spec.fixedInputs, ...spec.sourceDirs].map((file) => path.relative(repo, file)),
+  ]).split("\0");
+  const dirty: string[] = [];
+  for (let i = 0; i < fields.length; i++) {
+    const entry = fields[i];
+    if (entry.length < 4) continue;
+    dirty.push(`${repo}/${entry.slice(3)}`);
+    if (/^[RC]|^.[RC]/.test(entry) && fields[i + 1]) dirty.push(`${repo}/${fields[++i]}`);
+  }
+  const inputs = dirty.filter((file) => fixed.has(file) || productionSource(file));
+  if (inputs.length) {
+    throw buildError(
+      `${tool} has uncommitted build inputs in Axiom-Private-Tools (${inputs.join(", ")}); commit them before recording`,
+    );
+  }
+}
+/** False when a private tool's checkout is absent, so only its binary could be compared. */
+export function swiftToolSourceChecked(root: string, tool: SwiftToolName): boolean {
+  return fs.existsSync(path.join(root, definition(tool).sourceRoot));
 }
 export function swiftToolInputs(
   root: string,
@@ -108,6 +192,18 @@ export function recordSwiftToolBuild(
     throw buildError(
       `${tool} build inputs changed during build; rebuild from a fresh snapshot`,
     );
+  }
+  assertPrivateInputsCommitted(root, tool);
+  if (spec.privateRepo) {
+    let previous: unknown;
+    try {
+      previous = JSON.parse(fs.readFileSync(path.join(root, spec.recordPath), "utf8"))?.commit;
+    } catch { /* no earlier record */ }
+    if (typeof previous === "string" && privateHasCommit(root, spec.privateRepo, previous) !== "ancestor") {
+      throw buildError(
+        `${tool} checkout does not contain the recorded build commit ${previous.slice(0, 12)}; pull Axiom-Private-Tools before recording`,
+      );
+    }
   }
   if (!(fs.statSync(path.join(root, spec.binaryPath)).mode & 0o111)) {
     throw buildError(`${tool} installed binary is not executable`);
@@ -130,6 +226,7 @@ export function recordSwiftToolBuild(
     inputs: snapshot,
     binary: sha256(fs.readFileSync(path.join(root, spec.binaryPath))),
     ...(license ? { license } : {}),
+    ...(spec.privateRepo ? { commit: privateGit(root, spec.privateRepo, ["rev-parse", "HEAD"]).trim() } : {}),
   };
   fs.mkdirSync(path.dirname(path.join(root, spec.recordPath)), {
     recursive: true,
@@ -154,9 +251,28 @@ export function checkSwiftToolBuild(
       !raw || typeof raw !== "object" || !("schema" in raw) ||
       raw.schema !== 1 || !("inputs" in raw) || !("binary" in raw) ||
       typeof raw.binary !== "string" ||
-      (spec.licensePath && !("license" in raw))
+      (spec.licensePath && !("license" in raw)) ||
+      (spec.privateRepo && !("commit" in raw && typeof raw.commit === "string" && /^[0-9a-f]{40}$/.test(raw.commit)))
     ) throw buildError(`invalid ${tool} build record`);
-    if (!isDeepStrictEqual(raw.inputs, buildInputs(root, tool, index))) {
+    const privateRepo = spec.privateRepo;
+    const commit = "commit" in raw && typeof raw.commit === "string" ? raw.commit : "";
+    if (privateRepo && !fs.existsSync(path.join(root, spec.sourceRoot))) {
+      // Without the checkout the record proves only that the binary is the recorded one.
+      if (fs.existsSync(path.join(root, privateRepo))) {
+        problems.push(
+          `${tool} source is missing from the ${privateRepo} checkout; pull Axiom-Private-Tools to check the recorded inputs`,
+        );
+      }
+    } else if (privateRepo && privateHasCommit(root, privateRepo, commit) === "missing") {
+      problems.push(
+        `${tool} recorded build commit ${commit.slice(0, 12)} is not in the ${privateRepo} checkout; fetch Axiom-Private-Tools`,
+      );
+    } else if (privateRepo && privateHasCommit(root, privateRepo, commit) === "unrelated") {
+      // Rebuilding here would record older source over the shipped binary.
+      problems.push(
+        `${tool} checkout does not contain the recorded build commit ${commit.slice(0, 12)}; pull Axiom-Private-Tools rather than rebuilding older source`,
+      );
+    } else if (!isDeepStrictEqual(raw.inputs, buildInputs(root, tool, index))) {
       problems.push(`${tool} build inputs differ from the recorded build`);
     }
     if (raw.binary !== sha256(read(spec.binaryPath))) {
@@ -589,15 +705,15 @@ export function checkCodexToolArtifacts(
 
 function parseTool(value: string | undefined): SwiftToolName {
   const selected = value ?? "xcproject";
-  if (selected === "xcproject" || selected === "axbuild") return selected;
+  if (selected === "xcproject" || selected === "axbuild" || selected === "axsym") return selected;
   throw buildError(`Unknown Swift tool: ${selected}`);
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = path.resolve(import.meta.dirname, "..");
   if (process.argv[2] === "snapshot" && process.argv.length <= 4) {
-    process.stdout.write(
-      JSON.stringify(swiftToolInputs(root, parseTool(process.argv[3]))) + "\n",
-    );
+    const tool = parseTool(process.argv[3]);
+    assertPrivateInputsCommitted(root, tool);
+    process.stdout.write(JSON.stringify(swiftToolInputs(root, tool)) + "\n");
   } else if (
     process.argv[2] === "record" && process.argv[3] && process.argv.length <= 5
   ) {

@@ -6,7 +6,7 @@ import { MCP_TOOL_NAMES } from './binaries.js';
 
 describe(createBinaryToolProviders, () => {
   it('registers exactly the static tool names of each binary', () => {
-    const providers = createBinaryToolProviders({ paths: { xcprof: '', xclog: '', xcsym: '' } });
+    const providers = createBinaryToolProviders({ paths: { xcprof: '', xclog: '', axsym: '' } });
     const registered = Object.fromEntries(Object.entries(providers).map(([binary, p]) => [binary, p.listTools().map((t) => t.name)]));
     expect(registered).toEqual(MCP_TOOL_NAMES);
   });

@@ -1,0 +1,5410 @@
+[
+ {
+  "id": "anonymize-crash-text",
+  "argv": [
+   "anonymize",
+   "{FIX}/crashes/apple_crash/objc_exception_sigabrt.crash"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 0,
+  "stdout": {
+   "kind": "text",
+   "value": "Incident Identifier: 00000000-0000-0000-0000-000000000000\nDistributor ID:      com.apple.TestFlight\nHardware Model:      RedactedDevice\nProcess:             App [1]\nPath:                /private/var/containers/Bundle/Application/00000000-0000-0000-0000-000000000000/App.app/App\nIdentifier:          com.example.redacted\nVersion:             1.0.0 (1000000000)\nAppStoreTools:       00X000\nAppVariant:          0:RedactedDevice:0\nBeta:                YES\nCode Type:           ARM-64 (Native)\nRole:                Foreground\nParent Process:      launchd [1]\nCoalition:           com.example.redacted [1]\n\nDate/Time:           2026-01-01 00:00:00.0000 +0000\nLaunch Time:         2026-01-01 00:00:00.0000 +0000\nOS Version:          iPhone OS 26.4.1 (23E254)\nRelease Type:        User\nBaseband Version:    3.50.07\nReport Version:      104\n\nException Type:  EXC_CRASH (SIGABRT)\nException Codes: 0x0000000000000000, 0x0000000000000000\nTermination Reason: SIGNAL 6 Abort trap: 6\nTerminating Process: App [1]\n\nTriggered by Thread:  0\n\nLast Exception Backtrace:\n0   CoreFoundation                \t0x18f04bc70 __exceptionPreprocess + 164 (NSException.m:249)\n1   libobjc.A.dylib               \t0x18bb21224 objc_exception_throw + 88 (objc-exception.mm:356)\n2   CoreFoundation                \t0x18f0b18f8 +[NSException raise:format:] + 128 (NSException.m:0)\n3   CarPlay                       \t0x24865a1a0 -[CPInterfaceController pushTemplate:animated:completion:] + 344 (CPInterfaceController.m:263)\n4   App                         \t0x104130e78 CPInterfaceController.safePush(_:animated:) + 16 (CarPlaySceneDelegate.swift:622)\n5   App                         \t0x104130e78 CarPlaySceneDelegate.pushSearch() + 16 (CarPlaySceneDelegate.swift:269)\n6   App                         \t0x104130e78 closure #1 in closure #2 in CarPlaySceneDelegate.attachLibraryCategoryHandlers(to:) + 208 (CarPlaySceneDelegate.swift:199)\n7   App                         \t0x10412d251 <deduplicated_symbol> + 1\n8   App                         \t0x10428dc71 <deduplicated_symbol> + 1\n9   App                         \t0x10412d251 <deduplicated_symbol> + 1\n10  libswift_Concurrency.dylib    \t0x18d05c385 completeTaskWithClosure(swift::AsyncContext*, swift::SwiftError*) + 1 (Task.cpp:546)\n\nThread 0 name:\nThread 0 Crashed:\n0   libsystem_kernel.dylib        \t0x000000023dddf1d0 __pthread_kill + 8 (:-1)\n1   libsystem_pthread.dylib       \t0x00000001edd867dc pthread_kill + 268 (pthread.c:1721)\n2   libsystem_c.dylib             \t0x000000019aab0de4 abort + 148 (abort.c:122)\n3   libc++abi.dylib               \t0x000000018bc21fd4 __abort_message + 132 (abort_message.cpp:66)\n4   libc++abi.dylib               \t0x000000018bc23b90 demangling_terminate_handler() + 296 (cxa_default_handlers.cpp:77)\n5   libobjc.A.dylib               \t0x000000018bb23868 _objc_terminate() + 156 (objc-exception.mm:496)\n6   App                         \t0x0000000105496e80 CPPExceptionTerminate() + 344\n7   libc++abi.dylib               \t0x000000018bc2e1f8 std::__terminate(void (*)()) + 16 (cxa_handlers.cpp:59)\n8   libc++abi.dylib               \t0x000000018bc2fe18 __cxxabiv1::failed_throw(__cxxabiv1::__cxa_exception*) + 88 (cxa_exception.cpp:152)\n9   libc++abi.dylib               \t0x000000018bc1c360 __cxa_throw + 92 (cxa_exception.cpp:299)\n10  libobjc.A.dylib               \t0x000000018bb2138c objc_exception_throw + 448 (objc-exception.mm:385)\n11  CoreFoundation                \t0x000000018f0b18f8 +[NSException raise:format:] + 128 (NSException.m:0)\n12  CarPlay                       \t0x000000024865a1a0 -[CPInterfaceController pushTemplate:animated:completion:] + 344 (CPInterfaceController.m:263)\n13  App                         \t0x0000000104130e78 CPInterfaceController.safePush(_:animated:) + 16 (CarPlaySceneDelegate.swift:622)\n14  App                         \t0x0000000104130e78 CarPlaySceneDelegate.pushSearch() + 16 (CarPlaySceneDelegate.swift:269)\n15  App                         \t0x0000000104130e78 closure #1 in closure #2 in CarPlaySceneDelegate.attachLibraryCategoryHandlers(to:) + 208 (CarPlaySceneDelegate.swift:199)\n16  App                         \t0x000000010412d251 <deduplicated_symbol> + 1\n17  App                         \t0x000000010428dc71 <deduplicated_symbol> + 1\n18  App                         \t0x000000010412d251 <deduplicated_symbol> + 1\n19  libswift_Concurrency.dylib    \t0x000000018d05c385 completeTaskWithClosure(swift::AsyncContext*, swift::SwiftError*) + 1 (Task.cpp:546)\n\nThread 1 name:\nThread 1:\n0   libsystem_kernel.dylib        \t0x000000023ddd4c68 semaphore_timedwait_trap + 8 (:-1)\n1   libdispatch.dylib             \t0x00000001c91b57d8 _dispatch_sema4_timedwait + 64 (lock.c:154)\n2   libdispatch.dylib             \t0x00000001c9182a68 _dispatch_semaphore_wait_slow + 76 (semaphore.c:116)\n3   libswiftDispatch.dylib        \t0x000000019f939350 OS_dispatch_semaphore.wait(wallTimeout:) + 24 (Dispatch.swift:189)\n4   App                         \t0x00000001054df05c specialized DefaultHangTracker.waitForHang(semaphore:started:) + 400\n5   App                         \t0x00000001054deeb0 specialized closure #1 in closure #1 in DefaultHangTracker.startIfNecessary() + 80\n6   App                         \t0x000000010420fbc8 <deduplicated_symbol> + 28\n7   libdispatch.dylib             \t0x00000001c91809a8 _dispatch_call_block_and_release + 32 (init.c:1597)\n8   libdispatch.dylib             \t0x00000001c919a1e4 _dispatch_client_callout + 16 (client_callout.mm:85)\n9   libdispatch.dylib             \t0x00000001c9188fb0 _dispatch_lane_serial_drain + 740 (queue.c:4033)\n10  libdispatch.dylib             \t0x00000001c9189aac _dispatch_lane_invoke + 392 (queue.c:4124)\n11  libdispatch.dylib             \t0x00000001c9193dac _dispatch_root_queue_drain_deferred_wlh + 284 (queue.c:7329)\n12  libdispatch.dylib             \t0x00000001c91936ac _dispatch_workloop_worker_thread + 720 (queue.c:6923)\n13  libsystem_pthread.dylib       \t0x00000001edd803b0 _pthread_wqthread + 292 (pthread.c:2696)\n14  libsystem_pthread.dylib       \t0x00000001edd7f8c0 start_wqthread + 8 (:-1)\n\nThread 2:\n0   libsystem_kernel.dylib        \t0x000000023ddda808 __semwait_signal + 8 (:-1)\n1   libsystem_c.dylib             \t0x000000019aa4682c nanosleep + 220 (nanosleep.c:104)\n2   libsystem_c.dylib             \t0x000000019aa46954 sleep + 52 (sleep.c:62)\n3   App                         \t0x00000001054ad670 crashHandlerSymbol + 220\n4   libsystem_pthread.dylib       \t0x00000001edd83438 _pthread_start + 136 (pthread.c:931)\n5   libsystem_pthread.dylib       \t0x00000001edd7f8cc thread_start + 8 (:-1)\n\nThread 3 name:\nThread 3:\n0   libsystem_kernel.dylib        \t0x000000023ddd4cd4 mach_msg2_trap + 8 (:-1)\n1   libsystem_kernel.dylib        \t0x000000023ddd830c mach_msg2_internal + 76 (mach_msg.c:201)\n2   libsystem_kernel.dylib        \t0x000000023ddd62c0 thread_suspend + 108 (thread_actUser.c:1036)\n3   App                         \t0x0000000105498234 handleExceptions + 116\n4   libsystem_pthread.dylib       \t0x00000001edd83438 _pthread_start + 136 (pthread.c:931)\n5   libsystem_pthread.dylib       \t0x00000001edd7f8cc thread_start + 8 (:-1)\n\nThread 4 name:\nThread 4:\n0   libsystem_kernel.dylib        \t0x000000023ddd4cd4 mach_msg2_trap + 8 (:-1)\n1   libsystem_kernel.dylib        \t0x000000023ddd830c mach_msg2_internal + 76 (mach_msg.c:201)\n2   libsystem_kernel.dylib        \t0x000000023ddd822c mach_msg_overwrite + 424 (mach_msg.c:0)\n3   libsystem_kernel.dylib        \t0x000000023ddd8078 mach_msg + 24 (mach_msg.c:323)\n4   App                         \t0x0000000105498260 handleExceptions + 160\n5   libsystem_pthread.dylib       \t0x00000001edd83438 _pthread_start + 136 (pthread.c:931)\n6   libsystem_pthread.dylib       \t0x00000001edd7f8cc thread_start + 8 (:-1)\n\nThread 5 name:\nThread 5:\n0   libsystem_kernel.dylib        \t0x000000023ddda808 __semwait_signal + 8 (:-1)\n1   libsystem_c.dylib             \t0x000000019aa4682c nanosleep + 220 (nanosleep.c:104)\n2   Foundation                    \t0x000000018c4e2df4 +[NSThread sleepForTimeInterval:] + 152 (NSThread.m:534)\n3   App                         \t0x00000001054f11b4 @objc SentryThreadWrapper.sleep(forTimeInterval:) + 36\n4   App                         \t0x000000010547ea04 -[SentryANRTrackerV2 detectANRs] + 536\n5   Foundation                    \t0x000000018c25c804 __NSThread__start__ + 732 (NSThread.m:1004)\n6   libsystem_pthread.dylib       \t0x00000001edd83438 _pthread_start + 136 (pthread.c:931)\n7   libsystem_pthread.dylib       \t0x00000001edd7f8cc thread_start + 8 (:-1)\n\nThread 6:\n\nThread 7 name:\nThread 7:\n0   libsystem_kernel.dylib        \t0x000000023ddd4cd4 mach_msg2_trap + 8 (:-1)\n1   libsystem_kernel.dylib        \t0x000000023ddd830c mach_msg2_internal + 76 (mach_msg.c:201)\n2   libsystem_kernel.dylib        \t0x000000023ddd822c mach_msg_overwrite + 424 (mach_msg.c:0)\n3   libsystem_kernel.dylib        \t0x000000023ddd8078 mach_msg + 24 (mach_msg.c:323)\n4   CoreFoundation                \t0x000000018ef9bea4 __CFRunLoopServiceMachPort + 160 (CFRunLoop.c:2650)\n5   CoreFoundation                \t0x000000018ef65f94 __CFRunLoopRun + 1188 (CFRunLoop.c:3035)\n6   CoreFoundation                \t0x000000018ef651d0 _CFRunLoopRunSpecificWithOptions + 532 (CFRunLoop.c:3462)\n7   Foundation                    \t0x000000018c1d8cf0 -[NSRunLoop(NSRunLoop) runMode:beforeDate:] + 212 (NSRunLoop.m:375)\n8   Foundation                    \t0x000000018c1d8bd8 -[NSRunLoop(NSRunLoop) runUntilDate:] + 64 (NSRunLoop.m:422)\n9   UIKitCore                     \t0x0000000194beeafc 0x194b08000 + 944892\n10  Foundation                    \t0x000000018c25c804 __NSThread__start__ + 732 (NSThread.m:1004)\n11  libsystem_pthread.dylib       \t0x00000001edd83438 _pthread_start + 136 (pthread.c:931)\n12  libsystem_pthread.dylib       \t0x00000001edd7f8cc thread_start + 8 (:-1)\n\nThread 8:\n\nThread 9 name:\nThread 9:\n0   libsystem_kernel.dylib        \t0x000000023ddd4cd4 mach_msg2_trap + 8 (:-1)\n1   libsystem_kernel.dylib        \t0x000000023ddd830c mach_msg2_internal + 76 (mach_msg.c:201)\n2   libsystem_kernel.dylib        \t0x000000023ddd822c mach_msg_overwrite + 424 (mach_msg.c:0)\n3   libsystem_kernel.dylib        \t0x000000023ddd8078 mach_msg + 24 (mach_msg.c:323)\n4   CoreFoundation                \t0x000000018ef9bea4 __CFRunLoopServiceMachPort + 160 (CFRunLoop.c:2650)\n5   CoreFoundation                \t0x000000018ef65f94 __CFRunLoopRun + 1188 (CFRunLoop.c:3035)\n6   CoreFoundation                \t0x000000018ef651d0 _CFRunLoopRunSpecificWithOptions + 532 (CFRunLoop.c:3462)\n7   CFNetwork                     \t0x00000001a43b19e8 +[__CFN_CoreSchedulingSetRunnable _run:] + 416 (CoreSchedulingSet.mm:1473)\n8   Foundation                    \t0x000000018c25c804 __NSThread__start__ + 732 (NSThread.m:1004)\n9   libsystem_pthread.dylib       \t0x00000001edd83438 _pthread_start + 136 (pthread.c:931)\n10  libsystem_pthread.dylib       \t0x00000001edd7f8cc thread_start + 8 (:-1)\n\n\nThread 0 crashed with ARM Thread State (64-bit):\n    x0: 0x0000000000000000   x1: 0x0000000000000000   x2: 0x0000000000000000   x3: 0x0000000000000000\n    x4: 0x000000018bc30cd3   x5: 0x000000016bd28670   x6: 0x000000000000006e   x7: 0xfffff0003ffff800\n    x8: 0x91ff0c7641394531   x9: 0x91ff0c77b834e4f1  x10: 0x0000000000000002  x11: 0x00000000fffffffd\n   x12: 0x0000000000000000  x13: 0x0000000000000000  x14: 0x0000000000000000  x15: 0x0000000000000000\n   x16: 0x0000000000000148  x17: 0x00000001f90da1c0  x18: 0x0000000000000000  x19: 0x0000000000000006\n   x20: 0x0000000000000103  x21: 0x00000001f90da2a0  x22: 0x00000001f6058000  x23: 0xbcb06a5adf3fba1a\n   x24: 0x0000000125061f80  x25: 0x00000001f90dd8b8  x26: 0x00000001fad9be50  x27: 0x0000000000000001\n   x28: 0x00000002843c2000   fp: 0x000000016bd285e0   lr: 0x00000001edd867dc\n    sp: 0x000000016bd285c0   pc: 0x000000023dddf1d0 cpsr: 0x40001000\n   esr: 0x56000080 (Syscall)\n\n\nBinary Images:\n        0x1040d4000 -         0x105a1ffff App arm64  <00000000000000000000000000000014> /private/var/containers/Bundle/Application/00000000-0000-0000-0000-000000000000/App.app/App\n        0x1060cc000 -         0x1060ebfff libcodec1 arm64  <00000000000000000000000000000087> /private/var/containers/Bundle/Application/00000000-0000-0000-0000-000000000000/App.app/App/Framework.framework/wavpack\n        0x10616c000 -         0x106177fff libcodec2 arm64  <00000000000000000000000000000003> /private/var/containers/Bundle/Application/00000000-0000-0000-0000-000000000000/App.app/App/Framework.framework/ogg\n        0x106184000 -         0x1061affff libcodec3 arm64  <00000000000000000000000000000095> /private/var/containers/Bundle/Application/00000000-0000-0000-0000-000000000000/App.app/App/Framework.framework/FLAC\n        0x1061cc000 -         0x10622bfff libcodec4 arm64  <00000000000000000000000000000081> /private/var/containers/Bundle/Application/00000000-0000-0000-0000-000000000000/App.app/App/Framework.framework/opus\n        0x106244000 -         0x1062dffff libcodec5 arm64  <00000000000000000000000000000078> /private/var/containers/Bundle/Application/00000000-0000-0000-0000-000000000000/App.app/App/Framework.framework/vorbis\n        0x106324000 -         0x10635bfff libcodec6 arm64  <00000000000000000000000000000038> /private/var/containers/Bundle/Application/00000000-0000-0000-0000-000000000000/App.app/App/Framework.framework/lame\n        0x1063a4000 -         0x1063c3fff libcodec7 arm64  <00000000000000000000000000000006> /private/var/containers/Bundle/Application/00000000-0000-0000-0000-000000000000/App.app/App/Framework.framework/mpc\n        0x106400000 -         0x106437fff libcodec8 arm64  <00000000000000000000000000000009> /private/var/containers/Bundle/Application/00000000-0000-0000-0000-000000000000/App.app/App/Framework.framework/mpg123\n        0x106450000 -         0x1064abfff libcodec9 arm64  <00000000000000000000000000000077> /private/var/containers/Bundle/Application/00000000-0000-0000-0000-000000000000/App.app/App/Framework.framework/sndfile\n        0x1064cc000 -         0x1064d7fff libcodec10 arm64  <00000000000000000000000000000054> /private/var/containers/Bundle/Application/00000000-0000-0000-0000-000000000000/App.app/App/Framework.framework/tta-cpp\n        0x1064e8000 -         0x10668bfff libcodec11 arm64  <00000000000000000000000000000013> /private/var/containers/Bundle/Application/00000000-0000-0000-0000-000000000000/App.app/App/Framework.framework/Lottie\n        0x10d204000 -         0x10d20ffff libobjc-trampolines.dylib arm64e  <00000000000000000000000000000034> /private/preboot/Cryptexes/OS/usr/lib/libobjc-trampolines.dylib\n        0x18baf0000 -         0x18bb4147f libobjc.A.dylib arm64e  <00000000000000000000000000000097> /usr/lib/libobjc.A.dylib\n        0x18bc1a000 -         0x18bc3459f libc++abi.dylib arm64e  <00000000000000000000000000000016> /usr/lib/libc++abi.dylib\n        0x18c1ce000 -         0x18d05645f Foundation arm64e  <00000000000000000000000000000087> /System/Library/Frameworks/Framework.framework/Foundation\n        0x18d057000 -         0x18d0e1925 libswift_Concurrency.dylib arm64e  <00000000000000000000000000000029> /usr/lib/swift/libswift_Concurrency.dylib\n        0x18ef37000 -         0x18f4d30ff CoreFoundation arm64e  <00000000000000000000000000000018> /System/Library/Frameworks/Framework.framework/CoreFoundation\n        0x194b08000 -         0x1970473bf UIKitCore arm64e  <00000000000000000000000000000016> /System/Library/PrivateFrameworks/Framework.framework/UIKitCore\n        0x19aa3a000 -         0x19aab930f libsystem_c.dylib arm64e  <00000000000000000000000000000046> /usr/lib/system/libsystem_c.dylib\n        0x19f938000 -         0x19f94e6a0 libswiftDispatch.dylib arm64e  <00000000000000000000000000000014> /usr/lib/swift/libswiftDispatch.dylib\n        0x1a4320000 -         0x1a46d063f CFNetwork arm64e  <00000000000000000000000000000078> /System/Library/Frameworks/Framework.framework/CFNetwork\n        0x1c917f000 -         0x1c91c55ff libdispatch.dylib arm64e  <00000000000000000000000000000063> /usr/lib/system/libdispatch.dylib\n        0x1edd7f000 -         0x1edd8b4ef libsystem_pthread.dylib arm64e  <00000000000000000000000000000034> /usr/lib/system/libsystem_pthread.dylib\n        0x23ddd4000 -         0x23de0fac7 libsystem_kernel.dylib arm64e  <00000000000000000000000000000039> /usr/lib/system/libsystem_kernel.dylib\n        0x248650000 -         0x2486f059f CarPlay arm64e  <00000000000000000000000000000054> /System/Library/Frameworks/Framework.framework/CarPlay\n\nEOF"
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "anonymize-metrickit",
+  "argv": [
+   "anonymize",
+   "{FIX}/generated/metrickit/fixture_bad_access.json"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 0,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "callStackTree": {
+     "callStackPerThread": true,
+     "callStacks": [
+      {
+       "callStackRootFrames": [
+        {
+         "address": 4294968608,
+         "binaryName": "App",
+         "binaryUUID": "56689594-03D6-32F4-B133-F033912EE5E1",
+         "offsetIntoBinaryTextSegment": 1312,
+         "sampleCount": 1,
+         "subFrames": [
+          {
+           "address": 4294968536,
+           "binaryName": "App",
+           "binaryUUID": "56689594-03D6-32F4-B133-F033912EE5E1",
+           "offsetIntoBinaryTextSegment": 1240,
+           "sampleCount": 1,
+           "subFrames": [
+            {
+             "address": 4294968432,
+             "binaryName": "App",
+             "binaryUUID": "56689594-03D6-32F4-B133-F033912EE5E1",
+             "offsetIntoBinaryTextSegment": 1136,
+             "sampleCount": 1,
+             "subFrames": []
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       "threadAttributed": true
+      }
+     ]
+    },
+    "diagnosticMetaData": {
+     "appBuildVersion": "100",
+     "appVersion": "1.0",
+     "bundleIdentifier": "com.example.redacted",
+     "deviceType": "iPhone17,1",
+     "exceptionCode": 0,
+     "exceptionType": 1,
+     "isTestFlightApp": true,
+     "osVersion": "iPhone OS 27.3 (24D60)",
+     "platformArchitecture": "arm64",
+     "signal": 11,
+     "terminationReason": "Namespace SIGNAL, Code 11 Segmentation fault: 11",
+     "virtualMemoryRegionInfo": "0x10 is not in any region."
+    },
+    "timeStampBegin": "2026-12-09 10:28:00.0000 +0000",
+    "timeStampEnd": "2026-12-09 10:30:00.0000 +0000"
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "anonymize-pac_registers",
+  "argv": [
+   "anonymize",
+   "{FIX}/generated/ips/pac_registers.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 0,
+  "stdout": {
+   "header": {
+    "app_name": "MyApp",
+    "app_version": "1.0",
+    "bug_type": "309",
+    "build_version": "100",
+    "bundleID": "com.example.redacted",
+    "name": "App",
+    "os_version": "iPhone OS 27.3 (24D60)",
+    "platform": 2,
+    "timestamp": "2026-12-09 10:30:00.0000 -0800"
+   },
+   "kind": "framed",
+   "payload_indent": 2,
+   "value": {
+    "bundleInfo": {
+     "CFBundleIdentifier": "com.example.redacted",
+     "CFBundleShortVersionString": "1.0",
+     "CFBundleVersion": "100"
+    },
+    "cpuType": "ARM-64",
+    "exception": {
+     "codes": "0x0000000000000001, 0x0000000100000470",
+     "signal": "SIGTRAP",
+     "subtype": "",
+     "type": "EXC_BREAKPOINT"
+    },
+    "faultingThread": 0,
+    "modelCode": "iPhone17,1",
+    "osVersion": {
+     "build": "24D60",
+     "releaseType": "User",
+     "train": "iPhone OS 27.3"
+    },
+    "pid": 4242,
+    "procName": "MyApp",
+    "procPath": "/private/var/containers/Bundle/Application/00000000-0000-0000-0000-000000000000/App.app/App",
+    "termination": {
+     "code": 5,
+     "indicator": "Trace/BPT trap: 5",
+     "namespace": "SIGNAL"
+    },
+    "threads": [
+     {
+      "frames": [
+       {
+        "imageIndex": 0,
+        "imageOffset": 1136
+       },
+       {
+        "imageIndex": 0,
+        "imageOffset": 1196
+       },
+       {
+        "imageIndex": 0,
+        "imageOffset": 1240
+       },
+       {
+        "imageIndex": 0,
+        "imageOffset": 1312
+       }
+      ],
+      "queue": "com.apple.main-thread",
+      "threadState": {
+       "lr": {
+        "value": 9223372036854775811
+       },
+       "pc": {
+        "value": 4294968432
+       },
+       "sp": {
+        "value": 6167707648
+       },
+       "x": [
+        {
+         "value": 18446744073709551000
+        },
+        {
+         "value": 1
+        }
+       ]
+      },
+      "triggered": true
+     }
+    ],
+    "usedImages": [
+     {
+      "arch": "arm64",
+      "base": 4294967296,
+      "name": "App",
+      "path": "/private/var/containers/Bundle/Application/00000000-0000-0000-0000-000000000000/App.app/App",
+      "size": 16384,
+      "source": "P",
+      "uuid": "56689594-03d6-32f4-b133-f033912ee5e1"
+     },
+     {
+      "arch": "arm64e",
+      "base": 6442450944,
+      "name": "App",
+      "path": "/usr/lib/system/libsystem_c.dylib",
+      "size": 2097152,
+      "source": "P",
+      "uuid": "11223344-5566-7788-99aa-bbccddeeff00"
+     }
+    ]
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "anonymize-swift_forced_unwrap",
+  "argv": [
+   "anonymize",
+   "{FIX}/generated/ips/swift_forced_unwrap.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 0,
+  "stdout": {
+   "header": {
+    "app_name": "MyApp",
+    "app_version": "1.0",
+    "bug_type": "309",
+    "build_version": "100",
+    "bundleID": "com.example.redacted",
+    "name": "App",
+    "os_version": "iPhone OS 27.3 (24D60)",
+    "platform": 2,
+    "timestamp": "2026-12-09 10:30:00.0000 -0800"
+   },
+   "kind": "framed",
+   "payload_indent": 2,
+   "value": {
+    "bundleInfo": {
+     "CFBundleIdentifier": "com.example.redacted",
+     "CFBundleShortVersionString": "1.0",
+     "CFBundleVersion": "100"
+    },
+    "cpuType": "ARM-64",
+    "exception": {
+     "codes": "0x0000000000000001, 0x0000000000000000",
+     "signal": "SIGTRAP",
+     "subtype": "Swift runtime failure: unexpectedly found nil while unwrapping an Optional value",
+     "type": "EXC_BREAKPOINT"
+    },
+    "faultingThread": 0,
+    "modelCode": "iPhone17,1",
+    "osVersion": {
+     "build": "24D60",
+     "releaseType": "User",
+     "train": "iPhone OS 27.3"
+    },
+    "pid": 4242,
+    "procName": "MyApp",
+    "procPath": "/private/var/containers/Bundle/Application/00000000-0000-0000-0000-000000000000/App.app/App",
+    "termination": {
+     "code": 5,
+     "indicator": "Trace/BPT trap: 5",
+     "namespace": "SIGNAL"
+    },
+    "threads": [
+     {
+      "frames": [
+       {
+        "imageIndex": 0,
+        "imageOffset": 1136
+       },
+       {
+        "imageIndex": 0,
+        "imageOffset": 1196
+       },
+       {
+        "imageIndex": 0,
+        "imageOffset": 1240
+       },
+       {
+        "imageIndex": 0,
+        "imageOffset": 1312
+       }
+      ],
+      "queue": "com.apple.main-thread",
+      "threadState": {
+       "pc": {
+        "value": 4294968432
+       },
+       "sp": {
+        "value": 6167707648
+       }
+      },
+      "triggered": true
+     },
+     {
+      "frames": [
+       {
+        "imageIndex": 1,
+        "imageOffset": 200,
+        "symbol": "_pthread_wqthread"
+       }
+      ],
+      "queue": "com.apple.root.default-qos",
+      "triggered": false
+     }
+    ],
+    "usedImages": [
+     {
+      "arch": "arm64",
+      "base": 4294967296,
+      "name": "App",
+      "path": "/private/var/containers/Bundle/Application/00000000-0000-0000-0000-000000000000/App.app/App",
+      "size": 16384,
+      "source": "P",
+      "uuid": "56689594-03d6-32f4-b133-f033912ee5e1"
+     },
+     {
+      "arch": "arm64e",
+      "base": 6442450944,
+      "name": "App",
+      "path": "/usr/lib/system/libsystem_c.dylib",
+      "size": 2097152,
+      "source": "P",
+      "uuid": "11223344-5566-7788-99aa-bbccddeeff00"
+     }
+    ]
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "anonymize-unsupported",
+  "argv": [
+   "anonymize",
+   "{FIX}/generated/misc/unsupported.txt"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 5,
+  "stdout": {
+   "kind": "empty"
+  },
+  "stderr_nonempty": true,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-bad-format",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--format=huge",
+   "{FIX}/generated/ips/abort.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 1,
+  "stdout": {
+   "kind": "empty"
+  },
+  "stderr_nonempty": true,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-hang-output",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--output",
+   "{OUT}/hang.json",
+   "{FIX}/generated/ips/hang.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 1,
+  "stdout": {
+   "kind": "empty"
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {
+   "$OUT/hang.json": {
+    "kind": "json",
+    "mode": "0o644",
+    "value": {
+     "error": "hang_report",
+     "input": "$FIX/generated/ips/hang.ips",
+     "message": "Crash file is a hang report (bug_type=298); this tool analyzes crashes, not hangs.",
+     "routing": "Use Apple's 'Hangs' instrument or a hang-report analyzer instead.",
+     "tool": "axsym",
+     "version": "<tool-version>"
+    }
+   }
+  }
+ },
+ {
+  "id": "crash-human-hang",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--human",
+   "{FIX}/generated/ips/hang.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 1,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "error": "hang_report",
+    "input": "$FIX/generated/ips/hang.ips",
+    "message": "Crash file is a hang report (bug_type=298); this tool analyzes crashes, not hangs.",
+    "routing": "Use Apple's 'Hangs' instrument or a hang-report analyzer instead.",
+    "tool": "axsym",
+    "version": "<tool-version>"
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-metrickit-payload",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--format=summary",
+   "{FIX}/generated/metrickit/payload_two_crashes.json"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 2,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "error": "unsupported_format",
+    "input": "$FIX/generated/metrickit/payload_two_crashes.json",
+    "message": "unsupported or unrecognized crash format",
+    "routing": "axsym crash accepts .ips (v1/v2), MetricKit JSON, and Apple's legacy .crash text format. Convert other formats first or use a different tool.",
+    "tool": "axsym",
+    "version": "<tool-version>"
+   }
+  },
+  "stderr_nonempty": true,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-misc-unsupported",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "{FIX}/generated/misc/unsupported.txt"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 2,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "error": "unsupported_format",
+    "input": "$FIX/generated/misc/unsupported.txt",
+    "message": "unsupported or unrecognized crash format",
+    "routing": "axsym crash accepts .ips (v1/v2), MetricKit JSON, and Apple's legacy .crash text format. Convert other formats first or use a different tool.",
+    "tool": "axsym",
+    "version": "<tool-version>"
+   }
+  },
+  "stderr_nonempty": true,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-missing-file",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "{FIX}/generated/does-not-exist.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 2,
+  "stdout": {
+   "kind": "empty"
+  },
+  "stderr_nonempty": true,
+  "stderr_tokens": [
+   "$FIX/generated/does-not-exist.ips"
+  ],
+  "files": {}
+ },
+ {
+  "id": "crash-no-symbolicate",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--no-symbolicate",
+   "{FIX}/generated/ips/main_only_image.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 0,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "crash": {
+     "app": {
+      "bundle_id": "com.example.Fixture",
+      "name": "Fixture",
+      "version": "1.0"
+     },
+     "arch": "arm64",
+     "crashed_thread": {
+      "frames": [
+       {
+        "address": "0x100000470",
+        "image": "Fixture",
+        "image_offset": 1136,
+        "index": 0,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004ac",
+        "image": "Fixture",
+        "image_offset": 1196,
+        "index": 1,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004d8",
+        "image": "Fixture",
+        "image_offset": 1240,
+        "index": 2,
+        "symbolicated": false
+       },
+       {
+        "address": "0x100000520",
+        "image": "Fixture",
+        "image_offset": 1312,
+        "index": 3,
+        "symbolicated": false
+       }
+      ],
+      "index": 0,
+      "triggered": true
+     },
+     "exception": {
+      "codes": "0x0000000000000001, 0x0000000100000470",
+      "signal": "SIGTRAP",
+      "subtype": "",
+      "type": "EXC_BREAKPOINT"
+     },
+     "os": {
+      "build": "24D60",
+      "is_simulator": false,
+      "platform": "iOS",
+      "version": "iPhone OS 27.3"
+     },
+     "other_threads_top_frames": null,
+     "pattern_confidence": "low",
+     "pattern_reason": "no rule matched — checked: exception.type=EXC_BREAKPOINT, termination.namespace=SIGNAL, termination.code=0x5",
+     "pattern_rule_id": "",
+     "pattern_tag": "unclassified",
+     "termination": {
+      "code": "0x5",
+      "namespace": "SIGNAL"
+     }
+    },
+    "environment": {
+     "atos_version": "$XCODE/usr/bin/atos",
+     "clt_version": "<clt-version>",
+     "clt_version_short": "<clt-version>",
+     "host_arch": "arm64",
+     "swift_demangle_version": "$XCODE/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-demangle",
+     "xcode_path": "$XCODE"
+    },
+    "format": "standard",
+    "images": {
+     "matched": [
+      {
+       "arch": "arm64",
+       "dsym_path": "$HOME/Library/Developer/Xcode/Archives/2026-12-09/Fixture 2026-12-09.xcarchive/dSYMs/Fixture.app.dSYM",
+       "name": "Fixture",
+       "uuid": "56689594-03D6-32F4-B133-F033912EE5E1"
+      }
+     ],
+     "mismatched": [],
+     "missing": []
+    },
+    "input": {
+     "format": "ips_json_v2",
+     "path": "$FIX/generated/ips/main_only_image.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>",
+    "warnings": []
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-nosym-abort",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--no-symbolicate",
+   "--format=summary",
+   "{FIX}/generated/ips/abort.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 7,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "crash": {
+     "app": {
+      "bundle_id": "com.example.Fixture",
+      "name": "Fixture",
+      "version": "1.0"
+     },
+     "arch": "arm64",
+     "crashed_thread": {
+      "frames": [
+       {
+        "address": "0x180001000",
+        "image": "libsystem_c.dylib",
+        "image_offset": 4096,
+        "index": 0,
+        "symbol": "abort",
+        "symbolicated": true
+       },
+       {
+        "address": "0x100000470",
+        "image": "Fixture",
+        "image_offset": 1136,
+        "index": 1,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004ac",
+        "image": "Fixture",
+        "image_offset": 1196,
+        "index": 2,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004d8",
+        "image": "Fixture",
+        "image_offset": 1240,
+        "index": 3,
+        "symbolicated": false
+       },
+       {
+        "address": "0x100000520",
+        "image": "Fixture",
+        "image_offset": 1312,
+        "index": 4,
+        "symbolicated": false
+       }
+      ],
+      "index": 0,
+      "triggered": true
+     },
+     "exception": {
+      "codes": "0x0000000000000001, 0x0000000000000000",
+      "signal": "SIGABRT",
+      "subtype": "",
+      "type": "EXC_CRASH"
+     },
+     "os": {
+      "build": "24D60",
+      "is_simulator": false,
+      "platform": "iOS",
+      "version": "iPhone OS 27.3"
+     },
+     "other_threads_top_frames": null,
+     "pattern_confidence": "high",
+     "pattern_reason": "SIGABRT with crashed-thread frame abort",
+     "pattern_rule_id": "R-abort-01",
+     "pattern_tag": "abort",
+     "termination": {
+      "code": "0x6",
+      "namespace": "SIGNAL"
+     }
+    },
+    "environment": {
+     "clt_version_short": "<clt-version>"
+    },
+    "format": "summary",
+    "images_summary": {
+     "matched_count": 1,
+     "mismatched_count": 0,
+     "missing_count": 1
+    },
+    "input": {
+     "format": "ips_json_v2",
+     "path": "$FIX/generated/ips/abort.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>",
+    "warnings": []
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-nosym-arch_mismatch",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--no-symbolicate",
+   "--format=summary",
+   "{FIX}/generated/ips/arch_mismatch.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 4,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "crash": {
+     "app": {
+      "bundle_id": "com.example.Fixture",
+      "name": "Fixture",
+      "version": "1.0"
+     },
+     "arch": "arm64",
+     "crashed_thread": {
+      "frames": [
+       {
+        "address": "0x100000470",
+        "image": "Fixture",
+        "image_offset": 1136,
+        "index": 0,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004ac",
+        "image": "Fixture",
+        "image_offset": 1196,
+        "index": 1,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004d8",
+        "image": "Fixture",
+        "image_offset": 1240,
+        "index": 2,
+        "symbolicated": false
+       },
+       {
+        "address": "0x100000520",
+        "image": "Fixture",
+        "image_offset": 1312,
+        "index": 3,
+        "symbolicated": false
+       }
+      ],
+      "index": 0,
+      "triggered": true
+     },
+     "exception": {
+      "codes": "0x0000000000000001, 0x0000000100000470",
+      "signal": "SIGTRAP",
+      "subtype": "",
+      "type": "EXC_BREAKPOINT"
+     },
+     "os": {
+      "build": "24D60",
+      "is_simulator": false,
+      "platform": "iOS",
+      "version": "iPhone OS 27.3"
+     },
+     "other_threads_top_frames": null,
+     "pattern_confidence": "low",
+     "pattern_reason": "no rule matched — checked: exception.type=EXC_BREAKPOINT, termination.namespace=SIGNAL, termination.code=0x5",
+     "pattern_rule_id": "",
+     "pattern_tag": "unclassified",
+     "termination": {
+      "code": "0x5",
+      "namespace": "SIGNAL"
+     }
+    },
+    "environment": {
+     "clt_version_short": "<clt-version>"
+    },
+    "format": "summary",
+    "images_summary": {
+     "matched_count": 0,
+     "mismatched_count": 1,
+     "missing_count": 0
+    },
+    "input": {
+     "format": "ips_json_v2",
+     "path": "$FIX/generated/ips/arch_mismatch.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>",
+    "warnings": []
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-nosym-background_task_expired",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--no-symbolicate",
+   "--format=summary",
+   "{FIX}/generated/ips/background_task_expired.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 7,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "crash": {
+     "app": {
+      "bundle_id": "com.example.Fixture",
+      "name": "Fixture",
+      "version": "1.0"
+     },
+     "arch": "arm64",
+     "crashed_thread": {
+      "frames": [
+       {
+        "address": "0x100000470",
+        "image": "Fixture",
+        "image_offset": 1136,
+        "index": 0,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004ac",
+        "image": "Fixture",
+        "image_offset": 1196,
+        "index": 1,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004d8",
+        "image": "Fixture",
+        "image_offset": 1240,
+        "index": 2,
+        "symbolicated": false
+       },
+       {
+        "address": "0x100000520",
+        "image": "Fixture",
+        "image_offset": 1312,
+        "index": 3,
+        "symbolicated": false
+       }
+      ],
+      "index": 0,
+      "thread_state": {
+       "pc": 4294968432,
+       "sp": 6167707648
+      },
+      "triggered": true
+     },
+     "exception": {
+      "codes": "0x0000000000000001, 0x0000000000000000",
+      "signal": "SIGKILL",
+      "subtype": "",
+      "type": "EXC_CRASH"
+     },
+     "os": {
+      "build": "24D60",
+      "is_simulator": false,
+      "platform": "iOS",
+      "version": "iPhone OS 27.3"
+     },
+     "other_threads_top_frames": null,
+     "pattern_confidence": "high",
+     "pattern_reason": "termination.code 0xBAADCA11 (background task expired)",
+     "pattern_rule_id": "R-bg-expired-01",
+     "pattern_tag": "background_task_expired",
+     "termination": {
+      "code": "0xbaadca11",
+      "namespace": "RUNNINGBOARD"
+     }
+    },
+    "environment": {
+     "clt_version_short": "<clt-version>"
+    },
+    "format": "summary",
+    "images_summary": {
+     "matched_count": 1,
+     "mismatched_count": 0,
+     "missing_count": 1
+    },
+    "input": {
+     "format": "ips_json_v2",
+     "path": "$FIX/generated/ips/background_task_expired.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>",
+    "warnings": []
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-nosym-bad_memory_access",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--no-symbolicate",
+   "--format=summary",
+   "{FIX}/generated/ips/bad_memory_access.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 7,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "crash": {
+     "app": {
+      "bundle_id": "com.example.Fixture",
+      "name": "Fixture",
+      "version": "1.0"
+     },
+     "arch": "arm64",
+     "crashed_thread": {
+      "frames": [
+       {
+        "address": "0x100000470",
+        "image": "Fixture",
+        "image_offset": 1136,
+        "index": 0,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004ac",
+        "image": "Fixture",
+        "image_offset": 1196,
+        "index": 1,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004d8",
+        "image": "Fixture",
+        "image_offset": 1240,
+        "index": 2,
+        "symbolicated": false
+       },
+       {
+        "address": "0x100000520",
+        "image": "Fixture",
+        "image_offset": 1312,
+        "index": 3,
+        "symbolicated": false
+       }
+      ],
+      "index": 0,
+      "thread_state": {
+       "pc": 4294968432,
+       "sp": 6167707648
+      },
+      "triggered": true
+     },
+     "exception": {
+      "codes": "0x0000000000000001, 0x0000000000000010",
+      "signal": "SIGSEGV",
+      "subtype": "KERN_INVALID_ADDRESS at 0x0000000000000010",
+      "type": "EXC_BAD_ACCESS"
+     },
+     "os": {
+      "build": "24D60",
+      "is_simulator": false,
+      "platform": "iOS",
+      "version": "iPhone OS 27.3"
+     },
+     "other_threads_top_frames": null,
+     "pattern_confidence": "high",
+     "pattern_reason": "EXC_BAD_ACCESS with KERN_INVALID_ADDRESS",
+     "pattern_rule_id": "R-bad-access-01",
+     "pattern_tag": "bad_memory_access",
+     "termination": {
+      "code": "0x5",
+      "namespace": "SIGNAL"
+     }
+    },
+    "environment": {
+     "clt_version_short": "<clt-version>"
+    },
+    "format": "summary",
+    "images_summary": {
+     "matched_count": 1,
+     "mismatched_count": 0,
+     "missing_count": 1
+    },
+    "input": {
+     "format": "ips_json_v2",
+     "path": "$FIX/generated/ips/bad_memory_access.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>",
+    "warnings": []
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-nosym-code_signing_killed",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--no-symbolicate",
+   "--format=summary",
+   "{FIX}/generated/ips/code_signing_killed.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 7,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "crash": {
+     "app": {
+      "bundle_id": "com.example.Fixture",
+      "name": "Fixture",
+      "version": "1.0"
+     },
+     "arch": "arm64",
+     "crashed_thread": {
+      "frames": [
+       {
+        "address": "0x100000470",
+        "image": "Fixture",
+        "image_offset": 1136,
+        "index": 0,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004ac",
+        "image": "Fixture",
+        "image_offset": 1196,
+        "index": 1,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004d8",
+        "image": "Fixture",
+        "image_offset": 1240,
+        "index": 2,
+        "symbolicated": false
+       },
+       {
+        "address": "0x100000520",
+        "image": "Fixture",
+        "image_offset": 1312,
+        "index": 3,
+        "symbolicated": false
+       }
+      ],
+      "index": 0,
+      "thread_state": {
+       "pc": 4294968432,
+       "sp": 6167707648
+      },
+      "triggered": true
+     },
+     "exception": {
+      "codes": "0x0000000000000001, 0x0000000000000000",
+      "signal": "SIGKILL",
+      "subtype": "",
+      "type": "EXC_CRASH"
+     },
+     "os": {
+      "build": "24D60",
+      "is_simulator": false,
+      "platform": "iOS",
+      "version": "iPhone OS 27.3"
+     },
+     "other_threads_top_frames": null,
+     "pattern_confidence": "high",
+     "pattern_reason": "termination.code 0xc51bad01 matches code-signing family 0xc51bad0X",
+     "pattern_rule_id": "R-code-sign-01",
+     "pattern_tag": "code_signing_killed",
+     "termination": {
+      "code": "0xc51bad01",
+      "namespace": "CODESIGNING"
+     }
+    },
+    "environment": {
+     "clt_version_short": "<clt-version>"
+    },
+    "format": "summary",
+    "images_summary": {
+     "matched_count": 1,
+     "mismatched_count": 0,
+     "missing_count": 1
+    },
+    "input": {
+     "format": "ips_json_v2",
+     "path": "$FIX/generated/ips/code_signing_killed.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>",
+    "warnings": []
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-nosym-cpu_resource_fatal",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--no-symbolicate",
+   "--format=summary",
+   "{FIX}/generated/ips/cpu_resource_fatal.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 7,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "crash": {
+     "app": {
+      "bundle_id": "com.example.Fixture",
+      "name": "Fixture",
+      "version": "1.0"
+     },
+     "arch": "arm64",
+     "crashed_thread": {
+      "frames": [
+       {
+        "address": "0x100000470",
+        "image": "Fixture",
+        "image_offset": 1136,
+        "index": 0,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004ac",
+        "image": "Fixture",
+        "image_offset": 1196,
+        "index": 1,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004d8",
+        "image": "Fixture",
+        "image_offset": 1240,
+        "index": 2,
+        "symbolicated": false
+       },
+       {
+        "address": "0x100000520",
+        "image": "Fixture",
+        "image_offset": 1312,
+        "index": 3,
+        "symbolicated": false
+       }
+      ],
+      "index": 0,
+      "thread_state": {
+       "pc": 4294968432,
+       "sp": 6167707648
+      },
+      "triggered": true
+     },
+     "exception": {
+      "codes": "0x0000000000000001, 0x0000000000000000",
+      "signal": "SIGKILL",
+      "subtype": "CPU FATAL (limit 80%, observed 96% over 60 secs)",
+      "type": "EXC_RESOURCE"
+     },
+     "os": {
+      "build": "24D60",
+      "is_simulator": false,
+      "platform": "iOS",
+      "version": "iPhone OS 27.3"
+     },
+     "other_threads_top_frames": null,
+     "pattern_confidence": "high",
+     "pattern_reason": "EXC_RESOURCE fatal subtype CPU FATAL (limit 80%, observed 96% over 60 secs)",
+     "pattern_rule_id": "R-cpu-fatal-01",
+     "pattern_tag": "cpu_resource_fatal",
+     "termination": {
+      "code": "0x1",
+      "namespace": "RUNNINGBOARD"
+     }
+    },
+    "environment": {
+     "clt_version_short": "<clt-version>"
+    },
+    "format": "summary",
+    "images_summary": {
+     "matched_count": 1,
+     "mismatched_count": 0,
+     "missing_count": 1
+    },
+    "input": {
+     "format": "ips_json_v2",
+     "path": "$FIX/generated/ips/cpu_resource_fatal.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>",
+    "warnings": []
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-nosym-data_protection_violation",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--no-symbolicate",
+   "--format=summary",
+   "{FIX}/generated/ips/data_protection_violation.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 7,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "crash": {
+     "app": {
+      "bundle_id": "com.example.Fixture",
+      "name": "Fixture",
+      "version": "1.0"
+     },
+     "arch": "arm64",
+     "crashed_thread": {
+      "frames": [
+       {
+        "address": "0x100000470",
+        "image": "Fixture",
+        "image_offset": 1136,
+        "index": 0,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004ac",
+        "image": "Fixture",
+        "image_offset": 1196,
+        "index": 1,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004d8",
+        "image": "Fixture",
+        "image_offset": 1240,
+        "index": 2,
+        "symbolicated": false
+       },
+       {
+        "address": "0x100000520",
+        "image": "Fixture",
+        "image_offset": 1312,
+        "index": 3,
+        "symbolicated": false
+       }
+      ],
+      "index": 0,
+      "thread_state": {
+       "pc": 4294968432,
+       "sp": 6167707648
+      },
+      "triggered": true
+     },
+     "exception": {
+      "codes": "0x0000000000000001, 0x0000000000000000",
+      "signal": "SIGKILL",
+      "subtype": "",
+      "type": "EXC_CRASH"
+     },
+     "os": {
+      "build": "24D60",
+      "is_simulator": false,
+      "platform": "iOS",
+      "version": "iPhone OS 27.3"
+     },
+     "other_threads_top_frames": null,
+     "pattern_confidence": "high",
+     "pattern_reason": "termination.code 0xdead10cc (data protection violation)",
+     "pattern_rule_id": "R-data-prot-01",
+     "pattern_tag": "data_protection_violation",
+     "termination": {
+      "code": "0xdead10cc",
+      "namespace": "RUNNINGBOARD"
+     }
+    },
+    "environment": {
+     "clt_version_short": "<clt-version>"
+    },
+    "format": "summary",
+    "images_summary": {
+     "matched_count": 1,
+     "mismatched_count": 0,
+     "missing_count": 1
+    },
+    "input": {
+     "format": "ips_json_v2",
+     "path": "$FIX/generated/ips/data_protection_violation.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>",
+    "warnings": []
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-nosym-exc_guard",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--no-symbolicate",
+   "--format=summary",
+   "{FIX}/generated/ips/exc_guard.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 7,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "crash": {
+     "app": {
+      "bundle_id": "com.example.Fixture",
+      "name": "Fixture",
+      "version": "1.0"
+     },
+     "arch": "arm64",
+     "crashed_thread": {
+      "frames": [
+       {
+        "address": "0x100000470",
+        "image": "Fixture",
+        "image_offset": 1136,
+        "index": 0,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004ac",
+        "image": "Fixture",
+        "image_offset": 1196,
+        "index": 1,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004d8",
+        "image": "Fixture",
+        "image_offset": 1240,
+        "index": 2,
+        "symbolicated": false
+       },
+       {
+        "address": "0x100000520",
+        "image": "Fixture",
+        "image_offset": 1312,
+        "index": 3,
+        "symbolicated": false
+       }
+      ],
+      "index": 0,
+      "thread_state": {
+       "pc": 4294968432,
+       "sp": 6167707648
+      },
+      "triggered": true
+     },
+     "exception": {
+      "codes": "0x0000000000000001, 0x0000000000000000",
+      "signal": "SIGKILL",
+      "subtype": "GUARD_TYPE_FD",
+      "type": "EXC_GUARD"
+     },
+     "os": {
+      "build": "24D60",
+      "is_simulator": false,
+      "platform": "iOS",
+      "version": "iPhone OS 27.3"
+     },
+     "other_threads_top_frames": null,
+     "pattern_confidence": "high",
+     "pattern_reason": "exception.type == EXC_GUARD",
+     "pattern_rule_id": "R-exc-guard-01",
+     "pattern_tag": "exc_guard",
+     "termination": {
+      "code": "0x2000000637ae3f0a",
+      "namespace": "GUARD"
+     }
+    },
+    "environment": {
+     "clt_version_short": "<clt-version>"
+    },
+    "format": "summary",
+    "images_summary": {
+     "matched_count": 1,
+     "mismatched_count": 0,
+     "missing_count": 1
+    },
+    "input": {
+     "format": "ips_json_v2",
+     "path": "$FIX/generated/ips/exc_guard.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>",
+    "warnings": []
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-nosym-hang",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--no-symbolicate",
+   "--format=summary",
+   "{FIX}/generated/ips/hang.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 1,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "error": "hang_report",
+    "input": "$FIX/generated/ips/hang.ips",
+    "message": "Crash file is a hang report (bug_type=298); this tool analyzes crashes, not hangs.",
+    "routing": "Use Apple's 'Hangs' instrument or a hang-report analyzer instead.",
+    "tool": "axsym",
+    "version": "<tool-version>"
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-nosym-illegal_instruction",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--no-symbolicate",
+   "--format=summary",
+   "{FIX}/generated/ips/illegal_instruction.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 7,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "crash": {
+     "app": {
+      "bundle_id": "com.example.Fixture",
+      "name": "Fixture",
+      "version": "1.0"
+     },
+     "arch": "arm64",
+     "crashed_thread": {
+      "frames": [
+       {
+        "address": "0x100000470",
+        "image": "Fixture",
+        "image_offset": 1136,
+        "index": 0,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004ac",
+        "image": "Fixture",
+        "image_offset": 1196,
+        "index": 1,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004d8",
+        "image": "Fixture",
+        "image_offset": 1240,
+        "index": 2,
+        "symbolicated": false
+       },
+       {
+        "address": "0x100000520",
+        "image": "Fixture",
+        "image_offset": 1312,
+        "index": 3,
+        "symbolicated": false
+       }
+      ],
+      "index": 0,
+      "thread_state": {
+       "pc": 4294968432,
+       "sp": 6167707648
+      },
+      "triggered": true
+     },
+     "exception": {
+      "codes": "0x0000000000000001, 0x0000000000000000",
+      "signal": "SIGILL",
+      "subtype": "",
+      "type": "EXC_BAD_INSTRUCTION"
+     },
+     "os": {
+      "build": "24D60",
+      "is_simulator": false,
+      "platform": "iOS",
+      "version": "iPhone OS 27.3"
+     },
+     "other_threads_top_frames": null,
+     "pattern_confidence": "high",
+     "pattern_reason": "exception.type == EXC_BAD_INSTRUCTION",
+     "pattern_rule_id": "R-illegal-inst-01",
+     "pattern_tag": "illegal_instruction",
+     "termination": {
+      "code": "0x5",
+      "namespace": "SIGNAL"
+     }
+    },
+    "environment": {
+     "clt_version_short": "<clt-version>"
+    },
+    "format": "summary",
+    "images_summary": {
+     "matched_count": 1,
+     "mismatched_count": 0,
+     "missing_count": 1
+    },
+    "input": {
+     "format": "ips_json_v2",
+     "path": "$FIX/generated/ips/illegal_instruction.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>",
+    "warnings": []
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-nosym-jetsam_oom",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--no-symbolicate",
+   "--format=summary",
+   "{FIX}/generated/ips/jetsam_oom.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 7,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "crash": {
+     "app": {
+      "bundle_id": "com.example.Fixture",
+      "name": "Fixture",
+      "version": "1.0"
+     },
+     "arch": "arm64",
+     "crashed_thread": {
+      "frames": [
+       {
+        "address": "0x100000470",
+        "image": "Fixture",
+        "image_offset": 1136,
+        "index": 0,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004ac",
+        "image": "Fixture",
+        "image_offset": 1196,
+        "index": 1,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004d8",
+        "image": "Fixture",
+        "image_offset": 1240,
+        "index": 2,
+        "symbolicated": false
+       },
+       {
+        "address": "0x100000520",
+        "image": "Fixture",
+        "image_offset": 1312,
+        "index": 3,
+        "symbolicated": false
+       }
+      ],
+      "index": 0,
+      "thread_state": {
+       "pc": 4294968432,
+       "sp": 6167707648
+      },
+      "triggered": true
+     },
+     "exception": {
+      "codes": "0x0000000000000001, 0x0000000000000000",
+      "signal": "SIGKILL",
+      "subtype": "MEMORY HIGH_WATERMARK",
+      "type": "EXC_RESOURCE"
+     },
+     "os": {
+      "build": "24D60",
+      "is_simulator": false,
+      "platform": "iOS",
+      "version": "iPhone OS 27.3"
+     },
+     "other_threads_top_frames": null,
+     "pattern_confidence": "high",
+     "pattern_reason": "EXC_RESOURCE with MEMORY subtype (jetsam / OOM)",
+     "pattern_rule_id": "R-jetsam-01",
+     "pattern_tag": "jetsam_oom",
+     "termination": {
+      "code": "0x1",
+      "namespace": "JETSAM"
+     }
+    },
+    "environment": {
+     "clt_version_short": "<clt-version>"
+    },
+    "format": "summary",
+    "images_summary": {
+     "matched_count": 1,
+     "mismatched_count": 0,
+     "missing_count": 1
+    },
+    "input": {
+     "format": "ips_json_v2",
+     "path": "$FIX/generated/ips/jetsam_oom.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>",
+    "warnings": []
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-nosym-jetsam_oom_reason_array",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--no-symbolicate",
+   "--format=summary",
+   "{FIX}/generated/ips/jetsam_oom_reason_array.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 7,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "crash": {
+     "app": {
+      "bundle_id": "com.example.Fixture",
+      "name": "Fixture",
+      "version": "1.0"
+     },
+     "arch": "arm64",
+     "crashed_thread": {
+      "frames": [
+       {
+        "address": "0x100000470",
+        "image": "Fixture",
+        "image_offset": 1136,
+        "index": 0,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004ac",
+        "image": "Fixture",
+        "image_offset": 1196,
+        "index": 1,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004d8",
+        "image": "Fixture",
+        "image_offset": 1240,
+        "index": 2,
+        "symbolicated": false
+       },
+       {
+        "address": "0x100000520",
+        "image": "Fixture",
+        "image_offset": 1312,
+        "index": 3,
+        "symbolicated": false
+       }
+      ],
+      "index": 0,
+      "thread_state": {
+       "pc": 4294968432,
+       "sp": 6167707648
+      },
+      "triggered": true
+     },
+     "exception": {
+      "codes": "0x0000000000000001, 0x0000000000000000",
+      "signal": "SIGKILL",
+      "subtype": "",
+      "type": "EXC_CRASH"
+     },
+     "os": {
+      "build": "24D60",
+      "is_simulator": false,
+      "platform": "iOS",
+      "version": "iPhone OS 27.3"
+     },
+     "other_threads_top_frames": null,
+     "pattern_confidence": "high",
+     "pattern_reason": "termination.reason contains jetsam sentinel per-process-limit",
+     "pattern_rule_id": "R-jetsam-01",
+     "pattern_tag": "jetsam_oom",
+     "termination": {
+      "code": "0x1",
+      "namespace": "JETSAM",
+      "reason": "per-process-limit\nhighwater"
+     }
+    },
+    "environment": {
+     "clt_version_short": "<clt-version>"
+    },
+    "format": "summary",
+    "images_summary": {
+     "matched_count": 1,
+     "mismatched_count": 0,
+     "missing_count": 1
+    },
+    "input": {
+     "format": "ips_json_v2",
+     "path": "$FIX/generated/ips/jetsam_oom_reason_array.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>",
+    "warnings": []
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-nosym-main_only_image",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--no-symbolicate",
+   "--format=summary",
+   "{FIX}/generated/ips/main_only_image.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 0,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "crash": {
+     "app": {
+      "bundle_id": "com.example.Fixture",
+      "name": "Fixture",
+      "version": "1.0"
+     },
+     "arch": "arm64",
+     "crashed_thread": {
+      "frames": [
+       {
+        "address": "0x100000470",
+        "image": "Fixture",
+        "image_offset": 1136,
+        "index": 0,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004ac",
+        "image": "Fixture",
+        "image_offset": 1196,
+        "index": 1,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004d8",
+        "image": "Fixture",
+        "image_offset": 1240,
+        "index": 2,
+        "symbolicated": false
+       },
+       {
+        "address": "0x100000520",
+        "image": "Fixture",
+        "image_offset": 1312,
+        "index": 3,
+        "symbolicated": false
+       }
+      ],
+      "index": 0,
+      "triggered": true
+     },
+     "exception": {
+      "codes": "0x0000000000000001, 0x0000000100000470",
+      "signal": "SIGTRAP",
+      "subtype": "",
+      "type": "EXC_BREAKPOINT"
+     },
+     "os": {
+      "build": "24D60",
+      "is_simulator": false,
+      "platform": "iOS",
+      "version": "iPhone OS 27.3"
+     },
+     "other_threads_top_frames": null,
+     "pattern_confidence": "low",
+     "pattern_reason": "no rule matched — checked: exception.type=EXC_BREAKPOINT, termination.namespace=SIGNAL, termination.code=0x5",
+     "pattern_rule_id": "",
+     "pattern_tag": "unclassified",
+     "termination": {
+      "code": "0x5",
+      "namespace": "SIGNAL"
+     }
+    },
+    "environment": {
+     "clt_version_short": "<clt-version>"
+    },
+    "format": "summary",
+    "images_summary": {
+     "matched_count": 1,
+     "mismatched_count": 0,
+     "missing_count": 0
+    },
+    "input": {
+     "format": "ips_json_v2",
+     "path": "$FIX/generated/ips/main_only_image.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>",
+    "warnings": []
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-nosym-main_thread_checker_violation",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--no-symbolicate",
+   "--format=summary",
+   "{FIX}/generated/ips/main_thread_checker_violation.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 7,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "crash": {
+     "app": {
+      "bundle_id": "com.example.Fixture",
+      "name": "Fixture",
+      "version": "1.0"
+     },
+     "arch": "arm64",
+     "crashed_thread": {
+      "frames": [
+       {
+        "address": "0x180001000",
+        "image": "main_thread_checker.dylib",
+        "image_offset": 4096,
+        "index": 0,
+        "symbol": "__main_thread_checker_on_report",
+        "symbolicated": true
+       },
+       {
+        "address": "0x100000470",
+        "image": "Fixture",
+        "image_offset": 1136,
+        "index": 1,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004ac",
+        "image": "Fixture",
+        "image_offset": 1196,
+        "index": 2,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004d8",
+        "image": "Fixture",
+        "image_offset": 1240,
+        "index": 3,
+        "symbolicated": false
+       },
+       {
+        "address": "0x100000520",
+        "image": "Fixture",
+        "image_offset": 1312,
+        "index": 4,
+        "symbolicated": false
+       }
+      ],
+      "index": 0,
+      "triggered": true
+     },
+     "exception": {
+      "codes": "0x0000000000000001, 0x0000000000000000",
+      "signal": "SIGTRAP",
+      "subtype": "",
+      "type": "EXC_BREAKPOINT"
+     },
+     "os": {
+      "build": "24D60",
+      "is_simulator": false,
+      "platform": "iOS",
+      "version": "iPhone OS 27.3"
+     },
+     "other_threads_top_frames": null,
+     "pattern_confidence": "high",
+     "pattern_reason": "crashed-thread frame references image main_thread_checker.dylib",
+     "pattern_rule_id": "R-mtc-01",
+     "pattern_tag": "main_thread_checker_violation",
+     "termination": {
+      "code": "0x5",
+      "namespace": "SIGNAL"
+     }
+    },
+    "environment": {
+     "clt_version_short": "<clt-version>"
+    },
+    "format": "summary",
+    "images_summary": {
+     "matched_count": 1,
+     "mismatched_count": 0,
+     "missing_count": 1
+    },
+    "input": {
+     "format": "ips_json_v2",
+     "path": "$FIX/generated/ips/main_thread_checker_violation.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>",
+    "warnings": []
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-nosym-nonfatal_cpu",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--no-symbolicate",
+   "--format=summary",
+   "{FIX}/generated/ips/nonfatal_cpu.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 1,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "error": "non_fatal_resource",
+    "input": "$FIX/generated/ips/nonfatal_cpu.ips",
+    "message": "Crash file is a non-fatal EXC_RESOURCE diagnostic (CPU NON-FATAL (limit 80%, observed 96% over 60 secs)).",
+    "routing": "Non-fatal EXC_RESOURCE diagnostics (CPU warnings, wakeups) need a performance analyzer, not a crash reporter.",
+    "tool": "axsym",
+    "version": "<tool-version>"
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-nosym-nonfatal_swiftui_loop",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--no-symbolicate",
+   "--format=summary",
+   "{FIX}/generated/ips/nonfatal_swiftui_loop.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 7,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "crash": {
+     "app": {
+      "bundle_id": "com.example.Fixture",
+      "name": "Fixture",
+      "version": "1.0"
+     },
+     "arch": "arm64",
+     "crashed_thread": {
+      "frames": [
+       {
+        "address": "0x180001000",
+        "image": "AttributeGraph",
+        "image_offset": 4096,
+        "index": 0,
+        "symbol": "AG::Graph::update_value(AG::data::ptr<AG::Node>)",
+        "symbolicated": true
+       },
+       {
+        "address": "0x180001001",
+        "image": "AttributeGraph",
+        "image_offset": 4097,
+        "index": 1,
+        "symbol": "AG::Graph::update_value(AG::data::ptr<AG::Node>)",
+        "symbolicated": true
+       },
+       {
+        "address": "0x180001002",
+        "image": "AttributeGraph",
+        "image_offset": 4098,
+        "index": 2,
+        "symbol": "AG::Graph::update_value(AG::data::ptr<AG::Node>)",
+        "symbolicated": true
+       },
+       {
+        "address": "0x180001003",
+        "image": "AttributeGraph",
+        "image_offset": 4099,
+        "index": 3,
+        "symbol": "AG::Graph::update_value(AG::data::ptr<AG::Node>)",
+        "symbolicated": true
+       },
+       {
+        "address": "0x180001004",
+        "image": "AttributeGraph",
+        "image_offset": 4100,
+        "index": 4,
+        "symbol": "AG::Graph::update_value(AG::data::ptr<AG::Node>)",
+        "symbolicated": true
+       }
+      ],
+      "index": 0,
+      "triggered": true
+     },
+     "exception": {
+      "codes": "0x0, 0x0",
+      "signal": "SIGKILL",
+      "subtype": "CPU NON-FATAL (limit 80%)",
+      "type": "EXC_RESOURCE"
+     },
+     "os": {
+      "build": "24D60",
+      "is_simulator": false,
+      "platform": "iOS",
+      "version": "iPhone OS 27.3"
+     },
+     "other_threads_top_frames": null,
+     "pattern_confidence": "low",
+     "pattern_reason": "main thread has 110 consecutive AG::Graph::update frames (≥100)",
+     "pattern_rule_id": "R-swiftui-loop-01",
+     "pattern_tag": "swiftui_update_loop",
+     "termination": {
+      "code": "0x5",
+      "namespace": "SIGNAL"
+     }
+    },
+    "environment": {
+     "clt_version_short": "<clt-version>"
+    },
+    "format": "summary",
+    "images_summary": {
+     "matched_count": 1,
+     "mismatched_count": 0,
+     "missing_count": 1
+    },
+    "input": {
+     "format": "ips_json_v2",
+     "path": "$FIX/generated/ips/nonfatal_swiftui_loop.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>",
+    "warnings": []
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-nosym-nonfatal_wakeups_warning",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--no-symbolicate",
+   "--format=summary",
+   "{FIX}/generated/ips/nonfatal_wakeups_warning.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 1,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "error": "non_fatal_resource",
+    "input": "$FIX/generated/ips/nonfatal_wakeups_warning.ips",
+    "message": "Crash file is an EXC_RESOURCE warning (WAKEUPS WARNING (limit 150/sec, observed 900/sec)), not a crash.",
+    "routing": "Non-fatal EXC_RESOURCE diagnostics (CPU warnings, wakeups) need a performance analyzer, not a crash reporter.",
+    "tool": "axsym",
+    "version": "<tool-version>"
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-nosym-objc_exception",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--no-symbolicate",
+   "--format=summary",
+   "{FIX}/generated/ips/objc_exception.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 7,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "crash": {
+     "app": {
+      "bundle_id": "com.example.Fixture",
+      "name": "Fixture",
+      "version": "1.0"
+     },
+     "arch": "arm64",
+     "crashed_thread": {
+      "frames": [
+       {
+        "address": "0x180001000",
+        "image": "libsystem_c.dylib",
+        "image_offset": 4096,
+        "index": 0,
+        "symbol": "objc_exception_throw",
+        "symbolicated": true
+       },
+       {
+        "address": "0x100000470",
+        "image": "Fixture",
+        "image_offset": 1136,
+        "index": 1,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004ac",
+        "image": "Fixture",
+        "image_offset": 1196,
+        "index": 2,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004d8",
+        "image": "Fixture",
+        "image_offset": 1240,
+        "index": 3,
+        "symbolicated": false
+       },
+       {
+        "address": "0x100000520",
+        "image": "Fixture",
+        "image_offset": 1312,
+        "index": 4,
+        "symbolicated": false
+       }
+      ],
+      "index": 0,
+      "triggered": true
+     },
+     "exception": {
+      "codes": "0x0000000000000001, 0x0000000000000000",
+      "signal": "SIGABRT",
+      "subtype": "",
+      "type": "EXC_CRASH"
+     },
+     "os": {
+      "build": "24D60",
+      "is_simulator": false,
+      "platform": "iOS",
+      "version": "iPhone OS 27.3"
+     },
+     "other_threads_top_frames": null,
+     "pattern_confidence": "high",
+     "pattern_reason": "EXC_CRASH with objc_exception_throw on crashed thread",
+     "pattern_rule_id": "R-objc-exc-01",
+     "pattern_tag": "objc_exception",
+     "termination": {
+      "code": "0x6",
+      "namespace": "SIGNAL"
+     }
+    },
+    "environment": {
+     "clt_version_short": "<clt-version>"
+    },
+    "format": "summary",
+    "images_summary": {
+     "matched_count": 1,
+     "mismatched_count": 0,
+     "missing_count": 1
+    },
+    "input": {
+     "format": "ips_json_v2",
+     "path": "$FIX/generated/ips/objc_exception.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>",
+    "warnings": []
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-nosym-other_build_uuid",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--no-symbolicate",
+   "--format=summary",
+   "{FIX}/generated/ips/other_build_uuid.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 0,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "crash": {
+     "app": {
+      "bundle_id": "com.example.Fixture",
+      "name": "Fixture",
+      "version": "1.0"
+     },
+     "arch": "arm64",
+     "crashed_thread": {
+      "frames": [
+       {
+        "address": "0x100000470",
+        "image": "Fixture",
+        "image_offset": 1136,
+        "index": 0,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004ac",
+        "image": "Fixture",
+        "image_offset": 1196,
+        "index": 1,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004d8",
+        "image": "Fixture",
+        "image_offset": 1240,
+        "index": 2,
+        "symbolicated": false
+       },
+       {
+        "address": "0x100000520",
+        "image": "Fixture",
+        "image_offset": 1312,
+        "index": 3,
+        "symbolicated": false
+       }
+      ],
+      "index": 0,
+      "triggered": true
+     },
+     "exception": {
+      "codes": "0x0000000000000001, 0x0000000100000470",
+      "signal": "SIGTRAP",
+      "subtype": "",
+      "type": "EXC_BREAKPOINT"
+     },
+     "os": {
+      "build": "24D60",
+      "is_simulator": false,
+      "platform": "iOS",
+      "version": "iPhone OS 27.3"
+     },
+     "other_threads_top_frames": null,
+     "pattern_confidence": "low",
+     "pattern_reason": "no rule matched — checked: exception.type=EXC_BREAKPOINT, termination.namespace=SIGNAL, termination.code=0x5",
+     "pattern_rule_id": "",
+     "pattern_tag": "unclassified",
+     "termination": {
+      "code": "0x5",
+      "namespace": "SIGNAL"
+     }
+    },
+    "environment": {
+     "clt_version_short": "<clt-version>"
+    },
+    "format": "summary",
+    "images_summary": {
+     "matched_count": 1,
+     "mismatched_count": 0,
+     "missing_count": 0
+    },
+    "input": {
+     "format": "ips_json_v2",
+     "path": "$FIX/generated/ips/other_build_uuid.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>",
+    "warnings": []
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-nosym-pac_registers",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--no-symbolicate",
+   "--format=summary",
+   "{FIX}/generated/ips/pac_registers.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 7,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "crash": {
+     "app": {
+      "bundle_id": "com.example.Fixture",
+      "name": "Fixture",
+      "version": "1.0"
+     },
+     "arch": "arm64",
+     "crashed_thread": {
+      "frames": [
+       {
+        "address": "0x100000470",
+        "image": "Fixture",
+        "image_offset": 1136,
+        "index": 0,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004ac",
+        "image": "Fixture",
+        "image_offset": 1196,
+        "index": 1,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004d8",
+        "image": "Fixture",
+        "image_offset": 1240,
+        "index": 2,
+        "symbolicated": false
+       },
+       {
+        "address": "0x100000520",
+        "image": "Fixture",
+        "image_offset": 1312,
+        "index": 3,
+        "symbolicated": false
+       }
+      ],
+      "index": 0,
+      "thread_state": {
+       "pc": 4294968432,
+       "sp": 6167707648
+      },
+      "triggered": true
+     },
+     "exception": {
+      "codes": "0x0000000000000001, 0x0000000100000470",
+      "signal": "SIGTRAP",
+      "subtype": "",
+      "type": "EXC_BREAKPOINT"
+     },
+     "os": {
+      "build": "24D60",
+      "is_simulator": false,
+      "platform": "iOS",
+      "version": "iPhone OS 27.3"
+     },
+     "other_threads_top_frames": null,
+     "pattern_confidence": "low",
+     "pattern_reason": "no rule matched — checked: exception.type=EXC_BREAKPOINT, termination.namespace=SIGNAL, termination.code=0x5",
+     "pattern_rule_id": "",
+     "pattern_tag": "unclassified",
+     "termination": {
+      "code": "0x5",
+      "namespace": "SIGNAL"
+     }
+    },
+    "environment": {
+     "clt_version_short": "<clt-version>"
+    },
+    "format": "summary",
+    "images_summary": {
+     "matched_count": 1,
+     "mismatched_count": 0,
+     "missing_count": 1
+    },
+    "input": {
+     "format": "ips_json_v2",
+     "path": "$FIX/generated/ips/pac_registers.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>",
+    "warnings": []
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-nosym-simulator",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--no-symbolicate",
+   "--format=summary",
+   "{FIX}/generated/ips/simulator.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 7,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "crash": {
+     "app": {
+      "bundle_id": "com.example.Fixture",
+      "name": "Fixture",
+      "version": "1.0"
+     },
+     "arch": "arm64",
+     "crashed_thread": {
+      "frames": [
+       {
+        "address": "0x100000470",
+        "image": "Fixture",
+        "image_offset": 1136,
+        "index": 0,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004ac",
+        "image": "Fixture",
+        "image_offset": 1196,
+        "index": 1,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004d8",
+        "image": "Fixture",
+        "image_offset": 1240,
+        "index": 2,
+        "symbolicated": false
+       },
+       {
+        "address": "0x100000520",
+        "image": "Fixture",
+        "image_offset": 1312,
+        "index": 3,
+        "symbolicated": false
+       }
+      ],
+      "index": 0,
+      "thread_state": {
+       "pc": 4294968432,
+       "sp": 6167707648
+      },
+      "triggered": true
+     },
+     "exception": {
+      "codes": "0x0000000000000001, 0x0000000100000470",
+      "signal": "SIGTRAP",
+      "subtype": "",
+      "type": "EXC_BREAKPOINT"
+     },
+     "os": {
+      "build": "24D60",
+      "is_simulator": true,
+      "platform": "iOS",
+      "version": "iPhone OS 27.3"
+     },
+     "other_threads_top_frames": null,
+     "pattern_confidence": "low",
+     "pattern_reason": "no rule matched — checked: exception.type=EXC_BREAKPOINT, termination.namespace=SIGNAL, termination.code=0x5",
+     "pattern_rule_id": "",
+     "pattern_tag": "unclassified",
+     "termination": {
+      "code": "0x5",
+      "namespace": "SIGNAL"
+     }
+    },
+    "environment": {
+     "clt_version_short": "<clt-version>"
+    },
+    "format": "summary",
+    "images_summary": {
+     "matched_count": 1,
+     "mismatched_count": 0,
+     "missing_count": 1
+    },
+    "input": {
+     "format": "ips_json_v2",
+     "path": "$FIX/generated/ips/simulator.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>",
+    "warnings": []
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-nosym-stack_overflow",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--no-symbolicate",
+   "--format=summary",
+   "{FIX}/generated/ips/stack_overflow.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 7,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "crash": {
+     "app": {
+      "bundle_id": "com.example.Fixture",
+      "name": "Fixture",
+      "version": "1.0"
+     },
+     "arch": "arm64",
+     "crashed_thread": {
+      "frames": [
+       {
+        "address": "0x100000470",
+        "image": "Fixture",
+        "image_offset": 1136,
+        "index": 0,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004ac",
+        "image": "Fixture",
+        "image_offset": 1196,
+        "index": 1,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004d8",
+        "image": "Fixture",
+        "image_offset": 1240,
+        "index": 2,
+        "symbolicated": false
+       },
+       {
+        "address": "0x100000520",
+        "image": "Fixture",
+        "image_offset": 1312,
+        "index": 3,
+        "symbolicated": false
+       }
+      ],
+      "index": 0,
+      "thread_state": {
+       "pc": 4294968432,
+       "sp": 6163546112
+      },
+      "triggered": true
+     },
+     "exception": {
+      "codes": "0x0000000000000002, 0x000000016f603ff8",
+      "signal": "SIGSEGV",
+      "subtype": "KERN_PROTECTION_FAILURE at 0x000000016f603ff8",
+      "type": "EXC_BAD_ACCESS"
+     },
+     "os": {
+      "build": "24D60",
+      "is_simulator": false,
+      "platform": "iOS",
+      "version": "iPhone OS 27.3"
+     },
+     "other_threads_top_frames": null,
+     "pattern_confidence": "heuristic",
+     "pattern_reason": "guard page pattern: faulting addr 0x16f603ff8 within 4096 bytes of thread 0 SP 0x16f604000",
+     "pattern_rule_id": "R-stack-overflow-01",
+     "pattern_tag": "stack_overflow",
+     "termination": {
+      "code": "0x5",
+      "namespace": "SIGNAL"
+     }
+    },
+    "environment": {
+     "clt_version_short": "<clt-version>"
+    },
+    "format": "summary",
+    "images_summary": {
+     "matched_count": 1,
+     "mismatched_count": 0,
+     "missing_count": 1
+    },
+    "input": {
+     "format": "ips_json_v2",
+     "path": "$FIX/generated/ips/stack_overflow.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>",
+    "warnings": []
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-nosym-swift_concurrency_violation",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--no-symbolicate",
+   "--format=summary",
+   "{FIX}/generated/ips/swift_concurrency_violation.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 7,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "crash": {
+     "app": {
+      "bundle_id": "com.example.Fixture",
+      "name": "Fixture",
+      "version": "1.0"
+     },
+     "arch": "arm64",
+     "crashed_thread": {
+      "frames": [
+       {
+        "address": "0x100000470",
+        "image": "Fixture",
+        "image_offset": 1136,
+        "index": 0,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004ac",
+        "image": "Fixture",
+        "image_offset": 1196,
+        "index": 1,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004d8",
+        "image": "Fixture",
+        "image_offset": 1240,
+        "index": 2,
+        "symbolicated": false
+       },
+       {
+        "address": "0x100000520",
+        "image": "Fixture",
+        "image_offset": 1312,
+        "index": 3,
+        "symbolicated": false
+       }
+      ],
+      "index": 0,
+      "thread_state": {
+       "pc": 4294968432,
+       "sp": 6167707648
+      },
+      "triggered": true
+     },
+     "exception": {
+      "codes": "0x0000000000000001, 0x0000000000000000",
+      "signal": "SIGTRAP",
+      "subtype": "Incorrect actor executor assumption; _swift_task_isCurrentExecutor",
+      "type": "EXC_BREAKPOINT"
+     },
+     "os": {
+      "build": "24D60",
+      "is_simulator": false,
+      "platform": "iOS",
+      "version": "iPhone OS 27.3"
+     },
+     "other_threads_top_frames": null,
+     "pattern_confidence": "high",
+     "pattern_reason": "exception.subtype contains concurrency sentinel _swift_task_isCurrentExecutor",
+     "pattern_rule_id": "R-swift-conc-01",
+     "pattern_tag": "swift_concurrency_violation",
+     "termination": {
+      "code": "0x5",
+      "namespace": "SIGNAL"
+     }
+    },
+    "environment": {
+     "clt_version_short": "<clt-version>"
+    },
+    "format": "summary",
+    "images_summary": {
+     "matched_count": 1,
+     "mismatched_count": 0,
+     "missing_count": 1
+    },
+    "input": {
+     "format": "ips_json_v2",
+     "path": "$FIX/generated/ips/swift_concurrency_violation.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>",
+    "warnings": []
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-nosym-swift_fatal_error",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--no-symbolicate",
+   "--format=summary",
+   "{FIX}/generated/ips/swift_fatal_error.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 7,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "crash": {
+     "app": {
+      "bundle_id": "com.example.Fixture",
+      "name": "Fixture",
+      "version": "1.0"
+     },
+     "arch": "arm64",
+     "crashed_thread": {
+      "frames": [
+       {
+        "address": "0x180001000",
+        "image": "libsystem_c.dylib",
+        "image_offset": 4096,
+        "index": 0,
+        "symbol": "_assertionFailure(_:_:file:line:flags:)",
+        "symbolicated": true
+       },
+       {
+        "address": "0x100000470",
+        "image": "Fixture",
+        "image_offset": 1136,
+        "index": 1,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004ac",
+        "image": "Fixture",
+        "image_offset": 1196,
+        "index": 2,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004d8",
+        "image": "Fixture",
+        "image_offset": 1240,
+        "index": 3,
+        "symbolicated": false
+       },
+       {
+        "address": "0x100000520",
+        "image": "Fixture",
+        "image_offset": 1312,
+        "index": 4,
+        "symbolicated": false
+       }
+      ],
+      "index": 0,
+      "triggered": true
+     },
+     "exception": {
+      "codes": "0x0000000000000001, 0x0000000000000000",
+      "signal": "SIGTRAP",
+      "subtype": "Swift runtime failure: Fatal error",
+      "type": "EXC_BREAKPOINT"
+     },
+     "os": {
+      "build": "24D60",
+      "is_simulator": false,
+      "platform": "iOS",
+      "version": "iPhone OS 27.3"
+     },
+     "other_threads_top_frames": null,
+     "pattern_confidence": "high",
+     "pattern_reason": "crashed-thread frame matches Swift runtime sentinel _assertionFailure",
+     "pattern_rule_id": "R-swift-fatal-01",
+     "pattern_tag": "swift_fatal_error",
+     "termination": {
+      "code": "0x5",
+      "namespace": "SIGNAL"
+     }
+    },
+    "environment": {
+     "clt_version_short": "<clt-version>"
+    },
+    "format": "summary",
+    "images_summary": {
+     "matched_count": 1,
+     "mismatched_count": 0,
+     "missing_count": 1
+    },
+    "input": {
+     "format": "ips_json_v2",
+     "path": "$FIX/generated/ips/swift_fatal_error.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>",
+    "warnings": []
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-nosym-swift_forced_unwrap",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--no-symbolicate",
+   "--format=summary",
+   "{FIX}/generated/ips/swift_forced_unwrap.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 7,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "crash": {
+     "app": {
+      "bundle_id": "com.example.Fixture",
+      "name": "Fixture",
+      "version": "1.0"
+     },
+     "arch": "arm64",
+     "crashed_thread": {
+      "frames": [
+       {
+        "address": "0x100000470",
+        "image": "Fixture",
+        "image_offset": 1136,
+        "index": 0,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004ac",
+        "image": "Fixture",
+        "image_offset": 1196,
+        "index": 1,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004d8",
+        "image": "Fixture",
+        "image_offset": 1240,
+        "index": 2,
+        "symbolicated": false
+       },
+       {
+        "address": "0x100000520",
+        "image": "Fixture",
+        "image_offset": 1312,
+        "index": 3,
+        "symbolicated": false
+       }
+      ],
+      "index": 0,
+      "thread_state": {
+       "pc": 4294968432,
+       "sp": 6167707648
+      },
+      "triggered": true
+     },
+     "exception": {
+      "codes": "0x0000000000000001, 0x0000000000000000",
+      "signal": "SIGTRAP",
+      "subtype": "Swift runtime failure: unexpectedly found nil while unwrapping an Optional value",
+      "type": "EXC_BREAKPOINT"
+     },
+     "os": {
+      "build": "24D60",
+      "is_simulator": false,
+      "platform": "iOS",
+      "version": "iPhone OS 27.3"
+     },
+     "other_threads_top_frames": null,
+     "pattern_confidence": "high",
+     "pattern_reason": "exception.subtype matched 'Swift runtime failure: unexpectedly found nil while unwrapping an Optional value'",
+     "pattern_rule_id": "R-swift-unwrap-01",
+     "pattern_tag": "swift_forced_unwrap",
+     "termination": {
+      "code": "0x5",
+      "namespace": "SIGNAL"
+     }
+    },
+    "environment": {
+     "clt_version_short": "<clt-version>"
+    },
+    "format": "summary",
+    "images_summary": {
+     "matched_count": 1,
+     "mismatched_count": 0,
+     "missing_count": 1
+    },
+    "input": {
+     "format": "ips_json_v2",
+     "path": "$FIX/generated/ips/swift_forced_unwrap.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>",
+    "warnings": []
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-nosym-swiftui_update_loop",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--no-symbolicate",
+   "--format=summary",
+   "{FIX}/generated/ips/swiftui_update_loop.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 7,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "crash": {
+     "app": {
+      "bundle_id": "com.example.Fixture",
+      "name": "Fixture",
+      "version": "1.0"
+     },
+     "arch": "arm64",
+     "crashed_thread": {
+      "frames": [
+       {
+        "address": "0x180001000",
+        "image": "AttributeGraph",
+        "image_offset": 4096,
+        "index": 0,
+        "symbol": "AG::Graph::update_attribute(AG::data::ptr<AG::Node>, unsigned int)",
+        "symbolicated": true
+       },
+       {
+        "address": "0x180001001",
+        "image": "AttributeGraph",
+        "image_offset": 4097,
+        "index": 1,
+        "symbol": "AG::Graph::update_attribute(AG::data::ptr<AG::Node>, unsigned int)",
+        "symbolicated": true
+       },
+       {
+        "address": "0x180001002",
+        "image": "AttributeGraph",
+        "image_offset": 4098,
+        "index": 2,
+        "symbol": "AG::Graph::update_attribute(AG::data::ptr<AG::Node>, unsigned int)",
+        "symbolicated": true
+       },
+       {
+        "address": "0x180001003",
+        "image": "AttributeGraph",
+        "image_offset": 4099,
+        "index": 3,
+        "symbol": "AG::Graph::update_attribute(AG::data::ptr<AG::Node>, unsigned int)",
+        "symbolicated": true
+       },
+       {
+        "address": "0x180001004",
+        "image": "AttributeGraph",
+        "image_offset": 4100,
+        "index": 4,
+        "symbol": "AG::Graph::update_attribute(AG::data::ptr<AG::Node>, unsigned int)",
+        "symbolicated": true
+       }
+      ],
+      "index": 0,
+      "triggered": true
+     },
+     "exception": {
+      "codes": "0x0000000000000001, 0x0000000000000000",
+      "signal": "SIGSEGV",
+      "subtype": "KERN_PROTECTION_FAILURE at 0x000000016b5f7ff0",
+      "type": "EXC_BAD_ACCESS"
+     },
+     "os": {
+      "build": "24D60",
+      "is_simulator": false,
+      "platform": "iOS",
+      "version": "iPhone OS 27.3"
+     },
+     "other_threads_top_frames": null,
+     "pattern_confidence": "low",
+     "pattern_reason": "main thread has 120 consecutive AG::Graph::update frames (≥100)",
+     "pattern_rule_id": "R-swiftui-loop-01",
+     "pattern_tag": "swiftui_update_loop",
+     "termination": {
+      "code": "0x5",
+      "namespace": "SIGNAL"
+     }
+    },
+    "environment": {
+     "clt_version_short": "<clt-version>"
+    },
+    "format": "summary",
+    "images_summary": {
+     "matched_count": 1,
+     "mismatched_count": 0,
+     "missing_count": 1
+    },
+    "input": {
+     "format": "ips_json_v2",
+     "path": "$FIX/generated/ips/swiftui_update_loop.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>",
+    "warnings": []
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-nosym-unclassified",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--no-symbolicate",
+   "--format=summary",
+   "{FIX}/generated/ips/unclassified.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 7,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "crash": {
+     "app": {
+      "bundle_id": "com.example.Fixture",
+      "name": "Fixture",
+      "version": "1.0"
+     },
+     "arch": "arm64",
+     "crashed_thread": {
+      "frames": [
+       {
+        "address": "0x100000470",
+        "image": "Fixture",
+        "image_offset": 1136,
+        "index": 0,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004ac",
+        "image": "Fixture",
+        "image_offset": 1196,
+        "index": 1,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004d8",
+        "image": "Fixture",
+        "image_offset": 1240,
+        "index": 2,
+        "symbolicated": false
+       },
+       {
+        "address": "0x100000520",
+        "image": "Fixture",
+        "image_offset": 1312,
+        "index": 3,
+        "symbolicated": false
+       }
+      ],
+      "index": 0,
+      "thread_state": {
+       "pc": 4294968432,
+       "sp": 6167707648
+      },
+      "triggered": true
+     },
+     "exception": {
+      "codes": "0x0000000000000001, 0x0000000000000000",
+      "signal": "SIGTRAP",
+      "subtype": "",
+      "type": "EXC_BREAKPOINT"
+     },
+     "os": {
+      "build": "24D60",
+      "is_simulator": false,
+      "platform": "iOS",
+      "version": "iPhone OS 27.3"
+     },
+     "other_threads_top_frames": null,
+     "pattern_confidence": "low",
+     "pattern_reason": "no rule matched — checked: exception.type=EXC_BREAKPOINT, termination.namespace=SIGNAL, termination.code=0x5",
+     "pattern_rule_id": "",
+     "pattern_tag": "unclassified",
+     "termination": {
+      "code": "0x5",
+      "namespace": "SIGNAL"
+     }
+    },
+    "environment": {
+     "clt_version_short": "<clt-version>"
+    },
+    "format": "summary",
+    "images_summary": {
+     "matched_count": 1,
+     "mismatched_count": 0,
+     "missing_count": 1
+    },
+    "input": {
+     "format": "ips_json_v2",
+     "path": "$FIX/generated/ips/unclassified.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>",
+    "warnings": []
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-nosym-unknown_uuid",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--no-symbolicate",
+   "--format=summary",
+   "{FIX}/generated/ips/unknown_uuid.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 2,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "crash": {
+     "app": {
+      "bundle_id": "com.example.Fixture",
+      "name": "Fixture",
+      "version": "1.0"
+     },
+     "arch": "arm64",
+     "crashed_thread": {
+      "frames": [
+       {
+        "address": "0x100000470",
+        "image": "Fixture",
+        "image_offset": 1136,
+        "index": 0,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004ac",
+        "image": "Fixture",
+        "image_offset": 1196,
+        "index": 1,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004d8",
+        "image": "Fixture",
+        "image_offset": 1240,
+        "index": 2,
+        "symbolicated": false
+       },
+       {
+        "address": "0x100000520",
+        "image": "Fixture",
+        "image_offset": 1312,
+        "index": 3,
+        "symbolicated": false
+       }
+      ],
+      "index": 0,
+      "triggered": true
+     },
+     "exception": {
+      "codes": "0x0000000000000001, 0x0000000100000470",
+      "signal": "SIGTRAP",
+      "subtype": "",
+      "type": "EXC_BREAKPOINT"
+     },
+     "os": {
+      "build": "24D60",
+      "is_simulator": false,
+      "platform": "iOS",
+      "version": "iPhone OS 27.3"
+     },
+     "other_threads_top_frames": null,
+     "pattern_confidence": "low",
+     "pattern_reason": "no rule matched — checked: exception.type=EXC_BREAKPOINT, termination.namespace=SIGNAL, termination.code=0x5",
+     "pattern_rule_id": "",
+     "pattern_tag": "unclassified",
+     "termination": {
+      "code": "0x5",
+      "namespace": "SIGNAL"
+     }
+    },
+    "environment": {
+     "clt_version_short": "<clt-version>"
+    },
+    "format": "summary",
+    "images_summary": {
+     "matched_count": 0,
+     "mismatched_count": 0,
+     "missing_count": 1
+    },
+    "input": {
+     "format": "ips_json_v2",
+     "path": "$FIX/generated/ips/unknown_uuid.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>",
+    "warnings": []
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-nosym-user_force_quit",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--no-symbolicate",
+   "--format=summary",
+   "{FIX}/generated/ips/user_force_quit.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 7,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "crash": {
+     "app": {
+      "bundle_id": "com.example.Fixture",
+      "name": "Fixture",
+      "version": "1.0"
+     },
+     "arch": "arm64",
+     "crashed_thread": {
+      "frames": [
+       {
+        "address": "0x100000470",
+        "image": "Fixture",
+        "image_offset": 1136,
+        "index": 0,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004ac",
+        "image": "Fixture",
+        "image_offset": 1196,
+        "index": 1,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004d8",
+        "image": "Fixture",
+        "image_offset": 1240,
+        "index": 2,
+        "symbolicated": false
+       },
+       {
+        "address": "0x100000520",
+        "image": "Fixture",
+        "image_offset": 1312,
+        "index": 3,
+        "symbolicated": false
+       }
+      ],
+      "index": 0,
+      "thread_state": {
+       "pc": 4294968432,
+       "sp": 6167707648
+      },
+      "triggered": true
+     },
+     "exception": {
+      "codes": "0x0000000000000001, 0x0000000000000000",
+      "signal": "SIGKILL",
+      "subtype": "",
+      "type": "EXC_CRASH"
+     },
+     "os": {
+      "build": "24D60",
+      "is_simulator": false,
+      "platform": "iOS",
+      "version": "iPhone OS 27.3"
+     },
+     "other_threads_top_frames": null,
+     "pattern_confidence": "high",
+     "pattern_reason": "FRONTBOARD termination 0xDEADFA11 (user force quit)",
+     "pattern_rule_id": "R-user-quit-01",
+     "pattern_tag": "user_force_quit",
+     "termination": {
+      "code": "0xdeadfa11",
+      "namespace": "FRONTBOARD"
+     }
+    },
+    "environment": {
+     "clt_version_short": "<clt-version>"
+    },
+    "format": "summary",
+    "images_summary": {
+     "matched_count": 1,
+     "mismatched_count": 0,
+     "missing_count": 1
+    },
+    "input": {
+     "format": "ips_json_v2",
+     "path": "$FIX/generated/ips/user_force_quit.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>",
+    "warnings": []
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-nosym-v1_bad_memory_access",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--no-symbolicate",
+   "--format=summary",
+   "{FIX}/generated/ips/v1_bad_memory_access.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 7,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "crash": {
+     "app": {
+      "bundle_id": "com.example.Fixture",
+      "name": "Fixture",
+      "version": "1.0"
+     },
+     "arch": "arm64",
+     "crashed_thread": {
+      "frames": [
+       {
+        "address": "0x100000470",
+        "image": "Fixture",
+        "image_offset": 1136,
+        "index": 0,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004ac",
+        "image": "Fixture",
+        "image_offset": 1196,
+        "index": 1,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004d8",
+        "image": "Fixture",
+        "image_offset": 1240,
+        "index": 2,
+        "symbolicated": false
+       },
+       {
+        "address": "0x100000520",
+        "image": "Fixture",
+        "image_offset": 1312,
+        "index": 3,
+        "symbolicated": false
+       }
+      ],
+      "index": 0,
+      "thread_state": {
+       "pc": 4294968432,
+       "sp": 6167707648
+      },
+      "triggered": true
+     },
+     "exception": {
+      "codes": "0x0000000000000001, 0x0000000000000010",
+      "signal": "SIGSEGV",
+      "subtype": "KERN_INVALID_ADDRESS at 0x0000000000000010",
+      "type": "EXC_BAD_ACCESS"
+     },
+     "os": {
+      "build": "24D60",
+      "is_simulator": false,
+      "platform": "iOS",
+      "version": "iPhone OS 27.3"
+     },
+     "other_threads_top_frames": null,
+     "pattern_confidence": "high",
+     "pattern_reason": "EXC_BAD_ACCESS with KERN_INVALID_ADDRESS",
+     "pattern_rule_id": "R-bad-access-01",
+     "pattern_tag": "bad_memory_access",
+     "termination": {
+      "code": "0x5",
+      "namespace": "SIGNAL"
+     }
+    },
+    "environment": {
+     "clt_version_short": "<clt-version>"
+    },
+    "format": "summary",
+    "images_summary": {
+     "matched_count": 1,
+     "mismatched_count": 0,
+     "missing_count": 1
+    },
+    "input": {
+     "format": "ips_json_v1",
+     "path": "$FIX/generated/ips/v1_bad_memory_access.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>",
+    "warnings": []
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-nosym-watchdog_termination",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--no-symbolicate",
+   "--format=summary",
+   "{FIX}/generated/ips/watchdog_termination.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 7,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "crash": {
+     "app": {
+      "bundle_id": "com.example.Fixture",
+      "name": "Fixture",
+      "version": "1.0"
+     },
+     "arch": "arm64",
+     "crashed_thread": {
+      "frames": [
+       {
+        "address": "0x100000470",
+        "image": "Fixture",
+        "image_offset": 1136,
+        "index": 0,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004ac",
+        "image": "Fixture",
+        "image_offset": 1196,
+        "index": 1,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004d8",
+        "image": "Fixture",
+        "image_offset": 1240,
+        "index": 2,
+        "symbolicated": false
+       },
+       {
+        "address": "0x100000520",
+        "image": "Fixture",
+        "image_offset": 1312,
+        "index": 3,
+        "symbolicated": false
+       }
+      ],
+      "index": 0,
+      "thread_state": {
+       "pc": 4294968432,
+       "sp": 6167707648
+      },
+      "triggered": true
+     },
+     "exception": {
+      "codes": "0x0000000000000001, 0x0000000000000000",
+      "signal": "SIGKILL",
+      "subtype": "",
+      "type": "EXC_CRASH"
+     },
+     "os": {
+      "build": "24D60",
+      "is_simulator": false,
+      "platform": "iOS",
+      "version": "iPhone OS 27.3"
+     },
+     "other_threads_top_frames": null,
+     "pattern_confidence": "high",
+     "pattern_reason": "termination.namespace=FRONTBOARD with code 0x8BADF00D (watchdog)",
+     "pattern_rule_id": "R-watchdog-01",
+     "pattern_tag": "watchdog_termination",
+     "termination": {
+      "code": "0x8BADF00D",
+      "namespace": "FRONTBOARD",
+      "reason": "scene-create watchdog transgression"
+     }
+    },
+    "environment": {
+     "clt_version_short": "<clt-version>"
+    },
+    "format": "summary",
+    "images_summary": {
+     "matched_count": 1,
+     "mismatched_count": 0,
+     "missing_count": 1
+    },
+    "input": {
+     "format": "ips_json_v2",
+     "path": "$FIX/generated/ips/watchdog_termination.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>",
+    "warnings": []
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-nosym-zombie_or_heap_corruption",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--no-symbolicate",
+   "--format=summary",
+   "{FIX}/generated/ips/zombie_or_heap_corruption.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 7,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "crash": {
+     "app": {
+      "bundle_id": "com.example.Fixture",
+      "name": "Fixture",
+      "version": "1.0"
+     },
+     "arch": "arm64",
+     "crashed_thread": {
+      "frames": [
+       {
+        "address": "0x180001000",
+        "image": "libgmalloc.dylib",
+        "image_offset": 4096,
+        "index": 0,
+        "symbol": "GMmalloc_zone_free",
+        "symbolicated": true
+       },
+       {
+        "address": "0x100000470",
+        "image": "Fixture",
+        "image_offset": 1136,
+        "index": 1,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004ac",
+        "image": "Fixture",
+        "image_offset": 1196,
+        "index": 2,
+        "symbolicated": false
+       },
+       {
+        "address": "0x1000004d8",
+        "image": "Fixture",
+        "image_offset": 1240,
+        "index": 3,
+        "symbolicated": false
+       },
+       {
+        "address": "0x100000520",
+        "image": "Fixture",
+        "image_offset": 1312,
+        "index": 4,
+        "symbolicated": false
+       }
+      ],
+      "index": 0,
+      "triggered": true
+     },
+     "exception": {
+      "codes": "0x0000000000000001, 0x0000000000000000",
+      "signal": "SIGSEGV",
+      "subtype": "KERN_INVALID_ADDRESS at 0x0000000000000010",
+      "type": "EXC_BAD_ACCESS"
+     },
+     "os": {
+      "build": "24D60",
+      "is_simulator": false,
+      "platform": "iOS",
+      "version": "iPhone OS 27.3"
+     },
+     "other_threads_top_frames": null,
+     "pattern_confidence": "heuristic",
+     "pattern_reason": "top-10 frames on crashed thread reference image libgmalloc",
+     "pattern_rule_id": "R-zombie-01",
+     "pattern_tag": "zombie_or_heap_corruption",
+     "termination": {
+      "code": "0x5",
+      "namespace": "SIGNAL"
+     }
+    },
+    "environment": {
+     "clt_version_short": "<clt-version>"
+    },
+    "format": "summary",
+    "images_summary": {
+     "matched_count": 1,
+     "mismatched_count": 0,
+     "missing_count": 1
+    },
+    "input": {
+     "format": "ips_json_v2",
+     "path": "$FIX/generated/ips/zombie_or_heap_corruption.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>",
+    "warnings": []
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-summary-hang",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--format=summary",
+   "{FIX}/generated/ips/hang.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 1,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "error": "hang_report",
+    "input": "$FIX/generated/ips/hang.ips",
+    "message": "Crash file is a hang report (bug_type=298); this tool analyzes crashes, not hangs.",
+    "routing": "Use Apple's 'Hangs' instrument or a hang-report analyzer instead.",
+    "tool": "axsym",
+    "version": "<tool-version>"
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-summary-nonfatal_cpu",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--format=summary",
+   "{FIX}/generated/ips/nonfatal_cpu.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 1,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "error": "non_fatal_resource",
+    "input": "$FIX/generated/ips/nonfatal_cpu.ips",
+    "message": "Crash file is a non-fatal EXC_RESOURCE diagnostic (CPU NON-FATAL (limit 80%, observed 96% over 60 secs)).",
+    "routing": "Non-fatal EXC_RESOURCE diagnostics (CPU warnings, wakeups) need a performance analyzer, not a crash reporter.",
+    "tool": "axsym",
+    "version": "<tool-version>"
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-xccrashpoint-filter-unknown",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--filter",
+   "nope",
+   "{FIX}/crashes/xccrashpoint/sample.xccrashpoint"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 2,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "error": "empty_bundle",
+    "input": "$FIX/crashes/xccrashpoint/sample.xccrashpoint",
+    "message": "directory is not a recognized .xccrashpoint bundle",
+    "routing": "Bundle is empty or doesn't follow the Xcode Organizer layout (Filters/Filter_*/Logs/*.crash). Point axsym at a specific .crash file inside the bundle, or pull a fresh crash from the Organizer.",
+    "tool": "axsym",
+    "version": "<tool-version>"
+   }
+  },
+  "stderr_nonempty": true,
+  "stderr_tokens": [
+   "$FIX/crashes/xccrashpoint/sample.xccrashpoint"
+  ],
+  "files": {}
+ },
+ {
+  "id": "find-dsym-archives",
+  "argv": [
+   "find-dsym",
+   "--no-spotlight",
+   "56689594-03D6-32F4-B133-F033912EE5E1"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 0,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "arch": "arm64",
+    "image_name": "Fixture",
+    "path": "$HOME/Library/Developer/Xcode/Archives/2026-12-09/Fixture 2026-12-09.xcarchive/dSYMs/Fixture.app.dSYM",
+    "source": "archives",
+    "tool": "axsym",
+    "uuid": "56689594-03D6-32F4-B133-F033912EE5E1",
+    "version": "<tool-version>"
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "find-dsym-bad-uuid",
+  "argv": [
+   "find-dsym",
+   "--no-spotlight",
+   "not-a-uuid"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 2,
+  "stdout": {
+   "kind": "empty"
+  },
+  "stderr_nonempty": true,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "find-dsym-deriveddata",
+  "argv": [
+   "find-dsym",
+   "--no-spotlight",
+   "EA1EF6B0-5FFB-3E74-AF89-1DB23418E156"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 0,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "arch": "arm64",
+    "image_name": "Other",
+    "path": "$HOME/Library/Developer/Xcode/DerivedData/Fixture-abcdefghijklmnop/Build/Products/Debug-iphonesimulator/Other.app.dSYM",
+    "source": "deriveddata",
+    "tool": "axsym",
+    "uuid": "EA1EF6B0-5FFB-3E74-AF89-1DB23418E156",
+    "version": "<tool-version>"
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "find-dsym-dsym-paths",
+  "argv": [
+   "find-dsym",
+   "--no-spotlight",
+   "--no-defaults",
+   "--dsym-paths",
+   "{FIX}/extra",
+   "56689594-03D6-32F4-B133-F033912EE5E1"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 0,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "arch": "arm64",
+    "image_name": "Fixture",
+    "path": "$FIX/extra/Fixture.dSYM",
+    "source": "env",
+    "tool": "axsym",
+    "uuid": "56689594-03D6-32F4-B133-F033912EE5E1",
+    "version": "<tool-version>"
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "find-dsym-human",
+  "argv": [
+   "find-dsym",
+   "--no-spotlight",
+   "--human",
+   "56689594-03D6-32F4-B133-F033912EE5E1"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 0,
+  "stdout": {
+   "kind": "text",
+   "value": "find-dsym: 56689594-03D6-32F4-B133-F033912EE5E1\n  found: $HOME/Library/Developer/Xcode/Archives/2026-12-09/Fixture 2026-12-09.xcarchive/dSYMs/Fixture.app.dSYM\n  arch arm64 · image Fixture · source archives"
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "find-dsym-missing",
+  "argv": [
+   "find-dsym",
+   "--no-spotlight",
+   "99999999-9999-9999-9999-999999999999"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 2,
+  "stdout": {
+   "kind": "empty"
+  },
+  "stderr_nonempty": true,
+  "stderr_tokens": [
+   "99999999-9999-9999-9999-999999999999"
+  ],
+  "files": {}
+ },
+ {
+  "id": "list-dsyms-archives",
+  "argv": [
+   "list-dsyms",
+   "--source=archives"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 0,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "bundles": [
+     {
+      "image_name": "Fixture",
+      "path": "$HOME/Library/Developer/Xcode/Archives/2026-12-09/Fixture 2026-12-09.xcarchive/dSYMs/Fixture.app.dSYM",
+      "source": "archives",
+      "uuids": [
+       {
+        "arch": "x86_64",
+        "uuid": "445B3A5F-289F-33D8-91A8-17B71D7FBDFE"
+       },
+       {
+        "arch": "arm64",
+        "uuid": "56689594-03D6-32F4-B133-F033912EE5E1"
+       }
+      ]
+     }
+    ],
+    "roots": [
+     "$HOME/Library/Developer/Xcode/Archives"
+    ],
+    "tool": "axsym",
+    "version": "<tool-version>"
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "list-dsyms-bad-source",
+  "argv": [
+   "list-dsyms",
+   "--source=nowhere"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 1,
+  "stdout": {
+   "kind": "empty"
+  },
+  "stderr_nonempty": true,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "mcp-anonymize",
+  "argv": [
+   "anonymize",
+   "--output",
+   "{OUT}/anon.ips",
+   "--",
+   "{FIX}/generated/ips/swift_forced_unwrap.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 0,
+  "stdout": {
+   "kind": "empty"
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {
+   "$OUT/anon.ips": {
+    "header": {
+     "app_name": "MyApp",
+     "app_version": "1.0",
+     "bug_type": "309",
+     "build_version": "100",
+     "bundleID": "com.example.redacted",
+     "name": "App",
+     "os_version": "iPhone OS 27.3 (24D60)",
+     "platform": 2,
+     "timestamp": "2026-12-09 10:30:00.0000 -0800"
+    },
+    "kind": "framed",
+    "mode": "0o644",
+    "payload_indent": 2,
+    "value": {
+     "bundleInfo": {
+      "CFBundleIdentifier": "com.example.redacted",
+      "CFBundleShortVersionString": "1.0",
+      "CFBundleVersion": "100"
+     },
+     "cpuType": "ARM-64",
+     "exception": {
+      "codes": "0x0000000000000001, 0x0000000000000000",
+      "signal": "SIGTRAP",
+      "subtype": "Swift runtime failure: unexpectedly found nil while unwrapping an Optional value",
+      "type": "EXC_BREAKPOINT"
+     },
+     "faultingThread": 0,
+     "modelCode": "iPhone17,1",
+     "osVersion": {
+      "build": "24D60",
+      "releaseType": "User",
+      "train": "iPhone OS 27.3"
+     },
+     "pid": 4242,
+     "procName": "MyApp",
+     "procPath": "/private/var/containers/Bundle/Application/00000000-0000-0000-0000-000000000000/App.app/App",
+     "termination": {
+      "code": 5,
+      "indicator": "Trace/BPT trap: 5",
+      "namespace": "SIGNAL"
+     },
+     "threads": [
+      {
+       "frames": [
+        {
+         "imageIndex": 0,
+         "imageOffset": 1136
+        },
+        {
+         "imageIndex": 0,
+         "imageOffset": 1196
+        },
+        {
+         "imageIndex": 0,
+         "imageOffset": 1240
+        },
+        {
+         "imageIndex": 0,
+         "imageOffset": 1312
+        }
+       ],
+       "queue": "com.apple.main-thread",
+       "threadState": {
+        "pc": {
+         "value": 4294968432
+        },
+        "sp": {
+         "value": 6167707648
+        }
+       },
+       "triggered": true
+      },
+      {
+       "frames": [
+        {
+         "imageIndex": 1,
+         "imageOffset": 200,
+         "symbol": "_pthread_wqthread"
+        }
+       ],
+       "queue": "com.apple.root.default-qos",
+       "triggered": false
+      }
+     ],
+     "usedImages": [
+      {
+       "arch": "arm64",
+       "base": 4294967296,
+       "name": "App",
+       "path": "/private/var/containers/Bundle/Application/00000000-0000-0000-0000-000000000000/App.app/App",
+       "size": 16384,
+       "source": "P",
+       "uuid": "56689594-03d6-32f4-b133-f033912ee5e1"
+      },
+      {
+       "arch": "arm64e",
+       "base": 6442450944,
+       "name": "App",
+       "path": "/usr/lib/system/libsystem_c.dylib",
+       "size": 2097152,
+       "source": "P",
+       "uuid": "11223344-5566-7788-99aa-bbccddeeff00"
+      }
+     ]
+    }
+   }
+  }
+ },
+ {
+  "id": "mcp-find-dsym",
+  "argv": [
+   "find-dsym",
+   "--arch",
+   "arm64",
+   "--no-cache",
+   "--no-spotlight",
+   "--no-defaults",
+   "--dsym-paths",
+   "{FIX}/extra",
+   "--",
+   "56689594-03D6-32F4-B133-F033912EE5E1"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 0,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "arch": "arm64",
+    "image_name": "Fixture",
+    "path": "$FIX/extra/Fixture.dSYM",
+    "source": "env",
+    "tool": "axsym",
+    "uuid": "56689594-03D6-32F4-B133-F033912EE5E1",
+    "version": "<tool-version>"
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "mcp-list-dsyms",
+  "argv": [
+   "list-dsyms",
+   "--source",
+   "archives",
+   "--dsym-paths",
+   "{FIX}/extra"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 0,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "bundles": [
+     {
+      "image_name": "Fixture",
+      "path": "$HOME/Library/Developer/Xcode/Archives/2026-12-09/Fixture 2026-12-09.xcarchive/dSYMs/Fixture.app.dSYM",
+      "source": "archives",
+      "uuids": [
+       {
+        "arch": "x86_64",
+        "uuid": "445B3A5F-289F-33D8-91A8-17B71D7FBDFE"
+       },
+       {
+        "arch": "arm64",
+        "uuid": "56689594-03D6-32F4-B133-F033912EE5E1"
+       }
+      ]
+     }
+    ],
+    "roots": [
+     "$HOME/Library/Developer/Xcode/Archives"
+    ],
+    "tool": "axsym",
+    "version": "<tool-version>"
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "mcp-triage",
+  "argv": [
+   "triage",
+   "--latest-version",
+   "2.1.1",
+   "--os-floor",
+   "26.0",
+   "--min-users",
+   "5",
+   "--",
+   "{FIX}/generated/triage/corpus.jsonl"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 0,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "clusters": [
+     {
+      "cluster_confidence": "low",
+      "cluster_key": "hang|anr_idle_runloop|sys:mach_msg2_trap",
+      "dominant_pattern_tag": "anr_idle_runloop",
+      "issue_ids": [
+       "FIX-4"
+      ],
+      "total_events": 4500,
+      "total_users": 1200
+     },
+     {
+      "cluster_confidence": "high",
+      "cluster_key": "crash|bad_memory_access|fixture_leaf>fixture_middle",
+      "dominant_pattern_tag": "bad_memory_access",
+      "issue_ids": [
+       "FIX-1",
+       "FIX-2"
+      ],
+      "total_events": 800,
+      "total_users": 240
+     },
+     {
+      "cluster_confidence": "high",
+      "cluster_key": "crash|abort|fixture_entry",
+      "dominant_pattern_tag": "abort",
+      "issue_ids": [
+       "FIX-5"
+      ],
+      "total_events": 41,
+      "total_users": 40
+     },
+     {
+      "cluster_confidence": "low",
+      "cluster_key": "crash|unclassified|",
+      "dominant_pattern_tag": "unclassified",
+      "issue_ids": [
+       "FIX-6"
+      ],
+      "total_events": 3,
+      "total_users": 3
+     },
+     {
+      "cluster_confidence": "low",
+      "cluster_key": "crash|user_force_quit|sys:mach_msg2_trap",
+      "dominant_pattern_tag": "user_force_quit",
+      "issue_ids": [
+       "FIX-3"
+      ],
+      "total_events": 2,
+      "total_users": 2
+     }
+    ],
+    "issues": [
+     {
+      "cluster_confidence": "high",
+      "cluster_key": "crash|bad_memory_access|fixture_leaf>fixture_middle",
+      "impact": {
+       "events": 400,
+       "users": 120
+      },
+      "issue_id": "FIX-1",
+      "kind": "crash",
+      "noise_flags": [],
+      "pattern_confidence": "high",
+      "pattern_rule_id": "R-bad-access-01",
+      "pattern_tag": "bad_memory_access",
+      "top_frames": [
+       "Fixture fixture_leaf",
+       "Fixture fixture_middle"
+      ]
+     },
+     {
+      "cluster_confidence": "high",
+      "cluster_key": "crash|bad_memory_access|fixture_leaf>fixture_middle",
+      "impact": {
+       "events": 400,
+       "users": 120
+      },
+      "issue_id": "FIX-2",
+      "kind": "crash",
+      "noise_flags": [],
+      "pattern_confidence": "high",
+      "pattern_rule_id": "R-bad-access-01",
+      "pattern_tag": "bad_memory_access",
+      "top_frames": [
+       "Fixture fixture_leaf",
+       "Fixture fixture_middle"
+      ]
+     },
+     {
+      "cluster_confidence": "low",
+      "cluster_key": "crash|user_force_quit|sys:mach_msg2_trap",
+      "impact": {
+       "events": 2,
+       "users": 2
+      },
+      "issue_id": "FIX-3",
+      "kind": "crash",
+      "noise_flags": [
+       {
+        "class": "single_os_eol",
+        "deprioritize_safety": "medium",
+        "reason": "all affected OS versions are below the support floor 26.0; deprioritize",
+        "rule_id": "noise.single_os_eol.v1"
+       },
+       {
+        "class": "long_tail_low_impact",
+        "deprioritize_safety": "high",
+        "reason": "affects fewer than 5 users; ranked low (NOT hidden)",
+        "rule_id": "noise.long_tail.v1"
+       }
+      ],
+      "pattern_confidence": "high",
+      "pattern_rule_id": "R-user-quit-01",
+      "pattern_tag": "user_force_quit",
+      "top_frames": [
+       "libsystem_kernel.dylib mach_msg2_trap"
+      ]
+     },
+     {
+      "cluster_confidence": "low",
+      "cluster_key": "hang|anr_idle_runloop|sys:mach_msg2_trap",
+      "impact": {
+       "events": 4500,
+       "users": 1200
+      },
+      "issue_id": "FIX-4",
+      "kind": "hang",
+      "noise_flags": [
+       {
+        "class": "anr_suspension_false_positive",
+        "deprioritize_safety": "medium",
+        "reason": "main-thread top frames are run-loop park signatures with no app work in the top 20; consistent with background suspension, but shape alone cannot rule out a real block",
+        "rule_id": "noise.anr_suspension.v1"
+       }
+      ],
+      "pattern_confidence": "high",
+      "pattern_rule_id": "H-idle-runloop-01",
+      "pattern_tag": "anr_idle_runloop",
+      "top_frames": [
+       "libsystem_kernel.dylib mach_msg2_trap",
+       "CoreFoundation CFRunLoopRun"
+      ]
+     },
+     {
+      "cluster_confidence": "high",
+      "cluster_key": "crash|abort|fixture_entry",
+      "impact": {
+       "events": 41,
+       "users": 40
+      },
+      "issue_id": "FIX-5",
+      "kind": "crash",
+      "noise_flags": [],
+      "pattern_confidence": "high",
+      "pattern_rule_id": "R-abort-01",
+      "pattern_tag": "abort",
+      "top_frames": [
+       "libsystem_c.dylib abort",
+       "Fixture fixture_entry"
+      ]
+     },
+     {
+      "cluster_confidence": "low",
+      "cluster_key": "crash|unclassified|",
+      "impact": {
+       "events": 3,
+       "users": 3
+      },
+      "issue_id": "FIX-6",
+      "kind": "crash",
+      "noise_flags": [
+       {
+        "class": "long_tail_low_impact",
+        "deprioritize_safety": "high",
+        "reason": "affects fewer than 5 users; ranked low (NOT hidden)",
+        "rule_id": "noise.long_tail.v1"
+       }
+      ],
+      "pattern_confidence": "low",
+      "pattern_tag": "unclassified"
+     }
+    ],
+    "subcommand": "triage",
+    "summary": {
+     "candidate_families": 2,
+     "clusters": 5,
+     "crashes": 5,
+     "flagged_noise": 3,
+     "hangs": 1,
+     "skipped": 0,
+     "total": 6
+    },
+    "tool": "axsym",
+    "version": "<tool-version>"
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "mcp-verify",
+  "argv": [
+   "verify",
+   "--dsym-paths",
+   "{FIX}/extra",
+   "--no-cache",
+   "--no-spotlight",
+   "--no-defaults",
+   "--",
+   "{FIX}/generated/ips/main_only_image.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 0,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "category": "all_matched",
+    "images": {
+     "matched": [
+      {
+       "arch": "arm64",
+       "dsym_path": "$FIX/extra/Fixture.dSYM",
+       "name": "Fixture",
+       "uuid": "56689594-03D6-32F4-B133-F033912EE5E1"
+      }
+     ],
+     "mismatched": [],
+     "missing": []
+    },
+    "input": {
+     "format": "ips_json_v2",
+     "path": "$FIX/generated/ips/main_only_image.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>"
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "resolve-missing-dsym",
+  "argv": [
+   "resolve",
+   "--dsym",
+   "{FIX}/dsyms/Missing.dSYM",
+   "--load-addr",
+   "0x100000000",
+   "0x100000470"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 2,
+  "stdout": {
+   "kind": "empty"
+  },
+  "stderr_nonempty": true,
+  "stderr_tokens": [
+   "$FIX/dsyms/Missing.dSYM"
+  ],
+  "files": {}
+ },
+ {
+  "id": "resolve-no-dsym",
+  "argv": [
+   "resolve",
+   "--load-addr",
+   "0x100000000",
+   "0x100000470"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 1,
+  "stdout": {
+   "kind": "empty"
+  },
+  "stderr_nonempty": true,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "retired-dsym-paths",
+  "argv": [
+   "find-dsym",
+   "--no-spotlight",
+   "--no-defaults",
+   "56689594-03D6-32F4-B133-F033912EE5E1"
+  ],
+  "env": {},
+  "env_raw": {
+   "XCSYM_DSYM_PATHS": "{FIX}/extra"
+  },
+  "home": "fixture",
+  "exit": 0,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "arch": "arm64",
+    "image_name": "Fixture",
+    "path": "$FIX/extra/Fixture.dSYM",
+    "source": "env",
+    "tool": "axsym",
+    "uuid": "56689594-03D6-32F4-B133-F033912EE5E1",
+    "version": "<tool-version>"
+   }
+  },
+  "stderr_nonempty": true,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "triage-file",
+  "argv": [
+   "triage",
+   "{FIX}/generated/triage/corpus.jsonl"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 0,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "clusters": [
+     {
+      "cluster_confidence": "low",
+      "cluster_key": "hang|anr_idle_runloop|sys:mach_msg2_trap",
+      "dominant_pattern_tag": "anr_idle_runloop",
+      "issue_ids": [
+       "FIX-4"
+      ],
+      "total_events": 4500,
+      "total_users": 1200
+     },
+     {
+      "cluster_confidence": "high",
+      "cluster_key": "crash|bad_memory_access|fixture_leaf>fixture_middle",
+      "dominant_pattern_tag": "bad_memory_access",
+      "issue_ids": [
+       "FIX-1",
+       "FIX-2"
+      ],
+      "total_events": 800,
+      "total_users": 240
+     },
+     {
+      "cluster_confidence": "high",
+      "cluster_key": "crash|abort|fixture_entry",
+      "dominant_pattern_tag": "abort",
+      "issue_ids": [
+       "FIX-5"
+      ],
+      "total_events": 41,
+      "total_users": 40
+     },
+     {
+      "cluster_confidence": "low",
+      "cluster_key": "crash|unclassified|",
+      "dominant_pattern_tag": "unclassified",
+      "issue_ids": [
+       "FIX-6"
+      ],
+      "total_events": 3,
+      "total_users": 3
+     },
+     {
+      "cluster_confidence": "low",
+      "cluster_key": "crash|user_force_quit|sys:mach_msg2_trap",
+      "dominant_pattern_tag": "user_force_quit",
+      "issue_ids": [
+       "FIX-3"
+      ],
+      "total_events": 2,
+      "total_users": 2
+     }
+    ],
+    "issues": [
+     {
+      "cluster_confidence": "high",
+      "cluster_key": "crash|bad_memory_access|fixture_leaf>fixture_middle",
+      "impact": {
+       "events": 400,
+       "users": 120
+      },
+      "issue_id": "FIX-1",
+      "kind": "crash",
+      "noise_flags": [],
+      "pattern_confidence": "high",
+      "pattern_rule_id": "R-bad-access-01",
+      "pattern_tag": "bad_memory_access",
+      "top_frames": [
+       "Fixture fixture_leaf",
+       "Fixture fixture_middle"
+      ]
+     },
+     {
+      "cluster_confidence": "high",
+      "cluster_key": "crash|bad_memory_access|fixture_leaf>fixture_middle",
+      "impact": {
+       "events": 400,
+       "users": 120
+      },
+      "issue_id": "FIX-2",
+      "kind": "crash",
+      "noise_flags": [],
+      "pattern_confidence": "high",
+      "pattern_rule_id": "R-bad-access-01",
+      "pattern_tag": "bad_memory_access",
+      "top_frames": [
+       "Fixture fixture_leaf",
+       "Fixture fixture_middle"
+      ]
+     },
+     {
+      "cluster_confidence": "low",
+      "cluster_key": "crash|user_force_quit|sys:mach_msg2_trap",
+      "impact": {
+       "events": 2,
+       "users": 2
+      },
+      "issue_id": "FIX-3",
+      "kind": "crash",
+      "noise_flags": [],
+      "pattern_confidence": "high",
+      "pattern_rule_id": "R-user-quit-01",
+      "pattern_tag": "user_force_quit",
+      "top_frames": [
+       "libsystem_kernel.dylib mach_msg2_trap"
+      ]
+     },
+     {
+      "cluster_confidence": "low",
+      "cluster_key": "hang|anr_idle_runloop|sys:mach_msg2_trap",
+      "impact": {
+       "events": 4500,
+       "users": 1200
+      },
+      "issue_id": "FIX-4",
+      "kind": "hang",
+      "noise_flags": [
+       {
+        "class": "anr_suspension_false_positive",
+        "deprioritize_safety": "medium",
+        "reason": "main-thread top frames are run-loop park signatures with no app work in the top 20; consistent with background suspension, but shape alone cannot rule out a real block",
+        "rule_id": "noise.anr_suspension.v1"
+       }
+      ],
+      "pattern_confidence": "high",
+      "pattern_rule_id": "H-idle-runloop-01",
+      "pattern_tag": "anr_idle_runloop",
+      "top_frames": [
+       "libsystem_kernel.dylib mach_msg2_trap",
+       "CoreFoundation CFRunLoopRun"
+      ]
+     },
+     {
+      "cluster_confidence": "high",
+      "cluster_key": "crash|abort|fixture_entry",
+      "impact": {
+       "events": 41,
+       "users": 40
+      },
+      "issue_id": "FIX-5",
+      "kind": "crash",
+      "noise_flags": [],
+      "pattern_confidence": "high",
+      "pattern_rule_id": "R-abort-01",
+      "pattern_tag": "abort",
+      "top_frames": [
+       "libsystem_c.dylib abort",
+       "Fixture fixture_entry"
+      ]
+     },
+     {
+      "cluster_confidence": "low",
+      "cluster_key": "crash|unclassified|",
+      "impact": {
+       "events": 3,
+       "users": 3
+      },
+      "issue_id": "FIX-6",
+      "kind": "crash",
+      "noise_flags": [],
+      "pattern_confidence": "low",
+      "pattern_tag": "unclassified"
+     }
+    ],
+    "subcommand": "triage",
+    "summary": {
+     "candidate_families": 4,
+     "clusters": 5,
+     "crashes": 5,
+     "flagged_noise": 1,
+     "hangs": 1,
+     "skipped": 0,
+     "total": 6
+    },
+    "tool": "axsym",
+    "version": "<tool-version>"
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "usage-crash-unknown-flag",
+  "argv": [
+   "crash",
+   "--frobnicate",
+   "{FIX}/generated/ips/abort.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 1,
+  "stdout": {
+   "kind": "empty"
+  },
+  "stderr_nonempty": true,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "usage-unknown",
+  "argv": [
+   "symbolicate"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 1,
+  "stdout": {
+   "kind": "empty"
+  },
+  "stderr_nonempty": true,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "verify-abort",
+  "argv": [
+   "verify",
+   "--no-spotlight",
+   "{FIX}/generated/ips/abort.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 7,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "category": "partial",
+    "images": {
+     "matched": [
+      {
+       "arch": "arm64",
+       "dsym_path": "$HOME/Library/Developer/Xcode/Archives/2026-12-09/Fixture 2026-12-09.xcarchive/dSYMs/Fixture.app.dSYM",
+       "name": "Fixture",
+       "uuid": "56689594-03D6-32F4-B133-F033912EE5E1"
+      }
+     ],
+     "mismatched": [],
+     "missing": [
+      {
+       "arch": "arm64e",
+       "name": "libsystem_c.dylib",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "11223344-5566-7788-99AA-BBCCDDEEFF00"
+      }
+     ]
+    },
+    "input": {
+     "format": "ips_json_v2",
+     "path": "$FIX/generated/ips/abort.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>"
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "verify-arch_mismatch",
+  "argv": [
+   "verify",
+   "--no-spotlight",
+   "{FIX}/generated/ips/arch_mismatch.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 4,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "category": "mismatch_arch",
+    "images": {
+     "matched": [],
+     "mismatched": [
+      {
+       "arch": "arm64",
+       "dsym_path": "$HOME/Library/Developer/Xcode/Archives/2026-12-09/Fixture 2026-12-09.xcarchive/dSYMs/Fixture.app.dSYM",
+       "kind": "arch",
+       "name": "Fixture",
+       "uuid": "56689594-03D6-32F4-B133-F033912EE5E1"
+      }
+     ],
+     "missing": []
+    },
+    "input": {
+     "format": "ips_json_v2",
+     "path": "$FIX/generated/ips/arch_mismatch.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>"
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "verify-crash-text",
+  "argv": [
+   "verify",
+   "--no-spotlight",
+   "{FIX}/crashes/apple_crash/objc_exception_sigabrt.crash"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 7,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "category": "partial",
+    "images": {
+     "matched": [],
+     "mismatched": [],
+     "missing": [
+      {
+       "arch": "arm64",
+       "name": "App",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000014"
+      },
+      {
+       "arch": "arm64",
+       "name": "libcodec1",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000087"
+      },
+      {
+       "arch": "arm64",
+       "name": "libcodec2",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000003"
+      },
+      {
+       "arch": "arm64",
+       "name": "libcodec3",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000095"
+      },
+      {
+       "arch": "arm64",
+       "name": "libcodec4",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000081"
+      },
+      {
+       "arch": "arm64",
+       "name": "libcodec5",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000078"
+      },
+      {
+       "arch": "arm64",
+       "name": "libcodec6",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000038"
+      },
+      {
+       "arch": "arm64",
+       "name": "libcodec7",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000006"
+      },
+      {
+       "arch": "arm64",
+       "name": "libcodec8",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000009"
+      },
+      {
+       "arch": "arm64",
+       "name": "libcodec9",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000077"
+      },
+      {
+       "arch": "arm64",
+       "name": "libcodec10",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000054"
+      },
+      {
+       "arch": "arm64",
+       "name": "libcodec11",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000013"
+      },
+      {
+       "arch": "arm64e",
+       "name": "libobjc-trampolines.dylib",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000034"
+      },
+      {
+       "arch": "arm64e",
+       "name": "libobjc.A.dylib",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000097"
+      },
+      {
+       "arch": "arm64e",
+       "name": "libc++abi.dylib",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000016"
+      },
+      {
+       "arch": "arm64e",
+       "name": "Foundation",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000087"
+      },
+      {
+       "arch": "arm64e",
+       "name": "libswift_Concurrency.dylib",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000029"
+      },
+      {
+       "arch": "arm64e",
+       "name": "CoreFoundation",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000018"
+      },
+      {
+       "arch": "arm64e",
+       "name": "UIKitCore",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000016"
+      },
+      {
+       "arch": "arm64e",
+       "name": "libsystem_c.dylib",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000046"
+      },
+      {
+       "arch": "arm64e",
+       "name": "libswiftDispatch.dylib",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000014"
+      },
+      {
+       "arch": "arm64e",
+       "name": "CFNetwork",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000078"
+      },
+      {
+       "arch": "arm64e",
+       "name": "libdispatch.dylib",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000063"
+      },
+      {
+       "arch": "arm64e",
+       "name": "libsystem_pthread.dylib",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000034"
+      },
+      {
+       "arch": "arm64e",
+       "name": "libsystem_kernel.dylib",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000039"
+      },
+      {
+       "arch": "arm64e",
+       "name": "CarPlay",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000054"
+      }
+     ]
+    },
+    "input": {
+     "format": "apple_crash_text",
+     "path": "$FIX/crashes/apple_crash/objc_exception_sigabrt.crash"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>"
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "verify-dsym-mismatch",
+  "argv": [
+   "verify",
+   "--no-spotlight",
+   "--dsym",
+   "{FIX}/dsyms/Other.dSYM",
+   "{FIX}/generated/ips/main_only_image.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 3,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "category": "mismatch_uuid",
+    "images": {
+     "matched": [],
+     "mismatched": [
+      {
+       "arch": "arm64",
+       "dsym_path": "$FIX/dsyms/Other.dSYM",
+       "kind": "uuid",
+       "name": "Fixture",
+       "uuid": "56689594-03D6-32F4-B133-F033912EE5E1"
+      }
+     ],
+     "missing": []
+    },
+    "input": {
+     "format": "ips_json_v2",
+     "path": "$FIX/generated/ips/main_only_image.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>"
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "verify-dsym-paths",
+  "argv": [
+   "verify",
+   "--no-spotlight",
+   "--no-defaults",
+   "--dsym-paths",
+   "{FIX}/extra",
+   "{FIX}/generated/ips/main_only_image.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 0,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "category": "all_matched",
+    "images": {
+     "matched": [
+      {
+       "arch": "arm64",
+       "dsym_path": "$FIX/extra/Fixture.dSYM",
+       "name": "Fixture",
+       "uuid": "56689594-03D6-32F4-B133-F033912EE5E1"
+      }
+     ],
+     "mismatched": [],
+     "missing": []
+    },
+    "input": {
+     "format": "ips_json_v2",
+     "path": "$FIX/generated/ips/main_only_image.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>"
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "verify-human",
+  "argv": [
+   "verify",
+   "--no-spotlight",
+   "--human",
+   "{FIX}/generated/ips/abort.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 7,
+  "stdout": {
+   "kind": "text",
+   "value": "verify: partial  ($FIX/generated/ips/abort.ips, ips_json_v2)\n  matched: 1 · mismatched: 0 · missing: 1\n  missing   libsystem_c.dylib 11223344-5566-7788-99AA-BBCCDDEEFF00"
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "verify-metrickit",
+  "argv": [
+   "verify",
+   "--no-spotlight",
+   "{FIX}/generated/metrickit/fixture_bad_access.json"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 2,
+  "stdout": {
+   "kind": "empty"
+  },
+  "stderr_nonempty": true,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "verify-xccrashpoint",
+  "argv": [
+   "verify",
+   "--no-spotlight",
+   "{FIX}/crashes/xccrashpoint/sample.xccrashpoint"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 7,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "category": "partial",
+    "images": {
+     "matched": [],
+     "mismatched": [],
+     "missing": [
+      {
+       "arch": "arm64",
+       "name": "App",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000014"
+      },
+      {
+       "arch": "arm64",
+       "name": "libcodec1",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000065"
+      },
+      {
+       "arch": "arm64",
+       "name": "libcodec2",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000038"
+      },
+      {
+       "arch": "arm64",
+       "name": "libcodec3",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000086"
+      },
+      {
+       "arch": "arm64",
+       "name": "libcodec4",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000080"
+      },
+      {
+       "arch": "arm64",
+       "name": "libcodec5",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000072"
+      },
+      {
+       "arch": "arm64",
+       "name": "libcodec6",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000061"
+      },
+      {
+       "arch": "arm64",
+       "name": "libcodec7",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000051"
+      },
+      {
+       "arch": "arm64",
+       "name": "libcodec8",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000013"
+      },
+      {
+       "arch": "arm64",
+       "name": "libcodec9",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000077"
+      },
+      {
+       "arch": "arm64",
+       "name": "libcodec10",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000010"
+      },
+      {
+       "arch": "arm64",
+       "name": "libcodec11",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000095"
+      },
+      {
+       "arch": "arm64e",
+       "name": "libobjc-trampolines.dylib",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000034"
+      },
+      {
+       "arch": "arm64e",
+       "name": "libobjc.A.dylib",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000097"
+      },
+      {
+       "arch": "arm64e",
+       "name": "libc++abi.dylib",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000016"
+      },
+      {
+       "arch": "arm64e",
+       "name": "Foundation",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000087"
+      },
+      {
+       "arch": "arm64e",
+       "name": "libswift_Concurrency.dylib",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000029"
+      },
+      {
+       "arch": "arm64e",
+       "name": "CoreFoundation",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000018"
+      },
+      {
+       "arch": "arm64e",
+       "name": "UIKitCore",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000016"
+      },
+      {
+       "arch": "arm64e",
+       "name": "libsystem_c.dylib",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000046"
+      },
+      {
+       "arch": "arm64e",
+       "name": "libswiftDispatch.dylib",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000014"
+      },
+      {
+       "arch": "arm64e",
+       "name": "CFNetwork",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000078"
+      },
+      {
+       "arch": "arm64e",
+       "name": "libdispatch.dylib",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000063"
+      },
+      {
+       "arch": "arm64e",
+       "name": "libsystem_pthread.dylib",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000034"
+      },
+      {
+       "arch": "arm64e",
+       "name": "libsystem_kernel.dylib",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000039"
+      },
+      {
+       "arch": "arm64e",
+       "name": "CarPlay",
+       "reason": "not found in cache, Archives, DerivedData, frameworks, Downloads, toolchain; skipped Spotlight (--no-spotlight)",
+       "uuid": "00000000-0000-0000-0000-000000000054"
+      }
+     ]
+    },
+    "input": {
+     "bundle": "$FIX/crashes/xccrashpoint/sample.xccrashpoint",
+     "format": "apple_crash_text",
+     "path": "$FIX/crashes/xccrashpoint/sample.xccrashpoint/Filters/Filter_sample-1.0.0-com.apple.platform.iphoneos-Any/Logs/2026-01-01_00-00-00.000_+0000-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.crash"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>"
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ }
+]

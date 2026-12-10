@@ -1,0 +1,10 @@
+---
+triple:          'x86_64-apple-darwin'
+binary-path:     '/tmp/--------------------------------------------tmp.prZprdaxf0/Fixture'
+relocations:
+  - { offset: 0x26, size: 0x8, addend: 0x0, symName: _fixture_leaf, symObjAddr: 0x0, symBinAddr: 0x100000470, symSize: 0x30 }
+  - { offset: 0x41, size: 0x8, addend: 0x0, symName: _fixture_leaf, symObjAddr: 0x0, symBinAddr: 0x100000470, symSize: 0x30 }
+  - { offset: 0x69, size: 0x8, addend: 0x0, symName: _fixture_middle, symObjAddr: 0x30, symBinAddr: 0x1000004A0, symSize: 0x20 }
+  - { offset: 0x91, size: 0x8, addend: 0x0, symName: _fixture_entry, symObjAddr: 0x50, symBinAddr: 0x1000004C0, symSize: 0x30 }
+  - { offset: 0xB9, size: 0x8, addend: 0x0, symName: _main, symObjAddr: 0x80, symBinAddr: 0x1000004F0, symSize: 0x36 }
+...

@@ -20,7 +20,7 @@ import { PromptsHandler } from './prompts/handler.js';
 import { DynamicToolsHandler } from './tools/handler.js';
 import { resolveXcprofPath } from './tools/xcprof.js';
 import { resolveXclogPath } from './tools/xclog.js';
-import { resolveXcsymPath } from './tools/xcsym.js';
+import { resolveAxsymPath } from './tools/axsym.js';
 import { createBinaryToolProviders } from './tools/providers.js';
 import { serverInstructions } from './instructions.js';
 import { detectToolchain } from './version-context.js';
@@ -66,7 +66,7 @@ async function main() {
 
   // Initialize handlers
   const binaryTools = Object.values(createBinaryToolProviders({
-    paths: { xcprof: resolveXcprofPath(config), xclog: resolveXclogPath(config), xcsym: resolveXcsymPath(config) },
+    paths: { xcprof: resolveXcprofPath(config), xclog: resolveXclogPath(config), axsym: resolveAxsymPath(config) },
     logger,
   }));
   const binaryToolNames = binaryTools.flatMap((p) => p.listTools().map((t) => t.name));

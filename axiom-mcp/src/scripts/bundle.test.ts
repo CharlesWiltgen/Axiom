@@ -10,7 +10,7 @@ import { tmpdir } from 'os';
 import { MCP_TOOL_BINARIES } from '../tools/binaries.js';
 import { referenceMismatches, scanReferencedToolBinaries } from './binary-coverage.js';
 import { XclogTools } from '../tools/xclog.js';
-import { XcsymTools } from '../tools/xcsym.js';
+import { AxsymTools } from '../tools/axsym.js';
 import { XcprofTools } from '../tools/xcprof.js';
 
 describe('MCP tool binary coverage', () => {
@@ -98,7 +98,7 @@ describe('referenceMismatches', () => {
     );
     const providers = {
       xclog: new XclogTools({ binaryPath: '' }),
-      xcsym: new XcsymTools({ binaryPath: '' }),
+      axsym: new AxsymTools({ binaryPath: '' }),
       xcprof: new XcprofTools({ binaryPath: '' }),
     };
     const mismatches: Record<string, string[]> = {};
@@ -266,7 +266,7 @@ describe('copyToolBinaries', () => {
       try {
         await mkdir(join(plugin, 'tools'), { recursive: true });
         await mkdir(join(plugin, 'licenses'));
-        for (const name of ['xcprof', 'xclog', 'xcsym', 'xcproject']) {
+        for (const name of ['xcprof', 'xclog', 'axsym', 'xcproject']) {
           await writeFile(join(plugin, 'tools', name), `fixture binary ${name}`, { mode: 0o644 });
         }
         if (!missingLicense) await writeFile(join(plugin, 'licenses/xcproject.txt'), 'fixture Apple license');

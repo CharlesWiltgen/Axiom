@@ -11,6 +11,7 @@ import {
   checkSwiftToolBuild,
   recordSwiftToolBuild,
   swiftToolInputs,
+  swiftToolSourceChecked,
 } from "./swift-tool.ts";
 
 function fixture() {
@@ -920,4 +921,261 @@ it("checks axbuild Codex bytes and executable mode alongside licensed xcproject"
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+const axsymPlugin = ".claude-plugin/plugins/axiom";
+const axsymPrivate = ".private/src";
+const axsymSource = `${axsymPrivate}/axsym`;
+const axsymRecordPath = `${axsymPlugin}/build-info/axsym.json`;
+
+function axsymFixture() {
+  const root = fixture();
+  const files: Record<string, string> = {
+    "Package.swift": '.executableTarget(name: "axsym")',
+    Makefile: "build:",
+    "README.md": "readme",
+    "Sources/axsym/main.swift": "main",
+    "Sources/AxSymCore/Discovery.swift": "discovery",
+    "Sources/AxSymCore/Discovery.test.swift": "test",
+    "Sources/AxSymCore/Fixtures/probe.swift": "fixture",
+    "Sources/axsym-uuid-probe/main.swift": "dev probe",
+    "oracle/goldens/case.json": "{}",
+    "../.gitignore": "axsym/Sources/AxSymCore/Ignored.swift\naxsym/Sources/axsym/Gen/\n",
+  };
+  for (const [file, contents] of Object.entries(files)) {
+    const destination = path.join(root, axsymSource, file);
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
+    fs.writeFileSync(destination, contents);
+  }
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-C", path.join(root, axsymPrivate), ...args], { encoding: "utf8" }).trim();
+  const commit = (message: string) => {
+    git("add", "-A");
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", message);
+    return git("rev-parse", "HEAD");
+  };
+  git("init", "-q");
+  commit("axsym");
+  fs.writeFileSync(path.join(root, ".gitignore"), "/.private/\n");
+  const binary = path.join(root, axsymPlugin, "tools/axsym");
+  fs.writeFileSync(binary, "axsym binary");
+  fs.chmodSync(binary, 0o755);
+  const record = () => recordSwiftToolBuild(root, swiftToolInputs(root, "axsym"), "axsym");
+  const source = (file: string) => path.join(root, axsymSource, file);
+  return { root, git, commit, record, source };
+}
+
+function readAxsymRecord(root: string) {
+  return JSON.parse(fs.readFileSync(path.join(root, axsymRecordPath), "utf8"));
+}
+
+describe("axsym build provenance (private source)", () => {
+  it("records the product's committed sources and the private commit, nothing else", () => {
+    const { root, git, record } = axsymFixture();
+    try {
+      record();
+      const written = readAxsymRecord(root);
+      assert.deepEqual(
+        { keys: Object.keys(written.inputs), commit: written.commit, license: written.license },
+        {
+          keys: [
+            `${axsymSource}/Makefile`,
+            `${axsymSource}/Package.swift`,
+            `${axsymSource}/Sources/AxSymCore/Discovery.swift`,
+            `${axsymSource}/Sources/axsym/main.swift`,
+          ],
+          commit: git("rev-parse", "HEAD"),
+          license: undefined,
+        },
+      );
+      assert.deepEqual(checkSwiftToolBuild(root, false, "axsym"), []);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  for (
+    const [mutation, refused] of [
+      ["source-modified", ".private/src/axsym/Sources/AxSymCore/Discovery.swift"],
+      ["source-untracked", ".private/src/axsym/Sources/AxSymCore/Extra.swift"],
+      ["source-ignored", ".private/src/axsym/Sources/AxSymCore/Ignored.swift"],
+      ["source-ignored-directory", ".private/src/axsym/Sources/axsym/Gen/Extra.swift"],
+      ["source-renamed", ".private/src/axsym/Sources/AxSymCore/Moved.swift, .private/src/axsym/Sources/AxSymCore/Discovery.swift"],
+      ["source-renamed-away", ".private/src/axsym/Sources/AxSymCore/Discovery.swift"],
+      ["manifest-modified", ".private/src/axsym/Package.swift"],
+      ["test-modified", undefined],
+      ["oracle-modified", undefined],
+      ["probe-modified", undefined],
+    ] as const
+  ) {
+    it(`${refused ? "refuses" : "allows"} recording with a ${mutation} private tree`, () => {
+      const { root, git, record, source } = axsymFixture();
+      try {
+        if (mutation === "source-modified") fs.appendFileSync(source("Sources/AxSymCore/Discovery.swift"), "changed");
+        if (mutation === "source-untracked") fs.writeFileSync(source("Sources/AxSymCore/Extra.swift"), "new");
+        if (mutation === "source-ignored") fs.writeFileSync(source("Sources/AxSymCore/Ignored.swift"), "compiled anyway");
+        if (mutation === "source-ignored-directory") {
+          fs.mkdirSync(source("Sources/axsym/Gen"));
+          fs.writeFileSync(source("Sources/axsym/Gen/Extra.swift"), "compiled anyway");
+        }
+        if (mutation === "source-renamed") git("mv", "axsym/Sources/AxSymCore/Discovery.swift", "axsym/Sources/AxSymCore/Moved.swift");
+        if (mutation === "source-renamed-away") git("mv", "axsym/Sources/AxSymCore/Discovery.swift", "axsym/Sources/AxSymCore/Discovery.swift.off");
+        if (mutation === "manifest-modified") fs.appendFileSync(source("Package.swift"), "\n// changed");
+        if (mutation === "test-modified") fs.appendFileSync(source("Sources/AxSymCore/Discovery.test.swift"), "changed");
+        if (mutation === "oracle-modified") fs.appendFileSync(source("oracle/goldens/case.json"), " ");
+        if (mutation === "probe-modified") fs.appendFileSync(source("Sources/axsym-uuid-probe/main.swift"), "changed");
+        if (refused) {
+          assert.throws(record, (error: Error) =>
+            error.message.includes("uncommitted build inputs in Axiom-Private-Tools") && error.message.includes(`(${refused});`));
+        } else {
+          record();
+          assert.deepEqual(checkSwiftToolBuild(root, false, "axsym"), []);
+        }
+      } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+      }
+    });
+  }
+
+  it("refuses to record from a checkout that lacks the previously recorded commit", () => {
+    const { root, git, commit, record, source } = axsymFixture();
+    try {
+      const first = git("rev-parse", "HEAD");
+      fs.appendFileSync(source("Sources/AxSymCore/Discovery.swift"), "v2");
+      commit("v2");
+      record();
+      git("checkout", "-q", first);
+      assert.throws(record, /checkout does not contain the recorded build commit .*pull Axiom-Private-Tools/);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  for (
+    const mutation of [
+      "clean",
+      "uncommitted-source",
+      "committed-source",
+      "committed-source-added",
+      "committed-oracle",
+      "binary-changed",
+      "nonexecutable",
+      "no-private-checkout",
+      "no-private-checkout-binary-changed",
+      "checkout-without-axsym",
+      "checkout-behind",
+      "recorded-commit-unknown",
+      "checkout-not-a-repository",
+    ] as const
+  ) {
+    it(`checks axsym ${mutation} in the working tree`, () => {
+      const { root, git, commit, record, source } = axsymFixture();
+      try {
+        let recorded = "";
+        let head = "";
+        if (mutation === "checkout-behind") {
+          head = git("rev-parse", "HEAD");
+          fs.appendFileSync(source("Sources/AxSymCore/Discovery.swift"), "v2");
+          commit("v2");
+        }
+        record();
+        recorded = readAxsymRecord(root).commit;
+        const binary = path.join(root, axsymPlugin, "tools/axsym");
+        if (mutation === "uncommitted-source") fs.appendFileSync(source("Sources/AxSymCore/Discovery.swift"), "wip");
+        if (mutation === "committed-source") {
+          fs.appendFileSync(source("Sources/AxSymCore/Discovery.swift"), "changed");
+          commit("change");
+        }
+        if (mutation === "committed-source-added") {
+          fs.writeFileSync(source("Sources/AxSymCore/Extra.swift"), "new");
+          commit("add");
+        }
+        if (mutation === "committed-oracle") {
+          fs.appendFileSync(source("oracle/goldens/case.json"), " ");
+          commit("golden");
+        }
+        if (mutation.endsWith("binary-changed")) fs.appendFileSync(binary, "changed");
+        if (mutation === "nonexecutable") fs.chmodSync(binary, 0o644);
+        if (mutation.startsWith("no-private-checkout")) fs.rmSync(path.join(root, ".private"), { recursive: true });
+        if (mutation === "checkout-without-axsym") fs.rmSync(path.join(root, axsymSource), { recursive: true });
+        if (mutation === "checkout-behind") git("checkout", "-q", head);
+        if (mutation === "recorded-commit-unknown") {
+          const written = readAxsymRecord(root);
+          written.commit = "1".repeat(40);
+          fs.writeFileSync(path.join(root, axsymRecordPath), JSON.stringify(written));
+        }
+        if (mutation === "checkout-not-a-repository") {
+          fs.rmSync(path.join(root, axsymPrivate, ".git"), { recursive: true });
+          execFileSync("git", ["init", "-q", root]);
+        }
+        const expected: Record<typeof mutation, string[]> = {
+          clean: [],
+          "uncommitted-source": [],
+          "committed-source": ["axsym build inputs differ from the recorded build"],
+          "committed-source-added": ["axsym build inputs differ from the recorded build"],
+          "committed-oracle": [],
+          "binary-changed": ["axsym binary differs from the recorded build"],
+          nonexecutable: ["axsym binary is not executable in the working tree"],
+          "no-private-checkout": [],
+          "no-private-checkout-binary-changed": ["axsym binary differs from the recorded build"],
+          "checkout-without-axsym": [
+            "axsym source is missing from the .private/src checkout; pull Axiom-Private-Tools to check the recorded inputs",
+          ],
+          "checkout-behind": [
+            `axsym checkout does not contain the recorded build commit ${recorded.slice(0, 12)}; pull Axiom-Private-Tools rather than rebuilding older source`,
+          ],
+          "recorded-commit-unknown": [
+            `axsym recorded build commit ${"1".repeat(12)} is not in the .private/src checkout; fetch Axiom-Private-Tools`,
+          ],
+          "checkout-not-a-repository": [
+            "Cannot verify axsym working tree build: .private/src is not the root of its own git repository; check out Axiom-Private-Tools there",
+          ],
+        };
+        assert.deepEqual(checkSwiftToolBuild(root, false, "axsym"), expected[mutation]);
+      } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+      }
+    });
+  }
+
+  for (const mutation of ["clean", "private-staged-source", "public-staged-binary"] as const) {
+    it(`checks axsym ${mutation} against the staged record and the private HEAD`, () => {
+      const { root, git, record, source } = axsymFixture();
+      try {
+        record();
+        execFileSync("git", ["init", "-q", root]);
+        execFileSync("git", ["-C", root, "add", "."]);
+        if (mutation === "private-staged-source") {
+          fs.appendFileSync(source("Sources/AxSymCore/Discovery.swift"), "changed");
+          git("add", "axsym/Sources/AxSymCore/Discovery.swift");
+        }
+        if (mutation === "public-staged-binary") {
+          const binary = path.join(root, axsymPlugin, "tools/axsym");
+          fs.appendFileSync(binary, "changed");
+          execFileSync("git", ["-C", root, "add", path.relative(root, binary)]);
+          fs.writeFileSync(binary, "axsym binary");
+        }
+        assert.deepEqual(
+          { working: checkSwiftToolBuild(root, false, "axsym"), staged: checkSwiftToolBuild(root, true, "axsym") },
+          {
+            working: [],
+            staged: mutation === "public-staged-binary" ? ["axsym binary differs from the recorded build"] : [],
+          },
+        );
+      } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+      }
+    });
+  }
+
+  it("says whether a tool's source was checked", () => {
+    const { root } = axsymFixture();
+    try {
+      const before = [swiftToolSourceChecked(root, "axsym"), swiftToolSourceChecked(root, "xcproject")];
+      fs.rmSync(path.join(root, ".private"), { recursive: true });
+      assert.deepEqual([...before, swiftToolSourceChecked(root, "axsym")], [true, true, false]);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
 });

@@ -1,5 +1,5 @@
 /**
- * Single source of truth for the Go tool binaries the MCP server ships in
+ * Single source of truth for the tool binaries the MCP server ships in
  * `dist/bin`. The bundler (`scripts/bundle.ts`) copies these plus the
  * `MCP_WORKFLOW_BINARIES` (together `MCP_PACKAGED_BINARIES`) and hard-fails if
  * any is missing. Any MCP tool that resolves a binary under `dist/bin/` MUST
@@ -8,11 +8,11 @@
  * (`resolveToolPath('<name>', …)`), so the bundler can never silently drift
  * from the tools that actually need a binary.
  *
- * `xcprof`, `xclog`, and `xcsym` are exposed over MCP. The native `axui`
+ * `xcprof`, `xclog`, and `axsym` are exposed over MCP. The native `axui`
  * launcher is distributed separately and has no MCP wrapper. Neither the
  * launcher nor its runtime is part of this package.
  */
-export const MCP_TOOL_BINARIES = ['xcprof', 'xclog', 'xcsym'] as const;
+export const MCP_TOOL_BINARIES = ['xcprof', 'xclog', 'axsym'] as const;
 
 export type McpToolBinary = (typeof MCP_TOOL_BINARIES)[number];
 
@@ -23,14 +23,14 @@ export type McpToolBinary = (typeof MCP_TOOL_BINARIES)[number];
  */
 export const MCP_TOOL_NAMES = {
   xclog: ['axiom_xclog_launch', 'axiom_xclog_attach', 'axiom_xclog_show', 'axiom_xclog_list'],
-  xcsym: [
-    'axiom_xcsym_crash',
-    'axiom_xcsym_triage',
-    'axiom_xcsym_resolve',
-    'axiom_xcsym_find_dsym',
-    'axiom_xcsym_list_dsyms',
-    'axiom_xcsym_verify',
-    'axiom_xcsym_anonymize',
+  axsym: [
+    'axiom_axsym_crash',
+    'axiom_axsym_triage',
+    'axiom_axsym_resolve',
+    'axiom_axsym_find_dsym',
+    'axiom_axsym_list_dsyms',
+    'axiom_axsym_verify',
+    'axiom_axsym_anonymize',
   ],
   xcprof: ['axiom_xcprof_doctor', 'axiom_xcprof_analyze', 'axiom_xcprof_compare', 'axiom_xcprof_record'],
 } as const satisfies Record<McpToolBinary, readonly string[]>;

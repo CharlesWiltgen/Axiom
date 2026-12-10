@@ -17,7 +17,7 @@ export interface BinaryExecResult {
 export type BinaryExec = (binaryPath: string, args: string[]) => Promise<BinaryExecResult>;
 
 /**
- * Resolve a bundled Go tool binary: explicit env override → dev plugin bin →
+ * Resolve a bundled tool binary: explicit env override → dev plugin bin →
  * the binary bundled into dist/bin at publish time. The packaged path is
  * relative to this module (dist/tools/binary-exec.js → dist/bin/<name>).
  *
@@ -70,7 +70,7 @@ export function makeDefaultExec(timeoutMs: number, maxBuffer: number): BinaryExe
         }
         resolve({ stdout: out, stderr: errStr, code });
       });
-      // Give any child that reads stdin (xcsym crash/anonymize accept "-") an
+      // Give any child that reads stdin (axsym crash/anonymize accept "-") an
       // immediate EOF, so an MCP call can never block on input we never send.
       child.stdin?.end();
     }).catch((err: NodeJS.ErrnoException) => {

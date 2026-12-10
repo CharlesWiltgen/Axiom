@@ -2,7 +2,7 @@
  * Content scan for private or identifying data in what Axiom ships.
  *
  * Why this exists: Axiom-1z8m. The identifier class leaked four separate times —
- * skill examples, xcsym/xcui fixtures, then a Cursor hook fixture carrying a real
+ * skill examples, crash-tool and xcui fixtures, then a Cursor hook fixture carrying a real
  * session path and UUID, a committed crash fixture carrying a real app version and
  * build stamp, and all four bundled binaries embedding the maintainer's source
  * path. Not one round was caught by a gate; every one was found by a human or an
@@ -198,22 +198,10 @@ export const ALLOW: AllowEntry[] = [
       "the fixture must be shaped like a real session path to exercise the hook; the user and UUID segments are placeholders",
   },
   {
-    path: "tools/xcsym/normalized_test.go",
-    rule: "issue-id",
-    contains: "APP-3V",
-    reason: "a fixture id the decoder test round-trips; not a tracker reference",
-  },
-  {
-    path: "tools/xcsym/cmd_triage_test.go",
-    rule: "issue-id",
-    contains: "APP-3V",
-    reason: "fixture id for the noise case the triage test asserts is deprioritised",
-  },
-  {
-    path: "tools/xcsym/cmd_triage_test.go",
-    rule: "issue-id",
-    contains: "REAL-1",
-    reason: "fixture id for the genuine-crash case, named to contrast with the noise fixture above",
+    path: "scripts/fixtures/axsym-contract/fixtures/generated/ips/simulator.ips",
+    rule: "absolute-home-path",
+    contains: "/Users/fixture/Library/Developer/CoreSimulator/",
+    reason: "a synthetic simulator crash; the oracle's golden was recorded from this exact path, so it can't be rewritten",
   },
 ];
 
@@ -382,7 +370,7 @@ export function isObviousPlaceholderUuid(uuid: string): boolean {
   // Every character doubled: AABBCCDD-EEFF-0011-2233-445566778899. That is the
   // shape a person types when writing a fixture, and not one a generator produces
   // — the genuine UUIDs this repo ships (v3/v4/v5 dylib identifiers in the xcprof
-  // and xcsym fixtures) fail it on their first pair. Verified against all 13
+  // and crash-tool fixtures) fail it on their first pair. Verified against all 13
   // distinct values the tree produces: the three doubled shapes suppress, the
   // seven real ones do not.
   if (hex.length % 2 === 0) {
@@ -398,8 +386,8 @@ export function isObviousPlaceholderUuid(uuid: string): boolean {
 
   // The 4C4C44 marker — ASCII "LLD" read as bytes. A real UUID beginning with
   // those three bytes has probability ~1/16.7M, and the value this tree actually
-  // ships (4C4C44EF-5555-3144-A1B5-0562264D518F) is a hand-written parser sample
-  // in tools/xcsym/dwarfdump_test.go, sitting beside an overtly synthetic sibling
+  // shipped (4C4C44EF-5555-3144-A1B5-0562264D518F) was a hand-written parser sample
+  // in the Go crash tool's dwarfdump tests, beside an overtly synthetic sibling
   // (ABCDEF01-2345-6789-ABCD-EF0123456789) in the same sample string.
   if (hex.startsWith("4c4c44")) return true;
 
@@ -574,6 +562,17 @@ if (process.argv[1]?.endsWith("leak-scan.ts")) {
   // MIN_PLAUSIBLE_FILES guard then blocked EVERY commit with a diagnosis naming
   // the wrong cause. Every other script here uses import.meta.dirname or
   // fileURLToPath; this was the only site with the lossy idiom.
+  if (process.argv[2] === "--file" && process.argv.length !== 4) {
+    console.error("usage: leak-scan.ts [--file <path>]");
+    process.exit(2);
+  }
+  if (process.argv[2] === "--file") {
+    // One file's bytes, as a tool's Makefile checks the binary it is about to install.
+    const file = process.argv[3];
+    const findings = scanBytes(file, fs.readFileSync(file), RULES);
+    console.log(report(findings, 1));
+    process.exit(findings.some((f) => f.severity === "error") ? 1 : 0);
+  }
   const root = path.resolve(import.meta.dirname, "..");
   let files: string[];
   let findings: LeakFinding[];

@@ -3,11 +3,11 @@
  * build tests. A leaf module (node built-ins only), so root scripts can import it as
  * `.ts` under bare-node type-stripping while vitest imports it as `./binary-coverage.js`.
  *
- * 1. `scanReferencedToolBinaries` — which Go tool binaries the MCP tools resolve under
+ * 1. `scanReferencedToolBinaries` — which bundled tool binaries the MCP tools resolve under
  *    the package's `dist/bin/`, compared against `MCP_TOOL_BINARIES` (bundle.test.ts and pre-deploy 12h) to
  *    catch a tool needing a binary the bundler won't ship, or a listed binary no tool uses.
  *    It matches a binary NAME written as a string literal at the resolve site:
- *      resolveToolPath('<name>', …)  — shared-helper form (xcprof/xclog/xcsym)
+ *      resolveToolPath('<name>', …)  — shared-helper form (xcprof/xclog/axsym)
  *      join(..., 'bin', '<name>')   — segment-pair form (raw resolve, pre-helper)
  *      '<...>/bin/<name>'           — single-literal path form (a leading '/' or
  *                                     start-of-literal is required, so node_modules/.bin

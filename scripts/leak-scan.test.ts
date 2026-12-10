@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { execFileSync } from "node:child_process";
-import { type LeakRule, ROOT_FILES, RULES, SELF_EXEMPT, SURFACES, isObviousPlaceholderUuid, scanFile, scanRepo, shippedFiles } from "./leak-scan.ts";
+import { ALLOW, type LeakRule, ROOT_FILES, RULES, SELF_EXEMPT, SURFACES, isObviousPlaceholderUuid, scanFile, scanRepo, shippedFiles } from "./leak-scan.ts";
 
 /**
  * The engine is tested with its own rules, not the shipped list. Two reasons: a
@@ -310,7 +310,7 @@ test("every surface resolves to files, and the shipped anchors are scanned", () 
     "axiom-mcp/LICENSE", // published to npm
     ".claude-plugin/plugins/axiom/claude-code.json",
     "docs/index.md",
-    "tools/xcsym/main.go",
+    "tools/xclog/main.go",
     // Not scripts/leak-scan.ts — that path is deliberately SELF_EXEMPT, since the
     // scanner's own source contains the patterns it searches for.
     "scripts/pre-deploy.ts",
@@ -416,4 +416,53 @@ test("every tracked file is scanned, or exempt with a reason", () => {
     `tracked file(s) in no scanned surface: ${unread.join(", ")}. Add the directory to ` +
       `SURFACES or the file to ROOT_FILES in scripts/leak-scan.ts — an unscanned file reads as a clean one.`,
   );
+});
+
+test("--file scans one file's bytes with the shipped rules and fails only on an error finding", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "leak-scan-file-"));
+  try {
+    const binary = (text: string) => Buffer.concat([Buffer.from([0xcf, 0xfa, 0xed, 0xfe, 0]), Buffer.from(`\0${text}\0`)]);
+    const run = (name: string, text: string) => {
+      fs.writeFileSync(path.join(dir, name), binary(text));
+      try {
+        execFileSync(process.execPath, [path.join(import.meta.dirname, "leak-scan.ts"), "--file", path.join(dir, name)], {
+          stdio: ["ignore", "pipe", "pipe"],
+        });
+        return 0;
+      } catch (error) {
+        return (error as { status: number }).status;
+      }
+    };
+    assert.deepEqual(
+      [run("leaky", "built in /Users/somebody/src/tool"), run("redacted", "anonymized to /Users/REDACTED/ here")],
+      [1, 0],
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("--file without exactly one path is a usage error, never a full scan", () => {
+  const run = (args: string[]) => {
+    try {
+      execFileSync(process.execPath, [path.join(import.meta.dirname, "leak-scan.ts"), "--file", ...args], {
+        stdio: ["ignore", "pipe", "pipe"],
+        timeout: 20_000,
+      });
+      return 0;
+    } catch (error) {
+      return (error as { status: number }).status;
+    }
+  };
+  assert.deepEqual([run([]), run(["a", "b"])], [2, 2]);
+});
+
+// An entry whose file or line is gone exempts nothing and hides a future match there.
+test("every ALLOW entry still names a file holding its exempted text", () => {
+  const root = path.join(import.meta.dirname, "..");
+  const stale = ALLOW.filter((entry) => {
+    const file = path.join(root, entry.path);
+    return !fs.existsSync(file) || !fs.readFileSync(file, "latin1").includes(entry.contains);
+  }).map((entry) => `${entry.path} (${entry.rule}: ${entry.contains})`);
+  assert.deepEqual(stale, []);
 });

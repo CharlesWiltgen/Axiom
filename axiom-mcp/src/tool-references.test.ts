@@ -18,7 +18,7 @@ const repo = fileURLToPath(new URL('../../', import.meta.url));
 const readme = readFileSync(join(repo, 'axiom-mcp/README.md'), 'utf8');
 const pluginSkills = join(repo, '.claude-plugin/plugins/axiom/skills');
 
-// No word boundary before axiom_, so a qualified name such as mcp__axiom__axiom_xcsym_crash is checked too.
+// No word boundary before axiom_, so a qualified name such as mcp__axiom__axiom_axsym_crash is checked too.
 const TOOL_FAMILIES = ['get', 'search', 'read', ...Object.keys(MCP_TOOL_NAMES), ...CLI_ONLY_BINARIES];
 const TOOL_TOKEN = new RegExp(`(?<![a-z0-9])axiom_(?:${TOOL_FAMILIES.join('|')})_[a-z_]*[a-z]\\b`, 'g');
 
@@ -59,7 +59,7 @@ function skillIdExists(id: string): boolean {
 
 describe('TOOL_TOKEN', () => {
   it('finds the tool name inside a fully qualified MCP name', () => {
-    expect('mcp__axiom__axiom_xcsym_crashes'.match(TOOL_TOKEN)).toEqual(['axiom_xcsym_crashes']);
+    expect('mcp__axiom__axiom_axsym_crashes'.match(TOOL_TOKEN)).toEqual(['axiom_axsym_crashes']);
   });
 });
 

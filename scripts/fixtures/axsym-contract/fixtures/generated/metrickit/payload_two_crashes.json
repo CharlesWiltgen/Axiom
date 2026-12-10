@@ -1,0 +1,112 @@
+{
+  "crashDiagnostics": [
+    {
+      "timeStampBegin": "2026-12-09 10:28:00.0000 +0000",
+      "timeStampEnd": "2026-12-09 10:30:00.0000 +0000",
+      "diagnosticMetaData": {
+        "exceptionType": 1,
+        "exceptionCode": 0,
+        "signal": 11,
+        "terminationReason": "Namespace SIGNAL, Code 11 Segmentation fault: 11",
+        "virtualMemoryRegionInfo": "0x10 is not in any region.",
+        "osVersion": "iPhone OS 27.3 (24D60)",
+        "appBuildVersion": "100",
+        "appVersion": "1.0",
+        "platformArchitecture": "arm64",
+        "bundleIdentifier": "com.example.Fixture",
+        "isTestFlightApp": true,
+        "deviceType": "iPhone17,1"
+      },
+      "callStackTree": {
+        "callStackPerThread": true,
+        "callStacks": [
+          {
+            "threadAttributed": true,
+            "callStackRootFrames": [
+              {
+                "binaryUUID": "56689594-03D6-32F4-B133-F033912EE5E1",
+                "offsetIntoBinaryTextSegment": 1312,
+                "sampleCount": 1,
+                "binaryName": "Fixture",
+                "address": 4294968608,
+                "subFrames": [
+                  {
+                    "binaryUUID": "56689594-03D6-32F4-B133-F033912EE5E1",
+                    "offsetIntoBinaryTextSegment": 1240,
+                    "sampleCount": 1,
+                    "binaryName": "Fixture",
+                    "address": 4294968536,
+                    "subFrames": [
+                      {
+                        "binaryUUID": "56689594-03D6-32F4-B133-F033912EE5E1",
+                        "offsetIntoBinaryTextSegment": 1136,
+                        "sampleCount": 1,
+                        "binaryName": "Fixture",
+                        "address": 4294968432,
+                        "subFrames": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "timeStampBegin": "2026-12-09 10:28:00.0000 +0000",
+      "timeStampEnd": "2026-12-09 10:30:00.0000 +0000",
+      "diagnosticMetaData": {
+        "exceptionType": 1,
+        "exceptionCode": 0,
+        "signal": 6,
+        "terminationReason": "Namespace SIGNAL, Code 11 Segmentation fault: 11",
+        "virtualMemoryRegionInfo": "0x10 is not in any region.",
+        "osVersion": "iPhone OS 27.3 (24D60)",
+        "appBuildVersion": "100",
+        "appVersion": "1.0",
+        "platformArchitecture": "arm64",
+        "bundleIdentifier": "com.example.Fixture",
+        "isTestFlightApp": true,
+        "deviceType": "iPhone17,1"
+      },
+      "callStackTree": {
+        "callStackPerThread": true,
+        "callStacks": [
+          {
+            "threadAttributed": true,
+            "callStackRootFrames": [
+              {
+                "binaryUUID": "56689594-03D6-32F4-B133-F033912EE5E1",
+                "offsetIntoBinaryTextSegment": 1312,
+                "sampleCount": 1,
+                "binaryName": "Fixture",
+                "address": 4294968608,
+                "subFrames": [
+                  {
+                    "binaryUUID": "56689594-03D6-32F4-B133-F033912EE5E1",
+                    "offsetIntoBinaryTextSegment": 1240,
+                    "sampleCount": 1,
+                    "binaryName": "Fixture",
+                    "address": 4294968536,
+                    "subFrames": [
+                      {
+                        "binaryUUID": "56689594-03D6-32F4-B133-F033912EE5E1",
+                        "offsetIntoBinaryTextSegment": 1136,
+                        "sampleCount": 1,
+                        "binaryName": "Fixture",
+                        "address": 4294968432,
+                        "subFrames": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

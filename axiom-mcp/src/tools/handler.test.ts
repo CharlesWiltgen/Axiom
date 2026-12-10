@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { DynamicToolsHandler } from './handler.js';
 import { mcpToolFooter } from './mcp-notes.js';
-import { XcsymTools } from './xcsym.js';
+import { AxsymTools } from './axsym.js';
 import type { Loader } from '../loader/types.js';
 import { Logger, type Config } from '../config.js';
 import { CLI_ONLY_BINARIES } from './binaries.js';
@@ -582,24 +582,24 @@ describe('DynamicToolsHandler', () => {
 });
 
 describe('MCP tool footer on served text', () => {
-  const xcsym = new XcsymTools({ binaryPath: '' });
+  const axsym = new AxsymTools({ binaryPath: '' });
 
   it('follows an agent that names a wrapped subcommand', async () => {
     const loader = makeMockLoader({
-      getAgent: vi.fn().mockResolvedValue({ name: 'crash-analyzer', description: 'Crashes', content: 'Run `xcsym crash <file>`.' }),
+      getAgent: vi.fn().mockResolvedValue({ name: 'crash-analyzer', description: 'Crashes', content: 'Run `axsym crash <file>`.' }),
     });
-    const handler = new DynamicToolsHandler(loader, mockLogger, [xcsym]);
+    const handler = new DynamicToolsHandler(loader, mockLogger, [axsym]);
 
     const text = (await handler.callTool('axiom_get_agent', { agent: 'crash-analyzer' })).content[0].text;
 
-    expect(text).toBe(`# Agent: crash-analyzer\nCrashes\n\nRun \`xcsym crash <file>\`.\n\n---\n${mcpToolFooter('xcsym crash', xcsym.listTools().map((t) => t.name), CLI_ONLY_BINARIES)}`);
+    expect(text).toBe(`# Agent: crash-analyzer\nCrashes\n\nRun \`axsym crash <file>\`.\n\n---\n${mcpToolFooter('axsym crash', axsym.listTools().map((t) => t.name), CLI_ONLY_BINARIES)}`);
   });
 
   it('leaves an agent that names no wrapped subcommand unchanged', async () => {
     const loader = makeMockLoader({
       getAgent: vi.fn().mockResolvedValue({ name: 'build-fixer', description: 'Builds', content: 'Instructions here' }),
     });
-    const handler = new DynamicToolsHandler(loader, mockLogger, [xcsym]);
+    const handler = new DynamicToolsHandler(loader, mockLogger, [axsym]);
 
     const text = (await handler.callTool('axiom_get_agent', { agent: 'build-fixer' })).content[0].text;
 
@@ -610,11 +610,11 @@ describe('MCP tool footer on served text', () => {
     const loader = makeMockLoader({
       getSkillSections: vi.fn().mockImplementation(async (name: string) => ({
         skill: { name, skillType: 'reference', sections: [] },
-        content: 'Run `xcsym crash <file>`.',
+        content: 'Run `axsym crash <file>`.',
         sections: [{ heading: 'Crash', level: 2, startLine: 1, endLine: 2, charCount: 30 }],
       })),
     });
-    const handler = new DynamicToolsHandler(loader, mockLogger, [xcsym]);
+    const handler = new DynamicToolsHandler(loader, mockLogger, [axsym]);
 
     const text = (await handler.callTool('axiom_read_skill', {
       skills: [{ name: 'a', sections: ['Crash'] }, { name: 'b', sections: ['Crash'] }],
@@ -630,11 +630,11 @@ describe('MCP tool footer on served text', () => {
           { heading: 'A', level: 2, startLine: 1, endLine: 2, charCount: 15000 },
           { heading: 'B', level: 2, startLine: 3, endLine: 4, charCount: 15000 },
         ] },
-        content: `Run \`xcsym crash <file>\`. ${'x'.repeat(30000)}`,
+        content: `Run \`axsym crash <file>\`. ${'x'.repeat(30000)}`,
         sections: [],
       }),
     });
-    const handler = new DynamicToolsHandler(loader, mockLogger, [xcsym]);
+    const handler = new DynamicToolsHandler(loader, mockLogger, [axsym]);
 
     const text = (await handler.callTool('axiom_read_skill', { skills: [{ name: 'big' }] })).content[0].text;
 

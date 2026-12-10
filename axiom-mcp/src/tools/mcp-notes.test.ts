@@ -243,25 +243,25 @@ describe(mcpCallMismatches, () => {
 });
 
 describe(mcpToolFooter, () => {
-  const toolNames = ['axiom_xclog_launch', 'axiom_xcsym_crash', 'axiom_xcsym_find_dsym', 'axiom_xcprof_record'];
+  const toolNames = ['axiom_xclog_launch', 'axiom_axsym_crash', 'axiom_axsym_find_dsym', 'axiom_xcprof_record'];
   const tail = 'Pass each flag as its camelCase input (FLAG); a flag with no matching input is not available over MCP. Pass files as absolute paths: the tools read no stdin or environment variables.';
   const head = '**Axiom MCP tools** – Over MCP, call these tools instead of the commands above:';
 
   it.each([
-    ['nothing when no wrapped subcommand is named', 'Read `pattern_tag` from xcsym output.', ''],
-    ['one subcommand, with its binary\'s flag example', 'Run `xcsym find-dsym <uuid>`.',
-      `${head} \`xcsym find-dsym\` → \`axiom_xcsym_find_dsym\`. Your client may show them with a server prefix, such as \`mcp__axiom__axiom_xcsym_find_dsym\`. ${tail.replace('FLAG', '`--dsym-paths` → `dsymPaths`')}`],
-    ['every subcommand named, in the order the text first names them', 'Run `xcprof record`, then `xclog launch`, then `xcsym crash`.',
-      `${head} \`xcprof record\` → \`axiom_xcprof_record\`, \`xclog launch\` → \`axiom_xclog_launch\`, \`xcsym crash\` → \`axiom_xcsym_crash\`. Your client may show them with a server prefix, such as \`mcp__axiom__axiom_xcprof_record\`. ${tail.replace('FLAG', '`--time-limit` → `timeLimit`')}`],
-    ['no mapping for a subcommand the server has no tool for', 'Run `xcsym crash <f>`; `xcprof cleanup` comes later.',
-      `${head} \`xcsym crash\` → \`axiom_xcsym_crash\`. Your client may show them with a server prefix, such as \`mcp__axiom__axiom_xcsym_crash\`. ${tail.replace('FLAG', '`--dsym-paths` → `dsymPaths`')}`],
-    ['nothing for a subcommand inside a longer word', 'See `xcsym crash-report` docs.', ''],
+    ['nothing when no wrapped subcommand is named', 'Read `pattern_tag` from axsym output.', ''],
+    ['one subcommand, with its binary\'s flag example', 'Run `axsym find-dsym <uuid>`.',
+      `${head} \`axsym find-dsym\` → \`axiom_axsym_find_dsym\`. Your client may show them with a server prefix, such as \`mcp__axiom__axiom_axsym_find_dsym\`. ${tail.replace('FLAG', '`--dsym-paths` → `dsymPaths`')}`],
+    ['every subcommand named, in the order the text first names them', 'Run `xcprof record`, then `xclog launch`, then `axsym crash`.',
+      `${head} \`xcprof record\` → \`axiom_xcprof_record\`, \`xclog launch\` → \`axiom_xclog_launch\`, \`axsym crash\` → \`axiom_axsym_crash\`. Your client may show them with a server prefix, such as \`mcp__axiom__axiom_xcprof_record\`. ${tail.replace('FLAG', '`--time-limit` → `timeLimit`')}`],
+    ['no mapping for a subcommand the server has no tool for', 'Run `axsym crash <f>`; `xcprof cleanup` comes later.',
+      `${head} \`axsym crash\` → \`axiom_axsym_crash\`. Your client may show them with a server prefix, such as \`mcp__axiom__axiom_axsym_crash\`. ${tail.replace('FLAG', '`--dsym-paths` → `dsymPaths`')}`],
+    ['nothing for a subcommand inside a longer word', 'See `axsym crash-report` docs.', ''],
     ['nothing for a type name that only spells a CLI-only binary in capitals', 'XCUI types are main-actor isolated.', ''],
     ['a CLI-only binary, alone', 'Run `axui run --journey inspect.json --output evidence`.',
       '**Axiom MCP tools** – `axui` has no MCP tool: where the text gives a fallback, use it; otherwise ask the user to run those steps.'],
     ['nothing for the retired standalone CLI', 'Older releases used `xcui`.', ''],
-    ['CLI-only binaries after the mapped ones', 'Run `xcsym crash <f>`, then `"$AXBUILD" xcodebuild test` and `xcproject inspect`.',
-      `${head} \`xcsym crash\` → \`axiom_xcsym_crash\`. Your client may show them with a server prefix, such as \`mcp__axiom__axiom_xcsym_crash\`. ${tail.replace('FLAG', '`--dsym-paths` → `dsymPaths`')} \`axbuild\` and \`xcproject\` have no MCP tools: where the text gives a fallback, use it; otherwise ask the user to run those steps.`],
+    ['CLI-only binaries after the mapped ones', 'Run `axsym crash <f>`, then `"$AXBUILD" xcodebuild test` and `xcproject inspect`.',
+      `${head} \`axsym crash\` → \`axiom_axsym_crash\`. Your client may show them with a server prefix, such as \`mcp__axiom__axiom_axsym_crash\`. ${tail.replace('FLAG', '`--dsym-paths` → `dsymPaths`')} \`axbuild\` and \`xcproject\` have no MCP tools: where the text gives a fallback, use it; otherwise ask the user to run those steps.`],
   ])('returns %s', (_case, text, expected) => {
     expect(mcpToolFooter(text, toolNames, CLI_ONLY_BINARIES)).toBe(expected);
   });
@@ -271,7 +271,7 @@ describe('MCP-only clients notes in served text', () => {
   // axiom_get_agent, prompts/get and axiom_read_skill serve this text unchanged, and an
   // MCP-only client has the axiom_* tools but not the CLIs.
   const pluginDir = fileURLToPath(new URL('../../../.claude-plugin/plugins/axiom', import.meta.url));
-  const tools = Object.values(createBinaryToolProviders({ paths: { xcprof: '', xclog: '', xcsym: '' } })).flatMap((p) => p.listTools());
+  const tools = Object.values(createBinaryToolProviders({ paths: { xcprof: '', xclog: '', axsym: '' } })).flatMap((p) => p.listTools());
   const logger = new Logger({ mode: 'production', enableAppleDocs: false, logLevel: 'error' } satisfies Config);
   let otherTools: NotedMcpTool[] = [];
   const served: Array<{ file: string; text: string; requireNotes: boolean }> = [];
@@ -332,9 +332,9 @@ describe('MCP-only clients notes in served text', () => {
 
   it('reports a live note whose param no longer exists', () => {
     const { text } = served.find((s) => s.file === 'agents/crash-analyzer.md')!;
-    const mutated = text.replace(/(MCP-only clients: `axiom_xcsym_crash` with )`file`/, '$1`fiel`');
+    const mutated = text.replace(/(MCP-only clients: `axiom_axsym_crash` with )`file`/, '$1`fiel`');
     expect(mutated).not.toBe(text);
-    expect(mcpClientNoteMismatches(mutated, tools, MCP_IMPLIED_FLAGS, otherTools)).toContain('note gives `axiom_xcsym_crash` `fiel`, which it lacks');
+    expect(mcpClientNoteMismatches(mutated, tools, MCP_IMPLIED_FLAGS, otherTools)).toContain('note gives `axiom_axsym_crash` `fiel`, which it lacks');
   });
 
   it('gives each binary a footer flag example whose param exists, and implies no flag a tool takes', () => {
