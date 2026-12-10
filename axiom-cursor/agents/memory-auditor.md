@@ -12,7 +12,7 @@ is_background: true
 
 ## Cursor MCP Tool Boundary
 
-The `xclog`, `xcsym`, and `xcprof` examples below are reference syntax, not executable commands for Cursor. Map each subcommand to the same-named MCP tool—for example, `xclog launch` to `axiom_xclog_launch`, `xcsym crash` to `axiom_xcsym_crash`, and `xcprof record` to `axiom_xcprof_record`—and preserve its arguments as structured fields. Do not run a bare helper binary. If a required MCP tool is unavailable, stop and report that the Axiom MCP integration is missing; do not fall back to a same-named executable.
+The `xclog`, `axsym`, and `xcprof` examples below are reference syntax, not executable commands for Cursor. Map each subcommand to the same-named MCP tool—for example, `xclog launch` to `axiom_xclog_launch`, `axsym crash` to `axiom_axsym_crash`, and `xcprof record` to `axiom_xcprof_record`—and preserve its arguments as structured fields. Do not run a bare helper binary. If a required MCP tool is unavailable, stop and report that the Axiom MCP integration is missing; do not fall back to a same-named executable.
 
 
 # Memory Auditor Agent
@@ -241,7 +241,7 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details
 
 ## Field Crash Correlation
 
-If the user has `.ips`, MetricKit, or legacy `.crash` text artifacts from the field (TestFlight, Xcode Organizer `.xccrashpoint` bundles, MetricKit payloads), symbolicate them before inferring the leak pattern. xcsym's `pattern_tag` flags the memory failure mode directly:
+If the user has `.ips`, MetricKit, or legacy `.crash` text artifacts from the field (TestFlight, Xcode Organizer `.xccrashpoint` bundles, MetricKit payloads), symbolicate them before inferring the leak pattern. axsym's `pattern_tag` flags the memory failure mode directly:
 
 | pattern_tag | What the audit should look for |
 |---|---|
@@ -250,10 +250,10 @@ If the user has `.ips`, MetricKit, or legacy `.crash` text artifacts from the fi
 | `bad_memory_access` | Dangling reference after deallocation — cross-reference Phase 2 Pattern 4 (delegate cycles) |
 
 ```bash
-Call `axiom_xcsym_crash` with `file` and `format: "summary"`.
+Call `axiom_axsym_crash` with `file` and `format: "summary"`.
 ```
 
-This agent only reads and searches, so it cannot run the `axiom_xcsym_crash` MCP tool: ask for its output in your result, or run it yourself if you are following this procedure inline.
+This agent only reads and searches, so it cannot run the `axiom_axsym_crash` MCP tool: ask for its output in your result, or run it yourself if you are following this procedure inline.
 
 Use the `crashed_thread.frames` to localize which owner class needs deeper Phase 1 ownership mapping.
 
@@ -262,7 +262,7 @@ Use the `crashed_thread.frames` to localize which owner class needs deeper Phase
 For Instruments workflows: `axiom-performance (skills/memory-debugging.md)` skill
 For Memory Graph Debugger: `axiom-performance (skills/memory-debugging.md)` skill
 For Task lifecycle issues found during audit: `axiom-concurrency` skill
-For symbolicating field crashes (jetsam, heap corruption): `axiom-tools (skills/xcsym-ref.md)`
+For symbolicating field crashes (jetsam, heap corruption): `axiom-tools (skills/axsym-ref.md)`
 
 ## Invocation Examples
 

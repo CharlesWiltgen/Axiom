@@ -5,7 +5,7 @@ description: "Use when an Apple-platform app feels slow, memory grows, battery d
 
 ## Cursor MCP Tool Boundary
 
-The `xclog`, `xcsym`, and `xcprof` examples below are reference syntax, not executable commands for Cursor. Map each subcommand to the same-named MCP tool—for example, `xclog launch` to `axiom_xclog_launch`, `xcsym crash` to `axiom_xcsym_crash`, and `xcprof record` to `axiom_xcprof_record`—and preserve its arguments as structured fields. Do not run a bare helper binary. If a required MCP tool is unavailable, stop and report that the Axiom MCP integration is missing; do not fall back to a same-named executable.
+The `xclog`, `axsym`, and `xcprof` examples below are reference syntax, not executable commands for Cursor. Map each subcommand to the same-named MCP tool—for example, `xclog launch` to `axiom_xclog_launch`, `axsym crash` to `axiom_axsym_crash`, and `xcprof record` to `axiom_xcprof_record`—and preserve its arguments as structured fields. Do not run a bare helper binary. If a required MCP tool is unavailable, stop and report that the Axiom MCP integration is missing; do not fall back to a same-named executable.
 
 
 # Performance
@@ -214,7 +214,7 @@ Use this router when:
 24. Code review for outdated Swift patterns? → See axiom-swift (skills/swift-modern.md)
 25. Claude generating legacy APIs (DateFormatter, CGFloat, DispatchQueue)? → See axiom-swift (skills/swift-modern.md)
 26. Need to see runtime console output before profiling? → axiom-tools (skills/xclog-ref.md) or `/axiom-console`
-27. Have an `.ips`, MetricKit, or legacy `.crash` text file to symbolicate/triage? → axiom-tools (skills/xcsym-ref.md) or `/axiom-analyze-crash`
+27. Have an `.ips`, MetricKit, or legacy `.crash` text file to symbolicate/triage? → axiom-tools (skills/axsym-ref.md) or `/axiom-analyze-crash`
 
 ## Anti-Rationalization
 
@@ -234,7 +234,7 @@ Use this router when:
 | "UI locks up when network requests finish — that's slow" | Multiple callbacks completing at once = main thread contention = concurrency issue. Cross-route to axiom-concurrency. |
 | "I'll just add print statements to debug this" | Print-debug cycles cost 3-5 min each (build + run + reproduce). An LLDB breakpoint costs 30 seconds. axiom-build (skills/lldb.md) has the commands. |
 | "I can't see what the app is logging" | xclog captures print() + os_log from the simulator with structured JSON. `/axiom-console`. |
-| "I'll hand-parse this .ips JSON to see the top frame" | xcsym parses, discovers dSYMs, symbolicates, and categorizes in one call — structured JSON with pattern_tag. `/axiom-analyze-crash`. |
+| "I'll hand-parse this .ips JSON to see the top frame" | axsym parses, discovers dSYMs, symbolicates, and categorizes in one call — structured JSON with pattern_tag. `/axiom-analyze-crash`. |
 | "I'll just use Timer.scheduledTimer, it's simpler" | Timer stops during scrolling (`.default` mode), retains its target (leak). axiom-integration (skills/timer-patterns.md) has the decision tree. |
 | "DispatchSourceTimer crashed but it's intermittent, let's ship" | DispatchSourceTimer has 4 crash patterns that are ALL deterministic. axiom-integration (skills/timer-patterns.md) diagnoses which one. |
 | "Claude already knows modern Swift" | Claude defaults to pre-5.5 patterns (Date(), CGFloat, filter().count). axiom-swift (skills/swift-modern.md) has the correction table. |

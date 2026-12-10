@@ -162,7 +162,7 @@ export function lintDocPage(
     scope === page ||
     (scope === `axiom-${page}` && routers.has(scope)) ||
     (!scope.startsWith("axiom-") && page.endsWith(`-${scope}`) && (!skills || skills.has(scope)) && !(skills?.has(page) ?? false)) ||
-    // A tool page such as xcsym.md documents xcsym-ref, and a reference page such as
+    // A tool page such as axsym.md documents axsym-ref, and a reference page such as
     // asc-mcp-ref.md documents asc-mcp, but only when the page's own name is not a skill.
     (!declared && (scope === `${page}-ref` || page === `${scope}-ref`) && !(skills?.has(page) ?? false));
   // The scope line belongs in the Documentation Scope section; a page without one is searched whole.

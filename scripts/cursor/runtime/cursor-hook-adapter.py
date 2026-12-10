@@ -191,26 +191,26 @@ def _workspace_root(payload: Dict[str, Any]) -> str:
     return os.getcwd()
 
 
-# The canonical crash hints name the bare `xcsym` binary, which Cursor installs has no
-# access to — the plugin routes xcsym through MCP. Map the invocation forms, longest
+# The canonical crash hints name the bare `axsym` binary, which Cursor installs has no
+# access to — the plugin routes axsym through MCP. Map the invocation forms, longest
 # first, and fail closed if any backticked invocation survives: shipping no hint is
 # strictly better than telling the model to run a binary that is not there.
-_XCSYM_CRASH_FORMS = (
-    (re.compile(r'`xcsym crash --format=summary "([^"\n]*)"`'),
-     r'the `axiom_xcsym_crash` MCP tool with `file: "\1"` and `format: "summary"`'),
-    (re.compile(r"`xcsym crash --format=summary <path>`"),
-     'the `axiom_xcsym_crash` MCP tool with `format: "summary"`'),
-    (re.compile(r"`xcsym crash --format=summary`"),
-     'the `axiom_xcsym_crash` MCP tool with `format: "summary"`'),
-    (re.compile(r"`xcsym crash`"), "the `axiom_xcsym_crash` MCP tool"),
+_AXSYM_CRASH_FORMS = (
+    (re.compile(r'`axsym crash --format=summary "([^"\n]*)"`'),
+     r'the `axiom_axsym_crash` MCP tool with `file: "\1"` and `format: "summary"`'),
+    (re.compile(r"`axsym crash --format=summary <path>`"),
+     'the `axiom_axsym_crash` MCP tool with `format: "summary"`'),
+    (re.compile(r"`axsym crash --format=summary`"),
+     'the `axiom_axsym_crash` MCP tool with `format: "summary"`'),
+    (re.compile(r"`axsym crash`"), "the `axiom_axsym_crash` MCP tool"),
 )
 
 
 def _cursor_crash_hint(context: str) -> str:
-    for pattern, replacement in _XCSYM_CRASH_FORMS:
+    for pattern, replacement in _AXSYM_CRASH_FORMS:
         context = pattern.sub(replacement, context)
-    if "`xcsym" in context:
-        raise AdapterError("unmapped xcsym invocation in crash hint")
+    if "`axsym" in context:
+        raise AdapterError("unmapped axsym invocation in crash hint")
     return context
 
 

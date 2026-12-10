@@ -21,11 +21,11 @@ test("a host-claim rewrite that matches no canonical prose fails the build", () 
 
 test("an MCP workflow rewrite that matches no canonical text is named when the build fails", () => {
   resetHostClaimRewriteTracking();
-  rewriteCursorMcpWorkflows("Do not hand-parse `.ips` JSON unless neither xcsym nor the `axiom_xcsym_crash` MCP tool is available.");
+  rewriteCursorMcpWorkflows("Do not hand-parse `.ips` JSON unless neither axsym nor the `axiom_axsym_crash` MCP tool is available.");
   assert.throws(() => assertHostClaimRewritesFired(), (err: Error) => /\bpreset-full-ios\b/.test(err.message) && !/\bhand-parse-boundary\b/.test(err.message));
 });
 
-for (const name of ["xclog", "xcsym", "axui", "xcprof"]) {
+for (const name of ["xclog", "axsym", "axui", "xcprof"]) {
   test(`Cursor ${name} guidance excludes Codex package paths and Claude PATH claims`, () => {
     const source = fs.readFileSync(`.claude-plugin/plugins/axiom/skills/axiom-tools/skills/${name}-ref.md`, "utf8");
     const rewritten = rewriteCursorSkillReferences(source);

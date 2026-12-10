@@ -230,7 +230,7 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details
 
 ## Field Crash Correlation
 
-If the user has `.ips`, MetricKit, or legacy `.crash` text artifacts from the field (TestFlight, Xcode Organizer `.xccrashpoint` bundles, MetricKit payloads), symbolicate them before inferring the leak pattern. xcsym's `pattern_tag` flags the memory failure mode directly:
+If the user has `.ips`, MetricKit, or legacy `.crash` text artifacts from the field (TestFlight, Xcode Organizer `.xccrashpoint` bundles, MetricKit payloads), symbolicate them before inferring the leak pattern. axsym's `pattern_tag` flags the memory failure mode directly:
 
 | pattern_tag | What the audit should look for |
 |---|---|
@@ -239,11 +239,11 @@ If the user has `.ips`, MetricKit, or legacy `.crash` text artifacts from the fi
 | `bad_memory_access` | Dangling reference after deallocation — cross-reference Phase 2 Pattern 4 (delegate cycles) |
 
 ```bash
-xcsym crash --format=summary <path-to-ips>
+axsym crash --format=summary <path-to-ips>
 ```
-MCP-only clients: `axiom_xcsym_crash` with `file` and `format: "summary"`.
+MCP-only clients: `axiom_axsym_crash` with `file` and `format: "summary"`.
 
-This agent only reads and searches, so it cannot run `xcsym crash`: ask for its output in your result, or run it yourself if you are following this procedure inline.
+This agent only reads and searches, so it cannot run `axsym crash`: ask for its output in your result, or run it yourself if you are following this procedure inline.
 
 Use the `crashed_thread.frames` to localize which owner class needs deeper Phase 1 ownership mapping.
 
@@ -252,7 +252,7 @@ Use the `crashed_thread.frames` to localize which owner class needs deeper Phase
 For Instruments workflows: `axiom-performance (skills/memory-debugging.md)` skill
 For Memory Graph Debugger: `axiom-performance (skills/memory-debugging.md)` skill
 For Task lifecycle issues found during audit: `axiom-concurrency` skill
-For symbolicating field crashes (jetsam, heap corruption): `axiom-tools (skills/xcsym-ref.md)`
+For symbolicating field crashes (jetsam, heap corruption): `axiom-tools (skills/axsym-ref.md)`
 
 ## Invocation Examples
 

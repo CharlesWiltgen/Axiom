@@ -94,7 +94,7 @@ describe("isExcludedSubSkill", () => {
   });
 
   it("ships every other axiom-tools reference (the 5 that inbound pointers target)", () => {
-    for (const ref of ["device-control-ref.md", "xcsym-ref.md", "xclog-ref.md", "axui-ref.md", "xcprof-ref.md"]) {
+    for (const ref of ["device-control-ref.md", "axsym-ref.md", "xclog-ref.md", "axui-ref.md", "xcprof-ref.md"]) {
       assert.equal(isExcludedSubSkill("axiom-tools", ref), false, `${ref} must ship`);
     }
   });

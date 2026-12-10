@@ -88,7 +88,7 @@ def padded_dir(root: str, length: int, leaf: str) -> str:
     return os.path.join(root, "p" * pad, leaf)
 
 
-TRUNCATION_CHECKED_TOOLS = ("xclog", "xcsym", "xcprof", "xcproject", "axbuild")
+TRUNCATION_CHECKED_TOOLS = ("xclog", "axsym", "xcprof", "xcproject", "axbuild")
 
 
 def fake_install(
@@ -108,7 +108,7 @@ def fake_install(
         with open(os.path.join(skill_dir, "SKILL.md"), "w") as f:
             f.write(skill_text)
     os.makedirs(os.path.join(plugin_root, "tools"))
-    for tool in ("xclog", "xcsym", "axui", "xcprof", "axbuild", "xcproject"):
+    for tool in ("xclog", "axsym", "axui", "xcprof", "axbuild", "xcproject"):
         path = os.path.join(plugin_root, "tools", tool)
         with open(path, "wb") as f:
             # sparse; 1.1 MB clears every truncation floor in the hook
@@ -308,7 +308,7 @@ class TestSessionStartContextSize(_InApple):
     def test_worst_case_fits_claude_code_inline_limit(self):
         c = self.ctx()
         # Every optional block is present, so this is the largest the hook emits.
-        for block in ("**Apple for-LLM Documentation**", "**xclog**", "**xcsym**", "**axui**", "**xcprof**", "**Bundled tools**"):
+        for block in ("**Apple for-LLM Documentation**", "**xclog**", "**axsym**", "**axui**", "**xcprof**", "**Bundled tools**"):
             self.assertIn(block, c)
         self.assertLess(len(c), CLAUDE_CODE_CONTEXT_LIMIT)
 
@@ -562,7 +562,7 @@ class TestBundledToolRoster(_InApple):
         plugin_root, fake_xcode = fake_install(self.root)
         open(os.path.join(plugin_root, "tools", "axprobe"), "w").close()
         c = context(run_in(self.project, {"AXIOM_XCODE_PATH": fake_xcode}, plugin_root))
-        for name in ("axbuild", "xclog", "xcsym", "axui", "xcprof", "xcproject", "axprobe"):
+        for name in ("axbuild", "xclog", "axsym", "axui", "xcprof", "xcproject", "axprobe"):
             self.assertIn(name, c)
 
     def test_roster_leaves_out_binaries_flagged_as_truncated(self):

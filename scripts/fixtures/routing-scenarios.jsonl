@@ -37,6 +37,9 @@
 {"name": "catalyst-mac-build-testflight", "prompt": "How do I get my Mac Catalyst build into TestFlight?", "must_include": ["axiom-macos", "axiom-shipping"], "rationale": "Catalyst Mac-build distribution lives in axiom-macos ios-apps-on-mac.md; TestFlight brings in axiom-shipping, which routes back to it"}
 {"name": "ipad-app-testflight-on-apple-silicon-mac", "prompt": "Can I TestFlight my iPad app on Apple silicon Macs?", "must_include": ["axiom-shipping"], "rationale": "No Catalyst keyword; axiom-shipping must carry it and routes to axiom-macos ios-apps-on-mac.md"}
 {"name":"retired-xcui-command","prompt":"xcui: command not found when I run xcui tap on the simulator","must_include":["axiom-tools"]}
+{"name":"retired-xcsym-command","prompt":"xcsym: command not found when I run xcsym crash on this .ips file","must_include":["axiom-tools"]}
+{"name":"axsym-named-command","prompt":"Run axsym verify on the crash report and tell me which dSYMs are missing","must_include":["axiom-tools"]}
+{"name":"retired-xcsym-mcp-tool","prompt":"axiom_xcsym_crash is not in my MCP tool list anymore, what replaced it?","must_include":["axiom-tools"]}
 {"name":"xcui-api-prose-is-testing","prompt":"My XCUI tests for the Swift app cannot find the button","must_not_match":["axiom-tools"]}
 {"name":"axui-scoped-simulator-inspection","prompt":"Use axui to inspect the simulator UI state and report exact identifiers.","must_include":["axiom-tools"],"must_not_match":["axiom-xcode-mcp"]}
 {"name":"native-simulator-ui-tree","prompt":"Inspect the simulator UI tree and tell me which exact element is in the foreground app.","must_include":["axiom-tools"],"must_not_match":["axiom-xcode-mcp"]}

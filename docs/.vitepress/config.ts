@@ -65,7 +65,7 @@ export default withMermaid(defineConfig({
             { text: 'xclog (Console Capture)', link: '/reference/xclog-ref' },
             { text: 'xcprof (Trace Capture & Analysis)', link: '/reference/xcprof-ref' },
             { text: 'xcproject (Project Inspection)', link: '/tools/#xcproject' },
-            { text: 'xcsym (Crash Symbolication)', link: '/reference/xcsym-ref' },
+            { text: 'axsym (Crash Symbolication)', link: '/reference/axsym-ref' },
             { text: 'axui (UI & Accessibility)', link: '/reference/axui-ref' }
           ]
         },
@@ -727,7 +727,7 @@ export default withMermaid(defineConfig({
             { text: 'xclog (Console Capture)', link: '/reference/xclog-ref' },
             { text: 'xcprof (Trace Capture & Analysis)', link: '/reference/xcprof-ref' },
             { text: 'Xcode MCP Tools', link: '/reference/xcode-mcp-ref' },
-            { text: 'xcsym (Crash Symbolication)', link: '/reference/xcsym-ref' },
+            { text: 'axsym (Crash Symbolication)', link: '/reference/axsym-ref' },
             { text: 'xctrace', link: '/reference/xctrace-ref' },
             { text: 'axui (UI & Accessibility)', link: '/reference/axui-ref' }
           ]

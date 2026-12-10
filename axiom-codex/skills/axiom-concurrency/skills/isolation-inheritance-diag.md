@@ -7,7 +7,7 @@ Strict concurrency catches data races at compile time. It does **not** catch all
 
 ## Crash Signatures
 
-Recognize these in `.ips` files, MetricKit reports, or `xcsym crash` output:
+Recognize these in `.ips` files, MetricKit reports, or `axsym crash` output:
 
 | Symbol | Meaning |
 |--------|---------|

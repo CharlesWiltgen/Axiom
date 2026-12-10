@@ -35,9 +35,9 @@ Questions you can ask your assistant that will draw from this skill:
 
 ## What This Skill Provides
 
-### First Step: xcsym
-- Running `xcsym crash` on a downloaded crash, which finds dSYMs (the debug symbol files that turn addresses into function names) in Archives, DerivedData, and `~/Downloads` on its own
-- Using `xcsym verify` to find which images are missing dSYMs when symbolication is incomplete
+### First Step: axsym
+- Running `axsym crash` on a downloaded crash, which finds dSYMs (the debug symbol files that turn addresses into function names) in Archives, DerivedData, and `~/Downloads` on its own
+- Using `axsym verify` to find which images are missing dSYMs when symbolication is incomplete
 
 ### Xcode Organizer Walkthrough
 - Opening Organizer (Window → Organizer)
@@ -125,7 +125,7 @@ This page documents the `testflight-triage` skill in the `axiom-shipping` suite.
 
 ## Related
 
-- [Crash Symbolication (xcsym)](/reference/xcsym-ref) – The tool this workflow runs first to symbolicate and classify a crash
+- [Crash Symbolication (axsym)](/reference/axsym-ref) – The tool this workflow runs first to symbolicate and classify a crash
 - [crash-analyzer](/agents/crash-analyzer) – The agent that parses a crash log and suggests next steps; run it with [`/axiom:analyze-crash`](/commands/debugging/analyze-crash)
 - [production-triage](/skills/debugging/production-triage) – For dozens of grouped crashes from Sentry or App Store Connect, rather than a single crash; the [triage-analyzer](/agents/triage-analyzer) agent automates it
 - [lldb](/skills/debugging/lldb) – Reproducing and inspecting a crash interactively in the debugger

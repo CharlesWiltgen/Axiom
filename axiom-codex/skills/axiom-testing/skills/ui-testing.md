@@ -1379,7 +1379,7 @@ func testReproduceCrash() {
 2. `~/Library/Logs/DiagnosticReports/*.ips` (full crash reports on current macOS)
 3. Device Settings → Privacy & Security → Analytics & Improvements → Analytics Data
 
-For parsing and symbolicating `.ips`/MetricKit/`.crash` reports, use Axiom's `xcsym` tool or the crash-analyzer agent instead of reading them by hand.
+For parsing and symbolicating `.ips`/MetricKit/`.crash` reports, use Axiom's `axsym` tool or the crash-analyzer agent instead of reading them by hand.
 
 **Look for**:
 - Thread that crashed

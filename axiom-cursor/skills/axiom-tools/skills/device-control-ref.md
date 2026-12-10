@@ -1,6 +1,6 @@
 ## Cursor MCP Tool Boundary
 
-The `xclog`, `xcsym`, and `xcprof` examples below are reference syntax, not executable commands for Cursor. Map each subcommand to the same-named MCP tool—for example, `xclog launch` to `axiom_xclog_launch`, `xcsym crash` to `axiom_xcsym_crash`, and `xcprof record` to `axiom_xcprof_record`—and preserve its arguments as structured fields. Do not run a bare helper binary. If a required MCP tool is unavailable, stop and report that the Axiom MCP integration is missing; do not fall back to a same-named executable.
+The `xclog`, `axsym`, and `xcprof` examples below are reference syntax, not executable commands for Cursor. Map each subcommand to the same-named MCP tool—for example, `xclog launch` to `axiom_xclog_launch`, `axsym crash` to `axiom_axsym_crash`, and `xcprof record` to `axiom_xcprof_record`—and preserve its arguments as structured fields. Do not run a bare helper binary. If a required MCP tool is unavailable, stop and report that the Axiom MCP integration is missing; do not fall back to a same-named executable.
 
 ## Cursor UI Tool Availability
 
@@ -21,13 +21,13 @@ dev/CI loop needs no running Xcode.
 | `simctl` (CLI) | simulator lifecycle (create/boot/shutdown/erase) + sim-only state: push, privacy permissions, media, `openurl`, `ui appearance`; shares the `status_bar` override store with devicectl and solely owns `--operatorName` | No |
 | `axui` (Axiom) | scoped UI inspection, input, assertions; simulator native audit, actual speech and computed traversal | No IDE window |
 | `xclog` (Axiom) | capture simulator/device console | No |
-| `xcsym` (Axiom) | symbolicate crashes (`.ips`, MetricKit, `.crash`) | No |
+| `axsym` (Axiom) | symbolicate crashes (`.ips`, MetricKit, `.crash`) | No |
 | `xcprof` (Axiom) | record/analyze xctrace CPU & network profiles | No |
 | Device Hub (GUI) | visual front-end over devicectl/simctl — canvas, inspector; auto-launches on build-and-run | No (Xcode 27 installed, but needn't be open) |
 | `mcpbridge` (Xcode MCP) | IDE tools — build, test, render previews, project read | 26.x: **yes**. 27: no, via headless `mcp-server` (needs a `sudo` opt-in) `OS27` |
 
 **Answer to "control the device without Xcode running":** all of it.
-`devicectl` + `simctl` + Axiom's `axui`/`xclog`/`xcsym`/`xcprof` cover the full scriptable
+`devicectl` + `simctl` + Axiom's `axui`/`xclog`/`axsym`/`xcprof` cover the full scriptable
 surface headlessly with no privilege escalation. On Xcode 27 the MCP bridge joins them —
 `sudo xcrun mcp-server enable` runs the tool service with Xcode.app closed
 (`axiom-xcode-mcp`) — so uptime is no longer what separates them `OS27`.

@@ -76,7 +76,7 @@ This page documents the `lldb-ref` skill (in the `axiom-build` suite), the LLDB 
 - [Xcode Debugging](/skills/debugging/xcode-debugging) – Environment-first diagnostics for Xcode build and runtime issues
 - [Memory Debugging](/skills/debugging/memory-debugging) – Instruments-based leak diagnosis (complements LLDB for memory issues)
 - [Performance Profiling](/skills/debugging/performance-profiling) – Instruments workflows (LLDB inspects; Instruments measures)
-- [xcsym](/reference/xcsym-ref) – Symbolicating crash reports when you can't reproduce the crash under the debugger
+- [axsym](/reference/axsym-ref) – Symbolicating crash reports when you can't reproduce the crash under the debugger
 
 ## Resources
 

@@ -112,7 +112,7 @@ This page documents the `xcode-debugging` skill (in the `axiom-build` suite), th
 - [/axiom:fix-build](/commands/build/fix-build) – Command that launches the build-fixer agent
 - [build-fixer](/agents/build-fixer) – Agent that runs these environment checks and fixes build issues autonomously
 - [Build Debugging](/skills/debugging/build-debugging) – Dependency resolution for CocoaPods and SPM, including when to clear the SwiftPM cache
-- [Crash Symbolication (xcsym)](/reference/xcsym-ref) – Symbolicates the crash logs this skill points you to
+- [Crash Symbolication (axsym)](/reference/axsym-ref) – Symbolicates the crash logs this skill points you to
 - [TestFlight Triage](/skills/debugging/testflight-triage) – For a TestFlight crash rather than a build-environment problem
 - [Performance Profiling](/skills/debugging/performance-profiling) – For a performance problem rather than an environment problem
 

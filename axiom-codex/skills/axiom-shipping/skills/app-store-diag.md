@@ -168,7 +168,7 @@ When the rejection is a crash, the reviewer's actual crash log is the diagnosis.
 
 1. **Resolution Center** — open the rejection message. Crash-on-launch and many in-review crashes attach a `.crash`/`.ips` directly to the message. Download it.
 2. **Xcode Organizer → Crashes** — filter by the submitted version and the OS/device the reviewer used (ASC Activity → Build shows review device info). App Review crashes surface here within hours.
-3. **Symbolicate before theorizing** — run it through `xcsym` and read the `pattern_tag` (see Diagnosis below). The tag tells you the crash class — a forced-unwrap on a missing-locale path is a different fix than a watchdog hang.
+3. **Symbolicate before theorizing** — run it through `axsym` and read the `pattern_tag` (see Diagnosis below). The tag tells you the crash class — a forced-unwrap on a missing-locale path is a different fix than a watchdog hang.
 
 Skipping this and guessing from the Common Causes list is the #1 way a 2.1 fix fails re-review: you "fix" a plausible cause that wasn't the actual crash. The signed crash report removes the guessing.
 
@@ -190,8 +190,8 @@ Skipping this and guessing from the Common Causes list is the #1 way a 2.1 fix f
 ```bash
 # 1. Check crash logs in App Store Connect
 # Xcode Organizer > Crashes > Filter by version
-# Export the .ips and symbolicate with xcsym:
-xcsym crash --format=summary <path-to-ips>
+# Export the .ips and symbolicate with axsym:
+axsym crash --format=summary <path-to-ips>
 # The `pattern_tag` field tells you the crash class at a glance:
 #   swift_forced_unwrap → nil-unwrap on reviewer's device (often a missing locale/permission path)
 #   swift_concurrency_violation → @MainActor violation only reproducing on review hardware
@@ -1235,7 +1235,7 @@ Design & Originality (4.2/4.3):
 - **axiom-integration** (skills/storekit-ref.md) — StoreKit 2 IAP/subscription implementation
 - **axiom-accessibility** (skills/accessibility-diag.md) — Accessibility compliance (VoiceOver, Dynamic Type, WCAG)
 - **axiom-build** — Build and signing issues that cause Binary Rejected
-- **axiom-tools (skills/xcsym-ref.md)** — Symbolicate reviewer crash `.ips` files, get `pattern_tag` + crashed-thread frames
+- **axiom-tools (skills/axsym-ref.md)** — Symbolicate reviewer crash `.ips` files, get `pattern_tag` + crashed-thread frames
 
 ## Resources
 
@@ -1243,4 +1243,4 @@ Design & Originality (4.2/4.3):
 
 **Docs**: /app-store/review/guidelines, /distribute/app-review, /support/offering-account-deletion-in-your-app, /contact/app-store/?topic=appeal
 
-**Skills**: app-store-connect-ref, axiom-integration (skills/privacy-ux.md), axiom-integration (skills/storekit-ref.md), axiom-accessibility (skills/accessibility-diag.md), axiom-tools (skills/xcsym-ref.md)
+**Skills**: app-store-connect-ref, axiom-integration (skills/privacy-ux.md), axiom-integration (skills/storekit-ref.md), axiom-accessibility (skills/accessibility-diag.md), axiom-tools (skills/axsym-ref.md)

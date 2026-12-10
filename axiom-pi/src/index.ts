@@ -75,9 +75,9 @@ export default function axiomPi(pi: ExtensionAPI): void {
     return { systemPrompt: `${event.systemPrompt}\n\n${context}` };
   });
 
-  // --- Pre-read hook: route crash-file Reads to xcsym ----------------------
+  // --- Pre-read hook: route crash-file Reads to axsym ----------------------
   // Fires before the Read executes (advisory, never blocks) so the agent is
-  // told to symbolicate with xcsym before relying on the raw, unsymbolicated file.
+  // told to symbolicate with axsym before relying on the raw, unsymbolicated file.
   // Project detection is a synchronous filesystem scan, so it runs only once a
   // hint exists — never on the tool calls that produce nothing.
   pi.on("tool_call", (event: ToolCallEvent, ctx) => {

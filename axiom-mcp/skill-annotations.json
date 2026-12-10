@@ -3269,6 +3269,21 @@
       "axiom-testing"
     ]
   },
+  "axiom-tools--axsym-ref": {
+    "category": "tools",
+    "tags": [
+      "clt",
+      "deriveddata",
+      "json",
+      "llm",
+      "metrickit",
+      "pii",
+      "uuid"
+    ],
+    "related": [
+      "axiom-tools"
+    ]
+  },
   "axiom-tools--axui-ref": {
     "category": "tools",
     "tags": [
@@ -3325,21 +3340,6 @@
     "related": [
       "axiom-tools",
       "axiom-performance"
-    ]
-  },
-  "axiom-tools--xcsym-ref": {
-    "category": "tools",
-    "tags": [
-      "clt",
-      "deriveddata",
-      "json",
-      "llm",
-      "metrickit",
-      "pii",
-      "uuid"
-    ],
-    "related": [
-      "axiom-tools"
     ]
   },
   "axiom-uikit--adaptive-layout": {

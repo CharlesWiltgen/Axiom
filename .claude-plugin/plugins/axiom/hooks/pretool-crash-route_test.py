@@ -41,7 +41,7 @@ def read_payload(file_path: str) -> dict:
 
 
 class TestCrashPathRouting(unittest.TestCase):
-    def test_ips_emits_xcsym_hint(self):
+    def test_ips_emits_axsym_hint(self):
         out, code = run_hook(read_payload("/tmp/mycrash.ips"))
         self.assertEqual(code, 0)
         payload = json.loads(out)
@@ -49,17 +49,17 @@ class TestCrashPathRouting(unittest.TestCase):
             payload["hookSpecificOutput"]["hookEventName"], "PreToolUse"
         )
         hint = payload["hookSpecificOutput"]["additionalContext"]
-        self.assertIn("xcsym crash", hint)
+        self.assertIn("axsym crash", hint)
         self.assertIn("/tmp/mycrash.ips", hint)
 
-    def test_legacy_crash_emits_xcsym_hint(self):
+    def test_legacy_crash_emits_axsym_hint(self):
         out, _ = run_hook(read_payload("/tmp/report.crash"))
         payload = json.loads(out)
         hint = payload["hookSpecificOutput"]["additionalContext"]
-        self.assertIn("xcsym crash", hint)
+        self.assertIn("axsym crash", hint)
         self.assertIn("legacy", hint.lower())
 
-    def test_xccrashpoint_inner_crash_routes_to_xcsym(self):
+    def test_xccrashpoint_inner_crash_routes_to_axsym(self):
         # .crash file nested inside an .xccrashpoint bundle — this is
         # exactly the path users get when running Organizer → Show in
         # Finder → drill into Filters/*/Logs.
@@ -67,13 +67,13 @@ class TestCrashPathRouting(unittest.TestCase):
         out, _ = run_hook(read_payload(inner))
         payload = json.loads(out)
         hint = payload["hookSpecificOutput"]["additionalContext"]
-        self.assertIn("xcsym crash", hint)
+        self.assertIn("axsym crash", hint)
         # Bundle-specific routing should mention LocallySymbolicated
         # since that variant is the preferred one when present.
         self.assertIn("LocallySymbolicated", hint)
 
     def test_xccrashpoint_bundle_root_suggests_inner_path(self):
-        # The bundle itself is a directory — xcsym can't parse it
+        # The bundle itself is a directory — axsym can't parse it
         # directly, so the hint must point at Filters/*/Logs/*.crash.
         out, _ = run_hook(read_payload("/Users/me/Crashes/ABC.xccrashpoint"))
         payload = json.loads(out)

@@ -183,7 +183,7 @@ if guide_count > 0 or diag_count > 0:
 
 **Apple for-LLM Documentation**: Xcode detected at `{xcode_path}` with {guide_count} guides + {diag_count} Swift diagnostics. Read guides from `{apple_docs_path}/` and diagnostics from `{diagnostics_path}/` using the `Read` tool. Use `axiom-apple-docs` router for the topic→filename map."""
 
-# Detect xclog binary. Same size-floor logic as the xcsym block below
+# Detect xclog binary. Same size-floor logic as the axsym block below
 # (axiom-9w0, parallel to axiom-1kn): plugin marketplace downloads can
 # truncate, leaving an executable bit on a partial binary that produces
 # opaque "exec format error" / segfault on first call. xclog ships as a
@@ -213,39 +213,39 @@ except OSError as error:
     hook_diagnostics.record_exception(error)
     pass
 
-# Detect xcsym binary. The size floor (axiom-1kn) catches marketplace-
+# Detect axsym binary. The size floor (axiom-1kn) catches marketplace-
 # download truncation that os.access(X_OK) misses: a partially-written
 # binary keeps the executable bit but produces "exec format error" /
 # segfault on first call, leaving the agent confused about why a tool
-# the hook just announced doesn't actually work. xcsym ships as a
-# ~3.4 MB arm64 binary; 1 MB is comfortably below any plausible
-# legitimate size and well above what an interrupted download or
-# disk-full mid-write produces. Codesign failures aren't caught — that
+# the hook just announced doesn't actually work. axsym ships as a
+# ~1.2 MB arm64 Swift binary (1,172,024 bytes measured 2026-12-10); 500 KB
+# leaves room for a smaller build and stays well above what an interrupted
+# download or disk-full mid-write produces, as axbuild's floor does. Codesign failures aren't caught — that
 # would warrant a full subprocess probe; an Intel host is handled below,
 # before any tool is announced.
-xcsym_path = os.path.join(tools_dir, "xcsym")
-xcsym_context = ""
-MIN_XCSYM_SIZE = 1_000_000
+axsym_path = os.path.join(tools_dir, "axsym")
+axsym_context = ""
+MIN_AXSYM_SIZE = 500_000
 # Wrap the probe in OSError handling — a filesystem error here would
 # otherwise propagate and crash the entire hook, dropping the much more
 # valuable axiom-tools / platform-rules context with it. Silent skip on
 # probe failure matches the missing-binary branch.
 try:
-    if os.path.isfile(xcsym_path):
-        xcsym_size = os.path.getsize(xcsym_path)
-        if xcsym_size < MIN_XCSYM_SIZE:
-            truncated_tools.add("xcsym")
-            xcsym_context = f"""
+    if os.path.isfile(axsym_path):
+        axsym_size = os.path.getsize(axsym_path)
+        if axsym_size < MIN_AXSYM_SIZE:
+            truncated_tools.add("axsym")
+            axsym_context = f"""
 
 ---
 
-**xcsym binary appears truncated** ({xcsym_size:,} bytes; expected ≥{MIN_XCSYM_SIZE:,}). Likely cause: interrupted plugin install or disk-full mid-write. Tell the user to reinstall the Axiom plugin. Do NOT call `xcsym` or `/axiom:analyze-crash` — fall back to `atos`/`symbolicatecrash` for any crash analysis until the user reinstalls."""
-        elif os.access(xcsym_path, os.X_OK):
-            xcsym_context = f"""
+**axsym binary appears truncated** ({axsym_size:,} bytes; expected ≥{MIN_AXSYM_SIZE:,}). Likely cause: interrupted plugin install or disk-full mid-write. Tell the user to reinstall the Axiom plugin. Do NOT call `axsym` or `/axiom:analyze-crash` — fall back to `atos`/`symbolicatecrash` for any crash analysis until the user reinstalls."""
+        elif os.access(axsym_path, os.X_OK):
+            axsym_context = f"""
 
 ---
 
-**xcsym** (crash symbolication for .ips, MetricKit, .crash and .xccrashpoint): Available at `{xcsym_path}`. Use `xcsym crash <file>` for full triage (point at the bundle directory or the inner .crash), `xcsym verify <file>` for dSYM diagnostics. Command: `/axiom:analyze-crash`. Usage: `axiom-tools` (skills/xcsym-ref.md)."""
+**axsym** (crash symbolication for .ips, MetricKit, .crash and .xccrashpoint): Available at `{axsym_path}`. Use `axsym crash <file>` for full triage (point at the bundle directory or the inner .crash), `axsym verify <file>` for dSYM diagnostics. Command: `/axiom:analyze-crash`. Usage: `axiom-tools` (skills/axsym-ref.md)."""
 except OSError as error:
     hook_diagnostics.record_exception(error)
     pass
@@ -370,7 +370,7 @@ if sys.platform == "darwin":
         hook_diagnostics.record_exception(error)
 
 if apple_silicon:
-    tool_context = f"{xclog_context}{xcsym_context}{axui_context}{xcprof_context}{xcproject_context}{axbuild_context}{tool_roster_context}"
+    tool_context = f"{xclog_context}{axsym_context}{axui_context}{xcprof_context}{xcproject_context}{axbuild_context}{tool_roster_context}"
 elif bundled_tools:
     tool_context = f"""
 

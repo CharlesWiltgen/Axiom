@@ -8,7 +8,7 @@ import { loadCursorSource } from "./source.ts";
 import type { SourceAgent } from "./types.ts";
 import { MCP_SUBCOMMANDS, WRAPPED_BINARY_PATTERN } from "./references.ts";
 
-// A Cursor agent that still says `command -v xcsym` or starts a line with a wrapped command
+// A Cursor agent that still says `command -v axsym` or starts a line with a wrapped command
 // would send Cursor users to a binary the plugin does not install.
 const wrappedCommandResidue = new RegExp(
   `command -v ${WRAPPED_BINARY_PATTERN}\\b|^\\s*(?:${[...MCP_SUBCOMMANDS.keys()].map((c) => c.replace(" ", "\\s+")).join("|")})\\b`,
@@ -142,11 +142,11 @@ test("routes agent binary workflows through Axiom MCP tools", () => {
   ]));
   const expectedTools = {
     "performance-profiler": ["axiom_xcprof_doctor", "axiom_xcprof_record", "axiom_xcprof_analyze", "axiom_xcprof_compare"],
-    "crash-analyzer": ["axiom_xcsym_crash", "axiom_xcsym_verify", "axiom_xcsym_find_dsym"],
-    "triage-analyzer": ["axiom_xcsym_triage"],
-    "test-failure-analyzer": ["axiom_xcsym_crash"],
-    "memory-auditor": ["axiom_xcsym_crash"],
-    "energy-auditor": ["axiom_xcsym_crash"],
+    "crash-analyzer": ["axiom_axsym_crash", "axiom_axsym_verify", "axiom_axsym_find_dsym"],
+    "triage-analyzer": ["axiom_axsym_triage"],
+    "test-failure-analyzer": ["axiom_axsym_crash"],
+    "memory-auditor": ["axiom_axsym_crash"],
+    "energy-auditor": ["axiom_axsym_crash"],
   } as const;
 
   for (const [agent, tools] of Object.entries(expectedTools)) {
@@ -154,8 +154,8 @@ test("routes agent binary workflows through Axiom MCP tools", () => {
     assert.ok(content, agent);
     for (const tool of tools) assert.match(content, new RegExp(`\\b${tool}\\b`), `${agent}: ${tool}`);
     assert.match(content, /If a required MCP tool is unavailable, stop and report that the Axiom MCP integration is missing/);
-    assert.doesNotMatch(content, /fall back to (?:the )?(?:raw CLI|legacy manual parsing)|(?:xcsym|xcprof) not found|If (?:`xcprof`|xcsym) is (?:NOT |still )?(?:absent|present)/i, agent);
-    assert.doesNotMatch(content, /XCSYM_DSYM_PATHS=[^\n]*`axiom_(?:xclog|xcsym|xcprof)_/, agent);
+    assert.doesNotMatch(content, /fall back to (?:the )?(?:raw CLI|legacy manual parsing)|(?:axsym|xcprof) not found|If (?:`xcprof`|axsym) is (?:NOT |still )?(?:absent|present)/i, agent);
+    assert.doesNotMatch(content, /AXSYM_DSYM_PATHS=[^\n]*`axiom_(?:xclog|axsym|xcprof)_/, agent);
   }
   for (const [agent, content] of transformed) {
     assert.doesNotMatch(content, wrappedCommandResidue, agent);
@@ -281,7 +281,7 @@ test("rendered agents give only instructions the MCP tool schemas can follow (Ax
     transformAgent(agent, "full").file.content,
   ]));
   const contradictions: Record<string, RegExp[]> = {
-    "crash-analyzer": [/`XCSYM_[A-Z_]+`/, /Pass `--arch`/, /Retry with `--no-spotlight`/, /accept `-` as the file argument/, /setting `--dsym-paths`/, /`XCSYM_FRAMEWORK_SCAN_TIMEOUT`/, /check the `--output` path/],
+    "crash-analyzer": [/`AXSYM_[A-Z_]+`/, /Pass `--arch`/, /Retry with `--no-spotlight`/, /accept `-` as the file argument/, /setting `--dsym-paths`/, /`AXSYM_FRAMEWORK_SCAN_TIMEOUT`/, /check the `--output` path/],
     "triage-analyzer": [/< \/tmp\/corpus\.jsonl/],
     "performance-profiler": [/Pass `--no-prompt`/, /`--all-processes --allow-all-processes`/, /add `--dry-run`/],
   };

@@ -14,7 +14,7 @@ Axiom adds skills, agents, and tools to AI coding assistants such as Claude Code
 - **Skills** – Domain knowledge your assistant loads to help you
 - **Agents** – Autonomous helpers that scan and analyze your code
 - **Commands** – Explicit actions you can run, such as `/axiom:audit`
-- **Bundled tools** – `axbuild` (saves full build and test output), `xcproject` (project inspection), `xclog` (simulator console capture), `xcsym` (crash symbolication), `axui` (scoped UI and accessibility testing), and `xcprof` (CPU and performance profile analysis). They ship with the Claude Code plugin and the full Codex plugin, and your assistant uses them automatically when a task calls for them; in Pi, put them on your `PATH` ([Pi setup](/start/pi-install#command-line-helpers))
+- **Bundled tools** – `axbuild` (saves full build and test output), `xcproject` (project inspection), `xclog` (simulator console capture), `axsym` (crash symbolication), `axui` (scoped UI and accessibility testing), and `xcprof` (CPU and performance profile analysis). They ship with the Claude Code plugin and the full Codex plugin, and your assistant uses them automatically when a task calls for them; in Pi, put them on your `PATH` ([Pi setup](/start/pi-install#command-line-helpers))
 
 **You don't need to memorize anything.** Describe your problem, and your assistant uses the right skill automatically.
 
@@ -34,7 +34,7 @@ Tell your assistant what's happening:
 - "My build is failing with [error]" → your assistant uses [xcode-debugging](/skills/debugging/xcode-debugging)
 - "My app has a memory leak" → your assistant uses [memory-debugging](/skills/debugging/memory-debugging)
 - "SwiftUI view isn't updating" → your assistant uses [swiftui-debugging](/skills/ui-design/swiftui-debugging)
-- "Symbolicate this .ips crash" or "Why is my TestFlight crash unsymbolicated?" → your assistant runs [xcsym](/reference/xcsym-ref) through the [crash-analyzer](/agents/crash-analyzer) agent
+- "Symbolicate this .ips crash" or "Why is my TestFlight crash unsymbolicated?" → your assistant runs [axsym](/reference/axsym-ref) through the [crash-analyzer](/agents/crash-analyzer) agent
 - "Show me what the app is logging" → your assistant uses [xclog](/skills/debugging/xclog)
 
 ### Building Something New?

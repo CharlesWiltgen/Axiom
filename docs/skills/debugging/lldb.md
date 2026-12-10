@@ -43,7 +43,7 @@ Questions you can ask your assistant that will draw from this skill:
 
 ### Decision Aids
 
-- When to use LLDB instead of xcsym, Instruments, or memory and hang diagnostics (Instruments measures trends; LLDB inspects a moment)
+- When to use LLDB instead of axsym, Instruments, or memory and hang diagnostics (Instruments measures trends; LLDB inspects a moment)
 - Which print command to use (`v` first, then `p`, `po`, or `expr`)
 - An anti-pattern table and a checklist for before, during, and after a debug session
 
@@ -61,7 +61,7 @@ This page documents the `lldb` skill in the `axiom-build` suite. It's the workfl
 
 ## Related
 
-- [Crash Symbolication (xcsym)](/reference/xcsym-ref) – Symbolicate a `.ips`, MetricKit, or `.crash` file before you reach for the debugger
+- [Crash Symbolication (axsym)](/reference/axsym-ref) – Symbolicate a `.ips`, MetricKit, or `.crash` file before you reach for the debugger
 - [Hang Diagnostics](/skills/debugging/hang-diagnostics) – The diagnosis approach for a frozen app, which may then use LLDB for thread inspection
 - [Memory Debugging](/skills/debugging/memory-debugging) – Instruments-based leak diagnosis, for memory that grows over time
 - [Performance Profiling](/skills/debugging/performance-profiling) – Instruments workflows for measuring CPU, memory, and energy over time

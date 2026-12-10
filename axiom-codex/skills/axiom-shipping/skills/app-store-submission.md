@@ -80,7 +80,7 @@ xcodebuild -scheme YourApp \
 # Device crash reports are not in ~/Library/Logs/DiagnosticReports (that holds the Mac's and
 # the Simulator's): get them from Xcode's Devices and Simulators window, or copy them with
 # xcrun devicectl device copy from --domain-type systemCrashLogs (see its --help).
-xcsym crash --format=summary <path-to-YourApp-ips>
+axsym crash --format=summary <path-to-YourApp-ips>
 # pattern_tag names a known cause (unclassified = no rule matched). Any crash of your app on a
 # critical path is likely to be rejected under Guideline 2.1, whatever the tag.
 ```
@@ -758,4 +758,4 @@ For developers submitting their first app, these are additional items often miss
 
 **Docs**: /app-store/review/guidelines, /app-store/submitting, /app-store/app-privacy-details, /support/offering-account-deletion-in-your-app, /documentation/security/complying-with-encryption-export-regulations
 
-**Skills**: axiom-integration, axiom-accessibility, axiom-shipping (skills/testflight-triage.md), axiom-shipping (skills/app-store-connect-ref.md), axiom-tools (skills/xcsym-ref.md)
+**Skills**: axiom-integration, axiom-accessibility, axiom-shipping (skills/testflight-triage.md), axiom-shipping (skills/app-store-connect-ref.md), axiom-tools (skills/axsym-ref.md)

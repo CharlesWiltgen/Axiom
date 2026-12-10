@@ -1,6 +1,6 @@
 ---
 name: axiom-tools
-description: Use when asking about Axiom skills or axbuild build/test capture, xclog console, xcsym .ips/MetricKit/.crash symbolication, axui simulator UI, native accessibility audit or VoiceOver, or xcprof profiles.
+description: Use when asking about Axiom skills or axbuild build/test capture, xclog console, axsym .ips/MetricKit/.crash symbolication, axui simulator UI, native accessibility audit or VoiceOver, or xcprof profiles.
 license: MIT
 ---
 
@@ -15,7 +15,7 @@ This suite covers Axiom itself — how to use it, what's available, and the tool
 >
 > Homed in another suite: `axiom-concurrency/skills/concurrency-auditor.md`, `axiom-performance/skills/energy-auditor.md`, `axiom-performance/skills/memory-auditor.md`, `axiom-testing/skills/test-failure-analyzer.md`.
 >
-> For any other agent, over MCP `axiom_get_agent` returns it too; run its xclog, xcsym and xcprof steps with the `axiom_xclog_*`, `axiom_xcsym_*` and `axiom_xcprof_*` tools. Elsewhere, search Axiom's skills for `skills/<agent>.md`; if there is none, do that work yourself with this suite's skills, using any Axiom tool on your `PATH`.
+> For any other agent, over MCP `axiom_get_agent` returns it too; run its xclog, axsym and xcprof steps with the `axiom_xclog_*`, `axiom_axsym_*` and `axiom_xcprof_*` tools. Elsewhere, search Axiom's skills for `skills/<agent>.md`; if there is none, do that work yourself with this suite's skills, using any Axiom tool on your `PATH`.
 <!-- AXIOM_AUDITOR_INLINE_END -->
 
 ## Build and Test Capture
@@ -28,7 +28,7 @@ For axbuild installation, report handling and saved-log fallback, read `axiom-bu
 |----------|------|
 | "How do I use Axiom?" / "What skills are available?" | [skills/getting-started.md](skills/getting-started.md) |
 | "How do I capture console output?" / "What is xclog?" | [skills/xclog-ref.md](skills/xclog-ref.md) |
-| "How do I symbolicate a crash?" / "What is xcsym?" / "Why is my crash unsymbolicated?" | [skills/xcsym-ref.md](skills/xcsym-ref.md) |
+| "How do I symbolicate a crash?" / "What is axsym?" / "Why is my crash unsymbolicated?" | [skills/axsym-ref.md](skills/axsym-ref.md) |
 | Inspect, wait for, or drive a scoped simulator or Mac app UI | [skills/axui-ref.md](skills/axui-ref.md) (Observe, act, and verify) |
 | Run a native XCTest accessibility audit, hear actual VoiceOver speech, or check a computed traversal | [skills/axui-ref.md](skills/axui-ref.md) (Native audit and VoiceOver) |
 | "How do I analyze a trace / CPU, hangs, network or SwiftUI profile?" / "What is xcprof?" / "Why does the profiler report no findings?" | [skills/xcprof-ref.md](skills/xcprof-ref.md) |
@@ -146,4 +146,4 @@ For the full tool map (Device Hub / devicectl / simctl / axui vs mcpbridge, and 
 
 **Skills**: axiom-swiftui, axiom-concurrency, axiom-data, axiom-build, axiom-performance
 
-**Axiom tools**: `axbuild` (build/test diagnostics, `axiom-build`), `xclog` (simulator console capture, `skills/xclog-ref.md`), `xcsym` (crash symbolication for `.ips`, MetricKit, legacy `.crash` text files, and Xcode Organizer `.xccrashpoint` bundles, `skills/xcsym-ref.md`), `axui` (scoped UI and accessibility testing, `skills/axui-ref.md`), `xcprof` (structured xctrace CPU, hangs, network and SwiftUI profile analysis, `skills/xcprof-ref.md`), `xcproject` (read-only project and build-settings inspection, `axiom-build (skills/build-performance.md)`)
+**Axiom tools**: `axbuild` (build/test diagnostics, `axiom-build`), `xclog` (simulator console capture, `skills/xclog-ref.md`), `axsym` (crash symbolication for `.ips`, MetricKit, legacy `.crash` text files, and Xcode Organizer `.xccrashpoint` bundles, `skills/axsym-ref.md`), `axui` (scoped UI and accessibility testing, `skills/axui-ref.md`), `xcprof` (structured xctrace CPU, hangs, network and SwiftUI profile analysis, `skills/xcprof-ref.md`), `xcproject` (read-only project and build-settings inspection, `axiom-build (skills/build-performance.md)`)

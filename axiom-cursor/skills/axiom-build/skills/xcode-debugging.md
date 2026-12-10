@@ -1,6 +1,6 @@
 ## Cursor MCP Tool Boundary
 
-The `xclog`, `xcsym`, and `xcprof` examples below are reference syntax, not executable commands for Cursor. Map each subcommand to the same-named MCP tool—for example, `xclog launch` to `axiom_xclog_launch`, `xcsym crash` to `axiom_xcsym_crash`, and `xcprof record` to `axiom_xcprof_record`—and preserve its arguments as structured fields. Do not run a bare helper binary. If a required MCP tool is unavailable, stop and report that the Axiom MCP integration is missing; do not fall back to a same-named executable.
+The `xclog`, `axsym`, and `xcprof` examples below are reference syntax, not executable commands for Cursor. Map each subcommand to the same-named MCP tool—for example, `xclog launch` to `axiom_xclog_launch`, `axsym crash` to `axiom_axsym_crash`, and `xcprof record` to `axiom_xcprof_record`—and preserve its arguments as structured fields. Do not run a bare helper binary. If a required MCP tool is unavailable, stop and report that the Axiom MCP integration is missing; do not fall back to a same-named executable.
 
 
 # Xcode Debugging
@@ -257,7 +257,7 @@ xcrun actool Assets.xcassets --compile /tmp/actool-out \
   --app-icon AppIcon --output-partial-info-plist /tmp/partial.plist
 ```
 
-- `xcsym crash <file>` — Structured crash symbolication with LLM-friendly JSON output. Use for any `.ips`, MetricKit, or legacy `.crash` text file. See `axiom-tools (skills/xcsym-ref.md)`.
+- `axsym crash <file>` — Structured crash symbolication with LLM-friendly JSON output. Use for any `.ips`, MetricKit, or legacy `.crash` text file. See `axiom-tools (skills/axsym-ref.md)`.
 
 ## Device Management (devicectl)
 
@@ -287,8 +287,8 @@ Device-only bugs often need a *confluence* of conditions (e.g. landscape + a spe
 # Recent crashes
 ls -lt ~/Library/Logs/DiagnosticReports | grep '\.ips$' | head -5
 
-# Triage a report: pattern + symbolicated crashed thread (Axiom's xcsym)
-xcsym crash --format=summary MyCrash.ips
+# Triage a report: pattern + symbolicated crashed thread (Axiom's axsym)
+axsym crash --format=summary MyCrash.ips
 
 # Symbolicate an entire crash log at once (LLDB Python script, may vary by Xcode version)
 xcrun crashlog MyCrash.ips

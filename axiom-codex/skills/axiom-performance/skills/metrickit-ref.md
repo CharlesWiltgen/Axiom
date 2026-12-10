@@ -166,7 +166,7 @@ crash.callStackTree.forEachFrame { frame in
 }
 ```
 
-Frames are still unsymbolicated — the dSYM workflow in Part 5 applies unchanged, and `CallStackTree` is `Codable` so you can persist it for xcsym.
+Frames are still unsymbolicated — the dSYM workflow in Part 5 applies unchanged, and `CallStackTree` is `Codable` so you can persist it for axsym.
 
 ### Per-State Metrics (StateReporting framework)
 
@@ -593,10 +593,10 @@ nonisolated func processCPUException(_ diagnostic: MXCPUExceptionDiagnostic) {
 Write the `MXCrashDiagnostic.jsonRepresentation()` bytes to a file, then:
 
 ```bash
-xcsym crash crash.json --format=standard
+axsym crash crash.json --format=standard
 ```
 
-xcsym auto-detects MetricKit format. Note that MetricKit crashes from users don't ship dSYMs — pair with `xcsym verify crash.json` to confirm your archive's dSYM matches the binary the user was running (keep dSYMs for every App Store build). See `axiom-tools (skills/xcsym-ref.md)` for the full subcommand reference.
+axsym auto-detects MetricKit format. Note that MetricKit crashes from users don't ship dSYMs — pair with `axsym verify crash.json` to confirm your archive's dSYM matches the binary the user was running (keep dSYMs for every App Store build). See `axiom-tools (skills/axsym-ref.md)` for the full subcommand reference.
 
 Manual fallback — match each frame's `binaryUUID` to a dSYM and resolve the address with atos:
 
@@ -908,7 +908,7 @@ struct MyCrashReporter: CrashReporterExtension {
 | `SymbolicatedFrame` | `symbol`, `symbolOffset`, `sourceFile?`, `sourceLine?`, `isInline` — `Codable`, `Sendable` |
 | `BinaryImageInfo` | `path`, `uuid?`, `baseAddress`, `size`, `cpuType`, `cpuSubType` — `Codable`, `Sendable` |
 
-Symbolication happens in the extension at crash time (`symbolicateAddress` returns multiple frames when inlining applies — note `isInline`), so reports can carry symbol names without shipping dSYMs to a server. For analyzing crash *files* on your Mac (`.ips`, MetricKit JSON), use Axiom's `xcsym` instead — see `axiom-tools (skills/xcsym-ref.md)`.
+Symbolication happens in the extension at crash time (`symbolicateAddress` returns multiple frames when inlining applies — note `isInline`), so reports can carry symbol names without shipping dSYMs to a server. For analyzing crash *files* on your Mac (`.ips`, MetricKit JSON), use Axiom's `axsym` instead — see `axiom-tools (skills/axsym-ref.md)`.
 
 ## Resources
 
@@ -916,4 +916,4 @@ Symbolication happens in the extension at crash time (`symbolicateAddress` retur
 
 **Docs**: /metrickit, /metrickit/metricmanager, /statereporting, /crashreportextension, /metrickit/mxmetricmanager, /metrickit/mxdiagnosticpayload
 
-**Skills**: axiom-performance (skills/hang-diagnostics.md), axiom-performance (skills/performance-profiling.md), axiom-performance (skills/app-launch.md), axiom-performance (skills/memory-debugging.md), axiom-shipping (skills/testflight-triage.md), axiom-tools (skills/xcsym-ref.md)
+**Skills**: axiom-performance (skills/hang-diagnostics.md), axiom-performance (skills/performance-profiling.md), axiom-performance (skills/app-launch.md), axiom-performance (skills/memory-debugging.md), axiom-shipping (skills/testflight-triage.md), axiom-tools (skills/axsym-ref.md)

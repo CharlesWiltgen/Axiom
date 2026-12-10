@@ -164,8 +164,8 @@ test("preToolUse(Read) routes a crash file to the MCP tool, not a bare binary", 
     const { response, stderr } = invoke("pretool-read", payload);
     assert.equal(stderr, "");
     const context = (response as { additional_context?: string }).additional_context ?? "";
-    assert.match(context, /axiom_xcsym_crash/, "the hint must name the MCP tool");
-    assert.doesNotMatch(context, /`xcsym/, "no bare xcsym invocation may reach Cursor");
+    assert.match(context, /axiom_axsym_crash/, "the hint must name the MCP tool");
+    assert.doesNotMatch(context, /`axsym/, "no bare axsym invocation may reach Cursor");
   } finally {
     fs.rmSync(workspace, { recursive: true, force: true });
   }

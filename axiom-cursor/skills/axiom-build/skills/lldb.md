@@ -1,6 +1,6 @@
 ## Cursor MCP Tool Boundary
 
-The `xclog`, `xcsym`, and `xcprof` examples below are reference syntax, not executable commands for Cursor. Map each subcommand to the same-named MCP tool—for example, `xclog launch` to `axiom_xclog_launch`, `xcsym crash` to `axiom_xcsym_crash`, and `xcprof record` to `axiom_xcprof_record`—and preserve its arguments as structured fields. Do not run a bare helper binary. If a required MCP tool is unavailable, stop and report that the Axiom MCP integration is missing; do not fall back to a same-named executable.
+The `xclog`, `axsym`, and `xcprof` examples below are reference syntax, not executable commands for Cursor. Map each subcommand to the same-named MCP tool—for example, `xclog launch` to `axiom_xclog_launch`, `axsym crash` to `axiom_axsym_crash`, and `xcprof record` to `axiom_xcprof_record`—and preserve its arguments as structured fields. Do not run a bare helper binary. If a required MCP tool is unavailable, stop and report that the Axiom MCP integration is missing; do not fall back to a same-named executable.
 
 
 # LLDB Debugging
@@ -18,14 +18,14 @@ Interactive debugging with LLDB. The debugger freezes time so you can interrogat
 | Wrong value at runtime but code looks correct | Yes — step through and inspect |
 | Need to understand thread state during hang | Yes — pause + thread backtrace |
 | `po` doesn't work / shows garbage | Yes — Playbook 3 has alternatives |
-| Crash log analyzed, need to reproduce | Yes — set breakpoints from crash context (symbolicate with xcsym first — see axiom-tools (skills/xcsym-ref.md)) |
+| Crash log analyzed, need to reproduce | Yes — set breakpoints from crash context (symbolicate with axsym first — see axiom-tools (skills/axsym-ref.md)) |
 | Need to test a fix without rebuilding | Yes — expression evaluation |
 | Want to break on all exceptions | Yes — exception breakpoints |
 | App feels slow but responsive | No — use axiom-performance (skills/performance-profiling.md) |
 | Memory grows over time | No — use axiom-performance (skills/memory-debugging.md) first |
 | App completely frozen | Maybe — use axiom-performance (skills/hang-diagnostics.md) first, then LLDB for thread inspection |
-| Crash in production, no local repro | No — symbolicate with axiom-tools (skills/xcsym-ref.md) to get `pattern_tag`, then axiom-shipping (skills/testflight-triage.md) |
-| Have a `.ips`, MetricKit, or `.crash` text file | No — run `xcsym crash` first for full pipeline (parse → symbolicate → categorize) |
+| Crash in production, no local repro | No — symbolicate with axiom-tools (skills/axsym-ref.md) to get `pattern_tag`, then axiom-shipping (skills/testflight-triage.md) |
+| Have a `.ips`, MetricKit, or `.crash` text file | No — run `axsym crash` first for full pipeline (parse → symbolicate → categorize) |
 
 ## LLDB vs Other Tools
 
@@ -33,14 +33,14 @@ Interactive debugging with LLDB. The debugger freezes time so you can interrogat
 digraph tool_selection {
     "What do you need?" [shape=diamond];
 
-    "axiom-tools (skills/xcsym-ref.md)" [shape=box];
+    "axiom-tools (skills/axsym-ref.md)" [shape=box];
     "axiom-shipping (skills/testflight-triage.md)" [shape=box];
     "axiom-performance (skills/hang-diagnostics.md)" [shape=box];
     "axiom-performance (skills/memory-debugging.md)" [shape=box];
     "axiom-performance (skills/performance-profiling.md)" [shape=box];
     "LLDB (this skill)" [shape=box, style=bold];
 
-    "What do you need?" -> "axiom-tools (skills/xcsym-ref.md)" [label="Have a .ips, MetricKit,\nor .crash file"];
+    "What do you need?" -> "axiom-tools (skills/axsym-ref.md)" [label="Have a .ips, MetricKit,\nor .crash file"];
     "What do you need?" -> "axiom-shipping (skills/testflight-triage.md)" [label="Field crash,\nalready symbolicated"];
     "What do you need?" -> "axiom-performance (skills/hang-diagnostics.md)" [label="App frozen,\nneed diagnosis approach"];
     "What do you need?" -> "axiom-performance (skills/memory-debugging.md)" [label="Memory growing,\nneed leak pattern"];
@@ -641,4 +641,4 @@ After finding the issue:
 
 **Docs**: /xcode/stepping-through-code-and-inspecting-variables-to-isolate-bugs, /xcode/setting-breakpoints-to-pause-your-running-app, /xcode/diagnosing-memory-thread-and-crash-issues-early
 
-**Skills**: axiom-build (skills/lldb-ref.md), axiom-tools (skills/xcsym-ref.md), axiom-shipping (skills/testflight-triage.md), axiom-performance (skills/hang-diagnostics.md), axiom-performance (skills/memory-debugging.md), axiom-integration (skills/background-processing.md), axiom-concurrency
+**Skills**: axiom-build (skills/lldb-ref.md), axiom-tools (skills/axsym-ref.md), axiom-shipping (skills/testflight-triage.md), axiom-performance (skills/hang-diagnostics.md), axiom-performance (skills/memory-debugging.md), axiom-integration (skills/background-processing.md), axiom-concurrency

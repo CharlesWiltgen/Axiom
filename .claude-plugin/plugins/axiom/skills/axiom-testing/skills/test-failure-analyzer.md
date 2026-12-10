@@ -172,9 +172,9 @@ ls -lt ~/Library/Logs/DiagnosticReports | grep -E ' (<App>|<UITestTarget>-Runner
 # crash: hang_report -> hang diagnostics; non_fatal_resource -> axiom-performance; unsupported_format -> not a report.
 # Exit 2 is expected for xctest, UI-test runner and swiftpm-testing-helper reports (their executable is Apple's)
 # and for a Debug build's app report (Debug's default dwarf format makes no dSYM). Read the frames.
-xcsym crash --format=summary <path-to-ips>
+axsym crash --format=summary <path-to-ips>
 ```
-MCP-only clients: `axiom_xcsym_crash` with `file` and `format: "summary"`.
+MCP-only clients: `axiom_axsym_crash` with `file` and `format: "summary"`.
 
 Use the returned `pattern_tag` to route the fix:
 

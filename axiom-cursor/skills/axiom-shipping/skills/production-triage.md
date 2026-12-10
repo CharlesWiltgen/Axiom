@@ -1,6 +1,6 @@
 ## Cursor MCP Tool Boundary
 
-The `xclog`, `xcsym`, and `xcprof` examples below are reference syntax, not executable commands for Cursor. Map each subcommand to the same-named MCP tool—for example, `xclog launch` to `axiom_xclog_launch`, `xcsym crash` to `axiom_xcsym_crash`, and `xcprof record` to `axiom_xcprof_record`—and preserve its arguments as structured fields. Do not run a bare helper binary. If a required MCP tool is unavailable, stop and report that the Axiom MCP integration is missing; do not fall back to a same-named executable.
+The `xclog`, `axsym`, and `xcprof` examples below are reference syntax, not executable commands for Cursor. Map each subcommand to the same-named MCP tool—for example, `xclog launch` to `axiom_xclog_launch`, `axsym crash` to `axiom_axsym_crash`, and `xcprof record` to `axiom_xcprof_record`—and preserve its arguments as structured fields. Do not run a bare helper binary. If a required MCP tool is unavailable, stop and report that the Axiom MCP integration is missing; do not fall back to a same-named executable.
 
 # Production Crash & Hang Triage (Sentry / ASC)
 
@@ -16,7 +16,7 @@ Use this skill when you have a **corpus** of grouped production issues from an a
 Sentry / ASC aggregator
   │  (LLM fetch + normalize)
   ▼
-NormalizedReport JSONL  ──(stdin)──►  xcsym triage  ──►  TriageResult JSON
+NormalizedReport JSONL  ──(stdin)──►  axsym triage  ──►  TriageResult JSON
                                       • classify crashes + hangs
                                       • apply noise rules
                                       • mechanical clustering
@@ -29,16 +29,16 @@ triage-analyzer agent
 ranked triage report (flag-never-hide)
 ```
 
-The Go side (`xcsym triage`) is a network-free pure function. It reads NormalizedReport JSONL on stdin and writes a TriageResult JSON to stdout. The LLM owns all provider auth, fetch, normalization, and semantic merging.
+The tool side (`axsym triage`) is a network-free pure function. It reads NormalizedReport JSONL on stdin and writes a TriageResult JSON to stdout. The LLM owns all provider auth, fetch, normalization, and semantic merging.
 
 **The command:**
 
 ```bash
 # File argument form
-xcsym triage --latest-version 2.1.1 --os-floor 18.0 --min-users 5 corpus.jsonl
+axsym triage --latest-version 2.1.1 --os-floor 18.0 --min-users 5 corpus.jsonl
 
 # Stdin form (both work)
-xcsym triage --latest-version 2.1.1 --os-floor 18.0 --min-users 5 < corpus.jsonl
+axsym triage --latest-version 2.1.1 --os-floor 18.0 --min-users 5 < corpus.jsonl
 ```
 
 All three flags are optional. Omit any you don't need; threshold-based noise rules are silently disabled when the corresponding flag is absent.
@@ -93,7 +93,7 @@ Cap example (for very large projects): stop at 20 pages and announce the cap. Th
 The list response already carries what the ranking pass needs per issue: `culprit`, `count`, `userCount`, `metadata` (`function`, `type`, `value`), `firstSeen`/`lastSeen`. Cluster and rank the whole corpus from the paginated list alone — do **not** make a per-issue request for every row (100+ round trips where a handful suffice). Two caveats — the first measured on a real corpus:
 
 - **`culprit` is not universally populated** (empty on ~40% of one corpus), and `metadata.function` tends to be absent on exactly the App Hang issues. Fall back to `metadata.type` + `metadata.value`. Never present the empty-culprit set as a single family — treat it the way the family-merge step treats a `|sys:` bag: split it.
-- **`xcsym triage` classifies at full confidence only with frames.** Fetch event bodies for the issues you will analyze in depth — the top families by users, every hang candidate, anything ambiguous — and emit the rest as minimal reports (`frames_unavailable: true`), which classify by exception code at reduced confidence and still appear in the report (flag-never-hide).
+- **`axsym triage` classifies at full confidence only with frames.** Fetch event bodies for the issues you will analyze in depth — the top families by users, every hang candidate, anything ambiguous — and emit the rest as minimal reports (`frames_unavailable: true`), which classify by exception code at reduced confidence and still appear in the report (flag-never-hide).
 
 For each issue that needs frames, fetch its most recent event:
 
@@ -244,7 +244,7 @@ Hang events do not carry an `exception` or `termination` block — those fields 
 
 **Key points:**
 
-- `kind` is `"crash"` or `"hang"`. The `triage` subcommand accepts both; `xcsym crash` continues to reject hangs.
+- `kind` is `"crash"` or `"hang"`. The `triage` subcommand accepts both; `axsym crash` continues to reject hangs.
 - `crashed_thread` is the `index` value of the crashed thread — 0 for main thread. This is not an array position; the adapter resolves it.
 - Thread objects carry no `name` field. The main thread is identified by `index: 0`; Sentry thread names are not mapped.
 - `in_app` per frame is the primary app-vs-system signal. It comes from Sentry's `inApp`. Do not derive it from image-name substrings when the provider already supplies it.
@@ -253,11 +253,11 @@ Hang events do not carry an `exception` or `termination` block — those fields 
 
 ## Reading the TriageResult
 
-`xcsym triage` emits a single compact JSON object to stdout:
+`axsym triage` emits a single compact JSON object to stdout:
 
 ```json
 {
-  "tool": "xcsym", "subcommand": "triage", "version": "...",
+  "tool": "axsym", "subcommand": "triage", "version": "...",
   "summary": { "total": 70, "crashes": 51, "hangs": 19, "skipped": 0,
                "clusters": 11, "flagged_noise": 23, "candidate_families": 6 },
   "issues": [...],
@@ -377,6 +377,6 @@ The Xcode 27 Organizer adds a redesigned Overview, Metric Goals calibrated again
 
 **Skills**: testflight-triage, axiom-data (GRDB suspension / file-protection class), axiom-performance (skills/hang-diagnostics.md, skills/performance-profiling.md — Xcode 27 Organizer)
 
-**Tools**: xcsym (triage subcommand) — see axiom-tools (skills/xcsym-ref.md)
+**Tools**: axsym (triage subcommand) — see axiom-tools (skills/axsym-ref.md)
 
 **Agents**: triage-analyzer

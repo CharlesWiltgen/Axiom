@@ -2,7 +2,7 @@
  * Tool-hook logic ported from Axiom's Claude Code hooks. Pure functions so
  * they're unit-testable; the Pi wiring in index.ts feeds them tool I/O.
  *
- *  - crashFileHint ← pretool-crash-route.py (route crash Reads to xcsym)
+ *  - crashFileHint ← pretool-crash-route.py (route crash Reads to axsym)
  *
  * Pi sends the hint as an advisory message before the read; it never blocks.
  */
@@ -31,25 +31,25 @@ export function classifyCrashPath(path: string): CrashKind {
 const CRASH_HINTS: Record<Exclude<CrashKind, "">, (p: string) => string> = {
   ips: (p) =>
     `This is an .ips crash report. Before reading it as text, run ` +
-    `\`xcsym crash --format=summary "${p}"\` — it symbolicates against local ` +
+    `\`axsym crash --format=summary "${p}"\` — it symbolicates against local ` +
     `dSYMs and tags the crash pattern. Analyze the JSON output, not the raw .ips. ` +
-    `See the axiom-tools skill (xcsym-ref).`,
+    `See the axiom-tools skill (axsym-ref).`,
   crash_text: (p) =>
     `This is an Apple legacy .crash text file. Run ` +
-    `\`xcsym crash --format=summary "${p}"\` first — xcsym parses the legacy ` +
+    `\`axsym crash --format=summary "${p}"\` first — axsym parses the legacy ` +
     `format, symbolicates via dSYM discovery, and surfaces pattern_tag + crashed frames.`,
   xccrashpoint_inner_crash: (p) =>
     `This is a .crash inside an .xccrashpoint bundle. Pass it directly to ` +
-    `\`xcsym crash --format=summary "${p}"\`. Prefer a \`LocallySymbolicated/\` ` +
+    `\`axsym crash --format=summary "${p}"\`. Prefer a \`LocallySymbolicated/\` ` +
     `sibling with the same timestamp if present.`,
   xccrashpoint_bundle_root: (p) =>
-    `This is an .xccrashpoint bundle (a directory). xcsym needs a .crash file ` +
+    `This is an .xccrashpoint bundle (a directory). axsym needs a .crash file ` +
     `inside it — they live at \`${p}/Filters/*/Logs/*.crash\`. List the directory, ` +
-    `then pass the right one to \`xcsym crash\`.`,
+    `then pass the right one to \`axsym crash\`.`,
   xccrashpoint_inner_other: () =>
     `This file is inside an .xccrashpoint bundle but isn't the crash payload. ` +
     `For crash analysis, route \`Filters/*/Logs/*.crash\` under the bundle root to ` +
-    `\`xcsym crash --format=summary\`.`,
+    `\`axsym crash --format=summary\`.`,
 };
 
 /** Advisory hint when a crash file is read, or null when the path isn't a crash. */

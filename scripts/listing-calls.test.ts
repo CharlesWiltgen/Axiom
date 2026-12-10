@@ -54,16 +54,12 @@ const RECORDED: Record<string, [number, string]> = {
   "scripts/install-git-hooks.sh": [1, "nothing: the match is the word \"find\" in a comment"],
   "scripts/leak-scan.ts": [1, "every shipped file, for private data"],
   "scripts/plugin-tree-guard.ts": [8, "nothing: the names of the fs functions it wraps"],
-  "scripts/pre-deploy.ts": [20, "docs/, hooks/, tools/, the repo root, planning folders and the generated Codex and Cursor trees"],
+  "scripts/pre-deploy.ts": [21, "docs/, hooks/, tools/, the repo root, planning folders and the generated Codex and Cursor trees"],
   "scripts/shared-sections.ts": [1, "the plugin outside skills/, agents/ and commands/"],
   "scripts/swift-tool.ts": [6, "Swift tool packages and their install folders"],
   "tools/axbuild/Sources/AxBuildCore/Runner.swift": [1, "an xcodebuild result folder"],
   "tools/xcprof/symbolicate.go": [1, "dSYM bundles"],
   "tools/xcproject/Sources/xcproject/main.swift": [1, "an Xcode project folder"],
-  "tools/xcsym/cmd_list_dsyms.go": [2, "dSYM search paths"],
-  "tools/xcsym/dsym.go": [2, "dSYM bundles"],
-  "tools/xcsym/dsym_cache.go": [1, "the dSYM cache"],
-  "tools/xcsym/xccrashpoint.go": [2, "an .xccrashpoint bundle"],
 };
 
 function listingCalls(): Record<string, number> {

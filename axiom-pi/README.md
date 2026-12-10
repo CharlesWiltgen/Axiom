@@ -27,14 +27,14 @@ argument completions.
 
 - **Session ground truth** (`before_agent_start`) — injects the iOS/Xcode
   version behavioral rules (so the agent never claims iOS 26 "doesn't exist")
-  and lists which Axiom command-line tools (`axbuild`, `xcproject`, `xclog`, `xcsym`, `xcprof`)
+  and lists which Axiom command-line tools (`axbuild`, `xcproject`, `xclog`, `axsym`, `xcprof`)
   are on your `PATH`. Gated to Apple projects; override with
   `AXIOM_SESSION_CONTEXT=always|never`. Pi doesn't add helpers to your `PATH`.
   For simulator UI, the session points to the axui reference. Run the
   verified absolute launcher path for your checkout as described in the
   [Pi setup guide](https://charleswiltgen.github.io/Axiom/start/pi-install#command-line-helpers).
 - **Crash-file routing** (`tool_call`) — when a `.ips`/`.crash`/`.xccrashpoint`
-  file is read, suggests the right `xcsym` command.
+  file is read, suggests the right `axsym` command.
 
 The crash-file hook is also gated to Apple projects, with the same
 `AXIOM_SESSION_CONTEXT` override; it checks on each call rather than once per

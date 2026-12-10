@@ -46,8 +46,8 @@ test("routes binary-backed command workflows through their actual Axiom MCP tool
     console: ["axiom_xclog_list", "axiom_xclog_launch"],
     profile: ["axiom_xcprof_doctor", "axiom_xcprof_record", "axiom_xcprof_analyze"],
     "compare-traces": ["axiom_xcprof_doctor", "axiom_xcprof_record", "axiom_xcprof_compare"],
-    triage: ["axiom_xcsym_triage"],
-    "analyze-crash": ["axiom_xcsym_crash", "axiom_xcsym_verify", "axiom_xcsym_find_dsym"],
+    triage: ["axiom_axsym_triage"],
+    "analyze-crash": ["axiom_axsym_crash", "axiom_axsym_verify", "axiom_axsym_find_dsym"],
   } as const;
 
   for (const [name, tools] of Object.entries(expected)) {
@@ -55,7 +55,7 @@ test("routes binary-backed command workflows through their actual Axiom MCP tool
     assert.ok(content, name);
     for (const tool of tools) assert.match(content, new RegExp(`\\b${tool}\\b`), `${name}: ${tool}`);
     assert.match(content, /If a required MCP tool is unavailable, stop and report that the Axiom MCP integration is missing/);
-    assert.doesNotMatch(content, /command -v (?:xclog|xcsym|xcprof)\b|^\s*(?:xclog|xcsym|xcprof)\s+/gm, name);
+    assert.doesNotMatch(content, /command -v (?:xclog|axsym|xcprof)\b|^\s*(?:xclog|axsym|xcprof)\s+/gm, name);
   }
 });
 
@@ -69,7 +69,7 @@ test("preserves the triage provider argument contract", () => {
   assert.match(content, /If the argument is anything else, stop and ask for `sentry` or `asc`/);
   assert.match(content, /For `sentry`, fetch from Sentry/);
   assert.match(content, /For `asc`, fetch from App Store Connect through its configured MCP integration/);
-  assert.match(content, /Call `axiom_xcsym_triage` with the normalized JSONL path in `file`/);
+  assert.match(content, /Call `axiom_axsym_triage` with the normalized JSONL path in `file`/);
   assert.doesNotMatch(content, /Fetch the authorized Sentry or App Store Connect issue corpus/);
 });
 
@@ -83,7 +83,7 @@ test("preserves file-path and pasted-text crash input without exposing pasted co
   assert.match(content, /For pasted content, create a task-scoped temporary directory with mode `0700` and a new file with mode `0600`/);
   assert.match(content, /Write the content with a filesystem write operation that does not interpolate it into a shell command/);
   assert.match(content, /Do not include the crash content in a command line, log, diagnostic, or filename/);
-  assert.match(content, /Call `axiom_xcsym_crash` with the selected path in `file` and only `summary`, `standard`, or `full` in `format`/);
+  assert.match(content, /Call `axiom_axsym_crash` with the selected path in `file` and only `summary`, `standard`, or `full` in `format`/);
   assert.match(content, /remove only the temporary file and directory created for this request/);
 });
 

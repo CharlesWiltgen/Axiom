@@ -31,9 +31,9 @@ describe("classifyCrashPath", () => {
 });
 
 describe("crashFileHint", () => {
-  it("names xcsym and echoes the path for a crash file", () => {
+  it("names axsym and echoes the path for a crash file", () => {
     const hint = crashFileHint("/tmp/foo.ips");
-    expect(hint).toContain("xcsym crash");
+    expect(hint).toContain("axsym crash");
     expect(hint).toContain("/tmp/foo.ips");
   });
 

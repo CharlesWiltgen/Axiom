@@ -14,7 +14,7 @@ The MCP server exposes Axiom's full catalog:
 - **{{ skills }} skills** as MCP Resources, loaded on demand, plus tools to browse, search, and read them (`axiom_get_catalog`, `axiom_search_skills`, `axiom_read_skill`)
 - **{{ stats.agents }} agents**, whose instructions your assistant fetches with the `axiom_get_agent` tool and then follows
 - **{{ stats.commands }} commands** as MCP Prompts (structured workflows)
-- **`xclog`, `xcsym`, and `xcprof`** as MCP Tools, for console capture, crash symbolication, and CPU profiling on an Apple Silicon Mac with Xcode
+- **`xclog`, `axsym`, and `xcprof`** as MCP Tools, for console capture, crash symbolication, and CPU profiling on an Apple Silicon Mac with Xcode
 - **`xcproject`**, for inspecting Xcode projects. It has no MCP tool, so your assistant runs it in a shell as `npx -y -p axiom-mcp xcproject`
 - **Apple's documentation bundled inside Xcode**, searchable alongside Axiom's skills when Xcode is installed
 
@@ -122,8 +122,8 @@ Or use the CLI: `opencode mcp add` and follow the prompts.
 | `AXIOM_LOG_LEVEL` | `debug`, `info`, `warn`, `error` | `info` | Logging verbosity |
 | `AXIOM_APPLE_DOCS` | `false` | Enabled | Set to `false` to leave Xcode's bundled Apple documentation out of the catalog |
 | `AXIOM_XCODE_PATH` | Path to an Xcode app | The one `xcode-select` points to | The Xcode whose bundled documentation and version the server reads |
-| `AXIOM_XCLOG_PATH`, `AXIOM_XCSYM_PATH`, `AXIOM_XCPROF_PATH` | File path | Bundled binary | Use a different `xclog`, `xcsym`, or `xcprof` binary |
-| `AXIOM_XCLOG_TIMEOUT`, `AXIOM_XCSYM_TIMEOUT`, `AXIOM_XCPROF_TIMEOUT` | Seconds | `120`, `120`, `300` | Time limit for each call to that tool; raise it for long recordings |
+| `AXIOM_XCLOG_PATH`, `AXIOM_AXSYM_PATH`, `AXIOM_XCPROF_PATH` | File path | Bundled binary | Use a different `xclog`, `axsym`, or `xcprof` binary |
+| `AXIOM_XCLOG_TIMEOUT`, `AXIOM_AXSYM_TIMEOUT`, `AXIOM_XCPROF_TIMEOUT` | Seconds | `120`, `120`, `300` | Time limit for each call to that tool; raise it for long recordings |
 | `AXIOM_FULL_READ_LIMIT` | Characters | `20000` | Size above which `axiom_read_skill` returns a skill's section list instead of its full text, unless the call names sections or passes `full: true`, or the skill has one section |
 
 ### Development Mode (Live Skills)

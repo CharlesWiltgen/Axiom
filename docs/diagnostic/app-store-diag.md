@@ -76,7 +76,7 @@ App Store Connect is abbreviated ASC below.
 
 | Pattern | Symptom | Diagnosis | Fix |
 |---------|---------|-----------|-----|
-| 1: Guideline 2.1, App Completeness | Crashes, placeholder content, broken links, missing demo credentials | Pull the reviewer's crash log from the rejection message or Xcode Organizer and symbolicate it with `xcsym` before guessing; search for placeholders; verify every URL | Replace test content, provide demo credentials that won't expire, and test on the reviewer's OS version |
+| 1: Guideline 2.1, App Completeness | Crashes, placeholder content, broken links, missing demo credentials | Pull the reviewer's crash log from the rejection message or Xcode Organizer and symbolicate it with `axsym` before guessing; search for placeholders; verify every URL | Replace test content, provide demo credentials that won't expire, and test on the reviewer's OS version |
 | 2: Guideline 2.3, Metadata | "Metadata Rejected": screenshots don't match the app, the description promises missing features, or keywords use trademarks | Compare every screenshot to the submitted build and check each claim in the description | Update the metadata in ASC; metadata-only rejections need no new build |
 | 3: Guideline 5.1, Privacy | Missing or inaccessible privacy policy, missing purpose strings, undeclared data collection, tracking without App Tracking Transparency (ATT) consent | Check the policy is reachable from ASC and inside the app, generate Xcode's Privacy Report, and audit third-party SDKs | Update the privacy manifest, add specific purpose strings, and make the policy match what the app actually collects |
 | 4: Guideline 4.8, Sign in with Apple | Third-party or social login without Sign in with Apple | Check for any third-party login, and whether an exception applies | Add Sign in with Apple at equal prominence, and handle credential revocation |
@@ -147,7 +147,7 @@ Unlike a reference skill, which supplies information, a diagnostic skill walks y
 - [App Store Submission](/skills/shipping/app-store-submission) – The pre-flight checklist that prevents these rejections
 - [App Store Reference](/reference/app-store-ref) – Metadata specs, the guideline index, and the privacy manifest schema
 - [App Store Connect Reference](/reference/app-store-connect-ref) – Crash analysis and TestFlight feedback in App Store Connect
-- [xcsym Reference](/reference/xcsym-ref) – Symbolicates the reviewer's crash log for Pattern 1
+- [axsym Reference](/reference/axsym-ref) – Symbolicates the reviewer's crash log for Pattern 1
 - [StoreKit 2 Reference](/reference/storekit-ref) – In-app purchase implementation for Guideline 3.x fixes
 - [Privacy UX Patterns](/skills/integration/privacy-ux) – Privacy manifests and ATT, including the iOS 27.2 EU prompt, for Guideline 5.1 fixes
 - [Accessibility Diagnostics](/diagnostic/accessibility-diag) – Accessibility compliance issues that surface in review

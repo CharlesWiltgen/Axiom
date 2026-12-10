@@ -34,7 +34,7 @@ Drives the iOS Simulator for you: it sets up a test scenario, captures screensho
 10. **Status bar override** – Sets a clean status bar (9:41, full signal, full battery) for screenshots
 11. **Device state via `devicectl`** – Simulates Face ID and Touch ID matches, which `simctl` can't, plus orientation changes and memory warnings
 12. **Network conditioning** – Adds latency, caps bandwidth, or injects failures without `sudo`: in-process when your app includes the current `URLProtocol` harness from the ui-testing skill, or through toxiproxy if it's installed. It reports a conditioned result only after the app's own log, or its connections through the proxy, show the conditioning applied.
-13. **Log and crash analysis** – Streams your app's logs, checks for new crash reports, and summarizes any it finds with `xcsym`
+13. **Log and crash analysis** – Streams your app's logs, checks for new crash reports, and summarizes any it finds with `axsym`
 
 ## How It Works
 

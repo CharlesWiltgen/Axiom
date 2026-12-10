@@ -31,7 +31,7 @@ Open Cursor's Customize panel and verify Axiom's version plus all 27 skills, 44 
 
 ## Axiom Tools
 
-Console capture, crash symbolication, and profiling use `axiom_xclog_*`, `axiom_xcsym_*`, and `axiom_xcprof_*` MCP tools from the separately published `axiom-mcp` runtime. If an MCP tool is missing, report the integration problem; do not fall back to a same-named binary.
+Console capture, crash symbolication, and profiling use `axiom_xclog_*`, `axiom_axsym_*`, and `axiom_xcprof_*` MCP tools from the separately published `axiom-mcp` runtime. If an MCP tool is missing, report the integration problem; do not fall back to a same-named binary.
 
 `axbuild` is not bundled and has no MCP wrapper; use the saved-log fallback for builds and tests. `xcproject` is not bundled and has no MCP wrapper; the assistant reads project files directly and uses native Xcode queries for effective settings.
 

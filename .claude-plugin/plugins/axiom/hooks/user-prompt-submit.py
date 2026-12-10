@@ -642,6 +642,11 @@ if re.search(r'xcode\s*mcp|mcpbridge|xcrun\s*mcp|xcode.{0,5}(read|build|test|pre
 if re.search(r'device\s*hub|\bdevicectl\b|(control|drive|manage).{0,25}(simulator|device).{0,20}without.{0,10}xcode|(simulator|device).{0,20}without.{0,10}xcode\s*(run|open|is|be)', prompt_lower):
     matches.append("axiom-tools")
 
+# The crash tool by name, and `xcsym`, the command axsym replaced; also inside an MCP
+# tool name (`axiom_xcsym_crash`), where `\b` sees no boundary at the underscores.
+if re.search(r'(?<![a-z0-9])(axsym|xcsym)(?![a-z0-9])', prompt_lower):
+    matches.append("axiom-tools")
+
 # Native simulator UI. Keep ordinary accessibility implementation prompts on
 # axiom-accessibility without also routing them to the simulator CLI.
 # `xcui` is the command axui replaced; matched as typed, so XCUI in test prose does not count.

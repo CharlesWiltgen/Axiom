@@ -132,7 +132,7 @@ export const AXIOM_COMMANDS: readonly AxiomCommand[] = [
       const f = args.trim();
       const target = f ? `: ${f}` : " (point me at the file if I haven't given a path)";
       return `Analyze this crash report${target}. Run ` +
-        "`xcsym crash --format=summary` to symbolicate and categorize it, then " +
+        "`axsym crash --format=summary` to symbolicate and categorize it, then " +
         "explain the crash pattern and the fix. See the axiom-tools crash workflow.";
     },
   },
@@ -141,7 +141,7 @@ export const AXIOM_COMMANDS: readonly AxiomCommand[] = [
     description: "Triage a corpus of production crashes from Sentry / App Store Connect",
     prompt: (args) =>
       `Triage my production crashes${args.trim() ? ` from ${args.trim()}` : ""} — ` +
-      "fetch the unresolved issues, run `xcsym triage` to classify and cluster " +
+      "fetch the unresolved issues, run `axsym triage` to classify and cluster " +
       "them, flag suspension/idle-runloop noise, and rank the root-cause families " +
       "to fix first.",
   },

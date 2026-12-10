@@ -1318,15 +1318,15 @@
   ],
   "binaryDispositions": [
     {
+      "name": "axsym",
+      "disposition": "external-via-axiom-mcp"
+    },
+    {
       "name": "xclog",
       "disposition": "external-via-axiom-mcp"
     },
     {
       "name": "xcprof",
-      "disposition": "external-via-axiom-mcp"
-    },
-    {
-      "name": "xcsym",
       "disposition": "external-via-axiom-mcp"
     },
     {

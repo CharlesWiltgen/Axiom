@@ -287,7 +287,7 @@ describe("inspectInstallation", () => {
   ]) {
     it(`should report ${name} without leaking helper output`, async (t) => {
       const root = await fixture(t);
-      const helperPath = path.join(root, "tools/xcsym");
+      const helperPath = path.join(root, "tools/axsym");
       if (mode === "missing") await fs.unlink(helperPath);
       if (mode === "permissions") await fs.chmod(helperPath, 0o644);
       if (mode === "architecture" || mode === "platform") {
@@ -311,7 +311,7 @@ describe("inspectInstallation", () => {
         arch: "arm64",
         timeoutMs: mode === "timeout" ? 150 : 3000,
       });
-      assert.deepEqual(report.helpers.xcsym, { status: expected });
+      assert.deepEqual(report.helpers.axsym, { status: expected });
       assert.doesNotMatch(
         JSON.stringify(report),
         /secret-path|axiom-doctor-test|nonexistent/,

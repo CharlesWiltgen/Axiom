@@ -1,12 +1,12 @@
 # Axiom CLI Tools
 
-Axiom's standalone command-line tools run on Apple Silicon Macs. The console, crash, and profiling tools are separate, **zero-dependency** Go modules. `axui` is a launcher plus adjacent archive parts that contain its signed runtime. The Swift tool `xcproject` pins Apple's `XcodeProjectFormat` library for structured JSON5 reads.
+Axiom's standalone command-line tools run on Apple Silicon Macs. The console and profiling tools are separate, **zero-dependency** Go modules. The crash tool `axsym` is Swift, built from a private source tree; `build-info/axsym.json` records its inputs and binary. `axui` is a launcher plus adjacent archive parts that contain its signed runtime. The Swift tool `xcproject` pins Apple's `XcodeProjectFormat` library for structured JSON5 reads.
 
 | Tool        | Purpose                                                                         |
 | ----------- | ------------------------------------------------------------------------------- |
 | `axbuild`   | Run a build or test; summarize errors and failed tests, keeping the full log    |
 | `xclog`     | Capture simulator/device console output as structured JSON                      |
-| `xcsym`     | Symbolicate and triage `.ips`, MetricKit, `.crash`, and `.xccrashpoint` crashes |
+| `axsym`     | Symbolicate and triage `.ips`, MetricKit, `.crash`, and `.xccrashpoint` crashes |
 | `axui`      | Run scoped UI journeys, native simulator audits, and VoiceOver checks           |
 | `xcprof`    | Record and analyze xctrace/Instruments CPU profiles                             |
 | `xcproject` | Inspect either Xcode project format and verify captured effective settings      |
@@ -17,11 +17,11 @@ See [xcproject](xcproject/README.md) for its Swift build, license and inspection
 
 ### Argument-order independence (axiom-v9in)
 
-Every subcommand of the Go tools **must** accept flags and positional arguments in any order. Both of these must behave identically:
+Every subcommand of the Go tools, and of axsym, **must** accept flags and positional arguments in any order. Both of these must behave identically:
 
 ```
-xcsym crash --format=standard <file>
-xcsym crash <file> --format=standard
+axsym crash --format=standard <file>
+axsym crash <file> --format=standard
 ```
 
 Go's stdlib `flag` package stops parsing at the first positional, so flags placed after a positional are silently dropped. This is an arbitrary papercut for both human and LLM callers, so we remove it everywhere.
@@ -41,7 +41,7 @@ if err != nil {
 The helper is **duplicated** per module rather than shared, because each tool is its own zero-dependency module — a shared package would mean a cross-module dependency. Keep the copies byte-for-byte identical; verify with:
 
 ```sh
-cd tools && for t in xcsym xcprof; do diff -q xclog/args.go $t/args.go; done
+cd tools && diff -q xclog/args.go xcprof/args.go
 ```
 
 This is enforced automatically: `pre-deploy.ts` §12g (run by `npm test` / CI) fails if the copies diverge.

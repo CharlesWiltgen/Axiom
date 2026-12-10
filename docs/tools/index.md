@@ -2,7 +2,7 @@
 
 Axiom's command-line helpers, built for Apple Silicon Macs, capture build diagnostics, simulator logs, crash reports and Instruments traces, inspect project structure, and drive and check the simulator's UI and accessibility.
 
-In Claude Code, the session hook adds the installed plugin's `tools/` folder to your `PATH`. The full Codex plugin uses the executables in its own `tools/` folder. For axui in either native plugin, use the launcher’s absolute path inside that installed plugin. In Pi, run a helper from the checkout or link it onto your `PATH` ([Pi setup](/start/pi-install#command-line-helpers)). Cursor and other MCP clients reach xclog, xcsym, and xcprof through [Axiom's MCP server](/start/mcp-install). Clients with a shell can run xcproject with `npx -y -p axiom-mcp xcproject`. For axui in Cursor, use a separate [Axiom checkout](/start/cursor-install#set-up-axui). There is no axui MCP wrapper.
+In Claude Code, the session hook adds the installed plugin's `tools/` folder to your `PATH`. The full Codex plugin uses the executables in its own `tools/` folder. For axui in either native plugin, use the launcher’s absolute path inside that installed plugin. In Pi, run a helper from the checkout or link it onto your `PATH` ([Pi setup](/start/pi-install#command-line-helpers)). Cursor and other MCP clients reach xclog, axsym, and xcprof through [Axiom's MCP server](/start/mcp-install). Clients with a shell can run xcproject with `npx -y -p axiom-mcp xcproject`. For axui in Cursor, use a separate [Axiom checkout](/start/cursor-install#set-up-axui). There is no axui MCP wrapper.
 
 ## Bundled tools
 
@@ -12,10 +12,10 @@ In Claude Code, the session hook adds the installed plugin's `tools/` folder to 
 | [**xcproject**](#xcproject) | Inspect Xcode project structure and read captured build settings without modifying the project |
 | [**xclog**](/reference/xclog-ref) | Capture simulator and device console output (`print`, `os_log`, `Logger`) as structured JSON/JSONL |
 | [**xcprof**](/reference/xcprof-ref) | Record and analyze Instruments traces — CPU bottlenecks attributed to your own code, hangs, network connections and SwiftUI view updates, and a clear report of what it couldn't measure rather than a false "no findings" |
-| [**xcsym**](/reference/xcsym-ref) | Symbolicate and triage crash reports (`.ips`, MetricKit, legacy `.crash`, `.xccrashpoint`) with automatic dSYM discovery |
+| [**axsym**](/reference/axsym-ref) | Symbolicate and triage crash reports (`.ips`, MetricKit, legacy `.crash`, `.xccrashpoint`) with automatic dSYM discovery |
 | [**axui**](/reference/axui-ref) | Run scoped UI journeys, audit simulator accessibility, read actual VoiceOver speech on supported simulators, and compare computed traversal |
 
-xclog, xcsym, and xcprof's `record`, `compare`, and `doctor` emit compact JSON by default. Pass `--human` for prose. xcprof's `analyze` defaults to Markdown and accepts `--json`. axui returns structured receipts and saves detailed evidence in the output directory.
+xclog, axsym, and xcprof's `record`, `compare`, and `doctor` emit compact JSON by default. Pass `--human` for prose. xcprof's `analyze` defaults to Markdown and accepts `--json`. axui returns structured receipts and saves detailed evidence in the output directory.
 
 ## axbuild
 
@@ -73,10 +73,10 @@ Each tool has a slash command that uses it and, where it makes sense, an agent t
 | xcproject | [`/axiom:status`](/commands/utility/status), [`/axiom:optimize-build`](/commands/build/optimize-build) | [build-optimizer](/agents/build-optimizer), [spm-conflict-resolver](/agents/spm-conflict-resolver) |
 | xclog | [`/axiom:console`](/commands/debugging/console) | — |
 | xcprof | [`/axiom:profile`](/commands/debugging/profile) | [performance-profiler](/agents/performance-profiler) |
-| xcsym | [`/axiom:analyze-crash`](/commands/debugging/analyze-crash) | [crash-analyzer](/agents/crash-analyzer) |
+| axsym | [`/axiom:analyze-crash`](/commands/debugging/analyze-crash) | [crash-analyzer](/agents/crash-analyzer) |
 | axui | [`/axiom:ui`](/commands/testing/ui) | [simulator-tester](/agents/simulator-tester) |
 
-You rarely call these directly — Axiom's skills and agents invoke them for you. The reference pages linked in [Bundled tools](#bundled-tools) document xclog, xcprof, xcsym, and axui for when you want to drive them yourself; axbuild and xcproject are covered on this page.
+You rarely call these directly — Axiom's skills and agents invoke them for you. The reference pages linked in [Bundled tools](#bundled-tools) document xclog, xcprof, axsym, and axui for when you want to drive them yourself; axbuild and xcproject are covered on this page.
 
 ## Related tools
 

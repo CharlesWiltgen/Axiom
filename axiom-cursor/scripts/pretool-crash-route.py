@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""PreToolUse hook that routes crash-file Read calls to xcsym.
+"""PreToolUse hook that routes crash-file Read calls to axsym.
 
 When an agent is about to Read a crash file (.ips, legacy .crash text,
 or an .xccrashpoint bundle), this hook emits additionalContext suggesting
-the agent run `xcsym crash --format=summary <path>` first. The Read
+the agent run `axsym crash --format=summary <path>` first. The Read
 still proceeds — this is purely an advisory hint, never a block.
 
 The hint is narrow and situational: for a raw .ips or .crash file we
-route straight to xcsym, for an .xccrashpoint bundle (a directory, not
+route straight to axsym, for an .xccrashpoint bundle (a directory, not
 a readable file) we point at the nested Logs/*.crash path users
 actually want to analyze.
 
@@ -77,7 +77,7 @@ def classify_path(path: str) -> str:
     if path.endswith(".xccrashpoint") or path.endswith(".xccrashpoint/"):
         return "xccrashpoint_bundle_root"
     # Inside a bundle: distinguish the nested .crash (the one the
-    # user actually wants xcsym to read) from other files they might
+    # user actually wants axsym to read) from other files they might
     # be Read-ing for metadata (DistributionInfo.json, PointInfo.json).
     # The `.xccrashpoint/` token (no leading slash) covers both the
     # `/foo.xccrashpoint/inside` and `foo.xccrashpoint/inside` shapes.
@@ -98,37 +98,37 @@ def classify_path(path: str) -> str:
 _HINTS = {
     "ips": (
         "This path is an .ips crash report. Before reading it as text, "
-        "run `xcsym crash --format=summary \"{path}\"` — it parses the "
+        "run `axsym crash --format=summary \"{path}\"` — it parses the "
         "file, symbolicates against local dSYMs, and tags the crash "
         "pattern (swift_forced_unwrap, watchdog_termination, etc.). "
         "The JSON output is what you want to analyze; the raw .ips is "
-        "noisy. See the axiom-tools skill (skills/xcsym-ref.md) for "
+        "noisy. See the axiom-tools skill (skills/axsym-ref.md) for "
         "the full workflow."
     ),
     "crash_text": (
         "This path is an Apple legacy .crash text file (Xcode Organizer "
-        "export). Run `xcsym crash --format=summary \"{path}\"` first — "
-        "xcsym parses the legacy format, symbolicates via dSYM discovery, "
+        "export). Run `axsym crash --format=summary \"{path}\"` first — "
+        "axsym parses the legacy format, symbolicates via dSYM discovery, "
         "and categorizes the crash. The text file is hard to skim "
         "directly; the JSON output surfaces pattern_tag + crashed frames."
     ),
     "xccrashpoint_inner_crash": (
         "This path is a .crash file inside an .xccrashpoint bundle. Pass "
-        "it directly to xcsym: `xcsym crash --format=summary \"{path}\"`. "
+        "it directly to axsym: `axsym crash --format=summary \"{path}\"`. "
         "If there's also a `LocallySymbolicated/` sibling with the same "
         "timestamp, prefer that one — it already has dSYM symbols baked in."
     ),
     "xccrashpoint_bundle_root": (
         "This path is an .xccrashpoint bundle (a directory, not a file). "
-        "xcsym needs a .crash text file inside it. The crash lives at "
+        "axsym needs a .crash text file inside it. The crash lives at "
         "`{path}/Filters/*/Logs/*.crash` — list the directory to pick the "
-        "right variant and pass that path to `xcsym crash`."
+        "right variant and pass that path to `axsym crash`."
     ),
     "xccrashpoint_inner_other": (
         "This file is inside an .xccrashpoint bundle but isn't the crash "
         "payload. If the goal is crash analysis, the relevant file is at "
         "`Filters/*/Logs/*.crash` under the bundle root — route that path "
-        "to `xcsym crash --format=summary`."
+        "to `axsym crash --format=summary`."
     ),
 }
 

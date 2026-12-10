@@ -137,12 +137,12 @@ describe("resolveGoBinaryStaleness", () => {
   it("treats go.mod and go.sum as compiled inputs — a dependency change rebuilds the binary", () => {
     const verdicts = resolveGoBinaryStaleness(
       [{
-        tool: "xcsym",
+        tool: "xclog",
         binaryMtimeMs: 100,
         binaryDirty: true,
-        sources: [{ path: "tools/xcsym/go.mod", mtimeMs: 900 }, { path: "tools/xcsym/go.sum", mtimeMs: 900 }],
+        sources: [{ path: "tools/xclog/go.mod", mtimeMs: 900 }, { path: "tools/xclog/go.sum", mtimeMs: 900 }],
       }],
-      dirty("tools/xcsym/go.mod"),
+      dirty("tools/xclog/go.mod"),
       true,
     );
     assert.equal(verdicts[0].state, "stale");

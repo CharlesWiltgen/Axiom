@@ -2,17 +2,17 @@
 
 > **Sentry or App Store Connect corpus triage?** This skill covers the Xcode Organizer workflow — a single crash file, a TestFlight feedback session, or the **local on-disk Organizer corpus** (`.xccrashpoint` bundles on your Mac; see "The On-Disk Organizer Corpus" below). For triage of grouped production issues from Sentry or App Store Connect (dozens of issues, aggregator-level), use `axiom-shipping (skills/production-triage.md)` and the `triage-analyzer` agent (`/axiom:triage`).
 
-## First Step: Run xcsym
+## First Step: Run axsym
 
 When a TestFlight crash comes in (downloaded from App Store Connect), run:
 
 ```bash
-xcsym crash path/to/crash.ips --format=standard
+axsym crash path/to/crash.ips --format=standard
 ```
 
-xcsym discovers dSYMs from Archives, DerivedData, and `~/Downloads` automatically — no configuration needed. If symbolication is incomplete, use `xcsym verify` to pinpoint which images need dSYMs (the classic bitcode-rebuild UUID mismatch issue lives there). See `axiom-tools (skills/xcsym-ref.md)` for the full subcommand reference and exit-code table.
+axsym discovers dSYMs from Archives, DerivedData, and `~/Downloads` automatically — no configuration needed. If symbolication is incomplete, use `axsym verify` to pinpoint which images need dSYMs (the classic bitcode-rebuild UUID mismatch issue lives there). See `axiom-tools (skills/axsym-ref.md)` for the full subcommand reference and exit-code table.
 
-The rest of this skill covers the Organizer-centric workflow, common crash patterns, and pre-xcsym fallbacks.
+The rest of this skill covers the Organizer-centric workflow, common crash patterns, and pre-axsym fallbacks.
 
 ## Overview
 
@@ -509,7 +509,7 @@ Everything the Organizer shows also lives on disk, and the on-disk form supports
 ~/Library/Developer/Xcode/Products/<bundle-id>/Crashes/Points/*.xccrashpoint
 ```
 
-Each `.xccrashpoint` bundle is one Organizer signature and can hold many `.crash` logs. `xcsym` accepts a single `.xccrashpoint` directly; for the corpus, collect the raw logs:
+Each `.xccrashpoint` bundle is one Organizer signature and can hold many `.crash` logs. `axsym` accepts a single `.xccrashpoint` directly; for the corpus, collect the raw logs:
 
 ```bash
 find ~/Library/Developer/Xcode/Products/<bundle-id>/Crashes/Points -name '*.crash'
@@ -517,7 +517,7 @@ find ~/Library/Developer/Xcode/Products/<bundle-id>/Crashes/Points -name '*.cras
 
 **Do not scope the search to the `-Any-Any` filter directories.** Bundles are organized by version filter, and a meaningful fraction carry only version-pinned filters (e.g. `…-0.8.76-Any`) with no `-Any-Any` at all — measured on one corpus, 17 of 71 bundles had none, and the narrowed glob returned 249 logs where the plain `find` found 370. Enumerate every filter directory.
 
-There is no raw-`.crash`-corpus input to `xcsym triage` (that subcommand takes NormalizedReport JSONL from an aggregator). Corpus triage here is two steps: **cluster by the crashed thread** — extract each log's `Thread N Crashed:` stack and group logs whose crashing stacks match — then run `xcsym crash` on one representative log per group for symbolication and pattern classification.
+There is no raw-`.crash`-corpus input to `axsym triage` (that subcommand takes NormalizedReport JSONL from an aggregator). Corpus triage here is two steps: **cluster by the crashed thread** — extract each log's `Thread N Crashed:` stack and group logs whose crashing stacks match — then run `axsym crash` on one representative log per group for symbolication and pattern classification.
 
 Two Organizer traps make signature-level triage unreliable:
 

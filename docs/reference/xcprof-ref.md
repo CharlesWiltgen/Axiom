@@ -91,4 +91,4 @@ This page documents the `xcprof-ref` skill in the `axiom-tools` suite. xcprof is
 - [/axiom:compare-traces](/commands/debugging/compare-traces) – The command that compares two traces
 - [swiftui-performance](/skills/ui-design/swiftui-performance) – How to fix the slow SwiftUI views and the state changes that the SwiftUI section names
 - [metrickit-ref](/reference/metrickit-ref) – Performance metrics from users in the field, where a trace can't reach
-- [xclog-ref](/reference/xclog-ref), [xcsym-ref](/reference/xcsym-ref), and [axui-ref](/reference/axui-ref) – References for the other bundled tools; the [Tools overview](/tools/) covers axbuild and xcproject
+- [xclog-ref](/reference/xclog-ref), [axsym-ref](/reference/axsym-ref), and [axui-ref](/reference/axui-ref) – References for the other bundled tools; the [Tools overview](/tools/) covers axbuild and xcproject

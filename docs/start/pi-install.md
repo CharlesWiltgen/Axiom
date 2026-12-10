@@ -82,11 +82,11 @@ It adds:
 
 - **Commands** – One `/axiom-*` command for each of Axiom's <!--ax:commands-->18<!--/ax--> commands, such as `/axiom-fix-build`, `/axiom-audit <area>`, `/axiom-health-check`, `/axiom-analyze-crash`, and `/axiom-siri`. Each runs the matching skill in your current session.
 - **Session guardrail** – Injects the same iOS and Xcode version facts Axiom gives Claude Code and Codex, naming the Xcode you've switched to (so your assistant never claims a newer iOS "doesn't exist"), and lists which Axiom tools are on your `PATH`. It runs only in Apple projects; override that with `AXIOM_SESSION_CONTEXT=always` or `never` (see [Non-Apple Projects](/start/install#non-apple-projects)).
-- **Crash-file hook** – When your assistant reads a crash file, points it to the right `xcsym` command. It also runs only in Apple projects, with the same override.
+- **Crash-file hook** – When your assistant reads a crash file, points it to the right `axsym` command. It also runs only in Apple projects, with the same override.
 
 ## Command-Line Helpers
 
-Axiom's optional helpers are `axbuild`, `xcproject`, `xclog`, `xcsym`, `axui`, and `xcprof`. They run on Apple Silicon Macs. Pi doesn't add them to your `PATH`.
+Axiom's optional helpers are `axbuild`, `xcproject`, `xclog`, `axsym`, `axui`, and `xcprof`. They run on Apple Silicon Macs. Pi doesn't add them to your `PATH`.
 
 Use the plugin's `tools/` directory, `.claude-plugin/plugins/axiom/tools/`, in the checkout `pi install` cloned or in a separate Axiom clone. To run axui, give your assistant that checkout's absolute `.claude-plugin/plugins/axiom/tools/axui` path, or link the launcher into a directory on your `PATH`. For example, if you cloned the repository at `~/Axiom` and use `~/.local/bin` on your `PATH`:
 

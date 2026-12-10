@@ -13,9 +13,9 @@ test("derives the flags from canonical commands and from flags named in prose be
 });
 
 for (const [name, content, message] of [
-  ["a wrapped binary's env var", "Set `XCSYM_DSYM_PATHS` first.", /environment variable for Cursor: XCSYM_DSYM_PATHS/],
+  ["a wrapped binary's env var", "Set `AXSYM_DSYM_PATHS` first.", /environment variable for Cursor: AXSYM_DSYM_PATHS/],
   ["a command -v check", "Run `command -v xcprof` first.", /command -v check/],
-  ["reference arguments with flags", "the `axiom_xcsym_crash` MCP tool with structured inputs matching reference arguments `<f> --no-spotlight`", /reference arguments with flags/],
+  ["reference arguments with flags", "the `axiom_axsym_crash` MCP tool with structured inputs matching reference arguments `<f> --no-spotlight`", /reference arguments with flags/],
   ["a wrapped command's flag", "Pass `--allow-launch` only with consent.", /a wrapped command's flag for Cursor: `--allow-launch/],
 ] as const) {
   test(`fails a Cursor file that still carries ${name}`, () => {
@@ -24,12 +24,12 @@ for (const [name, content, message] of [
 }
 
 test("passes MCP text, other tools' flags, and a longer flag that shares a prefix", () => {
-  assertNoCliResidue("Call `axiom_xcsym_crash` with `file` and `noSpotlight: true`; run `swift build --no-spotlight`; `--no-spotlightish`.", "agents/x.md", flags);
+  assertNoCliResidue("Call `axiom_axsym_crash` with `file` and `noSpotlight: true`; run `swift build --no-spotlight`; `--no-spotlightish`.", "agents/x.md", flags);
 });
 
 test("renders a covered command and a prose flag to their notes' MCP form", () => {
   const out = rewriteCursorMcpWorkflows(
-    "Run `xcsym crash --no-spotlight <file>` (MCP-only clients: `axiom_xcsym_crash` with `file` and `noSpotlight: true`), passing `--dsym-paths <dir>` (MCP-only clients: `dsymPaths`) if known.",
+    "Run `axsym crash --no-spotlight <file>` (MCP-only clients: `axiom_axsym_crash` with `file` and `noSpotlight: true`), passing `--dsym-paths <dir>` (MCP-only clients: `dsymPaths`) if known.",
   );
-  assert.equal(out, "Run `axiom_xcsym_crash` with `file` and `noSpotlight: true`, passing `dsymPaths` if known.");
+  assert.equal(out, "Run `axiom_axsym_crash` with `file` and `noSpotlight: true`, passing `dsymPaths` if known.");
 });

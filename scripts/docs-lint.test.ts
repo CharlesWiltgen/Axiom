@@ -52,7 +52,7 @@ describe("lintDocPage — double hyphen", () => {
   ];
   for (const [name, content] of prosey) it(`ignores ${name}`, () => assert.deepEqual(rules(content), []));
   it("flags a dash next to a code span or a link", () => {
-    const page = "| `xcsym` -- symbolicates |\n`xcsym` -- symbolicates.\nSymbolicate -- `xcsym`\nSee [it](/a) -- now.\n";
+    const page = "| `axsym` -- symbolicates |\n`axsym` -- symbolicates.\nSymbolicate -- `axsym`\nSee [it](/a) -- now.\n";
     assert.deepEqual(rules(page), ["double-hyphen", "double-hyphen", "double-hyphen", "double-hyphen"]);
   });
   it("does not open a code span inside a longer backtick run, or across a heading", () => {
@@ -122,7 +122,7 @@ describe("lintDocPage — Documentation Scope", () => {
     const bare = "# AlarmKit\n\n## Documentation Scope\n\nThis page documents the `axiom-integration` skill.\n";
     assert.deepEqual(lintDocPage(bare, ROUTERS, "docs/reference/alarmkit-ref.md").map((f) => f.rule), ["scope-skill"]);
     assert.deepEqual(lintDocPage(bare.replace("axiom-integration", "alarmkit-ref"), ROUTERS, "docs/reference/alarmkit-ref.md"), []);
-    assert.deepEqual(lintDocPage(bare.replace("axiom-integration", "xcsym-ref"), ROUTERS, "docs/skills/debugging/xcsym.md"), []);
+    assert.deepEqual(lintDocPage(bare.replace("axiom-integration", "axsym-ref"), ROUTERS, "docs/skills/debugging/axsym.md"), []);
     assert.deepEqual(lintDocPage(bare.replace("axiom-integration", "asc-mcp"), ROUTERS, "docs/reference/asc-mcp-ref.md"), []);
   });
   it("accepts a scope line naming the frontmatter skill", () => {
@@ -144,7 +144,7 @@ describe("lintDocPage — Documentation Scope", () => {
 
 describe("lintDocPage — scope line against the real skills", () => {
   const SKILLS = new Map<string, readonly string[]>([
-    ["energy-diag", ["axiom-performance"]], ["foo", ["axiom-x"]], ["foo-ref", ["axiom-x"]], ["xcsym-ref", ["axiom-tools"]],
+    ["energy-diag", ["axiom-performance"]], ["foo", ["axiom-x"]], ["foo-ref", ["axiom-x"]], ["axsym-ref", ["axiom-tools"]],
     ["memory-debugging", ["axiom-performance"]], ["debugging", ["axiom-performance"]], ["bar", ["axiom-swift"]],
   ]);
   const lint = (content: string, file: string) => lintDocPage(content, ROUTERS, file, SKILLS).map((f) => f.rule);
@@ -158,7 +158,7 @@ describe("lintDocPage — scope line against the real skills", () => {
     assert.deepEqual(lint(scoped("foo-ref", " (in the `axiom-x` suite)"), "docs/skills/foo.md"), ["scope-skill"]);
   });
   it("accepts a -ref pairing when the page's name is not a skill", () => {
-    assert.deepEqual(lint(scoped("xcsym-ref", " (in the `axiom-tools` suite)"), "docs/skills/debugging/xcsym.md"), []);
+    assert.deepEqual(lint(scoped("axsym-ref", " (in the `axiom-tools` suite)"), "docs/skills/debugging/axsym.md"), []);
   });
   it("flags a sub-skill scope line that never names its suite", () => {
     assert.deepEqual(lint(scoped("energy-diag"), "docs/diagnostic/energy-diag.md"), ["scope-suite"]);
@@ -332,13 +332,13 @@ describe("findPluginReadmeDrift", () => {
     const readme = "`axiom-build` `axiom-tools` `/axiom:fix-build` `/axiom:audit`\n";
     assert.deepEqual(findPluginReadmeDrift(readme, routers, commands), []);
   });
-  const tools = new Set(["xclog", "xcsym"]);
+  const tools = new Set(["xclog", "axsym"]);
   const others = new Set(["axiom-mcp", "axiom-marketplace"]);
   const base = "`axiom-build` `axiom-tools` `/axiom:fix-build` `/axiom:audit`\n";
   it("names a tool the Tools table omits, and a row for a tool that does not ship", () => {
     const readme = base + "## Tools\n\n| Tool | What |\n|---|---|\n| `xclog` | logs |\n| `xcgone` | gone |\n\n## Next\n";
     assert.deepEqual(findPluginReadmeDrift(readme, routers, commands, { tools, otherNames: others }), [
-      "missing tool xcsym",
+      "missing tool axsym",
       "unknown tool xcgone",
     ]);
   });
@@ -354,12 +354,12 @@ describe("findPluginReadmeDrift", () => {
 });
 
 describe("findMissingTools", () => {
-  const tools = new Set(["xclog", "xcsym", "axbuild", "xcproject"]);
+  const tools = new Set(["xclog", "axsym", "axbuild", "xcproject"]);
   it("names each tool the surface never mentions, sorted", () => {
-    assert.deepEqual(findMissingTools("Use **xclog**, or see /reference/xcsym-ref.", tools), ["axbuild", "xcproject"]);
+    assert.deepEqual(findMissingTools("Use **xclog**, or see /reference/axsym-ref.", tools), ["axbuild", "xcproject"]);
   });
   it("does not count a longer word that contains a tool's name", () => {
-    assert.deepEqual(findMissingTools("xclogger, axbuilds and myxcsym xcproject", tools), ["axbuild", "xclog", "xcsym"]);
+    assert.deepEqual(findMissingTools("xclogger, axbuilds and myaxsym xcproject", tools), ["axbuild", "axsym", "xclog"]);
   });
 });
 

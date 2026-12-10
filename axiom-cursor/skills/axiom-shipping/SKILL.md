@@ -5,7 +5,7 @@ description: "Use when preparing an app for App Store submission, handling rejec
 
 ## Cursor MCP Tool Boundary
 
-The `xclog`, `xcsym`, and `xcprof` examples below are reference syntax, not executable commands for Cursor. Map each subcommand to the same-named MCP tool—for example, `xclog launch` to `axiom_xclog_launch`, `xcsym crash` to `axiom_xcsym_crash`, and `xcprof record` to `axiom_xcprof_record`—and preserve its arguments as structured fields. Do not run a bare helper binary. If a required MCP tool is unavailable, stop and report that the Axiom MCP integration is missing; do not fall back to a same-named executable.
+The `xclog`, `axsym`, and `xcprof` examples below are reference syntax, not executable commands for Cursor. Map each subcommand to the same-named MCP tool—for example, `xclog launch` to `axiom_xclog_launch`, `axsym crash` to `axiom_axsym_crash`, and `xcprof record` to `axiom_xcprof_record`—and preserve its arguments as structured fields. Do not run a bare helper binary. If a required MCP tool is unavailable, stop and report that the Axiom MCP integration is missing; do not fall back to a same-named executable.
 
 
 # Shipping & App Store
@@ -61,7 +61,7 @@ Use this skill when you encounter:
 | ASC metrics dashboards | See `skills/app-store-connect-ref.md` |
 | Beta tester crash report, local Organizer crash corpus (.xccrashpoint) | See `skills/testflight-triage.md` |
 | Production corpus triage (Sentry, ASC — multiple grouped issues) | See `skills/production-triage.md` + `triage-analyzer` agent or `/axiom-triage` |
-| Crash log symbolication (.ips / MetricKit / .crash) | See axiom-tools (skills/xcsym-ref.md) or `/axiom-analyze-crash`; `skills/testflight-triage.md` for the full TF workflow |
+| Crash log symbolication (.ips / MetricKit / .crash) | See axiom-tools (skills/axsym-ref.md) or `/axiom-analyze-crash`; `skills/testflight-triage.md` for the full TF workflow |
 | Automate App Store Connect | See `skills/asc-mcp.md` |
 | Submit build programmatically | See `skills/asc-mcp.md` |
 | Manage TestFlight via MCP | See `skills/asc-mcp.md` |
@@ -219,9 +219,9 @@ Use this skill when you encounter:
 - Crash logs need symbolication
 - Post-release crash investigation (single file or Organizer)
 
-**Why testflight-triage**: Systematic crash triage from symbolication through root cause analysis. Uses `xcsym` as the first step (parse → discover dSYMs → symbolicate → categorize with `pattern_tag` → emit structured JSON).
+**Why testflight-triage**: Systematic crash triage from symbolication through root cause analysis. Uses `axsym` as the first step (parse → discover dSYMs → symbolicate → categorize with `pattern_tag` → emit structured JSON).
 
-**Reference**: `skills/testflight-triage.md`. For the xcsym subcommand/exit-code reference, see axiom-tools (skills/xcsym-ref.md). For the one-call agent workflow, `/axiom-analyze-crash`.
+**Reference**: `skills/testflight-triage.md`. For the axsym subcommand/exit-code reference, see axiom-tools (skills/axsym-ref.md). For the one-call agent workflow, `/axiom-analyze-crash`.
 
 ---
 

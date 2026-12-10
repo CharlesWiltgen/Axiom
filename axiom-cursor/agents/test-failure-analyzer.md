@@ -12,7 +12,7 @@ is_background: true
 
 ## Cursor MCP Tool Boundary
 
-The `xclog`, `xcsym`, and `xcprof` examples below are reference syntax, not executable commands for Cursor. Map each subcommand to the same-named MCP tool—for example, `xclog launch` to `axiom_xclog_launch`, `xcsym crash` to `axiom_xcsym_crash`, and `xcprof record` to `axiom_xcprof_record`—and preserve its arguments as structured fields. Do not run a bare helper binary. If a required MCP tool is unavailable, stop and report that the Axiom MCP integration is missing; do not fall back to a same-named executable.
+The `xclog`, `axsym`, and `xcprof` examples below are reference syntax, not executable commands for Cursor. Map each subcommand to the same-named MCP tool—for example, `xclog launch` to `axiom_xclog_launch`, `axsym crash` to `axiom_axsym_crash`, and `xcprof record` to `axiom_xcprof_record`—and preserve its arguments as structured fields. Do not run a bare helper binary. If a required MCP tool is unavailable, stop and report that the Axiom MCP integration is missing; do not fall back to a same-named executable.
 
 
 # Test Failure Analyzer Agent
@@ -183,7 +183,7 @@ ls -lt ~/Library/Logs/DiagnosticReports | grep -E ' (<App>|<UITestTarget>-Runner
 # crash: hang_report -> hang diagnostics; non_fatal_resource -> axiom-performance; unsupported_format -> not a report.
 # Exit 2 is expected for xctest, UI-test runner and swiftpm-testing-helper reports (their executable is Apple's)
 # and for a Debug build's app report (Debug's default dwarf format makes no dSYM). Read the frames.
-Call `axiom_xcsym_crash` with `file` and `format: "summary"`.
+Call `axiom_axsym_crash` with `file` and `format: "summary"`.
 ```
 
 Use the returned `pattern_tag` to route the fix:

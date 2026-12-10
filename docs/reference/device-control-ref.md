@@ -43,7 +43,7 @@ Questions you can ask your assistant that will draw from this reference:
 ## What's Covered
 
 ### Tool map
-- Which tool owns which job — `devicectl`, `simctl`, Axiom's bundled CLI tools (`axui`, `xclog`, `xcsym`, `xcprof`), Device Hub, and `mcpbridge`
+- Which tool owns which job — `devicectl`, `simctl`, Axiom's bundled CLI tools (`axui`, `xclog`, `axsym`, `xcprof`), Device Hub, and `mcpbridge`
 - The "needs Xcode running?" column — nothing does on Xcode 27, though headless MCP requires a one-time `sudo` opt-in that CI may not permit
 - CLI tools vs Xcode MCP (the server that lets your assistant drive Xcode itself) — with neither needing Xcode open, choose by capability: the CLI tools assert, wait, toggle accessibility settings and run without special privileges, which decides it in CI; MCP owns what only the IDE knows, such as build state and rendered previews
 
@@ -98,7 +98,7 @@ Questions you can ask your assistant that will draw from this reference:
 
 This page documents the `device-control-ref` skill (in the `axiom-tools` suite), the canonical home for the `devicectl`, `simctl`, and Device Hub facts that the build, testing, and tools skills cross-reference.
 
-- For the bundled Axiom CLI tools this reference sits alongside, see [Console Capture (xclog)](/reference/xclog-ref), [Trace Capture & Analysis (xcprof)](/reference/xcprof-ref), [Crash Symbolication (xcsym)](/reference/xcsym-ref), and [axui](/reference/axui-ref), which validates app UI separately from device state
+- For the bundled Axiom CLI tools this reference sits alongside, see [Console Capture (xclog)](/reference/xclog-ref), [Trace Capture & Analysis (xcprof)](/reference/xcprof-ref), [Crash Symbolication (axsym)](/reference/axsym-ref), and [axui](/reference/axui-ref), which validates app UI separately from device state
 - For the Xcode **MCP** path, including the headless `mcp-server` setup that removes the running-Xcode requirement, see [Xcode MCP Setup](/skills/xcode-mcp/xcode-mcp-setup)
 - For the debugging workflow that uses Device Hub to reproduce a device-only bug on a simulator, see [Xcode Debugging](/skills/debugging/xcode-debugging)
 

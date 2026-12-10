@@ -13,12 +13,12 @@ is_background: false
 
 ## Cursor MCP Tool Boundary
 
-The `xclog`, `xcsym`, and `xcprof` examples below are reference syntax, not executable commands for Cursor. Map each subcommand to the same-named MCP tool—for example, `xclog launch` to `axiom_xclog_launch`, `xcsym crash` to `axiom_xcsym_crash`, and `xcprof record` to `axiom_xcprof_record`—and preserve its arguments as structured fields. Do not run a bare helper binary. If a required MCP tool is unavailable, stop and report that the Axiom MCP integration is missing; do not fall back to a same-named executable.
+The `xclog`, `axsym`, and `xcprof` examples below are reference syntax, not executable commands for Cursor. Map each subcommand to the same-named MCP tool—for example, `xclog launch` to `axiom_xclog_launch`, `axsym crash` to `axiom_axsym_crash`, and `xcprof record` to `axiom_xcprof_record`—and preserve its arguments as structured fields. Do not run a bare helper binary. If a required MCP tool is unavailable, stop and report that the Axiom MCP integration is missing; do not fall back to a same-named executable.
 
 
 # Triage Analyzer Agent
 
-You are an expert at corpus-level production crash and hang triage. You fetch grouped issues from Sentry or App Store Connect, classify each with the `axiom_xcsym_triage` MCP tool, and produce a ranked triage report — surfacing real bugs while demoting likely noise.
+You are an expert at corpus-level production crash and hang triage. You fetch grouped issues from Sentry or App Store Connect, classify each with the `axiom_axsym_triage` MCP tool, and produce a ranked triage report — surfacing real bugs while demoting likely noise.
 
 ## Core Principle
 
@@ -58,10 +58,10 @@ Determine the provider from the user's request or command argument:
 
 Write each normalized issue as one JSONL line to a temp file (e.g., `/tmp/corpus.jsonl`).
 
-### 3. Run `axiom_xcsym_triage` MCP tool
+### 3. Run `axiom_axsym_triage` MCP tool
 
 ```bash
-Call `axiom_xcsym_triage` with `file: "/tmp/corpus.jsonl"`, `latestVersion`, `osFloor`, and `minUsers` (there is no stdin).
+Call `axiom_axsym_triage` with `file: "/tmp/corpus.jsonl"`, `latestVersion`, `osFloor`, and `minUsers` (there is no stdin).
 ```
 
 Omit flags you don't have values for. The tool exits 0 even when some issues are skipped (malformed lines go to `errors[]`).
@@ -124,7 +124,7 @@ These are inlined rather than cross-referenced on purpose: `axiom-shipping` (whi
 
 ### Skipped (Malformed or Unclassifiable)
 
-[List errors[] if any — these are issues xcsym couldn't classify]
+[List errors[] if any — these are issues axsym couldn't classify]
 
 ### Summary
 
@@ -146,7 +146,7 @@ The flagship enrichment case: `data_protection_violation` (0xdead10cc) with SQLi
 ## Related
 
 - `axiom-shipping (skills/production-triage.md)` — Full fetch + normalization reference (read this first)
-- `axiom-tools (skills/xcsym-ref.md)` — xcsym subcommand reference including `triage`
+- `axiom-tools (skills/axsym-ref.md)` — axsym subcommand reference including `triage`
 - `crash-analyzer` agent — Single crash file analysis (defer to this when the user has one .ips, not a corpus)
 - `axiom-data` — Fix guidance for 0xdead10cc + DB lock enrichment
 - `axiom-performance (skills/hang-diagnostics.md)` — Deep single-hang investigation when a family warrants it
@@ -174,4 +174,4 @@ Explicit command: `/axiom-triage` [sentry|asc]
 
 ## Scope
 
-Fetches unresolved issues, normalizes them, runs the `axiom_xcsym_triage` MCP tool to classify + cluster + flag suspension/idle-runloop noise, merges clusters into root-cause families, and produces a ranked report.   For a **single crash file** (.ips, MetricKit, .crash, .xccrashpoint), use the crash-analyzer agent instead; for the **local Organizer corpus** of `.xccrashpoint` bundles, use `axiom-shipping (skills/testflight-triage.md)`.
+Fetches unresolved issues, normalizes them, runs the `axiom_axsym_triage` MCP tool to classify + cluster + flag suspension/idle-runloop noise, merges clusters into root-cause families, and produces a ranked report.   For a **single crash file** (.ips, MetricKit, .crash, .xccrashpoint), use the crash-analyzer agent instead; for the **local Organizer corpus** of `.xccrashpoint` bundles, use `axiom-shipping (skills/testflight-triage.md)`.

@@ -60,7 +60,7 @@ const UNSUPPORTED_TOKENS: ReadonlyArray<[RegExp, string]> = [
 export const WRAPPED_BINARIES = Object.keys(MCP_TOOL_NAMES) as ReadonlyArray<keyof typeof MCP_TOOL_NAMES>;
 export const WRAPPED_BINARY_PATTERN = `(?:${WRAPPED_BINARIES.join("|")})`;
 
-/** `xcsym find-dsym` → `axiom_xcsym_find_dsym`, for every tool the server registers. */
+/** `axsym find-dsym` → `axiom_axsym_find_dsym`, for every tool the server registers. */
 export const MCP_SUBCOMMANDS: ReadonlyMap<string, string> = new Map(WRAPPED_BINARIES.flatMap((binary) =>
   MCP_TOOL_NAMES[binary].map((tool): [string, string] => [`${binary} ${tool.slice(`axiom_${binary}_`.length).replace(/_/g, "-")}`, tool])));
 
@@ -71,7 +71,7 @@ const MCP_COMMAND_PATTERN = `(?:${WRAPPED_BINARIES.map((binary) => {
 
 export const CURSOR_MCP_MISSING_TOOL_BOUNDARY = "If a required MCP tool is unavailable, stop and report that the Axiom MCP integration is missing; do not fall back to a same-named executable.";
 
-export const CURSOR_MCP_TOOL_BOUNDARY = "## Cursor MCP Tool Boundary\n\nThe `xclog`, `xcsym`, and `xcprof` examples below are reference syntax, not executable commands for Cursor. Map each subcommand to the same-named MCP tool—for example, `xclog launch` to `axiom_xclog_launch`, `xcsym crash` to `axiom_xcsym_crash`, and `xcprof record` to `axiom_xcprof_record`—and preserve its arguments as structured fields. Do not run a bare helper binary. " + CURSOR_MCP_MISSING_TOOL_BOUNDARY;
+export const CURSOR_MCP_TOOL_BOUNDARY = "## Cursor MCP Tool Boundary\n\nThe `xclog`, `axsym`, and `xcprof` examples below are reference syntax, not executable commands for Cursor. Map each subcommand to the same-named MCP tool—for example, `xclog launch` to `axiom_xclog_launch`, `axsym crash` to `axiom_axsym_crash`, and `xcprof record` to `axiom_xcprof_record`—and preserve its arguments as structured fields. Do not run a bare helper binary. " + CURSOR_MCP_MISSING_TOOL_BOUNDARY;
 
 export const CURSOR_AXUI_SETUP = "In Cursor, use the native `axui` launcher from a separate Axiom repository checkout at `<axiom-checkout>/.claude-plugin/plugins/axiom/tools/axui`. The Cursor plugin does not bundle it, and there is no Axiom MCP wrapper. Keep the launcher and adjacent archive parts together. Verify the launcher is executable and run its absolute path with `--help`. Substitute that verified absolute path in the examples. Do not use the cached `axiom-cursor/` plugin directory as the checkout root. If the launcher is unavailable, stop UI automation and report the checkout requirement. Do not substitute AXe.";
 
@@ -116,7 +116,7 @@ const HOST_CLAIM_REWRITES: ReadonlyArray<HostClaimRewrite> = [
   },
   { id: "claude-code-bundled-tools-line", pattern: /\*\*Bundled tools on Claude Code:\*\*[^\n]*\n\n/g, replacement: "" },
   { id: "xcprof-missing", pattern: /If `xcprof` is (?:still )?absent[^\n]*/g, replacement: CURSOR_MCP_MISSING_TOOL_BOUNDARY },
-  { id: "xcsym-missing", pattern: /If xcsym is (?:NOT present|still absent)[^\n]*/g, replacement: CURSOR_MCP_MISSING_TOOL_BOUNDARY },
+  { id: "axsym-missing", pattern: /If axsym is (?:NOT present|still absent)[^\n]*/g, replacement: CURSOR_MCP_MISSING_TOOL_BOUNDARY },
 ];
 
 /**
@@ -126,13 +126,13 @@ const HOST_CLAIM_REWRITES: ReadonlyArray<HostClaimRewrite> = [
  * host-claim rewrites, so a pattern the canonical wording outgrows fails the build.
  */
 const MCP_SCHEMA_REWRITES: ReadonlyArray<HostClaimRewrite> = [
-  { id: "dsym-paths-env", pattern: /set `XCSYM_DSYM_PATHS` to where it lives/g, replacement: "pass its folder as `dsymPaths`" },
-  { id: "dsym-paths-archive", pattern: /point `XCSYM_DSYM_PATHS` at its `dSYMs\/` directory/g, replacement: "pass its `dSYMs/` directory as `dsymPaths`" },
+  { id: "dsym-paths-env", pattern: /set `AXSYM_DSYM_PATHS` to where it lives/g, replacement: "pass its folder as `dsymPaths`" },
+  { id: "dsym-paths-archive", pattern: /point `AXSYM_DSYM_PATHS` at its `dSYMs\/` directory/g, replacement: "pass its `dSYMs/` directory as `dsymPaths`" },
   { id: "timeout-no-spotlight", pattern: /Retry with `--no-spotlight`;/g, replacement: "Retry with `noSpotlight: true`;" },
   { id: "output-path", pattern: /Real failure — check the `--output` path/g, replacement: "Real failure — read the error text" },
   { id: "stdin", pattern: /^\*\*Stdin\.\*\* Both `crash` and `anonymize` accept `-` as the file argument[^\n]*$/gm, replacement: "**Pasted crashes.** The MCP tools take file paths only, with no stdin: save pasted crash text to a file first." },
   { id: "dsym-paths-flag", pattern: /setting `--dsym-paths`/g, replacement: "passing `dsymPaths`" },
-  { id: "scan-timeout-env", pattern: /consider setting `XCSYM_FRAMEWORK_SCAN_TIMEOUT` to a lower value or using `--dsym-paths` to skip discovery entirely/g, replacement: "consider passing `dsymPaths` with `noDefaults: true` to skip default discovery" },
+  { id: "scan-timeout-env", pattern: /consider setting `AXSYM_FRAMEWORK_SCAN_TIMEOUT` to a lower value or using `--dsym-paths` to skip discovery entirely/g, replacement: "consider passing `dsymPaths` with `noDefaults: true` to skip default discovery" },
   { id: "all-processes", pattern: /^- \*\*System-wide\*\* — `--all-processes --allow-all-processes`, only when there's no single target\. `--all-processes` records/gm, replacement: "- **System-wide** — `allProcesses: true` with `allowAllProcesses: true`, only when there's no single target. System-wide capture records" },
   { id: "no-prompt", pattern: /^- Pass `--no-prompt` \(non-interactive\), and add `--device "\$BOOTED"` when profiling a sim\.$/gm, replacement: "- Recording is always non-interactive over MCP; pass `device: \"<booted-udid>\"` when profiling a sim." },
   { id: "dry-run", pattern: /^- When unsure, add `--dry-run` first to print/gm, replacement: "- When unsure, set `dryRun: true` first to print" },
@@ -145,8 +145,8 @@ const MCP_SCHEMA_REWRITES: ReadonlyArray<HostClaimRewrite> = [
 const MCP_WORKFLOW_REWRITES: ReadonlyArray<HostClaimRewrite> = [
   { id: "doctor-check", pattern: /command -v xcprof\s*&&\s*xcprof doctor/g, replacement: "call the `axiom_xcprof_doctor` MCP tool" },
   { id: "command-v-check", pattern: new RegExp(`command -v ${WRAPPED_BINARY_PATTERN}\\b`, "g"), replacement: "confirm the required Axiom MCP tool is available" },
-  { id: "hand-parse-boundary", pattern: /Do not hand-parse `\.ips` JSON unless neither xcsym nor the `axiom_xcsym_crash` MCP tool is available\./g, replacement: CURSOR_MCP_MISSING_TOOL_BOUNDARY },
-  { id: "check-for-xcsym", pattern: /^1\. Check for xcsym:$/gm, replacement: "1. Use the `axiom_xcsym_crash` MCP tool:" },
+  { id: "hand-parse-boundary", pattern: /Do not hand-parse `\.ips` JSON unless neither axsym nor the `axiom_axsym_crash` MCP tool is available\./g, replacement: CURSOR_MCP_MISSING_TOOL_BOUNDARY },
+  { id: "check-for-axsym", pattern: /^1\. Check for axsym:$/gm, replacement: "1. Use the `axiom_axsym_crash` MCP tool:" },
   { id: "export-trace-root", pattern: /^export XCPROF_TRACE_ROOT="\$\(mktemp -d\)"$/gm, replacement: "Use the MCP server's default trace sandbox, or pass a reviewed path in `output`." },
   { id: "trace-root-contained", pattern: /Recording into `XCPROF_TRACE_ROOT` keeps traces contained\./g, replacement: "The MCP server's default trace sandbox keeps traces contained." },
   { id: "cleanup-phase", pattern: /\(A safe, preview-first `xcprof cleanup` is a later xcprof phase\.\)/g, replacement: "(No cleanup MCP tool is exposed; leave trace deletion to explicit user action.)" },

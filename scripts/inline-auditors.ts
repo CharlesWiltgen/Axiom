@@ -25,7 +25,7 @@ import { MCP_TOOL_NAMES } from "../axiom-mcp/src/tools/binaries.ts";
 // The generated-copy test lives with the one plugin-tree reader, which both packages use.
 import { GENERATED_PREFIX, isGeneratedSubSkill } from "../axiom-mcp/src/loader/plugin-tree.ts";
 
-/** "xclog, xcsym and xcprof steps with the `axiom_xclog_*`, … tools", from the server's tool list. */
+/** "xclog, axsym and xcprof steps with the `axiom_xclog_*`, … tools", from the server's tool list. */
 const WRAPPED_BINARY_NAMES = Object.keys(MCP_TOOL_NAMES);
 const andList = (items: string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
 const WRAPPED_STEPS = `${andList(WRAPPED_BINARY_NAMES)} steps with the ${andList(WRAPPED_BINARY_NAMES.map((b) => `\`axiom_${b}_*\``))} tools`;

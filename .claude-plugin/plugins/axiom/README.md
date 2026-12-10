@@ -45,7 +45,7 @@ Ask your question; your assistant loads the router that matches it, and the rout
 | `axiom-swift` | The question is about Swift or its toolchain rather than a framework — modern idioms, noncopyable types, drag and drop, debug deep links, tvOS targets. |
 | `axiom-swiftui` | Building, fixing, or improving ANY SwiftUI UI — views, navigation, layout, animations, gestures, debugging, iOS 26 features, iPhone Duo, view-level performance, feature architecture. |
 | `axiom-testing` | Writing ANY test, debugging flaky tests, making tests faster, or choosing Swift Testing vs XCTest. Covers unit tests, UI tests, async testing, test architecture. |
-| `axiom-tools` | Asking about Axiom skills or axbuild build/test capture, xclog console, xcsym .ips/MetricKit/.crash symbolication, axui simulator UI, native accessibility audit or VoiceOver, or xcprof profiles. |
+| `axiom-tools` | Asking about Axiom skills or axbuild build/test capture, xclog console, axsym .ips/MetricKit/.crash symbolication, axui simulator UI, native accessibility audit or VoiceOver, or xcprof profiles. |
 | `axiom-uikit` | Bridging UIKit and SwiftUI, modernizing UIKit apps (scene lifecycle, resizability), debugging Auto Layout, Combine, TextKit, PencilKit, or UIKit animations. |
 | `axiom-vision` | Implementing ANY computer vision feature — image analysis, pose detection, person segmentation, subject lifting, text recognition, barcode scanning. |
 | `axiom-watchos` | Building ANY watchOS app — app structure, independent apps, Watch Connectivity, Smart Stack widgets, complications, controls, RelevanceKit, background tasks, ClockKit migration. |
@@ -88,7 +88,7 @@ Ask your question; your assistant loads the router that matches it, and the rout
 | A session starts | Adds Apple-platform context (the Xcode and SDK you've switched to, and how to find Axiom's skills) in Apple projects, and puts the bundled tools on your `PATH` |
 | You send a prompt | Suggests the Axiom skill that matches it |
 | A subagent starts | Gives it the same skill routing and version facts |
-| Your assistant reads a crash file | Routes `.ips`, `.crash` and `.xccrashpoint` files to `xcsym` |
+| Your assistant reads a crash file | Routes `.ips`, `.crash` and `.xccrashpoint` files to `axsym` |
 | A build or test command finishes | Flags a long failing `xcodebuild` run, a slow test run, or truncated build output, and suggests the next step |
 
 Outside Apple projects, the hooks stay silent apart from the `PATH` change. Set `AXIOM_SESSION_CONTEXT=always` or `never` to override the detection.
@@ -101,7 +101,7 @@ Outside Apple projects, the hooks stay silent apart from the `PATH` change. Set 
 | `xcproject` | Inspects Xcode project structure and captured build settings without modifying the project |
 | `xclog` | Captures simulator and device console output (`print`, `os_log`, `Logger`) as structured JSON |
 | `xcprof` | Records and analyzes Instruments traces, attributing CPU work to your code |
-| `xcsym` | Symbolicates and triages crash reports (`.ips`, MetricKit, `.crash`, `.xccrashpoint`) with automatic dSYM discovery |
+| `axsym` | Symbolicates and triages crash reports (`.ips`, MetricKit, `.crash`, `.xccrashpoint`) with automatic dSYM discovery |
 | `axui` | Runs scoped UI journeys, native simulator audits, and actual or computed VoiceOver checks. No AXe dependency |
 
 The tools are macOS programs for Apple Silicon. See [Tools](https://charleswiltgen.github.io/Axiom/tools/).

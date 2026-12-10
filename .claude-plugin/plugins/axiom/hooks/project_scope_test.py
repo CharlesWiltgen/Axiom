@@ -50,7 +50,7 @@ class TestProjectScope(unittest.TestCase):
                         "tool_name": "Read",
                         "tool_input": {"file_path": str(external / "report.ips")},
                     },
-                    "xcsym",
+                    "axsym",
                 ),
             )
             for apple, override, enabled in (

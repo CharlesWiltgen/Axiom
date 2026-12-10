@@ -10,9 +10,9 @@ const VERSION = /^\d+\.\d+\.\d+(?:-[a-zA-Z0-9]+(?:\.[a-zA-Z0-9]+)*)?$/;
 // A test holds the keys to the exact shipped executable roster.
 export const HELPERS = {
   axbuild: ["--help"],
+  axsym: ["--help"],
   axui: null,
   xclog: ["list", "--help"],
-  xcsym: ["--help"],
   xcprof: ["--help"],
   xcproject: ["--help"],
 };

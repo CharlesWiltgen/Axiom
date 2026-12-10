@@ -7,7 +7,7 @@ Model Context Protocol (MCP) server for Axiom's Apple-platform development skill
 - **Skills** — Axiom's full Apple-platform skill catalog as MCP Resources, loaded on demand, plus tools to browse, search, and read it
 - **Agents** — fetch any agent's instructions with `axiom_get_agent`, then follow them
 - **Commands** — structured workflows as MCP Prompts
-- **Command-line tools** — `xclog`, `xcsym`, and `xcprof` as MCP Tools, for console capture, crash symbolication, and profiling (Apple Silicon Mac with Xcode)
+- **Command-line tools** — `xclog`, `axsym`, and `xcprof` as MCP Tools, for console capture, crash symbolication, and profiling (Apple Silicon Mac with Xcode)
 - **`xcproject`** — a command the package installs alongside the server, for reading `project.pbxproj` and JSON5 `project.xcproj` files; it has no MCP tool, so your assistant runs it in a shell as `npx -y -p axiom-mcp xcproject`
 - **Apple's bundled documentation** — the guides and diagnostics inside Xcode, searchable alongside the skills when Xcode is installed
 - **Two modes** — production (the bundled snapshot, the default) or development (reads a plugin checkout)
@@ -114,9 +114,11 @@ Add to `~/.gemini/settings.json` (or `.gemini/settings.json` in a project):
 | `AXIOM_LOG_LEVEL` | `debug`, `info`, `warn`, `error` | `info` | Logging verbosity |
 | `AXIOM_APPLE_DOCS` | `false` | Enabled | Set to `false` to leave Xcode's bundled Apple documentation out of the catalog |
 | `AXIOM_XCODE_PATH` | Path to an Xcode app | The one `xcode-select` points to | The Xcode whose bundled documentation and version the server reads |
-| `AXIOM_XCLOG_PATH`, `AXIOM_XCSYM_PATH`, `AXIOM_XCPROF_PATH` | File path | Bundled binary | Use a different `xclog`, `xcsym`, or `xcprof` binary |
-| `AXIOM_XCLOG_TIMEOUT`, `AXIOM_XCSYM_TIMEOUT`, `AXIOM_XCPROF_TIMEOUT` | Seconds | `120`, `120`, `300` | Time limit for each call to that tool; raise it for long recordings |
+| `AXIOM_XCLOG_PATH`, `AXIOM_AXSYM_PATH`, `AXIOM_XCPROF_PATH` | File path | Bundled binary | Use a different `xclog`, `axsym`, or `xcprof` binary |
+| `AXIOM_XCLOG_TIMEOUT`, `AXIOM_AXSYM_TIMEOUT`, `AXIOM_XCPROF_TIMEOUT` | Seconds | `120`, `120`, `300` | Time limit for each call to that tool; raise it for long recordings |
 | `AXIOM_FULL_READ_LIMIT` | Characters | `20000` | Size above which `axiom_read_skill` returns a skill's section list instead of its full text, unless the call names sections or passes `full: true`, or the skill has one section |
+
+axsym replaced xcsym. The server still reads a retired `AXIOM_XCSYM_TIMEOUT`, with a warning in each axsym result, and ignores `AXIOM_XCSYM_PATH`, which pointed at the old binary. See [Migrating from xcsym](https://charleswiltgen.github.io/Axiom/reference/xcsym-ref).
 
 ### Modes
 
@@ -199,10 +201,10 @@ A router's id is its name; a specialized skill's id is its router's name, two hy
 |--------|-------|--------------|
 | Lookup | `axiom_get_catalog`, `axiom_search_skills`, `axiom_read_skill`, `axiom_get_agent` | None |
 | `xclog` console capture | `axiom_xclog_list`, `axiom_xclog_launch`, `axiom_xclog_attach`, `axiom_xclog_show` | `launch` terminates and relaunches the target app in the simulator |
-| `xcsym` crash symbolication | `axiom_xcsym_crash`, `axiom_xcsym_verify`, `axiom_xcsym_resolve`, `axiom_xcsym_find_dsym`, `axiom_xcsym_list_dsyms`, `axiom_xcsym_triage`, `axiom_xcsym_anonymize` | None |
+| `axsym` crash symbolication | `axiom_axsym_crash`, `axiom_axsym_verify`, `axiom_axsym_resolve`, `axiom_axsym_find_dsym`, `axiom_axsym_list_dsyms`, `axiom_axsym_triage`, `axiom_axsym_anonymize` | None |
 | `xcprof` profiling | `axiom_xcprof_doctor`, `axiom_xcprof_analyze`, `axiom_xcprof_compare`, `axiom_xcprof_record` | `record` captures a new trace |
 
-The `xclog`, `xcsym`, and `xcprof` tools run macOS arm64 binaries shipped inside the package (`dist/bin/`). **They need an Apple Silicon Mac with Xcode installed**; on other platforms they return an explanatory message instead of running.
+The `xclog`, `axsym`, and `xcprof` tools run macOS arm64 binaries shipped inside the package (`dist/bin/`). **They need an Apple Silicon Mac with Xcode installed**; on other platforms they return an explanatory message instead of running.
 
 The npm package includes neither `axbuild` nor `axui` and exposes no MCP wrapper for either. For builds and tests, your assistant can save the output to a log file and read it. For axui's native UI workflows, use a separate [axui installation](https://charleswiltgen.github.io/Axiom/reference/axui-ref) on an Apple Silicon Mac. The MCP server doesn't substitute another input tool.
 
@@ -235,7 +237,7 @@ axiom-mcp/
 │   ├── tools/
 │   │   ├── handler.ts        # Tools protocol + lookup tools
 │   │   ├── xclog.ts          # Console capture tools
-│   │   ├── xcsym.ts          # Crash symbolication tools
+│   │   ├── axsym.ts          # Crash symbolication tools
 │   │   ├── xcprof.ts         # Profiling tools
 │   │   ├── binaries.ts       # Bundled binary list
 │   │   └── binary-exec.ts    # Bounded binary execution
@@ -250,7 +252,7 @@ axiom-mcp/
 └── dist/                     # Compiled output
     ├── index.js              # Server entry point
     ├── bundle.json           # Production bundle
-    ├── bin/                  # xclog, xcsym, xcprof, xcproject binaries
+    ├── bin/                  # xclog, axsym, xcprof, xcproject binaries
     └── ...
 ```
 

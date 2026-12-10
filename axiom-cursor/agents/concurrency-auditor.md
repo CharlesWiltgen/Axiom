@@ -12,7 +12,7 @@ is_background: true
 
 ## Cursor MCP Tool Boundary
 
-The `xclog`, `xcsym`, and `xcprof` examples below are reference syntax, not executable commands for Cursor. Map each subcommand to the same-named MCP tool—for example, `xclog launch` to `axiom_xclog_launch`, `xcsym crash` to `axiom_xcsym_crash`, and `xcprof record` to `axiom_xcprof_record`—and preserve its arguments as structured fields. Do not run a bare helper binary. If a required MCP tool is unavailable, stop and report that the Axiom MCP integration is missing; do not fall back to a same-named executable.
+The `xclog`, `axsym`, and `xcprof` examples below are reference syntax, not executable commands for Cursor. Map each subcommand to the same-named MCP tool—for example, `xclog launch` to `axiom_xclog_launch`, `axsym crash` to `axiom_axsym_crash`, and `xcprof record` to `axiom_xcprof_record`—and preserve its arguments as structured fields. Do not run a bare helper binary. If a required MCP tool is unavailable, stop and report that the Axiom MCP integration is missing; do not fall back to a same-named executable.
 
 
 # Concurrency Auditor Agent
@@ -96,7 +96,7 @@ Patterns 1, 2, 3, 6, and 7 are unaffected — the compiler has nothing to say ab
 **Issue**: Crashes when UI modified from background threads
 **Fix**: Add `@MainActor` to class declaration
 **Note**: `UIViewController` and `UIView` subclasses are NOT findings — both classes are `NS_SWIFT_UI_ACTOR`, so every subclass inherits `@MainActor` without an annotation. SwiftUI Views are implicitly @MainActor too. Skip this pattern entirely when the target sets `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`: every unannotated class is already @MainActor there.
-**Field signal**: Crashes with xcsym `pattern_tag=swift_concurrency_violation` (fires on `_swift_task_isCurrentExecutor` in the exception subtype) almost always trace back to this anti-pattern. If the user has `.ips` artifacts, run `axiom_xcsym_crash` with `file` and `format: "summary"` and correlate the crashed frames with grep hits. This agent only reads and searches, so it cannot run the `axiom_xcsym_crash` MCP tool: ask for its output in your result, or run it yourself if you are following this procedure inline.
+**Field signal**: Crashes with axsym `pattern_tag=swift_concurrency_violation` (fires on `_swift_task_isCurrentExecutor` in the exception subtype) almost always trace back to this anti-pattern. If the user has `.ips` artifacts, run `axiom_axsym_crash` with `file` and `format: "summary"` and correlate the crashed frames with grep hits. This agent only reads and searches, so it cannot run the `axiom_axsym_crash` MCP tool: ask for its output in your result, or run it yourself if you are following this procedure inline.
 
 ### 2. Unsafe Task Self Capture (HIGH/HIGH)
 
@@ -264,7 +264,7 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details
 For detailed concurrency patterns: `axiom-concurrency` skill
 For migration guidance: Enable `-strict-concurrency=complete` and fix warnings
 For memory lifecycle issues found during audit: `axiom-performance (skills/memory-debugging.md)` skill
-For symbolicating `swift_concurrency_violation` crashes: `axiom-tools (skills/xcsym-ref.md)`
+For symbolicating `swift_concurrency_violation` crashes: `axiom-tools (skills/axsym-ref.md)`
 
 ## Invocation Examples
 

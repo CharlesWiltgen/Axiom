@@ -40,9 +40,9 @@ describe("toolContextBlock", () => {
   });
 
   it("lists available tools with their resolved paths", () => {
-    const block = toolContextBlock([{ name: "xcsym", blurb: "crash", resolvedPath: "/usr/local/bin/xcsym" }]);
-    expect(block).toContain("xcsym");
-    expect(block).toContain("/usr/local/bin/xcsym");
+    const block = toolContextBlock([{ name: "axsym", blurb: "crash", resolvedPath: "/usr/local/bin/axsym" }]);
+    expect(block).toContain("axsym");
+    expect(block).toContain("/usr/local/bin/axsym");
   });
 });
 

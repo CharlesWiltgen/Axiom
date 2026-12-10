@@ -51,7 +51,7 @@ The plugin root is `axiom-cursor/`. Cursor discovers `axiom-cursor/mcp.json` aut
 | Tool | Availability |
 | --- | --- |
 | `xclog` | Console capture through `axiom_xclog_*` MCP tools. |
-| `xcsym` | Crash symbolication through `axiom_xcsym_*` MCP tools. |
+| `axsym` | Crash symbolication through `axiom_axsym_*` MCP tools. |
 | `xcprof` | Profiling through `axiom_xcprof_*` MCP tools. |
 | `axbuild` | Not bundled and no MCP wrapper; use the saved-log fallback for builds and tests. |
 | `xcproject` | Not bundled and no MCP wrapper; the assistant reads project files directly and uses native Xcode queries for effective settings. |
@@ -95,7 +95,7 @@ The plugin registers Cursor hooks for session start, prompt submission, subagent
 
 - **Prompt hook** – The per-prompt router. Cursor's `beforeSubmitPrompt` supplies the prompt text and accepts `additional_context`, so Axiom's routing carries over: a prompt that matches a router is annotated with the skill to invoke before the model answers. It skips prompts under five characters.
 - **Subagent hook** – Adds Axiom skill awareness when a subagent starts, alongside the Required Skills preamble in each agent file. The hook is confirmed to fire and receive the subagent type, but whether its context reaches the subagent hasn't been verified, because a Cursor plan that refuses to start subagents can't demonstrate it. If it doesn't, the preamble still carries each agent's declared skills.
-- **Read hook** – Routes crash reports. Opening an `.ips`, legacy `.crash`, or `.xccrashpoint` path adds a note pointing at the `axiom_xcsym_crash` MCP tool instead of reading the raw file. It emits no `permission` field, so it never gates the read.
+- **Read hook** – Routes crash reports. Opening an `.ips`, legacy `.crash`, or `.xccrashpoint` path adds a note pointing at the `axiom_axsym_crash` MCP tool instead of reading the raw file. It emits no `permission` field, so it never gates the read.
 
 Every hook shares these properties:
 

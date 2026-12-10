@@ -32,8 +32,8 @@ Questions you can ask your assistant that will draw from this skill:
 ## What This Skill Provides
 
 ### The Pipeline
-- Your assistant fetches and normalizes the issues, `xcsym triage` classifies and clusters them without network access or dSYMs, and the triage-analyzer agent merges clusters into families and ranks them
-- The NormalizedReport format that `xcsym triage` reads: JSON Lines, one grouped issue per line
+- Your assistant fetches and normalizes the issues, `axsym triage` classifies and clusters them without network access or dSYMs, and the triage-analyzer agent merges clusters into families and ranks them
+- The NormalizedReport format that `axsym triage` reads: JSON Lines, one grouped issue per line
 
 ### Fetching from Sentry
 - Finding an auth token without ever asking you to paste it, and checking its scope before the full fetch
@@ -51,7 +51,7 @@ Questions you can ask your assistant that will draw from this skill:
 - Five noise classes, each with a `deprioritize_safety` rating that says how safe it is to act on the flag: likely suspension, possibly fixed in a newer build, third-party or system frames only, OS versions below your floor, and low user impact
 
 ### Clustering and Ranking
-- Reading the mechanical clusters `xcsym triage` produces, and splitting low-confidence clusters that lump unrelated issues under one system frame
+- Reading the mechanical clusters `axsym triage` produces, and splitting low-confidence clusters that lump unrelated issues under one system frame
 - Merging clusters that share a root cause into families
 - Checking whether a family involves a vendored Swift package by searching for the package's source filenames, since its name never appears in the frames
 - Ranking families by affected users
@@ -89,7 +89,7 @@ This page documents the `production-triage` skill in the `axiom-shipping` suite.
 - [testflight-triage](/skills/debugging/testflight-triage) – For a single crash or TestFlight feedback in Xcode Organizer, rather than a corpus of grouped issues
 - [hang-diagnostics](/skills/debugging/hang-diagnostics) – Investigating a single hang once triage points you at one
 - [grdb-app-groups](/skills/persistence/grdb-app-groups) – Suspension defense for the `0xdead10cc` crashes that triage flags in GRDB and SQLite code
-- [xcsym-ref](/reference/xcsym-ref) – The `triage` subcommand and the `pattern_tag` values this skill classifies with
+- [axsym-ref](/reference/axsym-ref) – The `triage` subcommand and the `pattern_tag` values this skill classifies with
 
 ## Resources
 

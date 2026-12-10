@@ -253,7 +253,7 @@ xcrun actool Assets.xcassets --compile /tmp/actool-out \
   --app-icon AppIcon --output-partial-info-plist /tmp/partial.plist
 ```
 
-- `xcsym crash <file>` — Structured crash symbolication with LLM-friendly JSON output. Use for any `.ips`, MetricKit, or legacy `.crash` text file. See `axiom-tools (skills/xcsym-ref.md)`.
+- `axsym crash <file>` — Structured crash symbolication with LLM-friendly JSON output. Use for any `.ips`, MetricKit, or legacy `.crash` text file. See `axiom-tools (skills/axsym-ref.md)`.
 
 ## Device Management (devicectl)
 
@@ -283,8 +283,8 @@ Device-only bugs often need a *confluence* of conditions (e.g. landscape + a spe
 # Recent crashes
 ls -lt ~/Library/Logs/DiagnosticReports | grep '\.ips$' | head -5
 
-# Triage a report: pattern + symbolicated crashed thread (Axiom's xcsym)
-xcsym crash --format=summary MyCrash.ips
+# Triage a report: pattern + symbolicated crashed thread (Axiom's axsym)
+axsym crash --format=summary MyCrash.ips
 
 # Symbolicate an entire crash log at once (LLDB Python script, may vary by Xcode version)
 xcrun crashlog MyCrash.ips

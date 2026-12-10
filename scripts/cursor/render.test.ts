@@ -82,7 +82,7 @@ test("should explain tool availability in both the install guide and generated R
   const guide = fs.readFileSync(path.join(root, "docs/start/cursor-install.md"), "utf8");
   for (const content of [readme, guide]) {
     assert.match(content, /axiom_xclog_\*/);
-    assert.match(content, /axiom_xcsym_\*/);
+    assert.match(content, /axiom_axsym_\*/);
     assert.match(content, /axiom_xcprof_\*/);
     assert.match(content, /axbuild[^\n]*saved-log fallback/);
     assert.match(content, /xcproject[^\n]*reads project files directly/);

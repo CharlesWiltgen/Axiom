@@ -15,7 +15,7 @@ license: MIT
 >
 > Homed in another suite: `axiom-integration/skills/iap-auditor.md`, `axiom-security/skills/security-privacy-scanner.md`.
 >
-> For any other agent, over MCP `axiom_get_agent` returns it too; run its xclog, xcsym and xcprof steps with the `axiom_xclog_*`, `axiom_xcsym_*` and `axiom_xcprof_*` tools. Elsewhere, search Axiom's skills for `skills/<agent>.md`; if there is none, do that work yourself with this suite's skills, using any Axiom tool on your `PATH`.
+> For any other agent, over MCP `axiom_get_agent` returns it too; run its xclog, axsym and xcprof steps with the `axiom_xclog_*`, `axiom_axsym_*` and `axiom_xcprof_*` tools. Elsewhere, search Axiom's skills for `skills/<agent>.md`; if there is none, do that work yourself with this suite's skills, using any Axiom tool on your `PATH`.
 <!-- AXIOM_AUDITOR_INLINE_END -->
 
 ## When to Use
@@ -63,7 +63,7 @@ Use this skill when you encounter:
 | ASC metrics dashboards | See `skills/app-store-connect-ref.md` |
 | Beta tester crash report, local Organizer crash corpus (.xccrashpoint) | See `skills/testflight-triage.md` |
 | Production corpus triage (Sentry, ASC — multiple grouped issues) | See `skills/production-triage.md` + `triage-analyzer` agent or `/axiom:triage` |
-| Crash log symbolication (.ips / MetricKit / .crash) | See axiom-tools (skills/xcsym-ref.md) or `/axiom:analyze-crash`; `skills/testflight-triage.md` for the full TF workflow |
+| Crash log symbolication (.ips / MetricKit / .crash) | See axiom-tools (skills/axsym-ref.md) or `/axiom:analyze-crash`; `skills/testflight-triage.md` for the full TF workflow |
 | Automate App Store Connect | See `skills/asc-mcp.md` |
 | Submit build programmatically | See `skills/asc-mcp.md` |
 | Manage TestFlight via MCP | See `skills/asc-mcp.md` |
@@ -221,9 +221,9 @@ Use this skill when you encounter:
 - Crash logs need symbolication
 - Post-release crash investigation (single file or Organizer)
 
-**Why testflight-triage**: Systematic crash triage from symbolication through root cause analysis. Uses `xcsym` as the first step (parse → discover dSYMs → symbolicate → categorize with `pattern_tag` → emit structured JSON).
+**Why testflight-triage**: Systematic crash triage from symbolication through root cause analysis. Uses `axsym` as the first step (parse → discover dSYMs → symbolicate → categorize with `pattern_tag` → emit structured JSON).
 
-**Reference**: `skills/testflight-triage.md`. For the xcsym subcommand/exit-code reference, see axiom-tools (skills/xcsym-ref.md). For the one-call agent workflow, `/axiom:analyze-crash`.
+**Reference**: `skills/testflight-triage.md`. For the axsym subcommand/exit-code reference, see axiom-tools (skills/axsym-ref.md). For the one-call agent workflow, `/axiom:analyze-crash`.
 
 ---
 

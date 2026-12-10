@@ -21,7 +21,7 @@ MCP-only clients: follow the agent's instructions from `axiom_get_agent` with `a
 
 1. Fetches unresolved issues from the provider (Sentry token per the production-triage lookup order, scope-probed before the fetch; ASC via asc-mcp). Follows cursor pagination until the corpus is complete.
 2. Ranks from the list payload, then normalizes event bodies into NormalizedReport JSONL for the issues analyzed in depth.
-3. Runs `xcsym triage` (MCP-only clients: `axiom_xcsym_triage` with `file`) to classify crashes + hangs, mechanically cluster by crashed-thread frame signature, and apply noise rules.
+3. Runs `axsym triage` (MCP-only clients: `axiom_axsym_triage` with `file`) to classify crashes + hangs, mechanically cluster by crashed-thread frame signature, and apply noise rules.
 4. Merges clusters into root-cause families and ranks by users affected.
 5. Produces a report that demotes likely-noise issues with reasons — never drops them.
 

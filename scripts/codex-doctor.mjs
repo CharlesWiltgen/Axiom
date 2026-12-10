@@ -13,7 +13,6 @@ export const HELPERS = {
   axsym: ["--help"],
   axui: null,
   xclog: ["list", "--help"],
-  xcsym: ["--help"],
   xcprof: ["--help"],
   xcproject: ["--help"],
 };

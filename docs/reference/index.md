@@ -90,13 +90,13 @@ Comprehensive guides and documentation for Apple platform development. Reference
 
 ## Tools & Profiling
 
-Axiom's bundled tools (`axbuild`, `xclog`, `xcprof`, `xcproject`, `xcsym`, `axui`) have their own [Tools](/tools/) section.
+Axiom's bundled tools (`axbuild`, `xclog`, `xcprof`, `xcproject`, `axsym`, `axui`) have their own [Tools](/tools/) section.
 
 | Skill | Description |
 |-------|-------------|
 | [**xclog-ref**](./xclog-ref) | xclog (Console Capture) — capture simulator/device console output as structured JSON/JSONL |
 | [**xcprof-ref**](./xcprof-ref) | xcprof (Trace Capture & Analysis) — record and analyze Instruments traces with an honest support matrix |
-| [**xcsym-ref**](./xcsym-ref) | xcsym (Crash Symbolication) — symbolicate and triage .ips/MetricKit/.crash/.xccrashpoint reports |
+| [**axsym-ref**](./axsym-ref) | axsym (Crash Symbolication) — symbolicate and triage .ips/MetricKit/.crash/.xccrashpoint reports |
 | [**axui-ref**](./axui-ref) | axui (UI & Accessibility) — run scoped UI journeys, native simulator audits, and VoiceOver checks |
 | [**app-store-connect-ref**](./app-store-connect-ref) | App Store Connect API — builds, beta testing, metadata management |
 | [**app-store-ref**](./app-store-ref) | App Store submission — review guidelines, metadata requirements, rejection troubleshooting |

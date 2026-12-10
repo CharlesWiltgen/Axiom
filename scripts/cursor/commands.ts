@@ -23,14 +23,14 @@ const CURSOR_COMMAND_DESCRIPTIONS: Readonly<Record<string, string>> = {
 const CURSOR_COMMAND_BODIES: Readonly<Record<string, string>> = {
   "analyze-crash": `# Analyze Crash Log
 
-Use Axiom's structured MCP tools instead of invoking the xcsym helper binary.
+Use Axiom's structured MCP tools instead of invoking the axsym helper binary.
 
 1. Accept either an existing crash-file path or pasted crash-report content. If neither is present or the input is ambiguous, ask the user for one crash report before continuing.
 2. For a file path, pass the verified readable file path directly in \`file\`. A readable \`.xccrashpoint\` bundle path is also valid. Never execute or rewrite a user-supplied path.
 3. For pasted content, create a task-scoped temporary directory with mode \`0700\` and a new file with mode \`0600\` outside the repository. Create the file exclusively with a fixed, non-user-derived name and an extension appropriate to JSON or text. Write the content with a filesystem write operation that does not interpolate it into a shell command. Do not include the crash content in a command line, log, diagnostic, or filename.
-4. Call \`axiom_xcsym_crash\` with the selected path in \`file\` and only \`summary\`, \`standard\`, or \`full\` in \`format\`. Use \`standard\` unless the user requests another output tier; pass only other schema-supported fields that the user supplied or the analysis requires.
+4. Call \`axiom_axsym_crash\` with the selected path in \`file\` and only \`summary\`, \`standard\`, or \`full\` in \`format\`. Use \`standard\` unless the user requests another output tier; pass only other schema-supported fields that the user supplied or the analysis requires.
 5. Interpret the returned pattern, crashed-thread frames, and dSYM completeness even when the tool reports a non-zero completeness status.
-6. For dSYM mismatches, call \`axiom_xcsym_verify\` with the same path in \`file\`, then call \`axiom_xcsym_find_dsym\` with the expected \`uuid\` when discovery is needed.
+6. For dSYM mismatches, call \`axiom_axsym_verify\` with the same path in \`file\`, then call \`axiom_axsym_find_dsym\` with the expected \`uuid\` when discovery is needed.
 7. After all MCP calls finish or fail, remove only the temporary file and directory created for this request. Never remove or modify a user-supplied crash path.
 8. Report the likely root cause, evidence, symbolication limits, and concrete next steps.
 
@@ -68,12 +68,12 @@ Delegate to the \`performance-profiler\` subagent and require it to use Axiom's 
 ${CURSOR_MCP_MISSING_TOOL_BOUNDARY}`,
   triage: `# Triage Production Crashes
 
-Delegate to the \`triage-analyzer\` subagent and use Axiom's structured MCP tool instead of invoking the xcsym helper binary.
+Delegate to the \`triage-analyzer\` subagent and use Axiom's structured MCP tool instead of invoking the axsym helper binary.
 
 1. Read the command argument as the provider selector. Accept exactly \`sentry\` or \`asc\`. If the argument is missing, ask the user to choose Sentry or App Store Connect. If the argument is anything else, stop and ask for \`sentry\` or \`asc\`; do not infer or silently switch providers.
 2. For \`sentry\`, fetch from Sentry using the production-triage authentication and pagination workflow. For \`asc\`, fetch from App Store Connect through its configured MCP integration. Fetch only from the selected, authorized provider.
 3. Normalize the selected issues into a local NormalizedReport JSONL file.
-4. Call \`axiom_xcsym_triage\` with the normalized JSONL path in \`file\` and pass \`latestVersion\`, \`osFloor\`, or \`minUsers\` only when those values are known.
+4. Call \`axiom_axsym_triage\` with the normalized JSONL path in \`file\` and pass \`latestVersion\`, \`osFloor\`, or \`minUsers\` only when those values are known.
 5. Merge the returned clusters into ranked root-cause families and retain malformed, unclassifiable, and likely-noise entries with reasons.
 
 ${CURSOR_MCP_MISSING_TOOL_BOUNDARY}`,

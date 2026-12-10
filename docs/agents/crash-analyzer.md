@@ -19,13 +19,13 @@ Parses crash reports (.ips, MetricKit JSON, .xccrashpoint bundles, .crash, or pa
 
 1. **Parse crash report** – JSON .ips, MetricKit JSON, .xccrashpoint bundles or text .crash format
 2. **Extract key fields** – Exception type, codes, crashed thread, frames
-3. **Check symbolication status** – Symbolicates with xcsym and reports missing or mismatched dSYMs
+3. **Check symbolication status** – Symbolicates with axsym and reports missing or mismatched dSYMs
 4. **Categorize by crash pattern** – Force unwrap, bad memory access, concurrency violation, watchdog, jetsam, etc.
 5. **Generate actionable analysis** – Specific next steps for fixing
 
 ## Related
 
-- [xcsym Reference](/reference/xcsym-ref) – The symbolication tool the agent runs, for dSYM problems you want to work through yourself
+- [axsym Reference](/reference/axsym-ref) – The symbolication tool the agent runs, for dSYM problems you want to work through yourself
 - [triage-analyzer](/agents/triage-analyzer) – For many grouped crashes from Sentry or App Store Connect rather than one report
 - [hang-diagnostics](/skills/debugging/hang-diagnostics) – For hang reports, which the agent hands off rather than analyzes
 - [testflight-triage](/skills/debugging/testflight-triage) – Crash investigation using Xcode Organizer

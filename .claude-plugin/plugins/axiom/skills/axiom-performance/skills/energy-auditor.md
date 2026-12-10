@@ -244,7 +244,7 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details
 
 ## Field Termination Correlation
 
-Energy anti-patterns surface in the field as system terminations, not slow-draining batteries. When the user has `.ips` artifacts, xcsym's `pattern_tag` flags the termination mode directly:
+Energy anti-patterns surface in the field as system terminations, not slow-draining batteries. When the user has `.ips` artifacts, axsym's `pattern_tag` flags the termination mode directly:
 
 | pattern_tag | Energy anti-pattern it exposes |
 |---|---|
@@ -254,11 +254,11 @@ Energy anti-patterns surface in the field as system terminations, not slow-drain
 | `jetsam_oom` | Background memory growth — often a timer/animation retaining state across backgrounding |
 
 ```bash
-xcsym crash --format=summary <path-to-ips>
+axsym crash --format=summary <path-to-ips>
 ```
-MCP-only clients: `axiom_xcsym_crash` with `file` and `format: "summary"`.
+MCP-only clients: `axiom_axsym_crash` with `file` and `format: "summary"`.
 
-This agent only reads and searches, so it cannot run `xcsym crash`: ask for its output in your result, or run it yourself if you are following this procedure inline.
+This agent only reads and searches, so it cannot run `axsym crash`: ask for its output in your result, or run it yourself if you are following this procedure inline.
 
 Use the crashed-thread frames to pinpoint which Phase 1 background-activity owner is the culprit.
 
@@ -267,7 +267,7 @@ Use the crashed-thread frames to pinpoint which Phase 1 background-activity owne
 For detailed optimization patterns: `axiom-performance (skills/energy.md)` skill
 For Power Profiler workflows: `axiom-performance (skills/energy-ref.md)` skill
 For timer lifecycle issues: `axiom-integration` (skills/timer-patterns.md)
-For symbolicating CPU/background/watchdog terminations: `axiom-tools (skills/xcsym-ref.md)`
+For symbolicating CPU/background/watchdog terminations: `axiom-tools (skills/axsym-ref.md)`
 
 ## Invocation Examples
 

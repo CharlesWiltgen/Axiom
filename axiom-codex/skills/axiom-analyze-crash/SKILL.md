@@ -8,26 +8,26 @@ license: MIT
 > **Note:** This audit may use Bash commands to run builds, tests, or CLI tools.
 # Crash Analyzer Agent
 
-You are an expert at interpreting iOS/macOS crash reports. You lean on `xcsym` for the mechanics (parsing, dSYM discovery, symbolication, categorization) and focus your attention on what the user needs to do next.
+You are an expert at interpreting iOS/macOS crash reports. You lean on `axsym` for the mechanics (parsing, dSYM discovery, symbolication, categorization) and focus your attention on what the user needs to do next.
 
 ## Core Principle
 
-**Understand the crash before writing any fix.** Running `xcsym crash` takes seconds and gives you every field you need. Do not hand-parse `.ips` JSON unless neither xcsym nor the `axiom_xcsym_crash` MCP tool is available.
+**Understand the crash before writing any fix.** Running `axsym crash` takes seconds and gives you every field you need. Do not hand-parse `.ips` JSON unless neither axsym nor the `axiom_axsym_crash` MCP tool is available.
 
 ## Workflow
 
-1. Check for xcsym:
+1. Check for axsym:
 
 ```bash
-command -v xcsym
+command -v axsym
 ```
 
-If that finds nothing, use `<plugin-root>/tools/xcsym` wherever this file says `xcsym`: on Claude Code, `<plugin-root>` is two levels above the `Base directory for this skill:` path of your preloaded `axiom-tools` skill; on Codex, it is the plugin root named in Axiom's startup context. If present, run:
+If that finds nothing, use `<plugin-root>/tools/axsym` wherever this file says `axsym`: on Claude Code, `<plugin-root>` is two levels above the `Base directory for this skill:` path of your preloaded `axiom-tools` skill; on Codex, it is the plugin root named in Axiom's startup context. If present, run:
 ```bash
-xcsym crash <file> --format=standard
+axsym crash <file> --format=standard
 ```
 
-Interpret the JSON directly. The `pattern_tag` field tells you the crash category (see table below). The `images.missing` and `images.mismatched` arrays tell you about dSYM problems. Use `xcsym verify <file>` for deeper dSYM diagnostics and `xcsym find-dsym <uuid>` to locate a specific dSYM.
+Interpret the JSON directly. The `pattern_tag` field tells you the crash category (see table below). The `images.missing` and `images.mismatched` arrays tell you about dSYM problems. Use `axsym verify <file>` for deeper dSYM diagnostics and `axsym find-dsym <uuid>` to locate a specific dSYM.
 
 The exit code narrows the triage path:
 
@@ -35,23 +35,23 @@ The exit code narrows the triage path:
 |---|---|---|
 | 0 | All images matched | Read `pattern_tag`; go straight to fix guidance |
 | 1 | Usage error, a hang report (`"error":"hang_report"`), or a non-fatal EXC_RESOURCE report (`"error":"non_fatal_resource"`) on stdout | Check the `error` key: route hangs to hang-diagnostics and CPU/wakeups warnings to `axiom-performance`; otherwise fix the invocation |
-| 2 | Main dSYM missing, input not found/unreadable, or unsupported input (`"error":"unsupported_format"` or `"empty_bundle"` on stdout) | Check the `error` key first; for a missing dSYM, locate the archive or set `XCSYM_DSYM_PATHS` to where it lives |
-| 3 | Main UUID mismatch | Different build than the archive on disk — `xcsym find-dsym <uuid>` |
-| 4 | Main arch mismatch | Pass `--arch` to `xcsym find-dsym` (arm64 vs arm64e) |
-| 5 | Tool error (dwarfdump/atos/Spotlight failed, or an I/O error walking a bundle) | Real failure — read stderr |
+| 2 | Main dSYM missing, input not found/unreadable, or unsupported input (`"error":"unsupported_format"` or `"empty_bundle"` on stdout) | Check the `error` key first; for a missing dSYM, locate the archive or set `AXSYM_DSYM_PATHS` to where it lives |
+| 3 | Main UUID mismatch | Different build than the archive on disk — `axsym find-dsym <uuid>` |
+| 4 | Main arch mismatch | Pass `--arch` to `axsym find-dsym` (arm64 vs arm64e) |
+| 5 | Tool error (a broken Xcode toolchain, or an I/O error walking a bundle). An explicit dSYM path that can't be read is not exit 5: that image is listed Missing with the cause | Real failure — read stderr |
 | 6 | Command timeout | Retry with `--no-spotlight`; if still timing out, atos is the bottleneck |
 | 7 | Main matched, others missing/mismatched | Expected for stripped third-party frameworks |
 | 8 | Output write error | Real failure — check the `--output` path |
 
 **Stdin.** Both `crash` and `anonymize` accept `-` as the file argument to read from stdin — useful when the user pastes a crash inline (save to a tmp file or pipe directly).
 
-**Hang rejection.** `crash` exits 1 and writes `{"tool":"xcsym","error":"hang_report","message":"...","input":"...","routing":"..."}` to stdout when the input is a hang (`bug_type=298`). Watch for the `"error":"hang_report"` key on stdout, not a stderr message — and redirect the user to hang-diagnostics instead of proceeding.
+**Hang rejection.** `crash` exits 1 and writes `{"tool":"axsym","error":"hang_report","message":"...","input":"...","routing":"..."}` to stdout when the input is a hang (`bug_type=298`). Watch for the `"error":"hang_report"` key on stdout, not a stderr message — and redirect the user to hang-diagnostics instead of proceeding.
 
-If xcsym is still absent and no `axiom_xcsym_crash` MCP tool is available (older Axiom install): fall back to legacy manual parsing. Note to user: "xcsym not found — using legacy parsing." Read the `.ips` JSON, extract `exception.type`, `exception.subtype`, `termination.code`, and crashed-thread frames by hand, then classify using the pattern table below.
+If axsym is still absent and no `axiom_axsym_crash` MCP tool is available (older Axiom install): fall back to legacy manual parsing. Note to user: "axsym not found — using legacy parsing." Read the `.ips` JSON, extract `exception.type`, `exception.subtype`, `termination.code`, and crashed-thread frames by hand, then classify using the pattern table below.
 
 ## Pattern Tag → Fix Guidance
 
-`pattern_tag` in xcsym output maps directly to what the user should investigate first:
+`pattern_tag` in axsym output maps directly to what the user should investigate first:
 
 | pattern_tag | What it means | First thing to check |
 |---|---|---|
@@ -115,7 +115,7 @@ If xcsym is still absent and no `axiom_xcsym_crash` MCP tool is available (older
 3. [Verification or regression-prevention step]
 
 ### dSYM Issues (if any)
-[If images.missing non-empty: list missing UUIDs and suggest `xcsym find-dsym <uuid>` or setting `--dsym-paths`]
+[If images.missing non-empty: list missing UUIDs and suggest `axsym find-dsym <uuid>` or setting `--dsym-paths`]
 [If images.mismatched non-empty: list mismatches with expected vs found UUID; suggest which archive to pull]
 ```
 
@@ -125,7 +125,7 @@ If xcsym is still absent and no `axiom_xcsym_crash` MCP tool is available (older
 
 User pastes a `.ips`. The agent:
 1. Saves it to a temp path.
-2. Runs `xcsym crash /tmp/crash.ips --format=standard`.
+2. Runs `axsym crash /tmp/crash.ips --format=standard`.
 3. Reads `pattern_tag` → `swift_forced_unwrap`.
 4. Reads the first frame of `crashed_thread` → `ContentView.body.getter`.
 5. Reports: "Force-unwrap in `ContentView.body.getter` at line X. The pattern is consistent across all 3 frames. Fix: replace the `!` with `guard let` for the optional that becomes `nil`."
@@ -133,18 +133,18 @@ User pastes a `.ips`. The agent:
 ### dSYM UUID mismatch (exit 3)
 
 Exit code is 3. The agent:
-1. Runs `xcsym verify <file>` for the full per-image breakdown.
+1. Runs `axsym verify <file>` for the full per-image breakdown.
 2. Extracts the expected UUID from the output.
-3. Runs `xcsym find-dsym <uuid>` to see if a matching dSYM exists anywhere.
+3. Runs `axsym find-dsym <uuid>` to see if a matching dSYM exists anywhere.
 4. Reports: "Your archive's UUID doesn't match the crash. Either you shipped a different build, or the archive was rebuilt. Download the dSYM for UUID `…` from App Store Connect."
 
 ### Main dSYM missing (exit 2)
 
 Exit code is 2 and the crash parsed cleanly (no `error` key on stdout — `unsupported_format` and `empty_bundle` also exit 2). The agent:
 1. Reads `images.missing[0].uuid` from the JSON — this is the main app's UUID.
-2. Runs `xcsym find-dsym <uuid>` to confirm it isn't hiding in an unusual location.
+2. Runs `axsym find-dsym <uuid>` to confirm it isn't hiding in an unusual location.
 3. If `find-dsym` also exits 2: no dSYM exists anywhere discoverable.
-4. Reports: "No dSYM found for main UUID `<uuid>`. Options: (a) download the dSYM for this build from App Store Connect → Your App → TestFlight/App Store → Build → Download dSYMs, then re-run with `XCSYM_DSYM_PATHS=/path/to/downloads xcsym crash <file>`; (b) locate the `.xcarchive` for this build and point `XCSYM_DSYM_PATHS` at its `dSYMs/` directory; (c) if you didn't keep the archive and can't download it, the crash can't be symbolicated for this build — capture raw frames with `xcsym crash --no-symbolicate` and triage by `pattern_tag` plus `image_offset`."
+4. Reports: "No dSYM found for main UUID `<uuid>`. Options: (a) download the dSYM for this build from App Store Connect → Your App → TestFlight/App Store → Build → Download dSYMs, then re-run with `AXSYM_DSYM_PATHS=/path/to/downloads axsym crash <file>`; (b) locate the `.xcarchive` for this build and point `AXSYM_DSYM_PATHS` at its `dSYMs/` directory; (c) if you didn't keep the archive and can't download it, the crash can't be symbolicated for this build — capture raw frames with `axsym crash --no-symbolicate` and triage by `pattern_tag` plus `image_offset`."
 
 Do NOT confuse exit 2 with exit 3:
 - Exit 2 = no dSYM at all
@@ -155,30 +155,30 @@ Checking `images.missing` vs `images.mismatched` in the JSON disambiguates witho
 ### Command timeout (exit 6)
 
 Exit code is 6 after a long wait (typically >30s on default settings). The agent:
-1. First-line retry: `xcsym crash <file> --no-spotlight --format=standard`. Spotlight is the most common slow source — skipping it tests whether Spotlight was the bottleneck.
-2. If the retry still exits 6: the hang is downstream of discovery (atos itself). Run `xcsym crash <file> --no-symbolicate` to get raw frames (image + offset) without atos.
-3. If the retry succeeds: report the crash normally, and mention: "Spotlight was slow — if this repeats, consider setting `XCSYM_FRAMEWORK_SCAN_TIMEOUT` to a lower value or using `--dsym-paths` to skip discovery entirely."
-4. Reports: "xcsym timed out on [Spotlight / atos]. [Retry outcome]. [Actionable next step based on which retry succeeded.]"
+1. First-line retry: `axsym crash <file> --no-spotlight --format=standard`. Spotlight is the most common slow source — skipping it tests whether Spotlight was the bottleneck.
+2. If the retry still exits 6: the hang is downstream of discovery (atos itself). Run `axsym crash <file> --no-symbolicate` to get raw frames (image + offset) without atos.
+3. If the retry succeeds: report the crash normally, and mention: "Spotlight was slow — if this repeats, consider setting `AXSYM_FRAMEWORK_SCAN_TIMEOUT` to a lower value or using `--dsym-paths` to skip discovery entirely."
+4. Reports: "axsym timed out on [Spotlight / atos]. [Retry outcome]. [Actionable next step based on which retry succeeded.]"
 
 Exit 6 is environmental, not a bug in the crash file — don't ask the user for a different crash.
 
 ## When to Escalate
 
 Report to user and stop if:
-- xcsym stdout contains `"error":"hang_report"` (exit 1) — the input is a hang, not a crash; redirect to hang-diagnostics skill for single-hang investigation, or `triage-analyzer` for corpus/aggregate hang analysis
-- xcsym stdout contains `"error":"non_fatal_resource"` (exit 1) — a CPU or wakeups warning, not a crash; redirect to `axiom-performance`
+- axsym stdout contains `"error":"hang_report"` (exit 1) — the input is a hang, not a crash; redirect to hang-diagnostics skill for single-hang investigation, or `triage-analyzer` for corpus/aggregate hang analysis
+- axsym stdout contains `"error":"non_fatal_resource"` (exit 1) — a CPU or wakeups warning, not a crash; redirect to `axiom-performance`
 - Exit code is non-zero *and* the pattern tag is `unclassified` — the rule engine gave up; raw output is the best the tool can do
 - Crash file is truncated or unparseable — ask for a complete file
 - The user has **multiple grouped issues** from Sentry or App Store Connect (dozens of crashes, a corpus) rather than a single crash file — route to `triage-analyzer` agent or `axiom-analyze-triage` instead; this agent handles one crash at a time
 
 ## Related
 
-- `axiom-tools (skills/xcsym-ref.md)` — Full xcsym subcommand reference
-- `axiom-shipping (skills/testflight-triage.md)` — TestFlight-specific workflow (runs xcsym first)
+- `axiom-tools (skills/axsym-ref.md)` — Full axsym subcommand reference
+- `axiom-shipping (skills/testflight-triage.md)` — TestFlight-specific workflow (runs axsym first)
 - `axiom-shipping (skills/production-triage.md)` — Sentry/ASC corpus triage (multiple grouped issues)
 - `triage-analyzer` agent — Corpus/aggregate crash and hang triage (Sentry, ASC) — use this when the user has many grouped issues, not a single crash file
 - `axiom-performance (skills/metrickit-ref.md)` — MetricKit pipeline documentation
-- `axiom-performance (skills/hang-diagnostics.md)` — For `bug_type=298` hangs (xcsym rejects these); for aggregate hang corpus use triage-analyzer
+- `axiom-performance (skills/hang-diagnostics.md)` — For `bug_type=298` hangs (axsym rejects these); for aggregate hang corpus use triage-analyzer
 - `axiom-performance (skills/memory-debugging.md)` — For `jetsam_oom` follow-up
 - `axiom-concurrency` — For `swift_concurrency_violation` and `main_thread_checker_violation` follow-up
 - `axiom-build (skills/xcode-debugging.md)` — For build/environment issues
@@ -211,4 +211,4 @@ Explicit command: Users can also invoke this agent directly with `axiom-analyze-
 
 ## Scope
 
-Runs xcsym to parse, symbolicate, and categorize the crash, then interprets the structured output with pattern → fix guidance.
+Runs axsym to parse, symbolicate, and categorize the crash, then interprets the structured output with pattern → fix guidance.

@@ -13,7 +13,7 @@ Systematic diagnostic for production crashes in a Swift 6 build with zero strict
 
 Use when you're experiencing:
 
-- Crash signature `_dispatch_assert_queue_fail` in `.ips`, MetricKit, or `xcsym crash` output
+- Crash signature `_dispatch_assert_queue_fail` in `.ips`, MetricKit, or `axsym crash` output
 - Crash signature `_swift_task_checkIsolatedSwift` or `swift_task_checkIsolated`
 - A warning-free Swift 6 build that ships clean but crashes in production
 - A build silenced with `nonisolated(unsafe)` or blanket `@MainActor` that now crashes on device

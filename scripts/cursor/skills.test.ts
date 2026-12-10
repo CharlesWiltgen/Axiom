@@ -118,7 +118,7 @@ test("keeps detailed binary examples as non-executable Cursor MCP reference synt
     body: [
       "```bash",
       "xclog launch com.example.MyApp --device ABC-123 --timeout 30s --max-lines 200 --filter 'error|warning'",
-      "xcsym crash --format=summary --dsym-paths '<archives>:<downloads>' --no-spotlight <crash-file>",
+      "axsym crash --format=summary --dsym-paths '<archives>:<downloads>' --no-spotlight <crash-file>",
       "xcprof record --instrument 'SwiftUI' --instrument 'CPU Profiler' --attach '<app>' --time-limit 10s",
       "xcprof compare baseline.trace current.trace --fail-on-regression --threshold-pct 5 --dsym App.dSYM",
       "```",
@@ -127,7 +127,7 @@ test("keeps detailed binary examples as non-executable Cursor MCP reference synt
 
   assert.match(file.content, /examples below are reference syntax, not executable commands for Cursor/);
   assert.match(file.content, /xclog launch com\.example\.MyApp --device ABC-123 --timeout 30s --max-lines 200/);
-  assert.match(file.content, /xcsym crash --format=summary --dsym-paths '<archives>:<downloads>' --no-spotlight <crash-file>/);
+  assert.match(file.content, /axsym crash --format=summary --dsym-paths '<archives>:<downloads>' --no-spotlight <crash-file>/);
   assert.match(file.content, /xcprof record --instrument 'SwiftUI' --instrument 'CPU Profiler' --attach '<app>' --time-limit 10s/);
   assert.match(file.content, /xcprof compare baseline\.trace current\.trace --fail-on-regression --threshold-pct 5 --dsym App\.dSYM/);
   assert.match(file.content, /If a required MCP tool is unavailable, stop and report that the Axiom MCP integration is missing/);
@@ -135,11 +135,11 @@ test("keeps detailed binary examples as non-executable Cursor MCP reference synt
 
 test("translates every emitted skill resource away from Cursor-unavailable helper binaries", () => {
   const files = loadCursorSource(process.cwd()).skills.flatMap(transformSkill);
-  const staleBundlingClaim = /(?:xclog|xcsym|xcprof|axui)[^\n]{0,100}(?:is|are|already|automatically) (?:on PATH|bundled)(?:[^\n]{0,100}Claude Code)?/i;
+  const staleBundlingClaim = /(?:xclog|axsym|xcprof|axui)[^\n]{0,100}(?:is|are|already|automatically) (?:on PATH|bundled)(?:[^\n]{0,100}Claude Code)?/i;
 
   for (const file of files) {
     assert.doesNotMatch(file.content, staleBundlingClaim, file.path);
-    if (/\b(?:xclog|xcsym|xcprof)\b/.test(file.content)) {
+    if (/\b(?:xclog|axsym|xcprof)\b/.test(file.content)) {
       assert.match(file.content, /## Cursor MCP Tool Boundary/, file.path);
       assert.match(file.content, /examples below are reference syntax, not executable commands for Cursor/, file.path);
       assert.match(file.content, /do not fall back to a same-named executable/, file.path);
@@ -148,17 +148,17 @@ test("translates every emitted skill resource away from Cursor-unavailable helpe
 
   const toolResources = new Map(files.map((file) => [file.path, file.content]));
   const xclog = toolResources.get("skills/axiom-tools/skills/xclog-ref.md");
-  const xcsym = toolResources.get("skills/axiom-tools/skills/xcsym-ref.md");
+  const axsym = toolResources.get("skills/axiom-tools/skills/axsym-ref.md");
   const xcprof = toolResources.get("skills/axiom-tools/skills/xcprof-ref.md");
   const axui = toolResources.get("skills/axiom-tools/skills/axui-ref.md");
   assert.ok(xclog);
-  assert.ok(xcsym);
+  assert.ok(axsym);
   assert.ok(xcprof);
   assert.ok(axui);
   assert.match(xclog, /axiom_xclog_launch/);
   assert.match(xclog, /xclog launch com\.example\.MyApp/);
-  assert.match(xcsym, /axiom_xcsym_crash/);
-  assert.match(xcsym, /xcsym crash --format=summary/);
+  assert.match(axsym, /axiom_axsym_crash/);
+  assert.match(axsym, /axsym crash --format=summary/);
   assert.match(xcprof, /axiom_xcprof_record/);
   assert.match(xcprof, /xcprof record --preset cpu/);
   assert.match(axui, /`<axiom-checkout>\/\.claude-plugin\/plugins\/axiom\/tools\/axui`/);
@@ -173,8 +173,8 @@ test("translates every emitted skill resource away from Cursor-unavailable helpe
   });
   const expected = { cursorLine: true, hostBullets: false, mappingTable: true };
   assert.deepEqual(
-    { xclog: shape("xclog", xclog), xcsym: shape("xcsym", xcsym), xcprof: shape("xcprof", xcprof) },
-    { xclog: expected, xcsym: expected, xcprof: expected },
+    { xclog: shape("xclog", xclog), axsym: shape("axsym", axsym), xcprof: shape("xcprof", xcprof) },
+    { xclog: expected, axsym: expected, xcprof: expected },
   );
 });
 

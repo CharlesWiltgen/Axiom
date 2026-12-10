@@ -9,7 +9,7 @@ Unlike skills, which your assistant reads when they're relevant, and commands, w
 - **Session start** – Inject iOS and Xcode version ground truth, and report available helpers
 - **Your prompt** – Route the request to the right Axiom skill
 - **After a build or test command** – Flag a slow, failing or truncated `xcodebuild` run
-- **Before reading a crash file** – Route it to the `xcsym` symbolicator
+- **Before reading a crash file** – Route it to the `axsym` symbolicator
 - **Subagent start** – Give spawned agents the same Axiom awareness
 
 Every hook is advisory: it adds context for your assistant and never blocks an action. See [Hook Outputs](#hook-outputs).
@@ -26,7 +26,7 @@ Each assistant gets the same intent, but the surface differs. Codex has no `Read
 | Session ground truth + helpers | ✓ | ✓ | ✓ | ✓ |
 | Subagent skill injection | ✓ | ✓ | ✓ (delivery unverified) | — (no subagents) |
 | Build and test hints (after a Bash command) | ✓ | — (no duration or exit status) | ✓ | — |
-| Crash file → `xcsym` routing | ✓ | — (no `Read` tool) | ✓ (via the MCP server) | ✓ |
+| Crash file → `axsym` routing | ✓ | — (no `Read` tool) | ✓ (via the MCP server) | ✓ |
 | **Enablement** | automatic | install + `features.hooks = true` | automatic (needs Python 3) | the `axiom-pi` extension |
 
 - **Claude Code** – Bundled in the plugin; nothing to enable. Cowork in Claude Desktop runs the hooks too; chat doesn't. See the [Claude app guide](/start/claude-app-install).
@@ -53,7 +53,7 @@ Pi has no per-prompt hook; instead, Axiom injects a compact skill menu into the 
 
 **Event** – Session start (all assistants)
 
-Injects iOS and Xcode version ground truth, so the model never insists that a newer OS "doesn't exist". It names the Xcode you've switched to (with `xcode-select` or `DEVELOPER_DIR`) and its iOS SDK. Claude Code, Codex, Cursor, and Pi receive the same text, and the MCP server includes it in its instructions. The hook also reports which of Axiom's bundled helpers, such as `xclog`, `xcsym`, and `axui`, are available, and in Claude Code it puts them on your `PATH`.
+Injects iOS and Xcode version ground truth, so the model never insists that a newer OS "doesn't exist". It names the Xcode you've switched to (with `xcode-select` or `DEVELOPER_DIR`) and its iOS SDK. Claude Code, Codex, Cursor, and Pi receive the same text, and the MCP server includes it in its instructions. The hook also reports which of Axiom's bundled helpers, such as `xclog`, `axsym`, and `axui`, are available, and in Claude Code it puts them on your `PATH`.
 
 ### Subagent Skill Injection
 
@@ -81,7 +81,7 @@ It no longer maps error text to skills: compiler errors already name the problem
 
 **Event** – Before a `Read` of an `.ips`, legacy `.crash`, or `.xccrashpoint` file (Claude Code, Cursor, Pi)
 
-Advises running `xcsym crash --format=summary <path>` first (in Cursor, the `axiom_xcsym_crash` MCP tool). `xcsym` symbolicates against local dSYMs and tags the crash pattern, so the model analyzes structured output instead of a raw, unsymbolicated file. It isn't available on Codex, which has no `Read` tool to intercept.
+Advises running `axsym crash --format=summary <path>` first (in Cursor, the `axiom_axsym_crash` MCP tool). `axsym` symbolicates against local dSYMs and tags the crash pattern, so the model analyzes structured output instead of a raw, unsymbolicated file. It isn't available on Codex, which has no `Read` tool to intercept.
 
 ## Hook Outputs
 
