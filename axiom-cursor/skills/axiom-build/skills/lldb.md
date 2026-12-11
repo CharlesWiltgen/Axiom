@@ -122,7 +122,7 @@ Use `v` (not `po`) for reliable Swift value inspection. See Playbook 3 for detai
 
 | Exception Type | Typical Cause | Fix Pattern |
 |----------------|---------------|-------------|
-| `EXC_BAD_ACCESS` at low address | Force-unwrap nil optional | `guard let` / `if let` |
+| `EXC_BAD_ACCESS` at low address | Null dereference through an unsafe pointer, `unowned(unsafe)` reference or C/ObjC interop (a Swift `!` on nil traps as `EXC_BREAKPOINT` instead) | Find the nil source; check the pointer or reference before use |
 | `EXC_BAD_ACCESS` at high address | Use-after-free / dangling pointer | Check object lifetime, `[weak self]` |
 | `EXC_BREAKPOINT` | Swift runtime trap (bounds, unwrap, precondition) | Fix the violated precondition |
 | `SIGABRT` | Uncaught ObjC exception or `fatalError()` | Read the exception message, fix the root cause |

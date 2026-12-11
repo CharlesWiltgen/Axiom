@@ -194,7 +194,8 @@ Skipping this and guessing from the Common Causes list is the #1 way a 2.1 fix f
 ```bash
 # 1. Check crash logs in App Store Connect
 # Xcode Organizer > Crashes > Filter by version
-# Export the .ips and symbolicate with axsym:
+# Export the .ips and symbolicate with axsym. It needs that exact build's dSYM (the archive's, or
+# App Store Connect's); a rebuilt one won't match, so check images.missing in the output:
 axsym crash --format=summary <path-to-ips>
 # The `pattern_tag` field tells you the crash class at a glance:
 #   swift_forced_unwrap → nil-unwrap on reviewer's device (often a missing locale/permission path)
@@ -1179,7 +1180,7 @@ Run through this BEFORE every App Store submission to prevent rejections:
 ```
 App Completeness (2.1):
 ☐ Tested on latest shipping iOS version on physical device
-☐ Tested on at least 2 device sizes (iPhone SE, iPhone Pro Max)
+☐ Tested on at least 2 device sizes (iPhone SE, iPhone Pro Max), and on an iPad if the app runs on iPad (reviewers often test there)
 ☐ No placeholder text (search: Lorem, TODO, FIXME, placeholder, sample)
 ☐ All URLs resolve (support URL, privacy policy, in-app links)
 ☐ Demo credentials provided if login required (non-expiring)

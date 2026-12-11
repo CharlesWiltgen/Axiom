@@ -3,13 +3,13 @@
   "files": [
     {
       "path": ".cursor-plugin/plugin.json",
-      "sha256": "83047a11ac9cf665d382b831af3ae154fe0063eac655bc17e66ad87a65a42165",
-      "bytes": 578
+      "sha256": "67eff89a0ac1a2db64b90952d193b66f435b205e84edae56d019865829716faf",
+      "bytes": 579
     },
     {
       "path": "README.md",
-      "sha256": "5aec7c1526c61c66c9544cdca06f66343ec36d24807a60717a0e1bba89d56bea",
-      "bytes": 4457
+      "sha256": "bd1b9d9da1590115937928832d95120026e86896f49b282595539cc79c46d023",
+      "bytes": 4458
     },
     {
       "path": "agents/accessibility-auditor.md",
@@ -48,8 +48,8 @@
     },
     {
       "path": "agents/crash-analyzer.md",
-      "sha256": "585865d6045dd21d0f804c536f37224c5047c916e9890287abb2f717d64b7ce2",
-      "bytes": 15100
+      "sha256": "fe2d931db1eef9d7514abe4f8f9d6fc40af6d421fb9e9fc8d019f03fbee949e4",
+      "bytes": 15265
     },
     {
       "path": "agents/database-schema-auditor.md",
@@ -98,8 +98,8 @@
     },
     {
       "path": "agents/memory-auditor.md",
-      "sha256": "5b0399313abbadf9bc2dc75b2b0f7c1ddc40a75df7d63f657cf7a65f7e5f98b8",
-      "bytes": 13674
+      "sha256": "bc601feb947c3364110b9e2850e1f22b3014653135a3213a9cd169333fd64ecd",
+      "bytes": 14562
     },
     {
       "path": "agents/modernization-helper.md",
@@ -548,8 +548,8 @@
     },
     {
       "path": "skills/axiom-build/skills/lldb.md",
-      "sha256": "7c674656f044a0413845aac2a06a3d14bec80d0c4ca65f091218d37f874fccbc",
-      "bytes": 22912
+      "sha256": "696a0f723031e79c8bcd970f227b5fd29b7b8c7d2ad5ef1637aa60be4893014c",
+      "bytes": 23071
     },
     {
       "path": "skills/axiom-build/skills/xcode-debugging.md",
@@ -1598,8 +1598,8 @@
     },
     {
       "path": "skills/axiom-shipping/skills/app-store-diag.md",
-      "sha256": "97bf1d29139e93a423220e38925a8ea3b8fcaf26cbefa48db8c4338b7ad85400",
-      "bytes": 53432
+      "sha256": "d0dfb93b58fd3b737260c7ef906241955be741271d471ae5e71a2b276250660d",
+      "bytes": 53643
     },
     {
       "path": "skills/axiom-shipping/skills/app-store-ref.md",
@@ -1803,8 +1803,8 @@
     },
     {
       "path": "skills/axiom-tools/skills/axsym-ref.md",
-      "sha256": "44e4b5506d1c9624f354c18fa29d7f57c5402819ae507f943806a0b91e844863",
-      "bytes": 35182
+      "sha256": "bea35e0d745bac8a82601ee45cff28e9f9782179768c65102532601a3ec8c516",
+      "bytes": 35617
     },
     {
       "path": "skills/axiom-tools/skills/axui-ref.md",
@@ -1974,7 +1974,7 @@
   ],
   "totals": {
     "files": 394,
-    "bytes": 8374508
+    "bytes": 8376368
   },
   "excludedMirrors": 32,
   "classes": {
