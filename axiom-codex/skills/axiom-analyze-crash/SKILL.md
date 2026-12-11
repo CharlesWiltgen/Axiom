@@ -31,6 +31,8 @@ Interpret the JSON directly. The `pattern_tag` field tells you the crash categor
 
 In `crashed_thread.frames`, frames marked `inlined` were compiled into the physical frame below them (same `index` and `address`), and the topmost frame is where it crashed.
 
+axsym's JSON doesn't carry Application Specific Info (assertion message, NSException name and reason, abort payload); read it from the original report: `asi` in an `.ips`, the `Application Specific Information` section of a `.crash`.
+
 The exit code narrows the triage path:
 
 | Exit | Meaning | Next step |
@@ -41,7 +43,7 @@ The exit code narrows the triage path:
 | 3 | Main UUID mismatch | Different build than the archive on disk — `axsym find-dsym <uuid>` |
 | 4 | Main arch mismatch | Pass `--arch` to `axsym find-dsym` (arm64 vs arm64e) |
 | 5 | Tool error (a broken Xcode toolchain, or an I/O error walking a bundle). An explicit dSYM path that can't be read is not exit 5: that image is listed Missing with the cause | Real failure — read stderr |
-| 6 | Command timeout | Retry with `--no-spotlight`; if still timing out, atos is the bottleneck |
+| 6 | Command timeout: `xcrun --find atos` didn't answer, so atos never ran (a slow Spotlight query or one image's atos run only adds a line to `warnings[]`) | Rerun as `axsym crash <file> --no-symbolicate` for raw frames; check `xcode-select -p` |
 | 7 | Main matched, others missing/mismatched | Expected for stripped third-party frameworks |
 | 8 | Output write error | Real failure — check the `--output` path |
 | 129+ | axsym was killed by a signal (128 + its number). A trap is axsym's own crash: 132 SIGILL, 133 SIGTRAP, 134 SIGABRT, 136 SIGFPE, 138 SIGBUS, 139 SIGSEGV (MCP: the error text says `crashed`) | Not a verdict on the report: rerun once, then report it as an Axiom bug. 137 (SIGKILL) is usually the system killing an unsigned or quarantined binary: check its signature before blaming the input |
@@ -130,7 +132,7 @@ User pastes a `.ips`. The agent:
 1. Saves it to a temp path.
 2. Runs `axsym crash /tmp/crash.ips --format=standard`.
 3. Reads `pattern_tag` → `swift_forced_unwrap`.
-4. Reads the first frame of `crashed_thread` → `ContentView.body.getter`.
+4. Reads the top of `crashed_thread.frames`, past any `Swift runtime failure: …` frame → `ContentView.body.getter`, with its `file` and `line`.
 5. Reports: "Force-unwrap in `ContentView.body.getter` at line X. The pattern is consistent across all 3 frames. Fix: replace the `!` with `guard let` for the optional that becomes `nil`."
 
 ### dSYM UUID mismatch (exit 3)
@@ -157,11 +159,9 @@ Checking `images.missing` vs `images.mismatched` in the JSON disambiguates witho
 
 ### Command timeout (exit 6)
 
-Exit code is 6 after a long wait (typically >30s on default settings). The agent:
-1. First-line retry: `axsym crash <file> --no-spotlight --format=standard`. Spotlight is the most common slow source — skipping it tests whether Spotlight was the bottleneck.
-2. If the retry still exits 6: the hang is downstream of discovery (atos itself). Run `axsym crash <file> --no-symbolicate` to get raw frames (image + offset) without atos.
-3. If the retry succeeds: report the crash normally, and mention: "Spotlight was slow — if this repeats, consider setting `AXSYM_FRAMEWORK_SCAN_TIMEOUT` to a lower value or using `--dsym-paths` to skip discovery entirely."
-4. Reports: "axsym timed out on [Spotlight / atos]. [Retry outcome]. [Actionable next step based on which retry succeeded.]"
+Exit code is 6: `xcrun --find atos` didn't answer within axsym's per-command limit (10 s by default). A slow Spotlight query or atos run on one image doesn't exit 6; each leaves a line in `warnings[]`. The agent:
+1. Runs `axsym crash <file> --no-symbolicate --format=standard` and triages by `pattern_tag` plus `image_offset`.
+2. Reports: "axsym couldn't start atos; frames are unsymbolicated. Check `xcode-select -p` and `xcrun --find atos`, then rerun."
 
 Exit 6 is environmental, not a bug in the crash file — don't ask the user for a different crash.
 

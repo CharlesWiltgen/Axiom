@@ -218,7 +218,7 @@ except OSError as error:
 # binary keeps the executable bit but produces "exec format error" /
 # segfault on first call, leaving the agent confused about why a tool
 # the hook just announced doesn't actually work. axsym ships as a
-# ~1.2 MB arm64 Swift binary (1,172,024 bytes measured 2026-12-10); 500 KB
+# ~1.2 MB arm64 Swift binary (1,259,048 bytes at the cutover); 500 KB
 # leaves room for a smaller build and stays well above what an interrupted
 # download or disk-full mid-write produces, as axbuild's floor does. Codesign failures aren't caught — that
 # would warrant a full subprocess probe; an Intel host is handled below,
