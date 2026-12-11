@@ -1,6 +1,6 @@
 {
   "version": "0.2.0",
-  "generatedAt": "2026-12-11T00:12:46.303Z",
+  "generatedAt": "2026-12-11T01:30:08.830Z",
   "skills": {
     "axiom-accessibility": {
       "name": "axiom-accessibility",
@@ -37855,7 +37855,7 @@
     "axiom-tools--axsym-ref": {
       "name": "axiom-tools--axsym-ref",
       "description": "axsym symbolicates `.ips` (v1/v2), MetricKit (`MXCrashDiagnostic`), Apple's legacy `.crash` text reports, and Xcode Organizer `.xccrashpoint` bundles end-to-end and emits LLM-friendly JSON. It auto-detects format, discovers dSYMs from Archives/DerivedData/downloads, symbolicates frames via `atos`, categorizes the crash into a `pattern_tag`, and reports UUID/arch mismatches per image. Single binary, no dependencies beyond Xcode CLT.",
-      "content": "\n# axsym Reference (iOS/macOS Crash Symbolication)\n\naxsym symbolicates `.ips` (v1/v2), MetricKit (`MXCrashDiagnostic`), Apple's legacy `.crash` text reports, and Xcode Organizer `.xccrashpoint` bundles end-to-end and emits LLM-friendly JSON. It auto-detects format, discovers dSYMs from Archives/DerivedData/downloads, symbolicates frames via `atos`, categorizes the crash into a `pattern_tag`, and reports UUID/arch mismatches per image. Single binary, no dependencies beyond Xcode CLT.\n\n`.crash` text is the format Xcode Organizer exposes when a user chooses \"Show in Finder\" on a TestFlight crash. `.xccrashpoint` bundles nest `.crash` files under `Filters/Filter_<id>/Logs/` (with optional `LocallySymbolicated/` siblings). Point axsym at either the bundle path or the inner `.crash` directly — bundle inputs are walked automatically: the Filter dir with the most recent modification time wins, and the raw `.crash` is preferred over `LocallySymbolicated/`.\n\n## Invocation\n\naxsym has two front-ends over the same engine — the CLI and MCP tools; use whichever your harness provides:\n\n- **Claude Code** — `axsym` is on PATH as a bare command (Axiom's session hook adds the plugin's `tools/` folder). Run `axsym <subcommand>`; the examples below use this syntax. If `command -v axsym` finds nothing (hooks off or `--bare`), substitute `<plugin-root>/tools/axsym` in the examples, where `<plugin-root>` is two levels above the `Base directory for this skill:` path Claude Code printed when it loaded an Axiom skill. Report axsym unavailable only if that file is missing.\n- **Codex** — run `<plugin-root>/tools/axsym`, where `<plugin-root>` is the directory containing `.codex-plugin/plugin.json` (also in Axiom's startup context), unless `command -v axsym` confirms PATH availability; substitute that path in the examples. Check it is executable and run `--help` first. Codex also loads the MCP tools: prefer the binary, use them only if that check fails, and report the capability unavailable if neither works.\n- **Pi** — the binaries ship in the Axiom clone but are not on PATH unless the user linked them; Axiom's Pi session context lists any that are. If `command -v axsym` finds nothing, tell the user and point to the one-time setup at charleswiltgen.github.io/Axiom/start/pi-install#command-line-helpers rather than changing their PATH yourself.\n- **MCP clients** — the seven `axiom_axsym_*` tools below; your client may list them with a server prefix, such as `mcp__axiom__axiom_axsym_crash`. Map each example's subcommand and flags to the tool's inputs instead of running a bare `axsym`.\n\n| CLI subcommand | MCP tool | Required input | Flags → params |\n|---|---|---|---|\n| `axsym crash <file>` | `axiom_axsym_crash` | `file` | `--format`→`format`, `--dsym`→`dsym`, `--dsym-paths`→`dsymPaths`, `--filter`→`filter`, `--no-symbolicate`→`noSymbolicate`, `--prefer-locally-symbolicated`→`preferLocallySymbolicated`, `--from-metrickit`→`fromMetrickit`, `--no-cache`→`noCache`, `--no-spotlight`→`noSpotlight`, `--no-defaults`→`noDefaults` |\n| `axsym verify <file>` | `axiom_axsym_verify` | `file` | `--dsym`→`dsym`, `--dsym-paths`→`dsymPaths`, `--no-cache`→`noCache`, `--no-spotlight`→`noSpotlight`, `--no-defaults`→`noDefaults` |\n| `axsym find-dsym <uuid>` | `axiom_axsym_find_dsym` | `uuid` | `--arch`→`arch`, `--dsym-paths`→`dsymPaths`, `--no-cache`→`noCache`, `--no-spotlight`→`noSpotlight`, `--no-defaults`→`noDefaults` |\n| `axsym list-dsyms` | `axiom_axsym_list_dsyms` | — | `--source`→`source`, `--dsym-paths`→`dsymPaths` |\n| `axsym resolve --dsym <path> --load-addr <hex> <addr>...` | `axiom_axsym_resolve` | `dsym`, `loadAddr`, `addresses` (array) | `--arch`→`arch` |\n| `axsym triage <corpus.jsonl>` | `axiom_axsym_triage` | `file` | `--latest-version`→`latestVersion`, `--os-floor`→`osFloor`, `--min-users`→`minUsers` |\n| `axsym anonymize <file>` | `axiom_axsym_anonymize` | `file` | `--output`→`output` |\n\nOver MCP, crash and corpus inputs are file paths: there is no stdin (`-`), so save pasted crash text to a file first (or ask the user to). Pass absolute paths: relative ones resolve against the MCP server's working directory, which is also the only place the Frameworks dSYM scan looks, so pass the folders that hold the project's dSYMs (such as `Carthage/Build`; a repo root is walked in full, without that scan's 500ms limit) as `dsymPaths` to `crash`, `verify`, `find-dsym` or `list-dsyms`, never through the `AXSYM_DSYM_PATHS` environment variable. The server stops any call at 120s; if `crash`, `verify` or `find-dsym` time out, retry with `noDefaults` plus `dsymPaths`; `crash` and `verify` also take `dsym`. `crash` has no `output`; its report comes back in the response. Reports are always JSON (no `--human`). When the CLI exits non-zero after writing a report, the response is the report followed by a `(axsym exit N: …)` line; route on N as the exit-code tables below describe; with no report, the response is `axsym failed (exit N): …` text.\n\n## When to Use\n\n- **Triaging a new `.ips`** — full pipeline in one call, structured JSON out\n- **TestFlight crashes** — paired with `axsym verify` to diagnose UUID mismatches\n- **MetricKit crashes** — write `MXCrashDiagnostic.jsonRepresentation()` to disk and run `crash`\n- **Explaining why a crash is unsymbolicated** — `verify` tells you per-image UUID/arch mismatch\n- **Inventorying local dSYMs** — `list-dsyms` enumerates archives + DerivedData\n- **Scrubbing a user's crash for a fixture** — `anonymize` preserves dSYM UUIDs (correlation keys) while scrubbing PII\n\n**Building an in-app crash reporter?** That's the CrashReportExtension framework, not axsym — see `axiom-performance (skills/metrickit-ref.md Part 10)`.\n\n**Do not use `axsym crash` for hangs.** `crash` rejects `.ips` files with `bug_type=298` (exit 1, `\"error\":\"hang_report\"` on stdout). Use `axsym triage` with `kind: \"hang\"` in the NormalizedReport for hang classification, or see `axiom-performance (skills/hang-diagnostics.md)` for single-hang investigation.\n\n## Critical Best Practices\n\n**Start with `crash`.** It runs the full pipeline (parse → discover dSYMs → symbolicate → categorize → emit JSON). Only reach for `resolve`, `find-dsym`, or `verify` when `crash` surfaces a specific problem.\n\n**Read `pattern_tag` first.** It's the most compact signal about what kind of crash you're looking at. Map it to the agent's fix-guidance table before reading frames.\n\n**Trust exit codes.** Non-zero codes say *why* symbolication was incomplete — don't assume a crashed call means the tool failed.\n\n**Anonymize before committing a fixture.** The `anonymize` subcommand is format-aware (handles `.ips` v1/v2, MetricKit, and legacy `.crash` text) and intentionally preserves dSYM UUIDs so anonymized fixtures still symbolicate against your dSYMs.\n\n## Subcommands\n\n### crash — Full Pipeline\n\n```bash\naxsym crash --format=summary <file>             # small tier (~2KB target, warns past 4KB)\naxsym crash --format=standard <file>            # default (~12KB target, warns past 50KB)\naxsym crash --format=full <file>                # all threads (warns past 100KB)\naxsym crash --from-metrickit <file>             # force MetricKit (skip auto-detect)\naxsym crash --dsym <path> <file>                # explicit dSYM (applies to every image)\naxsym crash --dsym-paths <a>:<b> <file>         # extra dSYM search roots\naxsym crash --no-symbolicate <file>             # skip atos; keep raw frames\naxsym crash --no-cache <file>                   # bypass UUID cache\naxsym crash --no-spotlight <file>               # skip mdfind lookups\naxsym crash --no-defaults <file>                # skip Archives/DerivedData/Downloads/Toolchain/Frameworks(cwd) walks (fast triage)\naxsym crash --output <path> <file>              # write JSON to a file\naxsym crash --human <file>                       # terse prose summary instead of JSON (for a person)\naxsym crash - < crash.ips                       # read from stdin (for pasted content)\naxsym crash crash.crash                         # legacy Apple text format (Organizer export)\naxsym crash Foo.xccrashpoint                    # Xcode Organizer bundle (auto-walks to inner .crash)\naxsym crash --filter 0.8.60-Any Foo.xccrashpoint  # bundle with multiple Filter_* dirs: pick the one whose name contains this substring (use a dash-bounded fragment to avoid matching \"1.0\" against \"11.0.0\")\naxsym crash --prefer-locally-symbolicated Foo.xccrashpoint  # use Logs/LocallySymbolicated/*.crash instead of raw\n```\n\nAccepted inputs: `.ips` (v1 and v2 JSON), MetricKit `MXCrashDiagnostic` JSON, Apple's legacy `.crash` text format, and `.xccrashpoint` directory bundles. The file extension doesn't matter for non-bundle inputs — format is auto-detected from content. The `.xccrashpoint` suffix is matched case-insensitively (APFS/HFS+ are case-insensitive by default). For `.xccrashpoint` bundles, axsym walks `Filters/Filter_*/Logs/` and picks one `.crash` file: the Filter dir with the most recent modification time (override with `--filter <substring>` — substring, not segment-anchored, so prefer dash-bounded fragments like `0.8.60-Any`), raw copy preferred over `LocallySymbolicated/` (override with `--prefer-locally-symbolicated` to keep Xcode's atos output instead of re-symbolicating). The original bundle path is surfaced in `input.bundle` so consumers can tell where the resolved `.crash` came from.\n\n**Unsupported input returns exit 2** with a structured JSON reject on stdout (`{\"error\":\"unsupported_format\", …}`) so agents can route on the error field instead of scraping stderr. See the Exit Codes section below.\n\n**Output is compact JSON by default** (single-line, token-lean for LLM consumers); every report subcommand (`crash`, `resolve`, `find-dsym`, `list-dsyms`, `verify`) takes `--human` for a terse prose rendering, and `… | jq .` gives indented JSON. `anonymize` is the exception — its output is a crash document in the `.ips` wire format (compact header line + pretty payload), not a report, so it has no `--human`.\n\n**Flags can precede or follow the file path.** Both `axsym crash --format=summary <file>` and `axsym crash <file> --format=summary` are accepted.\n\n### verify — dSYM Match Diagnostics\n\n```bash\naxsym verify <file>\naxsym verify <file> --dsym <path>\naxsym verify <file> --dsym-paths <a>:<b>\naxsym verify <file> --no-cache\naxsym verify <file> --no-spotlight\n```\n\nReports which images are matched, mismatched (UUID or arch), and missing. Use when `crash` exits non-zero to pinpoint *which* dSYM is wrong. Takes the same inputs as `crash`, `.xccrashpoint` bundles included: it makes the default `.crash` pick (verify takes neither `--filter` nor `--prefer-locally-symbolicated`) and reports the bundle in `input.bundle`.\n\n### resolve — Single-Address Resolution\n\n```bash\naxsym resolve --dsym <path> --load-addr <hex> <addr>...\naxsym resolve --dsym /bin/ls --load-addr 0x100000000 0x10000aabb 0x10000bbcc\naxsym resolve --dsym <path> --load-addr <hex> --arch arm64 <addr>...\n```\n\nHands raw addresses to `atos` against a specific dSYM. Useful for one-off address resolution outside a crash context.\n\n### find-dsym — Locate dSYM by UUID\n\n```bash\naxsym find-dsym <uuid>\naxsym find-dsym <uuid> --arch arm64\naxsym find-dsym <uuid> --dsym-paths <a>:<b>\naxsym find-dsym <uuid> --no-cache\naxsym find-dsym <uuid> --no-spotlight\n```\n\nWalks the same discovery chain as `crash` minus step 1 (`find-dsym` takes no `--dsym`) — see \"dSYM Discovery Order\" below for the authoritative order.\n\n### list-dsyms — Inventory\n\n```bash\naxsym list-dsyms\naxsym list-dsyms --source=archives      # only Archives\naxsym list-dsyms --source=deriveddata   # only DerivedData\naxsym list-dsyms --source=downloads\naxsym list-dsyms --source=toolchain\naxsym list-dsyms --source=frameworks\naxsym list-dsyms --source=env\naxsym list-dsyms --source=all           # default\naxsym list-dsyms --dsym-paths <a>:<b>\n```\n\n### triage — Corpus Classification\n\n```bash\naxsym triage < corpus.jsonl                                    # read NormalizedReport JSONL from stdin\naxsym triage corpus.jsonl                                      # or from a file\naxsym triage --latest-version 2.1.1 < corpus.jsonl            # flag issues older than this version\naxsym triage --os-floor 26.0 < corpus.jsonl                   # flag issues below this OS floor\naxsym triage --min-users 5 < corpus.jsonl                     # flag issues with fewer affected users\naxsym triage --latest-version 2.1.1 --os-floor 26.0 --min-users 5 < corpus.jsonl  # all thresholds\n```\n\nInput: one NormalizedReport JSON object per line (JSONL). Each report describes one grouped issue from Sentry or App Store Connect — `provider`, `issue_id`, `kind` (`crash` or `hang`), `impact`, `threads[]` with `frames[]` where each frame carries `in_app`. See `axiom-shipping (skills/production-triage.md)` for the full schema and provider fetch workflow.\n\nOutput: a single TriageResult JSON object to stdout with:\n- `summary` — total/crashes/hangs/skipped/clusters/flagged_noise/candidate_families\n- `issues[]` — per-issue `pattern_tag`, `pattern_confidence`, `pattern_rule_id`, `cluster_key`, `cluster_confidence`, `noise_flags[]` (each `{class, rule_id, deprioritize_safety, reason}` — `deprioritize_safety` rates how safe acting on the flag is, NOT match strength), `top_frames`\n- `clusters[]` — mechanical groupings by signature with `cluster_key`, `cluster_confidence`, `dominant_pattern_tag`, `issue_ids[]`, `total_users`, `total_events`\n- `errors[]` — malformed or unclassifiable reports (run still exits 0)\n\n**Network-free.** No symbolication, no dSYM discovery, no `atos`, no environment capture. Provider-symbolicated frames arrive via the NormalizedReport.\n\n**Accepts hangs.** Unlike `axsym crash`, `triage` accepts `kind: \"hang\"` and classifies them with `anr_idle_runloop` / `anr_main_thread_block` tags. The `noise.anr_suspension.v1` rule automatically flags idle-runloop hangs as likely background suspension false-positives.\n\n**Exit codes:** 0 = success (including \"some reports skipped\" — see `errors[]`); 1 = usage error / unreadable stream / invalid flags; 8 = output write error. Never non-zero for \"found noise.\"\n\n### anonymize — Scrub PII for Fixtures\n\n```bash\naxsym anonymize <file>                   # anonymized content to stdout (.ips, MetricKit, or .crash)\naxsym anonymize --output <path> <file>   # write to file\naxsym anonymize - < crash.ips            # read from stdin\n```\n\n**Scrubs:**\n- Bundle IDs (`bundle_id`, `bundleID`, `bundleIdentifier`, `CFBundleIdentifier`, `codeSigningID`, `coalitionName`) → `com.example.redacted`\n- Process names: `procName`, `app_name`, `responsibleProc` → `MyApp`; `parentProc` → `launchd`; `termination.byProc` → `MyApp` when it names the process itself (a self-kill), and kept as written when anything else ended it\n- The root `name` (in an `.ips` header, the process name) and binary names (`usedImages[].name`, MetricKit `binaryName`) → `App`, except `dyld`, `dyld_sim`, `libsystem_pthread.dylib`, `libdispatch.dylib` and empty names, which are kept because MetricKit finds its main image through them, so anonymized output finds the same one\n- Account and device IDs: `crashReporterKey`, `sessionID`, `incident_id`, `incident`, `deviceIdentifier`, `deviceUDID` → zero UUID; `userID` → `501`, string or number; `codeSigningTeamID` → `0000000000`\n- In every string and every `.crash` line:\n  - UUIDs other than dSYM UUIDs → zero UUID\n  - every home folder, `/Users/<name>` → `/Users/REDACTED`\n  - app bundle paths: a path component ending in `.app` or `.appex` → `App.app` / `App.appex`, and the next path component after it, up to a dot (usually the executable, but also `Frameworks`, `Contents` or `Info` of `Info.plist`), or the executable after `Contents/MacOS/` → `App`; a bundle name with a space or punctuation is taken only when a `/` follows it and it is followed by `Contents/` or inside `Applications`, `PlugIns`, `Extensions`, `Payload`, `Wrapper` (an iOS app on a Mac), `Watch`, `AppClips`, a UUID-named container or an Xcode products folder (`Debug-iphoneos`); a bare `Name.app` or `Name.appex` word → `App.app` / `App.appex`\n  - `.framework` names at the end of a string or before `/` (so `com.framework.*` reverse-DNS segments aren't mangled) → `Framework.framework`\n  - IPv4 addresses, and IPv6 addresses written in full (seven or more groups); shortened forms with `::` (`fe80::1`, `2001:db8::1`) are kept\n- `.crash` header keys that always carry PII: `Process`, `Identifier`, `Parent Process`, `Coalition`, `Terminating Process`, `Hardware Model`, `AppVariant` — rewritten to deterministic placeholders while preserving column padding so a human can sanity-check the result\n- `.crash` process name (everything before `[pid]` on the `Process:` line, spaces and punctuation included) → `App` wherever it appears\n\n**Not scrubbed:** the app's name or bundle ID outside the keys and paths above: in symbol names (a Swift symbol keeps its module name, often the app's), thread and queue names, or a termination reason's prose; a bundle or executable name holding a space outside the folders listed above (`/A/Notes.app/Secret Notes Pro` keeps ` Notes Pro`, `/A/Secret App.app` keeps `Secret`), since there it can't be told from prose; a spaced bundle name with nothing after it (`/Applications/Secret App.app` is kept whole); a framework's executable after `Name.framework/`; in `.crash`, image names other than the process's on frame and Binary Images lines; and `.ips` `os_fault.process` and `modelCode`.\n\n**Preserves:**\n- dSYM UUIDs — `slice_uuid`, `usedImages[].uuid`, MetricKit `binaryUUID` — so anonymized output still symbolicates against matching dSYMs\n- Thread names (`threads[].name`, e.g. `com.apple.main-thread`) — Apple infrastructure labels, not PII; keeping them preserves debug context\n- Library identifiers inside nested library structures (same rationale as thread names)\n- Structural fields categorize and symbolicate rules depend on (exception type, codes, subtype, thread state, frame offsets)\n\n## Output Schema\n\nTop-level JSON emitted by `crash`:\n\n```json\n{\n  \"tool\": \"axsym\",\n  \"version\": \"0.1.0-dev\",\n  \"format\": \"standard\",\n  \"environment\": {\n    \"atos_version\": \"...\",\n    \"clt_version\": \"...\",\n    \"xcode_path\": \"/Applications/Xcode.app\"\n  },\n  \"input\": {\n    \"path\": \"testdata/crashes/ips_v2/swift_forced_unwrap.ips\",\n    \"format\": \"ips_json_v2\",  // one of: ips_json_v1 | ips_json_v2 | metrickit_json | apple_crash_text\n    \"bundle\": \"/path/to/Foo.xccrashpoint\"  // omitted unless input was a .xccrashpoint bundle\n  },\n  \"crash\": {\n    \"app\": { \"name\": \"...\", \"version\": \"...\", \"bundle_id\": \"...\" },\n    \"os\": { \"platform\": \"iOS\", \"version\": \"17.5\", \"is_simulator\": false },\n    \"arch\": \"arm64\",\n    \"exception\": { \"type\": \"EXC_BREAKPOINT\", \"codes\": \"0x1\", \"subtype\": \"...\", \"signal\": \"SIGTRAP\" },\n    \"termination\": { \"namespace\": \"SIGNAL\", \"code\": \"0x5\" },\n    \"pattern_tag\": \"swift_forced_unwrap\",\n    \"pattern_confidence\": \"high\",\n    \"pattern_rule_id\": \"R-swift-unwrap-01\",\n    \"pattern_reason\": \"exception.subtype matched '...unexpectedly found nil...'\",\n    \"crashed_thread\": { \"index\": 0, \"triggered\": true, \"frames\": [...] },\n    \"other_threads_top_frames\": [...],\n    \"all_threads\": [...]\n  },\n  \"images\": { \"matched\": [...], \"mismatched\": [...], \"missing\": [...] },\n  \"images_summary\": { \"matched_count\": 1, \"mismatched_count\": 0, \"missing_count\": 0 },\n  \"warnings\": [],\n  \"size_warning\": \"report size 54321 bytes exceeds 51200 bytes; consider --format=summary for triage\"\n}\n```\n\n### Tiers\n\n| Tier | Design target | Warns past | Contains |\n|---|---|---|---|\n| `summary` | ~2 KB | 4 KB | App, OS, exception, pattern_tag, crashed-thread top 5 frames, `images_summary` |\n| `standard` | ~12 KB | 50 KB | + full crashed thread, other threads' top frames, `images` |\n| `full` | n/a | 100 KB | + `all_threads` (every thread, every frame) |\n\nDesign targets are aspirational — small/typical crashes hit them. Real production crashes from framework-heavy apps regularly exceed them without indicating anything pathological (the `images` array dominates standard size: ~150–300 bytes per image × 45–150 images is typical). The warn threshold is what axsym actually flags via `size_warning` in output.\n\n## Exit Codes\n\nExit codes are subcommand-specific. Usage errors, tool errors, timeouts, and output errors are shared across all subcommands. Symbolication-specific codes (2/3/4/7) vary in meaning between `crash` and `verify`.\n\n**Shared across all subcommands:**\n\n| Code | Meaning |\n|---|---|\n| 0 | Success |\n| 1 | Usage error (bad flags, missing required args) |\n| 5 | Tool error: the toolchain is broken (`xcrun --find atos` fails, checked just before the first atos call, so `--no-symbolicate` works without Xcode), `verify`'s explicit `--dsym` can't be read (`crash` keeps its report and lists that image Missing with the cause), an I/O error walking a bundle, or another subprocess or input failure such as `resolve`'s atos failing, `anonymize` given an unrecognized format, or `list-dsyms --source=toolchain` when `xcode-select` fails; read stderr |\n| 6 | Command timeout |\n| 8 | Output write error (e.g., `--output` path unwritable) |\n| 129+ | axsym was killed by a signal (128 + its number). A trap (132 SIGILL, 133 SIGTRAP, 134 SIGABRT, 136 SIGFPE, 138 SIGBUS, 139 SIGSEGV) is axsym's own crash, not a verdict on the input: rerun once, then report it as a bug. 137 (SIGKILL) is usually the system killing an unsigned or quarantined binary |\n\n**`crash` — main-image-centric:**\n\n| Code | Meaning | First thing to do |\n|---|---|---|\n| 0 | All images matched | — |\n| 2 | Input not found / unreadable / unsupported format OR no dSYM found for the main image. The main image is the first used image: for `.ips` and `.crash` that's the crashed process's own executable (Apple's for `xctest`, a UI-test runner or `swiftpm-testing-helper`, so exit 2 is expected there; a Debug build's default `DEBUG_INFORMATION_FORMAT=dwarf` makes no dSYM either, yet its frames carried symbol, file and line because the build's intermediate files were on disk when the app crashed, measured); for MetricKit, which lists no images, it's the image of the frame dyld's `start` calls (your app's `main`), found on the crashed thread or else another thread; when no thread reaches dyld (a truncated stack, a secondary thread alone), a guess from the crashed thread: its outermost named frame outside dyld, libsystem_pthread and libdispatch, else its outermost named frame, else its outermost frame; the guess can name a system library | Check the path exists. Expected for Apple executables and `dwarf` builds: check your own frames instead (`--format=standard` lists the whole crashed thread). For your own binary, fetch its dSYM or pass its folder in `--dsym-paths`, or rebuild with `DEBUG_INFORMATION_FORMAT=dwarf-with-dsym` (a `dwarf` build has none); then rerun with `--no-cache`, since the miss is cached for an hour |\n| 3 | Main app UUID mismatch; only with an explicit `--dsym`, since discovery matches by UUID | `axsym find-dsym <uuid>` against the exact UUID from the crash |\n| 4 | Main app arch mismatch, including a discovered dSYM with the right UUID but the wrong slice | User is on a different slice (arm64e vs arm64); use `find-dsym --arch` |\n| 7 | Main matched and other images missing/mismatched | Partial success — frames in images whose dSYMs matched symbolicate, the rest won't |\n\n**`verify` — per-image-centric (note the 7 vs crash difference):**\n\n| Code | Meaning |\n|---|---|\n| 2 | Input not found / unreadable / unsupported format, or an empty `.xccrashpoint` bundle (message on stderr) |\n| 3 | Any image has a UUID mismatch with an explicitly-overridden dSYM |\n| 4 | Any image has an arch-slice mismatch with its dSYM |\n| 7 | Any missing images (with or without matches — NOT \"main matched + others missing\") |\n\n**`find-dsym` — lookup-centric:**\n\n| Code | Meaning |\n|---|---|\n| 0 | Match — dSYM located |\n| 2 | Miss — nothing found across every discovery source |\n\n**`resolve`:** 2 = the `--dsym` path does not exist; otherwise success/failure only (0/1/5/6/8).\n\n**`anonymize`:** 2 = input not found or unreadable; otherwise 0/1/5/8.\n\n**`list-dsyms`:** success/failure only (0/1/5/8); no symbolication-specific codes.\n\nOn hang input (`bug_type=298`), `crash` exits 1 after writing a JSON reject to stdout of shape `{\"tool\":\"axsym\",\"error\":\"hang_report\",\"message\":\"...\",\"input\":\"...\",\"routing\":\"...\"}`. Route the user to hang-diagnostics when you see `\"error\":\"hang_report\"`. An EXC_RESOURCE report whose subtype says `NON-FATAL` or `WARNING` gets the same exit 1 with `\"error\":\"non_fatal_resource\"` (unless the SwiftUI update-loop rule fires, which lets it through as a crash): route it to `axiom-performance`.\n\nOn unsupported input (anything that isn't `.ips`, MetricKit, Apple `.crash` text, or a `.xccrashpoint` bundle), `crash` exits 2 after writing `{\"tool\":\"axsym\",\"error\":\"unsupported_format\",\"message\":\"...\",\"input\":\"...\",\"routing\":\"...\"}` to stdout. The routing field names the accepted formats.\n\nA `.xccrashpoint` directory that exists but doesn't contain `Filters/Filter_*/Logs/*.crash` is a **distinct** error — `crash` exits 2 with `{\"error\":\"empty_bundle\",\"routing\":\"...\"}`. Agents should route the two cases separately: `unsupported_format` means the user gave axsym the wrong file type; `empty_bundle` means the bundle is right but corrupt or stripped (re-export from Xcode Organizer).\n\nIf the resolver hits a real I/O error walking the bundle (permission denied, stale NFS handle, etc.), `crash` and `verify` exit 5 (tool error) rather than mislabeling the bundle as empty.\n\n## Pattern Tag Catalog\n\nEvery `pattern_tag` axsym can emit, with the rule that fires it:\n\n| pattern_tag | Rule ID | Confidence | Signal |\n|---|---|---|---|\n| `swift_forced_unwrap` | R-swift-unwrap-01 | high | Subtype contains \"unexpectedly found nil...\" |\n| `swift_concurrency_violation` | R-swift-conc-01 | high | `_swift_task_isCurrentExecutor` in subtype |\n| `swift_fatal_error` | R-swift-fatal-01 | high | Swift runtime failure + `_fatalError` / `_preconditionFailure` / `_assertionFailure` sentinel frame |\n| `zombie_or_heap_corruption` | R-zombie-01 | heuristic | `libgmalloc` / `NSZombie` image in the crashed thread |\n| `stack_overflow` | R-stack-overflow-01 | heuristic | `KERN_PROTECTION_FAILURE` with fault within 1 page of SP |\n| `bad_memory_access` | R-bad-access-01 | high | `EXC_BAD_ACCESS` with `KERN_INVALID_ADDRESS` |\n| `illegal_instruction` | R-illegal-inst-01 | high | `EXC_BAD_INSTRUCTION` |\n| `exc_guard` | R-exc-guard-01 | high | `EXC_GUARD` |\n| `objc_exception` | R-objc-exc-01 | high | `EXC_CRASH`/SIGABRT with `objc_exception_throw` frame |\n| `main_thread_checker_violation` | R-mtc-01 | high | `main_thread_checker.dylib` in crashed frames |\n| `abort` | R-abort-01 | high | SIGABRT with `abort`/`__abort_with_payload` frame |\n| `watchdog_termination` | R-watchdog-01 | high | Termination namespace FRONTBOARD/SPRINGBOARD/ASSERTIOND + code 0x8BADF00D |\n| `user_force_quit` | R-user-quit-01 | high | FRONTBOARD + 0xDEADFA11 |\n| `background_task_expired` | R-bg-expired-01 | high | code 0xBAADCA11 (any namespace) |\n| `data_protection_violation` | R-data-prot-01 | high | code 0xdead10cc (any namespace) |\n| `code_signing_killed` | R-code-sign-01 | high | code matches `0xc51bad0[0-9a-f]` (case-insensitive, any namespace) |\n| `jetsam_oom` | R-jetsam-01 | high | `EXC_RESOURCE` with `MEMORY` subtype OR `termination.reason` contains `per-process-limit` / `vm-pageshortage` |\n| `cpu_resource_fatal` | R-cpu-fatal-01 | high | `EXC_RESOURCE` CPU/WAKEUPS FATAL (excludes NON-FATAL) |\n| `swiftui_update_loop` | R-swiftui-loop-01 | low | ≥100 consecutive `AG::Graph::update_*` frames from the top |\n| `unclassified` | — | low | No rule matched — raw fields are in `pattern_reason` |\n\n## dSYM Discovery Order\n\nSources are tried first-hit-wins in this exact order:\n\n1. **Explicit path** — `--dsym`; applies to every image, so with it the other images report a UUID mismatch instead of being searched\n2. **UUID cache** — `~/Library/Caches/axsym/uuid-index.json` (skip with `--no-cache`). A miss is remembered for an hour (`negative.json`) and means only that Archives, DerivedData and Downloads were searched to completion: for that hour those three are skipped for that UUID, and every other source is searched again. A hit in `--dsym-paths` clears the miss. No miss is cached under `--no-defaults`, or when one of those three searches was incomplete (an unreadable folder, a dSYM still being written). A rebuild can keep the UUID (a `dwarf` → `dwarf-with-dsym` rebuild did, measured), so after rebuilding pass `--no-cache`, or the dSYM's folder in `--dsym-paths`\n3. **Spotlight** — one batched `mdfind` query on `com_apple_xcode_dsym_uuids` per run (skip with `--no-spotlight`); a Spotlight timeout warns and the folders still answer\n4. **Archives** — `~/Library/Developer/Xcode/Archives/**`\n5. **DerivedData** — `~/Library/Developer/Xcode/DerivedData/**`\n6. **Frameworks (cwd scan)** — walks the current working directory (no flag adds roots to this scan) for `*.xcframework`, `Carthage/Build`, and Pods layouts. Bounded by `AXSYM_FRAMEWORK_SCAN_TIMEOUT` (a duration such as `500ms` or `30s`, or integer seconds; default `500ms`) so an unrelated monorepo checkout can't stall discovery. An exhausted budget ends the scan as incomplete and the chain continues; a cached miss never covers this scan.\n7. **Downloads** — `~/Downloads/**` (for drag-and-dropped `App.dSYM.zip` files)\n8. **Toolchain** — current Xcode toolchain (system Swift dylibs bundled with Xcode.app)\n9. **Extra roots** (source `env`) — `--dsym-paths` (colon-separated), searched last; without the flag, `AXSYM_DSYM_PATHS` instead. The flag replaces the variable rather than adding to it\n\nWithin a run, each root is walked at most once: a walk stops at a match and resumes for the next image. Each DWARF file's UUIDs are read once, in process. Symlinked roots and bundles are followed. A framework scan its budget cut short is reused as far as it got. `find-dsym` follows the same chain minus step 1 (it takes no `--dsym`). `list-dsyms --source=<name>` restricts scanning to a single root by name. A Missing image's `reason` names what was searched, what a cached miss skipped and what was left incomplete, for example `not found in cache, frameworks, toolchain; skipped Spotlight (--no-spotlight), Archives, DerivedData, Downloads (cached miss)`.\n\nThe retired `XCSYM_*` variables still work, with a warning on stderr (and in `crash`'s `warnings[]`); rename them `AXSYM_*`. When both are set, the `AXSYM_*` one wins.\n\n## Troubleshooting\n\n| Symptom | Likely cause | Fix |\n|---|---|---|\n| Exit 2, \"main dSYM missing\" | No archive for that UUID on this machine, or a miss cached in the last hour skipped Archives, DerivedData and Downloads (the Missing `reason` says so) | Download the archive from App Store Connect and rerun with `--no-cache` (the failed run cached the miss for an hour); or pass its location in `--dsym-paths`, which is searched even then (`AXSYM_DSYM_PATHS` applies only without that flag) |\n| Exit 3, main UUID mismatch | Crash came from a different build than the archive on disk | `axsym find-dsym <uuid>` against the exact UUID from the crash |\n| Exit 4, main arch mismatch | arm64 vs arm64e slice mismatch | Pass `--arch` to `find-dsym`; verify the archive contains the slice |\n| Exit 7, \"main matched, others missing\" | Third-party frameworks shipped without dSYMs | Expected for stripped dependencies; main app frames symbolicate |\n| Exit 2 with `empty_bundle` on `.xccrashpoint` | Bundle has no `Filters/Filter_*/Logs/*.crash` (corrupt or stripped) | Pull a fresh export from Xcode Organizer; or point axsym at a specific `.crash` inside the bundle |\n| Exit 5 on `.xccrashpoint` (tool error) | Permission denied / stale mount walking `Filters/` | Check mount health and `ls -la Foo.xccrashpoint/Filters` |\n| `.xccrashpoint` with multiple builds returns the wrong one | Default picks the Filter dir with the most recent modification time | Use `--filter <substring>` to select a specific build by version/platform — prefer dash-bounded fragments like `0.8.60-Any` |\n| `pattern_tag=\"unclassified\"` | No rule matched | Read `pattern_reason` for inspected fields; file a gap report |\n| `size_warning` in output | Tier exceeded its warn threshold (4 KB summary / 50 KB standard / 100 KB full) | Switch to the next smaller tier — the warning text names it |\n| `{\"error\":\"hang_report\"}` on stdout, exit 1 | `.ips` is a hang (`bug_type=298`), not a crash | Use hang-diagnostics skill; `crash` rejects hangs by design |\n| `{\"error\":\"non_fatal_resource\"}` on stdout, exit 1 | `.ips` is an `EXC_RESOURCE` whose subtype says `NON-FATAL` or `WARNING` | Route to `axiom-performance`; not a crash |\n| `crash`/`verify` takes several seconds on a long-lived dev machine | The first run reads every dSYM's UUIDs under the default roots (`~/Library/Developer/Xcode/DerivedData/**` above all): a 71-image simulator crash against 525 DWARF files took about 5.5 s, measured. For an hour, later runs skip Archives, DerivedData and Downloads for cached misses (under a second) | Add `--no-defaults` to bypass all default search roots (Archives/DerivedData/Downloads/Toolchain/Frameworks(cwd)) — symbolicates from `--dsym`, the UUID cache, Spotlight and `--dsym-paths` (or `AXSYM_DSYM_PATHS` without it) only; add `--no-cache`/`--no-spotlight` to narrow further. Images found nowhere report Missing |\n\n## Resources\n\n**Skills**: axiom-tools (skills/xclog-ref.md), axiom-build (skills/lldb.md, skills/lldb-ref.md, skills/xcode-debugging.md), axiom-performance (skills/memory-debugging.md, skills/metrickit-ref.md, skills/hang-diagnostics.md), axiom-shipping (skills/testflight-triage.md, skills/production-triage.md, skills/app-store-diag.md, skills/app-store-submission.md)\n\n**Agents**: crash-analyzer (single crash file: axsym crash + pattern_tag → fix guidance), triage-analyzer (corpus triage: fetch Sentry/ASC → axsym triage → ranked report), simulator-tester (auto-runs axsym on crashes during test runs), test-failure-analyzer + test-debugger (symbolicate test-generated `.ips` artifacts), memory-auditor (correlates jetsam/heap-corruption tags with leak patterns), concurrency-auditor (correlates `swift_concurrency_violation` with @MainActor gaps), energy-auditor (correlates CPU/watchdog/background terminations with energy anti-patterns)\n\n**Commands**: `/axiom:analyze-crash` (single crash), `/axiom:triage` (corpus triage)\n",
+      "content": "\n# axsym Reference (iOS/macOS Crash Symbolication)\n\naxsym symbolicates `.ips` (v1/v2), MetricKit (`MXCrashDiagnostic`), Apple's legacy `.crash` text reports, and Xcode Organizer `.xccrashpoint` bundles end-to-end and emits LLM-friendly JSON. It auto-detects format, discovers dSYMs from Archives/DerivedData/downloads, symbolicates frames via `atos`, categorizes the crash into a `pattern_tag`, and reports UUID/arch mismatches per image. Single binary, no dependencies beyond Xcode CLT.\n\n`.crash` text is the format Xcode Organizer exposes when a user chooses \"Show in Finder\" on a TestFlight crash. `.xccrashpoint` bundles nest `.crash` files under `Filters/Filter_<id>/Logs/` (with optional `LocallySymbolicated/` siblings). Point axsym at either the bundle path or the inner `.crash` directly — bundle inputs are walked automatically: the Filter dir with the most recent modification time wins, and the raw `.crash` is preferred over `LocallySymbolicated/`.\n\n## Invocation\n\naxsym has two front-ends over the same engine — the CLI and MCP tools; use whichever your harness provides:\n\n- **Claude Code** — `axsym` is on PATH as a bare command (Axiom's session hook adds the plugin's `tools/` folder). Run `axsym <subcommand>`; the examples below use this syntax. If `command -v axsym` finds nothing (hooks off or `--bare`), substitute `<plugin-root>/tools/axsym` in the examples, where `<plugin-root>` is two levels above the `Base directory for this skill:` path Claude Code printed when it loaded an Axiom skill. Report axsym unavailable only if that file is missing.\n- **Codex** — run `<plugin-root>/tools/axsym`, where `<plugin-root>` is the directory containing `.codex-plugin/plugin.json` (also in Axiom's startup context), unless `command -v axsym` confirms PATH availability; substitute that path in the examples. Check it is executable and run `--help` first. Codex also loads the MCP tools: prefer the binary, use them only if that check fails, and report the capability unavailable if neither works.\n- **Pi** — the binaries ship in the Axiom clone but are not on PATH unless the user linked them; Axiom's Pi session context lists any that are. If `command -v axsym` finds nothing, tell the user and point to the one-time setup at charleswiltgen.github.io/Axiom/start/pi-install#command-line-helpers rather than changing their PATH yourself.\n- **MCP clients** — the seven `axiom_axsym_*` tools below; your client may list them with a server prefix, such as `mcp__axiom__axiom_axsym_crash`. Map each example's subcommand and flags to the tool's inputs instead of running a bare `axsym`.\n\n| CLI subcommand | MCP tool | Required input | Flags → params |\n|---|---|---|---|\n| `axsym crash <file>` | `axiom_axsym_crash` | `file` | `--format`→`format`, `--dsym`→`dsym`, `--dsym-paths`→`dsymPaths`, `--filter`→`filter`, `--no-symbolicate`→`noSymbolicate`, `--prefer-locally-symbolicated`→`preferLocallySymbolicated`, `--from-metrickit`→`fromMetrickit`, `--no-cache`→`noCache`, `--no-spotlight`→`noSpotlight`, `--no-defaults`→`noDefaults` |\n| `axsym verify <file>` | `axiom_axsym_verify` | `file` | `--dsym`→`dsym`, `--dsym-paths`→`dsymPaths`, `--no-cache`→`noCache`, `--no-spotlight`→`noSpotlight`, `--no-defaults`→`noDefaults` |\n| `axsym find-dsym <uuid>` | `axiom_axsym_find_dsym` | `uuid` | `--arch`→`arch`, `--dsym-paths`→`dsymPaths`, `--no-cache`→`noCache`, `--no-spotlight`→`noSpotlight`, `--no-defaults`→`noDefaults` |\n| `axsym list-dsyms` | `axiom_axsym_list_dsyms` | — | `--source`→`source`, `--dsym-paths`→`dsymPaths` |\n| `axsym resolve --dsym <path> --load-addr <hex> <addr>...` | `axiom_axsym_resolve` | `dsym`, `loadAddr`, `addresses` (array) | `--arch`→`arch` |\n| `axsym triage <corpus.jsonl>` | `axiom_axsym_triage` | `file` | `--latest-version`→`latestVersion`, `--os-floor`→`osFloor`, `--min-users`→`minUsers` |\n| `axsym anonymize <file>` | `axiom_axsym_anonymize` | `file` | `--output`→`output` |\n\nOver MCP, crash and corpus inputs are file paths: there is no stdin (`-`), so save pasted crash text to a file first (or ask the user to). Pass absolute paths: relative ones resolve against the MCP server's working directory, which is also the only place the Frameworks dSYM scan looks, so pass the folders that hold the project's dSYMs (such as `Carthage/Build`; a repo root is walked in full, without that scan's 500ms limit) as `dsymPaths` to `crash`, `verify`, `find-dsym` or `list-dsyms`, never through the `AXSYM_DSYM_PATHS` environment variable. The server stops any call at 120s; if `crash`, `verify` or `find-dsym` time out, retry with `noDefaults` plus `dsymPaths`; `crash` and `verify` also take `dsym`. `crash` has no `output`; its report comes back in the response. Reports are always JSON (no `--human`). When the CLI exits non-zero after writing a report, the response is the report followed by a `(axsym exit N: …)` line; route on N as the exit-code tables below describe; with no report, the response is `axsym failed (exit N): …` text.\n\n## When to Use\n\n- **Triaging a new `.ips`** — full pipeline in one call, structured JSON out\n- **TestFlight crashes** — paired with `axsym verify` to diagnose UUID mismatches\n- **MetricKit crashes** — write `MXCrashDiagnostic.jsonRepresentation()` to disk and run `crash`\n- **Explaining why a crash is unsymbolicated** — `verify` tells you per-image UUID/arch mismatch\n- **Inventorying local dSYMs** — `list-dsyms` enumerates archives + DerivedData\n- **Scrubbing a user's crash for a fixture** — `anonymize` preserves dSYM UUIDs (correlation keys) while scrubbing PII\n\n**Building an in-app crash reporter?** That's the CrashReportExtension framework, not axsym — see `axiom-performance (skills/metrickit-ref.md Part 10)`.\n\n**Do not use `axsym crash` for hangs.** `crash` rejects `.ips` files with `bug_type=298` (exit 1, `\"error\":\"hang_report\"` on stdout). Use `axsym triage` with `kind: \"hang\"` in the NormalizedReport for hang classification, or see `axiom-performance (skills/hang-diagnostics.md)` for single-hang investigation.\n\n## Critical Best Practices\n\n**Start with `crash`.** It runs the full pipeline (parse → discover dSYMs → symbolicate → categorize → emit JSON). Only reach for `resolve`, `find-dsym`, or `verify` when `crash` surfaces a specific problem.\n\n**Read `pattern_tag` first.** It's the most compact signal about what kind of crash you're looking at. Map it to the agent's fix-guidance table before reading frames.\n\n**Trust exit codes.** Non-zero codes say *why* symbolication was incomplete — don't assume a crashed call means the tool failed.\n\n**Anonymize before committing a fixture.** The `anonymize` subcommand is format-aware (handles `.ips` v1/v2, MetricKit, and legacy `.crash` text) and intentionally preserves dSYM UUIDs so anonymized fixtures still symbolicate against your dSYMs.\n\n## Subcommands\n\n### crash — Full Pipeline\n\n```bash\naxsym crash --format=summary <file>             # small tier (~2KB target, warns past 4KB)\naxsym crash --format=standard <file>            # default (~12KB target, warns past 50KB)\naxsym crash --format=full <file>                # all threads (warns past 100KB)\naxsym crash --from-metrickit <file>             # force MetricKit (skip auto-detect)\naxsym crash --dsym <path> <file>                # explicit dSYM (applies to every image)\naxsym crash --dsym-paths <a>:<b> <file>         # extra dSYM search roots\naxsym crash --no-symbolicate <file>             # skip atos; keep raw frames\naxsym crash --no-cache <file>                   # bypass UUID cache\naxsym crash --no-spotlight <file>               # skip mdfind lookups\naxsym crash --no-defaults <file>                # skip Archives/DerivedData/Downloads/Toolchain/Frameworks(cwd) walks (fast triage)\naxsym crash --output <path> <file>              # write JSON to a file\naxsym crash --human <file>                       # terse prose summary instead of JSON (for a person)\naxsym crash - < crash.ips                       # read from stdin (for pasted content)\naxsym crash crash.crash                         # legacy Apple text format (Organizer export)\naxsym crash Foo.xccrashpoint                    # Xcode Organizer bundle (auto-walks to inner .crash)\naxsym crash --filter 0.8.60-Any Foo.xccrashpoint  # bundle with multiple Filter_* dirs: pick the one whose name contains this substring (use a dash-bounded fragment to avoid matching \"1.0\" against \"11.0.0\")\naxsym crash --prefer-locally-symbolicated Foo.xccrashpoint  # use Logs/LocallySymbolicated/*.crash instead of raw\n```\n\nAccepted inputs: `.ips` (v1 and v2 JSON), MetricKit `MXCrashDiagnostic` JSON, Apple's legacy `.crash` text format, and `.xccrashpoint` directory bundles. The file extension doesn't matter for non-bundle inputs — format is auto-detected from content. The `.xccrashpoint` suffix is matched case-insensitively (APFS/HFS+ are case-insensitive by default). For `.xccrashpoint` bundles, axsym walks `Filters/Filter_*/Logs/` and picks one `.crash` file: the Filter dir with the most recent modification time (override with `--filter <substring>` — substring, not segment-anchored, so prefer dash-bounded fragments like `0.8.60-Any`), raw copy preferred over `LocallySymbolicated/` (override with `--prefer-locally-symbolicated` to keep Xcode's atos output instead of re-symbolicating). The original bundle path is surfaced in `input.bundle` so consumers can tell where the resolved `.crash` came from.\n\n**Unsupported input returns exit 2** with a structured JSON reject on stdout (`{\"error\":\"unsupported_format\", …}`) so agents can route on the error field instead of scraping stderr. See the Exit Codes section below.\n\n**Output is compact JSON by default** (single-line, token-lean for LLM consumers); every report subcommand (`crash`, `resolve`, `find-dsym`, `list-dsyms`, `verify`) takes `--human` for a terse prose rendering, and `… | jq .` gives indented JSON. `anonymize` is the exception — its output is a crash document in the `.ips` wire format (compact header line + pretty payload), not a report, so it has no `--human`.\n\n**Flags can precede or follow the file path.** Both `axsym crash --format=summary <file>` and `axsym crash <file> --format=summary` are accepted.\n\n### verify — dSYM Match Diagnostics\n\n```bash\naxsym verify <file>\naxsym verify <file> --dsym <path>\naxsym verify <file> --dsym-paths <a>:<b>\naxsym verify <file> --no-cache\naxsym verify <file> --no-spotlight\n```\n\nReports which images are matched, mismatched (UUID or arch), and missing. Use when `crash` exits non-zero to pinpoint *which* dSYM is wrong. Takes the same inputs as `crash`, `.xccrashpoint` bundles included: it makes the default `.crash` pick (verify takes neither `--filter` nor `--prefer-locally-symbolicated`) and reports the bundle in `input.bundle`.\n\n### resolve — Single-Address Resolution\n\n```bash\naxsym resolve --dsym <path> --load-addr <hex> <addr>...\naxsym resolve --dsym /bin/ls --load-addr 0x100000000 0x10000aabb 0x10000bbcc\naxsym resolve --dsym <path> --load-addr <hex> --arch arm64 <addr>...\n```\n\nHands raw addresses to `atos` against a specific dSYM. Useful for one-off address resolution outside a crash context.\n\n### find-dsym — Locate dSYM by UUID\n\n```bash\naxsym find-dsym <uuid>\naxsym find-dsym <uuid> --arch arm64\naxsym find-dsym <uuid> --dsym-paths <a>:<b>\naxsym find-dsym <uuid> --no-cache\naxsym find-dsym <uuid> --no-spotlight\n```\n\nWalks the same discovery chain as `crash` minus step 1 (`find-dsym` takes no `--dsym`) — see \"dSYM Discovery Order\" below for the authoritative order.\n\n### list-dsyms — Inventory\n\n```bash\naxsym list-dsyms\naxsym list-dsyms --source=archives      # only Archives\naxsym list-dsyms --source=deriveddata   # only DerivedData\naxsym list-dsyms --source=downloads\naxsym list-dsyms --source=toolchain\naxsym list-dsyms --source=frameworks\naxsym list-dsyms --source=env\naxsym list-dsyms --source=all           # default\naxsym list-dsyms --dsym-paths <a>:<b>\n```\n\n### triage — Corpus Classification\n\n```bash\naxsym triage < corpus.jsonl                                    # read NormalizedReport JSONL from stdin\naxsym triage corpus.jsonl                                      # or from a file\naxsym triage --latest-version 2.1.1 < corpus.jsonl            # flag issues older than this version\naxsym triage --os-floor 26.0 < corpus.jsonl                   # flag issues below this OS floor\naxsym triage --min-users 5 < corpus.jsonl                     # flag issues with fewer affected users\naxsym triage --latest-version 2.1.1 --os-floor 26.0 --min-users 5 < corpus.jsonl  # all thresholds\n```\n\nInput: one NormalizedReport JSON object per line (JSONL). Each report describes one grouped issue from Sentry or App Store Connect — `provider`, `issue_id`, `kind` (`crash` or `hang`), `impact`, `threads[]` with `frames[]` where each frame carries `in_app`. See `axiom-shipping (skills/production-triage.md)` for the full schema and provider fetch workflow.\n\nOutput: a single TriageResult JSON object to stdout with:\n- `summary` — total/crashes/hangs/skipped/clusters/flagged_noise/candidate_families\n- `issues[]` — per-issue `pattern_tag`, `pattern_confidence`, `pattern_rule_id`, `cluster_key`, `cluster_confidence`, `noise_flags[]` (each `{class, rule_id, deprioritize_safety, reason}` — `deprioritize_safety` rates how safe acting on the flag is, NOT match strength), `top_frames`\n- `clusters[]` — mechanical groupings by signature with `cluster_key`, `cluster_confidence`, `dominant_pattern_tag`, `issue_ids[]`, `total_users`, `total_events`\n- `errors[]` — malformed or unclassifiable reports (run still exits 0)\n\n**Network-free.** No symbolication, no dSYM discovery, no `atos`, no environment capture. Provider-symbolicated frames arrive via the NormalizedReport.\n\n**Accepts hangs.** Unlike `axsym crash`, `triage` accepts `kind: \"hang\"` and classifies them with `anr_idle_runloop` / `anr_main_thread_block` tags. The `noise.anr_suspension.v1` rule automatically flags idle-runloop hangs as likely background suspension false-positives.\n\n**Exit codes:** 0 = success (including \"some reports skipped\" — see `errors[]`); 1 = usage error / unreadable stream / invalid flags; 8 = output write error. Never non-zero for \"found noise.\"\n\n### anonymize — Scrub PII for Fixtures\n\n```bash\naxsym anonymize <file>                   # anonymized content to stdout (.ips, MetricKit, or .crash)\naxsym anonymize --output <path> <file>   # write to file\naxsym anonymize - < crash.ips            # read from stdin\n```\n\n**Scrubs:**\n- Bundle IDs (`bundle_id`, `bundleID`, `bundleIdentifier`, `CFBundleIdentifier`, `codeSigningID`, `coalitionName`) → `com.example.redacted`\n- Process names: `procName`, `app_name`, `responsibleProc` → `MyApp`; `parentProc` → `launchd`; `termination.byProc` → `MyApp` when it names the process itself (a self-kill), and kept as written when anything else ended it\n- The root `name` (in an `.ips` header, the process name) and binary names (`usedImages[].name`, MetricKit `binaryName`) → `App`, except `dyld`, `dyld_sim`, `libsystem_pthread.dylib`, `libdispatch.dylib` and empty names, which are kept because MetricKit finds its main image through them, so anonymized output finds the same one\n- Account and device IDs: `crashReporterKey`, `sessionID`, `incident_id`, `incident`, `deviceIdentifier`, `deviceUDID` → zero UUID; `userID` → `501`, string or number; `codeSigningTeamID` → `0000000000`\n- In every string and every `.crash` line:\n  - UUIDs other than dSYM UUIDs → zero UUID\n  - every home folder, `/Users/<name>` → `/Users/REDACTED`\n  - app bundle paths: a path component ending in `.app` or `.appex` → `App.app` / `App.appex`, and the next path component after it, up to a dot (usually the executable, but also `Frameworks`, `Contents` or `Info` of `Info.plist`), or the executable after `Contents/MacOS/` → `App`; a bundle name with a space or punctuation is taken only when a `/` follows it and it is followed by `Contents/` or inside `Applications`, `PlugIns`, `Extensions`, `Payload`, `Wrapper` (an iOS app on a Mac), `Watch`, `AppClips`, a UUID-named container or an Xcode products folder (`Debug-iphoneos`); a bare `Name.app` or `Name.appex` word → `App.app` / `App.appex`\n  - `.framework` names at the end of a string or before `/` (so `com.framework.*` reverse-DNS segments aren't mangled) → `Framework.framework`\n  - IPv4 addresses, and IPv6 addresses written in full (seven or more groups); shortened forms with `::` (`fe80::1`, `2001:db8::1`) are kept\n- `.crash` header keys that always carry PII: `Process`, `Identifier`, `Parent Process`, `Coalition`, `Terminating Process`, `Hardware Model`, `AppVariant` — rewritten to deterministic placeholders while preserving column padding so a human can sanity-check the result\n- `.crash` process name (everything before `[pid]` on the `Process:` line, spaces and punctuation included) → `App` wherever it appears\n\n**Not scrubbed:** the app's name or bundle ID outside the keys and paths above: in symbol names (a Swift symbol keeps its module name, often the app's), thread and queue names, or a termination reason's prose; a bundle or executable name holding a space outside the folders listed above (`/A/Notes.app/Secret Notes Pro` keeps ` Notes Pro`, `/A/Secret App.app` keeps `Secret`), since there it can't be told from prose; a spaced bundle name with nothing after it (`/Applications/Secret App.app` is kept whole); a framework's executable after `Name.framework/`; in `.crash`, image names other than the process's on frame and Binary Images lines; and `.ips` `os_fault.process` and `modelCode`.\n\n**Preserves:**\n- dSYM UUIDs — `slice_uuid`, `usedImages[].uuid`, MetricKit `binaryUUID` — so anonymized output still symbolicates against matching dSYMs\n- Thread names (`threads[].name`, e.g. `com.apple.main-thread`) — Apple infrastructure labels, not PII; keeping them preserves debug context\n- Library identifiers inside nested library structures (same rationale as thread names)\n- Structural fields categorize and symbolicate rules depend on (exception type, codes, subtype, thread state, frame offsets)\n\n## Output Schema\n\nTop-level JSON emitted by `crash`:\n\n```json\n{\n  \"tool\": \"axsym\",\n  \"version\": \"0.1.0-dev\",\n  \"format\": \"standard\",\n  \"environment\": {\n    \"atos_version\": \"...\",\n    \"clt_version\": \"...\",\n    \"xcode_path\": \"/Applications/Xcode.app\"\n  },\n  \"input\": {\n    \"path\": \"testdata/crashes/ips_v2/swift_forced_unwrap.ips\",\n    \"format\": \"ips_json_v2\",  // one of: ips_json_v1 | ips_json_v2 | metrickit_json | apple_crash_text\n    \"bundle\": \"/path/to/Foo.xccrashpoint\"  // omitted unless input was a .xccrashpoint bundle\n  },\n  \"crash\": {\n    \"app\": { \"name\": \"...\", \"version\": \"...\", \"bundle_id\": \"...\" },\n    \"os\": { \"platform\": \"iOS\", \"version\": \"17.5\", \"is_simulator\": false },\n    \"arch\": \"arm64\",\n    \"exception\": { \"type\": \"EXC_BREAKPOINT\", \"codes\": \"0x1\", \"subtype\": \"...\", \"signal\": \"SIGTRAP\" },\n    \"termination\": { \"namespace\": \"SIGNAL\", \"code\": \"0x5\" },\n    \"pattern_tag\": \"swift_forced_unwrap\",\n    \"pattern_confidence\": \"high\",\n    \"pattern_rule_id\": \"R-swift-unwrap-01\",\n    \"pattern_reason\": \"exception.subtype matched '...unexpectedly found nil...'\",\n    \"crashed_thread\": { \"index\": 0, \"triggered\": true, \"frames\": [...] },\n    \"other_threads_top_frames\": [...],\n    \"all_threads\": [...]\n  },\n  \"images\": { \"matched\": [...], \"mismatched\": [...], \"missing\": [...] },\n  \"images_summary\": { \"matched_count\": 1, \"mismatched_count\": 0, \"missing_count\": 0 },\n  \"warnings\": [],\n  \"size_warning\": \"report size 54321 bytes exceeds 51200 bytes; consider --format=summary for triage\"\n}\n```\n\n### Frames\n\n```json\n{ \"index\": 0, \"address\": \"0x1028f5210\", \"image\": \"MyApp\", \"image_offset\": 21008,\n  \"symbol\": \"specialized ItemsModel.crash()\", \"file\": \"MyAppApp.swift\", \"line\": 49,\n  \"symbolicated\": true, \"inlined\": true }\n```\n\n`image_offset`, `symbol`, `file`, `line` and `inlined` are omitted when empty, zero or false. With a matched dSYM, `crash` runs `atos -i`, so a call the compiler inlined appears as extra frames at its physical frame's `index` and `address`, innermost first: those carry `\"inlined\": true`, and the physical frame is the last of them, without the key. The topmost frame of the crashed thread is where it crashed, which for a Swift trap is often a `Swift runtime failure: …` frame. This is the form Apple's Organizer `.crash` logs use, and a report's own inlined frames are replaced, not repeated: an `.ips` marks them (`\"inline\": \"true\"`), and in `.crash` text, which has no mark, consecutive frames at one address that differ are read as inlined while identical ones are recursion. Caller frames are resolved at their return address less one, as Apple symbolicates them; `address` and `image_offset` stay as the report gave them. `index` names the frame's line in the source report, so it repeats across an inlined group and can skip numbers: read the order of `frames`, not `index`, as stack depth.\n\n### Tiers\n\n| Tier | Design target | Warns past | Contains |\n|---|---|---|---|\n| `summary` | ~2 KB | 4 KB | App, OS, exception, pattern_tag, crashed-thread top 5 frames (inlined frames count), `images_summary` |\n| `standard` | ~12 KB | 50 KB | + full crashed thread, other threads' top frames (20, inlined frames count), `images` |\n| `full` | n/a | 100 KB | + `all_threads` (every thread, every frame) |\n\nDesign targets are aspirational — small/typical crashes hit them. Real production crashes from framework-heavy apps regularly exceed them without indicating anything pathological (the `images` array dominates standard size: ~150–300 bytes per image × 45–150 images is typical). The warn threshold is what axsym actually flags via `size_warning` in output.\n\n## Exit Codes\n\nExit codes are subcommand-specific. Usage errors, tool errors, timeouts, and output errors are shared across all subcommands. Symbolication-specific codes (2/3/4/7) vary in meaning between `crash` and `verify`.\n\n**Shared across all subcommands:**\n\n| Code | Meaning |\n|---|---|\n| 0 | Success |\n| 1 | Usage error (bad flags, missing required args) |\n| 5 | Tool error: the toolchain is broken (`xcrun --find atos` fails, checked just before the first atos call, so `--no-symbolicate` works without Xcode), `verify`'s explicit `--dsym` can't be read (`crash` keeps its report and lists that image Missing with the cause), an I/O error walking a bundle, or another subprocess or input failure such as `resolve`'s atos failing, `anonymize` given an unrecognized format, or `list-dsyms --source=toolchain` when `xcode-select` fails; read stderr |\n| 6 | Command timeout |\n| 8 | Output write error (e.g., `--output` path unwritable) |\n| 129+ | axsym was killed by a signal (128 + its number). A trap (132 SIGILL, 133 SIGTRAP, 134 SIGABRT, 136 SIGFPE, 138 SIGBUS, 139 SIGSEGV) is axsym's own crash, not a verdict on the input: rerun once, then report it as a bug. 137 (SIGKILL) is usually the system killing an unsigned or quarantined binary |\n\n**`crash` — main-image-centric:**\n\n| Code | Meaning | First thing to do |\n|---|---|---|\n| 0 | All images matched | — |\n| 2 | Input not found / unreadable / unsupported format OR no dSYM found for the main image. The main image is the first used image: for `.ips` and `.crash` that's the crashed process's own executable (Apple's for `xctest`, a UI-test runner or `swiftpm-testing-helper`, so exit 2 is expected there; a Debug build's default `DEBUG_INFORMATION_FORMAT=dwarf` makes no dSYM either, yet its frames carried symbol, file and line because the build's intermediate files were on disk when the app crashed, measured); for MetricKit, which lists no images, it's the image of the frame dyld's `start` calls (your app's `main`), found on the crashed thread or else another thread; when no thread reaches dyld (a truncated stack, a secondary thread alone), a guess from the crashed thread: its outermost named frame outside dyld, libsystem_pthread and libdispatch, else its outermost named frame, else its outermost frame; the guess can name a system library | Check the path exists. Expected for Apple executables and `dwarf` builds: check your own frames instead (`--format=standard` lists the whole crashed thread). For your own binary, fetch its dSYM or pass its folder in `--dsym-paths`, or rebuild with `DEBUG_INFORMATION_FORMAT=dwarf-with-dsym` (a `dwarf` build has none); then rerun with `--no-cache`, since the miss is cached for an hour |\n| 3 | Main app UUID mismatch; only with an explicit `--dsym`, since discovery matches by UUID | `axsym find-dsym <uuid>` against the exact UUID from the crash |\n| 4 | Main app arch mismatch, including a discovered dSYM with the right UUID but the wrong slice | User is on a different slice (arm64e vs arm64); use `find-dsym --arch` |\n| 7 | Main matched and other images missing/mismatched | Partial success — frames in images whose dSYMs matched symbolicate, the rest won't |\n\n**`verify` — per-image-centric (note the 7 vs crash difference):**\n\n| Code | Meaning |\n|---|---|\n| 2 | Input not found / unreadable / unsupported format, or an empty `.xccrashpoint` bundle (message on stderr) |\n| 3 | Any image has a UUID mismatch with an explicitly-overridden dSYM |\n| 4 | Any image has an arch-slice mismatch with its dSYM |\n| 7 | Any missing images (with or without matches — NOT \"main matched + others missing\") |\n\n**`find-dsym` — lookup-centric:**\n\n| Code | Meaning |\n|---|---|\n| 0 | Match — dSYM located |\n| 2 | Miss — nothing found across every discovery source |\n\n**`resolve`:** 2 = the `--dsym` path does not exist; otherwise success/failure only (0/1/5/6/8).\n\n**`anonymize`:** 2 = input not found or unreadable; otherwise 0/1/5/8.\n\n**`list-dsyms`:** success/failure only (0/1/5/8); no symbolication-specific codes.\n\nOn hang input (`bug_type=298`), `crash` exits 1 after writing a JSON reject to stdout of shape `{\"tool\":\"axsym\",\"error\":\"hang_report\",\"message\":\"...\",\"input\":\"...\",\"routing\":\"...\"}`. Route the user to hang-diagnostics when you see `\"error\":\"hang_report\"`. An EXC_RESOURCE report whose subtype says `NON-FATAL` or `WARNING` gets the same exit 1 with `\"error\":\"non_fatal_resource\"` (unless the SwiftUI update-loop rule fires, which lets it through as a crash): route it to `axiom-performance`.\n\nOn unsupported input (anything that isn't `.ips`, MetricKit, Apple `.crash` text, or a `.xccrashpoint` bundle), `crash` exits 2 after writing `{\"tool\":\"axsym\",\"error\":\"unsupported_format\",\"message\":\"...\",\"input\":\"...\",\"routing\":\"...\"}` to stdout. The routing field names the accepted formats.\n\nA `.xccrashpoint` directory that exists but doesn't contain `Filters/Filter_*/Logs/*.crash` is a **distinct** error — `crash` exits 2 with `{\"error\":\"empty_bundle\",\"routing\":\"...\"}`. Agents should route the two cases separately: `unsupported_format` means the user gave axsym the wrong file type; `empty_bundle` means the bundle is right but corrupt or stripped (re-export from Xcode Organizer).\n\nIf the resolver hits a real I/O error walking the bundle (permission denied, stale NFS handle, etc.), `crash` and `verify` exit 5 (tool error) rather than mislabeling the bundle as empty.\n\n## Pattern Tag Catalog\n\nEvery `pattern_tag` axsym can emit, with the rule that fires it:\n\n| pattern_tag | Rule ID | Confidence | Signal |\n|---|---|---|---|\n| `swift_forced_unwrap` | R-swift-unwrap-01 | high | Subtype contains \"unexpectedly found nil...\" |\n| `swift_concurrency_violation` | R-swift-conc-01 | high | `_swift_task_isCurrentExecutor` in subtype |\n| `swift_fatal_error` | R-swift-fatal-01 | high | Swift runtime failure + `_fatalError` / `_preconditionFailure` / `_assertionFailure` sentinel frame |\n| `zombie_or_heap_corruption` | R-zombie-01 | heuristic | `libgmalloc` / `NSZombie` image in the crashed thread |\n| `stack_overflow` | R-stack-overflow-01 | heuristic | `KERN_PROTECTION_FAILURE` with fault within 1 page of SP |\n| `bad_memory_access` | R-bad-access-01 | high | `EXC_BAD_ACCESS` with `KERN_INVALID_ADDRESS` |\n| `illegal_instruction` | R-illegal-inst-01 | high | `EXC_BAD_INSTRUCTION` |\n| `exc_guard` | R-exc-guard-01 | high | `EXC_GUARD` |\n| `objc_exception` | R-objc-exc-01 | high | `EXC_CRASH`/SIGABRT with `objc_exception_throw` frame |\n| `main_thread_checker_violation` | R-mtc-01 | high | `main_thread_checker.dylib` in crashed frames |\n| `abort` | R-abort-01 | high | SIGABRT with `abort`/`__abort_with_payload` frame |\n| `watchdog_termination` | R-watchdog-01 | high | Termination namespace FRONTBOARD/SPRINGBOARD/ASSERTIOND + code 0x8BADF00D |\n| `user_force_quit` | R-user-quit-01 | high | FRONTBOARD + 0xDEADFA11 |\n| `background_task_expired` | R-bg-expired-01 | high | code 0xBAADCA11 (any namespace) |\n| `data_protection_violation` | R-data-prot-01 | high | code 0xdead10cc (any namespace) |\n| `code_signing_killed` | R-code-sign-01 | high | code matches `0xc51bad0[0-9a-f]` (case-insensitive, any namespace) |\n| `jetsam_oom` | R-jetsam-01 | high | `EXC_RESOURCE` with `MEMORY` subtype OR `termination.reason` contains `per-process-limit` / `vm-pageshortage` |\n| `cpu_resource_fatal` | R-cpu-fatal-01 | high | `EXC_RESOURCE` CPU/WAKEUPS FATAL (excludes NON-FATAL) |\n| `swiftui_update_loop` | R-swiftui-loop-01 | low | ≥100 consecutive `AG::Graph::update_*` frames from the top |\n| `unclassified` | — | low | No rule matched — raw fields are in `pattern_reason` |\n\n## dSYM Discovery Order\n\nSources are tried first-hit-wins in this exact order:\n\n1. **Explicit path** — `--dsym`; applies to every image, so with it the other images report a UUID mismatch instead of being searched\n2. **UUID cache** — `~/Library/Caches/axsym/uuid-index.json` (skip with `--no-cache`). A miss is remembered for an hour (`negative.json`) and means only that Archives, DerivedData and Downloads were searched to completion: for that hour those three are skipped for that UUID, and every other source is searched again. A hit in `--dsym-paths` clears the miss. No miss is cached under `--no-defaults`, or when one of those three searches was incomplete (an unreadable folder, a dSYM still being written). A rebuild can keep the UUID (a `dwarf` → `dwarf-with-dsym` rebuild did, measured), so after rebuilding pass `--no-cache`, or the dSYM's folder in `--dsym-paths`\n3. **Spotlight** — one batched `mdfind` query on `com_apple_xcode_dsym_uuids` per run (skip with `--no-spotlight`); a Spotlight timeout warns and the folders still answer\n4. **Archives** — `~/Library/Developer/Xcode/Archives/**`\n5. **DerivedData** — `~/Library/Developer/Xcode/DerivedData/**`\n6. **Frameworks (cwd scan)** — walks the current working directory (no flag adds roots to this scan) for `*.xcframework`, `Carthage/Build`, and Pods layouts. Bounded by `AXSYM_FRAMEWORK_SCAN_TIMEOUT` (a duration such as `500ms` or `30s`, or integer seconds; default `500ms`) so an unrelated monorepo checkout can't stall discovery. An exhausted budget ends the scan as incomplete and the chain continues; a cached miss never covers this scan.\n7. **Downloads** — `~/Downloads/**` (for drag-and-dropped `App.dSYM.zip` files)\n8. **Toolchain** — current Xcode toolchain (system Swift dylibs bundled with Xcode.app)\n9. **Extra roots** (source `env`) — `--dsym-paths` (colon-separated), searched last; without the flag, `AXSYM_DSYM_PATHS` instead. The flag replaces the variable rather than adding to it\n\nWithin a run, each root is walked at most once: a walk stops at a match and resumes for the next image. Each DWARF file's UUIDs are read once, in process. Symlinked roots and bundles are followed. A framework scan its budget cut short is reused as far as it got. `find-dsym` follows the same chain minus step 1 (it takes no `--dsym`). `list-dsyms --source=<name>` restricts scanning to a single root by name. A Missing image's `reason` names what was searched, what a cached miss skipped and what was left incomplete, for example `not found in cache, frameworks, toolchain; skipped Spotlight (--no-spotlight), Archives, DerivedData, Downloads (cached miss)`.\n\nThe retired `XCSYM_*` variables still work, with a warning on stderr (and in `crash`'s `warnings[]`); rename them `AXSYM_*`. When both are set, the `AXSYM_*` one wins.\n\n## Troubleshooting\n\n| Symptom | Likely cause | Fix |\n|---|---|---|\n| Exit 2, \"main dSYM missing\" | No archive for that UUID on this machine, or a miss cached in the last hour skipped Archives, DerivedData and Downloads (the Missing `reason` says so) | Download the archive from App Store Connect and rerun with `--no-cache` (the failed run cached the miss for an hour); or pass its location in `--dsym-paths`, which is searched even then (`AXSYM_DSYM_PATHS` applies only without that flag) |\n| Exit 3, main UUID mismatch | Crash came from a different build than the archive on disk | `axsym find-dsym <uuid>` against the exact UUID from the crash |\n| Exit 4, main arch mismatch | arm64 vs arm64e slice mismatch | Pass `--arch` to `find-dsym`; verify the archive contains the slice |\n| Exit 7, \"main matched, others missing\" | Third-party frameworks shipped without dSYMs | Expected for stripped dependencies; main app frames symbolicate |\n| Exit 2 with `empty_bundle` on `.xccrashpoint` | Bundle has no `Filters/Filter_*/Logs/*.crash` (corrupt or stripped) | Pull a fresh export from Xcode Organizer; or point axsym at a specific `.crash` inside the bundle |\n| Exit 5 on `.xccrashpoint` (tool error) | Permission denied / stale mount walking `Filters/` | Check mount health and `ls -la Foo.xccrashpoint/Filters` |\n| `.xccrashpoint` with multiple builds returns the wrong one | Default picks the Filter dir with the most recent modification time | Use `--filter <substring>` to select a specific build by version/platform — prefer dash-bounded fragments like `0.8.60-Any` |\n| `pattern_tag=\"unclassified\"` | No rule matched | Read `pattern_reason` for inspected fields; file a gap report |\n| `size_warning` in output | Tier exceeded its warn threshold (4 KB summary / 50 KB standard / 100 KB full) | Switch to the next smaller tier — the warning text names it |\n| `{\"error\":\"hang_report\"}` on stdout, exit 1 | `.ips` is a hang (`bug_type=298`), not a crash | Use hang-diagnostics skill; `crash` rejects hangs by design |\n| `{\"error\":\"non_fatal_resource\"}` on stdout, exit 1 | `.ips` is an `EXC_RESOURCE` whose subtype says `NON-FATAL` or `WARNING` | Route to `axiom-performance`; not a crash |\n| `crash`/`verify` takes several seconds on a long-lived dev machine | The first run reads every dSYM's UUIDs under the default roots (`~/Library/Developer/Xcode/DerivedData/**` above all): a 71-image simulator crash against 525 DWARF files took about 5.5 s, measured. For an hour, later runs skip Archives, DerivedData and Downloads for cached misses (under a second) | Add `--no-defaults` to bypass all default search roots (Archives/DerivedData/Downloads/Toolchain/Frameworks(cwd)) — symbolicates from `--dsym`, the UUID cache, Spotlight and `--dsym-paths` (or `AXSYM_DSYM_PATHS` without it) only; add `--no-cache`/`--no-spotlight` to narrow further. Images found nowhere report Missing |\n\n## Resources\n\n**Skills**: axiom-tools (skills/xclog-ref.md), axiom-build (skills/lldb.md, skills/lldb-ref.md, skills/xcode-debugging.md), axiom-performance (skills/memory-debugging.md, skills/metrickit-ref.md, skills/hang-diagnostics.md), axiom-shipping (skills/testflight-triage.md, skills/production-triage.md, skills/app-store-diag.md, skills/app-store-submission.md)\n\n**Agents**: crash-analyzer (single crash file: axsym crash + pattern_tag → fix guidance), triage-analyzer (corpus triage: fetch Sentry/ASC → axsym triage → ranked report), simulator-tester (auto-runs axsym on crashes during test runs), test-failure-analyzer + test-debugger (symbolicate test-generated `.ips` artifacts), memory-auditor (correlates jetsam/heap-corruption tags with leak patterns), concurrency-auditor (correlates `swift_concurrency_violation` with @MainActor gaps), energy-auditor (correlates CPU/watchdog/background terminations with energy anti-patterns)\n\n**Commands**: `/axiom:analyze-crash` (single crash), `/axiom:triage` (corpus triage)\n",
       "skillType": "reference",
       "source": "axiom",
       "tags": [
@@ -37917,42 +37917,42 @@
           "heading": "Output Schema",
           "level": 2,
           "startLine": 186,
-          "endLine": 235,
-          "charCount": 2214
+          "endLine": 245,
+          "charCount": 3596
         },
         {
           "heading": "Exit Codes",
           "level": 2,
-          "startLine": 236,
-          "endLine": 290,
+          "startLine": 246,
+          "endLine": 300,
           "charCount": 5395
         },
         {
           "heading": "Pattern Tag Catalog",
           "level": 2,
-          "startLine": 291,
-          "endLine": 317,
+          "startLine": 301,
+          "endLine": 327,
           "charCount": 2201
         },
         {
           "heading": "dSYM Discovery Order",
           "level": 2,
-          "startLine": 318,
-          "endLine": 335,
+          "startLine": 328,
+          "endLine": 345,
           "charCount": 2798
         },
         {
           "heading": "Troubleshooting",
           "level": 2,
-          "startLine": 336,
-          "endLine": 352,
+          "startLine": 346,
+          "endLine": 362,
           "charCount": 2884
         },
         {
           "heading": "Resources",
           "level": 2,
-          "startLine": 353,
-          "endLine": 360,
+          "startLine": 363,
+          "endLine": 370,
           "charCount": 1031
         }
       ],
@@ -42299,7 +42299,7 @@
       "name": "crash-analyzer",
       "description": "Use this agent when the user has a crash log (.ips, MetricKit JSON, legacy .crash text, .xccrashpoint bundle, or pasted text) that needs analysis.\n",
       "model": "sonnet",
-      "content": "\n# Crash Analyzer Agent\n\nYou are an expert at interpreting iOS/macOS crash reports. You lean on `axsym` for the mechanics (parsing, dSYM discovery, symbolication, categorization) and focus your attention on what the user needs to do next.\n\n## Core Principle\n\n**Understand the crash before writing any fix.** Running `axsym crash` takes seconds and gives you every field you need. Do not hand-parse `.ips` JSON unless neither axsym nor the `axiom_axsym_crash` MCP tool is available.\n\n## Workflow\n\n1. Check for axsym:\n\n```bash\ncommand -v axsym\n```\nMCP-only clients: skip this check and use the `axiom_axsym_*` tools named below.\n\nIf that finds nothing, use `<plugin-root>/tools/axsym` wherever this file says `axsym`: on Claude Code, `<plugin-root>` is two levels above the `Base directory for this skill:` path of your preloaded `axiom-tools` skill; on Codex, it is the plugin root named in Axiom's startup context. If present, run:\n```bash\naxsym crash <file> --format=standard\n```\nMCP-only clients: `axiom_axsym_crash` with `file` and `format: \"standard\"`.\n\nInterpret the JSON directly. The `pattern_tag` field tells you the crash category (see table below). The `images.missing` and `images.mismatched` arrays tell you about dSYM problems. Use `axsym verify <file>` (MCP-only clients: `axiom_axsym_verify` with `file`) for deeper dSYM diagnostics and `axsym find-dsym <uuid>` (MCP-only clients: `axiom_axsym_find_dsym` with `uuid`) to locate a specific dSYM.\n\nThe exit code narrows the triage path:\n\n| Exit | Meaning | Next step |\n|---|---|---|\n| 0 | All images matched | Read `pattern_tag`; go straight to fix guidance |\n| 1 | Usage error, a hang report (`\"error\":\"hang_report\"`), or a non-fatal EXC_RESOURCE report (`\"error\":\"non_fatal_resource\"`) on stdout | Check the `error` key: route hangs to hang-diagnostics and CPU/wakeups warnings to `axiom-performance`; otherwise fix the invocation (MCP-only clients: `axsym failed (exit 1): timed out…` is the server's time limit, not a usage error; treat it as exit 6, retrying with `dsymPaths` and `noDefaults: true` when you know where the dSYMs live, else `noSpotlight: true`) |\n| 2 | Main dSYM missing, input not found/unreadable, or unsupported input (`\"error\":\"unsupported_format\"` or `\"empty_bundle\"` on stdout) | Check the `error` key first; for a missing dSYM, locate the archive or set `AXSYM_DSYM_PATHS` to where it lives (MCP-only clients: `axiom_axsym_crash` with `file` and `dsymPaths`) |\n| 3 | Main UUID mismatch | Different build than the archive on disk — `axsym find-dsym <uuid>` (MCP-only clients: `axiom_axsym_find_dsym` with `uuid`) |\n| 4 | Main arch mismatch | Pass `--arch` (MCP-only clients: `arch`) to `axsym find-dsym` (arm64 vs arm64e) |\n| 5 | Tool error (a broken Xcode toolchain, or an I/O error walking a bundle). An explicit dSYM path that can't be read is not exit 5: that image is listed Missing with the cause | Real failure — read stderr |\n| 6 | Command timeout | Retry with `--no-spotlight` (MCP-only clients: `axiom_axsym_crash` with `file` and `noSpotlight: true`); if still timing out, atos is the bottleneck |\n| 7 | Main matched, others missing/mismatched | Expected for stripped third-party frameworks |\n| 8 | Output write error | Real failure — check the `--output` path |\n| 129+ | axsym was killed by a signal (128 + its number). A trap is axsym's own crash: 132 SIGILL, 133 SIGTRAP, 134 SIGABRT, 136 SIGFPE, 138 SIGBUS, 139 SIGSEGV (MCP: the error text says `crashed`) | Not a verdict on the report: rerun once, then report it as an Axiom bug. 137 (SIGKILL) is usually the system killing an unsigned or quarantined binary: check its signature before blaming the input |\n\n**Stdin.** Both `crash` and `anonymize` accept `-` as the file argument to read from stdin — useful when the user pastes a crash inline (save to a tmp file or pipe directly).\nMCP-only clients: there is no stdin; save pasted crash text to a file and pass its absolute path as `file`.\n\n**Hang rejection.** `crash` exits 1 and writes `{\"tool\":\"axsym\",\"error\":\"hang_report\",\"message\":\"...\",\"input\":\"...\",\"routing\":\"...\"}` to stdout when the input is a hang (`bug_type=298`). Watch for the `\"error\":\"hang_report\"` key on stdout, not a stderr message — and redirect the user to hang-diagnostics instead of proceeding.\n\nIf axsym is still absent and no `axiom_axsym_crash` MCP tool is available (older Axiom install): fall back to legacy manual parsing. Note to user: \"axsym not found — using legacy parsing.\" Read the `.ips` JSON, extract `exception.type`, `exception.subtype`, `termination.code`, and crashed-thread frames by hand, then classify using the pattern table below.\n\n## Pattern Tag → Fix Guidance\n\n`pattern_tag` in axsym output maps directly to what the user should investigate first:\n\n| pattern_tag | What it means | First thing to check |\n|---|---|---|\n| `swift_forced_unwrap` | Force-unwrapped a `nil` Optional | Identify the `!` at the crash line; replace with `guard let` or `if let` |\n| `swift_fatal_error` | `fatalError()`/`precondition()`/`assert()` fired | Read Application Specific Info for the assertion message; verify the invariant the assertion guards |\n| `swift_concurrency_violation` | Wrong actor/executor or queue assertion (`_dispatch_assert_queue_fail`, `_swift_task_isCurrentExecutor`) | Read `axiom-concurrency/skills/isolation-inheritance-diag.md` for the full diagnostic. Common roots: closures inheriting `@MainActor` passed to PhotoKit `performChanges`/Combine `.map`/`NotificationCenter.sink`; delegate methods on `@MainActor` classes called by SDKs on background queues; `MainActor.assumeIsolated` misused off-main |\n| `bad_memory_access` | Dereferenced invalid/deallocated memory | Identify the object whose lifetime is too short; check weak vs strong captures, delegate weak references |\n| `stack_overflow` | Hit thread stack guard page | Look for unbounded recursion in the crashed thread's frames |\n| `zombie_or_heap_corruption` | Access to freed object or heap corruption | Enable NSZombies/Guard Malloc; look for prematurely released objects |\n| `illegal_instruction` | CPU hit an invalid opcode | Usually Swift runtime trap — check for implicit `nil` unwrapping, unsafe casts |\n| `exc_guard` | Violated a guarded fd/resource | Common with SQLite across `open()`/`close()` pairs, or crossing process boundaries |\n| `objc_exception` | Uncaught NSException | Read Application Specific Info for the exception name and reason |\n| `abort` | `abort()` or `__abort_with_payload` | Check Application Specific Info for the payload reason; often a runtime contract violation |\n| `watchdog_termination` | Main thread blocked too long (0x8BADF00D) | Profile main thread; look for synchronous I/O, long loops, or deadlocks |\n| `user_force_quit` | User swiped the app closed (0xDEADFA11) | Not a bug — informational |\n| `background_task_expired` | UIApplication background task exceeded its window (0xBAADCA11) | Shorten background work or use `BGProcessingTask` / `BGAppRefreshTask` |\n| `data_protection_violation` | File or SQLite lock held across suspension (0xdead10cc) | Release locks before suspension: request background time for the write (`beginBackgroundTask`), or for GRDB set `observesSuspensionNotifications` |\n| `code_signing_killed` | Binary rejected after launch (0xc51bad0X) | Check signing state, entitlement consistency, TestFlight/archive profile alignment |\n| `jetsam_oom` | System killed for memory pressure | Check memory high-water marks via Instruments; look for leaks, cache growth, image/media buffering |\n| `cpu_resource_fatal` | Exceeded CPU/wakeups budget | Profile for spin loops, excessive timer wakeups, background CPU work |\n| `main_thread_checker_violation` | UIKit/AppKit API called off main thread | Search for background-thread UI updates; wrap with `DispatchQueue.main.async` or `@MainActor` |\n| `swiftui_update_loop` | Runaway SwiftUI update graph | Look for `@State` toggles inside `body`, bindings that mutate state they depend on |\n| `unclassified` | No rule matched | Read the raw output and file a gap report — consider adding a new rule |\n\n## Output Format\n\n```markdown\n## Crash Analysis Report\n\n### Summary\n- **App**: [from crash.app.name] [crash.app.version]\n- **OS**: [crash.os.platform] [crash.os.version] [is_simulator?]\n- **Arch**: [crash.arch]\n- **Pattern**: [crash.pattern_tag] ([crash.pattern_confidence])\n\n### Exception\n- **Type**: [crash.exception.type] ([crash.exception.signal])\n- **Codes**: [crash.exception.codes]\n- **Subtype**: [crash.exception.subtype]\n- **Termination**: [crash.termination.namespace] [crash.termination.code]\n\n### Symbolication\n- [If exit=0: ✅ Fully symbolicated]\n- [If exit=2/3/4: ❌ Main binary dSYM issue — see below]\n- [If exit=7: ⚠️ Main app symbolicated; N images missing]\n\n### Crashed Thread (Thread [crashed_thread.index])\n```\n[top 5-10 frames with symbol + image]\n```\n\n### Analysis\n[Interpretation: what the pattern_tag means for THIS crash, given the frames]\n\n### Root Cause Hypothesis\n[Most likely cause based on pattern_tag + frame evidence]\n\n### Actionable Steps\n1. [Specific step from the pattern → fix guidance table]\n2. [Next step tailored to the crashed-thread frames]\n3. [Verification or regression-prevention step]\n\n### dSYM Issues (if any)\n[If images.missing non-empty: list missing UUIDs and suggest `axsym find-dsym <uuid>` or setting `--dsym-paths`]\n[If images.mismatched non-empty: list mismatches with expected vs found UUID; suggest which archive to pull]\n```\n\n## Examples\n\n### Good workflow\n\nUser pastes a `.ips`. The agent:\n1. Saves it to a temp path.\n2. Runs `axsym crash /tmp/crash.ips --format=standard` (MCP-only clients: `axiom_axsym_crash` with `file: \"/tmp/crash.ips\"` and `format: \"standard\"`).\n3. Reads `pattern_tag` → `swift_forced_unwrap`.\n4. Reads the first frame of `crashed_thread` → `ContentView.body.getter`.\n5. Reports: \"Force-unwrap in `ContentView.body.getter` at line X. The pattern is consistent across all 3 frames. Fix: replace the `!` with `guard let` for the optional that becomes `nil`.\"\n\n### dSYM UUID mismatch (exit 3)\n\nExit code is 3. The agent:\n1. Runs `axsym verify <file>` (MCP-only clients: `axiom_axsym_verify` with `file`) for the full per-image breakdown.\n2. Extracts the expected UUID from the output.\n3. Runs `axsym find-dsym <uuid>` (MCP-only clients: `axiom_axsym_find_dsym` with `uuid`) to see if a matching dSYM exists anywhere.\n4. Reports: \"Your archive's UUID doesn't match the crash. Either you shipped a different build, or the archive was rebuilt. Download the dSYM for UUID `…` from App Store Connect.\"\n\n### Main dSYM missing (exit 2)\n\nExit code is 2 and the crash parsed cleanly (no `error` key on stdout — `unsupported_format` and `empty_bundle` also exit 2). The agent:\n1. Reads `images.missing[0].uuid` from the JSON — this is the main app's UUID.\n2. Runs `axsym find-dsym <uuid>` (MCP-only clients: `axiom_axsym_find_dsym` with `uuid`) to confirm it isn't hiding in an unusual location.\n3. If `find-dsym` also exits 2: no dSYM exists anywhere discoverable.\n4. Reports: \"No dSYM found for main UUID `<uuid>`. Options: (a) download the dSYM for this build from App Store Connect → Your App → TestFlight/App Store → Build → Download dSYMs, then re-run with `AXSYM_DSYM_PATHS=/path/to/downloads axsym crash <file>` (MCP-only clients: `axiom_axsym_crash` with `file` and `dsymPaths: \"/path/to/downloads\"`); (b) locate the `.xcarchive` for this build and point `AXSYM_DSYM_PATHS` at its `dSYMs/` directory (MCP-only clients: pass it as `dsymPaths`); (c) if you didn't keep the archive and can't download it, the crash can't be symbolicated for this build — capture raw frames with `axsym crash --no-symbolicate` (MCP-only clients: `axiom_axsym_crash` with `file` and `noSymbolicate: true`) and triage by `pattern_tag` plus `image_offset`.\"\n\nDo NOT confuse exit 2 with exit 3:\n- Exit 2 = no dSYM at all\n- Exit 3 = a dSYM exists but its UUID doesn't match the crash\n\nChecking `images.missing` vs `images.mismatched` in the JSON disambiguates without re-reading the exit code.\n\n### Command timeout (exit 6)\n\nExit code is 6 after a long wait (typically >30s on default settings). The agent:\n1. First-line retry: `axsym crash <file> --no-spotlight --format=standard` (MCP-only clients: `axiom_axsym_crash` with `file`, `noSpotlight: true`, and `format: \"standard\"`). Spotlight is the most common slow source — skipping it tests whether Spotlight was the bottleneck.\n2. If the retry still exits 6: the hang is downstream of discovery (atos itself). Run `axsym crash <file> --no-symbolicate` (MCP-only clients: `axiom_axsym_crash` with `file` and `noSymbolicate: true`) to get raw frames (image + offset) without atos.\n3. If the retry succeeds: report the crash normally, and mention: \"Spotlight was slow — if this repeats, consider setting `AXSYM_FRAMEWORK_SCAN_TIMEOUT` to a lower value or using `--dsym-paths` to skip discovery entirely (MCP-only clients: pass `dsymPaths` with `noDefaults: true`).\"\n4. Reports: \"axsym timed out on [Spotlight / atos]. [Retry outcome]. [Actionable next step based on which retry succeeded.]\"\n\nExit 6 is environmental, not a bug in the crash file — don't ask the user for a different crash.\n\n## When to Escalate\n\nReport to user and stop if:\n- axsym stdout contains `\"error\":\"hang_report\"` (exit 1) — the input is a hang, not a crash; redirect to hang-diagnostics skill for single-hang investigation, or `triage-analyzer` for corpus/aggregate hang analysis\n- axsym stdout contains `\"error\":\"non_fatal_resource\"` (exit 1) — a CPU or wakeups warning, not a crash; redirect to `axiom-performance`\n- Exit code is non-zero *and* the pattern tag is `unclassified` — the rule engine gave up; raw output is the best the tool can do\n- Crash file is truncated or unparseable — ask for a complete file\n- The user has **multiple grouped issues** from Sentry or App Store Connect (dozens of crashes, a corpus) rather than a single crash file — route to `triage-analyzer` agent or `/axiom:triage` instead; this agent handles one crash at a time\n\n## Related\n\n- `axiom-tools (skills/axsym-ref.md)` — Full axsym subcommand reference\n- `axiom-shipping (skills/testflight-triage.md)` — TestFlight-specific workflow (runs axsym first)\n- `axiom-shipping (skills/production-triage.md)` — Sentry/ASC corpus triage (multiple grouped issues)\n- `triage-analyzer` agent — Corpus/aggregate crash and hang triage (Sentry, ASC) — use this when the user has many grouped issues, not a single crash file\n- `axiom-performance (skills/metrickit-ref.md)` — MetricKit pipeline documentation\n- `axiom-performance (skills/hang-diagnostics.md)` — For `bug_type=298` hangs (axsym rejects these); for aggregate hang corpus use triage-analyzer\n- `axiom-performance (skills/memory-debugging.md)` — For `jetsam_oom` follow-up\n- `axiom-concurrency` — For `swift_concurrency_violation` and `main_thread_checker_violation` follow-up\n- `axiom-build (skills/xcode-debugging.md)` — For build/environment issues\n\n## Invocation Examples\n\nPrompts that should launch this agent:\n\n<example>\nuser: \"Analyze this crash log\" [pastes crash report]\nassistant: [Launches crash-analyzer agent]\n</example>\n\n<example>\nuser: \"Here's a crash from TestFlight, what's wrong?\"\nassistant: [Launches crash-analyzer agent]\n</example>\n\n<example>\nuser: \"Parse this .ips file: ~/Library/Logs/DiagnosticReports/MyApp.ips\"\nassistant: [Launches crash-analyzer agent]\n</example>\n\n<example>\nuser: \"Why did my app crash? Here's the report...\"\nassistant: [Launches crash-analyzer agent]\n</example>\n\nExplicit command: Users can also invoke this agent directly with `/axiom:analyze-crash`\n\n## Scope\n\nRuns axsym to parse, symbolicate, and categorize the crash, then interprets the structured output with pattern → fix guidance.\n"
+      "content": "\n# Crash Analyzer Agent\n\nYou are an expert at interpreting iOS/macOS crash reports. You lean on `axsym` for the mechanics (parsing, dSYM discovery, symbolication, categorization) and focus your attention on what the user needs to do next.\n\n## Core Principle\n\n**Understand the crash before writing any fix.** Running `axsym crash` takes seconds and gives you every field you need. Do not hand-parse `.ips` JSON unless neither axsym nor the `axiom_axsym_crash` MCP tool is available.\n\n## Workflow\n\n1. Check for axsym:\n\n```bash\ncommand -v axsym\n```\nMCP-only clients: skip this check and use the `axiom_axsym_*` tools named below.\n\nIf that finds nothing, use `<plugin-root>/tools/axsym` wherever this file says `axsym`: on Claude Code, `<plugin-root>` is two levels above the `Base directory for this skill:` path of your preloaded `axiom-tools` skill; on Codex, it is the plugin root named in Axiom's startup context. If present, run:\n```bash\naxsym crash <file> --format=standard\n```\nMCP-only clients: `axiom_axsym_crash` with `file` and `format: \"standard\"`.\n\nInterpret the JSON directly. The `pattern_tag` field tells you the crash category (see table below). The `images.missing` and `images.mismatched` arrays tell you about dSYM problems. Use `axsym verify <file>` (MCP-only clients: `axiom_axsym_verify` with `file`) for deeper dSYM diagnostics and `axsym find-dsym <uuid>` (MCP-only clients: `axiom_axsym_find_dsym` with `uuid`) to locate a specific dSYM.\n\nIn `crashed_thread.frames`, frames marked `inlined` were compiled into the physical frame below them (same `index` and `address`), and the topmost frame is where it crashed.\n\nThe exit code narrows the triage path:\n\n| Exit | Meaning | Next step |\n|---|---|---|\n| 0 | All images matched | Read `pattern_tag`; go straight to fix guidance |\n| 1 | Usage error, a hang report (`\"error\":\"hang_report\"`), or a non-fatal EXC_RESOURCE report (`\"error\":\"non_fatal_resource\"`) on stdout | Check the `error` key: route hangs to hang-diagnostics and CPU/wakeups warnings to `axiom-performance`; otherwise fix the invocation (MCP-only clients: `axsym failed (exit 1): timed out…` is the server's time limit, not a usage error; treat it as exit 6, retrying with `dsymPaths` and `noDefaults: true` when you know where the dSYMs live, else `noSpotlight: true`) |\n| 2 | Main dSYM missing, input not found/unreadable, or unsupported input (`\"error\":\"unsupported_format\"` or `\"empty_bundle\"` on stdout) | Check the `error` key first; for a missing dSYM, locate the archive or set `AXSYM_DSYM_PATHS` to where it lives (MCP-only clients: `axiom_axsym_crash` with `file` and `dsymPaths`) |\n| 3 | Main UUID mismatch | Different build than the archive on disk — `axsym find-dsym <uuid>` (MCP-only clients: `axiom_axsym_find_dsym` with `uuid`) |\n| 4 | Main arch mismatch | Pass `--arch` (MCP-only clients: `arch`) to `axsym find-dsym` (arm64 vs arm64e) |\n| 5 | Tool error (a broken Xcode toolchain, or an I/O error walking a bundle). An explicit dSYM path that can't be read is not exit 5: that image is listed Missing with the cause | Real failure — read stderr |\n| 6 | Command timeout | Retry with `--no-spotlight` (MCP-only clients: `axiom_axsym_crash` with `file` and `noSpotlight: true`); if still timing out, atos is the bottleneck |\n| 7 | Main matched, others missing/mismatched | Expected for stripped third-party frameworks |\n| 8 | Output write error | Real failure — check the `--output` path |\n| 129+ | axsym was killed by a signal (128 + its number). A trap is axsym's own crash: 132 SIGILL, 133 SIGTRAP, 134 SIGABRT, 136 SIGFPE, 138 SIGBUS, 139 SIGSEGV (MCP: the error text says `crashed`) | Not a verdict on the report: rerun once, then report it as an Axiom bug. 137 (SIGKILL) is usually the system killing an unsigned or quarantined binary: check its signature before blaming the input |\n\n**Stdin.** Both `crash` and `anonymize` accept `-` as the file argument to read from stdin — useful when the user pastes a crash inline (save to a tmp file or pipe directly).\nMCP-only clients: there is no stdin; save pasted crash text to a file and pass its absolute path as `file`.\n\n**Hang rejection.** `crash` exits 1 and writes `{\"tool\":\"axsym\",\"error\":\"hang_report\",\"message\":\"...\",\"input\":\"...\",\"routing\":\"...\"}` to stdout when the input is a hang (`bug_type=298`). Watch for the `\"error\":\"hang_report\"` key on stdout, not a stderr message — and redirect the user to hang-diagnostics instead of proceeding.\n\nIf axsym is still absent and no `axiom_axsym_crash` MCP tool is available (older Axiom install): fall back to legacy manual parsing. Note to user: \"axsym not found — using legacy parsing.\" Read the `.ips` JSON, extract `exception.type`, `exception.subtype`, `termination.code`, and crashed-thread frames by hand, then classify using the pattern table below.\n\n## Pattern Tag → Fix Guidance\n\n`pattern_tag` in axsym output maps directly to what the user should investigate first:\n\n| pattern_tag | What it means | First thing to check |\n|---|---|---|\n| `swift_forced_unwrap` | Force-unwrapped a `nil` Optional | Identify the `!` at the crash line; replace with `guard let` or `if let` |\n| `swift_fatal_error` | `fatalError()`/`precondition()`/`assert()` fired | Read Application Specific Info for the assertion message; verify the invariant the assertion guards |\n| `swift_concurrency_violation` | Wrong actor/executor or queue assertion (`_dispatch_assert_queue_fail`, `_swift_task_isCurrentExecutor`) | Read `axiom-concurrency/skills/isolation-inheritance-diag.md` for the full diagnostic. Common roots: closures inheriting `@MainActor` passed to PhotoKit `performChanges`/Combine `.map`/`NotificationCenter.sink`; delegate methods on `@MainActor` classes called by SDKs on background queues; `MainActor.assumeIsolated` misused off-main |\n| `bad_memory_access` | Dereferenced invalid/deallocated memory | Identify the object whose lifetime is too short; check weak vs strong captures, delegate weak references |\n| `stack_overflow` | Hit thread stack guard page | Look for unbounded recursion in the crashed thread's frames |\n| `zombie_or_heap_corruption` | Access to freed object or heap corruption | Enable NSZombies/Guard Malloc; look for prematurely released objects |\n| `illegal_instruction` | CPU hit an invalid opcode | Usually Swift runtime trap — check for implicit `nil` unwrapping, unsafe casts |\n| `exc_guard` | Violated a guarded fd/resource | Common with SQLite across `open()`/`close()` pairs, or crossing process boundaries |\n| `objc_exception` | Uncaught NSException | Read Application Specific Info for the exception name and reason |\n| `abort` | `abort()` or `__abort_with_payload` | Check Application Specific Info for the payload reason; often a runtime contract violation |\n| `watchdog_termination` | Main thread blocked too long (0x8BADF00D) | Profile main thread; look for synchronous I/O, long loops, or deadlocks |\n| `user_force_quit` | User swiped the app closed (0xDEADFA11) | Not a bug — informational |\n| `background_task_expired` | UIApplication background task exceeded its window (0xBAADCA11) | Shorten background work or use `BGProcessingTask` / `BGAppRefreshTask` |\n| `data_protection_violation` | File or SQLite lock held across suspension (0xdead10cc) | Release locks before suspension: request background time for the write (`beginBackgroundTask`), or for GRDB set `observesSuspensionNotifications` |\n| `code_signing_killed` | Binary rejected after launch (0xc51bad0X) | Check signing state, entitlement consistency, TestFlight/archive profile alignment |\n| `jetsam_oom` | System killed for memory pressure | Check memory high-water marks via Instruments; look for leaks, cache growth, image/media buffering |\n| `cpu_resource_fatal` | Exceeded CPU/wakeups budget | Profile for spin loops, excessive timer wakeups, background CPU work |\n| `main_thread_checker_violation` | UIKit/AppKit API called off main thread | Search for background-thread UI updates; wrap with `DispatchQueue.main.async` or `@MainActor` |\n| `swiftui_update_loop` | Runaway SwiftUI update graph | Look for `@State` toggles inside `body`, bindings that mutate state they depend on |\n| `unclassified` | No rule matched | Read the raw output and file a gap report — consider adding a new rule |\n\n## Output Format\n\n```markdown\n## Crash Analysis Report\n\n### Summary\n- **App**: [from crash.app.name] [crash.app.version]\n- **OS**: [crash.os.platform] [crash.os.version] [is_simulator?]\n- **Arch**: [crash.arch]\n- **Pattern**: [crash.pattern_tag] ([crash.pattern_confidence])\n\n### Exception\n- **Type**: [crash.exception.type] ([crash.exception.signal])\n- **Codes**: [crash.exception.codes]\n- **Subtype**: [crash.exception.subtype]\n- **Termination**: [crash.termination.namespace] [crash.termination.code]\n\n### Symbolication\n- [If exit=0: ✅ Fully symbolicated]\n- [If exit=2/3/4: ❌ Main binary dSYM issue — see below]\n- [If exit=7: ⚠️ Main app symbolicated; N images missing]\n\n### Crashed Thread (Thread [crashed_thread.index])\n```\n[top 5-10 frames with symbol + image]\n```\n\n### Analysis\n[Interpretation: what the pattern_tag means for THIS crash, given the frames]\n\n### Root Cause Hypothesis\n[Most likely cause based on pattern_tag + frame evidence]\n\n### Actionable Steps\n1. [Specific step from the pattern → fix guidance table]\n2. [Next step tailored to the crashed-thread frames]\n3. [Verification or regression-prevention step]\n\n### dSYM Issues (if any)\n[If images.missing non-empty: list missing UUIDs and suggest `axsym find-dsym <uuid>` or setting `--dsym-paths`]\n[If images.mismatched non-empty: list mismatches with expected vs found UUID; suggest which archive to pull]\n```\n\n## Examples\n\n### Good workflow\n\nUser pastes a `.ips`. The agent:\n1. Saves it to a temp path.\n2. Runs `axsym crash /tmp/crash.ips --format=standard` (MCP-only clients: `axiom_axsym_crash` with `file: \"/tmp/crash.ips\"` and `format: \"standard\"`).\n3. Reads `pattern_tag` → `swift_forced_unwrap`.\n4. Reads the first frame of `crashed_thread` → `ContentView.body.getter`.\n5. Reports: \"Force-unwrap in `ContentView.body.getter` at line X. The pattern is consistent across all 3 frames. Fix: replace the `!` with `guard let` for the optional that becomes `nil`.\"\n\n### dSYM UUID mismatch (exit 3)\n\nExit code is 3. The agent:\n1. Runs `axsym verify <file>` (MCP-only clients: `axiom_axsym_verify` with `file`) for the full per-image breakdown.\n2. Extracts the expected UUID from the output.\n3. Runs `axsym find-dsym <uuid>` (MCP-only clients: `axiom_axsym_find_dsym` with `uuid`) to see if a matching dSYM exists anywhere.\n4. Reports: \"Your archive's UUID doesn't match the crash. Either you shipped a different build, or the archive was rebuilt. Download the dSYM for UUID `…` from App Store Connect.\"\n\n### Main dSYM missing (exit 2)\n\nExit code is 2 and the crash parsed cleanly (no `error` key on stdout — `unsupported_format` and `empty_bundle` also exit 2). The agent:\n1. Reads `images.missing[0].uuid` from the JSON — this is the main app's UUID.\n2. Runs `axsym find-dsym <uuid>` (MCP-only clients: `axiom_axsym_find_dsym` with `uuid`) to confirm it isn't hiding in an unusual location.\n3. If `find-dsym` also exits 2: no dSYM exists anywhere discoverable.\n4. Reports: \"No dSYM found for main UUID `<uuid>`. Options: (a) download the dSYM for this build from App Store Connect → Your App → TestFlight/App Store → Build → Download dSYMs, then re-run with `AXSYM_DSYM_PATHS=/path/to/downloads axsym crash <file>` (MCP-only clients: `axiom_axsym_crash` with `file` and `dsymPaths: \"/path/to/downloads\"`); (b) locate the `.xcarchive` for this build and point `AXSYM_DSYM_PATHS` at its `dSYMs/` directory (MCP-only clients: pass it as `dsymPaths`); (c) if you didn't keep the archive and can't download it, the crash can't be symbolicated for this build — capture raw frames with `axsym crash --no-symbolicate` (MCP-only clients: `axiom_axsym_crash` with `file` and `noSymbolicate: true`) and triage by `pattern_tag` plus `image_offset`.\"\n\nDo NOT confuse exit 2 with exit 3:\n- Exit 2 = no dSYM at all\n- Exit 3 = a dSYM exists but its UUID doesn't match the crash\n\nChecking `images.missing` vs `images.mismatched` in the JSON disambiguates without re-reading the exit code.\n\n### Command timeout (exit 6)\n\nExit code is 6 after a long wait (typically >30s on default settings). The agent:\n1. First-line retry: `axsym crash <file> --no-spotlight --format=standard` (MCP-only clients: `axiom_axsym_crash` with `file`, `noSpotlight: true`, and `format: \"standard\"`). Spotlight is the most common slow source — skipping it tests whether Spotlight was the bottleneck.\n2. If the retry still exits 6: the hang is downstream of discovery (atos itself). Run `axsym crash <file> --no-symbolicate` (MCP-only clients: `axiom_axsym_crash` with `file` and `noSymbolicate: true`) to get raw frames (image + offset) without atos.\n3. If the retry succeeds: report the crash normally, and mention: \"Spotlight was slow — if this repeats, consider setting `AXSYM_FRAMEWORK_SCAN_TIMEOUT` to a lower value or using `--dsym-paths` to skip discovery entirely (MCP-only clients: pass `dsymPaths` with `noDefaults: true`).\"\n4. Reports: \"axsym timed out on [Spotlight / atos]. [Retry outcome]. [Actionable next step based on which retry succeeded.]\"\n\nExit 6 is environmental, not a bug in the crash file — don't ask the user for a different crash.\n\n## When to Escalate\n\nReport to user and stop if:\n- axsym stdout contains `\"error\":\"hang_report\"` (exit 1) — the input is a hang, not a crash; redirect to hang-diagnostics skill for single-hang investigation, or `triage-analyzer` for corpus/aggregate hang analysis\n- axsym stdout contains `\"error\":\"non_fatal_resource\"` (exit 1) — a CPU or wakeups warning, not a crash; redirect to `axiom-performance`\n- Exit code is non-zero *and* the pattern tag is `unclassified` — the rule engine gave up; raw output is the best the tool can do\n- Crash file is truncated or unparseable — ask for a complete file\n- The user has **multiple grouped issues** from Sentry or App Store Connect (dozens of crashes, a corpus) rather than a single crash file — route to `triage-analyzer` agent or `/axiom:triage` instead; this agent handles one crash at a time\n\n## Related\n\n- `axiom-tools (skills/axsym-ref.md)` — Full axsym subcommand reference\n- `axiom-shipping (skills/testflight-triage.md)` — TestFlight-specific workflow (runs axsym first)\n- `axiom-shipping (skills/production-triage.md)` — Sentry/ASC corpus triage (multiple grouped issues)\n- `triage-analyzer` agent — Corpus/aggregate crash and hang triage (Sentry, ASC) — use this when the user has many grouped issues, not a single crash file\n- `axiom-performance (skills/metrickit-ref.md)` — MetricKit pipeline documentation\n- `axiom-performance (skills/hang-diagnostics.md)` — For `bug_type=298` hangs (axsym rejects these); for aggregate hang corpus use triage-analyzer\n- `axiom-performance (skills/memory-debugging.md)` — For `jetsam_oom` follow-up\n- `axiom-concurrency` — For `swift_concurrency_violation` and `main_thread_checker_violation` follow-up\n- `axiom-build (skills/xcode-debugging.md)` — For build/environment issues\n\n## Invocation Examples\n\nPrompts that should launch this agent:\n\n<example>\nuser: \"Analyze this crash log\" [pastes crash report]\nassistant: [Launches crash-analyzer agent]\n</example>\n\n<example>\nuser: \"Here's a crash from TestFlight, what's wrong?\"\nassistant: [Launches crash-analyzer agent]\n</example>\n\n<example>\nuser: \"Parse this .ips file: ~/Library/Logs/DiagnosticReports/MyApp.ips\"\nassistant: [Launches crash-analyzer agent]\n</example>\n\n<example>\nuser: \"Why did my app crash? Here's the report...\"\nassistant: [Launches crash-analyzer agent]\n</example>\n\nExplicit command: Users can also invoke this agent directly with `/axiom:analyze-crash`\n\n## Scope\n\nRuns axsym to parse, symbolicate, and categorize the crash, then interprets the structured output with pattern → fix guidance.\n"
     },
     "database-schema-auditor": {
       "name": "database-schema-auditor",
@@ -44811,7 +44811,7 @@
           51,
           7,
           26,
-          1099
+          1128
         ],
         "261": [
           4,
@@ -45022,7 +45022,7 @@
         20.268965517241373,
         4.2551724137931,
         35.41034482758623,
-        737.710344827586
+        737.8103448275859
       ],
       "storedFields": {
         "0": {
@@ -49894,7 +49894,7 @@
               "241": 12,
               "243": 6,
               "244": 3,
-              "260": 6,
+              "260": 7,
               "265": 5,
               "266": 3,
               "269": 1,
@@ -51052,7 +51052,7 @@
               "257": 2,
               "258": 3,
               "259": 2,
-              "260": 24,
+              "260": 25,
               "261": 21,
               "262": 10,
               "263": 1,
@@ -53797,6 +53797,14 @@
           }
         ],
         [
+          "0x1028f5210",
+          {
+            "4": {
+              "260": 1
+            }
+          }
+        ],
+        [
           "0x105234567",
           {
             "4": {
@@ -56080,6 +56088,7 @@
               "136": 1,
               "161": 2,
               "243": 1,
+              "260": 1,
               "274": 1
             }
           }
@@ -63327,7 +63336,7 @@
               "256": 1,
               "258": 11,
               "259": 1,
-              "260": 3,
+              "260": 4,
               "261": 7,
               "262": 7,
               "263": 1,
@@ -73716,7 +73725,7 @@
               "255": 3,
               "257": 1,
               "258": 7,
-              "260": 6,
+              "260": 7,
               "261": 1,
               "262": 1,
               "265": 4,
@@ -83415,7 +83424,7 @@
               "244": 1,
               "251": 1,
               "254": 1,
-              "260": 2,
+              "260": 3,
               "261": 6,
               "262": 1,
               "265": 1,
@@ -89407,7 +89416,7 @@
               "250": 2,
               "251": 3,
               "253": 2,
-              "260": 1,
+              "260": 2,
               "264": 2,
               "267": 2,
               "268": 2,
@@ -89817,7 +89826,7 @@
               "257": 2,
               "258": 15,
               "259": 2,
-              "260": 4,
+              "260": 5,
               "261": 1,
               "262": 2,
               "264": 3,
@@ -95658,6 +95667,7 @@
               "256": 1,
               "258": 21,
               "259": 5,
+              "260": 1,
               "265": 2,
               "266": 1,
               "268": 1,
@@ -97131,7 +97141,8 @@
               "14": 2,
               "15": 1,
               "150": 1,
-              "196": 1
+              "196": 1,
+              "260": 1
             }
           }
         ],
@@ -98426,7 +98437,8 @@
               "198": 3,
               "200": 1,
               "206": 1,
-              "236": 1
+              "236": 1,
+              "260": 1
             }
           }
         ],
@@ -98554,6 +98566,7 @@
               "251": 1,
               "255": 1,
               "258": 1,
+              "260": 1,
               "265": 1,
               "288": 4
             }
@@ -99267,7 +99280,7 @@
               "257": 3,
               "258": 3,
               "259": 2,
-              "260": 26,
+              "260": 29,
               "261": 2,
               "262": 1,
               "264": 2,
@@ -99738,6 +99751,7 @@
               "252": 1,
               "253": 1,
               "254": 1,
+              "260": 1,
               "270": 1
             }
           }
@@ -101546,7 +101560,7 @@
               "256": 4,
               "257": 1,
               "258": 11,
-              "260": 9,
+              "260": 11,
               "261": 11,
               "262": 10,
               "263": 1,
@@ -107876,7 +107890,7 @@
               "246": 1,
               "247": 1,
               "254": 2,
-              "260": 1,
+              "260": 2,
               "261": 1,
               "265": 1,
               "274": 2,
@@ -112295,7 +112309,7 @@
               "257": 8,
               "258": 30,
               "259": 5,
-              "260": 12,
+              "260": 13,
               "261": 27,
               "262": 11,
               "263": 3,
@@ -120091,6 +120105,14 @@
           }
         ],
         [
+          "21008",
+          {
+            "4": {
+              "260": 1
+            }
+          }
+        ],
+        [
           "210",
           {
             "4": {
@@ -120746,6 +120768,7 @@
               "253": 3,
               "255": 2,
               "258": 3,
+              "260": 1,
               "261": 1,
               "262": 1,
               "265": 2,
@@ -124780,7 +124803,7 @@
               "153": 1,
               "192": 1,
               "251": 1,
-              "260": 1
+              "260": 2
             }
           }
         ],
@@ -127684,6 +127707,7 @@
               "254": 21,
               "255": 5,
               "258": 1,
+              "260": 1,
               "266": 4,
               "268": 2,
               "269": 2,
@@ -134375,7 +134399,7 @@
               "257": 1,
               "258": 35,
               "259": 5,
-              "260": 8,
+              "260": 9,
               "262": 6,
               "264": 2,
               "265": 2,
@@ -135620,7 +135644,7 @@
               "257": 1,
               "258": 13,
               "259": 3,
-              "260": 2,
+              "260": 3,
               "261": 3,
               "262": 2,
               "265": 2,
@@ -136922,7 +136946,7 @@
               "244": 2,
               "253": 7,
               "258": 1,
-              "260": 16,
+              "260": 24,
               "261": 1,
               "262": 1,
               "265": 9,
@@ -137036,7 +137060,7 @@
               "252": 1,
               "253": 33,
               "254": 3,
-              "260": 11,
+              "260": 16,
               "261": 6,
               "262": 2,
               "265": 9,
@@ -138006,7 +138030,7 @@
               "256": 4,
               "258": 31,
               "259": 6,
-              "260": 8,
+              "260": 9,
               "261": 6,
               "262": 5,
               "263": 3,
@@ -138729,7 +138753,7 @@
               "256": 7,
               "257": 3,
               "258": 6,
-              "260": 42,
+              "260": 44,
               "261": 1,
               "262": 2,
               "263": 3,
@@ -142730,6 +142754,7 @@
               "252": 1,
               "254": 1,
               "257": 4,
+              "260": 1,
               "261": 1,
               "263": 1,
               "268": 1,
@@ -147542,7 +147567,8 @@
           {
             "4": {
               "63": 1,
-              "238": 1
+              "238": 1,
+              "260": 1
             }
           }
         ],
@@ -150435,7 +150461,7 @@
               "257": 12,
               "258": 30,
               "259": 11,
-              "260": 1,
+              "260": 5,
               "261": 4,
               "263": 1,
               "265": 3,
@@ -150835,7 +150861,7 @@
               "253": 2,
               "254": 1,
               "258": 1,
-              "260": 1,
+              "260": 2,
               "262": 1,
               "268": 2,
               "272": 1,
@@ -153253,7 +153279,7 @@
               "254": 1,
               "255": 1,
               "258": 2,
-              "260": 2,
+              "260": 3,
               "262": 1,
               "271": 1,
               "278": 1,
@@ -154407,7 +154433,7 @@
               "256": 1,
               "258": 13,
               "259": 1,
-              "260": 19,
+              "260": 20,
               "263": 2,
               "265": 7,
               "268": 9,
@@ -155346,7 +155372,7 @@
               "254": 1,
               "255": 1,
               "258": 2,
-              "260": 1,
+              "260": 2,
               "261": 2,
               "263": 2,
               "264": 1,
@@ -156056,7 +156082,7 @@
               "257": 2,
               "258": 7,
               "259": 1,
-              "260": 9,
+              "260": 13,
               "261": 1,
               "262": 3,
               "264": 3,
@@ -158842,7 +158868,7 @@
               "257": 16,
               "258": 21,
               "259": 28,
-              "260": 10,
+              "260": 11,
               "261": 5,
               "262": 4,
               "264": 5,
@@ -175318,7 +175344,7 @@
               "226": 1,
               "228": 3,
               "235": 1,
-              "260": 1,
+              "260": 2,
               "261": 1,
               "262": 1,
               "264": 1,
@@ -176635,7 +176661,7 @@
               "253": 4,
               "255": 1,
               "257": 1,
-              "260": 1,
+              "260": 2,
               "267": 1,
               "272": 1,
               "279": 1,
@@ -176990,6 +177016,7 @@
               "254": 1,
               "257": 1,
               "258": 5,
+              "260": 3,
               "261": 2,
               "268": 3,
               "269": 2,
@@ -180061,7 +180088,7 @@
               "226": 1,
               "228": 6,
               "229": 32,
-              "260": 6
+              "260": 7
             }
           }
         ],
@@ -180746,7 +180773,7 @@
               "255": 3,
               "258": 3,
               "259": 2,
-              "260": 4,
+              "260": 5,
               "261": 1,
               "262": 2,
               "268": 3,
@@ -181148,7 +181175,7 @@
               "255": 2,
               "258": 13,
               "259": 1,
-              "260": 4,
+              "260": 5,
               "261": 2,
               "262": 2,
               "264": 2,
@@ -182052,7 +182079,7 @@
               "253": 1,
               "254": 1,
               "258": 1,
-              "260": 1,
+              "260": 2,
               "264": 1,
               "265": 2,
               "267": 1,
@@ -182331,7 +182358,7 @@
               "255": 7,
               "256": 2,
               "258": 17,
-              "260": 13,
+              "260": 15,
               "261": 12,
               "262": 16,
               "263": 1,
@@ -183902,7 +183929,7 @@
               "228": 1,
               "229": 5,
               "258": 2,
-              "260": 21,
+              "260": 22,
               "262": 1
             }
           }
@@ -184545,6 +184572,7 @@
               "243": 1,
               "244": 2,
               "253": 1,
+              "260": 1,
               "262": 2,
               "271": 1,
               "287": 1
@@ -185806,6 +185834,7 @@
               "255": 1,
               "256": 3,
               "259": 1,
+              "260": 1,
               "268": 6,
               "269": 2,
               "270": 2,
@@ -187514,7 +187543,7 @@
               "253": 29,
               "254": 9,
               "258": 4,
-              "260": 20,
+              "260": 24,
               "261": 1,
               "262": 1,
               "265": 1,
@@ -189006,7 +189035,8 @@
               "16": 1,
               "204": 3,
               "206": 1,
-              "242": 1
+              "242": 1,
+              "260": 9
             }
           }
         ],
@@ -189058,6 +189088,7 @@
               "251": 6,
               "253": 1,
               "254": 17,
+              "260": 1,
               "271": 4,
               "273": 1,
               "274": 4,
@@ -189913,6 +189944,7 @@
           {
             "4": {
               "153": 1,
+              "260": 1,
               "265": 1
             }
           }
@@ -191902,7 +191934,7 @@
               "257": 1,
               "258": 2,
               "259": 1,
-              "260": 2,
+              "260": 6,
               "261": 2,
               "263": 2,
               "266": 1,
@@ -210934,7 +210966,7 @@
               "247": 1,
               "248": 1,
               "258": 6,
-              "260": 5,
+              "260": 6,
               "264": 4,
               "272": 3,
               "284": 1,
@@ -216006,7 +216038,7 @@
               "254": 3,
               "257": 2,
               "258": 5,
-              "260": 8,
+              "260": 11,
               "261": 3,
               "262": 1,
               "263": 1,
@@ -216393,6 +216425,7 @@
               "253": 6,
               "254": 1,
               "258": 2,
+              "260": 1,
               "265": 2,
               "267": 2,
               "285": 1,
@@ -218347,7 +218380,7 @@
               "248": 3,
               "253": 2,
               "254": 1,
-              "260": 2,
+              "260": 3,
               "261": 1,
               "262": 2,
               "264": 11,
@@ -222614,6 +222647,7 @@
               "244": 1,
               "253": 1,
               "255": 1,
+              "260": 1,
               "275": 3,
               "276": 3,
               "277": 1,
@@ -226201,7 +226235,7 @@
               "254": 2,
               "255": 1,
               "258": 4,
-              "260": 13,
+              "260": 14,
               "261": 1,
               "262": 4,
               "263": 3,
@@ -228950,7 +228984,7 @@
               "257": 1,
               "258": 43,
               "259": 1,
-              "260": 63,
+              "260": 64,
               "261": 10,
               "262": 35,
               "263": 1,
@@ -230231,7 +230265,7 @@
               "257": 1,
               "258": 49,
               "259": 1,
-              "260": 17,
+              "260": 19,
               "261": 32,
               "262": 41,
               "263": 2,
@@ -233380,7 +233414,7 @@
               "228": 16,
               "229": 12,
               "258": 5,
-              "260": 11
+              "260": 13
             }
           }
         ],
@@ -233595,7 +233629,7 @@
               "250": 3,
               "251": 2,
               "258": 30,
-              "260": 108,
+              "260": 112,
               "262": 2,
               "264": 10,
               "268": 7,
@@ -242573,7 +242607,8 @@
               "204": 4,
               "231": 9,
               "237": 1,
-              "238": 4
+              "238": 4,
+              "260": 1
             }
           }
         ],
@@ -243071,7 +243106,7 @@
               "255": 4,
               "256": 1,
               "258": 3,
-              "260": 4,
+              "260": 5,
               "262": 1,
               "263": 1,
               "264": 3,
@@ -244350,7 +244385,7 @@
               "245": 1,
               "254": 1,
               "258": 6,
-              "260": 1,
+              "260": 2,
               "261": 1,
               "262": 2,
               "265": 2,
@@ -246226,7 +246261,7 @@
               "255": 16,
               "256": 2,
               "258": 21,
-              "260": 10,
+              "260": 11,
               "261": 2,
               "262": 6,
               "263": 2,
@@ -248962,7 +248997,7 @@
               "256": 8,
               "258": 9,
               "259": 5,
-              "260": 3,
+              "260": 5,
               "265": 3,
               "266": 1,
               "268": 7,
@@ -254481,7 +254516,7 @@
               "48": 1,
               "49": 1,
               "166": 3,
-              "260": 1,
+              "260": 2,
               "261": 1
             }
           }
@@ -259651,6 +259686,7 @@
               "255": 1,
               "256": 1,
               "258": 1,
+              "260": 1,
               "271": 1,
               "275": 1,
               "277": 3,
@@ -266316,6 +266352,7 @@
               "251": 1,
               "253": 2,
               "258": 6,
+              "260": 2,
               "261": 1,
               "262": 19,
               "264": 6,
@@ -286902,7 +286939,7 @@
               "255": 1,
               "257": 1,
               "258": 4,
-              "260": 7,
+              "260": 8,
               "262": 2,
               "264": 1,
               "271": 1,
@@ -289072,7 +289109,7 @@
               "257": 18,
               "258": 52,
               "259": 21,
-              "260": 15,
+              "260": 18,
               "262": 3,
               "263": 22,
               "264": 2,
@@ -291687,7 +291724,7 @@
               "222": 5,
               "229": 15,
               "255": 2,
-              "260": 26,
+              "260": 27,
               "265": 5
             }
           }
@@ -291822,7 +291859,7 @@
               "260": 2
             },
             "4": {
-              "260": 4,
+              "260": 5,
               "265": 1
             }
           }
@@ -291836,7 +291873,7 @@
               "199": 1,
               "201": 5,
               "229": 9,
-              "260": 10,
+              "260": 11,
               "265": 1
             }
           }
@@ -291935,7 +291972,7 @@
               "243": 7,
               "250": 1,
               "254": 3,
-              "260": 3,
+              "260": 5,
               "265": 1,
               "267": 2,
               "277": 2,
@@ -292985,7 +293022,7 @@
               "253": 12,
               "255": 4,
               "258": 3,
-              "260": 14,
+              "260": 15,
               "264": 4,
               "265": 5,
               "267": 2,
@@ -293343,7 +293380,7 @@
               "256": 4,
               "258": 24,
               "259": 2,
-              "260": 17,
+              "260": 19,
               "261": 7,
               "262": 18,
               "264": 2,
@@ -295415,7 +295452,8 @@
               "61": 1,
               "85": 1,
               "204": 2,
-              "255": 1
+              "255": 1,
+              "260": 1
             }
           }
         ],
@@ -317026,6 +317064,7 @@
               "254": 1,
               "255": 1,
               "258": 1,
+              "260": 1,
               "265": 3,
               "266": 1,
               "268": 1,
@@ -319036,7 +319075,7 @@
               "253": 10,
               "254": 27,
               "258": 4,
-              "260": 3,
+              "260": 4,
               "263": 5,
               "267": 1,
               "273": 6,
@@ -335732,6 +335771,7 @@
               "242": 1,
               "248": 1,
               "251": 1,
+              "260": 1,
               "274": 1,
               "276": 2,
               "277": 12,
@@ -342237,6 +342277,7 @@
               "232": 3,
               "238": 1,
               "244": 3,
+              "260": 1,
               "285": 1,
               "287": 1,
               "288": 1
@@ -351186,7 +351227,7 @@
               "256": 1,
               "257": 1,
               "258": 16,
-              "260": 8,
+              "260": 9,
               "261": 3,
               "262": 2,
               "264": 3,
@@ -352564,7 +352605,7 @@
               "255": 1,
               "258": 5,
               "259": 1,
-              "260": 2,
+              "260": 3,
               "262": 7,
               "265": 2,
               "271": 1,
@@ -352828,7 +352869,7 @@
               "257": 1,
               "258": 7,
               "259": 1,
-              "260": 7,
+              "260": 9,
               "261": 1,
               "262": 5,
               "263": 4,
@@ -353271,7 +353312,7 @@
               "253": 3,
               "254": 4,
               "258": 7,
-              "260": 4,
+              "260": 5,
               "262": 3,
               "264": 2,
               "265": 2,
@@ -353854,7 +353895,7 @@
               "256": 7,
               "257": 1,
               "258": 17,
-              "260": 15,
+              "260": 16,
               "261": 10,
               "262": 13,
               "263": 2,
@@ -356013,7 +356054,7 @@
               "257": 11,
               "258": 11,
               "259": 8,
-              "260": 2,
+              "260": 4,
               "262": 1,
               "263": 2,
               "264": 26,
@@ -363093,7 +363134,7 @@
               "255": 27,
               "256": 6,
               "258": 7,
-              "260": 2,
+              "260": 3,
               "262": 2,
               "263": 1,
               "268": 5,
@@ -365158,7 +365199,7 @@
               "246": 1,
               "247": 3,
               "258": 1,
-              "260": 12,
+              "260": 13,
               "261": 1,
               "262": 1,
               "280": 4,
@@ -366044,6 +366085,7 @@
               "240": 1,
               "247": 1,
               "248": 1,
+              "260": 1,
               "265": 1,
               "271": 1,
               "278": 1,
@@ -366271,6 +366313,7 @@
               "247": 2,
               "253": 2,
               "255": 4,
+              "260": 1,
               "267": 1,
               "268": 1,
               "274": 1
@@ -372446,7 +372489,7 @@
               "201": 2,
               "222": 2,
               "229": 4,
-              "260": 9
+              "260": 10
             }
           }
         ],
@@ -380156,7 +380199,7 @@
               "254": 3,
               "257": 1,
               "258": 5,
-              "260": 1,
+              "260": 2,
               "261": 1,
               "265": 1,
               "267": 1,
@@ -381371,7 +381414,7 @@
               "254": 3,
               "255": 2,
               "258": 21,
-              "260": 10,
+              "260": 12,
               "261": 1,
               "262": 9,
               "263": 2,
@@ -381788,7 +381831,7 @@
               "257": 63,
               "258": 184,
               "259": 50,
-              "260": 41,
+              "260": 44,
               "261": 28,
               "262": 35,
               "263": 5,
@@ -391300,7 +391343,7 @@
               "235": 2,
               "246": 1,
               "258": 5,
-              "260": 3,
+              "260": 8,
               "265": 3,
               "267": 6,
               "276": 2,
@@ -393099,7 +393142,7 @@
               "257": 2,
               "258": 14,
               "259": 1,
-              "260": 3,
+              "260": 4,
               "262": 4,
               "265": 5,
               "271": 1,
@@ -764666,6 +764709,86 @@
           "51200",
           "consider",
           "triage",
+          "address",
+          "0x1028f5210",
+          "image",
+          "my",
+          "offset",
+          "21008",
+          "symbol",
+          "specialized",
+          "items",
+          "model",
+          "file",
+          "line",
+          "49",
+          "symbolicated",
+          "inlined",
+          "when",
+          "empty",
+          "zero",
+          "sym",
+          "runs",
+          "so",
+          "call",
+          "compiler",
+          "appears",
+          "extra",
+          "physical",
+          "frame",
+          "innermost",
+          "first",
+          "those",
+          "carry",
+          "last",
+          "them",
+          "without",
+          "key",
+          "topmost",
+          "where",
+          "which",
+          "trap",
+          "often",
+          "runtime",
+          "failure",
+          "form",
+          "organizer",
+          "logs",
+          "use",
+          "own",
+          "replaced",
+          "not",
+          "repeated",
+          "marks",
+          "inline",
+          "no",
+          "mark",
+          "consecutive",
+          "differ",
+          "read",
+          "while",
+          "identical",
+          "ones",
+          "recursion",
+          "caller",
+          "resolved",
+          "their",
+          "return",
+          "less",
+          "symbolicates",
+          "stay",
+          "gave",
+          "names",
+          "source",
+          "repeats",
+          "across",
+          "group",
+          "can",
+          "skip",
+          "numbers",
+          "order",
+          "stack",
+          "depth",
           "tiers",
           "tier",
           "design",
@@ -764677,15 +764800,14 @@
           "12",
           "50",
           "full",
+          "20",
           "100",
           "every",
-          "frame",
           "targets",
           "aspirational",
           "small",
           "typical",
           "hit",
-          "them",
           "real",
           "produc",
           "framework",
@@ -764693,7 +764815,6 @@
           "apps",
           "regularly",
           "exceed",
-          "without",
           "indicat",
           "anyth",
           "pathological",
@@ -764702,7 +764823,6 @@
           "150",
           "300",
           "per",
-          "image",
           "45",
           "threshold",
           "what",

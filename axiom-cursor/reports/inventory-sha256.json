@@ -48,8 +48,8 @@
     },
     {
       "path": "agents/crash-analyzer.md",
-      "sha256": "04261075890d6872202777395d291d38fa760fa844c7ddbb09d7c73892c5c65c",
-      "bytes": 14925
+      "sha256": "585865d6045dd21d0f804c536f37224c5047c916e9890287abb2f717d64b7ce2",
+      "bytes": 15100
     },
     {
       "path": "agents/database-schema-auditor.md",
@@ -1803,8 +1803,8 @@
     },
     {
       "path": "skills/axiom-tools/skills/axsym-ref.md",
-      "sha256": "7c194a3f571596e0941cb047f707764becc4e86082bbd830b46b6cc0ccb2df7a",
-      "bytes": 33798
+      "sha256": "44e4b5506d1c9624f354c18fa29d7f57c5402819ae507f943806a0b91e844863",
+      "bytes": 35182
     },
     {
       "path": "skills/axiom-tools/skills/axui-ref.md",
@@ -1974,7 +1974,7 @@
   ],
   "totals": {
     "files": 394,
-    "bytes": 8372949
+    "bytes": 8374508
   },
   "excludedMirrors": 32,
   "classes": {

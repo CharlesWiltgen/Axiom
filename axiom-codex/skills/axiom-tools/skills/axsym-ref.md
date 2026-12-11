@@ -224,12 +224,22 @@ Top-level JSON emitted by `crash`:
 }
 ```
 
+### Frames
+
+```json
+{ "index": 0, "address": "0x1028f5210", "image": "MyApp", "image_offset": 21008,
+  "symbol": "specialized ItemsModel.crash()", "file": "MyAppApp.swift", "line": 49,
+  "symbolicated": true, "inlined": true }
+```
+
+`image_offset`, `symbol`, `file`, `line` and `inlined` are omitted when empty, zero or false. With a matched dSYM, `crash` runs `atos -i`, so a call the compiler inlined appears as extra frames at its physical frame's `index` and `address`, innermost first: those carry `"inlined": true`, and the physical frame is the last of them, without the key. The topmost frame of the crashed thread is where it crashed, which for a Swift trap is often a `Swift runtime failure: …` frame. This is the form Apple's Organizer `.crash` logs use, and a report's own inlined frames are replaced, not repeated: an `.ips` marks them (`"inline": "true"`), and in `.crash` text, which has no mark, consecutive frames at one address that differ are read as inlined while identical ones are recursion. Caller frames are resolved at their return address less one, as Apple symbolicates them; `address` and `image_offset` stay as the report gave them. `index` names the frame's line in the source report, so it repeats across an inlined group and can skip numbers: read the order of `frames`, not `index`, as stack depth.
+
 ### Tiers
 
 | Tier | Design target | Warns past | Contains |
 |---|---|---|---|
-| `summary` | ~2 KB | 4 KB | App, OS, exception, pattern_tag, crashed-thread top 5 frames, `images_summary` |
-| `standard` | ~12 KB | 50 KB | + full crashed thread, other threads' top frames, `images` |
+| `summary` | ~2 KB | 4 KB | App, OS, exception, pattern_tag, crashed-thread top 5 frames (inlined frames count), `images_summary` |
+| `standard` | ~12 KB | 50 KB | + full crashed thread, other threads' top frames (20, inlined frames count), `images` |
 | `full` | n/a | 100 KB | + `all_threads` (every thread, every frame) |
 
 Design targets are aspirational — small/typical crashes hit them. Real production crashes from framework-heavy apps regularly exceed them without indicating anything pathological (the `images` array dominates standard size: ~150–300 bytes per image × 45–150 images is typical). The warn threshold is what axsym actually flags via `size_warning` in output.

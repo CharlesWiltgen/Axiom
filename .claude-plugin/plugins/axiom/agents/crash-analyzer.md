@@ -38,6 +38,8 @@ MCP-only clients: `axiom_axsym_crash` with `file` and `format: "standard"`.
 
 Interpret the JSON directly. The `pattern_tag` field tells you the crash category (see table below). The `images.missing` and `images.mismatched` arrays tell you about dSYM problems. Use `axsym verify <file>` (MCP-only clients: `axiom_axsym_verify` with `file`) for deeper dSYM diagnostics and `axsym find-dsym <uuid>` (MCP-only clients: `axiom_axsym_find_dsym` with `uuid`) to locate a specific dSYM.
 
+In `crashed_thread.frames`, frames marked `inlined` were compiled into the physical frame below them (same `index` and `address`), and the topmost frame is where it crashed.
+
 The exit code narrows the triage path:
 
 | Exit | Meaning | Next step |
