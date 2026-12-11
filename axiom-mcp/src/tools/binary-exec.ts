@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { constants } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Config } from '../config.js';
@@ -54,7 +55,7 @@ export function makeDefaultExec(timeoutMs: number, maxBuffer: number): BinaryExe
         // have the captured streams, so report them rather than throwing.
         const e = err as (NodeJS.ErrnoException & { killed?: boolean; signal?: string }) | null;
         const rawCode = e?.code;
-        const code = typeof rawCode === 'number' ? rawCode : err ? 1 : 0;
+        let code = typeof rawCode === 'number' ? rawCode : err ? 1 : 0;
         let out = stdout ?? '';
         let errStr = stderr ?? '';
         if (rawCode === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') {
@@ -67,6 +68,11 @@ export function makeDefaultExec(timeoutMs: number, maxBuffer: number): BinaryExe
           // A kill on our own timeout — distinguish it from a real usage error so
           // the caller knows to narrow scope or raise the tool's *_TIMEOUT.
           errStr = errStr.trim() || `timed out after ${Math.round(timeoutMs / 1000)}s; narrow the request or raise the tool's *_TIMEOUT (seconds).`;
+        } else if (e?.signal) {
+          // Killed by a signal we didn't send (a trap, a stack overflow): Node gives no exit
+          // status, and exit 1 would read as a usage error. Report the shell's 128+signal.
+          code = 128 + (constants.signals[e.signal as keyof typeof constants.signals] ?? 0);
+          errStr = [errStr.trim(), describeSignalDeath(basename(binaryPath), e.signal)].filter(Boolean).join('\n');
         }
         resolve({ stdout: out, stderr: errStr, code });
       });
@@ -79,6 +85,16 @@ export function makeDefaultExec(timeoutMs: number, maxBuffer: number): BinaryExe
       if (err.errno !== -EBADARCH) throw err;
       return { stdout: '', stderr: `${basename(binaryPath)} is built for Apple Silicon (arm64); this Mac's CPU cannot run it.`, code: 1 };
     });
+}
+
+const TRAP_SIGNALS = new Set(['SIGTRAP', 'SIGSEGV', 'SIGBUS', 'SIGILL', 'SIGABRT', 'SIGFPE']);
+
+/**
+ * Only a trap is the tool's own crash. SIGKILL also comes from code-signing enforcement and
+ * jetsam, and SIGTERM or SIGHUP from outside, so those name the signal without blaming the tool.
+ */
+export function describeSignalDeath(tool: string, signal: string): string {
+  return TRAP_SIGNALS.has(signal) ? `${tool} crashed (killed by ${signal})` : `${tool} was killed by ${signal}`;
 }
 
 export function text(body: string): ToolResponse {

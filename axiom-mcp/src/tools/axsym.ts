@@ -63,6 +63,28 @@ function withWarnings(response: ToolResponse, warnings: string[]): ToolResponse 
   };
 }
 
+const WARNING_LINE = /^[a-z-]+: warning: (.*)$/m;
+
+/**
+ * crash lists its warnings in the report's warnings[] and repeats each on stderr as
+ * "<verb>: warning: <text>". Keep only the stderr lines the report doesn't already carry.
+ */
+function stderrNotInReport(stdout: string, stderr: string): string {
+  if (!WARNING_LINE.test(stderr)) return stderr;
+  let listed: unknown;
+  try {
+    listed = JSON.parse(stdout)?.warnings;
+  } catch {
+    return stderr;
+  }
+  if (!Array.isArray(listed) || listed.length === 0) return stderr;
+  const inReport = new Set(listed.filter((w): w is string => typeof w === 'string'));
+  return stderr.split('\n').filter((line) => {
+    const m = WARNING_LINE.exec(line);
+    return !(m && inReport.has(m[1]));
+  }).join('\n');
+}
+
 /**
  * Resolve the axsym binary: explicit env override → dev plugin bin → the binary
  * bundled into dist/bin at publish time.
@@ -122,7 +144,7 @@ export class AxsymTools implements BinaryToolProvider {
     return [
       {
         name: 'axiom_axsym_crash',
-        description: 'Symbolicate and categorize one crash file end-to-end: parse, discover dSYMs, run atos, classify the cause. Accepts .ips (v1/v2), MetricKit MXCrashDiagnostic JSON, legacy .crash, and .xccrashpoint bundles (auto-detected). Returns a JSON report. Exits 3, 4 and 7 mean symbolication was incomplete, not that the tool failed (3=UUID mismatch, 4=arch mismatch — on the main binary, or on another image when the main binary could not be checked — 7=other images missing, or mismatched while the main binary matched); 2 means the input is missing, unreadable or unsupported, or the main-binary dSYM is missing; 1 is a usage error, or a hang or non-fatal EXC_RESOURCE report rejected with JSON whose error field (hang_report, non_fatal_resource) says where to route it; 5, 6 and 8 are real failures (tool, timeout, output). When a report was written it is still returned, followed by the exit code. macOS + Xcode only.',
+        description: 'Symbolicate and categorize one crash file end-to-end: parse, discover dSYMs, run atos, classify the cause. Accepts .ips (v1/v2), MetricKit MXCrashDiagnostic JSON, legacy .crash, and .xccrashpoint bundles (auto-detected). Returns a JSON report. Exits 3, 4 and 7 mean symbolication was incomplete, not that the tool failed (3=UUID mismatch, 4=arch mismatch — on the main binary, or on another image when the main binary could not be checked — 7=other images missing, or mismatched while the main binary matched); 2 means the input is missing, unreadable or unsupported, or the main-binary dSYM is missing; 1 is a usage error, or a hang or non-fatal EXC_RESOURCE report rejected with JSON whose error field (hang_report, non_fatal_resource) says where to route it; 5, 6 and 8 are real failures (tool, timeout, output); a status above 128 means axsym was killed by a signal (128 + the signal number), its own crash when the text says crashed. When a report was written it is still returned, followed by the exit code. macOS + Xcode only.',
         inputSchema: {
           type: 'object',
           properties: {
@@ -244,7 +266,9 @@ export class AxsymTools implements BinaryToolProvider {
 
     const argv = this.buildArgv(name, args);
     this.logger?.debug(`Running axsym: ${argv.join(' ')}`);
-    const { stdout, stderr, code } = await this.exec(this.binaryPath, argv);
+    const result = await this.exec(this.binaryPath, argv);
+    const { stdout, code } = result;
+    const stderr = result.stderr.trim() ? stderrNotInReport(stdout, result.stderr) : result.stderr;
 
     if (code === 0) {
       // verify, find-dsym, list-dsyms and resolve warn only on stderr, so a success carries it too.

@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { AxsymTools, axsymEnvironment, resolveAxsymPath, type AxsymExec, type AxsymExecResult } from './axsym.js';
 
@@ -88,6 +89,10 @@ describe('AxsymTools.listTools', () => {
     expect(byName.axiom_axsym_verify.inputSchema.required).toEqual(['file']);
     expect(byName.axiom_axsym_anonymize.inputSchema.required).toEqual(['file']);
     expect(byName.axiom_axsym_list_dsyms.inputSchema.required).toBeUndefined();
+  });
+
+  it('says a status above 128 means axsym was killed by a signal', () => {
+    expect(byName.axiom_axsym_crash.description).toContain('a status above 128 means axsym was killed by a signal (128 + the signal number)');
   });
 
   // crash exits 1 with a JSON reject for hangs and non-fatal EXC_RESOURCE
@@ -200,6 +205,32 @@ describe.runIf(onMac)('AxsymTools.callTool argv mapping', () => {
   });
 });
 
+// The oracle records the exact argv of each MCP tool (cases.py mcp-*), and Axiom's contract test
+// runs the shipped binary on it. These inputs must produce that argv, so the two can't drift.
+const contractCases = JSON.parse(readFileSync(
+  join(import.meta.dirname, '../../../scripts/fixtures/axsym-contract.noindex/cases.json'), 'utf8',
+)) as { id: string; argv: string[] }[];
+const MCP_CASE_INPUTS: Record<string, [string, Record<string, unknown>]> = {
+  'mcp-anonymize': ['axiom_axsym_anonymize', { file: '{FIX}/generated/ips/swift_forced_unwrap.ips', output: '{OUT}/anon.ips' }],
+  'mcp-find-dsym': ['axiom_axsym_find_dsym', { uuid: '56689594-03D6-32F4-B133-F033912EE5E1', arch: 'arm64', noCache: true, noSpotlight: true, noDefaults: true, dsymPaths: '{FIX}/extra' }],
+  'mcp-list-dsyms': ['axiom_axsym_list_dsyms', { source: 'archives', dsymPaths: '{FIX}/extra' }],
+  'mcp-triage': ['axiom_axsym_triage', { file: '{FIX}/generated/triage/corpus.jsonl', latestVersion: '2.1.1', osFloor: '26.0', minUsers: 5 }],
+  'mcp-verify': ['axiom_axsym_verify', { file: '{FIX}/generated/ips/main_only_image.ips', dsymPaths: '{FIX}/extra', noCache: true, noSpotlight: true, noDefaults: true }],
+};
+
+describe.runIf(onMac)('AxsymTools.callTool argv matches the contract', () => {
+  const recorded = contractCases.filter((c) => c.id.startsWith('mcp-'));
+  it('has an input for every mcp-* contract case, and no other', () => {
+    expect(Object.keys(MCP_CASE_INPUTS).sort()).toEqual(recorded.map((c) => c.id).sort());
+  });
+  it.each(recorded)('$id', async ({ id, argv }) => {
+    const [tool, args] = MCP_CASE_INPUTS[id];
+    const { calls, exec } = recorder();
+    await toolsWith(exec).callTool(tool, args);
+    expect(calls[0]).toEqual(argv);
+  });
+});
+
 describe.runIf(onMac)('AxsymTools.callTool results', () => {
   it('returns stdout on success', async () => {
     const { exec } = recorder({ stdout: '{"tool":"axsym","ok":true}' });
@@ -231,6 +262,18 @@ describe.runIf(onMac)('AxsymTools.callTool results', () => {
       [{ type: 'text', text: '{"ok":true}' }, note],
       [{ type: 'text', text: 'axsym failed (exit 5): boom' }, note],
       [note],
+    ]);
+  });
+
+  // crash also lists its warnings in the report's own warnings[]; the stderr copy adds nothing.
+  it('drops stderr warnings that the JSON report already lists, on success and on a non-zero exit', async () => {
+    const report = '{"warnings":["XCSYM_DSYM_PATHS is retired; rename it AXSYM_DSYM_PATHS"]}';
+    const stderr = 'crash: warning: XCSYM_DSYM_PATHS is retired; rename it AXSYM_DSYM_PATHS\ncrash: warning: something else\n';
+    const ok = await toolsWith(recorder({ stdout: report, stderr }).exec).callTool('axiom_axsym_crash', { file: 'c.ips' });
+    const partial = await toolsWith(recorder({ code: 2, stdout: report, stderr }).exec).callTool('axiom_axsym_crash', { file: 'c.ips' });
+    expect([ok.content, partial.content]).toEqual([
+      [{ type: 'text', text: report }, { type: 'text', text: 'axsym warnings (not part of the output above):\ncrash: warning: something else' }],
+      [{ type: 'text', text: `${report}\n\n(axsym exit 2: crash: warning: something else)` }],
     ]);
   });
 

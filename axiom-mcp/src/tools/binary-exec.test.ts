@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { makeDefaultExec, resolveToolPath } from './binary-exec.js';
+import { describeSignalDeath, makeDefaultExec, resolveToolPath } from './binary-exec.js';
 
 const NODE = process.execPath;
 const MB = 1024 * 1024;
@@ -58,6 +58,15 @@ describe('makeDefaultExec', () => {
     expect(r.stderr).toContain('truncated');
   });
 
+  // A tool killed by a signal leaves Node no numeric exit code; reported as exit 1 it reads as a
+  // usage error, so it carries the shell's 128+signal status. SIGHUP, not a trap: a trap would
+  // leave a crash report in DiagnosticReports on every test run.
+  it('reports a signal death with status 128+signal, not as exit 1', async () => {
+    const exec = makeDefaultExec(5000, 64 * MB);
+    const r = await exec(NODE, ['-e', "process.stderr.write('partial');process.kill(process.pid,'SIGHUP')"]);
+    expect(r).toEqual({ stdout: '', stderr: 'partial\nnode was killed by SIGHUP', code: 129 });
+  });
+
   it('labels a timeout kill distinctly from a usage error', async () => {
     const exec = makeDefaultExec(200, 64 * MB);
     const r = await exec(NODE, ['-e', 'setTimeout(() => {}, 5000)']);
@@ -94,5 +103,23 @@ describe('makeDefaultExec', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+// Only a trap is the tool's own crash. SIGKILL also comes from code-signing enforcement and
+// jetsam, and SIGTERM/SIGHUP from outside, so those don't blame the tool or its input.
+describe('describeSignalDeath', () => {
+  it.each([
+    ['SIGTRAP', 'axsym crashed (killed by SIGTRAP)'],
+    ['SIGSEGV', 'axsym crashed (killed by SIGSEGV)'],
+    ['SIGBUS', 'axsym crashed (killed by SIGBUS)'],
+    ['SIGILL', 'axsym crashed (killed by SIGILL)'],
+    ['SIGABRT', 'axsym crashed (killed by SIGABRT)'],
+    ['SIGFPE', 'axsym crashed (killed by SIGFPE)'],
+    ['SIGKILL', 'axsym was killed by SIGKILL'],
+    ['SIGTERM', 'axsym was killed by SIGTERM'],
+    ['SIGHUP', 'axsym was killed by SIGHUP'],
+  ])('%s → %s', (signal, expected) => {
+    expect(describeSignalDeath('axsym', signal)).toBe(expected);
   });
 });
