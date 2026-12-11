@@ -196,6 +196,10 @@ export class DynamicToolsHandler {
       default: {
         const provider = this.binaryTools.find((t) => t.handles(name));
         if (provider) return provider.callTool(name, args);
+        // xcsym's tools were renamed without aliases: name the replacement rather than an unknown tool.
+        if (name.startsWith('axiom_xcsym_')) {
+          throw new Error(`${name} was renamed ${name.replace('axiom_xcsym_', 'axiom_axsym_')}; update the Axiom plugin or the MCP client allowlist`);
+        }
         throw new Error(`Unknown tool: ${name}`);
       }
     }

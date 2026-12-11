@@ -67,7 +67,8 @@ export function makeDefaultExec(timeoutMs: number, maxBuffer: number): BinaryExe
         } else if (e?.killed && (e.signal === 'SIGTERM' || rawCode === 'ETIMEDOUT')) {
           // A kill on our own timeout — distinguish it from a real usage error so
           // the caller knows to narrow scope or raise the tool's *_TIMEOUT.
-          errStr = errStr.trim() || `timed out after ${Math.round(timeoutMs / 1000)}s; narrow the request or raise the tool's *_TIMEOUT (seconds).`;
+          // Always said: stderr the tool wrote before the kill (a warning) would otherwise read as the cause.
+          errStr = [errStr.trim(), `timed out after ${Math.round(timeoutMs / 1000)}s; narrow the request or raise the tool's *_TIMEOUT (seconds).`].filter(Boolean).join('\n');
         } else if (e?.signal) {
           // Killed by a signal we didn't send (a trap, a stack overflow): Node gives no exit
           // status, and exit 1 would read as a usage error. Report the shell's 128+signal.

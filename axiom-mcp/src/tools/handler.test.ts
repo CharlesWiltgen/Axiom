@@ -578,6 +578,16 @@ describe('DynamicToolsHandler', () => {
 
       await expect(handler.callTool('unknown_tool', {})).rejects.toThrow('Unknown tool');
     });
+
+    // The xcsym tools were renamed without aliases; an old plugin text or allowlist that still
+    // calls them gets the new name instead of an error that reads as a missing integration.
+    it('names the axsym tool when a retired xcsym tool is called', async () => {
+      const handler = new DynamicToolsHandler(makeMockLoader(), mockLogger);
+
+      await expect(handler.callTool('axiom_xcsym_crash', {})).rejects.toThrow(
+        'axiom_xcsym_crash was renamed axiom_axsym_crash; update the Axiom plugin or the MCP client allowlist',
+      );
+    });
   });
 });
 

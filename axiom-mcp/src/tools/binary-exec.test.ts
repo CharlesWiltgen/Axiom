@@ -67,6 +67,14 @@ describe('makeDefaultExec', () => {
     expect(r).toEqual({ stdout: '', stderr: 'partial\nnode was killed by SIGHUP', code: 129 });
   });
 
+  // A tool that warned on stderr before hanging must still say it timed out: the warning alone
+  // reads as the cause of a failure.
+  it('keeps the timeout sentence after stderr the tool wrote before it was killed', async () => {
+    const exec = makeDefaultExec(300, 64 * MB);
+    const r = await exec(NODE, ['-e', "process.stderr.write('x: warning: retired\\n');setTimeout(() => {}, 5000)"]);
+    expect(r.stderr).toBe('x: warning: retired\ntimed out after 0s; narrow the request or raise the tool\'s *_TIMEOUT (seconds).');
+  });
+
   it('labels a timeout kill distinctly from a usage error', async () => {
     const exec = makeDefaultExec(200, 64 * MB);
     const r = await exec(NODE, ['-e', 'setTimeout(() => {}, 5000)']);
