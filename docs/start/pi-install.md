@@ -131,7 +131,7 @@ npx skills update  # if you used npx skills
 
 For the manual method, run `cd ~/Axiom && git pull`.
 
-If you linked the command-line helpers from the plugin's old `bin/` folder, those links no longer resolve, because the helpers now live in `tools/`. After you pull, remove each old link and create it again as shown under [Command-Line Helpers](#command-line-helpers).
+If you linked the command-line helpers from the plugin's old `bin/` folder, those links no longer resolve, because the helpers now live in `tools/`. After you pull, remove each old link and create it again as shown under [Command-Line Helpers](#command-line-helpers). A link named `xcsym` now points at nothing: axsym replaced xcsym, so link `axsym` in its place.
 
 ## Removing
 

@@ -5,6 +5,8 @@ axsym symbolicates `.ips` (v1/v2), MetricKit (`MXCrashDiagnostic`), Apple's lega
 
 `.crash` text is the format Xcode Organizer exposes when a user chooses "Show in Finder" on a TestFlight crash. `.xccrashpoint` bundles nest `.crash` files under `Filters/Filter_<id>/Logs/` (with optional `LocallySymbolicated/` siblings). Point axsym at either the bundle path or the inner `.crash` directly — bundle inputs are walked automatically: the Filter dir with the most recent modification time wins, and the raw `.crash` is preferred over `LocallySymbolicated/`.
 
+axsym replaced xcsym with the same subcommands and flags: the `xcsym` command is now `axsym`, and each MCP tool kept its name with the new prefix (`axiom_xcsym_crash` is now `axiom_axsym_crash`).
+
 ## Invocation
 
 axsym has two front-ends over the same engine — the CLI and MCP tools; use whichever your harness provides:
@@ -24,7 +26,7 @@ axsym has two front-ends over the same engine — the CLI and MCP tools; use whi
 | `axsym triage <corpus.jsonl>` | `axiom_axsym_triage` | `file` | `--latest-version`→`latestVersion`, `--os-floor`→`osFloor`, `--min-users`→`minUsers` |
 | `axsym anonymize <file>` | `axiom_axsym_anonymize` | `file` | `--output`→`output` |
 
-Over MCP, crash and corpus inputs are file paths: there is no stdin (`-`), so save pasted crash text to a file first (or ask the user to). Pass absolute paths: relative ones resolve against the MCP server's working directory, which is also the only place the Frameworks dSYM scan looks, so pass the folders that hold the project's dSYMs (such as `Carthage/Build`; a repo root is walked in full, without that scan's 500ms limit) as `dsymPaths` to `crash`, `verify`, `find-dsym` or `list-dsyms`, never through the `AXSYM_DSYM_PATHS` environment variable. The server stops any call at 120s; if `crash`, `verify` or `find-dsym` time out, retry with `noDefaults` plus `dsymPaths`; `crash` and `verify` also take `dsym`. `crash` has no `output`; its report comes back in the response. Reports are always JSON (no `--human`). When the CLI exits non-zero after writing a report, the response is the report followed by a `(axsym exit N: …)` line; route on N as the exit-code tables below describe; with no report, the response is `axsym failed (exit N): …` text.
+Over MCP, crash and corpus inputs are file paths: there is no stdin (`-`), so save pasted crash text to a file first (or ask the user to). Pass absolute paths: relative ones resolve against the MCP server's working directory, which is also the only place the Frameworks dSYM scan looks, so pass the folders that hold the project's dSYMs (such as `Carthage/Build`; a repo root is walked in full, without that scan's 500ms limit) as `dsymPaths` to `crash`, `verify`, `find-dsym` or `list-dsyms`, never through the `AXSYM_DSYM_PATHS` environment variable. The server stops any call at 120s (`AXIOM_AXSYM_TIMEOUT`, in seconds, raises it); if `crash`, `verify` or `find-dsym` time out, retry with `noDefaults` plus `dsymPaths`; `crash` and `verify` also take `dsym`. `crash` has no `output`; its report comes back in the response. Reports are always JSON (no `--human`). When the CLI exits non-zero after writing a report, the response is the report followed by a `(axsym exit N: …)` line; route on N as the exit-code tables below describe; with no report, the response is `axsym failed (exit N): …` text.
 
 ## When to Use
 
@@ -218,7 +220,7 @@ Top-level JSON emitted by `crash`:
     "all_threads": [...]
   },
   "images": { "matched": [...], "mismatched": [...], "missing": [...] },
-  "images_summary": { "matched_count": 1, "mismatched_count": 0, "missing_count": 0 },
+  "images_summary": { "matched_count": 1, "mismatched_count": 0, "missing_count": 0 },  // summary tier only, in place of "images"
   "warnings": [],
   "size_warning": "report size 54321 bytes exceeds 51200 bytes; consider --format=summary for triage"
 }
@@ -239,8 +241,8 @@ Top-level JSON emitted by `crash`:
 | Tier | Design target | Warns past | Contains |
 |---|---|---|---|
 | `summary` | ~2 KB | 4 KB | App, OS, exception, pattern_tag, crashed-thread top 5 frames (inlined frames count), `images_summary` |
-| `standard` | ~12 KB | 50 KB | + full crashed thread, other threads' top frames (20, inlined frames count), `images` |
-| `full` | n/a | 100 KB | + `all_threads` (every thread, every frame) |
+| `standard` | ~12 KB | 50 KB | Full crashed thread, up to 20 frames in all from other threads, from your app's image or one with a matched dSYM (inlined frames count), `images` in place of `images_summary` |
+| `full` | n/a | 100 KB | Full crashed thread, `all_threads` (every thread, every frame), `images`; no other-threads top frames |
 
 Design targets are aspirational — small/typical crashes hit them. Real production crashes from framework-heavy apps regularly exceed them without indicating anything pathological (the `images` array dominates standard size: ~150–300 bytes per image × 45–150 images is typical). The warn threshold is what axsym actually flags via `size_warning` in output.
 

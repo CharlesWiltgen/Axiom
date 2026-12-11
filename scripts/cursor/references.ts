@@ -128,11 +128,9 @@ const HOST_CLAIM_REWRITES: ReadonlyArray<HostClaimRewrite> = [
 const MCP_SCHEMA_REWRITES: ReadonlyArray<HostClaimRewrite> = [
   { id: "dsym-paths-env", pattern: /set `AXSYM_DSYM_PATHS` to where it lives/g, replacement: "pass its folder as `dsymPaths`" },
   { id: "dsym-paths-archive", pattern: /point `AXSYM_DSYM_PATHS` at its `dSYMs\/` directory/g, replacement: "pass its `dSYMs/` directory as `dsymPaths`" },
-  { id: "timeout-no-spotlight", pattern: /Retry with `--no-spotlight`;/g, replacement: "Retry with `noSpotlight: true`;" },
   { id: "output-path", pattern: /Real failure — check the `--output` path/g, replacement: "Real failure — read the error text" },
   { id: "stdin", pattern: /^\*\*Stdin\.\*\* Both `crash` and `anonymize` accept `-` as the file argument[^\n]*$/gm, replacement: "**Pasted crashes.** The MCP tools take file paths only, with no stdin: save pasted crash text to a file first." },
   { id: "dsym-paths-flag", pattern: /setting `--dsym-paths`/g, replacement: "passing `dsymPaths`" },
-  { id: "scan-timeout-env", pattern: /consider setting `AXSYM_FRAMEWORK_SCAN_TIMEOUT` to a lower value or using `--dsym-paths` to skip discovery entirely/g, replacement: "consider passing `dsymPaths` with `noDefaults: true` to skip default discovery" },
   { id: "all-processes", pattern: /^- \*\*System-wide\*\* — `--all-processes --allow-all-processes`, only when there's no single target\. `--all-processes` records/gm, replacement: "- **System-wide** — `allProcesses: true` with `allowAllProcesses: true`, only when there's no single target. System-wide capture records" },
   { id: "no-prompt", pattern: /^- Pass `--no-prompt` \(non-interactive\), and add `--device "\$BOOTED"` when profiling a sim\.$/gm, replacement: "- Recording is always non-interactive over MCP; pass `device: \"<booted-udid>\"` when profiling a sim." },
   { id: "dry-run", pattern: /^- When unsure, add `--dry-run` first to print/gm, replacement: "- When unsure, set `dryRun: true` first to print" },

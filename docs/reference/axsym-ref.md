@@ -12,7 +12,7 @@ Reference for `axsym`, the crash symbolication tool bundled with Axiom. It reads
 Use this reference when:
 - Looking up the flags for the `crash`, `verify`, `resolve`, `find-dsym`, `list-dsyms`, `triage`, and `anonymize` subcommands
 - Checking the JSON that `crash` emits (`tool`, `version`, `format`, `input`, `crash`, `images`, `images_summary`, `warnings`, `size_warning`)
-- Interpreting an exit code (`0` success, `1` usage, `2` input or main dSYM missing, `3` UUID mismatch, `4` architecture mismatch, `5` tool error, `6` timeout, `7` partial match, `8` output error)
+- Interpreting an exit code (`0` success, `1` usage, `2` input or main dSYM missing, `3` UUID mismatch, `4` architecture mismatch, `5` tool error, `6` timeout, `7` partial match, `8` output error; above 128, axsym was killed by a signal)
 - Mapping a `pattern_tag` to its rule ID, confidence, and signal
 - Understanding the dSYM discovery order (`--dsym` → cache → Spotlight → Archives → DerivedData → Frameworks → Downloads → Toolchain → `--dsym-paths` or `AXSYM_DSYM_PATHS`)
 - Handling `.xccrashpoint` bundles (`--filter`, `--prefer-locally-symbolicated`, `empty_bundle` versus `unsupported_format`)
@@ -32,7 +32,7 @@ Questions you can ask your assistant that will draw from this reference:
 - "What does anonymize preserve so the fixture still symbolicates?"
 - "How do I handle an `.xccrashpoint` bundle with multiple builds?"
 - "What's the difference between the `crash` and `verify` exit codes?"
-- "Why does axsym take minutes to symbolicate on my machine?"
+- "Why is axsym slow on my machine?"
 
 ## What's Covered
 
@@ -45,10 +45,10 @@ Questions you can ask your assistant that will draw from this reference:
 - **`find-dsym` subcommand** – Looks up a dSYM by UUID across the discovery chain
 - **`list-dsyms` subcommand** – Inventories dSYMs by source (`archives`, `deriveddata`, `downloads`, `toolchain`, `frameworks`, `env`, `all`)
 - **`triage` subcommand** – Classifies a JSONL corpus of grouped issues from Sentry or App Store Connect, crashes and hangs alike, into pattern tags, clusters, and noise flags. It runs without symbolication or network access and exits `0` even when it skips reports
-- **`anonymize` subcommand** – What it scrubs (bundle IDs, process, app, framework, and binary names, user paths, IP addresses, device names, account IDs, foreign UUIDs in freeform strings, identifying `.crash` header fields) and what it keeps (dSYM UUIDs, thread names, library identifiers, the structural fields symbolication depends on)
-- **Output schema** – The top-level JSON shape, with `pattern_tag`, `pattern_confidence`, `pattern_rule_id`, `pattern_reason`, `crashed_thread`, and `images` split into matched, mismatched, and missing
+- **`anonymize` subcommand** – What it scrubs (bundle IDs, process, app, framework, and binary names, user paths, IP addresses, device models, account IDs, foreign UUIDs in freeform strings, identifying `.crash` header fields) and what it keeps (dSYM UUIDs, thread names, library identifiers, the structural fields symbolication depends on); the app's name can survive in Swift symbol names, thread names and termination text
+- **Output schema** – The top-level JSON shape, with `pattern_tag`, `pattern_confidence`, `pattern_rule_id`, `pattern_reason`, `crashed_thread`, and `images` split into matched, mismatched, and missing, and frames that carry `file`, `line` and `inlined` (calls the compiler inlined, listed above their physical frame)
 - **Format tiers** – `summary` (~2 KB, warns past 4 KB), `standard` (~12 KB, warns past 50 KB), `full` (warns past 100 KB)
-- **Exit codes** – Codes shared by every subcommand (0, 1, 5, 6, 8) plus symbolication codes (2, 3, 4, 7) that differ by subcommand, including what code 7 means for `crash` versus `verify`, and the hang and resource-warning reports `crash` turns away with exit 1
+- **Exit codes** – Codes shared by every subcommand (0, 1, 5, 6, 8) plus symbolication codes (2, 3, 4, 7) that differ by subcommand, including what code 7 means for `crash` versus `verify`, and the hang and resource-warning reports `crash` turns away with exit 1, plus 129 and above when axsym is killed by a signal
 - **Pattern tag catalog** – The 20 tags `crash` can emit (19 rules plus `unclassified`) (`swift_forced_unwrap`, `swift_concurrency_violation`, `swift_fatal_error`, `zombie_or_heap_corruption`, `stack_overflow`, `bad_memory_access`, `illegal_instruction`, `exc_guard`, `objc_exception`, `main_thread_checker_violation`, `abort`, `watchdog_termination`, `user_force_quit`, `background_task_expired`, `data_protection_violation`, `code_signing_killed`, `jetsam_oom`, `cpu_resource_fatal`, `swiftui_update_loop`, `unclassified`), with their rule IDs and confidence levels
 - **dSYM discovery order** – The nine-step chain, with the `AXSYM_FRAMEWORK_SCAN_TIMEOUT` and `AXSYM_DSYM_PATHS` environment variables
 - **Hang and unsupported input** – The JSON rejections (`hang_report`, `unsupported_format`, `empty_bundle`), so your assistant can route on the error field instead of scraping stderr

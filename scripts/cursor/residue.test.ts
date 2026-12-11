@@ -8,7 +8,7 @@ const flags = wrappedFlagsIn([...source.agents.map((a) => a.body), ...source.com
 
 test("derives the flags from canonical commands and from flags named in prose beside their notes", () => {
   // A derivation that missed these would let the flag check pass on exactly the gated flags.
-  const expected = ["format", "no-spotlight", "time-limit", "allow-launch", "allow-all-processes", "dsym", "max-duration", "arch"];
+  const expected = ["format", "no-symbolicate", "time-limit", "allow-launch", "allow-all-processes", "dsym", "max-duration", "arch"];
   assert.deepEqual(expected.filter((f) => !flags.has(f)), [], [...flags].join(", "));
 });
 

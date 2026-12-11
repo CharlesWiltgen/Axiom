@@ -1,6 +1,6 @@
 # Migrating from xcsym
 
-Axiom replaced its crash symbolication tool `xcsym` with [axsym](/reference/axsym-ref). The subcommands, flags, input formats, JSON fields and exit codes are the same, so most scripts need only the new name.
+Axiom replaced its crash symbolication tool `xcsym` with [axsym](/reference/axsym-ref). The subcommands, flags, input formats and exit codes are the same, and the JSON keeps every xcsym field, so most scripts need only the new name.
 
 ## Name Map
 
@@ -26,5 +26,7 @@ Axiom replaced its crash symbolication tool `xcsym` with [axsym](/reference/axsy
 - `list-dsyms --source=toolchain` and `--source=frameworks` list their real folders.
 - A Spotlight (`mdfind`) timeout prints a warning and the search continues, instead of exiting 6.
 - `verify` exits 5 (tool error), not 3 (UUID mismatch), when an explicit `--dsym` can't be read.
+- With a matched dSYM, `crash` lists inlined calls as extra frames marked `inlined`, with source file and line, as Organizer does.
+- MetricKit stacks read crashing frame first, and the main image is the one holding your app's `main`, not the first image on the stack.
 
 Ask your assistant to update scripts that call xcsym, or see the [axsym reference](/reference/axsym-ref) for the full command set.
