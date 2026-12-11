@@ -18,6 +18,23 @@
   "files": {}
  },
  {
+  "id": "anonymize-deep-error",
+  "argv": [
+   "anonymize",
+   "{FIX}/generated/misc/deep_anonymize.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 5,
+  "stdout": {
+   "kind": "empty"
+  },
+  "stderr_nonempty": true,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
   "id": "anonymize-metrickit",
   "argv": [
    "anonymize",
@@ -427,6 +444,110 @@
   "files": {}
  },
  {
+  "id": "crash-metrickit-deep",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--no-symbolicate",
+   "--format=summary",
+   "{FIX}/generated/metrickit/deep_subframes.json"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 0,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "crash": {
+     "app": {
+      "bundle_id": "com.example.Fixture",
+      "name": "Fixture",
+      "version": ""
+     },
+     "arch": "arm64",
+     "crashed_thread": {
+      "frames": [
+       {
+        "address": "0x470",
+        "image": "",
+        "image_offset": 1136,
+        "index": 0,
+        "symbolicated": false
+       },
+       {
+        "address": "",
+        "image": "",
+        "index": 1,
+        "symbolicated": false
+       },
+       {
+        "address": "",
+        "image": "",
+        "index": 2,
+        "symbolicated": false
+       },
+       {
+        "address": "",
+        "image": "",
+        "index": 3,
+        "symbolicated": false
+       },
+       {
+        "address": "",
+        "image": "",
+        "index": 4,
+        "symbolicated": false
+       }
+      ],
+      "index": 0,
+      "triggered": true
+     },
+     "exception": {
+      "codes": "",
+      "signal": "SIGSEGV",
+      "subtype": "",
+      "type": "EXC_BAD_ACCESS"
+     },
+     "os": {
+      "build": "",
+      "is_simulator": false,
+      "platform": "iOS",
+      "version": "iPhone OS 27.3 (24D60)"
+     },
+     "other_threads_top_frames": null,
+     "pattern_confidence": "low",
+     "pattern_reason": "no rule matched — checked: exception.type=EXC_BAD_ACCESS, termination.namespace=, termination.code=",
+     "pattern_rule_id": "",
+     "pattern_tag": "unclassified",
+     "termination": {
+      "code": "",
+      "namespace": ""
+     }
+    },
+    "environment": {
+     "clt_version_short": "<clt-version>"
+    },
+    "format": "summary",
+    "images_summary": {
+     "matched_count": 0,
+     "mismatched_count": 0,
+     "missing_count": 0
+    },
+    "input": {
+     "format": "metrickit_json",
+     "path": "$FIX/generated/metrickit/deep_subframes.json"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>",
+    "warnings": []
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
   "id": "crash-metrickit-payload",
   "argv": [
    "crash",
@@ -443,7 +564,7 @@
    "value": {
     "error": "unsupported_format",
     "input": "$FIX/generated/metrickit/payload_two_crashes.json",
-    "message": "unsupported or unrecognized crash format",
+    "message": "this is an MXDiagnosticPayload with 2 crash diagnostics; save one entry of crashDiagnostics (MXCrashDiagnostic.jsonRepresentation()) and pass that",
     "routing": "axsym crash accepts .ips (v1/v2), MetricKit JSON, and Apple's legacy .crash text format. Convert other formats first or use a different tool.",
     "tool": "axsym",
     "version": "<tool-version>"
@@ -1316,7 +1437,7 @@
      },
      "other_threads_top_frames": null,
      "pattern_confidence": "high",
-     "pattern_reason": "termination.code 0xdead10cc (data protection violation)",
+     "pattern_reason": "termination.code 0xdead10cc (file or SQLite lock held during suspension)",
      "pattern_rule_id": "R-data-prot-01",
      "pattern_tag": "data_protection_violation",
      "termination": {
@@ -1995,6 +2116,115 @@
     "input": {
      "format": "ips_json_v2",
      "path": "$FIX/generated/ips/main_thread_checker_violation.ips"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>",
+    "warnings": []
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-nosym-metrickit-oriented",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--no-symbolicate",
+   "--format=summary",
+   "{FIX}/generated/metrickit/fixture_oriented_abort.json"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 7,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "crash": {
+     "app": {
+      "bundle_id": "com.example.Fixture",
+      "name": "Fixture",
+      "version": "1.0"
+     },
+     "arch": "arm64",
+     "crashed_thread": {
+      "frames": [
+       {
+        "address": "0x8d14",
+        "image": "libsystem_kernel.dylib",
+        "image_offset": 36116,
+        "index": 0,
+        "symbolicated": false
+       },
+       {
+        "address": "0x7a1c4",
+        "image": "libsystem_c.dylib",
+        "image_offset": 500164,
+        "index": 1,
+        "symbolicated": false
+       },
+       {
+        "address": "0x470",
+        "image": "Fixture",
+        "image_offset": 1136,
+        "index": 2,
+        "symbolicated": false
+       },
+       {
+        "address": "0x4d8",
+        "image": "Fixture",
+        "image_offset": 1240,
+        "index": 3,
+        "symbolicated": false
+       },
+       {
+        "address": "0x520",
+        "image": "Fixture",
+        "image_offset": 1312,
+        "index": 4,
+        "symbolicated": false
+       }
+      ],
+      "index": 0,
+      "triggered": true
+     },
+     "exception": {
+      "codes": "",
+      "signal": "SIGABRT",
+      "subtype": "Namespace SIGNAL, Code 6 Abort trap: 6",
+      "type": "EXC_CRASH"
+     },
+     "os": {
+      "build": "",
+      "is_simulator": false,
+      "platform": "iOS",
+      "version": "iPhone OS 27.3 (24D60)"
+     },
+     "other_threads_top_frames": null,
+     "pattern_confidence": "low",
+     "pattern_reason": "no rule matched — checked: exception.type=EXC_CRASH, termination.namespace=SIGNAL, termination.code=6",
+     "pattern_rule_id": "",
+     "pattern_tag": "unclassified",
+     "termination": {
+      "code": "6",
+      "namespace": "SIGNAL",
+      "reason": "Namespace SIGNAL, Code 6 Abort trap: 6"
+     }
+    },
+    "environment": {
+     "clt_version_short": "<clt-version>"
+    },
+    "format": "summary",
+    "images_summary": {
+     "matched_count": 1,
+     "mismatched_count": 0,
+     "missing_count": 4
+    },
+    "input": {
+     "format": "metrickit_json",
+     "path": "$FIX/generated/metrickit/fixture_oriented_abort.json"
     },
     "tool": "axsym",
     "version": "<tool-version>",
@@ -5209,11 +5439,32 @@
   "env": {},
   "env_raw": {},
   "home": "fixture",
-  "exit": 2,
+  "exit": 0,
   "stdout": {
-   "kind": "empty"
+   "kind": "json",
+   "value": {
+    "category": "all_matched",
+    "images": {
+     "matched": [
+      {
+       "arch": "arm64",
+       "dsym_path": "$HOME/Library/Developer/Xcode/Archives/2026-12-09/Fixture 2026-12-09.xcarchive/dSYMs/Fixture.app.dSYM",
+       "name": "Fixture",
+       "uuid": "56689594-03D6-32F4-B133-F033912EE5E1"
+      }
+     ],
+     "mismatched": [],
+     "missing": []
+    },
+    "input": {
+     "format": "metrickit_json",
+     "path": "$FIX/generated/metrickit/fixture_bad_access.json"
+    },
+    "tool": "axsym",
+    "version": "<tool-version>"
+   }
   },
-  "stderr_nonempty": true,
+  "stderr_nonempty": false,
   "stderr_tokens": [],
   "files": {}
  },

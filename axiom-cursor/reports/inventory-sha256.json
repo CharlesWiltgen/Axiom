@@ -48,8 +48,8 @@
     },
     {
       "path": "agents/crash-analyzer.md",
-      "sha256": "c44c5c536177dffa8c9179d9fcd6e0a357b4eb140a5ecde0d6803838b3e3eaf1",
-      "bytes": 14526
+      "sha256": "04261075890d6872202777395d291d38fa760fa844c7ddbb09d7c73892c5c65c",
+      "bytes": 14925
     },
     {
       "path": "agents/database-schema-auditor.md",
@@ -1478,8 +1478,8 @@
     },
     {
       "path": "skills/axiom-performance/skills/metrickit-ref.md",
-      "sha256": "d303f6e58ffe73cdc0d165090a8aa2781a93fd4813704e76aec1cd20e3558597",
-      "bytes": 40563
+      "sha256": "9bc760e8c02b0e24f97ec244fb3e1cdade6f975d2b45248bad55ced4dc6bc979",
+      "bytes": 40968
     },
     {
       "path": "skills/axiom-performance/skills/objc-block-retain-cycles.md",
@@ -1803,8 +1803,8 @@
     },
     {
       "path": "skills/axiom-tools/skills/axsym-ref.md",
-      "sha256": "d0d9e832fdfc2ef111daaf873f9338fe4654e25cf735bc652016d93d7db213c4",
-      "bytes": 31034
+      "sha256": "7c194a3f571596e0941cb047f707764becc4e86082bbd830b46b6cc0ccb2df7a",
+      "bytes": 33798
     },
     {
       "path": "skills/axiom-tools/skills/axui-ref.md",
@@ -1974,7 +1974,7 @@
   ],
   "totals": {
     "files": 394,
-    "bytes": 8369381
+    "bytes": 8372949
   },
   "excludedMirrors": 32,
   "classes": {

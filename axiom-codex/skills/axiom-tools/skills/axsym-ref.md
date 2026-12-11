@@ -163,15 +163,20 @@ axsym anonymize - < crash.ips            # read from stdin
 ```
 
 **Scrubs:**
-- Bundle IDs across every spelling (`bundle_id`, `bundleID`, `bundleIdentifier`, `CFBundleIdentifier`, `codeSigningID`, `coalitionName`)
-- Process and app names (`procName`, `app_name`)
-- User paths (`/Users/<name>/` → `/Users/REDACTED/`)
-- `.app` names (word-boundary regex, so `com.apple.*` identifiers aren't mangled) and `.framework` names (anchored to end-of-string or `/`, so `com.framework.*` reverse-DNS segments aren't mangled)
-- IPv4 and IPv6 addresses
-- Device names and account IDs (`crashReporterKey`, `sessionID`, `incident_id`, `incident`, `deviceIdentifier`, `deviceUDID`, `userID`)
-- Binary names inside `usedImages[].name` and MetricKit `binaryName`
-- Foreign UUIDs in freeform strings (incident IDs, paths)
+- Bundle IDs (`bundle_id`, `bundleID`, `bundleIdentifier`, `CFBundleIdentifier`, `codeSigningID`, `coalitionName`) → `com.example.redacted`
+- Process names: `procName`, `app_name`, `responsibleProc` → `MyApp`; `parentProc` → `launchd`; `termination.byProc` → `MyApp` when it names the process itself (a self-kill), and kept as written when anything else ended it
+- The root `name` (in an `.ips` header, the process name) and binary names (`usedImages[].name`, MetricKit `binaryName`) → `App`, except `dyld`, `dyld_sim`, `libsystem_pthread.dylib`, `libdispatch.dylib` and empty names, which are kept because MetricKit finds its main image through them, so anonymized output finds the same one
+- Account and device IDs: `crashReporterKey`, `sessionID`, `incident_id`, `incident`, `deviceIdentifier`, `deviceUDID` → zero UUID; `userID` → `501`, string or number; `codeSigningTeamID` → `0000000000`
+- In every string and every `.crash` line:
+  - UUIDs other than dSYM UUIDs → zero UUID
+  - every home folder, `/Users/<name>` → `/Users/REDACTED`
+  - app bundle paths: a path component ending in `.app` or `.appex` → `App.app` / `App.appex`, and the next path component after it, up to a dot (usually the executable, but also `Frameworks`, `Contents` or `Info` of `Info.plist`), or the executable after `Contents/MacOS/` → `App`; a bundle name with a space or punctuation is taken only when a `/` follows it and it is followed by `Contents/` or inside `Applications`, `PlugIns`, `Extensions`, `Payload`, `Wrapper` (an iOS app on a Mac), `Watch`, `AppClips`, a UUID-named container or an Xcode products folder (`Debug-iphoneos`); a bare `Name.app` or `Name.appex` word → `App.app` / `App.appex`
+  - `.framework` names at the end of a string or before `/` (so `com.framework.*` reverse-DNS segments aren't mangled) → `Framework.framework`
+  - IPv4 addresses, and IPv6 addresses written in full (seven or more groups); shortened forms with `::` (`fe80::1`, `2001:db8::1`) are kept
 - `.crash` header keys that always carry PII: `Process`, `Identifier`, `Parent Process`, `Coalition`, `Terminating Process`, `Hardware Model`, `AppVariant` — rewritten to deterministic placeholders while preserving column padding so a human can sanity-check the result
+- `.crash` process name (everything before `[pid]` on the `Process:` line, spaces and punctuation included) → `App` wherever it appears
+
+**Not scrubbed:** the app's name or bundle ID outside the keys and paths above: in symbol names (a Swift symbol keeps its module name, often the app's), thread and queue names, or a termination reason's prose; a bundle or executable name holding a space outside the folders listed above (`/A/Notes.app/Secret Notes Pro` keeps ` Notes Pro`, `/A/Secret App.app` keeps `Secret`), since there it can't be told from prose; a spaced bundle name with nothing after it (`/Applications/Secret App.app` is kept whole); a framework's executable after `Name.framework/`; in `.crash`, image names other than the process's on frame and Binary Images lines; and `.ips` `os_fault.process` and `modelCode`.
 
 **Preserves:**
 - dSYM UUIDs — `slice_uuid`, `usedImages[].uuid`, MetricKit `binaryUUID` — so anonymized output still symbolicates against matching dSYMs
@@ -242,13 +247,14 @@ Exit codes are subcommand-specific. Usage errors, tool errors, timeouts, and out
 | 5 | Tool error: the toolchain is broken (`xcrun --find atos` fails, checked just before the first atos call, so `--no-symbolicate` works without Xcode), `verify`'s explicit `--dsym` can't be read (`crash` keeps its report and lists that image Missing with the cause), an I/O error walking a bundle, or another subprocess or input failure such as `resolve`'s atos failing, `anonymize` given an unrecognized format, or `list-dsyms --source=toolchain` when `xcode-select` fails; read stderr |
 | 6 | Command timeout |
 | 8 | Output write error (e.g., `--output` path unwritable) |
+| 129+ | axsym was killed by a signal (128 + its number). A trap (132 SIGILL, 133 SIGTRAP, 134 SIGABRT, 136 SIGFPE, 138 SIGBUS, 139 SIGSEGV) is axsym's own crash, not a verdict on the input: rerun once, then report it as a bug. 137 (SIGKILL) is usually the system killing an unsigned or quarantined binary |
 
 **`crash` — main-image-centric:**
 
 | Code | Meaning | First thing to do |
 |---|---|---|
 | 0 | All images matched | — |
-| 2 | Input not found / unreadable / unsupported format OR no dSYM found for the main image. The main image is the first used image: for `.ips` and `.crash` that's the crashed process's own executable (Apple's for `xctest`, a UI-test runner or `swiftpm-testing-helper`, so exit 2 is expected there; a Debug build's default `DEBUG_INFORMATION_FORMAT=dwarf` makes no dSYM either, yet its frames carried symbol, file and line because the build's intermediate files were on disk when the app crashed, measured); for MetricKit it's the first image met walking the first call stack from its leaf | Check the path exists. Expected for Apple executables and `dwarf` builds: check your own frames instead (`--format=standard` lists the whole crashed thread). For your own binary, fetch its dSYM or pass its folder in `--dsym-paths`, or rebuild with `DEBUG_INFORMATION_FORMAT=dwarf-with-dsym` (a `dwarf` build has none); then rerun with `--no-cache`, since the miss is cached for an hour |
+| 2 | Input not found / unreadable / unsupported format OR no dSYM found for the main image. The main image is the first used image: for `.ips` and `.crash` that's the crashed process's own executable (Apple's for `xctest`, a UI-test runner or `swiftpm-testing-helper`, so exit 2 is expected there; a Debug build's default `DEBUG_INFORMATION_FORMAT=dwarf` makes no dSYM either, yet its frames carried symbol, file and line because the build's intermediate files were on disk when the app crashed, measured); for MetricKit, which lists no images, it's the image of the frame dyld's `start` calls (your app's `main`), found on the crashed thread or else another thread; when no thread reaches dyld (a truncated stack, a secondary thread alone), a guess from the crashed thread: its outermost named frame outside dyld, libsystem_pthread and libdispatch, else its outermost named frame, else its outermost frame; the guess can name a system library | Check the path exists. Expected for Apple executables and `dwarf` builds: check your own frames instead (`--format=standard` lists the whole crashed thread). For your own binary, fetch its dSYM or pass its folder in `--dsym-paths`, or rebuild with `DEBUG_INFORMATION_FORMAT=dwarf-with-dsym` (a `dwarf` build has none); then rerun with `--no-cache`, since the miss is cached for an hour |
 | 3 | Main app UUID mismatch; only with an explicit `--dsym`, since discovery matches by UUID | `axsym find-dsym <uuid>` against the exact UUID from the crash |
 | 4 | Main app arch mismatch, including a discovered dSYM with the right UUID but the wrong slice | User is on a different slice (arm64e vs arm64); use `find-dsym --arch` |
 | 7 | Main matched and other images missing/mismatched | Partial success — frames in images whose dSYMs matched symbolicate, the rest won't |

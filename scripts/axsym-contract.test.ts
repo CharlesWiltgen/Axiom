@@ -1,7 +1,7 @@
 /**
  * The shipped axsym binary against the oracle (ADR-006 item 8). axsym's source and its full
  * oracle live in the private Axiom-Private-Tools checkout; this test is what a release without
- * that checkout still runs. fixtures/axsym-contract/ is exported by the oracle's
+ * that checkout still runs. fixtures/axsym-contract.noindex/ is exported by the oracle's
  * export_contract.py: cases that never run atos, with what the Go oracle recorded, mapped to
  * axsym's names and its documented differences. Gated as oracle/run.py gates them, apart from
  * cache contents and write tracking: the exit code, parsed stdout, files written under $OUT,
@@ -44,13 +44,13 @@ function parseExact(text: string): unknown {
       : value);
 }
 
-const contract = path.join(import.meta.dirname, "fixtures/axsym-contract");
+const contract = path.join(import.meta.dirname, "fixtures/axsym-contract.noindex");
 const fixtures = path.join(contract, "fixtures");
 const binary = process.env.AXSYM_CONTRACT_BINARY ??
   path.join(import.meta.dirname, "../.claude-plugin/plugins/axiom/tools/axsym");
 const cases = parseExact(fs.readFileSync(path.join(contract, "cases.json"), "utf8")) as ContractCase[];
 // Update with a re-export that changes the count, so an empty or truncated export can't pass.
-const exportedCases = 74;
+const exportedCases = 77;
 // oracle/run.py's FIXTURE_MTIME: axsym treats broken DWARF changed in the last minute as mid-write.
 const fixtureMtime = 1765000000;
 const emptyDirs = ["cwd/Carthage/Build/iOS", "cwd/Pods", "home/Downloads", "home/Library/Caches"];

@@ -198,7 +198,7 @@ export const ALLOW: AllowEntry[] = [
       "the fixture must be shaped like a real session path to exercise the hook; the user and UUID segments are placeholders",
   },
   {
-    path: "scripts/fixtures/axsym-contract/fixtures/generated/ips/simulator.ips",
+    path: "scripts/fixtures/axsym-contract.noindex/fixtures/generated/ips/simulator.ips",
     rule: "absolute-home-path",
     contains: "/Users/fixture/Library/Developer/CoreSimulator/",
     reason: "a synthetic simulator crash; the oracle's golden was recorded from this exact path, so it can't be rewritten",

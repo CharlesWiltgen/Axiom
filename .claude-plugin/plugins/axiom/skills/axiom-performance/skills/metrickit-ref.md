@@ -686,6 +686,8 @@ func parseFrames(_ frames: [[String: Any]]) {
 }
 ```
 
+**Frame order in a crash diagnostic:** `callStackRootFrames[0]` is the top of the stack (the crashing frame), and each `subFrames` entry is its caller, down to `dyld`'s `start`. Walking root → `subFrames[0]` gives the same order as the `.ips` of the same crash (measured on iPadOS 27.3: 38 of 38 frames). Don't reverse it. Hang and CPU trees aggregate many samples; this was measured for crashes only.
+
 ## Part 6: MXBackgroundExitData (Legacy)
 
 Track why your app was terminated in the background:

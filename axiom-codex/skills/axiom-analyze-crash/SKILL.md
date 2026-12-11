@@ -42,6 +42,7 @@ The exit code narrows the triage path:
 | 6 | Command timeout | Retry with `--no-spotlight`; if still timing out, atos is the bottleneck |
 | 7 | Main matched, others missing/mismatched | Expected for stripped third-party frameworks |
 | 8 | Output write error | Real failure — check the `--output` path |
+| 129+ | axsym was killed by a signal (128 + its number). A trap is axsym's own crash: 132 SIGILL, 133 SIGTRAP, 134 SIGABRT, 136 SIGFPE, 138 SIGBUS, 139 SIGSEGV (MCP: the error text says `crashed`) | Not a verdict on the report: rerun once, then report it as an Axiom bug. 137 (SIGKILL) is usually the system killing an unsigned or quarantined binary: check its signature before blaming the input |
 
 **Stdin.** Both `crash` and `anonymize` accept `-` as the file argument to read from stdin — useful when the user pastes a crash inline (save to a tmp file or pipe directly).
 

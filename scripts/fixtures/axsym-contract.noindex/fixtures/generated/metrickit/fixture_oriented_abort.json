@@ -1,0 +1,94 @@
+{
+  "timeStampBegin": "2026-12-09 10:28:00.0000 +0000",
+  "timeStampEnd": "2026-12-09 10:30:00.0000 +0000",
+  "diagnosticMetaData": {
+    "exceptionType": 10,
+    "exceptionCode": 0,
+    "signal": 6,
+    "terminationReason": "Namespace SIGNAL, Code 6 Abort trap: 6",
+    "osVersion": "iPhone OS 27.3 (24D60)",
+    "appBuildVersion": "100",
+    "appVersion": "1.0",
+    "platformArchitecture": "arm64",
+    "bundleIdentifier": "com.example.Fixture",
+    "isTestFlightApp": true,
+    "deviceType": "iPhone17,1"
+  },
+  "callStackTree": {
+    "callStackPerThread": true,
+    "callStacks": [
+      {
+        "threadAttributed": true,
+        "callStackRootFrames": [
+          {
+            "binaryUUID": "33333333-0000-0000-0000-000000000001",
+            "binaryName": "libsystem_kernel.dylib",
+            "offsetIntoBinaryTextSegment": 36116,
+            "sampleCount": 1,
+            "subFrames": [
+              {
+                "binaryUUID": "33333333-0000-0000-0000-000000000002",
+                "binaryName": "libsystem_c.dylib",
+                "offsetIntoBinaryTextSegment": 500164,
+                "sampleCount": 1,
+                "subFrames": [
+                  {
+                    "binaryUUID": "56689594-03D6-32F4-B133-F033912EE5E1",
+                    "binaryName": "Fixture",
+                    "offsetIntoBinaryTextSegment": 1136,
+                    "sampleCount": 1,
+                    "subFrames": [
+                      {
+                        "binaryUUID": "56689594-03D6-32F4-B133-F033912EE5E1",
+                        "binaryName": "Fixture",
+                        "offsetIntoBinaryTextSegment": 1240,
+                        "sampleCount": 1,
+                        "subFrames": [
+                          {
+                            "binaryUUID": "56689594-03D6-32F4-B133-F033912EE5E1",
+                            "binaryName": "Fixture",
+                            "offsetIntoBinaryTextSegment": 1312,
+                            "sampleCount": 1,
+                            "subFrames": [
+                              {
+                                "binaryUUID": "33333333-0000-0000-0000-000000000004",
+                                "binaryName": "dyld",
+                                "offsetIntoBinaryTextSegment": 21796,
+                                "sampleCount": 1,
+                                "subFrames": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "threadAttributed": false,
+        "callStackRootFrames": [
+          {
+            "binaryUUID": "33333333-0000-0000-0000-000000000001",
+            "binaryName": "libsystem_kernel.dylib",
+            "offsetIntoBinaryTextSegment": 6788,
+            "sampleCount": 1,
+            "subFrames": [
+              {
+                "binaryUUID": "33333333-0000-0000-0000-000000000003",
+                "binaryName": "libsystem_pthread.dylib",
+                "offsetIntoBinaryTextSegment": 5236,
+                "sampleCount": 1,
+                "subFrames": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
