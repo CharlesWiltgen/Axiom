@@ -67,26 +67,26 @@ Run all 6 existing detection patterns with pair counting. For every grep match, 
 
 ### Pattern 1: Timer Leaks (CRITICAL/HIGH)
 
-**Issue**: `Timer.scheduledTimer(repeats: true)` without `.invalidate()`
-**Search**: `Timer\.scheduledTimer.*repeats.*true`, `Timer\.publish`
+**Issue**: A repeating `Timer` or a `CADisplayLink` without `.invalidate()`
+**Search**: `Timer\.scheduledTimer.*repeats.*true`, `Timer\(timeInterval:.*target:`, `Timer\.publish`, `CADisplayLink\(target:`
 **Verify**: Count timers vs `.invalidate()` calls in same file/class
 **Impact**: Memory grows 10-30MB/minute, guaranteed crash
-**Fix**: Add `timer?.invalidate()` in `deinit`
+**Fix**: Invalidate where the work should stop (`viewDidDisappear`, `onDisappear`, an explicit `stop()`). `deinit` works only when nothing strong holds the owner: a target/selector timer, a `CADisplayLink`, or a block timer capturing `self` strongly keeps it alive, so its `deinit` never runs. Use a block timer with `[weak self]` (or a weak proxy target) when cleanup must live in `deinit`.
 **Note**: One-shot timers (`repeats: false`) are safe — skip them.
 
 ### Pattern 2: Observer/Notification Leaks (HIGH/HIGH)
 
-**Issue**: `addObserver` without `removeObserver`
-**Search**: `addObserver(self,`, `NotificationCenter.default.addObserver`
-**Verify**: Count observers vs `removeObserver(self` in same class
+**Issue**: A block-based `addObserver(forName:object:queue:using:)` whose returned token is never removed, or whose block captures `self` strongly
+**Search**: `addObserver(forName:`, `NotificationCenter.default.addObserver`
+**Verify**: Each block observer's token is stored and passed to `removeObserver(token)`. Selector-based `addObserver(self, selector:…)` needs no removal: NotificationCenter doesn't retain the observer and drops it on deallocation, so don't report it
 **Also check**: `.sink {`, `.assign(to:`, `Timer.publish` without `AnyCancellable` storage (`var.*cancellable`, `Set<AnyCancellable>`)
 **Impact**: Multiple instances accumulate, listening redundantly
-**Fix**: Add `removeObserver(self)` in `deinit`, or store Combine subscriptions in `Set<AnyCancellable>`
+**Fix**: Store the block observer's token and remove it (and use `[weak self]` in the block), or store Combine subscriptions in `Set<AnyCancellable>`
 
 ### Pattern 3: Closure Capture Leaks (HIGH/MEDIUM)
 
-**Issue**: Closures in arrays/collections capturing self strongly
-**Search**: `.append.*{.*self\.` without `[weak self]`; `var.*:.*\[.*->` (closure arrays); `DispatchQueue.*{.*self\.`, `Task.*{.*self\.` without `[weak self]`
+**Issue**: Closures stored on `self` (a property or a collection) capturing self strongly
+**Search**: `= \{[^}]*self\.` and `.append.*{.*self\.` without `[weak self]` (a single stored closure property, e.g. `onMessage = { msg in self.append(msg) }`, is the same cycle); `var.*:.*\[.*->` (closure arrays); `DispatchQueue.*{.*self\.`, `Task.*{.*self\.` without `[weak self]`
 **Impact**: Retain cycles, memory never released
 **Fix**: Use `[weak self]` capture lists
 **Note**: Only applies to class types. Struct self capture is fine.
@@ -140,7 +140,7 @@ Bump severity for these combinations:
 | [weak self] missing in closure | Closure stored in collection | Accumulating retain cycles | CRITICAL |
 | Timer without invalidate | No deinit on owning class | Timer runs forever, class never deallocates | CRITICAL |
 | PHImageManager requests | In ScrollView/List cell | Image accumulation during scrolling | HIGH |
-| Observer added in init | No removeObserver anywhere | Permanent observer leak | HIGH |
+| Block observer added in init | Its token never removed | Permanent observer leak | HIGH |
 | Stored Task without cancel | No onDisappear/deinit cleanup | Zombie async work after navigation | HIGH |
 | Unbounded collection growth | In long-lived singleton | Memory grows for entire app lifetime | HIGH |
 
