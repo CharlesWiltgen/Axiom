@@ -48,7 +48,7 @@ Questions you can ask your assistant that will draw from this reference:
 - Picker metadata stripping and search seeding (iOS 27) — `PHPickerMetadataOptions`, `PHPickerSearchText`, `photosPickerMetadataOptions(_:)`, `photosPickerSearchText(_:)`
 - Picker customization (iOS, macOS and visionOS 27.3) — `selectionRange:`, `photosPickerTitle(_:)`, `photosPickerPrompt(_:)`, `photosPickerButtonType(primary:secondary:)`, primary and secondary action handlers, `photosPickerAutomaticDismissDisabled(_:)`, `photosPickerContainerIdentifier(_:)`, `photosPickerAspectRatio(_:)`, `PHPickerAspectRatio`, the `PHPickerFilter.landscapeAspectRatio` and `.portraitAspectRatio` filters, `PHPickerThumbnailSize`, `PhotosPickerItem.requestThumbnailImageURL(preferredSize:resultHandler:)`, `PHPhotosUIError`
 - Shared album sheets (iOS 27) — `photosSharedAlbumCreationSheet` / `…PostingSheet` / `…CustomizationSheet`, `PHSharedAlbumCreationResult`, `PHSharedAlbumCreationSharingPolicy`
-- Apple Reference Image (iOS and macOS 27) — `PHReferenceImageInfo`, `imageContainsReferenceImageData`, and the four `photosReferenceImageViewer(…)` modifiers with their `adjustedImage:` overloads (27.2; needs the Xcode 27.3 beta 2 SDK)
+- Apple Reference Image (iOS and macOS 27) — `PHReferenceImageInfo`, `imageContainsReferenceImageData`, and the four `photosReferenceImageViewer(…)` modifiers with their `adjustedImage:` overloads (27.2)
 - `PhotosPickerItem` loading with `Transferable` and custom transfer representations
 - `PHPhotoLibrary` authorization statuses, access levels (`.readWrite`, `.addOnly`), and the limited library picker
 - `PHAsset` properties, media types, subtypes, and fetch options

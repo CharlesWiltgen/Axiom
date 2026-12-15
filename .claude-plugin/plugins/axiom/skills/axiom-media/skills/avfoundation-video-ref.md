@@ -1,7 +1,7 @@
 
 # AVFoundation Video & Media-Engine Reference
 
-Companion to `avfoundation-ref.md` (which is audio-only). Covers AVFoundation's async video write / export / render engine, the genuinely new iOS 27 capabilities, and the Swift-only deprecations that retire the old callback/KVO surface. Signatures verified against the iPhoneOS 26 and 27 SDKs (Xcode 26.6 / 27.0).
+Companion to `avfoundation-ref.md` (which is audio-only). Covers AVFoundation's async video write / export / render engine, the genuinely new iOS 27 capabilities, and the Swift-only deprecations that retire the old callback/KVO surface. Signatures verified against the iPhoneOS 27 SDK.
 
 **Availability is per-section — read the tags.** The async write/export engine (`start()`, `inputReceiver(for:)`, `export(to:as:)`, `states(updateInterval:)`) is baseline, NOT new in 27. Only resumable export, the writing planner, the renderer `Receiver` pipeline, Apple Log 2, and audio-detach are `OS27`. New-in-27 types are watchOS-unavailable unless noted.
 

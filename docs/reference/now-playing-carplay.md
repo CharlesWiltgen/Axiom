@@ -37,7 +37,7 @@ Questions you can ask your assistant that will draw from this reference:
 - Sports mode: the content schema, clock behavior, and when to use it
 - The `audio` background mode and the `com.apple.developer.carplay-audio` entitlement, which you request from Apple; the deprecated `playable-content` entitlement
 - CarPlay-specific gotchas table with time-to-fix estimates
-- Testing in CarPlay Simulator (built into Xcode 27's Device Hub, or the standalone app; both need a physical iPhone), in Xcode Simulator's CarPlay display on Xcode 26 and earlier, and in real vehicles
+- Testing in CarPlay Simulator (built into Device Hub, or the standalone app; both need a physical iPhone) and in real vehicles
 - Verification checklist for CarPlay audio integration
 
 ## Key Insight

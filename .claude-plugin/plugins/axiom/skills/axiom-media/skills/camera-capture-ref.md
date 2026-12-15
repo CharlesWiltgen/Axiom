@@ -103,7 +103,7 @@ Postpones output initialization until after the first preview frame, cutting lau
 
 ```swift
 session.beginConfiguration()
-session.automaticallyRunsDeferredStart = true  // default true when linked against iOS 26 SDK+
+session.automaticallyRunsDeferredStart = true  // the default
 
 let previewLayer = AVCaptureVideoPreviewLayer(session: session)
 previewLayer.isDeferredStartEnabled = false    // preview must NOT be deferred
@@ -247,7 +247,7 @@ let cameras = discoverySession.devices
 | `.builtInTrueDepthCamera` | Front TrueDepth (Face ID) |
 | `.builtInLiDARDepthCamera` | LiDAR depth |
 
-iPhone Duo adds inner and outer ultra-wide front cameras and a virtual front camera; the individual cameras' device types ship in the iOS 27.1 SDK — see iPhone Duo Front Cameras below.
+iPhone Duo adds inner and outer ultra-wide front cameras and a virtual front camera; the individual cameras' device types are iOS 27.1 — see iPhone Duo Front Cameras below.
 
 ### Device Configuration
 
@@ -503,13 +503,13 @@ Bonus (iOS-only): `device.nominalFocalLengthIn35mmFilm` — nominal 35mm-equival
 
 ### iPhone Duo Front Cameras (iOS 27.1+)
 
-From Apple's tech talk 111465. **These shipped in the iOS 27.1 SDK; the snippet below is compiled against it. Gate 27.1 calls at `@available(iOS 27.1, *)`. Below 27.1 the symbols don't exist — use the virtual front camera (existing discovery API) and don't write the rest as code. The SDK's spelling and signature win over this file. Don't call them fictional. Don't invent parameters, types, or cases this section doesn't give.**
+From Apple's tech talk 111465. **These are iOS 27.1 APIs; the snippet below compiles against the Xcode 27.3 SDK. Gate 27.1 calls at `@available(iOS 27.1, *)`; below iOS 27.1, fall back to the virtual front camera (existing discovery API). The SDK's spelling and signature win over this file. Don't call them fictional. Don't invent parameters, types, or cases this section doesn't give.**
 
 iPhone Duo has two front cameras, both square-sensor ultra-wides: one on the outer display and an under-display camera on the inner one. Direction replaces position as the question to ask — a `.front` camera can face away from the user, and a rear camera faces the user when the device is flipped open.
 
-#### The virtual front camera — works on any SDK
+#### The virtual front camera — every iOS version
 
-A discovery session for `.front` with the wide-angle or ultra-wide type returns the virtual front camera; there is no separate device type. It switches automatically — inner camera when the device is open, outer when closed — using "the most relevant front camera for your app". The talk doesn't say which it picks when the device is flipped open with the app on the outer display; don't assume either way. It offers only the cameras' shared capabilities: up to 1080p and 60 fps, no depth. (111465 0:57)
+A discovery session for `.front` with the wide-angle or ultra-wide type returns the virtual front camera; there is no separate device type. It switches automatically — inner camera when the device is open, outer when closed — using "the most relevant front camera for your app". The talk doesn't say which it picks when the device is flipped open with the app on the outer display; don't assume either way. It offers only the cameras' shared capabilities: up to 1080p and 60 fps, no depth. (111465 0:57) To see which physical camera it is using, read `activePrimaryConstituent`: KVO-observable, and nil until the session runs (or for a non-virtual device).
 
 #### The individual cameras — iOS 27.1
 
@@ -517,9 +517,9 @@ A discovery session for `.front` with the wide-angle or ultra-wide type returns 
 
 #### Direction, not position — iOS 27.1
 
-`position` can't tell two front cameras apart, and a `.front` camera can face away from the user. `AVCaptureDeviceDirectionCoordinator` (AVKit) reports which cameras face toward and away from the user relative to one view, and calls its handler when that view's display changes — as the device opens or closes, or as the app moves to the outer display while flipped open. It's main-actor; one coordinator per view, so two when you show UI on both displays. (111465 4:06) Platforms: iOS and Mac Catalyst 27.1; the Xcode 27.3 SDK adds tvOS 27.3 and visionOS 27.3 (still not macOS or watchOS).
+`position` can't tell two front cameras apart, and a `.front` camera can face away from the user. `AVCaptureDeviceDirectionCoordinator` (AVKit) reports which cameras face toward and away from the user relative to one view, and calls its handler when that view's display changes — as the device opens or closes, or as the app moves to the outer display while flipped open. It's main-actor; one coordinator per view, so two when you show UI on both displays. (111465 4:06) Platforms: iOS and Mac Catalyst 27.1, tvOS and visionOS 27.3 (not macOS or watchOS).
 
-**`cannot find … in scope` for `AVCaptureDeviceDirectionCoordinator`, `AVCaptureDeviceDescriptor` or `AVCaptureDeviceDirectionMap` means a missing `import AVKit` (they live in AVKit, not AVFoundation) or the wrong Xcode, not a removed API.** Xcode 27.2 beta 2 (`xcodebuild -version` prints `Build version 27B5028f`) lacks all three; Xcode 27.1 (`27A9275`) and 27.2 (RC `27B48`, release `27B52`) or later have them, and the snippet below compiles against 27.1 through 27.3. Don't rewrite it around `position`. For any other missing name, check the Xcode build, then for a rename, before calling it dropped.
+**`cannot find … in scope` for `AVCaptureDeviceDirectionCoordinator`, `AVCaptureDeviceDescriptor` or `AVCaptureDeviceDirectionMap` means a missing `import AVKit` (they live in AVKit, not AVFoundation), not a removed API.** The Xcode 27.3 SDK has all three, and the snippet below compiles against it. Don't rewrite it around `position`. For any other missing name, check for a rename before calling it dropped.
 
 ```swift
 // iOS 27.1: report camera direction relative to a view; hand descriptors to your camera actor
@@ -547,7 +547,7 @@ The handler receives an `AVCaptureDeviceDirectionMap`; `AVCaptureDeviceDescripto
 
 The coordinator calls its handler on the main actor — once soon after creation with the directions in effect, then on every change (`deviceDirections` returns an empty map until that first call); hold a strong reference for as long as the view stays onscreen. It reports only the built-in types you list — external, Continuity Camera, and Desk View cameras have no effect — and it leaves out the virtual front camera, because the system moves that one for you: list the two physical front cameras in its place. On a single-display iPhone it reports the same grouping in one call and never changes, so one code path runs everywhere.
 
-In your actor, resolve a descriptor with `AVCaptureDevice(uniqueID:)`, reconfigure a single video input rather than connecting both cameras in a multicam session, and handle a resolution that finds no device — the camera set can change again while the call is in flight. Mask the preview while the new camera starts and restore it once frames arrive.
+In your actor, resolve a descriptor with `AVCaptureDevice(uniqueID:)`, reconfigure a single video input rather than connecting both cameras in a multicam session, and handle a resolution that finds no device — the camera set can change again while the call is in flight. Don't switch on every map: keep the current camera while it's still in the group the user asked for. Serialize switches in that actor and act on the latest request — an earlier switch can finish after a newer direction change, so compare the latest request with the input actually installed. Mask the preview while the new camera starts and restore it once frames arrive.
 
 Mirroring follows direction, not `position`: a connection auto-mirrors any camera whose `position` is `.front`, which describes where the camera sits, not where it points. Take over only when the two disagree — a rear camera facing forward (mirror it, so people get the selfie they expect) or a front camera facing backward (present it unmirrored). Set `automaticallyAdjustsVideoMirroring = false` before assigning `isVideoMirrored`, and only when `isVideoMirroringSupported`, or AVFoundation raises an exception; leave automatic mirroring alone otherwise. Reapply after reconnecting an input — the new preview connection doesn't carry your override.
 
