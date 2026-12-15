@@ -34,7 +34,7 @@ Use this skill when you're:
 - **Paths** – The Video schema domain for Siri AI and Now Playing commands for "pause" and "skip", and why not to build a SiriKit video fallback
 - **Findable titles** – A searchable default query on every platform, Spotlight indexing where it exists, and the tvOS SDK's lack of `IndexedEntity`
 - **A shared code shape** – One file that builds for iOS, tvOS, and visionOS, stays out of native macOS and watchOS, and gates for deployment targets below 27.3
-- **The search query** – The `VideoSearch` query Apple pairs with `playContent`, which compiles from the Xcode 27.3 RC on iOS, tvOS, and visionOS but not Mac Catalyst, how Siri called it on an iPad, and why returning an empty list for "play something" failed there
+- **The search query** – The `VideoSearch` query Apple pairs with `playContent`, which compiles on iOS, tvOS, and visionOS but not Mac Catalyst, how Siri called it on an iPad, and why returning an empty list for "play something" failed there
 - **What Siri does on a device** – Measured replies for trailers and the watch list, including the system's own confirmation before removing from a watch list
 - **Testing** – Why to check playback against your app's own record rather than SiriEvaluations' result for the play intent
 

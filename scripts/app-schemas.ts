@@ -598,7 +598,7 @@ export function renderSchemaReference(census: Census, floor = CONTENT_FLOOR): st
   const confirmed = census.unconfirmed.length === 0
     ? "A control build adopting every schema exactly as listed produced no errors."
     : "A control build adopting every schema exactly as listed still produced the errors below; those rows are incomplete.";
-  out.push(`Census: ${census.xcode}, ${census.sdk} SDK. ${confirmed}`, "");
+  out.push(`Census: ${census.xcode.replace(/ \([^)]*\)$/, "")}, ${census.sdk} SDK. ${confirmed}`, "");
   if (census.unconfirmed.length > 0) out.push(...census.unconfirmed.map((u) => `- ${u}`), "");
 
   const availability = new Map<string, string>();

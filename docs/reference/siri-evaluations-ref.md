@@ -41,7 +41,7 @@ Questions you can ask your assistant that will draw from this reference:
 
 ### Expectations
 - `Calls` (ordered, unordered, disallowed), `Finds`, `OnScreen`, `SiriResponse`, and `Loads`
-- Intent, entity, and result expectations, the value matchers, and, from the Xcode 27.3 RC, expectations for app enum cases and transient entities
+- Intent, entity, and result expectations, the value matchers, and expectations for app enum cases and transient entities
 
 ### Metrics and Results
 - The `…AllPass` metrics, the `-1` value for a facet with no expectations, and deprecated metric names
@@ -50,7 +50,7 @@ Questions you can ask your assistant that will draw from this reference:
 
 ## Documentation Scope
 
-This page documents the `siri-evaluations-ref` skill (in the `axiom-integration` suite). Its code samples are checked against the iOS 27.3 beta and RC SDKs.
+This page documents the `siri-evaluations-ref` skill (in the `axiom-integration` suite). Its code samples are checked against the iOS 27.3 SDK.
 
 - For making the app work with Siri AI in the first place, see [siri-ai](/skills/integration/siri-ai)
 

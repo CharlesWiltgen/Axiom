@@ -42,7 +42,7 @@ Questions you can ask your assistant that will draw from this skill:
 - **Error handling for iPhone-locked state** – why CarPlay typically runs with iPhone locked, which storage and Keychain access becomes unavailable, and how to surface errors in CarPlay rather than on the iPhone
 - **iOS 26 additions** – widgets in CarPlay (`.systemSmall` family, `.disfavoredLocations([.carPlay], for: [.systemSmall])` for unsuitable widgets), Live Activities (`.small` activity family), CarPlay Ultra, and multitouch
 - **Notification rules** – which categories support notifications, the `.carPlay` authorization option, the `allowInCarPlay` category option, and the no-message-body rule for communication apps
-- **Testing paths** – CarPlay Simulator, built into Xcode 27's Device Hub or as the standalone app (both need a physical iPhone), Xcode Simulator's CarPlay display on Xcode 26 and earlier, and what only a real vehicle can show
+- **Testing paths** – CarPlay Simulator, built into Device Hub or as the standalone app (both need a physical iPhone), and what only a real vehicle can show
 - **Expert review checklist and common mistakes** – category fit, universal guidelines, layout and assets, error and locked-state behavior, and the iOS 26 additions; run it before requesting the entitlement
 
 ## Key Pattern

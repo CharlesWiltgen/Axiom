@@ -719,7 +719,7 @@ describe("renderSchemaReference", () => {
     assert.equal(
       renderSchemaReference(SMALL, NO_FLOOR),
       [
-        "Census: Xcode 27.1 (27A9275), iphoneos 27.1 SDK. A control build adopting every schema exactly as listed produced no errors.",
+        "Census: Xcode 27.1, iphoneos 27.1 SDK. A control build adopting every schema exactly as listed produced no errors.",
         "",
         "## Notes",
         "",
@@ -945,7 +945,7 @@ describe("renderSchemaReference", () => {
     assert.equal(
       rendered.split("\n").slice(0, 5).join("\n"),
       [
-        "Census: Xcode 27.1 (27A9275), iphoneos 27.1 SDK. A control build adopting every schema exactly as listed still produced the errors below; those rows are incomplete.",
+        "Census: Xcode 27.1, iphoneos 27.1 SDK. A control build adopting every schema exactly as listed still produced the errors below; those rows are incomplete.",
         "",
         "- notes intent createNote: Some error",
         "",

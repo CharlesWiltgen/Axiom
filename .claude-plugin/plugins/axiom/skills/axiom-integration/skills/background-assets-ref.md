@@ -786,7 +786,7 @@ The `AssetError` cases each carry a `Context` value; check `errorDescription` fo
 
 ### xcrun ba-package
 
-Authors and packages asset packs. Ships with Xcode 26+ on macOS; standalone Linux and Windows downloads are also available.
+Authors and packages asset packs. Ships with Xcode on macOS; standalone Linux and Windows downloads are also available.
 
 ```bash
 # Generate a manifest template

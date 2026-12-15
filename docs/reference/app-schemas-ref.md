@@ -11,7 +11,7 @@ Lookup reference for every App Intents system schema (`@AppIntent(schema:)`, `@A
 
 Use this reference when:
 - You're adopting a schema in any domain (Notes, Reminders, Calendar, Mail, Photos, Messages, Clock, Maps, Video, Files, and the rest) and need its required parameters, properties, or enum cases
-- A build fails in the App Intents metadata phase with `Missing required parameter`, `Missing required property`, `is missing case … required by AppSchemaEnum`, or `to be optional` (Xcode 27.1: `requires enum case`, `must be optional`)
+- A build fails in the App Intents metadata phase with `Missing required parameter`, `Missing required property`, `is missing case … required by AppSchemaEnum`, or `to be optional`
 - You need to know what a schema's `perform()` must return
 - You want to know which domains Apple documents for Siri and which for the Shortcuts app
 - You're checking whether a schema is deprecated, and what replaces it

@@ -141,7 +141,7 @@ Adapt layout with `@Environment(\.activityFamily)` and simplify for Always On Di
 
 ### Native Mac Live Activities
 
-From tech talk 111467. Mac apps can start Live Activities themselves, not just mirror an iPhone's. **The Xcode 27.3 SDK ships it**: ActivityKit's current API (`Activity`, `ActivityAttributes`, `ActivityContent`, `ActivityAuthorizationInfo`, push tokens and channels) and WidgetKit's `ActivityConfiguration`, `DynamicIsland` and `ActivityViewContext` are now `macOS 27.3, macCatalyst 27.3`. The deprecated `contentState:` API (`request(attributes:contentState:pushType:)`, `update(using:)`, `contentState`) stays unavailable on the Mac. With the 27.2 SDK the whole framework is unavailable there, so keep `#if os(iOS) && !targetEnvironment(macCatalyst)` around the code only while you still build with Xcode 27.2.
+From tech talk 111467. Mac apps can start Live Activities themselves, not just mirror an iPhone's. **The Xcode 27.3 SDK ships it**: ActivityKit's current API (`Activity`, `ActivityAttributes`, `ActivityContent`, `ActivityAuthorizationInfo`, push tokens and channels) and WidgetKit's `ActivityConfiguration`, `DynamicIsland` and `ActivityViewContext` are `macOS 27.3, macCatalyst 27.3`. The deprecated `contentState:` API (`request(attributes:contentState:pushType:)`, `update(using:)`, `contentState`) stays unavailable on the Mac.
 
 Gate shared code with both Mac platforms. Mac Catalyst needs its own `macCatalyst 27.3` entry, or a Catalyst build with a deployment target below 27.3 fails with "only available in Mac Catalyst 27.3 or newer":
 
@@ -161,7 +161,7 @@ func startDelivery(_ attributes: PizzaDeliveryAttributes,
 - **Expansion.** An activity expands only when the user clicks or taps it, or when an update carries an alert. Only one is expanded at a time, so alert only for high-priority updates or ones that need a response.
 - **Starting it.** On a local event, at a scheduled time, or by push. It works with the Mac's background tasks and user agents.
 - **Dismissal.** Users can hide or end an activity by swiping or from its context menu, so it can disappear before your `end`.
-- **Sandboxed apps: work on the macOS 27.3 RC.** On macOS 27.3 beta 1 (26C5035r; later betas not re-tested) the app sandbox profile didn't allow the lookup of `com.apple.sessionservices`, the Live Activities service, so a sandboxed app (every Mac App Store app) saw `areActivitiesEnabled == false` and `Activity.request` threw. The macOS 27.3 RC (26C60) profile allows it: measured once, a sandboxed app with no temporary exception started, updated, and ended an activity (API states; on-screen presentation not observed). On an early 27.3 beta that's the likely cause of `areActivitiesEnabled == false`; don't ship a `temporary-exception.mach-lookup` entitlement to work around it. Mac Catalyst untested.
+- **Sandboxed apps work on macOS 27.3.** The app sandbox profile allows the lookup of `com.apple.sessionservices`, the Live Activities service: measured once, a sandboxed app (every Mac App Store app) with no temporary exception started, updated, and ended an activity (API states; on-screen presentation not observed). Don't ship a `temporary-exception.mach-lookup` entitlement for it. Mac Catalyst untested.
 
 
 ## Common Mistakes

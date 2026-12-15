@@ -5,7 +5,7 @@ description: Audio schema domain, AudioSearch, and SiriKit media API reference f
 
 # Siri for Audio Apps Reference
 
-API reference for the App Intents Audio schema domain (iOS 27), the MediaIntents `AudioSearch` type, SiriKit media intents, and the Now Playing commands Siri uses, for developers adding Siri playback to a music, podcast, audiobook, or radio app. Apple's API names the schemas but not their required members, so this reference records the exact shapes the build enforces, measured against the iOS 27.1 SDK.
+API reference for the App Intents Audio schema domain (iOS 27), the MediaIntents `AudioSearch` type, SiriKit media intents, and the Now Playing commands Siri uses, for developers adding Siri playback to a music, podcast, audiobook, or radio app. Apple's API names the schemas but not their required members, so this reference records the exact shapes the build enforces.
 
 ## When to Use This Reference
 
@@ -73,7 +73,7 @@ Questions you can ask your assistant that will draw from this reference:
 
 ## Documentation Scope
 
-This page documents the `siri-audio-ref` skill (in the `axiom-integration` suite), the reference your assistant uses for exact Audio schema shapes, `AudioSearch`, and SiriKit media setup. The skill holds a complete code sample, compiled against the iOS 27.1 SDK, for a music app's entities, unions, enums, intents, and queries, plus a SiriKit handler.
+This page documents the `siri-audio-ref` skill (in the `axiom-integration` suite), the reference your assistant uses for exact Audio schema shapes, `AudioSearch`, and SiriKit media setup. The skill holds a complete, compiled code sample for a music app's entities, unions, enums, intents, and queries, plus a SiriKit handler.
 
 - For the approach and build order, see [siri-audio](/skills/integration/siri-audio)
 - For playback that builds but doesn't work, see [siri-audio-diag](/diagnostic/siri-audio-diag)

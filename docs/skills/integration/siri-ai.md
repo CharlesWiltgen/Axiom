@@ -8,7 +8,7 @@ apple_platforms: iOS 27.3+, iPadOS 27.3+, macOS 27.3+, visionOS 27.3+ (Siri AI D
 
 # Siri AI: Custom Actions and Content
 
-This skill helps your assistant connect your app's own actions and content to Siri AI, the Apple Intelligence version of Siri. In the Siri AI Developer Preview, which starts with the 27.3 betas, Siri can call any App Intent you mark as a tool, not only ones that fit Apple's schema domains, and can also fill in values from what a person says, read your entities' properties, show your content in branded cards, and follow task guidance you ship as App Skills.
+This skill helps your assistant connect your app's own actions and content to Siri AI, the Apple Intelligence version of Siri. In the Siri AI Developer Preview, which starts with 27.3, Siri can call any App Intent you mark as a tool, not only ones that fit Apple's schema domains, and can also fill in values from what a person says, read your entities' properties, show your content in branded cards, and follow task guidance you ship as App Skills.
 
 The preview works in development builds and for internal TestFlight testers, but not yet in App Store builds.
 
@@ -36,18 +36,18 @@ Use this skill when you're:
 
 - **Adoption order** – The steps from finding or creating intents to testing on a device, and which actions should become tools, including purchases and bookings
 - **Tool intents** – When Siri can call a tool, the 40-tool limit per app, the titles and descriptions Siri's model reads, return values and error messages, and how Siri finds entities without a search tool
-- **Schema intents** – Which schema intents accept `.tool`, measured for every schema intent against the Xcode 27.3 RC, since the boundary doesn't follow Apple's domain tiers exactly
+- **Schema intents** – Which schema intents accept `.tool`, measured for every schema intent against Xcode 27.3, since the boundary doesn't follow Apple's domain tiers exactly
 - **Generable entities** – Values Siri writes itself, what they may contain, and the build error that stops all App Intents metadata from exporting
 - **Entity properties** – Descriptions, per-property and entity-wide authentication, what Siri shows on a locked device and the policy a tool that returns an entity needs, which Spotlight key to index each value under, and `visibility: .internal`, plus a fallback for apps that ship before 27.3
 - **Card snippets** – Branded cards for entities in compact and standard sizes, how to style them, and what is safe to show on them
 - **App Skills** – The `Skills.skillsbundle` layout, `SKILL.md` rules, and the exact build diagnostics, including the silent failure when the bundle isn't in Copy Bundle Resources
 - **Siri Metadata Analyzer** – Running `sirimetadataanalyzer`, its exit codes, and the findings Apple names
 - **Verification ladder** – The testing order from AppIntentsTesting and Shortcuts through SiriEvaluations to requests by hand on a device
-- **Errata** – Where the beta disagrees with Apple's documentation
+- **Errata** – Where measured behavior disagrees with Apple's documentation
 
 ## Documentation Scope
 
-This page documents the `siri-ai` skill (in the `axiom-integration` suite). Its code samples are checked against the iOS 27.3 beta and RC SDKs.
+This page documents the `siri-ai` skill (in the `axiom-integration` suite). Its code samples are checked against the iOS 27.3 SDK.
 
 - For writing and running SiriEvaluations tests, see [siri-evaluations-ref](/reference/siri-evaluations-ref)
 - For each schema's required parameters and properties, see [app-schemas-ref](/reference/app-schemas-ref)

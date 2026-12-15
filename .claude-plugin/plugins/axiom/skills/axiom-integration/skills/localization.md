@@ -5,13 +5,13 @@ Comprehensive guide to app localization using String Catalogs. Apple Design Awar
 
 ## Overview
 
-String Catalogs (`.xcstrings`) are Xcode 15's unified format for managing app localization. They replace legacy `.strings` and `.stringsdict` files with a single JSON-based format that's easier to maintain, diff, and integrate with translation workflows.
+String Catalogs (`.xcstrings`) are Xcode's unified format for managing app localization. They replace legacy `.strings` and `.stringsdict` files with a single JSON-based format that's easier to maintain, diff, and integrate with translation workflows.
 
 This skill covers String Catalogs, SwiftUI/UIKit localization APIs, plural handling, RTL support, locale-aware formatting, and migration strategies from legacy formats.
 
 ## When to Use This Skill
 
-- Setting up String Catalogs in Xcode 15+
+- Setting up String Catalogs
 - Localizing SwiftUI and UIKit apps
 - Handling plural forms correctly (critical for many languages)
 - Supporting RTL languages (Arabic, Hebrew)
@@ -19,11 +19,6 @@ This skill covers String Catalogs, SwiftUI/UIKit localization APIs, plural handl
 - Migrating from legacy `.strings`/`.stringsdict` files
 - Preparing App Shortcuts and App Intents for localization
 - Debugging missing translations or incorrect plural forms
-
-## System Requirements
-
-- **Xcode 15+** for String Catalogs (`.xcstrings`)
-- **Xcode 26+** for automatic symbol generation, `#bundle` macro, and AI-powered comment generation
 
 ---
 
@@ -39,7 +34,7 @@ This skill covers String Catalogs, SwiftUI/UIKit localization APIs, plural handl
 
 **Method 2: Automatic Extraction**
 
-Xcode 15 can automatically extract strings from:
+Xcode automatically extracts strings from:
 - SwiftUI views (string literals in `Text`, `Label`, `Button`)
 - Swift code (`String(localized:)`)
 - Objective-C (`NSLocalizedString`)
@@ -116,9 +111,9 @@ Xcode has one byte layout, and a generic JSON writer rewrites the whole file —
 | Trailing newline | none |
 | Empty entry | `{`, a blank line, then `}` at the entry's own indent |
 | Keys inside an entry | sorted by code point |
-| Keys of the top-level `strings` map | `localizedStandardCompare` order; older `xcstringstool` differs — see below |
+| Keys of the top-level `strings` map | `localizedStandardCompare` order |
 
-**Top-level key order depends on the writer's build.** The Xcode editor's order matches Foundation's `localizedStandardCompare`, which is punctuation-aware: measured across two editor-written revisions of the same 1,086- and 1,447-key catalog, that comparison had 0 violations while plain code-point order had 139 and 212. From Xcode 27.3 beta 2 on macOS 27.3 beta 2, `xcstringstool sync` and the String Catalog MCP tools outside Xcode use the editor's order too. Earlier `xcstringstool` sorts by code point, so running its `sync` over an editor-maintained catalog re-sorts every key — a 16,005-line diff on a file whose meaning did not change. Match whichever order the file already uses.
+**Top-level key order.** The Xcode editor's order matches Foundation's `localizedStandardCompare`, which is punctuation-aware: measured across two editor-written revisions of the same 1,086- and 1,447-key catalog, that comparison had 0 violations while plain code-point order had 139 and 212. `xcstringstool sync` and the String Catalog MCP tools outside Xcode use the editor's order too, on macOS 27.3; on an older macOS, `sync` sorts by code point and re-sorts every key.
 
 **`xcstringstool` ships with Xcode** and is the headless path in and out of a catalog. It is not on `PATH`; run it through `xcrun`:
 
@@ -347,7 +342,7 @@ Text("\(visitorCount) Recent Visitors")  // key: "%lld Recent Visitors"
 }
 ```
 
-**Xcode does not create those variations for you.** Extraction records the key and stops: a `%lld` entry with no `variations` stays a flat `stringUnit`, and a string newly extracted from code arrives as an empty entry (`"%lld Guests" : { }`). Until someone varies it — in the catalog editor, or by hand as above — every count renders that one string. Xcode's shipped translation skill states the same rule: "If `StringCatalogTranslationContext` returned a `sourcePluralCasesToAdd`, the source string might have to be varied by plural, but is not yet." (`StringCatalogContext` through 27.3 beta 1.)
+**Xcode does not create those variations for you.** Extraction records the key and stops: a `%lld` entry with no `variations` stays a flat `stringUnit`, and a string newly extracted from code arrives as an empty entry (`"%lld Guests" : { }`). Until someone varies it — in the catalog editor, or by hand as above — every count renders that one string. Xcode's shipped translation skill states the same rule: "If `StringCatalogTranslationContext` returned a `sourcePluralCasesToAdd`, the source string might have to be varied by plural, but is not yet."
 
 ### XLIFF Export Format
 
@@ -911,7 +906,7 @@ Text(String.localizedStringWithFormat(NSLocalizedString("%d items", comment: "")
 
 **Not the cause**: "Localization Prefers String Catalogs" (`LOCALIZATION_PREFERS_STRING_CATALOGS`) chooses the format of string tables *generated during an export* — it is what decides whether a generated table is exported as `<App>-InfoPlist.xcstrings` or as `en.lproj/<App>-InfoPlist.strings`. Two exports of the same project with it on and off produce identical `Localizable` trans-units.
 
-### Generated symbols not appearing (Xcode 26+)
+### Generated symbols not appearing
 
 **Cause 1**: Build setting not enabled
 
@@ -924,7 +919,7 @@ Text(String.localizedStringWithFormat(NSLocalizedString("%d items", comment: "")
 
 **Solution**: Symbols only generate for manually-added strings (+ button in String Catalog). Auto-extracted strings don't generate symbols.
 
-### #bundle macro not working (Xcode 26+)
+### #bundle macro not working
 
 **Cause**: Wrong syntax or missing import
 
@@ -936,7 +931,7 @@ Text("My Collections", bundle: #bundle, comment: "Section title")
 
 Verify you're using `#bundle` not `.module`.
 
-### Refactoring to symbols fails (Xcode 26+)
+### Refactoring to symbols fails
 
 **Cause 1**: String not in String Catalog
 1. Ensure string exists in `.xcstrings` file
@@ -949,9 +944,9 @@ Verify you're using `#bundle` not `.module`.
 
 ---
 
-## Part 10: Xcode 26 Localization Enhancements
+## Part 10: Generated Symbols, Comment Generation, and #bundle
 
-Xcode 26 introduces type-safe localization with generated symbols, automatic comment generation using on-device AI, and improved Swift Package support with the `#bundle` macro. Based on WWDC 2025 session 225 "Explore localization with Xcode".
+Xcode provides type-safe localization with generated symbols, automatic comment generation using on-device AI, and Swift Package support with the `#bundle` macro. Based on WWDC 2025 session 225 "Explore localization with Xcode".
 
 ### Generated Symbols (Type-Safe Localization)
 
@@ -962,7 +957,7 @@ Xcode 26 introduces type-safe localization with generated symbols, automatic com
 Text("App.HomeScren.Title")  // Missing 'e' in Screen
 ```
 
-**The solution**: Xcode 26 generates type-safe symbols from manually-added strings.
+**The solution**: Xcode generates type-safe symbols from manually-added strings.
 
 #### How It Works
 
@@ -1032,7 +1027,7 @@ CollectionDetailEditingView(title: .editingTitle)
 
 ### Automatic Comment Generation
 
-Xcode 26 uses an **on-device model** to automatically generate contextual comments for localizable strings.
+Xcode uses an **on-device model** to automatically generate contextual comments for localizable strings.
 
 #### Enabling the Feature
 
@@ -1078,7 +1073,7 @@ SwiftUI uses the `.main` bundle by default. Swift Packages and frameworks need t
 Text("My Collections", comment: "Section title")
 ```
 
-#### The Solution: #bundle Macro (NEW in Xcode 26)
+#### The Solution: #bundle Macro
 
 The `#bundle` macro automatically references the correct bundle for the current target:
 
@@ -1144,7 +1139,7 @@ Text(.Settings.privacyPolicy)
 
 ### Two Localization Workflows
 
-Xcode 26 supports two complementary workflows:
+Xcode supports two complementary workflows:
 
 #### Workflow 1: String Extraction (Recommended for new projects)
 
@@ -1188,7 +1183,7 @@ Text(.welcomeMessage)
 
 ### Refactoring Between Workflows
 
-Xcode 26 allows converting between workflows without manual rewriting.
+Xcode converts between workflows without manual rewriting.
 
 #### Converting Strings to Symbols
 
@@ -1217,7 +1212,7 @@ Text(.welcomeToWWDC)
 
 ### Implementation Checklist
 
-After adopting Xcode 26 generated symbols, verify:
+After adopting generated symbols, verify:
 
 **Build Configuration:**
 - [ ] "Generate String Catalog Symbols" build setting enabled
