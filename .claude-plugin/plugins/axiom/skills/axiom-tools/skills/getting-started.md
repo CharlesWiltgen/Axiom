@@ -193,7 +193,7 @@ Include this reference section in every response for browsing:
 - **axiom-swiftui** (navigation diagnostics) — Navigation not responding, unexpected pops, deep link failures, state loss
 
 ### Testing
-- **axiom-testing** (skills/ui-testing.md) — Recording UI Automation (Xcode 26), condition-based waiting, accessibility-first patterns
+- **axiom-testing** (skills/ui-testing.md) — Recording UI Automation, condition-based waiting, accessibility-first patterns
 
 ### Persistence
 

@@ -5,7 +5,7 @@ description: Reference for driving iOS simulators and physical devices without X
 
 # Device Control Reference (Device Hub, devicectl, simctl)
 
-Reference for controlling iOS simulators and physical devices from outside Xcode. On Xcode 27, **Device Hub** replaces `Simulator.app` as the GUI for both, and because it is a front end over the `devicectl` and `simctl` command-line tools, everything it does can also be scripted without Xcode running.
+Reference for controlling iOS simulators and physical devices from outside Xcode. **Device Hub** is Xcode's GUI for both, and because it is a front end over the `devicectl` and `simctl` command-line tools, everything it does can also be scripted without Xcode running.
 
 ## When to Use This Reference
 
@@ -15,7 +15,7 @@ Use this reference when:
 - You're deciding between `devicectl` and `simctl` for a given operation
 - You need to script Face ID / Touch ID, orientation, appearance, VoiceOver, or simulated location
 - You want to resize an app's window from a script — sweeping breakpoints in CI instead of dragging by hand
-- You want to screenshot or screen-record a simulator or a physical device from the command line
+- You want to take a screenshot or screen recording of a simulator or a physical device from the command line
 - You're preparing App Store screenshots and need a clean status bar (9:41, full bars, full battery)
 - You're parsing `devicectl --json-output` in CI and need the stable keys
 - You want to know what the Xcode 27 Device Hub GUI offers and how it maps to the CLI
@@ -70,7 +70,7 @@ Questions you can ask your assistant that will draw from this reference:
 - The two devices that don't rotate this way — iPhone Duo (a silent no-op) and an app's own request on iPad
 
 ### Screen capture
-- `devicectl device capture screenshot` / `screen-record` – unified sim + device path (Xcode 26.6+)
+- `devicectl device capture screenshot` / `screenrecording` – unified sim + device path
 - Codec, mask-policy, and `--duration` auto-stop options, and the `.png` / `.mp4` extension rules
 - Simulator capture with `simctl io` when a verified default display is enough
 - `--mask alpha` / `ignored` / `black`, and which one shows what the user sees
@@ -89,10 +89,10 @@ Questions you can ask your assistant that will draw from this reference:
 
 ### Device Hub (Xcode 27 GUI)
 - Compact vs full window, the interactive canvas
-- What Xcode 27.2 changes: touch from a Sidecar iPad or touch-display Mac, and the conflict between Secure keyboard entry and Capture keyboard
+- Touch from a Sidecar iPad or touch-display Mac (two touches at most), and the conflict between Secure keyboard entry and Capture keyboard
 - The five-panel inspector and what each panel is for
-- Bundle path, process name, and bundle id per Xcode version, why `killall -9 Simulator` kills nothing on Xcode 27, and confirming the kill with `pgrep` rather than the exit code
-- CarPlay Simulator built into Device Hub (it needs a physical iPhone, and on Xcode 27.2 a USB cable), and the `CarPlayExtraOptions` default that does not exist in Xcode 27
+- Device Hub's bundle path, process name, and bundle id, why `killall -9 Simulator` kills nothing, and confirming the kill with `pgrep`
+- CarPlay Simulator built into Device Hub (it needs a physical iPhone on a USB cable)
 
 ## Documentation Scope
 

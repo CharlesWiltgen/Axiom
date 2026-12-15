@@ -46,11 +46,11 @@ top is correctly positioned with adequate spacing.
 
 ## Physical Devices and Scriptable Recording
 
-`/axiom:screenshot` captures the **simulator** with `simctl`. To capture a **physical device**, or to record video that stops on its own instead of waiting for Ctrl+C, use `devicectl device capture`. Its `-d <udid>` selector works for both a simulator and a device (Xcode 26.6 or later); `<udid>` is the device's identifier.
+`/axiom:screenshot` captures the **simulator** with `simctl`. To capture a **physical device**, or to record video that stops on its own instead of waiting for Ctrl+C, use `devicectl device capture`. Its `-d <udid>` selector works for both a simulator and a device; `<udid>` is the device's identifier.
 
 ```bash
 xcrun devicectl device capture screenshot   -d <udid> --destination shot.png    # .png required
-xcrun devicectl device capture screen-record -d <udid> --destination clip.mp4 --duration 5
+xcrun devicectl device capture screenrecording -d <udid> --destination clip.mp4 --duration 5
 ```
 
 The Screen capture section of [device-control-ref](/reference/device-control-ref) covers codecs, mask policy, and capturing or recording a simulator's default display with `simctl`.

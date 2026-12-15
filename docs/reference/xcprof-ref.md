@@ -52,7 +52,7 @@ Questions you can ask your assistant that will draw from this reference:
 - **Symbolication** – `--dsym <path>` resolves raw `0x…` frames for the build whose UUID it matches; without it, xcprof finds dSYMs by UUID through Spotlight, and frames with no match stay raw and are flagged, never invented
 - **Output and exit codes** – `analyze` defaults to terse markdown (`--json` or `--both` for JSON); `record`, `doctor`, and `compare` default to compact JSON (`--human` for text). Exit `0` ok, `2` environment or usage error (xctrace missing, trace not found, bad arguments, refused gate), `3` regression found (`compare --fail-on-regression`), `4` traces not comparable (same flag), `8` output-write error
 - **The `record` exit-code caveat** – When a launched recording stops at its time limit, `xctrace record` exits non-zero (it returns the killed target's status) but still saves a valid trace, so `record` trusts the saved bundle, not the exit code, and reports `ok: true` with an explanatory `notes` entry
-- **Native launch cleanup** – With Xcode 27.2, recording an app launched on your Mac can leave a second, stopped copy of it behind. `record` gives each launch a per-recording token and kills only stopped processes carrying it, so processes that were already running or belong to another recording are never touched. Under `launch_cleanup` it reports the processes it killed, the ones it would not or could not kill, and whether its process check failed
+- **Native launch cleanup** – In case recording an app launched on your Mac leaves a second, stopped copy of it behind, `record` gives each launch a per-recording token and kills only stopped processes carrying it, so processes that were already running or belong to another recording are never touched. Under `launch_cleanup` it reports the processes it killed, the ones it would not or could not kill, and whether its process check failed
 
 ## Recording Presets
 
@@ -67,7 +67,7 @@ Each `record --preset <name>` maps to a fixed set of instruments. For a narrow, 
 | `full` | CPU Profiler, Hangs, Allocations, Leaks, Network Connections | macOS "find everything" |
 | `full-ios` | full + Power Profiler | iOS "find everything" |
 
-Two instrument choices are deliberate, and both were verified against real Xcode 26 exports. `cpu` uses **CPU Profiler** (schema `cpu-profile`), not Time Profiler, though `analyze` reads Time Profiler data from traces that have no CPU Profiler table. `network` uses **Network Connections** (schema `network-connection-stat`, socket-level, any process), not HTTP Traffic, which captures only URLSession traffic and which `analyze` doesn't read. Allocations and Leaks stay in `memory` and `full` so the recording opens in Instruments.app, but `analyze` can't surface their data (see the support matrix above).
+Two instrument choices are deliberate. `cpu` uses **CPU Profiler** (schema `cpu-profile`), not Time Profiler, though `analyze` reads Time Profiler data from traces that have no CPU Profiler table. `network` uses **Network Connections** (schema `network-connection-stat`, socket-level, any process), not HTTP Traffic, which captures only URLSession traffic and which `analyze` doesn't read. Allocations and Leaks stay in `memory` and `full` so the recording opens in Instruments.app, but `analyze` can't surface their data (see the support matrix above).
 
 ```bash
 xcprof record --preset cpu --attach MyApp --time-limit 10s       # attach (no gate)

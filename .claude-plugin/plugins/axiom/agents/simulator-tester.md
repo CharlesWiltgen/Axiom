@@ -147,8 +147,7 @@ xcrun devicectl device simulate statusBar preset -d "$UDID" screenshot
 xcrun devicectl device simulate statusBar clear -d "$UDID"
 ```
 
-Hand-rolling the fields instead (`simctl status_bar` on Xcode 26, or when you need
-`--operatorName`, which devicectl lacks):
+Hand-rolling the fields instead (when you need `--operatorName`, which devicectl lacks):
 
 ```bash
 xcrun simctl status_bar "$UDID" clear      # ALWAYS clear first — override merges
@@ -167,7 +166,7 @@ axiom-tools (`skills/device-control-ref.md`, Status bar for screenshots).
 
 ### 9. Device State via devicectl (biometrics + CI-stable JSON)
 
-`devicectl` drives a booted sim through the **same `-d <udid>` selector it uses for real devices** and parses to a **stable `--json-output`** (simctl stdout carries no stability guarantee). It works on simulators in **Xcode 26.6+ — no toolchain gate**. Prefer it for biometrics (simctl has no equivalent) and for any device-state step you want CI-stable and cross-device; simctl still owns lifecycle (boot/erase) and the sim-only features above (push, privacy, media, openurl); the status bar is shared — both tools write the same override store.
+`devicectl` drives a booted sim through the **same `-d <udid>` selector it uses for real devices** and parses to a **stable `--json-output`** (simctl stdout carries no stability guarantee). It works on simulators with no toolchain gate. Prefer it for biometrics (simctl has no equivalent) and for any device-state step you want CI-stable and cross-device; simctl still owns lifecycle (boot/erase) and the sim-only features above (push, privacy, media, openurl); the status bar is shared — both tools write the same override store.
 
 **Face ID / Touch ID — devicectl only (simctl cannot do this):**
 ```bash
@@ -407,7 +406,7 @@ xcrun simctl diagnose -X --all-logs
 | Symptom | Fix |
 |---------|-----|
 | Screenshot is black | `sleep 5` then retry |
-| "Unable to boot" | `xcrun simctl shutdown <UDID>`, then boot again; quit `Simulator`/`DeviceHub` (26/27) only if no other session uses simulators |
+| "Unable to boot" | `xcrun simctl shutdown <UDID>`, then boot again; quit `DeviceHub` only if no other session uses simulators |
 | "Device not found" | `xcrun simctl list devices` to see available |
 | Deep link doesn't work | Built with a Debug configuration? Scheme in the built app's Info.plist? Scheme approved once on this simulator (`axiom-swift (skills/deep-link-debugging.md)`, First Run Approval)? |
 | Push fails | Validate JSON: `python -m json.tool < push.json` |

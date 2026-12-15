@@ -136,11 +136,11 @@ Skip Axiom skills for:
 But when in doubt for iOS/Swift work: **check first, decide later.**
 <!-- AXIOM_SESSION_START_END -->
 
-## Device Hub (Xcode 27)
+## Device Hub
 
-On Xcode 27, **Device Hub** — a standalone app that auto-launches on build-and-run — replaces the `Simulator.app` GUI and manages simulators *and* physical devices in one place (Xcode 26 and earlier keep Simulator.app). Every operation has an Xcode-independent CLI counterpart, so the Axiom tools and scripts are unaffected.
+**Device Hub** — a standalone app that auto-launches on build-and-run — is Xcode's simulator GUI and manages simulators *and* physical devices in one place. Every operation has an Xcode-independent CLI counterpart, so the Axiom tools and scripts are unaffected.
 
-For the full tool map (Device Hub / devicectl / simctl / axui vs mcpbridge, and what each costs to run), the verified subcommand matrix, the unified `devicectl device capture` screenshot/screen-record path (works on sim and device, Xcode 26.6+), the status-bar overrides that prep a screenshot (`statusBar preset screenshot` and the simctl equivalents), and the Device Hub GUI reference, see `skills/device-control-ref.md`.
+For the full tool map (Device Hub / devicectl / simctl / axui vs mcpbridge, and what each costs to run), the verified subcommand matrix, the unified `devicectl device capture` screenshot/screenrecording path (works on sim and device), the status-bar overrides that prep a screenshot (`statusBar preset screenshot` and the simctl equivalents), and the Device Hub GUI reference, see `skills/device-control-ref.md`.
 
 ## Resources
 
