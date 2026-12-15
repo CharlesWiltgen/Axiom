@@ -315,7 +315,7 @@ controlRecognizer.isCancellableByScrollGesture = true
 
 #### Disabling System Gestures
 
-From tech talk 111468 (8:25). All three ship in the Xcode 27.3 SDK at **macOS 27.3 / Mac Catalyst 27.3**; none compiles with Xcode 27.2.
+From tech talk 111468 (8:25). All three are **macOS 27.3 / Mac Catalyst 27.3** APIs.
 
 - AppKit: `NSWindow.disablesDirectTouchSystemGestures` (settable `Bool`, default `false`) — applies while that window is visible
 - Mac Catalyst: override `UIViewController.prefersDirectTouchSystemGesturesDisabled` and call `setNeedsUpdateOfDirectTouchSystemGesturesDisabled()` when it changes; a container forwards the question with `childForDirectTouchSystemGesturesDisabled`. It is a preference the system may not honor.
@@ -336,7 +336,7 @@ struct StoveControls: View {
 }
 ```
 
-Measured on macOS 27.3 beta 3, without touch input: `.directTouchSystemGesturesDisabled(true)` on a window's root view set that window's `disablesDirectTouchSystemGestures` to `true`, and `false` set it back, so a test can check the SwiftUI modifier through the `NSWindow` property. A modifier on a subview, and whether a three-finger swipe is then blocked, weren't checked.
+Measured on macOS 27.3, without touch input: `.directTouchSystemGesturesDisabled(true)` on a window's root view set that window's `disablesDirectTouchSystemGestures` to `true`, and `false` set it back, so a test can check the SwiftUI modifier through the `NSWindow` property. A modifier on a subview, and whether a three-finger swipe is then blocked, weren't checked.
 
 Use them only when an interaction the system gestures block is critical — the talk's game disables them only while the burners are on screen, because three fingers on three sliders would otherwise open Mission Control mid-crisis.
 

@@ -54,10 +54,10 @@ Questions you can ask your assistant that will draw from this skill:
 - The critical distinction: resolved bookmarks need `startAccessingSecurityScopedResource()`; panel URLs don't
 
 ### Full Disk Access and Controlling Other Apps (macOS 27.3)
-- Handling Full Disk Access that covers only some folders
+- Handling Full Disk Access that covers only some folders, and the Full Disk Access deep link that macOS 27.3 no longer supports
 - The split of Device Control and Data Access into System & App Protection Override and Accessibility, with per-app grants and ask-every-time
 - Checking access to specific apps with `AXIsProcessTrustedWithOptions` and `kAXTrustedCheckOptionTargetBundleIdentifier`, and why `AXIsProcessTrusted()` alone no longer means "can control anything"
-- The entitlement path for backup and assistive-technology apps, and the beta's known issues
+- The entitlement path for backup and assistive-technology apps
 
 ### Entitlements
 - The core `com.apple.security.app-sandbox` entitlement, which the Mac App Store requires

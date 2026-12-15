@@ -26,7 +26,7 @@ If you are doing ANY of these, STOP and follow the guidance in this skill.
 # ❌ REJECTED — altool is no longer accepted as of November 1, 2023
 xcrun altool --notarize-app --file MyApp.zip ...
 ```
-**Why this fails**: Apple's notary service no longer accepts submissions from `altool`. You must use `notarytool` (Xcode 13+) or the Notary REST API. See TN3147.
+**Why this fails**: Apple's notary service no longer accepts submissions from `altool`. You must use `notarytool` or the Notary REST API. See TN3147.
 
 ### Signing in the wrong order
 
