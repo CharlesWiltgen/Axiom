@@ -17,7 +17,7 @@ These are real questions developers ask that this skill is designed to answer:
 #### 2. "My tests use sleep(2) and sleep(5) but they're still flaky. How do I replace arbitrary timeouts with real conditions?"
 → The skill demonstrates waitForExistence, XCTestExpectation, and polling patterns for data loads, network requests, and animations
 
-#### 3. "I just recorded a test using Xcode 26's Recording UI Automation. How do I review the video and debug failures?"
+#### 3. "I just recorded a test using Xcode's Recording UI Automation. How do I review the video and debug failures?"
 → The skill covers Video Debugging workflows to analyze recordings and find the exact step where tests fail
 
 #### 4. "My test is failing on iPad but passing on iPhone. How do I write tests that work across all device sizes?"
@@ -335,7 +335,7 @@ element.waitForExistence(timeout: 0.1)  // ❌ Too short
 
 ### Overview
 
-**NEW in Xcode 26**: Record, replay, and review UI automation tests with video recordings.
+Record, replay, and review UI automation tests with video recordings.
 
 **Three Phases**:
 1. **Record** — Capture interactions (taps, swipes, hardware button presses) as Swift code
@@ -442,7 +442,7 @@ Prompt: "Add accessibility identifiers to the relevant parts of this view"
 
 ### Recording Interactions
 
-#### Starting a Recording (Xcode 26)
+#### Starting a Recording
 
 1. Open UI test source file
 2. **Popover appears** explaining how to start recording (first time only)
@@ -1289,7 +1289,7 @@ The full reference — the tool map (Device Hub / devicectl / simctl / axui vs t
 
 ### Face ID in CI (verified end-to-end on a simulator)
 
-simctl has **no** biometric command — enrolling/matching was a GUI-only Simulator menu, unscriptable. devicectl makes it a CI primitive:
+simctl has **no** biometric command. devicectl makes it a CI primitive:
 
 ```bash
 SIM=$(xcrun simctl list devices booted | grep -Eo '[0-9A-F-]{36}' | head -1)

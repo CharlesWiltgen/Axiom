@@ -11,7 +11,7 @@ The Foundation Models framework provides access to Apple's on-device Large Langu
 
 The 27-cycle on-device model was rebuilt (`OS27`): better at logic and tool calling, fewer guardrail false positives, and an **8,192-token** context window — double the original 4,096. Always read `SystemLanguageModel().contextSize` at runtime instead of hard-coding the limit.
 
-**tvOS: the framework, not Apple's models.** In the Xcode 27.3 beta 2 SDK (27C5035i), `SystemLanguageModel` — and with it `Guardrails` and the model-less `LanguageModelSession()` initializers — is `@available(tvOS, unavailable)`, as are `PrivateCloudComputeLanguageModel` and the deprecated `LanguageModelSession.GenerationError`. The beta 1 SDK had exposed the on-device model on tvOS; beta 2 withdrew it. What compiles for tvOS is the model-agnostic layer: the `LanguageModel` protocol (supply your own conformer — see [Ecosystem](#ecosystem-os27)), `LanguageModelSession(model:…)`, `@Generable`, `Tool`, `LanguageModelError`, `Attachment`, `LanguageModelSession.DynamicProfile` and `DynamicInstructions`. These need Xcode 27.3 (the 27.2 SDK marks them unavailable), and several carry a `tvOS 27.0` annotation, so the compiler won't demand a 27.3 gate — add `if #available(tvOS 27.3, *)` yourself. Custom adapters, the `Evaluations` framework, and the Vision-backed `BarcodeReaderTool`/`OCRTool` are not on tvOS either. `LanguageModelSession(profile:)` compiles on tvOS and watchOS with no model, but `SystemLanguageModel`, the framework's default, is unavailable on both: set `.model(_:)` on every branch there (running without one is untested).
+**tvOS: the framework, not Apple's models.** In the 27.3 SDKs, `SystemLanguageModel` — and with it `Guardrails` and the model-less `LanguageModelSession()` initializers — is `@available(tvOS, unavailable)`, as are `PrivateCloudComputeLanguageModel` and the deprecated `LanguageModelSession.GenerationError`. What compiles for tvOS is the model-agnostic layer: the `LanguageModel` protocol (supply your own conformer — see [Ecosystem](#ecosystem-os27)), `LanguageModelSession(model:…)`, `@Generable`, `Tool`, `LanguageModelError`, `Attachment`, `LanguageModelSession.DynamicProfile` and `DynamicInstructions`. Several carry a `tvOS 27.0` annotation, although tvOS gets this layer in 27.3, so the compiler won't demand a 27.3 gate — add `if #available(tvOS 27.3, *)` yourself. Custom adapters, the `Evaluations` framework, and the Vision-backed `BarcodeReaderTool`/`OCRTool` are not on tvOS either. `LanguageModelSession(profile:)` compiles on tvOS and watchOS with no model, but `SystemLanguageModel`, the framework's default, is unavailable on both: set `.model(_:)` on every branch there (running without one is untested).
 
 **Private Cloud Compute model (`OS27`, not tvOS).** For work the on-device model can't handle, `PrivateCloudComputeLanguageModel` runs a larger server-hosted model on Apple's Private Cloud Compute — a **32,000-token** context window plus multi-level reasoning, with the same privacy posture (no account, no API keys, no stored prompts). It carries an entitlement and is the first time Foundation Models reaches **watchOS** (`watchOS27`). See [Private Cloud Compute](#private-cloud-compute-os27).
 
@@ -820,7 +820,7 @@ let response = try await session.respond(
 
 **A single `catch` no longer covers inference.** The 27 SDK deprecated the one-enum `LanguageModelSession.GenerationError` and split its cases across three homes. A migration that only renames the enum silently drops the three that moved out.
 
-**`LanguageModelError`** (iOS/macOS/visionOS/**watchOS** 27; tvOS with the 27.3 SDK) — the unified inference error. Every case carries a typed payload struct with **real diagnostic fields**, not just a string. Migration is therefore *not* a mechanical rename: 26-cycle code that only logged `context.debugDescription` is leaving actionable data on the floor.
+**`LanguageModelError`** (iOS/macOS/visionOS/**watchOS** 27; tvOS 27.3) — the unified inference error. Every case carries a typed payload struct with **real diagnostic fields**, not just a string. Migration is therefore *not* a mechanical rename: 26-cycle code that only logged `context.debugDescription` is leaving actionable data on the floor.
 
 | Case | Payload fields | Meaning / fix |
 |---|---|---|
@@ -1097,7 +1097,7 @@ The model can take **images** in a prompt when its `.vision` capability is prese
 ```swift
 import FoundationModels
 
-// Gate on the .vision capability; multimodal input is OS27 (tvOS from the 27.3 SDK).
+// Gate on the .vision capability; multimodal input is OS27 (tvOS 27.3).
 guard model.capabilities.contains(.vision) else { /* fall back to text-only */ return }
 
 let response = try await session.respond {
@@ -1223,7 +1223,7 @@ struct CraftProfile: LanguageModelSession.DynamicProfile {
 let session = LanguageModelSession(profile: CraftProfile())
 ```
 
-Built with `@DynamicProfileBuilder`; `if`/`switch` are backed by `ConditionalDynamicProfile`. `OS27`; tvOS from the 27.3 SDK.
+Built with `@DynamicProfileBuilder`; `if`/`switch` are backed by `ConditionalDynamicProfile`. `OS27`; tvOS 27.3.
 
 #### Profile modifiers
 
@@ -1259,7 +1259,7 @@ struct ModeModifier: LanguageModelSession.DynamicProfileModifier {
 }
 ```
 
-`SessionPropertyValues` is `Observable`; built-in entries include `\.history` (`ArraySlice<Transcript.Entry>`). Define your own with `@SessionPropertyEntry`. `DynamicProfileModifier`, `@SessionProperty`, `SessionPropertyValues` are all `OS27`; tvOS from the 27.3 SDK.
+`SessionPropertyValues` is `Observable`; built-in entries include `\.history` (`ArraySlice<Transcript.Entry>`). Define your own with `@SessionPropertyEntry`. `DynamicProfileModifier`, `@SessionProperty`, `SessionPropertyValues` are all `OS27`; tvOS 27.3.
 
 ---
 
@@ -1280,11 +1280,9 @@ struct TripInstructions: DynamicInstructions {
 let session = LanguageModelSession(dynamicInstructions: TripInstructions(trip: trip))
 ```
 
-Built with `@DynamicInstructionsBuilder`: a body may mix `Instructions`, `Tool` values, and nested `DynamicInstructions`; `if`/`switch` are backed by `ConditionalDynamicInstructions`, and `_DynamicInstructionsForEach` drives an instruction/tool set off a collection. `LanguageModelSession(model:dynamicInstructions:history:)` constructs the session; `model:` defaults to `SystemLanguageModel.default`. `OS27` — the `dynamicInstructions:` session init without `model:` is not available on watchOS, where `SystemLanguageModel` doesn't exist (the `DynamicInstructions` protocol itself is watchOS-available; pass a custom `model:`). It is not available on tvOS either: from the 27.3 beta 2 SDK, tvOS needs an explicit `model:` too.
+Built with `@DynamicInstructionsBuilder`: a body may mix `Instructions`, `Tool` values, and nested `DynamicInstructions`; `if`/`switch` are backed by `ConditionalDynamicInstructions`, and `_DynamicInstructionsForEach` drives an instruction/tool set off a collection. `LanguageModelSession(model:dynamicInstructions:history:)` constructs the session; `model:` defaults to `SystemLanguageModel.default`. `OS27` — the `dynamicInstructions:` session init without `model:` is not available on watchOS, where `SystemLanguageModel` doesn't exist (the `DynamicInstructions` protocol itself is watchOS-available; pass a custom `model:`). It is not available on tvOS either: tvOS needs an explicit `model:` too.
 
-#### Xcode 27.3 SDK additions
-
-These first appear in the Xcode 27.3 SDK, though most carry 27.0 or 27.2 annotations; code that uses them doesn't build with Xcode 27.2.
+#### Groups, session state and data entries
 
 - **`Group { … }`** (`DynamicInstructionsGroup`, annotated 27.2) gathers instructions and tools under one lifecycle, so a single modifier applies to all of them.
 - **`.onActivate` / `.onDeactivate` on `DynamicInstructions`** (annotated 27.2) run when the instructions enter or leave the session's resolved configuration. `DynamicProfile` already had them.
@@ -1529,7 +1527,7 @@ Playgrounds can also access types defined in your app (like @Generable structs).
 - **`LanguageModel`** (protocol) — backs any session; `SystemLanguageModel` + `PrivateCloudComputeLanguageModel` conform. `var capabilities: LanguageModelCapabilities`. Session inits are generic over `model: some LanguageModel`.
 - **`LanguageModelCapabilities`** — `.contains(.vision | .guidedGeneration | .reasoning | .toolCalling)`
 - **`PrivateCloudComputeLanguageModel`** — `init()`, `availability` (`.available`/`.unavailable(.deviceNotEligible|.systemNotReady)`), `isAvailable`, `quotaUsage`, `contextSize` (async, 32 000), `Error` (`.networkFailure`/`.quotaLimitReached`/`.serviceUnavailable`). Entitlement-gated. Not tvOS.
-- **`Attachment<ImageAttachmentContent>`** — image prompt input: `init(_ cgImage:/ciImage:/pixelBuffer:orientation:)`, `init(imageURL:orientation:)`, `.label(_:)`. tvOS with the 27.3 SDK.
+- **`Attachment<ImageAttachmentContent>`** — image prompt input: `init(_ cgImage:/ciImage:/pixelBuffer:orientation:)`, `init(imageURL:orientation:)`, `.label(_:)`. tvOS 27.3.
 - **`ContextOptions(includeSchemaInPrompt:reasoningLevel:)`** — param on `respond`/`streamResponse`; `ReasoningLevel` = `.light`/`.moderate`/`.deep`/`.custom(String)`.
 - **`session.usage` / `response.usage`** — `Usage` → `input.totalTokenCount`/`input.cachedTokenCount`, `output.totalTokenCount`/`output.reasoningTokenCount`, `totalTokenCount`.
 - **`LanguageModelSession.DynamicProfile`** — `Profile { Instructions {…}; <Tools> }`, `LanguageModelSession(profile:)`; modifiers `.model`/`.reasoningLevel`/`.temperature`/`.samplingMode`/`.maximumResponseTokens`/`.toolCallingMode`/`.historyTransform`/`.transcriptErrorHandlingPolicy`/`.onPrompt`/`.onResponse`/`.onToolCall`/`.onToolOutput`/`.onActivate`/`.onDeactivate` (`.toolCalling`→`.toolCallingMode`, `.inputFilter`→`.historyTransform` renamed). Custom modifiers via `DynamicProfileModifier`; app state via `@SessionProperty(\.…)` over `SessionPropertyValues` (`@SessionPropertyEntry`).

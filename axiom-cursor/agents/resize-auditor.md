@@ -185,7 +185,7 @@ For every grep match, use Read to verify the surrounding context before reportin
 
 **Pattern**: `UIToolbar`, `UINavigationBar`, or `UITabBar` instantiated and added to a view hierarchy instead of the bars `UINavigationController` / `UITabBarController` manage
 **Search**: `UIToolbar\(`, `UINavigationBar\(`, `UITabBar\(` — Read context: flag when added with `addSubview`; skip bars assigned to `inputAccessoryView`
-**Issue**: Built against the iOS 27.1 SDK, system-managed bars move to the side on iPhone Duo and join overflow and fold avoidance; the content of hand-built bars is ignored, so they stay put
+**Issue**: On iPhone Duo, system-managed bars move to the side and join overflow and fold avoidance; the content of hand-built bars is ignored, so they stay put
 **Fix**: Set `toolbarItems` on the view controller inside a `UINavigationController` (`isToolbarHidden = false`) and put navigation items on `navigationItem` — axiom-swiftui (skills/iphone-duo.md, Vertical Bars)
 
 ### 15. Unguarded Window Requests (MEDIUM — iPhone Duo)

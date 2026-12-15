@@ -42,7 +42,7 @@ Comprehensive guide to new SwiftUI features in iOS 26, iPadOS 26, macOS Tahoe, w
 
 ### Automatic Adoption
 
-Recompile with iOS 26 SDK — navigation containers, tab bars, toolbars, toggles, segmented pickers, and sliders automatically adopt the new design. Bordered buttons default to capsule shape. Sheets get Liquid Glass background (remove any `presentationBackground` customizations).
+With no code changes, navigation containers, tab bars, toolbars, toggles, segmented pickers, and sliders automatically adopt the new design. Bordered buttons default to capsule shape. Sheets get Liquid Glass background (remove any `presentationBackground` customizations).
 
 ### Toolbar APIs
 
@@ -136,7 +136,7 @@ NavigationSplitView {
 
 For continuous size tracking, push the observer outside the TabView's coordinate space (sibling `Color.clear`) or read from a `GeometryReader` *above* the TabView.
 
-**Status** Reproduced on iOS 26.0. Retest on iOS 26.1+ — adjacent `tabViewBottomAccessory` AttributeGraph cycle bug ([Apple Forums 801431](https://developer.apple.com/forums/thread/801431)) was fixed in Xcode 26.1; this may be too. See `skills/nav-diag.md` Pattern 4e for full diagnosis, all 4 fix options, and verification steps.
+**Status** Reproduced on iOS 26.0. Retest on later releases — the adjacent `tabViewBottomAccessory` AttributeGraph cycle bug ([Apple Forums 801431](https://developer.apple.com/forums/thread/801431)) has since been fixed; this may be too. See `skills/nav-diag.md` Pattern 4e for full diagnosis, all 4 fix options, and verification steps.
 
 ### Glass Effect for Custom Views
 
@@ -341,7 +341,7 @@ Unlike `.padding()`, `length` here has **no default**, so the argument is mandat
 
 ### dataDetection OS27
 
-`.dataDetection(_:options:)` makes detected data in a view's text content tappable — links, emails, phone numbers, postal addresses, calendar events, money, measurements, flight/shipment numbers, payment IDs. **iOS / watchOS / visionOS 27, and native macOS with the Xcode 27.3 SDK** — the 27.3 macOS SDK adds the `_DataDetection_SwiftUI` overlay, annotated `macOS 27.2`, but **macOS 27.2 (26B123) doesn't ship it**: loading its install name fails with `no such file`. macOS 27.3 (26C5035r) ships it, and the modifier renders there (measured through `ImageRenderer`; tapping not tested). Gate on `if #available(macOS 27.3, *)`, not the annotation's 27.2. A macOS deployment target of 27.2 links the overlay strongly (`LC_LOAD_DYLIB`; weakly at a 26.0 target, measured), so an app targeting exactly 27.2 that uses it won't launch on macOS 27.2 (dyld rejects a missing strong-linked library; not run on 27.2): target 27.3, or below 27.2 with the `#available` gate. With Xcode 27.2 it doesn't exist on macOS (`value of type 'Text' has no member 'dataDetection'`). **Mac Catalyst still has no overlay** in the 27.3 SDK (`no such module '_DataDetection_SwiftUI'`), although the interface's `@available` names `macCatalyst 27.2`. Gate with `#if !targetEnvironment(macCatalyst) && !os(tvOS)` (and `!os(macOS)` while you still build with Xcode 27.2): `#available` can't exclude a platform. When deploying below 27 (macOS: below 27.2; a 27.2 target isn't viable, above), also wrap the call in `if #available(iOS 27, watchOS 27, visionOS 27, macOS 27.3, *)`. SwiftUI equivalent of UIKit's `UITextView.dataDetectorTypes`, backed by the semantic `DataDetector` engine (not legacy `NSDataDetector`).
+`.dataDetection(_:options:)` makes detected data in a view's text content tappable — links, emails, phone numbers, postal addresses, calendar events, money, measurements, flight/shipment numbers, payment IDs. **iOS / watchOS / visionOS 27, and native macOS 27.3** — the macOS SDK has a `_DataDetection_SwiftUI` overlay, annotated `macOS 27.2`, but **macOS 27.2 doesn't ship it**: loading its install name fails with `no such file`. macOS 27.3 ships it, and the modifier renders there (measured through `ImageRenderer`; tapping not tested). Gate on `if #available(macOS 27.3, *)`, not the annotation's 27.2. A macOS deployment target of 27.2 links the overlay strongly (`LC_LOAD_DYLIB`; weakly at a 26.0 target, measured), so an app targeting exactly 27.2 that uses it won't launch on macOS 27.2 (dyld rejects a missing strong-linked library; not run on 27.2): target 27.3, or below 27.2 with the `#available` gate. **Mac Catalyst has no overlay** (`no such module '_DataDetection_SwiftUI'`), although the interface's `@available` names `macCatalyst 27.2`. Gate with `#if !targetEnvironment(macCatalyst) && !os(tvOS)`: `#available` can't exclude a platform. When deploying below 27 (macOS: below 27.2; a 27.2 target isn't viable, above), also wrap the call in `if #available(iOS 27, watchOS 27, visionOS 27, macOS 27.3, *)`. SwiftUI equivalent of UIKit's `UITextView.dataDetectorTypes`, backed by the semantic `DataDetector` engine (not legacy `NSDataDetector`).
 
 ```swift
 // From the _DataDetection_SwiftUI cross-import overlay
@@ -853,6 +853,8 @@ struct InAppBrowser: View {
     }
 }
 ```
+
+**Keep the buttons in a view that also reads `isLoading`.** Before WebKit 27.3, changes to `backForwardList` aren't observed (184634983, fixed in Safari 27.3). Measured on the iOS 26.5 simulator: the list is right whenever it's read, but a view that reads only `backForwardList` never re-renders, so its Back button stays disabled. This sample stays current there because the same body also reads `page.isLoading`; reading `page.url` instead lagged one navigation. On the iOS 27.3 simulator, a list-only view updates too. macOS 26 should get the fix with the Safari 27.3 update (release notes; not measured).
 
 ### WebView view modifiers
 
@@ -1379,7 +1381,7 @@ Apps must support resizable windows on iPad.
 
 | Symptom | Fix |
 |---------|-----|
-| Old design after updating to iOS 26 SDK | Clean build (Shift-Cmd-K), rebuild targeting iOS 26 SDK, check deployment target |
+| Old design still showing | Check Info.plist for `UIDesignRequiresCompatibility` (it keeps the old design on OS 26), then clean build (Shift-Cmd-K) and rebuild |
 | Search remains at top on iPhone | Place `.searchable` on `NavigationSplitView`, not on `List` directly |
 | @Animatable "Cannot automatically synthesize 'animatableData'" | Each property must conform to `Animatable` or `VectorArithmetic`, or be marked `@AnimatableIgnored`. `CGPoint`/`CGSize`/`CGRect`/`Angle` are `Animatable`, not `VectorArithmetic` — marking them ignored is not the fix |
 | Rich text formatting lost in TextEditor | Bind `AttributedString`, not `String` |

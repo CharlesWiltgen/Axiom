@@ -43,14 +43,14 @@ Debugging is miserable if you conflate these:
        .unsafeFlags(["-Xlinker", "-interposable"], .when(configuration: .debug))
    ]
    ```
-5. **Xcode 16.2+ workaround** — a linker bug means the SPM flag should be gated behind InjectionNext's env var rather than always-on:
+5. **Linker-bug workaround** — a linker bug means the SPM flag should be gated behind InjectionNext's env var rather than always-on:
    ```swift
    var linkerSettings: [LinkerSetting] {
        let running = ProcessInfo.processInfo.environment["RUNNING_VIA_INJECTION_NEXT"] != nil
        return running ? [.unsafeFlags(["-Xlinker", "-interposable"])] : []
    }
    ```
-6. **Xcode 16.3+** — add a user-defined build setting `EMIT_FRONTEND_COMMAND_LINES = YES` so InjectionNext's log-parsing mode keeps working.
+6. **Build-log mode** — add a user-defined build setting `EMIT_FRONTEND_COMMAND_LINES = YES` so InjectionNext's log-parsing mode keeps working.
 
 **Menu-bar icon = engine status**: blue (app first run) → purple (Xcode launched via the app) → orange (client app connected) → green (recompiling a save) → yellow (compile failed).
 
@@ -113,7 +113,7 @@ When an edit doesn't take and the console shows no compile error, assume you cha
 | Wrong/absent codesigning identity (device) | Bundle won't load; icon stays purple | Select the project's expanded dev identity (Device step 2) |
 | `@ObserveInjection` without `.enableInjection()` | Code injects but view doesn't refresh | Add `.enableInjection()` as the last modifier |
 | Expecting a stored-property/signature change to inject | Save does nothing, no error | Rebuild once (see table above) |
-| Xcode 16.3+ without `EMIT_FRONTEND_COMMAND_LINES` | Saves stop triggering recompiles | Add the user-defined build setting (Engine step 6) |
+| Missing `EMIT_FRONTEND_COMMAND_LINES` | Saves stop triggering recompiles | Add the user-defined build setting (Engine step 6) |
 | Installed legacy InjectionIII per the Inject README | Outdated engine | Use **InjectionNext**; `Inject` works on it |
 
 ## When to Reach for Hot Reload

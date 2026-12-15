@@ -22,7 +22,7 @@ Use this skill when:
 Do NOT use this skill for:
 - Xcode String Catalog setup (use `localization.md`)
 - Plural handling, RTL, locale-aware formatting (use `localization.md`)
-- Generating translator comments automatically (see `localization.md` Part 10 — Xcode 26 AI comments)
+- Generating translator comments automatically (see `localization.md` Part 10 — Xcode's AI comments)
 
 ---
 
@@ -194,7 +194,7 @@ In a String Catalog, the comment field carries into the translator's view. Addin
 ### Complementary Discipline
 
 - Pair every `.accessibilityLabel` or `.accessibilityHint` with an explicit `comment:` parameter.
-- Don't rely on Xcode 26 AI-generated comments for VoiceOver strings — the AI can't know the string isn't visible on screen. Write these comments by hand.
+- Don't rely on Xcode's AI-generated comments for VoiceOver strings — the AI can't know the string isn't visible on screen. Write these comments by hand.
 - In pseudolocalization runs (Part 4), VoiceOver strings won't visually stress layout but *will* reveal truncation in screen reader output if tested with VoiceOver + Accented Pseudolanguage.
 
 ---
@@ -295,7 +295,7 @@ For an app preparing for ADA review or App Store submission with fresh translati
 2. **Research Apple terms** (Part 1) — the most-prominent UI terms, cross-checked against Apple Support multi-locale pages.
 3. **Build the glossary** (Part 2) — commit to `.ai/context/localization-glossary.md` or equivalent.
 4. **Audit VoiceOver comments** (Part 3) — every `.accessibilityLabel`/`.accessibilityHint` has a `VoiceOver:`-prefixed translator comment.
-5. **Enable Xcode 26 AI comment generation** (see `localization.md` Part 10) — fills in translator context for remaining strings.
+5. **Enable Xcode's AI comment generation** (see `localization.md` Part 10) — fills in translator context for remaining strings.
 6. **Translate** — via TMS (Part 5) if team-scale, or directly in Xcode + glossary if solo.
 7. **Pseudolocalize again** (Accented + Double-Length) — verify translated layout still works.
 8. **Device test** — real devices in target locales, VoiceOver on, all screens walked through.
@@ -308,7 +308,7 @@ This sequence catches layout issues before paying for translation, catches termi
 
 **Apple**: /xcode/localizing-and-varying-text-with-a-string-catalog, /xcode/localization, /accessibility/voiceover
 
-**WWDC**: 2025-225 (Xcode 26 localization), 2023-10155 (String Catalogs), 2021-10221 (Streamline your localized strings)
+**WWDC**: 2025-225 (Xcode localization), 2023-10155 (String Catalogs), 2021-10221 (Streamline your localized strings)
 
 **Community**: applelocalization.com (community-built localized strings database — sanity-check, not authoritative)
 

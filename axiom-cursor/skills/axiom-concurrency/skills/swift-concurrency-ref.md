@@ -1346,7 +1346,7 @@ func value() async -> Int {
 }
 ```
 
-Keep `withCheckedContinuation` for real callback bridging: Xcode 27.0 through the 27.3 RC (swiftlang-6.4.4.3.6) ship with the escaping-closure limitation (re-probed at SIL on 27.0, 27.1 and the 27.3 RC). On a newer toolchain, compile the commented escaping line before relying on it.
+Keep `withCheckedContinuation` for real callback bridging: Xcode 27.3 ships with the escaping-closure limitation (probed at SIL). On a newer toolchain, compile the commented escaping line before relying on it.
 
 ### Continuation Gotcha Table
 

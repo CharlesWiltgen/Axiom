@@ -132,7 +132,7 @@ Find build-tool plugins the targets use (`plugins:` in `Package.swift`, `plugin:
 sysctl -n hw.ncpu
 ```
 
-### 6. Build Timeline Analysis (Xcode 14+)
+### 6. Build Timeline Analysis
 
 **How to access Build Timeline**:
 1. Build your project in Xcode

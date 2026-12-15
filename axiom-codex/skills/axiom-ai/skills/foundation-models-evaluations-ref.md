@@ -262,7 +262,7 @@ let response = try await session.respond(
 |---|---|
 | Physical device with Apple Intelligence | Works. |
 | iOS Simulator | **Works — live inference**, using the *host Mac's* model (greedy output matches the Mac byte-for-byte). Requires the host Mac to have Apple Intelligence enabled. Claims that the Simulator can only compile, not run, models are wrong on Xcode 27. |
-| Xcode Cloud / hosted CI | **Unknown.** Apple documents nothing — the Xcode Cloud docs and Xcode 26/27 release notes never mention Apple Intelligence or Foundation Models. Assume unavailable until proven on your runner, and make the eval **skip** rather than fail. |
+| Xcode Cloud / hosted CI | **Unknown.** Apple documents nothing — the Xcode Cloud docs and Xcode release notes never mention Apple Intelligence or Foundation Models. Assume unavailable until proven on your runner, and make the eval **skip** rather than fail. |
 
 ⚠️ **`PrivateCloudComputeLanguageModel` will crash an unentitled process.** PCC requires the **managed** entitlement `com.apple.developer.private-cloud-compute`, which you must apply for — it is not self-serve. Worse, `availability` **reports `.available` without it**, and the subsequent `respond()` is a hard `Fatal error: Process is missing required entitlement` (SIGTRAP), not a thrown error. An availability check does not protect you. Its quota is also per-*person*, tied to the signed-in Apple Account, so a CI runner with no user signed in is a further unknown. Apple's own sample uses PCC for **offline dataset generation**, not as the model under test in CI.
 

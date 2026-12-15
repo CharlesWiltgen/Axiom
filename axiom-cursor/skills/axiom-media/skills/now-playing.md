@@ -4,7 +4,6 @@
 **Purpose**: Prevent the 4 most common Now Playing issues: info not appearing, commands not working, artwork problems, and state sync issues
 
 **Swift Version**: Swift 6.0+
-**Xcode**: Xcode 26+
 
 ## Core Philosophy
 
@@ -974,7 +973,7 @@ MediaPlayer path. On the NowPlaying path, Before Implementing, AVAudioSession Se
 - [ ] Added `com.apple.developer.carplay-audio` entitlement
 - [ ] CPNowPlayingTemplate configured at `templateApplicationScene(_:didConnect:)`
 - [ ] Custom buttons (if any) configured with CPNowPlayingButton
-- [ ] Tested in a CarPlay simulator: Xcode Simulator's I/O → External Displays → CarPlay (Xcode 26 and earlier), or CarPlay Simulator with an iPhone (Xcode 27)
+- [ ] Tested in CarPlay Simulator with an iPhone
 - [ ] Tested in real vehicle (if available)
 - [ ] Tested both with and without debugger attached
 

@@ -843,7 +843,7 @@ This is in the same family as the documented breakage from `.introspect(.navigat
 #### Verification
 - Comment out the `.onGeometryChange` (or move it outside the TabView's subtree)
 - First-tap search tab → search field morphs in
-- Test on iOS 26.0 and iOS 26.1 — adjacent `tabViewBottomAccessory` AttributeGraph cycle bug was fixed in Xcode 26.1, so this may also be fixed there. Retest before treating as permanent.
+- Test on iOS 26.0 and iOS 26.1 — adjacent `tabViewBottomAccessory` AttributeGraph cycle bug was fixed in the 26.1 release, so this may also be fixed there. Retest before treating as permanent.
 
 #### Adjacent Anti-Patterns
 Avoid these inside a `Tab(role: .search)` TabView's subtree until Apple confirms a fix:

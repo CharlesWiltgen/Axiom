@@ -7,7 +7,7 @@ Direct SQLite access using [GRDB.swift](https://github.com/groue/GRDB.swift) —
 
 **Core principle** Type-safe Swift wrapper around raw SQL with full SQLite power when you need it.
 
-**Requires** GRDB 7.9+, Swift 6.1+, Xcode 16.3+ — GRDB 7.9 raised the toolchain floor. Features added later in the 7.x line are marked inline.
+**Requires** GRDB 7.9+, Swift 6.1+ — GRDB 7.9 raised the toolchain floor. Features added later in the 7.x line are marked inline.
 **License** MIT (free and open source)
 
 ## When to Use GRDB
@@ -811,4 +811,4 @@ The write case *is* a mistake, and it's the first entry above: N inserts outside
 
 ---
 
-**Framework:** GRDB.swift 7.9+ (current 7.11.1), Swift 6.1+, Xcode 16.3+
+**Framework:** GRDB.swift 7.9+ (current 7.11.1), Swift 6.1+

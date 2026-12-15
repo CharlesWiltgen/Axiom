@@ -130,24 +130,18 @@ See `carplay-hig.md` for the full entitlement request flow and what Apple review
 
 ## Testing CarPlay
 
-**Xcode Simulator (Xcode 12–26):**
-
-1. Simulator menu → I/O → External Displays → CarPlay.
-   Xcode 27 ships no `Simulator.app` and exposes no device-free CarPlay display: neither Device Hub nor `simctl` offers one
-   (verified against 27.1); use CarPlay Simulator (below) with an iPhone
-2. Tap CarPlay display
-3. Find your app in the Audio section
-4. Run without debugger attached for reliable testing (debugger interference is the most common cause of "works on device, not simulator")
-
 **CarPlay Simulator:**
 
-More faithful than Xcode Simulator — includes screen sizes, dark mode signaling, and instrument cluster scenarios. The standalone Mac app is in *Additional Tools for Xcode* (Xcode → Open Developer Tool → More Developer Tools…, Hardware folder). Source: *CarPlay Developer Guide*, Oct 2026, p.9.
+Includes screen sizes, dark mode signaling, and instrument cluster scenarios. Open it from Device Hub's **CarPlay Simulator** menu item, or use the standalone Mac app in *Additional Tools for Xcode* (Xcode → Open Developer Tool → More Developer Tools…, Hardware folder). Source: *CarPlay Developer Guide*, Oct 2026, p.9.
 
-On Xcode 27 it is also built in: open it from Device Hub's **CarPlay Simulator** menu item. Both need a physical iPhone connected to the Mac, and neither can drive a simulator (verified against Xcode 27.1).
+Both need a physical iPhone connected to the Mac, and neither can drive a simulator (verified against Xcode 27.3). There is no device-free CarPlay display: neither Device Hub nor `simctl` offers one.
+
+1. Find your app in the Audio section
+2. Run without debugger attached for reliable testing (debugger interference is the most common cause of "works on device, not CarPlay Simulator")
 
 **Real vehicle:**
 
-Required for features Simulator can't reproduce — iPhone-locked behavior, actual FM radio interruption, Siri interactions, instrument cluster displays. Test with iPhone locked (most CarPlay use is locked-screen).
+Required for features CarPlay Simulator can't reproduce — iPhone-locked behavior, actual FM radio interruption, Siri interactions, instrument cluster displays. Test with iPhone locked (most CarPlay use is locked-screen).
 
 ## Verification Checklist
 

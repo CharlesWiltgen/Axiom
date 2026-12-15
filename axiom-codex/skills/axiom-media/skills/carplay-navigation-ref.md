@@ -630,8 +630,6 @@ Source: *Developer Guide* p.62-63. Test different display configurations to ensu
 
 In CarPlay Simulator, click **Configure** to change the display configuration.
 
-CarPlay in Xcode Simulator needs the extra-options default (`defaults write com.apple.iphonesimulator CarPlayExtraOptions -bool YES`). That path is **Xcode 26 and earlier** — Xcode 27 ships no `Simulator.app` and the key appears nowhere in that toolchain (see `carplay-hig.md`). Xcode Simulator does not simulate the instrument cluster or show metadata — use CarPlay Simulator for those.
-
 ### Recommended instrument cluster configurations
 
 | Config | Scale | Size | Safe Area Origin | Safe Area Size |

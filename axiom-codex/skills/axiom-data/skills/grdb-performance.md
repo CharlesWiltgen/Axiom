@@ -6,7 +6,7 @@ Performant, idiomatic SQLite + GRDB for Swift on Apple platforms. Use SQLite del
 
 **Core principle** GRDB is a SQLite *toolkit*, not an ORM. Performance comes from understanding how SQLite actually works, then choosing GRDB idioms that don't fight it.
 
-**Requires** Swift 6.1+, Xcode 16.3+, GRDB 7.9+ (current 7.11.1). Every SQLite feature in this skill ships in the system SQLite at the OS 26 floor. Guidance that needs a later 7.x is marked at the point of use.
+**Requires** Swift 6.1+, GRDB 7.9+ (current 7.11.1). Every SQLite feature in this skill ships in the system SQLite at the OS 26 floor. Guidance that needs a later 7.x is marked at the point of use.
 
 ## When to Use
 

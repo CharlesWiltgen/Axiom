@@ -143,6 +143,6 @@ digraph swiftui {
 | "A sheet is a sheet, nothing to configure" | Detents, compact adaptation, background interaction, and sheet sizing decide how it behaves across window shapes. `skills/presentations.md` covers the adaptation traps (landscape sheets silently become full-screen covers). |
 | "Previews are slow forever, I'll just use the simulator" | Five concrete fixes in `skills/previews.md`. Rule 4 (auto-refresh off) is 30 seconds and often halves perceived slowness. |
 | "`@State` is lazy in Xcode 27, I read the release notes" | Only when the property is `private`/`fileprivate` — any wider access silently keeps the old eager behavior. `skills/architecture.md` has the gate, the three TN3211 breaks, and the one that compiles and is wrong at runtime. |
-| "I'll just write a wrapper view for `@State` in this preview" | `@Previewable @State` (Xcode 16+) eliminates that boilerplate. `skills/previews-ref.md` has the macro signature. |
+| "I'll just write a wrapper view for `@State` in this preview" | `@Previewable @State` eliminates that boilerplate. `skills/previews-ref.md` has the macro signature. |
 | "I'll just rebuild and relaunch every time" | Hot reload edits the running app in place, state preserved. `skills/hot-reload.md` has the InjectionNext + Inject setup and the verify-via-`xclog` loop. |
 | "Duo is just a bigger iPhone; my layout already resizes" | Bars move to the side, the fold divides the screen, and the outer display can't open windows. `skills/iphone-duo.md` covers what resizing alone misses. |

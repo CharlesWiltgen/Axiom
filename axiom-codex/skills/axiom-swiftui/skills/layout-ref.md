@@ -1100,7 +1100,7 @@ Measured: 800 rows, 100 KB each held in per-row state, scrolled top to bottom.
 | 27.0 | List | 59 of 800 | ~0 |
 | either | VStack (non-lazy) | 800, all built at launch | 168 MB before a single scroll |
 
-iPhone 17 simulator, iOS 26.5 and iOS 27.0 (build 24A5408d), Xcode 27. Deltas are against a baseline taken with the first screenful already realized, so they run below the raw payload arithmetic. **This 26-vs-27 comparison is simulator-only.** The 27 behavior on its own is separately confirmed on device below; macOS and visionOS are untested.
+iPhone 17 simulator, iOS 26.5 and iOS 27.0, Xcode 27. Deltas are against a baseline taken with the first screenful already realized, so they run below the raw payload arithmetic. **This 26-vs-27 comparison is simulator-only.** The 27 behavior on its own is separately confirmed on device below; macOS and visionOS are untested.
 
 **The 27 behavior is not gated on the SDK you build against.** The same source linked against the 26.5 SDK evicts identically on the 27 runtime. Shipped binaries change behavior when a user updates the OS — there is no rebuild to opt into, and no deployment target that opts out.
 
@@ -1209,7 +1209,7 @@ Rebuilding is not free either. Every evicted row the user returns to is built ag
 | What polling every scroll step recorded | 86 MB |
 | Peak (`ledger_phys_footprint_peak`), minus its 36 MB pre-test baseline | 261 MB |
 
-iPad Pro 12.9-inch (M1), iOS 27.0 build 24A5418b. That device reported 5 GB of headroom, so nothing here came close to a kill — **read the multiple, not the megabytes**: the same shape on a phone, or in an app extension, has far less room.
+iPad Pro 12.9-inch (M1), iOS 27.0. That device reported 5 GB of headroom, so nothing here came close to a kill — **read the multiple, not the megabytes**: the same shape on a phone, or in an app extension, has far less room.
 
 **Resting footprint can understate the peak by multiples**, and sampling does not close the gap — polling on every scroll step still saw 86 MB. If you judge a list by the memory gauge at rest, this is invisible, and a per-process limit kill is checked against the instantaneous figure rather than the resting one. How to read peak and headroom: `axiom-performance (skills/memory-debugging.md)` — Measure Peak, Not Resting.
 

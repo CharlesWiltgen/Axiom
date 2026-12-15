@@ -495,7 +495,7 @@ Currently limited to `Int` parameters (a `let n: UInt8` parameter is rejected: `
 
 ## Swift 6.4 Additions (OS27)
 
-The 6.4 toolchain (Xcode 27) extends the ownership toolkit. These are verified against the Xcode 27.0 compiler:
+The 6.4 toolchain (Xcode 27.3) extends the ownership toolkit. These are compile-verified:
 
 ### `borrow` / `mutate` accessors
 
@@ -528,7 +528,7 @@ struct FileHandle: ~Copyable, Equatable {
 
 ### Single-value & unique containers
 
-The 6.4 stdlib adds lightweight ownership containers — verified usable in Xcode 27.0 (no experimental flag). Each gates on `@available(anyAppleOS 27, *)`:
+The 6.4 stdlib adds lightweight ownership containers — verified usable with no experimental flag. Each gates on `@available(anyAppleOS 27, *)`:
 
 | Type | Copyability | Init | Role |
 |------|-------------|------|------|
@@ -609,11 +609,11 @@ where S: ~Copyable & ~Escapable, S.Element == Int, S.Failure == Never {
 
 Drop the `S.Failure == Never` constraint and the loop must be written `for try x in s` in a `throws` function.
 
-### Announced for 6.4, absent through Xcode 27.3
+### Announced for 6.4, absent in Xcode 27.3
 
-Two stdlib features announced at WWDC 2026-262 are not in Xcode 27.0 through the 27.3 RC (compile-verified on 27.0, 27.1 and the 27.3 RC, swiftlang-6.4.4.3.6):
+Two stdlib features announced at WWDC 2026-262 are not in Xcode 27.3 (compile-verified):
 
-| Feature | State through 27.3 |
+| Feature | State in 27.3 |
 |---------|---------------|
 | `Dictionary.mapKeyedValues` | Absent |
 | `FilePath` as a stdlib type | Still requires `import System` |

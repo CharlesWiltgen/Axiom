@@ -248,7 +248,8 @@ struct PermissionDeniedView: View {
 ```swift
 // macOS: deep-link System Settings to the Camera privacy pane.
 // Swap the anchor for the permission: Privacy_Camera, Privacy_Microphone,
-// Privacy_LocationServices, etc.
+// Privacy_LocationServices, etc. Not Privacy_AllFiles (Full Disk Access):
+// macOS 27.3 no longer supports that link (194595765).
 if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera") {
     NSWorkspace.shared.open(url)
 }

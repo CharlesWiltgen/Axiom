@@ -21,7 +21,7 @@ Use when:
 These are real questions developers ask that this skill is designed to answer:
 
 #### 1. "My app has janky scrolling and animations are stuttering. How do I figure out if SwiftUI is the cause?"
-→ The skill shows how to use the new SwiftUI Instrument in Instruments 26 to identify if SwiftUI is the bottleneck vs other layers
+→ The skill shows how to use the SwiftUI Instrument to identify if SwiftUI is the bottleneck vs other layers
 
 #### 2. "I'm using the new SwiftUI Instrument and I see orange/red bars showing long updates. How do I know what's causing them?"
 → The skill covers the Cause & Effect Graph patterns that show data flow through your app and which state changes trigger expensive updates
@@ -41,7 +41,7 @@ These are real questions developers ask that this skill is designed to answer:
 
 **Core Principle**: Ensure your view bodies update quickly and only when needed to achieve great SwiftUI performance.
 
-**NEW in WWDC 2025**: Next-generation SwiftUI instrument in Instruments 26 provides comprehensive performance analysis with:
+**SwiftUI instrument**: Instruments' SwiftUI instrument provides comprehensive performance analysis with:
 - Visual timeline of long updates (orange past 500 µs, red past 1000 µs)
 - Cause & Effect Graph showing data flow through your app
 - Integration with Time Profiler for CPU analysis
@@ -55,7 +55,7 @@ These are real questions developers ask that this skill is designed to answer:
 
 ## Framework Performance Improvements
 
-SwiftUI 26 includes major performance wins that benefit all apps automatically, with no code changes beyond building with Xcode 26. These improvements work alongside the new profiling tools to make SwiftUI faster out of the box.
+SwiftUI 26 includes major performance wins that benefit all apps automatically, with no code changes. These improvements work alongside the profiling tools to make SwiftUI faster out of the box.
 
 **Source**: WWDC25 256 — What's new in SwiftUI.
 
@@ -130,9 +130,9 @@ Lazy stacks inside nested ScrollViews delay loading until content is about to ap
 
 ### SwiftUI Performance Instrument Enhancements
 
-#### New lanes in Instruments 26
+#### SwiftUI instrument lanes
 
-The SwiftUI instrument now includes dedicated lanes for:
+The SwiftUI instrument includes dedicated lanes for:
 
 1. **Long View Body Updates** — Identify expensive body computations
 2. **Platform View Updates** — Track UIKit/AppKit bridging performance (Long Representable Updates)
@@ -149,7 +149,7 @@ These lanes are covered in detail in the next section.
 - ✅ Improved frame scheduling on iOS/macOS
 - ✅ Nested ScrollView lazy loading optimization
 
-**No code changes required** — rebuild with iOS 26 SDK to get these improvements.
+**No code changes required** — the improvements come with the current SDK.
 
 **Cross-reference** SwiftUI 26 Features (`skills/26-ref.md`) — Comprehensive guide to all iOS 26 SwiftUI changes
 
@@ -170,12 +170,11 @@ Full measurements, the eviction boundary, and the one fix that covers both cycle
 
 ---
 
-## The SwiftUI Instrument (Instruments 26)
+## The SwiftUI Instrument
 
 ### Getting Started
 
 **Requirements**:
-- Install Xcode 26
 - Update devices to latest OS releases (support for recording SwiftUI traces)
 - Build app in Release mode for accurate profiling
 - Record on a physical device or a Mac. The iOS Simulator (Xcode 27.3) records no SwiftUI data, and the SwiftUI template fails there because its Hitches instrument is unsupported
@@ -847,7 +846,7 @@ struct ContentView: View {
 - [ ] Identify specific slow interactions to profile
 
 ### During Profiling
-- [ ] Use SwiftUI template in Instruments 26, or record it headless with `xcprof record --template SwiftUI`
+- [ ] Use SwiftUI template in Instruments, or record it headless with `xcprof record --template SwiftUI`
 - [ ] Focus on Long View Body Updates lane first
 - [ ] Check Update Groups lane (empty = problem outside SwiftUI)
 - [ ] Record realistic user workflows (not artificial scenarios)

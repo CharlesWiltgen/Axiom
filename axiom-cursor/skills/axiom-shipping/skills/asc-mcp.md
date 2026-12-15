@@ -17,7 +17,7 @@ mint install zelentsov-dev/asc-mcp@v4.1.6   # the tag includes the v
 
 | Requirement | Detail |
 |-------------|--------|
-| Toolchain | Swift 6.2+ (Mint builds from source) — Xcode 26.x |
+| Toolchain | Swift 6.2+ (Mint builds from source) |
 | macOS | 15.6+ recommended and CI-tested; 14.0–15.5 is the declared target only, unverified |
 | Runtime | Local stdio server on a Mac. No Linux or Windows; web and cloud sessions don't inherit a local MCP config |
 

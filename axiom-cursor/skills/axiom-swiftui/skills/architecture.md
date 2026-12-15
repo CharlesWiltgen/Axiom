@@ -267,7 +267,7 @@ struct ReportView: View {
 }
 ```
 
-TN3211 documents the ❌ form as an error, but Xcode 27.0 (27A266a), 27.2 and 27.3 RC compile it with no diagnostic. The compiler is not a reliable gate here; order it correctly regardless.
+TN3211 documents the ❌ form as an error, but Xcode 27.3 compiles it with no diagnostic. The compiler is not a reliable gate here; order it correctly regardless.
 
 #### The silent one — never pair an inline initial value with an `init` assignment
 

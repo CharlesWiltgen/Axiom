@@ -375,9 +375,9 @@ Required if your app "tracks" per Apple's definition above.
 
 Request at a contextually appropriate moment, not at first launch.
 
-From iOS 27.2, EU users can receive an expanded prompt; France, Germany, Italy, Poland, and Romania use it regardless of the interface preference. The new `requestTrackingAuthorization(preferExpandedInterface:additionalInformationAction:completionHandler:)` requires the 27.2 SDK and an iOS 27.2 availability gate, with the classic call as the earlier-OS fallback. `NSUserTrackingMarkdownUsageDescription` supplies rich text for the expanded prompt; keep the required `NSUserTrackingUsageDescription` as well.
+From iOS 27.2, EU users can receive an expanded prompt; France, Germany, Italy, Poland, and Romania use it regardless of the interface preference. The new `requestTrackingAuthorization(preferExpandedInterface:additionalInformationAction:completionHandler:)` requires an iOS 27.2 availability gate, with the classic call as the earlier-OS fallback. `NSUserTrackingMarkdownUsageDescription` supplies rich text for the expanded prompt; keep the required `NSUserTrackingUsageDescription` as well.
 
-Eligible EU users may be re-prompted one year after either an approval or a denial, unless device settings prevent tracking requests. Let ATT enforce eligibility instead of assuming a request can only happen once. See `axiom-integration (skills/privacy-ux.md)` for the callback flow, consent handling, and older-SDK fallback.
+Eligible EU users may be re-prompted one year after either an approval or a denial, unless device settings prevent tracking requests. Let ATT enforce eligibility instead of assuming a request can only happen once. See `axiom-integration (skills/privacy-ux.md)` for the callback flow, consent handling, and earlier-OS fallback.
 
 ### Common Purpose Strings (NS*UsageDescription)
 
@@ -859,7 +859,7 @@ Use `URLSession` or `Network.framework` to ensure IPv6 compatibility automatical
 
 | Topic | Status |
 |-------|--------|
-| Bitcode | Deprecated since Xcode 14; no longer accepted |
+| Bitcode | No longer accepted |
 | App Thinning | Active; Apple generates device-specific variants |
 | On-Demand Resources | Active; tag resources for download on demand |
 | Asset catalogs | Used for app thinning of images (1x/2x/3x) |

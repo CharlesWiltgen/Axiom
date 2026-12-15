@@ -44,7 +44,7 @@ If you see ANY of these, suspect environment not code:
 # 1. Check processes (exit 1 = none, 0 = listed, 2/3 = inventory failed).
 #    -x matches exact names, so the `xcodebuildmcp` MCP server and CoreSimulator services are skipped
 pgrep -lx xcodebuild; echo "pgrep exit=$?"
-pgrep -lx 'Simulator|DeviceHub'; echo "pgrep exit=$?"
+pgrep -lx DeviceHub; echo "pgrep exit=$?"
 
 # 2. Check Derived Data size (size alone does not prove it is stale)
 du -sh ~/Library/Developer/Xcode/DerivedData
@@ -105,14 +105,11 @@ xcrun simctl list devices
 xcrun simctl erase <device-uuid>
 
 # Nuclear option, only when no other session or person is using simulators on this Mac:
-# force-quit the simulator GUI.
-# Xcode 26 ships Simulator.app; Xcode 27 ships DeviceHub.app instead and has no
-# Simulator.app at all — name both or this silently does nothing on 27.
-killall -9 Simulator DeviceHub
+# force-quit the simulator GUI (Device Hub).
+killall -9 DeviceHub
 
-# Verify against the PROCESS, not $?. killall exits 0 when EITHER name matched, so
-# with both Xcodes installed a 0 can mean "killed Simulator, DeviceHub still running".
-pgrep -lx 'Simulator|DeviceHub'    # exact names; must print nothing (exit 1)
+# Verify against the PROCESS, not $?.
+pgrep -lx DeviceHub    # exact name; must print nothing (exit 1)
 ```
 
 ### For Suspected Zombie Processes
@@ -257,7 +254,7 @@ xcrun actool Assets.xcassets --compile /tmp/actool-out \
 
 ## Device Management (devicectl)
 
-`devicectl` is the modern Core Device CLI (Xcode 15+, replaces legacy `idevice*` tools) for installing, launching, and inspecting devices from the command line. Reach for it when an issue doesn't reproduce in Simulator:
+`devicectl` is the Core Device CLI (replaces legacy `idevice*` tools) for installing, launching, and inspecting devices from the command line. Reach for it when an issue doesn't reproduce in Simulator:
 
 ```bash
 xcrun devicectl device install app --device <udid> MyApp.app

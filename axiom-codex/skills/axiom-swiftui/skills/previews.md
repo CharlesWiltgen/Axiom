@@ -9,7 +9,6 @@ The hard problem with SwiftUI previews is not the API — it's **discipline**. A
 
 **Core principle**: *If a view is hard to preview, the view is wrong, not previews.* A view that needs a `NetworkClient`, an authenticated session, an analytics SDK, a feature-flag service, and three environment objects before it renders a button has revealed a design problem the simulator was hiding from you. Previews force the question of what a view actually needs. Answer honestly.
 
-**Requires**: Xcode 15+ for `#Preview`. Xcode 16+ for `@Previewable` and `PreviewModifier`.
 **Related skills**: `skills/debugging.md` (preview *crashes* — different problem), `skills/swiftui-performance.md` (runtime perf, not preview perf), `axiom-accessibility` (Variant Mode for Dynamic Type / RTL audits)
 
 ## Example Prompts
@@ -26,7 +25,7 @@ Real questions this skill is designed to answer:
 → Variant Mode + the variant matrix discipline section.
 
 #### 4. "How do I use `@State` in a preview without writing a wrapper view?"
-→ `@Previewable @State` (Xcode 16+). See `skills/previews-ref.md` for the macro signature.
+→ `@Previewable @State`. See `skills/previews-ref.md` for the macro signature.
 
 #### 5. "Should I even bother previewing this view?"
 → The "When NOT to use previews" section. Some views are honestly cheaper to iterate on in the running app with **hot reload** (`skills/hot-reload.md`), or on real hardware with **on-device previews** (section below).
@@ -125,7 +124,7 @@ When you `#Preview` a view inside the `Features` package, the preview process co
 
 If multiple previews need the same expensive object (an `@Observable` model with seeded data, a SwiftData `ModelContainer`, an authenticated session) — set it up ONCE with `PreviewModifier`, not in every `#Preview` body.
 
-**Authority**: This is Apple's official answer for shared preview state (Xcode 16+, see `skills/previews-ref.md`).
+**Authority**: This is Apple's official answer for shared preview state (see `skills/previews-ref.md`).
 
 ```swift
 struct SampleData: PreviewModifier {
@@ -189,7 +188,7 @@ struct MyApp: App {
 }
 ```
 
-`XCODE_RUNNING_FOR_PREVIEWS` is set to `"1"` by Xcode whenever your code is running inside the preview agent (`XCPreviewAgent`). It's not formally documented as an API, but it has been the de-facto preview-detection mechanism since previews shipped, and it's stable across Xcode 15–26.
+`XCODE_RUNNING_FOR_PREVIEWS` is set to `"1"` by Xcode whenever your code is running inside the preview agent (`XCPreviewAgent`). It's not formally documented as an API, but it has been the de-facto preview-detection mechanism since previews shipped, and Xcode's preview frameworks still set it.
 
 **Why this matters even if you have UI in a package**: if a preview imports anything that transitively pulls in your `App` struct's `init()` (e.g. dependency on a `Core` framework that initializes analytics in a top-level Swift initializer), this guard saves you.
 
@@ -226,7 +225,7 @@ For previews that need `@State` or `@Binding` (e.g. previewing a `Toggle` or `Te
 }
 ```
 
-`@Previewable` must be at root scope inside the `#Preview` body. See `skills/previews-ref.md` for the macro details. Pre-Xcode 16 you had to write a wrapper view — that's no longer necessary.
+`@Previewable` must be at root scope inside the `#Preview` body. See `skills/previews-ref.md` for the macro details. No wrapper view is needed.
 
 ### Pattern C — Single-Preview Environment
 

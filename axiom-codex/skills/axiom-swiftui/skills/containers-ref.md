@@ -425,7 +425,7 @@ VideoPlayer(player: player)
 
 ### scrollGestureAxisLock (27.3)
 
-iOS, macOS, watchOS and visionOS 27.3, not tvOS (Xcode 27.3 beta 2 SDK). Controls whether a two-axis scroll view locks each gesture to its dominant axis.
+iOS, macOS, watchOS and visionOS 27.3, not tvOS. Controls whether a two-axis scroll view locks each gesture to its dominant axis.
 
 ```swift
 ScrollView([.horizontal, .vertical]) { Image("FloorPlan") }

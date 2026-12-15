@@ -3,7 +3,6 @@
 
 **Purpose**: Progressive journey from single-threaded to concurrent Swift code
 **Swift Version**: Swift 6.4 (ships with Xcode 27; strict concurrency by default). `@concurrent` requires the Swift 6.2+ toolchain (compile-time only).
-**Xcode**: Xcode 16+ (Xcode 26+ for `@concurrent`)
 
 ## When to Use This Skill
 
@@ -69,7 +68,7 @@ Single-Threaded → Asynchronous → Concurrent → Actors
 
 ## Step 1: Single-Threaded Code (Start Here)
 
-With Main Actor Mode enabled (the default for new projects in Xcode 26+), all code runs on the **main thread** unless explicitly marked otherwise.
+With Main Actor Mode enabled (the default for new projects), all code runs on the **main thread** unless explicitly marked otherwise.
 
 ```swift
 // ✅ Simple, single-threaded
@@ -89,13 +88,13 @@ class ImageModel {
 }
 ```
 
-#### Main Actor Mode (Xcode 26+)
+#### Main Actor Mode
 
 - Enabled by default for new projects
 - All code protected by `@MainActor` unless explicitly marked otherwise
 - Access shared state safely without worrying about concurrent access
 
-#### Build Setting (Xcode 26+)
+#### Build Setting
 
 ```
 Build Settings → Swift Compiler — Language
@@ -261,7 +260,7 @@ func decodeImage(_ data: Data) async -> Image {
 - Compiler highlights main actor data access (shows what you need to fix)
 - Cannot access `@MainActor` properties without `await`
 
-**Requirements**: Swift 6.2+ toolchain, Xcode 26+ (compile-time only).
+**Requirements**: Swift 6.2+ toolchain (compile-time only).
 
 ### Solution 2: `nonisolated` (Library APIs)
 
@@ -781,7 +780,7 @@ func decodeImage(_ data: Data) async -> Image {
 let image = await decodeImage(data)  // Automatically offloads
 ```
 
-**Requirements**: Swift 6.2+ toolchain, Xcode 26+ (compile-time only).
+**Requirements**: Swift 6.2+ toolchain (compile-time only).
 
 ---
 
@@ -1097,7 +1096,7 @@ Want to offload work to background?
 
 ---
 
-## Build Settings (Xcode 16+)
+## Build Settings
 
 ```
 Build Settings → Swift Compiler — Language
@@ -1138,7 +1137,7 @@ The right default isolation depends on what you're building. App targets and lib
 
 **Why libraries default to nonisolated:** Library code runs in many isolation contexts — you don't know whether a client will call your API from MainActor, an actor, or a `@concurrent` function. Letting the caller decide is more flexible than imposing an isolation that callers must hop into. Foundation is the reference example: most of Foundation is nonisolated; `UndoManager` (heavily UI-focused) is `@MainActor`.
 
-**Async functions in libraries:** With `NonisolatedNonsendingByDefault` (Swift 6.2+, default in Xcode 26), `async` library functions stay on the caller's actor by default. That's the right behavior for library APIs — the caller controls execution context.
+**Async functions in libraries:** With `NonisolatedNonsendingByDefault` (Swift 6.2+, default for new projects), `async` library functions stay on the caller's actor by default. That's the right behavior for library APIs — the caller controls execution context.
 
 ---
 

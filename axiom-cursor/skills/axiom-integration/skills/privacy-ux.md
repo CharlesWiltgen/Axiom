@@ -22,7 +22,6 @@ This skill covers creating privacy manifests, requesting system permissions with
 
 ## System Requirements
 
-- **Xcode 15+** for privacy reports and manifest editing
 - **Spring 2024+** for App Review enforcement
 
 ---
@@ -342,7 +341,7 @@ func requestTrackingPermission() {
 
 ### Expanded ATT Prompt from iOS 27.2
 
-Build with the iOS 27.2 SDK to use `requestTrackingAuthorization(preferExpandedInterface:additionalInformationAction:completionHandler:)`. Gate the call at runtime with `#available(iOS 27.2, *)`; the classic method remains the fallback on earlier iOS versions. If building with an older SDK, use the classic example above: an availability check does not make a missing SDK declaration compile. The new method is explicitly unavailable on macOS, tvOS, watchOS, and visionOS.
+Gate `requestTrackingAuthorization(preferExpandedInterface:additionalInformationAction:completionHandler:)` at runtime with `#available(iOS 27.2, *)`; the classic method above remains the fallback on earlier iOS versions. The new method is explicitly unavailable on macOS, tvOS, watchOS, and visionOS.
 
 - In the EU, `preferExpandedInterface: true` requests the alternative prompt where permitted. France, Germany, Italy, Poland, and Romania use the expanded interface regardless of this preference. Outside the EU, the new method behaves like the classic call. Let the system select the regional behavior; do not infer eligibility from the app's language.
 - Pass an action to offer the optional "Additional Information" button, or `nil` to omit it. Tapping the button dismisses the prompt without a decision, invokes that action, and completes with `.notDetermined`. Show your privacy information and continue without tracking; a later request belongs at an appropriate user-initiated moment, not in a completion-handler retry loop.
@@ -507,7 +506,7 @@ After:
 
 Result: App functionality continues working; tracking blocked if denied.
 
-### Points of Interest Instrument (Xcode 15+)
+### Points of Interest Instrument
 
 **Detecting unexpected tracking connections**:
 

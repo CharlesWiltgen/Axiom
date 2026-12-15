@@ -1415,19 +1415,13 @@ if result.isSensitive {
 
 **`OS27` upgrade — categorized results.** Before 27 you got only the boolean `isSensitive`. At 27 (`iOS27`/`macOS27`/`visionOS27`, not watchOS/tvOS) `detectedTypes` reports *which kind* of sensitive content was found, so you can branch handling (different messaging for gore vs. explicit). Guard it with `#available` and fall back to the boolean on earlier targets.
 
-**Building against multiple Xcodes.** `detectedTypes` and `ContentType` are absent from the iOS 26 SDK, and `#available` is a *runtime* gate — it does not stop the compiler from type-checking the symbol. A package that must also build on Xcode 26 needs a compile-time gate too, or older Xcodes fail to build:
-
 ```swift
 if result.isSensitive {
-    #if compiler(>=6.4)   // Xcode 27+ SDK is the first to declare the symbol
     if #available(iOS 27, macOS 27, visionOS 27, *) {
         handle(result.detectedTypes)
     }
-    #endif
 }
 ```
-
-If you only ever build with Xcode 27+, `#available` alone is enough — the `#if compiler` guard matters only when the same source must compile on an older Xcode.
 
 ## Sensitive Content Analysis — design for the unavailable path
 

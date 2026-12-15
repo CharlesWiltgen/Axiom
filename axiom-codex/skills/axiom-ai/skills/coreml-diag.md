@@ -22,7 +22,7 @@ Runtime failures of your own Core ML models (`MLModel`, `.mlpackage` compiled to
 xcrun xctrace record --template 'Core ML' --device '<device name>' --attach <AppName>
 ```
 
-If `xcrun xctrace list templates` shows no `Core ML` (an older Xcode), use `--template 'Time Profiler' --instrument 'Core ML' --instrument 'Neural Engine' --instrument 'GPU'` instead.
+If `xcrun xctrace list templates` shows no `Core ML`, use `--template 'Time Profiler' --instrument 'Core ML' --instrument 'Neural Engine' --instrument 'GPU'` instead.
 
 3. Separate `Load` intervals from `Prediction` intervals before optimizing either.
 4. Per-op placement on the device (compiled `.mlmodelc` URL):
@@ -86,7 +86,7 @@ digraph coreml_diag {
 Version checks:
 - Package: `ct.utils.load_spec("Model.mlpackage").specificationVersion`. `ct.target.iOS26` = 10, the newest coremltools 9.0 emits. An app on 26 or later loads any spec ≤ 10; version errors mean a newer toolchain's model reached an older OS (usually a downloaded model).
 - Compiled: `jq '.[0].specificationVersion, .[0].availability' Model.mlmodelc/metadata.json`.
-- Pre-rename numbers (measured, Xcode 27.1, spec-10 model): `metadata.json` `availability` reads `"iOS": "19.0"`, and the build-time check prints `This model is not supported on specified deployment target of iOS 18.0. It requires 19.0 or greater`. 19.0 = iOS 26. That check is a **warning**; the build succeeds and the load fails on the older OS.
+- Pre-rename numbers (measured, spec-10 model): `metadata.json` `availability` reads `"iOS": "19.0"`, and the build-time check prints `This model is not supported on specified deployment target of iOS 18.0. It requires 19.0 or greater`. 19.0 = iOS 26. That check is a **warning**; the build succeeds and the load fails on the older OS.
 
 ## Slow First Load
 

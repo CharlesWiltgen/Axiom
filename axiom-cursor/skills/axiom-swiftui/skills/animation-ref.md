@@ -3,7 +3,7 @@
 
 ## Overview
 
-Comprehensive guide to SwiftUI's animation system, from foundational concepts to advanced techniques. This skill covers the Animatable protocol, the Xcode 26 `@Animatable` macro, animation types, and the Transaction system.
+Comprehensive guide to SwiftUI's animation system, from foundational concepts to advanced techniques. This skill covers the Animatable protocol, the `@Animatable` macro, animation types, and the Transaction system.
 
 **Core principle** Animation in SwiftUI is mathematical interpolation over time, powered by the VectorArithmetic protocol. Understanding this foundation unlocks the full power of SwiftUI's declarative animation system.
 
@@ -123,7 +123,7 @@ Many SwiftUI modifiers conform to Animatable:
 
 ### AnimatablePair for Multi-Dimensional Data
 
-When animating multiple properties, use `AnimatablePair` to combine vectors. For example, `scaleEffect` combines `CGSize` (2D) and `UnitPoint` (2D) into a 4D vector via `AnimatablePair<CGSize.AnimatableData, UnitPoint.AnimatableData>`. Access components via `.first` and `.second`. The `@Animatable` macro (Xcode 26 SDK+) eliminates this boilerplate entirely.
+When animating multiple properties, use `AnimatablePair` to combine vectors. For example, `scaleEffect` combines `CGSize` (2D) and `UnitPoint` (2D) into a 4D vector via `AnimatablePair<CGSize.AnimatableData, UnitPoint.AnimatableData>`. Access components via `.first` and `.second`. The `@Animatable` macro eliminates this boilerplate entirely.
 
 ### Custom Animatable Conformance
 
@@ -168,7 +168,7 @@ AnimatableNumberView(number: value)
 
 ---
 
-## Part 3: @Animatable Macro (Xcode 26 SDK+)
+## Part 3: @Animatable Macro
 
 ### Overview
 
@@ -981,7 +981,7 @@ Check in order:
 1. **Type conforms to VectorArithmetic?** — `Int` can't animate; use `Double`/`Float`, plus `.contentTransition(.numericText(value:))` when the animated value is a `Text`
 2. **Animation modifier present?** — Need `.animation(.spring, value: x)` or `withAnimation`
 3. **Correct value tracked?** — `.animation(.spring, value: progress)` not `.animation(.spring, value: title)`
-4. **View conforms to Animatable?** — Custom views need `@Animatable` (Xcode 26 SDK+) or a manual `animatableData`, marked `nonisolated`
+4. **View conforms to Animatable?** — Custom views need `@Animatable` or a manual `animatableData`, marked `nonisolated`
 
 ### Animation Stuttering
 

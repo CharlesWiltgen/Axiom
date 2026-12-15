@@ -266,13 +266,13 @@ iOS/macOS/visionOS 27 only — unavailable on tvOS/watchOS.
 
 | API | Type | Default |
 |---|---|---|
-| `PHPickerMetadataOptions` | OptionSet: `.removeLocation`, `.removeCaptions`, `.removeKeywords` (annotated 27.0, but needs the Xcode 27.3 beta 2 SDK), and from 27.3 `.removeAppleReferenceImage` (`.none` is unavailable in Swift — use `[]`) | `[]` |
+| `PHPickerMetadataOptions` | OptionSet: `.removeLocation`, `.removeCaptions`, `.removeKeywords` (annotated 27.0), and from 27.3 `.removeAppleReferenceImage` (`.none` is unavailable in Swift — use `[]`) | `[]` |
 | `PHPickerSearchText` | `init(_ string: String)` | `nil` |
 | `PHPickerConfiguration.Update.searchText` | live update via `updatePicker(using:)` | `nil` |
 
 ### Picker Customization (27.3)
 
-iOS/macOS/visionOS 27.3 (Xcode 27.3 beta 2 SDK; names as of the RC SDK) — unavailable on tvOS/watchOS. The picker can now act as a step in your own flow: your title, prompt and button labels, a minimum selection, and buttons that call you instead of dismissing.
+iOS/macOS/visionOS 27.3 — unavailable on tvOS/watchOS. The picker can now act as a step in your own flow: your title, prompt and button labels, a minimum selection, and buttons that call you instead of dismissing.
 
 ```swift
 @available(iOS 27.3, macOS 27.3, visionOS 27.3, *)
@@ -305,7 +305,7 @@ struct CoverPicker: View {
 | — | `PHPickerSearchText.prefersAutomaticFocus` | Focuses the search field on open or on a live update |
 | `PhotosPickerItem.requestThumbnailImageURL(preferredSize:resultHandler:)` | `PHPickerResult.requestThumbnailImageURL(preferredSize: PHPickerThumbnailSize, resultHandler:)` (`.small`, `.standard`) | The file is deleted when the handler returns; copy it to keep it |
 
-`PHPickerConfiguration.Update` gains the same `title`/`prompt`/button/`minimumSelectionLimit`/`containerIdentifier` fields as optionals, for live changes through `updatePicker(using:)`. New `PHPickerCapabilities`: `.sidebar`, `.automaticInteractiveDismissal`, `.automaticPreferredContentSize`. 27.3 beta 2 spelled two names differently: the `.automaticInteractiveDismissal` capability was `.automaticModalInPresentation`, and `PHPickerThumbnailSize` was `PHPickerResultThumbnailSize`; neither beta spelling compiles on the RC SDK. PhotosUI also adds `PHPhotosUIError` (`.assetCollectionNotFound`, `.assetCollectionNotWritable`, `.assetCollectionCreationFailed`, `.sharedAlbumMigrationInProgress`, `.iCloudPhotosNotEnabled`).
+`PHPickerConfiguration.Update` gains the same `title`/`prompt`/button/`minimumSelectionLimit`/`containerIdentifier` fields as optionals, for live changes through `updatePicker(using:)`. New `PHPickerCapabilities`: `.sidebar`, `.automaticInteractiveDismissal`, `.automaticPreferredContentSize`. PhotosUI also adds `PHPhotosUIError` (`.assetCollectionNotFound`, `.assetCollectionNotWritable`, `.assetCollectionCreationFailed`, `.sharedAlbumMigrationInProgress`, `.iCloudPhotosNotEnabled`).
 
 ### Shared Album Sheets `OS27`
 
@@ -346,7 +346,7 @@ if await Task.detached(operation: { info.imageContainsReferenceImageData }).valu
 | `photosReferenceImageViewer(pickerResult:onProcessingCompletion:)` | `Binding<PHPickerResult?>` | `Result<PHAsset, any Error>` |
 | `photosReferenceImageViewer(fileURL:onProcessingCompletion:)` | `Binding<URL?>` | `Result<URL, any Error>` |
 
-Each modifier also has an `adjustedImage: CGImage?` overload that displays your edited rendition in place of the original; the reference image is still read from the original. It's annotated iOS/macOS 27.2, but it first ships in the Xcode 27.3 beta 2 SDK. With `fileURL`, the processed file is based on the input file, not `adjustedImage` (Apple doesn't say for the other three), so keep your edit and reapply it. An unreadable `adjustedImage` falls back to the unadjusted image with no error, and don't modify its pixel data while it's displayed.
+Each modifier also has an `adjustedImage: CGImage?` overload that displays your edited rendition in place of the original; the reference image is still read from the original. It's annotated iOS/macOS 27.2. With `fileURL`, the processed file is based on the input file, not `adjustedImage` (Apple doesn't say for the other three), so keep your edit and reapply it. An unreadable `adjustedImage` falls back to the unadjusted image with no error, and don't modify its pixel data while it's displayed.
 
 **Processing a library asset deletes the original.** With `asset`, `pickerItem` and `pickerResult`, `.success` carries a new `PHAsset` and the original is deleted: on `.success` only, switch to it and drop the old asset and identifier. Always pass the closure; without it you never get the replacement. With `fileURL`, `.success` carries a new file to use from then on.
 
@@ -657,7 +657,7 @@ func editAsset(_ asset: PHAsset) async throws {
 | `addKeyword(_:)` / `removeKeyword(_:)` | `PHAssetChangeRequest` | adding a keyword already present, or removing one absent, is silently ignored |
 | `rating` | `PHAssetChangeRequest` (settable), `PHAsset` (read) | `PHAsset.Rating`: `.unset`, `.one` … `.five` |
 | `caption` | `PHAssetChangeRequest` (settable), `PHAssetExtendedMetadata` (read) | writable in 27 — `nil` or an empty string clears it |
-| `timeZone` | `PHAssetChangeRequest` (settable), `PHAssetExtendedMetadata` (read) | 27.3 (Xcode 27.3 beta 2 SDK; not watchOS) — `NSTimeZone`/`TimeZone?` the capture is shown in |
+| `timeZone` | `PHAssetChangeRequest` (settable), `PHAssetExtendedMetadata` (read) | 27.3 (not watchOS) — `NSTimeZone`/`TimeZone?` the capture is shown in |
 | `setLivePhotoVideoPlaybackEnabled(_:)` | `PHAssetChangeRequest` | `false` makes a Live Photo present as a still; Live Photos only |
 | `revertAssetContent(to:)` | `PHAssetChangeRequest` | RAW+JPEG only; unsupported on other asset types |
 | `originalResourceChoice` | `PHAsset` (read), `PHAssetCreationRequest` and `PHContentEditingInputRequestOptions` (settable) | **not** on `PHAssetChangeRequest` — the compiler rejects it there |

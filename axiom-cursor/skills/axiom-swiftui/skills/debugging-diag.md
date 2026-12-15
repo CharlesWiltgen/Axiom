@@ -45,18 +45,15 @@ Under pressure, you'll be tempted to shortcuts that hide problems instead of dia
 Before diving into diagnostic patterns, establish baseline environment:
 
 ```bash
-# 1. Verify Instruments setup
-xcodebuild -version  # Must be Xcode 26+ for SwiftUI Instrument
-
-# 2. Build in Release mode for profiling
+# Build in Release mode for profiling
 xcodebuild build -scheme YourScheme -configuration Release
 
-# 3. Clear derived data if investigating preview issues: delete only this project's
+# Clear derived data if investigating preview issues: delete only this project's
 #    DerivedData folder (scoped script: axiom-build build-debugging, Issue 1)
 ```
 
 **Time cost**: 5 minutes
-**Why**: Wrong Xcode version or Debug mode produces misleading profiling data
+**Why**: Debug mode produces misleading profiling data
 
 ---
 
@@ -93,7 +90,7 @@ SwiftUI view issue after basic troubleshooting?
 │     └─ If can't reproduce: Likely timing/race condition
 │
 └─ Preview crashes (after basic fixes)?
-    ├─ Pattern D5: Preview Diagnostics (Xcode 26)
+    ├─ Pattern D5: Preview Diagnostics
     │  └─ Check diagnostics button, crash logs
     └─ If still fails: Pattern D2 (profile preview build)
 ```
@@ -199,7 +196,6 @@ MyView: @self, @identity, __count changed.
 - Long view body updates (performance issue)
 
 **Prerequisites**:
-- Xcode 26+ installed
 - Build in Release mode
 - A Mac or physical device (the iOS Simulator records no SwiftUI data)
 
@@ -436,7 +432,7 @@ var body: some View {
 
 ---
 
-### Pattern D5: Preview Diagnostics (Xcode 26)
+### Pattern D5: Preview Diagnostics
 
 **Time cost**: 10 minutes
 

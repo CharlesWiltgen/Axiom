@@ -24,7 +24,7 @@ dev/CI loop needs no running Xcode.
 | `axsym` (Axiom) | symbolicate crashes (`.ips`, MetricKit, `.crash`) | No |
 | `xcprof` (Axiom) | record/analyze xctrace CPU & network profiles | No |
 | Device Hub (GUI) | visual front-end over devicectl/simctl — canvas, inspector; auto-launches on build-and-run | No (Xcode 27 installed, but needn't be open) |
-| `mcpbridge` (Xcode MCP) | IDE tools — build, test, render previews, project read | 26.x: **yes**. 27: no, via headless `mcp-server` (needs a `sudo` opt-in) `OS27` |
+| `mcpbridge` (Xcode MCP) | IDE tools — build, test, render previews, project read | No, via headless `mcp-server` (needs a `sudo` opt-in) `OS27` |
 
 **Answer to "control the device without Xcode running":** all of it.
 `devicectl` + `simctl` + Axiom's `axui`/`xclog`/`axsym`/`xcprof` cover the full scriptable
@@ -35,21 +35,17 @@ surface headlessly with no privilege escalation. On Xcode 27 the MCP bridge join
 Pick on **capability and privilege** instead. `axui` waits and asserts in a pinned app session, restores temporary accessibility settings
 when cleanup is verified, and distinguishes computed traversal, actual speech and native audit.
 The CLI workflow does not require opening the Xcode IDE or opting in to the headless MCP service. MCP owns what only the IDE knows: build
-state and rendered previews. On Xcode 26.x the old rule still holds — `mcpbridge` alone
-needs a running Xcode with a project open.
+state and rendered previews.
 
 ## devicectl — the Core Device CLI
 
-`devicectl` (Xcode 15+, replaces the legacy `idevice*` tools) installs, launches, inspects, and
+`devicectl` (replaces the legacy `idevice*` tools) installs, launches, inspects, and
 configures devices from the command line. `xcrun devicectl list devices` returns a **unified
 inventory of physical devices *and* simulators**, distinguished by a `Reality` column
 (`physical` / `simulated`).
 
-The pre-existing surface is materially identical across the 26 and 27 toolchains — same
-subcommands and flags, verified against both (the exact binary build advances between beta seeds,
-so don't pin one). Xcode 27 adds: the `appResize` family (below), `devicectl device settings
-voiceover`, and a service-side change letting `simctl` and `devicectl` reboot a simulator via
-`reboot`.
+Xcode 27.3's devicectl includes the `appResize` family (below), `devicectl device settings
+voiceover`, and `reboot`, which `simctl` and `devicectl` can both use to reboot a simulator.
 
 ```bash
 # Unified inventory: physical + simulated (--json-output for CI)
@@ -112,14 +108,14 @@ simctl still owns the simulator lifecycle and the sim-only features.
 CI order is unchanged at the front: simctl or xcodebuild boots the sim → devicectl configures it
 → run tests.
 
-### Simulator-capable subcommands (verified on Xcode 26.6 + 27.0)
+### Simulator-capable subcommands
 
 | Subcommand | On simulator | Use |
 |------------|--------------|-----|
 | `device info displays` | works (verified) | bounds, pointScale, nativeSize, `framebufferMaskIdentifier` (exact JSON keys) |
-| `device capture screenshot` / `screen-record` | works (verified) | PNG / H.264 `.mp4` capture, sim or device — see Screen capture below |
+| `device capture screenshot` / `screenrecording` | works (verified) | PNG / H.264 `.mp4` capture, sim or device — see Screen capture below |
 | `device orientation set` / `get` (also `rotate`) | works (verified) — **except iPhone Duo**, see Rotating a simulator | rotate a sim headlessly; simctl has no rotate verb |
-| `device motion hinge-angle` | works, read-only | streams the hinge angle (0° closed, 180° open) for 60 s by default; nothing in devicectl or simctl sets it. From Xcode 27.3 a UI test can set it: `XCUIDevice.shared.hinge?.angle` (radians) — axiom-swiftui (skills/iphone-duo.md) |
+| `device motion hinge-angle` | works, read-only | streams the hinge angle (0° closed, 180° open) for 60 s by default; nothing in devicectl or simctl sets it. A UI test can set it: `XCUIDevice.shared.hinge?.angle` (radians) — axiom-swiftui (skills/iphone-duo.md) |
 | `device settings biometrics [--enable\|--disable]` | works (verified) | enroll / unenroll Face ID / Touch ID |
 | `device simulate biometrics --success\|--failure` | works (verified) | drive a match / no-match |
 | `device settings appearance --mode light\|dark` | works (verified) | force Dark/Light; also `--look-and-feel clear\|tinted`, text size, contrast |
@@ -172,27 +168,27 @@ Verified 2026-09-19: iPhone 17 (iOS 27.0) 1206×2622 → 2622×1206, iPad Pro 11
 `devicectl device capture` is the **unified** capture path: one `-d <udid>` selector across
 simulators and physical devices, the same stable `--json-output`, and — for video — a
 `--duration` auto-stop that makes it the only script/CI-friendly recorder of the options here.
-Present and verified on **both Xcode 26.6 and 27.0** (not new in 27 — another instance of the
-"materially identical across 26 and 27" CLI).
+Not new in 27.
 
 ```bash
 # Screenshot — destination MUST end in .png
 xcrun devicectl device capture screenshot -d <udid> --destination shot.png
 
 # Screen recording — destination MUST end in .mp4; --duration auto-stops (else Ctrl+C)
-xcrun devicectl device capture screen-record -d <udid> --destination clip.mp4 --duration 5
+xcrun devicectl device capture screenrecording -d <udid> --destination clip.mp4 --duration 5
 ```
 
-| Flag | screenshot | screen-record | Notes |
+| Flag | screenshot | screenrecording | Notes |
 |------|------------|---------------|-------|
 | `--destination` | `.png` only | `.mp4` only | wrong extension is a hard error, not a coercion |
-| `--display-unique-id` | yes | yes | the `uniqueId` from `device info displays`. Omitted, the capture is **not** always the primary display — on iPhone Duo it is the inner display, even while closed and dark |
+| `--display-unique-id` | yes | primary display only | the `uniqueId` from `device info displays`. Omitted, devicectl captures the primary display, which on iPhone Duo is the inner display, even while closed and dark. `screenrecording` records only the primary display: naming another one fails |
 | `--codec` | — | `h264` (default), `hevc` | |
 | `--mask-policy` | — | `ignored` (default), `premultipliedAlpha`, `black` | bezel mask for non-rectangular displays |
 | `--duration <s>` | — | auto-stop after N seconds | omit = record until SIGINT |
+| `--wake-display` / `--no-wake-display` | — | default `--wake-display` | turns the display on for the recording; a device with its screen off records nothing |
 
-Verified on a booted iOS 26.5 simulator (screenshot → 1206×2622 PNG; screen-record → h264
-`.mp4`) with both the 26.6 and 27.0 toolchains. The physical-device path uses the same command
+Verified on a booted iOS 26.5 simulator (screenshot → 1206×2622 PNG; screen recording → h264
+`.mp4`). The physical-device path uses the same command
 and `-d` selector by design; it was not re-verified here against wired hardware.
 
 ### Fallbacks (simulator-only)
@@ -232,11 +228,6 @@ So, in order, when a capture comes back black:
 
 1. **Read `device info displays`.** A display reporting `off`/`active: false` is the
    answer — usually that you captured the wrong display on a two-display device.
-   **iPhone Duo booted in the last few minutes, and every display reports `activeOn`?** Wait
-   and retry before going further. Apple lists it as a known issue (Xcode 27.2 release
-   notes, 187146039): Duo screenshots and recordings may be black for up to a few minutes
-   after the device boots, so a fresh boot can send you chasing a display or `screenConfig`
-   cause that isn't there.
 2. **Read the accessibility tree.** A full tree with black pixels points at the display
    rather than the app; an empty tree points at the app, though it also covers a failed attach or an accessibility-opaque view, so it narrows rather than concludes.
 3. **Only then suspect the app.**
@@ -303,9 +294,7 @@ an existing value (below). For any device that shows a carrier name, skip the pr
 
 **`devicectl`'s subcommand set tracks a machine-wide component, not `xcode-select`.** Every
 `devicectl` binary defers to `/Library/Developer/PrivateFrameworks/CoreDevice.framework` — one copy
-per machine, upgraded by the newest Xcode installed — so selecting an older Xcode does *not* hand
-you an older `devicectl`, and a second Xcode on the machine changes what the first one can do. Probe
-the capability instead of inferring it from an Xcode version:
+per machine — so probe the capability instead of inferring it from the selected Xcode:
 
 ```bash
 xcrun devicectl device simulate statusBar --help >/dev/null 2>&1 \
@@ -431,36 +420,27 @@ concentric-corner behavior under CI — SwiftUI's `ConcentricRectangle` and UIKi
 
 ## Device Hub `OS27`
 
-Xcode 27 unifies simulators and physical devices in **Device Hub** — a standalone app that ships
+Xcode unifies simulators and physical devices in **Device Hub** — a standalone app that ships
 alongside Xcode and auto-launches when you build and run to a simulator (you don't need to open
-Xcode to use it), replacing the `Simulator.app` GUI. Xcode 26 and earlier keep `Simulator.app`, so
-it isn't "gone" for those users.
+Xcode to use it). It is the simulator GUI; there is no separate simulator app.
 
-**The bundle and process names changed, and scripts that force-quit the GUI depend on it:**
+**Scripts that force-quit the GUI need its names:**
 
-| Xcode | Path | Process | Bundle id |
-|---|---|---|---|
-| 26 | `Contents/Developer/Applications/Simulator.app` | `Simulator` | `com.apple.iphonesimulator` |
-| 27 | `Contents/Applications/DeviceHub.app` | `DeviceHub` | `com.apple.dt.Devices` |
+| Path | Process | Bundle id |
+|---|---|---|
+| `Contents/Applications/DeviceHub.app` | `DeviceHub` | `com.apple.dt.Devices` |
 
-Xcode 27 ships **no** `Simulator.app` at any path, so `killall -9 Simulator` kills nothing there
-— it prints `No matching processes belonging to you were found` and leaves the stuck GUI running.
-Name both: `killall -9 Simulator DeviceHub`.
-
-**Do not verify that with `$?`.** killall exits 0 when *either* name matched, so on a machine
-carrying both Xcodes a 0 can mean "killed Simulator, never touched DeviceHub" — the GUI you were
-trying to kill is still running. Confirm against the process, not the exit code:
+`killall -9 Simulator` kills nothing — it prints `No matching processes belonging to you were
+found` and leaves the stuck GUI running. Kill `DeviceHub`, and confirm against the process:
 
 ```bash
-killall -9 Simulator DeviceHub
-pgrep -l Simulator DeviceHub    # must print NOTHING
+killall -9 DeviceHub
+pgrep -l DeviceHub    # must print NOTHING
 ```
 
-Xcode 27 exposes no device-free CarPlay display: neither Device Hub nor `simctl` offers one, and the
-Xcode 26 `defaults write com.apple.iphonesimulator CarPlayExtraOptions -bool YES` key does not exist
-anywhere in the 27 toolchain (verified structurally against 27.1). Device Hub instead carries CarPlay Simulator as a
+Xcode exposes no device-free CarPlay display: neither Device Hub nor `simctl` offers one. Device Hub instead carries CarPlay Simulator as a
 built-in DeviceKit plugin (`CarPlaySimulator.devicekitplugin`, its **CarPlay Simulator** menu
-item), which needs a physical iPhone, on a USB cable rather than over the network (a 27.2 known
+item), which needs a physical iPhone, on a USB cable rather than over the network (a known
 issue), and ignores simulators — see `axiom-media (skills/carplay-hig.md)`.
 
 Device Hub offers the same toolset for simulators and physical devices, in
@@ -474,12 +454,10 @@ snap-to-1:1 physical size, *Resize mode* (transform app dimensions freely — se
 resizability), and *Capture keyboard* (routes Mac keystrokes to the device for key-command and
 hardware testing).
 
-What changes with the Xcode version (Xcode 27.0 and 27.2 release notes):
+From the Xcode release notes:
 
-| Behavior | Xcode |
-|---|---|
-| Touches on a Sidecar iPad or a touch-display MacBook reach the device as touches, so pinch and rotate can be tested from the canvas | 27.2 |
-| *Secure keyboard entry* (stops other apps intercepting keystrokes bound for the device) cannot be on at the same time as *Capture keyboard* | 27.2 known issue |
+- Touches on a Sidecar iPad or a touch-display MacBook reach the device as touches, so pinch and rotate can be tested from the canvas. Only two touches get through; macOS takes three or more as a system gesture unless touch gestures are off in Settings → Touch Display (known issue, 185140491).
+- *Secure keyboard entry* (stops other apps intercepting keystrokes bound for the device) cannot be on at the same time as *Capture keyboard* (known issue).
 
 ### Inspector panels
 

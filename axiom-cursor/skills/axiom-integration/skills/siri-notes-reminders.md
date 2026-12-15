@@ -22,7 +22,7 @@ NOT for EventKit access to the system Reminders store (`skills/eventkit.md`), or
 
 ## What the SDK Says
 
-In the iOS 27.1 SDK headers:
+In the iOS 27.3 SDK headers:
 
 | SiriKit class | State | Message |
 |---|---|---|

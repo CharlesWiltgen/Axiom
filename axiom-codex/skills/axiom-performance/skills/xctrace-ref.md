@@ -11,8 +11,6 @@ Command-line interface for Instruments profiling. Enables headless performance a
 - Programmatic trace analysis via XML export
 - Performance regression detection
 
-**Requires**: Xcode 12+ (xctrace 12.0+). This reference tested with Xcode 26.2.
-
 ## Quick Reference
 
 ```bash
@@ -38,11 +36,11 @@ xcrun xctrace list templates
 # Using an instrument (recommended for CLI automation)
 xcrun xctrace record --instrument 'CPU Profiler' --attach 'AppName' --time-limit 10s --output trace.trace
 
-# Using a template (may fail on export in Xcode 26+)
+# Using a template
 xcrun xctrace record --template 'Time Profiler' --attach 'AppName' --time-limit 10s --output trace.trace
 ```
 
-**Note**: In Xcode 26+, use `--instrument` instead of `--template` for reliable export. Templates may produce traces with "Document Missing Template Error" on export. The SwiftUI template is the exception: record it with `--template SwiftUI` (see SwiftUI below), whose tables export on Xcode 27.3; `--instrument SwiftUI` alone records no Time Profiler or Hangs data.
+**Note**: Record SwiftUI with `--template SwiftUI` (see SwiftUI below); `--instrument SwiftUI` alone records no Time Profiler or Hangs data.
 
 ### Target Selection
 
@@ -119,7 +117,7 @@ xcrun xctrace record --template SwiftUI --attach 'MyApp' --time-limit 10s --outp
 ```
 
 **Schemas**: `swiftui-updates` (one row per update: `view-name`, `duration`, `severity`, `downstream-events`), `swiftui-causes` (cause-graph edges: `source-node` → `destination-node`), `swiftui-update-groups`, `swiftui-changes`. Volume is high: 120K–235K update rows for 10 s of a busy view, and 235K rows exported to ~0.9 GB of XML, so export one table at a time and stream-parse it.
-**Read summaries with `show` first (27.3b2)**: `xctrace toc <trace>` lists the details; `xctrace show <trace> --track SwiftUI --summary "Summary: All Updates" --format json` gives per-view count, total/avg/max duration and downstream cost in ~2 s, instead of a ~0.9 GB XML export that took 81 s. `--track "SwiftUI/View Body Updates" --summary "Summary: Long View Body Updates"` holds only long updates (Apple's 500 µs threshold). The Cause & Effect Graph is an object graph: through 27.3 beta 2 `show` can't print it (export `swiftui-causes`); from the 27.3 RC, `show` prints it as an object graph, directly (`--track SwiftUI --object-graph "Cause & Effect Graph"`) or by focusing from a row (Object graphs, below).
+**Read summaries with `show` first**: `xctrace toc <trace>` lists the details; `xctrace show <trace> --track SwiftUI --summary "Summary: All Updates" --format json` gives per-view count, total/avg/max duration and downstream cost in ~2 s, instead of a ~0.9 GB XML export that took 81 s. `--track "SwiftUI/View Body Updates" --summary "Summary: Long View Body Updates"` holds only long updates (Apple's 500 µs threshold). The Cause & Effect Graph is an object graph: `show` prints it directly (`--track SwiftUI --object-graph "Cause & Effect Graph"`) or by focusing from a row (Object graphs, below).
 **Use for**: Finding excessive view updates, body re-evaluations
 **Record on a Mac or a physical device.** On the iOS Simulator (Xcode 27.3) the SwiftUI instrument records nothing ("Trace file had no SwiftUI data"), and the SwiftUI template fails outright because its Hitches instrument is unsupported there. With `--attach`, start recording before the slow screen appears: views created before tracing started record as `[unknown view: created before tracing started?]`, unattributed. With `--launch`, keep the app running until the time limit ends the recording: an app that exits first leaves the SwiftUI tables empty. To read the tables without parsing XML, use `xcprof analyze` (`axiom-tools (skills/xcprof-ref.md)`).
 
@@ -155,9 +153,9 @@ System Call Trace         System Load               Thread States
 Time Profiler             VM Tracker                Virtual Memory Trace
 ```
 
-## Reading Traces Without XML (Xcode 27.2+)
+## Reading Traces Without XML
 
-`toc`, `show` and `triage` read a trace (or an `.atrc`, imported on the fly) by its displayed track and detail names and print text. Prefer them to XPath export when you want an answer rather than raw rows. Items tagged **27.3b2** fail on Xcode 27.2 (parser error or "requires --summary").
+`toc`, `show` and `triage` read a trace (or an `.atrc`, imported on the fly) by its displayed track and detail names and print text, Markdown or JSON. Prefer them to XPath export when you want an answer rather than raw rows.
 
 ```bash
 xcrun xctrace toc app.trace                                   # tracks → details (calltree/summary/list) → focus destinations
@@ -168,11 +166,11 @@ xcrun xctrace triage app.trace --style hangs --limit 5          # needs Hangs + 
 ```
 
 - **Node IDs only work in their own context**: reuse an ID with the same track, detail, run, time range and filters it was printed with.
-- **Focus**: on 27.2, `--focus <ID> --title <label>` works on `--summary` rows only. **27.3b2**: `--title` is gone; name the destination listed under the rows instead (`--focus <ID> --list "Self + Callee Samples"`), call-tree nodes gain `--calltree "Subtree"`/`Self …`/`Self + Callee …` destinations, and `--focus` repeats to chain. `Self Samples` fails on a node with no samples of its own. Options before `--focus` shape the source detail and options after it shape the destination, so a Subtree's `--function` (and before the RC `--filter`)/`--top-functions` go before `--focus`.
-- **Narrowing**: 27.2 and the 27.3 betas take `--filter col=value` (`--match-any`), `--minimum-value`/`--maximum-value` with units (`10ms`, `5MB`), and `--list-functions`. **27.3 RC removes all of them, and `--match-all`** (`unrecognized option`); filters become `--function` expressions, repeatable: `string-matching:<column>=<value>` (a case-insensitive substring: `hang-type=severe` matches "Severe Hang"), `minimum-value:`/`maximum-value:<column>=<value>` naming a column the detail has (`Duration=10ms` on the Hangs list, `"Max Duration=1s"` on its summary, which has no `Duration`), `minimum-threshold:"# Samples=10%"` and `minimum-sample:<n>` (call trees), `match-any`/`match-all`. `--overview` replaces `--list-functions`: it prints the detail's columns with types and units, its weights, every function it accepts, and its focus destinations. `--hide-node-ids` is now `--hide-ids` (the old name still works). Unchanged: `--sort`, `--arrange-columns 'Weight|...'`, `--function invert-calltree`, `--source <ID>` for cost-annotated source (`--source-mode disassembly|interleave`).
-- **Object graphs (27.3 RC)**: `toc` marks them `[object-graph]` (Swift Tasks' `Task Forest`; SwiftUI's `Cause & Effect Graph` and `Cause & Effect Graph [Full]`, which `toc` lists as SwiftUI details and as focus destinations of the summaries, lists and View Hierarchy). `show --track "Swift Tasks" --object-graph "Task Forest"` lists the outline's nodes with `[ID]`s; add `--seed <ID,…|all>` and `--depth <n|none>` (default 2) to print each seed's neighborhood: annotations, creation backtrace, incoming IDs, and edges. `--format markdown` draws it as a Mermaid diagram; `--format json` gives `nodes` (each with `outgoing` edges), `graph`, and `backtraces`. Node IDs stay the same across loads of a trace. A summary or list row can `--focus` into a graph (Apple's help: `--list "Long Updates" --focus <ID> --object-graph "Cause & Effect Graph"`). `--focus` and `--seed` are mutually exclusive: a focused graph seeds itself from the row. Measured on a Swift Tasks Task Forest and a macOS SwiftUI trace (15.8 s, 7,018 updates): `--track SwiftUI --object-graph "Cause & Effect Graph" --seed all --depth none --format json` took 1.5–1.8 s across the direct and focused forms, against 2.9 s for exporting `swiftui-causes`, and matched the export's per-source, per-destination counts exactly; on a busier 8.9 s trace recorded on macOS 27.3 RC (242 changes fanning out to 40 rows, a 107 MB `swiftui-causes` export) the graph took 2.6–6.0 s against 13.9–15.0 s (two runs each). Counts are per instance (`Ticker.tick` → `Row` body "Update: 9680" = 242 × 40; that trace labels body nodes `StaticBody<ViewBodyAccessor<Row>, MainThreadFlags>`, not `Row.body`). Each edge's label carries its count (`@Observable Ticker.tick` → `SpinCard.body` "Update: 42"; a bare `Update` or `Creation` means 1), counts follow `--time-start`/`--duration` (a zero `--time-start` is rejected; omit it), and an `@Observable` source node's `Backtrace` reaches the app code that changed the value: the first app frame below `ObservationRegistrar.willSet` is that code (`closure #2 in ContentView.body.getter`), unless it's the property's own accessor (`Ticker.tick.modify`, an inlined frame in one Release build and absent in another trace), in which case take the next app frame. A node merges every event from one source (label plus backtrace), and edges carry only counts, with no event IDs, timestamps or durations, so the graph can't charge body-update durations to a source; per-event analysis still needs `swiftui-causes` joined to `swiftui-updates`.
-- **Output formats**: 27.2 prints text; its `--format markdown` is accepted but `triage` still prints text. **27.3b2**: real Markdown, `--summary` in Markdown/JSON, and `show --format json` — call trees as a flat `nodes` array with `parentIndex`, lists as `rows`, each cell `{value, formatted}`, `columns` giving type and unit; not with `--list-functions` (`--overview` on the RC), `--resolve` or `--hide-heaviest-stack`.
-- **27.3b2 also**: `--top-functions` (self + total weight per function), `--include-backtraces` (`--list`), plain `list runs` printing device, template, start, duration, recording mode and end reason, `list runs --verbose` adding CPU cores, memory and instrument settings, and `export --toc` reporting `<cpu core-count>` with `<core-type>` under `info/target/device`. The `remodel` subcommand is removed.
+- **Focus**: there is no `--title`; name the destination listed under the rows (`--focus <ID> --list "Self + Callee Samples"`). Call-tree nodes have `--calltree "Subtree"`/`Self …`/`Self + Callee …` destinations, and `--focus` repeats to chain. `Self Samples` fails on a node with no samples of its own. Options before `--focus` shape the source detail and options after it shape the destination, so a Subtree's `--function`/`--top-functions` go before `--focus`.
+- **Narrowing**: filters are `--function` expressions, repeatable (there is no `--filter`, `--match-any`/`--match-all`, `--minimum-value`/`--maximum-value` or `--list-functions` option: `unrecognized option`): `string-matching:<column>=<value>` (a case-insensitive substring: `hang-type=severe` matches "Severe Hang"), `minimum-value:`/`maximum-value:<column>=<value>` naming a column the detail has (`Duration=10ms` on the Hangs list, `"Max Duration=1s"` on its summary, which has no `Duration`), `minimum-threshold:"# Samples=10%"` and `minimum-sample:<n>` (call trees), `match-any`/`match-all`. `--overview` prints the detail's columns with types and units, its weights, every function it accepts, and its focus destinations. `--hide-ids` drops the ID column (`--hide-node-ids` is accepted too). Also: `--sort`, `--arrange-columns 'Weight|...'`, `--function invert-calltree`, `--source <ID>` for cost-annotated source (`--source-mode disassembly|interleave`).
+- **Object graphs**: `toc` marks them `[object-graph]` (Swift Tasks' `Task Forest`; SwiftUI's `Cause & Effect Graph` and `Cause & Effect Graph [Full]`, which `toc` lists as SwiftUI details and as focus destinations of the summaries, lists and View Hierarchy). `show --track "Swift Tasks" --object-graph "Task Forest"` lists the outline's nodes with `[ID]`s; add `--seed <ID,…|all>` and `--depth <n|none>` (default 2) to print each seed's neighborhood: annotations, creation backtrace, incoming IDs, and edges. `--format markdown` draws it as a Mermaid diagram; `--format json` gives `nodes` (each with `outgoing` edges), `graph`, and `backtraces`. Node IDs stay the same across loads of a trace. A summary or list row can `--focus` into a graph (Apple's help: `--list "Long Updates" --focus <ID> --object-graph "Cause & Effect Graph"`). `--focus` and `--seed` are mutually exclusive: a focused graph seeds itself from the row. Measured on a Swift Tasks Task Forest and a macOS SwiftUI trace (15.8 s, 7,018 updates): `--track SwiftUI --object-graph "Cause & Effect Graph" --seed all --depth none --format json` took 1.5–1.8 s across the direct and focused forms, against 2.9 s for exporting `swiftui-causes`, and matched the export's per-source, per-destination counts exactly; on a busier 8.9 s trace recorded on macOS 27.3 (242 changes fanning out to 40 rows, a 107 MB `swiftui-causes` export) the graph took 2.6–6.0 s against 13.9–15.0 s (two runs each). Counts are per instance (`Ticker.tick` → `Row` body "Update: 9680" = 242 × 40; that trace labels body nodes `StaticBody<ViewBodyAccessor<Row>, MainThreadFlags>`, not `Row.body`). Each edge's label carries its count (`@Observable Ticker.tick` → `SpinCard.body` "Update: 42"; a bare `Update` or `Creation` means 1), counts follow `--time-start`/`--duration` (a zero `--time-start` is rejected; omit it), and an `@Observable` source node's `Backtrace` reaches the app code that changed the value: the first app frame below `ObservationRegistrar.willSet` is that code (`closure #2 in ContentView.body.getter`), unless it's the property's own accessor (`Ticker.tick.modify`, an inlined frame in one Release build and absent in another trace), in which case take the next app frame. A node merges every event from one source (label plus backtrace), and edges carry only counts, with no event IDs, timestamps or durations, so the graph can't charge body-update durations to a source; per-event analysis still needs `swiftui-causes` joined to `swiftui-updates`.
+- **Output formats**: `show --format text|markdown|json`, `--summary` included; `triage --format text|markdown`. `show --format json` gives call trees as a flat `nodes` array with `parentIndex`, lists as `rows`, each cell `{value, formatted}`, `columns` giving type and unit; not with `--overview`, `--resolve` or `--hide-heaviest-stack`.
+- **Also**: `--top-functions` (self + total weight per function), `--include-backtraces` (`--list`), plain `list runs` printing device, template, start, duration, recording mode and end reason, `list runs --verbose` adding CPU cores, memory and instrument settings, and `export --toc` reporting `<cpu core-count>` with `<core-type>` under `info/target/device`. There is no `remodel` subcommand.
 - **Record for triage**: `xctrace record --template 'Time Profiler' --instrument Hangs …`. With no hang in the trace, triage prints its summary with "No Data", not an error.
 
 ## Exporting Traces
@@ -325,18 +323,6 @@ Full workflow, CI recipe, and exit-code semantics: skills/trace-comparison.md.
 
 ## Troubleshooting
 
-### "Document Missing Template Error" on Export
-
-**Cause**: Recording used `--template` flag in Xcode 26+
-**Fix**: Use `--instrument` instead:
-```bash
-# Instead of
-xcrun xctrace record --template 'Time Profiler' ...
-
-# Use
-xcrun xctrace record --instrument 'CPU Profiler' ...
-```
-
 ### "Unable to attach to process"
 
 **Causes**:
@@ -416,8 +402,7 @@ xcrun sample 12345 5 -file output.txt
 1. **Privacy restrictions**: Some instruments require privacy permissions granted in System Preferences
 2. **Device support**: Physical device profiling requires Developer Mode enabled
 3. **Background apps**: Limited profiling of backgrounded apps
-4. **Export format**: `export` is XML only; `show --format json` (27.3b2) returns details as JSON
-5. **Template vs Instrument**: In Xcode 26+, templates may not export properly (the SwiftUI template is the exception; see SwiftUI)
+4. **Export format**: `export` is XML only; `show --format json` returns details as JSON
 
 ## Resources
 

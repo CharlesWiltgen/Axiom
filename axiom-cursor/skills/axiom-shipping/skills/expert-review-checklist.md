@@ -4,7 +4,7 @@ Comprehensive 9-section submission checklist. For the discipline-focused pre-fli
 
 ## Build
 
-- [ ] Built with the current required SDK (Apple mandates the latest major SDK within months of release — currently Xcode 26 / iOS 26 SDK)
+- [ ] Built with the current required SDK (Apple mandates the latest major SDK within months of release — currently the iOS 26 SDK or later, required since April 28, 2026)
 - [ ] Export compliance answered (`ITSAppUsesNonExemptEncryption`)
 - [ ] Encryption documentation uploaded (if custom encryption)
 - [ ] IPv6-only network compatible

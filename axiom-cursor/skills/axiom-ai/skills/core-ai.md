@@ -91,7 +91,7 @@ func run(modelURL: URL) async throws {
 }
 ```
 
-Core types (all SDK-verified against Xcode 27.0 beta, compile-checked):
+Core types (all checked against the Xcode 27.3 SDK):
 
 - **`AIModel`** — `init(contentsOf:options:) async throws`, `functionNames: [String]`, `functionDescriptor(for:) -> InferenceFunctionDescriptor?`, `loadFunction(named:) throws -> InferenceFunction?`, `static var deviceArchitectureName`. (`AIModel`, `InferenceFunction` are `Sendable`.)
 - **`InferenceFunction`** — `descriptor`, `run(inputs:states:outputViews:) async throws -> Outputs` (overloads accept `[String: NDArray]` or a built `Inputs`). For Metal command-stream pipelining there is `encode(inputs:states:outputViews:to:)` + `ComputeStream`.

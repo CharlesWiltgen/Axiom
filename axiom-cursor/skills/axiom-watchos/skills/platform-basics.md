@@ -39,7 +39,7 @@ Both rules are in effect:
 
 > "Apple Watch Series 9 and later, and Apple Watch Ultra 2 now use the arm64 architecture on watchOS 26." — Apple, What's new in watchOS 26
 
-> "Xcode has supported building Apple Watch apps for the arm64 architecture since Xcode 14… If you're already building with standard architectures, you're already building for arm64." — Apple, What's new in watchOS 26
+> "If you're already building with standard architectures, you're already building for arm64." — Apple, What's new in watchOS 26
 
 #### What to verify before submission
 
@@ -230,7 +230,6 @@ Watch-relevant facts (verified against the watchOS 27 SDK headers):
 | Quota | `quotaUsage.status` plus optional `limitIncreaseSuggestion` / `resetDate` |
 | Context | `contextSize` is an async throwing property; `supportedLanguages` / `supportsLocale(_:)` for locale gating |
 | Vision tools | `BarcodeReaderTool` is watchOS 27; `OCRTool` is watch-unavailable (`_Vision_FoundationModels` overlay) |
-| Beta caveats | Per the watchOS 27 beta release notes: PCC might not work in simulators (test on a physical device); `@Generable` on enums fails to compile for watchOS; `PrivateCloudComputeLanguageModel` is greedy-decoding-only |
 
 Full Foundation Models guidance (sessions, `@Generable`, tools, PCC depth) lives in axiom-ai (skills/foundation-models-ref.md), "Private Cloud Compute" section. This section covers only the watch-specific scoping.
 

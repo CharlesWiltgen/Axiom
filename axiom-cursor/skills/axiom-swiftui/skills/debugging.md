@@ -11,7 +11,6 @@ SwiftUI debugging falls into three categories, each with a different diagnostic 
 
 **Core principle**: Start with observable symptoms, test systematically, eliminate causes one by one. Don't guess.
 
-**Requires**: Xcode 26+
 **Related skills**: `axiom-build (skills/xcode-debugging.md)` (cache corruption diagnosis), `axiom-concurrency` (observer patterns), `skills/swiftui-performance.md` (profiling with Instruments), `skills/layout.md` (adaptive layout patterns)
 
 ## Example Prompts

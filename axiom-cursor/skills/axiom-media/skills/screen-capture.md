@@ -17,7 +17,7 @@ Not the same as:
 
 ## The iOS flow
 
-You drive the system picker, receive an `SCContentFilter`, then create and start an `SCStream`. (All signatures below verified against the iPhoneOS 27.0 SDK + a `swiftc` compile.)
+You drive the system picker, receive an `SCContentFilter`, then create and start an `SCStream`.
 
 ```swift
 import ScreenCaptureKit

@@ -65,7 +65,7 @@ NavigationStack {
         }
     }
 }
-// Recompile with Xcode 26 → Liquid Glass applied
+// Build with the current SDK → Liquid Glass applied
 ```
 
 #### ❌ DON'T: Override with Custom Backgrounds
@@ -137,7 +137,7 @@ Three layers: foreground (primary elements), middle (supporting), background (fo
 
 ### Icon Composer
 
-Included in Xcode 26+ (also standalone from developer.apple.com/design/resources). Drag and drop layers, add optional background, adjust attributes (opacity, position, scale), preview with system effects and all appearance variants, export directly to asset catalog.
+Included in Xcode (also standalone from developer.apple.com/design/resources). Drag and drop layers, add optional background, adjust attributes (opacity, position, scale), preview with system effects and all appearance variants, export directly to asset catalog.
 
 ### Preview Against Updated Grids
 
@@ -550,7 +550,7 @@ Profile scrolling, animations, memory, and CPU with Instruments (Time Profiler, 
 
 ### Backward Compatibility
 
-Add `UIDesignRequiresCompatibility = true` to Info.plist to keep the pre-Liquid-Glass appearance temporarily (previous blur/material styles). The system ignores the key when the app is built with the 27 SDK and runs on OS 27; it still applies on 26.x (measured on iOS), and for apps still built with the 26 SDK. Migration strategy: audit in a build without the key, update incrementally, remove the key, and finish before or with the move to the 27 SDK. Details and the measured SDK × OS matrix: `skills/liquid-glass.md` (Backward Compatibility).
+Add `UIDesignRequiresCompatibility = true` to Info.plist to keep the pre-Liquid-Glass appearance temporarily (previous blur/material styles). The system ignores the key on OS 27; it still applies on 26.x (measured on iOS). Migration strategy: audit in a build without the key, update incrementally, remove the key. Details: `skills/liquid-glass.md` (Backward Compatibility).
 
 ---
 
@@ -597,7 +597,7 @@ Add `UIDesignRequiresCompatibility = true` to Info.plist to keep the pre-Liquid-
 - [ ] Test with accessibility settings
 
 ### Backward Compatibility
-- [ ] `UIDesignRequiresCompatibility` in Info.plist only if needed, and adoption finished before or with the move to the 27 SDK (which ignores the key on OS 27)
+- [ ] `UIDesignRequiresCompatibility` in Info.plist only if needed (in an Xcode 27.3 build it applies only on OS 26.x; OS 27 ignores it)
 
 ---
 
@@ -606,7 +606,7 @@ Add `UIDesignRequiresCompatibility = true` to Info.plist to keep the pre-Liquid-
 Use this checklist when auditing app for Liquid Glass adoption. 30 highest-impact items grouped by category:
 
 ### Build and Test
-- [ ] Built with Xcode 26 SDK and run on latest platform releases
+- [ ] Built with the current SDK and run on latest platform releases
 - [ ] Tested with Reduce Transparency, Increase Contrast, and Reduce Motion
 - [ ] Performance profiled with Instruments (scrolling, animations, memory)
 

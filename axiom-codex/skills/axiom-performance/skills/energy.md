@@ -7,7 +7,7 @@ Energy issues manifest as battery drain, hot devices, and poor App Store reviews
 
 **Key insight**: Developers often don't know where to START auditing. This skill provides systematic diagnosis, not guesswork.
 
-**Requirements**: Xcode 26+, Power Profiler in Instruments
+**Requirements**: Power Profiler in Instruments
 
 ## Example Prompts
 

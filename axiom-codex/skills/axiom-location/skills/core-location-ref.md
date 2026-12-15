@@ -74,7 +74,7 @@ CLLocationUpdate.liveUpdates(.maritime)   // OS27 — on-water navigation, needs
 
 Choose based on use case. If unsure, use `.default` or omit parameter.
 
-`.maritime` `OS27` is the only 27-cycle addition. Gate it — the enum case does not exist on earlier SDKs.
+`.maritime` `OS27` is the only 27-cycle addition. Gate it — the case is unavailable before OS 27.
 
 ### Key Properties
 

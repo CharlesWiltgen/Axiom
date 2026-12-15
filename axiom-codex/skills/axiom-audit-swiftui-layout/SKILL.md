@@ -152,7 +152,7 @@ Run all 12 existing detection patterns. For every grep match, use Read to verify
 
 **Pattern**: A row of bar-style action buttons (share, edit, add, filter, delete — what `.toolbar` placements exist for) pinned to an edge with `.safeAreaInset(edge:)`, `.overlay(alignment: .bottom)` / `.top`, or `VStack { Spacer(); HStack { Button… } }`, standing in for a toolbar
 **Search**: `\.safeAreaInset\(edge:`, `\.overlay\(alignment: \.(bottom|top)`, and `Spacer\(\)` plus `HStack` as two signals in the same few lines (a line-anchored `Spacer\(\)` followed by `HStack` only matches one-line formatting) — Read context: flag only rows of two or more action buttons; content controls stay out — media transport (play/pause/skip) and scrubbers, composer fields, banners
-**Issue**: Hand-built bars never join system overflow, priorities, or placement. On iPhone Duo they can't move to the side when built against the 27.1 SDK, and they don't avoid the fold
+**Issue**: Hand-built bars never join system overflow, priorities, or placement. On iPhone Duo they can't move to the side, and they don't avoid the fold
 **Fix**: Move the buttons into `.toolbar` with semantic placements (axiom-swiftui skills/toolbars.md, skills/iphone-duo.md); keep `.safeAreaInset` for genuinely custom accessory content
 
 ## Phase 3: Reason About Layout Completeness

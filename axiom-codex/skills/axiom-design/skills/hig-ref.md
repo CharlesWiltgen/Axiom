@@ -404,7 +404,7 @@ VStack {
    - **Only use for components over visually rich backgrounds** (photos, videos)
    - Requires dimming layer for legibility
 
-**Modals & Sheets:** Sheets, alerts, and popovers automatically adopt Liquid Glass with Xcode 26 — remove custom `.presentationBackground()` or `UIBlurEffect` backgrounds. System handles material, concentric corner radius, and morphing transitions. Use elevated semantic colors for modal content backgrounds, not Liquid Glass on the sheet body.
+**Modals & Sheets:** Sheets, alerts, and popovers automatically adopt Liquid Glass — remove custom `.presentationBackground()` or `UIBlurEffect` backgrounds. System handles material, concentric corner radius, and morphing transitions. Use elevated semantic colors for modal content backgrounds, not Liquid Glass on the sheet body.
 
 **Sheet button placement (HIG, updated 2026-03-24):**
 - Always pair a confirmation button (Done) with Cancel — or with Back when the sheet is mid-flow. Never ship a solo Done; it implies completion is the only exit.

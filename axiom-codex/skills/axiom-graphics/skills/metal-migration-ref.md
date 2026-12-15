@@ -269,7 +269,7 @@ struct VertexPacked {
 Apple's official tool for converting DXIL (compiled HLSL) to Metal libraries.
 
 **Requirements**:
-- macOS with Xcode 15+
+- macOS with Xcode
 - OR Windows 10+ with VS 2019+
 - Target devices: Argument Buffers Tier 2
 
@@ -689,7 +689,7 @@ using mxfp8_tensor = tensor<device metal_fp8_e4m3_format, dextents<int, 2>,
 
 `matmul2d` accepts quantized tensors directly; to dequantize a custom format yourself, prefer cooperative tensors (register-distributed) over a threadgroup-memory round trip. In the 27 cycle a cooperative tensor can also feed a subsequent matmul as input (`is_compatible_as_left_input` / `get_left_input_cooperative_tensor`) — the FlashAttention pattern; on macOS 26 it had to be staged through threadgroup memory. Row reductions (`reduce_rows`) and `map_iterator` support fused SoftMax. Full reference: the Metal Performance Primitives programming guide.
 
-**`matmul2d` paths that need a 27.3 deployment target** (Xcode 27.3 beta 2 headers; checked at compile time with `static_assert`, not at runtime): `int8` left operands times `int8`, 4-bit (`int4b_format`) or 2-bit (`int2b_format`) right operands with a `half`, `float` or `bfloat` destination (scaled integer matmul), operand tensors in the `constant` address space, and the `matmul2d_cooperative_tensor_layout::linear` layout (`execution_simdgroup` only; M a multiple of 32; left input: static K a multiple of 16, not transposed; destination: N a multiple of 16; no int2/int4/fp4/fp8 format types; never the right input). From 27.3, integer operands with scale factors need a floating-point destination, and integer operands without scales still need an `int32_t` destination. With scale factors, a static K must be a multiple of the scale block size (32).
+**`matmul2d` paths that need a 27.3 deployment target** (Xcode 27.3 headers; checked at compile time with `static_assert`, not at runtime): `int8` left operands times `int8`, 4-bit (`int4b_format`) or 2-bit (`int2b_format`) right operands with a `half`, `float` or `bfloat` destination (scaled integer matmul), operand tensors in the `constant` address space, and the `matmul2d_cooperative_tensor_layout::linear` layout (`execution_simdgroup` only; M a multiple of 32; left input: static K a multiple of 16, not transposed; destination: N a multiple of 16; no int2/int4/fp4/fp8 format types; never the right input). From 27.3, integer operands with scale factors need a floating-point destination, and integer operands without scales still need an `int32_t` destination. With scale factors, a static K must be a multiple of the scale block size (32).
 
 ### Other 27 Metal Additions `OS27`
 
@@ -707,7 +707,7 @@ using mxfp8_tensor = tensor<device metal_fp8_e4m3_format, dextents<int, 2>,
 | Three-channel pixel formats | `.rgb8Unorm/Snorm/Uint/Sint`, `.rgb16Unorm/Snorm/Uint/Sint/Float`, `.rgb32Uint/Sint/Float`. Texture-buffer only — the descriptor's `textureType` must be `.textureBuffer` and its `usage` must not include `.shaderWrite` |
 | `minLOD` | Settable on `MTLTextureViewDescriptor`, read-only on `MTLTexture`; default `0.0`. Clamps the LOD range for views built from the descriptor, applied after sampler LOD clamping and view level-range offsets. Read needs `floor(minLOD) ≤ mip level`, gather needs `floor(minLOD) ≤ levelRange.location`, sample needs `minLOD ≤ levelRange.location + levelRange.length` — otherwise the operation returns its out-of-bounds value |
 
-The last five rows need the Xcode 27.0 release SDK; the WWDC betas lacked them. Their headers name only `macos` and `ios`, but all five compile against the tvOS and visionOS 27 SDKs too — the omitted platforms inherit rather than exclude.
+The last five rows' headers name only `macos` and `ios`, but all five compile against the tvOS and visionOS 27 SDKs too — the omitted platforms inherit rather than exclude.
 
 For CoreML-level model conversion, quantization, and deployment (including the 27-cycle Core AI tooling for PyTorch models with custom Metal kernels — `TorchMetalKernel`, `coreai-torch`, the `.aimodel` runtime), see axiom-ai (skills/core-ai.md) — this part covers only the Metal-side surface.
 

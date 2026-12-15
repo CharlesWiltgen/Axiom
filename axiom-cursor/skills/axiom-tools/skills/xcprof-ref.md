@@ -65,7 +65,7 @@ Instruments come from a `--preset` (default `cpu`), an explicit `--template <nam
 | `full` | CPU Profiler, Hangs, Allocations, Leaks, Network Connections | macOS "find everything" |
 | `full-ios` | full + Power Profiler | iOS "find everything" |
 
-Two instrument choices are deliberate, verified against real Xcode 26 exports — not guessed:
+Two instrument choices are deliberate, verified against real exports — not guessed:
 
 - The `cpu` preset uses **CPU Profiler** (schema `cpu-profile`). `analyze` also reads Time Profiler's `time-profile` (the SwiftUI template's CPU data) when a trace has no `cpu-profile`.
 - The `network` preset uses **Network Connections** (schema `network-connection-stat` — socket-level, any process), not HTTP Traffic (cfnetwork tables that only populate for URLSession traffic and `analyze` doesn't read).
@@ -99,7 +99,7 @@ A launched recording (`-- <cmd>`) terminated at the time limit makes `xctrace` e
 
 ### Launch cleanup
 
-With Xcode 27.2, `xctrace record --launch` can leave a second copy of the target behind after the recording ends — stopped (state `T`), parented by launchd. Apple lists this as fixed in Xcode 27.3 beta 2 (174176781); the cleanup below stays in place for older Xcodes and reports nothing when there is nothing to kill.
+`xctrace record --launch` can leave a second copy of the target behind after the recording ends — stopped (state `T`), parented by launchd. Apple lists this as fixed in Xcode 27.3 (174176781); the cleanup below is a safeguard and reports nothing when there is nothing to kill.
 
 On a launch recorded on this Mac (`-- <cmd>`, no `--device`), `record` passes the target a random per-recording token in its environment (`XCPROF_RECORD_ID`), and afterwards SIGKILLs every process carrying that token — the target or a descendant that inherited its environment — that is stopped and parented by launchd. Processes without this recording's token — ones already running, or launched by another recording — are never touched. Ctrl-C, SIGTERM or a closed terminal interrupts xctrace so it can save the trace, and cleanup still runs.
 

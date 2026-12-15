@@ -30,7 +30,7 @@ Claude frequently generates outdated Swift patterns from its training data. This
 | `if let value = value {` | `if let value {` | 5.7 |
 | Explicit `return` in single-expression | Omit `return`; `if`/`switch` are expressions | 5.9 |
 | `Circle()` in modifiers | `.circle` (static member lookup) | 5.5 |
-| `import UIKit`/`import AppKit` in a SwiftUI file to reach `UIViewController`, `UIView`, `UIApplication` or gesture recognizers | **Not needed** — those resolve through `import SwiftUI` alone. SwiftUI's Clang umbrella header imports UIKit (AppKit on macOS, WatchKit on watchOS); the swiftinterface's `@_exported` list — CoreGraphics, CoreTransferable, DeveloperToolsSupport, SwiftUICore — is a separate thing and not the full story. Verified by compiling with only `import SwiftUI` against the iOS 27.2 and macOS 27.2 SDKs. Add the import explicitly only if you prefer it for clarity | — |
+| `import UIKit`/`import AppKit` in a SwiftUI file to reach `UIViewController`, `UIView`, `UIApplication` or gesture recognizers | **Not needed** — those resolve through `import SwiftUI` alone. SwiftUI's Clang umbrella header imports UIKit (AppKit on macOS, WatchKit on watchOS); the swiftinterface's `@_exported` list — CoreGraphics, CoreTransferable, DeveloperToolsSupport, SwiftUICore — is a separate thing and not the full story. Verified by compiling with only `import SwiftUI`. Add the import explicitly only if you prefer it for clarity | — |
 
 ## Foundation Modernization
 
@@ -90,7 +90,7 @@ func mustNotRegress() { oldCall() }        // hard-fails the build instead
 
 `@diagnose` is compiler-gated (needs the Swift 6.4 toolchain), not OS-gated — no `@available` applies. It is the per-declaration counterpart to the whole-module `-Wwarning`/`-Werror <group>` flags.
 
-**Caveat**: `anyAppleOS` requires the Swift 6.4 toolchain (Xcode 27+). For code that must build on older Xcode, keep the explicit per-platform `@available`. Either way, `@available(iOS 27, *)`-style gating remains the authoritative runtime check.
+**Caveat**: `anyAppleOS` requires Swift 6.4. `@available(iOS 27, *)`-style gating remains the authoritative runtime check.
 
 ### isTriviallyIdentical(to:) — O(1) equality fast path (SE-0494)
 

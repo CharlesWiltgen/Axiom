@@ -376,7 +376,7 @@ func test() {
 }
 ```
 
-Object lifetimes can change between Xcode versions, Debug vs Release, and unrelated code changes. Enable "Optimize Object Lifetimes" (Xcode 13+) during development to expose hidden lifetime bugs early.
+Object lifetimes can change between Xcode versions, Debug vs Release, and unrelated code changes. Enable "Optimize Object Lifetimes" during development to expose hidden lifetime bugs early.
 
 ---
 
@@ -1088,7 +1088,7 @@ swiftc -Wwarning PerformanceHints …    # surface as warnings
 swiftc -Werror PerformanceHints …      # fail the build on them
 ```
 
-Scope it to hot modules — these patterns are negligible in UI-level code (see Part 5's measure-first note). The flag and group predate Swift 6.4 — `ExistentialType` and `ReturnTypeImplicitCopy` already emit on Xcode 26 under flat names like `[#ExistentialType]`; `UntypedThrows` is new in the 6.4 toolchain (Xcode 27), which also namespaces the group as `PerformanceHints::<hint>`. Treat it as a tooling tip, not a 27-only feature.
+Scope it to hot modules — these patterns are negligible in UI-level code (see Part 5's measure-first note). Diagnostics name the hint as `PerformanceHints::<hint>`.
 
 ---
 
