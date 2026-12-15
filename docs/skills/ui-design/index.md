@@ -74,7 +74,7 @@ flowchart LR
   - *"Which symbol effect should I use for a loading indicator?"*
   - **Reference** [SF Symbols Reference](/reference/sf-symbols-ref) for complete API with UIKit equivalents
 
-- **[SwiftUI Performance](/skills/ui-design/swiftui-performance)** – Master the new SwiftUI Instrument in Instruments 26, identify bottlenecks with Cause & Effect Graph, or profile headless with `xcprof`
+- **[SwiftUI Performance](/skills/ui-design/swiftui-performance)** – Master the SwiftUI Instrument, identify bottlenecks with Cause & Effect Graph, or profile headless with `xcprof`
   - *"My animations stutter and scrolling is janky. How do I know if SwiftUI is the bottleneck?"*
   - *"Views are updating way too often even though their data hasn't changed."*
 
@@ -83,7 +83,7 @@ flowchart LR
   - *"Preview keeps crashing with mysterious dependency errors."*
   - **Advanced** [SwiftUI Debugging Diagnostics](/diagnostic/swiftui-debugging-diag) for Instruments-based investigation
 
-- **[UI Testing](/skills/ui-design/ui-testing)** – Recording UI Automation (Xcode 26) and condition-based waiting for reliable tests
+- **[UI Testing](/skills/ui-design/ui-testing)** – Recording UI Automation and condition-based waiting for reliable tests
   - *"Tests pass locally but fail in CI with no obvious reason."*
   - *"How do I replace sleep() timeouts with reliable condition-based waiting?"*
 

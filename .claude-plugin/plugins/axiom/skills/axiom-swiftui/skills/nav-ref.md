@@ -743,7 +743,7 @@ TabView {
 
 ### 6.1 Liquid Glass Navigation (WWDC 2025, 323)
 
-Automatic adoption when building with Xcode 26:
+Automatic adoption, no code changes:
 - Navigation bars become Liquid Glass
 - Sidebars float above content with glass effect
 - Tab bars float with new compact appearance

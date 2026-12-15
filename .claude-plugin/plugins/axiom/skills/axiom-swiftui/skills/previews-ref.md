@@ -8,27 +8,13 @@ Comprehensive API reference for SwiftUI preview construction. For discipline gui
 This reference covers:
 
 - **`#Preview` macro** — Basic form, named previews, traits, widget previews, Live Activity previews
-- **`@Previewable` macro** — Inline dynamic properties (Xcode 16+)
-- **`PreviewModifier` protocol** — Shared expensive context across previews (Xcode 16+)
+- **`@Previewable` macro** — Inline dynamic properties
+- **`PreviewModifier` protocol** — Shared expensive context across previews
 - **`PreviewTrait`** — `.landscapeLeft`, `.sizeThatFitsLayout`, `.fixedLayout(width:height:)`, `.modifier(_:)`
 - **Canvas modes** — Live, Selectable, Variants
 - **Variant Mode** — What it auto-varies and when to use
 - **Development Assets** — Preview-only resources without bundle bloat
-- **Known issues** — Xcode 26.x preview-target gotchas
-
-**Availability matrix:**
-
-| API | Xcode |
-|---|---|
-| `#Preview` (no traits) | 15.0+ |
-| `#Preview(_:traits:_:body:)` | 15.0+ |
-| `PreviewTrait.landscapeLeft` | 15.0+ |
-| `PreviewTrait.sizeThatFitsLayout` | 15.0+ |
-| `PreviewTrait.fixedLayout(width:height:)` | 15.0+ |
-| `#Preview(as: WidgetFamily) { } timelineProvider: { }` | 15.0+ |
-| `PreviewModifier` protocol | 16.0+ |
-| `PreviewTrait.modifier(_:)` | 16.0+ |
-| `@Previewable` macro | 16.0+ |
+- **Known issues** — preview-target gotchas
 
 ---
 
@@ -198,7 +184,7 @@ The `timeline:` closure uses a result-builder syntax — list entries as stateme
 
 ## `@Previewable` Macro
 
-Apple-introduced at WWDC 2024 (Xcode 16). Tags a dynamic-property declaration at the root of a `#Preview` body so it works inline without a wrapper view.
+Tags a dynamic-property declaration at the root of a `#Preview` body so it works inline without a wrapper view.
 
 ### Declaration
 
@@ -208,7 +194,7 @@ Apple-introduced at WWDC 2024 (Xcode 16). Tags a dynamic-property declaration at
 
 ### Usage — Eliminates Wrapper-View Boilerplate
 
-**Before Xcode 16** (no `@Previewable`):
+**Without `@Previewable`** (wrapper view):
 
 ```swift
 #Preview {
@@ -256,7 +242,7 @@ Per Apple's documentation: "tagged declarations become properties on the view, a
 
 ## `PreviewModifier` Protocol
 
-Available from Xcode 16. Apple's official answer for sharing expensive preview setup across multiple previews.
+Apple's official answer for sharing expensive preview setup across multiple previews.
 
 ### Protocol Definition
 
@@ -476,7 +462,7 @@ App Store binary size is not affected.
 
 ## Coding Intelligence — "Generate a Preview"
 
-Xcode 26's coding intelligence can synthesize a `#Preview` for selected view code. Select view code and click the coding assistant icon, or Control-click a symbol and choose Show Coding Tools → Generate a Preview.
+Xcode's coding intelligence can synthesize a `#Preview` for selected view code. Select view code and click the coding assistant icon, or Control-click a symbol and choose Show Coding Tools → Generate a Preview.
 
 Generated previews are starting points — most need a sample-data factory before they're useful.
 
@@ -512,13 +498,11 @@ struct BadgeLibrary: LibraryContentProvider {
 
 ## Known Issues
 
-### Xcode 26.x: "Cannot preview in this file. Failed to launch"
+### Framework or package target: "Cannot preview in this file. Failed to launch"
 
 When previewing a file in a framework or package target, Xcode sometimes reports "Cannot preview in this file. Failed to launch" — even though the file compiles fine.
 
 **Workaround**: In the active scheme selector, change the run target from the framework/package target to the *app target*. Previews then resolve correctly.
-
-Apple addressed similar previews-failed-to-launch issues across Xcode 26.x point releases. If updating Xcode doesn't fix it, fall back to the app-target-as-active-scheme workaround.
 
 ### Cache corruption
 
@@ -528,9 +512,9 @@ If a preview was working and now refuses to load with no clear error: cache corr
 
 If you see "`@Previewable` can only be used in a SwiftUI #Preview body closure", you've tagged a declaration that is not at the root of a `#Preview` body — usually a stored property of a view or model type. Move it to `#Preview` root scope. A `@Previewable` local inside an ordinary function body is worse than an error: the compiler doesn't expand the macro there at all, so the tag compiles silently and does nothing.
 
-### `ENABLE_PREVIEWS` is gone in Xcode 16+
+### `#if ENABLE_PREVIEWS` never fires
 
-Xcode 15 set the `ENABLE_PREVIEWS` build setting (and Swift compile flag) when running in preview mode. Xcode 16+ no longer sets it — guards based on `#if ENABLE_PREVIEWS` silently stop firing. If you need to detect preview context, use the runtime check:
+Xcode doesn't pass `ENABLE_PREVIEWS` as a Swift compile flag in preview mode, so `#if ENABLE_PREVIEWS` guards in older code silently never fire. If you need to detect preview context, use the runtime check:
 
 ```swift
 if ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1" {
@@ -538,17 +522,17 @@ if ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1" {
 }
 ```
 
-`XCODE_RUNNING_FOR_PREVIEWS` is set to the string `"1"` during preview builds. It is community-established, not an official Apple API, but stable across Xcode 15–26.
+`XCODE_RUNNING_FOR_PREVIEWS` is set to the string `"1"` during preview builds. It is community-established, not an official Apple API.
 
 ---
 
 ## Migration: `PreviewProvider` → `#Preview`
 
-Pre-Xcode-15 codebases use the `PreviewProvider` protocol. It still works, but as of the 27.0 SDK it is deprecated — `@available(anyAppleOS, deprecated: 27.0, message: "Use #Preview instead.")` — along with the whole `preview*` view-modifier family (`previewLayout`, `previewDevice`, `previewDisplayName`, `previewContext`, `previewInterfaceOrientation`). The warnings appear once your deployment target is iOS 27; the official documentation already directs new code to `#Preview`: "You can use this protocol to define a preview manually, but you typically use a preview macro like `Preview(_:body:)` instead."
+Older codebases use the `PreviewProvider` protocol. It still works, but it is deprecated — `@available(anyAppleOS, deprecated: 27.0, message: "Use #Preview instead.")` — along with the whole `preview*` view-modifier family (`previewLayout`, `previewDevice`, `previewDisplayName`, `previewContext`, `previewInterfaceOrientation`). The warnings appear once your deployment target is iOS 27; the official documentation already directs new code to `#Preview`: "You can use this protocol to define a preview manually, but you typically use a preview macro like `Preview(_:body:)` instead."
 
 ### Mapping
 
-| Legacy (Xcode 14 and earlier) | Modern (Xcode 15+) |
+| `PreviewProvider` | `#Preview` |
 |---|---|
 | `struct ContentView_Previews: PreviewProvider { static var previews: some View { ... } }` | `#Preview { ContentView() }` |
 | `.previewDisplayName("Light")` | `#Preview("Light") { ... }` |
@@ -587,7 +571,7 @@ struct ProductCard_Previews: PreviewProvider {
 }
 ```
 
-Migration is safe in either direction during the same Xcode session — `PreviewProvider` and `#Preview` co-exist. Existing `PreviewProvider` code keeps working, but on the 27.0 SDK it warns as soon as your deployment target is iOS 27, so migration is now the path of least resistance.
+Migration is safe in either direction during the same Xcode session — `PreviewProvider` and `#Preview` co-exist. Existing `PreviewProvider` code keeps working, but it warns as soon as your deployment target is iOS 27, so migration is now the path of least resistance.
 
 ---
 

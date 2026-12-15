@@ -190,7 +190,7 @@ Separate groups of ordinary items with `ToolbarSpacer(.fixed)` between `ToolbarI
 - `ZStack\(alignment:\s*\.(bottom|top)` — a scroll view and a bar stacked together
 - `\.safeAreaInset\(edge:\s*\.(bottom|top)` — insets that may hold a bar
 **Verify**: Read matching files. Flag only when the scrolling view is a `ScrollView`, `List`, or `Form` (modified directly, or a sibling in the `ZStack`) and the pinned content is a bar: a row of controls, a composer, or a filter strip spanning the width, often with its own `.background(.bar)` or material. Skip a single floating button, a badge or toast, and views that don't scroll. If the scroll content already makes room for the bar — bottom `contentMargins`, `safeAreaPadding`, or trailing padding or a spacer after the last row — report only the missing edge effect, not clipped rows.
-**Recommendation**: Ordinary actions belong in `ToolbarItem(placement: .bottomBar)` inside a `NavigationStack`. System bars get shared glass, and built with the 27.1 SDK only system bars move to the side on iPhone Duo (`axiom-swiftui (skills/iphone-duo.md)`, Vertical Bars). A mini player above a `TabView` belongs in `.tabViewBottomAccessory` (`axiom-swiftui (skills/nav-ref.md)` 5.7). Keep `safeAreaBar` for custom bars such as a message composer or a filter strip:
+**Recommendation**: Ordinary actions belong in `ToolbarItem(placement: .bottomBar)` inside a `NavigationStack`. System bars get shared glass, and only system bars move to the side on iPhone Duo (`axiom-swiftui (skills/iphone-duo.md)`, Vertical Bars). A mini player above a `TabView` belongs in `.tabViewBottomAccessory` (`axiom-swiftui (skills/nav-ref.md)` 5.7). Keep `safeAreaBar` for custom bars such as a message composer or a filter strip:
 ```swift
 list.safeAreaBar(edge: .bottom) { composer }
 ```
@@ -235,7 +235,7 @@ Cross-auditor overlap notes:
 - Glass adoption potentially dropping text contrast below WCAG → compound with `accessibility-auditor` (re-run after adoption)
 - Heavy blur/glass layering on older devices → compound with `swift-performance-analyzer` and `swiftui-performance-analyzer` (frame-time impact)
 - Legacy `.material` migration alongside `ObservableObject` → `Observable` migrations → compound with `modernization-helper`
-- Glass-only API on a non-#available branch causing build failure on older Xcode → compound with `axiom-build`
+- Glass-only API on a non-#available branch → compound with `axiom-build`
 
 ## Phase 5: Liquid Glass Adoption Health Score
 

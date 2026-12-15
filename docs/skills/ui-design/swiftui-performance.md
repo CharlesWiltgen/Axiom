@@ -1,13 +1,13 @@
 ---
 name: swiftui-performance
-description: SwiftUI performance optimization with the new SwiftUI Instrument in Instruments 26
+description: SwiftUI performance optimization with the SwiftUI Instrument
 skill_type: discipline
 version: 1.1.0
 ---
 
 # SwiftUI Performance Optimization
 
-Finding and fixing slow SwiftUI with the SwiftUI Instrument in Instruments 26. Covers long view body updates, unnecessary view updates, and the Cause & Effect Graph that shows which state change triggered them.
+Finding and fixing slow SwiftUI with Instruments' SwiftUI Instrument. Covers long view body updates, unnecessary view updates, and the Cause & Effect Graph that shows which state change triggered them.
 
 ## When to Use
 
@@ -37,7 +37,7 @@ Questions you can ask your assistant that will draw from this skill:
 
 ## What This Skill Provides
 
-### The SwiftUI Instrument (Instruments 26)
+### The SwiftUI Instrument
 - Four track lanes: Update Groups, Long View Body Updates, Long Representable Updates, and Other Long Updates
 - Color coding by duration: orange past 500 µs and red past 1,000 µs; start with the longest red bars
 - The Cause & Effect Graph for tracing data flow

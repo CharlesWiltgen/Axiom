@@ -46,7 +46,7 @@ Questions you can ask your assistant that will draw from this reference:
 - Built-in animatable modifiers and shapes
 - The per-frame `body` cost of custom conformance
 
-### @Animatable Macro (Xcode 26 SDK+)
+### @Animatable Macro
 - Automatic `animatableData` synthesis into `AnimatableValues`
 - `@AnimatableIgnored` for excluded properties
 
@@ -101,7 +101,7 @@ struct GradientPosition: Animatable {
     }
 }
 
-// Xcode 26 SDK+: the macro synthesizes animatableData
+// The macro synthesizes animatableData
 @Animatable
 struct GradientPosition {
     var startX: CGFloat

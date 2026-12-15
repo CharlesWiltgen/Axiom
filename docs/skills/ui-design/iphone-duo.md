@@ -5,7 +5,7 @@ description: Use when preparing an app for iPhone Duo, Apple's two-display folda
 
 # iPhone Duo
 
-Adapt your app to iPhone Duo, Apple's first two-display iPhone: a compact outer display and a large inner display that folds. This skill explains how the device changes your layout, which system behavior you get for free, and the new layout, hinge, and scene tools Apple shipped in the iOS 27.1 SDK.
+Adapt your app to iPhone Duo, Apple's first two-display iPhone: a compact outer display and a large inner display that folds. This skill explains how the device changes your layout, which system behavior you get for free, and the new layout, hinge, and scene tools Apple added in iOS 27.1.
 
 ## When to Use
 
@@ -29,7 +29,7 @@ Use this skill when:
 ## What This Skill Provides
 
 - **Device model** – the two displays, their size classes, and every pose
-- **SDK behavior** – what your app does on Duo when built with older SDKs, iOS 27.0, and iOS 27.1
+- **Layout on Duo** – how apps run edge to edge, with standard bars along the side
 - **Readiness today** – per-side safe areas, the tab sidebar, window-request handling, and Split View testing, none of which needs a 27.1 API
 - **Vertical bars** – which bars move to the side, item order, overflow priorities, and when to turn the behavior off
 - **The fold and the inner camera** – rules for keeping controls clear of both without hiding them, and for spacing and sizing custom grids around the fold
@@ -48,7 +48,7 @@ This page documents the `iphone-duo` skill (in the `axiom-swiftui` suite), which
 - [swiftui-layout-ref](/reference/swiftui-layout-ref) – Safe-area and margin modifiers, including the 27.1 margin guide that follows Duo's uneven margins
 - [toolbars](/skills/ui-design/toolbars) – SwiftUI placements and overflow priorities, which also drive Duo's vertical bars
 - [camera-capture](/skills/integration/camera-capture) – Duo's two front cameras, the virtual front camera that works today, and why camera position no longer tells you which way a camera faces
-- [camera-capture-ref](/reference/camera-capture-ref) – Exact names for the front-camera and camera-direction APIs that Duo camera code calls, and which Xcode builds include them
+- [camera-capture-ref](/reference/camera-capture-ref) – Exact names for the front-camera and camera-direction APIs that Duo camera code calls
 - [resize-auditor](/agents/resize-auditor) – Scans UIKit code for Duo problems such as symmetric inset math and hand-built bars
 - [swiftui-layout-auditor](/agents/swiftui-layout-auditor) – Flags SwiftUI controls under `.ignoresSafeArea()` and hand-built toolbar rows
 

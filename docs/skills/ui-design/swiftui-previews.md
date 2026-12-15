@@ -45,7 +45,7 @@ A view you can't preview in five lines is over-coupled, and the fix is to refact
 A 20-second preview compile hit 40 times a day costs about 55 hours a year per developer.
 
 1. **Isolate UI in a Swift package** – The single biggest win. Move views into a local Swift package that depends only on `SwiftUI` and `Foundation`, and preview builds drop from 20+ seconds to 2–3.
-2. **Use `PreviewModifier` for shared expensive setup** – Apple's answer (Xcode 16+) for sharing expensive state across previews through `makeSharedContext()`.
+2. **Use `PreviewModifier` for shared expensive setup** – Apple's answer for sharing expensive state across previews through `makeSharedContext()`.
 3. **Pin the parent preview** – The canvas pin keeps a meaningful preview visible while you edit child views in other files.
 4. **Turn off auto-refresh for large views** – Editor → Canvas → Automatically Refresh Canvas, then refresh by hand with ⌥⌘P.
 5. **Skip SDK setup in previews** – Guard `FirebaseApp.configure()` and similar calls with `ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"]`.
@@ -55,7 +55,7 @@ A 20-second preview compile hit 40 times a day costs about 55 hours a year per d
 Six patterns, each matched to a situation:
 
 - **Pattern A** – Plain `.sample` data on the model, for leaf views
-- **Pattern B** – `@Previewable @State` for inline state (Xcode 16+)
+- **Pattern B** – `@Previewable @State` for inline state
 - **Pattern C** – `.environment()` injection in a single preview
 - **Pattern D** – `PreviewModifier` for repeated expensive setup
 - **Pattern E** – An in-memory SwiftData `ModelContainer`

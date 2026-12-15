@@ -19,9 +19,9 @@ Use this skill when you're:
 - Debugging visual artifacts or performance problems with glass
 - Troubleshooting tinting, legibility, or adaptive behavior
 - Handling design review pressure about material choices
-- Planning what happens to the `UIDesignRequiresCompatibility` opt-out when you move to Xcode 27
+- Deciding whether the `UIDesignRequiresCompatibility` opt-out still does anything for your users
 
-**Automatic adoption:** Building with Xcode 26 brings Liquid Glass to standard controls with no code changes.
+**Automatic adoption:** Standard controls get Liquid Glass with no code changes.
 
 ## Example Prompts
 
@@ -34,7 +34,7 @@ Questions you can ask your assistant that will draw from this skill:
 - "We want to do a design review of our Liquid Glass implementation. What are the expert criteria?"
 - "When should I use the Clear variant instead of Regular?"
 - "My designer wants the Clear variant everywhere. How do I push back professionally?"
-- "Does `UIDesignRequiresCompatibility` still work after I update to Xcode 27?"
+- "Does `UIDesignRequiresCompatibility` still work on iOS 27?"
 
 ## What This Skill Provides
 
@@ -52,7 +52,7 @@ Questions you can ask your assistant that will draw from this skill:
 - The `.glass` and `.glassProminent` button styles, and tinting through `Glass.tint(_:)`
 - `scrollEdgeEffectStyle(_:for:)` for extra separation under pinned headers
 - Migrating from `UIBlurEffect` and `NSVisualEffectView`, and mixing UIKit and SwiftUI glass
-- The `UIDesignRequiresCompatibility` opt-out, and why building with the 27 SDK ends it on iOS 27
+- The `UIDesignRequiresCompatibility` opt-out, and why iOS 27 ignores it in apps built with Xcode 27.3
 
 ### Design Principles
 - Reserve glass for the navigation layer, not content

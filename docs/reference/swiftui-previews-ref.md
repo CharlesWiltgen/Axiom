@@ -5,18 +5,17 @@ description: Reference — Complete SwiftUI preview API guide covering #Preview 
 
 # SwiftUI Previews API Reference
 
-The API reference for building SwiftUI previews: the `#Preview` macro forms, `@Previewable`, `PreviewModifier`, preview traits, canvas modes, and the Xcode 26 known issues.
+The API reference for building SwiftUI previews: the `#Preview` macro forms, `@Previewable`, `PreviewModifier`, preview traits, canvas modes, and known issues.
 
 ## When to Use This Reference
 
 Use this reference when:
 
 - Looking up the exact signature of `#Preview` (basic, named, traits, widget, Live Activity forms)
-- Checking availability: which Xcode and iOS version added `@Previewable` or `PreviewModifier`
 - Choosing between `PreviewTrait` values (`.landscapeLeft`, `.sizeThatFitsLayout`, `.fixedLayout`, `.modifier`)
 - Working out what Variants mode varies for you and what needs explicit code
 - Setting up Development Assets for preview-only resources
-- Debugging "Cannot preview in this file. Failed to launch" in Xcode 26.x
+- Debugging "Cannot preview in this file. Failed to launch" on framework and package targets
 - Migrating from `PreviewProvider`, which the iOS 27 SDK deprecates
 
 ## Example Prompts
@@ -28,7 +27,7 @@ Questions you can ask your assistant that will draw from this reference:
 - "Where can I use `@Previewable`? Does it work in UIKit previews?"
 - "What's the difference between Live mode, Selectable mode, and Variants mode in the canvas?"
 - "How do I preview a widget with a `TimelineProvider` versus specific entries?"
-- "What's the workaround for 'Cannot preview in this file. Failed to launch' in Xcode 26?"
+- "What's the workaround for 'Cannot preview in this file. Failed to launch' on a package target?"
 
 ## What's Covered
 
@@ -38,11 +37,11 @@ Questions you can ask your assistant that will draw from this reference:
 - Live Activity form: `as:`, `using:`, and `contentStates:`
 - `Preview.ViewTraits`
 
-### `@Previewable` Macro (Xcode 16+)
+### `@Previewable` Macro
 - Inline `DynamicProperty` declarations at the root of a `#Preview` body, with no wrapper view
 - Root-scope rule; SwiftUI only, not UIKit or AppKit
 
-### `PreviewModifier` Protocol (Xcode 16+)
+### `PreviewModifier` Protocol
 - `makeSharedContext() async throws -> Context` and `body(content:context:)`
 - Shared `@Observable` state and SwiftData `ModelContainer` examples
 - Applying it with `traits: .modifier(...)`
@@ -67,28 +66,14 @@ Questions you can ask your assistant that will draw from this reference:
 - `LibraryContentProvider` for listing custom views and modifiers in Xcode's Library
 
 ### Known Issues
-- Xcode 26.x "Failed to launch" on framework and package targets
+- "Failed to launch" on framework and package targets
 - Cache corruption fix sequence
 - `@Previewable` outside `#Preview`
-- `ENABLE_PREVIEWS` no longer set in Xcode 16+; `XCODE_RUNNING_FOR_PREVIEWS` instead
+- `#if ENABLE_PREVIEWS` never fires; `XCODE_RUNNING_FOR_PREVIEWS` instead
 
 ### Migration from `PreviewProvider`
 - `PreviewProvider` and the `preview*` modifiers are deprecated in the iOS 27 SDK
 - Mapping: `previewDisplayName` → name argument, `previewLayout` → `.sizeThatFitsLayout` / `.fixedLayout`, `previewDevice` → canvas dropdown
-
-## Availability Matrix
-
-| API | Xcode |
-|---|---|
-| `#Preview` (no traits) | 15.0+ |
-| `#Preview(_:traits:_:body:)` | 15.0+ |
-| `PreviewTrait.landscapeLeft` | 15.0+ |
-| `PreviewTrait.sizeThatFitsLayout` | 15.0+ |
-| `PreviewTrait.fixedLayout(width:height:)` | 15.0+ |
-| Widget `#Preview(as:)` | 15.0+ |
-| `PreviewModifier` protocol | 16.0+ |
-| `PreviewTrait.modifier(_:)` | 16.0+ |
-| `@Previewable` macro | 16.0+ |
 
 ## Documentation Scope
 

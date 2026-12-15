@@ -53,7 +53,7 @@ Remove the call before committing.
 
 ### Pattern D2: SwiftUI Instrument
 
-For cases `Self._printChanges()` can't explain, use the SwiftUI instrument. It needs Xcode 26 or later, a Release build, and a Mac or a physical device (the iOS Simulator records no SwiftUI data).
+For cases `Self._printChanges()` can't explain, use the SwiftUI instrument. It needs a Release build and a Mac or a physical device (the iOS Simulator records no SwiftUI data).
 1. In Xcode, press Command-I and choose the SwiftUI template
 2. Record while reproducing the issue
 3. Check the Long View Body Updates lane for expensive views

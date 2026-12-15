@@ -1,12 +1,12 @@
 ---
 name: ui-testing
-description: Reliable UI testing with condition-based waiting and Recording UI Automation (Xcode 26)
+description: Reliable UI testing with condition-based waiting and Recording UI Automation
 version: 2.1.0
 ---
 
 # UI Testing
 
-Reliable UI tests built on condition-based waiting instead of fixed delays. Covers Recording UI Automation (Xcode 26), accessibility-first testing, multi-device and multi-language configurations, network conditioning, and testing resizable apps.
+Reliable UI tests built on condition-based waiting instead of fixed delays. Covers Recording UI Automation, accessibility-first testing, multi-device and multi-language configurations, network conditioning, and testing resizable apps.
 
 ## When to Use
 
@@ -14,7 +14,7 @@ Use this skill when:
 - You're writing UI tests for the first time
 - Tests pass locally but fail in CI
 - Tests use `sleep()` and are flaky
-- You're recording interactions with Xcode 26's Recording UI Automation
+- You're recording interactions with Xcode's Recording UI Automation
 - Tests fail on iPad but pass on iPhone
 - You want to test under slow, lossy, or missing network connections
 - You're testing a resizable app: the window-dimension matrix, right-to-left and pseudolocalization passes, and live resizing
@@ -29,7 +29,7 @@ Questions you can ask your assistant that will draw from this skill:
 
 - "My UI tests pass locally on my Mac but fail in CI. How do I make them more reliable?"
 - "My tests use sleep(2) and sleep(5) but they're still flaky."
-- "I recorded a test using Xcode 26's Recording UI Automation. How do I debug failures?"
+- "I recorded a test using Xcode's Recording UI Automation. How do I debug failures?"
 - "My test fails on iPad but passes on iPhone."
 - "How do I write tests that aren't flaky?"
 - "How do I test my app under slow network conditions?"
@@ -49,7 +49,7 @@ Questions you can ask your assistant that will draw from this skill:
 - Waiting through animations on a real post-animation element, never a delay
 - Timeouts that fit the work: 2–3 seconds for UI animations, 10 for network requests, 30 at most
 
-### Recording UI Automation (Xcode 26)
+### Recording UI Automation
 - Three phases: record, replay, and review
 - Accessibility identifiers as the foundation
 - Choosing stable queries (identifiers over labels)
@@ -147,7 +147,7 @@ This page documents the `ui-testing` skill (in the `axiom-testing` suite), which
 
 ## Related
 
-- [ui-recording](/skills/testing/ui-recording) – A focused guide to recording UI tests in Xcode 26
+- [ui-recording](/skills/testing/ui-recording) – A focused guide to recording UI tests in Xcode
 - [xctest-automation](/skills/testing/xctest-automation) – Element identification, test isolation, and CI/CD integration for XCUITest
 - [swift-testing](/skills/testing/swift-testing) – Swift Testing patterns for the unit tests beneath your UI tests
 - [axui Reference](/reference/axui-ref) – Native simulator journeys and accessibility checks without a test target
