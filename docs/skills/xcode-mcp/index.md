@@ -1,6 +1,6 @@
 # Xcode MCP Integration
 
-Xcode ships a built-in MCP (Model Context Protocol) server that exposes IDE tools to external AI clients, and on Xcode 27 it can also run headless, with Xcode closed. This skill suite teaches your assistant how to set up, connect, and use those tools, from building and testing to rendering SwiftUI previews.
+Xcode ships a built-in MCP (Model Context Protocol) server that exposes IDE tools to external AI clients, and it can also run headless, with Xcode closed. This skill suite teaches your assistant how to set up, connect, and use those tools, from building and testing to rendering SwiftUI previews.
 
 ```mermaid
 flowchart LR
@@ -29,7 +29,7 @@ Use these skills when:
 - Setting up `xcrun mcpbridge` for the first time
 - Running MCP headless, in CI or without keeping Xcode open
 - Building, testing, or previewing your project via MCP tools
-- Troubleshooting connection, permission, or hung-call problems
+- Troubleshooting connection, permission, or rejected-call problems
 - Learning Xcode MCP workflow patterns (workspace bootstrap, BuildFix loop, TestFix loop)
 - Looking up specific tool parameters and schemas
 - Looking up direct AXe commands when you explicitly choose that separate input tool
@@ -45,17 +45,17 @@ Questions you can ask your assistant that will draw from these skills:
 - "What parameters does BuildProject take?"
 - "Run just the failing test, not the whole suite"
 - "Render the preview for my ContentView"
-- "My MCP tool call just hangs and never returns"
-- "How do I render an interactive preview, or choose a preview destination, on Xcode 27.2?"
+- "Why does Xcode say my agent isn't approved?"
+- "How do I render an interactive preview, or choose a preview destination?"
 - "Translate my String Catalog into German using Xcode's tools"
 
 ## What These Skills Provide
 
 - **Setup guides** – Five MCP clients (Claude Code, Cursor, Codex, VS Code, Gemini CLI), in attached or headless mode
 - **Workflow patterns** – Workspace bootstrap, iterative BuildFix and TestFix loops, code coverage, preview verification, String Catalog translation
-- **Tool references** – Both tool surfaces of the Xcode 27.3 RC, the same as beta 2 (51 tools headless, 58 attached), the tools and fields that earlier builds still serve, return shapes, and gotchas
+- **Tool references** – Both tool surfaces of Xcode 27.3 (51 tools headless, 58 attached), return shapes, and gotchas
 - **Workspace targeting** – Which identifier each surface takes, and why one is required even with one project open
-- **Troubleshooting** – Hung calls, agent approval, empty tool lists, stale connections
+- **Troubleshooting** – Rejected calls, agent approval, empty tool lists, stale connections
 - **Conflict resolution** – When to use MCP tools, `xcodebuild`, or your assistant's standard file tools
 - **Optional third-party reference** – Direct AXe commands, separate from Xcode MCP and Axiom's native UI workflows
 
@@ -68,33 +68,32 @@ The `axiom-xcode-mcp` router reads your question and loads one of four specializ
 | `axiom-xcode-mcp` | Router | Routes to the right specialized skill |
 | [`xcode-mcp-setup`](/skills/xcode-mcp/xcode-mcp-setup) | Discipline | Enable, connect, and troubleshoot per client |
 | [`xcode-mcp-tools`](/skills/xcode-mcp/xcode-mcp-tools) | Discipline | Workflow patterns, gotchas, workspace targeting |
-| [`xcode-mcp-ref`](/reference/xcode-mcp-ref) | Reference | Xcode 27.3 RC tool schemas (the same tools as beta 2) and the tools and fields that differ on other builds |
+| [`xcode-mcp-ref`](/reference/xcode-mcp-ref) | Reference | Xcode 27.3 tool schemas for both surfaces |
 | [`axe-ref`](/reference/axe-ref) | Reference | Optional direct AXe simulator input (`tap`/`type`/`swipe`) |
 
 ## The Xcode MCP Tools
 
-Xcode 27.3 beta 2 (27C5035i) serves two tool surfaces. The headless service lists 51 tools, without the file tools other than `XcodeRM`. Attached to a running Xcode window, the bridge lists 58: the file tools and three window tools, addressed by `tabIdentifier` instead of `workspaceIdentifier`. Both replace the String Catalog tools with a redesigned set. Your assistant's own file tools work on either surface. Check the live tool list before calling a tool, because a shorter list alone doesn't mean a workspace or approval problem. The full per-tool reference is in [Xcode MCP Reference](/reference/xcode-mcp-ref).
+Xcode 27.3 serves two tool surfaces. The headless service lists 51 tools, without the file tools other than `XcodeRM`. Attached to a running Xcode window, the bridge lists 58: the file tools and three window tools, addressed by `tabIdentifier` instead of `workspaceIdentifier`. Your assistant's own file tools work on either surface. Check the live tool list before calling a tool, because a shorter list alone doesn't mean a workspace or approval problem. The full per-tool reference is in [Xcode MCP Reference](/reference/xcode-mcp-ref).
 
 | Category | Tools |
 |----------|-------|
 | Workspaces & Projects | `XcodeListWindows` (attached), `XcodeListWorkspaces`, `XcodeOpenWorkspace`, `XcodeCloseWorkspace`, `XcodeNewProject`, `XcodeListTemplates`, `XcodeNewTarget`, `XcodeListTargets` |
-| Files | `XcodeRM`, plus `XcodeRead`, `XcodeWrite`, `XcodeUpdate`, `XcodeGlob`, `XcodeGrep`, `XcodeLS`, `XcodeMakeDir`, `XcodeMV` (attached only on 27.3 beta 2) and `XcodeGetCurrentFile` (attached) |
+| Files | `XcodeRM`; attached only: `XcodeRead`, `XcodeWrite`, `XcodeUpdate`, `XcodeGlob`, `XcodeGrep`, `XcodeLS`, `XcodeMakeDir`, `XcodeMV` and `XcodeGetCurrentFile` |
 | Build | `BuildProject`, `GetBuildLog`, `XcodeRefreshCodeIssuesInFile`, and build-setting and compiler-flag tools |
 | Run & Debug | `RunProject`, `StopProject`, `GetConsoleOutput`, `InvokeDebuggerCommand`, `RunCodeSnippet` |
-| Test | `RunAllTests`, `RunSomeTests`, `GetTestList`, `GetCodeCoverage` (27.3 beta 2), test-plan tools |
+| Test | `RunAllTests`, `RunSomeTests`, `GetTestList`, `GetCodeCoverage`, test-plan tools |
 | Schemes & Destinations | `XcodeListSchemes`, `XcodeSwitchScheme`, `XcodeListRunDestinations`, `XcodeSwitchRunDestination` |
 | Preview | `RenderPreview` |
 | Device Interaction | `DeviceInteractionStartSession`, `DeviceInteractionSynthesize`, and session tools |
 | Crash & Field Diagnostics | `GetTopCrashIssues`, `GetCrashIssueLogs`, and field-performance tools |
-| Localization | `LocalizationPlanner`, `LocalizationStatus`, `StringCatalogRead`, `StringCatalogReadMetadata`, `StringCatalogTranslationContext`, `StringCatalogWriteTranslation`, `StringCatalogWriteStrings` (27.3 beta 2; earlier builds use `StringCatalogContext` and `StringCatalogEdit`) |
+| Localization | `LocalizationPlanner`, `LocalizationStatus`, `StringCatalogRead`, `StringCatalogReadMetadata`, `StringCatalogTranslationContext`, `StringCatalogWriteTranslation`, `StringCatalogWriteStrings` |
 | Project Configuration | `AddEntitlement`, `AddInfoPlist` |
-| Xcode Messages | `XcodeMessageSend` (27.3 beta 2) |
-| Documentation | `DocumentationSearch` (absent on 27.2 beta 2) |
+| Xcode Messages | `XcodeMessageSend` |
+| Documentation | `DocumentationSearch` |
 
 ## Requirements
 
-- **Xcode 26.3+** with MCP enabled in Settings > Intelligence and a project open (attached mode)
-- **Xcode 27** additionally supports headless operation with Xcode closed, after a one-time `sudo xcrun mcp-server enable`
+- **Xcode 27.3**, with MCP enabled in Settings > Intelligence and a project open (attached mode), or headless with Xcode closed after a one-time `sudo xcrun mcp-server enable`
 - **macOS** with Xcode installed
 
 ## Related

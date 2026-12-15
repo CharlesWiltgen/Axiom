@@ -1,11 +1,11 @@
 ---
 name: xcode-mcp-ref
-description: Tool parameters, return shapes, and build-specific behavior for Xcode's MCP server, verified against the Xcode 27.3 RC
+description: Tool parameters, return shapes, and surface-specific behavior for Xcode's MCP server, verified against Xcode 27.3
 ---
 
 # Xcode MCP Tool Reference
 
-Reference for Xcode's Model Context Protocol server, which lets an AI assistant drive Xcode directly. Covers both tool surfaces of the Xcode 27.3 RC (27C47, server version 25540), which lists the same tools as 27.3 beta 2: 51 from the headless service and 58 when attached to a running Xcode window. It keeps the tools and fields that Xcode 27.0 through 27.3 beta 1 serve.
+Reference for Xcode's Model Context Protocol server, which lets an AI assistant drive Xcode directly. Covers both tool surfaces of Xcode 27.3: 51 tools from the headless service and 58 when attached to a running Xcode window.
 
 ## When to Use This Reference
 
@@ -17,7 +17,7 @@ Use this reference when:
 - Choosing between near-equivalent tools (`RunAllTests` vs `RunSomeTests`, `GetBuildLog` vs `XcodeRefreshCodeIssuesInFile`, `StringCatalogReadMetadata` vs `StringCatalogTranslationContext`)
 - Bootstrapping a headless session — opening, creating, or listing workspaces
 - Wondering why a tool you expected is missing from `tools/list`
-- Checking what changes in the Xcode 27.3 betas: the two tool surfaces and their identifiers, the redesigned String Catalog tools, code coverage, build-setting filters, and simulator-only device interaction
+- Checking how the two tool surfaces differ: their identifiers and which tools each lists
 
 ## Example Prompts
 
@@ -33,12 +33,12 @@ Use this reference when:
 - "How do I get code coverage from my last test run?"
 - "What does XcodeNewProject need — projectName or productName?"
 - "How do I choose a RenderPreview destination or render an interactive preview?"
-- "Where did previewSnapshotPath go in RenderPreview's output?"
+- "Where is the snapshot path in RenderPreview's output?"
 - "How do I add App Transport Security settings with AddInfoPlist?"
 - "Does XcodeMakeDir create a group or a folder?"
 - "Which LLDB commands does InvokeDebuggerCommand recommend for inspecting variables?"
 - "How do I fetch just a few build settings with GetTargetBuildSettings instead of the whole dump?"
-- "Can the device-interaction tools still drive a physical device on Xcode 27.3?"
+- "Can the device-interaction tools drive a physical device?"
 
 ## What's Covered
 
@@ -46,48 +46,48 @@ Use this reference when:
 `XcodeListWindows` (attached), `XcodeListWorkspaces`, `XcodeOpenWorkspace`, `XcodeCloseWorkspace`, `XcodeNewProject`, `XcodeListTemplates`, `XcodeNewTarget`, `XcodeListTargets`
 
 ### File operations
-`XcodeRM`, `XcodeRead`, `XcodeWrite`, `XcodeUpdate`, `XcodeGlob`, `XcodeGrep`, `XcodeLS`, `XcodeMakeDir`, `XcodeMV`, `XcodeGetCurrentFile`, and which of them each Xcode 27.3 beta 2 surface lists
+`XcodeRM`, `XcodeRead`, `XcodeWrite`, `XcodeUpdate`, `XcodeGlob`, `XcodeGrep`, `XcodeLS`, `XcodeMakeDir`, `XcodeMV`, `XcodeGetCurrentFile`, and which of them each surface lists
 
 ### Build
-`BuildProject`, `GetBuildLog`, `XcodeRefreshCodeIssuesInFile`, `XcodeListNavigatorIssues` (attached), `GetTargetBuildSettings` (with `buildSettingNames` and `notFound` on the Xcode 27.3 beta), `UpdateTargetBuildSetting`, `GetFileCompilerFlags`, `UpdateFileCompilerFlags`
+`BuildProject`, `GetBuildLog`, `XcodeRefreshCodeIssuesInFile`, `XcodeListNavigatorIssues` (attached), `GetTargetBuildSettings` (with `buildSettingNames` and `notFound`), `UpdateTargetBuildSetting`, `GetFileCompilerFlags`, `UpdateFileCompilerFlags`
 
 ### Run & debug
 `RunProject`, `StopProject`, `GetConsoleOutput`, `InvokeDebuggerCommand`, `RunCodeSnippet`
 
 ### Testing
-`GetTestList`, `RunAllTests`, `RunSomeTests`, `GetCodeCoverage` (from Xcode 27.3 beta 2), `XcodeListTestPlans`, `XcodeSwitchTestPlan`
+`GetTestList`, `RunAllTests`, `RunSomeTests`, `GetCodeCoverage`, `XcodeListTestPlans`, `XcodeSwitchTestPlan`
 
 ### Schemes & run destinations
 `XcodeListSchemes`, `XcodeSwitchScheme`, `XcodeListRunDestinations`, `XcodeSwitchRunDestination`
 
 ### Previews
-`RenderPreview`, `displayMode`, `snapshotDelay`, `preferredRenderDestination`, `snapshot.path`, `supportedOverrides`, `renderedDestination.identifier`, `groupItems`, `producibleOutputsByMode` (Xcode 27.3 beta), `previewVariantGroups` and multi-select `previewVariantOverrides` (Xcode 27.3 RC), field names by build
+`RenderPreview`, `displayMode`, `snapshotDelay`, `preferredRenderDestination`, `snapshot.path`, `supportedOverrides`, `renderedDestination.identifier`, `groupItems`, `producibleOutputsByMode`, `previewVariantGroups` and multi-select `previewVariantOverrides`
 
 ### Device interaction
-`DeviceInteractionStartSession`, `DeviceInteractionStartWorkspaceSession`, `DeviceInteractionInstallAndRun`, `DeviceInteractionSynthesize`, `DeviceInteractionEndSession`, and the Xcode 27.3 beta's move to simulator-only sessions and a hinge-angle command for foldable devices
+`DeviceInteractionStartSession`, `DeviceInteractionStartWorkspaceSession`, `DeviceInteractionInstallAndRun`, `DeviceInteractionSynthesize`, `DeviceInteractionEndSession`, simulator-only sessions, and the hinge-angle command for foldable devices
 
 ### Crash & field diagnostics
 `GetTopCrashIssues`, `GetCrashIssueLogs`, `GetTopFieldPerformanceIssues`, `GetFieldPerformanceIssueLogs`
 
 ### Localization & string catalogs
-`LocalizationPlanner`, `LocalizationStatus`, `StringCatalogRead`, `StringCatalogReadMetadata`, `StringCatalogTranslationContext`, `StringCatalogWriteTranslation`, `StringCatalogWriteStrings`, the Xcode skills these tools require, and the older `StringCatalogContext` and `StringCatalogEdit` (27.3 beta 1 and earlier)
+`LocalizationPlanner`, `LocalizationStatus`, `StringCatalogRead`, `StringCatalogReadMetadata`, `StringCatalogTranslationContext`, `StringCatalogWriteTranslation`, `StringCatalogWriteStrings`, and the Xcode skills these tools require
 
 ### Project configuration
-`AddEntitlement`, `AddInfoPlist` (including the `dictionary` value type on Xcode 27.2)
+`AddEntitlement`, `AddInfoPlist` (including the `dictionary` value type)
 
 ### Xcode messages
-`XcodeMessageSend` (from Xcode 27.3 beta 2)
+`XcodeMessageSend`
 
 ### Documentation
-`DocumentationSearch` (absent in Xcode 27.2 beta 2)
+`DocumentationSearch`
 
-Each tool entry adds notes on caveats that Apple's schema descriptions bury, among them the word "test" being forbidden in `RunCodeSnippet`'s `purpose`, `XcodeRM` moving files to the Trash by default, `XcodeListTemplates` truncating to 100 of 193 templates, and `GetTestList` capping inline output at 100 tests. The full reference also covers `XcodeMakeDir`'s choice between a synchronized folder and a classic group, preview-destination selection, the debugger-command recommendations added in 27.2 beta 2, and the `GetCodeCoverage` tool that 27.2's prerelease notes announced but that first appears in Xcode 27.3 beta 2.
+Each tool entry adds notes on caveats that Apple's schema descriptions bury, among them the word "test" being forbidden in `RunCodeSnippet`'s `purpose`, `XcodeRM` moving files to the Trash by default, `XcodeListTemplates` truncating to 100 of 193 templates, and `GetTestList` capping inline output at 100 tests. The full reference also covers `XcodeMakeDir`'s choice between a synchronized folder and a classic group, preview-destination selection, and the debugger-command recommendations.
 
 ## Two Things That Trip Everyone Up
 
-**The tools depend on the build and the surface.** From Xcode 27.3 beta 2 (and on the RC), Xcode serves two. The headless service lists 51 tools. Attached to a running Xcode window, the bridge lists 58, adding the file and window tools but not the workspace-opening ones. With the headless server running, a plain `xcrun mcpbridge` connection reached the headless service even with a project open in Xcode; setting `MCP_XCODE_PID` to Xcode's process ID reached the window. Check the live list before calling a tool. A shorter list alone doesn't mean a workspace or approval problem.
+**The tools depend on the surface.** Xcode serves two. The headless service lists 51 tools. Attached to a running Xcode window, the bridge lists 58, adding the file and window tools but not the workspace-opening ones. With the headless server running, a plain `xcrun mcpbridge` connection reached the headless service even with a project open in Xcode; setting `MCP_XCODE_PID` to Xcode's process ID reached the window. Check the live list before calling a tool. A shorter list alone doesn't mean a workspace or approval problem.
 
-**Always pass the workspace identifier.** The headless surface takes `workspaceIdentifier`, from `XcodeOpenWorkspace` or `XcodeListWorkspaces`. The attached surface takes `tabIdentifier`, from `XcodeListWindows`. From 27.0 through 27.3 beta 1 only `XcodeCloseWorkspace` listed `workspaceIdentifier` as required, but other tools still demanded it, even with a single workspace open. The error names the valid identifiers, so a missed one costs a round trip rather than a wrong-target write. Code written for one surface breaks on the other.
+**Always pass the workspace identifier.** The headless surface takes `workspaceIdentifier`, from `XcodeOpenWorkspace` or `XcodeListWorkspaces`. The attached surface takes `tabIdentifier`, from `XcodeListWindows`. Both are required, even with a single workspace open. The error names the valid identifiers, so a missed one costs a round trip rather than a wrong-target write. Code written for one surface breaks on the other.
 
 ## Documentation Scope
 

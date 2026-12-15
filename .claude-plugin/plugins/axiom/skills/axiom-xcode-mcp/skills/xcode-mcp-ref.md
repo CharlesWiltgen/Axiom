@@ -2,19 +2,18 @@
 # Xcode MCP Tool Reference
 
 Complete reference for every tool exposed by Xcode's MCP server. `xcrun mcpbridge` is the stdio
-transport; on Xcode 27 the service behind it can run headless (`xcrun mcp-server`) — see
+transport; the service behind it can run headless (`xcrun mcp-server`) — see
 `axiom-xcode-mcp (skills/xcode-mcp-setup.md)`.
 
-**Source**: live `tools/list` on Xcode 27.3 RC (27C47, `serverInfo` 25540 on both surfaces),
-captured through `xcrun mcpbridge` with the headless server enabled and running. The RC lists the
-same tools as 27.3 beta 2 (27C5035i, `serverInfo` 25530.4) on both surfaces; `RenderPreview`'s variant
-overrides changed (see RenderPreview), and headless `XcodeListWorkspaces` gained `_meta` `anthropic/alwaysLoad`.
+**Source**: live `tools/list` on Xcode 27.3, captured through `xcrun mcpbridge` with the headless
+server enabled and running.
 
-**From 27.3 beta 2 Xcode serves two tool surfaces again** (as beta 5 did). Which one a client gets depends on
-whether the bridge reaches the headless service or a running Xcode. Measured: with the headless
-server running, plain `xcrun mcpbridge` reached the headless service even with a project open in
-the Xcode window; `MCP_XCODE_PID=<Xcode pid>` reached the window. Nothing more about the routing
-rule is established. **Read the live `tools/list` and use whichever identifier its schemas take.**
+**Xcode serves two tool surfaces.** Which one a client gets depends on whether the bridge reaches
+the headless service or a running Xcode. Measured: with the headless server running, plain
+`xcrun mcpbridge` reached the headless service even with a project open in the Xcode window;
+`MCP_XCODE_PID=<Xcode pid>` reached the window. Nothing more about the routing rule is established.
+**Read the live `tools/list` and use whichever identifier its schemas take.** Code written for one
+surface breaks on the other.
 
 | | Headless (default bridge here) | Attached (`MCP_XCODE_PID`) |
 |---|---|---|
@@ -25,42 +24,22 @@ rule is established. **Read the live `tools/list` and use whichever identifier i
 | `XcodeListTemplates` `kind` | `target` (default) or `project` | `target` only |
 
 47 tools are on both surfaces: 42 differ only in the identifier parameter, and 5 take no
-identifier (`DocumentationSearch`, the three `DeviceInteraction` session tools, `XcodeListTemplates`). The attached
-file tools match beta 1's schemas except for `tabIdentifier`. Your own file tools work on either
-surface, so a workflow that edits files without MCP never depends on which one you reached.
+identifier (`DocumentationSearch`, the three `DeviceInteraction` session tools, `XcodeListTemplates`).
+Your own file tools work on either surface, so a workflow that edits files without MCP never
+depends on which one you reached.
 
-**New in beta 2 on both surfaces** (vs 27.3 beta 1, 27C5020n, 54 tools, headless capture):
-`GetCodeCoverage`, `LocalizationStatus`, `StringCatalogReadMetadata`,
-`StringCatalogTranslationContext`, `StringCatalogWriteStrings`, `StringCatalogWriteTranslation`,
-`XcodeMessageSend`. `StringCatalogContext` and `StringCatalogEdit` are on neither.
-`LocalizationPlanner` (`targetLocaleIdentifiers` array) and `StringCatalogRead` (`query`/`locale`
-buckets, paginated by `nextOffset`) are reshaped.
+**The full set is listed with no workspace open** — do not read a short list as "open a
+workspace". The server advertises `capabilities.tools.listChanged: true`, so the set can change
+during a session; re-list when a tool is missing.
 
-**Earlier builds.** 27.3 beta 1 (headless capture) and Xcode 27.2 (27B52, `serverInfo` 25464;
-byte-identical to the RC 27B48) list 54 tools, file tools included, with an optional
-`workspaceIdentifier` and no `tabIdentifier` or window tools. The released 27.0 (27A266a), beta 6
-and the 27.1 RC (27A9275, `serverInfo` 25320) share one 54-tool set. 27.2 beta 2 (27B5028f,
-`serverInfo` 25447.1) lists 53 — `DocumentationSearch` absent from both its
-unapproved/no-workspace and approved/with-workspace captures — and first adds `RenderPreview`
-destination selection and `InvokeDebuggerCommand`'s `p`/`v` guidance. From the 27.2 RC,
-`RenderPreview` adds display modes and regroups its output, `XcodeMakeDir` adds `directoryKind`,
-and `AddInfoPlist` adds `dictionary`. `GetCodeCoverage`, announced in the 27.2 beta 2 and RC
-release notes (181141715) and dropped from the 27.2 release notes, is absent from every capture
-through 27.3 beta 1 and first listed in 27.3 beta 2.
-
-**The full set is listed with no workspace open** on every build measured — do not read a short
-list as "open a workspace". The server advertises `capabilities.tools.listChanged: true`.
-
-**The identifier is required.** From 27.3 beta 2 the schemas say so on both surfaces. Headless,
-the 8 tools without `workspaceIdentifier` are `XcodeListWorkspaces`, `XcodeOpenWorkspace`,
-`XcodeNewProject`, `XcodeListTemplates`, `DocumentationSearch`, `DeviceInteractionStartSession`,
-`DeviceInteractionSynthesize`, `DeviceInteractionEndSession`; attached, the 6 without
-`tabIdentifier` are `XcodeListWindows`, `XcodeListTemplates`, `DocumentationSearch` and the same
-three device-interaction tools. Pass the identifier, not a path: beta 2's `workspaceIdentifier`
-description drops beta 1's "or its absolute path", though `XcodeListWorkspaces` still says "(or
-absolute path)"; paths are untested. Through 27.3 beta 1 only `XcodeCloseWorkspace`
-listed `workspaceIdentifier` as required (46 of 54 accepted it), yet omitting it on
-`XcodeListSchemes` and `XcodeListTargets` still failed, naming the valid identifiers:
+**The identifier is required.** Headless, the 8 tools without `workspaceIdentifier` are
+`XcodeListWorkspaces`, `XcodeOpenWorkspace`, `XcodeNewProject`, `XcodeListTemplates`,
+`DocumentationSearch`, `DeviceInteractionStartSession`, `DeviceInteractionSynthesize`,
+`DeviceInteractionEndSession`; attached, the 6 without `tabIdentifier` are `XcodeListWindows`,
+`XcodeListTemplates`, `DocumentationSearch` and the same three device-interaction tools. Pass the
+identifier, not a path: the `workspaceIdentifier` description names only identifiers, though
+`XcodeListWorkspaces` still says "(or absolute path)"; paths are untested. A call without the
+identifier fails and names the valid ones:
 
 ```
 Error: workspaceIdentifier is required for this action. Choose from the following open
@@ -70,20 +49,13 @@ workspaces, or open one with XcodeOpenWorkspace:
 
 Workspace identifiers are readable slugs (`workspace-Gxw7GRzGoI`), not UUIDs.
 
-**`tabIdentifier` history.** Beta 5 served two surfaces from the same `xcrun mcpbridge` command:
-with Xcode up, 53 tools addressed by `tabIdentifier` (plus `XcodeListWindows`,
-`XcodeGetCurrentFile`, `XcodeListNavigatorIssues`); with Xcode closed, the headless 54-tool
-workspace surface. From beta 6 through 27.3 beta 1 the captures showed one workspace surface with
-`tabIdentifier` in zero tools. 27.3 beta 2's attached surface brings `tabIdentifier` and the three
-window tools back. Code written for one surface breaks on the other.
-
 **Reading the entries below**: `*` marks required fields. `(+ workspaceIdentifier)` on the Params
-line means the tool takes the surface's identifier — `workspaceIdentifier` headless, `tabIdentifier`
-attached on 27.3 beta 2 — required from 27.3 beta 2; it is omitted from each list. `(attached)` or
-`(headless)` after a heading marks a tool listed on only that 27.3 beta 2 surface. `Returns` fields
-come from each tool's `outputSchema`. Every tool declares one and responses carry
-`structuredContent`, but `UpdateTargetBuildSetting` declares an **empty** schema — its entry has no
-`Returns` line, which means "no structured fields", not "undocumented".
+line means the tool takes the surface's required identifier — `workspaceIdentifier` headless,
+`tabIdentifier` attached; it is omitted from each list. `(attached)` or `(headless)` after a
+heading marks a tool listed on only that surface. `Returns` fields come from each tool's
+`outputSchema`. Every tool declares one and responses carry `structuredContent`, but
+`UpdateTargetBuildSetting` declares an **empty** schema — its entry has no `Returns` line, which
+means "no structured fields", not "undocumented".
 
 Apple's own spelling is preserved even where inconsistent: `DeviceInteractionSynthesize` takes
 `interactSessionKey` while `DeviceInteractionInstallAndRun` and `DeviceInteractionEndSession` take
@@ -145,7 +117,7 @@ Lists Xcode templates available in this Xcode install.
 
 - **Returns**: `fullTemplateListPath`*, `templates`*, `totalTemplates`*, `truncated`*, `message`
 
-- **Notes**: Inline results truncate to 100 of 193; the full list is written to the returned temp path. Inline `options` arrays are empty in unfiltered browse mode — pass a filter or `templateIdentifier` to get the option schema. On 27.3 beta 2, `kind` takes `target` (default) or `project` headless, `target` only attached.
+- **Notes**: Inline results truncate to 100 of 193; the full list is written to the returned temp path. Inline `options` arrays are empty in unfiltered browse mode — pass a filter or `templateIdentifier` to get the option schema. `kind` takes `target` (default) or `project` headless, `target` only attached.
 
 ### XcodeNewTarget
 
@@ -177,7 +149,7 @@ Removes files and directories from the Xcode project structure and optionally de
 
 - **Notes**: `deleteFiles` defaults to **true** (moves to Trash). Confirm with the user before calling.
 
-`XcodeRM` is on both 27.3 beta 2 surfaces. The tools below are on the attached surface only in 27.3 beta 2 (on every surface through 27.3 beta 1); the headless service lists none of them. Your own file tools work either way. A new file in a synchronized (buildable) folder joins its target on its own; one in a classic group does not, and only `XcodeWrite` adds it to the project.
+`XcodeRM` is on both surfaces. The tools below are on the attached surface only; the headless service lists none of them. Your own file tools work either way. A new file in a synchronized (buildable) folder joins its target on its own; one in a classic group does not, and only `XcodeWrite` adds it to the project.
 
 ### XcodeGetCurrentFile (attached)
 
@@ -243,11 +215,11 @@ Lists files and directories in the Xcode project structure at the specified path
 
 Creates directories in the Xcode project structure. Creates a file system synchronized (buildable) folder by default, or a classic group when requested.
 
-- **Params** (+ `tabIdentifier`): `directoryPath`* — Project navigator relative path for the directory to create; `directoryKind` — `folder` (default) or `group` (27.2)
+- **Params** (+ `tabIdentifier`): `directoryPath`* — Project navigator relative path for the directory to create; `directoryKind` — `folder` (default) or `group`
 
 - **Returns**: `message`*, `success`*, `createdPath`
 
-- **Notes**: `folder` creates a file-system-synchronized (buildable) folder; `group` creates a classic group backed by a directory on disk. The schema types `directoryKind` as a plain string, not an enum, and the server "falls back to whatever the parent supports", so the requested kind is not guaranteed. Builds before the 27.2 RC (27B48) take only `directoryPath`.
+- **Notes**: `folder` creates a file-system-synchronized (buildable) folder; `group` creates a classic group backed by a directory on disk. The schema types `directoryKind` as a plain string, not an enum, and the server "falls back to whatever the parent supports", so the requested kind is not guaranteed.
 
 ### XcodeMV (attached)
 
@@ -307,7 +279,7 @@ Get all the Xcode build setting for a specified Xcode project target.
 
 - **Returns**: `buildSettings`*, `notFound`*, `targetName`*
 
-- **Xcode 27.3 beta (27C5020n)**: adds `buildSettingNames` — names or `*` patterns (`['PRODUCT_NAME', 'SWIFT_*']`), case-insensitive; omitted returns every setting, an empty list returns none — and a required `notFound` output listing names or patterns that matched nothing. Ask for the settings you need instead of reading the whole dump.
+- **Notes**: `buildSettingNames` takes names or `*` patterns (`['PRODUCT_NAME', 'SWIFT_*']`), case-insensitive; omitted returns every setting, an empty list returns none. The required `notFound` output lists names or patterns that matched nothing. Ask for the settings you need instead of reading the whole dump.
 
 ### UpdateTargetBuildSetting
 
@@ -367,7 +339,7 @@ Sends an lldb command to Xcode's active debugging session and returns the output
 
 - **Returns**: `debugSessionActive`*, `isWaitingForMore`*, `output`*, `processIdentifier`
 
-- **Notes**: `timeout` defaults to 30s; raise it for commands that resume execution (`continue`). `isWaitingForMore: true` means the command timed out and may still be running — check with a simple command such as `thread list`. From 27.2 beta 2 the description recommends `p` or `v` for variable inspection,
+- **Notes**: `timeout` defaults to 30s; raise it for commands that resume execution (`continue`). `isWaitingForMore: true` means the command timed out and may still be running — check with a simple command such as `thread list`. The description recommends `p` or `v` for variable inspection,
   reserving `po` or `expression` for operations that need them (function calls, casts,
   arithmetic). The process must already be running with the debugger attached;
   `RunProject(attachDebugger: true)` can establish that session. Check `process status`
@@ -381,7 +353,7 @@ Builds and runs a snippet of code in the context of a specific file and waits un
 
 - **Returns**: `error`, `executionResults`
 
-- **Notes**: `purpose` is required and Apple's schema forbids the word "test" in it. Swift only — no `language` parameter. Runs with the file's `fileprivate` scope. `timeout` defaults to 600s. Named `ExecuteSnippet` in earlier 27 betas; that name no longer resolves.
+- **Notes**: `purpose` is required and Apple's schema forbids the word "test" in it. Swift only — no `language` parameter. Runs with the file's `fileprivate` scope. `timeout` defaults to 600s.
 
 ---
 
@@ -417,7 +389,7 @@ Runs specific tests using the active scheme's active test plan
 
 ### GetCodeCoverage
 
-Reports code coverage from the most recent test result in this workspace without running tests. New in 27.3 beta 2.
+Reports code coverage from the most recent test result in this workspace without running tests.
 
 - **Params** (+ `workspaceIdentifier`): `target` — one target name (omit or `""` for all); `files` — source-file path suffixes; `symbols` — type or function names, substring-matched against fully qualified names (`MyType` matches `MyModule.MyType.start()`)
 
@@ -485,21 +457,20 @@ Changes the active run destination for the currently active scheme.
 
 Builds and renders a Preview and waits until a snapshot of the resulting UI is available.
 
-- **Params** (+ `workspaceIdentifier`): `sourceFilePath`* — The path to the file within the Xcode project organization…; `displayMode` — `static` (default) or `interactive`, from `supportedOverrides.displayModes`; `preferredRenderDestination` — object of optional `identifier`, `platformName`, `deviceModelName`, `systemVersion`; `previewCanvasControlOverrides` — `groupItemIndex`, `timelineIndex`, `toggleState`; `previewDefinitionIndexInFile` — The zero based index of the #Preview macro or PreviewProvider struct definition in the source…; `previewLocalizationOverride` — A locale identifier to preview in (e.g. "fr", "ja"); `previewVariantOverrides` — group name → variant name; from the 27.3 RC a multi-select group takes a list of names (an empty list turns every variant off); `snapshotDelay` — integer seconds an interactive preview runs before capture; `timeout` — The time in seconds to wait for the rendering of the preview to complete
+- **Params** (+ `workspaceIdentifier`): `sourceFilePath`* — The path to the file within the Xcode project organization…; `displayMode` — `static` (default) or `interactive`, from `supportedOverrides.displayModes`; `preferredRenderDestination` — object of optional `identifier`, `platformName`, `deviceModelName`, `systemVersion`; `previewCanvasControlOverrides` — `groupItemIndex`, `timelineIndex`, `toggleState`; `previewDefinitionIndexInFile` — The zero based index of the #Preview macro or PreviewProvider struct definition in the source…; `previewLocalizationOverride` — A locale identifier to preview in (e.g. "fr", "ja"); `previewVariantOverrides` — group name → variant name; a multi-select group takes a list of names (an empty list turns every variant off); `snapshotDelay` — integer seconds an interactive preview runs before capture; `timeout` — The time in seconds to wait for the rendering of the preview to complete
 
-- **Returns**: `errors`*, `displayName`, `renderedDestination`, `snapshot` (`path`*), `sourceLineNumber`, `supportedOverrides` (`canvasControls`, `displayModes`, `localizations`, `previewVariants`, `renderDestinations`, and from the 27.3 RC `previewVariantGroups`); from the Xcode 27.3 beta (27C5020n) also `producibleOutputsByMode` (`displayMode`*, `outputs`*) — the output fields each display mode returns, so you know what a `displayMode` yields before choosing it
+- **Returns**: `errors`*, `displayName`, `renderedDestination`, `snapshot` (`path`*), `sourceLineNumber`, `supportedOverrides` (`canvasControls`, `displayModes`, `localizations`, `previewVariants`, `renderDestinations`, `previewVariantGroups`), `producibleOutputsByMode` (`displayMode`*, `outputs`*) — the output fields each display mode returns, so you know what a `displayMode` yields before choosing it
 
 - **Notes**: `timeout` defaults to 120s. Take every override value from the `supportedOverrides` of a previous call for the same active scheme (and, except for `preferredRenderDestination`, the same run destination) rather than guessing. Apple's input descriptions name output fields that don't exist — `groupItemIndexes` and `toggleState`; the real fields are `canvasControls.groupItems` and `canvasControls.toggleStates`. Don't call in parallel while passing `previewLocalizationOverride`. `snapshotDelay` applies only to `interactive`, counts against `timeout`, and must be at least 0 and less than `timeout`, or the call fails. `displayName` matches the canvas tab title; `sourceLineNumber` (1-based) separates previews that share a name.
 
-#### Variant groups (27.3 RC)
+#### Variant groups
 
 `supportedOverrides.previewVariantGroups` describes only the groups in `previewVariants` that are
 multi-select (`multiSelect`; pass a list of variant names) or child groups scoped to a parent
 variant (`appliesWhenSelected`); it is omitted when the preview has neither. A child group can be
 overridden only while its parent variant is selected, and selecting the parent applies the child
 group's default unless you override it too. This is how to reach iPhone Duo's Inner Display
-Partially Open or a widget size's rendering options (release note 191843675). Earlier builds take
-one variant name per group and list no child groups.
+Partially Open or a widget size's rendering options (release note 191843675).
 
 #### Destination selection
 
@@ -517,50 +488,27 @@ with your selection rather than assuming the preference was honored.
 `previewCanvasControlOverrides.groupItemIndex`. The array is omitted when the preview has no
 group-item control.
 
-#### Field names by build
-
-A client that reads the earlier field names finds no snapshot path and no override lists in
-the output from the 27.2 RC on. Read field paths from the live `outputSchema`.
-
-| Field | 27.2 (27B52; RC 27B48) | 27.2 beta 2 (27B5028f) | 27.1 RC (27A9275) and earlier |
-|---|---|---|---|
-| Snapshot path | `snapshot.path` | `previewSnapshotPath` | `previewSnapshotPath` |
-| Canvas controls | `supportedOverrides.canvasControls` | `supportedCanvasControlOverrides` | `supportedCanvasControlOverrides` |
-| Localizations | `supportedOverrides.localizations` | `supportedLocalizations` | `supportedLocalizations` |
-| Preview variants | `supportedOverrides.previewVariants` | `supportedPreviewVariantOverrides` | `supportedPreviewVariantOverrides` |
-| Render destinations | `supportedOverrides.renderDestinations` | `availableRenderDestinations` | absent |
-| Display modes | `supportedOverrides.displayModes` | absent | absent |
-| Inputs `displayMode`, `snapshotDelay` | present | absent | absent |
-| Input `preferredRenderDestination` | present | present | absent |
-| `groupItems` entries | `{index*, title}` objects | `{index*, title}` objects | integers |
-| `errors` | required | required | optional (no output field required) |
-| `renderedDestination.identifier` | required when object present | required when object present | absent (object still has platform, model, version) |
-
 ---
 
 ## Device Interaction
 
 ### DeviceInteractionStartSession
 
-Prepares a runtime for iOS interaction WITHOUT a workspace.
+Prepares a runtime for device interaction WITHOUT a workspace. Its description names only simulators: `deviceIdentifier` takes a simulator's UUID, name, OS version or type.
 
-- **Params**: `deviceIdentifier`* — The UUID/ECID/name/OS version/type of the device to perform interaction; `sessionIdentifier`* — Unique human-friendly identifier for this session (e.g. "Verify Login Flow")
+- **Params**: `deviceIdentifier`* — The UUID/name/OS version/type of the simulator to perform interaction; `sessionIdentifier`* — Unique human-friendly identifier for this session (e.g. "Verify Login Flow")
 
 - **Returns**: `deviceUUID`*, `interactionSessionKey`*, `skillToTrigger`*, `summary`*
-
-- **Xcode 27.3 beta (27C5020n)**: simulator only. The tool description drops physical devices, `deviceIdentifier` no longer accepts an ECID, and `deviceIsSimulator` is gone from the output.
 
 - **Notes**: Cannot build or install — use `DeviceInteractionStartWorkspaceSession` if you need `DeviceInteractionInstallAndRun`. Sessions are expensive; always close with `DeviceInteractionEndSession`.
 
 ### DeviceInteractionStartWorkspaceSession
 
-Prepares a runtime for iOS interaction WITH a workspace.
+Prepares a runtime for device interaction WITH a workspace. Simulators only, as above.
 
-- **Params** (+ `workspaceIdentifier`): `sessionIdentifier`* — Unique human-friendly identifier for this session (e.g. "Verify Login Flow"); `deviceIdentifier` — The UUID/ECID/name/OS version/type of the device to perform interaction
+- **Params** (+ `workspaceIdentifier`): `sessionIdentifier`* — Unique human-friendly identifier for this session (e.g. "Verify Login Flow"); `deviceIdentifier` — The UUID/name/OS version/type of the simulator to perform interaction
 
 - **Returns**: `deviceUUID`*, `interactionSessionKey`*, `skillToTrigger`*, `summary`*
-
-- **Xcode 27.3 beta (27C5020n)**: simulator only. The tool description drops physical devices, `deviceIdentifier` no longer accepts an ECID, and `deviceIsSimulator` is gone from the output.
 
 ### DeviceInteractionInstallAndRun
 
@@ -572,7 +520,7 @@ Builds, installs, and starts the current application on the currently targeted d
 
 ### DeviceInteractionSynthesize
 
-Synthesizes device events (tap, swipe, type, etc.) on a physical device or simulator and captures the resulting state. From the Xcode 27.3 beta (27C5020n), the description names only a simulator, and the command list adds setting the hinge angle (in degrees) on foldable devices.
+Synthesizes device events (tap, swipe, type, etc.) on a simulator and captures the resulting state. The command list includes setting the hinge angle (in degrees) on foldable devices.
 
 - **Params**: `interactSessionKey`* — Device Interaction session key to work with; `activationBundleId` — Bundle identifier of the app to activate before any interactions; `interactionCommand` — The interaction command to execute (e.g., 't 100 200' for tap)
 
@@ -628,7 +576,7 @@ Get detailed logs, performance data, expert triage knowledge, and actionable rec
 
 ## Localization & String Catalogs
 
-Redesigned in 27.3 beta 2, identically on both surfaces. Apple's descriptions require loading Xcode's `xcode-integration:translation-coordinator` skill before `LocalizationPlanner` and `xcode-integration:translation` before `StringCatalogTranslationContext`/`StringCatalogWriteTranslation`. Those skills are not in `xcrun agent skills export`; an external agent reads them from `<Xcode.app>/Contents/PlugIns/IDEXCStringsSupport.framework/Resources/Skills/{translation-coordinator,translation,localization}/SKILL.md.packaged` (plain Markdown) — `translation/references/` holds per-locale `styleguide_<locale>.md.packaged` plus `plural-variations.md.packaged` and `device-variations.md.packaged` (Apple's skills link to them without `.packaged`). Both skills say: access `.xcstrings` only through these tools, never by direct file edit.
+Identical on both surfaces. Apple's descriptions require loading Xcode's `xcode-integration:translation-coordinator` skill before `LocalizationPlanner` and `xcode-integration:translation` before `StringCatalogTranslationContext`/`StringCatalogWriteTranslation`. Those skills are not in `xcrun agent skills export`; an external agent reads them from `<Xcode.app>/Contents/PlugIns/IDEXCStringsSupport.framework/Resources/Skills/{translation-coordinator,translation,localization}/SKILL.md.packaged` (plain Markdown) — `translation/references/` holds per-locale `styleguide_<locale>.md.packaged` plus `plural-variations.md.packaged` and `device-variations.md.packaged` (Apple's skills link to them without `.packaged`). Both skills say: access `.xcstrings` only through these tools, never by direct file edit.
 
 Keys come back with curly quotes and apostrophes escaped (`\u2019`); pass them verbatim, escaping included, to every later call. Bucket labels (`translation.new`, `extraction.stale`, `validation.has_issues`, …) are copied from `LocalizationStatus` output, not composed.
 
@@ -640,11 +588,11 @@ Adds the requested languages, builds to extract strings, syncs every String Cata
 
 - **Returns**: `localizableFiles`* (per project: `projectPath`, `files[]` with `path` and `targets`), `changesMade`, `stepsFailed` (needs manual action by the user), `suggestions` (don't act on these yourself)
 
-- **Notes**: Call once per language-adding task, all languages in one call; it builds, so no separate build afterward. Through 27.3 beta 1: single required `targetLocaleIdentifier`, output `nextStep`* instead of `localizableFiles`.
+- **Notes**: Call once per language-adding task, all languages in one call; it builds, so no separate build afterward.
 
 ### LocalizationStatus
 
-Counts of localization work left — never keys. New in 27.3 beta 2.
+Counts of localization work left — never keys.
 
 - **Params** (+ `workspaceIdentifier`): `queryKind`* — `translation` (progress per locale), `extraction` (code-synced vs manual vs stale), or `validation` (errors/warnings); `filePath` — one catalog (omit for every catalog); `locale` — narrow to one locale (ignored by `extraction`)
 
@@ -660,11 +608,11 @@ Lists the keys matching one bucket in one String Catalog, paginated.
 
 - **Returns**: `filePath`*, `returnedCount`*, `stringKeys`*, `total`* (matches before pagination), `nextOffset` (absent on the last page), `query`
 
-- **Notes**: Buckets: `translation.{new,needs_review,translated,machine_translated,do_not_translate}`, `extraction.{extracted,manual,stale}`, `validation.{has_issues,no_issues}`. A `translation.*` query in the source locale is an error. Table-wide issues (symbol collisions, mismatched specifiers) report only under the source locale. Through 27.3 beta 1: required `targetLocaleIdentifier` plus `requestedState`, returning `keys` with per-state counts and `nextStep`.
+- **Notes**: Buckets: `translation.{new,needs_review,translated,machine_translated,do_not_translate}`, `extraction.{extracted,manual,stale}`, `validation.{has_issues,no_issues}`. A `translation.*` query in the source locale is an error. Table-wide issues (symbol collisions, mismatched specifiers) report only under the source locale.
 
 ### StringCatalogReadMetadata
 
-State, symbol name, source value and validation issues for up to 50 keys. New in 27.3 beta 2; not for translating (use `StringCatalogTranslationContext`).
+State, symbol name, source value and validation issues for up to 50 keys. Not for translating (use `StringCatalogTranslationContext`).
 
 - **Params** (+ `workspaceIdentifier`): `filePath`*, `stringKeys`* (≤50); `locale` — also report that locale's translation and state
 
@@ -672,7 +620,7 @@ State, symbol name, source value and validation issues for up to 50 keys. New in
 
 ### StringCatalogTranslationContext
 
-Source value plus context for translating one key. Replaces `StringCatalogContext` (same inputs and outputs) in 27.3 beta 2.
+Source value plus context for translating one key.
 
 - **Params** (+ `workspaceIdentifier`): `filePath`*, `stringKey`*, `targetLocaleIdentifier`*
 
@@ -682,7 +630,7 @@ Source value plus context for translating one key. Replaces `StringCatalogContex
 
 ### StringCatalogWriteTranslation
 
-Inserts a translation for one locale. Replaces `StringCatalogEdit` (same inputs and outputs) in 27.3 beta 2.
+Inserts a translation for one locale.
 
 - **Params** (+ `workspaceIdentifier`): `filePath`*, `stringKey`*, `targetLocaleIdentifier`*; exactly one of `translation` (plain), `templateTranslation` (template + substitutions, for plural), `variationTranslation` (top-level plural/device/width variations), `stringSetTranslation` (array, for string sets)
 
@@ -692,17 +640,13 @@ Inserts a translation for one locale. Replaces `StringCatalogEdit` (same inputs 
 
 ### StringCatalogWriteStrings
 
-Adds manual strings, changes string metadata, and removes strings. New in 27.3 beta 2. Never writes translations or variations.
+Adds manual strings, changes string metadata, and removes strings. Never writes translations or variations.
 
 - **Params** (+ `workspaceIdentifier`): `filePath`*; `strings` — entries of `key`* plus optional `sourceValue`, `comment`, `managementState` (`manual`/`automatic`), `shouldTranslate`, `generateSymbol`, `reviewState[]` (`{locale, needsReview}`); `remove` — keys to delete with all translations (manual and stale strings only). ≤50 keys per call across both.
 
 - **Returns**: `counts`* (`added`, `updated`, `removed`, `blocked`), `filePath`*, `results`* (per key, with `notApplied`), `newValidationIssues`
 
 - **Notes**: Building is how code strings enter a catalog — add here only strings code doesn't provide. A key in both `strings` and `remove` is only removed. Setting `automatic` on a string code doesn't use may delete it at the next build. A comment that comes from source code can't be changed here.
-
-### Through 27.3 beta 1: StringCatalogContext and StringCatalogEdit
-
-Listed on neither 27.3 beta 2 surface. Their inputs and outputs match `StringCatalogTranslationContext` and `StringCatalogWriteTranslation` above; on a build that still lists them, call them the same way.
 
 ---
 
@@ -724,7 +668,7 @@ Add or update an Info.plist key in the project.
 
 - **Returns**: `result`*, `errorDescription`
 
-- **Notes**: Use `dictionary` for a single dictionary value such as App Transport Security settings (`'{"NSAllowsArbitraryLoads": true}'`) and `dictionaryArray` only for an array of dictionaries. `dictionary` is new in 27.2 (from the RC); earlier enums lack it, and their descriptions pointed App Transport Security at `dictionaryArray`. Check the live enum first; where `dictionary` is absent, don't wrap a dictionary-valued key such as `NSAppTransportSecurity` in `dictionaryArray` — the tool has no single-dictionary type on that build. Not for entitlements — use `AddEntitlement`.
+- **Notes**: Use `dictionary` for a single dictionary value such as App Transport Security settings (`'{"NSAllowsArbitraryLoads": true}'`) and `dictionaryArray` only for an array of dictionaries. Don't wrap a dictionary-valued key such as `NSAppTransportSecurity` in `dictionaryArray`. Not for entitlements — use `AddEntitlement`.
 
 ---
 
@@ -732,7 +676,7 @@ Add or update an Info.plist key in the project.
 
 ### XcodeMessageSend
 
-Sends a named message to Xcode and returns a JSON response. New in 27.3 beta 2.
+Sends a named message to Xcode and returns a JSON response.
 
 - **Params** (+ `workspaceIdentifier`): `message`* — dot-path name (`ping`, `messages.list`); `params` — object
 
@@ -752,7 +696,7 @@ Searches Apple Developer Documentation using semantic matching.
 
 - **Returns**: `documents`*
 
-- **Notes**: Listed with no workspace open on 27.3 beta 1 and both beta 2 surfaces, the released 27.2 (27B52) and its RC (27B48), beta 6 and the released 27.0, and present in the 27.1 RC capture. Absent on 27.2 beta 2 (27B5028f), including the approved-with-workspace capture. The tool set is dynamic: re-list and check the server/build when it is missing; its absence alone does not establish a workspace or approval requirement. Use `axiom-apple-docs` for bundled guides and SDK-first Apple documentation research when this tool is unavailable.
+- **Notes**: Listed on both surfaces with no workspace open. The tool set is dynamic: re-list when it is missing; its absence alone does not establish a workspace or approval requirement. Use `axiom-apple-docs` for bundled guides and SDK-first Apple documentation research when this tool is unavailable.
 
 ## Resources
 
