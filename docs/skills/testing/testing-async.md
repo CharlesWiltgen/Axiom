@@ -7,7 +7,6 @@ description: Swift Testing patterns for async code — confirmation for callback
 
 **Purpose**: Modern patterns for testing async/await code with Swift Testing framework
 **Swift Version**: Swift 6+
-**Xcode Version**: Xcode 16+
 
 ## When to Use
 

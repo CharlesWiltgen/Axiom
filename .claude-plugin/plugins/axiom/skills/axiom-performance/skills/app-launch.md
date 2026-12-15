@@ -175,7 +175,7 @@ Apple publishes **no numeric threshold** here — only that "each additional thi
 |---|---|---|
 | Static (`.a`, static framework) | None at load — code is in the app binary at build time, and unreferenced code can be dead-stripped | The module is used by one binary and doesn't need to be shared |
 | Dynamic (embedded `.framework`/`.dylib`) | dyld load + symbol resolution per library, partly amortized by the launch closure | Genuinely shared between app and extensions, or loaded conditionally |
-| **Mergeable** (Xcode 15+) | Static-like in optimized builds, dynamic in unoptimized ones | You want many small modules for build times without paying for them at launch — the default answer for first-party modules |
+| **Mergeable** | Static-like in optimized builds, dynamic in unoptimized ones | You want many small modules for build times without paying for them at launch — the default answer for first-party modules |
 
 **Static linking is not free.** A static library is copied into *every* binary that links it: link it into both the app and three extensions and you ship four copies, and any global state in it is four separate copies too. When two dynamic frameworks each statically link the same library, both copies load into one process — this does *not* fail at link time; it surfaces at runtime as duplicated global state and the Obj-C runtime's "Class X is implemented in both …, one of the two will be used" warning, with a nondeterministic winner. Static libraries containing Obj-C categories need `-ObjC` in Other Linker Flags or the categories vanish — which force-loads every class and category from those libraries, giving back much of the dead-stripping benefit above.
 
@@ -200,7 +200,6 @@ Mergeable-library gotchas:
 | Merging is keyed on **optimization, not configuration name** | Apple defines a debug build as unoptimized (`-O0`/`-Onone`, flagged by `IS_UNOPTIMIZED_BUILD`). A config *named* Release that still sets `-Onone` will not merge; a custom optimized "Profile" config will. Verify against an actually-optimized build |
 | Dependency shared by app *and* an extension | Merging puts a copy in each binary. Apple explicitly flags this — keep it dynamic if extension binary size matters more than the app's launch |
 | `SKIP_MERGEABLE_LIBRARY_BUNDLE_HOOK = YES` | Removes the hook that keeps the library's resource bundle findable, so `Bundle(for:)` stops returning it. Leave it off if you look up resources that way |
-| Mergeable XCFrameworks (`MergeableMetadata`) | Require Xcode 15+; older Xcode fails the build outright |
 | Debug and release layouts differ | In unoptimized builds Xcode copies dependency binaries into a location inside the merged product and adds an extra `@rpath` for them — expect the product structure to change between configurations |
 
 **When not to bother.** Pre-main carries a floor of system work you cannot remove. If `DYLD_PRINT_STATISTICS` shows dyld is a small slice of your launch, relinking the whole project buys you nothing — the time is in Phase 2. Restructure linkage only when pre-main is measurably the dominant phase.

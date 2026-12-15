@@ -94,7 +94,7 @@ The `VoiceOver:` prefix signals to translators (and TMS filters) that the string
 
 ## Documentation Scope
 
-This page documents the `localization-research-ref` skill (in the `axiom-integration` suite). It covers the research and consistency discipline around the Xcode workflow. For the mechanics (String Catalog setup, SwiftUI and UIKit APIs, plurals, right-to-left layout, locale-aware formatters, and Xcode 26's AI-generated translator comments), see [Localization & Internationalization](/skills/integration/localization).
+This page documents the `localization-research-ref` skill (in the `axiom-integration` suite). It covers the research and consistency discipline around the Xcode workflow. For the mechanics (String Catalog setup, SwiftUI and UIKit APIs, plurals, right-to-left layout, locale-aware formatters, and Xcode's AI-generated translator comments), see [Localization & Internationalization](/skills/integration/localization).
 
 ## Related
 
@@ -105,7 +105,7 @@ This page documents the `localization-research-ref` skill (in the `axiom-integra
 
 **Apple**: /xcode/localizing-and-varying-text-with-a-string-catalog, /xcode/localization, /accessibility/voiceover
 
-**WWDC**: 2025-225 (Xcode 26 localization), 2023-10155 (String Catalogs), 2021-10221 (Streamline your localized strings)
+**WWDC**: 2025-225 (Explore localization with Xcode), 2023-10155 (String Catalogs), 2021-10221 (Streamline your localized strings)
 
 **Community**: applelocalization.com (sanity-check database, not authoritative)
 

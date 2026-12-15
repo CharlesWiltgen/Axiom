@@ -1,16 +1,16 @@
 ---
 name: ui-recording
-description: Xcode 26 Recording UI Automation — record, replay, and review UI tests
+description: Xcode's Recording UI Automation — record, replay, and review UI tests
 ---
 
 # Recording UI Automation
 
-Guide to Recording UI Automation in Xcode 26 and later, which creates UI tests as you interact with your app in the Simulator. Based on WWDC 2025-344.
+Guide to Xcode's Recording UI Automation, which creates UI tests as you interact with your app in the Simulator. Based on WWDC 2025-344.
 
 ## When to Use
 
 Use this skill when:
-- Setting up UI test recording in Xcode 26 or later
+- Setting up UI test recording in Xcode
 - Making recorded test code stable enough for CI
 - Configuring test plans to replay tests across languages and regions
 - Reviewing test results with video recordings and screenshots
@@ -19,7 +19,7 @@ Use this skill when:
 
 ## Example Prompts
 
-- "How do I record a UI test in Xcode 26?"
+- "How do I record a UI test in Xcode?"
 - "My recorded test breaks when I change languages."
 - "How do I run the same UI test in English and Spanish?"
 - "How do I run my UI tests in Dark Mode?"

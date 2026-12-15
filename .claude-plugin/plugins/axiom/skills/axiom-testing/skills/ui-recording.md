@@ -1,7 +1,7 @@
 
-# Recording UI Automation (Xcode 26+)
+# Recording UI Automation
 
-Guide to Xcode 26's Recording UI Automation feature for creating UI tests through user interaction recording.
+Guide to Xcode's Recording UI Automation feature for creating UI tests through user interaction recording.
 
 ## The Three-Phase Workflow
 

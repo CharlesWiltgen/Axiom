@@ -5,7 +5,7 @@ description: Core ML API reference — MLModel loading and configuration, comput
 
 # Core ML Reference
 
-A lookup reference for Core ML's Swift API, checked against the iOS 27.1 SDK, plus an index of the `coremltools` Python APIs for conversion, compression, and multifunction models. It's for developers who know what they want to do and need the exact API, its availability, or whether a type can cross concurrency boundaries.
+A lookup reference for Core ML's Swift API, plus an index of the `coremltools` Python APIs for conversion, compression, and multifunction models. It's for developers who know what they want to do and need the exact API, its availability, or whether a type can cross concurrency boundaries.
 
 ## When to Use This Reference
 

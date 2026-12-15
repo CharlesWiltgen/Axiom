@@ -169,7 +169,7 @@ Skills are the Apple-platform guidance Axiom gives your assistant, which loads t
 | [**swift-testing**](/skills/testing/swift-testing) | Modern Swift Testing framework, `@Test`, `#expect`, parameterized tests |
 | [**testing-async**](/skills/testing/testing-async) | Testing async/await with Swift Testing, confirmation patterns |
 | [**ui-testing**](/skills/ui-design/ui-testing) | Recording UI tests, flaky tests, race conditions |
-| [**ui-recording**](/skills/testing/ui-recording) | Recording UI Automation (Xcode 26), replay across configurations |
+| [**ui-recording**](/skills/testing/ui-recording) | Recording UI Automation, replay across configurations |
 | [**xctest-automation**](/skills/testing/xctest-automation) | XCUITest automation, condition-based waiting patterns |
 
 ## Skill Development Methodology

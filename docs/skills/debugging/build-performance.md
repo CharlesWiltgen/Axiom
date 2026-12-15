@@ -14,10 +14,10 @@ Use this skill when:
 - Builds have become slow, or slower than they used to be
 - Incremental builds take too long after small edits
 - A rebuild with no changes still takes noticeable time
-- You want to read the Build Timeline (Xcode 14 and later)
+- You want to read the Build Timeline
 - Swift type checking is slow, or a deeply nested SwiftUI view fails with "unable to type-check this expression in reasonable time"
 - CI builds take too long
-- You want to turn on compilation caching (Xcode 26 and later)
+- You want to turn on compilation caching
 - The same module is built several times in one build
 
 ## Example Prompts
@@ -25,7 +25,7 @@ Use this skill when:
 - "My builds are slow, how can I speed them up?"
 - "How do I benchmark my build before and after a change?"
 - "How do I analyze the Build Timeline?"
-- "What is compilation caching in Xcode 26, and how do I know it's working?"
+- "What is compilation caching, and how do I know it's working?"
 - "Why is the same module being built multiple times?"
 - "How do I enable parallel script execution?"
 - "Why does my deeply nested SwiftUI view fail to type-check in reasonable time?"
@@ -59,12 +59,12 @@ Your assistant reads both Xcode project formats, the classic `project.pbxproj` a
 | 4. Build Active Architecture | Only build for the current device in Debug | All Debug builds |
 | 5. Debug Information | DWARF (Debug) vs DWARF with dSYM (Release) | Debug builds that relink |
 | 6. Target Parallelization | Dependency Order builds, accurate target dependencies | Multi-target builds |
-| 7. Emit Module | Automatic since Xcode 14 | Multi-target builds |
+| 7. Emit Module | Automatic | Multi-target builds |
 | 8. Eager Linking | Opt-in, for chains of Swift-only frameworks or dynamic libraries | Multi-target builds |
 | 9. Compilation Caching | Opt-in reuse of earlier compilation results | Clean builds and branch switches |
 | 10. Explicitly Built Modules | Three-phase build, fewer module variants | Clean and incremental builds |
 
-### Xcode 26 Features
+### Build System and Compiler Features
 
 **Compilation Caching:** Xcode reuses earlier compilation results, including those for local Swift packages, across clean builds and branch switches. It's off until you turn it on, and you can try it in your per-user project settings without committing anything:
 
@@ -74,9 +74,7 @@ Build Settings → Enable Compilation Caching (COMPILATION_CACHE_ENABLE_CACHING)
 
 To confirm it's working, also set `COMPILATION_CACHE_ENABLE_DIAGNOSTIC_REMARKS = YES`, build once to fill the cache, clean, and build again. That build reports a hit rate such as `4 hits / 4 cacheable tasks (100%)`.
 
-**Explicitly Built Modules:** The default for Swift since Xcode 26. Xcode splits each build into three phases: scan for imports, build the imported modules, then compile your sources. To find modules built more than once with different settings, choose Product → Perform Action → Build With Timing Summary, then type "modules report" in the build log's filter field.
-
-### Xcode 27 Features
+**Explicitly Built Modules:** The default for Swift. Xcode splits each build into three phases: scan for imports, build the imported modules, then compile your sources. To find modules built more than once with different settings, choose Product → Perform Action → Build With Timing Summary, then type "modules report" in the build log's filter field.
 
 **SwiftUI ContentBuilder:** Shared containers such as `Group`, `Section` and `ForEach` now use a single builder instead of a separate one for each kind of content. That removes much of the overload search that made deeply nested SwiftUI views slow to type-check, the code that tends to end in "unable to type-check this expression in reasonable time". Mixed nests type-check much faster at any deployment target. Deep nests of a single kind of view speed up fully only when you target iOS 27. Apple documents the rare source incompatibilities and their fixes in TN3211.
 
@@ -105,4 +103,4 @@ This page documents the `build-performance` skill (in the `axiom-build` suite), 
 
 **Docs**: /xcode/improving-the-speed-of-incremental-builds, /xcode/improving-build-efficiency-with-good-coding-practices, /xcode/building-your-project-with-explicit-module-dependencies, /swiftui/contentbuilder, /technotes/tn3211
 
-**Tools**: Build Timeline (Xcode 14 and later), Modules Report (Xcode 16 and later), Build With Timing Summary (Product → Perform Action)
+**Tools**: Build Timeline, Modules Report, Build With Timing Summary (Product → Perform Action)

@@ -54,7 +54,7 @@ Comprehensive guides and documentation for Apple platform development. Reference
 | [**extensions-widgets-ref**](./extensions-widgets-ref) | Extensions & Widgets API — WidgetKit, ActivityKit, Control Center widgets, timeline providers |
 | [**foundation-models-ref**](./foundation-models-ref) | Foundation Models framework — LanguageModelSession, @Generable, streaming, tool calling, context management |
 | [**haptics**](./haptics) | Haptic feedback and Core Haptics — UIFeedbackGenerator, CHHapticEngine, AHAP patterns (WWDC 2021) |
-| [**localization**](/skills/integration/localization) | App localization — String Catalogs (.xcstrings), type-safe symbols (Xcode 26+), #bundle macro, plurals, RTL layouts |
+| [**localization**](/skills/integration/localization) | App localization — String Catalogs (.xcstrings), type-safe symbols, #bundle macro, plurals, RTL layouts |
 | [**mapkit-ref**](./mapkit-ref) | MapKit API — SwiftUI Map, MKMapView, annotations, search, directions |
 | [**network-framework-ref**](./network-framework-ref) | Network.framework API — NWConnection, NetworkConnection, TLV framing, Coder protocol |
 | [**networking-migration**](./networking-migration) | Network framework migration guide — NWConnection to NetworkConnection transition patterns |

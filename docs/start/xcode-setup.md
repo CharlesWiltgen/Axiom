@@ -1,6 +1,6 @@
 # Xcode Integration
 
-Use Axiom's full skill catalog inside Xcode's Claude Agent or Codex (Xcode 26.3 and later), through MCP (Model Context Protocol), the standard way AI assistants connect to outside tools.
+Use Axiom's full skill catalog inside Xcode's Claude Agent or Codex (Xcode 27.3), through MCP (Model Context Protocol), the standard way AI assistants connect to outside tools.
 
 ## What You Get
 
@@ -12,12 +12,12 @@ The same catalog Axiom's MCP server gives other MCP clients:
 
 ## Prerequisites
 
-- **Xcode 26.3+** with Claude Agent or Codex enabled
+- **Xcode 27.3** with Claude Agent or Codex enabled
 - **Node.js 18+** – check with `node --version`
 
 ## Xcode 27 Plug-ins
 
-Xcode 27 adds plug-ins: packages of subagents, MCP servers, and skills that extend the agents Xcode runs. Manage them under Xcode's Intelligence settings, in **Agents → Plug-ins**. Choose **Add Plug-in**, then use **Add from URL** to import one and select which of its components to install.
+Xcode supports plug-ins: packages of subagents, MCP servers, and skills that extend the agents Xcode runs. Manage them under Xcode's Intelligence settings, in **Agents → Plug-ins**. Choose **Add Plug-in**, then use **Add from URL** to import one and select which of its components to install.
 
 We haven't yet confirmed that Axiom installs this way. The setup below uses each agent's configuration folder instead.
 

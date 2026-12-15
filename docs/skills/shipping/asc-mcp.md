@@ -41,7 +41,7 @@ Use this skill when:
 ## Requirements
 
 - **macOS 15.6 or later** recommended; asc-mcp declares macOS 14 as its minimum, but its CI doesn't test 14.0–15.5
-- **Xcode 26 or a Swift 6.2+ toolchain**, because Mint builds asc-mcp from source
+- **A Swift 6.2+ toolchain**, which Xcode includes, because Mint builds asc-mcp from source
 - **App Store Connect team API key** with the least-privileged role that covers your workflow; App Manager or Admin only for operations that need it
 - **Mint** (`brew install mint`)
 - **asc-mcp 4.1.6** (`mint install zelentsov-dev/asc-mcp@v4.1.6`)

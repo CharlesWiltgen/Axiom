@@ -288,7 +288,7 @@ for try await snapshot in stream {
 
 Every `.unavailable(reason:)` branch in the availability switch needs a tested fallback UI. The canonical production crisis (see `axiom-ai (skills/foundation-models-diag.md)` "Production Crisis Scenario") is shipping a feature without testing the non-AI path — 20% of users on older devices get an error wall instead of a graceful degradation.
 
-Xcode 26 provides a **Simulated Foundation Models Availability** override in the scheme editor that forces each `.unavailable` reason — plus the adapter-incompatible runtime error — on an AI-capable device. Use it instead of bench-testing on a non-AI device or disabling Apple Intelligence in Settings.
+Xcode provides a **Simulated Foundation Models Availability** override in the scheme editor that forces each `.unavailable` reason — plus the adapter-incompatible runtime error — on an AI-capable device. Use it instead of bench-testing on a non-AI device or disabling Apple Intelligence in Settings.
 
 **Where**: Product menu → Scheme → Edit Scheme → Run → Options → "Simulated Foundation Models Availability" override.
 
@@ -319,7 +319,6 @@ Foundation Models support depends on the simulator/host/VM combination. Apple DT
 | Any simulator on Intel Mac | ❌ | Hardware-gated; Apple Intelligence requires Apple Silicon |
 | macOS 26 running in a VM (Virtual Buddy, UTM, Parallels) on an Apple Silicon host | ❌ | Apple Intelligence cannot be enabled in a macOS-in-a-VM environment (`.deviceNotEligible`); user-reported in forum thread 787199 |
 | iOS simulator running *inside* a macOS-26 VM | ⚠️ | Availability reports `.available` but runtime fails: `Error Domain=com.apple.UnifiedAssetFramework Code=5000` ("no underlying assets for asset set com.apple.MobileAsset.UAF.FM.Overrides") — the embedded sim has no real model to talk to |
-| Dual-boot macOS 26 on separate APFS volume | ✅ | Confirmed by Apple DTS as a supported alternative to upgrading the primary install |
 
 **Implication for CI/CD**:
 
@@ -330,11 +329,10 @@ Foundation Models support depends on the simulator/host/VM combination. Apple DT
 
 **Practical recipes**:
 
-- **Single-developer machine, don't want to risk beta on primary install** → dual-boot macOS 26 on a separate APFS volume; develop and test from the macOS 26 boot, switch back for daily driver work
 - **CI runner constraint** → either provision physical Apple Silicon runners with Apple Intelligence enabled, or accept that the FM-touching tests must run on-device (TestFlight / device farm)
 - **Designer / PM review without a fleet** → AI-capable Mac + iOS simulator + scheme override; covers every `.unavailable` branch and the happy path without leaving the desk
 
-**Source caveat**: the macOS-VM behavior is documented in forum thread 787199 as of June 2025 (iOS 26 beta) and was still accurate at the time of this writing. Apple may revisit VM support in a future macOS update; re-verify if VM-based CI is on the table.
+**Source caveat**: the macOS-VM behavior is documented in forum thread 787199 (June 2025). Apple may revisit VM support in a future macOS update; re-verify if VM-based CI is on the table.
 
 **When this is the right tool**:
 - ✅ Verifying every `.unavailable` branch in your `switch`

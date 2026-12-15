@@ -35,14 +35,14 @@ license: MIT
 | Testing App Intents through the system, AppIntentsTesting (`OS27`) | See `skills/ui-testing.md` Pattern 8, then axiom-integration (`skills/app-intents-ref.md`) |
 | Testing how Siri AI uses the app's intents — SiriEvaluations, scripted Siri scenarios (27.3) | Use axiom-integration (`skills/siri-evaluations-ref.md`) |
 | Condition-based waiting patterns | See `skills/ui-testing.md` |
-| Recording UI Automation (Xcode 26) | See `skills/ui-testing.md` |
+| Recording UI Automation | See `skills/ui-testing.md` |
 | Network conditioning, multi-factor testing | See `skills/ui-testing.md` |
 | Testing resizable apps: dimension matrix, RTL/pseudoloc launch args, live-resize passes | See `skills/ui-testing.md` |
 | Test Face ID/Touch ID, orientation, or simulator state from CI — devicectl | See `skills/ui-testing.md` |
 | XCUIElement queries, waiting strategies | See `skills/xctest-automation.md` |
 | Accessibility identifiers, test plans | See `skills/xctest-automation.md` |
 | CI/CD test execution | See `skills/xctest-automation.md` |
-| Record/Replay/Review workflow (Xcode 26) | See `skills/ui-recording.md` |
+| Record/Replay/Review workflow | See `skills/ui-recording.md` |
 | Test plan multi-configuration replay | See `skills/ui-recording.md` |
 | Enhancing recorded tests for stability | See `skills/ui-recording.md` |
 | Testing a generative AI feature — output isn't deterministic, so `#expect(result == expected)` doesn't hold (`OS27`) | See axiom-ai (`skills/foundation-models-evaluations.md`) for the discipline, then axiom-ai (`skills/foundation-models-evaluations-ref.md`) for the API |
@@ -59,7 +59,7 @@ digraph testing {
     what -> "skills/testing-async.md" [label="testing async code,\ncallbacks,\nconfirmation"];
     what -> "skills/ui-testing.md" [label="UI tests,\nflaky tests,\nrecording"];
     what -> "skills/xctest-automation.md" [label="XCUITest patterns,\nelement queries"];
-    what -> "skills/ui-recording.md" [label="Xcode 26\nRecord/Replay/Review"];
+    what -> "skills/ui-recording.md" [label="Record/Replay/Review"];
     what -> "axiom-ai (skills/foundation-models-evaluations.md)" [label="generative AI feature\n(nondeterministic output)"];
 }
 ```
@@ -68,7 +68,7 @@ digraph testing {
 2. Testing async/await code? → `skills/testing-async.md`
 3. Writing UI tests / XCUITest / flaky tests? → `skills/ui-testing.md`
 4. XCUIElement queries, waiting, test plans, CI? → `skills/xctest-automation.md`
-5. Record UI interactions (Xcode 26)? → `skills/ui-recording.md`
+5. Record UI interactions? → `skills/ui-recording.md`
 6. Flaky tests / race conditions (Swift Testing)? → test-failure-analyzer (Agent)
 7. Tests crash / environment wrong? → See axiom-build (skills/xcode-debugging.md)
 8. Run tests from CLI / parse results? → test-runner (Agent)
@@ -82,8 +82,8 @@ digraph testing {
 | Need | Use |
 |------|-----|
 | Unit tests (logic, models) | Swift Testing |
-| UI tests (tap, swipe, assert screens) | XCUIAutomation, from XCTest or (Xcode 27.3+) Swift Testing |
-| App Intents run through the system (AppIntentsTesting, SiriEvaluations) | UI Testing Bundle. Swift Testing is supported there from Xcode 27.3; through 27.2 only with an undocumented build-setting override |
+| UI tests (tap, swipe, assert screens) | XCUIAutomation, from XCTest or Swift Testing |
+| App Intents run through the system (AppIntentsTesting, SiriEvaluations) | UI Testing Bundle, with XCTest or Swift Testing |
 | Tests without simulator | Package/Framework (either framework) |
 | Parameterized tests | Swift Testing |
 | Performance measurements | XCTest (XCTMetric) |
@@ -108,7 +108,7 @@ digraph testing {
 
 **UI Testing** (`skills/ui-testing.md`):
 - Condition-based waiting (replaces sleep())
-- Recording UI Automation (Xcode 26)
+- Recording UI Automation
 - Network conditioning for 3G/LTE testing
 - Multi-factor testing (device size + network speed)
 - Crash debugging from UI test failures
@@ -120,7 +120,7 @@ digraph testing {
 - CI/CD integration with parallel execution
 
 **UI Recording** (`skills/ui-recording.md`):
-- Xcode 26 Record/Replay/Review workflow
+- Record/Replay/Review workflow
 - Enhancing recorded code for stability
 - Query selection guidelines
 - Test plan configuration for multi-language replay
@@ -164,7 +164,7 @@ User: "I want my tests to run faster"
 User: "Should I use Swift Testing or XCTest?"
 → Read: `skills/swift-testing.md` (Migration section) + this decision tree
 
-User: "How do I record UI automation in Xcode 26?"
+User: "How do I record UI automation in Xcode?"
 → Read: `skills/ui-recording.md`
 
 User: "Run my tests and show me what failed"

@@ -28,7 +28,7 @@ When adding Liquid Glass to your app:
 When app feels sluggish or animations stutter:
 
 1. Use the `axiom-swiftui` skill
-2. Profile with Instruments 26 using SwiftUI template
+2. Profile with Instruments using the SwiftUI template
 3. Check Long View Body Updates lane for expensive operations
 4. Use Cause & Effect Graph to identify unnecessary updates
 5. Apply formatter caching or granular dependencies patterns
@@ -38,7 +38,7 @@ When app feels sluggish or animations stutter:
 When writing UI tests for new features:
 
 1. Use the `axiom-testing` skill
-2. Record interactions with Recording UI Automation (Xcode 26)
+2. Record interactions with Recording UI Automation
 3. Replay across devices, languages, and configurations
 4. Review video recordings to debug failures
 5. Apply condition-based waiting for reliable tests

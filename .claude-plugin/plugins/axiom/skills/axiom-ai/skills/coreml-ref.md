@@ -1,8 +1,8 @@
 # Core ML API Reference
 
-CoreML Swift API (checked against the iOS 27.1 SDK) + coremltools 9.0 Python index. Patterns and discipline → `coreml-deployment.md`; conversion decisions → `coreml-conversion.md`; compression decisions → `coreml-compression.md`; 27-cycle LLM runtime → `core-ai.md`.
+CoreML Swift API + coremltools 9.0 Python index. Patterns and discipline → `coreml-deployment.md`; conversion decisions → `coreml-conversion.md`; compression decisions → `coreml-compression.md`; 27-cycle LLM runtime → `core-ai.md`.
 
-Every API here is on every platform unless a row says otherwise (`not watchOS`). The 27.1 SDK adds no new CoreML API (Swift interface or headers).
+Every API here is on every platform unless a row says otherwise (`not watchOS`).
 
 ## Part 1 — Model Lifecycle
 

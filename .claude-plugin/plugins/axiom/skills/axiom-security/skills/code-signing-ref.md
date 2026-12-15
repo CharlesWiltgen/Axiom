@@ -22,8 +22,8 @@ codesign -d --entitlements - MyApp.app             # Extract entitlements from b
 |------|---------|----------|-----------------|
 | Apple Development | Debug builds on registered devices | 1 year | Unlimited (per developer) |
 | Apple Distribution | App Store + TestFlight submission | 1 year | 3 per account |
-| iOS Distribution (legacy) | App Store submission (pre-Xcode 11) | 1 year | 3 per account |
-| iOS Development (legacy) | Debug builds (pre-Xcode 11) | 1 year | Unlimited |
+| iOS Distribution (legacy) | App Store submission (superseded by Apple Distribution) | 1 year | 3 per account |
+| iOS Development (legacy) | Debug builds (superseded by Apple Development) | 1 year | Unlimited |
 | Developer ID Application | macOS distribution outside App Store | 5 years | 5 per account |
 | Developer ID Installer | macOS package signing | 5 years | 5 per account |
 | Apple Push Services | APNs .p12 certificate auth (legacy) | 1 year | 1 per App ID |

@@ -6,7 +6,6 @@ description: Instruments workflows for async/await — Swift Concurrency templat
 # Concurrency Profiling — Instruments Workflows
 
 **Purpose**: Profile and optimize Swift async/await code using Instruments
-**Xcode Version**: Xcode 14+ (Swift Concurrency template)
 
 ## When to Use
 

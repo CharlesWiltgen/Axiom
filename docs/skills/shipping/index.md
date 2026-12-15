@@ -55,7 +55,7 @@ A systematic pre-flight checklist that catches 90% of App Store rejection causes
 
 **When to use:** Preparing to submit an app or update, submitting for the first time, or running a pre-submission audit
 
-**Requirements:** Apple Developer Program membership; Xcode 26 or later (the App Store's minimum SDK since April 28, 2026)
+**Requirements:** Apple Developer Program membership; Apple requires uploads to be built with the iOS 26 SDK or later (since April 28, 2026)
 
 ---
 
@@ -126,7 +126,7 @@ Programmatic App Store Connect access through the asc-mcp MCP server (502 tools)
 
 **When to use:** Automating App Store Connect from your assistant, bulk operations (responding to reviews, distributing to groups), or programmatic submission
 
-**Requirements:** macOS 15.6+ recommended (14+ declared), Xcode 26 or Swift 6.2+, App Store Connect API key, Mint, asc-mcp 4.1.6
+**Requirements:** macOS 15.6+ recommended (14+ declared), Swift 6.2+, App Store Connect API key, Mint, asc-mcp 4.1.6
 
 ---
 

@@ -43,7 +43,7 @@ Modern Swift Testing framework with `@Test`, `#expect`, parameterized tests, and
 Patterns for testing async/await with Swift Testing — confirmation for callbacks, @MainActor tests, parallel execution, XCTest migration.
 
 ### [Recording UI Automation](./ui-recording)
-Recording interactions as Swift code with Xcode 26. Record, replay across devices and configurations, review video recordings.
+Recording interactions as Swift code in Xcode. Record, replay across devices and configurations, review video recordings.
 
 ### [XCUITest Automation](./xctest-automation)
 XCUITest patterns for running, writing, and debugging UI tests with xcodebuild and xcresulttool.

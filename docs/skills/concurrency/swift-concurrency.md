@@ -67,7 +67,7 @@ A decision tree for the most common compiler errors, including:
 - "Reference to captured var in concurrently-executing code"
 - "Type does not conform to Sendable"
 
-### Xcode 26 and Later
+### Build Settings and Migration
 - Main actor mode (Default Actor Isolation build setting)
 - Approachable Concurrency defaults
 - Isolated conformances

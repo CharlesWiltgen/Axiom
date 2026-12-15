@@ -432,7 +432,7 @@ XCTAssertEqual(app.tables.cells.count, 10)
 XCTAssertTrue(app.staticTexts["10 items"].exists)
 ```
 
-## Recording UI Automation (Xcode 26+)
+## Recording UI Automation
 
 From WWDC 2025-344:
 

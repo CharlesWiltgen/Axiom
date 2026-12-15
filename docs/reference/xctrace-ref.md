@@ -39,16 +39,16 @@ Questions you can ask your assistant that will draw from this reference:
 - Recording options: `--output`, `--time-limit`, `--no-prompt`, `--append-run`, `--run-name`, `--target-stdin`, `--show-recording-options`, `--recording-options`
 - Core instruments: CPU Profiler, Allocations, Leaks, SwiftUI (the SwiftUI template's `swiftui-updates` and `swiftui-causes` tables; nothing records on the iOS Simulator), Swift Concurrency
 - The full list of more than 50 instruments
-- Reading traces without XML (Xcode 27.2 and later): `toc`, `show` (call trees, summaries and lists as text, with Markdown, JSON and call-tree focus from Xcode 27.3 beta 2, and object graphs such as the Task Forest and Cause & Effect Graph from the 27.3 RC, which also moves filtering into `--function`), `triage --style hangs`, and `list runs`
+- Reading traces without XML: `toc`, `show` (call trees, summaries and lists as text, Markdown or JSON, call-tree focus, filtering with `--function`, and object graphs such as the Task Forest and Cause & Effect Graph), `triage --style hangs`, and `list runs`
 - XML export with `--toc` (table of contents) and `--xpath` (specific tables)
 - CPU profile schema columns and how to read them
 - Process discovery for simulator apps
 - A CI/CD script for automated profiling
 - Before-and-after comparison with `xcprof compare` instead of diffing XML by hand
-- Troubleshooting: template errors in Xcode 26 and later, attach failures, empty traces, symbolication with `xctrace symbolicate`
-- The Xcode 26 gotcha: prefer `--instrument` to `--template` for reliable export, except for the SwiftUI template
+- Troubleshooting: attach failures, empty traces, symbolication with `xctrace symbolicate`
+- Recording SwiftUI with `--template SwiftUI`, since `--instrument SwiftUI` alone records no Time Profiler or Hangs data
 - Post-processing with `filtercalltree` (invert, charge library costs to callers, prune) and quick checks with `sample`
-- Limitations: privacy permissions, Developer Mode for physical devices, backgrounded apps, and `export` being XML-only (`show --format json` returns JSON from Xcode 27.3 beta 2)
+- Limitations: privacy permissions, Developer Mode for physical devices, backgrounded apps, and `export` being XML-only (`show --format json` returns JSON)
 
 ## Key Pattern
 
@@ -70,7 +70,7 @@ xcrun xctrace export --input profile.trace \
 
 ## Documentation Scope
 
-This page documents the `xctrace-ref` skill in the `axiom-performance` suite. Your assistant draws on it for headless profiling and automated performance analysis; the skill was tested with Xcode 26.2.
+This page documents the `xctrace-ref` skill in the `axiom-performance` suite. Your assistant draws on it for headless profiling and automated performance analysis.
 
 - For choosing an Instruments template and reading traces in the Instruments app, see [performance-profiling](/skills/debugging/performance-profiling)
 

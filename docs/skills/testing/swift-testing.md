@@ -77,7 +77,7 @@ import Testing
 | `XCTUnwrap(x)` | `try #require(x)` |
 | `class Tests: XCTestCase` | `@Suite struct Tests` |
 
-**Keep XCTest for**: UI tests on Xcode 27.2 and earlier, performance tests, Objective-C. From Xcode 27.3, Swift Testing can drive `XCUIApplication` in a UI Testing Bundle.
+**Keep XCTest for**: performance tests and Objective-C. UI tests can be Swift Testing tests too: Swift Testing can drive `XCUIApplication` in a UI Testing Bundle.
 
 ### Parameterized Tests
 
