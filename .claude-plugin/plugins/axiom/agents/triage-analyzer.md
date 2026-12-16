@@ -47,7 +47,7 @@ Determine the provider from the user's request or command argument:
 2. `GET /api/0/projects/{org}/{proj}/issues/?query=is:unresolved&limit=100` — omit `statsPeriod` (the endpoint accepts only the empty value, `24h`, and `14d`; `90d`/`30d`/`7d` are rejected with 400).
 3. Follow `Link: rel="next"; results="true"` until exhausted. Log page count when done. Announce any cap you impose.
 4. Rank and cluster from the list payload (`culprit`, `count`, `userCount`, `metadata`); `culprit` can be empty on a large fraction of issues — fall back to `metadata.type` + `metadata.value`. Fetch `GET /api/0/issues/{id}/events/latest/` only for issues analyzed in depth (top families by users, every hang candidate, anything ambiguous); emit the rest as `frames_unavailable: true` minimal reports.
-5. Reverse Sentry frames (bottom-up → top-down). Set `kind: "hang"` for "App Hang"/"App Hanging" issue types.
+5. Reverse Sentry frames (bottom-up → top-down). Set `kind: "hang"` for issue types containing `App Hang` (`App Hanging`, `App Hang Fully Blocked`, `App Hang Non Fully Blocked`, and the `Fatal` forms).
 
 **App Store Connect:**
 1. TestFlight builds: `beta_feedback_list_crashes`, then `beta_feedback_get_crash_log` per submission for frames.
@@ -119,7 +119,7 @@ Sort **least-safe first** by `noise_flags[].deprioritize_safety` — `low`, then
 
 > **`fixed_in_newer_build`:** "A version split is rollout-exposure-blind — most events sitting on the older build is the normal shape of an incomplete rollout, not proof the bug is fixed. Before closing, verify it actually stopped on the latest build: are there still events there, and is the per-user rate flat-at-zero or *rising* as adoption grows? A flag that fired only because the newest version has little exposure yet, while crashes climb on it, is a live bug — escalate, don't close. Confirm a code change actually touched the crashing path between the two versions."
 
-These are inlined rather than cross-referenced on purpose: `axiom-shipping` (which owns `production-triage.md`) is not shipped to every harness, and a dangling pointer here would drop exactly the safety warnings. `scripts/pre-deploy.ts` asserts these three blocks stay byte-identical to their source in `production-triage.md`.
+These are inlined rather than cross-referenced on purpose, so the safety warnings sit where the report is written. `scripts/pre-deploy.ts` asserts these three blocks stay byte-identical to their source in `production-triage.md`.
 
 ### Skipped (Malformed or Unclassifiable)
 

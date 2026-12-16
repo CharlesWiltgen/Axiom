@@ -34,8 +34,9 @@ MCP-only clients: `axiom_xcprof_doctor`; skip the `command -v` check and use the
 Record into a session sandbox so traces are contained and the output gate is satisfied:
 
 ```bash
-export XCPROF_TRACE_ROOT="$(mktemp -d)"
+mktemp -d
 ```
+Environment variables don't persist between shell commands, so an `export` does not reach the next one. Prefix every `xcprof record` with `XCPROF_TRACE_ROOT=<the path mktemp printed>`; without it the trace lands in the current directory, usually the user's project. Likewise, pass the simulator UDID printed in step 1 itself, not `$BOOTED`.
 MCP-only clients: skip this, since you can't set the server's environment; leave `output` unset and each record call returns the trace path it wrote.
 
 ## Workflow
@@ -68,9 +69,9 @@ Map the user's intent to a preset (or explicit instruments), then record. Record
 | User says | record invocation |
 |---|---|
 | CPU / slow / performance | `xcprof record --preset cpu --attach '<app>' --time-limit 10s` |
-| memory / allocations / leaks / retain cycle | `xcprof record --preset memory --attach '<app>' --time-limit 30s` |
+| memory / allocations / leaks / retain cycle | `xcprof record --preset memory --attach '<app>' --time-limit 30s` (recorded for Instruments; `analyze` reports `not_exportable`) |
 | network / API latency | `xcprof record --preset network --attach '<app>' --time-limit 20s` |
-| energy / battery | `xcprof record --preset energy --attach '<app>' --time-limit 30s` |
+| energy / battery | `xcprof record --preset energy --attach '<app>' --time-limit 30s` (iOS/iPadOS device only, so add `--device '<name or UDID>'`; open the trace in Instruments) |
 | SwiftUI / view updates / body / janky scrolling | `xcprof record --template SwiftUI --attach '<app>' --time-limit 10s` (add `--device '<name or UDID>'` for a physical device) |
 | concurrency / actors / tasks | `xcprof record --instrument 'Swift Tasks' --instrument 'Swift Actors' --instrument 'CPU Profiler' --attach '<app>' --time-limit 10s` |
 | "find everything" | `xcprof record --preset full --attach '<app>'` (macOS) · `--preset full-ios` (device) |
@@ -82,14 +83,14 @@ For SwiftUI, SwiftUI attributes only views created after the recording starts: a
 Targets and their gates:
 
 - **Attach** — `--attach <pid|name>` (MCP-only clients: `attach`), the default; no gate. Prefer it whenever the app is already running. For SwiftUI, start recording before the slow screen is built (above).
-- **Launch from startup** — append `--allow-launch ... -- <app-path>` (add `--device "$BOOTED"` for a sim). `--allow-launch` makes xcprof execute an arbitrary program, so it's gated — see the consent rule below. (MCP-only clients: `axiom_xcprof_record` with `launch: ["<app-path>"]` and `allowLaunch: true`.)
+- **Launch from startup** — append `--allow-launch ... -- <app-path>` (add `--device <sim UDID>` for a sim, the UDID printed in step 1). `--allow-launch` makes xcprof execute an arbitrary program, so it's gated — see the consent rule below. (MCP-only clients: `axiom_xcprof_record` with `launch: ["<app-path>"]` and `allowLaunch: true`.)
 - **System-wide** — `--all-processes --allow-all-processes`, only when there's no single target. `--all-processes` records every running app's activity, so it's gated — see the consent rule below. (MCP-only clients: `axiom_xcprof_record` with `allProcesses: true` and `allowAllProcesses: true`.)
-- Pass `--no-prompt` (non-interactive), and add `--device "$BOOTED"` when profiling a sim (MCP-only clients: prompts are always off; pass `device: "<sim name or UDID>"`, asking the user for it if you have no shell).
+- Pass `--no-prompt` (non-interactive), and add `--device <sim UDID>` when profiling a sim (MCP-only clients: prompts are always off; pass `device: "<sim name or UDID>"`, asking the user for it if you have no shell).
 - When unsure, add `--dry-run` (MCP-only clients: `dryRun: true`) first to print the exact `xctrace` command without spawning anything.
 
 **Consent gate (hard rule).** `--allow-launch` (MCP-only clients: `allowLaunch`) and `--allow-all-processes` (MCP-only clients: `allowAllProcesses`) exist to stop exactly two things: running an arbitrary program, and recording unrelated apps (a privacy concern). Before you pass either, stop and ask the user in plain terms — name the program you'd launch, or say that system-wide capture records other apps — and wait for an explicit yes. Never add one of these flags on your own initiative: not to clear a refused recording, not as an error-recovery retry, not to save a round-trip. If the user hasn't agreed, use `--attach` (MCP-only clients: `attach`) instead. The 60s `--max-duration` (MCP-only clients: `maxDuration`) bounds every capture; don't raise it without a stated reason.
 
-`record` emits JSON: the saved `trace` path, `instruments`, `target_mode`, effective `time_limit`, the full `command` echo, `ok`, and `notes`. **`ok: true` with a `notes` entry about a non-zero xctrace exit is expected** for a `--launch` (MCP-only clients: `launch`) capture terminated at the time limit — the trace is valid, so proceed to analyze (an `--attach` (MCP-only clients: `attach`) capture exits 0).
+`record` emits JSON: the saved `trace` path, `instruments`, `target_mode`, effective `time_limit`, the full `command` echo, `ok`, and `notes`. **`ok: true` with a `notes` entry about a non-zero xctrace exit is expected** for a launched capture, `--allow-launch -- <app-path>` (MCP-only clients: `launch` with `allowLaunch: true`), terminated at the time limit — the trace is valid, so proceed to analyze (an `--attach` (MCP-only clients: `attach`) capture exits 0).
 
 ### 3. Analyze
 
@@ -174,7 +175,7 @@ Use `xcprof compare <baseline> <current>` (MCP-only clients: `axiom_xcprof_compa
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `doctor` exits 2 | xctrace missing | Install Xcode command-line tools |
+| `doctor` exits 2 | xctrace missing | Install Xcode and point `xcode-select` at it: xctrace ships with Xcode, not the Command Line Tools |
 | record refused (exit 2) | a security gate wasn't passed | for launch / all-processes, **get the user's explicit consent first**, then add `--allow-launch` (MCP-only clients: `allowLaunch`) / `--allow-all-processes` (MCP-only clients: `allowAllProcesses`) (see the consent gate) — never bypass on your own; for an output-sandbox refusal, keep the capture under `XCPROF_TRACE_ROOT` (MCP-only clients: leave `output` unset; to write elsewhere, ask the user before retrying with `allowExternalOutput: true`) |
 | `--time-limit` (MCP-only clients: `timeLimit`) refused | exceeds `--max-duration` (MCP-only clients: `maxDuration`) | raise `--max-duration` (MCP-only clients: `maxDuration`) only if a longer capture is genuinely needed — it's the bound that keeps captures finite |
 | record `ok:false`, no trace | attach target not found / device wrong | re-run target discovery; confirm the app is running |

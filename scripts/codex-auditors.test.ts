@@ -55,6 +55,6 @@ describe("adaptHealthCheckForCodex", () => {
     );
   });
   it("fails generation when canonical orchestration drifts", () => {
-    assert.throws(() => adaptHealthCheckForCodex(source.replace("Use TaskOutput", "Collect output"), agents), /health-check.*drift/i);
+    assert.throws(() => adaptHealthCheckForCodex(source.replace("Wait until every auditor launched", "Collect output"), agents), /health-check.*drift/i);
   });
 });

@@ -19,7 +19,7 @@ Visually inspects your App Store screenshots, one at a time, and reports content
 ## What It Does
 
 ### Visual Content Analysis
-1. **Dimension validation** – Checks every screenshot's pixel size against the App Store device sizes below; App Store Connect accepts only exact matches
+1. **Dimension validation** – Checks every screenshot's pixel size against the App Store device sizes below; App Store Connect accepts only exact matches. The agent also warns about any file with an alpha channel, which Apple's specifications don't allow and simulator captures typically carry even when every pixel is opaque
 2. **Placeholder detection** – Finds "Lorem ipsum", "TODO", "Sample", "John Doe", sample phone numbers, and example email addresses
 3. **Debug artifact scanning** – Catches "STAGING" and "DEBUG" banners, FPS overlays, console output, and Xcode debug bars
 4. **Competitor and platform check** – Flags other apps' names, brand logos, and trademarked terms (Guidelines 2.3.7 and 5.2.1), and imagery of other mobile platforms (Guideline 2.3.10)
@@ -42,7 +42,7 @@ The agent matches each screenshot against the sizes App Store Connect accepts (p
 | iPhone Duo inner display | 2007 × 2853 |
 | iPhone Duo outer display | 1398 × 2034 |
 | iPad 13-inch | 2064 × 2752, 2048 × 2732 |
-| iPad 11-inch | 1488 × 2266, 1668 × 2420, 1668 × 2388, 1640 × 2360 |
+| iPad 11-inch | 1488 × 2266, 1512 × 2316, 1668 × 2420, 1668 × 2388, 1640 × 2360 |
 | iPad 10.5-inch | 1668 × 2224 |
 
 Apple's screenshot specifications disagree with themselves about which iPhone size is required. The "Required device sizes" list asks for the 6.3-inch class (iPhone with Dynamic Island, medium display) and, for an app that runs on iPad, the 13-inch class, while the per-size notes still treat 6.9 inches (or 6.5) as the required iPhone set. The agent reports a missing class as something to verify in App Store Connect rather than a certain rejection. Starting in April 2027, Apple will also require iPhone Duo screenshots for apps using the iOS 27.1 SDK or later.

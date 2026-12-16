@@ -64,7 +64,7 @@ You ask: "Take a screenshot to verify the login button fix". The agent:
 
 You ask: "Test my app with location set to San Francisco". The agent:
 
-1. Sets the location: `xcrun simctl location <UDID> set 37.7749 -122.4194`
+1. Sets the location: `xcrun simctl location <UDID> set 37.7749,-122.4194`
 2. Grants location permission: `xcrun simctl privacy <UDID> grant location-always <bundle-id>`
 3. Launches the app
 4. Takes a screenshot of the map view
