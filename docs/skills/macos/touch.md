@@ -17,6 +17,8 @@ Use this skill when you're:
 - Letting several controls move at once, or keeping a three-finger system gesture from interrupting a critical interaction
 - Adding touch to an app built on a non-Apple UI framework or game engine
 - Tracking down an app that goes unresponsive after a touch gesture
+- Fixing double-clicks, context menus, drags, or text selection that misbehave under a finger
+- Making custom pop-ups close on an outside tap, or untangling recognizers that block each other
 
 ## Example Prompts
 
@@ -28,6 +30,10 @@ Questions you can ask your assistant that will draw from this skill:
 - "How do I let people move two sliders at once with multitouch?"
 - "My app freezes after a gesture over Sidecar. How do I find the stuck recognizer?"
 - "What does `NSIsTouchNative` do?"
+- "My double-click handler raises an exception when someone double-taps. How should I count clicks?"
+- "After a long press, my table's context menu acts on the wrong row. Why?"
+- "How do I make my custom pop-up close when someone taps outside it?"
+- "Pan, pinch, and rotate fight each other on my canvas. How do I set them up?"
 
 ## What This Skill Provides
 

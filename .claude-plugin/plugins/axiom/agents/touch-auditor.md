@@ -234,7 +234,7 @@ For every grep match, Read the surrounding context before reporting.
 ### 21. clickCount on a Touch Path (HIGH)
 
 **Pattern**: `clickCount` read in a gesture recognizer's action or delegate method, from `NSApp.currentEvent`/`window.currentEvent`, or in a handler that also receives touch events
-**Search**: `clickCount` — Read the enclosing method. Plain mouse overrides (`mouseDown`, `mouseUp`) reading their own event's `clickCount` are fine, and so is `gestureRecognizer(_:shouldAttemptToRecognizeWith:)`, which receives only mouse and trackpad events
+**Search**: `clickCount` — Read the enclosing method. Plain mouse overrides (`mouseDown`, `mouseUp`) reading their own event's `clickCount` are fine, and so is `gestureRecognizer(_:shouldAttemptToRecognizeWith:)` on a click, press, or pan recognizer, which receives only mouse events, or where the code checks `event.type` first. On a magnification, rotation, or custom recognizer the event can be a trackpad gesture event, where `clickCount` also raises
 **Issue**: `NSEvent.clickCount` is valid only for mouse events and raises `NSInternalInconsistencyException` on any other type, so a touch path that reads it raises
 **Fix**: `NSClickGestureRecognizer.numberOfClicksRequired`, the single click requiring the double click's failure for the same `buttonMask` — skills/touch.md, Recipe 11
 

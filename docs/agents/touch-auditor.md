@@ -11,7 +11,8 @@ Scans a Mac app for touch readiness on touch-display Macs and Sidecar iPads. It 
 - Finds hover-only actions, overlays that block controls, event interception, and small custom hit targets
 - Checks games for pointer positions built from movement deltas, which drift under touch
 - Catches touch paths that silently fail or crash: `NSTextView` subclasses with mouse overrides, legacy table drag callbacks, context menus that pick their row from the event, `clickCount` read where a touch can reach it, delegate gates that never run for touch, and the Objective-C touch-type enum used where the mask belongs
-- Reasons about completeness: exclusive views, simultaneous controls, scroll-view relationships, `NSIsTouchNative`, and system-gesture opt-outs
+- Flags pan recognizers that use the deprecated touch count or claim pinches, scroll locks and movable window backgrounds that a finger bypasses, and outside-click dismissal that ignores taps
+- Reasons about completeness: exclusive views, simultaneous controls, scroll-view relationships, `NSIsTouchNative`, system-gesture opt-outs, failure requirements on pinch or rotation, and read-only text surfaces left editable
 - Produces a Touch Readiness Score (TOUCH-NATIVE / EMULATED / AT-RISK)
 
 ## How to Use
