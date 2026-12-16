@@ -83,14 +83,13 @@ Run all 5 existing detection categories. For each potential match, read surround
 sleep\(
 Thread\.sleep
 usleep\(
-static var.*=
-class var.*=
+(static|class) var\s+\w+\s*(:[^{=]*)?(=|$)
 ```
 
 **Speed indicators**:
 ```
 import XCTest
-import UIKit|SwiftUI  (in unit test files — may not need simulator)
+import (UIKit|SwiftUI)  (in unit test files — may not need simulator)
 XCUIApplication
 @testable import
 ```
@@ -104,13 +103,13 @@ func test.*\(\).*\{
 
 **Swift 6 issues**:
 ```
-@MainActor.*class|struct
+@MainActor(.*\b(class|struct)\b|\s*$)  (on an own-line @MainActor, read the next line)
 class.*XCTestCase
 ```
 
 **Quality issues**:
 ```
-func test.*\{  (check for missing assertions in body)
+func test\w*\(\)|@Test\b  (check for missing assertions in body)
 try!|as!
 setUp\(|setUpWithError\(  (check line count)
 ```
@@ -122,7 +121,7 @@ import Evaluations
 aggregateValue
 samplingMode|GenerationOptions   (is the subject pinned to .greedy?)
 computeStandardDeviation          (is the noise floor even measured?)
-ModelJudgeEvaluator               (judge metrics CANNOT be pinned deterministic)
+ModelJudgeEvaluator               (the evaluator takes no GenerationOptions for its judge)
 \.enabled\(if:                    (is the gate guarded on model availability?)
 ```
 
@@ -146,8 +145,8 @@ XCTAssertTrue(element.waitForExistence(timeout: 5))
 ```
 
 #### 1.2 Shared Mutable State
-**Search**: `static var` or `class var` in test classes
-**Issue**: Parallel test execution causes race conditions
+**Search**: `static var` or `class var` in test types
+**Issue**: The state outlives the test that set it. Swift Testing runs tests in parallel in one process, so they race on it; XCTest carries it from one test to the next, so results depend on order
 **Fix**: Use instance properties, fresh setup per test
 
 #### 1.3 Order-Dependent Tests
@@ -162,7 +161,7 @@ XCTAssertTrue(element.waitForExistence(timeout: 5))
 Flag a `.evaluates` test when **any** of these hold:
 - The subject isn't pinned: no `GenerationOptions(samplingMode: .greedy)` in the evaluation's `subject(from:)`. Greedy produces identical output for identical input; without it you're gating on sampling noise.
 - The threshold has no recorded noise floor. There's no way to choose a gate value without knowing the run-to-run spread — flag any hard threshold on a **scored** metric with no `computeStandardDeviation` on that metric.
-- The gate is on a **model-judge** metric. `ModelJudgeEvaluator` accepts no `GenerationOptions`, so the judge **cannot** be pinned deterministic. A judge-scored gate is inherently noisier than a code-scored one and needs a correspondingly coarser threshold — or should be a guardrail-plus-target split instead.
+- The gate is on a **model-judge** metric. `ModelJudgeEvaluator` accepts no `GenerationOptions`, so nothing in the evaluator's API pins the judge's sampling. Treat a judge-scored gate as noisier than a code-scored one until its noise floor is measured, and give it a correspondingly coarser threshold — or make it a guardrail-plus-target split instead.
 
 **Also flag**: a `.evaluates` test with no availability guard (e.g. `.enabled(if: SystemLanguageModel.default.isAvailable)`). If the model is unavailable on the runner, every sample errors and every metric becomes `.ignore`, so the aggregate is computed over an **empty set** and reads exactly `-1` — the framework's not-found sentinel, not a score. A `>= threshold` gate then fails with a value that reads like a quality problem when the real cause is a run that never executed. Guard on availability so the test **skips** instead of reporting a `-1` failure.
 
@@ -201,7 +200,7 @@ Flag a `.evaluates` test when **any** of these hold:
 
 #### 4.1 XCTestCase with MainActor Default
 **Search**: `class.*XCTestCase` in projects using `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` (or built with `-default-isolation MainActor`)
-**Issue**: XCTestCase is Objective-C, initializers are nonisolated — compiler error in Swift 6.2+
+**Issue**: XCTestCase is Objective-C, initializers are nonisolated — an error in the Swift 6 language mode (Swift 5 mode only warns, under complete checking)
 **Fix**:
 
 ```swift
@@ -264,12 +263,12 @@ Bump severity for these combinations:
 | Test uses sleep() | Tests auth flow | Flaky test on critical path | CRITICAL |
 | No tests for persistence layer | Database migration code present | Untested migrations risk data loss | HIGH |
 | Tests exist but no assertions | `@testable import` of payment module | False confidence in payment code | HIGH |
-| XCTestCase with shared mutable state | Swift 6 strict concurrency enabled | Data races in test infrastructure | HIGH |
+| Mutable `static var` that is `nonisolated(unsafe)` or built in Swift 5 mode | Used from Swift Testing tests, which run in parallel in one process | Data races in test infrastructure | HIGH |
 | No mock/stub for network layer | Tests import networking module | Fragile tests dependent on external servers | MEDIUM |
 
 Also note overlaps with other auditors:
 - Untested @MainActor code → compound with concurrency auditor
-- Untested persistence migrations → compound with data auditor
+- Untested persistence migrations → compound with core-data-auditor, swiftdata-auditor or database-schema-auditor
 - Tests with sleep() in async context → compound with concurrency auditor
 
 ## Phase 5: Test Health Score
