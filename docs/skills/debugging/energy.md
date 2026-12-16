@@ -36,7 +36,7 @@ Questions you can ask your assistant that will draw from this skill:
 
 ### Power Profiler Workflow
 - Recording a Power Profiler trace over wireless debugging (a charging cable makes the power metrics read zero)
-- Finding the dominant lane: CPU, GPU, Display, or Network (location shows up in the CPU lane)
+- Finding the dominant lane: CPU, GPU, Display, or Network (there is no separate location lane)
 - Verifying the fix with a second recording
 
 ### CPU

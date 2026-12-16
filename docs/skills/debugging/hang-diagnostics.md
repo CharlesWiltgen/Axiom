@@ -5,7 +5,7 @@ description: Systematic diagnosis and resolution of app hangs, watchdog terminat
 
 # Hang Diagnostics
 
-Systematic diagnosis and resolution of app hangs — when the main thread is blocked for more than 1 second, making the app unresponsive to user input.
+Systematic diagnosis and resolution of app hangs — when the main thread is busy or blocked long enough that the app stops responding to user input. Most of Apple's tools report a hang once the main run loop is unresponsive for more than 250 ms.
 
 ## When to Use
 

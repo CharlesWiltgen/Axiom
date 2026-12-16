@@ -3,7 +3,7 @@
 
 ## Overview
 
-Energy issues manifest as battery drain, hot devices, and poor App Store reviews. **Core principle**: Measure before optimizing. Use Power Profiler to identify the dominant subsystem (CPU/GPU/Network/Location/Display), then apply targeted fixes.
+Energy issues manifest as battery drain, hot devices, and poor App Store reviews. **Core principle**: Measure before optimizing. Use Power Profiler to identify the dominant subsystem (CPU/GPU/Network/Display; there is no separate location lane), then apply targeted fixes.
 
 **Key insight**: Developers often don't know where to START auditing. This skill provides systematic diagnosis, not guesswork.
 
@@ -218,7 +218,9 @@ func application(_ application: UIApplication,
                  didReceiveRemoteNotification userInfo: [AnyHashable: Any],
                  fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
 
-    guard let _ = userInfo["content-available"] else {
+    // content-available lives inside the "aps" dictionary, not at the top level
+    guard let aps = userInfo["aps"] as? [String: Any],
+          aps["content-available"] as? Int == 1 else {
         completionHandler(.noData)
         return
     }
@@ -248,7 +250,6 @@ func application(_ application: UIApplication,
 - Background pushes are **discretionary** — system delivers at optimal time
 - Use `apns-priority: 5` for non-urgent updates (energy efficient)
 - Use `apns-priority: 10` only for time-sensitive alerts
-- Polling every 5 seconds uses **100x more energy** than push
 
 ---
 
@@ -284,7 +285,7 @@ LazyVStack {
 // From WWDC25-226: Caused continuous CPU drain during commute
 func videoSuggestionsForLocation(_ location: CLLocation) -> [Video] {
     // Called every location change!
-    let data = try? Data(contentsOf: rulesFileURL)
+    guard let data = try? Data(contentsOf: rulesFileURL) else { return [] }
     let rules = try? JSONDecoder().decode([RecommendationRule].self, from: data)
     return filteredVideos(using: rules)
 }
@@ -295,7 +296,7 @@ func videoSuggestionsForLocation(_ location: CLLocation) -> [Video] {
 // GOOD: Parse once, reuse cached result
 // From WWDC25-226: Eliminated CPU drain
 private lazy var cachedRules: [RecommendationRule] = {
-    let data = try? Data(contentsOf: rulesFileURL)
+    guard let data = try? Data(contentsOf: rulesFileURL) else { return [] }
     return (try? JSONDecoder().decode([RecommendationRule].self, from: data)) ?? []
 }()
 
@@ -388,8 +389,8 @@ Your background work must be:
 // System will terminate after ~30 seconds anyway
 var backgroundTask: UIBackgroundTaskIdentifier = .invalid
 
-func applicationDidEnterBackground(_ application: UIApplication) {
-    backgroundTask = application.beginBackgroundTask {
+func sceneDidEnterBackground(_ scene: UIScene) {  // UIWindowSceneDelegate
+    backgroundTask = UIApplication.shared.beginBackgroundTask {
         // Expiration handler — but task runs too long
     }
 
@@ -403,7 +404,9 @@ func applicationDidEnterBackground(_ application: UIApplication) {
 // GOOD: Finish quickly, save progress, notify system
 var backgroundTask: UIBackgroundTaskIdentifier = .invalid
 
-func applicationDidEnterBackground(_ application: UIApplication) {
+// UIScene lifecycle: applicationDidEnterBackground(_:) is deprecated and not called once scenes are adopted
+func sceneDidEnterBackground(_ scene: UIScene) {  // UIWindowSceneDelegate
+    let application = UIApplication.shared
     backgroundTask = application.beginBackgroundTask(withName: "Save State") { [weak self] in
         // Expiration handler — clean up immediately
         self?.saveProgress()
@@ -421,6 +424,8 @@ func applicationDidEnterBackground(_ application: UIApplication) {
     backgroundTask = .invalid
 }
 ```
+
+The `BGTaskScheduler.shared.submit(_:)` calls below are deprecated in the 27 SDK. On OS27 (BGTaskScheduler is not on native macOS or watchOS) use `try await BGTaskScheduler.shared.submitTaskRequest(request)`; `submit(_:)` remains the only option on 26. See `axiom-integration (skills/background-processing-ref.md)`.
 
 #### ✅ For Long Operations — Use BGProcessingTask
 ```swift
@@ -686,14 +691,14 @@ LazyVStack {
 ```swift
 // Before: Parse on every call
 func videoSuggestionsForLocation(_ location: CLLocation) -> [Video] {
-    let data = try? Data(contentsOf: rulesFileURL)
+    guard let data = try? Data(contentsOf: rulesFileURL) else { return [] }
     let rules = try? JSONDecoder().decode([RecommendationRule].self, from: data)
     return filteredVideos(using: rules)
 }
 
 // After: Parse once, cache
 private lazy var cachedRules: [RecommendationRule] = {
-    let data = try? Data(contentsOf: rulesFileURL)
+    guard let data = try? Data(contentsOf: rulesFileURL) else { return [] }
     return (try? JSONDecoder().decode([RecommendationRule].self, from: data)) ?? []
 }()
 
@@ -782,7 +787,7 @@ func reduceEnergyUsage() {
 ```swift
 import MetricKit
 
-class EnergyMetricsManager: NSObject, MXMetricManagerSubscriber {
+final class EnergyMetricsManager: NSObject, MXMetricManagerSubscriber, Sendable {
     static let shared = EnergyMetricsManager()
 
     func startMonitoring() {
@@ -832,9 +837,9 @@ Check **Battery Usage** pane in Xcode Organizer for field data:
 | Optimization | Potential Savings |
 |--------------|------------------|
 | Dark Mode on OLED | Up to 70% display power |
-| Frame rate alignment | Up to 20% GPU power |
-| Push vs poll | 100x network efficiency |
-| Location accuracy reduction | 50-90% GPS power |
+| Frame rate alignment | Up to 20% battery drain |
+| Push vs poll | Radio wakes only when data changes |
+| Location accuracy reduction | Less GPS time |
 | Timer tolerance | Significant CPU savings |
 | Lazy loading | Eliminates startup CPU spikes |
 

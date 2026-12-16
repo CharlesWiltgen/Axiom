@@ -12,7 +12,7 @@ Systematic weak-strong pattern diagnosis for Objective-C blocks that capture sel
 Use this skill when:
 - View controller never deallocates (deinit doesn't log)
 - Instruments shows retain cycle with a block
-- Crashes with "message sent to deallocated instance" after using weak self
+- Crashes with "message sent to deallocated instance" from an `__unsafe_unretained` or `assign` reference in a callback
 - Block assigned to property or instance variable
 - Network callbacks capturing self
 
@@ -29,15 +29,15 @@ Use this skill when:
 
 All Objective-C block retain cycles fit into 4 patterns:
 
-1. **Block passed as parameter** – When method stores the block
-2. **Block assigned to property** – Requires cleanup in dealloc
-3. **Network callbacks** – Shared/singleton services retain callbacks
-4. **Timers and animations** – Timer retains block, block retains self
+1. **Weak-strong pattern** – Any block that self retains, directly or through an object it owns such as a network operation, and any block a repeating timer keeps alive until it is invalidated
+2. **Hidden self in macros** – `NSAssert`, `NSParameterAssert` and bare `_ivar` access capture self without naming it
+3. **Nested blocks** – Each nested block needs its own weak-strong pair
+4. **Guard condition edge cases** – A missing or wrong `if (strongSelf)` guard, or `self` mixed with `strongSelf`
 
 ### Weak-Strong Pattern
 
 ```objc
-// ❌ Causes retain cycle
+// ❌ Causes a retain cycle when self stores the completion block
 [self fetchDataWithCompletion:^(Data *data) {
     [self processData:data];
 }];
@@ -46,19 +46,19 @@ All Objective-C block retain cycles fit into 4 patterns:
 __weak typeof(self) weakSelf = self;
 [self fetchDataWithCompletion:^(Data *data) {
     __strong typeof(weakSelf) strongSelf = weakSelf;
-    if (!strongSelf) return;
-    [strongSelf processData:data];
+    if (strongSelf) {
+        [strongSelf processData:data];
+    }
 }];
 ```
 
 ### Why Weak Alone Isn't Enough
 
-`__weak` allows nil during block execution. `__strong` inside block keeps object alive for block's duration — preventing mid-execution crashes.
+`__weak` can become nil between two statements in the block. Copying it into a `__strong` local keeps the object alive and consistent for the block's duration, so the block runs completely or, if the object is already gone, not at all.
 
 ### Mandatory Rules
 
 - Every block referencing self MUST use weak-strong (unless method returns immediately)
-- Every block property MUST be nil'd in dealloc
 - Every timer with block MUST be invalidated in dealloc
 - Network callbacks to singletons MUST use weak-strong
 

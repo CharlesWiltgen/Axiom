@@ -36,7 +36,7 @@ Questions you can ask your assistant that will draw from this skill:
 ### Common Leak Patterns
 
 1. **Timer leaks** (about 50% of leaks) – Repeating timers the run loop keeps alive; `[weak self]` alone doesn't stop them, so invalidate them or use a Combine timer
-2. **Observer and notification leaks** (about 25%) – Observers that are never removed
+2. **Observer and notification leaks** (about 25%) – Block-based observers whose token is never removed
 3. **Closure capture leaks** (about 15%) – `self` captured strongly in stored closures and callback arrays
 4. **Strong reference cycles** – Objects that hold each other through closures
 5. **View and layout callback leaks** – Closures that capture view controllers, where a weak delegate would do
@@ -107,6 +107,6 @@ This page documents the `memory-debugging` skill in the `axiom-performance` suit
 
 ## Resources
 
-**WWDC**: 2021-10180, 2020-10078, 2018-416
+**WWDC**: 2021-10180, 2018-416
 
 **Docs**: /xcode/gathering-information-about-memory-use, /metrickit/mxbackgroundexitdata

@@ -57,7 +57,7 @@ This page documents the `metrickit-ref` skill (in the `axiom-performance` suite)
 
 ## Related
 
-- [app-store-connect-ref](/reference/app-store-connect-ref) – Crash and metrics analysis in the App Store Connect web dashboard
+- [app-store-connect-ref](/reference/app-store-connect-ref) – Where crash reports and power and performance metrics from your users live (Xcode Organizer and App Store Connect)
 - [xctrace-ref](/reference/xctrace-ref) – Command-line Instruments profiling during development
 - [axsym](/reference/axsym-ref) – Symbolicating MetricKit JSON and `.ips` crash files on your Mac
 - [Memory Debugging](/skills/debugging/memory-debugging) – Finding the memory growth behind jetsam and memory-limit exits

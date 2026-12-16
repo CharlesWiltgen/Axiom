@@ -250,7 +250,7 @@ High battery drain on cellular only?
    ├─ Respecting allowsConstrainedNetworkAccess?
    │  └─ Fix: Set to false for non-essential requests
    │
-   └─ Checking ProcessInfo.processInfo.isLowDataModeEnabled?
+   └─ Checking NWPath.isConstrained (Network framework)?
       └─ Fix: Reduce payload sizes, defer non-essential transfers
 ```
 
@@ -363,9 +363,9 @@ Use this when you need fast answers:
 | Missing stopUpdatingLocation | Add stop call | 2 min |
 | No Dark Mode | Add asset variants | 30 min |
 | Audio session always active | Add setActive(false) | 5 min |
-| Polling on a timer (e.g. every 5s) | Convert to push — polling uses ~100x more energy than push | 2-4 hours |
+| Polling on a timer (e.g. every 5s) | Convert to push — the radio then wakes only when there is new data | 2-4 hours |
 | Background push waking the radio | Send `apns-priority: 5` so the system batches/coalesces delivery | server-side |
-| Off-screen CADisplayLink at high fps | Cap with `preferredFrameRateRange` (~20% GPU savings) or pause when off-screen | 5 min |
+| Off-screen CADisplayLink at high fps | Pause it when off-screen; cap visible secondary animations with `preferredFrameRateRange` | 5 min |
 
 ---
 

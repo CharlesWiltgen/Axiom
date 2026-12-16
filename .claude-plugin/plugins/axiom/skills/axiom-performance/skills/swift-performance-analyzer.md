@@ -44,10 +44,10 @@ Grep for:
 ```
 Grep for:
   - `for `, `while `, `forEach` — loops (potential hot paths)
-  - `func.*(_ .*:` — functions with value-type parameters (copy candidates)
+  - `func.*[(]_ .*:` — functions with value-type parameters (copy candidates)
   - `await ` inside loops — actor hop overhead
-  - `.append(`, `.reserveCapacity` — collection growth patterns
-  - `weak var`, `[weak self]` — ARC overhead points
+  - `\.append[(]`, `.reserveCapacity` — collection growth patterns
+  - `weak var`, `\[weak self\]` — ARC overhead points
 ```
 
 ### Step 3: Identify Performance-Sensitive Code
@@ -84,28 +84,28 @@ Run all 8 existing detection patterns. For every grep match, use Read to verify 
 ### 2. Excessive ARC Traffic (CRITICAL)
 
 **Pattern**: Unnecessary weak references, gratuitous self captures
-**Search**: `weak var` where child lifetime < parent lifetime (unowned would work); `[weak self]` that immediately `guard let self` with no early return; closure captures of entire `self` when only one property is needed
+**Search**: `weak var` where child lifetime < parent lifetime (unowned would work); `\[weak self\]` that immediately `guard let self` with no early return; closure captures of entire `self` when only one property is needed
 **Issue**: Atomic operations for weak ~2x slower than unowned; full self captures retain unnecessarily
 **Fix**: Use `unowned` when lifetime guarantees exist; capture specific properties
 
 ### 3. Unspecialized Generics (HIGH)
 
 **Pattern**: Existential types where concrete or opaque types would work
-**Search**: `any ` in function signatures, property types, and collections (`[any Protocol]`); generic functions in hot paths without `@_specialize` hints for common concrete types
+**Search**: `any ` in function signatures, property types, and collections (`\[any `); generic functions in hot paths without `@specialized` hints for common concrete types
 **Issue**: Witness table overhead, heap allocation for existential containers, ~10x slower than specialized
-**Fix**: Use `some` instead of `any` where possible; use generic constraints instead of existential collections; add `@_specialize(where T == ConcreteType)` for hot-path generics called with few concrete types
+**Fix**: Use `some` instead of `any` where possible; use generic constraints instead of existential collections; add `@specialized(where T == ConcreteType)` for hot-path generics called with few concrete types
 
 ### 4. Collection Inefficiencies (MEDIUM)
 
 **Pattern**: Missing capacity reservation, suboptimal collection types
-**Search**: Loops with `.append(` without prior `reserveCapacity`; `Array<T>` that could be `ContiguousArray<T>` (no ObjC interop); `for element in array` where `array.lazy.filter` would short-circuit; `func hash(into` with expensive computations (string concatenation, nested hashing)
+**Search**: Loops with `\.append[(]` without prior `reserveCapacity`; `Array<T>` that could be `ContiguousArray<T>` (no ObjC interop); `for element in array` where `array.lazy.filter` would short-circuit; `func hash[(]into` with expensive computations (string concatenation, nested hashing)
 **Issue**: Multiple reallocations, NSArray bridging, unnecessary full iteration, expensive hash functions in hot-path dictionaries
 **Fix**: Reserve capacity, use ContiguousArray for pure Swift, use lazy for short-circuit, optimize `hash(into:)` implementations
 
 ### 5. Actor Isolation Overhead (HIGH)
 
 **Pattern**: Fine-grained actor calls in loops, async without suspension
-**Search**: `await actorMethod()` inside `for`/`while` loops; `async func` that contains no `await`; actor methods accessing only immutable state (could be `nonisolated`)
+**Search**: `await actorMethod()` inside `for`/`while` loops; functions declared `async` (`func .*[)] async`) that contain no `await`; actor methods accessing only immutable state (could be `nonisolated`)
 **Issue**: Each actor hop costs ~100μs; async overhead for operations that never suspend
 **Fix**: Batch actor operations, remove unnecessary async, mark immutable access as nonisolated, use `@concurrent` (Swift 6.2+) for CPU work that should run off the actor
 
@@ -242,7 +242,7 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details
 - `weak var delegate` that is genuinely optional (delegate may be deallocated first)
 - `any Protocol` in cold paths (configuration, setup, one-shot initialization)
 - Arrays that grow to <100 items without reserveCapacity
-- `async func` that wraps a single `await` call (legitimate async wrapper)
+- An `async` function that wraps a single `await` call (legitimate async wrapper)
 - ContiguousArray not used when ObjC bridging is needed
 - @inlinable absent on internal (non-public) functions
 - Large structs that are created once and never copied (stored in @State, let binding)

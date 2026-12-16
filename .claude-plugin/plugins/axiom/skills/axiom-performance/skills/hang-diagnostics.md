@@ -1,7 +1,7 @@
 
 # Hang Diagnostics
 
-Systematic diagnosis and resolution of app hangs. A hang occurs when the main thread is blocked for more than 1 second, making the app unresponsive to user input.
+Systematic diagnosis and resolution of app hangs. A hang occurs when the main thread is busy or blocked long enough that the app stops responding to user input; most of Apple's tools report it once the main run loop is unresponsive for more than 250 ms.
 
 ## Why axsym rejected my hang .ips
 
@@ -21,10 +21,10 @@ axsym's `crash` subcommand explicitly rejects `.ips` files of type `hang` becaus
 
 ## What Is a Hang
 
-A **hang** is when the main runloop cannot process events for more than 1 second. The user taps, but nothing happens.
+A **hang** is when the main runloop cannot process events for more than 250 ms — the threshold most of Apple's tools use, including Organizer's hang rate (the Hangs instrument also lets you pick a lower one). Organizer hang *reports* with backtraces are captured only for hangs of 1 s or longer. The user taps, but nothing happens.
 
 ```
-User taps → Main thread busy/blocked → Event queued → 1+ second delay → HANG
+User taps → Main thread busy/blocked → Event queued → >250 ms delay → HANG
 ```
 
 **Key distinction**: The main thread handles ALL user input. If it's busy or blocked, the entire UI freezes.
@@ -33,9 +33,9 @@ User taps → Main thread busy/blocked → Event queued → 1+ second delay → 
 
 | Issue | Duration | User Experience | Tool |
 |-------|----------|-----------------|------|
-| **Hang** | >1 second | App frozen, unresponsive | Time Profiler, System Trace |
+| **Hang** | >250 ms | App frozen, unresponsive | Time Profiler, System Trace |
 | **Hitch** | 1-3 frames (16-50ms) | Animation stutters | Animation Hitches instrument |
-| **Lag** | 100-500ms | Feels slow but responsive | Time Profiler |
+| **Lag** | 100-250 ms | Feels slow but responsive | Time Profiler |
 
 **This skill covers hangs.** For hitches, see `axiom-swiftui` (performance reference). For general lag, see `axiom-performance (skills/performance-profiling.md)`.
 
@@ -168,13 +168,14 @@ The answer is now "`ImageStore.thumbnail(for:)` runs ~2.9s on the main thread" (
 1. **Launch Instruments** → Select System Trace template
 2. **Record during hang** → Capture thread states
 3. **Find main thread** → Filter to main thread
-4. **Look for red/orange** → Blocked states
+4. **Look for gray** → Blocked states (red and orange mean the thread wants CPU, not that it is waiting)
 5. **Examine blocking reason** → Lock, semaphore, IPC
 
 **Thread states**:
 - **Running (blue)**: Executing code
-- **Preempted (orange)**: Runnable but not scheduled
-- **Blocked (red)**: Waiting for resource
+- **Preempted (orange)**: Interrupted by higher-priority work
+- **Runnable (red)**: Has work scheduled but no CPU available
+- **Blocked (gray)**: Waiting for a resource
 
 ## Common Hang Patterns and Fixes
 
@@ -342,8 +343,9 @@ func application(_ application: UIApplication,
     return true
 }
 
-func applicationDidBecomeActive(_ application: UIApplication) {
-    // Defer non-essential work
+// UIWindowSceneDelegate — applicationDidBecomeActive(_:) is deprecated and not called under UIScene lifecycle
+func sceneDidBecomeActive(_ scene: UIScene) {
+    // Defer non-essential work (runs on every activation — guard work that should run once)
     Task {
         await loadUserDataInBackground()
     }
@@ -384,7 +386,7 @@ func processImage(_ image: UIImage) {
 The Organizer shows aggregated hang data from users who opted into sharing diagnostics.
 
 **Reading the report**:
-1. **Hang Rate**: Hangs per day per device
+1. **Hang Rate**: Seconds per hour the app is unresponsive, counting only hangs over 250 ms (median and 90th percentile)
 2. **Call Stack**: Where the hang occurred
 3. **Device/OS breakdown**: Which configurations affected
 

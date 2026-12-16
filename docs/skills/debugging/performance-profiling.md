@@ -156,4 +156,4 @@ This page documents the `performance-profiling` skill in the `axiom-performance`
 
 **WWDC**: 2023-10160, 2024-10217, 2025-308, 2025-312, 2026-258, 2026-268, 2026-243
 
-**Docs**: /library/archive/documentation/cocoa/conceptual/coredataperformance, /library/archive/technotes/tn2224, /os/ossignposter, /xctest/xctestcase/measure, /xcode/analyzing-cpu-profiles-with-call-tree-views, /xcode/improving-your-app-s-performance
+**Docs**: /library/archive/documentation/cocoa/conceptual/coredata/performance.html, /os/ossignposter, /xctest/xctestcase/measure(metrics:options:block:), /xcode/analyzing-cpu-profiles-with-call-tree-views, /xcode/improving-your-app-s-performance

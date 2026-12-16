@@ -42,17 +42,17 @@ From WWDC 2024-10217 — the organizing mental model for all optimizations:
 
 ### Core Topics
 
-1. **Noncopyable Types** – Swift 6 `~Copyable` for types that should never be copied
-2. **Copy-on-Write** – Use `isKnownUniquelyReferenced()`, `reserveCapacity()`, and avoid defensive copies
-3. **Value vs Reference** – Structs under 64 bytes are fast; larger need indirect storage
-4. **ARC Optimization** – `unowned` is ~2x faster than `weak`; closure capture costs (escaping vs non-escaping)
+1. **Noncopyable Types** – `~Copyable` (Swift 5.9+) for types that should never be copied
+2. **Copy-on-Write** – Use `isKnownUniquelyReferenced()`, `reserveCapacity()`, and recognize defensive copies
+3. **Value vs Reference** – Structs ≤ 64 bytes inline are fast (an `Array` counts 8 bytes, whatever it holds); larger need indirect storage
+4. **ARC Optimization** – `unowned` is cheaper than `weak` but still reference-counted; closure capture costs (escaping vs non-escaping)
 5. **Generics** – Use `some` over `any` for static dispatch
-6. **Collection Performance** – `ContiguousArray` is ~15% faster than `Array`; InlineArray for fixed sizes
-7. **Concurrency** – Actor hops cost ~100μs; batch calls
+6. **Collection Performance** – `ContiguousArray` for class elements that never bridge; InlineArray for fixed sizes
+7. **Concurrency** – Every cross-isolation actor call is a hop; batch calls
 8. **Memory Layout** – Struct padding, exclusivity checks, cache-friendly data structures
 9. **Span Types** – Safe zero-copy memory access with OutputSpan for initialization
 
-Each topic ships with before/after code patterns, measured costs, and a code-review checklist — those live in the skill itself.
+Each topic ships with before/after code patterns, their costs, and a code-review checklist — those live in the skill itself.
 
 ## Related
 

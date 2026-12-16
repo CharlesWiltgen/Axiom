@@ -15,7 +15,7 @@ Launches the **swift-performance-analyzer** agent to surface Swift-language perf
 
 1. **ARC issues** – `weak` where `unowned` would do, `[weak self]` that is immediately unwrapped, and closures that capture all of `self` for one property
 2. **Allocation patterns** – `append` in loops without `reserveCapacity`, `Array` where `ContiguousArray` would do, and expensive `hash(into:)` implementations
-3. **Generic specialization** – hot-path generics called with only one or two concrete types and no `@_specialize` hint
+3. **Generic specialization** – hot-path generics called with only one or two concrete types and no `@specialized` hint
 4. **Existential overhead** – `any Protocol` parameters where `some Protocol` would specialize
 5. **Copies and COW pitfalls** – large struct parameters that a function stores or mutates without `consuming` or `inout`, and custom copy-on-write types that mutate without checking `isKnownUniquelyReferenced`
 

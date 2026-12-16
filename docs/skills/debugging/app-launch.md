@@ -39,14 +39,14 @@ Three phases, mapped to the App Life Cycle timeline in Instruments:
 ### Launch types and how to reproduce each
 
 - **Cold** – reboot, wait, launch
-- **Warm** – force-quit, wait, launch (Apple's recommended measurement — most consistent)
+- **Warm** – force-quit, wait, launch (Apple's recommended measurement — more consistent than cold)
 - **Hot / resume** – background and return; *not a launch*, don't measure it as one
 - **Notification launch** – background, send a push, tap it
 
-### Measurement hygiene and a no-Instruments triage path
+### Measurement hygiene and a deadline triage path
 
 - Why an unstable baseline tells you nothing: reboot, Release build, airplane mode, stable iCloud, fixed mock data, oldest supported device, measure warm launches, and "profiling ≠ measuring"
-- A deadline-mode path when you can't profile: `DYLD_PRINT_STATISTICS=1` for a zero-setup pre-main breakdown, a launch-path code-review checklist, device bisection, and a fast `XCTApplicationLaunchMetric` verify
+- A deadline-mode path when you can't do a full profiling pass: one App Launch trace for the pre-main split (`DYLD_PRINT_STATISTICS` no longer prints anything), a launch-path code-review checklist, device bisection, and a fast `XCTApplicationLaunchMetric` verify
 
 ### Tools
 
@@ -66,7 +66,7 @@ Three phases, mapped to the App Life Cycle timeline in Instruments:
 ### Push-notification launch
 
 - Targets: tap → first pixel ≈ 200 ms, tap → interactive ≈ 1 s
-- Keep heavy work out of `UNUserNotificationCenter` handlers; cache deep-link routing; treat background-app-refresh pre-warming as opportunistic; profile the notification path on a real device
+- Keep heavy work out of `UNUserNotificationCenter` handlers; cache deep-link routing; treat system prewarming as opportunistic; profile the notification path on a real device
 
 ### Common launch mistakes
 
