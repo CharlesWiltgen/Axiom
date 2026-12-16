@@ -412,6 +412,57 @@ function workflowCommand(source: string, key: string): string {
   return legacy;
 }
 
+type OracleCapture = { argv: string[]; stdout: string };
+
+function replayCapture(
+  replay: string,
+  format: string,
+  target: string,
+  configuration: string,
+  sdk: string,
+): OracleCapture {
+  const captures = JSON.parse(fs.readFileSync(replay, "utf8"));
+  const matching = captures.filter(
+    (c: {
+      format: string;
+      exit: number;
+      selection: {
+        target: string;
+        configuration: string;
+        sdk: string;
+        arch: string;
+      };
+    }) =>
+      c.exit === 0 &&
+      c.format === format &&
+      c.selection.target === target &&
+      c.selection.configuration === configuration &&
+      c.selection.sdk === sdk &&
+      c.selection.arch === "arm64",
+  );
+  assert.equal(
+    matching.length,
+    1,
+    "Need exactly one independently recorded oracle",
+  );
+  return matching[0];
+}
+
+// Xcode reports ONLY_ACTIVE_ARCH=NO for Debug when settings are queried with
+// -scheme (no destination or a generic one) and the declared YES with -target,
+// which is the query build-performance.md documents (measured on Xcode 27.3).
+function settingsQueryForm(
+  format: string,
+  target: string,
+  configuration: string,
+  sdk: string,
+): "scheme" | "target" {
+  const replay = process.env.AXIOM_PROJECT_ORACLE_REPLAY;
+  if (!replay) return "target";
+  const { argv } = replayCapture(replay, format, target, configuration, sdk);
+  return argv.includes("-scheme") ? "scheme" : "target";
+}
+
 function captureWorkflowSettings(
   directory: string,
   format: string,
@@ -423,33 +474,9 @@ function captureWorkflowSettings(
   const file = path.join(project, `project.${format}`);
   const replay = process.env.AXIOM_PROJECT_ORACLE_REPLAY;
   if (replay) {
-    const captures = JSON.parse(fs.readFileSync(replay, "utf8"));
-    const matching = captures.filter(
-      (c: {
-        format: string;
-        exit: number;
-        selection: {
-          target: string;
-          configuration: string;
-          sdk: string;
-          arch: string;
-        };
-      }) =>
-        c.exit === 0 &&
-        c.format === format &&
-        c.selection.target === target &&
-        c.selection.configuration === configuration &&
-        c.selection.sdk === sdk &&
-        c.selection.arch === "arm64",
-    );
-    assert.equal(
-      matching.length,
-      1,
-      "Need exactly one independently recorded oracle",
-    );
-    const records = JSON.parse(matching[0].stdout);
-    const originalProject =
-      matching[0].argv[matching[0].argv.indexOf("-project") + 1];
+    const oracle = replayCapture(replay, format, target, configuration, sdk);
+    const records = JSON.parse(oracle.stdout);
+    const originalProject = oracle.argv[oracle.argv.indexOf("-project") + 1];
     for (const record of records) {
       assert.equal(record.buildSettings.PROJECT_FILE_PATH, originalProject);
       record.buildSettings.PROJECT_FILE_PATH = project;
@@ -825,7 +852,11 @@ describe("project workflow regressions", { skip: !regressions }, () => {
             assert.equal(result.status, 0);
             const expected = {
               SWIFT_COMPILATION_MODE: "singlefile",
-              ONLY_ACTIVE_ARCH: "NO",
+              ONLY_ACTIVE_ARCH:
+                settingsQueryForm(format, "Primary", "Debug", "iphoneos") ===
+                "scheme"
+                  ? "NO"
+                  : "YES",
               DEBUG_INFORMATION_FORMAT: "dwarf",
               GCC_PREPROCESSOR_DEFINITIONS: "DEBUG=1",
             }[setting];
