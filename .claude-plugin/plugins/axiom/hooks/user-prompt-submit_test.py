@@ -1016,6 +1016,81 @@ class TestPositiveRouting(unittest.TestCase):
         self.assertIn("axiom-security", routed_skills(
             "Should my lock screen Siri intent require authentication?"))
 
+    def test_security_digital_credentials(self):
+        for prompt in (
+            "How do I add Verify with Wallet to my app?",
+            "Check the customer is over 21 using the ID in their Apple Wallet",
+            "Our website requests a mobile driver's license with the Digital Credentials API",
+            "Build an identity document provider that answers OpenID4VP requests",
+            "Validate the mdoc DeviceResponse from PKIdentityAuthorizationController",
+            "Register our employee badge as a verifiable credential",
+            "Check the customer is 21 or older with their ID in Apple Wallet",
+            "Let users present their ID from Wallet in my app",
+            "Is the government ID in Wallet supported on iPad?",
+            "Parse the ISO 18013-5 mdoc response on the server",
+            "How do I use VerifyIdentityWithWalletButton in SwiftUI?",
+            "Add a Digital ID verification flow to my app",
+            "Request the user's national ID from Wallet",
+            "Support the EU PID in my identity app",
+            "Issue SD-JWT VCs from my app",
+            "Request an mDL from the user",
+            "Support passport verification with Wallet",
+        ):
+            with self.subTest(prompt=prompt):
+                self.assertIn("axiom-security", routed_skills(prompt))
+
+    def test_payments_tap_to_present_id(self):
+        for prompt in (
+            "MobileDocumentReader for Tap to Present ID",
+            "Tap to Present ID with Verifier API on iPhone",
+            "Check the user's ID with ProximityReader on iPhone",
+        ):
+            with self.subTest(prompt=prompt):
+                self.assertIn("axiom-payments", routed_skills(prompt))
+
+    def test_payments_ignores_tap_to_present_a_view(self):
+        for prompt in (
+            "Add a tap to present gesture that shows a sheet in SwiftUI",
+            "Use a tap to present the detail view modally",
+            "I want tap to present a popover on iPad",
+        ):
+            with self.subTest(prompt=prompt):
+                self.assertNotIn("axiom-payments", routed_skills(prompt))
+
+    def test_security_digital_credentials_ignores_pass_merchant_and_crypto_ids(self):
+        for prompt in (
+            "Add Apple Pay checkout to my app",
+            "Create a boarding pass for Apple Wallet",
+            "Show an order tracking card in Wallet after purchase",
+            "How do I read the pass ID from the Wallet pass?",
+            "Configure my Apple Pay merchant ID in Wallet & Apple Pay settings",
+            "Add the boarding pass ID in Apple Wallet",
+            "Our Apple Pay wallet id is wrong",
+            "How do I persist wallet IDs for my crypto app in SwiftData?",
+            "Store the user ID in wallet table in Core Data",
+            "Write the man page for my Swift CLI tool in mdoc format",
+            "Match our brand identity colors on the Wallet pass",
+            "Wallet pass shows the wrong identity of the event organizer",
+            "Show the wallet balance next to the user's identity avatar",
+            "Sign in with Apple identity token then add a pass to Wallet",
+            "My USB driver crashes when the wallet app opens",
+            "How do I show the pass age in the wallet list?",
+            "Our crypto wallet supports government bonds",
+            "Write man pages in mdoc and open a pull request",
+            "Convert the mdoc source to HTML and verify output",
+            "Store the view state id in the wallet screen",
+            "Restore the wallet state ID after relaunch",
+            "Save the photo ID from PHAsset into the wallet pass",
+            "The wallet screen shows the user's photo id thumbnail from Photos",
+            "Over 18 passes in my wallet make the app lag",
+            "Fetch my id from wallet table in SQLite",
+            "Read an mdl file with Model I/O and render it in SceneKit",
+            "Import MDL meshes and request a texture load",
+            "The mdl mesh renders wrong for the user",
+        ):
+            with self.subTest(prompt=prompt):
+                self.assertNotIn("axiom-security", routed_skills(prompt))
+
     def test_apple_docs(self):
         self.assertIn("axiom-apple-docs", routed_skills(
             "Does iOS 26 exist? What WWDC 2025 sessions cover this?"))
