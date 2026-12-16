@@ -160,7 +160,7 @@ Use Glob to find Xcode project files:
 
 ### Step 2: Select the Project and Build Context
 
-Use `xcproject inspect --root .` if available, or Glob for `**/*.xcodeproj/project.pbxproj` and `**/*.xcodeproj/project.xcproj`. Clarify multiple projects/targets. Follow the shared build-performance selection workflow above; shell variables do not persist across tool calls. Retain included xcconfig files and project/target conditions when reading declarations.
+Use `xcproject discover --root .` and then `xcproject inspect --project <path>` if available, or Glob for `**/*.xcodeproj/project.pbxproj` and `**/*.xcodeproj/project.xcproj`. Clarify multiple projects/targets. Follow the shared build-performance selection workflow above; shell variables do not persist across tool calls. Retain included xcconfig files and project/target conditions when reading declarations.
 
 ### Step 3: Scan Effective Build Settings
 

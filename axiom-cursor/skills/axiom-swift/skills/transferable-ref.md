@@ -261,7 +261,7 @@ CodableRepresentation(contentType: .profile)
     .visibility(.ownProcess)  // Only within this app
 ```
 
-Options: `.all` (default), `.team` (same developer team), `.group` (same App Group, macOS), `.ownProcess` (same app only)
+Options: `.all` (default), `.team` (same developer team; not macOS), `.group` (same App Group; macOS only), `.ownProcess` (same app only)
 
 ### Suggested File Name
 
@@ -340,10 +340,10 @@ Text(profile.name)
     }
 ```
 
-**Keeping the item's identity — from 27.3 (iOS, macOS, visionOS):** when the item is `Transferable & Identifiable` (with a `Sendable` ID), new `draggable(_:)`, `draggable(_:preview:)`, `draggable(_:containerNamespace:)`, and `draggable(_:containerNamespace:preview:)` overloads store its ID in the drag session. Drop destinations in the same app read it with `DropSession.LocalSession.draggedItemIDs(for:)`, and an enclosing `dragContainer(for:in:_:)` uses it to identify the item. They need the Xcode 27.3 SDK. With a deployment target below 27.3, an existing `draggable(item)` call still compiles, against the older overload (checked at iOS 26.0), so it doesn't record the ID; call it inside `if #available(iOS 27.3, macOS 27.3, *)` to get the new one. The `containerNamespace:` forms need the same gate.
+**Keeping the item's identity — from 27.3 (iOS, macOS, visionOS):** when the item is `Transferable & Identifiable` (with a `Sendable` ID), new `draggable(_:)`, `draggable(_:preview:)`, `draggable(_:containerNamespace:)`, and `draggable(_:containerNamespace:preview:)` overloads store its ID in the drag session. Drop destinations in the same app read it with `DropSession.LocalSession.draggedItemIDs(for:)`, and an enclosing `dragContainer(for:in:_:)` uses it to identify the item. They need the Xcode 27.3 SDK. With a deployment target below 27.3, an existing `draggable(item)` call still compiles, against the older overload (checked at iOS 26.0), so it doesn't record the ID; call it inside `if #available(iOS 27.3, macOS 27.3, visionOS 27.3, *)` to get the new one. The `containerNamespace:` forms need the same gate.
 
 ```swift
-@available(iOS 27.3, macOS 27.3, *)
+@available(iOS 27.3, macOS 27.3, visionOS 27.3, *)
 struct Shelf: View {
     let books: [Book]
     @Namespace private var shelf
@@ -361,14 +361,14 @@ struct Shelf: View {
 ```swift
 Color.clear
     .frame(width: 200, height: 200)
-    .dropDestination(for: Profile.self) { profiles, location in
-        guard let profile = profiles.first else { return false }
+    .contentShape(Rectangle())
+    .dropDestination(for: Profile.self) { profiles, session in
+        guard let profile = profiles.first else { return }
         self.droppedProfile = profile
-        return true
-    } isTargeted: { isTargeted in
-        self.isDropTargeted = isTargeted
     }
 ```
+
+The action receives a `DropSession` (location, phase, item count) and returns nothing. To highlight the target, read `session.phase` in `.onDropSessionUpdated { session in … }` (iOS and visionOS 27; no gate needed on macOS). The older `dropDestination(for:action:isTargeted:)`, whose action takes a `CGPoint` and returns `Bool`, is marked for deprecation in favor of this form; on iOS 26 it is still the only `dropDestination` form with an `isTargeted:` callback.
 
 **Multiple item types** — use an enum wrapper conforming to `Transferable` rather than stacking `.dropDestination` modifiers (stacking may cause only the outermost handler to fire):
 
@@ -391,7 +391,6 @@ myView
             case .text(let str): handleString(str)
             }
         }
-        return true
     }
 ```
 
@@ -623,7 +622,6 @@ FileRepresentation(importedContentType: .movie) { received in
             timeline[index].thumbnail = thumbnail   // mutate the stored element, not a copy
         }
     }
-    return true
 }
 ```
 

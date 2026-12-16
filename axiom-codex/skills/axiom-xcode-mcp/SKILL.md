@@ -144,7 +144,7 @@ User: "Can I render SwiftUI previews via MCP?"
 -> Read: `skills/xcode-mcp-tools.md` (workflow), then `skills/xcode-mcp-ref.md` (params)
 
 User: "Cursor can't parse Xcode's MCP responses"
--> Read: `skills/xcode-mcp-setup.md` (schema compliance section)
+-> Read: `skills/xcode-mcp-setup.md` (Cursor section)
 
 ## Resources
 

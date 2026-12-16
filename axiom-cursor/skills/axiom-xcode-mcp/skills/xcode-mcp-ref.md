@@ -43,10 +43,10 @@ during a session; re-list when a tool is missing.
 `XcodeListTemplates`, `DocumentationSearch` and the same three device-interaction tools. Pass the
 identifier, not a path: the `workspaceIdentifier` description names only identifiers, though
 `XcodeListWorkspaces` still says "(or absolute path)"; paths are untested. A call without the
-identifier fails and names the valid ones:
+identifier fails with an error like this one, which names the valid ones:
 
 ```
-Error: workspaceIdentifier is required for this action. Choose from the following open
+Error: workspaceIdentifier is required. Choose from the following open
 workspaces, or open one with XcodeOpenWorkspace:
 * workspaceIdentifier: workspace-Gxw7GRzGoI, workspacePath: /path/to/MyApp.xcodeproj
 ```
@@ -111,7 +111,7 @@ Creates a new Xcode project from a template.
 
 - **Returns**: `createdTargets`*, `projectPath`*
 
-- **Notes**: Params are `productName` and `destinationPath` — **not** `projectName`/`outputPath`. Wrong names return `The data couldn't be read because it is missing.`
+- **Notes**: Params are `productName` and `destinationPath` — **not** `projectName`/`outputPath`. Wrong names return `The data couldn’t be read because it is missing.`
 
 ### XcodeListTemplates
 
@@ -189,7 +189,7 @@ Edits files in the Xcode project by replacing text content.
 
 - **Returns**: `editsApplied`*, `filePath`*, `modifiedContentLength`*, `originalContentLength`*, `success`*, `message`
 
-- **Notes**: `oldString`/`newString` use literal characters: if `XcodeRead` shows `\d`, pass `\d`. One replacement unless `replaceAll` is true.
+- **Notes**: `oldString`/`newString` use literal characters, while `XcodeRead` output is JSON-escaped: if `XcodeRead` shows `\\d`, pass `\d`. One replacement unless `replaceAll` is true.
 
 ### XcodeGlob (attached)
 
@@ -203,7 +203,7 @@ Finds files in the Xcode project structure matching wildcard patterns.
 
 Searches for text patterns in files within the Xcode project structure using regex.
 
-- **Params** (+ `tabIdentifier`): `pattern`* — Text to search for using regex; `glob` — Only search files matching this pattern; `headLimit` — Stop after N results; `ignoreCase` — Ignore case when matching; `linesAfter` — Show N lines after each match for context; `linesBefore` — Show N lines before each match for context; `linesContext` — Show N lines both before and after each match; `multiline` — Allow patterns to span multiple lines; `outputMode` — What to return: content, files_with_matches, or count (default: files_with_matches); `path` — Where to search - file or directory in project (defaults to root); `showLineNumbers` — Show line numbers with results (content mode only); `type` — Shortcut for common file types (swift, js, py, etc.)
+- **Params** (+ `tabIdentifier`): `pattern`* — Text to search for using regex; `glob` — Only search files matching this pattern; `headLimit` — Stop after N results; `ignoreCase` — Ignore case when matching; `linesAfter` — Show N lines after each match for context; `linesBefore` — Show N lines before each match for context; `linesContext` — Show N lines both before and after each match; `multiline` — Allow patterns to span multiple lines; `outputMode` — `content`, `filesWithMatches` or `count` (the enum; the description spells the default `files_with_matches`); `path` — Where to search - file or directory in project (defaults to root); `showLineNumbers` — Show line numbers with results (content mode only); `type` — Shortcut for common file types (swift, js, py, etc.)
 
 - **Returns**: `matchCount`*, `pattern`*, `results`*, `searchPath`*, `truncated`*, `message`, `packageDependencies`
 
@@ -253,7 +253,7 @@ Gets the log of the current or most recently finished build.
 
 - **Returns**: `buildIsRunning`*, `buildLogEntries`*, `buildResult`*, `fullLogPath`*, `totalFound`*, `truncated`*, `message`
 
-- **Notes**: Filter server-side with `severity`, `pattern` (regex on message), and `glob` (on issue path) rather than post-processing the raw log.
+- **Notes**: Filter server-side with `severity`, `pattern` and `glob` rather than post-processing the raw log.
 
 ### XcodeRefreshCodeIssuesInFile
 
@@ -704,6 +704,6 @@ Searches Apple Developer Documentation using semantic matching.
 
 ## Resources
 
-**Docs**: /xcode/mcp-server, /xcode/giving-external-agents-access-to-xcode
+**Docs**: /xcode/giving-external-agents-access-to-xcode
 
 **Skills**: axiom-xcode-mcp (skills/xcode-mcp-setup.md), axiom-xcode-mcp (skills/xcode-mcp-tools.md), axiom-tools (skills/device-control-ref.md), axiom-tools (skills/axui-ref.md)

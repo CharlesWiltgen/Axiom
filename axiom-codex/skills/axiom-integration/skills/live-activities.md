@@ -1,7 +1,7 @@
 
 # Live Activities (ActivityKit) — Discipline
 
-Live Activities show glanceable, persistent, current-state information about an ongoing event on the Lock Screen, in the Dynamic Island, and in StandBy — plus Apple Watch Smart Stack (one modifier), automatically CarPlay and the Mac menu bar, and — from Mac apps themselves — the Mac's Dynamic Island. They are built *in* a widget extension (they share WidgetKit rendering), but the runtime lifecycle is driven by **ActivityKit** from your app and your server.
+Live Activities show glanceable, persistent, current-state information about an ongoing event on the Lock Screen, in the Dynamic Island, and in StandBy — plus, automatically, the Apple Watch Smart Stack (one modifier adds a custom layout), CarPlay and the Mac menu bar, and — from Mac apps themselves — the Mac's Dynamic Island. They are built *in* a widget extension (they share WidgetKit rendering), but the runtime lifecycle is driven by **ActivityKit** from your app and your server.
 
 ## Core mental model
 
@@ -133,7 +133,7 @@ Buttons and toggles inside a Live Activity must use `Button(intent:)` / `Toggle(
 
 ## Other surfaces
 
-- `.supplementalActivityFamilies([.small])` on your `ActivityConfiguration` → Apple Watch Smart Stack (watchOS 11+)
+- Apple Watch Smart Stack shows the activity **automatically** (compact leading and trailing views); `.supplementalActivityFamilies([.small])` on your `ActivityConfiguration` opts in to a custom watch layout
 - CarPlay and the Mac menu bar (macOS Tahoe 26+) surface a paired iPhone's Live Activity **automatically** — no code or modifier (WWDC25 session 216)
 - **Mac apps' own Live Activities** — see below.
 

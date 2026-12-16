@@ -187,7 +187,7 @@ Test plans allow running the same tests across multiple configurations.
       }
     },
     {
-      "name": "iPad - Landscape",
+      "name": "Long Timeouts",
       "options": {
         "defaultTestExecutionTimeAllowance": 120,
         "testTimeoutsEnabled": true
@@ -258,11 +258,11 @@ After tests complete:
 
 ### Enabling Attachments
 
-In test plan or scheme:
+In the test plan (Automatic Screen Capture and attachment lifetimes):
 
 ```json
 "options": {
-  "systemAttachmentLifetime": "keepAlways",
+  "uiTestingScreenshotsLifetime": "keepAlways",
   "userAttachmentLifetime": "keepAlways"
 }
 ```
@@ -432,6 +432,6 @@ XCTAssertTrue(app.staticTexts["Welcome"].waitForExistence(timeout: 10))
 
 **WWDC**: 2025-344, 2023-10175, 2019-413
 
-**Docs**: /xcuiautomation/recording-ui-automation-for-testing, /xctest/xcuiapplication
+**Docs**: /xcuiautomation/recording-ui-automation-for-testing, /xcuiautomation/xcuiapplication
 
 **Skills**: See `skills/xctest-automation.md`, `skills/ui-testing.md`

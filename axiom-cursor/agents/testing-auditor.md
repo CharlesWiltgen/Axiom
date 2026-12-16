@@ -170,12 +170,12 @@ Flag a `.evaluates` test when **any** of these hold:
 
 #### 2.1 Host Application Not Needed
 **Detection**: Unit tests with no UIKit/SwiftUI imports, no XCUIApplication usage
-**Issue**: Launching app adds 20-60 seconds per run
+**Issue**: Launching the host app adds time to every run
 **Fix**: Set Host Application to "None" for pure unit tests
 
 #### 2.2 Tests in App Target
 **Detection**: Test files using `@testable import MyApp` that only test models/services/utilities
-**Issue**: App tests require simulator launch — 60x slower than package tests
+**Issue**: App tests require simulator launch — far slower than package tests
 **Fix**: Extract testable logic into Swift Package, test with `swift test`
 
 #### 2.3 Unnecessary UI Test Overhead
@@ -233,7 +233,7 @@ nonisolated final class MyTests: XCTestCase {
 **Search**: `try!`, `as!`, `!.` on values from system under test
 **Issue**: Crashes obscure actual test failures
 **Fix**: Use `XCTUnwrap` or `try #require`
-**Note**: Do NOT flag force unwraps in `setUp()`, `setUpWithError()`, fixture factories, or known-valid literals (`URL(string: "...")!`, `UUID(uuidString: "...")!`, `NSRegularExpression(pattern: "...")!`).
+**Note**: Do NOT flag force unwraps in `setUp()`, `setUpWithError()`, fixture factories, or known-valid literals (`URL(string: "...")!`, `UUID(uuidString: "...")!`, `try! NSRegularExpression(pattern: "...")`).
 
 ## Phase 3: Reason About Test Completeness
 

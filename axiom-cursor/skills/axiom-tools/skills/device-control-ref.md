@@ -10,8 +10,10 @@ In Cursor, use the native `axui` launcher from a separate Axiom repository check
 
 The Xcode-independent surface for driving simulators and physical devices: which tool owns
 what, and what each one costs to run. Device Hub (the Xcode 27 GUI) is a front-end over
-`devicectl`/`simctl` — every operation has a scriptable, headless counterpart, so a full
-dev/CI loop needs no running Xcode.
+`devicectl`/`simctl` — most operations have a scriptable, headless counterpart, so a full
+dev/CI loop needs no running Xcode. Device Hub-only: CarPlay Simulator and Capture keyboard.
+devicectl and simctl can't rotate or fold an iPhone Duo: use Device Hub, or for fold/unfold
+`XCUIDevice.shared.hinge` in a UI test.
 
 ## Tool map — what each owns, and what it needs
 
@@ -160,7 +162,7 @@ xcrun devicectl device orientation set -d "$SIM" portrait
 
 Verified 2026-09-19: iPhone 17 (iOS 27.0) 1206×2622 → 2622×1206, iPad Pro 11-inch (iOS 27.0) 1668×2420 → 2420×1668, and the app received the new size both times.
 
-- **iPhone Duo ignores it.** `set` prints `New Device Orientation: landscapeLeft`, `get` still reads `portrait`, and nothing rotates — measured closed, and reported open on the inner display too. Duo poses change only through Device Hub's pose controls: axiom-swiftui (skills/iphone-duo.md, Tooling and Testing).
+- **iPhone Duo ignores it.** `set` prints `New Device Orientation: landscapeLeft`, `get` still reads `portrait`, and nothing rotates — measured closed, and reported open on the inner display too. devicectl and simctl can't change a Duo pose; use Device Hub, or set `XCUIDevice.shared.hinge?.angle` from a UI test: axiom-swiftui (skills/iphone-duo.md, Tooling and Testing).
 - **On iPad, only the host can rotate.** An app's own `requestGeometryUpdate` is refused on iPad under the windowing model (`UISceneErrorDomain` 101; axiom-uikit (skills/uikit-modernization.md)), so a test that needs landscape should rotate from the harness with the command above, not from inside the app.
 
 ## Screen capture — screenshot & video
@@ -197,7 +199,7 @@ Reach for these only when devicectl capture doesn't fit — none reach a physica
 
 | Tool | Use | Watch out |
 |------|-----|-----------|
-| `simctl io <udid> screenshot [--type png] [--display <port>] [--mask ignored\|alpha\|black] <file>` | sim PNG; `-` writes to stdout | sim only; `--display` takes a port UUID from `simctl io <udid> enumerate` (not devicectl's `uniqueId`) |
+| `simctl io <udid> screenshot [--type png] [--display <port>] [--mask ignored\|alpha\|black] <file>` | sim PNG; `-` writes to stdout | sim only; `simctl help io` lists screen ID, name, device name, screen UUID, port UUID and `internal`/`external` for `--display` (not devicectl's `uniqueId`); on iPhone Duo only the port UUID from `enumerate` was measured to work — see Display masks and multi-display devices |
 | `simctl io <udid> recordVideo [--codec h264\|hevc] [--mask ignored\|black] <file>` | sim video to a `.mov` | default codec is `hevc` (devicectl defaults `h264`); stop with SIGINT; sim only. `--mask alpha` is accepted but unsupported for video — it renders black |
 | `simctl io <udid> screenConfig power on\|off` | force a sim display off/on | sim only; leaves the framebuffer black until the device is rebooted — see A black capture on a simulator |
 | axui `startRecording` / `stopRecording` | recording of the pinned simulator display in an app session | verify the retained artifact and scope; see axiom-tools (skills/axui-ref.md) |
@@ -257,7 +259,7 @@ xcrun devicectl device info displays -d "$SIM"      # outer is "LCD", inner "LCD
 xcrun devicectl device capture screenshot -d "$SIM" --display-unique-id <uniqueId> --destination outer.png
 ```
 
-The two tools use different identifiers for the same display: simctl wants the **port UUID** from `enumerate`, devicectl the **`uniqueId`** from `info displays`. Guessing names fails — simctl rejects `--display=LCD-2`, and `2`, `4`, and `external` are accepted but hang without a frame.
+The two tools use different identifiers for the same display: simctl wants the **port UUID** from `enumerate` (the only form measured to work here), devicectl the **`uniqueId`** from `info displays`. Guessing names fails — simctl rejects `--display=LCD-2`, and `2`, `4`, and `external` are accepted but hang without a frame.
 
 ## Status bar for screenshots
 

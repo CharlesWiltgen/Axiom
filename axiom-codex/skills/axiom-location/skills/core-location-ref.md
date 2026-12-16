@@ -51,7 +51,7 @@ Task {
             if let location = update.location {
                 // Process location
             }
-            if update.isStationary {
+            if update.stationary {
                 break // Stop when user stops moving
             }
         }
@@ -81,7 +81,7 @@ Choose based on use case. If unsure, use `.default` or omit parameter.
 | Property | Type | Description |
 |----------|------|-------------|
 | `location` | `CLLocation?` | Current location (nil if unavailable) |
-| `isStationary` | `Bool` | True when device stopped moving |
+| `stationary` | `Bool` | True when device stopped moving (`isStationary` is deprecated, renamed to this) |
 | `authorizationDenied` | `Bool` | User denied location access |
 | `authorizationDeniedGlobally` | `Bool` | Location services disabled system-wide |
 | `authorizationRequestInProgress` | `Bool` | Awaiting user authorization decision |
@@ -92,9 +92,9 @@ Choose based on use case. If unsure, use `.default` or omit parameter.
 ### Automatic Pause/Resume
 
 When device becomes stationary:
-1. Final update delivered with `isStationary = true` and valid `location`
+1. Final update delivered with `stationary = true`
 2. Updates pause (saves battery)
-3. When device moves, updates resume with `isStationary = false`
+3. When device moves, updates resume with `stationary = false`
 
 No action required—happens automatically.
 
@@ -127,13 +127,13 @@ let condition = CLMonitor.CircularGeographicCondition(
 await monitor.add(condition, identifier: "ApplePark")
 
 // Await events
-for try await event in monitor.events {
+for try await event in await monitor.events {
     switch event.state {
     case .satisfied:  // User entered region
         handleEntry(event.identifier)
     case .unsatisfied:  // User exited region
         handleExit(event.identifier)
-    case .unknown:
+    case .unknown, .unmonitored:
         break
     @unknown default:
         break
@@ -198,7 +198,7 @@ let allIds = await monitor.identifiers
 | Property | Description |
 |----------|-------------|
 | `identifier` | String identifier of condition |
-| `state` | `.satisfied`, `.unsatisfied`, `.unknown` |
+| `state` | `.satisfied`, `.unsatisfied`, `.unknown`, `.unmonitored` |
 | `date` | When state changed |
 | `refinement` | For wildcard beacons, actual UUID/major/minor detected |
 | `conditionLimitExceeded` | Too many conditions (max 20) |
@@ -348,8 +348,13 @@ On relaunch, recreate sessions immediately in `didFinishLaunchingWithOptions`.
 
 ```swift
 @MainActor
-class LocationManager: NSObject, CLLocationManagerDelegate {
+class LocationManager: NSObject, @MainActor CLLocationManagerDelegate {
     private let manager = CLLocationManager()
+
+    override init() {
+        super.init()
+        manager.delegate = self  // without this, the callback below never fires
+    }
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         switch manager.authorizationStatus {
@@ -473,7 +478,7 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
 ### Legacy Region Monitoring
 
 ```swift
-// Deprecated in iOS 17, use CLMonitor instead
+// Marked to-be-deprecated (no warning yet); use CLMonitor instead
 let region = CLCircularRegion(
     center: coordinate,
     radius: 100,
@@ -588,8 +593,8 @@ Settings → Privacy & Security → Location Services:
 ### Console Filtering
 
 ```bash
-# Filter location logs
-log stream --predicate 'subsystem == "com.apple.locationd"'
+# Filter location logs (subsystems are com.apple.locationd.Core, .Position, …)
+log stream --predicate 'subsystem BEGINSWITH "com.apple.locationd"'
 ```
 
 ---
@@ -739,6 +744,6 @@ struct CompassView: View {
 
 **WWDC**: 2023-10180, 2023-10147, 2024-10212
 
-**Docs**: /corelocation, /corelocation/clmonitor, /corelocation/cllocationupdate, /corelocation/clservicesession
+**Docs**: /corelocation, /corelocation/clmonitor-2r51v, /corelocation/cllocationupdate, /corelocation/clservicesession-pt7n
 
 **Skills**: axiom-location (skills/core-location.md), axiom-location (skills/core-location-diag.md), axiom-performance (skills/energy-ref.md)

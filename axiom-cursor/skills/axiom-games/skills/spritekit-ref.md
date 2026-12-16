@@ -65,7 +65,7 @@ label.fontSize = 24
 label.fontColor = .white
 label.horizontalAlignmentMode = .left
 label.verticalAlignmentMode = .top
-label.numberOfLines = 0          // Multi-line (iOS 11+)
+label.numberOfLines = 0          // Multi-line
 label.preferredMaxLayoutWidth = 200
 label.lineBreakMode = .byWordWrapping
 ```
@@ -80,7 +80,7 @@ label.lineBreakMode = .byWordWrapping
 // Volume bodies (have mass, respond to forces)
 SKPhysicsBody(circleOfRadius: 20)                    // Cheapest
 SKPhysicsBody(rectangleOf: CGSize(width: 40, height: 60))
-SKPhysicsBody(polygonFrom: path)                     // Convex only
+SKPhysicsBody(polygonFrom: path)                     // CCW winding, no self-intersection
 SKPhysicsBody(texture: texture, size: size)          // Pixel-perfect (expensive)
 SKPhysicsBody(texture: texture, alphaThreshold: 0.5, size: size)
 SKPhysicsBody(bodies: [body1, body2])                // Compound
@@ -120,9 +120,9 @@ body.velocity = CGVector(dx: 100, dy: 0)
 body.angularVelocity = 0.0
 
 // Force application
-body.applyForce(CGVector(dx: 0, dy: 100))           // Continuous
+body.applyForce(CGVector(dx: 0, dy: 100))           // One step; call each frame
 body.applyImpulse(CGVector(dx: 0, dy: 50))          // Instant
-body.applyTorque(0.5)                                 // Continuous rotation
+body.applyTorque(0.5)                                 // One step; call each frame
 body.applyAngularImpulse(1.0)                         // Instant rotation
 body.applyForce(CGVector(dx: 10, dy: 0), at: point)  // Force at point
 ```
@@ -327,13 +327,13 @@ let tex = SKTexture(imageNamed: "player")
 
 // From atlas
 let atlas = SKTextureAtlas(named: "Characters")
-let tex = atlas.textureNamed("player_run_1")
+let atlasTex = atlas.textureNamed("player_run_1")
 
 // Subrectangle (for manual sprite sheets)
 let sub = SKTexture(rect: CGRect(x: 0, y: 0, width: 0.25, height: 0.5), in: sheetTexture)
 
 // From CGImage
-let tex = SKTexture(cgImage: cgImage)
+let cgTex = SKTexture(cgImage: cgImage)
 
 // Filtering
 tex.filteringMode = .nearest    // Pixel art (no smoothing)
@@ -372,7 +372,7 @@ let animate = SKAction.animate(with: frames, timePerFrame: 0.1)
 let orient = SKConstraint.orient(to: targetNode, offset: SKRange(constantValue: 0))
 
 // Orient toward a point
-let orient = SKConstraint.orient(to: point, offset: SKRange(constantValue: 0))
+let orientToPoint = SKConstraint.orient(to: point, offset: SKRange(constantValue: 0))
 
 // Position constraint (keep X in range)
 let xRange = SKConstraint.positionX(SKRange(lowerLimit: 0, upperLimit: 400))
@@ -390,7 +390,7 @@ let rot = SKConstraint.zRotation(SKRange(lowerLimit: -.pi/4, upperLimit: .pi/4))
 node.constraints = [orient, xRange, yRange]
 
 // Toggle
-node.constraints?.first?.isEnabled = false
+node.constraints?.first?.enabled = false
 ```
 
 ### SKRange
@@ -577,14 +577,14 @@ let shader = SKShader(source: """
 sprite.shader = shader
 
 // With uniforms
-let shader = SKShader(source: """
+let tintShader = SKShader(source: """
     void main() {
         vec4 color = texture2D(u_texture, v_tex_coord);
         color.rgb *= u_intensity;
         gl_FragColor = color;
     }
 """)
-shader.uniforms = [
+tintShader.uniforms = [
     SKUniform(name: "u_intensity", float: 0.8)
 ]
 
@@ -597,7 +597,7 @@ shader.uniforms = [
 // SKAttribute for per-node values
 ```
 
-## Part 7: SwiftUI Integration
+## Part 9: SwiftUI Integration
 
 ### SpriteView
 
@@ -643,11 +643,11 @@ SpriteView(
 | Option | Shows |
 |--------|-------|
 | `.showsFPS` | Frames per second |
-| `.showsNodeCount` | Total visible nodes |
+| `.showsNodeCount` | Nodes in the scene tree (offscreen included) |
 | `.showsDrawCount` | Draw calls per frame |
 | `.showsPhysics` | Physics body outlines |
 | `.showsFields` | Physics field regions |
-| `.showsQuadCount` | Quad subdivisions |
+| `.showsQuadCount` | Quads (textured rectangles) rendered |
 
 ### Communicating Between SwiftUI and SpriteKit
 

@@ -11,16 +11,16 @@ Claude frequently generates outdated Swift patterns from its training data. This
 
 | Old Pattern | Modern Swift | Since | Why |
 |-------------|-------------|-------|-----|
-| `Date()` | `Date.now` | 5.6 | Clearer intent |
+| `Date()` | `Date.now` | 5.5 | Clearer intent |
 | `filter { }.count` | `count(where:)` | 6.0 | Single pass, no intermediate allocation (SE-0220; reverted before 5.0 shipped, re-introduced in 6.0) |
 | `replacingOccurrences(of:with:)` | `replacing(_:with:)` | 5.7 | Swift native, no Foundation bridge |
 | `CGFloat` | `Double` | 5.5 | Implicit bridging; exceptions: optionals, inout, ObjC-bridged APIs |
 | `Task.sleep(nanoseconds:)` | `Task.sleep(for: .seconds(1))` | 5.7 | Type-safe Duration API |
 | `DateFormatter()` | `.formatted()` / `FormatStyle` | 5.5 | No instance management, localizable by default |
 | `String(format: "%.2f", val)` | `val.formatted(.number.precision(.fractionLength(2)))` | 5.5 | Type-safe, localized |
-| `localizedCaseInsensitiveContains()` | `localizedStandardContains()` | 5.0 | Handles diacritics, ligatures, width variants |
+| `localizedCaseInsensitiveContains()` | `localizedStandardContains()` | 5.0 | Also diacritic-insensitive (case- and diacritic-insensitive, locale-aware) |
 | `"\(firstName) \(lastName)"` | `PersonNameComponents` with `.formatted()` | 5.5 | Respects locale name ordering |
-| `"yyyy-MM-dd"` with DateFormatter | `try Date(string, strategy: .iso8601)` | 5.6 | Modern parsing (throws); use "y" not "yyyy" for display |
+| `"yyyy-MM-dd"` with DateFormatter | `try Date(string, strategy: .iso8601)` | 5.5 | Modern parsing (throws); use "y" not "yyyy" for display |
 | `contains()` on user input | `localizedStandardContains()` | 5.0 | Required for correct text search/filtering |
 
 ## Modern Syntax
@@ -55,8 +55,8 @@ Swift 6.4 ships with Xcode 27 (the toolchain also folds in the 6.3 work). Prefer
 |---------|-----|----------|
 | `@available(anyAppleOS 27, *)` / `#if os(anyAppleOS)` | One token for **all** Apple OSes | Verbose `@available(iOS 27, macOS 27, watchOS 27, tvOS 27, visionOS 27, *)` |
 | `weak let` | Immutable weak ref → the class can be `Sendable`, not `@unchecked Sendable` | `weak var` forcing `@unchecked Sendable` |
-| `class T: ~Sendable` | Explicitly suppress `Sendable` (subclasses can still add it back) | No prior syntax |
-| Second memberwise init | A struct mixing `internal` + `private` stored properties also gets an `internal` memberwise init usable from other files | Hand-written init |
+| `class T: ~Sendable` | Explicitly suppress `Sendable` (a subclass can still declare `@unchecked Sendable`; plain `Sendable` is rejected) | No prior syntax |
+| Second memberwise init | A struct whose `private` stored properties all have default values also gets an `internal` memberwise init (over the non-private properties) usable from other files | Hand-written init |
 | `@diagnose(Group, as: …)` | Set one diagnostic group's severity (`ignored` / `warning` / `error`) for a single declaration | Project-wide `-Wwarning`/`-Werror`, blanket suppression |
 | `isTriviallyIdentical(to:)` (SE-0494) | O(1) storage-identity fast path before an O(n) `==` in hot comparison paths | Nothing — layers on `==`, never replaces it (see below) |
 
@@ -94,7 +94,7 @@ func mustNotRegress() { oldCall() }        // hard-fails the build instead
 
 ### isTriviallyIdentical(to:) — O(1) equality fast path (SE-0494)
 
-Swift 6.4 adds `isTriviallyIdentical(to:)` to the copy-on-write stdlib types — `String`/`Substring` (and their views), `Array`, `ArraySlice`, `ContiguousArray`, `Dictionary`, `Set` — plus the non-CoW `Unsafe*BufferPointer` family and `UTF8Span`, where identity is pointer+count (`Span`/`RawSpan` spell it `isIdentical(to:)`). It answers "do these two values share the same backing storage?" in O(1).
+Swift 6.4 adds `isTriviallyIdentical(to:)` to the copy-on-write stdlib types — `String`/`Substring` (and their views), `Array`, `ArraySlice`, `ContiguousArray`, `Dictionary`, `Set` — plus the non-CoW `Unsafe*BufferPointer` family, `Span`, `RawSpan` and `UTF8Span`, where identity is pointer+count (`Span`/`RawSpan` also keep their older `isIdentical(to:)`). It answers "do these two values share the same backing storage?" in O(1).
 
 The contract is asymmetric — this is the entire feature:
 
@@ -105,7 +105,7 @@ The contract is asymmetric — this is the entire feature:
 
 Never branch "values differ" on `false`; it only means the fast path didn't apply.
 
-**Availability**: `@_alwaysEmitIntoClient` with no `@available` gate — needs the Swift 6.4 toolchain (Xcode 27) to build, but runs on ANY deployment target. Toolchain-gated, not OS-gated.
+**Availability**: split by type. On `Array`, `ArraySlice`, `ContiguousArray`, `Dictionary`, `Set`, the `Unsafe*BufferPointer` family, `Span` and `RawSpan` it is `@_alwaysEmitIntoClient` with no `@available` gate — needs the Swift 6.4 toolchain (Xcode 27) to build, but runs on any deployment target. On `String`, `Substring` and their views it is `@available(anyAppleOS 27, *)`, so below 27 it needs an `if #available` gate.
 
 **When it pays** — all three must hold; otherwise keep plain `==`:
 
@@ -121,7 +121,7 @@ func shouldRecompute(_ new: [Order]) -> Bool {
 }
 ```
 
-**The pessimization trap**: replacing `==` wholesale when the upstream produces fresh values makes the check always-`false` and triggers the expensive recompute (often O(n log n)) that a `true` from plain `==` would have skipped — a net loss. Even in SE-0494's favorable benchmark (24,000-element array, mutated element at the tail of the comparison order), the measured win was ~13%. Measure the comparison with signposts before and after switching.
+**The pessimization trap**: replacing `==` wholesale when the upstream produces fresh values makes the check always-`false` and triggers the expensive recompute (often O(n log n)) that a `true` from plain `==` would have skipped — a net loss. Measure the comparison with signposts before and after switching.
 
 ## Swift 6.4 Concurrency Posture
 
@@ -129,7 +129,7 @@ Write Swift 6.4-first code, not Swift 5-era code. These defaults apply to ALL ne
 
 | Default | Rationale |
 |---------|-----------|
-| Assume strict concurrency and MainActor default isolation for app/UI modules | Default for new Xcode 27 app projects (approachable concurrency, Swift 6.2+) |
+| Assume strict concurrency and MainActor default isolation for app/UI modules | New Xcode 27 app templates set MainActor default isolation and approachable concurrency (Swift 6.2+); most, the plain App template included, still use Swift 5 language mode — write code that also passes Swift 6 checking |
 | Handle errors thrown inside `Task { }` — don't silently ignore them | Swift 6.4 **warns** on an unhandled thrown error in a `Task`; handle in-task or save the task and check later |
 | `await` is allowed in `defer` blocks | Swift 6.4 removed the old restriction — clean up with async work directly in `defer` |
 | Prefer async/await over GCD, DispatchGroup, and callback pyramids | GCD is a bridge pattern for legacy APIs, not default architecture |

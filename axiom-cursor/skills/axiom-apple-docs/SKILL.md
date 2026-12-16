@@ -178,7 +178,7 @@ ls "<Xcode>.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/share
 
 `<Xcode>.app` is the app session context names; without session context, derive it as above. Command Line Tools keep the same files at `/Library/Developer/CommandLineTools/usr/share/doc/swift/diagnostics/`.
 
-Filenames follow the diagnostic's short name (lowercase, hyphenated).
+Filenames usually follow the diagnostic group's name, lowercase and hyphenated (`ActorIsolatedCall` → `actor-isolated-call.md`), but not always (`ExplicitSendable` → `explicit-sendable-annotations.md`), so list the directory rather than guess.
 
 ## Routing Decision Tree
 

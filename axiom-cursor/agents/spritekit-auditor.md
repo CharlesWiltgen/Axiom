@@ -61,7 +61,7 @@ Grep for:
   - `SKAction\.run`, `SKAction\.customAction` — closure-capturing actions
   - `\.repeatForever\(`, `\.repeat\(` — long-lived actions (need withKey)
   - `run\(.*withKey:` — keyed actions (cancellable)
-  - `update\(_:`, `didEvaluateActions`, `didSimulatePhysics`, `didFinishUpdate` — game-loop hooks
+  - `func update\(_ `, `didEvaluateActions`, `didSimulatePhysics`, `didFinishUpdate` — game-loop hooks
   - `func touchesBegan`, `func touchesMoved`, `func touchesEnded` — input surface
   - `isUserInteractionEnabled` — input enable on non-scene nodes
 ```
@@ -137,7 +137,7 @@ Run all 8 detection patterns. For every grep match, use Read to verify the surro
 - `addChild` inside `update\(`, `Timer`, or input callbacks without corresponding removal
 - Missing `removeFromParent\(\)` in bullet/projectile/effect lifecycle (`fire`, `spawn`, `emit`)
 **Verify**: Read the spawn site and search for the corresponding cleanup (offscreen check, TTL action, contact handler removal).
-**Fix**: Remove offscreen nodes via `intersects(scene.frame)` check, time-out actions ending in `.removeFromParent()`, or implement object pooling.
+**Fix**: Remove offscreen nodes via a `scene.frame.intersects(node.frame)` check, time-out actions ending in `.removeFromParent()`, or implement object pooling.
 
 ### Pattern 4: Action Memory Leaks (HIGH/MEDIUM)
 
@@ -173,7 +173,7 @@ Run all 8 detection patterns. For every grep match, use Read to verify the surro
 ### Pattern 7: Missing Object Pooling for Frequently Spawned Nodes (MEDIUM/MEDIUM)
 
 **Issue**: Creating new `SKSpriteNode` instances in tight gameplay loops (bullets, particles, enemies).
-**Impact**: GC and ARC pressure, allocator fragmentation, frame drops during intense action.
+**Impact**: ARC and allocation pressure, allocator fragmentation, frame drops during intense action.
 **Search**:
 - `SKSpriteNode\(` inside methods named `spawn`, `fire`, `shoot`, `create`, `emit`
 - `SKSpriteNode\(` inside `update\(`, `Timer`, or `SKAction.run` bodies

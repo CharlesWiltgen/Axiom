@@ -73,7 +73,7 @@ Severity = readability impact (HIGH/MEDIUM/LOW). Each pattern carries its safety
 | Nested ternary | `\? .+ \? .+ :` | `switch` expression / if-else | branch mapping is 1:1, no `default` introduced to swallow cases |
 | `x != nil ? x! : y` | `!= nil \?`, `\? \w+! :` | `x ?? y` | `x` is a side-effect-free stored/local (no call/computed/subscript) — ternary evals `x` twice, `??` once |
 | `.count` zero-checks | `\.count == 0`, `\.count > 0` | `.isEmpty` / `!isEmpty` | receiver is a `Collection`, not a single-pass/side-effecting sequence |
-| `.filter{}.count` | `\.filter\s*\{[\s\S]*?\}\.count` | `count(where:)` (Swift 6.0) | predicate pure & non-throwing (unprovable purity → ADVISORY). NOTE overlap with `modernization-helper` Pattern 8 — see Related |
+| `.filter{}.count` | `\.filter\s*\{[\s\S]*?\}\.count` | `count(where:)` (Swift 6.0) | predicate pure & non-throwing (unprovable purity → ADVISORY). NOTE overlap with `modernization-helper` Pattern 7 — see Related |
 | `.filter{}.first` | `\.filter\s*\{[\s\S]*?\}\.first` | `.first(where:)` | predicate pure & non-throwing (eager full pass vs short-circuit changes invocation count / throw timing) |
 | Verbose closure | `\{ \(\w+\) in` | trailing closure / `$0` | single closure arg, no overload ambiguity, not nested-shorthand |
 | Redundant `self.` | `self\.\w+` | drop `self.` | not inside `@escaping` closure (may be required / documents capture), no local shadowing a member |
@@ -144,7 +144,7 @@ If >50 findings in one category: show top 10 by readability impact, give the tot
 ## Related
 
 - `axiom-swift` skill — the modern-idiom source this agent draws from; use it to understand or apply a finding.
-- `modernization-helper` agent — owns old→new **API** migration (incl. `.filter{}.count` detection, its Pattern 8). Coordinate: simplification of `.filter{}.count` is reported here only as a clarity finding; API-currency migrations belong to modernization-helper.
+- `modernization-helper` agent — owns old→new **API** migration (incl. `.filter{}.count` detection, its Pattern 7). Coordinate: simplification of `.filter{}.count` is reported here only as a clarity finding; API-currency migrations belong to modernization-helper.
 - `swift-performance-analyzer` agent — owns **speed** rewrites. When a clarity change and a perf change conflict on the same line, defer to it.
 - `swiftui-architecture-auditor` agent — owns SwiftUI **structural** moves (extract/decompose). This agent only does local cleanups inside a body.
 

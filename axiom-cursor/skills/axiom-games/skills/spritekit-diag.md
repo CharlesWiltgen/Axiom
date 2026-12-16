@@ -55,7 +55,6 @@ didBegin(_:) never called
 ├─ Is physicsWorld.contactDelegate set?
 │   └─ NO → Set in didMove(to:):
 │        physicsWorld.contactDelegate = self
-│        ✓ This alone fixes ~30% of contact issues
 │
 ├─ Does the class conform to SKPhysicsContactDelegate?
 │   └─ NO → Add conformance:
@@ -151,9 +150,9 @@ FPS below 60 (or 120 on ProMotion)
 ├─ Check showsDrawCount
 │   ├─ >50 draw calls → Batching problem
 │   │   ├─ ignoresSiblingOrder = false? → Set view.ignoresSiblingOrder = true FIRST
-│   │   │   └─ This is the batching lever: it lets SpriteKit reorder
-│   │   │      same-texture/same-zPosition sprites into ONE draw call.
-│   │   │      An atlas with this still false batches nothing.
+│   │   │   └─ This is the batching lever: OVERLAPPING sprites at the
+│   │   │      same zPosition can share ONE draw call only when it is
+│   │   │      true; with it false they render in tree order, split.
 │   │   ├─ Using SKShapeNode for gameplay? → Replace with pre-rendered textures
 │   │   ├─ Sprites from different images? → Pack into a texture atlas
 │   │   │   (same atlas + same zPosition + ignoresSiblingOrder = 1 draw call)
@@ -270,7 +269,7 @@ Memory grows during gameplay
 │   ├─ FIX: SKAction.run { [weak self] in self?.doSomething() }
 │   └─ ALSO run repeatForever with a key so it stays removable:
 │       node.run(action, withKey: "spawn")
-│       node.removeAction(forKey: "spawn")   // keyless = unstoppable
+│       node.removeAction(forKey: "spawn")   // keyless = can't be targeted; only removeAllActions() or removing the node stops it
 │
 ├─ Scene not deallocating?
 │   ├─ Add deinit { print("Scene deallocated") }
@@ -354,8 +353,7 @@ Crash during or after scene transition
 ├─ Memory spike during transition?
 │   ├─ Both scenes exist simultaneously during transition animation
 │   ├─ For large scenes, this doubles memory usage
-│   └─ FIX: Preload textures, reduce scene size, or use .fade transition
-│        (fade briefly shows neither scene, reducing peak memory)
+│   └─ FIX: Preload textures, reduce scene size
 │
 ├─ Nodes from old scene appearing in new scene?
 │   ├─ node.move(toParent:) during transition
@@ -375,10 +373,10 @@ These mistakes cause the majority of SpriteKit issues. Check these first before 
 
 1. **Leaving default bitmasks** — `collisionBitMask` defaults to `0xFFFFFFFF` (collides with everything). Always set all three masks explicitly.
 2. **Forgetting `contactTestBitMask`** — Defaults to `0x00000000`. Contacts never fire without setting this.
-3. **Forgetting `physicsWorld.contactDelegate = self`** — Fixes ~30% of contact issues on its own.
+3. **Forgetting `physicsWorld.contactDelegate = self`** — Without it, `didBegin(_:)` is never called, whatever the bitmasks say.
 4. **Using SKShapeNode for gameplay** — Each instance = 1 draw call. Pre-render to texture with `view.texture(from:)`.
-5. **Leaving `ignoresSiblingOrder = false`** — This is the batching lever. Without `view.ignoresSiblingOrder = true`, SpriteKit can't reorder same-texture sprites, so an atlas batches nothing and `showsDrawCount` stays high.
-6. **Mutating the node tree inside `didBegin(contact:)`** — Removing a body mid-resolution drops sibling callbacks or crashes. Flag in `didBegin`, reap in `update(_:)`.
+5. **Leaving `ignoresSiblingOrder = false`** — This is the batching lever. Without `view.ignoresSiblingOrder = true`, overlapping sprites at the same `zPosition` render in tree order and can't share a draw call, even from one atlas, so `showsDrawCount` stays high.
+6. **Mutating the node tree inside `didBegin(_:)`** — Removing a body mid-resolution drops sibling callbacks or crashes. Flag in `didBegin`, reap in `update(_:)`.
 7. **SKAction.move on physics bodies** — Actions override physics, causing jitter and missed collisions. Use forces/impulses.
 8. **Strong self in action closures** — `SKAction.run { self.foo() }` in `repeatForever` creates retain cycles. Use `[weak self]`, and run with `withKey:` so the loop stays removable.
 9. **Not removing offscreen nodes** — Node count climbs silently, degrading performance.

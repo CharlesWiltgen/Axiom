@@ -272,10 +272,10 @@ func validate(_ data: borrowing Data) -> Bool {
 
 | Limitation | Impact | Workaround |
 |-----------|--------|------------|
-| Can't store in `Array`, `Dictionary`, `Set` | Collections require `Copyable` | Use `Optional<T>` wrapper or manage manually |
+| Can't store in `Array`, `Dictionary`, `Set` | Collections require `Copyable` (`[T?]` fails too — `Optional` of a `~Copyable` type is itself `~Copyable`) | `InlineArray` for a fixed count; `UniqueArray` (`OS27`, below) for a growable one |
 | Can't use with most generics | `<T>` implicitly means `<T: Copyable>` | Use `<T: ~Copyable>` (requires library support) |
 | Protocol conformance restricted | Most protocols require `Copyable` | Use `~Copyable` protocol definitions |
-| Can't capture in closures by default | Capturing the value consumes it into the closure | Use `borrowing` closure parameters |
+| Closures mostly borrow a captured value | An escaping closure, or any closure capturing a `let`, can read but not consume a captured `~Copyable` value (`noncopyable 't' cannot be consumed when captured by an escaping closure or borrowed by a non-Escapable type`); a non-escaping closure can consume a captured `var` only if it reinitializes it before returning. The original can't be consumed while an escaping closure captures it | Pass the value as a `borrowing`/`consuming` closure parameter instead of capturing it |
 | Protocol existentials of noncopyable protocols | `any P` (`P: ~Copyable`) won't hold a `~Copyable` value | Use generics; `any ~Copyable` itself is supported |
 
 **Common compiler errors when adopting ownership modifiers:**
@@ -338,7 +338,7 @@ Fixed-size, stack-allocated array using value generics. No heap allocation, no r
 @frozen struct InlineArray<let count: Int, Element>: ~Copyable where Element: ~Copyable
 ```
 
-The `let count: Int` is a **value generic** — the size is part of the type, checked at compile time. `InlineArray<3, Int>` and `InlineArray<4, Int>` are different types. The array is `~Copyable` itself, so it becomes noncopyable when `Element` is (`InlineArray<4, Token>` for a `~Copyable` `Token` cannot be assigned or copied).
+The `let count: Int` is a **value generic** — the size is part of the type, checked at compile time. `InlineArray<3, Int>` and `InlineArray<4, Int>` are different types. The array is `~Copyable` itself, so it becomes noncopyable when `Element` is (`InlineArray<4, Token>` for a `~Copyable` `Token` cannot be copied — assigning it to another binding moves it, and reusing the original is a `used after consume` error).
 
 On Swift 6.4 (Xcode 27) you can also write the type with the `[count of Element]` shorthand — it denotes the same `InlineArray`:
 
@@ -390,7 +390,7 @@ var sensors: InlineArray<4, Sensor> = ...  // Valid: ~Copyable elements allowed
 
 ## Span — Safe Contiguous Memory Access
 
-`Span` replaces unsafe pointers with compile-time-enforced safe memory views. Zero runtime overhead.
+`Span` replaces unsafe pointers with safe memory views. Lifetime safety is enforced at compile time; element access is bounds-checked at run time (a `_precondition`, kept in release builds — `subscript(unchecked:)` skips it).
 
 ### The Span Family
 
@@ -454,7 +454,7 @@ span outlive its scope.
 |---|------|---------------------|
 | Memory safety | Compile-time enforced | Manual, error-prone |
 | Lifetime tracking | Automatic, non-escapable | None — dangling pointers possible |
-| Runtime overhead | Zero | Zero |
+| Runtime overhead | Bounds check on each access (release too) | None in release (debug-only checks) |
 | Use-after-free | Impossible | Common source of crashes |
 
 ### Canonical Example — Binary Parsing
@@ -471,7 +471,7 @@ func parseHeader(_ data: borrowing [UInt8]) -> Header {
 
 ### When to Use Span
 
-- **Replace `UnsafeBufferPointer`** — same performance, compile-time safety
+- **Replace `UnsafeBufferPointer`** — compile-time lifetime safety plus bounds checks; drop to `subscript(unchecked:)` only where profiling shows the check matters
 - **Performance-critical algorithms** — direct memory access without copying
 - **Binary parsing/serialization** — `RawSpan` for byte-level access
 - **Passing data between functions** — borrow the container, pass the span
@@ -491,7 +491,7 @@ let b: InlineArray<4, Int> = [1, 2, 3, 4]
 // a = b  // Compile error: different types
 ```
 
-Currently limited to `Int` parameters (a `let n: UInt8` parameter is rejected: `'UInt8' is not a supported value type for 'n'`), and gated to iOS 26 like the rest of the feature. Enables stack-allocated, fixed-size abstractions where the compiler verifies size compatibility at compile time.
+Currently limited to `Int` parameters (a `let n: UInt8` parameter is rejected: `'UInt8' is not a supported value type for 'n'`). Enables stack-allocated, fixed-size abstractions where the compiler verifies size compatibility at compile time.
 
 ## Swift 6.4 Additions (OS27)
 

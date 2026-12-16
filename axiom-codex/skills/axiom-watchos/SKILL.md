@@ -28,7 +28,6 @@ license: MIT
 | Watch Connectivity (WCSession), paired-device data transfer, Family Setup | See `skills/watch-connectivity.md` |
 | Xcode won't install/launch/attach to a Watch; Watch missing or `unavailable` in Device Hub / devicectl | See `skills/watch-device-diag.md` |
 | Background tasks, freshness scheduling, TN3135 networking limits | See `skills/background-and-networking.md` |
-| BGTaskScheduler migration, deprecated WK background scheduling `OS27` | See `skills/background-and-networking.md` |
 | Foundation Models / Private Cloud Compute on the watch `OS27` | See `skills/platform-basics.md` |
 | WatchKit→SwiftUI migration, ClockKit→WidgetKit migration | See `skills/modernization.md` |
 
@@ -99,7 +98,7 @@ digraph watchos {
     what -> "skills/controls-and-live-activities.md" [label="controls, watch Live Activities"];
     what -> "skills/watch-connectivity.md" [label="WCSession, paired-device transfer"];
     what -> "skills/watch-device-diag.md" [label="Xcode can't reach the Watch"];
-    what -> "skills/background-and-networking.md" [label="background tasks, BGTaskScheduler, networking limits"];
+    what -> "skills/background-and-networking.md" [label="background tasks, networking limits"];
     what -> "skills/platform-basics.md" [label="Foundation Models / PCC on watch"];
     what -> "skills/modernization.md" [label="WatchKit/ClockKit migration"];
     what -> "axiom-health" [label="workouts, HealthKit, WorkoutKit"];

@@ -30,10 +30,10 @@ Real output — the identifier is a readable slug, not a UUID:
 
 **It is required even when only one workspace is open.** Every tool that takes either identifier
 lists it in `required`. Pass the identifier, not a workspace path. Calling `XcodeListSchemes` with no
-arguments against a single open workspace returns:
+arguments against a single open workspace returns an error like:
 
 ```
-Error: workspaceIdentifier is required for this action. Choose from the following open
+Error: workspaceIdentifier is required. Choose from the following open
 workspaces, or open one with XcodeOpenWorkspace:
 * workspaceIdentifier: workspace-Gxw7GRzGoI, workspacePath: /path/to/MyApp.xcodeproj
 ```
@@ -69,7 +69,7 @@ state, not an error.
 
 `XcodeNewProject` requires `templateIdentifier`, `productName`, and `destinationPath` — note
 `productName`, not `projectName`, and `destinationPath`, not `outputPath`. Wrong names return
-`The data couldn't be read because it is missing.` Discover templates with `XcodeListTemplates`,
+`The data couldn’t be read because it is missing.` Discover templates with `XcodeListTemplates`,
 which truncates inline results to 100 of 193 and writes the full list to a temp file whose path
 it returns; inline `options` arrays are empty until you pass a filter or `templateIdentifier`.
 

@@ -129,7 +129,7 @@ digraph location {
 
 | Thought | Reality |
 |---------|---------|
-| "Just request Always authorization upfront" | 30-60% denial rate. Request When In Use first, escalate later. `skills/core-location.md` covers the strategy. |
+| "Just request Always authorization upfront" | Users deny a prompt that arrives before they know why, and a denial is only undone in Settings. Request When In Use first, escalate later. `skills/core-location.md` covers the strategy. |
 | "Continuous updates are fine for my use case" | Continuous updates drain battery even when the app doesn't need sub-second location. Use significant-change or CLMonitor. |
 | "I'll use MKMapView, it's more flexible" | SwiftUI Map covers most use cases. MKMapView means UIViewRepresentable boilerplate. `skills/mapkit.md` has the decision tree. |
 | "Annotations in the view body is fine for a few items" | Annotations recreate on every view update. Even 50 items cause hitches. Move to model with `@State` or `@Observable`. |

@@ -5,7 +5,7 @@ The `xclog`, `axsym`, and `xcprof` examples below are reference syntax, not exec
 
 # xclog Reference (iOS Simulator Console Capture)
 
-xclog captures iOS simulator console output by combining `simctl launch --console` (print/debugPrint/NSLog) with `log stream --style json` (os_log/Logger). Single binary, no dependencies.
+xclog captures iOS simulator console output by combining `simctl launch --console` (print/debugPrint/NSLog) with `log stream --style ndjson` (os_log/Logger). Single binary, no dependencies.
 
 ## Invocation
 
@@ -18,7 +18,7 @@ In Cursor, use the `axiom_xclog_*` MCP tools. The plugin does not provide a bare
 | `xclog show <name-or-pid>` | `axiom_xclog_show` | `target` | `--device`→`device`, `--device-udid`→`deviceUdid`, `--last`→`last`, `--max-lines`→`maxLines`, `--filter`→`filter`, `--subsystem`→`subsystem` |
 | `xclog list` | `axiom_xclog_list` | — | `--device`→`device` |
 
-Over MCP each call blocks until it returns, so before calling `launch` or `attach`, tell the user to reproduce the issue during the capture. `launch` and `attach` stop at `timeout` or `maxLines`; with neither, the server adds a 30s timeout, and it ends any call at 120s, so keep `timeout` below that. Pass `output` to `launch` to keep the lines on disk; `attach` has no `output`. `show` reads the `last` window and takes no `timeout`. Results are JSON (no `--human` or `--no-color`). A failure with no output comes back as `xclog failed (exit N): …` text; when lines were captured first (for example, the log stream died mid-capture), they come back followed by an `(xclog exit N: …)` line, and the capture is incomplete. Pass absolute paths: relative ones resolve against the MCP server's working directory, not the project.
+Over MCP each call blocks until it returns, so before calling `launch` or `attach`, tell the user to reproduce the issue during the capture. `launch` and `attach` stop at `timeout` or `maxLines`; with neither, the server adds a 30s timeout, and it ends any call at 120s (`AXIOM_XCLOG_TIMEOUT`, in seconds, raises it), so keep `timeout` below that. Pass `output` to `launch` to keep the lines on disk; `attach` has no `output`. `show` reads the `last` window and takes no `timeout`. Results are JSON (no `--human` or `--no-color`). A failure with no output comes back as `xclog failed (exit N): …` text; when lines were captured first (for example, the log stream died mid-capture), they come back followed by an `(xclog exit N: …)` line, and the capture is incomplete. Pass absolute paths: relative ones resolve against the MCP server's working directory, not the project.
 
 ## When to Use
 
@@ -241,8 +241,10 @@ xclog prints errors to stderr and exits with code 1, or 2 for a flag it can't pa
 
 | Error | Cause | Fix |
 |-------|-------|-----|
-| `simctl launch: ...` | Bad bundle ID or no booted simulator | Run `xclog list` to verify bundle ID; check `xcrun simctl list devices booted` |
-| `could not parse PID from simctl output` | App failed to launch | Check the app builds and runs in the simulator |
+| `no simulator is booted — boot one with: xcrun simctl boot <device>` | No booted simulator | Boot one (`xcrun simctl boot <udid>`) |
+| `simulator is shut down — boot it with: xcrun simctl boot <device>` | The named simulator is shut down | Boot it |
+| `cannot find PID for <bundle-id> — app may not have launched (check bundle ID and simulator)` | Bad bundle ID, or the app failed to launch | Run `xclog list` to verify the bundle ID; check the app builds and runs in the simulator |
+| `simctl launch --console failed: ...` | `xcrun simctl` could not be started at all | Check Xcode and `xcrun` (`xcode-select -p`) |
 | `invalid filter regex` | Bad `--filter` pattern | Check Go regex syntax (similar to RE2) |
 | `invalid subsystem` | Subsystem contains spaces or special characters | Use reverse-DNS format: `com.example.MyApp` (alphanumeric, dots, underscores, hyphens only) |
 | `log stream exited early (…)` | The `log` subprocess died on its own mid-capture; lines printed before it are kept, the rest are missing | Read the `log` error above it on stderr; check the simulator is still booted, then rerun |

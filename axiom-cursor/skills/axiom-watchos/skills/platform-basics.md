@@ -9,7 +9,7 @@ Use when:
 - Meeting the watchOS 26 SDK and ARM64 submission requirements (in effect since April 2026)
 - Adding a `WKApplicationDelegate` to handle workouts, Now Playing, extended runtime, or remote notifications
 - Wiring a custom notification long-look with `WKUserNotificationHostingController`
-- Debugging types that behave differently on arm64 (`Float`, `Int`, pointer math)
+- Debugging types that change width between `arm64_32` and arm64 (`CGFloat`, `Int`, pointers)
 - Adding Apple Intelligence / Foundation Models (Private Cloud Compute only) to a watch app `OS27`
 
 #### Related Skills
@@ -44,8 +44,8 @@ Both rules are in effect:
 #### What to verify before submission
 
 - Build setting on every Watch target is `Standard Architectures`, not a locked legacy setting
-- Audit `Float`, `Int`, and pointer-based math — behavior differs on arm64 vs armv7k
-- Run on a device (Apple Watch Series 9, Series 10, Ultra 2) in addition to the simulator; the simulator always uses arm64 on Apple Silicon and can hide device-only issues
+- Audit `CGFloat`, `Int`, and pointer-based math — each is 4 bytes on `arm64_32` and 8 on arm64 (`Float` is 4 on both, though Apple's session names it)
+- Run on an arm64 device (such as Apple Watch Series 9 or later, or Ultra 2 or later) in addition to the simulator; the simulator always uses arm64 on Apple Silicon and can hide device-only issues
 
 ## Project Structure — Three Models
 
@@ -89,7 +89,7 @@ struct MyWatch_Watch_App: App {
 }
 ```
 
-The `@main` attribute marks the entry point — an app has exactly one. The `WindowGroup` wraps a `NavigationStack` that provides the stack + title area. SwiftUI automatically composes scenes into a compound scene. (`NavigationView` is deprecated since watchOS 9 — use `NavigationStack`.)
+The `@main` attribute marks the entry point — an app has exactly one. The `WindowGroup` wraps a `NavigationStack` that provides the stack + title area. SwiftUI automatically composes scenes into a compound scene. (`NavigationView` is soft-deprecated, with no compiler diagnostic — use `NavigationStack`.)
 
 #### Why SwiftUI over WatchKit
 
@@ -181,11 +181,11 @@ The delegate is the only path for these events — SwiftUI doesn't expose them:
 - Extended runtime sessions
 - Registration of remote notifications (APNs device token)
 
-If none of those apply, skip the delegate entirely. Do not add an empty delegate "just in case" — it's one more thing to break on arm64.
+If none of those apply, skip the delegate entirely. Do not add an empty delegate "just in case" — it's one more thing to maintain.
 
 ## Info.plist Keys That Matter
 
-The Xcode template sets these; know what they mean when reviewing an existing project:
+Current Xcode templates set one key, as an `INFOPLIST_KEY_` build setting: `WKCompanionAppBundleIdentifier` for the two companion styles, or `WKWatchOnly` for watch-only apps; the "Supports Running Without iOS App Installation" checkbox sets `WKRunsIndependentlyOfCompanionApp`. The rest come from WatchKit-era dual-target projects. Know what they mean when reviewing an existing project:
 
 | Key | Purpose |
 |---|---|
@@ -216,7 +216,7 @@ case .unavailable(let reason):
                                 // (network failures surface as request-time errors)
 }
 
-// Quota is real: PCC requests are budgeted per app
+// Quota is real: PCC requests are budgeted per user
 let usage = model.quotaUsage    // .status, optional limitIncreaseSuggestion + resetDate
 let tokens = try? await model.contextSize   // async throwing; context window size
 ```
@@ -237,10 +237,10 @@ Full Foundation Models guidance (sessions, `@Generable`, tools, PCC depth) lives
 
 | Mistake | Symptom | Fix |
 |---|---|---|
-| Leaving the target on `armv7k` after enabling `Standard Architectures` via project-level settings | App Store submission rejected since April 2026; crashes on device because the build links the wrong binary | Confirm `Standard Architectures` is set on every Watch target individually, not just at project level; rebuild |
-| Treating the simulator as sufficient arm64 testing | Device crashes that never reproduce in the simulator — the simulator always uses arm64 on Apple Silicon and masks armv7k-only defects in legacy code | Test on a physical Apple Watch Series 9 / 10 / Ultra 2 running watchOS 26 before submission |
-| Forcing pointer arithmetic through `Int` casts | Misaligned reads, intermittent crashes on device | Audit `Float`, `Int`, and pointer-based math per Apple's arm64 guidance; use typed pointer APIs |
-| Starting a new app as "Watch App with Companion iOS App" without checking "Supports Running Without iOS App Installation" | App fails Family Setup; won't install on a watch whose paired iPhone lacks the iPhone app | Check the box at project creation — independent+companion is the safe default |
+| A Watch target whose own `ARCHS` override (for example `arm64_32` only) masks the project-level `Standard Architectures` | The build has no arm64 slice, so App Store submission is rejected (64-bit required since April 2026) | Confirm `Standard Architectures` is set on every Watch target individually, not just at project level; rebuild |
+| Treating the simulator as sufficient device testing | Device crashes that never reproduce in the simulator — the simulator always uses arm64 on Apple Silicon, so it never runs the 32-bit `arm64_32` slice older watches use and hides device-only issues | Test on a physical arm64 watch (such as Series 9 or later, or Ultra 2 or later) running watchOS 26, and on an `arm64_32` watch if you support one, before submission |
+| Assuming `Int`, `CGFloat` or pointers are 4 bytes, as on `arm64_32` | Truncated values and bad pointer math on arm64 devices | Use `MemoryLayout<T>.size` and `Int`/`UInt` rather than fixed 32-bit types; use typed pointer APIs |
+| Starting a new app as "Watch App with New Companion iOS App" without checking "Supports Running Without iOS App Installation" | App fails Family Setup; installs on the watch but won't launch until the iPhone app finishes installing | Check the box in the Watch target's General → Deployment Info right after creating the project (the template leaves it off) — independent+companion is the safe default |
 | Building an independent app that still relies on `WCSession.transferFile` as the primary data path | No data on Family Setup watches or unpaired watches; silent sync failures | Use URLSession + auth token directly from the watch; reserve Watch Connectivity for optimization when a paired iPhone is online |
 | Empty `WKApplicationDelegate` adopted "just in case" | Nothing breaks immediately, but obscures whether the app needs delegate callbacks and costs one more build-target dependency | Remove the delegate until a specific event (workout recovery, remote notifications, Now Playing) actually requires it |
 | Custom toolbar/control styles that haven't been audited against Liquid Glass | Inconsistent appearance against watchOS 26 system style; hard-to-read elements on new materials | Run the app on watchOS 26 and verify every custom style, or drop the custom styling and adopt the new defaults |
@@ -250,6 +250,6 @@ Full Foundation Models guidance (sessions, `@Generable`, tools, PCC depth) lives
 
 **WWDC**: 2025-334, 2025-219, 2024-10205, 2023-10138, 2022-10133, 2026-241
 
-**Docs**: /watchos-apps/building_a_watchos_app, /watchos-apps/setting-up-a-watchos-project, /watchos-apps/creating-independent-watchos-apps, /swiftui/app, /swiftui/scene, /swiftui/windowgroup, /watchkit/wkapplicationdelegate, /swiftui/wkapplicationdelegateadaptor, /swiftui/wknotificationscene, /watchkit/wkusernotificationhostingcontroller, /foundationmodels/privatecloudcomputelanguagemodel
+**Docs**: /watchos-apps/building_a_watchos_app, /watchos-apps/setting-up-a-watchos-project, /watchos-apps/creating-independent-watchos-apps, /swiftui/app, /swiftui/scene, /swiftui/windowgroup, /watchkit/wkapplicationdelegate, /swiftui/wkapplicationdelegateadaptor, /swiftui/wknotificationscene, /swiftui/wkusernotificationhostingcontroller, /foundationmodels/privatecloudcomputelanguagemodel
 
 **Skills**: axiom-watchos (design-for-watchos, watch-connectivity, background-and-networking, smart-stack-and-complications, controls-and-live-activities, modernization), axiom-shipping, axiom-health, axiom-ai

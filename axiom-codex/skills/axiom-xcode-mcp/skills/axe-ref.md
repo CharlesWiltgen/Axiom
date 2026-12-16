@@ -1,7 +1,7 @@
 
 # AXe Reference (iOS Simulator UI Automation)
 
-AXe is a third-party CLI for iOS Simulator accessibility and HID. Use this reference only when AXe was explicitly chosen. For Axiom's native workflows see axiom-tools (skills/axui-ref.md). AXe is not a fallback for a missing axui launcher or capability.
+AXe is a third-party CLI for iOS Simulator accessibility and HID. AXe 2.x also drives connected iPhones and iPads; this reference covers simulators. Use this reference only when AXe was explicitly chosen. For Axiom's native workflows see axiom-tools (skills/axui-ref.md). AXe is not a fallback for a missing axui launcher or capability.
 
 If AXe reports a SimulatorKit load failure, verify its version and the selected Xcode before proceeding. AXe 1.8.0 found the framework in Xcode's `Contents/SharedFrameworks/` in the measured environment. Verify the chosen tool on the explicit simulator with a read before sending input.
 
@@ -14,9 +14,9 @@ brew install cameroncooke/axe/axe
 axe --version
 ```
 
-## Critical Best Practice: describe_ui First
+## Critical Best Practice: describe-ui First
 
-**ALWAYS run `describe_ui` before UI interactions.** Never guess coordinates from screenshots.
+**ALWAYS run `describe-ui` before UI interactions.** Never guess coordinates from screenshots.
 
 **Best practice:** Use describe-ui to get precise element coordinates prior to using x/y parameters (don't guess from screenshots).
 
@@ -54,7 +54,7 @@ axe tap --id "loginButton" --tap-style physical --udid $UDID
 axe tap --label "Login" --tap-style physical --udid $UDID
 ```
 
-**Always prefer `--id` or `--label` over coordinates** — with one caveat: selectors tap the element's accessibility activation point, not its pixels. A view whose accessibility frame is skewed (a label hidden with `.fixedSize()` + `.frame(width: 0).clipped()`) gets tapped off target and the tap still prints ✓. When a selector tap changes nothing, screenshot, measure the visible center, and tap `-x/-y`.
+**Always prefer `--id` or `--label` over coordinates** — with one caveat: selectors tap the center of the element's accessibility frame (near the trailing edge for a wide switch), not its pixels. A view whose accessibility frame is skewed (a label hidden with `.fixedSize()` + `.frame(width: 0).clipped()`) gets tapped off target and the tap still prints ✓. When a selector tap changes nothing, screenshot, measure the visible center, and tap `-x/-y`.
 
 ## Getting the Simulator UDID
 
@@ -92,8 +92,8 @@ axe tap -x 200 -y 400 --tap-style physical --udid $UDID
 # Tap with timing controls
 axe tap -x 200 -y 400 --tap-style physical --pre-delay 0.5 --post-delay 0.3 --udid $UDID
 
-# Long press: use touch with --down --up --delay (tap has no hold option);
-# a 1.2 s hold opened a SwiftUI .contextMenu
+# Long press: tap --hold <seconds> (AXe 2.x), or touch with --down --up --delay;
+# a 1.2 s touch hold opened a SwiftUI .contextMenu
 axe touch -x 200 -y 400 --down --up --delay 1.2 --udid $UDID
 ```
 
@@ -129,8 +129,8 @@ axe swipe --start-x 200 --start-y 600 --end-x 200 --end-y 200 --duration 0.5 --u
 
 ```bash
 # Scrolling
-axe gesture scroll-up --udid $UDID      # Scroll content up (swipe down)
-axe gesture scroll-down --udid $UDID    # Scroll content down (swipe up)
+axe gesture scroll-up --udid $UDID      # Finger swipes up (content moves up)
+axe gesture scroll-down --udid $UDID    # Finger swipes down (content moves down)
 axe gesture scroll-left --udid $UDID
 axe gesture scroll-right --udid $UDID
 
@@ -138,7 +138,8 @@ axe gesture scroll-right --udid $UDID
 axe gesture swipe-from-left-edge --udid $UDID   # Back navigation
 axe gesture swipe-from-right-edge --udid $UDID
 axe gesture swipe-from-top-edge --udid $UDID    # Notification Center
-axe gesture swipe-from-bottom-edge --udid $UDID # Home indicator/Control Center
+axe gesture swipe-from-bottom-edge --udid $UDID # Home indicator
+axe gesture swipe-from-top-right-corner --udid $UDID # Control Center
 ```
 
 ## Text Input
@@ -207,7 +208,7 @@ axe button apple-pay --udid $UDID
 ```bash
 # Screenshot to auto-named file
 axe screenshot --udid $UDID
-# Output: screenshot_2026-01-11_143052.png
+# Output: Simulator Screenshot - <simulator name> - 2026-01-11 at 14.30.52.png (path printed)
 
 # Screenshot to specific file
 axe screenshot --output /tmp/my-screenshot.png --udid $UDID
@@ -224,8 +225,8 @@ axe screenshot --output /tmp/shot.png --udid $UDID && cat /tmp/shot.png > screen
 # Start recording (Ctrl+C to stop)
 axe record-video --output /tmp/recording.mp4 --udid $UDID
 
-# Record with quality settings
-axe record-video --output /tmp/recording.mp4 --quality high --udid $UDID
+# Record with quality settings (1–100, default 80)
+axe record-video --output /tmp/recording.mp4 --quality 95 --udid $UDID
 
 # Record with scale (reduce file size)
 axe record-video --output /tmp/recording.mp4 --scale 0.5 --udid $UDID
@@ -242,7 +243,7 @@ axe stream-video --fps 30 --udid $UDID
 
 # Stream formats
 axe stream-video --format mjpeg --udid $UDID   # MJPEG (default)
-axe stream-video --format jpeg --udid $UDID    # Individual JPEGs
+axe stream-video --format raw --udid $UDID     # Length-prefixed JPEGs
 axe stream-video --format ffmpeg --udid $UDID  # FFmpeg compatible
 axe stream-video --format bgra --udid $UDID    # Raw BGRA
 ```
@@ -277,11 +278,10 @@ axe describe-ui --point 200,400 --udid $UDID
 ```json
 {
   "type": "Button",
-  "identifier": "loginButton",
-  "label": "Login",
+  "AXUniqueId": "loginButton",
+  "AXLabel": "Login",
   "frame": {"x": 150, "y": 380, "width": 100, "height": 44},
-  "enabled": true,
-  "focused": false
+  "enabled": true
 }
 ```
 
@@ -315,7 +315,7 @@ axe screenshot --output /tmp/login-result.png --udid $UDID
 axe describe-ui --udid $UDID > /tmp/ui-tree.json
 
 # 2. Find elements (search for identifiers)
-cat /tmp/ui-tree.json | jq '.[] | select(.identifier != null) | {identifier, label, type}'
+jq '.. | objects | select(.AXUniqueId != null) | {AXUniqueId, AXLabel, type}' /tmp/ui-tree.json
 
 # 3. Use discovered identifiers in automation
 axe tap --id "discoveredIdentifier" --tap-style physical --udid $UDID
@@ -324,13 +324,14 @@ axe tap --id "discoveredIdentifier" --tap-style physical --udid $UDID
 ### Scroll to Find Element
 
 ```bash
-# Scroll down until element appears (pseudo-code pattern)
+# Scroll toward content below until the element appears
+# (AXe 2.x built-in: axe gesture scroll-up --until-id "targetElement" --udid $UDID)
 for i in {1..5}; do
   if axe describe-ui --udid $UDID | grep -q "targetElement"; then
     axe tap --id "targetElement" --tap-style physical --udid $UDID
     break
   fi
-  axe gesture scroll-down --udid $UDID
+  axe gesture scroll-up --udid $UDID
   sleep 0.5
 done
 ```
@@ -366,10 +367,10 @@ axe tap --id "button" --pre-delay 0.5 --post-delay 0.3 --tap-style physical --ud
 
 | Capability | simctl | AXe |
 |------------|--------|-----|
-| Device lifecycle | ✅ | ❌ |
+| Device lifecycle | ✅ | Shutdown only |
 | Permissions | ✅ | ❌ |
 | Push notifications | ✅ | ❌ |
-| Status bar | ✅ | ❌ |
+| Status bar | ✅ | ✅ (`settings status-bar`) |
 | Deep links | ✅ | ❌ |
 | Screenshots | ✅ | ✅ (PNG) |
 | Video recording | ✅ | ✅ (H.264) |

@@ -30,15 +30,15 @@ digraph nav {
     split [label="NavigationSplitView" shape=box];
     stack [label="NavigationStack" shape=box];
 
-    start -> tabs [label="2-5 sibling views, crown scrolls between"];
+    start -> tabs [label="A few sibling views, crown scrolls between"];
     start -> split [label="Source list → detail (one at a time)"];
-    start -> stack [label="Hierarchical drill-down\nor more than 5 tabs"];
+    start -> stack [label="Hierarchical drill-down\nor too many peers to page"];
 }
 ```
 
 | Primitive | Use when | Avoid when |
 |---|---|---|
-| `TabView(.verticalPage)` | 2–5 peer views, mostly single-screen, Digital Crown is primary nav | More than 5 peers; deep hierarchy |
+| `TabView(.verticalPage)` | A few peer views, mostly single-screen, Digital Crown is primary nav | Too many peers to count at a glance; deep hierarchy |
 | `NavigationSplitView` | Source list → detail pattern (weather locations, chat threads, world clock) | One-off detail; no natural list pivot |
 | `NavigationStack` | Arbitrary hierarchy with drill-down; richer than "list → detail" | Flat peer views (`TabView` is better) |
 
@@ -81,7 +81,7 @@ var body: some View {
 }
 ```
 
-**API rule that catches everyone once.** `List` unwraps `selected` and matches its `id`. `TabView` doesn't — it compares the raw value to each child's `tag`. When a `NavigationSplitView`'s detail is itself a `TabView`, wrap tags in `Optional(item)` so the types line up.
+**Optional selection needs no tag wrapping.** When a `NavigationSplitView`'s detail is itself a `TabView` bound to the same `Item?` selection, plain `.tag(item)` matches: `tag(_:includeOptional:)` defaults `includeOptional` to `true` and writes both `item` and `Optional(item)`. Pass `includeOptional: false` only to opt out.
 
 ### NavigationStack — hierarchy
 
@@ -149,7 +149,7 @@ Use color to communicate, not decorate:
 
 - **Branding** — instantly recognizable first frame
 - **Emotion** — calming blue (Sleep), urgent orange (Timer complete)
-- **Spatial sense** — Fitness uses black for the home, then red/green/blue for Move/Exercise/Stand
+- **Spatial sense** — Activity uses the Move/Exercise/Stand accent colors to tell three similar tabs apart
 - **Information at a glance** — World Clock's solar gradients convey time of day without reading a number
 - **State transitions** — Timer flips black → orange when done
 
@@ -222,7 +222,7 @@ Always On is enabled by default. The system dims the display, updates at a reduc
 | Active (interacting) | Full brightness, full update rate | User |
 | Frontmost-inactive (wrist down, app still shown) | Dimmed; default cadence reduced | User: Settings → General → Wake Screen → Return to Clock (max 1 hour custom per app) |
 | Background with session (workout, audio) | Dimmed; reduced update frequency; app continues running | App (while session active) |
-| Background suspended | Screen off unless another app is frontmost | — |
+| Background suspended | Your UI is no longer shown | — |
 
 ### Respond to the two environments you care about
 
@@ -300,11 +300,10 @@ Set `WKSupportsAlwaysOnDisplay = false` in the Watch target's `Info.plist` only 
 
 | Mistake | Symptom | Fix |
 |---|---|---|
-| Using `NavigationView` in new code | Deprecation warnings; broken path binding; missing toolbar placements | Use `NavigationStack` with a `path: Binding<[T]>` — see `platform-basics.md` |
-| More than 5 tabs in a `TabView(.verticalPage)` | Users lose orientation; page dots become unreadable | Use `NavigationStack` or `NavigationSplitView` for more than 5 peer views |
+| Using `NavigationView` in new code | Broken path binding; missing toolbar placements (soft-deprecated, so the compiler stays silent) | Use `NavigationStack` with a `path: Binding<[T]>` — see `platform-basics.md` |
+| Too many tabs in a `TabView(.verticalPage)` | Users lose orientation; the HIG notes that more than about 10 page dots are hard to count at a glance | Use `NavigationStack` or `NavigationSplitView` when the peers outgrow paging |
 | Adding a title to the detail view inside a `NavigationSplitView` | Back button loses space; detail feels boxed in | Omit the title; make the detail unmistakable at a glance |
 | Using `.background(_:)` for color inside a `NavigationStack` | Color stops at content bounds; nav bar stays system-default | Use `containerBackground(_:for: .navigation)` on the content view |
-| `TabView` and `List` both binding to the same selection without Optional wrapping | Tabs never activate on selection | `List` unwraps `Optional<Selection>`; `TabView` doesn't — wrap tags with `Optional(item)` |
 | Leaving subsecond animations running during Always On | Battery drain; bouncing between cadences | Gate subsecond content on `scenePhase == .active` or `TimelineView` cadence `.live` |
 | Showing raw balances or health readings during Always On | Information visible to casual observers; privacy complaint | `.privacySensitive()` on the specific text, or gate on `redactionReasons.contains(.privacy)` |
 | Hand-rolled blur behind a custom nav bar | Clashes with the system's Liquid Glass materials | Use system toolbar; let the system provide the blur |
@@ -314,6 +313,6 @@ Set `WKSupportsAlwaysOnDisplay = false` in the Watch target's `Info.plist` only 
 
 **WWDC**: 2023-10138, 2023-10031, 2022-10133, 2022-10051
 
-**Docs**: /watchos-apps/creating-an-intuitive-and-effective-ui-in-watchos-10, /watchos-apps/designing-your-app-for-the-always-on-state, /swiftui/tabview, /swiftui/navigationsplitview, /swiftui/navigationstack, /swiftui/containerbackground, /swiftui/privacysensitive, /swiftui/matchedgeometryeffect, /swiftui/timelineview, /swiftui/scenephase, /design/human-interface-guidelines/designing-for-watchos
+**Docs**: /watchos-apps/creating-an-intuitive-and-effective-ui-in-watchos-10, /watchos-apps/designing-your-app-for-the-always-on-state, /swiftui/tabview, /swiftui/navigationsplitview, /swiftui/navigationstack, /swiftui/view/containerbackground(_:for:), /swiftui/view/privacysensitive(_:), /swiftui/view/matchedgeometryeffect(id:in:properties:anchor:issource:), /swiftui/timelineview, /swiftui/scenephase, /design/human-interface-guidelines/designing-for-watchos
 
 **Skills**: axiom-watchos (platform-basics, smart-stack-and-complications, modernization), axiom-swiftui, axiom-accessibility

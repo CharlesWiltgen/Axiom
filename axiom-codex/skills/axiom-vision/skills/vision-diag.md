@@ -33,7 +33,7 @@ Symptoms that indicate Vision-specific issues:
 | Text misread (wrong characters) | Language correction disabled, missing custom words |
 | Barcode not detected | Wrong symbology, code too small, glare/reflection |
 | DataScanner shows blank screen | Camera access denied, device not supported |
-| Document edges not detected | Low contrast, non-rectangular, glare |
+| Document edges not detected | Low contrast, glare |
 | Real-time scanning too slow | Processing every frame, region too large |
 
 ## Mandatory First Steps
@@ -42,7 +42,7 @@ Before investigating code, run these diagnostics:
 
 ### Step 0: Verify Orientation
 
-The single most common cause of "nothing detected" on a photo that obviously contains the subject. `VNImageRequestHandler` and `ImageRequestHandler` default to `.up` when you omit `orientation`. A photo shot in portrait or landscape carries EXIF rotation, so without it Vision analyzes a sideways image — and orientation-sensitive detectors (faces, text, body pose) find nothing.
+The single most common cause of "nothing detected" on a photo that obviously contains the subject. Built from a `CGImage`, `CIImage` or pixel buffer, `VNImageRequestHandler` and `ImageRequestHandler` assume `.up` when you omit `orientation` (a `CIImage`'s orientation metadata is not applied). A photo shot in portrait or landscape carries EXIF rotation, so without it Vision analyzes a sideways image — and orientation-sensitive detectors (faces, text, body pose) find nothing.
 
 ```swift
 // ❌ WRONG — handler assumes .up, ignores the photo's EXIF rotation
@@ -130,6 +130,8 @@ if let observation = request.results?.first as? VNHumanHandPoseObservation {
 ### Step 3: Verify Threading
 
 ```swift
+// Synchronous code only: Thread.current and Thread.isMainThread are unavailable
+// from async contexts under Swift 6
 print("🧵 Thread: \(Thread.current)")
 
 if Thread.isMainThread {
@@ -200,7 +202,7 @@ The patterns below use the legacy `VN*` API (`VNImageRequestHandler`, `VNRequest
 |---------|------------------|------------------|
 | Handler | `VNImageRequestHandler` (class) | `ImageRequestHandler` (Sendable) |
 | Request | `VNDetectFaceRectanglesRequest`, `VNRecognizeTextRequest` | `DetectFaceRectanglesRequest`, `RecognizeTextRequest` |
-| Results | `request.results` (untyped, optional) | typed return from `perform` |
+| Results | `request.results` (optional, typed per request subclass), read after `perform` | typed return from `perform` |
 | Threading | synchronous `perform`, you queue it off-main | `async perform`, off the main actor by construction |
 | Coordinates | `VNImageRectForNormalizedRect` | `NormalizedRect.toImageCoordinates(_:origin:.upperLeft)` |
 
@@ -313,19 +315,6 @@ if let observation = request.results?.first as? VNHumanHandPoseObservation {
 
     print("Thumb confidence: \(thumbTip?.confidence ?? 0)")
     print("Wrist confidence: \(wrist?.confidence ?? 0)")
-
-    // Check hand orientation
-    if let thumb = thumbTip, let wristPoint = wrist {
-        let angle = atan2(
-            thumb.location.y - wristPoint.location.y,
-            thumb.location.x - wristPoint.location.x
-        )
-        print("Hand angle: \(angle * 180 / .pi) degrees")
-
-        if abs(angle) > 80 && abs(angle) < 100 {
-            print("⚠️ Hand parallel to camera (hard to detect)")
-        }
-    }
 }
 ```
 
@@ -467,7 +456,7 @@ if elapsed > 0.2 {  // 200ms = too slow for real-time
 
 | Cause | Fix | Time Saved |
 |-------|-----|------------|
-| `maximumHandCount` = 10 | Set to actual need (e.g., 2) | 50-70% |
+| `maximumHandCount` = 6 (the Revision 1 maximum) | Set to actual need (e.g., 1) | 50-70% |
 | Processing every frame | Skip frames (process every 3rd) | 66% |
 | Full-res images | Downscale to 1280x720 | 40-60% |
 | Multiple requests per frame | Batch or alternate requests | 30-50% |
@@ -483,7 +472,7 @@ guard frameCount % 3 == 0 else { return }
 let scaledImage = resizeImage(sourceImage, to: CGSize(width: 1280, height: 720))
 
 // OR set lower hand count
-request.maximumHandCount = 2  // Instead of default
+request.maximumHandCount = 1  // Tracking one hand (default is 2)
 ```
 
 **Time to fix**: 1 hour
@@ -530,10 +519,10 @@ let uiPoint = CGPoint(
 )
 ```
 
-**For bounding boxes, let the framework do the flip** instead of hand-rolling Y math:
+**For bounding boxes, the modern API flips when you pass `origin: .upperLeft`** (the default is `.lowerLeft`); the legacy helper only scales:
 
 ```swift
-// Legacy: scales normalized rect to pixels AND flips to top-left origin
+// Legacy: scales normalized rect to pixels; origin stays lower-left, so flip Y yourself for UIKit
 let rectInPixels = VNImageRectForNormalizedRect(
     observation.boundingBox, Int(width), Int(height)
 )
@@ -670,16 +659,15 @@ for obs in request.results as? [VNRecognizedTextObservation] ?? [] {
 | Cause | Symptom | Fix |
 |-------|---------|-----|
 | Blurry image | No results | Improve lighting, stabilize camera |
-| Text too small | No results | Lower `minimumTextHeight` or crop closer |
+| Text too small | No results | Crop closer or use a higher-resolution source; reset `minimumTextHeight` to `0` if raised |
 | Stylized font | Misread or no results | Try `.accurate` recognition level |
 | Low contrast | Partial results | Improve lighting, increase image contrast |
 | Rotated text | No results with `.fast` | Use `.accurate` (handles rotation) |
 
-**Fix for small text**:
+**Fix for small text**: `minimumTextHeight` defaults to `0.0`, which processes the image at full resolution with no downscaling and recognizes the smallest readable text. If your code raised it, reset it; otherwise crop closer to the text or use a higher-resolution source. Raise it only to trade small-text recall for speed and memory.
 
 ```swift
-// Lower minimum text height (default ignores very small text)
-request.minimumTextHeight = 0.02  // 2% of image height
+request.minimumTextHeight = 0  // Default: no downscaling, smallest readable text
 ```
 
 **Time to fix**: 30 min
@@ -795,7 +783,7 @@ if let results = request.results as? [VNBarcodeObservation] {
 | Barcode too small | Not detected | Move camera closer, crop image |
 | Glare/reflection | Not detected | Change angle, improve lighting |
 | Damaged barcode | Partial/no detection | Clean barcode, improve image |
-| Using revision 1 | Only one code | Use revision 2+ for multiple |
+| Pinned to a deprecated revision (1 or 2) | Missing symbologies, older detection methods | Leave `revision` at its default or pin `VNDetectBarcodesRequestRevision4` |
 
 **Fix for small barcodes**:
 
@@ -857,7 +845,7 @@ print("Camera access: \(status.rawValue)")
 | `isSupported = false` | Device lacks camera/chip | Check before presenting |
 | `isAvailable = false` | Parental controls or access denied | Request camera permission |
 | Black screen | Camera in use by another app | Ensure exclusive access |
-| Crash on present | Missing entitlements | Add camera usage description |
+| Crash on present | Missing `NSCameraUsageDescription` in Info.plist | Add camera usage description |
 
 **Fix**:
 
@@ -937,7 +925,6 @@ if let observation = request.results?.first {
 | Cause | Fix |
 |-------|-----|
 | Low contrast | Use contrasting background |
-| Non-rectangular | ML expects rectangular documents |
 | Glare/reflection | Change lighting angle |
 | Document fills frame | Need some background visible |
 
@@ -966,7 +953,7 @@ print("BottomRight: \(observation.bottomRight)")
 
 | Cause | Fix |
 |-------|-----|
-| Corner order wrong | Vision uses counterclockwise from top-left |
+| Corners passed to the wrong filter keys | Map each named corner (`topLeft`, `topRight`, `bottomRight`, `bottomLeft`) to the matching `CIPerspectiveCorrection` key after scaling to pixels |
 | Coordinate system | Convert normalized to pixel coordinates |
 | Filter parameters wrong | Check CIPerspectiveCorrection parameters |
 

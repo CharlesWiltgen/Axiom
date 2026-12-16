@@ -128,7 +128,7 @@ override func didChangeSize(_ oldSize: CGSize) {
 }
 ```
 
-Keep it cheap — it runs repeatedly while the user drags. For the expensive reactions (regenerating parallax layers, rebuilding physics boundaries), do the work only when the resize settles: while the drag is in progress, throttle the game loop — pause the simulation or drop `preferredFramesPerSecond` — then rebuild once. `UIWindowSceneGeometry.isInteractivelyResizing` / SwiftUI `.onInteractiveResizeChange` distinguish the drag from the settled size (axiom-swiftui (skills/layout-ref.md)); Metal/rendering surfaces under live resize are axiom-graphics (skills/resizable-rendering.md).
+Keep it cheap — it runs repeatedly while the user drags. For the expensive reactions (regenerating parallax layers, rebuilding physics boundaries), do the work only when the resize settles: while the drag is in progress, throttle the game loop — pause the simulation or drop `preferredFramesPerSecond` — then rebuild once. `UIWindowScene.Geometry.isInteractivelyResizing` / SwiftUI `.onInteractiveResizeChange` distinguish the drag from the settled size (axiom-swiftui (skills/layout-ref.md)); Metal/rendering surfaces under live resize are axiom-graphics (skills/resizable-rendering.md).
 
 ### Camera Node Pattern
 
@@ -228,7 +228,7 @@ struct PhysicsCategory {
 }
 ```
 
-**Three bitmask properties** (all default to `0xFFFFFFFF` — everything):
+**Three bitmask properties** (category and collision default to `0xFFFFFFFF` — everything; contact test defaults to `0`):
 
 | Property | Purpose | Default |
 |----------|---------|---------|
@@ -339,13 +339,13 @@ bullet.physicsBody?.usesPreciseCollisionDetection = true
 ### Forces vs Impulses
 
 ```swift
-// Force: continuous (applied per frame, accumulates)
+// Force: lasts one simulation step — call every frame for a continuous push
 body.applyForce(CGVector(dx: 0, dy: 100))
 
 // Impulse: instant velocity change (one-time, like a jump)
 body.applyImpulse(CGVector(dx: 0, dy: 50))
 
-// Torque: continuous rotation
+// Torque: lasts one simulation step — call every frame for continuous rotation
 body.applyTorque(0.5)
 
 // Angular impulse: instant rotation change
@@ -471,6 +471,11 @@ class Player: SKSpriteNode {
     init() {
         super.init(texture: SKTexture(imageNamed: "player"), color: .clear, size: CGSize(width: 50, height: 50))
         isUserInteractionEnabled = true  // Required!
+    }
+
+    required init?(coder aDecoder: NSCoder) {  // .sks-loaded nodes arrive here
+        super.init(coder: aDecoder)
+        isUserInteractionEnabled = true
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -646,17 +651,18 @@ override func update(_ currentTime: TimeInterval) {
 
 ## 7. Game Loop
 
-### Frame Cycle (8 Phases)
+### Frame Cycle (9 Phases)
 
 ```
 1. update(_:)              ← Your game logic here
-2. didEvaluateActions()    ← Actions completed
-3. [Physics simulation]    ← SpriteKit runs physics
-4. didSimulatePhysics()    ← Physics done, adjust results
-5. [Constraint evaluation] ← SKConstraints applied
-6. didApplyConstraints()   ← Constraints done
-7. didFinishUpdate()       ← Last chance before render
-8. [Rendering]             ← Frame drawn
+2. [Action evaluation]     ← SpriteKit runs actions on all nodes
+3. didEvaluateActions()    ← Actions completed
+4. [Physics simulation]    ← SpriteKit runs physics
+5. didSimulatePhysics()    ← Physics done, adjust results
+6. [Constraint evaluation] ← SKConstraints applied
+7. didApplyConstraints()   ← Constraints done
+8. didFinishUpdate()       ← Last chance before render
+9. [Rendering]             ← Frame drawn
 ```
 
 ### Delta Time
@@ -736,7 +742,7 @@ rocketNode.addChild(trail)
 let fire = SKEmitterNode(fileNamed: "Fire")!
 fire.numParticlesToEmit = 0  // 0 = infinite
 addChild(fire)
-// Memory leak — particles accumulate forever
+// Never removed — it keeps emitting and costing CPU/GPU for the life of the scene
 
 // CORRECT: Set emission limit or remove when done
 fire.numParticlesToEmit = 200  // Stops after 200 particles
@@ -861,6 +867,7 @@ playerNode.run(SKAction.moveTo(x: 200, duration: 1.0))
 // Physics body position is set by action, ignoring forces/collisions
 
 // CORRECT: Use physics for physics-controlled nodes
+// A force lasts one simulation step, so apply it from update(_:) every frame
 playerNode.physicsBody?.applyForce(CGVector(dx: 100, dy: 0))
 ```
 
@@ -935,7 +942,7 @@ node.run(SKAction.repeatForever(SKAction.sequence([
 4. Verify `physicsWorld.contactDelegate` is set
 5. Verify you're not modifying the world inside the callback
 
-**Push-back template**: "Let me run the 5-step bitmask checklist. It takes 2 minutes and catches 90% of contact issues. Random changes will make it worse."
+**Push-back template**: "Let me run the 5-step bitmask checklist. It takes 2 minutes and covers the usual causes of missed contacts. Random changes will make it worse."
 
 ### Scenario 2: "Frame Rate Is Fine on My Device"
 
@@ -964,7 +971,7 @@ node.run(SKAction.repeatForever(SKAction.sequence([
 3. Use `view.texture(from:)` to convert once, reuse as SKSpriteNode
 4. Keep SKShapeNode only for debug visualization
 
-**Push-back template**: "Each SKShapeNode is a separate draw call. Converting to pre-rendered textures is a 15-minute refactor that can double frame rate. SKSpriteNode from atlas = 1 draw call for all of them."
+**Push-back template**: "Each SKShapeNode is a separate draw call. Converting to pre-rendered textures is a 15-minute refactor that collapses those draw calls. SKSpriteNode from atlas = 1 draw call for all of them."
 
 ## Resources
 

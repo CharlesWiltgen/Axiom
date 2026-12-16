@@ -30,7 +30,7 @@ MapKit patterns and anti-patterns for iOS apps. Prevents common mistakes: using 
 | No annotation view reuse (MKMapView) | Memory spikes, scroll lag with 500+ annotations | `dequeueReusableAnnotationView(withIdentifier:for:)` |
 | `setRegion` in `updateUIView` without guard | Infinite loop — region change triggers update, update sets region | Guard with `mapView.region != region` or use flag |
 | Ignoring MapCameraPosition (SwiftUI) | Can't programmatically control camera, broken "center on user" | Bind `position` parameter to `@State var cameraPosition` |
-| Synchronous geocoding on main thread | UI freeze for 1-3 seconds per geocode | Use `MKGeocodingRequest(addressString:)` and `try await request.mapItems`; `CLGeocoder` is deprecated from iOS 26 |
+| Geocoding with `CLGeocoder` | Deprecation warnings from iOS 26 ("Use MapKit") | Use `MKGeocodingRequest(addressString:)` and `try await request.mapItems` |
 | Not filtering annotations to visible region | Loading all 10K annotations at once | Use `mapView.annotations(in:)` or fetch by visible region |
 | Ignoring `resultTypes` in MKLocalSearch | Irrelevant results, slow search | Set `.resultTypes = [.pointOfInterest]` or `.address` to filter |
 
@@ -71,7 +71,7 @@ digraph {
 #### When MKMapView is Required
 
 - Custom tile overlays (e.g., OpenStreetMap, custom imagery)
-- Fine-grained delegate control (willBeginLoadingMap, didFinishLoadingMap)
+- Fine-grained delegate control (`mapViewWillStartLoadingMap(_:)`, `mapViewDidFinishLoadingMap(_:)`)
 - Custom annotation view animations beyond SwiftUI
 - Annotation clustering (`clusteringIdentifier` on `MKAnnotationView`)
 - Advanced overlay rendering with custom MKOverlayRenderer subclasses
@@ -157,7 +157,7 @@ Search implementation:
 Directions implementation:
 ├─ MKDirections.Request
 │   Set source (MKMapItem.forCurrentLocation()) and destination
-│   Set transportType (.automobile, .walking, .transit)
+│   Set transportType (.automobile, .walking, .cycling; .transit is ETA-only)
 │
 └─ MKDirections.calculate()
     └─ MKRoute
@@ -280,17 +280,18 @@ The most common pattern — a map with markers and user location:
 ```swift
 struct ContentView: View {
     @State private var cameraPosition: MapCameraPosition = .automatic
-    @State private var selectedItem: MKMapItem?
+    @State private var selectedID: Location.ID?
 
     let locations: [Location]  // Your model
 
     var body: some View {
-        Map(position: $cameraPosition, selection: $selectedItem) {
+        Map(position: $cameraPosition, selection: $selectedID) {
             UserAnnotation()
 
             ForEach(locations) { location in
                 Marker(location.name, coordinate: location.coordinate)
                     .tint(location.category.color)
+                    .tag(location.id)  // selection receives this tag
             }
         }
         .mapStyle(.standard(elevation: .realistic))
@@ -299,9 +300,9 @@ struct ContentView: View {
             MapCompass()
             MapScaleView()
         }
-        .onChange(of: selectedItem) { _, item in
-            if let item {
-                handleSelection(item)
+        .onChange(of: selectedID) { _, id in
+            if let id {
+                handleSelection(id)
             }
         }
     }
@@ -311,7 +312,7 @@ struct ContentView: View {
 #### Key Points
 
 - `@State var cameraPosition` — bind for programmatic camera control
-- `selection: $selectedItem` — handle tap on markers
+- `selection: $selectedID` — receives the tag of the tapped marker; the binding's type must match the tag's type (an `MKMapItem?` binding never matches a marker tagged with your model's ID)
 - `MapCameraPosition.automatic` — system manages initial view
 - `.mapControls {}` — built-in UI for location button, compass, scale
 - `ForEach` in content builder — dynamic annotations from data
@@ -503,7 +504,7 @@ func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnota
 #### Clustering Requirements
 
 1. All annotation views that should cluster MUST share the same `clusteringIdentifier`
-2. Register annotation view classes: `mapView.register(MKMarkerAnnotationView.self, forAnnotationViewWithReuseIdentifier: "pin")`
+2. Register every reuse identifier you dequeue — here both `"pin"` and `"cluster"`: `mapView.register(MKMarkerAnnotationView.self, forAnnotationViewWithReuseIdentifier: "pin")`. Dequeuing an unregistered identifier throws an exception
 3. Clustering only activates when annotations physically overlap at the current zoom level
 4. System manages cluster/uncluster animation automatically
 

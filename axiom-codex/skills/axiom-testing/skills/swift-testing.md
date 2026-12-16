@@ -9,14 +9,14 @@ Swift Testing is Apple's modern testing framework introduced at WWDC 2024. It us
 
 ## The Speed Hierarchy
 
-Tests run at dramatically different speeds depending on how they're configured:
+Tests run at dramatically different speeds depending on how they're configured. Fastest first:
 
-| Configuration | Typical Time | Use Case |
-|---------------|--------------|----------|
-| `swift test` (Package) | ~0.1s | Pure logic, models, algorithms |
-| Host Application: None | ~3s | Framework code, no UI dependencies |
-| Bypass app launch | ~6s | App target but skip initialization |
-| Full app launch | 20-60s | UI tests, integration tests |
+| Configuration | Use Case |
+|---------------|----------|
+| `swift test` (Package) | Pure logic, models, algorithms |
+| Host Application: None | Framework code, no UI dependencies |
+| Bypass app launch | App target but skip initialization |
+| Full app launch | UI tests, integration tests |
 
 **Key insight**: Move testable logic into Swift Packages or frameworks, then test with `swift test` or "None" host application.
 
@@ -81,13 +81,11 @@ let first = try #require(items.first)
     try validate(email: "not-an-email")
 }
 
-// Custom validation
-#expect {
+// Custom validation — #expect(throws:) returns the thrown error
+let error = #expect(throws: NetworkError.self) {
     try process(data)
-} throws: { error in
-    guard let networkError = error as? NetworkError else { return false }
-    return networkError.statusCode == 404
 }
+#expect(error?.statusCode == 404)
 ```
 
 ### @Suite Types
@@ -257,7 +255,7 @@ func pairedValues(number: Int, name: String) {
 
 ### Strategy 1: Swift Package for Logic (Fastest)
 
-Extract app logic into a Swift Package. Tests run with `swift test` (~0.4s) instead of `xcodebuild test` (~25s) — no simulator, no app launch. This is the key enabler for TDD in Claude Code hooks.
+Extract app logic into a Swift Package. Tests run with `swift test` instead of `xcodebuild test` — no simulator, no app launch. This is the key enabler for TDD in Claude Code hooks.
 
 #### Step 1: Create Package.swift
 
@@ -265,12 +263,12 @@ Create the package directory alongside your `.xcodeproj`:
 
 ```swift
 // MyAppCore/Package.swift
-// swift-tools-version: 6.0
+// swift-tools-version: 6.2
 import PackageDescription
 
 let package = Package(
     name: "MyAppCore",
-    platforms: [.iOS(.v18), .macOS(.v15)],
+    platforms: [.iOS(.v26), .macOS(.v26)],
     products: [
         .library(name: "MyAppCore", targets: ["MyAppCore"]),
     ],
@@ -312,6 +310,7 @@ The app target becomes a thin shell that imports the package and delegates (see 
 
 ```swift
 import SwiftUI
+import SwiftData
 import MyAppCore
 
 @main
@@ -341,7 +340,7 @@ Tests use `@testable import MyAppCore` for internal access.
 
 ```bash
 cd MyAppCore
-swift test                              # All tests (~0.4s)
+swift test                              # All tests
 swift test --filter MyAppCoreTests.UserTests  # Single suite
 ```
 
@@ -398,8 +397,6 @@ Project Settings → Test Target → Testing
   Host Application: None  ← Key setting
   ☐ Allow testing Host Application APIs
 ```
-
-Build+test time: ~3 seconds vs 20-60 seconds with app launch.
 
 ### Strategy 3: Bypass SwiftUI App Launch
 
@@ -491,24 +488,24 @@ await confirmation(expectedCount: 0) { confirm in
 
 ### Reliable Async Testing with Concurrency Extras
 
-**Problem**: Async tests can be flaky due to scheduling unpredictability.
+**Problem**: A test that checks state mid-flight depends on when the spawned work runs.
 
 ```swift
-// ❌ Flaky: Task scheduling is unpredictable
-@Test func loadingStateChanges() async {
+// ❌ Fails every run: the Task inherits the main actor and can't start until the test suspends
+@Test @MainActor func loadingStateChanges() async {
     let model = ViewModel()
     let task = Task { await model.loadData() }
-    #expect(model.isLoading == true)  // Often fails!
+    #expect(model.isLoading == true)  // Fails: loadData() hasn't started yet
     await task.value
 }
 ```
 
-**Solution**: Use Point-Free's `swift-concurrency-extras`:
+**Solution**: Suspend before checking (`await Task.yield()`). When `loadData()` calls code that runs on the global executor (a `@concurrent` function, or a nonisolated async one without `NonisolatedNonsendingByDefault`), also wrap the test in `withMainSerialExecutor` from Point-Free's `swift-concurrency-extras`:
 
 ```swift
 import ConcurrencyExtras
 
-@Test func loadingStateChanges() async {
+@Test @MainActor func loadingStateChanges() async {
     await withMainSerialExecutor {
         let model = ViewModel()
         let task = Task { await model.loadData() }
@@ -520,7 +517,7 @@ import ConcurrencyExtras
 }
 ```
 
-**Why it works**: Serializes async work to main thread, making suspension points deterministic.
+**Why it works**: `Task.yield()` gives the main-actor Task its first turn. `withMainSerialExecutor` enqueues jobs bound for the global executor on the main serial executor too, so they interleave with the test in one order. It does this by setting a process-wide runtime hook (Point-Free: "no scoping _guarantees_"), so any test running in parallel at the same moment is affected too: put tests that use it in a `.serialized` suite, and remember `.serialized` orders only that suite's own tests.
 
 ### Deterministic Time with TestClock
 
@@ -656,9 +653,11 @@ Handle expected failures without noise:
 
 ---
 
-## Recording Issues — Severity & Cancellation (OS27)
+## Recording Issues — Severity & Cancellation
 
-**Non-fatal warnings** — `Issue.record(_:severity:)` (`OS27`) records an issue that does **not** fail the test when `severity` is `.warning` (the default is `.error`). Flag something noteworthy without turning the run red:
+Swift 6.3 (Xcode 26.4) toolchain APIs, with no OS availability gate.
+
+**Non-fatal warnings** — `Issue.record(_:severity:)` records an issue that does **not** fail the test when `severity` is `.warning` (the default is `.error`). Flag something noteworthy without turning the run red:
 
 ```swift
 @Test func importsLegacyFormat() throws {
@@ -670,9 +669,9 @@ Handle expected failures without noise:
 }
 ```
 
-`Issue.Severity` is `.warning` or `.error` (it's `Comparable`); an issue's `isFailure` is `false` for `.warning`. The old `Issue.record(_:sourceLocation:)` overload (no severity) is now **deprecated** — pass `severity:` explicitly.
+`Issue.Severity` is `.warning` or `.error` (it's `Comparable`); an issue's `isFailure` is `false` for `.warning`. The old `Issue.record(_:sourceLocation:)` overload (no severity) is deprecated but disfavored, so an existing `Issue.record("…")` call resolves to the new overload (`.error`) and compiles without a warning; pass `severity:` only to record a warning.
 
-**Cancel a test mid-run** — `Test.cancel(_:)` (`OS27`) throws to stop the current test immediately (it returns `Never`). In a parameterized test, this cancels just the current argument's run when it genuinely can't proceed — reported as **cancelled**, not failed or skipped:
+**Cancel a test mid-run** — `Test.cancel(_:)` throws to stop the current test immediately (it returns `Never`). In a parameterized test, this cancels just the current argument's run when it genuinely can't proceed — reported as **cancelled**, not failed or skipped:
 
 ```swift
 @Test(arguments: configs)
@@ -688,12 +687,12 @@ Use cancellation only for "can't run here," not for assertions — a wrong resul
 
 ---
 
-## Repeat Runs for Flaky Tests (OS27)
+## Repeat Runs for Flaky Tests (Xcode 27)
 
 `swift test` can repeat a run to catch or confirm flakiness — Swift Testing suites only, not XCTest:
 
 ```bash
-# Repeat each test up to 10x, stopping early once one FAILS (surface an intermittent failure)
+# Repeat each test up to 10x until it FAILS (surface an intermittent failure)
 swift test --maximum-repetitions 10 --repeat-until fail
 
 # Repeat until everything PASSES; only the still-failing tests re-run each round
@@ -735,7 +734,16 @@ UI tests can be Swift Testing tests too, with `XCUIAutomation` (release notes 95
 2. Migrate incrementally, one test file at a time
 3. Consolidate similar XCTests into parameterized Swift tests
 4. Single-test XCTestCase → global `@Test` function
-5. **Cross-framework assertions (`OS27`)** — the 27 toolchain lets you call `XCTAssert*` from inside a `@Test` function and `#expect`/`#require` from inside an `XCTestCase`, smoothing incremental migration. A cross-framework assertion is reported as a **warning** by default; set the `SWIFT_TESTING_XCTEST_INTEROP_MODE` build setting (or test-scheme environment variable) to `strict` to promote those into hard test failures so migration can't silently drop coverage.
+5. **Cross-framework assertions (Xcode 27 / Swift 6.4)** — the 27 toolchain lets you call `XCTAssert*` from inside a `@Test` function and `#expect`/`#require` from inside an `XCTestCase`, smoothing incremental migration. The `SWIFT_TESTING_XCTEST_INTEROP_MODE` environment variable picks how cross-framework issues are reported:
+
+   | Mode | XCTest assertion in `@Test` | `#expect` in `XCTestCase` |
+   |------|-----------------------------|---------------------------|
+   | `none` | ignored | ignored |
+   | `limited` | warning | keeps its severity |
+   | `complete` | keeps its severity | keeps its severity |
+   | `strict` | `fatalError` | keeps its severity |
+
+   In Xcode, set it with the test plan's **Swift Testing and XCTest Interoperability Mode** option, whose default is Limited. For `swift test`, the default depends on the toolchain and the package's `swift-tools-version`: `none` on a toolchain below 6.4, `limited` on 6.4 with tools-version below 6.4, `complete` on 6.4 with tools-version 6.4 or later. Set `complete` so a failing `XCTAssert*` fails the test and migration can't silently drop coverage; `strict` reports XCTest-originated issues as a `fatalError`, which stops the run.
 
 ---
 
@@ -746,12 +754,12 @@ UI tests can be Swift Testing tests too, with `XCUIAutomation` (release notes 95
 ```swift
 // Don't mix XCTest and Swift Testing in the same test
 @Test func badExample() {
-    XCTAssertEqual(1, 1)  // ⚠️ Compiles under XCTest interop; a *failing* XCTAssert* only warns
+    XCTAssertEqual(1, 1)  // ⚠️ Compiles; in `limited` mode a *failing* XCTAssert* only warns
     #expect(1 == 1)       // ✅ Use this
 }
 ```
 
-**Why this is still ❌**: cross-framework assertions are a migration bridge, not a destination. A *passing* `XCTAssert*` inside a `@Test` is accepted silently, and a *failing* one is downgraded to a warning by default — so a real regression can pass the run. See Migration Tips 5 for the `strict` escape hatch.
+**Why this is still ❌**: cross-framework assertions are a migration bridge, not a destination. A *passing* `XCTAssert*` inside a `@Test` is accepted silently, and a *failing* one is only a warning in `limited` mode (the Xcode test-plan default, and the `swift test` default on a 6.4 toolchain with an older `swift-tools-version`) — so a real regression can pass the run. See Migration Tips 5 for `complete` mode, which keeps it a failure.
 
 ### ❌ Using Classes for Suites
 
@@ -766,9 +774,9 @@ UI tests can be Swift Testing tests too, with `XCUIAutomation` (release notes 95
 ### ❌ Forgetting @MainActor
 
 ```swift
-// ❌ May fail with Swift 6 strict concurrency
+// ❌ Doesn't compile: the test isn't on the main actor
 @Test func updateUI() async {
-    viewModel.updateTitle("New")  // Data race warning
+    viewModel.updateTitle("New")  // Compile error: updateTitle is main actor-isolated
 }
 
 // ✅ Isolate to main actor
@@ -837,7 +845,7 @@ Test Plan → Options → Parallelization → "Swift Testing Only"
 
 ### Turn Off Test Debugger
 
-Attaching the debugger costs ~1 second per run:
+Attaching the debugger adds time to every run:
 
 ```
 Scheme → Edit Scheme → Test → Info → ☐ Debugger
@@ -859,7 +867,7 @@ Build Settings → Debug Information Format
 
 ### Check Build Scripts
 
-Run Script phases without defined inputs/outputs cause full rebuilds. Always specify:
+Run Script phases that declare no outputs run on every build (Xcode warns about it). Always specify:
 - Input Files / Input File Lists
 - Output Files / Output File Lists
 

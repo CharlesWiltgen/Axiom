@@ -139,7 +139,7 @@ struct PizzaLiveActivity: Widget {
                 Image(systemName: "bicycle").foregroundStyle(.tint)
             }
         }
-        .supplementalActivityFamilies([.small])   // Apple Watch Smart Stack (watchOS 11+)
+        .supplementalActivityFamilies([.small])   // opt in to a custom Apple Watch Smart Stack layout
     }
 }
 ```
@@ -227,9 +227,9 @@ Channel lifecycle is independent of activities — a channel ID stays valid with
 
 # Part 9: Cross-device surfaces
 
-## Apple Watch (watchOS 11+)
+## Apple Watch
 
-`.supplementalActivityFamilies([.small])` on `ActivityConfiguration` surfaces the activity in the Smart Stack. Adapt with `@Environment(\.activityFamily)` (`.small` vs iPhone). Simplify for Always On Display via `@Environment(\.isLuminanceReduced)`. Watch updates sync from iPhone via push; they may lag if the watch is out of Bluetooth range.
+A paired Apple Watch shows the activity in its Smart Stack by default, combining the compact leading and trailing views. `.supplementalActivityFamilies([.small])` on `ActivityConfiguration` opts in to a custom watch layout; adapt it with `@Environment(\.activityFamily)` (`.small` on the watch). Simplify for Always On Display via `@Environment(\.isLuminanceReduced)`. Watch updates sync from iPhone via push; they may lag if the watch is out of Bluetooth range.
 
 ## CarPlay and Mac menu bar (automatic)
 

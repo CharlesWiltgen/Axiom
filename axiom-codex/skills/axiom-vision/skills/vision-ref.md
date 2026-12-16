@@ -55,7 +55,7 @@ try handler.perform([request1, request2])  // Multiple requests, one image
 
 ### VNSequenceRequestHandler
 
-Analyzes a **sequence of frames** (video, camera feed). Initialize empty, pass each frame to `perform()`. Maintains inter-frame state for temporal smoothing.
+Analyzes a **sequence of frames** (video, camera feed). Initialize empty, pass each frame to `perform()`. Keeps the state that stateful and tracking requests build up between frames.
 
 ```swift
 let sequenceHandler = VNSequenceRequestHandler()
@@ -73,35 +73,33 @@ func processFrame(_ pixelBuffer: CVPixelBuffer) throws {
 | Use Case | Handler |
 |----------|---------|
 | Single photo or screenshot | `VNImageRequestHandler` |
-| Video stream or camera frames | `VNSequenceRequestHandler` |
-| Temporal smoothing (pose, segmentation) | `VNSequenceRequestHandler` |
+| Stateful or tracking request across video frames | `VNSequenceRequestHandler` |
+| Per-frame request on video (2D body or hand pose) | `VNImageRequestHandler` per frame |
 | One-off analysis of a CVPixelBuffer | `VNImageRequestHandler` |
 
-### Requests That Benefit from Sequence Handling
+### Requests That Carry State Across Frames
 
-These requests use inter-frame state when run through `VNSequenceRequestHandler`:
-- `VNDetectHumanBodyPoseRequest` — Smoother joint tracking
-- `VNDetectHumanHandPoseRequest` — Smoother landmark tracking
-- `VNGeneratePersonSegmentationRequest` — Temporally consistent masks
-- `VNGeneratePersonInstanceMaskRequest` — Stable person identity across frames
-- `VNDetectDocumentSegmentationRequest` — Stable document edges
-- Any `VNStatefulRequest` subclass — Designed for sequences
+Only these requests build state from frame to frame, so they need one `VNSequenceRequestHandler` reused across the sequence:
+- `VNStatefulRequest` subclasses — `VNGeneratePersonSegmentationRequest` (may reuse previous masks for temporal stability), `VNDetectHumanBodyPose3DRequest`, `VNDetectTrajectoriesRequest`, `VNTrackOpticalFlowRequest`, and the `VNTrack…ImageRegistrationRequest` pair
+- Tracking requests (`VNTrackingRequest` subclasses) — `VNTrackObjectRequest`, `VNTrackRectangleRequest`
+
+2D body pose, hand pose, person instance masks and document segmentation are plain `VNImageBasedRequest`s with no inter-frame state. Apple runs `VNDetectHumanBodyPoseRequest` on camera frames with a `VNImageRequestHandler` per frame (WWDC 2020-10043).
 
 ### Common Mistake
 
-Creating a new `VNImageRequestHandler` per video frame discards temporal context. Pose landmarks jitter, segmentation masks flicker, and you lose the smoothing that sequence handling provides.
+Creating a new `VNImageRequestHandler` per video frame for a stateful request discards the state it builds: person segmentation loses its temporal stability, and trajectories and tracking never accumulate.
 
 ```swift
-// Wrong — loses temporal context every frame
+// Wrong — the stateful request starts over every frame
 func processFrame(_ buffer: CVPixelBuffer) throws {
     let handler = VNImageRequestHandler(cvPixelBuffer: buffer)
-    try handler.perform([poseRequest])
+    try handler.perform([segmentationRequest])
 }
 
 // Right — maintains inter-frame state
 let sequenceHandler = VNSequenceRequestHandler()
 func processFrame(_ buffer: CVPixelBuffer) throws {
-    try sequenceHandler.perform([poseRequest], on: buffer)
+    try sequenceHandler.perform([segmentationRequest], on: buffer)
 }
 ```
 
@@ -142,7 +140,7 @@ if instances.isEmpty {
 
 #### Generating Masks
 
-Three methods generate output from the selected instances. All are throwing and require the request handler that performed the request (`VNImageRequestHandler`/`ImageRequestHandler`).
+Three throwing methods generate output from the selected instances. The first two require the request handler that performed the request (`ImageRequestHandler`; the legacy `VNInstanceMaskObservation` versions take a `VNImageRequestHandler`).
 
 **generateScaledMask(for:scaledToImageFrom:)** → soft segmentation mask
 
@@ -161,9 +159,9 @@ Parameters:
 
 Returns: the masked **image** as a `CVPixelBuffer`, optionally cropped.
 
-**generateMask(for:)** → handler-free soft mask (modern `InstanceMaskObservation` only)
+**generateMask(for:)** → handler-free low-resolution mask (legacy: `generateMask(forInstances:)`)
 
-Returns a soft mask without needing a handler. For input-resolution scaling use `generateScaledMask(for:scaledToImageFrom:)` instead.
+Returns a mask at the resolution the analysis ran at, not upscaled to the image, without needing a handler. For input-resolution scaling use `generateScaledMask(for:scaledToImageFrom:)` instead.
 
 ```swift
 // All instances, soft mask at input resolution (handler in scope)
@@ -214,6 +212,7 @@ Adds system-like subject lifting UI to views:
 let interaction = ImageAnalysisInteraction()
 interaction.preferredInteractionTypes = .imageSubject  // Or .automatic
 imageView.addInteraction(interaction)
+// Nothing appears until you set interaction.analysis (see ImageAnalyzer below)
 ```
 
 **Interaction types**:
@@ -226,6 +225,7 @@ imageView.addInteraction(interaction)
 let overlayView = ImageAnalysisOverlayView()
 overlayView.preferredInteractionTypes = .imageSubject
 nsView.addSubview(overlayView)
+// Set overlayView.analysis; on macOS, analyze(_:orientation:configuration:) takes an orientation
 ```
 
 ### Programmatic Access
@@ -268,13 +268,13 @@ interaction.highlightedSubjects = Set(subjects.prefix(2))
 
 The type is `ImageAnalysisInteraction.Subject` (nested on the interaction).
 
-**image**: `UIImage` - Extracted subject with transparency. The accessor is `async throws` — read it with `try await`.
+**image**: `UIImage` - Extracted subject with transparency, a nonisolated `async throws` getter. Under Swift 6, `try await subject.image` fails to compile from the main actor (`ImageAnalysisInteraction` is `@MainActor`), because the non-Sendable `Subject` cannot leave it. Use `interaction.image(for:)` instead.
 
-**bounds**: `CGRect` - Subject boundaries in image coordinates (`@MainActor`-isolated)
+**bounds**: `CGRect` - Subject boundaries relative to the interaction view's bounds; `.zero` until the interaction is added to a view (`@MainActor`-isolated)
 
 ```swift
-// Single subject image (`image` is async throws)
-let subjectImage = try await subject.image
+// Single subject image
+let subjectImage = try await interaction.image(for: [subject])
 
 // Composite multiple subjects
 let compositeImage = try await interaction.image(for: [subject1, subject2])
@@ -365,6 +365,8 @@ The segmentation model is not on-device by default — **first use requires a do
 switch await request.assetStatus {  // DownloadableAssetsRequestStatus
 case .notReady:
     try await request.downloadAssets()  // or downloadAssets(progress: consuming Subprogress)
+case .downloading:
+    return  // download in flight: retry after it finishes
 case .ready:
     break
 case .error(let error):
@@ -491,7 +493,7 @@ for observation in request.results as? [VNHumanBodyPoseObservation] ?? [] {
 - Left: `.leftShoulder`, `.leftElbow`, `.leftWrist`
 - Right: `.rightShoulder`, `.rightElbow`, `.rightWrist`
 
-**Torso** (7 landmarks):
+**Torso** (6 landmarks):
 - `.neck` (between shoulders)
 - `.leftShoulder`, `.rightShoulder` (also in arm groups)
 - `.leftHip`, `.rightHip`
@@ -559,7 +561,7 @@ let localPosition = leftWrist.localPosition  // Relative to parent joint
 **pointInImage(\_:)**: Project 3D joint back to 2D image coordinates
 
 ```swift
-let wrist2D = try observation.pointInImage(leftWrist)
+let wrist2D = try observation.pointInImage(.leftWrist)
 ```
 
 #### 3D Point Classes
@@ -630,10 +632,7 @@ for observation in request.results as? [VNFaceObservation] ?? [] {
 }
 ```
 
-**Revisions**:
-- Revision 1: Basic landmarks
-- Revision 2: Detects upside-down faces
-- Revision 3+: Pupil locations
+**Revisions**: Revision 3 is current and the default. Revisions 1–3 all produce the 65-point constellation; Revision 3 adds the 76-point one (`request.constellation = .constellation76Points`). Revision 1 is deprecated.
 
 ## Person Detection
 
@@ -736,11 +735,10 @@ for observation in request.results as? [VNRecognizedTextObservation] ?? [] {
 #### Language Support
 
 ```swift
-// Check supported languages for current settings
-let languages = try VNRecognizeTextRequest.supportedRecognitionLanguages(
-    for: .accurate,
-    revision: VNRecognizeTextRequestRevision3
-)
+// Check supported languages for the request's current settings (level, revision)
+let request = VNRecognizeTextRequest()
+request.recognitionLevel = .accurate
+let languages = try request.supportedRecognitionLanguages()
 ```
 
 **Language correction**: Improves accuracy but takes processing time. Disable for codes/serial numbers.
@@ -802,6 +800,7 @@ for barcode in request.results as? [VNBarcodeObservation] ?? [] {
 - `.gs1DataBar`, `.gs1DataBarExpanded`, `.gs1DataBarLimited`
 - `.i2of5`, `.i2of5Checksum`
 - `.itf14`
+- `.msiPlessey`
 - `.upce`
 
 **2D Codes**:
@@ -816,11 +815,7 @@ for barcode in request.results as? [VNBarcodeObservation] ?? [] {
 
 #### Revisions
 
-| Revision | iOS | Features |
-|----------|-----|----------|
-| 1 | 11+ | Basic detection, one code at a time |
-| 2 | 15+ | Codabar, GS1, MicroPDF, MicroQR, better ROI |
-| 3 | 16+ | ML-based, multiple codes, better bounding boxes |
+`VNDetectBarcodesRequestRevision4` is current and is the default when you link the current SDK: more symbologies, better accuracy, supplemental payloads and inverted-color codes; observations may fall outside image bounds. Revisions 1 and 2 are deprecated; don't pin them.
 
 #### VNBarcodeObservation
 
@@ -835,7 +830,7 @@ for barcode in request.results as? [VNBarcodeObservation] ?? [] {
 
 ### DataScannerViewController
 
-**Platforms**: not Mac Catalyst
+**Platforms**: iOS and iPadOS only (not Mac Catalyst, macOS, tvOS or watchOS; `isSupported` is `false` on visionOS)
 
 Camera-based live scanner with built-in UI for text and barcodes.
 
@@ -979,13 +974,15 @@ protocol VNDocumentCameraViewControllerDelegate {
 }
 ```
 
+The protocol is not `@MainActor`, so under Swift 6 a `@MainActor` view controller conforms with `@preconcurrency VNDocumentCameraViewControllerDelegate`, or with the compiler-checked isolated conformance `@MainActor VNDocumentCameraViewControllerDelegate`.
+
 #### VNDocumentCameraScan
 
 | Property | Type | Description |
 |----------|------|-------------|
 | `pageCount` | `Int` | Number of scanned pages |
 | `imageOfPage(at:)` | `UIImage` | Get page image at index |
-| `title` | `String` | User-editable title |
+| `title` | `String` | Title of the scanned document (read-only) |
 
 ```swift
 func documentCameraViewController(_ controller: VNDocumentCameraViewController,
@@ -1213,11 +1210,19 @@ struct LandmarkEntity: AppEntity {
 
 ### Deep Linking from Results
 
-When a user taps a result, your app should open to the relevant content. Provide an `appLinkURL` on your entity.
+When a user taps a result, the system runs your `OpenIntent` with the selected entity; navigate to it in `perform()`. With a `@UnionValue` result type, give each entity type its own `OpenIntent`.
 
 ```swift
-var appLinkURL: URL? {
-    URL(string: "yourapp://landmark/\(id)")
+struct OpenLandmarkIntent: OpenIntent {
+    static let title: LocalizedStringResource = "Open Landmark"
+
+    @Parameter(title: "Landmark")
+    var target: LandmarkEntity
+
+    func perform() async throws -> some IntentResult {
+        // Navigate to target.id
+        return .result()
+    }
 }
 ```
 
@@ -1257,7 +1262,7 @@ Observe store-change notifications (e.g. `.EKEventStoreChanged`) so entries crea
 
 ### Best Practices
 
-- **Return results quickly** — Visual Intelligence expects low-latency responses. Limit to 10-20 most relevant results; returning an empty array is fine
+- **Return results quickly** — Visual Intelligence expects low-latency responses. Limit the count to the most relevant results; returning an empty array is fine
 - **Prefer labels first** — Label matching is faster than pixel buffer analysis. Fall back to pixel buffer when labels are empty or insufficient
 - **Serve thumbnail-sized images** — the results sheet shows ~3 lines of text + a thumbnail in a two-column layout; a single result's image spans the full sheet width
 - **Reuse your existing `OpenIntent`** — if you already have one for the entity, Visual Intelligence uses it; don't write a separate one
@@ -1299,11 +1304,11 @@ let crop = observation.salientObjects.first?.boundingBox  // NormalizedRect
 
 ## Vision Tools for Foundation Models `OS27`
 
-Vision ships two ready-made `FoundationModels.Tool` implementations via a cross-import overlay (`import Vision` + `import FoundationModels`) so the on-device LLM can call computer vision on attached images:
+Vision ships two ready-made `FoundationModels.Tool` implementations via a cross-import overlay (`import Vision` + `import FoundationModels`) so the language model can call computer vision on attached images:
 
 | Tool | Purpose | Platforms |
 |------|---------|-----------|
-| `BarcodeReaderTool` | Barcode/QR reading — models can't read QR codes themselves | `OS27` (not tvOS) |
+| `BarcodeReaderTool` | Barcode/QR reading — models often can't read them unaided | `OS27` (not tvOS) |
 | `OCRTool` | Fine or dense text recognition, 30+ languages | `OS27` (not watchOS/tvOS) |
 
 ```swift
@@ -1318,7 +1323,7 @@ let response = try await session.respond(generating: EventInfo.self) {  // Event
 }
 ```
 
-Both tools accept optional `init(name:description:)` overrides. For image inputs, `ImageReference` tool arguments, and the rest of the Foundation Models surface, see axiom-ai `foundation-models-ref.md` (Built-in System Tools).
+Both tools accept optional `init(name:description:)` overrides. On watchOS, `BarcodeReaderTool` exists but the system model's `LanguageModelSession(tools:)` initializers do not, so on watchOS pass a model explicitly with `LanguageModelSession(model:tools:)`: `PrivateCloudComputeLanguageModel` (entitlement required) or your own `LanguageModel`. For image inputs, `ImageReference` tool arguments, and the rest of the Foundation Models surface, see axiom-ai `foundation-models-ref.md` (Built-in System Tools).
 
 ## API Quick Reference
 
@@ -1444,7 +1449,7 @@ This is a licensing requirement, not a suggestion: exfiltrating the verdict is g
 
 ## Sensitive Content Analysis — testing
 
-Explicit fixtures don't belong in your repo. Apple ships a **configuration profile + QR code + a harmless test image** the analyzer will flag, so you can exercise the flagged path with safe content. Gotcha: **downloading the profile does nothing on its own** — install it in **Settings > General > VPN & Device Management** first. Until you do, the test image sails through unflagged and the analyzer looks broken.
+Explicit fixtures don't belong in your repo. Apple ships a **configuration profile + QR code + a harmless test image** the analyzer will flag, so you can exercise the flagged path with safe content. Gotcha: **downloading the profile does nothing on its own** — install it in **Settings > General > VPN & Device Management** first, then reboot (Apple's testing guide requires the reboot for the profile to take effect). Until you do, the test image sails through unflagged and the analyzer looks broken.
 
 ## Sensitive Content Analysis — the real work is the surrounding policy
 

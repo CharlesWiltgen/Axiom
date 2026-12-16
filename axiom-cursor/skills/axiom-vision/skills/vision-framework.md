@@ -79,7 +79,7 @@ What do you need to do?
 │  └─ Separate mask per person (up to 4) → VNGeneratePersonInstanceMaskRequest
 │
 ├─ Detect hand pose/gestures?
-│  ├─ Just hand location → VNDetectHumanRectanglesRequest
+│  ├─ Just hand location → VNDetectHumanHandPoseRequest, bound its landmarks (no hand-rectangle request exists)
 │  └─ 21 hand landmarks → VNDetectHumanHandPoseRequest
 │     └─ Gesture recognition → Hand pose + distance checks
 │
@@ -132,7 +132,7 @@ mask = try await foregroundMask(in: image)
 
 ### 3. Choose the Right Request Handler
 
-Processing video frames? Use `VNSequenceRequestHandler` (maintains inter-frame state for temporal smoothing). For single images, use `VNImageRequestHandler`. Creating a new `VNImageRequestHandler` per frame discards temporal context and causes jittery results. See `skills/vision-ref.md` for full comparison and code examples.
+Running a stateful or tracking request across video frames (`VNStatefulRequest` subclasses such as `VNGeneratePersonSegmentationRequest` and `VNDetectTrajectoriesRequest`, or `VNTrackObjectRequest`)? Use one `VNSequenceRequestHandler`, which keeps the state those requests build up between frames. For single images, and for per-frame requests such as 2D body or hand pose, use `VNImageRequestHandler`. See `skills/vision-ref.md` for full comparison and code examples.
 
 ### 4. Verify Platform Availability
 
@@ -159,7 +159,7 @@ guard let subjectObservation = try await handler.perform(GenerateForegroundInsta
     fatalError("No subject detected")
 }
 
-// 2. Get hand pose landmarks (hand pose still uses the legacy request handler)
+// 2. Get hand pose landmarks (legacy request shown; DetectHumanHandPoseRequest is the modern equivalent)
 let handRequest = VNDetectHumanHandPoseRequest()
 handRequest.maximumHandCount = 2
 let poseHandler = VNImageRequestHandler(cgImage: sourceImage)
@@ -185,7 +185,7 @@ let subjectMask = try subjectObservation.generateScaledMask(
 )
 
 let subjectCIMask = CIImage(cvPixelBuffer: subjectMask)
-let handMask = createMaskFromRegion(handBounds, size: sourceImage.size)
+let handMask = createMaskFromRegion(handBounds, size: CGSize(width: sourceImage.width, height: sourceImage.height))
 let finalMask = subtractMasks(handMask: handMask, from: subjectCIMask)
 
 // 5. Calculate bounding box from final mask
@@ -195,7 +195,7 @@ let objectBounds = calculateBoundingBox(from: finalMask)
 **Helper: Convex Hull**
 
 ```swift
-func calculateConvexHull(from points: [VNRecognizedPointKey: VNRecognizedPoint]) -> CGRect {
+func calculateConvexHull(from points: [VNHumanHandPoseObservation.JointName: VNRecognizedPoint]) -> CGRect {
     // Get high-confidence points
     let validPoints = points.values.filter { $0.confidence > 0.5 }
 
@@ -230,11 +230,14 @@ func calculateConvexHull(from points: [VNRecognizedPointKey: VNRecognizedPoint])
 let interaction = ImageAnalysisInteraction()
 interaction.preferredInteractionTypes = .imageSubject
 imageView.addInteraction(interaction)
+// Nothing appears until an analysis is set
+interaction.analysis = try await ImageAnalyzer().analyze(image, configuration: .init([.text, .visualLookUp]))
 
 // macOS
 let overlayView = ImageAnalysisOverlayView()
 overlayView.preferredInteractionTypes = .imageSubject
 nsView.addSubview(overlayView)
+overlayView.analysis = try await ImageAnalyzer().analyze(image, orientation: .up, configuration: .init([.text, .visualLookUp]))
 ```
 
 **When to use**:
@@ -246,7 +249,7 @@ nsView.addSubview(overlayView)
 
 ### Pattern 3: Programmatic Subject Access (VisionKit)
 
-**Use case**: Need subject images/bounds without UI interaction.
+**Use case**: Need subject images/bounds in code. The interaction still has to be on a view: `subject.bounds` is in that view's coordinates and is `.zero` until the interaction is added, and `subject(at:)` takes a view point.
 
 ```swift
 let analyzer = ImageAnalyzer()
@@ -256,11 +259,14 @@ let analysis = try await analyzer.analyze(sourceImage, configuration: configurat
 
 // Subjects come from ImageAnalysisInteraction, NOT the ImageAnalyzer.analyze result.
 let interaction = ImageAnalysisInteraction()
+interaction.preferredInteractionTypes = .imageSubject  // subjects need a subject interaction type
+imageView.addInteraction(interaction)                   // bounds are .zero until it's on a view
 interaction.analysis = analysis
 
-// Get all subjects (`subjects` is async; `subject.image` is async throws)
+// Get all subjects. Use the interaction's image(for:): under Swift 6, `try await subject.image`
+// fails to compile from the main actor (non-Sendable Subject crosses into a nonisolated getter)
 for subject in await interaction.subjects {
-    let subjectImage = try await subject.image
+    let subjectImage = try await interaction.image(for: [subject])
     let subjectBounds = subject.bounds
 
     // Process subject...
@@ -307,8 +313,8 @@ let compositedImage = filter.outputImage
 **Use case**: User taps to select which subject/person to lift.
 
 ```swift
-// Tap-to-select uses instanceAtPoint + generateMask, which exist ONLY on the
-// modern InstanceMaskObservation. Obtain it via the async handler:
+// Tap-to-select uses instanceAtPoint, which exists ONLY on the modern
+// InstanceMaskObservation. Obtain it via the async handler:
 let observation = try await ImageRequestHandler(sourceImage)
     .perform(GenerateForegroundInstanceMaskRequest())
 guard let observation else { return }
@@ -443,22 +449,13 @@ if let observation = request.results?.first as? VNHumanBodyPoseObservation {
     poseObservations.append(observation)
 }
 
-// 2. When you have 60 frames of poses, prepare for CreateML model
+// 2. When you have 60 frames of poses, build the input the Create ML model was trained on:
+//    keypointsMultiArray() is [1, 3, joints] per frame (x, y, confidence; missing joints are 0),
+//    so concatenating 60 of them on axis 0 gives [60, 3, joints]. Don't index recognizedPoints(.all):
+//    dictionary order is unspecified, so joint columns would not line up with training.
 if poseObservations.count == 60 {
-    var multiArray = try MLMultiArray(
-        shape: [60, 19, 3],  // 60 frames, 19 joints, (x, y, confidence)
-        dataType: .double
-    )
-
-    for (frameIndex, observation) in poseObservations.enumerated() {
-        let allPoints = try observation.recognizedPoints(.all)
-
-        for (jointIndex, (_, point)) in allPoints.enumerated() {
-            multiArray[[frameIndex, jointIndex, 0] as [NSNumber]] = NSNumber(value: point.location.x)
-            multiArray[[frameIndex, jointIndex, 1] as [NSNumber]] = NSNumber(value: point.location.y)
-            multiArray[[frameIndex, jointIndex, 2] as [NSNumber]] = NSNumber(value: point.confidence)
-        }
-    }
+    let frames = try poseObservations.map { try $0.keypointsMultiArray() }
+    let multiArray = MLMultiArray(concatenating: frames, axis: 0, dataType: .double)
 
     // 3. Run inference with CreateML model
     let input = YourActionClassifierInput(poses: multiArray)
@@ -512,14 +509,18 @@ struct SquatRepCounter {
 }
 
 // 3. Per frame: gate on confidence, average both legs, feed the counter.
-func kneeAngle(_ obs: VNHumanBodyPoseObservation, minConfidence: VNConfidence = 0.5) -> Double? {
+func kneeAngle(_ obs: VNHumanBodyPoseObservation, imageSize: CGSize,
+               minConfidence: VNConfidence = 0.5) -> Double? {
+    // Scale first: normalized x and y use different units on a non-square frame, which skews angles.
+    // imageSize is the oriented (display) size, not the raw pixel buffer's width and height
+    func px(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x * imageSize.width, y: p.y * imageSize.height) }
     func leg(_ h: VNHumanBodyPoseObservation.JointName,
              _ k: VNHumanBodyPoseObservation.JointName,
              _ a: VNHumanBodyPoseObservation.JointName) -> Double? {
         guard let h = try? obs.recognizedPoint(h), h.confidence > minConfidence,
               let k = try? obs.recognizedPoint(k), k.confidence > minConfidence,
               let a = try? obs.recognizedPoint(a), a.confidence > minConfidence else { return nil }
-        return angle(h.location, k.location, a.location)
+        return angle(px(h.location), px(k.location), px(a.location))
     }
     let l = leg(.leftHip, .leftKnee, .leftAnkle), r = leg(.rightHip, .rightKnee, .rightAnkle)
     switch (l, r) { case let (l?, r?): return (l + r) / 2; case let (l?, nil): return l
@@ -528,12 +529,12 @@ func kneeAngle(_ obs: VNHumanBodyPoseObservation, minConfidence: VNConfidence = 
 ```
 
 **Why this is reliable**
-- **Angle, not pixels** — independent of camera distance and where the user stands in frame.
+- **Angle, not pixels** — independent of camera distance and where the user stands in frame. Compute it on points scaled to the image's pixel size; raw normalized points stretch angles on any non-square frame.
 - **Hysteresis + frame confirmation** — standing still keeps the angle near 175°; noise can't cross both the 100° down gate and the 160° up gate, so reps fire only on a real down-and-up.
 - **Confidence gating** — drop frames where joints are occluded instead of counting garbage.
 - **Pure counter** — `SquatRepCounter` and `angle` have no camera dependency; unit-test them with synthetic angle streams (standing → 0 reps, ten clean reps → 10, a single spike → 0).
 
-**Production add-ons** Smooth the angle (EMA or 3-5 sample median) before the counter; calibrate thresholds per user from a 1-2s "stand still" baseline; require a minimum rep duration (~600 ms) to reject bouncing. For real-time video, drive this from a single `VNSequenceRequestHandler` (see Mandatory First Steps #3) and run detection off the main thread.
+**Production add-ons** Smooth the angle (EMA or 3-5 sample median) before the counter; calibrate thresholds per user from a 1-2s "stand still" baseline; require a minimum rep duration (~600 ms) to reject bouncing. For real-time video, run detection off the main thread.
 
 **Cost**: ~1 day, no training data, no model.
 
@@ -587,7 +588,6 @@ for observation in observations {
 
 ```swift
 let request = VNDetectBarcodesRequest()
-request.revision = VNDetectBarcodesRequestRevision3  // ML-based
 request.symbologies = [.qr, .ean13]  // Specify only what you need!
 
 let handler = VNImageRequestHandler(cgImage: image)
@@ -608,10 +608,7 @@ for barcode in observations {
 
 **Performance tip**: Specifying fewer symbologies = faster scanning
 
-**Revision differences**:
-- **Revision 1**: One code at a time, 1D codes return lines
-- **Revision 2**: Codabar, GS1Databar, MicroPDF, MicroQR, better with ROI
-- **Revision 3**: ML-based, multiple codes at once, better bounding boxes, fewer duplicates
+**Revisions**: leave `revision` at its default, which is the latest for the SDK you link (`VNDetectBarcodesRequestRevision4`: more symbologies, better accuracy, supplemental payloads, inverted colors; observations may fall outside image bounds). Revisions 1 and 2 are deprecated.
 
 **Cost**: 15 min implementation
 
@@ -696,7 +693,9 @@ let documentCamera = VNDocumentCameraViewController()
 documentCamera.delegate = self
 present(documentCamera, animated: true)
 
-// In delegate
+// In delegate. The protocol is not @MainActor: under Swift 6 a @MainActor view controller
+// conforms with `@preconcurrency VNDocumentCameraViewControllerDelegate`, or with the
+// compiler-checked isolated conformance `@MainActor VNDocumentCameraViewControllerDelegate`
 func documentCameraViewController(_ controller: VNDocumentCameraViewController,
                                    didFinishWith scan: VNDocumentCameraScan) {
     controller.dismiss(animated: true)
@@ -735,20 +734,23 @@ let topRight = document.topRight
 let bottomLeft = document.bottomLeft
 let bottomRight = document.bottomRight
 
-// Apply perspective correction with CoreImage
+// Apply perspective correction with CoreImage. Scale to pixels; Vision and Core Image
+// both use a lower-left origin, so no Y flip is needed here.
+func pixels(_ p: CGPoint) -> CIVector {
+    CIVector(cgPoint: VNImagePointForNormalizedPoint(p, Int(imageSize.width), Int(imageSize.height)))
+}
 let correctedImage = inputImage
-    .cropped(to: document.boundingBox.scaled(to: imageSize))
     .applyingFilter("CIPerspectiveCorrection", parameters: [
-        "inputTopLeft": CIVector(cgPoint: topLeft.scaled(to: imageSize)),
-        "inputTopRight": CIVector(cgPoint: topRight.scaled(to: imageSize)),
-        "inputBottomLeft": CIVector(cgPoint: bottomLeft.scaled(to: imageSize)),
-        "inputBottomRight": CIVector(cgPoint: bottomRight.scaled(to: imageSize))
+        "inputTopLeft": pixels(topLeft),
+        "inputTopRight": pixels(topRight),
+        "inputBottomLeft": pixels(bottomLeft),
+        "inputBottomRight": pixels(bottomRight)
     ])
 ```
 
 **VNDetectDocumentSegmentationRequest vs VNDetectRectanglesRequest**:
 - Document: ML-based, trained on documents, handles non-rectangles, returns one document
-- Rectangle: Edge-based, finds any quadrilateral, returns multiple, CPU-only
+- Rectangle: Edge-based, finds any quadrilateral, CPU-only; returns one by default (set `maximumObservations = 0` for all)
 
 **Cost**: 1-2 hours implementation
 
@@ -792,7 +794,7 @@ for data in allDetectedData {
 **Document hierarchy**:
 - Document → containers (text, tables, lists, barcodes)
 - Table → rows → cells → content
-- Content → text (transcript, lines, paragraphs, words, detectedData)
+- Content (a container) → text (transcript, lines, words, detectedData), paragraphs
 
 **Cost**: 1 hour implementation
 
@@ -925,13 +927,13 @@ let uiPoint = CGPoint(
 **Wrong**:
 ```swift
 let request = VNDetectHumanHandPoseRequest()
-request.maximumHandCount = 10  // "Just in case"
+request.maximumHandCount = 6  // "Just in case" (the Revision 1 maximum)
 ```
 
 **Right**:
 ```swift
 let request = VNDetectHumanHandPoseRequest()
-request.maximumHandCount = 2  // Only compute what you need
+request.maximumHandCount = 1  // Only compute what you need (default is 2)
 ```
 
 **Why it matters**: Performance scales with `maximumHandCount`. Pose computed for all detected hands ≤ max.
@@ -950,7 +952,7 @@ let arSession = ARBodyTrackingConfiguration()
 let request = VNDetectHumanBodyPoseRequest()
 ```
 
-**Why it matters**: ARKit body pose requires rear camera, AR session, supported devices. Vision works everywhere (even offline).
+**Why it matters**: ARKit body pose requires rear camera, AR session, supported devices. Vision body pose works on still images and offline, on every platform except watchOS.
 
 ## Pressure Scenarios
 

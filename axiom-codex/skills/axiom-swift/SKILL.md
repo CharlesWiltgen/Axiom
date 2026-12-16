@@ -131,7 +131,7 @@ digraph swift {
 
 | Thought | Reality |
 |---------|---------|
-| "Date() is fine, everyone uses it" | `Date.now` has been the modern pattern since Swift 5.6. `skills/swift-modern.md` lists 12+ patterns Claude gets wrong. |
+| "Date() is fine, everyone uses it" | `Date.now` has been the modern pattern since Swift 5.5. `skills/swift-modern.md` lists 12+ patterns Claude gets wrong. |
 | "I don't need ownership modifiers" | For most code, correct. But ~Copyable types *require* them, and large value types in hot paths benefit measurably. |
 | "Transferable is just Codable for drag and drop" | Transferable has 4 representation types, ordering rules, and Info.plist requirements. Getting it wrong causes silent cross-app failures. |
 | "I'll just use the same code as iOS for tvOS" | tvOS can purge every local file (only 512 KB of `UserDefaults` persists), has no WebView, and has a dual focus system and two generations of remote hardware. It compiles fine and fails at runtime. |

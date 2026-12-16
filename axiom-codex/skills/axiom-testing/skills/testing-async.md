@@ -208,7 +208,7 @@ nonisolated(unsafe) var racingCounter = 0
 struct CounterTests {
     var counter = Counter()  // Fresh per test
 
-    @Test func increment() {
+    @Test mutating func increment() {  // `mutating` so a struct Counter can change
         counter.increment()
         #expect(counter.value == 1)
     }

@@ -215,7 +215,7 @@ Include this reference section in every response for browsing:
 ### Apple Intelligence
 - **axiom-ai** (skills/foundation-models.md) — On-device AI, LanguageModelSession, @Generable, streaming, tool calling
 - **axiom-ai** (skills/foundation-models-diag.md) — Context exceeded, guardrails, slow generation, availability issues
-- **axiom-ai** (skills/foundation-models-ref.md) — Complete API reference, all 26 WWDC examples
+- **axiom-ai** (skills/foundation-models-ref.md) — Complete API reference, WWDC 2025 and 2026 code examples
 
 ### Design & UI Guidelines
 - **axiom-design** (skills/hig.md) — Quick design decisions, color/background/typography choices, HIG compliance checklists

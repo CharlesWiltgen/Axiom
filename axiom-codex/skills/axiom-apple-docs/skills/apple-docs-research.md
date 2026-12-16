@@ -33,11 +33,11 @@ All three before concluding an API doesn't exist: stdlib, concurrency, Observati
 Replace `developer.apple.com` with `sosumi.ai` in any documentation URL:
 
 ```
-https://developer.apple.com/documentation/widgetkit/widget
-https://sosumi.ai/documentation/widgetkit/widget
+https://developer.apple.com/documentation/swiftui/widget
+https://sosumi.ai/documentation/swiftui/widget
 ```
 
-Path: lowercase, no spaces/hyphens (`appintents`, not `app-intents`); nested paths work (`corelocation/clmonitor`). Fetch with your harness's web-fetch tool. 404 → try the parent path (not every page is mirrored).
+Path: lowercase. Framework names drop spaces and hyphens (`appintents`, not `app-intents`); article and disambiguated symbol paths keep theirs (`corelocation/clmonitor-2r51v`). Nested paths work (`swiftui/view`). Fetch with your harness's web-fetch tool. 404 → try the parent path (not every page is mirrored).
 
 ## WWDC Session Transcripts
 

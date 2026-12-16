@@ -138,7 +138,7 @@ But when in doubt for iOS/Swift work: **check first, decide later.**
 
 ## Device Hub
 
-**Device Hub** — a standalone app that auto-launches on build-and-run — is Xcode's simulator GUI and manages simulators *and* physical devices in one place. Every operation has an Xcode-independent CLI counterpart, so the Axiom tools and scripts are unaffected.
+**Device Hub** — a standalone app that auto-launches on build-and-run — is Xcode's simulator GUI and manages simulators *and* physical devices in one place. Most of its operations have Xcode-independent CLI counterparts, so the Axiom tools and scripts are unaffected; CarPlay Simulator and Capture keyboard are Device Hub-only; devicectl and simctl can't rotate or fold an iPhone Duo, so use Device Hub, or for fold/unfold `XCUIDevice.shared.hinge` in a UI test.
 
 For the full tool map (Device Hub / devicectl / simctl / axui vs mcpbridge, and what each costs to run), the verified subcommand matrix, the unified `devicectl device capture` screenshot/screenrecording path (works on sim and device), the status-bar overrides that prep a screenshot (`statusBar preset screenshot` and the simctl equivalents), and the Device Hub GUI reference, see `skills/device-control-ref.md`.
 

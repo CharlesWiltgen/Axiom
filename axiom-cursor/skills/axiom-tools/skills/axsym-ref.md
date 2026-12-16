@@ -290,19 +290,19 @@ Exit codes are subcommand-specific. Usage errors, tool errors, timeouts, and out
 
 **`anonymize`:** 2 = input not found or unreadable; otherwise 0/1/5/8.
 
-**`list-dsyms`:** success/failure only (0/1/5/8); no symbolication-specific codes.
+**`list-dsyms`:** success/failure only (0/1/5/6/8; 6 when `--source=toolchain`'s `xcode-select` times out); no symbolication-specific codes.
 
-On hang input (`bug_type=298`), `crash` exits 1 after writing a JSON reject to stdout of shape `{"tool":"axsym","error":"hang_report","message":"...","input":"...","routing":"..."}`. Route the user to hang-diagnostics when you see `"error":"hang_report"`. An EXC_RESOURCE report whose subtype says `NON-FATAL` or `WARNING` gets the same exit 1 with `"error":"non_fatal_resource"` (unless the SwiftUI update-loop rule fires, which lets it through as a crash): route it to `axiom-performance`.
+On hang input (`bug_type=298`), `crash` exits 1 after writing a JSON reject to stdout (or the `--output` path) of shape `{"tool":"axsym","version":"...","error":"hang_report","message":"...","input":"...","routing":"..."}`. Route the user to hang-diagnostics when you see `"error":"hang_report"`. An EXC_RESOURCE report whose subtype says `NON-FATAL` or `WARNING` gets the same exit 1 with `"error":"non_fatal_resource"` (unless the SwiftUI update-loop rule fires, which lets it through as a crash): route it to `axiom-performance`.
 
-On unsupported input (anything that isn't `.ips`, MetricKit, Apple `.crash` text, or a `.xccrashpoint` bundle), `crash` exits 2 after writing `{"tool":"axsym","error":"unsupported_format","message":"...","input":"...","routing":"..."}` to stdout. The routing field names the accepted formats.
+On unsupported input (anything that isn't `.ips`, MetricKit, Apple `.crash` text, or a `.xccrashpoint` bundle), `crash` exits 2 after writing `{"tool":"axsym","version":"...","error":"unsupported_format","message":"...","input":"...","routing":"..."}` to stdout (or the `--output` path). The routing field names the accepted formats.
 
-A `.xccrashpoint` directory that exists but doesn't contain `Filters/Filter_*/Logs/*.crash` is a **distinct** error — `crash` exits 2 with `{"error":"empty_bundle","routing":"..."}`. Agents should route the two cases separately: `unsupported_format` means the user gave axsym the wrong file type; `empty_bundle` means the bundle is right but corrupt or stripped (re-export from Xcode Organizer).
+A `.xccrashpoint` directory that exists but doesn't contain `Filters/Filter_*/Logs/*.crash` is a **distinct** error — `crash` exits 2 with `{"tool":"axsym","version":"...","error":"empty_bundle","message":"...","input":"...","routing":"..."}`. Agents should route the two cases separately: `unsupported_format` means the user gave axsym the wrong file type; `empty_bundle` means the bundle is right but corrupt or stripped (re-export from Xcode Organizer).
 
 If the resolver hits a real I/O error walking the bundle (permission denied, stale NFS handle, etc.), `crash` and `verify` exit 5 (tool error) rather than mislabeling the bundle as empty.
 
 ## Pattern Tag Catalog
 
-Every `pattern_tag` axsym can emit, with the rule that fires it:
+Every `pattern_tag` `crash` can emit, with the rule that fires it (`triage` adds `anr_idle_runloop` and `anr_main_thread_block` for hangs):
 
 | pattern_tag | Rule ID | Confidence | Signal |
 |---|---|---|---|
@@ -310,7 +310,7 @@ Every `pattern_tag` axsym can emit, with the rule that fires it:
 | `swift_concurrency_violation` | R-swift-conc-01 | high | `_swift_task_isCurrentExecutor` in subtype |
 | `swift_fatal_error` | R-swift-fatal-01 | high | Swift runtime failure + `_fatalError` / `_preconditionFailure` / `_assertionFailure` sentinel frame |
 | `zombie_or_heap_corruption` | R-zombie-01 | heuristic | `libgmalloc` / `NSZombie` image in the crashed thread |
-| `stack_overflow` | R-stack-overflow-01 | heuristic | `KERN_PROTECTION_FAILURE` with fault within 1 page of SP |
+| `stack_overflow` | R-stack-overflow-01 | heuristic | `KERN_PROTECTION_FAILURE` with fault within 4096 bytes of a thread's SP |
 | `bad_memory_access` | R-bad-access-01 | high | `EXC_BAD_ACCESS` with `KERN_INVALID_ADDRESS` |
 | `illegal_instruction` | R-illegal-inst-01 | high | `EXC_BAD_INSTRUCTION` |
 | `exc_guard` | R-exc-guard-01 | high | `EXC_GUARD` |
@@ -333,7 +333,7 @@ Sources are tried first-hit-wins in this exact order:
 
 1. **Explicit path** — `--dsym`; applies to every image, so with it the other images report a UUID mismatch instead of being searched
 2. **UUID cache** — `~/Library/Caches/axsym/uuid-index.json` (skip with `--no-cache`). A miss is remembered for an hour (`negative.json`) and means only that Archives, DerivedData and Downloads were searched to completion: for that hour those three are skipped for that UUID, and every other source is searched again. A hit in `--dsym-paths` clears the miss. No miss is cached under `--no-defaults`, or when one of those three searches was incomplete (an unreadable folder, a dSYM still being written). A rebuild can keep the UUID (a `dwarf` → `dwarf-with-dsym` rebuild did, measured), so after rebuilding pass `--no-cache`, or the dSYM's folder in `--dsym-paths`
-3. **Spotlight** — one batched `mdfind` query on `com_apple_xcode_dsym_uuids` per run (skip with `--no-spotlight`); a Spotlight timeout warns and the folders still answer
+3. **Spotlight** — one OR-ed `mdfind` query on `com_apple_xcode_dsym_uuids` per 64 unresolved UUIDs (skip with `--no-spotlight`); a Spotlight timeout warns and the folders still answer
 4. **Archives** — `~/Library/Developer/Xcode/Archives/**`
 5. **DerivedData** — `~/Library/Developer/Xcode/DerivedData/**`
 6. **Frameworks (cwd scan)** — walks the current working directory (no flag adds roots to this scan) for `*.xcframework`, `Carthage/Build`, and Pods layouts. Bounded by `AXSYM_FRAMEWORK_SCAN_TIMEOUT` (a duration such as `500ms` or `30s`, or integer seconds; default `500ms`) so an unrelated monorepo checkout can't stall discovery. An exhausted budget ends the scan as incomplete and the chain continues; a cached miss never covers this scan.

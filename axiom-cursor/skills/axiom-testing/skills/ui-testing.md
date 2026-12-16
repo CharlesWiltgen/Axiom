@@ -84,7 +84,8 @@ func testButtonAppears() {
 ### Pattern 1: Waiting for Elements
 
 ```swift
-// Wait for element to appear
+// Wait for element to appear (XCUI types are main-actor isolated, so the helper is too)
+@MainActor
 func waitForElement(_ element: XCUIElement, timeout: TimeInterval = 5) -> Bool {
     return element.waitForExistence(timeout: timeout)
 }
@@ -96,6 +97,7 @@ XCTAssertTrue(waitForElement(app.buttons["Submit"]))
 ### Pattern 2: Waiting for Element to Disappear
 
 ```swift
+@MainActor
 func waitForElementToDisappear(_ element: XCUIElement, timeout: TimeInterval = 5) -> Bool {
     let predicate = NSPredicate(format: "exists == false")
     let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
@@ -110,6 +112,7 @@ XCTAssertTrue(waitForElementToDisappear(app.activityIndicators["Loading"]))
 ### Pattern 3: Waiting for Specific State
 
 ```swift
+@MainActor
 func waitForButton(_ button: XCUIElement, toBeEnabled enabled: Bool, timeout: TimeInterval = 5) -> Bool {
     let predicate = NSPredicate(format: "isEnabled == %@", NSNumber(value: enabled))
     let expectation = XCTNSPredicateExpectation(predicate: predicate, object: button)
@@ -559,7 +562,9 @@ import CoreLocation  // XCUILocation wraps CLLocation
 final class DeviceStateUITests: XCTestCase {
     private let app = XCUIApplication()  // instance property, shared across tests
 
-    override func setUpWithError() throws {
+    // The async setUp() override takes the class's @MainActor isolation; a synchronous
+    // setUpWithError() override stays nonisolated and warns on every XCUI call.
+    override func setUp() async throws {
         // Device orientation
         XCUIDevice.shared.orientation = .landscapeLeft
 
@@ -659,9 +664,8 @@ Configurations:
 #### Video & Screenshot Capture
 
 **In Configurations tab**:
-- **Capture screenshots**: On/Off
-- **Capture video**: On/Off
-- **Keep media**: "Only failures" or "On, and keep all"
+- **Automatic Screen Capture**: "On, and delete if test succeeds", "On, and keep all", or Off
+- **Preferred Capture Format**: video or screenshots
 
 **Defaults**: Videos/screenshots kept only for failing runs (for review).
 
@@ -1091,8 +1095,8 @@ func testPhotoUploadOn3G() {
     // Increase timeout for 3G
     XCTAssertTrue(app.staticTexts["Upload complete"].waitForExistence(timeout: 30))
 
-    // Verify no crash occurred
-    XCTAssertFalse(app.alerts.element.exists, "App should not crash on 3G")
+    // Verify no crash occurred (a crashed app is no longer running, and shows no alert)
+    XCTAssertEqual(app.state, .runningForeground, "App should not crash on 3G")
 }
 ```
 
@@ -1147,13 +1151,13 @@ final class MultiFactorUITests: XCTestCase {
     // Larger/slower devices need longer waits — scale the timeout, never sleep.
     private var loadTimeout: TimeInterval {
         switch deviceModel {
-        case "iPad" where UIScreen.main.bounds.width > 1000: return 30  // iPad Pro
+        case "iPad" where app.windows.firstMatch.frame.width > 1000: return 30  // wide window: 13-inch iPad in portrait, any full-screen iPad in landscape
         case "iPhone": return 10
         default: return 15
         }
     }
 
-    override func setUpWithError() throws {
+    override func setUp() async throws {  // async override is @MainActor here; setUpWithError() is not
         continueAfterFailure = false
         app.launch()
     }
@@ -1169,8 +1173,8 @@ final class MultiFactorUITests: XCTestCase {
             "List should load on \(deviceModel)"
         )
 
-        // No crash dialog
-        XCTAssertFalse(app.alerts.element.exists)
+        // Still running (a crash terminates the app; it shows no alert)
+        XCTAssertEqual(app.state, .runningForeground)
     }
 }
 ```
@@ -1207,8 +1211,8 @@ func testLargeLayoutOn3G() {
     let loadedCount = app.images.matching(NSPredicate(format: "identifier BEGINSWITH 'photoGrid'")).count
     XCTAssertGreaterThan(loadedCount, 5, "Multiple images should load on 3G")
 
-    // No alerts (no crashes)
-    XCTAssertFalse(app.alerts.element.exists, "App should not crash on large device + slow network")
+    // Still running (no crash)
+    XCTAssertEqual(app.state, .runningForeground, "App should not crash on large device + slow network")
 }
 ```
 
@@ -1329,9 +1333,7 @@ UI tests sometimes reveal crashes that don't happen in manual testing. **Key ins
 **Signs in test output**:
 ```
 Failing test: testPhotoUpload
-Error: The app crashed while responding to a UI event
-App died from an uncaught exception
-Stack trace: [EXC_BAD_ACCESS in PhotoViewController]
+MyApp crashed in -[PhotoViewController reloadPhotos:]
 ```
 
 **Video shows**: App visibly crashes (black screen, immediate termination).
@@ -1342,13 +1344,12 @@ Stack trace: [EXC_BAD_ACCESS in PhotoViewController]
 
 **Enable detailed logging**:
 ```swift
-override func setUpWithError() throws {
+@MainActor override func setUp() async throws {  // XCUI is main-actor isolated
     let app = XCUIApplication()
 
     // Enable all logging (configure via launchEnvironment before launch())
     app.launchEnvironment = [
-        "OS_ACTIVITY_MODE": "debug",
-        "DYLD_PRINT_STATISTICS": "1"
+        "OS_ACTIVITY_MODE": "debug"
     ]
 
     app.launch()
@@ -1377,7 +1378,7 @@ func testReproduceCrash() {
 ```
 
 **Run test with Console logs visible**:
-- Xcode: View → Navigators → Show Console
+- Xcode: View → Debug Area → Activate Console
 - Watch for exception messages
 
 #### Step 3: Analyze Crash Logs
@@ -1452,8 +1453,8 @@ func testPhotosLoadWithoutCrash() {
     let photoGrid = app.otherElements["photoGrid"]
     XCTAssertTrue(photoGrid.waitForExistence(timeout: 10))
 
-    // No alerts (no crash dialogs)
-    XCTAssertFalse(app.alerts.element.exists)
+    // Still running (no crash)
+    XCTAssertEqual(app.state, .runningForeground)
 }
 ```
 
@@ -1479,7 +1480,7 @@ func testPhotosLoadUnderStress() {
 
     // Completed without crash — assert a real end state, not `true`
     XCTAssertTrue(app.otherElements["photoGrid"].exists, "Grid should survive 10 navigation cycles")
-    XCTAssertFalse(app.alerts.element.exists, "No crash dialog after stress loop")
+    XCTAssertEqual(app.state, .runningForeground, "App still running after stress loop")
 }
 ```
 
@@ -1488,7 +1489,7 @@ func testPhotosLoadUnderStress() {
 #### Before releasing
 - [ ] Run UI tests on slowest network (3G)
 - [ ] Run on largest device (iPad Pro)
-- [ ] Run on oldest supported device (iPhone 12)
+- [ ] Run on the oldest device your deployment target supports
 - [ ] Record video of test runs (saves debugging time)
 - [ ] Check for crashes in logs
 - [ ] Run stress tests (10x repeated actions)
@@ -1499,7 +1500,7 @@ func testPhotosLoadUnderStress() {
 
 ## Resources
 
-**WWDC**: 2025-344, 2024-10179, 2023-10278, 2023-10175, 2023-10035, 2022-110371
+**WWDC**: 2025-344, 2024-10179, 2023-10278, 2023-10175, 2023-10035, 2022-110361
 
 **Docs**: /xctest, /xcuiautomation/recording-ui-automation-for-testing, /xctest/xctwaiter, /accessibility/delivering_an_exceptional_accessibility_experience, /accessibility/performing-accessibility-testing-for-your-app
 

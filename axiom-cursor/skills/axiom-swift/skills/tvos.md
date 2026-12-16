@@ -51,7 +51,7 @@ These are real questions developers ask that this skill answers:
 If ANY of these appear, STOP:
 
 - "I'll just use the same storage code as iOS" — every local file on tvOS is purgeable; only 512 KB of `UserDefaults` is guaranteed to persist
-- "WebView will work for this" — No WebView on tvOS at all (Apple HIG: "Not supported in tvOS")
+- "WebView will work for this" — No WebView on tvOS at all (Apple HIG: "Not supported in tvOS or watchOS.")
 - "@FocusState handles focus" — tvOS has a dual focus system; @FocusState alone is incomplete
 - "I'll save to Application Support" — Purgeable like every other directory; when space is low and the app is not running, the system can delete its files
 - "Standard UITextField will work" — tvOS text input triggers a fullscreen keyboard; consider the shadow input pattern
@@ -188,9 +188,9 @@ Two generations with different hardware — your code must handle both.
 | Feature | Gen 1 (2015-2021) | Gen 2 (2021+) |
 |---------|-------------------|---------------|
 | Top surface | Touchpad (full swipe) | Clickpad + outer touch ring |
-| Swipe gestures | Full area | Ring edge only |
-| Click navigation | Center press | D-pad style |
-| Accelerometer | Yes | Yes |
+| Swipe gestures | Full area | Whole touch surface, inner and outer rings |
+| Click navigation | Center press | D-pad style (press the outer ring) |
+| Device motion | Yes | Not in Apple's description — check `controller.motion` before relying on it |
 
 ### Standard SwiftUI Modifiers (Preferred)
 
@@ -323,7 +323,7 @@ From Apple's (now-retired) App Programming Guide for tvOS: "Every app developed 
 
 - **App bundle**: 4 GB maximum
 - **NSUserDefaults / UserDefaults**: the only local storage that persists, and capped. The tvOS SDK header: "a warning notification will be posted at 512kB, and the process terminated at 1MB" (`UserDefaults.sizeLimitExceededNotification`). Enough for settings and small state; anything larger belongs in iCloud
-- **On-demand resources**: Available for read-only assets the OS manages
+- **Downloadable assets**: Background Assets for read-only content the OS manages. On-demand resources (`NSBundleResourceRequest`) is deprecated in tvOS 27 ("Use Background Assets instead."); see `axiom-integration (skills/background-assets.md)`
 - **Local cache**: No guaranteed size; system can purge while app is not running
 
 ### What This Means
@@ -364,7 +364,7 @@ func loadData() async throws -> [Item] {
 | CoreData + CloudKit | Dangerous | Space inflation from CloudKit metadata |
 | Local-only GRDB/SQLite | Unreliable | The system can delete the database file while the app isn't running |
 | NSUbiquitousKeyValueStore | Good for small data | 1 MB limit, key-value only |
-| On-demand resources | Good for read-only assets | OS manages download/purge lifecycle |
+| Background Assets | Good for read-only assets | OS manages download/purge lifecycle; replaces on-demand resources, deprecated in tvOS 27 |
 
 **See** `axiom-data (skills/sqlitedata.md)` for CloudKit SyncEngine patterns, `axiom-data (skills/storage.md)` for full storage decision tree.
 
@@ -372,7 +372,7 @@ func loadData() async throws -> [Item] {
 
 ## 4. No WebView
 
-tvOS has no WKWebView, no SFSafariViewController, no WebView. Apple HIG explicitly states: web views are "Not supported in tvOS."
+tvOS has no WKWebView, no SFSafariViewController, no WebView. Apple HIG explicitly states for web views: "Not supported in tvOS or watchOS."
 
 ### What You Can Do
 
@@ -470,7 +470,7 @@ lockup.footerView = footerFooter
 
 ### TVDigitEntryViewController
 
-System-provided passcode/PIN entry (tvOS 12+):
+System-provided passcode/PIN entry:
 
 ```swift
 let digitEntry = TVDigitEntryViewController()
@@ -585,7 +585,7 @@ tvOS media apps need specific AVPlayer configuration for good UX.
 ```swift
 let player = AVPlayer(url: streamURL)
 
-// automaticallyWaitsToMinimizeStalling defaults to true (iOS 10+/tvOS 10+)
+// automaticallyWaitsToMinimizeStalling defaults to true
 // Set false for immediate playback when synchronizing players
 // or when you want playback to start ASAP from a non-empty buffer
 player.automaticallyWaitsToMinimizeStalling = false
@@ -688,9 +688,10 @@ Apple TV strongly prefers IPv6. All App Store apps must support IPv6-only networ
 | Device | Chip | RAM | Notes |
 |--------|------|-----|-------|
 | Apple TV HD (4th gen) | A8 | 2 GB | tvOS 26 max — does not run tvOS 27 |
-| Apple TV 4K (1st gen) | A10X | 3 GB | tvOS 26 max — does not run tvOS 27 |
-| Apple TV 4K (2nd gen) | A12 | 3 GB | Oldest tvOS 27 device — the one to profile on |
-| Apple TV 4K (3rd gen) | A15 | 4 GB | Excellent |
+| Apple TV 4K (1st gen) | A10X | Not published | tvOS 26 max — does not run tvOS 27 |
+| Apple TV 4K (2nd gen) | A12 | Not published | Oldest tvOS 27 device — the one to profile on |
+| Apple TV 4K (3rd gen) | A15 | Not published | Excellent |
+| Apple TV 4K (4th gen) | A19 | Not published | Newest model (2026) |
 
 **Test on the oldest supported hardware.** Apple TV 4K (2nd gen) is the slowest device that runs tvOS 27; the Apple TV HD and Apple TV 4K (1st gen) are still in use, but tvOS 27 does not support them.
 
@@ -743,7 +744,7 @@ extension View {
 | "I'll just use the same code as iOS" | tvOS diverges in storage, focus, input, and web views. You will hit walls. |
 | "Focus works like iOS" | tvOS has a dual focus system (UIKit Focus Engine + SwiftUI @FocusState). @FocusState alone is insufficient. |
 | "Local storage is fine for now" | No local file is guaranteed to persist on tvOS; only 512 KB of `UserDefaults` is. Anything larger that the user expects to still be there next launch belongs in iCloud. |
-| "WebView will work" | Apple HIG: web views are "Not supported in tvOS." JavaScriptCore only (no DOM). |
+| "WebView will work" | Apple HIG on web views: "Not supported in tvOS or watchOS." JavaScriptCore only (no DOM). |
 | "I'll handle text input with TextField" | UITextField triggers a fullscreen keyboard. Consider shadow input pattern or UISearchController for better UX. |
 | "I only need to test on Simulator" | Focus Engine and performance require real device testing. |
 
