@@ -39,6 +39,7 @@ Questions you can ask your assistant that will draw from this skill:
 - Testing with Sidecar, a checklist, and the macOS 27 touch SDK surface
 - The system-gesture opt-outs for AppKit, Mac Catalyst, and SwiftUI, which need the Xcode 27.3 SDK (macOS 27.3, Mac Catalyst 27.3)
 - Mouse-emulation rules from the touch guide bundled with Xcode 27.3: when an existing `mouseDown` still runs for touch, and the pitfalls of removing an override
+- Task recipes from the same guide: counting clicks with recognizers, context menus that target the clicked row, drag sources, hover-revealed controls, hit testing, dismissing custom overlays on an outside tap, recognizer relationships, pan, pinch, and rotate on one canvas, and text selection with `NSTextSelectionManager`, with their SwiftUI and Mac Catalyst counterparts
 
 ## Documentation Scope
 

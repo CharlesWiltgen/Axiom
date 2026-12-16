@@ -118,14 +118,14 @@ For every grep match, Read the surrounding context before reporting.
 ### 5. Container Drag Started From mouseDragged (HIGH)
 
 **Pattern**: A subclass of `NSTableView`, `NSOutlineView`, `NSCollectionView`, or `NSBrowser` overriding `mouseDragged`/`mouseDown` to start a drag
-**Search**: those class declarations, then `override func mouseDragged`, `beginDraggingSession` in the same file
-**Issue**: Falls back to a tracking loop; touch-and-hold loses the lift preview and menu-to-drag coordination
-**Fix**: The container's dragging data-source/delegate methods (`tableView(_:pasteboardWriterForRow:)` and equivalents)
+**Search**: those class declarations, then `override func mouseDragged`, `beginDraggingSession` in the same file. Also, anywhere: the legacy write-to-pasteboard callbacks `writeRowsWith`, `writeItems`, `writeItemsAt` (Objective-C `writeRowsWithIndexes:`, `writeItems:toPasteboard:`, `writeItemsAtIndexPaths:`) and the deprecated `dragImage(`, `dragFile(`, `dragPromisedFiles(` — each is a finding unless the same data source also implements the matching `pasteboardWriterFor…` method
+**Issue**: Falls back to a tracking loop, and the legacy callbacks stay on the mouse event stream: under a finger the row never lifts, and touch-and-hold loses the lift preview and menu-to-drag coordination
+**Fix**: The container's dragging data-source/delegate methods (`tableView(_:pasteboardWriterForRow:)`, `outlineView(_:pasteboardWriterForItem:)`, `collectionView(_:pasteboardWriterForItemAt:)`, `browser(_:pasteboardWriterForRow:column:)` on macOS 27), one writer per row built from the model; custom views use `beginDraggingSession(items:gesture:source:)` — skills/touch.md, Recipe 9
 
 ### 6. Plain mouseDown Overrides in Custom Views (MEDIUM)
 
 **Pattern**: An `NSView` subclass (not a control, container, or recognizer) that overrides `mouseDown`/`mouseDragged`/`mouseUp` for an interaction — dragging, drawing, selection — without a loop
-**Search**: the Phase 1 override greps, excluding files already reported under Patterns 3–5 and recognizer subclasses
+**Search**: the Phase 1 override greps, excluding files already reported under Patterns 3–5 or 22 and recognizer subclasses
 **Issue**: Touch reaches it only as single-finger mouse emulation: no pinch, rotate, or simultaneous touches, and none of the touch-specific affordances
 **Fix**: Replace with a standard recognizer, or add a touch-only recognizer beside it — skills/touch.md, Recipes 2–3. Selection, context menus, and container drags have dedicated APIs — skills/appkit-modernization.md
 
@@ -142,6 +142,10 @@ For every grep match, Read the surrounding context before reporting.
 **Search**: `popUpContextMenu`, `popUp\(positioning:`, `modifierFlags.contains\(.control\)` — Read the enclosing method
 **Issue**: Touch-and-hold never shows it; AppKit's long-press and Control-tap recognizers aren't installed
 **Fix**: `NSView.menu`, `menu(for:)`, or `defaultMenu`
+
+**Also report (MEDIUM)**, each confirmed by a Read (search: `override func menu\(for`, `menuForEvent:`, `override var menu\b`, `-[[:space:]]*\(NSMenu[[:space:]]*\*\)[[:space:]]*menu\b`, `sendAction\(on:`, `sendActionOn:`):
+- A `menu(for:)` / `menuForEvent:` override, or an `override var menu` getter, that calls `selectRowIndexes`, computes a row with `row(at:` / `rowAtPoint:` from the event, or reads `currentEvent`. AppKit can ask for a menu it never shows, and a long press's current event isn't a mouse-down at the press point, so the menu targets the wrong row. Fix: menu actions and `validateMenuItem(_:)` read `clickedRow` (outside the selection: that row only; inside: the whole selection; `-1`: disable row items), populated in `menuNeedsUpdate(_:)`.
+- `sendAction(on: .leftMouseDown)` / `sendActionOn:NSEventMaskLeftMouseDown` on a button or segmented control whose action shows a menu. Under touch the lift dismisses the menu at once. Fix: remove the mouse-down send and use `addTarget(self, action: …, for: .trackingEndedInside)`, or `.primaryActionTriggered`/`.menuActionTriggered` (macOS 27) — `NSControl.Events` for `addTarget`, not `sendAction(on:)` masks. Don't add a recognizer to an `NSControl`.
 
 ### 9. currentEvent in Action Methods (MEDIUM)
 
@@ -168,8 +172,8 @@ For every grep match, Read the surrounding context before reporting.
 
 **Pattern**: `override func sendEvent`, local or global mouse event monitors used for interaction
 **Search**: `override func sendEvent`, `addLocalMonitorForEvents\(matching:`, `addGlobalMonitorForEvents`
-**Issue**: Direct touches never reach monitors or the responder chain, and interception interferes with the recognizers that handle a physical mouse
-**Fix**: Gesture recognizers on the view
+**Issue**: Direct touches never reach monitors or the responder chain, and interception interferes with the recognizers that handle a physical mouse. A mouse-down monitor that dismisses a custom pop-up on an outside click leaves it open under an outside tap
+**Fix**: Gesture recognizers on the view. For outside-click dismissal: an `NSPopover` with `behavior = .transient`, or keep the monitor and add an observe-only touch press on the container (`minimumPressDuration = 0`, `buttonMask = 0`, `canPrevent`/`canBePrevented` returning `false`) — skills/touch.md, Recipe 12
 
 ### 13. Responder Touch Methods Expecting Direct Touch (MEDIUM)
 
@@ -189,14 +193,14 @@ For every grep match, Read the surrounding context before reporting.
 
 **Pattern**: Resize grips, handles, knobs, or nodes hit-tested against their visible frame
 **Search**: `NSPointInRect`, `\.contains\(` inside `hitTest`, `mouseDown`, or custom hit-testing methods; type and property names matching `-i` `(grip|(resize|grab|drag)handle|knob)` — not the bare word `handle`. Read the frame sizes
-**Issue**: Under 36 pt per axis, a finger misses; touches land just outside the visible frame
-**Fix**: Expand the hit rect to 36 pt on the touch path only — skills/touch.md, Recipe 4
+**Issue**: Under 24–36 pt per axis (Apple's two sources differ), a finger misses; touches land just outside the visible frame. A `bounds.contains` test in a touch path also rejects the touches AppKit routes to a control's grown target
+**Fix**: Expand the hit rect on the touch path only, or wrap the view in a container whose frame is the touch target, and test with `isMousePoint(_:in:)`; never widen `hitTest(_:)` (that moves the mouse target too) — skills/touch.md, Recipe 4
 
 ### 16. Layout Branching on Touch Capability (MEDIUM)
 
 **Pattern**: `touchCapabilities` feeding sizes, spacing, or layout choices
 **Search**: `touchCapabilities` — Read the use
-**Issue**: Apple's rule is that the app looks identical on touch and non-touch Macs; framework controls already got invisible 36 pt targets
+**Issue**: Apple's rule is that the app looks identical on touch and non-touch Macs; framework controls already got invisible enlarged touch targets
 **Fix**: Keep the layout; use `touchCapabilities` only for a touch-specific feature (signature capture)
 
 ### 17. Game Pointer Position From Deltas (MEDIUM — games)
@@ -213,6 +217,48 @@ For every grep match, Read the surrounding context before reporting.
 **Issue**: Mac users with a trackpad can't reach the action
 **Fix**: Add the pointer path (modifier-key drag, menu item)
 
+### 19. Objective-C Enum Where the Touch-Type Mask Belongs (HIGH)
+
+**Pattern**: `allowedTouchTypes` assigned an `NSTouchType` enum value instead of an `NSTouchTypeMask` constant; or a view's own `allowedTouchTypes` cleared so it no longer includes direct touch
+**Search**: `NSTouchTypeDirect\b` and `NSTouchTypeIndirect\b` in `*.m`/`*.mm`/`*.h` — report each use on the right of `allowedTouchTypes =` or inside `setAllowedTouchTypes:`. Then `allowedTouchTypes` in all languages — Read whether the receiver is an `NSView` (not a recognizer) set to `[]`, `0`, or `.indirect`/`NSTouchTypeMaskIndirect` only, with touch recognizers on it. `[]` on a mouse-only recognizer is correct; don't report it
+**Issue**: The enum's value is a bit index, not a bit: `NSTouchTypeDirect` (0) selects no touch type, so the recognizer never fires, and `NSTouchTypeIndirect` (1) selects direct touch, the opposite of the intent. A view whose `allowedTouchTypes` excludes direct touch starves the touch-only recognizers on it
+**Fix**: The matching `NSTouchTypeMask…` constant, or `NSTouchTypeMaskFromType()`; restore the view's default (direct touch)
+
+### 20. Gate That Never Runs for Touch (MEDIUM)
+
+**Pattern**: A recognizer delegate implementing `gestureRecognizer(_:shouldAttemptToRecognizeWith:)` with no `gestureRecognizer(_:shouldReceive:)` beside it, where the recognizer accepts direct touch
+**Search**: `shouldAttemptToRecognizeWith` (Objective-C `shouldAttemptToRecognizeWithEvent:`), then `shouldReceive` / `shouldReceiveTouch:` in the same type — Read whether the gated recognizer allows touch (`allowedTouchTypes` left at its default or `.direct`). A recognizer with `allowedTouchTypes = []` is mouse-only and fine, and so is a gate whose only job is rejecting mouse events (returning `false` for every event to keep a magnification or rotation recognizer off the mouse, Apple's own pattern)
+**Issue**: `shouldAttemptToRecognizeWith` is never called for direct touches, so the gate (start only over a handle, a link, a clip) doesn't apply to a finger
+**Fix**: Add `gestureRecognizer(_:shouldReceive:)` calling the same decision with `touch.location(in:)`; record the touch-down point in both — skills/touch.md, Recipe 5
+
+### 21. clickCount on a Touch Path (HIGH)
+
+**Pattern**: `clickCount` read in a gesture recognizer's action or delegate method, from `NSApp.currentEvent`/`window.currentEvent`, or in a handler that also receives touch events
+**Search**: `clickCount` — Read the enclosing method. Plain mouse overrides (`mouseDown`, `mouseUp`) reading their own event's `clickCount` are fine, and so is `gestureRecognizer(_:shouldAttemptToRecognizeWith:)`, which receives only mouse and trackpad events
+**Issue**: `NSEvent.clickCount` is valid only for mouse events and raises `NSInternalInconsistencyException` on any other type, so a touch path that reads it raises
+**Fix**: `NSClickGestureRecognizer.numberOfClicksRequired`, the single click requiring the double click's failure for the same `buttonMask` — skills/touch.md, Recipe 11
+
+### 22. NSTextView Subclass Overriding Mouse Methods (HIGH)
+
+**Pattern**: A subclass of `NSTextView` that overrides `mouseDown`, `mouseDragged`, or `mouseUp`, including empty or `super`-only overrides
+**Search**: `class [A-Za-z0-9_]+ *: *NSTextView\b` (Objective-C `@interface [A-Za-z0-9_]+ *: *NSTextView\b`), then the override greps in the same file
+**Issue**: Any mouse override puts the text view on mouse emulation, losing touch caret placement, word selection, and holding on selected text; the override can clear the selection before a menu or drag starts
+**Fix**: Replace the override's reason (observer click recognizer, a recognizer that begins only over an embedded item, `menu(for:)`, `textView(_:clickedOnLink:at:)` for links), then delete it once the developer agrees — removal can change selection, focus, and click behavior — skills/touch.md, Recipe 15
+
+### 23. Pan Touch Counts (MEDIUM)
+
+**Pattern**: `numberOfTouchesRequired` on an `NSPanGestureRecognizer` (deprecated in macOS 27), or an uncapped pan on a view that also has an `NSMagnificationGestureRecognizer` or `NSRotationGestureRecognizer`
+**Search**: `numberOfTouchesRequired` — Read the type and report it only on an `NSPanGestureRecognizer` or a subclass of one. `NSClickGestureRecognizer` and `NSPressGestureRecognizer` declare it without deprecation, and UIKit recognizers have their own; skip those. Then, in files with `NSMagnificationGestureRecognizer`/`NSRotationGestureRecognizer`, check the pan sets `maximumNumberOfTouches`
+**Issue**: An uncapped pan (maximum defaults to `NSIntegerMax`) claims a pinch; a fixed count drags with the wrong fingers
+**Fix**: `minimumNumberOfTouches` and `maximumNumberOfTouches` (both 1 when one finger pans and two transform) — skills/touch.md, Recipe 14
+
+### 24. Scroll Locks and Window Drags That Touch Bypasses (MEDIUM)
+
+**Pattern**: An `override func scrollWheel` that drops events or skips `super` to lock scrolling, with no `isTouchScrollingEnabled` change; `scrollWheel(_:)` (or a scroll-wheel event monitor) as the only path for page swipes, row swipe actions, or custom scrolling, or a momentum timer started from it; or `mouseDownCanMoveWindow` returning `true` / `isMovableByWindowBackground = true` over content that scrolls or drags
+**Search**: `override func scrollWheel`, `isTouchScrollingEnabled`, `mouseDownCanMoveWindow`, `isMovableByWindowBackground`, `movableByWindowBackground` — Read each
+**Issue**: `NSScrollView` touch scrolling bypasses `scrollWheel(_:)`, and scroll-wheel overrides don't trigger mouse emulation: the lock stops trackpad and mouse but not a finger, and swipes, row actions, or custom scrolling driven only by `scrollWheel(_:)` never run for touch. A movable background turns a touch scroll into a window move
+**Fix**: Set `isTouchScrollingEnabled = false` for the same period as the lock; add a touch-only pan (`buttonMask = 0`, `allowedTouchTypes = .direct`) beside a `scrollWheel(_:)`-only path, sharing the code that moves the content, with momentum timers in `.common` run-loop modes; return `false` from `mouseDownCanMoveWindow` for views whose content scrolls — skills/touch.md, Recipe 8
+
 ## Phase 3: Reason About Completeness
 
 Derive greps from each row's API names; "Tool Use Is Mandatory" applies here too.
@@ -225,6 +271,8 @@ Derive greps from each row's API names; "Tool Use Is Mandatory" applies here too
 | Do drawing or one-finger-manipulation canvases set `minimumNumberOfTouchesForScrolling = 2`? | Scroll steals drawing | One finger scrolls instead of drawing |
 | Does an app embedding a non-Apple UI framework that already handles touch through recognizers set `NSIsTouchNative`? | Double handling | Generic mouse emulation still runs on top |
 | Is any system-gesture opt-out (`disablesDirectTouchSystemGestures`, `prefersDirectTouchSystemGesturesDisabled`, `directTouchSystemGesturesDisabled()`) scoped to a critical moment? | Over-broad opt-out | Users lose Mission Control and App Exposé across the whole window |
+| Does any `shouldRequireFailureOf`/`shouldBeRequiredToFailBy` make a pinch or rotation recognizer wait, or make another wait on one? | Dead trackpad pinch | Trackpad pinch delivers no touches, so the waiter never sees it fail |
+| Does each `NSTextSelectionManager` on a read-only surface set `textSelectionMode = .selectable`? | Text moved by a drag | The default `.editable` turns a drag of selected text into a move |
 
 ## Phase 4: Cross-Reference Findings
 
@@ -303,11 +351,11 @@ If >100 total: summarize by category; detail only CRITICAL and HIGH.
 - A tracking loop paired with a touch-only recognizer (`buttonMask = 0`) that calls the same tracking functions
 - `mouseDown` in a plain `NSView` used only for focus or first-responder changes (not a Pattern 6 finding)
 - `NSTrackingArea` used for cursor changes or tooltips — informational hover needs no touch path
-- `currentEvent` read outside action methods (in event-handling overrides, where it is the event)
+- `currentEvent` read outside action methods (in event-handling overrides, where it is the event) — except in `menu(for:)`, `menuForEvent:`, or a `menu` getter, which Pattern 8 reports
 - Debug gesture defaults in any scheme's launch arguments (they never ship), or behind `#if DEBUG`
 - `touchesBegan` overrides that deliberately handle trackpad touches, or a Touch Bar view's touches
 - `touchCapabilities` gating a touch-only feature (signature, handwriting) — but note that in macOS 27 it reports touch on every display while a Sidecar iPad is connected, so per-screen checks are unreliable
-- Small hit targets on standard AppKit controls — framework controls already have 36 pt targets
+- Small hit targets on standard AppKit controls — framework controls already grow their touch targets
 
 ## Related
 
@@ -339,4 +387,4 @@ Explicit command: `/axiom:audit touch`
 
 ## Scope
 
-Scans AppKit, Mac Catalyst, and SwiftUI macOS code and Info.plist for touch-readiness problems — custom recognizers that never finish, shipped debug gesture defaults, control subclasses overriding mouse handling, tracking loops, uncancelled gesture actions, mouseDown context menus, hover-only actions, overlays over controls, event interception, small hit targets, and game pointer drift — so an app works when someone touches a touch-display Mac or a Sidecar iPad.
+Scans AppKit, Mac Catalyst, and SwiftUI macOS code and Info.plist for touch-readiness problems — custom recognizers that never finish, shipped debug gesture defaults, control subclasses and text views overriding mouse handling, tracking loops, uncancelled gesture actions, mouseDown and event-targeted context menus, legacy drag callbacks, hover-only actions, overlays over controls, event interception, gates and touch-type masks that exclude touch, `clickCount` on touch paths, small hit targets, and game pointer drift — so an app works when someone touches a touch-display Mac or a Sidecar iPad.
