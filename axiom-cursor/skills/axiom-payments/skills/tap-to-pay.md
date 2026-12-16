@@ -245,7 +245,7 @@ For the loyalty pass schema (`pass.json` `nfc` block), see `wallet-passes.md` §
 
 ProximityReader also supports reading **driver's licenses / state IDs** that customers have provisioned into Wallet — this is **Tap to Present ID**, not payment. The framework class is `MobileDocumentReader` (separate from `PaymentCardReader`), with its own delegate / event stream.
 
-Tap to Present ID is **out of scope for axiom-payments**. If you're integrating identity verification, the surface lives in `axiom-integration` territory (where Verify with Wallet patterns also live). The brief mention here is so that developers searching for "tap" + "iPhone" + "ID" land in the right neighborhood. See `tap-to-pay-ref.md` for the API-surface stub.
+Tap to Present ID is **out of scope for axiom-payments**. In-app Verify with Wallet, the Digital Credentials API, and identity document provider apps live in `axiom-security (skills/digital-credentials.md)`. The brief mention here is so that developers searching for "tap" + "iPhone" + "ID" land in the right neighborhood. See `tap-to-pay-ref.md` for the API-surface stub.
 
 ## Marketing Requirements
 

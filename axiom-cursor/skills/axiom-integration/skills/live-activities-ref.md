@@ -237,7 +237,7 @@ CarPlay and the macOS Tahoe 26+ menu bar surface a paired iPhone's Live Activity
 
 ## Mac apps (native)
 
-Tech talk 111467: Mac apps can start their own Live Activities. The Xcode 27.3 SDK ships ActivityKit and WidgetKit's Live Activity API for `macOS 27.3, macCatalyst 27.3` (gate with `@available(macOS 27.3, macCatalyst 27.3, *)`); the deprecated `contentState:` API stays unavailable on the Mac. They appear in the Dynamic Island on a Mac with Dynamic Island and in the menu bar elsewhere. The `ActivityConfiguration` content closure becomes the expanded menu-bar view, and the `dynamicIsland` closures are unchanged. Universal apps need no changes. Updates (`update(_:alertConfiguration:)`), App Intent buttons, and `end(_:dismissalPolicy:)` work as on iOS. A **sandboxed** app can start one on macOS 27.3 (measured once). Discipline: `skills/live-activities.md` (Native Mac Live Activities).
+Tech talk 111467: Mac apps can start their own Live Activities. The Xcode 27.3 SDK ships ActivityKit and WidgetKit's Live Activity API for `macOS 27.3, macCatalyst 27.3` (gate with `@available(macOS 27.3, macCatalyst 27.3, *)`); the deprecated `contentState:` API stays unavailable on the Mac. They appear in the Dynamic Island on a Mac with Dynamic Island and in the menu bar elsewhere. The `ActivityConfiguration` content closure becomes the expanded menu-bar view, and the `dynamicIsland` closures are unchanged. Universal apps need no changes. Updates (`update(_:alertConfiguration:)`), App Intent buttons, and `end(_:dismissalPolicy:)` work as on iOS. A **sandboxed** app can start one on macOS 27.3 (measured), from the foreground. Discipline: `skills/live-activities.md` (Native Mac Live Activities).
 
 ---
 

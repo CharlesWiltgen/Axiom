@@ -1,12 +1,12 @@
 ---
 name: axiom-security
-description: "Use when storing credentials securely, encrypting data, implementing passkeys, securing AI/agentic features against prompt injection, code signing, or managing certificates and provisioning profiles."
+description: "Use when storing credentials securely, encrypting data, implementing passkeys, verifying Wallet IDs, securing AI/agentic features against prompt injection, code signing, certificates, or provisioning profiles."
 ---
 
 
 # Security & Credentials
 
-**You MUST use this skill for ANY keychain, encryption, passkey, app integrity, agentic/AI feature security, file protection, or code signing work.**
+**You MUST use this skill for ANY keychain, encryption, passkey, digital ID or credential presentment, app integrity, agentic/AI feature security, file protection, or code signing work.**
 
 ## Cursor Subagent Routing
 
@@ -24,6 +24,8 @@ Delegate to the appropriate Cursor subagent when this router calls for a special
 | Hash functions, HMAC, AES-GCM, ChaChaPoly, ECDSA, EdDSA, key agreement | See `skills/cryptokit-ref.md` |
 | Passkey sign-in, WebAuthn, ASAuthorizationController | See `skills/passkeys.md` |
 | One-time code AutoFill for credential providers `OS27` | See `skills/passkeys.md` (Delivered Verification Codes) |
+| Verify a user's age or ID with Wallet (PKIdentity*, VerifyIdentityWithWalletButton) | See `skills/digital-credentials.md` |
+| Digital Credentials API, identity document provider app, mdoc/SD-JWT, OpenID4VP `OS27` | See `skills/digital-credentials.md` |
 | App integrity verification, DCAppAttestService, fraud metric | See `skills/app-attest.md` |
 | Prompt injection, securing AI agents / agentic features, tool confirmation | See `skills/agentic-security.md` |
 | NSFileProtection levels, data protection at rest | See `skills/file-protection-ref.md` |
@@ -32,6 +34,7 @@ Delegate to the appropriate Cursor subagent when this router calls for a special
 | Certificate not found, profile mismatch, entitlement errors | See `skills/code-signing-diag.md` |
 | Certificate CLI, profile inspection, entitlement extraction | See `skills/code-signing-ref.md` |
 | Apple Pay payment certs / pass type certs / Tap to Pay entitlement | See `axiom-payments` suite |
+| Reading an ID in person with iPhone (Tap to Present ID) | See `axiom-payments` (skills/tap-to-pay-ref.md) |
 
 ## Decision Tree
 
@@ -47,6 +50,7 @@ digraph security {
     what -> "skills/cryptokit.md" [label="encrypt data,\nsign payloads,\nSecure Enclave keys"];
     what -> "skills/cryptokit-ref.md" [label="CryptoKit API\n(AES, ECDSA, HPKE,\npost-quantum)"];
     what -> "skills/passkeys.md" [label="passkey sign-in,\nreplace passwords"];
+    what -> "skills/digital-credentials.md" [label="ID from Wallet,\nDigital Credentials API,\nID provider app"];
     what -> "skills/app-attest.md" [label="app integrity,\nfraud prevention"];
     what -> "skills/agentic-security.md" [label="AI agent security,\nprompt injection"];
     what -> "skills/file-protection-ref.md" [label="file encryption,\nNSFileProtection"];
@@ -62,6 +66,7 @@ digraph security {
 2. Encrypt data, sign payloads, manage keys? → `skills/cryptokit.md`
 2a. Need CryptoKit API details (AES-GCM, ECDSA, HPKE, post-quantum)? → `skills/cryptokit-ref.md`
 3. Implement passkey sign-in, replace passwords? → `skills/passkeys.md`
+3a. Verify a user's age or ID, accept IDs on the web, or answer ID requests as a provider app or browser? → `skills/digital-credentials.md`
 4. Verify app integrity, prevent fraud? → `skills/app-attest.md`
 5. Securing an agentic/AI feature (prompt injection, tool confirmation, lock-screen intents)? → `skills/agentic-security.md`
 6. File encryption at rest, NSFileProtection levels? → `skills/file-protection-ref.md`
@@ -143,6 +148,12 @@ digraph security {
 - Combined credential requests (passkey + password + Sign in with Apple)
 - Associated domains configuration for WebAuthn
 
+**Digital Credentials** (`skills/digital-credentials.md`):
+- Role split: PassKit Verify with Wallet (in-app) vs IdentityDocumentServices (provider apps, browsers)
+- Entitlements, Apple Business Connect request signing, nonce and retention rules
+- Provider registration, extension scenes, consent and raw-request checks, OpenID4VP `OS27`
+- Server-side HPKE decryption and issuer/device verification
+
 **App Attest** (`skills/app-attest.md`):
 - DCAppAttestService attestation and assertion flows
 - Server-side validation of attestation objects
@@ -222,6 +233,12 @@ User: "What's the CryptoKit API for ECDSA signing?"
 
 User: "How do I add passkey sign-in to my app?"
 → Read: `skills/passkeys.md`
+
+User: "How do I check a user is over 21 with their ID in Wallet?"
+→ Read: `skills/digital-credentials.md`
+
+User: "Our app stores driver's licenses; how do we answer website ID requests?"
+→ Read: `skills/digital-credentials.md`
 
 User: "How do I verify my app hasn't been tampered with?"
 → Read: `skills/app-attest.md`

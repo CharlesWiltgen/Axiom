@@ -138,7 +138,7 @@ class MobileDocumentReader: Sendable
 | `func prepare(using:)` | Same prepare-on-foreground pattern as PaymentCardReader |
 | Document-read method | Verify name + signature against `/proximityreader/mobiledocumentreader` — Apple's API surface for ID reading evolves with each iOS release |
 
-**Out of scope for axiom-payments** — listed here so developers searching ProximityReader land in the right place. Identity-verification UX (when / why / how) lives in `axiom-integration` if it lands anywhere.
+**Out of scope for axiom-payments** — listed here so developers searching ProximityReader land in the right place. Verify with Wallet, the Digital Credentials API, and server-side mdoc verification live in `axiom-security (skills/digital-credentials.md)`.
 
 ### ID Verification Additions `OS27`
 

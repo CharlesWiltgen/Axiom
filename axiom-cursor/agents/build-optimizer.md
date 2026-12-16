@@ -151,6 +151,10 @@ sysctl -n hw.ncpu
 - Split large targets into smaller frameworks when dependents need only part of them
 - Set the scheme's Build Order to Dependency Order and remove stale target dependencies
 
+### 7. Why Tasks Re-run (zero-change and incremental)
+
+When zero-change or incremental builds are the complaint and a build is authorized, ask the build system why each task ran instead of guessing: after the `pgrep -lx xcodebuild` inventory, run the build with `EnableBuildBacktraceRecording=YES` in the environment (no project or scheme edit, no `-quiet`), and read the `Build Backtrace:` block after each task in the log. Its last line is the root cause. In Xcode the same switch is the scheme's Build > Build Debugging > Task Backtraces checkbox; `xcodebuild` also honors `enableTaskBacktraces = "YES"` on `<BuildAction>`. Follow `axiom-build (skills/build-performance.md)` Step 3, "Task backtraces", for the build sequence, the root-cause tally and what each cause means. Report each unexpected root cause (a file nobody edited, a command line that changes every build, a script that always runs) as evidence for the matching finding.
+
 ## Scan Process
 
 ### Step 1: Find Xcode Project

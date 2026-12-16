@@ -95,7 +95,7 @@
     },
     {
       "name": "axiom-security",
-      "description": "Use when storing credentials securely, encrypting data, implementing passkeys, securing AI/agentic features against prompt injection, code signing, or managing certificates and provisioning profiles."
+      "description": "Use when storing credentials securely, encrypting data, implementing passkeys, verifying Wallet IDs, securing AI/agentic features against prompt injection, code signing, certificates, or provisioning profiles."
     },
     {
       "name": "axiom-location",

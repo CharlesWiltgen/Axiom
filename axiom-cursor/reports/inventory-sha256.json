@@ -23,8 +23,8 @@
     },
     {
       "path": "agents/build-optimizer.md",
-      "sha256": "46a655b930bd63a7e7efdfdc5be4b8bee1a7e3625ca21dc905e44be7e7a56560",
-      "bytes": 13593
+      "sha256": "76fa953013be8d2e35cfc99d3699aff19312c9598e72716249bb98f9d6fc4fba",
+      "bytes": 14534
     },
     {
       "path": "agents/camera-auditor.md",
@@ -218,8 +218,8 @@
     },
     {
       "path": "agents/touch-auditor.md",
-      "sha256": "0df0316fd49c177756a5f0a1cb03beeafd56dfff1ed98d9f988c4ad88f6b213b",
-      "bytes": 22658
+      "sha256": "5e52cfa0aa25ab8314b62014de096093cd645de2ce999af2c8492def8f94e50a",
+      "bytes": 32178
     },
     {
       "path": "agents/triage-analyzer.md",
@@ -243,8 +243,8 @@
     },
     {
       "path": "commands/axiom-ask.md",
-      "sha256": "629073d557ba17b3571d5515827b159bb65aab3460af1718051375f034a394ac",
-      "bytes": 13661
+      "sha256": "52a04544354af52f08f07c00a534d5e4e88c8553d7a4f353a71ef85e9cfbaea7",
+      "bytes": 13671
     },
     {
       "path": "commands/axiom-audit.md",
@@ -373,8 +373,8 @@
     },
     {
       "path": "scripts/user-prompt-submit.py",
-      "sha256": "400760bf87983863f149d89b2d697648eab33cc7f0422faaddccc7c7e9f6220f",
-      "bytes": 59407
+      "sha256": "1f2890eb3b6f91c2447cb58d931ea6ae12d970e1e754b166ffa3dea7e51dc455",
+      "bytes": 60710
     },
     {
       "path": "scripts/version_context.py",
@@ -538,8 +538,8 @@
     },
     {
       "path": "skills/axiom-build/skills/build-performance.md",
-      "sha256": "d28c00d694b32037607d8a17ce7f81fabe83af1d89b733900855e06b4784db68",
-      "bytes": 37246
+      "sha256": "b495eb360aa1155dc94d893c8b786ba91cc0a81752c893b4b6defb16778cc647",
+      "bytes": 42274
     },
     {
       "path": "skills/axiom-build/skills/lldb-ref.md",
@@ -928,8 +928,8 @@
     },
     {
       "path": "skills/axiom-integration/skills/app-intents.md",
-      "sha256": "2660ea01db17cdcbff901ee4998344d1d62e19bae533e15284c0ddae493c097d",
-      "bytes": 16722
+      "sha256": "3c9057dfc715713792997f00cd18d3419980e117a4fdf4fa2136e483021878b9",
+      "bytes": 16704
     },
     {
       "path": "skills/axiom-integration/skills/app-schemas-ref.md",
@@ -1018,13 +1018,13 @@
     },
     {
       "path": "skills/axiom-integration/skills/live-activities-ref.md",
-      "sha256": "02425437169667beaf88f8ef8e31edb2276516e9ecc0f12431a3e94e399c28a8",
-      "bytes": 11584
+      "sha256": "f6b978b07f0bd3ab11d5eaaebcc76ae6945c113812a79e80ba23de0bf7a3df12",
+      "bytes": 11600
     },
     {
       "path": "skills/axiom-integration/skills/live-activities.md",
-      "sha256": "9ea3db593f747ff7e02345ba3caf0122988a6bd1136a18c056585b82e8710ffc",
-      "bytes": 14033
+      "sha256": "a1508f8f872dfffe40376736bee561f518bb89779b0c931449eeb2ec5042fa08",
+      "bytes": 14253
     },
     {
       "path": "skills/axiom-integration/skills/local-push-connectivity.md",
@@ -1073,8 +1073,8 @@
     },
     {
       "path": "skills/axiom-integration/skills/siri-ai.md",
-      "sha256": "2229bad544bf261351f578ccddce45b458c1fe94f9285c5d25b9044c40833b0e",
-      "bytes": 40641
+      "sha256": "36122c0a154e91ae098db841946a1ad47db8c2a875b402a499ac84ab0bb8a4c4",
+      "bytes": 40735
     },
     {
       "path": "skills/axiom-integration/skills/siri-audio-diag.md",
@@ -1093,8 +1093,8 @@
     },
     {
       "path": "skills/axiom-integration/skills/siri-evaluations-ref.md",
-      "sha256": "2ba2878a00434e9cbb9d12d921caae999aaee8c9fae09c5bfac34012ce70877b",
-      "bytes": 22834
+      "sha256": "e4d4bb5c5ab9a31cbb3951367a17c1f6e5c1308746c75ce34d1af9fcb0e2cadc",
+      "bytes": 23130
     },
     {
       "path": "skills/axiom-integration/skills/siri-notes-reminders.md",
@@ -1193,8 +1193,8 @@
     },
     {
       "path": "skills/axiom-macos/skills/sandbox-and-file-access.md",
-      "sha256": "aa40d5e80d947754b6789f47ab3125ac9349f7132aa76bace1217193de794ea0",
-      "bytes": 25073
+      "sha256": "1783a9d27153fb6501b3ed91660d8cbaa2ac533ac312dafe268c5da4d3c42065",
+      "bytes": 25196
     },
     {
       "path": "skills/axiom-macos/skills/screencapturekit-ref.md",
@@ -1218,8 +1218,8 @@
     },
     {
       "path": "skills/axiom-macos/skills/touch.md",
-      "sha256": "09720f30ff92547f40377ea940a1bbafab318634018246022a39b802fdd4be88",
-      "bytes": 32396
+      "sha256": "7f12b0992b4956ef87300381d1b8fae016a1def8c5e085c4308d480959d9466a",
+      "bytes": 63240
     },
     {
       "path": "skills/axiom-macos/skills/windows.md",
@@ -1378,13 +1378,13 @@
     },
     {
       "path": "skills/axiom-payments/SKILL.md",
-      "sha256": "0244b5ee3351f3276fa6f642cbe2d0137bb1dc968e133a445450d47e65da49ba",
-      "bytes": 15284
+      "sha256": "6b11ab7e30201f67176647520718939f5447743eb35b1ffc9db9dabfec1cc555",
+      "bytes": 15499
     },
     {
       "path": "skills/axiom-payments/skills/apple-pay-ref.md",
-      "sha256": "0c876cd99fac71c5a2189427dc926d27e76f1479f455ddc8ff3736fd23f4b7f0",
-      "bytes": 20343
+      "sha256": "ab2bc8ba4255f78b50a8220a54b4a5dd6b37420227de3829b84b1495dc5ea40f",
+      "bytes": 20368
     },
     {
       "path": "skills/axiom-payments/skills/apple-pay-vs-iap.md",
@@ -1413,13 +1413,13 @@
     },
     {
       "path": "skills/axiom-payments/skills/tap-to-pay-ref.md",
-      "sha256": "300dbdeede3714121065694c8f3c9088e80cecb86979bdbfa51d4a5ff3c10d2b",
-      "bytes": 14122
+      "sha256": "355228b3def273a974b89aaf0cec47e9434bfdca3771782b109c3d736053f25e",
+      "bytes": 14168
     },
     {
       "path": "skills/axiom-payments/skills/tap-to-pay.md",
-      "sha256": "8e18393a17fe607f886aff1d1652b826489fcb52b591dfa8949c114e82961505",
-      "bytes": 20806
+      "sha256": "99c5237618a3c9f4b689dfe3a76e5017a2841f49c765435126023393e545e73c",
+      "bytes": 20813
     },
     {
       "path": "skills/axiom-payments/skills/wallet-extensions-ref.md",
@@ -1433,8 +1433,8 @@
     },
     {
       "path": "skills/axiom-payments/skills/wallet-passes-ref.md",
-      "sha256": "9b633bd0705ddd4b5fc6138e16b4ca534ae098e09ea88d5ac32bd609b35ed7ec",
-      "bytes": 21736
+      "sha256": "a28107cbc7ecff24746df6de81cce7eea29fe053556df013b45b6b7ee2b660f0",
+      "bytes": 21790
     },
     {
       "path": "skills/axiom-payments/skills/wallet-passes.md",
@@ -1508,8 +1508,8 @@
     },
     {
       "path": "skills/axiom-security/SKILL.md",
-      "sha256": "52c2848f1410cdeac1bf83ba4b8383b04822b635bc4325d4d89f8e2c2057d297",
-      "bytes": 13833
+      "sha256": "aa5f69f6f0e9504d52b0d1b49e45090be8c92b95ef681ff7ef089e3d734b6040",
+      "bytes": 15133
     },
     {
       "path": "skills/axiom-security/skills/agentic-security.md",
@@ -1545,6 +1545,11 @@
       "path": "skills/axiom-security/skills/cryptokit.md",
       "sha256": "3e76fa9d82a53595e06bf4b4615bf0e3bca84806edeac0464e174ced3f72172b",
       "bytes": 23002
+    },
+    {
+      "path": "skills/axiom-security/skills/digital-credentials.md",
+      "sha256": "69c0d3747884b151ab282394eed708457283812078e9cc100cd4c4fedf2a49da",
+      "bytes": 39782
     },
     {
       "path": "skills/axiom-security/skills/file-protection-ref.md",
@@ -1708,8 +1713,8 @@
     },
     {
       "path": "skills/axiom-swiftui/skills/iphone-duo.md",
-      "sha256": "024fddbe42bffb8302e0192711a8fa9a47b97c739513025e33eca3b65651a137",
-      "bytes": 45535
+      "sha256": "d788331ac5587b1f771a4cbf91b7da52621a81c495aa29fb141e56c40ba9ed21",
+      "bytes": 45453
     },
     {
       "path": "skills/axiom-swiftui/skills/layout-ref.md",
@@ -1973,8 +1978,8 @@
     }
   ],
   "totals": {
-    "files": 394,
-    "bytes": 8349342
+    "files": 395,
+    "bytes": 8439066
   },
   "excludedMirrors": 32,
   "classes": {

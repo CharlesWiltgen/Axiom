@@ -2688,6 +2688,20 @@
       "axiom-security--cryptokit"
     ]
   },
+  "axiom-security--digital-credentials": {
+    "category": "security",
+    "tags": [
+      "eu",
+      "id",
+      "identitydocumentservices",
+      "iso",
+      "passkit",
+      "pid"
+    ],
+    "related": [
+      "axiom-security"
+    ]
+  },
   "axiom-security--file-protection-ref": {
     "category": "security",
     "related": [

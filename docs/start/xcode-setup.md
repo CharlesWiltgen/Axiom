@@ -6,7 +6,7 @@ Use Axiom's full skill catalog inside Xcode's Claude Agent or Codex (Xcode 27.3)
 
 The same catalog Axiom's MCP server gives other MCP clients:
 
-- **<!--ax:skills-->290<!--/ax--> skills** – searchable Apple-platform development guidance
+- **<!--ax:skills-->291<!--/ax--> skills** – searchable Apple-platform development guidance
 - **<!--ax:agents-->44<!--/ax--> agents** – instructions for code scanning and fixing, which your assistant fetches and follows
 - **<!--ax:commands-->18<!--/ax--> commands** – structured workflows
 

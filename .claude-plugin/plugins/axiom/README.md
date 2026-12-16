@@ -1,6 +1,6 @@
 # Axiom
 
-Apple-platform development expertise for your coding assistant: <!--ax:routers-->27<!--/ax--> skill routers over <!--ax:skills-->290<!--/ax--> skills, <!--ax:agents-->44<!--/ax--> agents, <!--ax:commands-->18<!--/ax--> commands, and its command-line tools. It works in Claude Code and the Claude app, and in Codex, Cursor, Pi and any MCP client.
+Apple-platform development expertise for your coding assistant: <!--ax:routers-->27<!--/ax--> skill routers over <!--ax:skills-->291<!--/ax--> skills, <!--ax:agents-->44<!--/ax--> agents, <!--ax:commands-->18<!--/ax--> commands, and its command-line tools. It works in Claude Code and the Claude app, and in Codex, Cursor, Pi and any MCP client.
 
 ## Install
 
@@ -40,7 +40,7 @@ Ask your question; your assistant loads the router that matches it, and the rout
 | `axiom-networking` | Implementing or debugging ANY network connection, API call, or socket in an Apple app. Covers URLSession, Network.framework, NetworkConnection, connection diagnostics. |
 | `axiom-payments` | Accepting ANY real-world payment — Apple Pay, Wallet passes, Tap to Pay, Orders in Wallet. NOT in-app purchase / digital content (use axiom-integration). Covers entitlements, certs, signing, App Review payment rules. |
 | `axiom-performance` | An Apple-platform app feels slow, memory grows, battery drains, or ANY performance issue needs diagnosing. Covers memory leaks, profiling, Instruments workflows, retain cycles, optimization. |
-| `axiom-security` | Storing credentials securely, encrypting data, implementing passkeys, securing AI/agentic features against prompt injection, code signing, or managing certificates and provisioning profiles. |
+| `axiom-security` | Storing credentials securely, encrypting data, implementing passkeys, verifying Wallet IDs, securing AI/agentic features against prompt injection, code signing, certificates, or provisioning profiles. |
 | `axiom-shipping` | Preparing an app for App Store submission, handling rejections or appeals, managing App Store Connect and Xcode Cloud, or triaging TestFlight/Sentry crash corpora. Covers checklists, metadata, privacy manifests, age ratings, export compliance. |
 | `axiom-swift` | The question is about Swift or its toolchain rather than a framework — modern idioms, noncopyable types, drag and drop, debug deep links, tvOS targets. |
 | `axiom-swiftui` | Building, fixing, or improving ANY SwiftUI UI — views, navigation, layout, animations, gestures, debugging, iOS 26 features, iPhone Duo, view-level performance, feature architecture. |

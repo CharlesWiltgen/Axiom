@@ -244,8 +244,7 @@ inboxItem.badge = .count(7)            // iOS 26: a symbol-only item that still 
 - Replace inline counts with a badge. Text that carries real information, like a cart total, stays in a horizontal bar.
 - Custom views, complex views, and wide controls like segmented controls stay horizontal unless opted in (Axis, edge, compression, and the off switch).
 - Vertical bars have a fixed width and flexible height; once a custom view opts in, it must fit that width or adapt its layout. Flexible spacers collapse to zero vertically; fixed spacers keep their minimum. Don't add extra spacing — group items with `ToolbarItemGroup` / `UIBarButtonItemGroup`, which supply it and adapt it.
-- **That width measured 48.6–49.0 pt** on the 27.1 Duo simulator, closed pose, reading the
-  bar's own edges off an outer-display screenshot at `pointScale: 3`. It did not follow the
+- **That width measured 48.6–49.0 pt** on the 27.1 Duo simulator, closed pose. It did not follow the
   items: the same two readings came from runs whose custom item views were framed at 44 pt
   and at 54 pt. (A 54 pt frame exceeding the bar is not a contradiction of "must fit that
   width" above — the frame is what the item's label asks for, and the bar is what it gets.)

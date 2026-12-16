@@ -173,7 +173,7 @@ Errors flow back via the `update.errors` array on each change callback's update 
 |------|---------|
 | `PayWithApplePayButton(_:action:)` | Initiates Apple Pay; uses system styling (`_PassKit_SwiftUI`) |
 | `AddPassToWalletButton(action:)` | Adds a `.pkpass` to Wallet (`_PassKit_SwiftUI`; see `wallet-passes.md`) |
-| `VerifyIdentityWithWalletButton(_:action:)` | Identity verification via Wallet (`_PassKit_SwiftUI`; axiom-integration territory) |
+| `VerifyIdentityWithWalletButton(_:action:)` | Identity verification via Wallet (`_PassKit_SwiftUI`; see `axiom-security (skills/digital-credentials.md)`) |
 
 `AddOrderToWalletButton` is **not** a PassKit button — it lives in **FinanceKitUI** (iOS-only) and takes no `action:` closure. Its only initializer is `AddOrderToWalletButton(signedArchive: Data, onCompletion: @escaping (Result<FinanceStore.SaveOrderResult, Error>) -> Void)`. Style via `.addOrderToWalletButtonStyle(_:)` with `AddOrderToWalletButtonStyle` (`.black` / `.blackOutline`). See `wallet-orders.md`.
 
