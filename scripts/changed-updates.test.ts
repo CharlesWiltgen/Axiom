@@ -65,4 +65,18 @@ describe("writeChangedUpdates", () => {
       );
     });
   });
+
+  it("leaves every target untouched and no .tmp behind when a temp write fails", () => {
+    withScratch({ "a.md": "old\n" }, (dir) => {
+      const a = { path: path.join(dir, "a.md"), content: "new\n", label: "a" };
+      const orphan = { path: path.join(dir, "no-dir", "b.md"), content: "b\n", label: "b" };
+
+      assert.throws(() => writeChangedUpdates([a, orphan]), { code: "ENOENT" });
+
+      assert.deepEqual(
+        { a: fs.readFileSync(a.path, "utf8"), leftovers: fs.readdirSync(dir).filter((f) => f.endsWith(".tmp")) },
+        { a: "old\n", leftovers: [] },
+      );
+    });
+  });
 });

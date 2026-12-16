@@ -107,8 +107,7 @@ test("renderPluginReadmeTables rewrites only the marked tables, from frontmatter
 });
 
 test("manifestUpdates queues the plugin README only when its generated tables changed", (t) => {
-  // --tag treats every queued path as expected to be dirty, so an unchanged README must not be
-  // queued; a stale one must be, or build:manifest and set-version stop regenerating its tables.
+  // An unchanged README must not be queued; a stale one must be, or build:manifest and set-version stop regenerating its tables.
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "manifest-readme-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   fs.mkdirSync(path.join(dir, "skills/axiom-testing/skills"), { recursive: true });

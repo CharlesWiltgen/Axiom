@@ -264,7 +264,7 @@ try {
     throw new Error(`set-version would write ${[...new Set(duplicates)].map((p) => path.relative(root, p)).join(', ')} more than once; merge those updates`);
   }
 
-  // Every update is queued even when its content already matches disk; only these get written.
+  // Queued updates may already match disk; only the ones that differ get written.
   const pending = changedUpdates(updates);
 
   // --tag preflight: refuse when this run would change a file, on a dirty tree (other than
@@ -318,7 +318,7 @@ try {
 
   // Cursor and Codex variants embed the version in their own plugin manifests, so
   // both go stale on a bump and would ship version-mismatched. Keep these after the
-  // atomic canonical writes: a generation failure leaves a truthful diagnostic
+  // canonical writes: a generation failure leaves a truthful diagnostic
   // rather than silently shipping a stale variant.
   //
   // Codex was previously omitted here. Nothing caught it: pre-deploy's Codex
@@ -356,7 +356,7 @@ try {
   console.log(`  Agents: ${agentsCount}`);
   console.log(`  Commands: ${commandsCount}`);
   console.log();
-  console.log(pending.length ? 'Updated:' : 'Updated: nothing (every file already matched)');
+  console.log(pending.length ? 'Updated:' : 'Updated: no canonical file changed (Cursor and Codex were regenerated)');
   for (const update of pending) {
     console.log(`  ✓ ${update.label}`);
   }

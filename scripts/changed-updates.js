@@ -20,7 +20,11 @@ export function writeChangedUpdates(updates) {
     }
   } catch (err) {
     for (const tempFile of tempFiles) {
-      try { fs.unlinkSync(tempFile); } catch {}
+      try {
+        fs.unlinkSync(tempFile);
+      } catch (cleanupErr) {
+        if (cleanupErr.code !== 'ENOENT') console.error(`could not remove ${tempFile}: ${cleanupErr.message}`);
+      }
     }
     throw err;
   }
