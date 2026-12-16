@@ -27,11 +27,11 @@ Run this command when:
 | Custom font scaling | High | UIKit custom fonts without `UIFontMetrics`, and SwiftUI `.custom(_:fixedSize:)` |
 | Color contrast | High | Low-contrast text, and color used as the only signal |
 | Layout scaling | Medium | Fixed padding and spacing with no `@ScaledMetric` |
-| Touch targets | Medium | Tappable elements smaller than 44×44 points |
+| Touch targets | Medium | Tappable elements smaller than the platform's default control size (44×44 points on iOS, iPadOS and watchOS, 28×28 on macOS, 60×60 on visionOS, 66×66 on tvOS) |
 | Reduce Motion | Medium | Animations that ignore the Reduce Motion setting |
 | Keyboard navigation | Medium | Missing keyboard shortcuts and focus on iPadOS and macOS |
 
-The agent reads the surrounding code for every match before reporting it, so decorative images hidden from VoiceOver, `Image(systemName:)`, `.swipeActions` (exposed through the Actions rotor) and sizes driven by `@ScaledMetric` aren't flagged.
+The agent reads the surrounding code for every match before reporting it, so decorative images hidden from VoiceOver, images given a `label:`, `Image(systemName:)` beside visible text (an icon-only button is still flagged), `.swipeActions` (exposed through the Actions rotor) and sizes driven by `@ScaledMetric` aren't flagged.
 
 ### What's Missing
 

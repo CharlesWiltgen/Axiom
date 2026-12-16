@@ -37,19 +37,20 @@ Skip: `*Tests.swift`, `*Previews.swift`, `*/Pods/*`, `*/Carthage/*`, `*/.build/*
 Glob: **/*.swift, **/Info.plist (excluding test/vendor paths)
 Grep for:
   - `UIBackgroundModes`, `BGTaskScheduler`, `BGAppRefreshTask`, `BGProcessingTask` — background task registration
-  - `beginBackgroundTask` — legacy background execution
-  - `startUpdatingLocation`, `allowsBackgroundLocationUpdates` — background location
-  - `AVAudioSession`, `setActive(true)` — audio session
-  - `URLSessionConfiguration.*background` — background downloads
+  - `beginBackgroundTask` — finite-length background execution
+  - `startUpdatingLocation`, `allowsBackgroundLocationUpdates`, `CLLocationUpdate\.liveUpdates`, `CLBackgroundActivitySession` — continuous and background location
+  - `AVAudioSession`, `setActive\(true` — audio session
+  - `URLSessionConfiguration.*background`, `background\(withIdentifier:` — background downloads
 ```
 
 ### Step 2: Identify Periodic Work
 
 ```
 Grep for:
-  - `Timer.scheduledTimer`, `Timer.publish`, `Timer(timeInterval:` — timers
+  - `Timer.scheduledTimer`, `Timer.publish`, `\bTimer\((timeInterval|fire|fireAt):` — timers
   - `CADisplayLink` — display-linked updates
   - `DispatchSourceTimer` — GCD timers
+  - `Task\.sleep` — sleep-based polling (Read whether it sits in a while or for loop that issues requests)
   - Polling keywords: `refreshInterval`, `pollInterval`, `checkInterval`, `syncInterval`
 ```
 
@@ -78,57 +79,57 @@ Run all 8 existing detection categories. For every grep match, use Read to verif
 
 ### Pattern 1: Timer Abuse (CRITICAL)
 
-**Search**: `Timer.scheduledTimer`, `Timer.publish`, `Timer(timeInterval:`
-**Verify**: Check for `.tolerance` (should match timer count); `timeInterval:\s*0\.` (high-frequency); `repeats:\s*true` without invalidate in same class
+**Search**: `Timer.scheduledTimer`, `Timer.publish`, `\bTimer\((timeInterval|fire|fireAt):`
+**Verify**: Check for `\.tolerance|every:.*tolerance:` (should match timer count; Timer.publish(every:tolerance:on:in:) sets it as an argument); `([tT]imeInterval|every|interval):\s*(0?\.\d|1(\.0)?\s*/)` (high-frequency, including fractions such as 1.0 / 60.0); `repeats:\s*true` without invalidate in same class
 **Issue**: Timers without tolerance, high-frequency timers, repeating timers that don't stop
 **Impact**: CPU stays awake, 10-30% battery drain/hour
 **Fix**: Add 10% tolerance minimum, stop timers when not needed
 
 ### Pattern 2: Polling Instead of Push (CRITICAL)
 
-**Search**: `refreshInterval`, `pollInterval`, `checkInterval` — timer combined with URLSession/dataTask/fetch; missing `isDiscretionary` for background
+**Search**: `refreshInterval`, `pollInterval`, `checkInterval` — timer combined with URLSession/dataTask/fetch; `Task\.sleep` inside a while or for loop that issues requests; missing `isDiscretionary` for background
 **Issue**: URLSession requests on timer, periodic refresh without user action
 **Impact**: 15-40% battery drain/hour
 **Fix**: Convert to push notifications or use discretionary URLSession
 
 ### Pattern 3: Continuous Location (CRITICAL)
 
-**Search**: `startUpdatingLocation` vs `stopUpdatingLocation` (count mismatch); `kCLLocationAccuracyBest` when not needed; `allowsBackgroundLocationUpdates` without clear need
+**Search**: `startUpdatingLocation` vs `stopUpdatingLocation` (count mismatch); `CLLocationUpdate\.liveUpdates` loops that are never cancelled; `kCLLocationAccuracyBest` when not needed; `allowsBackgroundLocationUpdates` without clear need
 **Issue**: Location tracking that never stops, unnecessarily high accuracy
 **Impact**: 10-25% battery drain/hour
 **Fix**: Use significant-change monitoring, reduce accuracy, stop when done
 
 ### Pattern 4: Animation Leaks (HIGH)
 
-**Search**: `CADisplayLink`, `CABasicAnimation`, `withAnimation`, `UIView.animate` — check for stop in `viewWillDisappear`/`onDisappear`; `preferredFrameRateRange` set to 120
+**Search**: `CADisplayLink`, `CABasicAnimation`, `withAnimation`, `UIView.animate`, `repeatForever\(`, `TimelineView\(\.animation`, `options:\s*\.repeat` — check for stop in `viewWillDisappear`/`onDisappear`; `preferredFrameRateRange` set to 120
 **Issue**: Animations continue when view not visible, 120fps when 60fps sufficient
 **Impact**: 5-15% battery drain/hour
 **Fix**: Stop animations in viewWillDisappear/onDisappear, use appropriate frame rate
 
 ### Pattern 5: Background Mode Misuse (HIGH)
 
-**Search**: `UIBackgroundModes` in plist without matching usage; `setActive(true)` without `setActive(false)`; `BGTaskScheduler` without `setTaskCompleted`
+**Search**: `UIBackgroundModes` in plist without matching usage; `setActive\(true` without `setActive\(false`; `BGTaskScheduler` without `setTaskCompleted`
 **Issue**: Background modes enabled but not used, audio session always active
 **Impact**: Background CPU heavily penalized by system
 **Fix**: Remove unused background modes, deactivate audio session when not playing
 
 ### Pattern 6: Network Inefficiency (MEDIUM)
 
-**Search**: `URLSession.shared` without configuration; missing `waitsForConnectivity`, `allowsExpensiveNetworkAccess`; high count of separate `dataTask(with:` calls
+**Search**: `URLSession.shared` without configuration; missing `waitsForConnectivity`, `allowsExpensiveNetworkAccess`; high count of separate `dataTask\(with:` or async `\.(data|bytes|upload|download)\((for|from):` calls
 **Issue**: Many small requests, no connectivity waiting, cellular without constraints
 **Impact**: 5-15% additional drain on cellular (radio stays awake 20-30s per request)
 **Fix**: Batch requests, use discretionary downloads, set network constraints
 
 ### Pattern 7: GPU Waste (MEDIUM)
 
-**Search**: `UIBlurEffect`, `.blur(`, `Material.` over dynamic content; heavy `.shadow(`, `.mask(` usage; missing `shouldRasterize` for static layers
+**Search**: `UIBlurEffect`, `\.blur\(`, `Material.` over dynamic content; heavy `\.shadow\(`, `\.mask\(` usage; missing `shouldRasterize` for static layers
 **Issue**: Blur over dynamic content, excessive shadows/masks, unnecessary 120fps
 **Impact**: 5-10% battery drain/hour
 **Fix**: Simplify effects, cache rendered content, use shouldRasterize for static layers
 
 ### Pattern 8: Disk I/O Patterns (LOW)
 
-**Search**: `write(to:`, `Data.write` in loops; SQLite without WAL (`journal_mode`); frequent `UserDefaults.set(`
+**Search**: `\.write\((to:|contentsOf:|\s*$)` in loops; SQLite without WAL (`journal_mode`); frequent `UserDefaults` writes (`\.set(Value)?\(.*forKey:`)
 **Issue**: Frequent small writes instead of batched writes
 **Impact**: 1-5% battery drain/hour
 **Fix**: Batch writes, use WAL journaling, async I/O
@@ -253,12 +254,13 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details
 
 ## Field Termination Correlation
 
-Energy anti-patterns surface in the field as system terminations, not slow-draining batteries. When the user has `.ips` artifacts, axsym's `pattern_tag` flags the termination mode directly:
+Some energy anti-patterns surface in the field as system terminations, not only as battery drain. When the user has `.ips` artifacts, axsym's `pattern_tag` flags the termination mode directly:
 
 | pattern_tag | Energy anti-pattern it exposes |
 |---|---|
 | `cpu_resource_fatal` | CPU budget exceeded — tight timer loops, animation leaks, or busy-wait polling (Patterns 1, 4) |
-| `background_task_expired` | `BGTask` didn't call `setTaskCompleted` (Pattern 5) or exceeded its 30s budget |
+| `background_task_expired` | Despite the name, termination code `0xbaadca11`: a PushKit VoIP push the app did not report to CallKit, so check the `voip` background mode and its push handler (Pattern 5). A background task, background URL session or background fetch that ran out of time carries Termination Reason `0x2182bad2`, `0x2182bad3` or `0x2182bad4` instead, which axsym has no rule for, so read the termination code itself |
+| `code_signing_killed` | Despite the name, termination code `0xc51bad0X`, a watchOS background-task kill: `01` used too much CPU, `02` did not finish in its allotted time, `03` did not finish on a busy system (system load more than an app defect). Reduce the background task's work and CPU (Patterns 1, 2, 5) |
 | `watchdog_termination` | Main-thread hang from a sync I/O/network call blocking rendering (Pattern 6/8) |
 | `jetsam_oom` | Background memory growth — often a timer/animation retaining state across backgrounding |
 

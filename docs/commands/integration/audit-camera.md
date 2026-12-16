@@ -15,9 +15,9 @@ Launches the **camera-auditor** agent to flag capture-pipeline patterns that fre
 
 1. **Deprecated camera APIs** – `videoOrientation` instead of `RotationCoordinator`, `AVCaptureDevice.devices()` instead of `DiscoverySession`, `UIImagePickerController` for photo-library selection
 2. **Missing interruption handlers** – no observer for `AVCaptureSession.wasInterruptedNotification`, so a phone call stops the session with no UI feedback — preview stays black and the app looks frozen until the interruption ends
-3. **Threading violations** – `startRunning()`, `stopRunning()` or reconfiguration on the main thread, which blocks the UI for 1–3 seconds, and changes made outside a `beginConfiguration()`/`commitConfiguration()` block
+3. **Threading violations** – `startRunning()`, `stopRunning()` or reconfiguration on the main thread, which blocks the UI until the session has started or failed, and changes made outside a `beginConfiguration()`/`commitConfiguration()` block
 4. **Permission anti-patterns** – missing camera, microphone or photo-library purpose strings, a photo-library permission request that `PhotosPicker` doesn't need, no Open Settings guidance after denial
-5. **Audio and capture settings** – an `AVAudioSession` category that records silent video, `photoQualityPrioritization` set to `.quality`, a 27-cycle capture property set while its `automatically…` flag is still `true`
+5. **Audio and capture settings** – an `AVAudioSession` category that can't record audio when the capture session's automatic audio configuration is off, `photoQualityPrioritization` set to `.quality`, a 27-cycle capture property set while its `automatically…` flag is still `true`
 
 ## Usage
 
