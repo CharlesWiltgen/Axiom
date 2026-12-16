@@ -34,7 +34,7 @@ RUN → CAPTURE → ANALYZE → SUGGEST → FIX → VERIFY → REPORT
 
 ## Phase 1: Run Tests
 
-Test on the simulator the user named, or list them (`xcrun simctl list devices available`) and confirm one. Never take the first booted simulator: another session's may be booted. Later steps call its UUID `<UDID>`. If the project folder has a top-level `.xcworkspace` (a CocoaPods folder has both), pass `-workspace <Name>.xcworkspace` to every `xcodebuild` call in this file, `-showBuildSettings` included: xcodebuild builds a workspace only when given `-workspace`.
+Test on the simulator the user named, or list them (`xcrun simctl list devices available`) and confirm one. Never take the first booted simulator: another session's may be booted. Later steps call its UUID `<UDID>`. If the project folder has a top-level `.xcworkspace` (a CocoaPods folder has both), pass `-workspace <Name>.xcworkspace` to every `xcodebuild` call in this file, `-showBuildSettings` included: with a project in the same folder, xcodebuild uses the project unless given `-workspace`.
 
 ```bash
 # Inventory running builds first (exit 1 = none, 0 = listed, 2/3 = inventory failed)
@@ -117,10 +117,11 @@ Feed the returned `pattern_tag` to the fix plan:
 | pattern_tag | Action |
 |---|---|
 | `swift_forced_unwrap` | Inspect the force-unwrap site in the crashed thread's frames |
-| `swift_concurrency_violation` | `@MainActor` state touched off the main actor (route to axiom-concurrency) |
+| `swift_concurrency_violation` | Code ran on the wrong actor, executor or queue (`@MainActor` is the usual case): route to axiom-concurrency |
 | `swift_fatal_error` | Production code hit a `precondition`/`fatalError` under the test's input |
 | `jetsam_oom` | The crashed process was killed for memory (its limit, or system memory pressure): route to axiom-performance. Check which process the report names: in a UI test it is usually the app; if it is the test runner, or unit tests ran in the app, also reset shared state between tests |
 | `objc_exception` | NSException from a framework — read `crashed_thread.frames` for the origin |
+| any other tag | Read `pattern_reason` and the crashed-thread frames; every tag is in `axiom-tools (skills/axsym-ref.md)` |
 | `unclassified` | No rule matched. A Swift trap (a force-unwrap of nil) lands here as `EXC_BREAKPOINT`/SIGTRAP with an empty subtype (measured under `swift test` and on a simulator): read `pattern_reason` and the crashed-thread frames, then the trap's message, which the app logged before dying: `xcrun simctl spawn <UDID> log show --start "$(stat -f '%Sm' -t '%Y-%m-%d %H:%M:%S' "<RUN_DIR>/start")" --predicate 'process == "<App>" AND eventMessage CONTAINS "Fatal error"' --style compact`. It prints lines like `MyApp[69831:…] … MyAppApp.swift:47: Fatal error: Unexpectedly found nil while unwrapping an Optional value` (measured); use the one whose PID matches the report's `pid`, since later runs' traps appear too |
 
 ### Failure Pattern Recognition
@@ -294,7 +295,7 @@ User reports test failure
 Run test with result bundle
 ↓
 Check result:
-├─ Build failed → Delegate to build-fixer agent
+├─ Build failed → Stop and report the build failure; recommend the build-fixer agent
 ├─ Tests passed → Report success
 └─ Tests failed:
     ├─ Check for .ips crash artifacts → symbolicate them FIRST (Phase 3: "Did the Test Crash?")

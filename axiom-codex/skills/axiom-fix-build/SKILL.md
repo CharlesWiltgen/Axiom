@@ -230,8 +230,8 @@ If user reports "No such module" OR intermittent failures (Derived Data size alo
 xcodebuild -list
 
 # If xcodebuild -list fails, check:
-# 1. Are you in the project directory? (should have .xcodeproj or .xcworkspace)
-# 2. Run: ls -la | grep -E "\.xcodeproj|\.xcworkspace"
+# 1. Are you in the project directory? (.xcodeproj, .xcworkspace or Package.swift)
+# 2. Run: ls -la | grep -E "\.xcodeproj|\.xcworkspace|Package\.swift"
 # 3. If missing, cd to correct directory
 # 4. If .xcworkspace exists, use: xcodebuild -list -workspace YourApp.xcworkspace
 # 5. If .xcodeproj exists, use: xcodebuild -list -project YourApp.xcodeproj
@@ -239,7 +239,7 @@ xcodebuild -list
 # Clean this project (use the actual scheme name from above)
 xcodebuild clean -scheme <ACTUAL_SCHEME_NAME>
 # Remove only this project's DerivedData folder ("Scoped DerivedData removal" above)
-rm -rf .build/ build/
+rm -rf .build/
 
 # Preserve the discovered scheme and destination
 "$AXBUILD" xcodebuild build -scheme "$SCHEME" -destination "$DESTINATION"
@@ -247,7 +247,7 @@ rm -rf .build/ build/
 
 **CRITICAL**:
 - Use the actual scheme name from `xcodebuild -list`, not a placeholder
-- If `xcodebuild -list` fails, verify you're in the correct directory with a workspace/project file
+- If `xcodebuild -list` fails, verify you're in the correct directory (.xcodeproj, .xcworkspace or Package.swift)
 
 ### 3. For SPM Cache Issues / "No such module" with Swift Packages
 
@@ -397,7 +397,7 @@ If you encounter:
 - A destructive step the request did not explicitly authorize (removing Derived Data or the SwiftPM cache, erasing a simulator, stopping a process, switching the active Xcode) → Stop and return the confirmed cause, the evidence and the exact command, so it can be approved in the main conversation
 - Permission denied errors → Report to user
 - Xcode not installed → Report to user
-- `xcodebuild -list` fails (no workspace/project found) → Report to user, verify correct directory
+- `xcodebuild -list` fails (no .xcodeproj, .xcworkspace or Package.swift found) → Report to user, verify correct directory
 - Network issues preventing package resolution → Report to user
 - Workspace file corruption → Report to user (needs manual intervention)
 - All environment checks clean + fix attempts fail → Report "environment is clean, recommend systematic code debugging"

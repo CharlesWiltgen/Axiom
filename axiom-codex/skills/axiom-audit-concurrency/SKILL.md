@@ -80,16 +80,16 @@ Patterns 1, 2, 6, and 7 are unaffected — the compiler has nothing to say about
 ### 1. Missing @MainActor on UI Classes (CRITICAL/HIGH)
 
 **Pattern**: ObservableObject (and other UI-state classes) without @MainActor
-**Search**: `class.*ObservableObject` — check the matched line and the 5 lines before it for @MainActor
+**Search**: `class.*ObservableObject` — check the matched line and the 5 lines before it for @MainActor. Also search `@Observable\b`, which usually sits on the line above `class` — check from 5 lines before the match through the `class` line for @MainActor
 **Issue**: Crashes when UI modified from background threads
 **Fix**: Add `@MainActor` to class declaration
-**Note**: `UIViewController` and `UIView` subclasses are NOT findings — both classes are `NS_SWIFT_UI_ACTOR`, so every subclass inherits `@MainActor` without an annotation. SwiftUI Views are implicitly @MainActor too. Skip this pattern entirely when the target sets `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`: every unannotated class is already @MainActor there, unless it inherits from a `nonisolated` class.
+**Note**: `UIViewController` and `UIView` subclasses are NOT findings — both classes are `NS_SWIFT_UI_ACTOR`, so every subclass inherits `@MainActor` without an annotation. SwiftUI Views are implicitly @MainActor too. When the target sets `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` (in a package, `.defaultIsolation(MainActor.self)`), unannotated classes are already @MainActor, so skip them, except a class that inherits from a `nonisolated` class or conforms to a protocol refining `Sendable` (`URLSessionDelegate` and its sub-protocols, `Error`): those stay nonisolated, so still check them.
 **Field signal**: axsym `pattern_tag=swift_concurrency_violation` (an `EXC_BREAKPOINT` whose exception subtype names `_dispatch_assert_queue_fail`, `_swift_task_isCurrentExecutor` or `swift_task_reportUnexpectedExecutor`) is the runtime isolation check firing inside code that *is* `@MainActor`-isolated, typically a callback of a `@MainActor` type that is *not* `nonisolated` (a `@preconcurrency` conformance, an `@objc` method) and that an SDK calls on a background queue; the fix is to make it `nonisolated` and hop. See `axiom-concurrency (skills/isolation-inheritance-diag.md)`. A class missing `@MainActor` gets no compiler-inserted check, so this crash is usually not evidence for this pattern. If the user has `.ips` artifacts, run `axsym crash --format=summary <file>` and correlate the crashed frames with grep hits. This agent only reads and searches, so it cannot run `axsym crash`: ask for its output in your result, or run it yourself if you are following this procedure inline.
 
 ### 2. Unsafe Task Self Capture (HIGH/HIGH)
 
 **Pattern**: `Task { self.property }` without `[weak self]` in a class
-**Search**: `\bTask\s*(\([^)]*\))?\s*\{` (also catches `Task(priority:) {`) then check for `self.` without `[weak self]`. Also search `\bTask\s*[(<]` for `Task(priority: f()) {`, `Task(operation: {…})` and `Task<Void, Never> {`; it also matches `Task<…>` type annotations, which the Read step drops. Also search `\bTask\.detached\b`, which neither catches
+**Search**: `\bTask\s*(\([^)]*\))?\s*\{` (also catches `Task(priority:) {`) then check for `self.` without `[weak self]`. Also search `\bTask\s*[(<]` for `Task(priority: f()) {`, `Task(operation: {…})` and `Task<Void, Never> {`; it also matches `Task<…>` type annotations, which the Read step drops. Also search `\bTask\.(detached|immediate|immediateDetached)\b`, which neither catches
 **Issue**: Strong capture extends object lifetime for the Task's duration. For fire-and-forget Tasks this is temporary; for stored Tasks it's a retain cycle (see Pattern 6).
 **Fix**: Use `Task { [weak self] in ... }`
 **Note**: Only applies to class types — struct self capture is fine. For stored Tasks (`var task: Task<...>?`), Pattern 6 covers the retain cycle case specifically.

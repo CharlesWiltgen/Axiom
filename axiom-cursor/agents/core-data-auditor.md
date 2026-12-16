@@ -116,7 +116,7 @@ Task.detached {
 ### 3. N+1 Query Patterns (MEDIUM/HIGH)
 
 **Pattern**: Relationship access in loops without prefetching
-**Search**: `NSFetchRequest` followed by loops — check for `relationshipKeyPathsForPrefetching`
+**Search**: `[fF]etchRequest` (also finds `Item.fetchRequest()` and `@FetchRequest`) followed by loops — check for `relationshipKeyPathsForPrefetching`
 **Verify**: Count fetch requests with loops vs those with prefetching configured
 **Issue**: 1000 items = 1000 extra database queries
 **Fix**: Add prefetching before fetch
@@ -140,7 +140,7 @@ request.relationshipKeyPathsForPrefetching = ["posts"]
 ### 5. Performance Issues (LOW/MEDIUM)
 
 **Pattern**: Missing fetch optimization
-**Search**: `NSFetchRequest` — check for `fetchBatchSize`, `returnsObjectsAsFaults`, `fetchLimit`
+**Search**: `[fF]etchRequest` — check for `fetchBatchSize`, `returnsObjectsAsFaults`, `fetchLimit`
 **Verify**: Count fetch requests vs those with batch size configured
 **Issue**: Higher memory usage with large result sets (all objects loaded at once)
 **Fix**: Add `fetchRequest.fetchBatchSize = 20` to fetch requests

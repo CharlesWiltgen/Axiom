@@ -68,7 +68,7 @@ Run all 6 existing detection patterns with pair counting. For every grep match, 
 ### Pattern 1: Timer Leaks (CRITICAL/HIGH)
 
 **Issue**: A repeating `Timer` or a `CADisplayLink` without `.invalidate()`
-**Search**: `\.scheduledTimer\(` (also catches `timer = .scheduledTimer(…)`), `Timer\((timeInterval|fire)` (the target and block initializers), `Timer\.publish`, `CADisplayLink\(target:` — Read each `scheduledTimer` call for `repeats: true`, which often sits on a later line of a multi-line call
+**Search**: `\.scheduledTimer\(` (also catches `timer = .scheduledTimer(…)`), `\bTimer\(` (the target and block initializers, including a call whose first label is on the next line), `Timer\.publish`, `CADisplayLink\(target:` — Read each `scheduledTimer` call for `repeats: true`, which often sits on a later line of a multi-line call
 **Verify**: Count timers vs `.invalidate()` calls in same file/class
 **Impact**: The timer keeps firing until invalidated, and keeps its target (or a strongly captured owner) alive
 **Fix**: Invalidate where the work should stop (`viewDidDisappear`, `onDisappear`, an explicit `stop()`). `deinit` works only when nothing strong holds the owner: a target/selector timer, a `CADisplayLink`, or a block timer capturing `self` strongly keeps it alive, so its `deinit` never runs. Use a block timer with `[weak self]` (or a weak proxy target) when cleanup must live in `deinit`.

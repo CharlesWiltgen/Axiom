@@ -135,8 +135,11 @@ let package = Package(
 
 **Detection**:
 ```bash
-# Check if Package.resolved is in sync
-swift package resolve 2>&1
+# Check if Package.resolved is in sync (a plain resolve silently rewrites a stale file).
+# Out of sync: "an out-of-date resolved file was detected at <path>, which is not allowed
+# when automatic dependency resolution is disabled"
+# Corrupt: "<path>/Package.resolved file is corrupted or malformed; fix or delete the file to continue"
+swift package resolve --force-resolved-versions 2>&1
 
 # Verify all pins are valid
 swift package show-dependencies
@@ -148,7 +151,7 @@ swift package show-dependencies
 rm -rf .build
 swift package resolve
 
-# Only if the pins themselves are corrupt: without Package.resolved the resolver picks the
+# Only if SwiftPM reports the file "corrupted or malformed": without Package.resolved the resolver picks the
 # newest version each requirement allows, so every dependency can move. Keep a copy and diff it.
 cp Package.resolved Package.resolved.bak && rm Package.resolved && swift package resolve
 ```
@@ -320,7 +323,7 @@ if ! swift package resolve; then
   swift package resolve
 fi
 
-# Step 3: Only if the pins are corrupt, run by hand: every dependency can move to its newest allowed version
+# Step 3: Only if SwiftPM reports Package.resolved "corrupted or malformed", run by hand: every dependency can move to its newest allowed version
 # cp Package.resolved Package.resolved.bak && rm Package.resolved && swift package resolve
 
 # Step 4: Verify

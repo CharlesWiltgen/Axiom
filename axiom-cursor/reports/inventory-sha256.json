@@ -18,8 +18,8 @@
     },
     {
       "path": "agents/build-fixer.md",
-      "sha256": "a7a6f3eb3e9b22abf6c90ddeef56f8b56037c835aeb8f8448c94f659c4bf474f",
-      "bytes": 21885
+      "sha256": "1c0c4a5e6204b181bfd9b87abd0ed5c0fdd66f048ed6262d9881f6c66d15d652",
+      "bytes": 21934
     },
     {
       "path": "agents/build-optimizer.md",
@@ -38,13 +38,13 @@
     },
     {
       "path": "agents/concurrency-auditor.md",
-      "sha256": "adf30d76671f9faddd2dac79f1cd3ed1516584e86aa11d72bfbb141edc978501",
-      "bytes": 18867
+      "sha256": "5e682d04c940063dbc4b95f2ab59bdfacb669bbaa045181fcaae4e3b5ab9ede0",
+      "bytes": 19237
     },
     {
       "path": "agents/core-data-auditor.md",
-      "sha256": "963ebd973c008ff8f1e679455e00635243cfc8e66d90b85b5cd0337aec407afe",
-      "bytes": 15053
+      "sha256": "d279fcd271f857659306c41954270db7729a124bb5342918860312ed0fe5dda8",
+      "bytes": 15110
     },
     {
       "path": "agents/crash-analyzer.md",
@@ -53,8 +53,8 @@
     },
     {
       "path": "agents/database-schema-auditor.md",
-      "sha256": "26ae10a744d9ef35155cc439007017ef3ca92f9bc5eb603edab4f61d602a41a7",
-      "bytes": 23065
+      "sha256": "20e0310bad6f11214a78dc2d56e51e7808b341b7bad8cd491b9de5ee91c64546",
+      "bytes": 23584
     },
     {
       "path": "agents/energy-auditor.md",
@@ -98,8 +98,8 @@
     },
     {
       "path": "agents/memory-auditor.md",
-      "sha256": "b026c521e6c5407ca3f41742a9df93b783e3fbba4216c4badd805bee8eb1f4a4",
-      "bytes": 16418
+      "sha256": "a7cb85ed53c6b6dc0714bb1b803127452bf010cef884e12c9def4ca95a5d6fa3",
+      "bytes": 16457
     },
     {
       "path": "agents/modernization-helper.md",
@@ -143,8 +143,8 @@
     },
     {
       "path": "agents/spm-conflict-resolver.md",
-      "sha256": "1ac29017a8aeaa9202fcd1496f24f3deb75e36f38404ed512967f88f9937f079",
-      "bytes": 18331
+      "sha256": "c63a9e9a54ad6df9fd7e1701dccec8257a962c1a79138369857e803ab5da8ff7",
+      "bytes": 18708
     },
     {
       "path": "agents/spritekit-auditor.md",
@@ -163,13 +163,13 @@
     },
     {
       "path": "agents/swift-simplifier.md",
-      "sha256": "dabbf169cb089c3091e449825004902ac5bee5a1febf7fac8607c8c152e664a6",
-      "bytes": 13087
+      "sha256": "3fabb2870814a55d898b8be54387e51785bdb2fe450e1496d941288d84ebc652",
+      "bytes": 13568
     },
     {
       "path": "agents/swiftdata-auditor.md",
-      "sha256": "8cbc5efadb6a2f54d8103ac8522731e94be0101b0305b20929ef6d24574a4693",
-      "bytes": 18562
+      "sha256": "24599781f13962ec524a2b862da366998e3ab8bb008680598de00c789772ac5f",
+      "bytes": 18928
     },
     {
       "path": "agents/swiftui-architecture-auditor.md",
@@ -193,8 +193,8 @@
     },
     {
       "path": "agents/test-debugger.md",
-      "sha256": "c44ee75f9a0e6c6f869a50ee04e9ac457ca82e554b126397e0ffbb85038a30a2",
-      "bytes": 20490
+      "sha256": "bce8087201e60c21319c8a7c4ef81537de83e23d844620fdd398573362ac2bad",
+      "bytes": 20715
     },
     {
       "path": "agents/test-failure-analyzer.md",
@@ -203,8 +203,8 @@
     },
     {
       "path": "agents/test-runner.md",
-      "sha256": "6bb68e00dac2ef8cf1055142964c3279bb2397c34c446809e7d38efed46f40b7",
-      "bytes": 16455
+      "sha256": "eaf64c45513ae2ba517fc6e31b074c3b32c7cda93c31ef8b6b6a16aa4eb0ff06",
+      "bytes": 16529
     },
     {
       "path": "agents/testing-auditor.md",
@@ -1979,7 +1979,7 @@
   ],
   "totals": {
     "files": 395,
-    "bytes": 8597149
+    "bytes": 8599706
   },
   "excludedMirrors": 32,
   "classes": {

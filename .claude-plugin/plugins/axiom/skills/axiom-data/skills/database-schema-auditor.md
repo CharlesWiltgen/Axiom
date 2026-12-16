@@ -57,7 +57,7 @@ Grep for:
 Read 2-3 key files (the migration file, the database setup file, one model file). Note:
 - How many migrations are registered, in what order
 - Which tables exist and their primary keys
-- Which tables have FOREIGN KEY references between them
+- Which tables have FOREIGN KEY references between them (in GRDB also declared with `t.belongsTo(…)`, `.references(…)` and `t.foreignKey(…)`)
 - Whether FK enforcement is left on (`Configuration.foreignKeysEnabled`, default `true`) or explicitly disabled
 - Whether writes go through `db.write { }` (implicit transaction) or raw `execute`
 
@@ -108,13 +108,13 @@ Run all 11 detection patterns. For every grep match, use Read to verify the surr
 
 **Issue**: `INSERT OR REPLACE` deletes the old row before inserting the new one. This triggers `ON DELETE CASCADE`, silently destroying child records. Its alias `REPLACE INTO`, and a plain `INSERT` into a table whose key carries an `ON CONFLICT REPLACE` constraint, do the same.
 **Search**: `INSERT\s+OR\s+REPLACE`, `\bREPLACE\s+INTO\b`, `ON\s+CONFLICT\s+REPLACE`, `(onConflict|insert|or):\s*\.replace\b` (GRDB's `insert(db, onConflict: .replace)` and `PersistenceConflictPolicy(insert: .replace, …)`, and SQLite.swift's `insert(or: .replace, …)`, which emit `INSERT OR REPLACE`, and GRDB's `.primaryKey(onConflict: .replace)` / `.unique(onConflict: .replace)`, which emit an `ON CONFLICT REPLACE` constraint)
-**Verify**: Read matching files; check if target table is referenced by FK constraints.
+**Verify**: Read matching files; check if target table is referenced by FK constraints (Pattern 6's searches, `belongsTo` included). Discard `NOT NULL ON CONFLICT REPLACE` / `.notNull(onConflict: .replace)`: it substitutes the column default and deletes no row.
 **Fix**: `INSERT ... ON CONFLICT(id) DO UPDATE SET ...` (UPSERT).
 
 ### Pattern 6: Foreign Key Added to an Existing Table Without an Orphan Check (HIGH/MEDIUM)
 
 **Issue**: A foreign key on an *existing* column is creation-time in both SQLite and GRDB — `foreignKey(_:references:columns:onDelete:onUpdate:deferred:)` on the table definition, and there is no `addForeignKey` API — so adding one means recreating the table, and orphaned child rows make that recreation fail: GRDB's default deferred checks run `checkForeignKeys()` before the migration commits. A *new* column can carry a foreign key without a rebuild: `ALTER TABLE … ADD COLUMN … REFERENCES` (GRDB: `t.add(column:).references(...)`). With foreign keys on, SQLite requires that column to default to NULL, so it starts with no orphans.
-**Search**: `FOREIGN\s+KEY`, `REFERENCES` — in `CREATE TABLE`, on an `ADD COLUMN`, or GRDB `.references(`
+**Search**: `FOREIGN\s+KEY`, `REFERENCES` (case-insensitive, so it also finds GRDB's `.references` calls and `references:` labels), `belongsTo\(` — in `CREATE TABLE`, on an `ADD COLUMN`, or in a GRDB table definition
 **Verify**: Read matching files; where the constraint is new on an existing column, check for orphan cleanup or a `PRAGMA foreign_key_check` before the recreation. A new `ADD COLUMN … REFERENCES` column needs neither.
 **Fix**: Clean up orphans first, or run `PRAGMA foreign_key_check` to validate before recreating the table. If the relationship can live on a new column, add it with `ADD COLUMN … REFERENCES` instead of rebuilding.
 
@@ -138,8 +138,8 @@ Run all 11 detection patterns. For every grep match, use Read to verify the surr
 **Search**:
 - `for\s+.+?\s+in\s+.+\{` — loop headers (also matches tuple patterns, `.enumerated()`, `self.items`, `try fetchAll(db)`)
 - `\.(insert|upsert|save|inserted|insertAndFetch|upsertAndFetch)\(db`, `execute\(sql:` — insert sites
-- `inDatabase\s*\{`, `writeWithoutTransaction\s*\{` — non-transactional access
-**Verify**: Read matching files; flag a loop that calls `write` per iteration, or a loop inside `inDatabase` / `writeWithoutTransaction`. A loop already inside one `write { }` or `inTransaction { }` is fine.
+- `inDatabase\s*\{`, `[wW]riteWithoutTransaction\s*\{`, `unsafeReentrantWrite\s*\{` — non-transactional access
+**Verify**: Read matching files; flag a loop that calls `write` per iteration, or a loop inside `inDatabase`, a `…WriteWithoutTransaction` variant or `unsafeReentrantWrite`. A loop already inside one `write { }` or `inTransaction { }` is fine.
 **Fix**: Wrap in a single transaction: `try dbQueue.write { db in for item in items { try item.insert(db) } }`
 
 ### Pattern 10: CREATE TABLE/INDEX Without IF NOT EXISTS (MEDIUM/LOW)
@@ -174,7 +174,7 @@ Using the Schema Map from Phase 1 and your domain knowledge, check for what's *m
 | Are FK-constrained tables protected from `INSERT OR REPLACE`? | Cascading silent deletes | UPSERT semantics needed but REPLACE used |
 | Do batch operations live inside `db.write` / `inTransaction`? | Performance + atomicity gaps | Loops outside transactions are slow AND non-atomic on failure |
 | Are RENAME COLUMN migrations paired with a codebase grep for the old name? | Stale raw SQL references | Renamed column → broken queries that pass type-checking |
-| If multiple processes touch the DB (extensions, widgets, watch), is the journal mode WAL? | Cross-process write conflicts | Default rollback mode serializes processes; WAL allows concurrent reads |
+| If multiple processes touch the DB (extensions, widgets, watch), is the journal mode WAL? | Cross-process write conflicts | In rollback-journal mode a writer waits for every reader and blocks them while it commits; WAL lets readers and one writer run at the same time |
 | If migrations were merged, does a test migrate from every merged point and compare the schema with the legacy chain? (Tests are excluded above — for this question, Grep `*Tests.swift` for `upTo:` or `legacyMigrator`.) | Silent schema drift after a merge | A merged closure that skips or misorders a step passes every fresh-install test |
 | Is there a smoke-test or sanity check after each migration completes? | Mid-migration corruption | Crash mid-migration leaves DB in inconsistent state with no detection |
 

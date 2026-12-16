@@ -64,7 +64,7 @@ jq '{schemes: (.workspace.schemes // .project.schemes), targets: .project.target
 xcrun simctl list devices -j | jq -r '.devices | to_entries[] | select(.key | contains("SimRuntime.iOS-")) | .value[] | select(.state == "Booted") | "\(.name)  \(.udid)"'
 ```
 
-If step 1 lists a `.xcworkspace` (a CocoaPods folder has both), pass `-workspace <Name>.xcworkspace` to `xcodebuild -list -json` and to every `xcodebuild test` below: xcodebuild builds a workspace only when given `-workspace`.
+If step 1 lists a `.xcworkspace` (a CocoaPods folder has both), pass `-workspace <Name>.xcworkspace` to `xcodebuild -list -json` and to every `xcodebuild test` below: with a project in the same folder, xcodebuild uses the project unless given `-workspace`.
 
 Test on the simulator the user named. Otherwise use the booted one only if it is the only booted iOS simulator, and say which; with none or several, list the available ones (`xcrun simctl list devices available`) and ask. Later steps call its UUID `BOOTED_UDID`.
 
@@ -307,7 +307,7 @@ Tests complete
 │   ├─ Analyze each failure
 │   ├─ Categorize by pattern (element not found, timeout, state)
 │   └─ Provide specific fix suggestions
-└─ Build failed before tests → Delegate to build-fixer agent
+└─ Build failed before tests → Stop and report the build failure; recommend the build-fixer agent
 ```
 
 ## Guidelines
@@ -327,7 +327,7 @@ Tests complete
 
 ## Integration with Other Agents
 
-- **build-fixer**: If tests fail to build, delegate to build-fixer
+- **build-fixer**: If tests fail to build, stop and recommend build-fixer
 - **simulator-tester**: For visual verification and manual testing scenarios
 - **test-debugger**: For closed-loop debugging of persistent failures
 
