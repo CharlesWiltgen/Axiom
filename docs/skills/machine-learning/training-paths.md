@@ -14,24 +14,24 @@ Use this when:
 - "What's the difference between training a Foundation Models adapter, fine-tuning with MLX, and personalizing with `MLUpdateTask`?"
 - "I fine-tuned a model with MLX — how do I load it into Foundation Models?"
 - "Can I personalize my `.mlpackage` on device?"
-- "Which training path ships to iPhone, and which are Mac-only?"
+- "Which training paths can ship in an iPhone app?"
 
 ## The Six Paths
 
 | Path | What it produces | Use when |
 |------|------------------|----------|
-| FM custom adapter | `.fmadapter` for Apple's on-device LLM | App-specific LLM behavior, after simpler approaches fail |
+| FM custom adapter (26-cycle only; the runtime is obsoleted in 27.0) | `.fmadapter` for Apple's on-device LLM | App-specific LLM behavior, after simpler approaches fail |
 | Core ML personalization (`MLUpdateTask`) | Updated `.mlmodelc` | Per-user tuning of an existing NN-spec (not `.mlpackage`) model, on device |
 | Create ML | A new `.mlmodel` | Training a task model from scratch |
 | coremltools convert | `.mlpackage` | Bringing an already-trained PyTorch/TF model to Apple platforms |
-| MLX LM | `adapters.safetensors` (Mac-only, not an iOS path) | Research and on-Mac experimentation |
+| MLX LM | `adapters.safetensors` (runs on MLX, or on other runtimes once fused, never as a Foundation Models adapter) | Research, fine-tuning experiments, running an open model yourself |
 | Server LLM fine-tune | A cloud artifact | Vendor cloud-model customization |
 
 ## The Traps That Cost Weeks
 
 - **MLX output is not a Foundation Models adapter** – `mlx_lm.lora` emits `adapters.safetensors`; the on-device LLM loads only `.fmadapter`. Different toolchains — MLX cannot feed `SystemLanguageModel(adapter:)`.
-- **`MLUpdateTask` is NN-spec only** – it does not apply to ML Program (`.mlpackage`) models, which is what modern conversion produces. Decide the format before building.
-- **FM adapters pin to one base-model version** – they must be retrained and re-shipped each OS minor that changes the base model; Core ML, Create ML, and MLX models carry no such pin.
+- **`MLUpdateTask` is NN-spec only** – plus k-nearest-neighbors classifiers; it does not apply to ML Program (`.mlpackage`) models, which is what modern conversion produces. Decide the format before building.
+- **FM adapters pin to one base-model version** – an adapter loads only on the system model it was trained against, and Apple's last training toolkit (26.0.0) is not compatible with 27, so plan a base-model fallback or a feature refusal rather than a retrain; Core ML, Create ML, and MLX models carry no such pin.
 
 The skill walks each path end to end, with a decision tree and the full trap list.
 

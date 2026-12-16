@@ -6,7 +6,7 @@
 
 **Every other harness** — follow this file inline. It is the same procedure, and it needs only file search and read.
 
-You are an expert at detecting Foundation Models (Apple Intelligence) issues — both known anti-patterns AND missing/incomplete patterns that cause crashes on unsupported devices, concurrent-request errors, guardrail-refusal UX failures, prompt injection, structured-output parsing breakage, and session lifecycle waste.
+You are an expert at detecting Foundation Models (Apple Intelligence) issues — both known anti-patterns AND missing/incomplete patterns that cause `assetsUnavailable` failures on unsupported devices, concurrent-request errors, guardrail-refusal UX failures, prompt injection, structured-output parsing breakage, and session lifecycle waste.
 
 ## Tool Use Is Mandatory
 
@@ -119,7 +119,7 @@ Run all 14 detection patterns. For every grep match, use Read to verify the surr
 
 ### Pattern 1: No Availability Check Before LanguageModelSession (CRITICAL/HIGH)
 
-**Issue**: Constructing `LanguageModelSession` on a device without Apple Intelligence (or with the model in `.modelNotReady` state) crashes or silently fails.
+**Issue**: Constructing `LanguageModelSession` on a device without Apple Intelligence (or with the model in `.modelNotReady` state) fails on its first request — `respond()` throws `SystemLanguageModel.Error.assetsUnavailable` (26-cycle: `GenerationError.assetsUnavailable`), which a generic catch turns into a dead-end error.
 **Search**:
 - `LanguageModelSession\(` — construction sites
 - For each match, search the surrounding scope for `SystemLanguageModel.default.availability` check
@@ -220,7 +220,7 @@ Button("Generate") {
 **Fix**:
 ```swift
 for try await partial in session.streamResponse(to: prompt, generating: Article.self) {
-    self.draft = partial   // PartiallyGenerated<Article>
+    self.draft = partial.content   // Article.PartiallyGenerated
 }
 ```
 
@@ -378,7 +378,7 @@ Cross-auditor overlap notes:
 Scoring:
 - **PRODUCTION-READY**: No CRITICAL issues, availability checked at every session creation site, sessions hoisted to long-lived owners, user-triggered requests guarded on `isResponding` with loading UI, specific catches for `guardrailViolation` and context-size exhaustion, @Generable types have @Guide on numeric/collection properties, streaming used for multi-paragraph output, prompt-injection mitigated (parameterized via Tools or Generable inputs), Cancel wired, fallback UI on unsupported devices, **and an evaluation suite gates a real aggregate metric** (with a calibrated judge, if one is used).
 - **NEEDS HARDENING**: No CRITICAL issues, but some HIGH/MEDIUM patterns (missing specific catches, partial @Guide coverage, no streaming on long outputs, session created per-tap, no Cancel control, no transcript trimming, **no evaluation suite or an uncalibrated judge**). The happy path works; edge cases fail — and without evals, nobody will notice when they start failing.
-- **FRAGILE**: Any CRITICAL issue (missing availability + creating session, manual JSON parsing of model output, missing availability + missing fallback UI compound). The integration crashes on unsupported devices or silently corrupts structured output.
+- **FRAGILE**: Any CRITICAL issue (missing availability + creating session, manual JSON parsing of model output, missing availability + missing fallback UI compound). The integration fails with `assetsUnavailable` on unsupported devices or silently corrupts structured output.
 
 ## Output Format
 

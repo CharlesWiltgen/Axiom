@@ -221,7 +221,7 @@ func subject(from sample: ModelSample<String>) async throws -> ModelSubject<Stri
 1. **The aggregation was never registered.** `aggregateValue` reads back a precomputed aggregate; without `aggregator.computeMean(of: toolsAllPass)` you get `-1` no matter how healthy the metric is. (Pattern 2, cause 1.)
 2. **No sample carries a `TrajectoryExpectation`.** `ModelSample.init(…, expectations:)` defaults to **nil**, and `ToolCallEvaluator` is constrained on `Input.Expectation == TrajectoryExpectation` — a constraint your sample type satisfies **by type, not by content**. A dataset with zero expectations compiles, runs, reports `-1` because there was simply nothing to score, and stays green unless a `>`, `>=` or `==` gate asserts on that metric. Nothing threw, so `EvaluatorErrors` is absent and looks fine.
 
-Check `dataset.samples.filter { $0.expectations != nil }.count` before you believe any trajectory number.
+Count the samples that carry one — `samples.filter { $0.expectations != nil }.count` over the array you pass to `ArrayLoader(samples:)` (a `Loader` exposes only its `stream`) — before you believe any trajectory number.
 
 ---
 
@@ -255,7 +255,7 @@ Could not cast value of type 'TabularData.Column<Swift.String>' (0x…)
 
 **Cause**: **JSON persistence is lossy.** After `saveJSON` → `loadJSON` (or `init(jsonData:)` / `loadJSONLines`), *every* column comes back typed as `String`. The typed inspection API then hard-casts and **traps uncatchably**.
 
-**Fix**: The typed API works **only on the in-memory result returned by `run()`**. On a reloaded result, only `resultID`, `evaluationID`, `evaluationInfo`, `startTime`, `endTime`, and `duration` are safe; read cells as `String` (each holds the JSON text of the original value).
+**Fix**: The typed API works **only on the in-memory result returned by `run()`**. On a reloaded result, only `resultID`, `evaluationID`, `evaluationInfo`, `startTime`, `endTime`, `duration`, and `errors` are safe (`errors` loads as `.clean` from a file that carries no `runErrors`); read cells as `String` (each holds the JSON text of the original value).
 
 For cross-run comparison, use **Xcode's Compare view**, not reloaded results in code. Label runs with `info:` so they're identifiable.
 
@@ -326,15 +326,11 @@ let response = try await session.respond(
 
 ---
 
-### Pattern 9: Process Crashes With "Missing Required Entitlement"
+### Pattern 9: PCC Request Crashes the Process
 
-**Symptom**:
-```
-Fatal error: Process is missing required entitlement: com.apple.developer.private-cloud-compute
-```
-SIGTRAP, exit 133. Not a thrown error you can catch.
+**Symptom**: The first `respond()` against `PrivateCloudComputeLanguageModel` crashes the process (SIGTRAP). It is a precondition failure, not a thrown error you can catch.
 
-**Cause**: `PrivateCloudComputeLanguageModel` requires a **managed** entitlement you must apply for. And **`availability` lies**: an unentitled process still reports `.available`, then `respond()` hard-crashes. An availability check does not protect you.
+**Cause**: `PrivateCloudComputeLanguageModel` requires the **managed** entitlement `com.apple.developer.private-cloud-compute`, which you must apply for. And **`availability` lies**: an unentitled process still reports `.available`, then `respond()` hits the precondition failure. An availability check does not protect you.
 
 **Fix**: Confirm the entitlement before designing a judge (or a subject) around PCC. Its quota is also per-*person*, tied to a signed-in Apple Account — a CI runner with nobody signed in is a further unknown. Apple's own sample uses PCC for **offline dataset generation**, not as the model under test in CI.
 
@@ -344,13 +340,12 @@ Falling back to `SystemLanguageModel` as the judge is safe but costs you: it onl
 
 ### Pattern 10: The Evaluation Won't Compile
 
-Five errors specific to this framework:
+Four errors specific to this framework:
 
 | Error | Cause | Fix |
 |---|---|---|
-| `argument type '[any EvaluatorProtocol<…>]' does not conform to expected type 'EvaluatorProtocol'` | An **`if` without `else`** in the `evaluators` block. The dead `buildOptional` fires and returns an array that the variadic `buildBlock` can't consume. | Build the evaluator list outside the builder. |
-| `closure containing control flow statement cannot be used with result builder 'EvaluatorsBuilder'` | **`if/else`, `for`, or `if #available`** in the `evaluators` block. `@EvaluatorsBuilder` has no `buildEither`, no `buildArray`, no `buildLimitedAvailability` — so **no** conditional or loop of any kind compiles there. | Same — move the branching outside. |
-| `unsupported recursion for reference to type alias 'Evaluators'` | Declaring `var evaluators: Evaluators` makes associated-type resolution circular as soon as anything in the module touches `inputColumn`/`responseColumn` — which result triage does. Compiles fine alone; breaks the moment you add triage. | Spell the concrete type: `var evaluators: [any EvaluatorProtocol<ModelSample<T>, ModelSubject<T>>]`. Or add `typealias Sample` / `typealias Subject` to the struct. |
+| `closure containing control flow statement cannot be used with result builder 'EvaluatorsBuilder'` | **`if/else` (including `if #available … else`) or `for`** in the `evaluators` block. `@EvaluatorsBuilder` has no `buildEither` and no `buildArray`. An `if` (or `if #available`) **without** `else` compiles, through `buildOptional`. A `switch` fails too, with the generic `failed to produce diagnostic for expression`. | Build the evaluator list outside the builder, or use an `if` with no `else`. |
+| `unsupported recursion for reference to type alias 'Evaluators' of type '…'` | Declaring `var evaluators: Evaluators` makes associated-type resolution circular as soon as anything in the module touches `inputColumn`/`responseColumn` — which result triage does. Compiles fine alone; breaks the moment you add triage. | Spell the concrete type: `var evaluators: [any EvaluatorProtocol<ModelSample<T>, ModelSubject<T>>]`. Or add `typealias Sample` / `typealias Subject` to the struct. |
 | `cannot convert value of type 'BookTags?' to expected argument type 'Optional<String>'` | You **omitted** `expected`. Its default argument is hard-typed `Optional<String>`, so omission only works when `ExpectedValue == String`. | Pass `expected: nil` explicitly. |
 | `generic parameter 'ExpectedValue' could not be inferred` | You passed `expected: nil` but didn't **name the generic** — `nil` carries no type information. | `ModelSample<BookTags>(prompt: "x", expected: nil)` |
 
@@ -376,7 +371,7 @@ Five errors specific to this framework:
 | Judge scores everything the same | 6 — odd scale / vague levels / bundled dimension |
 | Kappa negative or nonsensical | 7 — uncalibrated judge, or positional misalignment |
 | Scores swing run to run | 8 — subject not greedy; judge can't be pinned |
-| SIGTRAP "missing required entitlement" | 9 — PCC, and `availability` lies |
+| SIGTRAP on a PCC `respond()` (precondition failure) | 9 — missing PCC entitlement, and `availability` lies |
 | Won't compile | 10 — builder / typealias recursion / generic inference |
 | Fewer rows than samples | 11 — `JSONLoader` and `makeSamples` skip silently |
 

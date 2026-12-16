@@ -5,7 +5,7 @@ description: Scan Foundation Models / Apple Intelligence code for missing availa
 
 # /axiom:audit foundation-models
 
-Scan Foundation Models / Apple Intelligence integration code for issues that crash on unsupported devices, drop requests, or mishandle guardrail responses.
+Scan Foundation Models / Apple Intelligence integration code for issues that fail on unsupported devices, drop requests, or mishandle guardrail responses.
 
 ## What This Command Does
 

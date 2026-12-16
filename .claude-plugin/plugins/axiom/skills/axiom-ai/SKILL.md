@@ -38,7 +38,7 @@ Use this router when:
 | Custom **LLM-scale / transformer** model on-device (27-cycle) | **See skills/core-ai.md** → Core AI conversion, runtime, specialization |
 | Computer vision (image analysis, OCR, segmentation) | **/skill axiom-vision** → Vision framework |
 | Cloud API integration (OpenAI, generic HTTP) | **/skill axiom-networking** → URLSession patterns |
-| Cloud Claude integration (Anthropic SDK, Messages API, Claude Agent SDK) | **See `claude-api` skill** (external) → includes automated Opus 4.6 → 4.7 migration |
+| Cloud Claude integration (Anthropic SDK, Messages API, Claude Agent SDK) | **See `claude-api` skill** (external) → includes model-ID migration |
 | Speech-to-text / transcription (SpeechAnalyzer, SpeechTranscriber, DictationTranscriber, mic → transcript) | **See skills/speech.md** (`OS27` input providers, Swift 6 mic-tap isolation, the ~2-analyzer cap on iOS/visionOS; none on macOS) |
 | Turnkey Apple Intelligence UI — suggested actions for a messaging conversation (`OS27`) | **See skills/suggested-actions.md** → drop-in `SuggestedActionsView`, entitlement-gated |
 | Siri AI calling the app's actions — `ToolIntent`/`@AppIntent(.tool)`, `@AppEntity(.generable)`, App Skills, SiriEvaluations (27.3) | **Use axiom-integration** → axiom-integration (skills/siri-ai.md), axiom-integration (skills/siri-evaluations-ref.md) (App Intents, not Foundation Models `Tool`) |
@@ -55,15 +55,15 @@ When developers say "I need to train / fine-tune / personalize a model," four di
 
 | Path | Trains | Output | Lifecycle | Routes to |
 |------|--------|--------|-----------|-----------|
-| **FM custom adapter** (26-cycle only — runtime obsoleted in 27.0) | Apple's frozen on-device 3B LLM (rank-32 LoRA) | `.fmadapter` package, ~160 MB | Build-time per OS version, delivered via Background Assets | `skills/foundation-models-adapters.md` (discipline) + `skills/foundation-models-adapters-ref.md` (toolkit + runtime) + `skills/foundation-models-adapters-diag.md` (failure modes); delivery via `axiom-integration (skills/background-assets.md)` |
-| **Core ML `MLUpdateTask`** | Your NN-spec model's fully-connected and convolutional layers | Updated `.mlmodelc` saved to disk | Runtime, per-user (on-device personalization) | `skills/coreml-training.md` |
-| **Create ML** | A new Core ML model from scratch / transfer learning | `.mlmodel` | Build-time, on Mac or iOS (per type) | `skills/coreml-training.md` |
-| **MLX LM** (`mlx_lm.lora`) | Open-source LLMs on Apple Silicon | `adapters/adapters.safetensors` — NOT loadable by Foundation Models | Build-time; not an iOS distribution path | External — outside Axiom scope; treat as adjacent research tool |
+| **FM custom adapter** (26-cycle only — runtime obsoleted in 27.0) | Apple's frozen on-device 3B LLM (rank-32 LoRA) | `.fmadapter` package, ~160 MB | Build-time, once (toolkit 26.0.0 is the last release), delivered via Background Assets | `skills/foundation-models-adapters.md` (discipline) + `skills/foundation-models-adapters-ref.md` (toolkit + runtime) + `skills/foundation-models-adapters-diag.md` (failure modes); delivery via `axiom-integration (skills/background-assets.md)` |
+| **Core ML `MLUpdateTask`** | Updatable conv/fully-connected layers of an NN-spec model, or a k-NN classifier | Updated `.mlmodelc` saved to disk | Runtime, per-user (on-device personalization) | `skills/coreml-training.md` |
+| **Create ML** | A new Core ML model from scratch / transfer learning | `.mlmodel` | macOS at build time, or in-app on iOS/iPadOS/visionOS (tvOS: tabular), per type | `skills/coreml-training.md` |
+| **MLX LM** (`mlx_lm.lora`) | Open-source LLMs on Apple Silicon | `adapters/adapters.safetensors` — NOT loadable by Foundation Models | Runs on MLX (Python, or MLX Swift in an app), never as an FM adapter | External — outside Axiom scope; treat as adjacent research tool |
 | **Server LLM fine-tune** | Cloud-hosted model (e.g., vendor fine-tunes) | Cloud artifact, accessed via API | Build-time; runs in cloud | `/skill axiom-networking` for the API integration; the fine-tune workflow is the vendor's domain |
 
 **Critical distinctions**:
-- MLX LM output (`.safetensors`) cannot be loaded into a `LanguageModelSession`. Different toolchain, different deployment target.
-- `MLUpdateTask` is **NN-spec only** — does not support ML Program (`.mlpackage`) models from modern PyTorch / TensorFlow conversion. This is the main reason it's rarely used in new projects.
+- MLX LM output (`.safetensors`) cannot be loaded into a `LanguageModelSession`. Different toolchain, different runtime.
+- `MLUpdateTask` is **NN-spec only** (plus k-nearest-neighbors classifiers) — does not support ML Program (`.mlpackage`) models from modern PyTorch / TensorFlow conversion. This is the main reason it's rarely used in new projects.
 - FM custom adapters are pinned per-base-model version (per-OS). One adapter does NOT serve every device in your install base — see the Approach Triage section in `skills/foundation-models.md` for the deflection ladder.
 
 For the full "which path applies to me?" disambiguation (decision tree, the three week-costing mistakes, per-path routing) → `skills/training-paths.md`.
@@ -150,9 +150,9 @@ For the full "which path applies to me?" disambiguation (decision tree, the thre
 **Evaluation failures — the suite is lying to you (`OS27`)** → `skills/foundation-models-evaluations-diag.md`
 - A metric reads exactly `-1`, or the pass rate went **up** after adding harder samples
 - Suite green but no tool calls were ever evaluated; CI green but the model was never available
-- SIGABRT after `loadJSON`; SIGTRAP "missing required entitlement" (PCC)
+- SIGABRT after `loadJSON`; SIGTRAP on a PCC `respond()` (missing entitlement)
 - Judge scores everything the same; Cohen's kappa negative; scores swing run to run
-- Won't compile: `if/else` in an `evaluators` block, "unsupported recursion for type alias `Evaluators`"
+- Won't compile: `if/else` in an `evaluators` block, "unsupported recursion for reference to type alias 'Evaluators'"
 
 **Evaluations framework API (`OS27`)** → `skills/foundation-models-evaluations-ref.md`
 - Building a regression suite for an AI feature (`Evaluation`, `Metric`, `Evaluator`, run via Swift Testing `.evaluates`)
@@ -163,13 +163,13 @@ For the full "which path applies to me?" disambiguation (decision tree, the thre
 
 **Custom adapter training (after Approach Triage rungs 1-4)** → `skills/foundation-models-adapters.md`
 - Decision discipline (when adapter training is justified vs. rungs 1-4)
-- Maintenance contract (per-OS retrain burden, four-axis eval)
-- Per-OS variant strategy and runtime fallback
+- Maintenance contract (no retrain path past toolkit 26.0.0, four-axis eval)
+- Base-model fallback or feature-refusal strategy
 - Dataset construction discipline
 - HIG disclosure for adapter-enhanced features
 
 **Adapter toolkit & runtime API** → `skills/foundation-models-adapters-ref.md`
-- Python toolkit setup (3.11, 32 GB Apple Silicon Mac or Linux GPU)
+- Python toolkit setup (3.11 or later, 32 GB Apple Silicon Mac or Linux GPU)
 - Dataset JSONL schema (chat-turn + tool-calling extension)
 - `examples.train_adapter`, `examples.train_draft_model`, `examples.generate`, `export.export_fmadapter`
 - `SystemLanguageModel.Adapter` runtime API and `AssetError` cases
@@ -217,20 +217,20 @@ Scores: PRODUCTION-READY / NEEDS HARDENING / FRAGILE
 | "Foundation Models is just LanguageModelSession" | Foundation Models has @Generable, Tool protocol, streaming, and guardrails. foundation-models covers all. |
 | "I'll figure out the AI patterns as I go" | AI APIs have specific error handling and fallback requirements. foundation-models prevents runtime failures. |
 | "I've used LLMs before, this is similar" | Apple's on-device models have unique constraints (guardrails, context limits). foundation-models is Apple-specific. |
-| "I know the Anthropic SDK already" | Opus 4.7 removed `temperature`, `top_p`, `top_k`, and prefill from the Messages API. Code that worked on 4.6 returns HTTP 400 at runtime. Read `claude-api` (external) before changing model IDs. |
+| "I know the Anthropic SDK already" | Claude 4.7 and later models return HTTP 400 for a non-default `temperature`, `top_p`, or `top_k`; under API version `2026-10-21`, which the latest SDK major versions send, any value returns 400 on every model. Every model after Claude 4.5 rejects a prefill with HTTP 400. Code that worked on an older model or SDK fails at runtime. Read `claude-api` (external) before changing model IDs, the SDK major version, or the API version. |
 | "We need to train a custom adapter to fix the model's outputs" | Most "we need an adapter" requests resolve via rungs 1-4 of the Approach Triage (prompt engineering, `@Generable`/`@Guide`, tool calling, built-in content-tagging adapter). foundation-models has the ladder; foundation-models-adapters is only justified after each rung's failure is documented. |
-| "We trained one adapter, ship it for all our users" | Each `.fmadapter` pins to one base-model version; one adapter does not cover a multi-OS install base. foundation-models-adapters covers per-OS variant strategy and `compatibleAdapterIdentifiers(name:)` runtime selection. |
+| "We trained one adapter, ship it for all our users" | One adapter is all toolkit 26.0.0 can produce, and it pins to one system-model version: devices on 27 and later can't load it, and no toolkit exists to retrain for them. foundation-models-adapters covers the base-model fallback or refusal path and `compatibleAdapterIdentifiers(name:)` runtime selection. |
 | "Skip locale-specific eval, our users are mostly English-speaking" | Apple's 2025 tech report groups eval as English-US / English-outside-US / PFIGSCJK. English-only eval against a multi-locale app ships invisible non-English regressions. foundation-models-adapters covers the four-axis eval requirement. |
 | "The output looked good on the prompts I tried — ship it" | Five good results say nothing about the five hundred that fail, and the model changes under you on every OS update with no code change on your side. foundation-models-evaluations turns the prompts you already tried by hand into a gate. |
 | "Our model judge agrees with me, I spot-checked it" | Your data skews toward decent output, so a judge that always scores high looks aligned on a spot-check and drifts hardest at scale. Apple's own sample judge starts at Cohen's kappa −0.037. foundation-models-evaluations has the calibration protocol. |
-| "Just bundle the .fmadapter file in the app" | Apple's docs explicitly prohibit this. Adapters ship via Background Assets `onDemand` policy. axiom-integration (skills/background-assets.md) covers the delivery half. |
+| "Just bundle the .fmadapter file in the app" | Apple's docs say adapters shouldn't ship in the main bundle (~160 MB each); deliver them with Background Assets (`onDemand` policy). axiom-integration (skills/background-assets.md) covers the delivery half. |
 | "We'll add a custom adapter for our iOS 27 app" | The custom-adapter runtime (`SystemLanguageModel.Adapter`) is obsoleted in 27.0 and does not compile on a 27 deployment target — no replacement in the 27 SDK. foundation-models-adapters covers the pivot: rungs 1-4 or a custom provider (`LanguageModelExecutor`). |
 
 ## External Resources
 
-**Cloud Claude integration (`claude-api` skill, ships outside Axiom).** Opus 4.7 removed `temperature`, `top_p`, `top_k`, and prefill from the Messages API — code that built successfully on 4.6 returns HTTP 400 at runtime, not compile time. The `claude-api` skill automates the migration (model ID swap, sampling-param removal, prefill replacement) and enforces prompt caching from day one. Skipping it costs an afternoon of production debugging when the first 400s arrive.
+**Cloud Claude integration (`claude-api` skill, ships outside Axiom).** Claude 4.7 and later models reject a non-default `temperature`, `top_p`, or `top_k`, API version `2026-10-21` (sent by the latest SDK major versions) rejects them at any value on every model, and every model after Claude 4.5 rejects a prefill — code that built successfully against an older model or SDK returns HTTP 400 at runtime, not compile time. The `claude-api` skill automates the migration (model ID swap, sampling-param removal, prefill replacement) and enforces prompt caching from day one. Skipping it costs an afternoon of production debugging when the first 400s arrive.
 
-Apple's on-device Foundation Models and Anthropic's cloud Claude are unrelated stacks; use both in parallel when an app needs both, and treat `claude-api` as mandatory reading before any Claude model-ID change ships.
+Apple's on-device Foundation Models and Anthropic's cloud Claude are unrelated stacks; use both in parallel when an app needs both, and treat `claude-api` as mandatory reading before any Claude model-ID, SDK-major or API-version change ships.
 
 ## Critical Patterns
 

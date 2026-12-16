@@ -47,7 +47,7 @@ An index of the Evaluations API this reference documents. The skill holds the si
 `EvaluationResult` (`summary` / `detailed` / `groupedSummary`) · `ResultColumn` · `inputColumn` / `responseColumn` / `expectedColumn` · `DataFrame[column:]` / `DataFrame[metric:]` · triaging failures
 
 ### Errors
-`EvaluationError` · `SubjectInferenceError` · `EvaluatorError` · `EvaluationResultsError` · `ModelJudgeError`
+`EvaluationError` · `SubjectInferenceError` · `EvaluatorError` · `EvaluationRunErrors` · `EvaluationResultsError` · `ModelJudgeError`
 
 ### Determinism and where it runs
 `GenerationOptions(samplingMode: .greedy)` · why the judge cannot be pinned · device / Simulator / hosted-CI availability · the `PrivateCloudComputeLanguageModel` entitlement requirement

@@ -28,9 +28,9 @@ Questions you can ask your assistant that will draw from this skill:
 ## What This Skill Provides
 
 - **Create ML** – The app and the `CreateML` framework, the model types each supports, and which ones train on iOS, iPadOS, and visionOS as well as macOS
-- **Programmatic training** – Data sources, exporting a `.mlmodel`, and the async training session that keeps a long run off the main thread
-- **On-device personalization** – How `MLUpdateTask` retrains a deployed model's last layers on a user's data and saves the result
-- **The NN-spec limitation** – Why `MLUpdateTask` only updates NeuralNetwork-format models, not the ML Program (`.mlpackage`) models modern conversion produces, and what that means before you build a pipeline
+- **Programmatic training** – Data sources, exporting a `.mlmodel`, and the asynchronous training job (`MLJob`) that keeps a long run off the main thread
+- **On-device personalization** – How `MLUpdateTask` retrains a deployed model's updatable layers on a user's data and saves the result
+- **The NN-spec limitation** – Why `MLUpdateTask` only updates NeuralNetwork-format (and k-nearest-neighbors) models, not the ML Program (`.mlpackage`) models modern conversion produces, and what that means before you build a pipeline
 - **A boundary table** – How Create ML, `MLUpdateTask`, Foundation Models adapters, and model conversion differ
 
 ## Documentation Scope

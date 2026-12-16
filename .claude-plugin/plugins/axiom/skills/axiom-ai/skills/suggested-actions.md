@@ -11,7 +11,7 @@ This is a **turnkey Apple Intelligence UI component**, not a build-your-own path
 
 ## Entitlement
 
-The feature is gated. Add the **`com.apple.developer.suggested-actions`** capability (Signing & Capabilities) — the system won't provide suggestions without it. This is a request-access entitlement, like other Apple Intelligence surfaces; budget for the provisioning step.
+The feature is gated. Add the **`com.apple.developer.suggested-actions`** capability (Signing & Capabilities) — the system won't provide suggestions without it. It is a self-serve capability: unlike the Foundation Models adapter entitlement, it needs no access request from Apple.
 
 ## Describe the message
 
@@ -75,7 +75,7 @@ func onMessageReceived(_ m: SuggestedActionsMessage, history: [SuggestedActionsM
 
 ## Gate on availability
 
-The framework is 27-cycle and not on every platform — gate with `#available` and provide your app's normal UI when it's absent (older OS, tvOS/watchOS, or Apple Intelligence unavailable):
+The framework is 27-cycle and not on every platform — gate with `#available` and provide your app's normal UI when it's absent (older OS, or Apple Intelligence unavailable). The tvOS and watchOS SDKs ship no `SuggestedActions` module at all, so `#available` can't cover them: a target that builds for either also wraps the import and this code in `#if canImport(SuggestedActions)`.
 
 ```swift
 if #available(iOS 27, macOS 27, macCatalyst 27, visionOS 27, *) {

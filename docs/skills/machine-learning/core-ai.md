@@ -60,7 +60,7 @@ This page documents the `core-ai` skill (in the `axiom-ai` suite), which your as
 ## Related
 
 - [foundation-models-ref](/reference/foundation-models-ref) – The `LanguageModel` and `LanguageModelExecutor` protocols the Core AI bridge conforms to, and the other custom model providers
-- [metal-migration-ref](/reference/metal-migration-ref) – Writing the custom Metal kernels (`TorchMetalKernel`, `MTLTensor`) that Core AI embeds in a model
+- [metal-migration-ref](/reference/metal-migration-ref) – Writing efficient Metal kernels and the `MTLTensor` side of the custom kernels Core AI embeds in a model
 - [background-assets](/skills/integration/background-assets) – Delivering large models on demand instead of bundling them
 
 ## Resources

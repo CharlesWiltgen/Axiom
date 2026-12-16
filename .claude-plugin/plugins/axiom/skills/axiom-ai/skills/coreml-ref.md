@@ -62,7 +62,7 @@ Specialization cache, invalidation, Core ML instrument load labels → `coreml-d
 `MLComputeDevice` (Swift enum, Sendable): `.cpu(MLCPUComputeDevice)`, `.gpu(MLGPUComputeDevice)`, `.neuralEngine(MLNeuralEngineComputeDevice)`.
 - `MLModel.availableComputeDevices` → devices Core ML predictions can use
 - `MLComputeDevice.allComputeDevices` → all hardware, including devices unavailable to Core ML
-- GPU has no `name` → `gpu.metalDevice.name`; Neural Engine → `totalCoreCount`
+- GPU has no `name` → `gpu.metalDevice.name` (not watchOS: its SDK has no Metal, so `MTLDevice` has no members); Neural Engine → `totalCoreCount`
 
 ```swift
 import CoreML
@@ -71,7 +71,7 @@ func describeComputeDevices() -> [String] {
     MLModel.availableComputeDevices.map { device in
         switch device {
         case .cpu: "CPU"
-        case .gpu(let gpu): "GPU \(gpu.metalDevice.name)"
+        case .gpu(let gpu): "GPU \(gpu.metalDevice.name)"   // not watchOS: use "GPU"
         case .neuralEngine(let engine): "Neural Engine, \(engine.totalCoreCount) cores"
         @unknown default: "unknown"
         }

@@ -1,7 +1,7 @@
 
 # Foundation Models Custom Adapter Diagnostics
 
-> **First diagnostic on a 27 build: the adapter runtime is obsoleted in 27.0.** If the failure is a compile error (`'Adapter' was obsoleted in iOS 27.0`, `'init(name:)' is unavailable`) or the adapter silently never loads on a 27 device, the cause is the obsoletion, not a bug — `SystemLanguageModel.Adapter` and friends are `deprecated: 26.4, obsoleted: 27.0` (iOS/iPadOS/macOS/visionOS) with no replacement in the 27 SDK. The runtime patterns below apply only to 26.x deployments. See `axiom-ai (skills/foundation-models-adapters.md)` for the 27 pivot.
+> **First diagnostic on a 27 build: the adapter runtime is obsoleted in 27.0.** If the failure is a compile error (`'Adapter' is unavailable in iOS`, with the note `'Adapter' was obsoleted in iOS 27.0`; likewise `'init(name:)' is unavailable in iOS`) or the adapter silently never loads on a 27 device, the cause is the obsoletion, not a bug — `SystemLanguageModel.Adapter` and friends are `deprecated: 26.4, obsoleted: 27.0` (iOS/iPadOS/macOS/visionOS) with no replacement in the 27 SDK. The runtime patterns below apply only to 26.x deployments. See `axiom-ai (skills/foundation-models-adapters.md)` for the 27 pivot.
 
 ## Overview
 
@@ -42,9 +42,9 @@ if let preferredID = ids.first {
     let status = try await AssetPackManager.shared.status(relativeTo: pack)
     print("Pack status: \(status)")
 }
-// status(ofAssetPackWithID:) is deprecated as of iOS 26.4 in favor of
-// status(relativeTo:), which takes an AssetPack instead of an ID string.
-// Record: downloadAvailable / downloading / downloaded / upToDate / outOfDate / obsolete?
+// status(relativeTo:) needs 26.4 (deployment target or an `if #available` check); otherwise
+// call status(ofAssetPackWithID: preferredID), which 26.4 deprecates in its favor.
+// Record: downloadAvailable / updateAvailable / downloading / downloaded / upToDate / outOfDate / obsolete?
 
 // 3. Base model availability (rule out non-adapter issue)
 let availability = SystemLanguageModel.default.availability
@@ -55,7 +55,7 @@ print("Base availability: \(availability)")
 For toolkit-setup failures (export errors, missing modules) on the developer Mac:
 
 ```bash
-python --version          # MUST be 3.11.x — record exact
+python --version          # 3.11 or later (Apple's setup uses 3.11) — record exact
 which python              # MUST be inside the active conda/venv env
 python -c "import coremltools; print(coremltools.__version__)"
                           # Must succeed; record version
@@ -83,7 +83,7 @@ Adapter problem?
 │  ├─ Context window over-consumed by trivial prompts → Pattern 7
 │  └─ Accuracy regressed after OS update → Pattern 8
 │
-├─ Draft model stops speeding up inference (iOS only, never macOS)
+├─ Draft model stops speeding up inference (not macOS)
 │  └─ Pattern 10 (draft-model compilation rate-limited: 3/app/day)
 │
 ├─ Toolkit / export fails on developer Mac
@@ -105,13 +105,13 @@ Adapter problem?
 SystemLanguageModel.Adapter.AssetError.compatibleAdapterNotFound
 ```
 
-`compatibleAdapterIdentifiers(name:)` returns an empty array even though an adapter is expected.
+`SystemLanguageModel.Adapter(name:)` throws it when no asset pack for a compatible identifier has been downloaded. `compatibleAdapterIdentifiers(name:)` does not detect this: it only names the identifiers the current base model accepts, and the SDK guarantees the result is non-empty on devices that support Apple Intelligence — whether or not you uploaded that variant.
 
 **Causes** (most common first):
 
-1. Device's base-model version has no matching adapter variant uploaded yet (typical after an OS minor update where the team hasn't shipped a retrained adapter)
+1. No asset pack was uploaded for the identifier this device's system model accepts
 2. Asset pack containing the matching variant has not yet downloaded (`AssetPack.Status == .downloadAvailable`)
-3. The adapter was trained against a different OS minor than the device runs
+3. The device runs a system model that toolkit 26.0.0 doesn't cover — Apple's last toolkit, not compatible with 27 and later — so no variant can exist for it
 4. Apple-hosted asset pack still in App Store review
 
 **Diagnosis**:
@@ -119,21 +119,24 @@ SystemLanguageModel.Adapter.AssetError.compatibleAdapterNotFound
 ```swift
 let ids = SystemLanguageModel.Adapter.compatibleAdapterIdentifiers(name: name)
 if ids.isEmpty {
-    // Case 1, 3, or 4 — no compatible variant uploaded for this OS
-    print("No compatible adapter variant; current OS may lack a trained adapter")
+    // Not an upload problem: the SDK guarantees a non-empty result on devices that
+    // support Apple Intelligence, so check the base model instead
+    print("No compatible identifiers; base model: \(SystemLanguageModel.default.availability)")
 } else {
-    // Case 2 — variant exists but may not be local
     let preferredID = ids[0]
+    // Throws ManagedBackgroundAssetsError.assetPackNotFound when no pack has this ID —
+    // Case 1, 3 or 4: no variant trained, uploaded or approved for this base model
     let pack = try await AssetPackManager.shared.assetPack(withID: preferredID)
+    // Case 2 — the variant exists but may not be local.
+    // status(relativeTo:) needs 26.4 (deployment target or an `if #available` check); otherwise use status(ofAssetPackWithID:).
     let status = try await AssetPackManager.shared.status(relativeTo: pack)
-    // status(ofAssetPackWithID:) is deprecated as of iOS 26.4 in favor of status(relativeTo:).
     print("Variant exists but status: \(status)")
 }
 ```
 
 **Fix**:
 
-- For an empty-array result: train a new adapter against the toolkit version matching the device's OS; upload the resulting asset pack; ship. Until then, the runtime fallback to the base model must keep the feature functional.
+- For `assetPackNotFound` on the preferred identifier: if you trained with 26.0.0 but never uploaded a pack under this identifier, upload it. If the device's system model is one 26.0.0 doesn't cover, no toolkit exists to train for it: the base-model fallback or a feature refusal is the permanent path on that device.
 - For a pending download: ensure local availability before consuming.
 
 ```swift
@@ -144,13 +147,13 @@ guard let preferredID = ids.first else {
 }
 
 let pack = try await AssetPackManager.shared.assetPack(withID: preferredID)
-// ensureLocalAvailability(of:) (single-arg) is deprecated as of iOS 26.4 in favor of
-// ensureLocalAvailability(of:requireLatestVersion:).
+// ensureLocalAvailability(of:requireLatestVersion:) needs 26.4 (deployment target or an `if #available`
+// check); otherwise call ensureLocalAvailability(of:) (single-arg), which 26.4 deprecates in its favor.
 try await AssetPackManager.shared.ensureLocalAvailability(of: pack, requireLatestVersion: false)
 let adapter = try SystemLanguageModel.Adapter(name: name)
 ```
 
-**Time cost**: 10 minutes to add fallback path; days/weeks to retrain and ship a new variant.
+**Time cost**: 10 minutes to add the fallback path. There is no retrain path for a system model 26.0.0 doesn't cover.
 
 ---
 
@@ -210,7 +213,7 @@ The asset pack downloaded successfully but the framework rejects it at load time
 **Causes**:
 
 1. Toolkit `export/` folder was modified (most common — see `axiom-ai (skills/foundation-models-adapters-ref.md)`)
-2. Toolkit version mismatch between training and the target OS
+2. Adapter trained with a removed beta toolkit (0.1.0 or 0.2.0) instead of 26.0.0
 3. Asset pack files corrupted in upload pipeline
 4. Adapter package missing required metadata files
 
@@ -219,10 +222,6 @@ The asset pack downloaded successfully but the framework rejects it at load time
 ```bash
 # Check the export folder is unmodified
 diff -r toolkit-26.0.0/export/ working-toolkit/export/
-
-# Verify toolkit version against target OS
-cat toolkit-26.0.0/VERSION
-# Should match the device's system-model OS line
 ```
 
 **Fix**:
@@ -230,9 +229,9 @@ cat toolkit-26.0.0/VERSION
 1. Restore unmodified `export/` from the toolkit archive
 2. Re-export the adapter
 3. Re-upload the asset pack
-4. If the toolkit version doesn't match the target OS, switch to the matching toolkit and retrain
+4. If a beta toolkit trained it, retrain with 26.0.0. No toolkit exists for 27 and later, so fall back to the base model there
 
-**Time cost**: 1-4 hours depending on cause (re-export only) or weeks (retrain against correct toolkit).
+**Time cost**: 1-4 hours depending on cause (re-export only) or weeks (retrain with 26.0.0).
 
 ---
 
@@ -282,7 +281,7 @@ The adapter asset pack never downloads, downloads partially, or surfaces a `BAEr
 | Error | Adapter-specific implication |
 |-------|------------------------------|
 | `BAErrorCode.downloadBackgroundActivityProhibited` | Low Power Mode or Background App Refresh is off; adapter feature should prompt the user or offer a foreground download path |
-| `BAErrorCode.downloadWouldExceedAllowance` | App is hitting per-user storage quota across all asset packs; `remove(assetPackWithID:)` obsolete adapter variants first |
+| `BAErrorCode.downloadWouldExceedAllowance` | The download would exceed the download allowance (`BAError.h`); fetch only the variant `compatibleAdapterIdentifiers(name:)` prefers, not every variant |
 | `ManagedBackgroundAssetsError.assetPackNotFound` | Adapter asset pack ID mismatch between manifest and runtime call; verify both use the same `fmadapter-{name}-{variant}` form |
 
 **Fix**: see `axiom-integration (skills/background-assets.md)` "Pressure Scenarios" and "Audit Checklists" sections.
@@ -389,11 +388,12 @@ The base model changed silently with the OS update. Apple does not provide a pub
 ```swift
 // Check whether the adapter's expected base model still matches
 let ids = SystemLanguageModel.Adapter.compatibleAdapterIdentifiers(name: name)
-// If empty → adapter is now incompatible (Pattern 1)
-// If non-empty → adapter loads but trained against a stale base model
+// Non-empty on any device that supports Apple Intelligence. Compare these IDs with the
+// variants you uploaded: none of them uploaded → the adapter is now incompatible (Pattern 1)
+// One uploaded and loading → the regression is behavioral, not a load failure
 ```
 
-If `compatibleAdapterIdentifiers(name:)` is non-empty but eval metrics dropped:
+If the adapter still loads but eval metrics dropped:
 
 ```bash
 # Re-run the eval suite against the production adapter on the new OS
@@ -406,14 +406,12 @@ python -m examples.generate \
 
 **Fix**:
 
-1. Train a fresh adapter against the new toolkit version matching the updated OS
-2. Re-run the four-axis eval suite
-3. Ship the new adapter as a new asset pack variant
-4. Old variant remains available for devices not yet on the new OS
+1. Re-run the four-axis eval suite on the updated OS
+2. If the adapter no longer meets the bar there, route that OS to the base-model fallback or a feature refusal
 
-**Treat as recurring engineering work**, not a one-time incident. Plan the next OS update's retrain as a known calendar item.
+Toolkit 26.0.0 is Apple's last release and is not compatible with 27 and later, so there is no newer toolkit to retrain against.
 
-**Time cost**: 1-2 weeks per retrain cycle once the training pipeline is automated.
+**Time cost**: hours (re-run the eval, gate the feature).
 
 ---
 
@@ -429,7 +427,7 @@ Or other `coremltools`-related import errors during `python -m export.export_fma
 
 **Causes**:
 
-1. Python version is 3.12 or 3.13 (toolkit `export/` pins `coremltools` versions only available on Python 3.11)
+1. A Python version other than the 3.11 Apple's setup uses (a hypothesis: Apple requires "3.11 or later", and whether the toolkit's `requirements.txt` pins a `coremltools` build that only works on 3.11 is unverified)
 2. Export running on Linux (the `export/` step requires Apple Silicon Mac for the `coremltools` compilation path)
 3. Active virtual environment is not the one used to `pip install -r requirements.txt`
 
@@ -437,7 +435,7 @@ Or other `coremltools`-related import errors during `python -m export.export_fma
 
 ```bash
 python --version
-# MUST report 3.11.x
+# Record it; if not 3.11, recreate the env with python=3.11 (Apple's setup) before chasing other causes
 
 uname -m
 # arm64 on Apple Silicon
@@ -514,16 +512,16 @@ These are not adapter-specific — they affect any `@Generable` usage. Apply the
 
 | Symptom | Cause | Pattern | Time to fix |
 |---------|-------|---------|-------------|
-| `compatibleAdapterNotFound` at runtime | No matching variant for current base-model | 1 | 10 min fallback / days retrain |
+| `compatibleAdapterNotFound` at runtime | No matching variant for current base-model | 1 | 10 min fallback (no retrain path past 26.0.0) |
 | `invalidAdapterName` at load | Hyphen in adapter name | 2 | 30 min re-export |
 | `invalidAsset` at load | Modified `export/` or corrupted pack | 3 | 1-4 hr re-export / weeks retrain |
 | Production-only load failure | Missing entitlement | 4 | Apple review + re-sign |
 | Background Assets download fails | See axiom-integration | 5 | Varies |
 | Tool calls don't fire from adapter | Training data missing `tool_calls` schema | 6 | Days (retrain) |
 | Trivial prompts eat context window | Verbose system prompts in training data | 7 | Days (rewrite + retrain) |
-| Accuracy drops after OS update | Silent base-model change (FB18924722) | 8 | 1-2 weeks per retrain |
-| `coremltools.libmilstoragepython` missing | Python 3.12/3.13 or Linux export | 9 | 15-30 min |
-| Draft model stops speeding up inference (iOS only) | Draft-model compilation rate-limited (3/app/day); not cached | 10 | Hours (add caching) |
+| Accuracy drops after OS update | Silent base-model change (FB18924722) | 8 | Hours (re-eval, fall back) |
+| `coremltools.libmilstoragepython` missing | Python other than 3.11, or Linux export | 9 | 15-30 min |
+| Draft model stops speeding up inference (not macOS) | Draft-model compilation rate-limited (3/app/day); not cached | 10 | Hours (add caching) |
 | `@Generable` Playgrounds / recursive / undefined refs | General macro issues | foundation-models-diag.md 6a/6b/6c | See cross-ref |
 
 ---
