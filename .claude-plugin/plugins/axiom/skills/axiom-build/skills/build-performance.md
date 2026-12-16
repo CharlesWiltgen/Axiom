@@ -150,12 +150,48 @@ App:       ░░░░████████████
 Judge "slow" by the Build Timeline's critical path, not by timing-summary totals (Step 1).
 
 **Is zero-change or incremental time the pain?**
-├─ YES → Script phases and fixed overhead (Pattern 2), Debug compilation mode (Pattern 3)
+├─ YES → Ask the build why each task ran (task backtraces, below), then script phases and fixed overhead (Pattern 2), Debug compilation mode (Pattern 3)
 └─ NO → Is compilation on the critical path?
     ├─ YES → Type checking (Pattern 1), compilation caching (Pattern 9), module variants (Pattern 10)
     └─ NO → Are targets waiting on each other?
         ├─ YES → Dependencies and parallelization (Pattern 6), eager linking (Pattern 8)
         └─ NO → Settings audit (Patterns 3–5)
+
+#### Task backtraces: why did this task run?
+
+With backtraces on, the build records, for every task that ran, the chain of changes that invalidated it. Read them from a zero-change or incremental build; in a clean build every task reports `had never run`. Turn them on, build once untimed, then make the change and build again: switching the environment variable on or off between two builds itself re-runs environment-sensitive tasks (the `signature … changed` row below), so also build once more untimed before returning to Step 1 timings. Measured on Xcode 27.3:
+
+- **Command line, nothing edited**: after the Step 1 `pgrep` check, `EnableBuildBacktraceRecording=YES xcodebuild "${ARGS[@]}" -resultBundlePath "$LOGS/backtrace-$N.xcresult" build > "$LOGS/backtrace-$N.log" 2>&1`. Set it in the environment: passed as a build-setting argument (`xcodebuild … EnableBuildBacktraceRecording=YES`) it is accepted but records nothing. Don't pass `-quiet`, which prints a backtrace only for tasks that emitted a diagnostic. Use a new `$N` for each build: `xcodebuild` refuses an existing `-resultBundlePath`, and the failed run leaves that bundle unreadable.
+- **Xcode**: Product > Scheme > Edit Scheme > Build, the Task Backtraces checkbox under Build Debugging. `xcodebuild` also honors `enableTaskBacktraces = "YES"` on the scheme's `<BuildAction>`, the scheme key behind the checkbox. In a shared scheme that is a committed change for everyone, so revert it when done.
+
+Nearly every task that ran is followed in the `xcodebuild` output by a `Build Backtrace:` block (the build log and result bundle below are the complete record). Its first line says why that task ran, and its last line is the root cause:
+
+```
+Build Backtrace:
+an input of 'Link MyApp (arm64)' changed
+the task producing file '…/Objects-normal/arm64/Helper.o' ran
+an input of 'Compile MyApp (arm64)' changed
+file '/path/to/Sources/Helper.swift' changed
+```
+
+To tally the root causes across a log:
+
+```bash
+awk '/^Build Backtrace:/{if(bt&&last!="")print last;bt=1;last="";next} bt&&/^([a-z]|\047)/&&!/^(note|warning|error): /{last=$0;next} bt{if(last!="")print last;bt=0} END{if(bt&&last!="")print last}' "$LOGS/backtrace-$N.log" | sort | uniq -c | sort -rn
+```
+
+| Root cause (last line) | What it means | Next step |
+|---|---|---|
+| `'<task>' was configured to run in every incremental build` | The task always runs | A script phase: Pattern 2. `Build stat cache for <SDK>` shows this in every build and is expected |
+| `file '<path>' changed` | The file's on-disk signature changed since the last build | If nobody edited it, a script, formatter or generator is rewriting it (Pattern 2 culprits) |
+| `signature of '<task>' changed: command line changed [removed '…', inserted '…']` (or `environment changed`, `file contents changed [inserted …]`, or nothing after `changed`), or the bare `arguments, environment, working directory, or another component of the signature of '<task>' changed` | The task's command or environment differs from last time | The bracketed diff names the flag or variable. Find the build setting, xcconfig or environment value that produces it; one that differs on every build (a date or counter in a setting) reruns those tasks every time |
+| `'<task>' had never run` | The task is missing from the previous build's records | Expected after a clean build. Swift driver tasks (`Emitting module for X`, `Compiling File.swift`) report it in every incremental build that recompiles them, and `Planning Swift module` does after a build-setting change or a backtrace toggle, so follow the `Compile <module>` entry instead |
+| `contents of '<path>' changed` | An upstream task wrote new content to that file | Normal downstream of a recompile (`Copy MyApp.abi.json`). Suspicious only when no task in this build produced the file |
+| `outputs of '<task>' were missing or modified` | An output of that task is gone or differs | `Planning Swift module` reports this after an ordinary source edit. For other tasks, look for something deleting or rewriting build products |
+
+A zero-change build of a two-target project with one script phase not based on dependency analysis showed exactly two backtraces: the SDK stat cache and that script. Anything else a zero-change build reports is overhead to explain. After a one-line body edit, the incremental build showed 11, five of them rooted at the edited file.
+
+Xcode keeps the same records per task in the build log: `.xcactivitylog` attachments of type `com.apple.dt.ActivityLogSectionAttachment.TaskBacktrace`. A result bundle carries them too. In `xcrun xcresulttool get log --type build --path "$LOGS/backtrace-$N.xcresult"`, each one is an `attachments` entry with that `uniformTypeIdentifier`, whose `data` is a JSON string of frames, each with a `description` and a `category` (`ruleSignatureChanged`, `ruleHadInvalidValue`, `ruleNeverBuilt`, `ruleInputRebuilt`). `xcresulttool get build-results` leaves them out.
 
 ## Optimization Patterns
 
