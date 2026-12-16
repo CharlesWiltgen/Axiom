@@ -8,7 +8,7 @@ import (
 type familyDef struct {
 	name       string
 	schemas    []string // exportable schemas that satisfy this family
-	exportable bool     // false: xctrace export can never surface this family's data
+	exportable bool     // false: reported not_exportable (the families comment says why)
 	note       string   // emitted when the family is reported not_exportable
 	// emptyMeasured: a parsed table with zero rows still means "measured, none
 	// found" (the instrument writes the table only when it ran). Families where an
@@ -20,10 +20,10 @@ type familyDef struct {
 // families maps a diagnostic family to the export schemas that satisfy it.
 // Schema names are verified against real Xcode 26 exports (axiom-o4sg), NOT
 // guessed: cpu-profile, network-connection-stat and potential-hangs are XML-exportable; the
-// memory (Allocations/Leaks) and macOS energy (Power Profiler) instruments store
-// their data in the trace's event store, which `xctrace export` does not surface
-// at all — so those families are categorically not_exportable, never a misleading
-// "partial, parsing arrives later" (which would never come true).
+// memory (Allocations/Leaks) instruments store their data in the trace's event
+// store, which `xctrace export` does not surface at all, and xcprof does not parse
+// Power Profiler (energy) data — so both families are not_exportable, never a
+// misleading "partial".
 // Two families are exportable:false for DIFFERENT reasons, and the distinction
 // is load-bearing for the future iOS-energy work (axiom-fmaw):
 //   - memory: PERMANENT — Allocations/Leaks data lives in the .oa event store on
@@ -38,7 +38,7 @@ var families = []familyDef{
 		note: "Allocations/Leaks data isn't available via xctrace export (it lives in the trace event store); open the trace in Instruments.app for memory analysis"},
 	{name: "network", schemas: []string{"network-connection-stat"}, exportable: true, partialNote: "network-connection-stat table present but no connections parsed"},
 	{name: "energy", exportable: false, // provisional — macOS-unsupported; iOS parsing is axiom-fmaw
-		note: "Power Profiler is iOS/iPadOS-only and isn't exported on macOS; on-device energy parsing is a future, device-verified addition"},
+		note: "Power Profiler records on iOS/iPadOS devices only, and xcprof does not parse its data yet; open the trace in Instruments.app for energy analysis"},
 	{name: "hangs", schemas: []string{potentialHangsSchema}, exportable: true, emptyMeasured: true,
 		partialNote: "potential-hangs table present but its export was empty"},
 	// swiftui: buildReport replaces this row from swiftUIInput.evaluate, which
@@ -50,7 +50,7 @@ var families = []familyDef{
 // each family whose table was parsed and how many items it produced (samples,
 // connections, hangs). A family is available when it produced items, or parsed
 // at all if emptyMeasured; partial when its table is present but nothing usable
-// parsed; not_present when absent. Non-exportable families (memory, macOS energy)
+// parsed; not_present when absent. Non-exportable families (memory, energy)
 // are not_exportable with a note pointing at Instruments.app. This is the honesty
 // contract — silence never reads as "clean", and "can't measure" never reads as
 // "measured, nothing found".

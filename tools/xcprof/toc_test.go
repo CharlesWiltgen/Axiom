@@ -31,6 +31,20 @@ func TestParseTOCSchemas(t *testing.T) {
 	}
 }
 
+func TestEnergyNoteSaysParsingIsMissingNotExport(t *testing.T) {
+	for _, f := range supportMatrix(&TOC{}, map[string]int{}) {
+		if f.Family != "energy" {
+			continue
+		}
+		want := "Power Profiler records on iOS/iPadOS devices only, and xcprof does not parse its data yet; open the trace in Instruments.app for energy analysis"
+		if f.Note != want {
+			t.Errorf("energy note = %q, want %q", f.Note, want)
+		}
+		return
+	}
+	t.Fatal("no energy family in the support matrix")
+}
+
 func TestSupportMatrix(t *testing.T) {
 	toc, _ := parseTOC(loadFixture(t, "toc.xml"))
 	// memory and energy are categorically not_exportable (their data never

@@ -6,11 +6,11 @@ package main
 const (
 	statusAvailable = "available" // exported, parsed, results present
 	statusPartial   = "partial"   // present but only partially handled
-	// statusNotExportable: the instrument's data cannot be surfaced by xctrace
-	// export — either because it lives in the trace event store rather than an
-	// exportable table (Allocations/Leaks), or because the instrument is
-	// unsupported on the host platform (Power Profiler on macOS). Instruments.app
-	// may still show it. Distinct from not_present (genuinely absent but, if
+	// statusNotExportable: xcprof cannot report the instrument's data — either
+	// because it lives in the trace event store rather than an exportable table
+	// (Allocations/Leaks), or because xcprof does not parse it yet (Power
+	// Profiler, which records on iOS/iPadOS devices only). Instruments.app may
+	// still show it. Distinct from not_present (genuinely absent but, if
 	// recorded, would be exportable).
 	statusNotExportable = "not_exportable"
 	statusNotPresent    = "not_present" // instrument wasn't in the recording

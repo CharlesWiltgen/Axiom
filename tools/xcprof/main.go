@@ -50,9 +50,10 @@ compare flags:
   --both                 emit markdown then compact JSON
   --dsym <path>          symbolicate frames whose build UUID it matches (default: auto-discover each by UUID)
 
-Output is JSON-compact (LLM-lean) or terse markdown. Phase 2 covers the CPU
-family end to end (record → analyze → compare); memory/network/energy parsing
-deepens and cleanup arrives in later phases.
+Output is JSON-compact (LLM-lean) or terse markdown. analyze parses the cpu,
+network, hangs and swiftui families; memory and energy report not_exportable
+(open the trace in Instruments.app). compare diffs cpu and hangs (the
+--fail-on-regression gate) and reports network byte deltas; not swiftui.
 `
 
 func main() {
