@@ -43,7 +43,7 @@ Questions you can ask your assistant that will draw from this reference:
 - **Metal Shader Converter** – Apple's tool for converting DXIL bytecode to Metal libraries, with workflow and options
 - **OpenGL API to Metal API tables** – View and context setup, resource creation, state management, draw commands, primitive types
 - **Complete setup examples** – `MTKView` (recommended), `CAMetalLayer` (custom control), compute shader pipeline
-- **Buffer and texture storage modes** – Shared, private, and managed (macOS), with use case guidance
+- **Buffer and texture storage modes** – Shared, private, and managed (Intel and AMD Macs only, deprecated in macOS 27), with use case guidance
 - **Buffer alignment** – Critical `float3`/`SIMD3` alignment rules for structs shared between CPU and GPU
 - **Metal 4 ML and neural rendering** – MetalFX denoising best practices, the machine learning command encoder, TensorOps in-shader networks, quantized tensors and MX scale formats (27 releases)
 - **Other 27-release Metal additions** – MSL 4.1, multi-plane tensors, MetalFX content regions and frame interpolation options, persistent-kernel compute flags, forward-progress and contention-relief modes, three-channel RGB texture-buffer formats, and texture-view `minLOD`

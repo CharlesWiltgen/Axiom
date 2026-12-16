@@ -61,7 +61,7 @@ for prim in stage.descendants {
 
 // Define a new prim and reference another file into it
 let scope = stage.definePrim(at: "/World/scope", type: "Xform")
-try scope.references.add("/ALab/assets/scope.usda")
+try scope.references.add(to: nil, from: "/ALab/assets/scope.usda")   // nil = the asset's default prim
 ```
 
 Traversal API on stages and prims: `descendants` / `allDescendants` (all includes inactive), `children` / `allChildren`, `children(where:)` and `descendants(where:)` with a `USDPrim.Predicate`, `parent`, `nextSibling`, `prim(at:)`, `object(at:)`. Paths are `USDLayer.Path` values and are `ExpressibleByStringLiteral` — string literals like `"/World/scope"` convert directly.
@@ -83,7 +83,7 @@ Other attribute API: `attributes` / `authoredAttributes`, `attribute(named:)`, `
 
 ## Part 5: API Schemas and Accessibility
 
-USD now standardizes accessibility metadata for 3D objects (label + description, defined by the AccessibilityAPI multi-apply schema; authorable in Blender and Maya too). USDKit applies schemas but does not provide schema-specific accessors — create the attributes with the exact names from the specification:
+USD now standardizes accessibility metadata for 3D objects (label + description, defined by the AccessibilityAPI multi-apply schema; authorable in Blender and Maya too). USDKit applies schemas but does not provide accessors for every schema — create the attributes with the exact names from the specification:
 
 ```swift
 try scope.applyAPISchema("AccessibilityAPI", instanceName: "default")
@@ -131,7 +131,7 @@ The RealityKit overlay renders a USDKit stage directly — no conversion step:
 | API | Purpose |
 |-----|---------|
 | `USDStageComponent` | Attach a `USDStage` to an entity; `init(_:timeCode:allowsHitTesting:)` is async; `stage` is read-only — build a new component or use `render(_:to:at:)` to change stages |
-| `USDStageComponent.render(_:to:at:)` / `waitForRenderComplete(on:)` | Static async helpers — render a stage to an entity at a time code; await render completion |
+| `USDStageComponent.render(_:to:at:)` / `waitForRenderCompletion(on:)` | Static async helpers — render a stage to an entity at a time code; await render completion |
 | `USDPlayer` | Drives stage rendering; `init(stage:)` or `init(stage:gpuFamily:)` |
 
 For ECS architecture, RealityView, and the rest of RealityKit, see axiom-graphics (skills/realitykit.md).

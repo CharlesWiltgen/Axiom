@@ -5,7 +5,7 @@ description: SceneKit development — scene graph, materials, physics, animation
 
 # SceneKit
 
-Helps you maintain existing SceneKit code and plan its migration to RealityKit. SceneKit is soft-deprecated as of iOS 26: existing apps keep working, but it gets no new features, only critical security patches.
+Helps you maintain existing SceneKit code and plan its migration to RealityKit. SceneKit is soft-deprecated as of iOS 26: existing apps keep working, but it gets no new features, only critical bug fixes.
 
 ## When to Use
 

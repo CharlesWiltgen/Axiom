@@ -51,7 +51,7 @@ Use this skill when:
 
 ### SwiftUI Integration
 - RealityView with make/update/placeholder closures
-- Model3D for simple 3D display
+- Model3D for simple 3D display (visionOS)
 - SwiftUI attachments in visionOS
 - State binding between SwiftUI and RealityKit
 
@@ -61,8 +61,8 @@ Use this skill when:
 - Best practices for surface detection and device support
 
 ### Interaction
-- ManipulationComponent for drag/rotate/scale gestures
-- InputTargetComponent (visionOS) with gesture integration
+- ManipulationComponent for drag/rotate/scale gestures (visionOS)
+- InputTargetComponent with gesture integration
 - Hit testing and ray-casting
 
 ### Materials

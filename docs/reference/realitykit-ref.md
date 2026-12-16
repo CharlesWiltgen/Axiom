@@ -41,7 +41,7 @@ Questions you can ask your assistant that will draw from this reference:
 - **MeshResource generators** – Box, sphere, plane, cylinder, cone, text
 - **System protocol** – `SceneUpdateContext`, `EntityQuery` (has/and/not), and eight event types (scene, collision, and animation events)
 - **RealityView API** – Initializers (basic, update, placeholder, attachments), `RealityViewContent`, gesture integration (tap, drag, rotate, magnify)
-- **Model3D API** – Simple display, phase handling, URL loading
+- **Model3D API** – Simple display, phase handling, URL loading (visionOS)
 - **Material system** – `SimpleMaterial`, `PhysicallyBasedMaterial` (full PBR), `UnlitMaterial`, `OcclusionMaterial`, `VideoMaterial`, `TextureResource` loading
 - **Animation** – Transform animation with timing functions, USD animation playback, `AnimationPlaybackController`
 - **Audio** – `AudioFileResource`, `SpatialAudioComponent`, `AmbientAudioComponent`, `ChannelAudioComponent`, playback control
@@ -76,6 +76,6 @@ This page documents the `realitykit-ref` skill (in the `axiom-graphics` suite). 
 
 ## Resources
 
-**WWDC**: 2019-603, 2019-605, 2021-10074, 2022-10074, 2023-10080, 2024-10103, 2024-10153, 2026-279
+**WWDC**: 2019-603, 2019-605, 2021-10074, 2023-10080, 2024-10103, 2024-10153, 2026-279
 
 **Docs**: /realitykit, /realitykit/entity, /realitykit/component, /realitykit/system, /realitykit/realityview, /realitykit/model3d, /realitykit/modelentity, /realitykit/anchorentity, /realitykit/physicallybasedmaterial, /computegraph

@@ -144,7 +144,7 @@ class MetalRenderer: NSObject, CAMetalDisplayLinkDelegate {
         // update.targetTimestamp - Deadline to finish rendering
         // update.targetPresentationTimestamp - When frame will display
 
-        guard let drawable = update.drawable else { return }
+        let drawable = update.drawable  // non-optional on CAMetalDisplayLink.Update
 
         let workingTime = update.targetTimestamp - CACurrentMediaTime()
         // workingTime = seconds available before deadline
@@ -231,7 +231,7 @@ Both this and the power-state observer above have typed replacements — `Proces
 
 ### Adaptive Power (iPhone 17)
 
-Adaptive Power is ON by default on iPhone 17/17 Pro. Can throttle even at 60% battery.
+Adaptive Power is ON by default on the iPhone 17 family, iPhone Air, and later models. Apple says it can "make performance adjustments" and slightly lower brightness, but does not manage performance during features that need maximum performance, such as the camera or Game Mode.
 
 **User action for testing**: Settings → Battery → Power Mode → disable **Adaptive Power**.
 
@@ -370,6 +370,8 @@ class SmoothRenderer: NSObject, MTKViewDelegate {
         commandBuffer.commit()
     }
 
+    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
+
     func adjustTargetFrameRate(canSustain fps: Int) {
         switch fps {
         case 90...:
@@ -419,7 +421,7 @@ At 120Hz, each phase has ~8.33ms. Miss any deadline = hitch.
 - Render server gets 2 vsync intervals
 - Higher latency but more headroom
 
-The system automatically switches to triple buffering to recover from render hitches.
+To avoid render hitches, the system may switch to triple buffering as a fallback mode.
 
 ### Hitch Duration
 
@@ -440,7 +442,7 @@ If hitch duration > 0, the frame was late and previous frame stayed onscreen lon
 
 ```swift
 // ❌ This says 120 even when system caps you to 60
-let maxFPS = UIScreen.main.maximumFramesPerSecond
+let maxFPS = view.window?.windowScene?.screen.maximumFramesPerSecond  // UIScreen.main is deprecated
 // Reports capability, not actual rate!
 
 // ✅ Measure from CADisplayLink timing
@@ -513,7 +515,7 @@ MXMetricManager.shared.add(metricsManager)
 - `scrollHitchTimeRatio`: Time spent hitching while scrolling (UIScrollView only)
 - `hitchTimeRatio`: Time spent hitching in all tracked animations
 
-Metric reports cover the previous 24 hours and arrive at most once a day — a trend signal, not a live one. visionOS (native apps and compatible iPhone/iPad apps) gets diagnostics only, never performance metrics, so hitch and frame-rate telemetry has no MetricKit source there.
+Metric reports cover the previous 24 hours and arrive daily — a trend signal, not a live one. visionOS (native apps and compatible iPhone/iPad apps) gets diagnostics only, never performance metrics, so hitch and frame-rate telemetry has no MetricKit source there.
 
 ---
 
@@ -540,6 +542,7 @@ When debugging frame rate issues:
 ### Pattern: Adaptive Frame Rate with Thermal Awareness
 
 ```swift
+@MainActor
 class AdaptiveRenderer: NSObject, MTKViewDelegate {
     private var recentFrameTimes: [Double] = []
     private let sampleCount = 30
@@ -559,6 +562,8 @@ class AdaptiveRenderer: NSObject, MTKViewDelegate {
         commandBuffer.commit()
     }
 
+    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
+
     private func updateTargetRate(frameTime: Double, view: MTKView) {
         recentFrameTimes.append(frameTime)
         if recentFrameTimes.count > sampleCount {
@@ -570,7 +575,8 @@ class AdaptiveRenderer: NSObject, MTKViewDelegate {
         let lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
 
         // Constrain based on what we can sustain AND system state
-        if lowPower || thermal >= .serious {
+        // ThermalState is not Comparable, so test the cases directly
+        if lowPower || thermal == .serious || thermal == .critical {
             view.preferredFramesPerSecond = 30
             targetFrameDuration = 1.0 / 30.0
         } else if avgFrameTime < 7.0 && thermal == .nominal {
@@ -641,7 +647,7 @@ metalperftrace collect /tmp --start 2026-04-01T09:41:00 --end 2026-04-01T12:41:0
 # CPU begin-to-present, on-GPU time, drawable waits, shader compilation)
 metalperftrace overview /Data/MyGameTrace.atrc
 
-# Filter to one process; emit JSON for scripts/regression gates
+# Emit JSON for scripts/regression gates (--predicate 'processName == "MyGame"' filters layers)
 metalperftrace overview /Data/MyGameTrace.atrc --json
 ```
 

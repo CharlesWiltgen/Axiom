@@ -34,8 +34,8 @@ Questions you can ask your assistant that will draw from this reference:
 - **Lighting mapping** – all 7 `SCNLight` types: point, directional, and spot light components; `EnvironmentResource` for ambient and probe; no direct equivalent for area or IES
 - **Camera mapping** – `SCNCamera` to `PerspectiveCamera`, field of view, clipping planes, post-processing in place of depth of field and motion blur
 - **Physics mapping** – `SCNPhysicsBody` to `PhysicsBodyComponent`, bitmasks to `CollisionGroup`/`CollisionFilter`, the contact delegate to `CollisionEvents` subscriptions
-- **Animation mapping** – `SCNAction` to `entity.move(to:relativeTo:duration:)`, `SCNTransaction` (no direct equivalent), `CAAnimation` to `entity.playAnimation()`
-- **Interaction and AR mapping** – `hitTest` to `entities(at:)`, gestures to `ManipulationComponent`, `ARSCNView` to `RealityView` with `AnchorEntity`
+- **Animation mapping** – `SCNAction` to `entity.move(to:relativeTo:duration:)`, `SCNTransaction` to `Entity.animate(_:body:completion:)`, `CAAnimation` to `entity.playAnimation()`
+- **Interaction and AR mapping** – `hitTest` to `entities(at:in:)`, gestures to `ManipulationComponent` (visionOS) or entity-targeted gestures, `ARSCNView` to `RealityView` with `AnchorEntity`
 - **Scene graph API** – `SCNScene` properties, `SCNNode` creation and configuration, hierarchy methods
 - **Materials API** – the 6 lighting models (`.physicallyBased`, `.blinn`, `.phong`, `.lambert`, `.constant`, `.shadowOnly`) and material properties
 - **Physics API** – body properties, compound and concave shapes, the 4 joint types (hinge, ball socket, slider, cone twist)
