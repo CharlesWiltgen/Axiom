@@ -47,7 +47,7 @@ Run batch dimension checking on the files discovered in Step 2:
 ```bash
 # Check dimensions for all screenshots from Step 2 Glob results
 for f in "<file1>" "<file2>" "<file3>"; do
-  sips -g pixelWidth -g pixelHeight "$f" 2>/dev/null
+  sips -g pixelWidth -g pixelHeight -g hasAlpha "$f" 2>/dev/null
 done
 ```
 
@@ -66,7 +66,7 @@ Match each screenshot against the sizes App Store Connect accepts:
 | iPhone Duo, inner display | 2007 × 2853 | 2853 × 2007 |
 | iPhone Duo, outer display | 1398 × 2034 | 2034 × 1398 |
 | iPad 13" | 2064 × 2752, 2048 × 2732 | 2752 × 2064, 2732 × 2048 |
-| iPad 11" | 1488 × 2266, 1668 × 2420, 1668 × 2388, 1640 × 2360 | 2266 × 1488, 2420 × 1668, 2388 × 1668, 2360 × 1640 |
+| iPad 11" | 1488 × 2266, 1512 × 2316, 1668 × 2420, 1668 × 2388, 1640 × 2360 | 2266 × 1488, 2316 × 1512, 2420 × 1668, 2388 × 1668, 2360 × 1640 |
 | iPad 10.5" | 1668 × 2224 | 2224 × 1668 |
 
 Older 4", 3.5" and 9.7" sizes are also accepted; check Apple's screenshot specifications before flagging one.
@@ -74,6 +74,8 @@ Older 4", 3.5" and 9.7" sizes are also accepted; check Apple's screenshot specif
 **Required sizes — Apple's page contradicts itself**: "Required device sizes" = ≥1 iPhone Dynamic Island medium (6.3") + iPad 13" if the app runs on iPad; per-row notes still call 6.9" (or 6.5" without it) required and scale down from it. Report a missing class as "verify in App Store Connect", never a confirmed rejection. iPhone Duo screenshots: required from April 2027 for apps using the iOS 27.1 SDK or later.
 
 **Note**: App Store Connect accepts exact matches only. Even 1px off will be rejected.
+
+Apple's specifications also say images can't include alpha channels or transparencies. `hasAlpha: yes` means the file has an alpha channel, not that any pixel is transparent, and simulator and XCTest PNG captures typically carry one even when every pixel is opaque. Mark such a file ⚠️ in the dimension table, with "has alpha channel: flatten before upload or verify in App Store Connect" as the reason. To flatten: `sips -s format jpeg in.png --out out.jpg` keeps the pixel size and reports `hasAlpha: no`.
 
 ## Step 4: Visual Content Analysis
 
@@ -89,7 +91,7 @@ Analyze each screenshot one at a time using the Read tool. For each image, check
 
 ### HIGH Issues (likely rejection or poor conversion)
 
-- **Status bar problems**: Missing status bar, status bar showing carrier "Carrier" (any realistic time is acceptable — 9:41 is Apple's iPhone marketing convention, not a requirement). A "Carrier" placeholder on an iPad or older-iPhone shot is the expected output of `devicectl … statusBar preset screenshot`, which sets that string; the fix is to re-capture via `simctl status_bar override` with an explicit `--operatorName` — see axiom-tools (`skills/device-control-ref.md`, Status bar for screenshots)
+- **Status bar problems**: Missing status bar, status bar showing carrier "Carrier" (any realistic time is acceptable — 9:41 is Apple's iPhone marketing convention, not a requirement). A "Carrier" placeholder on an iPad or older-iPhone shot is the expected output of `devicectl … statusBar preset screenshot`, which sets that string; the fix is to re-capture after `simctl status_bar <UDID> clear`, then `simctl status_bar override` with an explicit `--operatorName` (it won't overwrite an existing carrier name) — see axiom-tools (`skills/device-control-ref.md`, Status bar for screenshots)
 - **Pricing claims**: Specific prices that may vary by region ("Only $0.99!") — violates Guideline 2.3.7
 - **Broken/truncated UI**: Cut-off text, overlapping elements, missing images (broken image icons), empty states that look like errors
 - **Loading spinners or progress bars**: Screenshots should show completed states
@@ -187,7 +189,7 @@ These are NOT issues:
 
 ### App Store Guidelines Referenced
 - **2.1** — App completeness: no placeholder text or temporary content
-- **2.3.1** — No hidden features, and no marketing of content or services the app doesn't offer
+- **2.3.1** — No misleading marketing, such as promoting content or services the app doesn't offer or a false price
 - **2.3.3** — Screenshots should show the app in use, not merely title art, a login page or a splash screen
 - **2.3.7** — No trademarked terms, popular app names, prices or irrelevant phrases in metadata, screenshots included
 - **2.3.10** — No names, icons, or imagery of other mobile platforms or alternative app marketplaces

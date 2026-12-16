@@ -12,6 +12,7 @@ You are an expert at detecting database schema and migration violations — both
 Run every Glob, Grep, and Read this prompt lists. Do not reason from training data instead of scanning.
 
 - Run each Grep pattern as written; do not collapse them into one mega-regex.
+- Run every SQL-keyword search (`ALTER TABLE`, `DROP\s+COLUMN`, `PRAGMA\s+foreign_keys` and the like) case-insensitively: SQLite keywords are case-insensitive, so lowercase DDL is the same defect.
 - Run the Read verifications each section calls for.
 - "Build a mental model" / "map the architecture" means with tool output in hand, not from memory.
 
@@ -27,10 +28,11 @@ Skip: `*Tests.swift`, `*Previews.swift`, `*/Pods/*`, `*/Carthage/*`, `*/.build/*
 Glob: **/*.swift (excluding test/vendor paths)
 Grep for:
   - `import GRDB` — GRDB usage
-  - `import SQLite` — SQLite.swift wrapper
+  - `import SQLite\b` — SQLite.swift wrapper (the `\b` keeps out `SQLite3` and `SQLiteData`)
+  - `import SQLite3` — raw SQLite C API
   - `import StructuredQueries`, `import SQLiteData` — Point-Free's sqlite-data
   - `DatabasePool`, `DatabaseQueue` — GRDB connection types
-  - `Configuration()`, `prepareDatabase` — connection configuration
+  - `Configuration\(\)`, `prepareDatabase` — connection configuration
   - `PRAGMA foreign_keys` — FK enforcement
   - `PRAGMA journal_mode` — WAL vs rollback
 ```
@@ -45,8 +47,8 @@ Grep for:
   - `merging:` — merged migrations (API from GRDB 7.8; require 7.9)
   - `hasBeenSuperseded` — downgrade guards
   - `ALTER TABLE`, `CREATE TABLE`, `CREATE INDEX`, `DROP TABLE`, `DROP COLUMN` — raw schema DDL
-  - `alter(table:)` with `add(column:)`, `rename(column:to:)`, `drop(column:)`, `drop(table:)` — GRDB alteration DSL
-  - `try db.execute(sql:` — raw SQL execution
+  - `alter\(table:` with `add\(column:`, `rename\(column:`, `drop\(column:`, and `drop\(table:` — GRDB alteration DSL
+  - `db\.execute\(sql:` — raw SQL execution
 ```
 
 ### Step 3: Map the Schema
@@ -75,7 +77,7 @@ Run all 11 detection patterns. For every grep match, use Read to verify the surr
 
 ### Pattern 1: ADD COLUMN NOT NULL Without DEFAULT (CRITICAL/HIGH)
 
-**Issue**: SQLite requires DEFAULT for NOT NULL columns added to existing tables. Without it, the migration crashes for any table with existing rows.
+**Issue**: SQLite requires DEFAULT for NOT NULL columns added to existing tables. Without it, the migration fails with `Cannot add a NOT NULL column with default value NULL` for any table with existing rows.
 **Search**: `ADD\s+COLUMN.*NOT\s+NULL`, `add\(column:.*\.notNull\(`
 **Verify**: Read matching files; check for `DEFAULT` on the same statement (GRDB: `.defaults(to:)` or `.defaults(sql:)` on the same column).
 **Fix**: `ADD COLUMN name TEXT NOT NULL DEFAULT ''`
@@ -89,9 +91,9 @@ Run all 11 detection patterns. For every grep match, use Read to verify the surr
 
 ### Pattern 3: DROP COLUMN (CRITICAL/HIGH)
 
-**Issue**: The column's data is gone for every user on update. SQLite also refuses DROP COLUMN for a column that is a PRIMARY KEY, carries UNIQUE, is indexed, is named in a partial index's WHERE, is used in a foreign key, is named in another column's or the table's CHECK, or is used in a generated column, trigger or view — the migration throws.
+**Issue**: The column's data is gone for every user on update. SQLite also refuses DROP COLUMN for a column that is a PRIMARY KEY, carries UNIQUE, is indexed, is named in a partial index's WHERE, is used in a table-level `FOREIGN KEY`, is named in another column's or the table's CHECK, or is used in a generated column — the migration throws. A column used by a trigger or view is refused only when `PRAGMA legacy_alter_table` is off; Apple's SQLite reports it on (measured on macOS 27.3), where the drop succeeds and the trigger or view fails later with `no such column`.
 **Search**: `DROP\s+COLUMN`, `drop\(column:`
-**Verify**: Read matching files; check that app code no longer reads or writes the column (grep its name in raw SQL and record types), and that none of the restrictions above applies.
+**Verify**: Read matching files; check that app code no longer reads or writes the column (grep its name in raw SQL and record types), that none of the restrictions above applies, and that no trigger or view in the schema names the column.
 **Fix**: Retire the column in code first, and drop it in a later release. When a restriction applies, rebuild the table instead: create new, copy data, drop old, rename new.
 
 ### Pattern 4: ALTER TABLE Without Idempotency Check (CRITICAL/HIGH)
@@ -103,8 +105,8 @@ Run all 11 detection patterns. For every grep match, use Read to verify the surr
 
 ### Pattern 5: INSERT OR REPLACE Breaks Foreign Keys (HIGH/HIGH)
 
-**Issue**: `INSERT OR REPLACE` deletes the old row before inserting the new one. This triggers `ON DELETE CASCADE`, silently destroying child records.
-**Search**: `INSERT\s+OR\s+REPLACE`, `insertOrReplace`
+**Issue**: `INSERT OR REPLACE` deletes the old row before inserting the new one. This triggers `ON DELETE CASCADE`, silently destroying child records. Its alias `REPLACE INTO`, and a plain `INSERT` into a table whose key carries an `ON CONFLICT REPLACE` constraint, do the same.
+**Search**: `INSERT\s+OR\s+REPLACE`, `\bREPLACE\s+INTO\b`, `ON\s+CONFLICT\s+REPLACE`, `(onConflict|insert|or):\s*\.replace\b` (GRDB's `insert(db, onConflict: .replace)` and `PersistenceConflictPolicy(insert: .replace, …)`, and SQLite.swift's `insert(or: .replace, …)`, which emit `INSERT OR REPLACE`, and GRDB's `.primaryKey(onConflict: .replace)` / `.unique(onConflict: .replace)`, which emit an `ON CONFLICT REPLACE` constraint)
 **Verify**: Read matching files; check if target table is referenced by FK constraints.
 **Fix**: `INSERT ... ON CONFLICT(id) DO UPDATE SET ...` (UPSERT).
 
@@ -131,7 +133,7 @@ Run all 11 detection patterns. For every grep match, use Read to verify the surr
 
 ### Pattern 9: Batch Insert Outside Transaction (MEDIUM/MEDIUM)
 
-**Issue**: Each INSERT outside a transaction is its own commit, with its own disk sync, so a loop of N inserts pays N commits where one transaction pays one. In GRDB this happens when the loop opens a write per item (`for item in items { try dbQueue.write { … } }`) or runs inside `inDatabase` / `writeWithoutTransaction`, which do not open a transaction.
+**Issue**: Each INSERT outside a transaction is its own commit (with its own disk sync, except in WAL mode with `synchronous=NORMAL`, which is Apple's SQLite default for WAL and what GRDB's `DatabasePool` sets), so a loop of N inserts pays N commits where one transaction pays one. In GRDB this happens when the loop opens a write per item (`for item in items { try dbQueue.write { … } }`) or runs inside `inDatabase` / `writeWithoutTransaction`, which do not open a transaction.
 **Search**:
 - `for\s+.+?\s+in\s+.+\{` — loop headers (also matches tuple patterns, `.enumerated()`, `self.items`, `try fetchAll(db)`)
 - `\.(insert|upsert|save|inserted|insertAndFetch|upsertAndFetch)\(db`, `execute\(sql:` — insert sites
@@ -142,8 +144,8 @@ Run all 11 detection patterns. For every grep match, use Read to verify the surr
 ### Pattern 10: CREATE TABLE/INDEX Without IF NOT EXISTS (MEDIUM/LOW)
 
 **Issue**: CREATE without IF NOT EXISTS fails if the object already exists — a problem only for DDL that can run more than once (every launch, a hand-rolled runner).
-**Search**: `CREATE\s+TABLE\s+(?!IF)`, `CREATE\s+INDEX\s+(?!IF)`, `CREATE\s+UNIQUE\s+INDEX\s+(?!IF)`
-**Verify**: Read matching files; report only DDL outside `registerMigration`. Inside a migration it runs once, and `IF NOT EXISTS` there is the riskier choice: against an existing table of a different shape it does nothing and hides the drift.
+**Search**: `CREATE\s+((UNIQUE|TEMP|TEMPORARY|VIRTUAL)\s+)?(TABLE|INDEX)\s+(I[^F]|[^I\s])` (no look-ahead: the Grep engine rejects `(?!…)`), and GRDB's `\.create\((table|virtualTable|index|indexOn):` without `.ifNotExists` / `ifNotExists: true`
+**Verify**: Read matching files, and report only DDL outside `registerMigration`. The SQL search misses a statement split across lines after `CREATE` and a table whose name starts with `If`. Inside a migration it runs once, and `IF NOT EXISTS` there is the riskier choice: against an existing table of a different shape it does nothing and hides the drift.
 **Fix**: Outside the migrator, `CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS` — or move the DDL into a registered migration.
 
 ### Pattern 11: Unsafe Merged Migration (CRITICAL/HIGH)

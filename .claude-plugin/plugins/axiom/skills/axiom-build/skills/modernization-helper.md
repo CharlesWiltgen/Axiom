@@ -73,7 +73,7 @@ class ContentViewModel {
 
 **Do NOT apply this pattern to `GroupSession` (SharePlay/GroupActivities)**
 
-`GroupSession` is a framework-owned `final class` conforming to `ObservableObject`. You cannot redeclare it, and code observing it must keep using Combine — the SDK ships **no** AsyncSequence for `state`, `activity`, or `activeParticipants` (`sessions()` is the only one).
+`GroupSession` is a framework-owned `final class` conforming to `ObservableObject`. You cannot redeclare it, and code observing it must keep using Combine — the SDK ships **no** AsyncSequence for `state`, `activity`, or `activeParticipants` (`sessions()` yields only new sessions, never a live session's changes).
 
 More importantly, `@Published` publishes from `willSet`, so inside a sink the property still holds the **old** value. The standard late-joiner catch-up depends on exactly that timing:
 
@@ -84,6 +84,7 @@ groupSession.$activeParticipants
         let newParticipants = activeParticipants.subtracting(groupSession.activeParticipants)
         // send current state to joiners only
     }
+    .store(in: &cancellables)  // a discarded AnyCancellable cancels the subscription at once
 ```
 
 Rewriting this against `@Observable` or an AsyncSequence makes `subtracting` return an empty set. There is no crash and no warning — late joiners silently never receive state, and the bug only appears with 3+ participants on a device that joined late. Leave Combine observation of `GroupSession` alone and say why.
@@ -115,7 +116,7 @@ struct ContentView: View {
 }
 ```
 
-**Note**: Only migrate after the model uses `@Observable`. If model still uses `ObservableObject`, keep `@StateObject`.
+**Note**: Only migrate after the model uses `@Observable`. If model still uses `ObservableObject`, keep `@StateObject`. Keep or add `private` (not `private(set)`) on the `@State`: under the Xcode 27 `@State` macro only a `private` or `fileprivate` default is deferred, so an internal `@State var viewModel = ContentViewModel()` runs the model's initializer on every view init, which `@StateObject` did not.
 
 ### Pattern 3: @ObservedObject → Direct Property or @Bindable (HIGH)
 
@@ -211,9 +212,11 @@ struct SettingsEditorView: View {
 
 **Why migrate**: Deprecated modifier, new API has `initial` parameter
 
-**Detection**:
+**Detection** (the deprecated overload is usually called with a one-parameter trailing closure, which has no `perform:` label):
 ```
 Grep: \.onChange\(of:.*perform:
+Grep: \.onChange\(of:[^{]*\)\s*\{\s*(\[[^\]]*\]\s*)?\(?\w+(\s*:\s*[^,)]+)?\)?(\s*->\s*\w+)?\s+in\b
+Grep: \.onChange\(of:[^{]*\)\s*\{[^}$]*\$0[^}$]*\}
 ```
 
 ```swift
@@ -272,11 +275,11 @@ func fetchUser(id: String) async throws -> User {
 
 **Detection**:
 ```
-Grep: Date\(\)
+Grep: \bDate\(\)
 Grep: CGFloat
 Grep: replacingOccurrences
 Grep: DateFormatter\(\)
-Grep: \.filter\(.*\)\.count
+Grep: \.filter\s*[({].*[)}]\.count\b
 Grep: Task\.sleep\(nanoseconds:
 ```
 
@@ -308,6 +311,8 @@ Grep: @StateObject|@ObservedObject|@EnvironmentObject
 **Deprecated Modifiers**:
 ```
 Grep: onChange\(of:.*perform:
+Grep: \.onChange\(of:[^{]*\)\s*\{\s*(\[[^\]]*\]\s*)?\(?\w+(\s*:\s*[^,)]+)?\)?(\s*->\s*\w+)?\s+in\b
+Grep: \.onChange\(of:[^{]*\)\s*\{[^}$]*\$0[^}$]*\}
 ```
 
 **Completion Handlers**:
@@ -373,7 +378,7 @@ Don't flag `withAnimation`: it is current API, not legacy. It animates every vie
 
 | File | Change |
 |------|--------|
-| `Views/ContentView.swift:15` | `@StateObject` → `@State` |
+| `Views/ContentView.swift:15` | `@StateObject` → `@State private` |
 | `Views/ItemList.swift:23` | `@ObservedObject` → plain property |
 | `Views/SettingsView.swift:8` | `@EnvironmentObject` → `@Environment` |
 
@@ -428,7 +433,7 @@ Don't flag `withAnimation`: it is current API, not legacy. It animates every vie
    - Remove all `@Published`
 
 2. **Second**: Update view property wrappers
-   - `@StateObject` → `@State` (for owned models)
+   - `@StateObject` → `@State private` (for owned models; see Pattern 2)
    - `@ObservedObject` → plain or `@Bindable`
    - `@EnvironmentObject` → `@Environment`
 
@@ -478,7 +483,7 @@ Is model a class with published properties?
 
 Is view using @StateObject?
 ├─ YES: Is the model @Observable?
-│  ├─ YES → Change to @State
+│  ├─ YES → Change to @State, keeping or adding private
 │  └─ NO → Keep @StateObject until model migrated
 └─ NO: Check other wrappers
 

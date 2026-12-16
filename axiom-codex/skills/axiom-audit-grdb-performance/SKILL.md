@@ -32,26 +32,26 @@ Grep for:
   - `import GRDBQuery` — SwiftUI GRDB bridge
   - `import SQLiteData` or `import StructuredQueries` — Point-Free's sqlite-data
   - `@Table` — SQLiteData macro
-  - `DatabaseQueue(`, `DatabasePool(` — GRDB connection construction
+  - `DatabaseQueue\(`, `DatabasePool\(`, `defaultDatabase\(` — connection construction (`defaultDatabase` is SQLiteData's, and opens a `DatabasePool`)
 ```
 
 ### Step 2: Identify Writable vs Read-Only Database
 
 ```
 Grep for:
-  - `Configuration.readonly`, `configuration.readonly = true` — read-only intent
-  - `try dbQueue.write`, `try dbPool.write`, `db.write { db in` — write operations
-  - `Configuration.prepareDatabase` — connection-setup hook
+  - `\.readonly\s*=\s*true` — read-only intent (`Configuration.readonly`)
+  - `try (await )?\w+\.write\s*\{`, `\.writeWithoutTransaction` — write operations
+  - `\.prepareDatabase\s*\{` — connection-setup hook (`Configuration.prepareDatabase(_:)`)
 ```
 
 ### Step 3: Identify App Group / Multi-Process Usage
 
 ```
 Grep for:
-  - `containerURL(forSecurityApplicationGroupIdentifier:)` — App Group container
+  - `containerURL\(forSecurityApplicationGroupIdentifier:` — App Group container
   - `com.apple.security.application-groups` (entitlements files via Glob `**/*.entitlements`)
   - `NSFileCoordinator` near DB setup
-  - `WidgetCenter`, `LiveActivity` — process boundary indicators
+  - `WidgetCenter`, `ActivityConfiguration`, `import ActivityKit` — process boundary indicators (widgets, Live Activities)
 ```
 
 ### Output
@@ -77,9 +77,10 @@ Run the 11 detection patterns (Pattern 8 is optional). For every grep match, use
 **Issue**: SQL injection. Builds queries from interpolated values without parameter binding.
 **Search**:
 - `execute\(sql:.*\\\(`
-- `Row\.fetchAll.*sql:.*\\\(`
+- `fetchAll\(.*sql:.*\\\(`
 - `fetchOne\(.*sql:.*\\\(`
 - `fetchCursor\(.*sql:.*\\\(`
+- `sql:\s*"""` — a multi-line SQL literal, which the single-line patterns above cannot see; Read each one and check its body for `\(`
 **Verify**: Read matching files. Exclude `execute(literal:)` — the `literal:` form safely parameterizes values via SQL interpolation. Exclude string interpolation that contains only static SQL keywords (no values).
 **Fix**: Switch to positional/named arguments: `execute(sql: "WHERE id = ?", arguments: [id])` or `execute(literal: "WHERE id = \(id)")`.
 
@@ -88,37 +89,38 @@ Run the 11 detection patterns (Pattern 8 is optional). For every grep match, use
 **Gating**: Library == Raw GRDB or Both. **Raw SQL only — skips GRDB DSL `belongsTo` (which auto-indexes; flagging it would be a false positive).**
 **Issue**: SQLite does not auto-index foreign-key columns. JOINs against unindexed FK columns scan the child table.
 **Search**:
-- `REFERENCES\s+["']?\w+["']?\s*\(["']?\w+["']?\)` — raw SQL FK declarations
-**Verify**: For each match, Read the migration file. Extract the FK column name (e.g., `author_id` from `REFERENCES "author"("id")`). Grep the same file (and adjacent migration files) for `CREATE INDEX.*\(\s*["']?author_id` — within ±5 migrations. If no matching index found, report.
+- `REFERENCES\s+\\?["']?\w+` — raw SQL FK declarations (the parent column list is optional in SQL, and quotes may be escaped inside a Swift string)
+**Verify**: For each match, Read the migration file. Extract the FK column name (e.g., `author_id` from `author_id INTEGER REFERENCES "author"("id")`). Grep the same file (and adjacent migration files) for `CREATE\s+(UNIQUE\s+)?INDEX.*\(\s*\\?["']?author_id` — within ±5 migrations — and for a DSL index on that column (`create\(index(On)?:`, `\.indexed\(\)`). If no index leads with that column, report.
 **Fix**: `CREATE INDEX idx_book_author ON book(author_id);` See `axiom-data (skills/grdb-performance.md)` §6.
 **Limitation in report**: "Raw SQL FK detection only. GRDB DSL `t.belongsTo()` auto-indexes — manually review DSL-declared FKs."
 
 ### Pattern 3: No `PRAGMA optimize` Hookup (MEDIUM/MEDIUM)
 
-**Gating**: (Library == Raw GRDB OR Both) **AND** Writable == yes. SQLiteData handles `optimize` for connections it owns, but in mixed codebases the user-authored raw connection still needs it. Only skip if Library == SQLiteData-only.
-**Issue**: Without `PRAGMA optimize`, SQLite query planner reasons from stale or no statistics. Queries 2-10× slower than necessary on real user data; nearly impossible to diagnose from the field.
+**Gating**: (Library == Raw GRDB, SQLiteData, OR Both) **AND** Writable == yes. SQLiteData does not run `PRAGMA optimize` itself (its `defaultDatabase` only registers a collation in `prepareDatabase`), so SQLiteData apps need the same hookup.
+**Issue**: Without `PRAGMA optimize`, SQLite query planner reasons from stale or no statistics, so it can scan a table where an index exists or pick a less selective index on real user data; nearly impossible to diagnose from the field.
 **Search**:
-- `Configuration\(\)` followed within ~30 lines by `prepareDatabase` — find connection-setup blocks
-- Then grep the WHOLE codebase for `PRAGMA\s+optimize` and `PRAGMA optimize`
-**Verify**: If no `PRAGMA optimize` appears anywhere in the codebase yet `Configuration.prepareDatabase` blocks exist, flag.
+- `DatabaseQueue\(`, `DatabasePool\(`, `defaultDatabase\(` — connection construction
+- `\.prepareDatabase\s*\{` — connection-setup blocks
+- Then grep the WHOLE codebase for `PRAGMA\s+optimize`
+**Verify**: If no `PRAGMA optimize` appears anywhere in the codebase yet a writable on-disk connection is constructed, flag — whether or not a `prepareDatabase` block exists.
 **Fix**: Add `try db.execute(sql: "PRAGMA optimize=0x10002")` on open inside `prepareDatabase`, and periodic `PRAGMA optimize` on app-background. See `axiom-data (skills/grdb-performance.md)` §4.
 
 ### Pattern 4: Journal Mode Not WAL for App-Group DB (CRITICAL/HIGH)
 
 **Gating**: App-group sharing detected == yes.
-**Issue**: Multi-process SQLite sharing requires WAL. `DatabaseQueue` without explicit `journal_mode = WAL` defaults to rollback journaling, which serializes processes and fails locked-device reads.
+**Issue**: GRDB's database-sharing guide says to open a shared database in WAL mode: use a `DatabasePool`, or a `DatabaseQueue` with `Configuration.journalMode = .wal`. A `DatabaseQueue` without either defaults to rollback journaling, where a writer in one process blocks readers in every other.
 **Search**:
-- Files containing `containerURL(forSecurityApplicationGroupIdentifier:)` near DB setup
-- In the same setup, search for `DatabasePool(` (auto-WAL, safe) or `journal_mode\s*=\s*WAL` (explicit, safe)
-**Verify**: If `DatabaseQueue(` is used for an app-group container without explicit `journal_mode = WAL` in `prepareDatabase`, flag.
-**Fix**: Use `DatabasePool` (recommended) or add `try db.execute(sql: "PRAGMA journal_mode = WAL")` to `prepareDatabase`. See `axiom-data (skills/grdb-app-groups.md)` §3.
+- Files containing `containerURL\(forSecurityApplicationGroupIdentifier:` near DB setup
+- In the same setup, search for `DatabasePool\(` (auto-WAL, safe), `journalMode\s*=\s*\.wal` (GRDB configuration, safe), or `journal_mode\s*=\s*WAL` (explicit PRAGMA, safe)
+**Verify**: If `DatabaseQueue(` is used for an app-group container without `journalMode = .wal` or an explicit `journal_mode = WAL` in `prepareDatabase`, flag.
+**Fix**: Use `DatabasePool` (recommended), or set `config.journalMode = .wal` on the `DatabaseQueue`'s configuration, or add `try db.execute(sql: "PRAGMA journal_mode = WAL")` to `prepareDatabase`. See `axiom-data (skills/grdb-app-groups.md)` §3.
 
 ### Pattern 5: Missing `observesSuspensionNotifications` for Shared DB (HIGH/HIGH)
 
 **Gating**: App-group sharing detected == yes.
 **Issue**: iOS terminates apps holding SQLite locks during suspension with termination code `0xdead10cc`. Invisible in development (debugger keeps process alive); manifests only in TestFlight, App Review, and production.
 **Search**:
-- Files using `containerURL(forSecurityApplicationGroupIdentifier:)` near DB setup
+- Files using `containerURL\(forSecurityApplicationGroupIdentifier:` near DB setup
 - In the same files: `observesSuspensionNotifications\s*=\s*true`
 **Verify**: If App Group DB setup is present but `observesSuspensionNotifications` is absent, flag.
 **Cross-check**: Also grep for `Database\.suspendNotification` and `Database\.resumeNotification` posts in scene/app lifecycle code — without them, the flag is half-wired even if `observesSuspensionNotifications = true`.
@@ -127,20 +129,20 @@ Run the 11 detection patterns (Pattern 8 is optional). For every grep match, use
 ### Pattern 6: Prefix-Redundant Indexes in Raw SQL (MEDIUM/LOW)
 
 **Gating**: Library == Raw GRDB or Both. **Raw SQL only — skips GRDB DSL `create(index:)` cross-correlation, which would need a parser.**
-**Issue**: SQLite's docs: "Your database schema should never contain two indices where one index is a prefix of the other." Wastes write time and disk.
+**Issue**: SQLite's query-planner docs: "a good rule of thumb is that your database schema should never contain two indices where one index is a prefix of the other." Wastes write time and disk.
 **Search**:
-- `CREATE\s+INDEX.*ON\s+\w+\s*\(`
-**Verify**: For each match, extract `(table, [column_list])`. Compare against every other CREATE INDEX on the same table across all migration files. Flag when one column list is a prefix of another.
+- `CREATE\s+INDEX.*ON\s+\\?["']?\w+\\?["']?\s*\(`
+**Verify**: For each match, extract `(table, [column_list])`. Compare against every other CREATE INDEX on the same table across all migration files. Flag when one column list is a prefix of another. Never flag a shorter index that is `UNIQUE` — it enforces a constraint the longer index does not.
 **Fix**: Drop the prefix-redundant (shorter) index. See `axiom-data (skills/grdb-performance.md)` §6.
 **Limitation in report**: "Raw SQL `CREATE INDEX` only. DSL `t.create(index:)` cross-correlation not analyzed — manually review DSL indexes."
 
 ### Pattern 7: `databaseSelection` as Stored Property (HIGH/HIGH)
 
 **Gating**: Library == Raw GRDB or Both.
-**Issue**: Under Swift 6 strict concurrency, `static let databaseSelection: [any SQLSelectable] = [...]` is a compile error: "not concurrency-safe because non-'Sendable' type '[any SQLSelectable]' may have shared mutable state." Hard build failure on Swift 6 — surfaces immediately, but easy to miss in a `swift -package-mode` reading of older code.
+**Issue**: Under Swift 6 strict concurrency, `static let databaseSelection: [any SQLSelectable] = [...]` is a compile error: "not concurrency-safe because non-'Sendable' type '[any SQLSelectable]' may have shared mutable state." Hard build failure in the Swift 6 language mode; Swift 5 mode compiles it without an error, so the declaration survives until the module moves to Swift 6.
 **Search**:
 - `static\s+let\s+databaseSelection`
-**Verify**: Read matching files; confirm declaration form (not a `static var` computed property).
+**Verify**: Read matching files; confirm declaration form (not a `static var` computed property). A `nonisolated(unsafe) static let` compiles in Swift 6 — report it as LOW, not as a build failure.
 **Fix**: Change to computed property: `static var databaseSelection: [any SQLSelectable] { [Columns.id, Columns.title] }`. See `axiom-data (skills/grdb-performance.md)` §8.
 
 ### Pattern 8 (Optional): Legacy `Record` Subclass (MEDIUM/LOW)
@@ -148,14 +150,14 @@ Run the 11 detection patterns (Pattern 8 is optional). For every grep match, use
 **Gating**: Library == Raw GRDB or Both.
 **Issue**: GRDB 7 actively discourages the `Record` base class. Classes are harder to make `Sendable` for Swift 6 conformance and harder to test.
 **Search**:
-- `:\s*Record\s*\{` — class-based Record subclass
+- `class\s+\w+\s*:\s*Record\b` — class-based Record subclass, including `final class X: Record, Hashable`
 **Verify**: Read matching files; confirm it's a class declaration (not a struct named Record or similar).
 **Fix**: Convert to a struct conforming to `Codable`, `FetchableRecord`, `PersistableRecord` (or `MutablePersistableRecord` for auto-increment IDs). See `axiom-data (skills/grdb-performance.md)` §8.
 
 ### Pattern 9: `INSERT OR REPLACE` Used as an Upsert (HIGH/MEDIUM)
 
 **Gating**: Library == Raw GRDB or Both.
-**Issue**: `INSERT OR REPLACE` — and GRDB's `.replace` conflict policy — **deletes the existing row and inserts a new one**. Columns the insert doesn't supply silently reset to their defaults, `ON DELETE CASCADE` fires and takes child rows with it, the rowid changes, and transaction observers never see the duplicate-row deletion (so observations go stale). Developers reach for it wanting upsert semantics and get delete-then-insert.
+**Issue**: `INSERT OR REPLACE` — and GRDB's `.replace` conflict policy — **deletes the existing row and inserts a new one**. Columns the insert doesn't supply silently reset to their defaults, `ON DELETE CASCADE` fires and takes child rows with it, the rowid changes (unless the primary key is an `INTEGER PRIMARY KEY` the insert supplies), and transaction observers never see the duplicate-row deletion (so observations go stale). Developers reach for it wanting upsert semantics and get delete-then-insert.
 **Search**:
 - `INSERT\s+OR\s+REPLACE` — raw SQL form
 - `REPLACE\s+INTO` — the shorthand alias
@@ -170,8 +172,8 @@ Run the 11 detection patterns (Pattern 8 is optional). For every grep match, use
 **Gating**: Library == Raw GRDB, SQLiteData, or Both. SQLiteData's `@FetchAll` rides GRDB's observation, so it is affected identically.
 **Issue**: SQLite's update hook never fires for `WITHOUT ROWID` tables. A `ValueObservation` on such a table delivers its initial value and then **goes silent permanently** — no error, no warning, no retry. `DatabaseEventObservationStrategy` does not fix it (there is no filtered event to unfilter).
 **Search** — this detector needs correlation, run it in three steps:
-1. `WITHOUT\s+ROWID` — collect the table names each one declares
-2. For each such table, find the record type bound to it: `databaseTableName\s*=\s*"<table>"`, `@Table\("<table>")`, or a type whose name matches the table by GRDB's default convention
+1. `WITHOUT\s+ROWID` (raw SQL), `\.withoutRowID` and `withoutRowID:\s*true` (GRDB DSL `create(table:options:)`) — collect the table names each one declares
+2. For each such table, find the record type bound to it: `databaseTableName[^"\n]*"<table>"` (stored `= "…"` or computed `{ "…" }`), `@Table\("<table>"\)`, or a type whose name matches the table by GRDB's default convention
 3. Grep for observation of those types or tables: `ValueObservation`, `DatabaseRegionObservation`, `@FetchAll`, `@FetchOne`, `@Query` — matching the record type name or table name
 **Verify**: Read both sides. Report only when an observation demonstrably targets a `WITHOUT ROWID` table. Also grep the writers for `notifyChanges\(in:` — if every writer to that table already calls it, the observation works and this is not a finding.
 **Fix**: Make the table a rowid table (drop `WITHOUT ROWID`), or have every writer call `try db.notifyChanges(in: <Table>.all())` inside the same write. See `axiom-data (skills/grdb-performance.md)` §7 and §10.
@@ -185,15 +187,16 @@ Run the 11 detection patterns (Pattern 8 is optional). For every grep match, use
 | GRDB version | Which `WITHOUT ROWID` tables are affected |
 |---|---|
 | Below 7.11.0 | **All** of them |
-| 7.11.0 – 7.11.1 (latest) | Only those whose primary key is **INTEGER** |
+| 7.11.0 – 7.11.1 | Only those whose primary key is **INTEGER** |
+| 7.12.0 and later | None |
 
-7.11.0 fixed the general case. The INTEGER-primary-key case is a separate defect in `Database+Schema.swift`, where an integer primary key is treated as a rowid alias without checking whether the table actually has a rowid. It is **still unfixed in 7.11.1** — the fix is open but unmerged. Symptom: `SQLite error 1: no such column: "rowid"`.
+7.11.0 fixed the general case. The INTEGER-primary-key case is a separate defect in `Database+Schema.swift`, where an integer primary key is treated as a rowid alias without checking whether the table actually has a rowid; 7.12.0 fixed it (GRDB PR #1879). Symptom: `SQLite error 1: no such column: "rowid"`.
 **Search**:
 - Glob `**/Package.resolved`, `**/Package.swift`, `**/*.podspec`, `**/Podfile.lock` — read the resolved GRDB version
 - `\.upsert\(`, `upsertAndFetch\(` — upsert call sites
-- For each `WITHOUT ROWID` table from Pattern 10 step 1, read its `CREATE TABLE` / migration body for an `INTEGER` primary-key column — `INTEGER\s+PRIMARY\s+KEY`, or a GRDB column builder `\.column\(\s*"[^"]+"\s*,\s*\.integer\s*\)[^\n]*primaryKey`
-**Verify**: Resolve the GRDB version first, then apply the table above. On 7.11.0+, report **only** upsert call sites targeting a `WITHOUT ROWID` table with an INTEGER primary key. Below 7.11.0, report any upsert against any `WITHOUT ROWID` table.
-**Fix**: Below 7.11.0, upgrade to 7.11.1. For the INTEGER-primary-key case there is no released fix — change the primary key to `TEXT`/`BLOB`, drop `WITHOUT ROWID` from that table, or replace the upsert with an explicit `INSERT … ON CONFLICT DO UPDATE` written as raw SQL.
+- For each `WITHOUT ROWID` table from Pattern 10 step 1, read its `CREATE TABLE` / migration body for an `INTEGER` primary-key column — `INTEGER\s+PRIMARY\s+KEY`, or a GRDB builder `\.column\(\s*"[^"]+"\s*,\s*\.integer\s*\)[^\n]*primaryKey` or `\.primaryKey\(\s*"[^"]+"\s*,\s*\.integer`
+**Verify**: Resolve the GRDB version first, then apply the table above. On 7.12.0+, this is not a finding. On 7.11.x, report **only** upsert call sites targeting a `WITHOUT ROWID` table with an INTEGER primary key. Below 7.11.0, report any upsert against any `WITHOUT ROWID` table.
+**Fix**: Upgrade to GRDB 7.12.0 or later, which fixes both cases. If the upgrade is not possible, change the primary key to `TEXT`/`BLOB`, drop `WITHOUT ROWID` from that table, or replace the upsert with an explicit `INSERT … ON CONFLICT DO UPDATE` written as raw SQL.
 **Note**: report an unresolvable GRDB version as a LOW-confidence finding with the reason, not as a clean pass.
 
 ## Phase 3: Reason About Performance Completeness
@@ -209,10 +212,10 @@ Using the Framework Map from Phase 1, check for what's *missing*:
 | Does the codebase ever invoke `ValueObservation` with `.immediate` scheduling? | Main-thread stall on view appear | `.immediate` is only for fast queries; on slow ones it blocks the UI |
 | Is `DatabaseRegionObservation` used for cross-process notifications? Or is `ValueObservation` mistakenly used? | Widget shows stale data forever | `ValueObservation` doesn't see external-process writes |
 | Are FTS5 tables present? If yes, is Unicode normalization (NFC, NFKC, transliteration) applied on both index and query? | Silent search misses on Unicode | "café" matches "cafe" by default but Müller↔Mueller and ﬁ↔fi need normalization |
-| Are SQLite transactions for batch operations inside `db.write { }` or `inTransaction { }`? | Slow batch writes; non-atomic on failure | Each statement outside a transaction commits separately; 1000 inserts = 1000 syncs |
+| Are SQLite transactions for batch operations inside `db.write { }` or `inTransaction { }`? | Slow batch writes; non-atomic on failure | Each statement outside a transaction commits separately; 1000 inserts = 1000 commits (and 1000 syncs under rollback journaling) |
 | Are FK columns explicitly indexed (DSL `belongsTo` auto-indexes; raw SQL doesn't)? | Slow JOINs across FK relationships | Often the largest performance bug in a GRDB codebase |
 | Is `PRAGMA optimize=0x10002` applied on connection open, with periodic `PRAGMA optimize`? | Stale-statistics performance degradation | Biggest cheap perf win available |
-| Does any code write through the raw SQLite C API (`sqlite3_exec`, `sqlite3_step`, `db.sqliteConnection`) or from a custom `DatabaseFunction` invoked by a `SELECT`? | Writes GRDB never observes | Observations go stale silently; needs `notifyChanges(in:)` or `requiresDatabaseEventKind = false` |
+| Does any code write through the raw SQLite C API (`sqlite3_exec`, `sqlite3_step`, `db.sqliteConnection`) or from a custom `DatabaseFunction` invoked by a `SELECT`? | Writes GRDB never observes | Observations go stale silently; needs `notifyChanges(in:)` inside the write (a custom `TransactionObserver` can instead return a `databaseEventObservationStrategy` with `requiresDatabaseEventKind = false`; `ValueObservation` and `@FetchAll` cannot) |
 | Are records upserted with the default `.allColumns` strategy against tables the user also edits locally? | Server sync clobbering local edits | `.allColumns` overwrites every column the *record* encodes — adding a property silently widens the blast radius |
 
 Require evidence from the Phase 1 map — don't speculate without reading the code.
@@ -224,8 +227,8 @@ Bump severity for these combinations:
 | Finding A | + Finding B | = Compound | Severity |
 |-----------|------------|-----------|----------|
 | Raw SQL with string interpolation (Pattern 1) | User-controllable input in the same code path | SQL injection vector | CRITICAL |
-| Missing FK index (Pattern 2) | Grep finds a JOIN against that FK column elsewhere in non-migration code | Production query in the 100s of ms instead of < 10ms | HIGH |
-| Missing `observesSuspensionNotifications` (Pattern 5) | Live Activity, background fetch, or watch-face widget extends the backgrounding window | Guaranteed `0xDEAD10CC` in production | CRITICAL |
+| Missing FK index (Pattern 2) | Grep finds a JOIN against that FK column elsewhere in non-migration code | Every such JOIN scans the child table (or builds a transient automatic index) on real user data | HIGH |
+| Missing `observesSuspensionNotifications` (Pattern 5) | Live Activity, background fetch, or watch-face widget extends the backgrounding window | More chances to hold a lock at suspension — `0xDEAD10CC` terminations in production | CRITICAL |
 | No `PRAGMA optimize` hookup (Pattern 3) | Schema with > 5 CREATE INDEX statements (countable via Pattern 6 scan) | Planner picks wrong index on real-user data distributions | HIGH |
 | Missing FK index (Pattern 2) + Missing `PRAGMA optimize` (Pattern 3) | Co-occurring | Compound slowdown — query planner can't pick a usable index because none exists with current stats | HIGH |
 | `databaseSelection` as `static let` (Pattern 7) + Swift package built with Swift 6 mode | Co-occurring with `swift-tools-version: 6.0` or higher in `Package.swift` | Hard compile error blocking build | CRITICAL |
@@ -316,13 +319,12 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details.
 - `execute(sql:)` with interpolation that only injects static identifiers from compile-time constants (e.g., table or column names from a closed enum) — not an injection vector, though stylistically still worth flagging if user input is mixed in
 - `DatabaseQueue` for in-memory databases (`DatabaseQueue()` with no path) — used in tests, not multi-process candidates
 - `Record` subclass in non-SPM-vendored vendor code that the file-exclude list doesn't cover
-- Missing `PRAGMA optimize` in SQLiteData-only apps (SQLiteData handles it internally; gated out at Phase 1)
 - Missing WAL for read-only `DatabaseQueue` against bundled resources — read-only intent + no app-group
 - Anti-patterns in `*Tests.swift` files (excluded by file filter, but reaffirm if accidentally surfaced)
 - `INSERT OR REPLACE` where delete-then-insert is the intended semantics — full-row cache replacement, or a table with no unlisted columns, no cascading FK, and no observation (Pattern 9)
 - A `WITHOUT ROWID` table that is written but never observed — the schema choice is correct there, and §7 recommends it (Pattern 10)
 - A `WITHOUT ROWID` table whose every writer already calls `notifyChanges(in:)` — the observation works as intended (Pattern 10)
-- Upsert against a `WITHOUT ROWID` table with a **non-INTEGER** primary key on GRDB 7.11.0+ — fixed upstream; check the resolved version *and* the primary-key type before flagging (Pattern 11)
+- Any upsert against a `WITHOUT ROWID` table on GRDB 7.12.0+, or one with a **non-INTEGER** primary key on 7.11.x — fixed upstream; check the resolved version *and* the primary-key type before flagging (Pattern 11)
 
 **Phase-3 caveats (not Phase-2 false positives):**
 
@@ -371,4 +373,4 @@ Explicit command: Users can also invoke this agent directly with `axiom-audit-gr
 
 ## Scope
 
-Detects raw SQL string interpolation, missing FK indexes (raw SQL), missing PRAGMA optimize for raw-GRDB apps, journal mode mismatch for app-group DBs, missing observesSuspensionNotifications for shared DBs, prefix-redundant indexes (raw SQL), legacy Record subclass usage, INSERT OR REPLACE misused as upsert, observation on WITHOUT ROWID tables, WITHOUT ROWID upsert bugs.
+Detects raw SQL string interpolation, missing FK indexes (raw SQL), missing PRAGMA optimize, journal mode mismatch for app-group DBs, missing observesSuspensionNotifications for shared DBs, prefix-redundant indexes (raw SQL), legacy Record subclass usage, INSERT OR REPLACE misused as upsert, observation on WITHOUT ROWID tables, WITHOUT ROWID upsert bugs.

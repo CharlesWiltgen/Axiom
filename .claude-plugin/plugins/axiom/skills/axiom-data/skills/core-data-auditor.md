@@ -40,8 +40,8 @@ Grep for:
 Grep for:
   - `viewContext` — Main thread context
   - `newBackgroundContext` — Background context creation
-  - `perform {`, `performAndWait` — Safe context access
-  - `NSManagedObjectContext(concurrencyType:` — Direct context creation
+  - `\.perform\s*[({]`, `performAndWait`, `performBackgroundTask` — Safe context access
+  - `NSManagedObjectContext\(\s*(concurrencyType:|\.(privateQueue|mainQueue))` — Direct context creation
   - `.automaticallyMergesChangesFromParent` — Cross-context merge
   - `.mergePolicy` — Conflict resolution
 ```
@@ -72,7 +72,7 @@ Run all 5 existing detection categories. For every grep match, use Read to verif
 
 **Pattern**: Missing lightweight migration options on persistent store
 **Search**: `NSPersistentStoreCoordinator`, `addPersistentStore` — check for `NSMigratePersistentStoresAutomaticallyOption` and `NSInferMappingModelAutomaticallyOption`. Also check `NSPersistentStoreDescription` for `shouldMigrateStoreAutomatically`.
-**Issue**: 100% of users crash on app launch when schema changes without migration options
+**Issue**: After a model change, every existing user's store fails to open — with migration off, "attempting to load the store produces an error" (Apple) — and that becomes a launch crash wherever the error path is `try!` or `fatalError`
 **Fix**: Add migration options to store configuration
 ```swift
 let options = [
@@ -88,9 +88,9 @@ try coordinator.addPersistentStore(ofType: NSSQLiteStoreType, configurationName:
 **Pattern**: NSManagedObject accessed outside proper context
 **Search**:
   - `DispatchQueue` with `NSManagedObject`, `NSManagedObjectContext` access
-  - `Task {` or `Task.detached` with managed object access (not objectID)
-  - `context.save()` outside of `perform {` blocks on a private-queue context (requires Read verification)
-  - `newBackgroundContext`, `NSManagedObjectContext(concurrencyType:` — the private-queue contexts, whose every operation needs `perform`/`performAndWait`
+  - `\bTask\s*[({]` or `Task\.detached` with managed object access (not objectID)
+  - `\.save\(\)` outside of `perform` blocks on a private-queue context (requires Read verification; a `performBackgroundTask { }` block counts as `perform`)
+  - `newBackgroundContext`, `NSManagedObjectContext\(\s*(concurrencyType:|\.(privateQueue|mainQueue))` — context creation; every operation on a private-queue context needs `perform`/`performAndWait`
 **Verify**: `perform {` / `performAndWait` is required for a private-queue context, and for any access from a thread other than the context's own. `viewContext` work on the main thread needs no wrapper — it is documented as "the main queue's managed object context".
 **Issue**: Cross-thread object and context use corrupts state and crashes unpredictably; with `-com.apple.CoreData.ConcurrencyDebug 1` it traps on the offending access rather than reporting a named object.
 **Fix**: Use `context.perform { }` for private-queue contexts and for any access from another thread; pass objectID across threads
@@ -111,7 +111,7 @@ Task.detached {
 **Pattern**: Relationship access in loops without prefetching
 **Search**: `NSFetchRequest` followed by loops — check for `relationshipKeyPathsForPrefetching`
 **Verify**: Count fetch requests with loops vs those with prefetching configured
-**Issue**: 1000 items = 1000 extra database queries, 30x slower
+**Issue**: 1000 items = 1000 extra database queries
 **Fix**: Add prefetching before fetch
 ```swift
 request.relationshipKeyPathsForPrefetching = ["posts"]
@@ -121,12 +121,14 @@ request.relationshipKeyPathsForPrefetching = ["posts"]
 
 **Pattern**: Dangerous operations that destroy data
 **Search**:
-  - `try!` with `addPersistentStore`, `coordinator`, `context.save`
-  - `FileManager.*removeItem` near store URLs or "persistent" strings
-  - `context.save()` without `try`/`throws` wrapping
+  - `try!` with `addPersistentStore`, `coordinator`, `.save()`
+  - `\.removeItem\(` near store URLs or "persistent" strings, and `destroyPersistentStore` — store deletion
+  - `try\?\s*\S*\.save\(\)` — a save whose error is discarded (a save without `try` does not compile, so it cannot occur)
+  - `try\?\s+await\s+\S*\.perform` — a `try?` around a `perform` block, which discards the error of a `save()` inside it (Read the block)
+  - `fatalError` inside a `loadPersistentStores` completion — the Xcode template's placeholder, whose own comment says "You should not use this function in a shipping application". Rate it HIGH, not CRITICAL: it crashes at launch whenever the store fails to load, but leaves the store file on disk
   - `func saveContext` — Read body, check for error handling
 **Issue**: Permanent data loss for all users, or crash on any save/load error
-**Fix**: Replace `try!` with do/catch, remove or gate store deletion behind `#if DEBUG`
+**Fix**: Replace `try!` with do/catch, remove or gate store deletion behind `#if DEBUG`, and replace a store-load `fatalError` with error reporting and a recovery path
 
 ### 5. Performance Issues (LOW/MEDIUM)
 
@@ -142,13 +144,13 @@ Using the Core Data Architecture Map from Phase 1 and your domain knowledge, che
 
 | Question | What it detects | Why it matters |
 |----------|----------------|----------------|
-| Is merge policy configured on all contexts? | Missing conflict resolution | Without a merge policy, conflicting saves fail with an NSMergeConflict error instead of resolving gracefully |
+| Is merge policy configured on all contexts? | Missing conflict resolution | Without a merge policy, the default `NSErrorMergePolicy` makes a conflicting save fail with an error instead of resolving it |
 | Is `automaticallyMergesChangesFromParent` enabled on viewContext? | Stale UI | Background saves don't appear in UI until manual refresh — users think data wasn't saved |
 | Are background contexts used for heavy work (imports, batch updates), or is viewContext used everywhere? | Singleton context anti-pattern | viewContext is main thread — heavy work on it freezes the UI |
 | Are objectIDs used to pass references across contexts/threads? | Unsafe object passing | Passing NSManagedObject across threads causes crashes; objectID is the safe transfer mechanism |
-| Do all relationships have appropriate delete rules (Cascade, Nullify, Deny)? | Orphaned data or unexpected cascades | Default "No Action" leaves orphans; unintended "Cascade" deletes more than expected |
-| Is batch saving used for bulk imports, or does each insert trigger a save? | Save-per-insert pattern | Saving after each of 1000 inserts is 100x slower than one batch save |
-| Are batch deletes (`NSBatchDeleteRequest`) used for bulk removal, or fetch-then-delete loops? | Fetch-then-delete anti-pattern | Fetching 10,000 objects into memory to delete them is 100x slower and uses 100x more memory than a batch delete |
+| Do all relationships have appropriate delete rules (Cascade, Nullify, Deny)? | Orphaned data or unexpected cascades | The default is Nullify; "No Action" leaves objects referencing one that no longer exists; unintended "Cascade" deletes more than expected |
+| Is batch saving used for bulk imports, or does each insert trigger a save? | Save-per-insert pattern | Saving after each insert pays a store write per object where one save per batch pays one |
+| Are batch deletes (`NSBatchDeleteRequest`) used for bulk removal, or fetch-then-delete loops? | Fetch-then-delete anti-pattern | Fetch-then-delete loads every object into memory; `NSBatchDeleteRequest` deletes in the SQLite store "without loading them into memory" (Apple) |
 | Are @FetchRequest or NSFetchedResultsController used for UI, or raw fetches in view bodies? | Fetching in view body | Raw fetches fire on every SwiftUI render, causing redundant database queries |
 
 Require evidence from the Phase 1 map — don't speculate without reading the code.
@@ -159,10 +161,10 @@ Bump severity for these combinations:
 
 | Finding A | + Finding B | = Compound | Severity |
 |-----------|------------|-----------|----------|
-| Missing migration options | Multiple model versions in .xcdatamodeld | Guaranteed 100% crash rate on update | CRITICAL |
-| Missing merge policy | CloudKit sync enabled | Silent data loss on sync conflicts | CRITICAL |
+| Missing migration options | Multiple model versions in .xcdatamodeld | Every upgrading user's store fails to open | CRITICAL |
+| Missing merge policy | CloudKit sync enabled | Saves that conflict with sync imports fail; the edits are lost wherever the save error is discarded | CRITICAL |
 | viewContext on background thread | No perform block wrapping | Random thread-confinement crash | CRITICAL |
-| N+1 queries | Large dataset + scrolling UI (List/LazyVStack) | Visible scroll jank, 30x slower | HIGH |
+| N+1 queries | Large dataset + scrolling UI (List/LazyVStack) | Visible scroll jank | HIGH |
 | try! on save/load | Any error path possible | Instant crash with no recovery | CRITICAL |
 | Missing background context | Bulk import or batch operation | UI freeze during data operations | HIGH |
 | Missing automaticallyMergesChangesFromParent | Background context saves | UI shows stale data until manual refresh | HIGH |
@@ -190,7 +192,7 @@ Cross-auditor overlap notes:
 ```
 
 Scoring:
-- **PRODUCTION READY**: Migration configured, >90% of private-queue context operations wrapped in perform/performAndWait, no try!, no store deletion, merge policy set
+- **PRODUCTION READY**: Migration configured, >90% of private-queue context operations wrapped in perform/performAndWait, no try!, no unguarded store deletion, merge policy set
 - **NEEDS HARDENING**: Migration configured, some perform gaps or missing batch size, no CRITICAL issues
 - **UNSAFE**: Missing migration options, OR thread-confinement violations, OR try! on persistence operations, OR unguarded store deletion
 
@@ -242,7 +244,6 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details
 - One-time migration scripts not in production code paths
 - Background context access with proper `perform` blocks
 - Small loops (< 10 iterations) without prefetching
-- `fatalError` in `loadPersistentStores` completion (standard pattern for unrecoverable launch failure)
 - SwiftData @Query usage (not Core Data)
 
 ## Related

@@ -34,9 +34,9 @@ Skip: `*Tests.swift`, `*Previews.swift`, `*/Pods/*`, `*/Carthage/*`, `*/.build/*
 ```
 Glob: **/*.swift (excluding test/vendor paths)
 Grep for:
-  - `@Model\s+(final\s+)?class\s+\w+` — every @Model class declaration
-  - `@Attribute(` — attribute customization
-  - `@Relationship(` — relationship declarations and inverses
+  - `@Model\b` — every @Model class, including the Xcode template's spelling with `@Model` on its own line above `final class`; Read each match for the class name
+  - `@Attribute\(` — attribute customization
+  - `@Relationship\b` — relationship declarations and inverses
   - `@Transient` — properties excluded from persistence
 ```
 
@@ -44,13 +44,13 @@ Grep for:
 
 ```
 Grep for:
-  - `ModelContainer(` — container construction sites
-  - `ModelConfiguration(` — configuration (App Group, CloudKit, in-memory)
-  - `.modelContainer(` — view modifier hookup
-  - `@Environment(\.modelContext)` — UI-side context use
-  - `ModelContext(` — explicit (often background) context creation
+  - `ModelContainer\(` — container construction sites
+  - `ModelConfiguration\(` — configuration (App Group, CloudKit, in-memory)
+  - `\.modelContainer\(` — view modifier hookup
+  - `@Environment\(\\\.modelContext\)` — UI-side context use
+  - `ModelContext\(` — explicit (often background) context creation
   - `mainContext` — explicit main-context access
-  - `isAutosaveEnabled` — autosave configuration
+  - `[aA]utosaveEnabled` — autosave configuration (`isAutosaveEnabled:` on `.modelContainer`, `autosaveEnabled` on a context)
 ```
 
 ### Step 3: Identify Migration Surface
@@ -59,9 +59,9 @@ Grep for:
 Grep for:
   - `VersionedSchema` — schema versions
   - `static (var|let) versionIdentifier` — version markers
-  - `static var models` — model arrays per version
+  - `static\s+(var|let)\s+models\b` — model arrays per version
   - `SchemaMigrationPlan` — migration plan
-  - `MigrationStage.lightweight`, `MigrationStage.custom` — stage types
+  - `\.(lightweight|custom)\(\s*(fromVersion:|$)` — stage types, whether written `MigrationStage.custom(…)` or `.custom(…)` inside `stages`
   - `willMigrate`, `didMigrate` — custom migration hooks
 ```
 
@@ -71,7 +71,7 @@ Grep for:
 Grep for:
   - `cloudKitDatabase:` — CloudKit configuration on ModelConfiguration
   - `.externalStorage` — large-blob attribute storage
-  - `groupContainer`, `.identifier("group.` — shared App Group container access
+  - `groupContainer`, `\.identifier\("group\.` — shared App Group container access
   - `isStoredInMemoryOnly` — in-memory storage (test or transient)
 ```
 
@@ -95,24 +95,25 @@ Run all 9 detection patterns. For every grep match, use Read to verify the surro
 
 **Issue**: Models omitted from `static var models` are silently dropped during migration → permanent data loss.
 **Search**:
-- `@Model\s+(final\s+)?class\s+\w+` — collect all @Model class names
-- `static\s+var\s+models:` — collect VersionedSchema model arrays
+- `@Model\b` — collect all @Model class names (Read the declaration, which may start on the next line)
+- `static\s+(var|let)\s+models\b` — collect VersionedSchema model arrays
 **Verify**: Every @Model class must appear in at least one VersionedSchema's `models` array. Read the schema files to confirm each class is registered.
 **Fix**: Add the missing class to the appropriate VersionedSchema's models array.
 
 ### Pattern 2: Many-to-Many Relationship Without Default (CRITICAL/HIGH)
 
 **Issue**: Missing `= []` on array relationship properties causes decode crashes when SwiftData reads nil.
-**Search**: `@Relationship.*\[.*\]`
-**Verify**: Read matching files; check for `= []` on the same line or following property declaration.
+**Search**: `var\s+\w+\s*:\s*\[[\w.]+\]\s*($|//)` — array properties with no initializer, including those whose `@Relationship(…)` sits on the line above
+**Verify**: Read matching files; keep only stored properties declared inside a `@Model` class whose element type is a `@Model` class. Discard `@Query` properties, view and struct properties, and locals.
 **Fix**: `@Relationship var tags: [Tag] = []`
 
 ### Pattern 3: Fetch in didMigrate Instead of willMigrate (CRITICAL/HIGH)
 
-**Issue**: `didMigrate` runs after schema changes — fetching the *old* shape there fails. Data access for migration must happen in `willMigrate`.
+**Issue**: `didMigrate` runs after schema changes — fetching the *old* shape there fails. Access to the old schema's data must happen in `willMigrate`.
 **Search**:
 - `didMigrate`, `willMigrate` — locate the custom-migration hooks
-- `context\.fetch\(`, `FetchDescriptor<` — locate the fetches, then Read which hook each sits in
+- `context\.fetch\(`, `FetchDescriptor<` — locate the fetches, then Read which hook each sits in and which schema version's type it fetches
+**Verify**: Flag a `didMigrate` fetch only when it names a type from the stage's `fromVersion` schema. Fetching the `toVersion` schema's types in `didMigrate` (to fill new properties, say) is correct.
 **Fix**: Move data access into `willMigrate`; reserve `didMigrate` for new-schema operations.
 
 ### Pattern 4: Detached Task Capturing @Environment ModelContext (HIGH/HIGH)
@@ -136,22 +137,22 @@ Run all 9 detection patterns. For every grep match, use Read to verify the surro
 ### Pattern 6: Updating Both Sides of Bidirectional Relationship (HIGH/MEDIUM)
 
 **Issue**: SwiftData manages inverse relationships automatically. Manual updates on both sides cause duplicates or inconsistent state.
-**Search**: `@Relationship\(.*inverse:`
+**Search**: `inverse:\s*\\`
 **Verify**: Read matching files; check for code that sets/appends on both the relationship and its inverse.
 **Fix**: Set only one side; SwiftData maintains the inverse.
 
 ### Pattern 7: N+1 in Relationship Loops (MEDIUM/MEDIUM)
 
 **Issue**: Accessing relationship properties inside loops triggers a fetch per iteration. 1000 items × 1 access = 1000 extra queries.
-**Search**: `for\s+\w+\s+in\s+\w+\s*\{`
+**Search**: `for\s+.+?\s+in\s+.+\{` (also matches tuple patterns, `.enumerated()`, `self.items`, `try context.fetch(…)`)
 **Verify**: Read matching files; check for relationship property access inside the loop body.
-**Fix**: Use `#Predicate` with relationship filtering, or batch-fetch related objects up front.
+**Fix**: Set `relationshipKeyPathsForPrefetching` on the `FetchDescriptor` (`descriptor.relationshipKeyPathsForPrefetching = [\.tags]`), use `#Predicate` with relationship filtering, or batch-fetch related objects up front.
 
 ### Pattern 8: Over-Indexing (MEDIUM/LOW)
 
-**Issue**: Each `#Index` declaration slows writes and grows storage. 5+ indexes on one model degrades insert-heavy workloads.
+**Issue**: Each index slows writes and grows storage. 5+ indexes on one model degrades insert-heavy workloads.
 **Search**: `#Index<` — freestanding index macro declarations
-**Verify**: Count `#Index` declarations per model. Flag models with 5+.
+**Verify**: A model can hold only one `#Index` (a second fails to compile: "#Index can only be used once per PersistentModel"), so count the arguments inside it — each array, or each `.binary(…)`/`.rtree(…)`, is one index. Flag models with 5+.
 **Fix**: Index only properties used in predicates and sort descriptors. 2-3 per model is typical. Each array argument is one index — `#Index<Track>([\.genre], [\.releaseDate])` declares two, `#Index<Track>([\.genre, \.releaseDate])` declares one compound index.
 
 ### Pattern 9: Batch Insert Without Chunking (MEDIUM/MEDIUM)
@@ -172,8 +173,8 @@ Using the SwiftData Map from Phase 1 and your domain knowledge, check for what's
 | Is every @Model class registered in at least one VersionedSchema? | Orphan models | Models defined but unregistered crash at container init or vanish silently |
 | Does the SchemaMigrationPlan cover the full path from oldest supported version to current? | Migration gaps | Users on intermediate versions skip stages and crash on launch |
 | Are background work paths using a context created from `ModelContainer`, not the @Environment context? | Hidden MainActor confinement | Code that "looks" backgrounded silently runs on main and races with UI |
-| If CloudKit sync is configured, do all @Model classes meet CloudKit requirements (no required relationships, all attributes have defaults)? | Sync failures | A single non-conforming model disables sync for the entire container |
-| Are #Predicate strings updated when property names change? | Stale predicates | Renamed property → silently empty fetch results, never throws |
+| If CloudKit sync is configured, do all @Model classes meet CloudKit requirements (relationships optional, with an inverse SwiftData can infer or that the code sets before saving, attributes optional or defaulted, no `.unique` attributes, no `.deny` delete rule)? | Sync failures | One non-conforming model can keep the whole store from opening: a non-optional attribute without a default makes `ModelContainer` creation throw ("CloudKit integration requires that all attributes be optional, or have a default value set") |
+| Does every renamed stored property carry `@Attribute(originalName:)` (or `@Relationship(originalName:)`) naming its previous name? | Unmapped renames | Without the previous name the schema has no link between the old and new property, so migration cannot carry the old values over (a stale `#Predicate` is not the risk — it fails to compile) |
 | Are large @Attribute(.externalStorage) blobs cleaned up when their owning model is deleted? | Storage leaks | External files persist after deletion, growing app container indefinitely |
 | Is `ModelContainer.erase()` (or a store-file delete) reachable from a production path? | Accidental data wipe | Erasing the container removes every user record — it must be a debug-only affordance |
 | Are FetchDescriptor calls in views paired with sortBy when ordering matters? | Non-deterministic UI | List/ForEach without sort shows different orders across runs |
@@ -191,7 +192,7 @@ Bump severity for these combinations:
 | Missing models in VersionedSchema (Pattern 1) | Production app with active users | Silent data loss across versions, no error surfaced | CRITICAL |
 | Detached task on @Environment context (Pattern 4) | Missing save() on a hand-made or `@ModelActor` context in the same flow (Pattern 5) | Data races AND lost work — both correctness and durability fail | CRITICAL |
 | Array relationship without default (Pattern 2) | CloudKit sync configured | Sync conflicts on empty arrays cascade through dependent records | HIGH |
-| Over-indexing (Pattern 8) | Insert-heavy model (loop with .insert) | Each insert pays N index updates → batch import becomes orders of magnitude slower | HIGH |
+| Over-indexing (Pattern 8) | Insert-heavy model (loop with .insert) | Each insert pays N index updates → batch import slows with every index | HIGH |
 | N+1 in loop (Pattern 7) | List/ForEach view binding | UI freeze AND high CPU — user sees both jank and battery drain | HIGH |
 | Updating both sides (Pattern 6) | @Relationship array | Duplicate entries grow the array on every set | HIGH |
 | Fetch in didMigrate (Pattern 3) | Multi-stage migration plan | Failure compounds — migration partially succeeds before crashing | HIGH |
@@ -214,12 +215,12 @@ Cross-auditor overlap notes:
 | Context isolation | Background work uses dedicated ModelContext (yes/no) |
 | Background-context saves | M of N hand-made or `@ModelActor` contexts save after mutating (Z%) |
 | CloudKit conformance | All models meet CloudKit requirements (yes/no/N/A) |
-| Indexes per model | M #Index declarations across N models |
+| Indexes per model | M indexes (arguments to `#Index`) across N models |
 | **Health** | **SAFE / FRAGILE / DANGEROUS** |
 
 Scoring:
 - **SAFE**: No CRITICAL issues, every @Model registered in a VersionedSchema, background work uses dedicated contexts, migration plan covers all supported versions, every hand-made or `@ModelActor` context saves its mutations.
-- **FRAGILE**: No CRITICAL issues, but some MEDIUM patterns (over-indexing, N+1 loops, missing chunking) or completeness gaps (stale predicates, missing sortBy).
+- **FRAGILE**: No CRITICAL issues, but some MEDIUM patterns (over-indexing, N+1 loops, missing chunking) or completeness gaps (unmapped renames, missing sortBy).
 - **DANGEROUS**: Any CRITICAL issue (missing schema models, decode-crashing relationships, fetch in didMigrate, race + data-loss compounds).
 
 ## Output Format
@@ -255,7 +256,7 @@ Scoring:
 ## Recommendations
 1. [Immediate actions — CRITICAL fixes before next release]
 2. [Short-term — HIGH fixes (background context isolation, save discipline)]
-3. [Long-term — completeness gaps from Phase 3 (CloudKit conformance, predicate freshness)]
+3. [Long-term — completeness gaps from Phase 3 (CloudKit conformance, rename mapping)]
 4. [Test plan — migration testing on production-size data, multi-version upgrade path]
 ```
 
@@ -267,10 +268,11 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details.
 ## False Positives (Not Issues)
 
 - Array properties that aren't `@Relationship` (plain `[String]`, `[Int]`)
+- `@Query var items: [Item]` — a fetch result in a view, not a relationship
 - `context.insert` in `*Tests.swift` test fixtures
 - Single-item inserts (no chunking needed)
 - `.modelContainer(...)` with `isAutosaveEnabled: true` (the default) and no explicit `save()`
-- 5+ `#Index` declarations on a read-heavy, never-inserted reference table
+- 5+ indexes on a read-heavy, never-inserted reference table
 - In-memory containers (`isStoredInMemoryOnly: true`) where migration concerns don't apply
 
 ## Related

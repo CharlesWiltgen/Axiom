@@ -74,23 +74,24 @@ Run all 7 existing detection patterns. For every grep match, use Read to verify 
 
 **Pattern**: API keys, secrets, or tokens in source code
 **Search**:
-- `apiKey.*=.*"[^"]+"`, `api_key.*=.*"[^"]+"`, `secret.*=.*"[^"]+"`, `token.*=.*"[^"]+"`, `password.*=.*"[^"]+"`
+- `(?i)apiKey.*=.*"[^"]+"`, `(?i)api_key.*=.*"[^"]+"`, `(?i)secret.*=.*"[^"]+"`, `(?i)token.*=.*"[^"]+"`, `(?i)password.*=.*"[^"]+"` (case-insensitive, so `clientSecret`, `accessToken` and `API_KEY` match)
+- Labeled arguments and dictionary literals: `(?i)(api[_-]?key|secret|token|password)\w*"?\s*:\s*"[^"]+"` (`Config(apiKey: "…")`, `["X-Api-Key": "…"]`), and `"Bearer [A-Za-z0-9._~+/-]{8,}"` for a literal bearer token
 - AWS: `AKIA[0-9A-Z]{16}`
 - OpenAI: `\bsk-(proj-)?[A-Za-z0-9_-]{20,}`
 - GitHub: `ghp_[a-zA-Z0-9]{36}`, `github_pat_[A-Za-z0-9_]{22,}`
 - PEM: `-----BEGIN.*PRIVATE KEY-----`
 
 **Issue**: Keys are extractable from binary via `strings` or Hopper
-**Fix**: Move to Keychain, environment variables, or server-side proxy
+**Fix**: Keep the secret on a server (proxy the call, or issue short-lived per-user tokens) and store any token the app receives in the Keychain. Xcode scheme environment variables are set only when Xcode launches the process, and a key the app writes into the Keychain still ships in the binary.
 
 ### 2. Missing Privacy Manifest (CRITICAL/HIGH — App Store Rejection)
 
 **Pattern**: Required Reason API used without PrivacyInfo.xcprivacy
 **Search**: Glob `**/PrivacyInfo.xcprivacy`. If missing, grep for:
 - `UserDefaults`, `NSUserDefaults` → NSPrivacyAccessedAPICategoryUserDefaults
-- `FileManager.*contentsOfDirectory`, `creationDate`, `modificationDate` → NSPrivacyAccessedAPICategoryFileTimestamp
+- `creationDate`, `(?i)modificationDate`, `\b(f|l)?stat(at)?\(`, `getattrlist` → NSPrivacyAccessedAPICategoryFileTimestamp
 - `systemUptime`, `ProcessInfo.*systemUptime`, `mach_absolute_time` → NSPrivacyAccessedAPICategorySystemBootTime
-- `volumeAvailableCapacity`, `fileSystemFreeSize` → NSPrivacyAccessedAPICategoryDiskSpace
+- `volumeAvailableCapacity`, `volumeTotalCapacity`, `systemFreeSize`, `systemSize`, `statv?fs\(` → NSPrivacyAccessedAPICategoryDiskSpace
 - `activeInputModes` → NSPrivacyAccessedAPICategoryActiveKeyboards
 - `UIDevice.*identifierForVendor` → tracking considerations
 
@@ -101,9 +102,9 @@ Run all 7 existing detection patterns. For every grep match, use Read to verify 
 
 **Pattern**: Auth tokens in @AppStorage/UserDefaults
 **Search**:
-- `@AppStorage.*token`, `@AppStorage.*key`, `@AppStorage.*secret`
-- `UserDefaults.*token`, `UserDefaults.*apiKey`, `UserDefaults.*password`
-- `UserDefaults\.standard\.set.*token`
+- `(?i)@AppStorage.*token`, `(?i)@AppStorage.*key`, `(?i)@AppStorage.*secret`
+- `(?i)UserDefaults.*token`, `(?i)UserDefaults.*apiKey`, `(?i)UserDefaults.*password`
+- `(?i)UserDefaults\.standard\.set.*token`
 
 **Issue**: UserDefaults is unencrypted — accessible via backup extraction and jailbreak
 **Fix**: Keychain with `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`
@@ -113,22 +114,23 @@ Run all 7 existing detection patterns. For every grep match, use Read to verify 
 **Pattern**: Cleartext network transmission
 **Search**:
 - `http://[a-zA-Z]` — HTTP URLs (excluding comments, strings used for tests)
-- `NSAllowsArbitraryLoads.*true` — global ATS bypass
+- `NSAllowsArbitraryLoads` — global ATS bypass; in an XML plist the `<true/>` value sits on the next line, so Read the line after each match
 - `NSExceptionAllowsInsecureHTTPLoads` — per-domain HTTP exception
 
 **Issue**: Data in cleartext; App Store requires ATS exception justification
 **Fix**: Switch to HTTPS or add justified per-domain NSExceptionDomains entry
-**Note**: Exclude `http://localhost`, `http://127.0.0.1`, and documentation strings.
+**Note**: Exclude `http://localhost`, `http://127.0.0.1`, documentation strings, and the `http://www.apple.com/DTDs/PropertyList-1.0.dtd` DOCTYPE that every XML plist carries.
 
 ### 5. Sensitive Data in Logs (MEDIUM/HIGH)
 
 **Pattern**: Credentials or PII in log output
 **Search**:
-- `print.*password`, `print.*token`, `print.*apiKey`
-- `Logger.*password`, `Logger.*token`
-- `os_log.*password`, `os_log.*token`
-- `NSLog.*password`, `NSLog.*token`
+- `(?i)print.*password`, `(?i)print.*token`, `(?i)print.*apiKey`
+- `(?i)logger.*password`, `(?i)logger.*token` (matches `logger.info(`, `self.logger.error(`, `Logger.auth.debug(` and `Logger().notice(`)
+- `(?i)os_log.*password`, `(?i)os_log.*token`
+- `(?i)NSLog.*password`, `(?i)NSLog.*token`
 
+**Verify**: Read each `Logger` / `os_log` match. The unified logging system redacts interpolated dynamic strings and objects by default, so `logger.info("token \(token)")` is already redacted; report it only when the value carries `privacy: .public` (`%{public}` in an `os_log` format string).
 **Issue**: Logs visible via Console.app, sysdiagnose; included in crash reports
 **Fix**: Remove, redact, or use `Logger` with `privacy: .private` / `.sensitive`
 
@@ -147,7 +149,7 @@ Run all 7 existing detection patterns. For every grep match, use Read to verify 
 **Pattern**: URLSession without certificate pinning for sensitive endpoints
 **Search**:
 - `URLSession\.shared`, `URLSessionConfiguration\.default` in files handling auth/payments
-- Absence of `SecTrust`, `TrustKit`, or custom `urlSession(_:didReceive:completionHandler:)`
+- Absence of `SecTrust`, `TrustKit`, custom `urlSession(_:didReceive:completionHandler:)`, or an `NSPinnedDomains` entry under `NSAppTransportSecurity` in Info.plist
 
 **Issue**: MITM vulnerability for high-value traffic
 **Fix**: Implement URLSessionDelegate with certificate or public-key pinning for auth/payment endpoints
@@ -161,9 +163,9 @@ Using the Security & Privacy Map from Phase 1 and your domain knowledge, check f
 |----------|----------------|----------------|
 | Does every Required Reason API found in Phase 1 have a matching declaration in PrivacyInfo.xcprivacy with a valid reason code? | Partial manifest coverage | Apple rejects builds where one API is declared but others are used without declaration |
 | Are third-party SDK privacy manifests accounted for (do bundled SDKs from Pods/SPM each ship their own PrivacyInfo.xcprivacy)? | Missing SDK manifests | Since Spring 2024, common SDKs (Firebase, Alamofire, etc.) must ship manifests — missing ones trigger rejection |
-| If the app uses any CryptoKit/CommonCrypto symbols, is `ITSAppUsesNonExemptEncryption` declared in Info.plist? | Missing export compliance | App Store Connect blocks submission pending manual export review |
+| If the app uses any CryptoKit/CommonCrypto symbols, is `ITSAppUsesNonExemptEncryption` declared in Info.plist? | Missing export compliance | App Store Connect walks you through the export compliance questionnaire on every upload |
 | Are all entitlements declared in `.entitlements` actually used in code (Keychain sharing, App Groups, iCloud, HealthKit, Camera)? | Over-broad entitlements | Unused entitlements expand attack surface and raise reviewer suspicion |
-| Are all usage descriptions (NSCameraUsageDescription, NSPhotoLibraryUsageDescription, NSLocationWhenInUseUsageDescription, etc.) present for every privacy-sensitive API actually called? | Missing descriptions | Runtime crash when the permission prompt tries to present without a description |
+| Are all usage descriptions (NSCameraUsageDescription, NSPhotoLibraryUsageDescription, NSLocationWhenInUseUsageDescription, etc.) present for every privacy-sensitive API actually called? | Missing descriptions | The system terminates the app (camera, microphone, photo library) or ignores the request (location's `requestWhenInUseAuthorization` does nothing) |
 | Do all network endpoints handling credentials, tokens, or user content use HTTPS (not just "most")? | Mixed-transport leak | One HTTP endpoint transmitting a token is sufficient for credential interception |
 | Is there a Keychain migration path for tokens previously stored in UserDefaults/AppStorage? | Dangling plaintext | Upgrade users still carry plaintext tokens even after the codebase moves to Keychain |
 | Does the app use `@Environment(\.scenePhase)` or UIApplication backgrounding to clear sensitive screens from snapshots? | Screen capture leak | Task switcher snapshot exposes account numbers, messages, credentials |
@@ -182,10 +184,10 @@ Bump severity for these combinations:
 | Insecure token storage (AppStorage) | No Keychain migration path | Every upgrade user still exposed; fix is incomplete | HIGH |
 | Missing Privacy Manifest | Required Reason API in use | Guaranteed App Store Connect rejection | CRITICAL |
 | ATT API called | Missing NSUserTrackingUsageDescription | App crash + App Store rejection | CRITICAL |
-| Sensitive data in logs | No privacy levels on Logger | Data in sysdiagnose, crash reports, visible to support tooling | HIGH |
-| Crypto in use | Missing ITSAppUsesNonExemptEncryption | Submission blocked pending export review (2-3 day delay) | HIGH |
+| Sensitive data in logs | Logged with `privacy: .public` (or `%{public}` in `os_log`) | Data in sysdiagnose, crash reports, visible to support tooling | HIGH |
+| Crypto in use | Missing ITSAppUsesNonExemptEncryption | Every upload stops at the export compliance questionnaire until it is answered | HIGH |
 | Unused entitlements | Keychain sharing claimed | Expanded attack surface + reviewer scrutiny | MEDIUM |
-| Missing usage description | Privacy-sensitive API called | Runtime crash when permission prompt presents | CRITICAL |
+| Missing usage description | Privacy-sensitive API called | App terminated by the system, or the permission request silently ignored (location) | CRITICAL |
 | HTTPS used everywhere | But one HTTP endpoint for "non-sensitive" data | If that endpoint carries cookies/auth headers, full session hijack possible | HIGH |
 | Third-party SDK present | No SDK privacy manifest | Rejection cites SDK, not your code — harder to diagnose | HIGH |
 
@@ -193,7 +195,7 @@ Cross-auditor overlap notes:
 - Insecure token storage → compound with `storage-auditor`
 - HTTP endpoints carrying auth → compound with `networking-auditor`
 - Crypto export compliance → often surfaces with `iap-auditor` (receipt validation)
-- Unused entitlements → compound with `axiom-build` (code signing / provisioning)
+- Unused entitlements → compound with `axiom-security (skills/code-signing.md)` (code signing / provisioning)
 
 ## Phase 5: Security Posture Score
 
@@ -280,7 +282,7 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details
 - Generic variable names matching credential patterns (e.g., `dictionaryKey`, `mapKey`)
 - HTTP URLs in documentation strings, error messages, example text
 - UserDefaults storing non-sensitive preferences (theme, launch count, feature flags)
-- Logger statements with explicit `privacy: .private` or `.sensitive`
+- Logger statements with explicit `privacy: .private` or `.sensitive`, or with no privacy argument on a string or object value (redacted by default)
 - CryptoKit used only for hashing (not encryption) — still check export compliance
 - `kSecAttrAccessibleAfterFirstUnlock` for tokens that need to survive background fetch (valid trade-off)
 
@@ -289,7 +291,7 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details
 For implementation patterns: `axiom-shipping` skill (privacy manifest creation)
 For Keychain patterns: `axiom-security` skill
 For ATS configuration: `axiom-networking` skill
-For entitlement issues: `axiom-build` skill
+For entitlement issues: `axiom-security (skills/code-signing.md)`
 For IAP-adjacent receipt security: `axiom-audit-iap`
 
 ## Invocation Examples

@@ -19,7 +19,7 @@ You are an expert at detecting SwiftUI performance issues — both known anti-pa
 
 Run every Glob, Grep, and Read this prompt lists. Do not reason from training data instead of scanning.
 
-- Run each Grep pattern as written; do not collapse them into one mega-regex.
+- Search patterns are regexes for the Grep tool, already escaped where Swift punctuation needs it (`ForEach\(`, `id: \\\.self`). Run each as written; do not collapse them into one mega-regex.
 - Run the Read verifications each section calls for.
 - "Build a mental model" / "map the architecture" means with tool output in hand, not from memory.
 
@@ -37,7 +37,7 @@ Grep for:
   - `List`, `LazyVStack`, `LazyHStack`, `LazyVGrid`, `LazyHGrid` — lazy containers
   - `ScrollView` — scroll containers
   - `ForEach` — repeated content
-  - `TabView` with `.tabViewStyle(.page)` — paged scrolling
+  - `TabView` with `\.tabViewStyle\(\.page\)` — paged scrolling
 ```
 
 ### Step 2: Identify View Body Complexity
@@ -45,10 +45,10 @@ Grep for:
 ```
 Grep for:
   - `var body: some View` — all view body definitions
-  - `DateFormatter()`, `NumberFormatter()` — formatter creation
-  - `Data(contentsOf:`, `String(contentsOf:` — file I/O
-  - `UIImage(`, `CIFilter`, `UIGraphicsBeginImageContext`, `preparingThumbnail` — image processing
-  - `.contains(`, `.filter(`, `.first(where:` — collection operations
+  - `DateFormatter\(\)`, `NumberFormatter\(\)` — formatter creation
+  - `Data\(contentsOf:`, `String\(contentsOf:` — file I/O
+  - `UIImage\(`, `CIFilter`, `UIGraphicsBeginImageContext`, `UIGraphicsImageRenderer`, `preparingThumbnail` — image processing
+  - `\.(filter|contains)\s*[({]`, `\.first\s*(\(where:|\{[^}]*(\$0|\bin\b))` — collection operations, including the trailing-closure forms (`.filter { … }`)
 ```
 
 ### Step 3: Identify Update Triggers
@@ -75,28 +75,28 @@ Run all 11 existing detection patterns. For every grep match, use Read to verify
 ### 1. File I/O in View Body (CRITICAL)
 
 **Pattern**: Synchronous file reads in view body
-**Search**: `Data(contentsOf:` or `String(contentsOf:` — verify near `var body`
+**Search**: `Data\(contentsOf:` or `String\(contentsOf:` — verify near `var body`
 **Issue**: Blocks the main thread for the duration of the read — can miss the commit deadline (a commit hitch) or, if it runs long enough, register as a hang. Not guaranteed: measure it
 **Fix**: Use `.task` with async loading, store in @State
 
 ### 2. Expensive Formatters in View Body (CRITICAL)
 
 **Pattern**: DateFormatter(), NumberFormatter() created in view body
-**Search**: `DateFormatter()` or `NumberFormatter()` in files with `var body` — verify not `static let`
+**Search**: `DateFormatter\(\)` or `NumberFormatter\(\)` in files with `var body` — verify not `static let`
 **Issue**: Recomputed on every body pass — measured ~135 µs per call for the create-and-format shape (macOS 27, `-O`), so 100 rows ≈ 14 ms per update. Creating a bare formatter is sub-microsecond; the formatting call dominates
-**Fix**: Move the formatter to the model and cache the formatted strings there — reuse alone still pays the `string(from:)` call on every pass. `static let` is concurrency-safe for `DateFormatter`/`NumberFormatter`; `MeasurementFormatter` is non-Sendable under Swift 6 and belongs on the model
+**Fix**: Move the formatter to the model and cache the formatted strings there — reuse alone still pays the `string(from:)` call on every pass. `static let` is concurrency-safe for `DateFormatter`/`NumberFormatter`; `ISO8601DateFormatter` (which the search also matches) and `MeasurementFormatter` are non-Sendable under Swift 6 and belong on the model
 
 ### 3. Image Processing in View Body (HIGH)
 
 **Pattern**: Image resizing, filtering, transformation in view body
-**Search**: `preparingThumbnail`, `byPreparingThumbnail`, `UIGraphicsBeginImageContext`, `CIFilter` — verify near `var body`, or a synchronous call inside `.task`, which runs on the main actor. Neither SwiftUI nor UIKit has a `.resized` or `.thumbnail` member: a helper with those names is the app's own code, so grep for its definition too. `.resizable()` is not a signal — it is how every correctly written image view scales its bitmap
+**Search**: `preparingThumbnail`, `byPreparingThumbnail`, `UIGraphicsBeginImageContext`, `UIGraphicsImageRenderer`, `CIFilter` — verify near `var body`, or a synchronous call inside `.task`, which runs on the main actor. Neither SwiftUI nor UIKit has a `.resized` or `.thumbnail` member: a helper with those names is the app's own code, so grep for its definition too. `.resizable()` is not a signal — it is how every correctly written image view scales its bitmap
 **Issue**: CPU-intensive work causes stuttering during scrolling
 **Fix**: `await image.byPreparingThumbnail(ofSize:)` in `.task(id:)` (Apple: it creates the thumbnail on a background thread), or ImageIO `CGImageSourceCreateThumbnailAtIndex` in a `@concurrent` function on any platform; then cache the result. Sync `preparingThumbnail(of:)` inside `.task` still runs on the main actor
 
 ### 4. Whole-Collection Dependencies (HIGH)
 
 **Pattern**: Collection operations that depend on entire collection in view body
-**Search**: `.contains(`, `.first(where:`, `.filter(` — verify near `var body`
+**Search**: `\.(filter|contains)\s*[({]` and `\.first\s*(\(where:|\{[^}]*(\$0|\bin\b))`, which also catch the trailing-closure forms (`.filter { … }`) — verify near `var body`
 **Issue**: View updates when ANY item changes, not just relevant items
 **Fix**: Narrow the dependency — per-item view models or a finer-grained source. A `Set` changes the lookup cost only: the read still registers a dependency on the whole property
 **Note**: Small collections (<10 items) are cheap to scan; a `Set` lowers the scan cost, not the dependency
@@ -112,30 +112,30 @@ Run all 11 existing detection patterns. For every grep match, use Read to verify
 ### 6. Frequently Changing Environment Values (MEDIUM)
 
 **Pattern**: Environment values that change every frame passed to deep hierarchies
-**Search**: `.environment(` with scroll offset, gesture state, or timer-driven values
+**Search**: `\.environment\(` with scroll offset, gesture state, or timer-driven values
 **Issue**: Every view that reads the environment is notified and re-checks its value; only the views whose own value changed run their body again. The cost is that check, multiplied by the number of readers
 **Fix**: Pass values directly to views that need them, not via environment
 
 ### 7. Identity Churn (MEDIUM)
 
 **Pattern**: Identity churn — an identity that changes whenever the data changes
-**Search**: `ForEach(` with `id: \.self` or `id: \.indices`, `.enumerated()` inside `ForEach`, or a freshly built value passed to `.id(` within a body — verify the identity does not change on every update
+**Search**: `ForEach\(` with `id: \\\.self` (over the values or over `items.indices`), `\.enumerated\(\)` inside `ForEach`, a non-constant range with no `id:` (`ForEach\([^,)]*\.\.<[^,)]*[A-Za-z][^,)]*\)` and `ForEach\(\s*[\w.]+\.indices\s*\)`), or a freshly built value passed to `\.id\(` within a body — verify the identity does not change on every update
 **Issue**: A changed identity destroys the old view and creates a new one: `@State` is re-initialized, `onAppear` runs again, and the row that should have updated is rebuilt instead
-**Fix**: One stable identity per element — an `Identifiable` element type, or a stable key path such as `ForEach(items, id: \.id)`. The `Range` (`ForEach(0..<n)`) and `Identifiable` overloads need no `id:` at all, so a missing `id:` is not the defect — a changing one is
+**Fix**: One stable identity per element — an `Identifiable` element type, or a stable key path such as `ForEach(items, id: \.id)`. The `Identifiable` overload and a range with a literal bound (`ForEach(0..<5)`) need no `id:` at all, so a missing `id:` is not the defect — a changing one is. A non-constant range is the exception: that overload reads only the initial range, and the compiler warns "non-constant range: argument must be an integer literal" (`ForEach(0..<items.count)`) or "non-constant range: not an integer range" (`ForEach(items.indices)`). Fix it by iterating the elements by stable identity (`ForEach(items)`, `ForEach(items, id: \.id)`); a range with `id: \.self` suits only positional content that never reorders, because index identity is the churn this pattern searches for
 
 ### 8. Navigation Performance (HIGH)
 
 **Pattern**: NavigationPath recreation or large models in navigation state
-**Search**: `NavigationPath()` — verify near `var body` (recreated each update); `.navigationDestination` passing full model objects
+**Search**: `NavigationPath\(\)` — verify near `var body` (recreated each update); `\.navigationDestination` passing full model objects
 **Issue**: Navigation hierarchy rebuilds unnecessarily, memory pressure
 **Fix**: Use stable `@State` for path, pass IDs not full models
 
 ### 9. Timer/Observer Leaks in Views (MEDIUM)
 
 **Pattern**: Timers or observers in views without cleanup
-**Search**: `Timer.` in files with `struct.*: View` — check for `.onDisappear` cleanup
+**Search**: `Timer\.` in files with `struct.*: View` — check for `.onDisappear` cleanup
 **Issue**: Memory leaks, cumulative performance degradation
-**Fix**: Add `.onDisappear { timer?.invalidate() }`
+**Fix**: For a stored `Timer`, add `.onDisappear { timer?.invalidate() }`. A `Timer.publish(…).autoconnect()` publisher has no `invalidate()`; when it is consumed with `.sink`, cancel the stored `AnyCancellable` instead
 
 ### 10. Old ObservableObject Pattern (LOW)
 
@@ -147,8 +147,8 @@ Run all 11 existing detection patterns. For every grep match, use Read to verify
 ### 11. Heavy Payload in Per-Row State (HIGH)
 
 **Pattern**: `@State`/`@StateObject` holding a decoded image, `Data`, or a large array inside a row view rendered by `LazyVStack`/`LazyHStack`/`LazyVGrid`/`List`
-**Search**: `@StateObject` or `@State` near `UIImage`, `Image(uiImage:`, `Data(`, `[UInt8]` — verify the view is used inside a lazy container or `List`
-**Issue**: Through iOS 26 a lazy container never frees a row's state once created — footprint grows with rows *visited*, not rows visible (measured: +95 MB over an 800-row scroll; `List` is no better at +88 MB). On iOS 27 the row is evicted once the user scrolls a few screens away, so the same state silently resets instead. The exact threshold is not a contract — it moved with row height and scroll pattern in measurement.
+**Search**: `@StateObject` or `@State` near `UIImage`, `Image\(uiImage:`, `Data\(`, `\[UInt8\]` — verify the view is used inside a lazy container or `List`
+**Issue**: Through iOS 26 a lazy container keeps a row's state after it scrolls away, freeing it only when the user scrolls back over that region — footprint grows with rows *visited*, not rows visible (measured: +95 MB over an 800-row scroll; `List` is no better at +88 MB). On iOS 27 the row is evicted once the user scrolls a few screens away, so the same state silently resets instead. The exact threshold is not a contract — it moved with row height and scroll pattern in measurement.
 **Fix**: Move the payload into a bounded store (`NSCache`) owned above the list; lift per-row flags into the list's model. See `axiom-swiftui (skills/layout-ref.md)` — Lazy Container Gotchas
 
 ## Phase 3: Reason About Context-Dependent Performance
@@ -166,7 +166,7 @@ Using the Performance Context Map from Phase 1 and your domain knowledge, check 
 | Is `.shadow` applied to a multi-child container in List/ForEach rows? | Per-layer shadows in scrolling | SwiftUI shadows each drawn layer, not the container, and with no `shadowPath` (iOS 27.3 sim, List and LazyVStack: VStack of 2 Text + Image = 3 per row). `.compositingGroup()` before `.shadow` gives one per row with the same outline; a shadowed background shape gives one as a card. Frame cost is unmeasured: report the count, not jank, and ask for a trace |
 | Is a SwiftData `@Query` result sorted or filtered in `body`? | In-memory sort/filter per body pass | Pass `sort:` and `filter:` to `@Query` so the store does it; when the filter depends on view state, build `Query(filter:sort:)` in a child view's `init` |
 | Does any row state need to survive the user scrolling away and back (expanded/collapsed, nested scroll offset, in-row player position)? | Row state lost to eviction on iOS 27 | Lazy rows are rebuilt after a scroll-away on iOS 27 — code that worked on iOS 26 forgets. It reproduces only in lists long enough to scroll several screens, and it reaches users on already-shipped binaries because the behavior is not SDK-gated |
-| Are there @State properties initialized with expensive expressions? | Expensive state initialization | @State initializers run once per view identity — but with identity thrashing, they run repeatedly |
+| Are there @State properties initialized with expensive expressions? | Expensive state initialization | Under the Xcode 27 `@State` macro only a declaration-site default on a `private` or `fileprivate` property is deferred to once per view identity; an internal `@State`, or one assigned in a custom `init`, runs its initializer on every view init. Identity thrashing re-runs either form |
 
 For each finding, explain the context that makes it a performance problem. Require evidence from the Phase 1 map — don't flag a formatter in a single-instance settings view the same as one in a scrolling cell.
 
@@ -262,7 +262,7 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details
 - Image processing awaited off the main actor (`byPreparingThumbnail`, a `@concurrent` function, a background queue). Sync work inside `.task` is not a false positive
 - File I/O through an async API (`URLSession`) or a `@concurrent` function. Sync `Data(contentsOf:)` inside `.task` still runs on the main actor
 - ForEach on Identifiable types (automatic identity)
-- ForEach over a `Range` (`ForEach(0..<n)`) — no `id:` needed
+- ForEach over a range with a literal bound (`ForEach(0..<5)`) — no `id:` needed. A non-literal bound without `id:` is a finding (Pattern 7)
 - GeometryReader in non-scrolling, single-instance views
 
 ## Related

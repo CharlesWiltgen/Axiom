@@ -35,7 +35,7 @@ Skip: `*Tests.swift`, `*Previews.swift`, `*/Pods/*`, `*/Carthage/*`, `*/.build/*
 Glob: **/*.swift (excluding test/vendor paths)
 Grep for:
   - `import StoreKit` — StoreKit usage
-  - `Product.products(for:)` — StoreKit 2 product loading
+  - `Product\.products\(for:` — StoreKit 2 product loading
   - `SKProductsRequest`, `SKPaymentQueue` — StoreKit 1 (deprecated at iOS 18.0)
   - `Transaction.updates`, `Transaction.all`, `Transaction.currentEntitlements` — StoreKit 2 lifecycle
   - `SKPaymentTransactionObserver` — StoreKit 1 transaction observer
@@ -53,7 +53,7 @@ Grep for:
   - `.autoRenewable`, `.nonRenewable` — Subscription types
   - `SubscriptionInfo`, `subscriptionGroupID` — Subscription group usage
   - `RenewalInfo`, `renewalInfo` — Renewal metadata access
-  - `subscription\?\.status`, `\.subscriptionStatus`, `Product\.SubscriptionInfo\.Status` — subscription-state read sites
+  - `subscription\?\.status`, `SubscriptionInfo\.status\(for:`, `\.subscriptionStatus`, `Product\.SubscriptionInfo\.Status` — subscription-state read sites
   - `scenePhase`, `\.onChange\(of: scenePhase`, `willEnterForegroundNotification` — foreground re-check triggers
 ```
 
@@ -88,7 +88,7 @@ Run all 13 detection patterns. For every grep match, use Read to verify the surr
 ### 1. Missing transaction.finish() (CRITICAL/HIGH — Revenue Impact)
 
 **Pattern**: Transaction handling without finish()
-**Search**: `Transaction\.updates`, `PurchaseResult`, `handleTransaction` — Read 20 lines after each match, check for `.finish()`
+**Search**: `Transaction\.updates`, `PurchaseResult`, `\.purchase\(`, `handleTransaction` — Read 20 lines after each match, check for `.finish()` (the `.purchase(` call precedes every `.success` spelling: `.success(let v)`, `.success(.verified(let t))`, `let .success(v)`)
 **Issue**: Transactions remain in queue, re-delivered on next launch, duplicate entitlements
 **Fix**: `await transaction.finish()` after granting entitlement
 
@@ -110,7 +110,7 @@ Run all 13 detection patterns. For every grep match, use Read to verify the surr
 
 **Pattern**: No restore path wired to UI
 **Search**: `AppStore\.sync`, `Transaction\.all`, `restorePurchases`, `Restore.*Purchase`
-**Issue**: Guideline 3.1.1 requires restore for non-consumables and subscriptions
+**Issue**: Guideline 3.1.1: "you should make sure you have a restore mechanism for any restorable in-app purchases" (non-consumables and subscriptions)
 **Fix**: Add "Restore Purchases" button calling `try await AppStore.sync()`
 
 ### 5. Scattered Purchase Calls (MEDIUM/MEDIUM — Architecture)
@@ -125,7 +125,7 @@ Run all 13 detection patterns. For every grep match, use Read to verify the surr
 **Pattern**: No `.storekit` file in project
 **Search**: Glob `**/*.storekit`
 **Issue**: No local testing; every IAP change requires App Store Connect round-trip
-**Fix**: File → New → File → StoreKit Configuration File (sync with App Store Connect if available)
+**Fix**: File → New → File from Template → StoreKit Configuration File (sync with App Store Connect if available)
 
 ### 7. Missing appAccountToken (MEDIUM/MEDIUM — Server Integration)
 
@@ -137,7 +137,7 @@ Run all 13 detection patterns. For every grep match, use Read to verify the surr
 ### 8. Missing Subscription Status Tracking (HIGH/HIGH — Subscriber UX)
 
 **Pattern**: Subscription products used but no state lookup
-**Search**: `\.autoRenewable` present, but no `subscriptionStatus`, `SubscriptionInfo\.Status`, `\.subscribed`, `\.expired`, `\.inGracePeriod`, `\.inBillingRetryPeriod`
+**Search**: `\.autoRenewable` present, but no `subscriptionStatus`, `SubscriptionInfo\.Status`, `SubscriptionInfo\.status\(for:`, `\.subscribed`, `\.expired`, `\.inGracePeriod`, `\.inBillingRetryPeriod`
 **Issue**: Grace period invisible; billing retry users lose access unnecessarily
 **Fix**: `try await product.subscription?.status` → handle each status case
 
@@ -150,15 +150,15 @@ Run all 13 detection patterns. For every grep match, use Read to verify the surr
 
 ### 10. Missing Subscription Terms Display (HIGH/MEDIUM — App Store Rejection)
 
-**Pattern**: Subscription purchase UI without price/duration/auto-renewal terms
-**Search**: `subscribe`, `subscription`, `SubscriptionView`, `PaywallView`, `SubscriptionGroup` — then grep for `auto.renew`, `cancellation`, `per month`, `per year`, `/month`, `/year`, `billed`, `renews`
-**Issue**: Guideline 3.1.2(c) "Subscription Information" (reinforced by Apple Developer Program License Agreement Schedule 2) requires price, duration, auto-renewal, cancellation info visible before purchase button
-**Fix**: Show terms block adjacent to subscribe button with all four disclosures
+**Pattern**: Subscription purchase UI without title/length/price terms or Privacy Policy and Terms of Use links
+**Search**: `subscribe`, `subscription`, `SubscriptionView`, `PaywallView`, `SubscriptionGroup` — then grep case-insensitively (`-i`; paywall copy is capitalized) for `per month`, `per year`, `/month`, `/year`, `billed`, `renews`, `auto-renew`, `privacy.?policy`, `terms of (use|service)|EULA` (not bare `renew` or `privacy`, which match `.autoRenewable`, `renewalInfo` and `Logger`'s `privacy: .public` in any subscription codebase)
+**Issue**: Guideline 3.1.2(c) "Subscription Information" requires describing what the user gets for the price and defers to Schedule 2 of the Apple Developer Program License Agreement, whose section 3.8(b) requires clearly and conspicuously disclosing the subscription's title, length and price (per unit where appropriate), with Privacy Policy and Terms of Use links accessible in the app
+**Fix**: Show title, length and price adjacent to the subscribe button, with Privacy Policy and Terms of Use links reachable from the paywall
 
 ### 11. Generic Error Messaging (MEDIUM/LOW — User Experience)
 
 **Pattern**: Purchase errors shown as raw error or "Purchase failed"
-**Search**: `purchase.*failed`, `purchase.*error` — Read surrounding context for catch handlers
+**Search** (case-insensitive, `-i`, so "Purchase failed" matches): `purchase.*failed`, `purchase.*error` — Read surrounding context for catch handlers
 **Issue**: Users cannot self-resolve (parental controls, pending approval, region mismatch)
 **Fix**: Map `Product.PurchaseError` and `StoreKitError` to actionable messages
 
@@ -215,12 +215,12 @@ Using the IAP Architecture Map from Phase 1 and your domain knowledge, check for
 | Is `SubscriptionInfo.status` read once at launch, or is it re-observed on triggers that signal state may have changed (app foreground, `Transaction.updates` fires, after `AppStore.sync()`)? | Subscription observer lifecycle gap | One-shot reads miss mid-session expiry, mid-session renewal, mid-session refund. Users whose subscription lapses during a long session keep accessing Pro until relaunch; users who renew mid-session see the old "expired" state until relaunch. The user-visible bug: "I paid and the app still says I haven't." |
 | Is server-side receipt validation in place for high-value entitlements, or is validation purely client-side? | Weak entitlement enforcement | Jailbreak/emulator bypass grants paid features for free |
 | Is introductory offer eligibility checked (`Product.SubscriptionInfo.isEligibleForIntroOffer`) before showing intro pricing? | Ineligible users shown intro price | Users charged full price after seeing "$0.99 first month" — refund requests and 1-star reviews |
-| Are offer codes and promotional offers handled (Transaction.updates with offerType=.promotional)? | Missing redemption paths | Marketing campaigns fail silently; codes appear to "not work" |
+| Are offer codes and promotional offers handled (Transaction.updates with `transaction.offer?.type` `.code` / `.promotional`; `offerType` is deprecated since iOS 17.2)? | Missing redemption paths | Marketing campaigns fail silently; codes appear to "not work" |
 | Is pricing localized using `product.displayPrice` (not hardcoded strings or manual formatting)? | Hardcoded prices | Wrong currency shown to international users → purchase abandonment and Guideline 3.1.x rejection |
-| Are upgrade/downgrade/crossgrade paths within a subscription group handled (comparing product.subscription?.subscriptionPeriod across group)? | Single-tier subscription UX | Users cannot move between tiers; churn increases |
+| Are upgrade/downgrade/crossgrade paths within a subscription group handled (comparing `product.subscription?.groupLevel`, the level of service ranked in App Store Connect, across the group)? | Single-tier subscription UX | Users cannot move between tiers; churn increases |
 | Is Family Sharing supported (checking `transaction.ownershipType == .familyShared`) for non-consumables and subscriptions? | All-or-nothing family handling | Shared entitlements either granted incorrectly or blocked entirely |
-| Is refund handling implemented (Transaction.updates with revocationDate, or `Transaction.beginRefundRequest(in:)` / the SwiftUI `.refundRequestSheet(for:isPresented:)` modifier for self-service)? | Revoked entitlements still active | Users keep access after refund; merchant fraud score affected |
-| Is the encryption export declaration (`ITSAppUsesNonExemptEncryption` in Info.plist) set if the app uses crypto for IAP validation? | Missing export compliance | App Store Connect submission blocked pending manual review |
+| Is refund handling implemented (Transaction.updates with revocationDate, or `transaction.beginRefundRequest(in:)` / the SwiftUI `.refundRequestSheet(for:isPresented:)` modifier for self-service)? | Revoked entitlements still active | Users keep access after refund |
+| Is the encryption export declaration set — `ITSAppUsesNonExemptEncryption` in Info.plist, or `INFOPLIST_KEY_ITSAppUsesNonExemptEncryption` for a generated Info.plist (grep `ITSAppUsesNonExemptEncryption` across `**/Info.plist`, `**/*.pbxproj`, `**/*.xcconfig`) — with `NO` when the app uses only exempt encryption such as the OS's HTTPS? | Missing export compliance | App Store Connect walks you through the export compliance questionnaire on every upload |
 
 Require evidence from the Phase 1 map — don't speculate without reading the code.
 

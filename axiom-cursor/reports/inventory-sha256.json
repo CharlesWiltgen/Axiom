@@ -13,128 +13,128 @@
     },
     {
       "path": "agents/accessibility-auditor.md",
-      "sha256": "6958b4f5ea0111ad1b69ebe22a819f7066b8b7e4ce5ddb21c3fde1c37d0b74b9",
-      "bytes": 15144
+      "sha256": "67a1d3b4e51f825ec712dd5f7dbe02b18e8d2a63a5bb833b47d93bdc062983a4",
+      "bytes": 15932
     },
     {
       "path": "agents/build-fixer.md",
-      "sha256": "744d05393a9ba22530c259cb592a864c51505aafb16158314f224903e642442d",
-      "bytes": 21363
+      "sha256": "a7a6f3eb3e9b22abf6c90ddeef56f8b56037c835aeb8f8448c94f659c4bf474f",
+      "bytes": 21885
     },
     {
       "path": "agents/build-optimizer.md",
-      "sha256": "4d6afc05f0fd6c682001f1559d0388724f073ed8900db6b0287125978aa6b70e",
-      "bytes": 14581
+      "sha256": "4b8bb01e4c1ae54d9ae8d97ec024b3b56832d431ab96c0f32704fef687ef4d8b",
+      "bytes": 14706
     },
     {
       "path": "agents/camera-auditor.md",
-      "sha256": "835608873979ee749da79ced46dd8680597147658b62b559afa0f39a87aad64a",
-      "bytes": 25471
+      "sha256": "1350a0995d929b5ff4d16e34f07d43b321fbf59c96c37c0653b39e085dd1df4b",
+      "bytes": 28478
     },
     {
       "path": "agents/codable-auditor.md",
-      "sha256": "217dd4691fe9d491d6dcd198f6230dc2c3f371dede8ba8979ea4737b0647d03f",
-      "bytes": 20287
+      "sha256": "077b8e6e4c6458c66a7243dbdcc1b9c3e6e5856f04aa4847157ea50c6f723dee",
+      "bytes": 21315
     },
     {
       "path": "agents/concurrency-auditor.md",
-      "sha256": "edd4ddaf88beb64f7bd53eb5c718bad2d99bf8895863d4eda06414fe77e3736b",
-      "bytes": 16396
+      "sha256": "adf30d76671f9faddd2dac79f1cd3ed1516584e86aa11d72bfbb141edc978501",
+      "bytes": 18867
     },
     {
       "path": "agents/core-data-auditor.md",
-      "sha256": "d3c2c9655d87e88397771f8d1ca91810317c9e6013d6028a4271a78786f525dd",
-      "bytes": 14033
+      "sha256": "963ebd973c008ff8f1e679455e00635243cfc8e66d90b85b5cd0337aec407afe",
+      "bytes": 15053
     },
     {
       "path": "agents/crash-analyzer.md",
-      "sha256": "fe2d931db1eef9d7514abe4f8f9d6fc40af6d421fb9e9fc8d019f03fbee949e4",
-      "bytes": 15265
+      "sha256": "aac73c93ba116e5ef77dbfcc0380708ed677af70faf2b7a212b6d1d96484979b",
+      "bytes": 15982
     },
     {
       "path": "agents/database-schema-auditor.md",
-      "sha256": "e3859ea2e86f825862d47f6efc6acf77bbbc92a76ccd0d909b9fd45fe6184fd2",
-      "bytes": 21543
+      "sha256": "26ae10a744d9ef35155cc439007017ef3ca92f9bc5eb603edab4f61d602a41a7",
+      "bytes": 23065
     },
     {
       "path": "agents/energy-auditor.md",
-      "sha256": "57d3a2dc39270bb8d0b125121ed9145cc620f4ebabb892e21dc069bd0bacefe8",
-      "bytes": 15151
+      "sha256": "33897fc0f3bf32bda513f2b2181889703e3519993390a72fd9f88e610b9cc5b7",
+      "bytes": 16506
     },
     {
       "path": "agents/foundation-models-auditor.md",
-      "sha256": "85c303f64d21100ac93dfdc2affaf69adeb31ac471c70f5bda05086f332b802a",
-      "bytes": 33760
+      "sha256": "c49f185cf2409603d95ed9efa073c64ba7d4a416b2484ed92c9f7bc292b8d1c5",
+      "bytes": 38041
     },
     {
       "path": "agents/grdb-performance-auditor.md",
-      "sha256": "d5880648aa5a6989ee316fb8641120dfae9c8b52d4fcd012ae7af6ab9f893665",
-      "bytes": 26865
+      "sha256": "f96140e7aab73e8fe707d94096b8463418014a65c875af37237a4e8d64354ccc",
+      "bytes": 28525
     },
     {
       "path": "agents/health-check.md",
-      "sha256": "1a3a394da1800c724ca068824c56dbcd520394019278938360246ad0a6b1d66b",
-      "bytes": 11265
+      "sha256": "d17a4fb0d18158af2143047c77989a7ad655b0ac1f64bd1a79bda3c8988cb888",
+      "bytes": 12109
     },
     {
       "path": "agents/iap-auditor.md",
-      "sha256": "1113e72fa203432b578fdde781bfac732ea04cca18d07f150534e1f5bfee1a19",
-      "bytes": 22906
+      "sha256": "747ccede9148288ba535680f1b68fd4c056f5ced2d8ca9de69511da924c3f54a",
+      "bytes": 24081
     },
     {
       "path": "agents/iap-implementation.md",
-      "sha256": "b1eb9f184a4893d512f519230e81a75d30172824932e758994651992fcfdaa9b",
-      "bytes": 6102
+      "sha256": "615794e2f483c1970c5a0da5353aeb5971573dd3ba72c50241eac78253bdda09",
+      "bytes": 6648
     },
     {
       "path": "agents/icloud-auditor.md",
-      "sha256": "cce0caf277990d5c749a5c7f42e786ca08e63b884b468fbabcc0c66e66be72be",
-      "bytes": 18288
+      "sha256": "3588b54097421603f40184773803ad4951b602e44a0dfd655e1e63c8009a018e",
+      "bytes": 20364
     },
     {
       "path": "agents/liquid-glass-auditor.md",
-      "sha256": "9d8b6ce2447369c2664177fb1de3a8abd751e90b9e959ee46acd5712d4fe9152",
-      "bytes": 26652
+      "sha256": "3b2ca78066509411bbffc49cc1fc934fc3118a6c50a74b586a1cc0f61fa6a257",
+      "bytes": 28524
     },
     {
       "path": "agents/memory-auditor.md",
-      "sha256": "9b9143363c48413280f344c83ca2516d595594eae1c2979a00373ad94fc17eef",
-      "bytes": 14644
+      "sha256": "b026c521e6c5407ca3f41742a9df93b783e3fbba4216c4badd805bee8eb1f4a4",
+      "bytes": 16418
     },
     {
       "path": "agents/modernization-helper.md",
-      "sha256": "384cb835f467859f8d33d0594e382b82b3a61eafa8969eb79a65c71c692faf7c",
-      "bytes": 15030
+      "sha256": "8716fd51a94c70a7a7842cb77d5790c9e643f9eb1b0d620ddd8a5be4a6665fa3",
+      "bytes": 15934
     },
     {
       "path": "agents/networking-auditor.md",
-      "sha256": "38039222a9cf2db0f40dbb1f6f7b994ef4f649d171e62390342384ba52cc5fa1",
-      "bytes": 13472
+      "sha256": "ef6b4faf3d2280aff131b80d5fa92b2ac92335a93c065c5bba27af8de4bf6206",
+      "bytes": 14305
     },
     {
       "path": "agents/performance-profiler.md",
-      "sha256": "efe8c081d30fce8bc7abe99b098fe2468468c52274653f9eff07e3b367d247b4",
-      "bytes": 18810
+      "sha256": "b5b8a25528f77b757176235ef4f6ec1669e08da7088a36257613bcba042f4207",
+      "bytes": 19130
     },
     {
       "path": "agents/resize-auditor.md",
-      "sha256": "cc0227d045358abebb5175389a7c9da59efe4bdbfd38ee4a197c916c353a49e6",
-      "bytes": 22406
+      "sha256": "511d133155fe9045e0169946340e929507bccdf1129bec95546c9df495645c73",
+      "bytes": 23364
     },
     {
       "path": "agents/screenshot-validator.md",
-      "sha256": "7308359eac2078de2808bdd4920044e52a02929dc815c488f53a260387cb9003",
-      "bytes": 11842
+      "sha256": "3b49997889ba45b0b6135a09440c7008dda8bc9c7da2f41b73ddc415ecb4ac87",
+      "bytes": 12502
     },
     {
       "path": "agents/security-privacy-scanner.md",
-      "sha256": "a4384baed739d918afcd08c62cf73168211992be94885c91959a0cf8c4321b04",
-      "bytes": 16648
+      "sha256": "cac3b48b38c92df58004a60e05d5a5ca34f86a4e6744665644e298e60d8404cc",
+      "bytes": 18254
     },
     {
       "path": "agents/simulator-tester.md",
-      "sha256": "bb7c97f54ad9a034897c0d6c6c2651bd100ee886a88099ed04a63bf08bd3e60f",
-      "bytes": 32672
+      "sha256": "049292728729e67798d547bc0fe71b4a26d2c672599a83090c529aea55b8d322",
+      "bytes": 33901
     },
     {
       "path": "agents/siri-ai-auditor.md",
@@ -143,93 +143,93 @@
     },
     {
       "path": "agents/spm-conflict-resolver.md",
-      "sha256": "8a3e8407e488107b646a4152d7ac9fcef99baaea1b5095790e897fe32c721f23",
-      "bytes": 14501
+      "sha256": "1ac29017a8aeaa9202fcd1496f24f3deb75e36f38404ed512967f88f9937f079",
+      "bytes": 18331
     },
     {
       "path": "agents/spritekit-auditor.md",
-      "sha256": "28d7f4de6fa2fb7670b97cdffc0b82ec7f9c960c4e032119874a70ac6f7f278f",
-      "bytes": 20227
+      "sha256": "8a309984eb7e226d7dac8741417d842b10d0dec523a40ee03325e98041426917",
+      "bytes": 21623
     },
     {
       "path": "agents/storage-auditor.md",
-      "sha256": "3d6489a591f32ffcdbe7745febba4855dd32283995d6257ad64270a409fb23e7",
-      "bytes": 18685
+      "sha256": "a4cfc7f4b374186842731cca7830af4a86993c082b3498027f07fcffbd6f80b9",
+      "bytes": 19385
     },
     {
       "path": "agents/swift-performance-analyzer.md",
-      "sha256": "c34250fa1c7ebcab212f0d3b6330c8327f7758ccc0fc86c25c70375f9535291d",
-      "bytes": 16513
+      "sha256": "98ed9017b440d1cfa0b43510abc754c737d1f32b69997ee84c59b488e2c086d3",
+      "bytes": 17089
     },
     {
       "path": "agents/swift-simplifier.md",
-      "sha256": "59b66c919844583ccc70e89be5be91bcc051253cb498c47546624ff12e28189b",
-      "bytes": 11520
+      "sha256": "dabbf169cb089c3091e449825004902ac5bee5a1febf7fac8607c8c152e664a6",
+      "bytes": 13087
     },
     {
       "path": "agents/swiftdata-auditor.md",
-      "sha256": "f15a5d3b8e45fe08ace12bad42d1f4bb658a1254da50c0b92dcea76ad792f4bc",
-      "bytes": 16866
+      "sha256": "8cbc5efadb6a2f54d8103ac8522731e94be0101b0305b20929ef6d24574a4693",
+      "bytes": 18562
     },
     {
       "path": "agents/swiftui-architecture-auditor.md",
-      "sha256": "b51873be058ad5cfe41f48355c74eb1c69ad79884af0bc65a8a010c16bb67559",
-      "bytes": 13724
+      "sha256": "b21f84250d4e015af91da9378505bc9ac0ad95fbdc19abe4bbfe169534df545a",
+      "bytes": 14310
     },
     {
       "path": "agents/swiftui-layout-auditor.md",
-      "sha256": "b326b5b59ead67ebb5db844c4be48f69f609a0de45c2e9ea17fa85bcc5fbe641",
-      "bytes": 18180
+      "sha256": "758912113de25514e9589988766a22a10520711e31e4745b81ff310698d23f18",
+      "bytes": 19589
     },
     {
       "path": "agents/swiftui-nav-auditor.md",
-      "sha256": "6ede8480f34d333df322be4e762cb46953f73e08c487c9d38d4282e5b8710af8",
-      "bytes": 13082
+      "sha256": "4216692f910ff7a0441a89659caa729a2fc6976b3427fba66f0861ced2e46d4d",
+      "bytes": 13813
     },
     {
       "path": "agents/swiftui-performance-analyzer.md",
-      "sha256": "742db75f47b411905cd85d37ce34eb9cde641f7861bee32a34f95cfdd90e17f8",
-      "bytes": 18442
+      "sha256": "6d75c56a6702ba0783e126a7afe924a27d75744e839136bf65eb483de5675ca3",
+      "bytes": 20061
     },
     {
       "path": "agents/test-debugger.md",
-      "sha256": "dab79c559a656a82a67ea5933a74b056feab17634f303e766abae091d9c86376",
-      "bytes": 19743
+      "sha256": "c44ee75f9a0e6c6f869a50ee04e9ac457ca82e554b126397e0ffbb85038a30a2",
+      "bytes": 20490
     },
     {
       "path": "agents/test-failure-analyzer.md",
-      "sha256": "6f0fad2ef47480a2b87c7047015c6888d3ea5bce19d8e51ac6c5ffb2ddb673fd",
-      "bytes": 19556
+      "sha256": "275ef3a2b6ea4ba150fceb00f532340c460559795055d0b2c99f4af78344ae50",
+      "bytes": 20870
     },
     {
       "path": "agents/test-runner.md",
-      "sha256": "9f1d04fdb42190ad0e45301377ad69a15896ec82ee209841a48b51d441a7b7f2",
-      "bytes": 15330
+      "sha256": "6bb68e00dac2ef8cf1055142964c3279bb2397c34c446809e7d38efed46f40b7",
+      "bytes": 16455
     },
     {
       "path": "agents/testing-auditor.md",
-      "sha256": "88e2b56a6e604d0f883d32aece66180710e717c4aa2dd4399544a327e95ae8c1",
-      "bytes": 16659
+      "sha256": "126711d69cf9993c29dabf0302fa3e6dbdfa855a97150b3d6e43a6c851c9432b",
+      "bytes": 17122
     },
     {
       "path": "agents/textkit-auditor.md",
-      "sha256": "9f5d941c344d3754ad261daf3280df7bb3a14ed60e3c71dd4fec42d032da2e3e",
-      "bytes": 23108
+      "sha256": "4f8fba347c671b1c4d9ee891ba0d3379fbcfea099a5e2e8d89b01d5047041a91",
+      "bytes": 24255
     },
     {
       "path": "agents/touch-auditor.md",
-      "sha256": "ff397335f7e1ffeafa1739784967648fd4260b4e8add303a393a51fb56b1b6c5",
-      "bytes": 32373
+      "sha256": "f212510eec7d04894d88134995e64ed9216b1661fc1c8824f7c9629502c1c24c",
+      "bytes": 32803
     },
     {
       "path": "agents/triage-analyzer.md",
-      "sha256": "68e2549e22291874ea81dda75c604ac01ed695ec42e0189b9c4f9ec7c8da3a01",
-      "bytes": 11890
+      "sha256": "d2933cbbbbde1f61475b77bac837e227fd09dbdf4354233c3d6e4f0dd798ed7e",
+      "bytes": 11884
     },
     {
       "path": "agents/ux-flow-auditor.md",
-      "sha256": "aa5f508810ef419bccea33e95517a8bba1cbfc3bf9d18bafd4b63d8aefd9365c",
-      "bytes": 15346
+      "sha256": "59aa70dbdf8fbb321b0f56860d799372bac68820b179eb0696fc3990f94a0fb7",
+      "bytes": 15818
     },
     {
       "path": "assets/logo.svg",
@@ -538,8 +538,8 @@
     },
     {
       "path": "skills/axiom-build/skills/build-performance.md",
-      "sha256": "2d1854b1f62d23bd02027181270bf2be08e86658aa8bf91d55a48298ec409d7e",
-      "bytes": 42351
+      "sha256": "27586f684d6b0168c4ba08c280e222852c5061a8a9bec09d95d2cf98492606e5",
+      "bytes": 42667
     },
     {
       "path": "skills/axiom-build/skills/lldb-ref.md",
@@ -1979,7 +1979,7 @@
   ],
   "totals": {
     "files": 395,
-    "bytes": 8543738
+    "bytes": 8597149
   },
   "excludedMirrors": 32,
   "classes": {

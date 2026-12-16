@@ -92,20 +92,20 @@ Run all 8 existing detection patterns. For every grep match, use Read to verify 
 
 **Pattern**: Existential types where concrete or opaque types would work
 **Search**: `any ` in function signatures, property types, and collections (`\[any `); generic functions in hot paths without `@specialized` hints for common concrete types
-**Issue**: Witness table overhead, heap allocation for existential containers, ~10x slower than specialized
+**Issue**: Witness table overhead, a heap allocation for any value too large for the existential container's 3-word inline buffer, ~10x slower than specialized
 **Fix**: Use `some` instead of `any` where possible; use generic constraints instead of existential collections; add `@specialized(where T == ConcreteType)` for hot-path generics called with few concrete types
 
 ### 4. Collection Inefficiencies (MEDIUM)
 
 **Pattern**: Missing capacity reservation, suboptimal collection types
-**Search**: Loops with `\.append[(]` without prior `reserveCapacity`; `Array<T>` that could be `ContiguousArray<T>` (no ObjC interop); `for element in array` where `array.lazy.filter` would short-circuit; `func hash[(]into` with expensive computations (string concatenation, nested hashing)
+**Search**: Loops with `\.append[(]` without prior `reserveCapacity`; `Array<T>` that could be `ContiguousArray<T>` (no ObjC interop; only when `T` is a class or `@objc` protocol type, since an `Array` of any other element type is already contiguous); `for element in array` where `array.lazy.filter` would short-circuit; `func hash[(]into` with expensive computations (string concatenation, nested hashing)
 **Issue**: Multiple reallocations, NSArray bridging, unnecessary full iteration, expensive hash functions in hot-path dictionaries
 **Fix**: Reserve capacity, use ContiguousArray for pure Swift, use lazy for short-circuit, optimize `hash(into:)` implementations
 
 ### 5. Actor Isolation Overhead (HIGH)
 
 **Pattern**: Fine-grained actor calls in loops, async without suspension
-**Search**: `await actorMethod()` inside `for`/`while` loops; functions declared `async` (`func .*[)] async`) that contain no `await`; actor methods accessing only immutable state (could be `nonisolated`)
+**Search**: `await actorMethod()` inside `for`/`while` loops; functions declared `async` (`func .*[)] async`, which also matches a synchronous function taking an `async` closure parameter, so Read to confirm the function itself is `async`; add `^\s*\)\s*async\b` for signatures wrapped across lines) that contain no `await`; actor methods accessing only immutable state (could be `nonisolated`)
 **Issue**: Each actor hop costs ~100μs; async overhead for operations that never suspend
 **Fix**: Batch actor operations, remove unnecessary async, mark immutable access as nonisolated, use `@concurrent` (Swift 6.2+) for CPU work that should run off the actor
 
@@ -113,7 +113,7 @@ Run all 8 existing detection patterns. For every grep match, use Read to verify 
 
 **Pattern**: Structs with collections or many properties passed by value
 **Search**: Structs containing `var.*: \[`, `var.*: Dictionary`, `var.*: Set` — structs with Array/Dictionary/Set as stored properties
-**Issue**: COW copy-on-write semantics mean sharing is cheap, but mutation triggers full copy
+**Issue**: Copy-on-write makes sharing cheap, but the first mutation of a copy whose storage is still shared copies the whole buffer; later mutations of that now-unique copy happen in place
 **Fix**: `consuming` or `inout` where a callee mutates a parameter, so the buffer stays unique; or switch to a class for frequently-mutated large types
 
 ### 7. Inlining Issues (LOW)
@@ -138,7 +138,7 @@ Using the Performance Hotspot Map from Phase 1 and your domain knowledge, check 
 |----------|----------------|----------------|
 | Are any of the Phase 2 patterns inside tight loops or data processing pipelines? | Anti-patterns amplified by iteration | An unnecessary copy in a one-shot function costs microseconds; the same copy in a loop processing 10K items costs milliseconds |
 | Are there actor calls inside loops that could be batched into a single call? | Unbatched actor access | 100 individual actor hops at 100μs each = 10ms; one batched call = 100μs total |
-| Are there large structs mutated inside loops (triggering COW copy per iteration)? | COW thrashing | Each mutation of a shared-reference struct triggers a full copy — in a loop, this is N copies |
+| Are there large structs mutated inside loops (triggering COW copy per iteration)? | COW thrashing | A loop that re-shares the buffer every iteration (copy out, mutate, write back, or a copy kept elsewhere) copies it on every mutation — N full copies. A uniquely owned value copies at most once |
 | Do generic functions in hot paths get called with only 1-2 concrete types? | Missed specialization opportunity | The compiler may not specialize across module boundaries without hints |
 | Are there closures created inside loops that capture class references? | Per-iteration ARC traffic | Each closure capture increments/decrements reference counts — N iterations = 2N atomic ops |
 | Are `any` protocol types used in collections that are iterated frequently? | Existential overhead in hot path | Each element access goes through witness table — 10x slower than concrete type access |
@@ -158,7 +158,7 @@ Bump severity for these combinations:
 | Weak self capture | In closure created per-loop-iteration | 2N atomic ops per loop | HIGH |
 | Missing reserveCapacity | Loop appends >100 items | ~14 reallocations for 10K items | HIGH |
 | Async function | Never awaits internally | Unnecessary Task overhead on every call | HIGH |
-| Large struct mutation | Shared reference (COW) | Full copy on each mutation | HIGH |
+| Large struct mutation | Buffer re-shared before each mutation (COW) | Full copy on each mutation | HIGH |
 | Unspecialized generic | Called from only 1-2 concrete types | Missed optimization in performance-critical code | MEDIUM |
 
 Also note overlaps with other auditors:

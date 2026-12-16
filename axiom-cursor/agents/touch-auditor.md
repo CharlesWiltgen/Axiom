@@ -130,7 +130,7 @@ For every grep match, Read the surrounding context before reporting.
 ### 7. Gesture Actions Without Cancellation (HIGH)
 
 **Pattern**: An action method for a continuous recognizer (pan, magnify, rotate, press, custom) that switches on `state` with no `.cancelled` case, or ignores `state`
-**Search**: `@objc func` and `@IBAction func` taking an `NS*GestureRecognizer` or a custom recognizer subclass (from Phase 1); Read each for `.cancelled`. Discrete recognizers (`NSClickGestureRecognizer`, a press used as a one-shot) fire once at `.ended` — don't report them
+**Search**: `func [A-Za-z0-9_]+\([^)]*: *NS[A-Za-z]*GestureRecognizer\b`, then the same with each custom recognizer subclass name from Phase 1 in place of `NS[A-Za-z]*GestureRecognizer` — this catches `@objc private func`, `@IBAction` and `@objc` on the line above, which a literal `@objc func` misses; skip the delegate methods (`gestureRecognizer(_:…)`). Read each for `.cancelled`. Discrete recognizers (`NSClickGestureRecognizer`, a press used as a one-shot) fire once at `.ended` — don't report them
 **Issue**: A system gesture (Mission Control, scroll) cancels mid-interaction and the half-applied change sticks
 **Fix**: Handle `.cancelled` by reverting what `.began`/`.changed` applied
 
@@ -138,7 +138,7 @@ For every grep match, Read the surrounding context before reporting.
 
 **Pattern**: `popUpContextMenu`, `popUp(positioning:` inside `mouseDown`/`rightMouseDown`, or a Control-key check in `mouseDown`
 **Search**: `popUpContextMenu`, `popUp\(positioning:`, `modifierFlags.contains\(.control\)` — Read the enclosing method
-**Issue**: Touch-and-hold never shows it; AppKit's long-press and Control-tap recognizers aren't installed
+**Issue**: Under a finger a menu built from the current mouse event, or raised from `mouseDown`, fails: no menu, or the wrong item, because a long press's current event isn't a mouse-down at the press point
 **Fix**: `NSView.menu`, `menu(for:)`, or `defaultMenu`
 
 **Also report (MEDIUM)**, each confirmed by a Read (search: `override func menu\(for`, `menuForEvent:`, `override var menu\b`, `-[[:space:]]*\(NSMenu[[:space:]]*\*\)[[:space:]]*menu\b`, `sendAction\(on:`, `sendActionOn:`):
@@ -225,14 +225,14 @@ For every grep match, Read the surrounding context before reporting.
 ### 20. Gate That Never Runs for Touch (MEDIUM)
 
 **Pattern**: A recognizer delegate implementing `gestureRecognizer(_:shouldAttemptToRecognizeWith:)` with no `gestureRecognizer(_:shouldReceive:)` beside it, where the recognizer accepts direct touch
-**Search**: `shouldAttemptToRecognizeWith` (Objective-C `shouldAttemptToRecognizeWithEvent:`), then `shouldReceive` / `shouldReceiveTouch:` in the same type — Read whether the gated recognizer allows touch (`allowedTouchTypes` left at its default or `.direct`). A recognizer with `allowedTouchTypes = []` is mouse-only and fine, and so is a gate whose only job is rejecting mouse events (returning `false` for every event to keep a magnification or rotation recognizer off the mouse, Apple's own pattern)
+**Search**: `shouldAttemptToRecognizeWith` (Objective-C `shouldAttemptToRecognizeWithEvent:`), then `shouldReceive` / `shouldReceiveTouch:` in the same type — Read whether the gated recognizer allows touch (`allowedTouchTypes` left at its default or `.direct`). A recognizer with `allowedTouchTypes = []` is mouse-only and fine, and so is a gate whose only job is rejecting mouse events (returning `false` for mouse events to keep a magnification or rotation recognizer off the mouse, Apple's own pattern)
 **Issue**: `shouldAttemptToRecognizeWith` is never called for direct touches, so the gate (start only over a handle, a link, a clip) doesn't apply to a finger
 **Fix**: Add `gestureRecognizer(_:shouldReceive:)` calling the same decision with `touch.location(in:)`; record the touch-down point in both — skills/touch.md, Recipe 5
 
 ### 21. clickCount on a Touch Path (HIGH)
 
 **Pattern**: `clickCount` read in a gesture recognizer's action or delegate method, from `NSApp.currentEvent`/`window.currentEvent`, or in a handler that also receives touch events
-**Search**: `clickCount` — Read the enclosing method. Plain mouse overrides (`mouseDown`, `mouseUp`) reading their own event's `clickCount` are fine, and so is `gestureRecognizer(_:shouldAttemptToRecognizeWith:)` on a click, press, or pan recognizer, which receives only mouse events, or where the code checks `event.type` first. On a magnification, rotation, or custom recognizer the event can be a trackpad gesture event, where `clickCount` also raises
+**Search**: `clickCount` — Read the enclosing method. Plain mouse overrides (`mouseDown`, `mouseUp`) reading their own event's `clickCount` are fine, and so is `gestureRecognizer(_:shouldAttemptToRecognizeWith:)` on a click or press recognizer, which receives mouse events, or where the code checks `event.type` first. On a pan, magnification, rotation, or custom recognizer the event can be a trackpad gesture event (Apple lists trackpad pan, magnify, and rotate among the events this method sees), where `clickCount` also raises
 **Issue**: `NSEvent.clickCount` is valid only for mouse events and raises `NSInternalInconsistencyException` on any other type, so a touch path that reads it raises
 **Fix**: `NSClickGestureRecognizer.numberOfClicksRequired`, the single click requiring the double click's failure for the same `buttonMask` — skills/touch.md, Recipe 11
 
@@ -268,7 +268,7 @@ Derive greps from each row's API names; "Tool Use Is Mandatory" applies here too
 | Do recognizers inside scroll views set `isCancellableByScrollGesture`? | Scroll fights | Touching a control to scroll triggers the control |
 | Do drawing or one-finger-manipulation canvases set `minimumNumberOfTouchesForScrolling = 2`? | Scroll steals drawing | One finger scrolls instead of drawing |
 | Does an app embedding a non-Apple UI framework that already handles touch through recognizers set `NSIsTouchNative`? | Double handling | Generic mouse emulation still runs on top |
-| Is any system-gesture opt-out (`disablesDirectTouchSystemGestures`, `prefersDirectTouchSystemGesturesDisabled`, `directTouchSystemGesturesDisabled()`) scoped to a critical moment? | Over-broad opt-out | Users lose Mission Control and App Exposé across the whole window |
+| Is any system-gesture opt-out (`disablesDirectTouchSystemGestures`, `prefersDirectTouchSystemGesturesDisabled`, `directTouchSystemGesturesDisabled()` — all macOS 27.3) scoped to a critical moment? | Over-broad opt-out | Users lose Mission Control and App Exposé across the whole window |
 | Does any `shouldRequireFailureOf`/`shouldBeRequiredToFailBy` make a pinch or rotation recognizer wait, or make another wait on one? | Dead trackpad pinch | Trackpad pinch delivers no touches, so the waiter never sees it fail |
 | Does each `NSTextSelectionManager` on a read-only surface set `textSelectionMode = .selectable`? | Text moved by a drag | The default `.editable` turns a drag of selected text into a move |
 

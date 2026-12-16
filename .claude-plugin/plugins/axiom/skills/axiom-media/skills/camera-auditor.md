@@ -31,7 +31,7 @@ Grep for:
   - `AVCaptureMultiCamSession` — multi-cam sessions
   - `AVCaptureDevice\.DiscoverySession` — modern device discovery
   - `AVCaptureDevice\.default\(` — device selection
-  - `AVCaptureDevice\.devices\(\)` — DEPRECATED device enumeration
+  - `AVCaptureDevice\.devices\(` — DEPRECATED device enumeration (`devices()` and `devices(for:)`)
   - `AVCaptureDeviceInput\(device:` — input wiring
 ```
 
@@ -96,7 +96,7 @@ Read 1-2 representative capture files (CameraManager / VideoCaptureViewControlle
 - Whether the session is reconfigured atomically (`beginConfiguration`/`commitConfiguration`)
 - Whether interruption notifications are observed and whether the UI reflects interruption state
 - Whether `RotationCoordinator` is wired or `videoOrientation` is still in use
-- Whether `AVAudioSession` is configured before recording starts and deactivated after
+- Whether `AVAudioSession` is left to the capture session's automatic configuration or configured explicitly before recording starts, and whether it is deactivated after
 
 ### Output
 
@@ -106,7 +106,7 @@ Write a brief **Capture Map** (5-10 lines) summarizing:
 - Threading model (dedicated session queue / main / unclear)
 - Configuration discipline (beginConfiguration block present / missing / partial)
 - Rotation API (RotationCoordinator / deprecated videoOrientation / mixed)
-- AVAudioSession usage (configured for recording / wrong category / not configured / not used)
+- AVAudioSession usage (automatic via the capture session / configured for recording / wrong category with automatic configuration off / not used)
 - Interruption observers (full set / partial / missing)
 - Permission surface (camera / microphone / photo library — which are requested)
 - Picker UI (PHPicker/PhotosPicker / UIImagePickerController / both)
@@ -119,7 +119,7 @@ Run all 11 detection patterns. For every grep match, use Read to verify the surr
 
 ### Pattern 1: Main Thread Session Work (CRITICAL/HIGH)
 
-**Issue**: `startRunning()`, `stopRunning()`, or session reconfiguration on the main thread blocks UI for 1-3 seconds.
+**Issue**: `startRunning()`, `stopRunning()`, or session reconfiguration on the main thread blocks the UI: `startRunning()` blocks until the session has completely started up or failed.
 **Search**:
 - `\.startRunning\(\)`, `\.stopRunning\(\)`
 - `\.addInput\(`, `\.addOutput\(`, `\.removeInput\(`, `\.removeOutput\(`
@@ -149,11 +149,11 @@ Run all 11 detection patterns. For every grep match, use Read to verify the surr
 
 ### Pattern 4: UIImagePickerController for Photo Selection (MEDIUM/MEDIUM)
 
-**Issue**: `UIImagePickerController` with `sourceType = .photoLibrary` is deprecated for photo selection. PHPicker/PhotosPicker work without library permission.
+**Issue**: `UIImagePickerController` with `sourceType = .photoLibrary` (or `.savedPhotosAlbum`) is deprecated for photo selection. PHPicker/PhotosPicker work without library permission.
 **Search**:
 - `UIImagePickerController\(`
-- `\.sourceType\s*=\s*\.photoLibrary`
-**Verify**: Read matching files; flag only when `sourceType` is `.photoLibrary`. Camera-source `UIImagePickerController` is still acceptable for simple capture.
+- `\.sourceType\s*=\s*\.(photoLibrary|savedPhotosAlbum)`
+**Verify**: Read matching files; flag only when `sourceType` is `.photoLibrary` or `.savedPhotosAlbum`, including a picker that never sets `sourceType` (the default is `.photoLibrary`). Camera-source `UIImagePickerController` is still acceptable for simple capture.
 **Fix**: SwiftUI: `PhotosPicker(selection:matching:)`. UIKit: `PHPickerViewController` with `PHPickerConfiguration`.
 
 ### Pattern 5: Over-Requesting Photo Library Access (MEDIUM/MEDIUM)
@@ -175,20 +175,21 @@ Run all 11 detection patterns. For every grep match, use Read to verify the surr
 
 ### Pattern 7: AVAudioSession Category Mismatch (MEDIUM/MEDIUM)
 
-**Issue**: Wrong audio category for the use case — recording video with `.playback` or `.ambient` results in silent video files.
+**Issue**: Wrong audio category for the use case. By default (`automaticallyConfiguresApplicationAudioSession = true`) `AVCaptureSession` sets the app's audio session to `.playAndRecord` itself, so a `.playback` or `.ambient` category bites only when that flag is `false`, or when audio is recorded outside a capture session (`AVAudioRecorder`, `AVAudioEngine` input): then audio recording may fail and the video has no sound.
 **Search**:
 - `\.setCategory\(\.playback` near video capture code
 - `\.setCategory\(\.ambient` near recording code
-**Verify**: Read matching files; if audio is captured, `.playAndRecord` or `.record` is required.
+- `automaticallyConfiguresApplicationAudioSession\s*=\s*false`
+**Verify**: Read matching files; flag the category only when the capture session's automatic configuration is off or audio is recorded outside `AVCaptureSession` — then `.playAndRecord` or `.record` is required.
 **Fix**: `try AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .videoRecording, options: [.defaultToSpeaker])`.
 
 ### Pattern 8: Missing Purpose Strings (CRITICAL/HIGH)
 
-**Issue**: Capturing without `NSCameraUsageDescription` / `NSMicrophoneUsageDescription` / `NSPhotoLibraryUsageDescription` / `NSPhotoLibraryAddUsageDescription` causes immediate crash on first access AND App Store binary-level rejection.
+**Issue**: Capturing without `NSCameraUsageDescription` / `NSMicrophoneUsageDescription` / `NSPhotoLibraryUsageDescription` / `NSPhotoLibraryAddUsageDescription` causes immediate crash on first access AND App Review rejection (App Review rejects code that accesses a protected resource without a purpose string).
 **Search**:
 - Files containing `AVCaptureDevice` (camera/mic) — flag for purpose-string check
 - Files containing `PHPhotoLibrary` or saving to library (`UIImageWriteToSavedPhotosAlbum`, `PHAssetCreationRequest`)
-**Verify**: You may not be able to read Info.plist directly; flag a recommendation to confirm the corresponding key exists.
+**Verify**: Grep for each key across `*.plist`, `*.pbxproj`, `project.xcproj`, `*.xcconfig`, `project.yml` and `Project.swift` files (a generated Info.plist carries it as an `INFOPLIST_KEY_NSCameraUsageDescription` build setting); flag only a key found in none of them. If the project has none of those files, report the key as not found in the files searched rather than missing.
 **Fix**: Add to Info.plist: `NSCameraUsageDescription`, `NSMicrophoneUsageDescription`, `NSPhotoLibraryUsageDescription` (read), `NSPhotoLibraryAddUsageDescription` (save-only).
 
 ### Pattern 9: Configuration Without beginConfiguration Block (LOW/MEDIUM)
@@ -201,22 +202,23 @@ Run all 11 detection patterns. For every grep match, use Read to verify the surr
 
 ### Pattern 10: Synchronous Photo Loading on Main (LOW/MEDIUM)
 
-**Issue**: `try!` on `loadTransferable`, or `PHImageManager.requestImage` with `PHImageRequestOptions.isSynchronous = true`, blocks the caller when loading large images.
+**Issue**: `requestImage` with `PHImageRequestOptions.isSynchronous = true` blocks the calling thread until the image is available; `try!` on `loadTransferable` crashes the app on any thrown error.
 **Search**:
 - `try!\s+.*loadTransferable`
 - `PHImageManager\..*requestImage` — verify async handling
-**Verify**: Read matching files; flag `try!` on `loadTransferable` and any `PHImageRequestOptions` with `isSynchronous = true` (`requestImage` is asynchronous by default).
-**Fix**: `let image = try await item.loadTransferable(type: Data.self)`.
+- `\.isSynchronous\s*=\s*true` — catches `PHCachingImageManager` and stored-manager call sites too
+**Verify**: Read matching files; flag `try!` on `loadTransferable`, and `isSynchronous = true` only where the request runs on the main thread — a synchronous request from a background queue is a documented mode (`requestImage` is asynchronous by default).
+**Fix**: `let image = try await item.loadTransferable(type: Data.self)`. For `PHImageManager`, leave `isSynchronous` at its `false` default on the main thread, or make the synchronous request from a background queue.
 
 ### Pattern 11: 27-Cycle Capture Property Set While Its Automatic Flag Is On (HIGH/MEDIUM)
 
-**Issue**: the 27 capture controls ship in pairs — an `automatically…` flag that defaults to system control, plus the value itself. Assigning the value while the flag is still `true` raises `NSInvalidArgumentException`. That is an ObjC exception, not a Swift error: `try`/`catch` does not catch it and the app terminates.
+**Issue**: three 27-cycle capture controls ship in pairs — an `automatically…` flag that defaults to system control, plus the value itself. Assigning the value while the flag is still `true` raises `NSInvalidArgumentException`. That is an ObjC exception, not a Swift error: `try`/`catch` does not catch it and the app terminates.
 **Search**:
 - `enabledExposureSignals\s*=` — needs `automaticallyEnablesExposureSignals\s*=\s*false` first
 - `isLowLightVideoNoiseReductionEnabled\s*=` (on `AVCaptureConnection`) — needs `automaticallyEnablesLowLightVideoNoiseReduction\s*=\s*false` first
 - `isCinematicVideoMetadataCaptureEnabled\s*=` (on `AVCaptureMovieFileOutput`) — needs `automaticallyAdjustsCinematicVideoMetadataCaptureEnabled\s*=\s*false` first
-**Verify**: Read matching files; confirm the paired flag is set to `false` before the value, and that any `enabledExposureSignals` assignment sits between `lockForConfiguration()` and `unlockForConfiguration()` — without the lock it raises `NSGenericException` instead.
-**Fix**: `device.automaticallyEnablesExposureSignals = false` then `device.enabledExposureSignals = [.document]`; same shape for the other two pairs.
+**Verify**: Read matching files; confirm the paired flag is set to `false` before the value, and that the value is guarded by its support check — every assigned signal must be in `device.supportedExposureSignals`, and `isLowLightVideoNoiseReductionEnabled` / `isCinematicVideoMetadataCaptureEnabled` may be set to `true` only when the connection's `isLowLightVideoNoiseReductionSupported` / the output's `isCinematicVideoMetadataCaptureSupported` is `true`; otherwise the assignment raises the same `NSInvalidArgumentException`. For the device pair, also confirm both `automaticallyEnablesExposureSignals` and `enabledExposureSignals` assignments sit between `lockForConfiguration()` and `unlockForConfiguration()` — without the lock either raises `NSGenericException` instead.
+**Fix**: `try device.lockForConfiguration()`, then `device.automaticallyEnablesExposureSignals = false`, `if device.supportedExposureSignals.contains(.document) { device.enabledExposureSignals = [.document] }`, `device.unlockForConfiguration()`. For the connection and movie-file-output pairs, set the flag to `false`, then set the value to `true` only when its `…Supported` property is `true`; the device lock applies to the device pair.
 
 ## Phase 3: Reason About Capture Completeness
 
@@ -224,12 +226,12 @@ Using the Capture Map from Phase 1 and your domain knowledge, check for what's *
 
 | Question | What it detects | Why it matters |
 |----------|----------------|----------------|
-| Is the runtime-error notification (`AVCaptureSession.runtimeErrorNotification`, or `NotificationCenter.default.publisher(for:)` on it) observed and does the handler attempt restart? | Dead-session silence | A runtime error leaves the session stopped; without observation the camera is permanently black until the user kills and relaunches |
+| Is the runtime-error notification (`AVCaptureSession.runtimeErrorNotification`, or `NotificationCenter.default.publisher(for:)` on it) observed and does the handler attempt restart? | Dead-session silence | The notification is how the session reports an unexpected error while running; without an observer the app never learns of it, so a session the error stopped is never restarted and the camera stays black until the session is recreated |
 | Is the session queue created with default attributes (serial), not `attributes: .concurrent`? | Concurrent session queue | A concurrent queue lets reconfiguration calls race; `addInput` / `addOutput` interleave and corrupt session state |
 | When permission is denied, does the UI show "Open Settings" guidance and observe `UIApplication.didBecomeActiveNotification` to re-check on return? | Stuck-denied state | User grants in Settings, comes back, app still shows denial — they think the feature is broken |
-| When the app moves to background, does the session stop, and on foreground does it restart only after permission re-check? | Hot session in background | A running session in the background drains battery and may be killed by the OS, leaving a corrupted runtime state |
+| When the app moves to background, does the code handle the `.videoDeviceNotAvailableInBackground` interruption (finish an in-progress recording, reflect the state in UI)? | Unhandled background interruption | Camera use is prohibited in the background: the system interrupts the session and restarts it on return to foreground unless `stopRunning()` was called. An app that observes neither the interruption nor `fileOutput(_:didFinishRecordingTo:from:error:)` cannot tell the user what happened to a recording in progress |
 | Is `AVAudioSession` set inactive (`setActive(false, options: .notifyOthersOnDeactivation)`) when capture ends? | Audio mixing damage | Other apps' audio stays ducked or muted after capture ends; users hear silence in their music app |
-| Is `AVAudioSession.interruptionNotification` observed and does the handler stop capture during phone calls and resume after? | Recording corrupted by interruption | Mid-recording phone call leaves a half-written file; without interruption handling, the file is unplayable |
+| Is `AVAudioSession.interruptionNotification` observed and does the handler stop capture during phone calls and resume after? | Recording cut short by interruption | A phone call interrupts the session; when the recording ends, `fileOutput(_:didFinishRecordingTo:from:error:)` reports the error and `AVErrorRecordingSuccessfullyFinishedKey` says whether the file is playable. An app that handles neither loses the take without telling the user |
 | Is `RotationCoordinator` wired with KVO observation of `videoRotationAngleForHorizonLevel...`? | Stale rotation handling | Manual orientation tracking misses rotation locks and split-view orientation; photos save with wrong orientation |
 | Are device discovery sites using `AVCaptureDevice.DiscoverySession` rather than the deprecated `AVCaptureDevice.devices()` enumeration? | Hidden device support | `devices()` doesn't surface external cameras (iPad), Continuity Camera, or new device types |
 | Is the session reconfigured (input/output add/remove) inside a single `beginConfiguration`/`commitConfiguration` block, not split across calls? | Non-atomic reconfig | Half-applied changes cause runtime errors that the user sees as a frozen camera |
@@ -244,22 +246,21 @@ Bump severity for these combinations:
 
 | Finding A | + Finding B | = Compound | Severity |
 |-----------|------------|-----------|----------|
-| Main-thread session work (Pattern 1) | Heavy initial configuration (multiple inputs/outputs) | Guaranteed 1-3s UI freeze on first session start | CRITICAL |
-| Missing interruption observer (Pattern 3) | Audio capture (movie file or audio data output) | Mid-recording phone call destroys file; user loses footage with no error surfaced | CRITICAL |
-| Missing purpose strings (Pattern 8) | Capture session present | App crashes on first capture call AND App Store rejects binary | CRITICAL |
+| Main-thread session work (Pattern 1) | Heavy initial configuration (multiple inputs/outputs) | UI freeze on first session start, for as long as `startRunning()` takes to start the session | CRITICAL |
+| Missing interruption observer (Pattern 3) | Audio capture (movie file or audio data output) | Mid-recording phone call interrupts the take and the UI never says so; if the recording delegate's error is also ignored, the user can lose the footage | HIGH |
+| Missing purpose strings (Pattern 8) | Capture session present | App crashes on first capture call AND App Review rejects the app | CRITICAL |
 | `UIImagePickerController` for `.photoLibrary` (Pattern 4) | `PHPhotoLibrary.requestAuthorization` (Pattern 5) | Two anti-patterns reinforcing each other; unnecessary permission prompt the user can deny | HIGH |
-| AVAudioSession `.playback` for recording (Pattern 7) | `AVCaptureMovieFileOutput` writing video | Video files have no audio — silent footage uploaded to app's backend | HIGH |
+| AVAudioSession `.playback` for recording with automatic audio-session configuration off (Pattern 7) | `AVCaptureMovieFileOutput` writing video | Audio recording may fail — footage without sound uploaded to app's backend | HIGH |
 | Missing `setActive(false)` on session end (Phase 3) | Multiple capture sessions in app lifecycle | Cross-session audio interference; other apps' audio stays ducked indefinitely | MEDIUM |
-| Missing `runtimeErrorNotification` observer (Phase 3) | No restart logic | Single runtime error permanently kills the camera until app relaunch | HIGH |
+| Missing `runtimeErrorNotification` observer (Phase 3) | No restart logic | A runtime error that stops the session is never recovered; the camera stays down until the session is recreated | HIGH |
 | Concurrent session queue (Phase 3) | Multiple `addInput`/`addOutput` calls | Reconfiguration race → "Cannot add input/output" runtime error | HIGH |
 | `AVCaptureMultiCamSession` (Phase 3) | No `isMultiCamSupported` check | Multi-camera feature cannot run on hardware without multi-cam support, and there is no single-camera `AVCaptureSession` fallback | HIGH |
-| Hot session in background (Phase 3) | Movie file output recording | OS may kill the recording process; battery drain compounds the problem | MEDIUM |
+| Unhandled background interruption (Phase 3) | Movie file output recording | Session interrupted mid-recording when the app backgrounds, and the app never tells the user | MEDIUM |
 | Permission denied UI (Phase 3) | No `didBecomeActiveNotification` observer | User grants in Settings, returns, still sees denial — believes feature is broken | MEDIUM |
 
 Cross-auditor overlap notes:
 - Main-thread session start, configuration, or sample-buffer processing → compound with `concurrency-auditor`
 - Missing `NSCameraUsageDescription` / `NSMicrophoneUsageDescription` / photo library purpose strings → compound with `security-privacy-scanner`
-- Hot session in background, HEVC encoding pressure → compound with `energy-auditor`
 - Sample-buffer processing in `AVCaptureVideoDataOutput` delegates that ARC-bottleneck → compound with `swift-performance-analyzer`
 - Saved photo/video file location and `isExcludedFromBackup` → compound with `storage-auditor`
 
@@ -272,7 +273,7 @@ Cross-auditor overlap notes:
 | Configuration atomicity | M of N reconfig sites use `beginConfiguration` block (Z%) |
 | Interruption coverage | wasInterrupted + interruptionEnded + runtimeError + audioInterruption / partial / missing |
 | Rotation API | RotationCoordinator / deprecated videoOrientation / mixed |
-| Audio session discipline | category set + setActive(false) on end / wrong category / not configured |
+| Audio session discipline | category correct (automatic or explicit) + setActive(false) on end / wrong category with automatic configuration off / no deactivation |
 | Permission UX | Open-Settings guidance + return-from-Settings re-check / partial / missing |
 | Modern picker | PHPicker/PhotosPicker / mixed / UIImagePickerController for library |
 | **Health** | **RELIABLE / FRAGILE / BROKEN** |
@@ -280,7 +281,7 @@ Cross-auditor overlap notes:
 Scoring:
 - **RELIABLE**: No CRITICAL issues, all session work on a dedicated serial queue, full interruption coverage (camera + audio + runtime error), `RotationCoordinator` for rotation, AVAudioSession deactivated on end, permission UX handles denial-then-grant, modern picker for photo selection.
 - **FRAGILE**: No CRITICAL issues, but some HIGH/MEDIUM patterns (deprecated videoOrientation, missing `setActive(false)`, partial interruption coverage). Camera works in the happy path but fails on phone-call interruption or rotation lock.
-- **BROKEN**: Any CRITICAL issue (main-thread session start blocking UI, missing interruption + audio capture, missing purpose strings).
+- **BROKEN**: Any CRITICAL issue (main-thread session start blocking UI, missing purpose strings).
 
 ## Output Format
 
@@ -343,7 +344,6 @@ For photo library API reference: `axiom-media (skills/photo-library-ref.md)`
 For AVFoundation audio details: `axiom-media (skills/avfoundation-ref.md)`
 For purpose-string and Privacy Manifest coverage: `security-privacy-scanner` agent
 For main-thread session work: `concurrency-auditor` agent
-For HEVC encoding battery cost: `energy-auditor` agent
 For saved capture file location and protection: `storage-auditor` agent
 
 ## Invocation Examples

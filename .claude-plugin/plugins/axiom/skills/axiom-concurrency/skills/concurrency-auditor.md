@@ -67,30 +67,30 @@ Run all 8 existing detection patterns. For every grep match, use Read to verify 
 
 ### Compiler diagnostics take precedence
 
-Patterns 4, 5, and 8 ask questions the Swift compiler answers exactly. If your launch prompt contains a `COMPILER DIAGNOSTICS` block, **use it as the source for those three patterns and do not grep for them** — report the compiler's own `file:line` and message, at HIGH confidence.
+Patterns 4, 5, and 8 ask questions the Swift compiler answers exactly. If your launch prompt contains a `COMPILER DIAGNOSTICS` block, **use it as the source for those three patterns and do not grep for them** — report the compiler's own `file:line` and message, at HIGH confidence. Match the messages quoted below case-insensitively.
 
 Two limits on the block, both of which you must respect:
 
-- **It is a floor, not a complete list.** The compiler stops reporting after the first errors in a file, so later violations in that same file are invisible until the earlier ones are fixed. Never state or imply that zero diagnostics means zero violations.
+- **It is a floor, not a complete list.** In a debug build files compile in batches. A type-check error (Patterns 5 and 8) in any file of a batch stops the pass that reports "risks causing data races" (Pattern 4) for every file in that batch, and for the whole module in a whole-module build, so those stay invisible until the earlier errors are fixed. In Swift 6 mode, where those are errors, a batch also stops at the first file that has one. Never state or imply that zero diagnostics means zero violations.
 - **It covers one build configuration** — one scheme, one destination, one set of `#if` branches. Code excluded from that configuration was not checked. Say so when it matters.
 
 If there is no `COMPILER DIAGNOSTICS` block, fall back to the grep patterns for 4, 5, and 8 and label those findings **LOW confidence (no compiler verification)**.
 
-Patterns 1, 2, 3, 6, and 7 are unaffected — the compiler has nothing to say about them.
+Patterns 1, 2, 6, and 7 are unaffected — the compiler has nothing to say about them. Pattern 3 is still found by grep, but the compiler also reports its data race: when the block has a diagnostic at a Pattern 3 match, report that diagnostic.
 
 ### 1. Missing @MainActor on UI Classes (CRITICAL/HIGH)
 
 **Pattern**: ObservableObject (and other UI-state classes) without @MainActor
-**Search**: `class.*ObservableObject` — check 5 lines before for @MainActor
+**Search**: `class.*ObservableObject` — check the matched line and the 5 lines before it for @MainActor
 **Issue**: Crashes when UI modified from background threads
 **Fix**: Add `@MainActor` to class declaration
-**Note**: `UIViewController` and `UIView` subclasses are NOT findings — both classes are `NS_SWIFT_UI_ACTOR`, so every subclass inherits `@MainActor` without an annotation. SwiftUI Views are implicitly @MainActor too. Skip this pattern entirely when the target sets `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`: every unannotated class is already @MainActor there.
-**Field signal**: Crashes with axsym `pattern_tag=swift_concurrency_violation` (fires on `_swift_task_isCurrentExecutor` in the exception subtype) almost always trace back to this anti-pattern. If the user has `.ips` artifacts, run `axsym crash --format=summary <file>` (MCP-only clients: `axiom_axsym_crash` with `file` and `format: "summary"`) and correlate the crashed frames with grep hits. This agent only reads and searches, so it cannot run `axsym crash`: ask for its output in your result, or run it yourself if you are following this procedure inline.
+**Note**: `UIViewController` and `UIView` subclasses are NOT findings — both classes are `NS_SWIFT_UI_ACTOR`, so every subclass inherits `@MainActor` without an annotation. SwiftUI Views are implicitly @MainActor too. Skip this pattern entirely when the target sets `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`: every unannotated class is already @MainActor there, unless it inherits from a `nonisolated` class.
+**Field signal**: axsym `pattern_tag=swift_concurrency_violation` (an `EXC_BREAKPOINT` whose exception subtype names `_dispatch_assert_queue_fail`, `_swift_task_isCurrentExecutor` or `swift_task_reportUnexpectedExecutor`) is the runtime isolation check firing inside code that *is* `@MainActor`-isolated, typically a callback of a `@MainActor` type that is *not* `nonisolated` (a `@preconcurrency` conformance, an `@objc` method) and that an SDK calls on a background queue; the fix is to make it `nonisolated` and hop. See `axiom-concurrency (skills/isolation-inheritance-diag.md)`. A class missing `@MainActor` gets no compiler-inserted check, so this crash is usually not evidence for this pattern. If the user has `.ips` artifacts, run `axsym crash --format=summary <file>` (MCP-only clients: `axiom_axsym_crash` with `file` and `format: "summary"`) and correlate the crashed frames with grep hits. This agent only reads and searches, so it cannot run `axsym crash`: ask for its output in your result, or run it yourself if you are following this procedure inline.
 
 ### 2. Unsafe Task Self Capture (HIGH/HIGH)
 
 **Pattern**: `Task { self.property }` without `[weak self]` in a class
-**Search**: `Task\s*\{` then check for `self.` without `[weak self]`
+**Search**: `\bTask\s*(\([^)]*\))?\s*\{` (also catches `Task(priority:) {`) then check for `self.` without `[weak self]`. Also search `\bTask\s*[(<]` for `Task(priority: f()) {`, `Task(operation: {…})` and `Task<Void, Never> {`; it also matches `Task<…>` type annotations, which the Read step drops. Also search `\bTask\.detached\b`, which neither catches
 **Issue**: Strong capture extends object lifetime for the Task's duration. For fire-and-forget Tasks this is temporary; for stored Tasks it's a retain cycle (see Pattern 6).
 **Fix**: Use `Task { [weak self] in ... }`
 **Note**: Only applies to class types — struct self capture is fine. For stored Tasks (`var task: Task<...>?`), Pattern 6 covers the retain cycle case specifically.
@@ -98,8 +98,8 @@ Patterns 1, 2, 3, 6, and 7 are unaffected — the compiler has nothing to say ab
 ### 3. Unsafe Delegate Callback Pattern (CRITICAL/HIGH)
 
 **Pattern**: `nonisolated func` with `Task { self.property }` inside
-**Search**: `nonisolated func` — Read context, check for Task containing `self.`
-**Issue**: "Sending 'self' risks causing data races" in Swift 6
+**Search**: `nonisolated\b.*\bfunc\b` (also catches `nonisolated override func`) — Read context, check for Task containing `self.`. Also search `nonisolated\s+(\w+\s+)*(extension|struct|class|enum)\b`: `nonisolated` on an extension or type makes every method in it nonisolated without the keyword on the `func` line, so Read those methods
+**Issue**: A data race, rejected in Swift 6. In a `@MainActor` type the Task inherits the nonisolated context: "main actor-isolated property 'x' can not be mutated from a nonisolated context". In a non-Sendable type: "passing closure as a 'sending' parameter risks causing data races…", or "sending 'self' risks causing data races" for `Task { @MainActor in self.x = … }`. Not a finding: `Task { @MainActor in self.x = … }` inside a `@MainActor` type compiles, because that `self` is Sendable
 **Fix**: Capture values before Task, use captured values inside
 
 ### 4. Sendable Violations (HIGH/HIGH with diagnostics)
@@ -113,8 +113,8 @@ Patterns 1, 2, 3, 6, and 7 are unaffected — the compiler has nothing to say ab
 ### 5. Actor Isolation Problems (MEDIUM/HIGH with diagnostics)
 
 **Pattern**: Actor property accessed without await
-**Source**: `COMPILER DIAGNOSTICS` — messages of the form "Actor-isolated property 'x' can not be referenced from a nonisolated context"
-**Fallback search**: `actor\s+` declarations — LOW confidence, locates actors rather than violations; requires reading each use site
+**Source**: `COMPILER DIAGNOSTICS` — messages of the form "actor-isolated property 'x' cannot be accessed from outside of the actor" (an `async` context missing `await`) or "actor-isolated property 'x' can not be referenced from a nonisolated context" (a synchronous context)
+**Fallback search**: `\bactor\s+\w+` declarations — LOW confidence, locates actors rather than violations; requires reading each use site
 **Issue**: Compiler errors in Swift 6 strict mode
 **Fix**: Add `await` or restructure
 
@@ -135,7 +135,7 @@ Patterns 1, 2, 3, 6, and 7 are unaffected — the compiler has nothing to say ab
 ### 8. Thread Confinement Violations (HIGH/HIGH)
 
 **Pattern**: @MainActor properties accessed from `Task.detached`
-**Source**: `COMPILER DIAGNOSTICS` — messages of the form "Main actor-isolated property 'x' can not be mutated from a nonisolated context"
+**Source**: `COMPILER DIAGNOSTICS` — messages of the form "main actor-isolated property 'x' can not be mutated from a nonisolated context" (a write) or "main actor-isolated property 'x' cannot be accessed from outside of the actor" (a read)
 **Fallback search**: `Task\.detached` — Read context for @MainActor access; LOW confidence without compiler verification
 **Issue**: Crashes or data corruption
 **Fix**: Use `await MainActor.run { }`
@@ -239,7 +239,7 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details
 ## False Positives (Not Issues)
 
 - Actor classes (already thread-safe)
-- Structs with immutable properties (implicitly Sendable)
+- Non-public structs (not `@usableFromInline`) whose stored properties are all Sendable (implicitly Sendable, `let` or `var` alike; a `let` holding a non-Sendable class is not Sendable, and a `public` struct needs an explicit conformance unless `@frozen`)
 - Async functions with minimal computation (a single network call, a short string format) — don't flag for missing @concurrent
 - @MainActor classes accessing their own properties
 - SwiftUI Views (implicitly @MainActor)

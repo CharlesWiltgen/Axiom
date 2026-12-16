@@ -50,7 +50,7 @@ The exit code narrows the triage path:
 
 **Stdin.** Both `crash` and `anonymize` accept `-` as the file argument to read from stdin — useful when the user pastes a crash inline (save to a tmp file or pipe directly).
 
-**Hang rejection.** `crash` exits 1 and writes `{"tool":"axsym","error":"hang_report","message":"...","input":"...","routing":"..."}` to stdout when the input is a hang (`bug_type=298`). Watch for the `"error":"hang_report"` key on stdout, not a stderr message — and redirect the user to hang-diagnostics instead of proceeding.
+**Hang rejection.** `crash` exits 1 and writes `{"tool":"axsym","version":"...","error":"hang_report","message":"...","input":"...","routing":"..."}` to stdout when the input is a hang (`bug_type=298`). Watch for the `"error":"hang_report"` key on stdout, not a stderr message — and redirect the user to hang-diagnostics instead of proceeding.
 
 If axsym is still absent and no `axiom_axsym_crash` MCP tool is available (older Axiom install): fall back to legacy manual parsing. Note to user: "axsym not found — using legacy parsing." Read the `.ips` JSON, extract `exception.type`, `exception.subtype`, `termination.code`, and crashed-thread frames by hand, then classify using the pattern table below.
 
@@ -66,15 +66,15 @@ If axsym is still absent and no `axiom_axsym_crash` MCP tool is available (older
 | `bad_memory_access` | Dereferenced invalid/deallocated memory | Identify the object whose lifetime is too short; check weak vs strong captures, delegate weak references |
 | `stack_overflow` | Hit thread stack guard page | Look for unbounded recursion in the crashed thread's frames |
 | `zombie_or_heap_corruption` | Access to freed object or heap corruption | Enable NSZombies/Guard Malloc; look for prematurely released objects |
-| `illegal_instruction` | CPU hit an invalid opcode | Usually Swift runtime trap — check for implicit `nil` unwrapping, unsafe casts |
+| `illegal_instruction` | CPU hit an invalid opcode | Key on `crash.arch`, not the hardware. When it is `x86_64` (an Intel Mac, an Intel-hosted simulator, or Intel code under Rosetta) this is how a Swift runtime trap appears — check for implicit `nil` unwrapping, unsafe casts. When it is `arm64`/`arm64e`, Swift traps are `EXC_BREAKPOINT`, so here it means a jump to invalid code: a corrupt function pointer or memory corruption |
 | `exc_guard` | Violated a guarded fd/resource | Common with SQLite across `open()`/`close()` pairs, or crossing process boundaries |
 | `objc_exception` | Uncaught NSException | Read Application Specific Info for the exception name and reason |
 | `abort` | `abort()` or `__abort_with_payload` | Check Application Specific Info for the payload reason; often a runtime contract violation |
 | `watchdog_termination` | Main thread blocked too long (0x8BADF00D) | Profile main thread; look for synchronous I/O, long loops, or deadlocks |
 | `user_force_quit` | User swiped the app closed (0xDEADFA11) | Not a bug — informational |
-| `background_task_expired` | UIApplication background task exceeded its window (0xBAADCA11) | Shorten background work or use `BGProcessingTask` / `BGAppRefreshTask` |
+| `background_task_expired` | Despite the tag name, 0xBAADCA11: the app didn't report a CallKit call in response to a PushKit VoIP push | Find the PushKit delegate path that returns without calling `CXProvider.reportNewIncomingCall` (or LiveCommunicationKit's `reportNewIncomingConversation`); with the metadata delegate (from 26.4; `didReceiveIncomingVoIPPushWith:metadata:`), only pushes whose `mustReport` is true need a call |
 | `data_protection_violation` | File or SQLite lock held across suspension (0xdead10cc) | Release locks before suspension: request background time for the write (`beginBackgroundTask`), or for GRDB set `observesSuspensionNotifications` |
-| `code_signing_killed` | Binary rejected after launch (0xc51bad0X) | Check signing state, entitlement consistency, TestFlight/archive profile alignment |
+| `code_signing_killed` | Despite the tag name, 0xc51bad0X is a watchOS background-task kill, not code signing: 01 used too much CPU, 02 ran out of time, 03 ran out of time on a busy system | Reduce the background task's work and CPU; 0xc51bad03 points at system load rather than an app defect |
 | `jetsam_oom` | System killed for memory pressure | Check memory high-water marks via Instruments; look for leaks, cache growth, image/media buffering |
 | `cpu_resource_fatal` | Exceeded CPU/wakeups budget | Profile for spin loops, excessive timer wakeups, background CPU work |
 | `main_thread_checker_violation` | UIKit/AppKit API called off main thread | Search for background-thread UI updates; wrap with `DispatchQueue.main.async` or `@MainActor` |

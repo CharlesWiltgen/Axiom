@@ -79,7 +79,7 @@ Run all 6 existing detection patterns with pair counting. For every grep match, 
 ### Pattern 1: Timer Leaks (CRITICAL/HIGH)
 
 **Issue**: A repeating `Timer` or a `CADisplayLink` without `.invalidate()`
-**Search**: `Timer\.scheduledTimer.*repeats.*true`, `Timer\(timeInterval:.*target:`, `Timer\.publish`, `CADisplayLink\(target:`
+**Search**: `\.scheduledTimer\(` (also catches `timer = .scheduledTimer(…)`), `Timer\((timeInterval|fire)` (the target and block initializers), `Timer\.publish`, `CADisplayLink\(target:` — Read each `scheduledTimer` call for `repeats: true`, which often sits on a later line of a multi-line call
 **Verify**: Count timers vs `.invalidate()` calls in same file/class
 **Impact**: The timer keeps firing until invalidated, and keeps its target (or a strongly captured owner) alive
 **Fix**: Invalidate where the work should stop (`viewDidDisappear`, `onDisappear`, an explicit `stop()`). `deinit` works only when nothing strong holds the owner: a target/selector timer, a `CADisplayLink`, or a block timer capturing `self` strongly keeps it alive, so its `deinit` never runs. Use a block timer with `[weak self]` (or a weak proxy target) when cleanup must live in `deinit`.
@@ -90,14 +90,14 @@ Run all 6 existing detection patterns with pair counting. For every grep match, 
 **Issue**: A block-based `addObserver(forName:object:queue:using:)` whose returned token is never removed, or whose block captures `self` strongly
 **Search**: `addObserver[(]forName:`, `NotificationCenter.default.addObserver`
 **Verify**: Each block observer's token is stored and passed to `removeObserver(token)`. Selector-based `addObserver(self, selector:…)` needs no removal: NotificationCenter doesn't retain the observer and drops it on deallocation, so don't report it
-**Also check**: `\.sink [{]`, `\.assign[(]to:`, `Timer.publish` without `AnyCancellable` storage (`var.*cancellable`, `Set<AnyCancellable>`)
+**Also check**: `\.sink\s*[({]` (also catches `.sink(receiveValue:`), `\.assign[(]to:`, `Timer.publish` without `AnyCancellable` storage (`var.*cancellable`, `Set<AnyCancellable>`). An unstored `AnyCancellable` cancels at once, a dead subscription rather than a leak, and `assign(to: &$property)` returns no cancellable and needs none. The Combine leak is the stored one: a `.sink` closure capturing `self` strongly, or `assign(to:on: self)` (which holds its object strongly), kept in `self`'s own cancellables is a retain cycle
 **Impact**: Multiple instances accumulate, listening redundantly
-**Fix**: Store the block observer's token and remove it (and use `[weak self]` in the block), or store Combine subscriptions in `Set<AnyCancellable>`
+**Fix**: Store the block observer's token and remove it (and use `[weak self]` in the block); store Combine subscriptions in `Set<AnyCancellable>`, with `[weak self]` in `sink` closures and `sink` in place of `assign(to:on: self)`
 
 ### Pattern 3: Closure Capture Leaks (HIGH/MEDIUM)
 
 **Issue**: Closures stored on `self` (a property or a collection) capturing self strongly
-**Search**: `= \{[^}]*self\.` and `\.append.*[{].*self\.` without `[weak self]` (a single stored closure property, e.g. `onMessage = { msg in self.append(msg) }`, is the same cycle); `var.*:.*\[.*->` (closure arrays); `DispatchQueue.*[{].*self\.`, `Task.*[{].*self\.` without `[weak self]`
+**Search**: `= \{[^}]*self\.` and `\.append.*[{].*self\.` without `[weak self]` (a single stored closure property, e.g. `onMessage = { msg in self.append(msg) }`, is the same cycle); `var.*:.*\[.*->` (closure arrays); `DispatchQueue.*[{].*self\.`, `Task.*[{].*self\.` without `[weak self]`. Run `= \{[^}]*self\.` in multiline mode (Grep `multiline: true`; it has no `.` wildcard, so the dotall that mode adds does not change it): most stored closures span lines, and a single-line search misses them. It stops at the first `}`, so a stored closure with a nested block before its first `self.` needs a Read. A `DispatchQueue.async` or `Task` closure that is not stored only delays deallocation until it finishes, so report it only when it is stored or never ends (an infinite `for await` loop)
 **Impact**: Retain cycles, memory never released
 **Fix**: Use `[weak self]` capture lists
 **Note**: Only applies to class types. Struct self capture is fine.
@@ -121,7 +121,7 @@ Run all 6 existing detection patterns with pair counting. For every grep match, 
 ### Pattern 6: PhotoKit Accumulation (LOW/MEDIUM)
 
 **Issue**: PHImageManager requests without cancellation
-**Search**: `PHImageManager.*request` without `cancelImageRequest`
+**Search**: `\.request(Image|ImageDataAndOrientation|LivePhoto|PlayerItem|ExportSession|AVAsset)\(` without `cancelImageRequest` (the call is usually on a stored `PHCachingImageManager`, so the line rarely names `PHImageManager`)
 **Impact**: Large images accumulate during scrolling
 **Fix**: Cancel requests in `prepareForReuse()` or `onDisappear`
 
@@ -237,7 +237,7 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details
 - One-shot timers with `repeats: false`
 - Most SwiftUI callbacks (views are value types)
 - Task captures where self is a struct (value type)
-- Combine subscriptions stored in `Set<AnyCancellable>` or `AnyCancellable` property
+- Combine subscriptions stored in `Set<AnyCancellable>` or `AnyCancellable` property, unless the `sink` captures `self` strongly or the subscriber is `assign(to:on: self)` (Pattern 2)
 
 ## Field Crash Correlation
 
@@ -246,8 +246,8 @@ If the user has `.ips`, MetricKit, or legacy `.crash` text artifacts from the fi
 | pattern_tag | What the audit should look for |
 |---|---|
 | `jetsam_oom` | Unbounded collection growth, undisposed caches, large images retained in view hierarchy |
-| `zombie_or_heap_corruption` | Use-after-free — missing `[weak self]` in a Task or closure, over-retained delegate |
-| `bad_memory_access` | Dangling reference after deallocation — cross-reference Phase 2 Pattern 4 (delegate cycles) |
+| `zombie_or_heap_corruption` | Use-after-free — an `unowned(unsafe)` reference, `Unmanaged`, or an Objective-C `assign`/`unsafe_unretained` delegate that outlived its object (the tag needs Zombies or Guard Malloc in the crashed frames). A safe `unowned` read of a freed object is a checked runtime error, not this. A missing `[weak self]` or a strong delegate keeps objects alive longer, so it cannot cause this |
+| `bad_memory_access` | Invalid or dangling pointer — `unowned(unsafe)`/`Unmanaged` references, unsafe pointer misuse. Phase 2 Pattern 4's strong delegate cycles leak and cannot cause it |
 
 ```bash
 Call `axiom_axsym_crash` with `file` and `format: "summary"`.

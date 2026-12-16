@@ -35,17 +35,17 @@ Glob: **/*.swift, **/*.xcconfig, **/*.plist, **/project.pbxproj, **/project.xcpr
 Grep for:
   - `IPHONEOS_DEPLOYMENT_TARGET`, `MACOSX_DEPLOYMENT_TARGET` — deployment target
   - `UIDesignRequiresCompatibility` in `.plist` files — app-wide opt-out from the new design; read the value. A hit only as an `INFOPLIST_KEY_UIDesignRequiresCompatibility` build setting is likely inert (Xcode's build system maps no such setting into Info.plist), so report it as unconfirmed rather than as an active opt-out
-  - `(if|guard) #available\(iOS\s+26`, `(if|guard) #available\(macOS\s+26` — availability gates for Liquid Glass
-  - `@available\(iOS\s+26`, `@available\(macOS\s+26` — type/method-level availability
+  - `#(un)?available\((iOS|anyAppleOS)\s+26`, `#(un)?available\(macOS\s+26` — availability gates for Liquid Glass
+  - `@available\((iOS|anyAppleOS)\s+26`, `@available\(macOS\s+26` — type/method-level availability
 ```
 
 ### Step 2: Identify Existing Visual Effects (Migration Surface)
 
 ```
 Grep for:
-  - `UIBlurEffect`, `UIVisualEffectView` — UIKit blur (legacy)
+  - `UIBlurEffect`, `UIVisualEffectView` — UIKit blur (legacy); a `UIVisualEffectView` whose effect is `UIGlassEffect` or `UIGlassContainerEffect` is glass, so count it in Step 3 instead
   - `NSVisualEffectView` — AppKit blur (legacy)
-  - `\.ultraThinMaterial`, `\.thinMaterial`, `\.regularMaterial`, `\.thickMaterial`, `\.ultraThickMaterial`, `\.bar` — SwiftUI Material (legacy)
+  - `\.ultraThinMaterial`, `\.thinMaterial`, `\.regularMaterial`, `\.thickMaterial`, `\.ultraThickMaterial`, `\.bar\b` — SwiftUI Material (legacy)
   - `\.background\(\.(ultraThin|thin|regular|thick|ultraThick)Material` — Material as background
   - `\.blur\(radius:` — explicit blur (intentional or migration candidate)
 ```
@@ -55,25 +55,27 @@ Grep for:
 ```
 Grep for:
   - `\.glassEffect\(` — glass on a view (iOS, iPadOS, macOS, tvOS, watchOS 26)
-  - `\.glassEffect\(\.clear` — Clear variant explicit
+  - `\.glassEffect\((Glass)?\.clear` — Clear variant explicit (a call split across lines shows up only when you Read the glass site)
   - `\.interactive\(` — interactive glass (`Glass.interactive()`, as in `.glassEffect(.regular.interactive())`)
   - `GlassEffectContainer` — grouped glass surfaces
   - `\.buttonStyle\(\.glass` — glass button styles (`.glass`, `.glass(.clear)`, `.glassProminent`)
   - `\.tint\(` paired with glass surfaces
   - `\.glassBackgroundEffect\(` — the visionOS glass API; it doesn't exist on iOS, so count it only for visionOS targets
+  - `UIGlass(Container)?Effect`, `NSGlassEffect(Container)?View` — UIKit and AppKit glass
+  - `\.(glass|prominentGlass|clearGlass|prominentClearGlass)\(\)` — UIKit glass buttons (`UIButton.Configuration`, iOS and tvOS)
 ```
 
 ### Step 4: Identify Toolbar, Tab, and Search Surface
 
 ```
 Grep for:
-  - `\.toolbar\s*\{`, `ToolbarItem\(`, `ToolbarItemGroup\(` — toolbar surface
+  - `\.toolbar\s*\{`, `ToolbarItem\s*[({]`, `ToolbarItemGroup\s*[({]` — toolbar surface
   - `ToolbarSpacer\(` — toolbar grouping between separate `ToolbarItem`s
   - `placement:\s*\.(confirmationAction|cancellationAction|primaryAction|topBarLeading|topBarTrailing|navigationBarLeading|navigationBarTrailing)` — how primary and dismiss actions are placed
   - `\.buttonStyle\(\.borderedProminent\)`, `\.buttonStyle\(\.bordered\)` — button styles
-  - `TabView\(` — tab containers
+  - `TabView\s*[({]` — tab containers
   - `role:\s*\.search` — search tab, `Tab(role: .search)`
-  - `NavigationStack\(`, `NavigationSplitView\(` — navigation containers
+  - `NavigationStack\s*[({]`, `NavigationSplitView\s*[({]` — navigation containers
   - `\.searchable\(` — search field placements
 ```
 
@@ -81,7 +83,7 @@ Grep for:
 
 ```
 Grep for:
-  - `struct\s+\w*(Card|Container|Overlay|Sheet|Gallery|Pane|Tile)\w*\s*:\s*View` — common glass-candidate names
+  - `struct\s+\w*(Card|Container|Overlay|Sheet|Gallery|Pane|Tile)\w*(<[^>]*>)?\s*:\s*View\b` — common glass-candidate names
   - `RoundedRectangle\(`, `\.cornerRadius\(`, `\.clipShape\(` — surfaces that could become glass
 ```
 
@@ -98,9 +100,9 @@ Read 1-2 representative view files (root container / navigation / a primary scre
 Write a brief **Visual Treatment Map** (5-10 lines) summarizing:
 - Design opt-out: `UIDesignRequiresCompatibility` absent / NO / YES
 - Existing legacy effect surface (UIBlurEffect / NSVisualEffectView / `.material` count)
-- Existing glass adoption count (`.glassEffect`, glass button styles; `.glassBackgroundEffect` in visionOS targets only)
+- Existing glass adoption count (`.glassEffect`, glass button styles, UIKit/AppKit glass views; `.glassBackgroundEffect` in visionOS targets only)
 - Toolbar surface (number of toolbar definitions, semantic placement of primary and dismiss actions)
-- Tab/search structure (TabView with `Tab(role: .search)` / NavigationSplitView with `.searchable` / older patterns)
+- Tab/search structure (TabView with `Tab(role: .search)` / `.searchable` on a navigation container / custom search field)
 - Custom-container surfaces (Cards / Galleries / Overlays count)
 
 Present this map in the output before proceeding.
@@ -115,8 +117,8 @@ Run all 8 detection patterns. For every grep match, use Read to verify the surro
 **Search**:
 - `UIBlurEffect`, `UIVisualEffectView`
 - `NSVisualEffectView`
-- `\.ultraThinMaterial`, `\.regularMaterial`, `\.thickMaterial`, `\.bar`
-**Verify**: Read matching files. Flag only surfaces floating over content; material on a content-layer background (a card in a list, a section background) stays material. A material background on a bar pinned over scrolling content is reported once, under Pattern 8. It's a direct replacement candidate.
+- `\.ultraThinMaterial`, `\.thinMaterial`, `\.regularMaterial`, `\.thickMaterial`, `\.ultraThickMaterial`, `\.bar\b`
+**Verify**: Read matching files. Flag only surfaces floating over content; material on a content-layer background (a card in a list, a section background) stays material. Skip a `UIVisualEffectView` whose effect is `UIGlassEffect` or `UIGlassContainerEffect`; it's already glass. A material background on a bar pinned over scrolling content is reported once, under Pattern 8. It's a direct replacement candidate.
 **Recommendation** (SwiftUI):
 ```swift
 content.glassEffect(.regular, in: .rect(cornerRadius: 16))
@@ -128,7 +130,7 @@ For UIKit, use `UIVisualEffectView(effect: UIGlassEffect())`; for AppKit, `NSGla
 **Opportunity**: On iOS 26 the toolbar styles actions by semantic placement: a `.confirmationAction` gets prominent glass automatically and a `.cancellationAction` gets standard glass (`axiom-swiftui (skills/26-ref.md)`, ToolbarItemGroup). Toolbars that hand-place Save/Done/Cancel with positional placements miss that treatment. Items in one `ToolbarItemGroup` share a single glass pill, so actions that should read as separate groups need separate `ToolbarItem`s with `ToolbarSpacer` between them.
 **Search**:
 - `\.toolbar\s*\{` blocks in sheets or editors that place Save/Done/Cancel with `\.topBarTrailing` / `\.topBarLeading` (or the deprecated `\.navigationBarTrailing` / `\.navigationBarLeading`) instead of `\.confirmationAction` / `\.cancellationAction`
-- `ToolbarItemGroup\(` containing `Spacer\(\)` — items the author wanted visually separated inside one shared pill
+- `ToolbarItemGroup\s*[({]` containing `\bSpacer\(\)` — items the author wanted visually separated inside one shared pill
 **Verify**: Read matching files; flag sheet/editor toolbars whose commit and dismiss actions use positional placements, and groups whose items should read as separate clusters.
 **Recommendation** (see `axiom-swiftui (skills/toolbars.md)` Patterns 2 and 5):
 ```swift
@@ -137,25 +139,24 @@ For UIKit, use `UIVisualEffectView(effect: UIGlassEffect())`; for AppKit, `NSGla
     ToolbarItem(placement: .confirmationAction) { Button("Save") { save() } }
 }
 ```
-Separate groups of ordinary items with `ToolbarSpacer(.fixed)` between `ToolbarItem`s. A plain `Spacer()` there doesn't compile; it only works inside a `ToolbarItem` or `ToolbarItemGroup`.
+Separate groups of ordinary items with `ToolbarSpacer(.fixed)` between `ToolbarItem`s (iOS and macOS only; tvOS and watchOS have no `ToolbarSpacer`). A plain `Spacer()` there doesn't compile; it only works inside a `ToolbarItem` or `ToolbarItemGroup`.
 
 ### Pattern 3: Custom Containers Without Glass (MEDIUM/MEDIUM)
 
 **Opportunity**: Custom floating card/overlay/control views without glass miss the depth and material that iOS 26 chrome provides. Glass belongs on controls and navigation layered over content, not on content itself.
 **Search**:
-- `struct\s+\w*(Card|Container|Overlay|Sheet|Gallery|Pane|Tile)\w*\s*:\s*View`
+- `struct\s+\w*(Card|Container|Overlay|Sheet|Gallery|Pane|Tile)\w*(<[^>]*>)?\s*:\s*View\b`
 - Verify that the view's body doesn't already include `.glassEffect`
 **Verify**: Read matching files; flag floating visible-chrome surfaces (overlays, control clusters), not text-only labels or list content. Skip purely structural containers (HStack/VStack with no visual appearance).
-**Recommendation**: Apply `.glassEffect(.regular, in: .rect(cornerRadius: 16))` for surfaces over ordinary content, or `.glassEffect(.clear, in: .rect(cornerRadius: 16))` over media. Group nearby glass elements in a `GlassEffectContainer`.
+**Recommendation**: Apply `.glassEffect(.regular, in: .rect(cornerRadius: 16))` for surfaces over ordinary content, or `.glassEffect(.clear, in: .rect(cornerRadius: 16))` over media, with a dimming layer such as `.background(.black.opacity(0.3))` beneath it when the media is bright. Group nearby glass elements in a `GlassEffectContainer`.
 
 ### Pattern 4: Search Pattern Modernization (MEDIUM/MEDIUM)
 
-**Opportunity**: `.searchable()` outside `NavigationSplitView`, or `TabView` without a `Tab(role: .search)` tab, miss the platform-aligned search UX iOS 26 ships with.
+**Opportunity**: A tab-based app where search is a primary action, but with no `Tab(role: .search)` tab, misses the search tab, which keeps search available from every section. `.searchable` on a `NavigationStack` or `NavigationSplitView`, or on a view inside one, already gets the platform's toolbar placement; don't flag it.
 **Search**:
-- `\.searchable\(` not inside a `NavigationSplitView` block
 - `TabView` with no `role:\s*\.search` in any of its `Tab`s
-**Verify**: Read matching files; flag only when the screen has a search-as-primary-action pattern.
-**Recommendation**: For tab-based apps, dedicate one tab with `Tab(role: .search)`; for split-view apps, place `.searchable` on the sidebar.
+**Verify**: Read matching files; flag only when the app has a search-as-primary-action pattern.
+**Recommendation**: Dedicate one tab with `Tab(role: .search)`.
 
 ### Pattern 5: Glass-on-Glass Layering (MEDIUM/HIGH)
 
@@ -190,7 +191,7 @@ Separate groups of ordinary items with `ToolbarSpacer(.fixed)` between `ToolbarI
 - `ZStack\(alignment:\s*\.(bottom|top)` — a scroll view and a bar stacked together
 - `\.safeAreaInset\(edge:\s*\.(bottom|top)` — insets that may hold a bar
 **Verify**: Read matching files. Flag only when the scrolling view is a `ScrollView`, `List`, or `Form` (modified directly, or a sibling in the `ZStack`) and the pinned content is a bar: a row of controls, a composer, or a filter strip spanning the width, often with its own `.background(.bar)` or material. Skip a single floating button, a badge or toast, and views that don't scroll. If the scroll content already makes room for the bar — bottom `contentMargins`, `safeAreaPadding`, or trailing padding or a spacer after the last row — report only the missing edge effect, not clipped rows.
-**Recommendation**: Ordinary actions belong in `ToolbarItem(placement: .bottomBar)` inside a `NavigationStack`. System bars get shared glass, and only system bars move to the side on iPhone Duo (`axiom-swiftui (skills/iphone-duo.md)`, Vertical Bars). A mini player above a `TabView` belongs in `.tabViewBottomAccessory` (`axiom-swiftui (skills/nav-ref.md)` 5.7). Keep `safeAreaBar` for custom bars such as a message composer or a filter strip:
+**Recommendation**: Ordinary actions belong in `ToolbarItem(placement: .bottomBar)` inside a `NavigationStack` (macOS has no `.bottomBar`). System bars get shared glass, and only system bars move to the side on iPhone Duo (`axiom-swiftui (skills/iphone-duo.md)`, Vertical Bars). On iOS, a mini player above a `TabView` belongs in `.tabViewBottomAccessory`, which is iOS-only (`axiom-swiftui (skills/nav-ref.md)` 5.7). Keep `safeAreaBar`, which every platform has, for custom bars such as a message composer or a filter strip, and for bars those placements can't host on other platforms:
 ```swift
 list.safeAreaBar(edge: .bottom) { composer }
 ```
@@ -203,7 +204,7 @@ Using the Visual Treatment Map from Phase 1 and your domain knowledge, check for
 | Question | What it detects | Why it matters |
 |----------|----------------|----------------|
 | Is `UIDesignRequiresCompatibility` set to YES? | App-wide design opt-out | iOS 26 users see compatibility mode, so no adoption finding is visible to them. The system ignores the key once the app builds with the 27 SDK and runs on OS 27 (already true if the project builds with Xcode 27), so the new design goes live on OS 27 whether or not it was reviewed. See `axiom-design (skills/liquid-glass.md)`, Backward Compatibility |
-| For glass surfaces over photos/videos/maps (media-heavy contexts), is the Clear variant (`.glassEffect(.clear)`) chosen rather than Regular? | Visual muddiness over media | Regular adds tint that distorts the underlying photo/video color; Clear preserves accuracy |
+| For glass surfaces over photos/videos/maps (media-heavy contexts), is the Clear variant (`.glassEffect(.clear)`) chosen rather than Regular? | Visual muddiness over media | Regular adapts to the luminosity of the content beneath it to keep its own content legible; Clear stays more transparent, so the media shows through. Recommend Clear only where the content above it is bold and bright, with a dimming layer beneath it over bright media; dark media and AVKit's playback controls need none (`axiom-design (skills/liquid-glass.md)`, Variants). Keep Regular where the glass carries a significant amount of text |
 | For glass adoption, has the team verified contrast against accessibility audit baseline (text-on-glass meets WCAG)? | Accessibility regression | Glass surfaces can drop text contrast below 4.5:1; readers with low vision lose readability |
 | Are nested visual surfaces flattened so only the outermost view applies glass? | Glass-on-glass mud | Stacked translucency turns into haze; the visual hierarchy reads as "everything is glass" instead of structured layers |
 | For tab-based apps, does at least one tab use `Tab(role: .search)` to take advantage of iOS 26's bottom-aligned search? | Off-platform search UX | Custom search bars feel out of place against the system's bottom-aligned search treatment |
@@ -222,12 +223,12 @@ Bump priority for these combinations:
 | Finding A | + Finding B | = Compound | Priority |
 |-----------|------------|-----------|----------|
 | `UIDesignRequiresCompatibility` = YES (Phase 3) | Any adoption opportunity (Patterns 1–8) | Hidden from iOS 26 users but shipped unreviewed on OS 27 by the first 27-SDK build (already live if the project builds with Xcode 27); finish adoption before or with that SDK move | HIGH |
-| Glass over media (Phase 3) | Regular variant chosen | Color distortion over photos/videos; switch to Clear immediately | HIGH |
+| Glass over media (Phase 3) | Regular variant chosen | Less of the media shows through than Clear allows; switch to Clear where the content above is bold and bright, with a dimming layer beneath it over bright media | MEDIUM |
 | Glass adoption (Pattern 1/3) | No accessibility re-check | Contrast may drop below WCAG 4.5:1; flag for accessibility-auditor follow-up | HIGH |
 | Multiple nested glass effects (Pattern 5) | Outer view also has glass | Mud; remove inner glass on every nested layer | HIGH |
 | Positional commit/dismiss placement (Pattern 2) | Sheet or editor with Save / Done | Primary action invisible; use `.confirmationAction` / `.cancellationAction` | MEDIUM |
 | Prominent button whose meaning differs from the accent (Pattern 6) | No semantic `.tint()` | Confirmation reads as an ordinary accent action | LOW |
-| `.searchable` (Pattern 4) | TabView with no `Tab(role: .search)` | Off-platform search UX; promote one tab | MEDIUM |
+| Search as a primary action (Pattern 4) | `.searchable` only inside one tab's content | Search reachable from one section only; promote it to a `Tab(role: .search)` tab | MEDIUM |
 | Custom container (Pattern 3) | Floats over content with visible chrome (RoundedRectangle background) | Likely glass candidate; list and content cards are not | MEDIUM |
 | Mixed `.material` + `.glassEffect()` on same screen | No visual review | Inconsistent design language; the screen reads as "in transition" | MEDIUM |
 | Custom interactive control with glass (Pattern 7) | Frequently tapped (button, hit area) | Missing `.interactive()` makes the surface feel inert | LOW |
@@ -243,18 +244,18 @@ Cross-auditor overlap notes:
 |--------|-------|
 | Design opt-out | `UIDesignRequiresCompatibility` absent / NO / YES (compatibility mode on 26.x; ignored on OS 27 in 27-SDK builds) |
 | Legacy effect sites | M UIBlurEffect/NSVisualEffectView/`.material` references |
-| Glass adoption sites | N `.glassEffect` calls and glass button styles |
+| Glass adoption sites | N `.glassEffect` calls, glass button styles, and UIKit/AppKit glass (`UIGlassEffect`, `NSGlassEffectView`, glass `UIButton.Configuration`) |
 | Toolbar modernization | M of N sheet/editor toolbars use `.confirmationAction` / `.cancellationAction` (Z%) |
-| Search alignment | TabView with `Tab(role: .search)` / NavigationSplitView `.searchable` / older pattern |
-| Variant discipline | Regular for content / Clear for media — followed / mixed / unaware |
+| Search alignment | TabView with `Tab(role: .search)` / `.searchable` on a navigation container / custom search field |
+| Variant discipline | Regular by default / Clear over media where its content stays legible — followed / mixed / unaware |
 | Nesting hygiene | No glass-on-glass / some nesting / many nested |
 | Custom bars over scrolling content | `safeAreaBar` / mixed / `safeAreaInset` or `.overlay` only / no custom bars |
 | **Adoption** | **ADOPTED / PARTIAL / NOT ADOPTED** |
 
 Scoring (adoption progress, not danger):
-- **ADOPTED**: Glass surfaces present on app chrome (toolbars, tabs, sidebars, primary containers), variant discipline followed (Regular for content, Clear for media), no glass-on-glass nesting, commit and dismiss actions use semantic toolbar placements, search uses `Tab(role: .search)` or split-view `.searchable`, custom bars over scrolling content use `safeAreaBar`, no compatibility opt-out. The app reads as a native app.
+- **ADOPTED**: Glass surfaces present on app chrome (toolbars, tabs, sidebars, primary containers), variant discipline followed (Regular by default, Clear over media where its content stays legible), no glass-on-glass nesting, commit and dismiss actions use semantic toolbar placements, search uses `Tab(role: .search)` or `.searchable`, custom bars over scrolling content use `safeAreaBar`, no compatibility opt-out. The app reads as a native app.
 - **PARTIAL**: Some adoption (a few glass surfaces) but inconsistent — some toolbars modern and some legacy, mixed variants, some nesting. The app reads as "in transition."
-- **NOT ADOPTED**: No `.glassEffect` adoption, no toolbar modernization, no `Tab(role: .search)`. Custom surfaces still use materials; only system chrome has glass, which it got automatically. With `UIDesignRequiresCompatibility` = YES, iOS 26 users don't see even that.
+- **NOT ADOPTED**: No glass adoption (`.glassEffect`, glass button styles, or UIKit/AppKit glass), no toolbar modernization, no `Tab(role: .search)`. Custom surfaces still use materials; only system chrome has glass, which it got automatically. With `UIDesignRequiresCompatibility` = YES, iOS 26 users don't see even that.
 
 ## Output Format
 
@@ -286,8 +287,8 @@ Scoring (adoption progress, not danger):
 **Cross-Auditor Notes**: [if overlapping with another auditor]
 
 ## Recommendations
-1. [Immediate adoption — HIGH-priority items (compatibility opt-out with pending adoption, legacy blur on floating surfaces, glass-on-glass mud, Regular glass over media)]
-2. [Short-term — MEDIUM-priority adoption (semantic toolbar placement, custom floating views, search modernization, hand-pinned bars moved to `safeAreaBar`); LOW items such as semantic tint]
+1. [Immediate adoption — HIGH-priority items (compatibility opt-out with pending adoption, legacy blur on floating surfaces, glass-on-glass mud)]
+2. [Short-term — MEDIUM-priority adoption (semantic toolbar placement, custom floating views, search modernization, hand-pinned bars moved to `safeAreaBar`, Regular glass over media where Clear would stay legible); LOW items such as semantic tint]
 3. [Long-term — completeness gaps from Phase 3 (accessibility re-check, snapshot tests, glass-adoption rubric)]
 4. [Test plan — visual regression on adopted surfaces, accessibility contrast on glass surfaces, performance on older devices]
 ```
@@ -301,6 +302,7 @@ If >100 total opportunities: Summarize by category, show only HIGH/MEDIUM detail
 
 - Material on content-layer backgrounds (cards in a list, section backgrounds); glass is for surfaces floating over content
 - UIKit `UIBlurEffect` in legacy code paths the team has explicitly chosen not to migrate
+- `UIVisualEffectView` whose effect is `UIGlassEffect` or `UIGlassContainerEffect` (already glass, not legacy blur)
 - `.blur(radius:)` used for intentional blur effects (loading states, censoring, depth-of-field), not as a glass substitute
 - Custom views that are text-only labels (no need for glass)
 - Glass effects on sibling views (not nested in a parent that also has glass)

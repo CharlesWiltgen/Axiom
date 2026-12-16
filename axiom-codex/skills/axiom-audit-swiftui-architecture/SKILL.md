@@ -40,9 +40,9 @@ Grep for:
 
 ```
 Grep for:
-  - `Task {`, `.task {` in files with `var body` — async work in views
+  - `\bTask\s*[{(<]|\bTask\.(detached|immediate|init)`, `\.task\b` in files with `var body` — async work in views (covers `Task(priority:)`, `Task.immediate`, `Task.immediateDetached` and `.task(id:)`)
   - `URLSession`, `FileManager`, `try await` in view files — side effects in views
-  - `.filter(`, `.sorted(`, `.map(` in view files — data transforms in views
+  - `\.(filter|sorted|map)\s*[({]` in view files — data transforms in views (covers trailing closures)
 ```
 
 ### Step 3: Understand Architecture Strategy
@@ -72,21 +72,21 @@ Run all 5 existing detection categories. For every grep match, use Read to verif
 ### 1. Logic in View Body (HIGH)
 
 **Pattern**: Non-trivial logic inside `var body` or View methods
-**Search**: `DateFormatter()`, `NumberFormatter()` in files with `var body`; `.filter(`, `.sorted(`, `.map(`, `.reduce(` near `var body`; if/else chains with business logic in body
+**Search**: `DateFormatter\(\)`, `NumberFormatter\(\)` in files with `var body`; `\.(filter|sorted|map|reduce)\s*[({]` near `var body`; if/else chains with business logic in body
 **Issue**: Untestable logic, violates separation of concerns (also hurts performance)
 **Fix**: Extract to `@Observable` model or computed property
 
 ### 2. Async Boundary Violations (CRITICAL)
 
 **Pattern**: `Task { }` or a `.task` body performing multi-step business logic in views
-**Search**: `Task {` and `.task` in view files — read context, check for `URLSession`, `FileManager`, `try await`, multi-step logic
+**Search**: `\bTask\s*[{(<]|\bTask\.(detached|immediate|init)` and `\.task\b` in view files — read context, check for `URLSession`, `FileManager`, `try await`, multi-step logic
 **Issue**: State-as-Bridge violation, unpredictable animation timing, untestable side effects
 **Fix**: Synchronous state mutation in view, async work in model. An `await` *between* two `withAnimation` blocks is this pattern done right, not a violation — `withAnimation` takes a synchronous body, so an `await` inside one is a compile error rather than a grep target.
 
 ### 3. Property Wrapper Misuse (HIGH)
 
 **Pattern**: `@State var item: Item` (non-private)
-**Search**: `@State var` without `private`/`fileprivate` — read context to see whether the value comes from the parent
+**Search**: `@State\s+((internal|package|public|private\(set\)|fileprivate\(set\))\s+)*var\b` (`@State` without a bare `private`/`fileprivate`; an `@State` alone on the line above its `var` is missed, so Read the `@State` sites in view files too) — read context to see whether the value comes from the parent
 **Issue**: If it comes from the parent, this creates a local copy that loses updates from the source of truth. If the view genuinely owns it, the declaration is still `internal`, which forfeits the Xcode 27 `@State` macro's deferred initial value — the initializer then runs on **every** view init instead of at most once per view identity. `private(set)` does not help; its getter is internal.
 **Fix**: Parent-owned → `let item: Item` (read-only), `@Binding var item: Item` (mutable value type), or `@Bindable var model: ItemModel` (mutable `@Observable` class); `@Bindable` on a struct does not compile. View-owned → add `private`.
 
@@ -94,7 +94,7 @@ Run all 5 existing detection categories. For every grep match, use Read to verif
 
 **Pattern**: `@Observable` or `ObservableObject` class with >20 stored properties or mixing unrelated domains
 **Search**: `@Observable`, `ObservableObject` — read the class (the `class` keyword may be on the next line), count stored properties, check domain coherence
-**Issue**: SRP violation, hard to test, unnecessary view updates when unrelated state changes
+**Issue**: SRP violation, hard to test; with `ObservableObject`, every view observing it updates when any `@Published` property changes (an `@Observable` view updates only for properties its `body` reads)
 **Fix**: Split into smaller, focused models
 
 ### 5. Testability Boundary Violations (MEDIUM)
@@ -110,7 +110,7 @@ Using the Architecture Boundary Map from Phase 1 and your domain knowledge, chec
 
 | Question | What it detects | Why it matters |
 |----------|----------------|----------------|
-| Is there business logic in view bodies that has no corresponding unit tests? | Untestable logic | Logic in views can only be tested via UI tests (100x slower) or not at all |
+| Is there business logic in view bodies that has no corresponding unit tests? | Untestable logic | Logic in views can only be tested via UI tests or not at all |
 | Are there views with >100 lines of body that should be decomposed? | Monolithic views | Large views are hard to understand, impossible to preview in isolation, and resist refactoring |
 | Is the architecture pattern consistent across the app? (some views use MVVM, others don't) | Inconsistent architecture | Developers can't predict where to find logic, where to add features, or how to test |
 | Do @Observable models expose internal state that views shouldn't mutate directly? | Missing access control | Views directly mutating model internals bypasses validation and business rules |
@@ -208,6 +208,7 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details
 
 - `Task { await viewModel.load() }` — simple delegation to model is fine
 - `@State` on private properties initialized with literals
+- `@Previewable @State var` inside `#Preview` — a local declaration, which cannot take `private`
 - Small views (<30 lines) with inline formatting logic
 - `import SwiftUI` in files that only use value types (Color, Font, Image) for design system
 - God ViewModel in very small apps (3-5 screens, single domain)

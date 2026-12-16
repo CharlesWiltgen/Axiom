@@ -35,8 +35,8 @@ Skip: `*Tests.swift`, `*Previews.swift`, `*/Pods/*`, `*/Carthage/*`, `*/.build/*
 Glob: **/*.swift (excluding test/vendor paths)
 Grep for:
   - `Button`, `NavigationLink`, `Toggle`, `Picker`, `Slider` — standard interactive elements
-  - `.onTapGesture`, `.onLongPressGesture`, `DragGesture`, `MagnificationGesture` — gesture-based interactions
-  - `.swipeActions` — swipe actions (automatically VoiceOver-accessible)
+  - `\.onTapGesture`, `\.onLongPressGesture`, `DragGesture`, `MagnifyGesture|MagnificationGesture` — gesture-based interactions
+  - `\.swipeActions` — swipe actions (automatically VoiceOver-accessible)
   - `UIButton`, `UISwitch`, `UISlider`, `addTarget` — UIKit interactive elements
 ```
 
@@ -44,11 +44,12 @@ Grep for:
 
 ```
 Grep for:
-  - `Image("` — custom images (need labels or accessibilityHidden)
-  - `AsyncImage(` — network images (need labels or accessibilityHidden)
-  - `Image(systemName:` — SF Symbols (default label names the glyph: fine beside text, not alone in a `Button`)
-  - `.font(.system(size:`, `UIFont.systemFont(ofSize:` — explicit font sizing
-  - `.custom(` — custom fonts
+  - `Image\("` — custom images (default label is the asset name, its localization key; need a `label:` argument, a descriptive accessibilityLabel, or `decorative:`/accessibilityHidden)
+  - `Image\((\.|uiImage:|nsImage:)` — asset-catalog resources and platform images (need labels or accessibilityHidden)
+  - `AsyncImage\(` — network images (need labels or accessibilityHidden)
+  - `Image\(systemName:` — SF Symbols (default label names the glyph: fine beside text, not alone in a `Button`)
+  - `\.system\(size:`, `\.(bold|italic|monospaced|monospacedDigit)?[sS]ystemFont\(ofSize:` — explicit font sizing
+  - `\.custom\(` — custom fonts
 ```
 
 ### Step 3: Identify Accessibility Configuration
@@ -77,7 +78,7 @@ Run all 8 existing detection categories. For every grep match, use Read to verif
 ### 1. Missing VoiceOver Labels (CRITICAL)
 
 **Pattern**: Interactive elements and images without accessibility labels
-**Search**: `Image("` without `accessibilityLabel` or `accessibilityHidden` in nearby lines; `Button` with only `systemName` without `accessibilityLabel`; `AsyncImage(` without `accessibilityLabel` or `accessibilityHidden`; `accessibilityLabel("Button")` or `accessibilityLabel("Image")` (generic labels)
+**Search**: `Image\("` and `Image\((\.|uiImage:|nsImage:)` without a `label:` argument, `accessibilityLabel` or `accessibilityHidden` in nearby lines (`Image("name")` reads its asset name, rarely a useful label); `Button` with only `systemName` without `accessibilityLabel`; `AsyncImage\(` without `accessibilityLabel` or `accessibilityHidden`; `accessibilityLabel\("(Button|Image)"\)` (generic labels)
 **Issue**: VoiceOver users can't identify or interact with elements
 **Fix**: Add descriptive `.accessibilityLabel("Add to cart")`
 **Note**: `Image(systemName:)` beside visible text, or hidden with `.accessibilityHidden(true)`, needs no label; an icon-only `Button` still does — its default label describes the glyph, not the action
@@ -85,7 +86,7 @@ Run all 8 existing detection categories. For every grep match, use Read to verif
 ### 2. Fixed Font Sizes — Dynamic Type (HIGH)
 
 **Pattern**: Hardcoded font sizes that won't scale with Dynamic Type
-**Search**: `.font(.system(size:` unless the size is an `@ScaledMetric` value (system fonts have no `relativeTo:`); `UIFont.systemFont(ofSize:` without UIFontMetrics; `UIFont(name:` without UIFontMetrics; `.withSize(` without UIFontMetrics
+**Search**: `\.system\(size:` unless the size is an `@ScaledMetric` value (system fonts have no `relativeTo:`); `\.(bold|italic|monospaced|monospacedDigit)?[sS]ystemFont\(ofSize:` without UIFontMetrics; `UIFont\(name:` without UIFontMetrics; `\.withSize\(` without UIFontMetrics
 **Issue**: Text stays tiny when user enables larger text (WCAG 1.4.4)
 **Fix**: Use `.font(.body)`, or `@ScaledMetric(relativeTo: .body) var size = 17` with `.font(.system(size: size))`
 **Note**: Before flagging `.system(size: variable)`, check if the variable is `@ScaledMetric` — already scales
@@ -93,7 +94,7 @@ Run all 8 existing detection categories. For every grep match, use Read to verif
 ### 3. Custom Font Scaling (HIGH)
 
 **Pattern**: Custom fonts that never scale
-**Search**: `UIFont(name:` without UIFontMetrics; `UIFont(descriptor:` without UIFontMetrics; `.custom(` with `fixedSize:`
+**Search**: `UIFont\(name:` without UIFontMetrics; `UIFont\(descriptor:` without UIFontMetrics; `fixedSize:` (SwiftUI `.custom(_:fixedSize:)`)
 **Issue**: Custom fonts ignore Dynamic Type settings (WCAG 1.4.4)
 **Fix**: UIKit: `UIFontMetrics(forTextStyle: .body).scaledFont(for: customFont)`. SwiftUI: `.custom("FontName", size: X, relativeTo: .title2)`
 **Note**: `.custom(_:size:)` without `relativeTo:` already scales, relative to body. Report it LOW, not HIGH, and only when the font plays a different text style's role (a title or caption)
@@ -108,28 +109,28 @@ Run all 8 existing detection categories. For every grep match, use Read to verif
 ### 5. Color Contrast (HIGH)
 
 **Pattern**: Low contrast text/background combinations
-**Search**: `.foregroundColor(.gray)`, `.foregroundStyle(.secondary)` on small text; custom color definitions with low contrast pairs; missing `accessibilityDifferentiateWithoutColor`
+**Search**: `\.foreground(Color|Style)\((Color)?\.gray\)`, `\.foregroundStyle\((Color)?\.(secondary|tertiary)\)` on small text; custom color definitions with low contrast pairs; missing `accessibilityDifferentiateWithoutColor`
 **Issue**: Text unreadable for low vision users (WCAG 1.4.3 — 4.5:1 for text, 3:1 for large text)
 **Fix**: Use semantic colors, verify contrast ratios, add differentiation without color
 
 ### 6. Touch Target Sizes (MEDIUM)
 
-**Pattern**: Interactive elements smaller than 44x44pt
-**Search**: `.frame(` with width or height under 44 on buttons/tappable elements
-**Issue**: Hard to tap for users with motor impairments (WCAG 2.5.5)
-**Fix**: Use `.frame(minWidth: 44, minHeight: 44)` or increase contentShape
+**Pattern**: Interactive elements smaller than the HIG default control size for the platform (44x44pt on iOS, iPadOS and watchOS; 28x28pt on macOS; 60x60pt on visionOS; 66x66pt on tvOS)
+**Search**: `\.frame\(` with width or height under that size on buttons/tappable elements
+**Issue**: Hard to tap for users with motor impairments (WCAG 2.5.5, Level AAA: 44x44 CSS px)
+**Fix**: Use `.frame(minWidth: 44, minHeight: 44)` with the platform's size from the Pattern line, or increase contentShape
 
 ### 7. Reduce Motion Support (MEDIUM)
 
 **Pattern**: Animations without Reduce Motion check
-**Search**: `withAnimation` without an `accessibilityReduceMotion` / `isReduceMotionEnabled` check; `.animation(` without motion check
+**Search**: `withAnimation` without an `accessibilityReduceMotion` / `isReduceMotionEnabled` check; `\.animation\(` without motion check
 **Issue**: Causes discomfort for users with vestibular disorders (WCAG 2.3.3)
 **Fix**: Read `@Environment(\.accessibilityReduceMotion)` (UIKit: `UIAccessibility.isReduceMotionEnabled`) and replace large motion with a cross-fade or no animation
 
 ### 8. Keyboard Navigation (MEDIUM — iPadOS/macOS)
 
 **Pattern**: Missing keyboard shortcuts and focus management
-**Search**: Missing `.keyboardShortcut` on primary actions; non-focusable interactive elements; missing `.focusable()` on custom controls
+**Search**: Missing `\.keyboardShortcut` on primary actions; non-focusable interactive elements; missing `\.focusable\(` on custom controls
 **Issue**: Keyboard-only users can't navigate (iPadOS with external keyboard, macOS)
 **Fix**: Add keyboard shortcuts for primary actions, ensure focus traversal
 
@@ -241,6 +242,7 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details
 ## False Positives (Not Issues)
 
 - Decorative images with `.accessibilityHidden(true)`
+- `Image(_:label:)` with a descriptive `label:`, and `Image(decorative:)`
 - Spacer views without labels
 - Background images marked as decorative
 - `.swipeActions` on List rows — automatically exposed via VoiceOver Actions rotor

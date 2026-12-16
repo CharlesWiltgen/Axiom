@@ -37,6 +37,7 @@ Record into a session sandbox so traces are contained and the output gate is sat
 ```bash
 Use the MCP server's default trace sandbox, or pass a reviewed path in `output`.
 ```
+Pass the simulator UDID printed in step 1 itself, not `$BOOTED`.
 
 ## Workflow
 
@@ -68,9 +69,9 @@ Map the user's intent to a preset (or explicit instruments), then record. Record
 | User says | record invocation |
 |---|---|
 | CPU / slow / performance | `axiom_xcprof_record` with `preset: "cpu"`, `attach: "<app>"`, and `timeLimit: "10s"` |
-| memory / allocations / leaks / retain cycle | `axiom_xcprof_record` with `preset: "memory"`, `attach: "<app>"`, and `timeLimit: "30s"` |
+| memory / allocations / leaks / retain cycle | `axiom_xcprof_record` with `preset: "memory"`, `attach: "<app>"`, and `timeLimit: "30s"` (recorded for Instruments; `analyze` reports `not_exportable`) |
 | network / API latency | `axiom_xcprof_record` with `preset: "network"`, `attach: "<app>"`, and `timeLimit: "20s"` |
-| energy / battery | `axiom_xcprof_record` with `preset: "energy"`, `attach: "<app>"`, and `timeLimit: "30s"` |
+| energy / battery | `axiom_xcprof_record` with `preset: "energy"`, `attach: "<app>"`, and `timeLimit: "30s"` (iOS/iPadOS device only, so pass `device: "<name or UDID>"`; open the trace in Instruments) |
 | SwiftUI / view updates / body / janky scrolling | `axiom_xcprof_record` with `template: "SwiftUI"`, `attach: "<app>"`, and `timeLimit: "10s"` (add `device: "<name or UDID>"` for a physical device) |
 | concurrency / actors / tasks | `axiom_xcprof_record` with `instruments: ["Swift Tasks", "Swift Actors", "CPU Profiler"]`, `attach: "<app>"`, and `timeLimit: "10s"` |
 | "find everything" | `axiom_xcprof_record` with `preset: "full"` and `attach: "<app>"` (macOS) · `preset: "full-ios"` (device) |
@@ -82,12 +83,12 @@ Targets and their gates:
 - **Attach** — `attach`, the default; no gate. Prefer it whenever the app is already running. For SwiftUI, start recording before the slow screen is built (above).
 - **Launch from startup** — call `axiom_xcprof_record` with `launch: ["<app-path>"]` and `allowLaunch: true`; add `device: "<booted-udid>"` for a simulator. Launch is gated, so follow the consent rule below.
 - **System-wide** — `allProcesses: true` with `allowAllProcesses: true`, only when there's no single target. System-wide capture records every running app's activity, so it's gated — see the consent rule below.
-- Recording is always non-interactive over MCP; pass `device: "<booted-udid>"` when profiling a sim.
+- Recording is always non-interactive over MCP; pass `device: "<sim UDID>"` when profiling a sim.
 - When unsure, set `dryRun: true` first to print the exact `xctrace` command without spawning anything.
 
 **Consent gate (hard rule).** `allowLaunch` and `allowAllProcesses` exist to stop exactly two things: running an arbitrary program, and recording unrelated apps (a privacy concern). Before you pass either, stop and ask the user in plain terms — name the program you'd launch, or say that system-wide capture records other apps — and wait for an explicit yes. Never add one of these flags on your own initiative: not to clear a refused recording, not as an error-recovery retry, not to save a round-trip. If the user hasn't agreed, use `attach` instead. The 60s `maxDuration` bounds every capture; don't raise it without a stated reason.
 
-`record` emits JSON: the saved `trace` path, `instruments`, `target_mode`, effective `time_limit`, the full `command` echo, `ok`, and `notes`. **`ok: true` with a `notes` entry about a non-zero xctrace exit is expected** for a `launch` capture terminated at the time limit — the trace is valid, so proceed to analyze (an `attach` capture exits 0).
+`record` emits JSON: the saved `trace` path, `instruments`, `target_mode`, effective `time_limit`, the full `command` echo, `ok`, and `notes`. **`ok: true` with a `notes` entry about a non-zero xctrace exit is expected** for a launched capture (`launch` with `allowLaunch: true`), terminated at the time limit — the trace is valid, so proceed to analyze (an `attach` capture exits 0).
 
 ### 3. Analyze
 
@@ -171,7 +172,7 @@ Use `axiom_xcprof_compare` with `baseline` and `current` to diff two traces. It 
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `doctor` exits 2 | xctrace missing | Install Xcode command-line tools |
+| `doctor` exits 2 | xctrace missing | Install Xcode and point `xcode-select` at it: xctrace ships with Xcode, not the Command Line Tools |
 | record refused (exit 2) | a security gate wasn't passed | for launch / all-processes, **get the user's explicit consent first**, then add `allowLaunch` / `allowAllProcesses` (see the consent gate) — never bypass on your own; for an output-sandbox refusal, leave `output` unset, or ask the user before setting `allowExternalOutput: true` |
 | `timeLimit` refused | exceeds `maxDuration` | raise `maxDuration` only if a longer capture is genuinely needed — it's the bound that keeps captures finite |
 | record `ok:false`, no trace | attach target not found / device wrong | re-run target discovery; confirm the app is running |

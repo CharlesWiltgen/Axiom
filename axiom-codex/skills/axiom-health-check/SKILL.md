@@ -79,39 +79,39 @@ These auditors apply to every iOS project:
 |---------|--------|
 | memory-auditor | Memory leaks affect all apps |
 | security-privacy-scanner | Privacy compliance is mandatory |
-| accessibility-auditor | Accessibility is required for App Store |
+| accessibility-auditor | No App Store guideline requires it, but every app has users who depend on it |
 | swift-performance-analyzer | Performance affects all apps |
 | modernization-helper | Deprecated API detection |
 | codable-auditor | Serialization issues are universal |
 
 ### Conditional (grep for signals)
 
-Run these only when their framework signals are present in the codebase:
+Run these only when their framework signals are present in the codebase. Each code signal is a Grep regex, so parentheses are escaped; file names and Glob patterns say where to search instead:
 
 | Signal (grep pattern) | Auditor |
 |----------------------|---------|
 | `import SwiftUI` | swiftui-performance-analyzer, swiftui-architecture-auditor, swiftui-layout-auditor, swiftui-nav-auditor |
 | `import SwiftData` or `@Model` | swiftdata-auditor |
-| `import CoreData` or `.xcdatamodeld` exists | core-data-auditor |
+| `import CoreData`, or a file under a `.xcdatamodeld` bundle (Glob `**/*.xcdatamodeld/**`) | core-data-auditor |
 | `async` or `await` or `actor ` (with trailing space) | concurrency-auditor |
-| `Timer.scheduledTimer` or `CLLocationManager` | energy-auditor |
+| `Timer.scheduledTimer`, `Timer.publish`, `Timer\(timeInterval:`, `DispatchSourceTimer`, `makeTimerSource`, `CADisplayLink`, `CLLocationManager`, `CLLocationUpdate`, `CLBackgroundActivitySession`, `AVAudioSession`, `BGTaskScheduler` or `beginBackgroundTask` | energy-auditor |
 | `AVCaptureSession` | camera-auditor |
 | `LanguageModelSession` or `@Generable` | foundation-models-auditor |
-| `import StoreKit` or `Product.products(for:` or `Transaction.updates` | iap-auditor |
-| `import AppIntents`, or a `.skillsbundle` exists | siri-ai-auditor |
+| `import StoreKit` or `Product\.products\(for:` or `Transaction\.updates` | iap-auditor |
+| `import AppIntents`, or a file under a `.skillsbundle` (Glob `**/*.skillsbundle/**`) | siri-ai-auditor |
 | `import SpriteKit` | spritekit-auditor |
 | `NWConnection` or `NetworkConnection` | networking-auditor |
 | `NSUbiquitousKeyValueStore` or `CKContainer` or `CloudKit` | icloud-auditor |
 | `registerMigration` or `DatabaseMigrator` or `ALTER TABLE` | database-schema-auditor |
 | `import GRDB` or `DatabaseQueue` or `DatabasePool` | grdb-performance-auditor |
-| `NSTextLayoutManager` or `TextKit` | textkit-auditor |
-| `UIScreen.main` or `UIApplicationDelegate`, or `UIRequiresFullScreen` present in an Info.plist | resize-auditor |
-| `override func mouseDown`, `nextEvent(matching:` or `- (void)mouseDown:` in a macOS target | touch-auditor |
-| `NavigationStack` or `sheet(` or `TabView` | ux-flow-auditor |
+| `NSTextLayoutManager`, `NSLayoutManager`, `UITextView` or `NSTextView` | textkit-auditor |
+| `UIScreen.main` or `UIApplicationDelegate`, or `UIRequiresFullScreen` present in an Info.plist or a `project.pbxproj` (`INFOPLIST_KEY_UIRequiresFullScreen`) | resize-auditor |
+| `override func mouseDown` or `nextEvent\(matching:` in Swift, or `-[[:space:]]*\(void\)[[:space:]]*mouseDown:` in `*.m`/`*.mm`, in a macOS target | touch-auditor |
+| `NavigationStack` or `sheet\(` or `TabView` | ux-flow-auditor |
 | `FileManager` or `UserDefaults` or `.documentsDirectory` | storage-auditor |
-| `XCTestCase` or `@Test` or `@Suite` | testing-auditor |
-| `.glassEffect(` or `GlassEffectContainer` or `UIBlurEffect` or `UIVisualEffectView` or `NSVisualEffectView`, or `UIDesignRequiresCompatibility` present in an Info.plist | liquid-glass-auditor |
-| Screenshots folder exists (`Screenshots/` or `marketing/`) | screenshot-validator |
+| `XCTestCase` or `@Test` or `@Suite`, searched in test files too (`*Tests.swift`, which Files to Exclude skips for every other signal) | testing-auditor |
+| `\.glassEffect\(` or `GlassEffectContainer` or `UIBlurEffect` or `UIVisualEffectView` or `NSVisualEffectView`, or `UIDesignRequiresCompatibility` present in an Info.plist | liquid-glass-auditor |
+| A file under `Screenshots/` or `marketing/` | screenshot-validator |
 
 ### User Exclusions
 
@@ -190,7 +190,7 @@ While auditors run, inform the user:
 After all auditors complete:
 
 1. Collect each delegated result using the available completion tools, or collect each sequential procedure's summary. Wait for all selected audits to finish or have a recorded failure before proceeding. A failure or unavailable capability is not a passed audit.
-2. Read each `scratch/health-check-*-{date}.md` file
+2. Read each `scratch/health-check-*-{date}.md` file. If an auditor's file is missing, list that auditor in the report as not completed, never as clean
 3. Parse findings — look for file:line references and severity levels
 4. Identify duplicate file:line references across multiple auditor reports
 5. Merge duplicates: keep all domain tags (e.g., "memory + concurrency") and the highest severity

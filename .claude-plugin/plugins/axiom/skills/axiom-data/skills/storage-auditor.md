@@ -27,11 +27,11 @@ Skip: `*Tests.swift`, `*Previews.swift`, `*/Pods/*`, `*/Carthage/*`, `*/.build/*
 ```
 Glob: **/*.swift, **/Info.plist, **/*.entitlements (excluding test/vendor paths)
 Grep for:
-  - `\.documentDirectory`, `Documents/` — user-visible storage
+  - `\.documents?Directory`, `Documents/` — user-visible storage (`FileManager`'s `.documentDirectory` and `URL.documentsDirectory`)
   - `\.cachesDirectory`, `Caches/` — purgeable cache
   - `\.applicationSupportDirectory`, `Application Support` — hidden persistent app data
-  - `NSTemporaryDirectory`, `tmp/` — truly temporary
-  - `containerURL(forSecurityApplicationGroupIdentifier:` — App Group shared container
+  - `NSTemporaryDirectory`, `temporaryDirectory`, `tmp/` — truly temporary (`FileManager.default.temporaryDirectory`, `URL.temporaryDirectory`)
+  - `containerURL\(forSecurityApplicationGroupIdentifier:` — App Group shared container
   - `forUbiquityContainerIdentifier` — iCloud Drive container
   - `Library/` — generic library subpaths
 ```
@@ -88,6 +88,7 @@ The size and duration numbers in this procedure (1MB payloads, 100KB config file
 **Issue**: `tmp/` is purged by iOS periodically, while your app is not running (and on device restore). Anything that needs to survive past a few minutes is at data-loss risk.
 **Search**:
 - `NSTemporaryDirectory`
+- `temporaryDirectory` — `FileManager.default.temporaryDirectory` and `URL.temporaryDirectory`, the same `tmp/` directory
 - `tmp/` in URL strings or path components
 - `\.itemReplacementDirectory` (if used to *persist*, not as scratch)
 **Verify**: Read matching files; check what's being written and whether the lifecycle is true scratch (delete within seconds/minutes) or persistence-intent.
@@ -100,9 +101,10 @@ The size and duration numbers in this procedure (1MB payloads, 100KB config file
 
 **Issue**: Files above the size threshold (>1MB) in backed-up locations consume the user's iCloud quota unnecessarily. Re-downloadable or regenerable content should be excluded.
 **Search**:
-- `\.documentDirectory.*write`, `\.applicationSupportDirectory.*write`
+- `\.documents?Directory`, `\.applicationSupportDirectory` — backed-up locations (a URL is usually built on one line and written on another, so search for the directory and the write separately)
+- `\.write\(to:`, `createFile\(atPath:`, `copyItem\(at:`, `moveItem\(at:` — write sites
 - `URLResourceValues.*isExcludedFromBackup`
-**Verify**: Read matching files; determine whether the data is regenerable (cache, downloads, derived) or original (user-created).
+**Verify**: Read matching files and trace each write site's URL back to its directory; determine whether the data is regenerable (cache, downloads, derived) or original (user-created).
 **Fix**: `setResourceValues` is mutating, so shadow a `let` URL or function parameter first — `var fileURL = url; var values = URLResourceValues(); values.isExcludedFromBackup = true; try fileURL.setResourceValues(values)` — for regenerable content, OR move it to `Caches/` instead.
 
 ### Pattern 3: Missing FileProtectionType (MEDIUM/MEDIUM)
@@ -119,7 +121,7 @@ The size and duration numbers in this procedure (1MB payloads, 100KB config file
 **Issue**: User-visible content hidden in Application Support/, regenerable content in Documents/ (backup bloat), app state in tmp/ (data loss), large data in UserDefaults (perf).
 **Search**:
 - `\.applicationSupportDirectory.*\.pdf|\.applicationSupportDirectory.*image|\.applicationSupportDirectory.*photo` — user content in hidden directory
-- `\.documentDirectory.*cache|\.documentDirectory.*\.tmp|\.documentDirectory.*download` — cache/temp content in backed-up directory
+- `\.documents?Directory.*cache|\.documents?Directory.*\.tmp|\.documents?Directory.*download` — cache/temp content in backed-up directory
 **Verify**: Read matching files; classify the content type and confirm the location matches.
 **Fix**: Apply the location decision tree (see Phase 3 questions for the rule).
 
@@ -130,6 +132,7 @@ The size and duration numbers in this procedure (1MB payloads, 100KB config file
 - `UserDefaults.*set\(.*Data` — Data writes to UserDefaults
 - `UserDefaults.*set\(.*\[` — collection writes (could be large)
 - `UserDefaults.*set\(.*encoded` — Codable-encoded payloads
+- `\.set\(.*forKey:` — every defaults write, including through a stored `UserDefaults` variable or a lowercase `data` argument the patterns above miss
 **Verify**: Read matching files; estimate payload size from surrounding code (collection growth, image data, etc.).
 **Fix**: For payloads over the threshold: persist as a file in Application Support or use SwiftData / GRDB. UserDefaults should hold only small scalar settings.
 
@@ -139,7 +142,7 @@ Using the Storage Map from Phase 1 and your domain knowledge, check for what's *
 
 | Question | What it detects | Why it matters |
 |----------|----------------|----------------|
-| Are auth tokens, refresh tokens, and credentials in Keychain (not files)? | Sensitive data on disk | A file write of a token even with `.complete` protection is weaker than Keychain; files leak via backups, screen recording, sample-from-disk attacks |
+| Are auth tokens, refresh tokens, and credentials in Keychain (not files)? | Sensitive data on disk | A file write of a token even with `.complete` protection is weaker than Keychain; files leak via backups and sample-from-disk attacks |
 | Do extensions / widgets / Watch app share data via an App Group container? | Cross-process invisibility | Without App Group, the extension can't see the app's data — silent feature breakage |
 | Is there a bounded-size policy for `Caches/` (eviction or size cap)? | Unbounded cache growth | iOS purges Caches/ at low-storage events but timing is unpredictable; users see stale-cache hits or sudden empty cache |
 | Are temp files actually cleaned up (every NSTemporaryDirectory write has a corresponding removal)? | Temp accumulation between purges | Short-term `tmp/` can still accumulate gigabytes between OS-level purge events |

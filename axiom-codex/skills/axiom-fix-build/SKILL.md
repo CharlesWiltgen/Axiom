@@ -37,9 +37,9 @@ When the user reports a build failure:
 # Optional: Detect CI/CD environment (adjusts diagnostics)
 echo "CI env: ${CI:-not set}, GitHub Actions: ${GITHUB_ACTIONS:-not set}"
 
-# 0. Verify you're in the project directory
-ls -la | grep -E "\.xcodeproj|\.xcworkspace"
-# If nothing shows, you're in wrong directory
+# 0. Verify you're in the project directory (Xcode project, workspace, or Swift package)
+ls -la | grep -E "\.xcodeproj|\.xcworkspace|Package\.swift"
+# If nothing shows, there is no project, workspace or package here: check the directory
 
 # 1. Inventory exact-name build processes (exit 1 = none, 0 = listed, other = inventory failed)
 pgrep -lx xcodebuild; echo "pgrep exit=$?"
@@ -55,20 +55,20 @@ xcrun simctl list devices -j | jq '.devices | to_entries[] | .value[] | select(.
 ### Interpreting Results
 
 **Clean environment** (probably a code issue):
-- Project/workspace file found in current directory
+- Project, workspace or Package.swift found in current directory
 - No conflicting build activity after ownership/state inspection
 - No stale-build symptoms (old code executing, intermittent failures, "No such module" for a local module)
 - No simulators stuck in Booting/Shutting Down
 
 **Environment problem** (apply fixes below):
-- No project/workspace file found (wrong directory!)
+- No project, workspace or Package.swift found (check the directory; the project may be a level down)
 - Confirmed task-owned abandoned build activity; investigate before termination
 - Stale-build symptoms: old code executing, intermittent failures, "No such module" for a local module (Derived Data size alone is not one)
 - Simulators stuck in Booting state
 
 ## Red Flags: Environment Not Code
 
-If user mentions ANY of these, it's definitely an environment issue:
+If user mentions ANY of these, check the environment before the code; confirm the cause, since a code bug such as a test that depends on today's date can look the same:
 - "It works on my machine but not CI"
 - "Tests passed yesterday, failing today with no code changes"
 - "Build succeeds but old code executes"
@@ -156,8 +156,8 @@ For CI/CD environments that need specific simulator runtimes:
 # Download iOS simulator runtime for current Xcode
 xcodebuild -downloadPlatform iOS
 
-# Download specific iOS version
-xcodebuild -downloadPlatform iOS -buildVersion 18.0
+# Download a specific iOS version (Apple's examples pair -buildVersion with -exportPath)
+xcodebuild -downloadPlatform iOS -exportPath ~/Downloads -buildVersion 26.0
 
 # Download to specific location (for caching/sharing)
 xcodebuild -downloadPlatform iOS -exportPath ~/Downloads
@@ -169,8 +169,8 @@ xcodebuild -downloadPlatform iOS -architectureVariant universal
 xcodebuild -downloadAllPlatforms
 
 # After downloading, install with three steps:
-# 1. Select Xcode version
-xcode-select -s /Applications/Xcode.app
+# 1. Select Xcode version (needs root; changes the active Xcode for every process on this Mac)
+sudo xcode-select -s /Applications/Xcode.app
 
 # 2. Run first launch setup
 xcodebuild -runFirstLaunch
@@ -333,7 +333,7 @@ User reports build failure
 Run mandatory checks (directory, processes, Derived Data, simulators)
 ↓
 Identify issue:
-├─ No project/workspace file → Report "wrong directory" to user
+├─ No project, workspace or Package.swift → Check the directory with the user
 ├─ (following checks apply if directory verified)
 ↓
 ├─ Confirmed task-owned abandoned activity → Scoped, authorized cleanup (§1)
@@ -394,7 +394,7 @@ Provide a clear, structured report:
 ## When to Stop and Report
 
 If you encounter:
-- A destructive step the request did not explicitly authorize (removing Derived Data or the SwiftPM cache, erasing a simulator, stopping a process) → Stop and return the confirmed cause, the evidence and the exact command, so it can be approved in the main conversation
+- A destructive step the request did not explicitly authorize (removing Derived Data or the SwiftPM cache, erasing a simulator, stopping a process, switching the active Xcode) → Stop and return the confirmed cause, the evidence and the exact command, so it can be approved in the main conversation
 - Permission denied errors → Report to user
 - Xcode not installed → Report to user
 - `xcodebuild -list` fails (no workspace/project found) → Report to user, verify correct directory
@@ -411,10 +411,10 @@ Common errors and their fixes:
 | `xcodebuild: error: Could not resolve package dependencies` | Wrong directory or Clean SPM cache | §0/§3 |
 | `The workspace named "X" does not contain a scheme` | Wrong directory, verify location | §0 |
 | `BUILD FAILED` (no details) | Read the retained log or axbuild report; the real error is there. Clean this project's Derived Data (§2) only if it shows stale products | §2 |
-| `No such module: <name>` (SPM package) | Clean SPM cache + resolve | §3 |
-| `No such module: <name>` (local) | Clean Derived Data | §2 |
+| `no such module '<name>'` (SPM package) | Clean SPM cache + resolve | §3 |
+| `no such module '<name>'` (local) | Clean Derived Data | §2 |
 | `Package resolution failed` | Clean SPM cache | §3 |
-| `Unable to boot simulator` | Shut down that simulator; erase it only with approval (skip in CI/CD) | §4 |
+| `Unable to boot the Simulator` or `Unable to boot device …` | Shut down that simulator; erase it only with approval (skip in CI/CD) | §4 |
 | `Command PhaseScriptExecution failed` | Read the failing script's output in the retained log or report; fix the script or its inputs | - |
 | `Multiple commands produce` | Check for duplicate files (manual) | - |
 | Old code executing | Delete this project's Derived Data | §6 |
@@ -426,7 +426,7 @@ Common errors and their fixes:
 
 **WWDC**: 2019-413 (Testing in Xcode)
 
-**Docs**: /xcode/downloading-and-installing-additional-xcode-components, /xcode/troubleshooting-simulator
+**Docs**: /xcode/downloading-and-installing-additional-xcode-components, /xcode/running-your-app-on-simulated-or-physical-devices
 
 **Tech Notes**: TN2339 (Building from Command Line with Xcode)
 

@@ -34,7 +34,7 @@ Grep for:
   - `NWPathMonitor` — Network path monitoring
   - `SCNetworkReachability` — Legacy reachability (deprecated)
   - `CFSocket`, `NSStream` — Legacy socket and stream APIs (superseded by Network.framework)
-  - `socket(`, `connect(`, `send(`, `recv(` — BSD sockets
+  - `socket\(`, `connect\(`, `send\(`, `recv\(` — BSD sockets
 ```
 
 ### Step 2: Identify Protocol Types
@@ -81,23 +81,23 @@ Run all 10 existing detection patterns. For every grep match, use Read to verify
 ### 2. CFSocket (MEDIUM/HIGH)
 
 **Pattern**: Legacy socket API
-**Search**: `CFSocketCreate`, `CFSocketConnectToAddress`, `CFSocket(`
+**Search**: `CFSocketCreate`, `CFSocketConnectToAddress`, `CFSocket\(`
 **Issue**: No user-space networking (Apple's WWDC 2018 UDP demo showed ~30% less receiver overhead with Network.framework), no smart connection establishment
 **Fix**: Use NWConnection or NetworkConnection
 
 ### 3. NSStream / CFStream (MEDIUM/HIGH)
 
 **Pattern**: Legacy stream APIs
-**Search**: `NSInputStream`, `NSOutputStream`, `CFStreamCreatePairWithSocket`, `CFReadStream`, `CFWriteStream`
-**Issue**: No TLS integration, manual buffer management
+**Search**: `getStreamsToHost` (Swift `Stream.getStreamsToHost` and ObjC), `NSInputStream`, `NSOutputStream`, `CFStreamCreatePairWithSocket`, `CFReadStream`, `CFWriteStream`
+**Issue**: Manual buffer management and run-loop scheduling; TLS only through legacy stream properties; no smart connection establishment. The socket-stream APIs are marked to be deprecated in favor of Network.framework. File, memory and `httpBodyStream` uses of `InputStream`/`OutputStream` are not networking — don't flag them.
 **Fix**: Use NWConnection for TCP/TLS streams
 
 ### 4. NSNetService (LOW/HIGH)
 
 **Pattern**: Legacy service discovery
-**Search**: `NSNetService`, `NSNetServiceBrowser`
-**Issue**: Legacy API, no structured concurrency
-**Fix**: Use NetworkBrowser, or NWBrowser for callback-based code
+**Search**: `\bNetService` (Swift spells it `NetService` / `NetServiceBrowser`), `NSNetService`, `NSNetServiceBrowser`
+**Issue**: Legacy API, marked to be deprecated, no structured concurrency
+**Fix**: Browse with NetworkBrowser (NWBrowser for callback-based code); advertise with NetworkListener (NWListener)
 
 ### 5. Manual DNS (MEDIUM/HIGH)
 
@@ -116,7 +116,7 @@ Run all 10 existing detection patterns. For every grep match, use Read to verify
 ### 7. Hardcoded IP Addresses (MEDIUM/MEDIUM)
 
 **Pattern**: IP address literals in connection code
-**Search**: regex `"[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}"` in non-comment lines
+**Search**: regex `"[^"]*\b[0-9]{1,3}(\.[0-9]{1,3}){3}\b` in non-comment lines (also catches an IP inside a URL string such as `"http://10.0.0.5:8080"`)
 **Issue**: Breaks proxy/VPN compatibility, no DNS load balancing
 **Fix**: Use hostnames instead of IP addresses
 **Note**: Exclude 127.0.0.1 in debug-only code, test fixtures, and IP validation utilities
@@ -124,7 +124,7 @@ Run all 10 existing detection patterns. For every grep match, use Read to verify
 ### 8. Missing [weak self] in Callbacks (MEDIUM/HIGH)
 
 **Pattern**: NWConnection completion handlers capturing self strongly
-**Search**: `stateUpdateHandler`, `.send.*completion`, `receiveMessage` — check for `self.` without `[weak self]`
+**Search**: `stateUpdateHandler`, `.send.*completion`, `receiveMessage`, `receive\(minimumIncompleteLength` — check for `self.` without `[weak self]`
 **Issue**: Retain cycle: connection → handler → self → connection
 **Fix**: Use `[weak self]` in NWConnection callbacks, or use NetworkConnection with async/await
 **Note**: Only applies to NWConnection callback patterns. URLSession delegates and NetworkConnection async/await don't need this.
@@ -132,8 +132,8 @@ Run all 10 existing detection patterns. For every grep match, use Read to verify
 ### 9. Blocking Socket Calls (CRITICAL/HIGH)
 
 **Pattern**: BSD socket calls that block the calling thread
-**Search**: `socket(AF_`, `connect(sock`, `send(sock`, `recv(sock`, `sendto(`, `recvfrom(`
-**Issue**: Main-thread hang; watchdog termination risk (0x8badf00d). Even localhost connects take 50-100ms under load.
+**Search**: `socket\(AF_`, `(^|[^.\w])(connect|send|recv)\(`, `\bDarwin\.(connect|send|recv)\(`, `sendto\(`, `recvfrom\(` (the unqualified `connect|send|recv` form skips method calls such as `central.connect(` and `webSocket.send(`; Read each match to confirm a socket descriptor)
+**Issue**: Main-thread hang; watchdog termination risk (0x8badf00d). Even a localhost `connect()` can block while the kernel schedules other work.
 **Fix**: Use NWConnection (non-blocking) or move to background queue as minimum fix
 
 ### 10. Not Handling Waiting State (LOW/MEDIUM)
@@ -149,7 +149,7 @@ Using the Networking Architecture Map from Phase 1 and your domain knowledge, ch
 
 | Question | What it detects | Why it matters |
 |----------|----------------|----------------|
-| Are network transitions handled (`viabilityUpdateHandler`/`betterPathUpdateHandler` on NWConnection, or `onViabilityUpdate`/`onBetterPathUpdate` on NetworkConnection)? | Missing transition support | 40% of connection failures happen during WiFi-to-cellular transitions — users walking between rooms or buildings |
+| Are network transitions handled (`viabilityUpdateHandler`/`betterPathUpdateHandler` on NWConnection, or `onViabilityUpdate`/`onBetterPathUpdate` on NetworkConnection)? | Missing transition support | Connections stall or drop when the device moves between Wi-Fi and cellular, as users do walking out of a building |
 | Is TLS configured for all connections carrying sensitive data (credentials, tokens, user content)? | Missing encryption | Unencrypted sensitive data is an App Store rejection risk and user privacy violation |
 | Are connection errors user-facing and actionable ("Check your network" not "POSIX error 61")? | Poor error UX | Cryptic errors generate support tickets and 1-star reviews |
 | Are connections cancelled when no longer needed (view dismissed, feature deactivated)? | Resource leaks | Uncancelled connections consume memory and battery, may send data after context is gone |
@@ -186,7 +186,7 @@ Cross-auditor overlap notes:
 
 | Metric | Value |
 |--------|-------|
-| Deprecated API count | N SCNetworkReachability + N CFSocket + N NSStream + N NSNetService + N manual DNS |
+| Deprecated/legacy API count | N SCNetworkReachability + N CFSocket + N NSStream + N NSNetService + N manual DNS |
 | Anti-pattern count | N reachability-before-connect + N hardcoded IPs + N missing weak self + N blocking sockets + N missing waiting state |
 | Network transition coverage | X% of connections handle viability/path changes |
 | TLS coverage | X% of non-localhost connections use TLS |
@@ -195,9 +195,9 @@ Cross-auditor overlap notes:
 ```
 
 Scoring:
-- **MODERN**: 0 deprecated APIs, 0 CRITICAL anti-patterns, >80% transition coverage, 100% TLS for sensitive data
-- **NEEDS MIGRATION**: <=2 deprecated APIs with migration comments, no CRITICAL anti-patterns, some transition gaps
-- **LEGACY**: >2 deprecated APIs, OR any CRITICAL anti-patterns, OR blocking sockets, OR missing TLS for sensitive data
+- **MODERN**: 0 deprecated/legacy APIs, 0 CRITICAL anti-patterns, >80% transition coverage, 100% TLS for sensitive data
+- **NEEDS MIGRATION**: <=2 deprecated/legacy APIs with migration comments, no CRITICAL anti-patterns, some transition gaps
+- **LEGACY**: >2 deprecated/legacy APIs, OR any CRITICAL anti-patterns, OR blocking sockets, OR missing TLS for sensitive data
 
 ## Output Format
 

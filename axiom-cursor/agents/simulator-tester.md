@@ -88,24 +88,29 @@ xcrun simctl io $UDID screenshot /tmp/screenshot-$(date +%s).png
 
 ### 2. Video Recording
 ```bash
-# Start recording in background
-xcrun simctl io $UDID recordVideo /tmp/recording.mov &
-RECORDING_PID=$!
-sleep 2  # Wait for recording to start
+# Start recording in background; keep the PID in a file, because each call starts a new shell
+MOV=/tmp/recording-$(date +%s).mov; echo "$MOV" >| /tmp/recording.path   # simctl refuses an existing file
+xcrun simctl io "$UDID" recordVideo "$MOV" 2>| /tmp/recording.log &
+echo $! >| /tmp/recording.pid
+for i in $(seq 1 20); do grep -q 'Recording started' /tmp/recording.log && break; sleep 0.5; done   # simctl prints this after the first frame
+grep -q 'Recording started' /tmp/recording.log || { cat /tmp/recording.log; echo "recording did not start"; }   # stop here
 
 # ... perform test actions ...
 
-# Stop recording
-kill -INT $RECORDING_PID
+# Stop recording, then wait for simctl to exit: it finalizes the file before exiting
+P=$(cat /tmp/recording.pid); kill -INT "$P"
+for i in $(seq 1 50); do kill -0 "$P" 2>/dev/null || break; sleep 0.2; done   # bounded: 10 s
+if kill -0 "$P" 2>/dev/null; then echo "recordVideo still running after SIGINT; the movie may be unfinalized"; fi
+MOV=$(cat /tmp/recording.path); [ -s "$MOV" ] && echo "movie: $MOV" || echo "no movie written at $MOV"
 ```
 **Use for**: Animation issues, complex user flows, reproducing crashes
 
 ### 3. Location Simulation
 ```bash
-xcrun simctl location $UDID set 37.7749 -122.4194  # San Francisco
+xcrun simctl location $UDID set 37.7749,-122.4194  # San Francisco (one lat,lon argument)
 xcrun simctl location $UDID clear  # Clear location
 ```
-**Common coords**: SF `37.7749 -122.4194`, NYC `40.7128 -74.0060`, London `51.5074 -0.1278`
+**Common coords**: SF `37.7749,-122.4194`, NYC `40.7128,-74.0060`, London `51.5074,-0.1278`
 
 ### 4. Push Notification Testing
 ```bash
@@ -153,12 +158,12 @@ xcrun devicectl device simulate statusBar preset -d "$UDID" screenshot
 xcrun devicectl device simulate statusBar clear -d "$UDID"
 ```
 
-Hand-rolling the fields instead (when you need `--operatorName`, which devicectl lacks):
+The preset also sets the carrier name to the literal `Carrier`, which shows on iPad and older iPhones and which screenshot-validator flags. Hand-roll the fields instead when you need `--operatorName`, which devicectl lacks (set it in the same `override` call, after `clear`):
 
 ```bash
 xcrun simctl status_bar "$UDID" clear      # ALWAYS clear first — override merges
 xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged \
-  --batteryLevel 100 --cellularMode active --cellularBars 4
+  --batteryLevel 100 --cellularMode active --cellularBars 4 --operatorName "Your Co"
 xcrun simctl status_bar "$UDID" list       # assert on THIS, not on the exit code
 ```
 
@@ -372,10 +377,10 @@ For deep troubleshooting and bug reports, use `simctl diagnose` to collect logs 
 xcrun simctl diagnose
 
 # Faster collection without archive (useful for quick inspection)
-xcrun simctl diagnose --no-archive --output /tmp/sim-diag
+xcrun simctl diagnose --no-archive --output=/tmp/sim-diag
 
 # Collect from specific device only
-xcrun simctl diagnose --udid $UDID
+xcrun simctl diagnose --udid="$UDID"
 
 # Include app data containers (warning: may include private data)
 xcrun simctl diagnose --data-container
@@ -410,17 +415,17 @@ xcrun simctl diagnose -X --all-logs
 
 | Symptom | Fix |
 |---------|-----|
-| Screenshot is black | `sleep 5` then retry |
+| Screenshot is black | Read `xcrun devicectl device info displays -d "$UDID"` and follow the triage order in axiom-tools (`skills/device-control-ref.md`, A black capture on a simulator) before blaming the app |
 | "Unable to boot" | `xcrun simctl shutdown <UDID>`, then boot again; quit `DeviceHub` only if no other session uses simulators |
 | "Device not found" | `xcrun simctl list devices` to see available |
 | Deep link doesn't work | Built with a Debug configuration? Scheme in the built app's Info.plist? Scheme approved once on this simulator (`axiom-swift (skills/deep-link-debugging.md)`, First Run Approval)? |
-| Push fails | Validate JSON: `python -m json.tool < push.json` |
+| Push fails | Validate JSON: `python3 -m json.tool < push.json` |
 
 ## Resources
 
 **WWDC**: 2020-10647 (Become a Simulator expert)
 
-**Docs**: /xcode/running-your-app-in-simulator-or-on-a-device
+**Docs**: /xcode/running-your-app-on-simulated-or-physical-devices
 
 ## Related
 

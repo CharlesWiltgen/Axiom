@@ -27,8 +27,8 @@ Skip: `*Tests.swift`, `*Previews.swift`, `*/Pods/*`, `*/Carthage/*`, `*/.build/*
 Glob: **/*.swift (excluding test/vendor paths)
 Grep for:
   - `: Codable`, `: Decodable`, `: Encodable` — Conformances
-  - `init(from decoder:` — Manual decode implementations
-  - `encode(to encoder:` — Manual encode implementations
+  - `init\(from decoder:` — Manual decode implementations
+  - `encode\(to encoder:` — Manual encode implementations
   - `@propertyWrapper` on Codable-conforming types — Custom wrappers
   - `DecodableWithConfiguration` — injected-data decoding
   - `CodingKeys` — Explicit key mapping
@@ -38,12 +38,12 @@ Grep for:
 
 ```
 Grep for:
-  - `JSONDecoder()`, `JSONEncoder()` — Instantiation points
-  - `PropertyListDecoder()`, `PropertyListEncoder()` — Plist variants
+  - `JSONDecoder\(\)`, `JSONEncoder\(\)` — Instantiation points
+  - `PropertyListDecoder\(\)`, `PropertyListEncoder\(\)` — Plist variants
   - `dateDecodingStrategy`, `dateEncodingStrategy` — Date configuration
   - `keyDecodingStrategy`, `keyEncodingStrategy` — Key configuration
   - `JSONSerialization` — Legacy serialization
-  - `.jsonObject(with:`, `.data(withJSONObject:` — JSONSerialization call sites
+  - `\.jsonObject\(with:`, `\.data\(withJSONObject:` — JSONSerialization call sites
 ```
 
 ### Step 3: Map Serialization Boundaries
@@ -87,7 +87,7 @@ let data = try JSONEncoder().encode(UserPayload(name: user.name, id: user.id))
 ### 2. try? Swallowing DecodingError (HIGH)
 
 **Pattern**: `try?` applied to any decode/encode operation
-**Search**: `try?.*decode`, `try?.*encode`, `try?.*JSONDecoder`, `try?.*JSONEncoder`, `try?.*\.decode(`, `try?.*\.encode(`
+**Search**: `try\?.*decode`, `try\?.*encode`, `try\?.*JSONDecoder`, `try\?.*JSONEncoder`, `try\?.*\.decode\(`, `try\?.*\.encode\(` (the `\?` is load-bearing: an unescaped `try?` in a regex means "tr, optional y" and matches every plain `try`)
 **Verify**: Count ALL occurrences per file — do not stop at the first match. `try? decoder.decode` in the main class and `try? container.decode` inside a property wrapper are both instances.
 **Issue**: Silent failures, zero production visibility into decode issues, users lose data without notice
 **Fix**: Catch specific `DecodingError` cases (keyNotFound, typeMismatch, valueNotFound, dataCorrupted) with logging
@@ -95,7 +95,7 @@ let data = try JSONEncoder().encode(UserPayload(name: user.name, id: user.id))
 ### 3. Dict-as-Payload Then JSONSerialization (MEDIUM)
 
 **Pattern**: Building a request payload as `[String: Any]` and handing it to `JSONSerialization.data`
-**Search**: `[String: Any]` dictionary literal within ~10 lines of `JSONSerialization.data(withJSONObject:` or `try! JSONSerialization`
+**Search**: `\[String:\s*Any\]` dictionary literal within ~10 lines of `JSONSerialization\.data\(withJSONObject:` or `try! JSONSerialization`
 **Issue**: No compile-time key verification, easy to miss required fields, no schema documentation, no type safety for values
 **Fix**: Define a Codable request struct and use `JSONEncoder`
 ```swift
@@ -114,8 +114,8 @@ return try JSONEncoder().encode(TrackEventRequest(eventName: name, userId: userI
 ### 4. JSONSerialization + Cast Chain on Reads (MEDIUM)
 
 **Pattern**: `JSONSerialization.jsonObject` followed by `as? [String: Any]` cast chains
-**Search**: `JSONSerialization.jsonObject`, `as? [String: Any]`, `as? [[String: Any]]`
-**Issue**: 3x more boilerplate than Codable, crashes on unexpected shapes, error chain hidden behind `try?`
+**Search**: `JSONSerialization.jsonObject`, `as\? \[String:\s*Any\]`, `as\? \[\[String:\s*Any\]\]`
+**Issue**: More boilerplate than Codable, crashes on unexpected shapes, error chain hidden behind `try?`
 **Fix**: Replace with nested Codable structs and `JSONDecoder`
 
 ### 5. Date Property Without Decoder Strategy (MEDIUM)
@@ -146,7 +146,7 @@ decoder.dateDecodingStrategy = .iso8601  // Or match server format explicitly
 ### 8. Empty or Context-less Catch Blocks (LOW)
 
 **Pattern**: `catch` blocks that drop the `error` variable
-**Search**: `catch {` — check 3 lines after for `print` or `logger` call that does not include `error` or `\(error`
+**Search**: `catch\s*\{` — check 3 lines after for `print` or `logger` call that does not include `error` or `\(error`
 **Issue**: Zero debugging information when decode/encode fails in production
 **Fix**: Always log the error variable: `print("Failed: \(error)")` or structured logging
 
@@ -156,13 +156,13 @@ Using the Serialization Architecture Map from Phase 1 and your domain knowledge,
 
 | Question | What it detects | Why it matters |
 |----------|----------------|----------------|
-| For each `Codable` struct with camelCase properties: is the decoder configured with `.convertFromSnakeCase`, or are `CodingKeys` set to map snake_case? | Missing snake_case mapping | The most common Codable bug in iOS apps. Every decode fails with `keyNotFound` against an API that uses snake_case. **Explicit procedure**: (1) For every `Codable` struct, list its stored property names. (2) If ANY property name has a lowerCamelCase shape (two or more words like `firstName`, `accountType`, `userID`), check for either `CodingKeys` with String raw values mapping to snake_case OR a decoder site that sets `keyDecodingStrategy = .convertFromSnakeCase`. (3) If neither is present, report the struct as HIGH severity even without server-JSON evidence — the risk is structural, not speculative. Do NOT conclude "Clean" just because the struct has no Date fields; this rule is independent of date handling. |
+| For each `Codable` struct with camelCase properties: is the decoder configured with `.convertFromSnakeCase`, or are `CodingKeys` set to map snake_case? | Missing snake_case mapping | The most common Codable bug in iOS apps. Against an API that uses snake_case, every decode fails with `keyNotFound` on a non-optional property, and an optional property silently decodes as `nil`. **Explicit procedure**: (1) For every `Codable` struct, list its stored property names. (2) If ANY property name has a lowerCamelCase shape (two or more words like `firstName`, `accountType`, `userID`), check for either `CodingKeys` with String raw values mapping to snake_case OR a decoder site that sets `keyDecodingStrategy = .convertFromSnakeCase`. `.convertFromSnakeCase` turns `user_id` into `userId`, so a property spelled `userID` or `imageURL` still needs a `CodingKeys` entry. (3) If neither is present, report the struct as HIGH severity even without server-JSON evidence — the risk is structural, not speculative. The one exception is a type decoded only from data the app's own encoder wrote with the same key strategy (see False Positives). Do NOT conclude "Clean" just because the struct has no Date fields; this rule is independent of date handling. |
 | For each custom `@propertyWrapper` conforming to `Codable`: does its `init(from:)` use `try?`, `?? default`, or any silent fallback path? | Wrapper-hidden silent fallback | If the wrapper is applied to payment, subscription, or auth fields, a schema change silently zeros them. **Do NOT rationalize this as "intentional fallback behavior"** — the wrapper's design intent is irrelevant; the critical question is *what the wrapper is applied to*. If any use site is a payment, price, amount, balance, subscription, entitlement, permission, auth, or token field, the silent fallback is ALWAYS a reportable issue regardless of how well-meaning the wrapper design is. |
 | For each `String` enum conforming to `Codable` that is decoded from a server-controlled value: is there an `unknown` case or a custom `init(from:)` with a default? | Missing future-case handling | When the server adds a new status value, every client decode of that payload throws `DecodingError.dataCorrupted`, so the whole response fails to decode. Closed enums decoded from open inputs are time bombs. **Execute this check against EVERY `String: Codable` enum you find.** If the enum is referenced by any `Codable` struct, it participates in server-decoded paths transitively — treat it as server-decoded unless you can prove it's only decoded from client-produced data. Do not skip this check just because the enum's usage site isn't obviously a network response. **The question is NOT "do the existing cases match the current server contract" — that's trivially true at the time of writing. The question is "what happens when the server adds a new value next week?"** If the enum has no `unknown(String)` case and no custom `init(from:)` with a default branch, report it as HIGH severity (`@frozen` does not change how an unknown raw value decodes). A bare `enum Foo: String, Codable { case a; case b }` decoded from server input is ALWAYS a future-case time bomb regardless of how well the existing cases match today. |
 | For each encoder/decoder pair handling the same data format across files: do they agree on `dateEncodingStrategy`/`dateDecodingStrategy` and `keyEncodingStrategy`/`keyDecodingStrategy`? | Cross-file strategy drift | Encoder defaults to Double-seconds-since-2001, decoder configures `.iso8601` (or vice versa). Round-trip silently corrupts every Date. **Explicit procedure**: (1) List every `JSONEncoder`/`JSONDecoder` instantiation site with its configured strategies (or lack thereof). (2) For every pair of sites where an encoder writes and a decoder reads structurally-similar types (matching field names, matching semantic purpose — e.g. `StoredMessage` written and `SyncMessage` read), compare strategies column by column. (3) Any disagreement on a type containing `Date` or camelCase keys is a CRITICAL drift finding — do not report the two halves as separate issues; correlate them in Phase 4. |
 | For each `Codable` type visible to the API layer: are there fields in the in-source API contract (JSON sample in comments, sibling request/response shape, OpenAPI reference) that the struct does not declare? | Silent field drop | Codable happily ignores unexpected JSON keys. If the server sends `is_premium_only` and the struct omits it, paywall logic treats every item as free — revenue leak with no error. |
-| For each Codable type that crosses actor boundaries (async fetch, background queue, Task.detached): is it declared `Sendable`? | Missing Sendable | Swift 6 warnings or crashes when the Codable type crosses isolation. |
-| For each `JSONDecoder`/`JSONEncoder` instance: is it configured once and reused, or recreated per-call? | Repeated instantiation | Per-call instantiation is ~3x slower and scatters strategy configuration across files, increasing drift risk. |
+| For each Codable type that crosses actor boundaries (async fetch, background queue, Task.detached): is it `Sendable`? A non-`public` struct or enum whose stored properties are all `Sendable` conforms implicitly; a `public` type or a class needs an explicit conformance. | Missing Sendable | The Swift 6 language mode rejects the crossing with an error (Swift 5 mode warns only under strict concurrency checking). |
+| For each `JSONDecoder`/`JSONEncoder` instance: is it configured once and reused, or recreated per-call? | Repeated instantiation | Per-call instantiation scatters strategy configuration across files, increasing drift risk. |
 | For each call to `JSONSerialization`: is it a legacy path that should migrate, or a genuine use case (e.g. arbitrary JSON inspection, deserialization to `Any` for logging)? | Unnecessary legacy usage | Most `JSONSerialization` usage in modern code is technical debt that should migrate to Codable. |
 
 Require evidence from the Phase 1 map or a specific file — don't speculate without reading the code.
@@ -176,10 +176,10 @@ Bump severity for these combinations:
 | Manual JSON string building (P2.1) | User-supplied input interpolated into the string | Injection vulnerability | CRITICAL |
 | `try?` on decode (P2.2) | Decoded data drives payment, paywall, or auth logic | Silent revenue/security loss | CRITICAL |
 | @propertyWrapper silent fallback (P3) | Wrapper applied to payment, subscription, or security fields | Guaranteed silent zero-ing of critical values | CRITICAL |
-| Missing CodingKeys/keyDecodingStrategy (P3) | Server confirmed snake_case (from any in-source evidence) | 100% decode failure rate | HIGH |
+| Missing CodingKeys/keyDecodingStrategy (P3) | Server confirmed snake_case (from any in-source evidence) | Every decode fails (`keyNotFound`), or silently yields `nil` for optional properties | HIGH |
 | Encoder strategy in file A | Different decoder strategy in file B for same format (P3) | Cross-file drift — every round-trip corrupts | CRITICAL |
 | String enum, no unknown case (P3) | Enum is decoded from any server-supplied field | Whole-payload decode failure on first schema addition | HIGH |
-| Date field, no strategy (P2.5) | Decoder used for persistence round-trip | Silent data loss on every reload | CRITICAL |
+| Date field, no strategy (P2.5) | Decoder reads persisted data written by an encoder that sets a non-default `dateEncodingStrategy` | Every reload fails to decode — silent data loss where the call site uses `try?` | CRITICAL |
 | `try?` on decode (P2.2) | Also no logging in the catch/guard (P2.8) | Zero production visibility | HIGH |
 | Optional-to-avoid-decode (P2.7) | Root cause is a missing date strategy (P2.5) | Two levels of masked bug, harder to unwind later | HIGH |
 | Silent field drop (P3) | Field is a feature-gate or paywall signal | Revenue leak | CRITICAL |
@@ -210,7 +210,7 @@ Cross-auditor overlap notes:
 Scoring:
 - **SAFE**: Explicit strategies on all decoders, 0 manual JSON building, 0 `try?` decode, all camelCase structs have CodingKeys or snake-case strategy, all server-decoded enums have unknown-case handling, 0 cross-file drift
 - **HARDENING NEEDED**: Most decoders configured, rare `try?` with logging nearby, 1-2 CodingKeys gaps, no cross-file drift
-- **UNSAFE**: Manual JSON with user input, OR missing decoder strategies on persistence types, OR silent fallbacks on payment/auth data, OR cross-file strategy drift, OR `try?` on decode without logging
+- **UNSAFE**: Manual JSON with user input, OR a persistence decoder whose date strategy differs from the encoder that wrote the data, OR silent fallbacks on payment/auth data, OR cross-file strategy drift, OR `try?` on decode without logging
 
 ## Output Format
 
@@ -260,7 +260,8 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details
 - Manual JSON string literals in unit test fixtures
 - Optional properties that are optional per the API contract (documented, not masking a bug)
 - `DateFormatter` used only for display formatting (not parsing) — locale matters less
-- `Dict<String, Any>` when bridging to an Objective-C API surface that requires it
+- `[String: Any]` when bridging to an Objective-C API surface that requires it
+- camelCase properties without `CodingKeys` on a type decoded only from data the app's own encoder wrote with the same key strategy (a local persistence round-trip)
 - `JSONDecoder` instantiation without strategies when the type has no `Date` or camelCase properties that need mapping
 - Closed enum without unknown-case when the enum is decoded only from values the client itself produces (not server)
 - Custom `init(from:)` using `try?` when the wrapped fallback is documented and the field is genuinely best-effort
@@ -305,4 +306,4 @@ Explicit command: Users can also invoke this agent directly with `axiom-audit-co
 
 ## Scope
 
-Automatically scans Swift/Objective-C for Codable safety violations — both known anti-patterns (manual JSON building, try? swallowing errors, JSONSerialization usage) AND missing/incomplete patterns (silent field drops, wrapper-hidden fallbacks, cross-file strategy drift, enum future-case decode failures) — prevents silent data loss and production bugs.
+Automatically scans Swift for Codable safety violations — both known anti-patterns (manual JSON building, try? swallowing errors, JSONSerialization usage) AND missing/incomplete patterns (silent field drops, wrapper-hidden fallbacks, cross-file strategy drift, enum future-case decode failures) — prevents silent data loss and production bugs.

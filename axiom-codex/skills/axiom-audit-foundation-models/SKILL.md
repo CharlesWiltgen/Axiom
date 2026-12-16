@@ -29,7 +29,7 @@ Establish the actual project, target, configuration and SDK before making deploy
 Glob: **/*.swift, **/*.xcconfig, **/project.pbxproj, **/project.xcproj
 Grep for:
   - `import\s+FoundationModels` — files using the framework
-  - `IPHONEOS_DEPLOYMENT_TARGET`, `MACOSX_DEPLOYMENT_TARGET` — decides whether the 27-only checks (Pattern 14) apply
+  - `IPHONEOS_DEPLOYMENT_TARGET`, `MACOSX_DEPLOYMENT_TARGET`, `XROS_DEPLOYMENT_TARGET` — decides which Pattern 14 checks apply
   - `if #available\(iOS\s+26`, `if #available\(macOS\s+26` — availability gates
   - `@available\(iOS\s+26`, `@available\(macOS\s+26` — type-level availability
 ```
@@ -49,22 +49,23 @@ Grep for:
 ```
 Grep for:
   - `SystemLanguageModel\.default\.availability` — availability check sites
+  - `PrivateCloudComputeLanguageModel` — the `OS27` server model (not tvOS), which a session takes through `LanguageModelSession(model:)` and which has its own `availability` / `isAvailable`
   - `\.availability` — any availability access
   - `\.unavailable`, `\.available` — availability cases handled
-  - `\.deviceNotEligible`, `\.appleIntelligenceNotEnabled`, `\.modelNotReady` — the three real UnavailableReason cases
+  - `\.deviceNotEligible`, `\.appleIntelligenceNotEnabled`, `\.modelNotReady` — `SystemLanguageModel`'s three UnavailableReason cases; `PrivateCloudComputeLanguageModel`'s are `.deviceNotEligible` and `.systemNotReady`
   - `\.task\s*\{`, `Task\s*\{`, `\.onAppear` near session creation — lifecycle anchors
-  - `Button.*LanguageModelSession`, `onTapGesture.*LanguageModelSession` — session-in-action smell
+  - Session-in-action smell: for each `LanguageModelSession\(` site from Step 2, Read the enclosing closure — a `Button`/`onTapGesture` action almost always spans lines, so a single-line `Button.*LanguageModelSession` grep misses it
 ```
 
 ### Step 4: Identify @Generable / @Guide / Tool Surface
 
 ```
 Grep for:
-  - `@Generable` — structured-output types (count + names)
+  - `@Generable` with three lines of after-context (`-A 3`) — structured-output types (count + names). The attribute usually sits on its own line, carries arguments that can span lines (`@Generable(description:)`), or is followed by `@available`, so a single-line `@Generable\s+struct` misses most declarations; Read the file when the context holds no declaration
   - `@Guide\(` — property-level constraints (count)
   - `:\s*Tool\b`, `:\s*FoundationModels\.Tool` — Tool protocol conformance
   - `func call\(arguments:` — Tool implementation methods
-  - `enum\s+\w+\s*:.*Generable`, `@Generable\s+enum` — generable enums
+  - `enum\s+\w+\s*:.*Generable` — enums conforming without the macro; macro-attributed enums come from the `@Generable` context above
 ```
 
 ### Step 5: Identify Inference and Error-Handling Surface
@@ -73,7 +74,7 @@ Grep for:
 Grep for:
   - `\.respond\(to:` — single response, returned when generation finishes
   - `\.streamResponse\(to:` — streaming response
-  - `\.respond\(to:.*generating:` — structured @Generable response
+  - `generating:` — structured @Generable response, including `[T].self` and nested `Outer.Inner.self` (Read each hit to tell `respond` from `streamResponse`; the call often spans lines)
   - `PartiallyGenerated` — streaming partial output type
   - `LanguageModelError` — OS27 error type (the current one)
   - `LanguageModelSession\.GenerationError` — 26-cycle error type, **deprecated in 27.0**
@@ -86,7 +87,7 @@ Grep for:
   - `\.transcript`, `transcript\.` — conversation history access
 ```
 
-**Search BOTH error spellings.** The 27 SDK deprecated `LanguageModelSession.GenerationError` in favor of `LanguageModelError`, and split `assetsUnavailable` / `concurrentRequests` / `decodingFailure` out into `SystemLanguageModel.Error`, `LanguageModelSession.Error`, and `GeneratedContent.ParsingError`. A project written against the 27 API contains **none** of the old identifiers — grepping only for those reports a modern codebase as having no error handling at all, which is the opposite of the truth. See `axiom-ai (skills/foundation-models-ref.md)` for the full migration table.
+**Search BOTH error spellings.** The 27 SDK deprecated `LanguageModelSession.GenerationError` in favor of `LanguageModelError`, and split `assetsUnavailable` / `concurrentRequests` / `decodingFailure` out into `SystemLanguageModel.Error`, `LanguageModelSession.Error`, and `GeneratedContent.ParsingError`. A project written against the 27 API contains **none** of the old identifiers — grepping only for those reports a modern codebase as having no error handling at all, which is the opposite of the truth. An app built with Xcode 27 receives the new types on 27 systems even when it deploys to 26 (Apple's deprecation note in the SDK), so a 26-floor project needs both. See `axiom-ai (skills/foundation-models-ref.md)` for the full migration table.
 
 ### Step 6: Read Key Files
 
@@ -94,7 +95,7 @@ Read 1-2 representative AI files (AIService / ChatViewModel / similar) to unders
 - Whether availability is checked once (at app/service init) AND before each session creation
 - Whether sessions are owned by a long-lived service (good) or recreated per tap (bad)
 - Whether `respond()` calls are wrapped in `Task { ... }` with loading-state UI
-- Whether catch blocks distinguish guardrail/refusal, context-size exhaustion, and generic errors — in EITHER error-type spelling (`LanguageModelError` on 27, `GenerationError` on 26)
+- Whether catch blocks distinguish guardrail/refusal, context-size exhaustion, and generic errors — `LanguageModelError` for 27 systems, `GenerationError` for 26 systems; a 26-floor project built with Xcode 27 needs both, the new one inside an availability check
 - Whether Tool implementations propagate errors correctly
 - Whether user-supplied text is interpolated directly into prompts (injection risk)
 
@@ -121,9 +122,9 @@ Run all 14 detection patterns. For every grep match, use Read to verify the surr
 **Issue**: Constructing `LanguageModelSession` on a device without Apple Intelligence (or with the model in `.modelNotReady` state) fails on its first request — `respond()` throws `SystemLanguageModel.Error.assetsUnavailable` (26-cycle: `GenerationError.assetsUnavailable`), which a generic catch turns into a dead-end error.
 **Search**:
 - `LanguageModelSession\(` — construction sites
-- For each match, search the surrounding scope for `SystemLanguageModel.default.availability` check
+- For each match, search the surrounding scope for an availability check on the model that session uses: `SystemLanguageModel.default.availability`, or `.availability` / `.isAvailable` on a stored `SystemLanguageModel` (Apple's SDK example stores `private var model = SystemLanguageModel.default`, then switches on `model.availability`), or on the `PrivateCloudComputeLanguageModel` passed as `model:` (`OS27`)
 **Verify**: Read matching files; flag every session construction that isn't preceded by an availability gate. A higher-level guard at app init counts only if the session-creation site can prove it ran.
-**Fix**:
+**Fix** (default on-device model; a session given `model:` gates on that model's `availability` instead):
 ```swift
 guard SystemLanguageModel.default.availability == .available else {
     // show unavailable UI
@@ -157,9 +158,8 @@ Button("Generate") {
 
 **Issue**: Foundation Models has built-in structured output via `@Generable`. Manual `JSONDecoder().decode` on `response.content` is fragile, loses type safety, and bypasses the framework's schema validation.
 **Search**:
-- `JSONDecoder.*respond` (within ~10 lines)
-- `JSONSerialization.*response`
-- `response\.content.*\.data\(using:` — common manual-parse pattern
+- `JSONDecoder\(`, `\.decode\(`, `JSONSerialization\.jsonObject` — in files that also match `\.respond\(to:` or `\.streamResponse\(to:` (the decode is usually lines away from the call, so a one-line `JSONDecoder.*respond` never matches)
+- `\.content\.data\(using:`, `Data\(\w+\.content\.utf8\)` — response text turned into bytes for a manual parse
 **Verify**: Read matching files; flag when the parsed payload is supposed to be structured.
 **Fix**: Define a `@Generable` struct and use `try await session.respond(to: prompt, generating: MyType.self)` so the framework validates and returns the typed result.
 
@@ -168,9 +168,9 @@ Button("Generate") {
 **Issue**: Multi-turn conversations eventually exceed the context window. Generic `catch { ... }` shows the user "something went wrong" with no path forward; the conversation is silently broken.
 **Search**:
 - `try.*respond` followed by `catch\s*\{` (generic catch within ~15 lines)
-- `\.contextSizeExceeded` (`OS27`) or `\.exceededContextWindowSize` (26-cycle, deprecated) — either spelling counts as handled
+- `\.contextSizeExceeded` (`OS27`) or `\.exceededContextWindowSize` (26-cycle, deprecated) — either spelling counts as handled for its own systems; a 26-floor project built with Xcode 27 that matches only `.exceededContextWindowSize` misses the error on 27 systems (Pattern 14)
 **Verify**: Read matching files; flag respond() call sites with only generic catch.
-**Fix** (`OS27` spelling):
+**Fix** (`OS27` spelling; on a 26 deployment target, match it inside an availability check with a `GenerationError` fallback, per Pattern 14):
 ```swift
 } catch LanguageModelError.contextSizeExceeded {
     trimConversationHistory()
@@ -188,7 +188,7 @@ Button("Generate") {
 - `\.guardrailViolation` — specific case
 - `\.refusal` — distinct from a guardrail trip; an app that handles one but not the other still leaves a dead end
 **Verify**: Read matching files; flag respond() call sites with only generic catch when the prompts touch user-generated content.
-**Fix**:
+**Fix** (`OS27` spelling, which does not compile below a 27 deployment target; on 26, match it inside an availability check with a `GenerationError.guardrailViolation` fallback, per Pattern 14):
 ```swift
 } catch LanguageModelError.guardrailViolation {
     showSafetyMessage("This content can't be generated. Try rephrasing.")
@@ -202,17 +202,16 @@ Button("Generate") {
 
 **Issue**: `LanguageModelSession()` inside a `Button` action or `onTapGesture` closure recreates the session on every tap — wasted cold-start cost and lost transcript context.
 **Search**:
-- `Button.*LanguageModelSession\(`
-- `onTapGesture.*LanguageModelSession\(`
-- `action:.*LanguageModelSession\(`
-**Verify**: Read matching files; confirm session creation is inside a per-tap closure rather than view init or service init.
+- `LanguageModelSession\(` — every construction site (Step 2)
+- `Button\s*[\({]`, `onTapGesture`, `action:` — in the same files (`Button {` is the trailing-closure form)
+**Verify**: Read each construction site's enclosing closure; confirm session creation is inside a per-tap closure rather than view init or service init. One-line forms such as `Button.*LanguageModelSession\(` miss the usual multi-line action closure.
 **Fix**: Hoist session creation to a service or `@State` initialized once via `.task { ... }`.
 
 ### Pattern 7: No Streaming for Long Generations (MEDIUM/MEDIUM)
 
 **Issue**: `respond(to:generating:)` waits for the full response before returning; users staring at a spinner for multi-paragraph output perceive the app as broken.
 **Search**:
-- `\.respond\(to:.*generating:` — non-streaming call
+- `generating:` — structured calls, including `[T].self`; Read each to separate non-streaming `respond` from `streamResponse` (multi-line calls defeat `\.respond\(to:.*generating:`)
 - `\.streamResponse\(to:` — streaming call
 - For each `respond(to:generating:)`, check if the generated type produces multi-paragraph content
 **Verify**: Read matching files; flag long-output @Generable types using non-streaming respond.
@@ -225,43 +224,43 @@ for try await partial in session.streamResponse(to: prompt, generating: Article.
 
 ### Pattern 8: Missing @Guide on @Generable Properties (MEDIUM/MEDIUM)
 
-**Issue**: Numeric and collection properties on a `@Generable` type without `@Guide` constraints let the model produce unexpected ranges (negative, zero, 10000-element arrays).
+**Issue**: Numeric and collection properties on a `@Generable` type without `@Guide` constraints let the model produce unexpected ranges (negative, zero, 10000-element arrays). A `description:`-only `@Guide` is a hint, not a constraint; the bound is a `GenerationGuide` such as `.range(_:)` or `.count(_:)`.
 **Search**:
-- `@Generable\s+(public\s+)?struct` — find structs
+- `@Generable` with `-A 3` — find structs (the attribute is usually on its own line)
 - For each, read the file and check property-level annotations
-- Flag bare `Int`, `Double`, `Float`, `[T]`, `Array<T>` properties without nearby `@Guide`
+- Flag bare `Int`, `Double`, `Float`, `[T]`, `Array<T>` properties without a nearby `@Guide` that passes a constraint guide (`.range`, `.minimum`, `.maximum`, `.count`, `.minimumCount`, `.maximumCount`)
 **Verify**: Read matching files; report only when the property is meaningful for output validity (a numeric ID can be unconstrained; a count, score, or rating cannot).
 **Fix**:
 ```swift
-@Guide(description: "Score from 0 to 100")
+@Guide(description: "Score from 0 to 100", .range(0...100))
 var score: Int
 
-@Guide(description: "1-3 tags describing the article")
+@Guide(description: "Tags describing the article", .count(1...3))
 var tags: [String]
 ```
 
-### Pattern 9: Nested Type Without @Generable (MEDIUM/HIGH)
+### Pattern 9: Nested Type Without @Generable (LOW/HIGH)
 
-**Issue**: A `@Generable` struct that includes a non-`@Generable` nested type fails to compile or produces runtime decode errors.
+**Issue**: A stored property of a `@Generable` struct whose type does not conform to `Generable` fails to compile (`requires that 'Author' conform to 'Generable'`). The compiler enforces this, so in a target that builds the pattern finds nothing: computed and `static` properties are outside the schema, and a type can conform by hand (`extension Author: Generable`) or come from another module. Report a hit only when the target does not build or the file is not in it.
 **Search**:
-- `@Generable` struct properties — for each property type, check whether that type is also `@Generable`
-- `@Generable\s+(public\s+)?(struct|enum)` — collect every Generable type name
-- Cross-reference: any property type referenced in a Generable struct that isn't in the Generable set is suspect
-**Verify**: Read matching files; standard library types (`String`, `Int`, primitives, `Array`, `Optional`) are fine; custom types must be Generable.
+- `@Generable` struct stored properties — for each property type, check whether that type conforms to `Generable`
+- `@Generable` with `-A 3`, plus `enum\s+\w+\s*:.*Generable`, `struct\s+\w+\s*:.*Generable`, `extension\s+[\w.]+\s*:.*Generable` — collect every Generable type name
+- Cross-reference: a stored property type in a Generable struct that is neither in the Generable set nor from another module is suspect
+**Verify**: Read matching files; standard library types (`String`, `Int`, primitives, `Array`, `Optional`) are fine; a hit in a target that builds is not a finding.
 **Fix**: Add `@Generable` to the nested type's declaration.
 
 ### Pattern 10: No Fallback UI When Unavailable (LOW/MEDIUM)
 
-**Issue**: Code that creates a session without showing alternative UI when `availability == .unavailable` leaves users on unsupported devices staring at a feature that doesn't work.
+**Issue**: Code that creates a session without showing alternative UI when `availability` is `.unavailable(_)` leaves users on unsupported devices staring at a feature that doesn't work.
 **Search**:
 - `\.availability` — check sites
 - For each, search nearby for `\.unavailable` case handling and a UI branch
 **Verify**: Read matching files; the case must be reachable in the UI (not just logged).
-**Fix**: Show a feature-specific message ("AI features require Apple Intelligence on iPhone 15 Pro or later"); disable the entry-point button.
+**Fix**: Show a feature-specific message per `UnavailableReason` — `.deviceNotEligible` (this device can't run it), `.appleIntelligenceNotEnabled` (turn on Apple Intelligence in Settings), `.modelNotReady` (still downloading; try again later); disable the entry-point button.
 
 ### Pattern 11: No Evaluation Suite for a Shipping AI Feature (HIGH/HIGH)
 
-**Issue**: A generative feature with no `Evaluations` suite has no quality baseline and no regression gate. The model changes underneath the app on every OS update — with no code change on the developer's side — so quality can degrade silently between releases. This is the single largest quality risk in a Foundation Models codebase, and it is invisible to every other pattern in this audit.
+**Issue**: A generative feature with no `Evaluations` suite has no quality baseline and no regression gate. Apple updates the model underneath the app in routine OS updates (three versions so far: 26.0–26.3, 26.4, 27.0) — with no code change on the developer's side — so quality can degrade silently between releases. This is the single largest quality risk in a Foundation Models codebase, and it is invisible to every other pattern in this audit.
 **Search**:
 - `import\s+Evaluations` — anywhere in the project, including test targets
 - `:\s*Evaluation\b` / `\.evaluates\(` — conformances and Swift Testing traits
@@ -274,7 +273,7 @@ var tags: [String]
 **Issue**: A `ModelJudgeEvaluator` whose agreement with human ratings was never measured produces confident noise. Because evaluation datasets skew toward decent output, a judge that simply scores everything high *looks* aligned on a spot-check and drifts hardest as the dataset grows — so every downstream quality number is unreliable.
 **Search**:
 - `ModelJudgeEvaluator` — every construction site
-- `cohensKappa` / `custom(of:.*label:` / `\.custom\(label:` — evidence of a calibration aggregation
+- `[Kk]appa` / `custom\(of:.*label:` / `\.custom\(label:` — evidence of a calibration aggregation (the framework ships no kappa, so it is the project's own helper, e.g. `cohensKappa` or `quadraticWeightedKappa`)
 - `judge:` argument — check whether the judge model is the *same* model being evaluated (self-enhancement bias)
 **Verify**: A calibrated project has a *second* evaluation whose subject is the judge, aggregating an alignment statistic against expert ratings. Absence of any custom aggregation alongside `ModelJudgeEvaluator` is the tell.
 **Fix**: Build a judge-calibration evaluation, compute Cohen's kappa against 20–50 human-rated samples, and gate at > 0.6. Judge with a different, more capable model than the one under test.
@@ -292,17 +291,17 @@ var tags: [String]
 
 **Issue**: Three distinct failures, all of which pass compilation.
 
-1. **Deprecated enum.** `LanguageModelSession.GenerationError` is deprecated in 27.0. Still compiles, emits warnings.
+1. **Deprecated enum, matched alone.** `LanguageModelSession.GenerationError` is deprecated in 27.0. It still compiles and warns once the deployment target reaches 27. An app built with Xcode 27 receives `LanguageModelError`, `SystemLanguageModel.Error` or `LanguageModelSession.Error` on 27 systems even when it deploys to 26 (Apple's deprecation note in the SDK), so a catch that matches only `GenerationError` misses every error there.
 2. **Partial migration drops cases.** A rename-only migration to `LanguageModelError` leaves `assetsUnavailable`, `concurrentRequests`, and `decodingFailure` unhandled — they moved to `SystemLanguageModel.Error`, `LanguageModelSession.Error`, and `GeneratedContent.ParsingError`. The code compiles and those failures fall into the generic `catch`.
 3. **Silent loss of user-facing recovery copy.** `GenerationError` implemented `errorDescription`, `recoverySuggestion`, AND `failureReason`. `LanguageModelError` implements **only `errorDescription`**. Any error UI reading `.recoverySuggestion` or `.failureReason` starts rendering **nil** after migration — no compile error, no warning, just alerts that quietly stop giving the user guidance.
 
 **Search**:
 - `LanguageModelSession\.GenerationError` — deprecated use
 - `LanguageModelError` present but **without** `SystemLanguageModel\.Error`, `LanguageModelSession\.Error`, or `GeneratedContent\.ParsingError` nearby → partial migration
-- `\.recoverySuggestion`, `\.failureReason` — on a Foundation Models error path, these are now always nil
-- Cross-check `IPHONEOS_DEPLOYMENT_TARGET` / `@available` — only flag (1) when the target reaches 27
-**Verify**: On a 26.x floor the deprecated enum is correct — do not flag it. Sub-issues (2) and (3) apply to any code that has already moved to `LanguageModelError`.
-**Fix**: Migrate to `LanguageModelError`, add catches for the three cases that left the enum, and author your own recovery copy per case. Migration table in `axiom-ai (skills/foundation-models-ref.md)`.
+- `\.recoverySuggestion`, `\.failureReason` — on the migrated generation-error types these are now always nil
+- Cross-check `IPHONEOS_DEPLOYMENT_TARGET` / `MACOSX_DEPLOYMENT_TARGET` / `XROS_DEPLOYMENT_TARGET` / `@available` — sets which form of (1) applies
+**Verify**: On a 26.x floor `GenerationError` is still needed for 26 systems — flag it only when the project builds with Xcode 27 (a project still building with Xcode 26 has no `LanguageModelError` and receives `GenerationError` everywhere) and no `LanguageModelError` (or split-out type) match sits beside it inside an `if #available(iOS 27.0, macOS 27.0, visionOS 27.0, *)` check. At a 27 floor, flag any `GenerationError` use. Sub-issues (2) and (3) apply to any code that has already moved to `LanguageModelError`.
+**Fix**: Migrate to `LanguageModelError` (on a 26 floor, inside an availability check with a `GenerationError` fallback), add catches for the three cases that left the enum, and author your own recovery copy per case. Migration table in `axiom-ai (skills/foundation-models-ref.md)`.
 
 ## Phase 3: Reason About Foundation Models Completeness
 
@@ -336,13 +335,12 @@ Bump severity for these combinations:
 |-----------|------------|-----------|----------|
 | Missing availability check (Pattern 1) | No fallback UI (Pattern 10) | User on unsupported device opens feature; sees broken UI; no error explains why | CRITICAL |
 | Concurrent requests (Pattern 2) | `try await` in `Task {}` with no `catch` | A second tap's `concurrentRequests` error is dropped silently; the button appears to do nothing | HIGH |
-| Manual JSON parsing (Pattern 3) | Nested types without @Generable (Pattern 9) | Silently dropped fields, hidden corruption that surfaces only in production | CRITICAL |
 | Missing guardrailViolation catch (Pattern 5) | User-controlled prompt content (Phase 3) | User retries the same refused prompt repeatedly; app shows "something went wrong" each time | HIGH |
 | Session in button handler (Pattern 6) | Slow first inference | Every tap pays cold-start cost; users perceive the entire feature as slow | HIGH |
 | Missing context-size catch (Pattern 4) | Multi-turn conversation with no transcript trim (Phase 3) | Conversation hits the wall and dies with no recovery; user must restart | HIGH |
 | User-controlled text in prompt (Phase 3) | No injection guard | User manipulates the model into ignoring instructions; safety/UX failure | HIGH |
 | Tool implementation (Phase 1) | Missing tool-error type distinction (Phase 3) | Tool failures look like model failures; bug reports describe the wrong subsystem | MEDIUM |
-| No streaming (Pattern 7) | Multi-paragraph output | User stares at a spinner for 5-10 seconds; perceived as broken | MEDIUM |
+| No streaming (Pattern 7) | Multi-paragraph output | User stares at a spinner for the whole generation; perceived as broken | MEDIUM |
 | Stale availability cache (Phase 3) | User toggled Apple Intelligence off | First call after toggle fails with no recovery; app needs relaunch | MEDIUM |
 | Missing @Guide (Pattern 8) | Numeric output displayed as percentage / score | Model returns 200; UI shows "Score: 200%" | MEDIUM |
 | Streaming partial state (Phase 3) | Direct binding to UI without validation | UI flashes incorrect intermediate state during stream | MEDIUM |

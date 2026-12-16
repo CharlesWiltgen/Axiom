@@ -25,7 +25,7 @@ RUN → CAPTURE → ANALYZE → SUGGEST → FIX → VERIFY → REPORT
 
 ## Phase 1: Run Tests
 
-Test on the simulator the user named, or list them (`xcrun simctl list devices available`) and confirm one. Never take the first booted simulator: another session's may be booted. Later steps call its UUID `<UDID>`.
+Test on the simulator the user named, or list them (`xcrun simctl list devices available`) and confirm one. Never take the first booted simulator: another session's may be booted. Later steps call its UUID `<UDID>`. If the project folder has a top-level `.xcworkspace` (a CocoaPods folder has both), pass `-workspace <Name>.xcworkspace` to every `xcodebuild` call in this file, `-showBuildSettings` included: xcodebuild builds a workspace only when given `-workspace`.
 
 ```bash
 # Inventory running builds first (exit 1 = none, 0 = listed, 2/3 = inventory failed)
@@ -61,7 +61,7 @@ echo "RUN_DIR=$RUN_DIR  Log: $RUN_DIR/xcodebuild.log  Results: $RESULT_PATH"
 ATTACHMENTS_DIR=$(mktemp -d "${TMPDIR:-/tmp}/axiom-debug-failures.XXXXXX")
 echo "ATTACHMENTS_DIR=$ATTACHMENTS_DIR"   # later steps read the exported files from here
 
-# Get detailed test results (failure messages with file and line, and each test's nodeIdentifier)
+# Get detailed test results (failure messages and each test's nodeIdentifier)
 xcrun xcresulttool get test-results tests --path "<RESULT_PATH>" > "$ATTACHMENTS_DIR/test-results.txt"
 jq -r '.. | objects | select(.nodeType? == "Test Case" and .result? == "Failed") | .nodeIdentifier' "$ATTACHMENTS_DIR/test-results.txt"
 
@@ -101,16 +101,16 @@ A `Crash Log` attachment is the test's own report: `<ATTACHMENTS_DIR>/<file>` is
 
 First check axsym's stdout for a reject. `{"error":"hang_report"}` (exit 1) is a hang: route to `axiom-performance (skills/hang-diagnostics.md)`. `{"error":"non_fatal_resource"}` (exit 1) is a non-fatal `EXC_RESOURCE` diagnostic or warning, not a crash: report it as a performance finding (`axiom-performance`) and continue with Failure Pattern Recognition. `{"error":"unsupported_format"}` (exit 2) means the file isn't a crash report: skip it and use the next match.
 
-Exit 2 with report JSON on stdout means axsym found no dSYM for the crashed process's main executable; exit 2 with only a `cannot read` message on stderr means the path is wrong or unreadable. With JSON it doesn't block triage: for `xctest-` and `<UITestTarget>-Runner-` reports the executable is Apple's, and a Debug build's default `DEBUG_INFORMATION_FORMAT=dwarf` makes no dSYM, so exit 2 is expected for both. Look for your app's and test's frames instead. The summary keeps the crashed thread's top 5, which can all be system frames (an Objective-C exception's usually are); if none of yours is there, run `axsym crash --format=standard <path-to-ips>`, which lists the whole crashed thread. From a simulator Debug build, the app's frames came back with symbol, file and line and no dSYM, because the build's intermediate files were on disk when the app crashed (measured). A frame of yours with no `symbol` needs the dSYM. Check whether the build makes one, writing to a file and never piping xcodebuild: `xcodebuild -showBuildSettings test -scheme <SCHEME_NAME>UITests -configuration Debug > "<RUN_DIR>/settings.txt"` (with `test` the UI-test target is listed too; without an action only the app's target was, measured), then `grep -E 'Build settings for action|DEBUG_INFORMATION_FORMAT' "<RUN_DIR>/settings.txt"` and read the value under each target. `dwarf` produces no `.dSYM`: rerun Phase 1 with `DEBUG_INFORMATION_FORMAT=dwarf-with-dsym` appended to `xcodebuild`, then run `axsym crash --format=summary --no-cache <new-report>`, because the rebuild kept the binary's UUID and axsym remembers a miss for an hour (measured). Exit 7 means the main image's dSYM matched and some others didn't, which is usually enough.
+Exit 2 with report JSON on stdout means axsym found no dSYM for the crashed process's main executable; exit 2 with only a `cannot read` message on stderr means the path is wrong or unreadable. With JSON it doesn't block triage: for `xctest-` and `<UITestTarget>-Runner-` reports the executable is Apple's, and a Debug build's default `DEBUG_INFORMATION_FORMAT=dwarf` makes no dSYM, so exit 2 is expected for both. Look for your app's and test's frames instead. The summary keeps the crashed thread's top 5, which can all be system frames (an Objective-C exception's usually are); if none of yours is there, run `axsym crash --format=standard <path-to-ips>`, which lists the whole crashed thread. From a simulator Debug build, the app's frames came back with symbol, file and line and no dSYM, because the crash report already carried them, written when the app crashed (measured). A frame of yours with no `symbol` needs the dSYM. Check whether the build makes one, writing to a file and never piping xcodebuild: `xcodebuild -showBuildSettings test -scheme <SCHEME_NAME>UITests -configuration Debug > "<RUN_DIR>/settings.txt"` (with `test` the UI-test target is listed too; without an action only the app's target was, measured), then `grep -E 'Build settings for action|DEBUG_INFORMATION_FORMAT' "<RUN_DIR>/settings.txt"` and read the value under each target. `dwarf` produces no `.dSYM`: rerun Phase 1 with `DEBUG_INFORMATION_FORMAT=dwarf-with-dsym` appended to `xcodebuild`, then run `axsym crash --format=summary --no-cache <new-report>`, because the rebuild kept the binary's UUID and axsym remembers a miss for an hour (measured). Exit 7 means the main image's dSYM matched and some others didn't, which is usually enough.
 
 Feed the returned `pattern_tag` to the fix plan:
 
 | pattern_tag | Action |
 |---|---|
-| `swift_forced_unwrap` | Inspect the force-unwrap site — usually a test helper or mock returning nil |
+| `swift_forced_unwrap` | Inspect the force-unwrap site in the crashed thread's frames |
 | `swift_concurrency_violation` | `@MainActor` state touched off the main actor (route to axiom-concurrency) |
 | `swift_fatal_error` | Production code hit a `precondition`/`fatalError` under the test's input |
-| `jetsam_oom` | Test suite accumulated memory — add `.serialized` trait or reset shared state |
+| `jetsam_oom` | The crashed process was killed for memory (its limit, or system memory pressure): route to axiom-performance. Check which process the report names: in a UI test it is usually the app; if it is the test runner, or unit tests ran in the app, also reset shared state between tests |
 | `objc_exception` | NSException from a framework — read `crashed_thread.frames` for the origin |
 | `unclassified` | No rule matched. A Swift trap (a force-unwrap of nil) lands here as `EXC_BREAKPOINT`/SIGTRAP with an empty subtype (measured under `swift test` and on a simulator): read `pattern_reason` and the crashed-thread frames, then the trap's message, which the app logged before dying: `xcrun simctl spawn <UDID> log show --start "$(stat -f '%Sm' -t '%Y-%m-%d %H:%M:%S' "<RUN_DIR>/start")" --predicate 'process == "<App>" AND eventMessage CONTAINS "Fatal error"' --style compact`. It prints lines like `MyApp[69831:…] … MyAppApp.swift:47: Fatal error: Unexpectedly found nil while unwrapping an Optional value` (measured); use the one whose PID matches the report's `pid`, since later runs' traps appear too |
 
@@ -118,13 +118,12 @@ Feed the returned `pattern_tag` to the fix plan:
 
 | Pattern | Error Message | Root Cause | Fix |
 |---------|---------------|------------|-----|
-| **Element Not Found (test bug)** | `Failed to find element` | Wrong query or missing accessibilityIdentifier | Fix query or add identifier |
-| **Element Not Found (app bug)** | `Failed to find element` | Element never implemented or in wrong view | Report: app code needs this element — do NOT rewrite test |
-| **Timeout** | `Timed out waiting for element` | Slow app, short timeout | Increase timeout, optimize app |
-| **State Mismatch** | `Expected X, got Y` | Race condition | Add explicit wait |
-| **Not Hittable** | `Element exists but not hittable` | Element obscured | Dismiss keyboard/sheet, scroll |
-| **Stale Element** | `Element no longer attached` | View refreshed | Re-query element |
-| **Wrong Query** | `Multiple matches found` | Ambiguous query | Use more specific identifier |
+| **Element Not Found (test bug)** | `No matches found for …`, or `XCTAssertTrue failed` on `waitForExistence` | Wrong query or missing accessibilityIdentifier | Fix query or add identifier |
+| **Element Not Found (app bug)** | `No matches found for …`, or `XCTAssertTrue failed` on `waitForExistence` | Element never implemented or in wrong view | Report: app code needs this element — do NOT rewrite test |
+| **Timeout** | `Exceeded timeout of … seconds`, or `XCTAssertTrue failed` on `waitForExistence` | Slow app, short timeout | Increase timeout, optimize app |
+| **State Mismatch** | `XCTAssertEqual failed: ("…") is not equal to ("…")` or `Expectation failed:` | Race condition | Add explicit wait |
+| **Not Hittable** | `Not hittable: …` | Element obscured | Dismiss keyboard/sheet, scroll |
+| **Wrong Query** | `Multiple matching elements found for …` | Ambiguous query | Use more specific identifier |
 
 ### Analysis Workflow
 
@@ -133,9 +132,9 @@ Feed the returned `pattern_tag` to the fix plan:
 # Confirm: does the expected element appear in the UI?
 
 # 2. Check error message
-grep -A5 "Failure:" "<RUN_DIR>/xcodebuild.log"
+jq -r '.. | objects | select(.nodeType? == "Failure Message") | .name' "<ATTACHMENTS_DIR>/test-results.txt"
 
-# 3. Find file and line
+# 3. Find file and line (the log prints each failure as <file>:<line>: error: …)
 grep -E "\.swift:[0-9]+" "<RUN_DIR>/xcodebuild.log"
 
 # 4. Read the test code
@@ -176,7 +175,7 @@ Button("Login") { ... }
 ### Timeout Fix
 
 ```swift
-// BEFORE (might timeout)
+// BEFORE (fails if the element hasn't appeared yet)
 XCTAssertTrue(element.exists)
 
 // AFTER (explicit wait)
@@ -195,7 +194,7 @@ let expectation = XCTNSPredicateExpectation(predicate: predicate, object: button
 _ = XCTWaiter.wait(for: [expectation], timeout: 5)
 button.tap()
 
-// Or dismiss keyboard first
+// Or dismiss keyboard first, if the field's toolbar has a Done button
 if app.keyboards.count > 0 {
     app.toolbars.buttons["Done"].tap()
 }
@@ -338,10 +337,10 @@ When analyzing failures, consider:
 
 | Symptom | Quick Check | Likely Fix |
 |---------|-------------|------------|
-| "Failed to find element" | UI hierarchy shows element? | YES: Add identifier. NO: Check app source — element may not exist |
-| "Timed out" | Check app loading | Increase timeout or optimize |
+| "No matches found" | UI hierarchy shows element? | YES: Add identifier. NO: Check app source — element may not exist |
+| "Exceeded timeout" | Check app loading | Increase timeout or optimize |
 | "Not hittable" | Keyboard visible? | Dismiss keyboard |
-| "Multiple matches" | Generic query? | Use specific identifier |
+| "Multiple matching elements" | Generic query? | Use specific identifier |
 | "Test hangs" | Infinite wait? | Add timeout, check deadlock |
 
 ## Resources

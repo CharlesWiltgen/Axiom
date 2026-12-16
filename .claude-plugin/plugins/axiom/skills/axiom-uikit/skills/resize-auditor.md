@@ -28,9 +28,9 @@ Skip: `*Tests.swift`, `*Previews.swift`, `*/Pods/*`, `*/Carthage/*`, `*/.build/*
 ### Step 1: Scene Lifecycle Adoption
 
 ```
-Glob: **/Info.plist, **/*.swift
+Glob: **/Info.plist, **/*.swift, **/*.pbxproj, **/*.xcconfig
 Grep for:
-  - `UIApplicationSceneManifest` in plist files
+  - `UIApplicationSceneManifest` in plist files (`INFOPLIST_KEY_UIApplicationSceneManifest_Generation` in `*.pbxproj`/`*.xcconfig` when Xcode generates the Info.plist)
   - `UISceneDelegate`, `UIWindowSceneDelegate` — scene adoption
   - `UIApplicationDelegate` — app-delegate-only apps
   - `@main` and `WindowGroup` (separate greps; confirm they belong to an `App` struct via Read) — SwiftUI lifecycle (satisfies the scene requirement)
@@ -59,7 +59,7 @@ Grep for:
   - `CAMetalLayer`, `MTKView`, `drawableSize` — GPU surfaces
   - `SKView`, `scaleMode` — SpriteKit scenes
   - `UIPanGestureRecognizer`, `allowedScrollTypesMask` — custom pan handling
-  - `UIApplicationSupportsIndirectInputEvents` in plist files
+  - `UIApplicationSupportsIndirectInputEvents` in plist, `*.pbxproj`, and `*.xcconfig` files (Xcode's `INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents` build setting)
   - `UIToolbar(`, `UINavigationBar(`, `UITabBar(` — hand-instantiated bars
   - `requestSceneSessionActivation`, `activateSceneSession` — window requests
 ```
@@ -97,9 +97,9 @@ For every grep match, use Read to verify the surrounding context before reportin
 
 ### 3. UIRequiresFullScreen (CRITICAL)
 
-**Pattern**: `UIRequiresFullScreen` set to true in Info.plist
-**Search**: `UIRequiresFullScreen` in `*.plist` files
-**Issue**: Deprecated (TN3192) and no longer opts out of resizing — at 27 it only switches games to discrete snap-resizing. Fixed-canvas layouts break anyway.
+**Pattern**: `UIRequiresFullScreen` set to true in Info.plist, or through the `INFOPLIST_KEY_UIRequiresFullScreen` build setting (the target's "Requires Full Screen" checkbox)
+**Search**: `UIRequiresFullScreen` in `*.plist`, `*.pbxproj`, and `*.xcconfig` files
+**Issue**: Deprecated (TN3192) and no longer opts out of resizing — built with the 27 SDK, it only switches the app to discrete resizing (meant for games), unless `UIRequiresFullScreenIgnoredStartingWithVersion` is 27 or earlier, in which case it is ignored. Fixed-canvas layouts break anyway.
 **Fix**: Remove the key; set `windowScene.sizeRestrictions?.minimumSize` as the usable floor; adapt to arbitrary scene sizes
 **Cross-Auditor**: also detected by swiftui-layout-auditor — expect file:line-deduped overlap
 
@@ -127,23 +127,23 @@ For every grep match, use Read to verify the surrounding context before reportin
 ### 7. Cached Window/Screen Geometry (MEDIUM)
 
 **Pattern**: Frame or size captured once (at init/viewDidLoad) and reused across layout passes
-**Search**: `window\.frame`, `\.window\?\.frame`, `=\s*[\w.]*bounds\.(width|height)` — assignment context only; read surrounding code for one-shot capture into stored properties
+**Search**: `window\.frame`, `\.window\?\.frame`, `=\s*[\w.]*bounds\.(size\.)?(width|height)` — assignment context only; read surrounding code for one-shot capture into stored properties
 **Issue**: A resize invalidates the cached value; layout math silently uses a window size that no longer exists
 **Fix**: Read bounds inside `layoutSubviews` / `viewDidLayoutSubviews`; react to `windowScene(_:didUpdateEffectiveGeometry:)`
 
 ### 8. Hardcoded Device-Size Constants (MEDIUM)
 
 **Pattern**: Literal device dimensions in layout math
-**Search**: `\b(320|375|390|393|402|414|428|430|440)\b` near `width`, `\b(568|667|736|812|844|852|874|896|926|932|956)\b` near `height` — verify layout context
+**Search**: `\b(320|360|375|390|393|402|414|420|428|430|440)\b` near `width`, `\b(568|667|736|780|812|844|852|874|896|912|926|932|956)\b` near `height` — verify layout context
 **Issue**: Encodes one device's canvas; wrong in every resized window and on every future device
 **Fix**: Derive from the container's bounds or size classes
 
 ### 9. GPU Surface Without Resize Handling (HIGH)
 
-**Pattern**: `CAMetalLayer` whose `drawableSize` is set once, or an `MTKView` delegate missing `mtkView(_:drawableSizeWillChange:)`
-**Search**: `drawableSize` (read context: is it updated from a layout callback?), `drawableSizeWillChange`
-**Issue**: A live resize changes the layer's size continuously; a fixed drawable renders stretched or letterboxed content
-**Fix**: Update `drawableSize` in `layoutSubviews`/`viewDidLayoutSubviews` from `bounds` × `contentsScale`; implement `drawableSizeWillChange`; throttle expensive redraws while `UIWindowSceneGeometry.isInteractivelyResizing` — see axiom-graphics (skills/resizable-rendering.md)
+**Pattern**: `CAMetalLayer` whose `drawableSize` is set once; an `MTKView` with `autoResizeDrawable = false` and a fixed `drawableSize`; or an `MTKViewDelegate` whose `mtkView(_:drawableSizeWillChange:)` is empty (the method is required, so it is always present — read its body)
+**Search**: `drawableSize` (read context: is it updated from a layout callback?), `autoResizeDrawable`, `drawableSizeWillChange`
+**Issue**: A live resize changes the layer's size continuously; a fixed drawable, or projection and size-dependent buffers never rebuilt for the new size, renders stretched or letterboxed content
+**Fix**: Update `drawableSize` in `layoutSubviews`/`viewDidLayoutSubviews` from `bounds` × `contentsScale`; rebuild projection and size-dependent buffers in `drawableSizeWillChange`; throttle expensive redraws while `UIWindowSceneGeometry.isInteractivelyResizing` — see axiom-graphics (skills/resizable-rendering.md)
 
 ### 10. SpriteKit Fixed-Canvas Scenes (MEDIUM)
 
@@ -287,7 +287,7 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details
 
 - SwiftUI-lifecycle apps (`@main` `App`) — the scene requirement is satisfied by the framework; don't flag missing scene manifest keys the system provides
 - `UIScreen.main` used only for one-time non-layout setup (diagnostics, logging)
-- `UIRequiresFullScreen` in games that want discrete snap-resizing (its one remaining role at 27)
+- `UIRequiresFullScreen` in games that want discrete snap-resizing (its one remaining role at 27), or paired with `UIRequiresFullScreenIgnoredStartingWithVersion` so only earlier releases honor it (TN3192)
 - `userInterfaceIdiom` gating product features (not layout) — e.g. Pencil-only tools on iPad
 - Orientation reads feeding a *preference* (`prefersInterfaceOrientationLocked`) rather than layout
 - Fixed `drawableSize` in an offscreen/export render path that never presents to a window

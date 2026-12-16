@@ -32,7 +32,9 @@ Grep for:
   - `.onOpenURL` — deep link entry points
   - `widgetURL` — widget entry points
   - `UNUserNotificationCenter` — notification entry points
-  - `func application\(` — URL/activity entry points (grep `open url` / `continue userActivity` to pick out the two delegate methods)
+  - `\.onContinueUserActivity` — SwiftUI user-activity entry points
+  - `func scene\(` — UIKit scene entry points: `openURLContexts`, `continue userActivity`, and the URL contexts and user activities in `willConnectTo`'s `connectionOptions` on cold launch
+  - `func application\(` — app-delegate URL/activity entry points, deprecated since iOS 26 in favor of the scene methods (grep `open url` / `continue userActivity` to pick out the two delegate methods)
 ```
 
 ### Step 2: Map Navigation Structure
@@ -43,7 +45,7 @@ Grep for:
   - `TabView`, `UITabBarController` — tab structure
   - `.sheet`, `.fullScreenCover` — modal presentations
   - `.navigationDestination` — navigation destinations
-  - `present(`, `pushViewController` — UIKit navigation
+  - `present\(`, `pushViewController` — UIKit navigation
 ```
 
 ### Step 3: Map State-Dependent Views
@@ -77,7 +79,7 @@ Run all 11 existing detection categories. For every grep match, use Read to veri
 ### 2. Dismiss Traps (CRITICAL)
 
 **Pattern**: Modal presentations without escape
-**Search**: `.fullScreenCover` without `@Environment(\.dismiss)` or dismiss button; `.sheet` with `.interactiveDismissDisabled(true)` without alternative dismiss; `.alert`/`.confirmationDialog` without cancel action. UIKit: `present(_:animated:)` with `.fullScreen` where presented VC has no close button; `isModalInPresentation = true` without dismiss path
+**Search**: `.fullScreenCover` without `@Environment(\.dismiss)` or dismiss button; `.sheet` with `.interactiveDismissDisabled(true)` without alternative dismiss; `.alert` whose only actions commit to something (an alert gets no default cancel action). Don't flag a `.confirmationDialog` for a missing cancel button: the system adds a standard dismiss action. UIKit: `present(_:animated:)` with `.fullScreen` where presented VC has no close button; `isModalInPresentation = true` without dismiss path
 **Issue**: Users are trapped in a modal with no way out
 **Fix**: Add dismiss button or cancel action
 

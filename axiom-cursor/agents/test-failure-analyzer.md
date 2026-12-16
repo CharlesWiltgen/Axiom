@@ -88,7 +88,7 @@ Skip: `*/Pods/*`, `*/Carthage/*`, `*/.build/*`, `*/DerivedData/*`, `*/scratch/*`
 ### Pattern 3: Shared Mutable State in `@Suite` (HIGH)
 
 **Issue**: Static/class vars shared across parallel tests
-**Why flaky**: Tests pass individually, fail together. Swift 6 language mode no longer lets this compile — the compiler rejects a nonisolated `static var` outright (`static property 'sharedCache' is not concurrency-safe because it is nonisolated global shared mutable state`), so the runtime race only reaches a test run in a `-swift-version 5` project. The diagnostic's notes offer `let` for immutable state and `@MainActor` for actor-isolated state; the fix below uses an instance property instead.
+**Why flaky**: Tests pass individually, fail together. Swift 6 language mode no longer lets this compile — the compiler rejects a nonisolated `static var` outright (`static property 'sharedCache' is not concurrency-safe because it is nonisolated global shared mutable state`), so in Swift 6 the race reaches a test run only through `nonisolated(unsafe) static var` (the diagnostic's "disable concurrency-safety checks" note) or a `-swift-version 5` project. The diagnostic's other notes offer `let` for immutable state and `@MainActor` for actor-isolated state; a `@MainActor static var` removes the race but still carries state from one test into the next, so the fix below uses an instance property instead.
 **Detection**: `static var` in test suites
 
 ```swift
@@ -149,6 +149,7 @@ Skip: `*/Pods/*`, `*/Carthage/*`, `*/.build/*`, `*/DerivedData/*`, `*/scratch/*`
 
 **Issue**: Tests with shared resources run in parallel
 **Why flaky**: Order-dependent or resource-contention failures
+**Scope**: `.serialized` orders only the suite's own tests and sub-suites; the suite still runs in parallel with every other suite. When several suites touch the same singleton or file, nest them under one `.serialized` parent suite.
 **Detection**: Tests accessing singletons/files without `.serialized`
 
 ```swift
@@ -191,7 +192,7 @@ Use the returned `pattern_tag` to route the fix:
 | pattern_tag | Likely cause in tests |
 |---|---|
 | `swift_forced_unwrap` | Test setup returned nil from a helper (mock not primed) |
-| `swift_concurrency_violation` | `@MainActor` type touched from non-isolated Task (see Pattern 2) |
+| `swift_concurrency_violation` | Main actor-isolated code ran off the main actor and a runtime isolation check trapped: `MainActor.assumeIsolated` off main, or an isolated callback that a pre-concurrency API invoked on a background queue. Not Pattern 2, which fails to compile |
 | `swift_fatal_error` | `preconditionFailure`/`fatalError` hit inside production code under test |
 | `bad_memory_access` | Dangling reference (often weak-var captured in a Task after deallocation) |
 | `objc_exception` | NSException thrown from framework code — check `crashed_thread` for the origin |
@@ -231,20 +232,20 @@ Use Glob: `**/*Tests.swift`, `**/*Test.swift`
 
 **Pattern 1 - Missing confirmation**:
 ```
-Grep: \.sink\s*\{|completion\s*:|\.fetch\s*\{
-# Then verify no surrounding confirmation {}
+Grep: \.sink\s*[({]|completion(Handler)?\s*:|\.fetch\w*\s*(\(.*\)\s*)?\{
+# Then verify no surrounding confirmation {}; skip a match where the call is awaited or the brace opens an if/for/guard body
 ```
 
 **Pattern 2 - Missing @MainActor**:
 ```
-Grep: @Test\s+func|@Test\s+@MainActor
-# Check tests that access @MainActor types
+Grep: @Test\b
+# Covers @Test("name"), @Test(arguments:) and @Test on its own line; check tests that access @MainActor types
 ```
 
 **Pattern 3 - Shared mutable state**:
 ```
-Grep: static var.*=|class var.*=
-# In files matching *Tests.swift
+Grep: (static|class) var\s+\w+\s*(:[^{=]*)?(=|$)
+# In files matching *Tests.swift; also catches `static var app: XCUIApplication!` with no initializer, skips computed `{ }` vars
 ```
 
 **Pattern 4 - Task.sleep in tests**:
@@ -254,8 +255,9 @@ Grep: Task\.sleep|try await Task\.sleep
 
 **Pattern 5 - Missing .serialized**:
 ```
-Grep: @Suite\s+struct|@Suite\s*\(
-# Check for Database, FileManager, UserDefaults access
+Grep: \.shared\b|\bFileManager\b|\bUserDefaults\b|\.write\(to:
+# Then check the enclosing suite and its parent suites for .serialized (sub-suites inherit it; a parent may be in another file).
+# @Suite is optional: any type with @Test members is a suite. Skip XCTestCase classes and per-test instances such as UserDefaults(suiteName: UUID().uuidString)
 ```
 
 **Pattern 6 - Test-generated crashes**:
@@ -275,7 +277,7 @@ Glob, one call per name, in /Users/<you>/Library/Logs/DiagnosticReports (an abso
 
 **Pattern 7 - Date assertions**:
 ```
-Grep: #expect.*Date\(\)|#expect.*\.date
+Grep: #expect.*(Date\(\)|\.now\b|SinceNow|\.date)
 ```
 
 ### Step 3: Read Context and Verify
@@ -399,9 +401,9 @@ swift test --filter "TestName" --maximum-repetitions 100
 **Not issues**:
 - `static let` constants (immutable is fine)
 - `confirmation` already present
-- Tests marked with `.serialized`
+- Tests in a suite marked with `.serialized` (or nested in one), when no other suite touches the same resource (on a single non-parameterized `@Test` the trait has no effect)
 - `@MainActor` already present
-- One-time setup in `static var` that's read-only (only reachable in a `-swift-version 5` project — Swift 6 rejects any nonisolated `static var`, see Pattern 3)
+- One-time setup in `static var` that's read-only (in Swift 6 only as `nonisolated(unsafe)` or actor-isolated — Swift 6 rejects a plain nonisolated `static var`, see Pattern 3)
 
 **Verify before reporting**:
 - Read surrounding context

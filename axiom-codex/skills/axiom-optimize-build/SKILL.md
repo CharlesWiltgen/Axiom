@@ -178,7 +178,7 @@ xcproject settings --project "$PROJECT" --input "$SETTINGS_JSON" --target "$TARG
 xcproject settings --project "$PROJECT" --input "$SETTINGS_JSON" --target "$TARGET" --configuration "$CONFIGURATION" --sdk "$SDK" --key EAGER_LINKING --value-only
 ```
 
-The reader exits 1 when the capture has no value for a key. For `COMPILATION_CACHE_ENABLE_CACHING` that means the project doesn't enable caching (a developer may still have it on in per-user project settings, which this capture may not show; the hit-rate check in Pattern 9 settles it); for `GCC_OPTIMIZATION_LEVEL`, report it as unset (Xcode default `s`) only if the target compiles C-family sources.
+The reader exits 1 when the capture has no value for a key, and also on any other error, so treat exit 1 as "no value" only when stderr says `has a missing, empty or non-string <KEY>`. For `COMPILATION_CACHE_ENABLE_CACHING` that means the project doesn't enable caching (a developer may still have it on in per-user project settings, which this capture may not show; the hit-rate check in Pattern 9 settles it); for `GCC_OPTIMIZATION_LEVEL`, report it as unset (Xcode default `s`) only if the target compiles C-family sources.
 
 ### Step 4: Read Build Phase Scripts and Membership
 
