@@ -11,7 +11,7 @@ Discipline-enforcing skill for delivering content larger than the app bundle thr
 
 Use this skill when:
 - Shipping content too large for the app bundle that isn't needed at first launch (game level packs, ML model variants, design-tool kits, media libraries)
-- Shipping Foundation Models `.fmadapter` packs (~160 MB each, per-OS-version pinning) — Apple's docs rule out bundling
+- Shipping Foundation Models `.fmadapter` packs (~160 MB each, per-OS-version pinning) — Apple's docs advise against bundling
 - Deciding between Apple-hosted and server-hosted asset packs
 - Choosing between `essential`, `prefetch`, and `onDemand` download policies
 - Wiring `Info.plist` for managed asset packs (`BAHasManagedAssetPacks`, `BAUsesAppleHosting`, `BAAppGroupID`)
@@ -50,5 +50,5 @@ Real questions developers ask that this skill answers:
 
 - [Background Assets Reference](/reference/background-assets-ref) – full `AssetPackManager` API surface, `StoreDownloaderExtension` / `BADownloaderExtension` protocol details, Info.plist keys reference, manifest schema, `xcrun ba-package` / `xcrun ba-serve` tooling, error types, Foundation Models adapter bridge APIs
 - [Background Processing](background-processing) – `BGProcessingTask` / `BGAppRefreshTask` for compute scheduled by the system; NOT for asset delivery
-- [Foundation Models Adapters](foundation-models-adapters) – the canonical consumer of Background Assets in axiom-ai; ~160 MB per pack, mandatory `onDemand`, per-OS variant strategy
+- [Foundation Models Adapters](foundation-models-adapters) – the canonical consumer of Background Assets in axiom-ai; ~160 MB per pack, mandatory `onDemand`, base-model fallback wherever the adapter doesn't load
 - [Foundation Models Adapters Reference](/reference/foundation-models-adapters-ref) – adapter runtime API consuming Background Assets

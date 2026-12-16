@@ -81,7 +81,7 @@ Questions you can ask your assistant that will draw from these skills:
   - *"My app still uses a WatchKit Extension — what's the migration path?"*
   - *"How do I replace my ClockKit complication provider with WidgetKit?"*
 
-- **[Accessibility on watchOS](/skills/watchos/watchos-a11y)** – The VoiceOver rotor, AssistiveTouch, and Double Tap (part of the axiom-accessibility suite)
+- **[Accessibility on watchOS](/skills/watchos/watchos-a11y)** – VoiceOver, AssistiveTouch, and Double Tap (part of the axiom-accessibility suite)
   - *"How do I make my custom watch control adjustable with VoiceOver?"*
   - *"Why can't AssistiveTouch focus this element?"*
 

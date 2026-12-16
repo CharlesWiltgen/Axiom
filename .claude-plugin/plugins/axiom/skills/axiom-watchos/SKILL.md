@@ -45,7 +45,7 @@ These topics overlap with watchOS development but live in separate suites:
 
 #### Accessibility
 - General VoiceOver, Dynamic Type, WCAG → See axiom-accessibility
-- watchOS-specific (VoiceOver rotor on Digital Crown, AssistiveTouch, Double Tap) → See axiom-accessibility (`skills/watchos-a11y.md`)
+- watchOS-specific (VoiceOver, AssistiveTouch, Double Tap) → See axiom-accessibility (`skills/watchos-a11y.md`)
 
 #### Health and workouts
 - HealthKit, `HKWorkoutSession`, `HKLiveWorkoutBuilder`, WorkoutKit → See axiom-health
@@ -103,7 +103,7 @@ digraph watchos {
     what -> "skills/modernization.md" [label="WatchKit/ClockKit migration"];
     what -> "axiom-health" [label="workouts, HealthKit, WorkoutKit"];
     what -> "axiom-swiftui" [label="general SwiftUI patterns"];
-    what -> "axiom-accessibility" [label="VoiceOver rotor, AssistiveTouch"];
+    what -> "axiom-accessibility" [label="VoiceOver, AssistiveTouch"];
     what -> "axiom-integration" [label="iOS-side widgets, App Intents"];
 }
 ```

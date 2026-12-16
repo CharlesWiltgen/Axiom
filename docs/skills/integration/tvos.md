@@ -33,7 +33,7 @@ Use this skill when:
 - A porting triage of the five areas behind most tvOS-specific bugs: storage, focus, web views, text input, and AVPlayer
 - The dual focus system: the UIKit Focus Engine (`preferredFocusEnvironments`, `UIFocusGuide`) alongside SwiftUI focus (`@FocusState`, `.focusSection()`, `.defaultFocus`), why the Focus Engine has the final say, and common focus gotchas
 - Siri Remote input for both generations, through SwiftUI focus, UIKit gesture recognizers and press handling, and GameController's `GCMicroGamepad`, plus progress-bar scrubbing
-- Storage constraints: every local directory is purgeable, only 512 KB of `UserDefaults` is guaranteed to persist, an iCloud-first loading pattern, and which databases hold up on tvOS
+- Storage constraints: every local directory is purgeable, `UserDefaults` is the only local storage guaranteed to persist and is capped (the SDK warns at 512 KB and terminates the app at 1 MB), an iCloud-first loading pattern, and which databases hold up on tvOS
 - Working without a WebView: JavaScriptCore for parsing, native rendering, a local HTTP server for rewritten HLS playlists, and device code flow for sign-in
 - TVUIKit components such as `TVPosterView`, `TVLockupView`, and `TVDigitEntryViewController`
 - Text input: the fullscreen keyboard, a shadow input pattern for SwiftUI, `UISearchController`, and `.searchable()`

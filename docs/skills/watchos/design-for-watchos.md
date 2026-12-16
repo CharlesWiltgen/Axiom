@@ -80,7 +80,7 @@ This page documents the `design-for-watchos` skill (in the `axiom-watchos` suite
 - [platform-basics](/skills/watchos/platform-basics) – App structure, the `@main` entry point, and delegate adoption
 - [smart-stack-and-complications](/skills/watchos/smart-stack-and-complications) – Widget layouts on the watch face and in the Smart Stack
 - [modernization](/skills/watchos/modernization) – Migrating custom styles and WatchKit screens to the current design
-- [watchos-a11y](/skills/watchos/watchos-a11y) – watchOS-specific accessibility: the VoiceOver rotor, AssistiveTouch, and Double Tap
+- [watchos-a11y](/skills/watchos/watchos-a11y) – watchOS-specific accessibility: VoiceOver, AssistiveTouch, and Double Tap
 - [accessibility-diag](/diagnostic/accessibility-diag) – General VoiceOver, Dynamic Type, and contrast audits
 - [swiftui-nav](/skills/ui-design/swiftui-nav) – Cross-platform `NavigationStack` and `NavigationSplitView` fundamentals the watchOS versions build on
 - [swiftui-layout](/skills/ui-design/swiftui-layout) – Adaptive layout primitives used inside watchOS views
