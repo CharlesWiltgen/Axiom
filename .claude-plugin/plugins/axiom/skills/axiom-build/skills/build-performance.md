@@ -382,6 +382,8 @@ Release: SWIFT_COMPILATION_MODE = wholemodule;
 xcproject settings --project "$PROJECT" --input "$SETTINGS_JSON" --target "$TARGET" --configuration "$CONFIGURATION" --sdk "$SDK" --key ONLY_ACTIVE_ARCH --value-only
 ```
 
+Read it from the `-target` capture in Project selection and effective settings. A `-scheme` query with no destination (with or without `-arch`), or with `-destination generic/platform=iOS`, reports `NO` for a Debug configuration that declares `YES` (measured on Xcode 27.3), so it shows a problem that isn't there.
+
 **Fix**:
 
 | Configuration | Setting | Why |
