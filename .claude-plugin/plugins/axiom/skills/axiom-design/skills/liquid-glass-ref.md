@@ -75,8 +75,10 @@ NavigationStack {
 NavigationView { }
     .background(Color.blue.opacity(0.5)) // Breaks Liquid Glass effects
     .toolbar {
-        ToolbarItem { }
-            .background(LinearGradient(...)) // Overlays system effects
+        ToolbarItem {
+            Button("Add") { }
+                .background(LinearGradient(colors: [.blue, .purple], startPoint: .top, endPoint: .bottom)) // Overlays system effects
+        }
     }
 ```
 
@@ -133,11 +135,11 @@ Design clean, simplified layers with solid fills and semi-transparent overlays. 
 
 ### Design Using Layers
 
-Three layers: foreground (primary elements), middle (supporting), background (foundation). Export each layer as PNG or SVG at @1x/@2x/@3x with transparency preserved.
+Three layers: foreground (primary elements), middle (supporting), background (foundation). Export each layer as SVG (PNG only for features SVG can't express) on the template canvas — 1024 × 1024 px for iPhone, iPad, and Mac, 1088 × 1088 px for Apple Watch — and don't export the canvas mask.
 
 ### Icon Composer
 
-Included in Xcode (also standalone from developer.apple.com/design/resources). Drag and drop layers, add optional background, adjust attributes (opacity, position, scale), preview with system effects and all appearance variants, export directly to asset catalog.
+Included in Xcode (also standalone from developer.apple.com/design/resources). Drag and drop layers, add optional background, adjust attributes (opacity, position, scale), preview with system effects and all appearance variants. Save the result as one Icon Composer file and add it to the Xcode project; it replaces the `AppIcon` asset catalog.
 
 ### Preview Against Updated Grids
 
@@ -167,7 +169,7 @@ Liquid Glass elements need breathing room. Use default `HStack` spacing (not `sp
 
 ### Optimize for Legibility with Scroll Edge Effects
 
-Use `.scrollEdgeEffectStyle(.hard, for: .top)` to obscure content scrolling beneath controls. System bars (toolbars, navigation bars, tab bars) adopt this automatically; custom bars need it explicitly.
+Use `.scrollEdgeEffectStyle(.hard, for: .top)` to obscure content scrolling beneath controls. System bars (toolbars, navigation bars, tab bars) adopt this automatically; register a custom bar with `.safeAreaBar(edge:)` (UIKit: `UIScrollEdgeElementContainerInteraction`) so content scrolling beneath it gets the edge effect.
 
 ### Align Control Shapes with Containers
 
@@ -272,32 +274,23 @@ Menus now have consistent layout across iOS and macOS — icons on leading edge,
 
 #### Automatic Icon Adoption
 
+For menu items that perform standard actions, the system uses the menu item's **selector** to pick the icon, so menus get icons by using the standard selectors — UIKit's from `UIResponderStandardEditActions`, AppKit's the standard responder actions such as `cut:`, `copy:` and `paste:`:
+
 ```swift
-// ✅ Standard selectors get icons automatically
-Menu("Actions") {
-    Button(action: cut) {
-        Text("Cut")
-    }
-    Button(action: copy) {
-        Text("Copy")
-    }
-    Button(action: paste) {
-        Text("Paste")
-    }
-}
-// System uses selector to determine icon
-// cut() → scissors icon
-// copy() → documents icon
-// paste() → clipboard icon
+// ✅ UIKit: standard selectors get their icons automatically
+let menu = UIMenu(children: [
+    UICommand(title: "Cut", action: #selector(UIResponderStandardEditActions.cut(_:))),
+    UICommand(title: "Copy", action: #selector(UIResponderStandardEditActions.copy(_:))),
+    UICommand(title: "Paste", action: #selector(UIResponderStandardEditActions.paste(_:)))
+])
 ```
 
 #### Standard Selectors
-- `cut()` → ✂️ scissors
-- `copy()` → 📄 documents
-- `paste()` → 📋 clipboard
-- `delete()` → 🗑️ trash
-- `share()` → ↗️ share arrow
-- Many more...
+- `cut(_:)`, `copy(_:)`, `paste(_:)`, `delete(_:)`, `selectAll(_:)`
+- `find(_:)`, `rename(_:)`, `duplicate(_:)`, `move(_:)`, `export(_:)`, `printContent(_:)`
+- Full list: `UIResponderStandardEditActions`. There is no standard `share` selector.
+
+A SwiftUI `Button` runs a closure and has no selector, so give it the icon yourself with `Label` (below).
 
 #### Custom Actions
 ```swift
@@ -445,7 +438,7 @@ List(items) { item in
 
 ### Semantic Search Tabs
 
-For Tab API patterns including `Tab(role: .search)`, see `axiom-swiftui` navigation reference, Section 5 (Tab Navigation Integration).
+For Tab API patterns including `Tab(role: .search)`, see `axiom-swiftui (skills/nav-ref.md)`, "Tab + Navigation Integration".
 
 ---
 
@@ -458,7 +451,7 @@ Liquid Glass can have distinct appearance and behavior across platforms, context
 | Platform | Adoption | Key Requirement |
 |----------|----------|-----------------|
 | watchOS | Automatic on latest release, even without latest SDK | Use standard toolbar APIs and `.buttonStyle(.bordered)` |
-| tvOS | Focus-based — glass appears when controls gain focus (Apple TV 4K 2nd gen+) | Use `.focusable()` on standard controls; for custom controls, apply `.glassEffect()` with `@FocusState`-driven opacity |
+| tvOS | Focus-based — glass appears when controls gain focus (Apple TV 4K 2nd gen+) | Standard controls adopt it automatically; apply `.glassEffect()` to custom controls yourself when they gain focus, detected with the standard focus APIs (`focusable(_:)`, `@FocusState` / `isFocused`) |
 
 ### visionOS: glassBackgroundEffect()
 
@@ -503,12 +496,12 @@ ZStack {
 | `UIBlurEffect(style: .systemMaterial)` | `.glassEffect()` (standard) |
 | `UIBlurEffect(style: .systemUltraThinMaterial)` | `.glassEffect(.clear)` (with conditions) |
 | `UIBlurEffect(style: .systemChromeMaterial)` | System toolbar/navigation glass (automatic) |
-| `UIVisualEffectView` with blur | Remove entirely — use `.glassEffect()` on SwiftUI view |
+| `UIVisualEffectView` with blur | UIKit: `UIVisualEffectView(effect: UIGlassEffect())` (group with `UIGlassContainerEffect`); SwiftUI: `.glassEffect()` |
 | `.background(.thinMaterial)` | `.glassEffect()` or keep material (adapts automatically) |
 | `.background(.ultraThinMaterial)` | `.glassEffect(.clear)` (with conditions) or keep material |
-| Custom `NSVisualEffectView` (macOS) | `.glassEffect()` or system components |
+| Custom `NSVisualEffectView` (macOS) | AppKit: `NSGlassEffectView`; SwiftUI: `.glassEffect()` or system components |
 
-**Migration steps**: (1) Remove `UIVisualEffectView`/`NSVisualEffectView` wrappers, (2) Replace with `.glassEffect()` on the SwiftUI view, (3) Test with Reduce Transparency to verify fallback, (4) Profile performance — glass effects use GPU compositing.
+**Migration steps**: (1) Swap the effect for your framework — UIKit: keep the `UIVisualEffectView` and set its effect to `UIGlassEffect()`; AppKit: replace `NSVisualEffectView` with `NSGlassEffectView`; SwiftUI: replace the material with `.glassEffect()`, (2) Test with Reduce Transparency to verify fallback, (3) Profile performance.
 
 ### Configuring the Glass Material
 
@@ -570,7 +563,7 @@ Add `UIDesignRequiresCompatibility = true` to Info.plist to keep the pre-Liquid-
 - [ ] `.soft` style for gradual fade
 
 ### Controls and Shapes
-- [ ] `containerRelativeShape()` - Align control shapes with containers
+- [ ] `ConcentricRectangle` / `.rect(corners: .concentric)` - Align control shapes with containers
 - [ ] `.buttonStyle(.glass)` / `.glassProminent` - Glass button styles
 - [ ] `.borderedProminent` / `.bordered` button styles (also adapt to glass)
 - [ ] System colors with `.tint()` for adaptation
@@ -603,7 +596,7 @@ Add `UIDesignRequiresCompatibility = true` to Info.plist to keep the pre-Liquid-
 
 ## Audit Checklist
 
-Use this checklist when auditing app for Liquid Glass adoption. 30 highest-impact items grouped by category:
+Use this checklist when auditing app for Liquid Glass adoption. 29 highest-impact items grouped by category:
 
 ### Build and Test
 - [ ] Built with the current SDK and run on latest platform releases

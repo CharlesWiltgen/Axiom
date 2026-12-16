@@ -42,8 +42,8 @@ Questions you can ask your assistant that will draw from this reference:
 
 ### Variable Font Axes
 - Weight (9 weights, Ultralight to Black)
-- Width (Condensed, Compressed, Regular, Expanded)
-- Optical sizes (automatic switching between text and display variants)
+- Width (Compressed, Condensed, Regular, Expanded)
+- Optical size (a continuous transition from Text to Display between 17 and 28pt)
 
 ### Text Styles
 - `largeTitle` through `caption2`, with default sizes

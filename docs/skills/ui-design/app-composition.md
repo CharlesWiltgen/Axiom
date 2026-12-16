@@ -55,7 +55,7 @@ Questions you can ask your assistant that will draw from this skill:
 - Multi-window coordination on iPad and visionOS, including when to show a New Window button
 
 ### Document-Based Apps (iOS 27)
-- An `@Observable` document class (`ReadableDocument`, `WritableDocument`) with async reading and writing and progress reporting
+- An `@Observable` document class conforming to `Document` (which refines `ReadableDocument` and `WritableDocument`) with async reading and writing and progress reporting
 - The new `DocumentGroup` initializers for viewers and editors, and when to keep `FileDocument`
 
 ### Modularization
@@ -97,7 +97,7 @@ class AppStateController {
     func transition(to newState: AppState) {
         // isValidTransition(from:to:) lists every legal transition
         guard isValidTransition(from: state, to: newState) else {
-            assertionFailure("Invalid transition: \(state) → \(newState)")
+            // Reject invalid transitions (log them in production)
             return
         }
         state = newState

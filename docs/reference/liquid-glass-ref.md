@@ -82,7 +82,7 @@ Questions you can ask your assistant that will draw from this reference:
 
 ### Checklists
 - API checklist by area
-- Audit checklist with 30 high-impact items
+- Audit checklist with 29 high-impact items
 
 ## Key APIs
 

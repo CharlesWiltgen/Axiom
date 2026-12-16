@@ -20,7 +20,7 @@ Use this reference when you need:
 - Touch target sizes and gesture conventions
 - Accessibility requirements for vision, hearing, mobility, and cognition
 - Platform-specific design requirements
-- A fix for a common HIG problem, such as failing contrast or a launch screen rejected for branding
+- A fix for a common HIG problem, such as failing contrast or a launch screen used for branding
 
 ## Example Prompts
 
@@ -38,7 +38,7 @@ Questions you can ask your assistant that will draw from this reference:
 ## What's Covered
 
 ### Design Principles
-- Clarity, consistency, and deference
+- The HIG's eight design principles, from Purpose to Delight
 - Designing as a system
 
 ### Color System
@@ -53,7 +53,7 @@ Questions you can ask your assistant that will draw from this reference:
 - System fonts: San Francisco and New York
 - Font weight recommendations
 - Text styles (`largeTitle` through `caption2`)
-- Dynamic Type requirements (200% scaling on iOS and iPadOS, 140% on watchOS)
+- Dynamic Type targets (the HIG's 200% on iOS and iPadOS, 140% on watchOS)
 - Custom fonts and leading
 
 ### Shapes & Geometry
@@ -125,7 +125,7 @@ Questions you can ask your assistant that will draw from this reference:
 ### Troubleshooting
 - Contrast failures, small touch targets, Dark Mode issues, light font weights
 - Dynamic Type not working, Reduce Motion ignored, missing VoiceOver labels
-- Information conveyed only by color, launch screen branding rejections, custom appearance toggles
+- Information conveyed only by color, launch screen branding, custom appearance toggles
 
 ## Key Pattern
 

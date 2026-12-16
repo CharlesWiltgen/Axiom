@@ -77,7 +77,7 @@ Questions you can ask your assistant that will draw from this skill:
 - A pre-ship checklist for appearance, typography, accessibility, motion, and localization
 - A design review checklist
 - A four-step way to push back on requests that violate the HIG, and when to accept the decision
-- The three core HIG principles (clarity, consistency, deference) and quick tips for each platform
+- The HIG's eight design principles (purpose, agency, responsibility, familiarity, flexibility, simplicity, craft, delight) and quick tips for each platform
 
 ## Key Patterns
 

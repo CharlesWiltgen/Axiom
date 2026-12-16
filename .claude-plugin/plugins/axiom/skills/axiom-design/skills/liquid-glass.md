@@ -99,7 +99,7 @@ Button("Tag") { }.buttonStyle(.glass(.regular.tint(.blue)))  // tinted glass
 
 **CRITICAL DECISION**: Never mix Regular and Clear in the same interface.
 
-#### Regular Variant (Default — 95% of Cases)
+#### Regular Variant (Default — Most Cases)
 
 Most versatile. Full adaptive effects, automatic legibility, works in any size over any content. Use for navigation bars, tab bars, toolbars, buttons, menus, sidebars.
 
@@ -145,8 +145,8 @@ Button("View Bag") { }.glassEffect(.regular.tint(.red))
 
 // ❌ Don't tint everything — when everything is tinted, nothing stands out
 VStack {
-    Button("Action 1").glassEffect(.regular.tint(.blue))
-    Button("Action 2").glassEffect(.regular.tint(.green))  // No hierarchy
+    Button("Action 1") { }.glassEffect(.regular.tint(.blue))
+    Button("Action 2") { }.glassEffect(.regular.tint(.green))  // No hierarchy
 }
 
 // ❌ Solid fills break Liquid Glass character
@@ -573,13 +573,13 @@ ZStack {
 2. **Evaluate Regular vs Clear** — Clear may match custom transparency needs
 3. **Test across configurations** — Liquid Glass adapts automatically
 
-**When to keep custom materials**: Specific artistic effect not achievable with Liquid Glass, backward compatibility with iOS < 26 required, or non-standard UI paradigm incompatible with Liquid Glass principles.
+**When to keep custom materials**: Specific artistic effect not achievable with Liquid Glass, or non-standard UI paradigm incompatible with Liquid Glass principles.
 
 ### UIKit + SwiftUI Interop
 
 When migrating incrementally, glass effects apply per-framework:
 - SwiftUI views get `.glassEffect()`, grouped with `GlassEffectContainer` (note: `glassBackgroundEffect()` is a visionOS-only API, not available on iOS/macOS)
-- UIKit views use the UIKit Liquid Glass APIs (see `axiom-design (skills/liquid-glass-ref.md)` for migration mapping)
+- UIKit views use `UIVisualEffectView(effect: UIGlassEffect())`, grouped with `UIGlassContainerEffect`; AppKit uses `NSGlassEffectView` (see `axiom-design (skills/liquid-glass-ref.md)` for migration mapping)
 - Hosted SwiftUI views inside `UIHostingController` get glass effects independently
 
 See `axiom-design (skills/liquid-glass-ref.md)` for complete UIBlurEffect migration mapping table.

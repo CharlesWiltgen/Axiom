@@ -43,15 +43,16 @@ SF Symbols support 4 rendering modes. The right choice depends on your design in
 Need depth from ONE color?           → Hierarchical
 Need specific colors per layer?      → Palette
 Want Apple's curated colors?         → Multicolor
-Just need a tinted icon?             → Monochrome (default)
+Just need a tinted icon?             → Monochrome
 ```
 
 ### Monochrome
 
-The default mode. Every layer renders in the same color (your `foregroundStyle`).
+Every layer renders in the same color (your `foregroundStyle`). With no mode set, the system picks one automatically from the image and foreground style, so set it explicitly when you need it.
 
 ```swift
 Image(systemName: "cloud.rain.fill")
+    .symbolRenderingMode(.monochrome)
     .foregroundStyle(.blue)
 // All layers are blue
 ```
@@ -103,7 +104,7 @@ Image(systemName: "cloud.rain.fill")
 | Mistake | Impact | Fix |
 |---------|--------|-----|
 | Using `.foregroundColor()` with Multicolor | Overrides Apple's colors | Remove foreground color modifier |
-| Setting Palette with only 1 color | Looks like Monochrome | Provide colors for each layer |
+| Setting Palette with only 1 color | SwiftUI derives the other layers' styles from it, so it reads like Hierarchical | Provide colors for each layer |
 | Assuming all symbols support Multicolor | Fallback to Monochrome | Check first — scriptable, see below |
 | Using Hierarchical when layers need distinct meanings | Colors don't carry semantic intent | Use Palette instead |
 
@@ -122,7 +123,7 @@ Binary discovery, the exit-0-on-no-match trap, deployment-target filtering, and 
 
 ## Part 2: Symbol Effects System
 
-Symbol effects bring SF Symbols to life with motion. Every effect falls into one of four behavioral categories.
+Symbol effects bring SF Symbols to life with motion. Symbol effects support four behaviors, and most effects support more than one.
 
 ### Effect Categories
 
@@ -226,7 +227,7 @@ Image(systemName: "wifi")
 Scales the symbol up or down.
 
 ```swift
-Image(systemName: "mic.fill")
+Image(systemName: "microphone.fill")
     .symbolEffect(.scale.up, isActive: isRecording)
 ```
 
@@ -282,13 +283,13 @@ if showSymbol {
 }
 ```
 
-**Available transitions**: `.appear`, `.disappear`
+**Available transitions**: `.appear`, `.disappear`, `.drawOn`, `.drawOff`
 
 **Variants**: `.appear.up`, `.appear.down`, `.disappear.up`, `.disappear.down`
 
 ### Content Transitions
 
-Used to animate from one symbol to another. Applied to the container, not the symbol.
+Used to animate from one symbol to another.
 
 ```swift
 @State private var isFavorite = false
@@ -302,13 +303,13 @@ Button {
 ```
 
 **Replace variants**:
-- `.replace.downUp` — old symbol moves down, new moves up
-- `.replace.upUp` — both move up
-- `.replace.offUp` — old fades off, new moves up
+- `.replace.downUp` — old symbol scales down as it leaves, new one scales up
+- `.replace.upUp` — old symbol scales up as it leaves, new one scales up
+- `.replace.offUp` — old symbol is removed with no animation, new one scales up
 
 #### Magic Replace
 
-When two symbols share a common structure (like `star` and `star.fill`, or `pause.fill` and `play.fill`), Replace automatically performs a **Magic Replace** — morphing shared elements while transitioning differing parts. Magic Replace is the default behavior for `.replace`. For explicit control:
+When two symbols are related (a symbol and its slashed or badged variant, like `bell` and `bell.slash`, or two symbols that share an enclosure), Replace automatically performs a **Magic Replace** — morphing shared elements while transitioning differing parts. Magic Replace is the default behavior for `.replace`; if Magic Replace can't be used between two symbols, you get a standard Replace. For explicit control:
 
 ```swift
 // Explicit Magic Replace with fallback
@@ -384,7 +385,7 @@ Compare with traditional Variable Color (which sets opacity per layer):
 
 ```swift
 Image(systemName: "wifi", variableValue: signalStrength)
-    .symbolVariableValueMode(.color) // default behavior
+    .symbolVariableValueMode(.color)
 ```
 
 **Constraint**: A symbol can support both Variable Color and Variable Draw, but only one mode can be active at render time. Setting an unsupported mode has no visible effect.
@@ -441,7 +442,7 @@ To enable Draw animations on custom symbols, annotate paths in the SF Symbols ap
 
 | Pattern | Problem | Fix |
 |---------|---------|-----|
-| Palette with 1 color | Equivalent to Monochrome, wasted API call | Use Monochrome or provide multiple colors |
+| Palette with 1 color | Other layers' styles are derived from it, so it reads like Hierarchical | Use Hierarchical, or provide a color per layer |
 | Multicolor for branded icons | Can't customize Apple's fixed colors | Use Palette with brand colors |
 | Hardcoded `.foregroundColor(.blue)` | Ignores Dark Mode, Dynamic Type, accessibility | Use `.foregroundStyle()` with semantic colors |
 | Hierarchical for status indicators | Layers don't carry distinct meaning | Use Palette with semantic colors |
@@ -515,7 +516,7 @@ Image(systemName: isFavorite ? "star.fill" : "star")
 
 **Symptom**: Custom symbol looks too thin or too thick next to text or other symbols.
 
-1. **Check template weight** — Custom symbols need weight variants matching the 9 SF Pro weights. Exporting from the SF Symbols app handles this; so does `sfsymbols export <name> --format svg --weight <name>` from the command line
+1. **Check template weight** — Custom symbols need the three template weights (Ultralight, Regular, Black); the system interpolates the other six of the 9 SF Pro weights. Start from a template exported by the SF Symbols app, or by `sfsymbols export <name> --format svg --output <name>.svg` from the command line
 2. **Check `.font()` alignment** — The symbol's weight follows the applied font weight. If using `.font(.title)`, ensure your custom symbol has appropriate weight variants
 3. **Check scale** — `.imageScale(.small/.medium/.large)` affects overall size. Use `.font()` for weight matching
 
@@ -525,7 +526,7 @@ Image(systemName: isFavorite ? "star.fill" : "star")
 
 1. **Check guide points** — Custom symbols need Draw annotation with at least 2 guide points per path (start + end)
 2. **Check SF Symbols app version** — Draw annotation requires SF Symbols 7+
-3. **Check path structure** — Guide points must be placed on stroked paths, not fills. Convert fills to strokes where draw animation is desired
+3. **Check guide point order across weights** — Symbols are outlined shapes, not strokes, so Draw follows the guide points rather than a stroke. The system interpolates guide points from Regular to Ultralight and Black, so associated guide points must be in the same order in all three
 4. **Check layer structure** — Each annotatable layer needs its own guide points
 
 ---

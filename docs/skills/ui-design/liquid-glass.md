@@ -44,7 +44,7 @@ Questions you can ask your assistant that will draw from this skill:
 - Adaptive behavior: content-aware shadows and tint, with no fixed light or dark appearance
 
 ### Variants
-- **Regular** (the default, for 95% of cases) – full adaptive behavior and automatic legibility
+- **Regular** (the default, for most cases) – full adaptive behavior and automatic legibility
 - **Clear** (special cases only) – requires all three conditions: media-rich content behind it, an acceptable dimming layer, and bold, bright content on top
 
 ### Implementation
@@ -76,7 +76,7 @@ Questions you can ask your assistant that will draw from this skill:
 ### Regular vs Clear Decision
 
 ```swift
-// ✅ Regular (default) — use for 95% of cases
+// ✅ Regular (default) — use for most cases
 Button("Action") { }
     .glassEffect()
 
