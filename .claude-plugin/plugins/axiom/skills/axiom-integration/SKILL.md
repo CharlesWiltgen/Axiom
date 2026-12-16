@@ -1,6 +1,6 @@
 ---
 name: axiom-integration
-description: Use when work crosses into Apple's system surfaces rather than your own UI or data — Siri and Shortcuts, widgets, Live Activities, in-app purchase, localization, privacy prompts, alarms, timers, calendar, reminders, contacts, SharePlay, VoIP and CallKit, accessory pairing, weather, Spotlight indexing, background tasks, Background Assets, push, or push on networks with no internet.
+description: Use when work crosses into Apple's system surfaces — Siri and App Intents (tool intents, App Skills, Siri evaluations), Shortcuts, widgets, Live Activities, in-app purchase, localization, privacy prompts, alarms, timers, calendar, reminders, contacts, SharePlay, CallKit, accessory pairing, weather, Spotlight indexing, background tasks, Background Assets, push, or Local Push Connectivity.
 license: MIT
 ---
 
