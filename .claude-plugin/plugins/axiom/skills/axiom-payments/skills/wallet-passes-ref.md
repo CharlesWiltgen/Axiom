@@ -388,7 +388,7 @@ Limits: up to 10 passes, max 150 MB total.
 | View | Purpose |
 |------|---------|
 | `AddPassToWalletButton(action:)` | Add to Apple Wallet (`_PassKit_SwiftUI`) |
-| `VerifyIdentityWithWalletButton(_:action:)` | Verify with Wallet (`_PassKit_SwiftUI`) |
+| `VerifyIdentityWithWalletButton(_:action:)` | Verify with Wallet (`_PassKit_SwiftUI`; see `axiom-security (skills/digital-credentials.md)`) |
 
 Use these instead of CSS-styled custom buttons; they handle localization and HIG compliance.
 

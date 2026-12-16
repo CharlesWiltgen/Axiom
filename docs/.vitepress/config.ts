@@ -489,6 +489,7 @@ export default withMermaid(defineConfig({
             { text: 'Keychain', link: '/skills/security/keychain' },
             { text: 'CryptoKit', link: '/skills/security/cryptokit' },
             { text: 'Passkeys', link: '/skills/security/passkeys' },
+            { text: 'Digital Credentials', link: '/skills/security/digital-credentials' },
             { text: 'App Attest', link: '/skills/security/app-attest' },
             { text: 'Agentic Security', link: '/skills/security/agentic-security' }
           ]

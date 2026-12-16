@@ -1,6 +1,6 @@
 # Security
 
-Store credentials safely, encrypt with modern algorithms, sign users in without passwords, prove requests come from your genuine app, keep AI features safe from prompt injection, and sign your builds. These skills cover Keychain Services, CryptoKit, passkeys, App Attest, agentic-feature security, and code signing, plus the everyday choices around them: the right `kSecAttrAccessible` level, the right algorithm family, and the right server-side validation.
+Store credentials safely, encrypt with modern algorithms, sign users in without passwords, verify identity with digital IDs, prove requests come from your genuine app, keep AI features safe from prompt injection, and sign your builds. These skills cover Keychain Services, CryptoKit, passkeys, digital credentials, App Attest, agentic-feature security, and code signing, plus the everyday choices around them: the right `kSecAttrAccessible` level, the right algorithm family, and the right server-side validation.
 
 ```mermaid
 flowchart LR
@@ -16,6 +16,7 @@ flowchart LR
         keychain["keychain"]:::discipline
         cryptokit["cryptokit"]:::discipline
         passkeys["passkeys"]:::discipline
+        digital_credentials["digital-credentials"]:::discipline
         app_attest["app-attest"]:::discipline
         agentic_security["agentic-security"]:::discipline
         code_signing["code-signing"]:::discipline
@@ -49,6 +50,7 @@ Use security skills when you're:
 - Storing passwords, tokens, refresh tokens, or any credential that must survive app updates and device migrations
 - Encrypting data at rest, signing payloads, or generating keys in the Secure Enclave
 - Adding passkey sign-in, or moving an existing password-based account to passkeys
+- Checking a person's age or identity with an ID from Apple Wallet, or building an app that provides IDs to websites
 - Verifying that requests to your server come from an unmodified copy of your app
 - Protecting an AI agent or App Intent from prompt injection
 - Setting up code signing, certificates, and provisioning profiles
@@ -82,6 +84,10 @@ Questions you can ask your assistant that will draw from these skills:
 - **[Passkeys](/skills/security/passkeys)** – Registration and assertion flows, AutoFill-assisted requests, password-to-passkey upgrades, cross-device sign-in
   - *"What's the right `ASAuthorizationPlatformPublicKeyCredentialProvider` flow for sign-up?"*
   - *"How do I support passkeys and keep a password fallback during migration?"*
+
+- **[Digital Credentials](/skills/security/digital-credentials)** – Verify with Wallet, the Digital Credentials API, identity document provider apps, OpenID4VP, and server-side ID verification
+  - *"How do I check a user is over 21 with their ID in Wallet?"*
+  - *"Our app stores driver's licenses. How do we answer a website's ID request?"*
 
 - **[App Attest](/skills/security/app-attest)** – DeviceCheck framework, server-side attestation validation, assertion lifecycle, fraud metric
   - *"How do I validate the attestation object on my server?"*
