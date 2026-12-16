@@ -175,7 +175,7 @@ enum CabinClass: String, AppEnum {
 
 ## Check the Built Metadata
 
-A successful build can export no App Intents metadata. The system then has none of the app's intents, and Siri declines every request to the app (observed: "Pantry Planner doesn't support that.", "I can't plan meals in Pantry Planner."). Before testing a build, confirm `MyApp.app/Metadata.appintents/extract.actionsdata` exists (macOS: `Contents/Resources/Metadata.appintents/`). Check for the file, not the folder: it can exist holding only `Skills.skillsc`. Then confirm the file names each new intent type, and its `outputType` when it returns a value.
+A successful build can export no App Intents metadata. The system then has none of the app's intents, and Siri declines every request to the app (observed: "<App> doesn't support that.", "I can't plan meals in <App>."). Before testing a build, confirm `MyApp.app/Metadata.appintents/extract.actionsdata` exists (macOS: `Contents/Resources/Metadata.appintents/`). Check for the file, not the folder: it can exist holding only `Skills.skillsc`. Then confirm the file names each new intent type, and its `outputType` when it returns a value.
 
 - Missing, with `warning: Metadata extraction skipped, no AppIntents.framework dependency found` in the build log: Xcode 27.3 exported the metadata in all 48 Debug builds tested (clean, incremental and no-change, half signed for an iPad), but what triggers the skip is unknown, so keep the check. A clean build restores the metadata.
 - A failed build with `no AppIntents metadata have been exported` as an error: the metadata step rejected something. Fix that error first.

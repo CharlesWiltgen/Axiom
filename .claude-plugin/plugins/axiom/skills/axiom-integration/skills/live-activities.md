@@ -161,7 +161,7 @@ func startDelivery(_ attributes: PizzaDeliveryAttributes,
 - **Expansion.** An activity expands only when the user clicks or taps it, or when an update carries an alert. Only one is expanded at a time, so alert only for high-priority updates or ones that need a response.
 - **Starting it.** On a local event, at a scheduled time, or by push. It works with the Mac's background tasks and user agents.
 - **Dismissal.** Users can hide or end an activity by swiping or from its context menu, so it can disappear before your `end`.
-- **Sandboxed apps work on macOS 27.3.** The app sandbox profile allows the lookup of `com.apple.sessionservices`, the Live Activities service: measured once, a sandboxed app (every Mac App Store app) with no temporary exception started, updated, and ended an activity (API states; on-screen presentation not observed). Don't ship a `temporary-exception.mach-lookup` entitlement for it. Mac Catalyst untested.
+- **Sandboxed apps work on macOS 27.3.** The app sandbox profile allows the lookup of `com.apple.sessionservices`, the Live Activities service: measured twice, a sandboxed app (every Mac App Store app) with no temporary exception started, updated, and ended an activity (API states; on-screen presentation not observed). Don't ship a `temporary-exception.mach-lookup` entitlement for it. The same app launched hidden (`open -g -j`, once) got `ActivityAuthorizationError.visibility`: the foreground rule for `Activity.request` holds on the Mac (`LiveActivityIntent` and push-to-start starts untested there). Mac Catalyst untested.
 
 
 ## Common Mistakes
