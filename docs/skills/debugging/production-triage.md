@@ -58,7 +58,7 @@ Questions you can ask your assistant that will draw from this skill:
 
 ### Reporting and Follow-Up
 - The flag-never-hide rule: every noise-flagged issue appears in the report, so you decide what to dismiss
-- Why the count of candidate families is a floor on real bugs, not a count of them
+- Why the count of candidate families is not a count of real bugs
 - Resolving a Sentry issue in a specific release, or archiving it when a fix isn't verified, and why closing issues doesn't change the crash-free rate
 - The Xcode 27 Organizer's Generate Recommendations as a second opinion on hang families
 

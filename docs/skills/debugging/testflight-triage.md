@@ -60,13 +60,13 @@ Questions you can ask your assistant that will draw from this skill:
 
 ### Common Crash Patterns
 - **EXC_BAD_ACCESS** – A nil pointer or a deallocated object
-- **EXC_CRASH (SIGABRT)** – Assertions and uncaught exceptions
+- **EXC_CRASH (SIGABRT)** – `abort()` calls and uncaught exceptions (Swift checks such as a nil force-unwrap or `fatalError` trap as `EXC_BREAKPOINT` instead)
 - **Watchdog (0x8badf00d)** – The main thread was blocked too long
 - **Jetsam** – A memory-pressure kill, which leaves no crash report
 
 ### Terminations Without Crash Reports
-- The Terminations Organizer for kills that aren't crashes
-- Launch timeout, memory limit, background CPU limit, and background task timeout
+- The Terminations Organizer, which groups every termination by reason, crashes included
+- Aborts, Memory Limit, Bad Access, Illegal Instruction, App Watchdog, Memory Pressure, and the background-only Task Timeout and File Lock
 - Questions to ask the user, and MetricKit for better diagnostics
 
 ### The On-Disk Organizer Corpus (.xccrashpoint)
@@ -117,7 +117,7 @@ What the report tells you:
 - `EXC_BAD_ACCESS` at a very low address (`0x10`) almost always means a nil dereference
 - It crashed reading the `currentUser` property
 - It was called during view setup
-- **Likely cause:** Force-unwrapping an optional that was nil, or accessing a deallocated object
+- **Likely cause:** Accessing a deallocated object or a bad pointer outside Swift's checks. A Swift force-unwrap of nil traps as `EXC_BREAKPOINT`, so it isn't this crash
 
 ## Documentation Scope
 
@@ -136,6 +136,6 @@ This page documents the `testflight-triage` skill in the `axiom-shipping` suite.
 
 ## Resources
 
-**WWDC**: 2018-414, 2020-10076, 2020-10078, 2020-10081, 2021-10203, 2021-10258
+**WWDC**: 2018-414, 2020-10076, 2020-10081, 2021-10203, 2021-10258
 
 **Docs**: /xcode/diagnosing-issues-using-crash-reports-and-device-logs, /xcode/examining-the-fields-in-a-crash-report, /xcode/adding-identifiable-symbol-names-to-a-crash-report, /xcode/identifying-the-cause-of-common-crashes, /xcode/identifying-high-memory-use-with-jetsam-event-reports

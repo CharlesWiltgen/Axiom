@@ -53,7 +53,7 @@ This page documents the `asc-mcp` skill (in the `axiom-shipping` suite). Its set
 ## Related
 
 - [App Store Submission](/skills/shipping/app-store-submission) – the pre-flight checklist for preparing a submission; asc-mcp carries it out programmatically
-- [App Store Connect Reference](/reference/app-store-connect-ref) – navigating App Store Connect by hand for crash data and metrics, for when asc-mcp isn't configured
+- [App Store Connect Reference](/reference/app-store-connect-ref) – finding crash data and metrics by hand in the Xcode Organizer and App Store Connect, for when asc-mcp isn't configured
 - [TestFlight Crash Triage](/skills/debugging/testflight-triage) – Xcode Organizer crash investigation; asc-mcp adds programmatic access to TestFlight crash reports and tester feedback
 - [analyze-crash](/commands/debugging/analyze-crash) – parses and categorizes the crash logs asc-mcp downloads from TestFlight
 - [Xcode MCP Integration](/skills/xcode-mcp/) – the same pattern for Xcode's built-in MCP tools

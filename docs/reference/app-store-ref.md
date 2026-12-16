@@ -61,7 +61,7 @@ Questions you can ask your assistant that will draw from this reference:
 
 ### Part 4: Age Ratings
 - Five tiers: 4+, 9+, 13+, 16+, 18+
-- Capability declarations, regional mapping, best practices, questionnaire topics
+- In-app controls and capabilities, regional ratings (Australia, Brazil, Korea, Vietnam), best practices, questionnaire topics
 
 ### Part 5: Export Compliance
 - Exempt, industry-standard, and proprietary encryption
@@ -107,7 +107,7 @@ Questions you can ask your assistant that will draw from this reference:
 
 | Rank | Guideline | Issue |
 |------|-----------|-------|
-| 1 | 2.1 | App completeness: crashes, placeholders, broken flows (~40% of rejections) |
+| 1 | 2.1 | App completeness: crashes, placeholders, broken flows (Apple: over 40% of unresolved issues) |
 | 2 | 5.1.1(i) | Privacy policy missing or inadequate |
 | 3 | 2.1 | Incomplete review information, such as a missing demo account |
 | 4 | 2.3.3 | Screenshots don't match the app |
@@ -136,7 +136,7 @@ This page documents the `app-store-ref` skill (in the `axiom-shipping` suite), t
 - [StoreKit 2 Reference](/reference/storekit-ref) – IAP and subscription APIs, for implementing what Part 7 describes
 - [Privacy UX Patterns](/skills/integration/privacy-ux) – Writing the privacy manifest and building the ATT flow
 - [Accessibility Diagnostics](/diagnostic/accessibility-diag) – Auditing the accessibility features you declare in Accessibility Nutrition Labels
-- [App Store Connect Reference](/reference/app-store-connect-ref) – Finding crash data, TestFlight feedback, and metrics in App Store Connect
+- [App Store Connect Reference](/reference/app-store-connect-ref) – Finding crash data, TestFlight feedback, and metrics in App Store Connect and the Xcode Organizer
 
 ## Resources
 

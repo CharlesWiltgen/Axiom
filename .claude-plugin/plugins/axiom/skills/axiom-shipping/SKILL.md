@@ -92,7 +92,7 @@ Use this skill when you encounter:
 - Accessibility Nutrition Labels
 - Privacy manifest requirements for submission
 
-**Why app-store-submission**: Discipline skill with 8 anti-patterns, decision trees, and pressure scenarios. Prevents the mistakes that cause 90% of rejections.
+**Why app-store-submission**: Discipline skill with 8 anti-patterns, decision trees, and pressure scenarios. Covers the most common rejection causes, led by Guideline 2.1 (Apple: over 40% of unresolved review issues).
 
 **Reference**: `skills/app-store-submission.md`
 
@@ -207,7 +207,7 @@ Use this skill when you encounter:
 - Post-release crash investigation
 - Downloading crash logs from ASC
 
-**Why app-store-connect-ref**: ASC navigation for crash dashboards, TestFlight feedback, performance metrics, and data export workflows.
+**Why app-store-connect-ref**: Where crash reports, TestFlight feedback, and performance metrics live (Xcode Organizer and ASC), and data export workflows.
 
 **Reference**: `skills/app-store-connect-ref.md`
 
@@ -270,7 +270,7 @@ Use this skill when you encounter:
 - Handing App Clip data off to the full app on upgrade
 - "My App Clip link does nothing"
 
-**Why app-clips**: App Clips ship embedded in the full app and live under tight size (15 MB with any physical invocation, 100 MB digital-only), entitlement, and capability limits. The discipline covers the size tiers, entitlements, AASA, and data handoff; the reference has the tables.
+**Why app-clips**: App Clips ship embedded in the full app and live under tight size (15 MB with any physical invocation, or 25 MB at an iOS 27.3+ deployment target; 100 MB digital-only), entitlement, and capability limits. The discipline covers the size tiers, entitlements, AASA, and data handoff; the reference has the tables.
 
 **Reference**: `skills/app-clips.md`, `skills/app-clips-ref.md`
 
@@ -294,7 +294,7 @@ digraph shipping {
     "skills/app-store-submission.md" [shape=box, label="app-store-submission\n(pre-flight checklist)"];
     "skills/app-store-ref.md" [shape=box, label="app-store-ref\n(metadata/guideline specs)"];
     "skills/app-store-diag.md" [shape=box, label="app-store-diag\n(rejection troubleshooting)"];
-    "skills/app-store-connect-ref.md" [shape=box, label="app-store-connect-ref\n(ASC dashboards/metrics)"];
+    "skills/app-store-connect-ref.md" [shape=box, label="app-store-connect-ref\n(crash data/metrics)"];
     "skills/testflight-triage.md" [shape=box, label="testflight-triage\n(beta crash triage)"];
     "security-privacy-scanner" [shape=box, label="security-privacy-scanner\n(Agent)"];
     "iap-auditor" [shape=box, label="iap-auditor\n(Agent)"];
@@ -346,7 +346,7 @@ Simplified:
 
 | Thought | Reality |
 |---------|---------|
-| "I'll just submit and see what happens" | 40% of rejections are Guideline 2.1 (completeness). app-store-submission catches them in 10 min. |
+| "I'll just submit and see what happens" | Apple: over 40% of unresolved review issues are Guideline 2.1 (completeness). app-store-submission catches them in 10 min. |
 | "I've submitted apps before, I know the process" | Requirements change yearly. Privacy manifests, age rating tiers, EU DSA, Accessibility Nutrition Labels are all new since 2024. |
 | "The rejection is wrong, I'll just resubmit" | Resubmitting without changes wastes 24-48 hours per cycle. app-store-diag finds the root cause. |
 | "Privacy manifests are only for big apps" | Every app using Required Reason APIs needs a manifest since May 2024. Missing = automatic rejection. |
@@ -355,12 +355,12 @@ Simplified:
 | "I'll just eyeball the screenshots myself" | Human review misses dimension mismatches (even 1px off = rejection), subtle placeholder text, and debug indicators. A single missed issue costs 24-48 hours in resubmission. screenshot-validator catches it in 2 minutes. |
 | "I'll just do it in the ASC web dashboard" | If asc-mcp is configured, MCP tools are faster for bulk operations — distributing builds, responding to reviews, creating versions. asc-mcp has the workflow. |
 | "Upload failed with ITMS error, let me re-archive" | ITMS signing errors are configuration — wrong cert, expired profile, missing entitlement. Re-archiving with the same config produces the same result. code-signing-diag has the fix. |
-| "It's just a model ID swap (Claude 4.6 → 4.7)" | 4.6 → 4.7 removed `temperature`, `top_p`, `top_k`, and prefill from the Messages API. Build succeeds; runtime returns HTTP 400 after submission. Read `claude-api` (external) and test the live endpoint before uploading. |
-| "My App Clip can be 100 MB, so I'll add an App Clip Code too" | The 100 MB tier is digital-invocation-only; adding any NFC/QR/App Clip Code drops the limit to 15 MB. See `skills/app-clips.md`. |
+| "It's just a model ID swap (Claude 4.6 → 4.7)" | 4.6 → 4.7 removed `temperature`, `top_p`, `top_k`, and manual extended thinking (`budget_tokens`) from the Messages API; prefill was already rejected on 4.6. Build succeeds; runtime returns HTTP 400 after submission. Read `claude-api` (external) and test the live endpoint before uploading. |
+| "My App Clip can be 100 MB, so I'll add an App Clip Code too" | The 100 MB tier is digital-invocation-only; adding any NFC/QR/App Clip Code drops the limit to 15 MB (25 MB at an iOS 27.3+ deployment target). See `skills/app-clips.md`. |
 
 ## External Resources
 
-**Cloud Claude migration (`claude-api` skill, ships outside Axiom) — mandatory before shipping any Claude model-ID change.** Opus 4.7 removed `temperature`, `top_p`, `top_k`, and prefill from the Messages API; code that built successfully on 4.6 returns HTTP 400 at runtime. An App Store update that ships this regression is an expedited-review situation. The `claude-api` skill automates the migration (model ID swap, sampling-param removal, prefill replacement) and enforces prompt caching from day one. Treat it as part of your pre-flight checklist, not a side reference.
+**Cloud Claude migration (`claude-api` skill, ships outside Axiom) — mandatory before shipping any Claude model-ID change.** Opus 4.7 removed `temperature`, `top_p`, `top_k`, and manual extended thinking from the Messages API (prefill was already rejected on 4.6); code that built successfully on 4.6 returns HTTP 400 at runtime. An App Store update that ships this regression is an expedited-review situation. The `claude-api` skill automates the migration (model ID swap, sampling-param removal, prefill replacement) and enforces prompt caching from day one. Treat it as part of your pre-flight checklist, not a side reference.
 
 ## When NOT to Use (Conflict Resolution)
 

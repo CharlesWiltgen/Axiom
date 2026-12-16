@@ -98,7 +98,7 @@ Axiom's bundled tools (`axbuild`, `xclog`, `xcprof`, `xcproject`, `axsym`, `axui
 | [**xcprof-ref**](./xcprof-ref) | xcprof (Trace Capture & Analysis) — record and analyze Instruments traces with an honest support matrix |
 | [**axsym-ref**](./axsym-ref) | axsym (Crash Symbolication) — symbolicate and triage .ips/MetricKit/.crash/.xccrashpoint reports |
 | [**axui-ref**](./axui-ref) | axui (UI & Accessibility) — run scoped UI journeys, native simulator audits, and VoiceOver checks |
-| [**app-store-connect-ref**](./app-store-connect-ref) | App Store Connect API — builds, beta testing, metadata management |
+| [**app-store-connect-ref**](./app-store-connect-ref) | App Store Connect — where crash reports, TestFlight feedback, and metrics live (with the Xcode Organizer), and how to export them |
 | [**app-store-ref**](./app-store-ref) | App Store submission — review guidelines, metadata requirements, rejection troubleshooting |
 | [**axe-ref**](./axe-ref) | AXe (Simulator Automation) — optional, third-party simulator input |
 | [**code-signing-ref**](./code-signing-ref) | Code signing CLI — certificates, provisioning profiles, entitlements, Keychain, fastlane match, error codes |

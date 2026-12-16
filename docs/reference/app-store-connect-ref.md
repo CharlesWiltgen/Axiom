@@ -5,12 +5,12 @@ description: Use when navigating App Store Connect to find crash data, read Test
 
 # App Store Connect Reference
 
-A guide to finding crash reports, TestFlight feedback, and performance metrics in App Store Connect (ASC), and exporting them for analysis. It's for developers triaging crashes and regressions in TestFlight and App Store builds.
+A guide to finding crash reports, TestFlight feedback, and performance metrics across App Store Connect (ASC) and the Xcode Organizer, and exporting them for analysis. It's for developers triaging crashes and regressions in TestFlight and App Store builds.
 
 ## When to Use This Reference
 
 Use this reference when:
-- Triaging crash reports in App Store Connect
+- Triaging crash reports from TestFlight and the App Store
 - Reviewing TestFlight feedback from beta testers
 - Monitoring performance metrics across app versions
 - Exporting crash logs or metrics through the App Store Connect API
@@ -31,26 +31,24 @@ Questions you can ask your assistant that will draw from this reference:
 ## What's Covered
 
 ### Crashes
-- Dashboard navigation and filters: platform, version, date range, compare, device, OS version
-- Key metrics: crash-free users, crash count, crash rate, affected devices, crash signatures
-- Crash signature detail: exception information, crashed thread, distribution
-- Downloading crash logs (`.ips` and `.crash`)
+- Where crash data lives: App Store and TestFlight crash reports in the Xcode Organizer's Crashes pane, tester crash feedback in App Store Connect (TestFlight → Feedback → Crashes), and crash counts per app version in App Store Connect's App Analytics
+- What the Crashes organizer leaves out: watchdog, code-signature, thermal, and jetsam terminations
+- Downloading TestFlight crash feedback (`.zip` with the crash report and comments)
 
 ### TestFlight Feedback
-- Feedback entry contents: screenshot, comment, device, OS, battery, disk, network, locale
-- Filtering by build, date, and screenshot
+- Feedback entry contents: screenshot, comment, device, OS, battery, disk, connection type, time zone, app uptime
+- Filtering by platform, app version, build group, build, OS version, and device
 - The one-way limitation, and how to follow up with testers
 
 ### Metrics
-- Hang rate, disk writes, launch time, memory, battery, scrolling
-- Terminations that produce no crash report: memory limit (jetsam), background CPU limit, launch timeout, background task timeout
+- Power and performance metrics in the Xcode Organizer: hang rate, disk writes, launch time, memory, battery, scrolling
+- Termination reasons in the Organizer's Terminations pane, crashes included: aborts, memory limit, bad access, illegal instruction, app watchdog, memory pressure, and the background-only task timeout and file lock
 - Comparing versions
 
 ### Exporting Data
 - Manual export
 - App Store Connect API: `perfPowerMetrics`, `diagnosticSignatures`, `diagnosticLogs`, `betaTesters`, `betaFeedbackCrashSubmissions`, `betaFeedbackScreenshotSubmissions`
 - asc-mcp tool equivalents for manual ASC actions
-- Xcode Cloud crash data
 
 ### Best Practices and Common Questions
 - Daily monitoring, crash triage priority (P0–P3), correlating crashes with releases
@@ -58,13 +56,13 @@ Questions you can ask your assistant that will draw from this reference:
 
 ## Documentation Scope
 
-This page documents the `app-store-connect-ref` skill (in the `axiom-shipping` suite), the guide your assistant uses to find crash and performance data in App Store Connect. To parse crash logs you've downloaded, use the [analyze-crash](/commands/debugging/analyze-crash) command.
+This page documents the `app-store-connect-ref` skill (in the `axiom-shipping` suite), the guide your assistant uses to find crash and performance data in App Store Connect and the Xcode Organizer. To parse crash logs you've downloaded, use the [analyze-crash](/commands/debugging/analyze-crash) command.
 
 ## Related
 
 - [testflight-triage](/skills/debugging/testflight-triage) – The same crashes and feedback through Xcode Organizer, which links stack frames to your code
 - [asc-mcp](/skills/shipping/asc-mcp) – Reach this ASC data from your assistant through asc-mcp's MCP tools
-- [metrickit-ref](/reference/metrickit-ref) – Per-device diagnostics, hang call stacks, and custom telemetry beyond ASC's aggregated dashboards
+- [metrickit-ref](/reference/metrickit-ref) – Per-device diagnostics, hang call stacks, and custom telemetry beyond the Organizer's aggregated metrics
 - [xctrace-ref](/reference/xctrace-ref) – Profile locally from the command line once Metrics shows a launch-time or hang regression
 
 ## Resources

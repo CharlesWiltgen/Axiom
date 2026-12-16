@@ -25,7 +25,7 @@ Comprehensive 9-section submission checklist. For the discipline-focused pre-fli
 - [ ] Required Reason APIs declared with approved reasons
 - [ ] Privacy Nutrition Labels match actual data collection
 - [ ] Third-party SDK privacy manifests included
-- [ ] Privacy report generated and reviewed (`Product > Archive > Generate Privacy Report`)
+- [ ] Privacy report generated and reviewed (`Product > Archive`, then Control-click the archive in the Organizer and choose Generate Privacy Report)
 
 ## Metadata
 
@@ -45,9 +45,9 @@ Comprehensive 9-section submission checklist. For the discipline-focused pre-fli
 ## Account
 
 - [ ] Account deletion implemented and easy to find
-- [ ] SIWA token revocation on account deletion
-- [ ] Sign in with Apple offered if any third-party login exists
-- [ ] SIWA given equal visual prominence to other login options
+- [ ] SIWA token revocation on account deletion (if SIWA used)
+- [ ] Equivalent privacy-focused login such as Sign in with Apple offered if a third-party or social login sets up or authenticates the primary account (Guideline 4.8)
+- [ ] If Sign in with Apple is offered, its button is no smaller than other sign-in buttons and needs no scrolling to find (HIG)
 - [ ] Demo credentials provided in App Review Information (if login required)
 - [ ] Demo credentials will not expire during review period
 

@@ -47,7 +47,7 @@ flowchart LR
 
 ### [App Store Submission](./app-store-submission)
 
-A systematic pre-flight checklist that catches 90% of App Store rejection causes before you submit:
+A systematic pre-flight checklist that catches the most common App Store rejection causes before you submit:
 - **Pre-Flight Checklist** – Nine categories, from build configuration and privacy to the 2025–2026 and 27-cycle requirements
 - **Anti-Patterns** – Eight common mistakes, each with its time cost and prevention
 - **Decision Tree** – An "is my app ready to submit?" walkthrough
@@ -69,9 +69,9 @@ A flat, nine-section checklist to walk through before you tap Submit for Review:
 
 ### [App Review Guidelines](./app-review-guidelines)
 
-An index of Apple's App Review Guidelines, verified against the February 6, 2026 revision:
+An index of Apple's App Review Guidelines, verified against the October 16, 2026 revision:
 - **Sections 1–5** – Safety, Performance, Business, Design, and Legal
-- **Zero-Tolerance Guidelines** – Violations that risk immediate removal
+- **Zero-Tolerance Guidelines** – Violations that risk removal
 - **Top 10 Rejection Causes** – The most common reasons for rejection, with their guideline numbers
 - **Sensitive App Types** – Extra documentation for Kids, medical, crypto, gambling, VPN, and similar apps
 
@@ -106,7 +106,7 @@ Rejection diagnosis, from the rejection message to the fix:
 
 ### [App Store Connect Reference](/reference/app-store-connect-ref)
 
-Where to find crash reports, TestFlight feedback, and performance metrics in App Store Connect, and how to export them for analysis.
+Where to find crash reports, TestFlight feedback, and performance metrics in App Store Connect and the Xcode Organizer, and how to export them for analysis.
 
 **When to use:** Investigating crashes or regressions in a TestFlight or App Store build after you submit
 
@@ -133,7 +133,7 @@ Programmatic App Store Connect access through the asc-mcp MCP server (502 tools)
 ### [App Clips](./app-clips)
 
 Lightweight, install-free slices of your app:
-- **Size Tiers** – 15 MB with any physical invocation, 100 MB for digital-only invocation
+- **Size Tiers** – 15 MB with any physical invocation (25 MB at an iOS 27.3+ deployment target), 100 MB for digital-only invocation
 - **Invocations** – Website links, App Clip Codes, NFC tags, QR codes, Safari Smart App Banners, Maps, Messages, and Spotlight
 - **Associated Domains** – The apple-app-site-association (AASA) file that makes App Clip links work
 - **Launch Experiences** – Default and advanced experiences in App Store Connect

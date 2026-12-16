@@ -39,13 +39,13 @@ The uncompressed App Clip binary (after thinning) must fit the ceiling for its i
 | Invocations | Limit | Conditions |
 |-------------|-------|------------|
 | Digital only | 100 MB | Reliable internet |
-| Any physical (App Clip Code, QR, NFC) | 15 MB | — |
+| Any physical (App Clip Code, QR, NFC) | 15 MB | 25 MB if the clip's minimum deployment target is iOS 27.3 or later |
 
-The 100 MB tier is digital-invocations-only. The moment you support a physical invocation (App Clip Code, QR, NFC), you're capped at 15 MB.
+The 100 MB tier is digital-invocations-only. The moment you support a physical invocation (App Clip Code, QR, NFC), you're capped at 15 MB (25 MB from an iOS 27.3 deployment target, per Apple's App Clip documentation; App Store Connect's size table still lists 15 MB).
 
 ### It ships with the full app
 
-The App Clip bundle ID is `<ParentBundleID>.Clip` and it's embedded in the full app's archive — never submitted standalone. Entitlements (`parent-application-identifiers`, `on-demand-install-capable`, and the auto-added `associated-appclip-app-identifiers`) tie the two together.
+The App Clip bundle ID uses the full app's bundle ID as its prefix (Xcode's template uses `<ParentBundleID>.Clip`), and the clip is embedded in the full app's archive — never submitted standalone. Entitlements (`parent-application-identifiers`, `on-demand-install-capable`, and the auto-added `associated-appclip-app-identifiers`) tie the two together.
 
 ### App Clip links need a correct AASA
 
@@ -53,17 +53,17 @@ Add an `appclips:` Associated Domain and serve an `apple-app-site-association` f
 
 ### Plan for no persistent identity
 
-App Clips can't use App Intents, HealthKit, Contacts, and other frameworks; get only ephemeral notifications (8 hours/launch); have no ATT/SKAdNetwork, an empty device name, and a zeroed IDFV. Hand off data to the full app via a shared App Group or Keychain before the user upgrades.
+App Clips can't use App Intents, HealthKit, Contacts, and other frameworks; can opt in to ephemeral notifications (8 hours/launch); have no ATT/SKAdNetwork, and both the device name and `identifierForVendor` return an empty string. Hand off data to the full app via a shared App Group or Keychain before the user upgrades.
 
 ## Common Mistakes
 
 | Mistake | Cost | Fix |
 |---------|------|-----|
-| 100 MB tier with a QR/NFC invocation | Build rejected (over 15 MB) | 100 MB is digital-invocation-only |
-| NFC/QR while relying on 100 MB | Over the 15 MB cap | Keep physical-invocation clips ≤ 15 MB |
-| Wrong bundle ID | No ASC pairing | Use `<ParentBundleID>.Clip` |
+| 100 MB tier with a QR/NFC invocation | Over the physical-tier cap (15 MB, or 25 MB at iOS 27.3+) | 100 MB is digital-invocation-only |
+| NFC/QR while relying on 100 MB | Over the physical-tier cap | Keep physical-invocation clips within 15 MB (25 MB at iOS 27.3+) |
+| Wrong bundle ID | Clip not recognized as the app's | Keep the full app's bundle ID as the prefix |
 | Misconfigured AASA | Link does nothing | Serve valid JSON, no redirects, `appclips` key |
-| Using denylisted frameworks | Won't build | App Intents / HealthKit / Contacts unavailable |
+| Using denylisted frameworks | Compiles, then returns empty or unavailable results at runtime | App Intents / HealthKit / Contacts provide no functionality |
 | Data lost on upgrade | Poor UX | Hand off via App Group / Keychain |
 
 ## Related

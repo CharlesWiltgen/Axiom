@@ -5,7 +5,7 @@ description: Use when preparing ANY app for App Store submission, responding to 
 
 # App Store Submission
 
-A systematic pre-flight checklist that catches 90% of App Store rejection causes before you submit. A 30-minute pre-flight saves 3–7 days of rejection-fix-resubmit cycles.
+A systematic pre-flight checklist that catches the most common App Store rejection causes before you submit. A 30-minute pre-flight saves 3–7 days of rejection-fix-resubmit cycles.
 
 ## When to Use
 
@@ -17,7 +17,7 @@ Use this skill when you're:
 - Updating an existing app after a long gap, when new requirements may apply
 - Wondering "is my app ready to submit?"
 
-**Core principle:** Ship once, ship right. Over 40% of rejections cite Guideline 2.1 (App Completeness), and another 30% are metadata and privacy issues. Both are preventable.
+**Core principle:** Ship once, ship right. Apple reports that over 40% of unresolved review issues relate to Guideline 2.1 (App Completeness): crashes, placeholder content and incomplete information, all of them preventable.
 
 ## Example Prompts
 
@@ -37,12 +37,12 @@ Questions you can ask your assistant that will draw from this skill:
 A mandatory checklist covering build configuration, privacy, metadata, account and authentication, App Review information, content completeness, regional compliance, the 2025–2026 requirements, and the 27-cycle requirements (launch screen, scene lifecycle, Mac availability).
 
 ### Anti-Patterns with Time Costs
-Eight common submission mistakes — no device testing, a missing privacy policy, placeholder content, an ignored privacy manifest, missing Sign in with Apple, no account deletion, the wrong age rating, and missing demo credentials — each with the days it costs and how to prevent it.
+Eight common submission mistakes — no device testing, a missing privacy policy, placeholder content, an ignored privacy manifest, a third-party login with no equivalent option such as Sign in with Apple, no account deletion, the wrong age rating, and missing demo credentials — each with the days it costs and how to prevent it.
 
 ### In-App Purchase Submission Checklist
 - A review screenshot for each in-app purchase product
 - In-app purchase products attached to the version (a checkbox in App Store Connect, needed on the first submission only)
-- Terms of Use and Privacy Policy links on the paywall (`SubscriptionStoreView` adds them automatically; a custom paywall must add them by hand)
+- Terms of Use and Privacy Policy links on the paywall (`SubscriptionStoreView` shows them once you make its policy buttons visible; a custom paywall must add them by hand)
 - Subscription terms visible before purchase (price, period, auto-renewal)
 
 ### Decision Tree

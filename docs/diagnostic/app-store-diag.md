@@ -79,7 +79,7 @@ App Store Connect is abbreviated ASC below.
 | 1: Guideline 2.1, App Completeness | Crashes, placeholder content, broken links, missing demo credentials | Pull the reviewer's crash log from the rejection message or Xcode Organizer and symbolicate it with `axsym` before guessing; search for placeholders; verify every URL | Replace test content, provide demo credentials that won't expire, and test on the reviewer's OS version |
 | 2: Guideline 2.3, Metadata | "Metadata Rejected": screenshots don't match the app, the description promises missing features, or keywords use trademarks | Compare every screenshot to the submitted build and check each claim in the description | Update the metadata in ASC; metadata-only rejections need no new build |
 | 3: Guideline 5.1, Privacy | Missing or inaccessible privacy policy, missing purpose strings, undeclared data collection, tracking without App Tracking Transparency (ATT) consent | Check the policy is reachable from ASC and inside the app, generate Xcode's Privacy Report, and audit third-party SDKs | Update the privacy manifest, add specific purpose strings, and make the policy match what the app actually collects |
-| 4: Guideline 4.8, Sign in with Apple | Third-party or social login without Sign in with Apple | Check for any third-party login, and whether an exception applies | Add Sign in with Apple at equal prominence, and handle credential revocation |
+| 4: Guideline 4.8, Sign in with Apple | Third-party login with no equivalent privacy-focused option (Sign in with Apple is the usual fix) | Check for any third-party login, and whether an exception applies | Add Sign in with Apple at equal prominence, and handle credential revocation |
 | 5: Guideline 3.x, Business | Digital content unlocked without in-app purchase, unclear subscription terms, undisclosed loot box odds | Check whether any digital good or feature bypasses Apple's in-app purchase | Use StoreKit 2 for all digital goods, disclose loot box odds, and clarify subscription terms |
 | 6: Binary Rejected, Technical gates | Automated rejection, no guideline number, build stuck in processing | Check the Xcode and SDK version, privacy manifest, encryption declaration, and signing | Update Xcode, add `PrivacyInfo.xcprivacy`, set `ITSAppUsesNonExemptEncryption`, regenerate provisioning, and validate the archive before submitting |
 | 7: Appeal | You believe the reviewer misunderstood the app or applied the wrong guideline | Confirm you comply with the cited guideline and gather evidence | Reply in ASC with specific evidence first; file a formal appeal if that doesn't resolve it |
@@ -97,7 +97,7 @@ Missing a deadline isn't grounds for an appeal. Fix the cited issues, then reque
 | Guideline 2.1 | Crashes or placeholders | Reviewer's crash log; search for placeholders | 1 | 1–3 days |
 | Guideline 2.3 | Metadata mismatch | Compare screenshots to the app | 2 | 1 day (no build) |
 | Guideline 5.1 | Privacy gaps | Policy, privacy manifest, purpose strings | 3 | 2–5 days |
-| Guideline 4.8 | Missing Sign in with Apple | Look for third-party login | 4 | 3–5 days |
+| Guideline 4.8 | Third-party login with no equivalent privacy-focused option | Look for third-party login | 4 | 3–5 days |
 | Guideline 3.x | Payment method | Review in-app purchase flows | 5 | 3–14 days |
 | Binary Rejected | Technical gate | SDK, privacy manifest, encryption | 6 | 1–2 days |
 | Guideline 1.x | Safety, content, or user-generated content | Moderation and Kids category compliance | 9 | 1–3 weeks |
@@ -146,7 +146,7 @@ Unlike a reference skill, which supplies information, a diagnostic skill walks y
 
 - [App Store Submission](/skills/shipping/app-store-submission) – The pre-flight checklist that prevents these rejections
 - [App Store Reference](/reference/app-store-ref) – Metadata specs, the guideline index, and the privacy manifest schema
-- [App Store Connect Reference](/reference/app-store-connect-ref) – Crash analysis and TestFlight feedback in App Store Connect
+- [App Store Connect Reference](/reference/app-store-connect-ref) – Where crash reports, TestFlight feedback, and metrics live (Xcode Organizer and App Store Connect)
 - [axsym Reference](/reference/axsym-ref) – Symbolicates the reviewer's crash log for Pattern 1
 - [StoreKit 2 Reference](/reference/storekit-ref) – In-app purchase implementation for Guideline 3.x fixes
 - [Privacy UX Patterns](/skills/integration/privacy-ux) – Privacy manifests and ATT, including the iOS 27.2 EU prompt, for Guideline 5.1 fixes
