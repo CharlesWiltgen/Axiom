@@ -10,7 +10,7 @@ Use this reference when:
 - Investigating silent failures (network, data, auth) with no UI feedback
 - Capturing structured simulator logs for automated analysis
 
-**Core problem solved:** No single external tool replicates Xcode's debug console. `xclog` combines `simctl launch --console` (captures print) with `log stream --style json` (captures os_log) into a single unified stream.
+**Core problem solved:** No single external tool replicates Xcode's debug console. `xclog` combines `simctl launch --console` (captures print) with `log stream --style ndjson` (captures os_log) into a single unified stream.
 
 ## Example Prompts
 

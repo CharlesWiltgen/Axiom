@@ -5,7 +5,7 @@ description: Reference for driving iOS simulators and physical devices without X
 
 # Device Control Reference (Device Hub, devicectl, simctl)
 
-Reference for controlling iOS simulators and physical devices from outside Xcode. **Device Hub** is Xcode's GUI for both, and because it is a front end over the `devicectl` and `simctl` command-line tools, everything it does can also be scripted without Xcode running.
+Reference for controlling iOS simulators and physical devices from outside Xcode. **Device Hub** is Xcode's GUI for both, and because it is a front end over the `devicectl` and `simctl` command-line tools, nearly everything it does can also be scripted without Xcode running. The exceptions are CarPlay Simulator and Capture keyboard. The command-line tools also can't rotate or fold an iPhone Duo, so use Device Hub for that, or a UI test to fold or unfold it.
 
 ## When to Use This Reference
 

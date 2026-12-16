@@ -5,7 +5,7 @@ description: Complete reference for the `xclog` CLI that ships with Axiom — li
 
 # xclog Reference (iOS Console Capture)
 
-Reference for `xclog`, the console capture tool bundled with Axiom. It merges `simctl launch --console` output (`print`, `debugPrint`, `NSLog`) with `log stream --style json` output (`os_log`, `Logger`) into one JSON stream your assistant can read, and it can search recent logs on a connected iPhone or iPad.
+Reference for `xclog`, the console capture tool bundled with Axiom. It merges `simctl launch --console` output (`print`, `debugPrint`, `NSLog`) with `log stream --style ndjson` output (`os_log`, `Logger`) into one JSON stream your assistant can read, and it can search recent logs on a connected iPhone or iPad.
 
 ## When to Use This Reference
 
@@ -34,7 +34,7 @@ Questions you can ask your assistant that will draw from this reference:
 ## What's Covered
 
 - **Invocation** – In Claude Code, `xclog` is on your `PATH` because Axiom's session hook adds the plugin's `tools/` folder; if the bare name isn't found, `<plugin-root>/tools/xclog` works, where `<plugin-root>` is the installed plugin's folder. Codex runs `<plugin-root>/tools/xclog` (there, the folder containing `.codex-plugin/plugin.json`) unless `command -v xclog` finds it on `PATH`. In Pi, `xclog` isn't on your `PATH` until you add it ([Pi setup](/start/pi-install#command-line-helpers)). MCP clients call `axiom_xclog_launch`, `axiom_xclog_attach`, `axiom_xclog_show`, and `axiom_xclog_list`, and a table maps each subcommand and flag to the tool's inputs
-- **MCP limits** – Each tool call blocks until it returns. `launch` and `attach` get a 30-second timeout when you set no bound, and every call ends at 120 seconds. Results are JSON only, and `attach` can't write to a file
+- **MCP limits** – Each tool call blocks until it returns. `launch` and `attach` get a 30-second timeout when you set no bound, and every call ends at 120 seconds unless `AXIOM_XCLOG_TIMEOUT` (in seconds) raises it. Results are JSON only, and `attach` can't write to a file
 - **`list` subcommand** – Discovers installed apps, as JSON lines (`bundle_id`, `name`, `version`)
 - **`launch` subcommand** – Full capture (`print`, `debugPrint`, `NSLog`, `os_log`, `Logger`), simulator only; terminates any running instance of the app first
 - **`attach` subcommand** – Monitors an already-running process through `os_log` only, simulator only; preserves app state but captures no `print()` output
