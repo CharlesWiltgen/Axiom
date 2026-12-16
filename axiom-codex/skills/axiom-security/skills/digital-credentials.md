@@ -561,11 +561,20 @@ func openIdentityEnvelope(ciphertext: Data, pkEm: Data, sessionTranscript: Data,
 The plaintext is CBOR `{"identity": DeviceResponse}`. Then, for every role:
 
 1. Issuer: the document signer certificate must chain to an IACA root in **your** trust store (ISO 18013-5 §9.1.2). Validate the MSO signature, its `validityInfo`, and that its `docType` matches. Discard anything that doesn't chain.
-2. Data: recompute each returned `IssuerSignedItem`'s digest and match it in the MSO `valueDigests` under the same namespace and `digestID`. The MSO lists more digests than you received; that's expected.
+2. Data: use element values only from `issuerSigned` items whose digests you matched. Recompute each returned `IssuerSignedItem`'s digest and match it in the MSO `valueDigests` under the same namespace and `digestID`. The MSO lists more digests than you received; that's expected. Ignore `deviceSigned` `nameSpaces`: the holder's device asserts those, not the issuer.
 3. Device: verify `deviceAuth` over the `DeviceAuthentication` structure built with the **same `SessionTranscript` you built for decryption** (Apple's guide), using the `deviceKey` from the MSO (§9.1.3). This stops a copied credential from being presented elsewhere. For web responses, build the Annex C transcript from the `encryptionInfo` your server issued and your own expected origin, never values the client sends; a client-supplied origin lets a response relayed through a phishing site verify.
 4. Digital ID (`org.iso.23220.photoid.1`) also needs Apple's IACA in your trust store and the MSO revocation list (signed daily; cache partitions at most a day). Its MSO expires after 35 days at most, and it isn't linked to the passport's lost-and-stolen records, so fraud rules that need that assurance need another check.
 
 CryptoKit details for the HPKE and signature steps are in `skills/cryptokit-ref.md`.
+
+## Anti-Rationalization
+
+| Thought | Reality |
+|---|---|
+| "The Wallet sheet succeeded, so they're over 21" | The app holds only `encryptedData`. Nothing is proven until your server checks the issuer chain, the digests, and the device signature |
+| "It decrypted, so it's genuine" | Decryption proves the transcript matched, not who issued the data. Simulator and developer-profile responses have no real issuer signature |
+| "It's `.signedV1`, so the relying party is authenticated" | Only a non-empty `requestAuthentications` whose chain reaches your anchors is |
+| "The system sandbox already checked the signatures" | It checks that signatures are valid, not that you trust the signer. Apple's guide requires your own check before you release anything |
 
 ## Checklist
 

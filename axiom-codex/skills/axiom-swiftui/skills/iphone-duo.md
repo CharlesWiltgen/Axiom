@@ -81,7 +81,7 @@ Use when:
 
 ## How Apps Run on iPhone Duo
 
-Built with Xcode 27.3, apps run edge to edge, and standard navigation, toolbar, and tab bars lay out vertically (except in inner-display portrait).
+Built with Xcode 27.3, apps run edge to edge, and standard navigation, toolbar, and tab bars lay out vertically (except in inner-display portrait). The behavior is link-time: a binary built with an SDK before iOS 27.1 keeps horizontal bars, and one built before the 27 SDK runs beside the status bar and camera when closed, and at a familiar iPhone size and aspect ratio when open, until it is rebuilt.
 
 `UIRequiresFullScreen` is still honored, but the app still resizes when the device opens or closes. Supported orientations govern the outer display as on any iPhone; the inner display doesn't honor them — the app scales there instead, including in Split View.
 
@@ -250,7 +250,7 @@ inboxItem.badge = .count(7)            // iOS 26: a symbol-only item that still 
   width" above — the frame is what the item's label asks for, and the bar is what it gets.)
 - **Nothing in the API controls the bar's width or shape.** `ToolbarPlacement` has no
   vertical-bar member at all in the 27.3 SDK (`automatic`, `bottomBar`, `navigationBar`,
-  `windowToolbar`, `tabBar`, `accessoryBar`, `statusBar`), so `toolbarBackgroundVisibility(_:for:)` —
+  `windowToolbar`, `tabBar`, `accessoryBar`, `bottomOrnament`, `statusBar`), so `toolbarBackgroundVisibility(_:for:)` —
   the current spelling; the `toolbarBackground(_ visibility:)` overload is renamed — cannot
   target it. UIKit exposes only behavior and reads: `preferredVerticalBarBehavior` and
   `childForPreferredVerticalBarBehavior`, `verticalBarCompressionBehavior`,
@@ -611,7 +611,7 @@ final class CameraViewController: UIViewController {
       hinge.angle = 0                    // closed; .pi is fully open
   }
   ```
-- **Outside a UI test, poses are Device Hub-only.** No `simctl` or `devicectl` command opens, closes, or folds the simulator. `devicectl device motion hinge-angle` only *reads* the hinge, and `devicectl device orientation set` prints success and changes nothing on the Duo (measured closed; reported open). Check the window size after every pose change: closing from open-landscape has been reported landing in closed-portrait one time and closed-landscape another.
+- **Outside a UI test and Xcode's MCP `DeviceInteractionSynthesize` (whose command list includes setting the hinge angle; not measured), poses are Device Hub-only.** No `simctl` or `devicectl` command opens, closes, or folds the simulator or reads the hinge angle, and `devicectl device orientation set` prints success and changes nothing on the Duo (measured closed; reported open). Check the window size after every pose change: closing from open-landscape has been reported landing in closed-portrait one time and closed-landscape another.
 - **Screenshots default to the inner display**, which is black while the device is closed — for `simctl io … screenshot` and `devicectl device capture` alike. Capture the outer display by name: axiom-tools (skills/device-control-ref.md, Display masks and multi-display devices).
 - **Name closed poses by the hinge**, never by "turned left/right". Closed and upright, the hinge is the left edge, the camera and status bar sit top-right, and the vertical bar runs down the trailing edge (`toolbarVerticalEdge == .trailing`, measured). With the hinge along the bottom the camera is top-left and the bar moves to the leading edge; hinge along the top puts the camera bottom-right and the bar trailing (reported). The bar follows the camera's edge.
 - **Synthetic taps** — use an axui touch action and verify the bar's intended response. A tap receipt can succeed even when the item did not react. See axiom-tools (skills/axui-ref.md). The bar's overflow (⋯) button did not open with a synthetic tap or a 0.2–1.0 s hold in the closed pose (measured); test overflowed actions in a pose with room for them.

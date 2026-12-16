@@ -347,7 +347,7 @@ digraph troubleshoot {
 | Tools target wrong project | Multiple workspaces open | Call `XcodeListWorkspaces`, pass the right `workspaceIdentifier` (attached: `tabIdentifier` from `XcodeListWindows`) |
 | Repeated permission prompts | Unsigned agents get time-boxed grants; "Always allow" still expires | Expected — re-approve, or run a signed agent binary |
 | Cursor/strict client errors | Not missing `structuredContent`: every response carries it | Don't add a proxy; inspect the client's own error |
-| "No such command: mcpbridge" or "mcp-server" | `xcrun` resolves to an Xcode other than 27.3 | `xcode-select -p`; point it, or `DEVELOPER_DIR`, at Xcode 27.3 |
+| `xcrun: error: unable to find utility "mcpbridge"` (or `"mcp-server"`) | `xcrun` resolves to an Xcode other than 27.3 | `xcode-select -p`; point it, or `DEVELOPER_DIR`, at Xcode 27.3 |
 | Server unresponsive after a stuck call | A blocked call stalls the session | Confirm no other client needs the service, then `xcrun mcp-server stop` followed by `xcrun mcp-server open <path>`; reconnect and rediscover workspace identifiers |
 | Slow tool calls | Large project indexing | Wait for indexing to complete |
 

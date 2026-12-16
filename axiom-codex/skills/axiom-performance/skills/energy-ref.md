@@ -825,9 +825,9 @@ func processPayload(_ payload: MXMetricPayload) {
         logMetric("cpu_instructions", value: instructionsRetired)
     }
 
-    // Location metrics
-    if let location = payload.locationActivityMetrics {
-        let backgroundLocationTime = location.cumulativeBackgroundLocationTime
+    // Background location time (MXAppRunTimeMetric)
+    if let appTime = payload.applicationTimeMetrics {
+        let backgroundLocationTime = appTime.cumulativeBackgroundLocationTime
         logMetric("background_location_seconds", value: backgroundLocationTime)
     }
 

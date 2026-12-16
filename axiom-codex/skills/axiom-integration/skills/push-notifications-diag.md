@@ -335,10 +335,10 @@ Live Activity not updating from push?
 │  └─ Correct → continue
 │
 ├─ Content-state matches ActivityAttributes.ContentState?
-│  ├─ JSON keys match Swift property names exactly?
+│  ├─ JSON keys match ContentState's coding keys (property names unless CodingKeys renames them)?
 │  │  └─ Mismatch? → Decoding fails silently
-│  └─ Using custom CodingKeys or JSONEncoder strategies?
-│     └─ Custom strategies NOT supported — use default key encoding
+│  └─ Using custom JSONEncoder key or date strategies?
+│     └─ Not supported — the system decodes with default strategies
 │
 ├─ Push token being sent to server?
 │  ├─ Observing pushTokenUpdates on the Activity?

@@ -550,7 +550,7 @@ Profile scrolling, animations, memory, and CPU with Instruments (Time Profiler, 
 
 ### Backward Compatibility
 
-Add `UIDesignRequiresCompatibility = true` to Info.plist to keep the pre-Liquid-Glass appearance temporarily (previous blur/material styles). The system ignores the key on OS 27; it still applies on 26.x (measured on iOS). Migration strategy: audit in a build without the key, update incrementally, remove the key. Details: `skills/liquid-glass.md` (Backward Compatibility).
+Add `UIDesignRequiresCompatibility = true` to Info.plist to keep the pre-Liquid-Glass appearance temporarily (previous blur/material styles). In an app built with Xcode 27.3, the system ignores the key on OS 27; it still applies on 26.x (measured on iOS). Migration strategy: audit in a build without the key, update incrementally, remove the key. Details: `skills/liquid-glass.md` (Backward Compatibility).
 
 ---
 

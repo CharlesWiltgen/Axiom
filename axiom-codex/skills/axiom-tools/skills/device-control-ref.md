@@ -36,8 +36,8 @@ configures devices from the command line. `xcrun devicectl list devices` returns
 inventory of physical devices *and* simulators**, distinguished by a `Reality` column
 (`physical` / `simulated`).
 
-Xcode 27.3's devicectl includes the `appResize` family (below), `devicectl device settings
-voiceover`, and `reboot`, which `simctl` and `devicectl` can both use to reboot a simulator.
+Xcode 27.3's devicectl includes the `appResize` family (below) and `devicectl device settings
+voiceover`; `xcrun devicectl device reboot` and `xcrun simctl reboot` both reboot a simulator.
 
 ```bash
 # Unified inventory: physical + simulated (--json-output for CI)
@@ -107,7 +107,7 @@ CI order is unchanged at the front: simctl or xcodebuild boots the sim → devic
 | `device info displays` | works (verified) | bounds, pointScale, nativeSize, `framebufferMaskIdentifier` (exact JSON keys) |
 | `device capture screenshot` / `screenrecording` | works (verified) | PNG / H.264 `.mp4` capture, sim or device — see Screen capture below |
 | `device orientation set` / `get` (also `rotate`) | works (verified) — **except iPhone Duo**, see Rotating a simulator | rotate a sim headlessly; simctl has no rotate verb |
-| `device motion hinge-angle` | works, read-only | streams the hinge angle (0° closed, 180° open) for 60 s by default; nothing in devicectl or simctl sets it. A UI test can set it: `XCUIDevice.shared.hinge?.angle` (radians) — axiom-swiftui (skills/iphone-duo.md) |
+| (no hinge command) | — | Neither devicectl nor simctl reads or sets iPhone Duo's hinge angle. A UI test sets it: `XCUIDevice.shared.hinge?.angle` (radians) — axiom-swiftui (skills/iphone-duo.md) |
 | `device settings biometrics [--enable\|--disable]` | works (verified) | enroll / unenroll Face ID / Touch ID |
 | `device simulate biometrics --success\|--failure` | works (verified) | drive a match / no-match |
 | `device settings appearance --mode light\|dark` | works (verified) | force Dark/Light; also `--look-and-feel clear\|tinted`, text size, contrast |
@@ -179,8 +179,8 @@ xcrun devicectl device capture screenrecording -d <udid> --destination clip.mp4 
 | `--duration <s>` | — | auto-stop after N seconds | omit = record until SIGINT |
 | `--wake-display` / `--no-wake-display` | — | default `--wake-display` | turns the display on for the recording; a device with its screen off records nothing |
 
-Verified on a booted iOS 26.5 simulator (screenshot → 1206×2622 PNG; screen recording → h264
-`.mp4`). The physical-device path uses the same command
+Verified on booted simulators (screenshot → 1206×2622 PNG on iOS 26.5; `screenrecording` → h264
+`.mp4` on iOS 27.3). The physical-device path uses the same command
 and `-d` selector by design; it was not re-verified here against wired hardware.
 
 ### Fallbacks (simulator-only)

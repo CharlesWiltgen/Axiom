@@ -113,7 +113,7 @@ Xcode has one byte layout, and a generic JSON writer rewrites the whole file —
 | Keys inside an entry | sorted by code point |
 | Keys of the top-level `strings` map | `localizedStandardCompare` order |
 
-**Top-level key order.** The Xcode editor's order matches Foundation's `localizedStandardCompare`, which is punctuation-aware: measured across two editor-written revisions of the same 1,086- and 1,447-key catalog, that comparison had 0 violations while plain code-point order had 139 and 212. `xcstringstool sync` and the String Catalog MCP tools outside Xcode use the editor's order too, on macOS 27.3; on an older macOS, `sync` sorts by code point and re-sorts every key.
+**Top-level key order.** The Xcode editor's order matches Foundation's `localizedStandardCompare`, which is punctuation-aware: measured across two editor-written revisions of the same 1,086- and 1,447-key catalog, that comparison had 0 violations while plain code-point order had 139 and 212. `xcstringstool sync` and the String Catalog MCP tools outside Xcode use the editor's order too on macOS 27.3; on an earlier macOS, `sync` sorts by code point and re-sorts every key of an editor-maintained catalog, so match whichever order the file already uses.
 
 **`xcstringstool` ships with Xcode** and is the headless path in and out of a catalog. It is not on `PATH`; run it through `xcrun`:
 
