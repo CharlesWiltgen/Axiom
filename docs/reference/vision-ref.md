@@ -61,12 +61,12 @@ Questions you can ask your assistant that will draw from this reference:
 - `VNDetectBarcodesRequest`, symbologies, revisions, `VNBarcodeObservation`
 
 ### Scanners and Documents
-- `DataScannerViewController` (not Mac Catalyst): availability, data types, delegate, async stream, custom highlights
+- `DataScannerViewController` (iPhone and iPad only): availability, data types, delegate, async stream, custom highlights
 - `VNDocumentCameraViewController`, `VNDocumentCameraScan`
 - `VNDetectDocumentSegmentationRequest`, `RecognizeDocumentsRequest`, `DocumentObservation`, tables, detected data types
 
 ### Visual Intelligence (iPhone; iPad and Mac from the 27 releases)
-- `SemanticContentDescriptor`, `IntentValueQuery`, display representations, deep links
+- `SemanticContentDescriptor`, `IntentValueQuery`, display representations, opening results with `OpenIntent`
 - The `semanticContentSearch` schema for "More results", and feature-print matching
 - System store integrations through EventKit, Contacts, and HealthKit
 
