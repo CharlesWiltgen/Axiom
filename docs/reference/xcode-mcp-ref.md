@@ -13,7 +13,7 @@ Use this reference when:
 - Looking up the exact parameter list for a specific MCP tool
 - Checking the return-shape contract for `BuildProject`, `RunAllTests`, `RenderPreview`, or any other tool
 - Verifying which parameters are required versus optional
-- Working out why a call failed with `workspaceIdentifier is required for this action`
+- Working out why a call failed with `workspaceIdentifier is required`
 - Choosing between near-equivalent tools (`RunAllTests` vs `RunSomeTests`, `GetBuildLog` vs `XcodeRefreshCodeIssuesInFile`, `StringCatalogReadMetadata` vs `StringCatalogTranslationContext`)
 - Bootstrapping a headless session — opening, creating, or listing workspaces
 - Wondering why a tool you expected is missing from `tools/list`

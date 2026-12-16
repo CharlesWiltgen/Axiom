@@ -12,7 +12,7 @@ How to use Xcode's MCP tools in iterative workflows, from targeting a workspace 
 Use this skill when:
 - Building, testing, or previewing a project via MCP tools rather than `xcodebuild`
 - Starting work with no workspace open — the normal headless case
-- A call fails with `workspaceIdentifier is required for this action`
+- A call fails with `workspaceIdentifier is required`
 - `XcodeRead`, `XcodeUpdate` or another file tool is missing, or a tool asks for `tabIdentifier`
 - Translating a String Catalog with Xcode's localization tools
 - Reading code coverage after a test run

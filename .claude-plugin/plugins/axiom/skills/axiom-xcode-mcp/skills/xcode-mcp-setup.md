@@ -219,7 +219,7 @@ xcrun mcpbridge run-agent claude --model opus -p "fix the failing test"
 xcrun mcpbridge run-agent --dry-run claude
 
 # Launch without injecting Xcode's MCP tools
-xcrun mcpbridge run-agent claude --no-xcode-tools
+xcrun mcpbridge run-agent --no-xcode-tools claude
 ```
 
 **`xcrun agent` is a top-level alias for `xcrun mcpbridge run-agent`** `OS27`. Both spellings
@@ -230,7 +230,7 @@ Use `run-agent` when you want one command that both authorizes and starts the ag
 
 ### Exporting Xcode's Skill Bundles `OS27`
 
-Xcode ships built-in skill bundles — the expertise it injects for tasks like localization and accessibility. Export every globally available `SKILL.md` bundle to disk to inspect what guidance Xcode's agent works from, or to reuse those bundles elsewhere:
+Xcode ships built-in skill bundles — the expertise it injects for tasks like App Intents, SwiftUI and xctrace. Export every globally available `SKILL.md` bundle to disk to inspect what guidance Xcode's agent works from, or to reuse those bundles elsewhere:
 
 ```bash
 xcrun agent skills export                                   # writes ./xcode-skills
@@ -347,7 +347,7 @@ digraph troubleshoot {
 | Tools target wrong project | Multiple workspaces open | Call `XcodeListWorkspaces`, pass the right `workspaceIdentifier` (attached: `tabIdentifier` from `XcodeListWindows`) |
 | Repeated permission prompts | Unsigned agents get time-boxed grants; "Always allow" still expires | Expected — re-approve, or run a signed agent binary |
 | Cursor/strict client errors | Not missing `structuredContent`: every response carries it | Don't add a proxy; inspect the client's own error |
-| `xcrun: error: unable to find utility "mcpbridge"` (or `"mcp-server"`) | `xcrun` resolves to an Xcode other than 27.3 | `xcode-select -p`; point it, or `DEVELOPER_DIR`, at Xcode 27.3 |
+| `xcrun: error: unable to find utility "mcpbridge"` (or `"mcp-server"`) | `xcrun` resolves to an Xcode that lacks it (`mcp-server` first shipped in Xcode 27) | `xcode-select -p`; point it, or `DEVELOPER_DIR`, at Xcode 27.3 |
 | Server unresponsive after a stuck call | A blocked call stalls the session | Confirm no other client needs the service, then `xcrun mcp-server stop` followed by `xcrun mcp-server open <path>`; reconnect and rediscover workspace identifiers |
 | Slow tool calls | Large project indexing | Wait for indexing to complete |
 
@@ -371,7 +371,7 @@ Agents you launch *in* Xcode — the coding assistant, or one started with `run-
 
 ## Resources
 
-**Docs**: /xcode/mcp-server, /xcode/giving-external-agents-access-to-xcode, /xcode/extending-and-customizing-agents, /xcode/coding-intelligence
+**Docs**: /xcode/giving-external-agents-access-to-xcode, /xcode/extending-and-customizing-agents, /xcode/coding-intelligence
 
 **WWDC**: 2026-258, 2026-259
 

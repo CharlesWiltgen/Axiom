@@ -81,7 +81,7 @@ axe tap --label "Login" --tap-style physical --udid $UDID
 
 ## Documentation Scope
 
-This page documents the `axe-ref` skill (in the `axiom-xcode-mcp` suite), a guide to direct AXe workflows. AXe handles UI interaction only; for device lifecycle, permissions, push notifications, and deep links, see [Device Control](/reference/device-control-ref).
+This page documents the `axe-ref` skill (in the `axiom-xcode-mcp` suite), a guide to direct AXe workflows. AXe is mainly for UI interaction; for booting devices, permissions, push notifications, and deep links, see [Device Control](/reference/device-control-ref).
 
 ## Related
 
