@@ -14,7 +14,7 @@ Use when you're experiencing:
 - Web sheet appears but merchant validation fails — the most common single web-integration blocker after domain verification
 - Sheet completes but PSP rejects authorization (decryption or production-key issues)
 - Tap to Pay button greyed, `isSupported` returns false, or the entitlement request is stuck in "Submitted" status
-- Tap to Pay never reaches `readyForTap`, or the first read after foreground hangs indefinitely
+- Tap to Pay never reaches `readyForTap`, or reads stop working after the app returns to the foreground
 - `.pkpass` file won't import — Wallet shows nothing, "invalid pass," or silently fails
 - Pass imports but APNs-pushed updates don't reach the device
 - Apple Pay payment succeeded with `PKPaymentOrderDetails` set but the order never appears in Wallet
@@ -45,15 +45,15 @@ The skill organizes failure modes by symptom branch. Each branch covers the full
 | Web merchant validation fails | Domain not verified, wrong cert type (Merchant Identity vs Payment Processing), cert expired, validation called from browser, session inspected/modified, sandbox vs production endpoint mismatch |
 | PSP rejects post-auth | Wrong CSR uploaded for Payment Processing Cert, cert not activated after creation (the two-stage workflow's second stage skipped), production vs sandbox key mismatch, `applicationData` hash doesn't match |
 | Tap to Pay entitlement stuck | Org vs individual account, distribution entitlement not re-requested, per-extension request missing, region mismatch; 7-business-day rule before opening an Apple Developer Support case |
-| Tap to Pay never `readyForTap` | `prepare()` not called on foreground (95% of cases), PSP token expired, reader created but events stream never emits |
-| Wallet pass won't import | Missing WWDR Intermediate cert (most common), wrong WWDR generation, manifest missing files, identifier mismatch, team mismatch, `.DS_Store` in bundle, expired cert, PEM/p12/DER format confusion, dates not ISO 8601 |
+| Tap to Pay never `readyForTap` | `prepare()` not called on foreground (check first), PSP token expired, reader created but events stream never emits |
+| Wallet pass won't import | Missing WWDR Intermediate cert (most common), wrong or expired WWDR intermediate, manifest missing files, identifier mismatch, team mismatch, `.DS_Store` in bundle, expired cert, PEM/p12/DER format confusion, dates not ISO 8601 |
 | Pass updates don't arrive | Malformed `webServiceURL`, token shorter than 16 chars, APNs cert confusion (use the Pass Type ID Cert, not a separate one), wrong push topic, updated pass not re-signed |
 | Order won't add | Wrong cert (Order Type ID Cert vs Pass Type ID Cert vs Apple Pay Merchant Cert), order package not signed, `PKPaymentOrderDetails` set via init parameter, token too short, webServiceURL returns 4xx/5xx |
 | Order updates don't arrive | Wrong APNs cert (use Order Type ID Cert), wrong push topic (= order type identifier), webServiceURL 4xx/5xx, updated package not re-signed |
 | App Review rejection (payment-related) | Wrong rail (IAP for physical goods or Apple Pay for digital content), AUG parity violation, AUG primary-option violation, custom button mimicking Apple Pay branding, Tap to Pay label for non-payment actions, donations collected by non-approved app |
 | Sandbox vs production | Sandbox transactions decline pre-fulfillment by design; production needs production keys plus activated certs |
 
-The skill includes a **Quick-Reference Crisis Card** for production triage — the probability-weighted first checks for each symptom (e.g. "Tap to Pay first-tap hangs → 95% chance `prepare()` not called on foreground"), plus the curl-test-first incident-response sequence for web merchant validation.
+The skill includes a **Quick-Reference Crisis Card** for production triage — the first checks for each symptom, in order (e.g. "Tap to Pay first-tap hangs → check first that `prepare()` runs on every foreground"), plus the curl-test-first incident-response sequence for web merchant validation.
 
 ## Related
 

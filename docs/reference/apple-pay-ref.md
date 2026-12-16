@@ -16,7 +16,7 @@ Use this reference when:
 - Looking up `PKContactField` cases and the deprecated `PKAddressField` it replaces
 - Decrypting a `PKPaymentToken.paymentData` server-side (EC_v1 with AES-256-GCM, or RSA_v1 with AES-128-GCM)
 - Picking a `PKPaymentButtonType` for the SwiftUI `PayWithApplePayButton`
-- Mapping the watchOS `WKInterfacePaymentButton` flow to the iOS API surface
+- Mapping the watchOS payment flow (`PayWithApplePayButton`, or the legacy `WKInterfacePaymentButton`) to the iOS API surface
 - Verifying the PKCS #7 detached signature on a payment token
 
 ## Example Prompts
@@ -34,10 +34,10 @@ Questions developers ask that this reference answers:
 ## What's Covered
 
 - **Core classes** – `PKPaymentAuthorizationController` (preferred), `PKPaymentAuthorizationViewController`, `PKPaymentRequest`, `PKPayment`, `PKPaymentToken`, `PKContact`, `PKPaymentMethod`
-- **Delegate protocols** – `PKPaymentAuthorizationControllerDelegate` and the View Controller variant; the change-callback update types (`PKPaymentRequestShippingContactUpdate`, etc.) and 30-second response window
-- **Payment-request variants** – `PKRecurringPaymentRequest`, `PKAutomaticReloadPaymentRequest`, `PKDeferredPaymentRequest`, `multiTokenContexts: [PKPaymentTokenContext]`, `applePayLaterAvailability`; the mutual-exclusion rule
+- **Delegate protocols** – `PKPaymentAuthorizationControllerDelegate` and the View Controller variant; the change-callback update types (`PKPaymentRequestShippingContactUpdate`, etc.); `presentationWindow(for:)`, required on macOS, Mac Catalyst and visionOS
+- **Payment-request variants** – `PKRecurringPaymentRequest`, `PKAutomaticReloadPaymentRequest`, `PKDeferredPaymentRequest`, `multiTokenContexts: [PKPaymentTokenContext]`; the mutual-exclusion rule among those four; the `applePayLaterAvailability` opt-out
 - **Merchant info** – `merchantIdentifier`, `merchantCapabilities`, `merchantCategoryCode` (WWDC24, ISO 18245), `applicationData`
-- **Networks and capabilities** – `PKPaymentNetwork` cases per region, `PKPaymentRequest.availableNetworks()`, `supportedCountries`, `unsupportedPrimaryAccountIdentifiers` (27 releases), the Bancomat naming flip-flop
+- **Networks and capabilities** – `PKPaymentNetwork` cases per region, `PKPaymentRequest.availableNetworks()`, `supportedCountries`, `unsupportedPrimaryAccountIdentifiers` (27 releases), `.pagoBancomat` over the deprecated `.bancomat`
 - **Summary items** – `PKPaymentSummaryItem` plus the recurring, deferred, automatic-reload, disbursement, and instant-funds-out variants
 - **Contact fields** – `PKContactField` cases; pre-population via `billingContact` and `shippingContact`; pre-auth redaction
 - **Shipping** – `PKShippingMethod`, `PKShippingType`, `PKShippingContactEditingMode`, `PKDateComponentsRange` (WWDC21) for delivery windows
@@ -47,11 +47,12 @@ Questions developers ask that this reference answers:
 - **Payment token format** – JSON shape of `paymentData`, EC_v1 (AES-256-GCM) vs RSA_v1 (AES-128-GCM), 16-null-byte IV with no AAD, six-step verification and decryption sequence
 - **Decrypted payment-data shape** – `applicationPrimaryAccountNumber` (DPAN), `applicationExpirationDate`, `currencyCode`, `transactionAmount`, `paymentDataType`, multi-token `authenticationResponses`
 - **In-app sequence diagram** – the 17-step flow from button tap to result animation
-- **Apple Pay Later API** (WWDC23, US-only) — `PKPayLaterUtilities`, `PKPayLaterView`/`PayLaterView`, `applePayLaterAvailability`
-- **watchOS** – `WKInterfacePaymentButton`, no shipping picker, short summary items
-- **visionOS** – identical API surface, Optic ID modality
+- **Apple Pay Later API** (WWDC23, US-only) – `PKPayLater.validate(amount:currency:)`, `PKPayLaterView`/`PayLaterView`, `applePayLaterAvailability`
+- **`ApplePayMerchandisingView`** (new in iOS 27, iOS and iPadOS only) – a separate pre-checkout view for Pay Later promotional information from payment partners, configured by amount, currency, merchant region and partner list; no region restriction is documented
+- **watchOS** – SwiftUI `PayWithApplePayButton` (legacy `WKInterfacePaymentButton`), no shipping picker, short summary items, no coupon or multi-token support
+- **visionOS** – the iOS payment-sheet API plus the required `presentationWindow(for:)` delegate method; Optic ID modality; `ApplePayMerchandisingView` unavailable
 - **Capability detection** – `canMakePayments()`, `canMakePayments(usingNetworks:)`, `canMakePayments(usingNetworks:capabilities:)`
-- **Deprecations to avoid** – `requiredShippingAddressFields`, `PKAddressField`, country-specific merchant validation URLs, `canMakePaymentsWithActiveCard()` (web)
+- **Deprecations to avoid** – `requiredShippingAddressFields`, `PKAddressField`, legacy per-pod merchant validation hosts, `canMakePaymentsWithActiveCard()` (web)
 
 ## Documentation Scope
 

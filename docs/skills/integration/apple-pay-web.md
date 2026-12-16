@@ -5,17 +5,17 @@ description: Apple Pay on the web — merchant identity certificate, domain veri
 
 # Apple Pay on the Web
 
-Discipline-enforcing skill for Apple Pay on websites. Web setup is materially different from native — a separate Merchant Identity Certificate, domain registration plus verification, server-side merchant validation via two-way TLS, and (since iOS 18) third-party browser support through scan-to-pay. Expect web to take 2-3x the certificate and domain time of a native integration.
+Discipline-enforcing skill for Apple Pay on websites. Web setup is materially different from native — a separate Merchant Identity Certificate, domain registration plus verification, server-side merchant validation via two-way TLS, and (since WWDC24) third-party browser support through scan-to-pay. Expect web to take 2-3x the certificate and domain time of a native integration.
 
 ## When to Use
 
 Use this skill when:
 - Adding Apple Pay to a website using Apple Pay JS (`ApplePaySession`) or the W3C Payment Request API
 - Setting up a Merchant Identity Certificate, domain verification, or `.well-known/apple-developer-merchantid-domain-association.txt`
-- Implementing server-side `onmerchantvalidation` against `apple-pay-gateway.apple.com` with two-way TLS
+- Implementing server-side merchant validation (`onvalidatemerchant`) against `apple-pay-gateway.apple.com` with two-way TLS
 - Choosing between the JS SDK custom-element button and a legacy CSS-implemented button
-- Enabling Apple Pay on Chrome, Edge, Firefox, or Brave on iOS 18+ via scan-to-pay
-- Switching from `canMakePaymentsWithActiveCard()` (deprecated WWDC24) to `applePayCapabilities()`
+- Enabling Apple Pay in third-party browsers such as Chrome, Edge, or Firefox via scan-to-pay
+- Switching from `canMakePaymentsWithActiveCard()` (superseded WWDC24) to `ApplePaySession.applePayCapabilities()`
 - Diagnosing a production incident where merchant validation suddenly fails
 - Complying with the AUG parity rule and primary-option rule
 
@@ -33,16 +33,16 @@ Real questions developers ask that this skill answers:
 
 ## What This Skill Provides
 
-- **Why web setup is different** – the three web-only requirements that native doesn't need: Merchant Identity Certificate, domain registration plus verification, server-side merchant validation
+- **Why web setup is different** – the three web requirements that iOS, iPadOS, watchOS and visionOS apps don't need (Mac and Catalyst apps use the Merchant Identity Certificate for merchant validation too): Merchant Identity Certificate, domain registration plus verification, server-side merchant validation
 - **Pre-flight web checklist** – HTTPS plus TLS 1.2+, domain registered and verified, Merchant Identity Certificate exported and split into PEM crt and key, curl test against `apple-pay-gateway-cert.apple.com`, Apple IP allowlist on egress
-- **API choice** – Apple Pay JS (`ApplePaySession`) for Safari only, Payment Request API for cross-browser including third-party browsers on iOS 18+
+- **API choice** – Apple Pay JS (`ApplePaySession`) in Safari and, through the Apple Pay JS SDK, third-party browsers; or the W3C Payment Request API
 - **Button rendering** – JS SDK custom element (`<apple-pay-button>`) works on third-party browsers; CSS-implemented buttons don't. SDK 1.2.0+ required for scan-to-pay
-- **Capability detection** – `applePayCapabilities()` returns one of four `paymentCredentialStatus` values; the HIG/AUG rule that mandates pre-selection when `paymentCredentialsAvailable`
+- **Capability detection** – `ApplePaySession.applePayCapabilities()` returns one of four `paymentCredentialStatus` values; the HIG/AUG rule that makes Apple Pay the primary option when `paymentCredentialsAvailable`
 - **Merchant validation flow** – server-only `POST /paymentSession` with two-way TLS, opaque session JSON passed through verbatim, single-use 5-minute expiry, sandbox vs production endpoint discipline
 - **Payment request construction** – decimal-precise string amounts (never JS Number), differences between Apple Pay JS and Payment Request API forms
 - **Variants** – `recurringPaymentRequest`, `automaticReloadPaymentRequest`, `deferredPaymentRequest`, web disbursements (WWDC24) with `supportsInstantFundsOut`
 - **Platform limits** – in-app web pages use `SFSafariViewController`; Apple Pay isn't available in macOS Safari in China
-- **Third-party browser scan-to-pay** – iOS 18 QR-handoff flow; requires SDK button at version 1.2.0+
+- **Third-party browser scan-to-pay** – people scan a code with an iPhone or iPad to pay; requires SDK button at version 1.2.0+
 - **30-second production triage** – the curl-test-first incident-response sequence and named anti-actions (don't re-issue cert before curl, don't bounce servers as first move)
 
 ## Related

@@ -58,7 +58,7 @@ digraph styles {
 | `storeCard` | Loyalty card, store balance, gift card |
 | `generic` | Anything that doesn't fit a typed style |
 
-A pass declares **exactly one** of these style keys. They are mutually exclusive.
+A pass declares **exactly one** of these style keys. They are mutually exclusive — except that an `OS27` `posterGeneric` pass may also carry a legacy style key as its fallback (see `wallet-passes-ref.md`).
 
 **Poster Event Ticket (iOS 18+)** is *not* a separate style key — it's a rendering scheme layered on top of `eventTicket`. Opt in via the top-level `preferredStyleSchemes: ["posterEventTicket"]` plus rich semantic tags + poster art. **Not compatible with QR/barcode-only entry** — pair with NFC or fall back to legacy event-ticket rendering. See § "iOS 18 Poster Event Ticket Migration" below.
 
@@ -108,7 +108,7 @@ Double-click the `.cer` to add it to Keychain. The private key generated in Step
 
 The PKCS #7 signature must include Apple's WWDR (Worldwide Developer Relations) Intermediate Certificate as an `extracerts` entry. This is the cert that signs the leaf Pass Type ID Certificate.
 
-Download from `apple.com/certificateauthority/`. Use the **current** WWDR intermediate (G6 as of writing; verify expiry — it rotates every several years).
+Download from `apple.com/certificateauthority/`, which lists several unexpired generations (G2–G6). Use the one that **issued your Pass Type ID Certificate** — read the leaf's issuer with `openssl x509 -noout -issuer -in pass_cert.pem` — and track its expiry.
 
 > **Common signing failure: "missing WWDR cert".** Pass type cert is a leaf. Without the WWDR intermediate in `extracerts`, Wallet can't validate the signature chain. The pass imports as "invalid."
 
@@ -138,7 +138,7 @@ PKCS #7 detached signature of `manifest.json`:
 | Signed data | `manifest.json` bytes |
 | Signing key | Pass Type ID Certificate's private key (RSA) |
 | `extracerts` | Apple WWDR Intermediate Certificate |
-| Hash algorithm | SHA-1 (OpenSSL default; matches the SHA-1 manifest hashes). Wallet also accepts SHA-256 — pass `-md sha256` if your environment requires it. |
+| Hash algorithm | SHA-256 — what `openssl smime -sign` uses by default (OpenSSL 3.x/4.x and macOS LibreSSL). The signature digest is independent of the SHA-1 hashes inside `manifest.json`. |
 | **Detached** | Yes (the `signature` file does **not** contain the manifest itself, only the signed envelope) |
 | **S/MIME signing-time attribute** | Required |
 
@@ -166,10 +166,10 @@ openssl smime -binary -sign \
 
 ```bash
 cd path/to/pass-bundle
-zip -r ../my.pkpass . -x ".DS_Store"
+zip -r ../my.pkpass . -x "*.DS_Store"
 ```
 
-Note the `-x ".DS_Store"` exclusion — `.DS_Store` files include themselves in the manifest = invalid pass. macOS creates them automatically; you must exclude during zip.
+Note the `-x "*.DS_Store"` exclusion — Apple says not to include metadata files such as `.DS_Store` in the manifest or the distributable pass. macOS creates them automatically, in subfolders too: the bare pattern `-x ".DS_Store"` drops only the top-level one and leaves `en.lproj/.DS_Store` in the zip. Leave them out of the manifest as well.
 
 ### Step 8 — Test on Simulator
 
@@ -223,7 +223,7 @@ The web service lets you push pass changes (gate change, time change, balance ch
 }
 ```
 
-`authenticationToken` is per-pass and per-user; rotate when needed. Apple specifies **at least 16 characters** — a long random token (32+ chars from a CSPRNG) is the safe default.
+`authenticationToken` is per-pass and per-user, and an updated pass **cannot change it** (Apple: you can update anything in a pass except the authentication token and serial number) — to change a token, issue a new pass with a new serial number. Apple specifies **at least 16 characters** — a long random token (32+ chars from a CSPRNG) is the safe default.
 
 ### Required HTTPS endpoints (Apple-defined)
 
@@ -235,7 +235,7 @@ The web service lets you push pass changes (gate change, time change, balance ch
 | GET | `/v1/passes/{passTypeIdentifier}/{serialNumber}` | Fetch latest pass bundle (return updated `.pkpass`) |
 | POST | `/v1/log` | Wallet-side error log relay |
 
-Authentication is via `Authorization: ApplePass <authenticationToken>` header on every request. Validate it.
+Register, unregister and the pass fetch carry an `Authorization: ApplePass <authenticationToken>` header — validate it. The list-updated-passes call carries no token; authenticate it by the `deviceLibraryIdentifier` the device sent at registration. Support `If-Modified-Since` on the pass fetch and return `304 Not Modified` when nothing changed.
 
 ### Update flow
 
@@ -255,8 +255,8 @@ The APNs cert for pass updates is the **same Pass Type ID Certificate** you used
 
 - **Topic:** the pass type identifier (e.g. `pass.com.example.event`)
 - **Production:** `api.push.apple.com:443`
-- **Token-based** (HTTP/2): preferred over legacy binary APNs
-- **Empty payload is allowed** — Wallet doesn't read the payload; the push is just a "go check for updates" trigger
+- **HTTP/2 provider API, authenticated with the Pass Type ID Certificate** — Apple: the push "uses the same certificate and private key that the creator of the pass used to sign the original"
+- **Empty payload** — Apple specifies an empty JSON dictionary; the push is just a "go check for updates" trigger
 
 ### Discipline: only push for time-critical changes
 
@@ -270,7 +270,7 @@ A pass becomes "relevant" — and Wallet surfaces it on the lock screen — base
 
 | Key | Type | Use |
 |-----|------|-----|
-| `relevantDate` | W3C ISO 8601 timestamp | Show pass starting around this time |
+| `relevantDate` | W3C ISO 8601 timestamp | Show pass starting around this time; deprecated in favor of `relevantDates` (an array of `{ date }` or `{ startDate, endDate }` intervals, iOS 18+) — keep `relevantDate` too for older devices |
 | `locations` | array (max 10) of `{ latitude, longitude, altitude?, relevantText? }` | Show pass when user is near any location |
 | `beacons` | array (max 10) of `{ proximityUUID, major?, minor?, relevantText? }` | iBeacon-based proximity (rare; mostly retail) |
 
@@ -309,8 +309,8 @@ iOS 18 introduced `posterEventTicket` — a richer ticket experience with full-b
 
 - Add `preferredStyleSchemes: ["posterEventTicket"]` to the pass
 - Populate **semantic tags** richly: `eventName`, `eventStartDate`, `eventEndDate`, `venueName`, `venueLocation`, `performerNames`, `seats`, etc.
-- Provide **poster art** at the required resolutions (see `wallet-passes-ref.md` image table for `posterEventTicket` specs)
-- Use the **footer color** to declare the action-tile color
+- Provide **poster art** at the required resolutions (see the Wallet HIG, `/design/human-interface-guidelines/wallet`, for poster background specs)
+- Set `footerBackgroundColor` for the footer color
 - Keep `primaryFields` / `secondaryFields` / `auxiliaryFields` populated for backward compatibility — older OS versions render the legacy event ticket layout
 - For NFC-gated entry, add an `nfc` block (requires entitlement)
 
@@ -390,20 +390,20 @@ Localized images go in the `.lproj` directory and override top-level files. Each
 |--------------|--------------|-----|
 | Roll-your-own pass bundling instead of a server library | PKCS #7 detached signature + WWDR + S/MIME signing-time + manifest + zip is fragile to assemble correctly; most signing failures originate here | Use a maintained server library |
 | Forgetting WWDR Intermediate cert in PKCS #7 signature | Pass imports as "invalid" — chain doesn't verify | Pass `-certfile WWDR.pem` to OpenSSL or equivalent in your library |
-| Including `.DS_Store` in the bundle | Manifest hashes a file Wallet rejects | `zip -x ".DS_Store"` |
-| Embedding text in images | Images don't render on Apple Watch; text isn't accessible to VoiceOver | Use `pass.json` fields for text |
-| Putting essential info in fields that don't appear on Apple Watch | Watch shows primary + secondary fields only — back fields, thumbnail, footer don't surface | Put critical info in primary/secondary |
+| Including `.DS_Store` in the bundle | Apple: metadata files don't belong in the manifest or the pass | `zip -r … -x "*.DS_Store"` (also catches subfolders) |
+| Embedding text in images | The thumbnail doesn't appear on Apple Watch and the strip image is cropped; text in images isn't accessible to VoiceOver | Use `pass.json` fields for text |
+| Putting essential info where Apple Watch doesn't show it | Watch shows header, primary, secondary and auxiliary fields, the footer image and the barcode, and crops the strip image — not the thumbnail image or the back of the pass | Put critical info in front-of-pass fields, not back fields |
 | Modifying the APNs cert separately from pass-type cert | They're the same cert; you reuse it | One cert, two purposes |
 | Using deprecated `barcode` (singular) without `barcodes` array | Doesn't render on iOS 9+ | Use `barcodes` array |
 | Setting `webServiceURL` without an authenticationToken | Wallet won't register | Provide both, or neither |
 | `authenticationToken` shorter than 16 chars | Apple specifies ≥16 chars; non-conforming tokens are rejected at registration in practice | Generate ≥16 chars (32+ recommended) per pass |
-| Wrong WWDR generation (using G4 when G6 is current) | Chain doesn't verify | Use the current WWDR Intermediate from `apple.com/certificateauthority/` |
+| Wrong WWDR generation (not the one that issued your Pass Type ID cert) | Chain doesn't verify | Include the WWDR Intermediate named as your leaf's issuer (`openssl x509 -noout -issuer -in pass_cert.pem`) |
 | Using `file://` prefix in OpenSSL paths from server bindings | OpenSSL bindings in PHP / Node sometimes need it; sometimes break with it | Strip when calling OpenSSL directly; check binding-specific behavior |
 
 ## Pre-Build Pre-Flight Checklist
 
 - [ ] All required `pass.json` keys present (`formatVersion`, `passTypeIdentifier`, `serialNumber`, `teamIdentifier`, `organizationName`, `description`)
-- [ ] Exactly one style key present (`boardingPass` / `eventTicket` / `coupon` / `storeCard` / `generic`)
+- [ ] Exactly one style key present (`boardingPass` / `eventTicket` / `coupon` / `storeCard` / `generic` / `OS27` `posterGeneric`), or `posterGeneric` plus one legacy key as its fallback
 - [ ] If using poster-event-ticket rendering: `preferredStyleSchemes: ["posterEventTicket"]` set on an `eventTicket` pass; semantic tags + poster art populated
 - [ ] `passTypeIdentifier` matches your Pass Type ID Certificate
 - [ ] `teamIdentifier` matches your Apple Developer Team ID
@@ -422,7 +422,7 @@ Localized images go in the `.lproj` directory and override top-level files. Each
 - [ ] `webServiceURL` is HTTPS (not HTTP)
 - [ ] `authenticationToken` is ≥16 chars and unique per pass instance
 - [ ] All five Apple-defined endpoints implemented
-- [ ] Each endpoint validates the `Authorization: ApplePass <token>` header
+- [ ] Register, unregister and pass-fetch validate the `Authorization: ApplePass <token>` header; the serial-numbers call is checked against the registered `deviceLibraryIdentifier`
 - [ ] APNs configured with the **same** Pass Type ID Certificate
 - [ ] APNs topic = pass type identifier
 - [ ] Push test: a known-registered device receives a push and your server logs the GET /devices/.../registrations call

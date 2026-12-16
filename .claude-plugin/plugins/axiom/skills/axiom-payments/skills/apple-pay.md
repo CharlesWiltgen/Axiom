@@ -68,9 +68,9 @@ request.requiredShippingContactFields = [.name, .postalAddress]
 request.requiredBillingContactFields = [.postalAddress]
 ```
 
-**`PKPaymentSummaryItem.amount` is `NSDecimalNumber`, not `Double`.** Use `NSDecimalNumber(string:)` from a string, or `NSDecimalNumber(decimal:)` from a Swift `Decimal`. Passing a Double literal won't compile. Wrong amount precision is the single most common Apple Pay integration bug — currency math from `Double` is the root cause.
+**`PKPaymentSummaryItem.amount` is `NSDecimalNumber`, not `Double`.** Use `NSDecimalNumber(string:)` from a string, or `NSDecimalNumber(decimal:)` from a Swift `Decimal`. A `Double` variable won't compile (`cannot convert value of type 'Double' to expected argument type 'NSDecimalNumber'`), but a bare literal such as `amount: 89.99` does — through `NSNumber`'s float-literal conformance, which goes via binary floating point. Wrong amount precision is the single most common Apple Pay integration bug — currency math from `Double` is the root cause.
 
-Privacy discipline: only request fields you actually need to fulfil the order. The HIG penalizes over-collection.
+Privacy discipline: only request fields you actually need to fulfil the order.
 
 The **last** summary item is the line displayed next to "Pay" on the sheet, and the **label** is the business name customers see. If you are an intermediary, format as `"Pay [End_Merchant] (via [Your_Business])"` per HIG and `apple-pay-vs-iap.md`.
 
@@ -91,8 +91,8 @@ Use these instead of rolling your own subscription billing. Without `PKRecurring
 
 WWDC23 introduced two complementary surfaces for Apple Pay Later:
 
-- **Pre-checkout merchandising** via `PKPayLaterView` (UIKit) / `PayLaterView` (SwiftUI). Place on product / cart pages to indicate "Pay Later available" *before* the customer initiates checkout. Gate display with the free `PKPayLaterValidateAmount(_:currencyCode:completion:)` function from PassKit's `PKPayLaterValidator.h` (iOS-only); the completion block receives a `BOOL eligible`.
-- **Per-request gating** via `applePayLaterAvailability` (current and supported on iOS, macOS, watchOS and visionOS — not deprecated in the iOS 26.5 SDK). When you set it, `.unavailable` requires an associated `Reason`:
+- **Pre-checkout merchandising** via `PKPayLaterView` (UIKit) / `PayLaterView` (SwiftUI). Place on product / cart pages to indicate "Pay Later available" *before* the customer initiates checkout. Gate display with `await PKPayLater.validate(amount:currency:)`, which returns a `Bool`. The validator and both views are unavailable on macOS, Mac Catalyst, tvOS and watchOS. The underlying C function `PKPayLaterValidateAmount` is refined for Swift and can't be called by that name. The separate SwiftUI `ApplePayMerchandisingView` `OS27` is iOS/iPadOS-only; see `apple-pay-ref.md`.
+- **Per-request gating** via `applePayLaterAvailability` (available on iOS, macOS, watchOS and visionOS; not deprecated). When you set it, `.unavailable` requires an associated `Reason`:
 
 ```swift
 request.applePayLaterAvailability = .unavailable(.itemIneligible)
@@ -128,8 +128,8 @@ Set `merchantCategoryCode` (ISO 18245 four-digit code) when supported card types
 |---------|-----|-------|
 | iOS / iPadOS | `PKPaymentAuthorizationController` (preferred) or `PKPaymentAuthorizationViewController` | Controller is non-UI; ViewController hosts presentation. SwiftUI `PayWithApplePayButton` wraps this. |
 | macOS / Catalyst | `PKPaymentAuthorizationController` with explicit window | Mac/Catalyst use the **web security model**, not native — see Catalyst section. |
-| watchOS | `WKInterfacePaymentButton` | Different API surface; see `apple-pay-ref.md` watchOS section. |
-| visionOS | `PKPaymentAuthorizationController` / SwiftUI button | Identical to iOS API; only auth modality changes (Optic ID). |
+| watchOS | SwiftUI `PayWithApplePayButton` + `PKPaymentAuthorizationController` | No coupon codes, multi-token or recurring / reload / deferred variants; see `apple-pay-ref.md` watchOS section. |
+| visionOS | `PKPaymentAuthorizationController` / SwiftUI button | Same sheet API as iOS, but the delegate must implement `presentationWindow(for:)`; auth is Optic ID. |
 
 ### SwiftUI button (preferred)
 
@@ -147,7 +147,7 @@ PayWithApplePayButton(.buy) {
 
 ```swift
 if PKPaymentAuthorizationController.canMakePayments() {
-    // device hardware supports Apple Pay (Secure Element present)
+    // device can make payments and the user isn't restricted
 }
 
 if PKPaymentAuthorizationController.canMakePayments(usingNetworks: [.visa, .masterCard]) {
@@ -155,7 +155,7 @@ if PKPaymentAuthorizationController.canMakePayments(usingNetworks: [.visa, .mast
 }
 ```
 
-`canMakePayments()` checks **device capability** only — not whether a card is provisioned. `canMakePayments(usingNetworks:)` checks both. Use both.
+`canMakePayments()` checks **device capability and user restrictions** — not whether a card is provisioned. `canMakePayments(usingNetworks:)` checks both. Use both.
 
 **HIG rule:** If `canMakePayments()` returns true, you must show the Apple Pay button. Don't gate it on the user already having a card; the system handles the "no card → set up Wallet" flow.
 
@@ -165,9 +165,9 @@ The system calls your delegate at every customer interaction with the sheet. **R
 
 | Callback | Trigger | What to do |
 |----------|---------|------------|
-| `paymentAuthorizationController(_:didChangeShippingContact:handler:)` | Customer changes shipping address | Recalculate shipping methods + costs + tax, return updated `PKPaymentRequestShippingContactUpdate` with new summary items |
-| `paymentAuthorizationController(_:didChangeShippingMethod:handler:)` | Customer picks a different shipping option | Recalculate total, return `PKPaymentRequestShippingMethodUpdate` |
-| `paymentAuthorizationController(_:didChangePaymentMethod:handler:)` | Customer switches to different card | Recalculate any card-specific fees / discounts, return `PKPaymentRequestPaymentMethodUpdate` |
+| `paymentAuthorizationController(_:didSelectShippingContact:handler:)` | Customer changes shipping address | Recalculate shipping methods + costs + tax, return updated `PKPaymentRequestShippingContactUpdate` with new summary items |
+| `paymentAuthorizationController(_:didSelectShippingMethod:handler:)` | Customer picks a different shipping option | Recalculate total, return `PKPaymentRequestShippingMethodUpdate` |
+| `paymentAuthorizationController(_:didSelectPaymentMethod:handler:)` | Customer switches to different card | Recalculate any card-specific fees / discounts, return `PKPaymentRequestPaymentMethodUpdate` |
 | `paymentAuthorizationController(_:didChangeCouponCode:handler:)` | Customer enters / changes coupon code | Validate, return `PKPaymentRequestCouponCodeUpdate` |
 | `paymentAuthorizationController(_:didAuthorizePayment:handler:)` | Customer confirms with Face/Touch/Optic ID | **This is where you hand the encrypted token to your server.** Return `PKPaymentAuthorizationResult` (`.success` or `.failure(errors:)`) promptly. |
 | `paymentAuthorizationControllerDidFinish(_:)` | Sheet dismissed | Clean up; may or may not have been a successful payment. |
@@ -214,7 +214,7 @@ PKPaymentToken
 ├─ transactionIdentifier — opaque
 └─ paymentData — the encrypted blob
    ├─ data: ciphertext
-   ├─ signature: ECDSA / RSA signature
+   ├─ signature: detached PKCS #7 signature
    ├─ header: { publicKeyHash, ephemeralPublicKey, transactionId }
    └─ version: "EC_v1" (or "RSA_v1" for mainland China)
 ```
@@ -284,7 +284,7 @@ If you must use a custom button (e.g. a generic "Pay" button on a page where mul
 | Use Apple-provided sandbox FPANs | Test cards available per region (US / UK / etc.). For OTP prompts, use `111111`. |
 | Sandbox transactions decline pre-fulfillment by design | This is not a bug. Sandbox is for flow validation, not order completion. |
 | **Test in production with real cards before launch** | The PSP test key won't match the production key. End-to-end with real money on real cards is the only valid pre-launch test. |
-| Test on multiple devices and browsers | Especially since iOS 18+ added third-party browser support; web flows must work outside Safari. |
+| Test on multiple devices and browsers | Especially since WWDC24 added third-party browser support; web flows must work outside Safari. |
 | Map every PKPayment field to your order system | Phone numbers may have `+` prefix; ZIP may be ZIP+4; verify your fulfillment ingest. |
 
 > "Attempting to use these cards with a live production environment will result in your PSP rejecting the transaction." — MIG p.22
@@ -295,22 +295,22 @@ The sandbox is fragile by design. If your PSP returns an error against sandbox, 
 
 Mac and Catalyst Apple Pay use the **web security model**, not native. This affects three things:
 
-1. **Window requirement.** `PKPaymentAuthorizationController` must be presented from a window — not from a controllerless context. AppKit + Catalyst always have a window; the requirement is operational, not API-shape.
+1. **Window requirement.** `presentationWindow(for:)` is a **required** `PKPaymentAuthorizationControllerDelegate` method on macOS and Mac Catalyst (and visionOS); return the window to present over. An iOS delegate without it fails to compile there with `does not conform to protocol 'PKPaymentAuthorizationControllerDelegate'`.
 2. **Merchant validation is required even in-app.** Implement `paymentAuthorizationController(_:didRequestMerchantSessionUpdate:)` — Catalyst calls this just like the web does. Native iOS/iPadOS doesn't.
-3. **Static merchant validation URL.** Use `apple-pay-gateway.apple.com/paymentservices/paymentSession` (production) and `apple-pay-gateway-cert.apple.com/paymentservices/paymentSession` (sandbox). The legacy region-specific URLs (e.g. `apple-pay-gateway-uk.apple.com`) **were removed** — using one will fail merchant validation.
+3. **Static merchant validation URL.** Use `apple-pay-gateway.apple.com/paymentservices/paymentSession` (production) and `apple-pay-gateway-cert.apple.com/paymentservices/paymentSession` (sandbox). Apple's server-setup page lists only these hosts (plus `cn-` prefixed ones for China) and tells you to allowlist nothing else; the legacy per-pod hosts (e.g. `apple-pay-gateway-nc-pod1.apple.com`) are no longer on it. For Apple Pay on macOS the session request uses `"initiative": "in_app"` with your Team ID as `initiativeContext`.
 
 The merchant validation step on Mac/Catalyst is **server-side only**. Same rules as the web: never call `paymentSession` from the client, only from your server with the Merchant Identity Certificate via two-way TLS.
 
 ## visionOS
 
-API-shape identical to iOS. The only material difference is the auth modality: **Optic ID** (or device passcode) replaces Face ID / Touch ID. No code changes required — `PKPaymentAuthorizationController` adapts automatically. SwiftUI `PayWithApplePayButton` works as on iOS.
+The payment-sheet API matches iOS, except that the `PKPaymentAuthorizationControllerDelegate` must implement `presentationWindow(for:)`, which is required on visionOS. The `OS27` `ApplePayMerchandisingView` is iOS-only. The auth modality is **Optic ID** (or device passcode) instead of Face ID / Touch ID. SwiftUI `PayWithApplePayButton` works as on iOS.
 
 ## App Clips (WWDC20)
 
 Apple Pay is the **recommended payment method** for App Clips:
 - No account-creation friction (Apple Pay supplies the contact + payment data).
 - Pair with **Sign in with Apple** for guest checkout if you need a customer record.
-- App Clips have a 10MB binary limit; PassKit's footprint is system-supplied, no impact.
+- PassKit is a system framework, so it adds nothing to the App Clip's size budget.
 
 A clip's button surface and authorization flow are identical to a full app. Use the SwiftUI `PayWithApplePayButton` to keep the binary lean.
 
@@ -322,7 +322,7 @@ A clip's button surface and authorization flow are identical to a full app. Use 
 | Skipping `merchantCategoryCode` (WWDC24) when supported card types vary | Sheet shows cards the customer's bank declines for that MCC | Set MCC from ISO 18245 |
 | Using deprecated `requiredShippingAddressFields` instead of `requiredShippingContactFields` | Deprecated since iOS 11; doesn't surface name/email correctly | Use `requiredShippingContactFields` |
 | Rolling your own subscription billing instead of `PKRecurringPaymentRequest` | Loses merchant-token continuity; subscription breaks on device upgrade | Use the dedicated request type |
-| Calling old country-specific merchant validation URL (`apple-pay-gateway-uk.apple.com` etc.) | URL was removed | Use static `apple-pay-gateway.apple.com` |
+| Calling a legacy per-pod merchant validation host (`apple-pay-gateway-nc-pod1.apple.com` etc.) | No longer in Apple's published allowlist | Use static `apple-pay-gateway.apple.com` |
 | Treating the Apple Pay Mark as a button | HIG violation; conversion-killer; App Review rejection trigger | Use API-provided button; Mark is signage |
 | Validating addresses against US-only rules in international flow | Rejects valid international addresses (UK postcodes, e.g.) | Tolerate variations; use `countryCode` to scope validation |
 | Requesting more contact fields than you need | Privacy issue + cart abandonment | Request only what fulfillment requires |

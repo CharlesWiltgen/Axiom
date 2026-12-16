@@ -37,8 +37,8 @@ Real questions developers ask that this skill answers:
 - **Donations narrow rule** – §3.2.1(vi) requires approved nonprofits to offer Apple Pay; §3.2.2(iv) prohibits non-approved apps from collecting donations in-app at all (there is no IAP donation fallback)
 - **Subscription discipline** – digital content subscription uses IAP §3.1.2; physical recurring delivery and service subscriptions use Apple Pay with `PKRecurringPaymentRequest`; hybrid apps put each product on the matching rail
 - **Marketplace and intermediary labels** – the HIG-required "Pay [End_Merchant] (via [Your_Business])" format on the Pay line and the rejection trigger for hiding the end merchant
-- **Web Acceptable Use Guidelines** – prohibited categories list, the parity rule (Apple Pay at least as prominent as any other payment method), the primary-option rule (pre-selected when `paymentCredentialsAvailable`)
-- **PSP-direct (raw card) rules** – when an iOS app can ship a PSP card form alongside Apple Pay versus when Apple Pay is the only allowed rail
+- **Web Acceptable Use Guidelines** – prohibited categories list, the parity rule (on a site that offers Apple Pay, Apple Pay at least as prominent as any other payment method), the primary-option rule (Apple Pay primary when `paymentCredentialsAvailable`)
+- **PSP-direct (raw card) rules** – §3.1.3(e) accepts "traditional credit card entry" for physical goods and services, so a PSP card form is allowed in apps with or without Apple Pay; digital content still needs IAP
 - **Common rejection patterns** – mapping from rejection text to root cause to fix, citing the corpus tracked in `payments-diag`
 
 ## Related

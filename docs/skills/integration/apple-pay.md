@@ -37,11 +37,11 @@ Real questions developers ask that this skill answers:
 - **Pre-flight checklist** – PSP confirmation, Apple Developer Program membership (Enterprise accounts cannot use Apple Pay), Merchant ID, Payment Processing Certificate (ECC 256, expires every 25 months), Xcode capability flow
 - **Cert renewal staging** – the two-stage "create but don't activate" workflow that prevents the cutover window where Apple's servers encrypt with one key but your PSP holds another
 - **Request-type decision** – when to use `PKRecurringPaymentRequest`, `PKAutomaticReloadPaymentRequest`, `PKDeferredPaymentRequest`, `multiTokenContexts`, `PKDisbursementRequest`; the merchant token (MPAN) continuity argument for using the dedicated types
-- **Delegate-callback discipline** – 30-second response budget per change handler, pre-auth redacted vs post-auth full contact data, error construction via `PKPaymentError` for field-specific feedback
+- **Delegate-callback discipline** – respond promptly (the sheet sends no further callbacks until you call the handler), pre-auth redacted vs post-auth full contact data, error construction via `PKPaymentError` for field-specific feedback
 - **Apple Pay Mark vs Button** – the most common HIG violation in shipped apps; the Mark is signage and never tappable, the Button is API-provided and initiates payment
 - **Sandbox vs production discipline** – sandbox transactions decline pre-fulfillment by design; production needs production keys plus activated certs; test with real cards before launch
-- **Catalyst and macOS** – web security model applies, window requirement, merchant validation required even in-app, static merchant validation URL (legacy region-specific URLs were removed)
-- **visionOS and watchOS** – Optic ID modality on visionOS, `WKInterfacePaymentButton` plus no-shipping-picker constraint on watchOS
+- **Catalyst and macOS** – web security model applies, the required `presentationWindow(for:)` delegate method, merchant validation required even in-app, static merchant validation URL (legacy per-pod hosts are no longer in Apple's allowlist)
+- **visionOS and watchOS** – Optic ID and the required `presentationWindow(for:)` on visionOS; SwiftUI `PayWithApplePayButton` plus no-shipping-picker constraint on watchOS
 
 ## Related
 
