@@ -35,7 +35,7 @@ Diffs two Instruments `.trace` recordings with **xcprof compare** — function-l
    xcprof compare baseline.trace current.trace --human
    ```
    MCP-only clients: `axiom_xcprof_compare` with the two returned paths as `baseline` and `current`.
-   For a CI gate, add `--fail-on-regression` (exit 3 when any function's inclusive CPU share rose ≥ `--threshold-pct`, default 5, or when both traces recorded hangs and the current one has more hangs or more severe hangs; exit 4 when CPU or hangs is in only one trace, or nothing is in common):
+   For a CI gate, add `--fail-on-regression` (exit 3 when any function's inclusive CPU share rose ≥ `--threshold-pct`, default 5, or when both traces recorded hangs and the current one has more hangs or more severe hangs; exit 4 when the traces can't be compared; see Flags):
    ```bash
    xcprof compare baseline.trace current.trace --fail-on-regression --threshold-pct 5
    ```
@@ -46,7 +46,7 @@ Diffs two Instruments `.trace` recordings with **xcprof compare** — function-l
 ## Flags
 
 - `--threshold-pct <n>` — inclusive CPU-share rise (percentage points) counted as a regression (default 5).
-- `--fail-on-regression` — exit 3 when a CPU regression meets the threshold or hangs regress (the CI gate). Exit 4 means CPU or hangs is in only one trace, or nothing is in common, or every app frame in a trace's top frames is a raw address; `notes` says why. Two traces that both lack hangs pass on CPU alone.
+- `--fail-on-regression` — exit 3 when a CPU regression meets the threshold or hangs regress (the CI gate). Exit 4 means CPU or hangs is in only one trace, or nothing is in common, or the traces' CPU comes from different instruments, or a trace's CPU export failed, or every app frame in a trace's top frames is a raw address; `notes` says why. Two traces that both lack hangs pass on CPU alone.
 - `--human` / `--both` — markdown, or markdown then JSON (default is compact JSON).
 - `--dsym <path>` — symbolicate with this dSYM or Mach-O (default: auto-discover by UUID). It covers only the build whose UUID it matches; for two builds, omit it and make both dSYMs findable by Spotlight.
 

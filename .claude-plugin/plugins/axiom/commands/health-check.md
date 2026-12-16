@@ -73,7 +73,7 @@ If `compiler` is present, produce real compiler diagnostics before launching the
    xcrun xcresulttool get build-results --path <scratch>/health.xcresult --compact
    ```
 
-   The JSON carries `errors[]` and `warnings[]`. Each entry has `issueType`, `message`, and a `sourceURL` whose **line number lives in the URL fragment** (`#StartingLineNumber=12`), not in a field of its own — parse it out.
+   The JSON carries `errors[]` and `warnings[]`. Each entry has `issueType`, `message`, and a `sourceURL` whose **line number lives in the URL fragment**, not in a field of its own: it is the `StartingLineNumber=` key among the fragment's `&`-joined keys (`#EndingColumnNumber=35&EndingLineNumber=1&StartingColumnNumber=35&StartingLineNumber=1&Timestamp=…`). Line and column are zero-based, so add 1 to each before printing `<file>:<line>`.
 
    `issueType` is sometimes a structured identifier (`SendingClosureRisksDataRace`) and sometimes the generic `Swift Compiler Error`, in which case the `message` text is what identifies the diagnostic.
 

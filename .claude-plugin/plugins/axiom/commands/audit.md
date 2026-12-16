@@ -135,7 +135,7 @@ When running multiple audits (either user-requested or from smart suggestions):
 - For data layer review: Run swiftdata + database-schema + core-data + grdb-performance + storage
 - For AI integration: Run foundation-models + siri-ai + concurrency
 
-**Note:** Agents have built-in output limits (>50 issues → top 10 shown) to prevent overwhelming output on large codebases.
+**Note:** Most audit agents have built-in output limits (>50 issues in one category → top 10 shown) to prevent overwhelming output on large codebases.
 
 ## Multi-Audit Execution
 

@@ -30,7 +30,7 @@ The agent will:
 These are recorded but **not** parsed by `analyze` — open the trace in Instruments (`open <trace>`) for their views:
 
 - **Allocations / Leaks** — memory usage and growth (`analyze` reports them `not_exportable`)
-- **Power Profiler** — energy (on-device iOS; `not_exportable` on macOS)
+- **Power Profiler** — energy (records on an iOS or iPadOS device only; `analyze` reports it `not_exportable`)
 - **Swift Tasks/Actors** — recorded alongside CPU Profiler
 - **Hitches** — recorded by the SwiftUI template
 

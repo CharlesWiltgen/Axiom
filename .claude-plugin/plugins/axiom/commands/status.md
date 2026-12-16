@@ -30,8 +30,8 @@ Resolve and verify the exact axui launcher using axiom-tools (skills/axui-ref.md
 
 ### Project Analysis
 ```bash
-# Count SwiftUI views
-find . -name "*.swift" -exec grep -l "struct.*View.*body" {} \; | wc -l
+# Count SwiftUI views (approximate: misses multi-line declarations and nested generics)
+grep -rhE 'struct +[A-Za-z0-9_]+(<[^>]*>)? *:[^{]*\bView\b' --include="*.swift" . | grep -vE '^[[:space:]]*//' | wc -l
 
 # Check for potential issues
 grep -r "Timer\|NotificationCenter\.default\.addObserver" --include="*.swift" | wc -l
@@ -40,15 +40,21 @@ grep -r "Timer\|NotificationCenter\.default\.addObserver" --include="*.swift" | 
 
 ### Deployment Target Selection
 
-Check `command -v xcproject`. If that finds nothing, use `<plugin-root>/tools/xcproject` wherever this file says `xcproject`: on Claude Code, `<plugin-root>` is two levels above the `Base directory for this skill:` path of a loaded Axiom skill (load `axiom-tools` if none is); on Codex, it is the plugin root named in Axiom's startup context. Failing that, use `npx -y -p axiom-mcp xcproject` wherever this file says `xcproject`. If xcproject is unavailable, use Glob for `**/*.xcodeproj/project.pbxproj` and `**/*.xcodeproj/project.xcproj`, then Read the project and xcconfig declarations. Report the target/configuration and label the value "declared; effective value unverified". JSON5 has conditional keys and trailing commas; `jq` and `plutil` are not JSON5 readers. Do not substitute the first grep match for a deployment target.
+Check `command -v xcproject`. If that finds nothing, use `<plugin-root>/tools/xcproject` wherever this file says `xcproject`: on Claude Code, `<plugin-root>` is two levels above the `Base directory for this skill:` path of a loaded Axiom skill (load `axiom-tools` if none is); on Codex, it is the plugin root named in Axiom's startup context. Failing that, use `npx -y -p axiom-mcp xcproject` wherever this file says `xcproject`. If xcproject is unavailable, use Glob for `**/*.xcodeproj/project.pbxproj` and `**/*.xcodeproj/project.xcproj`, then Read the project and xcconfig declarations. Report the target/configuration and label the value "declared; effective value unverified". JSON5 has conditional keys and trailing commas; `jq` is not a JSON5 reader. Do not substitute the first grep match for a deployment target.
 
 With `xcproject` available, inventory projects at any depth (dependency/cache directories are excluded):
 
 ```bash
-xcproject inspect --root .
+xcproject discover --root .
 ```
 
-Multiple projects require an explicit `--project`. From the inventory, select the actual project, target, configuration and SDK; clarify ambiguity. A `.xcodeproj` may contain either inner filename. A container with neither is incomplete; both present require choosing the authoritative format rather than guessing.
+Then set `PROJECT` to one path from discover's `projects` array, in the same shell call as:
+
+```bash
+xcproject inspect --project "$PROJECT"
+```
+
+`inspect --root .` works only when exactly one project is found; multiple projects require an explicit `--project`. From the inventory, select the actual project, target, configuration and SDK; clarify ambiguity. A `.xcodeproj` may contain either inner filename. A container with neither is incomplete; both present require choosing the authoritative format rather than guessing.
 
 Use an existing matching Xcode settings capture, or follow `axiom-build (skills/build-performance.md)`, "Project selection and effective settings", to obtain one under authorized scope. A settings query can resolve packages or write build-system state; file-read permission alone does not authorize it. Set `PROJECT`, `TARGET`, `CONFIGURATION`, `SDK` and `SETTINGS_JSON` explicitly in the same shell call as the reader (shell variables do not persist across tool calls). Verify capture freshness after project/xcconfig changes.
 
