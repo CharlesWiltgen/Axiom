@@ -99,7 +99,7 @@ Run all 9 detection patterns. For every grep match, use Read to verify the surro
 **Search**:
 - `@Model\b` — collect all @Model class names (Read the declaration, which may start on the next line)
 - `static\s+(var|let)\s+models\b` — collect VersionedSchema model arrays
-**Verify**: Every @Model class must appear in at least one VersionedSchema's `models` array. Read the schema files to confirm each class is registered.
+**Verify**: When the project defines at least one `VersionedSchema`, every @Model class must appear in at least one VersionedSchema's `models` array. Read the schema files to confirm each class is registered. A project with no `VersionedSchema` (Xcode's SwiftData app template builds `Schema([Item.self])` directly) is not a finding.
 **Fix**: Add the missing class to the appropriate VersionedSchema's models array.
 
 ### Pattern 2: Many-to-Many Relationship Without Default (CRITICAL/HIGH)
@@ -172,11 +172,11 @@ Using the SwiftData Map from Phase 1 and your domain knowledge, check for what's
 
 | Question | What it detects | Why it matters |
 |----------|----------------|----------------|
-| Is every @Model class registered in at least one VersionedSchema? | Orphan models | Models defined but unregistered crash at container init or vanish silently |
+| If the project defines a VersionedSchema, is every @Model class registered in at least one? | Orphan models | Models defined but unregistered crash at container init or vanish silently |
 | Does the SchemaMigrationPlan cover the full path from oldest supported version to current? | Migration gaps | Users on intermediate versions skip stages and crash on launch |
 | Are background work paths using a context created from `ModelContainer`, not the @Environment context? | Hidden MainActor confinement | Code that "looks" backgrounded silently runs on main and races with UI |
-| If CloudKit sync is configured, do all @Model classes meet CloudKit requirements (relationships optional, with an inverse SwiftData can infer or that the code sets before saving, attributes optional or defaulted, no `.unique` attributes, no `.deny` delete rule)? | Sync failures | One non-conforming model can keep the whole store from opening: a non-optional attribute without a default makes `ModelContainer` creation throw ("CloudKit integration requires that all attributes be optional, or have a default value set") |
-| Does every renamed stored property carry `@Attribute(originalName:)` (or `@Relationship(originalName:)`) naming its previous name? | Unmapped renames | Without the previous name the schema has no link between the old and new property, so migration cannot carry the old values over (a stale `#Predicate` is not the risk — it fails to compile) |
+| If CloudKit sync is configured, do all @Model classes meet CloudKit requirements (relationships optional, with an inverse SwiftData can infer or that the code sets before saving, attributes optional or defaulted, no `.unique` attributes or `#Unique` constraints, no `.deny` delete rule)? | Sync failures | One non-conforming model can keep the whole store from opening: a non-optional attribute without a default makes `ModelContainer` creation throw ("CloudKit integration requires that all attributes be optional, or have a default value set") |
+| Does every renamed stored property carry `@Attribute(originalName:)` (or `@Relationship(originalName:)`) naming its previous name? | Unmapped renames | Without the previous name the schema has no link between the old and new property, so migration cannot carry the old values over (a stale `#Predicate` is not the risk — it fails to compile). For a CloudKit-synced store, flag the rename itself: CloudKit fields cannot be renamed in production |
 | Are large @Attribute(.externalStorage) blobs cleaned up when their owning model is deleted? | Storage leaks | External files persist after deletion, growing app container indefinitely |
 | Is `ModelContainer.erase()` (or a store-file delete) reachable from a production path? | Accidental data wipe | Erasing the container removes every user record — it must be a debug-only affordance |
 | Are FetchDescriptor calls in views paired with sortBy when ordering matters? | Non-deterministic UI | List/ForEach without sort shows different orders across runs |
@@ -221,7 +221,7 @@ Cross-auditor overlap notes:
 | **Health** | **SAFE / FRAGILE / DANGEROUS** |
 
 Scoring:
-- **SAFE**: No CRITICAL issues, every @Model registered in a VersionedSchema, background work uses dedicated contexts, migration plan covers all supported versions, every hand-made or `@ModelActor` context saves its mutations.
+- **SAFE**: No CRITICAL issues, every @Model registered in a VersionedSchema (when the project defines one), background work uses dedicated contexts, migration plan covers all supported versions, every hand-made or `@ModelActor` context saves its mutations.
 - **FRAGILE**: No CRITICAL issues, but some MEDIUM patterns (over-indexing, N+1 loops, missing chunking) or completeness gaps (unmapped renames, missing sortBy).
 - **DANGEROUS**: Any CRITICAL issue (missing schema models, decode-crashing relationships, fetch in didMigrate, race + data-loss compounds).
 

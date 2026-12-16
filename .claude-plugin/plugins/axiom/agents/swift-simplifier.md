@@ -68,8 +68,8 @@ Patterns containing `[\s\S]` or `\n` span lines: run them in multiline mode (Gre
 
 | Pattern | Grep | Rewrite |
 |---------|------|---------|
-| Long-form optional binding | `if let \w+ = \w+ \{`, `guard let \w+ = \w+ else` | `if let x` / `guard let x` shorthand (Swift 5.7) when RHS is the same identifier |
-| Redundant `else` after exit | `\} else \{` near `return`/`throw` | drop `else` when the `if` body always exits |
+| Long-form optional binding | `if let \w+ = \w+ \{`, `if let \w+ = \w+,`, `guard let \w+ = \w+ else`, `guard let \w+ = \w+,` | `if let x` / `guard let x` shorthand (Swift 5.7) when RHS is the same identifier |
+| Redundant `else` after exit | `\} else \{` near `return`/`throw` | drop `else` when the `if` body always exits, and the `else` body has no `defer` and declares no name used after the `if` (hoisting moves the `defer` and the name into the enclosing scope) |
 | Redundant `return` | `return ` in single-expression members/closures | drop `return` (Swift 5.1, SE-0255; closures earlier) |
 | `switch` over Optional | `case .some\(`, `case .none` | `if let` / `??` |
 | Explicit type → member dot | `Array<\w+>\(\)`, `: Color = Color\(` | leading-dot member syntax where contextual type is known |
@@ -79,9 +79,9 @@ Patterns containing `[\s\S]` or `\n` span lines: run them in multiline mode (Gre
 
 | Pattern | Grep | Rewrite | PRECONDITION |
 |---------|------|---------|--------------|
-| `.description` in interpolation | `\\\(\w+\.description\)` | `\(x)` | `x` conforms to `CustomStringConvertible`, and the literal is a plain `String`, not a `Text`/`LocalizedStringKey`/`String(localized:)` argument (there `\(x)` binds the format-specifier overload for numbers, changing the localization key from `%@`), unless `x` is itself a `String` |
+| `.description` in interpolation | `\\\(\w+\.description\)` | `\(x)` | `x` conforms to `CustomStringConvertible`, and the literal is a plain `String`, not a `Text`/`LocalizedStringKey`/`String(localized:)` argument (there `\(x)` binds the format-specifier overload for numbers, changing the localization key from `%@`), unless `x` is itself a `String`, and not a `Logger`/`OSLogMessage` argument (there a number moves from the `String` overload to the integer one, changing its default privacy) |
 | Nested `if let` pyramid | `if let [^\n]+\{[\s\S]*?if let` | comma-form `if let a, let b` (SAFE) or `guard let` | for `guard`: no `else`-branch side effects, an early-exit context exists, no name collision from hoisting |
-| Temp-var-then-assign ladder | `var \w+:[^\n]*\n[^\n]*if `, `switch ` assigning a var | `if`/`switch` **expression** (5.9) | every branch is a single expression, target assigned on every path, no inter-branch statements |
+| Temp-var-then-assign ladder | `var \w+:[^\n]*\n[^\n]*if `, `let \w+:[^\n]*\n[^\n]*if `, `switch ` assigning a var | `if`/`switch` **expression** (5.9) | every branch is a single expression, target assigned on every path, no inter-branch statements |
 | Nested ternary | `\? .+ \? .+ :` | `switch` expression / if-else | branch mapping is 1:1, no `default` introduced to swallow cases |
 | `x != nil ? x! : y` | `!= nil \?`, `\? \w+! :` | `x ?? y` | `x` is a side-effect-free stored/local (no call/computed/subscript) — ternary evals `x` twice, `??` once |
 | `.count` zero-checks | `\.count == 0`, `\.count > 0` | `.isEmpty` / `!isEmpty` | receiver is a `Collection`, not a single-pass/side-effecting sequence |
@@ -102,7 +102,7 @@ Patterns containing `[\s\S]` or `\n` span lines: run them in multiline mode (Gre
 
 | Pattern | Grep | Note |
 |---------|------|------|
-| Manual accumulation loop | `for \w+ in [^\n]+\{[\s\S]*?append` | suggest `map`/`compactMap`/`reduce` ONLY when the loop is a pure 1-in-1-out transform with no `break`/`continue`/early-`return` and no external mutation; otherwise warn it is NOT behavior-preserving |
+| Manual accumulation loop | `for \(?[\w, ]+\)? in [^\n]+\{[\s\S]*?append` | suggest `map`/`compactMap`/`reduce` ONLY when the loop is a pure 1-in-1-out transform with no `break`/`continue`/early-`return` and no external mutation; otherwise warn it is NOT behavior-preserving |
 | `.filter{}.first` w/ unprovable purity | (as above) | report as ADVISORY (not PRECONDITION) when predicate purity/non-throwing can't be established |
 
 ## Output Format
@@ -150,7 +150,7 @@ If >50 findings in one category: show top 10 by readability impact, give the tot
 - `.filter{}.first` where the predicate has side effects or can throw — NOT behavior-preserving, report at most as ADVISORY. (For `.filter{}.count` → `count(where:)` the predicate is no obstacle: both run it once per element.)
 - `for` loops with `break`/`continue`/early `return` — no faithful `reduce`/`map` translation.
 - `do/catch` that transforms the error, runs side effects, or has multiple clauses — not a bare rethrow.
-- `\(x.description)` → `\(x)` only when `x` conforms to `CustomStringConvertible` — Phase 2 must confirm the conformance, not just a `.description` member; a custom non-protocol `description` may differ from `String(describing:)` output. Never inside a `Text`, `LocalizedStringKey` or `String(localized:)` literal unless `x` is a `String`: the rewrite changes the localization key.
+- `\(x.description)` → `\(x)` only when `x` conforms to `CustomStringConvertible` — Phase 2 must confirm the conformance, not just a `.description` member; a custom non-protocol `description` may differ from `String(describing:)` output. Never inside a `Text`, `LocalizedStringKey` or `String(localized:)` literal unless `x` is a `String`: the rewrite changes the localization key. Never inside a `Logger`/`OSLogMessage` literal: for a number it changes the overload and the default privacy.
 - Already-idiomatic code; shorthand that would reduce clarity.
 
 ## Related
