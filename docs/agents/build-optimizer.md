@@ -9,6 +9,7 @@ Scans your Xcode project for what makes builds slow and recommends fixes, each w
 - Finds build phase scripts that run on every build because they don't declare inputs and outputs, and release-only scripts that also run in Debug
 - Checks whether the compiler's slow-type-check warnings are on and, when you allow a build, ranks the slowest Swift functions
 - Finds Swift package build plugins that run before every build
+- When you allow a build, records task backtraces to show why tasks re-run in no-change and incremental builds
 - Reports each finding with its evidence, the build it affects (clean, no-change rebuild or incremental), its risk, and how to measure the result before and after. Savings depend on the project, so it reports only measured numbers, never a promised percentage
 
 ## How to Use This Agent

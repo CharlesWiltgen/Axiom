@@ -27,6 +27,7 @@ Use this skill when:
 - "How do I analyze the Build Timeline?"
 - "What is compilation caching, and how do I know it's working?"
 - "Why is the same module being built multiple times?"
+- "Why does Xcode re-run tasks when I haven't changed anything?"
 - "How do I enable parallel script execution?"
 - "Why does my deeply nested SwiftUI view fail to type-check in reasonable time?"
 - "Does Xcode 27's ContentBuilder speed up SwiftUI type-checking if I still target iOS 26?"
@@ -82,7 +83,7 @@ To confirm it's working, also set `COMPILATION_CACHE_ENABLE_DIAGNOSTIC_REMARKS =
 
 1. **Measure a baseline** – Three or more runs per build type, as a median and range
 2. **Analyze the Build Timeline** – In the Report navigator, open the build, then show the Assistant editor beside the build log
-3. **Find the bottleneck** – Slow no-change or incremental builds point to scripts and compilation mode; compilation on the critical path points to type checking, caching and module variants; targets waiting on each other point to dependencies and eager linking
+3. **Find the bottleneck** – For slow no-change or incremental builds, first ask the build why each task ran (task backtraces), then look at scripts and compilation mode; compilation on the critical path points to type checking, caching and module variants; targets waiting on each other point to dependencies and eager linking
 4. **Change one thing** – So each result can be traced to its cause
 5. **Measure again** – Same commands and run count; a change counts only when its median falls outside the baseline range
 6. **Check the Build Timeline** – The critical path should be shorter

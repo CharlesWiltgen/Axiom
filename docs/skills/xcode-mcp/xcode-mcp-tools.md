@@ -19,7 +19,7 @@ Use this skill when:
 - Running test iterations and trying to avoid full-suite runs on every change
 - Rendering SwiftUI previews to verify a layout change
 - Rendering an interactive preview or choosing a preview render destination
-- `DocumentationSearch` or `GetCodeCoverage` is missing from the tool list
+- `DocumentationSearch` is missing from the tool list
 - About to call `XcodeRM`, which moves files to the Trash by default
 - A tool call is rejected with "This agent isn't approved to use Xcode's tools yet"
 
@@ -32,7 +32,6 @@ Use this skill when:
 - "Render my preview interactively and capture it after two seconds"
 - "Render my preview on one of the destinations Xcode lists"
 - "Inspect this variable using InvokeDebuggerCommand"
-- "Why is GetCodeCoverage missing from my tool list?"
 - "Why don't I see XcodeUpdate?"
 - "Translate my app's strings into French with Xcode's tools"
 - "Why does it say workspaceIdentifier is required when I only have one project open?"
@@ -49,7 +48,7 @@ Use this skill when:
 - **File operations** – why your assistant's own file tools are the dependable choice on either surface, the Xcode file tools listed only when attached, what happens to a new file in a classic group, and confirmation before `XcodeRM` or `XcodeMV`
 - **String Catalog translation** – the sequence from `LocalizationPlanner` through `LocalizationStatus`, `StringCatalogRead` and per-key context to `StringCatalogWriteTranslation`, and where to find the Xcode translation skills those tools require
 - **The unapproved-agent trap** – an unapproved agent's tool calls are rejected with "This agent isn't approved…" while `initialize` and `tools/list` succeed; includes the `Permitted agents` pre-flight check
-- **Tool availability** – why a missing `DocumentationSearch` or `GetCodeCoverage` is not, on its own, a workspace or approval problem
+- **Tool availability** – why a missing `DocumentationSearch` is not, on its own, a workspace or approval problem
 - **Anti-patterns table** – "I'll just use xcodebuild", "Skip the identifier, I only have one project", "No workspace is open, so MCP is broken", "tools/list worked, so I'm approved", "I'll parse the build log for errors"
 
 ## Documentation Scope

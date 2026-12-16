@@ -31,6 +31,7 @@ Use this skill when:
 - "How do I let Xcode launch Claude Code with my project's config?"
 - "How do I export Xcode's built-in skills?"
 - "Is a missing tool in my tool list an approval problem?"
+- "Why is GetCodeCoverage missing from my tool list?"
 
 ## What This Skill Provides
 
