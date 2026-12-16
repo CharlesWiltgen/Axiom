@@ -31,11 +31,11 @@ The build-optimizer agent scans for common issues and recommends fixes, each wit
 The `.xcodeproj` container holds `project.pbxproj` or JSON5 `project.xcproj`. Use Glob for both filenames at any depth and exclude dependency/cache folders. Check `command -v xcproject`. If that finds nothing, use `<plugin-root>/tools/xcproject` wherever this file says `xcproject`: on Claude Code, `<plugin-root>` is two levels above the `Base directory for this skill:` path of a loaded Axiom skill (load `axiom-tools` if none is); on Codex, it is the plugin root named in Axiom's startup context. Failing that, use `npx -y -p axiom-mcp xcproject` wherever this file says `xcproject`. With `xcproject` available:
 
 ```bash
-xcproject inspect --root .
+xcproject discover --root .
 xcproject inspect --project "$PROJECT" --target "$TARGET" --configuration "$CONFIGURATION"
 ```
 
-Select an actual project, target, configuration and SDK before comparing settings. Multiple projects require `--project`; missing targets/configurations fail explicitly. Set variables in the same shell call, or substitute the selected literal paths/names. The inspector validates JSON5 with Apple's pinned typed library and reads OpenStep structurally. Its `declarations` output preserves conditional keys, arrays and references; it does not evaluate them.
+Set `PROJECT` to one path from discover's `projects` array, then select an actual target, configuration and SDK before comparing settings. `inspect --root .` works only when exactly one project is found; missing targets/configurations fail explicitly. Set variables in the same shell call, or substitute the selected literal paths/names. The inspector validates JSON5 with Apple's pinned typed library and reads OpenStep structurally. Its `declarations` output preserves conditional keys, arrays and references; it does not evaluate them.
 
 For effective values, use a fresh matching `xcodebuild -showBuildSettings -json` capture. Obtain authorization for this query: Xcode may resolve packages or write build-system state even though it does not build or launch the app. File-read-only scope permits structural inspection. In that scope, label values "declared; effective value unverified" and report the selected target/configuration plus all applicable project/target/xcconfig conditions instead of choosing a first match.
 
@@ -62,7 +62,7 @@ For structured analysis, Read the entire selected value, never a fixed number of
 - OpenStep: follow `rootObject` into `objects`, target configuration/phase/rule/package-product references, and the referenced file/folder/exception objects.
 - Membership: follow explicit target/phase membership and synchronized-folder target membership, base/group paths and exception sets. Folder declarations are not an enumerated source list; apply filesystem rules/exclusions before assigning files or findings to a target. Omitted defaults remain omitted.
 
-If `xcproject` is unavailable, Read both-format declarations and included xcconfig files directly. `project.xcproj` is JSON5, so `jq` and `plutil` cannot parse it; `xcrun xcprojformatter --input "$PROJECT"` can validate/format it when available, but has no query API. Preserve unresolved settings and memberships as unverified rather than inventing effective values.
+If `xcproject` is unavailable, Read both-format declarations and included xcconfig files directly. `project.xcproj` is JSON5, and `jq` is not a JSON5 reader; `xcrun xcprojformatter --input "$PROJECT"` can validate/format it when available, but has no query API. Preserve unresolved settings and memberships as unverified rather than inventing effective values.
 
 ## The Build Performance Workflow
 

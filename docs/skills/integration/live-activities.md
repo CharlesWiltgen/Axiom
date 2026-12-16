@@ -8,7 +8,7 @@ apple_platforms: iOS (Smart Stack watchOS 11), macOS 27.3+ and Mac Catalyst 27.3
 
 # Live Activities
 
-Live Activities show glanceable, persistent, current-state information about an ongoing event on the Lock Screen, in the Dynamic Island, in StandBy, on Apple Watch Smart Stack (with one modifier), and, from a paired iPhone, automatically in CarPlay and the Mac menu bar. They render in a widget extension but the lifecycle is driven by **ActivityKit** from your app and your server. visionOS has no Live Activities, even for compatible iPhone and iPad apps.
+Live Activities show glanceable, persistent, current-state information about an ongoing event on the Lock Screen, in the Dynamic Island, in StandBy, and, from a paired iPhone, automatically in the Apple Watch Smart Stack, CarPlay and the Mac menu bar. One modifier gives the watch a custom layout. They render in a widget extension but the lifecycle is driven by **ActivityKit** from your app and your server. visionOS has no Live Activities, even for compatible iPhone and iPad apps.
 
 Two skills in the **axiom-integration** suite: `skills/live-activities.md` (discipline) and `skills/live-activities-ref.md` (API reference).
 

@@ -685,11 +685,40 @@ describe("project workflow regressions", { skip: !regressions }, () => {
               "IPHONEOS_DEPLOYMENT_TARGET",
             );
             assert.ok(command);
-            const discovery = source
-              .split("\n")
-              .find((line) => line === "xcproject inspect --root .");
+            const rootInspect = "xcproject inspect --root .";
+            if (scenario !== "missing-target") {
+              const discovery = source
+                .split("\n")
+                .find((line) => line === "xcproject discover --root .");
+              assert.ok(
+                discovery,
+                "status.md must inventory projects with `xcproject discover --root .`",
+              );
+              assert.ok(
+                source.includes(
+                  "`inspect --root .` works only when exactly one project is found",
+                ),
+                "status.md must state that `inspect --root .` needs exactly one project",
+              );
+              const inventory = spawnSync(shell, ["-c", discovery], {
+                cwd: directory,
+                encoding: "utf8",
+                timeout: 20_000,
+              });
+              assert.equal(inventory.error, undefined);
+              assert.equal(inventory.status, 0, inventory.stderr);
+              assert.deepEqual(
+                JSON.parse(inventory.stdout).projects.map((p: string) =>
+                  path.basename(p),
+                ),
+                scenario === "missing-project"
+                  ? []
+                  : ["Example.xcodeproj", "Other.xcodeproj"],
+                "discover must list every project so the selection is explicit",
+              );
+            }
             const selectedCommand =
-              scenario === "missing-target" ? command : (discovery ?? command);
+              scenario === "missing-target" ? command : rootInspect;
             const capture =
               scenario === "missing-target"
                 ? captureWorkflowSettings(
@@ -731,6 +760,14 @@ describe("project workflow regressions", { skip: !regressions }, () => {
               result.stderr.trim().length > 0,
               "Failure must explain the selection problem",
             );
+            if (scenario !== "missing-target")
+              assert.match(
+                result.stderr,
+                scenario === "missing-project"
+                  ? /No Xcode project in .*; use --project/
+                  : /Ambiguous project selection: .*; use --project/,
+                "inspect --root . must name the selection problem",
+              );
           } finally {
             fs.rmSync(directory, { recursive: true, force: true });
           }
