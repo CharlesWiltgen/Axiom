@@ -4,7 +4,7 @@ Scans SwiftUI layout code for issues — from known anti-patterns like GeometryR
 
 ## What It Does
 
-- Detects 12 known layout violations (GeometryReader in stacks, deprecated UIScreen/UIDevice, UIRequiresFullScreen, size class misuse, conditional stacks, hardcoded breakpoints, controls under `.ignoresSafeArea()`, hand-built toolbar rows, and more)
+- Detects 12 known layout violations (GeometryReader in stacks, `UIScreen.main` and device-orientation reads, UIRequiresFullScreen, size class misuse, conditional stacks, hardcoded breakpoints, controls under `.ignoresSafeArea()`, hand-built toolbar rows, and more)
 - Identifies layout completeness gaps (missing multitasking support, near-edge fixed sizing, GeometryReader in scroll contexts, layouts that assume one window size, though every window resizes in iOS and iPadOS 27)
 - Correlates findings that compound into higher severity
 - Produces a Layout Health Score (ADAPTIVE / RIGID / BROKEN)

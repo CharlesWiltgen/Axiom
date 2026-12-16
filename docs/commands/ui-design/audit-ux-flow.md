@@ -14,7 +14,7 @@ Launches the **ux-flow-auditor** agent to find places where users get stuck — 
 ## What It Checks
 
 1. **Dead-end views** – navigation destinations with no action, onward navigation, or completion state
-2. **Dismiss traps** – a `.fullScreenCover`, or a `.sheet` with `.interactiveDismissDisabled(true)`, that has no dismiss control; alerts and confirmation dialogs with no cancel action
+2. **Dismiss traps** – a `.fullScreenCover`, or a `.sheet` with `.interactiveDismissDisabled(true)`, that has no dismiss control; alerts whose only actions commit to something, since an alert gets no default cancel action
 3. **Buried CTAs** – a primary action below the fold, in a secondary toolbar placement, or only inside a `Menu` or `DisclosureGroup`
 4. **Promise-scope mismatch** – titles and link labels that don't match the screen they open
 5. **Deep link dead ends** – links that open a missing or blank item with no fallback

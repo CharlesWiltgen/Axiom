@@ -14,7 +14,7 @@ Launches the **swiftui-layout-auditor** agent to flag layout patterns that look 
 ## What It Checks
 
 1. **GeometryReader misuse** – a `GeometryReader` in a stack with no `.frame()`, nested readers, and readers used only for percentage sizing that `containerRelativeFrame` handles
-2. **Deprecated screen APIs** – `UIScreen.main` and `UIDevice.current.orientation`, which return stale values under multitasking and window resizing
+2. **Screen and device-orientation APIs** – `UIScreen.main` (deprecated in iOS 26) and `UIDevice.current.orientation`, which describe the whole screen or the physical device rather than your window, so they're wrong under multitasking and window resizing
 3. **UIRequiresFullScreen** – the deprecated Info.plist key, which no longer opts an app out of resizing
 4. **Hardcoded breakpoints** – magic-number widths instead of `horizontalSizeClass` or `ViewThatFits`
 5. **Size class as orientation** – `horizontalSizeClass` compared to infer portrait or landscape

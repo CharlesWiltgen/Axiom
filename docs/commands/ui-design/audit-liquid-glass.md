@@ -12,13 +12,13 @@ Scan your SwiftUI codebase for Liquid Glass adoption opportunities, toolbar impr
 ### High Priority
 - `UIBlurEffect`, `NSVisualEffectView`, and SwiftUI `Material` on surfaces that float over content
 - An app-wide opt-out through `UIDesignRequiresCompatibility` while adoption work remains, since the key stops applying on iOS 27 once the app builds with the 27 SDK
-- Regular glass over photos, video, or maps, where Clear belongs
 - Glass nested inside glass
 
 ### Medium Priority
 - Sheet and editor toolbars that place Save, Done, or Cancel by position instead of with `.confirmationAction` / `.cancellationAction`
 - Custom floating views that could benefit from `.glassEffect()`
-- Search outside the platform pattern: `.searchable()` not in NavigationSplitView, or a tab-based app without a `Tab(role: .search)` tab
+- Regular glass over photos, video, or maps where Clear would keep the controls above it legible
+- A tab-based app where search is a primary action but has no `Tab(role: .search)` tab
 - Custom bars pinned over a list or scroll view with `.overlay`, a `ZStack`, or `.safeAreaInset`, where `safeAreaBar` also insets the content and extends the scroll edge effect
 
 ### Low Priority

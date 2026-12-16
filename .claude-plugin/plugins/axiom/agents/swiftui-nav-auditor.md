@@ -49,7 +49,7 @@ Grep for:
 ```
 Grep for:
   - `NavigationPath`, `@State.*path` — programmatic navigation state
-  - `.navigationDestination(for:` — type-based routing
+  - `\.navigationDestination\(for:` — type-based routing
   - `NavigationLink` — static navigation links
   - `.sheet`, `.fullScreenCover` — modal presentations
   - `.onOpenURL` — deep link handlers
@@ -83,7 +83,7 @@ Run all 10 existing detection patterns. For every grep match, use Read to verify
 ### 1. Missing NavigationPath (HIGH)
 
 **Pattern**: NavigationStack without path binding
-**Search**: `NavigationStack\s*(\(\s*\))?\s*\{` (stacks opened without a `path:` argument) — compare against `@State.*NavigationPath` count
+**Search**: `NavigationStack\s*(\(\s*\))?\s*\{` (stacks opened without a `path:` argument) — compare against the `NavigationStack\(path:` count (a path can be a `NavigationPath`, a typed array, or a router property)
 **Issue**: Can't navigate programmatically or handle deep links
 **Fix**: Add `@State private var path = NavigationPath()` and bind with `NavigationStack(path: $path)`
 
@@ -97,7 +97,7 @@ Run all 10 existing detection patterns. For every grep match, use Read to verify
 ### 3. State Restoration Issues (HIGH)
 
 **Pattern**: Missing `.navigationDestination(for:)` for path types
-**Search**: `.navigationDestination(for:` — count registrations vs types pushed onto path
+**Search**: `\.navigationDestination\(for:` — count registrations vs types pushed onto path
 **Issue**: Navigation state lost when types aren't registered
 **Fix**: Add `.navigationDestination(for:)` for every type used in NavigationPath
 
@@ -110,9 +110,9 @@ Run all 10 existing detection patterns. For every grep match, use Read to verify
 
 ### 5. Type Safety Issues (HIGH)
 
-**Pattern**: Multiple `.navigationDestination` with same type
-**Search**: Multiple `.navigationDestination(for:` with the same type parameter
-**Issue**: Undefined behavior — wrong view shown, navigation breaks
+**Pattern**: Multiple `.navigationDestination` with same type inside one NavigationStack
+**Search**: Multiple `\.navigationDestination\(for:` with the same type parameter — Read each match and keep only duplicates that register within the same NavigationStack. Separate stacks (one per tab, as the axiom-swiftui navigation skill teaches) each register their own types, and that is not a duplicate
+**Issue**: SwiftUI uses only the registration closest to the root of the stack and logs "A navigationDestination for … was declared earlier on the stack", so the other registration's view never appears
 **Fix**: Use unique types or wrapper enum with associated values
 
 ### 6. Tab/Nav Integration (LOW)
@@ -133,22 +133,22 @@ Run all 10 existing detection patterns. For every grep match, use Read to verify
 
 **Pattern**: Using `NavigationLink` initializers deprecated in iOS 16
 **Search**: `isActive:` or `tag:` — the deprecated initializer labels; Read each match and keep only the ones whose enclosing call is a `NavigationLink`. A line-oriented `NavigationLink.*` pattern misses calls that swift-format wraps across lines.
-**Issue**: Deprecated, will be removed in future iOS versions
+**Issue**: Deprecated since iOS 16; the SDK's deprecation message points to `NavigationLink(value:label:)` or `navigationDestination(isPresented:destination:)` inside a NavigationStack or NavigationSplitView
 **Fix**: Migrate to NavigationStack + NavigationPath pattern
 
 ### 9. Coordinator Pattern Violations (LOW)
 
 **Pattern**: Navigation logic scattered across views
-**Search**: Multiple files with `path.append(`, navigation logic in leaf views
+**Search**: Multiple files with `path\.append\(`, navigation logic in leaf views
 **Issue**: Hard to reason about navigation flow, difficult to add deep links
 **Fix**: Centralize in coordinator/router
 
 ### 10. Missing NavigationSplitViewVisibility (LOW)
 
 **Pattern**: No explicit sidebar visibility management
-**Search**: `NavigationSplitView` without `@State var visibility: NavigationSplitViewVisibility`
+**Search**: `NavigationSplitView\s*[({]` calls with no `columnVisibility:` argument — compare against the `columnVisibility:` count (Step 1's bare `NavigationSplitView` also matches `NavigationSplitViewVisibility` declarations, so it overcounts calls)
 **Issue**: Can't programmatically control sidebar visibility
-**Fix**: Add `@State var visibility: NavigationSplitViewVisibility` and bind
+**Fix**: Add `@State private var visibility = NavigationSplitViewVisibility.automatic` and bind it with `NavigationSplitView(columnVisibility: $visibility)`
 
 ## Phase 3: Reason About Navigation Completeness
 
@@ -175,7 +175,6 @@ Bump severity for these combinations:
 | Missing NavigationPath | Deep link handler exists | Deep links received but can't navigate programmatically | CRITICAL |
 | Orphan .navigationDestination type | Type pushed in deep link handler | Deep link pushes a warning-triangle screen instead of the destination | CRITICAL |
 | No state preservation | Deep navigation depth possible | User loses complex navigation state on app kill | HIGH |
-| Duplicate .navigationDestination type | Used in different tabs | Type collision causes wrong tab's view to appear | HIGH |
 | Deprecated NavigationLink | In core navigation flow | Migration debt in critical path | HIGH |
 | Wrong container (Stack on iPad) | Deep link to detail view | Deep link shows phone-style navigation on iPad | MEDIUM |
 | Modal presented from NavigationStack | Modal tries to push onto stack | Modal/stack navigation conflict | HIGH |
