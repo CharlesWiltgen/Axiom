@@ -40,6 +40,7 @@ Questions you can ask your assistant that will draw from this reference:
 - "Why does my `WebView` scroll wrong inside a `NavigationStack`?"
 - "Why do links that open in a new tab do nothing in my SwiftUI `WebView`?"
 - "How do I show a downloaded HTML folder with its CSS and images in a `WebPage`?"
+- "Why does my `WebPage` Back button stay disabled after I navigate?"
 - "How do I use `TextEditor` with `AttributedString`?"
 - "How do I make links, phone numbers, and addresses tappable in SwiftUI text?"
 - "How do I create 3D charts in SwiftUI?"
@@ -108,6 +109,7 @@ Questions you can ask your assistant that will draw from this reference:
 - Configuration at creation – `WebPage.Configuration`, a separate website data store per user, and injected scripts kept apart from the page's own JavaScript (`WKContentWorld`)
 - Navigation rules – `WebPage.NavigationDeciding`, `decidePolicy(for:preferences:)`, and `NavigationAction.target` for links that open in a new tab
 - A misnamed navigation-rule method that compiles but never runs
+- Back and Forward buttons that stay disabled unless the same view also reads `isLoading` (back-forward list changes aren't observed before WebKit 27.3)
 - `WebPage` versus `WKWebView` – `WKWebView` names and plausible inventions that don't exist on `WebPage`, and the real APIs to use instead
 - Local HTML – serving a downloaded folder (HTML plus its `css/` and `images/`) through a `URLSchemeHandler` (`reply(for:)`), since `WebPage` has no `loadFileURL`
 - JavaScript execution – `callJavaScript(_:arguments:in:contentWorld:)`

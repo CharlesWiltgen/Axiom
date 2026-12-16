@@ -34,7 +34,7 @@ Use this skill when:
 - **Vertical bars** – which bars move to the side, item order, overflow priorities, and when to turn the behavior off
 - **The fold and the inner camera** – rules for keeping controls clear of both without hiding them, and for spacing and sizing custom grids around the fold
 - **27.1 APIs** – vertical-bar overrides, reserved regions, arrangements, the hinge, and the camera accessory, with iOS 27.1 availability and `@available` gating
-- **Simulator testing** – which simulator runtimes accept the Duo device type, the app extensions the Duo simulator can't run, changing poses from Device Hub or, from Xcode 27.3, a UI test that sets the hinge angle, and how to capture each display
+- **Simulator testing** – which simulator runtimes accept the Duo device type, changing poses from Device Hub or, from Xcode 27.3, a UI test that sets the hinge angle, and how to capture each display
 - **Bar metrics** – the vertical bar's measured width, and why a symbol's point size in the bar doesn't match the same symbol elsewhere
 
 ## Documentation Scope
