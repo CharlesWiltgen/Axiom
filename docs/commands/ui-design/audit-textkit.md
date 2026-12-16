@@ -16,7 +16,7 @@ Launches the **textkit-auditor** agent to detect issues that cost the inline Wri
 1. **TextKit 1 Fallback Triggers** – Direct `.layoutManager` access that causes one-way fallback to TextKit 1, leaving Writing Tools only its panel experience
 2. **Direct NSLayoutManager Usage** – Constructing an `NSLayoutManager` or adopting `NSLayoutManagerDelegate`, which ties the view to TextKit 1
 3. **Glyph-Counted APIs** – `numberOfGlyphs`, `glyphRange`, `glyphIndex` that break with complex scripts
-4. **NSRange with TextKit 2** – An `NSRange` reaching TextKit 2 APIs without explicit conversion, treating an `NSTextLocation` offset as a UTF-16 offset
+4. **NSRange with TextKit 2** – An `NSRange` reaching TextKit 2 APIs without explicit conversion, or a location offset counted in the wrong units
 5. **Unstated Writing Tools Configuration** – Edit views that leave `writingToolsBehavior` or `allowedWritingToolsResultOptions` at defaults that don't fit the editor, such as a plain-text editor accepting rich results
 6. **Missing State Awareness** – Text mutations without `isWritingToolsActive` checks
 
