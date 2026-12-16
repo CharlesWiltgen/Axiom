@@ -61,7 +61,7 @@ Use this skill when:
 - Offscreen node removal
 
 ### Game Loop
-- 8-phase frame cycle understanding
+- 9-phase frame cycle understanding
 - Delta time with spiral-of-death clamping
 - Pause handling
 
