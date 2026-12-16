@@ -37,7 +37,7 @@ Questions you can ask your assistant that will draw from this reference:
 ### CLLocationUpdate
 - `liveUpdates()` with AsyncSequence
 - `LiveConfiguration` options: `.default`, `.automotiveNavigation`, `.otherNavigation`, `.fitness`, `.airborne`, and `.maritime` (27 releases)
-- Key properties, including `isStationary` for automatic pause and resume
+- Key properties, including `stationary` for automatic pause and resume
 
 ### CLMonitor
 - Geofencing and beacons with `CircularGeographicCondition` and `BeaconIdentityCondition`
@@ -64,7 +64,7 @@ Questions you can ask your assistant that will draw from this reference:
 ### CLLocationManager APIs
 - `CLLocationManager` delegate pattern
 - Accuracy constants
-- Region monitoring (deprecated)
+- Region monitoring (marked to be deprecated; use `CLMonitor`)
 - Significant location changes
 - Visit monitoring
 
@@ -101,7 +101,7 @@ for try await update in CLLocationUpdate.liveUpdates() {
     if let location = update.location {
         processLocation(location)
     }
-    if update.isStationary {
+    if update.stationary {
         // Updates pause automatically, resume when device moves
     }
 }
@@ -117,11 +117,11 @@ let condition = CLMonitor.CircularGeographicCondition(
 )
 await monitor.add(condition, identifier: "ApplePark")
 
-for try await event in monitor.events {
+for try await event in await monitor.events {
     switch event.state {
     case .satisfied: handleEntry(event.identifier)
     case .unsatisfied: handleExit(event.identifier)
-    case .unknown: break
+    case .unknown, .unmonitored: break
     @unknown default: break
     }
 }
@@ -141,4 +141,4 @@ This page documents the `core-location-ref` skill (in the `axiom-location` suite
 
 **WWDC**: 2023-10180, 2023-10147, 2024-10212
 
-**Docs**: /corelocation, /corelocation/clmonitor, /corelocation/cllocationupdate, /corelocation/clservicesession
+**Docs**: /corelocation, /corelocation/clmonitor-2r51v, /corelocation/cllocationupdate, /corelocation/clservicesession-pt7n

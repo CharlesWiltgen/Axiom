@@ -24,7 +24,7 @@ Use when you're experiencing:
 - Blue location indicator missing (session not held, or set up wrong)
 
 ### Authorization Problems
-- Always denied on a fresh install (missing or empty Info.plist strings)
+- No prompt on a fresh install (missing Info.plist usage string)
 - Many users deny the prompt (requesting Always on first launch)
 - `insufficientlyInUse` (requesting while the app isn't in use)
 - Reduced accuracy forced (the user chose approximate location)
@@ -73,7 +73,7 @@ Questions you can ask your assistant that will invoke this diagnostic:
    ├─ update.authorizationDenied
    ├─ update.locationUnavailable
    ├─ update.accuracyLimited
-   └─ update.isStationary
+   └─ update.stationary
 ```
 
 ## Diagnostic Patterns
@@ -82,7 +82,7 @@ Questions you can ask your assistant that will invoke this diagnostic:
 |---------|-------------|------------|
 | No updates | `authorizationStatus`, Info.plist keys, and whether a task awaits `liveUpdates()` | Add `NSLocationWhenInUseUsageDescription`, request authorization, and keep the task in a property |
 | Background stops | Background Modes capability and `CLBackgroundActivitySession` | Add the capability, create the session in the foreground, and hold it in a property |
-| App not woken by events | Handling of `launchOptions[.location]` | Recreate the manager and restart services in `didFinishLaunching` |
+| App not woken by events | Relaunch handling in `didFinishLaunching` | Recreate the manager and restart services whenever the app was monitoring; don't rely on `launchOptions[.location]`, which is deprecated in iOS 26 |
 | Always denied | Info.plist strings and request timing | Write a specific usage string; request When In Use first, then escalate to Always when a feature needs it |
 | Poor accuracy | `accuracyAuthorization` and `horizontalAccuracy` | Request temporary full accuracy; discard fixes with a negative `horizontalAccuracy` |
 | Geofence silent | Condition count, radius, and whether a task awaits `monitor.events` | Stay under 20 conditions, use a radius of at least 100 m, and recreate the monitor on launch |
@@ -103,4 +103,4 @@ This page documents the `core-location-diag` diagnostic skill (in the `axiom-loc
 
 **WWDC**: 2023-10180, 2023-10147, 2024-10212
 
-**Docs**: /corelocation, /corelocation/clmonitor, /corelocation/cllocationupdate
+**Docs**: /corelocation, /corelocation/clmonitor-2r51v, /corelocation/cllocationupdate

@@ -16,12 +16,12 @@ Symptom-based troubleshooting for Core Location issues.
 
 | Red Flag | Why It Bites | Fix |
 |----------|--------------|-----|
-| Requesting `.always` / `.authorizedAlways` on first launch | Up-front Always denial runs ~30-60%; When-In-Use then escalate runs ~5-10% (WWDC 2024-10212) | Request When In Use first, escalate to Always only when a feature needs it |
+| Requesting `.always` / `.authorizedAlways` on first launch | The prompt arrives before the user knows why, and a denial is only undone in Settings; Apple's header says not to request Always "unless you think users will thank you for doing so" | Request When In Use first, escalate to Always only when a feature needs it |
 | Using a location with `horizontalAccuracy < 0` | Coordinate is INVALID — Apple docs: "latitude and longitude are invalid" | Discard: `guard loc.horizontalAccuracy >= 0 else { continue }` before using or computing distance |
 | `horizontalAccuracy > ~100m` treated as a real position | WiFi/cell-only fix, not GPS — wrong distances | Wait for a tighter fix or surface "locating…" instead of a number |
 | Deprecated `authorizationStatus()` / class method checked once at launch | Static, never reflects later grants/revocations | Read the instance `manager.authorizationStatus` inside `locationManagerDidChangeAuthorization(_:)` |
 | `CLLocationManager` held in a local var | Deallocates at end of scope; no delegate callbacks ever fire | Store the manager in a property |
-| No `launchOptions[.location]` handling | Background relaunch event is dropped — significant-change "doesn't wake the app" | Recreate manager + restart services in `didFinishLaunching` when the key is present |
+| Location services not restarted at launch | Background relaunch event is dropped — significant-change "doesn't wake the app" | Recreate manager + restart services in `didFinishLaunching` whenever the app was monitoring (persist a flag); the `launchOptions[.location]` key is deprecated in iOS 26 |
 
 ## Related Skills
 
@@ -138,8 +138,9 @@ Q3: Was session started from foreground?
 └─ YES → Check next
 
 Q4: Was the app relaunched into the background for a queued event?
-├─ launchOptions[.location] present → System woke you to deliver one event
-│   CRITICAL: The event is delivered to the delegate, NOT in launchOptions.
+├─ YES → System woke you to deliver one event
+│   CRITICAL: The event is delivered to the delegate, NOT in launchOptions
+│   (and the launchOptions[.location] key is deprecated in iOS 26).
 │   If you don't recreate the manager + restart services synchronously in
 │   didFinishLaunching, the queued event is DROPPED and the app sleeps again.
 │   This is why significant-change "doesn't wake the app" — it does wake it,
@@ -178,15 +179,18 @@ func startTracking() {
 
 When the system relaunches a terminated app to deliver a location event, the event
 goes to the delegate — never the launch dictionary. If you don't recreate the manager
-and restart services in `didFinishLaunching`, the queued event is dropped.
+and restart services in `didFinishLaunching`, the queued event is dropped. Don't gate
+this on `options?[.location]`: that key is deprecated in iOS 26 ("Adopt CLLocationUpdate
+or CLMonitor, or use CLLocationManagerDelegate … after scene connection"). Restart from
+your own persisted state instead.
 
 ```swift
 func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?
 ) -> Bool {
-    if options?[.location] != nil {
-        // Background relaunch for a queued event — recreate + restart NOW
+    if wasMonitoringSignificantChanges {                 // your persisted flag
+        // Possible background relaunch for a queued event — recreate + restart NOW
         locationManager = makeConfiguredManager()        // store in a property
         locationManager.startMonitoringSignificantLocationChanges()
         // Restart whatever you were monitoring before termination
@@ -201,24 +205,26 @@ func application(
 
 ### Authorization Strategy
 
-Requesting `.always` on first launch is the single biggest cause of avoidable denials.
-Apple's data (WWDC 2024-10212): an up-front Always prompt is denied ~30-60% of the time,
-while requesting When In Use first and escalating to Always only when a feature needs it
-lands ~5-10% denial. Asking for "Always everywhere" up front does not buy more access —
+Requesting `.always` on first launch is a common cause of avoidable denials.
+The prompt arrives before the user knows why the app needs background location, and a
+denial can only be undone in Settings. Apple's own header discourages it: "Do not call
++requestAlwaysAuthorization unless you think users will thank you for doing so"
+(CLLocationManager.h). Asking for "Always everywhere" up front does not buy more access —
 it loses access.
 
 When a tech lead says "just request Always up front so we never have to ask again":
 escalate the request, not the prompt. Take a When-In-Use `CLServiceSession` at launch,
 then take an `.always` session the moment the user enables a background feature (geofence
-reminder, trip logging). iOS shows the Always upgrade prompt in that context, where users
-say yes far more often.
+reminder, trip logging). iOS shows the Always upgrade prompt in that context, where the
+reason for the prompt is clear (CLLocationManager.h).
 
 ### Decision Tree
 
 ```
 Q1: Is this a fresh install or returning user?
-├─ FRESH INSTALL with immediate denial → Check Info.plist strings
-│   Missing/empty NSLocationWhenInUseUsageDescription = automatic denial
+├─ FRESH INSTALL, no prompt ever appears → Check Info.plist strings
+│   Missing NSLocationWhenInUseUsageDescription = the request does nothing
+│   (status stays .notDetermined; CLLocationManager.h)
 │
 └─ RETURNING USER → Check previous denial
 
@@ -339,7 +345,7 @@ Q3: What LiveConfiguration are you using?
 
 Q4: Is the location stale?
 ├─ Check location.timestamp
-│   If old: Device hasn't moved, or updates paused (isStationary)
+│   If old: Device hasn't moved, or updates paused (stationary)
 │
 └─ If timestamp recent but accuracy poor: Environmental issue
 ```
@@ -414,7 +420,7 @@ Q2: What is the radius?
 Q3: Is the app awaiting monitor.events?
 ├─ NO → Events not processed, lastEvent not updated
 │   Fix: Always have a Task awaiting:
-│        for try await event in monitor.events { ... }
+│        for try await event in await monitor.events { ... }
 │
 └─ YES → Check next
 
@@ -431,6 +437,8 @@ Q5: What does lastEvent show?
 ├─ state: .satisfied → Inside region, waiting for exit
 │
 ├─ state: .unsatisfied → Outside region, waiting for entry
+│
+├─ state: .unmonitored → Condition is not being monitored
 │
 └─ Check lastEvent.date → When was last update?
     If very old: May not be monitoring correctly
@@ -456,11 +464,11 @@ let monitor = await CLMonitor("Test")
 await monitor.add(condition, identifier: "Place")
 
 Task {
-    for try await event in monitor.events {
+    for try await event in await monitor.events {
         switch event.state {
         case .satisfied: handleEntry(event.identifier)
         case .unsatisfied: handleExit(event.identifier)
-        case .unknown: break
+        case .unknown, .unmonitored: break
         @unknown default: break
         }
     }
@@ -565,14 +573,11 @@ for region in manager.monitoredRegions {
 ### Filter Location Logs
 
 ```bash
-# View locationd logs
-log stream --predicate 'subsystem == "com.apple.locationd"' --level debug
+# View locationd logs (subsystems are com.apple.locationd.Core, .Position, …)
+log stream --predicate 'subsystem BEGINSWITH "com.apple.locationd"' --level debug
 
-# View your app's location-related logs
-log stream --predicate 'subsystem == "com.apple.CoreLocation"' --level debug
-
-# Filter for specific process
-log stream --predicate 'process == "YourAppName" AND subsystem == "com.apple.CoreLocation"'
+# Filter for your app's process (its Core Location client logs use the same subsystems)
+log stream --predicate 'process == "YourAppName" AND subsystem BEGINSWITH "com.apple.locationd"' --level debug
 ```
 
 ### Common Log Messages
@@ -591,6 +596,6 @@ log stream --predicate 'process == "YourAppName" AND subsystem == "com.apple.Cor
 
 **WWDC**: 2023-10180, 2023-10147, 2024-10212
 
-**Docs**: /corelocation, /corelocation/clmonitor, /corelocation/cllocationupdate
+**Docs**: /corelocation, /corelocation/clmonitor-2r51v, /corelocation/cllocationupdate
 
 **Skills**: axiom-location (skills/core-location.md), axiom-location (skills/core-location-ref.md), axiom-performance (skills/energy-diag.md)

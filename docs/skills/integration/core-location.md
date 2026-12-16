@@ -32,7 +32,7 @@ Questions you can ask your assistant that will draw from this skill:
 ## What This Skill Provides
 
 ### Anti-Patterns Prevented
-- Premature Always authorization (a 30–60% denial rate)
+- Premature Always authorization (a prompt before the user knows why, and a denial only Settings can undo)
 - Continuous updates for geofencing (10× the battery drain of `CLMonitor`)
 - Ignoring stationary detection (wasted battery)
 - No graceful denial handling
@@ -73,7 +73,7 @@ let navSession = CLServiceSession(
 )
 ```
 
-**Why**: Requesting Always authorization up front draws a 30–60% denial rate. Upgrading progressively, once the user understands the value, draws 5–10%.
+**Why**: An up-front Always prompt arrives before the user knows why the app needs background location, and a denial can only be undone in Settings. Upgrading progressively asks at the moment the user understands the value.
 
 ## Documentation Scope
 
@@ -89,4 +89,4 @@ This page documents the `core-location` skill (in the `axiom-location` suite), t
 
 **WWDC**: 2023-10180 (Discover streamlined location updates), 2023-10147 (Meet Core Location Monitor), 2024-10212 (What's new in location authorization)
 
-**Docs**: /corelocation, /corelocation/clmonitor, /corelocation/cllocationupdate, /corelocation/clservicesession
+**Docs**: /corelocation, /corelocation/clmonitor-2r51v, /corelocation/cllocationupdate, /corelocation/clservicesession-pt7n

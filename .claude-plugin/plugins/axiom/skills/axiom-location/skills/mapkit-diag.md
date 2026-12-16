@@ -9,7 +9,7 @@ Stop and fix these before anything else — they are the most common causes of "
 
 | Red flag | Why it's wrong | Fix |
 |---|---|---|
-| `MKLocalSearch().start()` called in the search field's onChange / per keystroke | Apple rate-limits MKLocalSearch (~1/sec); type-ahead exhausts the budget and returns errors | Type-ahead = one long-lived `MKLocalSearchCompleter`; run MKLocalSearch only on the resolved selection via `MKLocalSearch.Request(completion:)` |
+| `MKLocalSearch().start()` called in the search field's onChange / per keystroke | Apple throttles frequent MapKit requests; type-ahead can trigger `MKError.loadingThrottled` | Type-ahead = one long-lived `MKLocalSearchCompleter`; run MKLocalSearch only on the resolved selection via `MKLocalSearch.Request(completion:)` |
 | New `MKLocalSearchCompleter()` created per query/keystroke | Loses internal throttling and warm state | Keep ONE completer for the field's lifetime; just set `queryFragment` |
 | Adding all annotations regardless of count | Memory ≈ N views with no reuse; 5K places = 5K live views | Three layers: reuse → clustering → visible-region filtering (see thresholds below) |
 | Loading every annotation even with clustering at 1000+ | Clustering thins the *display*, not the *working set* | Filter to `mapView.region` and refresh via `.onMapCameraChange(frequency: .onEnd)` |
@@ -200,7 +200,7 @@ Q4: Overlays with many coordinates?
 └─ NO → Check next
 
 Q5: Geocoding in a loop?
-├─ YES → MKGeocodingRequest is rate-limited per app, one request in flight at a time
+├─ YES → Frequent requests over a short period can fail with MKError.loadingThrottled
 │   Fix: Await each request before starting the next, throttle, cache results
 │   Use MKLocalSearch for batch lookups instead of per-item geocoding
 │
@@ -329,7 +329,7 @@ Q4: Natural language query format?
 └─ Natural language → Check next
 
 Q5: Rate limited? (search returns nothing after working briefly, or errors after many requests)
-├─ Firing MKLocalSearch per keystroke → Apple rate-limits MKLocalSearch (~1/sec); type-ahead blows the budget
+├─ Firing MKLocalSearch per keystroke → Apple throttles frequent requests (MKError.loadingThrottled)
 │   Fix: Split the work by responsibility —
 │     1. Type-ahead: ONE long-lived MKLocalSearchCompleter; set queryFragment each keystroke
 │        (it self-throttles; do NOT recreate it per query)
@@ -344,9 +344,9 @@ Q6: (Directions) Source and destination valid?
 │   Fix: Verify both are valid MKMapItem instances
 │   MKMapItem.forCurrentLocation() requires location authorization
 │
-└─ Both valid → Check transportType availability
-    Transit directions not available in all regions
-    Walking/driving available globally
+└─ Both valid → Check transportType
+    .transit is supported only for ETA (calculateETA()), not route calculation
+    For routes use .automobile, .walking or .cycling
 ```
 
 ---
@@ -463,7 +463,7 @@ If latitude > 90 or longitude > 180, coordinates are likely swapped or in wrong 
 log stream --predicate 'subsystem == "com.apple.MapKit"' --level debug
 
 # Filter for your app
-log stream --predicate 'process == "YourApp" AND (subsystem == "com.apple.MapKit" OR subsystem == "com.apple.CoreLocation")'
+log stream --predicate 'process == "YourApp" AND (subsystem == "com.apple.MapKit" OR subsystem BEGINSWITH "com.apple.locationd")'
 ```
 
 ### Common Console Messages

@@ -23,13 +23,13 @@ Discipline skill for Core Location implementation decisions. Prevents common aut
 
 ### Anti-Pattern 1: Premature Always Authorization
 
-**Wrong** (30-60% denial rate):
+**Wrong** (Always prompt before the user knows why):
 ```swift
 // First launch: "Can we have Always access?"
 manager.requestAlwaysAuthorization()
 ```
 
-**Right** (5-10% denial rate):
+**Right** (escalate when a feature needs it):
 ```swift
 // Start with When In Use
 CLServiceSession(authorization: .whenInUse)
@@ -38,9 +38,9 @@ CLServiceSession(authorization: .whenInUse)
 CLServiceSession(authorization: .always)
 ```
 
-**Time cost**: 15 min to fix code, but 30-60% of users permanently denied = feature adoption destroyed.
+**Time cost**: 15 min to fix code, but every user who denies can only re-enable in Settings = feature adoption destroyed.
 
-**Why**: Users deny aggressive requests. Start minimal, upgrade when user understands value.
+**Why**: Users deny aggressive requests. Apple's own header says not to call `requestAlwaysAuthorization` "unless you think users will thank you for doing so" (CLLocationManager.h). Start minimal, upgrade when user understands value.
 
 ---
 
@@ -63,7 +63,7 @@ let condition = CLMonitor.CircularGeographicCondition(
 )
 await monitor.add(condition, identifier: "Target")
 
-for try await event in monitor.events {
+for try await event in await monitor.events {
     if event.state == .satisfied { triggerGeofence() }
 }
 ```
@@ -88,7 +88,7 @@ for try await update in CLLocationUpdate.liveUpdates() {
     if let location = update.location {
         processLocation(location)
     }
-    if update.isStationary, let location = update.location {
+    if update.stationary, let location = update.location {
         // Device stopped moving - updates pause automatically
         // Will resume when device moves again
         saveLastKnownLocation(location)
@@ -330,12 +330,12 @@ Always start with lowest acceptable accuracy. Higher accuracy = higher battery d
 **Pressure**: Ship fast, seems simpler.
 
 **Reality**:
-- 30-60% of users will deny Always authorization when asked upfront
-- Users who deny can only re-enable in Settings (most won't)
+- Users asked for Always before they see why tend to deny it — Apple's header says not to request it "unless you think users will thank you for doing so"
+- Users who deny can only re-enable in Settings
 - Feature adoption destroyed before users understand value
 
 **Response**:
-> "Always authorization has 30-60% denial rates when requested upfront. We should start with When In Use, then request Always upgrade when the user creates their first location reminder. This gives us a 5-10% denial rate because users understand why they need it."
+> "An up-front Always prompt asks before users know why, and a denial can only be undone in Settings. We should start with When In Use, then request the Always upgrade when the user creates their first location reminder — the moment they understand why they need it."
 
 **Evidence**: Apple's own guidance in WWDC 2024-10212: "CLServiceSessions should be taken proactively... hold one requiring full-accuracy when people engage a feature that would warrant a special ask for it."
 
@@ -438,7 +438,7 @@ for id in await monitor.identifiers {
 
 **Updates**:
 - [ ] Using appropriate LiveConfiguration for use case
-- [ ] Handling isStationary for pause/resume
+- [ ] Handling `stationary` for pause/resume
 - [ ] Cancelling location tasks when feature inactive
 - [ ] Not using continuous updates for geofencing
 
@@ -478,6 +478,6 @@ for id in await monitor.identifiers {
 
 **WWDC**: 2023-10180, 2023-10147, 2024-10212
 
-**Docs**: /corelocation, /corelocation/clmonitor, /corelocation/cllocationupdate, /corelocation/clservicesession
+**Docs**: /corelocation, /corelocation/clmonitor-2r51v, /corelocation/cllocationupdate, /corelocation/clservicesession-pt7n
 
 **Skills**: axiom-location (skills/core-location-ref.md), axiom-location (skills/core-location-diag.md), axiom-performance (skills/energy.md)
