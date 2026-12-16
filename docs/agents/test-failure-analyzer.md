@@ -66,7 +66,8 @@ Diagnoses WHY tests fail, especially intermittent/flaky failures in Swift Testin
 
 After fixes, verify stability:
 ```bash
-# Run tests multiple times
+# XCTest: run in parallel (--num-workers is XCTest-only;
+# Swift Testing already runs tests in parallel, in one process, by default)
 swift test --parallel --num-workers 8
 
 # Run specific test repeatedly

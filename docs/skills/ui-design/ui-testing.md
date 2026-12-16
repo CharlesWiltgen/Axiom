@@ -157,6 +157,6 @@ This page documents the `ui-testing` skill (in the `axiom-testing` suite), which
 
 ## Resources
 
-**WWDC**: 2022-110371, 2023-10035, 2023-10175, 2023-10278, 2024-10179, 2025-344
+**WWDC**: 2022-110361, 2023-10035, 2023-10175, 2023-10278, 2024-10179, 2025-344
 
 **Docs**: /xctest, /xcuiautomation/recording-ui-automation-for-testing, /xctest/xctwaiter, /accessibility/delivering_an_exceptional_accessibility_experience, /accessibility/performing-accessibility-testing-for-your-app

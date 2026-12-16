@@ -16,7 +16,7 @@ Use this skill when:
 - Testing async code reliably
 - Migrating from XCTest
 - Deciding between Swift Testing and XCTest
-- Issue severity and test cancellation (iOS 27)
+- Issue severity and test cancellation (Swift 6.3, Xcode 26.4)
 
 ## Example Prompts
 
@@ -25,14 +25,14 @@ Use this skill when:
 - "How do I test async code without flaky failures?"
 - "Should I use Swift Testing or XCTest?"
 - "How do I migrate from XCTest?"
-- "How do I record a non-fatal warning or cancel a test mid-run?" (iOS 27)
+- "How do I record a non-fatal warning or cancel a test mid-run?" (Xcode 26.4)
 - "How do I rerun a flaky test until it fails?" (Xcode 27)
 - "How do I make cross-framework XCTest/Swift Testing assertion warnings hard failures?" (Xcode 27)
 - "Can I write UI tests with Swift Testing?" (Xcode 27.3)
 
 ## What This Skill Provides
 
-- **Issue severity & test cancellation** (iOS 27) — `Issue.record(_:severity:)`, `Test.cancel`
+- **Issue severity & test cancellation** (Swift 6.3, Xcode 26.4) — `Issue.record(_:severity:)`, `Test.cancel`
 
 ### Basic Structure
 
@@ -47,11 +47,13 @@ import Testing
 
 ### The Speed Hierarchy
 
-| Configuration | Time | Use Case |
-|---------------|------|----------|
-| `swift test` (Package) | ~0.1s | Pure logic, models |
-| Host Application: None | ~3s | Framework code |
-| Full app launch | 20-60s | UI tests |
+Fastest first:
+
+| Configuration | Use Case |
+|---------------|----------|
+| `swift test` (Package) | Pure logic, models |
+| Host Application: None | Framework code |
+| Full app launch | UI tests |
 
 **Key insight**: Move testable logic into Swift Packages, then test with `swift test`.
 
@@ -97,6 +99,6 @@ func flavorWithoutNuts(_ flavor: IceCream) {
 
 **WWDC**: 2024-10179 (Meet Swift Testing), 2024-10195 (Go further), 2026-262, 2026-267
 
-**Docs**: /documentation/testing, /testing/issue/severity
+**Docs**: /documentation/testing, /testing/issue/severity-swift.enum
 
 **Point-Free**: swift-concurrency-extras, swift-clocks

@@ -31,7 +31,7 @@ emailTextField.accessibilityIdentifier = "emailTextField"
 
 ### Query Selection Guidelines
 
-From WWDC 2025-344 "Recording UI Automation":
+From WWDC 2025-344 "Record, replay, and review: UI automation with Xcode":
 
 1. **Localized strings change** → Use accessibilityIdentifier instead
 2. **Deeply nested views** → Use shortest possible query
@@ -81,7 +81,7 @@ func waitForElementToDisappear(_ element: XCUIElement, timeout: TimeInterval = 1
     return result == .completed
 }
 
-// Wait for element to be hittable (visible AND enabled)
+// Wait for element to be hittable (a hit point can be computed: on screen and not covered)
 @MainActor
 func waitForElementHittable(_ element: XCUIElement, timeout: TimeInterval = 10) -> Bool {
     let predicate = NSPredicate(format: "isHittable == true")
@@ -101,6 +101,7 @@ func waitForText(_ text: String, timeout: TimeInterval = 10) -> Bool {
 
 ```swift
 // Wait for network response
+@MainActor
 func waitForNetworkResponse() {
     let loadingIndicator = app.activityIndicators["loadingIndicator"]
 
@@ -123,7 +124,7 @@ class LoginTests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
         // Launch the app from the @MainActor test method (see "Test Method Pattern"):
-        // XCTestCase's setUp/tearDown overrides are nonisolated, so XCUI work in them
+        // XCTestCase's synchronous setUp/tearDown overrides are nonisolated, so XCUI work in them
         // reports main-actor warnings under Swift 6.
     }
 
@@ -208,6 +209,7 @@ extension XCUIElement {
 
 ```swift
 // Scroll until element is visible
+@MainActor
 func scrollToElement(_ element: XCUIElement, in scrollView: XCUIElement) {
     while !element.isHittable {
         scrollView.swipeUp()
@@ -361,10 +363,10 @@ add(attachment)
 
 ### Capture Videos
 
-Enable in test plan or scheme:
+Enable in the test plan's options:
 ```json
 "preferredScreenCaptureFormat" : "video",
-"systemAttachmentLifetime" : "keepAlways",
+"uiTestingScreenshotsLifetime" : "keepAlways",
 "userAttachmentLifetime" : "keepAlways"
 ```
 
@@ -456,6 +458,6 @@ loginButton.tap()
 
 **WWDC**: 2025-344, 2023-10175, 2019-413
 
-**Docs**: /xctest/xcuiapplication, /xctest/xcuielement, /xctest/xcuielementquery
+**Docs**: /xcuiautomation/xcuiapplication, /xcuiautomation/xcuielement, /xcuiautomation/xcuielementquery
 
 **Skills**: See `skills/ui-testing.md`, `skills/swift-testing.md`

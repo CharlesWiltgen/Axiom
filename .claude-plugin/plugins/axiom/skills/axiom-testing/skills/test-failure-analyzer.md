@@ -77,7 +77,7 @@ Skip: `*/Pods/*`, `*/Carthage/*`, `*/.build/*`, `*/DerivedData/*`, `*/scratch/*`
 ### Pattern 3: Shared Mutable State in `@Suite` (HIGH)
 
 **Issue**: Static/class vars shared across parallel tests
-**Why flaky**: Tests pass individually, fail together. Swift 6 language mode no longer lets this compile — the compiler rejects a nonisolated `static var` outright (`static property 'sharedCache' is not concurrency-safe because it is nonisolated global shared mutable state`), so the runtime race only reaches a test run in a `-swift-version 5` project. The same diagnostic names the fixes: `let` for immutable state, `@MainActor` for actor-isolated state, or an instance property (below).
+**Why flaky**: Tests pass individually, fail together. Swift 6 language mode no longer lets this compile — the compiler rejects a nonisolated `static var` outright (`static property 'sharedCache' is not concurrency-safe because it is nonisolated global shared mutable state`), so the runtime race only reaches a test run in a `-swift-version 5` project. The diagnostic's notes offer `let` for immutable state and `@MainActor` for actor-isolated state; the fix below uses an instance property instead.
 **Detection**: `static var` in test suites
 
 ```swift
@@ -345,13 +345,14 @@ For each match:
 After fixes, verify with:
 
 ```bash
-# Run tests multiple times to detect flakiness
+# XCTest: run in parallel (--num-workers is XCTest-only;
+# Swift Testing already runs tests in parallel, in one process, by default)
 swift test --parallel --num-workers 8
 
 # Run specific test repeatedly
 swift test --filter "TestName" --maximum-repetitions 100
 
-# Xcode: Edit Scheme → Test → Options → "Repeat Until Failure"
+# Xcode: right-click the test → "Run Test Repeatedly" → Stop After: Failure
 ```
 
 ## Swift Testing Best Practices
@@ -436,8 +437,8 @@ No flaky test patterns detected.
 
 ## Recommendations
 - Run tests with `--maximum-repetitions 100` (Swift Testing) to verify stability
-- Enable parallel testing to expose hidden races
-- Use Xcode's "Repeat Until Failure" for suspect tests
+- Run XCTest with `--parallel` to expose races on shared files, databases or ports (its workers are separate processes); Swift Testing already runs tests in parallel in one process
+- Use Xcode's "Run Test Repeatedly" (Stop After: Failure) for suspect tests
 ```
 
 ## Invocation Examples
