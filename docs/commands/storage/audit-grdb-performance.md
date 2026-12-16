@@ -17,14 +17,14 @@ This is the runtime-and-idioms counterpart to [audit-database-schema](/commands/
 
 1. **SQL string interpolation** – raw SQL built from interpolated values instead of bound arguments, an injection vector
 2. **Missing foreign-key indexes** – SQLite doesn't index FK columns for you, and unindexed JOINs scan the child table
-3. **Missing `PRAGMA optimize`** – without it the query planner reasons from no statistics, typically 2–10× slower on real user data
+3. **Missing `PRAGMA optimize`** – without it the query planner reasons from stale or no statistics, and can scan a table where an index exists
 4. **App-group sharing gaps** – journal mode not WAL, and missing `observesSuspensionNotifications` (the `0xDEAD10CC` production crash)
 5. **Prefix-redundant indexes** – an index whose column list is a prefix of another, costing write time and disk
 6. **`databaseSelection` as a stored property** – a hard Swift 6 compile error
 7. **Legacy `Record` subclasses** – discouraged since GRDB 7, and awkward to make `Sendable`
 8. **`INSERT OR REPLACE` misused as an upsert** – deletes and re-inserts, so unlisted columns reset to defaults and `ON DELETE CASCADE` fires
 9. **Observation on a `WITHOUT ROWID` table** – SQLite's update hook never fires for these, so the observation goes silent permanently with no error
-10. **`WITHOUT ROWID` upsert bugs** – GRDB generated wrong SQL for that pairing before 7.11.0, and still does through 7.11.1 when the table's primary key is `INTEGER`
+10. **`WITHOUT ROWID` upsert bugs** – GRDB generated wrong SQL for that pairing before 7.11.0, and through 7.11.1 when the table's primary key is `INTEGER`; 7.12.0 fixes both
 
 ## Usage
 

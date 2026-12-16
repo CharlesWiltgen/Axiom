@@ -1,11 +1,11 @@
 # swiftdata-auditor
 
-Scans SwiftData code for safety violations and architectural gaps — from known anti-patterns like missing VersionedSchema registration, array relationships without defaults, and unsaved background-context writes to architectural issues like CloudKit conformance gaps, stale predicates, and missing recovery paths for failed migrations.
+Scans SwiftData code for safety violations and architectural gaps — from known anti-patterns like missing VersionedSchema registration, array relationships without defaults, and unsaved background-context writes to architectural issues like CloudKit conformance gaps, unmapped property renames, and missing recovery paths for failed migrations.
 
 ## What It Does
 
 - Detects 9 known anti-patterns (missing schema registration, array relationships without defaults, fetch in didMigrate, @Environment context in detached tasks, missing save() on contexts you create yourself, both-sides bidirectional updates, N+1 in relationship loops, over-indexing, batch inserts without chunking)
-- Identifies architectural gaps (orphan @Model classes not registered, migration plan gaps to oldest supported version, CloudKit conformance failures, stale #Predicate strings after renames, external-storage cleanup leaks, `ModelContainer.erase()` or a store-file delete reachable from production code, unsorted `FetchDescriptor`s where order matters, App Group disk-location mismatches)
+- Identifies architectural gaps (orphan @Model classes not registered, migration plan gaps to oldest supported version, CloudKit conformance failures, renamed properties without `@Attribute(originalName:)`, external-storage cleanup leaks, `ModelContainer.erase()` or a store-file delete reachable from production code, unsorted `FetchDescriptor`s where order matters, App Group disk-location mismatches)
 - Correlates findings that compound into higher severity (schema misregistration + production users, detached-task context + an unsaved background context, array relationship without default + CloudKit sync, over-indexing + insert-heavy loops)
 - Produces a SwiftData Health Score (SAFE / FRAGILE / DANGEROUS)
 

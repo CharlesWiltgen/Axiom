@@ -48,7 +48,7 @@ Questions you can ask your assistant that will draw from this skill:
 - `upsert` and `upsertAndFetch` for insert-or-update in one statement
 - Scoping which columns a conflict updates (`UpsertUpdateStrategy`)
 - Why `INSERT OR REPLACE` is not an upsert, and what it silently destroys
-- `WITHOUT ROWID` upsert bugs — fixed generally in GRDB 7.11.0, still broken through 7.11.1 for `INTEGER` primary keys
+- `WITHOUT ROWID` upsert bugs — fixed generally in GRDB 7.11.0, and for `INTEGER` primary keys in 7.12.0
 
 ### Querying
 - Raw SQL with `fetchAll` and `fetchOne`

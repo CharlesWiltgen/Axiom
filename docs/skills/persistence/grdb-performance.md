@@ -69,7 +69,7 @@ Questions you can ask your assistant that will draw from this skill:
 
 ### Schema Choices That Affect Performance
 - `WITHOUT ROWID` for small-row tables with non-integer primary keys
-- Its two traps: such tables are never observed, and upsert is still partly broken — fixed generally in GRDB 7.11.0, still failing through 7.11.1 for `INTEGER` primary keys
+- Its two traps: such tables are never observed, and upsert was broken before GRDB 7.12.0 — fixed generally in 7.11.0, and for `INTEGER` primary keys in 7.12.0
 - Generated columns (`VIRTUAL` by default, and indexable)
 - `PRAGMA table_xinfo`, not `table_info`, to inspect generated columns
 

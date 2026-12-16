@@ -21,7 +21,7 @@ Scans Core Data code for safety violations, architectural gaps, and production r
 1. **Schema Migration Safety** (CRITICAL) – Missing lightweight migration options
 2. **Thread-Confinement Violations** (CRITICAL) – NSManagedObject accessed from wrong threads
 3. **N+1 Query Patterns** (MEDIUM) – Relationship access in loops without prefetching
-4. **Production Risk Patterns** (CRITICAL) – Store deletion outside `#if DEBUG`, `try!` on store loading or saves
+4. **Production Risk Patterns** (CRITICAL) – Store deletion outside `#if DEBUG`, `try!` on store loading or saves, `fatalError` when the store fails to load
 5. **Performance Issues** (LOW) – Missing fetchBatchSize, no faulting controls
 
 ### Completeness Checks
@@ -30,8 +30,8 @@ Scans Core Data code for safety violations, architectural gaps, and production r
 8. **Singleton context abuse** – viewContext used for background work
 9. **Unsafe object passing** – NSManagedObject across threads instead of objectID
 10. **Missing delete rules** – Orphaned data or unexpected cascades
-11. **Save-per-insert pattern** – 100x slower than batch saves
-12. **Fetch-then-delete loops** – 100x slower than batch deletes
+11. **Save-per-insert pattern** – One store write per object instead of one per batch
+12. **Fetch-then-delete loops** – Loads every object into memory instead of using a batch delete
 13. **Fetching in view body** – Redundant queries on every render
 
 ### Health Score
