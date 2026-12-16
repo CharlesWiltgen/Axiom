@@ -38,15 +38,15 @@ if SCNetworkReachabilityGetFlags(reachability, &flags) {
     connection.start() // Network may change between check and start
 }
 ```
-**Why this fails** Network state changes between reachability check and connect(). You miss Network.framework's smart connection establishment (Happy Eyeballs, proxy handling, WiFi Assist). Apple deprecated this API in 2018.
+**Why this fails** Network state changes between reachability check and connect(). You miss Network.framework's smart connection establishment (Happy Eyeballs, proxy handling, WiFi Assist). Apple told developers to move off it at WWDC 2018 and deprecated it in iOS 17.4 / macOS 14.4.
 
 #### 2. Blocking socket operations on main thread
 ```swift
-// ❌ WRONG — Guaranteed ANR (Application Not Responding)
+// ❌ WRONG — Blocks the main thread (watchdog termination risk)
 let socket = socket(AF_INET, SOCK_STREAM, 0)
 connect(socket, &addr, addrlen) // Blocks main thread
 ```
-**Why this fails** Main thread hang → frozen UI → App Store rejection for responsiveness. Even "quick" connects take 200-500ms.
+**Why this fails** Main thread hang → frozen UI → watchdog termination risk (0x8badf00d). Even "quick" connects take 200-500ms.
 
 #### 3. Manual DNS resolution with getaddrinfo
 ```swift
@@ -87,14 +87,14 @@ connection.send(content: data, completion: .contentProcessed { error in
 
 #### 7. Mixing async/await and completion handlers in NetworkConnection
 ```swift
-// ❌ WRONG — Structured concurrency violation
+// ❌ WRONG — porting NWConnection habits onto NetworkConnection
 Task {
     let connection = NetworkConnection(...)
-    connection.send(data) // async/await
-    connection.stateUpdateHandler = { ... } // completion handler — don't mix
+    connection.send(data) // missing try await — send is async throws
+    connection.stateUpdateHandler = { ... } // NWConnection-only; doesn't exist on NetworkConnection
 }
 ```
-**Why this fails** NetworkConnection designed for pure async/await. Mixing paradigms creates difficult error propagation and cancellation issues.
+**Why this fails** NetworkConnection's `send`/`receive` are `async throws` and suspend until ready. Observe state with `connection.onStateUpdate { connection, state in }`, never by porting NWConnection's `stateUpdateHandler` or callback-style sends.
 
 #### 8. Not supporting network transitions
 ```swift
@@ -129,7 +129,9 @@ URLSession.shared.dataTask(with: url) { ... } // ✅ Correct for HTTP
 // Existing completion-handler code → NWConnection (still supported)
 //   Manual framing or custom framers
 
-// Step 4: Verify you're NOT using deprecated APIs
+// Step 4: Verify you're NOT using deprecated or legacy APIs
+// (SCNetworkReachability is deprecated; NSNetService and the CFStream/NSStream
+// socket creators are marked to-be-deprecated; CFSocket and getaddrinfo are unmarked)
 // Search your codebase for these:
 // - SCNetworkReachability → Use connection waiting state
 // - CFSocket → Use NWConnection
@@ -145,7 +147,7 @@ URLSession.shared.dataTask(with: url) { ... } // ✅ Correct for HTTP
 - If HTTP/HTTPS: Use URLSession, not Network.framework
 - New code: Use NetworkConnection with async/await
 - Existing NWConnection code: keep completion handlers or migrate incrementally
-- If any deprecated API found: Must migrate before shipping (App Store review concern)
+- If any of these are found: plan the migration (Guideline 2.5.1 asks apps to phase out deprecated APIs)
 
 ---
 
@@ -190,7 +192,7 @@ Need networking?
       │
       ├─ UDP streaming with batching?
       │  └─ Pattern 2b: NWConnection + UDP Batch
-      │     connection.batch for 30% CPU reduction
+      │     connection.batch to coalesce sends into fewer syscalls
       │     Time: 10-15 minutes
       │
       ├─ Listening for incoming connections?
@@ -281,11 +283,11 @@ let connection = NetworkConnection(
         TLS {
             TCP {
                 IP()
-                    .fragmentationEnabled(false)
+                    .fragmentationDisabled(true) // WWDC's .fragmentationEnabled(false) did not ship
             }
         }
     }
-    .constrainedPathsProhibited(true) // Don't use cellular in low data mode
+    .constrainedPathsProhibited(true) // Avoid interfaces in Low Data Mode
 )
 ```
 
@@ -297,10 +299,10 @@ let connection = NetworkConnection(
 #### Performance characteristics
 - Smart connection establishment: Happy Eyeballs (IPv4/IPv6 racing), proxy evaluation, VPN detection
 - TLS 1.3 by default (faster handshake)
-- User-space networking: ~30% lower CPU usage vs sockets
+- User-space networking (iOS and tvOS, per WWDC 2018): packets reach the app through a memory-mapped region, without the socket layer's copy and context switch
 
 #### Debugging
-- Enable logging: `-NWLoggingEnabled 1 -NWConnectionLoggingEnabled 1`
+- Read Network.framework's own logging in Console.app (unified log); there is no `-NWLoggingEnabled` launch argument
 - Observe state transitions via `connection.onStateUpdate { conn, state in }` (NetworkConnection has no `states` async sequence)
 - Test on real device with Airplane Mode toggle
 
@@ -346,7 +348,8 @@ public func receiveGameUpdates() async throws {
     }
 }
 
-// Batch multiple datagrams for efficiency (30% CPU reduction)
+// Several datagrams in sequence. NetworkConnection has no batch API —
+// NWConnection.batch is the only way to coalesce sends into fewer syscalls.
 public func sendMultipleUpdates(_ updates: [Data]) async throws {
     for update in updates {
         try await connection.send(update)
@@ -360,9 +363,9 @@ public func sendMultipleUpdates(_ updates: [Data]) async throws {
 - IoT telemetry (sensor data)
 
 #### Performance characteristics
-- User-space networking: ~30% lower CPU vs sockets
-- Batching multiple sends reduces context switches
-- ECN (Explicit Congestion Notification) enabled automatically
+- User-space networking (iOS and tvOS, per WWDC 2018; its UDP demo: ~30% less receiver overhead than sockets)
+- No batch API here; use NWConnection.batch when per-datagram syscall cost matters
+- ECN is automatic only for TCP; for UDP set it per packet with `NWProtocolIP.Metadata`
 
 #### Debugging
 - Use Instruments Network template to profile datagram throughput
@@ -596,7 +599,7 @@ The server side (`GRPCServer(transport:services:)`, conforming a type to the gen
 
 For completion-handler code built on NWConnection, see `skills/networking-legacy.md`:
 - Pattern 2a: NWConnection with TLS (completion handlers)
-- Pattern 2b: NWConnection UDP Batch (30% CPU reduction)
+- Pattern 2b: NWConnection UDP Batch (fewer syscalls per datagram)
 - Pattern 2c: NWListener (accepting connections, Bonjour)
 - Pattern 2d: Network Discovery (NWBrowser for service discovery)
 
@@ -624,7 +627,7 @@ You're 3 days from App Store submission. QA reports connection failures on cellu
 
 2. **Misses smart connection establishment** Network.framework tries multiple strategies (IPv4, IPv6, proxies, WiFi Assist fallback to cellular). SCNetworkReachability gives you "yes/no" but doesn't tell you which strategy will work.
 
-3. **Deprecated API** Apple explicitly deprecated SCNetworkReachability in WWDC 2018. App Store Review may flag this as using legacy APIs.
+3. **Deprecated API** Apple told developers to stop using SCNetworkReachability at WWDC 2018 and deprecated it in iOS 17.4 / macOS 14.4. Guideline 2.5.1 asks apps to phase out deprecated APIs.
 
 4. **Doesn't solve actual problem** 15% cellular failures likely caused by not handling waiting state, not by absence of reachability check.
 
@@ -686,7 +689,7 @@ connection.start(queue: .main)
 
 #### Professional push-back template
 
-*"I understand the deadline pressure. However, adding SCNetworkReachability will create a race condition that will make the 15% failure rate worse, not better. Apple deprecated this API in 2018 specifically because it causes these issues.*
+*"I understand the deadline pressure. However, adding SCNetworkReachability will create a race condition that will make the 15% failure rate worse, not better. Apple has steered developers off this API since WWDC 2018 and deprecated it in iOS 17.4.*
 
 *The correct fix is to handle the waiting state properly, which Network.framework provides. This will actually solve the cellular failures because the framework will automatically retry when network becomes available (e.g., user walks out of elevator, WiFi returns).*
 
@@ -723,11 +726,9 @@ Your app has 1-star reviews: "App freezes for 5-10 seconds randomly." After inve
 
 1. **Even localhost can block** If the app has many threads, the kernel may schedule other work before returning from connect(). Even 50-100ms is visible to users as a stutter.
 
-2. **ANR (Application Not Responding)** iOS watchdog will terminate your app if main thread blocks for >5 seconds. This explains "random" crashes.
+2. **Watchdog termination** The system watchdog terminates apps that block the main thread for a significant time (crash code 0x8badf00d). This explains "random" crashes.
 
 3. **Localhost isn't always available** If VPN is active, localhost routing can be delayed. If device is under memory pressure, kernel scheduling is slower.
-
-4. **Guaranteed App Store rejection** Apple's App Store Review Guidelines explicitly check for main thread blocking. This will fail App Review's performance tests.
 
 #### MANDATORY response
 
@@ -735,7 +736,7 @@ Your app has 1-star reviews: "App freezes for 5-10 seconds randomly." After inve
 // ❌ NEVER call blocking socket APIs on main thread
 /*
 let sock = socket(AF_INET, SOCK_STREAM, 0)
-connect(sock, &addr, addrlen) // BLOCKS MAIN THREAD → ANR
+connect(sock, &addr, addrlen) // BLOCKS MAIN THREAD → watchdog risk
 */
 
 // ✅ ALWAYS use async connection, even for localhost
@@ -779,17 +780,17 @@ DispatchQueue.global(qos: .userInitiated).async {
 
 #### Professional push-back template
 
-*"I understand this code has been stable for 8 years. However, Apple's App Store Review now runs automated performance tests that will fail apps with main thread blocking. This will block our 2.0 release.*
+*"I understand this code has been stable for 8 years. However, a blocking call on the main thread is exactly what the watchdog terminates apps for (crash code 0x8badf00d), and Apple lists synchronous networking as the first cause. That's the "random" freeze in our reviews.*
 
 *The fix doesn't require a 3-week refactor. I can wrap the existing socket code in a background queue dispatch in 30 minutes. Or, I can replace it with NWConnection (non-blocking) in 45 minutes, which also eliminates the socket management code entirely.*
 
-*Neither approach requires touching other parts of the codebase. We can ship 2.0 on schedule AND fix the ANR crashes."*
+*Neither approach requires touching other parts of the codebase. We can ship 2.0 on schedule AND fix the watchdog crashes."*
 
 #### Time saved
-- **Leave it alone** 0 hours upfront + 4-8 hours when App Review rejects + user churn from 1-star reviews
+- **Leave it alone** 0 hours upfront + 4-8 hours chasing watchdog crash reports + user churn from 1-star reviews
 - **Background queue fix** 30 minutes = main thread safe
 - **NWConnection fix** 45 minutes = main thread safe + eliminates socket management
-- **Savings** 3-7 hours + avoiding App Store rejection
+- **Savings** 3-7 hours + avoiding watchdog terminations (0x8badf00d)
 
 ---
 
@@ -813,11 +814,9 @@ Your team is building a multiplayer game with real-time player positions (20 upd
 
 1. **Head-of-line blocking** WebSockets use TCP. If one packet is lost, TCP blocks ALL subsequent packets until retransmission succeeds. In a game, this means old player position (frame 100) blocks new position (frame 120), causing stutter.
 
-2. **Latency overhead** TCP requires 3-way handshake (SYN, SYN-ACK, ACK) before sending data. For 20 updates/second, this overhead adds 50-150ms latency.
+2. **Unnecessary reliability** Game position updates don't need guaranteed delivery. If frame 100 is lost, frame 101 (50ms later) makes it obsolete. TCP retransmits frame 100, wasting bandwidth.
 
-3. **Unnecessary reliability** Game position updates don't need guaranteed delivery. If frame 100 is lost, frame 101 (5ms later) makes it obsolete. TCP retransmits frame 100, wasting bandwidth.
-
-4. **Connection establishment** WebSockets require HTTP upgrade handshake (4 round trips) before data transfer. UDP starts sending immediately.
+3. **Connection establishment** WebSockets need the TCP 3-way handshake (SYN, SYN-ACK, ACK), a TLS handshake for `wss://`, and an HTTP upgrade request before data transfer — once per connection, not per update. UDP starts sending immediately.
 
 #### MANDATORY response
 
@@ -863,7 +862,7 @@ func sendPosition(_ position: PlayerPosition) {
 |--------|----------------|-----|
 | Latency (typical) | 50-150ms | 10-30ms |
 | Head-of-line blocking | Yes (old data blocks new) | No |
-| Connection setup | 4 round trips (HTTP upgrade) | 0 round trips |
+| Connection setup | TCP + TLS + HTTP upgrade handshakes, once per connection | 0 round trips |
 | Packet loss handling | Blocks until retransmit | Continues with next packet |
 | Bandwidth (20 updates/sec) | ~40 KB/s | ~20 KB/s |
 | Best for | Chat, API calls | Gaming, streaming |
@@ -889,7 +888,7 @@ func sendPosition(_ position: PlayerPosition) {
 *- Frame C sent and delivered (50ms later)*
 *- Result: Smooth position updates, no freeze*
 
-*The backend team doesn't need to learn UDP from scratch—they can use the same Network.framework on server-side Swift (Vapor, Hummingbird). Implementation time is the same.*
+*The backend team doesn't need to learn UDP from scratch — server-side Swift can serve UDP with SwiftNIO, the stack under Vapor and Hummingbird (Network.framework itself runs only on Apple platforms). Implementation time is the same.*
 
 *I'm happy to do a proof-of-concept this week showing latency comparison. We can measure both approaches with real data."*
 
@@ -917,9 +916,9 @@ For detailed migration guides from legacy networking APIs, see `skills/networkin
 
 Before shipping networking code, verify:
 
-### Deprecated API Check
+### Deprecated and Legacy API Check
 - [ ] Not using SCNetworkReachability anywhere in codebase
-- [ ] Not using CFSocket, NSSocket, or BSD sockets directly
+- [ ] Not using CFSocket or BSD sockets directly
 - [ ] Not using NSStream or CFStream
 - [ ] Not using NSNetService (use NWBrowser instead)
 - [ ] Not calling getaddrinfo for manual DNS resolution
@@ -950,7 +949,7 @@ Before shipping networking code, verify:
 - [ ] Tested with low signal (basement, elevator)
 
 ### Performance
-- [ ] Using connection.batch for multiple UDP datagrams (30% CPU reduction)
+- [ ] Using connection.batch for multiple UDP datagrams (NWConnection; fewer syscalls)
 - [ ] Using contentProcessed completion for send pacing (not sleep())
 - [ ] Profiled with Instruments Network template
 - [ ] Connection establishment < 500ms (check with logging)
@@ -971,16 +970,14 @@ Before shipping networking code, verify:
 
 ## Real-World Impact
 
-### User-Space Networking: 30% CPU Reduction
+### User-Space Networking
 
-**WWDC 2018 Demo** Live UDP video streaming comparison:
-- **BSD sockets** ~30% higher CPU usage on receiver
-- **Network.framework** ~30% lower CPU usage
+**WWDC 2018 Demo** Live UDP video streaming: the Network.framework receiver showed ~30% less overhead than the sockets receiver. Apple called it one example, not what every app will see.
 
-**Why** Traditional sockets copy data kernel → userspace. Network.framework uses memory-mapped regions (no copy) and reduces context switches from 100 syscalls → ~1 syscall (with batching).
+**Why** Traditional sockets copy data kernel → userspace with a context switch per read. User-space networking (iOS and tvOS, per WWDC 2018) moves TCP/UDP into the app and delivers packets through a memory-mapped region, with no copy and no extra context switch.
 
 #### Impact for your app
-- Lower battery drain (30% less CPU = longer battery life)
+- Lower battery drain (less CPU per packet)
 - Smoother gameplay (more CPU for rendering)
 - Cooler device (less thermal throttling)
 

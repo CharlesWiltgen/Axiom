@@ -36,7 +36,9 @@ What networking API are you using?
 │      }
 │
 └─ CFSocket / NSStream?
-    └─ DEPRECATED — Replace with NWConnection
+    └─ LEGACY — Replace with NWConnection
+       (CFStream/NSStream socket creation is marked to-be-deprecated;
+       CFSocket carries no deprecation marker)
        → See Migration 1 below
 ```
 

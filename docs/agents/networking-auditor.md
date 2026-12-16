@@ -17,19 +17,19 @@ Scans for deprecated networking APIs, anti-patterns, and architectural gaps that
 
 ## What It Does
 
-### Deprecated APIs
-1. **SCNetworkReachability** (CRITICAL) — Race conditions, App Store concern
-2. **CFSocket** (MEDIUM) — 30% CPU penalty, no smart connection
-3. **NSStream / CFStream** (MEDIUM) — No TLS integration
-4. **NSNetService** (LOW) — Legacy API
-5. **Manual DNS** (MEDIUM) — getaddrinfo, gethostbyname
+### Deprecated and Legacy APIs
+1. **SCNetworkReachability** (CRITICAL) – Race conditions, App Store concern
+2. **CFSocket** (MEDIUM) – No user-space networking, no smart connection
+3. **NSStream / CFStream** (MEDIUM) – No TLS integration
+4. **NSNetService** (LOW) – Legacy API
+5. **Manual DNS** (MEDIUM) – getaddrinfo, gethostbyname
 
 ### Anti-Patterns
-6. **Reachability Before Connect** (CRITICAL) — Race condition
-7. **Hardcoded IP Addresses** (MEDIUM) — Breaks VPN/proxy
-8. **Missing [weak self]** (MEDIUM) — Memory leaks in callbacks
-9. **Blocking Socket Calls** (CRITICAL) — ANR risk
-10. **Not Handling Waiting State** (LOW) — Poor UX
+6. **Reachability Before Connect** (CRITICAL) – Race condition
+7. **Hardcoded IP Addresses** (MEDIUM) – Breaks VPN/proxy
+8. **Missing [weak self]** (MEDIUM) – Memory leaks in callbacks
+9. **Blocking Socket Calls** (CRITICAL) – Watchdog termination risk
+10. **Not Handling Waiting State** (LOW) – Poor UX
 
 ### Completeness Checks
 11. **Missing network transition handling** – WiFi-to-cellular failures

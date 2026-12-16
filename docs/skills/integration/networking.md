@@ -11,7 +11,7 @@ Network.framework patterns for UDP and TCP connections, from `NWConnection` to `
 
 Use this skill when you're:
 - Implementing UDP or TCP connections
-- Migrating from deprecated APIs (`SCNetworkReachability`, `CFSocket`, `NSStream`)
+- Migrating from deprecated and legacy APIs (`SCNetworkReachability`, `CFSocket`, `NSStream`)
 - Adding TLS to a connection
 - Discovering services or accepting incoming connections
 - Adopting async/await networking
@@ -37,7 +37,7 @@ Questions you can ask your assistant that will draw from this skill:
 
 ### Anti-Patterns Prevented
 - Reachability checks before connecting (`SCNetworkReachability` is racy and deprecated)
-- Deprecated socket and discovery APIs: `CFSocket`, `NSStream`, `CFStream`, `NSNetService`
+- Legacy socket and discovery APIs: `CFSocket`, `NSStream`, `CFStream`, `NSNetService`
 - Blocking socket calls on the main thread
 - Manual DNS resolution with `getaddrinfo`
 - Hardcoded IP addresses
@@ -48,7 +48,7 @@ Questions you can ask your assistant that will draw from this skill:
 ### NWConnection
 - TCP and UDP connections
 - TLS with `stateUpdateHandler`
-- UDP batch sending (about 30% less CPU)
+- UDP batch sending (fewer syscalls per datagram)
 - Network transition handling
 
 ### NetworkConnection

@@ -24,7 +24,7 @@ Quick automated scan to identify deprecated networking APIs and anti-patterns in
 | Reachability check before connect | Race condition | Use waitsForConnectivity |
 | Hardcoded IP addresses | Proxy/VPN issues | Use hostnames |
 | Missing [weak self] in callbacks | Memory leaks | Add capture list |
-| Blocking socket calls | ANR/crashes | Use async APIs |
+| Blocking socket calls | Main-thread hangs, watchdog terminations | Use async APIs |
 | Not handling waiting state | Poor offline UX | Monitor state changes |
 
 ## Usage

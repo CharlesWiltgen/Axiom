@@ -31,7 +31,7 @@ Questions you can ask your assistant that will draw from this skill:
 ## What This Skill Provides
 
 - **TLS connections** – `NWConnection` with completion handlers and the `[weak self]` captures they need
-- **UDP batch sending** – About 30% less CPU than individual sends, because a batch costs about one syscall instead of one per datagram
+- **UDP batch sending** – Coalesces sends so a batch ideally costs one context switch into the kernel instead of one per datagram
 - **`NWListener`** – Accepting incoming connections, with Bonjour advertising and security basics (TLS, client validation, connection limits)
 - **`NWBrowser`** – Discovering services on the local network without hardcoded IP addresses
 - **Migration pointers** – The `NetworkConnection` replacements for TLS connections and Bonjour discovery

@@ -13,7 +13,7 @@ Use when you're experiencing:
 - A connection times out after 60 seconds with no clear error
 - A connection stays in `.preparing` for more than 5 seconds, or moves straight to `.waiting`
 - A connection fails with POSIX error 61 (connection refused) or 50 (network down)
-- TLS fails with `-9806` (invalid certificate), `-9807` (expired certificate), or `-9801` (protocol version)
+- TLS fails with a certificate error such as `-9807` (invalid certificate chain), `-9812` or `-9813` (untrusted or unverified root), `-9814` (expired certificate) or `-9843` (host name mismatch), or with `-9801` (cipher suite negotiation)
 - `send` succeeds, but the receiver never gets the data or gets only part of a message
 - Latency grows over time, throughput drops, CPU use is high, or memory keeps growing during a connection
 - The app works on Wi-Fi but fails on cellular, or fails only while a VPN is active
@@ -25,7 +25,7 @@ Use when you're experiencing:
 ## Example Prompts
 
 - "My NWConnection is stuck in the preparing state. What's wrong?"
-- "Why does my connection fail with TLS error -9806?"
+- "Why does my connection fail with TLS error -9807?"
 - "Messages I send over TCP arrive merged or split on the other side."
 - "My app works on Wi-Fi but fails on cellular."
 - "The first request after my app comes back from the background fails with -1005."
@@ -38,9 +38,9 @@ Your assistant guides you through three steps.
 ### Step 1: Gather Evidence
 
 Before changing code:
-1. Turn on Network.framework logging with the `-NWLoggingEnabled 1` and `-NWConnectionLoggingEnabled 1` launch arguments
+1. Read Network.framework's own logging in Console.app, which shows the unified log for the device
 2. Log every connection state change with a timestamp
-3. Check any custom TLS settings, such as the minimum TLS version
+3. Check which TLS version and cipher suite the connection actually negotiated
 4. Capture the traffic with a proxy such as Charles Proxy or Wireshark
 5. Test on Wi-Fi, on cellular alone, after toggling Airplane Mode, with a VPN active, and on an IPv6-only network
 
