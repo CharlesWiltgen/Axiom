@@ -7,6 +7,7 @@ import { VERSION_RE, VERSION_CORE } from './version-regex.js';
 import { isCursorGeneratedPath } from './cursor-output.js';
 import { isCodexGeneratedPath } from './codex-output.js';
 import { DOC_STAT_FILES, docStatValues, foldDocStats } from './doc-stats.js';
+import { changedUpdates, writeChangedUpdates } from './changed-updates.js';
 import { renderSkillMap, skillMapJson, skillTotals } from './skill-map.ts';
 import { readPluginTreeSync } from '../axiom-mcp/src/loader/plugin-tree.ts';
 import { manifestUpdates } from './manifest.ts';
@@ -263,14 +264,14 @@ try {
     throw new Error(`set-version would write ${[...new Set(duplicates)].map((p) => path.relative(root, p)).join(', ')} more than once; merge those updates`);
   }
 
+  // Every update is queued even when its content already matches disk; only these get written.
+  const pending = changedUpdates(updates);
+
   // --tag preflight: refuse when this run would change a file, on a dirty tree (other than
   // Cursor/Codex output, regenerated below), or on an existing tag
   if (tagFlag) {
-    // Every update is queued even when its content already matches disk, so the check below
-    // compares content: any queued file this run would still change means HEAD lacks it.
-    const wouldChange = new Set(updates
-      .filter((u) => !fs.existsSync(u.path) || fs.readFileSync(u.path, 'utf8') !== u.content)
-      .map((u) => path.relative(root, u.path)));
+    // Any queued file this run would still change means HEAD lacks it.
+    const wouldChange = new Set(pending.map((u) => path.relative(root, u.path)));
     // The tag names HEAD, so a run that would still change a file would tag a commit that
     // lacks it. /xpublish bumps and commits first, then tags, so this run must be a no-op.
     if (wouldChange.size) {
@@ -313,26 +314,7 @@ try {
     }
   }
 
-  // Write all files atomically (write to temp, then rename)
-  const tempFiles = [];
-  try {
-    for (const update of updates) {
-      const tempPath = update.path + '.tmp';
-      tempFiles.push(tempPath);
-      fs.writeFileSync(tempPath, update.content);
-    }
-
-    // All writes succeeded, now rename atomically
-    for (let i = 0; i < updates.length; i++) {
-      fs.renameSync(tempFiles[i], updates[i].path);
-    }
-  } catch (err) {
-    // Cleanup temp files on failure
-    for (const tempFile of tempFiles) {
-      try { fs.unlinkSync(tempFile); } catch {}
-    }
-    throw err;
-  }
+  writeChangedUpdates(pending);
 
   // Cursor and Codex variants embed the version in their own plugin manifests, so
   // both go stale on a bump and would ship version-mismatched. Keep these after the
@@ -374,8 +356,8 @@ try {
   console.log(`  Agents: ${agentsCount}`);
   console.log(`  Commands: ${commandsCount}`);
   console.log();
-  console.log('Updated:');
-  for (const update of updates) {
+  console.log(pending.length ? 'Updated:' : 'Updated: nothing (every file already matched)');
+  for (const update of pending) {
     console.log(`  ✓ ${update.label}`);
   }
   if (tagFlag) {
