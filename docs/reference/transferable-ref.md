@@ -82,10 +82,10 @@ Text(recipe.title)
 
 Color.clear
     .frame(width: 200, height: 200)
-    .dropDestination(for: Recipe.self) { recipes, location in
-        guard let recipe = recipes.first else { return false }
+    .contentShape(Rectangle())
+    .dropDestination(for: Recipe.self) { recipes, session in
+        guard let recipe = recipes.first else { return }
         self.droppedRecipe = recipe
-        return true
     }
 ```
 
