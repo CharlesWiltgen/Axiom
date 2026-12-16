@@ -650,7 +650,7 @@ Task {
 
 ### Key Rules
 
-- `content-state` **must match** `ActivityAttributes.ContentState` exactly — no custom JSON encoding strategies, property names must be identical
+- `content-state` **must match** `ActivityAttributes.ContentState` exactly — no custom JSON encoding strategies, keys must match its coding keys (property names unless `CodingKeys` renames them)
 - `timestamp` is required — APNs uses it to discard stale updates
 - `stale-date` shows a visual indicator that data is outdated
 - `dismissal-date` controls when an ended activity disappears from Lock Screen
