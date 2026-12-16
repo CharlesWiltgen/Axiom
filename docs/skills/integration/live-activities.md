@@ -61,17 +61,17 @@ Ship local `update(_:)` first (no entitlement), add per-activity `.token` push w
 
 ### Live Activities from Mac apps
 
-Mac apps can start their own Live Activities, which appear in the Dynamic Island on a Mac that has one and in the menu bar on other Macs. A universal app's existing Live Activity works unchanged. On the Mac, the `ActivityConfiguration` content view becomes the expanded menu-bar view. It needs the Xcode 27.3 SDK, which makes ActivityKit available from macOS 27.3 and Mac Catalyst 27.3. In testing on macOS 27.3, a sandboxed app, which includes every Mac App Store app, could start one.
+Mac apps can start their own Live Activities, which appear in the Dynamic Island on a Mac that has one and in the menu bar on other Macs. A universal app's existing Live Activity works unchanged. On the Mac, the `ActivityConfiguration` content view becomes the expanded menu-bar view. It needs the Xcode 27.3 SDK, which makes ActivityKit available from macOS 27.3 and Mac Catalyst 27.3. In testing on macOS 27.3, a sandboxed app, which includes every Mac App Store app, could start one from the foreground (a hidden launch got `ActivityAuthorizationError.visibility`).
 
 ### Keep `ContentState` on default Codable
 
-Custom `CodingKeys`/encoder strategies serialize on-device but **silently fail to decode push payloads**.
+Custom JSON encoding strategies (key or date) work for local updates, but the system decodes push payloads with the default strategies, so pushes **silently fail to decode**. Custom `CodingKeys` are fine when the server sends exactly those keys.
 
 ## Common Mistakes
 
 | Mistake | Cost | Fix |
 |---------|------|-----|
-| Custom Codable strategy on `ContentState` | Pushes silently fail to decode | Use default `Codable` keys |
+| Custom Codable strategy on `ContentState` | Pushes silently fail to decode | Encode with default JSON strategies; send the keys `CodingKeys` defines |
 | Never calling `end(_:dismissalPolicy:)` | Activities linger for hours | End with an explicit policy |
 | Treating `.dismissed` as terminal | A later `update` revives it | Call `end` |
 | Image `Data` in `ContentState` | Blows the 4KB limit | Store IDs / asset-catalog names |

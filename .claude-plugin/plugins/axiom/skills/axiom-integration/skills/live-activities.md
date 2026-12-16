@@ -31,7 +31,7 @@ Native Mac Live Activities (started by a Mac app) need macOS 27.3 / Mac Catalyst
 
 | Gotcha | Why it bites | Fix |
 |--------|--------------|-----|
-| `ContentState` uses a custom Codable strategy | Custom `CodingKeys` / encoder strategies serialize on-device but **silently fail to decode** push payloads | Keep `ContentState` on default `Codable` key names |
+| `ContentState` uses a custom Codable strategy | Custom JSON encoding/decoding strategies (key or date strategies) work on-device, but the system decodes push payloads with the default strategies, so pushes **silently fail to decode** | Encode `ContentState` with default strategies; custom `CodingKeys` are fine when the server sends exactly those keys |
 | `ActivityAttributes` + `ContentState` > 4KB | `Activity.request`/`update` fails (`ActivityAuthorizationError.attributesTooLarge`) | Store IDs/references, use asset-catalog images, keep state minimal |
 | Activity never dismisses | An activity runs until you call `end(_:dismissalPolicy:)`, but the system ends it automatically after **8 hours** and immediately removes it from the Dynamic Island | Always `end` with an explicit policy when the event completes |
 | Widget tries to fetch data | Widget extension can't make arbitrary network calls | Deliver every change via `update` or push |
@@ -178,7 +178,7 @@ func startDelivery(_ attributes: PizzaDeliveryAttributes,
 - ☐ `NSSupportsLiveActivities` = `YES` in the app Info.plist
 - ☐ `ActivityAuthorizationInfo().areActivitiesEnabled` is `true`
 - ☐ `ActivityAttributes` + `ContentState` encode to < 4KB (`try JSONEncoder().encode(...).count`)
-- ☐ `ContentState` uses default `Codable` (no custom `CodingKeys`/strategies) so pushes decode
+- ☐ `ContentState` uses default JSON strategies (no custom key or date strategies), and the server's `content-state` keys match its `CodingKeys`, so pushes decode
 - ☐ `pushType` matches your server integration (`nil`/`.token`/`.channel`)
 - ☐ Every `end` specifies a dismissal policy
 - ☐ For frequent updates: `NSSupportsLiveActivitiesFrequentUpdates` set and `frequentPushesEnabled` checked
