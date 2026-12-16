@@ -45,6 +45,6 @@ This page documents the `digital-credentials` skill (in the `axiom-security` sui
 
 ## Related
 
-- [CryptoKit](/skills/security/cryptokit) – the HPKE and signature APIs your server-side verification uses
+- [CryptoKit Reference](/reference/cryptokit-ref) – the HPKE and signature APIs your server-side verification uses
 - [Passkeys](/skills/security/passkeys) – passkeys use the same browser credential API (`navigator.credentials`) as digital IDs, for sign-in rather than identity
 - [App Attest](/skills/security/app-attest) – proving requests come from your genuine app, which complements ID verification in fraud-sensitive flows
