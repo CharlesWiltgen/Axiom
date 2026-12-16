@@ -17,7 +17,7 @@ Systematic accessibility diagnosis and remediation for Apple platform apps. Cove
 - Supporting Reduce Motion (vestibular disorders)
 - Supporting Assistive Access (cognitive disabilities)
 - Making long-form reading apps work with VoiceOver continuous reading and Speak Screen
-- Adding captions to a video player — generated subtitles (new in the 27 releases) and live subtitle style preview (iOS 26.4+)
+- Adding captions to a video player — generated subtitles (new in the 27 releases) and live subtitle style preview (from 26.4)
 - Preparing Accessibility Nutrition Labels for App Store Connect
 - Responding to user complaints about accessibility
 
@@ -31,7 +31,7 @@ Systematic accessibility diagnosis and remediation for Apple platform apps. Cove
 
 #### Common violations
 ```swift
-// ❌ WRONG - No label (VoiceOver says "Button")
+// ❌ WRONG - No label (VoiceOver reads the symbol's default label or name, which describes the glyph, not the action)
 Button(action: addToCart) {
   Image(systemName: "cart.badge.plus")
 }
@@ -154,17 +154,17 @@ There is no `Font.system(size:).relativeTo(_:)` — the only `relativeTo:` Font 
 
 **Example**
 - `.title2` base: ~22pt → Your custom: 24pt (1.09x larger)
-- User increases to "Extra Large" text
-- `.title2` grows to ~28pt → Your custom grows to ~30.5pt (maintains 1.09x ratio)
+- User increases to xxxLarge, the largest non-accessibility size
+- `.title2` grows to 28pt → Your custom grows to ~30.5pt (maintains 1.09x ratio)
 
 **Fix hierarchy (best to worst)**
 1. **Best**: Use semantic styles (`.title`, `.body`, `.caption`)
 2. **Good**: `Font.custom(_:size:relativeTo:)` or `@ScaledMetric(relativeTo:)` for required custom sizes
-3. **Acceptable**: Custom font with `.dynamicTypeSize()` modifier
+3. **Acceptable**: `Font.custom(_:size:)` without `relativeTo:` (scales, but relative to body)
 4. **Unacceptable**: Fixed sizes that never scale
 
 #### SwiftUI text styles
-- `.largeTitle` - 34pt (scales to 44pt at accessibility sizes)
+- `.largeTitle` - 34pt (44pt at AX1, up to 60pt at AX5)
 - `.title` - 28pt
 - `.title2` - 22pt
 - `.title3` - 20pt
@@ -303,17 +303,18 @@ tvOS text sizes range from the Large default up through the accessibility catego
 
 #### Common violations
 ```swift
-// ❌ WRONG - Low contrast (1.8:1 - fails WCAG)
+// ❌ WRONG - Low contrast (~1.5:1 - fails WCAG)
 Text("Warning")
   .foregroundColor(.yellow) // on white background
 
-// ❌ WRONG - Low contrast in dark mode
+// ❌ WRONG - Gray body text (~3.3:1, below AA's 4.5:1)
 Text("Info")
-  .foregroundColor(.gray) // on black background
+  .foregroundColor(.gray) // on white background
 
-// ✅ CORRECT - High contrast (7:1+ passes AAA)
+// ✅ CORRECT - Asset-catalog color: light #C55300 (4.55:1 on white, AA), dark #FFA056
+// Re-measure on your real background: #C55300 is only 4.08:1 on #F2F2F7. System .orange is ~2.3:1 on white
 Text("Warning")
-  .foregroundStyle(.orange) // or .red
+  .foregroundStyle(Color("AccessibleOrange"))
 
 // ✅ CORRECT - System colors adapt to light/dark mode
 Text("Info")
@@ -416,8 +417,8 @@ HStack(spacing: 4) {
   Button("Delete") { }
 }
 
-// ✅ CORRECT - Adequate spacing (8pt minimum, 12pt better)
-HStack(spacing: 12) {
+// ✅ CORRECT - Adequate spacing (HIG: ~12pt around bezeled controls, ~24pt around borderless ones)
+HStack(spacing: 24) {
   Button("Edit") { }
   Button("Delete") { }
 }
@@ -425,7 +426,7 @@ HStack(spacing: 12) {
 
 #### Testing
 1. Accessibility Inspector: Xcode → Open Developer Tool → Accessibility Inspector
-2. Select "Audit" tab → Run audit → Check for "Small Text" and "Hit Region" warnings
+2. Select "Audit" tab → Run audit → Check for "Hit Region" and "Dynamic Type" warnings
 3. Manual: Tap with one finger (not stylus) — can you hit it reliably without mistakes?
 
 ---
@@ -469,8 +470,10 @@ struct CustomButton: View {
 #### Focus management
 ```swift
 // ✅ CORRECT - Set initial focus
-.focusSection() // Group related controls
 .defaultFocus($focusedField, .email) // Set default
+
+// macOS/tvOS only (unavailable on iPadOS): group related controls
+.focusSection()
 
 // ✅ CORRECT - Move focus after action
 @FocusState private var focusedField: Field?
@@ -491,7 +494,7 @@ Button("Next") {
 
 ### 6. Reduce Motion Support (MEDIUM - Vestibular Disorders)
 
-**Problem** Animations cause discomfort, nausea, or seizures for users with vestibular disorders.
+**Problem** Animations cause discomfort, dizziness, or nausea for users with vestibular disorders.
 
 **WCAG** 2.3.3 Animation from Interactions (Level AAA - motion animation can be disabled)
 
@@ -539,13 +542,10 @@ if UIAccessibility.isReduceMotionEnabled {
 
 #### SwiftUI modifier
 ```swift
-// ✅ CORRECT - Automatic support
-.animation(.spring(), value: isExpanded)
-.transaction { transaction in
-  if UIAccessibility.isReduceMotionEnabled {
-    transaction.animation = nil // Disable animation
-  }
-}
+// ✅ CORRECT - Drop the animation when Reduce Motion is on (SwiftUI documents only motion transitions as swapped for opacity automatically)
+@Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+.animation(reduceMotion ? nil : .spring(), value: isExpanded)
 ```
 
 #### Testing
@@ -735,13 +735,13 @@ AccessibilityNotification.Announcement(message).post()
 
 ## 8. Assistive Access Support (Cognitive Disabilities)
 
-**Problem** App is unavailable or broken in Assistive Access mode, excluding users with cognitive disabilities who rely on a simplified system experience.
+**Problem** App is cramped or hard to use in Assistive Access mode, excluding users with cognitive disabilities who rely on a simplified system experience.
 
-Assistive Access is a system-wide mode (Settings > Accessibility > Assistive Access) that replaces the standard iOS UI with large controls, simplified navigation, and reduced cognitive load. Apps that don't opt in are hidden from users in this mode.
+Assistive Access is a system-wide mode (Settings > Accessibility > Assistive Access) that replaces the standard iOS UI with large controls, simplified navigation, and reduced cognitive load. Apps that don't opt in can still be added by a trusted supporter, but the system draws them in a reduced frame (a smaller iPhone or iPad screen's dimensions) above the prominent Back button.
 
-#### Symptom: App missing from Assistive Access home screen
+#### Symptom: App not listed as optimized for Assistive Access
 
-Your app doesn't appear under "Optimized Apps" in Assistive Access settings.
+Your app doesn't appear as "Optimized for Assistive Access" in Settings, so the trusted supporter setting it up can't tell it was designed for this mode.
 
 ```xml
 <!-- ✅ FIX - Add to Info.plist -->
@@ -749,7 +749,7 @@ Your app doesn't appear under "Optimized Apps" in Assistive Access settings.
 <true/>
 ```
 
-This makes the app available and launches it full screen in Assistive Access mode. Without this key, users in Assistive Access mode cannot access your app at all.
+This lists the app as optimized and lets its UI match the prominent style of Assistive Access controls. Pair it with the `AssistiveAccess` scene below to supply the streamlined UI.
 
 #### Symptom: Standard UI too complex for Assistive Access users
 
@@ -775,7 +775,7 @@ The `AssistiveAccess` scene type provides a separate entry point. When the syste
 
 #### Symptom: App already designed for cognitive accessibility but displays in reduced frame
 
-If your app is already purpose-built for users with cognitive disabilities (e.g., AAC apps), it may appear in a reduced frame rather than full screen.
+If your app is already purpose-built for users with cognitive disabilities (e.g., AAC apps), it still appears in the reduced frame until it opts in to full screen.
 
 ```xml
 <!-- ✅ FIX - Add to Info.plist for apps already designed for cognitive accessibility -->
@@ -783,7 +783,7 @@ If your app is already purpose-built for users with cognitive disabilities (e.g.
 <true/>
 ```
 
-This displays your app identically to its standard appearance, bypassing the Assistive Access frame.
+This lets your standard UI expand into all the space above the Assistive Access Back button and lists the app as optimized. Keep the layout adaptive (safe areas, no fixed screen sizes).
 
 #### Detecting Assistive Access at runtime
 
@@ -803,7 +803,7 @@ struct MyView: View {
 
 #### UIKit implementation
 
-For UIKit apps, use the `.windowAssistiveAccessApplication` scene session role (`UIWindowSceneSessionRoleAssistiveAccessApplication`, unavailable on watchOS and macOS) in your `UISceneConfiguration` to route to a dedicated scene delegate for the Assistive Access experience.
+For UIKit apps, use the `.windowAssistiveAccessApplication` scene session role (`UIWindowSceneSessionRoleAssistiveAccessApplication`, unavailable on watchOS; native macOS has no UIKit) in your `UISceneConfiguration` to route to a dedicated scene delegate for the Assistive Access experience.
 
 #### Design principles for Assistive Access scenes
 
@@ -825,7 +825,7 @@ NavigationStack {
 
 #### Testing
 
-1. **Device** — Enable Assistive Access in Settings > Accessibility > Assistive Access, verify app appears in "Optimized Apps", test the full user flow
+1. **Device** — Enable Assistive Access in Settings > Accessibility > Assistive Access, verify the app is listed as Optimized for Assistive Access, test the full user flow
 2. **Accessibility Inspector** — Run audit on the Assistive Access scene for label, contrast, and hit region issues
 
 ---
@@ -918,11 +918,11 @@ Adopt `UITextInput` on the view — implement the protocol in its entirety, incl
 
 ## 10. Captions & Subtitle Styling (Video Playback)
 
-Two accessibility features for video players. **Generated subtitles** are automatic in the 27 cycle — your only job is to expose subtitle selection so users can reach them. **Subtitle style preview** shipped in iOS 26.4 and lets users restyle captions without leaving your app. Both come from WWDC 2026-256.
+Two accessibility features for video players. **Generated subtitles** are automatic in the 27 cycle — your only job is to expose subtitle selection so users can reach them. **Subtitle style preview** shipped in 26.4 and lets users restyle captions without leaving your app. Both come from WWDC 2026-256.
 
 ### Generated Subtitles `OS27`
 
-When content lacks a subtitle language the viewer understands, the system creates subtitles live and on-device during video playback — *speech transcription* (English subtitles from English audio: iOS, macOS, tvOS, visionOS 27) and *language translation* (other languages from English subtitles: iOS, macOS 27). Authored subtitles are always preferred and left unchanged; generated tracks are marked with a sparkle and "Translated."
+When content lacks a subtitle language the viewer understands, the system creates subtitles live and on-device during video playback — *speech transcription* (English subtitles from English audio: iOS, macOS, tvOS, visionOS 27) and *language translation* (other languages from English subtitles: iOS, macOS 27). Authored subtitles are always preferred and left unchanged; translated tracks are marked with a sparkle symbol and the word "Translated".
 
 **You implement nothing to turn this on** — it is automatic during playback for HTTP Live Streaming (live and on-demand) and file-based content. The one thing you must do is give users a way to *select* a subtitle track, or generated subtitles stay invisible to the people who need them most:
 
@@ -934,7 +934,7 @@ When content lacks a subtitle language the viewer understands, the system create
 
 Almost always a missing or broken subtitle-selection UI. Verify the user can reach a Subtitles menu in your player; a custom player with no media-option selection gives generated tracks nowhere to surface.
 
-### Subtitle Style Preview (iOS 26.4+)
+### Subtitle Style Preview (from 26.4)
 
 Users have long been able to pick and customize caption styling (font, color, border) in Settings. The style preview lets them do it *live, inside your player, with a real preview* — far more accessible than sending them to Settings mid-video.
 
@@ -1021,19 +1021,19 @@ A VoiceOver user navigates a data table by structure, not by eye. SwiftUI `Table
 
 Items that collapse into the toolbar's overflow ("…") menu render as menu rows. An icon-only item becomes a nameless row — unusable visually *and* silent under VoiceOver. Every toolbar item that can overflow needs a `Label` or `accessibilityLabel` (see axiom-swiftui (skills/toolbars.md) Pattern 11).
 
-### Button Shapes
+### Button Shapes (Show Borders)
 
-The Button Shapes setting (Accessibility → Display & Text Size) asks controls to show a visible affordance instead of relying on tint alone. System controls comply automatically; **custom controls that look like plain text** must add their own:
+The Button Shapes setting (Accessibility → Display & Text Size; from the 26.1 SDKs its API is named Show Borders) asks controls to show a visible affordance instead of relying on tint alone. System controls comply automatically; **custom controls that look like plain text** must add their own:
 
 ```swift
-@Environment(\.accessibilityShowButtonShapes) private var showButtonShapes
+@Environment(\.accessibilityShowBorders) private var showBorders
 
 Button("Details", action: show)
-    .background(showButtonShapes ? Color.secondary.opacity(0.2) : .clear,
+    .background(showBorders ? Color.secondary.opacity(0.2) : .clear,
                 in: Capsule())
 ```
 
-UIKit: `UIAccessibility.buttonShapesEnabled` + `buttonShapesEnabledStatusDidChangeNotification`.
+`accessibilityShowBorders` replaces `accessibilityShowButtonShapes` and is back-deployed to every OS 26 release. Outside SwiftUI: `AccessibilitySettings.showBordersEnabled` + `AccessibilitySettings.showBordersEnabledStatusDidChangeNotification` (Accessibility framework, all platforms, from 26.1); `UIAccessibility.buttonShapesEnabled` is deprecated from 26.1.
 
 ### Large Content Viewer (Enlarged Content)
 
@@ -1105,8 +1105,8 @@ Xcode → Open Developer Tool → Accessibility Inspector
 1. ☐ Swipe right/left - moves logically through UI elements
 2. ☐ Each element announces purpose clearly
 3. ☐ No unlabeled elements (except decorative)
-4. ☐ Heading navigation works (swipe up/down with 2 fingers)
-5. ☐ Container navigation works (swipe left/right with 3 fingers)
+4. ☐ Heading navigation works (rotor set to Headings with a two-finger rotation, then swipe up/down)
+5. ☐ Read-all works (two-finger swipe up reads from the top) and three-finger swipes scroll by page
 
 ### Interaction Testing
 1. ☐ Double-tap activates buttons
@@ -1220,7 +1220,7 @@ After making fixes:
 
 **WWDC**: 2026-219, 2026-220, 2026-221, 2026-256
 
-**Docs**: /accessibility/voiceover, /uikit/uifont/scaling_fonts_automatically, /uikit/uiaccessibilityreadingcontent, /swiftui/view/accessibilitylinkedgroup(id:in:), /avfoundation/avplayerlayer, /avkit/avlegiblemediaoptionsmenucontroller, /mediaaccessibility, /uikit/uilargecontentviewerinteraction, /uikit/uiaccessibilitycontainerdatatable, /swiftui/view/accessibilitysortpriority(_:), /swiftui/view/accessibilityshowslargecontentviewer(_:)
+**Docs**: /accessibility/voiceover, /uikit/scaling-fonts-automatically, /uikit/uiaccessibilityreadingcontent, /swiftui/view/accessibilitylinkedgroup(id:in:), /avfoundation/avplayerlayer, /avkit/avlegiblemediaoptionsmenucontroller, /mediaaccessibility, /uikit/uilargecontentviewerinteraction, /uikit/uiaccessibilitycontainerdatatable, /swiftui/view/accessibilitysortpriority(_:), /swiftui/view/accessibilityshowslargecontentviewer(_:)
 
 ---
 

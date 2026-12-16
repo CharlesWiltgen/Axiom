@@ -67,7 +67,7 @@ Grep for:
 Grep for:
   - `Image("` — custom images (need labels or accessibilityHidden)
   - `AsyncImage(` — network images (need labels or accessibilityHidden)
-  - `Image(systemName:` — SF Symbols (auto-labeled, usually safe)
+  - `Image(systemName:` — SF Symbols (default label names the glyph: fine beside text, not alone in a `Button`)
   - `.font(.system(size:`, `UIFont.systemFont(ofSize:` — explicit font sizing
   - `.custom(` — custom fonts
 ```
@@ -101,12 +101,12 @@ Run all 8 existing detection categories. For every grep match, use Read to verif
 **Search**: `Image("` without `accessibilityLabel` or `accessibilityHidden` in nearby lines; `Button` with only `systemName` without `accessibilityLabel`; `AsyncImage(` without `accessibilityLabel` or `accessibilityHidden`; `accessibilityLabel("Button")` or `accessibilityLabel("Image")` (generic labels)
 **Issue**: VoiceOver users can't identify or interact with elements
 **Fix**: Add descriptive `.accessibilityLabel("Add to cart")`
-**Note**: `Image(systemName:)` auto-generates VoiceOver labels — don't flag
+**Note**: `Image(systemName:)` beside visible text, or hidden with `.accessibilityHidden(true)`, needs no label; an icon-only `Button` still does — its default label describes the glyph, not the action
 
 ### 2. Fixed Font Sizes — Dynamic Type (HIGH)
 
 **Pattern**: Hardcoded font sizes that won't scale with Dynamic Type
-**Search**: `.font(.system(size:` without `relativeTo:`; `UIFont.systemFont(ofSize:` without UIFontMetrics; `UIFont(name:` without UIFontMetrics; `.withSize(` without UIFontMetrics
+**Search**: `.font(.system(size:` unless the size is an `@ScaledMetric` value (system fonts have no `relativeTo:`); `UIFont.systemFont(ofSize:` without UIFontMetrics; `UIFont(name:` without UIFontMetrics; `.withSize(` without UIFontMetrics
 **Issue**: Text stays tiny when user enables larger text (WCAG 1.4.4)
 **Fix**: Use `.font(.body)`, or `@ScaledMetric(relativeTo: .body) var size = 17` with `.font(.system(size: size))`
 **Note**: Before flagging `.system(size: variable)`, check if the variable is `@ScaledMetric` — already scales
@@ -143,9 +143,9 @@ Run all 8 existing detection categories. For every grep match, use Read to verif
 ### 7. Reduce Motion Support (MEDIUM)
 
 **Pattern**: Animations without Reduce Motion check
-**Search**: `withAnimation` without `isReduceMotionEnabled` check; `.animation(` without motion check
+**Search**: `withAnimation` without an `accessibilityReduceMotion` / `isReduceMotionEnabled` check; `.animation(` without motion check
 **Issue**: Causes discomfort for users with vestibular disorders (WCAG 2.3.3)
-**Fix**: Check `UIAccessibility.isReduceMotionEnabled` or use `.animation(.default, value:)` which respects Reduce Motion
+**Fix**: Read `@Environment(\.accessibilityReduceMotion)` (UIKit: `UIAccessibility.isReduceMotionEnabled`) and replace large motion with a cross-fade or no animation
 
 ### 8. Keyboard Navigation (MEDIUM — iPadOS/macOS)
 
@@ -266,9 +266,8 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details
 - Background images marked as decorative
 - `.swipeActions` on List rows — automatically exposed via VoiceOver Actions rotor
 - `.font(.system(size: variable))` where the variable is `@ScaledMetric`
-- `Image(systemName:)` — auto-generates VoiceOver labels
+- `Image(systemName:)` beside visible text, or hidden with `.accessibilityHidden(true)` (an icon-only `Button` is still a finding)
 - Static/singleton formatters (not in view body)
-- `.animation(.default, value:)` — already respects Reduce Motion system setting
 
 ## Live Validation
 

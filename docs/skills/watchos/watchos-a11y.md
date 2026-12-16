@@ -5,7 +5,7 @@ description: watchOS-specific accessibility — VoiceOver, AssistiveTouch, Doubl
 
 # Accessibility on watchOS
 
-Support for the three assistive technologies that ship on Apple Watch — VoiceOver, AssistiveTouch, and Double Tap — plus Dynamic Type at the large accessibility sizes. The rest of the `axiom-accessibility` suite covers cross-platform fundamentals; this skill adds what's specific to watchOS.
+Support for the three input paths that need watchOS-specific work — VoiceOver and AssistiveTouch, two of the watch's assistive technologies, and the Double Tap hand gesture — plus Dynamic Type at the large accessibility sizes. The rest of the `axiom-accessibility` suite covers cross-platform fundamentals; this skill adds what's specific to watchOS.
 
 ## When to Use
 
@@ -25,13 +25,13 @@ Questions you can ask your assistant that will draw from this skill:
 - "How do I make a custom stepper VoiceOver-adjustable on watchOS?"
 - "AssistiveTouch isn't focusing the text inside my tappable VStack — why?"
 - "How should I bind Double Tap to my workout's Start button?"
-- "What needs to change in my watch UI to support accessibility5 text size?"
+- "What needs to change in my watch UI to support the largest accessibility text size?"
 - "My complication reads 'Wed Mar 9' to VoiceOver — how do I get a spoken form?"
 - "Why is the AssistiveTouch cursor clipping my ellipsis icon?"
 
 ## What This Skill Provides
 
-- **Three assistive technologies** – How VoiceOver, AssistiveTouch, and Double Tap differ in input model and SwiftUI API, and why your design must work with any combination enabled
+- **Three input paths** – How VoiceOver, AssistiveTouch, and Double Tap differ in input model and SwiftUI API, and why your design must work with any combination enabled
 - **Three Dynamic Type rules** – Use a text style instead of `Font.system(size:)`; let text wrap rather than capping `lineLimit` at 1; switch to a vertical layout at large sizes by reading `@Environment(\.dynamicTypeSize)`
 - **Complication and notification coverage** – Spoken-form labels for abbreviations, labels on complication images, overrides for SF Symbol default labels, and accessibility on dynamic notifications
 - **VoiceOver patterns** – Let `NavigationLink` combine row children, put context in the label (not just the value), and add an explicit `accessibilityLabel` to symbol-only buttons
@@ -57,6 +57,6 @@ This page documents the `watchos-a11y` skill in the `axiom-accessibility` suite.
 
 **WWDC**: 2021-10223, 2021-10308, 2024-10205
 
-**Docs**: /watchos-apps/create-accessible-experiences-for-watchos, /swiftui/environmentvalues/sizecategory, /swiftui/view/accessibilityadjustableaction(_:), /swiftui/view/accessibilityrespondstouserinteraction(_:), /swiftui/view/handgestureshortcut(_:isenabled:)
+**Docs**: /watchos-apps/create-accessible-experiences-for-watchos, /swiftui/environmentvalues/dynamictypesize, /swiftui/view/accessibilityadjustableaction(_:), /swiftui/view/accessibilityrespondstouserinteraction(_:), /swiftui/view/handgestureshortcut(_:isenabled:)
 
 **Skills**: axiom-accessibility, axiom-watchos
