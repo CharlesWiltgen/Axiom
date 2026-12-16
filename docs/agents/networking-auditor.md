@@ -20,7 +20,7 @@ Scans for deprecated networking APIs, anti-patterns, and architectural gaps that
 ### Deprecated and Legacy APIs
 1. **SCNetworkReachability** (CRITICAL) – Race conditions, App Store concern
 2. **CFSocket** (MEDIUM) – No user-space networking, no smart connection
-3. **NSStream / CFStream** (MEDIUM) – No TLS integration
+3. **NSStream / CFStream** (MEDIUM) – Manual buffer management, TLS only through legacy stream properties
 4. **NSNetService** (LOW) – Legacy API
 5. **Manual DNS** (MEDIUM) – getaddrinfo, gethostbyname
 

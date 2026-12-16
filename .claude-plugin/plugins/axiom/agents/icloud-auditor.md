@@ -53,7 +53,7 @@ Grep for:
   - `import CloudKit` — CloudKit usage
   - `CKContainer`, `CKDatabase` — CloudKit DB references
   - `CKSyncEngine` — modern sync
-  - `ubiquityContainerIdentifier`, `forUbiquityContainerIdentifier` — iCloud Drive
+  - `forUbiquityContainerIdentifier` — iCloud Drive
   - `NSMetadataQuery` — file presence/state queries
   - `NSFileCoordinator` — coordinated I/O on ubiquitous files
   - `NSUbiquitousKeyValueStore` — small-data KV sync
@@ -111,7 +111,6 @@ Run all 8 detection patterns. For every grep match, use Read to verify the surro
 **Issue**: Reading or writing iCloud Drive files without `NSFileCoordinator` races with the sync daemon → corruption, lost updates, partial reads.
 **Search**:
 - `forUbiquityContainerIdentifier`
-- `ubiquityContainerIdentifier`
 - `NSMetadataQuery` (often paired with ubiquitous URLs)
 **Verify**: Read matching files; check for `NSFileCoordinator` calls in the same I/O path. Direct `Data(contentsOf:)` or `data.write(to:)` on an ubiquitous URL is the bug.
 **Fix**: Wrap reads/writes in `NSFileCoordinator().coordinate(readingItemAt:...)` or `coordinate(writingItemAt:options:.forReplacing,...)`.
@@ -120,30 +119,31 @@ Run all 8 detection patterns. For every grep match, use Read to verify the surro
 
 **Issue**: CloudKit operations without `CKError` handling silently fail. Critical paths (quota, network, conflict, auth) need explicit branches.
 **Search**:
-- `database\.save\(`, `database\.fetch`, `CKDatabase`, `CKRecord`
+- `(?i)database\.save\(`, `(?i)database\.fetch`, `modifyRecords\(`, `records\(matching:`, `CKDatabase`, `CKRecord`
 - Operation classes: `CKModifyRecordsOperation`, `CKFetchRecordZoneChangesOperation`
 **Verify**: Read matching files; check for a `do/catch` around the call and a switch on `CKError.code`.
-**Required branches**: `.quotaExceeded`, `.networkUnavailable`, `.serverRecordChanged`, `.notAuthenticated`.
+**Required branches**: `.quotaExceeded`, `.networkUnavailable`, `.serverRecordChanged`, `.notAuthenticated`. In a `CKSyncEngine` delegate, don't require branches for the errors the engine retries itself: `.notAuthenticated`, `.accountTemporarilyUnavailable`, `.networkFailure`, `.networkUnavailable`, `.requestRateLimited`, `.serviceUnavailable`, `.zoneBusy`.
 **Fix**: Wrap in `do/catch let error as CKError`, switch on `error.code`, handle each code with the appropriate UX (storage prompt, retry queue, conflict merge, sign-in prompt).
 
 ### Pattern 3: Missing Entitlement / Availability Checks (HIGH/HIGH)
 
-**Issue**: Touching ubiquitous container or CloudKit when the user is signed out crashes or returns silently invalid data.
+**Issue**: When the user is signed out, `url(forUbiquityContainerIdentifier:)` returns `nil` and CloudKit calls fail with `CKError.notAuthenticated`; code that force-unwraps the container URL crashes, and code that ignores the failure silently does nothing.
 **Search**:
 - `ubiquityIdentityToken` — should appear before iCloud Drive access
 - `accountStatus()` — should appear before CloudKit access
-**Verify**: Read matching files; confirm a check guards every entry path, not just one.
-**Fix**: `guard FileManager.default.ubiquityIdentityToken != nil else { ... }` for iCloud Drive; `await CKContainer.default().accountStatus()` returning `.available` for CloudKit.
+**Verify**: Read matching files; confirm a check guards every entry path, not just one. A `CKSyncEngine` app needs no `accountStatus()` check before the engine: it syncs only while an account is signed in and reports changes as an `.accountChange` event, which `handleEvent` must handle.
+**Fix**: `guard FileManager.default.ubiquityIdentityToken != nil else { ... }` for iCloud Drive; `try await CKContainer.default().accountStatus()` returning `.available` for CloudKit.
 
 ### Pattern 4: SwiftData + CloudKit Unsupported Features (HIGH/MEDIUM)
 
 **Issue**: A single unsupported feature on a CloudKit-bound model disables sync for the entire container, silently.
 **Search**:
-- `@Attribute\(\.unique\)` — CloudKit forbids unique constraints
-- Required (non-optional, non-defaulted) `@Relationship` on cloudKitDatabase models
+- `@Attribute\(.*\.unique\b`, `#Unique` — CloudKit forbids unique constraints
+- `deleteRule:\s*\.deny` — CloudKit cannot support the `.deny` delete rule
+- Required (non-optional) `@Relationship` on CloudKit-synced models
 - `cloudKitDatabase:` configuration in `ModelConfiguration`
-**Verify**: Read SwiftData model files; confirm @Attribute(.unique) and required relationships are absent on synced models.
-**Fix**: Remove `.unique` (use manual uniqueness if needed); make every property optional or defaulted; mark relationships as inverse-defined and `= []`.
+**Verify**: Read SwiftData model files; confirm `.unique` attributes, `#Unique` constraints, `.deny` delete rules and non-optional relationships are absent on synced models. A `ModelConfiguration` that omits `cloudKitDatabase:` still syncs: the default is `.automatic`, which uses the first CloudKit container in the entitlements. Only `cloudKitDatabase: .none` or no CloudKit entitlement rules sync out.
+**Fix**: Remove `.unique` / `#Unique` (use manual uniqueness if needed); replace `.deny` with another delete rule; make every property optional or defaulted; make every relationship optional with an inverse (to-many: `[Child]? = []`).
 
 ### Pattern 5: Missing Conflict Resolution for iCloud Drive (MEDIUM/MEDIUM)
 
@@ -175,7 +175,7 @@ Run all 8 detection patterns. For every grep match, use Read to verify the surro
 
 ### Pattern 8: Persisted or Shipped ExportedAssetID (HIGH/LOW) `OS27`
 
-**Issue**: `CKAsset.ExportedAssetID` (the Photos → CloudKit server-copy path) is `Codable` but **valid only on the same device that created it, and expires after a few days**. Crossing a device boundary, or using it after that expiry, breaks silently — the later `CKAsset(importing:)` fails with `CKError.assetNotAvailable`. Persisting it is fragile for exactly that reason.
+**Issue**: `CKAsset.ExportedAssetID` (the Photos → CloudKit server-copy path) is `Codable` but **valid only on the same device that created it, and expires after a few days**. Crossing a device boundary, or using it after that expiry, breaks silently — saving the record that holds the `CKAsset(importing:)` fails with `CKError.assetNotAvailable`. Persisting it is fragile for exactly that reason.
 **Search**:
 - `CKAsset\(importing:`
 - `ExportedAssetID`
@@ -189,9 +189,9 @@ Using the iCloud Map from Phase 1 and your domain knowledge, check for what's *m
 
 | Question | What it detects | Why it matters |
 |----------|----------------|----------------|
-| Is `ubiquityIdentityToken` checked before every iCloud Drive access (not just at launch)? | Stale availability assumption | User signs out mid-session → next access crashes |
+| Is `ubiquityIdentityToken` checked before every iCloud Drive access (not just at launch)? | Stale availability assumption | User signs out mid-session → next access gets a `nil` container URL (a crash where it is force-unwrapped) |
 | Are all 6 critical `CKError` codes handled (`.quotaExceeded`, `.networkUnavailable`, `.serverRecordChanged`, `.notAuthenticated`, `.zoneNotFound`, `.partialFailure`)? | Incomplete error matrix | Production users hit one of the unhandled codes → silent failure or crash |
-| Does the app observe `NSUbiquityIdentityDidChange` / `CKAccountChanged`? | Mid-session account changes | User switches Apple ID → stale data attributed to wrong account |
+| Does the app observe `NSUbiquityIdentityDidChange` / `CKAccountChanged` (in a `CKSyncEngine` app, handle the `.accountChange` event)? | Mid-session account changes | User switches Apple ID → stale data attributed to wrong account |
 | If extensions / widgets / Watch app share an iCloud Drive path, is every writer using `NSFileCoordinator`? | Cross-process corruption | App writes coordinated, extension writes raw → race + corruption |
 | Are CKSubscriptions registered for push-based change notifications? | Polling instead of push | App polls every N seconds, drains battery, misses updates between polls |
 | Is `NSMetadataQuery` started/stopped at appropriate lifecycle points (not started indefinitely)? | Background CPU drain | Query runs in background even when feature is unused |
@@ -209,9 +209,9 @@ Bump severity for these combinations:
 | Finding A | + Finding B | = Compound | Severity |
 |-----------|------------|-----------|----------|
 | Missing NSFileCoordinator (Pattern 1) | Multi-process access (extension / widget / Watch) | Guaranteed corruption — different processes race on every concurrent write | CRITICAL |
-| Missing entitlement check (Pattern 3) | iCloud Drive write path | Crash on signed-out user, no graceful path | CRITICAL |
+| Missing entitlement check (Pattern 3) | iCloud Drive write path | Signed-out user's write is lost or crashes on a force-unwrapped container URL, no graceful path | CRITICAL |
 | Missing CKError handling (Pattern 2) | Automated retry loop | Silent infinite retry on `quotaExceeded` → drains user data plan and battery | HIGH |
-| SwiftData `@Attribute(.unique)` (Pattern 4) | `cloudKitDatabase:` configured | Sync silently disabled for the entire container | HIGH |
+| SwiftData `@Attribute(.unique)` (Pattern 4) | CloudKit sync active (`cloudKitDatabase:` set, or the default `.automatic` with a CloudKit entitlement) | Sync silently disabled for the entire container | HIGH |
 | Missing conflict resolution (Pattern 5) | Multi-device app (iPhone + iPad + Mac) | Edits accumulate conflicts over time, data loss compounds | HIGH |
 | Missing CKSubscription registration | Time-sensitive sync requirement | Updates lag by polling interval — minutes to hours visible to user | MEDIUM |
 | Missing `partialFailure` handling | Batch save of N records | One bad record poisons the whole batch, retries forever | MEDIUM |
@@ -236,7 +236,7 @@ Cross-auditor overlap notes:
 | **Health** | **SAFE / FRAGILE / DANGEROUS** |
 
 Scoring:
-- **SAFE**: No CRITICAL issues, every ubiquitous I/O is coordinated, every entry path checks availability, all 6 critical CKError codes handled, account-change observed, conflict resolution present, CKSyncEngine in use.
+- **SAFE**: No CRITICAL issues, every ubiquitous I/O is coordinated, every entry path checks availability, all 6 critical CKError codes handled (under `CKSyncEngine`, those the engine does not retry itself), account-change observed, conflict resolution present, CKSyncEngine in use.
 - **FRAGILE**: No CRITICAL issues, but some HIGH/MEDIUM patterns (incomplete CKError handling, missing CKSubscriptions, polling pattern, legacy APIs, missing conflict UI).
 - **DANGEROUS**: Any CRITICAL issue (uncoordinated multi-process I/O, missing entitlement check on a crashing path, unique-constraint silently disabling whole-container sync).
 
@@ -287,7 +287,9 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details.
 - Local file operations (URLs not in iCloud container)
 - CloudKit Console / Web Services access (not runtime code)
 - Test code with mocked CloudKit / mocked file URLs
-- `@Attribute(.unique)` on a model that does NOT set `cloudKitDatabase:` in its `ModelConfiguration`
+- `@Attribute(.unique)` on a model whose container cannot sync: its `ModelConfiguration` passes `cloudKitDatabase: .none`, or the entitlements list no CloudKit container (omitting `cloudKitDatabase:` is NOT this case — the default `.automatic` syncs)
+- iCloud Drive I/O that goes through a `UIDocument`'s `open(completionHandler:)`, `save(to:for:completionHandler:)` or `revert(toContentsOf:completionHandler:)` — UIDocument coordinates those itself unless a subclass overrides them without calling super. A direct `read(from:)` call is not coordinated (Pattern 1)
+- A `CKSyncEngine` app with no branches for the errors the engine retries itself, no `CKSubscription` of its own (the engine creates its own database subscription), or no `accountStatus()` check when it handles the `.accountChange` event (Patterns 2 and 3, Phase 3)
 - One-shot `NSMetadataQuery` that's stopped after first result
 - Apps that explicitly opt out of multi-device support (single-device productivity apps)
 - A transient `CKAsset(importing:)` whose `ExportedAssetID` is exported and saved in the same flow and never stored (Pattern 8 is about persisting/shipping the ID, not using it)

@@ -44,7 +44,7 @@ Maps your IAP architecture (StoreKit version, product types, centralization patt
 - **Missing refund handling** – Revoked entitlements remain active
 - **Missing IAP tests** – Regressions reach production
 - **Generic error messaging** – Users can't self-resolve (parental controls, region mismatch)
-- **Missing export compliance declaration** – Submission blocked pending review
+- **Missing export compliance declaration** – App Store Connect asks the export compliance questions on every upload
 
 ### Compound Findings
 Findings that intersect carry elevated severity — e.g., missing `finish()` + missing `Transaction.updates` listener means the transaction queue fills permanently; missing verification + no server-side validation means full client-side entitlement bypass.

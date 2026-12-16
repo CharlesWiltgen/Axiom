@@ -26,7 +26,7 @@ Maps your security and privacy posture (Privacy Manifest presence, credential st
 - **Hardcoded API keys** – AWS keys, OpenAI keys, GitHub tokens extractable from binary
 - **Missing Privacy Manifest** – Required Reason APIs used without declaration (App Store Connect blocks since May 2024)
 - **ATT API without usage description** – Runtime crash + automatic rejection
-- **Missing usage descriptions** for privacy-sensitive APIs that are actually called (runtime crash)
+- **Missing usage descriptions** for privacy-sensitive APIs that are actually called (the system terminates the app, or ignores a location request)
 
 ### High (Security Vulnerabilities)
 - **Insecure token storage** – Auth tokens in `@AppStorage`/UserDefaults, backup-extractable
@@ -34,7 +34,7 @@ Maps your security and privacy posture (Privacy Manifest presence, credential st
 - **Sensitive data in logs** – Credentials in sysdiagnose, crash reports, support tooling
 - **Missing Keychain migration path** – Upgrade users still carry plaintext tokens
 - **Third-party SDK manifests missing** – Bundled SDKs without their own PrivacyInfo.xcprivacy
-- **Missing export compliance declaration** – Submission blocked when using CryptoKit/CommonCrypto
+- **Missing export compliance declaration** – Without `ITSAppUsesNonExemptEncryption`, every upload stops at App Store Connect's export compliance questionnaire
 
 ### Medium (Best Practices)
 - **Missing SSL pinning** for sensitive endpoints (payments, health, enterprise)
