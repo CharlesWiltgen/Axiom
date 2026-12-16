@@ -304,7 +304,7 @@ func requestTrackingPermission() {
     // ATT only prompts while the app is active and no other permission alert is
     // pending. If either precondition fails, no prompt appears and the status stays
     // .notDetermined — so call this from an active, user-initiated point (a tap, or
-    // scenePhase/applicationDidBecomeActive), never from a fixed delay.
+    // scenePhase becoming .active / sceneDidBecomeActive), never from a fixed delay.
     guard UIApplication.shared.applicationState == .active else { return }
 
     ATTrackingManager.requestTrackingAuthorization { status in

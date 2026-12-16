@@ -7,7 +7,7 @@ Network.framework is Apple's modern networking API that replaces Berkeley socket
 
 #### Key capabilities
 - **Smart connection establishment** Happy Eyeballs (IPv4/IPv6 racing), proxy evaluation (PAC), VPN detection, WiFi Assist fallback
-- **User-space networking** ~30% lower CPU usage vs sockets, memory-mapped regions, reduced context switches
+- **User-space networking** iOS and tvOS (per WWDC 2018): memory-mapped regions, reduced context switches (WWDC 2018 UDP demo: ~30% less receiver overhead than sockets)
 - **Built-in security** TLS 1.3 by default, DTLS for UDP, certificate pinning support
 - **Mobility** Automatic network transition handling (WiFi ↔ cellular), viability notifications, Multipath TCP
 - **Performance** ECN (Explicit Congestion Notification), service class marking, TCP Fast Open, UDP batching
@@ -27,7 +27,7 @@ Network.framework is Apple's modern networking API that replaces Berkeley socket
 Use this skill when:
 - **Planning migration** from BSD sockets, CFSocket, NSStream, or SCNetworkReachability
 - **Understanding API differences** between NWConnection (still available, not deprecated) and NetworkConnection
-- **Implementing all 12 WWDC 2025 examples** (TLS connection, TLV framing, Coder protocol, NetworkListener, Wi-Fi Aware)
+- **Implementing all 13 WWDC 2025 code samples** (TLS connection, TLV framing, Coder protocol, NetworkListener, Wi-Fi Aware)
 - **Choosing protocols** (TCP, UDP, TLS, QUIC) for your use case
 - **Peer-to-peer discovery** setup with NetworkBrowser and Wi-Fi Aware
 - **Optimizing performance** with user-space networking, batching, pacing
@@ -52,7 +52,7 @@ NWConnection is open-ended and not deprecated; it remains fully supported alongs
 | **Memory** | Requires `[weak self]` in all closures | No `[weak self]` needed (Task cancellation automatic) |
 | **Error handling** | Check error in completion | `throws` with natural propagation |
 | **State machine** | Callbacks on state changes | `connection.onStateUpdate { conn, state in }` |
-| **Discovery** | NWBrowser (Bonjour only) | NetworkBrowser (Bonjour + Wi-Fi Aware) |
+| **Discovery** | NWBrowser (Bonjour, application services) | NetworkBrowser (Bonjour + Wi-Fi Aware) |
 
 #### Recommendation
 - New code: Use NetworkConnection (cleaner, safer)
@@ -128,7 +128,7 @@ let connection = NetworkConnection(
             }
         }
     }
-    .constrainedPathsProhibited(true) // Don't use cellular in low data mode
+    .constrainedPathsProhibited(true) // Avoid interfaces in Low Data Mode
 )
 ```
 
@@ -156,8 +156,8 @@ let connection = NetworkConnection(
 // TLS over TCP (most common)
 TLS()
 
-// QUIC (TLS + UDP, multiplexed streams)
-QUIC()
+// QUIC (TLS + UDP, multiplexed streams; ALPN is required)
+QUIC(alpn: ["myproto"])
 
 // UDP (datagrams)
 UDP()
@@ -264,10 +264,9 @@ print("Received \(incomingData.count) bytes")
 #### Receive: Variable Length (WWDC 8:29)
 
 ```swift
-// Read UInt32 length prefix (4 bytes, big-endian / network order), then read that many bytes.
-// NetworkConnection has no receive(as:) — read a fixed byte count and decode.
-let lengthData = try await connection.receive(exactly: 4).content
-let remaining32 = lengthData.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self).bigEndian }
+// Read a UInt32 length prefix, then read that many bytes.
+// receive(as:) reads any NetworkFixedWidthInteger (UInt8…UInt64, Int8…Int64) from a stream protocol.
+let remaining32 = try await connection.receive(as: UInt32.self).content
 guard var remaining = Int(exactly: remaining32) else { throw MyError.invalidLength }
 
 while remaining > 0 {
@@ -280,6 +279,7 @@ while remaining > 0 {
 #### receive() variants
 - `receive(exactly: n)` — Wait for exactly n bytes
 - `receive(atLeast: min, atMost: max)` — Get between min and max bytes
+- `receive(as: UInt32.self)` — Read one fixed-width integer (stream protocols)
 - `receive()` — Read the next available message (for message-framed protocols)
 
 ---
@@ -458,14 +458,14 @@ public func listenForIncomingConnections() async throws {
 #### Listener configuration
 
 ```swift
-// Specify port
-NetworkListener(port: 1029) { TLS() }
+// Specify port (the initializers throw)
+let fixedPort = try NetworkListener(using: .parameters { TLS() }.localPort(1029))
 
 // Let system choose port
-NetworkListener { TLS() }
+let anyPort = try NetworkListener { TLS() }
 
 // Bonjour advertising
-NetworkListener(service: .init(name: "MyApp", type: "_myapp._tcp")) { TLS() }
+let advertised = try NetworkListener(for: .bonjour(name: "MyApp", type: "_myapp._tcp")) { TLS() }
 ```
 
 ---
@@ -476,8 +476,8 @@ NetworkListener(service: .init(name: "MyApp", type: "_myapp._tcp")) { TLS() }
 
 #### Prerequisites for Wi-Fi Aware
 
-- **Declare services in `Info.plist`** under `WiFiAwareServices`, each with a `Publishable`/`Subscribable` role. Read them by name: the `allServices[name]` subscript returns an optional (`nil` if the service isn't declared) — `WASubscribableService.allServices[name]` / `WAPublishableService.allServices[name]`. Service names must be **IANA-registered and ≤15 characters** — Apple states flatly that an invalid service name in `Info.plist` **crashes the app**.
-- **Devices must be paired first** via AccessorySetupKit. Enumerate paired devices with the `WAPairedDevice.allDevices` async sequence.
+- **Declare services in `Info.plist`** under `WiFiAwareServices`, each with a `Publishable`/`Subscribable` role. Read them by name: the `allServices[name]` subscript returns an optional (`nil` if the service isn't declared) — `WASubscribableService.allServices[name]` / `WAPublishableService.allServices[name]`. Service names must follow the RFC 6335 §5.1 / RFC 6763 naming rules and be **≤15 characters** — Apple states flatly that an invalid service name in `Info.plist` **crashes the app**.
+- **Devices must be paired first** via AccessorySetupKit (accessories) or DeviceDiscoveryUI (device to device). Enumerate paired devices with the `WAPairedDevice.allDevices` async sequence.
 - **Entitlement**: `com.apple.developer.wifi-aware`, an array of `Publish` / `Subscribe`. It is **self-serve** — no Apple approval gate, App Store distribution allowed. iOS/iPadOS only: `WiFiAware.framework` is physically present in the macOS SDKs, but its interface marks all types `@available(macOS, unavailable)` — framework presence in an SDK is not platform support; the interface wins.
 
 A convenience extension gives the leading-dot syntax used below:
@@ -556,10 +556,10 @@ if #available(iOS 27, *) {
     guard let forecast = forecasts[.bulk] else {   // EMPTY dict (not nil) when unestimable
         return  // system couldn't estimate — don't rely on the link
     }
-    if let infraHit = forecast.localInfrastructureThroughputCapacityRatio {
-        // infraHit forecasts how much of the device's normal Wi-Fi capacity the Aware
-        // datapath would consume — the deciding signal for whether to connect at all.
-        _ = infraHit
+    if let infraRemaining = forecast.localInfrastructureThroughputCapacityRatio {
+        // Fraction (0.0–1.0) of normal Wi-Fi throughput still available while the
+        // Aware link is up (1.0 = no impact) — the signal for whether to connect at all.
+        _ = infraRemaining
     }
 }
 ```
@@ -622,7 +622,7 @@ connection.stateUpdateHandler = { [weak self] state in
 connection.start(queue: .main)
 ```
 
-**Critical** Always use `[weak self]` in stateUpdateHandler to prevent retain cycles.
+**Critical** Always use `[weak self]` in stateUpdateHandler to prevent retain cycles. NWConnection handlers are `@Sendable` and nonisolated: in Swift 6 mode these snippets compile only when `self` is `Sendable` — for a `@MainActor` owner, see the Swift 6 pattern in `skills/networking-legacy.md`.
 
 #### Custom Parameters
 
@@ -636,9 +636,13 @@ parameters.prohibitExpensivePaths = true // Don't use cellular/hotspot
 // Prohibit constrained networks
 parameters.prohibitConstrainedPaths = true // Respect low data mode
 
-// Require IPv6
+// Require Wi-Fi
 parameters.requiredInterfaceType = .wifi
-parameters.ipOptions.version = .v6
+
+// Require IPv6 (IP options live on the protocol stack)
+if let ipOptions = parameters.defaultProtocolStack.internetProtocol as? NWProtocolIP.Options {
+    ipOptions.version = .v6
+}
 
 let connection = NWConnection(host: "example.com", port: 443, using: parameters)
 ```
@@ -745,7 +749,7 @@ connection.receive(minimumIncompleteLength: 10, maximumLength: 10) { [weak self]
 
 ### 5.4 UDP Batching (WWDC 2018 lines 343-347)
 
-#### Batch sending for 30% CPU reduction.
+#### Batch sending to coalesce datagrams into fewer syscalls
 
 ```swift
 // UDP connection
@@ -768,13 +772,12 @@ func sendVideoFrames(_ frames: [Data]) {
             })
         }
     }
-    // All sends batched into ~1 syscall
-    // Result: 30% lower CPU usage vs individual sends
+    // Sends inside the block are coalesced — ideally one context switch into the kernel
 }
 ```
 
-**Without batch** 100 datagrams = 100 syscalls = high CPU
-**With batch** 100 datagrams = ~1 syscall = 30% lower CPU (measured with Instruments)
+**Without batch** 100 datagrams = 100 syscalls, copies and context switches
+**With batch** 100 datagrams = ideally ~1 context switch. (WWDC 2018's 30% CPU figure measured user-space networking vs sockets on the receiver, not batching.)
 
 ---
 
@@ -807,7 +810,7 @@ listener.serviceRegistrationUpdateHandler = { update in
 listener.newConnectionHandler = { [weak self] newConnection in
     print("New connection from: \(newConnection.endpoint)")
 
-    newConnection.stateUpdateHandler = { state in
+    newConnection.stateUpdateHandler = { [weak self] state in // re-capture: Swift 6 rejects the outer weak var here
         if case .ready = state {
             print("Client connected")
             self?.handleClient(newConnection)
@@ -951,6 +954,8 @@ func migrateToNewConnection() {
 
 Automatically migrate between networks without application intervention.
 
+**Requires** the Multipath entitlement on iOS, iPadOS and visionOS (enable the Multipath capability in Xcode), and a server with MPTCP enabled.
+
 ```swift
 let parameters = NWParameters.tcp
 parameters.multipathServiceType = .handover // Seamless network transition
@@ -959,12 +964,12 @@ let connection = NWConnection(host: "example.com", port: 443, using: parameters)
 ```
 
 #### Multipath TCP modes
-- `.handover` — Seamless handoff between networks (WiFi ↔ cellular)
-- `.interactive` — Use multiple paths simultaneously (lowest latency)
-- `.aggregate` — Use multiple paths simultaneously (highest throughput)
+- `.handover` — Only use the expensive interface when the primary one is not available
+- `.interactive` — Use the expensive interface more aggressively to reduce latency
+- `.aggregate` — Use all available interfaces for the highest throughput and lowest latency
 
 #### Benefits
-- Automatic network transition (no viability handlers needed)
+- Automatic network transition (the connection reports not viable only when no network is available)
 - No connection interruption when switching networks
 - Fallback to single-path if MPTCP unavailable
 
@@ -1026,10 +1031,10 @@ monitor.start(queue: .main)
 let tlsOptions = NWProtocolTLS.Options()
 
 // Allow TLS 1.2 and 1.3
-tlsOptions.minimumTLSProtocolVersion = .TLSv12
+sec_protocol_options_set_min_tls_protocol_version(tlsOptions.securityProtocolOptions, .TLSv12)
 
 // Require TLS 1.3 only
-tlsOptions.minimumTLSProtocolVersion = .TLSv13
+sec_protocol_options_set_min_tls_protocol_version(tlsOptions.securityProtocolOptions, .TLSv13)
 
 let parameters = NWParameters(tls: tlsOptions)
 let connection = NWConnection(host: "example.com", port: 443, using: parameters)
@@ -1038,23 +1043,24 @@ let connection = NWConnection(host: "example.com", port: 443, using: parameters)
 ### Certificate Pinning
 
 ```swift
-// Production-grade certificate pinning
+// Certificate pinning: evaluate the chain, then compare the leaf certificate.
+// (sec_protocol_metadata_copy_peer_public_key returns raw key bytes, not a SecCertificate.)
 let tlsOptions = NWProtocolTLS.Options()
 
 sec_protocol_options_set_verify_block(
     tlsOptions.securityProtocolOptions,
     { (metadata, trust, complete) in
-        // Get server certificate
-        let serverCert = sec_protocol_metadata_copy_peer_public_key(metadata)
-
-        // Compare with pinned certificate
-        let pinnedCertData = Data(/* your pinned cert */)
-        let serverCertData = SecCertificateCopyData(serverCert) as Data
-
-        if serverCertData == pinnedCertData {
-            complete(true) // Accept
-        } else {
-            complete(false) // Reject (prevents MITM attacks)
+        let secTrust = sec_trust_copy_ref(trust).takeRetainedValue()
+        SecTrustEvaluateAsyncWithError(secTrust, .main) { _, result, _ in
+            guard result,
+                  let chain = SecTrustCopyCertificateChain(secTrust) as? [SecCertificate],
+                  let leaf = chain.first else {
+                complete(false)
+                return
+            }
+            let serverCertData = SecCertificateCopyData(leaf) as Data
+            let pinnedCertData = Data(/* your pinned cert DER */)
+            complete(serverCertData == pinnedCertData) // Reject non-pinned certs (prevents MITM)
         }
     },
     .main
@@ -1104,10 +1110,8 @@ sec_protocol_options_set_verify_block(
 let tlsOptions = NWProtocolTLS.Options()
 
 // Specify allowed cipher suites
-tlsOptions.tlsCipherSuites = [
-    tls_ciphersuite_t(rawValue: 0x1301), // TLS_AES_128_GCM_SHA256
-    tls_ciphersuite_t(rawValue: 0x1302), // TLS_AES_256_GCM_SHA384
-]
+sec_protocol_options_append_tls_ciphersuite(tlsOptions.securityProtocolOptions, .AES_128_GCM_SHA256) // 0x1301
+sec_protocol_options_append_tls_ciphersuite(tlsOptions.securityProtocolOptions, .AES_256_GCM_SHA384) // 0x1302
 
 // iOS defaults to secure modern ciphers, only customize if required
 ```
@@ -1121,7 +1125,7 @@ tlsOptions.tlsCipherSuites = [
 **Automatic on iOS/tvOS.** Network.framework moves TCP/UDP stack into your app process.
 
 #### Benefits
-- ~30% lower CPU usage (measured with Instruments)
+- ~30% lower CPU overhead on the receiver (WWDC 2018 UDP video demo)
 - No kernel→userspace copy (memory-mapped regions)
 - Reduced context switches
 
@@ -1130,10 +1134,8 @@ tlsOptions.tlsCipherSuites = [
 | Traditional Sockets | User-Space Networking |
 |---------------------|----------------------|
 | Packet → driver → kernel → copy → userspace | Packet → driver → memory-mapped region → userspace (no copy) |
-| 100 datagrams = 100 syscalls | 100 datagrams = ~1 syscall (with batching) |
-| ~30% higher CPU | Baseline CPU |
 
-**WWDC demo** Live UDP video streaming showed 30% CPU difference (sockets vs Network.framework).
+**WWDC demo** Live UDP video streaming showed ~30% less receiver overhead with Network.framework than with sockets; Apple called it one example, not what every app will see. Batching (`connection.batch`) is a separate mechanism that cuts per-datagram syscalls.
 
 ### ECN for UDP (WWDC 2018 lines 365-378)
 
@@ -1142,7 +1144,7 @@ Explicit Congestion Notification for smooth UDP transmission.
 ```swift
 // Create IP metadata with ECN
 let ipMetadata = NWProtocolIP.Metadata()
-ipMetadata.ecnFlag = .congestionEncountered // Or .ect0, .ect1
+ipMetadata.ecn = .ect0 // ECN-capable transport; also .ect1, .ce, .nonECT
 
 // Attach to send context
 let context = NWConnection.ContentContext(
@@ -1155,7 +1157,10 @@ connection.send(content: data, contentContext: context, completion: .contentProc
 
 #### ECN flags
 - `.ect0` / `.ect1` — ECN-capable transport
-- `.congestionEncountered` — Congestion notification received
+- `.ce` — Congestion Experienced
+- `.nonECT` — Not ECN-capable
+
+ECN is on by default for TCP; UDP needs this per-packet metadata.
 
 **Benefits** Network can signal congestion without dropping packets.
 
@@ -1172,17 +1177,18 @@ let connection = NWConnection(host: "example.com", port: 443, using: parameters)
 
 // Per-packet service class (UDP)
 let ipMetadata = NWProtocolIP.Metadata()
-ipMetadata.serviceClass = .realTimeInteractive // High priority (voice)
+ipMetadata.serviceClass = .interactiveVoice // High priority (voice)
 
 let context = NWConnection.ContentContext(identifier: "voip", metadata: [ipMetadata])
 connection.send(content: audioData, contentContext: context, completion: .contentProcessed { _ in })
 ```
 
 #### Service classes
-- `.background` — Low priority (large downloads, sync)
-- `.default` — Normal priority
-- `.responsiveData` — Interactive data (API calls)
-- `.realTimeInteractive` — Time-sensitive (voice, gaming)
+- `.background` — Bulk traffic that can yield to foreground traffic (large downloads, sync)
+- `.bestEffort` — Default priority
+- `.responsiveData` — Responsive data (API calls)
+- `.interactiveVideo` / `.interactiveVoice` — Time-sensitive video or voice
+- `.signaling` — Signaling traffic
 
 ### TCP Fast Open (WWDC 2018 lines 389-406)
 
@@ -1465,4 +1471,4 @@ monitor.start(queue: .main)
 
 ---
 
-**Coverage** NWConnection, NetworkConnection, all 12 WWDC 2025 code examples
+**Coverage** NWConnection, NetworkConnection, all 13 WWDC 2025 code samples

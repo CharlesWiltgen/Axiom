@@ -550,8 +550,9 @@ if let data = shared.data(forKey: "widgetData"),
 #### Step 4: Force Reload on App Launch
 
 ```swift
-// AppDelegate / @main App
-func applicationDidBecomeActive(_ application: UIApplication) {
+// UIWindowSceneDelegate (applicationDidBecomeActive isn't called under the scene lifecycle).
+// In a SwiftUI App, do the same in .onChange(of: scenePhase) when the phase becomes .active.
+func sceneDidBecomeActive(_ scene: UIScene) {
     WidgetCenter.shared.reloadAllTimelines()
 }
 ```

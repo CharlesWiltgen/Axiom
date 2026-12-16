@@ -24,7 +24,7 @@ Use this reference when:
 ```swift
 // Creation
 let entity = Entity()
-let entity = Entity(components: [TransformComponent(), ModelComponent(...)])
+let entity = Entity(components: [Transform(), ModelComponent(...)])
 
 // Async loading
 let entity = try await Entity(named: "scene", in: .main)
@@ -39,10 +39,10 @@ let clone = entity.clone(recursive: true)
 | Property | Type | Description |
 |----------|------|-------------|
 | `name` | `String` | Identifier for lookup |
-| `id` | `ObjectIdentifier` | Unique identity |
+| `id` | `UInt64` (`Entity.ID`) | Unique identity |
 | `isEnabled` | `Bool` | Local enabled state |
 | `isEnabledInHierarchy` | `Bool` | Effective enabled (considers parents) |
-| `isActive` | `Bool` | Entity is in an active scene |
+| `isActive` | `Bool` | Anchored in a scene, and enabled along with every ancestor |
 | `isAnchored` | `Bool` | Has anchoring or anchored ancestor |
 | `scene` | `RealityKit.Scene?` | Owning scene |
 | `parent` | `Entity?` | Parent entity |
@@ -130,7 +130,7 @@ let component = CollisionComponent(
         .generateCapsule(height: 0.3, radius: 0.05),
         .generateConvex(from: meshResource)
     ],
-    mode: .default,                    // .default or .trigger
+    mode: .default,                    // .default, .trigger, or .colliding
     filter: CollisionFilter(
         group: CollisionGroup(rawValue: 1),
         mask: .all
@@ -155,7 +155,7 @@ let component = PhysicsBodyComponent(
     massProperties: .init(
         mass: 1.0,
         inertia: SIMD3(repeating: 0.1),
-        centerOfMass: .zero
+        centerOfMass: (position: .zero, orientation: simd_quatf(ix: 0, iy: 0, iz: 0, r: 1))
     ),
     material: .generate(
         staticFriction: 0.5,
@@ -229,9 +229,8 @@ AnchoringComponent(.body)
 | `.floor` | Floor surface |
 | `.ceiling` | Ceiling surface |
 | `.wall` | Vertical wall |
-| `.door` | Door |
-| `.window` | Window |
 | `.seat` | Chair/couch |
+| `.any` | Any classification |
 
 ### Light Components
 
@@ -239,13 +238,15 @@ AnchoringComponent(.body)
 // Directional
 let light = DirectionalLightComponent(
     color: .white,
-    intensity: 1000,
-    isRealWorldProxy: false
+    intensity: 1000
 )
-light.shadow = DirectionalLightComponent.Shadow(
-    maximumDistance: 10,
+// Shadow is a separate component, set on the same entity as the light
+let shadow = DirectionalLightComponent.Shadow(
+    shadowProjection: .automatic(maximumDistance: 10),
     depthBias: 0.01
 )
+entity.components.set(light)
+entity.components.set(shadow)
 
 // Point
 PointLightComponent(
@@ -281,8 +282,8 @@ entity.components[AccessibilityComponent.self] = accessibility
 |-----------|---------|----------|
 | `OpacityComponent` | Fade entity in/out | All |
 | `GroundingShadowComponent` | Contact shadow beneath entity | All |
-| `InputTargetComponent` | Enable gesture input | visionOS |
-| `HoverEffectComponent` | Highlight on gaze/hover | visionOS |
+| `InputTargetComponent` | Enable gesture input | All |
+| `HoverEffectComponent` | Highlight on gaze/hover | Not tvOS |
 | `SynchronizationComponent` | Multiplayer entity sync | All |
 | `ImageBasedLightComponent` | Custom environment lighting | All |
 | `ImageBasedLightReceiverComponent` | Receive IBL from source | All |
@@ -295,8 +296,9 @@ entity.components[AccessibilityComponent.self] = accessibility
 
 ```swift
 protocol System {
+    static var dependencies: [SystemDependency] { get }   // default: []
     init(scene: RealityKit.Scene)
-    func update(context: SceneUpdateContext)
+    mutating func update(context: SceneUpdateContext)
 }
 ```
 
@@ -331,7 +333,7 @@ EntityQuery(where: .has(EnemyComponent.self) && !.has(DeadComponent.self))
 |-------|---------|
 | `SceneEvents.Update` | Every frame |
 | `SceneEvents.DidAddEntity` | Entity added to scene |
-| `SceneEvents.DidRemoveEntity` | Entity removed from scene |
+| `SceneEvents.WillRemoveEntity` | Entity about to be removed from scene |
 | `SceneEvents.AnchoredStateChanged` | Anchor tracking changes |
 | `CollisionEvents.Began` | Two entities start colliding |
 | `CollisionEvents.Updated` | Collision continues |
@@ -339,7 +341,8 @@ EntityQuery(where: .has(EnemyComponent.self) && !.has(DeadComponent.self))
 | `AnimationEvents.PlaybackCompleted` | Animation finishes |
 
 ```swift
-scene.subscribe(to: CollisionEvents.Began.self, on: entity) { event in
+// subscribe returns a Cancellable (import Combine); keep a reference to it
+subscription = scene.subscribe(to: CollisionEvents.Began.self, on: entity) { event in
     // event.entityA, event.entityB, event.impulse
 }
 ```
@@ -385,10 +388,10 @@ RealityView { content, attachments in
 ```swift
 content.add(entity)
 content.remove(entity)
-content.entities          // EntityCollection
+content.entities          // RealityViewEntityCollection
 
-// iOS/macOS — camera content
-content.camera            // RealityViewCameraContent (non-visionOS)
+// iOS/macOS/tvOS — the content is a RealityViewCameraContent
+content.camera = .virtual // RealityViewCamera; .spatialTracking (iOS) adds passthrough + tracking
 ```
 
 ### Gestures on RealityView
@@ -399,6 +402,7 @@ RealityView { content in ... }
         let entity = value.entity
     })
     .gesture(DragGesture().targetedToAnyEntity().onChanged { value in
+        // location3D and convert(_:from:to:) are visionOS-only; on iOS/macOS use value.unproject(_:from:to:ontoPlane:)
         value.entity.position = value.convert(value.location3D,
             from: .local, to: .scene)
     })
@@ -412,7 +416,9 @@ RealityView { content in ... }
 
 ---
 
-## Part 5: Model3D API
+## Part 5: Model3D API (visionOS)
+
+`Model3D` is unavailable on iOS, macOS, and tvOS; use `RealityView` there.
 
 ```swift
 // Simple display
@@ -464,7 +470,7 @@ material.emissiveIntensity = 2.0
 material.clearcoat = .init(floatLiteral: 0.8)
 material.clearcoatRoughness = .init(floatLiteral: 0.1)
 material.specular = .init(floatLiteral: 0.5)
-material.sheen = .init(color: .white)
+material.sheen = .init(tint: .white)
 material.anisotropyLevel = .init(floatLiteral: 0.5)
 material.blending = .transparent(opacity: .init(floatLiteral: 0.5))
 material.faceCulling = .back            // .none, .front, .back
@@ -583,9 +589,9 @@ let resource = try AudioFileResource.load(
 ```swift
 // Spatial (3D positional)
 entity.components[SpatialAudioComponent.self] = SpatialAudioComponent(
+    gain: 0,                         // dB
     directivity: .beam(focus: 0.5),
-    distanceAttenuation: .rolloff(factor: 1.0),
-    gain: 0                          // dB
+    distanceAttenuation: .rolloff(factor: 1.0)
 )
 
 // Ambient (non-positional, uniform)
@@ -606,7 +612,7 @@ let controller = entity.playAudio(resource)
 controller.pause()
 controller.stop()
 controller.gain = -3               // Adjust volume (dB)
-controller.speed = 1.5             // Pitch shift
+controller.speed = 1.5             // Playback rate, 0.25–4 (1 = normal)
 
 entity.stopAllAudio()
 ```
@@ -657,21 +663,21 @@ Everything in this part requires the 27 releases (macOS/iOS/iPadOS/tvOS/visionOS
 | `GaussianSplatComponent` / `GaussianSplatResource` | Render 3D Gaussian splats (OS27, not watchOS/tvOS; see below) |
 | `ReverbMeshResource` | Geometry for raytraced acoustic simulation (see below) |
 | `AudioPlaybackGroupController` | Coordinated, synchronized playback across multiple entities |
-| `BloomComponent` / `BloomOptionsComponent` / `BloomSettingsComponent` | HDR bloom post-processing |
+| `BloomComponent` / `BloomOptionsComponent` | HDR bloom post-processing |
 | `ToneMappingComponent` | Tone-mapping control |
-| `ClippingComponent` / `ClippingPrimitiveComponent` | Clip geometry against primitives, with feathered edges |
+| `ClippingComponent` | Clip an entity (and optionally its children) to a bounding box, with feathered edges |
 | `PhysicallyBasedDecalComponent` | Project PBR decals onto geometry |
 | `OcclusionCullingComponent` | Skip rendering of occluded entities |
 | `RenderLayer` / `RenderLayerComponent` | Assign entities to render layers |
 | `LightingModel` (`LitLightingModel`, `UnlitLightingModel`, `HairLightingModel`) | Per-material lighting model selection, including an advanced hair shader |
 | `PhysicallyBasedMaterial` subsurface properties (`SubsurfaceWeight`, `SubsurfaceColor`, `SubsurfaceRadius`, `SubsurfaceRadiusScale`, `SubsurfaceScatterAnisotropy`) | Subsurface scattering for character rendering |
-| `PortalFactory` + `PortalMaterial` additions | Custom portal opacity and shape |
-| `MeshDeformer` protocol, `MeshDeformerComponent`, `MeshDeformationStack`, deformers (`BlendShapeDeformer`, `SkinningDeformer`, `OpenSubdivisionDeformer`, `RenormalizationDeformer`, `CalculateBoundingBoxDeformer`) | Composable mesh deformation pipeline |
+| `PortalComponent.makePortal(surfaceStyle:boundaryStyle:boundaryMode:)` / `configure(world:portalEntity:…)` + `PortalMaterial.Program` | One-call portal setup (surface size, boundary style) and custom portal shader graphs |
+| `MeshDeformer` protocol, `MeshDeformerComponent`, `MeshDeformationStack`, deformers (`BlendShapeDeformer`, `SkinningDeformer`, `SubdivisionSurfaceDeformer`, `RenormalizingDeformer`, `BoundingBoxCalculator`) | Composable mesh deformation pipeline |
 | `SkeletonResource`, `RetargetingConfiguration`, `IKRig` additions | Skeletal animation retargeting and IK |
 | `AnimationGraphResource` / `AnimationGraphComponent` | Animation graphs (author in Reality Composer Pro 3) |
 | `BehaviorTreeResource` / `BehaviorTreeComponent` / `BehaviorTreeAction` / `BehaviorTreeActionHandler` | Behavior trees for NPC logic (author in Reality Composer Pro 3) |
 | `DiffuseLightProbeGroupComponent` / `DiffuseLightProbeReceiverComponent` / `DiffuseProbeResource` | Baked diffuse light probes |
-| `ComputeGraphComponent` and related (`ComputeGraphResource`, `ComputeGraphOutputComponent`, `ComputeGraphRuntimeComponent`, `ComputeGraphViewpointComponent`) | Run Reality Composer Pro 3 compute node graphs (particles, simulations) at runtime |
+| `ComputeGraphComponent` and related (`ComputeGraphResource`, `ComputeGraphOutputComponent`, `ComputeGraphRuntimeComponent`, `ComputeGraphViewpointComponent`) | Run Reality Composer Pro 3 compute node graphs (particles, simulations) at runtime; naming these types needs `import ComputeGraph` alongside `import RealityKit` |
 | `LowLevelDeviceResource` | Low-level GPU-resource-backed RealityKit resource |
 | `USDStageComponent` / `USDPlayer` | Render a USDKit stage directly — see axiom-graphics (skills/usdkit.md) |
 
@@ -691,6 +697,7 @@ Also: `ClothGrabComponent` (interactive grabbing), `ClothForceVolumeComponent` /
 import RealityKit
 
 @available(iOS 27, macOS 27, visionOS 27, *)
+@MainActor
 func setUpCloth(simulationRoot: Entity, cloth: Entity) {
     simulationRoot.components.set(ClothSimulationComponent())          // gravity / wind / damping
     let collider = ClothColliderComponent(shape: .sphere(ClothSphereShape(radius: 0.1)))
@@ -705,7 +712,7 @@ func setUpCloth(simulationRoot: Entity, cloth: Entity) {
 
 ### ComputeGraph framework (`OS27`, not watchOS)
 
-The runtime `ComputeGraphComponent` family above *runs* compute node graphs; the new **`ComputeGraph`** framework (`import ComputeGraph`) is the programmatic, code-level way to *build and drive* one — the Swift counterpart to authoring a graph visually in Reality Composer Pro 3. Two core types: `ComputeNodeGraph` (the graph *description*) and `ComputeGraphSimulation` (the runtime — `simulationRate`, `advance(_:)`). Plus the node-description enums: `Topology` (`.point`/`.triangle`/`.quad`/`.octagon`/`.strip`/`.instances`), `BinaryOperation` / `UnaryOperation` / `StandardLibraryFunction` (node math), `AddressSpace`, `CoordinateSpace`, `ElementGrouping`, `Sorting`, `StripOrientation`, `ElementSpawnParameters`, `PortReference`. Available on iOS/macOS/visionOS/tvOS 27 (not watchOS). Most apps author graphs in RCP 3 and run them via `ComputeGraphComponent`; reach for the framework only when you need to generate or mutate graphs at build/runtime.
+The runtime `ComputeGraphComponent` family above *runs* compute node graphs; the new **`ComputeGraph`** framework (`import ComputeGraph`) is the programmatic, code-level way to *build and drive* one — the Swift counterpart to authoring a graph visually in Reality Composer Pro 3. Two core types: `ComputeNodeGraph` (the graph *description*) and `ComputeGraphSimulation` (the runtime — `simulationRate`, `advance(_:)`). Plus the node-description enums: `Topology` (`.point`/`.triangle`/`.quad`/`.octagon`/`.strip`/`.instances`), `BinaryOperation` / `UnaryOperation` / `StandardLibraryFunction` (node math), `AddressSpace`, `CoordinateSpace`, `ElementGrouping`, `Sorting`, `StripOrientation`, `ElementSpawnParameters`, `PortReference`. Available on iOS/macOS/visionOS/tvOS 27 (not watchOS). Most apps author graphs in RCP 3 and run them via `ComputeGraphComponent`; reach for the framework's graph-building API only when you need to generate or mutate graphs at build/runtime. Either way, add `import ComputeGraph` — the `ComputeGraphComponent` family lives in the RealityKit–ComputeGraph cross-import overlay, so `import RealityKit` alone reports `cannot find 'ComputeGraphComponent' in scope`.
 
 Pipeline: `ComputeNodeGraph` → `ComputeNodeGraph.Assembly` (resolves buffer/uniform/texture layout) → `ComputeNodeGraph.Pipelines` (generates and compiles the GPU shaders). `Pipelines` is a `Sendable` value — compile it once and back any number of concurrent `ComputeGraphSimulation`s with it. Custom Metal Shading Language node functions join through the descriptor (`addLibrary(_:bundle:)`, or `ComputeNodeGraph.Library(from:bundleIdentifier:)` + `setLibrary`). Inject elements with `spawn(elements:in:using:)` and `ElementSpawnParameters`.
 
@@ -767,7 +774,7 @@ func makeMaterial() async throws -> ShaderGraphMaterial {
 
 Node names follow the MaterialX convention (`ND_atan2_float`), and each definition carries a `group` (`"math"`, `"texture"`) because Apple expects you to build a node-picker UI on it.
 
-**Do not use the ShaderGraph module's `_Proto_*` types**, `MaterialDecodingConfiguration` (an empty struct), `MaterialXVersion`, `MaterialXTarget`, or `MaterialXAvailability` — module-public but dead, referenced by nothing but their own protocol conformances. This applies to the **ShaderGraph** module specifically; `RealityCoreDeformation` ships its own separate `_Proto_*` family, and that one is live.
+**Do not use the ShaderGraph module's `_Proto_*` types** — module-public but dead, referenced by nothing but each other.
 
 ### GPU Mesh Deformation (`OS27`, not watchOS)
 
@@ -819,18 +826,18 @@ func makeSkybox(device: MTLDevice, commandBuffer: MTLCommandBuffer,
 
 ### Soft Shadows
 
-`lightSize` (diameter in meters) on `SpotLightComponent.Shadow` produces a penumbra (spotlights only — `DirectionalLightComponent.Shadow` did not gain these members). Quality must be `.medium` or `.high` — `.low` always renders hard shadows regardless of `lightSize`.
+`lightSize` (radius of the emitting surface, in meters) on `SpotLightComponent.Shadow` produces a penumbra (spotlights only — `DirectionalLightComponent.Shadow` did not gain these members). Quality must be `.medium` or `.high` — `.low` always renders hard shadows regardless of `lightSize`.
 
 ```swift
 guard var shadow = hearthSpotlight.components[SpotLightComponent.Shadow.self] else { return }
-shadow.lightSize = 0.7   // diameter in meters; 0 = hard shadow (default)
+shadow.lightSize = 0.7   // emitter radius in meters (default 0.1)
 shadow.quality = .medium // .low produces hard shadows regardless of lightSize
 hearthSpotlight.components.set(shadow)
 ```
 
 ### Projective Textures
 
-Project a texture from a spotlight, like film in front of a flashlight (window patterns, animated caustics). Like soft shadows, the availability annotation lists visionOS/iOS/macCatalyst/macOS 27 without naming tvOS (tvOS is not marked unavailable).
+Project a texture from a spotlight, like film in front of a flashlight (window patterns, animated caustics). Available on every RealityKit platform at 27, tvOS included; Apple's doc limits projective lights to devices that support the Apple6 GPU family.
 
 ```swift
 let spotLightEntity = Entity()
@@ -854,11 +861,11 @@ spotLightEntity.components.set(SpotLightComponent.SurroundingsLight())
 
 ### Lightmaps
 
-`LightmapResource` holds baked lighting; `LightmapComponent` applies it. `BakeType` cases: `.ambientOcclusion`, `.indirectDiffuseIrradiance`, `.indirectDiffuseSHL1Irradiance`, `.finalShadedColor`. Generate lightmaps with Reality Composer Pro 3's light baker rather than authoring textures by hand.
+`LightmapResource` holds baked lighting; `LightmapComponent` applies it. `BakeType` cases: `.ambientOcclusion`, `.indirectDiffuseIrradiance`, `.finalShadedColor`. Generate lightmaps with Reality Composer Pro 3's light baker rather than authoring textures by hand.
 
 ### Navigation Mesh
 
-Three pieces: `NavigationMeshResource` (geometry, labeled areas, traversal costs, off-mesh connections — build in Swift or Reality Composer Pro 3) → `NavigationComponent` (holds the resource plus a filter for area costs and include/exclude flags) → `NavigationController` (computes paths).
+Four pieces: `NavigationMeshResource` (geometry, labeled areas, traversal costs, off-mesh connections — build in Swift or Reality Composer Pro 3) → `NavigationMeshComponent` (holds the resources) → `NavigationComponent` on the agent (an optional `Layer` choosing which mesh, plus a filter for area costs and include/ignore flags) → `NavigationController` (computes paths).
 
 ```swift
 extension Entity {
@@ -955,7 +962,7 @@ let bookshelf = Audio.Material(absorption: absorption, scattering: scattering)
 | `ARObjectAnchor.isTracked` | Whether the object is actively tracked |
 | `ARReferenceObject.usdzFile` | USDZ file backing a reference object |
 | `ARFrame.metadataObjects` | `AVMetadataObject`s detected in the frame (`API_UNAVAILABLE(visionos)`) |
-| `ARFaceTrackingConfiguration.environmentTexturingEnabled` | Environment texturing during face tracking |
+| `ARFaceTrackingConfiguration.isEnvironmentTexturingEnabled` | Environment texturing during face tracking |
 
 ---
 
@@ -979,7 +986,7 @@ Do not generalize this to `ComputeGraph` — that one *is* a real top-level fram
 | Resource context | `LowLevelRenderContext` (protocol), `…Standalone`, `…Lighting`, `…ShaderGraph` (bridges the ShaderGraph module) |
 | Resources | `LowLevelMeshResource` (custom vertex formats), `LowLevelTextureResource`, `LowLevelBufferResource`, `LowLevelBufferSlice`, `LowLevelInstanceTransformResource` |
 | Materials | `LowLevelMaterialResource` = `GeometryModifier` + `SurfaceShader` + `LightingFunction`; `LowLevelArgumentTable`, `LowLevelMaterialParameterMapping` |
-| Pipeline / targets | `LowLevelRenderPipelineState` (compiled once, async, immutable), `LowLevelRenderTarget.Descriptor` |
+| Pipeline / targets | `LowLevelRenderPipelineState` (compiled once, immutable), `LowLevelRenderTarget.Descriptor` |
 | Draw submission | `LowLevelMeshPart` → `LowLevelMeshInstance` → `LowLevelMeshInstanceArray` |
 | Cull / sort | `BoundingSphereBox`, `LowLevelRenderer.cullMeshInstances(…)`, `LowLevelRenderer.sortMeshInstances(…)` |
 
@@ -1016,12 +1023,12 @@ The 26-era types and the 27 renderer resources coexist in one file under `import
 | `LowLevelBuffer` | `LowLevelBufferResource` |
 | `LowLevelInstanceData` | `LowLevelInstanceTransformResource` |
 
-Autocomplete will happily offer the wrong one. Two reliable tells: the 26-era types are `@MainActor` classes that bridge to resources (`MeshResource.init(from: LowLevelMesh)`, `.lowLevelMesh`), while every 27 `*Resource` is minted from a `LowLevelRenderContext` (for example `makeInstanceTransformResource(instanceCapacity:)`). If you are constructing it from a render context, it is the 27 API.
+Autocomplete will happily offer the wrong one. Two reliable tells: the 26-era types bridge to entity resources (`MeshResource.init(from: LowLevelMesh)`, `.lowLevelMesh`), while every 27 `*Resource` is minted from a `LowLevelRenderContext` (for example `makeInstanceTransformResource(instanceCapacity:)`). If you are constructing it from a render context, it is the 27 API.
 
 ### Semantics worth knowing
 
 - GPU instancing composes transforms as `meshInstance.transform * instanceTransforms[i]` — final world transform, in that order.
-- `LowLevelRenderPipelineState` compiles once, asynchronously, and is immutable. Hoist it out of the frame loop.
+- `LowLevelRenderPipelineState` compiles once (`makeRenderPipelineState(descriptor:)`, sync or async) and is immutable. Hoist it out of the frame loop.
 - `Camera.Projection.perspective(…)` defaults to `reverseZ: true`. Match your depth comparison to it.
 - `RenderState` is `~Copyable, ~Escapable` — it cannot outlive the render callback. Do not stash it.
 
@@ -1031,7 +1038,7 @@ Availability: macOS/macCatalyst/iOS/visionOS/tvOS 27, with no `unavailable` clau
 
 ## Resources
 
-**WWDC**: 2019-603, 2019-605, 2021-10074, 2022-10074, 2023-10080, 2024-10103, 2024-10153, 2026-279
+**WWDC**: 2019-603, 2019-605, 2021-10074, 2023-10080, 2024-10103, 2024-10153, 2026-279
 
 **Docs**: /realitykit, /realitykit/entity, /realitykit/component, /realitykit/system, /realitykit/realityview, /realitykit/model3d, /realitykit/modelentity, /realitykit/anchorentity, /realitykit/physicallybasedmaterial, /computegraph
 

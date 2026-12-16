@@ -100,7 +100,7 @@ Memory allocation tracking.
 xcrun xctrace record --instrument 'Allocations' --attach 'MyApp' --time-limit 30s --output alloc.trace
 ```
 
-**Schema**: `allocations`
+**Export**: none — Allocations and Leaks data is not exposed by `xctrace export`; open the trace in Instruments
 **Use for**: Finding memory growth, object counts, allocation patterns
 
 ### Leaks
@@ -110,7 +110,7 @@ Memory leak detection.
 xcrun xctrace record --instrument 'Leaks' --attach 'MyApp' --time-limit 30s --output leaks.trace
 ```
 
-**Schema**: `leaks`
+**Export**: none (see Allocations)
 **Use for**: Detecting unreleased memory, retain cycles
 
 ### SwiftUI
@@ -132,29 +132,35 @@ Actor and Task analysis.
 xcrun xctrace record --instrument 'Swift Tasks' --instrument 'Swift Actors' --attach 'MyApp' --time-limit 10s --output concurrency.trace
 ```
 
-**Schemas**: `swift-task`, `swift-actor`
+**Schemas** (Swift Tasks): `SwiftTaskStateTable`, `SwiftTaskLifetime`, `SwiftTaskCreationEvent`, `SwiftTaskRelationship` (the `Task Forest` object graph); (Swift Actors): `SwiftActorLifetime`, and its `Actor Execution` list reads `SwiftTaskStateTable`; `xctrace toc` lists each track's details and schemas
 **Use for**: Task scheduling, actor isolation, async performance
 
 ## All Available Instruments
 
+`xcrun xctrace list instruments` on Xcode 27.3 (61):
+
 ```
-Activity Monitor          Audio Client              Audio Server
-Audio Statistics          CPU Counters              CPU Profiler
-Core Animation Activity   Core Animation Commits    Core Animation FPS
-Core Animation Server     Core ML                   Data Faults
-Data Fetches              Data Saves                Disk I/O Latency
-Disk Usage                Display                   Filesystem Activity
-Filesystem Suggestions    Foundation Models         Frame Lifetimes
-GCD Performance           GPU                       HTTP Traffic
-Hangs                     Hitches                   Leaks
-Location Energy Model     Metal Application         Metal GPU Counters
-Metal Performance Overview Metal Resource Events    Network Connections
-Neural Engine             Points of Interest        Power Profiler
-Processor Trace           RealityKit Frames         RealityKit Metrics
-Runloops                  Sampler                   SceneKit Application
-Swift Actors              Swift Tasks               SwiftUI
-System Call Trace         System Load               Thread States
-Time Profiler             VM Tracker                Virtual Memory Trace
+Activity Monitor              Advanced Graphics Statistics  Allocations
+Audio Client                  Audio Server                  Audio Statistics
+CPU Counters                  CPU Profiler                  Core AI
+Core Animation Activity       Core Animation Commits        Core Animation FPS
+Core Animation Server         Core ML                       Data Faults
+Data Fetches                  Data Saves                    Disk I/O Latency
+Disk Usage                    Display                       Filesystem Activity
+Filesystem Suggestions        Foundation Models             Foveated Streaming Statistics
+Frame Lifetimes               GCD Performance               GPU
+HTTP Traffic                  Hangs                         Hitches
+Leaks                         Location Energy Model         Metal Application
+Metal GPU Counters            Metal Performance Overview    Metal Resource Events
+Network Connections           Neural Engine                 Points of Interest
+Power Profiler                Processor Trace               RealityKit Frames
+RealityKit Metrics            Run Loops                     Sampler
+SceneKit Application          Swift Actors                  Swift Executors
+Swift Tasks                   SwiftUI                       System Call Trace
+System Load                   Thermal State                 Thread Activity
+Time Profiler                 VM Tracker                    Virtual Memory Trace
+dyld Activity                 os_log                        os_signpost
+stdout/stderr
 ```
 
 ## Reading Traces Without XML
@@ -172,7 +178,7 @@ xcrun xctrace triage app.trace --style hangs --limit 5          # needs Hangs + 
 - **Node IDs only work in their own context**: reuse an ID with the same track, detail, run, time range and filters it was printed with.
 - **Focus**: there is no `--title`; name the destination listed under the rows (`--focus <ID> --list "Self + Callee Samples"`). Call-tree nodes have `--calltree "Subtree"`/`Self …`/`Self + Callee …` destinations, and `--focus` repeats to chain. `Self Samples` fails on a node with no samples of its own. Options before `--focus` shape the source detail and options after it shape the destination, so a Subtree's `--function`/`--top-functions` go before `--focus`.
 - **Narrowing**: filters are `--function` expressions, repeatable (there is no `--filter`, `--match-any`/`--match-all`, `--minimum-value`/`--maximum-value` or `--list-functions` option: `unrecognized option`): `string-matching:<column>=<value>` (a case-insensitive substring: `hang-type=severe` matches "Severe Hang"), `minimum-value:`/`maximum-value:<column>=<value>` naming a column the detail has (`Duration=10ms` on the Hangs list, `"Max Duration=1s"` on its summary, which has no `Duration`), `minimum-threshold:"# Samples=10%"` and `minimum-sample:<n>` (call trees), `match-any`/`match-all`. `--overview` prints the detail's columns with types and units, its weights, every function it accepts, and its focus destinations. `--hide-ids` drops the ID column (`--hide-node-ids` is accepted too). Also: `--sort`, `--arrange-columns 'Weight|...'`, `--function invert-calltree`, `--source <ID>` for cost-annotated source (`--source-mode disassembly|interleave`).
-- **Object graphs**: `toc` marks them `[object-graph]` (Swift Tasks' `Task Forest`; SwiftUI's `Cause & Effect Graph` and `Cause & Effect Graph [Full]`, which `toc` lists as SwiftUI details and as focus destinations of the summaries, lists and View Hierarchy). `show --track "Swift Tasks" --object-graph "Task Forest"` lists the outline's nodes with `[ID]`s; add `--seed <ID,…|all>` and `--depth <n|none>` (default 2) to print each seed's neighborhood: annotations, creation backtrace, incoming IDs, and edges. `--format markdown` draws it as a Mermaid diagram; `--format json` gives `nodes` (each with `outgoing` edges), `graph`, and `backtraces`. Node IDs stay the same across loads of a trace. A summary or list row can `--focus` into a graph (Apple's help: `--list "Long Updates" --focus <ID> --object-graph "Cause & Effect Graph"`). `--focus` and `--seed` are mutually exclusive: a focused graph seeds itself from the row. Measured on a Swift Tasks Task Forest and a macOS SwiftUI trace (15.8 s, 7,018 updates): `--track SwiftUI --object-graph "Cause & Effect Graph" --seed all --depth none --format json` took 1.5–1.8 s across the direct and focused forms, against 2.9 s for exporting `swiftui-causes`, and matched the export's per-source, per-destination counts exactly; on a busier 8.9 s trace recorded on macOS 27.3 (242 changes fanning out to 40 rows, a 107 MB `swiftui-causes` export) the graph took 2.6–6.0 s against 13.9–15.0 s (two runs each). Counts are per instance (`Ticker.tick` → `Row` body "Update: 9680" = 242 × 40; that trace labels body nodes `StaticBody<ViewBodyAccessor<Row>, MainThreadFlags>`, not `Row.body`). Each edge's label carries its count (`@Observable Ticker.tick` → `SpinCard.body` "Update: 42"; a bare `Update` or `Creation` means 1), counts follow `--time-start`/`--duration` (a zero `--time-start` is rejected; omit it), and an `@Observable` source node's `Backtrace` reaches the app code that changed the value: the first app frame below `ObservationRegistrar.willSet` is that code (`closure #2 in ContentView.body.getter`), unless it's the property's own accessor (`Ticker.tick.modify`, an inlined frame in one Release build and absent in another trace), in which case take the next app frame. A node merges every event from one source (label plus backtrace), and edges carry only counts, with no event IDs, timestamps or durations, so the graph can't charge body-update durations to a source; per-event analysis still needs `swiftui-causes` joined to `swiftui-updates`.
+- **Object graphs**: `toc` marks them `[object-graph]` (Swift Tasks' `Task Forest`; SwiftUI's `Cause & Effect Graph` and `Cause & Effect Graph [Full]`, which `toc` lists as SwiftUI details; SwiftUI summaries and lists, except Update Groups, focus into `Cause & Effect Graph`, and all but the `SwiftUI Update` track's summaries also into `Cause & Effect Graph [No Abstractions]`; View Hierarchy call-tree nodes focus into `Self Cause & Effect Graph` and `Self + Callee Cause & Effect Graph` and their `[No Abstractions]` forms). `show --track "Swift Tasks" --object-graph "Task Forest"` lists the outline's nodes with `[ID]`s; add `--seed <ID,…|all>` and `--depth <n|none>` (default 2) to print each seed's neighborhood: annotations, creation backtrace, incoming IDs, and edges. `--format markdown` draws it as a Mermaid diagram; `--format json` gives `nodes` (each with `outgoing` edges), `graph`, and `backtraces`. Node IDs stay the same across loads of a trace. A summary or list row can `--focus` into a graph (Apple's help: `--list "Long Updates" --focus <ID> --object-graph "Cause & Effect Graph"`). `--focus` and `--seed` are mutually exclusive: a focused graph seeds itself from the row. Measured on a Swift Tasks Task Forest and a macOS SwiftUI trace (15.8 s, 7,018 updates): `--track SwiftUI --object-graph "Cause & Effect Graph" --seed all --depth none --format json` took 1.5–1.8 s across the direct and focused forms, against 2.9 s for exporting `swiftui-causes`, and matched the export's per-source, per-destination counts exactly; on a busier 8.9 s trace recorded on macOS 27.3 (242 changes fanning out to 40 rows, a 107 MB `swiftui-causes` export) the graph took 2.6–6.0 s against 13.9–15.0 s (two runs each). Counts are per instance (`Ticker.tick` → `Row` body "Update: 9680" = 242 × 40; that trace labels body nodes `StaticBody<ViewBodyAccessor<Row>, MainThreadFlags>`, not `Row.body`). Each edge's label carries its count (`@Observable Ticker.tick` → `SpinCard.body` "Update: 42"; a bare `Update` or `Creation` means 1), counts follow `--time-start`/`--duration` (a zero `--time-start` is rejected; omit it), and an `@Observable` source node's `Backtrace` reaches the app code that changed the value: the first app frame below `ObservationRegistrar.willSet` is that code (`closure #2 in ContentView.body.getter`), unless it's the property's own accessor (`Ticker.tick.modify`, an inlined frame in one Release build and absent in another trace), in which case take the next app frame. A node merges every event from one source (label plus backtrace), and edges carry only counts, with no event IDs, timestamps or durations, so the graph can't charge body-update durations to a source; per-event analysis still needs `swiftui-causes` joined to `swiftui-updates`.
 - **Output formats**: `show --format text|markdown|json`, `--summary` included; `triage --format text|markdown`. `show --format json` gives call trees as a flat `nodes` array with `parentIndex`, lists as `rows`, each cell `{value, formatted}`, `columns` giving type and unit; not with `--overview`, `--resolve` or `--hide-heaviest-stack`.
 - **Also**: `--top-functions` (self + total weight per function), `--include-backtraces` (`--list`), plain `list runs` printing device, template, start, duration, recording mode and end reason, `list runs --verbose` adding CPU cores, memory and instrument settings, and `export --toc` reporting `<cpu core-count>` with `<core-type>` under `info/target/device`. There is no `remodel` subcommand.
 - **Record for triage**: `xctrace record --template 'Time Profiler' --instrument Hangs …`. With no hang in the trace, triage prints its summary with "No Data", not an error.
@@ -238,7 +244,7 @@ Each row contains:
 - `core`: CPU core number
 - `thread-state`: Running, Blocked, etc.
 - `cycle-weight`: CPU cycles
-- `backtrace`: Call stack with function names
+- `tagged-backtrace`: Call stack — a nested `backtrace` of `frame` elements with function names and binaries
 
 ## Process Discovery
 
@@ -284,8 +290,11 @@ APP_NAME="MyApp"
 TRACE_DIR="./traces"
 TIME_LIMIT="30s"
 
-# Boot simulator if needed
+mkdir -p "$TRACE_DIR"
+
+# Boot simulator if needed, then launch the app
 xcrun simctl boot "iPhone 17 Pro" 2>/dev/null || true
+xcrun simctl launch "iPhone 17 Pro" com.example.MyApp
 
 # Wait for app to launch
 sleep 5
@@ -403,13 +412,13 @@ xcrun sample 12345 5 -file output.txt
 
 ## Limitations
 
-1. **Privacy restrictions**: Some instruments require privacy permissions granted in System Preferences
+1. **Privacy restrictions**: Some instruments require privacy permissions granted in System Settings
 2. **Device support**: Physical device profiling requires Developer Mode enabled
 3. **Background apps**: Limited profiling of backgrounded apps
-4. **Export format**: `export` is XML only; `show --format json` returns details as JSON
+4. **Export format**: `export` writes XML (or an HTTP Archive with `--har`); `show --format json` returns details as JSON
 
 ## Resources
 
 **Skills**: axiom-performance (skills/performance-profiling.md), axiom-performance (skills/memory-debugging.md), axiom-swiftui
 
-**Docs**: /xcode/instruments, /os/logging/recording-performance-data
+**Docs**: /xcode/improving-your-app-s-performance, /os/recording-performance-data

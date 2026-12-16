@@ -61,13 +61,13 @@ Use this reference when:
 | `gl_PointCoord` | `[[point_coord]]` parameter | Fragment |
 | `gl_FragDepth` | Return `[[depth(any)]]` | Fragment |
 | `gl_SampleID` | `[[sample_id]]` parameter | Fragment |
-| `gl_SamplePosition` | `[[sample_position]]` parameter | Fragment |
+| `gl_SamplePosition` | `get_sample_position(sid)` with a `[[sample_id]]` parameter (no attribute exists; `[[sample_position]]` is ignored with an unknown-attribute warning) | Fragment |
 
 ### Function Mappings
 
 | GLSL | MSL | Notes |
 |------|-----|-------|
-| `texture(sampler, uv)` | `tex.sample(sampler, uv)` | Method on texture |
+| `texture(sampler, uv)` (legacy `texture2D`) | `tex.sample(sampler, uv)` | Method on texture |
 | `textureLod(sampler, uv, lod)` | `tex.sample(sampler, uv, level(lod))` | |
 | `textureGrad(sampler, uv, ddx, ddy)` | `tex.sample(sampler, uv, gradient2d(ddx, ddy))` | |
 | `texelFetch(sampler, coord, lod)` | `tex.read(coord, lod)` | Integer coords |
@@ -79,7 +79,7 @@ Use this reference when:
 | `clamp(v, lo, hi)` | `clamp(v, lo, hi)` | Same |
 | `smoothstep(e0, e1, x)` | `smoothstep(e0, e1, x)` | Same |
 | `step(edge, x)` | `step(edge, x)` | Same |
-| `mod(x, y)` | `fmod(x, y)` | Different name |
+| `mod(x, y)` | `x - y * floor(x / y)` | `fmod` truncates (`x - y * trunc(x/y)`), so it differs from GLSL `mod` for negative operands |
 | `fract(x)` | `fract(x)` | Same |
 | `inversesqrt(x)` | `rsqrt(x)` | Different name |
 | `atan(y, x)` | `atan2(y, x)` | Different name |
@@ -180,7 +180,7 @@ GLSL precision qualifiers have no direct MSL equivalent — MSL uses explicit ty
 - `vec4`: 16 bytes
 
 **MSL requires**:
-- `float3`: 12 bytes storage, **16-byte aligned**
+- `float3`: **16 bytes storage, 16-byte aligned** (`sizeof(float3) == 16`; use `packed_float3` for 12)
 - `float4`: 16 bytes storage, 16-byte aligned
 
 **Solution**: Use `simd` types in Swift for CPU-GPU shared structs:
@@ -297,9 +297,9 @@ let fragmentLib = try device.makeLibrary(URL: fragmentURL)
 | `--minimum-gpu-family` | Target GPU family |
 | `--minimum-os-build-version` | Minimum OS version |
 | `--vertex-stage-in` | Separate vertex fetch function |
-| `-dualSourceBlending` | Enable dual-source blending |
+| `--dual-source-blending-support=<value>` | Dual-source blending support |
 
-**Supported Shader Models**: SM 6.0 - 6.6 (with limitations on 6.6 features)
+**Supported Shader Models**: SM 6.0 - 6.6
 
 ## Part 3: OpenGL API to Metal API
 
@@ -391,12 +391,26 @@ class GameViewController: UIViewController {
     }
 }
 
+struct Vertex {
+    var position: SIMD3<Float>  // attribute(0)
+    var texCoord: SIMD2<Float>  // attribute(1)
+}
+
+struct Uniforms {
+    var modelViewProjection: simd_float4x4  // vertexShader's [[buffer(1)]]
+}
+
+@MainActor
 class Renderer: NSObject, MTKViewDelegate {
     let device: MTLDevice
     let commandQueue: MTLCommandQueue
     var pipelineState: MTLRenderPipelineState!
     var depthState: MTLDepthStencilState!
     var vertexBuffer: MTLBuffer!
+    var vertexCount = 0
+    var uniforms = Uniforms(modelViewProjection: matrix_identity_float4x4)
+    var texture: MTLTexture!
+    var samplerState: MTLSamplerState!
 
     init(metalView: MTKView) {
         device = metalView.device!
@@ -406,6 +420,7 @@ class Renderer: NSObject, MTKViewDelegate {
         buildPipeline(metalView: metalView)
         buildDepthStencil()
         buildBuffers()
+        buildTexture()
     }
 
     private func buildPipeline(metalView: MTKView) {
@@ -438,6 +453,28 @@ class Renderer: NSObject, MTKViewDelegate {
         depthState = device.makeDepthStencilState(descriptor: descriptor)
     }
 
+    private func buildBuffers() {
+        let vertices = [
+            Vertex(position: [0, 0.5, 0], texCoord: [0.5, 0]),
+            Vertex(position: [-0.5, -0.5, 0], texCoord: [0, 1]),
+            Vertex(position: [0.5, -0.5, 0], texCoord: [1, 1])
+        ]
+        vertexBuffer = device.makeBuffer(bytes: vertices,
+                                         length: MemoryLayout<Vertex>.stride * vertices.count,
+                                         options: .storageModeShared)
+        vertexCount = vertices.count
+    }
+
+    private func buildTexture() {
+        // "Texture" is an image set in the app's asset catalog
+        texture = try! MTKTextureLoader(device: device)
+            .newTexture(name: "Texture", scaleFactor: 1, bundle: nil, options: nil)
+        let samplerDescriptor = MTLSamplerDescriptor()
+        samplerDescriptor.minFilter = .linear
+        samplerDescriptor.magFilter = .linear
+        samplerState = device.makeSamplerState(descriptor: samplerDescriptor)
+    }
+
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
         // Handle resize
     }
@@ -453,6 +490,9 @@ class Renderer: NSObject, MTKViewDelegate {
         encoder.setRenderPipelineState(pipelineState)
         encoder.setDepthStencilState(depthState)
         encoder.setVertexBuffer(vertexBuffer, offset: 0, index: 0)
+        encoder.setVertexBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
+        encoder.setFragmentTexture(texture, index: 0)
+        encoder.setFragmentSamplerState(samplerState, index: 0)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: vertexCount)
         encoder.endEncoding()
 
@@ -467,6 +507,7 @@ class Renderer: NSObject, MTKViewDelegate {
 ```swift
 import Metal
 import QuartzCore
+import UIKit
 
 class MetalLayerView: UIView {
     var metalLayer: CAMetalLayer!
@@ -478,6 +519,11 @@ class MetalLayerView: UIView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
+        setup()
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
         setup()
     }
 
@@ -587,20 +633,29 @@ kernel void computeKernel(
 |------|------------|------------|----------|
 | `.shared` | Read/Write | Read/Write | Small dynamic data, uniforms |
 | `.private` | None | Read/Write | Static assets, render targets |
-| `.managed` (macOS) | Read/Write | Read/Write | Large buffers with partial updates |
+| `.managed` (macOS) | Read/Write | Read/Write | Intel/AMD Macs only; no effect on Apple silicon and deprecated in macOS 27 (use `.shared`) |
 
 ```swift
 // Shared: CPU and GPU both access (iOS typical)
 let uniformBuffer = device.makeBuffer(length: size, options: .storageModeShared)
 
-// Private: GPU only (best for static geometry)
-let vertexBuffer = device.makeBuffer(bytes: vertices, length: size, options: .storageModePrivate)
+// Private: GPU only (best for static geometry). The CPU can't write it, and
+// makeBuffer(bytes:) with .storageModePrivate fails API Validation, so blit from a shared buffer
+let staging = device.makeBuffer(bytes: vertices, length: size, options: .storageModeShared)
+let vertexBuffer = device.makeBuffer(length: size, options: .storageModePrivate)
+if let staging, let vertexBuffer,
+   let commandBuffer = commandQueue.makeCommandBuffer(),
+   let blit = commandBuffer.makeBlitCommandEncoder() {
+    blit.copy(from: staging, sourceOffset: 0, to: vertexBuffer, destinationOffset: 0, size: size)
+    blit.endEncoding()
+    commandBuffer.commit()
+}
 
-// Managed: Explicit sync (macOS)
+// Managed: explicit sync, Intel/AMD Macs only (deprecated in macOS 27)
 #if os(macOS)
 let buffer = device.makeBuffer(length: size, options: .storageModeManaged)
 // After CPU write:
-buffer.didModifyRange(0..<size)
+buffer?.didModifyRange(0..<size)
 #endif
 ```
 
@@ -623,8 +678,12 @@ descriptor.storageMode = .private
 descriptor.usage = [.renderTarget, .shaderRead]
 
 // For CPU-readable (screenshots, readback)
-descriptor.storageMode = .shared  // iOS
-descriptor.storageMode = .managed  // macOS
+#if os(macOS)
+// Intel/AMD GPUs can't use .shared textures; .managed is deprecated in macOS 27
+descriptor.storageMode = device.supportsFamily(.apple7) ? .shared : .managed
+#else
+descriptor.storageMode = .shared
+#endif
 descriptor.usage = [.shaderRead, .shaderWrite]
 ```
 
@@ -701,9 +760,9 @@ using mxfp8_tensor = tensor<device metal_fp8_e4m3_format, dextents<int, 2>,
 | MetalFX content regions | `contentWidth/Height` (frame interpolator), `colorContentOffsetX/Y` (temporal scaler), plus depth/motion/reactive-mask/output/distortion offsets — all `API_UNAVAILABLE(visionos)` |
 | MetalFX reactive mask rename | `reactiveMaskTextureUsage` replaces deprecated `reactiveTextureUsage` |
 | MetalFX frame interpolation | `isDistortionTextureEnabled` + distortion texture/region, `requiresPrevColorTexture`, `worldToViewMatrix`/`viewToClipMatrix`; temporal scaler gains output-resolution and jittered motion-vector options |
-| Persistent-kernel compute | `optimizeForPersistentKernel` on `MTLComputePipelineDescriptor` and `MTL4ComputePipelineDescriptor`, plus `MTLComputePipelineState.recommendedPersistentThreadgroupsPerGrid(forThreadsPerThreadgroup:)` for sizing the launch. The 27.0 headers ship these with **no doc comments** — names and types are the whole of what Apple documents |
-| `MTLForwardProgressUsage` | `.automatic` / `.weak` / `.simdGroupParallel`; settable on both compute descriptors, read-only on `MTLComputePipelineState`. Undocumented beyond the case names |
-| `MTLContentionRelief` | `.automatic` / `.none`; settable on both compute descriptors. Undocumented beyond the case names |
+| Persistent-kernel compute | `optimizeForPersistentKernel` on `MTLComputePipelineDescriptor` and `MTL4ComputePipelineDescriptor`, plus `MTLComputePipelineState.recommendedPersistentThreadgroupsPerGrid(forThreadsPerThreadgroup:)` for sizing the launch. Tunes the pipeline for long-lived kernels with non-specific grid sizes (producer-consumer); default `false`; invalid with `forwardProgressUsage = .weak` |
+| `MTLForwardProgressUsage` | `.automatic` (compiler decides, conservatively) / `.weak` / `.simdGroupParallel` — tune for kernels that block across SIMD groups (spin loops, locks). Settable on both compute descriptors (default `.automatic`; an explicit kernel `[[forward_progress_usage]]` attribute loses to an explicit descriptor value), read-only on `MTLComputePipelineState` |
+| `MTLContentionRelief` | `.automatic` (inserts contention relief when the kernel has no `atomic_wait_*` or `yield_simdgroup` of its own) / `.none`; settable on both compute descriptors, default `.automatic`; applies only to functions whose `contention_relief` attribute is `default` |
 | Three-channel pixel formats | `.rgb8Unorm/Snorm/Uint/Sint`, `.rgb16Unorm/Snorm/Uint/Sint/Float`, `.rgb32Uint/Sint/Float`. Texture-buffer only — the descriptor's `textureType` must be `.textureBuffer` and its `usage` must not include `.shaderWrite` |
 | `minLOD` | Settable on `MTLTextureViewDescriptor`, read-only on `MTLTexture`; default `0.0`. Clamps the LOD range for views built from the descriptor, applied after sampler LOD clamping and view level-range offsets. Read needs `floor(minLOD) ≤ mip level`, gather needs `floor(minLOD) ≤ levelRange.location`, sample needs `minLOD ≤ levelRange.location + levelRange.length` — otherwise the operation returns its out-of-bounds value |
 
@@ -715,6 +774,6 @@ For CoreML-level model conversion, quantization, and deployment (including the 2
 
 **WWDC**: 2016-00602, 2018-00604, 2019-00611, 2026-359, 2026-330
 
-**Docs**: /metal/migrating-opengl-code-to-metal, /metal/shader-converter, /metalkit/mtkview, /metalfx, /metalperformanceprimitives
+**Docs**: /metal/migrating-opengl-code-to-metal, /metalkit/mtkview, /metalfx
 
 **Skills**: axiom-graphics (skills/metal-migration.md), axiom-graphics (skills/metal-migration-diag.md), axiom-graphics (skills/display-performance.md)

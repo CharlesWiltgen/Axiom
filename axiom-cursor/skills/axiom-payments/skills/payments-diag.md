@@ -8,7 +8,7 @@ Stop and reconsider the moment you catch yourself in any of these. Each is a bas
 
 | Red flag | Why it's wrong | What's actually true |
 |----------|----------------|----------------------|
-| Gating the Apple Pay button's *visibility* on `canMakePayments(usingNetworks:)` | This produces an "Apple Pay shown as unavailable" App Review rejection (HIG). `usingNetworks:` is a *content* signal, not a *visibility* gate. | Per HIG, show the button whenever `canMakePayments()` is true. Let the system drive card set-up when `usingNetworks:` is false — it presents the add-card flow inside the sheet. Only `canMakePayments() == false` (no Secure Element) hides the button. |
+| Gating the Apple Pay button's *visibility* on `canMakePayments(usingNetworks:)` | This produces an "Apple Pay shown as unavailable" App Review rejection (HIG). `usingNetworks:` is a *content* signal, not a *visibility* gate. | Per HIG, show the button whenever `canMakePayments()` is true. Let the system drive card set-up when `usingNetworks:` is false — it presents the add-card flow inside the sheet. Only `canMakePayments() == false` (the device can't make payments, or the user is restricted) hides the button. |
 | Reaching for Apple Pay because it's "cheaper than IAP" for a digital subscription | "Cheaper than IAP" is the *exact* rationalization App Review enforces against. Digital content via any non-IAP rail is a 3.1.1 rejection ("sells digital content using a payment method other than In-App Purchase"). | The rail is product-determined, not cost-determined. Digital/in-app → **IAP only**. Real-world goods/services → Apple Pay (IAP for these is itself a 3.1.3(e) rejection). The legitimate cost lever is the **App Store Small Business Program** (15% vs 30%), not switching rails. |
 | Treating "the certs are set up" as a one-time, permanent state | The **Payment Processing Certificate expires every 25 months** and renewal is a two-stage create-*then-activate* flow. Skipping activation, or activating early, fails *all* live transactions at cutover. | Renew before expiry; coordinate the **Activate** click with your PSP so the old cert stays live until the new one is active. Merchant ID never expires; the cert does. |
 
@@ -29,7 +29,7 @@ digraph diag {
     "App Review rejection (payment-related)" [shape=box];
 
     "Symptom?" -> "No payment sheet appears" [label="no sheet"];
-    "Symptom?" -> "Sheet appears, merchant validation fails (web)" [label="web sheet errors\nat onmerchantvalidation"];
+    "Symptom?" -> "Sheet appears, merchant validation fails (web)" [label="web sheet errors\nat onvalidatemerchant"];
     "Symptom?" -> "Sheet completes, PSP rejects" [label="auth fails\npost-payment"];
     "Symptom?" -> "Tap to Pay never enables / button greyed" [label="entitlement /\ndevice / region"];
     "Symptom?" -> "Tap to Pay never readyForTap" [label="reader doesn't\nfire readyForTap"];
@@ -46,13 +46,13 @@ The button does nothing, or `canMakePayments()` returns false unexpectedly, or t
 
 | Surface | Check | Fix |
 |---------|-------|-----|
-| Native | `canMakePayments()` returns false | Device hardware lacks Secure Element (older iPhone), or you're in a Simulator. Hide the button on these. |
+| Native | `canMakePayments()` returns false | Per the header: the device can't make in-app payments, or the user is restricted from authorizing payments. Hide the button on these. |
 | Native | `canMakePayments(usingNetworks:)` returns false | Customer has no card provisioned. Show the button anyway (HIG); system handles set-up flow. |
 | Native | Sheet `present()` returns immediately | Merchant ID not selected in Xcode capability, or capability not enabled on App ID. See `apple-pay.md` § "Pre-Flight Checklist". |
 | Native | Capability enabled but Apple Pay still fails | Provisioning profile is stale — re-download. |
-| Web | `applePayCapabilities()` returns `applePayUnsupported` | Browser is unsupported (e.g. desktop Chrome on Linux). Hide the button. |
+| Web | `ApplePaySession.applePayCapabilities()` returns `applePayUnsupported` | The device doesn't support Apple Pay. Hide the button. (`paymentCredentialsUnavailable` is different: offer Apple Pay, just not as the default.) |
 | Web | Sheet doesn't render in third-party browser | CSS-implemented button instead of JS SDK custom element, or JS SDK older than 1.2.0. Switch to `<apple-pay-button>` from SDK 1.2.0+. See `apple-pay-web.md`. |
-| Web | Sheet doesn't render in Safari | Domain not verified, or `.well-known/apple-developer-merchantid-domain-association.txt` not at apex. Re-verify domain. |
+| Web | Sheet doesn't render in Safari | Domain not verified, or `.well-known/apple-developer-merchantid-domain-association.txt` not on the registered FQDN (each subdomain is verified separately). Re-verify domain. |
 | Web | Sheet renders briefly, then dismisses | Region mismatch — sandbox tester locale differs from cert region; or browser TLS doesn't support TLS 1.2+. |
 | Sandbox | Sandbox card prompts but transaction can't complete | Sandbox is iCloud-account-scoped. Sign out of personal iCloud first; sign in with sandbox tester. |
 
@@ -86,9 +86,9 @@ digraph mv {
 
 | Failure | Symptom | Fix |
 |---------|---------|-----|
-| Domain not verified | curl test from MIG p.11 fails | Re-place `apple-developer-merchantid-domain-association.txt` at apex `.well-known/`; remove redirects/proxies; re-verify in Apple Developer portal |
+| Domain not verified | curl test from MIG p.11 fails | Re-place `apple-developer-merchantid-domain-association.txt` under `.well-known/` on the registered FQDN; remove redirects/proxies; re-verify in Apple Developer portal. Verification also lapses when the domain's SSL certificate expires unrenewed |
 | Wrong cert type used for validation | curl returns "merchant identity mismatch" | You must use the **Merchant Identity Certificate** (RSA 2048), not the Payment Processing Certificate. Two different certs. See `apple-pay-web.md` § "Pre-Flight". |
-| Cert expired | curl returns TLS error | Both certs expire — Payment Processing every 25 months, Merchant Identity also has expiry. Renew + redeploy. |
+| Cert expired | curl returns TLS error | Both certs expire every 25 months (Payment Processing and Merchant Identity). Renew + redeploy. |
 | Validation request from browser | merchant cert is visible in DevTools / network tab | Move the `paymentSession` POST to your server. The browser must never call this endpoint. |
 | Session object inspected or modified | `completeMerchantValidation()` rejects with a parse error | Pass through verbatim. Don't pretty-print, don't re-encode. |
 | Session expired | Single-use, 5-minute lifetime — error fires when retried | Get a fresh session per checkout |
@@ -115,7 +115,8 @@ Most "it worked, then everything broke" payment failures trace to one of these. 
 |----------|----------|----------------|
 | Merchant ID | Never expires | Reusable across apps; one per PSP if the PSP decrypts |
 | Payment Processing Certificate | Expires every 25 months | Two-stage **create-then-Activate**. Apple allows only 2 at a time — revoke the old non-activated one if "Create" is greyed. Coordinate the Activate cutover with your PSP or all live transactions fail. If your PSP decrypts, the **PSP supplies the CSR** — you can't generate it. |
-| Merchant Identity Certificate (web only) | Expires (RSA 2048) | Used for `onmerchantvalidation` only — never for decryption. Renew + redeploy to your server. |
+| Merchant Identity Certificate (web, and Mac/Catalyst merchant validation) | Expires every 25 months | Used for merchant validation (`onvalidatemerchant` on the web, `didRequestMerchantSessionUpdate` on Mac/Catalyst) only — never for decryption. Renew + redeploy to your server. |
+| Domain verification (web only) | Expires with the domain's SSL certificate | Renew the SSL certificate before it lapses and Apple detects it; otherwise redo verification. |
 
 **Eligibility gate:** Apple Pay is unavailable to **Apple Developer Enterprise Program** accounts. If your merchant ID won't provision or the capability never appears, confirm you're on the standard Apple Developer Program, not Enterprise.
 
@@ -146,9 +147,9 @@ Reader appears configured but never fires the `readyForTap` event; first tap han
 | Symptom | Cause | Fix |
 |---------|-------|-----|
 | First read after app foreground hangs | `prepare(using:)` not called on foreground transition | Wire `prepare()` into `scenePhase == .active` handler; **call every foregrounding** |
-| `prepare()` throws "token invalid" | PSP token expired or malformed | Refresh from PSP; check token TTL with PSP docs |
+| `prepare()` throws `PaymentCardReaderError.invalidReaderToken` / `.tokenExpired` / `.emptyReaderToken` | PSP token expired or malformed | Refresh from PSP; check token TTL with PSP docs |
 | `linkAccount()` flow doesn't appear | Already linked, or `isAccountLinked()` returned true | Call `relinkAccount()` if you need to switch the linked Apple Account |
-| `isSupported` returns false | Device unsupported (older iPhone) or region not enabled | Hide Tap to Pay UI on this device; offer alternative |
+| `isSupported` returns false | Device model unsupported (older than iPhone XS); it checks the model only, not OS or region | Hide Tap to Pay UI on this device; offer alternative |
 | Reader created but `events` stream never emits | Configuration in progress; PSP-side delay | Wait for `updateProgress` events; show indeterminate progress in UI |
 
 ## Wallet Pass Won't Import
@@ -160,7 +161,7 @@ This is the most common single Wallet integration blocker. Nine failure modes:
 | Failure | How to spot | Fix |
 |---------|-------------|-----|
 | **Missing WWDR Intermediate cert** in PKCS #7 `extracerts` | Most common; pass imports as "invalid" | Add `-certfile WWDR.pem` to your OpenSSL signing call (or equivalent in your library). Use **current** WWDR Intermediate from `apple.com/certificateauthority/`. |
-| **Wrong WWDR generation** (G4 expired; current is G6) | Older WWDR certs expire | Download current WWDR Intermediate; check the cert's expiry against today |
+| **Wrong or expired WWDR intermediate** | The original WWDR CA expired 2023-02-07; G3 expires 2030-02-20, G4 and G5 2030-12-10, G6 2036-03-19 | Include the intermediate that issued your Pass Type ID certificate (check its Issuer `OU`); check its expiry against today |
 | **`manifest.json` missing files** (must include all bundle files except `manifest.json` and `signature` themselves) | Wallet rejects with hash mismatch | Re-walk the bundle directory; SHA-1 every file; relative paths with forward slashes |
 | **`passTypeIdentifier` in `pass.json` doesn't match cert** | Wallet rejects with identity mismatch | Edit `pass.json` to match Pass Type ID Cert exactly |
 | **`teamIdentifier` doesn't match dev account** | Wallet rejects with team mismatch | Use your Apple Developer Team ID (10-char) |
@@ -219,7 +220,7 @@ Symmetric to "Pass imports but updates don't arrive" — order is added but subs
 | "Your app uses In-App Purchase to sell physical goods" | Wrong rail (3.1.3(e)) | Switch checkout to Apple Pay; see `apple-pay-vs-iap.md` |
 | "Your app sells digital content using a payment method other than IAP" | Wrong rail (3.1.1) — often chosen because Apple Pay "looked cheaper" | Switch to IAP; the rail is product-determined, not cost-determined. For lower fees use the Small Business Program (15%), not a different rail. See `axiom-integration/skills/in-app-purchases.md` |
 | "Apple Pay is not at parity with other payment methods" | Web AUG parity violation | Promote Apple Pay to at-least-equal prominence on every page that shows payment methods |
-| "Apple Pay must be the primary option when active card detected" | Web AUG primary-option rule | When `applePayCapabilities()` returns `paymentCredentialsAvailable`, pre-select Apple Pay |
+| "Apple Pay must be the primary option when active card detected" | Web AUG primary-option rule (also in the HIG for apps) | When `ApplePaySession.applePayCapabilities()` returns `paymentCredentialsAvailable`, make Apple Pay primary — e.g. pre-select it |
 | "Custom button mimics Apple Pay branding" | HIG violation | Use Apple-provided Apple Pay Button API; don't put "Apple Pay" or the logo on custom buttons |
 | "Apple Pay button shown as unavailable" | HIG violation | Always show the button; gracefully handle missing requirements *after* tap |
 | "Marketplace transaction obscures end merchant" | HIG | Use "Pay [Merchant] (via [You])" Pay-line format |
@@ -227,7 +228,7 @@ Symmetric to "Pass imports but updates don't arrive" — order is added but subs
 | "Donations collected by non-approved app" | App Review §3.2.1(vi) / §3.2.2(iv) | Approved nonprofits must offer Apple Pay; non-approved apps may not collect in-app at all |
 | "Reader app collecting first-time digital subscription via non-IAP" | §3.1.3(a) misuse | Reader-app exemption is account-management only; first-time subscriptions need IAP or external (web) |
 | "Tap to Pay entitlement absent in submitted build" | Distribution entitlement not re-requested | Submit re-request via reply to original email; wait for approval |
-| "App Privacy Statement missing on Apple Pay web pages" | App Review + AUG | Add privacy link on every page that initiates Apple Pay |
+| "App Privacy Statement missing on Apple Pay web pages" | HIG: "All websites that offer Apple Pay must include a privacy statement" (websites aren't App Reviewed) | Add a privacy statement to the site; link it from pages that initiate Apple Pay |
 
 For appeal workflow, see `axiom-shipping/skills/app-store-diag.md`.
 
@@ -259,10 +260,10 @@ These corpora confirm a pattern is widespread; they don't establish what's corre
 In production triage:
 
 1. **Symptom: payment fails post-auth** → check cert activation status + production-key correctness first
-2. **Symptom: Tap to Pay first-tap hangs** → 95% chance `prepare()` not called on foreground
-3. **Symptom: pass invalid** → 60% chance missing WWDR; 20% chance wrong identifier match; 20% other
-4. **Symptom: web validation fails** → curl test from MIG p.11 isolates cert vs domain in 30 seconds
-5. **Symptom: orders don't appear** → 40% chance wrong cert (Order Type ID vs Pass Type ID); 30% chance webServiceURL unreachable
+2. **Symptom: Tap to Pay first-tap hangs** → check first that `prepare()` runs on every foreground
+3. **Symptom: pass invalid** → check the WWDR intermediate in the signature first, then the identifier matches
+4. **Symptom: web validation fails** → curl test from MIG p.11 isolates cert vs domain in one request
+5. **Symptom: orders don't appear** → check the signing cert (Order Type ID vs Pass Type ID), then that webServiceURL is reachable
 6. **Symptom: App Review rejection** → check the rail (Apple Pay vs IAP) first, then HIG button compliance, then AUG parity
 
 ## Resources

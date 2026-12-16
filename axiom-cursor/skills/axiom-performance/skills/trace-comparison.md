@@ -64,7 +64,8 @@ xcprof compare baseline.trace current.trace \
   --fail-on-regression --threshold-pct 5 --both
 # exits 3 if any function's inclusive CPU share rose ≥ 5 percentage points,
 # or (both traces recorded Hangs) the current trace has more hangs or more severe hangs;
-# exits 4 if CPU or hangs is in only one trace, nothing is in common, or app frames are raw addresses
+# exits 4 if CPU or hangs is in only one trace, nothing is in common, the CPU comes from
+# different instruments, a CPU export failed, or app frames are raw addresses
 ```
 
 GitHub Actions:
@@ -74,7 +75,7 @@ name: Performance regression gate
 on: pull_request
 jobs:
   perf:
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
         with:
@@ -97,7 +98,7 @@ Start the threshold loose (10–15pp) to catch only gross regressions, then tigh
 | `0` | compared cleanly — no CPU regression met the threshold and hangs didn't regress, OR `--fail-on-regression` wasn't set |
 | `2` | usage/environment error (trace missing, bad args, export failed) |
 | `3` | a CPU regression met `--threshold-pct` or hangs regressed, AND `--fail-on-regression` was set (the CI gate). A JSON consumer passes only on `regressed: false` with no `not_comparable`; `regression_count` counts CPU frames only |
-| `4` | CPU or hangs could not be compared, AND `--fail-on-regression` was set: only one trace has it, the traces share neither, or a trace's app frames are all raw addresses. For those, omit `--dsym` so each trace's dSYM is found by UUID. Two traces that both lack hangs (or both lack CPU) still exit 0 on what they share |
+| `4` | CPU or hangs could not be compared, AND `--fail-on-regression` was set: only one trace has it, the traces share neither, their CPU comes from different instruments (CPU Profiler vs Time Profiler), a trace's CPU export failed, or a trace's app frames are all raw addresses. For those, omit `--dsym` so each trace's dSYM is found by UUID. Two traces that both lack hangs (or both lack CPU) still exit 0 on what they share |
 | `8` | output-write error (the diff itself succeeded) |
 
 `3` and `4` are distinct from `2` so an agent can tell "the app got slower" and "the gate couldn't check" from "the tool broke." A regression found in what was compared exits 3 even when something else wasn't.

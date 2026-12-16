@@ -14,7 +14,7 @@ Use when:
 
 - Use `platform-basics.md` for app structure, `@main`, and delegate adoption (the `WKSupportsAlwaysOnDisplay` opt-out is under Always On, below)
 - Use `smart-stack-and-complications.md` for widget layouts on the watch face and Smart Stack
-- Use `axiom-accessibility` for general VoiceOver / Dynamic Type guidance; watchOS-specific a11y (rotor, AssistiveTouch, Double Tap) lives in `axiom-accessibility/skills/watchos-a11y.md`
+- Use `axiom-accessibility` for general VoiceOver / Dynamic Type guidance; watchOS-specific a11y (VoiceOver, AssistiveTouch, Double Tap) lives in `axiom-accessibility/skills/watchos-a11y.md`
 - Use `axiom-swiftui` for cross-platform SwiftUI state, layout, and animation primitives
 
 ## Core Principle

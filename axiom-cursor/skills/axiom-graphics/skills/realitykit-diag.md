@@ -26,7 +26,7 @@ Stop and check these before reaching for any other fix. Each is the root cause o
 |----------|---------------|-----|
 | Debugging gestures/physics without `.showPhysics` on first | You're guessing blind. No visible shape = no `CollisionComponent`, full stop | Enable debug visualization, fix collision, *then* debug input/physics |
 | Model renders solid black or invisibly dark in a non-AR scene | PBR materials have no light to reflect. AR applies real-world lighting automatically; non-AR does not | Add an `ImageBasedLightComponent` (IBL) or `DirectionalLightComponent` — non-AR scenes are unlit by default. No pre-baked IBL asset? On `OS27` generate one at runtime with `SkyboxGenerator` + `ImageBasedLightTextureGenerator` (realitykit-ref Part 10) |
-| Two entities won't collide / object won't fall onto floor | Bodies and colliders only interact within the *same anchor*; or you have two `.static` bodies | Same anchor + `.dynamic` (the faller) vs `.static` (the floor). Two `.static` never collide |
+| Two entities won't collide / object won't fall onto floor | By default, bodies and colliders only interact within the *same anchor*; or you have two `.static` bodies | Same anchor + `.dynamic` (the faller) vs `.static` (the floor). Two `.static` never collide |
 | Custom component or System "does nothing" | It was never registered, so RealityKit silently ignores it | `registerComponent()` / `registerSystem()` in app init, before any scene loads |
 | Component edits don't stick | Components are value types; mutating a fetched copy is a no-op | Read-modify-write: fetch, mutate, assign back to `entity.components[...]` |
 | Intermittent crash / stale entity in a System | You stored an `Entity` reference that got removed | Never cache entities in a System — re-run the `EntityQuery` every frame |
@@ -78,7 +78,8 @@ Entity added but nothing appears
 ├─ Is the entity's scale zero or nearly zero?
 │   └─ CHECK → Print: entity.scale
 │        USD models may import with unexpected scale.
-│        Try: entity.scale = SIMD3(repeating: 0.01) for meter-scale models
+│        Try: entity.scale = SIMD3(repeating: 0.01) if a centimeter-authored
+│        model renders 100× too large; scale up if it is tiny
 │
 ├─ Is the entity behind the camera?
 │   └─ CHECK → Print: entity.position(relativeTo: nil)
@@ -154,9 +155,7 @@ AR content not appearing or floating
 │            minimumBounds: SIMD2(0.1, 0.1)))  // Smaller = detects sooner
 │
 ├─ Is the device supported?
-│   └─ CHECK → Plane detection requires A12+ chip
-│       Face tracking requires TrueDepth camera
-│       Body tracking requires A12+ chip
+│   └─ CHECK → Face tracking requires TrueDepth camera
 │
 └─ Is the environment adequate?
     └─ CHECK → AR needs:
@@ -251,7 +250,7 @@ Frame rate dropping or stuttering
 ├─ Is a System creating components every frame?
 │   └─ CHECK → Look for allocations in update():
 │        Creating ModelComponent, CollisionComponent, or materials
-│        every frame causes GC pressure.
+│        every frame causes allocation churn.
 │        Cache resources, only update when values change.
 │
 ├─ Are collision shapes mesh-based?
@@ -293,7 +292,7 @@ Colors, lighting, or textures look incorrect
 │   └─ CHECK → PhysicallyBasedMaterial defaults to white
 │        material.baseColor = .init(tint: .red)
 │        If using a texture, verify it loaded:
-│        try TextureResource(named: "albedo")
+│        try await TextureResource(named: "albedo")
 │
 ├─ Is metallic set incorrectly?
 │   └─ CHECK → metallic = 1.0 makes surfaces mirror-like
@@ -351,8 +350,8 @@ Objects pass through each other or don't collide
 │        Shape may be too small, offset, or wrong type
 │
 └─ Are entities on different anchors?
-    └─ CHECK → "Physics bodies and colliders affect only
-         entities that share the same anchor" (Apple docs)
+    └─ CHECK → "By default, physics bodies and colliders affect only
+         entities that share the same anchor" (AnchorEntity docs)
          Move entities under the same anchor for physics interaction
 ```
 
@@ -432,11 +431,12 @@ Entities not appearing on other devices
 
 ```
 Q1: Is the crash a Metal error (MTLCommandBuffer, shader compilation)?
-├─ YES → Simulator uses software rendering, device uses real GPU
+├─ YES → Simulator translates Metal calls to the Mac's GPU and exposes
+│   Apple-family-2-level capabilities; the device runs its own Apple GPU
 │   Common causes:
 │   - Custom Metal shaders with unsupported features
 │   - Texture formats not supported on device GPU
-│   - Exceeding device texture size limits (max 8192x8192 on older)
+│   - Exceeding device texture size limits
 │   Fix: Check device GPU family, use supported formats
 │
 └─ NO → Check next
@@ -454,7 +454,6 @@ Q3: Is it an AR-related crash (camera, tracking)?
 │   Fix: Test AR features on device only, use simulator for UI/layout
 │
 └─ NO → Check device capabilities
-    - A12+ required for RealityKit
     - LiDAR for scene reconstruction
     - TrueDepth for face tracking
 ```

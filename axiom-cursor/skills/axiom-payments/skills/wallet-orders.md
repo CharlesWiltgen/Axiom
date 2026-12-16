@@ -8,7 +8,7 @@
 |---------|-------------|--------|
 | **Orders in Wallet** | Post-purchase fulfillment tracking — physical goods or services with a state lifecycle (placed → shipped → delivered) | Signed order package + Order Type ID Cert |
 | **Wallet Passes** | Reusable artifacts the customer carries — tickets, coupons, loyalty cards, store cards | `.pkpass` + Pass Type ID Cert |
-| **Receipts (PassKit)** | Per-transaction proof attached to an order or transaction | PDF / image attached to an order package (iOS 17+) |
+| **Receipts** | Per-transaction proof attached to an order | PDF inside the order package, named by `payment.transactions[].receipt` (iOS 17+) |
 | **Your app's order history** | App-internal browsing experience | Whatever you store; not a Wallet surface |
 
 The boundaries are: **Order = "what's happening to my purchase"**, **Pass = "what I show to use a thing"**, **Receipt = "proof of a transaction"**. An e-commerce purchase typically generates an Order (in Wallet) and may also include receipt PDFs. An event purchase generates a Pass (the ticket) and optionally an Order (for shipping the printed ticket / merchandise).
@@ -30,8 +30,8 @@ If any of these is false, use a Pass (for ticketing) or just send an in-app push
 |------|------|
 | 1. **Create an Order Type ID** | Apple Developer portal → Identifiers → Order Type IDs → +. Reverse-DNS form: `order.com.example.shop`. Order Type IDs are independent from Pass Type IDs and Apple Pay merchant IDs. |
 | 2. **Generate Order Type ID Certificate** | Same flow as Pass Type ID Cert: CSR → upload → download. Used to **sign the order package**. |
-| 3. **Configure server endpoints** | Same five-endpoint pattern as Wallet pass updates (registrations, GET passes, log) — substitute `order` for `pass`. |
-| 4. **Configure APNs** | Order Type ID Certificate doubles as the APNs cert. Topic = order type identifier. |
+| 3. **Configure server endpoints** | Same five-endpoint pattern as Wallet pass updates: register / unregister (`/v1/devices/{deviceIdentifier}/registrations/{orderTypeIdentifier}/{orderIdentifier}`), list (`…/registrations/{orderTypeIdentifier}?ordersModifiedSince=`), `GET /v1/orders/{orderTypeIdentifier}/{orderIdentifier}`, `POST /v1/log`. Register, unregister and the order fetch carry `Authorization: AppleOrder <authenticationToken>` (passes use `ApplePass`). |
+| 4. **Configure APNs** | Order Type ID Certificate doubles as the APNs cert. Topic = order type identifier; payload empty. |
 
 **Order Type ID Certificate ≠ Pass Type ID Certificate ≠ Apple Pay Merchant Cert.** Three separate certs for three separate Wallet surfaces. Mixing them up is a common Phase-6 integration bug.
 
@@ -65,7 +65,7 @@ import FinanceKitUI
 AddOrderToWalletButton(signedArchive: signedOrderPackageData) { result in
     switch result {
     case .success(let saveResult): // FinanceStore.SaveOrderResult
-        // order added to Wallet
+        // .added, .cancelled (the person canceled) or .newerExisting
         break
     case .failure(let error):
         // surface the failure
@@ -75,7 +75,7 @@ AddOrderToWalletButton(signedArchive: signedOrderPackageData) { result in
 .addOrderToWalletButtonStyle(.black)   // or .blackOutline
 ```
 
-The initializer takes the **signed order package** as `Data` plus an `onCompletion` handler — there is no `action:` closure. UIKit equivalent surfaces exist for non-SwiftUI hosts; check `/financekitui` for the current names. Use this path when:
+The initializer takes the **signed order package** as `Data` plus an `onCompletion` handler — there is no `action:` closure. FinanceKitUI ships no UIKit counterpart; from UIKit, host the button in a `UIHostingController`, or call FinanceKit's `FinanceStore.shared.saveOrder(signedArchive:)` from your own control, which returns the same `SaveOrderResult` (`added`, `cancelled`, `newerExisting`). Use this path when:
 
 - Customer paid with a non-Apple-Pay method but you still want Wallet tracking
 - Purchase happened outside the app (web checkout) and the user opens the app to add the order
@@ -83,27 +83,32 @@ The initializer takes the **signed order package** as `Data` plus an `onCompleti
 
 ### Path 3 — Email Attachment
 
-Send the signed order package as an email attachment with MIME type `application/vnd.apple.finance.order`. Customer taps → Wallet opens an Add sheet → order is added.
+Send the signed order package (a zip renamed `.order`) as an email attachment with MIME type `application/vnd.apple.finance.order`. Customer taps → Wallet opens an Add sheet → order is added.
 
 Useful for legacy / B2B flows where email is the canonical communication channel.
 
 ## Order Package Structure
 
-A **signed order package** is the equivalent of a `.pkpass` for orders — a signed bundle with structured data:
+A **signed order package** is the equivalent of a `.pkpass` for orders — a signed bundle whose `order.json` carries the structured data:
 
 | Field | Required | Purpose |
 |-------|----------|---------|
+| `schemaVersion` | Yes | `1` |
 | `orderTypeIdentifier` | Yes | Must match your Order Type ID Cert |
 | `orderIdentifier` | Yes | Unique within the type |
-| `authenticationToken` | Yes | Per-order shared secret (≥16 chars; same rule as pass tokens) |
-| `webServiceURL` | Yes | HTTPS base for updates |
-| `merchantData` | Yes | Business name, contact info, support links |
-| `lineItems` | Yes | Array — each with image (300×300, solid background per HIG), name, price |
-| `fulfillment` | Yes | Status, tracking number, carrier, estimated arrival |
-| `payment` | Optional | Total + payment method display info |
-| `receipts` | Optional (iOS 17+) | Per-transaction receipt attachments — PDF or image |
+| `orderType` | Yes | `ecommerce` (the only value) |
+| `status` | Yes | `open`, `completed` or `cancelled` |
+| `createdAt`, `updatedAt` | Yes | RFC 3339; `updatedAt` equals `createdAt` until the first update, then increases monotonically |
+| `merchant` | Yes | `merchantIdentifier`, `displayName`, `url` required; optional `logo`, `phoneNumber`, `emailAddress`, `businessChatURL`, `contactURL`, `address` |
+| `orderManagementURL` | Yes | Where the customer manages the order |
+| `webServiceURL` | Optional | HTTPS base for updates |
+| `authenticationToken` | If `webServiceURL` is set | Per-order shared secret, ≥16 chars |
+| `lineItems` | Optional | Array — each with `title` and `quantity` required; `image` (300×300 PNG/JPEG, solid background per HIG), `price` |
+| `fulfillments` | Optional | Array of shipping (`fulfillmentType: shipping`) or pickup (`fulfillmentType: pickup`) fulfillments — status, carrier, tracking, estimated delivery, pickup window |
+| `payment` | Optional | `total` and `status` (`pending`, `authorized`, `paid`, `refunded`, `declined`, `voided`) required; optional `transactions[]`, where a transaction's `receipt` names a receipt file in the package |
+| `associatedApplications`, `changeNotifications` | Optional | Your apps, and whether Wallet notifies when one is installed |
 
-The package is signed by the **Order Type ID Certificate**, with the Apple WWDR Intermediate Certificate in `extracerts`, the same PKCS #7 detached + S/MIME signing-time pattern as Wallet passes (see `wallet-passes.md` § "Cert + Signing Workflow").
+The package is signed by the **Order Type ID Certificate**, with the Apple WWDR Intermediate Certificate in `extracerts`, the same PKCS #7 detached pattern as Wallet passes (see `wallet-passes.md` § "Cert + Signing Workflow") — with one difference: an order's `manifest.json` holds **SHA-256** hashes, where a pass manifest holds SHA-1.
 
 Use a server library if one exists for your stack. Roll-your-own signing for orders has the same gotchas as for passes (missing WWDR, wrong key format, stale manifest).
 
@@ -136,30 +141,31 @@ Wallet-side state is end-to-end encrypted via iCloud sync — your server sees o
 
 ## Status Values
 
-| Status | When |
-|--------|------|
-| `orderPlaced` | Initial state |
-| `processing` | Merchant has the order; not yet shipped |
-| `readyForPickup` | In-store pickup orders only — ready for the customer |
-| `pickedUp` | Pickup order collected |
-| `shipped` | Shipped (carrier / tracking unknown or not yet visible) |
-| `onTheWay` | In transit with carrier — show tracking |
-| `outForDelivery` | Last-mile dispatch |
-| `delivered` | Final delivery confirmed |
-| `issue` | Problem (delivery failure, refund pending, customer service contact required) |
-| `cancelled` | Order cancelled |
+The order's own `status` is only `open`, `completed` or `cancelled`. Progress lives on each fulfillment's `status`, and Wallet derives the displayed order status ("Order Placed", "Processing", "Out for Delivery"…) from it:
+
+| Status | Shipping | Pickup | When |
+|--------|----------|--------|------|
+| `open` | ✓ | ✓ | Initial state |
+| `processing` | ✓ | ✓ | Merchant has the order; not yet shipped or ready |
+| `shipped` | ✓ | | Shipped (carrier / tracking unknown or not yet visible) |
+| `onTheWay` | ✓ | | In transit with carrier — show tracking |
+| `outForDelivery` | ✓ | | Last-mile dispatch |
+| `delivered` | ✓ | | Final delivery confirmed |
+| `readyForPickup` | | ✓ | Ready for the customer |
+| `pickedUp` | | ✓ | Pickup order collected |
+| `issue` | ✓ | ✓ | Problem (delivery failure, customer service contact required) |
+| `cancelled` | ✓ | ✓ | Fulfillment cancelled |
 
 ### `shippingType` (iOS 17+)
 
-Tells Wallet how to render the fulfillment surface:
+On a shipping fulfillment, tells Wallet how to render it:
 
 | `shippingType` | Use |
 |----------------|-----|
-| `shipping` | Standard shipping with carrier tracking |
+| `shipping` | Standard shipping with carrier tracking (the default) |
 | `delivery` | Local / same-day delivery |
-| `pickup` | Customer-pickup-at-location |
 
-Set this consistently with the status values you'll send. A `shippingType: pickup` order using `outForDelivery` doesn't make sense.
+Pickup is not a `shippingType` — it's a separate fulfillment (`fulfillmentType: pickup`) with its own status values above.
 
 ## HIG Discipline
 
@@ -169,12 +175,12 @@ Set this consistently with the status values you'll send. A `shippingType: picku
 | **Per-line-item images: solid background, 300×300, no lifestyle photos** | Orders render at small sizes; lifestyle imagery doesn't scale |
 | **Universal links for "Manage Order" buttons** | Open the app if installed; web fallback otherwise |
 | **Provide multiple contact methods** | Phone, Messages for Business, email, website — different customers prefer different channels |
-| **Avoid duplicate notifications** | If Wallet has the order, **disable your in-app push for the same status change**. Wallet shows the system notification; an additional in-app push is noise. Use the `associatedStoreIdentifiers` array on the order package for App Store linkage and suppress your own push when the order is in Wallet. |
+| **Avoid duplicate notifications** | Pick **one channel per status change**. Wallet can notify on its own; an additional in-app push for the same change is noise. List your apps in `associatedApplications` and set `changeNotifications: "disabledIfAppInstalled"` to silence Wallet's notifications when your app is installed — or suppress your own push for changes Wallet announces. |
 | **Don't use Orders for things that aren't orders** | Subscription renewals → use the appropriate Wallet pass type. Orders are for bounded fulfillment lifecycles. |
 
 ## Sharing Orders via Messages (iOS 16.4+)
 
-Built-in. Customer can long-press an order in Wallet → Share via Messages. Recipients see a rich preview. **No extra integration on your side** — the system handles it. The only thing to verify: your order package's `merchantData.contactInfo` should be complete, since Messages renders that in the share sheet.
+Built-in. Customer can long-press an order in Wallet → Share via Messages. Recipients see a rich preview. **No extra integration on your side** — the system handles it. The only thing to verify: your order package's `merchant` contact fields (`phoneNumber`, `emailAddress`, `businessChatURL`, `contactURL`) should be complete, since Messages renders that in the share sheet.
 
 ## Order Tracking Widget (iOS 16.4+)
 
@@ -186,8 +192,8 @@ You don't ship a widget for this; Apple's widget is what customers see.
 
 For pickup orders, Siri Suggestions surface time + location prompts via Maps:
 
-- Set `pickupLocation` on the fulfillment data with a real `MKPlacemark` / lat-lng
-- Set the pickup window (date range)
+- Set `address` and `location` (`latitude` / `longitude`) on the pickup fulfillment
+- Set the pickup window (`pickupAt` + `pickupWindowDuration`)
 - The customer gets a "Time to leave for pickup" suggestion based on travel estimate
 
 Don't fabricate the pickup location to a generic address — Siri Suggestions misroute users. Use the actual store's geo coordinates.
@@ -205,8 +211,8 @@ When teams propose using Orders for things that aren't orders (subscription rene
 | System surface | What misuse breaks |
 |----------------|--------------------|
 | **Order Tracking widget** (iOS 16.4+) | Renders your "subscription" alongside real e-commerce Orders on the user's home screen with the same status pills (`processing`, `delivered`). User can't distinguish "my Netflix renewed" from "my package shipped." |
-| **Messages share sheet** (iOS 16.4+) | Long-press → Share renders the rich preview using `merchantData.contactInfo`. Subscription "Orders" produce share previews that say "I just shared my Netflix delivery with you." |
-| **Maps Siri Suggestions** (iOS 17+) | If you set `pickupLocation` on a fake "pickup" subscription order, Siri proactively suggests "Time to leave for pickup" — routing the user to a store for a streaming service. If you skip `pickupLocation`, the system widget renders an empty pickup affordance. Either way, broken UX. |
+| **Messages share sheet** (iOS 16.4+) | Long-press → Share renders the rich preview using the order's `merchant` details. Subscription "Orders" produce share previews that say "I just shared my Netflix delivery with you." |
+| **Maps Siri Suggestions** (iOS 17+) | If you set a pickup `location` on a fake "pickup" subscription order, Siri proactively suggests "Time to leave for pickup" — routing the user to a store for a streaming service. If you skip the location, the system widget renders an empty pickup affordance. Either way, broken UX. |
 | **Wallet's order grouping** | Wallet groups Orders by recency and status. A subscription that flips `processing` → `delivered` every billing cycle thrashes the grouping algorithm — stale "active" orders pile up; "Recently delivered" shows your subscription rebill alongside real arrivals. |
 | **App Review** | Reviewers screenshot the system widget and the Messages share preview. "Renewal day delivered today" reads as misleading. The rejection language varies but the underlying rule is: don't pretend platform schemas mean what they don't mean. |
 
@@ -220,9 +226,9 @@ If the underlying request is "show the user when their subscription renews" or "
 |------|---------|-----|
 | Read current subscription state, renewal date, expiration, trial-end | StoreKit 2 | `Product.SubscriptionInfo.Status` (latest verification, renewal info, expiration intent) |
 | Show renewal countdown / trial countdown on lock screen + Dynamic Island | ActivityKit | `ActivityAttributes` + `Activity<Attributes>.request(...)` |
-| Show renewal date on home screen / Smart Stack | WidgetKit | TimelineProvider keyed off `Product.SubscriptionInfo.Status.renewalDate` |
+| Show renewal date on home screen / Smart Stack | WidgetKit | TimelineProvider keyed off `Product.SubscriptionInfo.RenewalInfo.renewalDate` (from `status.renewalInfo`) |
 | Send the user to Apple's cancel/manage UI | StoreKit | `AppStore.showManageSubscriptions(in:)` or `Environment(\.openURL)` to `itms-apps://...` |
-| Notify on renewal / lapse server-side | App Store Server Notifications V2 | `RENEWAL`, `DID_FAIL_TO_RENEW`, `EXPIRED` events |
+| Notify on renewal / lapse server-side | App Store Server Notifications V2 | `DID_RENEW`, `DID_FAIL_TO_RENEW`, `EXPIRED` events |
 
 This stack:
 - Doesn't require Apple-managed certs
@@ -242,21 +248,21 @@ Cite this stack when pushing back on Wallet-Orders-for-subscriptions proposals; 
 | Sending Wallet-style change notifications when in-app push covers the same change | Customer gets duplicate notifications | Configure dedup; pick one channel for the same state change |
 | Setting `PKPaymentAuthorizationResult.orderDetails` via init parameter | The orderDetails is a property, not an init arg | Set on the result after construction |
 | Treating Orders like Passes | Different schema, different signing identity, different lifecycle | Read this skill plus `wallet-passes.md` to see the boundary |
-| `authenticationToken` shorter than 16 chars | Same constraint as pass tokens | ≥16 chars (32+ recommended) |
+| `authenticationToken` shorter than 16 chars | The Order schema's minimum length is 16 | ≥16 chars (32+ recommended) |
 | Lifestyle photos for line-item images | Don't scale at Wallet's display sizes | 300×300 solid-background product shots |
-| Forgetting `shippingType` on iOS 17+ | Wallet renders generic UI; loses pickup-vs-delivery distinction | Always set `shippingType` |
+| Forgetting `shippingType` on a local-delivery fulfillment | It defaults to `shipping`; loses the shipping-vs-delivery distinction | Set `shippingType: "delivery"` for local / same-day delivery |
 
 ## Pre-Launch Checklist
 
 - [ ] Order Type ID created in Apple Developer portal
 - [ ] Order Type ID Certificate generated, exported, deployed to signing server
 - [ ] WWDR Intermediate Certificate available in signing pipeline
-- [ ] Order package signing tested (PKCS #7 + S/MIME signing-time + WWDR)
+- [ ] Order package signing tested (SHA-256 manifest + PKCS #7 detached + WWDR)
 - [ ] Five web-service endpoints implemented (registrations + GET orders + log)
-- [ ] APNs configured with Order Type ID Cert as topic
+- [ ] APNs configured with the Order Type ID Cert; topic = order type identifier
 - [ ] Notification dedup configured between in-app push and Wallet push
 - [ ] All status values mapped from your fulfillment system
-- [ ] `shippingType` set
+- [ ] `shippingType` set on local-delivery fulfillments
 - [ ] Per-line-item images at 300×300 with solid backgrounds
 - [ ] Universal link for "Manage Order" tested (app fallback to web)
 - [ ] Pickup orders include real geo coordinates for Maps integration
@@ -266,7 +272,7 @@ Cite this stack when pushing back on Wallet-Orders-for-subscriptions proposals; 
 
 ## Resources
 
-**Docs**: /walletorders, /walletorders/order, /walletorders/orderfulfillment, /financekit, /financekitui, /financekitui/addordertowalletbutton, /passkit/pkpaymentorderdetails
+**Docs**: /walletorders, /walletorders/order, /walletorders/shippingfulfillment, /walletorders/pickupfulfillment, /financekit, /financekitui, /financekitui/addordertowalletbutton, /passkit/pkpaymentorderdetails
 
 **WWDC**: 2022-10041, 2023-10114
 

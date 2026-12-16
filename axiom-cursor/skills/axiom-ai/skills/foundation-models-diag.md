@@ -61,8 +61,9 @@ let session = LanguageModelSession()
 print("Transcript entries: \(session.transcript.count)")
 
 // Rough estimation (not exact). Entry is an enum (.instructions / .prompt /
-// .toolCalls / .toolOutput / .response); text lives in each case's Segments,
-// so reconstruct prompt/response text from those rather than a `.content` property:
+// .toolCalls / .toolOutput / .response, plus .reasoning on 27 and .data from 27.2);
+// text lives in each case's Segments, so reconstruct prompt/response text from
+// those rather than a `.content` property:
 func text(in entry: Transcript.Entry) -> String {
     let segments: [Transcript.Segment]
     switch entry {
@@ -70,8 +71,7 @@ func text(in entry: Transcript.Entry) -> String {
     case .prompt(let p):       segments = p.segments
     case .toolOutput(let o):   segments = o.segments
     case .response(let r):     segments = r.segments
-    case .toolCalls:           segments = []
-    @unknown default:          segments = []
+    default:                   segments = []   // .toolCalls, .reasoning, .data
     }
     return segments.compactMap { segment in
         if case .text(let textSegment) = segment { return textSegment.content }
@@ -211,7 +211,7 @@ case .unavailable(let reason):
 **Fix**:
 ```swift
 // ❌ BAD - No availability UI
-let session = LanguageModelSession() // Crashes on unsupported devices
+let session = LanguageModelSession() // respond() throws assetsUnavailable on unsupported devices
 
 // ✅ GOOD - Graceful UI
 struct AIFeatureView: View {
@@ -253,7 +253,7 @@ struct AIFeatureView: View {
 // ✅ GOOD - Tell the user it's coming, offer retry
 switch SystemLanguageModel.default.availability {
 case .available:
-    // proceed
+    EmptyView()   // proceed
 case .unavailable(.modelNotReady):
     Text("AI features are getting ready")
     Text("The on-device model is still downloading. Try again in a little while.")
@@ -282,7 +282,7 @@ User must turn on Apple Intelligence in Settings (`.appleIntelligenceNotEnabled`
 // ✅ GOOD - Direct user to settings
 switch SystemLanguageModel.default.availability {
 case .available:
-    // proceed
+    EmptyView()   // proceed
 case .unavailable:
     VStack {
         Text("Enable Apple Intelligence")
@@ -311,13 +311,13 @@ Error: LanguageModelError.contextSizeExceeded
 - Token limit is `SystemLanguageModel.default.contextSize` (8,192 on the 27 on-device model, 4,096 on 26; input + output combined)
 - Long conversations accumulate tokens
 - Verbose prompts eat into limit
-- On iOS 26.4+, use `try await SystemLanguageModel.default.tokenCount(for: instructions)` to verify the instructions budget *before* composing a session; for prompt and transcript sizing, fall back to the ~3 chars/token heuristic (see `axiom-ai (skills/foundation-models-ref.md)` "Token Sizing and Context Size")
+- On iOS 26.4+, `SystemLanguageModel.default.tokenCount(for:)` gives exact counts for instructions, prompts, tools, schemas, and transcript entries (`try await model.tokenCount(for: session.transcript)`) — measure against `contextSize` *before* composing a turn instead of estimating (see `axiom-ai (skills/foundation-models-ref.md)` "Token Sizing and Context Size")
 
 **Fix**:
 ```swift
 // ❌ BAD - Unhandled error
 let response = try await session.respond(to: prompt)
-// Crashes after ~10-15 turns
+// Throws contextSizeExceeded once the transcript outgrows contextSize
 
 // ✅ GOOD - Condense transcript
 var session = LanguageModelSession()
@@ -395,7 +395,7 @@ User input in language model doesn't support
 ```swift
 // ❌ BAD - No language check
 let response = try await session.respond(to: userInput)
-// Crashes if unsupported language
+// Throws unsupportedLanguageOrLocale for an unsupported language
 
 // ✅ GOOD - Check first
 let supported = SystemLanguageModel.default.supportedLanguages
@@ -561,7 +561,7 @@ Manual JSON parsing instead of @Generable
 let prompt = "Generate person as JSON"
 let response = try await session.respond(to: prompt)
 let data = response.content.data(using: .utf8)!
-let person = try JSONDecoder().decode(Person.self, from: data) // CRASHES
+let person = try JSONDecoder().decode(Person.self, from: data) // throws on prose or malformed JSON
 
 // ✅ GOOD - @Generable
 @Generable
@@ -600,6 +600,7 @@ let response = try await session.respond(
 
 // ✅ GOOD - Tool calling
 import WeatherKit
+import MapKit
 
 struct GetWeatherTool: Tool {
     let name = "getWeather"
@@ -612,9 +613,13 @@ struct GetWeatherTool: Tool {
 
     // Return a String directly — Tool.Output just needs to be PromptRepresentable.
     func call(arguments: Arguments) async throws -> String {
-        // Fetch real weather
-        let weather = await WeatherService.shared.weather(for: arguments.city)
-        return "Temperature: \(weather.temperature)°F"
+        // WeatherKit takes a CLLocation, so geocode the city name first
+        guard let request = MKGeocodingRequest(addressString: arguments.city),
+              let location = try await request.mapItems.first?.location else {
+            return "Couldn't find \(arguments.city)."
+        }
+        let weather = try await WeatherService.shared.weather(for: location)
+        return "Temperature: \(weather.currentWeather.temperature.formatted())"
     }
 }
 
@@ -657,12 +662,12 @@ let response = try await session.respond(
 )
 // Slightly varied but focused
 
-// ✅ For high creativity
+// ✅ For high creativity (temperature must be within 0...1)
 let response = try await session.respond(
     to: "Write a creative story",
-    options: GenerationOptions(temperature: 2.0)
+    options: GenerationOptions(temperature: 1.0)
 )
-// Very diverse output
+// Most diverse output the documented range allows
 ```
 
 **Time cost**: 2-5 minutes
@@ -683,29 +688,24 @@ Model loading time
 // ❌ BAD - Load on user interaction
 Button("Generate") {
     Task {
-        let session = LanguageModelSession() // 1-2s delay here
-        let response = try await session.respond(to: prompt)
+        let session = LanguageModelSession() // new session per tap, never prewarmed
+        let response = try await session.respond(to: prompt) // model loads here
     }
 }
 
-// ✅ GOOD - Prewarm on init
-class ViewModel: ObservableObject {
-    private var session: LanguageModelSession?
+// ✅ GOOD - Prewarm on init. Creating a session doesn't load the model;
+// prewarm() loads its resources ahead of the first request.
+@MainActor
+final class ViewModel: ObservableObject {
+    private let session = LanguageModelSession(instructions: "...")
 
     init() {
-        // Prewarm before user interaction
-        Task {
-            self.session = LanguageModelSession(instructions: "...")
-        }
+        // Prewarm before user interaction (Apple: when you have ≥1 s before the request)
+        session.prewarm()
     }
 
     func generate(prompt: String) async throws -> String {
-        guard let session = session else {
-            // Fallback if not ready
-            self.session = LanguageModelSession()
-            return try await self.session!.respond(to: prompt).content
-        }
-        return try await session.respond(to: prompt).content
+        try await session.respond(to: prompt).content
     }
 }
 ```
@@ -997,7 +997,7 @@ let riddleSchema = DynamicGenerationSchema(
     properties: [answers]
 )
 let schema = try GenerationSchema(root: riddleSchema, dependencies: [])
-// throws SchemaError.undefinedReferences("Answer")
+// throws SchemaError.undefinedReferences — its references: list names "Answer"
 
 // ✅ Include every referenced schema
 let answerSchema = DynamicGenerationSchema(
@@ -1103,8 +1103,9 @@ case .unavailable(let reason):
 
 Verify:
 - Apple Intelligence requires iPhone 15 Pro or later
-- Or iPad with M1+ chip
+- Or iPad with M1 or later, or iPad mini (A17 Pro or later)
 - Or Mac with Apple Silicon
+- Or Apple Vision Pro
 
 #### 20% of user base = older devices
 

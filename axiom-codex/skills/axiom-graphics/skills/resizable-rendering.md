@@ -19,7 +19,7 @@ func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
 
 - `size` is in **pixels** (drawable size, not points).
 - Recompute the projection/viewport here, and reallocate size-dependent render targets (depth, offscreen color, bloom chains). Guard against zero/duplicate sizes — expect repeated calls during a live resize.
-- **During an interactive resize**, reallocating full-resolution targets on every change wastes the frame budget. A common pattern: while `UIWindowSceneGeometry.isInteractivelyResizing` is true (see axiom-uikit (skills/uikit-modernization.md)), render at the last settled target size (or a reduced one) and scale to fit; reallocate once when the drag settles.
+- **During an interactive resize**, reallocating full-resolution targets on every change wastes the frame budget. A common pattern: while `UIWindowScene.Geometry.isInteractivelyResizing` is true (see axiom-uikit (skills/uikit-modernization.md)), render at the last settled target size (or a reduced one) and scale to fit; reallocate once when the drag settles.
 
 MTKView setup itself (device, pixel formats, render loop) is in skills/metal-migration-ref.md.
 

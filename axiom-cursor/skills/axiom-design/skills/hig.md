@@ -35,7 +35,7 @@ Is your app media-focused (photos, videos, music)?
          GROUPED: systemGroupedBackground for iOS Settings-style lists
 ```
 
-**Apple's guidance:** "In rare cases, consider using only a dark appearance in the interface. For example, it can make sense for an app that enables immersive media viewing to use a permanently dark appearance."
+**Apple's guidance:** "In rare cases, consider using only a dark appearance in the interface. For example, it can make sense for an app that supports immersive media viewing to use a permanently dark appearance that lets the UI recede and helps people focus on the media."
 
 ### Color Selection Decision
 
@@ -55,7 +55,7 @@ Do you need a specific color value?
             └─ High contrast (optional but recommended)
 ```
 
-**Key principle:** "Use semantic color names like labelColor that automatically adjust to the current interface style."
+**Key principle:** "Semantic colors (like labelColor and controlColor in macOS or separator in iOS and iPadOS) automatically adapt to the current appearance." (HIG Dark Mode)
 
 ### Font Weight Decision
 
@@ -71,7 +71,7 @@ Which font weight should I use?
             Body: Regular or Medium
 ```
 
-**Apple's guidance:** "Avoid light font weights. Prefer Regular, Medium, Semibold, or Bold weights instead of Ultralight, Thin, or Light."
+**Apple's guidance:** "In general, avoid light font weights. For example, if you're using system-provided fonts, prefer Regular, Medium, Semibold, or Bold font weights, and avoid Ultralight, Thin, and Light font weights, which can be difficult to see, especially when text is small."
 
 ---
 
@@ -171,8 +171,8 @@ Text("Subtitle").foregroundStyle(.secondary)
 // Tertiary information
 Text("Detail").foregroundStyle(.tertiary)
 
-// Disabled text
-Text("Disabled").foregroundStyle(.quaternary)
+// Quaternary information (lowest contrast; avoid on thin materials)
+Text("Quaternary").foregroundStyle(.quaternary)
 ```
 
 ### Q: Should I use SF Symbols or custom icons?
@@ -180,7 +180,7 @@ Text("Disabled").foregroundStyle(.quaternary)
 **A:** SF Symbols unless you need brand-specific imagery. They scale with Dynamic Type and adapt to appearance automatically.
 
 **Benefits of SF Symbols:**
-- 5,000+ symbols included (SF Symbols 5)
+- 7,000+ symbols included
 - Automatic light/dark adaptation
 - Scale with Dynamic Type
 - Become bolder with Bold Text accessibility
@@ -195,7 +195,7 @@ Text("Disabled").foregroundStyle(.quaternary)
 
 **A:** Always support both. Never create app-specific appearance settings.
 
-**Apple's guidance:** "Avoid creating app-specific appearance settings. Users expect apps to honor their systemwide Dark Mode choice. An app-specific appearance mode option creates more work for people because they have to adjust more than one setting to get the appearance they want."
+**Apple's guidance:** "Avoid offering an app-specific appearance setting. An app-specific appearance mode option creates more work for people because they have to adjust more than one setting to get the appearance they want. Worse, they may think your app is broken because it doesn't respond to their systemwide appearance choice."
 
 ### Q: What contrast ratio do I need?
 
@@ -204,7 +204,7 @@ Text("Disabled").foregroundStyle(.quaternary)
 **WCAG Contrast Standards:**
 - **AA (required):** 4.5:1 for normal text, 3:1 for large text (18pt+/14pt+ bold)
 - **AAA (enhanced):** 7:1 for normal text, 4.5:1 for large text
-- **Apple guidance:** Use semantic colors which automatically meet AA requirements
+- **Apple guidance:** "Using system-defined colors can help you achieve a good contrast ratio" (HIG Dark Mode). They don't guarantee it: the HIG warns that quaternary label contrast is too low on thin and ultra-thin materials, so still measure
 
 **Testing:** Use online contrast calculators or Xcode's Accessibility Inspector.
 
@@ -264,7 +264,7 @@ UIKit equivalents: `layoutMarginsGuide` (from 27.1, SwiftUI reads the system lay
 
 If you type a number, leave a comment saying which system value was wrong and why. A bare literal is indistinguishable from a guess.
 
-**Where the published numbers actually live.** Apple's concrete values are platform-specific, never a general scale. 44x44pt touch targets come from accessibility and controls guidance (see the touch-target question above). Layout guidance itself publishes exactly two figures, both non-iOS: tvOS safe-area content insets (*"Inset primary content 60 points from the top and bottom of the screen, and 80 points from the sides"*) and visionOS button separation (*"place buttons so their centers are at least 60 points apart"*). There is no published iOS spacing scale — which is the whole reason the rule above is "omit the length".
+**Where the published numbers actually live.** Apple's concrete values are platform-specific, never a general scale. 44x44pt touch targets come from accessibility and controls guidance (see the touch-target question above). Layout guidance itself publishes figures only for tvOS and visionOS: tvOS safe-area content insets (*"Inset primary content 60 points from the top and bottom of the screen, and 80 points from the sides"*), the tvOS grid tables (unfocused content widths with 40 pt horizontal spacing), and visionOS button separation (*"place buttons so their centers are at least 60 points apart"*). There is no published iOS spacing scale — which is the whole reason the rule above is "omit the length".
 
 ### Q: Should this list have a section index (the A–Z strip on the trailing edge)?
 
@@ -350,7 +350,7 @@ If you hear ANY of these, **reference this skill**:
 - ❌ **"Add logo to navigation bar"** — Wastes space, distracts from content
 - ❌ **"Use Ultralight font"** — Legibility issues, fails accessibility
 - ❌ **"Custom dark mode toggle"** — Creates more work for users, ignores system preference
-- ❌ **"Splash screen for branding"** — Launch screens can't include branding
+- ❌ **"Splash screen for branding"** — The HIG says a launch screen isn't a branding opportunity; put a splash screen at the start of onboarding, or right after launch if there is none
 - ❌ **"Custom brand color for all text"** — May fail contrast requirements
 
 ### How to Push Back Professionally
@@ -370,7 +370,7 @@ Apple explicitly recommends against this because..."
 **For contrast issues:**
 - Show the design at 4.5:1 contrast (passing)
 - Show their proposal (failing)
-- Explain that it fails WCAG AA, so Sufficient Contrast can't be declared in Accessibility Nutrition Labels
+- Explain that it fails WCAG AA, so the app can declare Sufficient Contrast in Accessibility Nutrition Labels only if Increase Contrast (or an alternate color scheme) fixes it
 
 **For appearance toggles:**
 - Show iOS Settings → Display & Brightness
@@ -382,9 +382,9 @@ Apple explicitly recommends against this because..."
 ```
 "I understand the brand concern. Here are HIG-compliant alternatives:
 
-1. Use your brand color as the app's tint color
+1. Use your brand color as the accent color, applied judiciously (primary actions, status indicators)
 2. Feature branding in onboarding (not launch screen)
-3. Use your accent color for primary actions
+3. Move your brand color into the content layer, where it scrolls beneath Liquid Glass controls
 4. Include subtle branding in content, not chrome"
 ```
 
@@ -417,41 +417,18 @@ Sometimes designers have valid reasons to override HIG. Accept if:
 
 ---
 
-## Three Core HIG Principles
+## HIG Design Principles
 
-Every design decision should support these principles:
+The HIG's Design principles page groups its guidance under eight principles, tools "to help you weigh competing priorities" rather than rules. Clarity and deference are not among them.
 
-### 1. Clarity
-
-**Definition:** Content should be paramount, interface elements should defer to content.
-
-**In practice:**
-- White space is your friend
-- Every element has a purpose
-- Remove anything that doesn't serve the user
-- Users should know what they can do without instructions
-
-### 2. Consistency
-
-**Definition:** Use standard UI elements and familiar patterns.
-
-**In practice:**
-- Standard gestures work as expected
-- Navigation follows platform conventions
-- Colors and fonts use system values
-- Familiar components in familiar locations
-
-### 3. Deference
-
-**Definition:** UI shouldn't compete with content for attention.
-
-**In practice:**
-- Subtle backgrounds, not bold
-- Navigation recedes when not needed
-- Content is the hero
-- Branding is restrained
-
-**From HIG:** "Deference makes an app beautiful by ensuring the content stands out while the surrounding visual elements do not compete with it."
+- **Purpose** — Create value; keep focused on the features that matter most
+- **Agency** — Stay out of the way; let people explore and recover from mistakes
+- **Responsibility** — Be transparent about what the app does and why; keep people's information safe
+- **Familiarity** — Use concepts people know; keep visuals and interactions consistent; provide clear feedback
+- **Flexibility** — Design for everyone; preserve a person's context across platforms; support many input methods
+- **Simplicity** — Include just what's necessary; be concise; establish hierarchy
+- **Craft** — Quality sets the tone; experiment and iterate; keep the interface current
+- **Delight** — Identify the emotion you want to inspire; don't mistake delight for decoration
 
 ---
 
@@ -484,7 +461,7 @@ Every design decision should support these principles:
 ### tvOS
 - Focus-based navigation
 - 10-foot viewing distance
-- Large touch targets
+- Large focusable targets
 - Gestural remote
 
 ### visionOS

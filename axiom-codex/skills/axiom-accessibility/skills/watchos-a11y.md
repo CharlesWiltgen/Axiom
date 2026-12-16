@@ -19,11 +19,11 @@ Use when:
 
 ## Core Principle
 
-**Three assistive technologies ship on Apple Watch: VoiceOver, AssistiveTouch, and Double Tap.** Each has a distinct input model and SwiftUI support surface. An accessible watchOS app addresses all three, plus Dynamic Type at the large accessibility sizes. Most of what works on iOS carries over — what follows is the watchOS-specific additions and pressure points.
+**Three input paths need watchOS-specific support: VoiceOver and AssistiveTouch (assistive technologies), and Double Tap (a system hand gesture).** Each has a distinct input model and SwiftUI support surface. An accessible watchOS app addresses all three, plus Dynamic Type at the large accessibility sizes. Most of what works on iOS carries over — what follows is the watchOS-specific additions and pressure points.
 
 > "Accessibility is about people using their devices in the way that's best for them. And that means, to give your app the best user experience, accessibility must be considered." — Daniel Sykes-Turner, Apple Accessibility
 
-## Watch-Specific Assistive Technologies
+## Watch-Specific Input Paths
 
 | Technology | What it does | Primary API surface |
 |---|---|---|
@@ -241,7 +241,7 @@ NavigationLink {
 }
 ```
 
-Minimum tappable region is 44×44pt regardless of visual size. `contentShape(Circle())` makes the AssistiveTouch cursor trace a circle that matches the visual icon shape.
+Aim for a 44×44pt tappable region regardless of visual size (the HIG's default watchOS control size; 28×28pt is its minimum). `contentShape(Circle())` makes the AssistiveTouch cursor trace a circle that matches the visual icon shape.
 
 ### Action menu
 
@@ -257,9 +257,9 @@ Adjustable elements surface increment/decrement. Custom actions without an expli
 
 ```swift
 .accessibilityAction {
-    Label("Complete", systemImage: "checkmark.circle.fill")
-} action: {
     task.complete()
+} label: {
+    Label("Complete", systemImage: "checkmark.circle.fill")
 }
 ```
 
@@ -278,7 +278,9 @@ Button("Start Workout") {
 
 ### Rules
 
-- Only one primary action per screen — Double Tap becomes ambiguous otherwise
+- Only one primary action per screen — the system resolves a single target, leading-to-trailing, which may not be the one you meant
+- Lists and ScrollViews (and vertical TabViews) already scroll on Double Tap; don't also bind a primary action inside a List or ScrollView
+- Double Tap triggers the primary action only while that control is on screen
 - Double Tap is an accelerator, not a replacement — every primary-action button must remain tappable
 - The user can disable Double Tap globally; don't make it the only path to any action
 - Controls (see `axiom-watchos/skills/controls-and-live-activities.md`) bind to Double Tap automatically when the control widget is frontmost
@@ -288,7 +290,7 @@ Button("Start Workout") {
 | Test | How |
 |---|---|
 | VoiceOver reads every row with context | Settings → Accessibility → VoiceOver; swipe through a list and listen |
-| Dynamic Type reflows at `accessibility5` | Settings → Accessibility → Display & Text Size → Larger Text → All the way up |
+| Dynamic Type reflows at `accessibility3` (watchOS's largest size) | Settings → Accessibility → Display & Text Size → Larger Text → All the way up |
 | Custom adjustable controls speak label + value separately | Focus and listen; swipe up/down to increment |
 | AssistiveTouch highlights every tappable element | Settings → Accessibility → AssistiveTouch → on; pinch-step through the screen |
 | AssistiveTouch cursor doesn't clip icons | Visual check with cursor visible |
@@ -308,7 +310,7 @@ Button("Start Workout") {
 | Static `Text` inside a tappable `VStack` isn't AssistiveTouch-focusable | Cursor skips rows; users can't reach the tap target | Add `.accessibilityRespondsToUserInteraction(true)` on the text elements |
 | Small glyph button without `contentShape` | AssistiveTouch cursor clips the icon; tap area smaller than 44×44 | `.frame(width: 44, height: 44).contentShape(...)` |
 | Custom accessibility actions with no image | Menu shows one-letter placeholders | Attach a `Label(_:systemImage:)` to each `accessibilityAction` |
-| Binding Double Tap to multiple primary actions | Double Tap becomes unpredictable on the screen | Use exactly one `.handGestureShortcut(.primaryAction)` per surface |
+| Binding Double Tap to multiple primary actions | The system resolves a single target in leading-to-trailing order, which may not be the action you meant | Use exactly one `.handGestureShortcut(.primaryAction)` per surface |
 | Using `handGestureShortcut(.primaryAction)` as the only path | Users who disable Double Tap can't reach the action | Keep the button tappable; Double Tap is an accelerator only |
 | Abbreviated complication text without an unabridged `accessibilityLabel` | VoiceOver reads "Wed Mar 9" instead of "Wednesday, March 9th" | Provide `accessibilityLabel` for every abbreviated string in complications and notifications |
 
@@ -316,6 +318,6 @@ Button("Start Workout") {
 
 **WWDC**: 2021-10223, 2021-10308, 2024-10205
 
-**Docs**: /watchos-apps/create-accessible-experiences-for-watchos, /swiftui/environmentvalues/sizecategory, /swiftui/view/accessibilityelement(children:), /swiftui/view/accessibilityrespondstouserinteraction(_:), /swiftui/view/accessibilityadjustableaction(_:), /swiftui/view/accessibilityaction(_:_:), /swiftui/view/contentshape(_:), /swiftui/view/handgestureshortcut(_:isenabled:)
+**Docs**: /watchos-apps/create-accessible-experiences-for-watchos, /swiftui/environmentvalues/dynamictypesize, /swiftui/view/accessibilityelement(children:), /swiftui/view/accessibilityrespondstouserinteraction(_:), /swiftui/view/accessibilityadjustableaction(_:), /swiftui/view/accessibilityaction(action:label:), /swiftui/view/contentshape(_:eofill:), /swiftui/view/handgestureshortcut(_:isenabled:)
 
 **Skills**: axiom-accessibility (accessibility-diag, ux-flow-audit), axiom-watchos (design-for-watchos, smart-stack-and-complications, controls-and-live-activities)

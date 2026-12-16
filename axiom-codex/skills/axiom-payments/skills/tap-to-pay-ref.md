@@ -8,27 +8,27 @@ API surface for the `ProximityReader` framework. For the discipline (entitlement
 
 ## `PaymentCardReader`
 
-The top-level coordinator for Tap to Pay sessions. Conforms to `Sendable` and `SendableMetatype`.
+The top-level coordinator for Tap to Pay sessions. A class declared `@unchecked Sendable`.
 
 | Member | Purpose |
 |--------|---------|
-| `init(options:)` | Create reader with PSP-supplied options |
-| `static var isSupported: Bool` | Class property — does this device model support Tap to Pay? Check before showing the button anywhere. |
-| `var readerIdentifier: String` | Unique identifier for this reader instance |
-| `var options: PaymentCardReader.Options` | The configuration the reader was created with |
-| `var events` | Async sequence of `PaymentCardReader.Event` values; iterate with `for await` |
+| `init(options:)` | Create reader; `options` defaults to `.init()` |
+| `static let isSupported: Bool` | Class property — does this device model support Tap to Pay? Check before showing the button anywhere. |
+| `var readerIdentifier: String { get async throws }` | Unique identifier for this reader — `try await reader.readerIdentifier`; include it in support requests |
+| `let options: PaymentCardReader.Options` | The configuration the reader was created with |
+| `let events: AsyncStream<PaymentCardReader.Event>` | Iterate with `for await` |
 | `func prepare(using:) async throws -> PaymentCardReaderSession` | Configure pipeline; **call on app start AND each foreground transition** |
 | `func isAccountLinked(using:) async throws -> Bool` | Has the merchant account accepted T&C? |
 | `func linkAccount(using:) async throws` | Present system T&C sheet for first-time acceptance |
 | `func relinkAccount(using:) async throws` | Re-link to a different Apple Account |
-| `func fetchPaymentCardReaderStore() async throws` | Retrieve cached read results from a Store and Forward session |
-| `func prepareStoreAndForward() async throws` | Configure pipeline for offline / Store and Forward mode |
+| `func fetchPaymentCardReaderStore() throws -> PaymentCardReaderStore` | Synchronous. Returns the store of Store and Forward reads (count, batches, batch resolution — all `async throws` on the store) |
+| `func prepareStoreAndForward() async throws -> StoreAndForwardPaymentCardReaderSession` | Configure pipeline for offline / Store and Forward mode; takes no token |
 
-All async methods that take a token take `PaymentCardReader.Token`.
+All methods that take a token take `PaymentCardReader.Token`.
 
 ### `PaymentCardReader.Options`
 
-PSP-supplied configuration. Treat as opaque from your code — your PSP's SDK constructs it. Some fields are PSP-specific; others map to general session settings.
+Apple's reader settings, built with `init()` (no arguments): `returnReadResultImmediately` and `includeErrorInReadResult`, both `false` by default per their doc comments. With `includeErrorInReadResult = true`, a read that fails but has some data retrievable returns a `PaymentCardReadResult` carrying `outcome` and that data instead of throwing, so check `outcome` as well as catching errors.
 
 ### `PaymentCardReader.Token`
 
@@ -38,20 +38,21 @@ Secure token issued by your **participating PSP**. Used for `linkAccount`, `reli
 
 | Deprecated | Replacement |
 |------------|-------------|
-| `id` (was instance property) | `readerIdentifier` |
+| `id` (reader and session) | `ObjectIdentifier(reader)`, per the deprecation message (`readerIdentifier` is the support identifier, not a replacement) |
 | `prepare(using:updateHandler:)` | `prepare(using:)` + observe `events` async stream |
-| `PaymentCardReader.UpdateEvent` | `PaymentCardReader.Event` (simpler, sendable across actors) |
+| `PaymentCardReader.UpdateEvent` / `PaymentCardReaderSession.Event` | `PaymentCardReader.Event` |
+| `eventHandler:` overloads of `readPaymentCard` / `readVAS` | The same methods without `eventHandler:`, plus `events` |
 
 ## `PaymentCardReader.Event`
 
-Cases delivered through the `events` stream. Verify exact case set against current `/proximityreader/paymentcardreader/event` docs before depending on a specific name.
+Cases delivered through the `events` stream (27 SDK): `.updateProgress(Int)`, `.notReady`, `.readyForTap`, `.cardDetected`, `.removeCard`, `.readCompleted`, `.readRetry`, `.readCancelled`, `.readNotCompleted`, `.pinEntryRequested`, `.pinEntryCompleted`, `.userInterfaceDismissed`. Each has a `name` string.
 
 | Case | Payload | When |
 |------|---------|------|
-| `.updateProgress` | `Int` (0–100) | Configuration progress; use for determinate progress UI |
+| `.updateProgress` | `Int`, 1–100 (completion percentage, per the doc comment) | Configuration progress during `prepare(using:)`; use for determinate progress UI |
 | `.readyForTap` | — | Reader ready; you can call `readPaymentCard(_:)` |
 
-Per-transaction success / failure is delivered through the `PaymentCardReaderSession` async API (the read methods return or throw), not as separate stream events.
+The read methods return or throw the transaction's result; the stream's read events (`.cardDetected`, `.readCompleted`, `.readNotCompleted`, …) report the card-reading state as it happens, for your UI.
 
 ## `PaymentCardReaderSession`
 
@@ -64,7 +65,7 @@ Returned from `prepare(using:)`. Carries the active read pipeline.
 | `func readVAS(_ request: VASRequest) async throws -> VASReadResult` | Read NFC pass / Value Added Services from Wallet (independent of payment) |
 | `func cancelRead() async throws -> Bool` | Abort the in-flight read |
 
-`PaymentCardReader.Options.returnReadResultImmediately` lets the read return **before** the system completes its checkmark animation. Saves 1–2 seconds per transaction; most PSPs support it.
+`PaymentCardReader.Options.returnReadResultImmediately` (default `false`) returns the `PaymentCardReadResult` without waiting for the system UI's closing animation.
 
 ### `PaymentCardReadResult`
 
@@ -87,14 +88,14 @@ The pass-side schema (what's in the NFC payload) is defined in `pass.json`'s `nf
 
 ## Read Errors
 
-Errors are **exhaustive published enums you can pattern-match on** — not an unenumerated surface:
+Errors are **published enums you can pattern-match on** — not an unenumerated surface — but they are not frozen:
 
 - `PaymentCardReaderSession.ReadError: Error, Sendable` — read / refund / VAS failures (`readNotAllowed`, `readerSessionExpired`, `readerTokenExpired`, `paymentCardDeclined`, `pinEntryTimeout`, `cardReadFailed`, `paymentReadFailed`, etc.)
 - `PaymentCardReaderError: Error, Sendable` — reader prepare / link / token failures (`notReady`, `prepareFailed`, `prepareExpired`, `tokenExpired`, `accountNotLinked`, etc.)
 
 Both expose `errorDescription` and `errorName`. `switch` over them, including the store-and-forward cases (`storeAndForwardDeclineFailed`, `storeAndForwardResultNotFound`), `.readerInitializationFailed` / `.readerNotAvailable` / `.cardNotSupported`, and `.unknown(code:)`.
 
-Always handle `.unknown(code:)` plus a `default` clause for forward-compatibility with cases Apple adds in later releases.
+Always handle `.unknown(code:)` plus `@unknown default`. In Swift 6 a switch that lists every current case but omits it fails with `switch covers known cases, but 'PaymentCardReaderError' may have additional unknown values, possibly added in future versions`.
 
 Categories you'll handle in practice (map to the enum cases above):
 
@@ -116,10 +117,10 @@ For environments where network connectivity is intermittent (warehouse counters,
 
 | API | Purpose |
 |-----|---------|
-| `reader.prepareStoreAndForward()` | Configure pipeline for offline reads |
-| `reader.fetchPaymentCardReaderStore()` | Retrieve buffered read results |
+| `try await reader.prepareStoreAndForward()` | Returns a `StoreAndForwardPaymentCardReaderSession` (adds `decline()` and `status()`) |
+| `try reader.fetchPaymentCardReaderStore()` | Returns the `PaymentCardReaderStore` of buffered reads: `fetchStoredPaymentCardReadResultCount()`, `fetchStoredPaymentCardReadResultBatch(size:)`, `resolveBatch(batchDeletionToken:)` |
 
-Store and Forward is **PSP-supported, not Apple-supported**. Stripe Terminal supports it on Tap to Pay; Adyen and Square coverage varies. Check your PSP's docs.
+Apple ships the API; whether you can use it depends on your PSP enabling it for your account (`PaymentCardReaderError` has a `.storeAndForwardNotAllowed` case). Check your PSP's docs.
 
 > Risk: offline transactions decline at later submission carry settlement risk. PSPs limit Store and Forward to specific transaction-amount thresholds and require chargeback agreements.
 
@@ -128,15 +129,15 @@ Store and Forward is **PSP-supported, not Apple-supported**. Stripe Terminal sup
 A separate reader class on the same framework for reading **driver's licenses / state IDs** from Wallet. Not a payment surface.
 
 ```swift
-class MobileDocumentReader: Sendable
+final class MobileDocumentReader: Sendable
 ```
 
 | Member | Purpose |
 |--------|---------|
 | `static var isSupported: Bool` | Class property |
-| `init(options:)` | PSP / use-case-specific options |
-| `func prepare(using:)` | Same prepare-on-foreground pattern as PaymentCardReader |
-| Document-read method | Verify name + signature against `/proximityreader/mobiledocumentreader` — Apple's API surface for ID reading evolves with each iOS release |
+| `init()` | No options |
+| `func prepare(using: MobileDocumentReader.Token? = nil) async throws -> MobileDocumentReaderSession` | Same prepare-on-foreground pattern as PaymentCardReader |
+| `session.requestDocument(_:)` | Generic over `MobileDocumentRequest`; returns that request's `Response` (data, display and raw-data request types per document kind) |
 
 **Out of scope for axiom-payments** — listed here so developers searching ProximityReader land in the right place. Verify with Wallet, the Digital Credentials API, and server-side mdoc verification live in `axiom-security (skills/digital-credentials.md)`.
 
@@ -167,11 +168,17 @@ System-provided merchant tutorial UI. Apple maintains the content and localizati
 
 ```swift
 import ProximityReader
+import UIKit
 
-ProximityReaderDiscovery.show()  // present the tutorial
+@MainActor
+func showHowToTap(from viewController: UIViewController) async throws {
+    let discovery = ProximityReaderDiscovery()
+    let content = try await discovery.content(for: .payment(.howToTap))
+    try await discovery.presentContent(content, from: viewController)
+}
 ```
 
-The tutorial covers all supported payment types (contactless card, Apple Pay, other digital wallets, loyalty pass) and the gesture for each. Use this instead of building your own tutorial — Apple updates it as Tap to Pay's market expands.
+The system manages the presented view controller until the person dismisses it. Failures throw `ProximityReaderDiscovery.ContentError` (`.contentNotFound`, `.networkUnavailable`, …). Use this instead of building your own tutorial.
 
 ## Pipeline State Diagram
 
@@ -200,7 +207,7 @@ The "re-prepare on foreground" loop is the most-violated invariant — see `tap-
 
 ## Threading Model
 
-`PaymentCardReader` and `MobileDocumentReader` conform to `Sendable`. The async APIs are safe to call from any actor / Task. The `events` async stream is iterable from one consumer at a time — use `.receive(on:)` patterns or a dedicated Task to fan out.
+`PaymentCardReader` and `MobileDocumentReader` conform to `Sendable`. The async APIs are safe to call from any actor / Task. `events` is an `AsyncStream`, which supports one consumer — iterate it in one dedicated Task and fan out from there.
 
 ## Capability Detection (for Defensive UI)
 
@@ -211,11 +218,7 @@ guard PaymentCardReader.isSupported else {
 }
 ```
 
-`isSupported` is a class property — no instance needed. Returns `false` on:
-
-- iPhones older than XS
-- Devices in regions where Tap to Pay isn't yet enabled
-- Catalyst targets running on Macs without compatible hardware
+`isSupported` is a class property — no instance needed. Per its doc comment it checks the **device model** only (iPhone XS or newer) and doesn't check the OS version. Other ineligibility surfaces later as `PaymentCardReaderError` cases from `prepare(using:)` / `linkAccount(using:)` (`.osVersionNotSupported`, `.notAllowed`, `.merchantBlocked`, …).
 
 ## Resources
 

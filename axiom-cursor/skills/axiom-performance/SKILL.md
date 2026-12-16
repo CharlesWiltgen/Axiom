@@ -34,7 +34,7 @@ Use this router when:
 
 **Memory leaks (Swift)** → See skills/memory-debugging.md
 - Systematic leak diagnosis
-- 5 common leak patterns
+- 6 common leak patterns
 - Instruments workflows
 - deinit not called
 
@@ -73,7 +73,7 @@ Use this router when:
 ### Hang/Freeze Issues
 
 **App hangs or freezes** → See skills/hang-diagnostics.md
-- UI unresponsive for >1 second
+- UI unresponsive for >250 ms (Apple's hang threshold)
 - Main thread blocked (busy or waiting)
 - Decision tree: busy vs blocked diagnosis
 - Time Profiler vs System Trace selection
@@ -179,7 +179,7 @@ Use this router when:
 
 ## Decision Tree
 
-1. Memory climbing + UI stutter/jank? → memory-debugging FIRST (memory pressure causes GC pauses that drop frames), then performance-profiling if memory is fixed but stutter remains
+1. Memory climbing + UI stutter/jank? → memory-debugging FIRST (one leak can cause both), then performance-profiling if memory is fixed but stutter remains
 2. Memory leak (Swift)? → memory-debugging
 3. Memory leak (Objective-C blocks)? → objc-block-retain-cycles
 4. App hang/freeze — is UI completely unresponsive (can't tap, no feedback)?
@@ -222,15 +222,15 @@ Use this router when:
 |---------|---------|
 | "I know it's a memory leak, let me find it" | Memory leaks have 6 patterns. memory-debugging diagnoses the right one in 15 min vs 2 hours. |
 | "I'll just run Time Profiler" | Wrong Instruments template wastes time. performance-profiling selects the right tool first. |
-| "Battery drain is probably the network layer" | Energy issues span 8 subsystems. energy skill diagnoses the actual cause. |
+| "Battery drain is probably the network layer" | Energy issues have 8 distinct anti-patterns (timers, polling, location, animation, background modes, network, GPU, disk I/O). energy skill diagnoses the actual cause. |
 | "App feels slow, I'll optimize later" | Performance issues compound. Profiling now saves exponentially more time later. |
 | "It's just a UI freeze, probably a slow API call" | Freezes have busy vs blocked causes. hang-diagnostics has a decision tree for both. |
-| "Memory is climbing AND scrolling stutters — two separate bugs" | Memory pressure causes GC pauses that drop frames. Fix the leak first, then re-check scroll performance. |
-| "It only freezes on first launch, must be loading something" | First-launch hangs have 3 patterns: synchronous I/O, lazy initialization, main thread contention. hang-diagnostics diagnoses which. |
+| "Memory is climbing AND scrolling stutters — two separate bugs" | Often one bug, not two (and not GC pauses: Swift uses ARC, with no garbage collector). Fix the leak first, then re-check scroll performance. |
+| "It only freezes on first launch, must be loading something" | A first-launch freeze is usually too much synchronous work before the first frame, and the watchdog can kill the app for it. hang-diagnostics' decision tree confirms busy vs blocked (Pattern 7 and Watchdog Terminations cover launch); app-launch tells you which phase to fix. |
 | "Launch feels slow — I'll trim some startup code" | Launch has 3 phases (pre-main / main→first frame / extended) and a watchdog. app-launch tells you which phase to profile, with measurement hygiene so the number means something. |
 | "Launch is fine, it's fast on my phone" | Measure on your oldest supported device with a Release build. app-launch has the full hygiene checklist — newest-device numbers hide the regression. |
 | "Resume from the app switcher is slow too" | Resume isn't a launch — never measure it as one. app-launch distinguishes cold/warm/hot/notification and how to reproduce each. |
-| "Too many frameworks — I'll just statically link everything" | Static copies the library into every binary that links it (app + each extension), duplicates its global state, and breaks on Obj-C categories without `-ObjC`. app-launch has the static/dynamic/mergeable tradeoff and the `DYLD_PRINT_STATISTICS` check that tells you whether pre-main is even your problem. |
+| "Too many frameworks — I'll just statically link everything" | Static copies the library into every binary that links it (app + each extension), duplicates its global state, and breaks on Obj-C categories without `-ObjC`. app-launch has the static/dynamic/mergeable tradeoff and the `dyld Activity` check that tells you whether pre-main is even your problem. |
 | "UI locks up when network requests finish — that's slow" | Multiple callbacks completing at once = main thread contention = concurrency issue. Cross-route to axiom-concurrency. |
 | "I'll just add print statements to debug this" | Print-debug cycles cost 3-5 min each (build + run + reproduce). An LLDB breakpoint costs 30 seconds. axiom-build (skills/lldb.md) has the commands. |
 | "I can't see what the app is logging" | xclog captures print() + os_log from the simulator with structured JSON. `/axiom-console`. |

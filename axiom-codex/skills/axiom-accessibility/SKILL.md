@@ -31,7 +31,7 @@ license: MIT
 | Color contrast (WCAG AA/AAA) | See `skills/accessibility-diag.md` |
 | Touch target sizes (< 44x44pt) | See `skills/accessibility-diag.md` |
 | Keyboard navigation (iPadOS/macOS) | See `skills/accessibility-diag.md` |
-| Button Shapes, Large Content Viewer, Full Keyboard Access, Switch Control | See `skills/accessibility-diag.md` |
+| Button Shapes / Show Borders, Large Content Viewer, Full Keyboard Access, Switch Control | See `skills/accessibility-diag.md` |
 | VoiceOver order broken after resize / column collapse; table & grid semantics | See `skills/accessibility-diag.md` |
 | Reduce Motion support | See `skills/accessibility-diag.md` |
 | Assistive Access (cognitive) | See `skills/accessibility-diag.md` |
@@ -41,7 +41,7 @@ license: MIT
 | Missing loading/error states | See `skills/ux-flow-audit.md` |
 | Deep link dead ends | See `skills/ux-flow-audit.md` |
 | Accessibility dead ends (gesture-only) | See `skills/ux-flow-audit.md` |
-| watchOS-specific (VoiceOver rotor on Digital Crown, AssistiveTouch, Double Tap) | See `skills/watchos-a11y.md` |
+| watchOS-specific (VoiceOver, AssistiveTouch, Double Tap) | See `skills/watchos-a11y.md` |
 
 ## Cross-Suite Routes
 
@@ -83,7 +83,7 @@ digraph accessibility {
 3. Accessibility Nutrition Labels, or an App Review note about accessibility → `skills/accessibility-diag.md`
 4. Reading app: VoiceOver stops at paragraphs/pages, Speak Screen halts → `skills/accessibility-diag.md`
 5. UX dead ends, dismiss traps, buried CTAs, missing states → `skills/ux-flow-audit.md`
-6. watchOS-specific accessibility (rotor on Digital Crown, AssistiveTouch, Double Tap) → `skills/watchos-a11y.md`
+6. watchOS-specific accessibility (VoiceOver, AssistiveTouch, Double Tap) → `skills/watchos-a11y.md`
 7. Want automated accessibility scan? → `accessibility-auditor` agent or `axiom-audit-accessibility`
 
 ## Automated Scanning
@@ -113,7 +113,7 @@ digraph accessibility {
 |---------|---------|
 | "I'll add VoiceOver labels when I'm done building" | Accessibility is foundational, not polish. Retrofitting labels across a finished app takes far longer, and until they're done VoiceOver support can't be declared. |
 | "My app doesn't need accessibility" | All apps need accessibility. It isn't an App Store rule, but people who rely on VoiceOver or Larger Text can't use the app without it, and its Accessibility Nutrition Labels show that before they download. |
-| "Dynamic Type just needs .scaledFont" | Dynamic Type has 7 common violations. accessibility-diag catches them all. |
+| "Dynamic Type just needs .scaledFont" | Scaling fonts is half of it: fixed frames, line limits and horizontal rows still clip at accessibility sizes. accessibility-diag covers both. |
 | "Color contrast looks fine to me" | Visual assessment is unreliable. WCAG ratios require measurement. accessibility-diag validates. |
 | "UX issues are just polish" | UX dead ends cause 1-star reviews. They're defects, not enhancements. |
 | "The dismiss gesture handles it" | fullScreenCover has no dismiss gesture. That's the trap. |

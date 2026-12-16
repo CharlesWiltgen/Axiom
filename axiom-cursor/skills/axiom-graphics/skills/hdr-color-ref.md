@@ -76,12 +76,12 @@ For a cheap presence check, call `ColorSyncProfileContainsHeadroomAdaptiveGainCu
 
 ### Curve semantics
 
-These come from the SDK doc comments; Apple's web documentation covers the keys only as an ASCII tree in the C header.
+These come from the SDK doc comments.
 
 | Symbol | Meaning |
 |---|---|
-| `ControlPoints.x` | Input levels normalized to [0,1] — **0 = reference white, 1 = peak signal** |
-| `ControlPoints.y` | Gain offsets **in stops**; positive expands dynamic range. **Max 32 points** |
+| `ControlPoints.x` | Input levels normalized by reference white — **1.0 = reference white**. **Max 32 points** |
+| `ControlPoints.y` | Gain offsets **in stops**, non-negative, one per `x`; the framework infers expand vs. compress from this curve's headroom relative to the baseline headroom |
 | `Slopes.interpolate` | Tangents computed by PCHIP (Piecewise Cubic Hermite Interpolating Polynomial) |
 | `Slopes.tangent` | Explicit tangents as **tan(slope_angle)**, one per control point |
 | `ComponentMix.freeStyle` | `signal = R·red + G·green + B·blue + MAX(R,G,B)·maxRGB + MIN(R,G,B)·minRGB + C·component` |

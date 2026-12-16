@@ -184,12 +184,11 @@ This router invokes specialized skills based on the specific issue:
 **Triggers**:
 - How to find crashes in App Store Connect
 - ASC metrics dashboard navigation
-- Understanding crash-free users percentage
-- Comparing crash rates between versions
+- Comparing crash counts between versions
 - Exporting crash data from ASC
 - App Store Connect API for crash data
 
-**Why app-store-connect-ref**: Reference for navigating ASC crash analysis, metrics dashboards, and data export workflows.
+**Why app-store-connect-ref**: Where crash reports, TestFlight feedback, and performance metrics live (Xcode Organizer and ASC), and data export workflows.
 
 **Invoke**: See axiom-shipping (skills/app-store-connect-ref.md)
 

@@ -21,8 +21,8 @@ This skill owns the launch-specific workflow. It cross-links — does not duplic
 
 | Type | When | Cost | Reproduce |
 |---|---|---|---|
-| **Cold launch** | After reboot, or after the system evicted the app from memory | Highest, most variable | Restart device, wait ~30 s for boot work to settle, then launch |
-| **Warm launch** | App relaunched soon after being force-quit; frameworks still cached in memory | Lower, more consistent — Apple recommends measuring this | Force-quit (swipe up in app switcher), wait ~5 s, launch |
+| **Cold launch** | After reboot, or after the system evicted the app from memory | Highest, most variable | Restart device, wait a few minutes for boot work to settle, then launch |
+| **Warm launch** | App relaunched soon after being force-quit; frameworks still cached in memory | Lower, more consistent — Apple recommends measuring warm launches | Force-quit (swipe up in app switcher), wait ~5 s, launch |
 | **Hot launch / resume** | User re-enters from app switcher or Home Screen; process still alive | Near-instant | Background the app, immediately return — **this is not a launch; never measure it as one** |
 | **Notification launch** | User taps a push notification; a launch carrying a deep-link/action payload | Cold or warm + payload resolution | Background, send a push (`xcrun simctl push` or server), tap it |
 
@@ -91,13 +91,13 @@ digraph decide {
 }
 ```
 
-## Triage Without Instruments (deadline mode)
+## Triage Under a Deadline
 
-You do **not** need an Instruments session to start — a code-review pass of the launch path is a legitimate first move, and there's a zero-setup pre-main breakdown:
+You do **not** need a full Instruments pass to start — a code-review pass of the launch path is a legitimate first move:
 
-- **`DYLD_PRINT_STATISTICS=1`** (Xcode → Edit Scheme → Run → Arguments → Environment Variables) prints Phase-1 timings to the console at launch — total pre-main time, dylib loading, rebase/bind, ObjC setup, initializers — with no Instruments needed. If pre-main is small (~100–200 ms), the problem is your code (Phase 2/3) — go to the next bullet. If it's large, the cause is framework count and/or `+load` work — that's usually *not* a safe same-night fix (file it for the next release) so pivot to Phase 2 anyway for the quick win.
+- **One App Launch trace for the pre-main split.** `DYLD_PRINT_STATISTICS` no longer exists (current dyld, including iOS 26's, does not recognize it, so setting it prints nothing); read pre-main from the App Launch template's lanes or the `dyld Activity` instrument instead. If pre-main is small (~100–200 ms), the problem is your code (Phase 2/3) — go to the next bullet. If it's large, the cause is framework count and/or `+load` work — that's usually *not* a safe same-night fix (file it for the next release) so pivot to Phase 2 anyway for the quick win.
 - **Read the launch path directly:** `application(_:didFinishLaunchingWithOptions:)` / `scene(_:willConnectTo:options:)` / `App.init()` / `App.body` / root `viewDidLoad` / first `View.body`. Walk the "Fixes by Phase → Phase 2" list below as a checklist — analytics/SDK init, synchronous network, `SELECT *` at launch, `ModelContainer`/`@Query` setup, heavy view hierarchy, priority inversions.
-- **Bisect on a real device:** comment out SDK initializers one at a time, watch `DYLD_PRINT_STATISTICS` + the launch console log.
+- **Bisect on a real device:** comment out SDK initializers one at a time, re-running the `XCTApplicationLaunchMetric` test after each.
 - **Verify the win** with the `XCTApplicationLaunchMetric` test (below), ideally on a real device — minutes, not an Instruments session.
 
 Do the full Instruments + hygiene pass when you have time; this is the under-deadline path, not a replacement.
@@ -144,7 +144,7 @@ let state = launchLog.beginInterval("Launch → interactive")
 launchLog.endInterval("Launch → interactive", state)
 ```
 
-Objective-C uses `os_signpost(OS_SIGNPOST_INTERVAL_BEGIN/END, log, "Launch → interactive")` with an `OSLog` created with the `OS_LOG_CATEGORY_POINTS_OF_INTEREST` category. In SwiftUI, begin in `App.init()` (or a root-view `task`) and end from the first view's `.onAppear` once data has loaded.
+Objective-C uses `os_signpost_interval_begin(log, spid, "Launch → interactive")` / `os_signpost_interval_end(log, spid, "Launch → interactive")`, with `log` from `os_log_create(subsystem, OS_LOG_CATEGORY_POINTS_OF_INTEREST)` and `spid` from `os_signpost_id_generate(log)`. In SwiftUI, begin in `App.init()` (or a root-view `task`) and end from the first view's `.onAppear` once data has loaded.
 
 ### Regression test (XCTest)
 
@@ -169,7 +169,7 @@ One throwaway launch, then (by default) five measured iterations with statistics
 
 #### Linkage strategy — static vs dynamic vs mergeable
 
-Apple publishes **no numeric threshold** here — only that "each additional third-party framework that your app loads adds to the launch time", and that built-in frameworks "have a much lower impact on launch, because they use shared memory with other processes that use the same framework". Note dyld "caches a lot of this work in a launch closure when the user installs the app", so per-library cost is not paid in full on every launch. Measure with `DYLD_PRINT_STATISTICS=1` before deciding.
+Apple publishes **no numeric threshold** here — only that "each additional third-party framework that your app loads adds to the launch time", and that built-in frameworks "have a much lower impact on launch, because they use shared memory with other processes that use the same framework". Note dyld "caches a lot of this work in a launch closure when the user installs the app", so per-library cost is not paid in full on every launch. Measure with the `dyld Activity` instrument before deciding.
 
 | Linkage | Launch cost | Choose it when |
 |---|---|---|
@@ -177,7 +177,7 @@ Apple publishes **no numeric threshold** here — only that "each additional thi
 | Dynamic (embedded `.framework`/`.dylib`) | dyld load + symbol resolution per library, partly amortized by the launch closure | Genuinely shared between app and extensions, or loaded conditionally |
 | **Mergeable** | Static-like in optimized builds, dynamic in unoptimized ones | You want many small modules for build times without paying for them at launch — the default answer for first-party modules |
 
-**Static linking is not free.** A static library is copied into *every* binary that links it: link it into both the app and three extensions and you ship four copies, and any global state in it is four separate copies too. When two dynamic frameworks each statically link the same library, both copies load into one process — this does *not* fail at link time; it surfaces at runtime as duplicated global state and the Obj-C runtime's "Class X is implemented in both …, one of the two will be used" warning, with a nondeterministic winner. Static libraries containing Obj-C categories need `-ObjC` in Other Linker Flags or the categories vanish — which force-loads every class and category from those libraries, giving back much of the dead-stripping benefit above.
+**Static linking is not free.** A static library is copied into *every* binary that links it: link it into both the app and three extensions and you ship four copies, and any global state in it is four separate copies too. When two dynamic frameworks each statically link the same library, both copies load into one process — this does *not* fail at link time; it surfaces at runtime as duplicated global state and the Obj-C runtime's "Class X is implemented in both … This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed." warning. Static libraries containing Obj-C categories need `-ObjC` in Other Linker Flags or the categories vanish — which force-loads every class and category from those libraries, giving back much of the dead-stripping benefit above.
 
 **Mergeable libraries**, in Apple's words, get "app launch times similar to static linking in release builds, without losing dynamically linked build times in debug builds". Configure two settings:
 
@@ -202,7 +202,7 @@ Mergeable-library gotchas:
 | `SKIP_MERGEABLE_LIBRARY_BUNDLE_HOOK = YES` | Removes the hook that keeps the library's resource bundle findable, so `Bundle(for:)` stops returning it. Leave it off if you look up resources that way |
 | Debug and release layouts differ | In unoptimized builds Xcode copies dependency binaries into a location inside the merged product and adds an extra `@rpath` for them — expect the product structure to change between configurations |
 
-**When not to bother.** Pre-main carries a floor of system work you cannot remove. If `DYLD_PRINT_STATISTICS` shows dyld is a small slice of your launch, relinking the whole project buys you nothing — the time is in Phase 2. Restructure linkage only when pre-main is measurably the dominant phase.
+**When not to bother.** Pre-main carries a floor of system work you cannot remove. If the App Launch trace shows pre-main is a small slice of your launch, relinking the whole project buys you nothing — the time is in Phase 2. Restructure linkage only when pre-main is measurably the dominant phase.
 
 ### Phase 2 — main → first frame
 
@@ -224,7 +224,7 @@ A notification tap is a launch entry path that arrives with a deep-link/action p
 
 - **Don't do heavy work in `UNUserNotificationCenterDelegate` handlers** (`didReceive`) — they run on the launch path. Resolve the deep link to a route, then render; defer network/database fetches until after the first pixel.
 - **Cache deep-link routing data** so resolving a payload to a destination is cheap.
-- **Background-app-refresh pre-warming is opportunistic, not guaranteed** — design the tap path to be fast from a cold state; treat any pre-warmed state as a bonus.
+- **System prewarming is opportunistic, not guaranteed** — design the tap path to be fast from a cold state; treat any prewarmed state as a bonus.
 - **Profile it on a real device** with the App Launch template ("Extended Launch") plus a custom signpost around the notification-handling flow; simulator timing isn't representative. Send a test push with `xcrun simctl push`.
 - Handler-side detail (categories, actions, content extensions) → cross-link `axiom-integration` (push notifications).
 

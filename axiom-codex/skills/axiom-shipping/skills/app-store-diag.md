@@ -22,8 +22,8 @@ If you see ANY of these, suspect a submission issue and use this skill:
 - Reviewer asks for demo account or more information
 
 - ❌ **FORBIDDEN** "The reviewer is wrong, let's just resubmit" / "resubmit and hope for a different reviewer"
-  - Re-read the rejection. App Review is right 95% of the time.
-  - Resubmitting without changes wastes 3-7 days per cycle.
+  - Re-read the rejection: the cited guideline and the reviewer's notes are the authoritative statement of what to fix.
+  - Resubmitting without changes wastes a full review cycle.
   - **App Review keeps the full rejection history on your submission.** A new reviewer opens the case and sees every prior citation. Unchanged resubmissions are flagged and escalated to a senior reviewer who re-checks each previously cited issue — you do not get a clean slate, you get more scrutiny.
   - If you genuinely disagree, use the appeal process (Pattern 7).
   - If the pressure is a deadline ("we can't lose our place in line"), the legitimate answer is **expedited review** (see Pattern 7), not an unchanged resubmission.
@@ -160,7 +160,7 @@ Before proceeding to a pattern:
 
 ### Pattern 1: Guideline 2.1 — App Completeness
 
-**Time cost** 3-7 days per rejection cycle
+**Time cost** 3-7 days per rejection cycle (estimate: fix, resubmit, and re-review)
 
 #### First step for crash rejections — get the reviewer's log, do not guess
 
@@ -188,17 +188,19 @@ Skipping this and guessing from the Common Causes list is the #1 way a 2.1 fix f
 
 #### Diagnosis
 ```bash
-# 1. Check crash logs in App Store Connect
+# 1. Check crash logs in the Xcode Organizer
 # Xcode Organizer > Crashes > Filter by version
 # Export the .ips and symbolicate with axsym. It needs that exact build's dSYM (the archive's, or
-# App Store Connect's); a rebuilt one won't match, so check images.missing in the output:
+# App Store Connect's); a rebuilt one won't match, so check images_summary.missing_count in the output:
 axsym crash --format=summary <path-to-ips>
 # The `pattern_tag` field tells you the crash class at a glance:
 #   swift_forced_unwrap → nil-unwrap on reviewer's device (often a missing locale/permission path)
 #   swift_concurrency_violation → @MainActor violation only reproducing on review hardware
 #   jetsam_oom → reviewer hit a memory ceiling your internal test devices didn't
-#   watchdog_termination → launch/main-thread hang exceeding 20s on slower review hardware
+#   watchdog_termination → launch or main-thread hang past the watchdog's time allowance (0x8badf00d)
 #   code_signing_killed → certificate/provisioning issue (not a code bug)
+#   (the Crashes organizer omits jetsam, watchdog, and invalid code-signature events; those
+#   come from the reviewer's attached log or a device)
 
 # 2. Search for placeholder strings
 grep -r "Lorem\|TODO\|FIXME\|placeholder\|sample\|test data" \
@@ -312,7 +314,7 @@ Update metadata directly in App Store Connect. No new build needed for metadata-
 6. App tracks users without ATT (App Tracking Transparency) consent
 
 #### Diagnosis
-```swift
+```
 // 1. Check: Is privacy policy URL in ASC AND accessible from within the app?
 // Both are required. In-app access is commonly missed.
 
@@ -382,7 +384,7 @@ Your privacy policy MUST specifically list:
 
 The classic call below works on every supported iOS version. For the iOS 27.2 EU expanded prompt, use `axiom-integration (skills/privacy-ux.md)`: it covers the availability gate, classic fallback, and `NSUserTrackingMarkdownUsageDescription` alongside the required plain usage description.
 
-Treat `.notDetermined` as no authorization decision, including after the user taps "Additional Information"; keep tracking disabled and do not retry from the completion handler. Eligible EU users may be re-prompted after a year even after denial, subject to device settings. A previous request is not proof that another prompt is impossible.
+Treat `.notDetermined` as no authorization decision, including after the user taps "Additional Information"; keep tracking disabled and do not retry from the completion handler. Users in eligible regions may be re-prompted after a year even after denial, subject to device settings. A previous request is not proof that another prompt is impossible.
 
 ```swift
 // Required if app tracks users across other companies' apps/websites
@@ -430,12 +432,13 @@ func requestTrackingPermission() {
 
 #### Diagnosis
 
-The rule is simple: If your app uses ANY third-party or social login service, you MUST offer Sign in with Apple as an equivalent option.
+The rule: if your app uses a third-party or social login service to set up or authenticate the user's primary account, you MUST also offer an equivalent login option that limits data collection to name and email, lets users keep their email private, and doesn't collect interactions for advertising without consent. Sign in with Apple meets all three, so it is the usual fix.
 
-**Exceptions** (SIWA not required):
-- Company-internal or employee-only apps
-- Education or enterprise apps with existing institutional auth
-- Government/tax/banking apps requiring government ID
+**Exceptions** (no other login service required):
+- The app exclusively uses your company's own account setup and sign-in
+- An alternative app marketplace (or an app from one) using a marketplace-specific login
+- Education, enterprise, or business apps that require an existing education or enterprise account
+- Apps using a government or industry-backed citizen identification system or electronic ID
 - Apps that are a client for a specific third-party service (e.g., email client)
 
 #### Fix
@@ -495,6 +498,9 @@ func checkCredentialState() {
         case .notFound:
             // Credential not found — show sign-in
             showLogin()
+        case .transferred:
+            // App moved to another developer team — migrate this user's identifier
+            break
         @unknown default:
             break
         }
@@ -505,7 +511,7 @@ func checkCredentialState() {
 #### Verification
 - SIWA button is visually equal to other login buttons (same size, same screen)
 - Full SIWA flow works: sign in, account creation, credential check
-- Handle revocation: user can revoke in Settings > Apple ID > Sign-In & Security
+- Handle revocation: user can revoke in Settings > [your name] > Sign in with Apple
 - Test account deletion flow (required since June 2022)
 
 ---
@@ -536,9 +542,8 @@ Digital goods/features → MUST use Apple IAP
   Examples: premium features, virtual currency, ad removal, content
   packs, subscription access to digital content
 
-Physical goods/services → MAY use external payment
-  Examples: physical merchandise, ride-sharing, food delivery,
-  person-to-person services
+Physical goods/services → MUST use payment other than IAP (3.1.3(e))
+  Examples: physical merchandise, ride-sharing, food delivery
 
 Certain categories → MAY use external payment (3.1.3 exceptions)
   Examples: "reader" apps (Kindle, Netflix, Spotify), one-to-one
@@ -652,6 +657,8 @@ security cms -D -i embedded.mobileprovision 2>/dev/null | head -20
 ```xml
 <!-- Encryption compliance (Info.plist) -->
 <!-- If app uses ONLY standard HTTPS (URLSession, etc.) -->
+<!-- Exempt use may still require an annual self-classification
+     report to the US Bureau of Industry and Security (BIS) -->
 <key>ITSAppUsesNonExemptEncryption</key>
 <false/>
 
@@ -659,22 +666,20 @@ security cms -D -i embedded.mobileprovision 2>/dev/null | head -20
 <key>ITSAppUsesNonExemptEncryption</key>
 <true/>
 <!-- Then upload export compliance documentation in ASC:
-     App Store Connect → My Apps → [App] → App Information →
-     Export Compliance Information → Upload documentation
-     You may also need to file an annual self-classification
-     report with the US Bureau of Industry and Security (BIS) -->
+     App Store Connect → Apps → [App] → App Information →
+     App Encryption Documentation (+) → answer questions, upload -->
 ```
 
 **Encryption decision flow**:
 1. Does your app use ONLY standard OS-provided HTTPS (URLSession, Alamofire)? → Set `false`, done
-2. Does your app call OpenSSL, libsodium, or custom crypto directly? → Set `true`, upload BIS docs
-3. Does your app implement proprietary encryption protocols? → Set `true`, upload BIS docs
-4. Unsure? → Run `strings YourApp | grep -i "openssl\|libcrypto\|CCCrypt"` to check
+2. Does your app use an industry-standard algorithm not provided by the OS (e.g. via OpenSSL or libsodium)? → Set `true`, upload a French encryption declaration if you distribute in France
+3. Does your app implement proprietary encryption protocols? → Set `true`, upload a US CCATS (plus the French declaration if you distribute in France)
+4. Unsure? → Run `strings YourApp | grep -i "openssl\|libcrypto"` to check
 
 ```bash
 # Validate before submitting
 # Xcode: Product → Archive → Distribute App → Validate App
-# Catches ~80% of binary rejection causes
+# Catches signing, entitlement, icon and Info.plist problems before upload
 
 # Clean build if signing issues: delete only this project's DerivedData folder
 # (scoped script: axiom-build build-debugging, Issue 1)
@@ -710,7 +715,7 @@ security cms -D -i embedded.mobileprovision 2>/dev/null | head -20
 When the pressure is "we have a launch date / we can't lose our place in the queue," the appeal is the wrong tool (deadlines are not App Review's concern and saying so weakens the appeal). The legitimate, named answer is **expedited review**:
 
 - Request at developer.apple.com/contact/app-store/?topic=expedite
-- Fix the cited issues properly FIRST, then request expedited review on the corrected submission — a 1-3 day turnaround instead of standard 3-7 days, with no loss of queue position.
+- Fix the cited issues properly FIRST, then request expedited review on the corrected submission. (Apple reports standard review already handles at least 50% of submissions within 24 hours and 90% within 48 hours; expedite matters when even that is too slow.)
 - Valid grounds: time-sensitive event tied to the release, critical bug fix for live users, security patch.
 - Use it sparingly — Apple tracks expedite usage and may deny future requests if abused. It is not a way to skip the fix; it is a way to ship a real fix faster.
 
@@ -790,8 +795,8 @@ If appeal is denied:
 
 #### What it really means
 
-- **4.2** (#3 most common rejection): "Your app doesn't do enough to justify existing as a native app" — not enough value beyond what a website provides.
-- **4.3** (#2 most common rejection): "Your app looks too similar to another app, or is template-generated." Apple actively fights template-mill spam.
+- **4.2**: "Your app doesn't do enough to justify existing as a native app" — not enough value beyond what a website provides.
+- **4.3**: "Your app looks too similar to another app, or is template-generated." Apple actively fights template-mill spam.
 
 #### Detection — is this really a 4.2/4.3?
 
@@ -1115,7 +1120,7 @@ so future submissions include accurate disclosure from the start."
 
 **Problem** Developer reads "Guideline 5.1" and assumes they know the issue without reading the full explanation.
 
-**Why it fails** Guideline 5.1 covers privacy policy, purpose strings, privacy manifest, tracking, AND data collection disclosure. The rejection message tells you exactly which aspect failed. Guessing the wrong one wastes a full review cycle (3-7 days).
+**Why it fails** Guideline 5.1 covers privacy policy, purpose strings, privacy manifest, tracking, AND data collection disclosure. The rejection message tells you exactly which aspect failed. Guessing the wrong one wastes a full review cycle.
 
 **Fix**: Copy the FULL rejection text. Highlight every specific requirement mentioned. Map each one to the fix before writing any code.
 
@@ -1131,7 +1136,7 @@ so future submissions include accurate disclosure from the start."
 
 **Problem** "Maybe a different reviewer will approve it."
 
-**Why it fails** Reviewers see the rejection history. Unchanged resubmissions get the same result or escalated to senior reviewers. Each wasted cycle costs 3-7 days.
+**Why it fails** Reviewers see the rejection history. Unchanged resubmissions get the same result or escalated to senior reviewers. Each wasted cycle costs a full review round.
 
 **Fix**: Always make at least the changes the reviewer requested. If you believe the rejection is wrong, reply in ASC with evidence first.
 
@@ -1163,7 +1168,7 @@ so future submissions include accurate disclosure from the start."
 
 **Problem** Developer doesn't know about or doesn't use expedited review for critical situations.
 
-**Why it fails** Waiting 3-7 days for standard review when a 1-day expedited review is available for legitimate reasons.
+**Why it fails** Standard review (Apple: at least 50% within 24 hours, 90% within 48 hours) can still miss a critical fix or event date that expedited review exists for.
 
 **Fix**: Request expedited review at developer.apple.com/contact/app-store/?topic=expedite for: critical bug fixes, time-sensitive events, or security patches. Don't abuse it — Apple tracks usage and may deny future requests.
 
@@ -1231,7 +1236,7 @@ Design & Originality (4.2/4.3):
 
 ## Cross-References
 
-- **app-store-connect-ref** — ASC crash analysis, TestFlight feedback, metrics dashboards
+- **app-store-connect-ref** — crash reports, TestFlight feedback, and metrics (Xcode Organizer and ASC)
 - **axiom-integration** (skills/privacy-ux.md) — Privacy manifest implementation details and required reason APIs
 - **axiom-integration** (skills/storekit-ref.md) — StoreKit 2 IAP/subscription implementation
 - **axiom-accessibility** (skills/accessibility-diag.md) — Accessibility compliance (VoiceOver, Dynamic Type, WCAG)

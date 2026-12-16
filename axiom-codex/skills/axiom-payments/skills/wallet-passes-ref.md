@@ -30,25 +30,26 @@ Schema reference for `pass.json` and the PassKit consumer-side API. For the disc
 | `labelColor` | String | No | Color of field labels |
 | `expirationDate` | ISO 8601 | No | One of three auto-hide triggers (with `voided: true` and stale `relevantDate`); see `wallet-passes.md` |
 | `voided` | Boolean | No | If true, pass is hidden from main list |
-| `relevantDate` | ISO 8601 | No | Lock-screen relevance trigger |
+| `relevantDate` | ISO 8601 | No | Lock-screen relevance trigger; deprecated in favor of `relevantDates` |
+| `relevantDates` | Array | No | iOS 18+ — `{ "date" }` or `{ "startDate", "endDate" }` intervals (multi-day events, season tickets) |
 | `locations` | Array | No | Up to 10 location objects |
 | `beacons` | Array | No | Up to 10 iBeacon objects |
 | `barcodes` | Array | No | Code formats supported on the device |
 | `nfc` | Object | No | NFC payload (requires entitlement) |
 | `webServiceURL` | URL | No | HTTPS update endpoint base |
 | `authenticationToken` | String | No | ≥16 chars; per-pass shared secret |
-| `associatedStoreIdentifiers` | Array<Number> | No | App Store IDs for cross-promotion |
-| `appLaunchURL` | URL | No | Custom URL scheme to launch your app from the pass |
+| `associatedStoreIdentifiers` | Array<Number> | No | App Store IDs of apps associated with the pass; the back of the pass links to the first compatible one |
+| `appLaunchURL` | URL | No | URL passed to that associated app at launch |
 | `userInfo` | Object | No | Application-private dictionary |
-| `sharingProhibited` | Boolean | No | If true, pass cannot be shared |
+| `sharingProhibited` | Boolean | No | If true, removes the Share button; doesn't prevent sharing by other means |
 | `suppressStripShine` | Boolean | No | Disable strip image shine effect |
 | `preferredStyleSchemes` | Array<String> | No | iOS 18+ — e.g. `["posterEventTicket"]` |
-| `groupingIdentifier` | String | No | Groups passes in Wallet (event tickets) |
+| `groupingIdentifier` | String | No | Groups related boarding passes or event tickets in Wallet |
 | `semantics` | Object (semantic tags) | No | Rich metadata; required for posterEventTicket |
 
 ## Pass Style Keys (Mutually Exclusive)
 
-Exactly one of these top-level keys appears, carrying a `PassFields` dictionary — with one exception: `posterGeneric` may appear *alongside* `generic` as a deliberate fallback (below):
+Exactly one of these top-level keys appears, carrying a `PassFields` dictionary — with one exception: `posterGeneric` may appear *alongside* a legacy style key as a deliberate fallback (below):
 
 | Style Key | Use |
 |-----------|-----|
@@ -60,7 +61,7 @@ Exactly one of these top-level keys appears, carrying a `PassFields` dictionary 
 | `posterGeneric` `OS27` | Poster-style catch-all: background image, primary logo, header/primary fields, one footer field, optional barcode |
 | Plus iOS 18+ `posterEventTicket` declared via `preferredStyleSchemes` rather than a separate top-level key (the underlying style is still `eventTicket`) |
 
-**`posterGeneric` fallback (WWDC 2026-209)**: include the existing `generic` style key *alongside* `posterGeneric`, with relevant fields under each — devices on iOS 26 and earlier render the `generic` face, iOS 27 renders the poster.
+**`posterGeneric` fallback (WWDC 2026-209)**: include a legacy style key *alongside* `posterGeneric`, with relevant fields under each — WWDC recommends `generic`, and Apple's docs also name `storeCard`, `eventTicket` or `coupon` as examples. Wallet prefers `posterGeneric` when present, so devices on iOS 27 render the poster and devices on iOS 26 and earlier render the legacy face.
 
 **Semantic boarding pass (iOS/watchOS 26+)**: `preferredStyleSchemes: ["semanticBoardingPass"]` on a `boardingPass` whose `transitType` is `PKTransitTypeAir`, plus the required semantic tags, gets live flight status, gate and baggage updates in Wallet. Omit any required tag and the pass falls back to the legacy boarding pass. List your App Store ID in `associatedStoreIdentifiers` to suppress Wallet's own Live Activity. See /walletpasses/creating-an-airline-boarding-pass-using-semantic-tags.
 
@@ -91,11 +92,12 @@ Each style dictionary uses these field arrays:
 | `secondaryFields` | Below primary |
 | `auxiliaryFields` | Below secondary; smaller |
 | `footerFields` `OS27` | `posterGeneric` footer; if you include more than one, only the first is displayed |
+| `additionalInfoFields` | Additional Info section below the pass (iOS 18+) |
 | `backFields` | Pass back side; tap pass info to view |
 
-Apple Watch displays `primaryFields`, `secondaryFields`, and `auxiliaryFields`, plus the footer image and barcode. Stacked iPhone view shows only `headerFields`.
+Apple Watch displays `headerFields`, `primaryFields`, `secondaryFields`, and `auxiliaryFields`, plus the footer image and barcode. The thumbnail image and the back of the pass don't appear. The HIG says watchOS crops the strip image "in every style", but Apple's posterGeneric article says Watch doesn't show a poster generic pass's strip (banner) image at all, so keep essential content out of the strip image either way. Stacked iPhone view shows only `headerFields`.
 
-For iOS 18+ `posterEventTicket` rendering, additional structured event content lives in the top-level `semantics` object, not a separate field array. See `wallet-passes.md` § "iOS 18 Poster Event Ticket Migration".
+For iOS 18+ `posterEventTicket` rendering, most structured event content lives in the top-level `semantics` object. See `wallet-passes.md` § "iOS 18 Poster Event Ticket Migration".
 
 ## Field Dictionary Keys
 
@@ -115,7 +117,7 @@ For iOS 18+ `posterEventTicket` rendering, additional structured event content l
 | `key` | String | Required; unique within pass |
 | `label` | String | Display label (often a localization key) |
 | `value` | String / Number | The displayed value |
-| `attributedValue` | String | HTML-subset alternative; underline / link / font-style only |
+| `attributedValue` | String | Overrides `value`; the only supported HTML tag is `<a href>` |
 | `changeMessage` | String | `%@` placeholder for the new value; shown on update notification |
 | `dateStyle` | String | `PKDateStyleNone`, `PKDateStyleShort`, `PKDateStyleMedium`, `PKDateStyleLong`, `PKDateStyleFull` |
 | `timeStyle` | Same | Same options for time component |
@@ -137,21 +139,22 @@ Apple-defined keys that give Wallet rich data for: lock-screen suggestions, Live
 | `venueName`, `venueLocation`, `venueEntrance`, `venueRoom`, `venueRegionName`, `venuePhoneNumber` | event |
 | `performerNames` | event |
 | `artistIDs` | event |
-| `leftTeamName`, `rightTeamName`, `homeTeamLocation`, `awayTeamLocation` | sports event |
+| `homeTeamName`, `awayTeamName`, `homeTeamLocation`, `awayTeamLocation` | sports event |
 | `seats` | event (array of seat dictionaries) |
 | `airlineCode`, `flightNumber`, `flightCode` | boarding (air) |
 | `departureLocation`, `destinationLocation`, `departureAirportCode`, `destinationAirportCode`, `departureGate`, `destinationGate`, `departureTerminal`, `destinationTerminal` | boarding (air) |
-| `departureDate`, `arrivalDate`, `originalDepartureDate`, `currentDepartureDate` | boarding (any) |
+| `originalDepartureDate`, `currentDepartureDate`, `originalArrivalDate`, `currentArrivalDate` | boarding (any) |
 | `boardingGroup`, `boardingSequenceNumber` | boarding |
 | `transitProvider`, `vehicleName`, `vehicleNumber`, `vehicleType` | boarding |
 | `passengerName` | boarding (PersonNameComponents) |
-| `currencyCode`, `totalPrice`, `balance` | store card / generic |
+| `totalPrice` | any pass (currency amount: `amount` + `currencyCode`) |
+| `balance` | store card only (currency amount: `amount` + `currencyCode`) |
 | `additionalTicketAttributes` | event |
-| `wifiAccess` | hotel-like passes |
+| `wifiAccess` | any pass |
 
 A `seats` entry typically contains: `seatSection`, `seatRow`, `seatNumber`, `seatIdentifier`, `seatType`, `seatDescription`.
 
-Refer to `/walletpasses/passsemantics` (and per-tag pages) for the full enumeration. Sparse `semantics` = sparse Wallet event guide.
+Refer to `/walletpasses/semantictags` for the full enumeration. Sparse `semantics` = sparse Wallet event guide.
 
 ## Barcodes Array
 
@@ -172,11 +175,14 @@ Refer to `/walletpasses/passsemantics` (and per-tag pages) for the full enumerat
 | `PKBarcodeFormatPDF417` | 2D PDF417 |
 | `PKBarcodeFormatAztec` | 2D Aztec |
 | `PKBarcodeFormatCode128` | 1D Code128 |
+| `PKBarcodeFormatEAN13` `OS27` | 1D EAN-13 |
+| `PKBarcodeFormatCode39` `OS27` | 1D Code 39 |
 | `PKBarcodeFormatCodabar` `OS27` | 1D Codabar |
+| `PKBarcodeFormatI2of5` `OS27` | 1D Interleaved 2 of 5 (ITF) |
 
-Use the `barcodes` **array** (iOS 9+). The deprecated singular `barcode` key still exists for backward compatibility but doesn't render on iOS 9+. Always provide an array even if it has one element.
+Use the `barcodes` **array** (iOS 9+). The deprecated singular `barcode` key still exists for backward compatibility but doesn't render on iOS 9+. Always provide an array even if it has one element. The system uses the first barcode in the array that the device can display.
 
-iOS 27 adds four 1D barcode types: EAN-13, Code 39, Codabar (`PKBarcodeFormatCodabar` — the spelling shown in WWDC 2026-209; see /walletpasses for the other three format strings), and ITF. **Fallback**: devices on iOS 26 and earlier render *no barcode* if the array contains only new types — list barcodes in priority order with a legacy format (e.g. QR) last. When multiple formats aren't an option, surface the credential number in a `primaryField` or `headerField` and train front-line staff for manual entry, so an unscannable pass never blocks a customer:
+iOS 27 adds four 1D barcode types: EAN-13, Code 39, Codabar, and ITF (format strings in the table above). **Fallback**: devices on iOS 26 and earlier render *no barcode* if the array contains only new types — list barcodes in priority order with a legacy format (e.g. QR) last. When multiple formats aren't an option, surface the credential number in a `primaryField` or `headerField` and train front-line staff for manual entry, so an unscannable pass never blocks a customer:
 
 ```json
 "barcodes": [
@@ -306,18 +312,18 @@ silently drops passes the user asked for.
 | Notification | Trigger |
 |--------------|---------|
 | `PKPassLibraryDidChange` | Library contents changed |
-| `PKPassLibraryRemoteSecureElementPassesDidChange` | Paired-device Secure Element pass state changed (formerly RemotePaymentPasses, renamed when payment-pass APIs generalized to Secure Element) |
+| `PKPassLibraryRemotePaymentPassesDidChange` | Paired-device (remote) payment / Secure Element passes changed — the notification kept its `RemotePaymentPasses` name even though the property it tracks is now `remoteSecureElementPasses` |
 
 `PKPassLibraryNotificationKey` cases identify what changed inside the userInfo dictionary.
 
 ## PKAddPassesViewController
 
 ```swift
-let controller = PKAddPassesViewController(pass: pass)
+guard let controller = PKAddPassesViewController(pass: pass) else { return }
 present(controller, animated: true)
 ```
 
-System UI to review-then-add. Initialize with one `PKPass` or use `init(passes:)` for multiple. Conform to `PKAddPassesViewControllerDelegate` to learn when the user finishes.
+System UI to review-then-add. Initialize with one `PKPass` or use `init(passes:)` for multiple — both are failable. Conform to `PKAddPassesViewControllerDelegate` to learn when the user finishes.
 
 `OS27` adds three initializers that skip the `PKPass` step, mirroring the `PKPassLibrary` intake
 shapes above — use the one matching what you already hold when a call returns `.shouldReviewPasses`:
@@ -332,7 +338,8 @@ All three are **failable** and **iOS / visionOS 27 only** (`unavailable` on watc
 means the bytes did not parse, which is where a malformed archive surfaces now that you are no longer
 constructing `PKPass` values yourself.
 
-For SwiftUI, `AddPassToWalletButton(action:)` wraps this.
+For SwiftUI, `AddPassToWalletButton(_ passes:onCompletion:)` presents the add-passes flow itself and
+reports the result as `didAdd`; `AddPassToWalletButton(action:)` is a plain button for a custom action.
 
 ## Image Filename + Dimension Reference
 
@@ -342,10 +349,10 @@ Required and optional images (PNG only; @2x and @3x variants):
 |----------|--------------|-------|
 | `icon.png` (`@2x`, `@3x`) | All | Used in notifications + email + lock screen |
 | `logo.png` (`@2x`, `@3x`) | All | Top-of-pass branding |
-| `strip.png` (`@2x`, `@3x`) | event ticket / coupon | Strip across the card |
-| `background.png` (`@2x`, `@3x`) | event ticket | Full-bleed background; blurred on lock screen |
+| `strip.png` (`@2x`, `@3x`) | event ticket / coupon / store card | Behind the primary fields |
+| `background.png` (`@2x`, `@3x`) | event ticket | Full-bleed background behind the pass front; cropped and blurred |
 | `thumbnail.png` (`@2x`, `@3x`) | generic / event | Right side of pass |
-| `footer.png` (`@2x`, `@3x`) | boarding pass | Below the strip |
+| `footer.png` (`@2x`, `@3x`) | boarding pass | Near the barcode |
 
 For exact pixel dimensions per asset and per pass style, see the Wallet HIG (`/design/human-interface-guidelines/wallet`) "Image dimensions" section. Apple updates these — pin the doc, not the numbers.
 
@@ -387,30 +394,31 @@ Limits: up to 10 passes, max 150 MB total.
 
 | View | Purpose |
 |------|---------|
-| `AddPassToWalletButton(action:)` | Add to Apple Wallet (`_PassKit_SwiftUI`) |
+| `AddPassToWalletButton(_:onCompletion:)` | Add to Apple Wallet; presents the add flow for `[PKPass]` (`_PassKit_SwiftUI`) |
+| `AddPassToWalletButton(action:)` | Add to Apple Wallet with a custom action (`_PassKit_SwiftUI`) |
 | `VerifyIdentityWithWalletButton(_:action:)` | Verify with Wallet (`_PassKit_SwiftUI`; see `axiom-security (skills/digital-credentials.md)`) |
 
 Use these instead of CSS-styled custom buttons; they handle localization and HIG compliance.
 
-`AddOrderToWalletButton` is **not** a PassKit button — it lives in **FinanceKitUI** (iOS 17+, iOS-only) and takes `AddOrderToWalletButton(signedArchive: Data, onCompletion: @escaping (Result<FinanceStore.SaveOrderResult, Error>) -> Void)`, not an `action:` closure. See `wallet-orders.md`.
+`AddOrderToWalletButton` is **not** a PassKit button — it lives in **FinanceKitUI** (iOS-only) and takes `AddOrderToWalletButton(signedArchive: Data, onCompletion: @escaping (Result<FinanceStore.SaveOrderResult, Error>) -> Void)`, not an `action:` closure. See `wallet-orders.md`.
 
 ## Web Service Endpoint Schemas
 
 | Endpoint | Method | Request | Response |
 |----------|--------|---------|----------|
-| `/v1/devices/{deviceLibraryIdentifier}/registrations/{passTypeIdentifier}/{serialNumber}` | POST | `{ pushToken }` | 200 (registered) / 200 (already registered) / 401 |
-| Same | DELETE | - | 200 |
-| `/v1/devices/{deviceLibraryIdentifier}/registrations/{passTypeIdentifier}` | GET | `?passesUpdatedSince={tag}` | `{ lastUpdated, serialNumbers: [...] }` |
-| `/v1/passes/{passTypeIdentifier}/{serialNumber}` | GET | - | Updated `.pkpass` (binary, `application/vnd.apple.pkpass`) |
+| `/v1/devices/{deviceLibraryIdentifier}/registrations/{passTypeIdentifier}/{serialNumber}` | POST | `{ pushToken }` | 201 (registered) / 200 (already registered) / 401 |
+| Same | DELETE | - | 200 / 401 |
+| `/v1/devices/{deviceLibraryIdentifier}/registrations/{passTypeIdentifier}` | GET | `?passesUpdatedSince={tag}` | 200 `{ lastUpdated, serialNumbers: [...] }` / 204 (none) |
+| `/v1/passes/{passTypeIdentifier}/{serialNumber}` | GET | - | Updated `.pkpass` (binary, `application/vnd.apple.pkpass`) / 401 |
 | `/v1/log` | POST | `{ logs: [...] }` | 200 |
 
-All endpoints validate `Authorization: ApplePass <authenticationToken>` header. The token is the per-pass `authenticationToken` from `pass.json`.
+Register, unregister and pass-fetch carry the `Authorization: ApplePass <authenticationToken>` header — the per-pass `authenticationToken` from `pass.json`; validate it. The serial-numbers list call carries no token: authenticate it by the `deviceLibraryIdentifier` the device sent when it registered.
 
-The pass-fetch endpoint (`GET /v1/passes/...`) supports conditional response headers — return `If-Modified-Since` / `Last-Modified` to avoid serving unchanged passes.
+Support HTTP caching on the pass-fetch endpoint: honor the request's `If-Modified-Since` and return `304 Not Modified` when the pass hasn't changed.
 
 ## Resources
 
-**Docs**: /walletpasses, /walletpasses/pass, /walletpasses/passfields, /walletpasses/passfieldcontent, /walletpasses/passsemantics, /walletpasses/building-a-pass, /walletpasses/creating-the-source-for-a-pass, /walletpasses/distributing-and-updating-a-pass, /walletpasses/adding-a-web-service-to-update-passes, /walletpasses/creating-an-airline-boarding-pass-using-semantic-tags, /walletpasses/creating-a-coupon-pass, /walletpasses/creating-an-event-pass-using-semantic-tags, /walletpasses/creating-a-generic-pass, /walletpasses/creating-a-store-card-pass, /passkit/pkpasslibrary, /passkit/pkaddpassesviewcontroller, /passkit/pkaddpassbutton
+**Docs**: /walletpasses, /walletpasses/pass, /walletpasses/passfields, /walletpasses/passfieldcontent, /walletpasses/semantictags, /walletpasses/building-a-pass, /walletpasses/creating-the-source-for-a-pass, /walletpasses/distributing-and-updating-a-pass, /walletpasses/adding-a-web-service-to-update-passes, /walletpasses/creating-an-airline-boarding-pass-using-semantic-tags, /walletpasses/creating-a-coupon-pass, /walletpasses/creating-an-event-pass-using-semantic-tags, /walletpasses/creating-a-poster-generic-pass, /walletpasses/creating-a-store-card-pass, /passkit/pkpasslibrary, /passkit/pkaddpassesviewcontroller, /passkit/pkaddpassbutton
 
 **Archived**: library/archive/documentation/UserExperience/Conceptual/PassKit_PG (manifest hashing, PKCS #7 details, Table 4-2 relevance rules)
 

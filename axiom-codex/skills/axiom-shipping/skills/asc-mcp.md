@@ -103,7 +103,7 @@ No `--workers` flag → all 35 workers, 502 tools, ~60K tokens of schema when th
 | `xcode_cloud_products_delete`, `xcode_cloud_workflows_delete` | default preview → latest receipt + exact name and counts from that preview + `confirm_permanent_deletion: true` |
 
 - A failed write with `retrySafe: false`, `operationCommitState: unknown | committed_unverified`, or `write_outcome: not_confirmed` may already be applied → run the returned inspection step before retrying. A blind retry duplicates versions, submissions, or build runs.
-- POST, PATCH, DELETE retry only on 401 (after a token refresh) and 429 — never after an ambiguous transport or 5xx failure. GET and PUT also retry 408 and 5xx.
+- POST, PATCH, DELETE retry only on 401 (after a token refresh) and 429 — never after an ambiguous transport or 5xx failure. GET and PUT also retry transport failures and 408, 500, 502, 503 and 504.
 
 ## Workflow: Release Pipeline
 
@@ -273,7 +273,7 @@ API 4.4.1 versions IAP and subscription metadata. The legacy `iap_submit_for_rev
 
 ## When asc-mcp is NOT Available
 
-- **Crash analysis**: Xcode Organizer (`axiom-shipping (skills/testflight-triage.md)`) or the App Store Connect web dashboard (`axiom-shipping (skills/app-store-connect-ref.md)`)
+- **Crash analysis**: Xcode Organizer (`axiom-shipping (skills/testflight-triage.md)`); TestFlight crash feedback and per-version crash counts are in the App Store Connect website (`axiom-shipping (skills/app-store-connect-ref.md)`)
 - **TestFlight distribution**: Xcode → Product → Archive → Distribute, or `xcodebuild` + `altool`
 - **Review management**: App Store Connect web dashboard
 - **Submission**: Xcode → Product → Archive → Distribute to App Store

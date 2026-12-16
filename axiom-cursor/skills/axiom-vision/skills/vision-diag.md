@@ -25,7 +25,7 @@ Symptoms that indicate Vision-specific issues:
 | Subject not detected at all | Edge of frame, poor lighting, very small subject |
 | Hand landmarks intermittently nil | Hand near edge, parallel to camera, glove/occlusion |
 | Body pose skipped frames | Person bent over, upside down, flowing clothing |
-| **UI freezes ~1s during processing** | **Vision running on main thread — App Review rejects this; never run Vision on the main thread** |
+| **UI freezes ~1s during processing** | **Vision running on main thread — never run Vision on the main thread** |
 | Overlays in wrong position | Coordinate conversion (normalized + lower-left vs top-left) |
 | Person segmentation misses people | >4 people in scene (instance mask limit) |
 | Low FPS in camera feed | `maximumHandCount` too high, not dropping frames |
@@ -418,7 +418,7 @@ if let faces = request.results as? [VNFaceObservation] {
 
 **Diagnostic** (Step 3 above confirms main thread)
 
-**Red Flag — "run it on the main thread, it's fast"**: Vision requests routinely take 200ms–1s+ on real images, and longer on older devices. `perform` is synchronous and blocks the calling thread for its full duration. A 1-second main-thread stall is a visible freeze and a documented App Review rejection reason — never run Vision on the main thread, regardless of how fast it looks on your dev device. The modern `ImageRequestHandler.perform` is `async`, which keeps this off the main actor by construction (see Modern API note).
+**Red Flag — "run it on the main thread, it's fast"**: Vision requests routinely take 200ms–1s+ on real images, and longer on older devices. `perform` is synchronous and blocks the calling thread for its full duration. A 1-second main-thread stall is a visible freeze, and a freeze a reviewer hits can be rejected as a bug under Guideline 2.1 — never run Vision on the main thread, regardless of how fast it looks on your dev device. The modern `ImageRequestHandler.perform` is `async`, which keeps this off the main actor by construction (see Modern API note).
 
 **Fix**:
 

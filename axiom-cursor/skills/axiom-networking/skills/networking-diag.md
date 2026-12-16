@@ -36,10 +36,9 @@ To *condition* a slow/lossy network for tests without sudo (in-process `URLProto
 **ALWAYS run these commands FIRST** (before changing code):
 
 ```swift
-// 1. Enable Network.framework logging
-// Add to Xcode scheme: Product → Scheme → Edit Scheme → Arguments
-// -NWLoggingEnabled 1
-// -NWConnectionLoggingEnabled 1
+// 1. Read Network.framework's own logging
+// It writes to the unified log: open Console.app, select the device, filter on your process.
+// (There is no -NWLoggingEnabled / -NWConnectionLoggingEnabled launch argument.)
 
 // 2. Check connection state history
 connection.stateUpdateHandler = { state in
@@ -47,10 +46,12 @@ connection.stateUpdateHandler = { state in
     // Log every state transition with timestamp
 }
 
-// 3. Check TLS configuration
-// If using custom TLS parameters:
-print("TLS version: \(tlsParameters.minimumTLSProtocolVersion)")
-print("Cipher suites: \(tlsParameters.tlsCipherSuites ?? [])")
+// 3. Check what TLS actually negotiated (once .ready)
+if let tls = connection.metadata(definition: NWProtocolTLS.definition) as? NWProtocolTLS.Metadata {
+    let sec = tls.securityProtocolMetadata
+    print("TLS version: \(sec_protocol_metadata_get_negotiated_tls_protocol_version(sec))")
+    print("Cipher suite: \(sec_protocol_metadata_get_negotiated_tls_ciphersuite(sec))")
+}
 
 // 4. Test with packet capture (Charles Proxy or Wireshark)
 // On device: Settings → WiFi → (i) → Configure Proxy → Manual
@@ -84,7 +85,7 @@ Before changing ANY code, identify ONE of these:
 1. If stuck in .preparing AND network is available → DNS failure (check nslookup)
 2. If .waiting immediately AND Airplane Mode is off → Interface-specific issue (cellular blocked)
 3. If .failed POSIX 61 → Server issue (check server logs)
-4. If .failed with TLS error -9806 → Certificate validation (check with openssl)
+4. If .failed with a certificate TLS error (-9807, -9808, -9812, -9813, -9814, -9815, -9843) → Certificate validation (check with openssl)
 5. If .ready but data not arriving → Framing or receiver issue (enable packet capture)
 
 #### If diagnostics are contradictory or unclear
@@ -95,7 +96,7 @@ Before changing ANY code, identify ONE of these:
 
 ## Decision Tree
 
-Use this to reach the correct diagnostic pattern in 2 minutes:
+Use this to reach the correct diagnostic pattern in 2 minutes. Patterns 1a, 2b, 3a, 4a, 5a, 6a, 6b and 7a are written out below; for every other pattern the leaf names the cause to check, and there is no separate section.
 
 ```
 Network problem?
@@ -123,8 +124,8 @@ Network problem?
 │
 ├─ Connection reaches .ready, then fails?
 │  ├─ Fails immediately after .ready?
-│  │  ├─ TLS error -9806? → Pattern 2b (Certificate Validation)
-│  │  ├─ TLS error -9801? → Pattern 2b (Protocol Version)
+│  │  ├─ Certificate TLS error (-9807, -9808, -9812, -9813, -9814, -9815, -9843)? → Pattern 2b (Certificate Validation)
+│  │  ├─ TLS error -9801? → Pattern 2b (Cipher/Protocol Negotiation)
 │  │  └─ POSIX error 54? → Pattern 2d (Connection Reset)
 │  │
 │  ├─ Fails after network change (WiFi → cellular)?
@@ -171,7 +172,7 @@ Network problem?
 │  ├─ High CPU usage?
 │  │  ├─ Not using batch for UDP? → Pattern 4c (Batching)
 │  │  ├─ Too many small sends? → Pattern 4c (Coalescing)
-│  │  └─ Using sockets instead of Network.framework? → Migrate (30% CPU savings)
+│  │  └─ Using sockets instead of Network.framework? → Migrate (user-space networking on iOS/tvOS: no socket copy or extra context switch)
 │  │
 │  └─ Memory growing?
 │     ├─ Not releasing connections? → Pattern 4d (Connection Leaks)
@@ -241,8 +242,7 @@ Before proceeding to a pattern:
 
 #### Diagnosis
 ```swift
-// Enable DNS logging
-// -NWLoggingEnabled 1
+// Watch DNS activity in Console.app (Network.framework logs to the unified log)
 
 // Check DNS resolution manually
 // Terminal: nslookup example.com
@@ -306,9 +306,11 @@ let connection = NWConnection(
 
 #### Symptom
 - Connection reaches .ready briefly, then .failed immediately
-- Error: `-9806` (kSSLPeerCertInvalid)
-- Error: `-9807` (kSSLPeerCertExpired)
-- Error: `-9801` (kSSLProtocol)
+- Error: `-9807` (errSSLXCertChainInvalid — invalid certificate chain)
+- Error: `-9814` (errSSLCertExpired — chain has an expired cert)
+- Other certificate errors: `-9808` (errSSLBadCert), `-9812` (errSSLUnknownRootCert — untrusted root), `-9813` (errSSLNoRootCert — chain not verified by a root), `-9815` (errSSLCertNotYetValid), `-9843` (errSSLHostNameMismatch)
+- Error: `-9806` (errSSLClosedAbort — connection closed via error)
+- Error: `-9801` (errSSLNegotiation — cipher suite negotiation failure)
 - Works on some servers, fails on others
 
 #### Diagnosis
@@ -375,7 +377,7 @@ let connection = NWConnection(host: "dev-server.example.com", port: 443, using: 
 
 `sec_protocol_metadata_copy_peer_public_key(_:)` returns a `dispatch_data_t` of the raw public key, NOT a `SecCertificate`. Passing it to `SecCertificateCopyData(_:)` (which requires a `SecCertificateRef`) is a type error. Choose public-key pinning OR certificate pinning, not a hybrid of the two.
 
-#### Option A — Public-key pinning (compare raw SPKI bytes)
+#### Option A — Public-key pinning (compare raw public-key bytes, not an SPKI structure)
 ```swift
 let tlsOptions = NWProtocolTLS.Options()
 
@@ -388,7 +390,7 @@ sec_protocol_options_set_verify_block(
             return
         }
         let peerKeyData = peerKey as AnyObject as! Data  // dispatch_data_t bridges to Data
-        let pinnedKeyData = Data(/* your pinned SPKI bytes */)
+        let pinnedKeyData = Data(/* your pinned raw public-key bytes */)
 
         complete(peerKeyData == pinnedKeyData)  // never call SecCertificateCopyData on a key
     },
@@ -673,8 +675,9 @@ let host = "192.168.1.100" // Fails on IPv6-only cellular
 // ❌ WRONG — Forcing IPv4
 /*
 let parameters = NWParameters.tcp
-parameters.requiredInterfaceType = .wifi
-parameters.ipOptions.version = .v4 // Fails on IPv6-only
+if let ip = parameters.defaultProtocolStack.internetProtocol as? NWProtocolIP.Options {
+    ip.version = .v4 // Fails on IPv6-only
+}
 */
 
 // ✅ CORRECT — Use hostname, let framework handle IPv4/IPv6
@@ -768,7 +771,7 @@ git diff v4.1 v4.2 -- NetworkClient.swift
 // Enable logging on production builds (emergency flag):
 #if PRODUCTION
 if UserDefaults.standard.bool(forKey: "EnableNetworkLogging") {
-    // -NWLoggingEnabled 1
+    // Log connection states and NWError values with os.Logger
 }
 #endif
 
@@ -785,7 +788,7 @@ let parameters = NWParameters.tls
 
 // v4.2:
 let tlsOptions = NWProtocolTLS.Options()
-tlsOptions.minimumTLSProtocolVersion = .TLSv13 // ← SMOKING GUN
+sec_protocol_options_set_min_tls_protocol_version(tlsOptions.securityProtocolOptions, .TLSv13) // ← SMOKING GUN
 let parameters = NWParameters(tls: tlsOptions)
 ```
 
@@ -796,7 +799,7 @@ let parameters = NWParameters(tls: tlsOptions)
 ```swift
 // Fix: Support both TLS 1.2 and TLS 1.3
 let tlsOptions = NWProtocolTLS.Options()
-tlsOptions.minimumTLSProtocolVersion = .TLSv12 // ✅ Support older infrastructure
+sec_protocol_options_set_min_tls_protocol_version(tlsOptions.securityProtocolOptions, .TLSv12) // ✅ Support older infrastructure
 // TLS 1.3 will still be used where supported (automatic negotiation)
 let parameters = NWParameters(tls: tlsOptions)
 ```
@@ -832,7 +835,7 @@ Mitigation now: Telling affected users to update immediately when available.
 Root cause: TLS version requirement changed in v4.2 (TLS 1.3 only).
 15% of users behind infrastructure that doesn't support TLS 1.3.
 
-Technical fix: Set tlsOptions.minimumTLSProtocolVersion = .TLSv12
+Technical fix: Set the minimum TLS version to .TLSv12 (sec_protocol_options_set_min_tls_protocol_version)
 This allows backward compatibility while still using TLS 1.3 where supported.
 
 Testing: Verified fix on user's network (enterprise VPN with old proxy).
@@ -876,13 +879,15 @@ Updates: I'll notify you every 30 minutes.
 
 ## Quick Reference Table
 
+Only patterns 1a, 2b, 3a, 4a, 5a, 6a, 6b and 7a have their own sections; for the other pattern IDs, the Likely Cause and First Check columns are the guidance.
+
 | Symptom | Likely Cause | First Check | Pattern | Fix Time |
 |---------|--------------|-------------|---------|----------|
 | Stuck in .preparing | DNS failure | `nslookup hostname` | 1a | 10-15 min |
 | .waiting immediately | No connectivity | Airplane Mode? | 1b | 5 min |
 | .failed POSIX 61 | Connection refused | Server listening? | 1c | 5-10 min |
 | .failed POSIX 50 | Network down | Check interface | 1d | 5 min |
-| TLS error -9806 | Certificate invalid | `openssl s_client` | 2b | 15-20 min |
+| TLS error -9807, -9808, -9812 to -9815, -9843 | Certificate validation | `openssl s_client` | 2b | 15-20 min |
 | Data not received | Framing problem | Packet capture | 3a | 20-30 min |
 | Partial data | Min/max bytes wrong | Check receive() params | 3b | 10 min |
 | Latency increasing | TCP congestion | contentProcessed pacing | 4a | 15-25 min |
@@ -900,14 +905,13 @@ Updates: I'll notify you every 30 minutes.
 
 **Time cost** 5-15 minutes
 
-ATS enforces HTTPS for all connections by default. ATS failures are silent — connections fail with generic errors, no ATS-specific message in console.
+ATS enforces HTTPS for URLSession connections by default. The request fails with -1022, which names ATS, or with a generic-looking -1200; ATS also prints a console message naming the blocked load — check the console before guessing.
 
 ### Pattern 6a: HTTP Blocked by ATS
 
 #### Symptom
 - URLSession request fails with `NSURLErrorSecureConnectionFailed` (-1200) or `NSURLErrorAppTransportSecurityRequiresSecureConnection` (-1022)
 - Network.framework connection works but URLSession doesn't
-- No clear error message — just "connection failed"
 
 #### Diagnosis
 
@@ -920,7 +924,7 @@ nscurl --ats-diagnostics https://yourserver.com
 ```swift
 // In console, look for:
 // "App Transport Security has blocked a cleartext HTTP (http://) resource load"
-// This only appears if OS-level logging is enabled
+// ATS prints this whenever it denies a cleartext load
 ```
 
 #### Fix — Allow Specific HTTP Domain (Preferred)
@@ -988,10 +992,9 @@ ATS applies to **URLSession** and **WKWebView** connections. **Network.framework
 
 #### Symptom
 - `URLError(-1005)` "The network connection was lost" — intermittent, after backgrounding
-- First request post-`applicationDidBecomeActive` fails, subsequent retries succeed
+- First request after the app returns to the foreground fails, subsequent retries succeed
 - "Fixes itself" on cold restart (which drops the pool)
 - Both Wi-Fi and cellular affected (rules out cellular-radio-only causes)
-- Pre-iOS-13 didn't see this — Apple tightened idle-pool reaping in newer OS versions
 
 #### Diagnosis
 
@@ -1108,14 +1111,10 @@ func urlSession(_ session: URLSession, taskIsWaitingForConnectivity task: URLSes
 
 #### Fix
 ```swift
-// Add to Xcode scheme BEFORE debugging:
-// -NWLoggingEnabled 1
-// -NWConnectionLoggingEnabled 1
-
-// Or programmatically:
-#if DEBUG
-ProcessInfo.processInfo.environment["NW_LOGGING_ENABLED"] = "1"
-#endif
+// Network.framework has no logging launch argument or environment variable
+// (no -NWLoggingEnabled, no NW_LOGGING_ENABLED). It logs to the unified log:
+// open Console.app BEFORE debugging, select the device, and filter on your process.
+// Add your own state-transition logging (Mandatory First Steps, step 2).
 ```
 
 ### Mistake 2: Testing Only on WiFi
@@ -1186,14 +1185,15 @@ if case .failed(let error) = state {
 
 **`skills/networking-discipline.md`** — Discipline-enforcing anti-patterns:
 - Red Flags: SCNetworkReachability, blocking sockets, hardcoded IPs
-- Pattern 1a: NetworkConnection with TLS (correct implementation)
-- Pattern 2a: NWConnection with proper state handling
+- NetworkConnection with TLS (correct implementation)
 - Pressure Scenarios: How to handle deadline pressure without cutting corners
+
+**`skills/networking-legacy.md`** — NWConnection completion-handler patterns (TLS, UDP batch, NWListener, discovery)
 
 ### For API Reference
 
 **`skills/network-framework-ref.md`** — Complete API documentation:
-- NetworkConnection: All 12 WWDC 2025 examples
+- NetworkConnection: All 13 WWDC 2025 code samples
 - NWConnection: Complete API with examples
 - TLV framing, Coder protocol, NetworkListener, NetworkBrowser
 - Migration strategies from sockets, URLSession, NWConnection

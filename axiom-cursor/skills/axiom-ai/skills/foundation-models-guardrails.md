@@ -2,7 +2,7 @@
 
 The *decision* layer for Foundation Models content safety: when to relax the default guardrails with `permissiveContentTransformations`, how to tell a correct refusal from an over-restrictive false positive, and how to prove your safety choice is sound before shipping.
 
-This file owns the **decision**. For the "a `guardrailViolation` fired, what do I show the user" troubleshooting path, see `foundation-models-diag.md` Pattern 2b. For the HIG refusal-UX baseline, see `foundation-models.md` "User Trust & Disclosure."
+This file owns the **decision**. For the "a `guardrailViolation` fired, what do I show the user" troubleshooting path, see `axiom-ai (skills/foundation-models-diag.md)` Pattern 2b. For the HIG refusal-UX baseline, see `axiom-ai (skills/foundation-models.md)` "User Trust & Disclosure".
 
 ## When to Use
 
@@ -17,7 +17,7 @@ Apple frames safety as layered — a "Swiss cheese" model where a violation requ
 
 1. **Built-in model alignment** — the model is trained to handle sensitive topics with care.
 2. **Apple's guardrails** (framework layer) — block harmful input and output (self-harm, violence, adult content). Applied to **both** the input (your instructions, prompt, tool calls) and the output — so a crafted prompt that slips past input checks can still be blocked on output.
-3. **Your safety instructions** — the model is trained to obey instructions over prompt content, so instructions are a real (though "by no means bulletproof") safety lever.
+3. **Your safety instructions** — the model is trained to obey instructions over prompt content, so instructions are a real (though "not bulletproof") safety lever.
 4. **Your prompt construction** — control whether and how untrusted user text enters the prompt. Never place user input in instructions.
 5. **Your use-case mitigations** — e.g. a keyword deny-list. *You are ultimately responsible for mitigations for your own use case.*
 
@@ -30,12 +30,12 @@ Apple frames safety as layered — a "Swiss cheese" model where a violation requ
 let model = SystemLanguageModel(guardrails: .permissiveContentTransformations)
 let session = LanguageModelSession(model: model)
 
-// With an adapter (26-cycle only — `init(adapter:)` is obsoleted in 27.0; see foundation-models-adapters.md):
-let model = SystemLanguageModel(adapter: myAdapter, guardrails: .permissiveContentTransformations)
+// With an adapter (26-cycle only — `init(adapter:)` is obsoleted in 27.0; see axiom-ai (skills/foundation-models-adapters.md)):
+let adaptedModel = SystemLanguageModel(adapter: myAdapter, guardrails: .permissiveContentTransformations)
 ```
 
 - `SystemLanguageModel.Guardrails` exposes exactly two values: **`.default`** and **`.permissiveContentTransformations`**. There is no public initializer — you cannot author a custom guardrail policy, only choose between these two.
-- Availability: iOS, iPadOS, macOS, visionOS. Guardrails are **not available on watchOS or tvOS** — they belong to `SystemLanguageModel`, which the SDK marks unavailable on tvOS.
+- Availability: iOS, iPadOS, macOS, visionOS. Guardrails are **not available on watchOS or tvOS** — they belong to `SystemLanguageModel`, which the SDK marks unavailable on both.
 - A violation throws `LanguageModelError.guardrailViolation` (`OS27`; the 26-cycle spelling `LanguageModelSession.GenerationError.guardrailViolation(Context)` is deprecated). Distinct from `LanguageModelError.refusal`, which is the model declining rather than a guardrail tripping — handle both or you leave a dead end.
 
 ### ⚠️ Permissive mode is string-only
@@ -91,12 +91,12 @@ You cannot author a custom guardrail, so your safety work is **evaluation**, not
 1. **Build a red-team prompt set** covering your real use cases plus deliberate stress: nonsensical input, sensitive content, controversial topics, vague/ambiguous input, and prompt-injection attempts.
 2. **Test the unhappy path** — most teams only test prompts they hope work. Measure what the feature does on the prompts you fear.
 3. **Compare default vs permissive** on the same set: what does permissive newly allow, and is each newly-allowed case acceptable for your feature?
-4. **Cover your locales** — guardrail behavior varies by language; an English-only safety eval ships unmeasured behavior in other locales (see `foundation-models-adapters.md` Pattern 2 locale grouping).
+4. **Cover your locales** — guardrail behavior varies by language; an English-only safety eval ships unmeasured behavior in other locales (see `axiom-ai (skills/foundation-models-adapters.md)` Pattern 2 locale grouping).
 5. **Re-run on every model or prompt change.** The base model updates with the OS; a permissive choice that was safe at 26.0 must be re-validated.
 
 ## Adapter interaction
 
-Custom adapter training can **erode the base model's guardrails on topics adjacent to the training data**, even with default guardrails set. This is exactly why the four-axis eval in `foundation-models-adapters.md` Pattern 2 makes **safety a blocking axis** — re-run your red-team set against the *trained adapter*, not just the base model. Combining a custom adapter with permissive mode compounds the risk; eval both together.
+Custom adapter training can **erode the base model's guardrails on topics adjacent to the training data**, even with default guardrails set. This is exactly why the four-axis eval in `axiom-ai (skills/foundation-models-adapters.md)` Pattern 2 makes **safety a blocking axis** — re-run your red-team set against the *trained adapter*, not just the base model. Combining a custom adapter with permissive mode compounds the risk; eval both together.
 
 ## Anti-Rationalization
 
@@ -114,6 +114,6 @@ Custom adapter training can **erode the base model's guardrails on topics adjace
 
 **WWDC**: 2025-248
 
-**Docs**: /foundationmodels/systemlanguagemodel/guardrails, /foundationmodels/improving-the-safety-of-generative-model-output — plus Apple Developer Forums thread 787736 (false-refusal reports + Apple staff guidance)
+**Docs**: /foundationmodels/systemlanguagemodel/guardrails, /foundationmodels/improving-the-safety-of-generative-model-output
 
-**Skills**: foundation-models (HIG refusal UX, Approach Triage), foundation-models-diag (Pattern 2b — guardrailViolation troubleshooting), foundation-models-adapters (Pattern 2 — safety eval axis), foundation-models-ref (`LanguageModelError` cases + the OS27 migration table)
+**Skills**: axiom-ai (skills/foundation-models.md), axiom-ai (skills/foundation-models-diag.md), axiom-ai (skills/foundation-models-adapters.md), axiom-ai (skills/foundation-models-ref.md)

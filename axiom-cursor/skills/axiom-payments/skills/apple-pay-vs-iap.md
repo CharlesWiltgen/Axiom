@@ -12,7 +12,7 @@ That paragraph is the entire decision in one sentence. Everything below is apply
 
 The App Review Guidelines codify it in Section 3.1.1 (IAP is required to "unlock features or functionality within your app" — premium content, subscriptions, in-game currency, full-version unlocks) and Section 3.1.3(e) (goods and services that will be **consumed outside of the app** must use other purchase methods such as Apple Pay or traditional credit card entry, not IAP).
 
-Treat the "consumed inside vs outside the app" framing throughout this skill as a heuristic that matches §3.1.1 + §3.1.3(e) in 95%+ of cases — but when in doubt, the canonical wording is the one cited in §3.1.1 ("unlock features or functionality within your app").
+Treat the "consumed inside vs outside the app" framing throughout this skill as a heuristic that matches §3.1.1 + §3.1.3(e) for most products — but when in doubt, the canonical wording is the one cited in §3.1.1 ("unlock features or functionality within your app").
 
 ## Decision Tree
 
@@ -46,7 +46,7 @@ digraph apple_pay_vs_iap {
 }
 ```
 
-Three short-circuit answers cover ~95% of cases:
+Three short-circuit answers cover most cases:
 
 1. **Selling something the customer touches or experiences in the real world** (groceries, hotel, gym membership, event ticket, ride, food delivery, donation) → **Apple Pay**.
 2. **Selling something that exists only inside your app or another digital experience** (premium features, extra levels, in-game currency, streaming subscription, news subscription, cloud storage) → **In-App Purchase**.
@@ -63,7 +63,7 @@ Three short-circuit answers cover ~95% of cases:
 | Parking, transit, tolls | Apple Pay | 3.1.3(e) |
 | Gym, club, professional association membership | Apple Pay | 3.1.3(e) |
 | Donations to nonprofits | Apple Pay (only by approved nonprofits — see "Donations" below) | 3.2.1(vi), 3.2.2(iv), HIG |
-| **One-to-one** real-time person-to-person services (tutoring, telemed, real estate tour, fitness training) | Apple Pay | 3.1.3(d) |
+| **One-to-one** real-time person-to-person services (tutoring, telemed, real estate tour, fitness training) | Apple Pay or card entry (IAP also permitted) | 3.1.3(d) |
 | **One-to-few** or **one-to-many** real-time services (group fitness class, group telemed, classroom tutoring) | IAP | 3.1.3(d) |
 | Premium app features, ad removal, themes, additional UI | IAP | 3.1.1 |
 | In-game currency, extra levels, character unlocks | IAP | 3.1.1 |
@@ -115,23 +115,23 @@ The rules above govern apps. Apple Pay on the **web** has a separate set of rule
 
 Cross-ref the full list in Resources. **AUG enforcement is independent of App Review** — Apple can disable Apple Pay on a website at any time without affecting your app status.
 
-The AUG also enforces a **parity rule**: if any other payment method appears on a page, Apple Pay must appear with at-least-equal prominence on the same page. And if `applePayCapabilities()` indicates an active card is provisioned, Apple Pay must be the **primary** displayed option (not necessarily the sole one). Hiding Apple Pay below other options is the most common AUG violation.
+The AUG also enforces a **parity rule** on websites that incorporate Apple Pay: if a page accepts other third-party payment methods, Apple Pay must appear on that page with the same prominence. And if `applePayCapabilities()` indicates an active card is provisioned, Apple Pay must be the **primary** displayed option (not necessarily the sole one). Hiding Apple Pay below other options is the most common AUG violation.
 
 ## PSP-Direct (Raw Card Entry) — When Is It Allowed?
 
 | Surface | Selling physical / service / donation | Selling digital content |
 |---------|---------------------------------------|-------------------------|
-| iOS / iPadOS / macOS / visionOS / watchOS app | **Not allowed for raw-card-only.** App must offer Apple Pay; may additionally offer a PSP-direct PCI form alongside, with Apple Pay shown at least as prominently per HIG ("Offering Apple Pay" — feature Apple Pay at least as prominently on every page or screen that offers payment methods). | **Not allowed at all** — must use IAP. |
+| iOS / iPadOS / macOS / visionOS / watchOS app | **Allowed.** §3.1.3(e) requires a non-IAP method "such as Apple Pay or traditional credit card entry", so a PSP-direct card form alone passes. If you also offer Apple Pay, the HIG asks you to make its button no smaller than other payment buttons. | **Not allowed at all** — must use IAP. |
 | Mac AppKit app | Same as iOS app rules | Same as iOS app rules |
 | Catalyst app | Treated as iOS app for App Review purposes | Same as iOS app rules |
-| Website (consumer-facing) | Allowed alongside Apple Pay, with parity. Apple Pay required if any other payment method shown. | N/A — IAP doesn't apply to websites. Use whatever PSP supports. |
+| Website (consumer-facing) | Allowed. If the site incorporates Apple Pay, the AUG requires Apple Pay at parity on every page that accepts other payment methods. | N/A — IAP doesn't apply to websites. Use whatever PSP supports. |
 | Mac AppKit app sold outside Mac App Store | Outside App Review jurisdiction (notarization only, not App Review) | Outside App Review jurisdiction |
 
-**Rule of thumb:** if your app ships through the App Store and accepts payment for physical goods, Apple Pay must be present. Adding a PSP-direct card form *in addition* is fine but doesn't satisfy the requirement.
+**Rule of thumb:** for physical goods and real-world services the requirement is *not IAP*. Apple Pay is the recommended rail, not a mandatory one; once you offer it, the HIG prominence rules and (on the web) the AUG parity rule apply.
 
 ## Common Rejection Patterns
 
-The patterns below are cited from real App Review rejection reasons (failure corpus tracked in `payments-diag.md`). They map 1:1 to the rule.
+The patterns below paraphrase common rejection reasons (failure corpus tracked in `payments-diag.md`); the quoted text is not verbatim App Review wording. The parity row is a web AUG finding, not an App Review one.
 
 | Rejection Reason | Root Cause | Fix |
 |------------------|-----------|-----|
@@ -150,11 +150,11 @@ For full diagnostic flow on each rejection, see `payments-diag.md` — it maps t
 |---------|---------|
 | "IAP fees are higher, we'll route digital content through Apple Pay" | Guaranteed rejection. The rail is determined by the *product*, not by what you'd prefer to pay Apple. |
 | "Apple Pay is 'just credit cards' so it's the safer choice for everything" | Apple Pay is for real-world purchases. Using it for in-app digital content is rejected the same as any non-IAP payment for digital content. |
-| "Other apps in my category use IAP for delivery — App Review approved them" | App Review is not bound by past approvals. The rail is defined by 3.1.1 vs 3.1.3(e). Recent enforcement has tightened, not loosened. |
-| "We'll mix the two — IAP for premium features, raw card for the physical product" | Allowed, as long as each product is on the correct rail. The bug is using *the wrong rail for the product*, not having both rails. |
+| "Other apps in my category use IAP for delivery — App Review approved them" | App Review is not bound by past approvals. The rail is defined by 3.1.1 vs 3.1.3(e). |
+| "We'll mix the two — IAP for premium features, raw card for the physical product" | Allowed, as long as each product is on the correct rail (§3.1.3(e) names "traditional credit card entry" alongside Apple Pay). The bug is using *the wrong rail for the product*, not having both rails. |
 | "Donations should obviously use IAP" | No — §3.2.1(vi) requires approved nonprofits to **offer Apple Pay support** when fundraising in-app, and §3.2.2(iv) prohibits non-approved apps from collecting donations in-app at all. There is no IAP donation rail to fall back on; the choice is approved-nonprofit-with-Apple-Pay or no-in-app-collection. |
 | "We're a registered 501(c)(3), so we can collect donations in-app via Apple Pay" | IRS 501(c)(3) status is **not** Apple's nonprofit approval. Apple runs its own verification: U.S. nonprofits need a **Candid Seal of Transparency**; non-U.S. nonprofits apply through **Benevity** with their Developer Program Team ID (§3.2.1(vi)). A charity must clear *that* before donations can be collected in-app — even a genuine 501(c)(3) can't until Apple-approved. A commercial app brokering donations to a charity partner must verify the partner has cleared Apple's process, not just confirm their tax status. |
-| "We'll just use a PSP-direct card form on web — no Apple Pay needed" | If your site shows any other payment method, Apple Pay is required at parity per AUG. Going PSP-direct without Apple Pay is what gets the site AUG-flagged. |
+| "We'll add Apple Pay to the site but keep it below the card form" | The AUG binds sites that incorporate Apple Pay: every page that accepts other payment methods must offer Apple Pay at parity, and as the primary option when an active card is detected. A site with no Apple Pay at all is outside the AUG. |
 | "Reader app exemption covers our streaming app, so we don't need IAP" | §3.1.3(a) lets Reader apps offer **account creation for free tiers** and **account management for existing customers**, plus an informational external link via the External Link Account Entitlement. It does **not** authorize any in-app payment rail other than IAP. Reader apps that monetize in-app must use IAP; otherwise, redirect to web for payment. |
 | "Our subscription is 'physical' because we mail a sticker once a year" | App Review evaluates the *primary value* of the subscription. A digital service with token physical delivery is still digital. |
 | "Crypto purchases work on web with Apple Pay because it's not 'in the app'" | Web AUG explicitly prohibits currency / cryptocurrency without Apple approval. Web jurisdiction cuts both ways. |
@@ -166,7 +166,6 @@ For full diagnostic flow on each rejection, see `payments-diag.md` — it maps t
 - You picked Apple Pay and the product is consumed only inside your app
 - You're a marketplace and the Pay line shows only your business
 - You're on the web and Apple Pay sits below other payment methods, or is smaller, or is hidden under a "more options" disclosure
-- You're using a PSP-direct card form in your iOS app for physical goods *without* Apple Pay alongside it
 - You added a custom button that says "Apple Pay" or shows the Apple Pay logo
 
 Each of these is a known rejection trigger. Resolve before submitting.
@@ -175,14 +174,14 @@ Each of these is a known rejection trigger. Resolve before submitting.
 
 | You sell… | Surface | Use |
 |-----------|---------|-----|
-| Physical goods | App | Apple Pay |
+| Physical goods | App | Apple Pay (or card entry) — never IAP |
 | Physical goods | Web | Apple Pay (with PSP-direct allowed alongside, at parity) |
-| Real-world services | App or Web | Apple Pay |
+| Real-world services | App or Web | Apple Pay (or card entry) — never IAP |
 | Donations (approved nonprofits only; non-approved apps may not collect in-app) | App or Web | Apple Pay (3.2.1(vi)) |
 | Premium app content / in-game items | App | IAP |
 | Digital subscription consumed in app | App | IAP §3.1.2 |
 | Reader-app subscription (existing customer account management) | App | IAP for in-app monetization; account-management UI + External Link Entitlement allowed under 3.1.3(a) for existing customers / free tiers |
-| One-to-one real-time person-to-person service | App | Apple Pay (3.1.3(d)) |
+| One-to-one real-time person-to-person service | App | Apple Pay or card entry allowed (3.1.3(d) "may use purchase methods other than in-app purchase"; IAP is not prohibited) |
 | One-to-few or one-to-many real-time service | App | IAP (3.1.3(d) — exemption is 1:1 only) |
 | Hardware-tied feature unlock | App | May skip IAP under 3.1.4 narrow exception; otherwise IAP |
 

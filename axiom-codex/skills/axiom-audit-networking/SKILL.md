@@ -33,7 +33,7 @@ Grep for:
   - `NWBrowser`, `NetworkBrowser` — Service discovery
   - `NWPathMonitor` — Network path monitoring
   - `SCNetworkReachability` — Legacy reachability (deprecated)
-  - `CFSocket`, `NSStream` — Legacy socket APIs (deprecated)
+  - `CFSocket`, `NSStream` — Legacy socket and stream APIs (superseded by Network.framework)
   - `socket(`, `connect(`, `send(`, `recv(` — BSD sockets
 ```
 
@@ -74,7 +74,7 @@ Run all 10 existing detection patterns. For every grep match, use Read to verify
 
 **Pattern**: Legacy reachability API
 **Search**: `SCNetworkReachability`, `SCNetworkReachabilityCreateWithName`, `SCNetworkReachabilityGetFlags`
-**Issue**: Race condition between check and connect, misses proxy/VPN, deprecated since 2018
+**Issue**: Race condition between check and connect, misses proxy/VPN, deprecated in iOS 17.4 / macOS 14.4
 **Fix**: Use NWConnection waiting state or NWPathMonitor
 **Note**: Any usage is a concern — App Store review may flag it
 
@@ -82,7 +82,7 @@ Run all 10 existing detection patterns. For every grep match, use Read to verify
 
 **Pattern**: Legacy socket API
 **Search**: `CFSocketCreate`, `CFSocketConnectToAddress`, `CFSocket(`
-**Issue**: 30% CPU penalty vs Network.framework, no smart connection establishment
+**Issue**: No user-space networking (Apple's WWDC 2018 UDP demo showed ~30% less receiver overhead with Network.framework), no smart connection establishment
 **Fix**: Use NWConnection or NetworkConnection
 
 ### 3. NSStream / CFStream (MEDIUM/HIGH)
@@ -133,7 +133,7 @@ Run all 10 existing detection patterns. For every grep match, use Read to verify
 
 **Pattern**: BSD socket calls that block the calling thread
 **Search**: `socket(AF_`, `connect(sock`, `send(sock`, `recv(sock`, `sendto(`, `recvfrom(`
-**Issue**: Main thread hang — ANR — App Store rejection. Even localhost connects take 50-100ms under load.
+**Issue**: Main-thread hang; watchdog termination risk (0x8badf00d). Even localhost connects take 50-100ms under load.
 **Fix**: Use NWConnection (non-blocking) or move to background queue as minimum fix
 
 ### 10. Not Handling Waiting State (LOW/MEDIUM)
@@ -156,7 +156,7 @@ Using the Networking Architecture Map from Phase 1 and your domain knowledge, ch
 | Is URLSession used for HTTP/HTTPS and Network.framework reserved for UDP/TCP/custom protocols? | Wrong framework for protocol | URLSession provides caching, cookies, auth, redirects. Network.framework for HTTP reimplements all of that badly |
 | Do completion-based connections have timeout handling (not waiting forever in .preparing)? | Missing timeout | User stares at spinner indefinitely if server is unreachable |
 | Are NWConnection (callbacks) and NetworkConnection (async/await) mixed for the same connection type? | Inconsistent API usage | Mixing paradigms creates confusing error propagation and lifecycle management |
-| Is connection batching used for multiple UDP sends? | Missing performance optimization | Batching reduces context switches by ~30% for UDP workloads |
+| Is connection batching used for multiple UDP sends? | Missing performance optimization | Batching coalesces many datagrams into ideally one syscall instead of one per send |
 
 Require evidence from the Phase 1 map — don't speculate without reading the code.
 
@@ -167,7 +167,7 @@ Bump severity for these combinations:
 | Finding A | + Finding B | = Compound | Severity |
 |-----------|------------|-----------|----------|
 | SCNetworkReachability | Reachability before connect | Double legacy: deprecated API used for deprecated pattern | CRITICAL |
-| Blocking socket calls | On main thread (no dispatch) | Guaranteed ANR crash + App Store rejection | CRITICAL |
+| Blocking socket calls | On main thread (no dispatch) | Main-thread hang; watchdog termination risk (0x8badf00d) | CRITICAL |
 | Missing [weak self] | Multiple completion handlers on same connection | Compound retain cycles, connection never deallocates | HIGH |
 | Missing TLS | Transmitting credentials or tokens | Security vulnerability + potential App Store rejection | CRITICAL |
 | No waiting state handler | No network transition handling | Users see failures instead of automatic recovery | HIGH |

@@ -5,20 +5,9 @@
 
 The Human Interface Guidelines (HIG) define Apple's design philosophy and provide concrete guidance for creating intuitive, accessible, platform-appropriate experiences across all Apple devices.
 
-### Three Core Principles
+### Design Principles
 
-Every design decision should support these principles:
-
-**1. Clarity**
-Content is paramount. Interface elements should defer to content, not compete with it. Every element has a purpose, unnecessary complexity is eliminated, and users should immediately know what they can do without extensive instructions.
-
-**2. Consistency**
-Apps use standard UI elements and familiar patterns. Navigation follows platform conventions, gestures work as expected, and components appear in expected locations. This familiarity reduces cognitive load.
-
-**3. Deference**
-The UI should not distract from essential content. Use subtle backgrounds, receding navigation when not needed, restrained branding, and let content be the hero.
-
-**From Apple HIG:** "Deference makes an app beautiful by ensuring the content stands out while the surrounding visual elements do not compete with it."
+The HIG's Design principles page names eight principles, "tools to help you weigh competing priorities and make key decisions": Purpose, Agency, Responsibility, Familiarity, Flexibility, Simplicity, Craft and Delight. Clarity and deference are not among them. For one-line summaries of each, see `axiom-design (skills/hig.md)`, HIG Design Principles.
 
 ### Design System Philosophy
 
@@ -38,7 +27,7 @@ From WWDC25: "A systematic approach means designing with intention at every leve
 
 Instead of hardcoded color values, use **semantic colors** that describe the *purpose* of a color rather than its appearance. Semantic colors automatically adapt to light/dark mode and accessibility settings.
 
-**Key insight from WWDC19:** "Think of Dark Mode as having the lights dimmed rather than everything being flipped inside out." Colors are NOT simply inverted—table row backgrounds are lighter in both modes.
+**Key insight from WWDC19:** "When you're designing for Dark Mode, it's often helpful to think about the lights as having been dimmed rather than everything being flipped inside out." Colors are NOT simply inverted—table row backgrounds are lighter in both modes.
 
 ### Label Colors (Foreground Content)
 
@@ -48,8 +37,10 @@ Four semantic label levels for text and symbols, each progressively less promine
 |---|---|---|
 | `.primary` | `label` | Titles, most prominent text |
 | `.secondary` | `secondaryLabel` | Subtitles, less prominent |
-| `.tertiary` | `tertiaryLabel` | Placeholder text |
-| `.quaternary` | `quaternaryLabel` | Disabled text |
+| `.tertiary` | `tertiaryLabel` | Tertiary content |
+| `.quaternary` | `quaternaryLabel` | Quaternary content; lowest contrast, so avoid it on thin and ultra-thin materials |
+
+Placeholder text has its own color, `placeholderText` (HIG Color).
 
 ```swift
 Text("Title").foregroundStyle(.primary)    // Black in Light, white in Dark
@@ -142,7 +133,7 @@ Color(.opaqueSeparator)
 ### When to Use Permanent Dark Backgrounds
 
 **Apple's explicit guidance:**
-> "In rare cases, consider using only a dark appearance in the interface. For example, it can make sense for an app that enables **immersive media viewing** to use a permanently dark appearance that lets the UI recede and helps people focus on the media."
+> "In rare cases, consider using only a dark appearance in the interface. For example, it can make sense for an app that supports **immersive media viewing** to use a permanently dark appearance that lets the UI recede and helps people focus on the media."
 
 **Examples from Apple's apps:**
 
@@ -193,7 +184,7 @@ Color("BrandAccent")
 
 ### Font Weight Recommendations
 
-**From Apple HIG:** "Avoid light font weights. Prefer Regular, Medium, Semibold, or Bold weights instead of Ultralight, Thin, or Light."
+**From Apple HIG:** "In general, avoid light font weights. For example, if you're using system-provided fonts, prefer Regular, Medium, Semibold, or Bold font weights, and avoid Ultralight, Thin, and Light font weights, which can be difficult to see, especially when text is small."
 
 **Why:** Light weights have legibility issues, especially at small sizes, in bright lighting, or for users with visual impairments.
 
@@ -231,7 +222,7 @@ All text styles scale automatically with Dynamic Type.
 
 ### Dynamic Type Support
 
-**Requirement:** Apps must support text scaling of at least **200%** (iOS, iPadOS) or **140%** (watchOS).
+**HIG target:** Ideally let people enlarge text by at least **200%** (140% in watchOS apps).
 
 **Implementation:**
 ```swift
@@ -261,7 +252,7 @@ When using custom fonts:
 - Test at all text sizes
 - Match system font behaviors for accessibility
 
-**If your custom font is thin:** Increase size by ~2 points when pairing with uppercase Latin text.
+**If your custom font is thin:** Aim for larger than the HIG's recommended sizes (default/minimum on iOS: 17/11 pt).
 
 ### Leading (Line Spacing)
 
@@ -393,7 +384,7 @@ VStack {
 **Two variants:**
 
 1. **Regular Liquid Glass**
-   - Default, use in 95% of cases
+   - Default, and the variant you'll use most; most system components use it
    - Full visual and adaptive effects
    - Provides legibility regardless of context
    - Works over any background
@@ -529,7 +520,7 @@ On macOS, `.dialogSeverity(.critical)` draws the caution symbol over the app ico
 - Secondary content → below or trailing
 - Tertiary content → separate views or progressive disclosure
 
-**From Apple HIG:** "Make essential information easy to find by giving it sufficient space and avoid obscuring it with nonessential details."
+**From Apple HIG:** "Order content by relative importance. People often start by viewing content in reading order — that is, from top to bottom and from the leading to trailing side — so place the most important items near the top and leading side of the window or display."
 
 ### Grouping & Organization
 
@@ -542,9 +533,9 @@ Group related items using:
 
 ### Content Extension to Edges
 
-"Extend content to fill the screen or window" with backgrounds and artwork reaching display edges.
+"For full-screen background content, be sure to extend it underneath sidebars, toolbars, and tab bars to fit the entire screen or window."
 
-**Background extension views:** Use when content doesn't naturally span the full window.
+**Background extension effect:** Use when sidebars or inspectors would cover important parts of a full-window background image; it mirrors and blurs the image beneath them (`backgroundExtensionEffect()`, `UIBackgroundExtensionView`).
 
 ```swift
 // Content extends to edges
@@ -568,7 +559,7 @@ VStack {
 - Text width optimization
 - Reading width constraints
 
-**Key principle:** "Respect key display and system features in each platform."
+**Key principle:** "Respecting the safe area is essential to make sure system UI and hardware features like the Dynamic Island don't obstruct content and controls."
 
 ```swift
 // Respect safe areas
@@ -582,7 +573,7 @@ VStack {
 
 ### Align Components
 
-"Align components with one another to make them easier to scan."
+"Align elements to make them easier to scan, and use indentation to convey hierarchy."
 
 **Grid alignment:**
 - Text baselines align
@@ -592,7 +583,7 @@ VStack {
 ### Adaptability Requirements
 
 Design layouts that:
-- "Adapt gracefully to context changes while remaining recognizably consistent"
+- "Design a layout that adapts gracefully and consistently"
 - Support Dynamic Type text-size changes
 - Work across multiple devices, orientations, and localizations
 - Account for different screen sizes, resolutions, and system features
@@ -605,21 +596,25 @@ Design layouts that:
 
 #### Text & Legibility
 
-**Requirements:**
-- Support text enlargement of at least **200%** (140% for watchOS)
+**HIG guidance:**
+- Ideally let people enlarge text by at least **200%** (140% in watchOS apps)
 - Implement Dynamic Type for systemwide text adjustment
-- Use font weights that enhance readability (avoid Light weights with custom fonts)
+- Use font weights that aid legibility (avoid Ultralight, Thin and Light; if a custom font is thin, set it larger than the recommended sizes)
 
 #### Color Contrast
 
-**WCAG Level AA standards:**
-- Normal text (14pt+): **4.5:1 minimum**
-- Small text (<14pt): **7:1 recommended**
-- Large text (18pt+ regular, 14pt+ bold): 3:1 acceptable
+**Minimum contrast (the HIG's Accessibility Inspector table, drawn from WCAG Level AA):**
+- Text up to 17 pt: **4.5:1**
+- Text 18 pt and larger: **3:1**
+- Bold text at any size: **3:1**
+
+WCAG itself counts bold text as large only from 14 pt, so bold text under 14 pt needs 4.5:1 to meet AA.
+
+For custom foreground and background colors, the HIG asks you to strive for **7:1**, especially in small text.
 
 **Implementation:**
 ```swift
-// ✅ Use semantic colors (automatic contrast)
+// ✅ Use semantic colors (adapt to appearance and Increase Contrast)
 Text("Label").foregroundStyle(.primary)
 
 // ❌ Custom colors may fail contrast
@@ -799,7 +794,7 @@ SwiftUI provides animation capabilities; WatchKit offers `WKInterfaceImage` for 
 
 ### SF Symbols
 
-6,900+ vector symbols that match San Francisco font, scale with Dynamic Type, and adapt to Bold Text and Dark Mode automatically. Nine weights, three scales, four rendering modes, and 12+ animation effects.
+7,000+ vector symbols that match San Francisco font, scale with Dynamic Type, and adapt to Bold Text and Dark Mode automatically. Nine weights, three scales, four rendering modes, and 12+ animation effects.
 
 > **For comprehensive coverage** of rendering modes (Monochrome, Hierarchical, Palette, Multicolor), symbol effects (Bounce, Pulse, Wiggle, Draw On/Off), and custom symbol authoring, see `axiom-design (skills/sf-symbols.md)` (decision trees) and `axiom-design (skills/sf-symbols-ref.md)` (complete API).
 
@@ -965,13 +960,13 @@ Onboarding is a **separate experience** that follows the launch phase. Provides 
 ### iOS
 
 **Tab Bar Guidelines:**
-- Maximum 5 tabs on iPhone (6th+ go in "More" automatically)
+- Five or fewer tabs on iPhone; with more than five, `UITabBarController` shows the first four and moves the rest under an automatic More tab, which the HIG says to avoid
 - Every tab must have icon AND text label — icon-only violates HIG
 - Always visible — don't hide during navigation within a tab
 - Tab order reflects usage frequency (most-used on left)
 - Maintain tab state: preserve scroll position and navigation state when switching
 - Liquid Glass is automatic — don't add custom blur/material backgrounds
-- iPad: tab bar → sidebar in landscape; use `TabView` with `Tab` for adaptation
+- iPad: the tab bar sits near the top; `.tabViewStyle(.sidebarAdaptable)` adds a button that converts it to a sidebar (`.tabBarOnly` keeps it fixed)
 
 **Navigation Bar Guidelines:**
 - Always use system back button (chevron) — don't replace with custom "X"
@@ -994,19 +989,19 @@ Pointer-first, keyboard-centric. Dense layouts, smaller controls than iOS. Multi
 
 Very small display — glanceable, minimal interaction. Full-bleed content, minimal padding, Digital Crown interactions, complications for watch faces. Always-on display consideration.
 
-**Adapting from iPad/iOS:** Replace sidebars with page-based flow. Convert swipe/pinch to Digital Crown rotation. Use opacity/spacing for hierarchy (no materials/Liquid Glass). Complications replace dashboards. `@State`/`@Environment` reuse well; view hierarchy must be rewritten.
+**Adapting from iPad/iOS:** Replace sidebars with page-based flow. Convert swipe/pinch to Digital Crown rotation. Use opacity/spacing for hierarchy; keep the system's material backgrounds on full-screen modals (watchOS has materials and Liquid Glass). Complications replace dashboards. `@State`/`@Environment` reuse well; view hierarchy must be rewritten.
 
 ### tvOS
 
-10-foot viewing distance, focus-based navigation, gestural remote. Large touch targets, prominent focus states, limited text input, directional navigation.
+10-foot viewing distance, focus-based navigation, gestural remote. Large focusable targets, prominent focus states, limited text input, directional navigation.
 
 **Focus Engine**: tvOS uses a UIKit Focus Engine for hardware navigation that coexists with SwiftUI's @FocusState. The Focus Engine is the ultimate authority — @FocusState assignments are ignored if the Focus Engine considers a view unfocusable. Use UIFocusGuide to bridge navigation gaps between isolated views.
 
-**TVUIKit**: tvOS-exclusive components — TVPosterView (parallax focus effects), TVDigitEntryViewController (PIN entry). No SwiftUI equivalents exist; bridge via UIViewRepresentable.
+**TVUIKit**: tvOS-exclusive components — TVPosterView (parallax focus effects), TVDigitEntryViewController (PIN entry). SwiftUI provides the parallax focus effect itself: `.buttonStyle(.borderless)` applies it to the first image in a button's label, or apply `.hoverEffect(.highlight)` to a view inside a focusable button's label. PIN entry has no SwiftUI equivalent; bridge TVDigitEntryViewController (a view controller) with UIViewControllerRepresentable, and TVPosterView (a view) with UIViewRepresentable.
 
-**Text input**: Standard text fields trigger a fullscreen system keyboard. For better UX, use the shadow input pattern (Button UI + hidden CocoaTextField). See `axiom-swift (skills/tvos.md)` for implementation details.
+**Text input**: Standard text fields trigger a fullscreen system keyboard. For better UX, use the shadow input pattern (a styled Button that opens a text-entry sheet). See `axiom-swift (skills/tvos.md)` for implementation details.
 
-**Storage**: Every local file is purgeable — when space is low and the app is not running, the system can delete it. Only 512 KB of `UserDefaults` is guaranteed to persist. See `axiom-swift (skills/tvos.md)` for data strategy.
+**Storage**: Every local file is purgeable — when space is low and the app is not running, the system can delete it. `UserDefaults` is the only guaranteed local persistence (Apple's archived tvOS guide: 500 KB; the SDK warns at 512 KB and terminates the process at 1 MB). See `axiom-swift (skills/tvos.md)` for data strategy.
 
 ### visionOS
 
@@ -1098,7 +1093,7 @@ Spatial computing with glass materials, 3D layouts, depth. Comfortable viewing d
 ### Appropriate Branding
 
 **Do:**
-- Use your brand's accent color as app tint color
+- Use your brand's accent color judiciously: primary actions and status indicators, not every control
 - Include branding in onboarding (not launch screen)
 - Use brand voice in copy
 - Feature brand in content, not chrome
@@ -1106,7 +1101,7 @@ Spatial computing with glass materials, 3D layouts, depth. Comfortable viewing d
 **Don't:**
 - Display logo in navigation bar
 - Override system backgrounds with brand colors
-- Add splash screens
+- Turn the launch screen into a splash screen (a brief splash goes at the start of onboarding, or right after launch if there is none)
 - Make branding compete with content
 
 ### Legal Consideration
@@ -1119,7 +1114,7 @@ Apple trademarks cannot appear in your app name or images—consult Apple's offi
 
 ### Color Contrast Failures
 
-**Symptom:** Colors don't meet WCAG contrast standards, so Sufficient Contrast can't be declared in Accessibility Nutrition Labels.
+**Symptom:** Colors don't meet WCAG contrast standards by default, so Sufficient Contrast can be declared in Accessibility Nutrition Labels only if Increase Contrast (or an alternate color scheme) brings them up to the minimum.
 
 **Diagnosis:** Test with Accessibility Inspector, contrast calculators, both Light/Dark modes, and Increase Contrast enabled. See Accessibility > Vision section above for contrast ratio requirements.
 
@@ -1128,11 +1123,14 @@ Apple trademarks cannot appear in your app name or images—consult Apple's offi
 // ❌ Custom gray may fail contrast
 Text("Label").foregroundStyle(.gray)
 
-// ✅ Semantic colors (automatic compliance)
+// ✅ Semantic colors (adapt to appearance and Increase Contrast; still measure)
 Text("Label").foregroundStyle(.secondary)
 
-// ✅ Verified custom color (~8:1 on white, WCAG AAA)
+// ❌ Fixed custom color: ~10.4:1 on white (AAA) but ~2:1 on black, so it fails in Dark Mode
 Text("Label").foregroundStyle(Color(red: 0.25, green: 0.25, blue: 0.25))
+
+// ✅ Asset-catalog color with Any and Dark (and Increased Contrast) variants, each measured
+Text("Label").foregroundStyle(Color("BodyText"))
 ```
 
 ### Touch Targets Too Small
@@ -1188,7 +1186,7 @@ Text("Label").foregroundStyle(Color("BrandText"))
 **Diagnosis:**
 ```swift
 Text("Headline")
-    .font(.system(size: 17, weight: .ultralight)) // ❌ Too light
+    .font(.system(size: 17, weight: .ultraLight)) // ❌ Too light
 ```
 
 **Solution:**
@@ -1287,20 +1285,20 @@ HStack {
 .foregroundStyle(isComplete ? .green : .red)
 ```
 
-### Launch Screen Branding Rejection
+### Launch Screen Branding
 
-**Symptom:** App Store rejects launch screen with logo or text.
+**Symptom:** Launch screen shows a logo, text, or a splash-style graphic. The App Review Guidelines don't mention launch screens; this is HIG guidance ("The launch screen isn't a branding opportunity").
 
 **Diagnosis:**
-- Launch screen contains branding elements
-- Launch screen has text that can't be localized
+- Launch screen contains branding elements that aren't a fixed part of the first screen
+- Launch screen has text, which won't be localized
 
 **Solution:**
 ```swift
-// ❌ Launch screen with logo (rejected)
+// ❌ Launch screen with logo
 // Launch.storyboard contains app logo
 
-// ✅ Launch screen matches first screen (approved)
+// ✅ Launch screen matches first screen
 // Launch.storyboard shows same background/layout as first screen
 // No text, no logos, minimal branding
 

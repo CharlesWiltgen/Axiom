@@ -3,83 +3,43 @@
 
 ## Overview
 
-App Store Connect (ASC) provides crash reports, TestFlight feedback, and performance metrics for your apps. This reference covers how to navigate ASC to find and export crash data for analysis.
+App Store Connect (ASC) holds TestFlight tester feedback (screenshots and crash submissions), aggregate crash counts per app version in App Analytics (no stack traces), and the App Store Connect API's diagnostics endpoints. Crash reports for App Store and TestFlight builds, and power/performance metrics from your app's users, are viewed in the **Xcode Organizer**, which reads them from your developer account. This reference covers where each lives and how to export it for analysis.
 
 #### ASC vs Xcode Organizer
 
-| Task | Best Tool |
-|------|-----------|
-| Quick crash triage during development | Xcode Organizer |
-| Team-wide crash visibility | App Store Connect |
-| TestFlight feedback with screenshots | App Store Connect |
-| Historical metrics and trends | App Store Connect |
-| Downloading crash logs for analysis | Either (ASC has better export) |
-| Symbolication | Xcode Organizer |
+| Task | Where |
+|------|-------|
+| App Store / TestFlight crash reports grouped by signature | Xcode Organizer → Crashes |
+| TestFlight crash and screenshot feedback from testers | App Store Connect → TestFlight → Feedback |
+| Crash counts by app version (no stack traces; opted-in users only) | App Store Connect → App Analytics (Crashes metric) |
+| Hang rate, launch time, memory, disk writes, battery, scrolling, terminations | Xcode Organizer (metrics panes); API: `perfPowerMetrics` |
+| Hang / launch / disk-write diagnostic signatures | Xcode Organizer; API: `diagnosticSignatures` |
+| Engagement, conversion, and monetization | App Store Connect → App Analytics |
 
 ---
 
 ## Navigating to Crash Data
 
-### Path to Crashes
+### App Store and TestFlight crash reports
+
+Xcode → Window → Organizer → Crashes. TestFlight and the App Store collect crash reports for every submitted version; the Crashes organizer shows reports from customers who share diagnostic and usage data, while TestFlight testers share crash reports regardless of that setting. Reports arrive symbolicated if the build was uploaded with symbol information.
+
+The Crashes organizer does **not** include watchdog events, invalid code-signature crashes, thermal events, or jetsam events — get those from the device.
+
+### TestFlight crash feedback in App Store Connect
 
 ```
 App Store Connect
-└── My Apps
+└── Apps
     └── [Your App]
-        └── Analytics
-            └── Crashes
+        └── TestFlight
+            └── Feedback
+                └── Crashes
 ```
 
-**Direct URL pattern:** `https://appstoreconnect.apple.com/analytics/app/[APP_ID]/crashes`
+Filter by platform, app version, build group, build, OS version, or device. Open an entry for the tester's comments and device details; the download icon saves a `.zip` with the crash report and comments (crash reports stay downloadable for 120 days). **Open in Xcode** jumps to the report in Organizer.
 
-### Crashes Dashboard Sections
-
-1. **Filters bar** — Platform, Version, Date Range, Compare
-2. **Crash-Free Users graph** — Daily percentage trend line
-3. **Crash Count by Version** — Bar chart comparing versions
-4. **Top Crash Signatures** — Ranked by share percentage, shows exception type and function name
-
-### Key Metrics Explained
-
-| Metric | What It Means |
-|--------|---------------|
-| **Crash-Free Users** | Percentage of daily active users who didn't experience a crash |
-| **Crash Count** | Total number of crash reports received |
-| **Crash Rate** | Crashes per 1,000 sessions |
-| **Affected Devices** | Number of unique devices that crashed |
-| **Crash Signature** | Grouped crashes with same stack trace |
-
-### Filtering Options
-
-| Filter | Use Case |
-|--------|----------|
-| **Platform** | iOS, iPadOS, macOS, watchOS, tvOS |
-| **Version** | Drill into specific app versions |
-| **Date Range** | Last 7/30/90 days or custom range |
-| **Compare** | Compare crash rates between versions |
-| **Device** | Filter by iPhone model, iPad, etc. |
-| **OS Version** | Find OS-specific crashes |
-
----
-
-## Viewing Individual Crash Reports
-
-### Crash Signature Detail
-
-Each crash signature shows:
-- **Header** — Exception type and affected device/crash share counts, first seen date
-- **Exception Information** — Type (e.g., EXC_BAD_ACCESS), codes, address
-- **Crashed Thread** — Stack frames with binary, function, and offset
-- **Distribution** — Breakdown by iOS version and device model
-
-### Downloading Crash Logs
-
-1. Click on a crash signature
-2. Look for **Download Logs** button (top right)
-3. Select format:
-   - **.ips** (JSON format)
-   - **.crash** (text format, legacy)
-4. Use `crash-analyzer` agent to parse: `/axiom-analyze-crash`
+Use `crash-analyzer` agent to parse a downloaded report: `/axiom-analyze-crash`
 
 ---
 
@@ -89,10 +49,11 @@ Each crash signature shows:
 
 ```
 App Store Connect
-└── My Apps
+└── Apps
     └── [Your App]
         └── TestFlight
             └── Feedback
+                └── Screenshots
 ```
 
 ### Feedback Entry Contents
@@ -108,17 +69,13 @@ Each feedback submission includes:
 | **OS Version** | iOS 26.2.1, etc. |
 | **Battery Level** | Low battery can affect behavior |
 | **Available Disk** | Low disk can cause write failures |
-| **Network Type** | WiFi vs Cellular |
-| **Locale** | Language and region settings |
-| **Timestamp** | When submitted |
+| **Connection Type** | Wi-Fi, cellular, or none, plus mobile network type |
+| **Time Zone** | The device's time zone setting |
+| **App Uptime** | How long the app had been running when feedback was sent |
 
 ### Feedback Filtering
 
-| Filter | Use Case |
-|--------|----------|
-| **Build** | Focus on specific TestFlight builds |
-| **Date** | Recent feedback first |
-| **Has Screenshot** | Find visual issues quickly |
+Screenshot feedback and crash feedback are separate sidebar entries (Feedback → Screenshots, Feedback → Crashes). Both filter by platform, app version, build group, build, OS version, and device.
 
 ### Limitation: No Reply
 
@@ -130,23 +87,16 @@ TestFlight feedback is **one-way**. You cannot respond to testers through ASC. F
 
 ---
 
-## Metrics Dashboard
+## Power and Performance Metrics
 
 ### Path to Metrics
 
-```
-App Store Connect
-└── My Apps
-    └── [Your App]
-        └── Analytics
-            └── Metrics
-```
+These live in Xcode, not the App Store Connect website: Xcode → Window → Organizer → select the app → a metric pane (Organizer opens to the Insights overview the first time). The same data is available from the App Store Connect API (`perfPowerMetrics`).
 
 ### Available Metrics Categories
 
 | Category | What It Shows |
 |----------|---------------|
-| **Crashes** | Crash-free users, crash count, top signatures |
 | **Hang Rate** | Main thread hangs > 250ms |
 | **Disk Writes** | Excessive disk I/O patterns |
 | **Launch Time** | App startup performance |
@@ -154,22 +104,26 @@ App Store Connect
 | **Battery** | Energy usage during foreground/background |
 | **Scrolling** | Scroll hitch rate |
 
-### Terminations (Non-Crash Kills)
+### Terminations
 
-The Metrics dashboard shows terminations that don't produce crash reports:
+The Organizer's Terminations pane groups terminations by the reasons Apple lists below, crashes included. Aborts, Bad Access and Illegal Instruction are crashes; read their stack traces in the Crashes organizer.
 
 | Termination Type | Cause |
 |------------------|-------|
-| **Memory Limit** | Jetsam killed app for memory pressure |
-| **CPU Limit (Background)** | Exceeded background CPU quota |
-| **Launch Timeout** | App took too long to launch |
-| **Background Task Timeout** | Background task exceeded time limit |
+| **Aborts** | `abort()`/SIGABRT, usually an uncaught exception or failed C `assert()` (a crash) |
+| **Memory Limit** | Foreground app used more memory than the system can provide |
+| **Bad Access** | Invalid memory access, such as a null dereference (a crash) |
+| **Illegal Instruction** | An instruction the system cannot interpret (a crash) |
+| **App Watchdog** | App took too long to launch (no launch limit on macOS) |
+| **Memory Pressure** | System reclaimed memory, usually from a backgrounded app; lower memory at suspension |
+| **Task Timeout** (background) | Background task did not finish in its allotted time |
+| **File Lock** (background) | App held a lock on a shared App Group file when backgrounded |
 
 ### Comparing Versions
 
-Use the **Compare** filter to see:
+Each bar in an Organizer metric graph is one app version; click a version's bar to see:
 
-- Did crash rate improve or regress?
+- Did the metric improve or regress?
 - Which version introduced a spike?
 - Performance trends over releases
 
@@ -179,20 +133,19 @@ Use the **Compare** filter to see:
 
 ### Manual Export
 
-1. Navigate to Crashes or Metrics
-2. Use date range filter to select period
-3. Click **Export** (if available) or download individual crash logs
+1. TestFlight feedback: open the entry and click the download icon (`.zip` with crash report or screenshot plus comments)
+2. App Store crash reports: export individual reports from the Xcode Organizer's Crashes pane
 
 ### App Store Connect API
 
 For automated export, use the [App Store Connect API](https://developer.apple.com/documentation/appstoreconnectapi):
 
 ```bash
-# Get crash diagnostic insights
+# Get power and performance metrics (no crash reports)
 GET /v1/apps/{id}/perfPowerMetrics
 
 # Authentication requires API key from ASC
-# Users and Access → Keys → App Store Connect API
+# Users and Access → Integrations → App Store Connect API
 ```
 
 **API capabilities:**
@@ -221,21 +174,13 @@ If **asc-mcp** is configured, you can access ASC data programmatically from Clau
 
 **Setup and workflows**: See axiom-shipping (skills/asc-mcp.md)
 
-### Xcode Cloud Integration
-
-If using Xcode Cloud, crash data integrates with CI/CD:
-
-- View crashes per workflow run
-- Compare crash rates between branches
-- Automated alerts on crash spikes
-
 ---
 
 ## Best Practices
 
 ### Daily Monitoring
 
-1. Check crash-free users percentage
+1. Check crash counts for the new version (App Analytics Crashes metric, or the Organizer)
 2. Review any new crash signatures
 3. Monitor for version-to-version regressions
 
@@ -253,7 +198,7 @@ If using Xcode Cloud, crash data integrates with CI/CD:
 After each release:
 
 1. Wait 24-48 hours for crash data to populate
-2. Compare crash-free rate to previous version
+2. Compare crashes per session (App Analytics Crashes ÷ Sessions, filtered by app version) with the previous version over a date range of the same length
 3. Investigate any new top crash signatures
 4. Check TestFlight feedback for user reports
 
@@ -261,18 +206,19 @@ After each release:
 
 ## Common Questions
 
-### Why don't I see crashes in ASC?
+### Why don't I see crashes in the Organizer?
 
 | Cause | Fix |
 |-------|-----|
 | Too recent | Wait 24 hours for processing |
 | No users yet | Need active installs to report |
-| User opted out | Requires device analytics sharing |
+| User opted out | App Store customers must share diagnostics; TestFlight testers always share |
 | Build not distributed | Must be TestFlight or App Store |
+| Watchdog, code-signature, thermal, or jetsam termination | Not in the Crashes organizer — collect from the device |
 
 ### Why are crashes unsymbolicated?
 
-ASC crashes should auto-symbolicate if you uploaded dSYMs during distribution. **dSYM files** contain the debug symbols that map memory addresses back to function names and line numbers.
+Organizer crash reports arrive symbolicated if the build was uploaded with symbol information (dSYMs). **dSYM files** contain the debug symbols that map memory addresses back to function names and line numbers.
 
 **Verify dSYMs were uploaded:**
 1. Xcode → Window → Organizer → Archives → select build
@@ -281,19 +227,25 @@ ASC crashes should auto-symbolicate if you uploaded dSYMs during distribution. *
 
 **Manual symbolication workflow:**
 ```bash
-# 1. Download .ips file from ASC (Crashes → signature → Download Logs)
+# 1. Export the report from Xcode Organizer → Crashes, or download a TestFlight
+#    crash .zip from ASC (TestFlight → Feedback → Crashes)
 
-# 2. Find the binary UUID from the crash report
-grep --after-context=2 "Binary Images" crash.ips
+# 2. Find the binary UUID and load address
+# .crash (text): the Binary Images section
+grep --after-context=2 "Binary Images" crash.crash
 # Look for: 0x100000000 - 0x100ffffff MyApp arm64 <UUID>
+# .ips (JSON): line 1 is a header; images are in usedImages (base is decimal)
+tail -n +2 crash.ips | jq '.usedImages[] | {name, uuid: (.uuid | ascii_upcase), base}'
 
-# 3. Locate matching dSYM on your machine
+# 3. Locate matching dSYM on your machine. mdfind matches the UUID case-sensitively,
+#    uppercase 8-4-4-4-12; convert a .crash UUID (32 hex, no hyphens, printed in <>) first:
+echo "<UUID>" | tr -d '<>' | tr a-f A-F | sed -E 's/^(.{8})(.{4})(.{4})(.{4})(.{12})$/\1-\2-\3-\4-\5/'
 mdfind "com_apple_xcode_dsym_uuids == <UUID>"
 
 # 4. Symbolicate an address
 atos -arch arm64 -o MyApp.app.dSYM/Contents/Resources/DWARF/MyApp \
      -l 0x100000000 0x100045abc
-# Output: -[UserManager currentUser] (UserManager.m:42)
+# Output: -[UserManager currentUser] (in MyApp) (UserManager.m:42)
 ```
 
 **Common symbolication failures:**
@@ -303,23 +255,22 @@ atos -arch arm64 -o MyApp.app.dSYM/Contents/Resources/DWARF/MyApp \
 | All addresses unsymbolicated | dSYMs not uploaded | Re-upload from Xcode Organizer |
 | Only your code unsymbolicated | dSYM UUID mismatch | Rebuild from same commit |
 | System frameworks unsymbolicated | Normal for device-specific | Use `atos` with device support files |
-| Bitcode builds unsymbolicated | Apple recompiled binary | Download dSYMs from ASC: Xcode → Organizer → Download Debug Symbols |
 
 See `crash-analyzer` agent for automated parsing: `/axiom-analyze-crash`
 
 ### ASC vs Organizer: Which stack trace is better?
 
-Both show the same data, but:
-- **Organizer** integrates with Xcode projects (click to jump to code)
-- **ASC** better for team-wide visibility and historical trends
+They are different sources:
+- **Organizer** — App Store and TestFlight crash reports grouped by signature, integrated with your Xcode project (click to jump to code)
+- **ASC** — the crash feedback a TestFlight tester chose to submit, with their comments; **Open in Xcode** takes you to the Organizer report
 
 ---
 
 ## Field Diagnostics with MetricKit
 
-For device-level crash diagnostics, hang call stacks, and custom telemetry beyond ASC's aggregated dashboards, see `axiom-performance (skills/metrickit-ref.md)`.
+For device-level crash diagnostics, hang call stacks, and custom telemetry beyond the Organizer's aggregated metrics, see `axiom-performance (skills/metrickit-ref.md)`.
 
-**Key difference**: ASC shows aggregated trends for team visibility. MetricKit provides per-device diagnostics you can correlate with your own telemetry.
+**Key difference**: the Organizer shows aggregated trends for team visibility. MetricKit provides per-device diagnostics you can correlate with your own telemetry.
 
 ---
 

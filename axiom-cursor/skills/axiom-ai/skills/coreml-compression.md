@@ -37,7 +37,7 @@ Authority: Apple ships its on-device foundation model at **2 bits per weight usi
 "Post-training" ≠ "`optimize.coreml`": `optimize.torch` holds data-free PTQ, calibration PTQ, and QAT. Class per tier × family → `coreml-ref.md` Part 6.
 
 - **Palettization** — weights clustered into an N-bit lookup table; usually the best size/accuracy trade-off; `nbits` ∈ `{1, 2, 3, 4, 6, 8}`
-- **Quantization** — linear int8 / int4 weights, optional int8 activations; W8A8 runs on the Neural Engine (A17 Pro+, M4)
+- **Quantization** — linear int8 / int4 weights, optional int8 activations; W8A8 gets the faster int8-int8 Neural Engine path on A17 Pro / M4 and later
 - **Pruning** — zero low-magnitude weights (magnitude threshold, target sparsity, block-structured, N:M). Composes with either: sparse-palettized / sparse-quantized.
   - **Stacking two `optimize.coreml` passes needs `joint_compression=True` on the second call** (prune → palettize/quantize, palettize → quantize, quantize → prune). Without it the second pass is silently skipped: no error, no warning, only the first compression ships (measured, coremltools 9.0) → `coreml-ref.md` Part 6
 

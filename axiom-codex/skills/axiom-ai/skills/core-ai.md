@@ -43,12 +43,13 @@ A model ships as a `.aimodel` **asset** — a source representation that runs on
 
 ## Python Authoring Toolchain
 
-The authoring side reuses the Python/PyTorch workflow you already know. These are **pip packages, not OS-gated framework APIs** — they run on your Mac, not on device, so they carry no `OS27` marker and are not SDK-verifiable. Signatures below are from WWDC 2026 sessions 324/325; treat the `coreai-models` package APIs as illustrative and verify against the repository.
+The authoring side reuses the Python/PyTorch workflow you already know. These are **pip packages, not OS-gated framework APIs** — they run on your Mac, not on device, so they carry no `OS27` marker and are not SDK-verifiable. Signatures below are from WWDC 2026 sessions 324/325, corrected against coreai-torch 0.4.4; treat the `coreai-models` package APIs as illustrative and verify against the repository.
 
 **`coreai-torch` — conversion** (`pip install coreai-torch` pulls in `coreai`):
 
 ```python
 import torch, coreai_torch
+from pathlib import Path
 
 exported = torch.export.export(pt_model, args=(example,),
     dynamic_shapes={"features": {1: torch.export.Dim("seq", min=1, max=256)}})
@@ -56,7 +57,7 @@ exported = exported.run_decompositions(coreai_torch.get_decomp_table())  # prese
 
 ai_program = coreai_torch.TorchConverter().add_exported_program(
     exported, input_names=["features"], output_names=["logits"]).to_coreai()
-ai_program.save_asset("Model.aimodel")
+ai_program.save_asset(Path("Model.aimodel"))   # takes a Path: a str fails on path.suffix
 ```
 
 - `dynamic_shapes` keeps a dimension dynamic (e.g. sequence length) instead of tracing it to the static sample size.
@@ -66,7 +67,7 @@ ai_program.save_asset("Model.aimodel")
 
 **`coreai-opt` — optimization/compression**: config-driven, choose a different scheme per platform (macOS vs iOS). Supports int4/int8/FP4/FP8 weight compression with flexible granularity. `Quantizer` (calibration or quantization-aware training) and `KMeansPalettizer` (lookup-table palettization, power-efficient on iOS) take a config + example inputs, then `prepare`/`finalize`. `ExecutionMode.EAGER` for weight compression, `GRAPH` for activations. Presets like `presets.w4` give 4-bit per-channel in one line.
 
-**Custom Metal 4 kernels**: register a `coreai_torch.dsl.TorchMetalKernel` (Metal Shading Language source + a PyTorch reference + input/output names + `result_shapes`) with the converter via `register_custom_kernels([...])`. The MSL is embedded directly in the `.aimodel` — the kernel ships with the model. For writing efficient kernels and the `MTLTensor` side, see `axiom-graphics` metal-migration-ref Part 6 (`TorchMetalKernel`, WWDC 330) — this page does not duplicate the shader surface.
+**Custom Metal 4 kernels**: register a `coreai_torch.TorchMetalKernel` (Metal Shading Language source + a PyTorch reference + input/output names; `result_shapes` is passed when `forward` calls the kernel) with the converter via `register_custom_kernels([...])`. WWDC 325's sample imports it from `coreai_torch.dsl`, which the released package (0.4.x) does not have. The MSL is embedded directly in the `.aimodel` — the kernel ships with the model. For writing efficient kernels and the `MTLTensor` side, see `axiom-graphics` metal-migration-ref Part 6 (WWDC 330) — this page does not duplicate the shader surface.
 
 **Model reauthoring** (advanced, especially for iOS): rewrite the PyTorch implementation for the target — convolutional projections instead of linear layers, static tensor shapes, channels-first layouts, explicit in-place KV-cache updates — so Core AI maps to native hardware primitives. Unit- and integration-test each module. The **Core AI Models repository** ships reusable components, conversion recipes for popular models (LLMs, SAM 3, Qwen families), a Swift runtime package, and **Core AI Skills** you install into a coding agent to get expert conversion/optimization guidance from day one.
 
@@ -134,7 +135,7 @@ let prepared = try await AIModel.specialize(contentsOf: modelURL,
 _ = prepared
 ```
 
-- **`AIModelCache`** — `.default`; `init?(appGroup:)` to **share one cache across apps in an app group**; `model(for:options:) throws -> AIModel?` (nil = not specialized yet); `deleteEntry(for:options:)`/`deleteEntries(for:)`/`deleteAll()`; `Policy` (`.default`/`.persistent`) with `PurgeConditions` (`.storagePressure`, `.sourceAssetChangedOrDeleted`).
+- **`AIModelCache`** — `.default`; `init?(appGroup:)` to **share one cache across apps in an app group**; `model(for:options:) throws -> AIModel?` (nil = not specialized yet); `deleteEntry(for:options:)`/`deleteEntries(for:)`/`deleteAll()`; `Policy` (`.default`/`.persistent`; `.persistent` is unavailable on tvOS) with `PurgeConditions` (`.storagePressure`, `.sourceAssetChangedOrDeleted`).
 - **`SpecializationOptions`** — `.default`, `.cpuOnly`, `init(preferredComputeUnitKind:)`, `expectFrequentReshapes`. `ComputeUnitKind` is `.cpu`/`.gpu`/`.neuralEngine` with `static var availableKinds`.
 - **Ahead-of-time compilation** — move the expensive compilation step to your dev machine with the `coreai-build` CLI: `xcrun coreai-build compile MyModel.aimodel --platform iOS` (emit per-architecture compiled models). The device still specializes, but with far less work, so it finishes much faster. See the *Compiling Core AI models ahead of time* article. Detect the device architecture (`AIModel.deviceArchitectureName`) and fetch the matching compiled asset.
 - **Large models** (>1 GB) — don't bundle them into the app download (it taxes every user, including those who never use the feature). Deliver on demand with **Background Assets**, triggered when the user opts in — see `axiom-integration` (skills/background-assets.md).
@@ -145,7 +146,7 @@ You can back a Foundation Models `LanguageModelSession` with your **own** model,
 
 ```swift
 import FoundationModels
-import CoreAILanguageModels   // module CoreAILanguageModels, type CoreAILanguageModel — open-source coreai-models package (WWDC 326 code sample); verify names vs repo
+import CoreAILanguageModels   // open-source coreai-models package (WWDC 326 code sample): library product CoreAILM, iOS 27 / macOS 27 only
 
 let model = try await CoreAILanguageModel(resourcesAt: modelURL)
 let session = LanguageModelSession(model: model)

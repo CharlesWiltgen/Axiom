@@ -406,7 +406,7 @@ final class DictationModel {
 - Cancelled `analyzeSequence(_:)` → stops consuming, returns last consumed sample's time-code, doesn't throw `CancellationError` → runner calls `finalizeAndFinish(through:)` → pending volatile results become final, result streams end → reader drains → `defer`s stop session/engine.
 - This `Task` inherits the main actor — fine, it only awaits. Work runs in the `SpeechAnalyzer` actor, the system's model process, and the `@concurrent` functions. `async` alone would not move `startRunning()` off main.
 - Capture input: cancellation is Apple's choice — a capture session can restart many times, its sequence ends only on deallocation, "it's easy to overlook a stray reference". Sequences you own (`AsyncStream`, `AssetInputSequenceProvider`) → finishing them works too (`analyzeSequence` returns normally).
-- `finalizeAndFinishThroughEndOfInput()` → autonomous mode only (`start(inputSequence:)` / input-taking inits). "Waits until the input sequence has been terminated and fully consumed" → never `finish()` the analyzer's input continuation → waits forever. Finishing an *upstream* stream doesn't count.
+- `finalizeAndFinishThroughEndOfInput()` → "primarily useful" for autonomous mode (`start(inputSequence:)` / input-taking inits). "Waits until the input sequence has been terminated and fully consumed" → never `finish()` the analyzer's input continuation → waits forever. Finishing an *upstream* stream doesn't count.
 - `cancelAnalysis(before:)` → drop results you no longer need (scene change in captions); best-effort. `finalize(through:)` → wait for them instead.
 
 ## Pattern 5 — Model Asset Management

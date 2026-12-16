@@ -6,8 +6,8 @@ API surface for both Apple Pay JS and the W3C Payment Request API form. For the 
 
 | API | Identifier | Browsers |
 |-----|-----------|----------|
-| Apple Pay JS | `ApplePaySession` global | Safari (Mac / iOS / iPadOS / visionOS) |
-| Payment Request API | `PaymentRequest` global; method identifier `https://apple.com/apple-pay` | Cross-browser (Safari + third-party on iOS 18+ via JS SDK 1.2.0+) |
+| Apple Pay JS | `ApplePaySession` global | Safari (Mac / iOS / iPadOS / visionOS); third-party browsers through the Apple Pay JS SDK (WWDC24) — Apple documents `ApplePaySession.applePayCapabilities()` as the check "for support on third-party browsers" |
+| Payment Request API | `PaymentRequest` global; method identifier `https://apple.com/apple-pay` | W3C cross-browser API; Safari (WWDC24 added third-party browsers via JS SDK 1.2.0+) |
 
 Both produce the same encrypted token; differences are in event-handler shape and request structure. You can ship either, both, or pick by `navigator.userAgent` + capability detection.
 
@@ -51,14 +51,15 @@ const session = new ApplePaySession(version, paymentRequest);
 | Static | Returns | Purpose |
 |--------|---------|---------|
 | `ApplePaySession.canMakePayments()` | `Boolean` | Device hardware supports Apple Pay |
-| `ApplePaySession.canMakePaymentsWithActiveCard(merchantId)` | `Promise<Boolean>` | **Deprecated** WWDC24 — use `applePayCapabilities()` |
+| `ApplePaySession.applePayCapabilities(merchantId)` | `Promise<{ paymentCredentialStatus }>` | Device support + active-card status (WWDC24); see below |
+| `ApplePaySession.canMakePaymentsWithActiveCard(merchantId)` | `Promise<Boolean>` | Superseded by `applePayCapabilities()` (WWDC24); not marked deprecated in Apple's docs |
 | `ApplePaySession.openPaymentSetup(merchantId)` | `Promise<Boolean>` | Open Wallet's setup flow |
 | `ApplePaySession.supportsVersion(version)` | `Boolean` | Capability check for a specific JS API version |
 
-### Top-level `applePayCapabilities()` (WWDC24)
+### `ApplePaySession.applePayCapabilities()` (WWDC24)
 
 ```js
-const result = await applePayCapabilities("merchant.com.example.shop");
+const result = await ApplePaySession.applePayCapabilities("merchant.com.example.shop");
 // result.paymentCredentialStatus: one of
 //   "paymentCredentialsAvailable"
 //   "paymentCredentialsUnavailable"
@@ -66,7 +67,7 @@ const result = await applePayCapabilities("merchant.com.example.shop");
 //   "applePayUnsupported"
 ```
 
-Replaces `canMakePaymentsWithActiveCard`. Drives the show-primary / show-secondary / hide UX decisions per HIG + AUG. Returns from a global, not a session method — call before constructing the session.
+Replaces `canMakePaymentsWithActiveCard`. Drives the show-primary / show / hide UX decisions per HIG + AUG. A **static** method on `ApplePaySession` — call it before constructing a session. It contacts Apple Pay servers; Apple says to call it only when you want to default to Apple Pay or show the button on a product page, and to use `canMakePayments()` otherwise.
 
 ## `ApplePayPaymentRequest`
 
@@ -76,7 +77,7 @@ Object passed to `new ApplePaySession(version, request)`:
 |----------|------|-------|
 | `countryCode` | `String` | ISO 3166 2-letter |
 | `currencyCode` | `String` | ISO 4217 3-letter |
-| `merchantCapabilities` | `String[]` | `"supports3DS"`, `"supportsCredit"`, `"supportsDebit"`, `"supportsEMV"`, `"supportsInstantFundsOut"` (WWDC24) |
+| `merchantCapabilities` | `String[]` | `"supports3DS"` (required), `"supportsCredit"`, `"supportsDebit"`, `"supportsEMV"` (China UnionPay only), `"supportsInstantFundsOut"` (WWDC24, disbursements) |
 | `supportedNetworks` | `String[]` | `"visa"`, `"masterCard"`, `"amex"`, `"discover"`, `"chinaUnionPay"`, `"interac"`, `"jcb"`, `"mada"`, `"electron"`, `"maestro"`, `"vPay"`, `"eftpos"` |
 | `total` | `ApplePayLineItem` | Final amount; `label` is your customer-facing business name |
 | `lineItems` | `ApplePayLineItem[]` | Line items shown above the total |
@@ -144,7 +145,7 @@ const request = new PaymentRequest(methodData, details, options);
 | `shippingaddresschange` | `onshippingcontactselected` |
 | `shippingoptionchange` | `onshippingmethodselected` |
 | `paymentmethodchange` | `onpaymentmethodselected` |
-| `couponcodechange` | `oncouponcodechanged` |
+| `paymentmethodchange` with `event.methodDetails.couponCode` set | `oncouponcodechanged` (there is no separate coupon event) |
 
 `PaymentResponse.complete(result)` resolves the flow. `result` is `"success"`, `"fail"`, or `"unknown"`.
 
@@ -158,9 +159,9 @@ const request = new PaymentRequest(methodData, details, options);
 | `automaticReloadPaymentRequest` | Auto top-up |
 | `deferredPaymentRequest` | Pay later |
 | `multiTokenContexts` | Multi-merchant |
-| `additionalLineItems: [{ type: "disbursement", ... }]` | Web disbursement (WWDC24) |
+| `disbursementRequest` + `additionalLineItems: [{ label, amount, disbursementLineItemType: "disbursement" }]` | Web disbursement (WWDC24); a fee line uses `disbursementLineItemType: "instantFundsOutFee"` |
 
-Each variant requires the matching capability declared in `methodData[].data.merchantCapabilities`. Disbursements specifically require `"supportsInstantFundsOut"`.
+Modifier line items are `ApplePayLineItem`s, so `amount` is a string, not the W3C `{ currency, value }` object. Disbursements declare `"supportsInstantFundsOut"` in `methodData[].data.merchantCapabilities`.
 
 ## `ApplePayPayment` (Authorization Result)
 
@@ -228,9 +229,9 @@ new ApplePayError(code, contactField?, message?)
 | `"couponCodeExpired"` | Coupon past expiry |
 | `"unknown"` | Generic |
 
-Contact-field names: `"postalAddress"`, `"name"`, `"phoneNumber"`, `"emailAddress"`, `"phoneticName"`, plus address sub-fields `"locality"`, `"postalCode"`, `"administrativeArea"`, `"country"`, `"countryCode"`, `"addressLines"`.
+Contact-field names: `"postalAddress"`, `"name"`, `"phoneNumber"`, `"emailAddress"`, `"phoneticName"`, plus address sub-fields `"addressLines"`, `"subLocality"`, `"locality"`, `"postalCode"`, `"subAdministrativeArea"`, `"administrativeArea"`, `"country"`, `"countryCode"`.
 
-Errors flow back via the `errors` property on each completion update object, or via `completePayment({ status, errors })` for final auth.
+Errors flow back via the `errors` property on each completion update object, or via `completePayment({ status, errors })` for final auth. `ApplePayError` requires API version 3+. In Payment Request flows, pass `ApplePayError` objects as `paymentMethodErrors` in `event.updateWith(...)`, or as `paymentMethod` in `paymentResponse.retry(...)` — Apple's Payment Request setup article shows both, and WebKit converts `paymentMethodErrors` to `ApplePayError`s. The `ApplePayError` reference page's "only supported in Apple Pay JS" note contradicts that article.
 
 ## Status Codes
 
@@ -240,40 +241,46 @@ Errors flow back via the `errors` property on each completion update object, or 
 |------|----------|---------|
 | `0` | `STATUS_SUCCESS` | Authorization succeeded |
 | `1` | `STATUS_FAILURE` | Authorization failed |
-| `2` | `STATUS_INVALID_BILLING_POSTAL_ADDRESS` | Invalid billing postal address |
-| `3` | `STATUS_INVALID_SHIPPING_POSTAL_ADDRESS` | Invalid shipping postal address |
-| `4` | `STATUS_INVALID_SHIPPING_CONTACT` | Invalid shipping name / email / phone |
-| `5` | `STATUS_PIN_REQUIRED` | (legacy) |
-| `6` | `STATUS_PIN_INCORRECT` | (legacy) |
-| `7` | `STATUS_PIN_LOCKOUT` | (legacy) |
+| `2` | `STATUS_INVALID_BILLING_POSTAL_ADDRESS` | Invalid billing postal address (API version 2 or earlier) |
+| `3` | `STATUS_INVALID_SHIPPING_POSTAL_ADDRESS` | Invalid shipping postal address (API version 2 or earlier) |
+| `4` | `STATUS_INVALID_SHIPPING_CONTACT` | Invalid shipping name / email / phone (API version 2 or earlier) |
+| `5` | `STATUS_PIN_REQUIRED` | PIN required, e.g. China UnionPay (API version 2 or earlier) |
+| `6` | `STATUS_PIN_INCORRECT` | (API version 2 or earlier) |
+| `7` | `STATUS_PIN_LOCKOUT` | (API version 2 or earlier) |
 
-Prefer the `errors: [ApplePayError, ...]` shape over numeric status codes — it surfaces field-specific feedback to the user, which the numeric codes don't.
+From API version 3, Apple says to pass only `STATUS_SUCCESS` or `STATUS_FAILURE`, with `STATUS_FAILURE` carrying `errors: [ApplePayError, ...]` for field-specific feedback.
 
-## Apple Pay Later Merchandising Widget (WWDC23)
+## Apple Pay Merchandising Component
 
-A pre-checkout banner that informs eligible US customers Apple Pay Later is available. Renders as a custom element from the JS SDK:
+A pre-checkout component that shows installment options from payment providers. Apple has removed the Apple Pay Later merchandising widget's doc page (`/applepayontheweb/adding-an-apple-pay-later-visual-merchandising-widget`); this is the installments component Apple currently documents. Load it by listing it in the SDK's `components` query parameter (listing any component means listing every one you use):
 
 ```html
-<apple-pay-later-merchandising
+<script crossorigin
+    src="https://applepay.cdn-apple.com/jsapi/1.latest/apple-pay-sdk.js?components=apple-pay-button,wallet-button,apple-pay-merchandising">
+</script>
+
+<apple-pay-merchandising
     amount="89.99"
-    currency="USD">
-</apple-pay-later-merchandising>
+    currency="USD"
+    type="installments-logos">
+</apple-pay-merchandising>
 ```
 
-Place on product / cart pages — *before* the customer reaches checkout. The widget adapts to amount thresholds and handles localization automatically. Common attributes shown; see `/applepayontheweb/adding-an-apple-pay-later-visual-merchandising-widget` for full attribute list (`presentation`, locale handling, etc.).
+Place on product / cart pages — *before* the customer reaches checkout — and update `amount` when the cart changes. `amount` and `currency` are required; `type` is `installments-logos` (default), `installments-text` or `installments-how-to`. See `/applepayontheweb/integrating-the-apple-pay-merchandising-component` for `partners`, `theme`, `country` and the CSP directives it needs.
 
 ## Track with Apple Wallet Button (WWDC23)
 
 For order tracking handoff to Wallet (see `wallet-orders.md`):
 
 ```html
-<apple-pay-wallet-button
-    type="track"
-    locale="en-US">
-</apple-pay-wallet-button>
+<apple-wallet-button
+    buttonstyle="black"
+    locale="en-US"
+    onclick="addOrder();">
+</apple-wallet-button>
 ```
 
-Common attributes shown; see `/applepayontheweb/adding-a-track-with-apple-wallet-button` for the full type set and customization options. Pairs with the order package URL flow described in `wallet-orders.md`.
+`buttonstyle` (required) is `black`, `white-border` or `white`; `compact` is `true` or `false`; `onclick` starts your order-package download. Size it with the `--apple-wallet-button-*` CSS properties; see `/applepayontheweb/adding-a-track-with-apple-wallet-button`. Pairs with the order package URL flow described in `wallet-orders.md`.
 
 ## Web Sequence Diagrams
 
@@ -321,8 +328,8 @@ Three things expire on the web side:
 | What | Expiry | Renewal |
 |------|--------|---------|
 | Payment Processing Certificate | 25 months | Create-but-don't-activate workflow (see `apple-pay.md` § "Cert renewal") |
-| Merchant Identity Certificate | Documented expiry | Re-create + redeploy to server |
-| Domain verification | Periodic re-verification | Re-download `apple-developer-merchantid-domain-association.txt` and re-verify |
+| Merchant Identity Certificate | 25 months | Re-create + redeploy to server |
+| Domain verification | Expires with the domain's SSL certificate | Renew the SSL certificate before it expires and Apple detects it (checks at 30, 15 and 7 days); if it lapses, redo domain verification in your developer account |
 
 The Merchant ID itself never expires.
 
@@ -333,11 +340,12 @@ digraph capability {
     "applePayCapabilities() result?" [shape=diamond];
     "Show primary / pre-selected" [shape=box];
     "Show, your choice of order" [shape=box];
+    "Offer, not as sole or default" [shape=box];
     "Hide button" [shape=box];
 
     "applePayCapabilities() result?" -> "Show primary / pre-selected" [label="paymentCredentialsAvailable"];
     "applePayCapabilities() result?" -> "Show, your choice of order" [label="paymentCredentialStatusUnknown"];
-    "applePayCapabilities() result?" -> "Hide button" [label="paymentCredentialsUnavailable"];
+    "applePayCapabilities() result?" -> "Offer, not as sole or default" [label="paymentCredentialsUnavailable"];
     "applePayCapabilities() result?" -> "Hide button" [label="applePayUnsupported"];
 }
 ```
@@ -352,6 +360,6 @@ Combine with `ApplePaySession.canMakePayments()` (sync, hardware-only) for fast 
 
 **Tech Talks**: 111381 (Get started with Apple Pay on the Web)
 
-**Docs**: /applepayontheweb/applepaysession, /applepayontheweb/apple-pay-js-api, /applepayontheweb/payment-request-api, /applepayontheweb/applepayvalidatemerchantevent, /applepayontheweb/applepaypaymentauthorizedevent, /applepayontheweb/checking-for-apple-pay-availability, /applepayontheweb/creating-an-apple-pay-session, /applepayontheweb/providing-merchant-validation, /applepayontheweb/requesting-an-apple-pay-payment-session, /applepayontheweb/apple-pay-status-codes, /applepayontheweb/displaying-apple-pay-buttons-using-javascript, /applepayontheweb/loading-the-latest-version-of-apple-pay-js, /applepayontheweb/adding-an-apple-pay-later-visual-merchandising-widget, /applepayontheweb/adding-a-track-with-apple-wallet-button, /applepayontheweb/apple-pay-on-the-web-version-history
+**Docs**: /applepayontheweb/applepaysession, /applepayontheweb/apple-pay-js-api, /applepayontheweb/payment-request-api, /applepayontheweb/applepayvalidatemerchantevent, /applepayontheweb/applepaypaymentauthorizedevent, /applepayontheweb/checking-for-apple-pay-availability, /applepayontheweb/creating-an-apple-pay-session, /applepayontheweb/providing-merchant-validation, /applepayontheweb/requesting-an-apple-pay-payment-session, /applepayontheweb/apple-pay-status-codes, /applepayontheweb/displaying-apple-pay-buttons-using-javascript, /applepayontheweb/loading-the-latest-version-of-apple-pay-js, /applepayontheweb/integrating-the-apple-pay-merchandising-component, /applepayontheweb/adding-a-track-with-apple-wallet-button, /applepayontheweb/apple-pay-on-the-web-version-history
 
 **Skills**: apple-pay-web (discipline), apple-pay-ref (native API parallels), wallet-orders (order tracking handoff), payments-diag (cert / validation failures)

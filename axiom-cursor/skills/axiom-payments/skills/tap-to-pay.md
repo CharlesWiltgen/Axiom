@@ -13,15 +13,15 @@ Tap to Pay on iPhone uses the iPhone's NFC + Secure Element to accept:
 - **Other smartphone digital wallets** (Google Pay, Samsung Pay, etc.)
 - **NFC-enabled loyalty cards** in Apple Wallet — independently of payment, alongside payment, or instead of payment
 
-Hardware requirement: **iPhone XS or later**, which every iPhone that runs iOS 26 meets. The framework ships for iOS, iPadOS and Mac Catalyst, but in practice the **only fully-supported merchant device is iPhone** — Tap to Pay on iPhone is the marketing name and the iPad / Mac surfaces are minimally exercised. Don't ship Tap to Pay on iPad or Mac without verifying with your PSP first.
+Hardware requirement: **iPhone XS or later**, which every iPhone that runs iOS 26 meets. The framework compiles for iPadOS and Mac Catalyst, but **Tap to Pay on iPhone is available only on iPhone** — the HIG lists it as not supported in iPadOS, macOS, tvOS, visionOS or watchOS, and `PaymentCardReader.isSupported` checks the device model (not the OS version).
 
-Region availability is gated. As of writing: US, UK, Australia, Canada, France, Italy, Netherlands, Germany, Czech Republic, Brazil, Taiwan, and others — Apple expands continuously. **Verify current regions** at `/tap-to-pay` countries page before committing to launch markets.
+Region availability is gated. As of writing: US, UK, Australia, Canada, France, Italy, Netherlands, Germany, Czech Republic, Brazil, Taiwan, and others — Apple expands continuously. **Verify current regions** at `/tap-to-pay/regions` before committing to launch markets.
 
 ## The PSP-Onboarding Reality
 
-You **cannot** ship Tap to Pay without a PSP relationship. Apple's docs gloss this over; in practice, PSP integration is the actual blocker for most teams. The PSP must be a participating, **Level 3–certified** provider; Tap to Pay itself follows the PCI CPoC standard (Level 2–certified payment kernels).
+You **cannot** ship Tap to Pay without a PSP relationship. Apple's docs gloss this over; in practice, PSP integration is the actual blocker for most teams. The PSP must be a participating, **Level 3–certified** provider; Tap to Pay itself follows the PCI MPoC standard (Level 2–certified payment kernels).
 
-Three Apple-supported PSPs as of writing:
+Three widely used participating PSPs — Apple's `/tap-to-pay/regions` page lists many more, per country:
 
 | PSP | Region availability | SDK / framework | Capability flag |
 |-----|---------------------|-----------------|------------------|
@@ -115,7 +115,7 @@ digraph onboarding {
 | `PaymentCardReader.isSupported` | Class property; check before showing the Tap to Pay button anywhere in your app |
 | `isAccountLinked(using: token)` | Per-merchant check (`async throws -> Bool`); called every app launch + after account changes |
 | `linkAccount(using: token)` | `async throws` — presents Apple's T&C sheet; merchant accepts (via Face ID / Touch ID confirmation) |
-| `relinkAccount(using: token)` | `async throws` — switching the linked Apple Account — e.g. shared device, multiple seller accounts |
+| `relinkAccount(using: token)` | `async throws` — re-accepts the T&C under a different Apple Account (e.g. a shared device); the PSP token must permit relinking |
 
 The `token` is a **PSP-issued** authentication token; you obtain it from your PSP's API at runtime. It's not a static value you embed at build time.
 
@@ -150,7 +150,8 @@ Apple's API surface is small but has one critical discipline rule.
 ### Step 1 — Create the reader (at app launch)
 
 ```swift
-let options = PaymentCardReader.Options( /* PSP-specific config */ )
+var options = PaymentCardReader.Options()
+options.returnReadResultImmediately = true   // see Step 3
 let reader = PaymentCardReader(options: options)
 ```
 
@@ -164,7 +165,7 @@ let session = try await reader.prepare(using: pspToken)
 
 > "**You need to perform a subsequent configuration each time your app becomes frontmost.** To minimize potential wait times, prepare the feature as soon as your app starts and immediately after each transition to the foreground." — Tap to Pay HIG
 
-Skipping `prepare()` on a foreground transition is the most common runtime bug: the first transaction after the app returns from background hangs indefinitely. Wire `prepare()` into your `scenePhase == .active` handler.
+Skipping `prepare()` on a foreground transition is the most common runtime bug: Apple's docs say the current session ends when your app goes into the background, so set any stored session to `nil` then and call `prepare(using:)` every time the app returns to the foreground. Wire `prepare()` into your `scenePhase == .active` handler.
 
 `prepare(using:updateHandler:)` (legacy signature) is **deprecated**. Use `prepare(using:)` returning `PaymentCardReaderSession`, and observe the `events` async stream for progress.
 
@@ -173,27 +174,28 @@ Skipping `prepare()` on a foreground transition is the most common runtime bug: 
 ```swift
 for await event in reader.events {
     switch event {
-    case .updateProgress(let percent):       // Int 0–100
+    case .updateProgress(let percent):       // Int 1–100
         progressFraction = Double(percent) / 100.0
     case .readyForTap:
-        // session is ready; you can present `session.readPaymentCard(...)`
-    @unknown default:
-        break
+        isReadyForTap = true                  // the reader is ready for a card
+    default:
+        break                                 // card-read and PIN events, below
     }
 }
 ```
 
-`PaymentCardReader.Event` covers configuration-pipeline state. Per-transaction completion is delivered through the `PaymentCardReaderSession` async API (`readPaymentCard(_:)` returns or throws) rather than as a separate `.completed` event on the reader stream. Verify exact case set against current `/proximityreader/paymentcardreader/event` docs before relying on a specific case.
+`PaymentCardReader.Event` carries both configuration state (`updateProgress`, `notReady`) and per-read state while the system sheet is up: `readyForTap`, `cardDetected`, `removeCard`, `readCompleted`, `readRetry`, `readCancelled`, `readNotCompleted`, `pinEntryRequested`, `pinEntryCompleted`, `userInterfaceDismissed`. The read's *result* still arrives from the `PaymentCardReaderSession` call (`readPaymentCard(_:)` returns or throws); use events for UI and analytics.
 
-Set `returnReadResultImmediately = true` on `PaymentCardReader.Options` at construction to start PSP processing **before** the system completes its checkmark animation — saves 1–2 seconds per transaction. Most PSPs support this.
+Set `returnReadResultImmediately = true` on `PaymentCardReader.Options` before creating the reader (Step 1) to get the `PaymentCardReadResult` **before** the system UI finishes its checkmark animation and closes, so PSP processing starts sooner. The default is `false`.
 
 ### Step 4 — Read payment
 
 ```swift
-let result = try await session.readPaymentCard(/* PSP-specific request */)
+let request = PaymentCardTransactionRequest(amount: amount, currencyCode: "USD", for: .purchase)
+let result = try await session.readPaymentCard(request)
 ```
 
-The result carries a PSP-specific token format; PSP SDKs typically wrap this. The encrypted payment data is then routed via the PSP's network for authorization (same downstream as Apple Pay — the PSP decrypts and presents to acquirer / network / issuer).
+Send `result.paymentCardData` (Base64, encrypted) to your PSP immediately — Apple's docs say the encrypted data is valid for only 60 seconds. PSP SDKs typically wrap this. The encrypted payment data is then routed via the PSP's network for authorization (same downstream as Apple Pay — the PSP decrypts and presents to acquirer / network / issuer).
 
 ### Step 5 — Complete the UI
 
@@ -210,7 +212,7 @@ The system displays its own success / failure animation. Your app shows the post
 | **Pre-payment actions** | Tip, donation, additional line items — handle before launching the read |
 | **Result display** | Wait for PSP authorization (can take seconds); show clear success / failure UI |
 | **Decline reasons** | Display PSP-provided reason ("insufficient funds", "fraud suspicion", "wrong PIN") in plain language |
-| **SCA fallback** | Some banks request a PIN after the tap (Strong Customer Authentication); PSP-specific UX, often a payment-link redirect |
+| **SCA PIN request** | In SCA regions the issuing bank can request a PIN after receiving the transaction; show PIN entry (`capturePIN(using:cardReaderTransactionID:)`) instead of the result |
 | **Offline PIN markets** | Markets requiring offline PIN entry (UK, parts of EU) need PSP fallback to a payment-link or chip-card path |
 
 ## Non-Payment Uses
@@ -219,7 +221,7 @@ ProximityReader supports **card lookup without a charge** and **NFC pass reads i
 
 ### Card lookup without charging
 
-Use `session.readPaymentCard(...)` (no payment amount) to:
+Use `session.readPaymentCard(_:)` with a `PaymentCardVerificationRequest(currencyCode:for:)` (no amount; reason `.lookUp`, `.saveCard`, `.openTab` or `.other`) to:
 
 - Add a card to a customer's file for future payments
 - Look up a previous purchase by card identifier (refund without receipt)
@@ -229,10 +231,10 @@ This bills as a non-payment read; PSP charges differ.
 
 ### Loyalty / NFC pass reads from Wallet
 
-A separate API path on `PaymentCardReader` accepts NFC passes from Wallet — independently of, alongside, or instead of payment. Use cases:
+`PaymentCardReaderSession` reads NFC passes from Wallet with a `VASRequest` — independently of, alongside, or instead of payment. Use cases:
 
-- Stand-alone loyalty card scan at the start of checkout
-- Combined "loyalty + payment" tap (one user gesture; two reads in one session)
+- Stand-alone loyalty card scan at the start of checkout (`readVAS(_:)`)
+- Combined "loyalty + payment" tap (one tap; `readPaymentCard(_:vasRequest:stopOnVASResult:)` returns both when `stopOnVASResult` is `false` and the tapped Wallet holds both; with `true` it returns whichever card was tapped)
 - Loyalty-only redemption (no transaction)
 
 For the loyalty pass schema (`pass.json` `nfc` block), see `wallet-passes.md` § "NFC Payloads".
@@ -243,27 +245,28 @@ For the loyalty pass schema (`pass.json` `nfc` block), see `wallet-passes.md` §
 
 ## Tap to Present ID (WWDC23) — Brief Cross-Reference
 
-ProximityReader also supports reading **driver's licenses / state IDs** that customers have provisioned into Wallet — this is **Tap to Present ID**, not payment. The framework class is `MobileDocumentReader` (separate from `PaymentCardReader`), with its own delegate / event stream.
+ProximityReader also supports reading **driver's licenses / state IDs** that customers have provisioned into Wallet — this is **Tap to Present ID**, not payment. The framework class is `MobileDocumentReader` (separate from `PaymentCardReader`), with its own async request API (`MobileDocumentReaderSession.requestDocument(_:)`).
 
 Tap to Present ID is **out of scope for axiom-payments**. In-app Verify with Wallet, the Digital Credentials API, and identity document provider apps live in `axiom-security (skills/digital-credentials.md)`. The brief mention here is so that developers searching for "tap" + "iPhone" + "ID" land in the right neighborhood. See `tap-to-pay-ref.md` for the API-surface stub.
 
 ## Marketing Requirements
 
-App Review enforces Tap to Pay marketing guidelines:
+Apple's Tap to Pay on iPhone marketing guidelines require:
 
-- Use Apple-approved assets (Tap to Pay marketing kit) for any in-app messaging that mentions Tap to Pay
-- Don't claim Tap to Pay availability in regions where you're not actually launched
-- Don't use the Apple logo in your Tap to Pay button or any in-app messaging that depicts the button
-- Reference the **EMVCo Contactless Symbol** correctly (it's a registered trademark)
+- Use only the Apple-approved assets from the Tap to Pay on iPhone Marketing Toolkit — no custom videos, illustrations or stock imagery
+- Don't market Tap to Pay until it's in full general availability in your app, and use imagery for your region
+- In marketing, always write "Tap to Pay on iPhone": don't shorten it to "Tap to Pay" or add "Apple" to the name
+- Reference the **Contactless Symbol** correctly (an EMVCo trademark)
+- Submit PR announcements that mention Tap to Pay on iPhone to Apple for review before publishing (reviews can take several weeks)
 
-These rules apply to App Store listings, in-app onboarding, and external marketing.
+These rules apply to App Store listings, in-app onboarding, and external marketing. Separately, the HIG forbids the Apple logo in a Tap to Pay on iPhone button.
 
 ## Anti-Patterns
 
 | Anti-Pattern | Why it fails | Fix |
 |--------------|--------------|-----|
 | Treating ProximityReader entitlement like a regular capability | Won't appear in Xcode's capability picker; managed-only | Submit Tap to Pay request form, wait for approval, then add via Additional Capabilities |
-| Skipping `prepare()` on app foregrounding | First transaction after background hangs | Call `prepare(using:)` in `scenePhase == .active` |
+| Skipping `prepare()` on app foregrounding | The session ended when the app went to the background | Call `prepare(using:)` in `scenePhase == .active` |
 | Building a custom "tap your card here" UI | System provides this UI; custom violates HIG and App Review | Let `readPaymentCard(_:)` present the system sheet |
 | Using "Tap to Pay" label for refund / lookup actions | HIG violation, rejection trigger | Use generic labels (Look Up, Verify, Refund, Store Card) |
 | Including the Apple logo in the Tap to Pay button | HIG violation | Plain text label or wave-3-right icon, no logo |
@@ -272,7 +275,7 @@ These rules apply to App Store listings, in-app onboarding, and external marketi
 | Skipping the distribution-entitlement re-request | Dev entitlement works locally; TestFlight + App Store reject | Reply to original email when ready for distribution |
 | Submitting Tap to Pay in a region where your PSP doesn't support it | App Review may approve but transactions fail in production | Confirm PSP region support in writing before launch |
 | Using `prepare(using:updateHandler:)` | Deprecated | Use `prepare(using:)` + `events` async stream |
-| Using `reader.id` instead of `readerIdentifier` | `id` deprecated; surfaces in legacy code grep | Use `readerIdentifier` |
+| Using the deprecated `reader.id` | `id` deprecated; surfaces in legacy code grep | Use `ObjectIdentifier(reader)`; `readerIdentifier` is the support identifier |
 
 ## PSP-Readiness Checklist
 
@@ -297,7 +300,7 @@ These rules apply to App Store listings, in-app onboarding, and external marketi
 ## HIG-Compliance Checklist
 
 - [ ] Tap to Pay button label is "Tap to Pay on iPhone" or "Tap to Pay"
-- [ ] No Apple logo in button or in-app messaging
+- [ ] No Apple logo in the Tap to Pay button
 - [ ] Button always offered (even during configuration)
 - [ ] Progress indicator shown during configuration (determinate when `updateProgress` available)
 - [ ] T&C presented inline via `linkAccount(using:)` — not a custom sheet
@@ -308,11 +311,11 @@ These rules apply to App Store listings, in-app onboarding, and external marketi
 
 ## Resources
 
-**Docs**: /proximityreader, /proximityreader/setting-up-the-entitlement-for-tap-to-pay-on-iphone, /proximityreader/adding-support-for-tap-to-pay-on-iphone-to-your-app, /proximityreader/paymentcardreader, /proximityreader/paymentcardreadersession, /proximityreader/accepting-loyalty-passes-from-wallet, /tap-to-pay (countries + marketing)
+**Docs**: /proximityreader, /proximityreader/setting-up-the-entitlement-for-tap-to-pay-on-iphone, /proximityreader/adding-support-for-tap-to-pay-on-iphone-to-your-app, /proximityreader/paymentcardreader, /proximityreader/paymentcardreadersession, /proximityreader/accepting-loyalty-passes-from-wallet, /tap-to-pay/regions (countries + PSPs)
 
 **HIG**: /design/human-interface-guidelines/tap-to-pay-on-iphone
 
-**Marketing**: /tap-to-pay/resources (marketing kit, country list)
+**Marketing**: /tap-to-pay/marketing-guidelines (Marketing Guide and Toolkit)
 
 **Entitlement Request Form**: /contact/request/tap-to-pay-on-iphone (Account Holder login required)
 

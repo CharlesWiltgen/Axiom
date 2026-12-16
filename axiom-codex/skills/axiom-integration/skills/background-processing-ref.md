@@ -110,8 +110,9 @@ func scheduleAppRefresh() {
     }
 }
 
-// Schedule when app enters background
-func applicationDidEnterBackground(_ application: UIApplication) {
+// Schedule when the scene enters background (UIWindowSceneDelegate; applicationDidEnterBackground(_:)
+// is deprecated and never called once scenes are adopted; in SwiftUI, use scenePhase == .background)
+func sceneDidEnterBackground(_ scene: UIScene) {
     scheduleAppRefresh()
 }
 ```
@@ -387,11 +388,13 @@ Finish critical work (~30 seconds) when app transitions to background. For state
 ```swift
 var backgroundTaskID: UIBackgroundTaskIdentifier = .invalid
 
-func applicationDidEnterBackground(_ application: UIApplication) {
-    backgroundTaskID = application.beginBackgroundTask(withName: "Save State") {
+// UIWindowSceneDelegate (applicationDidEnterBackground(_:) is deprecated and never called once
+// scenes are adopted); the SwiftUI equivalent follows below.
+func sceneDidEnterBackground(_ scene: UIScene) {
+    backgroundTaskID = UIApplication.shared.beginBackgroundTask(withName: "Save State") {
         // Expiration handler — clean up immediately
         self.saveProgress()
-        application.endBackgroundTask(self.backgroundTaskID)
+        UIApplication.shared.endBackgroundTask(self.backgroundTaskID)
         self.backgroundTaskID = .invalid
     }
 

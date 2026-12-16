@@ -3,7 +3,7 @@
 
 ## Overview
 
-Systematic pre-flight checklist that catches 90% of App Store rejection causes before submission. **Core principle**: Ship once, ship right. Over 40% of App Store rejections cite Guideline 2.1 (App Completeness) — crashes, placeholders, broken links. Another 30% are metadata and privacy issues. A disciplined pre-flight process eliminates these preventable rejections.
+Systematic pre-flight checklist that catches the most common App Store rejection causes before submission. **Core principle**: Ship once, ship right. Apple reports that over 40% of unresolved review issues relate to Guideline 2.1 (App Completeness) — crashes, placeholders, incomplete information. A disciplined pre-flight process eliminates these preventable rejections.
 
 **Key insight**: Apple rejected nearly 1.93 million submissions in 2024. Most rejections are not policy disagreements — they are checklist failures. A 30-minute pre-flight saves 3-7 days of rejection-fix-resubmit cycles.
 
@@ -185,13 +185,13 @@ Common Required Reason APIs that need declaration — each category has several 
 
 ---
 
-### 5. Missing Sign in with Apple
+### 5. Third-party login without an equivalent option (Sign in with Apple)
 
 **Time cost**: 3-7 days (SIWA implementation + resubmit)
 
-**Symptom**: Rejection for Guideline 4.8. App offers third-party login (Google, Facebook, email) but no Sign in with Apple option.
+**Symptom**: Rejection for Guideline 4.8. App uses a third-party or social login (Google, Facebook) for the primary account but offers no equivalent privacy-focused login such as Sign in with Apple.
 
-❌ **BAD**: Third-party login without SIWA
+❌ **BAD**: Third-party login without an equivalent option
 ```swift
 // Login screen offers:
 // - Sign in with Google
@@ -203,20 +203,20 @@ Common Required Reason APIs that need declaration — each category has several 
 ✅ **GOOD**: SIWA offered as equivalent option alongside any third-party login
 ```swift
 // Login screen offers:
-// - Sign in with Apple ← Required if others exist
+// - Sign in with Apple ← meets 4.8's equivalent-login requirement
 // - Sign in with Google
 // - Sign in with Facebook
 // - Email/password
 ```
 
-**Exceptions** (SIWA not required):
-- Company-internal or employee-only apps
-- Education apps using existing school accounts
-- Government/tax/banking apps requiring government ID
-- Apps that are a client for a specific third-party service
-- Apps using only the company's own authentication system
+**Exceptions** (no other login service required):
+- App exclusively uses the company's own account setup and sign-in
+- Alternative app marketplace (or an app from one) using a marketplace-specific login
+- Education, enterprise, or business apps that require an existing education or enterprise account
+- Apps that authenticate with a government or industry-backed citizen ID or electronic ID
+- Apps that are a client for a specific third-party service the user signs in to directly
 
-**Why it works**: Guideline 4.8 requires SIWA as an option whenever ANY third-party or social login is offered. Apple enforces this strictly.
+**Why it works**: When a third-party or social login sets up or authenticates the primary account, Guideline 4.8 requires an equivalent option that limits data collection to name and email, lets users keep their email private, and doesn't collect app interactions for advertising without consent. Sign in with Apple meets all three, so it is the usual choice, but the guideline no longer names it.
 
 ---
 
@@ -247,12 +247,13 @@ Account deletion requirements:
 ```
 
 ```swift
-// Revoking Sign in with Apple token (required)
+// Revoking Sign in with Apple tokens (required if SIWA is used)
+// The app can re-authenticate to get a fresh authorization code for your server:
 let appleIDProvider = ASAuthorizationAppleIDProvider()
 let request = appleIDProvider.createRequest()
 
-// After user confirms deletion:
-// POST to Apple's revoke endpoint with the user's token
+// After user confirms deletion, your server (not the app):
+// POST https://appleid.apple.com/auth/revoke with the user's refresh or access token
 // Then delete server-side account data
 ```
 
@@ -361,8 +362,8 @@ Is my app ready to submit?
 │  └─ NO → Continue
 │
 ├─ Does app offer third-party login (Google, Facebook, etc.)?
-│  ├─ YES → Sign in with Apple offered?
-│  │  ├─ NO → Add SIWA (unless exemption applies)
+│  ├─ YES → Equivalent privacy-focused login (e.g. Sign in with Apple) offered?
+│  │  ├─ NO → Add one, usually SIWA (unless exemption applies)
 │  │  └─ YES → Continue
 │  └─ NO → Continue
 │
@@ -440,7 +441,7 @@ Run this entire checklist before every submission. Check every item, not just th
 - [ ] App name (30 character limit, no keyword stuffing)
 - [ ] Subtitle (30 character limit)
 - [ ] Description (accurate, no misleading claims)
-- [ ] Keywords (100 character limit, comma-separated)
+- [ ] Keywords (100-byte limit, comma-separated)
 - [ ] Category and secondary category set
 - [ ] Screenshots for every size App Store Connect requires: Apple's list names iPhone 6.3" (Dynamic Island, medium display) and, for iPad apps, 13"; its per-size notes also treat 6.9" (or 6.5") as required, so confirm in App Store Connect
 - [ ] Screenshots reflect current app UI (not outdated)
@@ -456,7 +457,7 @@ Run this entire checklist before every submission. Check every item, not just th
 - [ ] Account deletion flow implemented (if account creation exists)
 - [ ] Account deletion is actual deletion (not just deactivation)
 - [ ] SIWA token revocation on account deletion (if SIWA used)
-- [ ] Sign in with Apple offered (if any third-party login exists)
+- [ ] Equivalent privacy-focused login such as Sign in with Apple offered (if a third-party or social login sets up or authenticates the primary account)
 - [ ] Active subscriptions handled during account deletion
 - [ ] Restore Purchases button works (if IAP exists)
 - [ ] IAP items submitted for review in ASC (if new/changed)
@@ -610,7 +611,8 @@ Appeals are NOT appropriate when:
 ### Appeal Process
 
 ```
-App Store Connect → Resolution Center → Reply
+Appeal form: developer.apple.com/contact/app-store/?topic=appeal
+(App Store Connect's App Review messages are for replying to the reviewer, not appealing)
 - Explain clearly why you believe the rejection is incorrect
 - Provide specific evidence (screenshots, documentation)
 - Remain professional and factual
@@ -652,7 +654,7 @@ IAP items require separate review. Missing or broken IAP is a top rejection caus
 - [ ] IAP products submitted for review
 - [ ] Restore Purchases button visible and functional
 - [ ] Subscription terms displayed before purchase confirmation (price, period, auto-renewal)
-- [ ] **Terms of Use and Privacy Policy links visible on the purchase screen** (required by Schedule 2 of the DPLA, referenced by Guideline 3.1.2(c)). `SubscriptionStoreView` handles this automatically from ASC metadata — if using custom paywall UI, add links manually.
+- [ ] **Terms of Use and Privacy Policy links visible on the purchase screen** (required by Schedule 2 of the DPLA, referenced by Guideline 3.1.2(c)). `SubscriptionStoreView` hides these buttons by default: add `.storeButton(.visible, for: .policies)` (or set a `subscriptionStorePolicyDestination`) and it fills them from ASC metadata. A custom paywall adds the links itself.
 - [ ] Free trial terms clearly communicated
 - [ ] Pricing displayed matches ASC configuration
 - [ ] No external purchase links (Guideline 3.1.1) unless eligible for entitlement
@@ -668,7 +670,7 @@ IAP items require separate review. Missing or broken IAP is a top rejection caus
 ❌ External purchase link without entitlement → Guideline 3.1.1
 ❌ IAP products not attached to submission version → Guideline 2.1 (reviewer can't see them)
 ❌ No review screenshot on IAP product → Guideline 2.1 (reviewer can't verify purchase UI)
-❌ Terms of Use / Privacy Policy missing from paywall → DPLA Schedule 2 (use SubscriptionStoreView to avoid)
+❌ Terms of Use / Privacy Policy missing from paywall → DPLA Schedule 2 (SubscriptionStoreView needs .storeButton(.visible, for: .policies))
 ```
 
 ---
@@ -683,10 +685,10 @@ IAP items require separate review. Missing or broken IAP is a top rejection caus
 | 2.3.6 | Incorrect age rating | Honest questionnaire, declare UGC |
 | 3.1.1 | IAP issues, missing Restore Purchases | Test all IAP flows, add restore |
 | 4.0 | Design: poor UI, non-standard patterns | Follow HIG, test on all sizes |
-| 4.8 | Missing Sign in with Apple | Add SIWA with any third-party login |
+| 4.8 | Third-party login without an equivalent privacy-focused option | Add Sign in with Apple (or another login meeting 4.8) |
 | 5.1.1(i) | Privacy policy missing/inadequate | Both ASC and in-app, specific content |
 | 5.1.1(v) | No account deletion | In-app deletion, not just deactivation |
-| 5.1.2 | Missing Required Reason APIs | Complete privacy manifest |
+| Upload (App Store Connect rejects the build) | Missing Required Reason API declarations | Complete privacy manifest |
 
 ---
 
@@ -744,7 +746,7 @@ For developers submitting their first app, these are additional items often miss
 
 ## Real-World Impact
 
-**Before**: Developer submits without checklist → rejected for missing privacy manifest (3 days) → fixes, resubmits → rejected for missing SIWA (5 days) → fixes, resubmits → rejected for placeholder content (3 days) → 11 days lost to preventable issues
+**Before**: Developer submits without checklist → rejected for missing privacy manifest (3 days) → fixes, resubmits → rejected under 4.8 for no equivalent login option (5 days) → fixes, resubmits → rejected for placeholder content (3 days) → 11 days lost to preventable issues
 
 **After**: Developer runs 30-minute pre-flight → catches all three issues → fixes in 4 hours → approved on first submission
 

@@ -134,7 +134,7 @@ class AppStateController {
 
     func transition(to newState: AppState) {
         guard isValidTransition(from: state, to: newState) else {
-            assertionFailure("Invalid transition: \(state) → \(newState)")
+            // Reject and log; an assertionFailure here would trap the Debug test that checks rejection
             logInvalidTransition(from: state, to: newState)
             return
         }
@@ -235,7 +235,7 @@ extension AppStateController {
 ## Testing State Machines
 
 ```swift
-@Test func testValidTransitions() async {
+@Test @MainActor func testValidTransitions() async {
     let controller = AppStateController()
 
     // Loading → Unauthenticated (valid)
@@ -248,7 +248,7 @@ extension AppStateController {
     #expect(controller.state == .authenticated(user))
 }
 
-@Test func testInvalidTransitionRejected() async {
+@Test @MainActor func testInvalidTransitionRejected() async {
     let controller = AppStateController()
 
     // Loading → Onboarding (invalid — must go through unauthenticated)
@@ -256,7 +256,7 @@ extension AppStateController {
     #expect(controller.state == .loading)  // Unchanged
 }
 
-@Test func testSessionExpiredTransition() async {
+@Test @MainActor func testSessionExpiredTransition() async {
     let controller = AppStateController()
     let user = User(id: "1", name: "Test")
     controller.transition(to: .authenticated(user))
@@ -275,7 +275,7 @@ extension AppStateController {
 
 From WWDC 2025's "Explore concurrency in SwiftUI":
 
-> "Find the boundaries between UI code that requires time-sensitive changes, and long-running async logic."
+> "Finding the boundaries between UI code that requires a lot of time-sensitive changes, and long-running async logic is a great way to improve the structure of an app."
 
 The key insight: **synchronous state changes drive UI** (for animations), **async code lives in the model** (testable without SwiftUI), and **state bridges the two**.
 
@@ -301,6 +301,7 @@ struct ColorExtractorView: View {
     }
 }
 
+@MainActor  // in plain Swift 6 mode, omitting it makes the Task's call send `model` off the main actor (error); MainActor default isolation or NonisolatedNonsendingByDefault avoids that
 @Observable
 class ColorExtractor {
     var isExtracting = false
@@ -626,6 +627,9 @@ struct MainTabView: View {
 For complex navigation, use a Codable NavigationModel:
 
 ```swift
+import SwiftUI
+import Combine  // AsyncPublisher, Publishers.Buffer
+
 // Encapsulate navigation state with Codable conformance
 class NavigationModel: ObservableObject, Codable {
     @Published var selectedCategory: Category?
@@ -642,6 +646,8 @@ class NavigationModel: ObservableObject, Codable {
         // Store only IDs, not full models
         try container.encode(recipePath.map(\.id), forKey: .recipePathIds)
     }
+
+    init() {}
 
     required init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -662,6 +668,13 @@ class NavigationModel: ObservableObject, Codable {
             self.selectedCategory = model.selectedCategory
             self.recipePath = model.recipePath
         }
+    }
+
+    // Not an SDK API: the WWDC22 sample code defines it, so declare it yourself
+    var objectWillChangeSequence: AsyncPublisher<Publishers.Buffer<ObservableObjectPublisher>> {
+        objectWillChange
+            .buffer(size: 1, prefetch: .byRequest, whenFull: .dropOldest)
+            .values
     }
 }
 
@@ -785,13 +798,13 @@ On iPhone and iPad, show new-window buttons only when `@Environment(\.supportsMu
 ```swift
 struct DetailView: View {
     var itemID: Item.ID?
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dismissWindow) private var dismissWindow
 
     var body: some View {
         VStack {
             // ...
             Button("Done") {
-                dismiss()  // Closes this window
+                dismissWindow()  // Closes this window; Apple prefers this to `dismiss` for windows
             }
         }
     }
@@ -813,7 +826,7 @@ struct DetailView: View {
 | State | whole-document value snapshot on every change | the document *is* your `@Observable` model — bind to it directly |
 | Concurrency | snapshot must be `Sendable` | snapshot crosses actors via `sending`; `apply`/`snapshot` run on `@MainActor` |
 
-Reach for the new model when documents are large or slow to load (async + progress), or when you want the document to be your `@Observable` source of truth instead of mirroring a value type into one. `FileDocument` and `ReferenceFileDocument` are soft-deprecated ("Conform your type to Document instead"); keep them only for deployment targets below 27. The editor `DocumentGroup` inits require `Document`, which is `ReadableDocument & WritableDocument`, and its requirements mark parameters and returns `sending`.
+Reach for the new model when documents are large or slow to load (async + progress), or when you want the document to be your `@Observable` source of truth instead of mirroring a value type into one. `FileDocument` and `ReferenceFileDocument` are soft-deprecated ("Conform your type to Document instead." / "Use Document protocol instead."); keep them only for deployment targets below 27. The editor `DocumentGroup` init requires `Document`, a protocol that refines `ReadableDocument` and `WritableDocument` (conform to `Document` itself; conforming to the two separately doesn't satisfy it), and the requirements mark parameters and returns `sending`.
 
 ## Pattern
 
@@ -822,7 +835,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 @Observable
-final class MarkdownDocument: Document {   // Document = ReadableDocument & WritableDocument
+final class MarkdownDocument: Document {   // protocol Document: ReadableDocument, WritableDocument
     var text: String = ""
 
     static let readableContentTypes: [UTType] = [.plainText]
@@ -866,7 +879,7 @@ struct MarkdownApp: App {
 ```
 
 **Key points**:
-- Two new `DocumentGroup` inits (both require `Document: Observable`): `init(viewer:makeReadableDocument:)` for read-only viewers and `init(allowCreating:editor:makeDocument:)` for editors. `makeDocument` receives a `URLDocumentConfiguration` (`fileURL`, `lastContentModificationDate`, `makeFileCoordinator()`, and `creationSource` on iOS/visionOS) and a `DocumentCreationContext`.
+- Two new `DocumentGroup` inits, both requiring an `Observable` document: `init(viewer:makeReadableDocument:)` for read-only viewers (needs only `ReadableDocument`) and `init(allowCreating:editor:makeDocument:)` for editors (needs `Document`). `makeDocument` receives a `URLDocumentConfiguration` (`fileURL`, `lastContentModificationDate`, `makeFileCoordinator()`, and `creationSource` on iOS/visionOS) and a `DocumentCreationContext`.
 - `FileWrapperDocumentReader`/`FileWrapperDocumentWriter` are the convenience path; conform to `DocumentReader`/`DocumentWriter` directly for custom I/O (e.g. streaming a package format) and report progress through the `Subprogress` parameter (the `OS27` `ProgressManager` system — see `axiom-concurrency (skills/swift-concurrency.md)`).
 - `apply(snapshot:previous:)` and `snapshot(contentType:)` run on `@MainActor` so they touch your model safely; the reader/writer bodies run off it.
 - `DocumentGroup` also surfaces in axiom-macos (skills/windows.md) for the Mac document-app shell (menus, `DocumentGroupLaunchScene`).
@@ -901,7 +914,7 @@ Should I extract this feature into a module?
 │
 ├─ Could this feature be used in multiple apps?
 │  └─ EXTRACT to reusable module
-│     Shared authentication, analytics, axiom-networking
+│     Shared authentication, analytics, networking
 │
 ├─ Do multiple developers work on this feature daily?
 │  └─ EXTRACT for merge conflict reduction
@@ -938,7 +951,7 @@ public struct FeatureFactory {
     ) -> FeatureAPI {
         FeatureImplementation(
             analytics: analytics,
-            networking: axiom-networking
+            networking: networking
         )
     }
 }
@@ -987,18 +1000,23 @@ class AppDependencies {
     let analytics: AnalyticsProtocol
     let networking: NetworkingProtocol
 
-    // Lazy-created feature modules
-    lazy var profileFeature: FeatureAPI = {
+    init(analytics: AnalyticsProtocol, networking: NetworkingProtocol) {
+        self.analytics = analytics
+        self.networking = networking
+    }
+
+    // Lazy-created feature modules (@Observable rejects `lazy` unless the property is ignored)
+    @ObservationIgnored lazy var profileFeature: FeatureAPI = {
         ProfileFeatureFactory.create(
             analytics: analytics,
-            networking: axiom-networking
+            networking: networking
         )
     }()
 
-    lazy var settingsFeature: FeatureAPI = {
+    @ObservationIgnored lazy var settingsFeature: FeatureAPI = {
         SettingsFeatureFactory.create(
             analytics: analytics,
-            networking: axiom-networking
+            networking: networking
         )
     }()
 }
@@ -1120,17 +1138,19 @@ struct MyApp: App {
 
     var body: some Scene {
         WindowGroup {
-            if isLoading {
-                LoadingView()
-            } else if let user {
-                MainView(user: user)
-            } else {
-                LoginView(onLogin: { self.user = $0 })
+            Group {
+                if isLoading {
+                    LoadingView()
+                } else if let user {
+                    MainView(user: user)
+                } else {
+                    LoginView(onLogin: { self.user = $0 })
+                }
             }
-        }
-        .task {
-            user = await AuthService.getCurrentUser()
-            isLoading = false
+            .task {
+                user = await AuthService.getCurrentUser()
+                isLoading = false
+            }
         }
     }
 }
@@ -1198,7 +1218,7 @@ struct MyApp: App {
 ```swift
 // ❌ Every feature knows about every other feature
 struct ProfileView: View {
-    @Environment(\.navigationPath) private var path
+    @Binding var path: NavigationPath
 
     func showSettings() {
         path.append(SettingsDestination())  // ProfileView imports Settings
@@ -1451,7 +1471,7 @@ When incrementally adopting SwiftUI in a UIKit app:
 
 ```swift
 // ✅ Test navigation state without UI
-@Test func testLoginCompletesOnboarding() async {
+@Test @MainActor func testLoginCompletesOnboarding() async {
     let controller = AppStateController()
     controller.transition(to: .unauthenticated)
 
@@ -1462,7 +1482,7 @@ When incrementally adopting SwiftUI in a UIKit app:
     #expect(controller.state == .onboarding(.welcome))
 }
 
-@Test func testDeepLinkWhileUnauthenticated() async {
+@Test @MainActor func testDeepLinkWhileUnauthenticated() async {
     let controller = AppStateController()
     controller.transition(to: .unauthenticated)
 
@@ -1488,7 +1508,7 @@ When incrementally adopting SwiftUI in a UIKit app:
 - [ ] App state is an enum, not booleans
 - [ ] All valid states are explicitly defined
 - [ ] State transitions are validated in `isValidTransition`
-- [ ] Invalid transitions are caught (assertion in debug, logged in prod)
+- [ ] Invalid transitions are rejected and logged (not `assertionFailure`, which traps the Debug test that checks rejection)
 - [ ] State changes are logged for debugging
 
 ## Root View

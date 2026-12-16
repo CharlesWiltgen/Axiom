@@ -183,7 +183,7 @@ Pick **one** optimization target per round; everything else is a guardrail. A su
 
 Aggregate correctly: **mean** of pass/fail metrics gives you a pass rate; **median** of scored metrics resists outlier skew. (In a *calibration* evaluation, report the judge's mean and standard deviation too — you're characterizing the judge's distribution, not gating on quality.)
 
-**Never gate on one global number.** An 87% average that is 97% on typical inputs and 40% on short ones is not an 87% feature — it is a feature that is broken for an entire input category, and the average is hiding it. Run each dataset category as its own suite with its own gate, and add a **worst-category** floor. `aggregator.group(_:_:)` gives you the per-category breakdown; the minimum across those groups is the number that actually tells you whether you can ship.
+**Never gate on one global number.** An 87% average that is 97% on typical inputs and 40% on short ones is not an 87% feature — it is a feature that is broken for an entire input category, and the average is hiding it. Run each dataset category as its own suite with its own gate, and add a **worst-category** floor: the minimum across those per-category results is the number that actually tells you whether you can ship. `aggregator.group(_:_:)` will not produce it — it groups *metrics* for display and does not partition samples by category.
 
 ---
 
@@ -251,7 +251,7 @@ A model judge applies a subjective, human-style judgment consistently across you
 
 `PrivateCloudComputeLanguageModel()` is the pragmatic default for a feature running on the on-device `SystemLanguageModel`, and it buys you the capability half. Be honest that it only *half* buys the family half: PCC is Apple's own server-side model, plausibly the same lineage and stylistic priors. If a dimension is high-stakes, judge with a genuinely foreign model through a custom `LanguageModel` provider — Evaluations accepts any `LanguageModel`.
 
-⚠️ **PCC will crash an unentitled process, and `availability` won't warn you.** It requires the *managed* entitlement `com.apple.developer.private-cloud-compute`, which you must apply for. Without it, `availability` still reports `.available` and the subsequent `respond()` is a hard `Fatal error: Process is missing required entitlement` — a SIGTRAP, not a thrown error you can catch. An availability check does not protect you. Its quota is also per-*person*, tied to a signed-in Apple Account, so a CI runner with nobody signed in is a further unknown. Confirm the entitlement before you design a judge around PCC.
+⚠️ **PCC will crash an unentitled process, and `availability` won't warn you.** It requires the *managed* entitlement `com.apple.developer.private-cloud-compute`, which you must apply for. Without it, `availability` still reports `.available` and the subsequent `respond()` is a precondition failure — a crash (SIGTRAP), not a thrown error you can catch. An availability check does not protect you. Its daily usage limits are also per-app and per-*user*, so a CI runner with nobody signed in is a further unknown. Confirm the entitlement before you design a judge around PCC.
 
 | Scale | Use for | Reliability |
 |---|---|---|
@@ -383,7 +383,7 @@ The inner loop:
 3. **Re-run the whole suite.** Not just the failures.
 4. **Compare.** Did the failures pass, *and* did everything else hold?
 
-Xcode 27's evaluation report has a **Compare** view for exactly this — baseline beside experimental, metric by metric. Pass `info:` to `.evaluates(_:info:)` to label what each run was testing; that dictionary is what makes a run identifiable a week later. Track the model name, dataset version, and prompt version there.
+Xcode 27's evaluation report has a **Compare** view for exactly this — baseline beside experimental, metric by metric. Pass `info:` to `.evaluates(_:info:recordTranscripts:)` to label what each run was testing; that dictionary is what makes a run identifiable a week later. Track the model name, dataset version, and prompt version there.
 
 **What to look for in results**, beyond the pass rate:
 - **Clusters of failure** — concentration means a systematic issue, not noise.
@@ -445,7 +445,7 @@ If you synthesize tool-eval samples, the generator **does not know your tools ex
 
 `subject(from:)` must call the **real** service, not a copy of its prompt. If you evaluate a duplicate, you are measuring a thing you don't ship, and every conclusion you draw is about the wrong artifact.
 
-(Practical consequence: `Evaluations.framework` links into **test targets only**, so that service has to be reachable from your test target. If the feature is currently inlined in a view or view model, extracting it is the first thing to do — a 30-minute job that becomes a two-hour job if you discover it the afternoon before you ship.)
+(Practical consequence: `Evaluations.framework` links into **test targets** — a non-test target needs the testing search paths, see `axiom-ai (skills/foundation-models-evaluations-ref.md)` — so that service has to be reachable from your test target. If the feature is currently inlined in a view or view model, extracting it is the first thing to do — a 30-minute job that becomes a two-hour job if you discover it the afternoon before you ship.)
 
 ---
 
@@ -583,7 +583,7 @@ That is one long afternoon and it is the difference between shipping with a numb
 - [ ] `subject(from:)` captures `session.transcript.structuredTranscript` (forget it and the tool metrics vanish silently)
 - [ ] Ordering enforced only where it's a real requirement
 - [ ] `disallowed:` covers negative instructions and side-effectful tools
-- [ ] `allowsAdditionalCalls` set deliberately (and its denominator effect understood)
+- [ ] `allowsAdditionalToolCalls:` chosen deliberately on the init that takes it — the `disallowed:` init always allows additional calls — and its denominator effect understood
 - [ ] Output quality scored alongside the trajectory
 
 **Gate**:

@@ -12,20 +12,20 @@ API surface for native Apple Pay across iOS, iPadOS, macOS, Catalyst, visionOS, 
 | `PKPayment` | Payload returned in `didAuthorizePayment`. Contains `token`, `billingContact`, `shippingContact`, `shippingMethod`. | All |
 | `PKPaymentToken` | The encrypted blob wrapper; contains `paymentMethod`, `transactionIdentifier`, `paymentData`. | All |
 | `PKContact` | Address + name + phone + email container. | All |
-| `PKPaymentMethod` | Display info: `displayName`, `network`, `type` (credit/debit/prepaid/store). | All |
+| `PKPaymentMethod` | Display info: `displayName`, `network`, `type` (debit/credit/prepaid/store/eMoney). | All |
 
 ## Delegate Protocols
 
 | Protocol | Methods (selected) |
 |----------|-------------------|
-| `PKPaymentAuthorizationControllerDelegate` | `paymentAuthorizationController(_:didAuthorizePayment:handler:)`, `paymentAuthorizationController(_:didChangeShippingContact:handler:)`, `paymentAuthorizationController(_:didChangeShippingMethod:handler:)`, `paymentAuthorizationController(_:didChangePaymentMethod:handler:)`, `paymentAuthorizationController(_:didChangeCouponCode:handler:)`, `paymentAuthorizationController(_:didRequestMerchantSessionUpdate:)` (Mac/Catalyst), `paymentAuthorizationControllerDidFinish(_:)` |
+| `PKPaymentAuthorizationControllerDelegate` | `paymentAuthorizationController(_:didAuthorizePayment:handler:)`, `paymentAuthorizationController(_:didSelectShippingContact:handler:)`, `paymentAuthorizationController(_:didSelectShippingMethod:handler:)`, `paymentAuthorizationController(_:didSelectPaymentMethod:handler:)`, `paymentAuthorizationController(_:didChangeCouponCode:handler:)` (not watchOS), `paymentAuthorizationController(_:didRequestMerchantSessionUpdate:)` (Mac/Catalyst), `paymentAuthorizationControllerDidFinish(_:)`, `presentationWindow(for:)` (**required** on macOS, Mac Catalyst and visionOS — the conformance doesn't compile there without it) |
 | `PKPaymentAuthorizationViewControllerDelegate` | Same callbacks, scoped to view-controller form |
 
-All change callbacks deliver an *update* type (`PKPaymentRequestShippingContactUpdate`, `PKPaymentRequestShippingMethodUpdate`, `PKPaymentRequestPaymentMethodUpdate`, `PKPaymentRequestCouponCodeUpdate`) carrying refreshed summary items + errors. 30-second response window per callback.
+All change callbacks deliver an *update* type (`PKPaymentRequestShippingContactUpdate`, `PKPaymentRequestShippingMethodUpdate`, `PKPaymentRequestPaymentMethodUpdate`, `PKPaymentRequestCouponCodeUpdate`) carrying refreshed summary items + errors. Per the header, the sheet sends no further callbacks (except `paymentAuthorizationControllerDidFinish`) until you call the handler.
 
 ## Payment-Request Variants
 
-Set **at most one** on a `PKPaymentRequest`:
+Set **at most one** on a `PKPaymentRequest` (the header says each "cannot be used simultaneously" with the other three; none is available on watchOS):
 
 | Property | Type | Use case |
 |----------|------|----------|
@@ -33,7 +33,8 @@ Set **at most one** on a `PKPaymentRequest`:
 | `automaticReloadPaymentRequest` | `PKAutomaticReloadPaymentRequest` | Auto top-up at threshold (transit, store-card balance) |
 | `deferredPaymentRequest` | `PKDeferredPaymentRequest` | Hotel / pre-order / car rental (free-cancellation period + bill-on date) |
 | `multiTokenContexts` | `[PKPaymentTokenContext]` | Multi-merchant in one sheet (e.g. travel-booking) |
-| `applePayLaterAvailability` | `PKPaymentRequest.ApplePayLaterAvailability` | `.available` / `.unavailable` (US-only, requires entitlement) |
+
+`applePayLaterAvailability` (`PKPaymentRequest.ApplePayLaterAvailability`) is separate from that exclusivity: it defaults to `.available` and is an opt-out — `.unavailable(.itemIneligible)` or `.unavailable(.recurringTransaction)`.
 
 `PKDisbursementRequest` is a *separate* request type (not a property of `PKPaymentRequest`) for funds-out flows; pair with `PKInstantFundsOutFeeSummaryItem` for fee disclosure.
 
@@ -44,8 +45,8 @@ Set **at most one** on a `PKPaymentRequest`:
 | `merchantIdentifier` | `String` | `merchant.com.example.foo` reverse-DNS form |
 | `merchantCapabilities` | `PKMerchantCapability` | `.threeDSecure`, `.credit`, `.debit`, `.emv` (option-set) |
 | `merchantCategoryCode` | `PKPaymentRequest.MerchantCategoryCode` | ISO 18245 four-digit MCC (WWDC24); set when supported card types vary by category |
-| `attributionIdentifier` | `String?` | Attribution data for partner integrations |
-| `isDelegatedRequest` | `Bool` | True when a delegated entity is making the request on behalf of the merchant |
+| `attributionIdentifier` | `String?` | Header annotates only iOS (26); the property compiles on every PassKit platform. Identifies the "inline provisioning" partner whose app led to a Wallet pass being added |
+| `isDelegatedRequest` | `Bool` | From 26.4. True when your app presents the sheet as an Apple Pay delegate on behalf of another merchant; requires the `com.apple.developer.in-app-payments-delegate` entitlement |
 | `applicationData` | `Data?` | Hash committed into the payment token's `header.applicationData`; opaque to Apple |
 
 ## Networks and Capabilities
@@ -73,7 +74,7 @@ Use `PKPaymentRequest.availableNetworks()` to query device-supported networks at
 
 `unsupportedPrimaryAccountIdentifiers: [String]` `OS27` (iOS/macOS/watchOS/visionOS 27) — primary account identifiers excluded from funding the payment; per the header, for merchants who are also the card issuer, to prevent self-funding scenarios.
 
-**Bancomat naming flip-flop (Italy)**: the 26.5 SDK deprecates `.pagoBancomat` in favor of `.bancomat`; the 27 SDK reverses this — `.bancomat` is deprecated in favor of `.pagoBancomat`. Follow the SDK you build with.
+**Bancomat (Italy)**: use `.pagoBancomat`. `.bancomat` is deprecated in its favor (since iOS 17).
 
 ## Summary Items
 
@@ -99,7 +100,7 @@ request.requiredShippingContactFields: Set<PKContactField>
 
 `PKContactField` cases: `.postalAddress`, `.name`, `.phoneNumber`, `.emailAddress`, `.phoneticName`.
 
-**Privacy discipline:** request only what fulfilment needs. Apple penalizes over-collection in HIG review.
+**Privacy discipline:** request only what fulfilment needs. Per the header, billing contact supports only postal address; request every other field through `requiredShippingContactFields`.
 
 **Deprecated** (iOS 11+, do not use): `requiredBillingAddressFields`, `requiredShippingAddressFields`, `PKAddressField` enum.
 
@@ -131,7 +132,7 @@ request.shippingContactEditingMode: PKShippingContactEditingMode
 
 ### `PKDateComponentsRange` (WWDC21)
 
-Use on `PKShippingMethod.dateComponentsRange` to express delivery windows. Carries `startDateComponents` and `endDateComponents` plus calendar metadata so Wallet can render localized ranges:
+Use on `PKShippingMethod.dateComponentsRange` to express delivery windows. Carries `startDateComponents` and `endDateComponents` plus calendar metadata so the payment sheet can render localized ranges:
 
 ```swift
 let arriving = PKDateComponentsRange(
@@ -147,8 +148,10 @@ method.detail = "Arrives May 5–7"
 
 ```swift
 request.supportsCouponCode = true
-request.couponCode = ""   // empty = show input field; non-empty = pre-populate
+request.couponCode = "SUMMER10"   // optional: a valid code already applied to this request
 ```
+
+`supportsCouponCode` is what shows the entry field; neither property exists on watchOS.
 
 Implement `paymentAuthorizationController(_:didChangeCouponCode:handler:)` to validate and respond with an updated summary or `paymentCouponCodeInvalidError(localizedDescription:)` / `paymentCouponCodeExpiredError(localizedDescription:)`.
 
@@ -221,7 +224,7 @@ PayWithApplePayButton(.buy) { ... }
 | `version` | `EC_v1` for ECC-encrypted (most regions); `RSA_v1` for RSA-encrypted (used where ECC is unavailable due to regulation, e.g. mainland China). |
 | `applicationData` | SHA-256 hash of `PKPaymentRequest.applicationData`. Omitted from the header if the original property was nil. Use to bind the token to a specific order ID. |
 | `wrappedKey` | RSA_v1 only. Symmetric key wrapped with your RSA public key; unwrap with your RSA private key. |
-| `ephemeralPublicKey` | EC_v1 only. ANSI X.963 / X.509 encoded ephemeral public key. |
+| `ephemeralPublicKey` | EC_v1 only. X.509-encoded ephemeral public key bytes, Base64. |
 
 ### Verification + decryption
 
@@ -250,7 +253,7 @@ The decryption key never belongs on the device. Most merchants pass the encrypte
 | `authenticationResponses` | Multi-token requests only — list of submerchant cryptograms |
 | `merchantTokenIdentifier` / `merchantTokenMetadata` | Merchant-token (MPAN) requests only |
 
-`PKPaymentMethod.type`: `.unknown`, `.debit`, `.credit`, `.prepaid`, `.store`.
+`PKPaymentMethod.type`: `.unknown`, `.debit`, `.credit`, `.prepaid`, `.store`, `.eMoney`.
 
 ## In-App Sequence Diagram (MIG p.26)
 
@@ -280,27 +283,31 @@ Steps 11–13 happen out-of-band over the merchant-controlled network path. Step
 
 | Type | Purpose |
 |------|---------|
-| `PKPayLaterValidateAmount(_:currencyCode:completion:)` | Free C function in `PKPayLaterValidator.h` (iOS-only) — `completion` receives a `BOOL eligible` telling you whether the amount qualifies for merchandising |
-| `PKPayLaterView` (UIKit) / `PayLaterView` (SwiftUI, `_PassKit_SwiftUI`) | Pre-checkout merchandising surface |
-| `PKPaymentRequest.applePayLaterAvailability` | `.available` / `.unavailable` |
+| `PKPayLater.validate(amount:currency:) async -> Bool` | Whether the amount qualifies for Pay Later merchandising. Unavailable on macOS, Mac Catalyst, tvOS and watchOS |
+| `PKPayLaterView(amount:currency:)` (UIKit) / `PayLaterView(amount:currency:)` (SwiftUI, `_PassKit_SwiftUI`) | Pre-checkout merchandising surface; take `Decimal` + `Locale.Currency`. Same platform exclusions as `validate` |
+| `PKPaymentRequest.applePayLaterAvailability` | `.available` / `.unavailable(Reason)` |
 
-`PKPayLaterValidateAmount` is declared `NS_REFINED_FOR_SWIFT`, so the importer generates the Swift-projected name; the C signature is `void PKPayLaterValidateAmount(NSDecimalNumber *amount, NSString *currencyCode, void(^completion)(BOOL eligible))`. It is iOS-only (`API_UNAVAILABLE(macos, watchos, tvos)`), so there is no Catalyst/macOS/watchOS form.
+The C function `PKPayLaterValidateAmount` in `PKPayLaterValidator.h` is `NS_REFINED_FOR_SWIFT` — calling it by that name from Swift fails with `cannot find 'PKPayLaterValidateAmount' in scope`. The PassKit overlay's `PKPayLater.validate(amount:currency:)` is the Swift entry point.
 
-Mark `.unavailable` for prohibited categories (subscriptions, recurring items, gift cards). The `PKPayLaterView` / `PayLaterView` is the merchandising widget you place on product / cart pages to indicate "Pay Later available" *before* checkout.
+Mark `.unavailable` for prohibited categories (subscriptions, recurring items, gift cards). The `PKPayLaterView` / `PayLaterView` is the Pay Later merchandising widget you place on product / cart pages to indicate "Pay Later available" *before* checkout.
+
+## ApplePayMerchandisingView `OS27`
+
+`ApplePayMerchandisingView(amount:currency:region:action:style:partners:fallback:)` (SwiftUI, `_PassKit_SwiftUI`) is a separate pre-checkout view; its doc comment says it displays "Pay Later Promotional information". It takes `Decimal` + `Locale.Currency` + `Locale.Region` (the merchant's country), `partners` `.all` (default) / `.limited(partnerIdentifiers:)` / `.none`, and a `fallback` view shown when the content can't render. No region restriction is documented. **iOS/iPadOS only** — unavailable on macOS, Mac Catalyst, tvOS, watchOS and visionOS.
 
 ## watchOS
 
-`WKInterfacePaymentButton` — Storyboard / WatchKit-only; no SwiftUI equivalent on watchOS yet. Configure via `setLabel(_:)` / `setStyle(_:)` and wire the action through the storyboard. Delegate flow uses `PKPaymentAuthorizationController` (same as iOS) with these adaptations:
+Use SwiftUI `PayWithApplePayButton` — it is available on watchOS (with `.payWithApplePayButtonStyle(_:)`). `WKInterfacePaymentButton` is the legacy WatchKit storyboard object; its header declares only `init(target:action:)`, with no label or style API. Delegate flow uses `PKPaymentAuthorizationController` (same as iOS) with these adaptations:
 
 - **No shipping picker on the watch.** Resolve shipping pre-presentation; the watch sheet doesn't show shipping options.
 - **Recommend short summary items.** Long lists scroll uncomfortably on a 41/45/49mm display.
 - **Pairing model:** payment apps that ship for both iPhone and Watch should treat the iPhone app as the source of truth for setup; Watch app inherits merchant ID / capability via App Group sharing if needed.
 
-`PKPaymentButtonLabel` cases parallel iOS `PKPaymentButtonType` (`.buy`, `.setUp`, `.inStore`, `.donate`, etc.). Verify exact case set against current Apple docs (`/watchkit/wkinterfacepaymentbutton`) before relying on a specific label.
+On watchOS the button label is `PayWithApplePayButtonLabel` (`.plain`, `.buy`, `.setUp`, `.inStore`, `.donate`, …), the same type as on iOS. There is no `PKPaymentButtonLabel` type. Coupon codes, multi-token contexts, and the recurring / automatic-reload / deferred request variants are unavailable on watchOS.
 
 ## visionOS
 
-API surface is **identical to iOS**. Auth modality is **Optic ID** (or device passcode). No code changes vs iOS — `PKPaymentAuthorizationController` and `PayWithApplePayButton` work as-is. SwiftUI is preferred on visionOS.
+The payment-sheet API matches iOS, except that `presentationWindow(for:)` is a **required** `PKPaymentAuthorizationControllerDelegate` method on visionOS (as on macOS and Mac Catalyst), so an iOS delegate without it fails with `does not conform to protocol 'PKPaymentAuthorizationControllerDelegate'`. The `request:onPaymentAuthorizationChange:` form of `PayWithApplePayButton` needs no delegate; with the `action:` form, your closure presents a `PKPaymentAuthorizationController`, whose delegate still needs `presentationWindow(for:)`. `PKPayLaterView` / `PayLaterView` are available; `ApplePayMerchandisingView` `OS27` is iOS-only and fails with `'ApplePayMerchandisingView' is unavailable in visionOS`. Auth modality is **Optic ID** (or device passcode).
 
 ## Capability Detection (Static)
 
@@ -310,9 +317,9 @@ PKPaymentAuthorizationController.canMakePayments(usingNetworks:) -> Bool
 PKPaymentAuthorizationController.canMakePayments(usingNetworks:capabilities:) -> Bool
 ```
 
-`canMakePayments()` checks Secure Element presence; doesn't check card provisioning. The two-arg form checks both. The three-arg form additionally filters by capability (e.g. `.threeDSecure`).
+`canMakePayments()` checks that the device can make payments and the user isn't restricted; it doesn't check card provisioning. `canMakePayments(usingNetworks:)` also requires that the user can pay with one of those networks. `canMakePayments(usingNetworks:capabilities:)` additionally filters by capability (e.g. `.threeDSecure`).
 
-Web-side equivalent (for reference): `applePayCapabilities()` / `ApplePaySession.canMakePayments()` — see `apple-pay-web-ref.md`.
+Web-side equivalent (for reference): `ApplePaySession.applePayCapabilities(merchantIdentifier)` / `ApplePaySession.canMakePayments()` — see `apple-pay-web-ref.md`.
 
 ## Application-Specific Data
 
@@ -331,8 +338,8 @@ Use to bind a payment to your app's order ID without leaking it through the encr
 | `PKAddressField` enum | `PKContactField` |
 | `billingAddress` / `shippingAddress` properties | `billingContact` / `shippingContact` |
 | `PKShippingContactEditingMode.enabled` | `PKShippingContactEditingMode.available` |
-| Country-specific merchant validation URLs (`apple-pay-gateway-uk.apple.com`, etc.) | `apple-pay-gateway.apple.com` (production), `apple-pay-gateway-cert.apple.com` (sandbox) |
-| `canMakePaymentsWithActiveCard()` (web) | `applePayCapabilities()` (WWDC24) |
+| Legacy per-pod merchant validation hosts (`apple-pay-gateway-nc-pod1.apple.com`, etc.), no longer in Apple's server allowlist | `apple-pay-gateway.apple.com` (production), `apple-pay-gateway-cert.apple.com` (sandbox), `cn-` prefixed for China |
+| `canMakePaymentsWithActiveCard()` (web) — superseded, not marked deprecated in Apple's docs | `ApplePaySession.applePayCapabilities(merchantIdentifier)` (WWDC24) |
 
 ## Resources
 

@@ -78,6 +78,30 @@ func receiveData() {
 - `stateUpdateHandler` is a settable property; `NetworkConnection` uses the chainable `onStateUpdate { }` closure
 - send/receive use completion callbacks, not async/await
 
+### Swift 6 language mode
+The handlers are `@Sendable` and nonisolated, so the snippets in this file compile as written only when `self` is `Sendable`. In a plain class, Swift 6 rejects `[weak self]` with "capture of 'self' with non-Sendable type"; in a `@MainActor` class it rejects `self?.sendData()` as a main actor-isolated call from a nonisolated context. With `start(queue: .main)`, assert main-actor isolation explicitly:
+
+```swift
+import Network
+
+@MainActor
+final class Client {
+    let connection = NWConnection(host: "example.com", port: 443, using: .tls)
+
+    func start() {
+        connection.stateUpdateHandler = { [weak self] state in
+            // Handlers are @Sendable and nonisolated; .main delivery makes this assumption hold
+            MainActor.assumeIsolated {
+                if case .ready = state { self?.sendData() }
+            }
+        }
+        connection.start(queue: .main)
+    }
+
+    func sendData() {}
+}
+```
+
 ### When to use
 - Codebases not yet using async/await
 
@@ -88,7 +112,7 @@ func receiveData() {
 
 ## Pattern 2b: NWConnection UDP Batch
 
-**Use when** Sending multiple UDP datagrams efficiently, need ~30% CPU reduction
+**Use when** Sending multiple UDP datagrams efficiently, need fewer syscalls per datagram
 
 **Time cost** 10-15 minutes
 
@@ -103,7 +127,7 @@ for frame in videoFrames {
 }
 ```
 
-### GOOD: Batched UDP Sends (30% Lower CPU)
+### GOOD: Batched UDP Sends (Fewer Syscalls)
 
 ```swift
 import Network
@@ -134,8 +158,7 @@ func sendVideoFrames(_ frames: [Data]) {
             })
         }
     }
-    // All sends batched into ~1 syscall
-    // 30% lower CPU usage vs individual sends
+    // Sends inside the block are coalesced — ideally one context switch into the kernel
 }
 
 // Receive UDP datagrams
@@ -157,15 +180,14 @@ func receiveFrames() {
 
 ### Performance characteristics
 - **Without batch** 100 datagrams = 100 syscalls = 100 context switches
-- **With batch** 100 datagrams = ~1 syscall = 1 context switch
-- **Result** ~30% lower CPU usage (measured with Instruments)
+- **With batch** 100 datagrams = ideally ~1 context switch
 
 ### When to use
 - Real-time video/audio streaming
 - Gaming with frequent updates (player position)
 - High-frequency sensor data (IoT)
 
-**WWDC 2018 demo** Live video streaming showed 30% lower CPU on receiver with user-space networking + batching
+**WWDC 2018 demo** Live UDP video streaming showed 30% less CPU overhead on the receiver, which Apple attributed to user-space networking versus sockets — not to batching alone
 
 ## Pattern 2c: NWListener
 
@@ -212,8 +234,8 @@ listener.serviceRegistrationUpdateHandler = { update in
 listener.newConnectionHandler = { [weak self] newConnection in
     print("New connection from: \(newConnection.endpoint)")
 
-    // Configure connection
-    newConnection.stateUpdateHandler = { state in
+    // Configure connection (re-capture weakly: Swift 6 rejects the outer weak var here)
+    newConnection.stateUpdateHandler = { [weak self] state in
         switch state {
         case .ready:
             print("Client connected")

@@ -27,10 +27,10 @@ Skip: `*Tests.swift`, `*Previews.swift`, `*/Pods/*`, `*/Carthage/*`, `*/.build/*
 Glob: **/*.swift (excluding test/vendor paths)
 Grep for:
   - `Timer.scheduledTimer`, `Timer.publish` — timer ownership
-  - `addObserver`, `NotificationCenter`, `.sink`, `.assign(to:` — observer ownership
-  - `var.*Task<`, `Task {` stored in properties — async task ownership
+  - `addObserver`, `NotificationCenter`, `.sink`, `\.assign[(]to:` — observer ownership
+  - `var.*Task<`, `Task [{]` stored in properties — async task ownership
   - `var.*delegate:`, `var.*Delegate:` — delegate relationships
-  - `deinit {` — classes with explicit cleanup
+  - `deinit [{]` — classes with explicit cleanup
 ```
 
 ### Step 2: Identify Cleanup Patterns
@@ -69,23 +69,23 @@ Run all 6 existing detection patterns with pair counting. For every grep match, 
 **Issue**: A repeating `Timer` or a `CADisplayLink` without `.invalidate()`
 **Search**: `Timer\.scheduledTimer.*repeats.*true`, `Timer\(timeInterval:.*target:`, `Timer\.publish`, `CADisplayLink\(target:`
 **Verify**: Count timers vs `.invalidate()` calls in same file/class
-**Impact**: Memory grows 10-30MB/minute, guaranteed crash
+**Impact**: The timer keeps firing until invalidated, and keeps its target (or a strongly captured owner) alive
 **Fix**: Invalidate where the work should stop (`viewDidDisappear`, `onDisappear`, an explicit `stop()`). `deinit` works only when nothing strong holds the owner: a target/selector timer, a `CADisplayLink`, or a block timer capturing `self` strongly keeps it alive, so its `deinit` never runs. Use a block timer with `[weak self]` (or a weak proxy target) when cleanup must live in `deinit`.
 **Note**: One-shot timers (`repeats: false`) are safe — skip them.
 
 ### Pattern 2: Observer/Notification Leaks (HIGH/HIGH)
 
 **Issue**: A block-based `addObserver(forName:object:queue:using:)` whose returned token is never removed, or whose block captures `self` strongly
-**Search**: `addObserver(forName:`, `NotificationCenter.default.addObserver`
+**Search**: `addObserver[(]forName:`, `NotificationCenter.default.addObserver`
 **Verify**: Each block observer's token is stored and passed to `removeObserver(token)`. Selector-based `addObserver(self, selector:…)` needs no removal: NotificationCenter doesn't retain the observer and drops it on deallocation, so don't report it
-**Also check**: `.sink {`, `.assign(to:`, `Timer.publish` without `AnyCancellable` storage (`var.*cancellable`, `Set<AnyCancellable>`)
+**Also check**: `\.sink [{]`, `\.assign[(]to:`, `Timer.publish` without `AnyCancellable` storage (`var.*cancellable`, `Set<AnyCancellable>`)
 **Impact**: Multiple instances accumulate, listening redundantly
 **Fix**: Store the block observer's token and remove it (and use `[weak self]` in the block), or store Combine subscriptions in `Set<AnyCancellable>`
 
 ### Pattern 3: Closure Capture Leaks (HIGH/MEDIUM)
 
 **Issue**: Closures stored on `self` (a property or a collection) capturing self strongly
-**Search**: `= \{[^}]*self\.` and `.append.*{.*self\.` without `[weak self]` (a single stored closure property, e.g. `onMessage = { msg in self.append(msg) }`, is the same cycle); `var.*:.*\[.*->` (closure arrays); `DispatchQueue.*{.*self\.`, `Task.*{.*self\.` without `[weak self]`
+**Search**: `= \{[^}]*self\.` and `\.append.*[{].*self\.` without `[weak self]` (a single stored closure property, e.g. `onMessage = { msg in self.append(msg) }`, is the same cycle); `var.*:.*\[.*->` (closure arrays); `DispatchQueue.*[{].*self\.`, `Task.*[{].*self\.` without `[weak self]`
 **Impact**: Retain cycles, memory never released
 **Fix**: Use `[weak self]` capture lists
 **Note**: Only applies to class types. Struct self capture is fine.
@@ -101,7 +101,7 @@ Run all 6 existing detection patterns with pair counting. For every grep match, 
 ### Pattern 5: View Callback Leaks (MEDIUM/LOW)
 
 **Issue**: View callbacks capturing self and stored
-**Search**: `.onAppear {` or `.onDisappear {` with stored closures or async context
+**Search**: `\.onAppear [{]` or `\.onDisappear [{]` with stored closures or async context
 **Impact**: SwiftUI views retained, memory accumulates
 **Fix**: Use `[weak self]` in callbacks when stored or async
 **Note**: Most SwiftUI callbacks are safe (views are value types). Only flag when there's clear evidence of class-based storage.

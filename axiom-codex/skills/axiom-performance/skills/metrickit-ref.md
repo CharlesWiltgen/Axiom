@@ -28,7 +28,7 @@ For memory debugging including jetsam, see `axiom-performance (skills/memory-deb
 1. **Metrics are daily, not real-time** — metric reports arrive once a day; diagnostic reports are delivered immediately when captured for in-session events (hangs, exceptions), while crash diagnostics arrive on the next run
 2. **Call stacks require symbolication** — call-stack frames are unsymbolicated; keep dSYMs
 3. **Opt-in only** — Only users who enable "Share with App Developers" contribute data
-4. **Aggregated, not individual** — You get counts and averages, not per-user traces
+4. **Metrics are aggregated** — metric reports carry a device's daily counts, averages, and histograms, not per-session traces; only diagnostic reports describe individual events
 5. **Simulator doesn't work** — MetricKit only collects on physical devices
 6. **Keep the manager alive** — both `MetricManager` (27) and a legacy subscriber must outlive the subscription; subscribe at app startup or you lose reports
 7. **State reporting is rate-limited** — transitions reported faster than user-interaction timescales can go unlogged
@@ -100,7 +100,7 @@ Typed metric structs use `Measurement`, generic `Histogram<DimensionType>` (buck
 | `.totalWiFiUpload`, `.totalWiFiDownload` | storage | |
 | `.totalCellularUpload`, `.totalCellularDownload` | storage | iOS only |
 | `.logicalDiskWrites` | storage | |
-| `.totalDiskSpaceCapacity`, `.totalFileCount`, `.totalFileSize` | capacity/spaceUsed; binary/data file counts; binary/data/cache/clone sizes | iOS only — the same storage breakdown the Xcode 27 Organizer's Storage metric reports |
+| `.totalDiskSpaceCapacity`, `.totalFileCount`, `.totalFileSize` | capacity/spaceUsed; binary/data file counts; binary/data/cache/clone sizes | iOS only |
 | `.pixelLuminance` | `AverageStatistics<AveragePixelLuminance>` | iOS only |
 | `.cellularConditionTime` | `Histogram<SignalBars>` | iOS only |
 | `.locationActivityTime` | per-accuracy-bucket durations | iOS only |
@@ -309,7 +309,7 @@ Trigger immediate delivery via Debug menu:
 
 **Xcode > Debug > Simulate MetricKit Payloads**
 
-No code needed in debug builds — payloads are delivered immediately in development.
+The simulated payloads go to the subscriber (or `MetricManager` streams) your app already registered, so no extra code is needed.
 
 ## Part 3: MXMetricPayload (Legacy)
 
@@ -418,7 +418,7 @@ nonisolated func processExits(_ metrics: MXAppExitMetric) {
 
 ```swift
 nonisolated func processHitches(_ metrics: MXAnimationMetric) {
-    // Scroll hitch rate (hitches per scroll)
+    // Ratio of time spent hitching while scrolling (UIScrollView only)
     let scrollHitchRate = metrics.scrollHitchTimeRatio  // Measurement<Unit>, dimensionless ratio
 }
 ```
@@ -766,7 +766,14 @@ nonisolated final class MetricsUploader: Sendable {
 
 ```swift
 class HybridCrashReporter: NSObject, MXMetricManagerSubscriber {
-    let crashlytics: Crashlytics // or Sentry, etc.; with MainActor default isolation its type must be Sendable to use from didReceive
+    // Your own wrapper around Crashlytics, Sentry, etc.; with MainActor default
+    // isolation its type must be nonisolated and Sendable to use from didReceive
+    // (e.g. nonisolated final class CrashReporterClient: Sendable)
+    let crashReporter: CrashReporterClient
+
+    init(crashReporter: CrashReporterClient) {
+        self.crashReporter = crashReporter
+    }
 
     nonisolated func didReceive(_ payloads: [MXDiagnosticPayload]) {
         for payload in payloads {
@@ -775,7 +782,7 @@ class HybridCrashReporter: NSObject, MXMetricManagerSubscriber {
 
             if let crashes = payload.crashDiagnostics {
                 for crash in crashes {
-                    crashlytics.recordException(
+                    crashReporter.recordException(
                         name: crash.exceptionType?.description ?? "Unknown",
                         reason: crash.terminationReason ?? "MetricKit crash",
                         callStack: parseCallStack(crash.callStackTree)
@@ -842,10 +849,10 @@ class MetricsMonitor: NSObject, MXMetricManagerSubscriber {
 
 ### Privacy Considerations
 
-- MetricKit data is **aggregated and anonymized**
+- Metric reports are **aggregated**; diagnostic reports describe single events
 - Data only from users who **opted into sharing analytics**
-- No personally identifiable information
-- Safe to upload to your servers
+- Exception messages may be partly redacted, but StateReporting state labels and metadata are whatever your app reported — keep personal data out of them
+- Uploading it to your servers is collection under App Store privacy rules — declare it under Diagnostics (Crash Data, Performance Data) in your app's privacy details
 
 ## Part 9: MetricKit vs Xcode Organizer
 
@@ -854,13 +861,13 @@ class MetricsMonitor: NSObject, MXMetricManagerSubscriber {
 | **Data source** | Devices running your app | App Store Connect aggregation |
 | **Delivery** | Daily to your subscriber | On-demand in Xcode |
 | **Customization** | Full access to raw data | Predefined views |
-| **Symbolication** | You must symbolicate | Pre-symbolicated |
+| **Symbolication** | You must symbolicate | Symbolicated if symbols were uploaded with the build |
 | **Historical data** | Only when subscriber active | Last 16 versions |
 | **Requires code** | Yes | No |
 
 **Use both**: Organizer for quick overview, MetricKit for custom analytics and alerting.
 
-The Xcode 27 Organizer adds a redesigned Overview, Storage and animation-hitches metrics (fed by the corresponding 27 MetricKit metrics), calibrated Metric Goals, and agentic Generate Recommendations — see `axiom-performance (skills/performance-profiling.md)`.
+The Xcode 27 Organizer adds a redesigned Overview, Storage and animation-hitches metrics, calibrated Metric Goals, and agentic Generate Recommendations — see `axiom-performance (skills/performance-profiling.md)`.
 
 ## Part 10: CrashReportExtension — Crash Reporter Extensions `OS27`
 

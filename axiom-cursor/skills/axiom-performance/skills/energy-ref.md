@@ -101,21 +101,27 @@ LazyVStack {
 ### NSTimer with Tolerance
 
 ```swift
-// Basic timer with tolerance
-let timer = Timer.scheduledTimer(
-    withTimeInterval: 1.0,
-    repeats: true
-) { [weak self] _ in
-    self?.updateUI()
-}
-timer.tolerance = 0.1  // 10% minimum recommended
+@MainActor
+final class Ticker {
+    private var timer: Timer?
 
-// Add to run loop (if not using scheduledTimer)
-RunLoop.current.add(timer, forMode: .common)
+    func start() {
+        // Basic timer with tolerance
+        let timer = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.updateUI() }  // fires on the main run loop
+        }
+        timer.tolerance = 0.1  // 10% minimum recommended
 
-// Always invalidate when done
-deinit {
-    timer.invalidate()
+        // Timer(timeInterval:) is unscheduled, so add it to the run loop yourself;
+        // .common keeps it firing while the user scrolls
+        RunLoop.current.add(timer, forMode: .common)
+        self.timer = timer
+    }
+
+    // Always invalidate when done
+    isolated deinit {
+        timer?.invalidate()
+    }
 }
 ```
 
@@ -335,13 +341,13 @@ func trackLocation() async throws {
 }
 ```
 
-### CLMonitor for Significant Changes
+### CLMonitor for Region Monitoring
 
 ```swift
 import CoreLocation
 
-func setupRegionMonitoring() async {
-    let monitor = CLMonitor("significant-changes")
+func setupRegionMonitoring() async throws {
+    let monitor = await CLMonitor("region-monitor")  // CLMonitor is an actor; its init is async
 
     // Add condition to monitor
     let condition = CLMonitor.CircularGeographicCondition(
@@ -351,7 +357,7 @@ func setupRegionMonitoring() async {
     await monitor.add(condition, identifier: "home-region")
 
     // React to events
-    for try await event in monitor.events {
+    for try await event in await monitor.events {
         switch event.state {
         case .satisfied:
             // Entered region
@@ -370,8 +376,8 @@ func setupRegionMonitoring() async {
 
 | Constant | Accuracy | Battery Impact | Use Case |
 |----------|----------|----------------|----------|
-| `kCLLocationAccuracyBestForNavigation` | ~1m | Extreme | Turn-by-turn only |
-| `kCLLocationAccuracyBest` | ~10m | Very High | Fitness tracking |
+| `kCLLocationAccuracyBestForNavigation` | Highest, for navigation | Extreme | Turn-by-turn only |
+| `kCLLocationAccuracyBest` | Best available | Very High | Fitness tracking |
 | `kCLLocationAccuracyNearestTenMeters` | ~10m | High | Precise positioning |
 | `kCLLocationAccuracyHundredMeters` | ~100m | Medium | Store locators |
 | `kCLLocationAccuracyKilometer` | ~1km | Low | Weather, general |
@@ -381,14 +387,18 @@ func setupRegionMonitoring() async {
 
 ## Part 5: Background Execution APIs
 
+The `BGTaskScheduler.shared.submit(_:)` calls below are deprecated in the 27 SDK. On OS27 (BGTaskScheduler is not on native macOS or watchOS) use `try await BGTaskScheduler.shared.submitTaskRequest(request)`; `submit(_:)` remains the only option on 26. See `axiom-integration (skills/background-processing-ref.md)`.
+
 ### beginBackgroundTask (Short Tasks)
 
 ```swift
-class AppDelegate: UIResponder, UIApplicationDelegate {
+// UIScene lifecycle: applicationDidEnterBackground(_:) is deprecated and not called once scenes are adopted
+class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+    var window: UIWindow?
     var backgroundTask: UIBackgroundTaskIdentifier = .invalid
 
-    func applicationDidEnterBackground(_ application: UIApplication) {
-        backgroundTask = application.beginBackgroundTask(withName: "Save State") {
+    func sceneDidEnterBackground(_ scene: UIScene) {
+        backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Save State") {
             // Expiration handler - clean up
             self.endBackgroundTask()
         }
@@ -477,6 +487,8 @@ func scheduleMaintenance() {
 
 // Handle
 func handleMaintenance(task: BGProcessingTask) {
+    // BGProcessingTask isn't Sendable; the handlers below run on other threads (Swift 6)
+    nonisolated(unsafe) let task = task
     let operation = MaintenanceOperation()
 
     task.expirationHandler = {
@@ -497,6 +509,7 @@ From WWDC25-227: Continue user-initiated tasks with system UI.
 
 ```swift
 import BackgroundTasks
+import Synchronization
 
 // Info.plist: Add identifier to BGTaskSchedulerPermittedIdentifiers
 // "com.app.export" or "com.app.exports.*" for wildcards
@@ -507,9 +520,10 @@ func setupExportHandler() {
     BGTaskScheduler.shared.register(forTaskWithIdentifier: "com.app.export", using: nil) { task in
         let continuedTask = task as! BGContinuedProcessingTask
 
-        var shouldContinue = true
+        // expirationHandler has no queue guarantee — share the flag through a Mutex
+        let shouldContinue = Mutex(true)
         continuedTask.expirationHandler = {
-            shouldContinue = false
+            shouldContinue.withLock { $0 = false }
         }
 
         // Report progress
@@ -518,13 +532,13 @@ func setupExportHandler() {
 
         // Perform work
         for i in 0..<100 {
-            guard shouldContinue else { break }
+            guard shouldContinue.withLock({ $0 }) else { break }
 
             performExportStep(i)
             continuedTask.progress.completedUnitCount = Int64(i + 1)
         }
 
-        continuedTask.setTaskCompleted(success: shouldContinue)
+        continuedTask.setTaskCompleted(success: shouldContinue.withLock { $0 })
     }
 }
 
@@ -571,13 +585,9 @@ Background tasks must be:
 // Check current appearance
 let isDarkMode = traitCollection.userInterfaceStyle == .dark
 
-// React to appearance changes
-override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
-    super.traitCollectionDidChange(previousTraitCollection)
-
-    if traitCollection.hasDifferentColorAppearance(comparedTo: previousTraitCollection) {
-        updateColorsForAppearance()
-    }
+// React to appearance changes (traitCollectionDidChange is deprecated since iOS 17)
+registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (self: Self, _: UITraitCollection) in
+    self.updateColorsForAppearance()
 }
 
 // Use dynamic colors
@@ -703,6 +713,7 @@ class DiskWriteTests: XCTestCase {
 
 ```swift
 import Foundation
+import Combine
 
 class PowerStateManager {
     private var cancellables = Set<AnyCancellable>()
@@ -792,7 +803,7 @@ The 27 cycle replaces this subscriber model with a Swift-first API (`MetricManag
 ```swift
 import MetricKit
 
-class MetricsManager: NSObject, MXMetricManagerSubscriber {
+final class MetricsManager: NSObject, MXMetricManagerSubscriber, Sendable {
     static let shared = MetricsManager()
 
     func startMonitoring() {

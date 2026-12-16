@@ -1,7 +1,7 @@
 
 # Foundation Models Custom Adapter Reference
 
-> **Status — the custom-adapter runtime is a 26-cycle-only capability, obsoleted in 27.0.** In the Xcode 27 SDK, `SystemLanguageModel.Adapter`, `SystemLanguageModel(adapter:)`, and the entire `init(name:)`/`init(fileURL:)`/`compile()`/`compatibleAdapterIdentifiers(name:)`/`removeObsoleteAdapters()` surface are annotated `deprecated: 26.4, obsoleted: 27.0` on iOS, iPadOS, macOS, and visionOS (never available on watchOS or tvOS). Code that uses them **does not compile when the deployment target is 27.0 or later** — the compiler reports `'Adapter' was obsoleted in iOS 27.0`. It still builds when you deploy back to 26.0–26.x. The 27 SDK ships **no replacement** adapter-loading API and no `renamed:`/`message:` migration hint; Apple's direction for on-device specialization is Core AI (ahead-of-time model authoring) and bring-your-own-model custom providers (`LanguageModelExecutor`, see `axiom-ai (skills/foundation-models-ref.md)`), neither of which is a drop-in replacement. **If any deployment target you support is 27.0 or later, custom adapters are off the table** — work the Approach Triage (rungs 1-4) in `axiom-ai (skills/foundation-models-adapters.md)` or a custom provider instead. Everything below remains accurate for 26-cycle deployments.
+> **Status — the custom-adapter runtime is a 26-cycle-only capability, obsoleted in 27.0.** In the Xcode 27 SDK, `SystemLanguageModel.Adapter`, `SystemLanguageModel(adapter:)`, and the entire `init(name:)`/`init(fileURL:)`/`compile()`/`compatibleAdapterIdentifiers(name:)`/`removeObsoleteAdapters()` surface are annotated `deprecated: 26.4, obsoleted: 27.0` on iOS, iPadOS, macOS, and visionOS (never available on watchOS or tvOS). Code that uses them **does not compile when the deployment target is 27.0 or later** — the compiler reports `'Adapter' is unavailable in iOS`, with the note `'Adapter' was obsoleted in iOS 27.0`. It still builds when you deploy back to 26.0–26.x. The 27 SDK ships **no replacement** adapter-loading API and no `renamed:`/`message:` migration hint; Apple's direction for on-device specialization is Core AI (ahead-of-time model authoring) and bring-your-own-model custom providers (`LanguageModelExecutor`, see `axiom-ai (skills/foundation-models-ref.md)`), neither of which is a drop-in replacement. **If any deployment target you support is 27.0 or later, custom adapters are off the table** — work the Approach Triage (rungs 1-4) in `axiom-ai (skills/foundation-models-adapters.md)` or a custom provider instead. Everything below remains accurate for 26-cycle deployments.
 
 ## Overview
 
@@ -14,8 +14,8 @@ This reference documents the Foundation Models Adapter Training Toolkit (Python)
 
 ### Toolkit version
 
-- **Current**: `26.0.0` (matches iOS / iPadOS / macOS / visionOS 26 — the platforms with the adapter runtime; never watchOS/tvOS)
-- **Cadence**: a new toolkit ships per system-model OS release; adapters trained against an older toolkit are not guaranteed compatible with a newer base model
+- **Final**: `26.0.0` (matches iOS / iPadOS / macOS / visionOS 26 — the platforms with the adapter runtime; never watchOS/tvOS). Apple marks it the last release of the toolkit, not compatible with the 27 releases; the earlier betas (0.1.0, 0.2.0) were removed
+- **No later toolkit**: each toolkit version contains model assets for one OS version range, and none ships for 27, so an adapter cannot be retrained for a later system model
 
 ---
 
@@ -49,7 +49,7 @@ Use this reference when:
 
 ### Software requirements
 
-- **Python**: exactly **3.11**. The toolkit's `export/` folder pins `coremltools` versions that are not available for Python 3.12 / 3.13. Using a newer Python silently fails at export time with `ModuleNotFoundError: coremltools.libmilstoragepython`.
+- **Python**: use **3.11**. Apple's stated requirement is "Python 3.11 or later", and its setup commands create a 3.11 environment.
 - **Apple Developer Program membership**: required for toolkit download. Sign in to the developer site, accept the toolkit license, then download.
 
 ### Environment setup
@@ -90,13 +90,13 @@ foundation-models-adapter-toolkit-26.0.0/
 
 ## Dataset Schema
 
-The toolkit consumes JSONL files where each line is one training conversation.
+The toolkit consumes JSONL files where each line is one training conversation: a JSON array of role/content turns. The full schema, including the fields for guided generation and AI safety, is the toolkit's `Schema.md`.
 
 ### Basic chat-turn schema
 
 ```json
-{"messages": [{"role": "system", "content": "You summarize restaurant reviews."}, {"role": "user", "content": "The pasta was bland but the tiramisu was incredible."}, {"role": "assistant", "content": "Mixed dinner — pasta underwhelmed, tiramisu standout."}]}
-{"messages": [{"role": "user", "content": "Service was slow but the views from the patio were worth it."}, {"role": "assistant", "content": "Slow service, scenic patio worth the wait."}]}
+[{"role": "system", "content": "You summarize restaurant reviews."}, {"role": "user", "content": "The pasta was bland but the tiramisu was incredible."}, {"role": "assistant", "content": "Mixed dinner — pasta underwhelmed, tiramisu standout."}]
+[{"role": "user", "content": "Service was slow but the views from the patio were worth it."}, {"role": "assistant", "content": "Slow service, scenic patio worth the wait."}]
 ```
 
 **Roles**:
@@ -106,30 +106,28 @@ The toolkit consumes JSONL files where each line is one training conversation.
 
 ### Tool-calling schema extension
 
-For adapters that must learn to invoke `Tool` protocol implementations, the assistant turn carries a `tool_calls` array:
+For adapters that must learn to invoke `Tool` protocol implementations, the assistant turn carries a `tool_calls` array. The conversation is pretty-printed here for reading; in the `.jsonl` file it must be a single line:
 
 ```json
-{
-  "messages": [
-    {"role": "system", "content": "You help the user find restaurants. Use the getRestaurants tool for live data."},
-    {"role": "user", "content": "Italian near me, open now"},
-    {
-      "role": "assistant",
-      "tool_calls": [
-        {
-          "id": "call_1",
-          "type": "function",
-          "function": {
-            "name": "getRestaurants",
-            "arguments": "{\"cuisine\":\"Italian\",\"openNow\":true,\"radius\":2000}"
-          }
+[
+  {"role": "system", "content": "You help the user find restaurants. Use the getRestaurants tool for live data."},
+  {"role": "user", "content": "Italian near me, open now"},
+  {
+    "role": "assistant",
+    "tool_calls": [
+      {
+        "id": "call_1",
+        "type": "function",
+        "function": {
+          "name": "getRestaurants",
+          "arguments": "{\"cuisine\":\"Italian\",\"openNow\":true,\"radius\":2000}"
         }
-      ]
-    },
-    {"role": "tool", "tool_call_id": "call_1", "content": "[{\"name\":\"Bella\",\"distance\":300},{\"name\":\"Trattoria\",\"distance\":900}]"},
-    {"role": "assistant", "content": "Bella (300m) and Trattoria (900m) are open Italian options nearby."}
-  ]
-}
+      }
+    ]
+  },
+  {"role": "tool", "tool_call_id": "call_1", "content": "[{\"name\":\"Bella\",\"distance\":300},{\"name\":\"Trattoria\",\"distance\":900}]"},
+  {"role": "assistant", "content": "Bella (300m) and Trattoria (900m) are open Italian options nearby."}
+]
 ```
 
 **Required fields on each tool call**:
@@ -164,9 +162,9 @@ Apple's explicit framing: *"Focus on quality over quantity. A smaller dataset of
 python -m examples.train_adapter \
     --train-data path/to/train.jsonl \
     --eval-data path/to/eval.jsonl \
-    --epochs 3 \
-    --learning-rate 1e-4 \
-    --batch-size 8 \
+    --epochs 5 \
+    --learning-rate 1e-3 \
+    --batch-size 4 \
     --checkpoint-dir checkpoints/run_001
 ```
 
@@ -177,7 +175,7 @@ python -m examples.train_adapter \
 | `--train-data` | path | JSONL file of training conversations |
 | `--eval-data` | path | JSONL file of held-out eval conversations (optional but strongly recommended) |
 | `--epochs` | int | Typical range: 2-5. More epochs increase overfitting risk on small datasets. |
-| `--learning-rate` | float | Typical: 1e-4 to 5e-4 for rank-32 LoRA |
+| `--learning-rate` | float | Apple's example uses `1e-3`; tune per use case |
 | `--batch-size` | int | Limited by GPU memory; 4-16 on 32 GB Macs |
 | `--checkpoint-dir` | path | Where periodic checkpoints are written |
 
@@ -194,24 +192,27 @@ Target modules (per Apple's 2024 tech report): attention `W_q`, `W_v`, `W_k`, `W
 The trainer writes checkpoints periodically to `--checkpoint-dir`. Conventions:
 
 - **Retain every checkpoint** for shipped-adapter training runs; required for rollback and ablation
-- **Tag checkpoints with run config** in the filename or a sibling JSON (`run_001_lr1e4_e3_b8.pt`)
+- **Tag checkpoints with run config** in the filename or a sibling JSON (`run_001_lr1e3_e5_b4.pt`)
 - **Do not delete intermediate checkpoints** until the final adapter passes all four eval axes; earlier checkpoints sometimes generalize better
 
 ### Per-base-model-version targeting
 
-Each toolkit version targets exactly one base-model version. You cannot train a single adapter that works across OS versions — you train one adapter per supported OS, each with the matching toolkit version.
+Each toolkit version contains the model assets for one OS version range, and an adapter works only with the system model it was trained against. Apple now offers only 26.0.0, which covers the 26 releases and is not compatible with 27 and later, so you train one adapter with it and give devices on 27+ a base-model fallback.
 
 ---
 
 ## Optional: Draft Model for Speculative Decoding
 
-For latency-sensitive features, the toolkit can also train a smaller draft model used in speculative decoding to accelerate inference.
+For latency-sensitive features, the toolkit can also train a smaller draft model used in speculative decoding to accelerate inference. `--checkpoint` is the trained adapter checkpoint the draft model targets — the one you intend to export.
 
 ```bash
 python -m examples.train_draft_model \
+    --checkpoint checkpoints/run_001/step_5000.pt \
     --train-data path/to/train.jsonl \
-    --epochs 3 \
-    --learning-rate 1e-4 \
+    --eval-data path/to/eval.jsonl \
+    --epochs 5 \
+    --learning-rate 1e-3 \
+    --batch-size 4 \
     --checkpoint-dir checkpoints/draft_001
 ```
 
@@ -229,22 +230,22 @@ When loaded at runtime, the draft model is compiled into a device-specific form.
 
 ```bash
 python -m examples.generate \
+    --prompt "Summarize this restaurant review: ..." \
     --checkpoint checkpoints/run_001/step_5000.pt \
-    --draft-checkpoint checkpoints/draft_001/step_3000.pt \
-    --input path/to/eval_prompts.jsonl \
-    --output predictions.jsonl
+    --draft-checkpoint checkpoints/draft_001/step_3000.pt
 ```
 
 | Flag | Notes |
 |------|-------|
-| `--checkpoint` | Path to a trained adapter checkpoint |
-| `--draft-checkpoint` | Optional draft model checkpoint for speculative decoding during eval |
-| `--input` | JSONL of eval prompts (`{"messages": [...]}` format, ending on a `user` turn) |
-| `--output` | JSONL of `{"input": ..., "output": ...}` predictions |
+| `--prompt` | The prompt to run |
+| `--checkpoint` | Path to a trained adapter checkpoint; omit it to run the base model |
+| `--draft-checkpoint` | Only if you trained a draft model |
+
+Apple documents only this single-prompt form. To generate predictions for a whole eval set, extend the user-editable `examples/generate.py` (or the notebook) to loop over `eval.jsonl` and save the outputs.
 
 ### Four-axis eval requirement
 
-Apple's docs: *"Evaluation needs to be a custom process that makes sense for your specific use case."* The toolkit provides `examples.generate` but does not provide eval metrics — you compute them against `predictions.jsonl`.
+Apple's docs: *"Evaluation needs to be a custom process that makes sense for your specific use case."* The toolkit provides `examples.generate` but does not provide eval metrics — you compute them against the outputs you collect.
 
 A complete eval covers:
 
@@ -395,7 +396,7 @@ Loads from a direct file URL. Used primarily for testing — production adapters
 try await adapter.compile()
 ```
 
-Compiles the adapter to the device-specific form and caches the result across launches (a later `compile()` returns the saved compiled draft model immediately). Called automatically on first use; can be invoked early to warm the cache. The rate limit applies to this method: three per app per day on non-macOS, counted when the adapter includes a draft model — see `foundation-models-adapters.md` "The compilation rate limit".
+Compiles the adapter to the device-specific form and caches the result across launches (a later `compile()` returns the saved compiled draft model immediately). Apple's doc comment: "Call this if your adapter has a draft model." The rate limit applies to this method: three per app per day on non-macOS, counted when the adapter includes a draft model — see `foundation-models-adapters.md` "The compilation rate limit".
 
 `@concurrent` per the function signature — runs off the calling actor's executor.
 
@@ -405,7 +406,7 @@ Compiles the adapter to the device-specific form and caches the result across la
 try SystemLanguageModel.Adapter.removeObsoleteAdapters()
 ```
 
-Removes adapter asset packs that no longer match any current base-model version. **Call at app launch** and after OS upgrades. Without this, obsolete adapter packs occupy storage indefinitely at ~160 MB per pack (three abandoned variants = ~480 MB).
+Removes adapter asset packs that no longer match any current base-model version. **Call at app launch** and after OS upgrades. Without this, obsolete adapter packs occupy storage indefinitely at ~160 MB per pack. It is unavailable inside an `if #available(iOS 27, …)` branch; there, remove the `fmadapter-` packs with `AssetPackManager.shared.remove(assetPackWithID:)` (see Runtime below).
 
 ### compatibleAdapterIdentifiers(name:)
 
@@ -414,11 +415,11 @@ let ids = SystemLanguageModel.Adapter
     .compatibleAdapterIdentifiers(name: "my_summarizer")
 ```
 
-Returns asset pack identifiers whose adapter variants match the current device's base-model version, in **descending preference order**. The first element is the recommended variant.
+Returns the adapter identifiers compatible with the current system model, in **descending preference order**, which tell you which asset pack to download. The first element is the recommended variant.
 
-**Return value**:
-- Non-empty array → at least one compatible variant exists and has been uploaded for this app
-- Empty array → no compatible variant has been uploaded (or the device is not Apple Intelligence-capable)
+**Return value** — derived from the system model, not from what you uploaded:
+- Non-empty array → the identifiers this device's system model accepts. Apple's doc comment: "On devices that support Apple Intelligence, the result is guaranteed to be non-empty." It does not prove you uploaded a pack with that ID — a missing pack surfaces when `AssetPackManager.assetPack(withID:)` throws `assetPackNotFound` or `init(name:)` throws `compatibleAdapterNotFound`
+- Empty array → the device does not support Apple Intelligence
 
 Use this for the runtime selection contract:
 
@@ -427,10 +428,12 @@ let ids = SystemLanguageModel.Adapter
     .compatibleAdapterIdentifiers(name: "my_summarizer")
 
 guard let preferredID = ids.first else {
-    // No compatible adapter — fall back to base model.
-    let session = LanguageModelSession()
-    return session
+    // Empty only when the device can't run Apple Intelligence — the base
+    // model is unavailable too, so take your non-AI path.
+    return nil
 }
+// A pack missing for `preferredID` throws from AssetPackManager or init(name:);
+// catch that and fall back to `LanguageModelSession()` (see Runtime below).
 ```
 
 ### Gating adapter downloads to compatible variants
@@ -442,6 +445,7 @@ To download only the adapter variants that match the device's current base-model
 struct AdapterDownloader: StoreDownloaderExtension {
     func shouldDownload(_ assetPack: AssetPack) -> Bool {
         guard assetPack.id.hasPrefix("fmadapter-") else { return true }
+        if #available(iOS 27, macOS 27, visionOS 27, *) { return false }
         let compatible = SystemLanguageModel.Adapter
             .compatibleAdapterIdentifiers(name: "my_summarizer")
         return compatible.contains(assetPack.id)
@@ -467,9 +471,9 @@ Each case carries a `Context` value with diagnostic detail; check `errorDescript
 
 | Case | Meaning | Diagnosis path |
 |------|---------|----------------|
-| `compatibleAdapterNotFound` | No adapter variant matches the current base-model version | Verify adapter was trained against the toolkit version matching the device's OS; verify the asset pack was uploaded and approved |
+| `compatibleAdapterNotFound` | No adapter variant matches the current base-model version | Upload the 26.0.0 pack for the identifier `compatibleAdapterIdentifiers(name:)` returns if it is missing, and verify it was approved and downloaded; on a system model 26.0.0 doesn't cover, fall back to the base model |
 | `invalidAdapterName` | Adapter name violates `/fmadapter-\w+-\w+/` regex (typically contains a hyphen) | Re-export with underscores in `--adapter-name` |
-| `invalidAsset` | Asset pack files are corrupted or schema-incompatible | Re-export the adapter; verify the toolkit version matches the target OS |
+| `invalidAsset` | Asset pack files are corrupted or schema-incompatible | Restore an unmodified `export/` folder, re-export with toolkit 26.0.0 and re-upload; an adapter a removed beta toolkit (0.1.0, 0.2.0) trained must be retrained with 26.0.0 (diag Pattern 3) |
 
 For the broader error space (`ManagedBackgroundAssetsError`, `BAErrorCode`), see `axiom-integration (skills/background-assets-ref.md)`. For diagnostic flows that combine adapter errors with their root causes, see `axiom-ai (skills/foundation-models-adapters-diag.md)`.
 
@@ -503,34 +507,33 @@ let response = try await session.respond(to: "Summarize this restaurant review: 
 
 ### Per-base-model-version pinning
 
-Each adapter is bound to exactly one base-model version. The mapping is approximately:
+Each adapter is bound to exactly one base-model version. Apple's toolkit history:
 
-| System-model OS release | Toolkit version | Notes |
-|--------------------------|-----------------|-------|
-| iOS 26.0 / iPadOS 26.0 / macOS 26.0 / visionOS 26.0 | 26.0.0 | Initial 26-series release |
-| iOS 26.x minor updates | 26.x.0 | Each minor may ship a new base model; verify per Apple's release notes |
+| Toolkit version | OS compatibility | Notes |
+|-----------------|------------------|-------|
+| Beta 0.1.0, Beta 0.2.0 | 26 | Removed by Apple |
+| 26.0.0 | iOS / iPadOS / macOS / visionOS 26 | The last release; not compatible with 27 and later |
 
-**Lookup rule**: pick the toolkit version that matches the lowest system-model OS version you plan to support. Adapters trained against an older toolkit may or may not load on a newer OS — `compatibleAdapterIdentifiers(name:)` is the authoritative runtime answer.
+**Lookup rule**: 26.0.0 is the only toolkit available, so it is the one to train with. Whether its adapter loads on a given device is answered at runtime: `compatibleAdapterIdentifiers(name:)` names the identifier the device's system model accepts, and loading throws `compatibleAdapterNotFound` when no matching pack is installed.
 
 ### App install base strategy
 
-| Install base | Strategy |
+| Adapter role | Strategy |
 |--------------|----------|
-| All on newest OS (e.g., newly launched app) | Train one adapter against current toolkit |
-| Mixed OS versions, adapter is enhancement | Train per-OS adapter; fall back to base model on unsupported OS |
-| Mixed OS versions, adapter is core | Train per-OS adapter; refuse feature on unsupported OS with clear messaging |
+| Adapter is enhancement | Train one adapter with toolkit 26.0.0; fall back to the base model wherever it doesn't load, including every device on 27 or later |
+| Adapter is core | Train one adapter with toolkit 26.0.0; refuse the feature with clear messaging wherever it doesn't load, including every device on 27 or later |
+
+No toolkit exists for 27, so there is no per-OS retrain path: the adapter's reach shrinks as the install base moves to 27.
 
 ### Adapter asset pack naming convention
 
 Apple recommends asset pack IDs of the form `fmadapter-{name}-{variant}` where `variant` encodes the base-model version (e.g., `fmadapter-my_summarizer-base26_0`). The framework uses the variant suffix to disambiguate at lookup time.
 
-Concrete example with three adapter variants for the same logical adapter:
+With 26.0.0 the only toolkit, a logical adapter has one variant:
 
 | Asset pack ID | Trained against | Used by |
 |---------------|------------------|---------|
-| `fmadapter-my_summarizer-base26_0` | iOS 26.0 base model | Devices on iOS 26.0.x |
-| `fmadapter-my_summarizer-base26_1` | iOS 26.1 base model | Devices on iOS 26.1.x |
-| `fmadapter-my_summarizer-base26_2` | iOS 26.2 base model | Devices on iOS 26.2.x |
+| `fmadapter-my_summarizer-base26_0` | toolkit 26.0.0 | Devices on the 26 releases whose system model accepts it |
 
 The runtime resolves `compatibleAdapterIdentifiers(name: "my_summarizer")` to the appropriate ID for the device's current base model.
 
@@ -549,26 +552,28 @@ mkdir -p data
 python -m examples.train_adapter \
     --train-data data/train.jsonl \
     --eval-data data/eval.jsonl \
-    --epochs 3 \
-    --learning-rate 1e-4 \
-    --batch-size 8 \
+    --epochs 5 \
+    --learning-rate 1e-3 \
+    --batch-size 4 \
     --checkpoint-dir checkpoints/summarizer_v1
 
 # 3. (Optional) Train draft model for speculative decoding
 python -m examples.train_draft_model \
+    --checkpoint checkpoints/summarizer_v1/step_5000.pt \
     --train-data data/train.jsonl \
-    --epochs 3 \
-    --learning-rate 1e-4 \
+    --eval-data data/eval.jsonl \
+    --epochs 5 \
+    --learning-rate 1e-3 \
+    --batch-size 4 \
     --checkpoint-dir checkpoints/summarizer_v1_draft
 
-# 4. Evaluate
+# 4. Evaluate (single prompt; loop over eval.jsonl in examples/generate.py for a full run)
 python -m examples.generate \
+    --prompt "Summarize this restaurant review: ..." \
     --checkpoint checkpoints/summarizer_v1/step_5000.pt \
-    --draft-checkpoint checkpoints/summarizer_v1_draft/step_3000.pt \
-    --input data/eval.jsonl \
-    --output predictions.jsonl
+    --draft-checkpoint checkpoints/summarizer_v1_draft/step_3000.pt
 # Compute quantitative metrics, human grading, larger-model grading, safety,
-# locale-specific eval against predictions.jsonl. See "Evaluation" section.
+# locale-specific eval against the collected outputs. See "Evaluation" section.
 
 # 5. Export
 python -m export.export_fmadapter \
@@ -584,7 +589,7 @@ xcrun ba-package template -o Manifest.json
 # {
 #   "assetPackID": "fmadapter-my_summarizer-base26_0",
 #   "downloadPolicy": {"onDemand": {}},
-#   "fileSelectors": [{"file": "exports/my_summarizer.fmadapter"}],
+#   "fileSelectors": [{"directory": "exports/my_summarizer.fmadapter"}],
 #   "platforms": []
 # }
 xcrun ba-package Manifest.json -o my_summarizer.aar
@@ -600,32 +605,56 @@ import BackgroundAssets
 
 @MainActor
 final class AdapterLifecycle {
-    func session(forAdapter name: String) async throws -> LanguageModelSession {
+    func session(forAdapter name: String) async throws -> LanguageModelSession? {
+        // Apple Intelligence unsupported, off, or not ready — neither the base
+        // model nor an adapter can run, so return nil and take your non-AI path.
+        guard SystemLanguageModel.default.isAvailable else { return nil }
+
+        // No 26-trained adapter loads on 27+ — use the base model there.
+        if #available(iOS 27, macOS 27, visionOS 27, *) {
+            return LanguageModelSession()
+        }
+
         // Clean up adapters that don't match this OS.
-        try SystemLanguageModel.Adapter.removeObsoleteAdapters()
+        try? SystemLanguageModel.Adapter.removeObsoleteAdapters()
 
         // Pick the compatible variant.
         let ids = SystemLanguageModel.Adapter
             .compatibleAdapterIdentifiers(name: name)
 
         guard let preferredID = ids.first else {
-            // No compatible adapter — degrade to base model.
-            return LanguageModelSession()
+            // Empty only without Apple Intelligence.
+            return nil
         }
 
-        // Ensure the asset pack is local.
-        let pack = try await AssetPackManager.shared.assetPack(withID: preferredID)
-        try await AssetPackManager.shared.ensureLocalAvailability(of: pack)
+        do {
+            // Ensure the asset pack is local. Throws assetPackNotFound when no
+            // pack with this ID was uploaded for the device's system model.
+            let pack = try await AssetPackManager.shared.assetPack(withID: preferredID)
+            try await AssetPackManager.shared.ensureLocalAvailability(of: pack)
 
-        // Load and use.
-        let adapter = try SystemLanguageModel.Adapter(name: name)
-        try await adapter.compile()
-        let model = SystemLanguageModel(adapter: adapter)
-        return LanguageModelSession(model: model)
+            // Load and use.
+            let adapter = try SystemLanguageModel.Adapter(name: name)
+            try await adapter.compile()
+            let model = SystemLanguageModel(adapter: adapter)
+            return LanguageModelSession(model: model)
+        } catch {
+            // No uploaded variant, or the download failed — degrade to base model.
+            print("Adapter \(name) unavailable, using base model: \(error)")
+            return LanguageModelSession()
+        }
     }
 
     func handleOSUpgrade() async throws {
-        try? SystemLanguageModel.Adapter.removeObsoleteAdapters()
+        if #available(iOS 27, macOS 27, visionOS 27, *) {
+            // removeObsoleteAdapters() is unavailable on 27 — remove the 26 packs directly.
+            for pack in try await AssetPackManager.shared.manifest.assetPacks
+            where pack.id.hasPrefix("fmadapter-") {
+                try? await AssetPackManager.shared.remove(assetPackWithID: pack.id)
+            }
+        } else {
+            try? SystemLanguageModel.Adapter.removeObsoleteAdapters()
+        }
         try await AssetPackManager.shared.checkForUpdates()
     }
 }
@@ -644,6 +673,8 @@ struct AdapterDownloader: StoreDownloaderExtension {
     func shouldDownload(_ assetPack: AssetPack) -> Bool {
         // For FM adapter packs, gate on compatibility with current base model.
         guard assetPack.id.hasPrefix("fmadapter-") else { return true }
+        // No 26-trained adapter loads on 27, so never download one there.
+        if #available(iOS 27, macOS 27, visionOS 27, *) { return false }
         let compatible = SystemLanguageModel.Adapter
             .compatibleAdapterIdentifiers(name: "my_summarizer")
         return compatible.contains(assetPack.id)
@@ -676,7 +707,7 @@ For server-hosted delivery (`BADownloaderExtension`), see `axiom-integration (sk
 
 **WWDC**: 2024-10159, 2024-10160, 2025-248, 2025-286, 2025-301, 2025-325
 
-**Docs**: /apple-intelligence/foundation-models-adapter (toolkit hub article), /foundationmodels, /foundationmodels/loading-and-using-a-custom-adapter-with-foundation-models, /foundationmodels/systemlanguagemodel/adapter, /bundleresources/entitlements/com.apple.developer.foundation-model-adapter, /backgroundassets
+**Docs**: /foundationmodels, /backgroundassets
 
 **Apple ML Research**: apple-foundation-models-tech-report-2025 (arXiv 2507.13575), Apple Intelligence Foundation Language Models (arXiv 2407.21075)
 

@@ -144,16 +144,16 @@ Simplified routing:
 - Generic Catalyst patterns → axiom-macos
 
 **Payments + Apple Watch**:
-- WKInterfacePaymentButton, watchOS payment delegate flow → **stay here** (`skills/apple-pay-ref.md` watchOS section)
+- `PayWithApplePayButton` on watchOS, legacy `WKInterfacePaymentButton`, watchOS payment delegate flow → **stay here** (`skills/apple-pay-ref.md` watchOS section)
 - Generic watchOS patterns → axiom-watchos
 
 ## Anti-Rationalization
 
 | Thought | Reality |
 |---------|---------|
-| "We sell physical stuff but we'll use IAP — easier integration" | Guaranteed App Review rejection (Section 3.1.1 / 3.1.3(e)). Use Apple Pay for physical goods, services, donations. |
+| "We sell physical stuff but we'll use IAP — easier integration" | Guaranteed App Review rejection (Section 3.1.3(e) requires a non-IAP method "such as Apple Pay or traditional credit card entry"). Use Apple Pay for physical goods, services, donations. |
 | "Our app is digital content, we'll use Apple Pay because IAP fees are higher" | Guaranteed App Review rejection. Digital content + subscriptions for digital content must use IAP. |
-| "I'll just embed our PSP's raw card form on the web — it's faster" | Acceptable Use Guidelines violate parity rule. If you accept any other payment method on the web, you must offer Apple Pay at least as prominently. |
+| "We offer Apple Pay on the site, but the card form can lead" | The Acceptable Use Guidelines' parity rule: on a site that incorporates Apple Pay, every page that accepts other payment methods must offer Apple Pay with the same prominence. |
 | "Tap to Pay just needs a capability checkbox like other features" | Tap to Pay uses a managed entitlement requested via a separate form. The Xcode capability flow doesn't apply. Two-step request (dev → distribution); rejection or "Submitted" stalls add 1–4 weeks per loop. |
 | "We'll roll our own pass signing — it's just zip + sign" | PKCS #7 detached signature, manifest hashing, WWDR Intermediate cert, S/MIME signing-time, PEM/DER format gotchas — most signing failures originate from rolled-from-scratch implementations. Use a server library. |
 | "The Apple Pay Mark is just a button graphic" | The Mark is "Apple Pay accepted" signage — never tappable. The Button is API-provided and initiates payment. Using the Mark as a button is an HIG violation and a known conversion killer. |

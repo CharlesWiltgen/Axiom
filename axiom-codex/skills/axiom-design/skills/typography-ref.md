@@ -31,18 +31,18 @@ Complete reference for typography on Apple platforms including San Francisco fon
 - Avoid light weights at small sizes (legibility issues)
 
 #### Width Axis (WWDC 2022)
-- **Condensed** — narrowest width
-- **Compressed** — narrow width
+- **Compressed** — narrowest width
+- **Condensed** — narrow width
 - **Regular** — standard width (default)
 - **Expanded** — wide width
 
 Access via:
 ```swift
-// iOS/macOS
-let descriptor = UIFontDescriptor(fontAttributes: [
-    .family: "SF Pro",
-    kCTFontWidthTrait: 1.0 // 1.0 = Expanded
-])
+// UIKit (AppKit: NSFont.systemFont(ofSize:weight:width:))
+let font = UIFont.systemFont(ofSize: 17, weight: .regular, width: .expanded)
+
+// SwiftUI
+Text("Wide").fontWidth(.expanded)
 ```
 
 **SF Arabic** (WWDC 2022)
@@ -50,13 +50,14 @@ let descriptor = UIFontDescriptor(fontAttributes: [
 - Proper right-to-left support
 
 #### Optical Sizes
-Variable fonts automatically adjust optical size based on point size:
-- **Text variant** (< 20pt) — more spacing, sturdier strokes
-- **Display variant** (≥ 20pt) — tighter spacing, refined details
-- **Smooth transition** (17-28pt) with variable SF Pro
+The static fonts split at 20pt:
+- **SF Text** (< 20pt) — more spacing, sturdier strokes
+- **SF Display** (≥ 20pt) — tighter spacing, refined details
 
-From WWDC 2020:
-> "TextKit 2 abstracts away glyph handling to provide a consistent experience for international text."
+The variable SF Pro has no hard break: it adjusts optical size with point size, transitioning from Text to Display between 17 and 28pt.
+
+From WWDC 2021 (Meet TextKit 2):
+> "We've abstracted away glyph handling to provide a consistent experience for international text."
 
 ## Text Styles & Dynamic Type
 
@@ -169,7 +170,7 @@ Text("Custom scaled text")
 - Tight leading default for compact displays
 
 **visionOS**
-- System fonts work identically to iOS
+- SF Pro, with bolder versions of the body and title styles, plus Extra Large Title 1 and Extra Large Title 2 for editorial layouts
 - Dynamic Type support included
 
 ## Tracking & Leading
@@ -180,25 +181,28 @@ Tracking adjusts space between letters. Essential for optical size behavior.
 
 **Size-Specific Tracking Tables:**
 
-SF Pro includes tracking values that vary by point size to maintain optimal spacing:
-- Larger sizes: tighter tracking
-- Smaller sizes: looser tracking
+SF Pro includes tracking values that vary by point size to maintain optimal spacing. The curve is not monotonic:
+- Small sizes (6–11pt): positive (looser) tracking
+- Text sizes (13–23pt): negative (tighter) tracking, tightest around 17–20pt
+- 24–76pt: positive again, tapering to 0 by 80pt
 
-Example from Apple Design Resources:
-- 34pt (largeTitle): +0.016 tracking
-- 17pt (body): +0.008 tracking
-- 11pt (caption2): +0.06 tracking
+Examples from the HIG's SF Pro tracking table (iOS, iPadOS, visionOS):
+- 34pt (largeTitle): +12/1000 em (+0.40pt)
+- 17pt (body): −26/1000 em (−0.43pt)
+- 11pt (caption2): +6/1000 em (+0.06pt)
 
-**Tight Tracking API** (for fitting text):
+**Tight Tracking API** (for fitting text — the system applies the font's tight tracking table before truncating):
 ```swift
 // UIKit
-textView.allowsDefaultTightening(for: .byTruncatingTail)
+label.allowsDefaultTighteningForTruncation = true
 
 // SwiftUI
 Text("Long text that needs to fit")
     .lineLimit(1)
-    .minimumScaleFactor(0.5) // Allows tight tracking
+    .allowsTightening(true) // tightens tracking before truncating
 ```
+
+`.minimumScaleFactor(_:)` is a different tool: it shrinks the font size, not the tracking.
 
 **Manual Tracking:**
 ```swift
@@ -222,13 +226,10 @@ Text("Tracked text")
 Calculated from font's built-in metrics (ascender + descender + line gap).
 
 **Language-Aware Adjustments:**
-The system automatically increases line height for scripts with tall ascenders/descenders:
-- Arabic
-- Thai, Lao
-- Hindi, Bengali, Telugu
+The system automatically increases line height for scripts with tall ascenders/descenders, such as Arabic, Thai, and Hindi. The adjustment follows the device's preferred languages and applies to the whole UI (English text gets the extra height too); custom fonts keep their fixed line heights.
 
 From WWDC 2023:
-> "Automatic line height adjustment for scripts with variable heights"
+> "All our platforms will now automatically adjust the line height in UILabel or UITextField to accommodate languages with highly dynamic line heights."
 
 **Manual Leading:**
 ```swift
@@ -271,97 +272,27 @@ let font = CTFontCreateWithFontDescriptor(descriptor, pointSize, nil)
 
 ## SwiftUI AttributedString Typography
 
-### Font Environment Interaction
+### Which Attributes `Text` Renders
 
-**Critical Pattern** When using `AttributedString` with SwiftUI's `Text`, paragraph styles (like `lineHeightMultiple`) can be lost if fonts come from the environment instead of the attributed content.
-
-From WWDC 2025-280:
-> "TextEditor substitutes the default value calculated from the environment for any AttributedStringKeys with a value of nil."
-
-This same principle applies to `Text`—when your `AttributedString` doesn't specify a font, SwiftUI applies the environment font, which can cause it to rebuild text runs and drop or normalize paragraph style details.
-
-### The Problem
+Of Foundation's attributes, `Text` renders only `inlinePresentationIntent` (except `lineBreak` and `softBreak`), `link`, and `writingDirection`. It also reads the SwiftUI scope (`font`, `foregroundColor`, `backgroundColor`, `strikethroughStyle`, `underlineStyle`, `kern`, `tracking`, `baselineOffset`, `adaptiveImageGlyph`, and the paragraph-level `alignment` and `lineHeight`), whose attributes take precedence over equivalent UIKit and AppKit attributes. There is no `AttributedString.ParagraphStyle` type, and UIKit's `paragraphStyle` (`NSParagraphStyle`, with `lineHeightMultiple`) is not in the SwiftUI scope. For line height and alignment in `Text`, use the SwiftUI attributes:
 
 ```swift
-// ❌ WRONG - .font() modifier can override and drop paragraph styles
 var s = AttributedString(longString)
-
-// Set paragraph style
-var p = AttributedString.ParagraphStyle()
-p.lineHeightMultiple = 0.92
-s.paragraphStyle = p
-// ⚠️ No font set in AttributedString
+s.font = .system(.body)
+s.lineHeight = .multiple(factor: 0.92)
+s.alignment = .left
 
 Text(s)
-    .font(.body) // ⚠️ May rebuild runs, lose lineHeightMultiple
 ```
 
-**Why this fails:**
-1. `AttributedString` has no font attribute set (value is `nil`)
-2. SwiftUI's `.font(.body)` modifier tells it "use this font for the whole run"
-3. SwiftUI rebuilds text runs with the environment font
-4. Paragraph styles get dropped or normalized during rebuild
+### Precedence: String Attributes vs. View Modifiers
 
-### The Solution
+Attributes in the attributed string take precedence over styles added by view modifiers. A run whose `font` is `nil` takes the environment font from `.font(_:)`; a run that sets `font` keeps its own.
 
-**Keep typography inside the AttributedString when you need fine control:**
+From WWDC 2025:
+> "Just like with Text, TextEditor substitutes the default value calculated from the environment for any AttributedStringKeys with a value of nil."
 
-```swift
-// ✅ CORRECT - Font in AttributedString, no environment override
-var s = AttributedString(longString)
-
-// Set font INSIDE the attributed content
-s.font = .system(.body) // ✅ Typography inside AttributedString
-
-// Set paragraph style
-var p = AttributedString.ParagraphStyle()
-p.lineHeightMultiple = 0.92
-s.paragraphStyle = p
-
-Text(s) // ✅ No .font() modifier
-```
-
-**Why this works:**
-1. Font is part of the attributed content (not `nil`)
-2. No environment override from `.font()` modifier
-3. SwiftUI preserves both font AND paragraph styles
-4. Text runs remain intact with all attributes
-
-### When to Use Each Approach
-
-#### Use Font in AttributedString (Fine Control)
-
-```swift
-var s = AttributedString("Carefully styled text")
-s.font = .system(.body)
-
-var p = AttributedString.ParagraphStyle()
-p.lineHeightMultiple = 0.92
-p.alignment = .leading
-s.paragraphStyle = p
-
-Text(s) // No modifier
-```
-
-**When to use:**
-- Need precise paragraph styling (line height, alignment)
-- Mixing multiple fonts in one string
-- Content will be displayed in both `Text` and `TextEditor`
-- Preserving exact formatting from rich text editor
-
-#### Use .font() Modifier (Broad Override)
-
-```swift
-Text("Simple text")
-    .font(.body)
-    .lineSpacing(4.0) // SwiftUI-level spacing
-```
-
-**When to use:**
-- Simple text without paragraph styles
-- Want Dynamic Type automatic scaling
-- Need SwiftUI's semantic font behavior (Dark Mode, accessibility)
-- Intentionally overriding AttributedString fonts
+So set `font` in the string for runs that must keep a specific font, and leave it `nil` for runs that should follow the environment.
 
 ### Multiple Fonts in One String
 
@@ -374,31 +305,15 @@ body.font = .system(.body)
 
 s.append(body)
 
-Text(s) // ✅ No .font() modifier preserves both fonts
+Text(s) // Each run keeps its own font; a .font() modifier would fill only runs whose font is nil
 ```
-
-### Common Mistake: Order Doesn't Matter
-
-```swift
-// ❌ WRONG mental model: "Create AttributedString first"
-var s = AttributedString(text)
-var p = AttributedString.ParagraphStyle()
-p.lineHeightMultiple = 0.92
-s.paragraphStyle = p
-s.font = .system(.body) // ⚠️ Setting font last doesn't help if you use .font() modifier
-
-Text(s).font(.body) // Still breaks!
-```
-
-The issue isn't **when** you set the font in `AttributedString`. The issue is **whether the attributed content carries its own font attributes** versus relying on SwiftUI's `.font(...)` environment.
 
 ### Verification Checklist
 
-When using `AttributedString` with paragraph styles:
-- [ ] Font set inside `AttributedString` (not `nil`)
-- [ ] No `.font()` modifier on `Text` view (unless intentionally overriding)
-- [ ] Paragraph styles set after or before font (order doesn't matter)
-- [ ] Tested with actual content to verify line height/alignment preserved
+When styling paragraphs in an `AttributedString` shown by `Text`:
+- [ ] Line height and alignment use the SwiftUI `lineHeight` / `alignment` attributes (or the `.lineHeight(_:)` modifier), not `NSParagraphStyle`
+- [ ] Runs that must keep a specific font set `font` in the string; runs left `nil` take the environment font
+- [ ] Tested with actual content to verify line height/alignment
 
 ## Internationalization
 
@@ -413,15 +328,13 @@ Kannada word "October":
 
 This is why TextKit 2 uses **NSTextLocation** instead of integer indices.
 
-**Hebrew/Arabic Selection:**
-Single visual selection = multiple NSRanges in AttributedString due to right-to-left layout.
+**Mixed-Direction Selection:**
+In text that mixes left-to-right and right-to-left scripts, one visual selection maps to several ranges, because the string stores text in one logical order while layout reverses the right-to-left runs. SwiftUI's `AttributedTextSelection` reports them as `.ranges(RangeSet<AttributedString.Index>)`; TextKit 2's `NSTextSelection` holds several `NSTextRange`s in `textRanges`.
 
 ### Line Breaking
 
 **Language-Aware:**
-- Chinese, Japanese, Korean: break at semantic boundaries
-- German: avoid breaking compound words
-- English: prefer breaking at hyphens
+Line breaking applies language-specific rules for Chinese, German, Japanese, and Korean, and the rules depend on the text style. For example, UIKit keeps a Korean word on one line in title text styles. Adopt text styles to get this behavior.
 
 **Even Line Breaking (TextKit 2):**
 Justified paragraphs use improved line breaking algorithm:
@@ -434,7 +347,7 @@ Justified paragraphs use improved line breaking algorithm:
 CJK text behaves differently under width pressure than Latin, and both differences bite hardest in narrow, resizable windows:
 
 - **Taller lines** — CJK glyphs need more vertical room than Latin at the same point size: the system CJK fonts carry taller vertical metrics than SF, and metrics follow the script when the content language is declared (below). A row height or label frame hardcoded against Latin metrics clips Chinese/Japanese and crowds Korean. Never fix text heights; let text styles and self-sizing determine them.
-- **Per-character wrapping** — CJK break opportunities are far denser than Latin's even with the semantic-boundary preference (Line Breaking above), so a narrow column fills edge-to-edge with no ragged margin. Layouts that rely on Latin's ragged right edge for visual breathing room read denser than designed in CJK; test compact widths with real CJK content, not lorem ipsum.
+- **Per-character wrapping** — CJK break opportunities are far denser than Latin's, so a narrow column fills edge-to-edge with no ragged margin. Layouts that rely on Latin's ragged right edge for visual breathing room read denser than designed in CJK; test compact widths with real CJK content, not lorem ipsum.
 - **Korean word integrity** — set `lineBreakStrategy = .hangulWordPriority` (UIKit `NSParagraphStyle`) to keep Hangul words whole where space allows.
 - **Declare the content language** when it differs from the UI locale, so line height and spacing adapt to the script rather than the locale:
 
@@ -512,6 +425,6 @@ struct RecipeView: View {
 
 ## Resources
 
-**WWDC**: 2020-10175, 2022-110381, 2023-10058
+**WWDC**: 2020-10175, 2021-10061, 2022-110381, 2023-10058, 2025-280
 
 **Docs**: /uikit/uifontdescriptor, /uikit/uifontmetrics, /swiftui/font

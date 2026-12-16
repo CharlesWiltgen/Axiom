@@ -10,10 +10,10 @@ Block retain cycles are the #1 cause of Objective-C memory leaks. When a block c
 If you see ANY of these, suspect a block retain cycle, not something else:
 - Memory grows steadily over time during normal app use
 - UIViewController instances not deallocating (verified in Instruments)
-- Crash: "Sending message to deallocated instance" from network/async callback
+- Crash: "Sending message to deallocated instance" from network/async callback (a dangling `__unsafe_unretained`/`assign` reference, such as a cycle workaround; see Decision Tree)
 - Network requests or animations prevent view controller from closing
 - Weak reference becomes nil unexpectedly in a block
-- NSLog, NSAssert, or string formatting hiding self references
+- NSAssert, NSParameterAssert, or bare `_ivar` access hiding self references
 - Completion handler fires after the view controller "should be gone"
 - ❌ **FORBIDDEN** Rationalizing as "It's probably normal memory usage"
   - Memory leaks are never "normal"
@@ -49,11 +49,11 @@ If you see ANY of these, suspect a block retain cycle, not something else:
 // Record: "Block assigned to: [property or operation]"
 
 // 4. Search for self references in the block
-// Look for: [self method], self.property, self-> access
+// Look for: [self method], self.property, self-> access,
+//   including inside NSLog and format-string arguments
 // Look for HIDDEN self references:
-//   - NSLog(@"Value: %@", self.property)
-//   - NSAssert(self.isValid, @"message")
-//   - Format strings: @"Name: %@", self.name
+//   - NSAssert(...) / NSParameterAssert(...): capture self even if the condition doesn't name it
+//   - Bare ivar access: _name is self->_name
 // Record: "self references found in block: [list]"
 
 // Example output:
@@ -68,7 +68,7 @@ If you see ANY of these, suspect a block retain cycle, not something else:
 - **Memory stays high** → Leak confirmed, not false alarm
 - **ViewController retained by operation** → Block is the culprit
 - **Block references self** → Pattern: weak-strong needed
-- **Hidden self in NSLog/NSAssert** → Need to check ALL macro calls
+- **Hidden self in NSAssert/NSParameterAssert or bare `_ivar`** → Need to check ALL assertion macros and ivar access
 - **No self references found** → Maybe not a block cycle, investigate elsewhere
 
 #### MANDATORY INTERPRETATION
@@ -77,7 +77,7 @@ Before changing ANY code, you must confirm ONE of these:
 
 1. If memory doesn't return to baseline AND ViewController still allocated → Block retain cycle exists
 2. If memory returns to baseline → Not a retain cycle, investigate other causes
-3. If cycle exists but you can't find self references → Check for hidden references (macros, indirect property access)
+3. If cycle exists but you can't find self references → Check for hidden references (NSAssert/NSParameterAssert, bare `_ivar` access)
 4. If you find the cycle but don't understand the chain → Trace backward through retained objects in Memory Graph
 
 #### If diagnostics are contradictory or unclear
@@ -99,11 +99,11 @@ Block memory leak suspected?
 │  │
 │  └─ Crash: "Sending message to deallocated instance"?
 │     ├─ Happens in block/callback?
-│     │  ├─ YES → Block captured weakSelf but it became nil
-│     │  │  └─ Apply Pattern 4 (Guard condition is wrong or missing)
+│     │  ├─ YES → An __unsafe_unretained or assign reference outlived its object
+│     │  │  └─ __weak zeroes instead (messages to nil do nothing) → switch to Pattern 1
 │     │  └─ NO → Different crash, not block-related
-│     └─ Crash is timing-dependent (only on device)?
-│        └─ YES → Weak reference timing issue, apply Pattern 2
+│     └─ Crash in a weak-strong block with strongSelf nil?
+│        └─ YES → strongSelf->_ivar or a nil argument (collections, C APIs); Pattern 4
 │
 ├─ Block assigned to self or self.property?
 │  ├─ YES → Apply Pattern 1 (weak-strong mandatory)
@@ -117,8 +117,8 @@ Block memory leak suspected?
 ├─ Multiple nested blocks?
 │  └─ YES → Apply Pattern 3 (must guard ALL nested blocks)
 │
-├─ Block contains NSAssert, NSLog, or string format with self?
-│  └─ YES → Apply Pattern 2 (macro hides self reference)
+├─ Block contains NSAssert, NSParameterAssert, or bare _ivar access?
+│  └─ YES → Apply Pattern 2 (these capture self without naming it)
 │
 └─ Implemented weak-strong pattern but still leaking?
    ├─ Check: Is weakSelf used EVERYWHERE?
@@ -140,7 +140,7 @@ Block memory leak suspected?
 
 2. **Then Pattern 2** (Hidden self in Macros)
    - Only if memory still leaks after applying Pattern 1
-   - Check for NSAssert, NSLog, string formatting
+   - Check for NSAssert, NSParameterAssert, bare `_ivar` access
    - If found, apply Pattern 2
 
 3. **Then Pattern 3** (Nested Blocks)
@@ -186,8 +186,7 @@ __weak typeof(self) weakSelf = self;
         [strongSelf updateUI];
     }
 } failure:^(NSError *error) {
-    __weak typeof(self) weakSelf2 = self;
-    typeof(self) strongSelf = weakSelf2;
+    typeof(self) strongSelf = weakSelf;  // same weakSelf; declaring one here would capture self
     if (strongSelf) {
         [strongSelf handleError:error];
     }
@@ -250,7 +249,7 @@ When nesting blocks, extract simple values first, then pass them to the inner bl
 
 ### Pattern 2: Hidden self in Macros
 
-**PRINCIPLE** Macros like NSAssert, NSLog, and string formatting can secretly capture self. You must check them.
+**PRINCIPLE** `NSAssert` and `NSParameterAssert` expand to code that passes `self` and `_cmd` to the assertion handler, so they capture `self` even when their condition never mentions it. Bare ivar access (`_name`) is `self->_name` and captures `self` too. You must check for both.
 
 #### ❌ WRONG (NSAssert captures self)
 ```objc
@@ -267,25 +266,26 @@ __weak typeof(self) weakSelf = self;
 [self.button setTapAction:^{
     typeof(self) strongSelf = weakSelf;
     if (strongSelf) {
-        // NSAssert still references self indirectly through strongSelf
-        NSAssert(strongSelf.isValidState, @"State must be valid");
+        // NSCAssert, not NSAssert: NSAssert's expansion references self even here
+        NSCAssert(strongSelf.isValidState, @"State must be valid");
         [strongSelf doWork];
     }
 }];
 ```
 
+The NSAssert capture exists only where assertions are compiled in: `NS_BLOCK_ASSERTIONS` defines NSAssert away, so a Debug build leaks and a Release build may not.
+
 #### Common hidden self references
-- `NSAssert(self.condition, ...)` → Use strongSelf instead
-- `NSLog(@"Value: %@", self.property)` → Use strongSelf.property
+- `NSAssert(...)` / `NSParameterAssert(...)` inside a block → Use `NSCAssert` / `NSCParameterAssert`, which reference neither `self` nor `_cmd`
+- `_ivar` (bare instance variable) → Use `strongSelf->_ivar` inside the guard
 - `NSError *error = [NSError errorWithDomain:@"MyApp" ...]` → Safe, doesn't capture self
-- String formatting: `@"Name: %@", self.name` → Use strongSelf.name
-- Inline conditionals: `self.flag ? @"yes" : @"no"` → Use strongSelf.flag
+- Not hidden: `self.` in `NSLog` arguments (NSLog is a plain function), format strings or conditionals is an ordinary self reference; step 1 below finds it. Use strongSelf
 
 #### How to find them
-1. Search block for all instances of `self.`
-2. Mark them: `[self method]`, `self.property`, `self->ivar`
-3. Check if any are inside macro calls (NSAssert, NSLog, etc.)
-4. Replace with strongSelf
+1. Search block for all instances of `self.`, `self->`, and bare `_ivar` access
+2. Mark them: `[self method]`, `self.property`, `self->ivar`, `_ivar`
+3. Check for `NSAssert` / `NSParameterAssert` calls, which capture self with no `self` in sight
+4. Replace with strongSelf (and `NSCAssert` / `NSCParameterAssert`)
 
 **Time cost** 1 minute per block to audit
 
@@ -293,7 +293,7 @@ __weak typeof(self) weakSelf = self;
 
 ### Pattern 3: Nested Blocks (Each Needs Guard)
 
-**PRINCIPLE** Nested blocks create a chain: outer block captures self, inner block captures outer block variable (which holds strongSelf), creating a new cycle. Each nested block needs its own weak-strong pattern.
+**PRINCIPLE** Nested blocks create a chain: outer block captures self, inner block captures outer block variable (which holds strongSelf), creating a new cycle whenever self, or something self owns, retains the inner block. Each nested block needs its own weak-strong pattern.
 
 #### ❌ WRONG (Guarded outer block only)
 ```objc
@@ -351,7 +351,7 @@ __weak typeof(self) weakSelf = self;
 - `[NSTimer scheduledTimerWithTimeInterval:... block:^{ ... }]`
 - `[UIView animateWithDuration:... animations:^{ ... }]`
 
-Each of these is a block that might capture strongSelf, requiring its own weak-strong pattern.
+Each of these is a block that might capture strongSelf, requiring its own weak-strong pattern. For `dispatch_async`, `dispatch_after`, and animation blocks, which nothing self owns keeps, the pair prevents extending self's lifetime until the block runs, not a cycle; a repeating `NSTimer` block is retained until the timer is invalidated, so there it does prevent a leak.
 
 #### Example with dispatch_async
 ```objc
@@ -385,8 +385,8 @@ __weak typeof(self) weakSelf = self;
 __weak typeof(self) weakSelf = self;
 [self.button setTapAction:^{
     typeof(self) strongSelf = weakSelf;
-    // MISTAKE 1: Forgot guard condition
-    self.counter++;  // CRASH! self is deallocated, accessing freed object
+    // MISTAKE 1: Forgot guard condition, and used self
+    self.counter++;  // Captures self strongly: the cycle is back (self can't be freed)
 
     // MISTAKE 2: Guard exists but used wrong variable
     if (weakSelf) {
@@ -429,13 +429,13 @@ __weak typeof(self) weakSelf = self;
 - ❌ NEVER use `if (!strongSelf) return;` (confuses logic)
 - ❌ NEVER skip the guard to "save code"
 - ❌ NEVER mix weakSelf and strongSelf access
-- ❌ NEVER use strongSelf without guard (GUARANTEED crash)
+- ❌ NEVER use strongSelf without guard
 
 #### What happens if you get it wrong
-- No guard: Crashes with "Sending message to deallocated instance"
-- Wrong condition: Object still deallocated, still crashes
+- No guard: a message to a nil strongSelf silently does nothing, so the block half-runs; `strongSelf->_ivar` dereferences nil and crashes, and nil passed into a collection or C API throws or crashes
+- Wrong condition (`if (weakSelf)`): weakSelf can become nil between the check and the use
 - Mixed self/strongSelf: One accidental self defeats entire pattern
-- Using strongSelf without guard: GUARANTEED crash when object is deallocated
+- "Sending message to deallocated instance" comes from `__unsafe_unretained` or `assign` references, never from `__weak`, which is set to nil when the object is deallocated
 
 #### Inside the guard
 ```objc
@@ -445,14 +445,14 @@ if (strongSelf) {
     [strongSelf doWork2];  // All safe
 }
 // ❌ WRONG: Using strongSelf after guard ends
-strongSelf.data = value2;  // CRASH! Outside guard
+strongSelf.data = value2;  // strongSelf may be nil here: the assignment silently does nothing
 ```
 
 #### What NOT to do
 ```objc
-// ❌ FORBIDDEN: strongSelf without guard guarantees crash
+// ❌ FORBIDDEN: strongSelf without guard
 typeof(self) strongSelf = weakSelf;
-strongSelf.data = value;  // CRASH if weakSelf is nil!
+strongSelf.data = value;  // silently skipped if weakSelf is nil; strongSelf->_data would crash
 
 // ✅ MANDATORY: Always guard before using strongSelf
 if (strongSelf) {
@@ -469,9 +469,9 @@ if (strongSelf) {
 | Issue | Check | Fix |
 |-------|-------|-----|
 | Memory not returning to baseline | Does ViewController still exist in Memory Graph? | Apply Pattern 1 (weak-strong) |
-| Crash: "message to deallocated instance" | Is guard condition missing or wrong? | Apply Pattern 4 (correct guard) |
+| Crash: "message to deallocated instance" | Is the reference `__unsafe_unretained` or `assign`? | Make it `__weak`, then Pattern 1 |
 | Applied weak-strong but still leaking | Are ALL self references using strongSelf? | Check for mixed self/strongSelf |
-| Block contains NSAssert or NSLog | Do they reference self? | Apply Pattern 2 (use strongSelf in macros) |
+| Block contains NSAssert, NSParameterAssert or bare `_ivar` | Any at all? They capture self whatever their arguments | Apply Pattern 2 (`NSCAssert` / `NSCParameterAssert`; `strongSelf->_ivar`) |
 | Nested blocks | Is weak-strong applied to EACH level? | Apply Pattern 3 (guard every block) |
 | Not sure if block creates cycle | Is block assigned to self or self.property? | If yes, apply Pattern 1 |
 
@@ -484,7 +484,7 @@ If you've spent >30 minutes and the leak still exists:
 #### STOP. You either
 1. Skipped a mandatory diagnostic step (most common)
 2. Didn't apply weak-strong to ALL blocks (nested blocks missed)
-3. Have hidden self reference (NSAssert, NSLog, string format)
+3. Have hidden self reference (NSAssert, NSParameterAssert, bare `_ivar`)
 4. Applied pattern but mixed in direct `self` references
 5. Have a different kind of leak (not block-related)
 
@@ -495,7 +495,7 @@ If you've spent >30 minutes and the leak still exists:
 - [ ] I confirmed ViewController is still allocated (not deallocated)
 - [ ] I traced the retention chain (what's holding the ViewController?)
 - [ ] I found ALL blocks that capture self (global search: `[self` in the file)
-- [ ] I checked for hidden self references (NSAssert, NSLog, string formatting)
+- [ ] I checked for hidden self references (NSAssert, NSParameterAssert, bare `_ivar` access)
 - [ ] I applied weak-strong pattern to outer blocks
 - [ ] I applied weak-strong pattern to nested blocks (every nesting level)
 - [ ] I verified NO direct `self` references remain (only strongSelf)
@@ -528,7 +528,7 @@ If you've spent >30 minutes and the leak still exists:
 
 ❌ **Forgetting the guard condition**
 - `strongSelf.property = value;` without `if (strongSelf)`
-- Crash when object is deallocated
+- Half the block silently does nothing once the object is gone; `strongSelf->_ivar` or a nil collection argument crashes
 - Fix: ALWAYS use `if (strongSelf) { ... }`
 
 ❌ **Mixing self and strongSelf in same block**
@@ -548,9 +548,9 @@ If you've spent >30 minutes and the leak still exists:
 - Fix: Use weak-strong pattern instead
 
 ❌ **Not checking for hidden self references**
-- `NSLog(@"Value: %@", self.property)` in a block
+- `NSAssert(strongSelf.isValid, ...)` or `_counter++` in a weak-strong block
 - Leak still exists even after applying weak-strong
-- Fix: Audit for NSAssert, NSLog, string formatting
+- Fix: Audit for NSAssert, NSParameterAssert, bare `_ivar` access
 
 ❌ **Rationalizing "it's a small leak"**
 - Single block leak might be 100KB
@@ -585,7 +585,7 @@ If you've spent >30 minutes and the leak still exists:
 - Test in Instruments, memory returns to baseline
 - Done
 
-**Key insight** Block retain cycles are 100% preventable with weak-strong pattern. There are no exceptions, no "special cases" where strong self is acceptable.
+**Key insight** Block retain cycles are 100% preventable with weak-strong pattern. There are no "special cases" where strong self is acceptable in a block that self retains, directly or transitively; a block self never retains (called inline, or handed to `dispatch_async`) cannot form a cycle.
 
 ---
 

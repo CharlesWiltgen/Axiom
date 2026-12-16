@@ -24,7 +24,8 @@ Before ANY debugging, enable Metal validation:
 Xcode → Edit Scheme → Run → Diagnostics
 ✓ Metal API Validation
 ✓ Metal Shader Validation
-✓ GPU Frame Capture (Metal)
+Xcode → Edit Scheme → Run → Options
+  GPU Frame Capture: Automatically (the default when the target links Metal)
 ```
 
 Most Metal bugs produce clear validation errors. If you're debugging without validation enabled, **stop and enable it first**.
@@ -66,8 +67,9 @@ Black screen after porting
 │   └─ FIX: Adjust projection matrix or vertex shader
 │
 └─ Is clear color set?
-    ├─ Default clear color is (0,0,0,0) — transparent black
-    └─ FIX: Set view.clearColor or renderPassDescriptor.colorAttachments[0].clearColor
+    ├─ MTKView's default clear color is (0,0,0,1) — opaque black, so a pass
+    │   that clears and draws nothing looks exactly like this bug
+    └─ FIX: Set view.clearColor to a debug color to tell "nothing drawn" from "drew black"
 ```
 
 ### Common Fixes
@@ -119,35 +121,36 @@ encoder.drawPrimitives(...)
 ```
 Shader fails to compile
 │
-├─ "Use of undeclared identifier"
+├─ "use of undeclared identifier 'texture'"
+│   └─ GLSL texture() → MSL tex.sample(sampler, uv)
+│       FIX: Texture sampling is a method, needs sampler
+│
+├─ "unknown type name 'vec4'" or "use of undeclared identifier 'vec4'"
+│   └─ GLSL vec4 → MSL float4
+│       FIX: See type mapping table in metal-migration-ref
+│
+├─ "use of undeclared identifier" (any other name)
+│   ├─ GLSL-only name (mod, inversesqrt, texture2D)? Fails even with metal_stdlib
+│   │   └─ FIX: See Common Conversions below or metal-migration-ref GLSL Function Mappings
 │   ├─ Check: #include <metal_stdlib>
 │   ├─ Check: using namespace metal;
 │   └─ FIX: Standard functions need metal_stdlib
 │
-├─ "No matching function for call to 'texture'"
-│   └─ GLSL texture() → MSL tex.sample(sampler, uv)
-│       FIX: Texture sampling is a method, needs sampler
-│
-├─ "Invalid type 'vec4'"
-│   └─ GLSL vec4 → MSL float4
-│       FIX: See type mapping table in metal-migration-ref
-│
-├─ "No matching constructor"
+├─ "no matching constructor for initialization of 'float4'"
 │   ├─ GLSL: vec4(vec3, float) works
 │   ├─ MSL: float4(float3, float) works
-│   └─ Check: Argument types match exactly
+│   └─ Check: Component counts add up and argument types match
 │
-├─ "Attribute index out of range"
-│   ├─ Check: [[attribute(N)]] matches vertex descriptor
-│   └─ FIX: vertexDescriptor.attributes[N] must be configured
+├─ "'attribute' attribute parameter is out of bounds: must be between 0 and 30"
+│   ├─ FIX: [[attribute(N)]] takes 0–30
+│   └─ Also check: each [[attribute(N)]] has a configured vertexDescriptor.attributes[N]
 │
-├─ "Buffer binding index out of range"
-│   ├─ Check: [[buffer(N)]] where N < 31
-│   └─ FIX: Metal has max 31 buffer bindings per stage
+├─ "'buffer' attribute parameter is out of bounds: must be between 0 and 30"
+│   └─ FIX: Metal has 31 buffer bindings per stage, [[buffer(0)]]–[[buffer(30)]]
 │
-└─ "Cannot convert value of type"
-    ├─ MSL is stricter than GLSL about implicit conversions
-    └─ FIX: Add explicit casts: float(intValue), int(floatValue)
+└─ "cannot initialize a variable of type 'thread float3' ..."
+    ├─ MSL does not truncate vectors implicitly (scalar int↔float converts fine)
+    └─ FIX: Swizzle explicitly: float3 v = c.xyz
 ```
 
 ### Common Conversions
@@ -162,8 +165,9 @@ float4 color = tex.sample(samp, uv);
 // GLSL — mod() for floats
 float x = mod(y, z);
 
-// MSL — fmod() for floats
-float x = fmod(y, z);
+// MSL — fmod() truncates, so it differs from mod() for negative operands;
+// this form matches GLSL mod() exactly
+float x = y - z * floor(y / z);
 
 // GLSL — atan(y, x)
 float angle = atan(y, x);
@@ -188,11 +192,11 @@ float invSqrt = rsqrt(x);
 Rendering looks wrong
 │
 ├─ Image is upside down
-│   ├─ Cause: Metal Y-axis is opposite OpenGL
+│   ├─ Cause: Metal's texture origin is top-left, OpenGL's bottom-left (NDC Y is the same)
 │   ├─ FIX at ONE layer only — don't double-flip (two flips = no flip)
 │   ├─ FIX (texture load): MTKTextureLoader .origin: .bottomLeft
 │   ├─ FIX (UV): uv.y = 1.0 - uv.y in fragment shader
-│   └─ FIX (vertex shader): pos.y = -pos.y — then RECONCILE winding (see below)
+│   └─ FIX (vertex shader, full-screen or render-to-texture passes only): pos.y = -pos.y — then RECONCILE winding (see below)
 │
 ├─ Image is mirrored
 │   ├─ Cause: Winding order or cull mode wrong
@@ -228,7 +232,7 @@ Rendering looks wrong
 
 ### Coordinate System Fix
 
-A naive port renders upside-down and clipped because OpenGL's NDC Z is `[-1, 1]` while Metal's is `[0, 1]`. Reusing an OpenGL projection matrix clips the near half of your scene. Use a Metal-correct matrix:
+A naive port renders clipped because OpenGL's NDC Z is `[-1, 1]` while Metal's is `[0, 1]`. Reusing an OpenGL projection matrix clips everything nearer than about twice the near-plane distance (the near half of its NDC depth range). Use a Metal-correct matrix:
 
 ```swift
 // Metal-correct perspective: Z range [0, 1], +Z forward, column-major.
@@ -249,10 +253,10 @@ func metalPerspectiveProjection(fovY: Float, aspect: Float, near: Float, far: Fl
 
 #### Fix Y at ONE layer — don't double-flip
 
-The image is upside-down because Metal's clip-space Y and texture origin both invert relative to OpenGL. Pick exactly ONE place to correct it:
+The image is upside-down because Metal's texture origin is top-left where OpenGL's is bottom-left; clip-space and NDC Y point up in both APIs. Pick exactly ONE place to correct it:
 
 - Texture sampling: `MTKTextureLoader` `.origin: .bottomLeft`, or `uv.y = 1.0 - uv.y`
-- Geometry: negate Y in the projection (`yScale` → `-yScale`) or `pos.y = -pos.y`
+- Geometry (full-screen or render-to-texture passes only): negate Y in the projection (`yScale` → `-yScale`) or `pos.y = -pos.y`. On a textured 3D mesh this turns the scene upside down and leaves each texture flipped on its face
 
 Applying a flip in two layers cancels out (two flips = no flip) and you're back where you started, chasing a bug that isn't there. Flip once, in the layer you control most cleanly.
 
@@ -280,8 +284,10 @@ A texture/UV flip does NOT change winding — only a geometry flip does. This is
 Performance worse than OpenGL
 │
 ├─ Enabling validation?
-│   └─ Validation adds ~30% overhead
-│       FIX: Disable for release builds, keep for debug
+│   ├─ API Validation costs a little CPU (Apple: "small, but measurable")
+│   ├─ Shader Validation instruments every GPU function: slower GPU work and shader compiles
+│   ├─ GPU Frame Capture also costs CPU (Apple: "tiny, but measurable"); set it to Disabled
+│   └─ FIX: Measure with API Validation, Shader Validation and GPU Frame Capture off; keep them on for debug runs
 │
 ├─ Creating resources every frame?
 │   ├─ BAD: device.makeBuffer() in draw()
@@ -393,7 +399,7 @@ encoder.setFragmentTexture(metalTexture, index: 0)
 
 ### YUV Bi-Planar (the common case)
 
-`AVCaptureVideoDataOutput` defaults to `kCVPixelFormatType_420YpCbCr8BiPlanarFullRange`, which has two planes. Create one `MTLTexture` per plane and convert in the fragment shader — there is no single combined texture:
+`AVCaptureVideoDataOutput`'s default format follows the session preset, so request `kCVPixelFormatType_420YpCbCr8BiPlanarFullRange` in `videoSettings` explicitly (the shader below assumes full range; `...VideoRange` needs a different matrix). It has two planes. Create one `MTLTexture` per plane and convert in the fragment shader — there is no single combined texture:
 
 | Plane | Index | Pixel format | Contents |
 |-------|-------|--------------|----------|
@@ -454,7 +460,7 @@ commandBuffer.addCompletedHandler { _ in
 commandBuffer.commit()
 ```
 
-Call `CVMetalTextureCacheFlush(cache, 0)` once per frame after committing to release textures the cache no longer needs. Skipping it leaks `IOSurface`-backed memory until the cache is destroyed.
+Call `CVMetalTextureCacheFlush(cache, 0)` periodically — once per frame after committing is a common cadence. The header says the call "must be made periodically" for the cache's housekeeping; textures also age out after one second by default (`kCVMetalTextureCacheMaximumTextureAgeKey`), and flushing forces that eviction.
 
 **Time cost**: Lifetime/format bugs here look like intermittent corruption — 1-3 hours of guessing vs minutes once you know the two-plane + retain rules.
 
@@ -526,7 +532,7 @@ class Renderer {
 ### GPU Frame Capture
 
 ```
-Xcode → Debug → Capture GPU Frame (Cmd+Opt+Shift+G)
+Debug bar → Metal Capture button → choose a scope and count → Capture
 ```
 
 **Use for**:
@@ -551,7 +557,7 @@ Instruments → Metal System Trace template
 ### Shader Debugger
 
 ```
-GPU Frame Capture → Select draw call → Debug button
+GPU Frame Capture → select the draw call → Shader Debugger button → Debug in the Vertex or Fragment tab
 ```
 
 **Use for**:
@@ -579,12 +585,12 @@ When something doesn't work:
 - [ ] **Coordinates correct?** (Y-flip ONCE, NDC Z [0,1], winding after flip)
 - [ ] **Pipeline state created successfully?** (Check for throw)
 - [ ] **Drawable available?** (View must be on screen)
-- [ ] **Camera frames: CVMetalTexture retained?** (Until command buffer completes; flush cache per frame)
+- [ ] **Camera frames: CVMetalTexture retained?** (Until command buffer completes; flush the cache periodically)
 
 ## Resources
 
 **WWDC**: 2019-00611, 2020-10602, 2020-10603
 
-**Docs**: /metal/debugging-metal-applications, /metal/gpu-capture
+**Docs**: /xcode/metal-debugger, /xcode/capturing-a-metal-workload-in-xcode, /xcode/validating-your-apps-metal-api-usage
 
 **Skills**: axiom-graphics (skills/metal-migration.md), axiom-graphics (skills/metal-migration-ref.md)

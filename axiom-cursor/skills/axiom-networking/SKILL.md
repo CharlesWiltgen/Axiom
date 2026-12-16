@@ -87,7 +87,7 @@ Do NOT capitulate to sunk cost pressure. The correct approach is:
 - Pre-shipping checklist
 
 **Network Framework Reference** (`skills/network-framework-ref.md`):
-- NetworkConnection: all 12 WWDC 2025 examples
+- NetworkConnection: all 13 WWDC 2025 code samples
 - NWConnection: complete API with examples
 - TLV framing, Coder protocol, NetworkListener, NetworkBrowser
 - Mobility: viability, better path, Multipath TCP, NWPathMonitor
@@ -102,7 +102,7 @@ Do NOT capitulate to sunk cost pressure. The correct approach is:
 
 **Legacy** (`skills/networking-legacy.md`):
 - NWConnection with TLS (completion handlers)
-- UDP batch (30% CPU reduction)
+- UDP batch (fewer syscalls per datagram)
 - NWListener, NWBrowser (Bonjour discovery)
 
 ## Automated Scanning

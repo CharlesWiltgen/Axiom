@@ -26,14 +26,14 @@ Producing the weights = training, not conversion.
 One entry point: `coremltools.convert(model, ...)`; output format set by `convert_to` / `minimum_deployment_target`:
 
 - `.mlpackage` (ML Program, `"mlprogram"`) — default; use for anything new
-- `.mlmodel` (NeuralNetwork, `"neuralnetwork"`) — legacy NN-spec; only when NN-spec is required, e.g. on-device personalization via `MLUpdateTask` (NN-spec-only → `coreml-training.md`)
+- `.mlmodel` (NeuralNetwork, `"neuralnetwork"`) — legacy NN-spec; only when NN-spec is required, e.g. on-device personalization via `MLUpdateTask` (NN-spec-only → `coreml-training.md`). Leave `minimum_deployment_target` unset or ≤ `ct.target.iOS14`: from `iOS15` up, `convert_to="neuralnetwork"` raises `ValueError`
 
 ```python
 import coremltools as ct
 
 mlmodel = ct.convert(
     traced_model,                              # source model (see capture modes below)
-    convert_to="mlprogram",                    # default; "neuralnetwork" only for NN-spec needs
+    convert_to="mlprogram",                    # default; "neuralnetwork" raises ValueError at a target >= iOS15
     minimum_deployment_target=ct.target.iOS26, # pin to the OS you actually ship
     compute_precision=ct.precision.FLOAT16,    # FP16 is the default; set FLOAT32 only if accuracy demands
     inputs=[ct.TensorType(name="x", shape=(1, 3, 224, 224))],

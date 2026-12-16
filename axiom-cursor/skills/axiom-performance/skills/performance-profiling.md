@@ -185,7 +185,7 @@ MyViewController.viewDidLoad() – 500ms (40% of total)
 4. **Ask: Will users notice?**
    - 500ms background work = user won't notice
    - 500ms on main thread = UI stall, user sees it
-   - 50ms on main thread per frame = smooth UI (60fps)
+   - Under 16ms on main thread per frame = smooth UI (60fps; under 8ms at 120Hz)
 
 **Time cost**: 5 min (read results) + 2 min (drill down) = **7 minutes to understand**
 
@@ -295,9 +295,9 @@ Under "Statistics":
 **What to do instead**:
 
 1. **Establish baseline on real device**
-   ```bash
-   # On device, open Memory view in Xcode
-   Xcode → Debug → Memory Debugger → Check "Real Memory" at app launch
+   ```text
+   Run on device from Xcode → Debug navigator → Memory gauge
+   Note the current and highest footprint right after launch
    ```
 
 2. **Check object counts, not total memory**
@@ -358,11 +358,10 @@ SELECT * FROM albums WHERE id = 3 (time: 0.005s)
 ... 97 more queries
 Total: 0.050s + (100 × 0.005s) = 0.550s
 
-✅ GOOD: Fetch tracks WITH album relationship (eager loading)
-SELECT tracks.*, albums.* FROM tracks
-LEFT JOIN albums ON tracks.albumId = albums.id
-(time: 0.050s)
-Total: 0.050s
+✅ GOOD: Prefetch the album relationship (one fetch per entity)
+SELECT * FROM tracks (time: 0.050s) → 100 tracks
+SELECT * FROM albums WHERE id IN (...) (time: 0.005s)
+Total: 0.055s
 ```
 
 #### Step 3: Profile with the Data Persistence Template
@@ -404,7 +403,7 @@ let tracks = try context.fetch(request)
 for track in tracks {
     print(track.album.title)  // Already loaded
 }
-// Total: 1 query
+// Total: 2 queries — one per entity, not one per track
 ```
 
 **Fix**: Use `relationshipKeyPathsForPrefetching` to load related objects upfront.
@@ -466,7 +465,7 @@ Redesigning the schema is the LAST thing to try.
 
 3. **Add indexes if needed** (5 min)
    - `@NSManaged var artist: String` with frequent filtering?
-   - Add `@Index` in schema
+   - Add a fetch index on `artist` in the model editor (`NSFetchIndexDescription`); in SwiftData, `#Index<Track>([\.artist])`
 
 4. **Test improvement** (2 min)
    - Re-run the same action
@@ -512,15 +511,15 @@ Redesigning the schema is the LAST thing to try.
 **Setup**:
 1. Download Additional Tools for Xcode
 2. Install Network Link Conditioner
-3. Open System Preferences → Network Link Conditioner
-4. Choose profile (3G, LTE, WiFi Slow, etc.)
+3. Open System Settings → Network Link Conditioner
+4. Choose profile (3G, LTE, Edge, Very Bad Network, etc.)
 5. Enable and activate profile
 6. Run app to test
 
 **Key profiles**:
-- **3G** – 1.6Mbps down, 768Kbps up, 150ms latency
-- **LTE** – 10Mbps down, 5Mbps up, 20ms latency
-- **WiFi Slow** – 10Mbps, 100ms latency
+- **3G** – 780Kbps down, 330Kbps up, 100ms delay
+- **LTE** – 50Mbps down, 10Mbps up, 50ms down / 65ms up delay
+- **Very Bad Network** – 1Mbps, 500ms delay, 10% packet loss
 - **Custom** – Set your own parameters
 
 **Note**: Also covered in ui-testing for network-dependent test scenarios.
@@ -552,7 +551,7 @@ WWDC 2026-268's diagnostic flow: start with Time Profiler, then branch on what t
 
 A new Time Profiler analysis mode (same segmented control as the flame graph). A flame graph distributes the cost of functions called from many places — runtime functions and helpers fracture into slivers across every calling branch. Top Functions discards the call hierarchy and merges every scattered node into one block, ranked by **self** weight; selecting a function shows a flame graph of all code paths that call it.
 
-Reach for it when no single call path is hot but the app still hangs — scattered overhead like dynamic dispatch, retain/release, safety checks, or existential unwrapping (`swift_project_boxed_opaque_existential` ranking first means `any Protocol` boxing is eating cycles; prefer concrete types, generics, or enums). WWDC 2026-258 sums it up: "expensive operations performed many times".
+Reach for it when no single call path is hot but the app still hangs — scattered overhead like dynamic dispatch, retain/release, safety checks, or existential unwrapping (`swift_project_boxed_opaque_existential` ranking first means `any Protocol` boxing is eating cycles; prefer concrete types, generics, or enums). WWDC 2026-258 sums it up: "expensive operations that are performed many times".
 
 ### Run Comparisons
 
@@ -797,7 +796,7 @@ See `axiom-performance (skills/xctrace-ref.md)` for comprehensive xctrace refere
 
 ### Common Operations
 
-```swift
+```text
 // Time Profiler: Launch Instruments
 open -a Instruments
 
@@ -842,7 +841,7 @@ Performance problem?
 **Scenario**: Your app loads a list of albums with artist names. It's slow (5+ seconds for 100 albums). You suspect Core Data.
 
 **Setup**: Enable SQL logging first
-```bash
+```text
 # Edit Scheme → Run → Arguments Passed On Launch
 -com.apple.CoreData.SQLDebug 1
 ```
@@ -857,7 +856,7 @@ Total: 0.050s + (100 × 0.003s) = 0.350s
 ```
 
 **Diagnosis using the skill**:
-- Fetching 100 albums, then individual query for each album's artist = **N+1 query problem** (Core Data Deep Dive, lines 302-325)
+- Fetching 100 albums, then individual query for each album's artist = **N+1 query problem** (Core Data Deep Dive, Step 2: Identify N+1 Query Problem)
 
 **Fix**:
 ```swift
@@ -878,7 +877,7 @@ for album in albums {
 }
 ```
 
-**Result**: 0.350s → 0.050s (7x faster)
+**Result**: 0.350s → about 0.055s (about 6x faster) — two fetches, one per entity
 
 ---
 
@@ -886,7 +885,7 @@ for album in albums {
 
 **Scenario**: Your app UI stalls for 1-2 seconds when loading a view. Your co-lead says "Add background threading everywhere." You want to measure first.
 
-**Workflow using the skill** (Time Profiler Deep Dive, lines 82-118):
+**Workflow using the skill** (Time Profiler Deep Dive):
 
 1. **Open Instruments**:
 ```bash
@@ -914,7 +913,7 @@ viewDidLoad() – 1500ms
   └─ layoutUI() – 100ms
 ```
 
-4. **Apply the skill** (lines 173-175):
+4. **Apply the skill** (Check Self Time, not Total Time):
 ```
 loadJSON() has Self Time: 50ms, Total Time: 1200ms
 → loadJSON() isn't slow, something it CALLS is slow
@@ -951,7 +950,7 @@ func loadJSON() {
 
 **Scenario**: Allocations shows memory growing from 150MB to 600MB over 30 minutes of app use. Your manager says "Memory leak!" You need to know if it's real.
 
-**Workflow using the skill** (Allocations Deep Dive, lines 199-277):
+**Workflow using the skill** (Allocations Deep Dive):
 
 1. **Launch Allocations in Instruments**
 
@@ -971,12 +970,12 @@ Persistent Objects:
 - CustomDataModel: 800 instances (15MB)
 ```
 
-4. **Ask the skill questions** (lines 220-240):
+4. **Ask the skill questions** (Pressure Scenario: "Memory is 500MB, That's a Leak!"):
 - Are 1200 images legitimately loaded? (User loaded photo library with 1000 photos) → YES
 - Does memory drop if you trigger memory warning? (Simulate with Xcode) → YES, drops to 180MB
 - Is this caching working as designed? → YES
 
-**Diagnosis**: NOT a leak. This is **normal caching** (lines 235-248)
+**Diagnosis**: NOT a leak. This is **normal caching** (Allocations Mistake 2: Not Accounting for Caching)
 ```
 Memory growing = apps using data users asked for
 Memory dropping under pressure = cache working correctly
@@ -1038,7 +1037,7 @@ func testDataLoadPerformance() throws {
 - **XCTMemoryMetric** — Peak physical memory during test
 - **XCTStorageMetric** — Logical writes to storage
 - **XCTOSSignpostMetric** — Duration of signposted intervals (bridges Stage 1 → Stage 2)
-- **XCTApplicationLaunchMetric** — App launch time (cold/warm/optimized)
+- **XCTApplicationLaunchMetric** — App launch time to first frame (or until responsive, with `waitUntilResponsive: true`)
 - **XCTHitchMetric** — Hitch time ratio (scrolling and animation hitches)
 
 #### Setting Baselines
@@ -1087,10 +1086,12 @@ func testSyncPerformance() {
 
 See `axiom-performance (skills/metrickit-ref.md)` for comprehensive MetricKit integration. Key metrics to monitor:
 
-- `MXAppLaunchMetric` — Launch time regression
-- `MXAppResponsivenessMetric` — Hang rate increase
-- `MXCPUMetric` — CPU time per foreground session
-- `MXMemoryMetric` — Peak memory growth across versions
+- `.timeToFirstDraw` / `.extendedLaunch` (legacy `MXAppLaunchMetric`) — Launch time regression
+- `.hangTime` (legacy `MXAppResponsivenessMetric`) — Hang rate increase
+- `.cpuTime` (legacy `MXCPUMetric`) — CPU time per day
+- `.peakMemory` (legacy `MXMemoryMetric`) — Peak memory growth across versions
+
+These `MetricResult` cases need iOS 27 or macOS 27, except `.peakMemory`, which needs iOS 27 and is unavailable on macOS and Mac Catalyst. On 26, use the legacy `MX*` types.
 
 ---
 
@@ -1098,11 +1099,10 @@ See `axiom-performance (skills/metrickit-ref.md)` for comprehensive MetricKit in
 
 **WWDC**: 2023-10160, 2024-10217, 2025-308, 2025-312, 2026-258, 2026-268, 2026-243
 
-**Docs**: /library/archive/documentation/cocoa/conceptual/coredataperformance, /library/archive/technotes/tn2224, /os/ossignposter, /xctest/xctestcase/measure, /xcode/analyzing-cpu-profiles-with-call-tree-views, /xcode/improving-your-app-s-performance
+**Docs**: /library/archive/documentation/cocoa/conceptual/coredata/performance.html, /os/ossignposter, /xctest/xctestcase/measure(metrics:options:block:), /xcode/analyzing-cpu-profiles-with-call-tree-views, /xcode/improving-your-app-s-performance
 
 **Skills**: axiom-performance (skills/memory-debugging.md), axiom-performance (skills/trace-comparison.md), axiom-swiftui, axiom-concurrency, axiom-performance (skills/metrickit-ref.md), axiom-ai (skills/foundation-models-ref.md)
 
 ---
 
-**Targets:** Swift 5.5+
 **Tools:** Instruments, Core Data

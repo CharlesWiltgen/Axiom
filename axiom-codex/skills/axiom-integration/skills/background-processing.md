@@ -482,13 +482,15 @@ func handleExport(task: BGContinuedProcessingTask) {
 ```swift
 var backgroundTaskID: UIBackgroundTaskIdentifier = .invalid
 
-func applicationDidEnterBackground(_ application: UIApplication) {
+// UIWindowSceneDelegate. applicationDidEnterBackground(_:) is deprecated and never called once
+// scenes are adopted; in SwiftUI, start the same work from .onChange(of: scenePhase) on .background.
+func sceneDidEnterBackground(_ scene: UIScene) {
     // Start background task
-    backgroundTaskID = application.beginBackgroundTask(withName: "Save State") { [weak self] in
+    backgroundTaskID = UIApplication.shared.beginBackgroundTask(withName: "Save State") { [weak self] in
         // Expiration handler — clean up and end task
         self?.saveProgress()
         if let taskID = self?.backgroundTaskID {
-            application.endBackgroundTask(taskID)
+            UIApplication.shared.endBackgroundTask(taskID)
         }
         self?.backgroundTaskID = .invalid
     }

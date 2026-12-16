@@ -48,7 +48,7 @@ If you see ANY of these, you're heading toward either an oversized IPA, a brittl
 - **Using `BGProcessingTask` to schedule asset downloads**: Wrong tool — `BGProcessingTask` is for compute, Background Assets is for fetching
 - **Treating asset pack download as instant**: Even `essential` packs can fail under poor network; always check `AssetPack.Status` before consuming
 - **Not handling `BAErrorCode.downloadBackgroundActivityProhibited`**: Low Power Mode or Background App Refresh is off; you need a foreground fallback
-- **Bundling Foundation Models `.fmadapter` files in the app bundle**: Apple explicitly prohibits this — adapters are ~160 MB and per-OS-version; bundle bloat compounds across OS versions
+- **Bundling Foundation Models `.fmadapter` files in the app bundle**: Apple says adapters shouldn't ship in the main bundle — each is ~160 MB, and the device needs only the one its system model accepts
 - **Assuming asset packs auto-evict**: The system does NOT remove asset packs while your app is installed; call `remove(assetPackWithID:)` when done
 - **Hyphens in adapter names**: The identifier regex `/fmadapter-\w+-\w+/` breaks on hyphens; use underscores
 - **Using Background Assets for anything but your app's assets**: Apple restricts it to downloading additional app assets — never to collect or transmit data that identifies a user or device, or for advertising or ad measurement
@@ -352,7 +352,7 @@ The mock server runs HTTPS only — plain HTTP is not supported by the framework
 **The reality**:
 - App Store install size affects download conversion, especially on cellular ("over the air" cap forces Wi-Fi for >200 MB installs)
 - Updates re-download the entire bundle every time — users on metered connections pay for unchanged assets every release
-- For Foundation Models adapters specifically, Apple explicitly prohibits bundling — multiple adapter versions would compound the install bloat
+- For Foundation Models adapters specifically, Apple says adapters shouldn't ship in the main bundle — multiple adapter versions would compound the install bloat
 - Once you ship a 500 MB IPA, you can't easily separate assets later without a major version migration
 
 **Time cost comparison**:

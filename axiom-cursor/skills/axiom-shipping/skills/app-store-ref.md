@@ -62,11 +62,11 @@ Complete reference for every App Store submission requirement:
 
 ### Immutable Fields (Cannot Change After Creation)
 
-These fields are locked once set. Choose carefully:
-- **Bundle ID** — must match Xcode project exactly
-- **SKU** — internal identifier, never shown to users
-- **IAP Product ID** — cannot be changed or reused after creation
-- **Subscription Duration** — locked after subscription is created
+These fields lock at the point noted. Choose carefully:
+- **Bundle ID** — must match Xcode project exactly; can't change after you upload a build
+- **SKU** — internal identifier, never shown to users; can't change after you add the app
+- **IAP Product ID** — not editable once saved, and never reusable in the same app, even after deletion
+- **Subscription Duration** — can't change after you submit the subscription for review
 
 ### App Information
 
@@ -109,7 +109,7 @@ Format: `.jpeg`, `.jpg`, `.png`. Min 1, max 10 per device size per locale.
 | iPhone Duo inner display | 2007x2853 | 2853x2007 |
 | iPhone Duo outer display | 1398x2034 | 2034x1398 |
 | iPad 13" (Pro M5/M4, Air M4/M3) | 2064x2752 or 2048x2732 | 2752x2064 or 2732x2048 |
-| iPad 11" (Pro, Air, mini, 10th gen) | 1488x2266, 1668x2420, 1668x2388, or 1640x2360 | 2266x1488, 2420x1668, 2388x1668, or 2360x1640 |
+| iPad 11" (Pro, Air, mini, 10th gen) | 1488x2266, 1512x2316, 1668x2420, 1668x2388, or 1640x2360 | 2266x1488, 2316x1512, 2420x1668, 2388x1668, or 2360x1640 |
 | Mac | 1280x800, 1440x900, 2560x1600, or 2880x1800 | — |
 | Apple TV | 1920x1080 or 3840x2160 | — |
 | Apple Vision Pro | 3840x2160 | — |
@@ -297,8 +297,8 @@ Xcode > Product > Archive > Generate Privacy Report
 This produces a PDF summarizing privacy manifests from your app and all embedded frameworks.
 
 **Privacy manifest gotchas**:
-- Custom string values for `NSPrivacyCollectedDataType` or `NSPrivacyCollectedDataTypePurposes` are silently rejected by Xcode — must use Apple's predefined constants
-- The system automatically blocks connections to declared tracking domains when the user denies tracking
+- Use Apple's predefined constants for `NSPrivacyCollectedDataType` and `NSPrivacyCollectedDataTypePurposes`, not custom strings. TN3181 counts any key or value App Store Connect doesn't expect as an invalid manifest (ITMS-91056 on upload), though its per-key list covers only the tracking and accessed-API keys
+- Network requests to declared tracking domains fail unless the user has granted tracking permission through ATT
 - IP address collection must be declared (as location, device ID, or diagnostics)
 - Web view data collection must be declared
 - You are responsible for ALL data collected by third-party SDKs in your app
@@ -377,7 +377,7 @@ Request at a contextually appropriate moment, not at first launch.
 
 From iOS 27.2, EU users can receive an expanded prompt; France, Germany, Italy, Poland, and Romania use it regardless of the interface preference. The new `requestTrackingAuthorization(preferExpandedInterface:additionalInformationAction:completionHandler:)` requires an iOS 27.2 availability gate, with the classic call as the earlier-OS fallback. `NSUserTrackingMarkdownUsageDescription` supplies rich text for the expanded prompt; keep the required `NSUserTrackingUsageDescription` as well.
 
-Eligible EU users may be re-prompted one year after either an approval or a denial, unless device settings prevent tracking requests. Let ATT enforce eligibility instead of assuming a request can only happen once. See `axiom-integration (skills/privacy-ux.md)` for the callback flow, consent handling, and earlier-OS fallback.
+Users in eligible regions may be re-prompted one year after either an approval or a denial, unless device settings prevent tracking requests. Let ATT enforce eligibility instead of assuming a request can only happen once. See `axiom-integration (skills/privacy-ux.md)` for the callback flow, consent handling, and earlier-OS fallback.
 
 ### Common Purpose Strings (NS*UsageDescription)
 
@@ -429,7 +429,7 @@ See `skills/app-review-guidelines.md` for the full top-10 rejection causes table
 |-------|-----------------|
 | Waiting for Review | Minutes to hours |
 | In Review | Minutes to 24 hours |
-| Total (90th percentile) | Under 24 hours |
+| Total (Apple's published figures) | At least 50% within 24 hours, 90% within 48 hours |
 | Total (edge cases) | Up to 7 days |
 | Expedited Review | Same day to 24 hours (if approved) |
 
@@ -443,38 +443,32 @@ Review times increase during holidays and major iOS release periods. Plan submis
 
 | Rating | Triggers |
 |--------|----------|
-| **4+** | No objectionable material |
-| **9+** | Infrequent or mild: profanity, cartoon/fantasy violence, horror/fear themes. Loot boxes present |
-| **13+** | Frequent or intense: profanity or crude humor. Infrequent: alcohol/tobacco/drugs references, sexual content/nudity, realistic violence |
-| **16+** | Unrestricted web access, frequent medical/treatment info, mature/suggestive themes |
-| **18+** | Frequent or intense: alcohol/tobacco/drugs use, sexual content/nudity, realistic violence. Simulated gambling with real-money elements |
-| **Unrated** | App cannot be published without completing the questionnaire |
+| **4+** | No objectionable material; may include parental controls, age assurance, UGC, messaging/chat, shared location, advertising, infrequent contests |
+| **9+** | Infrequent: profanity/crude humor, horror/fear themes, mature/suggestive themes, cartoon/fantasy violence, guns or other weapons. Health/wellness topics. Loot boxes |
+| **13+** | Social media. Frequent: profanity or crude humor, horror/fear themes, cartoon/fantasy violence, guns or weapons, contests. Infrequent: alcohol/tobacco/drug references, medical/treatment info, sexual content/nudity, realistic violence, simulated gambling |
+| **16+** | Unrestricted web access, frequent medical/treatment info, frequent mature/suggestive themes |
+| **18+** | Frequent: alcohol/tobacco/drug use or references, sexual content/nudity, realistic violence, simulated gambling. Dating and relationships. Real-money gambling |
+| **Unrated** | Graphic sexual content and nudity, or prolonged graphic/sadistic realistic violence — can't be published on the App Store |
 
-### Capability Declarations (New, WWDC25)
+### In-App Controls and Capabilities (New, WWDC25)
 
-Apps must declare if they include these capabilities:
+The questionnaire also asks which of these your app includes:
 
-| Capability | When to Declare |
-|------------|----------------|
-| Messaging/chat | Any in-app messaging between users |
-| User-generated content | Users can post, share, or upload content visible to others |
-| Advertising | App displays ads from any ad network |
-| Parental controls | App has parental restrictions or family features |
-| Age assurance | App verifies user age for restricted content |
-
-These declarations appear alongside the age rating on the App Store product page, giving parents and users additional transparency.
+| Group | Items |
+|-------|-------|
+| In-app controls | Parental controls, age assurance |
+| Capabilities | Unrestricted web access, user-generated content, social media (and whether it's disabled for users under 13), messaging and chat, shared location, advertising |
 
 ### Regional Variations
 
-Age ratings map differently across regions:
+Regional ratings are assigned per content descriptor, not by mapping the Apple tier, so look up the region's own table (App Store Connect Help ▸ Age ratings values and definitions):
 
-| Apple Rating | Australia | Brazil | Korea | Germany (USK) |
-|-------------|-----------|--------|-------|----------------|
-| 4+ | 4+ | L (All ages) | All | 0 |
-| 9+ | 9+ | A10 | 12+ | 6 |
-| 13+ | 13+ | A12 | 15+ | 12 |
-| 16+ | 15+ | A16 | 19+ | 16 |
-| 18+ | R 18+ | A18 | 19+ | 18 |
+| Region | Ratings |
+|--------|---------|
+| Australia | Same as Apple's except loot boxes → 16+ and infrequent simulated gambling → R 18+ |
+| Brazil | AL, A6, A10, A12, A14, A16, A18 (self-rated pictograms; official MJSP ratings override) |
+| Korea | All, 12+, 15+, 19+ (frequent simulated gambling needs a GRAC Rating Classification Number) |
+| Vietnam | 00+, 12+, 16+, 18+ |
 
 The age rating questionnaire automatically generates the appropriate regional ratings based on your answers.
 
@@ -482,8 +476,8 @@ The age rating questionnaire automatically generates the appropriate regional ra
 
 - Answer the questionnaire conservatively; under-rating leads to rejection
 - If your app accesses unrestricted web content (WebView without content filter), it will be rated 16+ minimum
-- UGC apps typically need 13+ minimum due to moderation requirements
-- Simulated gambling (even without real money) requires at least 9+
+- User-generated content alone is allowed at 4+; social media features raise the rating to 13+
+- Simulated gambling (even without real money) requires at least 13+ (18+ if frequent)
 - Realistic violence in gameplay requires at least 13+
 
 ### Age Rating Questionnaire Topics
@@ -531,7 +525,8 @@ Does your app use encryption?
 │       │         Upload docs → receive ITSEncryptionExportComplianceCode
 │       └── No (custom/proprietary) →
 │           ITSAppUsesNonExemptEncryption = YES
-│           US CCATS required (~2 business days)
+│           US CCATS from BIS required
+│           (Apple then reviews uploaded docs in ~2 business days)
 │           French declaration if France
 │           Upload docs → receive ITSEncryptionExportComplianceCode
 ```
@@ -603,15 +598,16 @@ Failing to revoke SIWA tokens during account deletion is a common rejection reas
 
 ### Sign in with Apple (Guideline 4.8)
 
-**Required when:** Your app offers ANY third-party or social login option (Google, Facebook, Twitter, email/password via third-party provider).
+**Applies when:** Your app uses a third-party or social login service (Google, Facebook, Log in with X, etc.) to set up or authenticate the user's primary account. Guideline 4.8 then requires an equivalent login option that limits data collection to name and email, lets users keep their email private, and doesn't collect app interactions for advertising without consent. Sign in with Apple meets all three, so it is the usual choice, but the guideline no longer names it.
 
-#### Exceptions — SIWA not required when
-- App is for company employees only (internal enterprise app)
-- App is for education or enterprise with existing institutional auth
+#### Exceptions — no other login service required when
+- App exclusively uses your company's own account setup and sign-in
+- App is (or is distributed from) an alternative app marketplace using a marketplace-specific login
+- App is for education, enterprise, or business and requires an existing education or enterprise account
 - App uses government or industry-backed citizen ID systems
 - App is a client for a specific third-party service (e.g., Gmail app, Slack)
 
-When SIWA is required, it must be offered as an equally prominent option alongside other sign-in methods. It cannot be hidden or given less visual weight.
+Offer the equivalent option alongside the other sign-in methods, not hidden or given less visual weight.
 
 ### Account Deletion Implementation Checklist
 
@@ -626,7 +622,7 @@ When SIWA is required, it must be offered as an equally prominent option alongsi
 | 7. Confirm to user | Send email or in-app confirmation when deletion is complete |
 | 8. Define timeline | State how long deletion takes (immediately, 30 days, etc.) |
 
-Apple specifically rejects apps that:
+Apple specifically rejects apps that (outside the highly regulated industries of Guideline 5.1.1(ix)):
 - Require users to call a phone number to delete their account
 - Require users to send an email to request deletion
 - Only offer account deactivation (hiding profile) instead of full deletion
@@ -642,8 +638,8 @@ In-app purchases have a separate review process from app submissions:
 
 | Scenario | Behavior |
 |----------|----------|
-| First IAP ever | Must be bundled with a new app version submission |
-| Subsequent IAPs | Can be submitted independently of app updates |
+| First IAP of each type (consumable, non-consumable, auto-renewable, non-renewing) | Must be submitted with a new app version |
+| Subsequent IAPs of an approved type | Can be submitted without an app version, if the app has an approved version |
 | IAP metadata change | Submitted for review independently |
 | IAP price change | Takes effect without review |
 
@@ -654,20 +650,20 @@ In-app purchases have a separate review process from app submissions:
 | Reference Name | Yes | Internal name (not visible to users) |
 | Product ID | Yes | Unique, cannot be reused after deletion |
 | Type | Yes | Consumable, non-consumable, auto-renewable, non-renewing |
-| Price | Yes | Select from Apple's price tiers |
-| Display Name | Yes | Localizable, shown to users |
-| Description | Yes | Localizable, shown to users |
-| Screenshot | Yes | One screenshot showing the IAP in context |
-| Review Notes | No | Explain what the IAP unlocks |
+| Price | Yes | Select from Apple's price points |
+| Display Name | Yes | Localizable, 2–30 characters, shown to users |
+| Description | Yes | Localizable, up to 45 characters, shown to users |
+| App Review Screenshot | Yes | Shows the item or service; used for review only |
+| Review Notes | No | Explain what the IAP unlocks (up to 4000 characters) |
 
 #### IAP Status Flow
 
 ```
-Missing Metadata → Ready to Submit → Waiting for Review → In Review → Approved
-                                                                    → Rejected
+Prepare for Submission → (Add for Review) Ready for Review → Waiting for Review → In Review → Approved
+                                                                                          → Rejected
 ```
 
-IAP must be in "Ready to Submit" status before it can be included in an app submission.
+Complete the IAP's required metadata, then use **Add for Review** to put it in a draft submission (status "Ready for Review"). "Accepted" means the IAP passed but another item in the same submission was rejected.
 
 ### Subscription Rules (Guideline 3.1.2)
 
@@ -692,10 +688,10 @@ Apps offering loot boxes or random item mechanics must disclose the odds of rece
 | Reader apps | 3.1.3(a) | Link to website for previously purchased content (magazines, newspapers, books, audio, music, video) |
 | Multiplatform services | 3.1.3(b) | Cross-platform subscriptions (e.g., Netflix, Spotify) |
 | Enterprise services | 3.1.3(c) | B2B apps for organizations, not individual consumers |
-| Person-to-person | 3.1.3(d) | Real-time one-to-one services (tutoring, consulting, ride-sharing) |
-| Physical goods/services | 3.1.3(e) | Goods consumed outside the app (food delivery, clothing, physical subscriptions) |
+| Person-to-person | 3.1.3(d) | Real-time one-to-one services (tutoring, medical consultations, fitness training); one-to-few and one-to-many must use IAP |
+| Physical goods/services | 3.1.3(e) | Goods or services consumed outside the app (food delivery, ride-sharing, clothing) — these must use a method other than IAP |
 
-Apps in these categories may accept payment outside the IAP system.
+Apps in categories (a)–(d) may accept payment outside the IAP system; (e) must.
 
 ### Subscription Group Architecture
 
@@ -760,22 +756,20 @@ If you declare as a trader, you must provide:
 
 | Field | Required | Verification |
 |-------|----------|-------------|
-| Legal name | Yes | — |
-| Address | Yes | — |
-| Phone number | Yes | Verified via 2FA |
+| Address | Yes (organizations: the D-U-N-S address displays automatically) | Document showing business name and address |
+| Phone number | Yes | Verified via 2FA (manual verification if it can't receive codes) |
 | Email address | Yes | Verified via 2FA |
-| Company registration | Where applicable | — |
-| VAT ID | Where applicable | — |
+| Payment account details | Yes, if not already in App Store Connect | — |
 
-This contact information is displayed on your EU product page.
+You also certify that you only offer products or services that comply with EU law. The address, phone, and email are displayed on your EU product page.
 
 #### Declaring in App Store Connect
 
 ```
-App Store Connect > Users and Access > Developer Profile > Trader Status
+App Store Connect > Business > Agreements > Compliance > Digital Services Act > Complete Compliance Requirements
 ```
 
-Select your trader status for each app. If you have both paid and free apps, each app may have a different trader classification.
+To change one app's status: Apps > [app] > General > App Compliance > Digital Services Act > Edit. If you have both paid and free apps, each app may have a different trader classification.
 
 ### EU Alternative Distribution
 
@@ -820,7 +814,7 @@ If your app is available in "All Territories" (the default), it is available in 
 
 - Only one build can be selected per version
 - Build selection can be changed until the version is submitted for review
-- "Missing Compliance" status blocks build selection until export compliance questions are answered
+- A build with "Missing Compliance" status can be selected, but you must answer the export compliance questions before submitting for review
 
 ### SDK Requirements
 
@@ -874,7 +868,7 @@ Certain features require entitlements configured in Xcode and provisioning profi
 | App Groups | `com.apple.security.application-groups` | Shared container ID mismatch |
 | Associated Domains | `com.apple.developer.associated-domains` | AASA file not served correctly |
 | HealthKit | `com.apple.developer.healthkit` | Missing required capabilities |
-| Background Modes | `UIBackgroundModes` | Using modes without justification |
+| Background Modes | `UIBackgroundModes` (Info.plist key, not an entitlement) | Using modes without justification |
 | Sign in with Apple | `com.apple.developer.applesignin` | Missing from provisioning profile |
 | CloudKit | `com.apple.developer.icloud-services` | Container ID mismatch |
 | In-App Purchase | — | Enabled by default; StoreKit config needed for testing |
@@ -902,7 +896,7 @@ Certain features require entitlements configured in Xcode and provisioning profi
 
 **Gotchas**:
 - Builds uploaded as "TestFlight Internal Only" from Xcode/Xcode Cloud can only go to internal groups
-- Managed Apple Accounts (School/Business Manager) cannot be testers
+- Managed Apple Accounts created in reserved domains (Apple School Manager / Apple Business) cannot be testers
 - Public link tester cap is configurable (1-10,000) per link
 - Builds remain testable even after the app goes live on the App Store
 - Developer can manually expire builds before 90 days
@@ -981,8 +975,8 @@ Apple generates descriptive tags for your app using AI:
 
 ### Custom Product Page Keywords
 
-Product pages can now have unique keywords:
-- Different keywords per custom product page
+Custom product pages can now have their own keywords:
+- Assign keywords from your latest approved app version to each custom product page
 - Improves targeting for different audiences
 - Each custom page can appear in different search results
 
@@ -1021,11 +1015,11 @@ Custom product pages allow different App Store presentations for different audie
 
 | Feature | Details |
 |---------|---------|
-| Maximum | Up to 35 custom product pages per app |
-| Customizable | Screenshots, app previews, promotional text |
+| Maximum | Up to 70 custom product pages per app |
+| Customizable | Screenshots, app previews, promotional text, keywords |
 | NOT customizable | App name, icon, description, What's New |
 | URL | Unique URL per custom page for attribution |
-| Keywords | New in WWDC25: unique keywords per custom product page |
+| Keywords | New in WWDC25: keywords per custom product page, chosen from your latest approved version's keywords |
 | Analytics | Impressions, downloads, conversion rates per page |
 
 ### App Store Pricing Changes
@@ -1035,7 +1029,7 @@ Custom product pages allow different App Store presentations for different audie
 | 900+ price points | Expanded from original 87 tiers |
 | Global equalization | Automatic currency conversion with regional pricing |
 | Custom pricing | Override auto-equalization for specific storefronts |
-| Price increases | Existing subscribers notified; must consent for >50% increase |
+| Price increases | Existing subscribers notified; consent required when the increase exceeds that storefront's threshold (some storefronts always require consent) |
 | Regional pricing | Set prices optimized for each market's purchasing power |
 
 ---
@@ -1101,11 +1095,11 @@ For the discipline-focused pre-flight workflow, see `app-store-submission`.
 | 3 | "Add for Review" button grayed | Missing required metadata | Check all required fields in App Information and Version Information |
 | 4 | Screenshots wrong size | Device spec mismatch | Use exact pixel dimensions for each device size class |
 | 5 | Privacy policy URL invalid | Not HTTPS or not publicly accessible | Must be `https://` URL accessible without login |
-| 6 | IAP not available for review | IAP not in "Ready to Submit" status | Complete all IAP metadata including screenshot; set status |
+| 6 | IAP not available for review | IAP still in "Prepare for Submission" with missing metadata | Complete all IAP metadata including the App Review screenshot, then Add for Review |
 | 7 | Age rating warnings | Questionnaire incomplete or capabilities not declared | Complete questionnaire; answer new capability questions |
 | 8 | DSA trader status incomplete | Email or phone not verified | Complete 2FA verification for both email and phone |
 | 9 | Build string conflict | Duplicate build string for same version | Each build upload must have a unique build string |
-| 10 | "In Review" for extended period | Complex review or holiday backlog | 90% of apps reviewed in <24h; use expedited review for critical/urgent issues |
+| 10 | "In Review" for extended period | Complex review or holiday backlog | Apple reviews at least 50% of submissions in <24h and 90% in <48h; use expedited review for critical/urgent issues |
 
 For rejection handling (expedited review, appeals, Resolution Center), see `app-store-diag` Pattern 7.
 For pre-submission testing checklists, see `app-store-diag` or `app-store-submission`.
@@ -1118,10 +1112,10 @@ For automated submission workflows:
 |----------|---------|
 | `POST /v1/appStoreVersions` | Create new version |
 | `PATCH /v1/appStoreVersions/{id}` | Update version metadata |
-| `POST /v1/appStoreVersionSubmissions` | Submit version for review |
+| `POST /v1/reviewSubmissions` + `POST /v1/reviewSubmissionItems` | Create a submission, add the version (and other items), then submit it |
 | `GET /v1/apps/{id}/appStoreVersions` | List all versions |
-| `POST /v1/appScreenshots` | Upload screenshots |
-| `POST /v1/appPreviews` | Upload app preview videos |
+| `POST /v1/appScreenshots` | Upload screenshots (deprecated; use `POST /v1/appAssetLibraryImages`) |
+| `POST /v1/appPreviews` | Upload app preview videos (deprecated; use `POST /v1/appAssetLibraryVideos`) |
 | `GET /v1/apps/{id}/builds` | List processed builds |
 
 Authentication requires an API key from App Store Connect (Users and Access > Integrations > App Store Connect API).

@@ -1,18 +1,18 @@
 # Apple Pay on the Web
 
-**You MUST use this skill for ANY Apple Pay integration on a website.** The shape of the integration is materially different from native — additional certificate, domain verification, server-side merchant validation, and (since iOS 18) third-party browser support. For native apps see `apple-pay.md`. For the IAP/Apple Pay boundary (which doesn't apply to web — IAP doesn't exist on the web) see `apple-pay-vs-iap.md`.
+**You MUST use this skill for ANY Apple Pay integration on a website.** The shape of the integration is materially different from native — additional certificate, domain verification, server-side merchant validation, and (since WWDC24) third-party browser support. For native apps see `apple-pay.md`. For the IAP/Apple Pay boundary (which doesn't apply to web — IAP doesn't exist on the web) see `apple-pay-vs-iap.md`.
 
 ## Why Web Setup Is Different
 
-Native and web share the same merchant ID and Payment Processing Certificate, but web adds three things that don't exist in native:
+Native and web share the same merchant ID and Payment Processing Certificate, but web adds three things that iOS, iPadOS, watchOS and visionOS apps don't need:
 
-| Web-only requirement | Why |
-|----------------------|-----|
-| **Merchant Identity Certificate** (RSA 2048; separate from Payment Processing Certificate) | Authenticates *server* sessions with Apple Pay servers via two-way TLS. Native doesn't need it because the device handles trust. |
+| Web requirement | Why |
+|-----------------|-----|
+| **Merchant Identity Certificate** (RSA 2048; separate from Payment Processing Certificate) | Authenticates *server* sessions with Apple Pay servers via two-way TLS. iOS, iPadOS, watchOS and visionOS apps don't need it because the device handles trust. Mac and Catalyst apps use it for merchant validation (`"initiative": "in_app"`; see `apple-pay.md` § Catalyst / macOS). |
 | **Domain registration + verification** | Apple ties the Apple Pay button to specific domains. Every TLD and subdomain that displays the button must be registered and verified. |
 | **Server-side merchant validation step** | Every checkout begins with your server requesting a one-time, 5-minute, single-use opaque session object from Apple — using the Merchant Identity Certificate. |
 
-A native app skips all three. If you've shipped native Apple Pay before, expect web to take 2–3× the setup time on the certificate / domain side.
+An iOS, iPadOS, watchOS or visionOS app skips all three. If you've shipped native Apple Pay before, expect web to take 2–3× the setup time on the certificate / domain side.
 
 ## Pre-Flight Web Checklist (MIG p.10)
 
@@ -21,7 +21,7 @@ Run before writing any JavaScript. Skipping any item produces silent merchant-va
 | Step | Owner | What |
 |------|-------|------|
 | **HTTPS + TLS 1.2+** on every page that shows the button | Server admin | Apple's servers will not validate sessions for non-HTTPS or weak-TLS sites. |
-| **Domain registered AND verified** | Account admin | Add domain in Certificates, IDs & Profiles → Merchant IDs → your ID → Merchant Domains → Add. Download `apple-developer-merchantid-domain-association.txt`, place at `/.well-known/` on the apex of the domain. **Domain cannot be behind a redirect or proxy** — must be directly reachable by Apple's IPs. Re-verify when association file expires. |
+| **Domain registered AND verified** | Account admin | Add domain in Certificates, IDs & Profiles → Merchant IDs → your ID → Merchant Domains → Add. Enter the fully qualified domain name, download `apple-developer-merchantid-domain-association.txt`, and place it under `/.well-known/` on that domain (each subdomain is registered and verified separately). **Domain cannot be behind a redirect or proxy** — must be directly reachable by Apple's IPs. Verification expires with the domain's SSL certificate: renew the SSL certificate before it lapses (Apple detects the renewal) or redo verification. |
 | **Merchant Identity Certificate** created and exported | Developer | RSA 2048-bit key in Keychain. Export as `.p12` with password. Split into `ApplePay.crt.pem` and `ApplePay.key.pem` via `openssl pkcs12` for server use (commands below). |
 | **Cert tested** via curl to `apple-pay-gateway-cert.apple.com` | Developer | One-shot validation that your cert + domain + merchant ID work. Test before any frontend work. |
 | **Allow Apple's IPs in firewall** | Server admin | Apple publishes the IP list at `/applepayontheweb/setting-up-your-server`. Domain verification fails silently if Apple can't reach your `.well-known/` file. |
@@ -66,8 +66,8 @@ Two JavaScript APIs accept Apple Pay on the web. Both are supported; pick by bro
 
 | API | Supported browsers | When to use |
 |-----|-------------------|-------------|
-| **Apple Pay JS** (`ApplePaySession`) | Safari (Mac, iOS, iPadOS, visionOS) | Established, full feature surface, Apple-controlled. Pick this for Safari-only flows or when you want maximum feature parity with new Apple Pay capabilities at launch. |
-| **W3C Payment Request API** (`PaymentRequest`) | Cross-browser, including third-party browsers on iOS 18+ via the Apple Pay JS SDK | Pick for cross-browser support. Required for third-party browser scan-to-pay (WWDC24). |
+| **Apple Pay JS** (`ApplePaySession`) | Safari (Mac, iOS, iPadOS, visionOS); third-party browsers through the Apple Pay JS SDK (WWDC24) | Established, full feature surface, Apple-controlled. Pick this when you want maximum feature parity with new Apple Pay capabilities at launch. |
+| **W3C Payment Request API** (`PaymentRequest`) | Cross-browser W3C API; Safari, plus third-party browsers via the Apple Pay JS SDK | Pick for a single cross-browser payment API. |
 
 You can support both — many large merchants do, choosing dynamically based on the browser. Apple's recommended migration path is toward Payment Request API for portability, but Apple Pay JS remains supported.
 
@@ -77,7 +77,7 @@ You can support both — many large merchants do, choosing dynamically based on 
 
 There are two ways to render the Apple Pay button on the web. **One of them works on third-party browsers; one doesn't.**
 
-| Method | Works on Safari? | Works on third-party browsers (iOS 18+)? | Recommended? |
+| Method | Works on Safari? | Works on third-party browsers (WWDC24)? | Recommended? |
 |--------|-----------------|------------------------------------------|--------------|
 | **JavaScript SDK button** (`<apple-pay-button>` custom element) | Yes | **Yes** | **Yes — required for non-Safari support** |
 | **CSS-implemented button** (background-image with `-webkit-appearance`) | Yes | **No** | Legacy only |
@@ -86,11 +86,11 @@ Load the SDK in `<head>`:
 
 ```html
 <script crossorigin
-        src="https://applepay.cdn-apple.com/jsapi/v1.latest/apple-pay-sdk.js">
+        src="https://applepay.cdn-apple.com/jsapi/1.latest/apple-pay-sdk.js">
 </script>
 ```
 
-`v1.latest` resolves to the current SDK. Specific-version pinning paths are documented at `/applepayontheweb/loading-the-latest-version-of-apple-pay-js` — verify the exact form before pinning. **SDK 1.2.0 or newer is required for third-party browser scan-to-pay.**
+`1.latest` is the auto-updating, backward-compatible SDK (`jsapi/v1.latest/` returns 404). To pin, use a semantic-version path such as `jsapi/v1.3.8/apple-pay-sdk.js` plus an `integrity` attribute — never put `integrity` on `1.latest`, whose contents change (`/applepayontheweb/loading-the-latest-version-of-apple-pay-js`). **SDK 1.2.0 or newer is required for third-party browser scan-to-pay.**
 
 Render the button:
 
@@ -99,34 +99,34 @@ Render the button:
 </apple-pay-button>
 ```
 
-The SDK custom element handles localization, sizing, and Light/Dark adaptation automatically. Don't try to style it with custom CSS beyond the documented attributes.
+The SDK custom element handles localization from `locale`. Set size, padding and corner radius only through the documented CSS properties (`--apple-pay-button-width`, `--apple-pay-button-height`, `--apple-pay-button-border-radius`, `--apple-pay-button-padding`, `--apple-pay-button-box-sizing`); the button enforces minimums (30 px high; 100 px wide for `plain`, 140 px for other types).
 
 ## Capability Detection (WWDC24)
 
-Three APIs, two of them deprecated. Pick correctly.
+Three APIs, one of them superseded. Pick correctly.
 
 | API | Returns | Status |
 |-----|---------|--------|
-| `ApplePaySession.canMakePayments()` | Boolean — device hardware supports Apple Pay | Current |
-| `ApplePaySession.canMakePaymentsWithActiveCard(merchantId)` | Promise<Boolean> — device has a card provisioned | **Deprecated** (WWDC24) |
-| `applePayCapabilities(merchantId)` | Promise<{ paymentCredentialStatus }> | Current — replaces `canMakePaymentsWithActiveCard` |
+| `ApplePaySession.canMakePayments()` | Boolean — device can make Apple Pay payments (doesn't check for a card) | Current; Apple's default for every case below |
+| `ApplePaySession.canMakePaymentsWithActiveCard(merchantId)` | Promise<Boolean> — device has a card provisioned | Superseded (WWDC24); not marked deprecated in Apple's docs |
+| `ApplePaySession.applePayCapabilities(merchantId)` | Promise<{ paymentCredentialStatus }> | Current — replaces `canMakePaymentsWithActiveCard`. Contacts Apple Pay servers; Apple says to call it only to default to Apple Pay at checkout or to show the button on a product page |
 
 `paymentCredentialStatus` values:
 
 | Value | Meaning | UI guidance |
 |-------|---------|-------------|
 | `paymentCredentialsAvailable` | Active card provisioned | Show Apple Pay first / pre-selected (HIG + AUG primacy rule) |
-| `paymentCredentialsUnavailable` | No card; Apple Pay not usable | Hide the button |
-| `paymentCredentialStatusUnknown` | Can't determine (e.g. third-party browser before scan-to-pay) | Show the button; ordering is your choice |
+| `paymentCredentialsUnavailable` | Apple Pay supported, no active card | Offer Apple Pay, but not as the sole or default option — people can set it up during the purchase |
+| `paymentCredentialStatusUnknown` | Apple Pay supported, Wallet status unknown (Apple checks Wallet only in Safari) | Show the button; ordering is your choice |
 | `applePayUnsupported` | Browser / device fundamentally can't | Hide the button |
 
 ```js
-const result = await applePayCapabilities("merchant.com.example.shop");
+const result = await ApplePaySession.applePayCapabilities("merchant.com.example.shop");
 switch (result.paymentCredentialStatus) {
     case "paymentCredentialsAvailable":   showPrimary(); break;
-    case "paymentCredentialStatusUnknown": showSecondary(); break;
-    case "paymentCredentialsUnavailable":
-    case "applePayUnsupported":            hide(); break;
+    case "paymentCredentialStatusUnknown":
+    case "paymentCredentialsUnavailable": showSecondary(); break;
+    case "applePayUnsupported":           hide(); break;
 }
 ```
 
@@ -144,7 +144,7 @@ Browser                    Your server                    Apple Pay servers
    │◀── ApplePaySession.begin() ┤                                │
    │   (sheet appears)          │                                │
    │                            │                                │
-   │── onmerchantvalidation ───▶│                                │
+   │── onvalidatemerchant ─────▶│                                │
    │   (validationURL)          │                                │
    │                            │                                │
    │                            │── POST /paymentSession ────────▶│
@@ -159,7 +159,7 @@ Browser                    Your server                    Apple Pay servers
 
 ### Implementation contract
 
-1. **Browser** registers `onmerchantvalidation` (Apple Pay JS) or listens for the `merchantvalidation` event (Payment Request API). The handler receives a `validationURL` — **always use the URL the event provides**; it can vary.
+1. **Browser** registers `onvalidatemerchant` (Apple Pay JS) or listens for the `merchantvalidation` event (Payment Request API). The handler receives a `validationURL` — **always use the URL the event provides**; it can vary.
 2. **Browser** POSTs the validationURL to your own server.
 3. **Server** POSTs to the Apple Pay endpoint using the **Merchant Identity Certificate** for two-way TLS. **Never call this endpoint from the browser.**
 4. **Apple Pay** returns an opaque JSON session object.
@@ -180,12 +180,12 @@ Content-Type: text/plain
 }
 ```
 
-Two-way TLS using the merchant identity cert + private key. Apple's gateway accepts JSON content with either `Content-Type: text/plain` (per the MIG curl example, p.11) or `application/json` — they both work. **Use `validationURL` from the event, not a hardcoded URL** — Apple may route validation through different paths.
+Two-way TLS using the merchant identity cert + private key; the body is JSON (the MIG curl example, p.11, sends it as `Content-Type: text/plain`). Apple documents both the static endpoint above (`cn-apple-pay-gateway.apple.com` in China) and `https://<validationURL>/paymentSession`; its merchant-validation page says the URL can vary, so **use `validationURL` from the event** and allowlist its host.
 
 ### Critical rules (any one of these will break validation)
 
 - **Server-side only.** Calling `paymentSession` from the browser leaks the certificate. App Review and Apple Pay servers both reject this design.
-- **Allowlist the `validationURL` host before you POST to it.** Your endpoint receives `validationURL` from the browser and then POSTs your *merchant identity cert* to it over two-way TLS. An unvalidated `validationURL` is an **SSRF primitive** — a malicious client sends its own URL and your server proxies its client cert to an attacker-chosen host. Match the parsed host for **exact equality** against Apple's known validation hosts — `apple-pay-gateway.apple.com`, `apple-pay-gateway-cert.apple.com` (sandbox), `cn-apple-pay-gateway.apple.com` (China) — and require `https`. Do **not** suffix-match on `apple.com`: `apple-pay-gateway.apple.com.evil.com` ends in `apple.com`, and a bare `endsWith("apple.com")` also matches `evilapple.com`. Failing closed on an unknown host (you add it when Apple adds a regional pod) is safer than failing open to SSRF.
+- **Allowlist the `validationURL` host before you POST to it.** Your endpoint receives `validationURL` from the browser and then POSTs your *merchant identity cert* to it over two-way TLS. An unvalidated `validationURL` is an **SSRF primitive** — a malicious client sends its own URL and your server proxies its client cert to an attacker-chosen host. Match the parsed host for **exact equality** against the validation hosts Apple lists in Setting Up Your Server — `apple-pay-gateway.apple.com`, `cn-apple-pay-gateway.apple.com` (China), and for sandbox only `apple-pay-gateway-cert.apple.com` and `cn-apple-pay-gateway-cert.apple.com` — and require `https`. Do **not** suffix-match on `apple.com`: `apple-pay-gateway.apple.com.evil.com` ends in `apple.com`, and a bare `endsWith("apple.com")` also matches `evilapple.com`. Failing closed on an unknown host (you add it when Apple adds a regional pod) is safer than failing open to SSRF.
 - **Don't inspect or modify the session object.** It's opaque. Apple updates the schema without notice. Pass it through verbatim.
 - **Single-use.** Each session object is good for one `completeMerchantValidation()` call.
 - **5-minute expiry.** Sessions older than 5 minutes are dead.
@@ -260,10 +260,10 @@ Respond promptly — the system aborts the transaction if your handler stalls.
 
 | Apple Pay JS event | Payment Request API equivalent | Trigger |
 |--------------------|-------------------------------|---------|
-| `onshippingaddresschange` | `shippingaddresschange` event | Shipping address picked / changed |
-| `onshippingmethodchange` | `shippingoptionchange` event | Shipping method picked |
+| `onshippingcontactselected` | `shippingaddresschange` event | Shipping address picked / changed |
+| `onshippingmethodselected` | `shippingoptionchange` event | Shipping method picked |
 | `onpaymentmethodselected` | `paymentmethodchange` event | Payment card switched |
-| `oncouponcodechanged` | `couponcodechange` event | Coupon code entered |
+| `oncouponcodechanged` | `paymentmethodchange` event with `event.methodDetails.couponCode` set | Coupon code entered |
 | `onpaymentauthorized` | `paymentResponse` from `request.show()` | Customer authenticated |
 | `oncancel` | promise rejects with `AbortError` | Sheet dismissed |
 
@@ -297,7 +297,7 @@ Same rule as native: pre-auth address has no street / phone / name. Use it for s
 
 ## Variants — Recurring / Automatic Reload / Deferred / Disbursement (MIG p.18, WWDC22)
 
-Pass as `paymentRequestModifier` (Payment Request API) or as a sub-object on `ApplePayPaymentRequest` (Apple Pay JS):
+Pass in a `details.modifiers[].data` entry (`ApplePayModifier`, Payment Request API) or as a sub-object on `ApplePayPaymentRequest` (Apple Pay JS). Set only one of them per request:
 
 | Scenario | Modifier | Use when |
 |----------|----------|----------|
@@ -306,11 +306,11 @@ Pass as `paymentRequestModifier` (Payment Request API) or as a sub-object on `Ap
 | Pay later at delivery | `deferredPaymentRequest` | Hotel, pre-order, car rental |
 | Pay out *to* the user | Disbursement modifier (WWDC24) | Funds transfer from your platform |
 
-Each variant carries a corresponding **summary item** type and a `tokenNotificationURL` for merchant-token lifecycle events (UNLINK / EXPIRED / etc.). Without `tokenNotificationURL` you can't be informed when a customer un-provisions a card from Wallet.
+The recurring, automatic-reload and deferred requests each take an optional `tokenNotificationURL` for merchant-token lifecycle events (UNLINK / EXPIRED / etc.). Without `tokenNotificationURL` you can't be informed when a customer un-provisions a card from Wallet.
 
 ## Web Disbursements (WWDC24)
 
-Disbursements existed in native (iOS 17, see `apple-pay.md`); WWDC24 extended them to the web via Payment Request API. Pattern:
+Disbursements existed in native (`PKDisbursementRequest`, see `apple-pay.md`); WWDC24 extended them to the web via Payment Request API. Pattern:
 
 ```js
 const methodData = [{
@@ -325,10 +325,16 @@ const methodData = [{
 }];
 const details = {
     total: { label: "Example Cashout", amount: { currency: "USD", value: "200.00" } },
-    additionalLineItems: [{
-        type: "disbursement",
-        label: "Withdrawal",
-        amount: { currency: "USD", value: "200.00" }
+    modifiers: [{
+        supportedMethods: "https://apple.com/apple-pay",
+        data: {
+            disbursementRequest: {},
+            additionalLineItems: [{
+                label: "Withdrawal",
+                amount: "200.00",
+                disbursementLineItemType: "disbursement"
+            }]
+        }
     }]
 };
 const options = { requestShipping: false };  // disbursements don't ship
@@ -338,7 +344,8 @@ Discipline:
 
 - **`requestShipping: false`** — disbursements have no shipping concept. Setting `true` confuses the sheet.
 - **`supportsInstantFundsOut`** capability declares your processor supports the rail.
-- **`additionalLineItems` with `type: "disbursement"`** declares the cashout amount.
+- **`disbursementRequest`** in the Apple Pay modifier marks the request as a disbursement; it can list `requiredRecipientContactFields`.
+- **`additionalLineItems` with `disbursementLineItemType: "disbursement"`** declares the cashout amount (an instant-transfer fee line uses `"instantFundsOutFee"`). These are `ApplePayLineItem`s, so `amount` is a string.
 - The flow ends with the funds appearing on the user's card linked in Wallet.
 
 ## Acceptable Use Guidelines
@@ -355,13 +362,13 @@ Most common AUG violations: Apple Pay tucked under a "more options" disclosure, 
 
 ### Primary-option rule (when active card detected)
 
-> If `applePayCapabilities()` returns `paymentCredentialsAvailable` (active card provisioned in Wallet), Apple Pay must be **pre-selected** as the primary payment option.
+> If `applePayCapabilities()` returns `paymentCredentialsAvailable` (active card provisioned in Wallet), Apple Pay must be the **primary** — but not necessarily the sole — payment option; pre-selecting it is Apple's example of how.
 
 A neutral chooser ("which payment method?") with all options equal is a violation when an active card is detected.
 
 ## Third-Party Browser Scan-to-Pay (WWDC24)
 
-iOS 18 enabled Apple Pay on Chrome / Edge / Firefox / Brave on iOS via QR-scan handoff to the user's iPhone Wallet. Requirements:
+WWDC24 brought Apple Pay to third-party browsers (Chrome, Edge, Firefox and others), where people pay by scanning a code with an iPhone or iPad. The HIG states it for browsers generally: "In browsers, they can also pay using a nearby iPhone or Apple Watch, or by scanning a code with an iPhone or iPad." Requirements:
 
 - **JavaScript SDK button** (the custom element) — CSS buttons don't render the QR flow
 - **JS SDK 1.2.0+**
@@ -387,13 +394,13 @@ If you already use the SDK button at version 1.2.0+, you get scan-to-pay for fre
 | Hardcoding the validation URL | Apple may route different domains differently | Always use `event.validationURL` |
 | Inspecting / modifying the merchant session object | Opaque schema; modification breaks validation | Pass through verbatim |
 | Domain behind CDN with redirect or proxy | Domain verification fails silently | Direct HTTPS access from Apple IPs |
-| `apple-developer-merchantid-domain-association.txt` not at apex `/.well-known/` | File must be at top-level | Move file; re-verify |
-| Using `canMakePaymentsWithActiveCard()` | Deprecated WWDC24 | Switch to `applePayCapabilities()` |
+| `apple-developer-merchantid-domain-association.txt` not under `/.well-known/` on the registered domain | Apple fetches it from the location the portal specifies on each registered FQDN | Move file; re-verify |
+| Using `canMakePaymentsWithActiveCard()` | Superseded WWDC24 | Switch to `ApplePaySession.applePayCapabilities()` |
 | Apple Pay below other payment methods | AUG parity violation | Promote to at-least-equal prominence |
-| Apple Pay not pre-selected when active card detected | AUG primary-option violation | Pre-select when `paymentCredentialsAvailable` |
+| Apple Pay not the primary option when active card detected | AUG primary-option violation | Make it primary when `paymentCredentialsAvailable` (pre-selecting is Apple's example) |
 | Floating-point amounts | JS `Number` precision corruption | Decimal-precise strings throughout |
 | Capturing the client-supplied `total` as the charge amount | Sheet amount is display-only and client-controlled — price tampering | Recompute the captured amount server-side from persisted cart line items |
-| POSTing to `validationURL` without checking its host | SSRF — proxies your merchant identity cert to an attacker-chosen server | Exact-host allowlist (`apple-pay-gateway.apple.com`, `-cert` sandbox, `cn-` China) + require https; never suffix-match `apple.com` |
+| POSTing to `validationURL` without checking its host | SSRF — proxies your merchant identity cert to an attacker-chosen server | Exact-host allowlist (`apple-pay-gateway.apple.com`, `cn-` China, their `-cert` sandbox hosts) + require https; never suffix-match `apple.com` |
 | No idempotency key on capture | Retried `onpaymentauthorized` double-charges | Key capture on `cartId` + token at your endpoint and the PSP |
 | Sandbox URL in production code | Validation succeeds in sandbox, transactions decline in production | Switch endpoints based on env |
 
@@ -406,7 +413,7 @@ If domain verification fails (the most common single web-integration blocker):
 - [ ] No redirects (HTTP→HTTPS redirect at the apex is fine; redirects on the file path are not)
 - [ ] No CDN that strips path or rewrites response
 - [ ] Server returns the file with `Content-Type: text/plain` (or any non-HTML; some CDNs replace plaintext with HTML 404 pages)
-- [ ] Apex domain matches the registered merchant domain exactly (no `www.` mismatch)
+- [ ] The domain serving the file is exactly the registered FQDN (no `www.` mismatch; each subdomain registered separately)
 - [ ] File contents unmodified from Apple's download (don't edit, don't add a BOM, don't trim newlines)
 - [ ] Domain verification re-run from Apple Developer portal after placing file
 
@@ -430,11 +437,11 @@ When merchant validation breaks in production with a deadline (launch day, activ
 | Re-issue the merchant identity cert before MIG p.11 curl confirms expiry | Re-issuance creates a new failure window; if cert wasn't the issue, you've made it worse |
 | Bounce app servers as the first move | Server bounces don't fix upstream Apple-side or cert issues; they trade the outage for a cold-cache spike |
 | Pre-emptively hide the button before running the 30s curl test | Curl test is faster than the deploy that would hide the button — diagnose first |
-| Ship "Apple Pay temporarily unavailable" copy on the cart page | AUG governs prominence *when present*; absence is allowed during incidents. A status-message banner about a payment method down is itself an AUG signal Apple may flag — just remove the button conditionally |
+| Show a greyed-out Apple Pay button | The HIG says "Don't hide an Apple Pay button or make it appear unavailable" — greying out and hiding both deviate; if you must pull it during an outage, remove it as a deliberate, temporary deviation (see below) |
 
-### AUG mitigation rule (incident-only)
+### AUG and incidents
 
-The Web AUG parity rule applies to button **presence**, not absence. If Apple Pay is broken in production, hide the button via feature flag — that satisfies AUG. Do **not** add disclosure text about Apple Pay being temporarily down; do **not** show a greyed-out button. Either Apple Pay is functional and prominent, or it's absent. Re-enable behind a canary once the curl test passes again.
+The AUG text has no outage exception: any page that accepts other payment methods must offer Apple Pay at parity. Hiding a broken Apple Pay button behind a feature flag is still the least-bad option during an outage, but it deviates from both the AUG and the HIG (which forbids hiding the button as well as greying it out), so treat it as a deliberate, temporary deviation, not a compliant state. Re-enable behind a canary as soon as the curl test passes again.
 
 ## TLS / Cert Debug Checklist
 
@@ -452,13 +459,13 @@ The Web AUG parity rule applies to button **presence**, not absence. If Apple Pa
 - [ ] Button renders on Chrome / Edge / Firefox via JS SDK 1.2.0+ (third-party browser scan-to-pay)
 - [ ] Sandbox flow exercised end-to-end with sandbox tester + sandbox FPANs
 - [ ] Production flow exercised with real cards on multiple devices
-- [ ] `applePayCapabilities()` decision tree exercised: `paymentCredentialsAvailable` (primary), `paymentCredentialStatusUnknown` (visible), `paymentCredentialsUnavailable` (hidden)
+- [ ] `applePayCapabilities()` decision tree exercised: `paymentCredentialsAvailable` (primary), `paymentCredentialStatusUnknown` (visible), `paymentCredentialsUnavailable` (offered, not default), `applePayUnsupported` (hidden)
 - [ ] Error paths via `ApplePayError` exercised (shipping, contact, coupon)
 - [ ] Recurring / automatic / deferred variants tested if applicable
 - [ ] Disbursement flow tested if `supportsInstantFundsOut` is in your capabilities
 - [ ] AUG parity verified across every page that shows a payment method
-- [ ] Privacy statement linked from every page that initiates Apple Pay (App Store policy + AUG requirement)
-- [ ] Cert renewal calendar entries set 30 days before each cert's expiry
+- [ ] Privacy statement on the website (the HIG: "All websites that offer Apple Pay must include a privacy statement")
+- [ ] Cert renewal calendar entries set 30 days before each cert's expiry (both certificates expire every 25 months; domain verification expires with your SSL certificate)
 
 ## Resources
 

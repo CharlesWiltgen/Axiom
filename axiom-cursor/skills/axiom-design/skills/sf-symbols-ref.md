@@ -95,7 +95,7 @@ let configured = image?.withSymbolConfiguration(config)
 ### SwiftUI
 
 ```swift
-// Monochrome (default)
+// No mode set — the system picks one from the image and foreground style
 Image(systemName: "cloud.rain.fill")
     .foregroundStyle(.blue)
 
@@ -115,17 +115,16 @@ Image(systemName: "cloud.rain.fill")
 Image(systemName: "cloud.rain.fill")
     .symbolRenderingMode(.multicolor)
 
-// Preferred rendering mode — uses symbol's preferred mode
-// Falls back gracefully if the symbol doesn't support it
+// Explicit monochrome
 Image(systemName: "cloud.rain.fill")
-    .symbolRenderingMode(.monochrome) // explicit monochrome
+    .symbolRenderingMode(.monochrome)
 ```
 
 #### SymbolRenderingMode Enum
 
 | Value | Description |
 |-------|-------------|
-| `.monochrome` | Single color for all layers (default) |
+| `.monochrome` | Single color for all layers |
 | `.hierarchical` | Single color with automatic opacity per layer |
 | `.palette` | Explicit color per layer via `.foregroundStyle()` |
 | `.multicolor` | Apple's fixed curated colors |
@@ -205,7 +204,7 @@ Image(systemName: "star.fill")
 
 ### Bounce
 
-**Protocols**: `DiscreteSymbolEffect`
+**Protocols**: `DiscreteSymbolEffect`, `IndefiniteSymbolEffect`
 
 ```swift
 // Discrete — triggers on value change
@@ -254,7 +253,7 @@ Image(systemName: "network")
 **UIKit**:
 ```swift
 imageView.addSymbolEffect(.pulse)
-imageView.removeSymbolEffect(ofType: PulseSymbolEffect.self)
+imageView.removeSymbolEffect(ofType: .pulse)
 ```
 
 ---
@@ -274,7 +273,7 @@ Image(systemName: "wifi")
 // Reversing — cycles back and forth
     .symbolEffect(.variableColor.iterative.reversing, isActive: true)
 
-// Hide inactive layers (dims non-highlighted layers)
+// Hide inactive layers (hides non-highlighted layers completely)
     .symbolEffect(.variableColor.iterative.hideInactiveLayers, isActive: true)
 
 // Dim inactive layers (slightly reduces opacity of non-highlighted)
@@ -284,7 +283,7 @@ Image(systemName: "wifi")
 **UIKit**:
 ```swift
 imageView.addSymbolEffect(.variableColor.iterative)
-imageView.removeSymbolEffect(ofType: VariableColorSymbolEffect.self)
+imageView.removeSymbolEffect(ofType: .variableColor)
 ```
 
 ---
@@ -295,7 +294,7 @@ imageView.removeSymbolEffect(ofType: VariableColorSymbolEffect.self)
 
 ```swift
 // Scale up
-Image(systemName: "mic.fill")
+Image(systemName: "microphone.fill")
     .symbolEffect(.scale.up, isActive: isRecording)
 
 // Scale down
@@ -311,7 +310,7 @@ Image(systemName: "mic.fill")
 **UIKit**:
 ```swift
 imageView.addSymbolEffect(.scale.up)
-imageView.removeSymbolEffect(ofType: ScaleSymbolEffect.self)
+imageView.removeSymbolEffect(ofType: .scale)
 ```
 
 ---
@@ -369,7 +368,7 @@ Image(systemName: "gear")
 **UIKit**:
 ```swift
 imageView.addSymbolEffect(.rotate)
-imageView.removeSymbolEffect(ofType: RotateSymbolEffect.self)
+imageView.removeSymbolEffect(ofType: .rotate)
 ```
 
 ---
@@ -396,14 +395,14 @@ Image(systemName: "heart.fill")
 **UIKit**:
 ```swift
 imageView.addSymbolEffect(.breathe)
-imageView.removeSymbolEffect(ofType: BreatheSymbolEffect.self)
+imageView.removeSymbolEffect(ofType: .breathe)
 ```
 
 ---
 
 ### Appear and Disappear
 
-**Protocols**: `TransitionSymbolEffect`
+**Protocols**: `TransitionSymbolEffect`, `IndefiniteSymbolEffect`
 
 ```swift
 // SwiftUI transition
@@ -418,6 +417,7 @@ if showSymbol {
 }
 
 // Directional
+Image(systemName: "checkmark.circle.fill")
     .transition(.symbolEffect(.appear.up))
     .transition(.symbolEffect(.appear.down))
     .transition(.symbolEffect(.disappear.up))
@@ -465,7 +465,8 @@ Image(systemName: isFavorite ? "star.fill" : "star")
     .contentTransition(.symbolEffect(.replace.wholeSymbol))
 
 // Magic Replace — the default, morphs shared elements
-// Automatic for structurally related pairs: star ↔ star.fill, pause.fill ↔ play.fill
+// Automatic for related pairs: a slash (bell ↔ bell.slash), a badge, or a shared enclosure
+// If Magic Replace can't be used between two symbols, you get a standard Replace
     .contentTransition(.symbolEffect(.replace))
 
 // Explicit Magic Replace with fallback for unrelated symbols
@@ -530,7 +531,7 @@ imageView.addSymbolEffect(.drawOn)
 imageView.addSymbolEffect(.drawOff)
 
 // Remove
-imageView.removeSymbolEffect(ofType: DrawOnSymbolEffect.self)
+imageView.removeSymbolEffect(ofType: .drawOn)
 ```
 
 ### Variable Draw
@@ -542,7 +543,7 @@ Uses `SymbolVariableValueMode` to control how variable values are rendered.
 Image(systemName: "thermometer.high", variableValue: temperature)
     .symbolVariableValueMode(.draw)
 
-// Variable Color — sets layer opacity based on threshold (default)
+// Variable Color — sets layer opacity based on threshold
 Image(systemName: "wifi", variableValue: signalStrength)
     .symbolVariableValueMode(.color)
 ```
@@ -659,7 +660,7 @@ struct FavoriteButton: View {
 
 ## Part 6: Custom Symbols
 
-**Starting from an existing symbol instead of a blank canvas?** `sfsymbols export <name> --format svg` writes the same editable template the app produces, from the command line — see Part 11. The annotation steps below still require the GUI.
+**Starting from an existing symbol instead of a blank canvas?** `sfsymbols export <name> --format svg --output <name>.svg` writes the same editable template the app produces, from the command line — see Part 11. The annotation steps below still require the GUI.
 
 ### Template Structure
 
@@ -709,7 +710,7 @@ The system interpolates between these for intermediate weights (Thin, Light, Med
 1. In Xcode, open Asset Catalog
 2. Click **+** > **Symbol Image Set**
 3. Drag exported `.svg` from SF Symbols app
-4. Asset catalog symbols: `Image("custom.symbol.name")`. For symbols loaded from a bundle: `Image(systemName: "custom.symbol.name", bundle: .module)`
+4. Asset catalog symbols: `Image("custom.symbol.name")`. For symbols in another bundle: `Image("custom.symbol.name", bundle: .module)` (`Image(systemName:)` takes no bundle and loads only SF Symbols)
 
 ---
 
@@ -721,18 +722,18 @@ Every rendering mode and effect in this file is available on every platform. Wha
 
 | Effect | Category |
 |--------|----------|
-| Bounce | Discrete |
+| Bounce | Discrete/Indefinite |
 | Pulse | Discrete/Indefinite |
 | Variable Color | Discrete/Indefinite |
 | Scale | Indefinite |
-| Appear | Transition |
-| Disappear | Transition |
+| Appear | Transition/Indefinite |
+| Disappear | Transition/Indefinite |
 | Replace | Content Transition |
 | Wiggle | Discrete/Indefinite |
 | Rotate | Discrete/Indefinite |
 | Breathe | Discrete/Indefinite |
-| Draw On | Indefinite |
-| Draw Off | Indefinite |
+| Draw On | Indefinite/Transition |
+| Draw Off | Indefinite/Transition |
 | Variable Draw | Value-based |
 | Gradient Fill | Rendering |
 
@@ -773,19 +774,19 @@ imageView.addSymbolEffect(.bounce, options: .default) { context in
 ### Removing Effects
 
 ```swift
-// Remove specific effect type
-imageView.removeSymbolEffect(ofType: PulseSymbolEffect.self)
-imageView.removeSymbolEffect(ofType: ScaleSymbolEffect.self)
-imageView.removeSymbolEffect(ofType: RotateSymbolEffect.self)
+// Remove specific effect type — `ofType:` takes an effect value, not a metatype
+imageView.removeSymbolEffect(ofType: .pulse)
+imageView.removeSymbolEffect(ofType: .scale)
+imageView.removeSymbolEffect(ofType: .rotate)
 
 // Remove all effects
 imageView.removeAllSymbolEffects()
 
 // Remove with options
-imageView.removeSymbolEffect(ofType: PulseSymbolEffect.self, options: .default)
+imageView.removeSymbolEffect(ofType: .pulse, options: .default)
 
 // Remove with completion
-imageView.removeSymbolEffect(ofType: PulseSymbolEffect.self) { context in
+imageView.removeSymbolEffect(ofType: .pulse) { context in
     print("Pulse removed")
 }
 ```
@@ -809,10 +810,13 @@ imageView.setSymbolImage(newImage, contentTransition: .replace, options: .speed(
 ### UIBarButtonItem Effects
 
 ```swift
-// Effects also work on UIBarButtonItem
+// Effects also work on UIBarButtonItem (no isActive: or completion parameters)
 barButtonItem.addSymbolEffect(.bounce)
-barButtonItem.addSymbolEffect(.pulse, isActive: isLoading)
-barButtonItem.removeSymbolEffect(ofType: PulseSymbolEffect.self)
+if isLoading {
+    barButtonItem.addSymbolEffect(.pulse)
+} else {
+    barButtonItem.removeSymbolEffect(ofType: .pulse)
+}
 ```
 
 ---
