@@ -375,7 +375,7 @@ A clean local Power Profiler trace proves nothing about real users. After shippi
 
 | Fix shipped | Field that proves it | What "fixed" looks like |
 |-------------|----------------------|-------------------------|
-| Right-sized background location | `locationActivityMetrics.cumulativeBackgroundLocationTime` | Drops sharply vs the leaking build |
+| Right-sized background location | `applicationTimeMetrics.cumulativeBackgroundLocationTime` | Drops sharply vs the leaking build |
 | Polling converted to push | `networkTransferMetrics` (cellular + WiFi up/down bytes) | Fewer bytes, no steady-interval pattern |
 | Best-accuracy GPS reduced | `locationActivityMetrics.cumulativeBestAccuracyTime` | Time shifts out of the best-accuracy bucket |
 

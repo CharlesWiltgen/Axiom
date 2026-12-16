@@ -793,13 +793,13 @@ class EnergyMetricsManager: NSObject, MXMetricManagerSubscriber {
         for payload in payloads {
             if let cpuMetrics = payload.cpuMetrics {
                 // Monitor CPU time
-                let foregroundCPU = cpuMetrics.cumulativeCPUTime
-                logMetric("foreground_cpu", value: foregroundCPU)
+                let totalCPU = cpuMetrics.cumulativeCPUTime // no foreground/background split
+                logMetric("cpu_time", value: totalCPU)
             }
 
-            if let locationMetrics = payload.locationActivityMetrics {
-                // Monitor location usage
-                let backgroundLocation = locationMetrics.cumulativeBackgroundLocationTime
+            if let appTime = payload.applicationTimeMetrics {
+                // Monitor background location usage
+                let backgroundLocation = appTime.cumulativeBackgroundLocationTime
                 logMetric("background_location", value: backgroundLocation)
             }
         }
