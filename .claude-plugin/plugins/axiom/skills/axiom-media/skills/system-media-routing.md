@@ -112,8 +112,8 @@ Drop the `@MainActor` and Swift 6 rejects every write: *"main actor-isolated pro
 
 Use the `dataChannel` for the `.application` companion-app model. Note there are two data channels: the route exposes a non-optional `AVSystemRoute.routeDataChannel`, while the started media session exposes the optional `AVSystemRouteMediaSession.dataChannel` used above.
 
-> **Use `AVPlaybackUserInterface*`, not `AVInterface*` names.** The Xcode 27.3 SDK has no `AVInterface*`
-> family.
+> **Use `AVPlaybackUserInterface*`, not `AVInterface*` names.** No 27.3 SDK has a usable `AVInterface*`
+> family: iOS and macOS omit it, and tvOS and visionOS mark every declaration unavailable.
 > `playbackControl` is typed `(any AVKit.AVPlaybackUserInterfaceControllable)?`. Older code or AI-suggested
 > snippets that still reference `AVInterfaceControllable` (from an outdated SDK or stale training data) fail
 > to compile — replace the whole `AVInterface*` family with its `AVPlaybackUserInterface*` equivalent.

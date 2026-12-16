@@ -137,11 +137,11 @@ Includes screen sizes, dark mode signaling, and instrument cluster scenarios. Op
 Both need a physical iPhone connected to the Mac, and neither can drive a simulator (verified against Xcode 27.3). There is no device-free CarPlay display: neither Device Hub nor `simctl` offers one.
 
 1. Find your app in the Audio section
-2. Run without debugger attached for reliable testing (debugger interference is the most common cause of "works on device, not CarPlay Simulator")
+2. Run without the debugger attached for reliable testing
 
 **Real vehicle:**
 
-Required for features CarPlay Simulator can't reproduce — iPhone-locked behavior, actual FM radio interruption, Siri interactions, instrument cluster displays. Test with iPhone locked (most CarPlay use is locked-screen).
+Required for what only a car shows — the vehicle's own audio interruptions (such as FM radio), Siri in the car, and the car's own instrument cluster hardware. Test with iPhone locked (most CarPlay use is locked-screen).
 
 ## Verification Checklist
 
