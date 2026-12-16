@@ -62,7 +62,7 @@ Questions you can ask your assistant that will draw from this reference:
 - devicectl-vs-simctl division of labor (interaction vs lifecycle)
 - Verified simulator-capable subcommand matrix
 - Face ID / Touch ID as a CI primitive; the `CoreDeviceError 1001` "device-only" signal
-- Reading iPhone Duo's hinge angle with `device motion hinge-angle`, which nothing on the command line can set; from Xcode 27.3 a UI test sets it with `XCUIDevice.shared.hinge`
+- iPhone Duo's hinge angle, which neither devicectl nor simctl reads or sets; a UI test sets it with `XCUIDevice.shared.hinge`
 
 ### Rotating a simulator
 - `devicectl device orientation set` / `get`, and why `simctl` can't do it
@@ -72,6 +72,7 @@ Questions you can ask your assistant that will draw from this reference:
 ### Screen capture
 - `devicectl device capture screenshot` / `screenrecording` – unified sim + device path
 - Codec, mask-policy, and `--duration` auto-stop options, and the `.png` / `.mp4` extension rules
+- `--wake-display` / `--no-wake-display`, and why `screenrecording` records only the primary display
 - Simulator capture with `simctl io` when a verified default display is enough
 - `--mask alpha` / `ignored` / `black`, and which one shows what the user sees
 - Why a black or failed simulator capture can reflect display state, and what to check before attributing it to your app — display state first, accessibility tree second

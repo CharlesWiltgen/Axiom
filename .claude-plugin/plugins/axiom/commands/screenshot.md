@@ -58,7 +58,7 @@ xcrun devicectl device capture screenshot   -d <udid> --destination shot.png    
 xcrun devicectl device capture screenrecording -d <udid> --destination clip.mp4 --duration 5
 ```
 
-For a named display, use `--display-unique-id` and `--json-output` on the CoreDevice capture. Verify the simulator and display IDs before describing the image. See the `axiom-tools` device-control reference (Screen capture) for codecs and mask policy. For app-scoped evidence with a screenshot and tree from the same observation, see `axiom-tools (skills/axui-ref.md)`.
+For a named display on a screenshot (`screenrecording` records only the primary display), use `--display-unique-id` and `--json-output` on the CoreDevice capture. Verify the simulator and display IDs before describing the image. See the `axiom-tools` device-control reference (Screen capture) for codecs and mask policy. For app-scoped evidence with a screenshot and tree from the same observation, see `axiom-tools (skills/axui-ref.md)`.
 
 ## For More Control
 
