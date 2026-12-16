@@ -27,7 +27,7 @@ The agent finds your project in either format (`project.pbxproj` or the newer `p
 ### Critical Issues
 
 - **Version range conflicts** – Two packages require incompatible versions of shared dependency
-- **Duplicate symbols** – The same code linked twice, from a binary target that embeds a library you also get as a package, or a static product linked into two targets in one process
+- **Duplicate symbols** – The same code linked twice, from a binary target that embeds a library you also get as a package, two packages that vendor the same C sources, or a static product linked into two targets in one process
 
 ### High Priority
 
@@ -60,13 +60,14 @@ The agent finds your project in either format (`project.pbxproj` or the newer `p
 
 1. **Update PackageB** to version supporting Alamofire 5.8+
 2. **Fork and patch** the stricter package
-3. **Pin specific version** (may break features)
+
+Pinning Alamofire doesn't help: an `exact:` version is one more constraint, not an override.
 
 ## Resolution Commands
 
 ```bash
+# Re-resolve against the existing pins first
 rm -rf .build
-rm Package.resolved
 swift package resolve
 ```
 ````

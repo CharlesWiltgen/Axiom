@@ -47,7 +47,7 @@ Read complete structured values. In JSON5, follow top-level `packages` (includin
 ### Pattern 1: Version Range Conflict (CRITICAL)
 
 **Issue**: Two packages require incompatible versions of a shared dependency
-**Symptom**: `dependency X could not be resolved because...`
+**Symptom**: `Dependencies could not be resolved because ...`
 
 **Detection**:
 ```bash
@@ -60,7 +60,7 @@ The resolver's message names the packages and the constraints that clash; read i
 1. Check if newer versions of conflicting packages exist
 2. Widen version range constraints if safe
 3. Fork and patch the stricter package
-4. Use package trait/platform conditions
+4. If the stricter package guards the clashing dependency with a trait, disable that trait in your `.package(...)` requirement (the `traits:` parameter needs tools version 6.1 or later; platform conditions don't help: SwiftPM resolves dependencies for every platform)
 
 ```swift
 // ❌ Conflict
@@ -74,14 +74,17 @@ The resolver's message names the packages and the constraints that clash; read i
 
 ### Pattern 2: Duplicate Symbols (CRITICAL)
 
-**Issue**: The same code reaches one link, or one process, twice. SwiftPM itself never duplicates a source package: every package appears once in the graph, and a dependency shared by several packages (or depended on both directly and transitively) is built once. A duplicate comes from outside that rule: a binary target or vendored XCFramework that embeds a library you also get as a package, or a static package product linked into two Xcode targets that load into one process (the app and its embedded framework).
-**Symptom**: `duplicate symbol _... in: ... and ...` at link time, or the runtime warning `Class X is implemented in both ... and ...`
+**Issue**: The same code reaches one link, or one process, twice. SwiftPM itself never duplicates a source package: every package appears once in the graph, and a dependency shared by several packages (or depended on both directly and transitively) is built once. A duplicate comes from outside that rule: a binary target or vendored XCFramework that embeds a library you also get as a package, two different packages that each vendor copies of the same C or Objective-C sources, or a static package product linked into two Xcode targets that load into one process (the app and its embedded framework).
+**Symptom**: `duplicate symbol '_...' in:` followed by the two object or library paths at link time, or the runtime warning `Class X is implemented in both ... and ...`
 
 **Detection**:
 ```bash
 # 1. The linker error names both copies: read the two paths after "in:"
-# 2. Binary targets that may embed a library you also depend on
-grep -rn "binaryTarget" Package.swift
+# 2. Binary targets that may embed a library you also depend on. They usually live in a
+#    dependency's manifest: this searches .build/checkouts too (find, because a recursive grep
+#    or rg can skip a gitignored .build); for an Xcode project, run it in
+#    <DerivedData>/<project>-<hash>/SourcePackages/checkouts
+find . \( -name Package.swift -o -name 'Package@swift-*.swift' \) -exec grep -l "binaryTarget" {} +
 # 3. Which targets link which package products (Xcode projects)
 xcproject inspect --project "$PROJECT" --target "$TARGET"
 ```
@@ -90,20 +93,22 @@ Run step 3 for every target that ends up in the same process. A static product l
 
 **Resolution Strategy**:
 1. Link the static product into one target only (the framework), and let the app reach it through that framework
-2. Or make it dynamic, so one copy loads
+2. Or link a dynamic product instead, if the package offers one, so one copy loads
 3. Replace a binary target that embeds a library with a build that doesn't, or drop the separate package dependency on that library
 
 ### Pattern 3: Swift 6 Language Mode Mismatch (HIGH)
 
-**Issue**: Language modes are per module, so a Swift 5-mode dependency links into a Swift 6 app without conflict; it is never a resolution or link error. Two real failures share the "Swift 6 package" description. A dependency whose `swift-tools-version` is newer than the installed toolchain fails at resolution, and a package that adopts Swift 6 mode before its code is ready fails to compile with concurrency errors inside the dependency.
-**Symptom**: `package 'x' is using Swift tools version 6.4.0 but the installed version is 6.1.0`, or concurrency errors in a dependency's sources after an update
+**Issue**: Language modes are per module, so a Swift 5-mode dependency links into a Swift 6 app without conflict; it is never a resolution or link error. Two real failures share the "Swift 6 package" description. A dependency release whose `swift-tools-version` is newer than the installed toolchain is skipped by the resolver, which picks an older release in range if one exists and fails resolution only if none does; and a package that adopts Swift 6 mode before its code is ready fails to compile with concurrency errors inside the dependency.
+**Symptom**: a resolution error containing `'x' … contains incompatible tools version (6.4.0)` for a versioned dependency; `package 'x' is using Swift tools version 6.4.0 but the installed version is 6.1.0` for the root package, a local (`path:`) dependency, or a branch or revision dependency (`package 'x' @ <revision> is using …`); or concurrency errors in a dependency's sources after an update
 
 **Detection**:
 ```bash
 head -1 Package.swift                      # this package's tools version
 swift --version                            # installed toolchain
-grep -rn "swiftLanguageMode" Package.swift
+grep -En 'swiftLanguage(Mode|Version)' Package.swift   # swiftLanguageVersions is the pre-6.0 spelling
 ```
+
+A package can also hold version-specific manifests (`Package@swift-<N>.swift`). SwiftPM can load the newest one whose `<N>` is not above the installed toolchain instead of `Package.swift`, so read that file too when it exists.
 
 **Resolution Strategy**:
 1. Tools version too new: update Xcode, or pin the dependency to the last release whose tools version your toolchain supports
@@ -111,7 +116,8 @@ grep -rn "swiftLanguageMode" Package.swift
 3. For your own targets, set the mode per target with `.swiftLanguageMode(...)`
 
 ```swift
-// Package.swift
+// swift-tools-version: 6.2
+// Package.swift (.v26 needs tools version 6.2 or later)
 let package = Package(
     name: "MyApp",
     platforms: [.iOS(.v26)],
@@ -132,7 +138,7 @@ let package = Package(
 ### Pattern 4: Missing Transitive Dependency (HIGH)
 
 **Issue**: Package.resolved is stale or corrupted
-**Symptom**: `No such module 'X'` for a dependency of a dependency
+**Symptom**: the compiler's `no such module 'X'` for a dependency of a dependency
 
 **Detection**:
 ```bash
@@ -145,10 +151,13 @@ swift package show-dependencies
 
 **Resolution Strategy**:
 ```bash
-# Full reset
+# Re-resolve against the existing pins first
 rm -rf .build
-rm Package.resolved
 swift package resolve
+
+# Only if the pins themselves are corrupt: without Package.resolved the resolver picks the
+# newest version each requirement allows, so every dependency can move. Keep a copy and diff it.
+cp Package.resolved Package.resolved.bak && rm Package.resolved && swift package resolve
 ```
 
 ### Pattern 5: Macro Target Build Failure (MEDIUM)
@@ -157,9 +166,10 @@ swift package resolve
 **Symptom**: an error that the macro or plugin "must be enabled before it can be used", in Xcode or from a command-line `xcodebuild`
 
 **Detection**:
+The error names the macro or plugin and its package. Macro and plugin targets usually live in a dependency's manifest, so search the checkouts too (`.build/checkouts`, which a recursive grep or rg can skip when it is gitignored, hence `find`; for an Xcode project, run it in `<DerivedData>/<project>-<hash>/SourcePackages/checkouts`):
+
 ```bash
-grep -r "macro" Package.swift
-grep -r ".macro(" Package.swift
+find . \( -name Package.swift -o -name 'Package@swift-*.swift' \) -exec grep -l -e '\.macro(' -e '\.plugin(' {} +
 ```
 
 **Resolution Strategy**:
@@ -173,20 +183,21 @@ xcodebuild -skipMacroValidation -skipPackagePluginValidation ...
 ### Pattern 6: Platform Version Mismatch (MEDIUM)
 
 **Issue**: Package requires higher platform version
-**Symptom**: `package requires minimum iOS 27 but target is iOS 26`
+**Symptom**: for a package target, Swift Build (Xcode's build system, and `swift build`'s default engine) reports `The package product 'X' requires minimum platform version 27.0 for the iOS platform, but this target supports 26.0`; `swift build --build-system native` reports `the library 'MyApp' requires ios 26.0, but depends on the product 'X' which requires ios 27.0; consider changing ...`. An app target importing the package can instead get the compiler's `compiling for iOS 26.0, but module 'X' has a minimum deployment target of iOS 27.0`
 
 **Detection**:
 ```bash
-grep -r "platforms:" Package.swift
-grep -r ".iOS\|.macOS\|.watchOS" Package.swift
+# Your platforms and each checked-out dependency's (the error already names both versions)
+find . \( -name Package.swift -o -name 'Package@swift-*.swift' \) -exec grep -Hn -A8 "platforms:" {} +
 ```
 
 **Resolution Strategy**:
-1. Update your minimum deployment target
+1. Update your minimum deployment target (`.iOS(.v26)` needs tools version 6.2 or later; an older manifest writes `.iOS("26.0")`)
 2. Use older package version compatible with your target
-3. Conditionally include package with platform checks
+3. If only some platforms need the package, add `condition: .when(platforms: [...])` to the target dependency; SwiftPM's native build plan skips the minimum-version check for a dependency whose condition excludes the platform being built (confirm with a build under Xcode, which uses Swift Build)
 
 ```swift
+// swift-tools-version: 6.2
 // Package.swift
 let package = Package(
     name: "MyApp",
@@ -233,8 +244,9 @@ swift build 2>&1 | head -50
 # JSON format for programmatic analysis
 swift package show-dependencies --format json > deps.json
 
-# Check for shared dependencies
-cat deps.json | jq '.dependencies[].dependencies[] | .name' | sort | uniq -c | sort -rn
+# Check for shared dependencies: how many distinct packages depend on each one, at any depth
+# (the JSON repeats a shared package's subtree at every occurrence, so count unique parent-child pairs)
+jq -r '[.. | objects | select(has("dependencies")) | .identity as $p | .dependencies[] | [$p, .identity]] | unique | .[] | .[1]' deps.json | sort | uniq -c | sort -rn
 ```
 
 ## Output Format
@@ -248,7 +260,7 @@ cat deps.json | jq '.dependencies[].dependencies[] | .name' | sort | uniq -c | s
 - **MEDIUM Issues**: [count]
 
 ## Package Information
-- **Swift Tools Version**: 6.0
+- **Swift Tools Version**: [from line 1 of Package.swift]
 - **Platform Targets**: [from Package.swift `platforms:`]
 - **Direct Dependencies**: [count]
 - **Total Dependencies**: [count] (including transitive)
@@ -287,19 +299,17 @@ cat deps.json | jq '.dependencies[].dependencies[] | .name' | sort | uniq -c | s
    .package(url: "https://github.com/YourFork/PackageB", branch: "alamofire-5.8")
    ```
 
-3. **Pin to Specific Versions**
-   Force specific version of shared dependency:
-   ```swift
-   .package(url: "https://github.com/Alamofire/Alamofire", exact: "5.4.4")
-   ```
-   ⚠️ May break features in PackageA
+Pinning the shared dependency is not an option: an `exact:` requirement in your manifest is one
+more constraint, not an override, so `exact: "5.4.4"` still conflicts with PackageA's `>= 5.8.0`.
+Only a local (`path:`) or branch/revision reference overrides the version requirements of your
+dependencies.
 
 ## HIGH Issues
 
 ### Swift Tools Version Too New
 
 **Package**: NewPackage 3.0.0
-**Issue**: `package 'newpackage' is using Swift tools version 6.4.0 but the installed version is 6.1.0`
+**Issue**: `'newpackage' … contains incompatible tools version (6.4.0)`: every release in the required range needs a newer toolchain than the installed one
 
 **Resolution**: update Xcode, or pin the last release your toolchain supports:
 ```swift
@@ -309,15 +319,16 @@ cat deps.json | jq '.dependencies[].dependencies[] | .name' | sort | uniq -c | s
 ## Resolution Commands
 
 ```bash
-# Step 1: Clean SPM cache
+# Step 1: Clean this package's build state and re-resolve against the existing pins
 rm -rf .build
-rm -rf ~/Library/Caches/org.swift.swiftpm
+if ! swift package resolve; then
+  # Step 2: Only if that fails, clear the SwiftPM cache (shared by every project on this Mac)
+  rm -rf ~/Library/Caches/org.swift.swiftpm
+  swift package resolve
+fi
 
-# Step 2: Reset Package.resolved
-rm Package.resolved
-
-# Step 3: Resolve fresh
-swift package resolve
+# Step 3: Only if the pins are corrupt, run by hand: every dependency can move to its newest allowed version
+# cp Package.resolved Package.resolved.bak && rm Package.resolved && swift package resolve
 
 # Step 4: Verify
 swift build
@@ -399,7 +410,7 @@ rm -rf .build
 # Reset SPM cache (nuclear option)
 rm -rf ~/Library/Caches/org.swift.swiftpm
 rm -rf .build
-rm Package.resolved
+rm Package.resolved   # unpins every dependency; keep a copy to diff
 swift package resolve
 
 # Edit package locally (for debugging)
