@@ -32,7 +32,7 @@ Use watchOS skills when you're:
 - Coordinating data and state between a paired iPhone and Apple Watch
 - Building complications, Smart Stack widgets, or controls for watch surfaces
 - Presenting Live Activities on the watch
-- Scheduling background refreshes, moving to `BGTaskScheduler` in watchOS 27, or working within the low-level networking limits in Apple's technote TN3135
+- Scheduling background refreshes, or working within the low-level networking limits in Apple's technote TN3135
 - Adding Foundation Models to a watch app in watchOS 27
 - Migrating WatchKit or ClockKit code to SwiftUI and WidgetKit
 
@@ -65,7 +65,7 @@ Questions you can ask your assistant that will draw from these skills:
   - *"Xcode can't see my Apple Watch — where do I start?"*
   - *"My Watch shows `unavailable` in Device Hub. Do I need to unpair it?"*
 
-- **[Background and Networking](/skills/watchos/background-and-networking)** – Background tasks, `BGTaskScheduler`, freshness scheduling, and TN3135 networking limits
+- **[Background and Networking](/skills/watchos/background-and-networking)** – Background tasks, freshness scheduling, and TN3135 networking limits
   - *"How do I refresh my watch app's data while it's on the wrist?"*
   - *"Why do my network requests on the watch hit limits the iPhone doesn't?"*
 

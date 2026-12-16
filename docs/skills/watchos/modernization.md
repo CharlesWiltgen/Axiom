@@ -62,20 +62,20 @@ The single most important rule, which Apple emphasizes: the moment your WidgetKi
 
 This page documents the `modernization` skill (in the `axiom-watchos` suite), which your assistant draws on when you migrate a legacy watchOS project. The skill includes the full consolidation checklist, a `CLKComplicationWidgetMigrator` example, and the migration-sequencing diagram.
 
-- To catch leftover deprecated code after each axis (`WKExtensionDelegate`, `NavigationView`, an unmigrated `CLKComplicationDataSource`, leftover `WKHostingController` wrappers), use [modernization-helper](/agents/modernization-helper), or run [/axiom:modernize](/commands/debugging/modernize)
+- For the SwiftUI state migrations once the UI is SwiftUI (`ObservableObject` to `@Observable` and the like), use [modernization-helper](/agents/modernization-helper), or run [/axiom:modernize](/commands/debugging/modernize). It does not scan for WatchKit or ClockKit leftovers such as `WKExtensionDelegate` or an unmigrated `CLKComplicationDataSource`
 
 ## Related
 
 - [platform-basics](/skills/watchos/platform-basics) – The target shape after migration: a SwiftUI `App` with `WKApplicationDelegate` where needed
 - [smart-stack-and-complications](/skills/watchos/smart-stack-and-complications) – The destination architecture for ClockKit migration, and RelevanceKit
 - [design-for-watchos](/skills/watchos/design-for-watchos) – The vertical-page navigation model to aim for when you rebuild storyboard scenes
-- [background-and-networking](/skills/watchos/background-and-networking) – The `BGTaskScheduler` migration for background refresh, also deprecated in the 27 SDK
+- [background-and-networking](/skills/watchos/background-and-networking) – Background refresh scheduling with `WKApplication`, and the 27 SDK's deprecation of the bare `.appRefresh` hook
 - [controls-and-live-activities](/skills/watchos/controls-and-live-activities) – Control surfaces that legacy projects lack and are worth adopting after migration
 - [swiftui-nav](/skills/ui-design/swiftui-nav) – `NavigationStack`, which replaces `NavigationView` once storyboards are gone
 - [app-store-submission](/skills/shipping/app-store-submission) – SDK minimums and the rest of the App Store submission checklist
 
 ## Resources
 
-**WWDC**: 2020-10177, 2022-10050, 2022-10051, 2023-10029
+**WWDC**: 2022-10050, 2022-10051, 2023-10029
 
 **Docs**: /technotes/tn3157-updating-your-watchos-project-for-swiftui-and-widgetkit, /widgetkit/converting-a-clockkit-app, /widgetkit/creating-accessory-widgets-and-watch-complications, /watchkit/wkapplication, /watchkit/wkapplicationdelegate, /swiftui/wkapplicationdelegateadaptor, /clockkit/clkcomplicationwidgetmigrator, /clockkit/clkcomplicationwidgetmigrationconfiguration, /clockkit/clkcomplicationstaticwidgetmigrationconfiguration, /clockkit/clkcomplicationintentwidgetmigrationconfiguration, /watchos-apps/creating-independent-watchos-apps

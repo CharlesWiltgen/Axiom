@@ -5,14 +5,14 @@ description: Use when scheduling watchOS background refresh, choosing between Sw
 
 # Background Tasks and Networking on watchOS
 
-Background refresh and `URLSession` on the watch, the rule in Apple's technote TN3135 that blocks low-level networking for most apps, the move to `BGTaskScheduler` in watchOS 27, and the task-completion contract that prevents mystery `SIGKILL` crashes.
+Background refresh and `URLSession` on the watch, the rule in Apple's technote TN3135 that blocks low-level networking for most apps, what the 27 SDK changes about background scheduling, and the task-completion contract that prevents mystery `SIGKILL` crashes.
 
 ## When to Use
 
 Use this skill when you're:
 - Picking between SwiftUI `.backgroundTask(_:action:)` and a WatchKit-style `handle(_:)` implementation
-- Scheduling app refresh, with `BGTaskScheduler` on the 27 SDK or the legacy `scheduleBackgroundRefresh(withPreferredDate:userInfo:scheduledCompletion:)`
-- Migrating WatchKit background scheduling to `BGTaskScheduler` (the WatchKit methods are deprecated in watchOS 27)
+- Scheduling app refresh with `WKApplication`'s `scheduleBackgroundRefresh(withPreferredDate:userInfo:scheduledCompletion:)`
+- Seeing the 27 SDK's deprecation warning on the bare `.backgroundTask(.appRefresh)`
 - Choosing between default, ephemeral, and background `URLSession` configurations on a Watch target
 - Hitting `ENETDOWN` when starting `NWConnection` on watchOS and wondering why it "works in the simulator"
 - Handling `WKURLSessionRefreshBackgroundTask` or `WKWatchConnectivityRefreshBackgroundTask` wake-ups
@@ -27,7 +27,7 @@ Questions you can ask your assistant that will draw from this skill:
 - "Should I use .backgroundTask or implement handle(_:) for my refresh?"
 - "Which URLSession configuration should I use for a download that might outlive the app?"
 - "My scheduled background refresh never fires. What am I missing?"
-- "How do I move my watch app's background refresh to BGTaskScheduler?"
+- "Can I use BGTaskScheduler for background refresh in my watch app?"
 
 ## What This Skill Provides
 
@@ -41,13 +41,11 @@ Questions you can ask your assistant that will draw from this skill:
 - Why `URLSession.shared` is wrong for a transfer that might outlive the app
 - Avoiding `Data(contentsOf:)` and other synchronous loaders, which watchOS doesn't support for network URLs
 
-### BGTaskScheduler in watchOS 27
-- `BGAppRefreshTaskRequest` with an `earliestBeginDate`, submitted with `submitTaskRequest`
-- One identifier and one `.backgroundTask(.appRefresh("identifier"))` hook per refresh flow, each listed in `BGTaskSchedulerPermittedIdentifiers`
-- What's deprecated (WatchKit scheduling, `userInfo` dispatch, the bare `.appRefresh`) and what's gone (manually scheduled snapshots)
-- Processing, health research, and continued-processing task requests on the watch, and why building requires the Xcode 27 SDK even when you deploy back to watchOS 26
+### Background Scheduling on the 27 SDK
+- Why `WKApplication` scheduling is still the watch's scheduler: `BGTaskScheduler` and its task requests are unavailable on watchOS
+- The deprecation warning on the bare `.appRefresh`, and why the new `.processingTask` hook in watchOS 27 is not one to rely on: no watchOS API submits a processing request
 
-### SwiftUI `.backgroundTask` Before watchOS 27
+### SwiftUI `.backgroundTask`
 - The bare `.appRefresh` hook, whose closure receives the scheduled `userInfo` string directly
 - Wrapping long work in `withTaskCancellationHandler` so it cancels cleanly before the budget runs out
 
@@ -90,7 +88,7 @@ A branch that never completes its task drains the background-time budget, and th
 
 ## Documentation Scope
 
-This page documents the `background-and-networking` skill (in the `axiom-watchos` suite), which your assistant draws on when you ask about `.backgroundTask`, `BGTaskScheduler`, background `URLSession`, TN3135 networking limits, or the task-completion contract.
+This page documents the `background-and-networking` skill (in the `axiom-watchos` suite), which your assistant draws on when you ask about `.backgroundTask`, `WKApplication` refresh scheduling, background `URLSession`, TN3135 networking limits, or the task-completion contract.
 
 - For general `URLSession` patterns beyond the watch's constraints, see [networking](/skills/integration/networking)
 
@@ -106,4 +104,4 @@ This page documents the `background-and-networking` skill (in the `axiom-watchos
 
 **WWDC**: 2019-716
 
-**Docs**: /technotes/tn3135-low-level-networking-on-watchos, /watchkit/using-background-tasks, /watchos-apps/making-background-requests, /watchos-apps/keeping-your-watchos-app-s-content-up-to-date, /swiftui/scene/backgroundtask(_:action:), /backgroundtasks/bgtaskscheduler, /backgroundtasks/bgapprefreshtaskrequest, /watchkit/wkapplication/schedulebackgroundrefresh(withpreferreddate:userinfo:scheduledcompletion:), /watchkit/wkrefreshbackgroundtask, /watchkit/wkurlsessionrefreshbackgroundtask, /foundation/urlsession, /foundation/urlsessionconfiguration/background(withidentifier:)
+**Docs**: /technotes/tn3135-low-level-networking-on-watchos, /watchkit/using-background-tasks, /watchos-apps/making-background-requests, /watchos-apps/keeping-your-watchos-app-s-content-up-to-date, /swiftui/scene/backgroundtask(_:action:), /watchkit/wkapplication/schedulebackgroundrefresh(withpreferreddate:userinfo:scheduledcompletion:), /watchkit/wkrefreshbackgroundtask, /watchkit/wkurlsessionrefreshbackgroundtask, /foundation/urlsession, /foundation/urlsessionconfiguration/background(withidentifier:)

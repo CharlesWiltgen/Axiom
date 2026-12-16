@@ -75,10 +75,10 @@ Xcode's tool performs the code-level swaps:
 
 - `WKExtension` → `WKApplication`
 - `WKExtensionDelegate` → `WKApplicationDelegate`
-
-This swap is no longer optional cleanup: the 27 SDK formally deprecates `WKExtension` and `WKExtensionDelegate` (watchOS 27 release notes; the headers carry `WK_DEPRECATED_WITH_REPLACEMENT(2.0, 9.2, "WKApplication")`). Background-refresh scheduling is also deprecated in 27 in favor of `BGTaskScheduler` — see axiom-watchos (skills/background-and-networking.md).
 - Merges Info.plist content (e.g., moves `CLKComplicationPrincipalClass` + `CLKComplicationSupportedFamilies` from the extension's plist to the app's)
 - Moves complication-controller code to the app target
+
+This swap is no longer optional cleanup: the 27 SDK formally deprecates `WKExtension` and `WKExtensionDelegate` (watchOS 27 release notes; the headers carry `WK_DEPRECATED_WITH_REPLACEMENT(2.0, 9.2, "WKApplication")` and `WK_DEPRECATED_WITH_REPLACEMENT(2.0, 9.2, "WKApplicationDelegate")`).
 
 ## Axis 3 — WatchKit Storyboards to SwiftUI
 
@@ -169,11 +169,16 @@ There is no "both at once" state. The moment WidgetKit provides any complication
    }
    ```
 
-3. **Add `CLKComplicationWidgetMigrator`** to the existing `CLKComplicationDataSource`:
+3. **Add `CLKComplicationWidgetMigrator`** to the existing `CLKComplicationDataSource`, and return it from the data source's `widgetMigrator` property. That property is optional and the system asks it for the migrator, so without it the migrator never runs:
 
    ```swift
    extension ComplicationController: CLKComplicationWidgetMigrator {
-       func getWidgetConfiguration(
+       var widgetMigrator: any CLKComplicationWidgetMigrator { self }
+
+       // nonisolated: CLKComplicationDataSource is main-actor isolated, and
+       // CLKComplicationWidgetMigrator is not, so Swift 6 rejects an isolated
+       // witness here unless the target defaults to MainActor isolation.
+       nonisolated func getWidgetConfiguration(
            from complicationDescriptor: CLKComplicationDescriptor,
            completionHandler: @escaping (CLKComplicationWidgetMigrationConfiguration?) -> Void
        ) {
@@ -185,7 +190,7 @@ There is no "both at once" state. The moment WidgetKit provides any complication
            // intent-configured widgets use CLKComplicationIntentWidgetMigrationConfiguration.
            let config = CLKComplicationStaticWidgetMigrationConfiguration(
                kind: "com.example.app.coffee-caffeine",
-               extensionBundleIdentifier: widgetExtensionBundleID
+               extensionBundleIdentifier: "com.example.app.widgets"
            )
            completionHandler(config)
        }
@@ -250,11 +255,13 @@ Order matters: fix the build architecture first (submission hard gate), then the
 
 ## When to Use the `modernization-helper` Agent
 
-The Axiom `modernization-helper` agent (see `/agents/modernization-helper.md`) scans for deprecated APIs across the codebase — `WKExtensionDelegate`, `NavigationView`, `CLKComplicationDataSource` without a migrator, `WKHostingController` left after full migration, and similar. Run it after each axis to catch residue:
+The Axiom `modernization-helper` agent (see `/agents/modernization-helper.md`) covers the SwiftUI state and API migrations once the UI is SwiftUI: `ObservableObject` → `@Observable`, `@StateObject`, `@ObservedObject`, `@EnvironmentObject`, the old `onChange(of:perform:)`, and completion handlers → `async`/`await`:
 
 ```
 /axiom:modernize
 ```
+
+It does not scan for WatchKit or ClockKit residue, so a clean report says nothing about the four axes. After each axis, search the project yourself for `WKExtension`, `NavigationView`, `CLKComplicationDataSource` without a `CLKComplicationWidgetMigrator`, and `WKHostingController` left after full migration.
 
 ## Common Mistakes
 
@@ -262,17 +269,17 @@ The Axiom `modernization-helper` agent (see `/agents/modernization-helper.md`) s
 |---|---|---|
 | Migrating half of the ClockKit complications to WidgetKit | Remaining ClockKit complications silently stop updating on every user device | Migrate every complication in a single release; use `CLKComplicationWidgetMigrator` for watch-face customization preservation |
 | Skipping `@WKApplicationDelegateAdaptor` after migrating to SwiftUI App | Remote notifications and workout recovery stop working | Attach the delegate to the SwiftUI App; delete it only if the app truly doesn't need any delegate callback |
-| Building a new WidgetKit extension and not setting up `CLKComplicationWidgetMigrator` | User's watch-face customization disappears on update; users have to re-add complications | Always implement the migrator before shipping the WidgetKit replacement |
+| Building a new WidgetKit extension and not setting up `CLKComplicationWidgetMigrator` | User's watch-face customization disappears on update; users have to re-add complications | Always implement the migrator, and return it from `widgetMigrator`, before shipping the WidgetKit replacement |
 | iOS companion bundle ID not a prefix of watchOS bundle ID | Watch app won't install from the iOS app | Rename so iOS is `com.yourco.app` and watchOS is `com.yourco.app.watchkitapp` |
 | Keeping `WKHostingController` wrappers after every scene is SwiftUI | Storyboard infrastructure lingers and blocks full single-target consolidation | Once all scenes are SwiftUI, delete the storyboard, the hosting controllers, and the WatchKit extension target |
-| Relying on `NavigationView` after migration | Deprecation warnings; broken deep-link / state-restore paths | Use `NavigationStack` with `path: Binding<[T]>` — see `design-for-watchos.md` |
+| Relying on `NavigationView` after migration | Broken deep-link / state-restore paths; no compiler warning, because the deprecation is soft | Use `NavigationStack` with `path: Binding<[T]>` — see `design-for-watchos.md` |
 | Submitting a build made with an SDK below Apple's minimum (watchOS 26 SDK since April 2026) | Rejection at upload | Build with Xcode 27.3 (watchOS 27 SDK); the rule concerns the build SDK, not `WATCHOS_DEPLOYMENT_TARGET`. See `axiom-shipping` for the submission rules |
 | Forgetting to remove the `WKWatchOnly = YES` flag when adding an iOS companion | iOS app is built but watchOS target still claims watch-only distribution | Flip `WKWatchOnly` to `NO` on the Watch App target after adding an iOS companion |
 
 ## Resources
 
-**WWDC**: 2023-10029, 2022-10051, 2022-10050, 2020-10177
+**WWDC**: 2023-10029, 2022-10051, 2022-10050
 
-**Docs**: /technotes/tn3157-updating-your-watchos-project-for-swiftui-and-widgetkit, /widgetkit/converting-a-clockkit-app, /widgetkit/creating-accessory-widgets-and-watch-complications, /watchkit/wkapplication, /watchkit/wkapplicationdelegate, /swiftui/wkapplicationdelegateadaptor, /watchkit/wkhostingcontroller, /clockkit/clkcomplicationwidgetmigrator, /clockkit/clkcomplicationwidgetmigrationconfiguration, /clockkit/clkcomplicationstaticwidgetmigrationconfiguration, /clockkit/clkcomplicationintentwidgetmigrationconfiguration, /watchos-apps/creating-independent-watchos-apps
+**Docs**: /technotes/tn3157-updating-your-watchos-project-for-swiftui-and-widgetkit, /widgetkit/converting-a-clockkit-app, /widgetkit/creating-accessory-widgets-and-watch-complications, /watchkit/wkapplication, /watchkit/wkapplicationdelegate, /swiftui/wkapplicationdelegateadaptor, /swiftui/wkhostingcontroller, /clockkit/clkcomplicationwidgetmigrator, /clockkit/clkcomplicationwidgetmigrationconfiguration, /clockkit/clkcomplicationstaticwidgetmigrationconfiguration, /clockkit/clkcomplicationintentwidgetmigrationconfiguration, /watchos-apps/creating-independent-watchos-apps
 
 **Skills**: axiom-watchos (platform-basics, design-for-watchos, smart-stack-and-complications, controls-and-live-activities, watch-connectivity), axiom-swiftui, axiom-shipping

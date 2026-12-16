@@ -48,7 +48,7 @@ Questions you can ask your assistant that will draw from this skill:
 
 ### Live Activities on Watch
 - The iPhone creates, updates, and ends Live Activities, and the watch displays them; the watch can't start its own
-- Designing and testing the minimal presentation first, because the watch uses it most often
+- What the watch shows by default (the compact leading and trailing views, combined), and opting in to a watch-specific layout with the `.small` activity family
 - `ActivityAttributes` structure, the `ActivityConfiguration` view layer, and the `NSSupportsLiveActivities` Info.plist key
 - Constraints that apply on the watch too: an 8-hour active limit, a 4 KB payload cap, no network or location access inside the view, and image size limits
 - Push updates through APNs, which reach the watch without any Watch Connectivity code
@@ -59,7 +59,7 @@ For a stateful control, treat `value` as read-only system input and update your 
 
 ```swift
 struct ToggleTimerIntent: SetValueIntent {
-    static var title: LocalizedStringResource = "Productivity Timer"
+    static let title: LocalizedStringResource = "Productivity Timer"
 
     @Parameter(title: "Timer is running")
     var value: Bool

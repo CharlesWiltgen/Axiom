@@ -41,8 +41,8 @@ Four watchOS complication families, plus one grouping view:
 | `accessoryCircular` | Corner, sub-dial, Modular Compact slot | One metric (steps, battery, next event time) |
 | `accessoryRectangular` | Modular large, Infograph rectangular slot | Two-to-three lines of text with optional icon |
 | `accessoryInline` | Inline band above/below watch face | Single line, system-tinted |
-| `accessoryCorner` | Corner of Infograph face only | Curved text + gauge |
-| `AccessoryWidgetGroup` | Wraps three circular views with a shared label | Bundled multi-metric complication |
+| `accessoryCorner` | Corner of a watch face | Curved text + gauge |
+| `AccessoryWidgetGroup` | Inside an `accessoryRectangular` widget: a label above three views masked as circles or rounded squares | Bundled multi-metric complication |
 
 Use the standard WidgetKit pattern — `StaticConfiguration` or `AppIntentConfiguration`, a `TimelineProvider` / `AppIntentTimelineProvider`, and a SwiftUI view. Apple's important migration rule:
 
@@ -56,7 +56,7 @@ The Smart Stack surfaces widgets contextually — rotate the Digital Crown above
 
 Two signal paths:
 
-1. **Timeline widget + `RelevanceConfiguration`** — you compute timeline entries as usual, and supply an associated `RelevanceConfiguration` that hints when each entry matters.
+1. **Timeline widget + `relevance()`** — you compute timeline entries as usual, and implement `relevance()` on your timeline provider, returning a `WidgetRelevance` that hints when the widget matters.
 2. **Relevant widget** — a configuration type that generates entries on demand when a `RelevantContext` matches. Multiple views can appear simultaneously.
 
 The relevant widget is the better tool when multiple instances of the same widget might be useful at the same time (three overlapping calendar events, two upcoming flights, four scheduled reminders). The timeline widget is still right for steady content (hourly weather, step count).
@@ -289,8 +289,7 @@ Full migration workflow is in `modernization.md`.
 | Offering a WidgetKit complication while still relying on ClockKit callbacks | ClockKit complication silently stops updating on devices that install the update | Migrate all complications in a single release; `modernization.md` has the full checklist |
 | Missing `associatedKind(_:)` on a relevant widget that overlaps a timeline widget | Two cards appear for the same event in the Smart Stack | Call `.associatedKind(timelineWidgetKind)` on the `RelevanceConfiguration` |
 | Returning non-empty recommendations while intending the widget to be configurable | Users see preconfigured options instead of the configuration UI | Return `[]` from `recommendations()` for the configurable path |
-| Relying on `transferCurrentComplicationUserInfo` as the primary refresh path at high frequency | Silent throttling past 50/day; updates stop | Move high-frequency updates to APNs widget push; reserve the Watch Connectivity budget for user-visible-change moments |
-| Using `accessoryCorner` on non-Infograph faces | No card appears; budget wasted | `accessoryCorner` is Infograph-only; offer the other three accessory families too |
+| Relying on `transferCurrentComplicationUserInfo` as the primary refresh path at high frequency | Past the app's 50/day budget, the system sends the data as an ordinary `transferUserInfo`, which no longer wakes the watch to update the complication right away | Move high-frequency updates to APNs widget push; reserve the Watch Connectivity budget for user-visible-change moments |
 | Shipping a relevant widget without `context.isPreview` handling | Preview sheet shows placeholder or real user data instead of the preview | Return a dedicated `.previewEntry` branch inside `entry(configuration:context:)` |
 | Returning stale or empty `relevance()` attributes | Widget never appears in the Smart Stack even when relevant | Populate `WidgetRelevanceAttribute` for every event that should surface, not just the next one |
 | Skipping `HKWorkoutRouteBuilder` for outdoor workouts | App not suggested in the Smart Stack for the user's routine | Attach route data on runs, walks, cycling; see `axiom-health` |

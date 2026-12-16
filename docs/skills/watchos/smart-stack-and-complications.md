@@ -33,7 +33,6 @@ Questions you can ask your assistant that will draw from this skill:
 ### Surface Selection
 - Decision table mapping primary purpose (action, info, bounded event) to control, widget, or Live Activity
 - The four watchOS complication families plus `AccessoryWidgetGroup`, with placement and content guidance
-- Why `accessoryCorner` appears only on the Infograph face, so you offer the other three families too
 
 ### RelevanceKit and Relevant Widgets
 - `RelevantContext` types, including the date and MapKit point-of-interest contexts

@@ -41,7 +41,7 @@ From there it covers:
 - A symptom-to-layer table that routes each observation to the right place
 - Reading `devicectl --json-output` correctly, because the summary table collapses independent states into one column — a Watch showing `unavailable` is very often fully paired with no tunnel
 - Why Developer Mode is **not** inherited from the paired iPhone, and why `connected` still doesn't mean usable
-- The most reliable physical-device setup, including the USB-connected-iPhone requirement for iOS 26 and earlier, Xcode's Local Network permission, and the 30–60 seconds discovery can take
+- The most reliable physical-device setup, including the USB-connected-iPhone requirement for earlier watchOS versions, Xcode's Local Network permission, and the 30–60 seconds discovery can take
 - A recovery ladder ordered least-destructive-first, with an explicit list of what *not* to try first
 - What still works without a developer connection, such as archiving and TestFlight, so a broken connection doesn't block a release
 - How to capture an actionable Feedback report before any destructive reset

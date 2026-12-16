@@ -13,7 +13,7 @@ Use this skill when you're:
 - Starting a new watchOS app and choosing between watch-only, companion, and independent configurations
 - Setting up the SwiftUI `@main` entry point with `App`, `WindowGroup`, and `NavigationStack`
 - Meeting the watchOS 26 SDK and ARM64 submission rules in effect since April 2026
-- Debugging types that behave differently on arm64 (`Float`, `Int`, pointer math)
+- Debugging types that change width between `arm64_32` and arm64 (`CGFloat`, `Int`, pointers)
 - Adopting `WKApplicationDelegate` to handle workouts, Now Playing, extended runtime, or remote notifications
 - Wiring a custom notification long-look with `WKNotificationScene` and `WKUserNotificationHostingController`
 - Auditing `Info.plist` keys like `WKRunsIndependentlyOfCompanionApp` and `WKWatchOnly`
@@ -40,7 +40,7 @@ Questions you can ask your assistant that will draw from this skill:
 ### Submission Requirements (April 2026)
 - ARM64 (64-bit) support, required since April 2026
 - Building with the watchOS 26 SDK or later, required since April 28, 2026
-- What to verify before submission: build settings, device testing on Apple Watch Series 9, Series 10, or Ultra 2, and an arm64 audit of `Float`, `Int`, and pointer math
+- What to verify before submission: build settings, device testing on an arm64 Apple Watch (such as Series 9 or later, or Ultra 2 or later), and an audit of `CGFloat`, `Int`, and pointer math, which are 4 bytes on `arm64_32` and 8 on arm64
 
 ### App Entry Point and Scenes
 - The canonical SwiftUI `@main` shape with `WindowGroup` and `NavigationStack`
@@ -56,10 +56,9 @@ Questions you can ask your assistant that will draw from this skill:
 ### Apple Intelligence on watchOS (watchOS 27)
 - Foundation Models through Private Cloud Compute only, with no on-device text model on the watch
 - The entitlement, availability gating, quota usage, async context size, and a non-AI fallback
-- Beta caveats: Private Cloud Compute may not work in the simulator, `@Generable` enums fail to compile for watchOS, and decoding is greedy only
 
 ### Common Mistakes
-- A table of mistakes, from a target left on `armv7k` to building a Watch app for an action an iPhone-side control already covers
+- A table of mistakes, from a Watch target whose architecture override drops the arm64 slice to building a Watch app for an action an iPhone-side control already covers
 
 ## Key Pattern
 

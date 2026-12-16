@@ -27,14 +27,14 @@ Questions you can ask your assistant that will draw from this skill:
 - "How do I make the navigation bar and safe area share a background color?"
 - "My gradient background cuts off at the nav bar. What's the fix?"
 - "What do I need to change so my app looks right in Always On?"
-- "Why does tab selection stop working when my detail view is a TabView?"
+- "Do I need to wrap tags in Optional when my detail view is a TabView?"
 
 ## What This Skill Provides
 
 ### Navigation Primitives
 - A decision tree between `TabView(.verticalPage)`, `NavigationSplitView`, and `NavigationStack`, with when to avoid each
 - Page-indicator behavior beside the Digital Crown
-- The `Optional` tag gotcha when a `TabView` sits inside a `NavigationSplitView` detail
+- Why a `TabView` inside a `NavigationSplitView` detail needs no `Optional` tag wrapping
 - `matchedGeometryEffect` for shared elements that move between pages
 
 ### Toolbar Placement Rules
@@ -58,7 +58,7 @@ Questions you can ask your assistant that will draw from this skill:
 - Previewing both appearances in Xcode, and why opting out with `WKSupportsAlwaysOnDisplay` is rare and usually wrong
 
 ### Common Mistakes
-- A table of mistakes and fixes, from more than five vertical-page tabs to custom button styles that assume pre-Liquid Glass materials
+- A table of mistakes and fixes, from too many vertical-page tabs to custom button styles that assume pre-Liquid Glass materials
 
 ## Key Pattern
 
