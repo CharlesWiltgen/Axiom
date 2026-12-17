@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import fs from "node:fs";
 import {
+  CURSOR_INVOCATION_REWRITES,
   assertHostClaimRewritesFired,
   resetHostClaimRewriteTracking,
   rewriteCursorInvocations,
@@ -23,6 +24,16 @@ test("an MCP workflow rewrite that matches no canonical text is named when the b
   resetHostClaimRewriteTracking();
   rewriteCursorMcpWorkflows("Do not hand-parse `.ips` JSON unless neither axsym nor the `axiom_axsym_crash` MCP tool is available.");
   assert.throws(() => assertHostClaimRewritesFired(), (err: Error) => /\bpreset-full-ios\b/.test(err.message) && !/\bhand-parse-boundary\b/.test(err.message));
+});
+
+test("an invocation rewrite that matches no canonical text is named when the build fails", () => {
+  resetHostClaimRewriteTracking();
+  rewriteCursorInvocations("Launch the **memory-auditor** agent.");
+  const [fired] = CURSOR_INVOCATION_REWRITES.find(([pattern]) => /\\\*\\\*/.test(pattern.source))!;
+  const unfired = CURSOR_INVOCATION_REWRITES.filter(([pattern]) => pattern !== fired);
+  assert.throws(() => assertHostClaimRewritesFired(), (err: Error) =>
+    unfired.every(([pattern]) => err.message.includes(`invocation ${pattern}`)) &&
+    !err.message.includes(`invocation ${fired}`));
 });
 
 for (const name of ["xclog", "axsym", "axui", "xcprof"]) {

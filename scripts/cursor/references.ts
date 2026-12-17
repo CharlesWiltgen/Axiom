@@ -3,36 +3,33 @@ import type { VirtualFile } from "./types.ts";
 import { mcpClientNoteBodies, renderMcpClientNotes, stripMcpClientNotes, wrappedCommandFlags } from "../../axiom-mcp/src/tools/mcp-notes.ts";
 import { MCP_TOOL_NAMES } from "../../axiom-mcp/src/tools/binaries.ts";
 
+// Rewrites for Claude-only tokens that no canonical file uses today. They are not hit-tracked,
+// because they have nothing to match until a source reintroduces the token; skills.test.ts
+// exercises them so they keep working.
+const CURSOR_DEFENSIVE_REWRITES: ReadonlyArray<[RegExp, string]> = [
+  [/\bTaskOutput tool\b/g, "subagent completion results"],
+  [/\bTaskOutput\b/g, "the returned subagent result"],
+];
+
 export const CURSOR_INVOCATION_REWRITES: ReadonlyArray<[RegExp, string]> = [
-  [/`\/axiom:([a-z0-9-]+)`/g, "`/axiom-$1`"],
   [/\b(?:Automatically\s+)?Launch(?:es|ed|ing)?\s+the\s+\*\*([a-z0-9-]+)\*\*\s+agent\b/gi, "Delegate to the **$1** subagent"],
   [/\b(?:Automatically\s+)?Launch(?:es|ed|ing)?\s+(?:the\s+)?`([a-z0-9-]+)`\s+agent\b/gi, "Delegate to the `$1` subagent"],
   [/\b(?:Automatically\s+)?Launch(?:es|ed|ing)?\s+(?:the\s+)?(?!(?:the|an|a|this|that|each|appropriate|corresponding|specific)\b)([a-z0-9-]+)\s+agent\b/gi, "Delegate to the `$1` subagent"],
-  [/\bTaskOutput tool\b/g, "subagent completion results"],
-  [/\bTaskOutput\b/g, "the returned subagent result"],
   [/\bTask tool\b/g, "Cursor subagent delegation"],
-  [/\bAgent tool\b/g, "Cursor subagent delegation"],
   [/\bAgent calls\b/g, "subagent delegations"],
   [/\bAgent call\b/g, "subagent delegation"],
   [/\bthe agent's launch prompt\b/gi, "the subagent delegation prompt"],
   [/\b(?:the\s+)?auditors?['’]s? launch prompt\b/gi, "the auditor subagent delegation prompt"],
-  [/\bagent launch prompt\b/gi, "subagent delegation prompt"],
   [/\blaunch prompt\b/gi, "delegation prompt"],
   [/\bsubagent_type set to the agent name\b/g, "the matching subagent name"],
-  [/`run_in_background:\s*true`(?: parameter)?/g, "background subagent execution"],
-  [/\brun_in_background:\s*true(?: parameter)?/g, "background subagent execution"],
   [/\bLaunch Auditors\b/g, "Delegate to Auditor Subagents"],
   [/\blaunches specialized Axiom auditors\b/gi, "delegates to specialized Axiom auditor subagents"],
-  [/\blaunching agents\b/gi, "delegating to subagents"],
   [/\blaunch(?:es|ed|ing)? that specific audit agent\b/gi, "delegate to that specific audit subagent"],
   [/\blaunch(?:es|ed|ing)? the (appropriate|corresponding|specific) agent(?:\(s\)|s)?\b/gi, "delegate to the $1 subagent(s)"],
   // Lowercase only: a capitalized "Launch the Agent" is Apple's run-agent heading, not delegation.
   [/\blaunching (this|that|each|the) agent\b/g, "delegating to $1 subagent"],
-  [/\blaunched (this|that|each|the) agent\b/g, "delegated to $1 subagent"],
-  [/\blaunches (this|that|each|the) agent\b/g, "delegates to $1 subagent"],
   [/\blaunch (this|that|each|the) agent\b/g, "delegate to $1 subagent"],
   [/\bLaunch (that|each) agent\b/g, "Delegate to $1 subagent"],
-  [/\blaunch ALL of them\b/g, "delegate to all of them"],
   [/\bauditors were launched\b/gi, "auditors were delegated to"],
   [/\bAskUserQuestion tool\b/g, "ask the user directly"],
   // Cursor documents no Skill tool (cursor.com/docs/agent/tools); skills load by reading files.
@@ -164,16 +161,23 @@ const MCP_WORKFLOW_REWRITES: ReadonlyArray<HostClaimRewrite> = [
 const TRACKED_REWRITES: ReadonlyArray<HostClaimRewrite> = [...HOST_CLAIM_REWRITES, ...MCP_WORKFLOW_REWRITES, ...MCP_SCHEMA_REWRITES];
 
 const hostClaimHits = new Map<string, number>(TRACKED_REWRITES.map((rewrite) => [rewrite.id, 0]));
+const invocationHits: number[] = CURSOR_INVOCATION_REWRITES.map(() => 0);
 
 export function resetHostClaimRewriteTracking(): void {
   for (const rewrite of TRACKED_REWRITES) hostClaimHits.set(rewrite.id, 0);
+  invocationHits.fill(0);
 }
 
 /** Fail the build when a host-claim rewrite matched nothing across the whole corpus. */
 export function assertHostClaimRewritesFired(): void {
-  const dead = TRACKED_REWRITES
-    .filter((rewrite) => (hostClaimHits.get(rewrite.id) ?? 0) === 0)
-    .map((rewrite) => rewrite.id);
+  const dead = [
+    ...TRACKED_REWRITES
+      .filter((rewrite) => (hostClaimHits.get(rewrite.id) ?? 0) === 0)
+      .map((rewrite) => rewrite.id),
+    ...CURSOR_INVOCATION_REWRITES
+      .filter((_, index) => invocationHits[index] === 0)
+      .map(([pattern]) => `invocation ${pattern}`),
+  ];
   if (dead.length > 0) {
     throw new Error(
       `Cursor host-claim, MCP-workflow, or MCP-schema rewrite matched no canonical text (the canonical wording likely changed — update the pattern): ${dead.join(", ")}`,
@@ -234,9 +238,14 @@ export function rewriteCursorInvocations(content: string): string {
     /`\/axiom:([a-z0-9-]+)\s+([^`]+)`/g,
     "`/axiom:$1` $2",
   ).replace(/\/axiom:([a-z0-9-]+)/g, "/axiom-$1");
-  return CURSOR_INVOCATION_REWRITES.reduce(
+  const tracked = CURSOR_INVOCATION_REWRITES.reduce((rewritten, [pattern, replacement], index) => {
+    const next = rewritten.replace(pattern, replacement);
+    if (next !== rewritten) invocationHits[index] += 1;
+    return next;
+  }, commandArgumentsSeparated);
+  return CURSOR_DEFENSIVE_REWRITES.reduce(
     (rewritten, [pattern, replacement]) => rewritten.replace(pattern, replacement),
-    commandArgumentsSeparated,
+    tracked,
   );
 }
 
