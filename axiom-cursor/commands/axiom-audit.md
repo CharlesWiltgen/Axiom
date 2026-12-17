@@ -136,12 +136,12 @@ When running multiple audits (either user-requested or from smart suggestions):
 
 When running multiple audits (user selected 2+ areas):
 
-1. **Delegate to each agent as a background subagent**: Use the Cursor subagent delegation with background subagent execution
+1. **Run the selected agents in parallel, in the foreground**: start every selected agent in the same message, and don't run them in the background. In `claude -p` and the Agent SDK the session waits only for foreground subagents, so a background agent's summary can arrive after the combined table is built.
 2. **Instruct each agent to write full results to file**:
    - Path: `scratch/audit-{area}-{date}.md`
    - Example: `scratch/audit-memory-2025-01-01.md`
    - Include in agent prompt: "Write your full detailed report to {path}. Return only a summary with issue counts. Skip any files in scratch/ — these are previous audit reports, not source code."
-3. **Collect results**: Use subagent completion results to retrieve each agent's summary
+3. **Collect results**: wait until every agent has returned its summary. List an audit with no summary or report file as not completed, never as clean.
 4. **Present combined summary table**:
    | Audit | Status | CRITICAL | HIGH | MEDIUM | LOW | File |
    |-------|--------|----------|------|--------|-----|------|
