@@ -28,16 +28,16 @@ Diffs two Instruments `.trace` recordings with **xcprof compare** — function-l
    XCPROF_TRACE_ROOT=<dir> xcprof record --preset cpu --attach MyApp --time-limit 15s --no-prompt \
      --output <dir>/current.trace
    ```
-   MCP-only clients: `axiom_xcprof_record` with `preset: "cpu"`, `attach: "MyApp"`, `timeLimit: "15s"`, and no `output`, once for the baseline and once for the current run; skip the `mktemp -d` line (you can't set the server's environment) and keep the trace path each call returns.
+   MCP-only clients: `axiom_xcprof_record` with `preset: "cpu"`, `attach: "MyApp"`, `timeLimit: "15s"`, and no `output`, once for the baseline and once for the current run; skip the `mktemp -d` line (the server keeps traces in its own sandbox) and keep the trace path each call returns.
 
 3. **Compare.** Default output is compact JSON; add `--human` to read it:
    ```bash
-   xcprof compare baseline.trace current.trace --human
+   xcprof compare <dir>/baseline.trace <dir>/current.trace --human
    ```
    MCP-only clients: `axiom_xcprof_compare` with the two returned paths as `baseline` and `current`.
    For a CI gate, add `--fail-on-regression` (exit 3 when any function's inclusive CPU share rose ≥ `--threshold-pct`, default 5, or when both traces recorded hangs and the current one has more hangs or more severe hangs; exit 4 when the traces can't be compared; see Flags):
    ```bash
-   xcprof compare baseline.trace current.trace --fail-on-regression --threshold-pct 5
+   xcprof compare <dir>/baseline.trace <dir>/current.trace --fail-on-regression --threshold-pct 5
    ```
    MCP-only clients: `axiom_xcprof_compare` with `baseline`, `current`, `failOnRegression: true`, and `thresholdPct: 5`; a regression shows as a trailing `(xcprof exit 3: …)` line, and traces it could not compare as `(xcprof exit 4: …)`.
 
