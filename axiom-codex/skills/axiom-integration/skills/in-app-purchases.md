@@ -190,7 +190,7 @@ Before marking IAP implementation complete, **ALL** items must be verified:
 
 ### Create Configuration File
 
-1. **Xcode → File → New → File → StoreKit Configuration File**
+1. **Xcode → File → New → File from Template → StoreKit Configuration File**
 2. **Save as**: `Products.storekit` (or your app name)
 3. **Add to target**: ✅ (include in app bundle for testing)
 
@@ -912,7 +912,7 @@ rg "AppStore\.sync|Transaction\.all" --type swift
 - [ ] **Review screenshot uploaded** for each IAP product (shows purchase UI — review-only, not on App Store)
 - [ ] **IAP products attached to this version** (first submission: App Version → In-App Purchases section → Select → checkbox each product)
 - [ ] **Terms of Use + Privacy Policy links on purchase screen** (required by DPLA Schedule 2; `SubscriptionStoreView` handles this automatically)
-- [ ] Subscription terms explicit: price, period, auto-renewal, cancellation
+- [ ] Subscription title, length and price (per unit where appropriate) shown clearly next to the subscribe button (DPLA Schedule 2 §3.8(b))
 
 ---
 

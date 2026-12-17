@@ -413,7 +413,7 @@ A model isn't a pure function, so a threshold gate flaps unless you pin what you
 
 **Pin the subject.** `GenerationOptions(samplingMode: .greedy)` produces the same output for the same input — verified byte-identical across runs. Use it in `subject(from:)` for a stable regression signal, even though production uses default sampling. (Seeded `.random(top:seed:)` is explicitly "best effort" per Apple, not a guarantee.) Then, separately, run the suite a few times at *production* settings once, to learn how much the user-visible output actually varies.
 
-**You cannot pin the judge.** `ModelJudgeEvaluator` accepts only a model — there is no public API to hand it `GenerationOptions`. A model-as-judge stays a nondeterminism source even when the subject is greedy. This is the honest headline: *the subject can be made deterministic; the judge cannot.*
+**The evaluator does not pin the judge.** `ModelJudgeEvaluator` accepts only a model and has no `GenerationOptions` parameter, so nothing in its API pins the judge's sampling. Treat a model-as-judge as a nondeterminism source even when the subject is greedy. This is the honest headline: *the subject can be made deterministic; the judge has not been shown to be.*
 
 **So measure the noise floor before you pick a threshold.** Run the identical suite on unchanged code 5–10 times and look at the spread. If the metric's own standard deviation is 0.15, then 3.6 and 3.4 are the same build, and any gate finer than that will flap. Report `computeStandardDeviation` on every scored metric so the floor stays visible.
 

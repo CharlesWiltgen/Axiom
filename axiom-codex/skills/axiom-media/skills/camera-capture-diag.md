@@ -323,7 +323,7 @@ previewLayer.frame = view.bounds
 
 ### Pattern 4: Main Thread Blocking
 
-**Symptom**: UI freezes for 1-3 seconds when camera opens
+**Symptom**: UI freezes when the camera opens, for as long as `startRunning()` takes to start the session
 
 **Root cause**: `startRunning()` is a blocking call executed on main thread
 

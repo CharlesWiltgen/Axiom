@@ -320,7 +320,7 @@ let response = try await session.respond(
 )
 ```
 
-2. **Accept that you cannot pin the judge.** `ModelJudgeEvaluator` accepts only a `LanguageModel` — there is no public API to hand it `GenerationOptions`. A model-as-judge stays a nondeterminism source even when the subject is greedy.
+2. **Treat the judge as unpinned.** `ModelJudgeEvaluator` accepts only a `LanguageModel` and has no `GenerationOptions` parameter, so nothing in its API pins the judge's sampling. Treat a model-as-judge as a nondeterminism source even when the subject is greedy.
 
 3. **Measure the noise floor, then gate above it.** Run the identical suite 5–10 times on unchanged code and look at the spread. If the metric's own standard deviation is 0.15, then 3.6 and 3.4 are the *same build*. Threshold and dataset-size guidance: `axiom-ai (skills/foundation-models-evaluations.md)`.
 

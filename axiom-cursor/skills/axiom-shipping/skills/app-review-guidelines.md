@@ -32,7 +32,7 @@ Verified against Apple's published guidelines (October 16, 2026 revision).
 | 2.1 | App Completeness — no crashes, broken links, placeholders, missing demo accounts |
 | 2.2 | Beta/Demo/Trial — demos, betas, and trials belong on TestFlight, not the App Store |
 | 2.3 | Accurate Metadata |
-| 2.3.1 | No hidden/undocumented features; no misleading descriptions |
+| 2.3.1 | No misleading marketing, such as promoting content or services the app doesn't offer or a false price; describe new features in the review notes |
 | 2.3.2 | Description, screenshots, and previews must say which featured items require additional purchases |
 | 2.3.3 | Screenshots must reflect actual app experience on correct device |
 | 2.3.5 | Use accurate App Store category |
@@ -51,6 +51,7 @@ Verified against Apple's published guidelines (October 16, 2026 revision).
 | 2.5.11 | SiriKit and Shortcuts — register only intents the app can handle; no ads between request and fulfillment |
 | 2.5.17 | Matter integration must use Apple's framework; third-party components CSA-certified |
 | 2.5.18 | No display advertising in extensions, App Clips, widgets, notifications, keyboards, watchOS |
+| 2.5.19 | No hidden, dormant, or undocumented features |
 
 ## Section 3: Business
 
