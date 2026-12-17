@@ -460,7 +460,18 @@ function settingsQueryForm(
   const replay = process.env.AXIOM_PROJECT_ORACLE_REPLAY;
   if (!replay) return "target";
   const { argv } = replayCapture(replay, format, target, configuration, sdk);
-  return argv.includes("-scheme") ? "scheme" : "target";
+  const destination = argv.includes("-destination")
+    ? argv[argv.indexOf("-destination") + 1]
+    : undefined;
+  const form = argv.includes("-scheme") ? "scheme" : argv.includes("-target") ? "target" : undefined;
+  const measured =
+    (form === "scheme" && (destination === undefined || destination === "generic/platform=iOS")) ||
+    (form === "target" && destination === undefined);
+  assert.ok(
+    measured,
+    `No measured ONLY_ACTIVE_ARCH value for this oracle's query form: ${argv.filter((a) => a.startsWith("-")).join(" ")} (destination ${destination ?? "none"})`,
+  );
+  return form!;
 }
 
 function captureWorkflowSettings(
