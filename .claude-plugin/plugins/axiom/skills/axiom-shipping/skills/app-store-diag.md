@@ -198,7 +198,7 @@ axsym crash --format=summary <path-to-ips>
 #   swift_concurrency_violation → @MainActor violation only reproducing on review hardware
 #   jetsam_oom → reviewer hit a memory ceiling your internal test devices didn't
 #   watchdog_termination → launch or main-thread hang past the watchdog's time allowance (0x8badf00d)
-#   code_signing_killed → certificate/provisioning issue (not a code bug)
+#   code_signing_killed → despite the name, a watchOS background-task kill (0xc51bad0X: too much CPU or time), not a signing problem
 #   (the Crashes organizer omits jetsam, watchdog, and invalid code-signature events; those
 #   come from the reviewer's attached log or a device)
 
