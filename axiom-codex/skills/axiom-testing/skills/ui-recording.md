@@ -158,7 +158,7 @@ Test plans allow running the same tests across multiple configurations.
 
 ### Creating a Test Plan
 
-1. **File → New → File → Test Plan**
+1. **File → New → File from Template → Test Plan**
 2. Add test targets
 3. Configure configurations
 

@@ -473,8 +473,8 @@
     },
     {
       "path": "skills/axiom-ai/skills/foundation-models-evaluations-ref.md",
-      "sha256": "847f965140a888216f672a3c1ad3af8c734e1c49664cdd336adaba014fc2b87a",
-      "bytes": 39900
+      "sha256": "8d416f2922da122b364b65b89d3fc509086199575746d706694c130222ce3059",
+      "bytes": 39872
     },
     {
       "path": "skills/axiom-ai/skills/foundation-models-evaluations.md",
@@ -1788,8 +1788,8 @@
     },
     {
       "path": "skills/axiom-testing/skills/ui-recording.md",
-      "sha256": "347f9ff39e502f710445c2ab28e6eced14a6e622c0bdd9a6b5aafa429c72a3f2",
-      "bytes": 11404
+      "sha256": "5a7f58343eb3274877e76ca164b3bde5e13e971895148e8718eb8788425e2ea0",
+      "bytes": 11418
     },
     {
       "path": "skills/axiom-testing/skills/ui-testing.md",
@@ -1979,7 +1979,7 @@
   ],
   "totals": {
     "files": 395,
-    "bytes": 8600393
+    "bytes": 8600379
   },
   "excludedMirrors": 32,
   "classes": {
