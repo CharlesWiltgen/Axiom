@@ -20,15 +20,15 @@ Diffs two Instruments `.trace` recordings with **xcprof compare** — function-l
 
 2. **Get two traces.** Either the user already has `baseline.trace` + `current.trace`, or capture them. Both recordings MUST exercise the **same workload** (same UI flow / benchmark), or the deltas measure workload differences, not regressions:
    ```bash
-   export XCPROF_TRACE_ROOT="$(mktemp -d)"
+   mktemp -d   # <dir> below is the path it prints
    # before-revision build, exercise the hot path:
-   xcprof record --preset cpu --attach MyApp --time-limit 15s --no-prompt \
-     --output "$XCPROF_TRACE_ROOT/baseline.trace"
+   XCPROF_TRACE_ROOT=<dir> xcprof record --preset cpu --attach MyApp --time-limit 15s --no-prompt \
+     --output <dir>/baseline.trace
    # after-revision build, exercise the SAME path:
-   xcprof record --preset cpu --attach MyApp --time-limit 15s --no-prompt \
-     --output "$XCPROF_TRACE_ROOT/current.trace"
+   XCPROF_TRACE_ROOT=<dir> xcprof record --preset cpu --attach MyApp --time-limit 15s --no-prompt \
+     --output <dir>/current.trace
    ```
-   MCP-only clients: `axiom_xcprof_record` with `preset: "cpu"`, `attach: "MyApp"`, `timeLimit: "15s"`, and no `output`, once for the baseline and once for the current run; skip the export line (you can't set the server's environment) and keep the trace path each call returns.
+   MCP-only clients: `axiom_xcprof_record` with `preset: "cpu"`, `attach: "MyApp"`, `timeLimit: "15s"`, and no `output`, once for the baseline and once for the current run; skip the `mktemp -d` line (you can't set the server's environment) and keep the trace path each call returns.
 
 3. **Compare.** Default output is compact JSON; add `--human` to read it:
    ```bash

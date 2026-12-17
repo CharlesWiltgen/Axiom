@@ -17,19 +17,21 @@ For interactive (GUI) comparison, Instruments in Xcode 27 has built-in **Run Com
 The diff is only meaningful when **both recordings exercise the same workload** — drive the identical user flow (a UI test, a benchmark entry point, a scripted CLI run) both times, or the deltas measure workload differences, not code regressions.
 
 ```bash
-export XCPROF_TRACE_ROOT="$(mktemp -d)"   # sandbox the output
+mktemp -d   # sandbox for both traces; <dir> below is the path it prints
 
 # 1. Baseline — build the BEFORE revision, record while exercising the hot path.
-xcprof record --preset cpu --attach MyApp --time-limit 15s --no-prompt \
-  --output "$XCPROF_TRACE_ROOT/baseline.trace"
+XCPROF_TRACE_ROOT=<dir> xcprof record --preset cpu --attach MyApp --time-limit 15s --no-prompt \
+  --output <dir>/baseline.trace
 
 # 2. Make the change (or check out the PR), rebuild, record the SAME flow.
-xcprof record --preset cpu --attach MyApp --time-limit 15s --no-prompt \
-  --output "$XCPROF_TRACE_ROOT/current.trace"
+XCPROF_TRACE_ROOT=<dir> xcprof record --preset cpu --attach MyApp --time-limit 15s --no-prompt \
+  --output <dir>/current.trace
 
 # 3. Compare.
-xcprof compare "$XCPROF_TRACE_ROOT/baseline.trace" "$XCPROF_TRACE_ROOT/current.trace" --human
+xcprof compare <dir>/baseline.trace <dir>/current.trace --human
 ```
+
+Write the directory into every command: a rebuild runs between the two recordings, and an `export` does not survive from one shell command to the next.
 
 ## Reading the Output
 
