@@ -14,7 +14,7 @@ Use when you're experiencing:
 - Black or frozen camera preview
 - Black preview with **no error at all** — no exception, no log, and setup appeared to succeed
 - Camera worked, then went black mid-session and stayed black until relaunch
-- UI freezes for 1–3 seconds when opening the camera
+- UI freezes when opening the camera
 - Camera freezes during a phone call or in Split View
 - Preview or captured photo rotated 90 degrees
 - Front camera photo doesn't match the mirrored preview
