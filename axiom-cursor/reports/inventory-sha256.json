@@ -73,8 +73,8 @@
     },
     {
       "path": "agents/health-check.md",
-      "sha256": "d17a4fb0d18158af2143047c77989a7ad655b0ac1f64bd1a79bda3c8988cb888",
-      "bytes": 12109
+      "sha256": "e50a7ffe055e26547bee5f2ddc470292da2308aab660c03f4fad8243e43bdd76",
+      "bytes": 11962
     },
     {
       "path": "agents/iap-auditor.md",
@@ -113,8 +113,8 @@
     },
     {
       "path": "agents/performance-profiler.md",
-      "sha256": "b5b8a25528f77b757176235ef4f6ec1669e08da7088a36257613bcba042f4207",
-      "bytes": 19130
+      "sha256": "e045c57e11ddc92d91b5e8e4f4940f8527e2d3164d17f903a544cbe723a3cf04",
+      "bytes": 19115
     },
     {
       "path": "agents/resize-auditor.md",
@@ -248,8 +248,8 @@
     },
     {
       "path": "commands/axiom-audit.md",
-      "sha256": "76f6471a19b826a83e6f8edbcc90f6dd714a37222310de49bab06de98879223a",
-      "bytes": 15701
+      "sha256": "c6006f12afffa6a66e26eccaa9ff5473775007502b4035eade12a81661031055",
+      "bytes": 15584
     },
     {
       "path": "commands/axiom-compare-traces.md",
@@ -1979,7 +1979,7 @@
   ],
   "totals": {
     "files": 395,
-    "bytes": 8599952
+    "bytes": 8599673
   },
   "excludedMirrors": 32,
   "classes": {

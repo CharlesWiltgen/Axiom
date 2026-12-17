@@ -127,7 +127,7 @@ If the user says "skip X" or "exclude X", remove that auditor from the run list.
 
 Dispatch one subagent delegation per auditor selected in Phase 1. Do not merge auditors, skip them, or run their scans inline. N selected → N subagent delegations in parallel.
 
-Issue every selected auditor's subagent delegation in the same message, so they run in parallel. Run them in the foreground, not in the background: in `claude -p` and the Agent SDK this agent waits only for foreground subagents, so a background auditor's report can arrive after Phase 3 has already run.
+Issue every selected auditor's subagent delegation in the same message, so they run in parallel. Wait for every auditor to return its report before Phase 3.
 
 Today's date tag for filenames: use ISO format `YYYY-MM-DD`.
 

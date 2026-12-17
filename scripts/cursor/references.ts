@@ -21,7 +21,6 @@ export const CURSOR_INVOCATION_REWRITES: ReadonlyArray<[RegExp, string]> = [
   [/\bsubagent_type set to the agent name\b/g, "the matching subagent name"],
   [/`run_in_background:\s*true`(?: parameter)?/g, "background subagent execution"],
   [/\brun_in_background:\s*true(?: parameter)?/g, "background subagent execution"],
-  [/\bLaunch each agent in background\b/gi, "Delegate to each agent as a background subagent"],
   [/\bLaunch Auditors\b/g, "Delegate to Auditor Subagents"],
   [/\blaunches specialized Axiom auditors\b/gi, "delegates to specialized Axiom auditor subagents"],
   [/\blaunching agents\b/gi, "delegating to subagents"],
@@ -97,6 +96,8 @@ interface HostClaimRewrite {
  * silent rot into a build failure.
  */
 const HOST_CLAIM_REWRITES: ReadonlyArray<HostClaimRewrite> = [
+  { id: "health-check-foreground-claim", pattern: /Run them in the foreground, not in the background: in `claude -p` and the Agent SDK this agent waits only for foreground subagents, so a background auditor's report can arrive after Phase 3 has already run\./g, replacement: "Wait for every auditor to return its report before Phase 3." },
+  { id: "audit-foreground-claim", pattern: /and don't run them in the background\. In `claude -p` and the Agent SDK the session waits only for foreground subagents, so a background agent's summary can arrive after the combined table is built\./g, replacement: "and wait for every one to return its summary before building the combined table." },
   { id: "axui-invocation", pattern: /<!-- AXIOM_AXUI_INVOCATION_BEGIN -->[\s\S]*?<!-- AXIOM_AXUI_INVOCATION_END -->/g, replacement: CURSOR_AXUI_SETUP },
   ...WRAPPED_BINARIES.map((tool) => ({
     id: `${tool}-front-ends`,
@@ -145,7 +146,7 @@ const MCP_WORKFLOW_REWRITES: ReadonlyArray<HostClaimRewrite> = [
   { id: "command-v-check", pattern: new RegExp(`command -v ${WRAPPED_BINARY_PATTERN}\\b`, "g"), replacement: "confirm the required Axiom MCP tool is available" },
   { id: "hand-parse-boundary", pattern: /Do not hand-parse `\.ips` JSON unless neither axsym nor the `axiom_axsym_crash` MCP tool is available\./g, replacement: CURSOR_MCP_MISSING_TOOL_BOUNDARY },
   { id: "check-for-axsym", pattern: /^1\. Check for axsym:$/gm, replacement: "1. Use the `axiom_axsym_crash` MCP tool:" },
-  { id: "export-trace-root", pattern: /^mktemp -d$/gm, replacement: "Use the MCP server's default trace sandbox, or pass a reviewed path in `output`." },
+  { id: "export-trace-root", pattern: /^```bash\nmktemp -d\n```$/gm, replacement: "Use the MCP server's default trace sandbox, or pass a reviewed path in `output`." },
   { id: "launched-capture", pattern: /for a launched capture, `--allow-launch -- <app-path>`, terminated/g, replacement: "for a launched capture (`launch` with `allowLaunch: true`), terminated" },
   { id: "energy-device", pattern: /\(iOS\/iPadOS device only, so add `--device '<name or UDID>'`;/g, replacement: "(iOS/iPadOS device only, so pass `device: \"<name or UDID>\"`;" },
   { id: "trace-root-prefix", pattern: /Environment variables don't persist between shell commands, so an `export` does not reach the next one\. Prefix every `xcprof record` with `XCPROF_TRACE_ROOT=<the path mktemp printed>`; without it the trace lands in the current directory, usually the user's project\. Likewise, pass/g, replacement: "Pass" },
@@ -156,7 +157,7 @@ const MCP_WORKFLOW_REWRITES: ReadonlyArray<HostClaimRewrite> = [
   { id: "record-concurrency", pattern: /`xcprof record --instrument 'Swift Tasks' --instrument 'Swift Actors' --instrument 'CPU Profiler' --attach '<app>' --time-limit 10s`/g, replacement: "`axiom_xcprof_record` with `instruments: [\"Swift Tasks\", \"Swift Actors\", \"CPU Profiler\"]`, `attach: \"<app>\"`, and `timeLimit: \"10s\"`" },
   { id: "record-preset-full", pattern: /`xcprof record --preset full --attach '<app>'`/g, replacement: "`axiom_xcprof_record` with `preset: \"full\"` and `attach: \"<app>\"`" },
   { id: "preset-full-ios", pattern: /`--preset full-ios`/g, replacement: "`preset: \"full-ios\"`" },
-  { id: "launch-from-startup", pattern: /^- \*\*Launch from startup\*\*[^\n]*/gm, replacement: "- **Launch from startup** — call `axiom_xcprof_record` with `launch: [\"<app-path>\"]` and `allowLaunch: true`; add `device: \"<booted-udid>\"` for a simulator. Launch is gated, so follow the consent rule below." },
+  { id: "launch-from-startup", pattern: /^- \*\*Launch from startup\*\*[^\n]*/gm, replacement: "- **Launch from startup** — call `axiom_xcprof_record` with `launch: [\"<app-path>\"]` and `allowLaunch: true`; add `device: \"<sim UDID>\"` for a simulator. Launch is gated, so follow the consent rule below." },
   { id: "compare-flags", pattern: /Add `--fail-on-regression` to exit 3 for CI gating, and `--dsym` to symbolicate a single build\./g, replacement: "Set `failOnRegression: true` for CI gating, and pass `dsym: \"<path>\"` to symbolicate a single build." },
 ];
 

@@ -34,9 +34,7 @@ call the `axiom_xcprof_doctor` MCP tool
 
 Record into a session sandbox so traces are contained and the output gate is satisfied:
 
-```bash
 Use the MCP server's default trace sandbox, or pass a reviewed path in `output`.
-```
 Pass the simulator UDID printed in step 1 itself, not `$BOOTED`.
 
 ## Workflow
@@ -81,7 +79,7 @@ For SwiftUI, SwiftUI attributes only views created after the recording starts: a
 Targets and their gates:
 
 - **Attach** — `attach`, the default; no gate. Prefer it whenever the app is already running. For SwiftUI, start recording before the slow screen is built (above).
-- **Launch from startup** — call `axiom_xcprof_record` with `launch: ["<app-path>"]` and `allowLaunch: true`; add `device: "<booted-udid>"` for a simulator. Launch is gated, so follow the consent rule below.
+- **Launch from startup** — call `axiom_xcprof_record` with `launch: ["<app-path>"]` and `allowLaunch: true`; add `device: "<sim UDID>"` for a simulator. Launch is gated, so follow the consent rule below.
 - **System-wide** — `allProcesses: true` with `allowAllProcesses: true`, only when there's no single target. System-wide capture records every running app's activity, so it's gated — see the consent rule below.
 - Recording is always non-interactive over MCP; pass `device: "<sim UDID>"` when profiling a sim.
 - When unsure, set `dryRun: true` first to print the exact `xctrace` command without spawning anything.

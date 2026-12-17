@@ -136,7 +136,7 @@ When running multiple audits (either user-requested or from smart suggestions):
 
 When running multiple audits (user selected 2+ areas):
 
-1. **Run the selected agents in parallel, in the foreground**: start every selected agent in the same message, and don't run them in the background. In `claude -p` and the Agent SDK the session waits only for foreground subagents, so a background agent's summary can arrive after the combined table is built.
+1. **Run the selected agents in parallel, in the foreground**: start every selected agent in the same message, and wait for every one to return its summary before building the combined table.
 2. **Instruct each agent to write full results to file**:
    - Path: `scratch/audit-{area}-{date}.md`
    - Example: `scratch/audit-memory-2025-01-01.md`
