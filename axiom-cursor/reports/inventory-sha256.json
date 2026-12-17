@@ -818,8 +818,8 @@
     },
     {
       "path": "skills/axiom-graphics/skills/realitykit-diag.md",
-      "sha256": "68875fefe60ed34e8b350a61a2c025d51a5ce25dbd329a5123a61788fe20832e",
-      "bytes": 19281
+      "sha256": "fd33c4b001e9a22adead261bf614620d774c050af0fa5038a506ed32745c7163",
+      "bytes": 19521
     },
     {
       "path": "skills/axiom-graphics/skills/realitykit-ref.md",
@@ -1593,8 +1593,8 @@
     },
     {
       "path": "skills/axiom-shipping/skills/app-review-guidelines.md",
-      "sha256": "02fcfacfb57e63ed58db0ca855e041a5a20694c777c3dd6fa0698f71497c7466",
-      "bytes": 9236
+      "sha256": "ce1a113ed2f924a921e14050e9701f334f4bf6bb276c982623694a01fab7b303",
+      "bytes": 9304
     },
     {
       "path": "skills/axiom-shipping/skills/app-store-connect-ref.md",
@@ -1979,7 +1979,7 @@
   ],
   "totals": {
     "files": 395,
-    "bytes": 8600867
+    "bytes": 8601175
   },
   "excludedMirrors": 32,
   "classes": {

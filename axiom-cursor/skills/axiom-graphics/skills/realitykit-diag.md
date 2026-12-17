@@ -25,7 +25,7 @@ Stop and check these before reaching for any other fix. Each is the root cause o
 | Red flag | What it means | Fix |
 |----------|---------------|-----|
 | Debugging gestures/physics without `.showPhysics` on first | You're guessing blind. No visible shape = no `CollisionComponent`, full stop | Enable debug visualization, fix collision, *then* debug input/physics |
-| Model renders solid black or invisibly dark in a non-AR scene | PBR materials have no light to reflect. AR applies real-world lighting automatically; non-AR does not | Add an `ImageBasedLightComponent` (IBL) or `DirectionalLightComponent` — non-AR scenes are unlit by default. No pre-baked IBL asset? On `OS27` generate one at runtime with `SkyboxGenerator` + `ImageBasedLightTextureGenerator` (realitykit-ref Part 10) |
+| Model renders solid black or invisibly dark in a non-AR scene | PBR materials have no light to reflect. AR applies real-world lighting automatically; non-AR does not | Add an `ImageBasedLightComponent` (IBL) to a light entity plus an `ImageBasedLightReceiverComponent(imageBasedLight:)` on each entity it should light (the IBL lights only receivers), or a `DirectionalLightComponent` — non-AR scenes are unlit by default. No pre-baked IBL asset? On `OS27` generate one at runtime with `SkyboxGenerator` + `ImageBasedLightTextureGenerator` (realitykit-ref Part 10) |
 | Two entities won't collide / object won't fall onto floor | By default, bodies and colliders only interact within the *same anchor*; or you have two `.static` bodies | Same anchor + `.dynamic` (the faller) vs `.static` (the floor). Two `.static` never collide |
 | Custom component or System "does nothing" | It was never registered, so RealityKit silently ignores it | `registerComponent()` / `registerSystem()` in app init, before any scene loads |
 | Component edits don't stick | Components are value types; mutating a fetched copy is a no-op | Read-modify-write: fetch, mutate, assign back to `entity.components[...]` |
@@ -286,7 +286,9 @@ Colors, lighting, or textures look incorrect
 │        Non-AR (RealityView with no AR, macOS, previews) is UNLIT —
 │        PBR has nothing to reflect, so it renders black.
 │        Fix: add an ImageBasedLightComponent (IBL) for realistic
-│        reflections, or a DirectionalLightComponent for a simple key light.
+│        reflections, plus an ImageBasedLightReceiverComponent on each
+│        entity it should light, or a DirectionalLightComponent for a
+│        simple key light.
 │
 ├─ Is the baseColor set?
 │   └─ CHECK → PhysicallyBasedMaterial defaults to white

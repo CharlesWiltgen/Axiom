@@ -1,6 +1,6 @@
 {
   "version": "0.2.0",
-  "generatedAt": "2026-12-17T23:34:25.365Z",
+  "generatedAt": "2026-12-17T23:50:27.061Z",
   "skills": {
     "axiom-accessibility": {
       "name": "axiom-accessibility",
@@ -10885,7 +10885,7 @@
     "axiom-graphics--realitykit-diag": {
       "name": "axiom-graphics--realitykit-diag",
       "description": "Systematic diagnosis for common RealityKit issues with time-cost annotations.",
-      "content": "\n# RealityKit Diagnostics\n\nSystematic diagnosis for common RealityKit issues with time-cost annotations.\n\n## When to Use This Diagnostic Skill\n\nUse this skill when:\n- Entity added but not visible in the scene\n- AR anchor not tracking or content floating\n- Tap/drag gestures not responding on 3D entities\n- Frame rate dropping or stuttering\n- Material looks wrong (too dark, too bright, incorrect colors)\n- Multiplayer entities not syncing across devices\n- Physics bodies not colliding or passing through each other\n\nFor RealityKit architecture patterns and best practices, see `axiom-graphics (skills/realitykit.md)`. For API reference, see `axiom-graphics (skills/realitykit-ref.md)`.\n\n---\n\n## Red Flags\n\nStop and check these before reaching for any other fix. Each is the root cause of a whole class of \"RealityKit doesn't work\" reports.\n\n| Red flag | What it means | Fix |\n|----------|---------------|-----|\n| Debugging gestures/physics without `.showPhysics` on first | You're guessing blind. No visible shape = no `CollisionComponent`, full stop | Enable debug visualization, fix collision, *then* debug input/physics |\n| Model renders solid black or invisibly dark in a non-AR scene | PBR materials have no light to reflect. AR applies real-world lighting automatically; non-AR does not | Add an `ImageBasedLightComponent` (IBL) or `DirectionalLightComponent` — non-AR scenes are unlit by default. No pre-baked IBL asset? On `OS27` generate one at runtime with `SkyboxGenerator` + `ImageBasedLightTextureGenerator` (realitykit-ref Part 10) |\n| Two entities won't collide / object won't fall onto floor | By default, bodies and colliders only interact within the *same anchor*; or you have two `.static` bodies | Same anchor + `.dynamic` (the faller) vs `.static` (the floor). Two `.static` never collide |\n| Custom component or System \"does nothing\" | It was never registered, so RealityKit silently ignores it | `registerComponent()` / `registerSystem()` in app init, before any scene loads |\n| Component edits don't stick | Components are value types; mutating a fetched copy is a no-op | Read-modify-write: fetch, mutate, assign back to `entity.components[...]` |\n| Intermittent crash / stale entity in a System | You stored an `Entity` reference that got removed | Never cache entities in a System — re-run the `EntityQuery` every frame |\n\n---\n\n## Mandatory First Step: Enable Debug Visualization\n\n**Time cost**: 10 seconds vs hours of blind debugging\n\n```swift\n// In your RealityView or ARView setup\n#if DEBUG\n// Xcode: Debug → Attach to Process → Show RealityKit Statistics\n// Or enable in code:\narView.debugOptions = [\n    .showStatistics,       // Entity count, draw calls, FPS\n    .showPhysics,          // Collision shapes\n    .showAnchorOrigins,    // Anchor positions\n    .showAnchorGeometry    // Detected plane geometry\n]\n#endif\n```\n\nIf you can't see collision shapes with `.showPhysics`, your `CollisionComponent` is missing or misconfigured. **Fix collision before debugging gestures or physics.**\n\n---\n\n## Symptom 1: Entity Not Visible\n\n**Time saved**: 30-60 min → 2-5 min\n\n```\nEntity added but nothing appears\n│\n├─ Is the entity added to the scene?\n│   └─ NO → Add to RealityView content:\n│        content.add(entity)\n│        ✓ Entities must be in the scene graph to render\n│\n├─ Does the entity have a ModelComponent?\n│   └─ NO → Add mesh and material:\n│        entity.components[ModelComponent.self] = ModelComponent(\n│            mesh: .generateBox(size: 0.1),\n│            materials: [SimpleMaterial(color: .red, isMetallic: false)]\n│        )\n│        ✓ Bare Entity is invisible — it's just a container\n│\n├─ Is the entity's scale zero or nearly zero?\n│   └─ CHECK → Print: entity.scale\n│        USD models may import with unexpected scale.\n│        Try: entity.scale = SIMD3(repeating: 0.01) if a centimeter-authored\n│        model renders 100× too large; scale up if it is tiny\n│\n├─ Is the entity behind the camera?\n│   └─ CHECK → Print: entity.position(relativeTo: nil)\n│        In RealityKit, -Z is forward (toward screen).\n│        Try: entity.position = SIMD3(0, 0, -0.5) (half meter in front)\n│\n├─ Is the entity inside another object?\n│   └─ CHECK → Move to a known visible position:\n│        entity.position = SIMD3(0, 0, -1)\n│\n├─ Is the entity's isEnabled set to false?\n│   └─ CHECK → entity.isEnabled = true\n│        Also check parent: entity.isEnabledInHierarchy\n│\n├─ Is the entity on an untracked anchor?\n│   └─ CHECK → Verify anchor is tracking:\n│        entity.isAnchored (should be true)\n│        If using plane anchor, ensure surface is detected first\n│\n└─ Is the material transparent or OcclusionMaterial?\n    └─ CHECK → Inspect material:\n         If using PhysicallyBasedMaterial, check baseColor is not black\n         If using blending = .transparent, check opacity > 0\n```\n\n### Quick Diagnostic\n\n```swift\nfunc diagnoseVisibility(_ entity: Entity) {\n    print(\"Name: \\(entity.name)\")\n    print(\"Is enabled: \\(entity.isEnabled)\")\n    print(\"In hierarchy: \\(entity.isEnabledInHierarchy)\")\n    print(\"Is anchored: \\(entity.isAnchored)\")\n    print(\"Position (world): \\(entity.position(relativeTo: nil))\")\n    print(\"Scale: \\(entity.scale)\")\n    print(\"Has model: \\(entity.components[ModelComponent.self] != nil)\")\n    print(\"Children: \\(entity.children.count)\")\n}\n```\n\n---\n\n## Symptom 2: Anchor Not Tracking\n\n**Time saved**: 20-45 min → 3-5 min\n\n```\nAR content not appearing or floating\n│\n├─ Is the AR session running?\n│   └─ For RealityView, AR runs automatically\n│       For ARView, check: arView.session.isRunning\n│\n├─ Is SpatialTrackingSession configured?\n│   └─ CHECK → Ensure tracking modes requested:\n│        let config = SpatialTrackingSession.Configuration(\n│            tracking: [.plane, .object])\n│        let result = await session.run(config)\n│        if let notSupported = result {\n│            // Handle unsupported modes\n│        }\n│\n├─ Is the anchor type appropriate for the environment?\n│   ├─ .plane(.horizontal) → Need a flat surface visible to camera\n│   ├─ .plane(.vertical) → Need a wall visible to camera\n│   ├─ .image → Image must be in \"AR Resources\" asset catalog\n│   ├─ .face → Front camera required (not rear)\n│   └─ .body → Full body must be visible\n│\n├─ Is minimumBounds too large?\n│   └─ CHECK → Reduce minimum bounds:\n│        AnchorEntity(.plane(.horizontal, classification: .any,\n│            minimumBounds: SIMD2(0.1, 0.1)))  // Smaller = detects sooner\n│\n├─ Is the device supported?\n│   └─ CHECK → Face tracking requires TrueDepth camera\n│\n└─ Is the environment adequate?\n    └─ CHECK → AR needs:\n         - Adequate lighting (not too dark)\n         - Textured surfaces (not blank walls)\n         - Stable device position during initial detection\n```\n\n---\n\n## Symptom 3: Gesture Not Responding\n\n**Time saved**: 15-30 min → 2-3 min\n\n```\nTap/drag on entity does nothing\n│\n├─ Does the entity have a CollisionComponent?\n│   └─ NO → Add collision shapes:\n│        entity.generateCollisionShapes(recursive: true)\n│        // or manual:\n│        entity.components[CollisionComponent.self] = CollisionComponent(\n│            shapes: [.generateBox(size: SIMD3(0.1, 0.1, 0.1))])\n│        ✓ Collision shapes are REQUIRED for gesture hit testing\n│\n├─ [visionOS] Does the entity have InputTargetComponent?\n│   └─ NO → Add it:\n│        entity.components[InputTargetComponent.self] = InputTargetComponent()\n│        ✓ Required on visionOS for gesture input\n│\n├─ Is the gesture attached to the RealityView?\n│   └─ CHECK → Gesture must be on the view, not the entity:\n│        RealityView { content in ... }\n│            .gesture(TapGesture().targetedToAnyEntity().onEnded { ... })\n│\n├─ Is the collision shape large enough to hit?\n│   └─ CHECK → Enable .showPhysics to see shapes\n│        Shapes too small = hard to tap.\n│        Try: .generateBox(size: SIMD3(repeating: 0.1)) minimum\n│\n├─ Is the entity behind another entity?\n│   └─ CHECK → Front entities may block gestures on back entities\n│        Ensure collision is on the intended target\n│\n└─ Is the entity enabled?\n    └─ CHECK → entity.isEnabled must be true\n         Disabled entities don't receive input\n```\n\n### Quick Diagnostic\n\n```swift\nfunc diagnoseGesture(_ entity: Entity) {\n    print(\"Has collision: \\(entity.components[CollisionComponent.self] != nil)\")\n    print(\"Has input target: \\(entity.components[InputTargetComponent.self] != nil)\")\n    print(\"Is enabled: \\(entity.isEnabled)\")\n    print(\"Is anchored: \\(entity.isAnchored)\")\n\n    if let collision = entity.components[CollisionComponent.self] {\n        print(\"Collision shapes: \\(collision.shapes.count)\")\n    }\n}\n```\n\n---\n\n## Symptom 4: Performance Problems\n\n**Time saved**: 1-3 hours → 10-20 min\n\n```\nFrame rate dropping or stuttering\n│\n├─ How many entities are in the scene?\n│   └─ CHECK → Print entity count:\n│        var count = 0\n│        func countEntities(_ entity: Entity) {\n│            count += 1\n│            for child in entity.children { countEntities(child) }\n│        }\n│        Under 100: unlikely to be entity count\n│        100-500: review for optimization\n│        500+: definitely needs optimization\n│\n├─ Are mesh/material resources shared?\n│   └─ NO → Share resources across identical entities:\n│        let sharedMesh = MeshResource.generateBox(size: 0.05)\n│        let sharedMaterial = SimpleMaterial(color: .white, isMetallic: false)\n│        // Reuse for all instances\n│        ✓ RealityKit batches entities with identical resources\n│\n├─ Is a System creating components every frame?\n│   └─ CHECK → Look for allocations in update():\n│        Creating ModelComponent, CollisionComponent, or materials\n│        every frame causes allocation churn.\n│        Cache resources, only update when values change.\n│\n├─ Are collision shapes mesh-based?\n│   └─ CHECK → Replace generateCollisionShapes(recursive: true)\n│        with simple shapes (box, sphere, capsule) for dynamic entities\n│\n├─ Is generateCollisionShapes called repeatedly?\n│   └─ CHECK → Call once during setup, not every frame\n│\n├─ Are there too many physics bodies?\n│   └─ CHECK → Dynamic bodies are most expensive.\n│        Convert distant/static objects to .static mode.\n│        Remove physics from non-interactive entities.\n│\n└─ Is the model polygon count too high?\n    └─ CHECK → Decimate models for real-time use.\n         Target: <100K triangles total for mobile AR.\n         Use LOD (Level of Detail) for distant objects.\n```\n\n---\n\n## Symptom 5: Material Looks Wrong\n\n**Time saved**: 15-45 min → 5-10 min\n\n```\nColors, lighting, or textures look incorrect\n│\n├─ Is the scene too dark, or models solid black?\n│   └─ AR vs non-AR is the rule:\n│        AR sessions apply real-world lighting automatically.\n│        Non-AR (RealityView with no AR, macOS, previews) is UNLIT —\n│        PBR has nothing to reflect, so it renders black.\n│        Fix: add an ImageBasedLightComponent (IBL) for realistic\n│        reflections, or a DirectionalLightComponent for a simple key light.\n│\n├─ Is the baseColor set?\n│   └─ CHECK → PhysicallyBasedMaterial defaults to white\n│        material.baseColor = .init(tint: .red)\n│        If using a texture, verify it loaded:\n│        try await TextureResource(named: \"albedo\")\n│\n├─ Is metallic set incorrectly?\n│   └─ CHECK → metallic = 1.0 makes surfaces mirror-like\n│        Most real objects: metallic = 0.0\n│        Only metals (gold, silver, chrome): metallic = 1.0\n│\n├─ Is the texture semantic wrong?\n│   └─ CHECK → Use correct semantic:\n│        .color for albedo/baseColor textures\n│        .raw for data textures (metallic, roughness)\n│        .normal for normal maps\n│        .hdrColor for HDR textures\n│\n├─ Is the model upside down or inside out?\n│   └─ CHECK → Try:\n│        material.faceCulling = .none (shows both sides)\n│        If that fixes it, the model normals are flipped\n│\n└─ Is blending/transparency unexpected?\n    └─ CHECK → material.blending\n         Default is .opaque\n         For transparency: .transparent(opacity: ...)\n```\n\n---\n\n## Symptom 6: Physics Not Working\n\n**Time saved**: 20-40 min → 5-10 min\n\n```\nObjects pass through each other or don't collide\n│\n├─ Do both entities have CollisionComponent?\n│   └─ NO → Both sides of a collision need CollisionComponent\n│\n├─ Does the moving entity have PhysicsBodyComponent?\n│   └─ NO → Add physics body:\n│        entity.components[PhysicsBodyComponent.self] = PhysicsBodyComponent(\n│            mode: .dynamic)\n│\n├─ Are collision groups/filters configured correctly?\n│   └─ CHECK → Entities must be in compatible groups:\n│        Default: group = .default, mask = .all\n│        If using custom groups, verify mask includes the other group\n│\n├─ Is the physics mode correct?\n│   ├─ Two .static bodies → Never collide (both immovable)\n│   ├─ .dynamic + .static → Correct (common setup)\n│   ├─ .dynamic + .dynamic → Both move on collision\n│   └─ .kinematic + .dynamic → Kinematic pushes dynamic\n│\n├─ Is the collision shape appropriate?\n│   └─ CHECK → .showPhysics debug option\n│        Shape may be too small, offset, or wrong type\n│\n└─ Are entities on different anchors?\n    └─ CHECK → \"By default, physics bodies and colliders affect only\n         entities that share the same anchor\" (AnchorEntity docs)\n         Move entities under the same anchor for physics interaction\n```\n\n---\n\n## Symptom 7: Multiplayer Sync Issues\n\n**Time saved**: 30-60 min → 10-15 min\n\n```\nEntities not appearing on other devices\n│\n├─ Does the entity have SynchronizationComponent?\n│   └─ NO → Add it:\n│        entity.components[SynchronizationComponent.self] =\n│            SynchronizationComponent()\n│\n├─ Is the MultipeerConnectivityService set up?\n│   └─ CHECK → Verify MCSession is connected before syncing\n│\n├─ Are custom components Codable?\n│   └─ NO → Non-Codable components don't sync\n│        struct MyComponent: Component, Codable { ... }\n│\n├─ Does the entity have an owner?\n│   └─ CHECK → Only the owner can modify synced properties\n│        Request ownership before modifying:\n│        entity.requestOwnership { result in ... }\n│\n└─ Is the entity anchored?\n    └─ CHECK → Unanchored entities may not sync position correctly\n         Use a shared world anchor for reliable positioning\n```\n\n---\n\n## Common Mistakes\n\n| Mistake | Time Cost | Fix |\n|---------|-----------|-----|\n| No CollisionComponent on interactive entity | 15-30 min | `entity.generateCollisionShapes(recursive: true)` |\n| Missing InputTargetComponent on visionOS | 10-20 min | Add `InputTargetComponent()` |\n| Gesture on wrong view (not RealityView) | 10-15 min | Attach `.gesture()` to `RealityView` |\n| Entity scale wrong for USD model | 15-30 min | Check units: meters vs centimeters |\n| No lighting in non-AR scene | 10-20 min | Add `DirectionalLightComponent` |\n| Storing entity refs in System | 30-60 min crash debugging | Query with `EntityQuery` each frame |\n| Components not registered | 10-15 min | Call `registerComponent()` in app init |\n| Systems not registered | 10-15 min | Call `registerSystem()` before scene load |\n| Physics across different anchors | 20-40 min | Put interacting entities under same anchor |\n| Calling generateCollisionShapes every frame | Performance degradation | Call once during setup |\n| Soft shadows not appearing despite `lightSize` `OS27` | 10-20 min | `Shadow.quality` must be `.medium` or `.high` — `.low` always renders hard shadows |\n| Treating `computePath` nil and empty alike `OS27` | 10-15 min | nil = no valid path exists; empty array = already at destination |\n| `import RealityCoreRenderer` / `ShaderGraph` / `RealityCoreDeformation` / `RealityCoreTextureProcessing` `OS27` | 5-10 min | Hard compile error (\"implementation detail of 'RealityKit'\"). Use `import RealityKit`. Note `import ComputeGraph` **is** correct — it is a real framework |\n| Autocompleted `LowLevelMesh` where `LowLevelMeshResource` was meant (or the reverse) `OS27` | 20-40 min | Near-identical names, unrelated APIs. The 26-era types are entity-attached; the 27 `*Resource` types belong to the standalone renderer. If it takes an `Entity`, it is the 26-era one |\n| `try graph.validate()` on a `ShaderGraph` `OS27` | 5-10 min | `validate()` returns `Bool`, not throws. Ignoring the result accepts a broken graph silently |\n\n---\n\n## Diagnostic Quick Reference\n\n| Symptom | First Check | Time Saved |\n|---------|-------------|------------|\n| Not visible | Has ModelComponent? Scale > 0? Async load resolved before add? | 30-60 min |\n| No gesture response | `.showPhysics` shows a shape? (no shape = no CollisionComponent) | 15-30 min |\n| Not tracking | Anchor type matches environment? | 20-45 min |\n| Frame drops | Entity count? Resource sharing? | 1-3 hours |\n| Renders black / too dark | Non-AR scene with no light? (AR lights automatically) | 15-45 min |\n| No collision | Same anchor? Both have CollisionComponent? `.dynamic`+`.static`? | 20-40 min |\n| No sync | SynchronizationComponent? Codable? | 30-60 min |\n| Sim OK, device crash | Metal features? Texture format? | 15-30 min |\n\n---\n\n## Symptom 8: Works in Simulator, Crashes on Device\n\n**Time cost**: 15-30 min (often misdiagnosed as model issue)\n\n```\nQ1: Is the crash a Metal error (MTLCommandBuffer, shader compilation)?\n├─ YES → Simulator translates Metal calls to the Mac's GPU and exposes\n│   Apple-family-2-level capabilities; the device runs its own Apple GPU\n│   Common causes:\n│   - Custom Metal shaders with unsupported features\n│   - Texture formats not supported on device GPU\n│   - Exceeding device texture size limits\n│   Fix: Check device GPU family, use supported formats\n│\n└─ NO → Check next\n\nQ2: Is it an out-of-memory crash?\n├─ YES → Simulator has more RAM available\n│   Common: Large USDZ files with uncompressed textures\n│   Fix: Compress textures, reduce polygon count, use LOD\n│   Check: USDZ file size (keep < 50MB for reliable loading)\n│\n└─ NO → Check next\n\nQ3: Is it an AR-related crash (camera, tracking)?\n├─ YES → Simulator has no real camera/sensors\n│   Fix: Test AR features on device only, use simulator for UI/layout\n│\n└─ NO → Check device capabilities\n    - LiDAR for scene reconstruction\n    - TrueDepth for face tracking\n```\n\n---\n\n## Resources\n\n**WWDC**: 2019-603, 2019-605, 2023-10080, 2024-10103, 2026-279\n\n**Docs**: /realitykit, /realitykit/entity, /realitykit/collisioncomponent, /realitykit/physicsbodycomponent\n\n**Skills**: axiom-graphics (skills/realitykit.md), axiom-graphics (skills/realitykit-ref.md)\n",
+      "content": "\n# RealityKit Diagnostics\n\nSystematic diagnosis for common RealityKit issues with time-cost annotations.\n\n## When to Use This Diagnostic Skill\n\nUse this skill when:\n- Entity added but not visible in the scene\n- AR anchor not tracking or content floating\n- Tap/drag gestures not responding on 3D entities\n- Frame rate dropping or stuttering\n- Material looks wrong (too dark, too bright, incorrect colors)\n- Multiplayer entities not syncing across devices\n- Physics bodies not colliding or passing through each other\n\nFor RealityKit architecture patterns and best practices, see `axiom-graphics (skills/realitykit.md)`. For API reference, see `axiom-graphics (skills/realitykit-ref.md)`.\n\n---\n\n## Red Flags\n\nStop and check these before reaching for any other fix. Each is the root cause of a whole class of \"RealityKit doesn't work\" reports.\n\n| Red flag | What it means | Fix |\n|----------|---------------|-----|\n| Debugging gestures/physics without `.showPhysics` on first | You're guessing blind. No visible shape = no `CollisionComponent`, full stop | Enable debug visualization, fix collision, *then* debug input/physics |\n| Model renders solid black or invisibly dark in a non-AR scene | PBR materials have no light to reflect. AR applies real-world lighting automatically; non-AR does not | Add an `ImageBasedLightComponent` (IBL) to a light entity plus an `ImageBasedLightReceiverComponent(imageBasedLight:)` on each entity it should light (the IBL lights only receivers), or a `DirectionalLightComponent` — non-AR scenes are unlit by default. No pre-baked IBL asset? On `OS27` generate one at runtime with `SkyboxGenerator` + `ImageBasedLightTextureGenerator` (realitykit-ref Part 10) |\n| Two entities won't collide / object won't fall onto floor | By default, bodies and colliders only interact within the *same anchor*; or you have two `.static` bodies | Same anchor + `.dynamic` (the faller) vs `.static` (the floor). Two `.static` never collide |\n| Custom component or System \"does nothing\" | It was never registered, so RealityKit silently ignores it | `registerComponent()` / `registerSystem()` in app init, before any scene loads |\n| Component edits don't stick | Components are value types; mutating a fetched copy is a no-op | Read-modify-write: fetch, mutate, assign back to `entity.components[...]` |\n| Intermittent crash / stale entity in a System | You stored an `Entity` reference that got removed | Never cache entities in a System — re-run the `EntityQuery` every frame |\n\n---\n\n## Mandatory First Step: Enable Debug Visualization\n\n**Time cost**: 10 seconds vs hours of blind debugging\n\n```swift\n// In your RealityView or ARView setup\n#if DEBUG\n// Xcode: Debug → Attach to Process → Show RealityKit Statistics\n// Or enable in code:\narView.debugOptions = [\n    .showStatistics,       // Entity count, draw calls, FPS\n    .showPhysics,          // Collision shapes\n    .showAnchorOrigins,    // Anchor positions\n    .showAnchorGeometry    // Detected plane geometry\n]\n#endif\n```\n\nIf you can't see collision shapes with `.showPhysics`, your `CollisionComponent` is missing or misconfigured. **Fix collision before debugging gestures or physics.**\n\n---\n\n## Symptom 1: Entity Not Visible\n\n**Time saved**: 30-60 min → 2-5 min\n\n```\nEntity added but nothing appears\n│\n├─ Is the entity added to the scene?\n│   └─ NO → Add to RealityView content:\n│        content.add(entity)\n│        ✓ Entities must be in the scene graph to render\n│\n├─ Does the entity have a ModelComponent?\n│   └─ NO → Add mesh and material:\n│        entity.components[ModelComponent.self] = ModelComponent(\n│            mesh: .generateBox(size: 0.1),\n│            materials: [SimpleMaterial(color: .red, isMetallic: false)]\n│        )\n│        ✓ Bare Entity is invisible — it's just a container\n│\n├─ Is the entity's scale zero or nearly zero?\n│   └─ CHECK → Print: entity.scale\n│        USD models may import with unexpected scale.\n│        Try: entity.scale = SIMD3(repeating: 0.01) if a centimeter-authored\n│        model renders 100× too large; scale up if it is tiny\n│\n├─ Is the entity behind the camera?\n│   └─ CHECK → Print: entity.position(relativeTo: nil)\n│        In RealityKit, -Z is forward (toward screen).\n│        Try: entity.position = SIMD3(0, 0, -0.5) (half meter in front)\n│\n├─ Is the entity inside another object?\n│   └─ CHECK → Move to a known visible position:\n│        entity.position = SIMD3(0, 0, -1)\n│\n├─ Is the entity's isEnabled set to false?\n│   └─ CHECK → entity.isEnabled = true\n│        Also check parent: entity.isEnabledInHierarchy\n│\n├─ Is the entity on an untracked anchor?\n│   └─ CHECK → Verify anchor is tracking:\n│        entity.isAnchored (should be true)\n│        If using plane anchor, ensure surface is detected first\n│\n└─ Is the material transparent or OcclusionMaterial?\n    └─ CHECK → Inspect material:\n         If using PhysicallyBasedMaterial, check baseColor is not black\n         If using blending = .transparent, check opacity > 0\n```\n\n### Quick Diagnostic\n\n```swift\nfunc diagnoseVisibility(_ entity: Entity) {\n    print(\"Name: \\(entity.name)\")\n    print(\"Is enabled: \\(entity.isEnabled)\")\n    print(\"In hierarchy: \\(entity.isEnabledInHierarchy)\")\n    print(\"Is anchored: \\(entity.isAnchored)\")\n    print(\"Position (world): \\(entity.position(relativeTo: nil))\")\n    print(\"Scale: \\(entity.scale)\")\n    print(\"Has model: \\(entity.components[ModelComponent.self] != nil)\")\n    print(\"Children: \\(entity.children.count)\")\n}\n```\n\n---\n\n## Symptom 2: Anchor Not Tracking\n\n**Time saved**: 20-45 min → 3-5 min\n\n```\nAR content not appearing or floating\n│\n├─ Is the AR session running?\n│   └─ For RealityView, AR runs automatically\n│       For ARView, check: arView.session.isRunning\n│\n├─ Is SpatialTrackingSession configured?\n│   └─ CHECK → Ensure tracking modes requested:\n│        let config = SpatialTrackingSession.Configuration(\n│            tracking: [.plane, .object])\n│        let result = await session.run(config)\n│        if let notSupported = result {\n│            // Handle unsupported modes\n│        }\n│\n├─ Is the anchor type appropriate for the environment?\n│   ├─ .plane(.horizontal) → Need a flat surface visible to camera\n│   ├─ .plane(.vertical) → Need a wall visible to camera\n│   ├─ .image → Image must be in \"AR Resources\" asset catalog\n│   ├─ .face → Front camera required (not rear)\n│   └─ .body → Full body must be visible\n│\n├─ Is minimumBounds too large?\n│   └─ CHECK → Reduce minimum bounds:\n│        AnchorEntity(.plane(.horizontal, classification: .any,\n│            minimumBounds: SIMD2(0.1, 0.1)))  // Smaller = detects sooner\n│\n├─ Is the device supported?\n│   └─ CHECK → Face tracking requires TrueDepth camera\n│\n└─ Is the environment adequate?\n    └─ CHECK → AR needs:\n         - Adequate lighting (not too dark)\n         - Textured surfaces (not blank walls)\n         - Stable device position during initial detection\n```\n\n---\n\n## Symptom 3: Gesture Not Responding\n\n**Time saved**: 15-30 min → 2-3 min\n\n```\nTap/drag on entity does nothing\n│\n├─ Does the entity have a CollisionComponent?\n│   └─ NO → Add collision shapes:\n│        entity.generateCollisionShapes(recursive: true)\n│        // or manual:\n│        entity.components[CollisionComponent.self] = CollisionComponent(\n│            shapes: [.generateBox(size: SIMD3(0.1, 0.1, 0.1))])\n│        ✓ Collision shapes are REQUIRED for gesture hit testing\n│\n├─ [visionOS] Does the entity have InputTargetComponent?\n│   └─ NO → Add it:\n│        entity.components[InputTargetComponent.self] = InputTargetComponent()\n│        ✓ Required on visionOS for gesture input\n│\n├─ Is the gesture attached to the RealityView?\n│   └─ CHECK → Gesture must be on the view, not the entity:\n│        RealityView { content in ... }\n│            .gesture(TapGesture().targetedToAnyEntity().onEnded { ... })\n│\n├─ Is the collision shape large enough to hit?\n│   └─ CHECK → Enable .showPhysics to see shapes\n│        Shapes too small = hard to tap.\n│        Try: .generateBox(size: SIMD3(repeating: 0.1)) minimum\n│\n├─ Is the entity behind another entity?\n│   └─ CHECK → Front entities may block gestures on back entities\n│        Ensure collision is on the intended target\n│\n└─ Is the entity enabled?\n    └─ CHECK → entity.isEnabled must be true\n         Disabled entities don't receive input\n```\n\n### Quick Diagnostic\n\n```swift\nfunc diagnoseGesture(_ entity: Entity) {\n    print(\"Has collision: \\(entity.components[CollisionComponent.self] != nil)\")\n    print(\"Has input target: \\(entity.components[InputTargetComponent.self] != nil)\")\n    print(\"Is enabled: \\(entity.isEnabled)\")\n    print(\"Is anchored: \\(entity.isAnchored)\")\n\n    if let collision = entity.components[CollisionComponent.self] {\n        print(\"Collision shapes: \\(collision.shapes.count)\")\n    }\n}\n```\n\n---\n\n## Symptom 4: Performance Problems\n\n**Time saved**: 1-3 hours → 10-20 min\n\n```\nFrame rate dropping or stuttering\n│\n├─ How many entities are in the scene?\n│   └─ CHECK → Print entity count:\n│        var count = 0\n│        func countEntities(_ entity: Entity) {\n│            count += 1\n│            for child in entity.children { countEntities(child) }\n│        }\n│        Under 100: unlikely to be entity count\n│        100-500: review for optimization\n│        500+: definitely needs optimization\n│\n├─ Are mesh/material resources shared?\n│   └─ NO → Share resources across identical entities:\n│        let sharedMesh = MeshResource.generateBox(size: 0.05)\n│        let sharedMaterial = SimpleMaterial(color: .white, isMetallic: false)\n│        // Reuse for all instances\n│        ✓ RealityKit batches entities with identical resources\n│\n├─ Is a System creating components every frame?\n│   └─ CHECK → Look for allocations in update():\n│        Creating ModelComponent, CollisionComponent, or materials\n│        every frame causes allocation churn.\n│        Cache resources, only update when values change.\n│\n├─ Are collision shapes mesh-based?\n│   └─ CHECK → Replace generateCollisionShapes(recursive: true)\n│        with simple shapes (box, sphere, capsule) for dynamic entities\n│\n├─ Is generateCollisionShapes called repeatedly?\n│   └─ CHECK → Call once during setup, not every frame\n│\n├─ Are there too many physics bodies?\n│   └─ CHECK → Dynamic bodies are most expensive.\n│        Convert distant/static objects to .static mode.\n│        Remove physics from non-interactive entities.\n│\n└─ Is the model polygon count too high?\n    └─ CHECK → Decimate models for real-time use.\n         Target: <100K triangles total for mobile AR.\n         Use LOD (Level of Detail) for distant objects.\n```\n\n---\n\n## Symptom 5: Material Looks Wrong\n\n**Time saved**: 15-45 min → 5-10 min\n\n```\nColors, lighting, or textures look incorrect\n│\n├─ Is the scene too dark, or models solid black?\n│   └─ AR vs non-AR is the rule:\n│        AR sessions apply real-world lighting automatically.\n│        Non-AR (RealityView with no AR, macOS, previews) is UNLIT —\n│        PBR has nothing to reflect, so it renders black.\n│        Fix: add an ImageBasedLightComponent (IBL) for realistic\n│        reflections, plus an ImageBasedLightReceiverComponent on each\n│        entity it should light, or a DirectionalLightComponent for a\n│        simple key light.\n│\n├─ Is the baseColor set?\n│   └─ CHECK → PhysicallyBasedMaterial defaults to white\n│        material.baseColor = .init(tint: .red)\n│        If using a texture, verify it loaded:\n│        try await TextureResource(named: \"albedo\")\n│\n├─ Is metallic set incorrectly?\n│   └─ CHECK → metallic = 1.0 makes surfaces mirror-like\n│        Most real objects: metallic = 0.0\n│        Only metals (gold, silver, chrome): metallic = 1.0\n│\n├─ Is the texture semantic wrong?\n│   └─ CHECK → Use correct semantic:\n│        .color for albedo/baseColor textures\n│        .raw for data textures (metallic, roughness)\n│        .normal for normal maps\n│        .hdrColor for HDR textures\n│\n├─ Is the model upside down or inside out?\n│   └─ CHECK → Try:\n│        material.faceCulling = .none (shows both sides)\n│        If that fixes it, the model normals are flipped\n│\n└─ Is blending/transparency unexpected?\n    └─ CHECK → material.blending\n         Default is .opaque\n         For transparency: .transparent(opacity: ...)\n```\n\n---\n\n## Symptom 6: Physics Not Working\n\n**Time saved**: 20-40 min → 5-10 min\n\n```\nObjects pass through each other or don't collide\n│\n├─ Do both entities have CollisionComponent?\n│   └─ NO → Both sides of a collision need CollisionComponent\n│\n├─ Does the moving entity have PhysicsBodyComponent?\n│   └─ NO → Add physics body:\n│        entity.components[PhysicsBodyComponent.self] = PhysicsBodyComponent(\n│            mode: .dynamic)\n│\n├─ Are collision groups/filters configured correctly?\n│   └─ CHECK → Entities must be in compatible groups:\n│        Default: group = .default, mask = .all\n│        If using custom groups, verify mask includes the other group\n│\n├─ Is the physics mode correct?\n│   ├─ Two .static bodies → Never collide (both immovable)\n│   ├─ .dynamic + .static → Correct (common setup)\n│   ├─ .dynamic + .dynamic → Both move on collision\n│   └─ .kinematic + .dynamic → Kinematic pushes dynamic\n│\n├─ Is the collision shape appropriate?\n│   └─ CHECK → .showPhysics debug option\n│        Shape may be too small, offset, or wrong type\n│\n└─ Are entities on different anchors?\n    └─ CHECK → \"By default, physics bodies and colliders affect only\n         entities that share the same anchor\" (AnchorEntity docs)\n         Move entities under the same anchor for physics interaction\n```\n\n---\n\n## Symptom 7: Multiplayer Sync Issues\n\n**Time saved**: 30-60 min → 10-15 min\n\n```\nEntities not appearing on other devices\n│\n├─ Does the entity have SynchronizationComponent?\n│   └─ NO → Add it:\n│        entity.components[SynchronizationComponent.self] =\n│            SynchronizationComponent()\n│\n├─ Is the MultipeerConnectivityService set up?\n│   └─ CHECK → Verify MCSession is connected before syncing\n│\n├─ Are custom components Codable?\n│   └─ NO → Non-Codable components don't sync\n│        struct MyComponent: Component, Codable { ... }\n│\n├─ Does the entity have an owner?\n│   └─ CHECK → Only the owner can modify synced properties\n│        Request ownership before modifying:\n│        entity.requestOwnership { result in ... }\n│\n└─ Is the entity anchored?\n    └─ CHECK → Unanchored entities may not sync position correctly\n         Use a shared world anchor for reliable positioning\n```\n\n---\n\n## Common Mistakes\n\n| Mistake | Time Cost | Fix |\n|---------|-----------|-----|\n| No CollisionComponent on interactive entity | 15-30 min | `entity.generateCollisionShapes(recursive: true)` |\n| Missing InputTargetComponent on visionOS | 10-20 min | Add `InputTargetComponent()` |\n| Gesture on wrong view (not RealityView) | 10-15 min | Attach `.gesture()` to `RealityView` |\n| Entity scale wrong for USD model | 15-30 min | Check units: meters vs centimeters |\n| No lighting in non-AR scene | 10-20 min | Add `DirectionalLightComponent` |\n| Storing entity refs in System | 30-60 min crash debugging | Query with `EntityQuery` each frame |\n| Components not registered | 10-15 min | Call `registerComponent()` in app init |\n| Systems not registered | 10-15 min | Call `registerSystem()` before scene load |\n| Physics across different anchors | 20-40 min | Put interacting entities under same anchor |\n| Calling generateCollisionShapes every frame | Performance degradation | Call once during setup |\n| Soft shadows not appearing despite `lightSize` `OS27` | 10-20 min | `Shadow.quality` must be `.medium` or `.high` — `.low` always renders hard shadows |\n| Treating `computePath` nil and empty alike `OS27` | 10-15 min | nil = no valid path exists; empty array = already at destination |\n| `import RealityCoreRenderer` / `ShaderGraph` / `RealityCoreDeformation` / `RealityCoreTextureProcessing` `OS27` | 5-10 min | Hard compile error (\"implementation detail of 'RealityKit'\"). Use `import RealityKit`. Note `import ComputeGraph` **is** correct — it is a real framework |\n| Autocompleted `LowLevelMesh` where `LowLevelMeshResource` was meant (or the reverse) `OS27` | 20-40 min | Near-identical names, unrelated APIs. The 26-era types are entity-attached; the 27 `*Resource` types belong to the standalone renderer. If it takes an `Entity`, it is the 26-era one |\n| `try graph.validate()` on a `ShaderGraph` `OS27` | 5-10 min | `validate()` returns `Bool`, not throws. Ignoring the result accepts a broken graph silently |\n\n---\n\n## Diagnostic Quick Reference\n\n| Symptom | First Check | Time Saved |\n|---------|-------------|------------|\n| Not visible | Has ModelComponent? Scale > 0? Async load resolved before add? | 30-60 min |\n| No gesture response | `.showPhysics` shows a shape? (no shape = no CollisionComponent) | 15-30 min |\n| Not tracking | Anchor type matches environment? | 20-45 min |\n| Frame drops | Entity count? Resource sharing? | 1-3 hours |\n| Renders black / too dark | Non-AR scene with no light? (AR lights automatically) | 15-45 min |\n| No collision | Same anchor? Both have CollisionComponent? `.dynamic`+`.static`? | 20-40 min |\n| No sync | SynchronizationComponent? Codable? | 30-60 min |\n| Sim OK, device crash | Metal features? Texture format? | 15-30 min |\n\n---\n\n## Symptom 8: Works in Simulator, Crashes on Device\n\n**Time cost**: 15-30 min (often misdiagnosed as model issue)\n\n```\nQ1: Is the crash a Metal error (MTLCommandBuffer, shader compilation)?\n├─ YES → Simulator translates Metal calls to the Mac's GPU and exposes\n│   Apple-family-2-level capabilities; the device runs its own Apple GPU\n│   Common causes:\n│   - Custom Metal shaders with unsupported features\n│   - Texture formats not supported on device GPU\n│   - Exceeding device texture size limits\n│   Fix: Check device GPU family, use supported formats\n│\n└─ NO → Check next\n\nQ2: Is it an out-of-memory crash?\n├─ YES → Simulator has more RAM available\n│   Common: Large USDZ files with uncompressed textures\n│   Fix: Compress textures, reduce polygon count, use LOD\n│   Check: USDZ file size (keep < 50MB for reliable loading)\n│\n└─ NO → Check next\n\nQ3: Is it an AR-related crash (camera, tracking)?\n├─ YES → Simulator has no real camera/sensors\n│   Fix: Test AR features on device only, use simulator for UI/layout\n│\n└─ NO → Check device capabilities\n    - LiDAR for scene reconstruction\n    - TrueDepth for face tracking\n```\n\n---\n\n## Resources\n\n**WWDC**: 2019-603, 2019-605, 2023-10080, 2024-10103, 2026-279\n\n**Docs**: /realitykit, /realitykit/entity, /realitykit/collisioncomponent, /realitykit/physicsbodycomponent\n\n**Skills**: axiom-graphics (skills/realitykit.md), axiom-graphics (skills/realitykit-ref.md)\n",
       "skillType": "diagnostic",
       "source": "axiom",
       "tags": [
@@ -10924,7 +10924,7 @@
           "level": 2,
           "startLine": 20,
           "endLine": 34,
-          "charCount": 1662
+          "charCount": 1807
         },
         {
           "heading": "Mandatory First Step: Enable Debug Visualization",
@@ -10965,49 +10965,49 @@
           "heading": "Symptom 5: Material Looks Wrong",
           "level": 2,
           "startLine": 275,
-          "endLine": 320,
-          "charCount": 1551
+          "endLine": 322,
+          "charCount": 1642
         },
         {
           "heading": "Symptom 6: Physics Not Working",
           "level": 2,
-          "startLine": 321,
-          "endLine": 358,
+          "startLine": 323,
+          "endLine": 360,
           "charCount": 1297
         },
         {
           "heading": "Symptom 7: Multiplayer Sync Issues",
           "level": 2,
-          "startLine": 359,
-          "endLine": 389,
+          "startLine": 361,
+          "endLine": 391,
           "charCount": 897
         },
         {
           "heading": "Common Mistakes",
           "level": 2,
-          "startLine": 390,
-          "endLine": 411,
+          "startLine": 392,
+          "endLine": 413,
           "charCount": 2025
         },
         {
           "heading": "Diagnostic Quick Reference",
           "level": 2,
-          "startLine": 412,
-          "endLine": 426,
+          "startLine": 414,
+          "endLine": 428,
           "charCount": 761
         },
         {
           "heading": "Symptom 8: Works in Simulator, Crashes on Device",
           "level": 2,
-          "startLine": 427,
-          "endLine": 461,
+          "startLine": 429,
+          "endLine": 463,
           "charCount": 1132
         },
         {
           "heading": "Resources",
           "level": 2,
-          "startLine": 462,
-          "endLine": 469,
+          "startLine": 464,
+          "endLine": 471,
           "charCount": 280
         }
       ],
@@ -31918,7 +31918,7 @@
     "axiom-shipping--app-review-guidelines": {
       "name": "axiom-shipping--app-review-guidelines",
       "description": "Verified against Apple's published guidelines (October 16, 2026 revision).",
-      "content": "# App Review Guidelines Index\n\nVerified against Apple's published guidelines (October 16, 2026 revision).\n\n## Section 1: Safety\n\n| Guideline | Topic |\n|-----------|-------|\n| 1.1 | Objectionable Content |\n| 1.1.1 | Defamatory, discriminatory, or mean-spirited content |\n| 1.1.2 | Realistic portrayals of people or animals being killed/maimed/tortured/abused |\n| 1.1.3 | Depictions encouraging illegal or reckless use of weapons, or facilitating firearm/ammunition purchases |\n| 1.1.4 | Overtly sexual or pornographic material, including hookup apps |\n| 1.1.5 | Inflammatory religious commentary or misleading quotations of religious texts |\n| 1.1.6 | False information, fake functionality (\"for entertainment\" does NOT excuse this) |\n| 1.1.7 | Capitalizing on recent events (tragedies, conflicts, epidemics) |\n| 1.2 | User-Generated Content — must have filtering, reporting with timely responses, blocking, published contact info; creator apps also need age restriction (1.2.1(a)) |\n| 1.3 | Kids Category — no third-party analytics/advertising, COPPA/GDPR-Kids compliance |\n| 1.4 | Physical Harm |\n| 1.4.1 | Medical apps: disclose limitations, link to real medical help |\n| 1.4.2 | Drug dosage calculators: recognized institutions only |\n| 1.4.3 | Tobacco, e-cigarettes, vape, illegal drug use encouragement |\n| 1.4.4 | DUI/checkpoint apps that encourage reckless behavior |\n| 1.4.5 | Activities that risk physical harm (bets, dares, body modification) |\n| 1.5 | Developer Information — app and Support URL must include accurate, up-to-date contact information |\n| 1.6 | Data Security — appropriate security measures to prevent unauthorized use, disclosure, or access to user data |\n\n## Section 2: Performance\n\n| Guideline | Topic |\n|-----------|-------|\n| 2.1 | App Completeness — no crashes, broken links, placeholders, missing demo accounts |\n| 2.2 | Beta/Demo/Trial — demos, betas, and trials belong on TestFlight, not the App Store |\n| 2.3 | Accurate Metadata |\n| 2.3.1 | No misleading marketing, such as promoting content or services the app doesn't offer or a false price; describe new features in the review notes |\n| 2.3.2 | Description, screenshots, and previews must say which featured items require additional purchases |\n| 2.3.3 | Screenshots must reflect actual app experience on correct device |\n| 2.3.5 | Use accurate App Store category |\n| 2.3.6 | Age rating must match actual content |\n| 2.3.7 | App name max 30 chars; no keyword stuffing in name/subtitle |\n| 2.3.8 | Metadata must be age-appropriate; \"For Kids\"/\"For Children\" reserved for Kids category |\n| 2.4 | Hardware Compatibility — iPhone apps should run on iPad, efficient power use, no unrelated restarts or settings changes |\n| 2.5 | Software Requirements |\n| 2.5.1 | Only public APIs; must run on the currently shipping OS; HealthKit/HomeKit used for their intended purpose |\n| 2.5.2 | Self-contained; no code downloads that change functionality |\n| 2.5.3 | No viruses, malware, or harmful code (rejection; egregious or repeated → removal from Developer Program) |\n| 2.5.4 | Multitasking must use proper background modes |\n| 2.5.5 | Must be fully functional on IPv6-only networks |\n| 2.5.6 | Web browsing must use WebKit (alternative engine entitlement available) |\n| 2.5.9 | Don't alter or disable standard switches (Volume, Ring/Silent) or native UI behaviors |\n| 2.5.11 | SiriKit and Shortcuts — register only intents the app can handle; no ads between request and fulfillment |\n| 2.5.17 | Matter integration must use Apple's framework; third-party components CSA-certified |\n| 2.5.18 | No display advertising in extensions, App Clips, widgets, notifications, keyboards, watchOS |\n| 2.5.19 | No hidden, dormant, or undocumented features |\n\n## Section 3: Business\n\nFor Apple Pay / Wallet / Tap to Pay specifically, see `axiom-payments/skills/apple-pay-vs-iap.md` for the IAP boundary and `axiom-payments/skills/payments-diag.md` for entitlement and integration rejection patterns.\n\n| Guideline | Topic |\n|-----------|-------|\n| 3.1.1 | In-App Purchase required for digital goods/services. Loot box odds must be disclosed before purchase. NFTs: may sell via IAP, ownership must not unlock features. |\n| 3.1.2 | Subscriptions: ongoing value, 7-day minimum period, cross-device, transparent terms (price, duration, auto-renewal, cancellation). Schedule 2 of DPLA requires ToS/PP on purchase screen. |\n| 3.1.3(a-g) | Other purchase methods: reader apps, multiplatform, enterprise, person-to-person, physical goods (must not use IAP), free stand-alone companions, advertising management |\n| 3.1.4 | Hardware-specific content may unlock without IAP (e.g. features that need a paired telescope) |\n| 3.1.5 | Cryptocurrency: wallets require organization enrollment, exchanges need licensing, no on-device mining, no crypto rewards for tasks |\n| 3.2.2(viii) | Binary options trading apps prohibited |\n| 3.2.2(ix) | Loan apps: max 36% APR including fees, no full repayment required within 60 days |\n\n## Section 4: Design\n\n| Guideline | Topic |\n|-----------|-------|\n| 4.0 | General design standards (HIG compliance) |\n| 4.1 | Copycats — apps confusingly similar to existing apps (4.1(b): impersonation = removal from Developer Program) |\n| 4.2 | Minimum Functionality — no web wrappers, no single-media apps, must have lasting value |\n| 4.2.6 | Template/app-generation-service apps rejected unless submitted by content provider |\n| 4.3 | Spam — no duplicate apps from same developer |\n| 4.4.1 | Keyboard extensions must include next-keyboard switching |\n| 4.5.4 | Push notifications: not required for the app to function; no promotions or marketing without explicit opt-in and an in-app opt-out |\n| 4.7 | Mini apps, streaming games, chatbots, emulators: must provide universal link index, age restrictions, content filtering |\n| 4.8 | Login Services — a third-party/social login for the primary account requires an equivalent option that limits data to name and email, lets users hide their email, and doesn't collect interactions for ads without consent (Sign in with Apple qualifies). Exceptions: the company's own account system only, alternative marketplace login, education/enterprise accounts, government/industry-backed citizen ID, clients for a specific third-party service |\n| 4.10 | Cannot monetize built-in capabilities (push, camera, gyroscope, Apple Music, iCloud storage, Screen Time APIs) |\n\n## Section 5: Legal\n\n| Guideline | Topic |\n|-----------|-------|\n| 5.1.1(i) | Privacy policy required in App Store Connect AND within app |\n| 5.1.1(ii) | Permission requests must explain purpose with benefit to user |\n| 5.1.1(iii) | Don't require unnecessary personal info |\n| 5.1.1(v) | Account deletion must be offered if account creation supported |\n| 5.1.1(vi) | Surreptitiously discovering passwords (removal from Developer Program) |\n| 5.1.2(i) | No sharing with third parties without consent; ATT required for tracking |\n| 5.1.3 | Health data must not be stored in iCloud; no false HealthKit data |\n| 5.1.4 | Kids Category requirements (COPPA) |\n| 5.1.5 | Location Services must have clear purpose |\n| 5.2 | Intellectual Property — no unauthorized copyrighted material |\n| 5.3 | Gaming/Gambling — real-money gambling requires licensing |\n| 5.4 | VPN Apps — must use NEVPNManager API |\n| 5.5 | Mobile Device Management — request the capability; commercial, education, or government providers, and in limited cases parental-control or device-security providers |\n| 5.6 | Developer Code of Conduct (5.6.1 reviews, 5.6.2 identity, 5.6.3 discovery fraud, 5.6.4 app quality) |\n\n## Zero-Tolerance Guidelines (Removal Risk)\n\n| Guideline | Consequence |\n|-----------|-------------|\n| 1.2 | Egregious or repeated UGC violations → immediate removal from the App Store and the Developer Program |\n| 2.5.3 | Viruses/malware → rejection; egregious or repeated → removal from Developer Program |\n| 4.1(b) | App impersonation → may result in removal from Developer Program |\n| 5.1.1(vi) | Surreptitious password discovery → removal from Developer Program |\n\n## Top 10 Rejection Causes\n\n| Rank | Guideline | Issue | Apple's published share |\n|------|-----------|-------|-----------------|\n| 1 | 2.1 | App Completeness (crashes, placeholders, broken flows) | over 40% of unresolved issues |\n| 2 | 5.1.1(i) | Privacy policy missing/inadequate | — |\n| 3 | 2.1 | Incomplete review info (missing demo accounts) | — |\n| 4 | 2.3.3 | Screenshots don't match app | — |\n| 5 | 4.0 | Substandard UI / HIG violations | — |\n| 6 | 4.2 | Web wrapper / insufficient functionality | — |\n| 7 | 2.3.1 | Misleading metadata | — |\n| 8 | 4.2 | Insufficient lasting value | — |\n| 9 | 4.1 | Copycat app | — |\n| 10 | 4.3 | Repeated similar apps | — |\n\n## Sensitive App Types Requiring Extra Documentation\n\n| Type | Requirements |\n|------|-------------|\n| Kids apps with third-party ads | Links to ad policies, proof of human review |\n| Medical hardware integration | Regulatory clearance for all regions |\n| Third-party content/trademarks | Authorization documentation |\n| Gambling, VPN, real money gaming | Licensing documentation |\n| Banking, crypto, healthcare, air travel | Must be submitted by legal entity (not individuals) |\n",
+      "content": "# App Review Guidelines Index\n\nVerified against Apple's published guidelines (October 16, 2026 revision).\n\n## Section 1: Safety\n\n| Guideline | Topic |\n|-----------|-------|\n| 1.1 | Objectionable Content |\n| 1.1.1 | Defamatory, discriminatory, or mean-spirited content |\n| 1.1.2 | Realistic portrayals of people or animals being killed/maimed/tortured/abused |\n| 1.1.3 | Depictions encouraging illegal or reckless use of weapons, or facilitating firearm/ammunition purchases |\n| 1.1.4 | Overtly sexual or pornographic material, including hookup apps |\n| 1.1.5 | Inflammatory religious commentary or misleading quotations of religious texts |\n| 1.1.6 | False information, fake functionality (\"for entertainment\" does NOT excuse this) |\n| 1.1.7 | Capitalizing on recent events (tragedies, conflicts, epidemics) |\n| 1.2 | User-Generated Content — must have filtering, reporting with timely responses, blocking, published contact info; creator apps also need age restriction (1.2.1(a)) |\n| 1.3 | Kids Category — no third-party analytics/advertising, COPPA/GDPR-Kids compliance |\n| 1.4 | Physical Harm |\n| 1.4.1 | Medical apps: disclose limitations, link to real medical help |\n| 1.4.2 | Drug dosage calculators: recognized institutions only |\n| 1.4.3 | Tobacco, e-cigarettes, vape, illegal drug use encouragement |\n| 1.4.4 | DUI/checkpoint apps that encourage reckless behavior |\n| 1.4.5 | Activities that risk physical harm (bets, dares, body modification) |\n| 1.5 | Developer Information — app and Support URL must include accurate, up-to-date contact information |\n| 1.6 | Data Security — appropriate security measures to prevent unauthorized use, disclosure, or access to user data |\n\n## Section 2: Performance\n\n| Guideline | Topic |\n|-----------|-------|\n| 2.1 | App Completeness — no crashes, broken links, placeholders, missing demo accounts |\n| 2.2 | Beta/Demo/Trial — demos, betas, and trials belong on TestFlight, not the App Store |\n| 2.3 | Accurate Metadata |\n| 2.3.1 | No misleading marketing, such as promoting content or services the app doesn't offer or a false price; describe new features in the review notes |\n| 2.3.2 | Description, screenshots, and previews must say which featured items require additional purchases |\n| 2.3.3 | Screenshots must reflect actual app experience on correct device |\n| 2.3.5 | Use accurate App Store category |\n| 2.3.6 | Age rating must match actual content |\n| 2.3.7 | App name max 30 chars; no keyword stuffing in name/subtitle |\n| 2.3.8 | Metadata must be age-appropriate; \"For Kids\"/\"For Children\" reserved for Kids category |\n| 2.4 | Hardware Compatibility — iPhone apps should run on iPad, efficient power use, no unrelated restarts or settings changes |\n| 2.5 | Software Requirements |\n| 2.5.1 | Only public APIs; must run on the currently shipping OS; HealthKit/HomeKit used for their intended purpose |\n| 2.5.2 | Self-contained; no code downloads that change functionality |\n| 2.5.3 | No viruses, malware, or harmful code (rejection; egregious or repeated → removal from Developer Program) |\n| 2.5.4 | Multitasking must use proper background modes |\n| 2.5.5 | Must be fully functional on IPv6-only networks |\n| 2.5.6 | Web browsing must use WebKit (alternative engine entitlement available) |\n| 2.5.9 | Don't alter or disable standard switches (Volume, Ring/Silent) or native UI behaviors |\n| 2.5.11 | SiriKit and Shortcuts — register only intents the app can handle; no ads between request and fulfillment |\n| 2.5.17 | Matter integration must use Apple's framework; third-party components CSA-certified |\n| 2.5.18 | No display advertising in extensions, App Clips, widgets, notifications, keyboards, watchOS |\n| 2.5.19 | No hidden, dormant, or undocumented features |\n\n## Section 3: Business\n\nFor Apple Pay / Wallet / Tap to Pay specifically, see `axiom-payments/skills/apple-pay-vs-iap.md` for the IAP boundary and `axiom-payments/skills/payments-diag.md` for entitlement and integration rejection patterns.\n\n| Guideline | Topic |\n|-----------|-------|\n| 3.1.1 | In-App Purchase required for digital goods/services. Loot box odds must be disclosed before purchase. NFTs: may sell via IAP, ownership must not unlock features. |\n| 3.1.2 | Subscriptions: ongoing value, a subscription period of at least 7 days (the billing period, not a free trial's length), cross-device, transparent terms (price, duration, auto-renewal, cancellation). Schedule 2 of DPLA requires ToS/PP on purchase screen. |\n| 3.1.3(a-g) | Other purchase methods: reader apps, multiplatform, enterprise, person-to-person, physical goods (must not use IAP), free stand-alone companions, advertising management |\n| 3.1.4 | Hardware-specific content may unlock without IAP (e.g. features that need a paired telescope) |\n| 3.1.5 | Cryptocurrency: wallets require organization enrollment, exchanges need licensing, no on-device mining, no crypto rewards for tasks |\n| 3.2.2(viii) | Binary options trading apps prohibited |\n| 3.2.2(ix) | Loan apps: max 36% APR including fees, no full repayment required within 60 days |\n\n## Section 4: Design\n\n| Guideline | Topic |\n|-----------|-------|\n| 4.0 | General design standards (HIG compliance) |\n| 4.1 | Copycats — apps confusingly similar to existing apps (4.1(b): impersonation = removal from Developer Program) |\n| 4.2 | Minimum Functionality — no web wrappers, no single-media apps, must have lasting value |\n| 4.2.6 | Template/app-generation-service apps rejected unless submitted by content provider |\n| 4.3 | Spam — no duplicate apps from same developer |\n| 4.4.1 | Keyboard extensions must include next-keyboard switching |\n| 4.5.4 | Push notifications: not required for the app to function; no promotions or marketing without explicit opt-in and an in-app opt-out |\n| 4.7 | Mini apps, streaming games, chatbots, emulators: must provide universal link index, age restrictions, content filtering |\n| 4.8 | Login Services — a third-party/social login for the primary account requires an equivalent option that limits data to name and email, lets users hide their email, and doesn't collect interactions for ads without consent (Sign in with Apple qualifies). Exceptions: the company's own account system only, alternative marketplace login, education/enterprise accounts, government/industry-backed citizen ID, clients for a specific third-party service |\n| 4.10 | Cannot monetize built-in capabilities (push, camera, gyroscope, Apple Music, iCloud storage, Screen Time APIs) |\n\n## Section 5: Legal\n\n| Guideline | Topic |\n|-----------|-------|\n| 5.1.1(i) | Privacy policy required in App Store Connect AND within app |\n| 5.1.1(ii) | Permission requests must explain purpose with benefit to user |\n| 5.1.1(iii) | Don't require unnecessary personal info |\n| 5.1.1(v) | Account deletion must be offered if account creation supported |\n| 5.1.1(vi) | Surreptitiously discovering passwords (removal from Developer Program) |\n| 5.1.2(i) | No sharing with third parties without consent; ATT required for tracking |\n| 5.1.3 | Health data must not be stored in iCloud; no false HealthKit data |\n| 5.1.4 | Kids Category requirements (COPPA) |\n| 5.1.5 | Location Services must have clear purpose |\n| 5.2 | Intellectual Property — no unauthorized copyrighted material |\n| 5.3 | Gaming/Gambling — real-money gambling requires licensing |\n| 5.4 | VPN Apps — must use NEVPNManager API |\n| 5.5 | Mobile Device Management — request the capability; commercial, education, or government providers, and in limited cases parental-control or device-security providers |\n| 5.6 | Developer Code of Conduct (5.6.1 reviews, 5.6.2 identity, 5.6.3 discovery fraud, 5.6.4 app quality) |\n\n## Zero-Tolerance Guidelines (Removal Risk)\n\n| Guideline | Consequence |\n|-----------|-------------|\n| 1.2 | Egregious or repeated UGC violations → immediate removal from the App Store and the Developer Program |\n| 2.5.3 | Viruses/malware → rejection; egregious or repeated → removal from Developer Program |\n| 4.1(b) | App impersonation → may result in removal from Developer Program |\n| 5.1.1(vi) | Surreptitious password discovery → removal from Developer Program |\n\n## Top 10 Rejection Causes\n\n| Rank | Guideline | Issue | Apple's published share |\n|------|-----------|-------|-----------------|\n| 1 | 2.1 | App Completeness (crashes, placeholders, broken flows) | over 40% of unresolved issues |\n| 2 | 5.1.1(i) | Privacy policy missing/inadequate | — |\n| 3 | 2.1 | Incomplete review info (missing demo accounts) | — |\n| 4 | 2.3.3 | Screenshots don't match app | — |\n| 5 | 4.0 | Substandard UI / HIG violations | — |\n| 6 | 4.2 | Web wrapper / insufficient functionality | — |\n| 7 | 2.3.1 | Misleading metadata | — |\n| 8 | 4.2 | Insufficient lasting value | — |\n| 9 | 4.1 | Copycat app | — |\n| 10 | 4.3 | Repeated similar apps | — |\n\n## Sensitive App Types Requiring Extra Documentation\n\n| Type | Requirements |\n|------|-------------|\n| Kids apps with third-party ads | Links to ad policies, proof of human review |\n| Medical hardware integration | Regulatory clearance for all regions |\n| Third-party content/trademarks | Authorization documentation |\n| Gambling, VPN, real money gaming | Licensing documentation |\n| Banking, crypto, healthcare, air travel | Must be submitted by legal entity (not individuals) |\n",
       "skillType": "discipline",
       "source": "axiom",
       "tags": [
@@ -31956,7 +31956,7 @@
           "level": 2,
           "startLine": 55,
           "endLine": 68,
-          "charCount": 1247
+          "charCount": 1315
         },
         {
           "heading": "Section 4: Design",
@@ -43650,7 +43650,7 @@
           9,
           2,
           43,
-          648
+          651
         ],
         "78": [
           4,
@@ -44665,7 +44665,7 @@
           9,
           3,
           23,
-          552
+          555
         ],
         "223": [
           6,
@@ -45149,7 +45149,7 @@
         20.546391752577325,
         4.261168384879727,
         35.312714776632326,
-        745.7972508591064
+        745.8178694158075
       ],
       "storedFields": {
         "0": {
@@ -78853,7 +78853,7 @@
               "41": 6,
               "59": 3,
               "71": 1,
-              "77": 78,
+              "77": 81,
               "78": 109,
               "79": 161,
               "81": 25,
@@ -79882,7 +79882,7 @@
               "72": 3,
               "74": 2,
               "76": 1,
-              "77": 4,
+              "77": 6,
               "78": 6,
               "79": 5,
               "82": 3,
@@ -97630,6 +97630,7 @@
           "receivers",
           {
             "4": {
+              "77": 1,
               "143": 1,
               "234": 6
             }
@@ -97639,6 +97640,7 @@
           "receiver",
           {
             "4": {
+              "77": 2,
               "78": 2,
               "153": 2,
               "155": 2,
@@ -137400,7 +137402,7 @@
               "213": 2,
               "216": 1,
               "221": 2,
-              "222": 1,
+              "222": 2,
               "224": 2,
               "225": 6,
               "226": 4,
@@ -150799,7 +150801,7 @@
               "183": 1,
               "192": 5,
               "208": 6,
-              "222": 1,
+              "222": 2,
               "224": 2,
               "225": 8,
               "226": 2,
@@ -162878,6 +162880,7 @@
               "186": 1,
               "187": 7,
               "192": 1,
+              "222": 1,
               "225": 2
             }
           }
@@ -170665,7 +170668,7 @@
               "71": 2,
               "72": 2,
               "73": 1,
-              "77": 6,
+              "77": 9,
               "78": 8,
               "79": 10,
               "81": 13,
@@ -183111,7 +183114,7 @@
               "74": 6,
               "75": 13,
               "76": 5,
-              "77": 6,
+              "77": 7,
               "78": 10,
               "79": 11,
               "80": 1,
@@ -185609,7 +185612,7 @@
           "ibl",
           {
             "4": {
-              "77": 3,
+              "77": 4,
               "78": 3,
               "79": 2,
               "81": 2
@@ -189066,7 +189069,7 @@
               "73": 7,
               "74": 9,
               "75": 2,
-              "77": 5,
+              "77": 8,
               "78": 6,
               "79": 5,
               "80": 1,
@@ -215635,7 +215638,7 @@
             "4": {
               "61": 3,
               "70": 3,
-              "77": 1,
+              "77": 2,
               "78": 2,
               "81": 1,
               "113": 1
@@ -215714,7 +215717,7 @@
               "65": 2,
               "67": 2,
               "70": 4,
-              "77": 15,
+              "77": 21,
               "78": 59,
               "79": 20,
               "81": 22,
@@ -218417,6 +218420,7 @@
               "204": 2,
               "205": 1,
               "213": 1,
+              "222": 1,
               "223": 1,
               "225": 2,
               "233": 1,
@@ -219049,6 +219053,7 @@
               "213": 1,
               "214": 4,
               "219": 2,
+              "222": 1,
               "224": 4,
               "225": 4,
               "227": 1,
@@ -232284,7 +232289,7 @@
               "219": 23,
               "220": 4,
               "221": 5,
-              "222": 7,
+              "222": 8,
               "223": 8,
               "224": 66,
               "225": 43,
@@ -262430,7 +262435,7 @@
               "71": 1,
               "73": 2,
               "74": 1,
-              "77": 43,
+              "77": 45,
               "78": 127,
               "79": 125,
               "81": 11,
@@ -267072,7 +267077,7 @@
               "187": 1,
               "199": 1,
               "220": 1,
-              "222": 1,
+              "222": 2,
               "224": 3,
               "225": 5,
               "226": 3,
@@ -272063,6 +272068,7 @@
               "72": 3,
               "75": 3,
               "76": 1,
+              "77": 2,
               "78": 5,
               "88": 1,
               "90": 1,
@@ -302092,7 +302098,7 @@
               "70": 4,
               "71": 4,
               "73": 1,
-              "77": 1,
+              "77": 3,
               "78": 2,
               "79": 1,
               "82": 4,
@@ -326356,6 +326362,7 @@
               "192": 14,
               "200": 1,
               "201": 3,
+              "222": 1,
               "224": 9,
               "225": 21,
               "226": 6,
@@ -329044,7 +329051,6 @@
               "219": 1,
               "220": 1,
               "221": 2,
-              "222": 1,
               "224": 2,
               "225": 1,
               "226": 3,
@@ -329116,7 +329122,7 @@
               "214": 2,
               "216": 1,
               "219": 2,
-              "222": 1,
+              "222": 2,
               "223": 1,
               "224": 18,
               "225": 7,
@@ -362316,7 +362322,7 @@
               "215": 1,
               "220": 1,
               "221": 1,
-              "222": 2,
+              "222": 1,
               "224": 4,
               "225": 4,
               "226": 4,
@@ -512139,6 +512145,13 @@
           "image",
           "based",
           "ibl",
+          "entity",
+          "plus",
+          "receiver",
+          "should",
+          "lights",
+          "only",
+          "receivers",
           "directional",
           "scenes",
           "unlit",
@@ -512167,7 +512180,6 @@
           "floor",
           "bodies",
           "colliders",
-          "only",
           "interact",
           "within",
           "same",
@@ -512205,7 +512217,6 @@
           "mutate",
           "assign",
           "back",
-          "entity",
           "intermittent",
           "crash",
           "stale",
@@ -512742,6 +512753,11 @@
           "ibl",
           "realistic",
           "reflections",
+          "plus",
+          "receiver",
+          "each",
+          "entity",
+          "should",
           "directional",
           "simple",
           "key",
@@ -709819,9 +709835,14 @@
           "subscriptions",
           "ongo",
           "value",
-          "day",
-          "minimum",
+          "subscrip",
           "period",
+          "least",
+          "days",
+          "bill",
+          "free",
+          "trial",
+          "length",
           "cross",
           "device",
           "transparent",
@@ -709845,7 +709866,6 @@
           "person",
           "physical",
           "use",
-          "free",
           "stand",
           "alone",
           "companions",
@@ -709885,8 +709905,7 @@
           "full",
           "repay",
           "within",
-          "60",
-          "days"
+          "60"
         ],
         "Section 4: Design": [
           "sec",

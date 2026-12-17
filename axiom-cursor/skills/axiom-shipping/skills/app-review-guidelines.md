@@ -60,7 +60,7 @@ For Apple Pay / Wallet / Tap to Pay specifically, see `axiom-payments/skills/app
 | Guideline | Topic |
 |-----------|-------|
 | 3.1.1 | In-App Purchase required for digital goods/services. Loot box odds must be disclosed before purchase. NFTs: may sell via IAP, ownership must not unlock features. |
-| 3.1.2 | Subscriptions: ongoing value, 7-day minimum period, cross-device, transparent terms (price, duration, auto-renewal, cancellation). Schedule 2 of DPLA requires ToS/PP on purchase screen. |
+| 3.1.2 | Subscriptions: ongoing value, a subscription period of at least 7 days (the billing period, not a free trial's length), cross-device, transparent terms (price, duration, auto-renewal, cancellation). Schedule 2 of DPLA requires ToS/PP on purchase screen. |
 | 3.1.3(a-g) | Other purchase methods: reader apps, multiplatform, enterprise, person-to-person, physical goods (must not use IAP), free stand-alone companions, advertising management |
 | 3.1.4 | Hardware-specific content may unlock without IAP (e.g. features that need a paired telescope) |
 | 3.1.5 | Cryptocurrency: wallets require organization enrollment, exchanges need licensing, no on-device mining, no crypto rewards for tasks |
