@@ -139,6 +139,7 @@ let package = Package(
 # Out of sync: "an out-of-date resolved file was detected at <path>, which is not allowed
 # when automatic dependency resolution is disabled"
 # Corrupt: "<path>/Package.resolved file is corrupted or malformed; fix or delete the file to continue"
+# Missing: "a resolved file is required when automatic dependency resolution is disabled" — run a plain `swift package resolve`
 swift package resolve --force-resolved-versions 2>&1
 
 # Verify all pins are valid

@@ -35,7 +35,7 @@ call the `axiom_xcprof_doctor` MCP tool
 Record into a session sandbox so traces are contained and the output gate is satisfied:
 
 Use the MCP server's default trace sandbox, or pass a reviewed path in `output`.
-Pass the simulator UDID printed in step 1 itself, not `$BOOTED`.
+Pass the simulator UDID you chose in step 1 itself.
 
 ## Workflow
 
@@ -46,8 +46,8 @@ Profile the user's Mac app or a connected device: a simulator runs on the Mac's 
 ```bash
 xcrun xctrace list devices   # the Mac and connected devices under == Devices ==, then simulators
 xcrun simctl list devices booted -j | jq -r '.devices|to_entries[]|.value[]|"\(.name) (\(.udid))"'
-BOOTED=$(xcrun simctl list devices booted -j | jq -r '.devices|to_entries[]|.value[0].udid // empty' | head -1)
-[ -n "$BOOTED" ] && xcrun simctl spawn "$BOOTED" launchctl list 2>/dev/null | grep UIKitApplication | head -10
+# <sim UDID>: one from the list above; ask the user which when more than one is booted
+xcrun simctl spawn '<sim UDID>' launchctl list 2>/dev/null | grep UIKitApplication | head -10
 ```
 
 - **SwiftUI questions** (slow views, janky scrolling, body updates, views updating too often) → a Mac app (recorded with no device) or a physical device, never a simulator: the iOS Simulator records no SwiftUI data. `SUPPORTED_PLATFORMS` in `xcodebuild -showBuildSettings -scheme <Scheme> -json` says which the app is. Pick a device under `== Devices ==`, and ask the user to connect one if needed.

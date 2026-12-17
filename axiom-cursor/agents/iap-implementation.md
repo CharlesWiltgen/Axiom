@@ -73,7 +73,7 @@ final class StoreManager: ObservableObject {
     // CRITICAL: Transaction listener handles ALL purchase sources
     func listenForTransactions() -> Task<Void, Never> {
         Task.detached { [weak self] in
-            for await result in Transaction.updates {
+            for await result in StoreKit.Transaction.updates {
                 await self?.handleTransaction(result)
             }
         }

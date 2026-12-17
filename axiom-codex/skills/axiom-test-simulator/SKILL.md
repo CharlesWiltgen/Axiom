@@ -76,7 +76,7 @@ xcrun simctl io $UDID screenshot /tmp/screenshot-$(date +%s).png
 ```bash
 # Start recording in background; keep the PID in a file, because each call starts a new shell
 MOV=/tmp/recording-$(date +%s).mov; echo "$MOV" >| /tmp/recording.path   # simctl refuses an existing file
-xcrun simctl io "$UDID" recordVideo "$MOV" 2>| /tmp/recording.log &
+xcrun simctl io "$UDID" recordVideo "$MOV" >/dev/null 2>| /tmp/recording.log &
 echo $! >| /tmp/recording.pid
 for i in $(seq 1 20); do grep -q 'Recording started' /tmp/recording.log && break; sleep 0.5; done   # simctl prints this after the first frame
 grep -q 'Recording started' /tmp/recording.log || { cat /tmp/recording.log; echo "recording did not start"; }   # stop here

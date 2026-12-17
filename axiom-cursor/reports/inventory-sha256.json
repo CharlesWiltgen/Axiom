@@ -28,8 +28,8 @@
     },
     {
       "path": "agents/camera-auditor.md",
-      "sha256": "1350a0995d929b5ff4d16e34f07d43b321fbf59c96c37c0653b39e085dd1df4b",
-      "bytes": 28478
+      "sha256": "fd442aec0cc69bfd4a06ed7c887f5acf34bde3ef13f009b7d48d22689025a46c",
+      "bytes": 28475
     },
     {
       "path": "agents/codable-auditor.md",
@@ -68,8 +68,8 @@
     },
     {
       "path": "agents/grdb-performance-auditor.md",
-      "sha256": "f96140e7aab73e8fe707d94096b8463418014a65c875af37237a4e8d64354ccc",
-      "bytes": 28525
+      "sha256": "c8fbf3a0bb9788e7a88b8755420af9b0f80d703051a0a6945ae3833145462227",
+      "bytes": 28529
     },
     {
       "path": "agents/health-check.md",
@@ -83,8 +83,8 @@
     },
     {
       "path": "agents/iap-implementation.md",
-      "sha256": "615794e2f483c1970c5a0da5353aeb5971573dd3ba72c50241eac78253bdda09",
-      "bytes": 6648
+      "sha256": "a278d2cbd0a06ee8b4a7dd11caa037ed6834f362458129532434855181bb1102",
+      "bytes": 6657
     },
     {
       "path": "agents/icloud-auditor.md",
@@ -93,8 +93,8 @@
     },
     {
       "path": "agents/liquid-glass-auditor.md",
-      "sha256": "3b2ca78066509411bbffc49cc1fc934fc3118a6c50a74b586a1cc0f61fa6a257",
-      "bytes": 28524
+      "sha256": "deeb11e6e89243cdbac9ad677ae87a8f68cac922e721e1fb8c6b05298102ea95",
+      "bytes": 28634
     },
     {
       "path": "agents/memory-auditor.md",
@@ -113,8 +113,8 @@
     },
     {
       "path": "agents/performance-profiler.md",
-      "sha256": "e045c57e11ddc92d91b5e8e4f4940f8527e2d3164d17f903a544cbe723a3cf04",
-      "bytes": 19115
+      "sha256": "c012fdb36e9fbc02dc2d8322b5f4f4461940f01ba21994d6e5bc943346267393",
+      "bytes": 19060
     },
     {
       "path": "agents/resize-auditor.md",
@@ -128,13 +128,13 @@
     },
     {
       "path": "agents/security-privacy-scanner.md",
-      "sha256": "cac3b48b38c92df58004a60e05d5a5ca34f86a4e6744665644e298e60d8404cc",
-      "bytes": 18254
+      "sha256": "1ef63421255d61471a76032bfe0decc9d600eb390411a845a05d8ac1cf6f3fad",
+      "bytes": 18478
     },
     {
       "path": "agents/simulator-tester.md",
-      "sha256": "049292728729e67798d547bc0fe71b4a26d2c672599a83090c529aea55b8d322",
-      "bytes": 33901
+      "sha256": "8b4152d05b3608938326584b90cf2a81409afb621e279828e492c7938af34a0d",
+      "bytes": 33912
     },
     {
       "path": "agents/siri-ai-auditor.md",
@@ -143,8 +143,8 @@
     },
     {
       "path": "agents/spm-conflict-resolver.md",
-      "sha256": "c63a9e9a54ad6df9fd7e1701dccec8257a962c1a79138369857e803ab5da8ff7",
-      "bytes": 18708
+      "sha256": "df117401273382985b878321da1e954f03839cb69a2b4442cb14a69c3b07c8bd",
+      "bytes": 18838
     },
     {
       "path": "agents/spritekit-auditor.md",
@@ -173,13 +173,13 @@
     },
     {
       "path": "agents/swiftui-architecture-auditor.md",
-      "sha256": "b21f84250d4e015af91da9378505bc9ac0ad95fbdc19abe4bbfe169534df545a",
-      "bytes": 14310
+      "sha256": "9f273be34a8c5bb6f92e4adb4c871160adda4a657e790d97f32b10f48885a8e8",
+      "bytes": 14318
     },
     {
       "path": "agents/swiftui-layout-auditor.md",
-      "sha256": "758912113de25514e9589988766a22a10520711e31e4745b81ff310698d23f18",
-      "bytes": 19589
+      "sha256": "46a4ac5e643bbe797ba2d3603cb9ddff1ef733bb176a51e63fa3e0e1782f2208",
+      "bytes": 19639
     },
     {
       "path": "agents/swiftui-nav-auditor.md",
@@ -1979,7 +1979,7 @@
   ],
   "totals": {
     "files": 395,
-    "bytes": 8600379
+    "bytes": 8600867
   },
   "excludedMirrors": 32,
   "classes": {

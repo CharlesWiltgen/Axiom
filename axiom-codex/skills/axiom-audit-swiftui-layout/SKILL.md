@@ -162,7 +162,7 @@ Using the Layout Strategy Map from Phase 1 and your domain knowledge, check for 
 | Question | What it detects | Why it matters |
 |----------|----------------|----------------|
 | Do layouts work in iPad Split View and Slide Over (roughly half screen width)? | Missing multitasking support | iPad users in Split View see layouts designed for full-width — text truncates, images clip, buttons stack wrong |
-| Are there views that use fixed widths close to the narrowest supported iPhone width (375pt at the default display setting, iPhone SE 2nd generation and later)? | Near-edge fixed sizing | A 355pt fixed frame on a 375pt screen leaves 10pt margins — one Dynamic Type bump and content clips |
+| Are there views that use fixed widths close to the narrowest supported iPhone width (375pt at the default display setting, 320pt with Display Zoom, iPhone SE 2nd generation and later)? | Near-edge fixed sizing | A 355pt fixed frame on a 375pt screen leaves 10pt margins — one Dynamic Type bump and content clips |
 | Do adaptive layouts preserve view identity when switching between compact and regular size classes? | Identity loss on adaptation | if/else between VStack and HStack destroys child state — user loses scroll position mid-interaction |
 | Is GeometryReader used inside ScrollView or List cells? | GeometryReader in scrolling context | A GeometryReader in a scroll view is proposed no length along the scroll axis and falls back to its 10-point ideal length on that axis only — in a vertical `ScrollView` it is full width but 10 pt tall, and its content spills over the views that follow. Constrain it with `.frame(...)` or use `onGeometryChange` |
 | Are there layouts that assume a single window size (no Stage Manager, no free-form windows)? | Missing resizable-window support | iPadOS 26 introduced free-form window resizing; at 27 every window resizes, iPhone included — layouts that assume fixed dimensions will break |
@@ -248,7 +248,7 @@ Scoring:
 1. [Immediate actions — CRITICAL fixes (GeometryReader, screen/device APIs)]
 2. [Short-term — HIGH fixes (identity loss, adaptivity)]
 3. [Long-term — architectural improvements from Phase 3 findings]
-4. [Test on: iPhone SE (375pt at the default display setting), iPad Split View (~half width), iPad Stage Manager]
+4. [Test on: iPhone SE (375pt at the default display setting, 320pt with Display Zoom), iPad Split View (~half width), iPad Stage Manager]
 ```
 
 ## Output Limits

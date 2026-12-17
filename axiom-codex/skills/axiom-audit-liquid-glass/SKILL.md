@@ -61,7 +61,7 @@ Grep for:
   - `\.tint\(` paired with glass surfaces
   - `\.glassBackgroundEffect\(` — the visionOS glass API; it doesn't exist on iOS, so count it only for visionOS targets
   - `UIGlass(Container)?Effect`, `NSGlassEffect(Container)?View` — UIKit and AppKit glass
-  - `\.(glass|prominentGlass|clearGlass|prominentClearGlass)\(\)` — UIKit glass buttons (`UIButton.Configuration`, iOS and tvOS)
+  - `\.(glass|prominentGlass|clearGlass|prominentClearGlass)\(\)`, `(prominent)?(Clear)?[gG]lassButtonConfiguration` — UIKit glass buttons (`UIButton.Configuration` in Swift, `UIButtonConfiguration` in Objective-C; iOS and tvOS)
 ```
 
 ### Step 4: Identify Toolbar, Tab, and Search Surface
@@ -190,7 +190,7 @@ Separate groups of ordinary items with `ToolbarSpacer(.fixed)` between `ToolbarI
 - `ZStack\(alignment:\s*\.(bottom|top)` — a scroll view and a bar stacked together
 - `\.safeAreaInset\(edge:\s*\.(bottom|top)` — insets that may hold a bar
 **Verify**: Read matching files. Flag only when the scrolling view is a `ScrollView`, `List`, or `Form` (modified directly, or a sibling in the `ZStack`) and the pinned content is a bar: a row of controls, a composer, or a filter strip spanning the width, often with its own `.background(.bar)` or material. Skip a single floating button, a badge or toast, and views that don't scroll. If the scroll content already makes room for the bar — bottom `contentMargins`, `safeAreaPadding`, or trailing padding or a spacer after the last row — report only the missing edge effect, not clipped rows.
-**Recommendation**: Ordinary actions belong in `ToolbarItem(placement: .bottomBar)` inside a `NavigationStack` (macOS has no `.bottomBar`). System bars get shared glass, and only system bars move to the side on iPhone Duo (`axiom-swiftui (skills/iphone-duo.md)`, Vertical Bars). On iOS, a mini player above a `TabView` belongs in `.tabViewBottomAccessory`, which is iOS-only (`axiom-swiftui (skills/nav-ref.md)` 5.7). Keep `safeAreaBar`, which every platform has, for custom bars such as a message composer or a filter strip, and for bars those placements can't host on other platforms:
+**Recommendation**: Ordinary actions belong in `ToolbarItem(placement: .bottomBar)` inside a `NavigationStack` (macOS and tvOS have no `.bottomBar`). System bars get shared glass, and only system bars move to the side on iPhone Duo (`axiom-swiftui (skills/iphone-duo.md)`, Vertical Bars). On iOS, a mini player above a `TabView` belongs in `.tabViewBottomAccessory`, which is iOS-only (`axiom-swiftui (skills/nav-ref.md)` 5.7). Keep `safeAreaBar`, which every platform has, for custom bars such as a message composer or a filter strip, and for bars those placements can't host on other platforms:
 ```swift
 list.safeAreaBar(edge: .bottom) { composer }
 ```

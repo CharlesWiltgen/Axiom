@@ -90,9 +90,9 @@ Run all 7 existing detection patterns. For every grep match, use Read to verify 
 **Pattern**: Required Reason API used without PrivacyInfo.xcprivacy
 **Search**: Glob `**/PrivacyInfo.xcprivacy`. If missing, grep for:
 - `UserDefaults`, `NSUserDefaults` → NSPrivacyAccessedAPICategoryUserDefaults
-- `creationDate`, `(?i)modificationDate`, `\b(f|l)?stat(at)?\(`, `getattrlist` → NSPrivacyAccessedAPICategoryFileTimestamp
+- `(?i)creationDate`, `(?i)modificationDate`, `\b(f|l)?stat(at)?\(`, `getattrlist` → NSPrivacyAccessedAPICategoryFileTimestamp
 - `systemUptime`, `ProcessInfo.*systemUptime`, `mach_absolute_time` → NSPrivacyAccessedAPICategorySystemBootTime
-- `volumeAvailableCapacity`, `volumeTotalCapacity`, `systemFreeSize`, `systemSize`, `statv?fs\(` → NSPrivacyAccessedAPICategoryDiskSpace
+- `volumeAvailableCapacity`, `volumeTotalCapacity`, `systemFreeSize`, `systemSize`, `NSFileSystem(Free)?Size`, `statv?fs\(` → NSPrivacyAccessedAPICategoryDiskSpace
 - `activeInputModes` → NSPrivacyAccessedAPICategoryActiveKeyboards
 - `UIDevice.*identifierForVendor` → tracking considerations
 
@@ -115,7 +115,7 @@ Run all 7 existing detection patterns. For every grep match, use Read to verify 
 **Pattern**: Cleartext network transmission
 **Search**:
 - `http://[a-zA-Z]` — HTTP URLs (excluding comments, strings used for tests)
-- `NSAllowsArbitraryLoads` — global ATS bypass; in an XML plist the `<true/>` value sits on the next line, so Read the line after each match
+- `NSAllowsArbitraryLoads\b` — global ATS bypass (the scoped `NSAllowsArbitraryLoadsInWebContent` and `NSAllowsArbitraryLoadsForMedia` keys are not global); in an XML plist the `<true/>` value sits on the next line, so Read the line after each match
 - `NSExceptionAllowsInsecureHTTPLoads` — per-domain HTTP exception
 
 **Issue**: Data in cleartext; App Store requires ATS exception justification
@@ -131,7 +131,7 @@ Run all 7 existing detection patterns. For every grep match, use Read to verify 
 - `(?i)os_log.*password`, `(?i)os_log.*token`
 - `(?i)NSLog.*password`, `(?i)NSLog.*token`
 
-**Verify**: Read each `Logger` / `os_log` match. The unified logging system redacts interpolated dynamic strings and objects by default, so `logger.info("token \(token)")` is already redacted; report it only when the value carries `privacy: .public` (`%{public}` in an `os_log` format string).
+**Verify**: Read each `Logger` / `os_log` match. The unified logging system redacts interpolated dynamic strings and objects by default, so `logger.info("token \(token)")` is already redacted; report it only when the value carries `privacy: .public` (`%{public}` in an `os_log` format string), or is a numeric or Bool value with no privacy argument, which is public by default.
 **Issue**: Logs visible via Console.app, sysdiagnose; included in crash reports
 **Fix**: Remove, redact, or use `Logger` with `privacy: .private` / `.sensitive`
 
