@@ -26,7 +26,10 @@ record flags:
   --instrument <name>    add an instrument by name (repeatable; overrides --preset)
   --time-limit <dur>     recording duration, e.g. 30s or 500ms (capped by --max-duration)
   --max-duration <dur>   hard ceiling on duration (default 60s; recording is always bounded)
+  --device <name|UDID>   record on the named device or UDID (default: host)
   --output <path>        .trace path or directory (default: generated under XCPROF_TRACE_ROOT or cwd)
+  --allow-external-output  permit an --output path outside the trace sandbox
+  --run-name <name>      name the run inside the trace
   --no-prompt            skip xctrace privacy prompts (needed for non-interactive use)
   --dry-run              print the planned xctrace command without recording
   --open                 open the trace in Instruments.app after recording
@@ -37,6 +40,8 @@ analyze flags:
   --both                 emit markdown then compact JSON
   --start-ms / --end-ms  scope analysis to a time window (hang-window workflow)
   --hang-threshold-ms    main-thread gap counted as a candidate stall (default 250)
+  --deadline <dur>       finish within this duration, e.g. 280s; the CPU and SwiftUI exports
+                         stop early and report partial (default: no limit)
   --user-binary <names>  comma-separated extra binaries to treat as user code
   --dsym <path>          symbolicate raw-address frames (default: auto-discover by UUID)
   --open                 open the trace in Instruments.app after analysis
