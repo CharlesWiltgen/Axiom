@@ -255,7 +255,7 @@ let response = try await session.respond(
 
 `GenerationOptions.sampling` is deprecated — the property is now **`samplingMode`**. Seeded sampling (`.random(top:seed:)`) is explicitly **"best effort"** per Apple and is *not* a determinism guarantee; use `.greedy` when you want reproducibility.
 
-⚠️ **The evaluators do not pin the judge.** `ModelJudgeEvaluator` and `ToolCallEvaluator` accept only a `LanguageModel` and have no `GenerationOptions` parameter, so nothing in their API pins a model-as-judge, which stays a nondeterminism source even when the subject is greedy. Report `computeStandardDeviation` on judge dimensions and size your gate above the noise.
+⚠️ **The evaluators do not pin the judge.** Neither `ModelJudgeEvaluator` nor `ToolCallEvaluator` has a `GenerationOptions` parameter, so nothing in their API pins a model-as-judge, which stays a nondeterminism source even when the subject is greedy. Report `computeStandardDeviation` on judge dimensions and size your gate above the noise.
 
 **Where it runs:**
 
