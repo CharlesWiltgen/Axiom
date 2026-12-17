@@ -50,7 +50,7 @@ An index of the Evaluations API this reference documents. The skill holds the si
 `EvaluationError` · `SubjectInferenceError` · `EvaluatorError` · `EvaluationRunErrors` · `EvaluationResultsError` · `ModelJudgeError`
 
 ### Determinism and where it runs
-`GenerationOptions(samplingMode: .greedy)` · why the judge cannot be pinned · device / Simulator / hosted-CI availability · the `PrivateCloudComputeLanguageModel` entitlement requirement
+`GenerationOptions(samplingMode: .greedy)` · why the evaluator doesn't pin the judge · device / Simulator / hosted-CI availability · the `PrivateCloudComputeLanguageModel` entitlement requirement
 
 ### Persistence
 `saveJSON` / `loadJSON` / `saveJSONLines` / `loadJSONLines` · the lossy-reload trap
