@@ -50,7 +50,7 @@ Grep for:
 ```
 Grep for:
   - `\.readonly\s*=\s*true` — read-only intent (`Configuration.readonly`)
-  - `try (await )?\w+\.write\s*\{`, `\.writeWithoutTransaction` — write operations
+  - `try (await )?[\w.?]+\.write\s*\{`, `\.writeWithoutTransaction` — write operations
   - `\.prepareDatabase\s*\{` — connection-setup hook (`Configuration.prepareDatabase(_:)`)
 ```
 

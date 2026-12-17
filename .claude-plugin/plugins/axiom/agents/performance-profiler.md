@@ -36,7 +36,7 @@ Record into a session sandbox so traces are contained and the output gate is sat
 ```bash
 mktemp -d
 ```
-Environment variables don't persist between shell commands, so an `export` does not reach the next one. Prefix every `xcprof record` with `XCPROF_TRACE_ROOT=<the path mktemp printed>`; without it the trace lands in the current directory, usually the user's project. Likewise, pass the simulator UDID printed in step 1 itself, not `$BOOTED`.
+Environment variables don't persist between shell commands, so an `export` does not reach the next one. Prefix every `xcprof record` with `XCPROF_TRACE_ROOT=<the path mktemp printed>`; without it the trace lands in the current directory, usually the user's project. Likewise, pass the simulator UDID you chose in step 1 itself.
 MCP-only clients: skip this, since you can't set the server's environment; leave `output` unset and each record call returns the trace path it wrote.
 
 ## Workflow
@@ -48,8 +48,8 @@ Profile the user's Mac app or a connected device: a simulator runs on the Mac's 
 ```bash
 xcrun xctrace list devices   # the Mac and connected devices under == Devices ==, then simulators
 xcrun simctl list devices booted -j | jq -r '.devices|to_entries[]|.value[]|"\(.name) (\(.udid))"'
-BOOTED=$(xcrun simctl list devices booted -j | jq -r '.devices|to_entries[]|.value[0].udid // empty' | head -1)
-[ -n "$BOOTED" ] && xcrun simctl spawn "$BOOTED" launchctl list 2>/dev/null | grep UIKitApplication | head -10
+# <sim UDID>: one from the list above; ask the user which when more than one is booted
+xcrun simctl spawn '<sim UDID>' launchctl list 2>/dev/null | grep UIKitApplication | head -10
 ```
 
 - **SwiftUI questions** (slow views, janky scrolling, body updates, views updating too often) → a Mac app (recorded with no device) or a physical device, never a simulator: the iOS Simulator records no SwiftUI data. `SUPPORTED_PLATFORMS` in `xcodebuild -showBuildSettings -scheme <Scheme> -json` says which the app is. Pick a device under `== Devices ==` (MCP-only clients: ask the user for its name or UDID and pass `device`), and ask the user to connect one if needed.
