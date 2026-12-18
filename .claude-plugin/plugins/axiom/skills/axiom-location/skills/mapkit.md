@@ -185,6 +185,8 @@ Directions implementation:
 
 **The test**: Can you list a specific feature the app needs that SwiftUI Map cannot provide? If not, use SwiftUI Map.
 
+**Variant: the wrapper is half-built and the deadline is tomorrow.** That is still the moment to switch, and it saves time. Finishing the wrapper means writing the region-sync guard, the Coordinator, selection bridging and annotation diffing, each a bug source listed in Part 1. The same screen in `Map` is markers from `ForEach` over the model, `Map(position:selection:)` with a `MapCameraPosition` for Recenter, and `UserAnnotation()` for the blue dot: about 20 lines with none of those bugs. "It's already started" and "we're out of time" are reasons to switch, not to stay. Keep the wrapper only when you can name the MKMapView-only feature the screen needs, and say which one.
+
 ### Scenario 2: "Add All 10,000 Pins to the Map"
 
 **Setup**: App has a database of 10,000 location data points. Product manager wants users to see all locations on the map.
