@@ -1,8 +1,8 @@
 {
-  "totalBytes": 15181076,
+  "totalBytes": 15182357,
   "skills": {
     "count": 318,
-    "bytes": 8315113
+    "bytes": 8315802
   },
   "commands": {
     "count": 18,
@@ -13,7 +13,7 @@
     "bytes": 882166
   },
   "searchIndex": {
-    "bytes": 5913955
+    "bytes": 5914547
   },
-  "generatedAt": "2026-12-17T23:50:27.061Z"
+  "generatedAt": "2026-12-18T00:14:11.766Z"
 }

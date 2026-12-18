@@ -1158,8 +1158,8 @@
     },
     {
       "path": "skills/axiom-location/skills/mapkit.md",
-      "sha256": "fbb9df698970d496aa39f606051508622aed309932108a2c0bbff89c9c4263b3",
-      "bytes": 19741
+      "sha256": "3bbf6181a1344537d5475df3aaf3d83988c487d26d02c53976bb60c7fccd5319",
+      "bytes": 20424
     },
     {
       "path": "skills/axiom-macos/SKILL.md",
@@ -1979,7 +1979,7 @@
   ],
   "totals": {
     "files": 395,
-    "bytes": 8601175
+    "bytes": 8601858
   },
   "excludedMirrors": 32,
   "classes": {
