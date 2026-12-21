@@ -1,9 +1,10 @@
 # Device Control Reference — Device Hub, devicectl, simctl
 
-The Xcode-independent surface for driving simulators and physical devices: which tool owns
+The Xcode-independent surface for controlling simulators and physical devices: which tool owns
 what, and what each one costs to run. Device Hub (the Xcode 27 GUI) is a front-end over
 `devicectl`/`simctl` — most operations have a scriptable, headless counterpart, so a full
-dev/CI loop needs no running Xcode. Device Hub-only: CarPlay Simulator and Capture keyboard.
+dev/CI loop needs no running Xcode. Device Hub-only: CarPlay Simulator, Capture keyboard, and touch input on a
+physical device's canvas.
 devicectl and simctl can't rotate or fold an iPhone Duo: use Device Hub, or for fold/unfold
 `XCUIDevice.shared.hinge` in a UI test.
 
@@ -11,18 +12,22 @@ devicectl and simctl can't rotate or fold an iPhone Duo: use Device Hub, or for 
 
 | Tool | Owns | Needs Xcode running? |
 |------|------|----------------------|
-| `devicectl` (CLI) | configure + interact with a booted sim OR physical device through one `-d <udid>` selector; install/launch/inspect; capture screenshots + screen recordings; status-bar overrides incl. a `screenshot` preset; drive free resize (`appResize`) `OS27`; stable `--json-output` | No |
+| `devicectl` (CLI) | configure a booted sim OR physical device and manage its apps and processes through one `-d <udid>` selector, with no UI input (no tap, type or swipe); install/launch/inspect; capture screenshots + screen recordings; status-bar overrides incl. a `screenshot` preset; drive free resize (`appResize`) `OS27`; stable `--json-output` | No |
 | `simctl` (CLI) | simulator lifecycle (create/boot/shutdown/erase) + sim-only state: push, privacy permissions, media, `openurl`, `ui appearance`; shares the `status_bar` override store with devicectl and solely owns `--operatorName` | No |
-| `axui` (Axiom) | scoped UI inspection, input, assertions; simulator native audit, actual speech and computed traversal | No IDE window |
-| `xclog` (Axiom) | capture simulator/device console | No |
+| `axui` (Axiom) | scoped UI inspection, input, assertions on a simulator or Mac window, never a physical device; simulator native audit, actual speech and computed traversal | No IDE window |
+| `xclog` (Axiom) | capture simulator console; recent physical-device logs via `show --device-udid` | No |
 | `axsym` (Axiom) | symbolicate crashes (`.ips`, MetricKit, `.crash`) | No |
 | `xcprof` (Axiom) | record/analyze xctrace CPU & network profiles | No |
 | Device Hub (GUI) | visual front-end over devicectl/simctl — canvas, inspector; auto-launches on build-and-run | No (Xcode 27 installed, but needn't be open) |
 | `mcpbridge` (Xcode MCP) | IDE tools — build, test, render previews, project read | No, via headless `mcp-server` (needs a `sudo` opt-in) `OS27` |
 
-**Answer to "control the device without Xcode running":** all of it.
+**Answer to "control the device without Xcode running":** all of it on a simulator.
 `devicectl` + `simctl` + Axiom's `axui`/`xclog`/`axsym`/`xcprof` cover the full scriptable
-surface headlessly with no privilege escalation. On Xcode 27 the MCP bridge joins them —
+surface headlessly with no privilege escalation. None of these CLI tools sends UI input to a physical
+device: devicectl has no tap, type or swipe command and axui does not target devices. Xcode MCP's
+`DeviceInteractionStartSession` refuses a physical device too (axiom-xcode-mcp (skills/xcode-mcp-ref.md)).
+Drive a device's UI from an XCUITest run on it (axiom-testing (skills/ui-testing.md)). On Xcode 27 the
+MCP bridge joins those CLI tools —
 `sudo xcrun mcp-server enable` runs the tool service with Xcode.app closed
 (`axiom-xcode-mcp`) — so uptime is no longer what separates them `OS27`.
 
@@ -86,16 +91,16 @@ silent type change to catch when migrating.
 For reading these states on an Apple Watch that will not appear or will not run, see
 axiom-watchos (`skills/watch-device-diag.md`).
 
-### Interaction vs lifecycle — devicectl does NOT replace simctl
+### Configuration vs lifecycle — devicectl does NOT replace simctl
 
-devicectl **configures and interacts** with a booted device/sim; it has no `create`/`boot`/`erase`.
+devicectl **configures** a booted device/sim and manages its apps and processes; it has no `create`/`boot`/`erase` and no UI input.
 simctl still owns the simulator lifecycle and the sim-only features.
 
 | Need | Tool |
 |------|------|
 | create / boot / shutdown / erase a sim | `xcrun simctl boot\|shutdown\|erase` |
 | pick the test destination | `xcodebuild -destination` |
-| configure / interact with a booted sim or device | `xcrun devicectl` |
+| configure a booted sim or device, launch and manage its apps | `xcrun devicectl` |
 | push, privacy permissions, media, openurl | `xcrun simctl` (sim-only) |
 | status bar overrides for screenshots | either — same store; `devicectl` adds a `screenshot` preset, `simctl` owns `--operatorName` |
 

@@ -5,7 +5,7 @@ description: Axiom's native UI and accessibility CLI for scoped simulator and Ma
 
 # axui Reference
 
-Use axui to inspect and exercise a specific app on an iOS simulator or in a Mac window. Axiom's native CLI saves the evidence behind each check, including whether input was sent, the expected change was observed, and the session cleaned up.
+Use axui to inspect and exercise a specific app on an iOS simulator or in a Mac window. It doesn't work with physical devices. Axiom's native CLI saves the evidence behind each check, including whether input was sent, the expected change was observed, and the session cleaned up.
 
 ## When to Use This Reference
 
@@ -58,6 +58,7 @@ The Claude Code and full Codex plugins include axui for Apple Silicon Macs runni
 
 This page documents the `axui-ref` skill in the `axiom-tools` suite. The skill includes the CLI syntax, journey fields, and evidence checks in full.
 
+- For UI checks on a physical iPhone or iPad, see [UI Testing](/skills/ui-design/ui-testing), which runs on the device.
 - For device lifecycle, named display captures, or persistent simulator settings, see [Device Control](/reference/device-control-ref).
 
 ## Related

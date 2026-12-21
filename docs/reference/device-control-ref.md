@@ -1,16 +1,16 @@
 ---
 name: device-control-ref
-description: Reference for driving iOS simulators and physical devices without Xcode running — the Device Hub GUI and its Xcode-independent CLI counterparts (devicectl, simctl), how they divide labor, and how they compare to the Xcode MCP bridge
+description: Reference for controlling iOS simulators and physical devices without Xcode running — the Device Hub GUI and its Xcode-independent CLI counterparts (devicectl, simctl), how they divide labor, and how they compare to the Xcode MCP bridge
 ---
 
 # Device Control Reference (Device Hub, devicectl, simctl)
 
-Reference for controlling iOS simulators and physical devices from outside Xcode. **Device Hub** is Xcode's GUI for both, and because it is a front end over the `devicectl` and `simctl` command-line tools, nearly everything it does can also be scripted without Xcode running. The exceptions are CarPlay Simulator and Capture keyboard. The command-line tools also can't rotate or fold an iPhone Duo, so use Device Hub for that, or a UI test to fold or unfold it.
+Reference for controlling iOS simulators and physical devices from outside Xcode. **Device Hub** is Xcode's GUI for both, and because it is a front end over the `devicectl` and `simctl` command-line tools, nearly everything it does can also be scripted without Xcode running. The exceptions are CarPlay Simulator, Capture keyboard, and touch input on a physical device's canvas. The command-line tools also can't rotate or fold an iPhone Duo, so use Device Hub for that, or a UI test to fold or unfold it.
 
 ## When to Use This Reference
 
 Use this reference when:
-- You want to drive a simulator or device from a script or CI without keeping Xcode open
+- You want to control a simulator or device from a script or CI without keeping Xcode open
 - You're choosing between the CLI tools and the Xcode **MCP bridge** (`xcrun mcpbridge`) for a given job
 - You're deciding between `devicectl` and `simctl` for a given operation
 - You need to script Face ID / Touch ID, orientation, appearance, VoiceOver, or simulated location
@@ -44,6 +44,7 @@ Questions you can ask your assistant that will draw from this reference:
 
 ### Tool map
 - Which tool owns which job — `devicectl`, `simctl`, Axiom's bundled CLI tools (`axui`, `xclog`, `axsym`, `xcprof`), Device Hub, and `mcpbridge`
+- Scripted UI input on a physical device, which none of the command-line tools provide, and the UI test that does
 - The "needs Xcode running?" column — nothing does on Xcode 27, though headless MCP requires a one-time `sudo` opt-in that CI may not permit
 - CLI tools vs Xcode MCP (the server that lets your assistant drive Xcode itself) — with neither needing Xcode open, choose by capability: the CLI tools assert, wait, toggle accessibility settings and run without special privileges, which decides it in CI; MCP owns what only the IDE knows, such as build state and rendered previews
 
@@ -59,7 +60,7 @@ Questions you can ask your assistant that will draw from this reference:
 - The `properties` dictionary that supersedes the deprecated `hardwareProperties` / `deviceProperties` / `connectionProperties` keys, and `--omit-deprecated-fields-in-json`
 - `properties.hardware.reality`, `.deviceType`, `.platform`; `properties.connection.state`, `.pairingState`, `.transportType`; `properties.state.developerModeStatus`, `.bootState`
 - Which of those fields are always present and which drop out on an unreachable device
-- devicectl-vs-simctl division of labor (interaction vs lifecycle)
+- devicectl-vs-simctl division of labor (configuration vs lifecycle)
 - Verified simulator-capable subcommand matrix
 - Face ID / Touch ID as a CI primitive; the `CoreDeviceError 1001` "device-only" signal
 - iPhone Duo's hinge angle, which neither devicectl nor simctl reads or sets; a UI test sets it with `XCUIDevice.shared.hinge`
@@ -100,6 +101,7 @@ Questions you can ask your assistant that will draw from this reference:
 This page documents the `device-control-ref` skill (in the `axiom-tools` suite), the canonical home for the `devicectl`, `simctl`, and Device Hub facts that the build, testing, and tools skills cross-reference.
 
 - For the bundled Axiom CLI tools this reference sits alongside, see [Console Capture (xclog)](/reference/xclog-ref), [Trace Capture & Analysis (xcprof)](/reference/xcprof-ref), [Crash Symbolication (axsym)](/reference/axsym-ref), and [axui](/reference/axui-ref), which validates app UI separately from device state
+- For driving a physical device's UI from a test that runs on it, see [UI Testing](/skills/ui-design/ui-testing)
 - For the Xcode **MCP** path, including the headless `mcp-server` setup that removes the running-Xcode requirement, see [Xcode MCP Setup](/skills/xcode-mcp/xcode-mcp-setup)
 - For the debugging workflow that uses Device Hub to reproduce a device-only bug on a simulator, see [Xcode Debugging](/skills/debugging/xcode-debugging)
 
