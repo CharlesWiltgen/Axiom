@@ -1,6 +1,6 @@
 # axui reference
 
-Use axui for scoped simulator UI inspection, input and accessibility testing, or to inspect and drive a selected macOS app window. It does not target physical devices.
+Use axui for scoped simulator UI inspection, input and accessibility testing, or to inspect and drive a selected macOS app window. It does not target physical devices. On a physical iPhone or iPad, drive, assert and audit the UI from an XCUITest run on that device (axiom-testing (skills/ui-testing.md)). Use `devicectl` for install, launch, screen capture and settings; it has no tap, type or swipe command (axiom-tools (skills/device-control-ref.md)). For the device's recent logs, use `xclog show --device-udid` (axiom-tools (skills/xclog-ref.md)).
 
 ## Resolve the CLI and pin the target
 

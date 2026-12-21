@@ -1803,8 +1803,8 @@
     },
     {
       "path": "skills/axiom-tools/SKILL.md",
-      "sha256": "cb4d8b9d2b473275bb81b6b7f4e5405fd50e56fbf77eca2c9ecd2b2d83492569",
-      "bytes": 10402
+      "sha256": "5589ff67d3a749957a0174c44f455c0557c323561ce34cc801bdc97ed885a592",
+      "bytes": 10445
     },
     {
       "path": "skills/axiom-tools/skills/axsym-ref.md",
@@ -1813,13 +1813,13 @@
     },
     {
       "path": "skills/axiom-tools/skills/axui-ref.md",
-      "sha256": "93708753f293c4d609534738423d67782aeb81ee7befe096b6659eee72a4d85f",
-      "bytes": 19918
+      "sha256": "99285a6146df548a877fb27d5aa4bf59ef20f3fe04ddcc9a2d8f0be1ca92bcac",
+      "bytes": 20852
     },
     {
       "path": "skills/axiom-tools/skills/device-control-ref.md",
-      "sha256": "99d42f9bab7d267933535ff3062f25378bd7add2f48a40924032982f9107ef81",
-      "bytes": 31477
+      "sha256": "8232c619989eaccb88db6625f22782fddaaa555d9c002859dfca6dafbc0bf41a",
+      "bytes": 32103
     },
     {
       "path": "skills/axiom-tools/skills/getting-started.md",
@@ -1963,8 +1963,8 @@
     },
     {
       "path": "skills/axiom-xcode-mcp/skills/xcode-mcp-ref.md",
-      "sha256": "46ed867166d259ad65e5ca34f53204545d3aedd0e4a6de08223cbe32167a88d6",
-      "bytes": 45825
+      "sha256": "df94b019bab32ef21ec0c6fc99d9312efb6183e2a8305ebd09b19c52f20136fa",
+      "bytes": 46082
     },
     {
       "path": "skills/axiom-xcode-mcp/skills/xcode-mcp-setup.md",
@@ -1979,7 +1979,7 @@
   ],
   "totals": {
     "files": 395,
-    "bytes": 8601858
+    "bytes": 8603718
   },
   "excludedMirrors": 32,
   "classes": {

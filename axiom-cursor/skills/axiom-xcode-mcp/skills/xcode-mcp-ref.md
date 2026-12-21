@@ -498,7 +498,7 @@ group-item control.
 
 ### DeviceInteractionStartSession
 
-Prepares a runtime for device interaction WITHOUT a workspace. Its description names only simulators: `deviceIdentifier` takes a simulator's UUID, name, OS version or type.
+Prepares a runtime for device interaction WITHOUT a workspace. Simulators only: `deviceIdentifier` takes a simulator's UUID, name, OS version or type. A physical device is refused with "Cannot select specified device" and a list of eligible devices that holds only simulators, even when that device is the run destination of the workspace open in Xcode (Xcode 27.3, iPadOS 27.3).
 
 - **Params**: `deviceIdentifier`* — The UUID/name/OS version/type of the simulator to perform interaction; `sessionIdentifier`* — Unique human-friendly identifier for this session (e.g. "Verify Login Flow")
 
@@ -508,7 +508,7 @@ Prepares a runtime for device interaction WITHOUT a workspace. Its description n
 
 ### DeviceInteractionStartWorkspaceSession
 
-Prepares a runtime for device interaction WITH a workspace. Simulators only, as above.
+Prepares a runtime for device interaction WITH a workspace. Its description names only simulators; a physical device has not been tried.
 
 - **Params** (+ `workspaceIdentifier`): `sessionIdentifier`* — Unique human-friendly identifier for this session (e.g. "Verify Login Flow"); `deviceIdentifier` — The UUID/name/OS version/type of the simulator to perform interaction
 
