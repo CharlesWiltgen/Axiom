@@ -39,6 +39,6 @@ Use this skill when:
 
 ## Resources
 
-**WWDC**: 2023-10043, 2024-10094
+**WWDC**: 2023-10043, 2024-10097
 
 **Skills**: axiom-location

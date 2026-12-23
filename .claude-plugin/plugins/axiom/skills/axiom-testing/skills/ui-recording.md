@@ -29,7 +29,7 @@ From WWDC 2025-344:
 ### Starting a Recording
 
 1. Open your UI test file in Xcode
-2. Place cursor inside a test method
+2. Place cursor inside a test (an XCTest method, or a Swift Testing `@Test` function in a `@MainActor` suite)
 3. **Editor → Start Recording UI Test** (or use the record button)
 4. App launches in Simulator
 5. Perform interactions - Xcode generates code
@@ -72,7 +72,7 @@ func testLoginFlow() {
 
 ### 1. Add Accessibility Identifiers
 
-Recorded code uses labels which break with localization:
+Recording uses an element's accessibility identifier when it has one. Without one, it falls back to queries such as labels, which break with localization. Click the disclosure triangle beside a recorded query to pick an alternative.
 
 ```swift
 // RECORDED (fragile - breaks with localization)
@@ -158,11 +158,13 @@ Test plans allow running the same tests across multiple configurations.
 
 ### Creating a Test Plan
 
-1. **File → New → File from Template → Test Plan**
+1. **Product → Test Plan → New Test Plan** (adds the plan to the current scheme, which `-testPlan` requires)
 2. Add test targets
-3. Configure configurations
+3. Set up configurations in the Configurations tab
 
 ### Test Plan Structure
+
+Let Xcode write the targets: each `identifier` is the target's ID from `project.pbxproj`, shown here as a placeholder.
 
 ```json
 {
@@ -187,7 +189,7 @@ Test plans allow running the same tests across multiple configurations.
       }
     },
     {
-      "name": "Long Timeouts",
+      "name": "Two-Minute Timeouts",
       "options": {
         "defaultTestExecutionTimeAllowance": 120,
         "testTimeoutsEnabled": true
@@ -220,15 +222,17 @@ Test plans allow running the same tests across multiple configurations.
 |--------|---------|
 | `language` | Test localization |
 | `region` | Test regional formatting |
-| `targetForVariableExpansion` | App target for configuration |
+| `targetForVariableExpansion` | Target whose build settings expand variables in arguments and environment variables |
 | `testTimeoutsEnabled` | Enable timeout enforcement |
-| `defaultTestExecutionTimeAllowance` | Timeout in seconds |
+| `defaultTestExecutionTimeAllowance` | Timeout in seconds (minimum 60, default 600) |
 
 Appearance is not a test-plan option - the app follows the simulator's appearance. Set it at the device level before the run:
 
 ```bash
 xcrun simctl ui <device-udid> appearance dark
 ```
+
+`XCUIDevice.shared.appearance = .dark` also works from inside a test, but it lands asynchronously and races the launch, so the app can still launch light.
 
 ### Running with Test Plan
 
@@ -363,10 +367,11 @@ func testFormValidation() throws {
 
 ### Recording Doesn't Start
 
-1. Ensure you're in a test method
-2. Check simulator is available
-3. Verify app builds and runs
-4. Try restarting Xcode
+1. Ensure the cursor is inside a test's body
+2. Turn on **Xcode Helper** in the Accessibility privacy settings (Xcode asks the first time you record)
+3. Check simulator is available
+4. Verify app builds and runs
+5. Try restarting Xcode
 
 ### Recorded Code Doesn't Work
 

@@ -51,7 +51,7 @@ Axiom provides comprehensive Apple platform development workflows:
 ### 🌐 Networking
 - **Networking** – Network.framework patterns for UDP/TCP with NWConnection and NetworkConnection
 - **Networking Diagnostics** – Fix connection timeouts, TLS failures, data arrival issues
-- **Network.framework Reference** – Complete API guide with all WWDC examples
+- **Network.framework Reference** – API guide with WWDC examples
 
 ### 🔄 UIKit & Legacy
 - **UIKit Animation Debugging** – Fix animations that don't fire or behave differently on device

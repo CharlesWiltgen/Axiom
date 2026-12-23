@@ -75,9 +75,9 @@ Build Settings → Enable Compilation Caching (COMPILATION_CACHE_ENABLE_CACHING)
 
 To confirm it's working, also set `COMPILATION_CACHE_ENABLE_DIAGNOSTIC_REMARKS = YES`, build once to fill the cache, clean, and build again. That build reports a hit rate such as `4 hits / 4 cacheable tasks (100%)`.
 
-**Explicitly Built Modules:** The default for Swift. Xcode splits each build into three phases: scan for imports, build the imported modules, then compile your sources. To find modules built more than once with different settings, choose Product → Perform Action → Build With Timing Summary, then type "modules report" in the build log's filter field.
+**Explicitly Built Modules:** The default for Swift, C and Objective-C. Xcode splits each build into three phases: scan for imports, build the imported modules, then compile your sources. To find modules built more than once with different settings, choose Product → Perform Action → Build With Timing Summary, then type "modules report" in the build log's filter field.
 
-**SwiftUI ContentBuilder:** Shared containers such as `Group`, `Section` and `ForEach` now use a single builder instead of a separate one for each kind of content. That removes much of the overload search that made deeply nested SwiftUI views slow to type-check, the code that tends to end in "unable to type-check this expression in reasonable time". Mixed nests type-check much faster at any deployment target. Deep nests of a single kind of view speed up fully only when you target iOS 27. Apple documents the rare source incompatibilities and their fixes in TN3211.
+**SwiftUI ContentBuilder:** Shared containers such as `Group`, `Section` and `ForEach` now use a single builder instead of a separate one for each kind of content. That removes much of the overload search that made deeply nested SwiftUI views slow to type-check, the code that tends to end in "unable to type-check this expression in reasonable time". Containers type-check faster at any deployment target, but a very deep mix of `Section`, `Group` and `ForEach` can still fail; moving the inner section into its own view fixes it. Long `if`/`else if` chains in a `Chart` can fail below an iOS 27 deployment target. Apple documents the rare source incompatibilities and their fixes in TN3211.
 
 ## Workflow
 
@@ -102,6 +102,6 @@ This page documents the `build-performance` skill (in the `axiom-build` suite), 
 
 **WWDC**: 2018-408, 2022-110364, 2024-10171, 2025-247, 2026-269
 
-**Docs**: /xcode/improving-the-speed-of-incremental-builds, /xcode/improving-build-efficiency-with-good-coding-practices, /xcode/building-your-project-with-explicit-module-dependencies, /swiftui/contentbuilder, /technotes/tn3211
+**Docs**: /xcode/improving-the-speed-of-incremental-builds, /xcode/improving-build-efficiency-with-good-coding-practices, /xcode/building-your-project-with-explicit-module-dependencies, /swiftui/contentbuilder, /technotes/tn3211-resolving-swiftui-source-incompatibilities-for-state-and-contentbuilder
 
 **Tools**: Build Timeline, Modules Report, Build With Timing Summary (Product → Perform Action)

@@ -108,7 +108,7 @@ struct VideoTests {
 **Key behaviors**:
 - Structs preferred (value semantics, no accidental state sharing)
 - Each `@Test` gets its own suite instance
-- Use `init` for setup, `deinit` for teardown (actors/classes only)
+- Use `init` for setup, `deinit` for teardown (needs a class, an actor, or a `~Copyable` struct)
 - Nested suites supported for organization
 
 ---
@@ -166,7 +166,7 @@ func bookTagging() async throws {
 
 The `.enabled(if:)` guard is not optional politeness. An unavailable model leaves nothing to aggregate, so `aggregateValue` returns its not-found sentinel, `-1`: this `>=` gate fails as if quality collapsed, and a `<=` ceiling gate (an error or refusal rate) would pass. Guard so the test skips instead.
 
-`Evaluations.framework` is a Developer framework, so it links into the test target like Swift Testing itself. See axiom-ai (`skills/foundation-models-evaluations.md`) for the discipline and axiom-ai (`skills/foundation-models-evaluations-ref.md`) for the API.
+`Evaluations.framework` is a Developer framework, so it links into the test target like Swift Testing itself. It doesn't exist for tvOS, and `SystemLanguageModel` is unavailable on watchOS, so this example builds for iOS, macOS, and visionOS. See axiom-ai (`skills/foundation-models-evaluations.md`) for the discipline and axiom-ai (`skills/foundation-models-evaluations-ref.md`) for the API.
 
 ### Tags for Organization
 
@@ -244,7 +244,7 @@ func pairedValues(number: Int, name: String) {
 
 | For-Loop | Parameterized |
 |----------|---------------|
-| Stops on first failure | All arguments run |
+| A thrown error or failed `#require` ends the loop | All arguments run |
 | Unclear which value failed | Each argument shown separately |
 | Sequential execution | Parallel execution |
 | Can't re-run single case | Re-run individual arguments |
@@ -347,13 +347,13 @@ swift test --filter MyAppCoreTests.UserTests  # Single suite
 For project-level scripts separating unit from UI tests:
 
 ```bash
-# script/test
 #!/bin/bash
+# script/test
 case "${1:-unit}" in
     unit) cd MyAppCore && swift test ;;
     ui)   xcodebuild test -workspace MyApp.xcworkspace \
             -scheme MyApp -only-testing:MyAppUITests \
-            -destination 'platform=iOS Simulator,name=iPhone 16' ;;
+            -destination 'platform=iOS Simulator,name=iPhone 18 Pro' ;;
 esac
 ```
 
@@ -735,7 +735,7 @@ UI tests can be Swift Testing tests too, with `XCUIAutomation` (release notes 95
 2. Migrate incrementally, one test file at a time
 3. Consolidate similar XCTests into parameterized Swift tests
 4. Single-test XCTestCase → global `@Test` function
-5. **Cross-framework assertions (Xcode 27 / Swift 6.4)** — the 27 toolchain lets you call `XCTAssert*` from inside a `@Test` function and `#expect`/`#require` from inside an `XCTestCase`, smoothing incremental migration. The `SWIFT_TESTING_XCTEST_INTEROP_MODE` environment variable picks how cross-framework issues are reported:
+5. **Cross-framework assertions (Xcode 27 / Swift 6.4)** — calling `XCTAssert*` inside a `@Test` function, or `#expect`/`#require` inside an `XCTestCase`, always compiled, but the failures were dropped. The 27 toolchain reports them by default (Xcode 26.4 has this only as an experiment, off unless you set the variable below to `limited`). The `SWIFT_TESTING_XCTEST_INTEROP_MODE` environment variable picks how cross-framework issues are reported:
 
    | Mode | XCTest assertion in `@Test` | `#expect` in `XCTestCase` |
    |------|-----------------------------|---------------------------|
@@ -744,7 +744,7 @@ UI tests can be Swift Testing tests too, with `XCUIAutomation` (release notes 95
    | `complete` | keeps its severity | keeps its severity |
    | `strict` | `fatalError` | keeps its severity |
 
-   In Xcode, set it with the test plan's **Swift Testing and XCTest Interoperability Mode** option, whose default is Limited. For `swift test`, the default depends on the toolchain and the package's `swift-tools-version`: `none` on a toolchain below 6.4, `limited` on 6.4 with tools-version below 6.4, `complete` on 6.4 with tools-version 6.4 or later. Set `complete` so a failing `XCTAssert*` fails the test and migration can't silently drop coverage; `strict` reports XCTest-originated issues as a `fatalError`, which stops the run.
+   In Xcode, set it with the test plan's **Swift Testing and XCTest Interoperability Mode** option. A test plan created in Xcode 27 starts at Complete; one created earlier inherits Limited. For `swift test`, the default depends on the toolchain and the package's `swift-tools-version`: `none` on a toolchain below 6.4, `limited` on 6.4 with tools-version below 6.4, `complete` on 6.4 with tools-version 6.4 or later. Set `complete` so a failing `XCTAssert*` fails the test and migration can't silently drop coverage; `strict` reports XCTest-originated issues as a `fatalError`, which stops the run.
 
 ---
 
@@ -760,7 +760,7 @@ UI tests can be Swift Testing tests too, with `XCUIAutomation` (release notes 95
 }
 ```
 
-**Why this is still ❌**: cross-framework assertions are a migration bridge, not a destination. A *passing* `XCTAssert*` inside a `@Test` is accepted silently, and a *failing* one is only a warning in `limited` mode (the Xcode test-plan default, and the `swift test` default on a 6.4 toolchain with an older `swift-tools-version`) — so a real regression can pass the run. See Migration Tips 5 for `complete` mode, which keeps it a failure.
+**Why this is still ❌**: cross-framework assertions are a migration bridge, not a destination. A *passing* `XCTAssert*` inside a `@Test` is accepted silently, and a *failing* one is only a warning in `limited` mode (what test plans from before Xcode 27 inherit, and the `swift test` default on a 6.4 toolchain with an older `swift-tools-version`) — so a real regression can pass the run. See Migration Tips 5 for `complete` mode, which keeps it a failure.
 
 ### ❌ Using Classes for Suites
 
@@ -797,7 +797,7 @@ UI tests can be Swift Testing tests too, with `XCUIAutomation` (release notes 95
 
 ### ❌ XCTestCase with Swift 6.2 MainActor Default
 
-Swift 6.2's `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` (compiler flag `-default-isolation MainActor`; SwiftPM `.defaultIsolation(MainActor.self)`) breaks XCTestCase:
+Swift 6.2's `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` (compiler flag `-default-isolation MainActor`; SwiftPM `.defaultIsolation(MainActor.self)`) breaks XCTestCase in the Swift 6 language mode:
 
 ```swift
 // ❌ Error: Main actor-isolated initializer 'init()' has different
@@ -849,7 +849,7 @@ Test Plan → Options → Parallelization → "Swift Testing Only"
 Attaching the debugger adds time to every run:
 
 ```
-Scheme → Edit Scheme → Test → Info → ☐ Debugger
+Scheme → Edit Scheme → Test → Info → ☐ Debug executable
 ```
 
 ### Delete UI Test Templates

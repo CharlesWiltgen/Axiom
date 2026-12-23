@@ -75,19 +75,13 @@ func waitForElement(_ element: XCUIElement, timeout: TimeInterval = 10) -> Bool 
 // Wait for element to disappear
 @MainActor
 func waitForElementToDisappear(_ element: XCUIElement, timeout: TimeInterval = 10) -> Bool {
-    let predicate = NSPredicate(format: "exists == false")
-    let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
-    let result = XCTWaiter.wait(for: [expectation], timeout: timeout)
-    return result == .completed
+    element.waitForNonExistence(timeout: timeout)
 }
 
 // Wait for element to be hittable (a hit point can be computed: on screen and not covered)
 @MainActor
 func waitForElementHittable(_ element: XCUIElement, timeout: TimeInterval = 10) -> Bool {
-    let predicate = NSPredicate(format: "isHittable == true")
-    let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
-    let result = XCTWaiter.wait(for: [expectation], timeout: timeout)
-    return result == .completed
+    element.wait(for: \.isHittable, toEqual: true, timeout: timeout)
 }
 
 // Wait for text to appear anywhere
@@ -208,11 +202,13 @@ extension XCUIElement {
 ### Scrolling
 
 ```swift
-// Scroll until element is visible
+// Scroll until element is visible. The cap keeps a missing element from looping forever.
 @MainActor
-func scrollToElement(_ element: XCUIElement, in scrollView: XCUIElement) {
-    while !element.isHittable {
+func scrollToElement(_ element: XCUIElement, in scrollView: XCUIElement, maxSwipes: Int = 20) {
+    var swipes = 0
+    while !element.isHittable && swipes < maxSwipes {
         scrollView.swipeUp()
+        swipes += 1
     }
 }
 
@@ -258,7 +254,7 @@ if app.keyboards.count > 0 {
 
 ### Multi-Configuration Testing
 
-Test plans allow running the same tests with different configurations:
+Test plans allow running the same tests with different configurations. Let Xcode write the targets: `identifier` is the target's ID from `project.pbxproj`, shown here as a placeholder.
 
 ```json
 {
@@ -373,9 +369,9 @@ Enable in the test plan's options:
 "userAttachmentLifetime" : "keepAlways"
 ```
 
-UI automation records a video of failing runs by default; `preferredScreenCaptureFormat`
-selects video instead of screenshots, and the two attachment-lifetime keys control only
-what is kept.
+By default, UI automation captures video and keeps it only for failing runs.
+`preferredScreenCaptureFormat` picks video or screenshots; the two attachment-lifetime keys
+control only what is kept, and `keepAlways` keeps passing runs too.
 
 ### Print Element Hierarchy
 

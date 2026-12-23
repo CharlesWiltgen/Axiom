@@ -81,7 +81,7 @@ Run an audit command:
 
 - **No suffix** – Discipline skills that enforce a workflow (e.g., `memory-debugging`)
 - **`-diag` suffix** – Diagnostic skills for troubleshooting (e.g., `energy-diag`)
-- **`-ref` suffix** – Reference skills with comprehensive API coverage (e.g., `storekit-ref`)
+- **`-ref` suffix** – Reference skills for looking up API details (e.g., `storekit-ref`)
 
 ## Tips
 

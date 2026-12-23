@@ -19,7 +19,7 @@ hero:
 
 features:
   - title: 🤖 Apple Intelligence
-    details: Implement on-device AI with Foundation Models framework — structured output with @Generable, streaming, tool calling, all WWDC 2025 examples
+    details: Implement on-device AI with Foundation Models framework — structured output with @Generable, streaming, tool calling, examples from WWDC 2025 and 2026
   - title: 🎨 Build Modern UIs
     details: Implement Apple's latest design system, find what's slowing down your views, record UI tests that don't flake
   - title: ♿ Ship Accessible Apps

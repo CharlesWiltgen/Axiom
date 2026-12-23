@@ -99,8 +99,8 @@ source.setEventHandler { [weak self] in
 }
 source.resume()
 
-// ❌ BAD — Zero leeway prevents coalescing
-source.schedule(deadline: .now(), repeating: .seconds(30), leeway: .never)
+// ❌ BAD — No leeway argument means zero, so the system has only its own minimum delay to coalesce with
+source.schedule(deadline: .now(), repeating: .seconds(30))
 ```
 
 ### Significant-Change Location

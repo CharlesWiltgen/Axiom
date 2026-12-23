@@ -147,7 +147,7 @@ Skills are the Apple-platform guidance Axiom gives your assistant, which loads t
 | [**foundation-models**](/skills/integration/foundation-models) | On-device AI with Apple's Foundation Models framework |
 | [**foundation-models-guardrails**](/skills/integration/foundation-models-guardrails) | When to relax guardrails for content transformations, and proving it's safe |
 | [**foundation-models-diag**](/diagnostic/foundation-models-diag) | Foundation Models troubleshooting (context exceeded, guardrails, slow generation) |
-| [**foundation-models-ref**](/reference/foundation-models-ref) | Complete Foundation Models API reference with WWDC examples |
+| [**foundation-models-ref**](/reference/foundation-models-ref) | Foundation Models API reference with WWDC examples |
 | [**live-activities**](/skills/integration/live-activities) | Live Activities and the Dynamic Island: ActivityKit lifecycle, push and broadcast updates |
 | [**in-app-purchases**](/skills/integration/in-app-purchases) | StoreKit 2 implementation, subscriptions, transaction handling |
 | [**mapkit**](/skills/integration/mapkit) | SwiftUI `Map`, `MKMapView`, annotations, search, directions |
@@ -159,7 +159,7 @@ Skills are the Apple-platform guidance Axiom gives your assistant, which loads t
 | [**siri-audio**](/skills/integration/siri-audio) | Siri playback in audio apps — the Audio schema domain (iOS 27), SiriKit media for classic Siri, and Now Playing commands |
 | [**siri-notes-reminders**](/skills/integration/siri-notes-reminders) | Siri in notes, list, and to-do apps — moving from the deprecated SiriKit Lists and Notes intents to the Notes and Reminders schemas (iOS 27) |
 | [**siri-video**](/skills/integration/siri-video) | Siri playback in video apps — the Video schema domain (27.3), findable titles on iOS and tvOS, trailers, and the watch list |
-| [**storekit-ref**](/reference/storekit-ref) | Complete StoreKit 2 API reference, including the iOS 26.4 and OS 27 additions |
+| [**storekit-ref**](/reference/storekit-ref) | StoreKit 2 API reference, including the iOS 26.4 and OS 27 additions |
 | [**tvos**](/skills/integration/tvos) | tvOS development — focus engine, purgeable storage, Siri Remote input, platform differences from iOS |
 
 ### Testing

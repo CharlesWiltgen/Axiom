@@ -35,7 +35,7 @@ Use when you're experiencing:
 
 ## Diagnostic Workflow
 
-**Mandatory first step**: Enable debug visualization (`.showStatistics`, `.showPhysics`, `.showAnchorOrigins`, `.showAnchorGeometry`). If you cannot see collision shapes with `.showPhysics`, your CollisionComponent is missing or misconfigured. Fix collision before debugging gestures or physics.
+**Mandatory first step**: Enable debug visualization: `debugOptions` in an `ARView` (`.showStatistics`, `.showPhysics`, `.showAnchorOrigins`, `.showAnchorGeometry`), or Xcode's Debug Visualizations button for a visionOS app. If you cannot see collision shapes, your CollisionComponent is missing or misconfigured. Fix collision before debugging gestures or physics.
 
 ### Decision Trees
 
@@ -44,10 +44,10 @@ Use when you're experiencing:
 | Entity not visible | ModelComponent? Scale > 0? Behind camera? isEnabled? | 30-60 min to 2-5 min |
 | Anchor not tracking | Session running? Anchor type? minimumBounds? Device support? | 20-45 min to 3-5 min |
 | Gesture not responding | CollisionComponent? InputTargetComponent (visionOS)? Gesture on RealityView? | 15-30 min to 2-3 min |
-| Performance problems | Entity count? Shared resources? Component churn? Mesh-based collision? | 1-3 hrs to 10-20 min |
+| Performance problems | CPU or GPU limited? Draw calls? Component churn? Mesh-based collision? | 1-3 hrs to 10-20 min |
 | Material looks wrong | Lighting? baseColor? Metallic value? Texture semantic? Face culling? | 15-45 min to 5-10 min |
 | Physics not working | Both have CollisionComponent? Same anchor? Collision groups? | 20-40 min to 5-10 min |
-| Multiplayer sync | SynchronizationComponent? Codable? Ownership? Anchored? | 30-60 min to 10-15 min |
+| Multiplayer sync | Synchronization service assigned? Codable? Ownership? Anchored? | 30-60 min to 10-15 min |
 
 ### Common Mistakes Quick Reference
 

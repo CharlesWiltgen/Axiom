@@ -33,30 +33,30 @@ Questions you can ask your assistant that will draw from this skill:
 
 ### The One Rule You Must Internalize
 - Why HealthKit deliberately hides whether reads were denied (to prevent privacy leaks)
-- Why every denied read returns an empty result, indistinguishable from "no data exists"
+- Why a denied read returns only samples your own app saved, or nothing, indistinguishable from "no other data exists"
 - What this means for UI design: empty is a valid state, not an error
 
 ### Authorization API Reference
 - `HKAuthorizationStatus` is write-only: all three cases describe share (write) state
 - `getRequestStatusForAuthorization` tells you whether the sheet would appear, not whether access was granted
-- `requestAuthorization` throws only on system errors, never on user denial
-- Per-object authorization for vision prescriptions
+- `requestAuthorization` throws when the request fails, never on user denial
+- Per-object authorization for vision prescriptions and medications
 - `earliestAuthorizedSampleDate(for:)` (OS 27) returns a **sparse** dictionary: a type appears only under limited access with a specific date, so a missing key means "unknown", not "unrestricted"
 
 ### Info.plist and Entitlement Setup
 - Which usage-description keys are required, and which operations crash without them
 - The HealthKit capability in Xcode, plus its Clinical Health Records and Background Delivery options
-- Why enabling Clinical Health Records "just in case" gets an app rejected
+- Why enabling Clinical Health Records "just in case" can get an app rejected
 
 ### Privacy Discipline
 - The four WWDC rules for when to request: in context, every time you intend to use the data, only what the feature needs, and never treating success as granted
-- The Guest User session trap on iPad
+- The Guest User session trap on Apple Vision Pro
 - Background-read limitations, and what the Privacy Manifest and App Store Connect's data questionnaire expect
 - The App Store rules against using HealthKit data for advertising or selling it, and the required privacy policy
 
 ## Key Pattern
 
-**Success is not consent.** A `requestAuthorization` call that returns without throwing means *the request was delivered*, not that the user approved anything. To know whether you can actually read data, run the query and accept that empty results are a valid state, never an error.
+**Success is not consent.** A `requestAuthorization` call that returns without throwing means *any needed prompt completed*, not that the user approved anything. To know whether you can actually read data, run the query and accept that empty results are a valid state, never an error.
 
 ```swift
 // Correct — attempt the work, handle what comes back

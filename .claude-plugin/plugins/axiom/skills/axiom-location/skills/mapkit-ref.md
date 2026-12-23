@@ -901,7 +901,7 @@ if let coordinate = descriptor.coordinate {
 
 ## Resources
 
-**WWDC**: 2023-10043, 2024-10094
+**WWDC**: 2023-10043, 2024-10097
 
 **Docs**: /mapkit, /mapkit/map, /mapkit/mklocalsearch, /mapkit/mkdirections, /geotoolbox, /geotoolbox/placedescriptor, /mapkit/mkgeocodingrequest, /mapkit/mkreversegeocodingrequest, /mapkit/mkaddress
 

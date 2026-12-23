@@ -15,7 +15,7 @@ Use when:
 
 #### Related Skills
 - See `skills/networking-diag.md` for systematic troubleshooting of connection failures, timeouts, and performance issues
-- See `skills/network-framework-ref.md` for comprehensive API reference with all WWDC examples
+- See `skills/network-framework-ref.md` for API reference with WWDC examples
 
 ## Example Prompts
 

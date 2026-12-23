@@ -73,7 +73,7 @@ From Apple's "Design for touch on Mac" (tech talk 111456).
 - Several fingers can work several controls at once (two faders in Logic). Support it where it adds something (Recipe 7).
 - **Placement**: the left and right edges are easy to reach with a hand anchored on the display's side — good for precise, dense UI (sidebars, inspectors). The center is reached with an unsupported arm — keep it for coarse gestures (pan, pinch, rotate).
 - **Custom gestures** must also work with a trackpad and ideally Magic Mouse, using a modifier key where needed (Maps: two-finger drag up tilts to 3D on touch; Option-drag on trackpad). Duplicate the action elsewhere, such as a menu. When the iOS gesture and the trackpad gesture differ, consistency between the Mac's own inputs beats parity with iOS.
-- **Expanding controls**: steppers, dials, and short sliders can expand in place when touched, and a tap expands without changing the value. Touch and hold on a dial or slider expands it with the knob under the finger, while holding a stepper button changes the value continuously. Steppers and dials expand automatically; sliders have the option to expand when they're drawn small.
+- **Expanding controls**: steppers, dials, and short sliders can expand in place when touched, and a tap expands without changing the value. Touch and hold on a dial or slider expands it with the knob under the finger, while holding a stepper button changes the value continuously. Standard steppers and dials do this automatically, and so do sliders when they're drawn small.
 - **Menus and transient views** adapt to the input that opened them — menus opened by touch get slightly taller rows; popovers and custom menus may also adjust their layout.
 
 #### Hover
@@ -326,7 +326,7 @@ controlRecognizer.isCancellableByScrollGesture = true
 - `isTouchScrollingEnabled` turns touch scrolling off; `maximumNumberOfTouchesForScrolling = 0` requires exactly the minimum.
 - `scrollGestureForRelationships` is the scroll view's recognizer for failure or exclusion relationships with yours.
 - `isCancellableByScrollGesture` works per recognizer and is independent of exclusivity: a button in a non-exclusive container still yields to scrolling.
-- Pull to refresh: `NSScrollView.refreshController` (`NSRefreshController`); `WKWebView` exposes the same `refreshController` on macOS 27.
+- Pull to refresh: `NSScrollView.refreshController` (`NSRefreshController`); `WKWebView` has the same `refreshController`, but its header declares it only for a macOS 27 deployment target, so with a lower target it doesn't compile even inside `if #available(macOS 27, *)`.
 - A press recognizer of your own inside a scroll view that fires on touch-down (`minimumPressDuration = 0`) fires when the person meant to scroll: make it require failure of `scrollGestureForRelationships` (`OS27`) in `gestureRecognizer(_:shouldRequireFailureOf:)`. Find the scroll gesture only through that property, never by searching `gestureRecognizers` or matching classes. An `NSControl` that sends on mouse-down gets no recognizer — fix its send instead (Recipe 9, Context Menus).
 - A `scrollWheel(_:)` override that skips `super` to lock scrolling (modal tool, locked page) stops trackpad and mouse but not touch: also set `isTouchScrollingEnabled = false` (`OS27`) for the same period. To react to touch scrolling, observe the clip view's bounds changes.
 - `mouseDownCanMoveWindow` returning `true`, or `isMovableByWindowBackground`, over content that scrolls or drags makes a touch scroll move the window. Return `false` from those views.
@@ -342,7 +342,7 @@ From tech talk 111468 (8:25). All three are **macOS 27.3 / Mac Catalyst 27.3** A
 
 ```swift
 @available(macOS 27.3, *)
-func burnersShown(_ window: NSWindow, _ shown: Bool) {
+@MainActor func burnersShown(_ window: NSWindow, _ shown: Bool) {
     window.disablesDirectTouchSystemGestures = shown
 }
 
@@ -384,9 +384,9 @@ Set `NSView.menu` or override `menu(for:)`. AppKit installs the long-press recog
 
 #### Drag Sources
 
-- Containers: implement `tableView(_:pasteboardWriterForRow:)`, `outlineView(_:pasteboardWriterForItem:)`, `collectionView(_:pasteboardWriterForItemAt:)`, or `browser(_:pasteboardWriterForRow:column:)` (`OS27`; the write-rows method is soft-deprecated). That gives touch-and-hold lift, snapshots, and finger-sized images — don't hand-build lift previews for them. The legacy `writeRowsWith`/`writeItems` callbacks, `mouseDragged`-started sessions, and the deprecated `dragImage(_:at:offset:event:pasteboard:source:slideBack:)`/`dragFile`/`dragPromisedFiles` stay on the mouse event stream: under a finger the row never lifts.
+- Containers: implement `tableView(_:pasteboardWriterForRow:)`, `outlineView(_:pasteboardWriterForItem:)`, `collectionView(_:pasteboardWriterForItemAt:)`, or `browser(_:pasteboardWriterForRow:column:)` (`OS27`; the write-rows method is soft-deprecated). That gives touch-and-hold lift, snapshots, and finger-sized images — don't hand-build lift previews for them. The legacy `writeRowsWith`/`writeItems` callbacks, `mouseDragged`-started sessions, and the legacy drag calls (`NSView.dragFile`/`dragPromisedFiles`, `NSWindow.drag(_:at:offset:event:pasteboard:source:slideBack:)`, Objective-C `dragImage:at:offset:event:pasteboard:source:slideBack:`) stay on the mouse event stream: under a finger the row never lifts.
 - Writers are per row: build each from the row index and model object (no ivar filled by an old callback, no selection cached in `mouseDown`), return `nil` to refuse, and validate whole-selection drags in `tableView(_:draggingSession:willBeginAt:forRowIndexes:)`. Write one pasteboard item per dragged object, or a multi-selection drag is badged "1". Use reverse-DNS exported type identifiers for custom pasteboard types.
-- Custom views: call `beginDraggingSession(items:gesture:source:)` (`OS27`) at the recognizer's `.began`. It returns `nil` when no drag begins — clear state and undo `.began` then. Once a session exists the recognizer no longer drives it: keep drag state until `draggingSession(_:endedAt:operation:)`, not the recognizer's `.ended`/`.cancelled`. If the session doesn't follow the mouse in testing, keep `beginDraggingSession(items:event:source:)` for the mouse and use the gesture form for touch. Never leave two drag starts active for one input.
+- Custom views: call `beginDraggingSession(items:gesture:source:)` (`OS27`) at the recognizer's `.began`. It returns `nil` when no drag begins — clear state and undo `.began` then. Once a session exists the recognizer no longer drives it: keep drag state until `draggingSession(_:endedAt:operation:)`, not the recognizer's `.ended`/`.cancelled`. If the session doesn't follow the mouse in testing, keep `beginDraggingSession(with:event:source:)` for the mouse and use the gesture form for touch. Never leave two drag starts active for one input.
 - Custom drag images: a snapshot of the item (`bitmapImageRepForCachingDisplay(in:)` + `cacheDisplay(in:to:)`, opaque background, hover overlays off), not a small icon. Set its frame at the item's own origin in view coordinates — a frame centered on the pointer drifts from the finger (test indented outline rows). `draggingFormation`: leave `.none` (the default over the source) when rearranging within one view; `.pile` for lists and collections.
 
 #### Hover-Revealed Controls

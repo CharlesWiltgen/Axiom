@@ -104,7 +104,7 @@ Axiom's bundled tools (`axbuild`, `xclog`, `xcprof`, `xcproject`, `axsym`, `axui
 | [**code-signing-ref**](./code-signing-ref) | Code signing CLI — certificates, provisioning profiles, entitlements, Keychain, fastlane match, error codes |
 | [**lldb-ref**](./lldb-ref) | LLDB command reference — variable inspection, breakpoints, thread navigation, expression evaluation |
 | [**metrickit-ref**](./metrickit-ref) | MetricKit API — field performance metrics, diagnostics, crash reporting |
-| [**timer-patterns-ref**](./timer-patterns-ref) | Timer patterns — invalidation, memory-safe usage, dispatch timers, CADisplayLink |
+| [**timer-patterns-ref**](./timer-patterns-ref) | Timer patterns — invalidation, memory-safe usage, dispatch timers, async timers |
 | [**xctrace-ref**](./xctrace-ref) | xctrace CLI — automated Instruments profiling, trace recording, data export |
 
 ## Quality Standards

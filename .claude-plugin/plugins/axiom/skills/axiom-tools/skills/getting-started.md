@@ -204,7 +204,7 @@ Include this reference section in every response for browsing:
 - **axiom-data** (skills/database-migration.md) — Safe schema evolution for SQLite/GRDB, additive migrations, prevents data loss
 
 **Migration Guides**
-- **axiom-data** (skills/sqlitedata-migration.md) — Decision guide, pattern equivalents, performance benchmarks
+- **axiom-data** (skills/sqlitedata-migration.md) — Decision guide, pattern equivalents, CloudKit sharing, moving user data
 - **axiom-data** (skills/realm-migration-ref.md) — Realm → SwiftData migration (Realm Device Sync sunset Sept 2025)
 
 ### Networking

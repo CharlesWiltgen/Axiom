@@ -105,7 +105,7 @@ flowchart LR
   - *"How do I use LLDB to debug a crash?"*
   - *"What's faster than po for inspecting variables?"*
 
-- **[Timer Safety Patterns](/skills/debugging/timer-patterns)** – Timer invalidation, memory-safe usage, dispatch timers, CADisplayLink
+- **[Timer Safety Patterns](/skills/debugging/timer-patterns)** – Timer invalidation, memory-safe usage, dispatch timers, async timers
   - *"My timer is causing a memory leak"*
   - *"What's the best way to implement a repeating timer?"*
 
