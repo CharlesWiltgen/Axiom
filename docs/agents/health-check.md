@@ -14,6 +14,7 @@ Orchestrates multiple specialized Axiom auditors in parallel, deduplicates findi
 ```bash
 /axiom:health-check                              # Full project audit
 /axiom:health-check diff                         # Scoped to files changed vs origin/main merge-base
+/axiom:health-check compiler                     # Also build once and give compiler diagnostics to the concurrency auditor
 /axiom:health-check focus on memory leaks        # Full audit, but prioritize emphasized findings
 /axiom:health-check diff skip camera             # Diff-scoped, skipping the camera auditor
 /axiom:audit all
@@ -23,7 +24,7 @@ Orchestrates multiple specialized Axiom auditors in parallel, deduplicates findi
 
 Runs a 5-phase meta-audit:
 
-1. **Scope and intent** – Determines audit scope (full vs diff-scoped vs `origin/main` merge-base), parses any auditor exclusions, and captures any freeform user emphasis. The launching command computes the diff file list and passes it to the agent.
+1. **Scope and intent** – Determines audit scope (full vs diff-scoped vs `origin/main` merge-base), parses any auditor exclusions, and captures any freeform user emphasis. The launching command computes the diff file list and passes it to the agent. With `compiler`, it also runs one full build first and passes along the concurrency diagnostics.
 2. **Detect** – Greps the in-scope file set for framework signals to determine which auditors apply
 3. **Launch** – Runs all applicable auditors in parallel (always-run + conditional). In diff-scoped mode, every auditor is constrained to the same file list.
 4. **Deduplicate** – Merges findings that reference the same file:line across multiple auditors. In diff-scoped mode, any finding outside the file list is dropped.

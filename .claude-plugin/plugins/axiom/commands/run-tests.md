@@ -38,11 +38,11 @@ Launch the test-runner agent to:
 <Task>
 subagent_type: axiom:test-runner
 prompt: |
-  {{#if args.scheme}}
-  Run the UI tests for scheme "{{args.scheme}}"{{#if args.target}} targeting {{args.target}}{{/if}}.
-  {{else}}
-  Discover available test schemes and run UI tests. Ask which scheme to use if multiple are available.
-  {{/if}}
+  Arguments (scheme, then test class or method; may be empty): $ARGUMENTS
+
+  If the user provided a scheme argument, run the UI tests for that scheme.
+  If the user also provided a target argument, limit the run to that test class or method.
+  If the user did not provide a scheme argument, discover available test schemes and run UI tests. Ask which scheme to use if multiple are available.
 
   After running tests:
   1. Parse results with xcresulttool

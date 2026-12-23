@@ -49,7 +49,7 @@ HIGH Priority:
 MEDIUM Priority:
   src/Views/EditItemSheet.swift:41
     Current: Save placed with .topBarTrailing
-    Recommendation: .confirmationAction, which gets prominent glass automatically
+    Recommendation: .confirmationAction, which the system places for each platform
 
   src/Views/RootTabView.swift:12
     TabView has no search tab

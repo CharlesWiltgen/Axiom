@@ -113,7 +113,7 @@ Run all 8 detection patterns. For every grep match, use Read to verify the surro
 - `forUbiquityContainerIdentifier`
 - `NSMetadataQuery` (often paired with ubiquitous URLs)
 **Verify**: Read matching files; check for `NSFileCoordinator` calls in the same I/O path. Direct `Data(contentsOf:)` or `data.write(to:)` on an ubiquitous URL is the bug.
-**Fix**: Wrap reads/writes in `NSFileCoordinator().coordinate(readingItemAt:...)` or `coordinate(writingItemAt:options:.forReplacing,...)`.
+**Fix**: Wrap reads/writes in `NSFileCoordinator().coordinate(readingItemAt:...)` or `coordinate(writingItemAt:options:...)`. Pass `options: []` to update a file's contents; `.forReplacing` is only for a new or moved item that takes this one's place.
 
 ### Pattern 2: Missing CloudKit Error Handling (HIGH/HIGH)
 
@@ -152,7 +152,7 @@ Run all 8 detection patterns. For every grep match, use Read to verify the surro
 - `ubiquitousItemHasUnresolvedConflicts` — conflict detection
 - `NSFileVersion` — version-based resolution
 **Verify**: Read iCloud Drive document handling files; confirm conflict detection runs before opening/editing each document.
-**Fix**: Check `ubiquitousItemHasUnresolvedConflictsKey` on resourceValues, enumerate `NSFileVersion.unresolvedConflictVersionsOfItem(at:)`, present resolution UI or auto-resolve, then mark resolved with `isResolved = true` and `removeOtherVersionsOfItem(at:)`.
+**Fix**: Check `ubiquitousItemHasUnresolvedConflictsKey` on resourceValues, enumerate `NSFileVersion.unresolvedConflictVersionsOfItem(at:)`, present resolution UI or auto-resolve, then mark resolved with `isResolved = true` and call `removeOtherVersionsOfItem(at:)` inside a coordinated write.
 
 ### Pattern 6: Legacy CloudKit APIs (MEDIUM/LOW)
 

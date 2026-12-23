@@ -92,7 +92,11 @@ final class StoreManager: ObservableObject {
             await transaction.finish()
             return
         }
-        await grantEntitlement(for: transaction)
+        // Nothing to grant if replaced by a higher level of service or already expired
+        // (an unfinished renewal can be redelivered long after its period ended)
+        if !transaction.isUpgraded, (transaction.expirationDate ?? .distantFuture) > Date() {
+            await grantEntitlement(for: transaction)
+        }
         await transaction.finish()  // CRITICAL: Always finish
         await updatePurchasedProducts()
     }
@@ -132,7 +136,7 @@ Button(product.displayPrice) {
 
 // StoreKit Views (simpler)
 StoreKit.StoreView(ids: productIDs)
-SubscriptionStoreView(groupID: "pro_tier")
+SubscriptionStoreView(groupID: "21376921")  // The group's identifier from App Store Connect, not its name
     .storeButton(.visible, for: .policies)  // Terms of Use and Privacy Policy links
 ```
 

@@ -29,7 +29,7 @@ Maps your IAP architecture (StoreKit version, product types, centralization patt
 ### High (Subscriber UX and Store Policy)
 - **Missing subscription terms display** – Guideline 3.1.2(c) rejection
 - **Missing loot box odds disclosure** – Guideline 3.1.1 rejection
-- **Partial subscription state coverage** – Billing retry and grace period users lose access
+- **Partial subscription state coverage** – The app doesn't explain a payment problem to grace period users, or the lost access to billing retry users
 - **Subscription status read but not observed mid-session** – One-shot read at launch misses mid-session expiry / renewal; users see stale Pro state until relaunch
 - **Missing promoted-purchase handler** – A StoreKit 1 class adopts `SKPaymentTransactionObserver` without `paymentQueue(_:shouldAddStorePayment:for:)`, or a StoreKit 2 app with promoted IAPs listed has no `PurchaseIntent.intents` consumer; promoted IAPs from the App Store product page silently fail
 - **Missing intro offer eligibility check** – Ineligible users charged full price after seeing intro pricing
@@ -55,6 +55,6 @@ Overall IAP health: **READY / NEEDS WORK / NOT READY** based on rejection-risk p
 ## Related
 
 - [in-app-purchases](/skills/integration/in-app-purchases) – Complete StoreKit 2 implementation guide
-- [storekit-ref](/reference/storekit-ref) – Comprehensive StoreKit 2 API reference
+- [storekit-ref](/reference/storekit-ref) – StoreKit 2 API reference
 - [iap-implementation](/agents/iap-implementation) – Use to implement full IAP flow when starting fresh
 - [security-privacy-scanner](/agents/security-privacy-scanner) – Use for adjacent receipt-validation security concerns

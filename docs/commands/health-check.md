@@ -42,9 +42,19 @@ The report's first line declares the scope (`changed files vs <base> (merge-base
 
 If there are no changed Swift files vs the base, the command exits cleanly without launching any auditors.
 
+### Adding Compiler Diagnostics
+
+Add `compiler` to build your project once with complete concurrency checking and give the compiler's real errors and warnings to the concurrency auditor, which otherwise relies on pattern searches.
+
+```
+/axiom:health-check compiler
+```
+
+It's opt-in because it costs a full, non-incremental build. If the build can't run — another `xcodebuild` is already running, or no scheme is found — the health check continues without the diagnostics.
+
 ### Emphasis (Freeform)
 
-Anything you write that isn't `diff` or `skip <auditor>` is treated as emphasis — the agent uses it to prioritize the executive summary and the order of the summary table, but it never excludes auditors. Useful when you want a full audit but care most about a specific area.
+Anything you write that isn't `diff`, `compiler` or `skip <auditor>` is treated as emphasis — the agent uses it to prioritize the executive summary and the order of the summary table, but it never excludes auditors. Useful when you want a full audit but care most about a specific area.
 
 ```
 /axiom:health-check focus on memory leaks
@@ -54,7 +64,7 @@ Anything you write that isn't `diff` or `skip <auditor>` is treated as emphasis 
 
 ### Combining Modifiers
 
-All three modifiers compose freely:
+All four modifiers compose freely:
 
 ```
 /axiom:health-check diff skip camera focus on concurrency

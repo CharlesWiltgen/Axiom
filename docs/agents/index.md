@@ -71,7 +71,7 @@ Agents are autonomous problem-solvers that:
 - **memory-auditor** – Finds memory leak patterns and architectural issues (missing cleanup paths, unbounded collection growth, inconsistent resource lifecycle management)
 - **swift-performance-analyzer** – Detects Swift performance issues and context-dependent overhead (ARC in hot paths, copies in tight loops, actor hops in iteration, existential types in hot paths)
 - **swift-simplifier** – Reports behavior-preserving Swift simplifications (guard/optional cleanups, if/switch expressions, collection idioms, redundant boilerplate, dead availability guards), each tagged SAFE/PRECONDITION/ADVISORY
-- **textkit-auditor** – Scans for TextKit issues and architectural gaps (TextKit 1 fallback triggers, glyph-counted APIs that break on complex scripts, unstated Writing Tools configuration, missing `isWritingToolsActive` guards on programmatic mutations, SwiftUI wrappers dropping TextKit 2 properties, RTL-untested custom layout fragments)
+- **textkit-auditor** – Scans for TextKit issues and architectural gaps (TextKit 1 fallback triggers, code that treats glyphs as characters and breaks on complex scripts, unstated Writing Tools configuration, missing `isWritingToolsActive` guards on programmatic mutations, SwiftUI wrappers dropping TextKit 2 properties, RTL-untested custom layout fragments)
 
 ### UI & Design
 - **liquid-glass-auditor** – Identifies Liquid Glass adoption opportunities and completeness gaps (glass effects, semantic toolbar placement, migration from old blur effects, Regular vs Clear variant discipline for media surfaces, glass-on-glass nesting, accessibility re-check after adoption, `Tab(role: .search)`, the `UIDesignRequiresCompatibility` opt-out); scores ADOPTED / PARTIAL / NOT ADOPTED

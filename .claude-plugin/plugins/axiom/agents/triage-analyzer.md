@@ -43,7 +43,7 @@ Read `axiom-shipping (skills/production-triage.md)` for the full fetch, normaliz
 Determine the provider from the user's request or command argument:
 
 **Sentry:**
-1. Locate the token per the skill's lookup order (`SENTRY_AUTH_TOKEN` env → `~/.sentryclirc` → project `.sentryclirc` → ask where it lives) — never ask the user to paste it and never log it. Probe scope with a `limit=1` request first: a 401/403 means a wrong or under-scoped token (CI tokens can't read issues) — report that, don't proceed into a confusing partial failure.
+1. Locate the token per the skill's lookup order (`SENTRY_AUTH_TOKEN` env → closest project `.sentryclirc` → `~/.sentryclirc` → ask where it lives) — never ask the user to paste it and never log it. Probe scope with a `limit=1` request first: a 401/403 means a wrong or under-scoped token (CI tokens can't read issues) — report that, don't proceed into a confusing partial failure.
 2. `GET /api/0/projects/{org}/{proj}/issues/?query=is:unresolved&limit=100` — omit `statsPeriod` (the endpoint accepts only the empty value, `24h`, and `14d`; `90d`/`30d`/`7d` are rejected with 400).
 3. Follow `Link: rel="next"; results="true"` until exhausted. Log page count when done. Announce any cap you impose.
 4. Rank and cluster from the list payload (`culprit`, `count`, `userCount`, `metadata`); `culprit` can be empty on a large fraction of issues — fall back to `metadata.type` + `metadata.value`. Fetch `GET /api/0/issues/{id}/events/latest/` only for issues analyzed in depth (top families by users, every hang candidate, anything ambiguous); emit the rest as `frames_unavailable: true` minimal reports.
@@ -74,11 +74,11 @@ Parse the TriageResult JSON:
 
 ### 4. Semantic family-merge
 
-The mechanical `cluster_key` is conservative and may over-split (two nil-unwrap clusters with different call sites are the same family) or under-split (`cluster_confidence: low` bags lump unrelated issues under one syscall).
+The mechanical `cluster_key` is conservative and may over-split (two nil-unwrap clusters with different call sites are the same family) or under-split (`cluster_confidence: low` bags lump unrelated issues under one syscall, or under no frames at all).
 
 **Merge:** Combine clusters that share `pattern_tag` + overlapping `top_frames` and plausibly represent the same root cause.
 
-**Split `cluster_confidence: low` bags:** Any cluster key containing `|sys:` is a system-frame fallback. Inspect the individual issues in that cluster by `pattern_tag` and `top_frames`. Split into real families or separate unknowns — never present a `|sys:` cluster as a coherent crash family.
+**Split `cluster_confidence: low` bags:** A cluster key containing `|sys:` is a system-frame fallback; one that ends right after the pattern tag (`crash|unclassified|`) had no crashed thread, as with `frames_unavailable: true` reports. Inspect the individual issues in that cluster by `pattern_tag` and `top_frames`, or by title and `culprit` when there are no frames. Split into real families or separate unknowns — never present a low-confidence cluster as a coherent crash family.
 
 ### 5. Produce the ranked report
 

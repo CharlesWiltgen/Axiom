@@ -164,7 +164,7 @@ Run all 13 detection patterns. For every grep match, use Read to verify the surr
 
 **Pattern**: Subscription products used but no state lookup
 **Search**: `\.autoRenewable` present, but no `subscriptionStatus`, `SubscriptionInfo\.Status`, `SubscriptionInfo\.status\(for:`, `\.subscribed`, `\.expired`, `\.inGracePeriod`, `\.inBillingRetryPeriod`
-**Issue**: Grace period invisible; billing retry users lose access unnecessarily
+**Issue**: The app can't tell the grace period (still entitled) from billing retry (not entitled), so it can't explain the payment problem or the lost access. StoreKit shows its own Billing Problem sheet by default on iOS, iPadOS, Mac Catalyst and visionOS; its `Message` API is unavailable on macOS, tvOS and watchOS
 **Fix**: `try await product.subscription?.status` → handle each status case
 
 ### 9. Missing Loot Box Odds Disclosure (HIGH/MEDIUM — App Store Rejection)
@@ -237,7 +237,7 @@ Using the IAP Architecture Map from Phase 1 and your domain knowledge, check for
 
 | Question | What it detects | Why it matters |
 |----------|----------------|----------------|
-| Are all subscription lifecycle states (active, expired, inGracePeriod, inBillingRetryPeriod, revoked) handled with user-facing responses? | Partial state coverage | Billing retry users silently lose access; refunded users keep entitlements |
+| Are all subscription lifecycle states (active, expired, inGracePeriod, inBillingRetryPeriod, revoked) handled with user-facing responses? | Partial state coverage | Billing retry users, who aren't entitled, lose access and the app doesn't explain why; refunded users keep entitlements |
 | Is `SubscriptionInfo.status` read once at launch, or is it re-observed on triggers that signal state may have changed (app foreground, `Transaction.updates` fires, after `AppStore.sync()`)? | Subscription observer lifecycle gap | One-shot reads miss mid-session expiry, mid-session renewal, mid-session refund. Users whose subscription lapses during a long session keep accessing Pro until relaunch; users who renew mid-session see the old "expired" state until relaunch. The user-visible bug: "I paid and the app still says I haven't." |
 | Is server-side receipt validation in place for high-value entitlements, or is validation purely client-side? | Weak entitlement enforcement | Jailbreak/emulator bypass grants paid features for free |
 | Is introductory offer eligibility checked (`Product.SubscriptionInfo.isEligibleForIntroOffer`) before showing intro pricing? | Ineligible users shown intro price | Users charged full price after seeing "$0.99 first month" — refund requests and 1-star reviews |
