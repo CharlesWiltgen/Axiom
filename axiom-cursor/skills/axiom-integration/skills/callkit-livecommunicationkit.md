@@ -1,7 +1,7 @@
 
 # CallKit + LiveCommunicationKit + IdentityLookup — VoIP Calls
 
-CallKit integrates your VoIP app with the system call UI — the full-screen incoming-call screen, the lock screen, Recents, Do Not Disturb, and audio routing. LiveCommunicationKit is the platform-expanded sibling that brings the same model to Apple Watch and visionOS and powers default calling/dialer apps. IdentityLookup handles caller identification, blocking, and message filtering. The one rule that will brick your app if you ignore it: **a VoIP push must report a call — to CallKit or LiveCommunicationKit — synchronously, or iOS kills your app and stops delivering VoIP pushes.** From iOS 26.4 a push can be exempt; see Part 1.
+CallKit integrates your VoIP app with the system call UI — the full-screen incoming-call screen, the lock screen, Recents, Do Not Disturb, and audio routing. LiveCommunicationKit is the newer Swift API for the same job, and the one Apple now points `CXProvider` apps to: "the modern way to create communication apps". CallKit is still supported. IdentityLookup handles caller identification, blocking, and message filtering. The one rule that will brick your app if you ignore it: **a VoIP push must report a call — to CallKit or LiveCommunicationKit — synchronously, or iOS kills your app and stops delivering VoIP pushes.** From iOS 26.4 a push can be exempt; see Part 1.
 
 ## Core mental model
 
@@ -10,7 +10,7 @@ CallKit is a *coordinator*, not a calling stack. Your app does the networking an
 1. **PushKit ↔ CallKit:** a VoIP push (`PKPushRegistry`) must result in `CXProvider.reportNewIncomingCall(...)` — or LiveCommunicationKit's `reportNewIncomingConversation(...)` — before the push handler's completion runs. From iOS 26.4 the requirement is stated per push: `PKVoIPPushMetadata.mustReport` is `false` for pushes you are already handling, and those need no report.
 2. **CallKit owns the audio session:** you configure the category, but you only *start* audio in `provider(_:didActivate:)` and stop it in `provider(_:didDeactivate:)`. Never activate `AVAudioSession` yourself for a call.
 
-LiveCommunicationKit mirrors this with `ConversationManager` / `Conversation` and adds watchOS/visionOS reach and the default-app entitlements. IdentityLookup is separate: bulk call directories (`CXCallDirectoryProvider`, a CallKit type) and real-time Live Caller ID Lookup.
+LiveCommunicationKit mirrors this with `ConversationManager` / `Conversation`, and adds the default dialer API (`TelephonyConversationManager`). IdentityLookup is separate: bulk call directories (`CXCallDirectoryProvider`, a CallKit type) and real-time Live Caller ID Lookup.
 
 ## When to Use This Skill
 
@@ -18,7 +18,7 @@ LiveCommunicationKit mirrors this with `ConversationManager` / `Conversation` an
 - Wiring VoIP push notifications to the system call UI
 - Diagnosing "my app gets killed" / "VoIP pushes stopped arriving"
 - Fixing call audio that's silent, routed wrong, or doesn't start
-- Reaching Apple Watch / visionOS, or becoming a default calling/dialer app (LiveCommunicationKit)
+- Choosing between CallKit and LiveCommunicationKit, or becoming a default calling/dialer app
 - Identifying or blocking spam callers, or filtering messages (IdentityLookup)
 
 For the full type/method surface, see `skills/callkit-livecommunicationkit-ref.md`. For the audio session category itself, see axiom-media. For PushKit-vs-APNs delivery, see `skills/push-notifications.md`.
@@ -31,7 +31,7 @@ For the full type/method surface, see `skills/callkit-livecommunicationkit-ref.m
 | LiveCommunicationKit (`ConversationManager`) | iOS, iPadOS, Mac Catalyst, visionOS, watchOS |
 | Default calling app (`com.apple.developer.calling-app`) | iOS |
 | Default dialer app (`com.apple.developer.dialing-app`) | iOS (EU only) |
-| Live Caller ID Lookup (`LiveCallerIDLookupManager`) | iOS, macOS |
+| Live Caller ID Lookup (`LiveCallerIDLookupManager`) | iOS, macOS, Mac Catalyst, visionOS |
 
 The VoIP background mode (`UIBackgroundModes` → `voip`) is required to receive VoIP pushes.
 
@@ -43,8 +43,8 @@ The VoIP background mode (`UIBackgroundModes` → `voip`) is required to receive
 | Reporting the call *after* async work | The push handler may not finish your network round-trip in time | Report the call **immediately** with what you have, then fetch details |
 | Using VoIP pushes for non-call data | Same termination penalty | Use regular APNs / `UserNotifications` for non-call payloads |
 | Activating `AVAudioSession` yourself | Breaks CallKit's routing and the call UI | Start audio only in `provider(_:didActivate:)`; stop in `provider(_:didDeactivate:)` |
-| Not fulfilling a `CXAction` | Unfulfilled actions time out → `provider(_:timedOutPerforming:)` and a stuck call | Call `action.fulfill()` (or `.fail()`) for **every** action |
-| Treating LiveCommunicationKit as a CallKit replacement | It's a complement that expands platforms (watch/visionOS) and enables default-app status | Use CallKit on iOS; add LiveCommunicationKit for watch/visionOS/default-app |
+| Not fulfilling a `CXAction` | Unfulfilled actions time out → `provider(_:timedOutPerforming:)`: the action has failed, and the timeout may force the call to end | Call `action.fulfill()` (or `.fail()`) for **every** action, but not for one that already timed out |
+| Starting a new app on `CXProvider` | Apple calls it the traditional approach and recommends moving to LiveCommunicationKit | Use LiveCommunicationKit for new work; an existing CallKit app keeps working and can also be a default calling app |
 
 ## Part 1 — The PushKit rule (the one that bricks your app)
 
@@ -134,19 +134,27 @@ Every `provider(_:perform:)` overload (answer, end, hold, mute, DTMF) must call 
 
 ## Part 5 — LiveCommunicationKit
 
-LiveCommunicationKit is the platform-expanded complement to CallKit: same call-coordination model, but it reaches **Apple Watch** and **visionOS**, and it's how you become a **default calling or dialer app**. The central object is `ConversationManager` (mirrors `CXProvider`); calls are `Conversation`s; you report and act with `ConversationAction`s.
+LiveCommunicationKit uses the same call-coordination model as CallKit, on the same platforms, with a Swift concurrency API. The central object is `ConversationManager` (mirrors `CXProvider`); calls are `Conversation`s; you report `Conversation.Event`s and perform `ConversationAction`s.
 
 ```swift
 import LiveCommunicationKit
 
-let manager = ConversationManager(configuration: .init(/* ringtone, icon, supported handles */))
+let manager = ConversationManager(configuration: .init(
+    ringtoneName: nil,
+    iconTemplateImageData: nil,
+    maximumConversationGroups: 1,
+    maximumConversationsPerConversationGroup: 1,
+    includesConversationInRecents: true,
+    supportsVideo: true,
+    supportedHandleTypes: [.phoneNumber, .generic]
+))   // Every argument is required
 try await manager.reportNewIncomingConversation(uuid: id, update: update)
 ```
 
 - **Default calling app**: `com.apple.developer.calling-app` entitlement + `UIBackgroundModes` `voip`. Such an app accepts CallKit *or* LiveCommunicationKit.
-- **Default dialer app** (EU): `com.apple.developer.dialing-app` entitlement, driven via `TelephonyConversationManager` for cellular calls.
+- **Default dialer app** (EU, iOS only): `com.apple.developer.dialing-app` entitlement, driven via `TelephonyConversationManager` for cellular calls.
 
-Use CallKit on iOS as the baseline; add LiveCommunicationKit when you need watch/visionOS or default-app status.
+Use LiveCommunicationKit for new work. Apple's advice for apps on `CXProvider`: "now is a great time to move over to LiveCommunicationKit." The PushKit and audio-session rules above apply either way.
 
 ## Part 6 — Caller ID, blocking, and message filtering (IdentityLookup)
 
@@ -163,13 +171,13 @@ IdentityLookup also provides SMS/MMS filtering via `ILMessageFilterExtension` (`
 - Doing network work before `reportNewIncomingCall` — report first, fetch after.
 - Sending non-call data over VoIP pushes — use APNs/UserNotifications.
 - Activating `AVAudioSession` yourself instead of waiting for `provider(_:didActivate:)`.
-- Forgetting to `fulfill()` / `fail()` a `CXAction` — the call gets stuck and times out.
-- Assuming LiveCommunicationKit replaces CallKit — it complements it for watch/visionOS/default-app.
+- Forgetting to `fulfill()` / `fail()` a `CXAction` — it times out as failed, which may end the call.
+- Starting a new app on `CXProvider` — Apple recommends LiveCommunicationKit.
 - Expecting runtime lookups from `CXCallDirectoryProvider` — it's bulk/offline; use Live Caller ID Lookup for real-time.
 
 ## Resources
 
-**WWDC**: 2016-230, 2019-707, 2020-10113
+**WWDC**: 2016-230, 2019-707, 2020-10113, 2026-226
 
 **Docs**: /callkit, /callkit/cxprovider, /callkit/cxproviderconfiguration, /callkit/cxcallcontroller, /callkit/cxcallupdate, /callkit/cxproviderdelegate, /callkit/preparing-your-app-to-be-the-default-calling-app, /pushkit, /livecommunicationkit, /livecommunicationkit/conversationmanager, /identitylookup, /identitylookup/livecalleridlookupmanager
 

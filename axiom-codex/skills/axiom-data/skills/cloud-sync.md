@@ -16,7 +16,9 @@ What needs syncing?
 
 ├─ Structured data (records, relationships)?
 │  ├─ Using SwiftData? → SwiftData + CloudKit (easiest)
-│  ├─ Need shared/public database? → CKSyncEngine or raw CloudKit
+│  ├─ Using Core Data? → NSPersistentCloudKitContainer (private by default; set `databaseScope` for public or shared)
+│  ├─ Need the shared database? → CKSyncEngine or raw CloudKit
+│  ├─ Need the public database? → raw CloudKit (CKSyncEngine doesn't support it)
 │  └─ Custom persistence (GRDB, SQLite)? → CKSyncEngine
 │
 ├─ Documents/files users expect in Files app?
@@ -35,12 +37,12 @@ What needs syncing?
 | Aspect | CloudKit | iCloud Drive |
 |--------|----------|--------------|
 | **Data shape** | Structured records | Files/documents |
-| **Query support** | Full query language | Filename only |
+| **Query support** | `CKQuery` on indexed fields (a subset of `NSPredicate`) | File metadata (`NSMetadataQuery`) |
 | **Relationships** | Native support | None (manual) |
 | **Conflict resolution** | Record-level | File-level |
 | **User visibility** | Hidden from user | Visible in Files app |
-| **Sharing** | Record/database sharing | File sharing |
-| **Offline** | Local cache required | Automatic download |
+| **Sharing** | Record hierarchy or whole zone | File sharing |
+| **Offline** | Local cache required | Downloaded files only (`startDownloadingUbiquitousItem(at:)`) |
 
 ## Red Flags
 
@@ -92,10 +94,12 @@ func save(_ item: Item) async throws {
 
 Conflicts occur when two devices edit the same data before syncing.
 
-### Strategy 1: Last-Writer-Wins (Simplest)
+Whatever the strategy, build the record you save from the **server** record. Its change tag is the current one; saving the local or ancestor copy fails with `serverRecordChanged` again.
+
+### Strategy 1: Server Wins (Simplest)
 
 ```swift
-// Server always has latest, client accepts it
+// Whichever device reached the server first keeps its change; the local edit is dropped
 func resolveConflict(local: CKRecord, server: CKRecord) -> CKRecord {
     return server  // Accept server version
 }
@@ -132,7 +136,14 @@ func resolveConflict(local: CKRecord, server: CKRecord) -> CKRecord {
 // Present conflict to user
 func resolveConflict(local: CKRecord, server: CKRecord) async -> CKRecord {
     let choice = await presentConflictUI(local: local, server: server)
-    return choice == .keepLocal ? local : server
+    if choice == .keepLocal {
+        // Copy the values, not the record: saving `local` itself conflicts again.
+        // allKeys() omits a field you cleared locally, so set that one to nil yourself
+        for key in local.allKeys() {
+            server[key] = local[key]
+        }
+    }
+    return server
 }
 ```
 
@@ -143,27 +154,30 @@ func resolveConflict(local: CKRecord, server: CKRecord) async -> CKRecord {
 ### Pattern 1: SwiftData + CloudKit (Recommended for New Apps)
 
 ```swift
+import Foundation
 import SwiftData
 
-// Automatic CloudKit sync with zero configuration
+// CloudKit needs every attribute to be optional or have a default value
 @Model
 class Note {
-    var title: String
-    var content: String
-    var createdAt: Date
+    var title: String = ""
+    var content: String = ""
+    var createdAt: Date = Date()
 
     init(title: String, content: String) {
         self.title = title
         self.content = content
-        self.createdAt = Date()
     }
 }
 
-// Container automatically syncs if CloudKit entitlement present
+// Syncs automatically, using the first CloudKit container in the entitlements
 let container = try ModelContainer(for: Note.self)
 ```
 
+**Required capabilities**: iCloud (with CloudKit checked) and Background Modes (Remote notifications).
+
 **Limitations**:
+- Attributes without a default must be optional, and every relationship must be optional; the container fails to load otherwise
 - Private database only (no public/shared)
 - Automatic sync (less control over timing)
 - No custom conflict resolution
@@ -186,20 +200,50 @@ final class MySyncManager: CKSyncEngineDelegate {
             // Persist sync state
             await saveSyncState(update.stateSerialization)
 
+        case .accountChange(let change):
+            // The engine has cleared its pending changes; local data is yours to
+            // re-queue (sign-in) or remove (sign-out, switched account)
+            await handleAccountChange(change.changeType)
+
         case .fetchedDatabaseChanges(let changes):
-            // Apply changes to local DB
+            // Zones created or deleted on another device
             for modification in changes.modifications {
-                await handleZoneChanges(modification.zoneID)
+                await handleZoneChange(modification.zoneID)
+            }
+            for deletion in changes.deletions {
+                await deleteLocalZone(deletion.zoneID)
+            }
+
+        case .fetchedRecordZoneChanges(let changes):
+            // Records changed on another device — ignore this and nothing syncs down
+            for modification in changes.modifications {
+                await applyToLocalStore(modification.record)
+            }
+            for deletion in changes.deletions {
+                await deleteLocally(deletion.recordID)
             }
 
         case .sentRecordZoneChanges(let sent):
-            // Mark records as synced
             for saved in sent.savedRecords {
-                await markSynced(saved.recordID)
+                await markSynced(saved)
+            }
+            // The engine retries transient errors; conflicts and the rest are yours
+            for failure in sent.failedRecordSaves {
+                await handleFailedSave(failure.record, error: failure.error)
+            }
+            for (recordID, error) in sent.failedRecordDeletes {
+                await handleFailedDelete(recordID, error: error)
             }
 
-        case .accountChange, .fetchedRecordZoneChanges, .sentDatabaseChanges,
-             .willFetchChanges, .willFetchRecordZoneChanges, .didFetchRecordZoneChanges,
+        case .sentDatabaseChanges(let sent):
+            for failure in sent.failedZoneSaves {
+                await handleFailedZoneSave(failure.zone, error: failure.error)
+            }
+            for (zoneID, error) in sent.failedZoneDeletes {
+                await handleFailedZoneDelete(zoneID, error: error)
+            }
+
+        case .willFetchChanges, .willFetchRecordZoneChanges, .didFetchRecordZoneChanges,
              .didFetchChanges, .willSendChanges, .didSendChanges:
             break
 
@@ -240,7 +284,9 @@ class MyDocument: UIDocument {
     }
 }
 
-// Save to iCloud Drive (visible in Files app)
+// Save to iCloud Drive. The Files app shows the container's Documents folder only when
+// Info.plist's NSUbiquitousContainers entry sets NSUbiquitousContainerIsDocumentScopePublic.
+// Get the container URL off the main thread: the first call can block.
 let url = FileManager.default.url(forUbiquityContainerIdentifier: nil)?
     .appendingPathComponent("Documents")
     .appendingPathComponent("MyFile.txt")
@@ -271,7 +317,7 @@ struct SyncableItem {
 
 ```swift
 // ❌ WRONG: UI blocks until sync completes
-func viewDidLoad() async {
+func loadItems() async throws {
     items = try await cloudKit.fetchAll()  // Spinner forever on airplane
     tableView.reloadData()
 }
@@ -307,7 +353,7 @@ The SDK documents the rejection but not the code that carries it, so treat these
    3. Verify on a TestFlight build, which runs against Production
 ```
 
-**Time cost of skipping**: 3-7 days (rejection cycle + debugging "why does it work from Xcode but not in TestFlight?"). This is the #1 CloudKit gotcha for first-time submitters.
+**Time cost of skipping**: 3-7 days (rejection cycle + debugging "why does it work from Xcode but not in TestFlight?").
 
 ### 4. No Retry Logic
 

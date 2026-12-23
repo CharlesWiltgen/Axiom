@@ -61,7 +61,7 @@ Not all terminations produce crash reports. Check for:
 ### "I want to review TestFlight feedback"
 
 1. **Xcode Organizer** → Feedback tab (next to Crashes)
-2. **Or** App Store Connect → My Apps → [App] → TestFlight → Feedback
+2. **Or** App Store Connect → Apps → [App] → TestFlight → Feedback (Screenshots or Crashes)
 
 → See [Feedback Triage Workflow](#feedback-triage-workflow)
 
@@ -614,7 +614,7 @@ The relevant code is in [file/class name]. Help me understand the cause.
 Window → Organizer → Select app → Feedback tab
 
 **App Store Connect:**
-My Apps → [App] → TestFlight → Feedback
+Apps → [App] → TestFlight → Feedback (Screenshots or Crashes)
 
 ### What's in Each Feedback Entry
 

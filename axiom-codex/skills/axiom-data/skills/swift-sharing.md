@@ -43,7 +43,7 @@ struct Settings { @Shared var isEnabled: Bool }
 @Binding var settings: Settings          // a SwiftUI Binding, not a Shared
 ```
 
-**Direct assignment is rejected regardless of Swift version** — this axis tracks the Sharing version, not the toolchain:
+**Direct assignment is an error on Sharing 2.7 and earlier and a deprecation warning from 2.8** — this axis tracks the Sharing version, not the toolchain:
 
 ```swift
 settings.isEnabled = false               // ❌ setter unavailable (2.7) / deprecated (2.8+)
@@ -75,8 +75,8 @@ else if items.isEmpty { showOnboarding() }
 
 ```swift
 // WRONG — two writers interleave and one update is lost
-let current = counts
-$counts.withLock { $0 = current + [id: 1] }
+let current = counts[id, default: 0]
+$counts.withLock { $0[id] = current + 1 }
 
 // RIGHT — read and write inside the same critical section
 $counts.withLock { $0[id, default: 0] += 1 }

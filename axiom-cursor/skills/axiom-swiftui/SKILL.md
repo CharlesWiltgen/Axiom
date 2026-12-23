@@ -127,21 +127,21 @@ digraph swiftui {
 - Layout audit → Delegate to the `swiftui-layout-auditor` subagent or `/axiom-audit` swiftui-layout
 - UX flow audit → Delegate to the `ux-flow-auditor` subagent or `/axiom-audit` ux-flow
 - Liquid Glass scan → Delegate to the `liquid-glass-auditor` subagent or `/axiom-audit` liquid-glass (detects migration opportunities AND adoption-completeness gaps: variant discipline for media surfaces, glass-on-glass nesting, semantic toolbar placement, `Tab(role: .search)`, the `UIDesignRequiresCompatibility` opt-out; scores ADOPTED / PARTIAL / NOT ADOPTED)
-- TextKit scan → Delegate to the `textkit-auditor` subagent or `/axiom-audit` textkit (detects fallback triggers, glyph APIs that corrupt complex scripts, missing Writing Tools wiring, AND architectural gaps like missing fallback observation, SwiftUI wrappers dropping TextKit 2 properties, missing `isWritingToolsActive` guards; scores MODERN / MIXED / LEGACY)
+- TextKit scan → Delegate to the `textkit-auditor` subagent or `/axiom-audit` textkit (detects fallback triggers, glyph-API code that treats a glyph as a character and so breaks on complex scripts, missing Writing Tools wiring, AND architectural gaps like missing fallback observation, SwiftUI wrappers dropping TextKit 2 properties, missing `isWritingToolsActive` guards; scores MODERN / MIXED / LEGACY)
 
 ## Anti-Rationalization
 
 | Thought | Reality |
 |---------|---------|
-| "Simple SwiftUI layout, no need" | SwiftUI layout has 12 gotchas. `skills/layout.md` covers all of them. |
+| "Simple SwiftUI layout, no need" | Layouts break in window sizes nobody tested. `skills/layout.md` has the 6 anti-patterns to avoid. |
 | "I know how NavigationStack works" | Navigation has state restoration, deep linking, and identity traps. `skills/nav.md` prevents 2-hour debugging. |
 | "It's just a view not updating" | View update failures have 5 common root causes. `skills/debugging.md` diagnoses in 5 min. |
 | "I'll just add .animation()" | Animation issues compound. `skills/animation-ref.md` has the correct patterns. |
 | "No architecture needed" | Even small features benefit from separation. `skills/architecture.md` prevents refactoring debt. |
 | "I know .searchable" | Search has 6 gotchas. `skills/search-ref.md` covers all of them. |
-| "I'll just add a Done button" | Sheets without Cancel break the HIG (updated 2026-03-24). `.cancellationAction` / `.confirmationAction` produce HIG-correct placement automatically — `skills/toolbars.md` Pattern 2 has the rules. |
+| "I'll just add a Done button" | A sheet with Done but no Cancel or Back breaks the HIG (updated 2026-03-24). `.cancellationAction` / `.confirmationAction` produce HIG-correct placement automatically — `skills/toolbars.md` Pattern 2 has the rules. |
 | "A sheet is a sheet, nothing to configure" | Detents, compact adaptation, background interaction, and sheet sizing decide how it behaves across window shapes. `skills/presentations.md` covers the adaptation traps (landscape sheets silently become full-screen covers). |
-| "Previews are slow forever, I'll just use the simulator" | Five concrete fixes in `skills/previews.md`. Rule 4 (auto-refresh off) is 30 seconds and often halves perceived slowness. |
+| "Previews are slow forever, I'll just use the simulator" | Five concrete fixes in `skills/previews.md`. Rule 4 (auto-refresh off) takes 30 seconds. |
 | "`@State` is lazy in Xcode 27, I read the release notes" | Only when the property is `private`/`fileprivate` — any wider access silently keeps the old eager behavior. `skills/architecture.md` has the gate, the three TN3211 breaks, and the one that compiles and is wrong at runtime. |
 | "I'll just write a wrapper view for `@State` in this preview" | `@Previewable @State` eliminates that boilerplate. `skills/previews-ref.md` has the macro signature. |
 | "I'll just rebuild and relaunch every time" | Hot reload edits the running app in place, state preserved. `skills/hot-reload.md` has the InjectionNext + Inject setup and the verify-via-`xclog` loop. |

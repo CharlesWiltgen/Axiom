@@ -36,6 +36,8 @@ Delegate to the `test-runner` subagent to:
 
 Delegate to the `test-runner` subagent with this task:
 
+Arguments (scheme, then test class or method; may be empty): the user's command arguments
+
 If the user provided a scheme argument, run the UI tests for that scheme.
 If the user also provided a target argument, limit the run to that test class or method.
 If the user did not provide a scheme argument, discover available test schemes and run UI tests. Ask which scheme to use if multiple are available.

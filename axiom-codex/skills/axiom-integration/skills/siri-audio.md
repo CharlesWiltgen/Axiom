@@ -3,8 +3,8 @@
 
 Making "play X in YourApp" work — music, podcasts, audiobooks, radio, ambient sound, news briefs. Two kinds of Siri exist, and each request takes exactly one:
 
-- **Siri AI** — Apple's name for the new Siri in the 27 cycle, built on Apple Intelligence. Needs an Apple Intelligence device with it turned on and set to a supported language. Apple's 27.3 availability notes also exclude users under 13, and iOS, iPadOS, and watchOS in the EU.
-- **Classic Siri** — everyone else: iOS 26, devices without Apple Intelligence, Apple Intelligence turned off, the exclusions above, and tvOS. Apple lists Siri AI on watchOS 27.3, but the Audio schemas don't exist on watchOS or tvOS, so an audio app builds the classic path for both. Whether Siri AI on watchOS 27.3 sends requests to `INPlayMediaIntent` is unverified; test on a watch.
+- **Siri AI** — Apple's name for the new Siri in the 27 cycle, built on Apple Intelligence. Needs an Apple Intelligence device with the device and Siri languages set to the same supported language, and the user must turn it on (Settings > Siri > Try Siri AI (Beta); there can be a waitlist). Apple also excludes users under 13, Apple Accounts in mainland China, and iOS, iPadOS, and watchOS in the EU.
+- **Classic Siri** — everyone else: iOS 26, devices without Apple Intelligence, anyone who hasn't turned on Siri AI or is still on the waitlist, and the language limit and exclusions above. Apple lists Siri AI on watchOS 27 and tvOS 27.2.1 too, but the Audio schemas don't exist on either, so an audio app builds the classic path for both. Whether Siri AI there sends requests to `INPlayMediaIntent` is unverified; test on a watch and an Apple TV.
 
 | Path | Reached by | You build |
 |---|---|---|
@@ -42,7 +42,7 @@ NOT for generic App Intents mechanics (`skills/app-intents-ref.md`), App Shortcu
 2. **Schema path** on iOS, iPadOS, macOS, and visionOS 27. Deployment target below 27: put `@available(iOS 27.0, macOS 27.0, visionOS 27.0, *)` on every schema type, union, and query. A target that also builds for watchOS or tvOS needs all of them inside `#if !os(watchOS) && !os(tvOS)` as well: `@available(watchOS, unavailable)` still compiles the bodies there and fails (`cannot find type 'IndexedEntity' in scope`). `@available(iOS 27.0, *)` alone also fails on macOS, and `@available(anyAppleOS 27, *)` builds with two warnings per schema property and parameter (`setter cannot be more available than enclosing scope`, Xcode 27.3).
 3. **SiriKit media** unless the app is macOS-only (`INPlayMediaIntent` is unavailable on macOS). On watchOS and tvOS it is the *only* path for an open-ended "play X"; App Shortcuts cover only your fixed phrases on watchOS, and Apple's Human Interface Guidelines list them as not supported in tvOS.
 
-Classic Siri covers every iOS 26 user, every device that can't run Apple Intelligence, everyone who turned it off, and everyone Siri AI's language, age, and EU limits exclude. An app shipping only the schema path is silent for all of them.
+Classic Siri covers every iOS 26 user, every device that can't run Apple Intelligence, everyone who hasn't turned on Siri AI, and everyone Siri AI's language, age, and region limits exclude. An app shipping only the schema path is silent for all of them.
 
 ## Build Order
 

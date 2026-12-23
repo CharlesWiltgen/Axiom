@@ -5,9 +5,9 @@
 
 **Core principle** Feed the system metadata across multiple APIs, let the system decide when to surface your app.
 
-iOS surfaces apps in Spotlight, Siri suggestions, and system experiences based on metadata you provide through App Intents, App Shortcuts, Core Spotlight, and NSUserActivity. The system learns from actual usage and boosts frequently-used actions. No single API is sufficient—comprehensive discoverability requires a multi-API strategy.
+iOS surfaces apps in Spotlight, Siri suggestions, and system experiences based on metadata you provide through App Intents, App Shortcuts, Core Spotlight, and NSUserActivity. The system learns from actual usage and puts frequently-used actions first. No single API is sufficient—comprehensive discoverability requires a multi-API strategy.
 
-**Key insight** iOS boosts shortcuts and activities that users actually invoke. If nobody uses an intent, the system hides it. Provide clear, action-oriented metadata and the system does the heavy lifting.
+**Key insight** Your App Shortcuts start in the order you list them; once people use them, the system moves the most-used ones up. Apple doesn't document hiding an unused one. Provide clear, action-oriented metadata and list your most useful shortcut first.
 
 ---
 
@@ -30,7 +30,7 @@ Do NOT use this skill when:
 
 ## The 6-Step Discoverability Strategy
 
-This is the order that gets an app surfaced fastest: actions first, then their surfaces, then content, then the screens people return to.
+Work in this order: actions first, then their surfaces, then content, then the screens people return to.
 
 ### Step 1: Add App Intents
 
@@ -47,7 +47,8 @@ struct OrderCoffeeIntent: AppIntent {
     @Parameter(title: "Size")
     var size: CoffeeSize
 
-    func perform() async throws -> some IntentResult {
+    // ProvidesDialog: an undeclared dialog compiles but isn't exported
+    func perform() async throws -> some IntentResult & ProvidesDialog {
         try await CoffeeService.shared.order(type: coffeeType, size: size)
         return .result(dialog: "Your \(size) \(coffeeType) is ordered")
     }
@@ -83,7 +84,7 @@ struct CoffeeAppShortcuts: AppShortcutsProvider {
 }
 ```
 
-**Why this matters** Without App Shortcuts, users must manually configure shortcuts. With them, your actions appear immediately in Siri, Spotlight and the Shortcuts app, and become assignable to the Action Button and Control Center.
+**Why this matters** Without App Shortcuts, users must manually configure shortcuts. With them, your actions appear immediately in Siri, Spotlight and the Shortcuts app, and become assignable to the Action Button and Control Center. One exception: adding any tool intent makes them unavailable to Siri where the Siri AI Developer Preview is active (`skills/app-shortcuts-ref.md`). Apple's guidelines list App Shortcuts as unsupported on macOS and tvOS; on a Mac, Spotlight and Shortcuts show the app intents themselves.
 
 **Critical** Supply `phrases:` with `\(.applicationName)` — the system indexes them semantically and proposes them in Spotlight action suggestions and Siri, and the app name in the phrase is what disambiguates your app from others. There is no separate `suggestedPhrase` API.
 
@@ -111,7 +112,8 @@ func indexOrder(_ order: Order) {
         attributeSet: attributes
     )
 
-    CSSearchableIndex.default().indexSearchableItems([item]) { error in
+    // A named index: Apple says to use default() only for prototyping and testing
+    CSSearchableIndex(name: "content").indexSearchableItems([item]) { error in
         if let error = error {
             print("Indexing error: \(error)")
         }
@@ -129,28 +131,38 @@ See: **core-spotlight-ref** for batching, deletion patterns, and best practices
 
 ### Step 4: Use NSUserActivity for High-Value Screens
 
-Mark important screens as eligible for search and prediction.
+Describe important screens with a current activity, and connect it to the entity on screen.
 
 ```swift
-func viewOrder(_ order: Order) {
-    let activity = NSUserActivity(activityType: "com.coffeeapp.viewOrder")
-    activity.title = order.coffeeName
-    activity.isEligibleForSearch = true
-    activity.isEligibleForPrediction = true
-    activity.persistentIdentifier = order.id.uuidString
+import AppIntents
+import CoreSpotlight
+import UIKit
 
-    // Connect to App Intents — EntityIdentifier, not a raw String
-    activity.appEntityIdentifier = EntityIdentifier(for: OrderEntity.self, identifier: order.id)
+final class OrderViewController: UIViewController {
+    func viewOrder(_ order: Order) {
+        let activity = NSUserActivity(activityType: "com.coffeeapp.viewOrder")
+        activity.title = order.coffeeName
+        activity.isEligibleForSearch = true      // leave false if you index OrderEntity in Spotlight
+        activity.isEligibleForPrediction = true  // leave false if you donate App Intents
+        activity.persistentIdentifier = order.id.uuidString
 
-    // Provide rich metadata
-    let attributes = CSSearchableItemAttributeSet(contentType: .item)
-    attributes.contentDescription = "Your \(order.coffeeName) order"
-    attributes.thumbnailData = order.imageData
-    activity.contentAttributeSet = attributes
+        // Connect to App Intents — EntityIdentifier, not a raw String
+        activity.appEntityIdentifier = EntityIdentifier(for: OrderEntity.self, identifier: order.id)
 
-    activity.becomeCurrent()
+        // Provide rich metadata
+        let attributes = CSSearchableItemAttributeSet(contentType: .item)
+        attributes.contentDescription = "Your \(order.coffeeName) order"
+        attributes.thumbnailData = order.imageData
+        activity.contentAttributeSet = attributes
+
+        // Keep a strong reference: a search-eligible activity must outlive this method
+        userActivity = activity
+        activity.becomeCurrent()
+    }
 }
 ```
+
+**The eligibility flags are for apps without the App Intents equivalent.** Apple says to set `isEligibleForSearch` to `false` when you already index the content as `AppEntity` types, and `isEligibleForPrediction` to `false` when you already donate App Intents. Either way, keep the activity current with `appEntityIdentifier` set. `isEligibleForPrediction` is unavailable on macOS and tvOS.
 
 **Attach it per UI framework** `userActivity` is a `UIResponder` property, so it exists on a view controller and not on a SwiftUI `View`, which uses a modifier that builds the activity itself.
 
@@ -166,7 +178,7 @@ Text(order.coffeeName)
     }
 ```
 
-**Why this matters** The system learns which screens users visit frequently and suggests them proactively. Lock screen widgets, Siri suggestions, and Spotlight all benefit.
+**Why this matters** A search-eligible activity appears in Spotlight results, and a prediction-eligible one can be suggested in places like Spotlight and the Lock Screen.
 
 **Critical** Only mark screens that users would want to return to. Not settings, not onboarding, not error states.
 
@@ -176,7 +188,7 @@ See: **core-spotlight-ref** for eligibility patterns and activity continuation
 
 ### Step 5: Provide Correct Intent Metadata
 
-Clear descriptions and titles are critical because **Spotlight displays them directly.**
+Clear descriptions and titles are critical because **the system displays them directly**: the title throughout the system, the description in the Shortcuts app, and the parameter summary in the Shortcuts editor and Spotlight on Mac.
 
 #### ❌ DON'T: Generic or unclear
 ```swift
@@ -196,21 +208,24 @@ static let description = IntentDescription("Orders coffee for pickup")
 static var parameterSummary: some ParameterSummary {
     Summary("Order \(\.$size) \(\.$coffeeType)")
 }
-// Siri: "Order large latte"
+// Shortcuts editor and Spotlight on Mac: "Order Large Latte"
 ```
 
-**Why this matters** Poor metadata means users won't understand what your intent does. Clear metadata = higher usage = system boosts it.
+Name every required parameter that has no default value in the summary, or Spotlight on Mac doesn't show the intent.
+
+**Why this matters** Poor metadata means users won't understand what your intent does, so they won't run it, and usage is what moves a shortcut up.
 
 ---
 
-### Step 6: Usage-Based Boosting
+### Step 6: Usage-Based Ordering
 
-**The system boosts shortcuts and activities that users actually invoke. If nobody uses an intent, the system hides it.**
+**Your declaration order decides how App Shortcuts first appear in Spotlight and the Shortcuts app. Once people use them, the system prioritizes the most-used ones.**
 
-This is automatic—you don't control it. What you control:
+The reordering is automatic. What you control:
 1. **Discoverability** — Make it easy to find (Steps 1-5)
 2. **Utility** — Make it worth using (design good intents)
-3. **Promotion** — Show users available shortcuts (SiriTipView)
+3. **Promotion** — Show users available shortcuts (SiriTipView, not on macOS)
+4. **Donation** — Donate the matching intent when people act in your app's own UI, which feeds Siri Suggestions (`skills/app-intents.md`, Donations)
 
 ```swift
 // Promote your shortcuts in-app
@@ -236,7 +251,8 @@ See: **app-shortcuts-ref** for SiriTipView and ShortcutsLink patterns
 │  └─ NO → Exposing app CONTENT (not actions)?                       │
 │           │                                                         │
 │           ├─ User-initiated activity (viewing screen)?             │
-│           │  └─ YES → NSUserActivity with isEligibleForSearch      │
+│           │  └─ YES → NSUserActivity (isEligibleForSearch only if  │
+│           │           you don't index the entity)                  │
 │           │                                                         │
 │           └─ Indexing all content (documents, orders, notes)?      │
 │              └─ YES → Core Spotlight (CSSearchableItem)            │
@@ -258,8 +274,8 @@ See: **app-shortcuts-ref** for SiriTipView and ShortcutsLink patterns
 | Make action available instantly | `AppShortcut` | Appear in Spotlight immediately |
 | Index all app content | `CSSearchableItem` | All coffee orders searchable |
 | Mark current screen important | `NSUserActivity` | User viewing order detail |
-| Auto-generate Find actions | `IndexedEntity` | "Find orders where..." |
-| Link screen to App Intent | `appEntityIdentifier` | Deep link to specific order |
+| Auto-generate Find actions | `IndexedEntity` with `indexingKey` on its properties, donated to Spotlight | "Find orders where..." |
+| Link screen to App Intent | `appEntityIdentifier` | Siri knows which order is on screen |
 
 ---
 
@@ -297,7 +313,7 @@ struct CoffeeAppShortcuts: AppShortcutsProvider {
 func indexRecentOrders() async throws {
     let recentOrders = try await OrderService.shared.recent(limit: 20)
     let items = recentOrders.map { createSearchableItem(from: $0) }
-    try await CSSearchableIndex.default().indexSearchableItems(items)
+    try await CSSearchableIndex(name: "content").indexSearchableItems(items)
 }
 ```
 
@@ -305,7 +321,8 @@ func indexRecentOrders() async throws {
 ```swift
 // In a UIViewController (a SwiftUI View uses the .userActivity modifier instead)
 let activity = NSUserActivity(activityType: "com.app.viewOrder")
-activity.isEligibleForSearch = true
+activity.title = order.coffeeName
+activity.isEligibleForSearch = true  // leave false if you index the entity
 activity.becomeCurrent()
 self.userActivity = activity
 ```
@@ -325,17 +342,14 @@ When you index a large library, index in batches from background work rather tha
 func indexAllContent() async throws {
     let allItems = try await ContentService.shared.all()
     let batchSize = 100  // tune to your payload sizes
+    let index = CSSearchableIndex(name: "content")
 
     for batch in stride(from: 0, to: allItems.count, by: batchSize) {
         let slice = Array(allItems[batch..<min(batch + batchSize, allItems.count)])
         let searchableItems = slice.map { createSearchableItem(from: $0) }
 
-        CSSearchableIndex.default().indexSearchableItems(searchableItems) { error in
-            if let error { print("Batch index error: \(error)") }
-        }
-
-        // Yield between batches to avoid blocking
-        try? await Task.sleep(for: .milliseconds(50))
+        // Waits until the index has journaled this batch; on an error, retry it
+        try await index.indexSearchableItems(searchableItems)
     }
 }
 ```
@@ -344,7 +358,8 @@ func indexAllContent() async throws {
 - Index in batches during background processing, not at launch
 - Use `domainIdentifier` to group content for efficient bulk deletion
 - Re-index incrementally when content changes (don't re-index everything)
-- For a very large library, drive an explicitly created index in batch mode — batching is unsupported on the index `default()` returns:
+- Use the same named index for adds, updates and deletes; keep `default()` for prototyping and testing
+- To resume after a crash, use batch mode and store client state (under 250 bytes) that says where to continue. Batching is unsupported on the index `default()` returns:
 
 ```swift
 let index = CSSearchableIndex(name: "content")
@@ -363,36 +378,33 @@ When indexed content doesn't appear in Spotlight:
 
 1. **Check indexing succeeded** — Add completion handler logging to `indexSearchableItems`
 2. **Wait for processing** — indexing is asynchronous: the system processes items after `indexSearchableItems` returns, so confirm with a query instead of assuming immediate searchability
-3. **Search by exact title** — Spotlight may not match partial keywords initially
-4. **Check `contentType`** — Use `.item` for general content; wrong type may affect ranking
+3. **Check Settings** — Settings → Search → [Your App] → Show App in Search must be on
+4. **Check `contentType`** — Use the type that matches the item, or `.item` for general content
 
 ### Common Indexing Mistakes
 
 | Problem | Cause | Fix |
 |---------|-------|-----|
 | Content not appearing | Missing `title` attribute | Always set `attributeSet.title` |
-| Low ranking | No keywords | Add relevant `keywords` array |
+| Item not found by a likely search term | The term isn't in any attribute | Add it to the `keywords` array |
+| Low ranking | Little engagement, or no ranking signal | Set `rankingHint` (0–100, relative to your app's other items); people opening your results raises ranking too |
 | Stale results | Not deleting removed items | Call `deleteSearchableItems(withIdentifiers:)` |
 | Duplicate results | Unstable unique identifiers | Use persistent IDs (UUID, database primary key) |
-| Quota exceeded | Indexing too many items | Limit to user-relevant content (recent, favorited) |
+| Quota exceeded (`CSIndexError.quotaExceeded`) | Indexing too many items | Limit to user-relevant content (recent, favorited) |
 
 ### Testing Spotlight Indexing
 
 ```swift
-// Verify items are indexed
-CSSearchableIndex.default().fetchLastClientState { state, error in
-    print("Last client state: \(String(describing: state))")
-}
-
-// Search programmatically to verify
+// Search programmatically to verify: titles that start with "My Item", ignoring case
 let context = CSSearchQueryContext()
 context.fetchAttributes = ["title"]
-let query = CSSearchQuery(queryString: "title == 'My Item'*", queryContext: context)
-query.foundItemsHandler = { items in
-    print("Found \(items.count) items")
+let query = CSSearchQuery(queryString: "title == 'My Item*'c", queryContext: context)
+for try await result in query.results {
+    print("Found \(result.item.attributeSet.title ?? "untitled")")
 }
-query.start()
 ```
+
+The wildcard goes inside the quotes and modifiers such as `c` go after them. `fetchLastClientState` doesn't verify indexing: it returns only the state you stored with batch mode.
 
 ---
 
@@ -400,7 +412,7 @@ query.start()
 
 ### ❌ ANTI-PATTERN 1: Implementing just App Intents without App Shortcuts
 
-**Problem** Users must manually configure shortcuts. Your app won't appear in Spotlight/Siri automatically.
+**Problem** Your intents are still actions in the Shortcuts app, but no ready-made shortcut appears in Spotlight or answers to a Siri phrase until someone builds one.
 
 **Fix** Always create AppShortcutsProvider with suggested phrases.
 
@@ -408,7 +420,7 @@ query.start()
 
 ### ❌ ANTI-PATTERN 2: Indexing everything in Core Spotlight
 
-**Problem** Indexing thousands of items causes poor performance and quota issues. Users get overwhelmed.
+**Problem** The index has a per-app quota (Apple publishes no number), and search works best on content the person cares about or interacts with directly.
 
 ```swift
 // ❌ BAD: Index all 10,000 orders
@@ -426,7 +438,7 @@ let recentOrders = try await OrderService.shared.recent(limit: 50)
 
 ### ❌ ANTI-PATTERN 3: Generic intent titles and descriptions
 
-**Problem** Spotlight displays these directly. Generic text confuses users.
+**Problem** The system displays these directly. Generic text confuses users.
 
 ```swift
 // ❌ BAD
@@ -459,7 +471,7 @@ SiriTipView(intent: ReorderLastIntent(), isVisible: $showTip)
 
 ### ❌ ANTI-PATTERN 5: Marking every screen as eligible for search
 
-**Problem** System gets confused about what's important. Low-quality suggestions.
+**Problem** People get suggestions and search results for screens they'd never look for.
 
 ```swift
 // ❌ BAD: Settings screen marked for prediction
@@ -507,7 +519,7 @@ When reviewing discoverability implementation, verify:
 - [ ] Suggested phrases include `\(.applicationName)`
 - [ ] Phrases are short and action-oriented
 - [ ] ShortcutTileColor matches app branding
-- [ ] 3-5 core shortcuts defined (not too many)
+- [ ] Two to five core intents have shortcuts (ten shortcuts is the hard limit)
 
 **Core Spotlight:**
 - [ ] Only valuable content is indexed (not everything)
@@ -517,7 +529,8 @@ When reviewing discoverability implementation, verify:
 - [ ] Deletion logic exists (when content removed)
 
 **NSUserActivity:**
-- [ ] Only high-value screens marked eligible
+- [ ] Only high-value screens marked eligible, and only where App Intents donations or indexed entities don't already cover them
+- [ ] Something holds a strong reference to the activity
 - [ ] `becomeCurrent()` called when screen appears
 - [ ] `resignCurrent()` called when screen disappears
 - [ ] `appEntityIdentifier` connects to App Intent entities

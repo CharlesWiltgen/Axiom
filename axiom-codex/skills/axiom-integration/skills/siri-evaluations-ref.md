@@ -21,13 +21,13 @@ NOT for: testing `perform()` logic (AppIntentsTesting, `skills/app-intents-ref.m
 
 | Requirement | Detail |
 |---|---|
-| Device | Physical iPhone, iPad, or Apple Vision Pro on 27.3+ that supports Apple Intelligence, or an Apple silicon Mac on macOS 27.3 (Apple's run guide lists only iPhone, iPad, and Apple Vision Pro, but runs work: measured on one Mac, see Mac row). **No Simulator.** |
+| Device | Physical iPhone, iPad, or Apple Vision Pro on 27.3+ that supports Apple Intelligence, or an Apple silicon Mac on macOS 27.3 (Apple's run guide lists the Mac too; see Mac row). **No Simulator.** |
 | Mac | A macOS UI Testing Bundle runs on `platform=macOS` and drives the Mac's real UI. `XCUIDevice.shared.press(.home)` doesn't exist on macOS; hide the app with `app.typeKey("h", modifierFlags: .command)`. **Don't build under `/tmp`**: Launch Services doesn't resolve an app there by bundle ID, so every scenario fails with `… isn't installed, or isn't signed by this test's team … (on a Mac, every copy of it signed by that team)` even when the app launched and is the only copy (Xcode's default DerivedData works). If every scenario fails with `Siri AI is still setting up on this device` while System Settings > Siri says "Siri is updating": right after a 27.3 install that's expected for a while (assets download, then a Toolbox index rebuild that waits until the Mac is idle). If it persists for many hours, even through an idle night, `killall -u $USER assistantd intelligenceflowd siriactionsd siriappintentsd sirievaluationd` cleared it in about 2 minutes, without a restart. Don't run it during a test; it kills `sirievaluationd`. **A new app may not be found.** On one Mac (macOS 27.3), Siri often didn't reach a newly installed app's tools, although, where checked, `linkd` and Siri's tool index had registered them: it asked to use Notes or another app instead, said the app isn't installed, or did the task in a system app (a note in Notes, an entry in Journal). Apps whose `PRODUCT_NAME` (which sets the bundle name, the executable and the `.app` file name) was the display name with the space removed got 0 of 20 requests. Apps with one name throughout got 8 of 8 in some runs and 0 of 8 in others, and one whose name contained a system app's name ("… Journal"), found 4 of 4 a week earlier, was sent to Apple's Journal (0 of 4). Give the app one name: Apple documents `CFBundleDisplayName` as the name Siri uses, so set `PRODUCT_NAME` to the same name (Apple caps the bundle name at 15 characters). Keep a system app's name (Journal, Notes, Calendar) out of it, and judge Mac routing over several runs, not one. An older app with the same kind of mismatch, which had answered a first-use "Yes" weeks earlier, reached its tools in 10 of 12 requests; after its registrations were removed and it was reinstalled, every request got the first-use prompt (0 of 4). A past consent may bridge the mismatch (untested). Because a missed request can create real notes, events or journal entries, tell the developer before running evaluations on their own Mac. Siri saying the app "isn't installed" is different from the `/tmp` harness error above |
-| Device setup | Developer Mode on; Siri and Apple Intelligence on with models downloaded; device unlocked and untouched for the run; enter the passcode when it asks to enable Automation Mode. Apple's DocC also says to turn on Settings > Developer > Enable UI Automation |
+| Device setup | Developer Mode on; Siri AI turned on (Settings > Siri) and finished downloading; device unlocked and untouched for the run; enter the passcode when it asks to enable Automation Mode. Apple's DocC also says to turn on Settings > Developer > Enable UI Automation |
 | App | Built, installed, **launched once since install** (registers intents, indexes entities). Reinstalling resets this, and `xcodebuild test` reinstalls. The `.evaluates` trait runs before a suite's `init`, so launch the app in `subject(from:)`: `XCUIApplication().launch()`, then `XCUIDevice.shared.press(.home)` and a few seconds' wait. Without it every scenario fails before grading with a misleading `… isn't installed, or isn't signed by this test's team` (measured, iPadOS 27.3) |
 | Signing | The app must be signed by the same development team as the test target |
-| Test target | Deployment target 27.3+ on the test target (the app keeps its own). Don't put `@available(iOS 27.3, *)` on a `@Suite`/`@Test` instead — Swift Testing rejects it |
-| Target type | **A UI Testing Bundle**, with Swift Testing (supported there in Xcode 27.3, release notes 95593221). XCUIAutomation can then launch the app and navigate before Siri runs, and AppIntentsTesting, which SiriEvaluations re-exports, fails with `transportCancelled` outside one. (Apple's Xcode guide says any Swift Testing target; DocC says UI testing target) |
+| Test target | Deployment target 27.3+ on the test target (the app keeps its own). Don't mark the suite type `@available(iOS 27.3, *)` instead: Swift Testing rejects it, with or without `@Suite` (on a single `@Test` function it compiles, but the evaluation type needs the same gate) |
+| Target type | **A UI Testing Bundle**, with Swift Testing (supported there in Xcode 27.3, release notes 95593221). XCUIAutomation can then launch the app and navigate before Siri runs, and AppIntentsTesting, which SiriEvaluations re-exports, fails with `transportCancelled` outside one. In any other target, scenarios fail with `Siri evaluations can only run in a UI test target.` |
 | `OnScreen` checks | App in the foreground with the entity visible |
 | Turn time | Up to a minute per turn |
 | Run size | A runner killed mid-run loses the whole evaluation's results, not one scenario. It happens occasionally, a minute or two in, right after the Home press that hands off to Siri (`Test crashed with signal kill`, no crash or jetsam report, no `.xcevalresult`). Keep each `@Test`'s loader small so a kill loses less, and rerun a run that produced no result |
@@ -92,6 +92,7 @@ struct CometCalSiriTests {
         dataset: SiriScenarioLoader { createEvent })))
     func createsEvent() {
         let result = EvaluationContext.current.result
+        #expect(result.errors.inferenceFailureCount == 0)   // every scenario ran
         #expect(result.aggregateValue(.mean(of: .intentsAllPass)) == 1.0)
     }
 
@@ -106,13 +107,15 @@ struct CometCalSiriTests {
         dataset: SiriScenarioLoader { planEvent })))
     func loadsSkill() {
         let result = EvaluationContext.current.result
+        #expect(result.errors.inferenceFailureCount == 0)
         #expect(result.aggregateValue(.mean(of: .skillsLoadedAllPass)) == 1.0)
     }
 }
 ```
 
 - Import `SiriEvaluations`, `Testing`, and `XCTest` (for `XCUIApplication`); SiriEvaluations re-exports AppIntentsTesting and Evaluations.
-- `.serialized` is required: the device runs one Siri conversation at a time. Never run these in parallel.
+- `.serialized` is required: the device runs one Siri conversation at a time. It orders tests only inside its own suite, so put every evaluation test in one `.serialized` suite, or turn off parallel testing in the test plan.
+- A scenario that can't run (Siri still setting up, for example) has no metrics and leaves the average, so the mean can read `1.0` without it. Assert `result.errors.inferenceFailureCount == 0` too.
 - Don't declare `Sample`/`SampleLoader`/`Subject` typealiases; Evaluations infers them.
 - One evaluation per behavior, one `@Test` per evaluation; paraphrases of one behavior go in one loader.
 - Every intent, entity, parameter, identifier, and skill name comes from the app's source. Never invent one to make a scenario compile. Labels in `.expect(title:)` are matched at run time, not by the compiler, so a misspelled label compiles and reads as a missing parameter.
@@ -156,7 +159,7 @@ SiriScenario {
 | …with or returning a `TransientAppEntity` (27.3) | `.result(app.transientEntities["QuizDraft"].expect(topic: .equals("Science")))`; any: `.expect(draft: app.transientEntities["QuizDraft"])` |
 | Several, in written order (others may interleave) | `Calls { A; B }` (`.ordered` is the default) |
 | Several, any order (each call satisfies one expectation) | `Calls(.unordered) { A; B }` |
-| Siri must not call it (also fails if Siri asked to confirm it) | `Calls(.disallowed) { DeleteEventIntent }`; constrain to narrow: `.disallowed { Delete.expect(title: .equals("Launch")) }` |
+| Siri must not call it (also fails if the call failed or Siri asked to confirm it) | `Calls(.disallowed) { DeleteEventIntent }`; constrain to narrow: `.disallowed { Delete.expect(title: .equals("Launch")) }` |
 | Siri found entities | `Finds { EventEntity.expect(title: .contains("…")) }` (property checks allowed) |
 | Entity on screen | `OnScreen { EventEntity.expectIdentifier("<id>") }` (identity only) |
 | Reply text | `SiriResponse(.contains("…", caseSensitive: false))` — turn blocks only; no exact or model-judged match exists |
@@ -164,15 +167,15 @@ SiriScenario {
 
 Matchers (AppIntentsTesting): `.equals`, `.contains`, `.contains(regex:)`, `.notNil`, `.isNil`, `.matches(#Predicate { … }, requirement:)`.
 
-- `.equals` and `.contains` take strings. For an `Int` or other non-string parameter, use a predicate: `.expect(questionCount: .matches(#Predicate<Int> { $0 == 5 }))`. `.equals(5)` doesn't compile (`cannot convert value of type 'Int' to expected argument type 'String'`).
+- `.equals` and `.contains` take strings. For an `Int` or other non-string parameter, use a predicate: `.expect(questionCount: .matches(#Predicate<Int> { $0 == 5 }))`. `.equals(5)` doesn't compile (`cannot convert value of type 'Int' to expected argument type 'String'`), and `.equals("5")` compiles but never matches a non-string value.
 
-- **`nil` is not `.isNil`.** `.expect(location: nil)` or `.result(nil)` leaves the value unchecked and can never fail. Write `.isNil`.
+- **`nil` is not `.isNil`.** `.expect(location: nil)` or `.expect(…).result(nil)` leaves the value unchecked and can never fail. Write `.isNil`.
 - An entity-valued **parameter** takes only identity (bare definition or `.expectIdentifier`). Check properties through `.result(…)`.
 - Constrain only what the utterance determines. Don't assert dates/times as exact strings.
 - Prefer `.equals` when the whole value is known; `.contains` can't catch Siri stuffing extra words into a parameter.
 - Fail-closed: a constrained value that can't be decoded makes a required call unmatched and a disallowed call count as called.
-- `.disallowed` counts a call that ran or that Siri asked to confirm; a call that stopped for a missing value or failed doesn't count.
-- A turn that never ran fails its required expectations; its `.disallowed` ones hold.
+- `.disallowed` fails on a call that ran, that ran and failed, that Siri asked to confirm, or that has no recorded outcome. A call that stopped for a missing value or a choice doesn't count.
+- A turn that never ran fails its required expectations; its `.disallowed` ones usually hold.
 
 ## Metrics
 

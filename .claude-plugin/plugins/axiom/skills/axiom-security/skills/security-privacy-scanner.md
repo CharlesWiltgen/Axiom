@@ -111,7 +111,7 @@ Run all 7 existing detection patterns. For every grep match, use Read to verify 
 - `(?i)UserDefaults.*token`, `(?i)UserDefaults.*apiKey`, `(?i)UserDefaults.*secret`, `(?i)UserDefaults.*password`
 - `(?i)UserDefaults\.standard\.set.*token`
 
-**Issue**: UserDefaults is unencrypted — accessible via backup extraction and jailbreak
+**Issue**: UserDefaults is a plist with no encryption beyond the device's file protection — accessible via backup extraction and jailbreak
 **Fix**: Keychain with `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`, or `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` for a token the app reads in the background
 
 ### 4. HTTP URLs / ATS Violations (HIGH/MEDIUM)

@@ -425,7 +425,7 @@ func sceneDidEnterBackground(_ scene: UIScene) {  // UIWindowSceneDelegate
 }
 ```
 
-The `BGTaskScheduler.shared.submit(_:)` calls below are deprecated in the 27 SDK. On OS27 (BGTaskScheduler is not on native macOS or watchOS) use `try await BGTaskScheduler.shared.submitTaskRequest(request)`; `submit(_:)` remains the only option on 26. See `axiom-integration (skills/background-processing-ref.md)`.
+The `BGTaskScheduler.shared.submit(_:)` calls below are deprecated in the 27 SDK. On OS27 (BGTaskScheduler is not on native macOS or watchOS) use `try await BGTaskScheduler.shared.submitTaskRequest(request)` from a `@concurrent` function: Apple's header says not to call it from the main thread, and `await` from a `@MainActor` method still starts it there. `submit(_:)` remains the only option on 26. See `axiom-integration (skills/background-processing-ref.md)`.
 
 #### ✅ For Long Operations — Use BGProcessingTask
 ```swift
@@ -438,10 +438,12 @@ func scheduleBackgroundProcessing() {
     try? BGTaskScheduler.shared.submit(request)
 }
 
-// Register handler at app launch
+// Register handler at app launch. In a @MainActor app delegate this closure is @MainActor too,
+// so nil (a background queue) traps in Swift 6. handleMaintenance then starts on the main
+// thread: have it start a Task that awaits a @concurrent function for the heavy work.
 BGTaskScheduler.shared.register(
     forTaskWithIdentifier: "com.app.maintenance",
-    using: nil
+    using: .main
 ) { task in
     self.handleMaintenance(task: task as! BGProcessingTask)
 }
@@ -450,8 +452,11 @@ BGTaskScheduler.shared.register(
 #### ✅ BGContinuedProcessingTask for user-initiated work
 ```swift
 // Continue user-initiated tasks with progress UI
+// Give each job a new suffix and register its handler before submitting (energy-ref Part 5):
+// registering the same identifier twice kills the app
+let identifier = "com.app.export.\(UUID().uuidString)"
 let request = BGContinuedProcessingTaskRequest(
-    identifier: "com.app.export",
+    identifier: identifier,
     title: "Exporting Photos",
     subtitle: "23 of 100 photos"
 )

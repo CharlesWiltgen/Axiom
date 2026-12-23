@@ -38,12 +38,10 @@ Stop and check these before reaching for any other fix. Each is the root cause o
 **Time cost**: 10 seconds vs hours of blind debugging
 
 ```swift
-// In your RealityView or ARView setup
+// In your ARView setup
 #if DEBUG
-// Xcode: Debug → Attach to Process → Show RealityKit Statistics
-// Or enable in code:
 arView.debugOptions = [
-    .showStatistics,       // Entity count, draw calls, FPS
+    .showStatistics,       // FPS, CPU time per frame, meshes, draw calls, memory
     .showPhysics,          // Collision shapes
     .showAnchorOrigins,    // Anchor positions
     .showAnchorGeometry    // Detected plane geometry
@@ -51,7 +49,9 @@ arView.debugOptions = [
 #endif
 ```
 
-If you can't see collision shapes with `.showPhysics`, your `CollisionComponent` is missing or misconfigured. **Fix collision before debugging gestures or physics.**
+`RealityView` has no `debugOptions`. For a visionOS app, click **Debug Visualizations** in Xcode's debug bar and select **Collision Shapes and Axes**. For an iOS or macOS `RealityView`, load the same entities in an `ARView` to see the overlays.
+
+If you can't see collision shapes, your `CollisionComponent` is missing or misconfigured. **Fix collision before debugging gestures or physics.**
 
 ---
 
@@ -83,7 +83,7 @@ Entity added but nothing appears
 │
 ├─ Is the entity behind the camera?
 │   └─ CHECK → Print: entity.position(relativeTo: nil)
-│        In RealityKit, -Z is forward (toward screen).
+│        In RealityKit, -Z is forward (away from the viewer).
 │        Try: entity.position = SIMD3(0, 0, -0.5) (half meter in front)
 │
 ├─ Is the entity inside another object?
@@ -108,6 +108,7 @@ Entity added but nothing appears
 ### Quick Diagnostic
 
 ```swift
+@MainActor
 func diagnoseVisibility(_ entity: Entity) {
     print("Name: \(entity.name)")
     print("Is enabled: \(entity.isEnabled)")
@@ -130,22 +131,23 @@ func diagnoseVisibility(_ entity: Entity) {
 AR content not appearing or floating
 │
 ├─ Is the AR session running?
-│   └─ For RealityView, AR runs automatically
-│       For ARView, check: arView.session.isRunning
+│   └─ An iOS RealityView shows the AR camera by default; macOS is non-AR
+│       For ARView, check: arView.session.currentFrame != nil
 │
 ├─ Is SpatialTrackingSession configured?
-│   └─ CHECK → Ensure tracking modes requested:
+│   └─ CHECK → Request the capabilities your anchors use:
+│        let session = SpatialTrackingSession()  // keep a reference
 │        let config = SpatialTrackingSession.Configuration(
 │            tracking: [.plane, .object])
-│        let result = await session.run(config)
-│        if let notSupported = result {
-│            // Handle unsupported modes
+│        if let unavailable = await session.run(config) {
+│            // unavailable.anchor: unsupported or unauthorized
 │        }
 │
 ├─ Is the anchor type appropriate for the environment?
 │   ├─ .plane(.horizontal) → Need a flat surface visible to camera
 │   ├─ .plane(.vertical) → Need a wall visible to camera
-│   ├─ .image → Image must be in "AR Resources" asset catalog
+│   ├─ .image(group:name:) → Image must be in that AR resource group
+│   │     in the asset catalog
 │   ├─ .face → Front camera required (not rear)
 │   └─ .body → Full body must be visible
 │
@@ -208,6 +210,7 @@ Tap/drag on entity does nothing
 ### Quick Diagnostic
 
 ```swift
+@MainActor
 func diagnoseGesture(_ entity: Entity) {
     print("Has collision: \(entity.components[CollisionComponent.self] != nil)")
     print("Has input target: \(entity.components[InputTargetComponent.self] != nil)")
@@ -229,23 +232,26 @@ func diagnoseGesture(_ entity: Entity) {
 ```
 Frame rate dropping or stuttering
 │
-├─ How many entities are in the scene?
-│   └─ CHECK → Print entity count:
-│        var count = 0
-│        func countEntities(_ entity: Entity) {
-│            count += 1
-│            for child in entity.children { countEntities(child) }
-│        }
-│        Under 100: unlikely to be entity count
-│        100-500: review for optimization
-│        500+: definitely needs optimization
+├─ Is the app CPU limited or GPU limited?
+│   └─ CHECK → .showStatistics, per frame at 60 fps:
+│        Main Thread over 16.6 ms → CPU limited. The ECS and Physics
+│        lines show where; high ECS means too many entities, so
+│        flatten hierarchies
+│        Render Thread over 16.6 ms → CPU limited too, usually by draw
+│        calls: check the Draw Calls line, then merge or instance meshes
+│        Both under 16.6 ms but FPS still low → probably GPU limited:
+│        reduce triangles, texture sizes, transparency, shadows
 │
 ├─ Are mesh/material resources shared?
 │   └─ NO → Share resources across identical entities:
 │        let sharedMesh = MeshResource.generateBox(size: 0.05)
 │        let sharedMaterial = SimpleMaterial(color: .white, isMetallic: false)
 │        // Reuse for all instances
-│        ✓ RealityKit batches entities with identical resources
+│        ✓ Saves load time and memory, not draw calls. Each mesh is
+│          a draw call, so merge nearby meshes that share a material
+│        For many copies of one mesh, use one entity with
+│        MeshInstancesComponent (GPU instancing) instead of an entity
+│        per copy; split large areas into several so culling works
 │
 ├─ Is a System creating components every frame?
 │   └─ CHECK → Look for allocations in update():
@@ -267,7 +273,7 @@ Frame rate dropping or stuttering
 │
 └─ Is the model polygon count too high?
     └─ CHECK → Decimate models for real-time use.
-         Target: <100K triangles total for mobile AR.
+         Watch Triangles Submitted in .showStatistics on a device.
          Use LOD (Level of Detail) for distant objects.
 ```
 
@@ -366,13 +372,15 @@ Objects pass through each other or don't collide
 ```
 Entities not appearing on other devices
 │
-├─ Does the entity have SynchronizationComponent?
-│   └─ NO → Add it:
-│        entity.components[SynchronizationComponent.self] =
-│            SynchronizationComponent()
+├─ Was synchronization turned off?
+│   └─ CHECK → Every entity starts with a SynchronizationComponent.
+│        If code set entity.synchronization = nil, restore it:
+│        entity.synchronization = SynchronizationComponent()
 │
 ├─ Is the MultipeerConnectivityService set up?
-│   └─ CHECK → Verify MCSession is connected before syncing
+│   └─ CHECK → Assign it to the scene, with a connected MCSession:
+│        arView.scene.synchronizationService =
+│            try MultipeerConnectivityService(session: mcSession)
 │
 ├─ Are custom components Codable?
 │   └─ NO → Non-Codable components don't sync
@@ -407,7 +415,7 @@ Entities not appearing on other devices
 | Soft shadows not appearing despite `lightSize` `OS27` | 10-20 min | `Shadow.quality` must be `.medium` or `.high` — `.low` always renders hard shadows |
 | Treating `computePath` nil and empty alike `OS27` | 10-15 min | nil = no valid path exists; empty array = already at destination |
 | `import RealityCoreRenderer` / `ShaderGraph` / `RealityCoreDeformation` / `RealityCoreTextureProcessing` `OS27` | 5-10 min | Hard compile error ("implementation detail of 'RealityKit'"). Use `import RealityKit`. Note `import ComputeGraph` **is** correct — it is a real framework |
-| Autocompleted `LowLevelMesh` where `LowLevelMeshResource` was meant (or the reverse) `OS27` | 20-40 min | Near-identical names, unrelated APIs. The 26-era types are entity-attached; the 27 `*Resource` types belong to the standalone renderer. If it takes an `Entity`, it is the 26-era one |
+| Autocompleted `LowLevelMesh` where `LowLevelMeshResource` was meant (or the reverse) `OS27` | 20-40 min | Near-identical names, unrelated APIs. `LowLevelMesh` feeds a `MeshResource` (`MeshResource(from:)`) on an entity's `ModelComponent`; the 27 `*Resource` types belong to the standalone renderer, which has no entities |
 | `try graph.validate()` on a `ShaderGraph` `OS27` | 5-10 min | `validate()` returns `Bool`, not throws. Ignoring the result accepts a broken graph silently |
 
 ---
@@ -419,10 +427,10 @@ Entities not appearing on other devices
 | Not visible | Has ModelComponent? Scale > 0? Async load resolved before add? | 30-60 min |
 | No gesture response | `.showPhysics` shows a shape? (no shape = no CollisionComponent) | 15-30 min |
 | Not tracking | Anchor type matches environment? | 20-45 min |
-| Frame drops | Entity count? Resource sharing? | 1-3 hours |
+| Frame drops | `.showStatistics`: CPU or GPU limited? Draw calls? | 1-3 hours |
 | Renders black / too dark | Non-AR scene with no light? (AR lights automatically) | 15-45 min |
 | No collision | Same anchor? Both have CollisionComponent? `.dynamic`+`.static`? | 20-40 min |
-| No sync | SynchronizationComponent? Codable? | 30-60 min |
+| No sync | `synchronizationService` assigned? Codable? | 30-60 min |
 | Sim OK, device crash | Metal features? Texture format? | 15-30 min |
 
 ---
@@ -447,7 +455,8 @@ Q2: Is it an out-of-memory crash?
 ├─ YES → Simulator has more RAM available
 │   Common: Large USDZ files with uncompressed textures
 │   Fix: Compress textures, reduce polygon count, use LOD
-│   Check: USDZ file size (keep < 50MB for reliable loading)
+│   Estimate: uncompressed bytes = channels × width × height × 4/3,
+│   so one 2048×2048 RGBA texture takes about 22 MB
 │
 └─ NO → Check next
 

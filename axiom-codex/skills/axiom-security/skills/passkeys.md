@@ -32,10 +32,10 @@ Signs you're heading in the wrong direction:
 
 - ❌ Still using passwords as primary auth when passkeys are available — Passkeys are not "extra security." They are the replacement. Every password-only sign-in is a phishing opportunity you're leaving open.
 - ❌ Not annotating the username field with `.username` textContentType — Without this, the system can't associate the field with passkey credentials. AutoFill won't suggest passkeys for unlabeled fields.
-- ❌ Using `performRequests()` for the primary sign-in flow — this shows a modal sheet instead of putting passkeys in the QuickType bar. Use `performAutoFillAssistedRequests()` for the primary path. Reserve `performRequests()` for registration and explicit "Sign In" button taps.
-- ❌ Setting `userVerification` to `"required"` on the server — This prevents sign-in on devices without biometrics. The platform handles verification appropriately per device. Use `"preferred"` (the default).
-- ❌ Creating passkeys in an extension or non-main-app context — Passkey creation requires the main app target. Extensions can perform assertions but not registrations.
-- ❌ Not supporting combined credential requests — During migration, users may have a passkey, a password, or neither. A single ASAuthorizationController handles all three. Offering only passkeys locks out users who haven't upgraded.
+- ❌ Using `performRequests()` for the primary sign-in flow — this shows a modal sheet instead of putting passkeys in the QuickType bar. Use `performAutoFillAssistedRequests()` for the primary path. Reserve `performRequests()` for registration, automatic upgrades, combined requests, and explicit "Sign In" button taps. AutoFill-assisted requests are iOS, iPadOS, and visionOS only; on macOS, Mac Catalyst, and tvOS use `performRequests()`.
+- ❌ Setting `userVerification` to `"required"` on the server — Apple says to always use the default, `"preferred"`, because `"required"` can make for a bad experience on devices without biometrics. Apple platforms always verify the user for passkeys when biometrics are available.
+- ❌ Not supporting combined credential requests — During migration, users may have a passkey, a password, or a Sign in with Apple account. A single ASAuthorizationController handles all three. Offering only passkeys locks out users who haven't upgraded.
+- ❌ Passing password or Sign in with Apple requests to `performAutoFillAssistedRequests()` — It supports only passkey assertion requests. Perform combined and registration requests with `performRequests()`.
 
 ## Why Passkeys
 
@@ -66,7 +66,7 @@ webcredentials:example.com
 
 ### 2. Host the AASA File
 
-Serve `/.well-known/apple-app-site-association` from your domain over HTTPS with `Content-Type: application/json`:
+Serve `/.well-known/apple-app-site-association` from your domain over HTTPS:
 
 ```json
 {
@@ -81,8 +81,8 @@ Serve `/.well-known/apple-app-site-association` from your domain over HTTPS with
 **Requirements**:
 - HTTPS with a valid certificate (no self-signed)
 - No redirects — the file must be served directly at the path
-- `TEAMID` is your Apple Developer Team ID, not the bundle ID prefix
-- The file must be at the root domain, not a subdirectory
+- `TEAMID` is your App ID prefix (`<Application Identifier Prefix>.<Bundle Identifier>`). It is usually your Team ID, but an older App ID can have a different prefix; check the App ID in Certificates, Identifiers & Profiles
+- The file goes at that exact path on the domain in your entitlement. Each subdomain you list serves its own file
 
 ### 3. Verify
 
@@ -90,7 +90,7 @@ Serve `/.well-known/apple-app-site-association` from your domain over HTTPS with
 curl -s "https://example.com/.well-known/apple-app-site-association" | python3 -m json.tool
 ```
 
-Apple's CDN caches the AASA file. Changes can take up to 24 hours to propagate. During development, enable Associated Domains Development in Developer Settings on the device and use the `?mode=developer` query parameter.
+Devices get the AASA file from Apple's CDN, which requests it from your domain within 24 hours. An installed app's device checks for updates only about once a week. During development, bypass the CDN: enable Associated Domains Development in Developer Settings on the device and use `webcredentials:example.com?mode=developer` in the entitlement. Remove `?mode=developer` before you submit to the App Store.
 
 ## Registration Flow
 
@@ -140,7 +140,7 @@ func authorizationController(controller: ASAuthorizationController,
 }
 ```
 
-Registration uses `performRequests()` (modal) because the user explicitly chose to create a passkey. This is the one place where modal presentation is correct.
+Registration uses `performRequests()` (modal) because the user explicitly chose to create a passkey.
 
 ## Assertion Flow (Sign-In)
 
@@ -171,7 +171,7 @@ func signInWithAutoFill() {
 - Call `performAutoFillAssistedRequests()` early — before the user focuses the username field. Call it in `viewDidAppear` or when the sign-in view appears.
 - The username `UITextField` must have `.textContentType = .username` set. Without this, the QuickType bar won't show passkey suggestions.
 - Do not set `allowedCredentials` on the request. AutoFill needs to show all available passkeys for the domain.
-- The request stays active until the user selects a credential, navigates away, or you cancel it.
+- The request stays active until it completes or you call `cancel()` on the controller. Keep a reference and cancel it when the sign-in view goes away.
 
 ### Modal (Fallback Path)
 
@@ -199,6 +199,8 @@ func signInWithModal(allowedCredentials: [ASAuthorizationPlatformPublicKeyCreden
 ```
 
 Use `allowedCredentials` when you know the user's credential IDs (e.g., the user typed their username and your server returned their registered credential IDs). This narrows the passkey selection to that account.
+
+When no matching passkey is on the device, `performRequests()` shows a QR code for signing in with a nearby device. To show nothing instead, call `performRequests(options: .preferImmediatelyAvailableCredentials)` (not tvOS): with no local credential it fails with `ASAuthorizationError.canceled` and no UI, so you can fall back to your sign-in form.
 
 ### Handling the Assertion Response
 
@@ -247,11 +249,11 @@ func requestAutomaticUpgrade(challenge: Data, userName: String, userID: Data) {
     let controller = ASAuthorizationController(authorizationRequests: [request])
     controller.delegate = self
     controller.presentationContextProvider = self
-    controller.performAutoFillAssistedRequests()
+    controller.performRequests()
 }
 ```
 
-**Key detail**: `.requestStyle = .conditional` makes the registration opportunistic. It will succeed silently when conditions are right and fail silently when they're not. Do not treat the failure callback as an error — it means conditions weren't met this time.
+**Key detail**: `.requestStyle = .conditional` makes the registration opportunistic. It will succeed silently when conditions are right and fail silently when they're not. Do not treat the failure callback as an error — it means conditions weren't met this time. Perform it with `performRequests()`: the `.conditional` style, not the method, is what keeps the sheet away. Not available on tvOS.
 
 **When to call**: After the user successfully authenticates with a password. Check first whether the user already has a passkey for this account — don't request an upgrade if they do.
 
@@ -261,7 +263,7 @@ Your server must be prepared for an asynchronous registration that arrives short
 
 ## Combined Credential Requests
 
-During migration, your users may have passkeys, passwords, or Sign in with Apple credentials. A single ASAuthorizationController handles all three.
+During migration, your users may have passkeys, passwords, or Sign in with Apple credentials. A single ASAuthorizationController handles all three in one modal sheet.
 
 ```swift
 func signInWithCombinedRequest() {
@@ -286,9 +288,11 @@ func signInWithCombinedRequest() {
     let controller = ASAuthorizationController(authorizationRequests: requests)
     controller.delegate = self
     controller.presentationContextProvider = self
-    controller.performAutoFillAssistedRequests()
+    controller.performRequests(options: .preferImmediatelyAvailableCredentials)
 }
 ```
+
+With `.preferImmediatelyAvailableCredentials` you can call this at launch: the sheet appears only when the device has a credential to offer. For the text-field path, run the AutoFill-assisted passkey request above; saved passwords still appear beside passkeys through Password AutoFill.
 
 ### Handling Multiple Credential Types
 
@@ -321,35 +325,43 @@ After a successful password sign-in, call the automatic upgrade flow to progress
 Users can sign in on a device that doesn't have their passkey by using their phone as an authenticator.
 
 **How it works**:
-1. Your app presents a passkey assertion request
+1. Your app presents a passkey assertion request with plain `performRequests()`
 2. The system shows a QR code on the device requesting sign-in
 3. The user scans the QR code with their phone (which has the passkey)
 4. Bluetooth proximity verification confirms the phone is physically nearby
-5. The user authenticates with Face ID/Touch ID on their phone
+5. The user authenticates with Face ID, Touch ID, or passcode on their phone
 6. The assertion completes on the original device
 
-**No app changes required**. This is a system-level feature. Any device that supports passkeys can act as a cross-device authenticator. The communication is end-to-end encrypted through an Apple relay server.
+**No app changes required**. This is a system-level feature built on the FIDO standard, so it works between Apple and non-Apple devices. The two devices talk through a relay server that the phone picks, and the traffic is end-to-end encrypted, so the relay can't read it.
 
 **Bluetooth required**: Both devices must have Bluetooth enabled. This is the proximity check that prevents remote phishing — the authenticating device must be physically near the requesting device.
 
 ## Delivered Verification Codes `OS27`
 
-`ASDeliveredVerificationCodesManager` gives **credential-provider apps** (password managers) access to one-time verification codes delivered to the device, so they can offer them for AutoFill instead of making the user switch to Messages. Not watchOS/tvOS.
+`ASDeliveredVerificationCodesManager` gives **credential-provider apps** (password managers) access to one-time verification codes delivered to the device by email or SMS, so they can offer them for AutoFill instead of making the user switch to Mail or Messages. Not watchOS/tvOS.
 
 ```swift
 import AuthenticationServices
 
-let manager = ASDeliveredVerificationCodesManager()
-
-// Async sequence of incoming codes (default window 600 s)
-for try await code in try await manager.oneTimeCodes(preferredDuration: 600, anchor: window) {
-    // ASVerificationCode: id, code, timestamp, domain?, embeddedDomains
-    offerForAutoFill(code)
+// The stream disconnects by itself after a while; preferredDuration (seconds) isn't guaranteed
+@available(iOS 27, macOS 27, visionOS 27, *)
+@MainActor
+func watchForCodes(anchor: ASPresentationAnchor, offerForAutoFill: (ASVerificationCode) -> Void) async throws {
+    let manager = ASDeliveredVerificationCodesManager()
+    for try await code in try await manager.oneTimeCodes(preferredDuration: 600, anchor: anchor) {
+        // ASVerificationCode: id, code, timestamp, domain?, embeddedDomains
+        offerForAutoFill(code)
+    }
 }
 
-// Mark a code used so it stops being offered
-try await manager.consumeOneTimeCode(code)
+// Call once the code was submitted and the service accepted it
+@available(iOS 27, macOS 27, visionOS 27, *)
+func didSubmit(_ code: ASVerificationCode) async throws {
+    try await ASDeliveredVerificationCodesManager().consumeOneTimeCode(code)
+}
 ```
+
+The manager isn't `Sendable`: in Swift 6 mode, calling its async methods on a `@MainActor` stored property is an error, so create one where you use it. Consume only codes you submitted. Consuming marks the message that carried the code as read in Messages and Mail, and may delete it, depending on the user's settings.
 
 **SwiftUI:** read `@Environment(\.deliveredVerificationCodesManager)` (a `@MainActor DeliveredVerificationCodesManager`) whose `oneTimeCodes(preferredDuration:)` drops the `anchor:` argument — the scene supplies the presentation context; `consumeOneTimeCode(_:)` is unchanged.
 
@@ -377,31 +389,30 @@ No user action required. The system handles the upgrade transparently.
 
 For accounts with passkeys, consider:
 - Removing password reset flows (passkeys don't need them)
-- Dropping SMS 2FA (passkeys are inherently two-factor: device possession + biometric)
+- Dropping SMS 2FA (a passkey sign-in already combines possession of the device with a biometric or passcode)
 - Offering account recovery via passkey on another device instead of email/SMS
 
 Do not force-remove passwords. Let users choose to go passwordless. Some users need password access from devices that don't support passkeys.
 
 ### Passwords App Integration
 
-The Passwords app displays your app's name and icon using OpenGraph metadata from your associated domain. Add to your website's `<head>`:
+The Passwords app shows your website's name from its OpenGraph metadata, and your website's icon. Add to the `<head>` of every page, on every subdomain and for every user agent:
 
 ```html
-<meta property="og:title" content="MyApp" />
-<meta property="og:image" content="https://example.com/icon.png" />
+<meta property="og:site_name" content="MyApp" />
 ```
 
-This is how your app appears in the user's credential manager. Without it, the Passwords app shows only the domain name.
+Give the site high-resolution icons too. Without the metadata, the Passwords app tries to work out the site's name, or falls back to the domain name.
 
 ## Anti-Rationalization
 
 | Rationalization | Reality | Time Cost |
 |----------------|---------|-----------|
-| "Passwords are fine for now" | Every password sign-in is a phishing vector. Credential stuffing attacks cost real money — the average breach costs $4.5M. Passkeys eliminate the entire attack surface. | Ongoing risk vs 2-3 days to implement |
-| "We'll add passkeys later" | AutoFill-assisted passkey requests are the same amount of integration work as a custom password text field with AutoFill. You're not saving time by deferring. | Same implementation effort either way |
-| "Users won't understand passkeys" | Users don't need to understand public-key cryptography. They see "Sign in with Face ID" — one tap. Apple, Google, and Microsoft are shipping passkeys as the default across all platforms. | 0 extra user education needed |
-| "Our server doesn't support WebAuthn" | Server-side WebAuthn libraries exist for every major backend (Python, Node, Go, Ruby, Java, .NET). Most are well-tested and actively maintained. | 1-2 days server-side integration |
-| "What about users without biometrics?" | Device passcode is a valid user verification method. Every supported device has at least a passcode. Setting `userVerification` to `"preferred"` lets the platform handle this correctly. | 0 extra work — platform handles it |
+| "Passwords are fine for now" | Every password sign-in is a phishing vector, and reused passwords are what credential stuffing runs on. A passkey can't be phished or reused on another site. | Ongoing risk vs a one-time integration |
+| "We'll add passkeys later" | On the client, an AutoFill-assisted passkey request is one method and one delegate callback, on the `webcredentials` association Password AutoFill already uses. You're not saving time by deferring. | Same work later, plus a migration |
+| "Users won't understand passkeys" | Users don't need to understand public-key cryptography. They pick their account and confirm with Face ID or Touch ID. Apple, Google, and Microsoft are shipping passkeys as the default across all platforms. | 0 extra user education needed |
+| "Our server doesn't support WebAuthn" | Server-side WebAuthn libraries exist for every major backend (Python, Node, Go, Ruby, Java, .NET). You don't write the verification yourself. | Integrating a library, not writing one |
+| "What about users without biometrics?" | The device passcode or Mac password is a valid user verification method. A device with no passcode set can't create a passkey, which is one more reason to keep another sign-in path. Setting `userVerification` to `"preferred"` lets the platform handle this correctly. | 0 extra work — platform handles it |
 | "We need password as fallback forever" | Combined credential requests support passwords and passkeys simultaneously. Use automatic upgrades to progressively migrate. You can keep passwords indefinitely while passkeys become primary. | No forced choice — run both |
 
 ## Pressure Scenarios
@@ -412,11 +423,11 @@ This is how your app appears in the user's credential manager. Without it, the P
 
 **Pressure**: "Our users are not technical. They won't understand what a passkey is. Let's stick with passwords and add passkeys next year."
 
-**Reality**: Apple ships passkeys as a built-in system feature across every platform — iPhone, iPad, Mac, Apple Watch, Windows via cross-device auth. Users see "Sign in with Face ID" in the QuickType bar. They do not see "WebAuthn CTAP2 public-key credential." The Passwords app manages passkeys alongside passwords transparently. Apple's own account system, Google accounts, and Microsoft accounts all use passkeys. Your users are already using them elsewhere.
+**Reality**: Apple ships passkeys as a built-in system feature on iPhone, iPad, Mac, Apple TV, and Vision Pro, and a passkey on an iPhone can also sign in on a Windows PC through cross-device auth. Users see their account in the QuickType bar and confirm with Face ID. They do not see "WebAuthn CTAP2 public-key credential". The Passwords app manages passkeys alongside passwords transparently. Apple's own account system, Google accounts, and Microsoft accounts all use passkeys. Your users are already using them elsewhere.
 
 **Correct action**: Implement combined credential requests. Existing password users keep signing in with passwords. Passkeys appear automatically for users whose credential managers support them. Add automatic upgrades to progressively migrate without user action.
 
-**Push-back template**: "Users don't need to understand passkeys. They see 'Sign in with Face ID' — one tap, done. Apple, Google, and Amazon already use passkeys for their own sign-in. We add it alongside passwords, so nobody's flow changes. Users who get passkeys automatically get a better experience; everyone else continues as before."
+**Push-back template**: "Users don't need to understand passkeys. They pick their account, confirm with Face ID, done. Apple, Google, and Amazon already use passkeys for their own sign-in. We add it alongside passwords, so nobody's flow changes. Users who get passkeys automatically get a better experience; everyone else continues as before."
 
 ### Scenario 2: "Just ship password auth now, add passkeys later"
 
@@ -424,11 +435,11 @@ This is how your app appears in the user's credential manager. Without it, the P
 
 **Pressure**: "We need to ship by Friday. Password auth works. We'll add passkeys in the next sprint."
 
-**Reality**: Implementing AutoFill-assisted passkey requests is comparable in effort to building a polished password text field with AutoFill support, secure storage, and "forgot password" flows. You're building the ASAuthorizationController integration either way — the question is whether you wire up one provider (passwords) or three (passkeys + passwords + Apple ID). Combined requests add ~30 lines to the delegate.
+**Reality**: Implementing AutoFill-assisted passkey requests is comparable in effort to building a polished password text field with AutoFill support, secure storage, and "forgot password" flows. One ASAuthorizationController covers passkeys, saved passwords, and Sign in with Apple; each credential type adds one request and one `case` in the delegate, as the combined example above shows.
 
 **Correct action**: Implement combined credential requests from the start. The server needs WebAuthn endpoints, but client-side the work is nearly identical. Shipping with passkey support from day one means you never have to retrofit it, and you avoid the "next sprint" that turns into "next quarter."
 
-**Push-back template**: "AutoFill-assisted passkeys use the same ASAuthorizationController we'd use for password AutoFill. Adding passkey support is ~30 lines in the delegate — not a sprint of work. Shipping without it means we build the password flow now and rebuild the auth flow later to add passkeys. Let's do it once."
+**Push-back template**: "One ASAuthorizationController handles passkeys, saved passwords, and Sign in with Apple. In the app, passkeys add a request and a delegate case — not a sprint of work. Shipping without it means we build the password flow now and rebuild the auth flow later to add passkeys. Let's do it once."
 
 ## Checklist
 
@@ -437,9 +448,9 @@ Before shipping passkey authentication:
 **Associated Domains**:
 - [ ] `webcredentials:yourdomain.com` added to Associated Domains capability
 - [ ] AASA file served at `/.well-known/apple-app-site-association` over HTTPS
-- [ ] AASA file contains correct Team ID and bundle identifier
+- [ ] AASA file contains correct App ID prefix (usually the Team ID) and bundle identifier
 - [ ] No redirects on the AASA file path
-- [ ] AASA changes propagated (or developer mode enabled for testing)
+- [ ] AASA changes propagated (or developer mode enabled for testing, and removed before submission)
 
 **Registration**:
 - [ ] Server generates unique challenge per registration attempt
@@ -457,25 +468,25 @@ Before shipping passkey authentication:
 - [ ] Server validates signature, authenticatorData, and clientDataJSON
 
 **Combined Requests** (if supporting multiple auth methods):
-- [ ] Passkey, password, and Apple ID providers all included
+- [ ] Passkey, password, and Apple ID providers all included, performed with `performRequests()`
 - [ ] Delegate handles all credential types in switch statement
 - [ ] Password sign-in triggers automatic passkey upgrade flow
 
 **Automatic Upgrades**:
 - [ ] Registration request uses `.requestStyle = .conditional`
-- [ ] Upgrade request uses `performAutoFillAssistedRequests()`
+- [ ] Upgrade request uses `performRequests()`
 - [ ] Failure callback treated as "conditions not met" — not an error
 - [ ] Existing passkey checked before requesting upgrade
 
 **Error Handling**:
-- [ ] `ASAuthorizationError.canceled` handled gracefully (user dismissed — not an error)
+- [ ] `ASAuthorizationError.canceled` handled gracefully (user dismissed, or no local credential with `.preferImmediatelyAvailableCredentials` — not an error)
 - [ ] `ASAuthorizationError.failed` logged with context for debugging
 - [ ] Network failures during server verification don't leave auth in inconsistent state
 
 ## Resources
 
-**WWDC**: 2022-10092, 2024-10125
+**WWDC**: 2022-10092, 2024-10125, 2025-279
 
-**Docs**: /authenticationservices, /authenticationservices/public-private-key-authentication/supporting-passkeys, /authenticationservices/asdeliveredverificationcodesmanager
+**Docs**: /authenticationservices, /authenticationservices/supporting-passkeys, /xcode/supporting-associated-domains, /authenticationservices/asdeliveredverificationcodesmanager
 
 **Skills**: axiom-security (skills/keychain.md)

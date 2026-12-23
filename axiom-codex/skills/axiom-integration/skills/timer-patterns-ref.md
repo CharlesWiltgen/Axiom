@@ -31,7 +31,7 @@ let timer = Timer.scheduledTimer(
 )
 ```
 
-**Danger**: This API retains `target`. If `self` also holds the timer, you have a retain cycle. The block-based API with `[weak self]` is always safer.
+**Danger**: This API retains `target` until the timer is invalidated, and the run loop retains the timer, so `self` leaks even if it holds the timer weakly. The block-based API with `[weak self]` is always safer.
 
 **Async contexts**: the `target:selector:` and `invocation:` variants are compile errors from any `async` context (`class method 'scheduledTimer' is unavailable from asynchronous contexts; Timers scheduled in an async context may never fire.`) — `NSTimer.h` annotates exactly those two with `NS_SWIFT_UNAVAILABLE_FROM_ASYNC`. The block-based variants carry no such annotation, but they share the runtime hazard the message names: a timer added to a run loop that never runs never fires.
 
@@ -62,7 +62,7 @@ System batches timers with similar fire dates when tolerance is set. Minimum rec
 | Mode | Constant | When Active | Timer Fires? |
 |------|----------|-------------|--------------|
 | Default | `.default` / `RunLoop.Mode.default` | Normal user interaction | Yes |
-| Tracking | `.tracking` / `RunLoop.Mode.tracking` | Scroll/drag gesture active | Only if added to `.common` |
+| Tracking | `.tracking` / `RunLoop.Mode.tracking` (UIKit, not watchOS); `.eventTracking` in AppKit | Scroll/drag gesture active | Only if added to `.common` or to this mode |
 | Common | `.common` / `RunLoop.Mode.common` | Pseudo-mode (default + tracking) | Yes (always) |
 
 ### timer.invalidate()
@@ -73,7 +73,7 @@ timer.invalidate()  // Stops timer, removes from RunLoop
 timer = nil          // Release reference
 ```
 
-**Key detail**: `invalidate()` must be called from the same thread that created the timer (usually main thread).
+**Key detail**: call `invalidate()` from the thread whose run loop the timer was added to (usually the main thread), not merely the one that created it.
 
 ### timer.isValid
 
@@ -110,7 +110,7 @@ let queue = DispatchQueue(label: "com.app.timer")
 let timer = DispatchSource.makeTimerSource(flags: [], queue: queue)
 ```
 
-**flags**: Usually empty (`[]`). Use `.strict` for precise timing (disables system coalescing, higher energy cost).
+**flags**: Usually empty (`[]`). Use `.strict` for precise timing: the system makes a best effort to honor your leeway even when it is below the system's own minimum, at a higher energy cost.
 
 ### Schedule
 
@@ -135,17 +135,14 @@ timer.schedule(
 ### Event Handler
 
 ```swift
-timer.setEventHandler { [weak self] in
+timer.setEventHandler { @Sendable [weak self] in
     self?.performWork()
 }
 ```
 
-**Before cancel**: Set handler to nil to break retain cycles:
+The handler runs on the source's queue. Written in a `@MainActor` type without `@Sendable`, it inherits the main actor and traps on its first fire under Swift 6 (see `skills/timer-patterns.md` Part 5). `@Sendable` requires a `Sendable` `self`: a `@MainActor` type whose handler work is `nonisolated`, for example.
 
-```swift
-timer.setEventHandler(handler: nil)
-timer.cancel()
-```
+**Releasing the handler**: `cancel()` releases the event handler once the cancellation is processed, so it breaks a retain cycle on its own; clearing the handler with `setEventHandler(handler: nil)` first isn't needed. A suspended source processes the cancellation only after `resume()`.
 
 ### Lifecycle Methods
 
@@ -200,7 +197,7 @@ Complete DispatchSourceTimer lifecycle in one block:
 let queue = DispatchQueue(label: "com.app.polling")
 let timer = DispatchSource.makeTimerSource(queue: queue)
 timer.schedule(deadline: .now() + 1.0, repeating: .seconds(5), leeway: .milliseconds(500))
-timer.setEventHandler { [weak self] in
+timer.setEventHandler { @Sendable [weak self] in
     self?.fetchUpdates()
 }
 timer.activate()  // idle → running
@@ -211,10 +208,9 @@ timer.suspend()   // running → suspended
 // Later — resume:
 timer.resume()    // suspended → running
 
-// Cleanup — the source must not be released while suspended:
-timer.setEventHandler(handler: nil)  // Break retain cycles
-timer.resume()    // Consume the suspension — this is what makes the release legal
-timer.cancel()    // running → cancelled (terminal)
+// Cleanup — running, so cancel directly. If the timer were still suspended, call
+// resume() first; an extra resume() on a running source traps.
+timer.cancel()    // running → cancelled (terminal); releases the event handler
 ```
 
 For a safe wrapper that prevents all crash patterns, see `skills/timer-patterns.md` Part 4: SafeDispatchTimer.
@@ -309,7 +305,7 @@ class TimerViewModel: ObservableObject {
 ```swift
 import AsyncAlgorithms
 
-// Monotonic clock — does NOT pause when app suspends
+// Keeps advancing while the system is asleep
 for await _ in AsyncTimerSequence(interval: .seconds(1), clock: .continuous) {
     await updateData()
 }
@@ -321,7 +317,7 @@ for await _ in AsyncTimerSequence(interval: .seconds(1), clock: .continuous) {
 ```swift
 import AsyncAlgorithms
 
-// Suspending clock — pauses when app suspends.
+// Stops advancing while the system is asleep.
 // `.repeating(every:)` defaults to SuspendingClock.
 for await _ in AsyncTimerSequence.repeating(every: .seconds(1)) {
     await processItem()
@@ -329,8 +325,9 @@ for await _ in AsyncTimerSequence.repeating(every: .seconds(1)) {
 ```
 
 **ContinuousClock vs SuspendingClock**:
-- `ContinuousClock`: Time keeps advancing during app suspension. Use for absolute timing.
-- `SuspendingClock`: Time pauses when app suspends. Use for "user-perceived" timing.
+- `ContinuousClock`: keeps advancing while the system is asleep. Use for elapsed real time.
+- `SuspendingClock`: stops while the *system* is asleep. App suspension is a different thing: it doesn't stop either clock.
+- A suspended app runs no code, so neither timer fires until the app resumes.
 
 ### Task Cancellation
 
@@ -454,22 +451,12 @@ expression -l objc -- (long)dispatch_source_testcancel((void*)timer)
 # only returns the run loop — there is no public API that lists run-loop timers)
 expression -l objc -- (double)CFRunLoopGetNextTimerFireDate(CFRunLoopGetMain(), kCFRunLoopDefaultMode)
 
-# Break when any Timer fires
+# Break when a selector-based Timer is scheduled (to find who creates it)
 breakpoint set -S "scheduledTimerWithTimeInterval:target:selector:userInfo:repeats:"
+
+# Break when any run-loop timer fires
+breakpoint set -n __CFRUNLOOP_IS_CALLING_OUT_TO_A_TIMER_CALLBACK_FUNCTION__
 ```
-
----
-
-## Part 7: Platform Availability Matrix
-
-| API | iOS | macOS | watchOS | tvOS |
-|---|---|---|---|---|
-| Timer | 2.0+ | 10.0+ | 2.0+ | 9.0+ |
-| DispatchSourceTimer | 8.0+ (GCD) | 10.10+ | 2.0+ | 9.0+ |
-| Timer.publish (Combine) | 13.0+ | 10.15+ | 6.0+ | 13.0+ |
-| AsyncTimerSequence | 16.0+ | 13.0+ | 9.0+ | 16.0+ |
-| Task.sleep(nanoseconds:) | 13.0+ | 10.15+ | 6.0+ | 13.0+ |
-| Task.sleep(for:) / Task.sleep(until:) (Duration, Clock) | 16.0+ | 13.0+ | 9.0+ | 16.0+ |
 
 ---
 

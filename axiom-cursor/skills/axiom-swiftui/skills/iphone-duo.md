@@ -97,7 +97,7 @@ Built with Xcode 27.3, apps run edge to edge, and standard navigation, toolbar, 
 | Custom UI that must avoid the fold or the inner camera | Reserved regions | 27.1 |
 | Two views that split side by side or overlay | Arrangements | 27.1 |
 | An effect or interaction driven by the fold angle | Hinge | 27.1 |
-| Extra content on another display | Scene accessories | Today for external displays; Duo camera variant 27.1 |
+| Extra content on another display | Scene accessories | 27.0 for external displays; Duo camera variant 27.1 |
 | A second window of your app | Multiple scenes, inner display only | Today |
 
 ## Readiness Today
@@ -236,7 +236,7 @@ navigationItem.additionalOverflowItems = UIDeferredMenuElement.uncached { comple
     completion([UIAction(title: "Scan", image: UIImage(systemName: "doc.viewfinder")) { _ in scan() }])
 }
 shareItem.visibilityPriority = .high   // iOS27: collapses after standard-priority items
-inboxItem.badge = .count(7)            // iOS 26: a symbol-only item that still shows the count
+inboxItem.badge = .count(7)            // a symbol-only item that still shows the count
 ```
 
 `UIBarButtonItem.Badge` is itself main-actor isolated — even `.count(n)` can't be built in a nonisolated model.
@@ -259,8 +259,9 @@ inboxItem.badge = .count(7)            // iOS 26: a symbol-only item that still 
   target it. UIKit exposes only behavior and reads: `preferredVerticalBarBehavior` and
   `childForPreferredVerticalBarBehavior`, `verticalBarCompressionBehavior`,
   `UIBarButtonItem.axisBehavior`, `setNeedsUpdateOfVerticalBarConfiguration`, and a
-  **read-only** `UITraitCollection.verticalBarEdge`. There is no vertical-bar appearance
-  class.
+  **read-only** `UITraitCollection.verticalBarEdge` (observe it by registering for
+  `UITraitCollection.systemTraitsAffectingVerticalBarEdge`). There is no vertical-bar
+  appearance class.
 - **The bar draws a symbol about 1.27× larger than the same symbol elsewhere, so point
   sizes are not comparable across the boundary.** Measured on the 27.1 Duo simulator at
   three sizes — a `.system(size:)` star rendered 13.33 → 17.00 pt, 22.00 → 28.00 pt, and
@@ -414,7 +415,8 @@ An arrangement places a primary and a secondary view by rules — size classes, 
 - **Overlay** — a clear foreground and background, like controls over readable content. Closed or fully open, it layers the primary over the secondary; partially folded, the primary moves to the trailing (or bottom) region and the secondary to the leading (or top).
 - Follow existing patterns: an HStack or VStack split becomes a split arrangement; a ZStack overlay becomes an overlay arrangement.
 - Never nest a navigation container inside an arrangement, and never put an arrangement inside a `List` or `ScrollView`.
-- Put it inside the navigation container — the talks nest it in a `NavigationStack` and make the UIKit controller the navigation root. Use it for split-like layout without a split view's expand/collapse.
+- Avoid putting one inside a `NavigationSplitView` or `UISplitViewController`. Apple's sources conflict: the API reference and the adoption article say to avoid it (the article warns that part of your view might become inaccessible), but the HIG says to place split views and tab views around an arrangement. If a design needs that nesting, check that the primary and secondary views stay reachable in every pose.
+- Put an arrangement inside a navigation stack — the talks nest it in a `NavigationStack` and make the UIKit controller the navigation root. Use it for split-like layout without a split view's expand/collapse.
 
 The API is iOS 27.1; below that, use `NavigationSplitView` (or nested stacks) for the same jobs — arrangements don't exist there.
 

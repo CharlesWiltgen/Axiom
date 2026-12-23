@@ -92,7 +92,7 @@ SwiftUI view issue after basic troubleshooting?
 └─ Preview crashes (after basic fixes)?
     ├─ Pattern D5: Preview Diagnostics
     │  └─ Check diagnostics button, crash logs
-    └─ If still fails: Pattern D2 (profile preview build)
+    └─ If still fails: Run the app itself with the debugger attached
 ```
 
 ---
@@ -262,7 +262,7 @@ xcodebuild build -scheme YourScheme -configuration Release
 
 **Click on nodes**:
 - **State change node** → See backtrace of where value was set
-- **View body node** → See which properties it read (dependencies)
+- **View body node** → Follow its incoming arrows to what made it update
 
 **Verification**:
 - Record new trace after fix
@@ -349,7 +349,7 @@ ForEach(items, id: \.id) { item in
 | State resets on navigation | Check NavigationStack path management |
 
 **Verification**:
-- Add Self._printChanges() — should NOT see "@self changed" repeatedly
+- Add Self._printChanges() — after the view's first line, should NOT see `@identity` again (`@self` alone only means the parent passed a new value)
 - Animations should now work smoothly
 - @State values should persist
 
@@ -362,7 +362,7 @@ ForEach(items, id: \.id) { item in
 **Symptom**: Many views updating when unrelated data changes
 
 **When to use**:
-- Cause & Effect Graph shows "Environment" node triggering many updates
+- Cause & Effect Graph shows an "EnvironmentWriter" or "External Environment" node triggering many updates
 - Slow scrolling or animation performance
 - Unexpected cascading updates
 
@@ -381,19 +381,17 @@ grep -r "\.environment(" --include="*.swift" .
 ```swift
 // ❌ BAD: Frequently changing values
 .environment(\.scrollOffset, scrollOffset)  // Updates 60+ times/second
-.environment(model)  // If model updates frequently
 
 // ✅ GOOD: Stable values
 .environment(\.colorScheme, .dark)
-.environment(appModel)  // If appModel changes rarely
+.environment(appModel)  // @Observable: a property change updates only the views that read it
 ```
 
 #### 2. Check what's in environment (3 min)
 
 Using Pattern D2 (Instruments), check Cause & Effect Graph:
-- Click on "Environment" node
-- See which properties changed
-- Count how many views checked for updates
+- Find the "EnvironmentWriter" nodes (your `.environment` writes) and "External Environment" nodes (system values such as color scheme)
+- Count how many views checked for updates: a dimmed view node checked the environment but didn't run its body, which still has a cost
 
 **Questions**:
 - Is this value changing every scroll/animation frame?
@@ -447,7 +445,7 @@ var body: some View {
 
 #### 1. Use Preview Diagnostics Button (2 min)
 
-**Location**: Editor menu → Canvas → Diagnostics
+**Location**: Editor menu → Canvas → Show Diagnostics
 
 **What it shows**:
 - Detailed error messages
@@ -461,13 +459,13 @@ var body: some View {
 # Open crash logs directory
 open ~/Library/Logs/DiagnosticReports/
 
-# Look for recent .crash files containing "Preview"
-ls -lt ~/Library/Logs/DiagnosticReports/ | grep -i preview | head -5
+# Look for recent .ips files named for the preview agent or your app
+ls -lt ~/Library/Logs/DiagnosticReports/ | grep -iE "preview|YourApp" | head -5
 ```
 
 **What to look for**:
 - Fatal errors (array out of bounds, force unwrap nil)
-- Missing module imports
+- Libraries that failed to load (`Library not loaded`)
 - Framework initialization failures
 
 #### 3. Isolate the problem (5 min)
@@ -482,7 +480,7 @@ ls -lt ~/Library/Logs/DiagnosticReports/ | grep -i preview | head -5
 // If this works, gradually add:
 #Preview {
     MyView()  // Your actual view, but with mock data
-        .environment(MockModel())  // Provide all dependencies
+        .environment(AppModel())  // The exact type the view reads, filled with mock data
 }
 
 // Find which dependency causes crash
@@ -493,8 +491,9 @@ ls -lt ~/Library/Logs/DiagnosticReports/ | grep -i preview | head -5
 | Error | Cause | Fix |
 |-------|-------|-----|
 | "cannot find 'X' in scope" | Name not visible in this file or target | Add the import, or add the file to the preview target |
-| "no such module 'X'" | Module not imported or not linked | Add the import statement / link the package |
-| "No ObservableObject of type X found" | Missing @EnvironmentObject / @Environment value | Provide it with `.environmentObject(_:)` or `.environment(_:)` |
+| "no such module 'X'" | The import is there, but the module isn't built or linked for this target | Link the package or framework, then rebuild |
+| "No ObservableObject of type X found" | Missing `@EnvironmentObject` value | Provide it with `.environmentObject(_:)` |
+| "No Observable object of type X found" | Missing `@Environment(X.self)` value | Provide it with `.environment(_:)` |
 | "Fatal error: Index out of range" | Index past the end of a collection | Use safe defaults and bounds checks |
 | "Fatal error: Unexpectedly found nil" | Optional unwrap failed | Provide a non-nil value in preview |
 
@@ -555,22 +554,22 @@ If you hear ANY of these under deadline pressure, **STOP and use diagnostic patt
 
 ❌ **"Let me try different property wrappers and see what works"**
 - Random changes = guessing
-- 80% chance of making it worse
+- Each one can hide the bug or add another
 
 ❌ **"It works on my device, must be iOS 26 bug"**
 - User reports are real
 - 15% = systematic issue, not edge case
 
 ❌ **"We can roll back if the fix doesn't work"**
-- App Store review takes 24 hours
-- Rollback isn't instant
+- The App Store has no rollback: reverting means submitting another build
+- Apple reviews at least 50% of submissions within 24 hours and 90% within 48 (you can request an expedited review for a critical bug fix)
 
 ❌ **"Add .id(UUID()) to force refresh"**
 - Destroys state preservation
 - Hides root cause
 
 ❌ **"Users will accept degraded performance for now"**
-- Once shipped, you're committed for 24 hours
+- Once shipped, you're committed until the next review clears
 - Bad reviews persist
 
 ### Mandatory Protocol (No Shortcuts)
@@ -658,7 +657,7 @@ toggles (20+ formatters per tap).
 Fix: Cached formatters in SettingsViewModel, pre-formatted strings.
 Verified: Settings screen now responds in <16ms (was 200ms+).
 
-Deploying build 2.1.1 now. Will monitor for next 24 hours."
+Submitting 2.1.1 now with an expedited review request. Will monitor for 24 hours after release."
 ```
 
 **This shows**:
@@ -671,22 +670,22 @@ Deploying build 2.1.1 now. Will monitor for next 24 hours."
 
 #### Option A: Guess and Pray
 - Time to try random fixes: 30 min
-- Time to deploy: 20 min
-- Time to learn it failed: 24 hours (next App Store review)
-- Total delay: 24+ hours
-- User suffering: Continues through deployment window
+- Time to submit: 20 min
+- Time to learn it failed: One App Store review, usually up to 48 hours
+- Total delay: That review, plus another for the real fix
+- User suffering: Continues through both reviews
 - Risk: Made it worse, now TWO bugs
 
 #### Option B: Diagnostic Protocol (This Skill)
 - Time to diagnose: 45 min
 - Time to apply targeted fix: 20 min
 - Time to verify: 15 min
-- Time to deploy: 10 min
-- Total time: 90 minutes
-- User suffering: Stopped after 2 hours
+- Time to submit: 10 min
+- Total time: 90 minutes, then one review
+- User suffering: Stops when that review clears
 - Confidence: High (evidence-based fix)
 
-**Savings**: 22 hours + avoid making it worse
+**Savings**: One full review cycle + avoid making it worse
 
 ### When Pressure is Legitimate
 
@@ -704,7 +703,7 @@ Sometimes managers are right to push for speed. Accept the pressure IF:
 
 If pressured to skip diagnostics:
 
-> "I understand the urgency. Skipping diagnostics means 80% chance of shipping the wrong fix, committing us to 24 more hours of user suffering. The diagnostic protocol takes 90 minutes total and gives us evidence-based confidence. We'll have the fix deployed in under 2 hours, verified, with no risk of making it worse. The math says diagnostics is the fastest path to resolution."
+> "I understand the urgency. If we guess and we're wrong, users wait through a second App Store review for the real fix. The diagnostic protocol takes 90 minutes total and gives us evidence-based confidence. We'll have a verified fix submitted in under 2 hours, with an expedited review request. The math says diagnostics is the fastest path to resolution."
 
 ---
 
@@ -813,11 +812,11 @@ var body: some View {
 # Check preview crash logs
 open ~/Library/Logs/DiagnosticReports/
 
-# Filter for recent preview crashes
-ls -lt ~/Library/Logs/DiagnosticReports/ | grep -i preview | head -5
+# Look for recent .ips files named for the preview agent or your app
+ls -lt ~/Library/Logs/DiagnosticReports/ | grep -iE "preview|YourApp" | head -5
 
 # Xcode menu path:
-# Editor → Canvas → Diagnostics
+# Editor → Canvas → Show Diagnostics
 ```
 
 ### Environment Search
@@ -852,7 +851,7 @@ grep -r "\.id(" --include="*.swift" .
 3. Choose "Show Causes"
 4. Click nodes to see:
    - State change node → Backtrace
-   - View body node → Dependencies
+   - View body node → Incoming arrows show its causes
 
 ---
 
@@ -860,6 +859,6 @@ grep -r "\.id(" --include="*.swift" .
 
 **WWDC**: 2025-306, 2023-10160, 2023-10149, 2021-10022
 
-**Docs**: /xcode/understanding-hitches-in-your-app, /xcode/analyzing-hangs-in-your-app, /swiftui/managing-model-data-in-your-app
+**Docs**: /xcode/understanding-hitches-in-your-app, /xcode/understanding-hangs-in-your-app, /swiftui/managing-model-data-in-your-app
 
 **Skills**: skills/debugging.md, skills/swiftui-performance.md, skills/layout.md, axiom-build (skills/xcode-debugging.md)

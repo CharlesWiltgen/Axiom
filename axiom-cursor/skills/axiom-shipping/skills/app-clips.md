@@ -67,7 +67,7 @@ Design the invocation strategy *before* you architect the clip — it sets your 
 
 ## Part 4 — Associated domains and AASA
 
-Add an **Associated Domains** entitlement with an `appclips:` prefix entry (`appclips:example.com`). Serve an `apple-app-site-association` (AASA) file at `https://example.com/.well-known/apple-app-site-association` with an `appclips` section whose `apps` array lists your App Clip's app ID (URL patterns belong to `applinks`, not `appclips`). The file must be valid JSON served over HTTPS with no redirects, and your server must respond to Apple's `AASA-Bot` user agent (and CFNetwork). A 404 or a redirect here is the #1 cause of "the App Clip link does nothing."
+Add an **Associated Domains** entitlement with an `appclips:` prefix entry (`appclips:example.com`). Serve an `apple-app-site-association` (AASA) file at `https://example.com/.well-known/apple-app-site-association` with an `appclips` section whose `apps` array lists your App Clip's app ID (URL patterns belong to `applinks`, not `appclips`). The file must be valid JSON served over HTTPS with no redirects, and your server must respond to Apple's `AASA-Bot` user agent (and CFNetwork). The system verifies this file before it permits an invocation from your website, so a 404 or a redirect here is one reason "the App Clip link does nothing".
 
 ## Part 5 — App Store Connect launch experiences
 

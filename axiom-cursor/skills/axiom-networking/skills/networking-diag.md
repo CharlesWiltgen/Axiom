@@ -723,7 +723,7 @@ let connection = NWConnection(
 #### Rationalization traps (DO NOT fall into these)
 
 1. *"Just roll back to v4.1"*
-   - Tempting but takes 1-2 hours for app review, another 24 hours for users to update
+   - Tempting but not instant: it needs a new submission (Apple reviews at least 50% in under 24 hours, 90% in under 48), and then users have to update
    - Doesn't find root cause (might happen again)
    - Loses v4.2 features you worked on for weeks
 
@@ -804,7 +804,7 @@ sec_protocol_options_set_min_tls_protocol_version(tlsOptions.securityProtocolOpt
 let parameters = NWParameters(tls: tlsOptions)
 ```
 
-#### Step 5: Deploy Hotfix (20 minutes)
+#### Step 5: Submit Hotfix (20 minutes)
 
 ```bash
 # Build hotfix v4.2.1
@@ -823,8 +823,9 @@ Found root cause: v4.2 requires TLS 1.3, but 15% of users on older infrastructur
 
 Fix: Change minimum TLS version to 1.2 (backward compatible, 1.3 still used when available).
 
-ETA: Hotfix v4.2.1 in App Store in 1 hour (expedited review).
-Full rollout to users: 24 hours.
+ETA: Hotfix v4.2.1 submitted within 1 hour, with an expedited review request.
+Apple gives no turnaround for those; it reviews at least 50% of all submissions in under
+24 hours and 90% in under 48. Users get the fix when they update after that.
 
 Mitigation now: Telling affected users to update immediately when available.
 ```
@@ -847,13 +848,14 @@ Prevention: Add TLS compatibility testing to pre-release checklist.
 #### To Customer Support
 
 ```
-Update: We've identified the issue and have a fix deploying within 1 hour.
+Update: We've identified the issue and will submit a fix to the App Store within 1 hour.
 
 Affected users: Those on enterprise networks or older ISP infrastructure.
 Workaround: None (network level issue).
 
-Expected resolution: v4.2.1 will be available in App Store in 1 hour.
-Ask users to update immediately.
+Expected resolution: v4.2.1 will be in the App Store once Apple approves it. We've asked for
+an expedited review; most reviews finish within 48 hours.
+Ask users to update as soon as it's available.
 
 Updates: I'll notify you every 30 minutes.
 ```
@@ -862,16 +864,16 @@ Updates: I'll notify you every 30 minutes.
 
 | Approach | Time to Resolution | User Impact |
 |----------|-------------------|-------------|
-| ❌ Panic rollback | 1-2 hours app review + 24 hours user updates = 26 hours | 10K users down for 26 hours |
+| ❌ Panic rollback | App Review + user updates, then both again for the real fix | 10K users down until they update; v4.2 features gone until the second release |
 | ❌ "Add more retries" | Unknown (doesn't fix root cause) | Permanent 15% failure rate |
 | ❌ "Works for me" | Days of debugging wrong thing | Frustrated users, bad reviews |
-| ✅ Systematic diagnosis | 30 min diagnosis + 20 min fix + 1 hour review = 2 hours | 10K users down for 2 hours |
+| ✅ Systematic diagnosis | About 1 hour to diagnose, fix and submit, then one App Review + user updates | 10K users down until they update, once, with the cause fixed |
 
 #### Lessons Learned
 
 1. **Test on diverse networks** Don't just test on your WiFi. Test on cellular, VPN, enterprise networks.
 2. **Monitor TLS compatibility** If you change TLS config, verify backend supports it.
-3. **Gradual rollout** Use phased rollout (10% → 50% → 100%) to catch issues early.
+3. **Gradual rollout** Turn on phased release (Apple's fixed 7-day schedule: 1%, 2%, 5%, 10%, 20%, 50%, 100% of users with automatic updates) and pause it when failures appear.
 4. **Emergency logging** Have a way to enable detailed logging in production for diagnosis.
 5. **Communication cadence** Update stakeholders every 30 minutes, even if just "still investigating."
 

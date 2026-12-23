@@ -476,7 +476,7 @@ log stream --predicate 'process == "YourApp" AND (subsystem == "com.apple.MapKit
 
 ## Resources
 
-**WWDC**: 2023-10043, 2024-10094
+**WWDC**: 2023-10043, 2024-10097
 
 **Docs**: /mapkit, /mapkit/mklocalsearch
 

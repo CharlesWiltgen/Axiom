@@ -66,7 +66,7 @@ Content-Type: application/json
 
 | Header | Required | Values | Notes |
 |--------|----------|--------|-------|
-| apns-push-type | Required for watchOS; recommended for macOS, iOS, tvOS, iPadOS | alert, background, complication, controls, fileprovider, liveactivity, location, mdm, pushtotalk, voip, widgets | Must match payload content |
+| apns-push-type | Required for watchOS; recommended for macOS, iOS, tvOS, iPadOS | accessory (iOS only), alert, background, complication, controls, fileprovider, liveactivity, location, mdm, pushtotalk, voip, widgets | Must match payload content |
 | apns-topic | Yes | Bundle ID (or .push-type.liveactivity suffix) | Required for token-based auth |
 | apns-priority | No | 10 (immediate), 5 (power-conscious), 1 (low) | Default: 10 when omitted — including for background pushes, where 10 is an error, so set 5 explicitly |
 | apns-expiration | No | UNIX timestamp or 0 | 0 = deliver once, don't store |
@@ -80,8 +80,8 @@ Content-Type: application/json
 | Status | Meaning | Common Cause |
 |--------|---------|--------------|
 | 200 | Success | |
-| 400 | Bad request | Malformed JSON, missing required header |
-| 403 | Forbidden | Expired JWT, wrong team/key, topic mismatch |
+| 400 | Bad request | Bad device token or wrong environment (`BadDeviceToken`), topic mismatch (`DeviceTokenNotForTopic`), bad or missing header |
+| 403 | Forbidden | Expired or invalid JWT, or a key for the other environment (`BadEnvironmentKeyIdInToken`) |
 | 404 | Not found | Invalid device token path |
 | 405 | Method not allowed | Not using POST |
 | 410 | Unregistered | Device token no longer active (app uninstalled) |
@@ -114,7 +114,7 @@ Content-Type: application/json
 | Signing key | APNs auth key (.p8 from developer portal) |
 | Token lifetime | Max 1 hour (403 ExpiredProviderToken if older) |
 | Refresh interval | Between 20 and 60 minutes |
-| Scope | One key works for all apps in team, both environments |
+| Scope | A team-scoped key covers every topic in the team, a topic-specific key only the topics you choose. New keys work in Sandbox or Production, not both; older team-scoped keys that work in both still do |
 
 ### Authorization Header Format
 
@@ -174,9 +174,9 @@ authorization: bearer eyAia2lkIjog...
 
 | Value | Behavior | Requires |
 |-------|----------|----------|
-| passive | No sound/wake. Notification summary only. | Nothing |
+| passive | Added to the notification list without sound or lighting the screen. | Nothing |
 | active | Default. Sound + banner. | Nothing |
-| time-sensitive | Breaks scheduled delivery. Banner persists. | Time Sensitive capability |
+| time-sensitive | Presented immediately. Breaks through scheduled delivery and Focus, unless the user turned that off. | Time Sensitive capability |
 | critical | Overrides DND and ringer switch. | Apple approval + entitlement |
 
 ### Example Payloads
@@ -520,8 +520,8 @@ class NotificationService: UNNotificationServiceExtension {
 | Type | Extensions | Max Size |
 |------|-----------|----------|
 | Image | .jpg, .gif, .png | 10 MB |
-| Audio | .aif, .wav, .mp3 | 5 MB |
-| Video | .mp4, .mpeg | 50 MB |
+| Audio | .aif, .wav, .mp3, .m4a | 5 MB |
+| Video | .mp4, .mpeg (MPEG-1, MPEG-2), .avi | 50 MB |
 
 ### Payload Requirement
 
@@ -605,7 +605,6 @@ try await UNUserNotificationCenter.current().add(request)
 | Location authorization | Location trigger requires When In Use or Always authorization |
 | No service extensions | Local notifications do not trigger UNNotificationServiceExtension |
 | No background wake | Local notifications cannot use content-available for background processing |
-| App extensions | Local notifications cannot be scheduled from app extensions (use app group + main app) |
 | Pending limit | 64 pending notification requests per app |
 
 ---
@@ -759,7 +758,7 @@ for await tokenData in activity.pushTokenUpdates {
 }
 ```
 
-Content-state encoding rule: the system always uses default JSONDecoder — do not use custom encoding strategies in your ActivityAttributes.ContentState.
+Content-state encoding rule: the system always uses default JSONDecoder — do not use custom encoding strategies in your ActivityAttributes.ContentState. So a `Date` inside `content-state` or `attributes` is seconds since **2001** (Unix time minus 978307200), while `timestamp`, `stale-date` and `dismissal-date` are Unix time.
 
 ---
 
@@ -779,6 +778,8 @@ POST /4/broadcasts/apps/{TOPIC}
 |--------|-------|
 | apns-push-type | liveactivity |
 | apns-channel-id | {channelID} |
+| apns-expiration | UNIX timestamp or 0 (required here). A nonzero value on a No Storage channel is rejected |
+| apns-priority | 10, 5 or 1 (required here) |
 | authorization | bearer {JWT} |
 
 ### Subscribe via Channel

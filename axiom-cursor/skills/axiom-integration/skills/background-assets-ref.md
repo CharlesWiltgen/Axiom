@@ -117,7 +117,7 @@ for await status in updates {
         // Download just started
         break
     case .paused:
-        // System paused (Low Power Mode, Background App Refresh off, network)
+        // Download paused; .began arrives again when it resumes
         break
     case .downloading(_, let progress):
         // Bind progress.fractionCompleted to a ProgressView
@@ -142,7 +142,7 @@ let localStatus = await AssetPackManager.shared.localStatus(ofAssetPackWithID: "
 let isLocal = AssetPackManager.shared.assetPackIsAvailableLocally(withID: "Tutorial")
 // (nonisolated synchronous — no await needed)
 
-// Status relative to a specific AssetPack instance (may contact the server)
+// How the downloaded version compares with this AssetPack instance
 let status = try await AssetPackManager.shared.status(relativeTo: someAssetPack)
 ```
 
@@ -190,7 +190,8 @@ let url = try AssetPackManager.shared.url(for: "Videos/Introduction.m4v")
 ### Update lifecycle
 
 ```swift
-// Force a remote check for newer versions
+// Fetch the latest pack info, start updates for outdated packs, and REMOVE obsolete ones.
+// Returns once the downloads are registered, not when they finish
 // (@discardableResult — returns (updatingIDs: Set<String>, removedIDs: Set<String>))
 try await AssetPackManager.shared.checkForUpdates()
 
@@ -198,7 +199,7 @@ try await AssetPackManager.shared.checkForUpdates()
 try await AssetPackManager.shared.remove(assetPackWithID: "Tutorial")
 ```
 
-Call `checkForUpdates()` at app launch and after OS upgrades. Call `remove(assetPackWithID:)` once your code is done with a pack; the system keeps packs installed indefinitely otherwise.
+The system already polls for updates and keeps downloaded packs current in the background, so call `checkForUpdates()` only when you need that check now. Call `remove(assetPackWithID:)` once your code is done with a pack; the system keeps packs installed indefinitely otherwise.
 
 ---
 
@@ -241,9 +242,9 @@ case .failed(AssetPack, Error)
 | `downloading` | Active download in progress |
 | `downloaded` | Pack is local, version unspecified |
 | `upToDate` | Pack is local, matches server's latest |
-| `outOfDate` | Pack is local but newer version exists on server |
-| `updateAvailable` | Stronger form of `outOfDate` — system flags update should be applied |
-| `obsolete` | Pack no longer in manifest; eligible for removal |
+| `outOfDate` | The local version is out of date. Doesn't imply the update can be downloaded over the current connection |
+| `updateAvailable` | An update can be downloaded now — check this, not `outOfDate`, before offering one |
+| `obsolete` | No longer available to download: it can't be updated, and can't be redownloaded once removed |
 
 ---
 
@@ -255,7 +256,7 @@ Localized asset packs let the system deliver only the assets matching the user's
 
 When no pack matches the user-selected language exactly, the system falls back automatically:
 
-1. **Regional fallback** — another variant of the same base language (e.g. user selects English-UK, no en-GB pack exists → the en-US pack is used). Not stated in any header; the SDK says only that `localizedAssetPacks(for:)` "may not exactly match the specified language", so treat the exact selection rule as unverified
+1. **Regional fallback** — another variant of the same base language (e.g. user selects English-UK, no en-GB pack exists → the en-US pack is used)
 2. **Primary app language** — if no similar regional variant exists at all (e.g. user selects Spanish, no Spanish pack and no regional variant → the app's primary language, English, is used)
 
 ### Manifest declaration
@@ -271,7 +272,7 @@ When no pack matches the user-selected language exactly, the system falls back a
 }
 ```
 
-Upload localized variants of your asset packs to App Store Connect to reduce per-device install size.
+Upload localized variants of your asset packs to App Store Connect to reduce per-device install size. Devices on OS 26 don't receive localized packs, so keep a non-localized pack for them. App Store Connect accepts only language, script and region subtags.
 
 ### API surface
 
@@ -375,6 +376,8 @@ struct AdapterDownloaderExtension: StoreDownloaderExtension {
         if !assetPack.id.hasPrefix("fmadapter-") {
             return true
         }
+        // No 26-trained adapter loads on 27, so never download one there
+        if #available(iOS 27, macOS 27, visionOS 27, *) { return false }
         // For FM adapter packs, only download variants the runtime reports
         // compatible with the current base model
         let compatible = SystemLanguageModel.Adapter
@@ -384,16 +387,16 @@ struct AdapterDownloaderExtension: StoreDownloaderExtension {
 }
 ```
 
-No `AssetPack`-taking compatibility check exists in the public swiftinterface (a binary-only `isCompatible` symbol exists but doesn't compile from source) — gate by membership in `compatibleAdapterIdentifiers(name:)` or by pack-ID convention.
+No public `AssetPack`-taking compatibility check exists (`isCompatible` is `internal`, so calling it doesn't compile) — gate by membership in `compatibleAdapterIdentifiers(name:)` or by pack-ID convention.
 
 ---
 
-## BADownloaderExtension (server-hosted)
+## BADownloaderExtension (unmanaged server-hosted)
 
 ### Overview
 
 `BADownloaderExtension` is the unmanaged server-download extension protocol. Use it when:
-- Hosting `.aar` archives on your own CDN with download-level control
+- Hosting asset files on your own CDN with download-level control
 - Needing custom download decisions beyond pack-ID filtering
 
 For **managed** server-hosted packs, adopt `ManagedDownloaderExtension` instead — it refines `BADownloaderExtension` and adds `shouldDownload(_:)` (`StoreDownloaderExtension` is its Apple-hosted refinement).
@@ -411,7 +414,8 @@ struct DownloaderExtension: BADownloaderExtension {
         manifestURL: URL,
         extensionInfo: BAAppExtensionInfo
     ) -> Set<BADownload> {
-        // Build BAURLDownload values for the packs this device needs
+        // manifestURL is a local file: the system already downloaded it from
+        // BAManifestURL. Parse it, then build BAURLDownload values from it
         return []
     }
 
@@ -439,7 +443,7 @@ struct DownloaderExtension: BADownloaderExtension {
 }
 ```
 
-Only the auth-challenge handler is `async`; the finished/failed handlers are synchronous. `extensionWillTerminate()` also exists on the protocol but is deprecated since iOS 16.4 ("will not be invoked in all applicable circumstances and should not be relied upon") — don't put required cleanup there. The extension runs in the system's `nsbackgroundassetsd` context, not your app process. Communication with the host app goes through the shared App Group declared in `BAAppGroupID`.
+Only the auth-challenge handler is `async`; the finished/failed handlers are synchronous. `extensionWillTerminate()` also exists on the protocol but is deprecated since iOS 16.4 ("will not be invoked in all applicable circumstances and should not be relied upon") — don't put required cleanup there. The extension runs in its own process, not your app's. Communication with the host app goes through the shared App Group declared in `BAAppGroupID`.
 
 ---
 
@@ -460,8 +464,8 @@ let url = URL(string: "https://example.com/assets/pack.aar")!
 let download = BAURLDownload(
     identifier: "pack",
     request: URLRequest(url: url),
-    essential: true,
-    fileSize: 50_000_000,
+    essential: false,        // BADownloadManager can't schedule essential downloads
+    fileSize: 50_000_000,    // must match the real size, or the download fails
     applicationGroupIdentifier: "group.com.example.app",
     priority: .default
 )
@@ -470,6 +474,8 @@ try manager.startForegroundDownload(download)
 // or
 try manager.scheduleDownload(download)
 ```
+
+Only the extension can schedule an essential download, by returning it for an `.install` or `.update` request. If one fails there, reschedule `download.removingEssential()`.
 
 ### Exclusive control
 
@@ -491,7 +497,7 @@ try await BADownloadManager.shared.withExclusiveControl(
 }
 ```
 
-The body must be `@Sendable`: the overlay is `@concurrent`, so an unannotated closure written in main-actor code fails Swift 6 with "sending value of non-Sendable type".
+The body must be `@Sendable`: these are nonisolated `async` methods, so an unannotated closure written in main-actor code fails Swift 6 with "sending value of non-Sendable type".
 
 These `async` overloads are Swift-overlay additions carrying `@backDeployed(before: iOS 27, macOS 27, tvOS 27, visionOS 27)`, so building with the 27 SDK makes them callable from a **26** deployment target. New spelling, not new availability — do not gate them behind `if #available(iOS 27, *)`.
 
@@ -572,12 +578,14 @@ Authoritative reference of every Background Assets Info.plist key.
 | Key | Type | Layer | Purpose |
 |-----|------|-------|---------|
 | `BAHasManagedAssetPacks` | Boolean | Managed | Opt into managed asset packs — set to `YES` |
-| `BAUsesAppleHosting` | Boolean | Managed | Use Apple-hosted asset packs — set to `YES`, and omit every other Background Assets key (the system implementation handles downloads, updates and compression) |
+| `BAUsesAppleHosting` | Boolean | Managed | Use Apple-hosted asset packs — set to `YES` alongside `BAHasManagedAssetPacks` and `BAAppGroupID`, and omit every other Background Assets key |
 | `BAAppGroupID` | String | Managed + Unmanaged | App Group identifier shared between the app and its downloader extension |
-| `BAManifestURL` | String | Unmanaged | URL serving the manifest JSON describing available packs; the system downloads it before launching your extension |
-| `BAEssentialMaxInstallSize` | Number (bytes) | Unmanaged | Combined, maximum size of the **essential** assets that download before the system launches your app (uncompressed sizes) |
-| `BAMaxInstallSize` | Number (bytes) | Unmanaged | Combined, maximum size of the **non-essential** assets that download after the essential ones (uncompressed sizes) |
-| `BAInitialDownloadRestrictions` | Dictionary | Unmanaged | Constraints on the downloads that happen immediately after app installation. Its keys are the three below |
+| `BAManifestURL` | String | Self-hosted (managed + unmanaged) | URL serving your manifest; the system downloads it before launching your extension and passes the local file to it |
+| `BAEssentialMaxInstallSize` | Number (bytes) | Self-hosted | Combined, maximum size of the **essential** assets that download before the system launches your app (uncompressed sizes) |
+| `BAMaxInstallSize` | Number (bytes) | Self-hosted | Combined, maximum size of the **non-essential** assets that download after the essential ones (uncompressed sizes) |
+| `BAInitialDownloadRestrictions` | Dictionary | Self-hosted | Constraints on the downloads that happen immediately after app installation. Its keys are the three below |
+
+Apple documents each self-hosted key as required to use Background Assets; only Apple-hosted apps omit them.
 
 Keys inside `BAInitialDownloadRestrictions`:
 
@@ -598,27 +606,35 @@ Keys inside `BAInitialDownloadRestrictions`:
 <string>group.com.example.app</string>
 ```
 
-### Managed server-hosted minimal set
-
-```xml
-<key>BAHasManagedAssetPacks</key>
-<true/>
-<key>BAAppGroupID</key>
-<string>group.com.example.app</string>
-```
-
-(No `BAUsesAppleHosting`; manifest URL configured by your `BADownloaderExtension`.)
-
 ### Unmanaged legacy minimal set
 
 ```xml
+<key>BAAppGroupID</key>
+<string>group.com.example.app</string>
 <key>BAManifestURL</key>
 <string>https://example.com/assets/Manifest.json</string>
 <key>BAEssentialMaxInstallSize</key>
 <integer>104857600</integer>
 <key>BAMaxInstallSize</key>
 <integer>524288000</integer>
+<key>BAInitialDownloadRestrictions</key>
+<dict>
+    <key>BADownloadAllowance</key>
+    <integer>524288000</integer>
+    <key>BAEssentialDownloadAllowance</key>
+    <integer>104857600</integer>
+    <key>BADownloadDomainAllowList</key>
+    <array>
+        <string>*.example.com</string>
+    </array>
+</dict>
 ```
+
+The unmanaged manifest's format is yours to define; your extension parses it.
+
+### Managed server-hosted set
+
+Use the unmanaged set above plus `BAHasManagedAssetPacks` = `YES` (no `BAUsesAppleHosting`). `BAManifestURL` must serve a download manifest made with `xcrun ba-package download-manifest create`, not the authoring `Manifest.json`. The device sends its platform as a query parameter, so serve one download manifest per platform.
 
 ---
 
@@ -752,21 +768,21 @@ All 17 cases, with the four the table below expands in bold:
 |------|---------|----------|
 | `downloadInvalid` (0) | "Invalid error code" — no specific failure identified | Log the underlying error; treat it as a generic failure |
 | `callFromExtensionNotAllowed` (50) | The method can't be called from the download extension | Move the call into the app process |
-| `callFromInactiveProcessNotAllowed` (51) | The method can't be called from an inactive process | Call it from an active app or extension process |
+| `callFromInactiveProcessNotAllowed` (51) | The method can't be called from an inactive process, such as `startForegroundDownload(_:)` while the app is in the background | Call it while the app is active; from the extension it fails with 50 instead |
 | `callerConnectionNotAccepted` (55) | The caller wasn't accepted, based on its application or extension identifier | Check the calling process's application / extension identifier |
 | `callerConnectionInvalid` (56) | The connection to the background asset system service is invalid | The process lost the service connection; retry from a fresh process |
-| **`downloadAlreadyScheduled`** (100) | A download for this pack is already pending | Subscribe to `statusUpdates` instead of restarting |
+| **`downloadAlreadyScheduled`** (100) | A download with this identifier is already scheduled | Follow it through the `BADownloadManager` delegate, or find it with `fetchCurrentDownloads()`, instead of scheduling it again |
 | `downloadNotScheduled` (101) | The download you're asking about isn't scheduled | Verify the download identifier; nothing is enqueued under it |
 | `downloadFailedToStart` (102) | Download could not start | Retry with backoff |
 | `downloadAlreadyFailed` (103) | The download has already failed | Inspect the recorded failure; don't retry the same instance |
-| `downloadEssentialDownloadNotPermitted` (109) | Marked essential in a context that prohibits essential downloads | Schedule it non-essential, or wait for app launch |
-| **`downloadBackgroundActivityProhibited`** (111) | Low Power Mode or Background App Refresh is off | Prompt user, offer foreground fallback |
-| **`downloadWouldExceedAllowance`** (112) | Pack would exceed the per-app download allowance | Free up storage with `remove(assetPackWithID:)` |
+| `downloadEssentialDownloadNotPermitted` (109) | Marked essential in a context that prohibits essential downloads | Schedule it non-essential (`removingEssential()`); only the extension can schedule essential downloads, for `.install` or `.update` |
+| **`downloadBackgroundActivityProhibited`** (111) | Low Power Mode is on or Background App Refresh is off | Prompt user, offer foreground fallback |
+| **`downloadWouldExceedAllowance`** (112) | Download would exceed the Info.plist allowance that applies before first launch (not a storage limit) | Raise `BADownloadAllowance` / `BAEssentialDownloadAllowance` to the real compressed total, or schedule after the app launches |
 | `downloadDoesNotExist` (113) | The `BADownload` object no longer exists | Drop your reference to it |
 | `sessionDownloadDisallowedByDomain` (202) | URL isn't permitted before the app launches | Add the domain to `BADownloadDomainAllowList`, or wait for launch |
-| `sessionDownloadDisallowedByAllowance` (203) | Out of download allowance for this session | Wait and retry later |
-| **`sessionDownloadAllowanceExceeded`** (204) | Cumulative session downloads exceeded quota | Wait and retry later |
-| `sessionDownloadNotPermittedBeforeAppLaunch` (206) | Can't be scheduled before the app has launched | Defer to the next app launch |
+| `sessionDownloadDisallowedByAllowance` (203) | The download allowance has run out | Same as 112 |
+| **`sessionDownloadAllowanceExceeded`** (204) | The download failed because it exceeded the allowance | Same as 112; also check that `fileSize` matches the real file |
+| `sessionDownloadNotPermittedBeforeAppLaunch` (206) | Can't be scheduled before the app has launched | Schedule it after the app launches |
 
 ### Foundation Models adapter errors
 
@@ -786,7 +802,7 @@ The `AssetError` cases each carry a `Context` value; check `errorDescription` fo
 
 ### xcrun ba-package
 
-Authors and packages asset packs. Ships with Xcode on macOS; standalone Linux and Windows downloads are also available.
+Authors and packages asset packs. Ships with Xcode on macOS; Apple also offers Managed Background Assets Developer Tools for Linux, which don't support localized packs.
 
 ```bash
 # Generate a manifest template
@@ -800,7 +816,7 @@ xcrun ba-package Manifest.json -o Tutorial.aar
 xcrun ba-package evaluate Manifest.json
 ```
 
-A `download-manifest` subcommand additionally works with download manifests for self-hosted asset packs. (There is no archive-inspection subcommand.)
+A `download-manifest` subcommand additionally works with download manifests for self-hosted asset packs. (There is no archive-inspection subcommand.) When the manifest sets `sourceRoot`, a relative `-o` path resolves against that folder, not the current directory; pass an absolute path to avoid losing the archive there.
 
 The resulting `.aar` archive is what you upload to App Store Connect (Apple-hosted) or place on your CDN (server-hosted).
 
@@ -812,8 +828,8 @@ The `convert` subcommand turns a Steam depot build script (`.vdf`) into an asset
 # Convert a Steam depot to an asset pack manifest
 xcrun ba-package convert --asset-pack-id voice-english -l en-US --on-demand voice-english.vdf -o voice-english.json
 
-# Then package the generated manifest as usual
-xcrun ba-package voice-english.json -o voice-english.aar
+# Then package the generated manifest (it sets sourceRoot, so use an absolute -o path)
+xcrun ba-package voice-english.json -o "$PWD/voice-english.aar"
 ```
 
 Three arguments: the asset pack ID, the language ID (if applicable), and the desired download policy. The `convert` subcommand requires Xcode 27 on macOS; Apple says the same converter is coming soon to Linux and Windows.
@@ -823,7 +839,8 @@ Three arguments: the asset pack ID, the language ID (if applicable), and the des
 Runs a local HTTPS mock server for testing asset packs without uploading. Requires Developer Mode enabled on test devices.
 
 ```bash
-# Serve one or more archives over HTTPS on localhost
+# Serve one or more archives over HTTPS. --host must match the SSL certificate's name;
+# for a physical device, use the Mac's hostname or IP address, not localhost
 xcrun ba-serve --host localhost Tutorial.aar HighQualityTextures.aar
 
 # Configure a base URL (macOS test devices; on iOS/iPadOS/tvOS/visionOS
@@ -840,7 +857,7 @@ Setup on the test device:
 
 ### Xcode 27 mock server
 
-When you run your project in Xcode 27, a Background Assets mock server automatically starts and attaches to the debug session to serve assets — no manual `ba-serve` setup for the simulator/debug loop. Select the folder containing your packaged asset packs in the scheme editor: Edit Scheme > Run, next to the StoreKit Configuration drop-down.
+When you run your project in Xcode 27, a Background Assets mock server automatically starts and attaches to the debug session to serve assets — no manual `ba-serve` setup while debugging. Select the folder containing your packaged asset packs in the scheme editor: Edit Scheme > Run > Options.
 
 ### Unity plug-ins (Background Assets + StoreKit)
 
@@ -868,8 +885,8 @@ For the StoreKit plug-in's C# surface (`Product.FetchProducts`, `product.Purchas
 
 | Resource | Limit | Notes |
 |----------|-------|-------|
-| Total compressed asset packs across versions | **200 GB** per app | Sum of "asset pack total" across all versions in the App Store Connect record |
-| Asset pack count | **200** per app | Across all versions |
+| Compressed asset pack total | **200 GB** per app, shared across platforms | Each pack counts once, at the size of its largest eligible version |
+| Asset pack count | **200** per app, shared across platforms | Counts packs, not versions |
 | Per-pack practical limit | None documented | Apple-Hosted Background Assets "hosts up to 200GB of compressed assets" total |
 
 ### "Asset pack total" calculation rules
@@ -878,14 +895,14 @@ Apple sums the maximum size over all versions of each asset pack record eligible
 - Awaiting Upload
 - Processing
 - Failed TestFlight
-- Superseded
+- Superseded, when superseded for both TestFlight and the App Store
 
 Apple's documented example:
 > "AssetPackID1 has two versions: version 1 is 4 GB, and version 2 is 2 GB. AssetPackID2 has one version: version 1 is 1 GB. The asset pack total for this app is 5 GB."
 
 Quota warnings:
 - Email + App Store Connect banner at **80% of limit**
-- Archive packs to reclaim quota (removes all versions from the calculation)
+- Archiving a pack reclaims its quota, but it archives **every** version, including the live App Store one, and can't be undone. Archive only packs no shipping app version uses
 
 ### Upload paths for Apple-hosted
 
@@ -909,12 +926,13 @@ The Foundation Models framework's adapter loading hooks directly into Background
 static func compatibleAdapterIdentifiers(name: String) -> [String]
 ```
 
-Returns asset pack identifiers compatible with the current base model, in descending preference order. On Apple Intelligence-capable devices, the result is guaranteed to be non-empty if any compatible adapter has been uploaded for the supplied `name`.
+Returns asset pack identifiers compatible with the current base model, in descending preference order. On devices that support Apple Intelligence the result is guaranteed to be non-empty, whether or not you uploaded a matching pack; a missing pack surfaces as `assetPackNotFound` from `assetPack(withID:)`.
 
 ```swift
 let ids = SystemLanguageModel.Adapter.compatibleAdapterIdentifiers(name: "MyAdapter")
-guard let preferredID = ids.first else { return }
-// Use AssetPackManager.shared.statusUpdates(forAssetPackWithID: preferredID)
+guard let preferredID = ids.first else { return }  // no Apple Intelligence
+let pack = try await AssetPackManager.shared.assetPack(withID: preferredID)
+try await AssetPackManager.shared.ensureLocalAvailability(of: pack)
 ```
 
 ### SystemLanguageModel.Adapter.removeObsoleteAdapters()
@@ -923,7 +941,7 @@ guard let preferredID = ids.first else { return }
 static func removeObsoleteAdapters() throws
 ```
 
-Removes adapter asset packs that no longer match any current base model. Call at app launch and after OS upgrades.
+Removes adapter asset packs that no longer match any current base model. Below 27, call it at app launch and after OS upgrades. It's unavailable inside an `if #available(iOS 27, …)` branch; there, remove the `fmadapter-` packs with `AssetPackManager.shared.remove(assetPackWithID:)` (see Pattern 3).
 
 ---
 
@@ -1006,37 +1024,46 @@ import FoundationModels
 @MainActor
 final class AdapterLifecycle {
     func prepare(name: String) async throws -> LanguageModelSession {
+        // No 26-trained adapter loads on 27+, and removeObsoleteAdapters() is
+        // unavailable there. Remove the packs directly, then use the base model
+        if #available(iOS 27, macOS 27, visionOS 27, *) {
+            let packs = (try? await AssetPackManager.shared.manifest.assetPacks) ?? []
+            for pack in packs where pack.id.hasPrefix("fmadapter-") {
+                try? await AssetPackManager.shared.remove(assetPackWithID: pack.id)
+            }
+            guard SystemLanguageModel.default.isAvailable else {
+                throw AdapterError.appleIntelligenceUnavailable
+            }
+            return LanguageModelSession()
+        }
+
         // Clean up adapters that don't match this OS version
         try SystemLanguageModel.Adapter.removeObsoleteAdapters()
+
+        // Unsupported, off or not ready: neither model can respond
+        guard SystemLanguageModel.default.isAvailable else {
+            throw AdapterError.appleIntelligenceUnavailable
+        }
 
         // Pick the compatible variant
         let ids = SystemLanguageModel.Adapter
             .compatibleAdapterIdentifiers(name: name)
         guard let preferredID = ids.first else {
-            throw AdapterError.noCompatibleVariant
+            throw AdapterError.appleIntelligenceUnavailable
         }
 
-        // Stream status until available
-        let updates = AssetPackManager.shared
-            .statusUpdates(forAssetPackWithID: preferredID)
-        for await update in updates {
-            switch update {
-            case .finished:
-                let adapter = try SystemLanguageModel.Adapter(name: name)
-                let model = SystemLanguageModel(adapter: adapter)
-                return LanguageModelSession(model: model)
-            case .failed(_, let error):
-                throw error
-            default:
-                continue
-            }
-        }
-        throw AdapterError.streamEnded
+        // Start the download and wait for it. Listening to statusUpdates alone
+        // never starts one. Throws assetPackNotFound if you uploaded no such pack
+        let pack = try await AssetPackManager.shared.assetPack(withID: preferredID)
+        try await AssetPackManager.shared.ensureLocalAvailability(of: pack)
+
+        let adapter = try SystemLanguageModel.Adapter(name: name)
+        let model = SystemLanguageModel(adapter: adapter)
+        return LanguageModelSession(model: model)
     }
 
     enum AdapterError: Error {
-        case noCompatibleVariant
-        case streamEnded
+        case appleIntelligenceUnavailable
     }
 }
 ```
@@ -1074,6 +1101,7 @@ xcrun ba-serve --host localhost HighQualityTextures.aar
 ```swift
 import BackgroundAssets
 import ExtensionFoundation
+import os
 
 @main
 struct CustomDownloaderExtension: BADownloaderExtension {
@@ -1082,6 +1110,7 @@ struct CustomDownloaderExtension: BADownloaderExtension {
         manifestURL: URL,
         extensionInfo: BAAppExtensionInfo
     ) -> Set<BADownload> {
+        // Essential downloads are only allowed for .install and .update
         guard request == .install || request == .update else { return [] }
         let download = BAURLDownload(
             identifier: "tutorial",
@@ -1098,18 +1127,29 @@ struct CustomDownloaderExtension: BADownloaderExtension {
         _ finishedDownload: BADownload,
         finishedWithFileURL fileURL: URL
     ) {
-        // Move to shared container
+        // Move to the shared container before returning, or the system deletes the file.
+        // moveItem fails if the destination exists, as it does after an app update
         let sharedURL = FileManager.default
             .containerURL(forSecurityApplicationGroupIdentifier: "group.com.example.app")!
             .appendingPathComponent("Tutorial.aar")
-        try? FileManager.default.moveItem(at: fileURL, to: sharedURL)
+        do {
+            if FileManager.default.fileExists(atPath: sharedURL.path) {
+                try FileManager.default.removeItem(at: sharedURL)
+            }
+            try FileManager.default.moveItem(at: fileURL, to: sharedURL)
+        } catch {
+            Logger(subsystem: "com.example.app", category: "downloads")
+                .error("Couldn't save \(finishedDownload.identifier): \(error)")
+        }
     }
 
     func backgroundDownload(
         _ failedDownload: BADownload,
         failedWithError error: any Error
     ) {
-        // Inspect error; system retries with backoff
+        // Reschedule it yourself, once, as a non-essential download
+        guard failedDownload.isEssential else { return }
+        try? BADownloadManager.shared.scheduleDownload(failedDownload.removingEssential())
     }
 }
 ```
@@ -1123,7 +1163,7 @@ struct CustomDownloaderExtension: BADownloaderExtension {
 - **`AssetPack.language: Locale.Language?`** (27) — `nil` when the pack isn't localized
 - **`AssetPackManager.LocalAvailabilityError`** (27) — `successes: Set<AssetPack>`, `failures: [AssetPack: any Error]`
 - **`AssetPack.Status`** — `OptionSet` flags (membership-test, don't switch): `downloadAvailable`, `downloading`, `downloaded`, `upToDate`, `outOfDate`, `obsolete`, `updateAvailable`; stream-only `DownloadStatusUpdate` enum cases (unlabeled payloads): `began(AssetPack)`, `paused(AssetPack)`, `downloading(AssetPack, Progress)`, `finished(AssetPack)`, `failed(AssetPack, Error)`
-- **Extensions** — `StoreDownloaderExtension` (Apple-hosted), `BADownloaderExtension` (server-hosted), `ManagedDownloaderExtension` (parent)
+- **Extensions** — `StoreDownloaderExtension` (Apple-hosted), `ManagedDownloaderExtension` (managed server-hosted; its parent), `BADownloaderExtension` (unmanaged)
 - **Unmanaged types** — `BADownloadManager`, `BAURLDownload`, `BADownload`, `BADownload.State`, `BADownload.Priority`, `BAContentRequest` (`.install`, `.update`, `.periodic`, `.languageChange` (27))
 - **Exclusive control** — `BADownloadManager.withExclusiveControl(_:)` / `withExclusiveControl(before:_:)` — `async` Swift-overlay overloads, back-deployed so they need no 27 gate; the completion-handler spellings are deprecated in Swift at 27
 - **Errors** — `ManagedBackgroundAssetsError.assetPackNotFound`, `.fileNotFound`; `BAErrorCode` (all 17 cases, `downloadInvalid = 0` through `sessionDownloadNotPermittedBeforeAppLaunch = 206`)

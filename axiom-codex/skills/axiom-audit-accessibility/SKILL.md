@@ -110,7 +110,7 @@ Run all 8 existing detection categories. For every grep match, use Read to verif
 **Pattern**: Interactive elements smaller than the HIG default control size for the platform (44x44pt on iOS, iPadOS and watchOS; 28x28pt on macOS; 60x60pt on visionOS; 66x66pt on tvOS)
 **Search**: `\.frame\(` with width or height under that size on buttons/tappable elements
 **Issue**: Hard to tap for users with motor impairments (WCAG 2.5.5, Level AAA: 44x44 CSS px)
-**Fix**: Use `.frame(minWidth: 44, minHeight: 44)` with the platform's size from the Pattern line, or increase contentShape
+**Fix**: Size the button's label, so the whole area belongs to the button: `.frame(minWidth: 44, minHeight: 44)` with the platform's size from the Pattern line, then `.contentShape(Rectangle())`. On a view with `.onTapGesture`, put both before the gesture
 
 ### 7. Reduce Motion Support (MEDIUM)
 

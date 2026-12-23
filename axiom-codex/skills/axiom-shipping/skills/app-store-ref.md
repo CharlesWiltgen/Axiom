@@ -81,13 +81,13 @@ These fields lock at the point noted. Choose carefully:
 | Copyright | Yes | No | — | Format: "YYYY Company Name" |
 | Support URL | Yes | Yes | — | Must link to actual contact information |
 | Marketing URL | No | Yes | — | Optional promotional page |
-| Privacy Policy URL | Yes | Yes | — | HTTPS, publicly accessible |
+| Privacy Policy URL | Yes | Yes | — | Publicly accessible, no login |
 
 ### Visual Assets
 
 | Asset | Required | Localizable | Specification |
 |-------|----------|-------------|---------------|
-| App Icon | Yes | No | 1024x1024 PNG, no alpha, no rounded corners |
+| App Icon | Yes | No | Size and format vary by platform; see App Icon Requirements below |
 | Screenshots | Yes | Yes | Per device size, 1–10 per locale per device |
 | App Preview | No | Yes | Up to 3 videos per device size per locale |
 
@@ -119,7 +119,7 @@ Format: `.jpeg`, `.jpg`, `.png`. Min 1, max 10 per device size per locale.
 
 Mac, Apple TV, Apple Vision Pro, and Apple Watch apps each require a screenshot from their own row. Apple also accepts older iPhone 4" and 3.5" and iPad 9.7" sizes; see its screenshot specifications page.
 
-Screenshots must show the app in actual use. Not permitted: title art alone, login screens, splash screens, or screens from other platforms. Cannot update screenshots on an approved version — must create a new version.
+More than half of the screenshots for each device must show the app in actual use; title art, login screens, and splash screens can only be the minority. You can show the app on another Apple platform when that's part of the experience, but not names, icons, or imagery of other mobile platforms, unless the app has specific, approved interactive functionality for them (2.3.10). Cannot update screenshots on an approved version — must create a new version.
 
 #### App Preview Video Specifications
 
@@ -134,18 +134,18 @@ Screenshots must show the app in actual use. Not permitted: title art alone, log
 | Audio sample rate | 44.1 or 48 kHz |
 | Orientation | Portrait or landscape (Mac/tvOS/visionOS: landscape only) |
 
-**Gotchas**: Processing can take up to 24 hours — do not submit for review immediately after uploading previews. All audio tracks must be enabled (disabled tracks cause rejection). Previews always appear before screenshots on the product page.
+**Gotchas**: Processing can take up to 24 hours — do not submit for review immediately after uploading previews. All audio tracks should be enabled. Previews appear before screenshots on the product page, unless their aspect ratio differs from the screenshots', in which case they move to the "A Closer Look" section.
 
 #### App Icon Requirements
 
 | Specification | Requirement |
 |---------------|-------------|
-| Size | 1024 x 1024 pixels |
-| Format | PNG |
-| Color space | sRGB or P3 |
-| Alpha channel | Not allowed |
-| Rounded corners | Not allowed (system applies automatically) |
-| Layers/transparency | Not allowed |
+| Size | iOS, iPadOS, macOS, visionOS: 1024 x 1024 pixels; watchOS: 1088 x 1088; tvOS: 800 x 480 |
+| Format (iOS, iPadOS, macOS, watchOS) | Layered Icon Composer file (recommended) or a flattened bitmap such as PNG |
+| Format (tvOS, visionOS) | Layered image stack (tvOS: 2–5 layers) |
+| Color space | sRGB, Gray Gamma 2.2, or Display P3 (Display P3 not on visionOS) |
+| Transparency | Background must be opaque and full-bleed; foreground layers may vary opacity |
+| Rounded corners | Not allowed (system applies the mask) |
 | Content | Must be appropriate for 4+ rating regardless of app's actual rating |
 
 ### App Review Information
@@ -159,7 +159,7 @@ Screenshots must show the app in actual use. Not permitted: title art alone, log
 | Notes for Review | No | Up to 4000 bytes; explain non-obvious features |
 | Sign-in Username | If login required | Must not expire during review |
 | Sign-in Password | If login required | Must not expire during review |
-| Attachment | No | Up to 10 files, max 512 MB total |
+| Attachment | No | Authorizations, licenses, demo videos, or other material the reviewer needs |
 
 ### Metadata Rules (Guideline 2.3)
 
@@ -192,7 +192,7 @@ When localizing, provide screenshots that match the localized UI. Reviewers chec
 | Must be accurate | Can complement primary | If the category is way off, Apple may change it for you (2.3.5) |
 | Games have subcategories | — | Games must also select up to 2 game subcategories |
 
-Available categories: Books, Business, Developer Tools, Education, Entertainment, Finance, Food & Drink, Games, Graphics & Design, Health & Fitness, Lifestyle, Magazines & Newspapers, Medical, Music, Navigation, News, Photo & Video, Productivity, Reference, Shopping, Social Networking, Sports, Travel, Utilities, Weather.
+Available categories: Books, Business, Developer Tools, Education, Entertainment, Finance, Food & Drink, Games, Graphics & Design, Health & Fitness, Kids (iOS and iPadOS only; set through Made for Kids), Lifestyle, Magazines & Newspapers, Medical, Music, Navigation, News, Photo & Video, Productivity, Reference, Safari Extensions, Shopping, Social Networking, Sports, Travel, Utilities, Weather. iMessage sticker packs also have Stickers.
 
 ---
 
@@ -296,7 +296,7 @@ Each dictionary in the array contains:
 #### Generating Aggregate Privacy Report
 
 ```
-Xcode > Product > Archive > Generate Privacy Report
+Xcode > Product > Archive, then in the Organizer Control-click the archive > Generate Privacy Report
 ```
 
 This produces a PDF summarizing privacy manifests from your app and all embedded frameworks.
@@ -309,19 +309,19 @@ This produces a PDF summarizing privacy manifests from your app and all embedded
 - You are responsible for ALL data collected by third-party SDKs in your app
 - Some SDKs default to tracking unless explicitly disabled — creates unintentional tracking
 - Fingerprinting is NEVER allowed, regardless of ATT permission
-- Since May 1, 2024: missing required-reason API declarations cause automatic rejection (no human review)
+- Since May 1, 2024, App Store Connect doesn't accept uploads for iOS, iPadOS, tvOS, visionOS, or watchOS that use a required-reason API without declaring it (no human review; macOS apps are exempt)
 
 ### Required Reason API Categories
 
 | Category | APIs Covered | Approved Reason Codes |
 |----------|-------------|----------------------|
-| File timestamp | `NSFileCreationDate`, `NSFileModificationDate`, `NSURLContentModificationDateKey` | DDA9.1 (display to user), C617.1 (inside app or group container), 3B52.1 (files provided to the app by the user), 0A2A.1 (third-party SDK wrapper) |
+| File timestamp | `NSFileCreationDate`, `NSFileModificationDate`, `NSURLContentModificationDateKey`, `NSURLCreationDateKey`, `stat`/`fstat`/`fstatat`/`lstat`, `getattrlist` family | DDA9.1 (display to user), C617.1 (inside app or group container), 3B52.1 (files provided to the app by the user), 0A2A.1 (third-party SDK wrapper) |
 | System boot time | `systemUptime`, `mach_absolute_time` | 35F9.1 (measure elapsed time), 8FFB.1 (calculate a timestamp for an in-app event), 3D61.1 (user-initiated bug report) |
-| Disk space | `NSFileSystemFreeSize`, `NSFileSystemSize`, `volumeAvailableCapacityKey` | E174.1 (write or delete a file), 85F4.1 (display to user), 7D9E.1 (user-initiated bug report), B728.1 (health research app) |
+| Disk space | `NSFileSystemFreeSize`, `NSFileSystemSize`, `volumeAvailableCapacityKey` (and its `ForImportantUsage`/`ForOpportunisticUsage` variants), `volumeTotalCapacityKey`, `statfs`/`statvfs`/`fstatfs`/`fstatvfs`, `getattrlist` family | E174.1 (write or delete a file), 85F4.1 (display to user), 7D9E.1 (user-initiated bug report), B728.1 (health research app) |
 | Active keyboard | `activeInputModes` | 54BD.1 (customize UI for keyboard), 3EC4.1 (custom keyboard app) |
 | User defaults | `UserDefaults` (all access requires declaration) | CA92.1 (access info from same app), 1C8F.1 (same App Group), C56D.1 (third-party SDK wrapper), AC6B.1 (managed app configuration) |
 
-That is the complete set in Xcode's `.xcprivacy` schema as of Xcode 27.3 — five categories, 17 codes. Declare the code that matches the actual use, not the most familiar one.
+That is the complete set in Apple's required-reason API documentation as of December 2026 — five categories, 17 codes. Declare the code that matches the actual use, not the most familiar one.
 
 ### App Privacy Details (Nutrition Labels)
 
@@ -344,6 +344,7 @@ That is the complete set in Xcode's `.xcprivacy` schema as of Xcode 27.3 — fiv
 | Diagnostics | Crash data, performance data |
 | Surroundings | Environment scanning (e.g., AR data) |
 | Body | Hands, head (e.g., hand tracking in visionOS) |
+| Other Data | Any data type not listed above |
 
 #### Purpose Categories
 
@@ -408,15 +409,15 @@ These Info.plist keys must be present for each system permission your app reques
 | Speech Recognition | `NSSpeechRecognitionUsageDescription` |
 | Apple Music | `NSAppleMusicUsageDescription` |
 
-Missing purpose strings cause immediate rejection. Purpose string text must clearly explain why the permission is needed in the context of your app's functionality.
+Without the purpose string, access to the resource fails and can crash the app, and App Review rejects the build (`ITMS-90683: Missing purpose string in Info.plist`), even when only a linked SDK references the API. Vague strings are rejected under Guideline 5.1.1(ii). Purpose string text must clearly explain why the permission is needed in the context of your app's functionality.
 
 ### Third-Party SDK Privacy Manifests
 
-Apple maintains a list of commonly used SDKs that require privacy manifests. Starting spring 2024, if your app includes these SDKs without privacy manifests, it will be flagged during submission.
+Apple maintains a list of commonly used SDKs that require privacy manifests (developer.apple.com/support/third-party-SDK-requirements). The SDK's manifest must be present when you submit a new app that includes a listed SDK, or an update that adds one; a listed SDK used as a binary dependency must also be signed.
 
 Third-party SDKs should include their own `PrivacyInfo.xcprivacy` in their framework bundle. The aggregate privacy report combines all manifests from your app and embedded frameworks.
 
-If a third-party SDK does not include a privacy manifest, you must declare its data collection in your app's privacy manifest.
+Your app's manifest doesn't need to cover data an SDK collects, and it can't stand in for a missing SDK manifest: required-reason API use inside an SDK must be declared in that SDK's own manifest. If an SDK lacks one, update it or ask its developer. Your App Store Connect privacy answers must still cover the SDK's collection.
 
 ---
 
@@ -426,19 +427,13 @@ For the complete guideline index (Sections 1-5), see `skills/app-review-guidelin
 
 ### Most Common Rejection Reasons
 
-See `skills/app-review-guidelines.md` for the full top-10 rejection causes table with percentages.
+See "Common Rejection Causes" in `skills/app-review-guidelines.md`.
 
 ### App Review Timeline
 
-| Stage | Typical Duration |
-|-------|-----------------|
-| Waiting for Review | Minutes to hours |
-| In Review | Minutes to 24 hours |
-| Total (Apple's published figures) | At least 50% within 24 hours, 90% within 48 hours |
-| Total (edge cases) | Up to 7 days |
-| Expedited Review | Same day to 24 hours (if approved) |
+Apple's published goal is at least 50% of submissions within 24 hours and 90% within 48 hours. It publishes no per-stage times and no turnaround for expedited reviews, which depend on availability and demand.
 
-Review times increase during holidays and major iOS release periods. Plan submissions accordingly.
+Expect longer when the app has little review history, needs documentation (licenses, authorizations), or raises complex or novel issues.
 
 ---
 
@@ -491,16 +486,13 @@ The questionnaire covers these content categories:
 
 | Category | Options |
 |----------|---------|
-| Cartoon or Fantasy Violence | None, Infrequent/Mild, Frequent/Intense |
-| Realistic Violence | None, Infrequent/Mild, Frequent/Intense |
-| Profanity or Crude Humor | None, Infrequent/Mild, Frequent/Intense |
-| Mature/Suggestive Themes | None, Infrequent/Mild, Frequent/Intense |
-| Alcohol, Tobacco, or Drug Use or References | None, Infrequent/Mild, Frequent/Intense |
-| Sexual Content and Nudity | None, Infrequent/Mild, Frequent/Intense |
-| Horror/Fear Themes | None, Infrequent/Mild, Frequent/Intense |
-| Simulated Gambling | None, Infrequent/Mild, Frequent/Intense |
-| Medical/Treatment Information | None, Infrequent/Mild, Frequent/Intense |
-| Unrestricted Web Access | Yes/No |
+| Profanity or Crude Humor; Horror/Fear Themes; Mature/Suggestive Themes | None, Infrequent, Frequent |
+| Alcohol, Tobacco, or Drug Use or References; Medical/Treatment Information | None, Infrequent, Frequent |
+| Sexual Content or Nudity; Graphic Sexual Content and Nudity | None, Infrequent, Frequent |
+| Cartoon or Fantasy Violence; Realistic Violence; Prolonged Graphic or Sadistic Realistic Violence; Guns or Other Weapons | None, Infrequent, Frequent |
+| Simulated Gambling; Contests | None, Infrequent, Frequent |
+| Gambling (real money); Loot Boxes; Health or Wellness Topics; Dating and Relationships | Yes/No |
+| In-app controls and capabilities (table above, including Unrestricted Web Access) | Yes/No |
 
 The system automatically calculates your app's age rating across all regions based on your answers.
 
@@ -526,8 +518,9 @@ Does your app use encryption?
 │   │         (May need annual BIS self-classification report)
 │   └── No → Industry-standard algorithm (AES, RSA, etc.)?
 │       ├── Yes → ITSAppUsesNonExemptEncryption = YES
-│       │         French declaration if distributing in France
-│       │         Upload docs → receive ITSEncryptionExportComplianceCode
+│       │         Distributing in France → upload French declaration
+│       │         → receive ITSEncryptionExportComplianceCode
+│       │         Not in France → no document to upload
 │       └── No (custom/proprietary) →
 │           ITSAppUsesNonExemptEncryption = YES
 │           US CCATS from BIS required
@@ -558,16 +551,12 @@ No documentation needed:
 - HTTPS/TLS (URLSession, Network.framework, WKWebView)
 - Secure Enclave, Keychain, biometric auth
 - CryptoKit, Security.framework per Apple docs
-- Password hashing (bcrypt, scrypt, PBKDF2)
 
 ### Non-Exempt Encryption Uses
 
-Documentation required:
-- Custom encryption algorithms
-- OpenSSL, libsodium for non-standard purposes
-- End-to-end encrypted messaging
-- VPN implementations
-- Custom DRM systems
+Documentation depends on where the algorithm comes from, not on the feature (end-to-end messaging or a VPN built only on Apple's OS encryption needs none):
+- Industry-standard algorithms from a library you bundle (OpenSSL, libsodium) → French declaration, only if you distribute in France
+- Proprietary or unpublished algorithms → US CCATS, plus the French declaration if you distribute in France
 
 ### France-Specific
 
@@ -599,7 +588,7 @@ Apps that support account creation must offer account deletion. Requirements:
 // Parameters: client_id, client_secret, token, token_type_hint
 ```
 
-Failing to revoke SIWA tokens during account deletion is a common rejection reason.
+Apple says apps that offer Sign in with Apple should revoke the user's tokens when they delete the account. The `token` is a refresh or access token, so keep one server-side.
 
 ### Sign in with Apple (Guideline 4.8)
 
@@ -621,7 +610,7 @@ Offer the equivalent option alongside the other sign-in methods, not hidden or g
 | 1. Add UI entry point | Settings screen, clearly labeled "Delete Account" |
 | 2. Explain consequences | Show what will be deleted (data, subscriptions, purchases) |
 | 3. Require confirmation | User must explicitly confirm deletion |
-| 4. Handle active subscriptions | Direct user to cancel active subscriptions before deletion |
+| 4. Handle active subscriptions | Tell the user billing continues through Apple and ask them to cancel before continuing; link to subscription management |
 | 5. Process deletion | Delete all user data from your servers |
 | 6. Revoke SIWA tokens | Call Apple's revoke endpoint if SIWA was used |
 | 7. Confirm to user | Send email or in-app confirmation when deletion is complete |
@@ -631,7 +620,6 @@ Apple specifically rejects apps that (outside the highly regulated industries of
 - Require users to call a phone number to delete their account
 - Require users to send an email to request deletion
 - Only offer account deactivation (hiding profile) instead of full deletion
-- Don't handle SIWA token revocation
 
 ---
 
@@ -679,8 +667,9 @@ Complete the IAP's required metadata, then use **Add for Review** to put it in a
 | Cross-device | Must work across all user's devices where app is available |
 | Transparent terms | Clearly disclose title, length, and full renewal price (per unit if appropriate); Terms of Use and Privacy Policy links accessible in the app (DPLA Schedule 2 §3.8(b)) |
 | No removing features | Cannot remove previously paid functionality to force subscription |
-| Grace period | Support billing grace period (user retains access during retry) |
-| Upgrade/downgrade | Must support plan changes within subscription group |
+| Upgrade/downgrade | Seamless plan changes; users must not be able to subscribe to several variations of the same thing by accident (3.1.2(b)) |
+
+Billing Grace Period (the user keeps access while Apple retries payment) is an optional App Store Connect setting, not a guideline requirement.
 
 ### Loot Boxes (Guideline 3.1.1)
 
@@ -690,13 +679,15 @@ Apps offering loot boxes or random item mechanics must disclose the odds of rece
 
 | Category | Guideline | What's Allowed |
 |----------|-----------|----------------|
-| Reader apps | 3.1.3(a) | Link to website for previously purchased content (magazines, newspapers, books, audio, music, video) |
-| Multiplatform services | 3.1.3(b) | Cross-platform subscriptions (e.g., Netflix, Spotify) |
-| Enterprise services | 3.1.3(c) | B2B apps for organizations, not individual consumers |
+| Reader apps | 3.1.3(a) | Access to previously purchased content or subscriptions (magazines, newspapers, books, audio, music, video). An account link to your website needs the External Link Account Entitlement, except on the US storefront |
+| Multiplatform services | 3.1.3(b) | Access to items bought in your app on other platforms or your website, provided they are also available as IAPs in the app |
+| Enterprise services | 3.1.3(c) | Apps you sell directly to organizations or groups; consumer, single-user, or family sales must use IAP |
 | Person-to-person | 3.1.3(d) | Real-time one-to-one services (tutoring, medical consultations, fitness training); one-to-few and one-to-many must use IAP |
 | Physical goods/services | 3.1.3(e) | Goods or services consumed outside the app (food delivery, ride-sharing, clothing) — these must use a method other than IAP |
+| Free stand-alone apps | 3.1.3(f) | Free companion to a paid web-based VoIP, cloud storage, email, or web hosting tool, with no purchasing or calls to action in the app |
+| Advertising management | 3.1.3(g) | Apps whose sole purpose is buying and managing ad campaigns across media |
 
-Apps in categories (a)–(d) may accept payment outside the IAP system; (e) must.
+Only (d), (e), and (g) let the app itself take a non-IAP payment, and (e) requires one; (a)–(c) unlock what was bought elsewhere. These apps can't steer users to other purchase methods in the app, except on the US storefront, or as 3.1.1(a) and 3.1.3(a) allow. Under 3.1.1(a), apps on the US storefront may link to other purchase methods without an entitlement; other eligible storefronts need a StoreKit external-purchase entitlement. For the EU, see Part 8.
 
 ### Subscription Group Architecture
 
@@ -706,30 +697,30 @@ Apps in categories (a)–(d) may accept payment outside the IAP system; (e) must
 | Service Level | Rank within a group; determines upgrade/downgrade behavior |
 | Upgrade | Moving to higher service level (immediate, prorated) |
 | Downgrade | Moving to lower service level (effective at next renewal) |
-| Crossgrade | Same service level, different duration (monthly ↔ annual) |
-| Family Sharing | Can be enabled per subscription group |
+| Crossgrade | Same service level: immediate if the duration is the same, at the next renewal if it differs (monthly ↔ annual) |
+| Family Sharing | Turned on per subscription or non-consumable; can't be turned off afterward |
 
 #### Subscription Pricing
 
 | Feature | Details |
 |---------|---------|
-| Price tiers | Apple provides 900+ price points across 175+ storefronts |
+| Price points | 800 by default, plus 100 higher ones on request (up to $10,000), across 175 storefronts |
 | Price equalization | Apple auto-equalizes prices across currencies |
 | Custom pricing | Set custom prices per storefront |
 | Introductory offers | Free trial, pay-as-you-go, pay-up-front |
 | Promotional offers | For existing/lapsed subscribers; requires server-signed JWS |
-| Win-back offers | For lapsed subscribers; displayed by system automatically |
+| Win-back offers | For lapsed subscribers; shown automatically in Manage Subscriptions and in the app, but on your product page only if you promote the offer with an approved image |
 | Offer codes | Distributable codes for free/discounted access |
 
-#### Subscription Restore Purchases
+#### Restore Purchases
 
-All subscription apps must implement Restore Purchases functionality. This is tested during App Review. Implement via:
+Guideline 3.1.1 asks for a restore mechanism for any restorable purchase: subscriptions and non-consumables. Call this from a user-initiated Restore Purchases button (it can prompt for sign-in):
 
 ```swift
 try await AppStore.sync()
 ```
 
-If Restore Purchases is missing or non-functional, the app will be rejected.
+A missing or broken Restore Purchases is grounds for a 3.1.1 rejection.
 
 ### Free Trial Best Practices
 
@@ -781,9 +772,9 @@ To change one app's status: Apps > [app] > General > App Compliance > Digital Se
 Under the Digital Markets Act (DMA), Apple allows alternative app distribution in the EU:
 - Alternative app marketplaces
 - Web distribution (notarized apps)
-- Alternative payment processing
+- Alternative payment processing and out-of-app offers, also alongside IAP in App Store apps (you must keep the chosen payment options for 12 months)
 
-These require separate business terms (Alternative Terms Addendum) and additional compliance steps. See Apple's EU developer documentation for details.
+Since October 1, 2026, Attachment 14 of the Apple Developer Program License Agreement covers these as a single set of EU terms. It has superseded the separate Alternative Terms Addendum, and a 5% Core Technology Commission on digital sales in apps distributed outside the App Store replaces the per-install Core Technology Fee. See Apple's EU developer documentation for details.
 
 ### EU 27 Member States
 
@@ -813,7 +804,7 @@ If your app is available in "All Territories" (the default), it is available in 
 |------------|---------|---------|-------|
 | Bundle ID | Uniquely identifies your app | `com.company.app` | Set once, cannot change |
 | Version Number | User-facing version | `2.1.0` | Must increment for each release |
-| Build String | Distinguishes builds of same version | `2.1.0.42` | Must be unique per version per platform |
+| Build String | Distinguishes builds of same version | `2.1.0.42` | Must be unique per version per platform; reusable only if that upload failed processing |
 
 ### Build Selection
 
@@ -825,16 +816,17 @@ If your app is available in "All Territories" (the default), it is available in 
 
 | Effective Date | Requirement |
 |----------------|-------------|
-| April 28, 2026 (current) | Xcode 26, iOS 26 SDK |
+| April 28, 2026 (current) | Xcode 26 or later, and the 26 SDK for iOS, iPadOS, tvOS, visionOS, or watchOS |
+| April 2027 | The 27 SDK for iOS, iPadOS, tvOS, visionOS, or watchOS |
 
-Apps built with outdated SDKs will be rejected after the effective date for new submissions. Existing apps on the store are not affected until they submit an update.
+App Store Connect stops accepting uploads built with older SDKs after the effective date. Existing apps on the store are not affected until they submit an update.
 
 ### Build Processing
 
 After upload, Apple processes your build:
 
-1. **Upload** — Binary transferred to Apple (5-30 minutes depending on size)
-2. **Processing** — Apple validates binary, runs automated checks (15-60 minutes)
+1. **Upload** — Binary transferred to Apple
+2. **Processing** — Apple validates binary, runs automated checks. Apple publishes no duration; if it stays in Processing for more than 24 hours, contact Apple
 3. **Available** — Build appears in App Store Connect, ready for TestFlight or submission
 4. **Email notification** — Sent when processing completes or fails
 
@@ -843,11 +835,11 @@ Common processing failures:
 - Invalid provisioning profile or signing identity
 - Missing privacy manifest for third-party SDKs on Apple's list
 - Info.plist missing required keys
-- Binary too large (OTA download limit: 200 MB over cellular)
+- Binary too large (uncompressed app limit: 4 GB for iOS, iPadOS, tvOS, and visionOS; 75 MB for watchOS; 200 GB for macOS)
 
 ### IPv6 Compatibility
 
-All apps must work on IPv6-only networks. Apple's review environment uses IPv6. Common issues:
+Apps must be fully functional on IPv6-only networks (Guideline 2.5.5). Common issues:
 - Hard-coded IPv4 addresses
 - Using low-level socket APIs instead of high-level networking
 - Third-party SDKs with IPv4-only code
@@ -860,7 +852,7 @@ Use `URLSession` or `Network.framework` to ensure IPv6 compatibility automatical
 |-------|--------|
 | Bitcode | No longer accepted |
 | App Thinning | Active; Apple generates device-specific variants |
-| On-Demand Resources | Active; tag resources for download on demand |
+| On-Demand Resources | Deprecated in the 27 SDKs; use Background Assets (`axiom-integration (skills/background-assets.md)`) |
 | Asset catalogs | Used for app thinning of images (1x/2x/3x) |
 
 ### Entitlements and Capabilities
@@ -883,11 +875,10 @@ Certain features require entitlements configured in Xcode and provisioning profi
 | Aspect | Internal Testing | External Testing |
 |--------|-----------------|-----------------|
 | Testers | Up to 100 ASC users | Up to 10,000 via email/public link |
-| Review required | No | Yes (first build per version, full App Review) |
-| Review time | — | Usually under 24 hours |
+| Review required | No | Yes: full review for the first build of a version; later builds of it may not need one |
 | Build expiry | 90 days from upload | 90 days from upload |
-| Groups | Automatic (ASC roles) | Custom groups with "What to Test" notes |
-| Feedback | Crash reports | Screenshots, text feedback, crash reports |
+| Groups | Groups you create from ASC users; can receive Xcode-delivered builds automatically | Groups you create; "What to Test" notes required |
+| Feedback | Screenshots, text feedback, crash reports | Screenshots, text feedback, crash reports |
 | Submission limit | — | Max 6 builds per 24-hour period |
 
 **TestFlight readiness checklist**:
@@ -956,27 +947,29 @@ Group multiple items into a single draft submission:
 
 ### Reusable Build Numbers on Failure
 
-When a build is rejected due to metadata issues (not binary issues), you can reuse the same build without re-uploading. Previously, rejected builds required a new build string.
+When an upload fails processing (status "Failed"), your next upload can reuse the same build number. A build that processed successfully still uses its number up.
 
-### Builds Retained After Error Rejection
+### Failed Uploads Stay Visible
 
-Builds are no longer removed from App Store Connect after certain rejection types. You can fix metadata issues and resubmit with the same build.
+The Build Uploads section keeps uploads that failed processing, with their errors and warnings, instead of dropping them. This is about delivery, not App Review: a metadata rejection doesn't need a new build at all.
 
 ### Accessibility Nutrition Labels
 
 New App Store metadata for accessibility features:
 - Declare which accessibility features your app supports
 - Displayed on your App Store product page
-- Categories include VoiceOver support, Dynamic Type, Switch Control, etc.
+- The features: VoiceOver, Voice Control, Larger Text, Dark Interface, Differentiate Without Color Alone, Sufficient Contrast, Reduced Motion, Captions, Audio Descriptions
+- Voluntary for now; Apple says sharing accessibility support will become required over time, without a date
 - Helps users find apps that meet their accessibility needs
 
-### App Store Tags (LLM-Generated, Editable)
+### App Store Tags (LLM-Generated)
 
-Apple generates descriptive tags for your app using AI:
-- Tags appear on your product page
-- You can review and edit suggested tags
-- Tags improve discoverability in search
-- Based on app metadata, description, and functionality
+Apple generates descriptive tags for your app with a language model, and people review them:
+- Based on your App Store Connect metadata (English (U.S.) only)
+- Supported and shown only on the United States App Store for now
+- Shown on your product page, on the search page, and in search results
+- Applied by default; you can deselect tags but not write or edit them
+- Deselecting all of them may reduce discoverability
 
 ### Custom Product Page Keywords
 
@@ -1003,12 +996,12 @@ Apple generates AI summaries of user reviews:
 
 ### Analytics Enhancements
 
-100+ new analytics metrics including:
-- Pre-order conversion funnels
-- Custom product page performance comparison
-- Subscription lifecycle metrics (trial to paid conversion, churn timing)
-- Peer group benchmarking (compare performance against similar apps)
-- Download source attribution refinements
+100+ new metrics for In-App Purchases, subscriptions, and offers, including:
+- Cohorts: download-to-paid conversion, average proceeds per download, subscription retention
+- Subscription state and event metrics (plan starts, churn, billing issues, monthly recurring revenue)
+- Offer metrics (offer starts, conversion to paid)
+- Peer group benchmarks for the two download cohort metrics
+- Up to seven filters per metric, such as custom product page, app referrer, or territory
 
 ### Age Rating Overhaul
 
@@ -1031,10 +1024,10 @@ Custom product pages allow different App Store presentations for different audie
 
 | Feature | Details |
 |---------|---------|
-| 900+ price points | Expanded from original 87 tiers |
+| Price points | 800 by default, plus 100 higher ones on request |
 | Global equalization | Automatic currency conversion with regional pricing |
 | Custom pricing | Override auto-equalization for specific storefronts |
-| Price increases | Existing subscribers notified; consent required when the increase exceeds that storefront's threshold (some storefronts always require consent) |
+| Price increases | Existing subscribers notified; consent required when the increase is over 50% and also exceeds that storefront's amount threshold (US: $5, or $50 for annual), or when the price already rose in the past 12 months. Some storefronts always require consent |
 | Regional pricing | Set prices optimized for each market's purchasing power |
 
 ---
@@ -1068,9 +1061,9 @@ A new App Store Connect / App Store Server API feature (WWDC 2026-309; the sessi
 
 Two new purchase paths for auto-renewable subscriptions (WWDC 2026-391; StoreKit 2 required; the session states no numeric OS availability):
 - **Group purchases** — in-app: a buyer purchases multiple seats and shares an invite link (small teams, social groups)
-- **Volume purchasing** — organizations buy via Apple Business Manager / Apple School Manager and assign seats through MDM, like app distribution
+- **Volume purchasing** — organizations buy via Apple Business / Apple School Manager and assign seats through MDM, like app distribution
 
-ASC controls: on by default for most new and existing StoreKit 2 subscriptions, but **opted out by default if Family Sharing is enabled**; you can restrict selling to Apple School Manager only (education pricing) or disable group/org selling entirely while still selling to individuals. **Volume pricing**: up to 5 price bands with custom seat-quantity thresholds and per-seat prices. Seat lifecycle for group purchases (invite links, acceptance, cancellation) is system-managed by default, with each member getting their own transaction. Custom invitation flows are powered by new (unnamed in the session) App Store Server API endpoints; the separate **Group management endpoints** query a customer's groups and a group's members, and are supported for volume purchasing and group purchases that use the included seat-management flows. For the in-app purchase-request side (seat counts in StoreKit 2 purchases), see axiom-integration (skills/in-app-purchases.md, skills/storekit-ref.md).
+ASC controls: on by default for most new and existing StoreKit 2 subscriptions, but **opted out by default if Family Sharing is enabled**; you can restrict selling to Apple School Manager only (education pricing) or Apple Business only, or disable group/org selling entirely while still selling to individuals. Once the subscription is approved, you can't remove it from the App Store. **Volume pricing**: up to 5 price bands with custom seat-quantity thresholds and per-seat prices, configurable only through the App Store Connect API for now (Apple expects App Store Connect support in early 2027). Seat lifecycle for group purchases (invite links, acceptance, cancellation) is system-managed by default, with each member getting their own transaction. Custom invitation flows are powered by new (unnamed in the session) App Store Server API endpoints; the separate **Group management endpoints** query a customer's groups and a group's members, and are supported for volume purchasing and group purchases that use the included seat-management flows. For the in-app purchase-request side (seat counts in StoreKit 2 purchases), see axiom-integration (skills/in-app-purchases.md, skills/storekit-ref.md).
 
 ### Enhanced In-App Purchase Submissions
 
@@ -1078,7 +1071,7 @@ App Store Connect unifies IAP review into the standard submission workflow (WWDC
 
 - Group multiple IAP products as review items into a **single App Review submission**, combinable with other review items — in-app events, custom product pages, and product page optimizations — with a centralized status view for all items.
 - Flow: from a product (or multi-selected products in the IAP list), use the **Add for Review** drop-down to attach to an in-draft submission.
-- App Store Connect API: **`reviewSubmissions` is expanding** to support In-App Purchase, subscription, and subscription-group resources, automating all review items through a single interface. The existing IAP, subscription, and subscription-group review resources **will be deprecated** in favor of `reviewSubmission` and `reviewSubmissionItems` — Apple says to start migrating now.
+- App Store Connect API: `reviewSubmissionItems` accepts In-App Purchase, subscription, and subscription-group versions, as well as Asset Library media and retention messages. The older `POST /v1/inAppPurchaseSubmissions`, `/v1/subscriptionSubmissions`, and `/v1/subscriptionGroupSubmissions` are deprecated (API 4.4.1) — migrate to `reviewSubmissions` and `reviewSubmissionItems`.
 
 ---
 
@@ -1096,17 +1089,17 @@ For the discipline-focused pre-flight workflow, see `app-store-submission`.
 | # | Issue | Cause | Fix |
 |---|-------|-------|-----|
 | 1 | "Missing Compliance" on build | Export compliance questions not answered | App Store Connect > build > answer encryption questions |
-| 2 | Build not appearing in ASC | Processing delay or failure | Wait 15-60 min; check email for processing errors |
+| 2 | Build not appearing in ASC | Processing delay or failure | Check email and TestFlight > Build Uploads for errors; contact Apple if it stays in Processing for more than 24 hours |
 | 3 | "Add for Review" button grayed | Missing required metadata | Check all required fields in App Information and Version Information |
 | 4 | Screenshots wrong size | Device spec mismatch | Use exact pixel dimensions for each device size class |
-| 5 | Privacy policy URL invalid | Not HTTPS or not publicly accessible | Must be `https://` URL accessible without login |
+| 5 | Privacy policy URL invalid | Broken or not publicly accessible | Use a URL that loads without login |
 | 6 | IAP not available for review | IAP still in "Prepare for Submission" with missing metadata | Complete all IAP metadata including the App Review screenshot, then Add for Review |
 | 7 | Age rating warnings | Questionnaire incomplete or capabilities not declared | Complete questionnaire; answer new capability questions |
 | 8 | DSA trader status incomplete | Email or phone not verified | Complete 2FA verification for both email and phone |
-| 9 | Build string conflict | Duplicate build string for same version | Each build upload must have a unique build string |
+| 9 | Build string conflict | Duplicate build string for same version | Increment the build string; only an upload that failed processing frees its number |
 | 10 | "In Review" for extended period | Complex review or holiday backlog | Apple reviews at least 50% of submissions in <24h and 90% in <48h; use expedited review for critical/urgent issues |
 
-For rejection handling (expedited review, appeals, Resolution Center), see `app-store-diag` Pattern 7.
+For rejection handling (expedited review, appeals, replying to App Review), see `app-store-diag` Pattern 7.
 For pre-submission testing checklists, see `app-store-diag` or `app-store-submission`.
 
 ### App Store Connect API for Submissions

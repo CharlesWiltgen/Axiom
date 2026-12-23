@@ -31,14 +31,14 @@ Signs you're making this harder than it needs to be:
 - ❌ Using UIImagePickerController (deprecated for photo selection)
 - ❌ Requesting full library access when picker suffices (privacy violation)
 - ❌ Ignoring `.limited` authorization status (users can't expand selection)
-- ❌ Not handling Transferable loading failures (the load returns nil)
+- ❌ Not handling Transferable loading failures (the load throws, or returns `nil` when no supported content type is found)
 - ❌ Synchronously loading images from picker results (blocks UI)
 - ❌ Decoding a full-resolution image into memory — a 48MP / RAW / panorama photo is a ~190 MB decompressed bitmap; loading it whole gets the app jetsammed (the "crashes on big photos" report). Downsample with ImageIO.
 - ❌ Using PhotoKit APIs when you only need to pick photos (over-engineering)
 - ❌ Assuming `.authorized` after user grants access (could be `.limited`)
 - ❌ Wrapping `PHAsset` / `PHFetchResult` / `PHChange` / `PHPhotoLibrary` in an `@unchecked Sendable` box, or adding a `@retroactive` conformance — **they are already `NS_SWIFT_SENDABLE` as of the iOS 26 SDK**. The compiler will NOT stop you: a redundant `extension` conformance is only a *warning* (the module's own conformance wins), and a wrapper `struct Box: @unchecked Sendable` compiles with **zero diagnostics**. So this merges silently and teaches the team to reach for `@unchecked` on PhotoKit types — the next one that genuinely isn't `Sendable` gets the same treatment and suppresses a real diagnostic
 - ❌ Conforming a `@MainActor` type to `PHPhotoLibraryChangeObserver` without `nonisolated` on the method — and silencing the resulting error with `@preconcurrency` or an isolated conformance, both of which build clean and trap at runtime
-- ❌ Passing a `@MainActor`-isolated closure to `performChanges` — it inherits isolation and traps on PhotoKit's serial queue; write `{ @Sendable in }`
+- ❌ Passing a `@MainActor`-isolated closure to `performChanges` — it inherits isolation but runs on PhotoKit's serial queue, a silent data race (with the 27.3 SDK there is no diagnostic and no trap); write `{ @Sendable in }`
 - ❌ Wrapping `PHImageManager.requestImage(for:targetSize:contentMode:options:)` in `withCheckedContinuation` — its handler is documented "called one or more times", so the second call is a double-resume crash. Not a blanket ban: `requestImageDataAndOrientation` is documented "called exactly once" and *is* continuation-safe
 
 ## Mandatory First Steps
@@ -216,7 +216,7 @@ struct EmbeddedPickerView: View {
                 Text("Select")
             }
             .photosPickerStyle(.inline)  // Embed instead of present
-            .photosPickerDisabledCapabilities([.selectionActions])  // Hide Add/Cancel buttons
+            .photosPickerDisabledCapabilities([.selectionActions])  // Hide Add and Cancel (both, because selection is .continuous)
             .photosPickerAccessoryVisibility(.hidden, edges: .all)  // Hide nav/toolbar
             .frame(height: 300)  // Control picker height
             .ignoresSafeArea(.container, edges: .bottom)  // Extend to bottom edge
@@ -245,7 +245,7 @@ struct EmbeddedPickerView: View {
 .photosPickerDisabledCapabilities([.search])  // Hide search
 .photosPickerDisabledCapabilities([.collectionNavigation])  // Hide albums
 .photosPickerDisabledCapabilities([.stagingArea])  // Hide selection review
-.photosPickerDisabledCapabilities([.selectionActions])  // Hide Add/Cancel
+.photosPickerDisabledCapabilities([.selectionActions])  // Hide Cancel, and Add too if selection is .continuous
 
 // Continuous selection for live updates
 selectionBehavior: .continuous
@@ -432,7 +432,7 @@ picker.updatePicker(using: update)
 
 **Suppressing automatic prompt**:
 
-By default, iOS shows "Select More Photos" prompt when `.limited` is detected. To handle it yourself:
+By default, a user who granted `.limited` access gets a system prompt to keep or change their selection, once per app launch, when your app first fetches assets. To handle it yourself:
 
 ```xml
 <!-- Info.plist - Add this to handle limited access UI yourself -->
@@ -507,6 +507,7 @@ nonisolated func photoLibraryDidChange(_ changeInstance: PHChange) {
 
 ```swift
 import Photos
+import UIKit
 
 func saveImageToLibrary(_ image: UIImage) async throws {
     // Request add-only permission (minimal access)
@@ -516,25 +517,18 @@ func saveImageToLibrary(_ image: UIImage) async throws {
         throw PhotoError.permissionDenied
     }
 
-    // @Sendable is required if this is ever called from a @MainActor context —
-    // a bare block inherits the caller's isolation and traps on PhotoKit's queue
+    // Keep @Sendable: written inside a @MainActor type, a bare block inherits that
+    // isolation but runs on PhotoKit's queue, a silent data race
     try await PHPhotoLibrary.shared().performChanges { @Sendable in
         PHAssetCreationRequest.creationRequestForAsset(from: image)
     }
 }
 
-// With metadata preservation
-func savePhotoData(_ data: Data, metadata: [String: Any]? = nil) async throws {
+// Saving the original file data keeps its metadata; a UIImage does not carry it
+func savePhotoData(_ data: Data) async throws {
     try await PHPhotoLibrary.shared().performChanges { @Sendable in
         let request = PHAssetCreationRequest.forAsset()
-
-        // Write data to temp file for addResource
-        let tempURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString)
-            .appendingPathExtension("jpg")
-        try? data.write(to: tempURL)
-
-        request.addResource(with: .photo, fileURL: tempURL, options: nil)
+        request.addResource(with: .photo, data: data, options: nil)
     }
 }
 ```
@@ -546,15 +540,16 @@ func savePhotoData(_ data: Data, metadata: [String: Any]? = nil) async throws {
 Three system sheets for creating, posting to, and customizing shared albums — iOS/macOS/visionOS 27, **not tvOS/watchOS**. Each has a SwiftUI modifier and a UIKit view controller.
 
 ```swift
-// Create — onCompletion receives PHSharedAlbumCreationResult? (albumIdentifier + albumURL)
+// Create — onCompletion receives PHSharedAlbumCreationResult? (albumIdentifier + albumURL, or error)
 .photosSharedAlbumCreationSheet(
     isPresented: $creating,
     defaultTitle: "Trip Photos",
     defaultSharingPolicy: .private,
     photoLibrary: .shared()
 ) { result in
-    guard let result else { return }   // nil == user cancelled
-    albumID = result.albumIdentifier
+    // Failure arrives as result.error; cancelling never calls this closure
+    if let error = result?.error { print("Album creation failed: \(error)"); return }
+    albumID = result?.albumIdentifier
 }
 
 // Post — completion is Result<String, any Error>; the String is the album identifier
@@ -580,7 +575,7 @@ Three system sheets for creating, posting to, and customizing shared albums — 
 | Cancel is **silent** on the creation and customization sheets | `isPresented` → false, `onCompletion` never fires. Teardown in the completion handler never runs. (The posting sheet documents no cancel behavior, and its `Result<String, _>` has no channel to signal one — treat it as unspecified) |
 | Completion/dismiss ordering is **inverted between siblings** | Creation: `onCompletion` fires *before* `isPresented` → false. Customization: `isPresented` → false *before* `onCompletion`. Code assuming one ordering breaks on the other |
 | Customization no-ops on a nil identifier | Both `isPresented == true` AND a non-nil `albumIdentifier` are required, and the id must be set *by the time* the sheet presents |
-| Customization is system-photo-library-only | Stated repeatedly in the ObjC header (not in the SwiftUI modifier's doc comment); a custom `PHPhotoLibrary` silently does nothing |
+| Customization is system-photo-library-only | Stated repeatedly in the ObjC header (not in the SwiftUI modifier's doc comment); for an album in any other library, "showing a customization sheet will fail" |
 | UIKit VCs never self-dismiss | All three delegates. You dismiss |
 | The UIKit creation delegate is **tri-state** | success = `creationResult` non-nil; failure = `error` non-nil; **cancel = both nil** |
 
@@ -638,7 +633,7 @@ func loadImage(from item: PhotosPickerItem) async -> UIImage? {
 
 **Loading with progress**:
 
-`loadTransferable`'s handler fires **exactly once**, so wrapping it in a continuation is safe. `PHImageManager.requestImage` is the opposite — it can call back repeatedly, and the same wrapper double-resumes and crashes (see Red Flags).
+`loadTransferable`'s handler is documented as called when the object loads or an error occurs, and the async overload covers the plain case, so reach for the handler only when you need its `Progress`. Never put `PHImageManager.requestImage` in a continuation: it can call back repeatedly, and the wrapper double-resumes and crashes (see Red Flags).
 
 ```swift
 func loadImage(
@@ -778,8 +773,10 @@ case .notDetermined:
 
 **Wrong**:
 ```swift
-// Blocks UI thread
-let data = try! selectedItem.loadTransferable(type: Data.self)
+// Blocks the main thread until the photo loads
+let done = DispatchSemaphore(value: 0)
+_ = selectedItem.loadTransferable(type: Data.self) { _ in done.signal() }
+done.wait()
 ```
 
 **Right**:

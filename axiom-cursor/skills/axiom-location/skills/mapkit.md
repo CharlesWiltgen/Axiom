@@ -31,7 +31,7 @@ MapKit patterns and anti-patterns for iOS apps. Prevents common mistakes: using 
 | `setRegion` in `updateUIView` without guard | Infinite loop — region change triggers update, update sets region | Compare with the last region you applied or the delegate reported, not `mapView.region` (`mapkit-ref.md`) |
 | Ignoring MapCameraPosition (SwiftUI) | Can't programmatically control camera, broken "center on user" | Bind `position` parameter to `@State var cameraPosition` |
 | Geocoding with `CLGeocoder` | Deprecation warnings from iOS 26 ("Use MapKit") | Use `MKGeocodingRequest(addressString:)` and `try await request.mapItems` |
-| Not filtering annotations to visible region | Loading all 10K annotations at once | Use `mapView.annotations(in:)` or fetch by visible region |
+| Not filtering annotations to visible region | Loading all 10K annotations at once | Fetch by visible region and add only those (`mapView.annotations(in:)` only searches annotations already added) |
 | Ignoring `resultTypes` in MKLocalSearch | Irrelevant results, slow search | Set `.resultTypes = [.pointOfInterest]` or `.address` to filter |
 
 ---
@@ -120,9 +120,10 @@ struct MapView: View {
 
 extension MKCoordinateRegion {
     func contains(_ coordinate: CLLocationCoordinate2D) -> Bool {
-        let latRange = (center.latitude - span.latitudeDelta / 2)...(center.latitude + span.latitudeDelta / 2)
-        let lngRange = (center.longitude - span.longitudeDelta / 2)...(center.longitude + span.longitudeDelta / 2)
-        return latRange.contains(coordinate.latitude) && lngRange.contains(coordinate.longitude)
+        let latDistance = abs(coordinate.latitude - center.latitude)
+        // Wrap at ±180° so a region crossing the antimeridian still matches
+        let lngDistance = abs((coordinate.longitude - center.longitude).remainder(dividingBy: 360))
+        return latDistance <= span.latitudeDelta / 2 && lngDistance <= span.longitudeDelta / 2
     }
 }
 ```
@@ -148,7 +149,7 @@ Search implementation:
 │       Configure: resultTypes, region bias
 │       └─ User selects result
 │           └─ MKLocalSearch (full result with MKMapItem)
-│               Use completion.title for MKLocalSearch.Request
+│               Pass the completion to MKLocalSearch.Request(completion:)
 │
 └─ Programmatic search (e.g., "nearest gas station")
     └─ MKLocalSearch with naturalLanguageQuery
@@ -195,7 +196,7 @@ Directions implementation:
 
 **Expected with skill**: Use clustering + visible region filtering. 10K annotations without clustering is unusable — pins overlap, scrolling lags, memory spikes. Clustering shows meaningful groups. Visible region filtering loads only what's on screen.
 
-**Anti-pattern without skill**: Adding all 10,000 annotations at once. Map becomes an unreadable blob of overlapping pins. Scroll lag makes the app feel broken. Memory usage spikes 200-400MB.
+**Anti-pattern without skill**: Adding all 10,000 annotations at once. Map becomes an unreadable blob of overlapping pins. Scroll lag makes the app feel broken, and memory grows with every annotation.
 
 **Implementation path**:
 1. Enable clustering (`.clusteringIdentifier`)
@@ -213,7 +214,7 @@ Directions implementation:
 2. `region` — bias results to the visible map region
 3. Query format — natural language like "coffee shops" works; structured queries don't
 
-**Anti-pattern without skill**: Adding Google Maps SDK (50+ MB binary, API key management, billing setup) when MapKit search works correctly with proper configuration.
+**Anti-pattern without skill**: Adding Google Maps SDK (larger binary, API key management, billing setup) when MapKit search works correctly with proper configuration.
 
 **Time cost**: 4-8 hours adding third-party SDK vs 5 minutes configuring MapKit search.
 
@@ -483,6 +484,8 @@ SwiftUI's declarative `Map` has no clustering modifier — clustering is UIKit-o
 
 ```swift
 func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
+    guard !(annotation is MKUserLocation) else { return nil }  // Keep the system blue dot
+
     if let cluster = annotation as? MKClusterAnnotation {
         let view = mapView.dequeueReusableAnnotationView(
             withIdentifier: "cluster",
@@ -533,7 +536,7 @@ func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnota
 
 ## Resources
 
-**WWDC**: 2023-10043, 2024-10094
+**WWDC**: 2023-10043, 2024-10097
 
 **Docs**: /mapkit, /mapkit/map
 

@@ -37,9 +37,9 @@ For coordinated audio/video playback, use axiom-media (`skills/shareplay-playbac
 | Spatial Personas, `SystemCoordinator` | visionOS |
 | Nearby colocated participants | iOS and visionOS only |
 
-**tvOS has neither discovery path** — no sharing controller, no transfer representation. On tvOS a session can only arrive from an activity started elsewhere.
+**tvOS has neither discovery path** — no sharing controller, no transfer representation. A tvOS app can call `prepareForActivation()` and `activate()` when `isEligibleForGroupSession` is `true`, but it can't start the conversation itself: otherwise the activity has to be started elsewhere.
 
-**watchOS is not supported at all.** Every GroupActivities symbol is `@available(watchOS, unavailable)` — that one is SDK-enforced. Apple additionally documents Group Activities as unavailable to widgets, extensions, and App Clips; that restriction is documented rather than expressed as an availability annotation, so the compiler will not stop you.
+**watchOS is not supported at all.** The watchOS SDK has no GroupActivities module, so the import itself fails. Apple additionally documents Group Activities as unavailable to widgets, extensions, and App Clips; that restriction is documented rather than expressed as an availability annotation, so the compiler will not stop you.
 
 Setup is one entitlement, `com.apple.developer.group-session`, and **no Info.plist keys**.
 
@@ -64,6 +64,7 @@ Nothing was added to GroupActivities in the 27 SDK line — through the 27.3 SDK
 Keep the activity small. It describes enough to *locate or begin* the shared experience — not the experience's mutable state.
 
 ```swift
+import Foundation
 import GroupActivities
 
 struct ListenTogether: GroupActivity {
@@ -115,19 +116,19 @@ if groupStateObserver.isEligibleForGroupSession {
 
 **`activate()`'s `Bool` answers one question: will a session be delivered to *you*?** Apple's own words — *"If a session will be delivered to your app this function returns true, otherwise it returns false."* Apple TV handoff is given as *a case where* `false` happens, not its definition. So `false` means stop waiting: no session is coming from this activation. Don't spin, don't retry, don't call `end()`.
 
-For the TV case specifically, the handoff *"results in his phone dropping off the GroupSession and his TV joining"* — the local device leaves, nothing migrates, and the FaceTime conversation continues on the phone. An app that treats that invalidation as an error shows a failure at the exact moment continuation worked; at least one shipping app surfaces "SharePlay is not available" right there.
+For the TV case specifically, the handoff *"results in his phone dropping off the GroupSession and his TV joining"* — the local device leaves, nothing migrates, and the FaceTime conversation continues on the phone. An app that treats that invalidation as an error shows a failure at the exact moment continuation worked.
 
-**Do not reuse the `.activationDisabled` handling here.** That result means "play locally"; `false` means the TV is *already* playing. Transplanting the local-playback branch gives you duplicate playback on two devices. Apple documents no pattern for the `false` branch, and every Apple sample simply writes `_ = try await activity.activate()` after gating on `prepareForActivation()` — discarding the value is the demonstrated norm.
+**Do not reuse the `.activationDisabled` handling here.** That result means "play locally"; `false` means the TV is *already* playing. Transplanting the local-playback branch gives you duplicate playback on two devices. Apple documents no pattern for the `false` branch, and its own samples write `_ = try await activity.activate()` — discarding the value is the demonstrated norm.
 
 Failure is the throwing path: `activate()` throws "if a call isn't active or a session wasn't created".
 
-**Receiving a continued activity on tvOS needs no special code.** It is the ordinary `for await session in MyActivity.sessions()` loop — the iOS and tvOS module interfaces differ by a single line, and everything tvOS withholds is spatial or initiation API. Set `metadata.supportsContinuationOnTV = true` and handle sessions normally. Apple documents no further requirement, and its own Destination Video sample ships one multiplatform target, one bundle ID, no `activityIdentifier` override, no extra entitlement, and no Info.plist key. A separate tvOS target is *not* required — a shipping third-party SDK sets the flag with no tvOS target at all.
+**Receiving a continued activity on tvOS needs no special code.** It is the ordinary `for await session in MyActivity.sessions()` loop — the iOS and tvOS module interfaces differ by a single line, and everything tvOS withholds is spatial or initiation API. Set `metadata.supportsContinuationOnTV = true` and handle sessions normally. Apple documents no further requirement, and its own Destination Video sample ships one multiplatform target, one bundle ID, no `activityIdentifier` override, no extra entitlement, and no Info.plist key. A separate tvOS target is *not* required: that one target also builds for tvOS.
 
 Watch for `NSGroupActivitiesIdentifier` in AI-generated setup instructions: **no such Info.plist key exists.**
 
 When `isEligibleForGroupSession` is `false`, don't call either one. Present `GroupActivitySharingController`, which shows the people picker and starts FaceTime itself. It lives in a cross-import overlay, so it needs `import UIKit` (or `import AppKit` on macOS); the `init(_:)` form **throws**; and after a `.success` result you must **not** also call `activate()`.
 
-There is no such controller on tvOS, and no transfer representation either — a tvOS app can only receive sessions started from another device.
+There is no such controller on tvOS, and no transfer representation either — when `isEligibleForGroupSession` is `false`, a tvOS app can only wait for a session started from another device.
 
 Collapsing `.activationDisabled` and `.cancelled` into one "didn't work" branch is a real bug: the first means *play it locally*, the second means *do nothing*.
 
@@ -157,8 +158,8 @@ final class ListenTogetherController {
 
         startObservers(for: session)
         prepareLocalState(for: session.activity)
-        session.join()                 // LAST: messages arriving before the receive
-                                       // loops exist are dropped, not queued
+        session.join()                 // LAST: joining starts delivery, so set up
+                                       // observers and local state first
     }
 
     private func tearDown() {
@@ -173,13 +174,13 @@ final class ListenTogetherController {
 
 `GroupSession` is a `final class` conforming to `ObservableObject` and is **not** `Sendable`. `GroupSessionMessenger` and `GroupSessionJournal` *are* `@unchecked Sendable`, and `Sessions` is `Sendable` when the activity is. So the session must stay in one isolation domain while the things you derive from it may travel — which is exactly why a single owning controller beats observing from a view.
 
-Retain the messenger and journal. Neither survives on its own, and a released messenger simply stops delivering.
+Retain the messenger and journal. Apple's docs tell you to store a strong reference to each, the messenger for the lifetime of the session.
 
 Run the `listen()` loop at `App` / `WindowGroup` scope, never from a view's `.task`. A view-scoped task is cancelled when that view goes away, and since the system may launch your app in the background (below), the session can arrive when no view exists at all.
 
 **Your app can be launched into the background by a SharePlay session.** Apple: *"To create a smoother user experience, the system might launch your app in the background when starting an activity. Apps can start activities in either the foreground or background."* That is a supported path, not an edge case — the suggested adaptation is to play media picture-in-picture rather than fullscreen. If you genuinely cannot proceed without the user (credentials, a purchase, a content gate), call `requestForegroundPresentation()`, which asks the system to surface your app. It silently does nothing unless the session is `.waiting` or `.joined`, so check state first.
 
-`sessions()` yields only *new* sessions; it never re-emits when a live session changes. State, activity, and participants each need their own observation. `state` has three cases — `.waiting`, `.joined`, `.invalidated(reason:)` — and both `leave()` and `end()` land in `.invalidated`. The difference is that an ended session can never be rejoined. Calling either on an already-invalidated session is forbidden.
+`sessions()` yields only *new* sessions; it never re-emits when a live session changes. State, activity, and participants each need their own observation. `state` has three cases — `.waiting`, `.joined`, `.invalidated(reason:)` — and both `leave()` and `end()` land in `.invalidated`. The difference is who it affects: `leave()` removes this device, and rejoining later delivers a *new* session; `end()` ends the activity for everyone, and that session can't be joined again. Don't call either on an already-invalidated session.
 
 ### Catching up late joiners
 
@@ -206,12 +207,17 @@ Rewrite that against `@Observable` or an AsyncSequence and `subtracting` returns
 
 ```swift
 session.$activeParticipants
-    .scan((previous: Set<Participant>(), current: Set<Participant>())) { acc, next in
+    .scan((previous: session.activeParticipants,          // seed with who is already here,
+           current: session.activeParticipants)) { acc, next in   // or they all look new
         (previous: acc.current, current: next)
     }
     .map { $0.current.subtracting($0.previous) }
-    .filter { !$0.isEmpty }
-    .sink { [weak self] joiners in self?.sendSnapshot(to: .only(joiners)) }
+    .sink { [weak self] joined in
+        guard let self, let session = self.session else { return }
+        let joiners = joined.filter { $0 != session.localParticipant }
+        guard !joiners.isEmpty else { return }
+        self.sendSnapshot(to: .only(joiners))
+    }
     .store(in: &cancellables)
 ```
 
@@ -262,7 +268,7 @@ Three things Apple documents only in passing:
 - **Attachments outlive the uploader.** They survive that participant disconnecting and are removed only when *everyone* leaves. There is no TTL.
 - **`remove(attachment:)` is global** — "from the journal on all sessions" — and nothing restricts it to the uploader. You hold other participants' `Attachment` values from the sequence, so removal is unilateral and there is no documented conflict-resolution rule.
 
-Attachments cap at **100 MB** each, and both caps are stated in Apple's written docs, not just on stage. Messenger payloads and journal attachments are both end-to-end encrypted on the same FaceTime channel.
+Attachments cap at **100 MB** each, and both caps are stated in Apple's written docs, not just on stage. Messenger payloads and journal attachments are both end-to-end encrypted.
 
 **The journal has no gate.** Apple: *"Don't use a `GroupSessionJournal` object to store files larger than 100 megabytes, or when you need to protect or validate content before someone downloads it. Instead, store those files on your company's server and let participants download them from there."* There is no hook to check entitlements, moderate, or validate before a participant downloads. Anything requiring a gate belongs on your server, with the journal carrying at most a reference.
 
@@ -277,17 +283,17 @@ Sort state into four buckets before writing any sync code. (This split is Axiom'
 | Ephemeral presence | transient selection and gesture state | unreliable messenger |
 | Private | credentials, account details, local file paths | never leaves the device |
 
-Apple's guidance on conflicts is deliberately blunt: *"consider implementing a simple rule, like last change wins"*, and *"Avoid the temptation to create complicated permissions systems or turn-taking mechanisms."* Last-writer-wins is the example, not the mandate — but the bar it sets is low on purpose. If your conflict rule needs a diagram to explain, you have built the turn-taking system Apple just told you not to build.
+Apple's guidance on conflicts is deliberately blunt: *"Consider a simple rule, like last change wins"* (HIG), and *"Avoid the temptation to create complicated permissions systems or turn-taking mechanisms if they aren't a natural part of your experience"* (WWDC). Last-writer-wins is the example, not the mandate — but the bar it sets is low on purpose. If your conflict rule needs a diagram to explain, you have built the turn-taking system Apple just told you not to build.
 
 ## Spatial SharePlay (visionOS)
 
 Enough to avoid the traps; template and role design is a larger subject.
 
-- `SystemCoordinator` comes from the session (`session.systemCoordinator`) and drives spatial behavior. Its `Observable` conformance is marked `unavailable` on **every** platform including visionOS — a dead conformance. Observe it through its AsyncSequences, not `@Observable`.
+- `SystemCoordinator` comes from the session (`session.systemCoordinator`) and drives spatial behavior. Its `Observable` conformance is marked `unavailable` on **every** platform including visionOS, so it can't satisfy an `Observable` constraint. Observe it through its AsyncSequences (`localParticipantStates`, `groupImmersionStyle`). `remoteParticipantStates` has none; Apple's docs wrap it in `Observations { coordinator.remoteParticipantStates }`.
 - `groupImmersionStyle` and `groupActivityAssociation` live in the SwiftUI cross-import overlay — `import SwiftUI` alongside `import GroupActivities`.
 - `Participant.isNearbyWithLocalParticipant` exists on **iOS too**, not just visionOS — but it is unavailable on macOS, tvOS, and Mac Catalyst. It is **always `true` for the local participant**, so an unfiltered `contains { $0.isNearbyWithLocalParticipant }` always reports someone nearby. Filter with `$0 != session.localParticipant` first.
 - Simulated FaceTime participants in the simulator **never assign roles**, so role reservation cannot be tested there. Don't chase that as a bug.
-- `SpatialTemplateConfiguration.defaultInitiatorRole` — the role the initiator receives, set on the template configuration, not on `SystemCoordinator`. It is documented only in the SDK: no WWDC session or sample covers it, and they teach `assignRole` instead. `SystemCoordinator.remoteParticipantStates` has **no doc comment at all**. Expect to reason from signatures for both.
+- `SpatialTemplateConfiguration.defaultInitiatorRole` — the role the initiator receives, set on the template configuration, not on `SystemCoordinator`. WWDC teaches `assignRole` instead. `SystemCoordinator.remoteParticipantStates` has **no doc comment of its own**; the usage example is on `Configuration.supportsGroupImmersiveSpace`.
 
 ## Common Mistakes
 
@@ -315,11 +321,11 @@ Two devices joining is not a test matrix. Cover:
 - [ ] Rapid transient input — coalescing and unreliable delivery
 - [ ] Activity changes in place — model and UI replacement
 
-Real testing needs multiple physical devices with distinct Apple IDs.
+Real testing needs multiple physical devices with distinct Apple Accounts.
 
 ## Resources
 
-**WWDC**: 2021-10183, 2021-10187, 2021-10184, 2022-10140, 2023-10239, 2023-10241
+**WWDC**: 2021-10183, 2021-10187, 2021-10184, 2022-10140, 2023-10239, 2023-10241, 2023-10075, 2024-10201
 
 **Docs**: /groupactivities, /groupactivities/groupsession, /groupactivities/groupsessionmessenger, /groupactivities/groupsessionjournal, /xcode/configuring-group-activities
 

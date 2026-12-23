@@ -116,16 +116,17 @@ var body: some View {
     .gesture(
       DragGesture()
         .onChanged { value in
-          offset = value.translation // ❌ Updates every frame, causes jank
+          offset = value.translation // ❌ Overwrites the last drag's position
         }
     )
 }
 ```
 
 **Problems**:
-- View updates on every drag event (60-120 times per second)
-- No way to reset to original position
-- Loses intermediate state if drag cancelled
+- `translation` starts at zero for each drag, so the second drag jumps the view back to its original position
+- If the system cancels the drag, `.onEnded` never runs, so the view stays wherever the drag stopped
+
+The number of view updates isn't the problem: `@GestureState` updates on every drag event too.
 
 #### ✅ CORRECT (Use GestureState for temporary state)
 ```swift
@@ -149,7 +150,9 @@ var body: some View {
 }
 ```
 
-**Why**: GestureState automatically resets to initial value when gesture ends, preventing state corruption.
+**Why**: GestureState automatically resets to its initial value when the gesture ends or is cancelled, preventing state corruption.
+
+**Right-to-left layouts**: `.offset` mirrors its x value in right-to-left layouts, but `DragGesture` values (`translation`, `location`) aren't mirrored, so a raw translation moves the view away from the finger. If the app supports a right-to-left language, negate the width where you apply it, as the Draggable Card in Pattern 3 does. The shorter drag examples in this file leave that out.
 
 ---
 
@@ -275,26 +278,23 @@ var body: some View {
 #### Use when: One gesture must *complete* before the next starts
 
 ```swift
-@State private var isLongPressing = false
+// GestureState, not State: lifting after the press without dragging never runs the drag's onEnded
+@GestureState private var isDragReady = false
 @GestureState private var dragOffset = CGSize.zero
 
 var body: some View {
   Circle()
+    .scaleEffect(isDragReady ? 1.1 : 1)
     .offset(dragOffset)
     .gesture(
       LongPressGesture(minimumDuration: 0.5)
-        .onEnded { _ in
-          isLongPressing = true
+        .sequenced(before: DragGesture())
+        .updating($isDragReady) { value, state, _ in
+          if case .second(true, _) = value { state = true } // Long press completed
         }
-        .sequenced(before:
-          DragGesture()
-            .updating($dragOffset) { value, state, _ in
-              state = value.translation
-            }
-            .onEnded { _ in
-              isLongPressing = false
-            }
-        )
+        .updating($dragOffset) { value, state, _ in
+          if case .second(true, let drag?) = value { state = drag.translation }
+        }
     )
 }
 ```
@@ -346,15 +346,18 @@ var body: some View {
 
 ```swift
 struct DraggableCard: View {
+  @Environment(\.layoutDirection) private var layoutDirection
   @GestureState private var dragOffset = CGSize.zero // Temporary
   @State private var position = CGSize.zero          // Permanent
 
   var body: some View {
+    let x = position.width + dragOffset.width
+
     RoundedRectangle(cornerRadius: 12)
       .fill(.blue)
       .frame(width: 300, height: 200)
       .offset(
-        x: position.width + dragOffset.width,
+        x: layoutDirection == .rightToLeft ? -x : x, // .offset mirrors x; translation doesn't
         y: position.height + dragOffset.height
       )
       .gesture(
@@ -377,7 +380,7 @@ struct DraggableCard: View {
 }
 ```
 
-**Key insight**: GestureState's third parameter `transaction` lets you customize animation during the gesture.
+**Key insight**: the third parameter of the `updating(_:body:)` closure, `transaction`, lets you customize animation during the gesture.
 
 ---
 
@@ -534,10 +537,11 @@ var body: some View {
 Rectangle()
   .gesture(
     DragGesture()
-      .onChanged { value in
-        move(by: value.translation)
+      .onEnded { value in
+        move(by: value.translation) // Total for the whole drag, so apply it once
       }
   )
+  .focusable() // onKeyPress fires only while the view has focus
   .onKeyPress(.upArrow) {
     move(by: CGSize(width: 0, height: -10))
     return .handled
@@ -616,7 +620,7 @@ struct PipingCanvas: View {
 }
 ```
 
-`GestureInputKinds`: `.directTouch`, `.indirectTouch`, `.pencil`, `.pointer`, `.all` (the default). The parameter exists on `TapGesture`, `SpatialTapGesture`, `DragGesture`, `LongPressGesture`, `MagnifyGesture`, `RotateGesture`, `onTapGesture`, and `onLongPressGesture`. On tvOS only `TapGesture` and `onTapGesture` take it; the magnify and rotate variants are not on watchOS. A gesture that only works by touch also needs a pointer path, typically a menu item.
+`GestureInputKinds`: `.directTouch`, `.indirectTouch`, `.pencil`, `.pointer`, `.all` (the default). The parameter exists on `TapGesture`, `SpatialTapGesture`, `DragGesture`, `LongPressGesture`, `MagnifyGesture`, `RotateGesture`, `onTapGesture` (the location-passing form), and `onLongPressGesture`. On tvOS only `TapGesture` and `onTapGesture` take it; the magnify and rotate variants are not on watchOS. A gesture that only works by touch also needs a pointer path, typically a menu item.
 
 Mac touch design and the AppKit side: axiom-macos (skills/touch.md). That file also covers `directTouchSystemGesturesDisabled(_:)` (macOS 27.3 and Mac Catalyst 27.3 only; needs the Xcode 27.3 SDK), which keeps three-finger system gestures from taking over a critical interaction.
 
@@ -707,7 +711,7 @@ ScrollView {
 }
 ```
 
-**Fix**: Use `.highPriorityGesture()` or `.simultaneousGesture()` appropriately:
+**Fix**: Use `.simultaneousGesture()`, not `.highPriorityGesture()`, which gives the drag even more precedence:
 
 ```swift
 ScrollView {
@@ -782,7 +786,7 @@ DragGesture()
   }
 ```
 
-**Problem**: If user drags outside bounds and gesture cancels, preview stays visible.
+**Problem**: `.onEnded` runs only when the gesture ends successfully. If the system cancels the drag, or another gesture such as scrolling takes over, the preview stays visible.
 
 #### ✅ CORRECT (GestureState auto-resets)
 ```swift
@@ -843,7 +847,7 @@ ScrollView {
 
 **Options**:
 - `.local` — Relative to gesture's view (default)
-- `.global` — Relative to screen
+- `.global` — Relative to the root of the view hierarchy, not the screen (they differ in a resized window)
 - `.named("name")` — Relative to named coordinate space
 
 ---
@@ -911,9 +915,9 @@ DragGesture()
 ### Gesture Not Recognizing
 
 **Check**:
-1. Is view interactive? (Some views like `Text` ignore gestures unless wrapped)
+1. Is the touch landing on empty space? (`Color.clear`, clear fills, a frame larger than its content, and gaps between views aren't hit-tested)
 2. Is another gesture taking priority? (Use `.highPriorityGesture()` or `.simultaneousGesture()`)
-3. Is view clipped? (Use `.contentShape()` to define tap area)
+3. Is the tap area the shape you expect? (Use `.contentShape()` to define it)
 4. Is gesture too restrictive? (Check `minimumDistance`, `minimumDuration`)
 
 ```swift
@@ -971,6 +975,7 @@ ScrollView {
 ### UI Testing with Gestures
 
 ```swift
+@MainActor
 func testDragGesture() throws {
   let app = XCUIApplication()
   app.launch()
@@ -992,7 +997,7 @@ func testDragGesture() throws {
 ### Manual Testing Checklist
 
 - [ ] Gesture works on first interaction (no "warmup" needed)
-- [ ] Gesture can be cancelled (drag outside bounds)
+- [ ] State resets when the gesture is cancelled (another gesture or the system takes over mid-drag)
 - [ ] Multiple rapid gestures work correctly
 - [ ] Gesture works with VoiceOver enabled
 - [ ] Gesture works on all target platforms (iOS/macOS/visionOS)
@@ -1004,7 +1009,7 @@ func testDragGesture() throws {
 
 ## Resources
 
-**WWDC**: 2019-237, 2020-10043, 2021-10018
+**WWDC**: 2021-10018
 
 **Docs**: /swiftui/composing-swiftui-gestures, /swiftui/gesturestate, /swiftui/gesture, /swiftui/view/onhover(perform:), /swiftui/view/hovereffect(_:), /swiftui/hoverphase
 

@@ -19,7 +19,7 @@ For AirPlay specifically, the existing route-picker (`AVRoutePickerView`) + `AVP
 | Side | Who | What they build |
 |------|-----|-----------------|
 | **Consumer** (this skill) | Any media app | Adopt `AVSystemRouting` to play to whatever routes exist |
-| **Provider** | A casting-protocol vendor (Google, DLNA stack, …) | A system **route-provider extension** that implements the wire protocol and registers the route. Niche; out of scope here. `AVSystemRouteController.supportedExtensionAvailable` reports whether such a provider is installed. |
+| **Provider** | A casting-protocol vendor (Google, DLNA stack, …) | A **media device extension** (`MediaDevice` framework) that implements the wire protocol and registers the route. Niche; out of scope here. `AVSystemRouteController.supportedExtensionAvailable` reports whether such a provider is installed. |
 
 The consumer app builds **no extension** — it adopts the API below.
 
@@ -32,6 +32,7 @@ import AVSystemRouting
 
 @available(iOS 27, *)
 final class RouteCoordinator: AVSystemRouteControllerObserver {
+    private var active: (route: AVSystemRoute, session: AVSystemRouteSession)?
     private var media: AVSystemRouteMediaSession?
 
     func startObserving() {
@@ -54,15 +55,19 @@ final class RouteCoordinator: AVSystemRouteControllerObserver {
             }
             do {
                 media = try await session.start()   // -> AVSystemRouteMediaSession
+                active = (route, session)
                 return true
-            } catch let error as AVSystemRoutingError where error.code == .connectionFailed {
-                report(error)                        // .connectionFailed is AVSystemRoutingError.Code, via error.code
-                return false
             } catch {
+                route.removeSession(session)         // release the session that never started
+                if let error = error as? AVSystemRoutingError, error.code == .connectionFailed {
+                    report(error)                    // .connectionFailed is AVSystemRoutingError.Code, via error.code
+                }
                 return false
             }
         case .deactivate:
             media = nil
+            if let active { active.route.removeSession(active.session) }  // stops the session first if it's active
+            active = nil
             return true
         @unknown default:
             return false
@@ -73,6 +78,8 @@ final class RouteCoordinator: AVSystemRouteControllerObserver {
 
 `addObserver(_:)` returns a `Bool` (whether the observer was registered). Call `AVSystemRouteController.shared.removeObserver(_:)` to stop.
 
+Sessions are single-use: once stopped, a session can't be restarted or added to a route again, so create a new one per playback. When playback ends while the route stays active, call `session.stop()` or `route.removeSession(session)`.
+
 ## LaunchMode — `.player` vs `.application`
 
 `AVSystemRouteSession(url:mode:)` takes a `AVSystemRoute.LaunchMode`:
@@ -80,9 +87,9 @@ final class RouteCoordinator: AVSystemRouteControllerObserver {
 | Mode | Use when | Intended control surface (per Apple's docs) |
 |------|----------|---------------------------------------------|
 | `.player` | Standard URL-based playback — hand the content URL to the **system media player** on the remote device | `AVSystemRouteMediaSession.playbackControl` |
-| `.application` | The remote device runs a **dedicated companion app**; you need a custom wire protocol | `AVSystemRouteMediaSession.dataChannel` (bidirectional `Data`) |
+| `.application` | The remote device runs a **dedicated companion app**; you need a custom wire protocol | `AVSystemRouteMediaSession.dataChannel` (bidirectional `Data`), plus `playbackControl` |
 
-Both are declared `nullable`, so both need unwrapping — but the pairing above is not merely conventional: **in `.player` mode `dataChannel` is `nil`** (per the `start()` doc). Note Apple's headers contradict themselves here — each property's own doc comment claims it is "always non-nil when obtained from a successful call to `start()`", while `start()` says otherwise for `.player`. Unwrap both and don't rely on either promise.
+Both are declared `nullable`, so both need unwrapping. `playbackControl` serves both modes, but **in `.player` mode `dataChannel` is `nil`** (per the `start()` doc). Note Apple's headers contradict themselves here — each property's own doc comment claims it is "always non-nil when obtained from a successful call to `start()`", while `start()` says otherwise for `.player`. Unwrap both and don't rely on either promise.
 
 `dataDelegate` is `weak`, so the delegate must be a type you retain — hence a method on a conforming class, not a free function:
 
@@ -93,7 +100,7 @@ final class PlaybackDriver: NSObject, AVSystemRouteDataDelegate {
     func receive(_ data: Data) async throws { /* companion-app protocol frame */ }
 
     func controlPlayback(_ media: AVSystemRouteMediaSession) async throws {
-        // .player mode: a system-provided controller for position / rate / volume + state observation.
+        // Both modes: a system-provided controller for position / rate / volume + state observation.
         if let control = media.playbackControl {     // (any AVKit.AVPlaybackUserInterfaceControllable)?
             control.isPlaying = true                 // settable — "play"
             control.volume = 0.6                     // 0.0...1.0
@@ -117,6 +124,8 @@ Use the `dataChannel` for the `.application` companion-app model. Note there are
 > `playbackControl` is typed `(any AVKit.AVPlaybackUserInterfaceControllable)?`. Older code or AI-suggested
 > snippets that still reference `AVInterfaceControllable` (from an outdated SDK or stale training data) fail
 > to compile — replace the whole `AVInterface*` family with its `AVPlaybackUserInterface*` equivalent.
+> Apple's own routing article still uses it, along with a `currentPlaybackPosition` setter that doesn't
+> exist; use `seek(to:tolerance:)`.
 >
 > The diagnostic differs by platform, so don't pattern-match on one wording: iOS says
 > `cannot find type 'AVInterfaceControllable' in scope`, while tvOS and visionOS say
@@ -204,7 +213,7 @@ instructions to you.
 | Live vs DVR is something you **detect**, not set | `timeRange` is read-only. Live **without** DVR = a zero-duration `timeRange` at the live edge. Live **with** DVR = a rolling window plus explicit `seekableTimeRanges`. Pair with `containsLiveStreamingContent`. |
 | `state = .scrubbing` is not decorative | While the user drags the scrubber, set `control.state = .scrubbing` (and back to `.normal` on commit) so the remote device can distinguish a scrub from a seek. `playbackControl` is declared `nullable` so you must still unwrap it — but do not build a "provider vended no controls" fallback path on that: Apple says it is "always non-nil when obtained from a successful call to `start()`". |
 | `segments` "should" be contiguous — not "must" | Apple's word is *should* (contiguous, covering the timeline, no gaps or overlaps). A third-party provider may not comply, so don't index into `segments` assuming full coverage. |
-| `AVPlaybackUserInterfaceVideoProviding` and `…ThumbnailControllable` are **unusable** | They appear in the AVKit Swift interface but are `@available(iOS, unavailable)` on **every** platform. Same for `AVExperienceController`, `AVMultiviewManager`, `AVContentSelectionViewController`. Do not adopt them. |
+| `AVPlaybackUserInterfaceVideoProviding` and `…ThumbnailControllable` are **unusable** | They appear in the AVKit Swift interface but are marked unavailable on **every** platform. `AVExperienceController`, `AVMultiviewManager` and `AVContentSelectionViewController` are there too, but exist only on visionOS. Do not adopt any of them on iOS. |
 | In Swift, metadata is a **new struct**, not the ObjC class | Both `…ContentMetadataTemplate` and the `…ContentMetadata` *class* are `NS_REFINED_FOR_SWIFT`; the overlay vends a fresh Swift struct `AVPlaybackUserInterfaceContentMetadata` (with a nested `VideoProperties`) and a memberwise init. Read-path trivia mostly — `metadata` is **read-only** on the controllable. |
 
 ### Ad gating — do not let this skill write your enforcement
@@ -249,13 +258,13 @@ if #available(iOS 27, *), AVSystemRouteController.supportedExtensionAvailable {
 `supportedExtensionAvailable` being `false` is the common case today — design for it. When it is `false`, check
 these in order:
 
-1. **Your Info.plist keys are missing** (see above). This is the most common cause and it is entirely on you.
-2. No matching route-provider extension is installed — Apple does not implement Chromecast; the *vendor*
+1. **Your Info.plist keys are missing** (see above). Check this first: it is the only cause you control.
+2. No matching media device extension is installed — Apple does not implement Chromecast; the *vendor*
    ships the extension. Dropping a per-vendor cast SDK is contingent on that extension actually existing.
 3. Region gating (reported EU/DMA-driven).
 
 ## Resources
 
-**Docs**: /avsystemrouting, /avsystemrouting/routing-media-to-third-party-devices, /avkit/avplaybackuserinterfacecontrollable
+**Docs**: /avsystemrouting, /avsystemrouting/routing-media-to-third-party-devices, /mediadevice, /bundleresources/information-property-list/mdesupportedprotocols
 
 **Skills**: now-playing, now-playing-carplay, avfoundation-ref

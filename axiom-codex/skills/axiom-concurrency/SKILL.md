@@ -40,7 +40,7 @@ license: MIT
 | Core Data `context.perform` inside an @MainActor class (`@Sendable` block, never inherits the actor) | See axiom-data (skills/core-data.md) |
 | Combine `.map`/`.sink` crash from receive(on:) placement | See `skills/isolation-inheritance-diag.md` |
 | Delegate method crash from isolation inheritance (CLLocationManager, PHPhotoLibraryChangeObserver) | See `skills/isolation-inheritance-diag.md` |
-| PhotoKit `performChanges` block traps on PhotoKit's queue | See `skills/isolation-inheritance-diag.md` |
+| PhotoKit `performChanges` block mutates @MainActor state on PhotoKit's queue | See `skills/isolation-inheritance-diag.md` |
 | Actor reentrancy / stale state across await | See `skills/isolation-inheritance-diag.md` |
 | Swift Concurrency Instruments template | See `skills/concurrency-profiling.md` |
 | Actor contention diagnosis | See `skills/concurrency-profiling.md` |
@@ -82,7 +82,7 @@ digraph concurrency {
 ## Conflict Resolution
 
 **concurrency vs axiom-performance**: When app freezes or feels slow:
-1. **Try concurrency FIRST** — Main thread blocking is the #1 cause of UI freezes. Check for synchronous work on @MainActor before profiling.
+1. **Try concurrency FIRST** — A UI freeze means the main thread is blocked. Check for synchronous work on @MainActor before profiling.
 2. **Only use axiom-performance** if concurrency fixes don't help — Profile after ruling out obvious blocking.
 3. **To pin a specific freeze to app code**, see the Hang Window Workflow in axiom-performance (skills/hang-diagnostics.md) — re-scope `xcprof analyze` to the hang window with `--start-ms/--end-ms --user-binary` to surface the app-owned frame on the main thread.
 
@@ -102,7 +102,7 @@ digraph concurrency {
 - @concurrent attribute for forced background execution
 - Isolated conformances, main actor mode
 - 12 copy-paste patterns including delegate value capture, weak self in Tasks
-- Comprehensive decision tree for 7 common error messages
+- Comprehensive decision tree for 6 common error messages
 
 **API Reference** (`skills/swift-concurrency-ref.md`):
 - Actor definition, reentrancy, global actors, nonisolated
@@ -131,7 +131,7 @@ digraph concurrency {
 
 ## Automated Scanning
 
-**Concurrency audit** → `axiom-audit-concurrency` (5-phase semantic audit: maps isolation architecture, detects 8 anti-patterns, reasons about missing concurrency patterns, correlates compound risks, scores Swift 6.4 readiness)
+**Concurrency audit** → `axiom-audit-concurrency` (5-phase semantic audit: maps isolation architecture, detects 8 anti-patterns, reasons about missing concurrency patterns, correlates compound risks, scores readiness)
 
 ## Anti-Rationalization
 
@@ -140,12 +140,12 @@ digraph concurrency {
 | "Just add @MainActor and it'll work" | @MainActor has isolation inheritance rules. `skills/swift-concurrency.md` covers all patterns. |
 | "I'll use nonisolated(unsafe) to silence the warning" | Silencing warnings hides data races. `skills/swift-concurrency.md` shows the safe pattern. |
 | "It's just one async call" | Even single async calls have cancellation and isolation implications. |
-| "I know how actors work" | Actor reentrancy and isolation rules changed in Swift 6.2. |
-| "I'll fix the Sendable warnings later" | Sendable violations cause runtime crashes. Fix them now. |
-| "My Swift 6 build has zero warnings, so isolation is correct" | Static checking can't see SDK callbacks. Runtime checks crash anyway. `skills/isolation-inheritance-diag.md`. |
+| "I know how actors work" | Reentrancy lets state change across every `await`, and the isolation rules for `nonisolated async` changed in Swift 6.2. |
+| "I'll fix the Sendable warnings later" | Sendable violations are data races: crashes or corrupted state at runtime. Fix them now. |
+| "My Swift 6 build has zero warnings, so isolation is correct" | Static checking can't see SDK callbacks. They trap at runtime, or race silently where no check is emitted. `skills/isolation-inheritance-diag.md`. |
 | "I'll wrap the crash in `MainActor.assumeIsolated`" | `assumeIsolated` is a runtime trap, not a silencer. Wrong assumption = crash. |
-| "Combine is dead, just use async/await" | Combine has no deprecation notice. Rewriting working pipelines wastes time. See See axiom-uikit (skills/combine-patterns.md). |
-| "I'll use @unchecked Sendable to silence this" | You're hiding a data race from the compiler. It will crash in production. |
+| "Combine is dead, just use async/await" | Combine has no deprecation notice. Rewriting working pipelines wastes time. See axiom-uikit (skills/combine-patterns.md). |
+| "I'll use @unchecked Sendable to silence this" | You're hiding a data race from the compiler. It can crash or corrupt state in production. |
 | "This async function runs on a background thread" | Check its isolation, don't assume. A `@MainActor` async function runs entirely on the main actor, and `nonisolated async` runs on the caller's actor under `NonisolatedNonsendingByDefault` (Swift 6.2+; new Xcode projects set `SWIFT_APPROACHABLE_CONCURRENCY = YES`, the setting's own default is NO, and SwiftPM does not enable it) — those are the main-thread freezes. Without that setting `nonisolated async` hops to the global executor. `@concurrent` forces off-actor work either way. |
 
 ## Example Invocations

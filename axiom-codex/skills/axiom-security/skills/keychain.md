@@ -33,7 +33,7 @@ Use when you need to:
 Signs you're making this harder than it needs to be:
 
 - ❌ Using a keychain wrapper without understanding SecItem — Wrappers hide the 4-function model and the underlying error codes, which makes failures hard to debug. Quinn "The Eskimo!" of Apple DTS: "I recommend that you think twice before using a keychain wrapper." Learn the model first.
-- ❌ Storing tokens in UserDefaults or @AppStorage — These are unencrypted plist files, included in device backups. Credentials belong in the keychain. No exceptions.
+- ❌ Storing tokens in UserDefaults or @AppStorage — These are plist files with no encryption beyond the device's file protection, included in device backups. Credentials belong in the keychain. No exceptions.
 - ❌ Force-unwrapping SecItemCopyMatching results — The return type depends on which kSecReturn* flags you passed. A mismatch gives you a surprising type, not your data.
 - ❌ Not specifying kSecAttrAccessible — Defaults to kSecAttrAccessibleWhenUnlocked, which fails while the device is locked. If your app does background refresh, push processing, or VoIP, this will bite you.
 - ❌ Catching errSecDuplicateItem by deleting then re-adding — This creates a race condition and destroys metadata (creation date, access control). Use SecItemUpdate instead.
@@ -462,7 +462,7 @@ Without this flag (or `kSecAttrSynchronizable: true`) on macOS, items go into th
 
 | Rationalization | Why It Fails | Time Cost |
 |---|---|---|
-| "UserDefaults is fine for tokens, it's a private app" | UserDefaults is unencrypted on disk and included in backups. Apple says not to store sensitive information there. Keychain items are encrypted with keys the Secure Enclave protects. | 4-8 hours for a security incident response |
+| "UserDefaults is fine for tokens, it's a private app" | UserDefaults has no encryption beyond the device's file protection and is included in backups. Apple says not to store sensitive information there. Keychain items are encrypted with keys the Secure Enclave protects. | 4-8 hours for a security incident response |
 | "I'll wrap it in a KeychainHelper class to simplify things" | Wrappers abstract the 4-function model, hiding uniqueness and parameter block semantics. When they break, you debug the wrapper AND the keychain. | 2-4 hours debugging a wrapper bug vs 30 min learning SecItem |
 | "Delete then re-add is simpler than update" | Destroys creation date, access control settings, and persistent references. Creates a TOCTOU race if another process reads between delete and add. | 1-2 hours debugging intermittent failures |
 | "WhenUnlocked is secure enough" | Correct for UI-driven reads. Fatal for background refresh, push processing, silent notifications. errSecInteractionNotAllowed at 3 AM with no user to unlock. | 2-6 hours diagnosing a background failure that only reproduces on locked devices |

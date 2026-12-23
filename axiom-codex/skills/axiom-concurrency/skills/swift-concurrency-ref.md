@@ -38,7 +38,7 @@ Every actor's stored properties and methods are isolated to that actor. Access f
 ```swift
 actor Counter {
     var count = 0              // Isolated — external access requires await
-    let name: String           // let constants are implicitly nonisolated
+    let name: String           // Sendable let constants are nonisolated within the module
 
     init(name: String) {       // Actors get no memberwise init — declare one
         self.name = name
@@ -64,7 +64,7 @@ Opt out of isolation for synchronous access to non-mutable state.
 
 ```swift
 actor MyActor {
-    let id: UUID               // let constants are implicitly nonisolated
+    let id = UUID()            // let constants are implicitly nonisolated
 
     nonisolated var description: String {
         "Actor \(id)"          // Can only access nonisolated state
@@ -105,15 +105,24 @@ actor BankAccount {
 ```swift
 actor BankAccount {
     var balance: Double = 0
+    var isClosed = false
+
+    func deposit(_ amount: Double) -> Bool {
+        guard !isClosed else { return false }
+        balance += amount
+        return true
+    }
 
     func transfer(amount: Double, to other: BankAccount) async -> Bool {
-        guard balance >= amount else { return false }
-        balance -= amount
+        guard balance >= amount, !isClosed else { return false }
+        balance -= amount                 // Reserve the money before suspending
 
-        await other.deposit(amount)
+        let accepted = await other.deposit(amount)
 
-        // Re-check invariants after await if needed
-        return true
+        // Anything may have changed during the await. Act on current state,
+        // not on the balance checked above.
+        if !accepted { balance += amount }
+        return accepted
     }
 }
 ```
@@ -171,18 +180,23 @@ class MixedService {
 
 ### Actor Init
 
-Actor initializers are NOT isolated to the actor. You cannot call isolated methods from init.
+A **synchronous** actor initializer is not isolated to the actor, so it can set stored properties but cannot call isolated methods. An `async` initializer becomes isolated once every stored property is set, and can call them.
 
 ```swift
 actor DataManager {
     var data: [String] = []
 
     init() {
-        // Cannot call isolated methods here
-        // self.loadDefaults()  // ERROR: actor-isolated method in non-isolated init
+        // self.loadDefaults()  // ERROR: call to actor-isolated instance method 'loadDefaults()'
+        //                      // in a synchronous nonisolated context
     }
 
-    // Use a factory method instead
+    // Isolated after initialization, so this is allowed
+    init(preloaded: Bool) async {
+        if preloaded { loadDefaults() }
+    }
+
+    // Or use a factory method
     static func create() async -> DataManager {
         let manager = DataManager()
         await manager.loadDefaults()
@@ -201,10 +215,10 @@ actor DataManager {
 |---|---|---|
 | Actor reentrancy | State changes between awaits | Re-check state after each await |
 | nonisolated accessing isolated state | Compiler error | Remove nonisolated or make property nonisolated |
-| Calling actor method from sync context | "Expression is 'async'" | Wrap in Task {} or make caller async |
+| Calling actor method from sync context | "Call to actor-isolated instance method 'x()' in a synchronous nonisolated context" | Wrap in Task {} or make caller async |
 | Global actor inheritance | Subclass inherits @MainActor | Be intentional about which methods need isolation |
-| Actor init not isolated | Can't call isolated methods in init | Use factory method or populate after init |
-| Actor protocol conformance | "Non-isolated" conformance error | Use nonisolated for protocol methods, or isolated conformance (Swift 6.2+) |
+| Synchronous actor init not isolated | Can't call isolated methods in init | Use an `async` init, a factory method, or populate after init |
+| Actor protocol conformance | "Conformance of 'A' to protocol 'P' crosses into actor-isolated code and can cause data races" | Use nonisolated for protocol methods. Isolated conformances (Swift 6.2+) are for global-actor types such as `@MainActor` classes, not actors |
 | Using actor for ViewModel | @Published won't work, UI updates require await | Use @MainActor class for UI-facing code, actor only for non-UI shared state |
 | GCD queue-hopping inside actor | Breaks isolation guarantees, risks thread explosion | Remove GCD — actor isolation already serializes access |
 
@@ -217,39 +231,27 @@ When you might implement a custom executor:
 - You need to bridge an actor's work to a specific dispatch queue your team controls
 - You're implementing an actor that must run on a particular thread (e.g., a graphics actor pinned to a specific GPU queue)
 
-Conform to `SerialExecutor` and expose it from your actor via `unownedExecutor`:
+To pin an actor to a queue you need no executor type of your own. `DispatchSerialQueue` already conforms to `SerialExecutor`, so expose it through `unownedExecutor`:
 
 ```swift
-final class CustomExecutor: SerialExecutor {
-    private let queue: DispatchQueue
-
-    init(queue: DispatchQueue) { self.queue = queue }
-
-    func enqueue(_ job: UnownedJob) {
-        queue.async {
-            job.runSynchronously(on: self.asUnownedSerialExecutor())
-        }
-    }
-
-    func asUnownedSerialExecutor() -> UnownedSerialExecutor {
-        UnownedSerialExecutor(ordinary: self)
-    }
-}
+import Dispatch
 
 actor PinnedWorker {
-    private let executor: CustomExecutor
+    private let queue: DispatchSerialQueue
 
-    init(queue: DispatchQueue) {
-        self.executor = CustomExecutor(queue: queue)
+    init(label: String) {
+        self.queue = DispatchSerialQueue(label: label)
     }
 
     nonisolated var unownedExecutor: UnownedSerialExecutor {
-        executor.asUnownedSerialExecutor()
+        queue.asUnownedSerialExecutor()
     }
 
     func doWork() { /* runs on `queue` */ }
 }
 ```
+
+Never wrap a plain `DispatchQueue` parameter in your own `SerialExecutor`: a caller can pass a concurrent queue, and the actor then runs two jobs at once. Write a custom `SerialExecutor` only for a scheduler that isn't a dispatch queue.
 
 **For most app code, never reach for custom executors.** They're a footgun — get one wrong and you'll see deadlocks, priority inversions, or unbounded thread growth. The default executor is well-tuned for general-purpose work.
 
@@ -259,7 +261,7 @@ actor PinnedWorker {
 
 ### Automatic Sendable Conformance
 
-Value types are Sendable when all stored properties are Sendable.
+Structs and enums whose stored values are all Sendable are inferred Sendable when they are not `public` (or are `@frozen`). A `public` type must declare the conformance.
 
 ```swift
 // Structs: Sendable when all stored properties are Sendable
@@ -322,7 +324,7 @@ final class ThreadSafeCache: @unchecked Sendable {
 ```
 
 #### Requirements for @unchecked Sendable
-- Class must be `final`
+- Class should be `final`: the compiler doesn't require it here, but a subclass could add unprotected state
 - All mutable state must be protected by a synchronization primitive (lock, queue, Mutex)
 - You are responsible for correctness — the compiler will not check
 
@@ -344,17 +346,19 @@ extension Box: Sendable where T: Sendable {}
 
 ### sending Parameter Modifier (SE-0430)
 
-Transfer ownership of a value across isolation boundaries. The caller gives up access.
+Transfer a non-Sendable value across isolation boundaries. The caller gives up access. On a Sendable type the modifier has no effect: the caller can keep using the value.
 
 ```swift
-func process(_ value: sending String) async {
-    // Caller can no longer access value after this call
-    await store(value)
+final class ImageDecoder { var scale = 1.0 }        // Non-Sendable
+
+func handOff(_ decoder: sending ImageDecoder) async {
+    await manager.accept(decoder)                   // accept(_: sending ImageDecoder)
 }
 
-// Useful for transferring non-Sendable types when caller won't use them again
-func handOff(_ connection: sending NetworkConnection) async {
-    await manager.accept(connection)
+func start() async {
+    let decoder = ImageDecoder()
+    await handOff(decoder)
+    // decoder.scale = 2   // ERROR: sending 'decoder' risks causing data races
 }
 ```
 
@@ -364,9 +368,9 @@ Control the strictness of Sendable checking in Xcode:
 
 | Setting | Value | Behavior |
 |---|---|---|
-| `SWIFT_STRICT_CONCURRENCY` | `minimal` | Only explicit Sendable annotations checked |
-| `SWIFT_STRICT_CONCURRENCY` | `targeted` | Inferred Sendable + closure checking |
-| `SWIFT_STRICT_CONCURRENCY` | `complete` | Full strict concurrency (Swift 6 default) |
+| `SWIFT_STRICT_CONCURRENCY` | `minimal` | Sendable checked only where explicitly adopted; isolation checked where code has adopted concurrency (default in Swift 5 mode) |
+| `SWIFT_STRICT_CONCURRENCY` | `targeted` | Sendable and isolation both checked wherever code has adopted concurrency |
+| `SWIFT_STRICT_CONCURRENCY` | `complete` | Both checked throughout the module (always on in the Swift 6 language mode) |
 
 ### Pulling Sendable Pieces Out of a Non-Sendable Type
 
@@ -377,13 +381,20 @@ When you need data from a non-Sendable type (typically an `NSObject` subclass or
 final class LegacyImageRecord: NSObject {       // Inherits from NSObject; non-Sendable
     @objc dynamic var title: String
     @objc dynamic var url: URL
-    @objc dynamic var thumbnailCache: NSCache<NSString, UIImage>   // Mutable shared state
+    @objc dynamic var thumbnailCache = NSCache<NSString, UIImage>()   // Mutable shared state
+
+    init(title: String, url: URL) {
+        self.title = title
+        self.url = url
+    }
 }
 
 actor ImageCatalog {
-    func info(for id: String) -> LegacyImageRecord {  // ❌ Can't return non-Sendable across actor
-        ...
-    }
+    private var records: [String: LegacyImageRecord] = [:]
+
+    // Declares fine, but every call from outside the actor is an error:
+    // "non-Sendable 'LegacyImageRecord?'-typed result can not be returned from actor-isolated ..."
+    func record(for id: String) -> LegacyImageRecord? { records[id] }
 }
 
 // ✅ Send only the Sendable pieces
@@ -402,15 +413,15 @@ actor ImageCatalog {
 }
 ```
 
-This pattern lets you keep legacy non-Sendable types encapsulated within their isolation domain while still surfacing useful information to the rest of the program. Foundation uses this extensively during its own concurrency adoption — most consumers of Foundation types only need string/numeric/date pieces, not the whole reference object.
+This pattern lets you keep legacy non-Sendable types encapsulated within their isolation domain while still surfacing useful information to the rest of the program. Apple's Foundation team describes using it in its own concurrency adoption.
 
 ### Sendable Gotcha Table
 
 | Gotcha | Symptom | Fix |
 |---|---|---|
-| Class can't be Sendable | "Class cannot conform to Sendable" | Make final + immutable, or @unchecked Sendable with locks |
-| Closure captures non-Sendable | "Capture of non-Sendable type" | Copy value before capture, or make type Sendable |
-| Protocol can't require Sendable | Generic constraints complex | Use `where T: Sendable` |
+| Class can't be Sendable | "Non-final class 'C' cannot conform to the 'Sendable' protocol" | Make final + immutable, or @unchecked Sendable with locks |
+| Closure captures non-Sendable | "Capture of 'x' with non-Sendable type 'T' in a '@Sendable' closure" | Copy the Sendable pieces before capture, or make type Sendable |
+| Every conformer must cross isolation | `any P` values rejected at the boundary | Refine it: `protocol P: Sendable`, or constrain with `where T: P & Sendable` |
 | @unchecked Sendable hides bugs | Data races at runtime | Only use when lock/queue guarantees safety |
 | Array/Dictionary conditional | Collection is Sendable only if Element is | Ensure element types are Sendable |
 
@@ -509,25 +520,24 @@ Nesting is safe: an inner shield popping leaves the outer one installed.
 #### Detecting a shield: `hasActiveCancellationShield` (OS27)
 
 `Task.hasActiveCancellationShield` (static) and `UnsafeCurrentTask.hasActiveCancellationShield`
-(instance) report whether the **current task** has a shield installed. Use it in library code whose
-cancellation contract changes under a shield — for example, to refuse to enter a poll loop that
-could never terminate:
+(instance) report whether the **current task** has a shield installed. Apple documents it for
+debugging and says it "should not be used in regular control flow". Assert on it; don't branch on
+it. For example, catch a caller who shields a poll loop that could then never terminate:
 
 ```swift
 @available(anyAppleOS 27, *)
 func drainUntilCancelled() async {
-    guard !Task.hasActiveCancellationShield else {
-        assertionFailure("drainUntilCancelled polls Task.isCancelled; a shield would hang it")
-        return
-    }
+    assert(!Task.hasActiveCancellationShield,
+           "drainUntilCancelled polls Task.isCancelled; a shield would hang it")
     while !Task.isCancelled { await Task.yield() }
 }
 ```
 
-**It is per-task, not per-region.** A structured child running inside the parent's shielded region
-reports `hasActiveCancellationShield == false` — it has no shield of its own — even though it *does*
-observe `isCancelled == false` while the region is active. Do not use it to ask "is cancellation
-currently masked for me"; it answers only "did *this* task install a shield".
+**It is per-task, not per-region.** Child tasks don't inherit the shield, so a child of a group
+created inside the shielded region reports `hasActiveCancellationShield == false` even though it
+starts with `isCancelled == false`. Do not use it to ask "is cancellation currently masked for me";
+it answers only "did *this* task install a shield". Shielding just the `addTask` call doesn't
+protect the child either: install the shield inside the child's closure.
 
 ### Task.sleep
 
@@ -561,7 +571,7 @@ for i in 0..<1_000_000 {
 |---|---|
 | `.userInitiated` | Direct user action, visible result |
 | `.high` | Same as .userInitiated |
-| `.medium` | Default when not specified |
+| `.medium` | The default priority. A plain `Task {}` inherits its creator's priority instead |
 | `.low` | Prefetching, non-urgent work |
 | `.utility` | Same as .low — long computation, progress shown |
 | `.background` | Maintenance, cleanup, not time-sensitive |
@@ -589,19 +599,19 @@ enum RequestContext {
 // Set values for a scope
 RequestContext.$requestID.withValue("req-123") {
     RequestContext.$userID.withValue("user-456") {
-        // Both values available here and in child tasks
+        // Both values available here, in child tasks, and in Task {}
         Task {
-            print(RequestContext.requestID)  // "req-123"
-            print(RequestContext.userID)     // "user-456"
+            print(RequestContext.requestID ?? "none")  // req-123
+            print(RequestContext.userID ?? "none")     // user-456
         }
     }
 }
 
 // Outside scope — values are nil
-print(RequestContext.requestID)  // nil
+print(RequestContext.requestID ?? "none")  // none
 ```
 
-**Propagation rules**: `@TaskLocal` values propagate to child tasks created with `Task {}`. They do NOT propagate to `Task.detached {}`.
+**Propagation rules**: child tasks (`async let`, task groups) inherit `@TaskLocal` values. `Task {}` is not a child task, but it copies the current values when it is created. `Task.detached {}` gets none.
 
 ### Task Timeout Pattern
 
@@ -621,13 +631,13 @@ func withTimeout<T: Sendable>(
         guard let result = try await group.next() else {
             throw TimeoutError()
         }
-        group.cancelAll()  // Cancel the loser — without this it keeps running
+        group.cancelAll()  // Cancel the loser — without this the group waits for it
         return result
     }
 }
 ```
 
-`group.cancelAll()` is critical. Without it, the losing task (either the timeout or the operation) continues running until the group scope exits.
+`group.cancelAll()` is critical. A group can't return until every child finishes, so without it a fast operation still waits out the full timeout. On the timeout path the thrown error leaves the group body, which cancels the operation for you. Cancellation is cooperative either way: an operation that ignores it still delays the return.
 
 ### Task Retain Cycles
 
@@ -674,7 +684,7 @@ Don't rely on thread identity for correctness — tasks move between threads at 
 | Task.detached loses actor context | "Not isolated to MainActor" | Use Task {} when you need actor isolation |
 | Capturing self in stored Task | Retain cycle, deinit never called | Use [weak self] for long-lived or stored tasks |
 | Assuming async = background | Code stays on calling actor | Use @concurrent to force background execution |
-| TaskLocal not propagated | Value is nil in detached task | TaskLocal only propagates to child tasks, not detached |
+| TaskLocal not propagated | Value is nil in detached task | Use `Task {}` or a child task; detached tasks get no task-locals |
 | Task priority inversion | Low-priority task blocks high-priority | System handles most cases; avoid awaiting low-priority from high |
 | Thread.current in async context | Compiler error in Swift 6 mode | Don't rely on thread identity — use isolation domains |
 
@@ -695,7 +705,7 @@ async let config = loadConfig()
 let (imgs, meta, cfg) = try await (images, metadata, config)
 ```
 
-**Semantics**: If one `async let` throws, the others are cancelled. All must complete (or be cancelled) before the enclosing scope exits.
+**Semantics**: An `async let` failure surfaces when you await that binding, not when it happens. If the error then leaves the scope, the bindings you haven't awaited are cancelled. All must finish, cancelled or not, before the scope exits.
 
 ### TaskGroup — Non-Throwing
 
@@ -782,33 +792,32 @@ extension NotificationCenter {
 
 ```swift
 await withTaskGroup(of: Data.self) { group in
-    // Add tasks conditionally
-    group.addTaskUnlessCancelled {
+    // Add a task conditionally. Returns false if the group is already cancelled
+    let added = group.addTaskUnlessCancelled {
         await fetchData()
     }
-
-    // Cancel remaining tasks
-    group.cancelAll()
-
-    // Wait without collecting
-    await group.waitForAll()
+    guard added else { return }
 
     // Iterate one at a time
     while let result = await group.next() {
         process(result)
+        if isDone(result) { group.cancelAll() }   // Cancel remaining tasks
     }
 }
 ```
+
+`await group.waitForAll()` waits without giving you the results. It consumes them, so `next()` returns `nil` afterwards.
 
 ### Task Tree Semantics
 
 Structured concurrency forms a tree:
 - **Parent cancellation cancels all children** — cancelling a task cancels all `async let` and TaskGroup children
-- **Child error propagates to parent** — in throwing groups, a child error cancels siblings and propagates up
+- **Child error propagates to parent when awaited** — in a throwing group, a child's error is thrown from `next()` or the `for try await` loop. Siblings are cancelled only when that error leaves the group body, so catching it inside keeps them running. Discarding throwing groups are the exception: the first child error cancels the group at once
 - **All children must complete before parent returns** — the scope awaits all children, even cancelled ones
 
 ```swift
-// If fetchImages() throws, fetchMetadata() is automatically cancelled
+// If fetchImages() throws, awaiting it rethrows and fetchMetadata() is then cancelled.
+// The reverse isn't true: images is awaited first, so a metadata failure waits its turn.
 async let images = fetchImages()
 async let metadata = fetchMetadata()
 let result = try await (images, metadata)
@@ -819,7 +828,7 @@ let result = try await (images, metadata)
 For large input sets (thousands of files, large API result lists, big migration batches), the naive "spawn one Task per item" pattern is rarely optimal:
 
 - The cooperative thread pool has a fixed size (typically core count). 10,000 tasks don't get 10,000 threads — they queue up and add scheduling overhead.
-- Each task allocates context (stack, task-locals, isolation tracking). For trivial work, the overhead dwarfs the actual computation.
+- Each task allocates its own context (async frames, captured values, task-locals). For trivial work, the overhead dwarfs the actual computation.
 - Memory pressure: keeping 10,000 in-flight task contexts alive while results accumulate can spike memory.
 
 **Profile first.** The naive approach may be fine for your scale. If it's not, batch:
@@ -847,7 +856,7 @@ func processAll(_ items: [Item], concurrency: Int = 8) async throws {
 }
 ```
 
-Match `concurrency` to the work's profile: 2–4 for CPU-bound work, 8–16 for I/O-bound, much higher (32+) only if you've measured.
+Match `concurrency` to the work's profile. For CPU-bound work, more than `ProcessInfo.processInfo.activeProcessorCount` gains nothing. I/O-bound work can go higher, limited by the server or disk. Pick the number by measuring.
 
 ### Structured Concurrency Gotcha Table
 
@@ -855,9 +864,9 @@ Match `concurrency` to the work's profile: 2–4 for CPU-bound work, 8–16 for 
 |---|---|---|
 | async let never awaited | The child still starts, then is implicitly cancelled and awaited at scope exit; the only signal is `initialization of immutable value 'x' was never used` (#NoUsage) | Await the binding, or use withDiscardingTaskGroup |
 | TaskGroup accumulating memory | Memory grows with 10K+ tasks | Process results as they arrive, don't collect all |
-| Capturing mutable state in addTask | "Mutation of captured var" | Use let binding or actor |
+| Capturing mutable state in addTask | "Mutation of captured var 'x' in concurrently-executing code" | Use let binding or actor |
 | Not handling partial failure | Some tasks succeed, some fail | Use group.next() and handle errors individually |
-| Returning from group early | Remaining tasks still run | Call group.cancelAll() before returning |
+| Returning from group early | The group still waits for remaining tasks | Call group.cancelAll() before returning |
 
 ---
 
@@ -917,30 +926,29 @@ do {
 
 ```swift
 let stream = AsyncStream<Value> { continuation in
+    // Set this first. finish() consumes the handler, so one set afterwards never runs
+    continuation.onTermination = { @Sendable termination in
+        switch termination {
+        case .cancelled:
+            cleanup()        // Consumer was cancelled
+        case .finished:
+            finalCleanup()   // finish() was called
+        @unknown default:
+            break
+        }
+    }
+
     // Emit a value
     continuation.yield(value)
 
     // End the stream normally
     continuation.finish()
-
-    // Cleanup when consumer cancels or stream ends
-    continuation.onTermination = { @Sendable termination in
-        switch termination {
-        case .cancelled:
-            cleanup()
-        case .finished:
-            finalCleanup()
-        @unknown default:
-            break
-        }
-    }
 }
 
 // For throwing streams
-let stream = AsyncThrowingStream<Value, Error> { continuation in
+let throwingStream = AsyncThrowingStream<Value, Error> { continuation in
     continuation.yield(value)
-    continuation.finish()                  // Normal end
-    continuation.finish(throwing: error)   // End with error
+    continuation.finish(throwing: error)   // End with error, or finish() for a normal end
 }
 ```
 
@@ -1051,12 +1059,12 @@ for try await line in FileHandle.standardInput.bytes.lines {
 
 | Gotcha | Symptom | Fix |
 |---|---|---|
-| Continuation yielded after finish | Runtime warning, value lost | Track finished state, guard before yield |
+| Continuation yielded after finish | Value silently dropped; `yield` returns `.terminated` | Check the `YieldResult` and stop producing |
 | Stream never finishing | for-await loop hangs forever | Always call continuation.finish() in all code paths |
 | No onTermination handler | Resource leak when consumer cancels | Set continuation.onTermination for cleanup |
 | Unbounded buffer | Memory growth under load | Use .bufferingNewest(N) or .bufferingOldest(N) |
-| Multiple consumers | Only first consumer gets values | AsyncStream is single-consumer; create separate streams per consumer |
-| for-await on MainActor | UI freezes waiting for values | Use Task {} to consume off the main path |
+| Multiple consumers | Each value goes to only one of them; `AsyncThrowingStream` traps ("attempt to await next() on more than one task") | Create a separate stream per consumer |
+| for-await on MainActor | Waiting doesn't freeze the UI (the task suspends), but slow work in the loop body does | Move the body's heavy work into a `@concurrent` function |
 
 ---
 
@@ -1097,7 +1105,7 @@ func processData() async {
 Assert that code is already running on the main actor. Crashes at runtime if the assertion is false.
 
 ```swift
-func legacyCallback() {
+nonisolated func legacyCallback() {    // Method of a @MainActor class
     // We KNOW this is called on main thread (UIKit guarantee)
     MainActor.assumeIsolated {
         self.viewModel.update()    // Access @MainActor state
@@ -1114,7 +1122,7 @@ Opt out of the enclosing actor's isolation.
 ```swift
 @MainActor
 class ViewModel {
-    let id: UUID                           // Implicitly nonisolated (let)
+    let id = UUID()                        // Implicitly nonisolated (let)
 
     nonisolated var analyticsID: String {   // Explicitly nonisolated
         id.uuidString
@@ -1143,13 +1151,17 @@ Suppress concurrency warnings for pre-concurrency APIs during migration.
 // Suppress warnings for entire module
 @preconcurrency import MyLegacyFramework
 
-// Suppress for specific protocol conformance
+// Suppress the isolation mismatch for one conformance
+@MainActor
 class MyDelegate: @preconcurrency SomeLegacyDelegate {
     func delegateCallback() {
-        // No Sendable warnings for this conformance
+        // Main-actor code satisfying a nonisolated requirement.
+        // Checked at runtime instead: traps if called off-main
     }
 }
 ```
+
+On a type with no isolation of its own the conformance form does nothing, and the compiler warns that it has no effect.
 
 ### #isolation (Swift 6.0+)
 
@@ -1191,7 +1203,7 @@ func process(
 }
 ```
 
-**Why `_ = isolation` is required**: Per SE-0420, `Task` closures only inherit isolation when a non-optional binding of an isolated parameter is captured by the closure. The `_ = isolation` statement forces this capture. Without it, the Task runs on the default executor and the non-Sendable capture is a compiler error.
+**Why `_ = isolation` is required**: Per SE-0420, a `Task` closure inherits a parameter's isolation only when the closure captures the isolated parameter (or a non-optional binding of it). The `_ = isolation` statement forces this capture. Without it, the closure is nonisolated and the non-Sendable capture is a compiler error.
 
 **When to use**: Spawning Tasks that work with non-Sendable delegate objects, fire-and-forget async work that needs access to caller's state, or bridging callback-based APIs while keeping delegates alive.
 
@@ -1199,7 +1211,7 @@ func process(
 
 | Gotcha | Symptom | Fix |
 |---|---|---|
-| MainActor.run from MainActor | Unnecessary hop, potential deadlock risk | Check context or use assumeIsolated |
+| MainActor.run from MainActor | Redundant: you are already on it (no deadlock) | Call the code directly |
 | nonisolated(unsafe) data race | Crash at runtime, corrupted state | Use proper isolation or Mutex |
 | @preconcurrency hiding real issues | Runtime crashes in production | Migrate to proper concurrency before shipping |
 | #isolation not available pre-6.0 | Compiler error | Use traditional @MainActor annotation |
@@ -1262,12 +1274,12 @@ continuation.resume(with: result)    // Result<T, Error>
 ### Resume-Exactly-Once Rule
 
 A continuation MUST be resumed exactly once:
-- **Resuming twice** crashes with `"Continuation already resumed"` (checked) or undefined behavior (unsafe)
-- **Never resuming** causes the awaiting task to hang forever — a silent leak
+- **Resuming twice** crashes with `SWIFT TASK CONTINUATION MISUSE: <function> tried to resume its continuation more than once` (checked) or is undefined behavior (unsafe)
+- **Never resuming** causes the awaiting task to hang forever. A checked continuation logs `SWIFT TASK CONTINUATION MISUSE: <function> leaked its continuation without resuming it` when it is deallocated; an unsafe one is silent
 
 ```swift
-// DANGEROUS: callback might not be called
-func riskyBridge() async throws -> Data {
+// Cover every path, including "no data and no error"
+func bridge() async throws -> Data {
     try await withCheckedThrowingContinuation { continuation in
         api.fetch { data, error in
             if let error {
@@ -1278,8 +1290,7 @@ func riskyBridge() async throws -> Data {
                 continuation.resume(returning: data)
                 return
             }
-            // BUG: if both are nil, continuation is never resumed
-            // Fix: add a fallback
+            // Without this fallback, a call with both nil never resumes
             continuation.resume(throwing: BridgeError.noResponse)
         }
     }
@@ -1289,12 +1300,14 @@ func riskyBridge() async throws -> Data {
 ### Bridging Delegates
 
 ```swift
-class LocationBridge: NSObject, CLLocationManagerDelegate {
+@MainActor
+class LocationBridge: NSObject, @MainActor CLLocationManagerDelegate {
     private var continuation: CheckedContinuation<CLLocation, Error>?
-    private let manager = CLLocationManager()
+    private let manager = CLLocationManager()   // Created on main, so callbacks arrive on main
 
     func requestLocation() async throws -> CLLocation {
-        try await withCheckedThrowingContinuation { continuation in
+        continuation?.resume(throwing: CancellationError())   // Never drop a pending continuation
+        return try await withCheckedThrowingContinuation { continuation in
             self.continuation = continuation
             manager.delegate = self
             manager.requestLocation()
@@ -1302,7 +1315,8 @@ class LocationBridge: NSObject, CLLocationManagerDelegate {
     }
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        continuation?.resume(returning: locations[0])
+        guard let location = locations.last else { return }   // Most recent is last
+        continuation?.resume(returning: location)
         continuation = nil     // Prevent double resume
     }
 
@@ -1330,29 +1344,39 @@ func fastBridge() async -> Data {
 
 **Use checked continuations during development, switch to unsafe only after thorough testing and when profiling shows the check is a bottleneck.**
 
-### Single-Resume `Continuation` (OS27 — limited through 27.3)
+### Single-Resume `Continuation` (OS27)
 
 Swift 6.4 adds `withContinuation`, vending a `~Copyable` `Continuation` whose `resume` methods are `consuming` — so a **double-resume is a build error** (`'c' consumed more than once`) rather than a runtime crash. It is the statically-checked successor to `withCheckedContinuation`.
 
-**Not a drop-in replacement through 27.3.** Because the continuation is `~Copyable`, resuming it from an `@escaping` callback does not compile — `noncopyable 'c' cannot be consumed when captured by an escaping closure or borrowed by a non-Escapable type` — which is exactly the delegate / completion-handler bridging that `withCheckedContinuation` is for. Only synchronous resume inside the `withContinuation` body works today; never-resuming is **not** diagnosed.
+Never resuming is not a compile error, but it isn't silent either: if the continuation is dropped without being resumed, the program traps.
+
+**Not a drop-in replacement for closure callbacks (Xcode 27.3).** Because the continuation is `~Copyable`, resuming it from an `@escaping` callback does not compile — `noncopyable 'c' cannot be consumed when captured by an escaping closure or borrowed by a non-Escapable type`. You can resume it in the body, or store it in a class and take it back out from a delegate callback:
 
 ```swift
 @available(anyAppleOS 27, *)
-func value() async -> Int {
-    await withContinuation { (c: consuming Continuation<Int, Never>) in
-        c.resume(returning: 42)                       // OK — resumed in-body
-        // mgr.fetch { v in c.resume(returning: v) }  // ✗ won't compile: escaping capture
+final class ScanBridge {
+    private var pending: Continuation<Int, Never>?
+
+    func value() async -> Int {
+        await withContinuation { (c: consuming Continuation<Int, Never>) in
+            self.pending = consume c
+            // scanner.fetch { v in c.resume(returning: v) }  // ✗ won't compile: escaping capture
+        }
+    }
+
+    func didScan(_ value: Int) {                  // Delegate callback
+        if let c = pending.take() { c.resume(returning: value) }   // take() leaves nil behind
     }
 }
 ```
 
-Keep `withCheckedContinuation` for real callback bridging: Xcode 27.3 ships with the escaping-closure limitation (probed at SIL). On a newer toolchain, compile the commented escaping line before relying on it.
+For a completion-handler closure, keep `withCheckedContinuation`, or wrap the value in `CheckedContinuation(c)`, which is copyable and can be captured.
 
 ### Continuation Gotcha Table
 
 | Gotcha | Symptom | Fix |
 |---|---|---|
-| Resume called twice | "Continuation already resumed" crash | Set continuation to nil after resume |
+| Resume called twice | "tried to resume its continuation more than once" crash | Set continuation to nil after resume |
 | Resume never called | Task hangs indefinitely | Ensure all code paths resume — including error/nil cases |
 | Capturing continuation | Continuation escapes scope | Store in property, ensure single resume |
 | Unsafe continuation in debug | No diagnostics for misuse | Use withCheckedContinuation during development |
@@ -1469,9 +1493,9 @@ let observer = NotificationCenter.default.addObserver(
 // Must remove observer in deinit
 
 // AFTER
-let task = Task {
+let task = Task { @MainActor in   // Notification isn't Sendable: consume it on the actor that handles it
     for await notification in NotificationCenter.default.notifications(named: .didUpdate) {
-        await handleUpdate(notification)
+        handleUpdate(notification)
     }
 }
 // Cancel task in deinit — no manual observer removal needed
@@ -1493,7 +1517,7 @@ This still hands you an untyped `Notification`. For notifications a **framework*
 The payoff is clearest on keyboard avoidance — the most-written notification boilerplate in iOS:
 
 ```swift
-// BEFORE — three casts, each of which can silently fail
+// BEFORE — two casts, each of which can silently fail
 NotificationCenter.default.addObserver(forName: UIResponder.keyboardWillShowNotification,
                                        object: nil, queue: .main) { note in
     guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
@@ -1514,7 +1538,7 @@ func observeKeyboard(on screen: UIScreen) -> NotificationCenter.ObservationToken
 
 `KeyboardWillShowMessage` also carries `beginFrame`, `animationCurve`, `isLocal`, and `screen`. Do **not** reach for `UIScreen.main` as the subject — it is deprecated in iOS 26; take the screen from context (`view.window?.windowScene?.screen`).
 
-**The isolation win is compiler-visible, not stylistic.** The BEFORE block warns — *"call to main actor-isolated global function in a synchronous nonisolated context"* — because `queue: .main` schedules on the main *thread* without making the closure main-actor *isolated*. The AFTER block compiles clean: `MainActorMessage` observers are `@MainActor` by signature, so the hop is expressed in the type system instead of assumed.
+**The isolation win is compiler-visible, not stylistic.** The BEFORE block warns — *"call to main actor-isolated global function 'animate(to:over:)' in a synchronous nonisolated context"* — because `queue: .main` schedules on the main *thread* without making the closure main-actor *isolated*. The AFTER block compiles clean: `MainActorMessage` observers are `@MainActor` by signature, so the hop is expressed in the type system instead of assumed.
 
 **`AsyncMessage` as a stream** — the typed replacement for `notifications(named:)`:
 
@@ -1537,16 +1561,16 @@ func watchPowerState() async {
 
 #### Coverage — check before you migrate
 
-The protocols are **iOS 26**, but each framework adopts them separately, and a framework that has not adopted them has no typed API to migrate to. Conforming frameworks as of 27:
+The protocols are **iOS 26**, but each framework adopts them separately, and a framework that has not adopted them has no typed API to migrate to. Conforming frameworks as of the 27.3 SDKs:
 
 | Cycle | Frameworks |
 |---|---|
-| 26 | UIKit (72 messages — all keyboard, app lifecycle, orientation, accessibility status), Foundation (31 — `ProcessInfo` power/thermal, `UndoManager`, `NSMetadataQuery`), GameController, HealthKit, EventKit, ManagedSettings, LiveCommunicationKit, AVFoundation (playback only, from 26.4) |
-| 27 | Adds Accessibility, AVFAudio, CoreData, CoreTelephony, ExternalAccessory, MessageUI |
+| 26 | UIKit (72 messages — all keyboard, app lifecycle, orientation, accessibility status), Foundation (31 — `ProcessInfo` power/thermal, `UndoManager`, `NSMetadataQuery`), GameController, HealthKit (from 26.4), EventKit, ManagedSettings (from 26.5), LiveCommunicationKit, AVFoundation (playback only, from 26.4). macOS: AppKit, iTunesLibrary |
+| 27 | Adds Accessibility, AVFAudio, CoreData, CoreTelephony, ExternalAccessory, MessageUI. macOS: most of AppKit's messages, CoreMedia |
 
 **AVFoundation's single conformer is playback-side** (`AVPlayerInterstitialEventMonitor.ScheduleRequestCompleted`, 26.4). **Capture has none** — `AVCaptureSession` interruption and runtime-error notifications are still untyped, as is all of PhotoKit. For those, keep `notifications(named:)`; there is nothing typed to adopt.
 
-**Custom types**: conform your own payload to either protocol. Interop with existing `Notification` posters is what Apple calls "optional interoperability", and it works by **conversion**, not by sharing a post — `makeMessage(_:)` reads a `Notification`'s `userInfo` into your typed properties, and `makeNotification(_:)` writes them back out. Supply both and an observer of your message type receives posts made the old way, and vice versa, so migration can be incremental.
+**Custom types**: conform your own payload to either protocol. Interop with existing `Notification` posters is optional, and it works by **conversion**, not by sharing a post — `makeMessage(_:)` reads a `Notification`'s `userInfo` into your typed properties, and `makeNotification(_:)` writes them back out. Supply both and an observer of your message type receives posts made the old way, and vice versa, so migration can be incremental.
 
 All three requirements have **default implementations**, which is the trap: take the default `name` and it will not match your existing `Notification.Name`, so the bridge silently never connects. Declaring `static var name` explicitly is what wires a typed message to notifications already being posted.
 
@@ -1603,10 +1627,10 @@ await withTaskGroup(of: Void.self) { group in
 |---|---|---|
 | DispatchQueue.sync to actor | Deadlock potential | Remove .sync, use await |
 | Global dispatch to actor contention | Slowdown from serialization | Profile with Concurrency Instruments |
-| Legacy delegate + Sendable | "Cannot conform to Sendable" | Use @preconcurrency import or @MainActor isolation |
+| Legacy delegate + @MainActor class | "Conformance ... crosses into main actor-isolated code and can cause data races" | `nonisolated` method plus `Task { @MainActor in }`. See `skills/isolation-inheritance-diag.md` |
 | Callback called multiple times | Continuation crash | Use AsyncStream instead of continuation |
 | Semaphore.wait in async context | Thread starvation, potential deadlock | Use TaskGroup with manual concurrency limiting |
-| DispatchQueue.main.async to MainActor | Subtle timing differences | MainActor.run is the equivalent — test edge cases |
+| DispatchQueue.main.async to MainActor | Subtle timing differences | `Task { @MainActor in }` is the fire-and-forget equivalent. `await MainActor.run` waits for the result |
 | Replacing structured tasks with top-level Tasks | Losing cancellation propagation and error handling | Use async let or TaskGroup for related parallel work |
 | Batch @unchecked Sendable to fix warnings | Hiding real data races throughout codebase | Fix one type at a time with proper Sendable, actor, or sending |
 
@@ -1614,23 +1638,23 @@ await withTaskGroup(of: Void.self) { group in
 
 ## Swift 6.4 Changes
 
-Two concurrency changes shipped in Swift 6.4 (Xcode 27) and apply to code written today; one further proposal is still pending. Track the [Swift Evolution dashboard](https://www.swift.org/swift-evolution/) for status.
+Besides the shield and single-resume continuation above, two concurrency changes shipped in Swift 6.4 (Xcode 27) and apply to code written today. `withDeadline` is accepted but not in this toolchain. Track the [Swift Evolution dashboard](https://www.swift.org/swift-evolution/) for status.
 
 ### Async defer
 
-Swift 6.4 lifts the restriction that prevents `await` inside `defer` blocks. No new syntax — `defer { await cleanup() }` compiles, matching the cooperative-cancellation timing of structured concurrency.
+Swift 6.4 lifts the restriction that prevents `await` inside `defer` blocks (SE-0493). No new syntax — `defer { await cleanup() }` compiles in an `async` function, and the scope waits for the cleanup before it exits. The cleanup still sees a cancelled task as cancelled, so shield it when it must finish.
 
 ### Task error-swallowing diagnostic
 
-`Task { try ... }` let thrown errors disappear silently — no warning, no crash, just a dropped failure. Swift 6.4 diagnoses unstructured Tasks whose body can throw but where the caller never reads `task.value` or `task.result` (`#NoUseUnstructuredThrowingTask`). The two valid responses:
+`Task { try ... }` let thrown errors disappear silently — no warning, no crash, just a dropped failure. Swift 6.4 warns when a Task whose body can throw is created and its handle is dropped (`#NoUseUnstructuredThrowingTask`), the "fire and forget" pattern. The two valid responses:
 - Handle errors inside the Task body (`do { try ... } catch { ... }`).
 - Store the Task handle and `await task.value` (which throws if the body threw).
 
-The diagnostic fires on code that follows the "fire and forget" Task pattern with throwing functions.
+The compiler checks only that the handle is used. Storing it, or writing `_ = Task { try ... }`, silences the warning even if nothing ever reads the error.
 
-### Still pending: `Task.withDeadline` (proposal name TBD)
+### Accepted, not shipped: `withDeadline` (SE-0526)
 
-A standard library task API that mirrors the homemade `withTimeout` pattern earlier in this file: kick off async work, cancel automatically if a duration is exceeded. The proposal is under review and naming is still being debated; Swift 6.4 ships no `Task.withDeadline` member. When it ships, prefer it over the manual `withThrowingTaskGroup` race pattern.
+A global function that replaces the homemade `withTimeout` pattern earlier in this file: it runs an async operation and cancels it when a clock instant passes. SE-0526 is accepted with modifications and implemented on Swift's main branch for 6.5. Xcode 27.3 does not have it, so keep the `withThrowingTaskGroup` race for now. Two differences to expect when it ships: it always waits for the operation to finish, and it adds no timeout error of its own, so an operation that ignores cancellation still returns its result late.
 
 ---
 

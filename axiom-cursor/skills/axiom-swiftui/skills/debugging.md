@@ -127,7 +127,9 @@ The most common frustration: you changed @State but the view didn't redraw. The 
 
 **YES** → The problem is in your code. Continue to Step 2.
 
-**NO** → It's likely Xcode state or cache corruption. Skip to Preview Crashes section.
+**NO, the preview won't load** → Skip to Preview Crashes section.
+
+**NO, the preview works and only the app fails** → The cause is what surrounds the view in the app: parent state, environment values, or navigation. Add those to the preview one at a time until it fails, then continue to Step 2.
 
 ### Step 2: Diagnose the Root Cause
 
@@ -152,14 +154,15 @@ func resetTheme() {
     settings.theme = .default  // @State sees this mutation
 }
 
-// ❌ ALSO WRONG: Nested struct mutation through a captured reference
+// inout works only when you pass the @State property
 func updateNestedValue(_ s: inout AppSettings) {
     s.theme = .dark
 }
-// Calling updateNestedValue(&localCopy) won't update the view
+// ❌ updateNestedValue(&localCopy) won't update the view
+// ✅ updateNestedValue(&settings) will: inout writes back through @State's setter
 ```
 
-**Fix it**: Always mutate through the `@State` property itself, not through local copies or function parameters.
+**Fix it**: Always mutate through the `@State` property itself, not through a local copy.
 
 ---
 
@@ -181,7 +184,7 @@ ToggleChild(value: .constant(isOn))  // Changes ignored
 ToggleChild(value: $isOn)
 
 // ✅ RIGHT: Use @Bindable for @Observable objects
-@Observable class Book {
+@Observable class Book: Identifiable {  // List(books) below needs Identifiable
     var title = "Sample"
     var isAvailable = true
 }
@@ -221,7 +224,7 @@ struct ListView: View {
 
 ```swift
 // ❌ WRONG: View identity changes when condition flips
-@State var count = 0
+@State var showCounter = true
 
 var body: some View {
     VStack {
@@ -234,10 +237,10 @@ var body: some View {
     }
 }
 
-// Counter gets recreated, @State count resets to 0
+// Counter gets recreated, its own @State count resets to 0
 
 // ✅ RIGHT: Preserve identity with opacity or hidden
-@State var count = 0
+@State var showCounter = true
 
 var body: some View {
     VStack {
@@ -267,7 +270,7 @@ class Model {
 }
 
 struct ContentView: View {
-    let model = Model()  // New instance each render, not observable
+    let model = Model()  // New instance each time the parent recreates ContentView, not observable
 
     var body: some View {
         Text("\(model.count)")
@@ -406,7 +409,8 @@ digraph view_not_updating {
 
     start -> reproduce;
     reproduce -> cause [label="yes: bug in code"];
-    reproduce -> "Cache/Xcode state → Preview Crashes" [label="no"];
+    reproduce -> "Preview Crashes" [label="no: preview won't load"];
+    reproduce -> "App context: parent state, environment, navigation" [label="no: only the app fails"];
 
     cause -> "Struct Mutation" [label="mutated a copy"];
     cause -> "Lost Binding Identity" [label="passed binding to child"];
@@ -418,7 +422,7 @@ digraph view_not_updating {
 
 ## Preview Crashes Decision Tree
 
-When your preview won't load or crashes immediately, the three root causes are distinct.
+When your preview won't load or crashes immediately, there are four distinct root causes.
 
 **Scope note**: This section covers preview *crashes* (won't load, fatal error, cache corruption). For *building* previews — slow previews, `@Previewable`, `PreviewModifier`, variant matrix discipline — see `skills/previews.md`. For the `#Preview` macro API surface, see `skills/previews-ref.md`.
 
@@ -547,7 +551,7 @@ struct DetailView: View {
 
 **Fix it** (in order):
 1. Refresh Canvas: `Cmd+Option+P`
-2. Restart Xcode completely (File → Close Window, then reopen project)
+2. Restart Xcode completely (Xcode → Quit Xcode, `Cmd+Q`, then reopen the project; closing the window leaves Xcode running)
 3. Clear this project's derived data: delete only this project's DerivedData folder, not all of DerivedData (scoped script: axiom-build `build-debugging`, Issue 1)
 4. Rebuild: `Cmd+B`
 
@@ -613,16 +617,16 @@ ZStack {
 // ❌ WRONG: GeometryReader expands to fill all available space
 VStack {
     GeometryReader { geo in
-        Text("Size: \(geo.size)")
+        Text("Size: \(geo.size.debugDescription)")
     }
     Button("Next") { }
 }
-// Text takes entire remaining space
+// GeometryReader takes all the remaining space; the Text sits in its top-leading corner
 
 // ✅ RIGHT: Constrain the geometry reader
 VStack {
     GeometryReader { geo in
-        Text("Size: \(geo.size)")
+        Text("Size: \(geo.size.debugDescription)")
     }
     .frame(height: 100)
 
@@ -720,15 +724,16 @@ Text("Hello")
     .padding()
     .background(.red)
 
-// Shadow on content, then framed
+// A shadow follows drawn pixels, not the frame: the frame is transparent, so only the glyphs cast one
 Text("Hello")
-    .shadow(radius: 4)  // Shadow on text
     .frame(width: 200)
+    .shadow(radius: 4)
 
-// Shadow on frame bounds
+// Shadow on the 200pt box: fill the frame first
 Text("Hello")
     .frame(width: 200)
-    .shadow(radius: 4)  // Shadow on the 200pt frame
+    .background(.white)
+    .shadow(radius: 4)
 ```
 
 ## View Identity
@@ -781,13 +786,13 @@ DetailView()
 **Cause**: View identity changed (position in hierarchy or .id() value changed).
 
 ```swift
-// ❌ PROBLEM: Identity changes when showDetails toggles
-@State private var count = 0
+// ❌ PROBLEM: CounterView leaves the hierarchy when showDetails turns off
+@State private var showDetails = true
 
 var body: some View {
     VStack {
         if showDetails {
-            CounterView(count: $count)  // Position changes
+            CounterView()  // Comes back with its own @State reset
         }
         Button("Toggle") {
             showDetails.toggle()
@@ -798,7 +803,7 @@ var body: some View {
 // ✅ FIX: Stable identity with .opacity()
 var body: some View {
     VStack {
-        CounterView(count: $count)
+        CounterView()
             .opacity(showDetails ? 1 : 0)  // Same identity always
         Button("Toggle") {
             showDetails.toggle()
@@ -806,6 +811,8 @@ var body: some View {
     }
 }
 ```
+
+State the parent owns and passes down as a binding survives either way, so moving the state up is the other fix.
 
 A conditional-modifier helper (``extension View { func `if`(_ condition: Bool, transform: …) -> some View }``, used as `.if(isHidden) { $0.hidden() }`) is the same `if` in disguise: its `if`/`else` builds `_ConditionalContent`, so each flip switches branches, changes structural identity, and resets the subtree's state. Pass the condition into the modifier instead — `.opacity(isHidden ? 0 : 1)`, `.disabled(isLocked)`.
 
@@ -922,7 +929,7 @@ When you're under deadline pressure, you'll be tempted to shortcuts that hide pr
 - "Ship without validating in preview"
 - "It works on my machine, good enough"
 
-**The danger**: You skip diagnosis, cache issue recurs after 2 weeks in production, you're debugging while users hit crashes.
+**The danger**: You assume it's the cache and skip diagnosis. A stale preview cache never reaches users, but an out-of-range index or a force-unwrapped nil that crashes the preview can crash the shipped app too.
 
 **What to do instead** (5-minute protocol, total):
 1. Refresh Canvas: `Cmd+Option+P` (30 seconds)
@@ -948,9 +955,9 @@ When you're under deadline pressure, you'll be tempted to shortcuts that hide pr
 **The danger**: You're treating symptoms, not diagnosing. Same view won't update in other contexts. You've just hidden the bug.
 
 **What to do instead** (2-minute diagnosis):
-1. Can you reproduce in a minimal preview? If NO → cache corruption (see Scenario 1)
+1. Can you reproduce in a minimal preview? If the preview won't load → see Scenario 1. If only the app fails → rebuild the app's context in the preview (Step 1 above)
 2. If YES: Test each root cause in order:
-   - Does the view mutate a *copy* of an @State value (a local variable or an inout parameter)? → Struct Mutation
+   - Does the view mutate a *copy* of an @State value (a local variable, or a local copy passed as `inout`)? → Struct Mutation
    - Did the view move into a conditional recently? → View Recreation
    - Are you passing bindings to children that have changed? → Lost Binding Identity
    - Does a sheet/popover callback update the same parent state it receives? → Closure Re-Init
@@ -980,16 +987,17 @@ Intermittent bugs are the MOST important to diagnose correctly. One wrong guess 
 - Tap/interact 20 times
 - Does it fail intermittently, consistently, or never?
   - **Fails in preview**: Real bug in your code, use decision tree above
-  - **Works in preview but fails in app**: Cache or environment issue, use Preview Crashes decision tree
+  - **Works in preview but fails in app**: The app supplies something the preview doesn't (parent state, environment values, navigation)
   - **Can't reproduce at all**: Intermittent race condition, investigate further
 
 **Step 2: Isolate the variable** (15 min)
 - If it's intermittent in preview: Likely view recreation
   - Did the view recently move into a conditional? Remove it and test
   - Did you add `if` logic that might recreate the parent? Remove it and test
-- If it works in preview but fails in app: Likely environment/cache issue
+- If it works in preview but fails in app: Likely the view's context
+  - Add the app's parent view, environment values, and navigation to the preview one at a time
   - Try on different device/simulator
-  - Try after clearing DerivedData
+  - Rule out a stale build by clearing this project's DerivedData
 
 **Step 3: Apply the specific fix** (30 min)
 - Once you've identified view recreation: Use `.opacity()` instead of conditionals
@@ -1026,7 +1034,7 @@ Intermittent bugs are the MOST important to diagnose correctly. One wrong guess 
 
 **What to do instead** (3-minute diagnosis):
 1. Run in simulator or device
-2. Use Debug View Hierarchy: Debug menu → View Hierarchy (takes 30 seconds to load)
+2. Use Debug View Hierarchy: Debug menu → View Debugging → Capture View Hierarchy
 3. Check: Is the problem SafeArea, ZStack ordering, or GeometryReader sizing?
 4. Use the correct pattern from the Quick Reference above
 
@@ -1182,7 +1190,7 @@ import RecipeKit  // ✅ RIGHT: the module that declares Recipe
 
 ### Example 3: Text Field Value Changes Don't Appear
 
-**Scenario**: You have a search field. You type characters, but the text doesn't appear in the UI. However, the search results DO update.
+**Scenario**: You have a search field. You type characters, but `searchText` never changes, so the results never update either.
 
 **Code**:
 ```swift
@@ -1194,7 +1202,7 @@ struct SearchView: View {
             // ❌ WRONG: Passing constant binding
             TextField("Search", text: .constant(searchText))
 
-            Text("Results for: \(searchText)")  // This updates
+            Text("Results for: \(searchText)")  // Never changes: every write is discarded
             List {
                 ForEach(results(for: searchText), id: \.self) { result in
                     Text(result)
@@ -1220,7 +1228,7 @@ struct SearchView: View {
 TextField("Search", text: $searchText)
 ```
 
-**Why this works**: `$searchText` passes a two-way binding. TextField writes changes back to @State, triggering a redraw. Text field now shows typed characters.
+**Why this works**: `$searchText` passes a two-way binding. TextField writes changes back to @State, triggering a redraw. The label and the results now follow what you type.
 
 ---
 
@@ -1266,7 +1274,7 @@ xcrun simctl launch --console-pty $UDID com.example.yourapp   # app-printed mark
 # 2. Apply your fix
 
 # 3. Rebuild and relaunch
-xcodebuild build -scheme YourScheme
+xcodebuild build -scheme YourScheme -destination "id=$UDID"   # without a destination, xcodebuild picks one for you
 xcrun simctl install $UDID <path/to/YourApp.app>
 xcrun simctl launch --console-pty $UDID com.example.yourapp
 
@@ -1326,14 +1334,12 @@ xcrun simctl io $UDID screenshot /tmp/after-fix.png
 # Screenshot shows: Star updates immediately when tapped
 ```
 
-**Time saved**: 60%+ faster iteration with visual verification vs manual navigation
-
 ---
 
 ## Resources
 
 **WWDC**: 2025-256, 2025-306, 2023-10160, 2023-10149, 2021-10022
 
-**Docs**: /swiftui/managing-model-data-in-your-app, /swiftui, /swiftui/state-and-data-flow, /xcode/previews, /observation
+**Docs**: /swiftui/managing-model-data-in-your-app, /swiftui, /swiftui/model-data, /swiftui/previews-in-xcode, /observation
 
 **Skills**: skills/swiftui-performance.md, skills/debugging-diag.md, axiom-build (skills/xcode-debugging.md), axiom-concurrency, axiom-build (skills/lldb.md) (LLDB debugging workflows beyond Self._printChanges)

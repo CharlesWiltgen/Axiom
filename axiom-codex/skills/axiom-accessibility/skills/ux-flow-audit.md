@@ -172,7 +172,7 @@ State/binding wiring issues that manifest as UX problems (view shows stale data,
 iPad sidebar missing, landscape broken, Mac Catalyst issues.
 
 **Detect**:
-- `NavigationStack` without `NavigationSplitView` alternative for iPad
+- `NavigationStack` with no iPad structure around it: neither `NavigationSplitView` nor a `TabView` (`.tabViewStyle(.sidebarAdaptable)` adds a sidebar)
 - No `.horizontalSizeClass` checks for adaptive layout
 - Views that break in landscape (fixed heights, no scroll)
 - Missing keyboard shortcut support on iPad/Mac
@@ -184,7 +184,7 @@ iPad sidebar missing, landscape broken, Mac Catalyst issues.
 Find all ways users enter the app:
 - `@main` App struct / SceneDelegate
 - `.onOpenURL` handlers (deep links)
-- Widget `Link` destinations
+- Widget and Live Activity links: `widgetURL(_:)` and `Link`
 - Notification response handlers (`UNUserNotificationCenterDelegate`)
 - Spotlight/Siri intent handlers
 
@@ -226,7 +226,7 @@ When findings overlap with other Axiom auditors, note the correlation and elevat
 
 | UX Finding | Overlapping Auditor | Compound Effect | Severity Bump |
 |------------|-------------------|-----------------|---------------|
-| Dead end + missing NavigationPath | swiftui-nav-auditor | Programmatic fix impossible | CRITICAL |
+| Dead end + no navigation state in code (path, `isPresented`/`item` binding or `dismiss`) | swiftui-nav-auditor | Code can't move the user on or back | CRITICAL |
 | Gesture-only action + no `.accessibilityAction` | accessibility-auditor | Dead end for VoiceOver users | CRITICAL |
 | Missing loading state + unhandled async error | concurrency-auditor | Silent failure, user left waiting | CRITICAL |
 | Missing empty state + @Query with no results | swiftdata-auditor | Blank screen after data migration | HIGH |
@@ -255,7 +255,7 @@ At end of audit, output:
 
 - Total screens found: [N] (views with navigation presentation)
 - Deep-linkable screens: [N] (.onOpenURL can reach them)
-- Widget-reachable screens: [N] (widget Link destinations)
+- Widget-reachable screens: [N] (`widgetURL` and `Link` destinations)
 - Notification-reachable screens: [N] (notification handlers)
 - Coverage: [N]% of screens are externally reachable
 ```
@@ -274,19 +274,19 @@ Most UX flow defects are fast fixes. When someone says "that's a big change," ch
 | Silent error (no user feedback) | Add `.alert` presentation on catch block | 10-15 min |
 | Gesture-only action | Add `.accessibilityAction` + visible button alternative | 15-20 min |
 
-**The cost of NOT fixing**: A dismiss trap or dead end after payment generates 1-star reviews within hours of launch. The 15-minute fix prevents weeks of damage control.
+**The cost of NOT fixing**: A dismiss trap or dead end after payment stops every user who reaches it, and they say so in reviews and support requests. The fix is a button; the damage lasts until an update ships.
 
 ## Anti-Rationalization
 
 | Thought | Reality |
 |---------|---------|
-| "UX issues are just polish, we'll fix later" | UX dead ends cause 1-star reviews. They're defects, not enhancements. A 15-min fix now prevents weeks of damage control. |
+| "UX issues are just polish, we'll fix later" | UX dead ends cause 1-star reviews. They're defects, not enhancements. |
 | "Users will figure it out" | Users don't figure it out. They delete the app. |
 | "We'll add empty states after launch" | Empty states are the FIRST thing new users see. Launching without them means launching broken. |
 | "That fix is a big design change" | Most UX fixes are placement or state changes (10-30 min). Check the Fix Effort table above. |
 | "Accessibility is a separate concern" | If VoiceOver users can't complete a flow, it's a dead end. Same defect, different user. |
 | "This screen is just temporary" | Temporary screens ship. Check them anyway. |
-| "The dismiss gesture handles it" | fullScreenCover has no dismiss gesture. That's the trap. |
+| "The dismiss gesture handles it" | fullScreenCover has no dismiss gesture unless its content uses the zoom navigation transition. That's the trap. |
 
 ## Resources
 

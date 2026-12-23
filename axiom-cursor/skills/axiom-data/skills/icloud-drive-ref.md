@@ -41,8 +41,9 @@ Use this skill when:
 ```swift
 // ✅ CORRECT: Get iCloud container
 // ⚠️ NEVER call this on the main thread — it can take a nontrivial amount of time
-// to set up iCloud. Call it from a background context.
-func getICloudContainerURL() -> URL? {
+// to set up iCloud. Call it from a background context. `nonisolated` keeps it off the
+// main actor in projects whose default isolation is MainActor (Xcode's app template).
+nonisolated func getICloudContainerURL() -> URL? {
     // nil = use first container in entitlements
     return FileManager.default.url(
         forUbiquityContainerIdentifier: nil
@@ -51,7 +52,7 @@ func getICloudContainerURL() -> URL? {
 
 // ✅ Check if iCloud is available — cheap, main-thread safe
 if FileManager.default.ubiquityIdentityToken == nil {
-    print("iCloud not available (not signed in or no entitlement)")
+    print("iCloud not available (not signed in, iCloud Drive is off, or the app lacks the iCloud Documents capability)")
 } else {
     // ✅ Resolve the container off the main thread
     let iCloudURL = await Task.detached { getICloudContainerURL() }.value
@@ -70,12 +71,15 @@ iCloud Container/
 │   └── Caches/
 ```
 
+The Files app shows `Documents/` only when Info.plist's `NSUbiquitousContainers` entry sets `NSUbiquitousContainerIsDocumentScopePublic` to `true`.
+
 ### Saving to iCloud Drive
 
 ```swift
 // ✅ CORRECT: Save document to iCloud
-// ⚠️ Resolving the container can block — call this off the main thread.
-func saveToICloud(data: Data, filename: String) throws {
+// ⚠️ Resolving the container can block — call this off the main thread. `nonisolated`
+// lets a background task run it; without it, MainActor default isolation puts it on main.
+nonisolated func saveToICloud(data: Data, filename: String) throws {
     guard let iCloudURL = FileManager.default.url(
         forUbiquityContainerIdentifier: nil
     ) else {
@@ -94,19 +98,20 @@ func saveToICloud(data: Data, filename: String) throws {
 
     // Use file coordination for safe access
     let coordinator = NSFileCoordinator()
-    var error: NSError?
+    var coordinationError: NSError?
+    var writeError: Error?
 
     coordinator.coordinate(
         writingItemAt: fileURL,
         options: .forReplacing,
-        error: &error
+        error: &coordinationError
     ) { newURL in
-        try? data.write(to: newURL)
+        // The accessor can't throw: carry the error out, or a failed write looks like success
+        do { try data.write(to: newURL) } catch { writeError = error }
     }
 
-    if let error = error {
-        throw error
-    }
+    if let coordinationError { throw coordinationError }
+    if let writeError { throw writeError }
 }
 ```
 
@@ -119,11 +124,13 @@ func saveToICloud(data: Data, filename: String) throws {
 - Data corruption
 - Lost updates
 
+`coordinate(...)` blocks the current thread until its accessor finishes, so call these functions off the main thread too.
+
 ### Reading Files
 
 ```swift
 // ✅ CORRECT: Coordinated read
-func readICloudFile(url: URL) throws -> Data {
+nonisolated func readICloudFile(url: URL) throws -> Data {
     let coordinator = NSFileCoordinator()
     var data: Data?
     var coordinationError: NSError?
@@ -151,22 +158,24 @@ func readICloudFile(url: URL) throws -> Data {
 ### Writing Files
 
 ```swift
-// ✅ CORRECT: Coordinated write
-func writeICloudFile(data: Data, to url: URL) throws {
+// ✅ CORRECT: Coordinated write that updates an existing file
+// Use `.forReplacing` only when a new or moved item takes this one's place: it tells
+// file presenters the old item is being deleted.
+nonisolated func writeICloudFile(data: Data, to url: URL) throws {
     let coordinator = NSFileCoordinator()
     var coordinationError: NSError?
+    var writeError: Error?
 
     coordinator.coordinate(
         writingItemAt: url,
-        options: .forReplacing,
+        options: [],
         error: &coordinationError
     ) { newURL in
-        try? data.write(to: newURL)
+        do { try data.write(to: newURL) } catch { writeError = error }
     }
 
-    if let error = coordinationError {
-        throw error
-    }
+    if let coordinationError { throw coordinationError }
+    if let writeError { throw writeError }
 }
 ```
 
@@ -174,9 +183,10 @@ func writeICloudFile(data: Data, to url: URL) throws {
 
 ```swift
 // ✅ CORRECT: Coordinated move
-func moveFile(from sourceURL: URL, to destURL: URL) throws {
+nonisolated func moveFile(from sourceURL: URL, to destURL: URL) throws {
     let coordinator = NSFileCoordinator()
     var coordinationError: NSError?
+    var moveError: Error?
 
     coordinator.coordinate(
         writingItemAt: sourceURL,
@@ -185,12 +195,15 @@ func moveFile(from sourceURL: URL, to destURL: URL) throws {
         options: .forReplacing,
         error: &coordinationError
     ) { newSource, newDest in
-        try? FileManager.default.moveItem(at: newSource, to: newDest)
+        do {
+            try FileManager.default.moveItem(at: newSource, to: newDest)
+        } catch {
+            moveError = error
+        }
     }
 
-    if let error = coordinationError {
-        throw error
-    }
+    if let coordinationError { throw coordinationError }
+    if let moveError { throw moveError }
 }
 ```
 
@@ -226,7 +239,7 @@ func getDownloadStatus(url: URL) -> String {
         case .notDownloaded:
             return "Not downloaded (iCloud only)"
         case .downloaded:
-            return "Downloaded"
+            return "Downloaded, but a newer version is pending"
         default:
             return "Unknown"
         }
@@ -272,8 +285,10 @@ NotificationCenter.default.addObserver(
     object: query,
     queue: .main
 ) { notification in
-    // Check progress
-    if let item = query.results.first as? NSMetadataItem {
+    // Check progress. Read the query from the notification: capturing `query` warns,
+    // because NSMetadataQuery isn't Sendable
+    if let query = notification.object as? NSMetadataQuery,
+       let item = query.results.first as? NSMetadataItem {
         if let percent = item.value(forAttribute: NSMetadataUbiquitousItemPercentDownloadedKey) as? Double {
             print("Downloaded: \(percent)%")
         }
@@ -300,6 +315,8 @@ func getConflictVersions(for url: URL) -> [NSFileVersion]? {
 
 ```swift
 // ✅ CORRECT: Resolve conflicts
+// Call it inside a coordinated write and pass the accessor's URL: it writes the file,
+// and Apple says to remove versions only as part of a coordinated write.
 func resolveConflicts(at url: URL, keepingVersion: ConflictResolution) throws {
     guard let conflicts = NSFileVersion.unresolvedConflictVersionsOfItem(at: url),
           !conflicts.isEmpty else {
@@ -325,7 +342,10 @@ func resolveConflicts(at url: URL, keepingVersion: ConflictResolution) throws {
 
     case .manual:
         // App merges manually, then marks resolved
-        guard let current = NSFileVersion.currentVersionOfItem(at: url) else { break }
+        // Throw rather than `break`: the removal below would delete the unmerged versions
+        guard let current = NSFileVersion.currentVersionOfItem(at: url) else {
+            throw CocoaError(.fileNoSuchFile)
+        }
         let mergedData = mergeConflicts(current: current, conflicts: conflicts)
         try mergedData.write(to: url)
 
@@ -421,9 +441,9 @@ let picker = UIDocumentPickerViewController(
 )
 picker.delegate = self
 picker.allowsMultipleSelection = false
-// iCloud availability comes from the entitlement, not from `directoryURL` —
-// that property only selects the initial directory. Left nil, the picker opens
-// in "Recents"; resolving the container can block, so do not do it here.
+// The picker offers iCloud files without a `directoryURL` —
+// that property only selects the initial directory. Left nil, the picker starts in the
+// last directory the user chose; resolving the container can block, so do not do it here.
 
 present(picker, animated: true)
 ```
@@ -431,7 +451,8 @@ present(picker, animated: true)
 ### Pattern 2: Monitor Directory for Changes
 
 ```swift
-// ✅ Monitor iCloud directory
+// ✅ Monitor iCloud directory. A query starts on the main thread (or its operationQueue).
+@MainActor
 class ICloudMonitor {
     let query = NSMetadataQuery()
 
@@ -448,7 +469,7 @@ class ICloudMonitor {
             object: query,
             queue: .main
         ) { [weak self] _ in
-            self?.processResults()
+            MainActor.assumeIsolated { self?.processResults() }  // queue: .main above
         }
 
         query.start()
@@ -474,7 +495,7 @@ class ICloudMonitor {
 | Get iCloud URL | `FileManager.default.url(forUbiquityContainerIdentifier:)` | Nil if unavailable; NEVER call on the main thread |
 | Check if in iCloud | `.isUbiquitousItemKey` resource value | Bool |
 | Download file | `startDownloadingUbiquitousItem(at:)` | Async, monitor with NSMetadataQuery |
-| Check download status | `.ubiquitousItemDownloadingStatusKey` | current/notDownloaded/downloaded |
+| Check download status | `.ubiquitousItemDownloadingStatusKey` | current/notDownloaded/downloaded (`downloaded` = local copy is stale) |
 | Check for conflicts | `.ubiquitousItemHasUnresolvedConflictsKey` | Bool |
 | Resolve conflicts | `NSFileVersion.unresolvedConflictVersionsOfItem(at:)` | Manual merge or choose version |
 | Sync preferences | `NSUbiquitousKeyValueStore.default` | <1 MB total |

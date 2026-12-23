@@ -3,7 +3,7 @@
 
 ## Overview
 
-SwiftUI search is **environment-based and navigation-consumed**. You attach `.searchable()` to a view, but a *navigation container* (NavigationStack, NavigationSplitView, or TabView) renders the actual search field. This indirection is the source of most search bugs.
+SwiftUI search is **environment-based and navigation-consumed**. You attach `.searchable()` to a view, but on iOS and iPadOS a *navigation container* (NavigationStack, NavigationSplitView, or TabView) renders the actual search field. This indirection is the source of most search bugs.
 
 The 26 cycle added bottom-aligned search, `.searchToolbarBehavior(.minimize)` and `DefaultToolbarItem(kind: .search)` — see `skills/26-ref.md`.
 
@@ -36,7 +36,7 @@ For the 26 search features (bottom-aligned, minimized toolbar), see `skills/26-r
 ### How It Works
 
 1. You attach `.searchable(text: $query)` to a view
-2. The **nearest navigation container** (NavigationStack, NavigationSplitView) renders the search field
+2. On iOS and iPadOS, the **nearest navigation container** (NavigationStack, NavigationSplitView) renders the search field
 3. The view receives `isSearching` and `dismissSearch` through the environment
 4. Your view filters or queries based on the bound text
 
@@ -517,10 +517,10 @@ struct ProgrammaticSearchView: View {
 
 ### Comparison with dismissSearch
 
-| API | Direction | iOS |
-|-----|-----------|-----|
-| `dismissSearch` | Dismiss only | 15+ |
-| `.searchFocused($bool)` | Activate or dismiss | 18+ |
+| API | Direction |
+|-----|-----------|
+| `dismissSearch` | Dismiss only |
+| `.searchFocused($bool)` | Activate or dismiss |
 
 Use `dismissSearch` if you only need to close search. Use `searchFocused` when you need to programmatically *open* search (e.g., a floating action button that opens search).
 
@@ -566,7 +566,7 @@ SwiftUI search adapts automatically per platform:
 
 ### 1. Search Field Doesn't Appear
 
-**Cause**: `.searchable` is not inside a navigation container.
+**Cause** (iOS and iPadOS): `.searchable` is not inside a navigation container.
 
 ```swift
 // WRONG: No navigation container
@@ -657,7 +657,7 @@ NavigationSplitView {
 
 ### 5. Search Scopes Don't Appear
 
-**Cause**: Scopes require `.searchable` on the same view. They also require a navigation container.
+**Cause**: Scopes require `.searchable` on the same view. On iOS and iPadOS they also require a navigation container.
 
 ```swift
 // WRONG: Scopes without searchable
@@ -693,7 +693,7 @@ For bottom-aligned search, `.searchToolbarBehavior(.minimize)`, and `DefaultTool
 | `.searchScopes(_:activation:_:)` | Scopes with activation control |
 | `.searchFocused(_:)` | Programmatic search focus |
 | `.searchPresentationToolbarBehavior(_:)` | Keep title visible during search |
-| `.searchToolbarBehavior(_:)` | Compact/minimize search field |
+| `.searchToolbarBehavior(_:)` | Compact/minimize search field (`.minimize` is iOS and visionOS only) |
 | `onSubmit(of: .search)` | Handle search submission |
 
 ### Environment Values

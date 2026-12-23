@@ -168,7 +168,7 @@ For every grep match, use Read to verify the surrounding context before reportin
 **Pattern**: `CAMetalLayer` whose `drawableSize` is set once; an `MTKView` with `autoResizeDrawable = false` and a fixed `drawableSize`; or an `MTKViewDelegate` whose `mtkView(_:drawableSizeWillChange:)` is empty (the method is required, so it is always present — read its body)
 **Search**: `drawableSize` (read context: is it updated from a layout callback?), `autoResizeDrawable`, `drawableSizeWillChange`
 **Issue**: A live resize changes the layer's size continuously; a fixed drawable, or projection and size-dependent buffers never rebuilt for the new size, renders stretched or letterboxed content
-**Fix**: Update `drawableSize` in `layoutSubviews`/`viewDidLayoutSubviews` from `bounds` × `contentsScale`; rebuild projection and size-dependent buffers in `drawableSizeWillChange`; throttle expensive redraws while `UIWindowSceneGeometry.isInteractivelyResizing` — see axiom-graphics (skills/resizable-rendering.md)
+**Fix**: Update `drawableSize` in `layoutSubviews`/`viewDidLayoutSubviews` from `bounds` × `contentsScale`; rebuild projection and size-dependent buffers in `drawableSizeWillChange`; throttle expensive redraws while `windowScene.effectiveGeometry.isInteractivelyResizing` is `true` — see axiom-graphics (skills/resizable-rendering.md)
 
 ### 10. SpriteKit Fixed-Canvas Scenes (MEDIUM)
 

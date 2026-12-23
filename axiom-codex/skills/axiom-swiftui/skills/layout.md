@@ -280,13 +280,14 @@ UIKit's `readableContentGuide` does all of this automatically, including the Dyn
 |--------------|------------|----------|
 | Full screen portrait | `.regular` | `.regular` |
 | Full screen landscape | `.regular` | `.regular` |
-| 70% Split View | `.regular` | `.regular` |
-| 50% Split View | `.regular` | `.regular` |
-| 33% Split View | `.compact` | `.regular` |
+| 2/3 Split View, landscape | `.regular` | `.regular` |
+| 2/3 Split View, portrait | `.compact` | `.regular` |
+| 1/2 Split View, landscape | `.regular` on 12.9- and 13-inch, `.compact` on 11-inch and smaller | `.regular` |
+| 1/3 Split View | `.compact` | `.regular` |
 | Slide Over | `.compact` | `.regular` |
 | With keyboard | (unchanged) | (unchanged) |
 
-**Key insight:** Size class only goes `.compact` on iPad at ~33% width or Slide Over. For finer control, use geometry.
+**Key insight:** An iPad app can be horizontally `.compact` at half the screen, or at two thirds in portrait, not just at a third or in Slide Over. For finer control, use geometry.
 
 ## Size Class Truth Table (iPhone Duo)
 
@@ -441,9 +442,9 @@ VStack {
 ### ❌ Size Class as Orientation Proxy
 
 ```swift
-// ❌ WRONG: iPad is .regular in both orientations
+// ❌ WRONG: a full-screen iPad is .regular in both orientations
 var isLandscape: Bool {
-    horizontalSizeClass == .regular  // Always true on iPad!
+    horizontalSizeClass == .regular  // True in portrait too on a full-screen iPad!
 }
 ```
 
@@ -500,7 +501,7 @@ Regular width doesn't guarantee a visible sidebar. Measured: a tab bar at 402 po
 
 **Temptation:** Force everything through size class.
 
-**Response:** "Size classes are coarse. iPad is `.regular` in both orientations. I'll use size class for broad categories and geometry for precise thresholds."
+**Response:** "Size classes are coarse. A full-screen iPad is `.regular` in both orientations. I'll use size class for broad categories and geometry for precise thresholds."
 
 ### "We don't support iPad multitasking"
 

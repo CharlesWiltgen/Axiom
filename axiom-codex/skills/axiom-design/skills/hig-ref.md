@@ -57,11 +57,14 @@ Background colors come in two sets — **ungrouped** (standard lists) and **grou
 | Secondary | `.secondarySystemBackground` | `.secondarySystemGroupedBackground` |
 | Tertiary | `.tertiarySystemBackground` | `.tertiarySystemGroupedBackground` |
 
-Ungrouped: pure white/black in Light/Dark. Grouped: light gray/dark in Light/Dark.
+`.systemBackground` is pure white in Light Mode and pure black in Dark Mode (its base color).
 
 ```swift
-// Standard list → ungrouped backgrounds
+// Standard list → ungrouped background. A List draws its own background,
+// so hide that before a custom one can show
 List { Text("Item") }
+    .listStyle(.plain)
+    .scrollContentBackground(.hidden)
     .background(Color(uiColor: .systemBackground))
 
 // Settings-style list → grouped backgrounds
@@ -135,15 +138,7 @@ Color(.opaqueSeparator)
 **Apple's explicit guidance:**
 > "In rare cases, consider using only a dark appearance in the interface. For example, it can make sense for an app that supports **immersive media viewing** to use a permanently dark appearance that lets the UI recede and helps people focus on the media."
 
-**Examples from Apple's apps:**
-
-| App | Background | Rationale |
-|-----|------------|-----------|
-| Music | Dark | Album art should be visual focus |
-| Photos | Dark | Images are hero content |
-| Clock | Dark | Nighttime use, instrument feel |
-| Stocks | Dark | Data visualization, charts |
-| Camera | Dark | Reduces distraction during capture |
+**Example from Apple's apps:** the HIG shows Stocks on iPhone, which has a dark-only appearance.
 
 **For all other apps:** Support both Light and Dark modes via system backgrounds.
 
@@ -218,7 +213,7 @@ Use built-in text styles for automatic hierarchy and Dynamic Type support:
 .font(.caption)     .font(.caption2)
 ```
 
-All text styles scale automatically with Dynamic Type.
+All text styles scale automatically with Dynamic Type, except on macOS, which doesn't support it.
 
 ### Dynamic Type Support
 
@@ -346,7 +341,7 @@ Materials allow background content to show through, creating visual depth and hi
 #### Four Thickness Options
 
 1. **Ultra-thin** — Minimal separation, content clearly visible
-2. **Thin** — Lighter-weight interactions
+2. **Thin** — More translucent than regular, so people keep the context of what's behind it
 3. **Regular** — Default, works well in most circumstances
 4. **Thick** — Most separation from background
 
@@ -395,12 +390,12 @@ VStack {
    - **Only use for components over visually rich backgrounds** (photos, videos)
    - Over bright content, needs a dark dimming layer beneath it for legibility
 
-**Modals & Sheets:** Sheets, alerts, and popovers automatically adopt Liquid Glass — remove custom `.presentationBackground()` or `UIBlurEffect` backgrounds. System handles material, concentric corner radius, and morphing transitions. Use elevated semantic colors for modal content backgrounds, not Liquid Glass on the sheet body.
+**Modals & Sheets:** Sheets, alerts, and popovers automatically adopt Liquid Glass — remove custom `.presentationBackground()` or `UIBlurEffect` backgrounds. System handles material, concentric corner radius, and morphing transitions. Don't add your own Liquid Glass to the sheet body. Where content inside the modal needs a background, use the semantic background colors: in Dark Mode they switch from base to elevated in a modal by themselves.
 
 **Sheet button placement (HIG, updated 2026-03-24):**
 - Always pair a confirmation button (Done) with Cancel — or with Back when the sheet is mid-flow. Never ship a solo Done; it implies completion is the only exit.
 - Don't show Cancel, Done, and Back together. Choose the pair the step needs.
-- iOS / iPadOS: Cancel on the leading edge of the top toolbar, Done on the trailing edge. In SwiftUI, `.cancellationAction` and `.confirmationAction` produce these placements with the correct emphasis — see `axiom-swiftui (skills/toolbars.md)` Pattern 2.
+- iOS / iPadOS: Cancel on the leading edge of the top toolbar, Done on the trailing edge. In SwiftUI, `.cancellationAction` and `.confirmationAction` produce these placements — see `axiom-swiftui (skills/toolbars.md)` Pattern 2.
 - watchOS: prefer SF Symbols for sheet action labels.
 
 **Cross-reference:** For full Liquid Glass implementation patterns (sheets, alerts, popovers, morphing transitions), see `axiom-design (skills/liquid-glass-ref.md)`. For decision trees, see `axiom-design (skills/liquid-glass.md)`.
@@ -409,7 +404,7 @@ VStack {
 
 ## Alerts & Action Sheets
 
-An alert interrupts with critical information. An action sheet — `.confirmationDialog` in SwiftUI — offers choices about an action the person just started. Both are modal and stop the current task, so ration them.
+An alert interrupts with critical information. An action sheet — `.confirmationDialog` in SwiftUI — offers choices about an action the person just started. Both interrupt the current task, so ration them. Don't count on an open action sheet to block the controls behind it: Apple's Liquid Glass guidance says it "lets people interact with other parts of the interface".
 
 ### Alert, Action Sheet, or Neither
 
@@ -526,7 +521,7 @@ On macOS, `.dialogSeverity(.critical)` draws the caution symbol over the app ico
 
 Group related items using:
 - Negative space (whitespace)
-- Colors and materials
+- Container shapes
 - Separator lines
 
 **Ensure content and controls remain clearly distinct** through Liquid Glass material and scroll edge effects.
@@ -840,12 +835,12 @@ Image(systemName: "star.fill")
 ### Standard Gestures
 
 Basic gestures supported across all platforms (though precise movements vary by device):
-- Tap
+- Tap and double tap
 - Swipe
 - Drag
-- Pinch
-- Rotate (iOS/iPadOS)
-- Long press
+- Touch and hold
+
+Pinch to zoom and rotate work on iOS, iPadOS, macOS and visionOS. The HIG also lists tvOS, but `MagnifyGesture`, `RotateGesture` and UIKit's pinch and rotation recognizers are unavailable there and on watchOS.
 
 ### Touch Target Requirements
 
@@ -862,9 +857,12 @@ Basic gestures supported across all platforms (though precise movements vary by 
 Whatever the drawn size, keep each button's hit region at least 44x44 points (60x60 on visionOS).
 
 ```swift
-// ✅ Adequate touch target
-Button("Tap") { }
-    .frame(minWidth: 44, minHeight: 44)
+// ✅ Adequate touch target: size the label, so the whole area belongs to the button
+Button { } label: {
+    Text("Tap")
+        .frame(minWidth: 44, minHeight: 44)
+        .contentShape(Rectangle())
+}
 
 // ❌ Too small
 Button("Tap") { }
@@ -945,8 +943,8 @@ Onboarding is a **separate experience** that follows the launch phase. Provides 
 **What onboarding can include:**
 - Branding and splash screens
 - Educational content
-- Permission requests
-- Account setup
+- Permission requests, but only for access the app can't function without; ask for the rest when people first use the feature that needs it
+- Essential setup only; postpone account setup and customization that can wait, and start from reasonable defaults
 
 **Timeline:**
 1. Launch — System displays launch screen, transitions to first screen
@@ -963,7 +961,7 @@ Onboarding is a **separate experience** that follows the launch phase. Provides 
 - Five or fewer tabs on iPhone; with more than five, `UITabBarController` shows the first four and moves the rest under an automatic More tab, which the HIG says to avoid
 - Every tab must have icon AND text label — icon-only violates HIG
 - Always visible — don't hide during navigation within a tab
-- Tab order reflects usage frequency (most-used on left)
+- Give tabs to the sections people use most
 - Maintain tab state: preserve scroll position and navigation state when switching
 - Liquid Glass is automatic — don't add custom blur/material backgrounds
 - iPad: the tab bar sits near the top; `.tabViewStyle(.sidebarAdaptable)` adds a button that converts it to a sidebar (`.tabBarOnly` keeps it fixed)
@@ -972,7 +970,7 @@ Onboarding is a **separate experience** that follows the launch phase. Provides 
 - Always use system back button (chevron) — don't replace with custom "X"
 - Title describes current view content, not app name
 - Large titles (`prefersLargeTitles`) for top-level views only; inline for pushed views
-- 1-3 toolbar actions max; use `...` menu for additional
+- Keep only the essential actions in the bar, in at most three groups, and put the rest in a More (`…`) menu
 - Liquid Glass with toolbar morphing between views
 
 **System integration:** Widgets, Home Screen quick actions, Spotlight, Shortcuts, Activity views
@@ -1146,13 +1144,19 @@ Button("Tap") { }
 
 **Solution:**
 ```swift
-// ✅ Expand the hit region to the HIG's 44x44
-Button("Tap") { }
-    .frame(minWidth: 44, minHeight: 44)
+// ✅ Expand the hit region to the HIG's 44x44, inside the button's label
+Button { } label: {
+    Text("Tap")
+        .frame(minWidth: 44, minHeight: 44)
+        .contentShape(Rectangle())
+}
 
-// ✅ Alternative: Add padding
-Button("Tap") { }
-    .padding() // System adds appropriate padding
+// ✅ Alternative: pad the label, then check that it reaches 44x44
+Button { } label: {
+    Text("Tap")
+        .padding()
+        .contentShape(Rectangle())
+}
 ```
 
 ### Dark Mode Issues
@@ -1239,7 +1243,7 @@ var body: some View {
 
 ### VoiceOver Labels Missing
 
-**Symptom:** VoiceOver announces unhelpful information like "Button" instead of action.
+**Symptom:** VoiceOver describes the icon, or reads an image name, instead of the action.
 
 **Diagnosis:**
 ```swift
@@ -1249,7 +1253,7 @@ Button {
 } label: {
     Image(systemName: "square.and.arrow.up")
 }
-// VoiceOver says: "Button"
+// VoiceOver reads the symbol's default label or name, which may not describe the action
 ```
 
 **Solution:**
@@ -1311,7 +1315,7 @@ HStack {
 
 **Diagnosis:**
 - App has its own Light/Dark toggle
-- Conflicts with system Settings → Display & Brightness
+- Conflicts with system Settings → Appearance (Display & Brightness on iOS 26)
 
 **Solution:**
 ```swift

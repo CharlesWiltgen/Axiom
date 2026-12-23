@@ -377,7 +377,7 @@ If median system-message length exceeds ~200 characters, this pattern is likely.
 
 **Symptom**:
 
-An adapter that passed evaluation at ship-time produces noticeably worse outputs after an OS minor update (e.g., 26.0 → 26.1). No code changed. Telemetry shows quality regression across user metrics.
+An adapter that passed evaluation at ship-time produces noticeably worse outputs after an OS update that changes the system model (e.g., 26.3 → 26.4; 26.0–26.3 share one model). No code changed. Telemetry shows quality regression across user metrics.
 
 **Cause**:
 
@@ -470,7 +470,7 @@ An adapter that uses a draft model loads and works initially, then after several
 
 **Cause**:
 
-Apple rate-limits draft-model compilation to **three compilations per app, per day, on all platforms except macOS** (`/foundationmodels/loading-and-using-a-custom-adapter-with-foundation-models`). Something is triggering recompilation instead of reusing a cached compiled draft model. Common triggers:
+Apple rate-limits draft-model compilation to **three compilations per app, per day, on all platforms except macOS** (stated in Apple's custom-adapter article, since removed from developer.apple.com). Something is triggering recompilation instead of reusing a cached compiled draft model. Common triggers:
 
 1. The compiled draft model isn't cached/persisted, so it recompiles every launch (3 launches → quota exhausted for the day)
 2. The app switches the active adapter repeatedly in one session; each switch can force a new draft-model compilation
@@ -501,7 +501,7 @@ The following appear in adapter contexts but are general Foundation Models macro
 | Symptom | Pattern in foundation-models-diag.md |
 |---------|--------------------------------------|
 | `external macro implementation type 'FoundationModelsMacros.GenerableMacro' could not be found` (Playgrounds) | Pattern 6a |
-| `Fatal error in SchemaAugmentor.swift:209` (recursive `@Generable`) | Pattern 6b |
+| `Fatal error in SchemaAugmentor.swift:209` (recursive `@Generable`, a bug reported on an early OS 26 beta) | Pattern 6b |
 | `GenerationSchema.SchemaError.undefinedReferences` | Pattern 6c |
 
 These are not adapter-specific — they affect any `@Generable` usage. Apply the foundation-models-diag patterns directly.
@@ -542,7 +542,7 @@ These are not adapter-specific — they affect any `@Generable` usage. Apply the
 
 **WWDC**: 2024-10159, 2025-286, 2025-301, 2025-325
 
-**Docs**: /foundationmodels/loading-and-using-a-custom-adapter-with-foundation-models, /foundationmodels/systemlanguagemodel/adapter, /bundleresources/entitlements/com.apple.developer.foundation-model-adapter, /backgroundassets
+**Docs**: /foundationmodels, /foundationmodels/detecting-available-apple-foundation-models, /backgroundassets
 
 **Skills**: axiom-ai (skills/foundation-models-adapters.md), axiom-ai (skills/foundation-models-adapters-ref.md), axiom-ai (skills/foundation-models-diag.md), axiom-integration (skills/background-assets.md)
 

@@ -25,7 +25,7 @@ Most tasks need one or two of these, not the whole file.
 | Deciding which songs are playable, or building an offline queue | Rule 1 (playability), Rule 3 mitigation 1 |
 | Choosing an id to persist | Rule 5, Rule 7 |
 | Change detection / knowing when to re-sync | Rule 6, Rule 7 (subscribe, don't poll) |
-| Empty or near-empty results | Authorization (two gates), Measurement Regime (Sync Library off) |
+| Empty or near-empty results | Authorization, Measurement Regime (Sync Library off) |
 | Targeting macOS, tvOS, or watchOS | Platform Availability — MediaPlayer does not exist there |
 
 ## Platform Availability — Read This First
@@ -37,25 +37,24 @@ Most tasks need one or two of these, not the whole file.
 
 **MediaPlayer's library API does not exist on native macOS, tvOS, or watchOS.** That is an explicit `API_UNAVAILABLE`, not an inferred omission — it fails to compile, it is not merely version-gated. Every "use MediaPlayer instead" mitigation below is therefore **iOS / iPadOS / visionOS / Mac Catalyst only**. On native macOS, tvOS, and watchOS, MusicKit is your only option and you must work within Rule 3 rather than around it.
 
-## Authorization — Two Separate Gates
+## Authorization
 
-Neither framework returns an error when you skip its gate. Both return **empty results**.
+Request access before you read, and check the status of each framework you use. A missing grant looks different in each: MusicKit can throw `MusicLibrary.Error.permissionDenied`, while a MediaPlayer query has no `throws` and only gives you `items` that are nil or empty.
 
 ```swift
 // MusicKit — required before ANY other MusicKit API
 let status = await MusicAuthorization.request()
 
-// MediaPlayer — a SEPARATE gate, not covered by the MusicKit grant
-let mpStatus = MPMediaLibrary.authorizationStatus()
-MPMediaLibrary.requestAuthorization { status in … }
+// MediaPlayer — its own status call; don't infer it from the MusicKit result
+let mpStatus = await MPMediaLibrary.requestAuthorization()
 ```
 
 Two project requirements that produce no build error when missing:
 
-- **`NSAppleMusicUsageDescription`** — required for both frameworks. Without it the consent prompt traps instead of appearing.
-- **The MusicKit App Service must be enabled on your App ID.** Without it `MusicLibraryRequest` fails as empty or erroring results at runtime, never as a compile error. Same shape as the ShazamKit App Service requirement (`shazamkit`).
+- **`NSAppleMusicUsageDescription`** — required for both frameworks. Without it the system terminates your app when it tries to access the user's library.
+- **The MusicKit App Service, enabled on your App ID.** It is what lets MusicKit generate developer tokens for Apple Music API requests automatically, so catalog requests need it. Apple doesn't say how a purely on-device `MusicLibraryRequest` behaves without it.
 
-If someone reports "my query returns almost nothing", check both gates before anything else in this file.
+If someone reports "my query returns almost nothing", check authorization before anything else in this file.
 
 **Use restriction (App Review):** read the user's library only to support playing their content in your app. Don't gather information about it for any other purpose.
 
@@ -155,7 +154,7 @@ kind  = "_playlistEntry"
 musicKit_persistentID = "-8337673474215285654"
 ```
 
-Entry values are **negative** and cluster in a narrow range within a playlist (…285654, …373765, …373808 — near each other, not strictly consecutive). A genuine `MPMediaItem.persistentID` is positive. Sign is the reliable tell; adjacency is corroborating, so do not lead with it against a skeptic.
+Entry values were all **negative** and clustered in a narrow range within a playlist (…285654, …373765, …373808 — near each other, not strictly consecutive). `kind` is the reliable tell. The sign proves nothing: `MPMediaEntityPersistentID` is a `UInt64`, and any id above `Int64.max` prints as negative once it is written as a signed value.
 
 **The trap**: joining MusicKit entries to MediaPlayer members by `persistentID` returns **zero matches even on playlists where both APIs report identical counts** — and a column of zeroes reads like a finding rather than a broken join. Measured: 0 across all 16 playlists, including ones matching 23/23 and 1/1.
 
@@ -165,12 +164,14 @@ Entry values are **negative** and cluster in a narrow range within a playlist (�
 private struct EntryPlayParameters: Decodable {
     let kind: String?
     let catalogId: String?
+    let musicKit_persistentID: String?
 
-    private enum CodingKeys: String, CodingKey { case kind, catalogId }
+    private enum CodingKeys: String, CodingKey { case kind, catalogId, musicKit_persistentID }
 
     init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         kind = try c.decodeIfPresent(String.self, forKey: .kind)
+        musicKit_persistentID = try? c.decodeIfPresent(String.self, forKey: .musicKit_persistentID)
         if let s = try? c.decodeIfPresent(String.self, forKey: .catalogId) { catalogId = s }
         else if let n = try? c.decodeIfPresent(Int64.self, forKey: .catalogId) { catalogId = String(n) }
         else { catalogId = nil }
@@ -178,10 +179,14 @@ private struct EntryPlayParameters: Decodable {
 }
 
 // ❌ WRONG — silently zero, including on exact-count playlists
-member.persistentID == entryParams.musicKit_persistentID
+private func matchesByEntryID(_ member: MPMediaItem, _ entry: EntryPlayParameters) -> Bool {
+    String(Int64(bitPattern: member.persistentID)) == entry.musicKit_persistentID
+}
 
 // ✅ join on the store id, where catalogId is present
-member.playbackStoreID == entryParams.catalogId   // MPMediaItem
+private func matchesByStoreID(_ member: MPMediaItem, _ entry: EntryPlayParameters) -> Bool {
+    member.playbackStoreID == entry.catalogId
+}
 ```
 
 **`playbackStoreID` has a sentinel.** Items with no catalog identity — ripped CDs, unmatched uploads — report `"0"` or empty. Filter those out of your index or they collide:
@@ -201,7 +206,7 @@ This is what makes the trap survive review:
 | Object | `musicKit_persistentID` in its `playParameters` |
 |---|---|
 | `Playlist` | The **MediaPlayer playlist id**, as a signed `Int64` bit pattern. Usable. Its `catalogId` equals `MPMediaPlaylist.cloudGlobalID`. |
-| `Playlist.Entry` | The **entry's own id** (`kind = "_playlistEntry"`). Negative. Joins to nothing in MediaPlayer. |
+| `Playlist.Entry` | The **entry's own id** (`kind = "_playlistEntry"`). Joins to nothing in MediaPlayer. |
 
 **Do not persist the entry id either.** It is unique within a read, which makes it tempting as a membership-row key. Nothing establishes that it is stable across reads, across a Sync Library toggle, or across devices — it is an undocumented internal identifier, and Rule 5's posture applies. For membership rows use `(playlist, position)`, which is stable by construction and handles duplicates.
 
@@ -228,7 +233,7 @@ Scope of the evidence: one device, one OS build, two hosting variants (cooperati
 ```swift
 // ❌ WRONG — loses the task, and every later MusicKit request with it
 let response = try await MusicLibraryRequest<Song>().response()
-for song in response.items where song.playParameters != nil { … }
+let playable = response.items.filter { $0.playParameters != nil }
 ```
 
 `song.playParameters` *reads* like a stored-property access. It is a computed property backed by MusicKit's property store, and resolving it across a large collection does work the type signature does not advertise.
@@ -253,7 +258,7 @@ query.addFilterPredicate(MPMediaPropertyPredicate(
     value: false, forProperty: MPMediaItemPropertyHasProtectedAsset))
 ```
 
-Reach for this before anything below. Neither flag's behaviour was measured at ~99K, so verify the cost on your own library — but a predicate the daemon evaluates cannot trigger a client-side property sweep by construction.
+Reach for this before anything below. Neither flag's behaviour was measured at ~99K, so verify the cost on your own library. The advantage is that your code never reads the property on every item.
 
 **2. Read bulk fields from MediaPlayer instead** — iOS / iPadOS / visionOS / Catalyst only (see the availability table). Not available on native macOS, tvOS, watchOS, which is why option 1 matters there.
 
@@ -312,8 +317,8 @@ let items = try await recent.response().items   // 3 ms - 0.5 s
 
 ```swift
 // ❌ WRONG — the format differs per device; there is no documented grammar
-if song.id.rawValue.hasPrefix("i.") { … }
-let numeric = Int64(song.id.rawValue)          // nil on one device, fine on the other
+let isLibraryID = song.id.rawValue.hasPrefix("i.")   // true on one device, false on the other
+let numeric = Int64(song.id.rawValue)                // nil on one device, fine on the other
 ```
 
 `MusicItemID` is `RawRepresentable` over `String`, so the raw value is *available*. That is not permission to interpret it.
@@ -337,7 +342,7 @@ Also measured: MusicKit's library `Album.id` equalled the same album's catalog i
 
 ## Rule 6: Optional Properties With Undocumented `nil` Conditions
 
-**`Playlist.lastModifiedDate`** is `Date?`. Apple documents no conditions under which it is nil. **It is nil in practice**, and there is no fallback: `MPMediaPlaylist` has no per-playlist modification date at all. Its complete property set is `persistentID`, `cloudGlobalID`, `name`, `playlistAttributes`, `seedItems`, `descriptionText`, `authorDisplayName`. The only MediaPlayer date is `MPMediaLibrary.default().lastModifiedDate`, which is **library-wide** (an instance property — there is no class accessor).
+**`Playlist.lastModifiedDate`** is `Date?`. Apple documents no conditions under which it is nil. **It is nil in practice**, and there is no fallback: `MPMediaPlaylist` has no per-playlist modification date at all. Its complete property set is `persistentID`, `cloudGlobalID`, `name`, `playlistAttributes`, `seedItems`, `descriptionText`, `authorDisplayName`. The only MediaPlayer date is `MPMediaLibrary.default().lastModifiedDate`, which is **library-wide** (an instance property — there is no class accessor) and, per its header, "reflects database persistence, not library content changes".
 
 Consequence: any change-detection scheme keyed on a per-playlist modification date must handle a permanent nil, and **cannot distinguish "unknown" from "unchanged"** unless you encode that distinction yourself.
 
@@ -362,7 +367,9 @@ case .none:                           resyncOnSchedule()  // unknown, not unchan
 guard let entries = try await playlist.with([.entries]).entries else { return }
 for entry in entries {
     guard let item = entry.item else { continue }
-    if case .song(let song) = item { … }
+    if case .song(let song) = item {
+        print(song.title)
+    }
 }
 ```
 
@@ -408,7 +415,7 @@ NotificationCenter.default.addObserver(
 ) { _ in /* re-evaluate cached queries */ }
 ```
 
-The header says so outright: *"Any items or playlists which were previously cached should be re-evaluated from queries when `MPMediaLibraryDidChangeNotification` is posted."* Also `API_UNAVAILABLE(tvos, watchos, macos)` — on native macOS you are left with stamp comparison.
+The header says so outright: *"Any items or playlists which were previously cached should be re-evaluated from queries when `MPMediaLibraryDidChangeNotification` is posted."* Also `API_UNAVAILABLE(tvos, watchos, macos)` — MusicKit has no library-change notification, so on native macOS, tvOS and watchOS you re-run the request and compare.
 
 ---
 
@@ -444,13 +451,13 @@ Three things to take from this beyond the raw numbers:
 - **Playlists contain duplicates.** Measured: 184 items / 173 distinct, 279 / 262, and 18,766 / 18,762 on three playlists. Code comparing `items.count` against a distinct count will be silently wrong.
 - **MusicKit omits folders.** 15 MusicKit playlists against MediaPlayer's 16; the missing one is a folder. Neither framework has a folder API — `MPMediaPlaylistAttribute` is `None | OnTheGo | Smart | Genius`, there is no parent-ID property, and no folder case in `MPMediaGrouping`. "No MusicKit twin" is the only available signal and it is a **proxy**: any join failure looks identical to a folder.
 - **Counts do not differ per device.** Both devices reported identical MusicKit entry counts for the same cloud playlist (79,509). An early hypothesis that MusicKit answers differently per device was tested and disproved — so a per-device difference is a bug in your code, not the framework.
-- **Writing is a separate surface.** `MusicLibrary.shared.add(_:to:)`, `createPlaylist(...)`, `edit(...)` — out of scope here, but MusicKit is not read-only.
+- **Writing is a separate surface.** `MusicLibrary.shared.add(_:to:)`, `createPlaylist(...)`, `edit(...)` — out of scope here, but MusicKit is not read-only. All three are unavailable on macOS and Mac Catalyst, and `edit` works only on playlists your app created.
 
 ---
 
 ## Sorting and Filtering
 
-`MusicLibraryRequest` filters and sorts server-side through typed key paths:
+`MusicLibraryRequest` filters and sorts through typed key paths, as part of the request:
 
 ```swift
 var request = MusicLibraryRequest<Song>()
@@ -486,7 +493,7 @@ Every **MediaPlayer** row is iOS / iPadOS / visionOS / Mac Catalyst only.
 | Membership rows keyed to **local items** | **MediaPlayer** | `MPMediaPlaylist.items` *is* the local population by definition and carries `persistentID` directly — 0.3 s for 152K members. Do not source these from MusicKit and then try to resolve them down |
 | Joining entries to local items | **Both** | MusicKit `catalogId` → `MPMediaItem.playbackStoreID` (Rule 2) |
 | Change notification | **MediaPlayer** | `MPMediaLibraryDidChangeNotification`; MusicKit has no equivalent |
-| A durable cross-device playlist key | **MediaPlayer** | `cloudGlobalID`; MusicKit has no equivalent |
+| A durable cross-device playlist key | **MediaPlayer** | `cloudGlobalID`; MusicKit has no public property for it (Rule 2 shows it inside `playParameters` JSON) |
 | Per-playlist modification date | Neither | MusicKit's is nil in practice; MediaPlayer has none (Rule 6) |
 | Queue something for playback | **MusicKit** | `PlayParameters`; see `now-playing-musickit` |
 | Folders | Neither | Observed as a count delta only; no folder API in either |
@@ -500,7 +507,7 @@ Real apps on iOS end up using both. That is the expected outcome, not a design s
 | Thought | Reality |
 |---|---|
 | "MediaPlayer shows fewer members than MusicKit — sync must be incomplete" | The gap is structural, not a sync signal: it tracks the entries with no local representation — exact on all five playlists inspected, off by one library-wide. Never gate on it. A shipped guard built on this fired on 9 of 15 playlists, on every pass, forever. |
-| "Both APIs report the same count, so my join is working" | Joining entries by `musicKit_persistentID` returns zero matches even at 23/23 and 1/1. Entry ids are negative and belong to the entry, not the song. Join `catalogId` → `playbackStoreID`. |
+| "Both APIs report the same count, so my join is working" | Joining entries by `musicKit_persistentID` returns zero matches even at 23/23 and 1/1. Entry ids belong to the entry, not the song. Join `catalogId` → `playbackStoreID`. |
 | "`musicKit_persistentID` means the same thing everywhere" | On a `Playlist` it is the MediaPlayer playlist id and is usable. On a `Playlist.Entry` it is the entry's own id (`kind = "_playlistEntry"`) and joins to nothing. Same key, two meanings. |
 | "`song.playParameters` is just a property read" | It is a computed property backed by MusicKit's store. Across a large library it leaves every later MusicKit request unresumed for the rest of the run, with no error. |
 | "The pool starved, so I'll move it off the cooperative pool" | Pool starvation is the visible symptom, not the cause — a plain `Thread`, which never touches the pool, lost MusicKit identically. Any fix aimed at the executor is aimed at the wrong thing. |
@@ -512,7 +519,7 @@ Real apps on iOS end up using both. That is the expected outcome, not a design s
 | "`lastModifiedDate` is nil, so nothing changed" | Apple documents no nil conditions and it is nil in practice, with no MediaPlayer fallback — `MPMediaPlaylist` has no modification date at all. nil is "unknown", and treating it as "unchanged" means never re-syncing. |
 | "`items.count` tells me how many distinct songs are in the playlist" | Playlists contain duplicates — 184 items / 173 distinct on one measured playlist. |
 | "An empty nameless playlist means the user emptied it" | Two candidate causes, neither confirmed for Swift MusicKit: a mid-rebuild replica, or Apple's documented phantom pagination records. Mark missing, never delete — that is correct under both. |
-| "My query returns nothing, so the API is broken" | Both frameworks return **empty, not an error**, when their authorization gate is unmet — two separate gates, plus `NSAppleMusicUsageDescription` and the MusicKit App Service on the App ID. |
+| "My query returns nothing, so the API is broken" | Check authorization first. A MediaPlayer query can't throw, so a missing grant shows up only as nil or empty `items`; MusicKit can throw `MusicLibrary.Error.permissionDenied`, which a `try?` hides. Then check Sync Library. |
 
 ## Resources
 

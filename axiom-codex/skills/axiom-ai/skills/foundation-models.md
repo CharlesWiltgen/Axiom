@@ -14,7 +14,7 @@ Use when:
 
 #### Related Skills
 - Use `axiom-ai (skills/foundation-models-diag.md)` for systematic troubleshooting (context exceeded, guardrail violations, availability problems)
-- Use `axiom-ai (skills/foundation-models-ref.md)` for complete API reference with all WWDC code examples
+- Use `axiom-ai (skills/foundation-models-ref.md)` for API reference with WWDC code examples
 
 ---
 
@@ -37,7 +37,7 @@ let response = try await session.respond(to: "What's the capital of France?")
 ---
 
 ### ❌ Starting a Second Request While One Is Running
-**Why it fails**: one request per session. A respond call while `session.isResponding` throws `concurrentRequests` (`LanguageModelSession.Error` in the 27 SDK; `GenerationError` before). Awaiting suspends — UI stays live → nothing stops a second tap during 1-5 s of generation.
+**Why it fails**: one request per session. A respond call while `session.isResponding` throws `concurrentRequests` (`LanguageModelSession.Error` in the 27 SDK; `GenerationError` before). Awaiting suspends — UI stays live → nothing stops a second tap during generation.
 
 **Example of wrong use**:
 ```swift
@@ -117,7 +117,7 @@ case .available:
 case .unavailable(.deviceNotEligible):
     // Hide AI entry point; degrade to offline functionality
 case .unavailable(.appleIntelligenceNotEnabled):
-    // Coach the user toward Settings opt-in
+    // OS 26 only: coach the user toward Settings opt-in
 case .unavailable(.modelNotReady):
     // Tell the user to try again later; model still downloading
 case .unavailable(let other):
@@ -130,7 +130,7 @@ Each `.unavailable` branch needs a tested fallback UI. Use the Xcode scheme's **
 ---
 
 ### ❌ Single Huge Prompt
-**Why it fails**: The model has a fixed context window (input + output) — **8,192 tokens** in the 27 on-device model (`OS27`), 4,096 in the original. One massive prompt hits the limit and gives poor results. Read `SystemLanguageModel().contextSize` rather than assuming a number.
+**Why it fails**: The model has a fixed context window (input + output): 4K tokens on 26, and 4K or 8K on 27 depending on the device and OS version. One massive prompt hits the limit and gives poor results. Read `SystemLanguageModel().contextSize` rather than assuming a number.
 
 **Example of wrong use**:
 ```swift
@@ -163,7 +163,7 @@ do {
 } catch LanguageModelError.refusal {
     // The model itself declined — distinct from a guardrail trip
 } catch LanguageModelError.unsupportedLanguageOrLocale {
-    // → Check SystemLanguageModel.default.supportedLanguages before calling
+    // → Check SystemLanguageModel.default.supportsLocale() before calling
 } catch LanguageModelError.rateLimited {
     // Back off and retry
 } catch SystemLanguageModel.Error.assetsUnavailable {
@@ -214,7 +214,7 @@ Before writing any Foundation Models code, complete these steps:
 
 ### 1. Check Availability
 
-See "Ignoring Availability Check" in Red Flags above for the required pattern. Foundation Models requires Apple Intelligence-enabled device, supported region, and user opt-in.
+See "Ignoring Availability Check" in Red Flags above for the required pattern. Foundation Models requires a device that supports Apple Intelligence, a supported region, and, on OS 26, Apple Intelligence turned on in Settings.
 
 ---
 
@@ -292,7 +292,7 @@ Xcode provides a **Simulated Apple Foundation Models Availability** override in 
 
 **Where**: Product menu → Scheme → Edit Scheme → Run → Options → "Simulated Apple Foundation Models Availability" override.
 
-**Override states**: Xcode 27.3's menu offers **Off**, **Device Not Eligible**, **Model Not Ready**, **Approaching Quota Usage Limit** and **Quota Usage Limit Reached**. It has no Apple Intelligence Not Enabled option: reach `.appleIntelligenceNotEnabled` by turning Apple Intelligence off in Settings, or test it against a stubbed availability value.
+**Override states**: Xcode 27.3's menu offers **Off**, **Device Not Eligible**, **Model Not Ready**, **Approaching Quota Usage Limit** and **Quota Usage Limit Reached**. It has no Apple Intelligence Not Enabled option: reach `.appleIntelligenceNotEnabled` by turning Apple Intelligence off in Settings on an OS 26 device (on 27 it can't be turned off), or test it against a stubbed availability value.
 
 **Required test loop**: run the app against each override at least once before submission. Confirm each branch renders the right UI and the unavailable branches do not attempt to construct a `LanguageModelSession`.
 
@@ -609,7 +609,7 @@ struct Itinerary {
 
 Without streaming:
 ```swift
-// User waits 3-5 seconds seeing nothing
+// User sees nothing until generation finishes
 let response = try await session.respond(to: prompt, generating: Itinerary.self)
 // Then entire result appears at once
 ```
@@ -864,15 +864,15 @@ for i in 1...100 {
 }
 ```
 
-**Context window**: always read `SystemLanguageModel().contextSize` at runtime. The rebuilt 27 on-device model reports **8,192 tokens** (input + output combined) — double the original 4,096 (`OS27`). Don't hard-code either number.
+**Context window**: always read `SystemLanguageModel().contextSize` at runtime. The window (input + output combined) is 4K tokens on 26, and 4K or 8K on 27 depending on the device and OS version (table: `axiom-ai (skills/foundation-models-ref.md)` "Model Specifications"). Don't hard-code either number.
 
 **Exact sizing for Instructions** (iOS 26.4+): `try await SystemLanguageModel.default.tokenCount(for: instructions)`. Use this before composing a session so verbose instructions don't silently consume the budget.
 
 **Estimation fallback** for prompts, transcripts, and pre-26.4 targets: ~3 characters per token in English; more for PFIGSCJK languages. See `axiom-ai (skills/foundation-models-ref.md)` "Token Sizing and Context Size".
 
-**Rough calculation** (8,192-token on-device window):
-- 8,192 tokens ≈ 24,000 characters
-- ≈ 4,000-6,000 words total
+**Rough calculation** (English, ~3 characters per token):
+- 4K window ≈ 12,000 characters, or 2,000-3,000 words total
+- 8K window ≈ 24,000 characters, or 4,000-6,000 words total
 
 **Long conversation** or **verbose prompts/responses** → Exceed limit
 
@@ -1022,13 +1022,13 @@ See `axiom-ai (skills/foundation-models-ref.md)` for complete `GenerationOptions
    - Airplane mode, poor signal → feature broken
    - Foundation Models works offline
 
-4. **Latency**: Network round-trip adds 500-2000ms
-   - Foundation Models: On-device, <100ms startup
+4. **Latency**: Every request adds a network round trip
+   - Foundation Models: On-device, no round trip
 
 **When ChatGPT IS appropriate**:
 - World knowledge required (e.g. "Who is the president of France?")
 - Complex reasoning (multi-step logic, math proofs)
-- Very long context (> the model's `contextSize` — 8,192 on 27, 4,096 on 26)
+- Very long context (> the model's `contextSize` — 4K on 26, 4K or 8K on 27)
 
 **Mandatory response**:
 
@@ -1158,9 +1158,9 @@ Swift's type safety prevents entire categories of bugs."
 
 **Why this fails**:
 
-1. **Context overflow**: Complex prompt + large invoice → exceeds the context window (read `contextSize`; 8,192 on 27)
+1. **Context overflow**: Complex prompt + large invoice → exceeds the context window (read `contextSize`; 4K or 8K tokens by device and OS version)
 2. **Poor results**: Model tries to do too much at once, quality suffers
-3. **Slow generation**: One massive response takes 5-8 seconds
+3. **Slow generation**: The longer the response, the longer it takes to generate
 4. **All-or-nothing**: If one field fails, entire generation fails
 
 **Better approach**: Break into tasks + use tools
@@ -1178,7 +1178,7 @@ let prompt = """
     - Tax amount
     ...
     """
-// 4 seconds, poor quality, might exceed context
+// Slow, poor quality, might exceed context
 
 // ✅ GOOD - Structured extraction with focused prompts
 @Generable
@@ -1191,7 +1191,7 @@ struct InvoiceBasics {
 let basics = try await session.respond(
     to: "Extract vendor, date, and amount",
     generating: InvoiceBasics.self
-) // 0.5 seconds, high quality
+) // Short response, shown first
 
 @Generable
 struct LineItem {
@@ -1203,9 +1203,9 @@ struct LineItem {
 let items = try await session.respond(
     to: "Extract line items",
     generating: [LineItem].self
-) // 1 second, high quality
+)
 
-// Total: 1.5 seconds, better quality, graceful partial failures
+// First result sooner, better quality, graceful partial failures
 ```
 
 **Mandatory response**:
@@ -1214,14 +1214,14 @@ let items = try await session.respond(
 "I understand the appeal of one simple API call. However, this specific task requires
 a different approach:
 
-1. **Context limits**: Invoice + complex extraction prompt will likely exceed the context window (`contextSize` — 8,192 on 27)
+1. **Context limits**: Invoice + complex extraction prompt will likely exceed the context window (`contextSize` — 4K or 8K tokens by device and OS version)
    limit. Multiple focused prompts stay well under limit.
 
 2. **Better quality**: Model performs better with focused tasks. 'Extract vendor name'
-   gets 95%+ accuracy. 'Extract everything' gets 60-70%.
+   is easier to get right than 'Extract everything'.
 
 3. **Faster perceived performance**: Multiple prompts with streaming show progressive
-   results. Users see vendor name in 0.5s, not waiting 5s for everything.
+   results. Users see the vendor name first instead of waiting for everything.
 
 4. **Graceful degradation**: If line items fail, we still have basics. All-or-nothing
    approach means total failure.
@@ -1286,11 +1286,11 @@ HIG: *"Ensure they remain in charge of decision making and the overall experienc
 
 ### Key Optimizations
 
-1. **Prewarm session**: Create `LanguageModelSession` early and call `session.prewarm()` (optionally with a `promptPrefix:`) when the user is about to send a request, with at least a 1-second window before the respond call (Apple's guidance). Saves 1-2 seconds off first generation.
+1. **Prewarm session**: Create `LanguageModelSession` early and call `session.prewarm()` (optionally with a `promptPrefix:`) when the user is about to send a request, with at least a 1-second window before the respond call (Apple's guidance). Loading the model ahead of the request reduces initial latency.
 
-2. **`includeSchemaInPrompt: false`**: For subsequent requests with the same `@Generable` type, pass this as an argument to `respond(...)` / `streamResponse(...)` (it's a method parameter, default `true` — NOT a `GenerationOptions` field) to reduce token count by 10-20%.
+2. **`includeSchemaInPrompt: false`**: For subsequent requests with the same `@Generable` type, pass this as an argument to `respond(...)` / `streamResponse(...)` (it's a method parameter, default `true` — NOT a `GenerationOptions` field) to reduce token count and latency.
 
-3. **Property order for streaming**: Put most important properties first in `@Generable` structs. User sees title in 0.2s instead of waiting 2.5s for full generation.
+3. **Property order for streaming**: Put most important properties first in `@Generable` structs. The user sees the title while the rest is still generating.
 
 4. **Foundation Models Instrument**: Use `Instruments > Foundation Models` template to profile latency, see token counts, and identify optimization opportunities.
 

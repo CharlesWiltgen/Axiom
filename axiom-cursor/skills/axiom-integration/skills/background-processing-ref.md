@@ -17,7 +17,7 @@ Complete API reference for iOS background execution, with code examples from WWD
 <array>
     <string>com.yourapp.refresh</string>
     <string>com.yourapp.maintenance</string>
-    <!-- Wildcard for dynamic identifiers -->
+    <!-- Wildcard for continued processing tasks; the prefix must start with your bundle ID -->
     <string>com.yourapp.export.*</string>
 </array>
 
@@ -44,14 +44,14 @@ func application(
     // Register BEFORE returning from didFinishLaunching
     BGTaskScheduler.shared.register(
         forTaskWithIdentifier: "com.yourapp.refresh",
-        using: nil  // nil = system creates serial background queue
+        using: .main  // This closure is @MainActor (it's formed in an app delegate method)
     ) { task in
         self.handleAppRefresh(task: task as! BGAppRefreshTask)
     }
 
     BGTaskScheduler.shared.register(
         forTaskWithIdentifier: "com.yourapp.maintenance",
-        using: nil
+        using: .main
     ) { task in
         self.handleMaintenance(task: task as! BGProcessingTask)
     }
@@ -62,7 +62,7 @@ func application(
 
 **Parameters**:
 - `forTaskWithIdentifier`: Must match Info.plist exactly (case-sensitive)
-- `using`: DispatchQueue for handler callback; nil = system creates one
+- `using`: DispatchQueue for handler callback; nil = the system creates a serial background queue. In the Swift 6 language mode, a closure formed in a `@MainActor` method traps when a background queue calls it, so pass `.main` there or form the closure in a `nonisolated` context. With `.main` the handler runs on the main thread, and a `Task` it starts from `@MainActor` code stays on the main actor: set the expiration handler, start a `Task`, and have it await a `@concurrent` function for heavy work
 - `launchHandler`: Called when task is launched; receives BGTask subclass
 
 ### Registration Timing
@@ -119,21 +119,27 @@ func sceneDidEnterBackground(_ scene: UIScene) {
 
 #### Async submission OS27
 
-The 27 SDKs add an asynchronous submit and deprecate the synchronous `submit(_:)` ("Use -submitTaskRequest:completionHandler: (Swift: submitTaskRequest(_:completionHandler:), or 'try await submitTaskRequest(_:)' to capture all error conditions"):
+The 27 SDKs add an asynchronous submit and deprecate the synchronous `submit(_:)` ("Use -submitTaskRequest:completionHandler: (Swift: submitTaskRequest(_:completionHandler:), or 'try await submitTaskRequest(_:)') to capture all error conditions"):
 
 ```swift
-try await BGTaskScheduler.shared.submitTaskRequest(request)
+@concurrent func submitAppRefresh() async throws {
+    let request = BGAppRefreshTaskRequest(identifier: "com.yourapp.refresh")
+    request.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
+    try await BGTaskScheduler.shared.submitTaskRequest(request)
+}
 ```
 
-The same `BGTaskScheduler.Error` cases apply — including the 26-era `immediateRunIneligible` ("immediate run not eligible due to system conditions"), which Apple's header lists among the errors the new method reports. iOS / tvOS 27 (`submitTaskRequest(_:completionHandler:)` is `API_UNAVAILABLE(watchos)`). The completion handler may be invoked on an arbitrary queue after an arbitrary delay, and Apple's header says not to call `submitTaskRequest` itself from the main thread or performance-critical contexts.
+The same `BGTaskScheduler.Error` cases apply — including the 26-era `immediateRunIneligible` ("immediate run not eligible due to system conditions"), which Apple's header lists among the errors the new method reports. iOS / tvOS 27 (`submitTaskRequest(_:completionHandler:)` is `API_UNAVAILABLE(watchos)`). The completion handler may be invoked on an arbitrary queue after an arbitrary delay, and Apple's header says not to call `submitTaskRequest` itself from the main thread or performance-critical contexts. `await` alone doesn't satisfy that: from a `@MainActor` method (an app delegate's, say) the call still starts on the main thread. So does one inside a plain `nonisolated` async function called from there when Approachable Concurrency is on, the default in new Xcode projects. `@concurrent` moves it off.
 
 ### Handler
 
 ```swift
+@preconcurrency import BackgroundTasks  // BGTask is not Sendable-annotated
+
 func handleAppRefresh(task: BGAppRefreshTask) {
-    // 1. Set expiration handler FIRST
-    task.expirationHandler = { [weak self] in
-        self?.currentOperation?.cancel()
+    // 1. Set expiration handler FIRST. @Sendable: it can be called on a background queue
+    task.expirationHandler = { @Sendable [weak self] in
+        Task { @MainActor in self?.currentOperation?.cancel() }
     }
 
     // 2. Schedule NEXT refresh (continuous pattern)
@@ -165,7 +171,7 @@ func handleAppRefresh(task: BGAppRefreshTask) {
 
 ### Purpose
 
-Deferrable maintenance work (database cleanup, ML training, backups). Runs at **system-friendly times**, typically overnight when charging.
+Deferrable maintenance work (database cleanup, ML training, backups). Runs at **system-friendly times**, only while the device is idle: typically overnight when charging. The system terminates it when the user starts using the device.
 
 ### Runtime
 
@@ -204,27 +210,23 @@ func scheduleMaintenanceIfNeeded() {
 ### Handler with Progress Checkpointing
 
 ```swift
+@preconcurrency import BackgroundTasks  // BGTask is not Sendable-annotated
+
 func handleMaintenance(task: BGProcessingTask) {
-    var shouldContinue = true
-
-    task.expirationHandler = {
-        shouldContinue = false
-    }
-
-    Task {
+    let work = Task {
+        var finished = 0
         for item in workItems {
-            guard shouldContinue else {
-                // Expiration called — save progress and exit
-                saveProgress()
-                break
-            }
+            guard !Task.isCancelled else { break }  // Expired — the last checkpoint stands
 
             await processItem(item)
+            finished += 1
             saveProgress()  // Checkpoint after each item
         }
 
-        task.setTaskCompleted(success: shouldContinue)
+        task.setTaskCompleted(success: finished == workItems.count)
     }
+
+    task.expirationHandler = { @Sendable in work.cancel() }
 }
 ```
 
@@ -265,37 +267,39 @@ Continue **user-initiated work** after app backgrounds, with system UI showing p
 ```xml
 <key>BGTaskSchedulerPermittedIdentifiers</key>
 <array>
-    <!-- Wildcard for dynamic suffix -->
+    <!-- Wildcard for dynamic suffix; the prefix must start with your bundle ID -->
     <string>com.yourapp.export.*</string>
 </array>
 ```
 
 ### Dynamic Registration
 
-Unlike other tasks, register **when user initiates action**:
+Unlike other tasks, register **when user initiates action**, with a new suffix for each job (registering the same identifier twice kills the app):
 
 ```swift
 func userTappedExportButton() {
+    let identifier = "com.yourapp.export.\(UUID().uuidString)"
+
     // Register dynamically
     BGTaskScheduler.shared.register(
-        forTaskWithIdentifier: "com.yourapp.export.photos",
-        using: nil
+        forTaskWithIdentifier: identifier,
+        using: .main
     ) { task in
         let continuedTask = task as! BGContinuedProcessingTask
         self.handleExport(task: continuedTask)
     }
 
     // Submit immediately
-    submitExportRequest()
+    submitExportRequest(identifier: identifier)
 }
 ```
 
 ### Submission with Progress UI
 
 ```swift
-func submitExportRequest() {
+func submitExportRequest(identifier: String) {
     let request = BGContinuedProcessingTaskRequest(
-        identifier: "com.yourapp.export.photos",
+        identifier: identifier,
         title: "Exporting Photos",           // Shown in system UI
         subtitle: "0 of 100 photos complete"  // Shown in system UI
     )
@@ -315,32 +319,35 @@ func submitExportRequest() {
 ### Handler with Mandatory Progress Reporting
 
 ```swift
+@preconcurrency import BackgroundTasks  // BGTask is not Sendable-annotated
+
 func handleExport(task: BGContinuedProcessingTask) {
-    var shouldContinue = true
-
-    task.expirationHandler = {
-        shouldContinue = false
-    }
-
     // MANDATORY: Report progress
     // Tasks with no progress updates are AUTO-EXPIRED
     task.progress.totalUnitCount = Int64(photos.count)
     task.progress.completedUnitCount = 0
 
-    Task {
-        for (index, photo) in photos.enumerated() {
-            guard shouldContinue else { break }
+    let work = Task {
+        var finished = 0
+        for photo in photos {
+            guard !Task.isCancelled else { break }
 
             await exportPhoto(photo)
+            finished += 1
 
             // Update progress — system displays to user
-            task.progress.completedUnitCount = Int64(index + 1)
+            task.progress.completedUnitCount = Int64(finished)
         }
 
-        task.setTaskCompleted(success: shouldContinue)
+        task.setTaskCompleted(success: finished == photos.count)
     }
+
+    // Also called when the user cancels from the system UI
+    task.expirationHandler = { @Sendable in work.cancel() }
 }
 ```
+
+If the user closes the app in the app switcher, the system cancels its running tasks and the app gets no indication of it.
 
 ### BGContinuedProcessingTaskRequest Properties
 
@@ -349,7 +356,10 @@ func handleExport(task: BGContinuedProcessingTask) {
 | `identifier` | String | With wildcard, can have dynamic suffix |
 | `title` | String | Shown in system progress UI |
 | `subtitle` | String | Shown in system progress UI |
-| `strategy` | Strategy | `.fail` or `.queue` (default) |
+| `strategy` | SubmissionStrategy | `.fail` or `.queue` (default) |
+| `requiredResources` | Resources | `.gpu` for background GPU work (default: none) |
+
+`earliestBeginDate` is ignored for this request type.
 
 ### Strategy Options
 
@@ -363,11 +373,13 @@ request.strategy = .fail
 
 ### GPU Access
 
+Background GPU work needs the `com.apple.developer.background-tasks.continued-processing.gpu` entitlement (without it the submission is rejected), a device that supports it, and a request that asks for it:
+
 ```swift
 // Check if GPU available for background task
 let supportedResources = BGTaskScheduler.supportedResources
 if supportedResources.contains(.gpu) {
-    // GPU is available
+    request.requiredResources = .gpu
 }
 ```
 
@@ -381,7 +393,7 @@ Any Neural Engine work while the app is in the background, inside a continued pr
 
 ### Purpose
 
-Finish critical work (~30 seconds) when app transitions to background. For state saving, completing uploads.
+Finish critical work (~30 seconds) when app transitions to background. For state saving, completing uploads. For work a user action starts, call it when the work starts rather than on entering the background, which shortens the time before suspension (WWDC 2019-707).
 
 ### Basic Pattern
 
@@ -433,7 +445,7 @@ func sceneDidEnterBackground(_ scene: UIScene) {
 
 ### Purpose
 
-Large downloads/uploads that continue **even after app termination**. Work handed off to system daemon.
+Large downloads/uploads that continue **even after the system terminates the app**. Work handed off to system daemon. If the user force-quits the app, the system cancels the session's transfers and doesn't relaunch the app; transfers can begin again only after the user opens it.
 
 ### Configuration
 
@@ -462,7 +474,7 @@ lazy var backgroundSession: URLSession = {
 func downloadFile(from url: URL) {
     let task = backgroundSession.downloadTask(with: url)
     task.resume()
-    // Work continues even if app terminates
+    // Work continues if the system suspends or terminates the app
 }
 ```
 
@@ -478,15 +490,20 @@ func application(
 ) {
     // Store — call after all events processed
     backgroundSessionCompletionHandler = completionHandler
+
+    // After a relaunch, recreate the session with the same identifier (here by touching the
+    // lazy property), or its delegate methods are never called
+    _ = backgroundSession
 }
 ```
 
 ### URLSessionDelegate Implementation
 
 ```swift
+// nonisolated: a nil delegateQueue calls these on a background queue, and app delegates are @MainActor
 extension AppDelegate: URLSessionDelegate, URLSessionDownloadDelegate {
 
-    func urlSession(
+    nonisolated func urlSession(
         _ session: URLSession,
         downloadTask: URLSessionDownloadTask,
         didFinishDownloadingTo location: URL
@@ -496,7 +513,7 @@ extension AppDelegate: URLSessionDelegate, URLSessionDownloadDelegate {
         try? FileManager.default.moveItem(at: location, to: destination)
     }
 
-    func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
+    nonisolated func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
         // All events processed — call stored completion handler
         DispatchQueue.main.async {
             self.backgroundSessionCompletionHandler?()
@@ -520,9 +537,11 @@ extension AppDelegate: URLSessionDelegate, URLSessionDownloadDelegate {
 
 ## Part 7: Testing Background Tasks
 
+Test on a device. Simulator doesn't support background processing (`submit` throws `.unavailable`), and "The debug functions work only on devices."
+
 ### LLDB Debugging Commands
 
-Pause app in debugger, then execute:
+These are private functions: use them only in the debugger, because referencing them in an app you submit is cause for App Store rejection. Pause the app after a successful `submit`, then execute:
 
 ```lldb
 // Trigger task launch
@@ -534,19 +553,18 @@ e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateExpirationForTask
 
 ### Testing Workflow
 
-1. Set breakpoint in task handler
-2. Run app, let it enter background
-3. Pause execution (Debug → Pause)
-4. Execute simulate launch command
-5. Resume — breakpoint should hit
-6. Test expiration handling with simulate expiration
+1. Set one breakpoint after the `submit` call and one in the task handler
+2. Run on a device and send the app to the background, so the first breakpoint pauses it
+3. Execute simulate launch command (it launches only a request that's pending)
+4. Resume — the handler breakpoint should hit
+5. While paused in the handler, execute simulate expiration and resume — the expiration handler should run
 
 ### Console Logging
 
 Filter Console.app:
 
 ```
-subsystem:com.apple.backgroundtasks
+subsystem:com.apple.BackgroundTasks
 ```
 
 ### getPendingTaskRequests
@@ -586,8 +604,8 @@ if ProcessInfo.processInfo.isLowPowerModeEnabled {
     // Reduce background work
 }
 
-// Listen for changes
-NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)
+// Listen for changes. Store the AnyCancellable: releasing it ends the subscription
+powerStateObserver = NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)
     .sink { _ in
         // Adapt behavior
     }
@@ -621,7 +639,7 @@ case .critical:
     break
 }
 
-NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification)
+thermalStateObserver = NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification)
     .sink { _ in
         // Respond to thermal changes
     }
@@ -642,11 +660,11 @@ NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotif
 }
 ```
 
-### APNS Priority
+### APNs Headers
 
 ```
-apns-priority: 5   // Discretionary — energy efficient (recommended)
-apns-priority: 10  // Immediate — only for time-sensitive
+apns-push-type: background
+apns-priority: 5   // Always 5 for this push type; 10 is an error
 ```
 
 ### Handler
@@ -705,7 +723,7 @@ struct MyApp: App {
         }
         // App refresh handler
         .backgroundTask(.appRefresh("com.yourapp.refresh")) {
-            scheduleAppRefresh()  // Schedule next
+            scheduleAppRefresh()  // Schedule next (a nonisolated function; anything main-actor isolated needs `await`)
             await fetchLatestContent()
             // Task completes when closure returns (no setTaskCompleted needed)
         }
@@ -722,8 +740,8 @@ struct MyApp: App {
 ```swift
 .backgroundTask(.appRefresh("com.yourapp.refresh")) {
     await withTaskCancellationHandler {
-        // Normal work
-        try await fetchData()
+        // Normal work. The modifier's closure can't throw, so handle errors here
+        do { try await fetchData() } catch { logger.error("Refresh failed: \(error)") }
     } onCancel: {
         // Called when task expires
         // Keep lightweight — runs synchronously

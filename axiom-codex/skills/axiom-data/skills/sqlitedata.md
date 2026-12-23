@@ -16,7 +16,7 @@ Type-safe SQLite persistence using SQLiteData (pointfreeco/sqlite-data) by Point
 **Choose SQLiteData when you need:**
 - Type-safe SQLite with compiler-checked queries
 - CloudKit sync with record sharing
-- Large datasets (50k+ records) with near-raw-SQLite performance
+- Large datasets with near-raw-SQLite performance
 - Value types (structs) instead of classes
 - Swift 6 strict concurrency support
 
@@ -26,7 +26,7 @@ Type-safe SQLite persistence using SQLiteData (pointfreeco/sqlite-data) by Point
 - Don't need CloudKit record sharing
 
 **Use raw GRDB when:**
-- Complex SQL joins across 4+ tables
+- SQL the query builder can't express (window functions, for example)
 - Custom migration logic beyond schema changes
 - Performance-critical operations needing manual SQL
 
@@ -133,7 +133,7 @@ try Item.find(id).update { $0.notes = "New" }.execute(db)
 try Item.find(id).update { $0.notes = #bind("New") }.execute(db)
 
 // NOTE: a non-optional String/Int/Bool column still promotes a bare literal,
-// and compound operators (+=, -=) auto-bind either way
+// and compound operators (+=, -=) on one auto-bind too
 try Item.find(id).update { $0.title = "New" }.execute(db)  // OK
 try Item.find(id).update { $0.title += "!" }.execute(db)   // OK
 ```
@@ -279,7 +279,7 @@ let allWithOptionalList = try database.read {
 }
 ```
 
-For complex joins across 4+ tables, drop down to raw GRDB (see `skills/grdb.md`).
+Joins chain across as many tables as you need. For SQL the builder can't express, use `#sql` (below) or raw GRDB (see `skills/grdb.md`).
 
 ### @Ephemeral — Non-Persisted Properties
 
@@ -308,7 +308,7 @@ nonisolated struct Item: Identifiable {
 - Transient flags for business logic
 - Default values for properties not yet in schema
 
-**Important:** `@Ephemeral` properties are never read from the database, so give them a default (or set them in the memberwise init) — nothing else will populate them.
+**Important:** `@Ephemeral` properties are never read from the database, so a stored one needs a default. Without it, the initializer the macro generates for decoding rows fails to compile ("return from initializer without initializing all stored properties").
 
 ---
 
@@ -328,7 +328,9 @@ func appDatabase() throws -> any DatabaseWriter {
         db.trace { print("SQL: \($0)") }  // Optional SQL logging
     }
 
-    let database = try DatabaseQueue(configuration: configuration)
+    // On disk in the app, a temporary file in previews and tests.
+    // DatabaseQueue(configuration:) with no path is in-memory: its data is gone at the next launch.
+    let database = try defaultDatabase(configuration: configuration)
 
     var migrator = DatabaseMigrator()
 
@@ -390,8 +392,8 @@ struct ItemsList: View {
 **Key behaviors:**
 - Automatically subscribes to database changes
 - Updates when any `Item` changes
-- Runs on the main thread
-- Cancels observation when view disappears
+- Fetches the first value synchronously, then fetches later changes off the main thread
+- Keeps observing for as long as the view's state exists, even off screen, unless you tie it to `.task` (see Lifecycle-Aware Fetching)
 
 ### @FetchOne for Aggregates
 
@@ -433,7 +435,7 @@ _requiresPrimaryKey(Reminder.self)      // compile error = not primary-keyed
 
 Fix the model — rename the key to `id` or mark it `@Column(primaryKey: true)` — since without the conformance you also lose `find`, sync metadata, and CloudKit eligibility (`SyncEngine` requires `each T: PrimaryKeyedTable`). Renaming the key does not rescue the optional case: that overload has no `.find` to fall back to, so a seeded `@FetchOne var item: Item?` stays a placeholder at every version. Seed it with the statement instead.
 
-**Re-pointing (still broken at 1.12.0).** Those two inits assign `sharedReader` directly and never call `setFetchKeyID`, which every statement-taking init does. `FetchBox.update(from:)` opens with `guard let otherFetchKeyID = other.fetchKeyID else { return }`, so with a nil key it bails before adopting the new query. When SwiftUI *reuses* the view's storage rather than creating fresh identity, `init` runs again and builds a new box, but the persisted box keeps observing the original row — live, correct data, wrong record.
+**Re-pointing (still broken at 1.13.0).** Those two inits assign `sharedReader` directly and never call `setFetchKeyID`, which every statement-taking init does. `FetchBox.update(from:)` opens with `guard let otherFetchKeyID = other.fetchKeyID else { return }`, so with a nil key it bails before adopting the new query. When SwiftUI *reuses* the view's storage rather than creating fresh identity, `init` runs again and builds a new box, but the persisted box keeps observing the original row — live, correct data, wrong record.
 
 That reuse is the common case in exactly the places this pattern is used: a `NavigationSplitView` detail column as `selection` changes, a sheet driven by separately-tracked state, re-entry into a `navigationDestination`. Push/pop with distinct identities looks fine, which is why it reads as intermittent.
 
@@ -720,14 +722,18 @@ doUpdate: { row, excluded in
 ##### Last-Write-Wins (Raw SQL)
 
 ```swift
-try db.execute(sql: """
-    INSERT INTO items (id, name, updatedAt) VALUES (?, ?, ?)
+try #sql("""
+    INSERT INTO items (id, name, updatedAt)
+    VALUES (\(item.id), \(bind: item.name), \(item.updatedAt))
     ON CONFLICT(id) DO UPDATE SET
         name = excluded.name,
         updatedAt = excluded.updatedAt
     WHERE excluded.updatedAt >= items.updatedAt
-    """, arguments: [item.id, item.name, item.updatedAt])
+    """).execute(db)
 // Use >= to handle timestamp ties (last arrival wins)
+// Don't pass a UUID through GRDB's `arguments:` here. GRDB binds it as a 16-byte blob,
+// but SQLiteData stores lowercase text: a STRICT table rejects the insert, and any
+// other table gets a duplicate row because the ids never conflict.
 ```
 
 #### ❌ Common Upsert Mistakes
@@ -816,10 +822,9 @@ try #sql("SELECT * FROM \(quote: tableName)").execute(db)
 
 #### Why #sql
 
-- Type-safe parameter binding (prevents SQL injection)
-- Compile-time syntax checking
+- Type-safe parameter binding (prevents SQL injection): interpolated values become bound parameters, never SQL text
+- Compile-time checks for unbalanced quotes and parentheses and stray bind markers (not a full SQL parse)
 - Seamless integration with query builder
-- Parameter interpolation automatically escapes values
 
 For schema creation (CREATE TABLE, migrations), see the `skills/sqlitedata-ref.md` reference skill for complete examples.
 
@@ -830,36 +835,18 @@ For schema creation (CREATE TABLE, migrations), see the `skills/sqlitedata-ref.m
 ### Basic Setup
 
 ```swift
-import CloudKit
-
-extension DependencyValues {
-    var defaultSyncEngine: SyncEngine {
-        get { self[DefaultSyncEngineKey.self] }
-        set { self[DefaultSyncEngineKey.self] = newValue }
-    }
-}
-
-private enum DefaultSyncEngineKey: DependencyKey {
-    static let liveValue = {
-        @Dependency(\.defaultDatabase) var database
-        return try! SyncEngine(
-            for: database,
-            tables: Item.self,
-            privateTables: SensitiveItem.self,  // Private database
-            startImmediately: true
-        )
-    }()
-}
-
 // In app init
 prepareDependencies {
     $0.defaultDatabase = try! appDatabase()
     $0.defaultSyncEngine = try! SyncEngine(
         for: $0.defaultDatabase,
-        tables: Item.self
+        tables: Item.self,
+        privateTables: SensitiveItem.self  // Syncs to the user's own devices, never shared
     )
 }
 ```
+
+`\.defaultSyncEngine` is the library's own dependency, like `\.defaultDatabase`. Don't redeclare it: `CloudSharingView` reads the library's key, so a shadowing one leaves it without your engine. The engine starts as soon as it is created (except in tests); pass `startImmediately: false` to call `start()` yourself.
 
 ### Manual Sync Control (v1.3.0+)
 
@@ -918,7 +905,7 @@ struct SyncStatusView: View {
 
 ### Query Sync Metadata (v1.3.0+)
 
-Access CloudKit sync information for records:
+Access CloudKit sync information for records. `SyncMetadata` lives in a separate database, so call `try db.attachMetadatabase()` in `configuration.prepareDatabase` first:
 
 ```swift
 import CloudKit
@@ -948,9 +935,9 @@ let sharedItems = try Item.all
 
 ### Sharing Records Across iCloud Accounts
 
-`CloudSharingView` presents the system share sheet for a record. Since 1.5.0 it is a plain SwiftUI `View` rather than a `UIViewControllerRepresentable`, branching on `@Dependency(\.context)`: live contexts get the real controller, **previews and tests get a SwiftUI mock** showing the thumbnail, title, and participants. Sharing UI is therefore previewable — it no longer blanks out or crashes the canvas.
+`CloudSharingView` presents the system share sheet for a record. Since 1.5.0 it is a plain SwiftUI `View` rather than a `UIViewControllerRepresentable`, branching on `@Dependency(\.context)`: live contexts get the real controller, **previews and tests get a SwiftUI mock** showing the thumbnail, title, a placeholder owner row, and a Stop Sharing button. Sharing UI is therefore previewable.
 
-Since 1.11.1, share operations resolve the CloudKit database **per record** (`container.database(for: recordID)`) instead of assuming `privateCloudDatabase`. That is what makes a record someone else shared with you editable; before, writes against a shared record were aimed at the wrong database. If sync metadata is missing, the error tells you to call `syncEngine.sendChanges()`.
+Since 1.11.1, `share(record:configure:)` saves the share to the CloudKit database that holds the record (`container.database(for: recordID)`) instead of assuming `privateCloudDatabase`. That lets `CloudSharingView` open for a record someone else shared with you; before, it failed with `PrivateDB can't be used to access another user's zone`. If sync metadata is missing, the error tells you to call `syncEngine.sendChanges()`.
 
 ### Migration Helpers
 
@@ -992,7 +979,7 @@ CloudKit itself is mocked in tests, so no container or entitlement is needed.
 
 ## Package Traits
 
-SQLiteData declares seven SwiftPM traits — six real ones plus `SQLiteDataTagged`, a deprecated alias for `Tagged`. All are opt-in, and three are documented upstream as becoming default behavior in the next major release; enable those now rather than migrating later.
+SQLiteData declares seven SwiftPM traits — six real ones plus `SQLiteDataTagged`, a deprecated alias for `Tagged`. All are opt-in, and three are documented upstream as becoming default behavior in a future release; enable those now rather than migrating later.
 
 | Trait | Effect | Note |
 |-------|--------|------|
@@ -1013,7 +1000,6 @@ On toolchains earlier than Swift 6.3, a trait that introduces a dependency (`Cas
 
 SQLiteData is built on GRDB. Use raw GRDB when you need:
 
-- Complex joins across 4+ tables
 - Window functions (ROW_NUMBER, RANK, etc.)
 - Performance-critical paths where you've profiled and confirmed the query builder is the bottleneck
 
@@ -1023,7 +1009,7 @@ See `skills/grdb.md` for raw SQL patterns, ValueObservation, and DatabaseMigrato
 
 ## tvOS
 
-SQLiteData with CloudKit SyncEngine is the **recommended tvOS data solution**. On tvOS every local file is purgeable and only 512 KB of `UserDefaults` is guaranteed to persist — `Documents`, `Caches`, and `Application Support` all exist, and when space is low and the app is not running the system can delete their contents. With SyncEngine, iCloud is your persistent store and the local database is just a cache that rebuilds automatically after deletion. See axiom-swift (skills/tvos.md) for full tvOS storage constraints.
+SQLiteData with CloudKit SyncEngine is the **recommended tvOS data solution**. On tvOS every local file is purgeable, and `UserDefaults`, the only local storage that persists, is capped (the SDK warns at 512 KB and terminates the app at 1 MB) — `Documents`, `Caches`, and `Application Support` all exist, and when space is low and the app is not running the system can delete their contents. With SyncEngine, iCloud is your persistent store and the local database is just a cache that rebuilds automatically after deletion. See axiom-swift (skills/tvos.md) for full tvOS storage constraints.
 
 ---
 

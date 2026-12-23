@@ -130,7 +130,7 @@ Use this router when:
 **Timer API reference** → See `axiom-integration` (skills/timer-patterns-ref.md)
 - Timer, DispatchSourceTimer, Combine, AsyncTimerSequence APIs
 - Lifecycle diagrams
-- Platform availability
+- LLDB timer inspection
 
 ### Swift Performance
 

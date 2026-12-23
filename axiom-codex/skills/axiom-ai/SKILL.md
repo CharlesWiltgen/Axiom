@@ -25,7 +25,7 @@ Use this router when:
 - Working with LanguageModelSession
 - Generating structured output with @Generable
 - Debugging AI generation issues
-- iOS 26 on-device AI
+- On-device AI features
 
 ## AI Approach Triage
 
@@ -39,7 +39,7 @@ Use this router when:
 | Custom **LLM-scale / transformer** model on-device (27-cycle) | **See skills/core-ai.md** → Core AI conversion, runtime, specialization |
 | Computer vision (image analysis, OCR, segmentation) | **/skill axiom-vision** → Vision framework |
 | Cloud API integration (OpenAI, generic HTTP) | **/skill axiom-networking** → URLSession patterns |
-| Cloud Claude integration (Anthropic SDK, Messages API, Claude Agent SDK) | **See `claude-api` skill** (external) → includes model-ID migration |
+| Cloud Claude integration (Anthropic SDK, Messages API) | **See `claude-api` skill** (external) → includes model-ID migration; it doesn't cover the Claude Agent SDK. To use Claude through `LanguageModelSession` (`OS27`), see Custom Model Providers in skills/foundation-models-ref.md |
 | Speech-to-text / transcription (SpeechAnalyzer, SpeechTranscriber, DictationTranscriber, mic → transcript) | **See skills/speech.md** (`OS27` input providers, Swift 6 mic-tap isolation, the ~2-analyzer cap on iOS/visionOS; none on macOS) |
 | Turnkey Apple Intelligence UI — suggested actions for a messaging conversation (`OS27`) | **See skills/suggested-actions.md** → drop-in `SuggestedActionsView`, entitlement-gated |
 | Siri AI calling the app's actions — `ToolIntent`/`@AppIntent(.tool)`, `@AppEntity(.generable)`, App Skills, SiriEvaluations (27.3) | **Use axiom-integration** → axiom-integration (skills/siri-ai.md), axiom-integration (skills/siri-evaluations-ref.md) (App Intents, not Foundation Models `Tool`) |
@@ -52,20 +52,20 @@ Use this router when:
 
 ## Training Path Boundaries
 
-When developers say "I need to train / fine-tune / personalize a model," four distinct paths exist. They are often conflated; each has different output, lifecycle, and runtime compatibility.
+When developers say "I need to train / fine-tune / personalize a model," five distinct paths exist. They are often conflated; each has different output, lifecycle, and runtime compatibility.
 
 | Path | Trains | Output | Lifecycle | Routes to |
 |------|--------|--------|-----------|-----------|
 | **FM custom adapter** (26-cycle only — runtime obsoleted in 27.0) | Apple's frozen on-device 3B LLM (rank-32 LoRA) | `.fmadapter` package, ~160 MB | Build-time, once (toolkit 26.0.0 is the last release), delivered via Background Assets | `skills/foundation-models-adapters.md` (discipline) + `skills/foundation-models-adapters-ref.md` (toolkit + runtime) + `skills/foundation-models-adapters-diag.md` (failure modes); delivery via `axiom-integration (skills/background-assets.md)` |
 | **Core ML `MLUpdateTask`** | Updatable conv/fully-connected layers of an NN-spec model, or a k-NN classifier | Updated `.mlmodelc` saved to disk | Runtime, per-user (on-device personalization) | `skills/coreml-training.md` |
 | **Create ML** | A new Core ML model from scratch / transfer learning | `.mlmodel` | macOS at build time, or in-app on iOS/iPadOS/visionOS (tvOS: tabular), per type | `skills/coreml-training.md` |
-| **MLX LM** (`mlx_lm.lora`) | Open-source LLMs on Apple Silicon | `adapters/adapters.safetensors` — NOT loadable by Foundation Models | Runs on MLX (Python, or MLX Swift in an app), never as an FM adapter | External — outside Axiom scope; treat as adjacent research tool |
+| **MLX LM** (`mlx_lm.lora`) | Open-source LLMs on Apple Silicon | `adapters/adapters.safetensors` — NOT loadable as a Foundation Models adapter | Runs on MLX (Python, or MLX Swift in an app), never as an FM adapter | External — outside Axiom scope; treat as adjacent research tool |
 | **Server LLM fine-tune** | Cloud-hosted model (e.g., vendor fine-tunes) | Cloud artifact, accessed via API | Build-time; runs in cloud | `/skill axiom-networking` for the API integration; the fine-tune workflow is the vendor's domain |
 
 **Critical distinctions**:
-- MLX LM output (`.safetensors`) cannot be loaded into a `LanguageModelSession`. Different toolchain, different runtime.
+- MLX LM output (`.safetensors`) cannot be loaded as an adapter on Apple's system model. Different toolchain, different runtime. In the 27 cycle, `MLXLanguageModel` can put an MLX model behind a `LanguageModelSession`, in place of Apple's model.
 - `MLUpdateTask` is **NN-spec only** (plus k-nearest-neighbors classifiers) — does not support ML Program (`.mlpackage`) models from modern PyTorch / TensorFlow conversion. This is the main reason it's rarely used in new projects.
-- FM custom adapters are pinned per-base-model version (per-OS). One adapter does NOT serve every device in your install base — see the Approach Triage section in `skills/foundation-models.md` for the deflection ladder.
+- FM custom adapters are pinned to one base-model version, which only some OS updates change (26.0–26.3 share one). One adapter does NOT serve every device in your install base — see the Approach Triage section in `skills/foundation-models.md` for the deflection ladder.
 
 For the full "which path applies to me?" disambiguation (decision tree, the three week-costing mistakes, per-path routing) → `skills/training-paths.md`.
 
@@ -122,8 +122,8 @@ For the full "which path applies to me?" disambiguation (decision tree, the thre
 - WWDC 2025 + 2026 code examples
 
 **API reference** → `skills/foundation-models-ref.md`
-- Complete API documentation
-- All @Generable examples
+- API reference for sessions, errors, availability and token sizing
+- @Generable examples
 - Tool protocol patterns
 - Streaming generation patterns
 - `OS27`: Private Cloud Compute, multimodal `Attachment` + `ImageReference` tool args, `LanguageModel` protocol + capabilities, reasoning + token usage, Dynamic Profiles (full modifier surface + `@SessionProperty`), Dynamic Instructions, custom model providers (`LanguageModelExecutor`), `LanguageModelError` migration, built-in system tools, improved Foundation Models Instrument
@@ -188,7 +188,7 @@ For the full "which path applies to me?" disambiguation (decision tree, the thre
 
 Detects anti-patterns AND architectural gaps:
 - Missing availability checks, concurrent requests on one session, manual JSON parsing, missing specific error catches (guardrail / context size), a multi-turn feature that recreates its session (a new session per request is Apple's guidance for single-turn features), no streaming for long output, missing `@Guide` constraints, nested non-`@Generable` types, no fallback UI
-- Prompt-injection risk from user or other outside text in a session's instructions, prompts that carry such text with no safeguard, missing Cancel UX, missing transcript trimming, stale availability cache after Settings toggle, partial-output validation gaps, Tool errors indistinguishable from session errors, no retry on transient errors
+- Prompt-injection risk from user or other outside text in a session's instructions, prompts that carry such text with no safeguard, missing Cancel UX, missing transcript trimming, stale availability cache, partial-output validation gaps, Tool errors indistinguishable from session errors, no retry on transient errors
 - **Quality (`OS27`)**: an AI feature shipping with **no evaluation suite** at all; a model judge used **without calibration**; an evaluation that runs but **asserts nothing**
 - **Migration (`OS27`)**: deprecated `GenerationError` on a 27 target; a rename-only migration that **drops** `assetsUnavailable` / `concurrentRequests` / `decodingFailure` (they left the enum); error UI reading `recoverySuggestion`, which `LanguageModelError` **no longer implements** and which now silently renders nil
 
@@ -229,9 +229,9 @@ Scores: PRODUCTION-READY / NEEDS HARDENING / FRAGILE
 
 ## External Resources
 
-**Cloud Claude integration (`claude-api` skill, ships outside Axiom).** Claude 4.7 and later models reject a non-default `temperature`, `top_p`, or `top_k`, API version `2026-10-21` (sent by the latest SDK major versions) rejects them at any value on every model, and every model after Claude 4.5 rejects a prefill — code that built successfully against an older model or SDK returns HTTP 400 at runtime, not compile time. The `claude-api` skill automates the migration (model ID swap, sampling-param removal, prefill replacement) and enforces prompt caching from day one. Skipping it costs an afternoon of production debugging when the first 400s arrive.
+**Cloud Claude integration (`claude-api` skill, ships outside Axiom).** Claude 4.7 and later models reject a non-default `temperature`, `top_p`, or `top_k`, API version `2026-10-21` (sent by the latest SDK major versions) rejects them at any value on every model, and every model after Claude 4.5 rejects a prefill — code that built successfully against an older model or SDK returns HTTP 400 at runtime, not compile time. The `claude-api` skill guides the migration (model ID swap, sampling-param removal, prefill replacement) and covers prompt caching. Skipping it costs an afternoon of production debugging when the first 400s arrive.
 
-Apple's on-device Foundation Models and Anthropic's cloud Claude are unrelated stacks; use both in parallel when an app needs both, and treat `claude-api` as mandatory reading before any Claude model-ID, SDK-major or API-version change ships.
+Apple's on-device model and Anthropic's cloud Claude are separate models with separate SDKs; use both in parallel when an app needs both. In the 27 cycle a `LanguageModelSession` can also run on Claude: Anthropic's `ClaudeForFoundationModels` Swift package (labeled beta; `OS27`, not tvOS) conforms Claude to the `LanguageModel` protocol. See Custom Model Providers and Ecosystem in skills/foundation-models-ref.md. Treat `claude-api` as mandatory reading before any Claude model-ID, SDK-major or API-version change ships.
 
 ## Critical Patterns
 
@@ -283,7 +283,7 @@ User: "I want to run my own LLM / SAM segmentation model on device" / "convert a
 User: "How do I train a custom adapter for our app's summarization?"
 → Read: `skills/foundation-models.md` (Approach Triage rungs 1-4 FIRST), then `skills/foundation-models-adapters.md` only if rung-1-4 failures are documented
 
-User: "Our adapter loaded fine on iOS 26.0 but throws compatibleAdapterNotFound on 26.1"
+User: "Our adapter loaded fine at first but throws compatibleAdapterNotFound after an OS update"
 → Read: `skills/foundation-models-adapters-diag.md` (Pattern 1)
 
 User: "What's the toolkit setup for adapter training?"

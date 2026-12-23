@@ -336,8 +336,11 @@ class StorageMonitor {
 import BackgroundTasks
 
 // Call from application(_:didFinishLaunchingWithOptions:) — every launch handler
-// must be registered before it returns
-func registerBackgroundCleanup() {
+// must be registered before it returns.
+// `using: nil` runs the handler on a background queue, off the main thread. Keep this method,
+// handleStorageCleanup and cleanupOldFiles nonisolated: a closure formed in a @MainActor
+// method, as in every app delegate, traps there in Swift 6
+nonisolated func registerBackgroundCleanup() {
     let registered = BGTaskScheduler.shared.register(
         forTaskWithIdentifier: "com.example.app.cleanup",
         using: nil
@@ -366,7 +369,7 @@ func scheduleStorageCleanup() {
     }
 }
 
-func handleStorageCleanup(task: BGProcessingTask) {
+nonisolated func handleStorageCleanup(task: BGProcessingTask) {
     task.expirationHandler = {
         task.setTaskCompleted(success: false)
     }
@@ -572,7 +575,7 @@ Set encryption level per file. See axiom-security (skills/file-protection-ref.md
 | `.complete` | Only while unlocked | Passwords, tokens, health data |
 | `.completeUnlessOpen` | While unlocked; a file opened while unlocked stays readable after lock, and new files can be created while locked | Active downloads, media recording |
 | `.completeUntilFirstUserAuthentication` | After first unlock (default) | Most app data |
-| `.none` | Always, even before unlock | Background fetch data, push payloads |
+| `.none` | Always, even before first unlock | Non-sensitive files needed before first unlock |
 
 The SDK also declares `.completeWhenUserInactive` (not on macOS). Apple documents no access rule for it, so test before relying on it.
 

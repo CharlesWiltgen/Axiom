@@ -343,7 +343,9 @@ let container = try ModelContainer(
 
 ```swift
 // ✅ CORRECT: iCloud Drive for file-based sync
-func saveToICloud(_ data: Data, filename: String) throws {
+// ⚠️ Resolving the container and coordinating the write can block: call this off the
+// main thread. `nonisolated` lets a background task run it under MainActor default isolation.
+nonisolated func saveToICloud(_ data: Data, filename: String) throws {
     // Get ubiquitous container
     guard let iCloudURL = FileManager.default.url(
         forUbiquityContainerIdentifier: nil
@@ -358,7 +360,20 @@ func saveToICloud(_ data: Data, filename: String) throws {
     )
 
     let fileURL = documentsURL.appendingPathComponent(filename)
-    try data.write(to: fileURL)
+
+    // Always coordinate access to files in the container
+    var coordinationError: NSError?
+    var writeError: Error?
+    NSFileCoordinator().coordinate(
+        writingItemAt: fileURL,
+        options: .forReplacing,
+        error: &coordinationError
+    ) { newURL in
+        // The accessor can't throw, so carry the error out
+        do { try data.write(to: newURL) } catch { writeError = error }
+    }
+    if let coordinationError { throw coordinationError }
+    if let writeError { throw writeError }
 }
 ```
 

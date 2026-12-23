@@ -27,7 +27,6 @@ Use when:
 Is your app media-focused (photos, videos, music)?
 ├─ Yes → Consider permanent dark appearance
 │        WHY: "Lets UI recede, helps people focus on media" (Apple HIG)
-│        EXAMPLES: Apple Music, Photos, Clock apps use dark
 │        CODE: .preferredColorScheme(.dark) on root view
 │
 └─ No → Use system backgrounds (respect user preference)
@@ -118,14 +117,7 @@ Which font weight should I use?
 
 **A:** Only for media-focused apps (photos, videos, music) where content should be the hero. Use system backgrounds for everything else.
 
-**Apple's own apps:**
-| App | Background | Reason |
-|-----|------------|--------|
-| Music | Dark | Album art is focus |
-| Photos | Dark | Images are hero |
-| Clock | Dark | Nighttime use |
-| Notes | System | Document editing |
-| Settings | System | Utilitarian |
+**Example from Apple's apps:** the HIG shows Stocks on iPhone, which has a dark-only appearance.
 
 **Code:**
 ```swift
@@ -146,14 +138,16 @@ Which font weight should I use?
 - Tertiary: `tertiarySystemBackground` - Grouping within secondary
 
 ```swift
-// ✅ Standard list
-List { }
+// ✅ Standard list. A List draws its own background, so hide that
+// before a custom one can show
+List { Text("Item") }
+    .listStyle(.plain)
+    .scrollContentBackground(.hidden)
     .background(Color(uiColor: .systemBackground))
 
-// ✅ Grouped list (Settings style)
-List { }
+// ✅ Grouped list (Settings style): the list supplies the grouped background
+List { Section("Section") { Text("Item") } }
     .listStyle(.grouped)
-    .background(Color(uiColor: .systemGroupedBackground))
 ```
 
 ### Q: How do I ensure legibility?
@@ -373,7 +367,7 @@ Apple explicitly recommends against this because..."
 - Explain that it fails WCAG AA, so the app can declare Sufficient Contrast in Accessibility Nutrition Labels only if Increase Contrast (or an alternate color scheme) fixes it
 
 **For appearance toggles:**
-- Show iOS Settings → Display & Brightness
+- Show iOS Settings → Appearance (Display & Brightness on iOS 26)
 - Explain users already have this control
 - Demonstrate confusion of two separate settings
 

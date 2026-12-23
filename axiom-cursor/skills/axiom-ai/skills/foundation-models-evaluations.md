@@ -111,7 +111,7 @@ A throwing `subject(from:)` does not fail the sample. The runner logs the error,
 
 And the usual remedy doesn't save you. "Always inspect individual failures" fails here because an ignored sample is a **hole, not a failure row**. There is nothing to inspect.
 
-For Foundation Models this is not a corner case. `LanguageModelError.guardrailViolation`, `.contextSizeExceeded`, and `SystemLanguageModel.Error.assetsUnavailable` are the three most common real-world outcomes. (`OS27` renamed these — `LanguageModelSession.GenerationError` and its `exceededContextWindowSize` case are deprecated in 27.)
+For Foundation Models this is not a corner case. `LanguageModelError.guardrailViolation`, `.contextSizeExceeded`, and `SystemLanguageModel.Error.assetsUnavailable` are ordinary outcomes on real inputs and devices. (`OS27` renamed these — `LanguageModelSession.GenerationError` and its `exceededContextWindowSize` case are deprecated in 27.)
 
 **Instead**: catch inside `subject(from:)` — with a **bare `catch`**, not `catch let e as LanguageModelError`, which would rethrow `SystemLanguageModel.Error.assetsUnavailable` (a separate enum, and the model-unavailable case you most need to trap). Return a sentinel carrying the failure, and score it with a `Produced` guardrail metric asserted at 100%. Then assert the error columns are absent, so a wiring bug fails loudly:
 
@@ -413,7 +413,7 @@ A model isn't a pure function, so a threshold gate flaps unless you pin what you
 
 **Pin the subject.** `GenerationOptions(samplingMode: .greedy)` produces the same output for the same input — verified byte-identical across runs. Use it in `subject(from:)` for a stable regression signal, even though production uses default sampling. (Seeded `.random(top:seed:)` is explicitly "best effort" per Apple, not a guarantee.) Then, separately, run the suite a few times at *production* settings once, to learn how much the user-visible output actually varies.
 
-**The evaluator does not pin the judge.** `ModelJudgeEvaluator` accepts only a model and has no `GenerationOptions` parameter, so nothing in its API pins the judge's sampling. Treat a model-as-judge as a nondeterminism source even when the subject is greedy. This is the honest headline: *the subject can be made deterministic; the judge has not been shown to be.*
+**The evaluator does not pin the judge.** `ModelJudgeEvaluator` has no `GenerationOptions` parameter, so nothing in its API pins the judge's sampling. Treat a model-as-judge as a nondeterminism source even when the subject is greedy. This is the honest headline: *the subject can be made deterministic; the judge has not been shown to be.*
 
 **So measure the noise floor before you pick a threshold.** Run the identical suite on unchanged code 5–10 times and look at the spread. If the metric's own standard deviation is 0.15, then 3.6 and 3.4 are the same build, and any gate finer than that will flap. Report `computeStandardDeviation` on every scored metric so the floor stays visible.
 
@@ -455,7 +455,7 @@ The checklist below is what a mature suite looks like, and read as a to-do list 
 
 1. **Type up the prompts you've been testing by hand** as `ModelSample`s with expected values. You probably already have 10–20. That's your golden set — this is transcription, not authoring.
 2. **Write the checks you were making in your head while eyeballing** as code `Evaluator`s. Right count? No duplicates? Correct category? Two or three of these is a real suite.
-3. **Add the `Produced` guardrail with a non-throwing `subject(from:)`.** Without it, the inputs your feature *refuses* silently leave the aggregate and your score goes up. This is the one that ships bugs.
+3. **Add the `Produced` guardrail with a non-throwing `subject(from:)`.** Without it, the inputs your feature *refuses* silently leave the aggregate and your score hides them. This is the one that ships bugs.
 4. **Add a distribution metric beside every range check.** One extra `.scoring()` line; it's what catches a model that satisfies the range degenerately.
 5. **Write down the thresholds before you tune anything**, and gate them. The moment you start tweaking, an un-named threshold drifts down to meet whatever you got.
 
@@ -530,7 +530,7 @@ That is one long afternoon and it is the difference between shipping with a numb
 | "I changed the prompt, the tools, and the model, and it got better" | You now know nothing about why. One variable per round. |
 | "The agent gives the right answer, so the tools are fine" | The output can be right while the path is wrong. Evaluate the trajectory. |
 | "Evaluating our evaluator is overkill" | It's the cheapest thing in the loop, and everything downstream depends on it. |
-| "The refusals aren't our problem — they're the model's guardrails, not our bug" | They're *your users' experience*, and a throwing `subject(from:)` deletes them from your denominator. Your score goes **up** as your feature refuses more people. |
+| "The refusals aren't our problem — they're the model's guardrails, not our bug" | They're *your users' experience*, and a throwing `subject(from:)` deletes them from your denominator. Your score stays high while your feature refuses more people. |
 | "The eval gate keeps flapping, let's loosen the threshold" | You're tuning against noise you never measured. Pin the subject to greedy, measure the run-to-run spread, then set a threshold coarser than it. |
 | "CI is green, so the model is fine" | Check that the model was *available* on the runner. When every sample errors, no aggregate is computed and `aggregateValue` returns `-1`: a `>=` floor fails as if quality collapsed, and a `<=` ceiling (error or refusal rate) passes. |
 

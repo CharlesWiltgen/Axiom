@@ -197,14 +197,14 @@ Liquid Glass offers several accessibility features that modify material **withou
 
 **Concern**: Liquid Glass rendering cost in complex view hierarchies
 
-**Guidance**:
-- Regular variant optimized for performance
-- Larger elements (menus, sidebars) use more pronounced effects but managed by system
-- Avoid excessive nesting of glass elements
+**Guidance** (Apple, "Applying Liquid Glass to custom views"):
+- Put views that have their own `glassEffect` in one `GlassEffectContainer`; it gives the best rendering performance
+- Too many containers, or too many effects outside a container, can degrade performance
+- Limit how many glass effects are onscreen at the same time
 
 **Optimization**:
 ```swift
-// ❌ Avoid deep nesting
+// ❌ Stacked glass, with no container
 ZStack {
     GlassContainer1()
         .glassEffect()
@@ -215,25 +215,20 @@ ZStack {
     }
 }
 
-// ✅ Flatten hierarchy
-VStack {
-    GlassContainer1()
-        .glassEffect()
+// ✅ Side by side in one container
+GlassEffectContainer {
+    VStack {
+        GlassContainer1()
+            .glassEffect()
 
-    GlassContainer2()
-        .glassEffect()
+        GlassContainer2()
+            .glassEffect()
+    }
 }
 ```
 
 ### Rendering Costs
 
-**Adaptive behaviors have computational cost**:
-- Light/dark switching
-- Shadow adjustments
-- Tint calculations
-- Lensing effects
-
-**System handles optimization**, but be mindful:
 - Don't animate Liquid Glass elements unnecessarily
 - Profile with Instruments if experiencing performance issues
 
@@ -250,7 +245,7 @@ Test across these configurations:
 - Content scrolling (verify scroll edge effects)
 - Right-to-left languages
 
-See `axiom-testing` (ui-testing reference) for comprehensive UI testing patterns including visual regression and accessibility testing.
+See `axiom-testing (skills/ui-testing.md)` for UI testing patterns, including accessibility audits and screenshot capture.
 
 ---
 
@@ -421,7 +416,7 @@ When reviewing Liquid Glass implementation (your code or others'), check:
 - [ ] Are interactive elements hittable in all configurations?
 
 ### 7. Performance
-- [ ] Is view hierarchy reasonably flat?
+- [ ] Are custom glass views grouped in a `GlassEffectContainer`?
 - [ ] Are glass elements animated only when necessary?
 
 ---
@@ -436,9 +431,10 @@ List(landmarks) { landmark in
     LandmarkRow(landmark).glassEffect()
 }
 
-// ✅ Glass on navigation layer only
+// ✅ Glass on navigation layer only. The toolbar supplies it, so don't add
+// .glassEffect() to its items: that stacks glass on glass
 .toolbar {
-    ToolbarItem { Button("Add") { }.glassEffect() }
+    ToolbarItem { Button("Add") { } }
 }
 
 // ❌ Clear over bright media without dimming — poor legibility
@@ -450,7 +446,7 @@ ZStack {
 // ✅ Clear with dimming layer
 ZStack {
     VideoPlayer(player: player)
-        .overlay(.black.opacity(0.4))
+        .overlay(.black.opacity(0.35))
     PlayButton().glassEffect(.clear)
 }
 ```
@@ -512,13 +508,13 @@ Text("Label")
 **Debug**:
 1. Profile with Instruments (see `axiom-swiftui` performance reference)
 2. Check for excessive view body updates
-3. Simplify view hierarchy under glass
-4. Verify not applying glass to content layer (major performance hit)
+3. Group custom glass views in a `GlassEffectContainer`, and reduce how many are onscreen at once
+4. Verify not applying glass to content layer, such as one effect per list row
 
 **Issue**: Animations stuttering
 
 **Check**:
-1. Are you animating glass shape changes? (Expensive)
+1. Are many glass shapes animating at once?
 2. Profile with SwiftUI Instrument for long view updates
 3. Consider reducing glass usage if critical path
 
@@ -563,7 +559,9 @@ ZStack {
 .glassEffect()
 ```
 
-**Benefits**: Automatic adaptation (no manual style switching), built-in interaction feedback, platform-appropriate appearance, accessibility features included.
+**Benefits**: Automatic adaptation (no manual style switching), platform-appropriate appearance, accessibility features included. For a response to touch and pointer, use `.glassEffect(.regular.interactive())`.
+
+Convert only blurs behind controls and navigation. A blur in the content layer stays a standard material (HIG Materials).
 
 ### From Custom Materials
 

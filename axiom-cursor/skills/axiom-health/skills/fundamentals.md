@@ -62,7 +62,7 @@ guard HKHealthStore.isHealthDataAvailable() else {
 
 ## Data Type Hierarchy
 
-Two root branches below `HKObjectType`:
+Two main branches below `HKObjectType`, plus `HKActivitySummaryType` and `HKUserAnnotatedMedicationType`, which subclass it directly and are not samples. The graph omits five more `HKSampleType` subclasses: `HKDocumentType`, `HKMedicationDoseEventType`, `HKPrescriptionType`, `HKScoredAssessmentType`, `HKStateOfMindType`.
 
 ```dot
 digraph hkobjecttype {
@@ -78,9 +78,12 @@ digraph hkobjecttype {
     HKAudiogramSampleType [shape=box];
     HKElectrocardiogramType [shape=box];
     HKActivitySummaryType [shape=box];
+    HKUserAnnotatedMedicationType [shape=box];
 
     HKObjectType -> HKCharacteristicType;
     HKObjectType -> HKSampleType;
+    HKObjectType -> HKActivitySummaryType;
+    HKObjectType -> HKUserAnnotatedMedicationType;
     HKSampleType -> HKQuantityType;
     HKSampleType -> HKCategoryType;
     HKSampleType -> HKCorrelationType;
@@ -89,7 +92,6 @@ digraph hkobjecttype {
     HKSampleType -> HKClinicalType;
     HKSampleType -> HKAudiogramSampleType;
     HKSampleType -> HKElectrocardiogramType;
-    HKSampleType -> HKActivitySummaryType;
 }
 ```
 
@@ -119,19 +121,19 @@ Every sample carries a type, a time window, a value, optional metadata, and prov
 
 **Why quantity samples split into cumulative vs discrete.** `HKQuantitySample` is an abstract base class — concrete instances are always `HKCumulativeQuantitySample` or `HKDiscreteQuantitySample`. Existing code that handles instances as `HKQuantitySample` still compiles (the abstract base is preserved for source compatibility), but you cast to the concrete subclass to access the summary properties:
 
-- **Cumulative** types expose `sum`. Steps, distance, calories.
-- **Discrete** types expose `average`, `minimum`, `maximum`, `mostRecentQuantity`. Heart rate, body mass, audio exposure.
+- **Cumulative** samples expose `sumQuantity`. Steps, distance, calories.
+- **Discrete** samples expose `averageQuantity`, `minimumQuantity`, `maximumQuantity`, `mostRecentQuantity`. Heart rate, body mass, audio exposure.
 
 **Aggregation styles** (relevant when you see these in statistics queries):
 
-| Style | Applies to | What `average` means |
+| Style | Applies to | How values combine |
 |---|---|---|
 | `.cumulative` | Summable types | Sum |
 | `.discreteArithmetic` | Most discrete types | Simple arithmetic mean |
-| `.discreteTemporallyWeighted` | Heart rate | Time-weighted average (older readings matter less) |
+| `.discreteTemporallyWeighted` | Heart rate | Time-weighted average over the interval |
 | `.discreteEquivalentContinuousLevel` | Audio exposure | Continuous-level average per acoustics convention |
 
-**New quantity type `OS27`**: `HKQuantityTypeIdentifier.heartRateVariabilityRMSSD` (milliseconds, discrete arithmetic) ships on every platform at 27. HealthKit previously exposed only `.heartRateVariabilitySDNN`, so code and advice written before 27 that says SDNN is the only HRV metric is now out of date.
+**New quantity type `OS27`**: `HKQuantityTypeIdentifier.heartRateVariabilityRMSSD` (milliseconds, discrete arithmetic) ships on every HealthKit platform at 27. HealthKit previously exposed only `.heartRateVariabilitySDNN`, so code and advice written before 27 that says SDNN is the only HRV metric is now out of date.
 
 **From 27.3** (iOS, watchOS, macOS, Mac Catalyst, visionOS; Xcode 27.3 SDK): `HKQuantityTypeIdentifier.hipCircumference` (meters, discrete arithmetic), and the characteristic `HKCharacteristicTypeIdentifier.referenceSex`, read with `try healthStore.referenceSex` (`HKReferenceSex`: `.notSet`, `.female`, `.male`). Reference sex is the sex whose reference ranges apply when classifying a clinical measurement. It is independent of `biologicalSex` and may differ, so use it to pick a reference range and `biologicalSex` to display the profile value. Before you request authorization the read throws `HKError.errorAuthorizationNotDetermined` (code 5). Once the user has answered the Health sheet, it returns `.notSet` both when they denied access and when they allowed it but never entered a value (measured on an iOS 27.3 simulator), so `.notSet` never tells you which. Request read authorization for `.referenceSex` first, and treat `.notSet` as "no usable value".
 
@@ -178,7 +180,7 @@ Without these, the authorization call crashes at runtime. Full authorization dis
 
 ## Platform Availability
 
-HealthKit's own documentation uses the language "Full HealthKit stores" (can read and write) vs "Limited support" (can compile, cannot read or write):
+Apple's documentation separates platforms that have their own HealthKit store from those where the framework is present but "can't read or write HealthKit data":
 
 | Platform | HealthKit store |
 |---|---|
@@ -198,7 +200,7 @@ Always check `isHealthDataAvailable()` at runtime — it is the definitive signa
 Two rules this implies:
 
 1. **Do not touch UI from completion handlers.** Use `@MainActor` to hop back. Modern Swift Concurrency variants handle this correctly if you `await` from a `@MainActor` context.
-2. **Long-running queries must be stopped.** `HKStatisticsCollectionQuery` and `HKObserverQuery` with update handlers keep running until you call `healthStore.stop(query)` — or, for descriptor-based async variants, `break` out of the `AsyncSequence` loop.
+2. **Long-running queries must be stopped.** `HKStatisticsCollectionQuery` and `HKObserverQuery` with update handlers keep running until you call `healthStore.stop(query)` — or, for descriptor-based async variants, cancel the `Task` that runs the `for try await` loop.
 
 See `queries.md` for the async descriptor pattern and `sync-and-background.md` for observer and anchored query lifecycles.
 
@@ -206,11 +208,11 @@ See `queries.md` for the async descriptor pattern and `sync-and-background.md` f
 
 | Mistake | Fix |
 |---|---|
-| Assuming "success" in `requestAuthorization` means "user said yes" | It only means the request was delivered. Check actual data access, not the completion status. See `authorization-and-privacy.md`. |
+| Assuming "success" in `requestAuthorization` means "user said yes" | It only means any needed prompt completed without being cancelled. Check actual data access, not the completion status. See `authorization-and-privacy.md`. |
 | Requesting authorization for "all" data types up front | Request only what the feature needs. Over 100 data types exist; a giant sheet feels like a privacy violation. |
 | Creating a new `HKHealthStore` per view model | Reuse one store. Multiple instances work but waste resources and complicate lifecycle. |
 | Running on macOS and expecting data | Full store only on iOS, iPadOS, watchOS, visionOS. Gate on `isHealthDataAvailable()` first. |
-| Casting a quantity sample to the wrong concrete subclass | Heart rate is *discrete* (`average`/`min`/`max`/`mostRecentQuantity`); steps/distance/calories are *cumulative* (`sum`). Casting heart rate to `HKCumulativeQuantitySample` with `as?` silently yields `nil` → a wrong `0` that looks like "no data"; with `as!` it crashes the first time real data exists. Match the subclass to the type's aggregation style, or read aggregates via a statistics query. |
+| Casting a quantity sample to the wrong concrete subclass | Heart rate is *discrete* (`averageQuantity`/`minimumQuantity`/`maximumQuantity`/`mostRecentQuantity`); steps/distance/calories are *cumulative* (`sumQuantity`). Casting heart rate to `HKCumulativeQuantitySample` with `as?` silently yields `nil` → a wrong `0` that looks like "no data"; with `as!` it crashes the first time real data exists. Match the subclass to the type's aggregation style, or read aggregates via a statistics query. |
 | Hand-summing quantity samples for a daily total | iPhone + Apple Watch both record system types like steps/distance/energy, so a raw `HKSampleQuery` returns overlapping samples and `.reduce(+)` double-counts the same activity (the store is shared — Core Concept 2). `HKStatisticsQuery` / `HKStatisticsQueryDescriptor` with `.cumulativeSum` applies the system's source-prioritization for these auto-recorded types so the same activity isn't counted twice; scope to one source with a predicate when you need it. See `queries.md`. |
 | Forgetting an `Info.plist` usage key | The crash happens at `requestAuthorization(toShare:read:)` — **not** later at save or read. Including a write type without `NSHealthUpdateUsageDescription` (or a read type without `NSHealthShareUsageDescription`) throws an `NSException` the moment you request authorization. Both keys are required if you do both operations. |
 | Updating UI from a completion handler without hopping to main | Completion handlers run on private background queues. Use `await MainActor.run` or call from an `@MainActor` context. |

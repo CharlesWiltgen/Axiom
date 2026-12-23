@@ -63,12 +63,12 @@ Access fields inside groups with dot syntax:
 
 ```swift
 // Query a field inside the group
-RemindersList
+let old = try RemindersList
     .where { $0.timestamps.createdAt <= cutoffDate }
     .fetchAll(db)
 
 // Compare entire group (flattens to tuple in SQL)
-RemindersList
+let query = RemindersList
     .where {
         $0.timestamps <= Timestamps(createdAt: date1, updatedAt: date2)
     }
@@ -239,11 +239,10 @@ let pastDue = try Reminder
 | Exhaustivity | Compiler-enforced switch | Runtime type checking |
 | Verbosity | Concise enum cases | Verbose class hierarchy |
 | Inheritance | Single-table via enum | @Model class inheritance |
-| Reusable columns | `@Selection` groups | Manual repetition |
+| Reusable columns | `@Selection` groups | `Codable` struct property |
 
 **SwiftData equivalent (more verbose):**
 ```swift
-@available(iOS 26, *)
 @Model class Attachment {
     var isActive: Bool
     init(isActive: Bool = false) { self.isActive = isActive }
@@ -261,7 +260,7 @@ let pastDue = try Reminder
 // And `Note` and `Image`, each repeating that shape
 ```
 
-`@Model` requires an explicit initialiser, and a subclass additionally needs its own platform-availability annotation — it does not inherit the parent's. Each subclass init must accept and forward every parent property to `super.init`.
+`@Model` requires an explicit initialiser, and a subclass additionally needs its own `@available` annotation whatever the deployment target: without one, the macro fails with "A PersistentModel Subclass is required to have platform availability specified". Each subclass init must accept and forward every parent property to `super.init`.
 
 ---
 
@@ -301,7 +300,7 @@ let results = try Item.inStock.matching(searchText).fetchAll(db)
 
 ## Custom Fetch Requests with @Fetch
 
-Use `@Fetch` when you need multiple pieces of data in a single read transaction (use `@FetchAll`/`@FetchOne` for single-table queries):
+Use `@Fetch` when you need multiple pieces of data in a single read transaction (use `@FetchAll`/`@FetchOne` for a single query, joins included):
 
 ```swift
 struct DashboardRequest: FetchKeyRequest {
@@ -346,7 +345,7 @@ Key benefits: atomic reads, automatic observation, type-safe results.
 |----------|-------|-----|
 | `upper()` / `lower()` | `$0.title.upper()` | UPPER/LOWER |
 | `trim()` / `ltrim()` / `rtrim()` | `$0.title.trim()` | TRIM |
-| `substr(start, len)` | `$0.title.substr(0, 3)` | SUBSTR |
+| `substr(start, len)` | `$0.title.substr(1, 3)` (1-based: starting at 0 returns one character fewer) | SUBSTR |
 | `replace(old, new)` | `$0.title.replace("old", "new")` | REPLACE |
 | `length()` | `$0.title.length()` | LENGTH |
 | `instr(search)` | `$0.title.instr("search") > 0` | INSTR |
@@ -357,8 +356,8 @@ Key benefits: atomic reads, automatic observation, type-safe results.
 ### Null Handling
 
 ```swift
-// Coalesce — first non-null value. The columns must all be optional: `??` will not
-// mix a `String?` column with a non-optional one, so `firstName` is `String?` too
+// Coalesce — first non-null value. Every operand but the last must be optional,
+// so `firstName` is `String?` here too
 let name = try User.select { $0.nickname ?? $0.firstName ?? "Anonymous" }.fetchAll(db)
 
 // Null checks
@@ -499,8 +498,6 @@ let employeesWithManagers = try Employee
 
 ---
 
----
-
 ## Aliasing a Built Statement
 
 `TableAlias` names a table up front. `select.as(_:)` renames a statement *after* it is built — the way to join against a derived or table-valued subquery. The alias is an `AliasName` enum, and the joined side exposes `jsonEach`'s own `key` / `value` columns, not the element's fields:
@@ -536,8 +533,6 @@ try Reminder.find(id).update {
         .else(#bind(.incomplete))
 }.execute(db)
 ```
-
----
 
 ---
 
@@ -652,9 +647,9 @@ Reverse the join condition (`$0.id.eq($1.parentID)`) to walk up the tree instead
 
 ### Unicode normalization (critical)
 
-FTS5 indexes the bytes you give it. Cocoa strings are NFC; strings read from disk paths or network input may be NFD. Match misses are silent. Apply `String.precomposedStringWithCanonicalMapping` (NFC) before indexing AND before querying. For ligature equivalence ("ﬁ" U+FB01 ↔ "fi") use `precomposedStringWithCompatibilityMapping` (NFKC). For language-specific transliteration ("Müller" ↔ "Mueller") use `String.applyingTransform(...)`. See `sqlite-fts-ref.md` §4 for the full discipline.
+Text can arrive as NFC or NFD, and Swift compares the two as equal. The default `unicode61` tokenizer matches both forms of most Latin text, but they miss each other silently in letters with two diacritics, such as Vietnamese "ệ" (`remove_diacritics 2` covers Vietnamese), with `trigram` (used below), with `remove_diacritics 0`, and in non-Latin letters that decompose (Cyrillic й, Greek ή, kana ガ, Hangul). Apply `String.precomposedStringWithCanonicalMapping` (NFC) before indexing AND before querying. For ligature equivalence ("ﬁ" U+FB01 ↔ "fi") use `precomposedStringWithCompatibilityMapping` (NFKC). For language-specific transliteration ("Müller" ↔ "Mueller") use `String.applyingTransform(...)`. See `sqlite-fts-ref.md` §4 for the full discipline.
 
-The SQLiteData query builder applies parameter binding for values (safe against SQL injection in normal queries) but does **not** escape FTS5 syntax operators (`AND`/`OR`/`NOT`, `"`, `*`). Sanitize operators in user input or construct an explicit FTS5 pattern string before calling `.match(_:)`.
+The SQLiteData query builder applies parameter binding for values (safe against SQL injection in normal queries) but the table-level `$0.match(query)` does **not** escape FTS5 syntax operators (`AND`/`OR`/`NOT`, `"`, `*`). Sanitize operators in user input or construct an explicit FTS5 pattern string first. The column form, `$0.title.match(query)`, does quote its input, so it matches the text as one phrase and operators have no effect.
 
 ### Declaring an FTS5 table
 
@@ -686,7 +681,7 @@ try #sql(
 let results = try ItemText.where { $0.match(query) }
     .select { ($0.rowid, $0.title.highlight("<b>", "</b>")) }.fetchAll(db)
 
-// Snippets with context (1...64 tokens — larger clamps to 64, 0/negative = no limit; 32 is a good default)
+// Snippets with context (1...64 tokens is the valid range — larger clamps to 64, 0 and negatives are undocumented; 32 is a good default)
 let snippets = try ItemText.where { $0.match(query) }
     .select { $0.description.snippet("<b>", "</b>", "...", 32) }.fetchAll(db)
 
@@ -719,7 +714,7 @@ let itemsJson = try Store.group(by: \.id)
     .fetchAll(db)
 ```
 
-Options: `.groupConcat(distinct: true)`, `.groupConcat(order: $0.title.asc())`, `.jsonGroupArray(filter: $1.isActive)`, and `$0.jsonObject()` on a `@Selection`/`@Table` value, which builds a JSON object from its columns (`jsonObject()` takes no arguments).
+Options: `.groupConcat(distinct: true)`, `.groupConcat(order: $0.title.asc())`, `.jsonGroupArray(filter: $1.isActive ?? false)` (after a `leftJoin` the joined columns are optional, and `filter:` needs a `Bool`), and `$0.jsonObject()` on a `Codable` `@Selection`/`@Table` value, which builds a JSON object from its columns (`jsonObject()` takes no arguments).
 
 For storing a Codable value in a JSON column (`@Column(as: [T].JSONRepresentation.self)`), extracting fields, and indexing them, see `sql-json-ref.md`.
 
@@ -956,7 +951,7 @@ let sorted = try Reminder.order { $0.title.collate($localized) }.fetchAll(db)
 
 `CollationOrder` is `.ascending` / `.same` / `.descending`, constructible from any `Comparable` pair or a `ComparisonResult`.
 
-**Collations are not indexes.** An index built under one collation cannot serve a query using another — `CREATE INDEX … ON reminder(title)` is a `BINARY` index and will not satisfy `ORDER BY title COLLATE canonical`. Declare the collation on the index too (`CREATE INDEX … ON reminder(title COLLATE canonical)`), or the sort falls back to a full scan. Verify with `EXPLAIN QUERY PLAN`; see `skills/grdb-performance.md` §5.
+**Collations are not indexes.** An index built under one collation cannot serve a query using another — `CREATE INDEX … ON reminder(title)` is a `BINARY` index and will not satisfy `ORDER BY title COLLATE canonical`. Declare the collation on the index too (`CREATE INDEX … ON reminder(title COLLATE canonical)`), or SQLite sorts every row itself (`USE TEMP B-TREE FOR ORDER BY`). Verify with `EXPLAIN QUERY PLAN`; see `skills/grdb-performance.md` §5.
 
 **This is comparison, not search.** FTS5 matching is tokenizer-driven and unaffected by collation — normalize input on both the index and query paths instead. See `skills/sqlite-fts-ref.md`.
 
@@ -964,7 +959,7 @@ let sorted = try Reminder.order { $0.title.collate($localized) }.fetchAll(db)
 
 ## Batch Upsert Performance
 
-For high-volume sync (50K+ records), use cached statements instead of the type-safe API:
+For high-volume sync, execute one GRDB cached statement in a loop instead of the type-safe API:
 
 ```swift
 func batchUpsert(_ items: [Item], in db: Database) throws {
@@ -976,18 +971,24 @@ func batchUpsert(_ items: [Item], in db: Database) throws {
         WHERE excluded.updatedAt >= items.updatedAt
         """)
     for item in items {
-        try statement.execute(arguments: [item.id, item.name, item.libraryID, item.remoteID, item.updatedAt])
+        // GRDB binds a UUID as a 16-byte blob, but SQLiteData stores lowercase text.
+        // Convert every UUID column, libraryID and remoteID included if they are UUIDs
+        try statement.execute(arguments: [
+            item.id.uuidString.lowercased(), item.name, item.libraryID, item.remoteID, item.updatedAt
+        ])
     }
 }
 ```
 
 For even higher throughput, build multi-row VALUES clauses. Query the variable limit at runtime: `sqlite3_limit(db.sqliteConnection, SQLITE_LIMIT_VARIABLE_NUMBER, -1)`.
 
-| Pattern | Throughput | Trade-off |
+| Pattern | Speed | Trade-off |
 |---------|------------|-----------|
-| Type-safe upsert | ~1K rows/sec | Best DX, compile-time checks |
-| Cached statement | ~10K rows/sec | Good balance |
-| Multi-row VALUES | ~50K rows/sec | Most complex |
+| Type-safe upsert | Slowest: renders its SQL on every call (the prepared statement is still cached) | Best DX, compile-time checks |
+| Cached statement | Faster: only binds and steps per row | Good balance |
+| Multi-row VALUES | Fastest: fewer statement executions | Most complex |
+
+Measure with your own schema before leaving the type-safe API.
 
 ---
 

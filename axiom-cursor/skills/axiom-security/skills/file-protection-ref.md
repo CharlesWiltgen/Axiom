@@ -17,24 +17,27 @@ Use this skill when you need to:
 
 ## Overview
 
-iOS Data Protection provides **hardware-accelerated file encryption** tied to the device passcode. When a user sets a passcode, every file can be encrypted with keys protected by that passcode.
+iOS Data Protection provides **hardware-accelerated file encryption** tied to the device passcode. Every file is always stored encrypted; the protection level decides when the key that opens it is available.
 
 **Key concepts**:
-- Files are encrypted **automatically** when protection is enabled
-- Encryption keys are derived from device hardware + user passcode
+- Each file gets its own random 256-bit key, wrapped by the key of its protection level
+- Every level's key except `.none`'s is protected with the user's passcode and the device's hardware UID
 - Files become **inaccessible** when device is locked (depending on protection level)
-- No performance cost (hardware AES encryption)
+- A new file with no level of its own takes its directory's level, which is `.completeUntilFirstUserAuthentication` unless you or the Data Protection entitlement changed it
+- Encryption runs in the hardware AES engine. Apple documents "a small performance penalty" only for `.completeUnlessOpen` files, when they are created and opened
 
 ---
 
 ## Protection Levels Comparison
 
-| Level | Encrypted Until | Accessible When | Use For | Background Access |
-|-------|-----------------|-----------------|---------|-------------------|
-| **complete** | Device unlocked | Only while unlocked | Sensitive data (health, finances) | ❌ No |
-| **completeUnlessOpen** | File closed | After first unlock, while open | Large downloads, videos | ✅ If already open |
-| **completeUntilFirstUserAuthentication** | First unlock after boot | After first unlock | Most app data | ✅ Yes |
-| **none** | Never | Always | Public caches, temp files | ✅ Yes |
+| Level | Accessible When | Use For | Access While Locked |
+|-------|-----------------|---------|---------------------|
+| **complete** | Only while unlocked | Sensitive data (health, finances) | ❌ No |
+| **completeUnlessOpen** | While unlocked, or while already open; new files can be created while locked | Large downloads, videos | ✅ If already open, or to create a new file |
+| **completeUntilFirstUserAuthentication** | After first unlock following boot | Most app data | ✅ Yes (after first unlock) |
+| **none** | Always, even before first unlock | Non-sensitive files needed before first unlock | ✅ Yes |
+
+The SDK also declares `.completeWhenUserInactive` (not on macOS). Apple documents no access rule for it, so test before relying on it.
 
 ### Detailed Level Descriptions
 
@@ -53,7 +56,7 @@ iOS Data Protection provides **hardware-accelerated file encryption** tied to th
 **Behavior**:
 - Encrypted: ✅ Always
 - Accessible: Only when device unlocked
-- Background access: ❌ No (app can't read while locked)
+- Background access: Only while the device is unlocked
 - Available after boot: ❌ No (until user unlocks)
 
 **Code Example**:
@@ -73,8 +76,7 @@ try FileManager.default.setAttributes(
 
 **Tradeoffs**:
 - ✅ Maximum security
-- ❌ Can't access in background
-- ❌ User sees errors if app tries to access while locked
+- ❌ Background work can't read or write the file while the device is locked
 
 #### .completeUnlessOpen
 
@@ -85,37 +87,34 @@ try FileManager.default.setAttributes(
 - Large file downloads (continue in background)
 - Video files being played
 - Documents being edited
-- Any file that needs background access while open
+- Any file that must stay readable or writable after the device locks
 
 **Behavior**:
-- Encrypted: ✅ When closed
-- Accessible: After first unlock, remains accessible while open
-- Background access: ✅ Yes (if file was already open)
-- Available after boot: ❌ No (until first unlock)
+- Encrypted: ✅ Always
+- Accessible: While unlocked; a file already open stays accessible after the device locks
+- Background access: While locked, only through a handle that is already open, or to create a new file
+- Available after boot: ❌ No existing file opens until the user unlocks
 
 **Code Example**:
 
 ```swift
-// ✅ CORRECT: Download in background, but encrypted when closed
-func startBackgroundDownload(url: URL, destination: URL) throws {
+// ✅ CORRECT: Keep writing after the device locks
+// Call while unlocked: creating the file closes it, and a closed file can't be reopened while locked
+func openDownloadFile(at destination: URL) throws -> FileHandle {
     try Data().write(to: destination, options: .completeFileProtectionUnlessOpen)
+    return try FileHandle(forWritingTo: destination)
+}
 
-    // Open file handle for writing
-    let fileHandle = try FileHandle(forWritingTo: destination)
-
-    // Download continues in background
-    // File remains accessible because it's open
-    // When closed, file becomes encrypted
-
-    // Later, when download complete:
-    try fileHandle.close()  // Now encrypted until next unlock
+// Writes keep working while locked, for as long as the handle stays open
+func finishDownload(_ fileHandle: FileHandle) throws {
+    try fileHandle.close()  // Can't be opened again until the device is unlocked
 }
 ```
 
 **Tradeoffs**:
-- ✅ Good security (encrypted when not in use)
-- ✅ Background access (if already open)
-- ⚠️ Vulnerable while open
+- ✅ Closed files are unreadable while the device is locked
+- ✅ Access while locked (if already open)
+- ⚠️ The file's key stays in memory while it is open
 
 #### .completeUntilFirstUserAuthentication
 
@@ -135,7 +134,7 @@ func startBackgroundDownload(url: URL, destination: URL) throws {
 - Background access: ✅ Yes (after first unlock)
 - Available after boot: ❌ No (until user unlocks once)
 
-**This is the recommended default for most files.**
+**This is already the default**, so you set it only to lower a file or directory whose inherited level is stricter.
 
 **Code Example**:
 
@@ -148,10 +147,9 @@ func saveAppData(_ data: Data, to url: URL) throws {
     )
 }
 
-// ✅ This file can be accessed in background after first unlock
-func backgroundTaskCanAccessFile() {
-    // This works even if device is locked (after first unlock)
-    let data = try? Data(contentsOf: url)
+// ✅ Works in the background, even while locked, after the first unlock
+func readInBackground(from url: URL) throws -> Data {
+    try Data(contentsOf: url)
 }
 ```
 
@@ -166,14 +164,11 @@ func backgroundTaskCanAccessFile() {
 > "The file has no special protections associated with it."
 
 **Use For**:
-- Public cache data
-- Temporary files
-- Non-sensitive downloads
-- Thumbnails
-- Only when absolutely necessary
+- Non-sensitive files that code must read after a reboot, before the first unlock
+- Nothing else: caches, temporary files and thumbnails work with the default level
 
 **Behavior**:
-- Encrypted: ❌ Never
+- Encrypted: ✅ Always, but the key is protected only by the device's hardware UID, not by the passcode
 - Accessible: ✅ Always
 - Background access: ✅ Always
 - Available after boot: ✅ Always
@@ -181,16 +176,15 @@ func backgroundTaskCanAccessFile() {
 **Code Example**:
 
 ```swift
-// ⚠️ USE SPARINGLY: Only for truly non-sensitive data
-func cachePublicThumbnail(_ data: Data, to url: URL) throws {
+// ⚠️ USE SPARINGLY: Only for non-sensitive data needed before first unlock
+func savePreUnlockConfiguration(_ data: Data, to url: URL) throws {
     try data.write(to: url, options: .noFileProtection)
 }
 ```
 
 **Tradeoffs**:
 - ✅ Always accessible
-- ❌ No encryption
-- ❌ Vulnerable if device is stolen
+- ❌ The passcode adds no protection: everything needed to decrypt the file is on the device
 
 ---
 
@@ -221,7 +215,7 @@ try FileManager.default.setAttributes(
 
 ```swift
 // ✅ CORRECT: Set default protection for directory
-// New files inherit this protection
+// Files created in it from now on inherit this level; existing files keep theirs
 try FileManager.default.setAttributes(
     [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
     ofItemAtPath: directoryURL.path
@@ -259,8 +253,8 @@ if let protection = try? checkFileProtection(at: fileURL) {
 | Use Case | Recommended | Why |
 |----------|-------------|-----|
 | Passwords, tokens, keys | **Keychain** | Designed for small secrets |
-| Small sensitive values (<few KB) | **Keychain** | More secure, encrypted separately |
-| Files >1 KB | **File Protection** | Keychain not designed for large data |
+| Small sensitive values | **Keychain** | Encrypted separately, per-item access control |
+| Large data | **File Protection** | Keychain not designed for large data |
 | User documents | **File Protection** | Natural file-based storage |
 | Structured secrets | **Keychain** | Query by key, access control |
 
@@ -285,7 +279,7 @@ try userData.write(to: fileURL, options: .completeFileProtection)
 **Keychain advantages**:
 - More granular access control (Face ID/Touch ID)
 - Separate encryption (not tied to file system)
-- Survives app deletion (if configured)
+- Items have outlived app deletion on iOS so far, but Apple calls that an implementation detail; don't rely on it either way
 
 **File protection advantages**:
 - Works with existing file operations
@@ -299,7 +293,7 @@ try userData.write(to: fileURL, options: .completeFileProtection)
 ### iOS Background Modes and File Protection
 
 ```swift
-// ❌ WRONG: .complete files can't be accessed in background
+// ❌ WRONG: .complete files can't be accessed while the device is locked
 class BackgroundTask {
     func performBackgroundSync() {
         // This FAILS if file has .complete protection and device is locked
@@ -320,20 +314,17 @@ try data.write(
 
 ```swift
 // ✅ CORRECT: Handle protection errors gracefully
-func readFile(at url: URL) -> Data? {
+func readFile(at url: URL) throws -> Data? {
     do {
         return try Data(contentsOf: url)
-    } catch let error as NSError {
-        if error.domain == NSCocoaErrorDomain &&
-           error.code == NSFileReadNoPermissionError {
-            // File is protected and device is locked
-            print("File protected, device locked")
-            return nil
-        }
-        throw error
+    } catch CocoaError.fileReadNoPermission {
+        // Locked device, or ordinary missing permissions: retry after unlock
+        return nil
     }
 }
 ```
+
+The same error covers files your app has no permission to read at all, so check `UIApplication.shared.isProtectedDataAvailable` before you blame the lock.
 
 ---
 
@@ -347,16 +338,19 @@ func readFile(at url: URL) -> Data? {
 - iCloud has its own encryption (in transit and at rest)
 
 **iCloud encryption**:
-- All iCloud data encrypted at rest (Apple-managed keys)
-- End-to-end encryption available for some data types (Advanced Data Protection)
+- Encrypted in transit and at rest. Some categories, such as iCloud Keychain and Health data, are always end-to-end encrypted
+- iCloud Drive files use keys Apple holds, unless the user turns on Advanced Data Protection, which makes iCloud Drive end-to-end encrypted too
 - File protection only affects local device
 
 ```swift
+struct ICloudUnavailableError: Error {}
+
 // ✅ CORRECT: Protection on iCloud file affects local copy only
-func saveToICloud(data: Data, filename: String) throws {
+@concurrent  // Apple: don't look up the container on the main thread
+func saveToICloud(data: Data, filename: String) async throws {
     guard let iCloudURL = FileManager.default.url(
         forUbiquityContainerIdentifier: nil
-    ) else { return }
+    ) else { throw ICloudUnavailableError() }  // iCloud off, or no such container
 
     let fileURL = iCloudURL.appendingPathComponent(filename)
 
@@ -371,62 +365,41 @@ func saveToICloud(data: Data, filename: String) throws {
 
 ## Common Patterns
 
-### Pattern 1: Default Protection for New Apps
+### Pattern 1: Raising the App-Wide Default
+
+Setting `.completeUntilFirstUserAuthentication` at launch changes nothing, because it is already the default. To protect everything more strictly, add the Data Protection entitlement (below) with a higher level, then give the files that background work needs a directory at a lower one:
 
 ```swift
-// ✅ RECOMMENDED: Set default protection at app launch
-func configureDefaultFileProtection() {
-    let fileManager = FileManager.default
-
-    let directories: [FileManager.SearchPathDirectory] = [
-        .documentDirectory,
-        .applicationSupportDirectory
-    ]
-
-    for directory in directories {
-        guard let url = fileManager.urls(
-            for: directory,
-            in: .userDomainMask
-        ).first else { continue }
-
-        try? fileManager.setAttributes(
-            [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
-            ofItemAtPath: url.path
-        )
-    }
-}
-
-// Call during app initialization
-func application(_ application: UIApplication,
-                didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-    configureDefaultFileProtection()
-    return true
+// ✅ CORRECT: One directory stays readable while locked
+func makeBackgroundReadableDirectory() throws -> URL {
+    let directory = URL.applicationSupportDirectory.appending(path: "BackgroundReadable")
+    try FileManager.default.createDirectory(
+        at: directory,
+        withIntermediateDirectories: true,
+        attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication]
+    )
+    return directory
 }
 ```
 
-### Pattern 2: Encrypting Database Files
+### Pattern 2: Protecting Database Files
+
+A database is several files (`.sqlite`, `-wal`, `-shm`), and all of them need the same level. SQLite and GRDB files take the level of the directory they are created in, so give the database its own directory, created as in Pattern 1. Core Data has its own store option, which defaults to `.completeUntilFirstUserAuthentication`, so set a stricter level there. With `.complete`, background work can't read or save the store while the device is locked; keep the default if the app needs that:
 
 ```swift
-// ✅ CORRECT: Protect SwiftData/SQLite database
-let appSupportURL = FileManager.default.urls(
-    for: .applicationSupportDirectory,
-    in: .userDomainMask
-)[0]
+import CoreData
 
-let databaseURL = appSupportURL.appendingPathComponent("app.sqlite")
-
-// Set protection before creating database
-try? FileManager.default.setAttributes(
-    [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
-    ofItemAtPath: appSupportURL.path
-)
-
-// Now create database - it inherits protection
-let container = try ModelContainer(
-    for: MyModel.self,
-    configurations: ModelConfiguration(url: databaseURL)
-)
+func protectedStoreDescription(at databaseURL: URL) -> NSPersistentStoreDescription {
+    let description = NSPersistentStoreDescription(url: databaseURL)
+    description.setOption(
+        FileProtectionType.complete as NSObject,
+        forKey: NSPersistentStoreFileProtectionKey
+    )
+    return description
+}
 ```
+
+SwiftData's `ModelConfiguration` has no protection option. Check what a store's files got with `checkFileProtection(at:)` above.
 
 ### Pattern 3: Downgrading Protection for Background Tasks
 
@@ -474,7 +447,7 @@ if let protection = try? FileManager.default.attributesOfItem(
 **Cause**: Using `.complete` or `.completeUntilFirstUserAuthentication` (works as designed)
 
 **Solution**: This is expected behavior. Either:
-1. Wait for user to unlock device
+1. Wait for user to unlock device (`UIApplication.protectedDataDidBecomeAvailableNotification`)
 2. Handle gracefully with appropriate UI
 3. Use `.none` for files that must be accessible (security tradeoff)
 
@@ -482,19 +455,19 @@ if let protection = try? FileManager.default.attributesOfItem(
 
 ## Entitlements
 
-File protection generally works without special entitlements, but some features require:
+Setting a level per file or directory, including `.complete`, needs no entitlement.
 
 ### Data Protection Entitlement
 
 ```xml
-<!-- Required for: .complete protection level -->
+<!-- Sets the default level for the app's whole container -->
 <key>com.apple.developer.default-data-protection</key>
 <string>NSFileProtectionComplete</string>
 ```
 
-**When needed**:
-- Using `.complete` protection
-- Some iOS versions for any protection (check documentation)
+**When needed**: only to change the default. The value is `NSFileProtectionComplete`, `NSFileProtectionCompleteUnlessOpen`, `NSFileProtectionCompleteUntilFirstUserAuthentication` or `NSFileProtectionNone`.
+
+**When it applies**: when the app's container is created. After you change it, delete and reinstall the app to test, and set the level yourself on files that existing installs already have.
 
 **How to add**:
 1. Xcode → Target → Signing & Capabilities
@@ -507,14 +480,14 @@ File protection generally works without special entitlements, but some features 
 
 | Scenario | Recommended Protection | Accessible When Locked? | Background Access? |
 |----------|------------------------|-------------------------|---------------------|
-| User health data | `.complete` | ❌ No | ❌ No |
-| Financial records | `.complete` | ❌ No | ❌ No |
+| User health data | `.complete` | ❌ No | Only while unlocked |
+| Financial records | `.complete` | ❌ No | Only while unlocked |
 | Most app data | `.completeUntilFirstUserAuthentication` | ✅ Yes (after first unlock) | ✅ Yes |
 | Downloads (large files) | `.completeUnlessOpen` | ✅ While open | ✅ While open |
 | Database files | `.completeUntilFirstUserAuthentication` | ✅ Yes | ✅ Yes |
 | Downloaded images | `.completeUntilFirstUserAuthentication` | ✅ Yes | ✅ Yes |
-| Public caches | `.none` | ✅ Yes | ✅ Yes |
-| Temp files | `.none` | ✅ Yes | ✅ Yes |
+| Public caches, temp files | `.completeUntilFirstUserAuthentication` | ✅ Yes | ✅ Yes |
+| Non-sensitive files needed before first unlock | `.none` | ✅ Yes, even before first unlock | ✅ Yes |
 
 ---
 
@@ -526,8 +499,3 @@ File protection generally works without special entitlements, but some features 
 - `axiom-security (skills/keychain.md)` — Secure credential storage (tokens, passwords, keys)
 - `axiom-security (skills/keychain-ref.md)` — Complete SecItem API reference
 - `axiom-security (skills/cryptokit.md)` — Encryption and signing with CryptoKit
-
----
-
-**Minimum iOS**: 4.0 (all protection levels)
-**Latest Updates**: iOS 26

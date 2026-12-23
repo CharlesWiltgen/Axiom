@@ -1014,7 +1014,7 @@ func drawFrame(_ renderer: LowLevelRenderer,
 
 ### Naming-collision trap
 
-The 26-era types and the 27 renderer resources coexist in one file under `import RealityKit`, with near-identical names and unrelated purposes. The 26 types are entity-attached procedural geometry; the 27 `*Resource` types belong to the standalone renderer.
+The 26-era types and the 27 renderer resources coexist in one file under `import RealityKit`, with near-identical names and unrelated purposes. The 26 types hold data you supply to RealityKit's scene resources and components (`LowLevelMesh` backs a `MeshResource`, `LowLevelTexture` a `TextureResource`); the 27 `*Resource` types belong to the standalone renderer.
 
 | 26-era (RealityFoundation) | 27 (RealityCoreRenderer) |
 |---|---|
@@ -1023,7 +1023,7 @@ The 26-era types and the 27 renderer resources coexist in one file under `import
 | `LowLevelBuffer` | `LowLevelBufferResource` |
 | `LowLevelInstanceData` | `LowLevelInstanceTransformResource` |
 
-Autocomplete will happily offer the wrong one. Two reliable tells: the 26-era types bridge to entity resources (`MeshResource.init(from: LowLevelMesh)`, `.lowLevelMesh`), while every 27 `*Resource` is minted from a `LowLevelRenderContext` (for example `makeInstanceTransformResource(instanceCapacity:)`). If you are constructing it from a render context, it is the 27 API.
+Autocomplete will happily offer the wrong one. Two reliable tells: the 26-era types feed scene resources and components (`MeshResource.init(from: LowLevelMesh)`, `.lowLevelMesh`, `MeshInstancesComponent(mesh:instances:)`), while every 27 `*Resource` is minted from a `LowLevelRenderContext` (for example `makeInstanceTransformResource(instanceCapacity:)`). If you are constructing it from a render context, it is the 27 API.
 
 ### Semantics worth knowing
 

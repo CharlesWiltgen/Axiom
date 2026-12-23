@@ -37,7 +37,7 @@ While this animation runs, SwiftUI computes intermediate values:
 
 SwiftUI requires animated data to conform to `VectorArithmetic` — providing subtraction, scaling, addition, and a zero value. This enables SwiftUI to interpolate between any two values.
 
-**Built-in conforming types**: `CGFloat`, `Double`, `Float`, plus `AnimatablePair` and `EmptyAnimatableData`. The geometry types — `Angle`, `CGPoint`, `CGSize`, `CGRect` — conform to `Animatable`, not `VectorArithmetic`; their `animatableData` is a `VectorArithmetic` projection, `Double` for `Angle` and `AnimatablePair<CGFloat, CGFloat>` for `CGPoint` and `CGSize`.
+**Built-in conforming types**: `CGFloat`, `Double`, `Float`, plus `AnimatablePair`, `AnimatableValues` and `EmptyAnimatableData`. The geometry types — `Angle`, `CGPoint`, `CGSize`, `CGRect` — conform to `Animatable`, not `VectorArithmetic`; their `animatableData` is a `VectorArithmetic` projection, `Double` for `Angle` and `AnimatablePair<CGFloat, CGFloat>` for `CGPoint` and `CGSize`.
 
 **Key insight** Vector arithmetic abstracts over dimensionality. SwiftUI interpolates every animatable type through one generic implementation, whatever shape its `animatableData` takes.
 
@@ -197,9 +197,10 @@ struct MyView: View {
 
 The macro automatically:
 - Generates `Animatable` conformance
-- Inspects all stored properties
-- Creates `animatableData` from VectorArithmetic-conforming properties
+- Inspects the stored `var` properties (a `let` is skipped with no diagnostic, so declare animated inputs as `var`)
+- Creates `animatableData` from the properties whose types conform to `VectorArithmetic` or `Animatable` (so `CGPoint` and `Angle` work too)
 - Combines multi-dimensional data into `AnimatableValues`
+- Fails to compile on any other `var` (`Cannot automatically synthesize 'animatableData'.`) until you mark it `@AnimatableIgnored`. `@State` fails even when marked (`produced an unexpected getter`): keep the state in a parent or child view, or write `animatableData` by hand
 
 ### Before/After Comparison
 
@@ -262,8 +263,8 @@ Use `@AnimatableIgnored` to exclude properties from animation.
 - **Debug values** — Flags for development only
 - **IDs** — Identifiers that shouldn't animate
 - **Timestamps** — When the view was created/updated
-- **Internal state** — Non-visual bookkeeping
-- **Non-VectorArithmetic types** — `Int`, colors, strings, booleans
+- **Internal state** — Non-visual bookkeeping (not `@State`, which can't take the marker)
+- **Types that are neither `VectorArithmetic` nor `Animatable`** — `Int`, `Color`, strings, booleans (required on a `var`, or the macro errors)
 
 #### Example
 
@@ -351,19 +352,21 @@ let customCurve = UnitCurve.bezier(
     endControlPoint: UnitPoint(x: 0.8, y: 1)
 )
 
-.animation(.timingCurve(customCurve, duration: 0.5))
+.animation(.timingCurve(customCurve, duration: 0.5), value: isOn)
 ```
+
+Always pass `value:`. `.animation(_:)` without it is deprecated on views that aren't `Equatable`.
 
 #### Duration
 
-All timing curve animations accept an optional duration:
+The presets accept a duration. `timingCurve(_:duration:)` with a `UnitCurve` requires one:
 
 ```swift
-.animation(.easeInOut(duration: 0.3))
-.animation(.linear(duration: 1.0))
+.animation(.easeInOut(duration: 0.3), value: isOn)
+.animation(.linear(duration: 1.0), value: isOn)
 ```
 
-**Default**: 0.35 seconds
+**Preset default**: 0.35 seconds
 
 ### Spring Animations
 
@@ -380,7 +383,7 @@ Spring animations use physics simulation to create natural, organic motion.
 #### Custom springs
 
 ```swift
-.animation(.spring(duration: 0.6, bounce: 0.3))
+.animation(.spring(duration: 0.6, bounce: 0.3), value: isOn)
 ```
 
 #### Parameters
@@ -396,7 +399,7 @@ Modify base animations to create complex effects.
 #### Delay
 
 ```swift
-.animation(.spring.delay(0.5))
+.animation(.spring.delay(0.5), value: isOn)
 ```
 
 Waits 0.5 seconds before starting the animation.
@@ -404,8 +407,8 @@ Waits 0.5 seconds before starting the animation.
 #### Repeat
 
 ```swift
-.animation(.easeInOut.repeatCount(3, autoreverses: true))
-.animation(.linear.repeatForever(autoreverses: false))
+.animation(.easeInOut.repeatCount(3, autoreverses: true), value: isOn)
+.animation(.linear.repeatForever(autoreverses: false), value: isOn)
 ```
 
 Repeats the animation multiple times or infinitely.
@@ -413,8 +416,8 @@ Repeats the animation multiple times or infinitely.
 #### Speed
 
 ```swift
-.animation(.spring.speed(2.0))  // 2x faster
-.animation(.spring.speed(0.5))  // 2x slower
+.animation(.spring.speed(2.0), value: isOn)  // 2x faster
+.animation(.spring.speed(0.5), value: isOn)  // 2x slower
 ```
 
 Multiplies the animation speed.
@@ -553,7 +556,7 @@ Define custom `TransactionKey` types to propagate context through the transactio
 Implement your own animation algorithms.
 
 ```swift
-protocol CustomAnimation {
+protocol CustomAnimation: Hashable, Sendable {
     // Calculate current value
     func animate<V: VectorArithmetic>(
         value: V,
@@ -761,6 +764,8 @@ Image(systemName: isFavorite ? "heart.fill" : "heart")
 The zoom transition is where a tapped cell morphs into the incoming view. This transition is continuously interactive—users can grab and drag the view during or after the transition begins.
 
 **Key benefit** In parts of your app where you transition from a large cell, zoom transitions increase visual continuity by keeping the same UI elements on screen across the transition.
+
+**Platforms**: `.zoom` is unavailable on macOS, and tvOS uses `.automatic` instead.
 
 ### SwiftUI Implementation
 
@@ -978,7 +983,7 @@ Each `.interactiveSpring` retargets the previous animation, and the final `.spri
 ### Property Not Animating
 
 Check in order:
-1. **Type conforms to VectorArithmetic?** — `Int` can't animate; use `Double`/`Float`, plus `.contentTransition(.numericText(value:))` when the animated value is a `Text`
+1. **Type conforms to `VectorArithmetic` or `Animatable`?** — `Int` can't animate; use `Double`/`Float`, plus `.contentTransition(.numericText(value:))` when the animated value is a `Text`
 2. **Animation modifier present?** — Need `.animation(.spring, value: x)` or `withAnimation`
 3. **Correct value tracked?** — `.animation(.spring, value: progress)` not `.animation(.spring, value: title)`
 4. **View conforms to Animatable?** — Custom views need `@Animatable` or a manual `animatableData`, marked `nonisolated`

@@ -266,7 +266,7 @@ var tags: [String]
 - `\.availability` — check sites
 - For each, search nearby for `\.unavailable` case handling and a UI branch
 **Verify**: Read matching files; the case must be reachable in the UI (not just logged).
-**Fix**: Show a feature-specific message per `UnavailableReason` — `.deviceNotEligible` (this device can't run it), `.appleIntelligenceNotEnabled` (turn on Apple Intelligence in Settings), `.modelNotReady` (still downloading; try again later); disable the entry-point button.
+**Fix**: Show a feature-specific message per `UnavailableReason` — `.deviceNotEligible` (this device can't run it), `.appleIntelligenceNotEnabled` (OS 26 only: turn on Apple Intelligence in Settings; from 27 it can't be turned off), `.modelNotReady` (still downloading; try again later); disable the entry-point button.
 
 ### Pattern 11: No Evaluation Suite for a Shipping AI Feature (HIGH/HIGH)
 
@@ -325,7 +325,7 @@ Using the Foundation Models Map from Phase 1 and your domain knowledge, check fo
 | Is there a Cancel control on long generations that calls `Task.cancel()` or escapes the `streamResponse` loop? | Stuck-spinner UX | Without cancellation, the user can't recover from a slow inference except by killing the app |
 | Is the conversation transcript trimmed or capped to avoid exhausting the context window (`LanguageModelError.contextSizeExceeded`) in long sessions? | Context-window bomb | Multi-turn chats accumulate context until generation fails; without trimming the failure surfaces unpredictably |
 | For Tool implementations, do tool errors propagate as distinct error types (separate from session errors)? | Misdiagnosed tool failures | Tool failures look like model failures; debugging takes hours longer than necessary |
-| Is the user's Apple Intelligence opt-in / feature-disabled state observed (Settings → Apple Intelligence can be disabled at any time)? | Stale availability assumption | App caches `available` at launch but user disables in Settings mid-session; next call fails with no recovery path |
+| Is `availability` read again when it matters, rather than cached at launch? It can change while the app runs: the model finishes downloading or preparing, or, on OS 26 only, the user turns Apple Intelligence on or off in Settings | Stale availability assumption | A cached "unavailable" keeps the feature hidden after the model is ready; a cached "available" lets the next call fail with no recovery path |
 | Are streaming partial outputs (PartiallyGenerated) checked for empty/malformed intermediate states before being shown to the user? | UI flicker / partial-data display | Partial output may have empty arrays or zero values that don't reflect intent; UI flashes incorrect state during streaming |
 | Where the first response feels slow, is the session created ahead and `prewarm()` called when the user is about to act (at least 1 second before the request)? | First-response latency | Without it, loading the session's resources adds to the first request. Sharing one session across unrelated features is not the fix: they would share one transcript and use up its context window |
 | Are Foundation Models error strings localized for user-facing display? | English-only error UX | Localized apps show English errors when AI fails; jarring inconsistency |
@@ -354,7 +354,7 @@ Bump severity for these combinations:
 | Outside text in a prompt with no safeguard (Phase 3) | Output shown or acted on without review | Input the developer didn't anticipate draws an unsafe or off-topic response | MEDIUM |
 | Tool implementation (Phase 1) | Missing tool-error type distinction (Phase 3) | Tool failures look like model failures; bug reports describe the wrong subsystem | MEDIUM |
 | No streaming (Pattern 7) | Multi-paragraph output | User stares at a spinner for the whole generation; perceived as broken | MEDIUM |
-| Stale availability cache (Phase 3) | User toggled Apple Intelligence off | First call after toggle fails with no recovery; app needs relaunch | MEDIUM |
+| Stale availability cache (Phase 3) | Availability changes after launch (model becomes ready; on OS 26 only, Apple Intelligence turned on or off) | The feature stays hidden, or its next call fails, until the app relaunches | MEDIUM |
 | Missing @Guide (Pattern 8) | Numeric output displayed as percentage / score | Model returns 200; UI shows "Score: 200%" | MEDIUM |
 | Streaming partial state (Phase 3) | Direct binding to UI without validation | UI flashes incorrect intermediate state during stream | MEDIUM |
 
@@ -424,7 +424,7 @@ Scoring:
 1. [Immediate actions — CRITICAL fixes (availability gates, manual JSON parsing)]
 2. [Short-term — HIGH fixes (specific error catches, session reuse in multi-turn features, outside text moved out of instructions)]
 3. [Long-term — completeness gaps from Phase 3 (Cancel UX, transcript trimming, streaming partial validation, retry logic, localized errors)]
-4. [Test plan — unsupported device, Apple Intelligence disabled in Settings, long multi-turn conversation, prompt-injection attempt, model preparing/loading state, cancel mid-generation]
+4. [Test plan — unsupported device, Apple Intelligence turned off in Settings (OS 26 only), long multi-turn conversation, prompt-injection attempt, model preparing/loading state, cancel mid-generation]
 ```
 
 ## Output Limits

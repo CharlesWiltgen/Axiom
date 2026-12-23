@@ -260,20 +260,24 @@ A short `filter`/`map`/`reduce` chain on concrete types is not slow on its own; 
 
 The SDK builds shared SwiftUI containers (`Group`, `Section`, `ForEach`) around `ContentBuilder` inits — `ContentBuilder` is a typealias for `ViewBuilder`; Group's inits collapse to one unconstrained `init(@ContentBuilder content:)` — plus the parameter-pack type `TupleContent`. Its domain identity (View, ToolbarContent, CustomizableToolbarContent, Commands, AccessibilityRotorContent, SceneAccessoryContent; Charts adds ChartContent) is resolved by conditional conformance after construction, instead of per-domain init overloads at every nesting level. Scene, Tab, and Table are not unified (SceneBuilder, TabContentBuilder, TableRowBuilder remain dedicated).
 
-Measured impact (`swiftc -typecheck`):
+Measured on Xcode 27.3 (`swiftc -typecheck`; a file that only imports SwiftUI takes ~0.4s):
 
-| Nest | iOS 26 target | iOS 27 target |
+| Body | iOS 26 target | iOS 27 target |
 |---|---|---|
-| `Section`/`Group`/`ForEach`, mixed content | ~1.7s | ~1.5s |
-| 11-level `Group` of `Text` | ~1.8s | ~0.15s |
+| 11 nested `Group`s of `Text` | ~0.4s | ~0.4s |
+| `Section` with a header, around `Group`, around `ForEach`, nested 3 deep | ~2.2s | ~2.0s |
+| The same, nested 4 deep | fails after ~15s | fails after ~15s |
+| `Chart` with a 7-branch `if`/`else if` | fails after ~11s | ~0.3s |
+
+"Fails" is "the compiler is unable to type-check this expression in reasonable time".
 
 Two mechanisms with different availability:
-- The unified container inits are emitted into the client, so the big win on mixed nests — the class that escalates to "unable to type-check this expression in reasonable time" errors — applies at any deployment target (Apple: "whether you're targeting the 2027 releases, or previous releases as well").
-- The unconstrained `ViewBuilder.buildBlock` returning `TupleContent` is `@available(iOS 27, *)`, so builder-path-dominated nests (homogeneous row above) collapse fully only at 27 deployment targets.
+- The unified container inits are emitted into the client, so their speedup applies at any deployment target (Apple: "whether you're targeting the 2027 releases, or previous releases as well").
+- The unconstrained `ViewBuilder.buildBlock` returning `TupleContent` is `@available(iOS 27, *)`, so below a 27 deployment target the builder still returns `TupleView`. Apple reports the branching-`Chart` failure only below 27.
 
 Consequences:
-- Manually flattening deeply nested `Group`/`Section`/`ForEach` purely for type-check speed is largely unnecessary; the residual case is builder-path-dominated deep nests below a 27 deployment target (homogeneous row above). Pattern 1's explicit-type-annotation advice is unaffected — unification does nothing for chained-expression inference.
-- Source breakage is possible because the unified builder doesn't pin a domain. Apple documents the shapes that can break, and their fixes, in TN3211: non-closure `.background(...)`/`.overlay(...)` with modified `ShapeStyle` expressions ("ambiguous use of 'opacity'") → use the closure form; cross-module name collisions → qualify with the module (`SwiftUI.Color.clear`); generic constraints naming `TupleView` → use `TupleContent`; empty builder blocks with MapKit in scope ("requires 'EmptyMapContent' conform to 'View'") → explicit `EmptyView()`; deeply branching `Chart` conditionals when back-deploying → extract into `@ChartContentBuilder` functions. TN3211 also covers separate `@State`-macro incompatibilities, out of scope here.
+- Don't flatten nested `Group`/`Section`/`ForEach` in advance. When one body does hit the error, move the inner levels into their own `View` struct: moving the inner two took the 4-deep nest above to ~0.7s at both targets, while moving only the innermost `Section` left it at ~2-3s. Pattern 1's explicit-type-annotation advice is unaffected — unification does nothing for chained-expression inference.
+- Source breakage is possible because the unified builder doesn't pin a domain. Apple documents the shapes that can break, and their fixes, in TN3211: non-closure `.background(...)`/`.overlay(...)` with modified `ShapeStyle` expressions ("ambiguous use of 'opacity'") → use the closure form; cross-module name collisions → qualify with the module (`SwiftUI.Color.clear`); generic constraints naming `TupleView` at a 27 target → use `TupleContent` (below 27, keep `TupleView`); empty builder blocks with MapKit in scope ("requires that 'EmptyMapContent' conform to 'View'") → explicit `EmptyView()`; deeply branching `Chart` conditionals when back-deploying → extract into `@ChartContentBuilder` functions. TN3211 also covers separate `@State`-macro incompatibilities, out of scope here.
 
 ---
 
@@ -527,7 +531,7 @@ After a clean, compile tasks always run, so no `hits /` line in `cache-2.log` me
 
 ### Pattern 10: Explicitly Built Modules (HIGH IMPACT)
 
-**What it is**: Xcode splits module compilation into explicit build tasks instead of implicit on-demand compilation. **Enabled by default for Swift.**
+**What it is**: Xcode splits module compilation into explicit build tasks instead of implicit on-demand compilation. **Enabled by default for C, Objective-C and Swift**, except targets that use Swift/C++ interoperability or Swift 4 and earlier.
 
 **The Problem with Implicit Modules**:
 
@@ -565,7 +569,7 @@ Phase 1: SCAN          Phase 2: BUILD MODULES    Phase 3: COMPILE
 
 **Enable/Disable** (if needed):
 ```
-Build Settings → Explicitly Built Modules → YES (default for Swift)
+Build Settings → Explicitly Built Modules → YES (the default)
 ```
 
 **Module Variants** (WWDC 2024-10171)
@@ -601,14 +605,14 @@ Project → Build Settings → Preprocessor Macros → [unify here]
 
 **Example** (from WWDC 2024-10171):
 ```
-Before: 4 UIKit variants (2 Swift × 2 Clang)
-After:  2 UIKit variants (unified settings)
-Impact: Fewer module builds = faster incremental builds
+Before: 4 UIKit variants (2 Clang + 2 Swift)
+Change: moved one preprocessor macro from a target to the project
+After:  3 UIKit variants (1 for Objective-C; 1 Clang + 1 Swift for Swift)
 ```
 
 **Expected impact**: each variant removed is one fewer build of that module; the modules report gives the count before and after.
 
-**Note: Swift Build** is Xcode's build engine, open-source from Apple. It provides more predictable builds, better SPM integration, and cross-platform support (Linux, Windows, Android). No configuration needed.
+**Note: Swift Build** is Xcode's build engine, open-sourced by Apple; Xcode needs no configuration to use it. SwiftPM uses it by default too (Swift 6.4), so `swift build` and Xcode share one engine.
 
 ---
 
@@ -698,7 +702,7 @@ Report wall-clock change per build type, plus its range. If timing-summary total
 **Check**:
 1. Same build type, DerivedData path and run count as the baseline? (With caching on, `xcodebuild clean` keeps the cache; see Step 1)
 2. Are you measuring the right build? (Debug vs Release)
-3. Is your machine thermal throttling? (Activity Monitor → CPU tab)
+3. Is your machine thermal throttling? (`pmset -g therm` reports recorded thermal warnings)
 4. Are other apps using CPU? (Quit Xcode, Docker, VMs during measurement)
 
 ---
@@ -784,7 +788,7 @@ Before considering your build optimized:
 - [ ] Compilation caching enabled and its hit rate checked (`COMPILATION_CACHE_ENABLE_DIAGNOSTIC_REMARKS`)
 - [ ] Checked module variants (Modules Report in build log, see Pattern 10)
 - [ ] Unified build settings at project level to reduce module variants
-- [ ] Explicitly Built Modules enabled (default for Swift)
+- [ ] Explicitly Built Modules not turned off (on by default)
 
 ---
 
@@ -792,7 +796,7 @@ Before considering your build optimized:
 
 **WWDC**: 2018-408, 2022-110364, 2024-10171, 2025-247, 2026-269
 
-**Docs**: /xcode/improving-the-speed-of-incremental-builds, /xcode/improving-build-efficiency-with-good-coding-practices, /xcode/building-your-project-with-explicit-module-dependencies, /swiftui/contentbuilder, /technotes/tn3211
+**Docs**: /xcode/improving-the-speed-of-incremental-builds, /xcode/improving-build-efficiency-with-good-coding-practices, /xcode/building-your-project-with-explicit-module-dependencies, /swiftui/contentbuilder, /technotes/tn3211-resolving-swiftui-source-incompatibilities-for-state-and-contentbuilder
 
 **Tools**: Xcode Build Timeline, Build with Timing Summary (Product → Perform Action), Modules Report, Instruments Time Profiler
 

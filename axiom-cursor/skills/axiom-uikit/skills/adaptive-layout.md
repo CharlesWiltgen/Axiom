@@ -51,6 +51,8 @@ final class ProfileView: UIView {
             (self: Self, _: UITraitCollection) in
             self.applyLayout(for: self.traitCollection)
         }
+        // Add subviews and fill both arrays first. The handler runs only on later changes.
+        applyLayout(for: traitCollection)
     }
 
     required init?(coder: NSCoder) { fatalError() }

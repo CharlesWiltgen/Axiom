@@ -5,7 +5,7 @@
 
 > The contact access button is a powerful new way to manage access to contacts right in your app. Instead of a full-screen picker, this button fits into your existing UI, and can grant access to new contacts, with a single tap.
 
-**Mental model**: Contacts has four authorization levels. `CNContactPickerViewController` works at any authorization level and needs no app-level authorization; the Contact Access Button operates while authorization is limited or not determined, granting access one contact at a time. Only request full store access when contacts are the core feature.
+**Mental model**: Contacts has four authorization levels. `CNContactPickerViewController` works at any authorization level and needs no app-level authorization; the Contact Access Button operates until the app has full access, granting access one contact at a time (when several contacts match, tapping it opens a view to choose from them). Only request full store access when contacts are the core feature.
 
 ## When to Use This Skill
 
@@ -79,13 +79,13 @@ Read/write access to all contacts. Users must explicitly choose "Full Access" in
 
 ### Denied
 
-No access to contact data. App cannot read, write, or enumerate contacts.
+No access to contact data. App cannot read, write, or enumerate contacts. `ContactAccessButton` shows a prompt to allow access in this state.
 
 ---
 
 ## Contact Access Button
 
-The preferred way to give users control over which contacts your app can access. Shows search results for contacts your app doesn't yet have access to. One tap grants access.
+The preferred way to give users control over which contacts your app can access. Shows search results for contacts your app doesn't yet have access to. With a single match, one tap grants access.
 
 ```swift
 @State private var searchText = ""
@@ -140,13 +140,13 @@ If any requirement fails, tapping the button does nothing. Always ensure adequat
 | Pattern | Why It's Wrong | Fix |
 |---------|----------------|-----|
 | Requesting full access for contact picking | `CNContactPickerViewController` gives one-time access at any authorization level, so the prompt buys nothing | Use CNContactPickerViewController or ContactAccessButton |
-| Accessing unfetched key on CNContact | `CNContactPropertyNotFetchedExceptionName` — no clear error message | Always specify `keysToFetch` |
+| Accessing unfetched key on CNContact | Raises the Objective-C exception `CNContactPropertyNotFetchedExceptionName`, which Swift can't catch, so the app crashes | Fetch every key you read, or check `isKeyAvailable(_:)` first |
 | Using manual name key lists instead of formatter descriptor | Different cultures use different name field combinations | Use `CNContactFormatter.descriptorForRequiredKeys(for:)` |
 | Caching contacts without refetching them on change | `CNContactStoreDidChangeNotification` invalidates cached contacts, groups, and containers — you silently serve stale data | Refetch on the notification and release the old cached objects |
-| Fetching all keys "just in case" | Overfetching triggers stricter privacy scrutiny | Fetch only the keys you need |
-| Using `CNContactStore` on main thread | "CNContactStore fetch methods perform I/O" — Apple docs | Run fetches on background thread |
+| Fetching all keys "just in case" | Slower fetches, more memory, and more personal data in your app than it uses | Fetch only the keys you need |
+| Using `CNContactStore` on main thread | "Because `CNContactStore` fetch methods perform I/O, it's recommended that you avoid using the main thread to execute fetches" — Apple docs | Run fetches on background thread |
 | Missing `NSContactsUsageDescription` in Info.plist | App crashes on any contact store access attempt | Add the usage description |
-| Mutating CNMutableContact across threads | "CNMutableContact objects are not thread-safe" | Use immutable CNContact for cross-thread access |
+| Mutating CNMutableContact across threads | "`CNMutableContact` objects are not a thread-safe class" — Apple docs | Use immutable CNContact for cross-thread access |
 | Ignoring `.limited` status | App assumes full access but only sees subset | Check status and show ContactAccessButton |
 | Not handling `note` field entitlement | `com.apple.developer.contacts.notes` required | Apply for entitlement from Apple |
 
@@ -180,10 +180,9 @@ See **contacts-ref** for search predicates, save operations, name formatting, an
 For apps that cache contacts and need to detect changes:
 
 ```swift
-// Save the token after initial fetch
-var changeToken = store.currentHistoryToken
-
-// Later, fetch changes since last token
+// changeToken: the CNFetchResult.currentHistoryToken your Objective-C wrapper returned from the
+// last fetch (nil = full fetch). Don't pair a fetch with store.currentHistoryToken, which can
+// be newer than what you fetched
 let request = CNChangeHistoryFetchRequest()
 request.startingToken = changeToken
 request.shouldUnifyResults = true
@@ -208,9 +207,9 @@ class MyVisitor: NSObject, CNChangeHistoryEventVisitor {
 }
 ```
 
-**Gotcha**: `enumeratorForChangeHistoryFetchRequest:error:` is Objective-C only — unavailable in Swift. Use a bridging wrapper.
+**Gotcha**: `enumeratorForChangeHistoryFetchRequest:error:` is Objective-C only — unavailable in Swift. Use a bridging wrapper that returns both the events and the result's `currentHistoryToken`.
 
-**Token expiration**: When token expires, the system returns a `DropEverything` event followed by `Add` events for all contacts. Same code path handles full and incremental sync.
+**Token expiration**: When token expires, the system returns a `DropEverything` event followed by `Add` events for all contacts (and groups, if you asked for group changes). Same code path handles full and incremental sync.
 
 ---
 
@@ -220,11 +219,14 @@ Expose your app's contact graph to the system Contacts ecosystem.
 
 ```swift
 // In main app: enable and signal
-let manager = try ContactProviderManager(domainIdentifier: "com.myapp.contacts")
+import ContactProvider
+
+let manager = try ContactProviderManager()  // The default domain, the only one the manager registers
 try await manager.enable()         // May prompt user authorization
 try await manager.signalEnumerator()  // Trigger sync when data changes
 
 // In extension
+import ContactProvider
 import ExtensionFoundation
 
 @main
@@ -241,7 +243,7 @@ class Provider: ContactProviderExtension {
 }
 ```
 
-**Requires**: App Group for data sharing between app and extension.
+**Data sharing**: the extension runs in its own process, so it needs an App Group to read contacts the main app stored.
 
 ---
 
@@ -259,7 +261,7 @@ class Provider: ContactProviderExtension {
 
 **Pressure**: Developer fetches all contact keys "to be safe."
 
-**Why resist**: Overfetching contacts data is both a privacy concern (triggers stricter Apple review) and a performance problem (slower fetches, more memory).
+**Why resist**: Overfetching contacts data is both a privacy concern (your app holds personal data it doesn't use) and a performance problem (slower fetches, more memory).
 
 **Response**: "Fetching only the keys we display means faster queries and less privacy exposure. Use `CNContactFormatter.descriptorForRequiredKeys(for:)` for name display — it handles all locale variations."
 

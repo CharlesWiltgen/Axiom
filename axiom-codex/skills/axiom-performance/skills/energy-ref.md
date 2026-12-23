@@ -163,7 +163,10 @@ timer.schedule(
     leeway: .milliseconds(100)  // 10% tolerance
 )
 
-timer.setEventHandler { [weak self] in
+// @Sendable: the handler runs on `queue`. Without it, a handler written in a @MainActor
+// type inherits the main actor and traps in Swift 6. self must be Sendable: a @MainActor
+// type with a nonisolated performWork(), for example.
+timer.setEventHandler { @Sendable [weak self] in
     self?.performWork()
 }
 
@@ -387,7 +390,7 @@ func setupRegionMonitoring() async throws {
 
 ## Part 5: Background Execution APIs
 
-The `BGTaskScheduler.shared.submit(_:)` calls below are deprecated in the 27 SDK. On OS27 (BGTaskScheduler is not on native macOS or watchOS) use `try await BGTaskScheduler.shared.submitTaskRequest(request)`; `submit(_:)` remains the only option on 26. See `axiom-integration (skills/background-processing-ref.md)`.
+The `BGTaskScheduler.shared.submit(_:)` calls below are deprecated in the 27 SDK. On OS27 (BGTaskScheduler is not on native macOS or watchOS) use `try await BGTaskScheduler.shared.submitTaskRequest(request)` from a `@concurrent` function: Apple's header says not to call it from the main thread, and `await` from a `@MainActor` method still starts it there. `submit(_:)` remains the only option on 26. See `axiom-integration (skills/background-processing-ref.md)`.
 
 ### beginBackgroundTask (Short Tasks)
 
@@ -428,7 +431,7 @@ func application(_ application: UIApplication, didFinishLaunchingWithOptions lau
 
     BGTaskScheduler.shared.register(
         forTaskWithIdentifier: "com.app.refresh",
-        using: nil
+        using: .main  // This closure is @MainActor; nil runs it on a background queue and Swift 6 traps
     ) { task in
         self.handleAppRefresh(task: task as! BGAppRefreshTask)
     }
@@ -468,10 +471,10 @@ func handleAppRefresh(task: BGAppRefreshTask) {
 ```swift
 import BackgroundTasks
 
-// Register
+// Register at app launch, in didFinishLaunchingWithOptions
 BGTaskScheduler.shared.register(
     forTaskWithIdentifier: "com.app.maintenance",
-    using: nil
+    using: .main
 ) { task in
     self.handleMaintenance(task: task as! BGProcessingTask)
 }
@@ -499,7 +502,7 @@ func handleMaintenance(task: BGProcessingTask) {
         task.setTaskCompleted(success: !operation.isCancelled)
     }
 
-    OperationQueue.main.addOperation(operation)
+    OperationQueue().addOperation(operation)  // off the main thread
 }
 ```
 
@@ -511,13 +514,15 @@ From WWDC25-227: Continue user-initiated tasks with system UI.
 import BackgroundTasks
 import Synchronization
 
-// Info.plist: Add identifier to BGTaskSchedulerPermittedIdentifiers
-// "com.app.export" or "com.app.exports.*" for wildcards
+// Info.plist: Add "com.app.export.*" to BGTaskSchedulerPermittedIdentifiers
+// (the part before the wildcard must start with your bundle ID, here com.app)
 
-// Register handler (can be dynamic, not just at launch)
-func setupExportHandler() {
-    // `using:` is the dispatch queue — pass nil for a default background queue
-    BGTaskScheduler.shared.register(forTaskWithIdentifier: "com.app.export", using: nil) { task in
+// Register handler when the user starts the export (not just at launch)
+func setupExportHandler(identifier: String) {
+    // nil = a background queue, so this loop stays off the main thread. @Sendable keeps the
+    // closure from inheriting @MainActor, which would trap there in Swift 6.
+    // performExportStep must be nonisolated.
+    BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: nil) { @Sendable task in
         let continuedTask = task as! BGContinuedProcessingTask
 
         // expirationHandler has no queue guarantee — share the flag through a Mutex
@@ -544,8 +549,12 @@ func setupExportHandler() {
 
 // Submit request
 func startExport() {
+    // New suffix per export: registering the same identifier twice kills the app
+    let identifier = "com.app.export.\(UUID().uuidString)"
+    setupExportHandler(identifier: identifier)
+
     let request = BGContinuedProcessingTaskRequest(
-        identifier: "com.app.export",
+        identifier: identifier,
         title: "Exporting Photos",
         subtitle: "0 of 100 photos"
     )

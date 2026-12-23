@@ -9,7 +9,7 @@ A Live Activity has two halves:
 - **Static `ActivityAttributes`** — set once at start, never change (order number, team names).
 - **Dynamic `ContentState`** — the changing data (score, ETA), delivered via `update(_:)` or a push payload.
 
-The widget extension only *renders* what it receives. It cannot fetch network state itself. Every change must arrive through ActivityKit (local `update`) or a push notification.
+A Live Activity's views only *render* what they receive. They run in a sandbox with no network or location access. Every change must arrive through ActivityKit (local `update`) or a push notification.
 
 ## When to Use This Skill
 
@@ -25,16 +25,16 @@ For static/timeline widgets and Control Center controls, use `skills/extensions-
 
 ## System Requirements
 
-Native Mac Live Activities (started by a Mac app) need macOS 27.3 / Mac Catalyst 27.3 (Xcode 27.3 SDK). Apple Watch Smart Stack surfacing needs the paired watch on watchOS 11 or later. Dynamic Island is hardware-specific (iPhone 14 Pro and later); Live Activities still render on the Lock Screen on every supported device. `NSSupportsLiveActivities` must be `YES` in the app target's Info.plist — without it, nothing starts. visionOS has no Live Activities (no ActivityKit in its SDK); a compatible iPad/iPhone app running there gets a failed request.
+Native Mac Live Activities (started by a Mac app) need macOS 27.3 / Mac Catalyst 27.3 (Xcode 27.3 SDK). Apple Watch Smart Stack surfacing needs the paired watch on watchOS 11 or later. Dynamic Island is hardware-specific (iPhone 14 Pro and later, but not iPhone 14, 14 Plus, 16e or 17e; some Macs); Live Activities still render on the Lock Screen on every supported device. `NSSupportsLiveActivities` must be `YES` in the app target's Info.plist — without it, nothing starts. visionOS has no Live Activities (no ActivityKit in its SDK); a compatible iPad/iPhone app running there gets a failed request.
 
 ## Critical Gotchas
 
 | Gotcha | Why it bites | Fix |
 |--------|--------------|-----|
 | `ContentState` uses a custom Codable strategy | Custom JSON encoding/decoding strategies (key or date strategies) work on-device, but the system decodes push payloads with the default strategies, so pushes **silently fail to decode** | Encode `ContentState` with default strategies; custom `CodingKeys` are fine when the server sends exactly those keys |
-| `ActivityAttributes` + `ContentState` > 4KB | `Activity.request`/`update` fails (`ActivityAuthorizationError.attributesTooLarge`) | Store IDs/references, use asset-catalog images, keep state minimal |
+| `ActivityAttributes` + `ContentState` > 4KB | `Activity.request` throws `ActivityAuthorizationError.attributesTooLarge`; `update` has the same limit but can't throw, so check the size yourself | Store IDs/references, use asset-catalog images, keep state minimal |
 | Activity never dismisses | An activity runs until you call `end(_:dismissalPolicy:)`, but the system ends it automatically after **8 hours** and immediately removes it from the Dynamic Island | Always `end` with an explicit policy when the event completes |
-| Widget tries to fetch data | Widget extension can't make arbitrary network calls | Deliver every change via `update` or push |
+| Live Activity view tries to fetch data | Unlike a widget, a Live Activity can't access the network or receive location updates | Deliver every change via `update` or push |
 | `Activity.request` from the background | `Activity.request` needs the app in the foreground unless the start comes from an App Intent that adopts `LiveActivityIntent`; a server push-to-start never calls `Activity.request` at all | Start in the foreground, start from a `LiveActivityIntent`, or start remotely with push-to-start |
 
 ## Authorization and starting
@@ -73,19 +73,20 @@ await activity.end(ActivityContent(state: finalState, staleDate: nil),
                    dismissalPolicy: .default)
 ```
 
-Set a `staleDate` so the system shows a stale indicator when your data is too old to trust, and a `relevanceScore` to rank concurrent activities for Dynamic Island/Smart Stack placement.
+Set a `staleDate` for when your data becomes too old to trust: `context.isStale` turns `true`, and your view must show that the data is outdated (the system adds no indicator). Set a `relevanceScore` to rank your app's concurrent activities: the highest one shows in the Dynamic Island, and the score orders them on the Lock Screen.
 
 ## Updating — local first, push second
 
-Push-notification entitlement approval takes days. Ship local updates first, add push when approved. This phased path is the difference between shipping on time and blocking a launch on Apple review.
+Push needs a server that signs APNs requests and tracks tokens. The Push Notifications capability itself needs no Apple approval: add it in Signing & Capabilities. Ship local updates first and add push when the server is ready, so the launch doesn't wait on backend work.
 
-**Phase 1 — local (no entitlement).** Call `await activity.update(_:)` whenever your app has fresh data (foreground, pull-to-refresh). Acceptable for v1.
+**Phase 1 — local (no server, no push capability).** Call `await activity.update(_:)` whenever your app has fresh data (foreground, pull-to-refresh). Acceptable for v1.
 
 **Phase 2 — per-activity push (`.token`).** Each activity has a unique push token; send it to your server and push updates to APNs. Right when each viewer needs *different* data (your delivery, your ride).
 
 ```swift
 for await token in activity.pushTokenUpdates {   // tokens rotate — always use the latest
-    await sendToServer(activityID: activity.id, token: token.hexString)
+    let hex = token.map { String(format: "%02x", $0) }.joined()
+    await sendToServer(activityID: activity.id, token: hex)
 }
 ```
 
@@ -93,7 +94,8 @@ for await token in activity.pushTokenUpdates {   // tokens rotate — always use
 
 ```swift
 for await token in Activity<PizzaDeliveryAttributes>.pushToStartTokenUpdates {
-    await sendStartTokenToServer(token.hexString)
+    let hex = token.map { String(format: "%02x", $0) }.joined()
+    await sendStartTokenToServer(hex)
 }
 ```
 
@@ -129,12 +131,12 @@ Don't promise "instant" — push delivery is asynchronous, APNs makes no timing 
 
 ## Interactivity
 
-Buttons and toggles inside a Live Activity must use `Button(intent:)` / `Toggle(intent:)` with an `AppIntent` — not closures. The intent's `perform()` updates shared state; the activity re-renders. See `skills/app-intents-ref.md` for the intent definition.
+Buttons and toggles inside a Live Activity must use `Button(intent:)` / `Toggle(isOn:intent:)` with an app intent — not closures. Conform the intent to `LiveActivityIntent` and add it to the app target: the system then runs `perform()` in the app's process, where it can call `update(_:)` on the activity (a plain `AppIntent` runs in the widget extension). Changing shared state alone doesn't change the activity. Buttons and toggles do nothing in CarPlay. See `skills/app-intents-ref.md` for the intent definition.
 
 ## Other surfaces
 
-- Apple Watch Smart Stack shows the activity **automatically** (compact leading and trailing views); `.supplementalActivityFamilies([.small])` on your `ActivityConfiguration` opts in to a custom watch layout
-- CarPlay and the Mac menu bar (macOS Tahoe 26+) surface a paired iPhone's Live Activity **automatically** — no code or modifier (WWDC25 session 216)
+- Apple Watch Smart Stack shows the activity **automatically** (compact leading and trailing views); `.supplementalActivityFamilies([.small])` on your `ActivityConfiguration` opts in to a custom layout, used on the watch and in CarPlay
+- CarPlay and the Mac menu bar (macOS Tahoe 26+) surface a paired iPhone's Live Activity **automatically** — no code or modifier
 - **Mac apps' own Live Activities** — see below.
 
 Adapt layout with `@Environment(\.activityFamily)` and simplify for Always On Display via `@Environment(\.isLuminanceReduced)`.
@@ -182,11 +184,12 @@ func startDelivery(_ attributes: PizzaDeliveryAttributes,
 - ☐ `pushType` matches your server integration (`nil`/`.token`/`.channel`)
 - ☐ Every `end` specifies a dismissal policy
 - ☐ For frequent updates: `NSSupportsLiveActivitiesFrequentUpdates` set and `frequentPushesEnabled` checked
-- ☐ Verified on a device or in the Simulator — Apple documents simulator push testing (`xcrun simctl push <device> <bundle-id> payload.apns`)
+- ☐ `Date` values in the pushed `content-state` are seconds since 2001, not Unix time (`skills/live-activities-ref.md` Part 6)
+- ☐ Push verified on a device or in the Simulator (Apple silicon or T2 Mac) by sending to `api.sandbox.push.apple.com` with the activity's push token. `xcrun simctl push` handles only app notifications, not Live Activity pushes
 
 ## Resources
 
-**WWDC**: 2023-10184, 2023-10194, 2023-10185, 2024-10069, 2024-10068, 2025-230
+**WWDC**: 2023-10184, 2023-10194, 2023-10185, 2024-10069, 2024-10068, 2025-216, 2025-230
 
 **Tech Talks**: 111467
 

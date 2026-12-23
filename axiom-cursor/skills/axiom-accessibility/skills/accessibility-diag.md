@@ -390,11 +390,14 @@ Image(systemName: "heart")
   .font(.system(size: 16))
   .onTapGesture { }
 
-// ✅ CORRECT - 44x44pt hit region
-Button("×") {
+// ✅ CORRECT - 44x44pt hit region: size the label, so the whole area belongs to the button
+Button {
   dismiss()
+} label: {
+  Text("×")
+    .frame(minWidth: 44, minHeight: 44)
+    .contentShape(Rectangle())
 }
-.frame(minWidth: 44, minHeight: 44)
 
 // ✅ CORRECT - Larger icon or padding
 Image(systemName: "heart")

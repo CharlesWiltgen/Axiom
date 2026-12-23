@@ -144,9 +144,9 @@ Run all 11 existing detection categories. For every grep match, use Read to veri
 ### 11. Platform Parity Gaps (MEDIUM)
 
 **Pattern**: Missing iPad/landscape/Mac adaptivity
-**Search**: `NavigationStack` without `NavigationSplitView` for iPad; no `.horizontalSizeClass` usage in adaptive layouts; fixed heights that break in landscape
+**Search**: `NavigationStack` with no iPad structure around it, neither `NavigationSplitView` nor a `TabView`; no `.horizontalSizeClass` usage in adaptive layouts; fixed heights that break in landscape
 **Issue**: iPad/landscape users have degraded experience
-**Fix**: Use NavigationSplitView, check size classes
+**Fix**: Use a `TabView` (`.tabViewStyle(.sidebarAdaptable)` adds a sidebar) or `NavigationSplitView`, check size classes
 
 **Scan systematically**: When you find a pattern in one file, grep the entire codebase for the same pattern. A single instance usually indicates a codebase-wide habit. Report the full count and list all affected files.
 
@@ -173,7 +173,7 @@ Bump severity for these combinations:
 
 | Finding A | + Finding B | = Compound | Severity |
 |-----------|------------|-----------|----------|
-| Dead-end view | No NavigationPath management | User trapped with no programmatic exit | CRITICAL |
+| Dead-end view | No navigation state in code (path, `isPresented`/`item` binding or `dismiss`) | Code can't move the user on or back | CRITICAL |
 | Gesture-only action | No .accessibilityAction | Flow unreachable for VoiceOver users | CRITICAL |
 | Missing loading state | Unhandled async error | User sees blank screen on failure | CRITICAL |
 | Missing empty state | Deep link to list view | Deep link opens to blank screen | CRITICAL |
@@ -183,7 +183,7 @@ Bump severity for these combinations:
 | Broken data path | Critical flow (purchase, auth) | Core transaction silently broken | HIGH |
 
 Also note overlaps with other auditors:
-- Dead end + no NavigationPath → compound with swiftui-nav-auditor
+- Dead end + no navigation state in code → compound with swiftui-nav-auditor
 - Gesture-only + no accessibilityAction → compound with accessibility-auditor
 - Missing loading + unhandled error → compound with concurrency-auditor
 

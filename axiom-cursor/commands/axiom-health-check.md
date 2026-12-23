@@ -16,7 +16,7 @@ Delegate to the `health-check` subagent to perform a comprehensive project audit
 Inspect the user's command arguments and bucket every token into one of four independent modifiers. All four may appear together, in any order. Whatever doesn't match the first three falls into the fourth.
 
 1. **Diff-scope mode** — the literal token `diff`. Triggers branch-scoped auditing (see below).
-2. **Compiler lane** — the literal token `compiler`. Builds once and hands real compiler diagnostics to the auditors (see below). Opt-in because it costs a full non-incremental build.
+2. **Compiler lane** — the literal token `compiler`. Builds once and hands real compiler diagnostics to the concurrency auditor (see below). Opt-in because it costs a full non-incremental build.
 3. **Auditor exclusions** — one or more `skip <auditor>` pairs (e.g., `skip camera`, `skip memory skip energy`).
 4. **Freeform emphasis** — everything else, kept verbatim. Examples the user might type: `focus on memory leaks`, `I'm worried about Core Data migrations`, `prioritize accessibility`. This is *not* a parsing failure — it's the user telling the agent what to weight in the report.
 
@@ -24,13 +24,13 @@ Inspect the user's command arguments and bucket every token into one of four ind
 
 If `diff` is present, compute the file scope yourself before delegating to the subagent (the agent has no Bash tool):
 
-1. **Determine the base ref.** Try in order: `origin/main`, `origin/master`, `main`, `master`. Use `git rev-parse --verify <ref> 2>/dev/null` to test each. If none resolve, abort with:
-
-   > No default base ref found (tried `origin/main`, `origin/master`, `main`, `master`). This branch has no obvious main to diff against.
-
-2. **Verify a git repo.** Run `git rev-parse --git-dir 2>/dev/null`. If it fails, abort with:
+1. **Verify a git repo.** Run `git rev-parse --git-dir 2>/dev/null`. If it fails, abort with:
 
    > Not a git repository. `/axiom-health-check` diff requires git.
+
+2. **Determine the base ref.** Try in order: `origin/main`, `origin/master`, `main`, `master`. Use `git rev-parse --verify <ref> 2>/dev/null` to test each. If none resolve, abort with:
+
+   > No default base ref found (tried `origin/main`, `origin/master`, `main`, `master`). This branch has no obvious main to diff against.
 
 3. **Compute merge-base.** Run `git merge-base <base> HEAD`. Capture the SHA. If it fails, abort with the actual error.
 
@@ -40,7 +40,7 @@ If `diff` is present, compute the file scope yourself before delegating to the s
    git diff --name-only --diff-filter=ACMR -M <merge-base>...HEAD
    ```
 
-   Filter the result to files matching `*.swift` (auditors only inspect Swift). Other changed files (assets, plists, project files) do not gate this audit.
+   Filter the result to files matching `*.swift` (a diff-scoped run covers only Swift files). Other changed files (assets, plists, project files) do not gate this audit.
 
 5. **Empty diff.** If the filtered list is empty, exit cleanly with:
 
@@ -50,21 +50,22 @@ If `diff` is present, compute the file scope yourself before delegating to the s
 
 ### Compiler lane
 
-If `compiler` is present, produce real compiler diagnostics before delegating to the subagent. Auditors have no Bash tool, so this runs here, exactly once per health-check — never once per auditor.
+If `compiler` is present, produce real compiler diagnostics before delegating to the subagent. The health-check agent and the concurrency auditor have no Bash tool, so this runs here, exactly once per health-check — never once per auditor.
 
-1. **Check for existing builds.** Run `pgrep -lx xcodebuild; echo "pgrep exit=$?"`. Start a build only on exit 1 (none running); if it lists builds (exit 0) or the inventory fails (exit 2/3), do not start a build. Skip the lane and note it; a concurrent `xcodebuild` spawns 50-100+ child processes that persist if interrupted.
+1. **Check for existing builds.** Run `pgrep -lx xcodebuild; echo "pgrep exit=$?"`. Start a build only on exit 1 (none running); if it lists builds (exit 0) or the inventory fails (exit 2/3), do not start a build. Skip the lane and note it; a second `xcodebuild` would compete with it, and an interrupted build can leave child processes running.
 
-2. **Find a scheme.** Run `xcodebuild -list -json` in the project root. Take the first entry of `.workspace.schemes` or `.project.schemes`. If the command fails or lists no schemes, skip the lane.
+2. **Find a scheme.** Run `xcodebuild -list -json` in the project root. If the root has a `.xcworkspace` (a CocoaPods folder has both), pass `-workspace <Name>.xcworkspace` to this command and to the build in step 3: with a project in the same folder, xcodebuild uses the project unless given `-workspace`. Take the app's scheme from `.workspace.schemes` or `.project.schemes`, since a workspace can also list its dependencies' schemes; if none is clearly the app's, take the first. If the command fails or lists no schemes, skip the lane.
 
-3. **Build once**, into a scratch result bundle:
+3. **Build once**, into a new scratch directory. Run `mktemp -d "${TMPDIR:-/tmp}/axiom-health.XXXXXX"` for every health check and use the path it prints as `<scratch>`: xcodebuild refuses an existing result bundle, and with fresh derived data the build isn't incremental, so no file is skipped because an earlier build already compiled it.
 
    ```bash
    xcodebuild -scheme <scheme> -destination 'platform=macOS' \
+     -derivedDataPath <scratch>/DerivedData \
      -resultBundlePath <scratch>/health.xcresult \
-     OTHER_SWIFT_FLAGS='-strict-concurrency=complete' build
+     OTHER_SWIFT_FLAGS='$(inherited) -strict-concurrency=complete' build
    ```
 
-   Use a simulator destination instead for an iOS-only scheme. Do not pipe this through `grep`/`tail` — interrupting it orphans the build. Let it finish, then read the bundle.
+   Keep the single quotes and `$(inherited)`: without it the override replaces the project's own Swift flags, such as `-D` conditions. Use a simulator destination instead for an iOS-only scheme. Do not pipe this through `grep`/`tail` — interrupting it orphans the build. Let it finish, then read the bundle.
 
    **A non-zero exit is not a failure of this lane.** A build that fails *because of* the concurrency errors being audited still produces them. Proceed to step 4 regardless of exit code; only skip the lane if no result bundle was written.
 
@@ -78,7 +79,9 @@ If `compiler` is present, produce real compiler diagnostics before delegating to
 
    `issueType` is sometimes a structured identifier (`SendingClosureRisksDataRace`) and sometimes the generic `Swift Compiler Error`, in which case the `message` text is what identifies the diagnostic.
 
-5. **Skip cleanly on any failure.** No scheme, no bundle, extraction error — omit the block and let the auditors use their grep fallbacks. Never abort the health check over the compiler lane.
+   Once you have the diagnostics, delete the `<scratch>` directory; its derived data can be large.
+
+5. **Skip cleanly on any failure.** No scheme, no bundle, extraction error — omit the block and let the concurrency auditor use its grep fallback. Never abort the health check over the compiler lane.
 
 ### Building the subagent delegation prompt
 

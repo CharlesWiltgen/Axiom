@@ -36,7 +36,7 @@ Do NOT use this skill for:
 
 ## Part 1: Matching Apple's Platform Terminology
 
-Users expect "Shuffle," "Up Next," "Now Playing," "Smart Playlist" to mean exactly what they mean in Apple Music. Diverging from Apple's canonical translations feels wrong in every language — even if your translation is technically correct.
+Users expect "Shuffle", "Playing Next", "Now Playing" and "Smart Playlist" to mean exactly what they mean in Apple Music. Diverging from Apple's canonical translations feels wrong in every language — even if your translation is technically correct.
 
 ### Apple's own translations, on disk (most exact)
 
@@ -44,13 +44,13 @@ Every installed simulator runtime ships Apple's shipped `.strings` for its bundl
 
 ```bash
 RT=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; print([r["runtimeRoot"] for r in json.load(sys.stdin)["runtimes"] if r["platform"]=="iOS"][-1])')
-ls "$RT/Applications/Music.app" | grep lproj          # 56 locales in the 27.0 and 27.1 runtimes
+ls "$RT/Applications/Music.app" | grep lproj          # 56 locales in the 27.3 runtime
 plutil -p "$RT/Applications/Music.app/fr.lproj/Localizable.strings" | grep -i '"Songs"'
 ```
 
 Music.app's keys are the English text, so grep the key and read the value: `Songs` is `Morceaux` in French and `노래` in Korean; `Shuffle` is `Aléatoire` and `임의 재생`. Some apps ship no `en.lproj` for exactly that reason — the key is the English.
 
-The same runtime holds hundreds of **`AppShortcuts.strings`** files (753 in the iOS 27.0 runtime), which are Apple's own registered Siri phrases — the precedent to follow for phrase *structure*, not just vocabulary:
+The same runtime holds hundreds of **`AppShortcuts.strings`** files (753 in the iOS 27.3 runtime), which are Apple's own registered Siri phrases — the precedent to follow for phrase *structure*, not just vocabulary:
 
 ```bash
 find "$RT" -name AppShortcuts.strings | head
@@ -100,9 +100,11 @@ Use `WebFetch` for this — the content is text-only and renders cleanly.
 For media/music apps, these 15 terms drive perceived quality:
 
 ```
-Up Next, Now Playing, Shuffle, Repeat, Queue, Library, Playlist, Smart Playlist,
-Favorites, Downloaded, Recently Added, Recently Played, Listen Now, For You, Radio
+Playing Next, Now Playing, Shuffle, Repeat, Queue, Library, Playlist, Smart Playlist,
+Favorites, Downloaded, Recently Added, Recently Played, Home, New, Radio
 ```
+
+Check the English term first, because Apple renames things. The iOS 27 Music app says "Playing Next" (the TV app says "Up Next"), and its tabs are "Home" and "New", not "Listen Now" and "For You". "Smart Playlist" is in the macOS Music app only (`/System/Applications/Music.app/Contents/Resources`).
 
 For generic apps:
 
@@ -122,7 +124,7 @@ A **termbase** (or translation glossary) is a canonical mapping of app-specific 
 | Category | Examples |
 |----------|----------|
 | Brand words | App name, product line, feature names |
-| Feature words | "Smart Playlist", "Visualizer presets", "Up Next" |
+| Feature words | "Smart Playlist", "Visualizer presets", "Playing Next" |
 | Platform-mirroring terms | "Shuffle", "Now Playing" (from Part 1 research) |
 | Domain-specific predicates | "is", "is not", "contains", "starts with" (filter UIs) |
 | Action verbs | "Pin", "Unpin", "Favorite", "Add to Library" |
@@ -139,9 +141,9 @@ Store as markdown in the repo so translators and reviewers can diff it:
 
 | English | fr | ja | ko | Source | Notes |
 |---------|----|----|----|--------|-------|
-| Up Next | À suivre | 次はこちら | 다음 항목 | Apple Music (ios 18) | Apple Music UI terminology |
-| Shuffle | Aléatoire | シャッフル | 셔플 | Apple Music (ios 18) | |
-| Smart Playlist | Liste intelligente | スマートプレイリスト | 스마트 재생목록 | Apple Music (ios 18) | |
+| Playing Next | Suivant | 次に再生 | 재생 대기 | Music.app, iOS 27.3 | Queue header in Apple Music |
+| Shuffle | Aléatoire | シャッフル | 임의 재생 | Music.app, iOS 27.3 | macOS Music uses "Ordre aléatoire" in fr |
+| Smart Playlist | Playlist intelligente | スマートプレイリスト | 스마트 플레이리스트 | Music.app, macOS 27.3 | |
 | Visualizer | Visualiseur | ビジュアライザ | 비주얼라이저 | Project decision 2026-04 | Custom app term |
 ```
 
@@ -193,50 +195,51 @@ In a String Catalog, the comment field carries into the translator's view. Addin
 
 ### Complementary Discipline
 
-- Pair every `.accessibilityLabel` or `.accessibilityHint` with an explicit `comment:` parameter.
-- Don't rely on Xcode's AI-generated comments for VoiceOver strings — the AI can't know the string isn't visible on screen. Write these comments by hand.
-- In pseudolocalization runs (Part 4), VoiceOver strings won't visually stress layout but *will* reveal truncation in screen reader output if tested with VoiceOver + Accented Pseudolanguage.
+- Give every `.accessibilityLabel` and `.accessibilityHint` string a translator comment. The modifiers have no `comment:` parameter, so pass a `Text` that does: `.accessibilityHint(Text("Double tap to change artwork", comment: "VoiceOver: …"))`.
+- Review Xcode's AI-generated comments for VoiceOver strings: check that each one says the string is spoken, and add the `VoiceOver:` prefix by hand.
+- In pseudolocalization runs (Part 4), VoiceOver strings never stress layout. Read them in Accessibility Inspector with Bounded String on: a label without `[# ... #]` is hardcoded.
 
 ---
 
 ## Part 4: Pseudolocalization (Layout Stress Testing)
 
-Pseudolocalization replaces source strings with lengthened, accented, or RTL-reversed variants to stress-test layout *before* real translations arrive. German runs about 20% longer than English in Apple's own UI strings — measured 1.22× the English character count across 574 framework string tables in the iOS 27.2 simulator runtime, with individual tables from 0.87× to 1.68× — and Arabic/Hebrew require full RTL layout. Finding layout breaks in pseudolocalization is cheap; finding them after paying for translations is expensive.
+Pseudolocalization replaces source strings with lengthened, accented, or RTL-reversed variants to stress-test layout *before* real translations arrive. German runs about 20% longer than English in Apple's own UI strings — measured 1.22× the English character count across the 896 framework string tables with 20 or more strings in the iOS 27.3 simulator runtime, with individual tables from 0.85× to 1.68× — and Arabic/Hebrew require full RTL layout. Finding layout breaks in pseudolocalization is cheap; finding them after paying for translations is expensive.
 
 ### Xcode Scheme Options
 
-Edit scheme → Run → Options → **Application Language**:
+Edit scheme → Run → Options → **App Language**:
 
 | Setting | Purpose |
 |---------|---------|
 | **Accented Pseudolanguage** | Accents every character. Measured on `Welcome to WWDC!`: still 16 Swift `Character`s (16 → 42 UTF-8 bytes) because the diacritics are combining marks — a character-set test, not a length test. |
-| **Right-to-Left Pseudolanguage** | Mirrors layout, reverses text direction. Stress-tests RTL without needing Arabic/Hebrew content. |
+| **Right-to-Left Pseudolanguage** | Mirrors layout and forces a right-to-left writing direction. Stress-tests RTL without needing Arabic/Hebrew content. The **With Right-to-Left Strings** variant also forces the text itself right to left. |
+| **Tall Pseudolanguage** | Stresses line height, as taller scripts such as Hindi do (`-NSTallLocalizedStrings hi`). |
 | **Double-Length Pseudolanguage** | Duplicates every string. Extreme stress test for wrapping/truncation. |
 | **Bounded String Pseudolanguage** | Wraps each string in `[# ... #]` brackets (measured: `Welcome to WWDC!` → `[# Welcome to WWDC! #]`). Reveals non-localized (hardcoded) strings instantly. |
 
-These options are launch arguments under the hood, which is why they can be reproduced in a scheme's Arguments pane: Bounded String sets `-NSSurroundLocalizedStrings YES`, Accented sets `-NSAccentuateLocalizedStrings YES`, Double-Length sets `-NSDoubleLocalizedStrings YES` (Xcode's own table in `IDEFoundation`). Setting `-AppleLanguages` alone selects a *language*, not one of these transforms.
+These options are launch arguments under the hood, which is why they can be reproduced in a scheme's Arguments pane: Bounded String sets `-NSSurroundLocalizedStrings YES`, Accented sets `-NSAccentuateLocalizedStrings YES`, Double-Length sets `-NSDoubleLocalizedStrings YES`, and Right-to-Left sets `-AppleTextDirection YES -NSForceRightToLeftWritingDirection YES` (Xcode's own table in `IDEFoundation`). Setting `-AppleLanguages` alone selects a *language*, not one of these transforms.
 
 ### When to Run Each
 
 | Goal | Mode |
 |------|------|
 | Hunting hardcoded (non-localized) strings | Bounded String |
-| Stress-testing layout before first translation pass | Accented, then Double-Length |
+| Stress-testing layout before first translation pass | Accented (glyphs and line height), then Double-Length (width) |
 | Verifying RTL layout before adding Arabic/Hebrew | Right-to-Left |
 | Final pre-submission layout check | Double-Length |
 
 ### Workflow
 
 1. Set scheme to **Bounded String Pseudolanguage** first. Run through every screen. Any string that doesn't appear wrapped in `[# ... #]` is hardcoded — fix before translation.
-2. Switch to **Accented Pseudolanguage**. Run through every screen. Look for: truncated labels, buttons that wrap unexpectedly, tab bar items that overflow, toolbar items that collapse.
+2. Switch to **Accented Pseudolanguage**. Run through every screen. Look for: clipped accents, line heights fixed too small, custom fonts that fall back or lack glyphs.
 3. If shipping RTL, switch to **Right-to-Left Pseudolanguage**. Verify: chevrons flip, leading/trailing alignment behaves, custom layouts mirror correctly.
-4. Run **Double-Length Pseudolanguage** as a final stress test. Anything that survives this will survive real-world German/Finnish.
+4. Run **Double-Length Pseudolanguage** as a final stress test. Look for: truncated labels, buttons that wrap unexpectedly, tab bar items that overflow, toolbar items that collapse. It covers nearly all real text, but not every short label: about 3% of the German strings in Apple's frameworks are more than twice as long as the English.
 
 ### Pressure Scenario
 
 **"We don't have translators yet — can we ship without pseudolocalization?"**
 
-No. Pseudolocalization doesn't need translators — it's a build-time toggle that uses a synthetic language. Skipping it means layout bugs get discovered *after* paying for translations, when fixing them may require re-translating resized strings. Walking the scheme options costs one pass through your screens; discovering the same breaks post-translation costs re-translation.
+No. Pseudolocalization doesn't need translators — it's a run option in the scheme that transforms your source strings at launch. Skipping it means layout bugs get discovered *after* paying for translations, when fixing them may require re-translating resized strings. Walking the scheme options costs one pass through your screens; discovering the same breaks post-translation costs re-translation.
 
 ---
 
@@ -266,7 +269,7 @@ You probably don't need a TMS when:
 | **Phrase** | Native | Yes | Strong glossary/termbase features, VoiceOver i18n guide |
 | **SimpleLocalize** | Native | Yes | Lighter weight, simpler pricing |
 
-All four import `.xcstrings` directly (no conversion step). Most preserve the `state` field — Xcode's serialized values are `new`, `needs_review` and `translated`; staleness is a separate `extractionState` (`stale`), not a `state`. Verify with your chosen tool's current docs before committing to a round-trip workflow.
+All four import `.xcstrings` directly (no conversion step). State handling differs: Phrase, for example, maps states to its own and back on export. Xcode's serialized `state` values are `new`, `needs_review`, `translated` and `machine_translated`; staleness is a separate `extractionState` (`stale`), not a `state`. Verify with your chosen tool's current docs before committing to a round-trip workflow.
 
 ### Round-Trip Workflow
 
@@ -283,7 +286,7 @@ Xcode → export .xcstrings → TMS import → translate/review → TMS export �
 
 ### Integrating With the Termbase (Part 2)
 
-All four tools accept a termbase/glossary upload (CSV or TBX format). Import your project glossary so translators see canonical terms inline and can't accidentally diverge from Apple's platform terminology.
+All four tools have a glossary. Crowdin (TBX, XLSX, CSV), Lokalise (CSV) and Phrase Strings (CSV) document file upload; SimpleLocalize documents adding terms by hand. Load your project glossary so translators see canonical terms inline and can't accidentally diverge from Apple's platform terminology.
 
 ---
 

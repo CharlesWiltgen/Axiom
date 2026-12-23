@@ -105,11 +105,11 @@ The default unicode61 already strips diacritics, so "café" matching "cafe" is b
 
 #### Tokenizer options
 
-unicode61 accepts options at table-creation time. The two worth knowing:
+unicode61 accepts options at table-creation time, space-separated with no `=`: `tokenize="unicode61 remove_diacritics 2 tokenchars '_-'"`. The ones worth knowing:
 
-- `remove_diacritics='2'` — explicit version of the default behavior, plus full Unicode 6.1 decomposition coverage. `'1'` is the older limited form; `'0'` keeps diacritics. Stick with `'2'` for new code.
-- `separators=':/@'` — extra characters treated as word separators. Useful for indexing URLs, emails, or paths so "foo@bar.com" tokenizes as `foo`, `bar`, `com`.
-- `tokenchars='_-'` — extra characters kept as part of tokens. Inverse of `separators`. Useful for identifiers like `user_name` or `feature-flag`.
+- `remove_diacritics 2` — strips diacritics from Latin letters, including those with two. Letters with no decomposition (đ, ø, ł) are not folded and need a replacement table (§4, Trap 3). The default is `1`, a limited form that leaves a precomposed letter with two diacritics (Vietnamese "ệ", U+1EC7) unfolded; `0` keeps diacritics. Set `2` explicitly for new code (GRDB: `.unicode61(diacritics: .remove)`).
+- `separators ':/@'` — extra characters treated as word separators. Useful for indexing URLs, emails, or paths so "foo@bar.com" tokenizes as `foo`, `bar`, `com`.
+- `tokenchars '_-'` — extra characters kept as part of tokens. Inverse of `separators`. Useful for identifiers like `user_name` or `feature-flag`.
 
 trigram accepts `case_sensitive`: `0` (default, case-insensitive) or `1` (case-sensitive). Pick `1` only when you genuinely need case-sensitive substring search — almost never the right answer for user-facing search.
 
@@ -123,12 +123,13 @@ This is the load-bearing section. Three traps cause silent FTS5 match misses on 
 
 `String` literals in Swift source and most user input from iOS keyboards arrive in NFC (precomposed). But filenames from HFS+ historically used NFD (decomposed), and JSON or other text coming over the network can be either. "é" can be one code point (U+00E9, NFC) or two (U+0065 U+0301, NFD). The two look identical, render identically, and compare equal under Swift's `==`.
 
-For Latin text the default unicode61 hides the difference: a combining mark is a separator, and the precomposed letter is diacritic-folded, so both spellings index and query as `cafe`. Index NFC and query NFD, or the reverse, and you still get a hit.
+For Latin letters with one diacritic the default unicode61 hides the difference: a combining mark is dropped from the token, and the precomposed letter is diacritic-folded, so both spellings index and query as `cafe`. Index NFC and query NFD, or the reverse, and you still get a hit.
 
 The trap bites where that fold does not apply:
 
-- `remove_diacritics 0` — the index term keeps its mark (`café`), the NFD query tokenizes to `cafe`, and `MATCH` returns no rows.
-- Scripts whose decomposition adds letters rather than combining marks — an NFC Hangul syllable (U+D55C) and an NFD jamo query do not meet.
+- Letters with two diacritics, such as Vietnamese "ệ" — the default (`remove_diacritics 1`) folds the NFD form to `e` but leaves the precomposed letter alone, so the two miss in both directions. `remove_diacritics 2` folds both.
+- `remove_diacritics 0`, and `trigram` by default — both forms keep their marks as different code points, so NFC and NFD miss in both directions.
+- Non-Latin letters that decompose — the fold covers Latin only. Cyrillic "й", Greek "ή", kana "ガ" and Hangul syllables miss in both directions, with `remove_diacritics 2` too.
 
 Result: no error, no log, just no rows.
 
@@ -164,12 +165,12 @@ Fix: apply a transliteration transform alongside diacritic folding. `String.appl
 let folded = userInput
     .precomposedStringWithCanonicalMapping
     .applyingTransform(.stripDiacritics, reverse: false) ?? userInput
-// "Müller" → "Muller". You still need a German-specific
-// "ü → ue" map for true transliteration; .stripDiacritics
-// is the canonical-fold step.
+// "Müller" → "Muller". For "Mueller", run a German-specific
+// "ü → ue" map before this step; afterward there is no ü
+// left to map.
 ```
 
-For language-specific transliteration (ü → ue, ß → ss, å → aa), maintain a small replacement table and apply it after `.stripDiacritics`. Apply the same table on indexing and querying.
+For language-specific transliteration (ü → ue, ß → ss, å → aa, and the capitals), maintain a small replacement table and apply it to the NFC or NFKC text, before `.stripDiacritics`. After the strip, ü is already u and å is already a, so those entries never match. Apply the same table on indexing and querying. The trade-off: once ü maps to ue, "Muller" no longer finds "Müller".
 
 `String.applyingTransform` also accepts ICU transform identifiers as `StringTransform` values — `.toLatin` transliterates many non-Latin scripts to Latin (`"Москва"` → `"Moskva"`), `.latinToArabic` and friends go the other way. For a multilingual search box that should accept "Moskva" and find a row stored as "Москва", chain `.toLatin` before diacritic strip on both sides. The transform is lossy; keep an unnormalized copy of the original text in the source table for display.
 
@@ -205,7 +206,7 @@ guard let pattern = FTS5Pattern(matchingAnyTokenIn: userInput.fts5Normalized) el
 
 No. Trigram solves substring matching, not Unicode equivalence — it indexes 3-character sequences, a substring index rather than an equivalence transform, so "Müller" still does not match "Mueller". porter is English-only and makes the problem worse. ascii drops Unicode entirely. Switching tokenizer is the wrong axis.
 
-The fix is always: pick the right normalization (NFKC + diacritic strip + language-specific replacements), apply it on both sides. Don't skip Unicode normalization — silent match misses are unrecoverable from logs alone, because there are no logs.
+The fix is always: pick the right normalization (NFKC, then language-specific replacements, then diacritic strip), apply it on both sides. Don't skip Unicode normalization — silent match misses are unrecoverable from logs alone, because there are no logs.
 
 ## 5 — External-content sync
 
@@ -567,11 +568,11 @@ func search(_ userInput: String) throws -> [Book] {
 
 - "café" matches "cafe" — handled by unicode61's default diacritic strip
 - "ﬁsh" matches "fish" — handled by NFKC in `.fts5Normalized`
-- NFD paste of "café" matches NFC stored "café" — default unicode61 folds both to `cafe`; the NFKC pass is what covers `remove_diacritics 0`, Hangul-style decompositions, and the ligature case above
+- NFD paste of "café" matches NFC stored "café" — default unicode61 folds both to `cafe`; the NFKC pass is what covers letters with two diacritics, `remove_diacritics 0`, non-Latin letters that decompose (Cyrillic "й", kana "ガ", Hangul), and the ligature case above
 - Stray `"` or `*` in user input crashes or corrupts the query — handled by `FTS5Pattern`
 - Autocomplete typing "harr" returns no results — handled by `prefixes = [2, 3]` plus `matchingAllPrefixesIn:`
 
-What it still does not handle without language-specific work: "Mueller" matching "Müller" (German spelling variant), or "Moskva" matching "Москва" (Latin-to-Cyrillic). Add `String.applyingTransform(.toLatin, ...)` to `fts5Normalized` for the latter; for the former, maintain a German-specific replacement table.
+What it still does not handle without language-specific work: "Mueller" matching "Müller" (German spelling variant), or "Moskva" matching "Москва" (Latin-to-Cyrillic). Add `String.applyingTransform(.toLatin, ...)` to `fts5Normalized` for the latter; for the former, maintain a German-specific replacement table. Both go before `.stripDiacritics` (§4, Trap 3).
 
 ## 13 — Anti-patterns
 
@@ -581,7 +582,7 @@ What it still does not handle without language-specific work: "Mueller" matching
 | Using `porter` tokenizer on non-English content | Stemming returns nonsense; Spanish, German, Japanese all suffer | Use `unicode61`; only pick `porter` for English-only content. | §3 |
 | Passing raw user input to `MATCH` without escaping | Crashes on `"` or `*` in the query; query injection; quoted phrases ignored | GRDB: always use `FTS5Pattern`. SQLiteData: parameter binding alone does NOT escape FTS5 syntax — sanitize operators or build an FTS5 pattern string before calling `.match(_:)`. | §10, §11 |
 | External-content table with no triggers and no scheduled rebuild | Index drifts from source; results return rows that don't match, or miss rows that do | Use `t.synchronize(withTable:)`; or install triggers for INSERT/UPDATE/DELETE AND keep a `rebuild` command available for recovery. | §5 |
-| Switching tokenizer to "fix" Unicode match misses | Already tried unicode61; switched to trigram; problem persists or shifts | The fix is normalization, not tokenizer. Apply NFKC + diacritic strip + transliteration on both sides. | §4 |
+| Switching tokenizer to "fix" Unicode match misses | Already tried unicode61; switched to trigram; problem persists or shifts | The fix is normalization, not tokenizer. Apply NFKC, then transliteration, then diacritic strip on both sides. | §4 |
 | Contentless FTS table, then surprise that UPDATE fails | `cannot UPDATE contentless fts5 table: <name>` at runtime | Pick the schema shape at design time. If you need UPDATE, use contentful or external-content. | §2 |
 | `prefix='2 3 4 5'` on a small table | Index storage balloons with no measurable benefit | Pick the smallest set of prefix lengths your UX actually uses. Don't add prefix lengths "just in case". | §7 |
 | `ORDER BY bm25(t) DESC` | Worst matches show first; users see junk results at top | Lower bm25 is better. Use `ORDER BY rank` (ascending is implicit) or `ORDER BY bm25(t)` ascending. | §6 |

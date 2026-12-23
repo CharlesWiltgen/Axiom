@@ -6,7 +6,7 @@ Performant, idiomatic SQLite + GRDB for Swift on Apple platforms. Use SQLite del
 
 **Core principle** GRDB is a SQLite *toolkit*, not an ORM. Performance comes from understanding how SQLite actually works, then choosing GRDB idioms that don't fight it.
 
-**Requires** Swift 6.1+, GRDB 7.9+ (current 7.11.1). Every SQLite feature in this skill ships in the system SQLite at the OS 26 floor. Guidance that needs a later 7.x is marked at the point of use.
+**Requires** Swift 6.1+, GRDB 7.9+ (current 7.12.1). Every SQLite feature in this skill ships in the system SQLite at the OS 26 floor. Guidance that needs a later 7.x is marked at the point of use.
 
 ## When to Use
 
@@ -69,7 +69,7 @@ GRDB exposes two database connection types. The decision is small:
 
 Apple's measurement at **WWDC 2019 #419 (17:01)**:
 
-> "Opening and closing a database can cause expensive operations such as consistency checking, journal recovery, and journal checkpointing... we actually recommend not using a more traditional model of opening and closing a database each time it's needed. Keep the database open as long as possible and close connections only when necessary."
+> "Opening and closing a database can cause expensive operations such as consistency checking, journal recovery, and journal checkpointing. [...] we actually recommend not using a more traditional model of opening and closing a database each time it's needed. [...] Keep the database open as long as possible and close connections only when necessary."
 
 Practically: hold the `DatabaseQueue`/`DatabasePool` as a singleton (or in a long-lived dependency container) for the app's lifetime. GRDB closes the connection on `deinit`; you almost never call `close()` directly. The `DatabaseWriter` protocol lets you swap an in-memory test queue for a production pool.
 
@@ -122,27 +122,31 @@ Under the hood this issues `VACUUM INTO ?` with the path as a bound argument. If
 WAL grows until SQLite checkpoints it back into the main file. Defaults:
 
 - `PRAGMA wal_autocheckpoint = 1000` — auto-checkpoint after 1000 pages (~4 MB)
-- `PRAGMA journal_size_limit = -1` — no truncation limit by default
+- `PRAGMA journal_size_limit = 32768` — Apple's build truncates the WAL file to 32 KB when it resets (stock SQLite defaults to `-1`, no limit)
 
 A long-running reader can prevent checkpoints from making progress. If you see WAL files growing unbounded in production, look for long-lived read observations holding the database busy.
 
 ### Big transactions
 
-For very large bulk-load transactions (gigabytes), WAL can be slower than delete-mode journaling because every modified page must traverse the WAL. SQLite's docs note: *"If an application is doing a lot of one-shot bulk-loading of data, it might be more efficient to disable the WAL."* Switch to `journal_mode = DELETE` for the import, then back to WAL.
+Don't switch to `journal_mode = DELETE` for a bulk load. That advice predates SQLite 3.11.0 (2016), since when "WAL mode works as efficiently with large transactions as does rollback mode" (sqlite.org/wal). The cost that remains is disk: the WAL can't be checkpointed mid-transaction, so it grows in proportion to the transaction. Split a very large import into several transactions to bound it.
 
 ## 4 — `PRAGMA optimize` workflow (biggest cheap win) [load-bearing]
 
-> "The PRAGMA optimize command should be applied periodically." — sqlite.org/lang_analyze
+> "Applications that use long-lived database connections should run "PRAGMA optimize=0x10002;" when the connection is first opened, and then also run "PRAGMA optimize;" periodically, perhaps once per day, or more if the database is evolving rapidly." — sqlite.org/lang_analyze
 
-`PRAGMA optimize` tells SQLite to refresh its query planner statistics. Without it, SQLite uses stale statistics or none at all, and chooses indexes poorly. As of **SQLite 3.46.0** (May 2024; the system SQLite is 3.51.0 from OS 26), the pragma self-throttles so it completes quickly even on huge databases.
+`PRAGMA optimize` tells SQLite to refresh its query planner statistics. Without it, SQLite uses stale statistics or none at all, and chooses indexes poorly. As of **SQLite 3.46.0** (May 2024, older than the system SQLite at the OS 26 floor), the pragma self-throttles so it completes quickly even on huge databases.
 
 ### The pattern
 
 ```swift
 var config = Configuration()
 config.prepareDatabase { db in
-    // On connection open: include analysis of fresh connection (0x10000 bit)
-    try db.execute(sql: "PRAGMA optimize=0x10002")
+    // DatabasePool also runs this block on its read-only readers, where a pragma
+    // that writes statistics throws "attempt to write a readonly database"
+    if !db.configuration.readonly {
+        // On connection open: include analysis of fresh connection (0x10000 bit)
+        try db.execute(sql: "PRAGMA optimize=0x10002")
+    }
 }
 let dbQueue = try DatabaseQueue(path: dbPath, configuration: config)
 ```
@@ -159,7 +163,7 @@ try dbQueue.write { db in
 
 ### Why it matters
 
-- Cost per call: milliseconds on a small DB, seconds at most on a huge DB (3.46+ auto-throttles).
+- Cost per call: usually negligible, and bounded on a huge DB because 3.46+ limits how much it analyzes.
 - Win: index choice that actually matches your data distribution.
 - Without it: SQLite may scan a table where an index exists, or pick a less-selective index.
 
@@ -168,7 +172,7 @@ try dbQueue.write { db in
 - After running migrations that add or change indexes — run `PRAGMA optimize` once at the end of the migration.
 - After bulk imports or deletes that significantly change row counts.
 
-**Do not skip this section under time pressure.** It is the single cheapest perf win available, costs nothing at runtime in the common case, and prevents a class of slow-query bug reports that are nearly impossible to diagnose from the field. Apps that ship without `PRAGMA optimize` typically have queries 2–10× slower than necessary on real user data because the planner is reasoning from no statistics.
+**Do not skip this section under time pressure.** It is a cheap perf win, costs next to nothing at runtime in the common case, and prevents a class of slow-query bug reports that are hard to diagnose from the field: without statistics, the planner guesses how selective each index is.
 
 ## 5 — `EXPLAIN QUERY PLAN` as workflow
 
@@ -202,14 +206,14 @@ try dbQueue.read { db in
 
 ### The compound-index rule
 
-Evan Schwartz captures it in seven words: **"left to right, no skipping, stops at the first range."**
+Aaron Francis's rule, quoted by Evan Schwartz: **"Left to right, no skipping, stops at the first range."**
 
 For an index on `(a, b, c)`:
 
 - `WHERE a = ?` — uses index
 - `WHERE a = ? AND b = ?` — uses index
 - `WHERE a = ? AND b = ? AND c = ?` — uses index
-- `WHERE b = ?` — does NOT use index (skipped `a`)
+- `WHERE b = ?` — does NOT use index (skipped `a`). Exception: once `ANALYZE` shows `a` has few distinct values, SQLite may skip-scan, shown as `ANY(a) AND b=?`
 - `WHERE a = ? AND c = ?` — uses index on `a` only (skipped `b`)
 - `WHERE a >= ? AND b = ?` — uses index on `a` only (range stops it)
 
@@ -217,9 +221,12 @@ Implication: put equality columns first, range columns last. A single multi-colu
 
 ### Drop prefix-redundant indexes
 
-> "Your database schema should never contain two indices where one index is a prefix of the other." — sqlite.org/queryplanner
+> "[A] good rule of thumb is that your database schema should never contain two indices where one index is a prefix of the other. Drop the index with fewer columns." — sqlite.org/queryplanner
 
-If you have `INDEX(a, b, c)`, drop `INDEX(a, b)` and `INDEX(a)` — they're covered.
+If you have `INDEX(a, b, c)`, drop `INDEX(a, b)` and `INDEX(a)` — they're covered. Two exceptions:
+
+- Keep a shorter `UNIQUE` index: it enforces a constraint the longer index doesn't.
+- Keep the shorter index when the longer one is partial, unless both have the same `WHERE` clause.
 
 ### Always index foreign-key columns
 
@@ -227,7 +234,7 @@ SQLite does *not* automatically index FK columns. Without indexes, JOINs scan th
 
 ```swift
 try db.create(table: "book") { t in
-    t.belongsTo("author")    // adds author_id column + FK + index automatically
+    t.belongsTo("author")    // adds authorId column (author's key is id) + FK + index automatically
 }
 ```
 
@@ -245,7 +252,10 @@ When most rows are inactive, archived, or filtered out, a partial index can be s
 CREATE INDEX idx_active_users ON user(email) WHERE deleted_at IS NULL;
 ```
 
-**Critical gotcha — the planner does no algebra.** The query's `WHERE` clause must textually match the index's `WHERE` clause for the index to be used. `WHERE deleted_at IS NULL` in your query matches; `WHERE NOT deleted` does not, even if the column is the same boolean.
+**Critical gotcha — the planner does no algebra.** Each `AND`-connected term of the index's `WHERE` clause must also appear as a term of the query's `WHERE` clause. `WHERE email = ? AND deleted_at IS NULL` uses the index above; `WHERE email = ?` alone does not. Likewise, an index on `WHERE deleted = 0` isn't used by a query that says `NOT deleted`. Two exceptions:
+
+- An index on `WHERE a = 1 OR b = 2` needs only one of those terms in the query.
+- An index on `WHERE x IS NOT NULL` serves a query that compares `x` with an operator other than `IS` or `IS NOT` (`=`, `<`, `>`, `IN`, `LIKE`...).
 
 ### Expression indexes
 
@@ -271,17 +281,17 @@ CREATE TABLE setting (
 ) WITHOUT ROWID;
 ```
 
-Storage: ~half. Speed: nearly 2× for suitable schemas.
+SQLite's docs say this can, in some cases, use about half the disk space and run nearly twice as fast.
 
 **Don't use:**
 - with `INTEGER PRIMARY KEY` (you lose the rowid alias and gain nothing)
-- with large rows (>2 KB-ish) — rowid tables are actually faster
+- with large rows — rowid tables tend to be faster, because they keep content out of intermediate B-tree nodes
 - when you need AUTOINCREMENT, `sqlite3_last_insert_rowid()`, or incremental BLOB I/O
 
 **Two gotchas before adopting it.** Both bite the same tables the win case describes — small rows, text primary key, i.e. settings and key-value stores.
 
 - **`WITHOUT ROWID` tables are never observed.** SQLite's update hook doesn't fire for them, so a `ValueObservation` on such a table delivers its initial value and then goes silent permanently — no error, no warning. No GRDB setting fixes this; the writer must call `notifyChanges(in:)` itself. See §10. If the table is observed, keep it a rowid table.
-- **Upsert is still partly broken.** GRDB generated wrong SQL for upsert against *all* `WITHOUT ROWID` tables before 7.11.0. 7.11.0 fixed the general case but left a second defect: a `WITHOUT ROWID` table whose primary key is **INTEGER** still fails with `SQLite error 1: no such column: "rowid"`, because `Database+Schema.swift` treats an integer primary key as a rowid alias without checking that the table has a rowid. Unfixed as of 7.11.1. A text primary key — the shape recommended above — is unaffected.
+- **Upsert needs GRDB 7.12.0+.** GRDB generated wrong SQL for upsert against *all* `WITHOUT ROWID` tables before 7.11.0. 7.11.0 fixed the general case, and 7.12.0 fixed tables whose primary key is **INTEGER**, which failed with `SQLite error 1: no such column: "rowid"`.
 
 ### Generated columns
 
@@ -291,10 +301,10 @@ Generated columns are computed from other columns. Two flavors:
 |---|---|---|
 | Recomputed on | every read | every write |
 | Disk cost | none | full column |
-| Indexable | yes (as expression index) | yes (as ordinary index) |
+| Indexable | yes | yes |
 | ALTER TABLE | can add via `ALTER TABLE ADD COLUMN` | cannot add via ALTER |
 
-Simon Willison's correction is worth internalizing: **"stored are rarely used in practice."** VIRTUAL + index gets you the same query performance, less disk cost, fewer write costs.
+Anton Zhiyanov's note, quoted by Simon Willison, is worth internalizing: stored columns **"are rarely used in practice."** VIRTUAL + index gives indexed lookups without storing the value in the table as well.
 
 **Practical pattern — index a JSON field for fast lookups:**
 
@@ -369,7 +379,15 @@ try db.execute(literal: "UPDATE track SET title = \(title) WHERE id = \(id)")
 
 The `literal:` form looks like string interpolation but safely parameterizes values. Use either arguments or `literal:`. Never use `execute(sql:)` with a string built from user input.
 
-The query interface (`Track.filter(...)`) is injection-safe by construction — prefer it when the query is expressible.
+**Values only.** Arguments can't stand in for column or table names (`ORDER BY ?` sorts by a constant), and three forms don't protect names that come from input:
+
+- `\(sql: value)` inside a `literal:` splices raw SQL.
+- `\(identifier: name)` adds quotes but doesn't escape a `"` inside the name.
+- `Column(name)` in the query interface quotes the same way.
+
+When a name comes from input, map it through an allow-list, or check it against `db.columns(in:)` first.
+
+With fixed column names, the query interface (`Track.filter(...)`) binds every value — prefer it when the query is expressible.
 
 ## 9 — Cursors for large streams
 
@@ -399,11 +417,11 @@ try dbQueue.read { db in
 
 ### When to use cursors
 
-- Result set > ~10K rows
+- Result sets too large to hold in memory at once
 - Memory-sensitive context (background processing, extension memory limits)
 - Streaming pipelines (export, sync, indexing) where you process and discard rows
 
-For small result sets, `fetchAll` is simpler and not measurably slower.
+For small result sets, `fetchAll` is simpler.
 
 ## 10 — Observation cost
 
@@ -522,13 +540,13 @@ Use it when:
 - You need synchronous-after-commit semantics — ValueObservation is async
 - You're broadcasting cross-process change notifications — see `grdb-app-groups.md` §7
 
-For 95% of UI code, `ValueObservation` is the right choice.
+For most UI code, `ValueObservation` is the right choice.
 
 ## 11 — SQLiteData layer: how tuning transfers
 
 If you're using Point-Free's SQLiteData, the SQLite tuning in this skill applies **unchanged**. SQLiteData sits *above* GRDB (which sits above SQLite). What changes vs raw GRDB:
 
-1. **Decode path.** SQLiteData uses a direct SQLite-3 decoder, not `Codable` round-trips. Bulk fetches are faster than GRDB's Codable record path on large result sets. Raw GRDB users get equivalent direct access via `fetchCursor` (§9).
+1. **Decode path.** SQLiteData uses a direct SQLite-3 decoder, not `Codable` round-trips. In Point-Free's published benchmark, a bulk `fetchAll` took 8.5 s in SQLiteData, 18.8 s in GRDB with manual decoding and 53.3 s with GRDB's Codable records. Raw GRDB users close much of that gap with a hand-written `init(row:)`; a cursor (§9) saves memory but doesn't change the decoder.
 2. **Observation.** `@FetchAll` / `@FetchOne` behave like `ValueObservation.shared(in:)` w.r.t. coalescing semantics — initial value + change broadcasts, fan-out across subscribers.
 3. **Property-wrapper observability.** `@FetchAll` works in `@Observable` classes and UIKit view controllers, not just SwiftUI — wider applicability than GRDB's `@Query` from GRDBQuery.
 4. **Statement caching.** Since SQLiteData 1.11.0, `@FetchAll` / `@FetchOne` cache their prepared statements, so a re-fired observation skips re-preparation. 1.11.0 also cut `String`, `Date`, and `UUID` coding costs. Neither is something you configure — it is a reason to prefer the property wrappers over hand-rolled re-fetching, and a reason to be on 1.11+ before profiling the decode path.
@@ -546,12 +564,12 @@ Cross-link `sqlitedata.md` for SQLiteData-specific patterns and decisions.
 
 | Anti-pattern | Symptom | Fix | Section |
 |---|---|---|---|
-| Raw SQL with `"\(value)"` in `execute(sql:)` | SQL injection; subtle bugs with quoting | Use `?`/`:name` args or `execute(literal:)` | §8 |
+| Raw SQL with `"\(value)"` in `execute(sql:)` | SQL injection; subtle bugs with quoting | Use `?`/`:name` args or `execute(literal:)` for values; allow-list column and table names | §8 |
 | Missing FK index | Slow JOINs; `EXPLAIN QUERY PLAN` shows SCAN | `CREATE INDEX` on FK column; or use `t.belongsTo` | §6 |
 | `fetchAll` on unbounded table | Memory spike; main-thread stall | Switch to `fetchCursor` or paginate | §9 |
 | Opening/closing DB per query | High latency on every call | Hold connection for app lifetime | §2 |
 | Missing `PRAGMA optimize` hookup | Slow queries on real user data; planner uses no stats | Apply in `prepareDatabase`; periodic call | §4 |
-| Partial-index WHERE doesn't match query WHERE | Index exists, not used; EQP shows SCAN | Make `WHERE` clauses textually identical | §6 |
+| Partial-index WHERE doesn't match query WHERE | Index exists, not used; EQP shows SCAN | Repeat the index's `WHERE` terms in the query | §6 |
 | `ORDER BY` without supporting index | EQP shows `USE TEMP B-TREE` | Add index with sort columns in order | §5, §6 |
 | `.immediate` on slow ValueObservation | Main thread stalls on view appear | Use default async, or fetch less | §10 |
 | `Record` class subclass | Sendable warnings in Swift 6; harder to test | Convert to struct + protocols | §8 |
@@ -563,15 +581,15 @@ Cross-link `sqlitedata.md` for SQLiteData-specific patterns and decisions.
 | Fetch-then-branch instead of upsert | Race window between the read and the write under concurrent writers | Single `upsert` statement | `grdb.md` — Upsert |
 | `ValueObservation` on a `WITHOUT ROWID` table | Initial value arrives, then no update ever — silently | Use a rowid table, or call `notifyChanges(in:)` in every writer | §7, §10 |
 | `requiresDatabaseEventKind = false` left on by default | Truncate optimization disabled database-wide; `DELETE FROM t` degrades to per-row | Only attach such an observer when indirect writers exist; prefer routing writes through GRDB | §10 |
-| `WITHOUT ROWID` + upsert on GRDB < 7.11 | Wrong SQL generated for the upsert | Bump to GRDB 7.11.1 | §7 |
-| `WITHOUT ROWID` + INTEGER primary key + upsert, any GRDB through 7.11.1 | `no such column: "rowid"` | Use a TEXT primary key, drop `WITHOUT ROWID`, or hand-write `ON CONFLICT DO UPDATE` | §7 |
+| `WITHOUT ROWID` + upsert on GRDB < 7.11 | Wrong SQL generated for the upsert | Bump to GRDB 7.12.0+ | §7 |
+| `WITHOUT ROWID` + INTEGER primary key + upsert on GRDB < 7.12 | `no such column: "rowid"` | Bump to GRDB 7.12.0+ | §7 |
 
 ## 13 — When to profile, when to read
 
 Profile when:
 - You have a specific slow query and want to know which index it's hitting → `EXPLAIN QUERY PLAN` (§5). Free.
 - You suspect write amplification → Instruments **File Activity** template. Look for unexpected fsyncs and page writes.
-- You suspect connection contention → Instruments **Points of Interest** with GRDB's `db.trace { ... }` callback.
+- You suspect connection contention → Instruments **Points of Interest**, with signposts you emit from GRDB's `db.trace { ... }` callback.
 - You want a wall-clock budget for a known operation → `XCTMetric` / `os_signpost` with realistic data.
 
 Read this skill when:
@@ -592,8 +610,8 @@ Toy data lies. A query that takes 2 ms on 100 rows can take 2 s on 100,000 rows 
 
 **SQLite docs**: sqlite.org/np1queryprob, sqlite.org/wal, sqlite.org/eqp, sqlite.org/queryplanner, sqlite.org/lang_analyze, sqlite.org/partialindex, sqlite.org/expridx, sqlite.org/withoutrowid, sqlite.org/gencol
 
-**GRDB docs**: github.com/groue/GRDB.swift README, Documentation/{DatabaseConnections,SwiftConcurrency,Migrations,ValueObservation,DatabaseRegionObservation,RecordRecommendedPractices}.md
+**GRDB docs**: github.com/groue/GRDB.swift README, GRDB/Documentation.docc/{DatabaseConnections,SwiftConcurrency,Migrations,DatabaseObservation,RecordRecommendedPractices,Extension/ValueObservation}.md
 
-**Third-party**: emschwartz.me/subtleties-of-sqlite-indexes (Schwartz compound-index rule), simonwillison.net/2024/May/8/modern-sqlite-generated-columns (Willison generated columns), phiresky.github.io/blog/2020/sqlite-performance-tuning (Phiresky PRAGMA tuning)
+**Third-party**: emschwartz.me/subtleties-of-sqlite-indexes/ (compound-index rule), simonwillison.net/2024/May/8/modern-sqlite-generated-columns (Willison generated columns), phiresky.github.io/blog/2020/sqlite-performance-tuning (Phiresky PRAGMA tuning)
 
 **Skills**: grdb (primer), sqlite-fts-ref, grdb-app-groups, database-migration, sqlitedata, sqlitedata-ref, axiom-concurrency, axiom-performance

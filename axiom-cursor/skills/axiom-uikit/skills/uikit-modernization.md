@@ -7,7 +7,7 @@ The 27 cycle makes the **scene-based life cycle mandatory** and assumes every ap
 When you build against the 27 SDKs, **an app with only a `UIApplicationDelegate` (no `UISceneDelegate`) will no longer launch.** You must adopt the scene-based life cycle.
 
 - Migration path: WWDC 2025 "Make your UIKit app more flexible" + Apple's doc "Transitioning to the UIKit scene-based life cycle."
-- The SDK reflects this: `UIApplicationDelegate.application(_:supportedInterfaceOrientationsForWindow:)` and `UIApplication.supportedInterfaceOrientationsForWindow(_:)` are **deprecated at iOS 27** in favor of `UIWindowSceneDelegate.supportedInterfaceOrientations(for:)`.
+- The SDK reflects this: `UIApplicationDelegate.application(_:supportedInterfaceOrientationsFor:)` and `UIApplication.supportedInterfaceOrientations(for:)` are **deprecated at iOS 27** in favor of `UIWindowSceneDelegate.supportedInterfaceOrientations(for:)`.
 
 This is a behavior/requirement change, so it carries no additive `OS27` marker — but it gates launch. Treat it as a must-fix before building against the 27 SDK.
 
@@ -68,11 +68,11 @@ The connect/foreground/background arc is the easy part; these are the edges apps
       return activity
   }
   ```
-- **External displays** — a non-interactive external screen is its own scene session under `UIWindowSceneSessionRoleExternalDisplayNonInteractive` (replaces the deprecated unqualified `UIWindowSceneSessionRoleExternalDisplay`). Declare a configuration for that role and the system connects a scene when a screen appears — no `UIScreen` notifications.
+- **External displays** — a non-interactive external screen is its own scene session under `UIWindowSceneSessionRoleExternalDisplayNonInteractive` (replaces the deprecated unqualified `UIWindowSceneSessionRoleExternalDisplay`). From iOS 27 the system connects that scene only after you register a scene accessory (below). On iOS 26 the scene connects automatically when a screen appears, using the configuration you supply for the role. While you still support iOS 26, keep the code that handles the role in `application(_:configurationForConnecting:options:)` or the scene delegate for iOS 26, and register the accessory inside `if #available(iOS 27, *)`. Once your deployment target is iOS 27, remove the role-specific code. Neither release needs `UIScreen` notifications.
 
 #### Scene accessories — declare the content, let the system present it `OS27`
 
-A **scene accessory** declares supplementary content up front; the system presents it on the app's behalf when the associated functionality becomes available (at 27, an external display connecting). `iOS27` only — unavailable on Mac Catalyst, tvOS, visionOS and watchOS.
+A **scene accessory** declares supplementary content up front; the system presents it on the app's behalf when the associated functionality becomes available (an external display connecting or, from 27.1, an active camera capture session). `iOS27` only — unavailable on Mac Catalyst, tvOS, visionOS and watchOS.
 
 ```swift
 @MainActor
@@ -84,21 +84,23 @@ final class PresenterViewController: UIViewController {
         configuration.delegateClass = PresentationSceneDelegate.self
         accessory = registerSceneAccessory(
             .externalNonInteractive(sceneConfiguration: configuration, userInfo: deckID))
+        setNeedsUpdateProperties()
     }
 
     override func updateProperties() {
         super.updateProperties()
-        accessory?.isEnabled = accessory?.isAvailable == true
+        // Reading isAvailable here reruns this method when a display comes or goes.
+        navigationItem.prompt = accessory?.isAvailable == true ? "Display connected" : nil
     }
 }
 ```
 
 | Member | Role |
 |---|---|
-| `UISceneAccessory.externalNonInteractive(sceneConfiguration:)` / `(sceneConfiguration:userInfo:)` | the only accessory kind at 27 — non-interactive content on an external display |
+| `UISceneAccessory.externalNonInteractive(sceneConfiguration:)` / `(sceneConfiguration:userInfo:)` | non-interactive content on an external display. iOS 27.1 adds a second kind, `cameraCapture(sceneConfiguration:)`, whose content can be interactive — see axiom-swiftui (skills/iphone-duo.md) |
 | `UIViewController.registerSceneAccessory(_:)` | registers it; returns a `UISceneAccessoryRegistration` handle |
 | `UISceneAccessoryRegistration.isAvailable` | read-only, the system's call — observable during the `updateProperties` and `layoutSubviews` lifecycle events |
-| `UISceneAccessoryRegistration.isEnabled` | read-write, your opt-in; it does **not** reflect availability |
+| `UISceneAccessoryRegistration.isEnabled` | read-write, your on/off switch: `false` stops presenting without giving up the registration, `true` resumes; it does **not** reflect availability |
 | `UIScene.ConnectionOptions.sceneAccessoryUserInfo` | reads the `userInfo` back in `scene(_:willConnectTo:options:)` |
 | `UIViewController.unregisterSceneAccessory(_:)` | unregisters, dismissing the content if it is being presented |
 
@@ -107,7 +109,7 @@ final class PresenterViewController: UIViewController {
 
 #### Adaptation traits beyond size classes
 
-`UITraitCollection` carries more adaptation inputs than the size classes: `displayGamut` (P3 vs sRGB asset decisions), `legibilityWeight` (Bold Text accessibility setting), and `activeAppearance` (whether the UI should draw its active or inactive appearance; varies with window foreground state on macOS and in iPad Stage Manager/windowed modes). Observe any of them with `registerForTraitChanges` (see `skills/adaptive-layout.md`). There is **no public pointer-capability trait** — pointer presence is discovered through the interaction APIs themselves (see Desktop-class input below).
+`UITraitCollection` carries more adaptation inputs than the size classes: `displayGamut` (P3 vs sRGB asset decisions), `legibilityWeight` (Bold Text accessibility setting), and `activeAppearance` (whether the UI should draw its active or inactive appearance; on Mac Catalyst and in iPad Stage Manager/windowed modes it follows window focus, and on iPhone and in full-screen iPad apps, whether the app is in the foreground). Observe any of them with `registerForTraitChanges` (see `skills/adaptive-layout.md`). There is **no public pointer-capability trait** — pointer presence is discovered through the interaction APIs themselves (see Desktop-class input below).
 
 ## Every app is now resizable
 
@@ -142,13 +144,13 @@ func windowScene(_ windowScene: UIWindowScene,
 
 You no longer own a fixed canvas — you express preferences the user and system honor.
 
-- **Minimum size** — the documented replacement for the old `UIRequiresFullScreen` opt-out (TN3192). Set it on the scene's `UISceneSizeRestrictions` so users can't shrink the window below a usable size:
+- **Minimum size** — the documented replacement for the old `UIRequiresFullScreen` opt-out (TN3192). Set your preferred minimum on the scene's `UISceneSizeRestrictions` (`nil` unless the system supports variable-sized windows). It doesn't stop a rotation from giving the scene different bounds:
   ```swift
   windowScene.sizeRestrictions?.minimumSize = CGSize(width: 400, height: 600)
   ```
 - **Orientation lock** — a *preference*, not a guarantee, in resizable environments. Override `UIViewController.prefersInterfaceOrientationLocked` (returns `Bool`) and call `setNeedsUpdateOfPrefersInterfaceOrientationLocked()` when it changes; read the resolved state from `windowScene.effectiveGeometry.isInterfaceOrientationLocked`.
 - **Requesting an orientation** — iPad refuses it under the windowing model. `windowScene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight))` calls its `errorHandler` with `UISceneErrorDomain` code 101, "The current windowing mode does not allow for programmatic changes to interface orientation", and the scene keeps its size. The error handler is the only signal, so always pass one. The same request rotated an iPhone scene (measured on iPad Pro 11-inch and iPhone 17, iOS 27.0 simulators). On iPad, lay out for the size you're given instead of forcing an orientation.
-- **Interactive vs settled resize** — `UIWindowSceneGeometry.isInteractivelyResizing` is `true` while the user drags; throttle expensive work during the drag and settle when it clears. SwiftUI's equivalent is `.onInteractiveResizeChange(_:)` (see axiom-swiftui (skills/layout-ref.md)).
+- **Interactive vs settled resize** — `UIWindowScene.Geometry.isInteractivelyResizing` is `true` while the user drags; throttle expensive work during the drag and settle when it clears. SwiftUI's equivalent is `.onInteractiveResizeChange(_:)` (see axiom-swiftui (skills/layout-ref.md)).
 
 ## iPhone Mirroring compatibility
 
@@ -160,11 +162,11 @@ A mirrored app **always reports portrait interface orientation, regardless of th
 
 #### Indirect input reaches custom gestures differently
 
-With `UIApplicationSupportsIndirectInputEvents` in effect (Info.plist key; always treated as enabled when built with a current SDK):
+With `UIApplicationSupportsIndirectInputEvents` in effect (Info.plist key; on by default, but an explicit `false` still opts out, so remove it — TN3210):
 
 - Pointer clicks arrive as `UITouch` of type `.indirectPointer`, not `.direct`.
 - Trackpad pinch and rotate arrive as `UIEvent.EventType.transform` events that drive **only** `UIPinchGestureRecognizer` and `UIRotationGestureRecognizer`. For these events `numberOfTouches` is `0` and `location(ofTouch:in:)` raises — a custom recognizer that reads individual touches must detect non-touch events first (e.g. in `shouldReceive(_:)`).
-- Scroll input is not touch: `allowedScrollTypesMask` controls which scroll types a custom pan recognizer receives. `.discrete` is wheel-mouse scrolling, `.continuous` is trackpad — Mirroring users bring either device, so set `.all` explicitly:
+- Scroll input is not touch: `allowedScrollTypesMask` controls which scroll types a custom pan recognizer receives. `.discrete` is wheel-mouse scrolling, `.continuous` is trackpad and Magic Mouse — Mirroring users bring either device, so set `.all` explicitly:
   ```swift
   panRecognizer.allowedScrollTypesMask = .all   // wheel mice AND trackpads
   ```
@@ -172,7 +174,7 @@ With `UIApplicationSupportsIndirectInputEvents` in effect (Info.plist key; alway
 
 #### Biometric auth needs a companion path
 
-Biometric requests fail by default under Mirroring — the iPhone's Face ID/Touch ID sensors are not accessible from the Mac (TN3210). Use the companion-capable Local Authentication policy so people can approve on the Mac (or a paired Apple Watch) instead:
+Biometric requests fail by default under Mirroring — the iPhone's Face ID/Touch ID sensors are not accessible from the Mac (TN3210). Use the companion-capable Local Authentication policy so people can approve on the Mac instead:
 
 ```swift
 let context = LAContext()
@@ -181,7 +183,7 @@ try await context.evaluatePolicy(
     localizedReason: "Unlock your vault")
 ```
 
-With no companion nearby it behaves exactly like `.deviceOwnerAuthenticationWithBiometrics`, so it is safe as the default policy. On iOS the companion types are the Mac and Vision Pro — `LACompanionType` has no Watch case on iOS. A companion-only request with no companion available throws `LAError.companionNotAvailable`. For keychain items gated by `SecAccessControl`, add the `.companion` flag alongside biometry — see axiom-security (skills/keychain.md).
+With no companion nearby it behaves exactly like `.deviceOwnerAuthenticationWithBiometrics`, so it is safe as the default policy. On iOS the companion types are the Mac and Vision Pro — `LACompanionType.watch` is unavailable on iOS, although TN3210 says a paired Apple Watch can approve too. A companion-only request with no companion available throws `LAError.companionNotAvailable`. For keychain items gated by `SecAccessControl`, add the `.companion` flag alongside biometry — see axiom-security (skills/keychain.md).
 
 #### Drag and drop crosses devices
 
@@ -275,13 +277,13 @@ SwiftUI peer: `.toolbarTitleAlignment(_:)` in axiom-swiftui (skills/toolbars.md)
 | API | Scope | Use |
 |-----|-------|-----|
 | `UITabBarController.prominentTabIdentifier` | `iOS27`/`visionOS27` | mark one tab always-visible/prominent |
-| `UITabBarControllerSidebar.preferredPlacement` (`.sidebar`) + `Placement` | `iOS27`/`visionOS27` | iPhone can now opt a tab bar into a sidebar (the `sidebar` object itself predates 27) |
+| `UITabBarController.Sidebar.preferredPlacement` (`.sidebar`) + `Placement` | `iOS27`/`visionOS27` | iPhone can now opt a tab bar into a sidebar (the `sidebar` object itself predates 27) |
 | `UINavigationItem.navigationBarMinimization` (`UIBarMinimization`: `minimizationBehavior`/`safeAreaAdjustment`/`restorationBehavior`) | `iOS27` — types also tvOS/visionOS, but see below | control how the nav bar minimizes on scroll; SwiftUI peers are the `toolbarMinimization*` modifiers — see axiom-swiftui (skills/toolbars.md) Pattern 12 |
-| `UIMenuElement.preferredImageVisibility` | `iOS27` | Liquid Glass may hide menu images by default; opt an item back in |
+| `UIMenuElement.preferredImageVisibility` | `iOS27`/`tvOS27`/`visionOS27` | Liquid Glass may hide menu images by default; opt an item back in |
 | `CMMotionManager.deviceMotionBody` | `iOS27`/`watchOS27`/`visionOS27` | assign a `UIView` as the motion reference frame (Body protocols) |
 | `CLLocationManager.headingBody` | `iOS27`/`macOS27`/`watchOS27` | replaces the deprecated `headingOrientation` |
-| `UITraitCollection.systemPrefersReducedResourceUsage` (+ `UITraitSystemPrefersReducedResourceUsage`, `.systemPrefersReducedResourceUsageDidChange`) | `iOS27`/`tvOS27`/`visionOS27` | system asks the app to cut discretionary work under resource pressure — react via `registerForTraitChanges`; see `axiom-performance (energy.md)` for the response playbook |
-| `UINavigationController.barContainerBehavior` (`UIBarContainerBehavior`: `.automatic`, `.local`) | from iOS 27.3 and Mac Catalyst 27.3 (type also tvOS/visionOS 27.3; `.local` iOS and Mac Catalyst only) | `.local` makes a navigation controller nested in a split view render its children's bar content as its own distinct bar instead of passing it up; SwiftUI peer is `.toolbarContainerBehavior(.local)` — see axiom-swiftui (skills/toolbars.md) Pattern 7 |
+| `UITraitCollection.systemPrefersReducedResourceUsage` (+ `UITraitSystemPrefersReducedResourceUsage`, `.systemPrefersReducedResourceUsageDidChange`) | `iOS27`/`tvOS27`/`visionOS27` | system asks the app to cut discretionary work under resource pressure — react via `registerForTraitChanges`; see `axiom-performance (skills/energy.md)` for the response playbook |
+| `UINavigationController.barContainerBehavior` (`UIBarContainerBehavior`: `.automatic`, `.local`) | from iOS 27.3 and Mac Catalyst 27.3 (property and type also tvOS/visionOS 27.3; `.local` iOS and Mac Catalyst only) | `.local` makes a navigation controller nested in a split view render its children's bar content as its own distinct bar instead of passing it up; SwiftUI peer is `.toolbarContainerBehavior(.local)` — see axiom-swiftui (skills/toolbars.md) Pattern 7 |
 | `UIPasteboard.setItemProviders(_:localOnly:expirationDate:concealed:)`, `setObjects(_:localOnly:expirationDate:concealed:)`, `UIPasteboard.OptionsKey.concealed` | from iOS 27.3 (not tvOS/watchOS) | adds a `concealed` flag to pasteboard writes; neither the headers nor the doc comments say what the system does with it yet, so don't promise behavior |
 
 `UIView` conforms to the CoreMotion/CoreLocation Body protocols, so you set `motionManager.deviceMotionBody = view` / `locationManager.headingBody = view` directly. SwiftUI got view modifiers for the same job in iOS 27.2 (iOS only): `.deviceMotionAnchor(manager:isEnabled:)`, `.locationHeadingAnchor(manager:isEnabled:)` and, for `NISession.originBody`, `.nearbyInteractionOriginAnchor(session:isEnabled:)` — the most recent view to claim a manager wins.
@@ -319,6 +321,6 @@ Xcode 27 ships an app-modernization agent skill that rewrites `UIScreen.main` ca
 
 **WWDC**: 2025-243, 2025-284, 2026-278
 
-**Docs**: /uikit/app-and-environment, /uikit/uiscenedelegate, /uikit/uiwindowscene, /uikit/uiscenesizerestrictions, /uikit/transitioning-to-the-uikit-scene-based-life-cycle, /uikit/uitabbarcontroller, /uikit/uitabbarcontrollersidebar, /uikit/uimenuelement, /technotes/tn3192-migrating-your-app-from-the-deprecated-uirequiresfullscreen-key, /technotes/tn3210-optimizing-your-app-for-iphone-mirroring, /technotes/tn3208-preparing-your-apps-launch-screen-to-meet-app-store-requirements, /bundleresources/information-property-list/uiapplicationscenemanifest, /bundleresources/information-property-list/uilaunchscreen, /bundleresources/information-property-list/uiapplicationsupportsindirectinputevents, /uikit/uipangesturerecognizer/allowedscrolltypesmask, /localauthentication/lapolicy, /uikit/drag-and-drop, /uikit/uiscribbleinteraction, /uikit/uiindirectscribbleinteraction, /uikit/uiresponder/undomanager, /uikit/uibarminimization, /uikit/uinavigationitem/navigationbarminimization, /uikit/uinavigationitem/subtitle, /uikit/uinavigationitem/largesubtitleview, /uikit/customizing-your-app-s-navigation-bar, /uikit/uisceneaccessory, /uikit/uisceneaccessoryregistration
+**Docs**: /uikit/app-and-environment, /uikit/uiscenedelegate, /uikit/uiwindowscene, /uikit/uiscenesizerestrictions, /uikit/transitioning-to-the-uikit-scene-based-life-cycle, /uikit/uitabbarcontroller, /uikit/uitabbarcontroller/sidebar-swift.class, /uikit/uimenuelement, /technotes/tn3192-migrating-your-app-from-the-deprecated-uirequiresfullscreen-key, /technotes/tn3210-optimizing-your-app-for-iphone-mirroring, /technotes/tn3208-preparing-your-apps-launch-screen-to-meet-app-store-requirements, /bundleresources/information-property-list/uiapplicationscenemanifest, /bundleresources/information-property-list/uilaunchscreen, /bundleresources/information-property-list/uiapplicationsupportsindirectinputevents, /uikit/uipangesturerecognizer/allowedscrolltypesmask, /localauthentication/lapolicy, /uikit/drag-and-drop, /uikit/uiscribbleinteraction, /uikit/uiindirectscribbleinteraction-1nfjm, /uikit/uiresponder/undomanager, /uikit/uibarminimization-swift.struct, /uikit/uinavigationitem/navigationbarminimization-1kj9z, /uikit/uinavigationitem/subtitle, /uikit/uinavigationitem/largesubtitleview, /uikit/customizing-your-app-s-navigation-bar, /uikit/uisceneaccessory, /uikit/uisceneaccessoryregistration
 
 **Skills**: skills/uikit-bridging.md, axiom-xcode-mcp, axiom-swiftui (size-class-driven adaptive layout), axiom-swiftui (skills/toolbars.md), axiom-security (skills/keychain.md), axiom-swift (skills/transferable-ref.md)

@@ -67,6 +67,9 @@ gate.lock()
 gate.unlock()
 ```
 
+Both are also unavailable from `async` functions ("Use withLock for scoped locking"), so use
+them only in synchronous code.
+
 **Properties**:
 - Heap-allocated, stable memory address
 - Non-recursive (can't re-lock from same thread)
@@ -106,14 +109,17 @@ final class Counter: Sendable {
 ### Pattern 2: Sendable Wrapper
 
 ```swift
-final class ThreadSafeValue<T: Sendable>: @unchecked Sendable {
+final class ThreadSafeValue<T: Sendable>: Sendable {   // Mutex is Sendable, so no @unchecked
     private let mutex: Mutex<T>
 
     init(_ value: T) { mutex = Mutex(value) }
 
-    var value: T {
-        get { mutex.withLock { $0 } }
-        set { mutex.withLock { $0 = newValue } }
+    var value: T { mutex.withLock { $0 } }
+
+    // One lock for the whole read-modify-write. With a get/set pair,
+    // `box.value += 1` unlocks in between and loses updates.
+    func withLock<R: Sendable>(_ body: (inout T) -> R) -> R {
+        mutex.withLock { body(&$0) }
     }
 }
 ```
@@ -173,9 +179,10 @@ Swift's cooperative thread pool has **limited threads**. Blocking primitives exh
 ```swift
 // ❌ DANGEROUS: Blocks cooperative thread
 let semaphore = DispatchSemaphore(value: 0)
+func waitForSignal() { semaphore.wait() }  // Thread blocked, can't run other tasks!
 Task {
-    semaphore.wait()  // Thread blocked, can't run other tasks!
-}
+    waitForSignal()   // Compiles. Calling semaphore.wait() right here is a Swift 6 error:
+}                     // "instance method 'wait' is unavailable from asynchronous contexts"
 
 // ✅ Use async continuation instead
 await withCheckedContinuation { continuation in
@@ -191,21 +198,21 @@ await withCheckedContinuation { continuation in
 - System jetsam under memory pressure → not called
 - Backgrounded app silently killed → not called
 
-`applicationWillTerminate` only fires when the app is running in the foreground and the system kills it, or when the app calls `exit()` directly. If you're using it as your "wrap up before termination" hook, you've already lost most terminations. **Use `applicationDidEnterBackground` (or `sceneDidEnterBackground`) paired with `UIApplication.beginBackgroundTask(expirationHandler:)`** to get a ~30-second guaranteed window for cleanup; that callback fires for every transition out of foreground including the user-swipe-away case.
+Apple documents `applicationWillTerminate` as generally not called when the user quits an app that supports background execution. It may be called when the system terminates the app while it is running in the background and not suspended. If you're using it as your "wrap up before termination" hook, you've already lost most terminations. **Clean up when the scene leaves the foreground, in `sceneDidEnterBackground(_:)`, and hold a `UIApplication.beginBackgroundTask(expirationHandler:)` assertion for work that needs longer.** The time it buys is finite and not a fixed number: read `backgroundTimeRemaining`. Begin the assertion before you start the work, preferably before the app is in the background, because one requested at the very end of the callback may come too late. (`applicationDidEnterBackground` and `applicationWillResignActive` are deprecated in iOS 26 and are not called once an app adopts scenes.)
 
 If you genuinely need to bridge an async cleanup from a synchronous OS callback — even if you've picked the right one — read on. The pattern below applies to any sync lifecycle callback that hands you a deadline.
 
-OS lifecycle callbacks like `applicationWillTerminate`, `sceneWillResignActive`, and `applicationDidEnterBackground` are **synchronous** — they expect cleanup to complete before they return. If your cleanup logic is async, you cannot bridge with a `DispatchSemaphore` without risking deadlock: the cooperative thread pool may already be saturated, and blocking the main thread on a semaphore can leave the signal nowhere to come from.
+OS lifecycle callbacks like `applicationWillTerminate`, `sceneWillResignActive`, and `sceneDidEnterBackground` are **synchronous** — they expect cleanup to complete before they return. If your cleanup logic is async, you cannot bridge with a `DispatchSemaphore`: the callback is `@MainActor`, so a `Task` created in it inherits the main actor and cannot start until the callback returns, and the callback is waiting for the `Task`.
 
 ```swift
-// ❌ DEADLOCK RISK — sync callback waiting on async work via semaphore
+// ❌ DEADLOCK — sync callback waiting on async work via semaphore
 func applicationWillTerminate(_ application: UIApplication) {
     let semaphore = DispatchSemaphore(value: 0)
-    Task {
+    Task {                        // Inherits @MainActor from the delegate method
         await persistAllChanges()
         semaphore.signal()
     }
-    semaphore.wait()  // ❌ Main thread blocked; the Task may need main to make progress
+    semaphore.wait()  // ❌ Blocks the main thread the Task needs in order to start
 }
 ```
 
@@ -213,9 +220,9 @@ func applicationWillTerminate(_ application: UIApplication) {
 
 1. **Refactor cleanup to be synchronous where possible.** Most teardown work (writing to disk, in-memory cleanup, Core Data `save()`) has synchronous APIs. Extract a sync code path for the lifecycle callback.
 
-2. **Use background tasks for work that must finish later.** For network flushes or other genuinely async work, request a `BGTaskScheduler` task to complete on the next launch (or backgrounded continuation). The OS will resume your app briefly to finish.
+2. **Use background tasks for work that must finish later.** For network flushes or other genuinely async work, schedule a `BGTaskScheduler` task. The system launches or resumes your app in the background to run it, at a time the system chooses.
 
-3. **Design for graceful partial completion.** Mark state as "unclean" at the start of a session and run recovery logic on next launch. This is more reliable than racing the OS's termination window — and the window is so short (a few seconds) that even successful async cleanup is risky.
+3. **Design for graceful partial completion.** Mark state as "unclean" at the start of a session and run recovery logic on next launch. This is more reliable than racing the OS's termination window — and the window is so short (about five seconds) that even successful async cleanup is risky.
 
 ```swift
 // ✅ Sync path for what can be sync, defer the rest
@@ -264,25 +271,25 @@ Need synchronization?
 ### Mistake 1: Using Lock for Async Coordination
 
 ```swift
-// ❌ Locks don't work with async
-let mutex = Mutex<Bool>(false)
+// ❌ The flag itself is race-free, but a lock can't wait for the work,
+// so the reader has to poll or guess
+let done = Mutex<Bool>(false)
 Task {
     await someWork()
-    mutex.withLock { $0 = true }  // Race condition still possible
+    done.withLock { $0 = true }
 }
+if done.withLock({ $0 }) { /* almost always too early */ }
 
-// ✅ Use actor or async state
-actor AsyncState {
-    var isComplete = false
-    func complete() { isComplete = true }
-}
+// ✅ Await the work itself
+let work = Task { await someWork() }
+await work.value
 ```
 
 ### Mistake 2: Recursive Locking Attempt
 
 ```swift
 // ❌ Crashes — OSAllocatedUnfairLock is non-recursive
-lock.withLock {
+lock.withLock { _ in
     doWork()  // If doWork() also calls withLock → crash ("Trying to recursively lock an os_unfair_lock")
 }
 

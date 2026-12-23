@@ -35,19 +35,20 @@ Three modern approaches:
 - Private database only (no public/shared)
 - Automatic sync (less control)
 - `@Attribute(.unique)` not supported with CloudKit sync — remove if using CloudKit
-- SwiftData constraints apply
+- Every attribute must be optional or have a default value, and every relationship must be optional; the container fails to load otherwise
 
 ```swift
 // ✅ CORRECT: SwiftData with CloudKit sync
+import Foundation
 import SwiftData
 
 @Model
-class Task {
-    var title: String
-    var isCompleted: Bool
-    var dueDate: Date
+class TaskItem {  // A model named Task would shadow Swift's Task
+    var title: String = ""
+    var isCompleted: Bool = false
+    var dueDate: Date?
 
-    init(title: String, isCompleted: Bool = false, dueDate: Date) {
+    init(title: String, isCompleted: Bool = false, dueDate: Date?) {
         self.title = title
         self.isCompleted = isCompleted
         self.dueDate = dueDate
@@ -56,7 +57,7 @@ class Task {
 
 // Configure CloudKit container
 let container = try ModelContainer(
-    for: Task.self,
+    for: TaskItem.self,
     configurations: ModelConfiguration(
         cloudKitDatabase: .private("iCloud.com.example.app")
     )
@@ -65,9 +66,9 @@ let container = try ModelContainer(
 // That's it! Sync happens automatically
 ```
 
-**Entitlements required**:
-- iCloud capability
-- CloudKit container
+**Capabilities required**:
+- iCloud, with CloudKit checked and a container selected
+- Background Modes, with Remote notifications checked (CloudKit announces server changes by silent push)
 
 **Use `skills/swiftdata.md` skill for SwiftData details**
 
@@ -75,12 +76,14 @@ let container = try ModelContainer(
 
 ## Approach 2: CKSyncEngine (Modern, WWDC 2023)
 
-**When to use**: Custom persistence (SQLite, GRDB, JSON) with cloud sync
+**When to use**: Custom persistence (SQLite, GRDB, JSON) with cloud sync in the private or shared database. It doesn't support the public database.
+
+**Capabilities required**: iCloud (CloudKit) and Background Modes (Remote notifications)
 
 **Advantages over raw CloudKit**:
 - Manages fetch/upload cycles automatically
 - Retries transient failures (network, auth, rate-limit) automatically; conflicts are yours to merge
-- Manages account changes
+- Detects account changes, clears its own pending changes and sends `.accountChange`; re-queuing or removing local data is yours
 - Recommended over manual CKDatabase operations
 
 ```swift
@@ -163,9 +166,9 @@ extension SyncManager: CKSyncEngineDelegate {
 
 ---
 
-## Approach 3: Raw CloudKit APIs (Legacy)
+## Approach 3: Raw CloudKit APIs
 
-**When to use**: Only if CKSyncEngine doesn't fit (rare)
+**When to use**: The public database, which neither SwiftData nor CKSyncEngine syncs, or one-off operations that aren't sync. A Core Data store can mirror to the public database without raw CloudKit: use `NSPersistentCloudKitContainer` with `databaseScope = .public`
 
 **Core types**:
 - `CKContainer` — Entry point
@@ -189,7 +192,7 @@ record["isCompleted"] = false
 record["dueDate"] = Date()
 
 // ✅ Save record
-try await privateDatabase.save(record)
+_ = try await privateDatabase.save(record)
 
 // ✅ Fetch record
 let recordID = CKRecord.ID(recordName: "task-123")
@@ -217,7 +220,7 @@ try await privateDatabase.deleteRecord(withID: recordID)
 let record = try await privateDatabase.record(for: recordID)
 record["title"] = "Updated title"
 record["isCompleted"] = true
-try await privateDatabase.save(record)
+_ = try await privateDatabase.save(record)
 
 // ✅ Batch modify (save + delete in one operation)
 let (saveResults, deleteResults) = try await privateDatabase.modifyRecords(
@@ -252,21 +255,23 @@ operation.savePolicy = .ifServerRecordUnchanged
 // operation.savePolicy = .allKeys      // Overwrite the server's values for every key
 // operation.savePolicy = .changedKeys  // Save only the fields you changed; no change-tag comparison
 
-operation.modifyRecordsResultBlock = { result in
+// Conflicts arrive per record; the result block reports them only as .partialFailure
+operation.perRecordSaveBlock = { recordID, result in
     switch result {
     case .success:
-        print("Saved")
-    case .failure(let error as CKError):
-        if error.code == .serverRecordChanged {
-            // Conflict - merge manually
-            let serverRecord = error.serverRecord
-            let clientRecord = error.clientRecord
-            let merged = mergeRecords(server: serverRecord, client: clientRecord)
-            // Retry with merged record
+        print("Saved \(recordID)")
+    case .failure(let error as CKError) where error.code == .serverRecordChanged:
+        if let serverRecord = error.serverRecord, let clientRecord = error.clientRecord {
+            // Merge the client's changes into serverRecord: it carries the current
+            // change tag, so saving any other copy conflicts again
+            retrySave(mergeRecords(server: serverRecord, client: clientRecord))
         }
     case .failure(let error):
-        print("Save failed: \(error)")
+        print("Save failed for \(recordID): \(error)")
     }
+}
+operation.modifyRecordsResultBlock = { result in
+    if case .failure(let error) = result { print("Operation failed: \(error)") }
 }
 
 privateDatabase.add(operation)
@@ -312,7 +317,7 @@ let publicDB = CKContainer.default().publicCloudDatabase
 let sharedDB = CKContainer.default().sharedCloudDatabase
 
 // For CKShare-based collaboration
-// Users invited to specific record zones
+// Holds the zones and records other iCloud users share with this one
 // Use for: Shared documents, team data
 ```
 
@@ -329,7 +334,7 @@ let record = CKRecord(recordType: "Photo")
 record["image"] = asset
 record["caption"] = "Sunset"
 
-try await privateDatabase.save(record)
+_ = try await privateDatabase.save(record)
 
 // ✅ Retrieve asset
 let fetchedRecord = try await privateDatabase.record(for: recordID)
@@ -358,18 +363,19 @@ func exportedID(for resource: PHAssetResource) async throws -> CKAsset.ExportedA
 let id = try await exportedID(for: resource)
 let asset = CKAsset(importing: id)           // fileURL is nil on this asset
 record["image"] = asset
-try await privateDatabase.save(record)       // server copies the asset
+_ = try await privateDatabase.save(record)       // server copies the asset
 ```
 
-Data-safety edges (from the SDK doc comments — absent from the web docs):
+Data-safety edges:
 
 | Edge | Consequence |
 |------|-------------|
-| `ExportedAssetID` is `Codable` but device-bound + expires in days | The conformance invites a serialize-and-ship mistake that silently breaks. Do NOT persist or transmit it. |
+| `ExportedAssetID` is `Codable` but device-bound + expires in days | The conformance invites a serialize-and-ship mistake; the save then fails with `CKError.assetNotAvailable`. Do NOT keep it long-term or send it to another device. |
 | Imported asset's `fileURL` is `nil` | Read it back via the fetched record, not a local URL. |
 | Source asset gone from server | `CKError.unknownItem` (11) |
 | ID invalid or expired | `CKError.assetNotAvailable` (35) |
 | Producer needs network + a cloud-enabled library | Local-only library → `PHPhotosError.requestNotSupportedForAsset` (3306); honors cancellation → `CancellationError`. |
+| Resource has no CloudKit asset (for example a thumbnail derivative) | `PHPhotosError.missingResource` (3303) |
 
 **Availability trap**: `CKAsset(importing:)` is callable on watchOS 27, but its only input producer (`exportedAssetID(for:)`) is watchOS-**unavailable** — there is no supported way to obtain an `ExportedAssetID` on watchOS. The producer side (`exportedAssetID(for:)`, `PHAssetResource.dataSize`) is documented in axiom-media `photo-library-ref`.
 
@@ -379,19 +385,18 @@ Data-safety edges (from the SDK doc comments — absent from the web docs):
 
 ### Developer Notifications
 
-Set up alerts for:
-- Schema changes
-- Quota exceeded
-- High error rates
-- Custom thresholds
+Notified events (Console bell, or email):
+- Schema changes, promotions, and resets
+- Authorization token status
+- Database alerts: custom thresholds you set on Requests, Errors, or Error Rate. Latency and storage aren't among the alert metrics; to catch `quotaExceeded`, alert on errors
 
 ### Telemetry
 
 Monitor:
-- Request count
-- Error rate
-- Latency (p50, p95, p99)
-- Bandwidth usage
+- Requests
+- Errors and error rate
+- Latency
+- Bandwidth
 
 ### Logs
 
@@ -414,12 +419,16 @@ func performInitialSync() async throws {
     let predicate = NSPredicate(value: true)  // All records
     let query = CKQuery(recordType: "Task", predicate: predicate)
 
-    let (results, _) = try await privateDatabase.records(matching: query)
-
-    for result in results {
-        if case .success(let record) = result.1 {
-            saveToLocalDatabase(record)
+    // Each call returns one page; a non-nil cursor means there are more records
+    var page = try await privateDatabase.records(matching: query)
+    while true {
+        for (_, result) in page.matchResults {
+            if case .success(let record) = result {
+                saveToLocalDatabase(record)
+            }
         }
+        guard let cursor = page.queryCursor else { break }
+        page = try await privateDatabase.records(continuingMatchFrom: cursor)
     }
 }
 ```
@@ -491,6 +500,7 @@ Required entitlements in Xcode:
 2. "+ Capability" → iCloud
 3. Check "CloudKit"
 4. Select or create container
+5. "+ Capability" → Background Modes → check "Remote notifications", for sync and silent pushes
 
 ---
 
@@ -499,14 +509,15 @@ Required entitlements in Xcode:
 ### Database Subscription
 
 ```swift
-// ✅ Get notified of ANY change in private database
+// ✅ Get notified of any change in the private database's custom zones.
+// The default zone doesn't take part in database subscriptions.
 let subscription = CKDatabaseSubscription(subscriptionID: "all-changes")
 
 let notificationInfo = CKSubscription.NotificationInfo()
 notificationInfo.shouldSendContentAvailable = true  // Silent push
 subscription.notificationInfo = notificationInfo
 
-try await privateDatabase.save(subscription)
+_ = try await privateDatabase.save(subscription)
 ```
 
 ### Query Subscription
@@ -526,7 +537,7 @@ notificationInfo.alertBody = "High priority task changed"
 notificationInfo.shouldBadge = true
 subscription.notificationInfo = notificationInfo
 
-try await privateDatabase.save(subscription)
+_ = try await privateDatabase.save(subscription)
 ```
 
 ### Zone Subscription
@@ -543,7 +554,7 @@ let notificationInfo = CKSubscription.NotificationInfo()
 notificationInfo.shouldSendContentAvailable = true
 subscription.notificationInfo = notificationInfo
 
-try await privateDatabase.save(subscription)
+_ = try await privateDatabase.save(subscription)
 ```
 
 ### Handling Push Notifications
@@ -615,7 +626,7 @@ share[CKShare.SystemFieldKey.title] = "Shared Task List"
 share.publicPermission = .none  // Invite-only
 
 // Save the root record and share together, atomically
-try await privateDatabase.modifyRecords(saving: [record, share], deleting: [])
+_ = try await privateDatabase.modifyRecords(saving: [record, share], deleting: [])
 ```
 
 ### Share an Entire Zone (Zone-Wide)
@@ -629,7 +640,7 @@ share[CKShare.SystemFieldKey.title] = "Household Inventory"
 share.publicPermission = .none
 
 // No root record to batch — save the share on its own
-try await privateDatabase.save(share)
+_ = try await privateDatabase.save(share)
 ```
 
 **Constraints**:
@@ -672,18 +683,22 @@ for participant in share.participants {
     // .readOnly, .readWrite, .none
 }
 
-// ✅ Remove participant
+// ✅ Remove participant (only while publicPermission is .none)
 share.removeParticipant(participant)
-try await privateDatabase.save(share)
+_ = try await privateDatabase.save(share)
 ```
 
 **Footgun — participant equality is identity, not structural.** `CKShare.Participant`'s `==` / `isEqual:` answers *"is this the same person?"* — it returns `true` when `participantID`, `userIdentity.userRecordID`, **or** `userIdentity.lookupInfo` matches, and **ignores** `role`, `permission`, `acceptanceStatus`, and `dateAddedToShare`. So `share.participants.contains(updatedParticipant)` matches a participant whose **permission differs**, and two "equal" participants can carry different access. Compare the specific field (`permission`, `acceptanceStatus`) explicitly; never infer identical properties from equality. (Behavior on all versions — documented in 27.)
 
 ### Accept a Share
 
+Set `CKSharingSupported` to `true` in the app's Info.plist, or tapping a share URL won't launch the app.
+
 ```swift
-// In SceneDelegate or AppDelegate
-func userDidAcceptCloudKitShareWith(_ cloudKitShareMetadata: CKShare.Metadata) {
+// In the UIWindowSceneDelegate, when the app is already running. On a cold launch, read
+// connectionOptions.cloudKitShareMetadata in scene(_:willConnectTo:options:) instead.
+func windowScene(_ windowScene: UIWindowScene,
+                 userDidAcceptCloudKitShareWith cloudKitShareMetadata: CKShare.Metadata) {
     let operation = CKAcceptSharesOperation(shareMetadatas: [cloudKitShareMetadata])
     operation.acceptSharesResultBlock = { result in
         switch result {
@@ -700,12 +715,13 @@ func userDidAcceptCloudKitShareWith(_ cloudKitShareMetadata: CKShare.Metadata) {
 
 ## Quick Reference
 
-| Task | Modern API | Legacy API |
+| Task | Preferred | Lower-level alternative |
 |------|----------------------|------------|
 | Structured data sync | SwiftData + CloudKit | CKSyncEngine or CKDatabase |
 | Custom persistence sync | CKSyncEngine | CKDatabase |
+| Public database | Core Data store: `NSPersistentCloudKitContainer` with `databaseScope = .public`. Otherwise CKDatabase | CKDatabase |
 | Conflict resolution | Manual for CKSyncEngine (merge `error.serverRecord`); automatic for SwiftData | Manual (savePolicy) |
-| Account changes | Handled automatically | Manual detection |
+| Account changes | SwiftData: automatic. CKSyncEngine: handle `.accountChange` | Observe `.CKAccountChanged` |
 | Monitoring | CloudKit Console telemetry | Manual logging |
 
 ---

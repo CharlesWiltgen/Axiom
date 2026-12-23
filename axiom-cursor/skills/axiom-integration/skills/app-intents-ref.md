@@ -823,10 +823,12 @@ Options: `.default` (any target), `.main`, `.appIntentsExtension`, `.widgetKitEx
 
 ```swift
 struct DeleteTaskIntent: AppIntent {
+    static let title: LocalizedStringResource = "Delete Task"
+
     @Parameter(title: "Task")
     var task: TaskEntity
 
-    func perform() async throws -> some IntentResult {
+    func perform() async throws -> some IntentResult & ProvidesDialog {
         // Request confirmation before destructive action
         try await requestConfirmation(
             conditions: [],
@@ -880,7 +882,7 @@ do {
 Return a SwiftUI view showing the outcome of an intent:
 
 ```swift
-func perform() async throws -> some IntentResult {
+func perform() async throws -> some IntentResult & ShowsSnippetView {
     return .result(view: Text("Order placed!").font(.title))
 }
 ```
@@ -1237,7 +1239,7 @@ For entities that need custom searchable attributes or manual index management:
 
 ```swift
 extension LandmarkEntity {
-    var searchableAttributes: CSSearchableItemAttributeSet {
+    var attributeSet: CSSearchableItemAttributeSet {
         let attributes = CSSearchableItemAttributeSet()
         attributes.title = name
         attributes.namedLocation = regionDescription
@@ -1249,16 +1251,16 @@ extension LandmarkEntity {
     }
 }
 
-// Add entities to index
+// Add entities to a named index: Apple limits `CSSearchableIndex.default()` to prototyping and testing
 func indexLandmarks() async throws {
     let landmarks = await fetchLandmarks()
-    try await CSSearchableIndex.default().indexAppEntities(landmarks)
+    try await CSSearchableIndex(name: "Landmarks").indexAppEntities(landmarks)
 }
 
-// Remove from index when deleted
+// Remove from the same named index when deleted
 func deleteLandmark(_ landmark: LandmarkEntity) async throws {
     await dataStore.delete(landmark)
-    try await CSSearchableIndex.default().deleteAppEntities(
+    try await CSSearchableIndex(name: "Landmarks").deleteAppEntities(
         identifiedBy: [landmark.id],
         ofType: LandmarkEntity.self
     )
@@ -1760,7 +1762,7 @@ let count: Int = try result.value
 
 | Surface | Test | App |
 |---|---|---|
-| Spotlight (not tvOS/watchOS) | `definitions.entities["EventEntity"].spotlightQuery("Design Review")`, returning `[AnyAppEntity]` | `IndexedEntity` + `CSSearchableIndex.default().indexAppEntities(_:)` |
+| Spotlight (not tvOS/watchOS) | `definitions.entities["EventEntity"].spotlightQuery("Design Review")`, returning `[AnyAppEntity]` | `IndexedEntity` + `CSSearchableIndex(name:).indexAppEntities(_:)` |
 | On-screen annotations | `definitions.entities["EventEntity"].viewAnnotations()`, returning `[ViewAnnotation]` (`.entity`, `.isSelected`) | SwiftUI: `.appEntityIdentifier(EntityIdentifier(for:))`. UIKit: `view.appEntityIdentifier`. Navigate with a `.foreground` intent, and wait with `XCUIApplication` |
 | Transferable | `exported(as:)` on an `AnyAppEntity`, with a content type the entity's `transferRepresentation` exports, returns an `IntentFile`; pass that file to the definition's `resolved(from:)` | `Transferable` on the entity |
 
@@ -1996,7 +1998,7 @@ struct StartWorkoutIntent: AppIntent {
         }
     }
 
-    func perform() async throws -> some IntentResult {
+    func perform() async throws -> some IntentResult & ProvidesDialog {
         let workout = Workout(
             type: workoutType,
             duration: duration.map { TimeInterval($0 * 60) }
@@ -2116,7 +2118,7 @@ struct TaskListQuery: EntityQuery, EntityStringQuery {
 - ☐ Foreground intents declare `.foreground` in `supportedModes`, not the deprecated `openAppWhenRun = true`
 - ☐ Entity `displayRepresentation` shows meaningful info
 - ☐ Each intent covered by an AppIntentsTesting test in a UI Testing Bundle `OS27`
-- ☐ Siri AI (27.3): chosen intents are tools with full metadata, every exposed entity property is described, `sirimetadataanalyzer` exits 0, SiriEvaluations scenarios pass (`skills/siri-ai.md`, `skills/siri-evaluations-ref.md`)
+- ☐ Siri AI (27.3): chosen intents are tools with full metadata, every exposed entity property is described, `sirimetadataanalyzer` reports no findings except ones you chose to keep (it exits 0 even with findings), SiriEvaluations scenarios pass (`skills/siri-ai.md`, `skills/siri-evaluations-ref.md`)
 - ☐ Tested with Siri voice commands
 - ☐ Tested in Shortcuts app
 - ☐ Tested with different parameter combinations

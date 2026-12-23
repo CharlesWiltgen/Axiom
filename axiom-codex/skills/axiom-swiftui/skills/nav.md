@@ -14,7 +14,7 @@ Use when:
 
 #### Related Skills
 - Use `skills/nav-diag.md` for systematic troubleshooting of navigation failures
-- Use `skills/nav-ref.md` for comprehensive API reference (including Tab customization and Liquid Glass navigation) with all WWDC examples
+- Use `skills/nav-ref.md` for comprehensive API reference (including Tab customization and Liquid Glass navigation) with WWDC examples
 
 ## Example Prompts
 
@@ -101,7 +101,7 @@ class Router: ObservableObject {
     @Published var path = NavigationPath()  // No @MainActor
 }
 ```
-**Why this fails** Navigation state is mutated wherever navigation is triggered, so without isolation a background mutation races with the view update. This shape compiles clean, though — no warning will tell you, so treat main-actor isolation as a design rule rather than something the compiler enforces here.
+**Why this fails** Navigation state is mutated wherever navigation is triggered, so without isolation a background mutation races with the view update. This declaration compiles clean, and in Swift 5 mode so does the background mutation unless Strict Concurrency Checking is Complete (Swift 6 mode rejects it), so treat main-actor isolation as a design rule rather than something the compiler always enforces here.
 
 #### 7. Not handling navigation state in multi-tab apps
 ```swift
@@ -514,6 +514,9 @@ struct ContentView: View {
         }
         .task {
             if let data { navModel.jsonData = data }
+        }
+        .onChange(of: navModel.selectedCategory) {
+            data = navModel.jsonData
         }
         .onChange(of: navModel.recipePath) {
             data = navModel.jsonData

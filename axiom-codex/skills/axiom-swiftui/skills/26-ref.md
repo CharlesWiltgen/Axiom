@@ -59,7 +59,7 @@ With no code changes, navigation containers, tab bars, toolbars, toggles, segmen
 
 #### ToolbarItemGroup (Visual Grouping)
 
-Items in a `ToolbarItemGroup` share a single glass background "pill". `ToolbarItemPlacement` controls visual appearance: `confirmationAction` → `glassProminent` styling, `cancellationAction` → standard glass. Use `.sharedBackgroundVisibility(.hidden)` to exclude items (e.g., avatars) from group background.
+Items in a `ToolbarItemGroup` share a single glass background "pill". `ToolbarItemPlacement` says what an item does, and the system places it: use `confirmationAction` for the commit button and `cancellationAction` for dismiss. Apple documents an automatic accent background for `confirmationAction` only on macOS and Mac Catalyst; check how it renders on iOS, and apply `.buttonStyle(.glassProminent)` if it needs more emphasis. Use `.sharedBackgroundVisibility(.hidden)` to exclude items (e.g., avatars) from group background.
 
 #### Toolbar Morphing
 
@@ -115,7 +115,7 @@ NavigationSplitView {
 // Use placement: .sidebar to restore sidebar-embedded search on iPad
 ```
 
-- `searchToolbarBehavior(.minimize)` — Compact search that expands on tap
+- `searchToolbarBehavior(.minimize)` — Compact search that expands on tap; `.minimize` compiles only for iOS and visionOS
 - Search tab (`Tab(role: .search)`) — see swiftui-nav-ref Section 5.7
 
 #### Known Issue: `.onGeometryChange` breaks `Tab(role: .search)` morph on first activation
@@ -130,13 +130,13 @@ NavigationSplitView {
 @State private var windowWidth: CGFloat = {
     UIApplication.shared.connectedScenes
         .compactMap { $0 as? UIWindowScene }
-        .first?.screen.bounds.width ?? 0
+        .first?.effectiveGeometry.coordinateSpace.bounds.width ?? 0
 }()
 ```
 
 For continuous size tracking, push the observer outside the TabView's coordinate space (sibling `Color.clear`) or read from a `GeometryReader` *above* the TabView.
 
-**Status** Reproduced on iOS 26.0. Retest on later releases — the adjacent `tabViewBottomAccessory` AttributeGraph cycle bug ([Apple Forums 801431](https://developer.apple.com/forums/thread/801431)) has since been fixed; this may be too. See `skills/nav-diag.md` Pattern 4e for full diagnosis, all 4 fix options, and verification steps.
+**Status** Reproduced on iOS 26.0. Retest on later releases. See `skills/nav-diag.md` Pattern 4e for full diagnosis, all the fix options, and verification steps.
 
 ### Glass Effect for Custom Views
 
@@ -361,7 +361,7 @@ Text(message).dataDetection([.link, .phoneNumber, .calendarEvent])
 
 ### searchToolbarBehavior
 
-See `skills/search-ref.md` for foundational `.searchable` APIs. For compact search:
+See `skills/search-ref.md` for foundational `.searchable` APIs. For compact search on iOS and visionOS (`.minimize` is unavailable on macOS, tvOS and watchOS):
 
 ```swift
 .searchable(text: $searchText)
@@ -484,7 +484,7 @@ NavigationSplitView {
 #### Massive gains for large lists
 
 - **6x faster loading** for lists of 100,000+ items on macOS
-- **16x faster updates** for large lists
+- **Up to 16x faster updates** for the same lists
 - Even bigger gains for larger lists
 - Improvements benefit all platforms (iOS, iPadOS, watchOS)
 
@@ -492,7 +492,7 @@ NavigationSplitView {
 List(trips) { trip in // 100k+ items
     TripRow(trip: trip)
 }
-// Loads 6x faster, updates 16x faster on macOS
+// Loads 6x faster, updates up to 16x faster on macOS
 ```
 
 ### Scrolling Performance
@@ -1316,7 +1316,7 @@ Apps must support resizable windows on iPad.
 
 ✅ Liquid Glass design for navigation, tab bars, toolbars
 ✅ Bottom-aligned search on iPhone
-✅ List performance improvements (6x loading, 16x updating)
+✅ List performance improvements (6x loading and up to 16x updating for 100,000+ items on macOS)
 ✅ Scrolling performance improvements
 ✅ System controls (toggles, pickers, sliders) new appearance
 ✅ Bordered buttons default to capsule shape
@@ -1342,7 +1342,7 @@ Apps must support resizable windows on iPad.
 🔧 `GlassEffectContainer` for multiple nearby glass elements
 🔧 `sharedBackgroundVisibility(.hidden)` to remove toolbar item from group background
 🔧 Sheet morphing from buttons (`.navigationTransition(.zoom(sourceID:in:))`)
-🔧 Compact search toolbar (`.searchToolbarBehavior(.minimize)`)
+🔧 Compact search toolbar (`.searchToolbarBehavior(.minimize)`, iOS and visionOS only)
 🔧 Extra large control size (`.controlSize(.extraLarge)`)
 🔧 Concentric rectangle shape (`ConcentricRectangle`)
 🔧 iPad menu bar (`.commands`)
@@ -1383,7 +1383,7 @@ Apps must support resizable windows on iPad.
 |---------|-----|
 | Old design still showing | Check Info.plist for `UIDesignRequiresCompatibility` (it keeps the old design on OS 26), then clean build (Shift-Cmd-K) and rebuild |
 | Search remains at top on iPhone | Place `.searchable` on `NavigationSplitView`, not on `List` directly |
-| @Animatable "Cannot automatically synthesize 'animatableData'" | Each property must conform to `Animatable` or `VectorArithmetic`, or be marked `@AnimatableIgnored`. `CGPoint`/`CGSize`/`CGRect`/`Angle` are `Animatable`, not `VectorArithmetic` — marking them ignored is not the fix |
+| @Animatable "Cannot automatically synthesize 'animatableData'" | Each stored `var` must conform to `Animatable` or `VectorArithmetic`, or be marked `@AnimatableIgnored`. A `let` is skipped with no diagnostic, so it never animates. `@State` fails even when marked (`produced an unexpected getter`): keep the state in a parent or child view, or write `animatableData` by hand. `CGPoint`/`CGSize`/`CGRect`/`Angle` are `Animatable`, not `VectorArithmetic` — marking them ignored is not the fix |
 | Rich text formatting lost in TextEditor | Bind `AttributedString`, not `String` |
 | Drag delete not working | Enable `.dragConfiguration(allowDelete: true)` AND observe `.onDragSessionUpdated` — macOS only; iOS has no `.delete` drop operation |
 | SliderTickContentForEach won't compile | Iterate over numeric values (`chapters.map(\.time)`), not custom structs — see Slider section |
@@ -1394,7 +1394,7 @@ Apps must support resizable windows on iPad.
 
 ## Resources
 
-**WWDC**: 2025-256, 2025-278 (What's new in widgets), 2025-287 (Meet WebKit for SwiftUI), 2025-310 (Optimize SwiftUI performance with instruments), 2025-323 (Build a SwiftUI app with the new design), 2025-325 (Bring Swift Charts to the third dimension), 2025-341 (Cook up a rich text experience in SwiftUI with AttributedString)
+**WWDC**: 2025-256, 2025-278 (What's new in widgets), 2025-231 (Meet WebKit for SwiftUI), 2025-306 (Optimize SwiftUI performance with Instruments), 2025-323 (Build a SwiftUI app with the new design), 2025-313 (Bring Swift Charts to the third dimension), 2025-280 (Cook up a rich text experience in SwiftUI with AttributedString)
 
 **Docs**: /swiftui, /swiftui/defaulttoolbaritem, /swiftui/toolbarspacer, /swiftui/searchtoolbarbehavior, /swiftui/view/toolbar(id:content:), /swiftui/view/tabbarminimizebehavior(_:), /swiftui/view/tabviewbottomaccessory(isenabled:content:), /swiftui/slider, /swiftui/slidertick, /swiftui/slidertickcontentforeach, /webkit, /foundation/attributedstring, /charts, /charts/chart3d, /charts/surfaceplot, /charts/chart3dpose, /charts/chart3dcameraprojection, /charts/chart3dsurfacestyle, /realitykit/presentationcomponent, /swiftui/view/sectionindexlabel(_:), /swiftui/view/listsectionindexvisibility(_:), /swiftui/view/listsectionmargins(_:_:)
 
@@ -1402,4 +1402,4 @@ Apps must support resizable windows on iPad.
 
 ---
 
-**Primary source** WWDC 2025-256 "What's new in SwiftUI". Additional content from 2025-323 (Build a SwiftUI app with the new design), 2025-287 (Meet WebKit for SwiftUI), and Apple documentation.
+**Primary source** WWDC 2025-256 "What's new in SwiftUI". Additional content from 2025-323 (Build a SwiftUI app with the new design), 2025-231 (Meet WebKit for SwiftUI), and Apple documentation.

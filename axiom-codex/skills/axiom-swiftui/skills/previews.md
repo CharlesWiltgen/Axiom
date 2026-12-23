@@ -9,7 +9,7 @@ The hard problem with SwiftUI previews is not the API — it's **discipline**. A
 
 **Core principle**: *If a view is hard to preview, the view is wrong, not previews.* A view that needs a `NetworkClient`, an authenticated session, an analytics SDK, a feature-flag service, and three environment objects before it renders a button has revealed a design problem the simulator was hiding from you. Previews force the question of what a view actually needs. Answer honestly.
 
-**Related skills**: `skills/debugging.md` (preview *crashes* — different problem), `skills/swiftui-performance.md` (runtime perf, not preview perf), `axiom-accessibility` (Variant Mode for Dynamic Type / RTL audits)
+**Related skills**: `skills/debugging.md` (preview *crashes* — different problem), `skills/swiftui-performance.md` (runtime perf, not preview perf), `axiom-accessibility` (what to look for in Dynamic Type / RTL audits)
 
 ## Example Prompts
 
@@ -96,13 +96,13 @@ struct ProductDetailView: View {
 
 ## The Five Performance Rules
 
-Slow previews are a tax on every iteration of every view. Skipping these rules costs 10–30 seconds per preview rebuild, dozens of times a day. Loss framing: a 20-second preview compile that you hit 40 times a day costs **13 minutes daily**, ~**55 hours/year** per developer. The rules below are how heavy preview users (per community signal from r/SwiftUI/1ta4qq5, May 2026) survive.
+Slow previews are a tax on every iteration of every view, paid dozens of times a day. Loss framing: a 20-second preview compile that you hit 40 times a day costs **13 minutes daily**, ~**55 hours/year** per developer. The rules below are how heavy preview users (per community signal from r/SwiftUI/1ta4qq5, May 2026) survive.
 
 ### Rule 1: Isolate UI in a Swift Package — Single Biggest Win
 
-The preview process compiles the smallest module that contains your view. If that module is your app target (with every dependency — Firebase, SDK frameworks, server clients, Swift macros from third-party packages, the whole graph), every preview compile re-builds all of it.
+A preview runs inside an executable, and Previews takes it from the **active scheme**: the first app there that depends on your view's target. If that is your app (with every dependency — Firebase, SDK frameworks, server clients, Swift macros from third-party packages, the whole graph), all of it has to build before the preview can run.
 
-**Fix**: Move your views into a local Swift Package with only `SwiftUI` and `Foundation` as dependencies. Pass models in as plain types.
+**Fix**: Move your views into a local Swift Package with only `SwiftUI` and `Foundation` as dependencies, pass models in as plain types, and **select the package's own scheme** while you work on them.
 
 ```
 MyApp/
@@ -112,11 +112,11 @@ MyApp/
         ├── Package.swift                  (deps: SwiftUI only)
         └── Sources/
             └── Features/
-                ├── ProductDetailView.swift   <-- previewable in seconds
+                ├── ProductDetailView.swift   <-- previewable without the app
                 └── ProductRow.swift
 ```
 
-When you `#Preview` a view inside the `Features` package, the preview process compiles `Features` — not your whole app. Preview cold start drops from 20+ seconds to 2–3 seconds for most projects.
+With the `Features` scheme active, there is no app to pick, so Xcode hosts the preview in its own `XCPreviewAgent` and builds `Features` — not your whole app. With the app's scheme active, the same preview still runs inside the app and pays for all of it. Apple's advice (WWDC 2023-10252): "if you modularize your app into libraries, you can create smaller schemes to get better build times".
 
 **Counterargument**: "But my views need my app's models." Then your models should also be in the package (or in a deeper `Models` package the `Features` package depends on). If your models can't be extracted without dragging the universe, you have a bigger architecture problem than slow previews.
 
@@ -158,11 +158,11 @@ When you're iterating on a leaf view (a button, a row), pin the canvas to a mean
 
 **Why it matters**: Without pinning, switching from the child file (where you're editing) to a different file resets the canvas to that file's preview. Pin the meaningful preview once and keep it visible while you edit anything in the same package.
 
-**How**: Use Xcode's canvas pin control after navigating to the preview you want to keep. (Exact icon and placement vary by Xcode version — look for "pin" in the canvas controls.)
+**How**: Navigate to the preview you want to keep and click the pin button in the upper left of the canvas.
 
 ### Rule 4: Disable Auto-Refresh for Large Views
 
-Auto-refresh is great for 50-line views. It's a performance fire for 500-line views with 30 components — every keystroke triggers a full re-compile of the preview.
+Auto-refresh is great for 50-line views. It's a performance fire for 500-line views with 30 components — your edits keep triggering preview rebuilds you don't need yet.
 
 **Fix**: `Editor → Canvas → Automatically Refresh Canvas` → OFF. Trigger manual refresh with **⌥⌘P** (Option-Command-P) when you actually want to see the change.
 
@@ -188,9 +188,9 @@ struct MyApp: App {
 }
 ```
 
-`XCODE_RUNNING_FOR_PREVIEWS` is set to `"1"` by Xcode whenever your code is running inside the preview agent (`XCPreviewAgent`). It's not formally documented as an API, but it has been the de-facto preview-detection mechanism since previews shipped, and Xcode's preview frameworks still set it.
+`XCODE_RUNNING_FOR_PREVIEWS` is set to `"1"` by Xcode in the process that runs your preview, whether that is your app or `XCPreviewAgent`. It's not formally documented as an API, but it has been the de-facto preview-detection mechanism since previews shipped, and Xcode's preview frameworks still set it.
 
-**Why this matters even if you have UI in a package**: if a preview imports anything that transitively pulls in your `App` struct's `init()` (e.g. dependency on a `Core` framework that initializes analytics in a top-level Swift initializer), this guard saves you.
+**Why this matters even if you have UI in a package**: while the app's scheme is active, the app hosts the package's previews too, so its `App.init()` runs even though the previewed file never imports the app (see Rule 1).
 
 ---
 
@@ -216,7 +216,7 @@ Put the sample on the model as a static. Don't duplicate it in every preview.
 
 ### Pattern B — Inline State with `@Previewable`
 
-For previews that need `@State` or `@Binding` (e.g. previewing a `Toggle` or `TextField`):
+For previews that need state or a binding to it (e.g. previewing a `Toggle` or `TextField`):
 
 ```swift
 #Preview {
@@ -225,7 +225,7 @@ For previews that need `@State` or `@Binding` (e.g. previewing a `Toggle` or `Te
 }
 ```
 
-`@Previewable` must be at root scope inside the `#Preview` body. See `skills/previews-ref.md` for the macro details. No wrapper view is needed.
+`@Previewable` declarations must be at root scope and come first in the `#Preview` body. See `skills/previews-ref.md` for the macro details. No wrapper view is needed.
 
 ### Pattern C — Single-Preview Environment
 
@@ -265,13 +265,13 @@ struct WithSeededState: PreviewModifier {
 }
 ```
 
-### Pattern F — Side-by-Side Composition with `Group` / `HStack`
+### Pattern F — Side-by-Side Composition with `VStack` / `HStack`
 
 For comparing variants at a glance — useful when Variant Mode doesn't cover the dimension you care about (e.g. semantic state, multiple `Product` shapes):
 
 ```swift
 #Preview("All states", traits: .sizeThatFitsLayout) {
-    Group {
+    VStack(spacing: 12) {
         ProductRow(product: .sample,        state: .available)
         ProductRow(product: .sample,        state: .outOfStock)
         ProductRow(product: .longName,      state: .available)
@@ -281,9 +281,11 @@ For comparing variants at a glance — useful when Variant Mode doesn't cover th
 }
 ```
 
-`Group` is transparent in layout (no extra container affordances) and stacks members vertically by default in `#Preview` context. Use `HStack`/`VStack` explicitly when you need to control direction or spacing.
+Use a stack, not a bare `Group`: `Group` has no layout of its own, so it promises neither a direction nor spacing, and `.padding()` on it applies to each member separately.
 
-When the dimension you're comparing IS a Variants Mode dimension (Color Scheme, Dynamic Type), prefer Variant Mode over inline composition — Variant Mode renders side-by-side without code maintenance burden.
+To get a separate preview per value instead, Xcode 27 adds `#Preview(arguments:)`, which shows a grid with one preview per argument (see `skills/previews-ref.md`).
+
+When the dimension you're comparing IS a Variants Mode dimension (Color Scheme, Dynamic Type, Contrast, Orientation), prefer Variant Mode over inline composition — Variant Mode renders side-by-side without code maintenance burden.
 
 ### Pattern E — SwiftData In-Memory Container
 
@@ -293,7 +295,7 @@ For SwiftData-backed views:
 import SwiftData
 
 #Preview {
-    // try! is acceptable here — in-memory container cannot fail. See Scenario 3.
+    // try! is acceptable here: an in-memory container reads no file, so a throw means a schema mistake. See Scenario 3.
     let config = ModelConfiguration(isStoredInMemoryOnly: true)
     let container = try! ModelContainer(for: Product.self, configurations: config)
 
@@ -314,11 +316,11 @@ Keep the sample-insertion in the preview body for a single preview, or move it i
 For design-system components (buttons, cards, list rows, badges), one preview is not enough. The component needs to render correctly across:
 
 1. **Light + Dark** color schemes
-2. **All Dynamic Type sizes**, especially the accessibility sizes (xxxLarge through AX5)
+2. **All Dynamic Type sizes**, especially the accessibility sizes (AX1 through AX5)
 3. **LTR + RTL** layout direction
 4. **All semantic states** (default, hover, selected, disabled, loading, error)
 
-**Use Variant Mode** for color scheme, Dynamic Type, and orientation: Apple wires those automatically (canvas → Variants mode → pick the dimension). One `#Preview` becomes N visual variants.
+**Use Variant Mode** for color scheme, contrast, Dynamic Type, and orientation: Apple wires those automatically (canvas → Variants mode → pick the dimension). One `#Preview` becomes N visual variants.
 
 **Use a single `#Preview` with a `VStack`** for semantic state coverage — state isn't a device setting, so Variant Mode doesn't help:
 
@@ -355,7 +357,7 @@ The canvas renders on the Mac by default, but you can target a **connected physi
 - Real GPU/perf characteristics for shader- or Metal-adjacent views
 - Largest Dynamic Type and accessibility behavior on the real display
 
-**Trade-offs**: it is a *preview harness on hardware*, not your running app — still isolated from real app state. For iterating against real navigation depth and model state, use **hot reload** (`skills/hot-reload.md`). On-device previews also need a reliable wired/wireless connection and are flakier than the Mac canvas; a preview that won't load on device usually means the debug connection dropped, not a code problem.
+**Trade-offs**: it is a *preview harness on hardware*, not your running app — still isolated from real app state. For iterating against real navigation depth and model state, use **hot reload** (`skills/hot-reload.md`). On-device previews also need a reliable wired/wireless connection and are flakier than the Mac canvas; a preview that won't load on device usually means the debug connection dropped, not a code problem. Before Xcode 27.3, "previewing on a device could erase the app's existing data" (27.3 release notes, fixed there), so update first if the phone holds data you need.
 
 ---
 
@@ -373,12 +375,13 @@ Previews are not always the right tool. Recognize the boundary:
 |---|---|
 | View is mostly a `NavigationStack` root with deep coordinator state | Simulator + debug deep links (see `axiom-swift/skills/deep-link-debugging.md`) |
 | View depends on a *real* network response (not mockable) | Simulator with a staging endpoint |
-| View renders a CALayer / Metal / camera feed | Simulator — preview process doesn't render most non-SwiftUI layers reliably |
-| View needs real permissions (camera, location, push) | A small preview-only app target that declares the entitlement, or the simulator — the preview agent carries none of your app's entitlements |
-| You're testing real animation timing, not layout | Simulator — preview animation is approximate |
+| View renders a camera feed | A physical device — the Simulator has no camera. Use the running app, or an on-device preview hosted by an app that has the camera usage key |
+| View renders CALayer or Metal content the canvas gets wrong | Simulator, or an on-device preview for real GPU behavior |
+| View needs real permissions (camera, location, push) | A small preview-only app target that declares the entitlement and Info.plist keys, or the running app — `XCPreviewAgent` carries none of your app's |
+| You're judging real animation smoothness or frame timing | A physical device (on-device preview or the running app) — simulated devices, in the canvas or the Simulator, don't replicate device performance |
 | View is the App's root scene | There's nothing to preview — preview the immediate child instead |
 
-**Decision principle**: previews are for the *visual specification* of a leaf or composite view. If what you're testing isn't a visual specification (it's timing, real I/O, real permissions, real performance), the simulator is the right tool. Don't fight the preview process.
+**Decision principle**: previews are for the *visual specification* of a leaf or composite view. If what you're testing isn't a visual specification (it's timing, real I/O, real permissions, real performance), run the app instead: in the Simulator for deep navigation and staging I/O, on a physical device for timing, performance, camera and sensors. Don't fight the preview process.
 
 ---
 
@@ -391,14 +394,14 @@ Previews are not always the right tool. Recognize the boundary:
 - "The simulator is faster anyway, I'll just hot-reload"
 - "I don't have time to extract a Swift Package"
 
-**The danger**: You give up the tightest design loop SwiftUI offers. Without previews, variant audits stop happening — you ship broken Dynamic Type and RTL. Designer review cycles double in length.
+**The danger**: You give up the tightest design loop SwiftUI offers. Without previews, variant audits stop happening — you ship broken Dynamic Type and RTL. Designer review cycles get longer.
 
 **What to do instead** (90-minute investment, lifetime payoff):
-1. Apply Rule 4 first (Disable auto-refresh — 30 seconds, often halves perceived slowness for large views)
+1. Apply Rule 4 first (Disable auto-refresh — 30 seconds)
 2. Apply Rule 5 (Guard SDK init — 10 minutes, often the actual culprit for "previews take forever")
-3. Apply Rule 1 (Extract a Swift Package — 60–90 minutes one-time, then permanently fast)
+3. Apply Rule 1 (Extract a Swift Package and preview with its scheme — 60–90 minutes one-time)
 
-**Time cost**: 90 min one-time vs. losing the preview workflow forever (lifetime cost of ~55 hours/year/dev — see Rule 1 above).
+**Time cost**: 90 min one-time vs. losing the preview workflow forever (~55 hours/year/dev at 20 seconds a compile — see The Five Performance Rules above).
 
 **Hot reload is a complement, not a substitute**: `skills/hot-reload.md` tightens *in-app* iteration, but it does not give you the light/dark/Dynamic-Type/RTL variant-audit matrix that previews do. Use both — don't trade one away for the other.
 
@@ -426,8 +429,8 @@ Previews are not always the right tool. Recognize the boundary:
 **The danger**: You're conditioning yourself to ignore the canary. A preview that crashes is telling you the view's data model has an unsafe path. The same path will crash in production with different data.
 
 **What to do instead**:
-- `try!` in a preview is acceptable ONLY for fundamentally infallible setup (in-memory `ModelContainer`, sample data factories). Don't force-unwrap external data — *use sample data*. If you can't get sample data, the model is wrong (see Previewability Principle).
-- Apple's official guidance: "Pass views only the data they need" (Apple, "Previewing your app's interface in Xcode"). If your preview needs to unwrap, the view took too much.
+- `try!` in a preview is acceptable ONLY for setup that fails on a programming error, never on data (in-memory `ModelContainer`, sample data factories). Don't force-unwrap external data — *use sample data*. If you can't get sample data, the model is wrong (see Previewability Principle).
+- Apple's official guidance: "Pass views only the data they need" (Apple, "Adding previews to your interface files"). If your preview needs to unwrap, the view took too much.
 
 ---
 
@@ -435,16 +438,16 @@ Previews are not always the right tool. Recognize the boundary:
 
 | Anti-pattern | Symptom | Fix |
 |---|---|---|
-| Preview imports app target | 20s preview compile | Extract UI to Swift Package (Rule 1) |
+| Views live in the app target, or the app's scheme is active | Every preview builds the whole app | Extract UI to Swift Package and select its scheme (Rule 1) |
 | `FirebaseApp.configure()` in `App.init` unguarded | Preview hits prod analytics, slow | Guard with `XCODE_RUNNING_FOR_PREVIEWS` (Rule 5) |
 | Same `AppState()` in 8 previews | Slow, duplicated setup | `PreviewModifier` with `makeSharedContext()` (Rule 2) |
 | Wrapper view just to host `@State` | Boilerplate, hard to read | `@Previewable @State` at root scope (Pattern B) |
 | 6 named previews for color scheme + Dynamic Type | Manual maintenance | One preview + Variant Mode (Variant Matrix) |
 | `try!` on real network response | Preview crashes on bad data | Sample factory on the model (Pattern A) |
-| Auto-refresh on for 500-line view | Every keystroke recompiles | Disable auto-refresh, manual ⌥⌘P (Rule 4) |
-| Inline `Binding(get:set:)` in preview body | Preview resets state on each redraw (new binding per evaluation) | `@Previewable @State` + pass `$value` |
+| Auto-refresh on for 500-line view | Edits keep triggering rebuilds | Disable auto-refresh, manual ⌥⌘P (Rule 4) |
+| `.constant(…)`, or a `Binding(get:set:)` over a local variable, in a preview you want to interact with | Edits don't reach any state SwiftUI observes | `@Previewable @State` + pass `$value` (`.constant` is fine for a fixed-value preview) |
 | Manual `PreviewProvider` boilerplate | Pre-Xcode-15 verbosity (`struct X_Previews: PreviewProvider { static var previews ... }`) | Replace with `#Preview { ... }` (see `previews-ref.md` migration table) |
-| Comparing 5 variants in one ZStack | Overlapping content, hard to read | `Group { ... }` or Variant Mode (Pattern F + Variant Matrix) |
+| Comparing 5 variants in one ZStack | Overlapping content, hard to read | `VStack { ... }` or Variant Mode (Pattern F + Variant Matrix) |
 
 ---
 
@@ -455,7 +458,7 @@ Before considering a component complete:
 - [ ] At least one `#Preview` exists
 - [ ] Preview uses `.sample` data, not constructed inline with `try!` / force-unwraps
 - [ ] If shared with other previews, expensive setup uses `PreviewModifier`
-- [ ] For design-system components: light + dark + largest Dynamic Type + RTL previews exist (Variant Mode counts)
+- [ ] For design-system components: light + dark + largest Dynamic Type + RTL previews exist (Variant Mode counts, but it has no RTL variant)
 - [ ] For semantic states: a "states" preview covers default + disabled + loading + error
 - [ ] Preview compiles in <5 seconds in your local environment
 
@@ -465,6 +468,6 @@ Before considering a component complete:
 
 **WWDC**: 2023-10252, 2024-10144, 2020-10149
 
-**Docs**: /xcode/previewing-your-apps-interface-in-xcode, /swiftui/preview(_:body:), /swiftui/preview(_:traits:_:body:), /swiftui/previewable(), /swiftui/previewmodifier
+**Docs**: /xcode/adding-previews-to-your-interface-files, /xcode/interacting-with-previews-in-the-canvas, /swiftui/preview(_:body:), /swiftui/preview(_:traits:_:body:), /swiftui/previewable(), /swiftui/previewmodifier
 
 **Skills**: skills/previews-ref.md, skills/debugging.md, skills/swiftui-performance.md, skills/architecture.md, axiom-accessibility

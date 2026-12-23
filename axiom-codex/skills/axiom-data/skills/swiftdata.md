@@ -21,7 +21,7 @@ Apple's native persistence framework using `@Model` classes and declarative quer
 #### Use SQLiteData instead when
 - Need value types (structs)
 - CloudKit record sharing (not just sync)
-- Large datasets (50k+ records) with specific performance needs
+- Large datasets where profiling shows SwiftData is the bottleneck
 
 #### Use GRDB when
 - Complex raw SQL required
@@ -642,7 +642,7 @@ try modelContext.save()
 
 ## Swift 6 Concurrency
 
-> **`Illegal attempt to establish a relationship between objects in different contexts`** means what it says: the two models belong to different `ModelContext`s, typically one fetched in a background context (a background notification, push handler, or `BGTaskScheduler` callback) and the other from the main context. Pass the `persistentModelID` across and re-fetch the model in the context that writes the relationship (`context.model(for:)`); models are not `Sendable` (see Model Isolation below).
+> **`Illegal attempt to establish a relationship 'album' between objects in different contexts`** (your relationship's name in the quotes) means what it says: the two models belong to different `ModelContext`s, typically one fetched in a background context (a background notification, push handler, or `BGTaskScheduler` callback) and the other from the main context. Pass the `persistentModelID` across and re-fetch the model in the context that writes the relationship (`context.model(for:)`); models are not `Sendable` (see Model Isolation below).
 
 ### Model Isolation
 
@@ -1140,31 +1140,38 @@ extension Array {
 }
 ```
 
-### Avoiding Retain Cycles in CloudKit Sync
+### Avoiding Retention in CloudKit Sync Observers
 
-When using CloudKit, avoid capturing `self` in closures:
+SwiftData posts no sync notification of its own. Observe the Core Data event stream its CloudKit mirroring uses. The loop never ends, so anything it holds strongly is never released:
 
 ```swift
-// ❌ Retain cycle with CloudKit sync
-actor TrackManager {
+import CoreData
+import Foundation
+
+// ❌ The endless loop keeps `self` alive
+actor LeakyTrackManager {
+    func refresh() {}
+
     func startSync() {
         Task {
-            for await notification in NotificationCenter.default
-                .notifications(named: NSNotification.Name("CloudKitSyncDidComplete")) {
-                self.refreshUI()  // Potential retain cycle
+            for await _ in NotificationCenter.default
+                .notifications(named: NSPersistentCloudKitContainer.eventChangedNotification) {
+                self.refresh()
             }
         }
     }
 }
 
-// ✅ Proper weak capture
+// ✅ Take a strong reference per event, not for the life of the loop
 actor TrackManager {
+    func refresh() {}
+
     func startSync() {
         Task { [weak self] in
-            guard let self else { return }
-            for await notification in NotificationCenter.default
-                .notifications(named: NSNotification.Name("CloudKitSyncDidComplete")) {
-                await self.refreshUI()
+            for await _ in NotificationCenter.default
+                .notifications(named: NSPersistentCloudKitContainer.eventChangedNotification) {
+                guard let self else { return }
+                await self.refresh()
             }
         }
     }

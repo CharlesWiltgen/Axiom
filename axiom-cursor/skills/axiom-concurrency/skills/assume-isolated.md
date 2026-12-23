@@ -13,7 +13,7 @@ Synchronously access actor-isolated state when you **know** you're already on th
 
 ❌ **Don't use when:**
 - Uncertain about current isolation (use `await` instead)
-- Already in async context (you have isolation)
+- Already in an async function (unavailable there; call or `await` the isolated code directly)
 - Cross-actor calls needed (use async)
 - Callback origin is unknown or untrusted
 
@@ -45,7 +45,7 @@ nonisolated func assumeIsolated<T>(
 
 | Aspect | `Task { @MainActor in }` | `MainActor.assumeIsolated` |
 |--------|--------------------------|---------------------------|
-| Timing | Deferred (next run loop) | Synchronous (inline) |
+| Timing | Deferred (enqueued on the main actor) | Synchronous (inline) |
 | Async support | Yes (can await) | No (sync only) |
 | Context | From any context | Must be sync function |
 | Failure mode | Runs anyway | **Crashes** if wrong isolation |
@@ -169,17 +169,19 @@ func unknownContext() async {
 }
 ```
 
-### Mistake 2: Assuming GCD Main Queue == MainActor
+### Mistake 2: Assuming a Callback Runs on the Main Queue
 
-They're **usually** the same, but not guaranteed. Check documentation or use async.
+`MainActor`'s executor is equivalent to the main dispatch queue, so a callback documented to arrive on `DispatchQueue.main` is safe. The risk is a callback whose queue is undocumented. Check documentation or use async.
 
 ### Mistake 3: Using in Async Context
 
 ```swift
-// ❌ Unnecessary — you already have isolation
+// ❌ Error in the Swift 6 language mode, a warning in Swift 5:
+// "static method 'assumeIsolated' is unavailable from asynchronous contexts;
+//  await the call to the @MainActor closure directly"
 @MainActor
 func updateState() async {
-    MainActor.assumeIsolated {  // Pointless
+    MainActor.assumeIsolated {
         self.state = .ready
     }
 }
@@ -202,8 +204,8 @@ protocol CaffeineThresholdDelegate: AnyObject {
     func caffeineLevel(at level: Double)
 }
 
-// Your code — @preconcurrency now warns:
-// "@preconcurrency attribute on conformance has no effect"
+// Your code — keeping @preconcurrency on the conformance now warns:
+// "'@preconcurrency' on conformance to 'CaffeineThresholdDelegate' has no effect"
 extension Recaffeinater: CaffeineThresholdDelegate {
     func caffeineLevel(at level: Double) {
         // Direct access, no wrapper needed
@@ -222,6 +224,6 @@ Per Apple documentation:
 
 **WWDC**: 2024-10169
 
-**Docs**: /swift/mainactor/assumeisolated, /swift/actor/assumeisolated
+**Docs**: /swift/mainactor/assumeisolated(_:file:line:), /swift/actor/assumeisolated(_:file:line:)
 
 **Skills**: See `skills/swift-concurrency.md`, `skills/isolation-inheritance-diag.md` (full crash-signature diagnostic — `_dispatch_assert_queue_fail`, `_swift_task_checkIsolatedSwift`)

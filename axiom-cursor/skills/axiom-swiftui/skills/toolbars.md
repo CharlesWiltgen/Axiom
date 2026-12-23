@@ -27,7 +27,7 @@ Use when:
 → The skill shows `.toolbar { ToolbarItem(placement: .primaryAction) { ... } }` and explains why `.primaryAction` is preferred over `.topBarTrailing` for cross-platform behavior.
 
 #### 2. "My toolbar items aren't showing up."
-→ The skill covers the most common cause: `.toolbar` must be inside a navigation container (NavigationStack, NavigationSplitView, or sheet's nav). Standalone Views ignore `.toolbar`.
+→ The skill covers the most common cause: on iOS and iPadOS, `.toolbar` must be inside a navigation container (NavigationStack, NavigationSplitView, or sheet's nav), which supplies the bar. On macOS the window's own toolbar shows the items without one.
 
 #### 3. "Should I use ToolbarItem or ToolbarItemGroup?"
 → Decision tree: ToolbarItemGroup for tightly-related actions sharing one placement; separate ToolbarItems when you want independent placements or per-item visibility logic.
@@ -44,12 +44,12 @@ Use when:
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| Toolbar items don't appear | `.toolbar` on a View not inside NavigationStack/SplitView | Move `.toolbar` to the navigation container's content, or wrap in `NavigationStack` |
+| Toolbar items don't appear (iOS/iPadOS) | `.toolbar` on a View not inside NavigationStack/SplitView | Move `.toolbar` to the navigation container's content, or wrap in `NavigationStack` |
 | Customization sheet has nothing to customize | Used `.toolbar { }` instead of `.toolbar(id:)` | Switch to `.toolbar(id:)` and give each `ToolbarItem` an `id:` |
 | "…requires that 'Spacer' conform to 'ToolbarContent'" compile error | `Spacer()` placed between separate `ToolbarItem`s | Use `ToolbarSpacer(.fixed)` or `ToolbarSpacer(.flexible)` (iOS and macOS only); on visionOS, tvOS and watchOS put `Spacer()` inside a `ToolbarItemGroup` |
 | Two `.primaryAction` items render side by side in the trailing group | iOS HIG: one primary action per surface | Demote one to `.secondaryAction` or `.topBarTrailing` (not on macOS) |
-| Toolbar items flicker when state changes | Conditional `if` inside `.toolbar` rebuilds the whole toolbar | Use `.disabled()` / `.opacity()` modifiers on stable items instead |
-| Bottom bar doesn't appear on iOS | `.bottomBar` requires `.toolbar(.visible, for: .bottomBar)` or items present | Verify visibility AND content; bottom bar hides when empty |
+| Toolbar items flicker when state changes | Conditional `if` inside `.toolbar` rebuilds the whole toolbar | Keep the item: `.disabled()` on its button, or `.hidden(_:)` on the `ToolbarItem` (from iOS/visionOS 26.4 and watchOS/tvOS 27.2; macOS always). Hiding only the view inside (`.opacity(0)`) leaves an empty glass item |
+| Bottom bar doesn't appear on iOS | `.bottomBar` requires `.toolbarVisibility(.visible, for: .bottomBar)` or items present | Verify visibility AND content; bottom bar hides when empty |
 | Toolbar background ignores custom material | Set `.background` on a child View | Use `.toolbarBackground(.regularMaterial, for: .navigationBar)` instead |
 | Search field shoved into a `ToolbarItem` (a `TextField` in the bar) | Search is not toolbar content | Use `.searchable` on the nav container — see Pattern 10 |
 | Customizable item looks broken in the Edit Toolbar sheet | Text-only or icon-only `Button` | Give every customizable item a `Label` (text + SF Symbol) — see Pattern 6 |
@@ -61,7 +61,7 @@ Use when:
 ```dot
 digraph toolbars {
     start [shape=ellipse label="Need to add toolbar items"];
-    inNav [shape=diamond label="Inside NavigationStack/SplitView?"];
+    inNav [shape=diamond label="Inside NavigationStack/SplitView,\nor macOS only?"];
     addNav [shape=box label="Wrap in NavigationStack first"];
     purpose [shape=diamond label="What kind of action?"];
     primary [shape=box label="ToolbarItem(.primaryAction)"];
@@ -116,7 +116,7 @@ NavigationStack {
 
 ## Pattern 2: Confirmation / Cancellation in a Sheet
 
-Standard pair for modal sheets. iOS uses these placements specifically — they get bolded styling and the right keyboard hookups.
+Standard pair for modal sheets. These placements tell the system which button commits and which dismisses, so it places each for the platform.
 
 ```swift
 .sheet(isPresented: $showingEditor) {
@@ -138,7 +138,7 @@ Standard pair for modal sheets. iOS uses these placements specifically — they 
 }
 ```
 
-**Gotcha** Don't use `.topBarLeading` / `.topBarTrailing` here — you lose the platform-correct emphasis (bolded "Done" on iOS), and neither compiles on macOS, where `.confirmationAction` gets default-button styling.
+**Gotcha** Don't use `.topBarLeading` / `.topBarTrailing` here — the system no longer knows which button commits and which dismisses, and neither compiles on macOS, where `.confirmationAction` gets default-button styling.
 
 ### HIG rules for sheet buttons
 
@@ -149,7 +149,7 @@ Apple's HIG codified the following rules for sheet button placement (updated 202
 | Always pair a confirmation button with Cancel or Back | A solo Done implies completing the task is the only way out — feels restrictive or misleading. |
 | Don't show Cancel, Done, and Back together | Too many dismiss/commit affordances confuse the exit path. Pick the pair the step needs. |
 | iOS / iPadOS: Cancel leading, Done trailing | `.cancellationAction` and `.confirmationAction` produce this automatically — don't override with `.topBarLeading` / `.topBarTrailing`. |
-| watchOS: prefer SF Symbols for action labels | Brief glance-and-tap interactions; text labels read poorly at watch sizes. |
+| watchOS: if you change a button's default label, prefer an SF Symbol | A text label can read as the sheet's title, or mislead about where the button leads. |
 
 **Practical implication** The pattern above is already correct for iOS/iPadOS/macOS. The rule to internalize is *don't ship a sheet with only a Done button* — either add Cancel, or use a Back button if the sheet is mid-flow.
 
@@ -210,19 +210,21 @@ Use `ToolbarItemGroup` when 2+ items share placement AND should be treated as a 
 
 ```swift
 .toolbar(id: "main") {
-    ToolbarItem(id: "tag", placement: .primaryAction) {
+    ToolbarItem(id: "tag") {
         TagButton()
     }
     ToolbarSpacer(.fixed)
-    ToolbarItem(id: "share", placement: .primaryAction) {
+    ToolbarItem(id: "share") {
         ShareButton()
     }
     ToolbarSpacer(.flexible)
-    ToolbarItem(id: "more", placement: .primaryAction) {
+    ToolbarItem(id: "more") {
         MoreButton()
     }
 }
 ```
+
+A spacer has a placement too, `.automatic` by default. When the items around it name a placement, pass the spacer the same one: `ToolbarSpacer(.fixed, placement: .bottomBar)`.
 
 **Why not regular Spacer** A `Spacer()` between separate `ToolbarItem`s doesn't compile: `Spacer` is a `View`, not `ToolbarContent`, and toolbar layout isn't an HStack. `ToolbarSpacer` is the toolbar-aware equivalent and is also customizable (users can add/remove instances).
 
@@ -258,18 +260,20 @@ Lets users rearrange, add, and remove toolbar items via a customization sheet. R
 - `.reorderable` — can be moved but not hidden
 
 **Where customization appears**
-- iPadOS and macOS: Edit Toolbar menu — the customization UI is system-provided; there is no API to present it yourself
+- iPadOS: the system's customization popover. Only `.secondaryAction` items can be customized; add `.toolbarRole(.editor)` to let them sit in the center of the bar
+- macOS: every item can be customized. Control-click the toolbar, or add `ToolbarCommands()` to the scene's `.commands` for the menu bar item
+- The customization UI is system-provided; you don't build or present your own
 - What each item may do is set by `.customizationBehavior(_:)` and `.defaultCustomization(_:options:)`
 
 **Give every customizable item a `Label` (text + SF Symbol), not a text-only or icon-only `Button`** — the customization sheet and overflow menu render the label, and a bare title or lone glyph reads as broken there.
 
-**Customization affordance is strongest on iPadOS / macOS.** On iPhone the system reordering UI is limited; if "long-press to rearrange/hide" is a hard iPhone requirement, drive a `ForEach` of toolbar items from a persisted order array instead of relying on `.toolbar(id:)` alone.
+**User customization is iPadOS and macOS only.** On iPhone a `.toolbar(id:)` toolbar displays but can't be customized; if "long-press to rearrange/hide" is a hard iPhone requirement, build the reordering UI yourself and drive the bar's buttons from a persisted order array.
 
 ---
 
-## Pattern 7: ToolbarRole for Three-Column Layouts
+## Pattern 7: ToolbarRole for Editor Layouts
 
-`.toolbarRole(.editor)` reorganizes toolbar items for editor-style apps (Mail, Notes) — moves items into the document area's toolbar instead of the sidebar's.
+`.toolbarRole(.editor)` suits a bar that mostly holds editing controls. On iPadOS it leading-aligns the navigation title, lets toolbar items (`.secondaryAction` ones included) use the center of the bar, and gives the back button a custom appearance. A compact width keeps the usual layout.
 
 ```swift
 NavigationSplitView {
@@ -279,11 +283,11 @@ NavigationSplitView {
 } detail: {
     EditorView()
         .toolbar { editorActions }
-        .toolbarRole(.editor)  // Items attach to detail column on iPad/Mac
+        .toolbarRole(.editor)  // iPad: leading title, items in the center
 }
 ```
 
-Without `.toolbarRole(.editor)`, the items appear in the leftmost visible column — usually wrong for editor apps.
+The role changes layout within a bar; it doesn't choose a split-view column. Attach `.toolbar` to the column whose content the actions change. On macOS `.automatic` already resolves to `.editor`; on tvOS and watchOS `.editor` is unavailable and doesn't compile.
 
 ### Separate bars for stacked NavigationStacks — from iOS 27.3
 
@@ -366,9 +370,9 @@ NavigationStack {
 ```
 
 - **Default placement** Let the system decide — `.searchable(text:)` is bottom-aligned above the home indicator on iPhone. See `skills/search-ref.md` for the per-platform table.
-- **Force it into the bar** `.searchable(text: $query, placement: .toolbar)` when you specifically want it in the toolbar region.
-- **Collapsing search** `.searchToolbarBehavior(.minimize)` gives the search *button* that expands into a field — the modern bar pattern.
-- Like `.toolbar`, `.searchable` only works inside a navigation container (same prerequisite as Pattern 1's missing-`NavigationStack` trap).
+- **Force it into the bar** `.searchable(text: $query, placement: .toolbar)` when you specifically want it in the toolbar region: the bar's trailing side on iPadOS and macOS. It doesn't put the field inside an iPhone's navigation bar. Unavailable on tvOS.
+- **Collapsing search** `.searchToolbarBehavior(.minimize)` (iOS and visionOS only) gives the search *button* that expands into a field — the modern bar pattern.
+- On iOS and iPadOS, `.searchable`, like `.toolbar`, needs a navigation container to place its field (same missing-`NavigationStack` trap).
 
 For multi-token search, scopes, suggestions, and programmatic control, see axiom-swiftui (skills/search-ref.md) — that file owns the full `.searchable` story. For tab-bar and `NavigationSplitView` search placement, see skills/nav-ref.md. This pattern only covers the toolbar-placement decision.
 
@@ -378,7 +382,7 @@ For multi-token search, scopes, suggestions, and programmatic control, see axiom
 
 The 27 release cycle adds explicit control over how toolbar items collapse into the overflow ("…") menu when space is tight. Three pieces work together — rank which items survive longest, pin items that must never collapse, and declare items that always live in the menu.
 
-### `.visibilityPriority(_:)` — rank which items overflow first — OS27 (macOS 26.1)
+### `.visibilityPriority(_:)` — rank which items overflow first — iOS27 (macOS 26.1)
 
 When the toolbar runs out of room, items move into the overflow menu. Lower-priority items move first, keeping higher-priority items visible longer as the window shrinks.
 
@@ -396,7 +400,7 @@ When the toolbar runs out of room, items move into the overflow menu. Lower-prio
 }
 ```
 
-`ToolbarItemVisibilityPriority` has three presets — `.automatic` (default; system decides), `.low`, `.high` — plus `init(lowerThan:)` / `init(higherThan:)` for custom rankings between them. Applies to `ToolbarContent` and `CustomizableToolbarContent`. macOS adopted this one early, at 26.1; everything else is 27.
+`ToolbarItemVisibilityPriority` has three presets — `.automatic` (default; system decides), `.low`, `.high` — plus `init(lowerThan:)` / `init(higherThan:)` for custom rankings between them. Applies to `ToolbarContent` and `CustomizableToolbarContent`. macOS has the modifier and presets from 26.1, and the two initializers from 27. On watchOS, tvOS, and visionOS only `.automatic` compiles, so wrap the ranking in `#if os(iOS) || os(macOS)`.
 
 ### `ToolbarOverflowMenu` — items that always live in the overflow menu — iOS27/visionOS27
 
@@ -411,7 +415,7 @@ For actions you want *permanently* in the "…" menu regardless of available spa
 }
 ```
 
-It places "actions that are always placed in the toolbar's overflow menu, regardless of the toolbar mode, platform, or customizability." On iOS and visionOS the content appears in the navigation bar's overflow menu rather than directly in the bar. macOS, tvOS, and watchOS don't have it — gate with `if #available(iOS 27, visionOS 27, *)`.
+It places "actions that are always placed in the toolbar's overflow menu, regardless of the toolbar mode, platform, or customizability." On iOS and visionOS the content appears in the navigation bar's overflow menu rather than directly in the bar. macOS, tvOS, and watchOS don't have it, and an availability check alone doesn't make it compile there. In shared code, put `#if os(iOS) || os(visionOS)` around the `if #available(iOS 27, visionOS 27, *)`.
 
 ### `.topBarPinnedTrailing` — a placement that resists overflow — iOS27/visionOS27
 
@@ -425,7 +429,7 @@ A trailing placement that pins the item to the trailing edge so it resists colla
 }
 ```
 
-iOS and visionOS only; on those, "top bar" is the navigation bar.
+iOS and visionOS only (same `#if os` rule); on those, "top bar" is the navigation bar.
 
 **How the three fit together** Rank ordinary items with `.visibilityPriority`, reserve `.topBarPinnedTrailing` for the one control that must never leave the bar, and use `ToolbarOverflowMenu` for actions that belong in the menu from the start.
 
@@ -435,27 +439,27 @@ iOS and visionOS only; on those, "top bar" is the navigation bar.
 
 ---
 
-## Pattern 12: Bar Minimization on Scroll (OS27)
+## Pattern 12: Bar Minimization on Scroll (iOS27)
 
-Navigation and bottom bars can minimize as the user scrolls — the SwiftUI counterpart of UIKit's `UINavigationItem.navigationBarMinimization` (`UIBarMinimization`; see axiom-uikit (skills/uikit-modernization.md)). Three modifiers, each scoped by `ToolbarPlacement`:
+The navigation bar can minimize as the user scrolls — the SwiftUI counterpart of UIKit's `UINavigationItem.navigationBarMinimization` (`UIBarMinimization`; see axiom-uikit (skills/uikit-modernization.md)). Three modifiers, applied to the content inside the stack; each takes a `ToolbarPlacement`, but only `.navigationBar` is supported:
 
 ```swift
 NavigationStack {
     List(articles) { ArticleRow($0) }
         .navigationTitle("Reader")
+        .toolbarMinimizationBehavior(.onScrollDown, for: .navigationBar)
+        .toolbarMinimizationSafeAreaAdjustment(.disabled, for: .navigationBar)
+        .toolbarMinimizationRestoration(.atScrollEdge, for: .navigationBar)
 }
-.toolbarMinimizationBehavior(.onScrollDown, for: .navigationBar)
-.toolbarMinimizationSafeAreaAdjustment(.enabled, for: .navigationBar)
-.toolbarMinimizationRestoration(.atScrollEdge, for: .navigationBar)
 ```
 
 | Modifier | Values | Controls |
 |---|---|---|
 | `toolbarMinimizationBehavior` | `.automatic`, `.onScrollDown`, `.onScrollUp`, `.never` | whether/when the bar minimizes |
-| `toolbarMinimizationSafeAreaAdjustment` | `.automatic`, `.enabled`, `.disabled` | whether the content safe area tracks the minimized bar |
-| `toolbarMinimizationRestoration` | `.automatic`, `.atScrollEdge` | when the full bar returns |
+| `toolbarMinimizationSafeAreaAdjustment` | `.automatic`, `.enabled`, `.disabled` | whether the content safe area tracks the minimized bar (it does by default) |
+| `toolbarMinimizationRestoration` | `.automatic`, `.atScrollEdge` | when the full bar returns: by default on a scroll reversal; `.atScrollEdge` waits for the edge and is honored only with `.onScrollDown` |
 
-All three are `@available(anyAppleOS 27, *)`. The tab bar has its own earlier peer: `.tabBarMinimizeBehavior(.onScrollDown)`. Use `.never` for screens where the bar carries state the user must always see; use the safe-area adjustment when content should reclaim the freed space rather than leave a gap.
+The modifiers exist on every platform at 27, but every value except `.automatic` is iOS-only: wrap the calls in `#if os(iOS)` in shared code. The tab bar has its own earlier peer: `.tabBarMinimizeBehavior(.onScrollDown)`. Use `.never` for screens where the bar carries state the user must always see; pass `.disabled` to the safe-area adjustment to keep content in place, for example full-bleed media under the bar.
 
 ---
 
@@ -596,7 +600,7 @@ Use this table to pick the right placement. When in doubt, prefer semantic place
 | `.automatic` | ✓ | ✓ | ✓ | Let SwiftUI decide based on context |
 | `.primaryAction` | top-trailing | top-trailing | toolbar | The single most important action (Save, Done, Add) |
 | `.secondaryAction` | overflow menu | overflow menu | toolbar | Less prominent actions; collapses on small screens |
-| `.confirmationAction` | top-trailing (bold) | top-trailing (bold) | default button | Sheet's confirm button — gets bold styling + Return key |
+| `.confirmationAction` | top-trailing | top-trailing | default button | Sheet's confirm button — on macOS, gets default-button styling and the Return key |
 | `.cancellationAction` | top-leading | top-leading | cancel button | Sheet's cancel button — gets Esc key |
 | `.destructiveAction` | top-trailing | top-trailing | sheet's leading edge, cautionary styling | Delete/destroy actions |
 | `.navigation` | back area | back area | navigation slot | Custom back/forward items |
@@ -619,7 +623,7 @@ Use this table to pick the right placement. When in doubt, prefer semantic place
 
 ## Anti-Patterns (DO NOT DO THIS)
 
-### ❌ Standalone view with `.toolbar`
+### ❌ Standalone view with `.toolbar` (iOS and iPadOS)
 
 ```swift
 // Toolbar items will silently disappear
@@ -633,7 +637,7 @@ struct DetailView: View {
 }
 ```
 
-**Why** Toolbar requires a navigation container (NavigationStack, NavigationSplitView, sheet's nav, or NavigationLink destination). Standalone views render the toolbar to nowhere.
+**Why** On iOS and iPadOS the bar belongs to a navigation container (NavigationStack, NavigationSplitView, sheet's nav, or NavigationLink destination). Standalone views render the toolbar to nowhere. On macOS the window owns the toolbar, so the same code works.
 
 **Fix** Either wrap the view in a `NavigationStack` at the call site, or move the `.toolbar` to where the navigation container lives.
 
@@ -669,7 +673,7 @@ struct DetailView: View {
 }
 ```
 
-**Why** Apple HIG mandates one primary action per surface. SwiftUI may collapse the second into overflow on iOS, or lay them out unpredictably.
+**Why** Apple HIG mandates one primary action per surface. SwiftUI renders both in the trailing group, so neither reads as the primary one.
 
 **Fix** Demote secondary actions to `.secondaryAction`, `.topBarTrailing` (not on macOS), or move to a menu under the primary action.
 
@@ -706,18 +710,18 @@ struct DetailView: View {
 
 Before merging toolbar code:
 
-- [ ] All `.toolbar` modifiers are inside (or attached to) a navigation container
+- [ ] On iOS and iPadOS, all `.toolbar` modifiers are inside a navigation container
 - [ ] No deprecated `.navigationBarLeading` / `.navigationBarTrailing` (use `.topBarLeading` / `.topBarTrailing`)
 - [ ] Sheet confirm/cancel use `.confirmationAction` / `.cancellationAction` (not topBar placements)
 - [ ] At most one `.primaryAction` per surface
 - [ ] No conditional `if` inside `.toolbar` — use stable items with conditional label/action
 - [ ] If using `Spacer()` between toolbar items, it's inside a `ToolbarItemGroup` (or replaced with `ToolbarSpacer` on iOS and macOS)
 - [ ] Customizable toolbars use `.toolbar(id:)` AND every `ToolbarItem` has an `id:`
-- [ ] Bottom bar items use `.bottomBar` placement (iOS, tvOS, watchOS — not on macOS)
-- [ ] Editor-style three-column layouts use `.toolbarRole(.editor)`
+- [ ] Bottom bar items use `.bottomBar` placement (iOS, tvOS, watchOS, visionOS — not on macOS)
+- [ ] Document-editing screens on iPad use `.toolbarRole(.editor)`
 - [ ] Toolbars reviewed against axiom-design (skills/liquid-glass.md) for background-material changes
 - [ ] macOS apps set `windowToolbarStyle` on the Scene (see axiom-macos (skills/windows.md))
-- [ ] OS27: `ToolbarOverflowMenu` / `.topBarPinnedTrailing` usage gated with `if #available(iOS 27, visionOS 27, *)` (both are iOS/visionOS-only)
+- [ ] OS27: `ToolbarOverflowMenu` / `.topBarPinnedTrailing` usage gated with `if #available(iOS 27, visionOS 27, *)`, inside `#if os(iOS) || os(visionOS)` when the code is shared (both are iOS/visionOS-only)
 - [ ] Subtitles: scroll-surviving status in `navigationSubtitle`, `.largeSubtitle` content leading-aligned, and a fallback for apps that keep `UIDesignRequiresCompatibility` (Pattern 14)
 
 ---
@@ -726,14 +730,14 @@ Before merging toolbar code:
 
 | Symptom | Most Likely Cause |
 |---|---|
-| Toolbar items invisible | Not inside navigation container |
+| Toolbar items invisible (iOS/iPadOS) | Not inside navigation container |
 | Customization sheet empty | Missing `.toolbar(id:)` on parent |
 | `ToolbarSpacer` not recognized | Building for visionOS, tvOS or watchOS — it is unavailable there; use `ToolbarItemGroup` + Spacer fallback |
 | Items flicker on state change | Conditional `if` inside `.toolbar` |
-| Bottom bar empty | No items OR `.toolbar(.hidden, for: .bottomBar)` somewhere upstream |
+| Bottom bar empty | No items OR `.toolbarVisibility(.hidden, for: .bottomBar)` (or the older `.toolbar(.hidden, for:)`) somewhere upstream |
 | Toolbar background ignores material | Set on a child View; use `.toolbarBackground(_:for:)` |
 | Items reorder unexpectedly on macOS | User customized — use `.customizationBehavior(.disabled)` to lock |
-| Item collapses into overflow too eagerly | Default/low visibility priority — raise with `.visibilityPriority(.high)` or `.topBarPinnedTrailing` (OS27, Pattern 11) |
+| Item collapses into overflow too eagerly | Default/low visibility priority — raise with `.visibilityPriority(.high)` (iOS27, macOS 26.1) or `.topBarPinnedTrailing` (iOS27/visionOS27) — Pattern 11 |
 | `navigationSubtitle` doesn't show | App sets `UIDesignRequiresCompatibility` (iOS 26.x, or iOS 27 in a 26-SDK build); or a `.subtitle` item replaces it inline, or a `.largeSubtitle` item replaces it while the title is large (Pattern 14) |
 | `.largeSubtitle` content vanishes on scroll | By design — it shows only while the title is large; keep status in `navigationSubtitle` |
 | `.largeSubtitle` content is centered | Default — add `.frame(maxWidth: .infinity, alignment: .leading)` |
@@ -742,8 +746,8 @@ Before merging toolbar code:
 
 ## Resources
 
-**WWDC**: 2020-10146, 2021-10054, 2022-10054, 2024-10148, 2025-219, 2025-284, 2026-269
+**WWDC**: 2022-110343, 2024-10148, 2025-219, 2025-284, 2025-323, 2026-269
 
-**Docs**: /swiftui/toolbar(content:), /swiftui/toolbaritem, /swiftui/toolbaritemgroup, /swiftui/toolbarspacer, /swiftui/toolbaritemplacement, /swiftui/toolbaritemplacement/topbarpinnedtrailing, /swiftui/toolbaritemplacement/title, /swiftui/toolbaritemplacement/subtitle, /swiftui/toolbaritemplacement/largetitle, /swiftui/toolbaritemplacement/largesubtitle, /swiftui/view/navigationsubtitle(_:), /swiftui/toolbarrole, /swiftui/customizabletoolbarcontent, /swiftui/toolbaroverflowmenu, /swiftui/toolbaritemvisibilitypriority, /swiftui/view/toolbarminimizationbehavior(_:for:), /swiftui/editbutton, /swiftui/editmode
+**Docs**: /swiftui/view/toolbar(content:), /swiftui/toolbaritem, /swiftui/toolbaritemgroup, /swiftui/toolbarspacer, /swiftui/toolbaritemplacement, /swiftui/toolbaritemplacement/topbarpinnedtrailing, /swiftui/toolbaritemplacement/title, /swiftui/toolbaritemplacement/subtitle, /swiftui/toolbaritemplacement/largetitle, /swiftui/toolbaritemplacement/largesubtitle, /swiftui/view/navigationsubtitle(_:), /swiftui/toolbarrole, /swiftui/customizabletoolbarcontent, /swiftui/toolbaroverflowmenu, /swiftui/toolbaritemvisibilitypriority, /swiftui/view/toolbarminimizationbehavior(_:for:), /swiftui/editbutton, /swiftui/editmode
 
 **Skills**: axiom-swiftui (skills/nav.md), axiom-macos (skills/windows.md), axiom-macos (skills/menus-and-commands.md), axiom-design (skills/liquid-glass.md), axiom-uikit (skills/uikit-modernization.md)

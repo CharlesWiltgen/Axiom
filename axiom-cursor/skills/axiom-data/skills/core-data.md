@@ -7,7 +7,7 @@
 
 **When to use Core Data vs SwiftData**:
 - **SwiftData** — New apps, simpler API, Swift-native
-- **Core Data** — Features SwiftData lacks (public CloudKit database, custom migration logic), existing codebases
+- **Core Data** — Features SwiftData lacks (public CloudKit database, mapping models), existing codebases
 
 ## Quick Decision Tree
 
@@ -16,7 +16,8 @@ Which persistence framework?
 
 ├─ Simple data model? → SwiftData (recommended)
 ├─ Need public CloudKit database? → Core Data (SwiftData is private-only)
-├─ Need custom migration logic? → Core Data (more control)
+├─ Need custom migration logic? → Either (SwiftData `MigrationStage.custom`, Core Data staged migration)
+├─ Need mapping models or entity migration policies? → Core Data
 ├─ Existing Core Data app? → Keep Core Data or migrate gradually
 └─ Need both? → Use Core Data with SwiftData wrapper (advanced)
 ```
@@ -28,7 +29,7 @@ If ANY of these appear, STOP:
 - ❌ "Access managed objects on any thread" — Thread-confinement violation
 - ❌ "Skip migration testing on real device" — Simulator hides schema issues
 - ❌ "Use a singleton context everywhere" — Leads to concurrency crashes
-- ❌ "Force lightweight migration always" — Complex changes need mapping models
+- ❌ "Force lightweight migration always" — Complex changes need staged migration or a mapping model
 - ❌ "Fetch in view body" — Use @FetchRequest or observe in view model
 
 ## Core Data Stack Setup
@@ -51,9 +52,7 @@ final class CoreDataStack: Sendable {
     private init() {
         let container = NSPersistentContainer(name: "Model")
 
-        // Configure for CloudKit if needed
-        // container.persistentStoreDescriptions.first?.cloudKitContainerOptions =
-        //     NSPersistentCloudKitContainerOptions(containerIdentifier: "iCloud.com.app")
+        // For CloudKit sync, use NSPersistentCloudKitContainer instead (below)
 
         // By default stores load synchronously, so the handler runs before this call returns
         var loadError: (any Error)?
@@ -121,7 +120,7 @@ class CloudKitStack {
 
 ## Concurrency Patterns
 
-> **Threading errors.** A trap in `_PFAssertSafeMultiThreadedAccess_` means a managed object was touched off its context's queue. `Illegal attempt to establish a relationship between objects in different contexts` means two objects from different contexts were related; pass the `objectID` and re-fetch with `context.object(with:)` in the context doing the write. Core Data's own trap: `perform` closures are `@Sendable`, so they never inherit `@MainActor` — touching main-actor state inside one is diagnosed (`#ActorIsolatedCall`) and runs off the main actor. Hop with `Task { @MainActor in }`, or use the context's own queue.
+> **Threading errors.** A trap in `_PFAssertSafeMultiThreadedAccess_` means a managed object was touched off its context's queue. `Illegal attempt to establish a relationship 'posts' between objects in different contexts` (your relationship's name in the quotes) means two objects from different contexts were related; pass the `objectID` and re-fetch with `context.object(with:)` in the context doing the write. Core Data's own trap: `perform` closures are `@Sendable`, so they never inherit `@MainActor` — touching main-actor state inside one runs off the main actor, and even Swift 6 mode only warns (`#ActorIsolatedCall` on a synchronous call). Hop with `Task { @MainActor in }`, or use the context's own queue.
 
 ### The Golden Rule
 
@@ -136,12 +135,11 @@ Task.detached {
     print(user.name)  // Silent by default — a race, not a crash
 }
 
-// ✅ CORRECT: Pass objectID, fetch on target context
-// `Task.detached` here illustrates a real off-main hop; in production code
-// `newBackgroundContext().perform { ... }` is the canonical Core Data form
-// (it implicitly runs the closure on the context's private queue).
-Task.detached {
-    let bgContext = CoreDataStack.shared.newBackgroundContext()
+// ✅ CORRECT: Pass objectID, fetch on the target context inside its `perform`,
+// which runs the closure on that context's private queue. Using a background
+// context from `Task.detached` without `perform` is the same violation.
+let bgContext = CoreDataStack.shared.newBackgroundContext()
+bgContext.perform {
     let user = bgContext.object(with: userID) as! User
     print(user.name)  // Safe
 }
@@ -257,6 +255,12 @@ struct FilteredList: View {
             predicate: NSPredicate(format: "category == %@", category)
         )
     }
+
+    var body: some View {
+        List(items) { item in
+            Text(item.category ?? "Uncategorized")
+        }
+    }
 }
 ```
 
@@ -291,10 +295,10 @@ request.returnsObjectsAsFaults = true  // Default, memory efficient
 ### Lightweight Migration (Automatic)
 
 Handled automatically for:
-- Adding optional attributes
+- Adding attributes that are optional or have a default value
 - Removing attributes
-- Renaming (with renaming identifier)
-- Adding relationships with optional or default value
+- Renaming entities, attributes, or relationships (with renaming identifier)
+- Adding or removing relationships, or changing to-one to to-many
 
 ```swift
 let description = NSPersistentStoreDescription()
@@ -302,18 +306,14 @@ description.shouldMigrateStoreAutomatically = true
 description.shouldInferMappingModelAutomatically = true
 ```
 
-### When Mapping Model Is Needed
+### When Lightweight Migration Isn't Enough
 
 - Changing attribute types
 - Splitting/merging entities
 - Complex relationship changes
 - Data transformation during migration
 
-```swift
-// Create mapping model in Xcode:
-// File → New → Mapping Model
-// Select source and destination models
-```
+Try `NSStagedMigrationManager` first: it breaks the change into lightweight stages, with your code running before and after each one (`skills/core-data-diag.md` has a worked example). Use a mapping model only for changes staged migration can't express. In Xcode, create a new Mapping Model file and select the source and destination models.
 
 ### Migration Testing Checklist
 
@@ -404,7 +404,7 @@ context.automaticallyMergesChangesFromParent = true
 
 **Situation**: Schema change tested only in simulator.
 
-**Risk**: A reset simulator starts from an empty store, so the old→new migration never runs. Real devices keep the existing store and crash on the mismatch.
+**Risk**: A reset simulator starts from an empty store, so the old→new migration never runs. Real devices keep the existing store, and it fails to load on a mismatch the migration can't bridge.
 
 **Response**: "MANDATORY: Test on real device with real data. 15 minutes now prevents production crash."
 

@@ -26,12 +26,17 @@ import AVFoundation
 @available(iOS 27, *)
 final class ScreenCapture: NSObject, SCContentSharingPickerObserver, SCStreamDelegate, SCStreamOutput {
     private var stream: SCStream?
+    // Serial, never .global(): a concurrent queue can run sample callbacks at the same time
+    private let sampleQueue = DispatchQueue(label: "screen-capture.samples")
 
     func start() {
         let picker = SCContentSharingPicker.shared
         guard picker.isAvailable else { return }   // screen recording allowed on this device?
         picker.add(self)                            // NOTE: Swift name is add(_:), not addObserver
         picker.isActive = true                      // required for the system UI to appear
+        var pickerConfig = SCContentSharingPickerConfiguration()
+        pickerConfig.showsMicrophoneControl = true  // default false hides the microphone control
+        picker.defaultConfiguration = pickerConfig  // set before presenting
         picker.presentForCurrentApplication()       // in-app capture; or picker.present() for the general picker
     }
 
@@ -47,12 +52,16 @@ final class ScreenCapture: NSObject, SCContentSharingPickerObserver, SCStreamDel
         let config = SCStreamConfiguration()
         config.width = 1080
         config.height = 1920
-        config.capturesAudio = true                 // system audio; see SCStreamOutputType.microphone for mic
+        config.capturesAudio = true                 // system audio; the mic is a separate .microphone output
 
         let stream = SCStream(filter: filter, configuration: config, delegate: self)
         do {
             // Option A — raw frames as CMSampleBuffers:
-            try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: .global())
+            try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: sampleQueue)
+            try stream.addStreamOutput(self, type: .audio, sampleHandlerQueue: sampleQueue)
+            if filter.isMicrophoneEnabled {         // the user's choice in the picker's microphone control
+                try stream.addStreamOutput(self, type: .microphone, sampleHandlerQueue: sampleQueue)
+            }
             stream.startCapture { error in /* SCStreamError, or nil once capturing */ }
             self.stream = stream
         } catch { /* SCStreamError */ }
@@ -67,16 +76,18 @@ final class ScreenCapture: NSObject, SCContentSharingPickerObserver, SCStreamDel
 
 `SCContentSharingPicker` essentials: `.shared` (singleton), `.isAvailable`, `.isActive` (must be `true`), `.add(_:)` / `.remove(_:)`, `.present()` (not tvOS), `.presentForCurrentApplication()` (iOS/visionOS/tvOS — captures only your app), `.present(using:)` for a `SCShareableContentStyle`. Config knobs: `SCContentSharingPickerConfiguration.showsMicrophoneControl` (iOS/visionOS) and `.showsCameraControl` (iOS, in-app only) — the macOS mode/exclusion options (`allowedPickerModes`, `excludedWindowIDs`, …) are macOS-only.
 
-**Background capture** needs the matching background execution mode in Signing & Capabilities. Without it, the stream stops with `SCStreamErrorMissingBackgroundMode`.
+**Usage description**: Apple's ScreenCaptureKit overview asks for `NSScreenCaptureUsageDescription` in `Info.plist`, saying why your app records the screen. Add `NSCameraUsageDescription` too if you overlay the camera, and `NSMicrophoneUsageDescription` if you record the microphone.
+
+**Background capture** needs the **Screen Capture** background mode in Signing & Capabilities (`screen-capture` in `UIBackgroundModes`; iOS, iPadOS and visionOS). Without it, the stream stops with `SCStreamError.missingBackgroundMode`. Apple's sample also declares `audio` and activates a `.playAndRecord` session so the microphone keeps producing samples in the background.
 
 ## Output options (add to the `SCStream`)
 
 | Output | API | Notes |
 |---|---|---|
-| Raw frames | `addStreamOutput(_:type:sampleHandlerQueue:)` + `SCStreamOutput` | `CMSampleBuffer`s; `SCStreamOutputType` = `.screen` / `.audio` / `.microphone` |
+| Raw frames | `addStreamOutput(_:type:sampleHandlerQueue:)` + `SCStreamOutput` | `CMSampleBuffer`s; `SCStreamOutputType` = `.screen` / `.audio` / `.microphone` (not tvOS) |
 | Record to file | `addRecordingOutput(_:)` with `SCRecordingOutput(configuration:delegate:)` | `SCRecordingOutputConfiguration.outputURL` (+ `videoCodecType` default H.264, `outputFileType` default MPEG-4). Add **before** `startCapture` to catch the first frame |
 | Instant-replay clips | `addClipBufferingOutput(_:)` | rolling ~15 s buffer; export recent clips. Stream must be capturing first |
-| Camera video effects | `addVideoEffectOutput(_:)` / `removeVideoEffectOutput(_:)`, both `throws`, with `SCVideoEffectOutput(cameraDevice:)` | **iOS-only**, and only on **in-app** capture (`presentForCurrentApplication`); otherwise `SCStreamErrorNotSupported`. Lifecycle arrives on `SCStreamDelegate` as three optional callbacks — `outputVideoEffectDidStart(for:)`, `outputVideoEffectDidStop(for:)`, and `outputVideoEffectDidFail(for:withError:)`; without the last one a failed effect is silent |
+| Camera video effects | `addVideoEffectOutput(_:)` / `removeVideoEffectOutput(_:)`, both `throws`, with `SCVideoEffectOutput(cameraDevice:)` | **iOS-only**, and only on **in-app** capture (`presentForCurrentApplication`); otherwise `SCStreamError.notSupported`. Lifecycle arrives on `SCStreamDelegate` as three optional callbacks — `outputVideoEffectDidStart(for:)`, `outputVideoEffectDidStop(for:)`, and `outputVideoEffectDidFail(for:withError:)`; without the last one a failed effect is silent |
 
 Record-to-file sketch:
 
@@ -90,7 +101,7 @@ try stream.addRecordingOutput(rec)  // before startCapture
 
 ## What's macOS-only (do NOT reach for these on iOS)
 
-`SCShareableContent` and `SCDisplay`/`SCWindow`/`SCRunningApplication` (content enumeration); all `SCContentFilter` initializers; `SCScreenshotManager` (programmatic screenshots); mid-stream `updateConfiguration(_:)` / `updateContentFilter(_:)`; and `SCStreamConfiguration.minimumFrameInterval` / `.pixelFormat` (macOS-only — iOS defaults to the content's native resolution). `SCVideoEffectOutput` is the inverse: **iOS-only**.
+`SCShareableContent` and `SCDisplay`/`SCWindow`/`SCRunningApplication` (content enumeration); all `SCContentFilter` initializers; `SCScreenshotManager` (programmatic screenshots); mid-stream `updateConfiguration(_:)` / `updateContentFilter(_:)`; and `SCStreamConfiguration.minimumFrameInterval` / `.pixelFormat` (on iOS and tvOS, `width`/`height` default to the content's native resolution and are capped there; visionOS has neither). `SCVideoEffectOutput` is the inverse: **iOS-only**.
 
 ## Resources
 

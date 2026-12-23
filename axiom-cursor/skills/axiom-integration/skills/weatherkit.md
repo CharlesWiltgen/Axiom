@@ -7,8 +7,8 @@ WeatherKit gives your app current conditions, minute/hourly/daily forecasts, sev
 
 You give WeatherKit a `CLLocation`; it returns a `Weather` value containing the datasets you asked for. Two shapes to keep straight:
 
-- `weather(for:)` fetches **all** datasets in one request.
-- `weather(for:including:)` fetches **only** the datasets you name, returning them as a tuple and a smaller response.
+- `weather(for:)` fetches current, minute, hourly, daily, alerts, and availability in one request.
+- `weather(for:including:)` fetches **only** the datasets you name, returning them as a tuple and a smaller response. It's also the only way to get weather changes and historical comparisons.
 
 Apple publishes no per-dataset counting rule for the quota, so treat both shapes as drawing on it; the difference between them is response size and decode cost.
 
@@ -22,7 +22,7 @@ WeatherKit is a paid service with a free tier. Attribution is a contractual + Ap
 - Managing the 500K/month quota or planning paid tiers
 - Getting attribution right before App Review
 
-WeatherKit needs a `CLLocation` — for acquiring one, see axiom-location. For the REST API's JWT signing, see axiom-networking. Attribution is also an App Review gate — see axiom-shipping.
+WeatherKit needs a `CLLocation` — for acquiring one, see axiom-location.
 
 ## System Requirements
 
@@ -47,8 +47,8 @@ Requests draw on the same 500,000-call monthly quota. Narrow the request for the
 
 | Gotcha | Why it bites | Fix |
 |--------|--------------|-----|
-| No attribution shown | App Review **rejects**; it also violates the WeatherKit terms | Display the Apple Weather mark + link to `legalPageURL` |
-| 401 / auth failures | WeatherKit capability not enabled, or REST JWT misconfigured | Enable the capability; verify Service ID / Key ID / Team ID for REST |
+| No attribution shown | App Review **rejects** (Guideline 5.2.5); it also violates the WeatherKit terms | Display the Apple Weather mark + link to `legalPageURL` |
+| Auth failures (401 from REST, a thrown error in Swift) | WeatherKit capability not enabled, or REST JWT misconfigured | Enable the capability; verify Service ID / Key ID / Team ID for REST |
 | Quota burns fast | Refetching on every view refresh draws on the 500,000-call monthly quota | Cache results and honor `expirationDate`; request only the datasets you show |
 | Assuming a dataset exists everywhere | Minute precipitation and alerts are region-limited | Check `WeatherAvailability`; handle `.unsupported` |
 | Querying without a location | WeatherKit needs a `CLLocation` | Acquire one via Core Location first |
@@ -62,7 +62,7 @@ import CoreLocation
 
 let location = CLLocation(latitude: 37.33, longitude: -122.03)
 
-// Everything (one call, all datasets — the largest response)
+// The aggregate Weather value (one call, the largest response)
 let weather = try await WeatherService.shared.weather(for: location)
 let temp = weather.currentWeather.temperature
 let today = weather.dailyForecast.first
@@ -72,13 +72,13 @@ let (current, hourly) = try await WeatherService.shared.weather(
     for: location, including: .current, .hourly)
 ```
 
-Datasets you can request via `WeatherQuery`: `.current`, `.minute`, `.hourly`, `.daily`, `.alerts`, `.availability`, plus `.historicalComparisons` and the date-ranged variants (`daily(startDate:endDate:)`, `hourly(startDate:endDate:)`) that return recorded data for an arbitrary range — history goes back to Aug 1, 2021, and one request returns at most 10 days. Climate averages are a different API: `WeatherService.dailyStatistics(for:including:)` and `monthlyStatistics(for:including:)` derive their values from weather recorded over past decades. The tuple's element types match the order you list them; requesting a single dataset returns that type directly, not a one-element tuple.
+Datasets you can request via `WeatherQuery`: `.current`, `.minute`, `.hourly`, `.daily`, `.alerts`, `.availability`, `.changes`, `.historicalComparisons`, plus the date-ranged variants (`daily(startDate:endDate:)`, `hourly(startDate:endDate:)`) — recorded data goes back to Aug 1, 2021, forecasts run up to 10 days ahead, and one request returns at most 10 days. Climate averages are a different API: `WeatherService.dailyStatistics(for:including:)` and `monthlyStatistics(for:including:)` derive their values from weather recorded over past decades. The tuple's element types match the order you list them; requesting a single dataset returns that type directly, not a one-element tuple.
 
-`weather.currentWeather` (temperature, condition, humidity, UV index, wind), `.minuteForecast` (next-hour precipitation, region-limited), `.hourlyForecast`, `.dailyForecast`, `.weatherAlerts` (region-limited). Each result carries `metadata` with an `expirationDate` and the `location`.
+`weather.currentWeather` (temperature, condition, humidity, UV index, wind), `.minuteForecast` (next-hour precipitation, region-limited), `.hourlyForecast`, `.dailyForecast`, `.weatherAlerts` (region-limited). The current weather, each forecast, and each alert carry `metadata` with an `expirationDate` and the `location`.
 
 ## Mandatory attribution
 
-Apple requires the Apple Weather mark and a legal link to the data sources on any screen that shows weather data. Weather alerts are the exception, and get their own rules (below). Fetch the mark once and cache it.
+Apple requires the Apple Weather mark and a legal link to the data sources, clearly displayed, in any app that shows weather data. Weather alerts and value-added products are the exceptions, and get their own rules (below). Fetch the mark once and cache it.
 
 ```swift
 let attribution = try await WeatherService.shared.attribution
@@ -90,31 +90,36 @@ let logoURL = colorScheme == .dark
 // AsyncImage(url: logoURL) ; Link(destination: attribution.legalPageURL) { ... }
 ```
 
-`WeatherAttribution` exposes `combinedMarkLightURL`, `combinedMarkDarkURL`, `squareMarkURL`, `legalPageURL`, `serviceName`, and `legalAttributionText` (a text fallback when you can't render the logo/links — e.g. voice or a watch complication). If you build a *value-added* product derived from the data, attribute the source to "Weather" with a notice that Apple's data was modified.
+`WeatherAttribution` exposes `combinedMarkLightURL`, `combinedMarkDarkURL`, `squareMarkURL`, `legalPageURL`, `serviceName`, and `legalAttributionText` (the legal text to show users when the app can't open `legalPageURL` in a web view; it replaces the link's contents, not the Apple Weather mark). If you build a *value-added* product derived from the data, attribute the source to "Weather" with a notice that Apple's data was modified.
 
-**Weather alerts are attributed differently.** Every alert you display must contain an embedded link to the Apple weather alert details page provided for that alert, its title or description must contain the full name of the issuing meteorological agency, and the alert text must not be modified, changed, altered, or obscured.
+**Weather alerts are attributed differently.** Every alert you display must contain an embedded link to the Apple weather alert details page provided for that alert (`detailsURL`), its title or description must contain the full name of the issuing meteorological agency (`source`), and the alert text must not be modified, changed, altered, or obscured.
 
 ## REST API
 
-For websites and non-Apple platforms, call the REST endpoint with a JWT signed by your `.p8` key (Service ID, Key ID, Team ID). Same datasets, same attribution requirement. See axiom-networking for JWT signing patterns.
+For websites and non-Apple platforms, call the REST endpoint with a JWT in `Authorization: Bearer`, signed with your `.p8` key. Sign on a server; never ship the key.
+
+- **Header**: `alg` = `ES256` (the only algorithm accepted), `kid` = Key ID, `id` = Team ID and Service ID joined by a period
+- **Claims**: `iss` = Team ID, `iat`, `exp`, `sub` = Service ID, and nothing else
+
+REST offers five datasets: `currentWeather`, `forecastDaily`, `forecastHourly`, `forecastNextHour`, `weatherAlerts`. The Swift API's changes, historical comparisons, statistics, and summaries have no REST dataset. The attribution requirement is the same.
 
 ## Regional availability
 
-Not every dataset exists everywhere. Query `.availability` (`WeatherAvailability`) and treat `minuteForecast` / `weatherAlerts` as optional — they may be `.unsupported` for a given location. Never assume alerts exist before checking.
+Not every dataset exists everywhere. Query `.availability` (`WeatherAvailability`) and treat `minuteForecast` / `weatherAlerts` as optional — they may be `.unsupported` for a given location, or `.temporarilyUnavailable`. Never assume alerts exist before checking.
 
 ## Common Mistakes
 
-- Shipping without attribution — the single most common WeatherKit App Review rejection.
+- Shipping without attribution — an App Review rejection under Guideline 5.2.5.
 - Calling `weather(for:)` on every view refresh — burns quota; cache and honor `expirationDate`.
 - Forgetting to enable the WeatherKit capability (Swift) or misconfiguring the Service ID/keys (REST).
 - Assuming minute precipitation or alerts are available globally.
-- Hardcoding a quota assumption — verify your tier; upgrades reset the counter and don't roll over.
+- Hardcoding a quota assumption — verify your tier; upgrades reset the counter, and unused calls don't roll over.
 - Querying before you have a `CLLocation`.
 
 ## Resources
 
 **WWDC**: 2022-10003
 
-**Docs**: /weatherkit, /weatherkit/weatherservice, /weatherkit/weather, /weatherkit/weatherattribution, /weatherkit/weatherquery, /weatherkit/weatheravailability, /weatherkit/weatheralert
+**Docs**: /weatherkit, /weatherkit/weatherservice, /weatherkit/weather, /weatherkit/weatherattribution, /weatherkit/weatherquery, /weatherkit/weatheravailability, /weatherkit/weatheralert, /weatherkitrestapi/request-authentication-for-weatherkit-rest-api
 
-**Skills**: axiom-location (acquiring a CLLocation), axiom-networking (REST JWT signing), axiom-shipping (attribution as an App Review requirement)
+**Skills**: axiom-location (acquiring a CLLocation)

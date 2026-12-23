@@ -11,7 +11,7 @@ Use when you need to:
 - ☑ Record video with audio
 - ☑ Handle device rotation correctly (RotationCoordinator)
 - ☑ Make capture feel responsive (zero-shutter-lag)
-- ☑ Make camera launch fast — preview up in half the time (deferred start)
+- ☑ Make camera launch fast — preview up sooner (deferred start)
 - ☑ Handle session interruptions (phone calls, multitasking)
 - ☑ Switch between front/back cameras
 - ☑ Switch cameras on iPhone Duo by direction, not position (two front cameras)
@@ -39,15 +39,15 @@ Use when you need to:
 
 Signs you're making this harder than it needs to be:
 
-- ❌ Calling `startRunning()` on main thread (blocks UI for seconds)
-- ❌ Initializing every output before the first preview frame (slow launch — defer non-preview outputs)
+- ❌ Calling `startRunning()` on main thread (blocks UI until the session has started)
+- ❌ Initializing every output before the first preview frame (slow launch — defer the outputs preview doesn't need)
 - ❌ Creating non-critical UI (mode pickers, image wells) before preview renders
 - ❌ Using deprecated `videoOrientation` instead of RotationCoordinator
 - ❌ Not observing session interruptions (app freezes on phone call)
 - ❌ Creating new AVCaptureSession for each capture (expensive)
 - ❌ Using `.photo` preset for video (wrong format)
 - ❌ Requesting `photoQualityPrioritization = .quality` when the use case doesn't need it (slow captures)
-- ❌ Not handling `.notAuthorized` permission state
+- ❌ Not handling the `.denied` and `.restricted` authorization states
 - ❌ Modifying session without `beginConfiguration()`/`commitConfiguration()`
 - ❌ Assigning a 27-cycle capture property while its `automatically…` flag is still `true` (raises an ObjC exception — see Anti-Pattern 5)
 - ❌ Using UIImagePickerController for custom camera UI (limited control)
@@ -141,8 +141,9 @@ AVCaptureSession
 
 ```swift
 import AVFoundation
+import Combine
 
-class CameraManager: NSObject {
+class CameraManager: NSObject, ObservableObject {  // ObservableObject so Pattern 2 can own it with @StateObject
     let session = AVCaptureSession()
     let photoOutput = AVCapturePhotoOutput()
 
@@ -173,7 +174,11 @@ class CameraManager: NSObject {
             session.addOutput(photoOutput)
 
             // 4. Configure photo output
-            photoOutput.maxPhotoDimensions = camera.activeFormat.supportedMaxPhotoDimensions.last!
+            if let largest = camera.activeFormat.supportedMaxPhotoDimensions.max(by: {
+                Int($0.width) * Int($0.height) < Int($1.width) * Int($1.height)
+            }) {
+                photoOutput.maxPhotoDimensions = largest
+            }
             // Note: .quality is a ceiling, and a shot's photoQualityPrioritization may not exceed
             // it. Raising it turns on OIS when the active format's isHighPhotoQualitySupported is
             // true, and it can rebuild a running session, so keep this line only if your capture
@@ -268,10 +273,8 @@ class CameraManager {
             \.videoRotationAngleForHorizonLevelPreview,
             options: [.new]
         ) { [weak previewLayer] coordinator, _ in
-            // Update preview layer rotation on main thread
-            DispatchQueue.main.async {
-                previewLayer?.connection?.videoRotationAngle = coordinator.videoRotationAngleForHorizonLevelPreview
-            }
+            // The coordinator delivers these updates on the main queue
+            previewLayer?.connection?.videoRotationAngle = coordinator.videoRotationAngleForHorizonLevelPreview
         }
 
         // Set initial rotation
@@ -324,7 +327,7 @@ if photoOutput.isZeroShutterLagSupported {
 
 **Why it matters**: Without ZSL, there's a delay between tap and frame capture. For action shots, the moment is already over.
 
-**Requirements**: iPhone XS and newer. Does NOT apply to flash captures, manual exposure, bracketed captures, or constituent photo delivery.
+**Requirements**: a preset or format whose `isHighestPhotoQualitySupported` is `true`, such as `.photo`; check `isZeroShutterLagSupported` once the output is connected to the session. Applies to `.balanced` and `.quality` captures, not `.speed`. Does NOT apply to flash captures, manual exposure, bracketed captures, or constituent photo delivery.
 
 #### 4b. Responsive Capture (Overlapping Captures)
 
@@ -347,7 +350,7 @@ if photoOutput.isZeroShutterLagSupported {
 
 #### 4c. Fast Capture Prioritization
 
-Automatically adapts quality when taking multiple photos rapidly (like burst mode):
+Automatically adapts quality when taking multiple photos rapidly (like burst mode). Turn on responsive capture (4b) first: this reports supported only while `isResponsiveCaptureEnabled` is `true`.
 
 ```swift
 if photoOutput.isFastCapturePrioritizationSupported {
@@ -364,7 +367,7 @@ if photoOutput.isFastCapturePrioritizationSupported {
 **Critical for UX**: Provides synchronous updates for shutter button state without async lag.
 
 ```swift
-class CameraManager {
+class CameraManager: NSObject, AVCapturePhotoCaptureDelegate {
     private var readinessCoordinator: AVCapturePhotoOutputReadinessCoordinator!
 
     func setupReadinessCoordinator() {
@@ -373,7 +376,7 @@ class CameraManager {
     }
 
     func capturePhoto() {
-        var settings = AVCapturePhotoSettings()
+        let settings = AVCapturePhotoSettings()
         settings.photoQualityPrioritization = .balanced
 
         // Tell coordinator to track this capture BEFORE calling capturePhoto
@@ -386,30 +389,21 @@ class CameraManager {
 extension CameraManager: AVCapturePhotoOutputReadinessCoordinatorDelegate {
     func readinessCoordinator(_ coordinator: AVCapturePhotoOutputReadinessCoordinator,
                               captureReadinessDidChange captureReadiness: AVCapturePhotoOutput.CaptureReadiness) {
-        DispatchQueue.main.async {
-            switch captureReadiness {
-            case .ready:
-                self.shutterButton.isEnabled = true
-                self.shutterButton.alpha = 1.0
+        // Already on the main queue, and synchronous when tracking starts there.
+        // Don't dispatch again: that lets a second tap through before the button disables.
+        shutterButton.isEnabled = (captureReadiness == .ready)
+        shutterButton.alpha = 1.0
+        hideProcessingIndicator()
 
-            case .notReadyMomentarily:
-                // Brief delay - disable to prevent double-tap
-                self.shutterButton.isEnabled = false
-
-            case .notReadyWaitingForCapture:
-                // Flash is firing - dim button
-                self.shutterButton.alpha = 0.5
-
-            case .notReadyWaitingForProcessing:
-                // Processing previous photo - show spinner
-                self.showProcessingIndicator()
-
-            case .sessionNotRunning:
-                self.shutterButton.isEnabled = false
-
-            @unknown default:
-                break
-            }
+        switch captureReadiness {
+        case .notReadyWaitingForCapture:
+            shutterButton.alpha = 0.5        // Flash is firing - dim button
+        case .notReadyWaitingForProcessing:
+            showProcessingIndicator()        // Processing previous photo - show spinner
+        case .ready, .notReadyMomentarily, .sessionNotRunning:
+            break                            // Momentary: disabled above, no visual change needed
+        @unknown default:
+            break
         }
     }
 }
@@ -423,7 +417,7 @@ Still useful even without the new APIs:
 
 ```swift
 func capturePhoto() {
-    var settings = AVCapturePhotoSettings()
+    let settings = AVCapturePhotoSettings()
 
     // Speed vs Quality tradeoff
     // .speed     - Fastest capture, lower quality
@@ -478,10 +472,15 @@ func photoOutput(_ output: AVCapturePhotoOutput,
     guard let proxyData = deferredPhotoProxy.fileDataRepresentation() else { return }
 
     Task {
-        try await PHPhotoLibrary.shared().performChanges {
-            let request = PHAssetCreationRequest.forAsset()
-            // Use .photoProxy resource type - triggers deferred processing in Photos
-            request.addResource(with: .photoProxy, data: proxyData, options: nil)
+        do {
+            try await PHPhotoLibrary.shared().performChanges {
+                let request = PHAssetCreationRequest.forAsset()
+                // Use .photoProxy resource type - triggers deferred processing in Photos
+                request.addResource(with: .photoProxy, data: proxyData, options: nil)
+            }
+        } catch {
+            // The photo exists only as proxyData until this succeeds - tell the user or retry
+            print("Proxy save failed: \(error)")
         }
     }
 }
@@ -489,7 +488,7 @@ func photoOutput(_ output: AVCapturePhotoOutput,
 
 **When final processing happens**:
 - On-demand when image is requested from PhotoKit
-- Or automatically when device is idle (plugged in, not in use)
+- Or in the background when the system decides conditions are good, such as the device being idle
 
 **Fetching images with deferred processing awareness**:
 
@@ -518,7 +517,7 @@ PHImageManager.default().requestImage(
 }
 ```
 
-**Requirements**: iPhone 11 Pro and newer. Not used for flash captures or formats that don't benefit from extended processing.
+**Requirements**: iPhone 11 Pro and newer. The system decides per capture and sends a finished photo when a proxy wouldn't help, for example `.quality` flash captures, so implement both delegate methods.
 
 **Important considerations**:
 - Can't apply pixel buffer customizations (filters, metadata changes) to deferred photos
@@ -561,12 +560,16 @@ class CameraManager {
                 self?.showInterruptedBanner("Camera in use by another app")
 
             case .videoDeviceNotAvailableWithMultipleForegroundApps:
-                // Split View/Slide Over - camera not available
+                // Split View/Slide Over without multitasking camera access (diag Pattern 6)
                 self?.showInterruptedBanner("Camera unavailable in Split View")
 
             case .videoDeviceNotAvailableDueToSystemPressure:
-                // Thermal state - reduce quality or stop
+                // Camera paused until the device cools. Lower the frame rate before it gets here (diag Pattern 7)
                 self?.handleThermalPressure()
+
+            case .sensitiveContentMitigationActivated:
+                // SCVideoStreamAnalyzer flagged an input; resume with its continueStream()
+                self?.showInterruptedBanner("Camera paused: sensitive content detected")
 
             @unknown default:
                 self?.showInterruptedBanner("Camera interrupted")
@@ -582,7 +585,8 @@ class CameraManager {
         ) { [weak self] _ in
             self?.hideInterruptedBanner()
             self?.hidePausedOverlay()
-            // Session automatically resumes - no need to call startRunning()
+            // The session normally restarts by itself. If isRunning is still false, offer a
+            // Resume button that calls startRunning() on the session queue (diag Pattern 5)
         }
         interruptionObservers.append(endedObserver)
     }
@@ -603,9 +607,10 @@ class CameraManager {
 func switchCamera() {
     sessionQueue.async { [weak self] in
         guard let self else { return }
-        guard let currentInput = session.inputs.first as? AVCaptureDeviceInput else {
-            return
-        }
+        // Match on video: inputs.first can be the microphone
+        guard let currentInput = session.inputs
+            .compactMap({ $0 as? AVCaptureDeviceInput })
+            .first(where: { $0.device.hasMediaType(.video) }) else { return }
 
         let currentPosition = currentInput.device.position
         let newPosition: AVCaptureDevice.Position = currentPosition == .back ? .front : .back
@@ -630,9 +635,13 @@ func switchCamera() {
             if session.canAddInput(newInput) {
                 session.addInput(newInput)
 
-                // Update rotation coordinator for new device
-                if let previewLayer = previewLayer {
-                    setupRotationCoordinator(device: newDevice, previewLayer: previewLayer)
+                // Update rotation coordinator for new device — on main, since it touches the preview layer.
+                // Swift 6 mode: this hop needs CameraManager to be @unchecked Sendable, which holds only
+                // if session state stays on sessionQueue and preview/rotation state stays on main.
+                DispatchQueue.main.async {
+                    if let previewLayer = self.previewLayer {
+                        self.setupRotationCoordinator(device: newDevice, previewLayer: previewLayer)
+                    }
                 }
             } else {
                 // Fallback: restore old input
@@ -730,13 +739,15 @@ extension CameraManager: AVCaptureFileOutputRecordingDelegate {
 
 ### Pattern 8: Fast Camera Launch with Deferred Start
 
-**Use case**: Get the preview frame on screen as fast as possible — Apple measured launch cut roughly in half with deferred start (WWDC 2026-303). The single most important factor in a camera launch feeling fast is how quickly preview appears.
+**Use case**: Get the preview frame on screen as fast as possible — deferred start cut launch roughly in half in Apple's demo app (WWDC 2026-303). The single most important factor in a camera launch feeling fast is how quickly preview appears.
 
 **The launch sequence**: app launch → session configuration/start → **output initialization (the most expensive stage)** → preview streaming. Deferred start postpones output initialization until after preview is up.
 
 **Split your launch into two phases**:
 1. Critical for preview: session creation (off the main thread, in parallel with UI setup), camera input, the preview output, shutter button
 2. Everything else after preview renders: photo/movie outputs, mode pickers, image wells, preferences
+
+**Much of this is already on.** For apps linked on iOS 26 or later, automatic deferred start is the default, and photo and movie file outputs are deferred by default where supported. Check what defeats it: outputs you never opted in (video data, metadata, audio), `isDeferredStartEnabled = false` set by hand, or preview rendered from `AVCaptureVideoDataOutput` (manual mode below).
 
 ```swift
 // Automatic mode — system runs deferred start shortly after preview appears.
@@ -750,7 +761,9 @@ previewLayer.isDeferredStartEnabled = false   // the preview output must NOT be 
 let photoOutput = AVCapturePhotoOutput()
 guard session.canAddOutput(photoOutput) else { return }
 session.addOutput(photoOutput)
-photoOutput.isDeferredStartEnabled = true     // defer everything not needed for first frame
+if photoOutput.isDeferredStartSupported {     // setting true while unsupported raises NSInvalidArgumentException
+    photoOutput.isDeferredStartEnabled = true // the default here; set it on any other output preview doesn't need
+}
 
 session.setDeferredStartDelegate(deferredStartDelegate,
                                  deferredStartDelegateCallbackQueue: sessionQueue)
@@ -761,7 +774,7 @@ session.startRunning()                        // still on the session queue, nev
 ```swift
 class DeferredStartDelegate: NSObject, AVCaptureSessionDeferredStartDelegate {
     func sessionWillRunDeferredStart(_ session: AVCaptureSession) {
-        // Before deferred output initialization — create background resources here
+        // Create background resources here. Non-blocking: deferred start may already be running
     }
     func sessionDidRunDeferredStart(_ session: AVCaptureSession) {
         // All outputs initialized and ready to capture
@@ -769,11 +782,11 @@ class DeferredStartDelegate: NSObject, AVCaptureSessionDeferredStartDelegate {
 }
 ```
 
-**Manual mode** — for apps that render preview with `AVCaptureVideoDataOutput` (automatic mode still applies, but it waits for the data output's first frame before running) or need to finish their own startup work first. Check `isManualDeferredStartSupported`, set `automaticallyRunsDeferredStart = false`, keep `isDeferredStartEnabled = false` on the video data output, then call `runDeferredStartWhenNeeded()` once your first frame is presented — e.g. from a `CAMetalLayer` drawable's `addPresentedHandler`. Trigger snippet and full API table: camera-capture-ref "Deferred Start".
+**Manual mode** — for apps that render preview with `AVCaptureVideoDataOutput` (automatic mode still applies, but it waits for the data output's first frame before running) or need to finish their own startup work first. Check `isManualDeferredStartSupported`, set `automaticallyRunsDeferredStart = false`, keep `isDeferredStartEnabled = false` on the video data output, then call `runDeferredStartWhenNeeded()` once your first frame is presented — e.g. from a `CAMetalLayer` drawable's `addPresentedHandler`, never from the main actor or main queue. Trigger snippet and full API table: camera-capture-ref "Deferred Start".
 
-**The catch**: deferring the photo output speeds up preview but the **time to first capture stays the same** — the output still has to initialize before a capture can begin. Pair deferred start with `isResponsiveCaptureEnabled = true` (Pattern 4b) so taps buffer while the photo output finishes initializing.
+**The catch**: deferring the photo output speeds up preview but the **time to first capture stays the same** — the output still has to initialize before a capture can begin. Pair deferred start with `isResponsiveCaptureEnabled = true` (Pattern 4b) so the photo output can buffer several requests while it finishes initializing. (In manual mode, a capture requested before you call `runDeferredStartWhenNeeded()` makes the session run deferred start for you.)
 
-**Cost**: 1 hour implementation; cuts perceived launch time ~2x
+**Cost**: 1 hour implementation. It halved launch time in Apple's demo app; expect less if the iOS 26 defaults already defer your outputs
 
 ### Pattern 9: Deterministic High-Data-Rate Recording `OS27`
 
@@ -924,7 +937,7 @@ device.enabledExposureSignals = [.document]
 
 **Pressure**: "Just make it faster somehow."
 
-**Reality**: Default settings prioritize quality over speed. System camera uses deferred processing.
+**Reality**: The default prioritization is `.balanced`, which can already spend time fusing frames. System camera uses deferred processing.
 
 **Correct action**:
 1. Set `photoQualityPrioritization = .speed` for social/sharing use cases
@@ -943,12 +956,12 @@ device.enabledExposureSignals = [.document]
 
 **Correct action**:
 1. Explain this is Apple's standard behavior
-2. If business requires mirrored photos (selfie apps), manually mirror in post-processing
+2. If business requires mirrored photos (selfie apps), set `isVideoMirrored` on the photo output's connection (camera-capture-diag Pattern 10)
 3. Never mirror the preview differently than expected
 
-**Push-back template**: "This is intentional Apple behavior. The preview is mirrored like a mirror so users can frame themselves, but the captured photo is unmirrored so text reads correctly when shared. We can add optional mirroring in post-processing if our use case requires it."
+**Push-back template**: "This is intentional Apple behavior. The preview is mirrored like a mirror so users can frame themselves, but the captured photo is unmirrored so text reads correctly when shared. We can add optional mirroring if our use case requires it."
 
-**iPhone Duo**: "Front" no longer means "facing the user". Flipped open, a rear camera can face the user — mirror its preview so it behaves like a selfie camera (talk 111465, 6:05); captured photos stay unmirrored, as above. A connection auto-mirrors any camera whose `position` is `.front`, so take over mirroring only when position and direction disagree — a rear camera facing the user, or a front camera facing away. Set `automaticallyAdjustsVideoMirroring = false` before assigning `isVideoMirrored`, and only when `isVideoMirroringSupported` — otherwise AVFoundation raises an exception — and reapply it after reconnecting an input, because the new preview connection doesn't carry your override. Make these connection changes where you reconfigure the session (camera actor or session queue).
+**iPhone Duo**: "Front" no longer means "facing the user". Flipped open, a rear camera can face the user — mirror its preview so it behaves like a selfie camera (talk 111465, 6:05); captured photos stay unmirrored, as above. The preview connection auto-mirrors any camera whose `position` is `.front`, so take over mirroring only when position and direction disagree — a rear camera facing the user, or a front camera facing away. Set `automaticallyAdjustsVideoMirroring = false` before assigning `isVideoMirrored`, and only when `isVideoMirroringSupported` — otherwise AVFoundation raises an exception — and reapply it after reconnecting an input, because the new preview connection doesn't carry your override. Make these connection changes where you reconfigure the session (camera actor or session queue).
 
 ## Checklist
 
@@ -978,11 +991,11 @@ Before shipping camera features:
 - ☑ Deferred processing considered for maximum speed
 
 **Launch Performance**:
-- ☑ Non-preview outputs have `isDeferredStartEnabled = true`
+- ☑ Every output preview doesn't need has `isDeferredStartEnabled == true` (photo and movie file outputs default to it; others need setting)
 - ☑ Session created off the main thread, in parallel with UI setup
 - ☑ Single `commitConfiguration()` during launch
 - ☑ Non-critical UI created after preview renders
-- ☑ Responsive capture enabled alongside deferred photo output (otherwise taps are rejected until the photo output finishes initializing)
+- ☑ Responsive capture enabled alongside deferred photo output (so it can take several requests before it finishes initializing)
 - ☑ Manual deferred start used when rendering preview via `AVCaptureVideoDataOutput`
 
 **Interruptions**:

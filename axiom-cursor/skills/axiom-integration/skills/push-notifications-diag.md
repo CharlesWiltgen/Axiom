@@ -28,9 +28,9 @@ Symptoms that indicate push-specific issues:
 | Rich notification shows plain text | Missing mutable-content: 1 in payload |
 | Image not showing in notification | Service extension failed silently — check serviceExtensionTimeWillExpire |
 | Plain text though mutable-content is set | NSE never called contentHandler before the budget expired and serviceExtensionTimeWillExpire has no fallback. The system delivers the original, unmodified notification |
-| NSE never fires at all | Extension bundle ID prefix wrong. Must be {host-app-bundle-id}.SomeName — a mismatched prefix means the NSE silently never runs, no crash, no log |
-| Silent push not waking app | System throttling (~2-3/hour), app force-quit by user, Background App Refresh off, or app not launched for a while |
-| Notifications stopped after iOS update | Focus mode may be filtering the app; check interruption level |
+| NSE never fires at all | Payload has no `alert` dictionary (title, subtitle or body), alerts are off for the app, the extension's deployment target is newer than the device's OS, or the push came from `simctl push`, which doesn't run service extensions |
+| Silent push not waking app | System throttling (Apple: don't send more than two or three an hour), app force-quit by user, Background App Refresh off, or app not launched for a while |
+| Notifications stopped after iOS update | Rule out config first: authorization status, an active Focus, interruption level |
 | Badge shows wrong number | Multiple notifications sent without explicit badge count reset |
 | Actions not appearing | Category identifier mismatch between payload and registered categories |
 | Notification appears twice | Both local and remote notification scheduled for same event |
@@ -42,16 +42,16 @@ Symptoms that indicate push-specific issues:
 |----------------|--------------|-----------|
 | "It worked yesterday, so entitlements are fine" | Provisioning profiles get regenerated during signing changes. Always re-verify. | 30-60 min debugging code when the profile lost push capability |
 | "The server says their payload is fine" | Entitlement and token problems are client-side; verify them independently with curl before accepting the server's word. | 1-2 hours of finger-pointing before someone checks |
-| "I'll skip token verification, the error is clearly in the payload" | Wrong-environment tokens are the #1 cause of "works in dev, not production." | 30+ min debugging valid payloads sent to invalid tokens |
-| "Focus mode doesn't matter, we use default interruption level" | Default (`active`) is filtered by Focus. Only `time-sensitive` and `critical` break through. | Hours adding code workarounds for a payload-level fix |
-| "Silent push is reliable, we use it for sync" | System throttles to ~2-3/hour and ignores force-quit apps. It's a hint, not a guarantee. | Architecture rework when silent push can't sustain real-time sync |
-| "Service extension is set up, so rich notifications should work" | Extension needs correct bundle ID suffix, mutable-content in payload, AND completing within 30s. | 30+ min when any one of the three prerequisites is missing |
+| "I'll skip token verification, the error is clearly in the payload" | A wrong-environment token fails with 400 BadDeviceToken however valid the payload is. | 30+ min debugging valid payloads sent to invalid tokens |
+| "Focus mode doesn't matter, we use default interruption level" | Default (`active`) is filtered by Focus. `time-sensitive` and communication notifications can break through if the user allows it; `critical` always does. | Hours adding code workarounds for a payload-level fix |
+| "Silent push is reliable, we use it for sync" | The system throttles by current conditions (Apple: don't send more than two or three an hour) and doesn't wake force-quit apps. It's a hint, not a guarantee. | Architecture rework when silent push can't sustain real-time sync |
+| "Service extension is set up, so rich notifications should work" | Extension needs mutable-content and an `alert` dictionary in the payload, AND completing within about 30s. | 30+ min when any one of the three prerequisites is missing |
 | "FCM handles everything, I don't need to understand APNs" | FCM wraps APNs. Token type confusion, missing p8 key upload, and swizzling conflicts are all APNs-level problems. | Hours debugging FCM when the issue is APNs configuration |
 | "I'll test on Simulator first" | On Apple Silicon/T2 the Simulator registers and receives APNs sandbox pushes, but `simctl push` delivers only app notifications — VoIP, complication and other push types still need a device. | A test cycle spent discovering which Simulator limits are real |
 | "Let me rewrite the notification handler" | Configuration — entitlements, tokens, environment — is what to verify first; Steps 1-4 are cheap and decisive. | Hours rewriting working code while the config stays broken |
-| "This worked on the last iOS, the bug must be in our code" | Each iOS version changes Focus defaults, interruption filtering, and provisional behavior. | Debugging code when the fix is a payload or Settings change |
-| "Just send the push 50 times so it gets through" | Resending the same payload stacks 50 banners and gets you flagged for APNs abuse. Reliable delivery is a header problem, not a volume problem — use apns-expiration for store-and-forward and apns-collapse-id to replace, not stack. | Spam complaints and 1-star reviews; the real fix was two headers |
-| "Push is flaky, just poll the server every minute" | Polling drains battery, wastes server load, and is rejected by App Review for background abuse. APNs already does store-and-forward to offline devices via apns-expiration. | Battery drain, App Review rejection, infra cost for a problem APNs solves for free |
+| "This worked on the last iOS, the bug must be in our code" | An active Focus, a changed authorization status or an unsuitable interruption level stops notifications with no bug in your code. | Debugging code when the fix is a payload or Settings change |
+| "Just send the push 50 times so it gets through" | An online device can stack 50 banners; for an offline one APNs keeps only one notification per app. Too many sends to one device return 429 TooManyRequests, and APNs may treat the burst as a denial-of-service attack and block your server temporarily. Reliable delivery is a header problem, not a volume problem — use apns-expiration for store-and-forward and apns-collapse-id to replace, not stack. | Annoyed users and a blocked server; the real fix was two headers |
+| "Push is flaky, just poll the server every minute" | The system suspends a backgrounded app, so a one-minute poll stops when the user leaves, and it wastes battery and server load while it runs. APNs already does store-and-forward to offline devices via apns-expiration. | Battery drain and infra cost for a problem APNs solves for free |
 
 ## Mandatory First Steps
 
@@ -69,8 +69,8 @@ security cms -D -i path/to/embedded.mobileprovision | grep -A1 "aps-environment"
 
 **How to find the provisioning profile**:
 ```bash
-# For installed app on device
-find ~/Library/Developer/Xcode/DerivedData -name "embedded.mobileprovision" -newer . 2>/dev/null | head -3
+# Newest device builds in DerivedData (Simulator builds have no embedded profile)
+find ~/Library/Developer/Xcode/DerivedData -name "embedded.mobileprovision" -print0 2>/dev/null | xargs -0 ls -t | head -3
 ```
 
 ### Step 2: Check Token Registration
@@ -109,10 +109,11 @@ curl -v \
 
 **Expected output**:
 - ✅ HTTP/2 200 → Payload accepted by APNs
-- ❌ 400 BadDeviceToken → Token format wrong or expired
+- ❌ 400 BadDeviceToken → Token malformed, or from the other environment
 - ❌ 403 ExpiredProviderToken → JWT older than 1 hour
 - ❌ 403 InvalidProviderToken → Wrong key ID, team ID, or key
-- ❌ 410 Unregistered → App uninstalled or token invalidated
+- ❌ 403 BadEnvironmentKeyIdInToken → `.p8` key is restricted to the other environment
+- ❌ 410 Unregistered or ExpiredToken → App uninstalled, or token no longer active
 - ❌ 413 PayloadTooLarge → Exceeds 4096 bytes
 
 ### Step 4: Check Authorization Status
@@ -128,19 +129,20 @@ print("Badge: \(settings.badgeSetting.rawValue)")
 **Expected output**:
 - ✅ authorizationStatus = 2 → Authorized
 - ⚠️ authorizationStatus = 3 → Provisional (appears silently in Notification Center)
+- ⚠️ authorizationStatus = 4 → Ephemeral (App Clips only: authorized for a limited time)
 - ❌ authorizationStatus = 1 → Denied by user
 - ❌ authorizationStatus = 0 → Not determined (never requested)
 
 ## Delivery Levers (Use Instead of Spamming)
 
-When delivery feels unreliable, the fix is APNs headers, not volume. Resending the same payload N times stacks N banners and risks abuse flagging. These levers solve "it didn't arrive" without spamming.
+When delivery feels unreliable, the fix is APNs headers, not volume. Resending the same payload N times can stack N banners, and a burst to one device can get your server blocked temporarily. These levers solve "it didn't arrive" without spamming.
 
 | Lever | Header | What it does |
 |-------|--------|--------------|
-| Store-and-forward | apns-expiration: <unix-ts> | APNs holds the push and delivers when an offline device reconnects. Set 0 for "deliver now or discard"; set a future timestamp for "keep trying until then." Default behavior already retries — use this to control the window |
+| Store-and-forward | apns-expiration: <unix-ts> | APNs holds the push and delivers when an offline device reconnects. Set 0 for "deliver now or discard"; set a future timestamp for "keep trying until then". Without the header APNs already stores it for up to 30 days — use this to control the window. APNs stores only one notification per app per device, usually the latest |
 | Replace, not stack | apns-collapse-id: <string> | A new push with the same collapse ID overwrites the previous one on the device instead of adding a second banner. This is how you "update" a notification (score changes, delivery status) without piling up |
-| Priority by urgency | apns-priority: 10 (immediate) / 5 (power-considerate) | 10 for user-visible alerts; 5 for background/silent and batchable updates. Wrong priority gets silent pushes throttled harder |
-| Drop dead tokens | 410 Unregistered response | When APNs returns 410, the device token is permanently invalid (app uninstalled / token rotated). Delete it from your server immediately. Continuing to send to 410 tokens is a leading abuse signal |
+| Priority by urgency | apns-priority: 10 (immediate) / 5 (power-considerate) | 10 for user-visible alerts; 5 for background/silent and batchable updates. Priority 10 on a background push is an error |
+| Drop dead tokens | 410 Unregistered response | When APNs returns 410, the device token is no longer active for the topic (app uninstalled / token rotated). Delete it from your server and stop sending to it unless the app registers the same token again |
 
 **Key insight** "Send it 50 times" and "just poll" are both volume answers to a header problem. apns-expiration gives offline delivery for free; apns-collapse-id replaces instead of stacks. Reach for these before adding retry loops or polling.
 
@@ -168,7 +170,7 @@ Not receiving any notifications?
 │  ├─ HTTP 200 but no notification?
 │  │  └─ Check Step 4 (authorization status)
 │  ├─ 400 BadDeviceToken?
-│  │  └─ Token expired or wrong environment → Re-register
+│  │  └─ Token malformed or from the other environment → Match endpoint to build, re-register
 │  └─ 403/410 error?
 │     └─ Fix auth credentials or re-register device
 │
@@ -198,11 +200,13 @@ Works in development, fails in production?
 │
 ├─ Auth method correct?
 │  ├─ .p8 key (token-based)?
-│  │  └─ Same key works for both environments ✅
+│  │  ├─ New keys work in Sandbox OR Production, not both
+│  │  │  └─ 403 BadEnvironmentKeyIdInToken? → Sign with a key for this environment
+│  │  └─ Older team-scoped keys that work in both still do
 │  └─ .p12 certificate?
-│     ├─ Dev cert → Only works with sandbox
-│     └─ Prod cert → Only works with production
-│        └─ Wrong cert for environment? → Generate correct certificate
+│     ├─ "Sandbox & Production" cert → Works with both
+│     └─ Development-only cert → 403 BadCertificateEnvironment on production
+│        └─ Create an "Apple Push Notification service SSL (Sandbox & Production)" certificate
 │
 └─ Using FCM?
    ├─ APNs auth key (.p8) uploaded to Firebase Console?
@@ -211,7 +215,7 @@ Works in development, fails in production?
       └─ Verify Team ID matches Apple Developer account
 ```
 
-**Key insight** A `.p8` token-based auth key works for BOTH sandbox and production — only the endpoint (api.sandbox.push.apple.com vs api.push.apple.com) changes. Switching from `.p12` certificates to `.p8` eliminates an entire class of "wrong cert for environment" bugs, because there is no per-environment credential to get wrong.
+**Key insight** Three things must agree on the environment: the endpoint (api.sandbox.push.apple.com vs api.push.apple.com), the device token and the credential. New `.p8` keys are restricted to Sandbox or Production, so check which key signs the JWT on each server.
 
 ### Tree 3: Silent Notifications Not Waking App
 
@@ -248,10 +252,12 @@ Silent push not waking app?
 │     └─ Should wake — continue debugging
 │
 └─ System throttling?
-   ├─ Budget: ~2-3 silent pushes per hour
-   │  └─ Exceeding? → Reduce frequency, batch updates
+   ├─ Sending more than two or three an hour (Apple's ceiling; the real budget varies)?
+   │  └─ Reduce frequency, batch updates
+   ├─ Works only when run from Xcode?
+   │  └─ The limits are disabled when testing from Xcode → Test without it attached
    └─ Device in Low Power Mode?
-      └─ Further reduces background execution budget
+      └─ APNs can hold the push until Low Power Mode is off
 ```
 
 ### Tree 4: Rich Notification Missing Media
@@ -262,24 +268,30 @@ Rich notification not showing image/video?
 ├─ Payload has mutable-content: 1?
 │  └─ Missing? → Required for Notification Service Extension to fire
 │
+├─ Payload has an alert dictionary (title, subtitle or body), and alerts are on for the app?
+│  └─ No? → The extension isn't used for sound-only, badge-only or silent pushes
+│
+├─ Sent with simctl push?
+│  └─ It ignores mutable-content → Send through the APNs sandbox, or use a device
+│
 ├─ Notification Service Extension target exists?
 │  ├─ Missing? → File > New > Target > Notification Service Extension
 │  └─ Exists → continue
 │
-├─ Extension bundle ID correct?
-│  ├─ Must be: {host-app-bundle-id}.SomeName
-│  │  Example: com.myapp.NotificationService
-│  └─ Wrong prefix? → NSE SILENTLY never fires (no crash, no log).
-│     Fix bundle ID so prefix exactly matches parent app
+├─ Extension's deployment target newer than the device's OS?
+│  └─ The extension can't run there → Match it to the app's
+│     (A bundle ID without the app's prefix is not a silent cause: Xcode's embedded-binary
+│     validation reports "Embedded binary's bundle identifier is not prefixed with the
+│     parent app's bundle identifier.")
 │
 ├─ Download completing in time?
 │  ├─ Extension has ~30 seconds to modify notification
 │  │  └─ Large file? → Use thumbnail URL, not full resolution
 │  └─ serviceExtensionTimeWillExpire calls contentHandler with a fallback?
 │     ├─ No fallback? → the system delivers the original, unmodified content
-│     │  when the budget expires — the media is dropped, the text is not
-│     └─ Always call contentHandler(bestAttemptContent) here so the
-│        text notification still shows even if the media download stalls
+│     │  when the budget expires — your changes are lost, the original text is not
+│     └─ Always call contentHandler(bestAttemptContent) here so the changes
+│        you finished (text, attachments) survive a stalled download
 │
 ├─ Attachment created correctly?
 │  ├─ File written to disk before creating UNNotificationAttachment?
@@ -294,9 +306,9 @@ Rich notification not showing image/video?
       └─ Missing? → Add same App Group to both targets
 ```
 
-#### NSE Timeout Fallback (Prevents the Media Being Dropped)
+#### NSE Timeout Fallback (Keeps the Changes You Finished)
 
-The expiration handler is not optional. Without it, a stalled download lets the ~30s budget run out and the system delivers the original, unmodified content — the media you downloaded never appears, which is worse than the plain-text version the user would have seen with no NSE at all.
+Without the expiration handler, a stalled download lets the ~30s budget run out and the system delivers the original, unmodified content, as if there were no NSE. Text you already rewrote and media you already attached never appear.
 
 ```swift
 class NotificationService: UNNotificationServiceExtension {
@@ -311,7 +323,7 @@ class NotificationService: UNNotificationServiceExtension {
     }
 
     override func serviceExtensionTimeWillExpire() {
-        // Budget about to expire — deliver what we have so the media is not dropped.
+        // Budget about to expire — deliver what we have so finished changes are kept.
         if let contentHandler, let bestAttemptContent {
             contentHandler(bestAttemptContent)
         }
@@ -337,8 +349,10 @@ Live Activity not updating from push?
 ├─ Content-state matches ActivityAttributes.ContentState?
 │  ├─ JSON keys match ContentState's coding keys (property names unless CodingKeys renames them)?
 │  │  └─ Mismatch? → Decoding fails silently
-│  └─ Using custom JSONEncoder key or date strategies?
-│     └─ Not supported — the system decodes with default strategies
+│  ├─ Using custom JSONEncoder key or date strategies?
+│  │  └─ Not supported — the system decodes with default strategies
+│  └─ ContentState has a Date?
+│     └─ Send seconds since 2001-01-01, not a Unix timestamp
 │
 ├─ Push token being sent to server?
 │  ├─ Observing pushTokenUpdates on the Activity?
@@ -360,7 +374,7 @@ Live Activity not updating from push?
 ```
 Notifications stopped working after iOS update?
 │
-├─ Focus mode auto-enabled?
+├─ Focus active?
 │  ├─ Check Settings > Focus
 │  │  └─ Focus active? → App may not be in allowed list
 │  └─ No Focus active → continue
@@ -373,17 +387,21 @@ Notifications stopped working after iOS update?
 │  └─ .critical requires Apple entitlement
 │     └─ Only for health/safety/security apps — apply via Apple Developer
 │
-├─ Provisional authorization behavior changed?
+├─ Authorization is only provisional?
 │  ├─ Provisional notifications are delivered quietly — no banner,
 │  │  no sound, not on the Lock Screen; they only appear in Notification Center history
 │  │  └─ User may not see them → Request full authorization
 │  └─ Was relying on provisional? → Prompt for explicit permission
 │
-└─ Communication notifications require INSendMessageIntent?
-   ├─ Communication notifications need SiriKit intent
-   │  └─ Missing? → Donate INSendMessageIntent before showing notification
-   └─ Intent donated but still filtered?
-      └─ Check that sender is in user's contacts
+└─ Messages or calls that should break through as communication notifications?
+   ├─ Communication Notifications capability on, and INSendMessageIntent or
+   │  INStartCallIntent listed in NSUserActivityTypes?
+   │  └─ Missing? → Add both
+   ├─ Service extension donates the intent AND delivers content.updating(from: intent)?
+   │  └─ Donation alone doesn't change the notification
+   └─ Still filtered?
+      └─ The user must allow that person in the Focus. Give INPerson an email, phone
+         or contactIdentifier so the system can match the sender to a contact
 ```
 
 ## Push Notification Console Workflow
@@ -392,31 +410,33 @@ Apple's Push Notification Console provides server-free testing:
 
 #### Navigate to Console
 
-1. Open https://icloud.developer.apple.com/dashboard
-2. Select "Push Notifications" from sidebar
-3. Choose your app's bundle ID
+1. Open https://icloud.developer.apple.com/dashboard/notifications
+2. Choose your app's bundle ID
 
 #### Send Test Notification
 
 1. Enter device token (from Step 2 diagnostic)
-2. Select environment (Sandbox/Production)
+2. Select environment (only team members with the admin role can send to production)
 3. Compose payload or use template
 4. Send and observe delivery status
 
 #### Check Delivery Logs
 
-1. Copy `apns-id` from the response header of your push request
-2. Use Push Notification Console to look up delivery status by `apns-id`
-3. Status shows: accepted, delivered, dropped (with reason)
+Delivery logs cover the development environment only, for seven days after you send. For production, use the console's aggregated Metrics tab.
+
+1. Copy `apns-unique-id` (not `apns-id`) from the response header of your push request
+2. Search for it in the console's Delivery Log tab
+3. The log lists each event and why it happened: delivered, stored or discarded
 
 #### Common Console Findings
 
 | Status | Meaning | Action |
 |--------|---------|--------|
 | Delivered | APNs delivered to device | Problem is on-device (auth, Focus, extension) |
-| Dropped: Unregistered | Token invalid | Re-register device |
-| Dropped: DeviceTokenNotForTopic | Bundle ID mismatch | Fix apns-topic header |
-| Stored | Device offline, will deliver later | Wait or check device connectivity |
+| Discarded | App removed, token changed, notifications disabled in Settings, or the push expired | Re-register device, check Settings, or extend apns-expiration |
+| Stored | Device offline or saving power (such as Low Power Mode); APNs tries again later | Check connectivity and power state |
+
+A wrong topic never reaches the log: APNs rejects the request with 400 DeviceTokenNotForTopic.
 
 ## Simulator Testing with simctl
 
@@ -431,8 +451,7 @@ cat > test-push.apns << 'EOF'
       "title": "Test",
       "body": "Hello from simctl"
     },
-    "sound": "default",
-    "mutable-content": 1
+    "sound": "default"
   }
 }
 EOF
@@ -444,17 +463,14 @@ xcrun simctl push $UDID com.your.bundle.id test-push.apns
 #### Simulator Limitations
 
 - ✅ Notification appearance and content
-- ✅ Notification Service Extension processing
+- ✅ Notification Service Extension processing, for pushes sent through the APNs sandbox
+- ❌ Notification Service Extension processing via `simctl push` — `mutable-content` is not honored
 - ✅ Notification Content Extension (custom UI)
 - ✅ Action handling and categories
 - ✅ APNs token registration and sandbox delivery (Apple Silicon/T2)
 - ❌ VoIP, Complication, File Provider, and other non-app push types via `simctl push` — only application remote notifications are supported
 - ❌ Real-device silent-push throttling and battery behaviour (the Simulator has no equivalent budget)
 - ❌ Live Activity push via `simctl push` — send it through the APNs sandbox instead
-
-#### Drag-and-Drop Alternative
-
-Drag a `.apns` file directly onto the Simulator window to deliver it. Requires `"Simulator Target Bundle"` key in the payload.
 
 ## Common FCM Diagnostics
 
@@ -480,19 +496,19 @@ func application(_ application: UIApplication,
 
 ### Token Mismatch
 
-**Symptom**: Server has FCM token, but APNs delivery fails
+**Symptom**: Server has the FCM identifier, but APNs delivery fails
 
-**Cause**: FCM token and APNs token are different. FCM wraps APNs token.
+**Cause**: The FCM identifier and the APNs token are different, and FCM maps one to the other. Firebase has deprecated FCM registration tokens in favor of Firebase Installation IDs (FIDs); set `FirebaseMessagingInstallationIdEnabled` to `YES` in Info.plist to receive them.
 
 **Diagnostic**:
 ```swift
-// FCM token (send this to YOUR server)
-Messaging.messaging().token { token, error in
-    print("FCM token: \(token ?? "nil")")
+// MessagingDelegate — the FID, which YOUR server sends to through FCM
+func messaging(_ messaging: Messaging, didReceiveRegistration installationId: String?) {
+    print("FID: \(installationId ?? "nil")")
 }
 
-// APNs token (FCM handles this internally)
-// Do NOT send raw APNs token to your server when using FCM
+// Apps still on registration tokens: Messaging.messaging().token { token, error in … }
+// APNs token: hand it to FCM (apnsToken above); your server doesn't need it
 ```
 
 ### Missing APNs Key in Firebase Console
@@ -501,7 +517,7 @@ Messaging.messaging().token { token, error in
 
 **Fix**:
 1. Firebase Console → Project Settings → Cloud Messaging
-2. Upload APNs Authentication Key (.p8)
+2. Upload APNs Authentication Key (.p8) — development, production or both; TestFlight and App Store builds need the production one
 3. Enter Key ID and Team ID
 4. Verify bundle ID matches your app
 
@@ -511,12 +527,12 @@ Messaging.messaging().token { token, error in
 |---------|-------|-----|
 | No notifications at all | Step 1: entitlements | Enable Push Notification capability, regenerate profile |
 | Token registration fails | Step 2: callbacks | Implement both delegate methods in AppDelegate |
-| 400 BadDeviceToken | Token format | Re-register; check hex encoding (no spaces, no angle brackets) |
-| 403 InvalidProviderToken | JWT/certificate | Regenerate JWT; verify key ID, team ID, bundle ID |
+| 400 BadDeviceToken | Token format and environment | Match endpoint to build; check hex encoding (no spaces, no angle brackets) |
+| 403 InvalidProviderToken | JWT | Regenerate JWT; verify key ID, team ID, signing key |
 | 410 Unregistered | Device state | App uninstalled or token rotated — remove from server |
-| Works dev not prod | Step 3: curl both | Switch APNs endpoint; tokens differ per environment |
+| Works dev not prod | Step 3: curl both | Switch APNs endpoint; tokens and new .p8 keys differ per environment |
 | Silent push ignored | Payload + headers | content-available: 1, push-type: background, priority: 5 |
-| Rich media missing | Extension | Add mutable-content: 1, check extension bundle ID and timeout |
+| Rich media missing | Extension | Add mutable-content: 1 and an alert dictionary, check the extension's deployment target and timeout |
 | Plain text though mutable-content set | NSE timeout | Call contentHandler in serviceExtensionTimeWillExpire fallback — otherwise the original content is delivered |
 | Delivery unreliable / tempted to resend | Headers, not volume | apns-expiration (store-and-forward), apns-collapse-id (replace not stack) |
 | Live Activity stale | Topic format | Use {bundleID}.push-type.liveactivity topic |
@@ -544,11 +560,11 @@ Messaging.messaging().token { token, error in
 
 **Pressure**: Start debugging notification code immediately. Assume Apple broke something.
 
-**Reality**: New iOS versions often enable Focus mode by default or change interruption level filtering — a payload or Settings fix, with no code change needed on your side.
+**Reality**: An active Focus, a changed authorization status or an unsuitable interruption level produces the same symptom — a payload or Settings fix, with no code change needed on your side. Rule these out before you blame the update.
 
 **Correct action**: Check Tree 6 ("Notifications stopped after iOS update"). Verify Focus mode settings on test devices before changing any code. If Focus is filtering, the fix is setting the correct `interruption-level` in the payload, not rewriting notification handling.
 
-**Push-back template**: "iOS updates often change Focus mode defaults. Let me check interruption levels first — if that's the cause, the fix is a one-line payload change, not a code rewrite."
+**Push-back template**: "Let me check authorization, Focus and interruption levels first — if that's the cause, the fix is a one-line payload change or a setting, not a code rewrite."
 
 ### Scenario 3: "Silent push worked last week, nothing changed"
 
@@ -556,11 +572,11 @@ Messaging.messaging().token { token, error in
 
 **Pressure**: Deep-dive into background execution code. Assume a regression.
 
-**Reality**: Silent push has a system-enforced throttle budget (~2-3/hour). If usage increased, or if users force-quit the app, silent push stops working regardless of code quality. Also, the provisioning profile may have been regenerated without the push entitlement.
+**Reality**: Silent push has a system-enforced throttle budget (Apple says to send no more than two or three an hour). If usage increased, or if users force-quit the app, silent push stops working regardless of code quality. Also, the provisioning profile may have been regenerated without the push entitlement.
 
 **Correct action**: Follow Tree 3 ("Silent notifications not waking app"). Check throttle budget, force-quit state, and entitlements before debugging code.
 
-**Push-back template**: "Silent push has a system throttle budget. Let me verify we haven't exceeded it and that the app hasn't been force-quit on test devices — those are the two most common causes."
+**Push-back template**: "Silent push has a system throttle budget. Let me verify we haven't exceeded it and that the app hasn't been force-quit on test devices — both stop it with no code change."
 
 ### Scenario 4: "Just send the push 50 times so it gets through" / "just poll"
 
@@ -568,11 +584,11 @@ Messaging.messaging().token { token, error in
 
 **Pressure**: Take the volume shortcut. It "feels" more reliable and ships faster than understanding APNs headers.
 
-**Reality**: Both are wrong fixes to a header problem. Resending stacks 50 banners and flags you for APNs abuse. Polling drains battery and gets rejected by App Review. APNs already does store-and-forward — the missing pieces are headers, not retries.
+**Reality**: Both are wrong fixes to a header problem. For an offline device APNs keeps only one notification per app, so 50 resends deliver no more than one; online, they can stack 50 banners, and a burst can get your server blocked temporarily. Polling drains battery and stops once the app is suspended. APNs already does store-and-forward — the missing pieces are headers, not retries.
 
 **Correct action**: Reach for the Delivery Levers. Set apns-expiration so APNs holds the push and delivers it when the offline device reconnects. Use apns-collapse-id so updates replace the previous banner instead of stacking. Set apns-priority by urgency. And on 410 Unregistered, delete the dead token server-side so you stop wasting sends.
 
-**Push-back template**: "Sending it 50 times stacks 50 banners and risks abuse flagging — the real fix is two headers. apns-expiration tells APNs to store-and-forward to the offline device, and apns-collapse-id replaces the banner instead of stacking. That's reliable delivery without the spam."
+**Push-back template**: "Sending it 50 times can stack 50 banners, and APNs may block our server for a while — the real fix is two headers. apns-expiration tells APNs to store-and-forward to the offline device, and apns-collapse-id replaces the banner instead of stacking. That's reliable delivery without the spam."
 
 ## Checklist
 
@@ -588,7 +604,7 @@ Before escalating push notification issues:
 - [ ] Tested on a physical device (the Simulator registers against the APNs sandbox on Apple Silicon, but `simctl push` covers only app notifications)
 - [ ] For FCM: APNs auth key uploaded to Firebase Console
 - [ ] For silent push: background mode enabled, priority 5, no alert keys
-- [ ] For rich media: NSE bundle ID prefix matches host app, and serviceExtensionTimeWillExpire calls contentHandler so the attached media is delivered instead of dropped
+- [ ] For rich media: payload has mutable-content and an alert dictionary, tested through APNs rather than `simctl push`, and serviceExtensionTimeWillExpire calls contentHandler so finished changes are delivered
 - [ ] For unreliable delivery: use apns-expiration and apns-collapse-id, not resends or polling; delete 410 Unregistered tokens server-side
 
 ## Resources

@@ -5,23 +5,23 @@ Authoritative design rules for CarPlay apps. Covers app category selection, Appl
 
 ## Overview
 
-**CarPlay is stricter than iOS HIG.** The iPhone HIG is a set of recommendations. CarPlay is a regulated surface with hard rules enforced by Apple during entitlement review. Ignoring them means your entitlement request is rejected before your app ever reaches the App Store.
+**CarPlay is stricter than iOS HIG.** The iPhone HIG is a set of recommendations. CarPlay apps need an entitlement that Apple grants only after reviewing your request against the criteria for the app category, and the Developer Guide states its rules as "must".
 
 **Templates, not custom UI.** CarPlay apps don't draw their own controls. They pick from a fixed set of templates and supply data. iOS renders the UI onto the vehicle's display. Exception: navigation apps draw a map in the base view — and *only* a map.
 
 **Driver distraction is the framing principle.** "CarPlay is designed for drivers to use while they're driving" (CarPlay HIG). Every rule in this document exists to keep eyes on the road.
 
-**Time cost**: 5-15 minutes for category selection + guideline review. 30-60 minutes if you need to redo an app that missed category rules during entitlement review.
+**Time cost**: 5-15 minutes for category selection + guideline review. 30-60 minutes if you need to redo a design that breaks its category's rules.
 
 ## When to Use This Skill
 
 - Choosing which CarPlay app category applies to your app
-- Requesting a CarPlay entitlement (Apple reviews design before approval)
+- Requesting a CarPlay entitlement (Apple reviews the request before granting it)
 - Designing any CarPlay screen, flow, or notification
 - Adding widgets or Live Activities to CarPlay
 - Responding to Apple feedback on CarPlay design
 - Reviewing a CarPlay implementation for HIG compliance
-- Supporting CarPlay Ultra (which requires multitouch-aware layouts)
+- Supporting CarPlay Ultra (every Ultra vehicle has multitouch, which navigation apps can handle)
 
 ## System Requirements
 
@@ -38,12 +38,12 @@ These thoughts mean STOP — you're about to violate a CarPlay rule:
 |---|---|---|
 | "I'll just show a one-time setup screen in CarPlay" | **"All CarPlay flows must be possible without interacting with iPhone."** Your app must be fully configured on iPhone before CarPlay use — the HIG's framing is "If your app requires setup on iPhone, make sure people perform it before the vehicle is in motion." | Dev Guide p.5 (#3) + HIG |
 | "I'll show the message body — it's useful info" | **"Never show the content of messages, texts, or emails on the CarPlay screen."** Sender + group name in title/subtitle only. | Dev Guide p.5 (#6), p.28 |
-| "I'll direct users to finish this on iPhone" | **"Never instruct people to pick up their iPhone to perform a task."** This is the most-cited rule in the Developer Guide. | HIG + Dev Guide p.5 (#2), 2017 Audio Guide p.18 |
+| "I'll direct users to finish this on iPhone" | **"Never instruct people to pick up their iPhone to perform a task."** You can state an error condition, but not in words that ask people to use their iPhone. | HIG + Dev Guide p.5 (#2), 2017 Audio Guide p.18 |
 | "I'll add a settings screen to tweak playback behavior" | **"Don't include features in CarPlay that aren't related to the primary task (e.g. unrelated settings, maintenance features, etc.)."** | Dev Guide p.5 (#4) |
 | "I'll show lyrics below the Now Playing album art" | **"Never show song lyrics on the CarPlay screen."** (Audio apps only.) | Dev Guide p.5 (audio additional rule) |
 | "I'll use a custom view for the selected route" | **"The base view must be used exclusively to draw a map. Do not draw windows, alerts, panels, overlays, or user interface elements in the base view."** All UI goes through templates. | Dev Guide p.7 (nav #2) |
 | "I'll auto-play audio as soon as CarPlay connects" | **"In general, avoid beginning playback automatically unless your app's purpose is to play a single source of audio, or your app is resuming previously interrupted audio."** | HIG + 2017 Audio Guide p.17 |
-| "We can add gamified challenges for long trips" | **"No gaming or social networking."** CarPlay apps must meaningfully help with driving. | Dev Guide p.5 (#5) |
+| "We can add gamified challenges for long trips" | **"No gaming or social networking."** Every flow must also be "meaningful to use while driving". | Dev Guide p.5 (#4, #5) |
 | "I'll use the Now Playing template to show our restaurant menu" | **"Use templates for their intended purpose, and only populate templates with the specified information types …"** | Dev Guide p.5 (#7) |
 | "CarPlay apps are just iOS apps on a second screen" | They are not. Templates are rendered by iOS, not your app. Your app supplies data; iOS handles layout, input hardware abstraction, and screen resolution. | Dev Guide p.12, p.15 |
 
@@ -67,13 +67,13 @@ These apply to **every** CarPlay app, regardless of category. Apple labels them 
 
 7. **Templates as intended.** "Use templates for their intended purpose, and only populate templates with the specified information types (for example, a list template must be used to present a list for selection, album artwork in the now playing screen must be used to show an album cover, etc.)."
 
-Apple separately defines "Additional guidelines" per category (see per-category sections below). The no-lyrics rule for audio apps is the most commonly cited; navigation adds its own 9 rules.
+Apple separately defines "Additional guidelines" per category (see per-category sections below). Audio apps add the no-lyrics rule and, if they also play video, an AirPlay rule; navigation adds its own 9 rules.
 
 ---
 
 ## App Category Selection
 
-CarPlay has **11 app categories**, each with a distinct entitlement and design rulebook. Pick exactly one (EV charging and fueling may be combined, as may audio and video). Source: *Developer Guide* p.4, p.14.
+CarPlay has **11 app categories**, each with a distinct entitlement and design rulebook. Pick exactly one. The guide's only exception for combining categories is EV charging plus fueling (p.4, p.14). An audio app may still offer "a mixture of audio and video playback services" (p.4). WWDC26-212 (2:19) goes further: if your content suits both, include both the audio and video entitlements. The guide's entitlement table (p.14) doesn't list that pair as combinable, so confirm it with Apple in your entitlement request.
 
 The guide does not cover CarPlay automaker apps — "a specific category of app published by automakers" — so they are not counted here.
 
@@ -90,7 +90,7 @@ digraph carplay_category {
     q6 [shape=diamond label="Find/pay for\nparking?"];
     q7 [shape=diamond label="Drive-thru or\nQSR food order?"];
     q8 [shape=diamond label="Dispatch, routing,\nemergency services?"];
-    q9 [shape=diamond label="Task done WHILE\ndriving (NOT a finder)?"];
+    q9 [shape=diamond label="Task that helps with\nthe drive (NOT a finder)?"];
     q10 [shape=diamond label="Voice-first\nconversational AI?"];
     q11 [shape=diamond label="Video playback\n(movies, TV, streaming)?"];
 
@@ -155,7 +155,7 @@ digraph carplay_category {
 
 "To request a CarPlay app entitlement, go to http://developer.apple.com/carplay and provide information about your app, including the category of entitlement that you are requesting. You also need to agree to the CarPlay Entitlement Addendum. Apple will review your request. If your app meets the criteria for the CarPlay app category, Apple will assign a CarPlay app entitlement to your Apple Developer account and notify you." (Dev Guide p.13)
 
-**Implication:** Apple reads your app description and judges whether it actually fits the category. Shoehorning a finder-style app into "driving task" will fail. Apple's category-specific rules below are what they check against.
+**Implication:** Apple reads your app description and judges whether it actually fits the category. A finder-style app doesn't fit "driving task" (p.6 rules it out), so check your app against the category rules below before you apply.
 
 ---
 
@@ -167,6 +167,7 @@ Each subsection lists Apple's published rules verbatim where possible. Source: *
 
 - Use CarPlay framework; the older MediaPlayer-only path (`com.apple.developer.playable-content`) is deprecated (Dev Guide p.68).
 - **Never show song lyrics on the CarPlay screen.**
+- "Audio apps that also provide video playback services in CarPlay must support AirPlay video streaming" (Dev Guide p.5).
 - Don't open an audio session until ready to play — "People expect FM radio to continue to play until they explicitly choose to play an audio stream in your app" (Dev Guide p.30).
 - "In general, avoid beginning playback automatically unless your app's purpose is to play a single source of audio, or your app is resuming previously interrupted audio" (HIG).
 - "When necessary, automatically adjust audio levels, but don't change the overall volume" (HIG).
@@ -328,7 +329,7 @@ From HIG, *Developer Guide* p.30, and *CarPlay Audio App Programming Guide* (Mar
 Source: *Developer Guide* p.28.
 
 - Supported in: communication, EV charging, parking, public safety, and driving task apps.
-- **Not** supported in audio, navigation (route guidance uses the CarPlay framework directly, not UNNotification), quick food ordering, fueling, or voice-based conversational apps.
+- **Not** supported in audio, navigation (route guidance uses the CarPlay framework directly, not UNNotification), quick food ordering, fueling, video, or voice-based conversational apps.
 - Request authorization with the `.carPlay` option:
 
 ```swift
@@ -350,7 +351,7 @@ UNUserNotificationCenter.current().requestAuthorization(options: options) { gran
 Before requesting the CarPlay entitlement or shipping, run through:
 
 ### Category fit
-- [ ] My app fits exactly one CarPlay category (or EV+fueling combined, or audio+video combined)
+- [ ] My app fits exactly one CarPlay category (or EV+fueling combined, or audio+video entitlements per WWDC26-212, confirmed with Apple)
 - [ ] My app is *primarily* designed for that category's purpose (not tacking CarPlay onto an unrelated app)
 - [ ] I've read the category-specific rules for my category
 - [ ] My app launches and is fully usable without any iPhone interaction
@@ -359,6 +360,7 @@ Before requesting the CarPlay entitlement or shipping, run through:
 - [ ] No gaming, no social networking, no unrelated settings
 - [ ] No message/email/text body ever shown on the CarPlay screen
 - [ ] No lyrics (audio apps)
+- [ ] AirPlay video streaming supported (video apps, and audio apps that also play video)
 - [ ] No prompts directing the user to iPhone — not in UI, not in errors
 - [ ] Recording features disabled while CarPlay is active (except navigation and voice-based conversational apps, and then only with the voice control template showing)
 - [ ] Templates used only for their intended purpose
@@ -386,12 +388,12 @@ Before requesting the CarPlay entitlement or shipping, run through:
 
 | Mistake | Why it fails | Fix |
 |---|---|---|
-| Shoehorning a finder app into "driving task" | Driving task apps are for tasks *during* driving, not location finders | Pick the correct category (parking/fueling/EV/QSR) or no CarPlay support |
+| Shoehorning a finder app into "driving task" | Driving task apps are for tasks that *help with* the drive, not location finders | Pick the correct category (parking/fueling/EV/QSR) or no CarPlay support |
 | Building a custom UI with overlays on the map | "The base view must be used exclusively to draw a map." | Use templates (list, alert, navigation alert) for all non-map UI |
 | Showing a setup/login screen on CarPlay launch | All flows must be possible without iPhone interaction | Require iPhone setup before first use; gracefully disable features in CarPlay with a CarPlay-native message |
-| Auto-playing audio on connect | "Avoid beginning playback automatically unless your app's purpose is to play a single source of audio, or your app is resuming previously interrupted audio" | Wait for the user to select content, unless you are resuming interrupted audio or are a single-source app with `UIBrowsableContentSupportsImmediatePlayback` |
+| Auto-playing audio on connect | "Avoid beginning playback automatically unless your app's purpose is to play a single source of audio, or your app is resuming previously interrupted audio" | Wait for the user to select content, unless you are resuming interrupted audio or your app plays a single source |
 | Notification body contains message text | "The contents of the message must never be shown in CarPlay" | Title = sender name, subtitle = group name (if applicable), body empty |
-| Widget endlessly refreshes in CarPlay | Widgets that require ≥ 6 taps/refreshes should be disfavored | `.disfavoredLocations([.carPlay], for: [.systemSmall])` |
+| Widget endlessly refreshes in CarPlay | Widgets that need more than about 6 taps/refreshes should be disfavored | `.disfavoredLocations([.carPlay], for: [.systemSmall])` |
 | Letting users adjust playback audio via absolute volume | "Automatically adjust audio levels, but don't change the overall volume" | Use audio session mixing and ducking; let the car own overall volume |
 | Forgetting to terminate route guidance on native system start | Navigation rule #6 | Handle `mapTemplateDidCancelNavigation`; end session immediately |
 
@@ -400,14 +402,14 @@ Before requesting the CarPlay entitlement or shipping, run through:
 ## Testing Your CarPlay App
 
 - **CarPlay Simulator** — closest match to real-vehicle behavior. Supports screen-size configuration, light/dark content style, and instrument cluster (navigation apps). Two ways to open it:
-  - **Built into Xcode** — open it from Device Hub's **CarPlay Simulator** menu item. It ships inside Xcode as a DeviceKit plugin (`CarPlaySimulator.devicekitplugin`), so there is nothing to download.
-  - **Standalone Mac app** — Xcode → Open Developer Tool → More Developer Tools… downloads the *Additional Tools for Xcode* package; CarPlay Simulator is in the Hardware folder.
+  - **Built into Xcode** — open Device Hub, connect and select the iPhone, then choose **CarPlay Simulator** from the **Device** menu. It ships inside Xcode as a DeviceKit plugin (`CarPlaySimulator.devicekitplugin`), so there is nothing to download.
+  - **Standalone Mac app** — download the *Additional Tools for Xcode* package from More Downloads (developer.apple.com/download/all); CarPlay Simulator is in the Hardware folder.
 
   **Both need a physical iPhone and neither can drive a booted simulator.** Verified structurally (the Xcode 27.3 plugin and standalone app 4.0): both link `MobileDevice.framework` and not CoreSimulator, the plugin skips simulators outright (*"Ignoring device that is a simulator"*), and editing the CarPlay configuration first asks you to *"connect iPhone to the Mac … with a USB cable"*. The Xcode 27.3 release notes list the cable as a known issue: Device Hub's CarPlay support needs the iPhone on USB, not paired over the network, and the iOS Simulator is not supported for CarPlay. This is a scheduling constraint, not a detail: these are the only CarPlay simulation paths, so a device-free testing session cannot happen. Confirm hardware is available before planning one.
 - **No device-free CarPlay display** — neither Device Hub nor `simctl` offers one (verified structurally). The `com.apple.iphonesimulator CarPlayExtraOptions` default found in older notes does nothing: `defaults write` never validates key names, so it exits 0 while nothing reads the key. Do not treat exit 0 as evidence.
-- **Real vehicle or aftermarket head unit** — required for iPhone-locked flows, actual audio-session behavior, Siri, and instrument-cluster displays.
+- **Real vehicle or aftermarket head unit** — required for what only a car shows: the vehicle's own audio interruptions (such as FM radio), Siri in the car, and the car's own instrument cluster hardware. With an aftermarket head unit, choose one with wireless CarPlay so the iPhone can stay cabled to Xcode (Dev Guide p.9).
 
-For navigation-specific testing (cluster configurations, HUD metadata, screen sizes at 748×456 up to 1920×720), see `carplay-navigation-ref.md`. For the CarPlay audio testing loop and debugger-interference gotchas, see `now-playing-carplay.md`. Source: *Developer Guide* p.9, pp.62-63.
+For navigation-specific testing (cluster configurations, HUD metadata, screen sizes at 748×456 up to 1920×720), see `carplay-navigation-ref.md`. For the CarPlay audio testing loop, see `now-playing-carplay.md`. Source: *Developer Guide* p.9, pp.62-63.
 
 ---
 
@@ -425,7 +427,7 @@ For navigation-specific testing (cluster configurations, HUD metadata, screen si
 **WWDC sessions:**
 
 - **WWDC25-216** "Turbocharge your app for CarPlay" — widgets, Live Activities, CarPlay Ultra, multitouch
-- **WWDC22-10016** "Get more mileage out of your app with CarPlay" — EV charging, parking, QSR, driving task
+- **WWDC22-10016** "Get more mileage out of your app with CarPlay" — fueling and driving task categories, CarPlay Simulator
 - **WWDC20-10635** "Accelerate your app with CarPlay" — framework coverage, audio, communication
 - **WWDC18-213** "CarPlay Audio and Navigation Apps" — audio architecture, maneuver model, right-hand-drive / dark mode adaptation
 - **WWDC17-719** "Enabling Your App for CarPlay" — foundational design rules
@@ -439,8 +441,8 @@ For navigation-specific testing (cluster configurations, HUD metadata, screen si
 - `/skill axiom-integration` — App Intents and SiriKit integration for voice-first flows
 - `/skill axiom-design` — general HIG principles (typography, color, Liquid Glass)
 
-**Regulatory backdrop (why CarPlay rules are stricter than iOS):**
+**Driver-distraction guidelines (background, not cited by Apple's guide):**
 
 - NHTSA *Visual-Manual Driver Distraction Guidelines for In-Vehicle Electronic Devices* — the 2-second glance / 12-second total-task rule
 - Alliance of Automobile Manufacturers *Driver Focus-Telematics Guidelines*
-- ISO 15005 — ergonomic principles for transport information and control systems
+- ISO 15005 — ergonomic aspects of transport information and control systems: dialogue management principles

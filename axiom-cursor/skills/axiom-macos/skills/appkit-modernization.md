@@ -8,7 +8,7 @@ Modernizing an existing AppKit app: replacing mouseDown tracking with modern inp
 Use when:
 - An AppKit app overrides `mouseDown` for selection, context menus, drag-and-drop, or text selection
 - Reacting to control interactions (buttons, sliders) without subclassing — control events
-- Full Keyboard Navigation skips views, or the key view loop is stale
+- Keyboard navigation skips views, or the key view loop is stale
 - A status item shows custom windows or transient UI (expanded interface sessions)
 - The app blocks quit, or loses window state across relaunch (state restoration)
 - Adopting the macOS 27 look: concentric corners, interactive Liquid Glass
@@ -37,7 +37,7 @@ Gesture recognizers are the common event-handling language across AppKit, SwiftU
 |----------------------------|-------------|
 | Tracking selection | Observe `selected` on `NSCollectionViewItem`/`NSTableRowView`, or `NSTableViewDelegate`/`NSOutlineViewDelegate` callbacks |
 | Context menus | `NSView.defaultMenu` (class-wide), `NSResponder.menu` (per responder), or `menu(for:)` (per event) |
-| Drag-and-drop from containers | Modern dragging delegate: `tableView(_:pasteboardWriterForRow:)` — return an `NSPasteboardItem`; equivalents on `NSCollectionView`, `NSOutlineView`, `NSBrowser` |
+| Drag-and-drop from containers | Modern dragging delegate: `tableView(_:pasteboardWriterForRow:)` — return an `NSPasteboardItem`; equivalents on `NSCollectionView`, `NSOutlineView`, and `NSBrowser` (`OS27`; keep its write-rows method for macOS 26) |
 | Text selection outside NSTextView | `NSTextSelectionManager` `OS27` — attach to a view + set a text-selection data source for bidirectional selection, drag-and-drop with text, toggling |
 | Custom interactions | Standard `NSGestureRecognizer`s, or your own subclass |
 
@@ -77,7 +77,7 @@ Returning `nil` unconditionally also disables the overlay's own recognizers.
 
 ## Keyboard Navigation
 
-- Full Keyboard Navigation (System Settings > Keyboard) moves focus with Tab/Shift-Tab through the key view loop. Set `window.autorecalculatesKeyViewLoop = true` to recalculate it automatically as views come and go — otherwise you own loop maintenance.
+- Keyboard navigation (System Settings > Keyboard) moves focus with Tab/Shift-Tab through the key view loop. Set `window.autorecalculatesKeyViewLoop = true` to recalculate it automatically as views come and go — otherwise you own loop maintenance.
 - Status items that trigger actions: give the status item's `button` a target and action — Return fires it during keyboard navigation.
 
 ### Status Item Expanded Interface Sessions `OS27`

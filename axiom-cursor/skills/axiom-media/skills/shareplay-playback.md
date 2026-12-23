@@ -58,7 +58,7 @@ That is the entire AVPlayer integration. Keep driving `AVPlayer` through its nor
 
 ## The custom-engine contract
 
-Four required methods on `AVPlaybackCoordinatorPlaybackControlDelegate`, all sharing one overloaded Swift name. There is no rate-change callback — rate is an input you send, not something you're asked to honor.
+Four required methods on `AVPlaybackCoordinatorPlaybackControlDelegate`, all sharing one overloaded Swift name. There is no separate rate-change callback: when the group's rate changes, you get another play command, so apply `playCommand.rate` every time.
 
 Make the engine an `actor` (or otherwise `Sendable`). A plain class engine reached by `await` from a `@MainActor` adapter is a Swift 6 error — *"sending `self.engine` risks causing data races"* — because the call sends a non-`Sendable` value across isolation.
 
@@ -108,13 +108,13 @@ final class EngineAdapter: NSObject, AVPlaybackCoordinatorPlaybackControlDelegat
 
 ```
 anchor = hostClockTime
-       − hostTicks(AVAudioSession.sharedInstance().outputLatency
-                 + AVAudioSession.sharedInstance().ioBufferDuration
-                 + engine.outputNode.presentationLatency
+       − hostTicks(engine.outputNode.presentationLatency   // hardware latency, all platforms
                  + yourRingBufferDepth)
 ```
 
-Skip this and two participants on different routes sit **130–190 ms apart** with a perfectly correct anchor — AirPods add ~150–200 ms, built-in speaker ~10–20 ms. Re-read these on `AVAudioSession.routeChangeNotification` and re-anchor if the total moves; a route change alters the mapping without moving the content.
+`AVAudioSession.outputLatency` (not macOS) also reports the hardware output latency, so subtract one or the other, never both. Don't add `ioBufferDuration` on faith either: the render timestamp may already account for the I/O buffer, so measure on a device first.
+
+Skip this and two participants on different routes (built-in speaker and AirPods, say) sit apart by the difference in their output latencies, with a perfectly correct anchor. Re-read the latency on `AVAudioSession.routeChangeNotification` and re-anchor if the total moves; a route change alters the mapping without moving the content.
 
 **Seek does not imply resume.** If the rate was non-zero, pause and wait for the coordinator to issue another play command. Resuming on your own desynchronizes the group.
 
@@ -134,7 +134,7 @@ Implement only the delegate and you have built a **receive-only adapter**: it fo
 
 ### Item identity
 
-Every command carries `expectedCurrentItemIdentifier`. If it doesn't match what you're playing, the command is stale — ignore it, but **still return** (the async method returning *is* the completion; skipping it hangs the coordinator). Commands also carry `originator`, which is who caused the action.
+Every command carries `expectedCurrentItemIdentifier`. If it doesn't match what you're playing, the command is stale — ignore it, but **still return** (the async method returning *is* the completion; skipping it hangs the coordinator). Commands also carry `originator`, the participant who caused the action; it is `nil` for your own requests and for reapplied commands.
 
 Tell the coordinator about track changes yourself — and mind the second parameter:
 
@@ -199,7 +199,7 @@ let groupItemTime = coordinator.expectedItemTime(atHostTime: CMClockGetTime(CMCl
 
 The header calls this out specifically for ending a `.stallRecovery` suspension — but it is also your **drift probe**, and it costs no network traffic. Sample it on a slow timer to compare where you are against where the group expects you to be.
 
-Startup sync is not the whole job. Independent crystals (±50 ppm) accumulate roughly 12 ms over a four-minute track. Two remedies, and the right one depends on your product: a fractional rate trim (±0.3% is ~5 cents, inaudible) nulls it continuously but **is resampling** — forbidden if you claim bit-perfect output. Otherwise re-anchor at gapless track boundaries, which bounds error at ~15 ms indefinitely with no DSP, and accept one discontinuity inside any single item longer than ~5 minutes.
+Startup sync is not the whole job. Each device's audio clock runs at its own rate, and a 50 ppm difference accumulates 12 ms over a four-minute track. Two remedies, and the right one depends on your product: a fractional rate trim (±0.3% is ~5 cents, inaudible) nulls it continuously but **is resampling** — forbidden if you claim bit-perfect output. Otherwise re-anchor at gapless track boundaries, which bounds the error to one track's drift with no DSP, and accept one discontinuity inside any single item long enough to drift audibly.
 
 ## Swift 6 isolation
 
@@ -214,7 +214,7 @@ It is **not** a general transport, and two constraints matter:
 - It works only with `AVPlayerPlaybackCoordinator`. The header states plainly: *"we exclude AVDelegatingPlaybackCoordinators."* A custom engine cannot use it.
 - It is **mutually exclusive** with a group session on the same coordinator. Connecting to a medium while already connected to a session populates `outError`, and a medium-connected coordinator "is not available to coordinate with a group session."
 
-Only one direction of that exclusivity is documented. `try coordinate(using:)` reports the conflict — it surfaces the failure through `throws`; `coordinateWithSession(_:)` returns `Void` and **cannot** — it predates the medium by eleven OS versions and has no error channel. What it does when the coordinator is already on a medium is undocumented, so don't rely on it failing loudly. Disconnect first by passing `nil` to `coordinate(using:)`, then connect the session.
+Only one direction of that exclusivity is documented. `try coordinate(using:)` reports the conflict — it surfaces the failure through `throws`; `coordinateWithSession(_:)` returns `Void` and **cannot** — it predates the medium and has no error channel. What it does when the coordinator is already on a medium is undocumented, so don't rely on it failing loudly. Disconnect first by passing `nil` to `coordinate(using:)`, then connect the session.
 
 So for SharePlay with a custom engine, `coordinateWithSession` is the only path.
 
@@ -235,7 +235,7 @@ So for SharePlay with a custom engine, `coordinateWithSession` is the only path.
 - [ ] One device stalls — group waits, then recovers via `.stallRecovery`
 - [ ] Incoming phone call — `.audioSessionInterrupted` begins and ends
 - [ ] Scrub on one device — `.userIsChangingCurrentTime`, then group follows the commit
-- [ ] Track change — `transitionToItem` propagates, stale commands ignored
+- [ ] Track change — every device transitions itself (`transitionToItem` doesn't change anyone else's queue), stale commands ignored
 - [ ] Rate change (0.5×, 2×) propagates
 - [ ] Mid-session route change — AirPods connect during playback (the most common real-world desync)
 - [ ] Long session — still in sync at minute 40, not just at start

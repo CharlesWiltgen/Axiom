@@ -708,7 +708,7 @@ entity.playAudio(backgroundMusic)
 - **100-1000 entities**: Monitor with RealityKit debugger
 - **1000+ entities**: Use instancing and LOD strategies
 
-### Instancing
+### Shared Resources and Instancing
 
 ```swift
 // Share mesh and material across many entities
@@ -722,7 +722,7 @@ for i in 0..<1000 {
 }
 ```
 
-RealityKit automatically batches entities with identical mesh and material resources.
+Sharing saves load time and memory, not draw calls: RealityKit issues a draw call for each mesh. To cut draw calls, merge nearby meshes that share a material. For many copies of one mesh, use one entity with `MeshInstancesComponent` (GPU instancing) instead of an entity per copy.
 
 ### Component Churn
 
@@ -786,8 +786,9 @@ let thermalToken = NotificationCenter.default.addObserver(of: ProcessInfo.self,
 
 Use Xcode's RealityKit debugger:
 - **Entity Inspector**: View entity hierarchy and components
-- **Statistics Overlay**: Entity count, draw calls, triangle count
 - **Physics Visualization**: Show collision shapes
+
+In an `ARView`, `debugOptions.insert(.showStatistics)` overlays frame rate, CPU time per frame, meshes, draw calls, triangles, vertices and memory. It doesn't show an entity count.
 
 ---
 

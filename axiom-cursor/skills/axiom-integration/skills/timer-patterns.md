@@ -24,7 +24,7 @@ Timer-related crashes are among the hardest to diagnose because they're often in
 | Scrolling survival | Only in `.common` mode | Always (no RunLoop dependency) | Always (no RunLoop dependency) |
 | Precision | Low (RunLoop coalescing) | High (GCD scheduling) | Medium (clock-dependent) |
 | Lifecycle complexity | Low (invalidate + nil) | High (state machine, 4 crash patterns) | Low (task cancellation) |
-| iOS version | 2.0+ | 8.0+ (GCD) | 16.0+ |
+| Where it lives | Foundation | Dispatch | swift-async-algorithms package, not the SDK |
 | Use case | UI updates on main thread | Background work, precise timing, custom queues | Modern async code, structured concurrency |
 
 ### Quick Decision
@@ -37,7 +37,7 @@ Need precise timing or background queue?
 ├─ Yes → DispatchSourceTimer (with SafeDispatchTimer wrapper)
 │
 Writing modern async/await code?
-├─ Yes → AsyncTimerSequence (ContinuousClock.timer)
+├─ Yes → AsyncTimerSequence (swift-async-algorithms package)
 │
 Need Combine integration?
 └─ Yes → Timer.publish
@@ -76,6 +76,8 @@ let timer = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in
 RunLoop.main.add(timer, forMode: .common)
 ```
 
+The timer block is `@Sendable`, so in a `@MainActor` type (any view controller) the Swift 6 compiler warns that `updateProgress()` is called from a nonisolated context. The main run loop fires the block on the main thread, so `MainActor.assumeIsolated { self?.updateProgress() }` is correct there and clears the warning.
+
 ### ✅ Fixed — Combine Timer survives scrolling
 
 ```swift
@@ -95,7 +97,7 @@ Timer.publish(every: 1.0, tolerance: 0.1, on: .main, in: .common)
 | Mode | When Active | Timer Fires? |
 |------|-------------|--------------|
 | `.default` | Normal interaction | Yes |
-| `.tracking` | During scrolling | Only if added to `.common` |
+| `.tracking` (UIKit; `.eventTracking` in AppKit) | During scrolling | Only if added to `.common` or to this mode |
 | `.common` | Pseudo-mode: includes `.default` + `.tracking` | Yes (always) |
 
 ---
@@ -234,17 +236,28 @@ func cleanup() {
 #### ✅ Safe
 
 ```swift
+var isSuspended = false
+
+func pauseTimer() {
+    guard let timer, !isSuspended else { return }
+    timer.suspend()
+    isSuspended = true
+}
+
 func cleanup() {
-    // Resume before releasing
-    timer?.resume()
+    // Resume before releasing, but only if suspended: resuming a running source traps (Crash 4)
+    if isSuspended {
+        timer?.resume()
+        isSuspended = false
+    }
     timer?.cancel()
-    timer = nil  // Safe now — the suspension was consumed above
+    timer = nil  // Safe now — no suspension is outstanding
 }
 ```
 
 ### Crash 4: Over-Resume
 
-`resume()` is not "start the timer" — it consumes a suspension. Calling it on a source with nothing suspended (suspend count already 0) underflows the count and libdispatch terminates the process with `Over-resume of an object`. Cancellation is a separate axis: `cancel()` ends the timer's firing for good, but it does not touch the suspend count, so an `isCancelled` flag does not make `resume()` safe.
+`resume()` is not "start the timer" — it consumes a suspension. Calling it on an activated source with nothing suspended (suspend count already 0) underflows the count and libdispatch terminates the process with `Over-resume of an object`. Cancellation is a separate axis: `cancel()` ends the timer's firing for good, but it does not touch the suspend count, so an `isCancelled` flag does not make `resume()` safe.
 
 #### ❌ Crash
 
@@ -298,7 +311,8 @@ final class SafeDispatchTimer {
         timer = DispatchSource.makeTimerSource(queue: queue)
     }
 
-    func schedule(interval: TimeInterval, handler: @escaping () -> Void) {
+    // @Sendable: the handler runs on `queue`, so it can't inherit the caller's actor (Part 5)
+    func schedule(interval: TimeInterval, handler: @escaping @Sendable () -> Void) {
         guard state == .idle else { return }
         timer.schedule(deadline: .now() + interval, repeating: interval)
         timer.setEventHandler(handler: handler)
@@ -346,13 +360,14 @@ final class SafeDispatchTimer {
 ### Usage
 
 ```swift
-class BackgroundPoller {
+@MainActor
+final class BackgroundPoller {
     private var timer: SafeDispatchTimer?
 
     func start() {
         timer = SafeDispatchTimer()
         timer?.schedule(interval: 5.0) { [weak self] in
-            self?.fetchData()
+            Task { await self?.fetchData() }  // fetchData() is async
         }
     }
 
@@ -405,21 +420,25 @@ timer.setEventHandler { [weak self] in
 }
 ```
 
+Use this form only in a type that isn't actor-isolated and whose `count` is touched only on `timerQueue`. In a `@MainActor` type it compiles without a warning, but the handler inherits the main actor and traps when it runs on `timerQueue`. There, mark the handler `@Sendable` as shown in the next section; the compiler then rejects main-actor state such as `self.count` in the handler.
+
 ### Main Queue for UI Updates
 
-If your timer handler updates UI, dispatch to main:
+If your timer handler updates UI, dispatch to main. In a `@MainActor` type (a view controller, for example), mark the handler `@Sendable` and make the background work `nonisolated`:
 
 ```swift
 let timer = DispatchSource.makeTimerSource(queue: timerQueue)
-timer.setEventHandler { [weak self] in
-    guard let result = self?.computeResult() else { return }
+timer.setEventHandler { @Sendable [weak self] in
+    guard let result = self?.computeResult() else { return }  // nonisolated func
     DispatchQueue.main.async {
         self?.updateUI(with: result)
     }
 }
 ```
 
-**The enclosing type must be main-actor-isolated** (a view controller or any `@MainActor` type — UIKit's classes are). Under Swift 6 a plain non-`Sendable` class cannot hand `self` to that `@Sendable` main-queue closure: the compiler rejects it with `sending 'self' risks causing data races`. Annotate the type `@MainActor` and keep the UI work inside it, or hop by sending a `Sendable` payload instead of `self`.
+**Without `@Sendable` this compiles and then crashes.** `setEventHandler` doesn't mark its handler `@Sendable`, so a closure written in a `@MainActor` type inherits the main actor. In the Swift 6 language mode the compiler adds a check at the start of the closure, and it traps when the closure runs on `timerQueue`. With `@Sendable`, the same mistakes are compile errors. (If the timer has no background work, create it with `queue: .main` and call the main-actor methods directly.)
+
+A plain non-`Sendable` class can't use this block: the compiler rejects the handler with `capture of 'self' with non-Sendable type '…' in a '@Sendable' closure`. Removing `@Sendable` only moves the error to the main-queue closure (`sending 'self' risks causing data races`). Make the type `@MainActor`, or send a `Sendable` payload instead of `self`.
 
 ---
 
@@ -432,7 +451,8 @@ timer.setEventHandler { [weak self] in
 | Releasing a suspended source (including after `cancel()`) | Production crash — `Release of a suspended object` | `resume()` before the last reference goes away |
 | Timer on `.global()` queue | Race conditions with the rest of your code | Dedicated serial queue |
 | Force-unwrapping timer | Crash if timer already cancelled | Optional check or state enum |
-| Not clearing event handler before cancel | Potential retain cycle | `timer.setEventHandler(handler: nil)` then cancel |
+| Main-actor closure as the handler of a background-queue source | Swift 6 executor-check trap on the first fire | Mark the handler `@Sendable`, then hop to the main actor |
+| Strong `self` in the event handler, never cancelled | Retain cycle — deinit never called | `[weak self]`; `cancel()` also releases the handler |
 | Timer retains target (selector API) | Memory leak — deinit never called | Use block API with `[weak self]` |
 | Creating timer without invalidating previous | Timer accumulation, CPU waste | Always invalidate/cancel before creating new |
 | Timer on background thread without RunLoop | Timer silently never fires | Timer requires a RunLoop — use DispatchSourceTimer or AsyncTimerSequence for background work |
@@ -463,7 +483,7 @@ timer.setEventHandler { [weak self] in
 
 **Expected with skill**: Recognize the crash signature as a DispatchSourceTimer state machine violation. All 4 crash patterns are deterministic — they happen every time the specific state transition occurs. The "intermittent" appearance comes from the state transition being timing-dependent, not the crash itself. Apply SafeDispatchTimer wrapper.
 
-**Anti-pattern without skill**: Shipping without fix → crash rate compounds with user count → crash appears in App Store review metrics → rejection risk.
+**Anti-pattern without skill**: Shipping without fix → crash count grows with user count → App Review can reject under Guideline 2.1 if a reviewer hits it.
 
 **Pushback template**: "This crash is deterministic — it happens every time the timer is in a specific state. The 'intermittent' part is just the timing of when that state occurs. SafeDispatchTimer is a drop-in replacement that eliminates all 4 crash patterns. It's a 15-minute fix that prevents a production crash."
 
@@ -475,7 +495,7 @@ timer.setEventHandler { [weak self] in
 
 **Pressure**: "invalidate() is the standard cleanup pattern. It's in every tutorial."
 
-**Expected with skill**: Recognize the retain cycle: `Timer.scheduledTimer(timeInterval:target:selector:)` retains its target. If the target is `self` (the view controller), and the view controller holds a strong reference to the timer, you have a retain cycle. `deinit` never gets called because the timer keeps `self` alive. Solution: use `[weak self]` with the block API, and invalidate in `viewWillDisappear` (not `deinit`).
+**Expected with skill**: Recognize the retain cycle: `Timer.scheduledTimer(timeInterval:target:selector:)` retains its target until the timer is invalidated, and the run loop retains the timer. If the target is `self` (the view controller), `deinit` never gets called because the timer keeps `self` alive, even when the view controller holds the timer weakly. Solution: use `[weak self]` with the block API, and invalidate in `viewWillDisappear` (not `deinit`).
 
 **Anti-pattern without skill**: Timer retains self → deinit never called → invalidate never called → timer keeps firing → memory leak + accumulating timers → eventual crash or battery drain.
 
@@ -485,7 +505,7 @@ timer.setEventHandler { [weak self] in
 
 ## Related Skills
 
-- `skills/timer-patterns-ref.md` — API reference for Timer, DispatchSourceTimer, Combine Timer.publish, AsyncTimerSequence with lifecycle diagrams and platform availability
+- `skills/timer-patterns-ref.md` — API reference for Timer, DispatchSourceTimer, Combine Timer.publish, AsyncTimerSequence with lifecycle diagrams and LLDB commands
 - `axiom-performance (skills/memory-debugging.md)` — Timer as Pattern 1 memory leak (Timer retains target, RunLoop retains Timer)
 - `axiom-performance (skills/energy.md)` — Timer as energy drain pattern (tolerance, coalescing, event-driven alternatives)
 

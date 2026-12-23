@@ -50,7 +50,7 @@ No dSYMs required. No Xcode CLT symbolication. No network calls. Pass the JSONL,
 **Token:** Locate a token — never ask the user to paste one, never commit it, never log it, never include it in output. Lookup order:
 
 1. `SENTRY_AUTH_TOKEN` environment variable
-2. `[auth] token` in `~/.sentryclirc`, then a project-local `.sentryclirc`
+2. `[auth] token` in the closest project `.sentryclirc` (search upward from the working directory), then `~/.sentryclirc` — the order the Sentry CLI uses
 3. Ask the user where their token lives (a path or env-var name — not the value)
 
 **Verify scope before the corpus fetch.** Finding *a* token is not finding a *usable* one: reading issues needs `event:read`, and `.sentryclirc` tokens are often CI tokens scoped `org:ci` (symbol uploads only) that cannot read issues at all. One cheap probe turns "confusing partial failure" into "wrong token":
@@ -98,7 +98,7 @@ The list response already carries what the ranking pass needs per issue: `culpri
 For each issue that needs frames, fetch its most recent event:
 
 ```
-GET https://sentry.io/api/0/issues/{issue_id}/events/latest/
+GET https://sentry.io/api/0/organizations/{org}/issues/{issue_id}/events/latest/
 Authorization: Bearer $SENTRY_AUTH_TOKEN
 ```
 
@@ -115,10 +115,13 @@ From the response, extract:
 | `firstSeen`, `lastSeen` | `impact.first_seen`, `impact.last_seen` |
 | `tags.release` (single value — see below) | `versions.affected`, `versions.min`, `versions.max` |
 | `tags.os.version` (single value — see below) | `os.versions`; `tags.os.name` → `os.platform` |
-| `entries[type=exception].values[0].type` | `exception.type` |
-| `entries[type=exception].values[0].mechanism.meta.signal.name` | `exception.signal` |
-| `entries[type=exception].values[0].mechanism.meta.mach_exception.exception_name` | `exception.mach_exception` |
-| `entries[type=threads].values` or `entries[type=exception].values[0].stacktrace` | `threads[]` |
+| `entries[type=exception].data.values[0].mechanism.meta.mach_exception.name` (`EXC_BAD_ACCESS`), else `entries[type=exception].data.values[0].type` | `exception.type` |
+| For `EXC_BAD_ACCESS` with `entries[type=exception].data.values[0].mechanism.meta.mach_exception.code` = `1`: the text `KERN_INVALID_ADDRESS`, then ` at ` and `mechanism.data.relevant_address` when present (absent for address 0) | `exception.subtype` |
+| `entries[type=exception].data.values[0].mechanism.meta.signal.name` | `exception.signal` |
+| Hex termination code (`0x8badf00d`, `0xdead10cc`) and its namespace, when the event carries them; never the Mach exception name | `termination.code`, `termination.namespace` |
+| `entries[type=threads].data.values` or `entries[type=exception].data.values[0].stacktrace` | `threads[]` |
+
+**`exception.subtype`:** Sentry sends the kernel code as a number, but the `bad_memory_access` rule matches the text `KERN_INVALID_ADDRESS`. Leave the subtype empty and an ordinary `EXC_BAD_ACCESS` comes back `unclassified`. Code `2` (`KERN_PROTECTION_FAILURE`) comes back `unclassified` even when mapped: the `stack_overflow` rule also needs the thread's stack pointer, which NormalizedReport has no field for. Check those stacks for deep recursion by hand.
 
 **Frames:** Sentry frames are **bottom-up** (outermost frame first). Reverse them to get top-down (crashed frame first), matching the NormalizedReport convention. For each frame: `module`/`package` → `image`, `function` → `symbol`, `inApp` → `in_app`.
 
@@ -162,10 +165,12 @@ ASC's crash numbers are counts, not grouped issues with frames (`metrics_build_b
 ```json
 { "provider": "asc", "issue_id": "...", "title": "...", "kind": "crash",
   "impact": { "users": 1, "events": 1 }, "frames_unavailable": true,
-  "exception": { "mach_exception": "0x8badf00d" }, "threads": [] }
+  "termination": { "namespace": "FRONTBOARD", "code": "0x8badf00d" }, "threads": [] }
 ```
 
-The `triage` subcommand classifies minimal reports using exception codes only (reduced confidence) rather than skipping them. Document the reduced confidence in the triage report.
+`0x8badf00d` needs its `namespace` (`FRONTBOARD`, `SPRINGBOARD`, or `ASSERTIOND`): the watchdog rule matches on both, and the code alone comes back `unclassified`. `0xdead10cc` matches on the code alone.
+
+The `triage` subcommand classifies minimal reports using exception and termination codes only (reduced confidence) rather than skipping them. Document the reduced confidence in the triage report.
 
 ## NormalizedReport shape
 
@@ -239,7 +244,7 @@ Hang events do not carry an `exception` or `termination` block — those fields 
 ```json
 { "provider": "asc", "issue_id": "ASC-001", "kind": "crash",
   "impact": { "users": 12, "events": 30 }, "frames_unavailable": true,
-  "exception": { "mach_exception": "0x8badf00d" }, "threads": [] }
+  "termination": { "namespace": "FRONTBOARD", "code": "0x8badf00d" }, "threads": [] }
 ```
 
 **Key points:**
@@ -248,7 +253,7 @@ Hang events do not carry an `exception` or `termination` block — those fields 
 - `crashed_thread` is the `index` value of the crashed thread — 0 for main thread. This is not an array position; the adapter resolves it.
 - Thread objects carry no `name` field. The main thread is identified by `index: 0`; Sentry thread names are not mapped.
 - `in_app` per frame is the primary app-vs-system signal. It comes from Sentry's `inApp`. Do not derive it from image-name substrings when the provider already supplies it.
-- `mach_exception` carries the hex code (`0xdead10cc`, `0x8badf00d`). The adapter normalizes it to lowercase `0x…` form before matching rules — uppercase input is handled automatically.
+- `mach_exception` carries a hex termination code (`0xdead10cc`), not a Mach exception name such as `EXC_BAD_ACCESS`, which goes in `exception.type`. It is only a fallback for an empty `termination.code`. The adapter normalizes it to lowercase `0x…` form before matching rules — uppercase input is handled automatically.
 - Frames are **top-down** in NormalizedReport (index 0 = top of stack, closest to the crash).
 
 ## Reading the TriageResult
@@ -274,7 +279,7 @@ Hang events do not carry an `exception` or `termination` block — those fields 
 | `pattern_confidence` | `high`, `heuristic`, or `low` — how certain the crash/hang rule engine is (`heuristic` = pattern matched but evidence is indirect) |
 | `pattern_rule_id` | The classification rule that fired (e.g., `R-swift-unwrap-01`, `H-idle-runloop-01`) |
 | `cluster_key` | Mechanical signature grouping this issue with similar ones |
-| `cluster_confidence` | `high` = top app frames; `low` = system-frame fallback (treat as a bag, not a cluster) |
+| `cluster_confidence` | `high` = top app frames; `low` = system-frame fallback, or no frames at all (treat as a bag, not a cluster) |
 | `noise_flags` | Array of `{class, rule_id, deprioritize_safety, reason}` — empty means real-bug candidate |
 | `enrichment` | Cross-skill pointers (e.g., axiom-data for 0xdead10cc + DB frames). **Omitted** when no enrichment applies — i.e. on most issues |
 | `top_frames` | Top 5 frames of the crashed thread, as `"image symbol"` strings. **Omitted** when the crashed thread has no frames — e.g. a TestFlight submission with no crash log, emitted with `frames_unavailable: true` and no `threads[]`. Don't expect it on every issue |
@@ -308,13 +313,13 @@ An `anr_idle_runloop` issue always carries `anr_suspension_false_positive` noise
 
 ## Semantic family-merge
 
-The `cluster_key` is a mechanical, exact-signature grouping. High-confidence clusters are conservative by design — they never over-merge; `cluster_confidence: low` (`|sys:`) keys are flagged bags, not merges. The agent's job is to merge mechanical clusters that share a root cause and to split bags.
+The `cluster_key` is a mechanical, exact-signature grouping. A high-confidence key is built from up to three app-frame symbols, so it can still over-merge: an unsymbolicated app frame falls back to its image name, and a lone `main` or `App.$main` frame says nothing about the cause. Check `top_frames` before trusting such a cluster. `cluster_confidence: low` keys (`|sys:`, or an empty signature when there are no frames) are flagged bags, not merges. The agent's job is to merge mechanical clusters that share a root cause and to split bags.
 
 **Merge strategy:**
 
 1. Read `cluster_key`, `cluster_confidence`, `pattern_tag`, and `top_frames` together for each cluster.
 2. Merge clusters when: same `pattern_tag` + overlapping `top_frames` + plausible shared root cause (e.g., two nil-unwrap clusters that differ only in call site).
-3. **Split `cluster_confidence: low` (marked `|sys:`) bags.** A system-frame fallback cluster lumps together unrelated issues under the same top syscall. Inspect individual `top_frames` and `pattern_tag` to split into real families. Do not present a `|sys:` cluster as a single coherent crash family.
+3. **Split `cluster_confidence: low` bags** (usually marked `|sys:`). A system-frame fallback cluster lumps together unrelated issues under the same top syscall. Inspect individual `top_frames` and `pattern_tag` to split into real families. Do not present a `|sys:` cluster as a single coherent crash family.
 4. Seed merges with the full frame list in `top_frames`, not just `cluster_key`.
 5. To test whether a family involves a vendored SPM package, grep its **source filenames**, not the package or library name — statically linked packages surface as app-binary frames carrying the package's filenames, so the package name never appears (see testflight-triage, Reading the Stack Trace).
 
@@ -351,10 +356,12 @@ The pipeline ends at the ranked report — it resolves nothing. When you do clos
 
 **Closing issues does not move the crash-free rate.** Release Health computes crash-free sessions/users from session envelopes the SDK sends; issue `status` is a workflow field on the issue stream, and nothing connects the two. Bulk-resolving N issues changes the board from 70 rows to 47 and changes the metric by zero. When someone asks you to close issues to improve the number before a demo or review, that is the fact to lead with — the request does not achieve its own goal, which settles it faster than any argument about correctness.
 
+Updating an issue needs a token with `event:write` or `event:admin`; the `event:read` token used for triage can't do it.
+
 ```bash
 curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"status":"resolved","statusDetails":{"inRelease":"<pkg>@<ver>+<build>"}}' \
-  "https://sentry.io/api/0/issues/<numericID>/"
+  "https://sentry.io/api/0/organizations/<org>/issues/<numericID>/"
 ```
 
 Re-read the issue afterward to confirm the status actually changed — the PUT's own echo is not proof it applied.
@@ -363,9 +370,11 @@ Re-read the issue afterward to confirm the status actually changed — the PUT's
 
 ```bash
 curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"status":"ignored","statusDetails":{"ignoreUntilEscalating":true}}' \
-  "https://sentry.io/api/0/issues/<numericID>/"
+  -d '{"status":"ignored","substatus":"archived_until_escalating"}' \
+  "https://sentry.io/api/0/organizations/<org>/issues/<numericID>/"
 ```
+
+Send the `substatus`. Without it Sentry archives the issue forever, and it never comes back on its own.
 
 `archived_until_escalating` clears the default unresolved stream while asserting only "not working this now" — never the false claim "this is fixed" — and Sentry resurfaces it on its own if volume climbs. Resolving an issue that is still taking events instead flips it back as a `regressed` substatus, so a close under deadline pressure tends to reappear as a fresh regression at the worst moment.
 

@@ -101,7 +101,7 @@ struct MyWidgetView: View {
 
 ```swift
 // Main app — prefetch and save
-func updateWidgetData() async {
+func updateWidgetData() async throws {
     let data = try await fetchFromAPI()
     let shared = UserDefaults(suiteName: "group.com.myapp")!
     shared.set(data, forKey: "widgetData")
@@ -111,7 +111,13 @@ func updateWidgetData() async {
 
 // Widget TimelineProvider — read from shared storage
 struct Provider: TimelineProvider {
-    func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> ()) {
+    func placeholder(in context: Context) -> SimpleEntry { SimpleEntry(date: Date(), data: "--") }
+
+    func getSnapshot(in context: Context, completion: @escaping (SimpleEntry) -> ()) {
+        completion(SimpleEntry(date: Date(), data: "Sample"))
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<SimpleEntry>) -> ()) {
         let shared = UserDefaults(suiteName: "group.com.myapp")!
         let data = shared.string(forKey: "widgetData") ?? "No data"
 
@@ -130,20 +136,31 @@ Yes, but with important caveats:
 
 ```swift
 struct Provider: TimelineProvider {
-    func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> ()) {
+    func placeholder(in context: Context) -> SimpleEntry { SimpleEntry(date: Date(), data: "--") }
+
+    func getSnapshot(in context: Context, completion: @escaping (SimpleEntry) -> ()) {
+        completion(SimpleEntry(date: Date(), data: "Sample"))
+    }
+
+    // @Sendable lets the Task capture completion under Swift 6
+    func getTimeline(in context: Context, completion: @escaping @Sendable (Timeline<SimpleEntry>) -> ()) {
         Task {
-            // ✅ Network requests ARE allowed here
-            let data = try await fetchFromAPI()
+            // ✅ Network requests ARE allowed here. Always call completion, even on failure.
+            let data = (try? await fetchFromAPI()) ?? cachedValue()
             let entry = SimpleEntry(date: Date(), data: data)
-            completion(Timeline(entries: [entry], policy: .atEnd))
+            completion(Timeline(entries: [entry], policy: .after(Date(timeIntervalSinceNow: 30 * 60))))
         }
+    }
+
+    private func cachedValue() -> String {
+        UserDefaults(suiteName: "group.com.myapp")?.string(forKey: "widgetData") ?? "No data"
     }
 }
 ```
 
 **Constraints**:
 - **No published timeout** - Apple states no time budget for `getTimeline()`; the documented minimum cadence is ~5 minutes between entries, so cache expensive work in the main app rather than doing it in the provider
-- **No background sessions** - Can't download large files
+- **An inline request may not finish** - The system can halt the extension first. Apple recommends a background `URLSession` request instead; its events arrive in the widget extension through `.onBackgroundURLSessionEvents(matching:_:)` on the widget configuration
 - **Battery cost** - Every timeline reload uses battery
 - **Not guaranteed** - May fail on poor connections
 
@@ -225,7 +242,7 @@ func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) ->
 }
 ```
 
-**Why it's bad**: This is *fake* freshness, and the budget reasoning is subtler than it looks. All 60 entries come from one fetch, so they show the **same** stale value — entries are pre-rendered snapshots, not refetch points, and only **reloads** (each `getTimeline()` call) count against the 40-70/day budget. With `.atEnd`, this timeline is actually ~1 reload/hour (within budget). The real trap is the next instinct: making the value *actually* update every minute via `policy: .after(60s)`, which forces ~1,440 reloads/day and exhausts the budget within ~1 hour — after which the widget freezes for the rest of the day.
+**Why it's bad**: This is *fake* freshness, and the budget reasoning is subtler than it looks. All 60 entries come from one fetch, so they show the **same** stale value — entries are pre-rendered snapshots, not refetch points, and only **reloads** (each `getTimeline()` call) count against the 40-70/day budget. With `.atEnd`, this timeline is actually ~1 reload/hour (within budget), though Apple asks for entries at least about 5 minutes apart. The real trap is the next instinct: making the value *actually* update every minute with a policy of `.after` one minute from now. That asks for ~1,440 reloads/day against a budget of 40-70, and WidgetKit enforces a minimum interval between reloads, so most of them never happen.
 
 ### ✅ GOOD Code
 
@@ -290,7 +307,7 @@ struct ThermostatProvider: ControlValueProvider {
     }
 
     var previewValue: ThermostatValue {
-        ThermostatValue(temperature: 72) // Instant fallback
+        ThermostatValue(temperature: 72) // Shown only in the controls gallery
     }
 }
 
@@ -309,7 +326,7 @@ struct ThermostatControl: ControlWidget {
 }
 ```
 
-**Pattern**: Use `ControlValueProvider` for async data, provide instant `previewValue` fallback.
+**Pattern**: Use `ControlValueProvider` for async data. `previewValue` is what the controls gallery shows, not a loading fallback; if the live source is slow, return a cached value from `currentValue()`.
 
 ---
 
@@ -323,23 +340,15 @@ struct ThermostatControl: ControlWidget {
 - Widget doesn't appear in widget picker/gallery
 - Can't add to Home Screen
 
-### ❌ BAD Code
+### Common causes
 
-```swift
-@main
-struct MyWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "MyWidget", provider: Provider()) { entry in
-            MyWidgetView(entry: entry)
-        }
-        .configurationDisplayName("My Widget")
-        .description("Shows data")
-        // ❌ MISSING: supportedFamilies() — widget won't appear!
-    }
-}
-```
+1. The app hasn't been launched since it was installed. Its widgets appear in the gallery only after the first launch.
+2. The widget isn't listed in the extension's `WidgetBundle`. An extension has one `@main`, so a second widget must go in the bundle.
+3. `supportedFamilies(_:)` lists only families the placement doesn't offer, such as accessory families when you look in the Home Screen gallery.
+4. The extension isn't embedded in the app: check the app target's "Embed Foundation Extensions" build phase and the target dependency.
+5. The extension's deployment target is higher than the device's OS version.
 
-**Why it fails**: Without supportedFamilies(), system doesn't know which sizes to offer.
+Omitting `supportedFamilies(_:)` doesn't hide a widget (Xcode's own template omits it), but declare it so users are offered only the sizes you designed. Leave the extension's "Skip Install" = YES, the setting for anything embedded in an app; NO can turn your app archive into a generic one (TN3110).
 
 ### ✅ GOOD Code
 
@@ -352,15 +361,10 @@ struct MyWidget: Widget {
         }
         .configurationDisplayName("My Widget")
         .description("Shows data")
-        .supportedFamilies([.systemSmall, .systemMedium]) // ✅ Required
+        .supportedFamilies([.systemSmall, .systemMedium]) // ✅ Only sizes you designed
     }
 }
 ```
-
-**Other common causes**:
-- Widget target's "Skip Install" set to YES (should be NO)
-- Widget extension not added to app's "Embed App Extensions"
-- Clean build folder needed (`Cmd+Shift+K`)
 
 ---
 
@@ -370,6 +374,7 @@ struct MyWidget: Widget {
 Widget/Extension Issue?
 │
 ├─ Widget not appearing in gallery?
+│  ├─ Launch the app once after installing it
 │  ├─ Check WidgetBundle registered in @main
 │  ├─ Verify supportedFamilies() includes intended families
 │  └─ Clean build folder, restart Xcode
@@ -380,7 +385,7 @@ Widget/Extension Issue?
 │  │  └─ Intent-driven (interactive) widget? → .never is correct;
 │  │     system auto-reloads after perform(), app reloads on data change
 │  ├─ Budget exhausted? (too frequent reloads)
-│  │  └─ Increase interval between entries (15-60 min)
+│  │  └─ Increase interval between reloads (15-60 min)
 │  └─ Manual reload
 │     └─ WidgetCenter.shared.reloadAllTimelines()
 │
@@ -408,7 +413,7 @@ Widget/Extension Issue?
 └─ Control Center control unresponsive?
    ├─ Async operation blocking UI?
    │  └─ Use ControlValueProvider with async currentValue()
-   └─ Provide previewValue for instant fallback
+   └─ Slow source? Return a cached value from currentValue()
 ```
 
 ---
@@ -458,7 +463,7 @@ Before debugging any widget or extension issue, complete this checklist:
 ## Control Center Widget Checklist
 
 - ☐ **ControlValueProvider for async data**
-- ☐ **previewValue provides instant fallback**
+- ☐ **currentValue() returns quickly, from a cache if the source is slow** (`previewValue` is only for the controls gallery)
 - ☐ **App Intent perform() is async**
 - ☐ **No blocking network/database calls in views**
 
@@ -494,7 +499,7 @@ Before debugging any widget or extension issue, complete this checklist:
 #### Step 1: Verify App Groups (30 min)
 
 ```swift
-// Add logging to BOTH app and widget
+// Add logging to BOTH app and widget (print shows only while Xcode is attached; use Logger for production builds)
 let group = "group.com.myapp.production" // Must match exactly
 let container = FileManager.default.containerURL(
     forSecurityApplicationGroupIdentifier: group
@@ -513,9 +518,9 @@ shared.set(Date(), forKey: "lastUpdate")
 #### Step 2: Check Container Paths
 
 ```bash
-# Device logs — Device Hub → select device → Diagnostic reports panel
-# Filter: Your app bundle ID
-# Look for: Container path mismatches
+# Console.app → select the device → Start streaming
+# Filter: your Logger subsystem, or the app and widget extension process names
+# Look for: container path mismatches (Device Hub's diagnostic reports hold crash logs, not these messages)
 ```
 
 Common issues:
@@ -567,7 +572,7 @@ Root cause: App Groups configuration mismatch between app and widget extension i
 
 Fix: Updated both targets to use identical group identifier, added logging to prevent recurrence
 
-Timeline: Hotfix submitted to App Store review (24-48h)
+Timeline: Hotfix submitted to App Review (typically 90% of submissions reviewed in under 48 hours)
 
 Workaround for users: Force-quit app and relaunch (triggers widget refresh)
 ```
@@ -611,16 +616,18 @@ struct LightControl: ControlWidget {
 // 1. Value Provider for async state
 struct LightProvider: ControlValueProvider {
     func currentValue() async throws -> LightValue {
-        // Async fetch from HomeKit/server
-        let isOn = try await HomeManager.shared.fetchLightState()
-        return LightValue(isOn: isOn)
+        // Instant: last known state. The app keeps it fresh and calls
+        // ControlCenter.shared.reloadControls(ofKind: "Light") when it changes.
+        let shared = UserDefaults(suiteName: "group.com.myapp")!
+        if let isOn = shared.object(forKey: "lastKnownLightState") as? Bool {
+            return LightValue(isOn: isOn)
+        }
+        // Nothing cached yet: async fetch from HomeKit/server
+        return LightValue(isOn: try await HomeManager.shared.fetchLightState())
     }
 
-    var previewValue: LightValue {
-        // Instant fallback from cache
-        let shared = UserDefaults(suiteName: "group.com.myapp")!
-        return LightValue(isOn: shared.bool(forKey: "lastKnownLightState"))
-    }
+    // Shown only before the control is added (controls gallery): the off state
+    var previewValue: LightValue { LightValue(isOn: false) }
 }
 
 struct LightValue {
@@ -638,8 +645,13 @@ struct ToggleLightIntent: SetValueIntent {
         let shared = UserDefaults(suiteName: "group.com.myapp")!
         shared.set(value, forKey: "lastKnownLightState")
 
-        // Then update actual device (async)
-        try await HomeManager.shared.setLight(isOn: value)
+        // Then update actual device (async); undo the cache if that fails
+        do {
+            try await HomeManager.shared.setLight(isOn: value)
+        } catch {
+            shared.set(!value, forKey: "lastKnownLightState")
+            throw error
+        }
 
         return .result()
     }
@@ -655,14 +667,14 @@ struct LightControl: ControlWidget {
                 action: ToggleLightIntent()
             ) { isOn in
                 Label(isOn ? "On" : "Off", systemImage: "lightbulb.fill")
-                    .tint(isOn ? .yellow : .gray)
             }
+            .tint(.yellow)   // Controls ignore .tint on the label; set it on the template
         }
     }
 }
 ```
 
-**Result**: Control responds instantly with cached state, actual device updates in background.
+**Result**: The control renders from cached state without waiting on the network. The system asks for `currentValue()` again when `perform()` returns, so finish every save before returning.
 
 ---
 
@@ -673,8 +685,8 @@ Before shipping widgets:
 ## Pre-Release
 - ☐ App Groups entitlement in BOTH targets (app + extension)
 - ☐ Shared UserDefaults uses `suiteName` (not `.standard`)
-- ☐ `.containerBackground(for: .widget)` on every widget view (required; without it the widget loses StandBy / iPad Lock Screen placement)
-- ☐ Timeline entries ≥ 5 minutes apart (avoid budget exhaustion)
+- ☐ `.containerBackground(for: .widget)` on every widget view (without it the system overlays a warning on the widget during development; a nonremovable background loses StandBy / iPad Lock Screen placement)
+- ☐ Timeline entries ≥ 5 minutes apart (Apple's documented minimum spacing; entries don't use the reload budget)
 - ☐ No network calls in widget views (only in TimelineProvider)
 - ☐ Control Center controls use ControlValueProvider for async data
 - ☐ Tested on actual device (not just simulator) — **Required because**:

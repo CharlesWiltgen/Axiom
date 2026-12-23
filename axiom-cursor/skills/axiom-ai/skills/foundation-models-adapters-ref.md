@@ -315,7 +315,7 @@ The runtime identifier regex is `/fmadapter-\w+-\w+/` — the `\w+` matches word
 
 ### Output
 
-The export step produces a `{adapter-name}.fmadapter` package — a structured directory containing the LoRA weight deltas, optional draft model, and metadata pinning the base-model version. This package is what you upload to Background Assets (Apple-hosted) or your CDN (server-hosted).
+The export step produces a `{adapter-name}.fmadapter` package — a structured directory containing the LoRA weight deltas, optional draft model, and metadata pinning the base-model version. Don't upload it directly: archive it into an asset pack with `xcrun ba-package`, then upload the `.aar` to App Store Connect (Apple-hosted) or your CDN (server-hosted). See [Build-time](#build-time), step 6.
 
 ---
 

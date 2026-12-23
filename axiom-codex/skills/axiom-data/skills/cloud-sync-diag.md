@@ -3,14 +3,12 @@
 
 ## Overview
 
-**Core principle** 90% of cloud sync problems stem from account/entitlement issues, network connectivity, or misunderstanding sync timing—not iCloud infrastructure bugs.
-
-iCloud (both CloudKit and iCloud Drive) handles billions of sync operations daily across all Apple devices. If your data isn't syncing, the issue is almost always configuration, connectivity, or timing expectations.
+**Core principle** Look for the cause of a sync problem in account/entitlement setup, network connectivity, and sync-timing expectations before you suspect iCloud itself.
 
 ## Red Flags — Suspect Cloud Sync Issue
 
 If you see ANY of these:
-- **Nothing EVER syncs, no errors, console silent** → check `cloudKitContainerOptions` FIRST on any store description you construct yourself (custom URL, named configuration, extra store). Without it that description silently behaves like a plain `NSPersistentContainer` and mirrors nothing. The container's own default description needs nothing — it is matched to the first CloudKit container in your entitlements automatically. This is the #1 "sync was never wired up" cause — diagnose it before anything else.
+- **Nothing EVER syncs, no errors, console silent** → check `cloudKitContainerOptions` FIRST on any store description you construct yourself (custom URL, named configuration, extra store). Without it that description silently behaves like a plain `NSPersistentContainer` and mirrors nothing. The container's own default description needs nothing — it is matched to the first CloudKit container in your entitlements automatically. Diagnose it before anything else.
 - **Works in dev, fails in TestFlight/App Store** → CloudKit schema not deployed to Production. Production rejects record types and fields the deployed schema doesn't have — in practice `CKError.unknownItem` for an unknown record type and `CKError.invalidArguments` for a query on a field that isn't marked queryable (the codes seen in practice; the SDK documents the rejection, not the code). Not a storage problem. Named signature — recognize it instantly, do not chase it as a quota or network bug.
 - Files/data not appearing on other devices
 - "iCloud account not available" errors
@@ -21,9 +19,8 @@ If you see ANY of these:
 - Works on WiFi but not cellular
 
 ❌ **FORBIDDEN** "iCloud is broken, we should build our own sync"
-- iCloud infrastructure handles trillions of operations
 - Building reliable sync is incredibly complex
-- 99% of issues are configuration or connectivity
+- Your own sync still needs the account, network, and conflict handling you're debugging now
 
 ---
 
@@ -59,17 +56,13 @@ assert(description.cloudKitContainerOptions != nil, "Store is not CloudKit-backe
 ```swift
 // 1. Check iCloud account status
 func checkICloudStatus() async {
-    let status = FileManager.default.ubiquityIdentityToken
-
-    if status == nil {
-        print("❌ Not signed into iCloud")
-        print("Settings → [Name] → iCloud → Sign in")
-        return
+    // iCloud Drive only: nil also means document syncing is off, and Apple says
+    // not to use this token to check sign-in for CloudKit
+    if FileManager.default.ubiquityIdentityToken == nil {
+        print("⚠️ iCloud Drive unavailable to this app")
     }
 
-    print("✅ Signed into iCloud")
-
-    // For CloudKit specifically
+    // CloudKit: only accountStatus() answers "signed in?"
     let container = CKContainer.default()
     do {
         let status = try await container.accountStatus()
@@ -92,16 +85,16 @@ func checkICloudStatus() async {
     }
 }
 
-// 2. Check entitlements
-func checkEntitlements() {
-    // Verify iCloud container exists
+// 2. Check entitlements (iCloud Drive; a CloudKit-only app has no ubiquity container)
+@concurrent func checkEntitlements() async {  // The first url(…) call can block: stay off the main thread
+    // Verify the iCloud Documents container exists
     if let containerURL = FileManager.default.url(
         forUbiquityContainerIdentifier: nil
     ) {
-        print("✅ iCloud container: \(containerURL)")
+        print("✅ iCloud Drive container: \(containerURL)")
     } else {
-        print("❌ No iCloud container")
-        print("Check Xcode → Signing & Capabilities → iCloud")
+        print("❌ No iCloud Drive container, or iCloud is unavailable")
+        print("Check Xcode → Signing & Capabilities → iCloud → iCloud Documents")
     }
 }
 
@@ -138,21 +131,22 @@ func checkStorage() {
 CloudKit data not syncing?
 
 ├─ Account unavailable?
-│   ├─ Check: await container.accountStatus()
+│   ├─ Check: try await container.accountStatus()
 │   ├─ .noAccount → User not signed into iCloud
 │   ├─ .restricted → Parental controls or corporate restrictions
 │   └─ .temporarilyUnavailable → Signed in, but the account isn't ready for CloudKit; wait for .CKAccountChanged
 │
 ├─ CKError.quotaExceeded?
-│   └─ CloudKit storage quota — the user's (private database) or the container's
-│      (public database)
-│       → Prompt user to purchase more storage / delete old data
+│   └─ CloudKit storage quota — whose depends on the database
+│       ├─ Private → the user's iCloud: prompt them to free or buy storage
+│       ├─ Shared → the zone owner's iCloud: only the owner can free space
+│       └─ Public → your container's: users can't fix it; you do
 │
 ├─ Worked from Xcode, fails in TestFlight or the App Store?
 │   └─ NOT quotaExceeded — Production schema was never deployed
 │       1. Unknown record type → CKError.unknownItem
 │       2. Query on a field that isn't marked queryable → CKError.invalidArguments
-│       → Fix: CloudKit Console → Deploy Schema to Production
+│       → Fix: CloudKit Console → Deploy Schema Changes
 │
 ├─ CKError.networkUnavailable?
 │   └─ No internet connection
@@ -193,7 +187,8 @@ iCloud Drive files not syncing?
     ├─ Check iCloud account on both devices (same account?)
     ├─ Check entitlements match on both
     ├─ Wait (sync not instant, can take minutes)
-    └─ Check Settings → iCloud → iCloud Drive → [App] is enabled
+    ├─ Check Settings → [Name] → iCloud → Drive → Sync this iPhone is on
+    └─ Check Settings → [Name] → iCloud → See All (next to Saved to iCloud) → [App] is on
 ```
 
 ---
@@ -220,7 +215,7 @@ if error.code == .accountTemporarilyUnavailable {
 
 ### CKError.quotaExceeded
 
-**Cause**: The user (private database) or your container (public database) is out of CloudKit storage. Apple documents this code as a storage error only.
+**Cause**: Out of CloudKit storage: the user's iCloud (private database), the zone owner's (shared database), or your container's (public database). Apple documents this code as a storage error only.
 
 **Diagnosis** — check the underlying error before alerting, and rule out the undeployed-schema failure first (it is a different error, see below):
 
@@ -230,10 +225,12 @@ if let info = error.userInfo[NSUnderlyingErrorKey] as? NSError {
     print("Underlying reason:", info.localizedDescription)
 }
 
-if error.code == .quotaExceeded {
+// Alert only for the private database: a participant can't free the zone owner's
+// storage, and nobody but you can fix the public database's
+if error.code == .quotaExceeded, database.databaseScope == .private {
     showAlert(
         title: "iCloud Storage Full",
-        message: "Please free up space in Settings → [Name] → iCloud → Manage Storage"
+        message: "Please free up space in Settings → [Name] → iCloud → Storage"
     )
 }
 ```
@@ -242,17 +239,17 @@ if error.code == .quotaExceeded {
 
 ### CKError.serverRecordChanged
 
-**Cause**: Record modified on server since your last fetch. **Most common root cause**: saving a stale record without fetching the latest version first.
+**Cause**: Record modified on server since your last fetch, or saved without fetching it at all.
 
 **Diagnosis — check the simple fix FIRST**:
 ```swift
-// ❌ WRONG: Saving without fetching latest version
-// This causes serverRecordChanged on EVERY concurrent edit
+// ❌ WRONG: Saving without fetching the existing record
+// The new CKRecord has no change tag, so the server rejects EVERY such save
 let record = CKRecord(recordType: "Note", recordID: existingID)
 record["title"] = "Updated"
-_ = try await database.save(record)  // Overwrites server version → conflict
+_ = try await database.save(record)  // Throws serverRecordChanged; the server keeps its version
 
-// ✅ FIX: Fetch-then-modify-then-save (fixes 80% of cases)
+// ✅ FIX: Fetch-then-modify-then-save
 let latest = try await database.record(for: existingID)  // Get latest
 latest["title"] = "Updated"  // Modify the fetched record
 _ = try await database.save(latest)  // Save with correct changeTag
@@ -263,7 +260,8 @@ _ = try await database.save(latest)  // Save with correct changeTag
 if error.code == .serverRecordChanged,
    let serverRecord = error.serverRecord,
    let clientRecord = error.clientRecord {
-    // Merge records — only needed for real multi-device conflicts
+    // Merge into serverRecord: it has the current change tag, so saving any other
+    // copy conflicts again. Only needed for real multi-device conflicts
     let merged = mergeRecords(server: serverRecord, client: clientRecord)
     _ = try await database.save(merged)
 }
@@ -292,24 +290,25 @@ if error.code == .networkUnavailable {
 
 | Cause | Symptom | Fix |
 |-------|---------|-----|
-| Record size > 1 MB | Individual records silently dropped from batch | Split large data into CKAsset |
-| Batch partial failure | Some records save, others fail silently | Check `perRecordSaveBlock` for per-record errors |
-| Conflict auto-resolution | Last-writer-wins overwrites valid data | Implement merge-based conflict resolution |
-| Asset download not triggered | Record syncs but CKAsset content missing | Call `fetchRecordZoneChanges` with `desiredKeys` |
+| Record size > 1 MB (assets don't count) | That record's save fails; lost if you don't read its error | Split large data into CKAsset |
+| Batch partial failure | Some records save, others fail unnoticed | Check `perRecordSaveBlock` for per-record errors |
+| `.allKeys` or `.changedKeys` save policy | Overwrites newer server values with no conflict error | Save with `.ifServerRecordUnchanged` and merge conflicts |
+| Asset field left out of `desiredKeys` | Record syncs but CKAsset content missing | Include the asset field in `desiredKeys`, or leave it `nil` to fetch every field |
 
 **Diagnosis**:
 ```swift
 // ❌ WRONG: Batch save with no per-record error handling
 let operation = CKModifyRecordsOperation(recordsToSave: records)
 operation.modifyRecordsResultBlock = { result in
-    // Only catches operation-level failures — misses per-record errors
+    // Record failures reach here only as one .partialFailure; checking for
+    // success alone hides which records failed (error.partialErrorsByItemID)
 }
 
 // ✅ CORRECT: Check each record individually
 let operation = CKModifyRecordsOperation(recordsToSave: records)
 operation.perRecordSaveBlock = { recordID, result in
     switch result {
-    case .success(let record):
+    case .success:
         print("✅ Saved: \(recordID)")
     case .failure(let error):
         print("❌ Failed: \(recordID) — \(error)")
@@ -337,6 +336,7 @@ Errors specific to `CKAsset(importing:)` (Photos → CloudKit server copy). See 
 | `CKError.unknownItem` | 11 | Source asset no longer on the server | Re-export from Photos; do not reuse a stale `ExportedAssetID` |
 | `CKError.assetNotAvailable` | 35 | `ExportedAssetID` invalid or expired (valid days only, device-bound) | Re-export just before save; never persist or transmit the ID |
 | `PHPhotosError.requestNotSupportedForAsset` | 3306 | Photo library is local-only (not cloud-enabled) | Require iCloud Photos; fall back to a local file-URL CKAsset |
+| `PHPhotosError.missingResource` | 3303 | The resource has no CloudKit asset (for example a thumbnail derivative) | Export the original resource instead |
 
 ---
 
@@ -354,7 +354,7 @@ func checkUploadError(url: URL) {
     if let error = values?.ubiquitousItemUploadingError {
         print("Upload error: \(error.localizedDescription)")
 
-        if (error as NSError).code == NSFileWriteOutOfSpaceError {
+        if (error as? CocoaError)?.code == .ubiquitousFileNotUploadedDueToQuota {
             print("iCloud storage full")
         }
     }
@@ -393,8 +393,12 @@ func checkDownloadError(url: URL) {
 ```swift
 // Add timeout
 Task {
-    try await withTimeout(seconds: 30) {
-        try await database.save(record)
+    do {
+        _ = try await withTimeout(seconds: 30) {
+            try await database.save(record)
+        }
+    } catch {
+        print("Save failed or timed out: \(error)")
     }
 }
 
@@ -459,7 +463,7 @@ class Task {
 
 ### Pattern 3: Deterministic Dedup-on-Import (no unique constraints)
 
-**Symptom**: Same logical record appears 2-5 times across devices. CloudKit cannot enforce uniqueness, so concurrent first-launch imports each create their own copy.
+**Symptom**: Same logical record appears more than once across devices. CloudKit cannot enforce uniqueness, so concurrent first-launch imports each create their own copy.
 
 **Why a naive "delete duplicates" pass fails**: each device picks a different winner (e.g. "keep the newest" — clocks differ; "keep the first I saw" — order differs), so devices delete each other's survivors and the duplicates resurrect on the next sync. The fix is a **convergent dedup**: every device must independently compute the SAME winner from the data alone.
 
@@ -503,10 +507,14 @@ coordinator.coordinate(writingItemAt: url, options: [], error: nil) { newURL in
 }
 
 // ✅ CORRECT: One coordinator per operation
-coordinator.coordinate(writingItemAt: url, options: [], error: nil) { newURL in
-    // Direct file operations only
-    try? data.write(to: newURL)
+var coordinationError: NSError?
+var writeError: Error?
+coordinator.coordinate(writingItemAt: url, options: [], error: &coordinationError) { newURL in
+    // Direct file operations only. The accessor can't throw, so carry the error out
+    do { try data.write(to: newURL) } catch { writeError = error }
 }
+if let coordinationError { throw coordinationError }
+if let writeError { throw writeError }
 ```
 
 ### Pattern 5: Conflicts Not Resolving
@@ -521,11 +529,18 @@ for conflict in conflicts ?? [] {
     // Missing: conflict.isResolved = true
 }
 
-// ✅ CORRECT: Mark resolved and remove
-for conflict in conflicts ?? [] {
-    conflict.isResolved = true
+// ✅ CORRECT: Once the current file holds the content to keep, mark resolved and
+// remove the other versions, inside a coordinated write (Apple: always coordinate removal)
+var coordinationError: NSError?
+var removeError: Error?
+NSFileCoordinator().coordinate(writingItemAt: url, options: [], error: &coordinationError) { newURL in
+    for conflict in conflicts ?? [] {
+        conflict.isResolved = true
+    }
+    do { try NSFileVersion.removeOtherVersionsOfItem(at: newURL) } catch { removeError = error }
 }
-try NSFileVersion.removeOtherVersionsOfItem(at: url)
+if let coordinationError { throw coordinationError }
+if let removeError { throw removeError }
 ```
 
 ---
@@ -538,9 +553,13 @@ try NSFileVersion.removeOtherVersionsOfItem(at: url)
 
 1. **Check account status** (2 min):
    ```swift
-   // On affected device
-   let status = FileManager.default.ubiquityIdentityToken
-   // nil? → Not signed in
+   // On affected device — CloudKit
+   let status = try await CKContainer.default().accountStatus()
+   // .noAccount? → Not signed in
+
+   // iCloud Drive
+   let token = FileManager.default.ubiquityIdentityToken
+   // nil? → Not signed in, or iCloud Drive is off
    ```
 
 2. **Verify entitlements unchanged** (5 min):
@@ -558,7 +577,7 @@ try NSFileVersion.removeOtherVersionsOfItem(at: url)
    - Install app
    - Does sync work on fresh install?
 
-**ROOT CAUSES** (90% of cases):
+**COMMON ROOT CAUSES**:
 - Entitlements changed/corrupted in build
 - CloudKit container ID mismatch
 - Breaking schema changes
@@ -578,15 +597,15 @@ try NSFileVersion.removeOtherVersionsOfItem(at: url)
 **Access**: https://icloud.developer.apple.com/dashboard
 
 **Monitor**:
-- Error rates by type
-- Latency percentiles (p50, p95, p99)
-- Quota usage
+- Error rates, grouped by platform or operation
+- Latency
+- Usage: storage by records and assets, active users, devices
 - Request volume
 
-**Set alerts for**:
-- High error rate (>5%)
-- Quota approaching limit (>80%)
-- Latency spikes
+**Set alerts for** (the alert metrics are Requests, Errors, and Error Rate):
+- A high error rate, filtered to the platform or operation you care about
+- A jump in the number of errors after a release
+- A jump in requests, which can mean a sync loop
 
 ### Client-Side Logging
 
@@ -621,7 +640,7 @@ func diagnoseCloudSyncIssue() async {
     await checkICloudStatus()
 
     // 2. Entitlements
-    checkEntitlements()
+    await checkEntitlements()
 
     // 3. Network
     checkConnectivity()
@@ -638,8 +657,9 @@ func diagnoseCloudSyncIssue() async {
         print("CloudKit error: \(error)")
     }
 
-    // 6. For iCloud Drive
-    if let url = getICloudContainerURL() {
+    // 6. For iCloud Drive. The lookup can block, so resolve it off the main thread
+    // (nonisolated getICloudContainerURL() is in icloud-drive-ref.md)
+    if let url = await Task.detached(operation: { getICloudContainerURL() }).value {
         let values = try? url.resourceValues(forKeys: [
             .ubiquitousItemDownloadingErrorKey,
             .ubiquitousItemUploadingErrorKey

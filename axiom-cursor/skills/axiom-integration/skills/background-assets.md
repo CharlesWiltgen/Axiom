@@ -3,11 +3,11 @@
 
 ## Overview
 
-Background Assets delivers content too large for the app bundle — ML model variants, game levels, design-tool kits, media libraries, **and Foundation Models custom adapters** — through a system-managed channel. The system handles network resilience, retries, install-time scheduling, and quota; you describe what to deliver and when. **Core principle**: the bundle is for code and first-launch UX, Background Assets is for everything else.
+Background Assets delivers content too large for the app bundle — ML model variants, game levels, design-tool kits, media libraries, **and Foundation Models custom adapters** — through a system-managed channel. For managed asset packs the system handles install-time scheduling, background updates, and compression; you describe what to deliver and when. **Core principle**: the bundle is for code and first-launch UX, Background Assets is for everything else.
 
-**Key insight**: Asset delivery is a *system integration* concern, not a download problem. Building a custom URLSession stack to fetch assets reinvents what `BackgroundAssets` already does correctly — and ships with App Store install-progress integration, charging-aware scheduling, and per-user quota you can't replicate.
+**Key insight**: Asset delivery is a *system integration* concern, not a download problem. Building a custom URLSession stack to fetch assets reinvents what `BackgroundAssets` already does correctly — and can't replicate its App Store install-progress integration or its downloads before first launch.
 
-**Foundation Models adapters** (26-era): `.fmadapter` packs (~160 MB each, per-OS-version pinning) **must** be delivered via Background Assets — Apple's own documentation rules out bundling. The `SystemLanguageModel.Adapter` runtime is retroactively deprecated from 26.4 and **obsoleted at 27.0** in the 27 SDK with no replacement named — build adapter delivery only for a pre-27 deployment target. See `axiom-ai (skills/foundation-models-adapters-ref.md)` for the adapter-specific delivery pattern.
+**Foundation Models adapters** (26-era): deliver `.fmadapter` packs (~160 MB each, pinned to one system-model version) via Background Assets — Apple says adapters shouldn't be part of the main bundle. Training toolkit 26.0.0 is the last release and isn't compatible with 27 or later. The `SystemLanguageModel.Adapter` runtime is retroactively deprecated from 26.4 and **obsoleted at 27.0** in the 27 SDK with no replacement named — build adapter delivery only for a pre-27 deployment target. See `axiom-ai (skills/foundation-models-adapters-ref.md)` for the adapter-specific delivery pattern.
 
 **Distribution**: "All platforms except watchOS" for App Store delivery.
 
@@ -23,13 +23,13 @@ Real questions developers ask that this skill answers:
 → The skill covers the bundle-vs-Background-Assets decision and the three download policies (`essential`, `prefetch`, `onDemand`).
 
 #### 2. "Apple-hosted or self-hosted asset packs — which should I pick?"
-→ The skill covers the cost / latency / quota / App Review tradeoffs between `StoreDownloaderExtension` (Apple-hosted) and `BADownloaderExtension` (server-hosted).
+→ The skill covers the cost / latency / quota / App Review tradeoffs between `StoreDownloaderExtension` (Apple-hosted) and `ManagedDownloaderExtension` (server-hosted).
 
 #### 3. "How do I ship a Foundation Models adapter?"
-→ 26-era only — the adapter runtime is obsoleted at 27.0. The skill covers adapter-specific lifecycle (per-base-model compatibility, `removeObsoleteAdapters()` at launch, `onDemand` download policy) with a cross-reference to the FM adapter runtime API.
+→ 26-era only — the adapter runtime is obsoleted at 27.0. The skill covers adapter-specific lifecycle (per-base-model compatibility, obsolete-pack cleanup at launch, `onDemand` download policy) with a cross-reference to the FM adapter runtime API.
 
 #### 4. "My users report the asset pack 'isn't downloading'."
-→ The skill covers `BAErrorCode.downloadBackgroundActivityProhibited`, its real causes (Low Power Mode or Background App Refresh off, network), and `AssetPack.Status` interpretation.
+→ The skill covers `BAErrorCode.downloadBackgroundActivityProhibited`, its causes (Low Power Mode on or Background App Refresh off), and `AssetPack.Status` interpretation.
 
 #### 5. "How do I test asset pack downloads without uploading to App Store Connect?"
 → The skill covers `xcrun ba-serve` local HTTPS mock server + developer-mode + URL override workflow.
@@ -43,11 +43,11 @@ Real questions developers ask that this skill answers:
 
 If you see ANY of these, you're heading toward either an oversized IPA, a brittle custom download stack, or quota surprises:
 
-- **Bundling large assets that aren't needed at first launch**: Inflates first-install size, blocks updates, costs App Store ranking
+- **Bundling large assets that aren't needed at first launch**: Everyone downloads them before the app can open, and changing one asset means resubmitting the app
 - **Custom `URLSession` stack to fetch asset packs**: Reinvents what Background Assets does correctly, loses install-progress integration
 - **Using `BGProcessingTask` to schedule asset downloads**: Wrong tool — `BGProcessingTask` is for compute, Background Assets is for fetching
 - **Treating asset pack download as instant**: Even `essential` packs can fail under poor network; always check `AssetPack.Status` before consuming
-- **Not handling `BAErrorCode.downloadBackgroundActivityProhibited`**: Low Power Mode or Background App Refresh is off; you need a foreground fallback
+- **Not handling `BAErrorCode.downloadBackgroundActivityProhibited`**: Low Power Mode is on or Background App Refresh is off; you need a foreground fallback
 - **Bundling Foundation Models `.fmadapter` files in the app bundle**: Apple says adapters shouldn't ship in the main bundle — each is ~160 MB, and the device needs only the one its system model accepts
 - **Assuming asset packs auto-evict**: The system does NOT remove asset packs while your app is installed; call `remove(assetPackWithID:)` when done
 - **Hyphens in adapter names**: The identifier regex `/fmadapter-\w+-\w+/` breaks on hyphens; use underscores
@@ -68,11 +68,11 @@ Before writing any Background Assets code, complete these:
 | Needed at first launch, too large for the bundle | Background Assets with `essential` policy |
 | Needed soon after launch | Background Assets with `prefetch` policy |
 | Needed on user demand (level pack, advanced feature) | Background Assets with `onDemand` policy |
-| Foundation Models `.fmadapter` (any size) | Background Assets with `onDemand` policy (never bundle) |
+| Foundation Models `.fmadapter` (any size) | Background Assets with `onDemand` policy (don't bundle) |
 | User-generated content | iCloud / your own storage, NOT Background Assets |
 | Frequently-changing data (≤ daily) | URLSession + your cache, NOT Background Assets |
 
-Background Assets is optimized for content that's relatively stable across an app version. If you're updating assets more often than the app itself, you're using the wrong channel.
+Asset packs can be updated without a new app build, on Apple's hosting or yours, so shipping assets more often than the app is a supported use. Live data that changes by the day or per user isn't.
 
 ### Step 2: Decide Apple-hosted vs server-hosted (5 minutes)
 
@@ -80,11 +80,12 @@ Background Assets is optimized for content that's relatively stable across an ap
 |---------|--------------|----------------|
 | Hosting cost | Free (200 GB / 200-pack quota included) | Your CDN bill |
 | Asset upload | Transporter / `altool` / iTMSTransporter / App Store Connect REST API | Push to your server |
-| Update latency | Goes through App Store review | Whenever you push |
+| Update latency | Each pack version goes through App Review, with or without an app version | Whenever you push |
+| Which app versions get an update | The live pack version goes to **every** installed app version, so it must work with older builds | You decide |
 | Per-platform availability | All platforms except watchOS (App Store distribution) | All platforms except watchOS |
-| App Review burden | Asset packs reviewed alongside app | App Review checks your manifest URL serves what you described |
+| App Review burden | The first pack goes in with the first app version that uses it; after approval, submit pack versions on their own or together | No separate pack submission |
 | Extension code | Minimal `StoreDownloaderExtension` (two-line boilerplate) | `ManagedDownloaderExtension` (managed) or `BADownloaderExtension` (unmanaged legacy) |
-| Right for | Stable content versioned with app releases | Content that needs to ship between app releases, content tied to live server features |
+| Right for | Content that can wait for App Review | Content that must ship without App Review latency, content tied to live server features |
 
 **Default recommendation**: Apple-hosted unless you have a specific reason for server-hosted. For Foundation Models adapters specifically, either works, but Apple-hosted lets you reuse the included 200 GB quota and avoid running your own CDN.
 
@@ -101,28 +102,34 @@ For **managed Apple-hosted** asset packs (the common new-app case):
 <string>group.com.example.app</string>
 ```
 
-For **managed server-hosted**:
+For **server-hosted** (managed or unmanaged):
 
 ```xml
+<!-- Managed only. Never add BAUsesAppleHosting here -->
 <key>BAHasManagedAssetPacks</key>
 <true/>
 <key>BAAppGroupID</key>
 <string>group.com.example.app</string>
-<!-- No BAUsesAppleHosting; manifest URL configured via your extension -->
-```
-
-For **unmanaged** delivery:
-
-```xml
 <key>BAManifestURL</key>
 <string>https://example.com/assets/Manifest.json</string>
 <key>BAEssentialMaxInstallSize</key>
-<integer>...</integer>
+<integer>104857600</integer>
 <key>BAMaxInstallSize</key>
-<integer>...</integer>
+<integer>524288000</integer>
+<key>BAInitialDownloadRestrictions</key>
+<dict>
+    <key>BADownloadAllowance</key>
+    <integer>524288000</integer>
+    <key>BAEssentialDownloadAllowance</key>
+    <integer>104857600</integer>
+    <key>BADownloadDomainAllowList</key>
+    <array>
+        <string>*.example.com</string>
+    </array>
+</dict>
 ```
 
-**Common mistake**: omitting `BAAppGroupID`. Without an app group, your app and its downloader extension cannot share data; the asset pack downloads succeed but your app can't see them.
+**Common mistake**: omitting `BAAppGroupID`. Every configuration requires it: the app and its downloader extension coordinate and share files through that app group.
 
 ---
 
@@ -131,7 +138,7 @@ For **unmanaged** delivery:
 ```dot
 digraph background_assets {
     start [label="Need to deliver content\nlarger than app bundle?" shape=ellipse];
-    ba_or_not [label="Stable across app version?" shape=diamond];
+    ba_or_not [label="App asset files,\nnot live data or UGC?" shape=diamond];
     bundle [label="Bundle it (small enough)" shape=box];
     other [label="Use iCloud or URLSession\n(frequent updates / UGC)" shape=box];
     when [label="When is it needed?" shape=diamond];
@@ -140,13 +147,13 @@ digraph background_assets {
     on_demand [label="onDemand policy" shape=box];
     hosting [label="Hosting choice?" shape=diamond];
     apple_hosted [label="Apple-hosted\nStoreDownloaderExtension" shape=box];
-    server_hosted [label="Server-hosted\nBADownloaderExtension" shape=box];
+    server_hosted [label="Server-hosted\nManagedDownloaderExtension" shape=box];
     fm_adapter [label="Foundation Models adapter?\n(pre-27 only)" shape=diamond];
     fm_pattern [label="onDemand + per-base-model lifecycle\nobsoleted at 27.0\n(see axiom-ai)" shape=box];
 
     start -> ba_or_not;
     ba_or_not -> when [label="yes"];
-    ba_or_not -> other [label="no, frequently changes"];
+    ba_or_not -> other [label="no"];
     ba_or_not -> bundle [label="small enough to bundle"];
 
     when -> fm_adapter [label="any"];
@@ -160,8 +167,8 @@ digraph background_assets {
     on_demand -> hosting;
     fm_pattern -> hosting;
 
-    hosting -> apple_hosted [label="all platforms except watchOS,\nstable across release,\nfree quota"];
-    hosting -> server_hosted [label="older OS support,\nupdate between releases,\nown CDN"];
+    hosting -> apple_hosted [label="default: included quota,\nupdates can wait for App Review"];
+    hosting -> server_hosted [label="updates can't wait for App Review,\nor own CDN"];
 }
 ```
 
@@ -173,7 +180,7 @@ digraph background_assets {
 | `prefetch` | Starts during install, may continue after | Doesn't block install | First-session features beyond the first launch |
 | `onDemand` | Only when your code calls `ensureLocalAvailability(of:)` | None | Optional content, FM adapters, level packs |
 
-**For Foundation Models adapters**: always `onDemand`. Adapters are variant-keyed by base-model version; bundling one variant via `essential` or `prefetch` would force every device to download an adapter that doesn't match its OS.
+**For Foundation Models adapters**: use `onDemand`. An `essential` or `prefetch` adapter pack downloads on every device, including those whose system model can't load it, unless the extension's `shouldDownload(_:)` filters against `compatibleAdapterIdentifiers(name:)`.
 
 ---
 
@@ -181,7 +188,7 @@ digraph background_assets {
 
 ### Pattern 1: Apple-Hosted Managed Asset Pack (default)
 
-**Use when**: Content is stable per app release, and you want zero hosting bill.
+**Use when**: Asset updates can wait for App Review, and you want zero hosting bill.
 
 #### Authoring (developer Mac)
 
@@ -201,7 +208,7 @@ xcrun ba-package template -o Manifest.json
 xcrun ba-package Manifest.json -o Tutorial.aar
 ```
 
-Upload `Tutorial.aar` to App Store Connect via Transporter, `altool`, iTMSTransporter, or the App Store Connect REST API. The pack is reviewed alongside the next app release.
+Upload `Tutorial.aar` to App Store Connect via Transporter, `altool`, iTMSTransporter, or the App Store Connect REST API. Submit the first version of the pack with the app version that uses it. Once the app is approved, you can submit later pack versions to App Review without an app update.
 
 #### Extension (two-line boilerplate)
 
@@ -234,13 +241,13 @@ let descriptor = try AssetPackManager.shared.descriptor(
 defer { try? descriptor.close() }
 ```
 
-**Lifecycle responsibilities**: call `AssetPackManager.shared.checkForUpdates()` after OS upgrades and `remove(assetPackWithID:)` when you're done with a pack — the system does NOT auto-evict.
+**Lifecycle responsibilities**: call `remove(assetPackWithID:)` when you're done with a pack — the system does NOT auto-evict. It does keep downloaded packs up to date in the background; `checkForUpdates()` forces that check now, and also removes obsolete packs.
 
 ---
 
 ### Pattern 2: Server-Hosted Managed Asset Pack
 
-**Use when**: You need to ship content updates between app releases or have a CDN strategy in place.
+**Use when**: Content updates can't wait for App Review, or you have a CDN strategy in place.
 
 ```swift
 import BackgroundAssets
@@ -257,7 +264,7 @@ struct DownloaderExtension: ManagedDownloaderExtension {
 
 (`shouldDownload(_:)` is declared on `ManagedDownloaderExtension`; the lower-level `BADownloaderExtension` protocol — `downloads(for:manifestURL:extensionInfo:)` plus the finished/failed handlers — is the unmanaged-legacy surface. See `skills/background-assets-ref.md`.)
 
-Configure your manifest URL via the extension and host the `.aar` files yourself. Your server is responsible for serving the manifest with the same `assetPackID` and version your app expects; mismatches surface as `ManagedBackgroundAssetsError.assetPackNotFound`.
+Set `BAManifestURL` in the app's Info.plist and host the `.aar` files yourself. That URL must serve a download manifest generated with `xcrun ba-package download-manifest create`, one per platform (the device sends its platform as a query parameter). An `assetPackID` the manifest doesn't list surfaces as `ManagedBackgroundAssetsError.assetPackNotFound`.
 
 ---
 
@@ -271,47 +278,44 @@ Configure your manifest URL via the extension and host the `.aar` files yourself
 import BackgroundAssets
 import FoundationModels
 
-// 1. At app launch — clean up adapters that no longer match the current base model.
-try? SystemLanguageModel.Adapter.removeObsoleteAdapters()
+func adapterSession() async -> LanguageModelSession? {
+    // No 26-trained adapter loads on 27+, and removeObsoleteAdapters() is unavailable
+    // there. Remove the packs directly, then use the base model.
+    if #available(iOS 27, macOS 27, visionOS 27, *) {
+        let packs = (try? await AssetPackManager.shared.manifest.assetPacks) ?? []
+        for pack in packs where pack.id.hasPrefix("fmadapter-") {
+            try? await AssetPackManager.shared.remove(assetPackWithID: pack.id)
+        }
+        return SystemLanguageModel.default.isAvailable ? LanguageModelSession() : nil
+    }
 
-// 2. Pick the adapter variant that matches the current system model.
-let assetPackIDs = SystemLanguageModel.Adapter
-    .compatibleAdapterIdentifiers(name: "MyAdapter")
+    // 1. Clean up adapters that no longer match the current base model.
+    try? SystemLanguageModel.Adapter.removeObsoleteAdapters()
 
-guard let assetPackID = assetPackIDs.first else {
-    // No compatible adapter — fall back to base FM model
-    return
-}
+    // Apple Intelligence is unsupported, off or not ready: no session can respond.
+    guard SystemLanguageModel.default.isAvailable else { return nil }
 
-// 3. Stream status, surface progress to the user, react to errors.
-let statusUpdates = AssetPackManager.shared
-    .statusUpdates(forAssetPackWithID: assetPackID)
+    // 2. Pick the adapter variant that matches the current system model.
+    guard let assetPackID = SystemLanguageModel.Adapter
+        .compatibleAdapterIdentifiers(name: "MyAdapter").first else {
+        return nil  // The device doesn't support Apple Intelligence
+    }
 
-for await status in statusUpdates {
-    switch status {
-    case .began(let pack), .paused(let pack):
-        // Update UI
-        break
-    case .downloading(let pack, let progress):
-        // Bind progress to a SwiftUI ProgressView
-        break
-    case .finished:
-        // Adapter ready — load it
+    do {
+        // 3. Start the download and wait for it. Iterating statusUpdates alone never
+        //    starts an onDemand download; use it alongside this call for progress UI.
+        let pack = try await AssetPackManager.shared.assetPack(withID: assetPackID)
+        try await AssetPackManager.shared.ensureLocalAvailability(of: pack)
+
+        // 4. Load it.
         let adapter = try SystemLanguageModel.Adapter(name: "MyAdapter")
-        let model = SystemLanguageModel(adapter: adapter)
-        let session = LanguageModelSession(model: model)
-        // Use session
-        break
-    case .failed(let pack, let error):
-        // Surface error, allow retry
-        break
-    @unknown default:
-        break
+        return LanguageModelSession(model: SystemLanguageModel(adapter: adapter))
+    } catch {
+        // No pack uploaded for this system model, or the download failed.
+        print("Adapter unavailable, using base model: \(error)")
+        return LanguageModelSession()
     }
 }
-
-// 4. After OS upgrades, prompt the system to re-check.
-try? await AssetPackManager.shared.checkForUpdates()
 ```
 
 **Why the `compatibleAdapterIdentifiers(name:)` indirection**: each adapter is pinned to one specific base-model version. The function returns the asset pack IDs whose adapter variants match the current device's system model, in descending preference order. Never hardcode the asset pack ID.
@@ -325,7 +329,8 @@ For the full adapter runtime contract (compile, error cases, draft model), see `
 **Use when**: Iterating on asset pack manifests, download policies, or extension logic locally.
 
 ```bash
-# Serve packed asset archives over HTTPS on localhost
+# Serve packed asset archives over HTTPS. --host must match the SSL certificate's name;
+# for a physical device, use the Mac's hostname or IP address, not localhost
 xcrun ba-serve --host localhost Tutorial.aar HighQualityTextures.aar
 
 # Override the base URL — the macOS test-device path
@@ -339,7 +344,7 @@ Then on the test device:
 
 The mock server runs HTTPS only — plain HTTP is not supported by the framework.
 
-**Xcode 27 shortcut**: running your project in Xcode 27 automatically starts a Background Assets mock server attached to the debug session — pick the folder of packaged asset packs in Edit Scheme > Run, next to the StoreKit Configuration drop-down. Manual `ba-serve` remains the path for on-device testing outside a debug session.
+**Xcode 27 shortcut**: running your project in Xcode 27 automatically starts a Background Assets mock server attached to the debug session — pick the folder of packaged asset packs in Edit Scheme > Run > Options. Manual `ba-serve` remains the path for on-device testing outside a debug session.
 
 ---
 
@@ -350,10 +355,10 @@ The mock server runs HTTPS only — plain HTTP is not supported by the framework
 **The temptation**: "Background Assets adds an extension, an Info.plist, an upload step, and lifecycle code. The IPA just works."
 
 **The reality**:
-- App Store install size affects download conversion, especially on cellular ("over the air" cap forces Wi-Fi for >200 MB installs)
-- Updates re-download the entire bundle every time — users on metered connections pay for unchanged assets every release
-- For Foundation Models adapters specifically, Apple says adapters shouldn't ship in the main bundle — multiple adapter versions would compound the install bloat
-- Once you ship a 500 MB IPA, you can't easily separate assets later without a major version migration
+- Nobody can open the app until the whole bundle has downloaded, and App Store Connect warns when a variant passes the 200 MB over-the-air limit
+- Changing one asset means resubmitting the whole app; an asset pack can be updated on its own
+- The app bundle has a size limit of its own (4 GB on most platforms)
+- For Foundation Models adapters specifically, Apple says adapters shouldn't ship in the main bundle, because they make the app too big to install
 
 **Time cost comparison**:
 - Bundle 500 MB now, switch to Background Assets in 6 months: 1-2 day migration plus user re-download
@@ -364,7 +369,7 @@ The mock server runs HTTPS only — plain HTTP is not supported by the framework
 - Anything else: Background Assets with the policy that matches when it's needed
 - For Foundation Models adapters: always Background Assets, always `onDemand`
 
-**Pushback template**: "Bundling lets you skip the extension wiring once, but you'll pay the cost on every update download for the rest of the app's life — and for Foundation Models adapters, Apple's docs don't allow it. The four hours to wire up Background Assets pay off after the first update."
+**Pushback template**: "Bundling skips the extension wiring once, but every new user waits for the whole bundle before opening the app, and every asset change is an app submission. For Foundation Models adapters, Apple advises against it outright. The four hours to wire up Background Assets pay off at the first asset update."
 
 ---
 
@@ -374,10 +379,10 @@ The mock server runs HTTPS only — plain HTTP is not supported by the framework
 
 **The reality**:
 - Background URLSession doesn't integrate with App Store install progress — users can't see the asset download as part of installing the app
-- You handle quotas, retries, version management, and concurrent download coordination yourself
-- For server-hosted asset packs, you'd be implementing what `BADownloaderExtension` already provides
+- You handle version checks, updates, and concurrent download coordination yourself
+- For server-hosted asset packs, you'd be implementing what `ManagedDownloaderExtension` already provides
 - For Apple-hosted asset packs, you can't even reach Apple's CDN with URLSession — the asset packs are not addressable URLs you can fetch directly
-- Apple's framework hooks into `Background App Refresh` Settings, `Low Power Mode`, and per-app energy budgets; a custom stack doesn't
+- Background URLSession can't start until someone opens the app; the Background Assets extension runs at install, at update, and periodically in between
 
 **Time cost comparison**:
 - URLSession path: 2-3 days to ship something that approximates Background Assets badly
@@ -391,28 +396,23 @@ The mock server runs HTTPS only — plain HTTP is not supported by the framework
 
 ---
 
-### Scenario 3: "We'll ship one adapter for all users" (26-era — the adapter runtime is obsoleted at 27.0)
+### Scenario 3: "The adapter covers every user" (26-era — the adapter runtime is obsoleted at 27.0)
 
-**The temptation**: "We trained one adapter, let's just ship it. Why complicate things with version-pinning?"
+**The temptation**: "We trained one adapter, let's just ship it. Why build a fallback?"
 
 **The reality**:
 - Each `.fmadapter` is bound to **one specific system model version**
-- An adapter trained against the toolkit shipped with iOS 26.0 will fail at runtime on a device that's been updated to iOS 26.1 with a different base-model signature, surfacing as `SystemLanguageModel.Adapter.AssetError.compatibleAdapterNotFound`
-- Your install base spans multiple OS versions; supporting them all means training one adapter per system-model version and shipping them as separate asset packs
-- The `compatibleAdapterIdentifiers(name:)` runtime API selects the right variant — but only if you've uploaded one
-- A new adapter training toolkit ships with every system-model OS release
-
-**Time cost comparison**:
-- Ship one adapter, accept that users on a different OS get no adapter: degraded UX, support tickets, potential App Store rejection if behavior is materially worse
-- Train and ship per-OS adapters: an afternoon per OS once you've automated the training pipeline; far cheaper than building eval / training infrastructure once you've done it the first time
+- Toolkit 26.0.0 is Apple's last, and its adapters aren't compatible with 27 or later, so there is no toolkit to retrain with
+- `compatibleAdapterIdentifiers(name:)` reports what the device's system model accepts, not what you uploaded. When you uploaded no such pack, the lookup or `Adapter(name:)` throws
+- Every user who updates to 27 loses the adapter
 
 **What actually works**:
-- Train one adapter per base-model version you support
-- Ship each as a separate asset pack (server-hosted or Apple-hosted)
-- Let the runtime pick via `compatibleAdapterIdentifiers(name:)`
-- Run `removeObsoleteAdapters()` at every launch to clean up old variants
+- Ship the one adapter as an `onDemand` asset pack
+- Look up its ID via `compatibleAdapterIdentifiers(name:)`; never hardcode it
+- Catch the failure and use the base model, or refuse the feature with a clear message
+- At launch, run `removeObsoleteAdapters()` below 27; on 27, where it's unavailable, remove the `fmadapter-` packs with `remove(assetPackWithID:)`
 
-**Pushback template**: "Apple's adapter design pins each adapter to one base-model version. We need one adapter per OS version in our install base, picked at runtime via the framework — not a single static adapter. Plan to retrain per OS as a recurring task, the same way we'd retest after a major iOS update."
+**Pushback template**: "One adapter is right: toolkit 26.0.0 is the last one Apple released. What we can't do is make it the only path. Every device that updates to 27 loses it, and we can't retrain for 27. Let me wire a base-model fallback before we ship."
 
 ---
 
@@ -429,20 +429,19 @@ The mock server runs HTTPS only — plain HTTP is not supported by the framework
 
 ### Lifecycle
 
-- [ ] App calls `AssetPackManager.shared.checkForUpdates()` after OS upgrades?
 - [ ] App calls `remove(assetPackWithID:)` when done with a pack?
-- [ ] For Foundation Models adapters (26-era; obsoleted at 27.0): `SystemLanguageModel.Adapter.removeObsoleteAdapters()` called at launch?
-- [ ] App reads `AssetPack.Status` before consuming pack contents?
+- [ ] For Foundation Models adapters (26-era; obsoleted at 27.0): `SystemLanguageModel.Adapter.removeObsoleteAdapters()` called at launch below 27, and the `fmadapter-` packs removed with `remove(assetPackWithID:)` on 27?
+- [ ] App awaits `ensureLocalAvailability(of:)` (or checks `AssetPack.Status`) before consuming pack contents, even for `essential` packs?
 - [ ] Error handling for `ManagedBackgroundAssetsError.assetPackNotFound` and `ManagedBackgroundAssetsError.fileNotFound`?
 - [ ] Error handling for `BAErrorCode.downloadBackgroundActivityProhibited` (foreground fallback)?
 
 ### Quota and size
 
-- [ ] Total of all Apple-hosted asset packs across versions ≤ 200 GB?
+- [ ] Total of all Apple-hosted asset packs (compressed, each at its largest version) ≤ 200 GB?
 - [ ] Total asset pack count ≤ 200?
-- [ ] Old versions archived in App Store Connect to reclaim quota when needed?
+- [ ] Only unused packs archived to reclaim quota? (Archiving removes every version, including the live one, and can't be undone)
 - [ ] 80% quota warning email handled by someone on the team?
-- [ ] No asset pack relies on macOS executables (excluded — CPU + GPU code only)?
+- [ ] No Apple-hosted asset pack contains macOS executables (excluded)?
 
 ### Production
 
@@ -450,7 +449,7 @@ The mock server runs HTTPS only — plain HTTP is not supported by the framework
 - [ ] Tested with Background App Refresh disabled in Settings?
 - [ ] Tested with Low Power Mode enabled?
 - [ ] Tested cold-install path (essential / prefetch downloads visible in install progress)?
-- [ ] For adapters (26-era; obsoleted at 27.0): tested across at least two adjacent base-model versions?
+- [ ] For adapters (26-era; obsoleted at 27.0): base-model fallback tested on a device running 27?
 
 ---
 
@@ -484,9 +483,9 @@ The mock server runs HTTPS only — plain HTTP is not supported by the framework
 |-------|---------|----------|
 | `ManagedBackgroundAssetsError.assetPackNotFound` | Pack ID not on Apple/your server | Verify manifest and pack ID |
 | `ManagedBackgroundAssetsError.fileNotFound` | File missing within pack | Verify file selectors in manifest |
-| `BAErrorCode.downloadBackgroundActivityProhibited` | Low Power Mode or Background App Refresh is off | Prompt user, offer foreground fallback |
-| `BAErrorCode.downloadWouldExceedAllowance` | Pack would push storage over quota | Free up packs with `remove(assetPackWithID:)` |
-| `SystemLanguageModel.Adapter.AssetError.compatibleAdapterNotFound` | No adapter variant matches current base model | Retrain per OS; degrade to base FM |
+| `BAErrorCode.downloadBackgroundActivityProhibited` | Low Power Mode is on or Background App Refresh is off | Prompt user, offer foreground fallback |
+| `BAErrorCode.downloadWouldExceedAllowance` | Self-hosted download would exceed the Info.plist allowance that applies before first launch (not storage) | Raise `BADownloadAllowance` / `BAEssentialDownloadAllowance`, or schedule after launch |
+| `SystemLanguageModel.Adapter.AssetError.compatibleAdapterNotFound` | No adapter variant matches current base model | Fall back to the base model; no toolkit exists to retrain for 27 |
 
 For full type signatures, all Info.plist keys, and the unmanaged (legacy) `BADownloadManager` surface, see `skills/background-assets-ref.md`.
 

@@ -254,6 +254,7 @@ class AudioMatcher: NSObject, SHSessionDelegate {
     private let session = SHSession()
     private let audioEngine = AVAudioEngine()
 
+    // Call after microphone permission is granted; SHSession doesn't request it for you
     func startMatching() throws {
         session.delegate = self
 
@@ -262,12 +263,13 @@ class AudioMatcher: NSObject, SHSessionDelegate {
             channels: 1
         )
 
+        // Deprecated in 27 in favor of the throwing installAudioTap; see avfoundation-ref
         audioEngine.inputNode.installTap(onBus: 0, bufferSize: 2048, format: audioFormat) {
             [weak self] buffer, audioTime in
             self?.session.matchStreamingBuffer(buffer, at: audioTime)
         }
 
-        try AVAudioSession.sharedInstance().setCategory(.record)
+        try AVAudioSession.sharedInstance().setCategory(.record)  // omit on macOS: no AVAudioSession
         try audioEngine.start()
     }
 
@@ -412,7 +414,7 @@ try parentCatalog.add(from: episode3URL)
 
 ### SHLibrary — Preferred
 
-Read, add, and remove items from the user's synced Shazam library. Your app can only read and delete items it has added.
+Read, add, and remove items from the user's synced Shazam library. Your app can only read and delete items it has added. `addItems` accepts only items with a numeric `shazamID`, so custom-catalog items without one don't qualify; if any item fails, it throws `SHError.mediaLibrarySyncFailed` and adds none.
 
 ```swift
 // Add recognized song
@@ -470,7 +472,7 @@ try generator.append(buffer, at: audioTime)
 let signature = generator.signature()
 ```
 
-Audio must be PCM format. Most PCM format settings and sample rates are accepted, with automatic conversion.
+Audio must be PCM at 48000, 44100, 32000 or 16000 Hz. Noncontiguous buffers may lower the signature's quality.
 
 ### Saving and Loading Signatures
 
@@ -560,7 +562,7 @@ case .match(let match):
 
 ### NEVER forget the ShazamKit App Service for catalog matching
 
-Custom catalogs don't need it, but Shazam catalog matching silently fails without it. If matching returns no results for clearly identifiable songs, check:
+Custom catalogs don't need it, but Shazam catalog matching fails without it. The failure arrives as an error, not as "no match": `SHError.matchAttemptFailed` (code 202), through `.error` or the delegate's `error` parameter. Code that ignores the error sees only missing results. The same code covers server trouble, so log the full error, then check:
 1. ShazamKit App Service enabled in Certificates, Identifiers & Profiles
 2. App ID matches your entitlements
 3. Provisioning profile regenerated after enabling
@@ -581,9 +583,9 @@ Custom catalogs don't need it, but Shazam catalog matching silently fails withou
 
 **Pressure**: Deadline — developer skips App Service enablement during prototyping, plans to add it before release.
 
-**Why resist**: Shazam catalog matching silently returns no results without the App Service. The developer will spend 30+ minutes debugging "why isn't it matching?" when the fix is a 2-minute configuration step. Custom catalog matching works without it, creating false confidence that the setup is correct.
+**Why resist**: Shazam catalog matching fails every time without the App Service, with an error 202 that also covers server trouble. The developer will debug "why isn't it matching?" when the fix is a short configuration step. Custom catalog matching works without it, creating false confidence that the setup is correct.
 
-**Response**: "Enable the App Service now. It takes 2 minutes in Certificates, Identifiers & Profiles. Skipping it means your Shazam catalog matching will silently fail with no error message, and you'll waste debugging time on a configuration issue."
+**Response**: "Enable the App Service now. It's one checkbox in Certificates, Identifiers & Profiles. Skipping it means every Shazam catalog match fails with a generic 'match attempt failed' error, and you'll waste debugging time on a configuration issue."
 
 ---
 
@@ -591,7 +593,7 @@ Custom catalogs don't need it, but Shazam catalog matching silently fails withou
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
-| No matches from Shazam catalog | App Service not enabled | Enable ShazamKit in App ID → App Services |
+| Shazam catalog matches fail with `SHError` 202 | App Service not enabled | Enable ShazamKit in App ID → App Services |
 | "The operation couldn't be completed" | Missing entitlement | Regenerate provisioning profile after enabling App Service |
 | Custom catalog works, Shazam catalog doesn't | App Service vs custom confusion | App Service only needed for Shazam catalog |
 | Works in debug, fails in release | Profile mismatch | Ensure release profile also has ShazamKit enabled |

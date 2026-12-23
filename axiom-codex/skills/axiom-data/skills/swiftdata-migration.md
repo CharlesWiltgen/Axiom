@@ -21,7 +21,7 @@ SwiftData can migrate automatically for:
 
 You need custom migrations for:
 - ❌ Changing property types (`String` → `AttributedString`, `Int` → `String`)
-- ❌ Making optional properties required (must populate existing nulls)
+- ❌ Making optional properties required without a declared default (must populate existing nulls)
 - ❌ Complex relationship restructuring
 - ❌ Data transformations (splitting/merging fields)
 - ❌ Deduplication when adding unique constraints
@@ -37,10 +37,10 @@ These are real questions developers ask that this skill is designed to answer:
 → The skill explains relationship prefetching and maintaining inverse relationships across schema versions
 
 #### 3. "I have a many-to-many relationship between Tags and Notes. The migration is failing with 'Expected only Arrays for Relationships'. What's wrong?"
-→ The skill covers explicit inverse relationship requirements
+→ Usually not the relationship itself: look for a property the new version added without a declared default, or a new-version model created in `willMigrate` (see Common Error Messages)
 
 #### 4. "I need to rename a model but keep all its relationships intact."
-→ The skill shows `@Attribute(originalName:)` patterns for lightweight migration
+→ `originalName:` exists only on `@Attribute` and `@Relationship`, so it renames properties, not the model. Keep the old class beside the new one in an intermediate version, then copy its rows and relationships across in `willMigrate` (the two-stage pattern)
 
 #### 5. "My migration works in the simulator but crashes on a real device with existing data."
 → The skill emphasizes real-device testing and explains why simulator success doesn't guarantee production safety
@@ -112,7 +112,7 @@ Every distinct schema version must be defined as a `VersionedSchema`.
 import SwiftData
 
 enum NotesSchemaV1: VersionedSchema {
-    static var versionIdentifier = Schema.Version(1, 0, 0)
+    static let versionIdentifier = Schema.Version(1, 0, 0)
 
     static var models: [any PersistentModel.Type] {
         [Note.self, Folder.self, Tag.self]  // ALL models, even if unchanged
@@ -173,7 +173,7 @@ enum NotesSchemaV1: VersionedSchema {
 - **Complete snapshot** All models included, even unchanged ones
 - **Semantic versioning** Use Schema.Version(major, minor, patch)
 - **Explicit init** SwiftData doesn't synthesize initializers
-- **Inverse relationships** Specify on both sides for bidirectional
+- **Inverse relationships** Specify `inverse:` on one side only; on both sides the build fails with "circular reference resolving attached macro 'Relationship'"
 
 ---
 
@@ -185,7 +185,7 @@ enum NotesSchemaV1: VersionedSchema {
 
 We want to change `Note.content` from `String` to `AttributedString`, but we can't access both old and new types simultaneously.
 
-**Before storing `AttributedString` directly**, read the format-stability caveat under Common Mistakes — its `Codable` shape is version-fragile. The two-stage *mechanics* below are identical whether the final column is `AttributedString` or a stable `Data` form.
+**Before storing `AttributedString` directly**, read the format-stability caveat under Common Mistakes — its `Codable` shape varies with the content and the loaded attribute scopes. The two-stage *mechanics* below are identical whether the final column is `AttributedString` or a stable `Data` form.
 
 #### Solution
 
@@ -194,7 +194,7 @@ Use an intermediate schema version (V1.1) that has BOTH properties.
 ```swift
 // Stage 1: V1 → V1.1 (Add new property alongside old)
 enum NotesSchemaV1_1: VersionedSchema {
-    static var versionIdentifier = Schema.Version(1, 1, 0)
+    static let versionIdentifier = Schema.Version(1, 1, 0)
 
     static var models: [any PersistentModel.Type] {
         [Note.self, Folder.self, Tag.self]
@@ -235,7 +235,7 @@ enum NotesSchemaV1_1: VersionedSchema {
 
 // Stage 2: V1.1 → V2 (Transform data, remove old property)
 enum NotesSchemaV2: VersionedSchema {
-    static var versionIdentifier = Schema.Version(2, 0, 0)
+    static let versionIdentifier = Schema.Version(2, 0, 0)
 
     static var models: [any PersistentModel.Type] {
         [Note.self, Folder.self, Tag.self]
@@ -322,23 +322,30 @@ enum NotesMigrationPlan: SchemaMigrationPlan {
 ```swift
 @main
 struct NotesApp: App {
-    let container: ModelContainer = {
-        do {
-            let schema = Schema(versionedSchema: NotesSchemaV2.self)
-            return try ModelContainer(
-                for: schema,
-                migrationPlan: NotesMigrationPlan.self
-            )
-        } catch {
-            fatalError("Failed to create container: \(error)")
-        }
-    }()
+    // Keep the error: a fatalError here crashes on every launch for any user
+    // whose store fails to migrate, with no way out
+    let container = Result {
+        try ModelContainer(
+            for: Schema(versionedSchema: NotesSchemaV2.self),
+            migrationPlan: NotesMigrationPlan.self
+        )
+    }
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            switch container {
+            case .success(let container):
+                ContentView()
+                    .modelContainer(container)
+            case .failure(let error):
+                // Report the error and offer retry or support; don't delete the store
+                ContentUnavailableView(
+                    "Can't Open Your Notes",
+                    systemImage: "exclamationmark.triangle",
+                    description: Text(error.localizedDescription)
+                )
+            }
         }
-        .modelContainer(container)
     }
 }
 ```
@@ -351,12 +358,12 @@ struct NotesApp: App {
 
 #### Critical Requirements
 
-1. **Explicit inverse relationships** SwiftData won't infer many-to-many
-2. **Arrays on both sides** Not optional, must be arrays
+1. **At most one explicit inverse** SwiftData discovers most inverses itself; when you state one, put `inverse:` on a single side
+2. **Arrays on both sides** `[Tag]`, or `[Tag]?` with CloudKit sync, which requires optional relationships
 
 ```swift
 enum SchemaV1: VersionedSchema {
-    static var versionIdentifier = Schema.Version(1, 0, 0)
+    static let versionIdentifier = Schema.Version(1, 0, 0)
     static var models: [any PersistentModel.Type] {
         [Note.self, Tag.self]
     }
@@ -366,7 +373,7 @@ enum SchemaV1: VersionedSchema {
         @Attribute(.unique) var id: String
         var title: String
 
-        // Many-to-many: MUST specify inverse
+        // Many-to-many: inverse stated on this side only
         @Relationship(deleteRule: .nullify, inverse: \Tag.notes)
         var tags: [Tag] = []  // ✅ Array with default value
 
@@ -381,9 +388,7 @@ enum SchemaV1: VersionedSchema {
         @Attribute(.unique) var id: String
         var name: String
 
-        // Many-to-many: MUST specify inverse
-        @Relationship(deleteRule: .nullify, inverse: \Note.tags)
-        var notes: [Note] = []  // ✅ Array with default value
+        var notes: [Note] = []  // ✅ Array with default value, no inverse:
 
         init(id: String, name: String) {
             self.id = id
@@ -513,7 +518,7 @@ With prefetching:
 
 ```swift
 enum SchemaV1: VersionedSchema {
-    static var versionIdentifier = Schema.Version(1, 0, 0)
+    static let versionIdentifier = Schema.Version(1, 0, 0)
     static var models: [any PersistentModel.Type] {
         [Note.self]
     }
@@ -522,11 +527,16 @@ enum SchemaV1: VersionedSchema {
     final class Note {
         @Attribute(.unique) var id: String
         var title: String  // Original name
+
+        init(id: String, title: String) {
+            self.id = id
+            self.title = title
+        }
     }
 }
 
 enum SchemaV2: VersionedSchema {
-    static var versionIdentifier = Schema.Version(2, 0, 0)
+    static let versionIdentifier = Schema.Version(2, 0, 0)
     static var models: [any PersistentModel.Type] {
         [Note.self]
     }
@@ -538,6 +548,11 @@ enum SchemaV2: VersionedSchema {
         // Renamed from "title" to "heading"
         @Attribute(originalName: "title")
         var heading: String
+
+        init(id: String, heading: String) {
+            self.id = id
+            self.heading = heading
+        }
     }
 }
 
@@ -568,7 +583,7 @@ enum MigrationPlan: SchemaMigrationPlan {
 
 ```swift
 enum SchemaV1: VersionedSchema {
-    static var versionIdentifier = Schema.Version(1, 0, 0)
+    static let versionIdentifier = Schema.Version(1, 0, 0)
     static var models: [any PersistentModel.Type] {
         [Trip.self]
     }
@@ -586,7 +601,7 @@ enum SchemaV1: VersionedSchema {
 }
 
 enum SchemaV2: VersionedSchema {
-    static var versionIdentifier = Schema.Version(2, 0, 0)
+    static let versionIdentifier = Schema.Version(2, 0, 0)
     static var models: [any PersistentModel.Type] {
         [Trip.self]
     }
@@ -642,25 +657,22 @@ enum TripMigrationPlan: SchemaMigrationPlan {
 
 ### Mandatory Testing Checklist
 
-- [ ] Test fresh install (all migrations run from V1 → latest)
-- [ ] Test upgrade from each previous version
+- [ ] Test fresh install (creates the latest schema directly; no migration runs)
+- [ ] Test upgrade from each previous version (this is what runs the migration stages)
 - [ ] Test on REAL device (not just simulator)
 - [ ] Verify relationship integrity after migration
 - [ ] Check for data loss (count records before/after)
 - [ ] Test with production-sized dataset
 
-### Why Simulator Testing Is Insufficient
+### Why a Clean Install Is Insufficient
 
-**Simulator behavior** Deletes database on rebuild, always sees fresh schema
-
-**Real device behavior** Keeps persistent database across updates, schema must match
+A migration runs only when the app opens a store written by an older schema. Rebuilding and reinstalling over the app keeps that store, on Simulator and device alike. Deleting the app, erasing the simulator or using an in-memory store removes it, so the new build creates a fresh store.
 
 ```swift
-// ❌ WRONG - only testing in simulator
-// You rebuild → simulator deletes database → fresh install
-// Migration code never runs!
+// ❌ WRONG - delete the app (or erase the simulator), then run v2
+// Fresh store → migration code never runs!
 
-// ✅ CORRECT - test on real device
+// ✅ CORRECT - upgrade over an existing install, last of all on a real device
 // 1. Install v1 build on device
 // 2. Create sample data
 // 3. Install v2 build (with migration)
@@ -680,18 +692,7 @@ Prepare test data representing pre-migration state:
 
 #### 2. Test in Simulator
 
-Run migration with test data:
-```swift
-// Create test data in V1 schema
-let v1Container = try ModelContainer(for: Schema(versionedSchema: SchemaV1.self))
-// ... populate test data ...
-
-// Run migration
-let v2Container = try ModelContainer(
-    for: Schema(versionedSchema: SchemaV2.self),
-    migrationPlan: MigrationPlan.self
-)
-```
+Write the test data with the V1 schema, release that container, then open the same store file with V2 and the plan, as in Migration Test Pattern below.
 
 Verify:
 - All relationships preserved
@@ -729,27 +730,37 @@ See `skills/swiftdata-migration-diag.md` for debugging tools if migration fails.
 
 ### Migration Test Pattern
 
+Both containers must use the same file on disk. An in-memory store is empty when V2 opens it, so nothing migrates.
+
 ```swift
-import Testing
+import Foundation
 import SwiftData
+import Testing
 
+@MainActor
 @Test func testMigrationFromV1ToV2() throws {
-    // 1. Create V1 data
-    let v1Schema = Schema(versionedSchema: SchemaV1.self)
-    let v1Config = ModelConfiguration(isStoredInMemoryOnly: true)
-    let v1Container = try ModelContainer(for: v1Schema, configurations: v1Config)
+    let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let storeURL = directory.appending(path: "Migration.store")
 
-    let context = v1Container.mainContext
-    let note = SchemaV1.Note(id: "1", title: "Test", content: "Original")
-    context.insert(note)
-    try context.save()
+    // 1. Create V1 data
+    do {
+        let v1Schema = Schema(versionedSchema: SchemaV1.self)
+        let v1Container = try ModelContainer(
+            for: v1Schema,
+            configurations: ModelConfiguration(schema: v1Schema, url: storeURL)
+        )
+        v1Container.mainContext.insert(SchemaV1.Note(id: "1", title: "Test", content: "Original"))
+        try v1Container.mainContext.save()
+    }
 
     // 2. Run migration to V2
     let v2Schema = Schema(versionedSchema: SchemaV2.self)
     let v2Container = try ModelContainer(
         for: v2Schema,
         migrationPlan: MigrationPlan.self,
-        configurations: v1Config
+        configurations: ModelConfiguration(schema: v2Schema, url: storeURL)
     )
 
     // 3. Verify data migrated
@@ -774,7 +785,7 @@ What change are you making?
 ├─ Changing relationship delete rule → Lightweight ✓
 ├─ Adding new model → Lightweight ✓
 ├─ Changing property type → Custom (two-stage) ✗
-├─ Making optional → required → Custom (populate nulls first) ✗
+├─ Making optional → required, no declared default → Custom (populate nulls first) ✗
 ├─ Adding unique constraint (duplicates exist) → Custom (deduplicate first) ✗
 └─ Complex relationship restructure → Custom ✗
 ```
@@ -787,6 +798,7 @@ What change are you making?
 
 ```swift
 enum SchemaV1: VersionedSchema {
+    static let versionIdentifier = Schema.Version(1, 0, 0)
     static var models: [any PersistentModel.Type] {
         [Note.self]  // ❌ WRONG: Missing Folder and Tag
     }
@@ -794,6 +806,7 @@ enum SchemaV1: VersionedSchema {
 
 // ✅ CORRECT: Include ALL models
 enum SchemaV1: VersionedSchema {
+    static let versionIdentifier = Schema.Version(1, 0, 0)
     static var models: [any PersistentModel.Type] {
         [Note.self, Folder.self, Tag.self]  // ✅ Even if unchanged
     }
@@ -834,9 +847,8 @@ static let migrate = MigrationStage.custom(
 ### ❌ Not testing on real device with real data
 
 ```swift
-// ❌ WRONG: Simulator success ≠ production safety
-// Rebuild simulator → database deleted → fresh install
-// Migration never actually runs!
+// ❌ WRONG: Testing v2 only on a clean install
+// No v1 store to open → migration never actually runs!
 
 // ✅ CORRECT: Test migration path
 // 1. Install v1 on real device
@@ -847,20 +859,27 @@ static let migrate = MigrationStage.custom(
 
 ---
 
-### ❌ Many-to-many without explicit inverse
+### ❌ Stating the inverse on both sides
 
 ```swift
-// ❌ WRONG: SwiftData can't infer many-to-many
-@Model
-final class Note {
-    var tags: [Tag] = []  // ❌ Missing inverse
-}
+// ❌ WRONG: circular reference resolving attached macro 'Relationship'
+// Note: @Relationship(inverse: \Tag.notes) var tags: [Tag] = []
+// Tag:  @Relationship(inverse: \Note.tags) var notes: [Note] = []
 
-// ✅ CORRECT: Explicit inverse
+// ✅ CORRECT: Inverse on one side
 @Model
 final class Note {
     @Relationship(deleteRule: .nullify, inverse: \Tag.notes)
-    var tags: [Tag] = []  // ✅ Inverse specified
+    var tags: [Tag] = []
+
+    init() {}
+}
+
+@Model
+final class Tag {
+    var notes: [Note] = []
+
+    init() {}
 }
 ```
 
@@ -868,11 +887,11 @@ final class Note {
 
 ### ❌ Assuming simulator success = production success
 
-Simulator deletes database on rebuild. Real devices keep persistent databases across updates.
+A simulator store holds the small, tidy data you made. Users' stores hold thousands of records, nils and duplicates, written by every version you shipped.
 
-**Impact** Migration bugs hidden in simulator, crash 100% of production users.
+**Impact** Migration failures that only real data triggers, found after users update.
 
-**Fix** ALWAYS test on real device before shipping.
+**Fix** ALWAYS upgrade a realistic store on a real device before shipping.
 
 ---
 
@@ -887,7 +906,7 @@ willMigrate: { context in
 }
 ```
 
-A custom stage runs at app launch on the user's device. An unbounded `fetch` of a production-sized store can exhaust memory and crash *mid-migration* — leaving a half-migrated store that crash-loops on every subsequent launch, with no way for the user to recover.
+A custom stage runs at app launch on the user's device. An unbounded `fetch` of a production-sized store can exhaust memory and crash *mid-migration*. The next launch attempts the same migration, so the app can crash on every launch.
 
 ```swift
 // ✅ CORRECT: page through in batches, save per batch
@@ -896,7 +915,8 @@ willMigrate: { context in
     let batchSize = 500
     var offset = 0
     while offset < total {
-        var desc = FetchDescriptor<SchemaV1_1.Note>()
+        // Offsets need a fixed order, on a property the loop doesn't change
+        var desc = FetchDescriptor<SchemaV1_1.Note>(sortBy: [SortDescriptor(\.id)])
         desc.fetchLimit = batchSize
         desc.fetchOffset = offset
         desc.relationshipKeyPathsForPrefetching = [\.folder, \.tags]
@@ -908,13 +928,13 @@ willMigrate: { context in
 }
 ```
 
-**Why** A failed migration on a shipping app is not a bug — it is data loss with no rollback for users who already updated.
+**Why** Users who already updated can't roll back to the previous version, so a migration that fails in production locks them out of their data until you ship a fix.
 
 ---
 
 ### ❌ Persisting `AttributedString` directly without a format-stability plan
 
-SwiftData *can* store an `AttributedString` (it's `Codable`), but its encoded representation depends on which attribute scopes are present and has changed across OS versions. A future key that fails to decode can lose the **entire** value, not just the unknown attribute — silent data loss that only shows up after an OS update.
+SwiftData *can* store an `AttributedString` (it's `Codable`), but you don't control its encoding. The shape varies with the content: a plain string when there are no attributes, an array of runs, or a keyed table of attributes once there are more than ten runs. Attributes outside the scopes the process has loaded are dropped silently, both encoding and decoding, and one known attribute whose value fails to decode fails the **entire** value.
 
 **Lower-risk alternative** Persist a format you control as `Data` (archived `NSAttributedString`, or RTF/RTFD) and expose `AttributedString` through a `@Transient` computed property:
 
@@ -922,9 +942,11 @@ SwiftData *can* store an `AttributedString` (it's `Codable`), but its encoded re
 @Model final class Note {
     var bodyData: Data = Data()          // stable, self-controlled format
     @Transient var body: AttributedString {
-        get { Self.decode(bodyData) }
+        get { Self.decode(bodyData) }    // decode/encode: your own static functions
         set { bodyData = Self.encode(newValue) }
     }
+
+    init(body: AttributedString) { bodyData = Self.encode(body) }
 }
 ```
 
@@ -938,23 +960,23 @@ If you do store `AttributedString` directly, at minimum ship a **round-trip unit
 
 ```bash
 # In Xcode scheme, add argument:
--com.apple.coredata.swiftdata.debug 1
+-com.apple.CoreData.SQLDebug 1
 ```
 
-**Output** Shows actual SQL queries during migration
+**Output** SwiftData stores through Core Data, so this logs the SQL run during migration, for example
 
 ```
-CoreData: sql: SELECT Z_PK, Z_ENT, Z_OPT, ZID, ZTITLE FROM ZNOTE
-CoreData: sql: ALTER TABLE ZNOTE ADD COLUMN ZCONTENT TEXT
+CoreData: sql: ALTER TABLE ZNOTE ADD COLUMN ZCONTENT VARCHAR
 ```
 
 ### Common Error Messages
 
 | Error | Likely Cause | Fix |
 |-------|--------------|-----|
-| "Expected only Arrays for Relationships" | Many-to-many inverse missing | Add `@Relationship(inverse:)` |
+| "Expected only Arrays for Relationships - `<type>`" | Often a property of that type added in the new version whose default is only in `init` | Declare the default on the property, or make it optional |
+| Same error, though the property is optional or has a declared default | `willMigrate` creates a new-version model | Create new-version models only in `didMigrate`; if they need old data, use two stages (Pattern 2) |
 | "The model used to open the store is incompatible" | Schema version mismatch | Verify migration plan schemas array |
-| "Failed to fulfill faulting for..." | Relationship integrity broken | Prefetch relationships during migration |
+| "CoreData could not fulfill a fault for ..." | A held object's row was deleted | Drop references to deleted objects and re-fetch |
 | App crashes on launch after schema change | Missing model in VersionedSchema | Include ALL models |
 
 ---

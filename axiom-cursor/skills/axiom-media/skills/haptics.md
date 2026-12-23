@@ -1,7 +1,7 @@
 
 # Haptics & Audio Feedback
 
-Comprehensive guide to implementing haptic feedback on iOS. Every Apple Design Award winner uses excellent haptic feedback - Camera, Maps, Weather all use haptics masterfully to create delightful, responsive experiences.
+Comprehensive guide to implementing haptic feedback on iOS.
 
 ## Overview
 
@@ -22,6 +22,7 @@ This skill covers both simple haptics (`UIFeedbackGenerator`) and advanced custo
 ## System Requirements
 
 - Core Haptics hardware support (check `CHHapticEngine.capabilitiesForHardware().supportsHaptics`)
+- iPad and Apple Vision Pro have no built-in haptic hardware. On iPad, a feedback generator can still drive Apple Pencil Pro or a supporting trackpad, so attach it to a view and pass the location: `UIImpactFeedbackGenerator(style:view:)` and `impactOccurred(at:)`
 - **Physical device required** - haptics cannot be felt in Simulator
 
 ---
@@ -36,8 +37,8 @@ Apple's audio and haptic design teams established three core principles for mult
 **Solution**: Haptic timing must match the visual/interaction moment
 
 **Example from WWDC**:
-- ✅ Ball hits wall → haptic fires at collision moment
-- ❌ Ball hits wall → haptic fires 100ms later (confusing)
+- Ball hits wall → sound and haptic fire at the collision
+- Rolling texture haptic plays only while the textured background is visible
 
 **Code pattern**:
 ```swift
@@ -64,8 +65,8 @@ Apple's audio and haptic design teams established three core principles for mult
 **Solution**: All three senses should feel like a unified experience
 
 **Example from WWDC**:
-- Small ball → light haptic + high-pitched sound
-- Large ball → heavy haptic + low-pitched sound
+- Small ball → feels small and sounds small
+- Large ball → feels and sounds heavier, as if it has more mass
 - Shield transformation → continuous haptic + progressive audio
 
 **Key insight**: A large object should **feel** heavy, **sound** low and resonant, and **look** substantial. All three senses reinforce the same experience.
@@ -83,7 +84,7 @@ Apple's audio and haptic design teams established three core principles for mult
 
 **When NOT to use haptics**:
 - ❌ Every single tap (overwhelming)
-- ❌ Scrolling through long lists (battery drain)
+- ❌ Scrolling through long lists (tiresome when it plays constantly)
 - ❌ Background events user can't see (confusing)
 - ❌ Decorative animations (no value)
 
@@ -97,21 +98,20 @@ For most apps, `UIFeedbackGenerator` provides simple haptic types without custom
 
 Physical collision or impact sensation.
 
-**Styles** (ordered light → heavy):
-- `.light` - Small, delicate tap
-- `.medium` - Standard tap (most common)
-- `.heavy` - Strong, solid impact
-- `.rigid` - Firm, precise tap
-- `.soft` - Gentle, cushioned tap
+**Styles** (`.light`/`.medium`/`.heavy` describe the size of the colliding elements; `.rigid`/`.soft` describe how much they give):
+- `.light` - Small, light elements
+- `.medium` - Moderately sized elements
+- `.heavy` - Large, heavy elements
+- `.rigid` - Little compression or elasticity
+- `.soft` - A lot of compression or elasticity
 
 **Usage pattern**:
 ```swift
 class MyViewController: UIViewController {
     let impactGenerator = UIImpactFeedbackGenerator(style: .medium)
 
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        // Prepare reduces latency for next impact
+    @objc func userTouchedDown() {
+        // Prepare just before the impact: the Taptic Engine idles again within seconds
         impactGenerator.prepare()
     }
 
@@ -128,33 +128,29 @@ impactGenerator.impactOccurred(intensity: 0.5)
 ```
 
 **Common use cases**:
-- Button taps (`.medium`)
-- Toggle switches (`.light`)
-- Deleting items (`.heavy`)
-- Confirming selections (`.rigid`)
+- A view snapping into place
+- A dragged element colliding with an edge or another element
+- Taps on a custom control, when the tap has a physical effect on screen
 
 ### UISelectionFeedbackGenerator
 
-Discrete selection changes (picker wheels, segmented controls).
+Movement through a series of discrete values in a **custom** control. Standard switches, sliders and pickers already play system haptics on supported iPhones, so don't add your own to them.
 
 **Usage**:
 ```swift
-class PickerViewController: UIViewController {
+class SwatchPickerController: UIViewController {
     let selectionGenerator = UISelectionFeedbackGenerator()
 
-    func pickerView(_ picker: UIPickerView, didSelectRow row: Int,
-                    inComponent component: Int) {
-        selectionGenerator.selectionChanged()
+    var selectedSwatch = 0 {
+        didSet {
+            if selectedSwatch != oldValue { selectionGenerator.selectionChanged() }
+        }
     }
 }
 ```
 
-**Feels like**: Clicking a physical wheel with detents
-
 **Common use cases**:
-- Picker wheels
-- Segmented controls
-- Page indicators
+- Custom pickers and dials
 - Step-through interfaces
 
 ### UINotificationFeedbackGenerator
@@ -163,8 +159,8 @@ System-level success/warning/error feedback.
 
 **Types**:
 - `.success` - Task completed successfully
-- `.warning` - Attention needed, but not critical
-- `.error` - Critical error occurred
+- `.warning` - Task produced a warning
+- `.error` - Task failed
 
 **Usage**:
 ```swift
@@ -208,7 +204,7 @@ Call `prepare()` before the haptic to reduce latency:
 }
 ```
 
-**Prepare timing**: The Taptic Engine stays prepared for a short period (typically seconds) after `prepare()`; call `prepare()` again if more feedback is imminent.
+**Prepare timing**: The Taptic Engine stays prepared for a short period (typically seconds) after `prepare()`, and goes idle once feedback fires; call `prepare()` again if more feedback is imminent. Calling `prepare()` immediately before the feedback, with no time in between, does not improve latency.
 
 ---
 
@@ -228,7 +224,8 @@ For apps needing custom patterns, `Core Haptics` provides full control over hapt
 ```swift
 import CoreHaptics
 
-class HapticManager {
+@MainActor
+final class HapticManager {
     var engine: CHHapticEngine?
 
     func initializeHaptics() {
@@ -242,28 +239,20 @@ class HapticManager {
             // Create engine
             engine = try CHHapticEngine()
 
-            // Handle interruptions (calls, Siri, etc.)
-            engine?.stoppedHandler = { reason in
-                print("Engine stopped: \(reason)")
-                switch reason {
-                case .audioSessionInterrupt, .applicationSuspended:
-                    // The external cause is still in effect, so a restart
-                    // would fail: restart with the next user-initiated playback
-                    print("Waiting for user-initiated playback to restart")
-                case .idleTimeout, .systemError:
-                    self.restartEngine()
-                default:
-                    break
-                }
+            // Both handlers are called off the main thread. Without @Sendable they are
+            // treated as @MainActor, so touching state here races with no diagnostic.
+            engine?.stoppedHandler = { @Sendable [weak self] reason in
+                Task { @MainActor in self?.engineStopped(reason) }
             }
 
             // Handle reset (media server failure)
-            engine?.resetHandler = {
-                print("Engine reset")
-                self.restartEngine()
-                // A reset preserves CHHapticPattern objects, but not custom
-                // audio resources or pattern players: rebuild those here
-                self.reloadResourcesAndPlayers()
+            engine?.resetHandler = { @Sendable [weak self] in
+                Task { @MainActor in
+                    self?.restartEngine()
+                    // A reset preserves CHHapticPattern objects, but not custom
+                    // audio resources or pattern players: rebuild those here
+                    self?.reloadResourcesAndPlayers()
+                }
             }
 
             // Start engine
@@ -271,6 +260,20 @@ class HapticManager {
 
         } catch {
             print("Failed to create haptic engine: \(error)")
+        }
+    }
+
+    /// Not called when you stop the engine yourself with stop(completionHandler:).
+    func engineStopped(_ reason: CHHapticEngine.StoppedReason) {
+        switch reason {
+        case .audioSessionInterrupt, .applicationSuspended, .idleTimeout:
+            // The cause may still be in effect, or nothing is playing:
+            // call start() again just before the next playback
+            break
+        case .systemError:
+            restartEngine()
+        default:
+            break
         }
     }
 
@@ -318,12 +321,12 @@ let event = CHHapticEvent(
 ```
 
 **Parameters**:
-- `hapticIntensity`: Strength (0.0 = barely felt, 1.0 = maximum)
-- `hapticSharpness`: Character (0.0 = dull thud, 1.0 = crisp snap)
+- `hapticIntensity`: Strength (0.0 = the weakest the system supports, not silence; 1.0 = the strongest)
+- `hapticSharpness`: Character (0.0 = round and organic, 1.0 = crisp and precise)
 
 #### Continuous Events
 
-Sustained feedback over time (like a vibration motor).
+Sustained feedback over time (like a ringtone's vibration). One event lasts at most 30 seconds.
 
 ```swift
 let intensity = CHHapticEventParameter(
@@ -406,6 +409,9 @@ func playCustomPattern() {
 For continuous feedback (rolling textures, motors), use advanced player:
 
 ```swift
+// Keep a reference: a looping player runs until you stop it
+var texturePlayer: CHHapticAdvancedPatternPlayer?
+
 func startRollingTexture() {
     let event = CHHapticEvent(
         eventType: .hapticContinuous,
@@ -422,12 +428,9 @@ func startRollingTexture() {
 
         // Use advanced player for looping
         let player = try engine?.makeAdvancedPlayer(with: pattern)
-
-        // Enable looping
-        try player?.loopEnabled = true
-
-        // Start
+        player?.loopEnabled = true
         try player?.start(atTime: CHHapticTimeImmediate)
+        texturePlayer = player
 
         // Update intensity dynamically based on ball speed
         updateTextureIntensity(player: player)
@@ -435,6 +438,11 @@ func startRollingTexture() {
     } catch {
         print("Failed to start texture: \(error)")
     }
+}
+
+func stopRollingTexture() {
+    try? texturePlayer?.stop(atTime: CHHapticTimeImmediate)
+    texturePlayer = nil
 }
 
 func updateTextureIntensity(player: CHHapticAdvancedPatternPlayer?) {
@@ -450,7 +458,7 @@ func updateTextureIntensity(player: CHHapticAdvancedPatternPlayer?) {
 }
 ```
 
-**Key difference**: `CHHapticPatternPlayer` plays once, `CHHapticAdvancedPatternPlayer` supports looping, seeking and playback-rate control (dynamic parameter updates are available on both players).
+**Key difference**: `CHHapticPatternPlayer` plays once, `CHHapticAdvancedPatternPlayer` adds looping, pause/resume, seeking, playback-rate control and a completion handler (dynamic parameter updates are available on both players).
 
 ---
 
@@ -588,30 +596,35 @@ class ViewController: UIViewController {
 
 ### Coordinating with Audio
 
+For tight sync, put the sound in the pattern itself, as an `AudioCustom` event in the AHAP file or through `registerAudioResource(_:options:)`: Core Haptics then plays both. When the sound must come from an `AVAudioPlayer`, the two clocks don't correlate, so give each an equal offset from its own current time. That is close, not sample-accurate.
+
 ```swift
 import AVFoundation
+import CoreHaptics
 
-class AudioHapticCoordinator {
+@MainActor
+final class AudioHapticCoordinator {
     let audioPlayer: AVAudioPlayer
     let hapticEngine: CHHapticEngine
 
-    func playCoordinatedExperience() {
-        // Prepare both systems
-        hapticEngine.notifyWhenPlayersFinished { _ in
-            return .stopEngine
-        }
+    init(audioPlayer: AVAudioPlayer, hapticEngine: CHHapticEngine) {
+        self.audioPlayer = audioPlayer
+        self.hapticEngine = hapticEngine
+    }
 
-        // Start at exact same moment
-        let startTime = audioPlayer.deviceCurrentTime + 0.05  // Small delay for sync
+    func play(_ pattern: CHHapticPattern) throws {
+        // Do the slow work first, then schedule both a moment ahead
+        audioPlayer.prepareToPlay()
+        try hapticEngine.start()
+        let player = try hapticEngine.makePlayer(with: pattern)
 
-        // Start audio
-        audioPlayer.play(atTime: startTime)
+        let lead = 0.05
+        audioPlayer.play(atTime: audioPlayer.deviceCurrentTime + lead)
+        try player.start(atTime: hapticEngine.currentTime + lead)
 
-        // Start haptic
-        if let pattern = loadAHAPPattern(named: "CoordinatedPattern") {
-            let player = try? hapticEngine.makePlayer(with: pattern)
-            try? player?.start(atTime: hapticEngine.currentTime + 0.05)
-        }
+        // Register after starting: with no active player the handler runs immediately.
+        // @Sendable because it runs off the main thread, where a @MainActor closure traps
+        hapticEngine.notifyWhenPlayersFinished { @Sendable _ in .stopEngine }
     }
 }
 ```
@@ -626,24 +639,42 @@ class AudioHapticCoordinator {
 class HapticButton: UIButton {
     let impactGenerator = UIImpactFeedbackGenerator(style: .medium)
 
-    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        super.touchesBegan(touches, with: event)
-        impactGenerator.prepare()
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        configureHaptics()
     }
 
-    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-        super.touchesEnded(touches, with: event)
-        impactGenerator.impactOccurred()
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        configureHaptics()
+    }
+
+    private func configureHaptics() {
+        // .touchUpInside, not touchesEnded: a finger that slides off triggers nothing
+        addAction(UIAction { [weak self] _ in self?.impactGenerator.prepare() }, for: .touchDown)
+        addAction(UIAction { [weak self] _ in self?.impactGenerator.impactOccurred() }, for: .touchUpInside)
     }
 }
 ```
 
 ### Slider Scrubbing
 
+`UISlider` already plays system haptics. Subclass it like this only to add your own detents along the track.
+
 ```swift
 class HapticSlider: UISlider {
     let selectionGenerator = UISelectionFeedbackGenerator()
     var lastValue: Float = 0
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        addTarget(self, action: #selector(valueChanged), for: .valueChanged)
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        addTarget(self, action: #selector(valueChanged), for: .valueChanged)
+    }
 
     @objc func valueChanged() {
         let threshold: Float = 0.1
@@ -659,9 +690,9 @@ class HapticSlider: UISlider {
 ### Pull-to-Refresh
 
 ```swift
-class PullToRefreshController: UIViewController {
+class PullToRefreshController: UIViewController, UIScrollViewDelegate {
     let impactGenerator = UIImpactFeedbackGenerator(style: .medium)
-    var isRefreshing = false
+    var isRefreshing = false  // set back to false when the refresh ends
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         let threshold: CGFloat = -100
@@ -699,28 +730,24 @@ func handleServerResponse(_ result: Result<Data, Error>) {
 
 ### Simulator Limitations
 
-**Haptics DO NOT work in Simulator**. You will see:
-- No haptic feedback
-- No warnings or errors
-- Code runs normally
-
-**Solution**: Always test on a physical device.
+**Haptics DO NOT work in Simulator**: it has no haptic interface. Always test on a physical iPhone (Core Haptics needs iPhone 8 or later).
 
 ### Device Testing Checklist
 
-- [ ] Test with Haptics disabled in Settings → Sounds & Haptics
+- [ ] Test with System Haptics off in Settings → Sounds & Haptics
 - [ ] Test with Low Power Mode enabled
 - [ ] Test during incoming call (engine may stop)
 - [ ] Test with audio playing in background
 - [ ] Test with different intensity/sharpness values
-- [ ] Verify battery impact (Instruments Energy Log)
+- [ ] Verify battery impact (Instruments Power Profiler)
 
 ### Debug Logging
 
 ```swift
 func playHaptic() {
     #if DEBUG
-    print("🔔 Playing haptic - Engine running: \(engine?.currentTime ?? -1)")
+    // The engine has no isRunning property; a stopped one makes start(atTime:) throw engineNotRunning
+    print("🔔 Playing haptic - engine: \(engine == nil ? "missing" : "created")")
     #endif
 
     do {
@@ -746,10 +773,13 @@ func playHaptic() {
 
 **Symptom**: `CHHapticEngine.start()` throws error
 
-**Causes**:
-1. Device doesn't support Core Haptics (`supportsHaptics` is false)
-2. Haptics disabled in Settings
-3. Low Power Mode enabled
+**Causes**: read the `CHHapticError.Code`
+1. `.notSupported` - no haptic hardware (`CHHapticEngine()` itself throws this on such devices)
+2. `.operationNotPermitted` - not allowed in the current state
+3. `.insufficientPower` - blocked by power restrictions
+4. `.engineStartTimeout`, `.serverInitFailed`, `.serverInterrupted` - the haptic server didn't respond; retry later
+
+The list is not exhaustive: Core Haptics can also return audio unit error codes.
 
 **Solution**:
 ```swift
@@ -775,39 +805,47 @@ func safelyStartEngine() {
 
 **Debug steps**:
 1. Check Settings → Sounds & Haptics → System Haptics is ON
-2. Check Low Power Mode is OFF
+2. Retry with Low Power Mode off, to rule out a power restriction
 3. Verify `CHHapticEngine.capabilitiesForHardware().supportsHaptics` is true
 4. Check that intensity is not clamped at 0 — Core Haptics values are normalized 0.0–1.0, so a low value is a legitimate mix decision, not a bug
 5. Test with UIFeedbackGenerator to isolate Core Haptics vs system issue
+6. Check that the phone isn't silenced; Apple's WWDC21-10278 setup asks for this when running its audio-haptic sample
 
 ### Audio out of sync with haptics
 
 **Symptom**: Audio plays but haptic delayed or vice versa
 
 **Causes**:
-1. Not calling `prepare()` before haptic
+1. Generator or engine not ready: `prepare()` a feedback generator, or `start()` a `CHHapticEngine`, ahead of the event
 2. Audio/haptic started at different times
 3. Heavy main thread work blocking playback
 
 **Solution**:
 ```swift
-// ✅ Synchronized start
-func playCoordinated() {
-    impactGenerator.prepare()  // Reduce latency
+// ✅ Get both ready ahead of the event, for example on touch down
+func prepareCoordinated() {
+    impactGenerator.prepare()
+    audioPlayer.prepareToPlay()
+}
 
-    // Start both simultaneously
+func playCoordinated() {
     audioPlayer.play()
     impactGenerator.impactOccurred()
 }
 ```
 
+For custom patterns, see Coordinating with Audio above.
+
 ### Audio file errors with AHAP
 
 **Symptom**: AHAP pattern fails to load or play
 
-**Cause**: Audio file > 4.2 MB or > 23 seconds
+**Causes**: read the `CHHapticError.Code`
+1. `.fileNotFound` - `EventWaveformPath` doesn't resolve to a file in the app bundle
+2. `.invalidAudioResource` - the event references an audio resource that isn't valid
+3. `.resourceNotAvailable` - a limit on available resources was reached
 
-**Solution**: Keep audio files small and short. Use compressed formats (AAC) and trim to essential duration.
+**Solution**: Check the file name and its target membership first. If the limit is the problem, trim the audio or reuse fewer files; Apple publishes no size or length figure.
 
 ---
 

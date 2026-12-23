@@ -1,11 +1,11 @@
 
-# StoreKit 2 — Complete API Reference
+# StoreKit 2 — API Reference
 
 > StoreKit is for digital content + subscriptions for digital content. For physical / service payments, see `axiom-payments`.
 
 ## Overview
 
-StoreKit 2 is Apple's modern in-app purchase framework with async/await APIs, automatic receipt validation, and SwiftUI integration. This reference covers every API, the 26.4 additions, and the 27-cycle (WWDC 2026) changes.
+StoreKit 2 is Apple's modern in-app purchase framework with async/await APIs, automatic receipt validation, and SwiftUI integration. This reference covers products, purchases, transactions, `AppTransaction`, subscription status and renewal info, offers, StoreKit views, the App Store Server API, and testing, including the 26.4 additions and the 27-cycle (WWDC 2026) changes. It is not exhaustive: it doesn't cover `PurchaseIntent`, `ExternalPurchase`, `PaymentMethodBinding`, or `Storefront`, for example, so check the SDK before concluding that an API doesn't exist.
 
 ### Product Types Supported
 
@@ -44,7 +44,7 @@ StoreKit 2 is Apple's modern in-app purchase framework with async/await APIs, au
 
 New in the 27 cycle — all platforms and `@available(anyAppleOS 27, *)` (Swift 6.4 / Xcode 27) unless a bullet notes otherwise:
 
-- **Subscription Bundles and Suites** — two new `Product.ProductType` values, `.subscriptionBundle` and `.subscriptionSuite`, plus `Product.SubscriptionInfo.bundledSubscriptions: [BundledSubscription]` (non-empty only for a `.subscriptionBundle` product; each `BundledSubscription` carries `id` / `displayName` / `description` / `price` / `displayPrice` / `isFamilyShareable` / `subscriptionGroupID` / `subscriptionGroupLevel` / `subscriptionGroupDisplayName`). A *Bundle* is a group of subscriptions that can be purchased individually but are sold together in a single purchase at a better price; a *Suite* is a group of subscriptions that exist only in the context of the Suite — not purchasable individually, typically serving a related set of apps. The API is testable in Xcode; Apple says more details on the program are coming later in 2026.
+- **Subscription Bundles and Suites** — two new `Product.ProductType` values, `.subscriptionBundle` and `.subscriptionSuite`, plus `Product.SubscriptionInfo.bundledSubscriptions: [BundledSubscription]` (non-empty only for a `.subscriptionBundle` product; each `BundledSubscription` carries `id` / `displayName` / `description` / `price` / `displayPrice` / `isFamilyShareable` / `subscriptionGroupID` / `subscriptionGroupLevel` / `subscriptionGroupDisplayName`). A *Bundle* is a group of subscriptions that can be purchased individually but are sold together in a single purchase at a better price; a *Suite* is a group of subscriptions that exist only in the context of the Suite — not purchasable individually, typically serving a related set of apps. Apple configures both; neither is visible or configurable in App Store Connect. A purchase yields a transaction for your own app's subscription, so entitle on its `productID`. Apple's guides: /storekit/merchandising-bundles and /storekit/merchandising-suites.
 - **Bundle transaction fields** (back-deployed in the 27 SDK): `Transaction.bundleProductID` / `bundleSubscriptionGroupID` / `bundleTransactionID` / `bundleOriginalTransactionID` / `previousOriginalTransactionID` (all optional), `Transaction.RevocationReason.upgradedToBundle`; `SubscriptionRenewalInfo.bundleProductID` / `bundleSubscriptionGroupID` / `bundleOriginalTransactionID` / `willUnbundle`, `SubscriptionRenewalInfo.ExpirationReason.unbundled`.
 - **Advanced Commerce partners** — `Transaction.AdvancedCommerceInfo.Partner` (`id`, `name: String?`) and `Item.Details.partners: [Partner]`.
 - **Offer code redemption rework** — redemption APIs now return the redeemed transaction and accept `RedeemOption` values; iOS / macCatalyst / macOS / visionOS 27 only (not tvOS / watchOS, unlike the rest of this list); see Offer Codes below.
@@ -56,13 +56,13 @@ This is a what's-new pointer — full Advanced Commerce adoption (server-side co
 
 ### Group and Volume Subscription Purchasing (WWDC 2026)
 
-Subscriptions can now be sold to groups (a customer buys multiple seats and shares an invite link) and to organizations (volume purchasing via Apple Business Manager / Apple School Manager, seats assigned through device management). StoreKit-side facts from WWDC 2026-391:
+Subscriptions can now be sold to groups (a customer buys multiple seats and shares an invite link) and to organizations (volume purchasing via Apple Business / Apple School Manager, seats assigned through device management). StoreKit-side facts from WWDC 2026-391:
 
 - **Requires StoreKit 2**; available for all auto-renewable subscriptions.
 - **On by default** for most new and existing StoreKit 2 subscriptions. If your subscription has Family Sharing enabled, group/organization sales are **opted out by default** so you control how the two options interact.
 - For group purchases, your own in-app UI triggers the StoreKit 2 purchase flow: get the number of seats requested from the customer and pass it into the StoreKit 2 purchase request. The Xcode 27.3 SDK ships the seat-count option, `.seats(_:)` (the total after purchase), with the rest of the client API — see Multi-Seat Subscriptions and Pricing Models (from 27.3) below. Don't use the general `.quantity(_:)` option for seats.
-- When seat assignments complete (either purchase type), **the App Store assigns a transaction for each member** — your existing `Transaction.updates` / entitlement flow grants access per member. Member transactions surface as `Transaction.OwnershipType.assigned` (`"ASSIGNED"`); seat revocations as `Transaction.revocationType == .assignmentRevocation` (`"ASSIGNMENT_REVOKE"`; `revocationType` is a 26.4 field); the storefront platform for managed distribution appears as `AppStore.Platform.managed`. `assigned` and `AppStore.Platform.managed` ship back-deployed in the 27 SDK; reading `revocationType` / `.assignmentRevocation` requires an iOS 26.4+ deployment target (or an availability guard).
-- By default group purchases use Apple's included seat management (invite-link generation, acceptance tracking, seat lifecycle such as cancellations). Custom invitation flows will be powered by new App Store Server API endpoints (not yet named).
+- When seat assignments complete (volume purchases, and group purchases using Apple-hosted invitations), **the App Store assigns a transaction for each member** — your existing `Transaction.updates` / entitlement flow grants access per member. Member transactions surface as `Transaction.OwnershipType.assigned` (`"ASSIGNED"`); seat revocations as `Transaction.revocationType == .assignmentRevocation` (`"ASSIGNMENT_REVOKE"`; `revocationType` is a 26.4 field); the storefront platform for managed distribution appears as `AppStore.Platform.managed`. `assigned` and `AppStore.Platform.managed` ship back-deployed in the 27 SDK; reading `revocationType` / `.assignmentRevocation` requires an iOS 26.4+ deployment target (or an availability guard).
+- By default group purchases use Apple's included seat management (invite-link generation, acceptance tracking, seat lifecycle such as cancellations). If you host invitations yourself (`invitationManagement` is `DEVELOPER`), members **don't** receive transactions: your server records who has access and claims seats with the App Store Server API endpoints Get Seat Info and Claim Seat (`GET` / `POST /groups/v1/transactions/{originalTransactionId}/seats`), Unclaim Seat and Associate Seat.
 - App Store Server API **Group management endpoints** let you query all the groups a customer is in and all the members in a group — supported for volume purchasing and for group purchases using the included seat management flows.
 
 ASC configuration (volume pricing bands, ASM-only restriction, availability) is covered in `axiom-shipping (skills/app-store-ref.md)` Part 11 — cross-reference, don't duplicate.
@@ -276,7 +276,7 @@ let result = try await product.purchase(
 
 **SwiftUI Purchase (Using Environment)**:
 ```swift
-struct ProductView: View {
+struct BuyButton: View {
     let product: Product
     @Environment(\.purchase) private var purchase
 
@@ -329,15 +329,13 @@ case .pending:
 }
 ```
 
-#### From WWDC 2025-241
-
 ---
 
 ## Transaction
 
 ### Overview
 
-`Transaction` represents a successful in-app purchase. Contains purchase metadata, product ID, purchase date, and for subscriptions, expiration date.
+`Transaction` represents a successful in-app purchase. Contains purchase metadata, product ID, purchase date, and for subscriptions, expiration date. In a file that also imports SwiftUI, write `StoreKit.Transaction`: the bare name is ambiguous with `SwiftUI.Transaction`.
 
 ### Additional Fields
 
@@ -491,9 +489,13 @@ func handleTransaction(_ result: VerificationResult<Transaction>) async {
         return
     }
 
-    // Grant or revoke entitlement
-    if transaction.revocationDate != nil {
+    if transaction.revocationReason == .upgradedToBundle {
+        // Still entitled: a new transaction for the same productID replaces this one
+    } else if transaction.revocationDate != nil {
         await revokeEntitlement(for: transaction.productID)
+    } else if transaction.isUpgraded || (transaction.expirationDate ?? .distantFuture) < Date() {
+        // Nothing to grant: replaced by a higher level of service, or already expired
+        // (an unfinished renewal can be redelivered long after its period ended)
     } else {
         await grantEntitlement(for: transaction)
     }
@@ -528,9 +530,9 @@ case .verified(let transaction):
 
 case .unverified(let transaction, let error):
     // ❌ Transaction signature invalid
-    print("Unverified: \(error)")
-    // DO NOT grant entitlement
-    await transaction.finish() // Still finish to clear queue
+    print("Unverified \(transaction.id): \(error)")
+    // DO NOT grant entitlement, and DO NOT finish: finishing tells the
+    // App Store that you delivered the content
 }
 ```
 
@@ -549,13 +551,12 @@ await transaction.finish()
 **When to finish**:
 - ✅ After granting entitlement to user
 - ✅ After storing transaction receipt/ID
-- ✅ Even for unverified transactions (to clear queue)
 - ✅ Even for refunded transactions
+- ❌ Not for unverified transactions: `finish()` tells the App Store that you delivered the content
 
 **What happens if you don't finish**:
-- Transaction redelivered on next app launch
-- `Transaction.updates` re-emits transaction
-- Queue builds up over time
+- `Transaction.updates` redelivers the transaction once, right after each app launch
+- It stays in `Transaction.unfinished`, which you can read at any time
 
 ---
 
@@ -614,11 +615,11 @@ if let appTransaction = try? await AppTransaction.shared.payloadValue {
 let appTransaction: AppTransaction
 
 appTransaction.appVersion // "1.2.3"
-appTransaction.originalAppVersion // "1.0.0"
+appTransaction.originalAppVersion // First version installed: CFBundleShortVersionString on macOS, CFBundleVersion elsewhere; always "1.0" in sandbox
 appTransaction.originalPurchaseDate // First download date
 appTransaction.bundleID // "com.company.app"
-appTransaction.deviceVerification // UUID for device
-appTransaction.deviceVerificationNonce // Nonce for verification
+appTransaction.deviceVerification // Data: SHA-384 of the nonce + AppStore.deviceVerificationID
+appTransaction.deviceVerificationNonce // UUID used in that hash
 ```
 
 ### Use Cases
@@ -796,7 +797,7 @@ case .inGracePeriod:
     break
 
 case .inBillingRetryPeriod:
-    // Apple retrying payment - maintain access
+    // Apple retrying payment, but no longer entitled (absent from currentEntitlements) - show update payment UI
     break
 
 case .revoked:
@@ -808,24 +809,26 @@ default:
 }
 ```
 
-#### From WWDC 2025-241
-
 ### Getting Subscription Status
 
 **For Subscription Group**:
 ```swift
-let groupID = "pro_tier"
+let groupID = "21376921" // The group's identifier, not its name
 
 let statuses = try await Product.SubscriptionInfo.status(for: groupID)
 
-// Find highest service level
-let activeStatus = statuses
-    .filter { $0.state == .subscribed }
+// More than one status can be active (Family Sharing), so pick the highest service level.
+// groupLevel 1 is the highest; it comes from the group's loaded products, not the transaction.
+let levels = Dictionary(uniqueKeysWithValues: products.compactMap { product in
+    product.subscription.map { (product.id, $0.groupLevel) }
+})
+let activeTransaction = statuses
+    .filter { $0.state == .subscribed || $0.state == .inGracePeriod }
     .compactMap { try? $0.transaction.payloadValue }
-    .max { $0.productID < $1.productID }
+    .min { levels[$0.productID, default: .max] < levels[$1.productID, default: .max] }
 ```
 
-#### From WWDC 2025-241:6:22
+#### From WWDC 2025-241:6:10
 
 **For Specific Transaction**:
 ```swift
@@ -834,7 +837,7 @@ let transactionID = transaction.id
 let status = try await Product.SubscriptionInfo.status(transactionID: transactionID)
 ```
 
-#### From WWDC 2025-241:6:40
+#### From WWDC 2025-241:6:25
 
 **Listen for Status Updates**:
 ```swift
@@ -873,7 +876,7 @@ The 26.5 SDK introduced monthly subscriptions with a 12-month commitment: custom
 ### Merchandising with StoreKit Views
 
 ```swift
-SubscriptionStoreView(groupID: "pro_tier") {
+SubscriptionStoreView(groupID: "21376921") {
     // Custom marketing content
 }
 .preferredSubscriptionPricingTerms { _, subscriptionInfo in
@@ -923,11 +926,11 @@ StoreKit Testing has a Billing Plan picker in the StoreKit configuration file: s
 
 ## Multi-Seat Subscriptions and Pricing Models (from 27.3)
 
-Multi-seat auto-renewable subscriptions (27.3): a subscriber buys a number of seats and invites others to fill them. Pricing is per seat, optionally in volume tiers. The pricing-model types, `supportsMultiSeatPurchase`, and the transaction fields are `anyAppleOS 27.3`. The `.seats(_:)` and `.multiSeatInvitationSheetSuppressed(_:)` purchase options are back-deployed to OS 26 (`@backDeployed(before: 27.3)`; they wrap `.custom(key:value:)`), so they need no availability gate. The invitation and data-sharing sheets and the consent-eligibility check are `iOS 27.3, macOS 27.3` (not tvOS, watchOS, or visionOS), and `AppStore.presentMultiSeatInvitationSheet(from:originalTransactionID:)` / `presentMultiSeatDataSharingConsentSheet(from:originalTransactionID:)` take a `UIViewController` on iOS and Mac Catalyst, or an `NSWindow` on macOS. All of them identify the subscription by its `originalTransactionID: UInt64` (from `Transaction.originalID`).
+Multi-seat auto-renewable subscriptions (27.3): a subscriber buys a number of seats and invites others to fill them. Pricing is per seat, optionally in volume tiers. The pricing-model types, `supportsMultiSeatPurchase`, and the transaction fields are `anyAppleOS 27.3`. The `.seats(_:)` and `.multiSeatInvitationSheetSuppressed(_:)` purchase options are back-deployed to OS 26 (`@backDeployed(before: 27.3)`; they wrap `.custom(key:value:)`), so they compile without an availability gate. Customers can buy seats only on iOS, iPadOS, and macOS; on tvOS, watchOS, and visionOS the app only receives the resulting transactions. The invitation and data-sharing sheets and the consent-eligibility check are `iOS 27.3, macOS 27.3` (not tvOS, watchOS, or visionOS), and `AppStore.presentMultiSeatInvitationSheet(from:originalTransactionID:)` / `presentMultiSeatDataSharingConsentSheet(from:originalTransactionID:)` take a `UIViewController` on iOS and Mac Catalyst, or an `NSWindow` on macOS. All of them identify the subscription by its `originalTransactionID: UInt64` (from `Transaction.originalID`).
 
-- **Pricing**: `PricingTerms.pricingModel` is `.singlePrice(SinglePrice)` (`billingInfo`: `price`/`displayPrice`/`period`, plus `commitmentInfo`) or `.seatBased(SeatBasedPricing)` (`priceTiers`, ascending; each `PriceTier` has `minimumSeats`, `maximumSeats` (`nil` = no upper bound), and a per-seat `billingInfo`). One tier means plain per-seat pricing.
+- **Pricing**: `PricingTerms.pricingModel` is `.singlePrice(SinglePrice)` (`billingInfo`: `price`/`displayPrice`/`period`, plus `commitmentInfo`) or `.seatBased(SeatBasedPricing)` (`priceTiers`, ascending; each `PriceTier` has `minimumSeats`, `maximumSeats` (`nil` = no upper bound), and a per-seat `billingInfo`). One tier means plain per-seat pricing. A multi-seat product has separate entries in `pricingTerms` for individual (`.singlePrice`) and group (`.seatBased`) purchases, so search for the one you need instead of taking `.first`. Seats fill the tiers in order, each at its own tier's price, and no API returns the total: with 1–5 seats at $9.99 and 6–10 at $7.99, eight seats cost 5 × $9.99 + 3 × $7.99 = $73.92.
 - **Eligibility**: `Product.supportsMultiSeatPurchase` (also on `AdvancedCommerceProduct`) reflects the multi-seat setting you configure in App Store Connect (release note 164581840). Purchasing a product that doesn't allow it fails with `Product.PurchaseError.multiSeatPurchaseDisabled`.
-- **Purchase**: `.seats(_:)` sets the **total** seats after the purchase, not the number to add. A total below the current count fails with `.seatReductionNotAllowed`; the app can't reduce seats. `.multiSeatInvitationSheetSuppressed(true)` skips the invitation sheet the system shows in-line after purchase.
+- **Purchase**: `.seats(_:)` sets the **total** seats after the purchase, not the number to add. A total below the current count fails with `.seatReductionNotAllowed`; the app can't reduce seats. `.multiSeatInvitationSheetSuppressed(true)` skips the invitation sheet the system shows in-line after purchase, but only from 27.3: on earlier versions the system still presents it.
 - **Invitations**: Apple-hosted invitations use `.multiSeatInvitationSheet(isPresented:originalTransactionID:onCompletion:)`. The sheet is drawn out of process, so setting `isPresented` to `false` doesn't dismiss it, and the app never learns whom the subscriber invited. `.multiSeatInvitationBehavior(.automatic | .manual)` controls whether StoreKit views show the sheet right after purchase (`.automatic` is the default).
 - **Group data sharing**: `Product.SubscriptionInfo.multiSeatDataSharingConsentEligibility(originalTransactionID:)` (static, async throws) returns `.eligible` or `.ineligible(reason)` (`.alreadyConsented`, `.noOwnedActiveSubscription`, `.notAppleManaged`). Only the purchaser can consent, and only for Apple-hosted invitations. Check eligibility before every presentation: without a check since the sheet last appeared, presenting fails with `StoreKitError.unsupported`. Ask with `.multiSeatDataSharingConsentSheet(isPresented:originalTransactionID:onCompletion:)`; the App Store records the choice and doesn't return it to the app.
 - **Transactions**: `Transaction.multiSeatInfo` (`nil` unless multi-seat) has `invitationManagement` (`.apple` / `.developer`, fixed when the subscription began; **optional**, so unwrap it), `priceTiers` (`quantity`, per-seat `price`), and `revokedSeatQuantity`. `Transaction.additionalTransactionReason == .seatAddition` marks a mid-period seat purchase, so one period can have several transactions. `RenewalInfo.multiSeatInfo` carries `renewalPriceTiers`; `RenewalInfo.renewalQuantity` is the seat count at renewal.
@@ -935,23 +938,20 @@ Multi-seat auto-renewable subscriptions (27.3): a subscriber buys a number of se
 
 ```swift
 @available(anyAppleOS 27.3, *)
-func perSeatPrice(for product: Product, seats: Int) -> String? {
-    guard let terms = product.subscription?.pricingTerms.first else { return nil }
-    switch terms.pricingModel {
-    case .singlePrice(let single):
-        return single.billingInfo.displayPrice
-    case .seatBased(let seatBased):
-        let tier = seatBased.priceTiers.last {
-            seats >= $0.minimumSeats && seats <= ($0.maximumSeats ?? .max)
+func groupTotal(for product: Product, seats: Int) -> String? {
+    for terms in product.subscription?.pricingTerms ?? [] {
+        guard case .seatBased(let seatBased) = terms.pricingModel else { continue }
+        let total = seatBased.priceTiers.reduce(Decimal(0)) { sum, tier in
+            let seatsInTier = max(0, min(seats, tier.maximumSeats ?? seats) - tier.minimumSeats + 1)
+            return sum + Decimal(seatsInTier) * tier.billingInfo.price
         }
-        return tier?.billingInfo.displayPrice
-    @unknown default:
-        return nil
+        return total.formatted(product.priceFormatStyle)
     }
+    return nil  // No group pricing for this product
 }
 
-#if canImport(UIKit) && !os(watchOS)
-@available(iOS 27.3, tvOS 27.3, visionOS 27.3, *)
+#if os(iOS)
+@available(iOS 27.3, *)
 func buySeats(_ product: Product, total: Int, in scene: UIWindowScene) async throws {
     guard product.supportsMultiSeatPurchase else { return }
     let result = try await product.purchase(confirmIn: scene, options: [
@@ -974,6 +974,7 @@ func buySeats(_ product: Product, total: Int, in scene: UIWindowScene) async thr
 **Basic Usage**:
 ```swift
 import StoreKit
+import SwiftUI
 
 struct ContentView: View {
     let productID = "com.app.premium"
@@ -1008,13 +1009,13 @@ ProductView(id: productID) {
 **Control Styles**:
 ```swift
 ProductView(id: productID)
-    .productViewStyle(.regular)  // Default
+    .productViewStyle(.regular)  // Standard layout (the default is .automatic)
 
 ProductView(id: productID)
-    .productViewStyle(.compact)  // Smaller
+    .productViewStyle(.compact)  // Smaller (not visionOS or watchOS)
 
 ProductView(id: productID)
-    .productViewStyle(.large)  // Prominent
+    .productViewStyle(.large)  // Prominent (not tvOS or watchOS)
 ```
 
 ### StoreView
@@ -1052,7 +1053,7 @@ struct ContentView: View {
 **Basic Subscription Store**:
 ```swift
 struct SubscriptionView: View {
-    let groupID = "pro_tier"
+    let groupID = "21376921"
 
     var body: some View {
         SubscriptionStoreView(groupID: groupID) {
@@ -1075,13 +1076,14 @@ struct SubscriptionView: View {
 SubscriptionStoreView(groupID: groupID) {
     // Marketing content
 }
-.subscriptionStoreControlStyle(.automatic)    // Default
-.subscriptionStoreControlStyle(.picker)       // Horizontal picker
-.subscriptionStoreControlStyle(.buttons)      // Stacked buttons
-.subscriptionStoreControlStyle(.prominentPicker) // Large picker
+.subscriptionStoreControlStyle(.automatic) // Default; a picker on iPhone
+// Or one of:
+// .picker           Picker control with a single subscribe button (not tvOS)
+// .prominentPicker  The same, with a more prominent picker (iOS and macOS only)
+// .buttons          A subscribe button for each plan
 ```
 
-#### From WWDC 2025-241
+#### From WWDC 2023-10013:31:21
 
 ### SubscriptionOfferView
 
@@ -1139,7 +1141,7 @@ var body: some View {
             showStore = true
         }
         .sheet(isPresented: $showStore) {
-            SubscriptionStoreView(groupID: "pro_tier")
+            SubscriptionStoreView(groupID: "21376921")
         }
 }
 ```
@@ -1150,31 +1152,31 @@ var body: some View {
 ```swift
 // Only show if customer can upgrade
 SubscriptionOfferView(
-    groupID: "pro_tier",
+    groupID: "21376921",
     visibleRelationship: .upgrade
 )
 
 // Only show if customer can downgrade
 SubscriptionOfferView(
-    groupID: "pro_tier",
+    groupID: "21376921",
     visibleRelationship: .downgrade
 )
 
 // Show crossgrade options (same tier, different billing period)
 SubscriptionOfferView(
-    groupID: "pro_tier",
+    groupID: "21376921",
     visibleRelationship: .crossgrade
 )
 
 // Show current subscription (only if offer available)
 SubscriptionOfferView(
-    groupID: "pro_tier",
+    groupID: "21376921",
     visibleRelationship: .current
 )
 
 // Show any plan in group
 SubscriptionOfferView(
-    groupID: "pro_tier",
+    groupID: "21376921",
     visibleRelationship: .all
 )
 ```
@@ -1229,7 +1231,8 @@ struct MyApp: App {
         WindowGroup {
             ContentView()
                 .subscriptionStatusTask(for: "your.group.id") { statuses in
-                    if statuses.value?.contains(where: { $0.state == .subscribed }) == true {
+                    // Grace period customers are still entitled
+                    if statuses.value?.contains(where: { $0.state == .subscribed || $0.state == .inGracePeriod }) == true {
                         customerStatus = .subscribed
                     } else if statuses.value?.contains(where: { $0.state == .expired }) == true {
                         customerStatus = .expired
@@ -1418,7 +1421,7 @@ app.get("promo-offer") { req async throws -> String in
 - **Environment**: call with the environment that created the `transactionId` (`environment` in `JWSTransactionDecodedPayload`). Unknown? Try production; on `4040010 TransactionIdNotFoundError`, retry sandbox; a second `4040010` means neither.
 - Results reflect purchase history regardless of whether the app is installed.
 - Get Notification History reaches back 180 days (30 in sandbox) — use it to recover missed Server Notifications.
-- Get Customer Groups / Get Group Members: production supports only `groupType` `ORGANIZATION`.
+- Get Customer Groups / Get Group Members return `groupType` `ORGANIZATION` and, in production since December 14, 2026, `CONSUMER` groups.
 
 ### Set App Account Token
 
@@ -1482,11 +1485,11 @@ PUT /inApps/v2/transactions/consumption/{transactionId}
 ```
 
 **Fields**:
-- `customerConsented` (required): User consented to send consumption data
-- `sampleContentProvided` (optional): Sample provided before purchase
+- `customerConsented` (required): Must be `true`. Without the customer's consent, don't call this endpoint; `false` is rejected
+- `sampleContentProvided` (required): Sample provided before purchase
 - `deliveryStatus` (required): "DELIVERED" or various UNDELIVERED statuses
 - `refundPreference` (optional): "DECLINE", "GRANT_FULL", "GRANT_PRORATED"
-- `consumptionPercentage` (optional): 0-100000 (millipercent, e.g., 25000 = 25%)
+- `consumptionPercentage` (optional): 0-100000 (millipercent, e.g., 25000 = 25%). Required with "GRANT_PRORATED", must be `0` when not delivered, and must be omitted for auto-renewable subscriptions (`400` otherwise)
 
 **Prorated Refund**:
 - New in 2025
@@ -1598,8 +1601,8 @@ if transaction.appAccountToken == nil {
 ```swift
 func handleTransaction(_ transaction: Transaction) async {
     if let revocationDate = transaction.revocationDate {
-        // Transaction was refunded
-        print("Refunded on \(revocationDate)")
+        // Refunded, or revoked (Family Sharing, organization or group seat)
+        print("Revoked on \(revocationDate)")
 
         switch transaction.revocationReason {
         case .developerIssue:
@@ -1608,6 +1611,9 @@ func handleTransaction(_ transaction: Transaction) async {
         case .other:
             // Other refund reason
             break
+        case .upgradedToBundle:
+            // Moved to a bundle: a new transaction for the same productID keeps the entitlement
+            return
         default:
             break
         }
@@ -1645,14 +1651,11 @@ let renewalInfo: Product.SubscriptionInfo.RenewalInfo
 
 if renewalInfo.expirationReason == .didNotConsentToPriceIncrease {
     // Perfect time for win-back offer!
-    SubscriptionOfferView(
-        groupID: groupID,
-        visibleRelationship: .current
-    )
-    .preferredSubscriptionOffer { _, _, eligibleOffers in
-        // Win-back offer for this subscription, if the customer is eligible
-        eligibleOffers.first
-    }
+    SubscriptionOfferView(id: renewalInfo.currentProductID)
+        .preferredSubscriptionOffer { _, _, eligibleOffers in
+            // Win-back offer for this subscription, if the customer is eligible
+            eligibleOffers.first { $0.type == .winBack }
+        }
 }
 ```
 
@@ -1665,7 +1668,7 @@ if renewalInfo.expirationReason == .didNotConsentToPriceIncrease {
 ### StoreKit Configuration File
 
 **Create**:
-1. Xcode → File → New → StoreKit Configuration File
+1. Xcode → File → New → File from Template → StoreKit Configuration File
 2. Add products (consumables, non-consumables, subscriptions)
 3. Configure prices, images, descriptions
 
@@ -1696,12 +1699,12 @@ Use the Transaction Manager window in Xcode to inspect and manipulate transactio
 ### Sandbox Testing
 
 **Create Sandbox Account**:
-1. App Store Connect → Users and Access → Sandbox Testers
-2. Create test Apple ID
-3. Sign in on device Settings → App Store → Sandbox Account
+1. App Store Connect → Users and Access → Sandbox
+2. Create a Sandbox Apple Account
+3. Sign in on the device: Settings → Developer → Sandbox Apple Account
 
 **Clear Purchase History**:
-- Settings → App Store → Sandbox Account → Clear Purchase History
+- Settings → Developer → Sandbox Apple Account → Manage, then clear the purchase history; or edit the account in App Store Connect
 
 ---
 
@@ -1751,7 +1754,7 @@ let products = try await Product.products(for: productIDs)
 
 **WWDC**: 2026-210, 2026-309, 2026-391, 2025-241, 2025-249, 2024-10061, 2024-10062, 2024-10110, 2023-10013, 2023-10140, 2022-10007, 2022-110404, 2021-10114
 
-**Docs**: /storekit, /storekit/product/subscriptioninfo/bundledsubscriptions, /storekit/product/subscriptioninfo/pricingterms, /storekit/apptransaction/all, /storekit/apptransaction/storetype
+**Docs**: /storekit, /storekit/merchandising-bundles, /storekit/merchandising-suites, /storekit/product/subscriptioninfo/bundledsubscriptions, /storekit/product/subscriptioninfo/pricingterms-swift.property, /storekit/apptransaction/all, /storekit/apptransaction/storetype-swift.property
 
 **Skills**: skills/in-app-purchases.md, axiom-shipping (skills/app-store-ref.md)
 
@@ -1765,7 +1768,7 @@ let products = try await Product.products(for: productIDs)
 - `.autoRenewable` - Auto-renewing subscriptions
 - `.nonRenewable` - Fixed duration subscriptions
 
-### Transaction States
+### Purchase Results
 - `success` - Purchase completed
 - `userCancelled` - User tapped cancel
 - `pending` - Requires action (Ask to Buy)
@@ -1774,7 +1777,7 @@ let products = try await Product.products(for: productIDs)
 - `.subscribed` - Active subscription
 - `.expired` - Subscription ended
 - `.inGracePeriod` - Billing issue, access maintained
-- `.inBillingRetryPeriod` - Apple retrying payment
+- `.inBillingRetryPeriod` - Apple retrying payment, not entitled
 - `.revoked` - App Store revoked access to the subscription group
 
 ### Essential Calls

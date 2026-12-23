@@ -15,7 +15,7 @@ Navigation apps have more capabilities than any other CarPlay category:
 - **HUD metadata** for maneuver display in head-up displays and smaller cluster screens
 - **Multitouch gestures**
 
-This additional surface area carries additional rules. The base-view-is-for-maps-only rule (Dev Guide p.7 rule #2) is the one most navigation devs violate.
+This additional surface area carries additional rules. Start with the base-view-is-for-maps-only rule (Dev Guide p.7 rule #2).
 
 ## Supported Displays
 
@@ -35,8 +35,8 @@ Source: *Developer Guide* p.36, reinforced at p.7 (Guidelines rule #2).
 
 - Your app won't receive direct tap or drag events in the base view — the map template routes input.
 - Draw on different aspect ratios, resolutions, and light/dark modes.
-- Read the current mode via `contentStyle` on your `CPTemplateApplicationScene` delegate.
-- React to mode changes via `contentStyleDidChange`.
+- Read the current mode via `contentStyle` on your `CPTemplateApplicationScene`.
+- React to mode changes in the scene delegate's `contentStyleDidChange(_:)`.
 - Observe the **safe area** — the portion of the map not obscured by buttons.
 
 ## Startup
@@ -121,7 +121,7 @@ func templateApplicationScene(
 
     // Create map template and set as root template
     let mapTemplate = createRootMapTemplate()
-    interfaceController.setRootTemplate(mapTemplate, animated: false)
+    interfaceController.setRootTemplate(mapTemplate, animated: false, completion: nil)
 }
 ```
 
@@ -208,17 +208,18 @@ mapTemplate.showPanel(panel) { success, error in }   // or pushPanel(_:completio
 ```
 
 - `CPMapPanel` (a `CPPanel`) holds `sections` of `CPMapPanelSection`, each with `CPMapPanelItem`s, plus an optional `CPMapPanelButtonConfiguration` for the bottom action (e.g. "Go" / "End"), which can carry `travelEstimates` and an optional `secondaryButton` (`CPButton`, which may be configured with an image).
-- `CPMapPanelItem` (a `CPPanelItem`) is built from a `CPTrip`, `CPTravelEstimates`, `CPRouteChoice`, an array of `CPRouteDetail`, a `CPChargingStationConnection`, a `CPMapTemplateWaypoint` (+ optional image), grid buttons (`init(gridButtons:)`), or a plain `CPListItem` — each (except the list item) taking a selection handler.
-- `CPMultiStopCardConfiguration` configures a multi-stop card within a panel.
+- `CPMapPanelItem` (a `CPPanelItem`) is built from a `CPTrip`, `CPTravelEstimates`, `CPRouteChoice`, an array of `CPRouteDetail`, a `CPChargingStationConnection`, a `CPMapTemplateWaypoint` (+ optional image), grid buttons (`init(gridButtons:)`), or a plain `CPListItem`. All except the grid-button and list-item forms take a selection handler, `(item, completion)`; call the completion when you finish.
+- `CPMultiStopCardConfiguration` (title, optional image, up to two text buttons) sets up the multi-stop card, which CarPlay presents itself; it isn't a `CPMapPanel` you pass to `showPanel`. Return it from the `CPMapTemplateDelegate` method `multiStopCardConfigurationForMapTemplate(_:)` (async; the completion-handler form is `mapTemplate(_:didRequestMultiStopCardConfigurationWithCompletion:)`), which CarPlay calls when the driver taps the ETA tray.
 
 **Waypoints in a multi-stop trip** — the stops the driver can edit are `CPNavigationWaypoint`
-(iOS 26.4), a distinct type from the panel-item `CPMapTemplateWaypoint` above. `CPMapTemplateDelegate`
-reports edits via `mapTemplate(_:didRequestToRemove:)` (the ObjC selector is
-`didRequestToRemoveWaypoint:` — Swift drops the noun) and `mapTemplate(_:didRequestToRemoveDestination:)`
-(which keeps it), and asks whether to offer the feature at all via
-`mapTemplateShouldProvideMultiStopRouting(_:)`. `iOS27` adds `nameVariants` and `addressVariants`
-(both `[String]`) so the display string can be shortened to fit the vehicle's width — pick from the
-variants rather than truncating a single string yourself.
+(iOS 26.4); the panel-item `CPMapTemplateWaypoint` above wraps one together with its travel estimates.
+On `iOS27`, `CPMapTemplateDelegate` asks whether to offer the feature at all via
+`mapTemplateShouldProvideMultiStopRouting(_:)`, and reports edits via
+`mapTemplate(_:didRequestToRemove:)` (the ObjC selector is `didRequestToRemoveWaypoint:` — Swift
+drops the noun) and `mapTemplate(_:didRequestToRemoveDestination:)` (which keeps it). Reroute in
+response to either. `iOS27` also deprecates the waypoint's `name` and `address` in favor of
+`nameVariants` and `addressVariants` (both `[String]`, read-only). Pass them to the waypoint's
+initializer, most preferred first, instead of truncating a single string yourself.
 
 **EV charging** `iOS27` — `CPChargingStationConnection` describes a charger a vehicle can route to: a `connector` (`CPChargingStationConnectionConnector` — `.ccs1`/`.ccs2`/`.j1772`/`.chaDeMo`/`.mennekes`/`.gbtDC`/`.gbtAC`/`.nacsDC`/`.nacsAC`), a `voltage` (`Measurement<UnitElectricPotentialDifference>`), and a `power` (`Measurement<UnitPower>`). Surface it as a `CPMapPanelItem` so the driver can pick a charging stop; an EV can also ask to add a charging stop while you share your route (see *Share route with the vehicle* below).
 
@@ -247,7 +248,7 @@ Source: *Developer Guide* p.46.
 
 During turn-by-turn guidance, update `upcomingManeuvers` with information on upcoming turns. Each `CPManeuver` can include:
 
-- **Symbol** (`symbolSet`) — two-variant `CPImageSet` (one for light backgrounds, one for dark). Shown in the route guidance card and related notifications.
+- **Symbol** (`symbolImage`) — a `UIImage` with light and dark variants. It replaces `symbolSet` and its `CPImageSet`, deprecated since iOS 13, which the guide still names. Shown in the route guidance card and related notifications.
 - **Instruction** (`instructionVariants`) — array of strings in **descending length order** (longest first). CarPlay picks the longest that fits. Example: `["Turn Right on Solar Circle", "Turn Right on Solar Cir.", "Turn Right"]`.
 - **Attributed instruction** (`attributedInstructionVariants`) — optional, supports embedded images (e.g. a highway shield). "Note that other text attributes including text size and fonts will be ignored. If you provide `attributedInstructionVariants`, always provide text-only `instructionVariants` since CarPlay vehicles may not always support attributed strings."
 - **Metadata** — maneuverType, maneuverState, junctionType, trafficSide, and lane guidance for display in the instrument cluster or HUD (see below).
@@ -262,7 +263,7 @@ Source: *Developer Guide* p.47.
 
 "If your app provides lane guidance information, you must use the second maneuver to show lane guidance. Create a second maneuver containing `symbolSet` with dark and light images that occupy the full width of the guidance panel (**maximum size 120pt × 18pt**), provide an empty array for `instructionVariants`, and in the `CPMapTemplateDelegate`, return a symbol style of `CPManeuverDisplayStyleSymbolOnly` for the maneuver."
 
-Source: *Developer Guide* p.48. The guide is written against the Objective-C API; in Swift that constant is spelled `.symbolOnly`.
+Source: *Developer Guide* p.48. The guide is written against the Objective-C API; in Swift that constant is spelled `.symbolOnly`, and in place of the deprecated `symbolSet` you set `symbolImage`.
 
 ### Estimate updates
 
@@ -305,7 +306,7 @@ let alert = CPNavigationAlert(
     actions: [CPAlertAction(title: "Message", style: .default) { _ in }],
     duration: 30.0
 )
-alert.showsCloseButton = true
+alert.showsCloseButton = false  // defaults to true
 mapTemplate.present(navigationAlert: alert, animated: true)
 ```
 
@@ -315,9 +316,10 @@ name drops the `Image` suffix on that one parameter only — `avatarImage:` keep
 `alertImage:` in Swift fails with *"has been renamed to
 `init(titleVariants:subtitleVariants:avatarImage:alert:actions:duration:)`"*.
 
-`showsCloseButton` is settable independently of the actions. Budget against the class properties
-rather than hardcoding — `CPNavigationAlert.maximumActionsCount`,
-`.maximumAvatarImageSize`, `.maximumAlertImageSize` — since these are per-vehicle.
+`showsCloseButton` defaults to `true`. Set it to `false` to hide the button; with an empty `actions`
+array the button shows regardless. Read the limits from the class properties rather than hardcoding
+them: `CPNavigationAlert.maximumActionsCount` (extra actions are dropped),
+`.maximumAvatarImageSize` and `.maximumAlertImageSize`.
 
 ### End guidance
 
@@ -390,12 +392,11 @@ Enablement is **driven by the system, not by you** — observe
 
 ```swift
 func mapTemplate(_ mapTemplate: CPMapTemplate, didUpdateRouteSharingEnabled enabled: Bool) {
-    // Vehicle features now rely on the built-in navigation route.
+    // true: a vehicle feature that relies on the built-in navigation route is on. false: none is.
 }
 ```
 
-Check `isRouteSharingSupported` before surfacing any route-sharing UI; unsupported vehicles never
-fire the delegate.
+Check `isRouteSharingSupported` before surfacing any route-sharing UI.
 
 ### Reroute with a replacement trip `iOS27`
 
@@ -417,11 +418,11 @@ session.resumeNavigation(
 
 ### Options panel on an active session `iOS27`
 
-`CPNavigationSession.optionsPanel` takes a `CPMapPanel` (see "Map panels" above) and surfaces
-in-guidance options without leaving the session:
+`CPNavigationSession.optionsPanel` takes a `CPMapPanel` (see "Map panels" above). CarPlay shows it
+when the driver taps the ellipsis button on the travel estimates:
 
 ```swift
-session.optionsPanel = CPMapPanel(/* sections, button configuration */)
+session.optionsPanel = CPMapPanel(title: "Options", sections: [section], buttonConfiguration: nil)
 ```
 
 ## Multitouch
@@ -445,18 +446,23 @@ Source: *Developer Guide* p.51.
 "Some cars limit keyboard use and the lengths of lists while driving. iOS automatically disables the keyboard and reduces list lengths when the car indicates it should do so. However, if your app needs to adjust other user interface elements in response to these changes, you can receive notifications when the limits change."
 
 ```swift
-let sessionConfig = CPSessionConfiguration(delegate: self)
+final class CarLimits: NSObject, CPSessionConfigurationDelegate {
+    private var sessionConfiguration: CPSessionConfiguration?
 
-// In delegate:
-func sessionConfiguration(
-    _ sessionConfiguration: CPSessionConfiguration,
-    limitedUserInterfacesChanged limitedUserInterfaces: CPLimitableUserInterface
-) {
-    if limitedUserInterfaces.contains(.keyboard) {
-        // Disable keyboard icon, show alternative affordance
+    func start() {
+        sessionConfiguration = CPSessionConfiguration(delegate: self)
     }
-    if limitedUserInterfaces.contains(.lists) {
-        // Shorter list expected — prioritize most-relevant items
+
+    func sessionConfiguration(
+        _ sessionConfiguration: CPSessionConfiguration,
+        limitedUserInterfacesChanged limitedUserInterfaces: CPLimitableUserInterface
+    ) {
+        if limitedUserInterfaces.contains(.keyboard) {
+            // Disable keyboard icon, show alternative affordance
+        }
+        if limitedUserInterfaces.contains(.lists) {
+            // Shorter list expected — prioritize most-relevant items
+        }
     }
 }
 ```
@@ -571,7 +577,7 @@ Supply multiple maneuvers including maneuver type and lane guidance when route g
 
 ### Lane guidance
 
-Use `CPLaneGuidance` and `CPLane` to provide lane guidance metadata for the vehicle. Lane guidance metadata **supplements** showing lane guidance via `symbolSet` on the CarPlay screen — you typically do both.
+Use `CPLaneGuidance` and `CPLane` to provide lane guidance metadata for the vehicle. Lane guidance metadata **supplements** showing lane guidance via `symbolImage` on the CarPlay screen — you typically do both.
 
 ### Maneuver type enum (full values)
 
@@ -613,7 +619,7 @@ Source: *Developer Guide* p.40. Provide variants for light and dark interfaces.
 
 ### Dashboard variants
 
-By default `symbolImage` defines what appears in both your app and the CarPlay Dashboard. If you need a different treatment for the Dashboard, also specify `dashboardSymbolImage` — CarPlay uses that variant when rendering in Dashboard. The same pattern applies to `junctionImage` / `dashboardJunctionImage`, `notificationImage` / `dashboardNotificationImage`, etc.
+By default `symbolImage` defines what appears in both your app and the CarPlay Dashboard. If you need a different treatment for the Dashboard, also specify `dashboardSymbolImage` — CarPlay uses that variant when rendering in Dashboard. The same pattern applies to `junctionImage` / `dashboardJunctionImage` and `instructionVariants` / `dashboardInstructionVariants`. For notification banners, use `notificationSymbolImage` and `notificationInstructionVariants`.
 
 ## Testing Your Navigation App
 
@@ -628,7 +634,7 @@ Source: *Developer Guide* p.62-63. Test different display configurations to ensu
 | High resolution (larger screens) | 1920 × 720 px | 3.0 |
 | Portrait | 900 × 1200 px | 3.0 |
 
-In CarPlay Simulator, click **Configure** to change the display configuration.
+These sizes are presets in CarPlay Simulator.
 
 ### Recommended instrument cluster configurations
 
@@ -639,7 +645,7 @@ In CarPlay Simulator, click **Configure** to change the display configuration.
 | Widescreen (wide safe area) | 3x | 1920 × 720 | 420, 0 | 1080 × 720 |
 | Widescreen (small safe area) | 2x | 1920 × 720 | 640, 120 | 640 × 480 |
 
-In CarPlay Simulator: **Configure** → **Cluster Display**, turn on **Instrument Cluster Display enabled** and specify scale factor, screen size, safe area origin, and safe area size.
+CarPlay Simulator has two cluster presets, **Standard Instrument Cluster** and **Widescreen Instrument Cluster**. For the sizes above, select the current vehicle configuration, choose **Manage…** to edit one, and specify the cluster's physical dimensions, view area, safe area, and safe area origin.
 
 ### Testing metadata
 
@@ -649,7 +655,7 @@ In CarPlay Simulator, start an active navigation session, click **Navigation** t
 
 | Mistake | Why it fails | Fix |
 |---|---|---|
-| Drawing a route summary card inside the base view | Base view is map-only (HIG rule #2) | Use the map template's nav bar + panels, or push a list/information template |
+| Drawing a route summary card inside the base view | Base view is map-only (Developer Guide navigation rule #2) | Use the map template's nav bar + panels, or push a list/information template |
 | Omitting text-only `instructionVariants` when using `attributedInstructionVariants` | Not all CarPlay vehicles support attributed strings | Always provide both |
 | Providing `instructionVariants` in random order | CarPlay picks the longest that fits — requires descending-length order | Sort longest-first |
 | Using `traitCollection` for screen scale | Returns iPhone scale, not car scale | Use `carTraitCollection` |
@@ -674,6 +680,6 @@ In CarPlay Simulator, start an active navigation session, click **Navigation** t
 
 - WWDC26-212 "Rev up your CarPlay app" — iOS 27 map panels (CPMapPanel/CPMapPanelItem/CPMapPanelSection), route details, EV charging connections
 - WWDC25-216 "Turbocharge your app for CarPlay" — multitouch, CarPlay Ultra
-- WWDC22-10016 "Get more mileage out of your app with CarPlay" — metadata in HUD
+- WWDC22-10016 "Get more mileage out of your app with CarPlay" — instrument cluster maps, CarPlay Simulator
 - **WWDC20-10635** "Accelerate your app with CarPlay" — Dashboard
 - WWDC18-213 "CarPlay Audio and Navigation Apps" — CPManeuver, CPTrip, CPNavigationSession origins

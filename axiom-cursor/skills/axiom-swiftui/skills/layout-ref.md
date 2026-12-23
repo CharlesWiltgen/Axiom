@@ -76,7 +76,7 @@ ViewThatFits(in: .vertical) {
 
 - Does not expose which variant was selected
 - Cannot animate between variants (use AnyLayout instead)
-- Measures all variants (performance consideration for complex views)
+- Measures variants in order until one fits, so order them from most to least preferred
 
 ---
 
@@ -168,27 +168,37 @@ struct FlowLayout: Layout {
     var spacing: CGFloat = 8
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
-        return calculateSize(for: sizes, in: proposal.width ?? .infinity)
+        arrange(subviews, in: proposal.width ?? .infinity).size
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var point = bounds.origin
+        let points = arrange(subviews, in: bounds.width).points
+        for (subview, point) in zip(subviews, points) {
+            subview.place(at: CGPoint(x: bounds.minX + point.x, y: bounds.minY + point.y), proposal: .unspecified)
+        }
+    }
+
+    private func arrange(_ subviews: Subviews, in maxWidth: CGFloat) -> (points: [CGPoint], size: CGSize) {
+        var points: [CGPoint] = []
+        var point = CGPoint.zero
         var lineHeight: CGFloat = 0
+        var usedWidth: CGFloat = 0
 
         for subview in subviews {
             let size = subview.sizeThatFits(.unspecified)
 
-            if point.x + size.width > bounds.maxX {
-                point.x = bounds.origin.x
+            if point.x > 0, point.x + size.width > maxWidth {
+                point.x = 0
                 point.y += lineHeight + spacing
                 lineHeight = 0
             }
 
-            subview.place(at: point, proposal: .unspecified)
+            points.append(point)
+            usedWidth = max(usedWidth, point.x + size.width)
             point.x += size.width + spacing
             lineHeight = max(lineHeight, size.height)
         }
+        return (points, CGSize(width: usedWidth, height: point.y + lineHeight))
     }
 }
 
@@ -203,7 +213,7 @@ FlowLayout() {
 ### With Cache
 
 ```swift
-struct CachedLayout: Layout {
+struct CachedLayout: Layout {  // stacks its subviews vertically
     struct CacheData {
         var sizes: [CGSize] = []
     }
@@ -214,6 +224,18 @@ struct CachedLayout: Layout {
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout CacheData) -> CGSize {
         // Use cache.sizes instead of measuring again
+        CGSize(
+            width: cache.sizes.map(\.width).max() ?? 0,
+            height: cache.sizes.map(\.height).reduce(0, +)
+        )
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout CacheData) {
+        var y = bounds.minY
+        for (subview, size) in zip(subviews, cache.sizes) {
+            subview.place(at: CGPoint(x: bounds.minX, y: y), proposal: ProposedViewSize(size))
+            y += size.height
+        }
     }
 }
 ```
@@ -663,7 +685,7 @@ ScrollView {
 **`.ignoresSafeArea()`** - Opts out of safe area completely:
 ```swift
 Color.blue
-    .ignoresSafeArea()  // Extends to absolute screen edges
+    .ignoresSafeArea()  // Extends to the window edges
 ```
 
 It zeroes the view's insets on the given edges and grows its frame into them; a flexible view fills the growth.
@@ -758,15 +780,16 @@ enum UserInterfaceSizeClass {
 |-------------|------------|----------|
 | Portrait | `.compact` | `.regular` |
 | Landscape (small) | `.compact` | `.compact` |
-| Landscape (Plus/Max) | `.regular` | `.compact` |
+| Landscape (larger iPhones: Plus/Max, Air, iPhone 11) | `.regular` | `.compact` |
 
 #### iPad
 | Configuration | Horizontal | Vertical |
 |--------------|------------|----------|
 | Any full screen | `.regular` | `.regular` |
-| 70% Split View | `.regular` | `.regular` |
-| 50% Split View | `.regular` | `.regular` |
-| 33% Split View | `.compact` | `.regular` |
+| 2/3 Split View, landscape | `.regular` | `.regular` |
+| 2/3 Split View, portrait | `.compact` | `.regular` |
+| 1/2 Split View, landscape | `.regular` on 12.9- and 13-inch, `.compact` on 11-inch and smaller | `.regular` |
+| 1/3 Split View | `.compact` | `.regular` |
 | Slide Over | `.compact` | `.regular` |
 
 These tables describe apps under their **native** idiom. An iPhone app in a resizable window (iPhone Mirroring, iPhone-only on iPad) keeps the `.phone` idiom, but its size classes follow the window at their own threshold — don't map the iPad rows onto it. See Size Class Follows the Window above.
@@ -851,7 +874,7 @@ content
     // pause/throttle work while isResizing == true; settle on false
 ```
 
-The UIKit equivalent is `UIWindowSceneGeometry.isInteractivelyResizing`. To read the final geometry itself, use `onGeometryChange` (above) — `onInteractiveResizeChange` reports only the in-progress/settled *state*, not the size.
+The UIKit equivalent is `windowScene.effectiveGeometry.isInteractivelyResizing` (`UIWindowScene.Geometry`). To read the final geometry itself, use `onGeometryChange` (above) — `onInteractiveResizeChange` reports only the in-progress/settled *state*, not the size.
 
 ### Window Size Levers
 
@@ -877,14 +900,10 @@ struct MyApp: App {
             ContentView()
         }
         .commands {
-            CommandMenu("View") {
-                Button("Show Sidebar") {
-                    showSidebar.toggle()
-                }
-                .keyboardShortcut("s", modifiers: [.command, .option])
+            SidebarCommands()  // System show/hide sidebar item
 
-                Divider()
-
+            // Extend the built-in View menu; CommandMenu("View") would add a second one
+            CommandGroup(after: .sidebar) {
                 Button("Zoom In") { zoom += 0.1 }
                     .keyboardShortcut("+")
                 Button("Zoom Out") { zoom -= 0.1 }
@@ -928,11 +947,13 @@ var body: some View {
         .onChange(of: scenePhase) { oldPhase, newPhase in
             switch newPhase {
             case .active:
-                // Window is visible and interactive
+                break  // Window is visible and interactive
             case .inactive:
-                // Window is visible but not interactive
+                break  // Window is visible but not interactive
             case .background:
-                // Window is not visible
+                break  // Window is not visible
+            @unknown default:
+                break
             }
         }
 }
@@ -945,7 +966,7 @@ var body: some View {
 ### Built-in Coordinate Spaces
 
 ```swift
-// Global (screen coordinates)
+// Global (root of the view hierarchy, not the screen)
 proxy.frame(in: .global)
 
 // Local (view's own bounds)
@@ -1130,10 +1151,10 @@ LazyVStack {
 
 Reaching for `List` does not help either — +88 MB, same shape, and it too releases only on the return trip. The container is not the problem; per-row state is. `@State` and `@StateObject` were measured separately, with the same result.
 
-The arithmetic is what makes this dangerous rather than untidy: a 3 MB decoded image per row, across the few hundred rows a user scrolls past, is hundreds of MB resident that never comes back.
+The arithmetic is what makes this dangerous rather than untidy: a 3 MB decoded image per row, across the few hundred rows a user scrolls past, is hundreds of MB that stays resident until they scroll back over those rows.
 
 ```swift
-// ❌ Every row the user scrolls past keeps its image alive for the life of the list
+// ❌ Every row the user scrolls past keeps its image alive until they scroll back over it
 @MainActor @Observable
 final class RowImage {
     var image: Image?
@@ -1185,7 +1206,7 @@ struct CachedPhotoRow: View {
     @Environment(ThumbnailStore.self) private var store
 
     // Read through the store on each body pass rather than parking the result in
-    // @State — a strong reference held in row state is precisely what 26 never frees.
+    // @State — a strong reference held in row state is precisely what 26 keeps after the row leaves.
     var body: some View { thumbnail(store.image(for: photo.id)) }
 }
 ```
@@ -1267,8 +1288,7 @@ Detection: a `@State` or `@StateObject` declaration inside a view used as a `For
 
 | Scenario | Use Instead | Why |
 |---|---|---|
-| < 50 items | `VStack` / `HStack` | Below the window either cycle would evict, so laziness buys nothing back |
-| Nested in another lazy container | `VStack` (inner) | Nested lazy causes layout issues |
+| Short list of light rows | `VStack` / `HStack` | Cheap to build up front, and its rows are never evicted, so per-row state survives |
 | Need all items measured upfront | `VStack` | Lazy containers don't know total size |
 
 ---

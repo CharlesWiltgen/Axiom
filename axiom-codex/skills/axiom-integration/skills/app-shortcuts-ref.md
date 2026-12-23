@@ -5,6 +5,8 @@
 
 Comprehensive guide to App Shortcuts framework for making your app's actions instantly available in Siri, Spotlight, Action Button, Control Center, and other system experiences. App Shortcuts are pre-configured App Intents that work immediately after app install—no user setup required.
 
+**Platforms**: iOS, iPadOS, watchOS, visionOS. Apple's Human Interface Guidelines list App Shortcuts as unsupported on macOS and tvOS, although `AppShortcutsProvider` compiles there. On a Mac, the app intents themselves appear in Spotlight and the Shortcuts app.
+
 **Key distinction** App Intents are the actions; App Shortcuts are the pre-configured "surface" that makes those actions instantly discoverable system-wide.
 
 ---
@@ -43,12 +45,11 @@ Do NOT use this skill for:
 |--------|-----------|--------------|
 | **Discovery** | Must be found in Shortcuts app | Instantly available after install |
 | **Configuration** | User configures in Shortcuts | Pre-configured by developer |
-| **Siri activation** | Requires custom phrase setup | Works immediately with provided phrases |
+| **Siri activation** | Through a shortcut the user builds and names, or a Siri AI schema or tool intent (`skills/siri-ai.md`) | Works immediately with provided phrases, unless the app has a tool intent (see Where App Shortcuts Appear) |
 | **Spotlight** | Discoverable while `isDiscoverable` is true (the default); donations and `IndexedEntity` add content results | Appears automatically |
-| **Action button** | Not directly accessible | Can be assigned immediately |
-| **Setup time** | Minutes per user | Zero |
+| **Action button** | Only through a shortcut the user builds | Can be assigned immediately |
 
-**When to use App Shortcuts** Every app should provide App Shortcuts for core functionality. They dramatically improve discoverability with zero user effort.
+**When to use App Shortcuts** For your app's most common tasks. Where an app schema domain covers the action, Apple recommends adopting the schema first and using App Shortcuts for what schemas don't cover (`skills/app-schemas-ref.md`).
 
 ---
 
@@ -56,24 +57,34 @@ Do NOT use this skill for:
 
 ### AppShortcutsProvider Protocol
 
-**Required conformance** Your app must have exactly one type conforming to `AppShortcutsProvider`.
+**One provider** An app can have at most one type conforming to `AppShortcutsProvider`; a second one compiles, then fails the build at metadata export (`Only 1 'AppIntents.AppShortcutsProvider' conformance is allowed`).
 
 ```swift
 struct MyAppShortcuts: AppShortcutsProvider {
     // Required: Define your shortcuts
-    @AppShortcutsBuilder
-    static var appShortcuts: [AppShortcut] { get }
+    static var appShortcuts: [AppShortcut] {
+        AppShortcut(
+            intent: StartMeditationIntent(),
+            phrases: ["Start meditation in \(.applicationName)"],
+            shortTitle: "Meditate",
+            systemImageName: "figure.mind.and.body"
+        )
+    }
 
-    // Optional: Branding color
-    static var shortcutTileColor: ShortcutTileColor { get }
+    // Optional: Branding color. Must be a literal case
+    static let shortcutTileColor: ShortcutTileColor = .teal
 
     // Optional: Negative phrases
-    static var negativePhrases: NegativeAppShortcutPhrases { get }
+    static var negativePhrases: NegativeAppShortcutPhrases {
+        NegativeAppShortcutPhrases(phrases: ["Stop meditation"])
+    }
 
     // The framework already provides updateAppShortcutParameters(): call it
     // when parameter options change. Never declare or override it.
 }
 ```
+
+**The build reads the provider without running it.** The metadata export step extracts its constant values, so `appShortcuts` must be a list of literal `AppShortcut(…)` calls in the builder. A loop or a bare `print` doesn't compile. Building the array in a constant and returning it compiles, then fails the build with `Expected an 'AppShortcut' initialization call`, exporting no App Intents metadata at all. A `print` before `return [AppShortcut(…)]` is worse: the build succeeds and exports no shortcuts.
 
 ---
 
@@ -116,7 +127,7 @@ phrases: [
 - "Start meditation in Calm"
 - "Meditate with Calm"
 
-**Why this matters** The system matches these phrases by meaning, not by exact string: similar wording also invokes the intent, because the system indexes phrases semantically. Phrases for parameterized intents interpolate the parameter key path instead (see Parameterized Phrases).
+**Why this matters** The system matches these phrases by meaning, not by exact string: similar wording also invokes the intent, because the system indexes phrases semantically. Every phrase needs `\(.applicationName)`: without it, the build fails (`Every App Shortcut utterance should contain '${applicationName}'`). A phrase can also interpolate one parameter's key path (see Dynamic Updates).
 
 ---
 
@@ -140,8 +151,7 @@ static var appShortcuts: [AppShortcut] {
 
 **Result builder features:**
 - `#available`-gated conditionals (a plain `if`/`else` or `for` does not compile)
-- Inline array construction
-- No loops: compute an array outside the builder with `let`/`return`, or express a dynamic set through parameter options (see Dynamic Updates)
+- No loops and no arrays computed elsewhere: list each `AppShortcut` literally, or express a dynamic set through parameter options (see Dynamic Updates)
 
 ---
 
@@ -171,9 +181,9 @@ AppShortcut(
 
 ---
 
-### Parameterized Phrases (Skip Clarification)
+### Preset Parameters (Skip Clarification)
 
-Pre-configure intents with specific parameter values to skip Siri's clarification step.
+Pre-configure intents with specific parameter values to skip Siri's clarification step. To let the person say the value instead, interpolate the parameter in the phrase (see Dynamic Updates).
 
 ```swift
 // Intent with parameters
@@ -194,12 +204,21 @@ struct StartMeditationIntent: AppIntent {
         self.meditationType = meditationType
         self.duration = duration
     }
+
+    func perform() async throws -> some IntentResult {
+        // An optional parameter isn't prompted for: ask when you need it
+        if meditationType == nil {
+            meditationType = try await $meditationType.requestValue("Which type?")
+        }
+        // Start the session with meditationType and duration
+        return .result()
+    }
 }
 
-// Shortcuts with different parameter combinations
+// In your AppShortcutsProvider: different parameter combinations
 @AppShortcutsBuilder
 static var appShortcuts: [AppShortcut] {
-    // Generic version (will ask for parameters)
+    // Generic version (perform() asks for what it needs)
     AppShortcut(
         intent: StartMeditationIntent(),
         phrases: ["Start meditation in \(.applicationName)"],
@@ -240,7 +259,7 @@ static var appShortcuts: [AppShortcut] {
 - Better user experience for common use cases
 - Spotlight shows specific shortcuts
 
-**Trade-off** More shortcuts = more visual clutter in Shortcuts app. Balance common cases (3-5 shortcuts) vs flexibility (generic shortcut with parameters).
+**Trade-off** More shortcuts = more visual clutter in Shortcuts app. Balance common cases (two to five intents, ten shortcuts at most) vs flexibility (generic shortcut with parameters).
 
 ---
 
@@ -306,6 +325,7 @@ struct OrderConfirmationView: View {
 **Requirements:**
 - Intent must be used in an AppShortcut (otherwise shows empty view)
 - isVisible binding controls display state
+- Not available on macOS or Mac Catalyst (`'SiriTipView' is unavailable in macOS`)
 
 **Styles:**
 - `.automatic` — Adapts to environment
@@ -318,7 +338,7 @@ struct OrderConfirmationView: View {
 
 ### ShortcutsLink — Link to Shortcuts App
 
-Opens your app's page in the Shortcuts app, listing all available shortcuts.
+Opens your app's page in the Shortcuts app, listing all available shortcuts. iOS, iPadOS and visionOS only.
 
 ```swift
 import AppIntents
@@ -329,7 +349,7 @@ struct SettingsView: View {
         List {
             Section("Siri & Shortcuts") {
                 ShortcutsLink()
-                // Displays "Shortcuts" with standard link styling
+                    .shortcutsLinkStyle(.automatic)
             }
         }
     }
@@ -341,7 +361,7 @@ struct SettingsView: View {
 - Help/Support section
 - Onboarding flow
 
-**Benefits** Single tap takes users to see all your app's shortcuts, with suggested phrases visible.
+**Benefits** Single tap takes users to see all your app's shortcuts.
 
 ---
 
@@ -363,7 +383,7 @@ struct CoffeeAppShortcuts: AppShortcutsProvider {
 **Available colors:**
 | Color | Use Case |
 |-------|----------|
-| `.blue` | Default, professional |
+| `.blue` | Professional |
 | `.tangerine` | Energy, food/beverage |
 | `.purple` | Creative, meditation |
 | `.teal` | Health, wellness |
@@ -375,7 +395,7 @@ struct CoffeeAppShortcuts: AppShortcutsProvider {
 
 Full list: `.blue`, `.grape`, `.grayBlue`, `.grayBrown`, `.grayGreen`, `.lightBlue`, `.lime`, `.navy`, `.orange`, `.pink`, `.purple`, `.red`, `.tangerine`, `.teal`, `.yellow`
 
-**Choose color** that matches your app icon or brand identity.
+**Choose color** that matches your app icon or brand identity. The use cases above are suggestions, not Apple guidance. If you set none, the exported metadata carries `.grayBrown`.
 
 ---
 
@@ -399,8 +419,12 @@ struct MeditationAppShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
             intent: StartSessionIntent(),
-            // The key path lets Siri fill the parameter from speech
-            phrases: ["Start \(\.$session) in \(.applicationName)"],
+            phrases: [
+                // Works before the first launch; Siri asks for the session
+                "Start a session in \(.applicationName)",
+                // The key path lets Siri fill the parameter from speech
+                "Start \(\.$session) in \(.applicationName)"
+            ],
             shortTitle: "Start Session",
             systemImageName: "figure.mind.and.body"
         )
@@ -418,7 +442,10 @@ extension MeditationData {
 }
 ```
 
+**Phrase parameters**: at most one per phrase, and only a type with a known set of options: an `AppEnum`, an `AppEntity` whose query implements `suggestedEntities()` (without it, no parameterized phrases exist), or a `Bool` whose `@Parameter` has a `displayName:`. A `String`, a number or a plain `Bool` compiles, then fails the build (`'AppEntity' and 'AppEnum' are the only allowed types for '…'`); so does a second parameter (`A single phrase can only use a single parameter`). Entity phrases don't work until the app has launched and called `updateAppShortcutParameters()`, so always include a phrase without a parameter: a shortcut with none isn't shown before first launch.
+
 **When to call:**
+- At launch, so the first set of options is registered
 - User adds/removes favorites
 - Available options change
 - App data structure updates
@@ -463,15 +490,15 @@ struct OrderCoffeeIntent: AppIntent {
         }
     }
 
-    func perform() async throws -> some IntentResult {
-        let order = try await CoffeeService.shared.order(
+    // Declare what you return: undeclared results compile but aren't exported
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        try await CoffeeService.shared.order(
             type: coffeeType,
             size: size,
             customizations: customizations
         )
 
         return .result(
-            value: order,
             dialog: "Your \(size) \(coffeeType) is ordered for pickup"
         )
     }
@@ -480,10 +507,10 @@ struct OrderCoffeeIntent: AppIntent {
 struct ReorderLastIntent: AppIntent {
     static let title: LocalizedStringResource = "Reorder Last Coffee"
     static let description = IntentDescription("Reorders your most recent coffee")
-    // iOS 26 replaces this with `supportedModes: IntentModes = .background`
-    static let openAppWhenRun: Bool = false
+    // Replaces the deprecated `openAppWhenRun`
+    static let supportedModes: IntentModes = .background
 
-    func perform() async throws -> some IntentResult {
+    func perform() async throws -> some IntentResult & ProvidesDialog {
         guard let lastOrder = try await CoffeeService.shared.lastOrder() else {
             throw CoffeeError.noRecentOrders
         }
@@ -635,13 +662,14 @@ Once implemented, your App Shortcuts are available in:
 | **Siri** | Voice activation with provided phrases |
 | **Spotlight** | Search for action or phrase → Instant execution |
 | **Shortcuts app** | Pre-populated shortcuts, zero configuration |
-| **Action Button** (iPhone 15 Pro) | Assignable to hardware button |
-| **Apple Watch Ultra** | Action Button assignment |
+| **Action Button** (iPhone 15 Pro or later, supported Apple Watch models) | Assignable to hardware button |
 | **Control Center** | Add shortcuts as controls |
-| **Lock Screen widgets** | Quick actions without unlocking |
+| **Lock Screen** | Siri suggestions |
 | **Apple Pencil Pro** | Squeeze gesture assignment |
 
 **Instant availability** Siri, Spotlight and the Shortcuts app use the shortcuts immediately after install with no user setup. The Action Button, Control Center and Apple Pencil Pro surfaces require the person to assign your shortcut first (for the Action Button: Settings → Action Button → Shortcut → Choose a Shortcut).
+
+**Exception: tool intents** Adding any tool intent (`@AppIntent(.tool)`) makes the app's App Shortcuts unavailable to Siri where the Siri AI Developer Preview is active. They stay in Spotlight and on the Action Button, so don't remove them; make sure your tools cover what the phrases did (`skills/siri-ai.md`).
 
 ---
 
@@ -651,13 +679,14 @@ Once implemented, your App Shortcuts are available in:
 
 1. Build and run your app on device
 2. Open Shortcuts app
-3. Tap "+" to create new shortcut
-4. Search for your app name
+3. Go to the shortcuts list (iPhone: the button in the upper-left corner; iPad: the sidebar)
+4. Under App Shortcuts, tap your app's name
 5. Verify shortcuts appear with correct titles and icons
 
 **If shortcuts don't appear:**
-- Ensure AppShortcutsProvider is in your main app target
-- Check that `isDiscoverable` is true for the AppIntents (default)
+- Confirm the build exported them (see Check the Built Metadata)
+- Define the provider in the same target as the intents it uses. The app, an app extension, a Swift package or a library can hold it; a package or framework also needs an `AppIntentsPackage` that the app includes
+- Don't set `isDiscoverable` to false on an intent a shortcut uses: the build fails with `App Intent '…' must be visible for App Shortcuts use`
 - Rebuild, reinstall, then launch the app once. Until it launches, the system keeps serving the previous build's intent list; a minute of retries didn't refresh it
 - Check console for AppShortcuts errors
 
@@ -671,17 +700,19 @@ Once implemented, your App Shortcuts are available in:
 
 **Example**:
 - You: "Order coffee in CoffeeApp"
-- Siri: "What size and type?"
-- You: "Medium latte"
+- Siri asks for each missing required parameter in turn: the coffee type, then the size
 - Siri: "Your medium latte is ordered for pickup"
 
+To check phrase matching without a device, in any locale, use Xcode's **Product > App Shortcuts Preview**.
+
 **If Siri doesn't recognize phrase:**
+- Check whether the app has a tool intent (see Where App Shortcuts Appear)
 - Check phrase includes `\(.applicationName)`
 - Verify phrase is in appShortcuts array
 - Try simpler phrases — brief and easy to say aloud
 - Avoid complex grammar or rare words
 
-**If the phrase falls through to a web or Maps result but tapping the shortcut works:** the user declined the per-app "Turn on [App] shortcuts with Siri?" opt-in. That consent is TCC-backed and separate from SiriKit — App Shortcuts never need `INPreferences.requestSiriAuthorization`, and `INPreferences.siriAuthorizationStatus()` "checks the legacy SiriKit authorization status" (Apple DTS), so it reports `.authorized` regardless. No API reports the opt-in; don't gate UI on `siriAuthorizationStatus()`. One forum report (iOS 18.6 / watchOS 26.6): the per-app Siri setting on iOS restored voice invocation, and reinstalling the app did not reset the decision, though DTS expected deletion to clear it.
+**If the phrase falls through to a web or Maps result but tapping the shortcut works:** check whether the user declined the per-app "Turn on [App] shortcuts with Siri?" opt-in. That consent is TCC-backed and separate from SiriKit — App Shortcuts never need `INPreferences.requestSiriAuthorization`, and `INPreferences.siriAuthorizationStatus()` "checks the legacy SiriKit authorization status" (Apple DTS), so it reports `.authorized` regardless. No API reports the opt-in; don't gate UI on `siriAuthorizationStatus()`. One forum report (iOS 18.6 / watchOS 26.6): the per-app Siri setting on iOS restored voice invocation, and reinstalling the app did not reset the decision, though DTS expected deletion to clear it.
 
 ---
 
@@ -693,36 +724,21 @@ Once implemented, your App Shortcuts are available in:
 4. Tap to execute
 
 **If shortcut doesn't appear in Spotlight:**
-- Wait a few minutes (indexing delay)
-- Restart device
+- Launch the app once: a shortcut whose phrases all have a parameter isn't shown before that
 - Check Settings → Search → [Your App] → Show App in Search. For suggestions before typing, Settings → Search → Suggest App Shortcuts
 
 ---
 
-### Debug with Console Logs
+### Check the Built Metadata
 
-```swift
-#if DEBUG
-struct CoffeeAppShortcuts: AppShortcutsProvider {
-    // An explicit `return` disables @AppShortcutsBuilder, so the attribute is omitted
-    static var appShortcuts: [AppShortcut] {
-        // AppShortcut exposes no readable metadata — keep the titles you passed in
-        let titles = ["Order", "Usual Order", "Reorder"]
-        let shortcuts = [
-            AppShortcut(/* ... */),
-            // ...
-        ]
+Don't log from inside `appShortcuts`: a `print` there fails the build or silently drops every shortcut (see AppShortcutsProvider Protocol). Read what the build exported instead:
 
-        print("📱 Registered \(shortcuts.count) App Shortcuts")
-        print("  - \(titles.joined(separator: "\n  - "))")
-
-        return shortcuts
-    }
-}
-#endif
+```bash
+jq -r '.autoShortcuts[] | .shortTitle.key, (.phraseTemplates[].key | "  \(.)")' \
+  MyApp.app/Metadata.appintents/extract.actionsdata
 ```
 
-**Check Xcode console** after app launch to verify shortcuts are registered.
+Every shortcut is listed with its phrases, where `${applicationName}` stands for your app's name. If the file is missing, see `skills/app-intents.md` (Check the Built Metadata).
 
 ---
 
@@ -757,11 +773,12 @@ phrases: [
 
 #### ❌ DON'T: Provide more than ten shortcuts
 ```swift
-// Bad: Overwhelming, and past the platform cap
+// Bad: Overwhelming, and an eleventh fails the build:
+// "Found 11 App Shortcuts, but each app may have at most 10"
 AppShortcut for every possible combination
 ```
 
-#### ✅ DO: Focus on 3-5 core actions (the cap is ten)
+#### ✅ DO: Focus on two to five core actions (the cap is ten)
 ```swift
 // Good: Focused on common tasks
 AppShortcut(intent: OrderIntent(), /* ... */)
@@ -778,8 +795,8 @@ AppShortcut(intent: ViewOrdersIntent(), /* ... */)
 #### ❌ DON'T: Parameterize every variant
 ```swift
 // Bad: 12 shortcuts (3 sizes × 4 types) — past the ten-shortcut cap.
-// Note a `for` loop cannot appear in @AppShortcutsBuilder at all; a generated
-// list has to be built outside the builder.
+// A `for` loop doesn't compile in @AppShortcutsBuilder, and a list generated
+// outside the builder fails metadata export.
 for size in CoffeeSize.allCases {
     for type in CoffeeType.allCases {
         AppShortcut(intent: OrderIntent(type: type, size: size), /* ... */)
@@ -840,4 +857,4 @@ systemImageName: "cup.and.saucer.fill"
 
 ---
 
-**Remember** App Shortcuts make your app's functionality instantly available across iOS. Define 3-5 core shortcuts with natural phrases, promote them in your UI with SiriTipView, and users can invoke them immediately via Siri, Spotlight, Action Button, and more.
+**Remember** App Shortcuts make your app's functionality available as soon as it's installed. Define two to five core shortcuts with natural phrases, promote them in your UI with SiriTipView, and users can invoke them right away with Siri, Spotlight and the Shortcuts app, or assign them to the Action Button.
