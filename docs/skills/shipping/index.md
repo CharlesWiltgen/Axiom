@@ -72,7 +72,7 @@ A flat, nine-section checklist to walk through before you tap Submit for Review:
 An index of Apple's App Review Guidelines, verified against the October 16, 2026 revision:
 - **Sections 1–5** – Safety, Performance, Business, Design, and Legal
 - **Zero-Tolerance Guidelines** – Violations that risk removal
-- **Top 10 Rejection Causes** – The most common reasons for rejection, with their guideline numbers
+- **Common Rejection Causes** – The issues Apple lists as most common, with their guideline numbers
 - **Sensitive App Types** – Extra documentation for Kids, medical, crypto, gambling, VPN, and similar apps
 
 **When to use:** A rejection cites a guideline number, or you're checking a feature against the guidelines before you build it

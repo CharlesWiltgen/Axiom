@@ -36,8 +36,8 @@ Questions you can ask your assistant that will draw from this skill:
 - **Account verification** – account deletion, an equivalent privacy-focused login such as Sign in with Apple (offered when a third-party or social login sets up or authenticates the primary account, and, when Sign in with Apple is used, its button shown with equal prominence and its token revoked on deletion), and demo credentials that won't expire mid-review
 - **Content verification** – no placeholders, broken links, staging URLs, or test data in screenshots, and no references to other mobile platforms in metadata
 - **Age rating verification** – questionnaire completion, the new capability declarations, user-generated content moderation, web content filtering, and loot box odds disclosure
-- **Monetization verification** – in-app purchase status and screenshots, subscription terms, loot box odds, Restore Purchases, no removing paid features to force a new purchase, grace period, and offer codes
-- **EU compliance verification** – DSA trader status, trader email and phone verified through two-factor authentication, accurate contact information, and product labels where they apply
+- **Monetization verification** – in-app purchase status and screenshots, subscription terms, loot box odds, Restore Purchases, no removing paid features to force a new purchase, the optional billing grace period, and offer codes
+- **EU compliance verification** – DSA trader status, trader email and phone verified (by code, or manually for a phone that can't receive one), accurate contact information, and product labels where they apply
 - **App Review info verification** – contact name, email, and phone, demo credentials, notes explaining non-obvious features, attachments for special hardware, and a monitored review contact email
 
 ## Documentation Scope

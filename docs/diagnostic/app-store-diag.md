@@ -5,14 +5,14 @@ description: Use when app is rejected by App Review, submission blocked, or appe
 
 # App Store Rejection Diagnostics
 
-Maps an App Store rejection message to one of nine diagnostic patterns, so you fix what App Review actually cited. Most developers lose 1–2 weeks to rejection cycles because they skim the message, guess the cause, and fix something that wasn't the problem.
+Maps an App Store rejection message to one of nine diagnostic patterns, so you fix what App Review actually cited. Skimming the message, guessing the cause, and fixing something that wasn't the problem costs a full review cycle each time.
 
 ## Symptoms This Diagnoses
 
 Use when you're experiencing:
 - App rejected by App Review with a specific guideline number
 - App crashed during review
-- "Binary Rejected" with no clear guideline cited
+- "Invalid Binary" status or a failed build upload, with no guideline cited
 - "Metadata Rejected" status in App Store Connect
 - Same app rejected multiple times for different reasons
 - Rejection that mentions "privacy", "data collection", "login", or "authentication"
@@ -32,7 +32,7 @@ Questions you can ask your assistant that will draw from this diagnostic:
 - "On iOS 27.2, my tracking prompt returns no decision after the user taps Additional Information. Is my ATT flow wrong?"
 - "Should I appeal this App Store rejection?"
 - "My app was rejected 3 times for different reasons each time"
-- "Binary Rejected but no guideline number — what happened?"
+- "My build shows Invalid Binary but no guideline number — what happened?"
 - "How do I write an App Review appeal?"
 - "How do I respond to a Guideline 4.2 or 4.3 rejection?"
 - "What does a Guideline 1.x rejection mean for user-generated content or a Kids category app?"
@@ -76,21 +76,23 @@ App Store Connect is abbreviated ASC below.
 
 | Pattern | Symptom | Diagnosis | Fix |
 |---------|---------|-----------|-----|
-| 1: Guideline 2.1, App Completeness | Crashes, placeholder content, broken links, missing demo credentials | Pull the reviewer's crash log from the rejection message or Xcode Organizer and symbolicate it with `axsym` before guessing; search for placeholders; verify every URL | Replace test content, provide demo credentials that won't expire, and test on the reviewer's OS version |
+| 1: Guideline 2.1, App Completeness | Crashes, placeholder content, broken links, missing demo credentials | Get the reviewer's crash log from the rejection message, or ask App Review for it, and symbolicate it with `axsym` before guessing; search for placeholders; verify every URL | Replace test content, provide demo credentials that won't expire, and test on the reviewer's OS version |
 | 2: Guideline 2.3, Metadata | "Metadata Rejected": screenshots don't match the app, the description promises missing features, or keywords use trademarks | Compare every screenshot to the submitted build and check each claim in the description | Update the metadata in ASC; metadata-only rejections need no new build |
 | 3: Guideline 5.1, Privacy | Missing or inaccessible privacy policy, missing purpose strings, undeclared data collection, tracking without App Tracking Transparency (ATT) consent | Check the policy is reachable from ASC and inside the app, generate Xcode's Privacy Report, and audit third-party SDKs | Update the privacy manifest, add specific purpose strings, and make the policy match what the app actually collects |
 | 4: Guideline 4.8, Sign in with Apple | Third-party login with no equivalent privacy-focused option (Sign in with Apple is the usual fix) | Check for any third-party login, and whether an exception applies | Add Sign in with Apple at equal prominence, and handle credential revocation |
-| 5: Guideline 3.x, Business | Digital content unlocked without in-app purchase, unclear subscription terms, undisclosed loot box odds | Check whether any digital good or feature bypasses Apple's in-app purchase | Use StoreKit 2 for all digital goods, disclose loot box odds, and clarify subscription terms |
-| 6: Binary Rejected, Technical gates | Automated rejection, no guideline number, build stuck in processing | Check the Xcode and SDK version, privacy manifest, encryption declaration, and signing | Update Xcode, add `PrivacyInfo.xcprivacy`, set `ITSAppUsesNonExemptEncryption`, regenerate provisioning, and validate the archive before submitting |
+| 5: Guideline 3.x, Business | Digital content unlocked without in-app purchase, unclear subscription terms, undisclosed loot box odds | Check whether any digital good or feature bypasses Apple's in-app purchase | Use StoreKit 2 for all digital goods, disclose loot box odds, clarify subscription terms, and check the storefront rules before linking to outside purchases |
+| 6: Invalid Binary or failed upload, Technical gates | "Invalid Binary" or a failed upload, no guideline number, build stuck in processing or missing export compliance | Check the Xcode and SDK version, privacy manifest, export compliance answers, and signing | Update Xcode, add `PrivacyInfo.xcprivacy`, set `ITSAppUsesNonExemptEncryption` or answer the questions in ASC, regenerate provisioning, and validate the archive before submitting |
 | 7: Appeal | You believe the reviewer misunderstood the app or applied the wrong guideline | Confirm you comply with the cited guideline and gather evidence | Reply in ASC with specific evidence first; file a formal appeal if that doesn't resolve it |
 | 8: Guideline 4.2/4.3, Minimum Functionality or Spam | App seen as too thin, a web wrapper, a duplicate, or template-generated | Check whether a web view is the primary UI and native features are absent, then decide honestly whether the rejection is valid | Add meaningful native features, show reviewers the path to the app's value, or appeal with a full walkthrough |
-| 9: Guideline 1.x, Safety | Objectionable content (1.1), user-generated content without moderation (1.2), Kids category gaps (1.3) | Identify the sub-guideline from what the app displays and which category it's in | Build reporting, blocking, and moderation for user content; meet Kids category rules for SDKs, external links, and purchases |
+| 9: Guideline 1.x, Safety | Objectionable content (1.1), user-generated content without moderation (1.2), Kids category gaps (1.3) | Identify the sub-guideline from what the app displays and which category it's in | Build filtering, reporting, and blocking for user content, and publish contact information; meet Kids category rules for SDKs, external links, and purchases |
 
 For the iOS 27.2 EU tracking prompt, Pattern 3 hands off to the privacy-ux skill, which covers setting up the expanded prompt, treating a missing decision after Additional Information as no consent, and when eligible EU users can be prompted again a year later.
 
-Missing a deadline isn't grounds for an appeal. Fix the cited issues, then request expedited review.
+Missing a deadline isn't grounds for an appeal. Fix the cited issues, submit, then request expedited review; Apple expedites only submissions it already has.
 
 ## Quick Reference
+
+Fix times are planning estimates, not Apple figures.
 
 | Rejection Type | Likely Cause | First Check | Pattern | Typical Fix Time |
 |---|---|---|---|---|
@@ -99,7 +101,7 @@ Missing a deadline isn't grounds for an appeal. Fix the cited issues, then reque
 | Guideline 5.1 | Privacy gaps | Policy, privacy manifest, purpose strings | 3 | 2–5 days |
 | Guideline 4.8 | Third-party login with no equivalent privacy-focused option | Look for third-party login | 4 | 3–5 days |
 | Guideline 3.x | Payment method | Review in-app purchase flows | 5 | 3–14 days |
-| Binary Rejected | Technical gate | SDK, privacy manifest, encryption | 6 | 1–2 days |
+| Invalid Binary or failed upload | Technical gate | SDK, privacy manifest, signing | 6 | 1–2 days |
 | Guideline 1.x | Safety, content, or user-generated content | Moderation and Kids category compliance | 9 | 1–3 weeks |
 | Guideline 4.2/4.3 | Thin app or spam | Native features and uniqueness | 8 | 1–4 weeks |
 
@@ -111,7 +113,7 @@ Your app has been rejected for the third time, with a different reason each time
 
 #### Why This Happens
 
-Each review pass goes deeper: the first catches crashes, the second checks metadata, and the third audits privacy compliance. That's normal, not a reviewer picking on you.
+Fixing one issue can expose the next: a crash or a broken login keeps the reviewer from reaching the rest of the app. New issues on a later review don't mean the reviewer is picking on you.
 
 #### Protocol
 
@@ -119,15 +121,17 @@ Each review pass goes deeper: the first catches crashes, the second checks metad
 2. Run the complete pre-flight checklist, not just the cited issue.
 3. Audit the whole cited area; for a privacy rejection, that means every SDK, analytics call, and API request that sends user data.
 4. Verify that every earlier rejection issue is still fixed.
-5. Request expedited review if the release is genuinely time-critical.
+5. Submit, then request expedited review if the release is genuinely time-critical.
 
 #### Time Comparison
 
-| Approach | Time to Approval |
+Apple's goal is to review at least 50% of submissions within 24 hours and 90% within 48 hours, so the number of review cycles decides the total.
+
+| Approach | Review Cycles |
 |---|---|
-| Quick fix and resubmit | 7–14 more days (likely rejected again) |
-| Full audit and thorough fix | 3–5 days (high confidence) |
-| Full audit and expedited review | 1–3 days (if granted) |
+| Quick fix and resubmit | At least one more, likely several |
+| Full audit and thorough fix | One, if the audit found everything |
+| Full audit and expedited review | One, sooner if Apple grants the request (no promised turnaround) |
 
 ## Documentation Scope
 

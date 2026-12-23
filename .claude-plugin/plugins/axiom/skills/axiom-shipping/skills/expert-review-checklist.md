@@ -32,12 +32,12 @@ Comprehensive 9-section submission checklist. For the discipline-focused pre-fli
 - [ ] App name unique, max 30 characters
 - [ ] Description complete, max 4000 characters, plain text
 - [ ] Keywords set, max 100 bytes, no trademarked terms
-- [ ] Screenshots provided for all supported device sizes
-- [ ] Screenshots show app in actual use (not title art or splash screens)
+- [ ] Screenshots provided for every device size App Store Connect requires (smaller sizes scale from them)
+- [ ] More than half of the screenshots for each device show the app in actual use (not title art, login, or splash screens)
 - [ ] What's New text updated for this version
 - [ ] Copyright field current year
 - [ ] Support URL links to real contact information
-- [ ] Privacy Policy URL is HTTPS and publicly accessible
+- [ ] Privacy Policy URL is publicly accessible without login
 - [ ] Promotional Text set (editable without submission)
 - [ ] App category accurate
 - [ ] All metadata localized for target markets
@@ -69,20 +69,20 @@ Comprehensive 9-section submission checklist. For the discipline-focused pre-fli
 
 ## Monetization
 
-- [ ] All IAPs configured and in "Ready to Submit" status
+- [ ] All new IAPs added to the submission (status "Ready for Review"; "Prepare for Submission" means it isn't added yet)
 - [ ] IAP screenshots uploaded
 - [ ] Subscription terms clear (title, length, full renewal price, Terms of Use and Privacy Policy links)
 - [ ] Loot box odds displayed before purchase
 - [ ] Restore Purchases functionality working
 - [ ] No removing paid features to force new purchases
-- [ ] Subscription grace period supported
+- [ ] Billing Grace Period turned on if wanted (optional), and the app honors it
 - [ ] Offer codes configured if planned
 
 ## EU Compliance
 
 - [ ] DSA trader status declared for all EU-distributed apps
 - [ ] Trader email verified via 2FA
-- [ ] Trader phone verified via 2FA
+- [ ] Trader phone verified via 2FA (or manually, if it can't receive codes)
 - [ ] Contact information accurate and current
 - [ ] Labels and markings complete (if applicable for product category)
 

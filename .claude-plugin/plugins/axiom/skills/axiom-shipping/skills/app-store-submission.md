@@ -5,7 +5,9 @@
 
 Systematic pre-flight checklist that catches the most common App Store rejection causes before submission. **Core principle**: Ship once, ship right. Apple reports that over 40% of unresolved review issues relate to Guideline 2.1 (App Completeness) — crashes, placeholders, incomplete information. A disciplined pre-flight process eliminates these preventable rejections.
 
-**Key insight**: Apple rejected nearly 1.93 million submissions in 2024. Most rejections are not policy disagreements — they are checklist failures. A 30-minute pre-flight saves 3-7 days of rejection-fix-resubmit cycles.
+**Key insight**: Apple rejected about 1.93 million submissions in 2024. Many rejections are not policy disagreements — they are checklist failures. A 30-minute pre-flight can save days of rejection-fix-resubmit cycles.
+
+The day counts in this skill are estimates of a full fix-and-resubmit cycle, not Apple figures. Apple's goal is to review 90% of submissions within 48 hours, so most of the time is your own rework.
 
 ## When to Use This Skill
 
@@ -39,10 +41,10 @@ Real questions developers ask that this skill answers:
 > The skill provides anti-patterns with specific rejection causes and the decision tree to identify gaps
 
 #### 4. "What's the pre-submission checklist for App Store?"
-> The skill provides a categorized mandatory checklist with every item that triggers rejection if missing
+> The skill provides a categorized mandatory checklist built around the common rejection triggers
 
 #### 5. "Do I need a privacy manifest?"
-> Yes. Since May 2024, missing privacy manifests cause automatic rejection. The skill explains when and how.
+> Almost always. Since May 2024, App Store Connect refuses uploads that use a required-reason API (`UserDefaults` is one) without declaring it in a manifest; macOS apps are exempt. The skill explains when and how.
 
 #### 6. "My app update was rejected for metadata issues"
 > The skill covers metadata completeness requirements and the common gaps that trigger Guideline 2.3 rejections
@@ -78,7 +80,7 @@ xcodebuild -scheme YourApp \
 
 # After testing, symbolicate your app's crashes to catch reviewer-blocking bugs early.
 # Device crash reports are not in ~/Library/Logs/DiagnosticReports (that holds the Mac's and
-# the Simulator's): get them from Xcode's Devices and Simulators window, or copy them with
+# the Simulator's): get them from Device Hub's Diagnostic reports panel (Xcode 27), or copy them with
 # xcrun devicectl device copy from --domain-type systemCrashLogs (see its --help).
 axsym crash --format=summary <path-to-YourApp-ips>
 # pattern_tag names a known cause (unclassified = no rule matched). Any crash of your app on a
@@ -114,7 +116,7 @@ Privacy Policy: "We respect your privacy" (generic, no specifics)
    - How to request deletion
 ```
 
-**Three-way consistency**: Apple compares (a) your app's actual behavior, (b) your privacy policy content, and (c) your Privacy Nutrition Labels in ASC. All three must agree. If any of these three disagree, you get a 5.1.1 rejection. Check each SDK's documentation for its privacy manifest and data collection disclosure — your app's total data collection is your code PLUS all SDK data collection.
+**Three-way consistency**: Apple compares (a) your app's actual behavior, (b) your privacy policy content, and (c) your Privacy Nutrition Labels in ASC. All three must agree. If any of these three disagree, you risk a 5.1.1 rejection. Check each SDK's documentation for its privacy manifest and data collection disclosure — your app's total data collection is your code PLUS all SDK data collection.
 
 **Why it works**: Guideline 5.1.1(i) requires privacy policy accessible BOTH in ASC metadata AND within the app. The policy must specifically describe your app's data practices, not a generic template.
 
@@ -142,18 +144,18 @@ Pre-submission content audit:
 - [ ] No "Coming Soon" or "Under Construction" screens
 - [ ] All buttons perform their intended action
 - [ ] Default/empty states have proper messaging
-- [ ] App icon is final and meets spec (1024x1024, no alpha)
+- [ ] App icon is final and meets the platform's spec (iOS: 1024x1024, opaque background)
 ```
 
-**Why it works**: App Review tests every screen and tab, including states you might consider edge cases. They open every menu, tap every button, and switch every tab.
+**Why it works**: Guideline 2.1(a) says to remove placeholder text, empty websites, and other temporary content before you submit. Assume a reviewer can reach any screen, menu, or button, including states you consider edge cases.
 
 ---
 
 ### 4. Ignoring privacy manifest
 
-**Time cost**: 1-3 days (automatic rejection + manifest creation + resubmit)
+**Time cost**: 1-3 days (refused upload + manifest creation + new build)
 
-**Symptom**: Automatic rejection before human review. Missing `PrivacyInfo.xcprivacy` or undeclared Required Reason APIs.
+**Symptom**: App Store Connect refuses the upload before human review, because of undeclared Required Reason APIs, an invalid manifest, or a listed third-party SDK without its manifest.
 
 ❌ **BAD**: No privacy manifest, or missing Required Reason API declarations
 ```
@@ -181,7 +183,7 @@ Common Required Reason APIs that need declaration — each category has several 
 - Disk space APIs → e.g. `E174.1` (write or delete a file) or `85F4.1` (display to user)
 - System boot time → e.g. `35F9.1` (measure elapsed time)
 
-**Why it works**: Since May 2024, this is an automated gate. No human reviewer involved — the build processing system rejects submissions missing required privacy declarations.
+**Why it works**: Since May 2024, this is an automated gate on uploads for iOS, iPadOS, tvOS, visionOS, and watchOS. No human reviewer involved — App Store Connect doesn't accept builds missing required privacy declarations.
 
 ---
 
@@ -247,7 +249,7 @@ Account deletion requirements:
 ```
 
 ```swift
-// Revoking Sign in with Apple tokens (required if SIWA is used)
+// Revoking Sign in with Apple tokens (Apple expects this if SIWA is used)
 // The app can re-authenticate to get a fresh authorization code for your server:
 let appleIDProvider = ASAuthorizationAppleIDProvider()
 let request = appleIDProvider.createRequest()
@@ -257,7 +259,7 @@ let request = appleIDProvider.createRequest()
 // Then delete server-side account data
 ```
 
-**Why it works**: Required since June 2022. Must be actual deletion (not deactivation), must be in-app (not just email/website), and must revoke SIWA tokens if used. Apple tests this flow specifically.
+**Why it works**: Required since June 2022. Must be actual deletion (not deactivation), must be initiated in-app (it may finish on a web page you link to directly, but not through email or phone support), and should revoke SIWA tokens if used. If you hold no token to revoke, still delete the account and direct the user to revoke access manually (TN3194).
 
 ---
 
@@ -291,7 +293,7 @@ Declare honestly:
 
 **Updated age ratings (effective January 31, 2026)**: Apple expanded from 4+/9+/12+/17+ to 5 tiers (4+/9+/13+/16+/18+) with new capability declarations for messaging, UGC, advertising, and parental controls. All developers must have completed the updated questionnaire — app updates are blocked without it.
 
-**Why it works**: Mismatched ratings violate Guideline 2.3.6. Apple compares your questionnaire answers against observed app behavior. UGC and web access are the most commonly missed declarations.
+**Why it works**: Mismatched ratings violate Guideline 2.3.6. Check UGC and web access first: they are easy to miss because they are capabilities, not content you made.
 
 ---
 
@@ -328,7 +330,7 @@ Requirements:
 - If location-specific, provide test coordinates
 ```
 
-**Why it works**: Reviewers cannot test what they cannot access. They will not create their own account. If your app requires any form of authentication, demo credentials are mandatory. This is one of the most common rejection reasons for apps with login flows.
+**Why it works**: Reviewers cannot test what they cannot access. If your app has a login, Guideline 2.1(a) requires demo account info; a built-in demo mode can replace it only with Apple's prior approval.
 
 ---
 
@@ -368,18 +370,18 @@ Is my app ready to submit?
 │  └─ NO → Continue
 │
 ├─ Does app have in-app purchases or subscriptions?
-│  ├─ YES → IAP items submitted for review in ASC?
-│  │  ├─ NO → Submit IAP for review (can be reviewed separately)
+│  ├─ YES → New IAP items added to a submission in ASC?
+│  │  ├─ NO → Add for Review (first item of each type goes in with a new app version)
 │  │  └─ YES → Restore Purchases button implemented?
 │  │     ├─ NO → Add Restore Purchases functionality
 │  │     └─ YES → Continue
 │  └─ NO → Continue
 │
-├─ Does app use encryption beyond standard HTTPS?
-│  ├─ YES → Export compliance documentation uploaded?
-│  │  ├─ NO → Add ITSAppUsesNonExemptEncryption to Info.plist
-│  │  │       and upload compliance documentation
-│  │  └─ YES → Continue
+├─ Does app use encryption that isn't built into Apple's OS?
+│  ├─ YES → Set ITSAppUsesNonExemptEncryption = YES. Required documents uploaded?
+│  │  ├─ NO → Proprietary algorithm: US CCATS + French declaration (if in France)
+│  │  │       Bundled standard algorithm: French declaration only (if in France)
+│  │  └─ YES or none required → Continue
 │  └─ NO → Set ITSAppUsesNonExemptEncryption = NO in Info.plist
 │
 ├─ Distributing in EU?
@@ -415,9 +417,9 @@ Run this entire checklist before every submission. Check every item, not just th
 
 - [ ] Built with the SDK Apple requires (iOS 26 SDK or later, required since April 28, 2026)
 - [ ] Launch screen declared if building with the iOS 27 SDK or later — Info.plist must contain one of `UILaunchScreen`, `UILaunchStoryboardName`, `UILaunchScreens`, `UILaunchStoryboards`; App Store Connect validates at upload, iPhone AND iPad apps, App Store and alternative marketplaces alike (TN3208)
-- [ ] `ITSAppUsesNonExemptEncryption` set in Info.plist (`NO` if only HTTPS)
+- [ ] `ITSAppUsesNonExemptEncryption` set in Info.plist (`NO` if the app only uses encryption built into Apple's OS, such as HTTPS through URLSession)
 - [ ] App tested on physical device with latest shipping iOS version
-- [ ] App works over IPv6-only network (Apple review network is IPv6)
+- [ ] App works over IPv6-only network (Guideline 2.5.5)
 - [ ] No private/undocumented API usage
 - [ ] No references to pre-release/beta OS features unless targeting that OS
 - [ ] Minimum deployment target is reasonable (not unnecessarily high)
@@ -460,7 +462,7 @@ Run this entire checklist before every submission. Check every item, not just th
 - [ ] Equivalent privacy-focused login such as Sign in with Apple offered (if a third-party or social login sets up or authenticates the primary account)
 - [ ] Active subscriptions handled during account deletion
 - [ ] Restore Purchases button works (if IAP exists)
-- [ ] IAP items submitted for review in ASC (if new/changed)
+- [ ] New or changed IAP items added to the submission with Add for Review
 - [ ] Subscription terms clearly communicated before purchase
 
 ### 5. App Review Information
@@ -479,7 +481,7 @@ Run this entire checklist before every submission. Check every item, not just th
 - [ ] No placeholder text (lorem ipsum, TODO, "Coming Soon")
 - [ ] No broken links or dead-end screens
 - [ ] All images are production assets (no stock watermarks)
-- [ ] App icon meets spec (1024x1024, no alpha channel, no rounded corners)
+- [ ] App icon meets the platform's spec (iOS: 1024x1024, opaque background, no rounded corners)
 - [ ] All tabs/screens have functional content
 - [ ] Error states and empty states have proper messaging
 - [ ] Onboarding/tutorial flows complete and accurate
@@ -497,7 +499,7 @@ Run this entire checklist before every submission. Check every item, not just th
 ### 8. New for 2025-2026
 
 - [ ] Updated age rating questionnaire completed (required since January 31, 2026)
-- [ ] Accessibility Nutrition Labels declared (becoming required for new submissions)
+- [ ] Accessibility Nutrition Labels declared (voluntary for now; Apple says they will become required)
 - [ ] External AI service consent modal (if app sends personal data to external AI)
 - [ ] Apple's minimum SDK met (iOS 26 SDK or later, required since April 28, 2026)
 
@@ -523,11 +525,11 @@ Run this entire checklist before every submission. Check every item, not just th
 - "We'll add account deletion in the next update"
 - "It passed internal testing, no need for device testing"
 
-**MANDATORY**: Run the full pre-flight checklist. Every item. Missing items cause rejection, which costs 3-7 MORE days — far worse than the 30 minutes the checklist takes.
+**MANDATORY**: Run the full pre-flight checklist. Every item. Missing items risk rejection, which can cost 3-7 MORE days — far worse than the 30 minutes the checklist takes.
 
-Skipping the checklist to save 30 minutes costs 3-7 days when it causes rejection.
+If a real deadline remains after the fixes, submit first and then request an expedited review.
 
-**Communication template**: "The pre-flight check found [N] issues that will cause rejection. Fixing them takes [X hours]. Submitting without fixing guarantees rejection, which costs 3-7 days minimum. Let me fix these now — it's the fastest path to being live."
+**Communication template**: "The pre-flight check found [N] issues that are likely to cause rejection. Fixing them takes [X hours]. Submitting without fixing them risks a rejection cycle that can cost days. Let me fix these now — it's the fastest path to being live."
 
 ---
 
@@ -542,11 +544,11 @@ Skipping the checklist to save 30 minutes costs 3-7 days when it causes rejectio
 - "I'll appeal this one, it's unreasonable"
 - "I'll just hide that screen from reviewers"
 
-**MANDATORY**: Read the FULL text of every rejection message. Run the complete pre-flight checklist from scratch. Reviewers often find new issues on subsequent reviews because they test deeper each pass — they explore screens they didn't reach before, test flows they skipped, and review with stricter attention.
+**MANDATORY**: Read the FULL text of every rejection message. Run the complete pre-flight checklist from scratch. Resubmitting starts a full review of the new build, so issues nobody cited last time can come up now, and resubmitting with unresolved issues only repeats the outcome.
 
 Each rejection is a signal that the pre-submission process has gaps. Do not fight the feedback — absorb it and close the gaps systematically.
 
-**Communication template**: "Multiple rejections mean we have systematic gaps, not bad luck. I'm running the complete pre-flight checklist — this takes 30 minutes but prevents the 3-7 day cycle of partial fixes followed by new rejections."
+**Communication template**: "Multiple rejections mean we have systematic gaps, not bad luck. I'm running the complete pre-flight checklist — this takes 30 minutes but prevents days of partial fixes followed by new rejections."
 
 ---
 
@@ -592,8 +594,11 @@ Every rejection includes:
 2. Identify ALL guidelines cited (may be multiple)
 3. Fix EVERY cited issue (not just the first one)
 4. Run the complete pre-flight checklist
-5. In your resubmission notes, explain what you fixed
-6. Do NOT argue or explain why you think the rejection is wrong
+5. Build issue → upload a new build and resubmit, with notes on what you fixed.
+   Metadata, server-side, or information issue → fix it, then reply in App Store
+   Connect; resubmitting starts a new review and ends the current conversation
+6. If the rejection is wrong, clarify once in the reply, with evidence and
+   without arguing; if that doesn't settle it, appeal (below)
 ```
 
 ### When to Appeal
@@ -617,59 +622,62 @@ Appeal form: developer.apple.com/contact/app-store/?topic=appeal
 - Provide specific evidence (screenshots, documentation)
 - Remain professional and factual
 - Apple's App Review Board will re-review
-- One appeal per rejection
-- Must respond to all information requests BEFORE appealing
+- One appeal per rejected app; address every cited guideline in it
+- Reply to the rejection message in App Store Connect, and answer all
+  information requests, BEFORE appealing
+- Don't resubmit while the appeal is open; that closes it
 ```
 
 ### Expedited Review
 
-Two eligible scenarios:
+Put the details below in the App Review Notes field, submit the app, then request the expedite; only submissions already sent to App Review can be expedited. Apple names two scenarios:
 1. **Critical Bug Fix** — include steps to reproduce the bug on the current live version
 2. **Event-Related App** — include event name, date, and your association with the event
 
 ### Communication Options (Often Overlooked)
 
-- **"Meet with App Review" sessions** — Apple periodically offers 30-minute appointments; check developer.apple.com/events for availability (not always open)
-- **Bug fix leniency** — Apple may sometimes approve a bug fix submission with informational notes about additional non-legal/safety issues to address in the next update, rather than blocking the release. This is not guaranteed but happens in practice.
+- **"Meet with App Review" sessions** — 30-minute video appointments, subject to availability on Tuesdays and Thursdays in your local business hours; request one at developer.apple.com/events. They are informational and don't replace or expedite a review
+- **Bug Fix Submission offers** — When the rejection message begins "Bug Fix Submissions: The issues we've identified below are eligible to be resolved on your next update", reply that you'd like the current submission approved and will fix the issues in the next update. Do NOT resubmit, which starts a new review. Fix every deferred issue in that next update; an issue can't be deferred twice.
 - **App Store Connect mobile app** for status tracking on the go
 
-### Metadata Rejected vs Binary Rejected
+### Metadata Rejected vs Rejected vs Invalid Binary
 
-| Type | What it means | What to do |
+| Status | What it means | What to do |
 |------|--------------|------------|
-| Metadata Rejected | Screenshots, description, or ASC fields need fixing | Fix in ASC, resubmit (no new build needed) |
-| Binary Rejected | Code/app issue needs fixing | Fix code, create new archive, upload new build |
+| Metadata Rejected | Screenshots, description, or ASC fields need fixing | Fix in ASC, then reply to App Review (no new build needed) |
+| Rejected | The version failed review, often for a problem in the build | Fix it, upload a new build if the code changed, and resubmit |
+| Invalid Binary | The build doesn't meet current upload requirements | Upload a new build, or select one that meets them |
 
 ---
 
 ## In-App Purchase Review
 
-IAP items require separate review. Missing or broken IAP is a top rejection cause under Guideline 3.1.1.
+Each IAP is its own review item. IAPs must be complete, visible to the reviewer, and functional (Guideline 2.1(b)).
 
 ### IAP Submission Checklist
 
 - [ ] All IAP products created in ASC with complete metadata
 - [ ] **IAP review screenshot uploaded** for each product (shows what user sees when purchasing — review-only, not displayed on App Store)
-- [ ] **IAP products attached to THIS version** (first submission only: App Version page → In-App Purchases section → Select → checkbox each product). After first approval, subsequent IAPs can be submitted independently.
-- [ ] IAP products submitted for review
+- [ ] **IAP products in the same draft submission as the app version** (open each product → Add for Review). Required for the first product of each type (consumable, non-consumable, auto-renewable, non-renewing); a new subscription also needs its subscription group added. Once a type is approved, later products of that type can go in without an app version.
+- [ ] Submit for Review clicked on the submission that holds them
 - [ ] Restore Purchases button visible and functional
 - [ ] Subscription title, length, and full renewal price (per unit if appropriate) displayed before purchase confirmation (DPLA Schedule 2 §3.8(b))
 - [ ] **Terms of Use and Privacy Policy links visible on the purchase screen** (Schedule 2 of the DPLA, referenced by Guideline 3.1.2(c), requires them to be accessible within the app; App Store metadata must link them too). `SubscriptionStoreView` hides these buttons by default: add `.storeButton(.visible, for: .policies)` (or set a `subscriptionStorePolicyDestination`) and it fills them from ASC metadata. A custom paywall adds the links itself.
 - [ ] Free trial terms clearly communicated
 - [ ] Pricing displayed matches ASC configuration
-- [ ] No external purchase links (Guideline 3.1.1) unless eligible for entitlement
+- [ ] No external purchase links, except on the US storefront (no entitlement needed) or where an entitlement or EU terms allow them (Guideline 3.1.1(a))
 - [ ] StoreKit testing completed in sandbox environment
 
 ### Common IAP Rejection Patterns
 
 ```
-❌ "Buy Premium" button that does nothing → Guideline 3.1.1
+❌ "Buy Premium" button that does nothing → Guideline 2.1(b)
 ❌ No Restore Purchases option → Guideline 3.1.1
 ❌ Subscription auto-renews without clear disclosure → Guideline 3.1.2
 ❌ Free trial duration not shown before purchase → Guideline 3.1.2
-❌ External purchase link without entitlement → Guideline 3.1.1
-❌ IAP products not attached to submission version → Guideline 2.1 (reviewer can't see them)
-❌ No review screenshot on IAP product → Guideline 2.1 (reviewer can't verify purchase UI)
+❌ External purchase link without entitlement, outside the US storefront → Guideline 3.1.1
+❌ New IAP products not in the submission with the app version → Guideline 2.1(b) (reviewer can't see them)
+❌ No review screenshot on IAP product → Can't be added for review (required metadata missing)
 ❌ Terms of Use / Privacy Policy links not accessible in the app → DPLA Schedule 2 (SubscriptionStoreView needs .storeButton(.visible, for: .policies))
 ```
 
@@ -680,7 +688,7 @@ IAP items require separate review. Missing or broken IAP is a top rejection caus
 | Guideline | Issue | Prevention |
 |-----------|-------|------------|
 | 2.1 | Crashes, broken features, incomplete | Device testing, content audit |
-| 2.1 | IAP not visible to reviewer | Attach IAP to version (checkbox in ASC), upload review screenshots |
+| 2.1 | IAP not visible to reviewer | Add for Review into the same submission as the version, upload review screenshots |
 | 2.3 | Inaccurate metadata, wrong screenshots | Screenshot audit, metadata review |
 | 2.3.6 | Incorrect age rating | Honest questionnaire, declare UGC |
 | 3.1.1 | IAP issues, missing Restore Purchases | Test all IAP flows, add restore |
@@ -706,13 +714,13 @@ Most apps need `ITSAppUsesNonExemptEncryption = false`. See `app-store-ref` Part
 
 ## Accessibility Nutrition Labels (New 2025)
 
-Accessibility Nutrition Labels are becoming required for new submissions. See `app-store-ref` Part 10 for the full label list and declaration rules. Run `axiom-accessibility` before declaring.
+Accessibility Nutrition Labels are voluntary for now, and Apple says they will become required over time, without a date. See `app-store-ref` Part 10 for the full label list and declaration rules. Run `axiom-accessibility` before declaring.
 
 ---
 
 ## First-Time Developer Checklist
 
-For developers submitting their first app, these are additional items often missed. If you need to create a privacy policy from scratch, use a privacy policy generator (many free options exist) and customize it to match your app's actual data practices — a generic template will be rejected.
+For developers submitting their first app, these are additional items often missed. If you need to create a privacy policy from scratch, use a privacy policy generator (many free options exist) and customize it to match your app's actual data practices — a generic template that doesn't match them risks a 5.1.1 rejection.
 
 ### Apple Developer Program
 
@@ -739,18 +747,20 @@ For developers submitting their first app, these are additional items often miss
 | Bundle ID mismatch between Xcode and ASC | Upload rejected | Match exactly, including case |
 | Distribution cert expired/missing | Archive fails to upload | Create new cert in Developer Portal |
 | License agreement not accepted | Upload blocked | Accept in developer.apple.com |
-| Tax forms incomplete | Paid app not distributed | Complete in ASC → Agreements, Tax, and Banking |
+| Tax forms incomplete | Paid app not distributed | Account Holder signs the Paid Apps Agreement and completes tax and banking in ASC → Business |
 | Wrong team selected in Xcode | Signing errors | Select correct team in Signing & Capabilities |
 
 ---
 
 ## Real-World Impact
 
-**Before**: Developer submits without checklist → rejected for missing privacy manifest (3 days) → fixes, resubmits → rejected under 4.8 for no equivalent login option (5 days) → fixes, resubmits → rejected for placeholder content (3 days) → 11 days lost to preventable issues
+An illustration, with estimated days:
+
+**Before**: Developer submits without checklist → upload refused for undeclared required-reason APIs (3 days) → fixes, resubmits → rejected under 4.8 for no equivalent login option (5 days) → fixes, resubmits → rejected for placeholder content (3 days) → 11 days lost to preventable issues
 
 **After**: Developer runs 30-minute pre-flight → catches all three issues → fixes in 4 hours → approved on first submission
 
-**Key insight**: The checklist takes 30 minutes. Each rejection cycle takes 3-7 days. The math is simple.
+**Key insight**: The checklist takes 30 minutes. A rejection cycle can take days.
 
 ---
 

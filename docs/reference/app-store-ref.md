@@ -54,7 +54,7 @@ Questions you can ask your assistant that will draw from this reference:
 - Privacy Nutrition Labels; "collected" and "tracking" definitions
 - ATT: the iOS 27.2 expanded EU prompt, `.notDetermined`, yearly re-prompting, `NSUserTrackingMarkdownUsageDescription`
 - Purpose strings (`NS*UsageDescription`) and third-party SDK manifests
-- Gotchas: custom values Xcode silently rejects, IP address declaration, tracking-domain blocking, web view collection
+- Gotchas: custom values that make a manifest invalid on upload, IP address declaration, tracking-domain blocking, web view collection
 
 ### Part 3: App Review
 - App Review timeline
@@ -87,14 +87,14 @@ Questions you can ask your assistant that will draw from this reference:
 - Xcode Cloud: onboarding, ephemeral-VM source handling, distribution setup, webhooks, additional repositories
 
 ### Part 10: WWDC25 Changes
-- Draft submissions, reusable build numbers, builds retained after rejection
+- Draft submissions, build numbers you can reuse after a failed upload, and the Build Uploads history
 - Accessibility Nutrition Labels, AI-generated tags and review summaries
 - Custom product page keywords, expanded offer codes, analytics, pricing
 
 ### Part 11: WWDC26 Changes
 - Product Page Header and search-results visuals through the Asset Library (standalone review, real-time swaps)
 - Retention Messaging in the subscription cancellation flow, including the real-time server API
-- Group and volume subscription purchasing (Apple Business Manager and Apple School Manager, volume pricing bands)
+- Group and volume subscription purchasing (Apple Business and Apple School Manager, volume pricing bands)
 - Enhanced IAP review submissions (grouped review items, the expanded `reviewSubmissions` API)
 
 ### Troubleshooting
@@ -103,19 +103,21 @@ Questions you can ask your assistant that will draw from this reference:
 
 ## Key Pattern
 
-### Top Rejection Causes
+### Common Rejection Causes
 
-| Rank | Guideline | Issue |
-|------|-----------|-------|
-| 1 | 2.1 | App completeness: crashes, placeholders, broken flows (Apple: over 40% of unresolved issues) |
-| 2 | 5.1.1(i) | Privacy policy missing or inadequate |
-| 3 | 2.1 | Incomplete review information, such as a missing demo account |
-| 4 | 2.3.3 | Screenshots don't match the app |
-| 5 | 4.0 | Substandard UI or HIG violations |
+Apple lists common issues without ranking them. The one share it publishes is for Guideline 2.1.
+
+| Guideline | Issue |
+|-----------|-------|
+| 2.1 | App completeness: crashes, placeholders, broken flows (over 40% of unresolved issues) |
+| 2.1 | Incomplete review information, such as a missing demo account |
+| 5.1.1(i) | Privacy policy missing or inadequate |
+| 2.3.3 | Screenshots don't match the app |
+| 4.0 | Substandard UI or HIG violations |
 
 ### Privacy Manifest Required Reason APIs
 
-| Category | APIs | Reason codes |
+| Category | Example APIs | Reason codes |
 |----------|------|--------------|
 | File timestamp | `NSFileCreationDate`, `NSFileModificationDate`, `NSURLContentModificationDateKey` | DDA9.1, C617.1, 3B52.1, 0A2A.1 |
 | System boot time | `systemUptime`, `mach_absolute_time` | 35F9.1, 8FFB.1, 3D61.1 |
@@ -123,11 +125,11 @@ Questions you can ask your assistant that will draw from this reference:
 | Active keyboard | `activeInputModes` | 54BD.1, 3EC4.1 |
 | User defaults | `UserDefaults` | CA92.1, 1C8F.1, C56D.1, AC6B.1 |
 
-Declare the code that matches your actual use. The skill explains what each code means.
+Declare the code that matches your actual use. The skill explains what each code means and lists more of the covered APIs.
 
 ## Documentation Scope
 
-This page documents the `app-store-ref` skill (in the `axiom-shipping` suite), the reference your assistant uses for exact App Store submission details, field specs, and rules. The full App Review Guidelines index, top-ten rejection table, and zero-tolerance guidelines live in [app-review-guidelines](/skills/shipping/app-review-guidelines), and the nine-section submission checklist lives in [expert-review-checklist](/skills/shipping/expert-review-checklist).
+This page documents the `app-store-ref` skill (in the `axiom-shipping` suite), the reference your assistant uses for exact App Store submission details, field specs, and rules. The full App Review Guidelines index, table of common rejection causes, and zero-tolerance guidelines live in [app-review-guidelines](/skills/shipping/app-review-guidelines), and the nine-section submission checklist lives in [expert-review-checklist](/skills/shipping/expert-review-checklist).
 
 ## Related
 

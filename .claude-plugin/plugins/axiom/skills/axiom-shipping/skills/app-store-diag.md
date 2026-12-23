@@ -5,16 +5,16 @@
 
 Systematic App Store rejection diagnosis and remediation. 9 diagnostic patterns covering the most common rejection categories including technical, metadata, privacy, business, subjective, and safety violations.
 
-**Core principle** Most App Store rejections fall into well-known categories. Reading the rejection message carefully and mapping to the correct guideline prevents the #1 mistake: fixing the wrong thing and getting rejected again for the same reason.
+**Core principle** Most App Store rejections fall into well-known categories. Reading the rejection message carefully and mapping to the correct guideline prevents fixing the wrong thing and getting rejected again for the same reason.
 
-Most developers waste 1-2 weeks on rejection cycles because they skim the rejection message, assume the cause, and "fix" something that wasn't the problem. This skill provides systematic diagnosis from rejection message to targeted fix.
+Skimming the rejection message, assuming the cause, and "fixing" something that wasn't the problem costs a full review cycle each time. This skill provides systematic diagnosis from rejection message to targeted fix. Fix times in this file are planning estimates, not Apple figures.
 
 ## Red Flags — Suspect Submission Issue
 
 If you see ANY of these, suspect a submission issue and use this skill:
 
 - Rejection message cites a specific guideline number
-- "Binary Rejected" without clear guideline (technical gate failure)
+- "Invalid Binary" status or a Failed build upload with no guideline cited (technical gate failure)
 - Same app rejected multiple times for different reasons
 - "Metadata Rejected" (no code change needed)
 - Rejection mentions "privacy" or "data collection"
@@ -24,7 +24,7 @@ If you see ANY of these, suspect a submission issue and use this skill:
 - ❌ **FORBIDDEN** "The reviewer is wrong, let's just resubmit" / "resubmit and hope for a different reviewer"
   - Re-read the rejection: the cited guideline and the reviewer's notes are the authoritative statement of what to fix.
   - Resubmitting without changes wastes a full review cycle.
-  - **App Review keeps the full rejection history on your submission.** A new reviewer opens the case and sees every prior citation. Unchanged resubmissions are flagged and escalated to a senior reviewer who re-checks each previously cited issue — you do not get a clean slate, you get more scrutiny.
+  - **You don't get a clean slate.** Your submissions and App Review's messages stay on record in App Store Connect, and Apple says repeated rejection for the same guideline makes your review take longer.
   - If you genuinely disagree, use the appeal process (Pattern 7).
   - If the pressure is a deadline ("we can't lose our place in line"), the legitimate answer is **expedited review** (see Pattern 7), not an unchanged resubmission.
 
@@ -37,7 +37,7 @@ Payment-related rejections route to the `axiom-payments` suite for the root caus
 - **Apple Pay on the Web AUG violations** (parity rule, primary-option rule, prohibited categories) → `axiom-payments/skills/apple-pay-vs-iap.md` § "Web — Acceptable Use Guidelines"
 - **HIG button violations** (Mark used as button, custom Apple Pay branding, Tap to Pay button used for non-payment) → `axiom-payments/skills/apple-pay.md` and `tap-to-pay.md`
 
-Once root cause is identified, return here for appeal workflow (Pattern 7 below) and Resolution Center communication.
+Once root cause is identified, return here for appeal workflow (Pattern 7 below) and App Review replies in App Store Connect.
 
 ## Mandatory First Steps
 
@@ -45,10 +45,10 @@ Once root cause is identified, return here for appeal workflow (Pattern 7 below)
 
 1. **Read the FULL rejection message** — Don't skim. Copy the exact text. Note every guideline number cited.
 2. **Identify rejection type**:
-   - "App Rejected" → Guideline violation, code/content fix needed
+   - "Rejected" → Guideline violation, code/content fix needed
    - "Metadata Rejected" → ASC metadata issue, no build needed
-   - "Binary Rejected" → Technical gate (SDK, manifest, encryption)
-   - "Removed from Sale" → Post-approval enforcement
+   - "Invalid Binary", or a Failed build upload → Technical gate (SDK, manifest, signing)
+   - App removed after approval → Post-approval enforcement; read Apple's message in ASC
 3. **Check the specific guideline** — Look up the exact number in app-store-ref
 4. **Screenshot the rejection** — Save for team communication and appeal reference
 5. **Check App Review messages in ASC** — Sometimes they ask for information, not reject
@@ -57,12 +57,12 @@ Once root cause is identified, return here for appeal workflow (Pattern 7 below)
 
 | Rejection Type | What Changed | Next Step |
 |---|---|---|
-| "App Rejected" + Guideline 2.1 | App crashed or had placeholders | Pattern 1 |
+| "Rejected" + Guideline 2.1 | App crashed or had placeholders | Pattern 1 |
 | "Metadata Rejected" | Screenshots or description wrong | Pattern 2 |
-| "App Rejected" + Guideline 5.1 | Privacy policy or manifest gaps | Pattern 3 |
-| "App Rejected" + Guideline 4.8 | Missing Sign in with Apple | Pattern 4 |
-| "App Rejected" + Guideline 3.x | Business/monetization violation | Pattern 5 |
-| "Binary Rejected" / no guideline | SDK, signing, or encryption issue | Pattern 6 |
+| "Rejected" + Guideline 5.1 | Privacy policy, purpose string, or data-use gaps | Pattern 3 |
+| "Rejected" + Guideline 4.8 | No equivalent privacy-focused login option | Pattern 4 |
+| "Rejected" + Guideline 3.x | Business/monetization violation | Pattern 5 |
+| "Invalid Binary", Failed upload, or no guideline | SDK, signing, or manifest issue | Pattern 6 |
 | Reviewer seems incorrect | Genuine misunderstanding | Pattern 7 |
 | Guideline 1.x cited | Safety/content issue | Pattern 9 |
 | Guideline 4.1-4.3 cited | Design/originality issue | Pattern 8 |
@@ -71,9 +71,9 @@ Once root cause is identified, return here for appeal workflow (Pattern 7 below)
 
 Before changing ANY code, identify ONE of these:
 
-1. If "App Rejected" with guideline number → Map to specific pattern (1-5)
-2. If "Metadata Rejected" → Fix in ASC, no build required (Pattern 2)
-3. If "Binary Rejected" → Technical gate failure (Pattern 6)
+1. If "Rejected" with guideline number → Map to specific pattern (1-5, 8, 9)
+2. If "Metadata Rejected" → Fix in ASC, then reply to App Review's message; no build required (Pattern 2)
+3. If "Invalid Binary" or a Failed upload → Technical gate failure (Pattern 6)
 4. If multiple guidelines cited → Fix ALL cited issues, not just the first one. Both binary AND metadata can be rejected simultaneously — binary issues need a new build, metadata issues can be fixed in ASC. Fix both before resubmitting.
 5. If reviewer asks for information → Reply in ASC before making code changes
 
@@ -104,11 +104,11 @@ App Store rejection?
 │  ├─ Cites Guideline 5.1?
 │  │  ├─ Privacy policy missing/inaccessible? → Pattern 3 (add/fix policy)
 │  │  ├─ Purpose strings missing? → Pattern 3 (add to Info.plist)
-│  │  ├─ Privacy manifest incomplete? → Pattern 3 (update PrivacyInfo)
+│  │  ├─ Data collection doesn't match what you declared? → Pattern 3 (fix policy, labels, manifest)
 │  │  └─ Tracking without ATT? → Pattern 3 (implement ATT)
 │  │
 │  ├─ Cites Guideline 4.8?
-│  │  ├─ Third-party login without SIWA? → Pattern 4 (add SIWA)
+│  │  ├─ Third-party login without an equivalent private option? → Pattern 4 (add SIWA)
 │  │  ├─ SIWA button hidden or broken? → Pattern 4 (fix prominence)
 │  │  └─ Exception applies? → Pattern 4 (verify exemption)
 │  │
@@ -117,10 +117,10 @@ App Store rejection?
 │  │  ├─ Subscription issues? → Pattern 5 (fix terms/value)
 │  │  └─ Loot box odds not disclosed? → Pattern 5 (add disclosure)
 │  │
-│  ├─ "Binary Rejected" / no guideline?
+│  ├─ "Invalid Binary", Failed upload, or no guideline?
 │  │  ├─ Wrong SDK version? → Pattern 6 (update Xcode)
 │  │  ├─ Privacy manifest missing? → Pattern 6 (add PrivacyInfo)
-│  │  ├─ Encryption not declared? → Pattern 6 (add ITSAppUsesNonExemptEncryption)
+│  │  ├─ Build shows "Missing Compliance"? → Pattern 6 (answer the export compliance questions)
 │  │  └─ Invalid signing? → Pattern 6 (regenerate provisioning)
 │  │
 │  ├─ "I believe the reviewer is wrong"?
@@ -140,7 +140,7 @@ Before proceeding to a pattern:
 1. **Copy the exact rejection text** — Word for word, including guideline numbers
 2. **Match guideline number to pattern** — Don't guess, map directly
 3. **If multiple guidelines cited** — Fix ALL of them before resubmitting
-4. **If no guideline number** — Likely Binary Rejected, start with Pattern 6
+4. **If no guideline number** — Likely a build problem, start with Pattern 6
 5. **If unsure** — Reply to reviewer for clarification first
 
 #### Apply ONE pattern at a time
@@ -166,11 +166,11 @@ Before proceeding to a pattern:
 
 When the rejection is a crash, the reviewer's actual crash log is the diagnosis. Pull it before forming any theory:
 
-1. **Resolution Center** — open the rejection message. Crash-on-launch and many in-review crashes attach a `.crash`/`.ips` directly to the message. Download it.
-2. **Xcode Organizer → Crashes** — filter by the submitted version and the OS/device the reviewer used (ASC Activity → Build shows review device info). App Review crashes surface here within hours.
+1. **App Review message in ASC** — open the rejection message and download any attached crash log. If there is none, use Reply to App Review to ask for the log and the device and OS version tested.
+2. **Reproduce, then check Xcode Organizer → Crashes** — test the submitted build on the device and OS version the message names. The Organizer collects crashes from TestFlight testers and from customers who share diagnostics, so don't count on the reviewer's crash appearing there.
 3. **Symbolicate before theorizing** — run it through `axsym` and read the `pattern_tag` (see Diagnosis below). The tag tells you the crash class — a forced-unwrap on a missing-locale path is a different fix than a watchdog hang.
 
-Skipping this and guessing from the Common Causes list is the #1 way a 2.1 fix fails re-review: you "fix" a plausible cause that wasn't the actual crash. The signed crash report removes the guessing.
+Skipping this and guessing from the Common Causes list is how a 2.1 fix fails re-review: you "fix" a plausible cause that wasn't the actual crash. The signed crash report removes the guessing.
 
 #### Symptom
 - Rejection citing "App Completeness"
@@ -188,9 +188,7 @@ Skipping this and guessing from the Common Causes list is the #1 way a 2.1 fix f
 
 #### Diagnosis
 ```bash
-# 1. Check crash logs in the Xcode Organizer
-# Xcode Organizer > Crashes > Filter by version
-# Export the .ips and symbolicate with axsym. It needs that exact build's dSYM (the archive's, or
+# 1. Symbolicate the reviewer's log (from the rejection message) with axsym. It needs that exact build's dSYM (the archive's, or
 # App Store Connect's); a rebuilt one won't match, so check images_summary.missing_count in the output:
 axsym crash --format=summary <path-to-ips>
 # The `pattern_tag` field tells you the crash class at a glance:
@@ -211,7 +209,7 @@ curl -sI "https://your-support-url.com" | head -1
 curl -sI "https://your-privacy-policy-url.com" | head -1
 
 # 4. Test on latest shipping iOS
-# Check ASC for specific iOS version reviewer used (noted in rejection)
+# Match the device and OS version if the rejection message names them
 ```
 
 #### Fix
@@ -239,9 +237,9 @@ Text("Welcome to YourApp. Get started by creating your first project.")
 - Submit to TestFlight first, test every screen on multiple devices
 - Verify ALL URLs load successfully (including privacy policy from within the app)
 - Ensure demo credentials work and won't expire
-- Test on the specific iOS version mentioned in rejection (check rejection message or ASC Activity → Build → review device info)
+- Test on the specific iOS version mentioned in rejection (if it names none, the latest shipping version)
 - Monitor backend uptime during review window (don't deploy during review)
-- Check ASC crash logs (Xcode Organizer → Crashes) for the specific device and OS version the reviewer used
+- Check TestFlight crash reports (Xcode Organizer → Crashes) for the submitted build
 
 ---
 
@@ -264,7 +262,7 @@ Text("Welcome to YourApp. Get started by creating your first project.")
 
 #### Diagnosis
 
-Compare every screenshot to current app UI. Read description word by word — does each claim exist in the app? Check keywords against Apple's trademark list.
+Compare every screenshot to current app UI. Read description word by word — does each claim exist in the app? Check keywords for any trademarked term or popular app name (2.3.7), not only Apple's own marks.
 
 ```
 Checklist:
@@ -279,7 +277,7 @@ Checklist:
 
 #### Fix
 
-Update metadata directly in App Store Connect. No new build needed for metadata-only rejections.
+Update metadata directly in App Store Connect, then reply to App Review's message. No new build needed for metadata-only rejections.
 
 ```
 ✅ Take fresh screenshots FROM THE SUBMITTED BUILD (not dev build)
@@ -302,7 +300,7 @@ Update metadata directly in App Store Connect. No new build needed for metadata-
 
 #### Symptom
 - Rejection citing privacy policy, data collection, purpose strings, or tracking
-- Privacy manifest missing required reason API declarations
+- Privacy manifest missing required reason API declarations (App Store Connect refuses these at upload, before review)
 - Third-party SDK collects data not disclosed
 
 #### Common causes
@@ -326,8 +324,8 @@ Update metadata directly in App Store Connect. No new build needed for metadata-
 "NSCameraUsageDescription" = "Take photos for your profile picture and upload to your account"
 
 // 3. Generate privacy report
-// Xcode: Product → Archive → Generate Privacy Report
-// This shows aggregate data from all frameworks and your code
+// Xcode: Product → Archive, then Control-click the archive in the Organizer → Generate Privacy Report
+// This aggregates the privacy manifests of your app and its SDKs; data no manifest declares won't appear
 
 // 4. Check privacy manifest
 // Verify PrivacyInfo.xcprivacy exists in your app target
@@ -408,7 +406,7 @@ func requestTrackingPermission() {
 ```
 
 #### Verification
-- Generate Privacy Report (Product > Archive > Generate Privacy Report) and verify all APIs declared
+- Generate a Privacy Report (Product > Archive, then Control-click the archive in the Organizer) and verify all collected data is declared; check required reason APIs in PrivacyInfo.xcprivacy itself
 - Test privacy policy link from within the app (not just browser)
 - Verify every permission request has a specific, honest purpose string
 - Audit all third-party SDKs for undisclosed data collection
@@ -428,7 +426,7 @@ func requestTrackingPermission() {
 1. App has Google/Facebook/Twitter login but no SIWA
 2. SIWA button exists but doesn't work
 3. SIWA not offered at equal prominence (hidden or secondary)
-4. SIWA flow doesn't handle credential revocation
+4. The alternative login offered collects more than name and email, or can't keep the email private
 
 #### Diagnosis
 
@@ -485,7 +483,8 @@ struct LoginView: View {
 ```
 
 ```swift
-// ✅ Handle credential revocation (required for account deletion support)
+// ✅ Handle credential revocation by the user
+// Account deletion is separate: revoke the user's tokens with the Sign in with Apple REST API
 func checkCredentialState() {
     let provider = ASAuthorizationAppleIDProvider()
     provider.getCredentialState(forUserID: storedUserIdentifier) { state, error in
@@ -546,8 +545,13 @@ Physical goods/services → MUST use payment other than IAP (3.1.3(e))
   Examples: physical merchandise, ride-sharing, food delivery
 
 Certain categories → MAY use external payment (3.1.3 exceptions)
-  Examples: "reader" apps (Kindle, Netflix, Spotify), one-to-one
-  real-time services
+  Examples: one-to-one real-time services; "reader" apps (books, video,
+  music) opening content the user already bought elsewhere
+
+Buttons or links to outside purchasing for digital goods (3.1.1(a), 3.1.3(a))
+  US storefront: allowed, no entitlement needed
+  Other storefronts: need an Apple entitlement (External Purchase Link where
+  offered, or External Link Account for reader apps)
 ```
 
 #### Fix
@@ -605,48 +609,50 @@ struct LootBoxView: View {
 
 #### Verification
 - ALL digital content/features use Apple IAP (StoreKit 2)
-- IAP products submitted and approved in ASC before app submission
+- The first IAP of each type (consumable, non-consumable, auto-renewable, non-renewing) added to the same submission as the new app version; IAPs don't need prior approval to work in review
 - Subscription terms clearly communicated before purchase screen
 - Free trial duration and auto-renewal price clearly visible
 - Loot box odds disclosed before any purchase
-- No external payment links for digital goods (unless "reader" app exception applies)
+- Outside the US storefront, no external purchase links for digital goods without the matching entitlement
 
 ---
 
-### Pattern 6: Binary Rejected — Technical Gates
+### Pattern 6: Invalid Binary or Failed Upload — Technical Gates
 
 **Time cost** 1-3 days (build configuration fix)
 
 #### Symptom
-- "Binary Rejected" with no specific guideline
-- Automated rejection during processing
-- Build stuck in "Processing" state
+- "Invalid Binary" status with no specific guideline
+- Build upload status "Failed" after processing
+- Build stuck in "Processing" (after 24 hours, Apple says to file a Feedback Assistant ticket or contact them)
+- Build shows "Missing Compliance"
 
 #### Common causes
 1. Built with outdated SDK version (must meet Apple's minimum)
 2. Privacy manifest (PrivacyInfo.xcprivacy) missing or invalid
-3. Encryption compliance not declared (ITSAppUsesNonExemptEncryption)
+3. Export compliance questions unanswered ("Missing Compliance"; not a rejection, but the build can't move forward)
 4. Invalid signing or provisioning profile
-5. Missing required device capabilities in Info.plist
-6. App uses private or deprecated APIs
-7. App binary too large without on-demand resources
+5. Missing required Info.plist keys, such as a launch screen key when built with the iOS 27 SDK (TN3208)
+6. App uses private APIs (2.5.1), or a Mac App Store app uses deprecated technologies (2.4.5(viii))
+7. App exceeds the maximum size (4 GB uncompressed on iOS and iPadOS); move large assets to Background Assets, since on-demand resources are deprecated in the 27 SDKs
 
 #### Diagnosis
 ```bash
 # 1. Check Xcode and SDK version
 xcodebuild -version
-# Must be current or previous major Xcode version
+# iOS, iPadOS, tvOS, visionOS and watchOS uploads need Xcode 26 or later with a 26 SDK;
+# from April 2027, a 27 SDK (check developer.apple.com/news/upcoming-requirements)
 
-# 2. Check processing logs in ASC
-# App Store Connect → My Apps → [App] → Activity → Build → Processing Log
+# 2. Check upload errors in ASC
+# App Store Connect → Apps → [App] → TestFlight → Build Uploads → click the status
 
-# 3. Verify encryption declaration
+# 3. Check the encryption declaration
 grep -c "ITSAppUsesNonExemptEncryption" Info.plist
-# Must exist and be set to YES or NO
+# Optional key: without it, ASC asks the export compliance questions for every upload
 
 # 4. Check provisioning
-security cms -D -i embedded.mobileprovision 2>/dev/null | head -20
-# Verify not expired
+security cms -D -i embedded.mobileprovision 2>/dev/null | grep -A1 ExpirationDate
+# Verify the date is in the future
 
 # 5. Check for private API usage
 # Xcode: Product → Archive → Distribute App → Validate App
@@ -656,25 +662,27 @@ security cms -D -i embedded.mobileprovision 2>/dev/null | head -20
 #### Fix
 ```xml
 <!-- Encryption compliance (Info.plist) -->
-<!-- If app uses ONLY standard HTTPS (URLSession, etc.) -->
+<!-- If app uses no encryption, or ONLY encryption built into Apple's OS
+     (HTTPS via URLSession, CryptoKit, Keychain) -->
 <!-- Exempt use may still require an annual self-classification
      report to the US Bureau of Industry and Security (BIS) -->
 <key>ITSAppUsesNonExemptEncryption</key>
 <false/>
 
-<!-- If app uses custom encryption beyond HTTPS -->
+<!-- If app uses encryption that isn't built into Apple's OS
+     (a bundled library such as OpenSSL, or a proprietary algorithm) -->
 <key>ITSAppUsesNonExemptEncryption</key>
 <true/>
-<!-- Then upload export compliance documentation in ASC:
+<!-- Then, if the flow below calls for a document, upload it in ASC:
      App Store Connect → Apps → [App] → App Information →
      App Encryption Documentation (+) → answer questions, upload -->
 ```
 
 **Encryption decision flow**:
-1. Does your app use ONLY standard OS-provided HTTPS (URLSession, Alamofire)? → Set `false`, done
+1. Does your app, including every third-party library it links, use no encryption or ONLY encryption built into Apple's OS (HTTPS via URLSession or Alamofire, CryptoKit, Keychain)? → Set `false`, done
 2. Does your app use an industry-standard algorithm not provided by the OS (e.g. via OpenSSL or libsodium)? → Set `true`, upload a French encryption declaration if you distribute in France
 3. Does your app implement proprietary encryption protocols? → Set `true`, upload a US CCATS (plus the French declaration if you distribute in France)
-4. Unsure? → Run `strings YourApp | grep -i "openssl\|libcrypto"` to check
+4. Unsure? → Run `grep -rlia "openssl\|libcrypto\|libsodium" YourApp.app` on the built bundle; it lists matching files, embedded frameworks included (keep `-a`: some greps skip binaries without it). No match isn't proof, so check your package dependencies too
 
 ```bash
 # Validate before submitting
@@ -683,14 +691,14 @@ security cms -D -i embedded.mobileprovision 2>/dev/null | head -20
 
 # Clean build if signing issues: delete only this project's DerivedData folder
 # (scoped script: axiom-build build-debugging, Issue 1)
-# Re-download provisioning profiles in Xcode Preferences → Accounts
+# Re-download provisioning profiles in Xcode Settings → Accounts
 ```
 
 #### Verification
 - Run "Validate App" in Xcode Organizer before submitting
 - Verify Xcode version meets Apple's current requirements
 - Check PrivacyInfo.xcprivacy exists and is included in the app bundle
-- Verify ITSAppUsesNonExemptEncryption key is present
+- Set ITSAppUsesNonExemptEncryption, or answer the export compliance questions in ASC for the build
 - Ensure provisioning profile is not expired
 - Test app on physical device with release configuration
 
@@ -715,15 +723,17 @@ security cms -D -i embedded.mobileprovision 2>/dev/null | head -20
 When the pressure is "we have a launch date / we can't lose our place in the queue," the appeal is the wrong tool (deadlines are not App Review's concern and saying so weakens the appeal). The legitimate, named answer is **expedited review**:
 
 - Request at developer.apple.com/contact/app-store/?topic=expedite
-- Fix the cited issues properly FIRST, then request expedited review on the corrected submission. (Apple reports standard review already handles at least 50% of submissions within 24 hours and 90% within 48 hours; expedite matters when even that is too slow.)
-- Valid grounds: time-sensitive event tied to the release, critical bug fix for live users, security patch.
-- Use it sparingly — Apple tracks expedite usage and may deny future requests if abused. It is not a way to skip the fix; it is a way to ship a real fix faster.
+- Fix the cited issues properly FIRST, submit the corrected version, then request expedited review. Only submissions already sent to App Review can be expedited. (Apple reports standard review already handles at least 50% of submissions within 24 hours and 90% within 48 hours; expedite matters when even that is too slow.)
+- Apple's two examples of valid grounds: a critical bug fix (put the steps to reproduce it on the current version in the review notes) and a release tied to an event you're directly associated with (name the event, its date, and your association).
+- Use it sparingly — Apple reserves it for genuine urgency and grants it as availability and demand allow, with no promised turnaround. If Apple finds you abusing the system, it may reject your future requests. It is not a way to skip the fix; it is a way to ship a real fix faster.
 
-This is the answer to a manager pushing "resubmit and hope" or "claim it's fixed without fixing": you can hit the deadline legitimately by fixing fast and requesting expedite, and the dishonest paths cost MORE time (escalated re-review) while risking developer-account standing.
+If the rejected version is a bug fix update, check the message for a Bug Fix Submission offer: with no legal or safety concerns, Apple may let you resolve the issues in your next update. Accept by replying to the message; resubmitting starts a new review.
+
+This is the answer to a manager pushing "resubmit and hope" or "claim it's fixed without fixing": fixing fast and requesting expedite is the legitimate route to the deadline, while the dishonest paths cost MORE time (repeat rejections make review take longer) and risk developer-account standing.
 
 #### Step 1: Reply in App Store Connect first
 
-Most issues resolve without a formal appeal. Reply to App Review messages in ASC with:
+Apple asks for this reply before you file an appeal. Reply to App Review messages in ASC with:
 - Specific evidence of compliance
 - Screenshots or video demonstrating the feature
 - Clear reference to the guideline you believe you comply with
@@ -771,13 +781,13 @@ We respectfully request re-review of this decision."
 #### Step 3: Escalate if needed
 
 If appeal is denied:
-1. Request a phone call with App Review (available through appeal process)
-2. Contact Apple Developer Relations as last resort
+1. Use Reply to App Review to request a call with an Apple representative (available once App Review has answered your message; calls are typically completed within 3-5 business days)
+2. For guideline questions, request a 30-minute "Meet with App Review" appointment (informational; it doesn't change a decision)
 3. Consider whether the app genuinely needs architectural changes
 
 #### Verification
-- Wait for response before making code changes (if appealing)
-- Include ONE appeal per rejection (multiple appeals slow the process)
+- Wait for the Board's response in ASC before resubmitting (resubmitting starts a new review and closes the appeal)
+- File ONE appeal per rejected submission, covering every cited guideline
 - Respond to any information requests before filing appeal
 
 ---
@@ -788,15 +798,10 @@ If appeal is denied:
 
 **Time to resolve** 1-4 weeks (requires app changes, not just metadata)
 
-#### Rejection messages you'll see
+#### What each guideline covers
 
-- **4.2**: "Your app does not include sufficient content and features to be appropriate for the App Store"
-- **4.3**: "Your app duplicates the content and functionality of other apps submitted by you or another developer"
-
-#### What it really means
-
-- **4.2**: "Your app doesn't do enough to justify existing as a native app" — not enough value beyond what a website provides.
-- **4.3**: "Your app looks too similar to another app, or is template-generated." Apple actively fights template-mill spam.
+- **4.2**: Not enough features, content, or lasting value beyond a repackaged website. Template and app-generation-service apps fall here too (4.2.6): the content's provider must submit them.
+- **4.3**: (a) several Bundle IDs of the same app, or (b) an app indistinguishable from what's already widely available.
 
 #### Detection — is this really a 4.2/4.3?
 
@@ -822,10 +827,10 @@ Is the rejection valid? (be honest)
 │
 ├─ YES, app is thin / web wrapper
 │  ├─ Can you add meaningful native features? → Add them (see Evidence Checklist)
-│  └─ Core value IS the web content? → Consider reader app model or PWA instead
+│  └─ Core value IS the web content? → Consider a web app instead
 │
 ├─ PARTIALLY, app has value but reviewer missed it
-│  ├─ Did you provide demo credentials? → If not, resubmit with access
+│  ├─ Did you provide demo credentials? → If not, add them in App Review Information, then reply to App Review (no resubmission needed)
 │  ├─ Is the value hidden behind onboarding? → Add review notes explaining path to value
 │  └─ Does the app need content/data to show value? → Pre-populate sample data for review
 │
@@ -874,7 +879,7 @@ If you have multiple similar apps:
 #### Communication template
 
 ```
-Resolution Center response (adapt for 4.2 or 4.3):
+Reply to App Review (adapt for 4.2 or 4.3):
 
 "Thank you for your feedback. [Choose one]:
 
@@ -901,11 +906,11 @@ Demo credentials: [username] / [password]"
 
 **Time to resolve** 1-3 weeks (requires moderation infrastructure or content changes)
 
-#### Rejection messages and what they mean
+#### What each guideline covers
 
-- **1.1**: "Your app includes content that many users would find objectionable" — Apple reviews content strictly, including content accessible through your app.
-- **1.2**: "Your app enables the display of user-generated content but does not include sufficient mechanisms to report offensive content" — UGC without adequate moderation. Non-negotiable: if users can post anything, you need a complete moderation system.
-- **1.3**: "Your Kids category app must comply with COPPA" / "includes third-party analytics not appropriate for Kids" — Kids category has the tightest rules. Any gap is a rejection.
+- **1.1**: Objectionable content, including content accessible through your app.
+- **1.2**: User-generated content without adequate moderation. If users can post anything, you need all four of Apple's required mechanisms (see Implementation checklist). AI content creation apps count too.
+- **1.3**: Kids Category rules on links out, purchases, data sent to third parties, and third-party analytics and ads. They keep applying to later updates even if you deselect the category.
 
 #### Detection — which sub-guideline?
 
@@ -919,7 +924,7 @@ Does the app have UGC?
 │
 ├─ Is it in the Kids category?
 │  └─ YES → Likely 1.3 (strict requirements)
-│     ├─ Any third-party SDKs? → Must be certified for kids
+│     ├─ Any third-party analytics or ad SDKs? → Remove, or meet Apple's limited exceptions
 │     ├─ Any external links? → Must be gated or removed
 │     └─ Any purchases? → Must have parental gate
 │
@@ -941,8 +946,9 @@ What moderation exists?
 │
 ├─ Reporting exists but insufficient
 │  ├─ Missing blocking? → Add user blocking (immediate effect)
-│  ├─ No response workflow? → Add 24-hour review commitment
-│  └─ No pre-publish review? → Add content queue or ML filtering
+│  ├─ No response workflow? → Add timely handling of reports
+│  ├─ No filtering before posting? → Add content queue or ML filtering
+│  └─ No published contact info? → Add it where users can easily find it
 │
 └─ Moderation exists but not visible to reviewer
    └─ Add review notes explaining moderation flow + demo how to trigger it
@@ -953,9 +959,12 @@ What moderation exists?
 What triggered the rejection?
 │
 ├─ Third-party SDKs
-│  └─ Remove ALL analytics/ads SDKs not certified for Kids category
-│     Common offenders: Firebase Analytics, Facebook SDK, AdMob
-│     Allowed: Apple's own frameworks, COPPA-certified SDKs only
+│  └─ Remove analytics/ads SDKs (check Firebase Analytics, Facebook SDK, AdMob)
+│     Limited exceptions: analytics that collect no IDFA and no identifiable,
+│     location, or device information; contextual ads from a service with public
+│     Kids Category policies, including human review of ad creatives.
+│     Link the ad service's policies in the review notes. Apple's rules name
+│     no SDK certification program
 │
 ├─ External links
 │  └─ Remove all links OR gate behind parental verification
@@ -963,54 +972,61 @@ What triggered the rejection?
 │
 ├─ In-app purchases
 │  └─ Add parental gate before ANY purchase flow
-│     Gate must require adult knowledge (e.g., "spell this word", math problem)
+│     Gate must be an adult-level task (e.g., a math problem)
 │     Simple "Are you 18?" button is NOT sufficient
 │
 └─ Data collection
-   └─ Remove ALL data collection not essential to app function
-      No device IDs, no location, no contact info, no tracking
+   └─ Send no personal or device information to third parties
+      If you collect personal data from a minor yourself: privacy policy plus
+      compliance with children's privacy laws (COPPA, GDPR); a parental gate
+      is generally not the same as parental consent (5.1.4)
 ```
 
 #### Implementation checklist — minimum viable moderation (1.2)
 
 ```
-Required for ANY app with UGC:
+Required by 1.2 for ANY app with UGC:
+☐ Filtering that keeps objectionable material from being posted (review queue or ML pre-screening)
+☐ Reporting of offensive content, with timely responses
+☐ Ability to block abusive users
+☐ Published contact information, so users can easily reach you
+
+Good practice (not in the guideline text):
 ☐ Report button on every piece of user content (visible, not buried)
-☐ Block user functionality (immediate, no delay)
-☐ Visible Terms of Use / Community Guidelines (accessible from within app)
-☐ Content review workflow (human review queue or ML pre-screening)
-☐ 24-hour response commitment for reported content
+☐ Blocking takes effect immediately
 ☐ Ability to remove content and ban users
-☐ In-app link to Terms of Use from content creation screens
+☐ Terms of Use / Community Guidelines linked from content creation screens
+☐ A stated response time for reports, such as 24 hours
 ```
 
 #### Kids category requirements (1.3)
 
 ```
-MANDATORY for Kids category:
-☐ COPPA compliance (no data collection from children under 13)
-☐ No third-party advertising (none, not even "child-safe" networks)
-☐ No external links (or gated behind parental verification)
-☐ No social features (no chat, no profiles, no friend lists)
-☐ Parental gate before any purchase (not a simple age button)
-☐ Remove ALL non-COPPA-certified SDKs (Firebase Analytics, Facebook, AdMob, Crashlytics)
-☐ No user tracking of any kind
-☐ Privacy policy specifically addresses children's data
+Kids Category (1.3, 5.1.4):
+☐ No personal or device information sent to third parties
+☐ No third-party analytics or advertising, unless it meets the limited exceptions above
+☐ Links out of the app only behind a parental gate
+☐ Purchases only behind a parental gate (an adult-level task, not a simple age button)
+☐ Compliance with children's privacy laws wherever you collect data from kids (COPPA, GDPR)
+☐ Privacy policy present, covering children's data; chat and shared photos or
+  drawings count as personal information
+☐ Every third-party SDK audited for what it sends (analytics, ads, crash reporting)
 ```
 
 #### Communication template
 
 ```
-Resolution Center response (adapt for 1.2 or 1.3):
+Reply to App Review (adapt for 1.2 or 1.3):
 
 "Thank you for your feedback. [Choose one]:
 
-For 1.2 (UGC): We have implemented moderation: report button on all
-content [location], user blocking, [review workflow], Terms of Use at
-[URL]. To test: create a post → [...] menu → Report.
+For 1.2 (UGC): We have implemented moderation: content filtering
+[how], report button on all content [location], user blocking,
+contact information at [location]. To test: create a post → [...]
+menu → Report.
 
 For 1.3 (Kids): Removed [SDKs]. External links [removed/gated].
-Added parental gate for purchases. No user data collected.
+Added parental gate for purchases. Data collected: [none/list].
 Privacy policy updated at [URL].
 
 [Attach: screenshots showing moderation/parental gate flow]"
@@ -1020,8 +1036,8 @@ Privacy policy updated at [URL].
 
 - Test the report flow end-to-end: report content, verify it reaches a review queue
 - Test the block flow: block a user, verify their content is hidden immediately
-- For Kids: remove the app from a test device, reinstall, verify no data persists
-- For Kids: run `strings YourApp.app/YourApp | grep -i "firebase\|facebook\|google\|admob"` to catch embedded SDKs
+- For Kids: tap every link and purchase path and confirm each sits behind the parental gate
+- For Kids: run `grep -rlia "firebase\|facebook\|google\|admob" YourApp.app` on the built bundle, adding the names of any other SDKs you use; it lists matching files, embedded frameworks included (keep `-a`: some greps skip binaries without it)
 - Have someone unfamiliar with the app try to find the report/block buttons — if they can't find them in 5 seconds, they're not prominent enough
 
 ---
@@ -1033,13 +1049,13 @@ Privacy policy updated at [URL].
 | Guideline 2.1 | Crashes/placeholders | Test on device, search placeholders | 1 | 1-3 days |
 | Guideline 2.3 | Metadata mismatch | Compare screenshots to app | 2 | 1 day (no build) |
 | Guideline 5.1 | Privacy gaps | Check policy + manifest + purpose strings | 3 | 2-5 days |
-| Guideline 4.8 | Missing SIWA | Check for third-party login | 4 | 3-5 days |
+| Guideline 4.8 | No equivalent private login option | Check for third-party login | 4 | 3-5 days |
 | Guideline 3.x | Payment method | Review IAP flows | 5 | 3-14 days |
-| Binary Rejected | Technical gate | Check SDK, manifest, encryption | 6 | 1-2 days |
+| Invalid Binary / Failed upload | Technical gate | Check SDK, manifest, signing | 6 | 1-2 days |
 | Guideline 1.x | Safety/content/UGC | Check UGC moderation + Kids compliance | 9 | 1-3 weeks |
 | Guideline 4.2/4.3 | Thin app/spam | Audit native features + app uniqueness | 8 | 1-4 weeks |
 
-**Under deadline pressure?** Fix the cited issues, then request expedited review (developer.apple.com/contact/app-store/?topic=expedite) for a 1-3 day turnaround. Never resubmit unchanged — App Review sees the full rejection history and escalates unchanged resubmissions to a senior reviewer (Pattern 7).
+**Under deadline pressure?** Fix the cited issues, submit, then request expedited review (developer.apple.com/contact/app-store/?topic=expedite; granted as availability and demand allow). Never resubmit unchanged — Apple says it delays review and results in the same outcome (Pattern 7).
 
 ## Production Crisis Scenario
 
@@ -1053,7 +1069,7 @@ Privacy policy updated at [URL].
 - Manager asking "why wasn't this caught earlier?"
 - Temptation to quick-fix only the cited privacy issue
 
-**Why this happens**: Each review pass goes deeper. First pass catches obvious issues (crashes). Second pass checks metadata. Third pass audits privacy compliance. This is normal, not "the reviewer is picking on you."
+**Why this happens**: Fixing one issue can expose the next: a crash or a broken login keeps the reviewer from reaching the rest of the app. New issues on a later review don't mean "the reviewer is picking on you".
 
 #### Rationalization traps (DO NOT fall into these)
 
@@ -1064,34 +1080,36 @@ Privacy policy updated at [URL].
 
 2. *"The reviewer is being unreasonable, let's appeal"*
    - Three rejections for three different valid issues is not unreasonable
-   - Appealing wastes 3-14 days when you could fix and resubmit in 1-3 days
+   - An appeal costs days you could spend fixing and resubmitting
 
 3. *"Let's remove the privacy-sensitive features to ship faster"*
    - Removing features changes the app, requiring re-review of everything
    - May introduce new issues (broken UI, missing functionality)
 
 4. *"Different reviewer next time might not notice"*
-   - Reviewers see the rejection history — they check previously cited issues
-   - Repeat rejections get escalated to senior reviewers
+   - Apple: resubmitting with unresolved issues delays review and results in the same outcome
+   - Repeated rejection for the same guideline makes review take longer
 
 #### MANDATORY approach
 
 1. Don't panic. Don't resubmit without a thorough fix.
 2. Run the COMPLETE pre-flight checklist — not just the cited issue.
 3. Audit all data collection: every SDK, every analytics call, every API request that sends user data.
-4. Generate privacy report (Product > Archive > Generate Privacy Report) and cross-reference with privacy policy.
+4. Generate a privacy report (Product > Archive, then Control-click the archive in the Organizer > Generate Privacy Report) and cross-reference with privacy policy.
 5. Fix privacy policy to specifically list every data type actually collected.
 6. Verify all previous rejection issues still fixed (crashes, metadata).
-7. Request expedited review at developer.apple.com/contact/app-store/?topic=expedite if genuinely time-critical.
+7. Submit, then request expedited review at developer.apple.com/contact/app-store/?topic=expedite if genuinely time-critical.
 8. Communicate to stakeholders: "Each review fixes more issues. This submission addresses privacy compliance comprehensively."
 
 #### Time comparison
 
-| Approach | Time to Approval |
+Apple's goal is to review at least 50% of submissions within 24 hours and 90% within 48 hours, so the number of review cycles decides the total.
+
+| Approach | Review cycles |
 |---|---|
-| Quick fix + resubmit | 7-14 more days (likely rejected again) |
-| Full audit + thorough fix | 3-5 days (high confidence) |
-| Full audit + expedited review | 1-3 days (if granted) |
+| Quick fix + resubmit | At least one more, likely several |
+| Full audit + thorough fix | One, if the audit found everything |
+| Full audit + expedited review | One, sooner if Apple grants the request (no promised turnaround) |
 
 #### Professional communication template
 
@@ -1106,7 +1124,8 @@ PrivacyInfo.xcprivacy to accurately reflect all data collection.
 Also audited all SDKs for undisclosed collection.
 
 Timeline: Resubmitting today with expedited review request.
-Expected approval: 1-3 business days.
+Apple aims to review 90% of submissions within 48 hours; an
+expedited review isn't guaranteed.
 
 Prevention: Adding privacy audit to our pre-submission checklist
 so future submissions include accurate disclosure from the start."
@@ -1120,7 +1139,7 @@ so future submissions include accurate disclosure from the start."
 
 **Problem** Developer reads "Guideline 5.1" and assumes they know the issue without reading the full explanation.
 
-**Why it fails** Guideline 5.1 covers privacy policy, purpose strings, privacy manifest, tracking, AND data collection disclosure. The rejection message tells you exactly which aspect failed. Guessing the wrong one wastes a full review cycle.
+**Why it fails** Guideline 5.1 covers privacy policy, purpose strings, consent, tracking, account deletion, AND data sharing disclosure. The rejection message tells you exactly which aspect failed. Guessing the wrong one wastes a full review cycle.
 
 **Fix**: Copy the FULL rejection text. Highlight every specific requirement mentioned. Map each one to the fix before writing any code.
 
@@ -1128,7 +1147,7 @@ so future submissions include accurate disclosure from the start."
 
 **Problem** Rejection cites Guideline 5.1 (privacy). Developer fixes privacy but doesn't check for other issues.
 
-**Why it fails** Reviewers find new issues on each pass. First pass catches crashes, second catches metadata, third catches privacy. If you only fix privacy, the fourth pass might find a Guideline 4.8 (SIWA) issue.
+**Why it fails** A later review can find issues the last one didn't reach or cite. If you only fix privacy, the next review might find a Guideline 4.8 (login) issue.
 
 **Fix**: Before every resubmission, run through ALL common rejection patterns (1-6). Fix everything proactively. One thorough submission beats three partial ones.
 
@@ -1136,7 +1155,7 @@ so future submissions include accurate disclosure from the start."
 
 **Problem** "Maybe a different reviewer will approve it."
 
-**Why it fails** Reviewers see the rejection history. Unchanged resubmissions get the same result or escalated to senior reviewers. Each wasted cycle costs a full review round.
+**Why it fails** Apple says resubmitting with unresolved issues delays review and results in the same outcome, and repeated rejection for the same guideline makes review take longer.
 
 **Fix**: Always make at least the changes the reviewer requested. If you believe the rejection is wrong, reply in ASC with evidence first.
 
@@ -1170,7 +1189,7 @@ so future submissions include accurate disclosure from the start."
 
 **Why it fails** Standard review (Apple: at least 50% within 24 hours, 90% within 48 hours) can still miss a critical fix or event date that expedited review exists for.
 
-**Fix**: Request expedited review at developer.apple.com/contact/app-store/?topic=expedite for: critical bug fixes, time-sensitive events, or security patches. Don't abuse it — Apple tracks usage and may deny future requests.
+**Fix**: After submitting, request expedited review at developer.apple.com/contact/app-store/?topic=expedite for critical bug fixes or a release tied to an event. Apple reserves it for matters of genuine urgency and may reject future requests from developers who abuse it.
 
 ---
 
@@ -1204,26 +1223,26 @@ Privacy (5.1):
 ☐ Privacy nutrition labels accurate (including third-party SDKs)
 
 Sign in with Apple (4.8):
-☐ If third-party login exists, SIWA offered at same prominence
+☐ If third-party login exists, SIWA (or an equivalent private option) offered at same prominence
 ☐ SIWA flow works: sign in, account creation, revocation handling
 ☐ Account deletion supported (required since June 2022)
 
 Business (3.x):
 ☐ All digital goods/features use Apple IAP
-☐ IAP products approved in ASC before app submission
+☐ First IAP of each type added to the same submission as the app version
 ☐ Subscription terms clear before purchase
 ☐ Loot box odds disclosed if applicable
 
 Technical (Binary):
 ☐ Xcode version meets Apple's current requirements
 ☐ "Validate App" passes in Xcode Organizer
-☐ ITSAppUsesNonExemptEncryption key present
+☐ Export compliance answered (ITSAppUsesNonExemptEncryption key, or the questions in ASC)
 ☐ Provisioning profile not expired
 ☐ Tested with release configuration on device
 
 Safety & Content (1.x):
-☐ If UGC: report, block, and moderation workflow all functional
-☐ If Kids category: no non-COPPA SDKs, no external links, parental gate on purchases
+☐ If UGC: filtering, reporting, blocking, and published contact info all in place
+☐ If Kids category: no personal or device data to third parties, SDKs audited, links and purchases behind a parental gate
 ☐ AI-generated or third-party content has moderation/filtering
 
 Design & Originality (4.2/4.3):
@@ -1240,7 +1259,7 @@ Design & Originality (4.2/4.3):
 - **axiom-integration** (skills/privacy-ux.md) — Privacy manifest implementation details and required reason APIs
 - **axiom-integration** (skills/storekit-ref.md) — StoreKit 2 IAP/subscription implementation
 - **axiom-accessibility** (skills/accessibility-diag.md) — Accessibility compliance (VoiceOver, Dynamic Type, WCAG)
-- **axiom-build** — Build and signing issues that cause Binary Rejected
+- **axiom-build** — Build failures before upload (signing: `axiom-security (skills/code-signing-diag.md)`)
 - **axiom-tools (skills/axsym-ref.md)** — Symbolicate reviewer crash `.ips` files, get `pattern_tag` + crashed-thread frames
 
 ## Resources

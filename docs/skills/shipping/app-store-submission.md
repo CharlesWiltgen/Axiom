@@ -5,7 +5,7 @@ description: Use when preparing ANY app for App Store submission, responding to 
 
 # App Store Submission
 
-A systematic pre-flight checklist that catches the most common App Store rejection causes before you submit. A 30-minute pre-flight saves 3–7 days of rejection-fix-resubmit cycles.
+A systematic pre-flight checklist that catches the most common App Store rejection causes before you submit. A 30-minute pre-flight can save days of rejection-fix-resubmit cycles.
 
 ## When to Use
 
@@ -37,11 +37,11 @@ Questions you can ask your assistant that will draw from this skill:
 A mandatory checklist covering build configuration, privacy, metadata, account and authentication, App Review information, content completeness, regional compliance, the 2025–2026 requirements, and the 27-cycle requirements (launch screen, scene lifecycle, Mac availability).
 
 ### Anti-Patterns with Time Costs
-Eight common submission mistakes — no device testing, a missing privacy policy, placeholder content, an ignored privacy manifest, a third-party login with no equivalent option such as Sign in with Apple, no account deletion, the wrong age rating, and missing demo credentials — each with the days it costs and how to prevent it.
+Eight common submission mistakes — no device testing, a missing privacy policy, placeholder content, an ignored privacy manifest, a third-party login with no equivalent option such as Sign in with Apple, no account deletion, the wrong age rating, and missing demo credentials — each with an estimate of the days it costs and how to prevent it.
 
 ### In-App Purchase Submission Checklist
 - A review screenshot for each in-app purchase product
-- In-app purchase products attached to the version (a checkbox in App Store Connect, needed on the first submission only)
+- In-app purchase products added to the submission with Add for Review (the first product of each type must go in with a new app version)
 - Terms of Use and Privacy Policy links on the paywall (`SubscriptionStoreView` shows them once you make its policy buttons visible; a custom paywall must add them by hand)
 - Subscription title, length, and full renewal price visible before purchase
 
@@ -52,7 +52,7 @@ A step-by-step "is my app ready?" walkthrough covering crashes, privacy manifest
 Three scenarios that keep the checklist in place under deadline pressure, after repeated rejections, and when an update is "just a bug fix".
 
 ### Handling Rejections
-Reading rejection messages, choosing a response, deciding when and how to appeal, expedited review eligibility (critical bug fixes and event-related apps), "Meet with App Review" sessions, bug-fix leniency, and the difference between metadata and binary rejections.
+Reading rejection messages, choosing a response, deciding when and how to appeal, expedited review eligibility (critical bug fixes and event-related apps), "Meet with App Review" sessions, Bug Fix Submission offers (approval now, with the fixes due in your next update), and the difference between the Metadata Rejected, Rejected, and Invalid Binary statuses.
 
 ## Key Pattern
 
@@ -72,7 +72,9 @@ Before EVERY submission, run the complete checklist:
 9. 27 Cycle             — Launch screen key, scene lifecycle, Mac availability
 ```
 
-**Before:** 11 days lost to three preventable rejections.
+For example, with estimated days:
+
+**Before:** 11 days lost to three preventable problems.
 
 **After:** A 30-minute pre-flight catches all three issues, and the app is approved on its first submission.
 
