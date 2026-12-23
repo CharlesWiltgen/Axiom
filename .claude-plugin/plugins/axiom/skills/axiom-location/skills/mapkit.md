@@ -28,7 +28,7 @@ MapKit patterns and anti-patterns for iOS apps. Prevents common mistakes: using 
 | Using MKMapView when SwiftUI Map suffices | 2-4 hours UIViewRepresentable boilerplate | Use SwiftUI `Map {}` for standard map features |
 | Creating annotations in SwiftUI view body | UI freeze with 100+ items, view recreation on every update | Move annotations to model, use `@State` or `@Observable` |
 | No annotation view reuse (MKMapView) | Memory spikes, scroll lag with 500+ annotations | `dequeueReusableAnnotationView(withIdentifier:for:)` |
-| `setRegion` in `updateUIView` without guard | Infinite loop — region change triggers update, update sets region | Guard with `mapView.region != region` or use flag |
+| `setRegion` in `updateUIView` without guard | Infinite loop — region change triggers update, update sets region | Compare with the last region you applied or the delegate reported, not `mapView.region` (`mapkit-ref.md`) |
 | Ignoring MapCameraPosition (SwiftUI) | Can't programmatically control camera, broken "center on user" | Bind `position` parameter to `@State var cameraPosition` |
 | Geocoding with `CLGeocoder` | Deprecation warnings from iOS 26 ("Use MapKit") | Use `MKGeocodingRequest(addressString:)` and `try await request.mapItems` |
 | Not filtering annotations to visible region | Loading all 10K annotations at once | Use `mapView.annotations(in:)` or fetch by visible region |

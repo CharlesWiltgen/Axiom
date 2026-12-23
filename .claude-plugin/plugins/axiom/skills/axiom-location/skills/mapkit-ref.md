@@ -296,8 +296,12 @@ struct MapViewWrapper: UIViewRepresentable {
     }
 
     func updateUIView(_ mapView: MKMapView, context: Context) {
-        // Guard against infinite loops
-        if !regionsAreEqual(mapView.region, region) {
+        context.coordinator.parent = self  // Keep the coordinator's copy current
+
+        // Guard against loops: compare with the last region applied or reported, not
+        // mapView.region, which MapKit adjusts and the user changes by panning
+        if context.coordinator.lastRegion != region.components {
+            context.coordinator.lastRegion = region.components
             mapView.setRegion(region, animated: true)
         }
 
@@ -319,6 +323,12 @@ struct MapViewWrapper: UIViewRepresentable {
         mapView.removeOverlays(mapView.overlays)
     }
 }
+
+extension MKCoordinateRegion {
+    var components: [Double] {  // MKCoordinateRegion isn't Equatable
+        [center.latitude, center.longitude, span.latitudeDelta, span.longitudeDelta]
+    }
+}
 ```
 
 ### Key MKMapViewDelegate Methods
@@ -326,6 +336,7 @@ struct MapViewWrapper: UIViewRepresentable {
 ```swift
 class Coordinator: NSObject, MKMapViewDelegate {
     var parent: MapViewWrapper
+    var lastRegion: [Double] = []
 
     init(_ parent: MapViewWrapper) {
         self.parent = parent
@@ -373,6 +384,7 @@ class Coordinator: NSObject, MKMapViewDelegate {
 
     // Region change tracking
     func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) {
+        lastRegion = mapView.region.components  // So updateUIView doesn't set it again
         parent.region = mapView.region
     }
 
