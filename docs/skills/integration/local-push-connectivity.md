@@ -50,7 +50,7 @@ Ship both channels; your server picks by which connection is active. Devices off
 | Keeping your own background socket for calls | iOS suspends the app; calls missed | Use the provider extension — that's what it's for |
 | Setting the delegate lazily | Incoming call reports dropped | Load managers and set (and retain) delegates at launch |
 | Skipping the APNs path | No messages off the managed network | Run both channels; switch server-side |
-| Custom heartbeat timers in the provider | Provider terminated | Use `handleTimerEvent()` (called every 60 seconds) |
+| Never checking the provider's connection | A dead connection goes unnoticed; calls missed | Override `handleTimerEvent()` (called every 60 seconds) |
 | Assuming Ethernet networks can be allowlisted | Provider runs on unusable networks | Probe your server; call `unmatchEthernet()` to opt out |
 
 ## Related

@@ -1,8 +1,7 @@
 
 # Localization & Internationalization
 
-Comprehensive guide to app localization using String Catalogs. Apple Design Award Inclusivity winners always support multiple languages with excellent RTL (Right-to-Left) support.
-
+Comprehensive guide to app localization using String Catalogs.
 ## Overview
 
 String Catalogs (`.xcstrings`) are Xcode's unified format for managing app localization. They replace legacy `.strings` and `.stringsdict` files with a single JSON-based format that's easier to maintain, diff, and integrate with translation workflows.
@@ -22,7 +21,7 @@ This skill covers String Catalogs, SwiftUI/UIKit localization APIs, plural handl
 
 ---
 
-## Part 1: String Catalogs (WWDC 2023/10155)
+## Part 1: String Catalogs
 
 ### Creating a String Catalog
 
@@ -43,9 +42,9 @@ Xcode automatically extracts strings from:
 - Info.plist values
 - App Shortcuts phrases
 
-**Build Settings Required**:
-- **"Use Compiler to Extract Swift Strings"** → Yes
-- **"Localization Prefers String Catalogs"** → Yes
+**Build Settings** (both default to No; Xcode's app template sets them to Yes, so check them in older projects):
+- **"Use Compiler to Extract Swift Strings"** → Yes. Swift extraction depends on it
+- **"Localization Prefers String Catalogs"** → Yes. Only affects the format of tables generated during an export
 
 ### String Catalog Structure
 
@@ -118,12 +117,15 @@ Xcode has one byte layout, and a generic JSON writer rewrites the whole file —
 **`xcstringstool` ships with Xcode** and is the headless path in and out of a catalog. It is not on `PATH`; run it through `xcrun`:
 
 ```bash
-xcrun xcstringstool extract --SwiftUI --modern-localizable-strings -o /tmp/sd $(find Sources -name '*.swift')
+mkdir -p /tmp/sd
+xcrun xcstringstool extract --SwiftUI --modern-localizable-strings --avoid-arg-placeholder -o /tmp/sd $(find Sources -name '*.swift')
 xcrun xcstringstool sync Localizable.xcstrings --stringsdata /tmp/sd/*.stringsdata --skip-marking-strings-stale
 xcrun xcstringstool print Localizable.xcstrings   # every key
 ```
 
 (`Sources/**/*.swift` is not a substitute for that `find`: macOS ships bash 3.2, which has no `globstar`, so `**` silently matches one directory level.)
+
+**`extract` can't type an interpolation.** It parses source without type information, so `Text("\(count) items")` becomes the key `%arg items`, not the `%lld items` that the compiler writes. Sync that into a catalog Xcode maintains and you get a second, unused `%arg` entry — and without the guard flag below, the real `%lld` entry goes stale or is deleted. `--avoid-arg-placeholder` skips those strings with a warning instead. For typed keys, sync the compiler's own `.stringsdata` (`swiftc -emit-localized-strings -emit-localized-strings-path <dir>`).
 
 **`sync` prunes.** It is not an additive merge: every entry missing from the `.stringsdata` is marked `extractionState: stale` if it has translations and **deleted outright if it has none** — exit 0, no warning. Measured on a two-entry catalog: the untranslated entry vanished and the translated one came back stale. `--skip-marking-strings-stale` is the guard, and with it a 1,447-key catalog synced intact (122 untranslated entries all survived).
 
@@ -142,7 +144,7 @@ Xcode tracks state for each translation:
 - **Reviewed** (✅) - Translation approved and current
 - **Stale** (🔴) - String no longer found in source code
 
-In the file itself the `state` values are `new`, `needs_review` and `translated` — "Reviewed" is the UI's word for `translated`. Staleness is not a `state`: Xcode writes it to `extractionState` as `stale`.
+In the file itself the `state` values are `new`, `needs_review`, `translated` and `machine_translated` — "Mark as Reviewed" is the UI's command for setting `translated`, which shows as a green checkmark. Staleness is not a `state`: Xcode writes it to `extractionState` as `stale`.
 
 **Workflow**:
 1. Developer adds string → **New**
@@ -157,7 +159,7 @@ In the file itself the `state` values are `new`, `needs_review` and `translated`
 
 ### LocalizedStringKey (Automatic)
 
-SwiftUI views with `String` parameters automatically support localization:
+String **literals** passed to SwiftUI views are localizable automatically. A `String` variable is not: `Text(name)` displays it verbatim.
 
 ```swift
 // ✅ Automatically localizable
@@ -168,7 +170,7 @@ Button("Checkout") { }
 // Xcode extracts these strings to String Catalog
 ```
 
-**How it works**: SwiftUI uses `LocalizedStringKey` internally, which looks up strings in String Catalogs.
+**How it works**: The literal becomes a `LocalizedStringKey`, which SwiftUI looks up in the catalog's compiled tables.
 
 ### String(localized:) with Comments
 
@@ -200,7 +202,7 @@ let title = String(localized: "WWDC_NOTIFICATION_TITLE",
 For passing localizable strings to other functions:
 
 ```swift
-import Foundation
+import SwiftUI
 
 struct CardView: View {
     let title: LocalizedStringResource
@@ -278,13 +280,15 @@ let text = customBundle.localizedString(forKey: "Welcome",
 
 Localize app name, permissions, etc.:
 
-1. Select `Info.plist`
-2. Editor → Add Localization
-3. Create `InfoPlist.strings` for each language:
+1. Add a String Catalog named `InfoPlist.xcstrings` to the target
+2. Build. Xcode adds the localizable Info.plist keys it knows; add others by hand
+3. Translate them in the catalog
+
+A legacy project keeps the same keys in an `InfoPlist.strings` per language:
 
 ```
 // InfoPlist.strings (Spanish)
-"CFBundleName" = "Mi Aplicación";
+"CFBundleDisplayName" = "Mi Aplicación";
 "NSCameraUsageDescription" = "La app necesita acceso a la cámara para tomar fotos.";
 ```
 
@@ -304,7 +308,7 @@ Xcode's own table (`XCStringsParser.framework/Resources/variationConfigFile.plis
 ### SwiftUI Plural Handling
 
 ```swift
-// The extractor writes a typed key; the plural variation is added in the catalog
+// The compiler writes a typed key; the plural variation is added in the catalog
 Text("\(count) items")                   // key: "%lld items"
 Text("\(visitorCount) Recent Visitors")  // key: "%lld Recent Visitors"
 ```
@@ -346,7 +350,7 @@ Text("\(visitorCount) Recent Visitors")  // key: "%lld Recent Visitors"
 
 ### XLIFF Export Format
 
-When exporting for translation (File → Export Localizations):
+When exporting for translation (Product → Export Localizations, or `xcodebuild -exportLocalizations`):
 
 **Legacy (stringsdict)**:
 ```xml
@@ -511,6 +515,7 @@ Adaptive strings for a specific presentation width — Apple's `NSBundle.h` docu
 Standard UIKit controls select the variant for the current screen size themselves. Per the same header: "Don't call this method when setting user-visible text for standard UIKit controls, such as `UILabel`. UIKit provides built-in support for adaptive strings, and automatically selects the string width variant appropriate for the current screen size." Everywhere else you select it yourself, passing the width:
 
 ```swift
+let template = NSLocalizedString("Application Settings", comment: "Screen title")
 let widthAware = (template as NSString).variantFittingPresentationWidth(200)
 ```
 
@@ -525,7 +530,7 @@ SwiftUI automatically mirrors layouts for RTL languages:
 ```swift
 // ✅ Automatically mirrors for Arabic/Hebrew
 HStack {
-    Image(systemName: "chevron.right")
+    Image(systemName: "chevron.forward")
     Text("Next")
 }
 
@@ -533,18 +538,31 @@ HStack {
 // iPhone (Arabic):  Next [<]
 ```
 
+The order of the stack mirrors for any content. The symbol flips only because its name says `forward`: symbols named `left` or `right` (`chevron.right`) are absolute and never flip.
+
 ### Leading/Trailing vs Left/Right
 
 **Always use semantic directions**:
 
+SwiftUI's edges and alignments are semantic only (`.padding(.left)` and `alignment: .left` don't compile):
+
 ```swift
 // ✅ Correct - mirrors automatically
-.padding(.leading, 16)
-.frame(maxWidth: .infinity, alignment: .leading)
+Text("Title")
+    .padding(.leading, 16)
+    .frame(maxWidth: .infinity, alignment: .leading)
+```
+
+SwiftUI also mirrors the x values in `.offset(x:)` and `.position(x:y:)`, so don't negate a fixed x for RTL; that flips it twice. `DragGesture` values (`translation`, `location`) aren't mirrored: negate `translation.width` when `layoutDirection == .rightToLeft` before passing it to `.offset(x:)`.
+
+In UIKit and AppKit, the left and right anchors are absolute:
+
+```swift
+// ✅ Correct - mirrors automatically
+label.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16).isActive = true
 
 // ❌ Wrong - doesn't mirror
-.padding(.left, 16)
-.frame(maxWidth: .infinity, alignment: .left)
+label.leftAnchor.constraint(equalTo: view.leftAnchor, constant: 16).isActive = true
 ```
 
 ### Images and Icons
@@ -567,20 +585,18 @@ Image("backButton")
 
 **Xcode Scheme**:
 1. Edit Scheme → Run → Options
-2. Application Language: Arabic / Hebrew
+2. App Language: Arabic / Hebrew
 3. OR: App Language → Right-to-Left Pseudolanguage
 
 **Simulator**:
-Settings → General → Language & Region → Preferred Language Order
+Settings → General → Language & Region → Preferred Languages
 
 **SwiftUI Preview**:
 ```swift
-struct ContentView_Previews: PreviewProvider {
-    static var previews: some View {
-        ContentView()
-            .environment(\.layoutDirection, .rightToLeft)
-            .environment(\.locale, Locale(identifier: "ar"))
-    }
+#Preview {
+    ContentView()
+        .environment(\.layoutDirection, .rightToLeft)
+        .environment(\.locale, Locale(identifier: "ar"))
 }
 ```
 
@@ -618,14 +634,12 @@ formatter.dateStyle = .short
 let formatter = NumberFormatter()
 formatter.locale = Locale.current
 formatter.numberStyle = .currency
+formatter.currencyCode = "USD"  // the currency the amount is in, never the user's
 
 let priceString = formatter.string(from: 29.99)
-
-// US: "$29.99"
-// UK: "£29.99"
-// Japan: "¥30" (rounds to integer)
-// France: "29,99 €" (comma decimal, space before symbol)
 ```
+
+The locale decides separators and symbol placement; `currencyCode` decides the currency. Leave the code out and the formatter uses the locale's own currency, so one unconverted price reads "$29.99" (US), "£29.99" (UK), "¥30" (Japan) and "29,99 €" (France) — four different amounts. For in-app purchases, display `Product.displayPrice` instead.
 
 ### MeasurementFormatter
 
@@ -668,6 +682,16 @@ let sorted = names.sorted { (lhs, rhs) in
 ```swift
 import AppIntents
 
+enum Timeframe: String, AppEnum {
+    case today, thisWeek
+
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Timeframe"
+    static let caseDisplayRepresentations: [Timeframe: DisplayRepresentation] = [
+        .today: "today",
+        .thisWeek: "this week"
+    ]
+}
+
 struct ShowTopDonutsIntent: AppIntent {
     static let title: LocalizedStringResource = "Show Top Donuts"
 
@@ -679,13 +703,14 @@ struct ShowTopDonutsIntent: AppIntent {
             \.$timeframe
         }
     }
+
+    func perform() async throws -> some IntentResult { .result() }
 }
 ```
 
-**String Catalog automatically extracts**:
-- Intent title
-- Parameter names
-- Phrase templates with placeholders
+**String Catalogs automatically extract**:
+- Intent title, parameter names and enum case names (the `Localizable` table)
+- App Shortcut phrases with placeholders (the `AppShortcuts` table; see below)
 
 **Localized phrases**:
 ```
@@ -704,13 +729,15 @@ struct FoodTruckShortcuts: AppShortcutsProvider {
                 "\(.applicationName) Trends for \(\.$timeframe)",
                 "Show trending donuts for \(\.$timeframe) in \(.applicationName)",
                 "Give me trends for \(\.$timeframe) in \(.applicationName)"
-            ]
+            ],
+            shortTitle: "Top Donuts",
+            systemImageName: "chart.bar"
         )
     }
 }
 ```
 
-Xcode extracts all 3 phrases into String Catalog for translation.
+Phrases live in their own table. Add a String Catalog named `AppShortcuts.xcstrings` and build; Xcode fills it with all 3 phrases. In it, a locale can have more phrases than the code defines.
 
 ---
 
@@ -719,21 +746,21 @@ Xcode extracts all 3 phrases into String Catalog for translation.
 ### Converting .strings to .xcstrings
 
 **Automatic migration**:
-1. Select `.strings` file in Navigator
-2. Editor → Convert to String Catalog
+1. Control-click the `.strings` file in the Project navigator
+2. Choose Migrate to String Catalog, then select the files in the migration assistant
 3. Xcode creates `.xcstrings` and preserves translations
 
 **Manual approach**:
 1. Create new String Catalog
 2. Build project (Xcode extracts strings from code)
-3. Import translations via File → Import Localizations (XLIFF)
+3. Import translations via Product → Import Localizations (`.xcloc`)
 4. Delete old `.strings` files
 
 ### Converting .stringsdict
 
 **Plural files automatically merge**:
 1. Keep `.strings` and `.stringsdict` together
-2. Convert → Both merge into single `.xcstrings`
+2. Migrate → Both merge into single `.xcstrings`
 3. Plural variations preserved
 
 ### Gradual Migration Strategy
@@ -763,8 +790,8 @@ Xcode extracts all 3 phrases into String Catalog for translation.
 
 ```swift
 // ❌ Wrong - not localizable
-Text("Welcome")
 let title = "Settings"
+Text(title)  // a String variable is displayed verbatim
 
 // ✅ Correct - localizable
 Text("Welcome")  // SwiftUI auto-localizes
@@ -798,21 +825,22 @@ Extraction gets you the key — `%lld items` — and nothing more. Add its plura
 ### Ignoring RTL
 
 ```swift
-// ❌ Wrong - breaks in RTL languages
-.padding(.left, 20)
-HStack {
-    backButton
-    Spacer()
-    title
-}
+// ❌ Wrong - UIKit frames stay put in RTL languages
+backButton.frame.origin.x = 20
 
 // ✅ Correct - mirrors automatically
-.padding(.leading, 20)
+backButton.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 20).isActive = true
+```
+
+SwiftUI stacks mirror on their own:
+
+```swift
 HStack {
     backButton  // Appears on right in RTL
     Spacer()
     title
 }
+.padding(.leading, 20)
 ```
 
 ### Wrong Date/Number Formats
@@ -870,7 +898,7 @@ This bites hardest where a short word is reused across features — a picker lab
 **Cause**: The source file isn't in the target, or extraction never ran for it
 
 **Solution**:
-1. Build Settings → "Use Compiler to Extract Swift Strings" (`SWIFT_EMIT_LOC_STRINGS`) → Yes. This changes *how* strings are extracted, not whether: with it off they still land in the catalog, but SwiftUI interpolations are recorded under legacy `%@` keys (`%@ Recent Visitors`) instead of typed `%lld` keys — and only a typed key can carry a plural variation.
+1. Build Settings → "Use Compiler to Extract Swift Strings" (`SWIFT_EMIT_LOC_STRINGS`) → Yes. Extraction of Swift literals depends on it, and it defaults to No outside Xcode's app templates. With it off, a localization export falls back to legacy parsing: only `Text()` literals, with interpolations under `%@` keys (`%@ Recent Visitors`) instead of typed `%lld` keys — and only a typed key can carry a plural variation.
 2. Clean Build Folder (Cmd+Shift+K)
 3. Build project
 
@@ -880,8 +908,8 @@ This bites hardest where a short word is reused across features — a picker lab
 1. Project → Info → Localizations → + button
 2. Add target language
 
-**Cause 2**: String marked as "Stale"
-- Remove stale strings or verify code still uses them
+**Cause 2**: The key in code changed, so the translation belongs to an entry now marked "Stale"
+- A stale entry still ships, but nothing looks it up. Move its translation to the new key, then remove it
 
 ### Plural forms incorrect
 
@@ -921,15 +949,15 @@ Text(String.localizedStringWithFormat(NSLocalizedString("%d items", comment: "")
 
 ### #bundle macro not working
 
-**Cause**: Wrong syntax or missing import
+**Cause**: Wrong syntax, or a target that has no bundle of its own (a static library or command-line tool)
 
 **Solution**:
 ```swift
-import Foundation  // Required for #bundle
+import SwiftUI  // or Foundation, which declares #bundle
 Text("My Collections", bundle: #bundle, comment: "Section title")
 ```
 
-Verify you're using `#bundle` not `.module`.
+In a static library or command-line tool, name the bundle that holds the strings instead (`Bundle(for:)` or `Bundle(identifier:)`).
 
 ### Refactoring to symbols fails
 
@@ -962,7 +990,7 @@ Text("App.HomeScren.Title")  // Missing 'e' in Screen
 #### How It Works
 
 1. **Add strings manually** to String Catalog using the + button
-2. **Enable build setting**: "Generate String Catalog Symbols" → Yes (the setting defaults to NO)
+2. **Enable build setting**: "Generate String Catalog Symbols" → Yes (new projects from Xcode's app templates already set it; the setting itself defaults to No)
 3. **Use symbols** instead of strings
 
 ```swift
@@ -975,21 +1003,24 @@ Text(.appHomeScreenTitle)
 | String Type | Generated Symbol Type | Usage Example |
 |-------------|----------------------|---------------|
 | No placeholders | Static property | `Text(.introductionTitle)` |
-| With placeholders | Function with positional (unlabeled) arguments | `.youHaveFriends(42)` |
+| With unnamed placeholders | Function with unlabeled arguments | `.youHaveFriends(42)` |
+| With named placeholders | Function labeled by the names | `.subtitle(friendsPosts: 42)` |
 
 **Key naming conversion**:
 - `App.HomeScreen.Title` → `.appHomeScreenTitle`
-- Periods removed, camel-cased
+- `Welcome to WWDC!` → `.welcomeToWwdc`
+- Punctuation and spaces removed, camel-cased, acronyms not kept
 - Available on `LocalizedStringResource`
 
-Placeholder arguments are **positional**, not labeled, and take their types from the specifiers — `generate-symbols` writes:
+Arguments take their types from the specifiers and their labels from the names in them. For the values `You have %lld friends`, `%@ sent %lld messages` and `%1$(friendsPosts)lld from friends`, `generate-symbols` writes:
 
 ```swift
 static func youHaveFriends(_ arg1: Int) -> LocalizedStringResource
 static func sentMessages(_ arg1: String, _ arg2: Int) -> LocalizedStringResource
+static func subtitle(friendsPosts: Int) -> LocalizedStringResource
 ```
 
-so `.youHaveFriends(42)` compiles and `.youHaveFriends(arg1: 42)` does not (`error: extraneous argument label 'arg1:' in call`). A catalog's `argumentNames` array does not change this — it is metadata, not a parameter name.
+so `.youHaveFriends(42)` compiles and `.youHaveFriends(arg1: 42)` does not (`error: extraneous argument label 'arg1:' in call`). Name the placeholders in the catalog value when you want labels.
 
 #### Code Examples
 
@@ -999,7 +1030,7 @@ struct ContentView: View {
     var body: some View {
         NavigationStack {
             Text(.introductionTitle)
-                .navigationSubtitle(.subtitle(42))
+                .navigationSubtitle(.subtitle(friendsPosts: 42))
         }
     }
 }
@@ -1116,8 +1147,6 @@ Symbols are directly accessible on `LocalizedStringResource`:
 Text(.welcomeMessage)  // From Localizable.xcstrings
 ```
 
-**Note**: Xcode automatically resolves symbols from the default "Localizable" table. Explicit table selection is rarely needed—use it only for debugging or testing specific catalogs.
-
 #### Custom Tables
 
 Symbols are nested in the table namespace:
@@ -1187,7 +1216,7 @@ Xcode converts between workflows without manual rewriting.
 
 #### Converting Strings to Symbols
 
-1. **Right-click** on a string literal in code
+1. **Control-click** a string in the String Catalog (select several to convert them together)
 2. Select **"Refactor > Convert Strings to Symbols"**
 3. **Preview** all affected locations
 4. **Customize** symbol names before confirming
@@ -1200,7 +1229,7 @@ Xcode converts between workflows without manual rewriting.
 Text("Welcome to WWDC!", comment: "Main welcome message")
 
 // After refactoring
-Text(.welcomeToWWDC)
+Text(.welcomeToWwdc)
 ```
 
 **Benefits**:
@@ -1216,7 +1245,7 @@ After adopting generated symbols, verify:
 
 **Build Configuration:**
 - [ ] "Generate String Catalog Symbols" build setting enabled
-- [ ] Project builds without "Cannot find 'symbolName' in scope" errors
+- [ ] Project builds without "reference to member 'symbolName' cannot be resolved without a contextual type" errors (what `Text(.symbolName)` reports when the symbol is missing)
 - [ ] Clean build succeeds (Cmd+Shift+K, then Cmd+B)
 
 **String Catalog Setup:**
@@ -1226,7 +1255,7 @@ After adopting generated symbols, verify:
 
 **Swift Package Integration:**
 - [ ] All `Text()` and `String(localized:)` calls in packages use `bundle: #bundle`
-- [ ] Import Foundation added where `#bundle` is used
+- [ ] Package manifest sets `defaultLocalization`
 - [ ] Tested package builds independently and as dependency
 
 **Refactoring & Migration:**

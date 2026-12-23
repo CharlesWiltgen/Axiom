@@ -8,7 +8,7 @@ apple_platforms: iOS 27+ (Audio schema domain, not watchOS or tvOS); in-app Siri
 
 # Siri for Audio Apps
 
-This skill helps your assistant make "play X in MyApp" work with Siri in a music, podcast, audiobook, radio, ambient-sound, or news-brief app, for both kinds of Siri: Siri AI, the new Siri in iOS 27 built on Apple Intelligence, and classic Siri, which every other user still has (iOS 26, devices without Apple Intelligence, Apple Intelligence turned off, languages and regions Siri AI doesn't support yet, and Apple TV). The Audio schemas don't exist on Apple Watch either, so an audio app builds the classic path there too, though whether Siri AI on Apple Watch uses that path hasn't been confirmed. The skill covers which of Siri's three paths into your app to build, in what order, and how to keep a successful build from shipping a feature that never plays anything.
+This skill helps your assistant make "play X in MyApp" work with Siri in a music, podcast, audiobook, radio, ambient-sound, or news-brief app, for both kinds of Siri: Siri AI, the new Siri in iOS 27 built on Apple Intelligence, and classic Siri, which every other user still has (iOS 26, devices without Apple Intelligence, people who haven't turned on Siri AI, and languages and regions it doesn't support yet). The Audio schemas don't exist on Apple Watch or Apple TV, so an audio app builds the classic path there too, though whether Siri AI on those devices uses that path hasn't been confirmed. The skill covers which of Siri's three paths into your app to build, in what order, and how to keep a successful build from shipping a feature that never plays anything.
 
 Part of the **axiom-integration** suite (`skills/siri-audio.md`).
 

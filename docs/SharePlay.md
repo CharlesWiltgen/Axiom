@@ -39,7 +39,7 @@ These cut across all three skills. Each one produces code that looks correct, co
 
 **The messenger has no clock.** Playback position is not messenger data. Broadcasting positions on a timer cannot work, because you cannot measure one-way delay with one-way messages on unsynchronized clocks — and last-writer-wins convergence is an unstable control loop, so shortening the interval makes it diverge faster. Use a playback coordinator.
 
-**watchOS is not supported at all**, and tvOS has no way to *start* SharePlay — no sharing controller, no transfer representation. On tvOS, sessions can only arrive by continuation from another device.
+**watchOS is not supported at all**, and tvOS has no way to start a SharePlay *conversation* — no sharing controller, no transfer representation. A tvOS app can activate an activity only when `isEligibleForGroupSession` is already `true`; otherwise it joins sessions started on another device.
 
 ## Limits worth knowing before you design
 

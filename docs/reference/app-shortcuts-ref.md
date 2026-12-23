@@ -49,11 +49,13 @@ Questions you can ask your assistant that will draw from this reference:
 
 ### Where Shortcuts Appear
 - At once, with no setup: Siri, Spotlight, the Shortcuts app
+- Not in Siri while the Siri AI Developer Preview is active, if your app has a tool intent (an App Intent marked for Siri AI to call); see [siri-ai](/skills/integration/siri-ai)
 - After the person assigns the shortcut: the Action Button, Control Center, Apple Pencil Pro squeeze
-- Also listed: Lock Screen widgets
+- As suggestions: the Lock Screen
+- Not supported: macOS and tvOS
 
 ### Testing and Best Practices
-- Checks in the Shortcuts app, Siri, Spotlight, and the console
+- Checks in the Shortcuts app, Siri, Spotlight, and the metadata your build exports
 - Phrase length, the ten-shortcut limit, parameter combinations, short titles, SF Symbols
 - A complete example, from intent to in-app promotion
 

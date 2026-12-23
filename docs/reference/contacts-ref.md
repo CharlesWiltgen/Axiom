@@ -42,12 +42,12 @@ Use this reference when you need:
 - **CNContact key descriptors** – `CNContactGivenNameKey`, `CNContactFamilyNameKey`, `CNContactPhoneNumbersKey`, `CNContactEmailAddressesKey`, `CNContactPostalAddressesKey`, image keys; `CNContactFormatter.descriptorForRequiredKeys(for:)` for locale-correct name formatting
 - **CNMutableContact** – value construction (`CNLabeledValue`), removing fields by assigning empty arrays, thread-safety constraint
 - **CNSaveRequest** – `add(_:toContainerWithIdentifier:)`, `update(_:)`, `delete(_:)` for contacts; analogous group operations; transaction-author and shouldRefetchContacts properties
-- **CNContactFormatter** – styles (`.fullName`, `.phoneticFullName`, `.givenNameFamilyName`, etc.) and required-keys descriptor pattern
+- **CNContactFormatter** – styles (`.fullName`, `.phoneticFullName`) and required-keys descriptor pattern
 - **CNContactVCardSerialization** – encoding/decoding vCard data
 - **ContactsUI controllers** – `CNContactPickerViewController` delegate, `CNContactViewController` modes (new/unknown/contact)
 - **Contact Access Button** – `ContactAccessButton(queryString:)` SwiftUI view, customization modifiers (`.contactAccessButtonCaption`, `.contactAccessButtonStyle`), security requirements for legibility and obstruction
 - **contactAccessPicker** – bulk contact selection under limited access
-- **ContactProvider framework** – architecture, `ContactProviderManager` for main-app enable/signal flow, `ContactProviderExtension` protocol, enumerator pattern, App Group requirement, ContactProvider errors
+- **ContactProvider framework** – architecture, `ContactProviderManager` for main-app enable/signal flow, `ContactProviderExtension` protocol, enumerator pattern, sharing data through an App Group, ContactProvider errors
 - **Change history (TN3149)** – `CNChangeHistoryFetchRequest`, `CNChangeHistoryEventVisitor` protocol, the `DropEverything` → re-sync semantics, token persistence
 - **Error reference** – `CNError` codes (`communicationError`, `dataAccessError`, `authorizationDenied`, `recordDoesNotExist`, `vCardMalformed`, etc.)
 - **Platform availability matrix** – which APIs are available on iOS, macOS, watchOS, visionOS, and at which OS versions

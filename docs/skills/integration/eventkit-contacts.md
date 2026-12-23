@@ -91,7 +91,11 @@ present(editVC, animated: true)  // No permission prompt needed
 
 ```swift
 ContactAccessButton(queryString: searchText) { identifiers in
-    let contacts = await fetchContacts(withIdentifiers: identifiers)
+    // The approval closure is synchronous, so async work goes in a Task
+    Task {
+        let contacts = await fetchContacts(withIdentifiers: identifiers)
+        // Use the newly accessible contacts
+    }
 }
 ```
 
@@ -99,9 +103,9 @@ ContactAccessButton(queryString: searchText) { identifiers in
 
 | Mistake | Cost | Fix |
 |---------|------|-----|
-| Requesting full Calendar access for "add to calendar" | 1–2 sprint days recovering denied users | Use EventKitUI or write-only access |
+| Requesting full Calendar access for "add to calendar" | More people deny the prompt | Use EventKitUI or write-only access |
 | Calling deprecated `requestAccess(to:)` | Throws error, no prompt | Use `requestFullAccessToEvents()` |
-| Missing the access-level usage-description key | Not a silent denial — EventKit falls back to the older key, so the prompt shows the wrong string | Add `NSCalendarsFullAccessUsageDescription` (or the key matching the level you request) |
+| Missing the access-level usage-description key | With no key, the request is denied without a prompt. With only an older key, Apple's docs disagree on whether it falls back or is denied | Add `NSCalendarsFullAccessUsageDescription` (or the key matching the level you request) |
 | Accessing unfetched key on CNContact | Crash | Always specify `keysToFetch` |
 | Using CNContactStore for one-time picking | Unnecessary permission prompt | Use CNContactPickerViewController |
 | Ignoring `.limited` contact status | "Missing contacts" bug | Show ContactAccessButton |

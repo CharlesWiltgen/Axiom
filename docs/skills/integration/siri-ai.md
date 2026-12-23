@@ -10,7 +10,7 @@ apple_platforms: iOS 27.3+, iPadOS 27.3+, macOS 27.3+, visionOS 27.3+ (Siri AI D
 
 This skill helps your assistant connect your app's own actions and content to Siri AI, the Apple Intelligence version of Siri. In the Siri AI Developer Preview, which starts with 27.3, Siri can call any App Intent you mark as a tool, not only ones that fit Apple's schema domains, and can also fill in values from what a person says, read your entities' properties, show your content in branded cards, and follow task guidance you ship as App Skills.
 
-The preview works in development builds and for internal TestFlight testers, but not yet in App Store builds.
+The preview works in development builds and for internal TestFlight testers, but not yet for external testers or App Store installs. You can still ship the code in those builds, because the system ignores it there.
 
 ## When to Use
 
@@ -41,7 +41,7 @@ Use this skill when you're:
 - **Entity properties** – Descriptions, per-property and entity-wide authentication, what Siri shows on a locked device and the policy a tool that returns an entity needs, which Spotlight key to index each value under, and `visibility: .internal`, plus a fallback for apps that ship before 27.3
 - **Card snippets** – Branded cards for entities in compact and standard sizes, how to style them, and what is safe to show on them
 - **App Skills** – The `Skills.skillsbundle` layout, `SKILL.md` rules, and the exact build diagnostics, including the silent failure when the bundle isn't in Copy Bundle Resources
-- **Siri Metadata Analyzer** – Running `sirimetadataanalyzer`, its exit codes, and the findings Apple names
+- **Siri Metadata Analyzer** – Running `sirimetadataanalyzer`, why exit code 0 doesn't mean a clean result, and the findings you're most likely to see
 - **Verification ladder** – The testing order from AppIntentsTesting and Shortcuts through SiriEvaluations to requests by hand on a device
 - **Errata** – Where measured behavior disagrees with Apple's documentation
 
@@ -57,7 +57,7 @@ This page documents the `siri-ai` skill (in the `axiom-integration` suite). Its 
 - [app-intents](/skills/integration/app-intents) – The traps every tool has to pass first: cold-launch dependencies, `perform()` re-runs, errors Siri can read, and declared results
 - [app-intents-ref](/reference/app-intents-ref) – The App Intents framework that tool intents and generable entities build on
 - [core-spotlight-ref](/reference/core-spotlight-ref) – Indexing entities in Spotlight, which is how Siri finds the entities your tools act on
-- [app-shortcuts-ref](/reference/app-shortcuts-ref) – Fixed-phrase App Shortcuts, which work in classic Siri as well as Siri AI, but not on the Mac or Apple TV
+- [app-shortcuts-ref](/reference/app-shortcuts-ref) – Fixed-phrase App Shortcuts (not on the Mac or Apple TV), which become unavailable to Siri once your app has a tool intent and the preview is active, but stay in Spotlight and on the Action button
 - [siri-notes-reminders](/skills/integration/siri-notes-reminders) – Schema adoption for notes and to-do apps, where the schema already reaches Siri
 - [siri-video](/skills/integration/siri-video) – Schema adoption for video, streaming, and TV apps, where the Video domain already reaches Siri AI and `.tool` is a build error
 - [siri-ai-auditor](/agents/siri-ai-auditor) – Scans your code for the problems this skill describes

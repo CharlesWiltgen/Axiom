@@ -55,6 +55,8 @@ Do NOT use this skill for:
 
 The index stays on device and private to the device owner: never sent to Apple, never synced to the person's other devices — index on each device. Your app owns indexing and upkeep, either while running or from an index extension (`CSIndexExtensionRequestHandler`) the system calls on demand.
 
+**Create a named index.** `CSSearchableIndex.default()` doesn't protect data or support batch updates, so Apple limits it to prototyping and testing. In production use `CSSearchableIndex(name:)` or `CSSearchableIndex(name:protectionClass:)`, with the same name wherever you add, update or delete an item.
+
 **macOS: Spotlight File Import extensions (`CSImportExtension`) do nothing**, though the SDK declares the class on macOS and it compiles. To expose custom file types to Spotlight on macOS, write a Spotlight importer plugin (`.mdimporter`).
 
 ### Creating Searchable Items
@@ -89,7 +91,7 @@ func indexOrder(_ order: Order) {
     item.expirationDate = Date().addingTimeInterval(60 * 60 * 24 * 365)  // 1 year
 
     // 3. Index the item
-    CSSearchableIndex.default().indexSearchableItems([item]) { error in
+    CSSearchableIndex(name: "MainAppIndex").indexSearchableItems([item]) { error in
         if let error = error {
             print("Indexing error: \(error.localizedDescription)")
         }
@@ -134,7 +136,7 @@ item1.domainIdentifier = "orders"
 item2.domainIdentifier = "documents"
 
 // Delete entire domain
-CSSearchableIndex.default().deleteSearchableItems(
+CSSearchableIndex(name: "MainAppIndex").deleteSearchableItems(
     withDomainIdentifiers: ["orders"]
 ) { error in }
 ```
@@ -148,7 +150,7 @@ Metadata describing the searchable content.
 ```swift
 let attributes = CSSearchableItemAttributeSet(contentType: .item)
 
-// Required
+// What the result shows (nothing here is enforced, but always set a title)
 attributes.title = "Order #1234"
 attributes.displayName = "Coffee Order"
 
@@ -208,7 +210,7 @@ attributes.subject = "Meeting notes"
 ```swift
 // Bad: 100 index operations
 for order in orders {
-    CSSearchableIndex.default().indexSearchableItems([order.asSearchableItem()]) { _ in }
+    CSSearchableIndex(name: "MainAppIndex").indexSearchableItems([order.asSearchableItem()]) { _ in }
 }
 ```
 
@@ -216,12 +218,13 @@ for order in orders {
 ```swift
 // Good: 1 index operation
 let items = orders.map { $0.asSearchableItem() }
+let count = items.count
 
-CSSearchableIndex.default().indexSearchableItems(items) { error in
+CSSearchableIndex(name: "MainAppIndex").indexSearchableItems(items) { error in
     if let error = error {
         print("Batch indexing error: \(error)")
     } else {
-        print("Indexed \(items.count) items")
+        print("Indexed \(count) items")
     }
 }
 ```
@@ -234,7 +237,7 @@ CSSearchableIndex.default().indexSearchableItems(items) { error in
 ```swift
 let identifiers = ["order-1", "order-2", "order-3"]
 
-CSSearchableIndex.default().deleteSearchableItems(
+CSSearchableIndex(name: "MainAppIndex").deleteSearchableItems(
     withIdentifiers: identifiers
 ) { error in
     if let error = error {
@@ -246,7 +249,7 @@ CSSearchableIndex.default().deleteSearchableItems(
 #### Delete by Domain
 ```swift
 // Delete all items in "orders" domain
-CSSearchableIndex.default().deleteSearchableItems(
+CSSearchableIndex(name: "MainAppIndex").deleteSearchableItems(
     withDomainIdentifiers: ["orders"]
 ) { error in }
 ```
@@ -254,7 +257,7 @@ CSSearchableIndex.default().deleteSearchableItems(
 #### Delete All
 ```swift
 // Nuclear option: delete everything
-CSSearchableIndex.default().deleteAllSearchableItems { error in
+CSSearchableIndex(name: "MainAppIndex").deleteAllSearchableItems { error in
     if let error = error {
         print("Failed to delete all: \(error)")
     }
@@ -310,10 +313,10 @@ struct OrderEntityQuery: EntityQuery {
 // Create searchable item from entity
 let order = OrderEntity(id: UUID(), coffeeName: "Latte", orderDate: Date())
 let item = CSSearchableItem(appEntity: order)
-CSSearchableIndex.default().indexSearchableItems([item])
+CSSearchableIndex(name: "MainAppIndex").indexSearchableItems([item])
 ```
 
-**Note** `IndexedEntity` supplies no `defaultQuery` — declare one, as above (adopt `IndexedEntityQuery` (iOS 27+) rather than `EntityQuery` if your app also answers the system's reindex requests).
+**Note** `IndexedEntity` supplies no `defaultQuery` — declare one, as above. If you donate entities with `indexAppEntities(_:priority:)`, adopt `IndexedEntityQuery` (`OS27`, not watchOS/tvOS) to answer the system's reindex requests for them. Requests for other items go to your `CSSearchableIndexDelegate`.
 
 #### Associate Entity with Existing Item
 ```swift
@@ -331,7 +334,7 @@ item.associateAppEntity(orderEntity)
 ```
 
 **Benefits:**
-- Automatic "Find" actions in Shortcuts
+- Automatic "Find" actions in Shortcuts, for an `IndexedEntity` whose properties declare an `indexingKey` or `customIndexingKey`
 - Spotlight search returns entities directly
 - App Intents integration
 
@@ -339,7 +342,7 @@ item.associateAppEntity(orderEntity)
 
 ### Semantic Search Attributes — SearchableItemAttribute OS27
 
-The 27 cycle adds on-device **semantic ("LLM") search** over Spotlight content, surfaced through `SpotlightSearchTool` (next section). Search sources carry `fetchAttributes: [SearchableItemAttribute]` naming which fields the system retrieves from matching items and hands to the model as context.
+Spotlight's semantic search predates 27. The 27 cycle adds `SpotlightSearchTool` (next section), which lets a **language model** search the index. Its search sources carry `fetchAttributes: [SearchableItemAttribute]` naming which fields the system retrieves from matching items and hands to the model as context.
 
 `SearchableItemAttribute` is a `RawRepresentable` typed key (iOS / iPadOS / macOS / visionOS, not tvOS / watchOS) that mirrors the `CSSearchableItemAttributeSet` fields you already index — `.title`, `.displayName`, `.alternateNames`, `.keywords`, `.contentDescription`, `.textContent`, `.contentType`, `.thumbnailURL`, plus container, document (`.pageCount`, `.fileSize`), and ranking (`.rankingHint`) attributes.
 
@@ -355,8 +358,11 @@ The 27 cycle adds on-device **semantic ("LLM") search** over Spotlight content, 
 import CoreSpotlight
 import FoundationModels
 
-// In one line, the tool is ready to search your app's Core Spotlight index
-let tool = SpotlightSearchTool()
+// Searches your app's Core Spotlight index. The default guide (.complete) is too
+// large for the on-device model's context, so give that model a focused one.
+let tool = SpotlightSearchTool(
+    configuration: .init(sources: [.coreSpotlight], guide: .init(level: .focused(.items)))
+)
 
 let session = LanguageModelSession(
     tools: [tool],
@@ -376,7 +382,7 @@ let fileTool = SpotlightSearchTool(
 )
 ```
 
-`SpotlightSearchTool.Configuration` carries `sources: [SearchSource]`, `guide: Guide?`, `contactResolver: (any ContactResolver)?`, and `customStages: [any CustomStage]`. `SearchSource` factories: `.coreSpotlight` / `.coreSpotlight(CoreSpotlightSource)` and `.files` / `.files(FileSource)`. `CoreSpotlightSource` takes a `searchableIndexDelegate` and `fetchAttributes: [SearchableItemAttribute]`; `FileSource` adds `scopes: [URL]`. Both carry `maximumResultCount: Int?`. The default configuration is `.init(sources: [.coreSpotlight])`.
+`SpotlightSearchTool.Configuration` carries `sources: [SearchSource]`, `guide: Guide?`, `contactResolver: (any ContactResolver)?`, `customStages: [any CustomStage]`, and `maximumResponseSize: Int?` (UTF-8 characters of tool output per call; `nil` picks a default from the guide). `SearchSource` factories: `.coreSpotlight` / `.coreSpotlight(CoreSpotlightSource)` and `.files` / `.files(FileSource)`. `CoreSpotlightSource` takes a `searchableIndexDelegate` and `fetchAttributes: [SearchableItemAttribute]`; `FileSource` adds `scopes: [URL]` (empty searches all indexed volumes). Both carry `maximumResultCount: Int?`. The default configuration is `.init(sources: [.coreSpotlight])`.
 
 ### Recovering Full Items via the Index Delegate
 
@@ -418,7 +424,7 @@ for await reply in tool.searchResults {
 
 ### Guidance Profiles
 
-The tool exposes its entire search-capability guidance to the model by default. Scope it for limited-context (especially on-device) models:
+The tool exposes its entire search-capability guidance to the model by default, which exceeds the on-device model's context. Keep `.complete` for larger models and scope it for the on-device one:
 
 ```swift
 let profile = SpotlightSearchTool.GuidanceProfile(
@@ -431,7 +437,7 @@ let tool = SpotlightSearchTool(
     configuration: .init(guide: .init(level: .dynamic(profile)))
 )
 
-// On-device models have smaller context — prefer focused guidance
+// The on-device model needs focused guidance
 let focusedTool = SpotlightSearchTool(
     configuration: .init(guide: .init(level: .focused(.items)))
 )
@@ -536,6 +542,8 @@ activity.isEligibleForHandoff = true
 activity.isEligibleForPublicIndexing = false
 ```
 
+**The search and prediction flags are for apps without the App Intents equivalent.** Apple says to set `isEligibleForSearch` to `false` when you already index the content as `AppEntity` types, and `isEligibleForPrediction` to `false` when you already donate App Intents. `isEligibleForPrediction` is unavailable on macOS and tvOS.
+
 **Privacy note** Only set `isEligibleForPublicIndexing = true` for publicly accessible content (e.g., blog posts with public URLs).
 
 ---
@@ -628,8 +636,8 @@ Connect NSUserActivity to App Intent entities.
 func viewOrder(_ order: Order) {
     let activity = NSUserActivity(activityType: "com.app.viewOrder")
     activity.title = order.coffeeName
-    activity.isEligibleForSearch = true
-    activity.isEligibleForPrediction = true
+    activity.isEligibleForSearch = true      // leave false if you index OrderEntity in Spotlight
+    activity.isEligibleForPrediction = true  // leave false if you donate App Intents
 
     // Connect to App Intent entity (EntityIdentifier comes from AppIntents;
     // OrderEntity is your AppEntity type — a raw String does not compile)
@@ -694,27 +702,31 @@ When users tap Spotlight results, handle continuation:
 
 #### UIKit
 ```swift
-// AppDelegate or SceneDelegate
-func application(
-    _ application: UIApplication,
-    continue userActivity: NSUserActivity,
-    restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void
-) -> Bool {
-    guard userActivity.activityType == "com.app.viewOrder" else {
-        return false
-    }
+// SceneDelegate — the app is already running
+func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+    guard userActivity.activityType == "com.app.viewOrder" else { return }
 
     // Extract identifier
     if let identifier = userActivity.persistentIdentifier,
        let orderID = UUID(uuidString: identifier) {
         // Navigate to order
         navigateToOrder(orderID)
-        return true
     }
+}
 
-    return false
+// SceneDelegate — the tap launched the app
+func scene(
+    _ scene: UIScene,
+    willConnectTo session: UISceneSession,
+    options connectionOptions: UIScene.ConnectionOptions
+) {
+    for userActivity in connectionOptions.userActivities {
+        self.scene(scene, continue: userActivity)
+    }
 }
 ```
+
+`application(_:continue:restorationHandler:)` on the app delegate is deprecated in 26 in favor of these.
 
 #### SwiftUI
 ```swift
@@ -738,21 +750,14 @@ struct CoffeeApp: App {
 #### Searchable Item Continuation
 ```swift
 // When continuing from CSSearchableItem
-func application(
-    _ application: UIApplication,
-    continue userActivity: NSUserActivity,
-    restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void
-) -> Bool {
+func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
     if userActivity.activityType == CSSearchableItemActionType {
         // Get identifier from Core Spotlight item
         if let identifier = userActivity.userInfo?[CSSearchableItemActivityIdentifier] as? String {
             // Navigate based on identifier
             navigateToItem(identifier)
-            return true
         }
     }
-
-    return false
 }
 ```
 
@@ -809,14 +814,15 @@ NSUserActivity.deleteSavedUserActivities(
 3. Verify your app's results appear
 4. Tap result → Verify navigation works
 
-#### Using Console Logs
+#### Using a Query
 ```swift
-CSSearchableIndex.default().fetchLastClientState { clientState, error in
-    if let error = error {
-        print("Error fetching client state: \(error)")
-    } else {
-        print("Client state: \(clientState?.base64EncodedString() ?? "none")")
-    }
+// Queries your app's own index, so it separates "not indexed" from "not shown in Spotlight"
+let context = CSSearchQueryContext()
+context.fetchAttributes = ["title"]
+
+let query = CSSearchQuery(queryString: "title == \"*latte*\"cd", queryContext: context)
+for try await result in query.results {
+    print("Indexed: \(result.item.uniqueIdentifier)")
 }
 ```
 
@@ -826,7 +832,7 @@ CSSearchableIndex.default().fetchLastClientState { clientState, error in
 
 #### Items not appearing in Spotlight
 - Indexing is asynchronous — the completion handler fires once the data is journaled, so check its error rather than waiting out a fixed delay
-- Verify `isEligibleForSearch = true`
+- For results that come from an `NSUserActivity`, verify `isEligibleForSearch = true`
 - Check Settings → Search → [App] → Show Content in Search (indexed items) and Show App in Search
 - Restart device
 - Check console for indexing errors
@@ -838,8 +844,8 @@ CSSearchableIndex.default().fetchLastClientState { clientState, error in
 - Verify activityType is reverse DNS (com.company.app.action)
 
 #### Continuation not working
-- Verify `application(_:continue:restorationHandler:)` implemented
-- Check activityType matches exactly
+- Verify `scene(_:continue:)` is implemented, and `scene(_:willConnectTo:options:)` handles `connectionOptions.userActivities` for a cold launch
+- Check activityType matches exactly, and is listed under `NSUserActivityTypes` in Info.plist
 - Ensure persistentIdentifier is set
 - Test with debugger to verify method is called
 
@@ -871,13 +877,13 @@ let favoriteItems = try await ItemService.shared.favorites()
 #### ❌ DON'T: Rely only on unique identifiers
 ```swift
 // Hard to delete all orders
-CSSearchableIndex.default().deleteSearchableItems(withIdentifiers: allOrderIDs)
+CSSearchableIndex(name: "MainAppIndex").deleteSearchableItems(withIdentifiers: allOrderIDs)
 ```
 
 #### ✅ DO: Group with domains
 ```swift
 // Easy to delete all orders
-CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: ["orders"])
+CSSearchableIndex(name: "MainAppIndex").deleteSearchableItems(withDomainIdentifiers: ["orders"])
 ```
 
 ---
@@ -920,14 +926,8 @@ attributes.thumbnailData = imageData
 ### 5. Handle Missing Content Gracefully
 
 ```swift
-func application(
-    _ application: UIApplication,
-    continue userActivity: NSUserActivity,
-    restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void
-) -> Bool {
-    guard let identifier = userActivity.persistentIdentifier else {
-        return false
-    }
+func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+    guard let identifier = userActivity.persistentIdentifier else { return }
 
     // The delegate method is synchronous — hop into a Task for async loading
     Task { @MainActor in
@@ -943,7 +943,6 @@ func application(
             ) { }
         }
     }
-    return true  // Handled (navigation completes asynchronously)
 }
 ```
 
@@ -954,12 +953,17 @@ func application(
 ### Comprehensive Integration
 
 ```swift
+import AppIntents
 import CoreSpotlight
+import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 final class OrderManager: Sendable {
 
     static let shared = OrderManager()
+
+    private var index: CSSearchableIndex { CSSearchableIndex(name: "MainAppIndex") }
 
     // MARK: - Core Spotlight Indexing
 
@@ -980,7 +984,7 @@ final class OrderManager: Sendable {
 
         item.expirationDate = Date().addingTimeInterval(60 * 60 * 24 * 365)
 
-        CSSearchableIndex.default().indexSearchableItems([item]) { error in
+        index.indexSearchableItems([item]) { error in
             if let error = error {
                 print("Indexing error: \(error)")
             }
@@ -989,7 +993,7 @@ final class OrderManager: Sendable {
 
     func deleteOrder(_ orderID: UUID) {
         // Delete from Core Spotlight
-        CSSearchableIndex.default().deleteSearchableItems(
+        index.deleteSearchableItems(
             withIdentifiers: [orderID.uuidString]
         )
 
@@ -1000,7 +1004,7 @@ final class OrderManager: Sendable {
     }
 
     func deleteAllOrders() {
-        CSSearchableIndex.default().deleteSearchableItems(
+        index.deleteSearchableItems(
             withDomainIdentifiers: ["orders"]
         )
     }
@@ -1010,8 +1014,8 @@ final class OrderManager: Sendable {
     func createActivityForOrder(_ order: Order) -> NSUserActivity {
         let activity = NSUserActivity(activityType: "com.coffeeapp.viewOrder")
         activity.title = order.coffeeName
-        activity.isEligibleForSearch = true
-        activity.isEligibleForPrediction = true
+        activity.isEligibleForSearch = true      // leave false if you index OrderEntity in Spotlight
+        activity.isEligibleForPrediction = true  // leave false if you donate App Intents
         activity.persistentIdentifier = order.id.uuidString
 
         // Connect to App Intents
@@ -1061,8 +1065,8 @@ struct OrderDetailView: View {
         }
         .userActivity("com.coffeeapp.viewOrder") { activity in
             activity.title = order.coffeeName
-            activity.isEligibleForSearch = true
-            activity.isEligibleForPrediction = true
+            activity.isEligibleForSearch = true      // leave false if you index OrderEntity in Spotlight
+            activity.isEligibleForPrediction = true  // leave false if you donate App Intents
             activity.persistentIdentifier = order.id.uuidString
             activity.appEntityIdentifier = EntityIdentifier(for: OrderEntity.self, identifier: order.id)
 

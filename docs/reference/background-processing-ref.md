@@ -15,7 +15,7 @@ Use this reference when you need:
 - `BGProcessingTask` with power and network constraints
 - `BGContinuedProcessingTask` for user-initiated work with progress UI
 - `beginBackgroundTask` for finishing critical work as the app moves to the background
-- A background `URLSession` for downloads that survive app termination
+- A background `URLSession` for downloads that continue after the system terminates your app (a force-quit cancels them)
 - Silent push notification handling
 - SwiftUI `.backgroundTask` modifier patterns
 

@@ -14,7 +14,7 @@ Use this reference when:
 - Looking up `AssetPack.Status` flags (`downloadAvailable`, `downloading`, `downloaded`, `upToDate`, `outOfDate`, `obsolete`, `updateAvailable`) and the stream-only `DownloadStatusUpdate` cases (`began`, `paused`, `downloading`, `finished`, `failed`)
 - Looking up Info.plist keys (`BAHasManagedAssetPacks`, `BAUsesAppleHosting`, `BAAppGroupID`, `BAManifestURL`, `BAEssentialMaxInstallSize`, `BAMaxInstallSize`, `BAInitialDownloadRestrictions`)
 - Looking up `BAErrorCode` cases for error handling (all 17 cases, `downloadInvalid = 0` through `sessionDownloadNotPermittedBeforeAppLaunch = 206`) and `ManagedBackgroundAssetsError` (`assetPackNotFound`, `fileNotFound`)
-- Writing a `StoreDownloaderExtension` (Apple-hosted) or `BADownloaderExtension` (server-hosted)
+- Writing a `StoreDownloaderExtension` (Apple-hosted), `ManagedDownloaderExtension` (managed server-hosted) or `BADownloaderExtension` (unmanaged)
 - Authoring a `Manifest.json` for `xcrun ba-package`
 - Setting up local testing with `xcrun ba-serve`
 - Integrating Background Assets with Foundation Models adapter delivery — `SystemLanguageModel.Adapter.compatibleAdapterIdentifiers(name:)`, `.removeObsoleteAdapters()` (deprecated 26.4 / obsoleted 27.0 in the 27 SDK)
@@ -41,10 +41,10 @@ Questions developers ask that this reference answers:
 - **`AssetPackManager` actor** – full method surface for fetching metadata, ensuring availability (including the batch `ensureLocalAvailability(of:requireLatestVersions:)`, OS 27), streaming status, local version and installed size (`localVersion(ofAssetPackWithID:)`, `localSize(ofAssetPackWithID:calculationMethod:)`, OS 27.2), reading files, lifecycle (`checkForUpdates`, `remove(assetPackWithID:)`); `Sendable` and `SendableMetatype` conformance
 - **`AssetPack.Status` option set** – seven membership-tested flags, plus the five stream-only `DownloadStatusUpdate` cases
 - **`StoreDownloaderExtension`** – Apple-hosted recommended path; minimal protocol surface (`shouldDownload(_:)`); composition example for Foundation Models adapter gating
-- **`BADownloaderExtension`** – unmanaged server-hosted; the `downloads(for:manifestURL:extensionInfo:)` scheduling entry point, finished/failed download handlers, auth-challenge handler, `extensionWillTerminate()` (deprecated since iOS 16.4); `nsbackgroundassetsd` execution context. Managed server-hosted packs use `ManagedDownloaderExtension` instead
+- **`BADownloaderExtension`** – unmanaged server-hosted; the `downloads(for:manifestURL:extensionInfo:)` scheduling entry point, finished/failed download handlers, auth-challenge handler, `extensionWillTerminate()` (deprecated since iOS 16.4). Managed server-hosted packs use `ManagedDownloaderExtension` instead
 - **Unmanaged legacy API** – `BADownloadManager.shared`, `BAURLDownload` initializer, `BADownload.State`, `BADownload.Priority`, `BAContentRequest` (install / update / periodic / `languageChange` (OS 27)) and what the new case does to an existing `switch`
 - **Exclusive control** – the async `BADownloadManager.withExclusiveControl(_:)` / `withExclusiveControl(before:_:)`, back-deployed below 27 when you build with the 27 SDK; the completion-handler spellings are deprecated in Swift at 27
-- **Info.plist keys** – every public key with type, layer, and purpose; managed Apple-hosted minimal set, managed server-hosted minimal set, unmanaged legacy minimal set
+- **Info.plist keys** – every public key with type, layer, and purpose; the minimal Apple-hosted set and the longer set that managed and unmanaged server hosting both need
 - **Manifest JSON schema** – `assetPackID`, `downloadPolicy`, `fileSelectors`, `platforms`; download policy shapes (`essential`, `prefetch`, `onDemand`) and their `installationEventTypes`
 - **Error types** – `ManagedBackgroundAssetsError`, `AssetPackManager.LocalAvailabilityError` (OS 27), `BAErrorCode`, `SystemLanguageModel.Adapter.AssetError` with diagnosis-and-response tables for each case
 - **Localized asset packs (OS 27)** – `language` manifest tag, fallback chain, `AssetPack.language`, `resolvedLanguage`, `reconcilePreferredLanguages()`, localized file reads (`contents(at:asLocalizedFor:options:)`, `descriptor(for:asLocalizedFor:)`, `url(for:asLocalizedFor:)`), and `BAContentRequest.languageChange` on the extension side

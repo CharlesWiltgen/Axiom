@@ -27,7 +27,7 @@ Use this skill when you're:
 
 Selling physical goods or services, or taking donations? Those go through Apple Pay, not in-app purchase; see [apple-pay-vs-iap](/skills/integration/apple-pay-vs-iap).
 
-**Core principle:** Create the `.storekit` configuration file before you write purchase code. It catches product ID typos in Xcode, lets you test purchases in the simulator, and documents your product catalog.
+**Core principle:** Create the `.storekit` configuration file before you write purchase code. It exposes product ID typos on your first local run, lets you test purchases in the simulator, and documents your product catalog.
 
 ## Example Prompts
 
@@ -48,7 +48,7 @@ Questions you can ask your assistant that will draw from this skill:
 - Configuring consumables, non-consumables, and subscriptions
 - Simulator testing with accelerated subscription renewal
 - Why creating the `.storekit` file first catches bugs early
-- Unit testing purchase logic against a mocked store
+- Unit testing purchase logic against a mocked store, and real products with `SKTestSession`
 
 ### StoreManager Architecture
 - One centralized `StoreManager` instead of scattered purchase calls
@@ -66,8 +66,8 @@ Questions you can ask your assistant that will draw from this skill:
 
 ### Subscription Management
 - `Product.SubscriptionInfo.Status` for subscription state
-- Grace period and billing retry states
-- `SubscriptionStoreView` for a system subscription screen
+- Grace period (still entitled) and billing retry (not entitled) states
+- `SubscriptionStoreView` for a system subscription screen, and how to show its hidden policy buttons
 - Family Sharing support
 
 ### Common Mistakes
@@ -112,7 +112,7 @@ final class StoreManager: ObservableObject {
         case .userCancelled:
             break
         case .pending:
-            // Ask to Buy or a payment issue; the result arrives later via Transaction.updates
+            // Needs customer action, such as Ask to Buy; a success arrives later via Transaction.updates
             break
         @unknown default:
             break
@@ -145,7 +145,15 @@ extension StoreManager {
 
     private func handleTransaction(_ result: VerificationResult<Transaction>) async {
         guard let transaction = try? checkVerified(result) else { return }
-        await deliverContent(for: transaction)
+
+        if transaction.revocationReason == .upgradedToBundle {
+            // Still entitled: a new transaction for the same product replaces this one
+        } else if transaction.revocationDate != nil {
+            await removeContent(for: transaction)  // Refunded or revoked
+        } else if !transaction.isUpgraded, (transaction.expirationDate ?? .distantFuture) > Date() {
+            await deliverContent(for: transaction)
+        }
+
         await transaction.finish()
     }
 }
@@ -157,7 +165,7 @@ This page documents the `in-app-purchases` skill (in the `axiom-integration` sui
 
 ## Related
 
-- [storekit-ref](/reference/storekit-ref) – Complete StoreKit 2 API reference, including commitment billing plans, multi-seat subscriptions with per-seat pricing (iOS 27.3), and offer details
+- [storekit-ref](/reference/storekit-ref) – StoreKit 2 API reference, including commitment billing plans, multi-seat subscriptions with per-seat pricing (iOS 27.3), and offer details
 - [iap-auditor](/agents/iap-auditor) – Scans existing purchase code for missing `finish()` calls, verification, and restore
 - [iap-implementation](/agents/iap-implementation) – Agent that adds StoreKit 2 purchases or subscriptions to your project
 - [background-assets](/skills/integration/background-assets) – Delivering purchased content as asset packs

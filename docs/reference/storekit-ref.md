@@ -1,6 +1,6 @@
 ---
 name: storekit-ref
-description: Complete StoreKit 2 API reference with Product, Transaction, subscriptions, and StoreKit Views
+description: StoreKit 2 API reference with Product, Transaction, subscriptions, and StoreKit Views
 skill_type: reference
 version: 1.0.0
 apple_platforms: newest APIs need 26.4 or the 27 cycle
@@ -8,7 +8,7 @@ apple_platforms: newest APIs need 26.4 or the 27 cycle
 
 # StoreKit 2 API Reference
 
-Complete API reference for StoreKit 2 in-app purchases, through the 27-cycle additions. Covers Product, Transaction, subscriptions, StoreKit Views, and the App Store Server APIs.
+API reference for StoreKit 2 in-app purchases, through the 27-cycle additions. Covers Product, Transaction, subscriptions, StoreKit Views, and the App Store Server APIs.
 
 ## When to Use This Reference
 
@@ -25,7 +25,7 @@ Use this reference when you need:
 
 Questions you can ask your assistant that will draw from this reference:
 
-- "What are all the fields on `Transaction` and what do they mean?"
+- "What are the key fields on `Transaction` and what do they mean?"
 - "How do I check if a subscription is in grace period?"
 - "What's the difference between `RenewalInfo` and `SubscriptionStatus`?"
 - "How do I customize `ProductView` appearance?"
@@ -43,7 +43,7 @@ Questions you can ask your assistant that will draw from this reference:
 - Purchase options: `appAccountToken`, `promotionalOffer(_:compactJWS:)`, `introductoryOfferEligibility(compactJWS:)`, `billingPlanType`, `quantity`
 
 ### Transaction API
-- Transaction structure and all fields
+- Transaction structure and key fields
 - `Transaction.updates` listener and its sources
 - `Transaction.currentEntitlements` and `currentEntitlements(for:)` (replaces the deprecated `currentEntitlement(for:)`)
 - `Transaction.all` history
@@ -129,8 +129,8 @@ case .verified(let transaction):
     await grantEntitlement(for: transaction)
     await transaction.finish()
 case .unverified(let transaction, let error):
-    print("Unverified: \(error)")      // Never grant the entitlement
-    await transaction.finish()         // Still finish, to clear the queue
+    // Never grant the entitlement, and don't finish: finishing says you delivered
+    print("Unverified \(transaction.id): \(error)")
 }
 ```
 
@@ -138,21 +138,18 @@ case .unverified(let transaction, let error):
 
 ```swift
 let statuses = try await Product.SubscriptionInfo.status(for: groupID)
-for status in statuses {
-    switch status.state {
-    case .subscribed, .inGracePeriod, .inBillingRetryPeriod:
-        grantAccess()      // Grace period and billing retry keep access
-    case .expired, .revoked:
-        revokeAccess()     // Expired: offer resubscribe or win-back
-    default:
-        break
-    }
+
+// Family Sharing or a bundle can return several statuses; any active one entitles
+let isEntitled = statuses.contains {
+    $0.state == .subscribed || $0.state == .inGracePeriod
 }
+// Not entitled: .inBillingRetryPeriod (ask for a payment update),
+// .expired (offer resubscribe or win-back), .revoked
 ```
 
 ## Documentation Scope
 
-This page documents the `storekit-ref` skill (in the `axiom-integration` suite), the complete API coverage your assistant uses when you need specific StoreKit 2 details. For the testing-first implementation workflow and purchase architecture, see [in-app-purchases](/skills/integration/in-app-purchases).
+This page documents the `storekit-ref` skill (in the `axiom-integration` suite), the API reference your assistant uses when you need specific StoreKit 2 details. For the testing-first implementation workflow and purchase architecture, see [in-app-purchases](/skills/integration/in-app-purchases).
 
 ## Related
 
@@ -165,4 +162,4 @@ This page documents the `storekit-ref` skill (in the `axiom-integration` suite),
 
 **WWDC**: 2026-210, 2026-391, 2025-241, 2025-249, 2023-10013, 2021-10114
 
-**Docs**: /storekit, /storekit/product, /storekit/transaction, /storekit/product/subscriptioninfo/pricingterms, /storekit/apptransaction/all
+**Docs**: /storekit, /storekit/product, /storekit/transaction, /storekit/product/subscriptioninfo/pricingterms-swift.property, /storekit/apptransaction/all

@@ -1,6 +1,6 @@
 ---
 name: core-spotlight-ref
-description: Core Spotlight and NSUserActivity reference — indexing app content, semantic search, Siri predictions, Handoff, and continuation
+description: Core Spotlight and NSUserActivity reference — indexing app content, language model search, Siri predictions, Handoff, and continuation
 ---
 
 # Core Spotlight and NSUserActivity Reference
@@ -40,14 +40,14 @@ Questions you can ask your assistant that will draw from this reference:
 ### Core Spotlight
 - `CSSearchableItem`, `uniqueIdentifier`, `domainIdentifier`, expiration dates
 - `CSSearchableItemAttributeSet`: common, document, and message attributes
-- `CSSearchableIndex`: batch indexing; deletion by identifier, by domain, or all
+- `CSSearchableIndex`: named indexes for production; batch indexing; deletion by identifier, by domain, or all
 - `CSIndexExtensionRequestHandler`, and `CSImportExtension` limits on macOS
 
 ### App Intents Integration
 - Items created from an app entity, and entities associated with an existing item
 - `appEntityIdentifier` on an activity, and on-screen content tagging
 
-### Semantic Search (27 releases; not tvOS or watchOS)
+### Language Model Search (27 releases; not tvOS or watchOS)
 - `SearchableItemAttribute`
 - `SpotlightSearchTool`: sources, index delegate, streaming results, guidance profiles, `ContactResolver`, pipeline stages, evaluation
 
@@ -59,7 +59,7 @@ Questions you can ask your assistant that will draw from this reference:
 - Continuation in UIKit and SwiftUI, searchable item continuation, deleting saved activities
 
 ### Testing and Best Practices
-- Checking the index, console logs, and common issues
+- Checking the index in Spotlight or with a query, and common issues
 - Selective indexing, domain identifiers, rich metadata, and missing content
 - A complete example
 

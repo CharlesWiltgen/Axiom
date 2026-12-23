@@ -38,7 +38,7 @@ For static/timeline widgets and Control Center controls, see [extensions-widgets
 
 ### The app/widget split
 
-`ActivityAttributes` holds static data (set once at start); its nested `ContentState` holds the dynamic data that changes via `update(_:)` or a push. The widget extension only renders what it receives — it cannot fetch network state.
+`ActivityAttributes` holds static data (set once at start); its nested `ContentState` holds the dynamic data that changes via `update(_:)` or a push. A Live Activity only renders what it receives: unlike a widget, it can't access the network.
 
 ### Lifecycle and dismissal
 
@@ -57,7 +57,7 @@ await activity.end(ActivityContent(state: final, staleDate: nil), dismissalPolic
 
 ### Updates: local → push → broadcast
 
-Ship local `update(_:)` first (no entitlement), add per-activity `.token` push when approved, use push-to-start to launch from a push, and broadcast `.channel(id)` when one event has a large audience.
+Ship local `update(_:)` first (no server needed), add per-activity `.token` push when your server can send it, use push-to-start to launch from a push, and broadcast `.channel(id)` when one event has a large audience.
 
 ### Live Activities from Mac apps
 
@@ -65,7 +65,7 @@ Mac apps can start their own Live Activities, which appear in the Dynamic Island
 
 ### Keep `ContentState` on default Codable
 
-Custom JSON encoding strategies (key or date) work for local updates, but the system decodes push payloads with the default strategies, so pushes **silently fail to decode**. Custom `CodingKeys` are fine when the server sends exactly those keys.
+Custom JSON encoding strategies (key or date) work for local updates, but the system decodes push payloads with the default strategies, so pushes **silently fail to decode**. Custom `CodingKeys` are fine when the server sends exactly those keys. The default strategy also reads a `Date` as seconds since 2001, so a server that sends Unix time gets a date 31 years late.
 
 ## Common Mistakes
 
@@ -73,7 +73,7 @@ Custom JSON encoding strategies (key or date) work for local updates, but the sy
 |---------|------|-----|
 | Custom Codable strategy on `ContentState` | Pushes silently fail to decode | Encode with default JSON strategies; send the keys `CodingKeys` defines |
 | Never calling `end(_:dismissalPolicy:)` | Activities linger for hours | End with an explicit policy |
-| Treating `.dismissed` as terminal | A later `update` revives it | Call `end` |
+| Updating an activity that has ended | The system ignores the update | Put the final content in `end`, or start a new activity |
 | Image `Data` in `ContentState` | Blows the 4KB limit | Store IDs / asset-catalog names |
 | Broadcast push to *start* an activity | Doesn't work | Use push-to-start tokens |
 

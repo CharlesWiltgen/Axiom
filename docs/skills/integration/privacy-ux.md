@@ -29,7 +29,7 @@ Use this skill when:
 - "Which of my APIs need a Required Reason declaration?"
 - "How do I declare tracking domains in my privacy manifest?"
 - "What data types go into Privacy Nutrition Labels and how do they map to manifest entries?"
-- "I'm getting an ITMS-91056 rejection — what's missing?"
+- "App Store Connect rejected my upload for an undeclared Required Reason API. What do I add to the manifest?"
 
 ## What This Skill Provides
 
@@ -37,11 +37,10 @@ Use this skill when:
 - **Just-in-time permission pattern** – request access in the feature context, add an explanation screen only when needed with one action opening the system alert, and handle denial gracefully
 - **App Tracking Transparency UX** – optional pre-alert explanations, qualified tracking exceptions, authorization-only IDFA access, iOS 27.2 expanded EU prompt and Markdown purpose string, Additional Information returning `.notDetermined`, yearly re-prompt eligibility, and older-OS/SDK fallbacks
 - **Tracking domains** – cross-company advertising and advertising measurement, data-broker sharing, automatic blocking, how to declare partner domains in the manifest
-- **Required Reason APIs** – the four common categories (UserDefaults, file timestamps, system boot time, disk space) and the specific reason codes that satisfy App Review
+- **Required Reason APIs** – the five categories (UserDefaults, file timestamps, system boot time, disk space, active keyboards) and the specific reason codes that satisfy App Review
 - **Privacy Nutrition Labels** – data collection categories, data use purposes, linked vs. not-linked-to-identity, how to keep the manifest and Nutrition Labels in sync
-- **Permission decision matrix** – which permissions need usage descriptions, which need entitlements, which are silently blocked without manifest declarations
-- **Anti-patterns** – requesting at launch ("get all the popups out of the way"), missing Info.plist usage descriptions (crash on first access), no Required Reason declaration (App Store rejection), misleading pre-alerts, extra pre-alert actions that are not needed to obtain legal consent, tracking domains undeclared (silent blocking)
-- **App Review rejection playbook** – common ITMS codes (ITMS-91056, ITMS-91065, ITMS-91062) and the manifest changes that resolve them
+- **Permission types** – the request call and `Info.plist` usage description key for camera, microphone, location, photos, and contacts, plus notifications, which need no key
+- **Anti-patterns** – requesting at launch ("get all the popups out of the way"), no Required Reason declaration (App Store rejection), misleading pre-alerts, extra pre-alert actions that are not needed to obtain legal consent, declaring tracking without listing the tracking domains
 
 ## Related
 

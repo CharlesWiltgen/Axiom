@@ -31,7 +31,7 @@ Use this skill when you're:
 ## What This Skill Provides
 
 - **What the SDK says** – Which SiriKit Lists and Notes classes the iOS 27 SDK deprecates, which were already deprecated in iOS 15 with no replacement, and that none of them exist on macOS or tvOS
-- **What to keep** – Why the SiriKit Intents extension still matters for three groups (Apple Watch, iOS 26 users, and classic Siri, the Siri on devices without Apple Intelligence), what to test before removing any of it, and where App Shortcuts fit
+- **What to keep** – Why the SiriKit Intents extension still matters for three groups (Apple Watch, iOS 26 users, and classic Siri, the Siri people still have on devices without Apple Intelligence or where Siri AI isn't turned on), what to test before removing any of it, and where App Shortcuts fit
 - **A capability mapping** – Each SiriKit intent and its closest schema, field by field, including due dates, recurrence, location triggers and flags, and what has no counterpart: snoozing, note search, deleting a whole list, and creating a list with tasks in one step
 - **Build order** – Schema entities first, then one intent at a time, gated for older deployment targets without breaking an Apple Watch or Apple TV build
 - **Common build failures** – Required parameters your app may not support, file parameters that need content types when you write your own `@Parameter`, entities Siri can't look up, and required return values
@@ -40,7 +40,7 @@ Use this skill when you're:
 
 - [app-schemas-ref](/reference/app-schemas-ref) – The exact required parameters, properties, enum cases, and return types for every Notes and Reminders schema this skill tells you to adopt
 - [siri-audio](/skills/integration/siri-audio) – The same Siri AI and classic Siri split, worked through for audio apps
-- [app-shortcuts-ref](/reference/app-shortcuts-ref) – App Shortcuts, the fixed-phrase Siri path that works in both Siri AI and classic Siri, including on Apple Watch, but not on the Mac or Apple TV
+- [app-shortcuts-ref](/reference/app-shortcuts-ref) – App Shortcuts, the fixed-phrase Siri path that works in both Siri AI and classic Siri, including on Apple Watch, but not on the Mac or Apple TV, and not in Siri while the Siri AI Developer Preview is active if your app has a tool intent
 - [app-intents-ref](/reference/app-intents-ref) – The App Intents framework the schemas build on
 - [eventkit-contacts](/skills/integration/eventkit-contacts) – Reading and writing the system Reminders store, which is separate from your own app's reminders
 

@@ -10,7 +10,7 @@ AlarmKit lets apps create alarms and timers that behave like the built-in Clock 
 ## System Requirements
 
 - **iOS 26.1+ as written** — AlarmKit itself ships in iOS 26.0, but `AlarmPresentation.Alert(title:secondaryButton:secondaryButtonBehavior:)`, the initializer every alert example below uses, is **iOS 26.1+**. Not available on macCatalyst.
-- **Widget Extension** required for Live Activity / Dynamic Island presentation
+- **Widget Extension** required if the app supports a countdown: timers, and any alarm with a snooze (`.countdown`) button. Without one, the system may unexpectedly dismiss alarms and fail to alert
 - **Physical device** recommended for alarm sound and notification testing
 
 ---
@@ -158,11 +158,9 @@ let id = UUID()
 let time = Alarm.Schedule.Relative.Time(hour: 7, minute: 30)
 let schedule = Alarm.Schedule.relative(.init(time: time, repeats: .never))
 
-let alert = AlarmPresentation.Alert(
-    title: "Wake Up",
-    secondaryButton: AlarmButton(text: "Snooze", textColor: .white, systemImageName: "zzz"),
-    secondaryButtonBehavior: .countdown
-)
+// .alarm(...) takes no countdown duration, so a snooze button needs the full
+// initializer instead (see Snooze Configuration).
+let alert = AlarmPresentation.Alert(title: "Wake Up")
 
 struct EmptyMetadata: AlarmMetadata {}
 let attributes = AlarmAttributes(
@@ -232,7 +230,7 @@ Timers support pause/resume and show a countdown presentation when `AlarmPresent
 
 ### Snooze Configuration
 
-Snooze uses `CountdownDuration.postAlert` combined with a secondary action whose behavior is `.countdown`. Because snooze pairs a schedule with a countdown, use the full initializer:
+Snooze uses `CountdownDuration.postAlert` combined with a secondary action whose behavior is `.countdown`. A snoozed alarm is in countdown mode, so give it a `countdown:` presentation and a widget extension (Part 6). Because snooze pairs a schedule with a countdown, use the full initializer:
 
 ```swift
 let alert = AlarmPresentation.Alert(
@@ -245,7 +243,10 @@ let config = AlarmManager.AlarmConfiguration(
     countdownDuration: Alarm.CountdownDuration(preAlert: nil, postAlert: 9 * 60),
     schedule: schedule,
     attributes: AlarmAttributes(
-        presentation: AlarmPresentation(alert: alert),
+        presentation: AlarmPresentation(
+            alert: alert,
+            countdown: AlarmPresentation.Countdown(title: "Snoozing")
+        ),
         metadata: EmptyMetadata(),
         tintColor: .blue
     ),
@@ -262,7 +263,7 @@ let config = AlarmManager.AlarmConfiguration.alarm(
     schedule: schedule,
     attributes: attributes,
     stopIntent: StopWorkoutIntent(),        // any LiveActivityIntent
-    secondaryIntent: OpenWorkoutIntent(),   // fired when secondaryButtonBehavior == .custom
+    secondaryIntent: OpenWorkoutIntent(),   // runs when the secondary button is tapped
     sound: .default
 )
 ```
@@ -314,7 +315,7 @@ let openApp = AlarmPresentation.Alert(
 
 ### Countdown Presentation
 
-Shown while a timer counts down. Only relevant for alarms with a countdown. `pauseButton` is optional.
+Shown while a timer counts down or an alarm is snoozed. Only relevant for alarms with a countdown. `pauseButton` is optional.
 
 ```swift
 let countdown = AlarmPresentation.Countdown(
@@ -497,7 +498,10 @@ class AlarmViewModel {
                 countdownDuration: Alarm.CountdownDuration(preAlert: nil, postAlert: 9 * 60),
                 schedule: schedule,
                 attributes: AlarmAttributes(
-                    presentation: AlarmPresentation(alert: alert),
+                    presentation: AlarmPresentation(
+                        alert: alert,
+                        countdown: AlarmPresentation.Countdown(title: "Snoozing")
+                    ),
                     metadata: EmptyMetadata(),
                     tintColor: .blue
                 ),
@@ -552,9 +556,9 @@ struct AlarmListView: View {
 | Request authorization early | On first launch or first alarm creation attempt |
 | Handle denial gracefully | Guide users to Settings if permission was denied |
 | Persist alarm UUIDs | Store IDs to manage alarms across app launches |
-| Implement widget extension | Required for countdown/Dynamic Island presentation |
+| Implement widget extension | Required if you support a countdown (timers, or a snooze button); without one, alarms may be dismissed or fail to alert |
 | Use `alarmUpdates` | Keep UI in sync; don't poll or cache stale state |
-| Test on physical device | Alarm sounds, notifications, and Live Activities require real hardware |
+| Test on physical device | Confirm alarm sound and alerting on hardware; Live Activities also run in Simulator |
 | Handle `maximumLimitReached` | Scheduling throws when the app's alarm cap is exceeded |
 | Don't supply a `stopButton` | Deprecated in iOS 26.1; the system provides stop. Use `stopIntent` for custom stop logic |
 | `authorizationState` is synchronous | Read it directly; only `requestAuthorization()` is `async` |

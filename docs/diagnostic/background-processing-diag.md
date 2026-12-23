@@ -48,12 +48,14 @@ Use when you're experiencing:
 8. LLDB simulate launch triggers handler?
 9. LLDB simulate expiration is handled gracefully?
 10. Console shows registration and scheduling logs?
-11. Testing on real device (not just simulator)?
+11. Testing on a device? Simulator can't run background tasks
 12. Release build matches debug behavior?
 13. Background App Refresh enabled in Settings?
 14. Silent-push and other task handlers don't resubmit and delay an already-pending request?
 
 ### LLDB Quick Test
+
+These commands work only on a device, and only for a request that's already submitted.
 
 ```text
 // Trigger task launch
@@ -66,10 +68,10 @@ e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateExpirationForTask
 ### Console Log Filter
 
 ```
-subsystem:com.apple.backgroundtasks
+subsystem:com.apple.BackgroundTasks
 ```
 
-The subsystem literal is `com.apple.backgroundtasks` (category `framework`), confirmed in the iOS 27.2 runtime's dyld shared cache. A filter naming a subsystem that does not exist matches nothing and reports clean.
+The framework logs to `com.apple.BackgroundTasks` (category `Framework`), with a capital B and T. The lowercase `com.apple.backgroundtasks` belongs to a private scheduler framework, so filtering on it hides your app's `BGTaskScheduler` messages and looks as if nothing went wrong.
 
 ## The 7 Scheduling Factors
 

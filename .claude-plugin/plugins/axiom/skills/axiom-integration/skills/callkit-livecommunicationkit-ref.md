@@ -10,7 +10,7 @@ Comprehensive API reference for CallKit, PushKit VoIP, LiveCommunicationKit, and
 - **CXTransaction** — One or more `CXAction`s submitted together.
 - **CXCallUpdate** — Mutable description of a call's metadata (handle, video, caller name).
 - **PKPushRegistry** — Delivers VoIP pushes; each push must report a call or conversation (CallKit or LiveCommunicationKit) — unless the push's metadata exempts it (Part 6).
-- **ConversationManager** — LiveCommunicationKit's CXProvider analogue (watch/visionOS, default apps).
+- **ConversationManager** — LiveCommunicationKit's CXProvider analogue; Apple recommends it over `CXProvider`.
 - **CXCallDirectoryProvider** — Bulk, offline caller identification/blocking extension.
 - **LiveCallerIDLookupManager** — Real-time, PIR-based caller ID/blocking.
 
@@ -50,7 +50,7 @@ func provider(_ provider: CXProvider, didActivate audioSession: AVAudioSession)
 func provider(_ provider: CXProvider, didDeactivate audioSession: AVAudioSession)
 ```
 
-Every `perform` overload must call `action.fulfill()` or `action.fail()`.
+Every `perform` overload must call `action.fulfill()` or `action.fail()`. In `timedOutPerforming`, call neither: the action has already failed.
 
 ---
 
@@ -160,7 +160,15 @@ APNs VoIP push: `apns-push-type: voip`, `apns-topic: <bundleID>.voip`.
 ```swift
 import LiveCommunicationKit
 
-let config = ConversationManager.Configuration(/* ringtoneName, iconTemplateImageData, supportsVideo, supportedHandleTypes */)
+let config = ConversationManager.Configuration(   // every argument is required
+    ringtoneName: "ringtone.caf",
+    iconTemplateImageData: nil,
+    maximumConversationGroups: 1,
+    maximumConversationsPerConversationGroup: 1,
+    includesConversationInRecents: true,
+    supportsVideo: true,
+    supportedHandleTypes: [.phoneNumber, .generic]   // also .emailAddress
+)
 let manager = ConversationManager(configuration: config)
 manager.delegate = delegate                  // ConversationManagerDelegate
 
@@ -172,15 +180,16 @@ if let conversation = manager.conversations.first(where: { $0.uuid == id }) {
 }
 manager.conversations                         // [Conversation]; ConversationManager is Observable
 
-// Cellular / default dialer (EU) — singleton, no public init
+// Cellular / default dialer (EU, iOS only) — singleton, no public init
 let telephony = TelephonyConversationManager.sharedInstance
 try await telephony.startCellularConversation(action)   // action: StartCellularConversationAction
 telephony.cellularServices                     // [CellularService] — the available cellular accounts
 ```
 
 - `Conversation` — a call. `ConversationAction` — system-initiated action (mirror of `CXAction`); fulfill/fail it.
+- `ConversationManager` isn't `Sendable`. In the Swift 6 language mode, awaiting `reportNewIncomingConversation` or `perform` on a manager that a `@MainActor` type or an actor keeps is an error, "sending 'self.manager' risks causing data races". `@preconcurrency import LiveCommunicationKit` turns it into a warning.
 - `Handle` — participant identifier (mirror of `CXHandle`).
-- Availability: iOS, iPadOS, Mac Catalyst, visionOS, watchOS.
+- Availability: iOS, iPadOS, Mac Catalyst, visionOS, watchOS. `TelephonyConversationManager` is unavailable on watchOS and visionOS.
 
 ---
 
@@ -245,7 +254,7 @@ Privacy: when someone places a call (CallKit) or starts a conversation (LiveComm
 
 ## Resources
 
-**WWDC**: 2016-230, 2019-707, 2020-10113
+**WWDC**: 2016-230, 2019-707, 2020-10113, 2026-226
 
 **Docs**: /callkit, /callkit/cxprovider, /callkit/cxproviderconfiguration, /callkit/cxcallcontroller, /callkit/cxcallupdate, /callkit/cxproviderdelegate, /callkit/cxcalldirectoryprovider, /pushkit, /pushkit/pkpushregistry, /livecommunicationkit, /livecommunicationkit/conversationmanager, /identitylookup, /identitylookup/livecalleridlookupmanager
 

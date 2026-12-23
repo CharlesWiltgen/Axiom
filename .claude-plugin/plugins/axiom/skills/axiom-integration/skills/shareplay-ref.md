@@ -39,7 +39,7 @@ So `false` is one documented **example** away from being general: it means no se
 
 On the TV handoff the local device **leaves** the session — Apple describes it as "his phone dropping off the GroupSession and his TV joining". Nothing migrates; the TV joins as a new participant, and the FaceTime conversation continues on the phone. Treat the local session invalidating right after a `false` as the success path.
 
-`supportsContinuationOnTV` gates this. Apple documents its *effect* and never states a precondition — and an exhaustive sweep (SDK doc comments, all 18 WWDC SharePlay sessions, the HIG, TN3128, the SharePlay Q&A, the full forum tag) found none. Apple's Destination Video sample sets the flag with a single multiplatform target, one bundle ID, no `activityIdentifier` override, no Info.plist key, and only `com.apple.developer.group-session`. A separate tvOS target is not required; a shipping third-party SDK sets the flag without one.
+`supportsContinuationOnTV` gates this. Apple documents its *effect* and never states a precondition — and an exhaustive sweep (SDK doc comments, all 18 WWDC SharePlay sessions, the HIG, TN3128, the SharePlay Q&A, the full forum tag) found none. Apple's Destination Video sample sets the flag with a single multiplatform target, one bundle ID, no `activityIdentifier` override, no Info.plist key, and only `com.apple.developer.group-session`. A separate tvOS target is not required: that one target also builds for tvOS.
 
 The tvOS receive path is ordinary `sessions()` iteration — no distinct entry point. The iOS and tvOS `.swiftinterface` files differ by one line, and there are no ObjC headers hiding a tvOS-only API.
 
@@ -117,7 +117,7 @@ The gate. `true` → `prepareForActivation()` / `activate()`. `false` → presen
 
 **`@available(tvOS, unavailable)`.** Lives in a cross-import overlay — needs `import UIKit` (or `import AppKit` on macOS) alongside `import GroupActivities`. The `init(_:)` form **throws**; `init(preparationHandler:)` does not. After a `.success` result, do **not** also call `activate()`.
 
-Combined with the transfer representation below, tvOS has **no** in-app way to start SharePlay: sessions must originate on another device.
+The transfer representation below is unavailable on tvOS too, so a tvOS app can call `prepareForActivation()` and `activate()` only when `isEligibleForGroupSession` is already `true`. Otherwise the session must start on another device.
 
 ### GroupActivityTransferRepresentation
 
@@ -277,7 +277,7 @@ struct Attachments: AsyncSequence, @unchecked Sendable {
 | `add(_:)` return | not a delivery receipt — "can return before the upload operation finishes" |
 | `remove(attachment:)` scope | global ("on all sessions"), not restricted to the uploader |
 | Conflict resolution | undocumented — Apple asserts the journal "stays consistent for everyone" without saying how |
-| Encryption | end-to-end, same FaceTime channel as messenger payloads |
+| Encryption | end-to-end |
 
 ## GroupSessionEvent
 

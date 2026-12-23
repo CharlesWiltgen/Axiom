@@ -7,7 +7,7 @@ EventKit provides programmatic access to the Calendar and Reminders databases. E
 
 For access tier decision tree and best practices, see the **eventkit** discipline skill.
 
-**Platform**: not tvOS
+**Platform**: not tvOS; read-only on watchOS, where every `save`, `remove`, `saveCalendar`, `removeCalendar` and `commit` is unavailable (compile error)
 
 ---
 
@@ -45,9 +45,8 @@ let status = EKEventStore.authorizationStatus(for: .event)  // Static method
 | `NSCalendarsWriteOnlyAccessUsageDescription` | Write-only access |
 | `NSCalendarsFullAccessUsageDescription` | Full event access |
 | `NSRemindersFullAccessUsageDescription` | Reminder access |
-| `NSContactsUsageDescription` | Required if using EventKitUI to access Contacts data |
 
-**A missing access-level key falls back, it does not silently deny.** If your app omits `NSCalendarsWriteOnlyAccessUsageDescription` or `NSCalendarsFullAccessUsageDescription`, EventKit uses `NSCalendarsUsageDescription` as the fallback; if it omits `NSRemindersFullAccessUsageDescription`, EventKit uses `NSRemindersUsageDescription` as the fallback. (TN3153, "Calendar usage description keys".)
+**Always add the key for the access level you request.** With no usage description key at all, the system denies the request without prompting. Apple's docs disagree on what happens when only the older `NSCalendarsUsageDescription` / `NSRemindersUsageDescription` is present: TN3153 says EventKit uses it as a fallback, while "Accessing the event store" says a request backed only by the older calendar key is denied. The older keys and EventKitUI's `NSContactsUsageDescription` served OS versions below the current floor; TN3152 says to remove them.
 
 ## Calendar & Source Access
 
@@ -93,7 +92,7 @@ let events = store.events(matching: predicate)
 let sorted = events.sorted { $0.compareStartDate(with: $1) == .orderedAscending }
 ```
 
-**Only Apple-provided predicates work.** Custom `NSPredicate` instances are rejected.
+**Only Apple-provided predicates work.** A predicate not created by `predicateForEvents(withStart:end:calendars:)` raises an exception. That predicate matches at most a four-year span; a longer range is shortened to its first four years.
 
 ## Reminder Fetching (Asynchronous)
 
@@ -130,8 +129,9 @@ NotificationCenter.default.addObserver(
     self, selector: #selector(storeChanged),
     name: .EKEventStoreChanged, object: store
 )
-// Posted when external processes modify the calendar database
-// Call event.refresh() on cached objects — returns false if deleted
+// Posted when another process, another event store, or your own save/remove changes the
+// database, and when the user changes the app's calendar or reminder access.
+// Refetch ranges; call event.refresh() only on an event you must keep — false means deleted or invalid
 ```
 
 ---
@@ -160,9 +160,9 @@ let event = EKEvent(eventStore: store)
 | `structuredLocation` | `EKStructuredLocation?` | Geo-precise location |
 | `notes` | `String?` | |
 | `url` | `URL?` | |
-| `eventIdentifier` | `String` | Stable across fetches |
-| `status` | `EKEventStatus` | `.none`, `.confirmed`, `.tentative`, `.canceled` |
-| `availability` | `EKEventAvailability` | `.notSupported` (default), `.busy`, `.free`, `.tentative`, `.unavailable` |
+| `eventIdentifier` | `String` | May be nil until saved; likely changes when the event moves to another calendar, and can change on sync |
+| `status` | `EKEventStatus` | Read-only: `.none`, `.confirmed`, `.tentative`, `.canceled`. Apple calls only `.canceled` reliable |
+| `availability` | `EKEventAvailability` | `.busy`, `.free`, `.tentative`, `.unavailable`; `.notSupported` when the event's calendar has no availability setting |
 | `occurrenceDate` | `Date` | For recurring event instances |
 | `isDetached` | `Bool` | True if modified from recurring series |
 | `organizer` | `EKParticipant?` | Read-only |
@@ -172,7 +172,7 @@ let event = EKEvent(eventStore: store)
 
 | Property | Type | Notes |
 |----------|------|-------|
-| `calendarItemIdentifier` | `String` | Unique identifier |
+| `calendarItemIdentifier` | `String` | Unique identifier; lost on a full sync, so keep a fallback lookup |
 | `calendarItemExternalIdentifier` | `String` | External (sync) identifier |
 | `creationDate` | `Date?` | |
 | `lastModifiedDate` | `Date?` | |
@@ -208,7 +208,7 @@ reminder.calendar = store.defaultCalendarForNewReminders()  // Required
 | Property | Type | Notes |
 |----------|------|-------|
 | `startDateComponents` | `DateComponents?` | Task start |
-| `dueDateComponents` | `DateComponents?` | Due date — use `DateComponents`, NOT `Date` |
+| `dueDateComponents` | `DateComponents?` | Due date — use `DateComponents`, NOT `Date`. Any `calendar` set on the components must be Gregorian or an exception is raised (same for `startDateComponents`) |
 | `isCompleted` | `Bool` | Setting true auto-populates `completionDate` |
 | `completionDate` | `Date?` | Auto-set when `isCompleted = true` |
 | `priority` | `Int` | Use `EKReminderPriority` raw values |
@@ -227,7 +227,7 @@ reminder.calendar = store.defaultCalendarForNewReminders()  // Required
 ```swift
 try store.save(reminder, commit: true)
 try store.remove(reminder, commit: true)
-// No span parameter — reminders don't have recurring instances like events
+// No span parameter — only the first incomplete reminder of a recurring set is obtainable
 ```
 
 ---
@@ -241,7 +241,7 @@ Notification alarm for events or reminders.
 let absoluteAlarm = EKAlarm(absoluteDate: date)       // Specific date/time
 let relativeAlarm = EKAlarm(relativeOffset: -3600)    // 1 hour before (seconds)
 
-// Location-based (EKAlarm.proximity available since iOS 6.0+)
+// Location-based
 let location = EKStructuredLocation(title: "Office")
 location.geoLocation = CLLocation(latitude: 37.33, longitude: -122.03)
 location.radius = 500  // meters
@@ -284,7 +284,7 @@ event.addRecurrenceRule(rule)
 | `cgColor` | `CGColor` | macOS additionally exposes `color: NSColor` |
 | `type` | `EKCalendarType` | `.local`, `.calDAV`, `.exchange`, `.subscription`, `.birthday` |
 | `allowsContentModifications` | `Bool` | Can write to this calendar? |
-| `isImmutable` | `Bool` | System calendar (birthday, holidays) |
+| `isImmutable` | `Bool` | The calendar itself can't be edited or deleted; you may still be able to add items to it |
 | `source` | `EKSource` | Parent account |
 
 ## EKSource Properties
@@ -392,7 +392,7 @@ For apps supporting voice/video calls — integrates directly into Calendar's lo
 
 ## Extension Setup
 
-1. Add Virtual Conference Extension target in Xcode
+1. Add a Virtual Conference Provider Extension target in Xcode
 2. Extension point: `com.apple.calendar.virtualconference`
 3. Template generates `EKVirtualConferenceProvider` subclass
 
@@ -452,7 +452,7 @@ let reference = INSpeakableString(
 
 // 2. Create reservation
 let duration = INDateComponentsRange(start: startComponents, end: endComponents)
-let location = MKPlacemark(coordinate: clLocation.coordinate, postalAddress: address)
+let location = CLPlacemark(location: clLocation, name: "Caffè Macs", postalAddress: address)  // MKPlacemark is deprecated in 26
 
 let reservation = INRestaurantReservation(
     itemReference: reference,
@@ -472,7 +472,9 @@ response.reservations = [reservation]
 
 // 4. Donate interaction
 let interaction = INInteraction(intent: intent, response: response)
-interaction.donate()
+interaction.donate { error in
+    if let error { print("Reservation donation failed: \(error)") }
+}
 ```
 
 ### Reservation Types
@@ -490,43 +492,52 @@ interaction.donate()
 
 ### Update/Cancel
 
-Use the same `reservationId` across donations:
-- **Update**: Donate with updated details, same `reservationId`
-- **Cancel**: Set `reservationStatus = .canceled` and re-donate
+Use the same `itemReference` and container reference (same `vocabularyIdentifier`) across donations. `INReservation` properties are read-only, so build a new reservation each time:
+- **Update**: Donate a new reservation with the updated details
+- **Cancel**: Donate a new reservation created with `reservationStatus: .canceled`
 
-### Web Markup (iOS 14+)
+### Web Markup
 
 Embed schema.org JSON-LD or Microdata in HTML for Safari and Mail:
 ```html
 <script type="application/ld+json">
 {
-  "@context": "https://schema.org",
+  "@context": "http://schema.org",
   "@type": "FoodEstablishmentReservation",
   "reservationId": "abc123",
-  "reservationStatus": "https://schema.org/ReservationConfirmed",
+  "reservationStatus": "http://schema.org/ReservationConfirmed",
   "startTime": "2024-06-15T19:30:00-07:00",
   "underName": { "@type": "Person", "name": "Jane" },
   "reservationFor": {
     "@type": "FoodEstablishment",
     "name": "Caffè Macs",
-    "address": "1 Apple Park Way, Cupertino, CA"
+    "address": {
+      "@type": "PostalAddress",
+      "streetAddress": "1 Apple Park Way",
+      "addressLocality": "Cupertino",
+      "addressRegion": "CA",
+      "postalCode": "95014",
+      "addressCountry": "US"
+    }
   }
 }
 </script>
 ```
+
+Apple's markup reference lists only the `http://schema.org` spellings for `@context` and `reservationStatus`, and types `address` as a `PostalAddress` object, not a string. The cancelled status is `http://schema.org/ReservationCancelled`.
 
 **Requires**: Domain registration with Apple, HTTPS, valid DKIM for emails.
 
 ### Show in App / Show in Safari
 
 - When app is installed: Calendar shows "Show in App" button — launches app with `INGetReservationDetailsIntent`
-- When app is not installed: If `url` property is set on `INReservation`, Calendar shows "Show in Safari"
+- When app is not installed: If the reservation was created with a `url:`, Calendar shows "Show in Safari"
 
 ---
 
 # Part 10: Location-Based Reminders
 
-**Required permissions**: Location When In Use + Full Reminders Access
+**Required permission**: Full Reminders Access. The alerts arrive only when the user has Location Services turned on. Your app needs `NSLocationWhenInUseUsageDescription` and location authorization only if it reads the current location itself, for example to center a map.
 
 ```swift
 // Create location-triggered reminder
@@ -595,14 +606,14 @@ The ordinals come from `EKError.h`, which declares `EKErrorCode` with no explici
 | API | iOS | macOS | watchOS | visionOS |
 |-----|-----|-------|---------|----------|
 | EKEventStore | ✓ | ✓ | ✓ | ✓ |
-| Write-only access | ✓ | ✓ | ✓ | ✓ |
-| Full access (new API) | ✓ | ✓ | ✓ | ✓ |
+| Access requests (write-only, full) | ✓ | ✓ | ✓ | ✓ |
+| Save, remove, `commit()` | ✓ | ✓ | — | ✓ |
 | EKEventEditViewController | ✓ | Catalyst only | — | ✓ |
 | EKEventViewController | ✓ | Catalyst only | — | ✓ |
 | EKCalendarChooser | ✓ | Catalyst only | — | ✓ |
 | EKVirtualConferenceProvider | ✓ | ✓ | ✓ | ✓ |
-| Location-based reminders | ✓ | ✓ | — | — |
-| Siri Event Suggestions | ✓ | Catalyst only | — | — |
+| Creating location alarms (`EKAlarm.proximity`) | ✓ | ✓ | — (can't save) | ✓ |
+| Reservation classes' Swift initializers | ✓ | Catalyst only | ✓ | ✓ |
 | Schema.org markup | ✓ | ✓ (Safari/Mail) | — | — |
 
 ---

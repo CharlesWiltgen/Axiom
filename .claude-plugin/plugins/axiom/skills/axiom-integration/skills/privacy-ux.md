@@ -1,7 +1,7 @@
 
 # Privacy UX Patterns
 
-Comprehensive guide to privacy-first app design. Apple Design Award Social Impact winners handle data ethically, and privacy-first design is a key differentiator.
+Comprehensive guide to privacy-first app design.
 
 ## Overview
 
@@ -20,10 +20,6 @@ This skill covers creating privacy manifests, requesting system permissions with
 - Explaining data usage to users transparently
 - Debugging privacy-related App Store rejections
 
-## System Requirements
-
-- **Spring 2024+** for App Review enforcement
-
 ---
 
 ## Part 1: Privacy Manifests
@@ -31,8 +27,8 @@ This skill covers creating privacy manifests, requesting system permissions with
 ### Creating a Privacy Manifest
 
 **Xcode Navigator**:
-1. File → New → File
-2. Choose "App Privacy File"
+1. File → New → File from Template…
+2. Choose "App Privacy" (Resource section)
 3. Name: `PrivacyInfo.xcprivacy`
 4. Add to app target (or SDK framework)
 
@@ -231,8 +227,11 @@ func handleCameraPermission() {
             }
         }
 
-    case .denied, .restricted:
+    case .denied:
         showSettingsPrompt()  // Offer to open Settings
+
+    case .restricted:
+        showPhotoPicker()  // The user can't change this (e.g. parental controls) — offer another way
 
     @unknown default:
         break
@@ -537,7 +536,7 @@ APIs that **could** be misused for fingerprinting (identifying devices without p
 | API Category | Examples | Approved Reason Codes |
 |--------------|----------|----------------------|
 | **File timestamp** | `creationDate`, `modificationDate` | `C617.1`, `DDA9.1`, `3B52.1`, `0A2A.1` |
-| **System boot time** | `systemUptime`, `processInfo.systemUptime` | `35F9.1`, `8FFB.1`, `3D61.1` |
+| **System boot time** | `ProcessInfo.systemUptime`, `mach_absolute_time()` | `35F9.1`, `8FFB.1`, `3D61.1` |
 | **Disk space** | `NSFileSystemFreeSize`, `volumeAvailableCapacity` | `E174.1`, `85F4.1`, `7D9E.1`, `B728.1` |
 | **Active keyboards** | `activeInputModes` | `54BD.1`, `3EC4.1` |
 | **User defaults** | `UserDefaults` | `CA92.1`, `1C8F.1`, `C56D.1`, `AC6B.1` |
@@ -651,6 +650,11 @@ https://developer.apple.com/contact/request/privacy-manifest-reason/
 **Health & Fitness**
 **Contacts**
 **Sensitive Info** (racial/ethnic data, political opinions, religious beliefs)
+**Purchases** (purchase history)
+**Usage Data** (product interaction, advertising data)
+**Diagnostics** (crash data, performance data)
+**Surroundings** and **Body** (environment scanning, hands, head movement)
+**Other Data**
 
 ### Data Use Purposes
 
@@ -695,17 +699,17 @@ Used for Tracking: No
 
 **What's included**:
 - All privacy manifests (app + third-party SDKs)
-- Collected data types
-- Tracking declaration
-- Required Reason APIs
+- Collected data types, their purposes, and whether each is linked or used for tracking
+
+It is laid out like a Privacy Nutrition Label, so it does not list Required Reason APIs. Check those in the manifests themselves; App Store Connect doesn't accept uploads that leave them undeclared.
 
 ### Reviewing Report
 
 **Check for**:
 - Unexpected data collection (SDK collecting data you didn't know about)
-- Missing Required Reason declarations
-- Tracking domain discrepancies
-- Third-party SDKs without privacy manifests
+- Data marked as used for tracking that you didn't expect
+
+The report only aggregates manifests, so it can't show what an SDK without one collects.
 
 **Use for**: Completing Privacy Nutrition Labels in App Store Connect
 
@@ -759,9 +763,9 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
         manager.delegate = self
 
         // Choose one:
-        manager.requestWhenInUseAuthorization()  // Only when app is open
+        manager.requestWhenInUseAuthorization()  // While the app is in use
         // OR
-        manager.requestAlwaysAuthorization()     // Background location
+        manager.requestAlwaysAuthorization()     // Can also wake the app for location events
     }
 }
 ```
@@ -952,6 +956,8 @@ if !granted {
 <!-- Missing NSPrivacyTrackingDomains -->
 
 <!-- ✅ Correct -->
+<key>NSPrivacyTracking</key>
+<true/>
 <key>NSPrivacyTrackingDomains</key>
 <array>
     <string>tracking.example.com</string>
@@ -975,9 +981,8 @@ UserDefaults.standard.set(value, forKey: "setting")
 | Date | Milestone |
 |------|-----------|
 | **WWDC 2023** | Privacy manifests announced |
-| **Fall 2023** | Informational emails begin |
-| **Spring 2024** | App Review enforcement begins |
-| **May 1, 2024** | Privacy manifests required for apps with privacy-impacting SDKs |
+| **March 13, 2024** | App Store Connect emails developers about undeclared Required Reason APIs |
+| **May 1, 2024** | App Store Connect rejects uploads with undeclared Required Reason APIs, and new or updated apps that newly add a listed third-party SDK without its privacy manifest (plus a signature for binary dependencies) |
 
 ---
 

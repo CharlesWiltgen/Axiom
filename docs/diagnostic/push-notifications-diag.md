@@ -48,7 +48,7 @@ Configuration, not code, is the usual culprit, so the diagnostic verifies entitl
 
 Six decision trees then cover the common failures: no notifications at all, works in development but not production, silent push not waking the app, rich notification missing media, Live Activity not updating, and notifications stopped after an iOS update.
 
-When delivery feels unreliable, the fix is APNs headers, not volume. Resending a push stacks duplicate banners and risks abuse flagging; `apns-expiration` holds a push for an offline device, and `apns-collapse-id` replaces an earlier notification instead of adding another.
+When delivery feels unreliable, the fix is APNs headers, not volume. Resending a push can stack duplicate banners, and a burst to one device can get your server blocked temporarily; `apns-expiration` holds a push for an offline device, and `apns-collapse-id` replaces an earlier notification instead of adding another.
 
 The skill also walks through Apple's Push Notification Console, which sends test pushes and looks up delivery status without a server, and through testing in the Simulator with `simctl push`.
 

@@ -21,7 +21,7 @@ Background execution is a privilege, not a right. iOS actively limits background
 - Implementing BGTaskScheduler for the first time
 - Debugging why background tasks never run
 - Understanding BGAppRefreshTask vs BGProcessingTask
-- Testing background execution in simulator
+- Testing background execution on a device (Simulator can't run background tasks)
 - Integrating Swift Concurrency with task expiration
 - Understanding why background work stops when users haven't opened the app for a while
 
@@ -40,7 +40,7 @@ Background execution is a privilege, not a right. iOS actively limits background
 | Type | Runtime | Use Case |
 |------|---------|----------|
 | BGAppRefreshTask | ~30s | Keep content fresh |
-| BGProcessingTask | Minutes | Maintenance (overnight, charging) |
+| BGProcessingTask | Minutes | Maintenance while the device is idle (typically overnight, charging) |
 | BGContinuedProcessingTask | Extended | User-initiated work |
 | beginBackgroundTask | ~30s | Finish work on background |
 | Background URLSession | As needed | Large downloads/uploads |
@@ -48,6 +48,8 @@ Background execution is a privilege, not a right. iOS actively limits background
 ## Quick Reference
 
 ### LLDB Debugging Commands
+
+These work only on a device. Pause the app after a successful `submit`, run a command, then resume.
 
 ```text
 // Trigger task launch
@@ -60,7 +62,7 @@ e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateExpirationForTask
 ### Console Log Filter
 
 ```
-subsystem:com.apple.backgroundtasks
+subsystem:com.apple.BackgroundTasks
 ```
 
 ## Common Issues

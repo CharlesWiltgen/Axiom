@@ -68,7 +68,7 @@ A few facts in this reference deserve a callout, because the obvious reading of 
 
 **`activate()` returns `Bool`, and `false` is not a failure** — it means no session will be delivered to your app, so stop waiting rather than retrying or calling `end()`. An Apple TV handoff is one example, not the only one. Real failures throw.
 
-**`GroupActivityTransferRepresentation` is unavailable on tvOS**, even though GroupActivities itself runs there, so the share sheet, `ShareLink`, and AirDrop can't start a session on that platform. `GroupActivitySharingController` is unavailable on tvOS too, which leaves no in-app way to start SharePlay there: sessions must begin on another device.
+**`GroupActivityTransferRepresentation` is unavailable on tvOS**, even though GroupActivities itself runs there, so the share sheet, `ShareLink`, and AirDrop can't start a session on that platform. `GroupActivitySharingController` is unavailable on tvOS too, so a tvOS app can activate an activity only when `isEligibleForGroupSession` is already `true`. Otherwise, sessions must begin on another device.
 
 **`GroupSession` is not `Sendable`**, while `GroupSessionMessenger` and `GroupSessionJournal` are `@unchecked Sendable`. Observation is Combine-only — there is no `AsyncSequence` for `state`, `activity`, or `activeParticipants`.
 

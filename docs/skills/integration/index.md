@@ -109,7 +109,7 @@ On-device AI with Apple's Foundation Models framework:
 
 **When to use:** Implementing on-device AI features, generating structured output, or debugging context overflow
 
-**Requirements:** A device that supports Apple Intelligence, with Apple Intelligence turned on
+**Requirements:** A device that supports Apple Intelligence, a supported region, and, on OS 26, Apple Intelligence turned on in Settings
 
 ### [Foundation Models Guardrails](./foundation-models-guardrails)
 
@@ -419,7 +419,7 @@ Driving motorized stands and gimbals that pan and tilt to keep subjects in frame
 
 ### [CarPlay HIG](./carplay-hig)
 
-The design rules Apple enforces during CarPlay entitlement review, from choosing an app category to designing each screen.
+Apple's design rules for CarPlay apps, from choosing an app category and requesting the entitlement to designing each screen.
 
 **When to use:** Deciding whether your app belongs on CarPlay, requesting the entitlement, or designing a CarPlay screen
 

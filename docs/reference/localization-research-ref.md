@@ -25,7 +25,7 @@ Use this reference when:
 
 Questions you can ask your assistant that will draw from this reference:
 
-- "How does Apple Music translate 'Up Next' in French?"
+- "How does Apple Music translate 'Playing Next' in French?"
 - "Where can I read Apple's own Siri phrase wording for a locale?"
 - "How do I build a localization glossary for my app?"
 - "Should I pseudolocalize before paying for translations?"

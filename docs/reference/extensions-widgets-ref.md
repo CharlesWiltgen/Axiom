@@ -65,7 +65,7 @@ Questions you can ask your assistant that will draw from this reference:
 - Accented rendering: `widgetAccentable()`, `WidgetAccentedRenderingMode`, container backgrounds
 - Liquid Glass in widgets
 - visionOS widgets: mounting styles, textures, proximity awareness
-- Relevance widgets for the Smart Stack
+- Relevance widgets for the Apple Watch Smart Stack
 - Push notification updates with `WidgetPushHandler`
 
 ### App Groups & Data Sharing
@@ -132,6 +132,6 @@ This page documents the `extensions-widgets-ref` skill (in the `axiom-integratio
 
 ## Resources
 
-**WWDC**: 2026-277, 2025-278, 2024-10157, 2024-10098, 2023-10028, 2022-10184, 2022-10185
+**WWDC**: 2026-277, 2025-278, 2024-10157, 2024-10098, 2023-10028, 2023-10184, 2023-10185
 
 **Docs**: /widgetkit, /widgetkit/widgetfamily/systemextralargeportrait, /appintents

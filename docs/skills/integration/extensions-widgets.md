@@ -51,7 +51,7 @@ Questions you can ask your assistant that will draw from this skill:
 
 ### Control Center Controls
 - `ControlValueProvider` for async state
-- A `previewValue` for instant fallback
+- What `previewValue` is for (the controls gallery) and why a slow source needs a cached `currentValue()`
 - Optimistic `SetValueIntent` actions that update cached state before the device responds
 
 ### Interactive Widgets
@@ -64,7 +64,7 @@ Questions you can ask your assistant that will draw from this skill:
 - `UserDefaults.standard` instead of the shared suite
 - Over-refreshing until the reload budget runs out
 - Blocking calls in Control Center controls
-- Missing `supportedFamilies()`, which keeps a widget out of the gallery
+- Widgets missing from the gallery: an app that was never launched, a widget left out of its `WidgetBundle`, or an extension that isn't embedded
 
 ### Checklists
 - First debugging steps: entitlements, the widget gallery, console logs, a manual reload, and the shared container
@@ -93,7 +93,8 @@ UserDefaults.standard.set(value, forKey: "key")
 
 ```swift
 struct Provider: TimelineProvider {
-    func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
+    // placeholder(in:) and getSnapshot(in:completion:) are also required
+    func getTimeline(in context: Context, completion: @escaping (Timeline<SimpleEntry>) -> Void) {
         // ✅ Read shared data here (a TimelineProvider can also make network requests)
         let data = fetchFromSharedDefaults()
 

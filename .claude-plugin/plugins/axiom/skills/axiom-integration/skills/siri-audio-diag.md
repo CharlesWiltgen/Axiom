@@ -12,7 +12,7 @@ Siri routes each request to exactly one path, and each path fails differently. I
 | "Pause", "next", "skip ahead 30 seconds", "play it slower" | `MPRemoteCommandCenter` / NowPlaying commands |
 | "What song is this?" (about *your* playback) | `MPNowPlayingInfoCenter` / NowPlaying metadata |
 | "Play X in AppName" — **Siri AI** | `AudioSearch` `IntentValueQuery` → `playAudio` schema intent |
-| "Play X in AppName" — **classic Siri** (iOS 26, no Apple Intelligence, AI off, unsupported language, EU iPhone or iPad), or on watchOS/tvOS | SiriKit `INPlayMediaIntent` handler (unverified for Siri AI on watchOS 27.3) |
+| "Play X in AppName" — **classic Siri** (iOS 26, no Apple Intelligence, Siri AI not turned on or waitlisted, unsupported language or region), or on watchOS/tvOS | SiriKit `INPlayMediaIntent` handler (unverified for Siri AI on watchOS and tvOS) |
 | An App Shortcut phrase | `AppShortcutsProvider` (its own Siri opt-in) |
 
 "Next track works but play this album fails" is consistent with the two taking different paths. It says nothing about whether SiriKit authorization was granted, or whether authorization is the cause.

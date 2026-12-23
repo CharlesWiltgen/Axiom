@@ -81,8 +81,10 @@ A contact lives in exactly one container. iCloud: one container, many groups, no
 ## Change Tracking
 
 ```swift
-store.currentHistoryToken  // Data? — save for incremental sync
+store.currentHistoryToken  // Data? — the store's token now, not the token of a fetch
 ```
+
+For incremental sync, save `CNFetchResult.currentHistoryToken` from the fetch itself. The methods that return a `CNFetchResult` are Objective-C only (Part 11).
 
 ## Change Notification
 
@@ -297,7 +299,7 @@ let keys = CNContactVCardSerialization.descriptorForRequiredKeys()
 
 # Part 7: ContactsUI
 
-## CNContactPickerViewController (iOS 9+)
+## CNContactPickerViewController
 
 Lets users pick contacts **without requiring app-level authorization**. App receives one-time snapshot.
 
@@ -341,9 +343,9 @@ func contactPicker(_ picker: CNContactPickerViewController,
 func contactPickerDidCancel(_ picker: CNContactPickerViewController) { }
 ```
 
-## CNContactViewController (iOS 9+)
+## CNContactViewController
 
-Display a single contact with three initialization modes:
+Display a single contact with three initialization modes. Fetch an existing contact with `CNContactViewController.descriptorForRequiredKeys()` in `keysToFetch`:
 
 ```swift
 // Existing contact
@@ -366,7 +368,7 @@ vcExisting.highlightProperty(withKey: CNContactPhoneNumbersKey, identifier: nil)
 
 # Part 8: Contact Access Button
 
-SwiftUI component for privacy-conscious contact access.
+SwiftUI component for privacy-conscious contact access. One match: a tap grants access to it. Several matches: a tap opens a view to choose from them. Status `.denied`: it prompts to allow access. Status `.authorized`: it doesn't appear.
 
 ```swift
 ContactAccessButton(queryString: searchText) { identifiers in
@@ -435,12 +437,14 @@ Enables apps to expose contacts to the system Contacts ecosystem from third-part
 
 1. **Main app** controls the extension via `ContactProviderManager`
 2. **Extension** enumerates contacts to the system
-3. Communication via **App Group** shared container
+3. The extension runs in its own process, so it reads data the app stored through an **App Group** container
 
 ## ContactProviderManager (Main App Only)
 
 ```swift
-let manager = try ContactProviderManager(domainIdentifier: "com.myapp.contacts")
+import ContactProvider
+
+let manager = try ContactProviderManager()  // DefaultContactProviderDomain, the only one it registers
 
 try await manager.enable()            // Async — may prompt user
 try await manager.disable()           // Deactivate
@@ -458,6 +462,7 @@ Provided contacts are read-only to other apps. People enable/disable each provid
 ## ContactProviderExtension Protocol
 
 ```swift
+import ContactProvider
 import ExtensionFoundation
 
 @main
@@ -570,7 +575,7 @@ func visit(_ event: CNChangeHistoryRemoveSubgroupFromGroupEvent)
 
 **Gotcha**: `enumeratorForChangeHistoryFetchRequest:error:` is **Objective-C only** — unavailable in Swift.
 
-**Token expiration**: Returns `DropEverything` + `Add` events for all contacts — same code handles full and incremental sync.
+**Token expiration**: Returns `DropEverything` + `Add` events for all contacts (and groups, with `includeGroupChanges`) — same code handles full and incremental sync.
 
 **Transaction authors**: Use reverse-domain notation (bundle identifier). Filters results but doesn't provide attribution.
 
@@ -602,10 +607,10 @@ Error `userInfo` provides: `affectedRecords`, `affectedRecordIdentifiers`, `keyP
 | API | iOS | macOS | watchOS | visionOS |
 |-----|-----|-------|---------|----------|
 | CNContactStore | ✓ | ✓ | ✓ | ✓ |
-| Limited access | ✓ | — | — | — |
-| CNContactPickerViewController | ✓ | Catalyst only | — | ✓ |
-| CNContactViewController | ✓ | Catalyst only | — | ✓ |
-| ContactAccessButton | ✓ | — | — | — |
+| Limited access (`.limited` status) | ✓ | Catalyst | ✓ | ✓ |
+| CNContactPickerViewController | ✓ | Catalyst; AppKit has `CNContactPicker` | — | ✓ |
+| CNContactViewController | ✓ | ✓ (an `NSViewController` with only a `contact` property) | — | ✓ |
+| ContactAccessButton | ✓ | Catalyst | — | — |
 | contactAccessPicker | ✓ | — | — | — |
 | ContactProvider | ✓ | — | — | — |
 | CNChangeHistoryFetchRequest | ✓ | ✓ | ✓ | ✓ |

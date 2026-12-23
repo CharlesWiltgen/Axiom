@@ -60,7 +60,7 @@ struct NotesApp: App {
 
 - An unregistered dependency traps inside the wrapper's getter. `try` can't catch it. Registering in `App.init()` costs nothing up front: `add(dependency:)` takes an autoclosure that registration doesn't evaluate. `@Dependency(default:)` is only for a service that may genuinely be absent; never use it to skip registration, and never let the default build a second instance of a store the app also uses, or the intent writes to a copy the app never sees.
 - `@Dependency` is resolved on `AppIntent`, `IntentValueQuery`, and `DynamicOptionsProvider`, so on `EntityQuery`. On an `AppEntity` or `AppEnum`, `@Dependency` doesn't resolve (`unknown attribute 'Dependency'`); spelled `@AppDependency` it compiles and is never prepared. Move data access into the query.
-- The value must be `Sendable`. An `@Observable final class` store isn't; make it `@MainActor @Observable final class` or an `actor`, or the intent fails to compile with `Stored property '_store' … contains non-Sendable type`. Register a `@MainActor` store by reading it into a local first (`let db = NoteDatabase.shared`, then `add(dependency: db)`): its `static let shared` inside the `@Sendable` autoclosure warns in Swift 6 (`main actor-isolated static property 'shared' can not be referenced from a Sendable closure`).
+- The value must be `Sendable`. An `@Observable final class` store isn't; make it `@MainActor @Observable final class` or an `actor`, or the intent fails to compile in Swift 6 mode with `stored property '_store' of 'Sendable'-conforming struct … contains non-Sendable type` (a warning in Swift 5 mode). Register a `@MainActor` store by reading it into a local first (`let db = NoteDatabase.shared`, then `add(dependency: db)`): its `static let shared` inside the `@Sendable` autoclosure warns in Swift 6 (`main actor-isolated static property 'shared' can not be referenced from a Sendable closure`).
 - An extension that vends intents registers in its own one-time setup.
 
 ## Running perform()
@@ -94,7 +94,7 @@ func perform() async throws -> some IntentResult { .result(value: order) }
 func perform() async throws -> some IntentResult & ReturnsValue<OrderEntity> { .result(value: order) }
 ```
 
-Measured on Xcode 27.3: the undeclared form exports no `outputType` in `Metadata.appintents/extract.actionsdata`; `ReturnsValue<Int>` does. Declare only the markers you use (`ReturnsValue`, `ProvidesDialog`, `OpensIntent`, `ShowsSnippetView`, `ShowsSnippetIntent`), and every `.result(value:)` needs `ReturnsValue<T>` whatever else the signature declares: `some IntentResult & ProvidesDialog` returning `.result(value:dialog:)` compiles too.
+Measured on Xcode 27.3: the undeclared form exports no `outputType` in `Metadata.appintents/extract.actionsdata`; `ReturnsValue<Int>` does. Declare only the markers you use (`ReturnsValue`, `ProvidesDialog`, `OpensIntent`, `ShowsSnippetView`, `ShowsSnippetIntent`), and every `.result(value:)` needs `ReturnsValue<T>` whatever else the signature declares: `some IntentResult & ProvidesDialog` returning `.result(value:dialog:)` compiles too. An undeclared `.result(dialog:)` exports no dialog flag either (`outputFlags` 0, against 4 with `ProvidesDialog`).
 
 ```swift
 // ❌ LocalizedError: Siri and Shortcuts show a generic failure
@@ -177,7 +177,7 @@ enum CabinClass: String, AppEnum {
 
 A successful build can export no App Intents metadata. The system then has none of the app's intents, and Siri declines every request to the app (observed: "<App> doesn't support that.", "I can't plan meals in <App>."). Before testing a build, confirm `MyApp.app/Metadata.appintents/extract.actionsdata` exists (macOS: `Contents/Resources/Metadata.appintents/`). Check for the file, not the folder: it can exist holding only `Skills.skillsc`. Then confirm the file names each new intent type, and its `outputType` when it returns a value.
 
-- Missing, with `warning: Metadata extraction skipped, no AppIntents.framework dependency found` in the build log: Xcode 27.3 exported the metadata in all 48 Debug builds tested (clean, incremental and no-change, half signed for an iPad), but what triggers the skip is unknown, so keep the check. A clean build restores the metadata.
+- Missing, with `warning: Metadata extraction skipped, no AppIntents.framework dependency found` in the build log: Xcode 27.3 exported the metadata in all 48 Debug builds tested (clean, incremental and no-change, half signed for an iPad), so why a normal build hits it is unknown: keep the check. The extractor prints it when the linker's dependency file doesn't list `AppIntents.framework` (reproduced by running `appintentsmetadataprocessor` directly), so confirm the target links it. A clean build restored the metadata.
 - A failed build with `no AppIntents metadata have been exported` as an error: the metadata step rejected something. Fix that error first.
 
 ## Resources

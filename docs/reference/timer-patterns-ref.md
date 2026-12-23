@@ -1,6 +1,6 @@
 ---
 name: timer-patterns-ref
-description: Timer API reference — Timer, DispatchSourceTimer, Combine Timer.publish, AsyncTimerSequence, Task.sleep, LLDB debugging, and platform availability
+description: Timer API reference — Timer, DispatchSourceTimer, Combine Timer.publish, AsyncTimerSequence, Task.sleep, and LLDB debugging
 ---
 
 # Timer Patterns Reference
@@ -13,7 +13,6 @@ Use this reference when:
 - Looking up specific timer API syntax or parameters
 - Understanding the `DispatchSourceTimer` lifecycle state machine
 - Deciding between `Task.sleep` and a repeating timer
-- Checking platform availability for timer APIs
 - Debugging timer behavior with LLDB commands
 
 ## Example Prompts
@@ -24,7 +23,7 @@ Questions you can ask your assistant that will draw from this reference:
 - "How do I schedule a `DispatchSourceTimer` with leeway?"
 - "What RunLoop modes are available for `Timer`?"
 - "How do I run a repeating async timer with `AsyncTimerSequence`?"
-- "What's the platform availability for `AsyncTimerSequence`?"
+- "Why does my `DispatchSourceTimer` handler crash in a `@MainActor` class?"
 - "Why won't my selector-based `Timer` compile inside an `async` function?"
 
 ## What's Covered
@@ -38,7 +37,7 @@ Questions you can ask your assistant that will draw from this reference:
 ### DispatchSourceTimer
 - `makeTimerSource`, the `.strict` flag
 - `schedule` with `deadline` vs `wallDeadline`
-- Event handlers and breaking retain cycles before `cancel()`
+- Event handlers, `@Sendable` isolation, and how `cancel()` releases the handler
 - `activate`, `suspend`, `resume`, `cancel` and the state machine's crash rules
 - Leeway, and how it is clamped after the first fire
 
@@ -56,9 +55,8 @@ Questions you can ask your assistant that will draw from this reference:
 - One-shot delays vs repeating timers
 - Retry with exponential backoff
 
-### Debugging and Availability
+### Debugging
 - LLDB commands for `Timer`, `DispatchSourceTimer` and the run loop
-- Platform availability matrix
 
 ## Documentation Scope
 

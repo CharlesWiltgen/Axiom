@@ -8,7 +8,7 @@ apple_platforms: iOS (LiveCommunicationKit also on watchOS and visionOS)
 
 # CallKit & LiveCommunicationKit
 
-CallKit integrates your VoIP app with the system call UI — the full-screen incoming-call screen, the lock screen, Recents, Do Not Disturb, and audio routing. LiveCommunicationKit extends the model to Apple Watch and visionOS and powers default calling/dialer apps. IdentityLookup handles caller identification, blocking, and message filtering.
+CallKit integrates your VoIP app with the system call UI — the full-screen incoming-call screen, the lock screen, Recents, Do Not Disturb, and audio routing. LiveCommunicationKit is the newer Swift API for the same job, and the one Apple recommends for new work. IdentityLookup handles caller identification, blocking, and message filtering.
 
 Part of the **axiom-integration** suite (`skills/callkit-livecommunicationkit.md` and `skills/callkit-livecommunicationkit-ref.md`).
 
@@ -19,7 +19,7 @@ Use this skill when you're:
 - Wiring VoIP push notifications to the system call UI
 - Diagnosing "my app gets killed" / "VoIP pushes stopped arriving"
 - Fixing call audio that's silent, routed wrong, or doesn't start
-- Reaching Apple Watch / visionOS, or becoming a default calling/dialer app
+- Choosing between CallKit and LiveCommunicationKit, or becoming a default calling/dialer app
 - Identifying or blocking spam callers, or filtering messages
 
 ## Example Prompts
@@ -44,11 +44,11 @@ You configure the audio category, but CallKit activates the session. Start audio
 
 ### Fulfill every action
 
-System-initiated actions (`provider(_:perform:)` for answer/end/hold/mute/DTMF) must call `action.fulfill()` or `.fail()`, or the call gets stuck and times out.
+System-initiated actions (`provider(_:perform:)` for answer/end/hold/mute/DTMF) must call `action.fulfill()` or `.fail()`, or the action times out as failed, which may also end the call.
 
-### LiveCommunicationKit complements CallKit
+### LiveCommunicationKit for new work
 
-It's not a replacement — it expands the model to watchOS and visionOS and enables default calling (`com.apple.developer.calling-app`) and default dialer (`com.apple.developer.dialing-app`, EU) apps. Use CallKit on iOS as the baseline.
+Apple calls LiveCommunicationKit "the modern way to create communication apps" and suggests that apps using `CXProvider` move to it. CallKit is still supported, and both run on iOS, Mac Catalyst, watchOS and visionOS. Either one qualifies for a default calling app (`com.apple.developer.calling-app`). A default dialer app (`com.apple.developer.dialing-app`, EU) needs LiveCommunicationKit.
 
 ### Caller ID: bulk vs real-time
 
@@ -61,7 +61,7 @@ It's not a replacement — it expands the model to watchOS and visionOS and enab
 | Not reporting a call on a VoIP push that required a report | App killed, pushes cut off | Report in the push handler before `completion()`. On iOS 26.4+ the metadata delegate lets you skip pushes whose `mustReport` is `false`; the older delegate has no such signal, so report on every push |
 | Network work before reporting | Push times out | Report first, fetch after |
 | Activating `AVAudioSession` yourself | Silent / misrouted audio | Start audio in `provider(_:didActivate:)` |
-| Not fulfilling a `CXAction` | Stuck call | `fulfill()` / `fail()` every action |
+| Not fulfilling a `CXAction` | Action times out as failed, and the call may end | `fulfill()` / `fail()` every action |
 | VoIP push for non-call data | Same kill penalty | Use APNs / UserNotifications |
 | Expecting runtime lookups from a Call Directory | No live data | Use Live Caller ID Lookup |
 
@@ -73,6 +73,6 @@ It's not a replacement — it expands the model to watchOS and visionOS and enab
 
 ## Resources
 
-**WWDC**: 2016-230, 2019-707, 2020-10113
+**WWDC**: 2016-230, 2019-707, 2020-10113, 2026-226
 
 **Docs**: /callkit, /callkit/cxprovider, /callkit/cxcallcontroller, /callkit/cxproviderdelegate, /pushkit, /livecommunicationkit, /livecommunicationkit/conversationmanager, /identitylookup, /identitylookup/livecalleridlookupmanager

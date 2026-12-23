@@ -19,7 +19,7 @@
 - Setting up StoreKit testing configuration
 - Implementing subscription status tracking
 - Adding promotional offers or introductory offers
-- Server-side receipt validation
+- Server-side transaction validation
 - Family Sharing support
 
 ❌ **Do NOT use this skill for**:
@@ -41,7 +41,6 @@ Delete all IAP code and follow the testing-first workflow below. This reinforces
 - Validates that you understand the workflow
 - Catches product ID issues you might have missed
 - Builds muscle memory for future IAP implementations
-- Takes only 15-30 minutes for experienced developers
 
 ### Option B: Create .storekit Config Now (Acceptable with Caution)
 
@@ -79,7 +78,7 @@ Commit without `.storekit` configuration, test only in sandbox.
 The recommended workflow is to create `.storekit` configuration before writing any purchase code. This isn't arbitrary - it provides concrete benefits:
 
 **Immediate product ID validation**:
-- Typos caught in Xcode, not at runtime
+- Typos show up in the first local run, as products missing from the `Product.products(for:)` result (Xcode doesn't check ID strings at build time)
 - Product configuration visible in project
 - No App Store Connect dependency for testing
 
@@ -101,7 +100,7 @@ The recommended workflow is to create `.storekit` configuration before writing a
 
 ❓ **"I've done this before"** - Experience is valuable. The .storekit-first workflow makes experienced developers even more productive.
 
-❓ **"Time pressure"** - Creating .storekit takes 10-15 minutes. The time saved in iteration pays back immediately.
+❓ **"Time pressure"** - Creating .storekit is a small one-time step, and every later purchase test runs without App Store Connect.
 
 ### The Recommended Workflow
 
@@ -134,20 +133,20 @@ Before marking IAP implementation complete, **ALL** items must be verified:
 - [ ] Created `.storekit` configuration file with all products
 - [ ] Verified each product type renders correctly in StoreKit preview
 - [ ] Tested successful purchase flow for each product in Xcode
-- [ ] Tested purchase failure scenarios (insufficient funds, cancelled)
+- [ ] Tested purchase failure scenarios (simulated StoreKit errors, cancelled, Ask to Buy pending)
 - [ ] Tested restore purchases flow
 - [ ] For subscriptions: tested renewal, expiration, and upgrade/downgrade
 
 ### Phase 2: Architecture
 - [ ] Centralized StoreManager class exists (single source of truth)
-- [ ] StoreManager is ObservableObject (SwiftUI) or uses NotificationCenter
+- [ ] StoreManager is observable (`@Observable` or `ObservableObject`), with one instance shared by every view
 - [ ] Transaction observer listens for updates via `Transaction.updates`
 - [ ] All transaction verification uses `VerificationResult`
 - [ ] All transactions call `.finish()` after entitlement granted
 - [ ] Product loading happens at app launch or before displaying store
 
 ### Phase 3: Purchase Flow
-- [ ] Purchase uses `purchase(confirmIn:options:)` with UI context (a `UIScene` or a `UIViewController`)
+- [ ] Purchase uses `purchase(confirmIn:options:)` with UI context (a `UIScene` or a `UIViewController`), or SwiftUI's `purchase` environment action
 - [ ] Purchase handles all `Product.PurchaseResult` cases (success, userCancelled, pending)
 - [ ] Purchase verifies transaction signature before granting entitlement
 - [ ] Purchase stores transaction receipt/identifier for support
@@ -159,7 +158,7 @@ Before marking IAP implementation complete, **ALL** items must be verified:
 - [ ] Renewal info accessed for expiration, renewal date, offer status
 - [ ] Subscription views use ProductView or SubscriptionStoreView
 - [ ] Win-back offers implemented for expired subscriptions
-- [ ] Grace period and billing retry states handled
+- [ ] Grace period (still entitled) and billing retry (not entitled) states handled
 
 ### Phase 5: Restore & Sync
 - [ ] Restore purchases implemented (required by App Store Review)
@@ -176,10 +175,10 @@ Before marking IAP implementation complete, **ALL** items must be verified:
 - [ ] Refund notifications handled (via App Store Server Notifications)
 
 ### Phase 7: Testing & Validation
-- [ ] Unit tests verify purchase logic with mocked Product/Transaction
+- [ ] Unit tests verify purchase logic with a mock store that returns your own value types (`Product` and `Transaction` can't be constructed)
 - [ ] Unit tests verify subscription status determination
 - [ ] Integration tests with StoreKit configuration pass
-- [ ] Sandbox testing with real Apple ID completed
+- [ ] Sandbox testing with a Sandbox Apple Account completed
 - [ ] TestFlight testing completed before production release
 
 ---
@@ -217,8 +216,10 @@ Price: $4.99
 Product ID: com.yourapp.pro_monthly
 Reference Name: Pro Monthly
 Price: $9.99/month
-Subscription Group ID: pro_tier
+Subscription Group: Pro Tier
 ```
+
+The group's name is not its ID. APIs that take a `groupID` need the identifier assigned to the group; read it from `product.subscription?.subscriptionGroupID` or App Store Connect.
 
 ### Test Immediately
 
@@ -298,12 +299,10 @@ extension StoreManager {
 ```swift
 extension StoreManager {
     func listenForTransactions() -> Task<Void, Never> {
-        // `Task.detached` because `StoreManager` is @MainActor. The loop
-        // suspends between updates, so it would not block the UI on main
-        // either — detaching just keeps the main actor free between updates.
-        // The `await self?.handleTransaction` call hops back to main where
-        // needed. In Swift 6.2+, you can keep the loop on a regular `Task {}`
-        // if `handleTransaction` is marked `@concurrent`.
+        // `Task.detached` runs the loop off the main actor, and
+        // `await self?.handleTransaction` hops back to it. A regular `Task {}`
+        // also works: the loop suspends between updates, so it doesn't block
+        // the UI.
         Task.detached { [weak self] in
             // Listen for ALL transaction updates
             for await verificationResult in Transaction.updates {
@@ -332,7 +331,7 @@ extension StoreManager {
 }
 ```
 
-**Why detached**: Transaction listener runs independently of view lifecycle
+**Why it lives in StoreManager**: The listener must start at launch and outlive any single view. `Transaction.updates` delivers unfinished transactions once, right after launch.
 
 ---
 
@@ -374,7 +373,7 @@ extension StoreManager {
             return false
 
         case .pending:
-            // Purchase requires action (Ask to Buy, payment issue)
+            // Purchase requires customer action (such as Ask to Buy approval)
             // Will be delivered via Transaction.updates when approved
             return false
 
@@ -414,16 +413,15 @@ func purchase(
     _ product: Product,
     confirmIn scene: UIWindowScene,
     accountToken: UUID
-) async throws -> Bool {
-    // Purchase with appAccountToken for server-side association
-    let result = try await product.purchase(
+) async throws -> Product.PurchaseResult {
+    // Purchase with appAccountToken for server-side association.
+    // Handle the returned result as in purchase(_:confirmIn:) above.
+    try await product.purchase(
         confirmIn: scene,
         options: [
             .appAccountToken(accountToken)
         ]
     )
-
-    // ... handle result
 }
 ```
 
@@ -445,10 +443,9 @@ func handleTransaction(_ result: VerificationResult<Transaction>) async {
 
     case .unverified(let transaction, let error):
         // ❌ Transaction signature invalid
-        print("Unverified transaction: \(error)")
-        // DO NOT grant entitlement
-        // DO finish transaction to clear from queue
-        await transaction.finish()
+        print("Unverified transaction \(transaction.id): \(error)")
+        // DO NOT grant entitlement, and DO NOT finish: finishing tells the
+        // App Store that you delivered the content
     }
 }
 ```
@@ -462,12 +459,21 @@ func handleTransaction(_ result: VerificationResult<Transaction>) async {
 
 ```swift
 func grantEntitlement(for transaction: Transaction) async {
-    // Check transaction hasn't been revoked
+    // Switched to a subscription bundle (27 SDK): still entitled, because a new
+    // transaction for the same productID replaces this one
+    guard transaction.revocationReason != .upgradedToBundle else { return }
+
+    // Check transaction hasn't been refunded or revoked
     guard transaction.revocationDate == nil else {
-        print("Transaction was refunded")
+        print("Transaction was refunded or revoked")
         await revokeEntitlement(for: transaction.productID)
         return
     }
+
+    // Nothing to grant: replaced by a higher level of service, or already expired
+    // (an unfinished renewal can be redelivered long after its period ended)
+    guard !transaction.isUpgraded,
+          (transaction.expirationDate ?? .distantFuture) > Date() else { return }
 
     // Grant based on product type
     switch transaction.productType {
@@ -545,12 +551,15 @@ func isEntitled(to productID: String) async -> Bool {
 extension StoreManager {
     func checkSubscriptionStatus(for groupID: String) async -> Product.SubscriptionInfo.Status? {
         // Get subscription statuses for group
-        guard let statuses = try? await Product.SubscriptionInfo.status(for: groupID),
-              let current = statuses.first else {
+        // Empty if the customer never subscribed; several entries when they also
+        // have access through Family Sharing
+        guard let statuses = try? await Product.SubscriptionInfo.status(for: groupID) else {
             return nil
         }
 
-        return current
+        // Prefer a status that entitles the customer to service
+        return statuses.first { $0.state == .subscribed || $0.state == .inGracePeriod }
+            ?? statuses.first
     }
 }
 ```
@@ -569,11 +578,13 @@ func updateSubscriptionUI(for status: Product.SubscriptionInfo.Status) {
         showResubscribeOffer()
 
     case .inGracePeriod:
-        // Billing issue - show payment update prompt
+        // Billing issue, still entitled - keep access, show payment update prompt
+        showSubscribedContent()
         showUpdatePaymentPrompt()
 
     case .inBillingRetryPeriod:
-        // Apple retrying payment - maintain access
+        // Apple is retrying payment, but the customer isn't entitled to service:
+        // Transaction.currentEntitlements omits this state
         showBillingRetryMessage()
 
     case .revoked:
@@ -592,14 +603,17 @@ func updateSubscriptionUI(for status: Product.SubscriptionInfo.Status) {
 ```swift
 struct SubscriptionView: View {
     var body: some View {
-        SubscriptionStoreView(groupID: "pro_tier") {
+        // The subscription group's identifier, not its name
+        SubscriptionStoreView(groupID: "21376921") {
             // Marketing content
             VStack {
                 Image("premium-icon")
                 Text("Unlock all features")
             }
         }
-        .subscriptionStoreControlStyle(.prominentPicker)
+        .subscriptionStoreControlStyle(.prominentPicker) // iOS and macOS only
+        // Terms of Service and Privacy Policy buttons are hidden by default
+        .storeButton(.visible, for: .policies)
     }
 }
 ```
@@ -626,7 +640,8 @@ extension StoreManager {
 
 ```swift
 struct SettingsView: View {
-    @StateObject private var store = StoreManager()
+    // The app's one StoreManager, injected with .environmentObject(_:)
+    @EnvironmentObject private var store: StoreManager
 
     var body: some View {
         Button("Restore Purchases") {
@@ -649,8 +664,7 @@ struct SettingsView: View {
 ```swift
 extension StoreManager {
     func listenForTransactions() -> Task<Void, Never> {
-        // `Task.detached` keeps `Transaction.updates` off the main actor.
-        // See the equivalent listener earlier in this skill for the rationale.
+        // Replaces the Step 2 listener and handler
         Task.detached { [weak self] in
             for await verificationResult in Transaction.updates {
                 await self?.handleTransaction(verificationResult)
@@ -664,15 +678,19 @@ extension StoreManager {
             return
         }
 
-        // Check if transaction was refunded
-        if let revocationDate = transaction.revocationDate {
-            print("Transaction refunded on \(revocationDate)")
+        if transaction.revocationReason == .upgradedToBundle {
+            // Still entitled: a new transaction for the same productID replaces this one
+        } else if let revocationDate = transaction.revocationDate {
+            // Refunded, or revoked (Family Sharing, organization or group seat)
+            print("Transaction revoked on \(revocationDate)")
             await revokeEntitlement(for: transaction.productID)
         } else {
+            // Skips upgraded and expired transactions (Step 4)
             await grantEntitlement(for: transaction)
         }
 
         await transaction.finish()
+        await updatePurchasedProducts()
     }
 }
 ```
@@ -683,50 +701,73 @@ extension StoreManager {
 
 ### Mock Store Responses
 
+`Product` and `Transaction` have no accessible initializers, so a mock can't build them. Put your own value type at the boundary.
+
 ```swift
-@MainActor
-protocol StoreProtocol {
-    func products(for ids: [String]) async throws -> [Product]
-    func purchase(_ product: Product) async throws -> Product.PurchaseResult
+import StoreKit
+
+enum PurchaseOutcome {
+    case purchased(productID: String, finish: @Sendable () async -> Void)
+    case cancelled
+    case pending
 }
 
-// Production
 @MainActor
-final class StoreManager: StoreProtocol {
-    private let store: StoreProtocol
+protocol StoreProtocol {
+    func purchase(productID: String) async throws -> PurchaseOutcome
+}
+
+// Production: the only type that touches StoreKit
+@MainActor
+final class AppStoreClient: StoreProtocol {
+    private let scene: UIWindowScene
+
+    init(scene: UIWindowScene) {
+        self.scene = scene
+    }
+
+    func purchase(productID: String) async throws -> PurchaseOutcome {
+        guard let product = try await Product.products(for: [productID]).first else {
+            throw Product.PurchaseError.productUnavailable
+        }
+        switch try await product.purchase(confirmIn: scene) {
+        case .success(let verificationResult):
+            let transaction = try verificationResult.payloadValue
+            return .purchased(productID: transaction.productID) { await transaction.finish() }
+        case .pending:
+            return .pending
+        case .userCancelled:
+            return .cancelled
+        @unknown default:
+            return .cancelled
+        }
+    }
+}
+
+@MainActor
+final class StoreManager {
+    private let store: any StoreProtocol
     private(set) var purchasedProductIDs: Set<String> = []
 
-    init(store: StoreProtocol) {
+    init(store: any StoreProtocol) {
         self.store = store
     }
 
-    func products(for ids: [String]) async throws -> [Product] {
-        try await store.products(for: ids)
-    }
-
-    func purchase(_ product: Product) async throws -> Product.PurchaseResult {
-        let result = try await store.purchase(product)
-        if case .success(let verificationResult) = result,
-           let transaction = try? verificationResult.payloadValue {
-            purchasedProductIDs.insert(transaction.productID)
-            await transaction.finish()
+    func purchase(productID: String) async throws {
+        if case .purchased(let id, let finish) = try await store.purchase(productID: productID) {
+            purchasedProductIDs.insert(id)
+            await finish()
         }
-        return result
     }
 }
 
 // Testing
 @MainActor
 final class MockStore: StoreProtocol {
-    var mockProducts: [Product] = []
-    var mockPurchaseResult: Product.PurchaseResult?
+    var outcome: PurchaseOutcome = .cancelled
 
-    func products(for ids: [String]) async throws -> [Product] {
-        mockProducts
-    }
-
-    func purchase(_ product: Product) async throws -> Product.PurchaseResult {
-        mockPurchaseResult ?? .userCancelled
+    func purchase(productID: String) async throws -> PurchaseOutcome {
+        outcome
     }
 }
 ```
@@ -734,40 +775,55 @@ final class MockStore: StoreProtocol {
 ### Test Purchase Logic
 
 ```swift
-@Test @MainActor func testSuccessfulPurchase() async throws {
-    let mockStore = MockStore()
-    let manager = StoreManager(store: mockStore)
+import Testing
 
-    // Given: Mock successful purchase
-    mockStore.mockPurchaseResult = .success(.verified(mockTransaction))
+@Test @MainActor func successfulPurchaseUnlocksProductAndFinishes() async throws {
+    try await confirmation("transaction finished") { finished in
+        let store = MockStore()
+        store.outcome = .purchased(productID: "com.yourapp.premium") { finished() }
+        let manager = StoreManager(store: store)
 
-    // When: Purchase product
-    let result = try await manager.purchase(mockProduct)
+        try await manager.purchase(productID: "com.yourapp.premium")
 
-    // Then: Purchase succeeded and the entitlement was recorded
-    guard case .success = result else {
-        Issue.record("Expected a successful purchase")
-        return
+        #expect(manager.purchasedProductIDs == ["com.yourapp.premium"])
     }
-    #expect(manager.purchasedProductIDs.contains("com.app.premium"))
 }
 
-@Test @MainActor func testCancelledPurchase() async throws {
-    let mockStore = MockStore()
-    let manager = StoreManager(store: mockStore)
+@Test @MainActor func cancelledPurchaseUnlocksNothing() async throws {
+    let manager = StoreManager(store: MockStore())
 
-    // Given: User cancels
-    mockStore.mockPurchaseResult = .userCancelled
+    try await manager.purchase(productID: "com.yourapp.premium")
 
-    // When: Purchase product
-    let result = try await manager.purchase(mockProduct)
-
-    // Then: No entitlement granted
-    guard case .userCancelled = result else {
-        Issue.record("Expected a cancelled purchase")
-        return
-    }
     #expect(manager.purchasedProductIDs.isEmpty)
+}
+```
+
+### Test Against the StoreKit Configuration
+
+For real `Product` and `Transaction` values, drive the `.storekit` file with `SKTestSession`. Every session controls one shared test environment, so run these tests serially.
+
+```swift
+import StoreKit
+import StoreKitTest
+import Testing
+
+@Suite(.serialized)
+@MainActor
+struct StoreKitConfigurationTests {
+    @Test func premiumPurchaseIsEntitled() async throws {
+        let session = try SKTestSession(configurationFileNamed: "Products")
+        session.resetToDefaultState()
+        session.clearTransactions()
+        session.disableDialogs = true
+
+        try await session.buyProduct(identifier: "com.yourapp.premium")
+
+        var entitled: Set<String> = []
+        for await result in Transaction.currentEntitlements {
+            entitled.insert(try result.payloadValue.productID)
+        }
+        #expect(entitled == ["com.yourapp.premium"])
+    }
 }
 ```
 
@@ -799,7 +855,7 @@ let result = try await product.purchase(confirmIn: scene)
 **If you're in this situation**: See "Already Wrote Code Before Creating .storekit Config?" section above for your options (A, B, or C).
 
 **Why .storekit-first is better**:
-- Product ID typos caught in Xcode, not at runtime
+- Product ID typos show up in the first local run
 - Faster iteration without network requests
 - Teammates can test locally
 - Documents product structure in code
@@ -811,11 +867,11 @@ let result = try await product.purchase(confirmIn: scene)
 ```swift
 // ❌ WRONG: Purchase calls scattered throughout app
 Button("Buy") {
-    try await product.purchase()  // In view 1
+    Task { try await product.purchase() }  // In view 1
 }
 
 Button("Subscribe") {
-    try await subscriptionProduct.purchase()  // In view 2
+    Task { try await subscriptionProduct.purchase() }  // In view 2
 }
 ```
 
@@ -825,8 +881,8 @@ Button("Subscribe") {
 
 ```swift
 // ❌ WRONG: Never calling finish()
-func handleTransaction(_ transaction: Transaction) {
-    grantEntitlement(for: transaction)
+func handleTransaction(_ transaction: Transaction) async {
+    await grantEntitlement(for: transaction)
     // Missing: await transaction.finish()
 }
 ```
@@ -837,8 +893,8 @@ func handleTransaction(_ transaction: Transaction) {
 
 ```swift
 // ❌ WRONG: Using unverified transaction
-for await transaction in Transaction.all {
-    grantEntitlement(for: transaction)  // Unsafe!
+for await result in Transaction.all {
+    await grantEntitlement(for: result.unsafePayloadValue)  // Skips verification!
 }
 ```
 
@@ -848,19 +904,19 @@ for await transaction in Transaction.all {
 
 ```swift
 // ❌ WRONG: Only handling purchases in purchase() method
-func purchase() {
+func purchase() async throws {
     let result = try await product.purchase()
-    // What about pending purchases, family sharing, restore?
+    // What about Ask to Buy approvals, purchases on other devices, refunds?
 }
 ```
 
-✅ **Correct**: Listen to `Transaction.updates` for ALL transaction sources.
+✅ **Correct**: Also listen to `Transaction.updates`. It delivers transactions from outside `purchase()`; a purchase that succeeds on this device comes back through `.success` instead, so you need both.
 
 ### ❌ Not Implementing Restore
 
 ```swift
 // ❌ WRONG: No restore button
-// App Store will REJECT your app!
+// Guideline 3.1.1 requires a restore mechanism for restorable purchases
 ```
 
 ✅ **Correct**: Provide visible "Restore Purchases" button in settings.
@@ -903,15 +959,15 @@ rg "AppStore\.sync|Transaction\.all" --type swift
 
 ### Sandbox Testing
 
-- [ ] Real Apple ID sandbox purchases complete
+- [ ] Purchases complete with a Sandbox Apple Account (created in App Store Connect; not your own Apple Account)
 - [ ] TestFlight beta testers confirm purchase flows work
 - [ ] Server-side validation works (if using backend)
 
 ### App Store Connect Submission (see **axiom-shipping** (skills/app-store-submission.md) for full checklist)
 
 - [ ] **Review screenshot uploaded** for each IAP product (shows purchase UI — review-only, not on App Store)
-- [ ] **IAP products attached to this version** (first submission: App Version → In-App Purchases section → Select → checkbox each product)
-- [ ] **Terms of Use + Privacy Policy links on purchase screen** (required by DPLA Schedule 2; `SubscriptionStoreView` handles this automatically)
+- [ ] **IAP products added to the submission** (product page → Add for Review; the first product of each type must go in with a new app version, and a new subscription with its subscription group)
+- [ ] **Terms of Use + Privacy Policy links in the app** (DPLA Schedule 2 §3.8(b) requires them to be accessible in the app; the purchase screen is the best place). `SubscriptionStoreView` hides its policy buttons by default: add `.storeButton(.visible, for: .policies)`, or set a destination with `.subscriptionStorePolicyDestination(url:for:)`
 - [ ] Subscription title, length and price (per unit where appropriate) shown clearly next to the subscribe button (DPLA Schedule 2 §3.8(b))
 
 ---
