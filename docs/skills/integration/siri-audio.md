@@ -8,7 +8,7 @@ apple_platforms: iOS 27+ (Audio schema domain, not watchOS or tvOS); in-app Siri
 
 # Siri for Audio Apps
 
-This skill helps your assistant make "play X in MyApp" work with Siri in a music, podcast, audiobook, radio, ambient-sound, or news-brief app, for both kinds of Siri: Siri AI, the new Siri in iOS 27 built on Apple Intelligence, and classic Siri, which every other user still has (iOS 26, devices without Apple Intelligence, Apple Intelligence turned off, Apple Watch, and Apple TV). It covers which of Siri's three paths into your app to build, in what order, and how to keep a successful build from shipping a feature that never plays anything.
+This skill helps your assistant make "play X in MyApp" work with Siri in a music, podcast, audiobook, radio, ambient-sound, or news-brief app, for both kinds of Siri: Siri AI, the new Siri in iOS 27 built on Apple Intelligence, and classic Siri, which every other user still has (iOS 26, devices without Apple Intelligence, Apple Intelligence turned off, languages and regions Siri AI doesn't support yet, and Apple TV). The Audio schemas don't exist on Apple Watch either, so an audio app builds the classic path there too, though whether Siri AI on Apple Watch uses that path hasn't been confirmed. The skill covers which of Siri's three paths into your app to build, in what order, and how to keep a successful build from shipping a feature that never plays anything.
 
 Part of the **axiom-integration** suite (`skills/siri-audio.md`).
 
@@ -34,7 +34,7 @@ Use this skill when you're:
 - **Three paths** – The Audio schema domain (iOS 27) for Siri AI, SiriKit's `INPlayMediaIntent` for classic Siri, and Now Playing commands for "pause" and "next" while your app is the current player, plus which users take each path
 - **Build order** – Now Playing commands, schema entities with searchable queries, a query that resolves Siri's `AudioSearch` requests, the `playAudio` intent, the other audio intents, indexing and context, then SiriKit, each testable before you start the next
 - **Search that survives Siri's phrasing** – Search the spoken query as given, strip Siri's own words only when that finds nothing, and answer "play something" with favorites, recents, or the current queue
-- **SiriKit setup** – The in-app handler and its multiple-scene requirement, the Info.plist keys, the Siri entitlement, and when to request Siri authorization
+- **SiriKit setup** – The in-app handler and its multiple-scene requirement, the Intents extension Apple Watch needs instead, the Info.plist keys, the Siri entitlement, and when to request Siri authorization
 - **Cold-start safety** – How to keep queries and intents working when Siri runs them before your app has a window
 - **Testing ladder** – Build, AppIntentsTesting, direct query tests, Shortcuts, Spotlight, then both kinds of Siri, with the app running and killed
 
@@ -52,4 +52,4 @@ Use this skill when you're:
 
 **WWDC**: 2026-343, 2026-240, 2026-345, 2020-10060
 
-**Docs**: /appintents/app-schema-domain-audio, /appintents/integrating-your-music-app-with-apple-intelligence, /mediaintents/responding-to-audio-search-and-playback-requests, /sirikit/improving-siri-media-interactions-and-app-selection, /sirikit/requesting-authorization-to-use-siri
+**Docs**: /appintents/app-schema-domain-audio, /appintents/integrating-your-music-app-with-apple-intelligence, /mediaintents/responding-to-media-search-and-playback-requests, /sirikit/improving-siri-media-interactions-and-app-selection, /sirikit/requesting-authorization-to-use-siri

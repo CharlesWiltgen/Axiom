@@ -65,4 +65,4 @@ This page documents the `siri-audio-diag` diagnostic skill (in the `axiom-integr
 
 **WWDC**: 2026-343, 2026-240, 2020-10060
 
-**Docs**: /mediaintents/responding-to-audio-search-and-playback-requests, /sirikit/requesting-authorization-to-use-siri, /sirikit/dispatching-intents-to-handlers, /appintentstesting
+**Docs**: /mediaintents/responding-to-media-search-and-playback-requests, /sirikit/requesting-authorization-to-use-siri, /sirikit/dispatching-intents-to-handlers, /appintentstesting

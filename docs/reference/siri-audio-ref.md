@@ -59,8 +59,8 @@ Questions you can ask your assistant that will draw from this reference:
 - Gating App Shortcuts for a deployment target below iOS 27
 
 ### SiriKit Media
-- `INPlayMediaIntent` and `INPlayMediaIntentHandling` in the app
-- `INIntentsSupported`, `INSupportedMediaCategories`, the Siri entitlement, and `NSSiriUsageDescription`
+- `INPlayMediaIntent` and `INPlayMediaIntentHandling` in the app, or in an Intents extension on watchOS
+- `INIntentsSupported` and `INSupportedMediaCategories` for the app, `IntentsSupported` and `SupportedMediaCategories` for an Intents extension, the Siri entitlement, and `NSSiriUsageDescription`
 - `INPreferences` authorization, and what `siriAuthorizationStatus()` does not report
 - `INMediaSearch` fields and Apple's measured mix of request shapes
 - App Selection (Siri choosing your app when the user doesn't name it): donations, `INMediaUserContext`, Spotlight, and vocabulary

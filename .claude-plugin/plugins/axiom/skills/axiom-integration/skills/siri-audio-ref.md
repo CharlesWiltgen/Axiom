@@ -7,7 +7,7 @@ The Audio schema path does not replace SiriKit media: in the 27.3 SDK the SiriKi
 
 ## Part 1 — Audio Schema Domain `OS27`
 
-**Platforms**: OS27, not watchOS/tvOS (`@available(anyAppleOS 27.0, *) @available(watchOS, unavailable) @available(tvOS, unavailable)`). `AudioSearch` itself exists on all platforms. Deployment target below 27: put that full attribute on every schema type, union, and query — builds clean at a 26.0 target. `@available(iOS 27.0, *)` alone fails in any target that also builds for watchOS (`'audio' is unavailable in watchOS`), tvOS, or macOS.
+**Platforms**: OS27, not watchOS/tvOS. `AudioSearch` itself exists on all platforms. Deployment target below 27: put `@available(iOS 27.0, macOS 27.0, visionOS 27.0, *)` on every schema type, union, and query. A target that also builds for watchOS or tvOS, at any deployment target, needs all of them inside `#if !os(watchOS) && !os(tvOS)` as well; without it the build fails with `'audio' is unavailable in watchOS`, and `@available(watchOS, unavailable)` instead still fails (`cannot find type 'IndexedEntity' in scope`). `@available(iOS 27.0, *)` alone also fails on macOS, and `@available(anyAppleOS 27, *)` builds with two warnings per schema property and parameter (`setter cannot be more available than enclosing scope`, Xcode 27.3).
 
 The schema path needs **no** Siri capability, `NSSiriUsageDescription`, or `requestSiriAuthorization` — those are SiriKit's (Part 2). Apple's music sample ships an empty entitlements file and declares only `UIBackgroundModes` `audio`.
 
@@ -69,7 +69,7 @@ Note the `title` asymmetry: `songCollection.title` and every audiobook member ar
 
 ### Enums
 
-Write `enum X: String` (the macro adds `AppEnum`) and give every case a `caseDisplayRepresentations` entry — without it, `error: type 'X' does not conform to protocol 'CaseDisplayRepresentable'`.
+Write `enum X: String` (the macro adds `AppEnum`) and give every case a `caseDisplayRepresentations` entry — without it, `error: protocol 'CaseDisplayRepresentable' requires 'caseDisplayRepresentations' to be available in iOS 27.0 and newer`.
 
 | Schema | Required cases |
 |---|---|
@@ -95,7 +95,7 @@ Every `audioEntity`/`target` parameter and the `recognizeAudio` result is the un
 
 Each union case, `addToPlaylist.playlist`, and `warmupAudioQueueResult` must be resolvable:
 
-> `AppSchemaIntent 'PlayAudioIntent' requires UnionValue case 'SongEntity' to conform to 'IndexedEntity', 'UniqueAppEntity', 'TransientAppEntity', provide a default 'EntityStringQuery', or provide an 'IntentValueQuery'`
+> `AppSchemaIntent 'audio.playAudio' requires @UnionValue case 'SongEntity' to conform to 'IndexedEntity', 'UniqueAppEntity', 'TransientAppEntity', provide a default 'EntityStringQuery', or provide an 'IntentValueQuery'`
 
 - Satisfied by: `IndexedEntity` on the entity, a `defaultQuery` that is an `EntityStringQuery`, or an `IntentValueQuery` **whose result is that entity type**.
 - **Not satisfied** by an `IntentValueQuery` over `AudioSearch` that returns the union — that query feeds Siri's search but counts for none of the cases. Each entity still needs its own path.
@@ -335,7 +335,7 @@ Apple's sample instead extends the entity's own query (`extension SongQuery: Int
 
 - `IndexedEntity` + `CSSearchableIndex.indexAppEntities(_:)` puts entities in the Spotlight semantic index, so Siri matches by meaning. Keep it current: index on add, update when display-representation properties change, delete on removal; adopt `IndexedEntityQuery` (`reindexEntities(for:indexDescription:)`, `reindexAllEntities(indexDescription:)`) unless Core Spotlight-level reindexing already exists.
 - Large, server-side, or fast-changing catalogs: skip indexing those types and rely on the `AudioSearch` query.
-- iOS 27 release notes (181763422, under Resolved Issues) describe a 10 MB cumulative limit per `AppEntity` instance, child properties included, with a crash when exceeded. Treat it as a hard ceiling: identifiers in entities, artwork fetched on demand.
+- iOS 27 release notes (181763422, under Resolved Issues) describe a 10 MB cumulative limit per `AppEntity` instance, child properties included; past it your app "might crash", and the exception is logged. Treat it as a hard ceiling: identifiers in entities, artwork fetched on demand.
 - macOS 27 release note (177198033): "If you adopt the Audio App Schema domain, you might have trouble playing your content using Siri. Workaround: Adopt an IntentValueQuery that takes the AudioSearch input, or index your entities in Spotlight."
 
 ### Context for Siri beyond search
@@ -353,7 +353,7 @@ Entity annotations cannot use `TransientAppEntity` — annotated entities need p
 
 ### App Shortcuts with a deployment target below 27
 
-An `AppShortcut` for a schema intent can be gated inside `appShortcuts` with `if #available(iOS 27.0, *) { … }`. At a 26.0 deployment target this builds, and the exported shortcut carries an iOS 27.0 availability annotation; without the check the build fails with `'PlayAudioIntent' is only available in iOS 27.0 or newer`. Older-OS runtime behavior was not measured.
+An `AppShortcut` for a schema intent can be gated inside `appShortcuts` with `if #available(iOS 27.0, macOS 27.0, visionOS 27.0, *) { … }` (`iOS 27.0, *` alone fails on macOS and visionOS). At a 26.0 deployment target this builds, and the exported shortcut carries an iOS 27.0 availability annotation; without the check the build fails with `'PlayAudioIntent' is only available in iOS 27.0 or newer`. Older-OS runtime behavior was not measured.
 
 ### Build error → fix
 
@@ -368,27 +368,29 @@ An `AppShortcut` for a schema intent can be gated inside `appShortcuts` with `if
 | `… requires type of parameter 'audioEntity' to be a @UnionValue with cases limited to the types @AppEntity(schema: .audio.song), …` | `@UnionValue` enum whose cases are all Audio-schema entities |
 | `AppSchemaIntent 'audio.warmupAudioQueue' requires that 'perform()' must return @AppEntity(schema: .audio.warmupAudioQueueResult)` | Return your warmup result entity |
 | `AppSchemaIntent 'audio.recognizeAudio' requires that 'perform()' must return an array of a @UnionValue with cases limited to the types …` | Return `[AudioItem]` |
-| `… requires UnionValue case 'X' to conform to 'IndexedEntity', 'UniqueAppEntity', 'TransientAppEntity', provide a default 'EntityStringQuery', or provide an 'IntentValueQuery'` | See Resolvability |
+| `… requires @UnionValue case 'X' to conform to 'IndexedEntity', 'UniqueAppEntity', 'TransientAppEntity', provide a default 'EntityStringQuery', or provide an 'IntentValueQuery'` | See Resolvability |
 | `Type 'X' is missing case 'Z' required by AppSchemaEnum 'audio.Y'` | Add the case |
-| `type 'X' does not conform to protocol 'CaseDisplayRepresentable'` (Swift) | Add `caseDisplayRepresentations` |
+| `protocol 'CaseDisplayRepresentable' requires 'caseDisplayRepresentations' to be available in iOS 27.0 and newer` (Swift) | Add `caseDisplayRepresentations` |
 | `'self' used before all stored properties are initialized` (Swift, schema entity init) | Assign non-schema properties, including `id`, first |
 | `'AudioStartingIntent' is deprecated: renamed to 'AudioPlaybackIntent'` (Swift warning) | Drop the conformance or use `AudioPlaybackIntent` |
 
 ## Part 2 — SiriKit Media Intents (Classic Siri)
 
-**Platforms**: iOS, iPadOS, watchOS, tvOS, visionOS; **not macOS** (`API_UNAVAILABLE(macos)`). On watchOS and tvOS this is the only "play X" path — the Audio schemas don't exist there.
+**Platforms**: iOS, iPadOS, watchOS, tvOS, visionOS; **not macOS** (`API_UNAVAILABLE(macos)`). On watchOS and tvOS this is the only path for an open-ended "play X" — the Audio schemas don't exist there. App Shortcuts cover only your fixed phrases on watchOS, and Apple's Human Interface Guidelines list them as not supported in tvOS.
 
 ### Setup
 
 | Piece | Value |
 |---|---|
 | Capability | Siri → entitlement `com.apple.developer.siri` |
-| `INIntentsSupported` (Info.plist) | `INPlayMediaIntent` (plus `INAddMediaIntent`, `INUpdateMediaAffinityIntent`, `INSearchForMediaIntent` if handled) — Xcode's target General → Supported Intents |
-| `INSupportedMediaCategories` | at least one of `INMediaCategoryMusic`, `INMediaCategoryPodcasts`, `INMediaCategoryAudiobooks`, `INMediaCategoryRadio`, `INMediaCategoryVideo`, `INMediaCategoryGeneral` (sound effects, white noise). "To opt in to Siri media control, you must choose at least one category" |
+| `INIntentsSupported` (app's Info.plist; not watchOS) | `INPlayMediaIntent` (plus `INAddMediaIntent`, `INUpdateMediaAffinityIntent`, `INSearchForMediaIntent` if handled) — Xcode's target General → Supported Intents |
+| `INSupportedMediaCategories` (app's Info.plist; not watchOS) | at least one of `INMediaCategoryMusic`, `INMediaCategoryPodcasts`, `INMediaCategoryAudiobooks`, `INMediaCategoryRadio`, `INMediaCategoryVideo`, `INMediaCategoryGeneral` (sound effects, white noise). "To opt in to Siri media control, you must choose at least one category" |
+| `IntentsSupported`, `SupportedMediaCategories` (Intents extension's Info.plist, under `NSExtension` > `NSExtensionAttributes`) | The same intents and categories, for an Intents extension. watchOS needs these instead of the two app keys above |
 | `NSSiriUsageDescription` | Required — the string shown in the authorization alert |
 | `SRResearchDataGeneration` | Optional `NO` — stops SensorKit research apps collecting Face Metrics while your SiriKit app is in use |
 | Authorization | `INPreferences.requestSiriAuthorization(_:)` from the iOS app at a moment that explains why |
-| Handler location | **In the app**: `UIApplicationDelegate.application(_:handlerFor:)`; SwiftUI via `@UIApplicationDelegateAdaptor`. **Only invoked in apps that support multiple scenes** (`UIApplicationSupportsMultipleScenes`). Handle playback in the app: an Intents extension is a separate short-lived process with no access to your player |
+| Handler location (iOS, iPadOS, tvOS, visionOS) | **In the app**: `UIApplicationDelegate.application(_:handlerFor:)`; SwiftUI via `@UIApplicationDelegateAdaptor`. On iOS and iPadOS, **only invoked in apps that support multiple scenes** (`UIApplicationSupportsMultipleScenes`). Handle playback in the app: an Intents extension is a separate short-lived process with no access to your player |
+| Handler location (watchOS) | **In an Intents extension**: `UIApplicationDelegate` is unavailable there. Return the handler from your `INExtension` subclass's `handler(for:)`, and respond `.continueInApp` to pass playback to the app (`.handleInApp` is unavailable on watchOS) |
 
 ### Authorization facts
 
@@ -452,6 +454,6 @@ Siri sends "pause", "next track", "skip ahead 30 seconds", "play it slower" to t
 
 **WWDC**: 2026-343, 2026-240, 2026-345, 2026-312, 2020-10060
 
-**Docs**: /appintents/app-schema-domain-audio, /appintents/integrating-your-music-app-with-apple-intelligence, /mediaintents/responding-to-audio-search-and-playback-requests, /mediaintents/audiosearch, /appintents/intentvaluequery, /appintents/relevantentities, /sirikit/improving-siri-media-interactions-and-app-selection, /sirikit/requesting-authorization-to-use-siri, /sirikit/dispatching-intents-to-handlers, /intents/inplaymediaintent
+**Docs**: /appintents/app-schema-domain-audio, /appintents/integrating-your-music-app-with-apple-intelligence, /mediaintents/responding-to-media-search-and-playback-requests, /mediaintents/audiosearch, /appintents/intentvaluequery, /appintents/relevantentities, /sirikit/improving-siri-media-interactions-and-app-selection, /sirikit/requesting-authorization-to-use-siri, /sirikit/dispatching-intents-to-handlers, /intents/inplaymediaintent
 
 **Skills**: skills/siri-audio.md, skills/siri-audio-diag.md, skills/app-intents-ref.md, skills/core-spotlight-ref.md, axiom-media (skills/now-playing.md)

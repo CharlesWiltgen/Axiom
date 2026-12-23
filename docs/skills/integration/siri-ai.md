@@ -57,7 +57,7 @@ This page documents the `siri-ai` skill (in the `axiom-integration` suite). Its 
 - [app-intents](/skills/integration/app-intents) – The traps every tool has to pass first: cold-launch dependencies, `perform()` re-runs, errors Siri can read, and declared results
 - [app-intents-ref](/reference/app-intents-ref) – The App Intents framework that tool intents and generable entities build on
 - [core-spotlight-ref](/reference/core-spotlight-ref) – Indexing entities in Spotlight, which is how Siri finds the entities your tools act on
-- [app-shortcuts-ref](/reference/app-shortcuts-ref) – Fixed-phrase App Shortcuts, which work in every Siri, not only Siri AI
+- [app-shortcuts-ref](/reference/app-shortcuts-ref) – Fixed-phrase App Shortcuts, which work in classic Siri as well as Siri AI, but not on the Mac or Apple TV
 - [siri-notes-reminders](/skills/integration/siri-notes-reminders) – Schema adoption for notes and to-do apps, where the schema already reaches Siri
 - [siri-video](/skills/integration/siri-video) – Schema adoption for video, streaming, and TV apps, where the Video domain already reaches Siri AI and `.tool` is a build error
 - [siri-ai-auditor](/agents/siri-ai-auditor) – Scans your code for the problems this skill describes

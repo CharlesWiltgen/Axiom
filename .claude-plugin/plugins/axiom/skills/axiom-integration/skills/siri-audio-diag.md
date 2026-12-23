@@ -12,7 +12,7 @@ Siri routes each request to exactly one path, and each path fails differently. I
 | "Pause", "next", "skip ahead 30 seconds", "play it slower" | `MPRemoteCommandCenter` / NowPlaying commands |
 | "What song is this?" (about *your* playback) | `MPNowPlayingInfoCenter` / NowPlaying metadata |
 | "Play X in AppName" — **Siri AI** | `AudioSearch` `IntentValueQuery` → `playAudio` schema intent |
-| "Play X in AppName" — **classic Siri** (iOS 26, no Apple Intelligence, AI off, watchOS/tvOS) | SiriKit `INPlayMediaIntent` handler |
+| "Play X in AppName" — **classic Siri** (iOS 26, no Apple Intelligence, AI off, unsupported language, EU iPhone or iPad), or on watchOS/tvOS | SiriKit `INPlayMediaIntent` handler (unverified for Siri AI on watchOS 27.3) |
 | An App Shortcut phrase | `AppShortcutsProvider` (its own Siri opt-in) |
 
 "Next track works but play this album fails" is consistent with the two taking different paths. It says nothing about whether SiriKit authorization was granted, or whether authorization is the cause.
@@ -25,14 +25,14 @@ The schema check is the `ExtractAppIntentsMetadata` phase, which only runs after
 
 ### `At least one halting error was produced during export, so no AppIntents metadata have been exported`
 
-None of your App Intents reach the system — not just the audio ones. Read the error lines above it and map each with the table in `siri-audio-ref.md`.
+None of your App Intents reach the system — not just the audio ones. Read the `File.swift:line: error:` lines around it (in Xcode 27.3 build logs they come *after* it) and map each with the table in `siri-audio-ref.md`.
 
 ### Classic Siri: "AppName hasn't added support for that with Siri"
 
 The SiriKit path isn't wired. Check in order:
 1. `INIntentsSupported` includes `INPlayMediaIntent`, and `INSupportedMediaCategories` lists at least one category.
 2. The Siri capability (`com.apple.developer.siri`) is on the app target.
-3. `application(_:handlerFor:)` returns your handler — and the app **supports multiple scenes**; on iOS the system calls that delegate method only in multi-scene apps.
+3. `application(_:handlerFor:)` returns your handler — and the app **supports multiple scenes**; on iOS the system calls that delegate method only in multi-scene apps. watchOS has no such method: there, instead of the app keys in step 1, check that an Intents extension lists `INPlayMediaIntent` in its own `IntentsSupported` and at least one category in `SupportedMediaCategories` (both under `NSExtension` > `NSExtensionAttributes`), and that its `INExtension` `handler(for:)` returns the handler.
 4. `NSSiriUsageDescription` exists and the user granted authorization (`INPreferences.siriAuthorizationStatus()`). The system remembers the answer and repeat requests don't re-prompt; only Settings reverses a denial.
 
 Observed in the iOS 27 simulator before a handler existed: the request failed with `AUDIO#intentNotSupportedByApp`.
@@ -53,7 +53,7 @@ The entity's `defaultQuery` is a plain `EntityQuery`, so it can't be searched by
 ### Siri lists the app, then nothing happens — or it works only when the app is already open
 
 Cold start. Siri launches a process for the query and intent, possibly with no window.
-- **Torn down mid-request.** Observed in one app on device (iOS 27.0): with `playAudio` in background mode, processes launched cold ended before `values(for:)` returned, and Siri said "I can't play that". Pinning `supportedModes` to `.foreground` fixed it there, at the cost of bringing the app forward. Apple's sample sets no `supportedModes`. Fix cold-start latency first; pin `.foreground` only if teardown persists, and then test from the Lock Screen and AirPods.
+- **Torn down mid-request.** Observed in one app on device (iOS 27.0): with `playAudio` in background mode, processes launched cold ended before `values(for:)` returned, and Siri said "I can't play that". Pinning `supportedModes` to `.foreground` fixed it there, at the cost of bringing the app forward. The `playAudio` intent in Apple's sample sets no `supportedModes`. Fix cold-start latency first; pin `.foreground` only if teardown persists, and then test from the Lock Screen and AirPods.
 - **Crash on first query.** Observed: a query that reached the database through a main-thread-only accessor trapped (`EXC_BREAKPOINT`) before any window existed. Start services lazily from the intent/query and make them safe off the main thread.
 
 Repro: kill the app, then ask Siri.
@@ -72,7 +72,7 @@ The per-app App Shortcuts Siri opt-in was declined — a consent separate from S
 
 ### A schema `perform()` crashes with large entities
 
-iOS 27 release notes (181763422, under Resolved Issues) describe a 10 MB cumulative limit per `AppEntity`, child properties included, with a logged crash when exceeded. Don't embed artwork or full track lists in entity properties — use identifiers and fetch on demand.
+iOS 27 release notes (181763422, under Resolved Issues) describe a 10 MB cumulative limit per `AppEntity`, child properties included; past it your app "might crash", and the exception is logged. Don't embed artwork or full track lists in entity properties — use identifiers and fetch on demand.
 
 ## Testing Traps
 
@@ -87,6 +87,6 @@ Observed in one app's UI-test suite:
 
 **WWDC**: 2026-343, 2026-240, 2020-10060
 
-**Docs**: /mediaintents/responding-to-audio-search-and-playback-requests, /sirikit/requesting-authorization-to-use-siri, /sirikit/dispatching-intents-to-handlers, /appintentstesting
+**Docs**: /mediaintents/responding-to-media-search-and-playback-requests, /sirikit/requesting-authorization-to-use-siri, /sirikit/dispatching-intents-to-handlers, /appintentstesting
 
 **Skills**: skills/siri-audio.md, skills/siri-audio-ref.md, skills/app-shortcuts-ref.md, axiom-media (skills/now-playing.md)

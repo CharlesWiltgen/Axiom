@@ -3,7 +3,7 @@ name: siri-notes-reminders
 description: Move a notes, list, or to-do app's Siri support from the deprecated SiriKit Lists and Notes intents to the Notes and Reminders schema domains
 skill_type: skill
 version: 1.0
-apple_platforms: iOS 27+, macOS 27+, visionOS 27+ (Notes and Reminders schema domains, not watchOS or tvOS); iOS and watchOS (SiriKit Lists and Notes, deprecated, not macOS)
+apple_platforms: iOS 27+, macOS 27+, visionOS 27+ (Notes and Reminders schema domains, not watchOS or tvOS); iOS, watchOS, and visionOS (SiriKit Lists and Notes, deprecated, not macOS)
 ---
 
 # Siri for Notes, Lists, and Reminders Apps
@@ -34,13 +34,13 @@ Use this skill when you're:
 - **What to keep** – Why the SiriKit Intents extension still matters for three groups (Apple Watch, iOS 26 users, and classic Siri, the Siri on devices without Apple Intelligence), what to test before removing any of it, and where App Shortcuts fit
 - **A capability mapping** – Each SiriKit intent and its closest schema, field by field, including due dates, recurrence, location triggers and flags, and what has no counterpart: snoozing, note search, deleting a whole list, and creating a list with tasks in one step
 - **Build order** – Schema entities first, then one intent at a time, gated for older deployment targets without breaking an Apple Watch or Apple TV build
-- **Common build failures** – Required parameters your app may not support, file parameters that need content types, entities Siri can't look up, and required return values
+- **Common build failures** – Required parameters your app may not support, file parameters that need content types when you write your own `@Parameter`, entities Siri can't look up, and required return values
 
 ## Related
 
 - [app-schemas-ref](/reference/app-schemas-ref) – The exact required parameters, properties, enum cases, and return types for every Notes and Reminders schema this skill tells you to adopt
 - [siri-audio](/skills/integration/siri-audio) – The same Siri AI and classic Siri split, worked through for audio apps
-- [app-shortcuts-ref](/reference/app-shortcuts-ref) – App Shortcuts, the fixed-phrase Siri path that works on Apple Watch and in every Siri
+- [app-shortcuts-ref](/reference/app-shortcuts-ref) – App Shortcuts, the fixed-phrase Siri path that works in both Siri AI and classic Siri, including on Apple Watch, but not on the Mac or Apple TV
 - [app-intents-ref](/reference/app-intents-ref) – The App Intents framework the schemas build on
 - [eventkit-contacts](/skills/integration/eventkit-contacts) – Reading and writing the system Reminders store, which is separate from your own app's reminders
 
