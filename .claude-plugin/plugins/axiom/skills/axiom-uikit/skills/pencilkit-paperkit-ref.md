@@ -40,7 +40,7 @@ func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView)
 func canvasViewDidFinishRendering(_ canvasView: PKCanvasView)
 ```
 
-`drawingPolicy`: `.default` (pencil-only once a pencil is used; finger otherwise), `.anyInput` (finger or pencil — required in the Simulator), `.pencilOnly`.
+`drawingPolicy`: `.default` (follows `UIPencilInteraction.prefersPencilOnlyDrawing` while a tool picker is visible; pencil-only otherwise), `.anyInput` (finger or pencil — use it in the Simulator), `.pencilOnly`.
 
 ---
 
@@ -110,9 +110,9 @@ Deprecated: `shared(for:)` (per-window picker), `selectedTool`. Use an owned ins
 PKToolPickerInkingItem(type: .pen)      // has a matching PKTool; set on observing canvas automatically
 PKToolPickerEraserItem(type: .vector)
 PKToolPickerLassoItem()
-PKToolPickerRulerItem()                 // toggles canvas.isRulerActive; no PKTool, not "selected"
-PKToolPickerScribbleItem()             // handwriting → text; auto-hides per Apple Pencil settings
-PKToolPickerCustomItem(configuration:)  // your own tool
+PKToolPickerRulerItem()                 // toggles canvas.isRulerActive; no PKTool, not "selected"; not on visionOS
+PKToolPickerScribbleItem()             // handwriting → text; auto-hides per Apple Pencil settings; not on visionOS
+PKToolPickerCustomItem(configuration: config)  // your own tool
 ```
 
 ## Custom tools
@@ -139,7 +139,7 @@ When a custom item is selected, drawing on observing `PKCanvasView`s is disabled
 ```swift
 for stroke in drawing.strokes {
     let ink: PKInk = stroke.ink            // ink.inkType, ink.color
-    let path: PKStrokePath = stroke.path   // interpolated points
+    let path: PKStrokePath = stroke.path   // B-spline control points, not points on the curve
     let transform = stroke.transform       // CGAffineTransform
     let mask = stroke.mask                 // optional UIBezierPath
 
@@ -155,7 +155,7 @@ for stroke in drawing.strokes {
 }
 ```
 
-`PKStrokePath` is sampled over time; index it (it conforms to `RandomAccessCollection`) or call `interpolatedPoints(in:by:)` (a range + a parametric stride) for even spacing.
+`PKStrokePath` is a uniform cubic B-spline. Indexing it (it conforms to `RandomAccessCollection`) returns control points; for points on the curve, call `interpolatedPoints(in:by:)` with a parametric range and a stride: `.distance(_:)` for even spacing, `.time(_:)`, or `.parametricStep(_:)`.
 
 ## Stroke identity, render state & slicing `OS27`
 
@@ -166,17 +166,22 @@ let id: UUID = stroke.id
 
 stroke.renderGroupID         // UUID? — wet-ink compositing group (now controllable)
 stroke.renderState           // PKStroke.RenderState? (Sendable, Codable) — rendering control
-let part = stroke.substroke(range: 0.2...0.8)   // extract a sub-stroke by parametric range
+let part = stroke.substroke(range: 0.5...2.5)   // parametric range in control-point indices, within 0...(path.count - 1)
 
-// PKStrokePath <-> CGPath (Bézier) round-trips losslessly — build a PKDrawing
-// from any Bézier canvas, then run recognition without a PKCanvasView.
+// PKStrokePath <-> CGPath (Bézier) — build a PKDrawing from a Bézier canvas, then
+// run recognition without a PKCanvasView. The control points match exactly only when
+// the CGPath came from bezierRepresentation; other paths may be approximated, and
+// only the first subpath is converted.
 let cg: CGPath = path.bezierRepresentation
 let rebuilt = PKStrokePath(bezierPath: cg, creationDate: .now) { converted in
-    PKStrokePoint(/* size/opacity/force per control point */)
+    PKStrokePoint(location: converted.location,                  // you supply the rest per control point
+                  timeOffset: Double(converted.index) * 0.01,
+                  size: CGSize(width: 5, height: 5), opacity: 1, force: 1,
+                  azimuth: 0, altitude: .pi / 2)
 }
 ```
 
-Programmatic erasing slices one stroke into masked pieces (`iOS27`/`visionOS27`, **not macOS**):
+Programmatic erasing slices one stroke into masked pieces (on macOS, `mask` is an `NSBezierPath`):
 
 ```swift
 var drawing = canvasView.drawing
@@ -203,12 +208,21 @@ await recognizer.updateDrawing(drawing)        // feed/refresh the strokes
 let text = await recognizer.recognizedText()                       // String?
 let part = await recognizer.recognizedText(strokeIDs: selectedIDs) // String?
 
-// 2. All candidates concatenated — index this for Spotlight:
+// 2. Candidates concatenated — index this for Spotlight while the user is idle:
 if let indexable = await recognizer.indexableContent { index(indexable) }
 
 // 3. Search — returns the bounds of each match (drives highlight / UIFindInteraction):
-for result in await recognizer.search("apple") {
-    highlight(result.bounds)        // result.strokes: Set<UUID>, result.bounds: CGRect
+for bounds in await recognizer.matchBounds(for: "apple") { highlight(bounds) }
+```
+
+`SearchResult` isn't `Sendable`, so in Swift 6 mode calling `search(_:)` from outside the actor is an error ("non-Sendable '[PKStrokeRecognizer.SearchResult]'-typed result can not be returned from actor-isolated instance method"). Read the results inside an extension and return `Sendable` values:
+
+```swift
+@available(iOS 27, macOS 27, visionOS 27, *)
+extension PKStrokeRecognizer {
+    func matchBounds(for query: String) async -> [CGRect] {
+        await search(query).map(\.bounds)       // or map(\.strokes): Set<UUID> per match
+    }
 }
 ```
 
@@ -219,7 +233,7 @@ for result in await recognizer.search("apple") {
 | `static var recognitionVersion: Int` | store with indexed content; re-index when it changes |
 | `updateDrawing(_:) async` | feed/refresh the drawing before reading results |
 | `recognizedText(strokeIDs:) async -> String?` | best transcription; `strokeIDs` defaults to whole drawing |
-| `indexableContent: String?` | all candidates, for search indexing |
+| `indexableContent: String? { get async }` | concatenated candidates, for search indexing. Low-priority: an interactive query can cancel it, and it returns nil |
 | `search(_:fullWordsOnly:caseMatchingOnly:) async -> [SearchResult]` | `SearchResult { strokes: Set<UUID>; bounds: CGRect }` |
 
 ---
@@ -241,7 +255,7 @@ func pencilInteraction(_ i: UIPencilInteraction, didReceiveTap tap: UIPencilInte
 // Apple Pencil Pro
 func pencilInteraction(_ i: UIPencilInteraction, didReceiveSqueeze squeeze: UIPencilInteraction.Squeeze) {
     guard squeeze.phase == .ended, let pose = squeeze.hoverPose else { return }
-    showPalette(at: pose.location)   // pose: location, zOffset, azimuth, altitude, rollAngle
+    showPalette(at: pose.location)   // pose: location, zOffset, azimuthAngle, altitudeAngle, rollAngle
 }
 ```
 
@@ -257,6 +271,8 @@ canvas
     }
 ```
 
+SwiftUI's `PencilHoverPose` names differ from UIKit's: `location`, `anchor`, `zDistance`, `altitude`, `azimuth`, `roll`.
+
 ## Barrel roll
 
 ```swift
@@ -269,7 +285,7 @@ override func touchesEstimatedPropertiesUpdated(_ touches: Set<UITouch>) { ... }
 ## Drawing haptics
 
 ```swift
-// UIKit
+// UIKit (not visionOS)
 let fb = UICanvasFeedbackGenerator(view: canvasView)
 fb.alignmentOccurred(at: point)
 fb.pathCompleted(at: point)
@@ -292,11 +308,11 @@ canvas
 import PaperKit
 
 var markup = PaperMarkup(bounds: view.bounds)        // var — mutating methods below
-let loaded = try PaperMarkup(dataRepresentation: data)
+let loaded = try PaperMarkup(dataRepresentation: savedData)
 
 markup.bounds
 markup.featureSet
-markup.indexableContent                      // text for Spotlight/search
+await markup.indexableContent                // String? (async) — text for Spotlight/search
 markup.append(contentsOf: otherMarkup)       // mutating
 markup.append(contentsOf: pkDrawing)         // mutating — drops a PKDrawing straight in
 
@@ -343,17 +359,18 @@ toolbar.selectedDrawingTool
 
 ```swift
 var features = FeatureSet.latest          // also: .empty, .version1
-features.remove(.someFeature)             // FeatureSet.Feature
-features.insert(.someFeature)
+features.remove(.stickers)                // FeatureSet.Feature: .images .stickers .loupes .links .shapeFills
+features.insert(.links)                   //   .shapeStrokes .shapeOpacity .text .drawing
 features.colorMaximumLinearExposure = 4   // > 1 enables HDR inks; 1 = SDR
 features.features                         // Set<FeatureSet.Feature>
 
-markupVC.supportedFeatureSet = features
-insert.supportedFeatureSet = features     // keep markup + insertion controllers in sync
+// supportedFeatureSet is read-only: pass the same set to both initializers
+let markupVC = PaperMarkupViewController(markup: markup, supportedFeatureSet: features)
+let insert = MarkupEditViewController(supportedFeatureSet: features, additionalActions: [])
 toolPicker.colorMaximumLinearExposure = 4 // set on the picker too for HDR inks
 ```
 
-Use `FeatureSet.latest` to track new framework features automatically. For HDR, tone-map down with the screen's headroom (`UIScreen` / `NSScreen`).
+Use `FeatureSet.latest` to track new framework features automatically. PaperKit tone-maps the exposure you set down to the display's HDR headroom, so a fixed value is safe; you can also use the screen's own value from `UIScreen` / `NSScreen`.
 
 ---
 
@@ -377,7 +394,7 @@ Every element conforms to **`Markup`** — common `frame`, `rotation`, and `allo
 // Lock a template element so users can't move/resize/delete/style it:
 guard var shape = element as? ShapeMarkup else { return }
 shape.allowedInteractions = .readOnly       // MarkupInteractions OptionSet
-shape.strokeColor = .label
+shape.strokeColor = UIColor.label.cgColor   // CGColor?
 shape.fillColor = selectedColor.copy(alpha: 0.15)
 subelements.updateOrAppend(shape)           // replace in place by id
 ```
@@ -391,11 +408,13 @@ subelements.updateOrAppend(shape)           // replace in place by id
 ```swift
 let adornment = MarkupAdornment(
     anchor: .canvas(location: center),
-    imageConfiguration: .systemImage("photo.badge.plus")   // .systemImage(_:tint:size:alignmentAnchor:)
+    imageConfiguration: .systemImage("photo.badge.plus"),  // .systemImage(_:tint:size:alignmentAnchor:)
+    dragRegion: .fixed                                     // the default, .canvas, lets the user drag it
 )
 paperMarkupViewController.adornments = [adornment]
 
-// Route taps via the VC delegate:
+// Route taps via the VC delegate. The protocol isn't @MainActor, so in Swift 6 a view
+// controller conforms with `@MainActor PaperMarkupViewController.Delegate`:
 func paperMarkupViewController(_ vc: PaperMarkupViewController, didTapAdornmentWithID id: UUID) {
     // e.g. present ImagePlaygroundViewController; on completion insert an ImageMarkup
     // into markup.subelements (Image Playground integration).
@@ -408,6 +427,6 @@ func paperMarkupViewController(_ vc: PaperMarkupViewController, didTapAdornmentW
 
 **WWDC**: 2019-221, 2020-10107, 2024-10214, 2025-285, 2026-203, 2026-372
 
-**Docs**: /pencilkit, /pencilkit/pkcanvasview, /pencilkit/pkdrawing, /pencilkit/pktoolpicker, /pencilkit/pktoolpickercustomitem, /pencilkit/pkstroke, /pencilkit/pkstrokerecognizer, /pencilkit/pkstrokepath, /pencilkit/pkinkingtool, /uikit/uipencilinteraction, /uikit/uitouch/rollangle, /paperkit, /paperkit/papermarkup, /paperkit/papermarkupviewcontroller, /paperkit/markup, /paperkit/markupadornment, /paperkit/featureset
+**Docs**: /pencilkit, /pencilkit/pkcanvasview, /pencilkit/pkdrawing-swift.struct, /pencilkit/pktoolpicker, /pencilkit/pktoolpickercustomitem, /pencilkit/pkstroke-swift.struct, /pencilkit/pkstrokerecognizer, /pencilkit/pkstrokepath-swift.struct, /pencilkit/pkinkingtool-swift.struct, /uikit/uipencilinteraction, /uikit/uitouch/rollangle, /paperkit, /paperkit/papermarkup, /paperkit/papermarkupviewcontroller, /paperkit/markup, /paperkit/markupadornment, /paperkit/featureset
 
 **Skills**: skills/pencilkit-paperkit.md, skills/uikit-bridging.md, axiom-data (drawing persistence), axiom-swiftui (canvas wrapping)

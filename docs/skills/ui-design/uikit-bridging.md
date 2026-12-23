@@ -24,7 +24,7 @@ Use this skill when:
 - "My UIViewRepresentable isn't updating correctly"
 - "How do I use UIHostingConfiguration for collection view cells?"
 - "Navigation bar large title won't collapse with my wrapped scroll view"
-- "My coordinator has a memory leak"
+- "My coordinator keeps calling an old closure"
 - "Should I use UIViewRepresentable or UIViewControllerRepresentable?"
 - "SwiftUI environment values aren't working in UIHostingController"
 
@@ -44,5 +44,5 @@ Use this skill when:
 ## Related
 
 - [App Composition](/skills/ui-design/app-composition) – App-level integration strategy and migration priority for UIKit → SwiftUI adoption
-- [SwiftUI Animation](/reference/swiftui-animation-ref) – Advanced animation bridging patterns; this skill covers basic `context.transaction.animation` usage
+- [SwiftUI Animation](/reference/swiftui-animation-ref) – Advanced animation bridging patterns; this skill covers basic `context.animate` usage
 - [Camera Capture](/skills/integration/camera-capture) – Domain-specific UIViewRepresentable example for camera preview

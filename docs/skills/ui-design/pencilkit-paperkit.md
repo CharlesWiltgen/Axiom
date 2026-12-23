@@ -7,7 +7,7 @@ version: 1.0
 
 # PencilKit & PaperKit
 
-PencilKit gives you a system-quality drawing canvas (`PKCanvasView`) and the platform tool picker (`PKToolPicker`) with almost no code. PaperKit — new in the 26 SDKs — adds a full *markup* experience on top: shapes, images, text boxes, and PencilKit drawing in one canvas, the same engine Notes, Markup, and the Journal app use.
+PencilKit gives you a system-quality drawing canvas (`PKCanvasView`) and the platform tool picker (`PKToolPicker`) with almost no code. PaperKit — new in the 26 SDKs — adds a full *markup* experience on top: shapes, images, text boxes, and PencilKit drawing in one canvas, the same framework Notes, Screenshots, QuickLook, and the Journal app use.
 
 Part of the **axiom-uikit** suite (`skills/pencilkit-paperkit.md` and `skills/pencilkit-paperkit-ref.md`).
 
@@ -39,7 +39,7 @@ Use this skill when you're:
 
 ### The tool picker needs a first responder
 
-The single most common bug: the picker only shows for the *active first responder*. Attach it, make it visible for the canvas, then make the canvas first responder.
+The picker only shows for the *active first responder*. Attach it, make it visible for the canvas, then make the canvas first responder once it is on screen, in `viewDidAppear` for example.
 
 ```swift
 toolPicker.addObserver(canvasView)
@@ -66,11 +66,11 @@ Double-tap is Apple Pencil 2nd gen or Pro; squeeze, barrel roll, and hover-with-
 | Mistake | Cost | Fix |
 |---------|------|-----|
 | Forgetting `becomeFirstResponder()` | Tool picker never appears | Call it after `setVisible(_:forFirstResponder:)` |
-| `shared(for:)` / `selectedTool` | Deprecated, unreliable | Owned instance + `selectedToolItem` |
+| `shared(for:)` / `selectedTool` | Deprecated | Owned instance + `selectedToolItem` |
 | Archiving the view / a screenshot | Strokes become uneditable | Persist `drawing.dataRepresentation()` |
-| Leaving `drawingPolicy` at `.default` | Finger / Simulator drawing dead | Set `.anyInput` |
+| Leaving `drawingPolicy` at `.default` with no visible tool picker | Finger / Simulator drawing dead | Set `.anyInput` |
 | Gating a feature on squeeze | User may have remapped it | Keep squeeze optional |
-| `PKStrokeRecognizer` called synchronously (iOS 27+) | Recognition never returns | It's an actor; `await` every call and call `updateDrawing` first |
+| `PKStrokeRecognizer` called synchronously (iOS 27+) | The code doesn't compile | It's an actor; `await` every call and call `updateDrawing` first |
 | Stroke slicing (`erasePath`/`substroke`) on main thread (iOS 27+) | UI freeze on complex drawings | Run off-main |
 | Persisting `MarkupAdornment`s (iOS 27+) | Data lost on next open | Overlay-only; store state separately |
 
@@ -84,4 +84,4 @@ Double-tap is Apple Pencil 2nd gen or Pro; squeeze, barrel roll, and hover-with-
 
 **WWDC**: 2019-221, 2020-10107, 2024-10214, 2025-285, 2026-203, 2026-372
 
-**Docs**: /pencilkit, /pencilkit/pkcanvasview, /pencilkit/pktoolpicker, /pencilkit/pkdrawing, /uikit/uipencilinteraction, /uikit/uitouch/rollangle, /paperkit, /paperkit/papermarkup
+**Docs**: /pencilkit, /pencilkit/pkcanvasview, /pencilkit/pktoolpicker, /pencilkit/pkdrawing-swift.struct, /uikit/uipencilinteraction, /uikit/uitouch/rollangle, /paperkit, /paperkit/papermarkup

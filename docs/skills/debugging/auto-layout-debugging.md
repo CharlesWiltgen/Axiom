@@ -20,8 +20,6 @@ Use this skill when:
 - Debug View Hierarchy shows misaligned views
 - Storyboard or XIB constraints behave differently at runtime
 
-**Time savings:** Debugging constraints without a workflow typically takes 30–60 minutes; with this one, 5–10 minutes.
-
 ## Example Prompts
 
 Questions you can ask your assistant that will draw from this skill:
@@ -43,7 +41,7 @@ Questions you can ask your assistant that will draw from this skill:
 
 ### Debugging Workflow
 - A symbolic breakpoint on `UIViewAlertForUnsatisfiableConstraints`
-- lldb techniques to identify views from memory addresses: `po $arg1`, a temporary background color, `_autolayoutTrace`, and `constraintsAffectingLayoutForAxis:`
+- lldb techniques to identify views from memory addresses: `po $arg1` and `po $arg2`, a temporary background color, `_autolayoutTrace`, and `constraintsAffectingLayoutForAxis:`
 - Debug View Hierarchy with constraint inspection
 - Naming constraints and views so future error messages are readable
 
@@ -93,10 +91,11 @@ flowchart TD
 
 ### Identifying Views from a Memory Address
 
-When the breakpoint fires, print every conflicting constraint and view, then color a suspect view to find it on screen:
+When the breakpoint fires, print the constraint UIKit is about to break (`$arg1`) and the full conflicting set (`$arg2`), then color a suspect view to find it on screen:
 
 ```text
 (lldb) po $arg1
+(lldb) po $arg2
 (lldb) expr ((UIView *)0x7f8b9c4...).backgroundColor = [UIColor redColor]
 (lldb) continue
 ```
@@ -133,4 +132,4 @@ This page documents the `auto-layout-debugging` skill in the `axiom-uikit` suite
 
 **WWDC**: 2015-219, 2018-220
 
-**Docs**: /library/archive/documentation/userexperience/conceptual/autolayoutpg/debuggingtricksandtips, /uikit/nslayoutconstraint
+**Docs**: /library/archive/documentation/UserExperience/Conceptual/AutolayoutPG/DebuggingTricksandTips.html, /uikit/nslayoutconstraint

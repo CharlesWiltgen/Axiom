@@ -3,7 +3,7 @@
 
 ## Overview
 
-CAAnimation issues manifest as missing completion handlers, wrong timing, or jank under specific conditions. **Core principle** 90% of CAAnimation problems are CATransaction timing, layer state, or frame rate assumptions, not Core Animation bugs.
+CAAnimation issues manifest as missing completion handlers, wrong timing, or jank under specific conditions. **Core principle** Look at how the animation is configured before suspecting Core Animation: a duration left unset or clipped, layer timing, a model value that was never updated, or a completion block set too late.
 
 ## Red Flags — Suspect CAAnimation Issue
 
@@ -17,20 +17,23 @@ If you see ANY of these, suspect animation logic not device behavior:
   - This ships device-specific bugs to users on different hardware
   - Do not rationalize this as a "temporary fix" or "good enough"
 
-**Critical distinction** Simulator often hides timing issues (60Hz only, no throttling). Real devices expose them (variable frame rate, CPU throttling, background pressure). **MANDATORY: Test on real device (oldest supported model) before shipping.**
+**Critical distinction** Durations and springs are defined in seconds, so an animation's timing is the same at 60Hz and 120Hz. What a device changes is dropped frames: the Simulator runs on your Mac's hardware and hides them, along with thermal throttling and background pressure. **MANDATORY: Test on real device (oldest supported model) before shipping.**
 
 ## Mandatory First Steps
 
 **ALWAYS run these FIRST** (before changing code):
 
 ```swift
-// 1. Check if completion is firing at all.
+// 1. Check if completion is firing, and how long the animation ran.
 // CAAnimation has NO `completion` property. Completion comes from either
 // CATransaction.setCompletionBlock { } (no `finished` flag) or the animation's
 // delegate via animationDidStop(_:finished:) (gives `finished`).
+// Set the block BEFORE adding: it covers only animations added after it.
+let startTime = CACurrentMediaTime()
 CATransaction.begin()
 CATransaction.setCompletionBlock {
-    print("🔥 COMPLETION FIRED")   // runs when the transaction's animations end
+    // runs when the transaction's animations end or are removed
+    print("🔥 COMPLETION FIRED after \(CACurrentMediaTime() - startTime)s")
 }
 layer.add(animation, forKey: "test")
 CATransaction.commit()
@@ -39,94 +42,83 @@ CATransaction.commit()
 // animation.delegate = self   // NOTE: CAAnimation RETAINS its delegate
 // func animationDidStop(_ anim: CAAnimation, finished: Bool) { ... }
 
-// 2. Check actual duration vs declared
-let startTime = Date()
-let anim = CABasicAnimation(keyPath: "position.x")
-anim.duration = 0.5  // Declared
-layer.add(anim, forKey: "test")
-
-DispatchQueue.main.asyncAfter(deadline: .now() + 0.51) {
-    print("Elapsed: \(Date().timeIntervalSince(startTime))")  // Actual
-}
-
-// 3. Check what animations are active
+// 2. Check what animations are active, as the layer copied them
 if let keys = layer.animationKeys() {
     print("Active animations: \(keys)")
     for key in keys {
         if let anim = layer.animation(forKey: key) {
-            print("\(key): duration=\(anim.duration), removed=\(anim.isRemovedOnCompletion)")
+            print("\(key): duration=\(anim.duration), speed=\(anim.speed), removed=\(anim.isRemovedOnCompletion)")
         }
     }
 }
 
-// 4. Check layer state
+// 3. Check layer state
 print("Layer speed: \(layer.speed)")  // != 1.0 means timing is scaled
 print("Layer timeOffset: \(layer.timeOffset)")  // != 0 means animation is offset
 ```
 
 #### What this tells you
 - **Completion print appears** → Handler fires, issue is in callback code
-- **Completion print missing** → Handler not firing, check CATransaction/layer state
-- **Elapsed time == declared** → Duration is correct, visual jank is from frames
-- **Elapsed time != declared** → CATransaction wrapping is changing duration
-- **layer.speed != 1.0** → Something is slowing animation
+- **Completion print missing** → Handler not firing, check that the transaction commits, `repeatCount` is finite and `layer.speed` isn't 0
+- **Completion fires at about 0s** → Block was set after the animation was added, or the animation was removed or replaced
+- **Elapsed time == declared** → Duration is correct, look at the curve or at dropped frames
+- **Elapsed time != declared** → Duration was left at 0, or speed, repeats or a group changed it (Pattern 2)
+- **layer.speed != 1.0** → The layer is scaling the timing
 - **Active animations list is long** → Multiple animations competing
 
 #### MANDATORY INTERPRETATION
 
 Before changing ANY code, you must identify which ONE diagnostic is the root cause:
 
-1. If completion fires but elapsed time != declared duration → Apply Pattern 2 (CATransaction)
-2. If completion doesn't fire AND isRemovedOnCompletion is true → Apply Pattern 3
-3. If completion fires but visual is janky → **MUST profile with Instruments first**
+1. If completion doesn't fire, or fires at once → Apply Pattern 1
+2. If completion fires but elapsed time != declared duration → Apply Pattern 2
+3. If completion fires on time but the layer jumps back → Apply Pattern 3
+4. If completion fires but visual is janky → **MUST profile with Instruments first**
    - You cannot guess "it's probably frames" - prove it with data
-   - Profile > Core Animation instrument shows frame drops with certainty
+   - The Animation Hitches template records each late frame
    - If you skip Instruments, you're guessing
 
 #### If diagnostics are contradictory or unclear
 - STOP. Do NOT proceed to patterns yet
 - Add more print statements to narrow the cause
 - Ask: "The diagnostics show X and Y but Z doesn't match. What am I missing?"
-- Profile with Instruments > Core Animation if unsure
+- Profile with Instruments > Animation Hitches if unsure
 
 ## Decision Tree
 
 ```
 CAAnimation problem?
 ├─ Completion handler never fires?
-│  ├─ On simulator only?
-│  │  └─ Simulator timing is different (60Hz). Test on real device.
-│  ├─ On real device only?
-│  │  ├─ Check: isRemovedOnCompletion and fillMode
-│  │  ├─ Check: CATransaction wrapping
-│  │  └─ Check: app goes to background during animation
-│  └─ On both simulator and device?
-│     ├─ Check: CATransaction.setCompletionBlock is set between begin() and commit()
-│     └─ Check: transaction commits; or for the delegate path, the delegate outlives the animation
+│  ├─ Check: setCompletionBlock is called after begin() and BEFORE layer.add()
+│  ├─ Check: the transaction commits
+│  ├─ Check: repeatCount/repeatDuration is finite and layer.speed isn't 0
+│  └─ Check: delegate path — animation.delegate was set BEFORE layer.add() (add copies the animation)
 │
 ├─ Duration mismatch (declared != visual)?
-│  ├─ Is layer.speed != 1.0?
+│  ├─ Is layer.speed or animation.speed != 1.0?
 │  │  └─ Something scaled animation duration. Find and fix.
-│  ├─ Is animation wrapped in CATransaction?
-│  │  └─ CATransaction.setAnimationDuration() overrides animation.duration
-│  └─ Is visual duration LONGER than declared?
-│     └─ Simulator (60Hz) vs device frame rate (120Hz). Recalculate for real hardware.
+│  ├─ Is animation.duration unset (0)?
+│  │  └─ It uses CATransaction.animationDuration(), 0.25s by default
+│  ├─ Is it inside a CAAnimationGroup?
+│  │  └─ The group's duration clips it; set the group's duration too
+│  └─ Is it a spring?
+│     └─ Set duration = settlingDuration (Pattern 7)
 │
-├─ Spring physics wrong on device?
-│  ├─ Are values hardcoded for one device?
-│  │  └─ Use device performance class, not model
-│  ├─ Are damping/stiffness values swapped with mass/stiffness?
-│  │  └─ Check CASpringAnimation parameter meanings
-│  └─ Does it work on simulator but not device?
-│     └─ Simulator uses 60Hz. Device may use 120Hz. Recalculate.
+├─ Spring looks wrong?
+│  ├─ Is damping a ratio like 0.7?
+│  │  └─ CASpringAnimation.damping is a coefficient (default 10), not UIKit's 0–1 ratio
+│  ├─ Are damping, stiffness and mass confused?
+│  │  └─ Check CASpringAnimation parameter meanings, or use init(perceptualDuration:bounce:)
+│  └─ Fine on simulator, janky on device?
+│     └─ Dropped frames, not spring values. Profile with Instruments > Animation Hitches
 │
 └─ Gesture + animation jank?
-   ├─ Are animations competing (same keyPath)?
-   │  └─ Remove old animation before adding new
+   ├─ Are animations competing (same keyPath, different keys)?
+   │  └─ Reuse one key (Pattern 5)
    ├─ Is gesture updating layer while animation runs?
-   │  └─ Use CADisplayLink for synchronized updates
+   │  └─ Remove the animation when the gesture begins (Pattern 6)
    └─ Is gesture blocking the main thread?
-      └─ Profile with Instruments > Core Animation
+      └─ Profile with Instruments > Animation Hitches
 ```
 
 ## Common Patterns
@@ -140,14 +132,14 @@ CAAnimation problem?
    - Verify you're using `CATransaction.setCompletionBlock` (between `begin()`/`commit()`) or `animation.delegate` — there is no `animation.completion`
    - Only proceed to Pattern 2 if completion FIRES but timing is wrong
 
-2. **Then Pattern 2** (CATransaction duration mismatch)
+2. **Then Pattern 2** (duration mismatch)
    - Only if completion fires but elapsed time != declared duration
-   - Check logs from Mandatory First Steps (line 40-47)
+   - Check logs from Mandatory First Steps, block 1
 
-3. **Then Pattern 3** (isRemovedOnCompletion)
+3. **Then Pattern 3** (model value not updated)
    - Only if animation completes but visual state reverts
 
-4. **Patterns 4-7** Apply based on specific symptom (see Decision Tree line 91+)
+4. **Patterns 4-7** Apply based on specific symptom (see Decision Tree)
 
 #### FORBIDDEN
 - ❌ Applying multiple patterns at once ("let me try Pattern 2 AND Pattern 4 together")
@@ -185,35 +177,33 @@ func animationDidStop(_ anim: CAAnimation, finished: Bool) {
 }
 ```
 
-**Why** There is no `CAAnimation.completion`. Use `CATransaction.setCompletionBlock` (set after `begin()`, before `commit()` — it fires when every animation in the transaction ends) or set `animation.delegate` and implement `animationDidStop(_:finished:)` (the only path that gives you the `finished` flag).
+**Why** There is no `CAAnimation.completion`. Use `CATransaction.setCompletionBlock` (set after `begin()` and before you add the animation — it fires when every animation added after it ends or is removed, and immediately if none was added) or set `animation.delegate` before adding and implement `animationDidStop(_:finished:)` (the only path that gives you the `finished` flag).
 
 ---
 
-### Pattern 2: CATransaction vs animation.duration
+### Pattern 2: Duration Left Unset or Set Too Late
 
-#### ❌ WRONG (CATransaction overrides animation duration)
+#### ❌ WRONG (Duration never reaches the layer)
 ```swift
-CATransaction.begin()
-CATransaction.setAnimationDuration(2.0)  // ❌ Overrides all animations!
-let anim = CABasicAnimation(keyPath: "position")
-anim.duration = 0.5  // This is ignored
-layer.add(anim, forKey: nil)
-CATransaction.commit()  // Animation takes 2.0 seconds, not 0.5
+let anim = CABasicAnimation(keyPath: "position.x")
+anim.toValue = 200
+layer.add(anim, forKey: "slide")  // duration is 0, so it runs for the default 0.25s
+anim.duration = 0.5  // ❌ Too late: the layer already copied the animation
 ```
 
-#### ✅ CORRECT (Set duration on animation, not transaction)
+#### ✅ CORRECT (Set duration before adding)
 ```swift
-let anim = CABasicAnimation(keyPath: "position")
+let anim = CABasicAnimation(keyPath: "position.x")
+anim.toValue = 200
 anim.duration = 0.5
-layer.add(anim, forKey: nil)
-// No CATransaction wrapping
+layer.add(anim, forKey: "slide")
 ```
 
-**Why** CATransaction.setAnimationDuration() affects ALL animations in the transaction block. Use it only if you want to change all animations uniformly.
+**Why** `layer.add(_:forKey:)` copies the animation, and gives it the default duration only if its own is zero or negative: `CATransaction.setAnimationDuration()` if you set one, otherwise 0.25s. An explicit `anim.duration` always wins, so wrapping the animation in a `CATransaction` can't change it. In a `CAAnimationGroup`, the group's duration clips its animations without scaling them.
 
 ---
 
-### Pattern 3: isRemovedOnCompletion & fillMode
+### Pattern 3: Layer Jumps Back After the Animation
 
 #### ❌ WRONG (Animation disappears after completion)
 ```swift
@@ -225,15 +215,18 @@ layer.add(anim, forKey: nil)
 // After 0.5s, animation is removed AND layer reverts to original state
 ```
 
-#### ✅ CORRECT (Keep animation state)
+#### ✅ CORRECT (Set the model value, then animate to it)
 ```swift
-anim.isRemovedOnCompletion = false
-anim.fillMode = .forwards  // Keep final state after animation
-layer.add(anim, forKey: nil)
-// After 0.5s, animation state is preserved
+let anim = CABasicAnimation(keyPath: "opacity")
+anim.fromValue = layer.opacity
+anim.toValue = 0.0
+anim.duration = 0.5
+layer.opacity = 0.0  // The layer's real value from now on
+layer.add(anim, forKey: "opacity")  // Same key as the property replaces the implicit animation
+// After 0.5s, the animation is removed and the layer is already at 0
 ```
 
-**Why** By default, animations are removed and layer reverts. For permanent state changes, set `isRemovedOnCompletion = false` and `fillMode = .forwards`.
+**Why** An explicit animation never changes the layer's property, so removing it shows the old value. Apple's Core Animation guide: to make the change permanent, update the layer's property. `isRemovedOnCompletion = false` with `fillMode = .forwards` only hides the mismatch: hit testing, layout and later animations still use the old value, and the layer keeps the animation and its delegate.
 
 ---
 
@@ -277,103 +270,81 @@ You can't make a delegate `weak` the way you weaken a closure capture. Options:
 // Add animation 1
 let anim1 = CABasicAnimation(keyPath: "position.x")
 anim1.toValue = 100
-layer.add(anim1, forKey: "slide")
+anim1.duration = 1.0
+layer.add(anim1, forKey: "slide_1")
 
 // Later, add animation 2
 let anim2 = CABasicAnimation(keyPath: "position.x")
 anim2.toValue = 200
-layer.add(anim2, forKey: "slide")  // ❌ Same key, replaces anim1!
+anim2.duration = 0.3
+layer.add(anim2, forKey: "slide_2")  // ❌ Different key: both animate position.x
 ```
 
-#### ✅ CORRECT (Remove before adding)
+#### ✅ CORRECT (One key per property, starting from what's on screen)
 ```swift
-layer.removeAnimation(forKey: "slide")  // Remove old first
-
 let anim2 = CABasicAnimation(keyPath: "position.x")
+anim2.fromValue = (layer.presentation() ?? layer).position.x
 anim2.toValue = 200
-layer.add(anim2, forKey: "slide")
+anim2.duration = 0.3
+layer.position.x = 200
+layer.add(anim2, forKey: "slide")  // Same key: replaces the running "slide"
 ```
 
-Or use unique keys:
-```swift
-let anim1 = CABasicAnimation(keyPath: "position.x")
-layer.add(anim1, forKey: "slide_1")
-
-let anim2 = CABasicAnimation(keyPath: "position.x")
-layer.add(anim2, forKey: "slide_2")  // Different key
-```
-
-**Why** Adding animation with same key replaces previous animation. Either remove old animation or use unique keys.
+**Why** A layer holds one animation per key, so reusing the key replaces the running animation; removing it first adds nothing. Animations with different keys on the same keyPath run together, and the last one added covers the others until it ends. Starting from `presentation()` avoids a jump when you replace an animation midway.
 
 ---
 
-### Pattern 6: CADisplayLink for Gesture + Animation Sync
+### Pattern 6: Gesture Interrupts a Running Animation
 
-#### ❌ WRONG (Gesture updates directly, animation updates at different rate)
+#### ❌ WRONG (Gesture moves the layer while an animation covers it)
 ```swift
 func handlePan(_ gesture: UIPanGestureRecognizer) {
     let translation = gesture.translation(in: view)
-    view.layer.position.x = translation.x  // ❌ Syncing issue
+    box.layer.position.x += translation.x  // ❌ Hidden until the running "slide" animation ends
+    gesture.setTranslation(.zero, in: view)
 }
-
-// Separately:
-let anim = CABasicAnimation(keyPath: "position.x")
-view.layer.add(anim, forKey: nil)  // Jank from desync
 ```
 
-#### ✅ CORRECT (Use CADisplayLink for synchronization)
+#### ✅ CORRECT (Gesture takes over from the animation)
 ```swift
-var displayLink: CADisplayLink?
-
-func startSyncedAnimation() {
-    displayLink = CADisplayLink(
-        target: self,
-        selector: #selector(updateAnimation)
-    )
-    displayLink?.add(to: .main, forMode: .common)
-}
-
-@objc func updateAnimation() {
-    // Update gesture AND animation in same frame
-    let gesture = currentGesture
-    let position = calculatePosition(from: gesture)
-    layer.position = position  // Synchronized update
+func handlePan(_ gesture: UIPanGestureRecognizer) {
+    if gesture.state == .began, let current = box.layer.presentation()?.position {
+        box.layer.position = current  // Stop where the user sees it
+        box.layer.removeAnimation(forKey: "slide")
+    }
+    let translation = gesture.translation(in: view)
+    box.layer.position.x += translation.x
+    gesture.setTranslation(.zero, in: view)
 }
 ```
 
-**Why** Gesture recognizer and CAAnimation may run at different frame rates. CADisplayLink syncs both to screen refresh rate.
+**Why** While a `CABasicAnimation` runs, the screen shows its values, not the layer's property, so the gesture's updates are invisible and then the layer jumps. For an animation you can pause, scrub and reverse, use `UIViewPropertyAnimator`. A `CADisplayLink` is for values you compute yourself every frame. It keeps its target alive until you call `invalidate()`.
 
 ---
 
-### Pattern 7: Spring Animation Device Differences
+### Pattern 7: Spring Parameters
 
-#### ❌ WRONG (Hardcoded for one device)
+#### ❌ WRONG (UIKit's damping ratio used as a coefficient)
 ```swift
-let springAnim = CASpringAnimation()
-springAnim.damping = 0.7  // Hardcoded for iPhone 15 Pro
+let springAnim = CASpringAnimation(keyPath: "position.x")
+springAnim.toValue = 200
+springAnim.damping = 0.7  // ❌ A coefficient (default 10), not a 0–1 ratio: oscillates for a long time
 springAnim.stiffness = 100
-layer.add(springAnim, forKey: nil)  // Janky on iPhone 12
+layer.add(springAnim, forKey: "slide")  // ❌ No duration: cut off after 0.25s
 ```
 
-#### ✅ CORRECT (Adapt to device performance)
+#### ✅ CORRECT (Perceptual parameters, full settling time)
 ```swift
-let springAnim = CASpringAnimation()
-
-// Use device performance class, not model
-if ProcessInfo.processInfo.processorCount >= 6 {
-    // Modern A-series (A14+)
-    springAnim.damping = 0.7
-    springAnim.stiffness = 100
-} else {
-    // Older A-series
-    springAnim.damping = 0.85
-    springAnim.stiffness = 80
-}
-
-layer.add(springAnim, forKey: nil)
+let springAnim = CASpringAnimation(perceptualDuration: 0.5, bounce: 0.2)
+springAnim.keyPath = "position.x"
+springAnim.fromValue = layer.position.x
+springAnim.toValue = 200
+springAnim.duration = springAnim.settlingDuration
+layer.position.x = 200
+layer.add(springAnim, forKey: "slide")
 ```
 
-**Why** Spring physics feel different at 60Hz vs 120Hz. Use device class (core count, GPU) not model.
+**Why** Spring motion is computed over time, not per frame, so the same values settle in the same time at 60Hz and 120Hz; don't vary them by device. A spring that is smooth on one device and janky on another is dropping frames, so profile it. `settlingDuration` is the time the spring needs to come to rest; a shorter `duration` cuts it off.
 
 ---
 
@@ -381,12 +352,13 @@ layer.add(springAnim, forKey: nil)
 
 | Issue | Check | Fix |
 |-------|-------|-----|
-| Completion never fires | Using a real completion mechanism? | `CATransaction.setCompletionBlock` (between begin/commit) or `animation.delegate` — there is no `animation.completion` |
-| Duration mismatch | Is CATransaction wrapping? | Remove CATransaction or remove animation from it |
-| Jank on older devices | Is value hardcoded? | Use `ProcessInfo` for device class |
-| Animation disappears | `isRemovedOnCompletion`? | Set to `false`, use `fillMode = .forwards` |
-| Gesture + animation jank | Synced updates? | Use `CADisplayLink` |
-| Multiple animations conflict | Same key? | Use unique keys or `removeAnimation()` first |
+| Completion never fires | Using a real completion mechanism? | `CATransaction.setCompletionBlock` (after begin, before `layer.add`) or `animation.delegate` — there is no `animation.completion` |
+| Duration mismatch | Duration set before `layer.add`? Speed 1? In a group? | Set `anim.duration` (and the group's) before adding |
+| Jank on older devices | Dropped frames? | Profile with Instruments > Animation Hitches |
+| Layer jumps back | Model value updated? | Set the layer's property to the final value |
+| Gesture + animation jank | Animation still running? | Remove it when the gesture begins |
+| Multiple animations conflict | Same keyPath under different keys? | Reuse one key per property |
+| Spring cut off or endless | `duration` = `settlingDuration`? Damping a ratio? | `init(perceptualDuration:bounce:)` + `settlingDuration` |
 | Weak self in handler | Completion captured correctly? | Always use `[weak self]` in completion |
 
 ## When You're Stuck After 30 Minutes
@@ -394,31 +366,24 @@ layer.add(springAnim, forKey: nil)
 If you've spent >30 minutes and the animation is still broken:
 
 #### STOP. You either
-1. Skipped a mandatory step (most common)
+1. Skipped a mandatory step
 2. Misinterpreted diagnostic output
 3. Applied wrong pattern for your symptom
-4. Are in the 5% edge case requiring Instruments profiling
+4. Have dropped frames, which need Instruments profiling
 
 #### MANDATORY checklist before claiming "skill didn't work"
 
-- [ ] I ran ALL 4 diagnostic blocks from Mandatory First Steps (lines 28-63)
+- [ ] I ran ALL 3 diagnostic blocks from Mandatory First Steps
 - [ ] I pasted the EXACT output of diagnostics (logs, print statements)
-- [ ] I identified ONE root cause from "What this tells you" (lines 66-72)
-- [ ] I applied the FIRST matching pattern from Decision Tree (lines 91+)
+- [ ] I identified ONE root cause from "What this tells you"
+- [ ] I applied the FIRST matching pattern from the Decision Tree
 - [ ] I tested the pattern on a REAL device, not just simulator
 - [ ] I verified the pattern with print statements/logs showing the fix worked
 
 #### If ALL boxes are checked and still broken
-- You MUST profile with Instruments > Core Animation
-- Time cost: 30-60 minutes (unavoidable for edge cases)
+- You MUST profile with Instruments > Animation Hitches
 - Hardcoding, asyncAfter, or "shipping and hoping" are FORBIDDEN
 - Ask for guidance before adding any workarounds
-
-#### Time cost transparency
-- Pattern 1: 2-5 minutes
-- Pattern 2: 3-5 minutes
-- Instruments profiling: 30-60 minutes (for edge cases only)
-- Trying random fixes without profiling: 2-4 hours + risk of shipping broken
 
 ## Common Mistakes
 
@@ -426,46 +391,30 @@ If you've spent >30 minutes and the animation is still broken:
 - `CAAnimation` has no `completion` — `anim.completion = {}` doesn't compile
 - Fix: `CATransaction.setCompletionBlock { }` (between `begin()`/`commit()`) or `animation.delegate` + `animationDidStop(_:finished:)`
 
-❌ **Assuming simulator timing = device timing**
-- Simulator runs 60Hz, devices run 60Hz-120Hz
-- Fix: Test on real device before tuning duration
+❌ **Assuming smooth in the Simulator = smooth on a device**
+- The Simulator uses your Mac's hardware, so dropped frames don't show
+- Fix: Test on real device, and profile there
 
 ❌ **Hardcoding device-specific values**
-- "This value works on iPhone 15 Pro" → fails on iPhone 12
-- Fix: Use `ProcessInfo.processInfo.processorCount` or test class
+- Durations and springs run in seconds on every device; a different value per model hides dropped frames instead of fixing them
+- Fix: Keep one set of values and profile the slow device
 
-❌ **Wrapping animation in CATransaction.setAnimationDuration()**
-- Overrides all animation durations in that transaction
-- Fix: Set duration on animation, not transaction
+❌ **Expecting CATransaction.setAnimationDuration() to change an explicit duration**
+- It is only the default for animations whose own duration is 0
+- Fix: Set duration on the animation, before adding it
 
 ❌ **Strong self in a completion block / self as a retained delegate**
 - `CATransaction.setCompletionBlock` retains its closure until the animation ends; `CAAnimation` retains its `delegate`
 - Fix: `[weak self]` in the completion block; for the delegate path, rely on the animation being removed on completion (or use a small weak-back-ref delegate object)
 
-❌ **Not removing old animation before adding new**
-- Same keyPath replaces previous animation
-- Fix: `layer.removeAnimation(forKey:)` first or use unique keys
+❌ **Giving every animation of a property its own key**
+- The same *key* replaces the previous animation; the same keyPath under a new key doesn't, so both run
+- Fix: Reuse one key per property
 
 ❌ **Ignoring layer.speed and layer.timeOffset**
-- These scale animation timing invisibly
+- These scale and shift animation timing invisibly
 - Fix: Check these values if timing is wrong
-
-## Real-World Impact
-
-**Before** CAAnimation debugging 2-4 hours per issue
-- Print everywhere, test on simulator, hardcode values, ship and hope
-- "Maybe it's a device bug?"
-- DispatchQueue.asyncAfter as fallback timer
-
-**After** 15-30 minutes with systematic diagnosis
-- Check completion handler setup (2 min)
-- Check CATransaction wrapping (3 min)
-- Check layer state and duration mismatch (5 min)
-- Identify root cause, apply pattern (5 min)
-- Test on real device (varies)
-
-**Key insight** CAAnimation issues are almost always CATransaction, layer state, or frame rate assumptions, never Core Animation bugs.
 
 ---
 
-**Framework**: UIKit CAAnimation
+**Framework**: Core Animation (QuartzCore)

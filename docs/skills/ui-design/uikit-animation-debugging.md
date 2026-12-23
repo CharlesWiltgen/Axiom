@@ -1,11 +1,11 @@
 ---
 name: uikit-animation-debugging
-description: Systematic CAAnimation diagnosis — completion handlers, spring physics, and device-specific behavior
+description: Systematic CAAnimation diagnosis — completion handlers, spring physics, durations and gesture conflicts
 ---
 
 # UIKit Animation Debugging
 
-Systematic CAAnimation diagnosis covering completion handlers, spring physics, timing mismatches, and gesture conflicts. CAAnimation behavior differs significantly between simulator and device.
+Systematic CAAnimation diagnosis covering completion handlers, spring physics, timing mismatches, and gesture conflicts.
 
 ## When to Use
 
@@ -31,8 +31,8 @@ CABasicAnimation has no completion property — use CATransaction:
 
 ```swift
 CATransaction.begin()
-CATransaction.setCompletionBlock {
-    print("Animation finished")  // This fires reliably
+CATransaction.setCompletionBlock {  // Set it before adding the animation
+    print("Animation finished")     // Also fires if the animation is removed early
 }
 let animation = CABasicAnimation(keyPath: "position")
 // ... configure animation
@@ -40,33 +40,37 @@ view.layer.add(animation, forKey: "move")
 CATransaction.commit()
 ```
 
-### Pattern 2: Spring Physics Device Differences
+### Pattern 2: Spring Looks Wrong
 
-Simulator runs at 60 FPS, iPhone Pro at 120 FPS (ProMotion). Spring physics need 1.5-2x higher damping/stiffness for ProMotion:
+`CASpringAnimation.damping` is a coefficient (10 by default), not UIKit's 0–1 damping ratio, and a spring doesn't set its own duration:
 
 ```swift
-// Tuned for ProMotion
-spring.damping = 15    // Not 10
-spring.stiffness = 150 // Not 100
+let spring = CASpringAnimation(perceptualDuration: 0.5, bounce: 0.2)
+spring.duration = spring.settlingDuration  // Otherwise the spring is cut off
 ```
+
+A spring that looks right in the simulator but stutters on a device is dropping frames. Profile it instead of retuning the spring.
 
 ### Pattern 3: Duration Mismatch
 
-Don't mix UIView.animate and CAAnimation durations:
+`CATransaction.setAnimationDuration` is only a default. It applies to animations that leave `duration` at 0:
 
 ```swift
-CATransaction.begin()
-CATransaction.setAnimationDuration(0.3)  // Single source of truth
-// ... add animations
-CATransaction.commit()
+animation.duration = 0.3                 // Wins over the transaction's duration
+CATransaction.setAnimationDuration(0.5)  // Used only when duration is 0
 ```
+
+If the timing is still off, check `layer.speed`, `animation.speed` and an enclosing `CAAnimationGroup`, which clips its children to its own duration.
 
 ### Pattern 4: Gesture + Animation Jank
 
-Use CADisplayLink with `.common` mode for gesture-driven animation:
+Let the gesture take over from the animation when it begins:
 
 ```swift
-displayLink.add(to: .main, forMode: .common)  // Runs during gesture
+if let current = view.layer.presentation()?.position {
+    view.layer.removeAnimation(forKey: "move")
+    view.layer.position = current        // Continue from what's on screen
+}
 ```
 
 ### Debugging Tools
