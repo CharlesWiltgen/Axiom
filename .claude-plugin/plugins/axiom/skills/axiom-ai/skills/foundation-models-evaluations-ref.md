@@ -37,7 +37,7 @@ public protocol Evaluation: Sendable {
 
 `subject(from:)` is where you invoke the feature under test. Call the **real service you ship**, not a copy of its prompt.
 
-⚠️ **Do not let it throw for a failure your users will hit.** A throwing `subject(from:)` doesn't fail the sample — it makes every metric for that sample `.ignore`, and `.ignore` is excluded from aggregation. So the sample *leaves the denominator* and your pass rate goes **up**. A feature that trips guardrails on 20% of real inputs reports a better score than one that struggles through them. Catch, and score a sentinel.
+⚠️ **Do not let it throw for a failure your users will hit.** A throwing `subject(from:)` doesn't fail the sample — it makes every metric for that sample `.ignore`, and `.ignore` is excluded from aggregation. So the sample *leaves the denominator* and your pass rate reads **higher** than if the failure had counted. A feature that trips guardrails on 20% of real inputs reports a better score than one that struggles through them. Catch, and score a sentinel.
 
 ### A complete example
 
@@ -85,7 +85,7 @@ struct BookTaggingEvaluation: Evaluation {
 
     // Spell the concrete element type. Using the `Evaluators` typealias here compiles in
     // isolation but blows up with "unsupported recursion for reference to type alias
-    // 'Evaluators'" as soon as anything in the module touches inputColumn/responseColumn —
+    // 'Evaluators'" once code in another file touches inputColumn/responseColumn/expectedColumn,
     // which is exactly what result triage does. (Declaring `typealias Sample`/`Subject` on
     // the struct also fixes it.)
     @EvaluatorsBuilder<ModelSample<TaggingOutcome>, ModelSubject<TaggingOutcome>>
@@ -153,7 +153,7 @@ Evaluator { input, subject in
 | `[Metric]` subscript and `DataFrame[metric:]` | Match by **name only** — these are what you look up with. |
 | `doubleValue` | `.passing → 1.0`, `.failing → 0.0`, `.scoring(x) → x`, `.ignore → nil`. |
 | `.ignore` | Excluded from every aggregation. Use it for samples with no ground truth. |
-| Conditionals or loops inside an `evaluators` block | `@EvaluatorsBuilder` has `buildExpression`, `buildOptional` and `buildPartialBlock`, but no `buildEither` or `buildArray`. So a bare `if` (and `if #available`) compiles; `if/else` and `for` fail with `closure containing control flow statement cannot be used with result builder 'EvaluatorsBuilder'`, and `switch` fails with a generic `failed to produce diagnostic for expression`. Build the evaluator list outside the builder if you need any of them. |
+| Conditionals or loops inside an `evaluators` block | `@EvaluatorsBuilder` has `buildExpression`, `buildOptional` and `buildPartialBlock`, but no `buildEither` or `buildArray`. So a bare `if` (and `if #available`) compiles; `if/else` and `for` fail with `closure containing control flow statement cannot be used with result builder 'EvaluatorsBuilder'`, and `switch` fails with a generic `failed to produce diagnostic for expression`. If you need any of them, build the list in a helper and write `return makeList()` in `evaluators`, without the `@EvaluatorsBuilder` attribute. Without `return`, the array goes through the builder and fails with the same generic diagnostic. |
 
 ## Datasets & Loaders
 
@@ -263,7 +263,7 @@ let response = try await session.respond(
 |---|---|
 | Physical device with Apple Intelligence | Works. |
 | iOS Simulator | **Works — live inference**, using the *host Mac's* model (greedy output matches the Mac byte-for-byte). Requires the host Mac to have Apple Intelligence enabled. Claims that the Simulator can only compile, not run, models are wrong on Xcode 27. |
-| Xcode Cloud / hosted CI | **Unknown.** Apple documents nothing — the Xcode Cloud docs and Xcode release notes never mention Apple Intelligence or Foundation Models. Assume unavailable until proven on your runner, and make the eval **skip** rather than fail. |
+| Xcode Cloud / hosted CI | **Unknown.** Neither the Xcode Cloud docs nor the Xcode release notes say whether Apple Intelligence models are available on Xcode Cloud. Assume unavailable until proven on your runner, and make the eval **skip** rather than fail. |
 
 ⚠️ **`PrivateCloudComputeLanguageModel` will crash an unentitled process.** PCC requires the **managed** entitlement `com.apple.developer.private-cloud-compute`, which you must apply for — it is not self-serve. Worse, `availability` **reports `.available` without it**, and the subsequent `respond()` is a **precondition failure** — a crash (SIGTRAP), not a thrown error. An availability check does not protect you. Its daily usage limits are also per-app and per-*user*, so a CI runner with no user signed in is a further unknown. Apple's own sample uses PCC for **offline dataset generation**, not as the model under test in CI.
 
@@ -460,7 +460,8 @@ extension Collection where Element == EvaluationResult {
 ⚠️ **JSON persistence is lossy, and the typed API traps on a reloaded result.** After `saveJSON` → `loadJSON` (or `init(jsonData:)` / `loadJSONLines`), *every* column comes back typed as `String`. Calling `aggregateValue(_:)`, `groupedSummary`, `detailed[metric:]`, or `detailed[someResultColumn]` on a reloaded result is an **uncatchable trap (SIGABRT)**, not a thrown error:
 
 ```
-Could not cast Column<Swift.String> to Column<Evaluations.AggregateMetric>
+Could not cast value of type 'TabularData.Column<Swift.String>' (0x…)
+                          to 'TabularData.Column<Evaluations.AggregateMetric>' (0x…).
 ```
 
 On a reloaded result, only `resultID`, `evaluationID`, `evaluationInfo`, `startTime`, `endTime`, `duration`, and `errors` are safe (`errors` loads as `.clean` from a file that carries no `runErrors`); cells must be read as `String` (each holds the JSON text of the original value). **The typed inspection API works only on the in-memory result returned by `run()`.** This looks like a beta defect — for now, do cross-run comparison in **Xcode's Compare view**, not by reloading persisted results in code.
@@ -527,7 +528,7 @@ func subject(from sample: ModelSample<String>) async throws -> ModelSubject<Stri
 Tool evaluation measures **selection, not execution** — stub tools are correct and expected.
 
 ```swift
-// Declare metrics once, as properties — an inline Metric("…") can't be referenced from aggregateMetrics.
+// Declare metrics once, as properties, so evaluators, aggregateMetrics and assertions share one name.
 let toolsAllPass = Metric("ToolsAllPass")
 let toolsPercentagePass = Metric("ToolsPercentagePass")
 

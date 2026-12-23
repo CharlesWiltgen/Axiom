@@ -103,7 +103,7 @@ digraph evaldiag {
 
 **Cause**: Your `subject(from:)` throws. A throwing subject does **not** fail the sample — the runner logs and skips it, sets **every metric for that sample to `.ignore`**, and `.ignore` is excluded from aggregation. The sample leaves the denominator entirely. So the inputs your feature is *worst* at are exactly the ones that stop being counted.
 
-For Foundation Models this is the common case, not a corner case: `LanguageModelError.guardrailViolation`, `.contextSizeExceeded`, `.refusal`, `.unsupportedLanguageOrLocale`, and `SystemLanguageModel.Error.assetsUnavailable` all throw out of a naive subject. Long reviews, dark literary fiction, and non-English text hit those three respectively.
+For Foundation Models this is the common case, not a corner case: `LanguageModelError.guardrailViolation`, `.contextSizeExceeded`, `.refusal`, `.unsupportedLanguageOrLocale`, and `SystemLanguageModel.Error.assetsUnavailable` all throw out of a naive subject. Long reviews hit `.contextSizeExceeded`, dark literary fiction hits `.guardrailViolation`, and text in a language the model doesn't support hits `.unsupportedLanguageOrLocale`.
 
 **Do the arithmetic — it tells you whether you have one bug or two.** Ignored rows enter neither the numerator nor the denominator, and your existing rows are untouched. So laundering *alone* **pins the mean flat** at its old value; it cannot raise it. Adding `K` samples to a suite of `N` at mean `m₀` bounds the new mean at `(m₀·N + K)/(N + K)` — every added sample surviving *and* passing.
 
@@ -320,7 +320,7 @@ let response = try await session.respond(
 )
 ```
 
-2. **Treat the judge as unpinned.** `ModelJudgeEvaluator` accepts only a `LanguageModel` and has no `GenerationOptions` parameter, so nothing in its API pins the judge's sampling. Treat a model-as-judge as a nondeterminism source even when the subject is greedy.
+2. **Treat the judge as unpinned.** `ModelJudgeEvaluator` has no `GenerationOptions` parameter, so nothing in its API pins the judge's sampling. Treat a model-as-judge as a nondeterminism source even when the subject is greedy.
 
 3. **Measure the noise floor, then gate above it.** Run the identical suite 5–10 times on unchanged code and look at the spread. If the metric's own standard deviation is 0.15, then 3.6 and 3.4 are the *same build*. Threshold and dataset-size guidance: `axiom-ai (skills/foundation-models-evaluations.md)`.
 
@@ -332,9 +332,9 @@ let response = try await session.respond(
 
 **Cause**: `PrivateCloudComputeLanguageModel` requires the **managed** entitlement `com.apple.developer.private-cloud-compute`, which you must apply for. And **`availability` lies**: an unentitled process still reports `.available`, then `respond()` hits the precondition failure. An availability check does not protect you.
 
-**Fix**: Confirm the entitlement before designing a judge (or a subject) around PCC. Its quota is also per-*person*, tied to a signed-in Apple Account — a CI runner with nobody signed in is a further unknown. Apple's own sample uses PCC for **offline dataset generation**, not as the model under test in CI.
+**Fix**: Confirm the entitlement before designing a judge (or a subject) around PCC. Its daily usage limits are also per-app and per-*user*, so a CI runner with nobody signed in is a further unknown. Apple's own sample uses PCC for **offline dataset generation**, not as the model under test in CI.
 
-Falling back to `SystemLanguageModel` as the judge is safe but costs you: it only half-mitigates self-enhancement bias when the subject is also `SystemLanguageModel`.
+Falling back to `SystemLanguageModel` as the judge needs no entitlement but costs you: when the subject is also `SystemLanguageModel`, nothing mitigates self-enhancement bias (PCC half-mitigates it).
 
 ---
 
@@ -344,8 +344,8 @@ Four errors specific to this framework:
 
 | Error | Cause | Fix |
 |---|---|---|
-| `closure containing control flow statement cannot be used with result builder 'EvaluatorsBuilder'` | **`if/else` (including `if #available … else`) or `for`** in the `evaluators` block. `@EvaluatorsBuilder` has no `buildEither` and no `buildArray`. An `if` (or `if #available`) **without** `else` compiles, through `buildOptional`. A `switch` fails too, with the generic `failed to produce diagnostic for expression`. | Build the evaluator list outside the builder, or use an `if` with no `else`. |
-| `unsupported recursion for reference to type alias 'Evaluators' of type '…'` | Declaring `var evaluators: Evaluators` makes associated-type resolution circular as soon as anything in the module touches `inputColumn`/`responseColumn` — which result triage does. Compiles fine alone; breaks the moment you add triage. | Spell the concrete type: `var evaluators: [any EvaluatorProtocol<ModelSample<T>, ModelSubject<T>>]`. Or add `typealias Sample` / `typealias Subject` to the struct. |
+| `closure containing control flow statement cannot be used with result builder 'EvaluatorsBuilder'` | **`if/else` (including `if #available … else`) or `for`** in the `evaluators` block. `@EvaluatorsBuilder` has no `buildEither` and no `buildArray`. An `if` (or `if #available`) **without** `else` compiles, through `buildOptional`. A `switch` fails too, with the generic `failed to produce diagnostic for expression`. | Build the list in a helper and write `return makeList()` in `evaluators`, without the `@EvaluatorsBuilder` attribute. Without `return`, the array goes through the builder and fails with the same generic diagnostic as `switch`. Or use an `if` with no `else`. |
+| `unsupported recursion for reference to type alias 'Evaluators' of type '…'` | Declaring `var evaluators: Evaluators` makes associated-type resolution circular once code in another file touches `inputColumn`/`responseColumn`/`expectedColumn`, which result triage does. Compiles alone, and can compile with the triage in the same file; breaks when the triage lives in a separate file. | Spell the concrete type: `var evaluators: [any EvaluatorProtocol<ModelSample<T>, ModelSubject<T>>]`. Or add `typealias Sample` / `typealias Subject` to the struct. |
 | `cannot convert value of type 'BookTags?' to expected argument type 'Optional<String>'` | You **omitted** `expected`. Its default argument is hard-typed `Optional<String>`, so omission only works when `ExpectedValue == String`. | Pass `expected: nil` explicitly. |
 | `generic parameter 'ExpectedValue' could not be inferred` | You passed `expected: nil` but didn't **name the generic** — `nil` carries no type information. | `ModelSample<BookTags>(prompt: "x", expected: nil)` |
 
@@ -370,7 +370,7 @@ Four errors specific to this framework:
 | SIGABRT after `loadJSON` | 5 — lossy reload, typed API traps |
 | Judge scores everything the same | 6 — odd scale / vague levels / bundled dimension |
 | Kappa negative or nonsensical | 7 — uncalibrated judge, or positional misalignment |
-| Scores swing run to run | 8 — subject not greedy; judge can't be pinned |
+| Scores swing run to run | 8 — subject not greedy; judge sampling not pinned |
 | SIGTRAP on a PCC `respond()` (precondition failure) | 9 — missing PCC entitlement, and `availability` lies |
 | Won't compile | 10 — builder / typealias recursion / generic inference |
 | Fewer rows than samples | 11 — `JSONLoader` and `makeSamples` skip silently |
@@ -385,4 +385,4 @@ Four errors specific to this framework:
 
 ---
 
-**Platforms**: OS27, not tvOS
+**Platforms**: OS27, not tvOS. `SystemLanguageModel` is unavailable on watchOS, so there the Pattern 3 fix needs an explicit `LanguageModel` (watchOS note in the reference), and the Pattern 4 fix needs an availability check for the model you use; `PrivateCloudComputeLanguageModel().isAvailable` doesn't check the entitlement (Pattern 9).

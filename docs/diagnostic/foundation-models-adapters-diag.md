@@ -18,7 +18,7 @@ Use when you're experiencing any of these:
 - `SystemLanguageModel.Adapter.AssetError.invalidAsset` (corrupted or schema-incompatible asset pack)
 - The trained adapter loads, but tool calls never fire even though the prompt clearly requires them (works on the base model, fails on the adapter)
 - Trivial user prompts consume 30-90% of the context window; multi-turn conversations exceed `exceededContextWindowSize` after 2-3 turns
-- Adapter accuracy drops noticeably after an OS minor update (e.g., 26.0 → 26.1), with no code change
+- Adapter accuracy drops noticeably after an OS update that changes the system model (e.g., 26.3 → 26.4), with no code change
 - `ModuleNotFoundError: coremltools.libmilstoragepython` during `python -m export.export_fmadapter` on a developer Mac
 - A draft model stops speeding up inference after a few launches on iPhone, iPad or Vision Pro (never on macOS)
 - `BAErrorCode.downloadBackgroundActivityProhibited` during adapter download from Background Assets
@@ -29,7 +29,7 @@ Use when you're experiencing any of these:
 
 Questions developers ask that this diagnostic answers:
 
-- "Why is my adapter throwing `compatibleAdapterNotFound` after the iOS 26.1 update?"
+- "Why is my adapter throwing `compatibleAdapterNotFound` after an OS update?"
 - "Why don't tool calls fire from my trained adapter? The base model calls them fine."
 - "What's the 'no underlying assets for asset set com.apple.MobileAsset.UAF.FM.Overrides' error?"
 - "My adapter's accuracy dropped after the OS update — is that a bug or expected?"
@@ -57,7 +57,7 @@ The skill provides ten numbered diagnostic patterns, each with symptom, causes, 
 The skill also cross-references three general `@Generable` macro/schema issues to [Foundation Models Diagnostics](foundation-models-diag) Patterns 6a/6b/6c:
 
 - `@Generable` macro not resolved in Swift Playgrounds
-- Recursive `@Generable` types crash at `SchemaAugmentor.swift:209`
+- Recursive `@Generable` types crash at `SchemaAugmentor.swift:209` on an early OS 26 beta
 - `GenerationSchema.SchemaError.undefinedReferences`
 
 Each pattern walks through the **mandatory first steps**: capture `compatibleAdapterIdentifiers(name:)`, asset pack status via `AssetPackManager.shared.status(relativeTo:)` (26.4+; `status(ofAssetPackWithID:)` below 26.4), base model availability, and (for toolkit failures) Python version, architecture, and active environment.

@@ -69,7 +69,7 @@ Questions you can ask your assistant that will draw from this reference:
 - Migrating from the deprecated `LanguageModelSession.GenerationError`
 - Preflight checks: `availability`, `supportsLocale(_:)`, `capabilities`, `contextSize`
 - Context window management: fresh session, condensed session, fallback architecture
-- Supported languages, token counting, and the 8,192-token on-device context window in the 27 releases
+- Supported languages, token counting, and the on-device model variants and context window sizes in the 27 releases
 
 ### Performance
 - Foundation Models Instrument, including the Xcode 27 version
@@ -99,7 +99,7 @@ Questions you can ask your assistant that will draw from this reference:
 - Feedback to Apple with `logFeedbackAttachment`
 - Xcode Playgrounds (`#Playground`)
 - Migrating from server LLMs and from manual JSON parsing
-- The wider ecosystem: the open-source framework, MLX and Core AI models, the `fm` command-line tool, and the Python SDK
+- The wider ecosystem: Apple's open-source plans for the framework, MLX and Core AI models, the `fm` command-line tool, and the Python SDK
 
 ## Key Patterns
 

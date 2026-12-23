@@ -5,7 +5,7 @@ description: Unavailable model, context exceeded, guardrail violations, slow gen
 
 # Foundation Models Diagnostics
 
-Systematic troubleshooting for Apple's Foundation Models framework: an unavailable model, context and guardrail errors, wrong or inconsistent output, slow generation, and a frozen UI. Most problems come from asking a 3-billion-parameter, device-scale model for world knowledge, from its context limit, or from availability requirements, not from framework bugs.
+Systematic troubleshooting for Apple's Foundation Models framework: an unavailable model, context and guardrail errors, wrong or inconsistent output, slow generation, and a frozen UI. Most problems come from asking a small, device-scale model for world knowledge, from its context limit, or from availability requirements, not from framework bugs.
 
 ## Symptoms This Diagnoses
 
@@ -16,7 +16,7 @@ Use when you're experiencing:
 - Generation fails with `.unsupportedLanguageOrLocale`
 - The model makes up facts or gives wrong answers
 - Manually parsed JSON output fails to decode
-- `@Generable` won't resolve in Swift Playgrounds, a recursive `@Generable` type crashes, or a dynamic schema throws `SchemaError.undefinedReferences`
+- `@Generable` won't resolve in Swift Playgrounds, a recursive `@Generable` type crashes on an early OS 26 beta, or a dynamic schema throws `SchemaError.undefinedReferences`
 - Output differs on every run when you need it to be consistent
 - The first request is slow, or users wait seconds before anything appears
 - The UI freezes while the model generates
@@ -41,8 +41,8 @@ Your assistant guides you through three steps.
 
 Before changing code, your assistant checks:
 1. Availability, and the reason when the model is unavailable
-2. Whether the current language is in `supportedLanguages`
-3. How much of the context window the transcript uses, against the limit in `SystemLanguageModel.default.contextSize` (8,192 tokens for the 27 on-device model, 4,096 for 26)
+2. Whether the model supports the current locale, with `supportsLocale(_:)`
+3. How much of the context window the transcript uses, against the limit in `SystemLanguageModel.default.contextSize` (4K tokens on OS 26, and 4K or 8K on OS 27, depending on the device and OS version)
 4. Load time, token counts, and generation time in the Instruments Foundation Models template
 5. The transcript itself, for unusual or repeated entries
 
@@ -50,8 +50,8 @@ Before changing code, your assistant checks:
 
 | Symptom | Likely cause |
 |---------|--------------|
-| `.unavailable(.deviceNotEligible)` | The device can't run Apple Intelligence |
-| `.unavailable(.appleIntelligenceNotEnabled)` | Apple Intelligence is turned off in Settings |
+| `.unavailable(.deviceNotEligible)` | The device can't run Apple Intelligence, or a setting or low storage blocks it |
+| `.unavailable(.appleIntelligenceNotEnabled)` | Apple Intelligence is turned off in Settings (OS 26 only; on OS 27 it can't be turned off) |
 | `.unavailable(.modelNotReady)` | The model is still downloading; retry later |
 | `contextSizeExceeded` | A long conversation or verbose prompts |
 | `guardrailViolation` or `refusal` | A safety guardrail tripped, or the model itself declined |
@@ -62,12 +62,12 @@ Before changing code, your assistant checks:
 
 ### Step 3: Apply the Targeted Pattern
 
-- **Availability** – a fallback UI for each unavailable reason, a retry for `.modelNotReady`, and a link to Settings for `.appleIntelligenceNotEnabled`
+- **Availability** – a fallback UI for each unavailable reason, a retry for `.modelNotReady`, and a link to Settings for `.appleIntelligenceNotEnabled` on OS 26
 - **Errors** – condensing the transcript when the context fills, separate handling for guardrail violations and refusals, a language check, and catching every error case after the 27 SDK replaced `LanguageModelSession.GenerationError`
 - **Output quality** – tool calling for external data, `@Generable` instead of manual JSON parsing, and greedy sampling or a lower temperature for consistent output
 - **Performance** – prewarming the session, streaming partial results, `includeSchemaInPrompt: false` for repeat requests, and splitting a complex prompt into steps
 - **Frozen UI** – find the synchronous main-actor work with the Hangs instrument and move it off the main actor
-- **Schemas** – `DynamicGenerationSchema` for Swift Playgrounds and recursive types, and declaring every referenced schema in `dependencies`
+- **Schemas** – `#Playground` blocks or `DynamicGenerationSchema` where the `@Generable` macro won't expand, and declaring every referenced schema in `dependencies`
 
 ## Documentation Scope
 
@@ -76,7 +76,7 @@ This page documents the `foundation-models-diag` skill (in the `axiom-ai` suite)
 ## Related
 
 - [foundation-models](/skills/integration/foundation-models) – Patterns that prevent these problems, such as availability checks, streaming, `@Generable`, and tool calling
-- [foundation-models-ref](/reference/foundation-models-ref) – Complete API reference, including the error types and token sizing
+- [foundation-models-ref](/reference/foundation-models-ref) – API reference, including the error types and token sizing
 - [foundation-models-auditor](/agents/foundation-models-auditor) – Scans your code for missing availability checks, concurrent requests on one session, and manual JSON parsing
 - [audit-foundation-models](/commands/integration/audit-foundation-models) – The command that runs the Foundation Models auditor
 

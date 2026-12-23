@@ -245,7 +245,7 @@ do {
     session = LanguageModelSession()
 }
 
-// 6. After OS upgrades.
+// 6. Check for pack updates now instead of waiting for the system's background check.
 _ = try? await AssetPackManager.shared.checkForUpdates()
 return session
 ```
@@ -254,7 +254,7 @@ return session
 - Never hardcode the asset pack ID. The framework picks the variant for the current base-model version via `compatibleAdapterIdentifiers(name:)`; hardcoding skips variant selection and breaks on OS update.
 - Always implement a base-model fallback or a feature-refusal path. `compatibleAdapterIdentifiers(name:)` reports what the system model accepts, not what you uploaded — on an Apple Intelligence device it is never empty — so the missing-variant case surfaces as a throw from `assetPack(withID:)` or `Adapter(name:)`; catch it and either serve the base model or refuse the feature with clear messaging.
 - Call `removeObsoleteAdapters()` at launch. Each obsolete pack holds ~160 MB. On 27 it is unavailable, so remove the `fmadapter-` packs with `AssetPackManager.shared.remove(assetPackWithID:)`.
-- Call `checkForUpdates()` after OS upgrades. The system does not auto-refresh adapter packs.
+- The system keeps downloaded packs up to date in the background. Call `checkForUpdates()` when you need that check now; it also removes packs that are no longer available to download, which does not replace the adapter cleanup above.
 
 Runtime API surface in `axiom-ai (skills/foundation-models-adapters-ref.md)`. Asset pack delivery in `axiom-integration (skills/background-assets.md)`.
 
@@ -411,10 +411,10 @@ Without per-locale eval, none of these are measurable until App Store reviews su
 
 ### Runtime
 
-- [ ] `removeObsoleteAdapters()` called at launch
+- [ ] `removeObsoleteAdapters()` called at launch below 27; on 27, the `fmadapter-` packs removed with `AssetPackManager.shared.remove(assetPackWithID:)`
 - [ ] `compatibleAdapterIdentifiers(name:)` used for variant selection (not hardcoded ID)
 - [ ] Base-model fallback exists when the pack lookup or `Adapter(name:)` throws
-- [ ] `checkForUpdates()` called after OS upgrades
+- [ ] `checkForUpdates()` called where a pack update can't wait for the system's background check
 - [ ] User-visible progress for adapter download
 
 ### Delivery (cross-reference)

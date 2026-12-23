@@ -38,7 +38,7 @@ Real questions developers ask that this skill answers:
 - **Fallback strategy** – base-model fallback vs feature refusal wherever the adapter doesn't load; rejection of an adapter with neither
 - **Dataset construction discipline** – sample volumes (100-1k basic, 5k+ complex); short consistent system messages; no verbose preambles
 - **Four-axis eval requirement** – quantitative, human grading, larger-model grading, safety; PFIGSCJK locale grouping (Portuguese, French, Italian, German, Spanish, Chinese-Simplified, Japanese, Korean)
-- **Runtime lifecycle** – `compatibleAdapterIdentifiers(name:)` for variant selection (never hardcode asset pack IDs), `removeObsoleteAdapters()` at launch, `checkForUpdates()` after OS upgrades, the base model on 27 and later, and a base-model fallback when the pack lookup or `Adapter(name:)` throws
+- **Runtime lifecycle** – `compatibleAdapterIdentifiers(name:)` for variant selection (never hardcode asset pack IDs), obsolete-pack cleanup at launch (`removeObsoleteAdapters()` below 27, `AssetPackManager` on 27), `checkForUpdates()` when a pack update can't wait for the system's background check, the base model on 27 and later, and a base-model fallback when the pack lookup or `Adapter(name:)` throws
 - **HIG-compliant UX** – AI involvement disclosure, retry as first-class affordance, constructive coaching on `guardrailViolation`, feedback collection via `logFeedbackAttachment(sentiment:issues:desiredOutput:)` for next-retrain dataset growth
 - **Pressure scenarios with pushback templates** – three canonical scenarios with model dialogue for pushing back on "train ASAP", "ship the adapter without a fallback", "skip locale eval"
 
