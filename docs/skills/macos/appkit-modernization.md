@@ -12,7 +12,7 @@ Bringing an existing AppKit app up to modern macOS conventions: input handling w
 Use this skill when you're:
 - Replacing `mouseDown` overrides used for selection, context menus, drag and drop, or text selection
 - Reacting to control interactions with control events instead of tracking loops
-- Fixing Full Keyboard Navigation that skips views or follows a stale key view loop
+- Fixing Keyboard navigation that skips views or follows a stale key view loop
 - Showing custom windows from a menu bar status item (expanded interface sessions)
 - Making your app quit gracefully during system restarts and restore its windows on relaunch
 - Adopting the macOS 27 look: concentric corners and interactive Liquid Glass

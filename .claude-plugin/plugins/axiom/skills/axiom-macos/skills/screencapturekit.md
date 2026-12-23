@@ -1,7 +1,7 @@
 
 # ScreenCaptureKit — Screen Recording & Sharing
 
-ScreenCaptureKit is the modern, GPU-accelerated, privacy-gated framework for capturing macOS screen content — displays, windows, applications, and their audio — as a live stream, a one-shot screenshot, or a recorded file. It replaces the deprecated `CGDisplayStream` and `CGWindowListCreateImage`, and supersedes `AVCaptureScreenInput`.
+ScreenCaptureKit is the modern, GPU-accelerated, privacy-gated framework for capturing macOS screen content — displays, windows, applications, and their audio — as a live stream, a one-shot screenshot, or a recorded file. It replaces `CGDisplayStream` and `CGWindowListCreateImage`, both unavailable since the macOS 15 SDK, and supersedes `AVCaptureScreenInput`.
 
 ## Core mental model
 
@@ -31,14 +31,14 @@ This file documents the **macOS** surface. ScreenCaptureKit is **no longer macOS
 | `SCStream`, `SCShareableContent`, `SCContentFilter`, `SCStreamConfiguration`, `SCStreamOutput`, `SCContentSharingPicker`, `SCScreenshotManager`, `SCRecordingOutput`, Presenter Overlay, microphone capture, HDR | macOS, Mac Catalyst |
 | iOS / iPadOS | **iOS 27+**, picker-based capture only — see axiom-media (`skills/screen-capture.md`). Use ReplayKit below 27 |
 
-Screen capture requires the user's **Screen Recording** permission (TCC). Without it, `SCShareableContent` returns no shareable content. A background/login-item capturer (VNC, remote desktop) additionally needs the **Persistent Content Capture** entitlement.
+Screen capture requires the user's **Screen Recording** permission (TCC). Add `NSScreenCaptureUsageDescription` to `Info.plist` to say why. If the user declines, fetching `SCShareableContent` throws `SCStreamError.userDeclined` (-3801). VNC and remote-desktop apps that need persistent access can request the **Persistent Content Capture** entitlement, which Apple must approve.
 
 ## Critical Gotchas
 
 | Gotcha | Why it bites | Fix |
 |--------|--------------|-----|
 | Porting this file's code to iOS | iOS 27 ships ScreenCaptureKit but without `SCShareableContent` or the `SCContentFilter` initializers | Drive capture from `SCContentSharingPicker` on iOS 27+; ReplayKit below 27 |
-| No frames ever arrive | Screen Recording permission not granted | `SCShareableContent` is empty without TCC consent — request it and handle the empty case |
+| No frames ever arrive | Screen Recording permission not granted | Catch `SCStreamError.userDeclined` when you fetch `SCShareableContent`, and send the user to System Settings to grant access |
 | UI hitches / dropped frames | Heavy work on the sample-handler queue | Pass a dedicated **serial** `DispatchQueue`; copy what you need and return fast |
 | Memory balloons or the stream stalls | Holding IOSurface-backed buffers past `queueDepth` | Process and release each `CMSampleBuffer` promptly; tune `queueDepth` |
 | Reinventing the consent UI | Misses system integration (Video menu bar, Presenter Overlay) | Use `SCContentSharingPicker` |
@@ -117,7 +117,7 @@ func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuff
               status == .complete else { return }   // skip .idle / .blank / .suspended
         // sampleBuffer is IOSurface-backed — use it now, don't retain it
     case .audio:
-        // PCM audio CMSampleBuffer
+        break   // handle the PCM audio CMSampleBuffer here
     default:
         break
     }
@@ -165,17 +165,17 @@ try await stream.startCapture()
 
 ## Part 7 — Migration
 
-| Deprecated API | Replacement |
+| Older API | Replacement |
 |----------------|-------------|
-| `CGDisplayStream` | `SCStream` with a display `SCContentFilter` |
-| `CGWindowListCreateImage` | `SCScreenshotManager.captureImage(contentFilter:configuration:)` |
+| `CGDisplayStream` (unavailable since macOS 15) | `SCStream` with a display `SCContentFilter` |
+| `CGWindowListCreateImage` (unavailable since macOS 15) | `SCScreenshotManager.captureImage(contentFilter:configuration:)` |
 | `AVCaptureScreenInput` (superseded, not deprecated) | `SCStream` |
 | Manual `AVAssetWriter` for screen recording | `SCRecordingOutput` |
 
 ## Common Mistakes
 
 - Assuming ScreenCaptureKit is still macOS-only — it ships on iOS 27+, with a picker-first API shape rather than this file's enumerate-then-filter model.
-- Not handling the empty `SCShareableContent` case when Screen Recording permission is denied.
+- Not catching the `SCStreamError.userDeclined` that `SCShareableContent` throws when Screen Recording permission is denied.
 - Doing real work (encoding, disk I/O, UI updates) directly on the sample-handler queue.
 - Retaining IOSurface-backed video buffers — exhausts the pool and stalls capture.
 - Ignoring `SCStreamFrameInfo.status` and processing `.idle` frames as if they were new.

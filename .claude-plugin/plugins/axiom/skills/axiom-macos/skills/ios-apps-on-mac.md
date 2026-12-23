@@ -27,11 +27,11 @@ Compatible iOS apps are **automatically offered on the Mac App Store** for Apple
 The app runs on the Mac Catalyst infrastructure but stays an iOS app:
 
 - The idiom stays `.pad` (or `.phone` for iPhone-only apps) — **never `.mac`**. Don't try to detect the Mac via idiom.
-- Touch events are synthesized from the mouse, **one touch at a time** — multifinger gestures don't translate. The system offers Touch Alternatives (keyboard/trackpad equivalents) for touch-only apps; real keyboard shortcuts and menu commands are the better answer.
+- Touch events are synthesized from the mouse, **one touch at a time**. Standard pinch, rotate, zoom and scroll gesture recognizers map to the trackpad, but custom multifinger gestures don't translate. The system offers Touch Alternatives (keyboard, mouse and trackpad equivalents); real keyboard shortcuts and menu commands are the better answer.
 - Hardware-dependent frameworks (Core Motion, ARKit) stay linkable but **return errors at runtime**; other capabilities degrade rather than fail (location resolves via Wi-Fi at lower accuracy, no TrueDepth camera). Check capability availability before use instead of assuming device hardware.
 - Multi-window on the Mac requires the same `UIApplicationSupportsMultipleScenes` declaration as iPad multi-window.
 
-Opt out only when the app genuinely cannot work (heavy iOS-exclusive hardware reliance, essential multifinger interactions) or a real Mac version already exists. "The absence of specific hardware on a Mac doesn't always require you to opt out" — gate features, not the whole app.
+Opt out only when the app genuinely cannot work (heavy iOS-exclusive hardware reliance, essential custom multifinger interactions) or a real Mac version already exists. "The absence of specific hardware on a Mac doesn't always require you to opt out" — gate features, not the whole app.
 
 **TestFlight on the Mac** — testing the unmodified iOS build on Apple silicon Macs is enabled per tester group ("Test iPhone and iPad apps on Apple silicon Macs" → Enable) and applies to every build in that group. It works even when the app is opted out of the Mac App Store; the minimum macOS then comes from the build's `LSMinimumSystemVersion`. Testers install through the TestFlight app for Mac.
 

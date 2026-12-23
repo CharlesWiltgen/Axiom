@@ -12,7 +12,7 @@ Bridges SwiftUI and AppKit in both directions: `NSViewRepresentable` and `NSView
 Use this skill when you're:
 - Embedding an AppKit view or view controller inside SwiftUI
 - Hosting SwiftUI views inside an AppKit app
-- Working around SwiftUI gaps — `NSToolbar` customization, `NSOpenPanel` options, `NSTextView` rich text
+- Working around SwiftUI gaps — `NSToolbar` item validation, `NSOpenPanel` options, `NSTextView` input handling
 - Debugging menu commands, copy/paste, or keyboard shortcuts that don't cross the SwiftUI/AppKit boundary
 - Bridging drag-and-drop between SwiftUI's `Transferable` model and AppKit's `NSDraggingDestination`
 - Diagnosing responder chain or focus behavior that breaks when mixing frameworks
@@ -59,16 +59,16 @@ Questions you can ask your assistant that will draw from this skill:
 - The "they don't live in separate worlds" mental model — SwiftUI views participate in the AppKit responder chain
 - SwiftUI command modifiers — `.copyable`, `.cuttable`, `.pasteDestination`, `.onMoveCommand`, `.onExitCommand`, `.onCommand(#selector(...))`
 - The `.focusable()` requirement for command receivers
-- Full Keyboard Navigation testing (System Settings toggle on and off)
+- Testing with Keyboard navigation on and off (System Settings > Keyboard)
 
 ### Incremental SwiftUI Adoption
-- Automatic observation tracking: AppKit redraws an `NSView` when `@Observable` properties read in its draw or layout methods change; on by default with the 2026 SDKs
+- Automatic observation tracking: AppKit redraws an `NSView` when `@Observable` properties read in its draw or layout methods change; on by default on macOS 26 and later
 - `NSGestureRecognizerRepresentable` for existing gesture recognizers, and `NSHostingMenu` for SwiftUI-built menus
 - `NSHostingSceneRepresentation` and `addSceneRepresentation` for `MenuBarExtra` and `Settings` scenes in an app-delegate app
 
 ### Bridging Other AppKit APIs
-- `NSToolbar` for capabilities `.toolbar` doesn't cover (item validation, user customization, centered groups)
-- `NSOpenPanel` for capabilities `.fileImporter` doesn't cover (directories, accessory views, ubiquitous content)
+- `NSToolbar` for capabilities `.toolbar` doesn't cover (delegate-based item validation, centered groups)
+- `NSOpenPanel` for capabilities `.fileImporter` doesn't cover (accessory views, validation before the panel closes, iCloud conflict and download control)
 - Drag and drop: `Transferable` with `.draggable` and `.dropDestination` when SwiftUI can handle it, `NSDraggingDestination` on the AppKit view inside a representable, and `.onDrop(of:delegate:)` for legacy pasteboard types
 - Shared state via `@Observable` (or `ObservableObject`) accessible to both sides
 

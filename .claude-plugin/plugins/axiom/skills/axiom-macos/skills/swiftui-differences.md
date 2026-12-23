@@ -24,7 +24,7 @@ Use when:
 
 macOS is NOT "iPhone on a bigger screen." Three differences change everything:
 
-1. **Multi-window.** Users run several windows of your app simultaneously. Each window has independent state. Use `@SceneStorage` to persist per-window state like sidebar expansion, column visibility, and selection.
+1. **Multi-window.** Users run several windows of your app simultaneously. Each window gets its own `@State`. Use `@SceneStorage` to persist per-window state like sidebar expansion and selection across relaunch.
 
 2. **Focus-driven.** The focused window determines which menu commands apply. Use `focusedSceneValue` to expose data from the active window to the menu bar. Commands target the front-most window, not a global singleton.
 
@@ -48,7 +48,7 @@ List(plants) { plant in
         Spacer()
         Text(plant.daysToMaturity, format: .number)
         Spacer()
-        Text(plant.datePlanted, format: .date)
+        Text(plant.datePlanted, style: .date)
     }
 }
 ```
@@ -121,7 +121,7 @@ struct PlantTable: View {
                 Text($0.daysToMaturity, format: .number)
             }
             TableColumn("Date Planted") {
-                Text($0.datePlanted, format: .date)
+                Text($0.datePlanted, style: .date)
             }
         }
         .onChange(of: sortOrder) { _, newOrder in
@@ -145,7 +145,9 @@ Persist column order and visibility across launches:
 @SceneStorage("plantTableColumns")
 private var columnCustomization: TableColumnCustomization<Plant>
 
-Table(plants, selection: $selection, columnCustomization: $columnCustomization) {
+// Columns with a non-String value: need the sortOrder: binding to compile
+Table(plants, selection: $selection, sortOrder: $sortOrder,
+      columnCustomization: $columnCustomization) {
     TableColumn("Name", value: \.name)
         .customizationID("name")
     TableColumn("Days to Maturity", value: \.daysToMaturity) {
@@ -153,7 +155,7 @@ Table(plants, selection: $selection, columnCustomization: $columnCustomization) 
     }
     .customizationID("maturity")
     TableColumn("Date Planted") {
-        Text($0.datePlanted, format: .date)
+        Text($0.datePlanted, style: .date)
     }
     .customizationID("planted")
 }
@@ -185,7 +187,7 @@ Use `DisclosureTableRow` for parent-child relationships. Children appear nested 
 | Platform | Columns shown | Scrolling | Headers |
 |----------|--------------|-----------|---------|
 | macOS | All columns | Vertical + horizontal | Visible, clickable for sort |
-| iPadOS (regular) | All columns | Vertical + horizontal | Visible |
+| iPadOS (regular) | All columns | Vertical | Visible |
 | iPadOS (compact) / iPhone | First column only | Vertical | Hidden |
 
 On compact sizes, Table collapses to show only the first column. Design your first column to be meaningful on its own, or use `horizontalSizeClass` to provide an alternative layout.
@@ -258,7 +260,7 @@ Note: macOS always shows the content column regardless of visibility setting.
 
 - Columns have resizable dividers -- users drag to resize
 - Sidebar can be toggled via View menu when `SidebarCommands()` is added
-- Each window maintains independent column visibility via `@SceneStorage`
+- Each window has its own column visibility when it's held in `@State`. `@SceneStorage` can't store `NavigationSplitViewVisibility` directly, so persist a `String` or `Bool` and map it
 - `NavigationStack` inside the detail column enables drill-down within the rightmost pane
 
 ---
@@ -386,12 +388,15 @@ Use `focusedSceneValue` (not `focusedValue`) so the value is available regardles
 
 ### Making views focusable
 
+`Table`, `List`, and text fields already take keyboard focus. A custom view built from shapes, stacks, or a `ScrollView` needs `.focusable()`:
+
 ```swift
-Table(items, selection: $selection) { /* columns */ }
-    .focusable()  // allows the table to receive keyboard focus
+ScrollView { PlantGrid(plants: plants) }
+    .focusable()  // lets a custom container receive keyboard focus
+    .onDeleteCommand { deleteSelectedItems() }
 ```
 
-Without `.focusable()`, keyboard commands like `onDeleteCommand` will not fire.
+Without focus, keyboard commands like `onDeleteCommand` will not fire.
 
 ---
 
@@ -429,22 +434,24 @@ NavigationSplitView { /* ... */ }
 
 ```swift
 .toolbar {
-    // Leading side of toolbar (after sidebar toggle)
+    // Leading edge, ahead of the inline title
     ToolbarItem(placement: .navigation) {
         Button("Back", systemImage: "chevron.left") { goBack() }
     }
 
-    // Primary action area (trailing side)
+    // Most-used action: leading edge on macOS, trailing edge on iOS
     ToolbarItem(placement: .primaryAction) {
         Button("Add", systemImage: "plus") { addItem() }
     }
 
-    // Customizable area (user can rearrange)
+    // Frequently used, but not essential
     ToolbarItem(placement: .secondaryAction) {
         Button("Filter", systemImage: "line.3.horizontal.decrease") { toggleFilter() }
     }
 }
 ```
+
+To let users rearrange items, use `.toolbar(id:)` with `ToolbarItem(id:placement:)` and add `ToolbarCommands()`.
 
 ### Menu bar commands
 
@@ -471,13 +478,14 @@ struct GardenApp: App {
 
 ## SwiftUI on macOS -- Known Gaps and AppKit Escape Hatches
 
-SwiftUI on macOS still can't express several interactions Mac users expect, and each one forces a drop to AppKit. Knowing where the wall is -- and which bridge gets you past it -- saves you from fighting the framework. These gaps are durable as of the current SDK; re-check each release.
+SwiftUI on macOS still makes some interactions Mac users expect hard to express, and a few force a drop to AppKit. Knowing where the wall is -- and which bridge gets you past it -- saves you from fighting the framework. Re-check each release.
 
 #### Selected-but-not-focused rows
 
-A pure SwiftUI `List` styles selection correctly while focused but gives row views no hook for the *unfocused* state, so you can't dim the selection when the window stops being key. Only `List` inherits this `NSTableView` behavior -- outside `List` there's no hook at all.
+`List` and `Table` turn their selection gray when the window is inactive, but a custom list (`ScrollView` + `LazyVStack`) has to do that itself. No AppKit bridge is needed:
 
-**Workaround**: build a custom list (`ScrollView` + `LazyVStack`, `.focusable()`/`.focused()`) and compute the selection appearance yourself. SwiftUI exposes no environment value for "is my window key," so bridge an `NSViewRepresentable` that reads the host `NSWindow` (observe `didBecomeKeyNotification`/`didResignKeyNotification`, or read `NSApp.isActive`) and drive the emphasized (accent) vs. unemphasized (gray) fill from that. (The standing feature request is for `List` to expose per-row `\.isSelected`/`\.isEmphasized` so none of this is needed.)
+- `@Environment(\.appearsActive)` is `true` while the window looks active. Use it with `@FocusState` to pick the emphasized (accent) or unemphasized (gray) fill.
+- `@Environment(\.backgroundProminence)` is `.increased` inside a `List` or `Table` row that has an emphasized selection background, so row content can adapt its colors.
 
 #### Context-menu-open state
 
@@ -487,15 +495,27 @@ There's no way to know a context menu is open for a given item outside of `List`
 
 #### Drag-and-drop session visibility
 
-As the drag *source*, SwiftUI gives you no visibility into the live drag session unless you're also the drop target -- so you can't dim or hide the dragged items while the drag is in flight. This holds across all three SwiftUI drag-and-drop generations (`onDrag`/`onDrop` -> `Transferable` -> `DropSession`).
+To dim or hide items while they're being dragged, follow the drag from its source with `onDragSessionUpdated` (macOS; also iOS and visionOS `OS27`):
 
-**Workaround**: AppKit's `NSDraggingSource` reports session begin/move/end from the start. Bridge the draggable view through `NSViewRepresentable` to observe the session and update your own appearance.
+```swift
+PlantCard(plant: plant)
+    .opacity(isDragging ? 0.4 : 1)
+    .draggable(plant.name)
+    .onDragSessionUpdated { session in
+        switch session.phase {
+        case .ended, .dataTransferCompleted: isDragging = false
+        default: isDragging = true
+        }
+    }
+```
+
+`session.draggedItemIDs(for:)` says which items are moving when SwiftUI has their identifiers, for example from `.draggable(containerItemID:)` inside a `.dragContainer(for:)`, or from an `Identifiable` item passed to the macOS 27.3 `.draggable(_:)` overload. For a plain `String`, as here, it returns an empty array. Drop to AppKit's `NSDraggingSource` only when you need `NSDraggingSession` itself.
 
 #### Arrow-key list navigation
 
 `.onMoveCommand` is `@available(iOS, unavailable)` -- the modifier doesn't exist on iOS at all (it won't compile there), even with a hardware keyboard attached to an iPad. A list that supports arrow-key navigation therefore needs separate code paths for macOS and iPadOS.
 
-**Workaround**: gate `.onMoveCommand` behind `#if os(macOS)` and supply an iPad-specific path (focus-driven movement or explicit shortcuts) where you need it.
+**Workaround**: gate `.onMoveCommand` behind `#if os(macOS)` and supply an iPad-specific path (focus-driven movement or explicit shortcuts) where you need it, or use `.onKeyPress(keys: [.upArrow, .downArrow])`, which exists on both.
 
 #### TextField swallows keyboard events
 
@@ -507,7 +527,7 @@ A focused SwiftUI `TextField` consumes the arrow keys, so the classic Mac patter
 
 Semantic toolbar placements (`.primaryAction`, `.secondaryAction`, `.navigation`) behave inconsistently across platforms and are hard to predict even on macOS, and a toolbar assembled from `.toolbar` modifiers scattered across a multi-pane view makes precise placement difficult.
 
-**Workaround**: keep toolbar construction in one place, verify placements per-platform, and drop to an `NSToolbar` (via the window's `NSToolbarDelegate`) when you need exact control over item order and overflow.
+**Workaround**: keep toolbar construction in one place, verify placements per-platform, rank which items overflow first with `.visibilityPriority(_:)` (macOS 26.1), and drop to an `NSToolbar` (via the window's `NSToolbarDelegate`) when you need exact control over item order.
 
 When a gap forces AppKit, see `appkit-interop.md` for the `NSViewRepresentable`/`NSViewControllerRepresentable` bridging patterns; for the SwiftUI-side primitives (`List`, `Table`, drag-and-drop, focus) see axiom-swiftui.
 
@@ -521,7 +541,7 @@ When a gap forces AppKit, see `appkit-interop.md` for the `NSViewRepresentable`/
 | Not sorting data in `onChange(of: sortOrder)` | Clicking column headers shows sort indicator but rows do not reorder | Table shows sort state in headers but YOU must sort the data |
 | Forgetting `.customizationID` on Table columns | Column customization silently does nothing | Every column needs a unique stable ID string |
 | Using NavigationStack instead of NavigationSplitView | App feels like an iPad app -- drill-in navigation instead of columns | Use NavigationSplitView for sidebar-content-detail layout |
-| Not using `@SceneStorage` for per-window state | Opening a second window duplicates the first window's state | `@SceneStorage` gives each window independent persistence |
+| Keeping per-window state in a shared model or singleton | Changing one window changes the others | Use `@State`, which is separate in each window, or `@SceneStorage` to also restore it on relaunch |
 | Table first column not meaningful on its own | iPhone/compact layout shows cryptic single column | Design the first column to be the primary identifier |
 
 ---

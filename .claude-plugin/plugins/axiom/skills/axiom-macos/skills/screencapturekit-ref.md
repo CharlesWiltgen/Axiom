@@ -72,7 +72,7 @@ SCContentFilter(display: display, including: [window1, window2])
 
 filter.contentRect      // CGRect of captured content
 filter.pointPixelScale  // Float backing scale
-filter.streamType       // SCStreamType
+filter.style            // SCShareableContentStyle (streamType is deprecated)
 filter.isMicrophoneEnabled  // OS27 — read-only, reflects the picker's mic control
 ```
 
@@ -305,14 +305,14 @@ catch { }                                     // other NSError in SCStreamErrorD
 
 # Part 11: Permissions and migration
 
-- **Screen Recording TCC** is mandatory; `SCShareableContent` is empty until granted.
-- **Persistent Content Capture** entitlement for login-item/background capturers (VNC, remote desktop).
+- **Screen Recording TCC** is mandatory; if the user declines, fetching `SCShareableContent` throws `SCStreamError.userDeclined` (-3801). Explain the request with `NSScreenCaptureUsageDescription` in `Info.plist`.
+- **Persistent Content Capture** entitlement (`com.apple.developer.persistent-content-capture`), granted by Apple on request, gives VNC and remote-desktop apps persistent access.
 - Presenter Overlay is automatic for any ScreenCaptureKit + camera app; observe `outputVideoEffectDidStart`.
 
-| Deprecated | Replacement |
+| Older API | Replacement |
 |------------|-------------|
-| `CGDisplayStream` | `SCStream` |
-| `CGWindowListCreateImage` | `SCScreenshotManager.captureImage(contentFilter:configuration:)` |
+| `CGDisplayStream` (unavailable since macOS 15) | `SCStream` |
+| `CGWindowListCreateImage` (unavailable since macOS 15) | `SCScreenshotManager.captureImage(contentFilter:configuration:)` |
 | `AVCaptureScreenInput` (superseded, not deprecated) | `SCStream` |
 
 ---

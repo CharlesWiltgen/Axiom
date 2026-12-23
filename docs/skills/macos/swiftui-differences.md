@@ -55,13 +55,13 @@ Questions you can ask your assistant that will draw from this skill:
 - `InspectorCommands()` for the Control-Command-I toggle
 
 ### Focus and Toolbars
-- `.onDeleteCommand`, `.onExitCommand`, `.onCommand(#selector(...))`, and the focus requirement (`.focusable()`)
+- `.onDeleteCommand`, `.onExitCommand`, `.onCommand(#selector(...))`, and the focus requirement (`.focusable()` on custom views)
 - `@FocusedBinding` and `focusedSceneValue` for data flow from the menu bar to the active window
 - `.windowToolbarStyle` on the scene or `.presentedWindowToolbarStyle` on a view, with `.unified`, `.unifiedCompact`, or `.expanded`, and when each fits
 - Toolbar item placements: `.navigation`, `.primaryAction`, `.secondaryAction`
 
 ### Known Gaps and AppKit Escape Hatches
-- Interactions pure SwiftUI on macOS can't express yet, each with its AppKit workaround: unfocused selection styling, context-menu-open state, drag-session visibility, arrow-key navigation alongside a focused search field, and precise toolbar placement
+- Interactions that are hard to express in SwiftUI on macOS, with the SwiftUI API or AppKit workaround for each: unfocused selection styling (`appearsActive`), context-menu-open state, drag-session visibility (`onDragSessionUpdated`), arrow-key navigation alongside a focused search field, and precise toolbar placement
 
 ## Key Pattern
 
@@ -81,7 +81,7 @@ struct MyApp: App {
 }
 ```
 
-For per-window state (sidebar visibility, selection, column widths), use `@SceneStorage`. A global singleton makes every window share the same state.
+For per-window state (sidebar visibility, selection, column widths), use `@State`, which is separate in each window, or `@SceneStorage` to also restore it on relaunch. A global singleton makes every window share the same state.
 
 ## Documentation Scope
 

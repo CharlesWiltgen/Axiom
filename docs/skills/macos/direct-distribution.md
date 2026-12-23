@@ -56,7 +56,7 @@ Questions you can ask your assistant that will draw from this skill:
 
 ### Stapling
 - `xcrun stapler staple` and `xcrun stapler validate`
-- Why stapling matters: without a stapled ticket, Gatekeeper blocks the app when the user is offline
+- Why stapling matters: without a stapled ticket, Gatekeeper might block the app when the user is offline
 - Stapler troubleshooting (error 65)
 
 ### Packaging
@@ -73,7 +73,7 @@ Questions you can ask your assistant that will draw from this skill:
 ### Troubleshooting
 - Gatekeeper isolation: download without quarantine vs. `xattr -d com.apple.quarantine`
 - `syspolicy_check distribution`
-- Dangling load command paths via `otool -L` — the most common Gatekeeper failure
+- Dangling load command paths via `otool -l` (`LC_RPATH`) and `otool -L` — the most common Gatekeeper failure
 - cdhash matching for notarization mismatches
 - `log stream` predicate for trusted-execution diagnostics
 
@@ -87,9 +87,10 @@ codesign -f -s "Developer ID Application: ..." \
   --timestamp -o runtime \
   MyApp.app/Contents/Frameworks/Sparkle.framework
 
-# 2. XPC services
+# 2. XPC services and extensions, each with its own entitlements
 codesign -f -s "Developer ID Application: ..." \
   --timestamp -o runtime \
+  --entitlements Helper.entitlements \
   MyApp.app/Contents/XPCServices/Helper.xpc
 
 # 3. Main app last, with entitlements

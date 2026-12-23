@@ -8,7 +8,7 @@ apple_platforms: macOS
 
 # ScreenCaptureKit
 
-ScreenCaptureKit is the modern, GPU-accelerated, privacy-gated framework for capturing macOS screen content — displays, windows, applications, and their audio — as a live stream, a one-shot screenshot, or a recorded file. It replaces the deprecated `CGDisplayStream`, `CGWindowListCreateImage`, and `AVCaptureScreenInput`.
+ScreenCaptureKit is the modern, GPU-accelerated, privacy-gated framework for capturing macOS screen content — displays, windows, applications, and their audio — as a live stream, a one-shot screenshot, or a recorded file. It replaces `CGDisplayStream` and `CGWindowListCreateImage`, both unavailable since macOS 15, and supersedes `AVCaptureScreenInput`.
 
 Part of the **axiom-macos** suite (`skills/screencapturekit.md` and `skills/screencapturekit-ref.md`).
 
@@ -44,7 +44,7 @@ Enumerate (`SCShareableContent`) → filter (`SCContentFilter`) → configure (`
 
 ### Screen Recording permission is mandatory
 
-Without the user's TCC consent, `SCShareableContent` returns nothing. Handle the empty case. Background/login-item capturers (VNC, remote desktop) also need the Persistent Content Capture entitlement.
+If the user declines, fetching `SCShareableContent` throws `SCStreamError.userDeclined`, so catch it. Explain the request with `NSScreenCaptureUsageDescription` in `Info.plist`. VNC and remote-desktop apps that need persistent access can ask Apple for the Persistent Content Capture entitlement.
 
 ### The sample callback runs on your queue
 
@@ -67,7 +67,7 @@ Without the user's TCC consent, `SCShareableContent` returns nothing. Handle the
 | Mistake | Cost | Fix |
 |---------|------|-----|
 | Porting macOS capture code to iOS | `SCShareableContent` and the `SCContentFilter` initializers don't exist on iOS 27 | Start from `SCContentSharingPicker`; use ReplayKit below iOS 27 |
-| Ignoring denied permission | No frames, no error you handle | Handle empty `SCShareableContent` |
+| Ignoring denied permission | No frames, and an error you never see | Catch `SCStreamError.userDeclined` |
 | Heavy work on the sample queue | Dropped frames, hitches | Copy out fast; dedicated serial queue |
 | Retaining video buffers | Pool exhaustion, stalls | Release promptly; tune `queueDepth` |
 | Processing `.idle` frames | Wasted work / artifacts | Check `SCStreamFrameInfo.status == .complete` |
