@@ -27,9 +27,10 @@ function hookId(hook: CursorSource["hooks"][number]): string {
 
 export function buildCapabilityReport(source: CursorSource, agents: TransformedAgent[]): CapabilityReport {
   for (const agent of source.agents) {
-    // A read-only foreground agent has no Cursor disposition — fail closed rather than ship it.
-    if (classifyAgentTools(agent.tools) === "readonly" && agent.frontmatter.background !== true) {
-      throw new Error(`unexpected source agent class: ${agent.name}`);
+    // Cursor releases every read-only agent as background, so one that asks for the foreground
+    // has no Cursor disposition — fail closed rather than ship it.
+    if (classifyAgentTools(agent.tools) === "readonly" && agent.frontmatter.background === false) {
+      throw new Error(`read-only agent asks for the foreground, which Cursor releases as background: ${agent.name}`);
     }
   }
   // CURSOR_FORCED_FOREGROUND is the reviewed set of agents released foreground in Cursor.
@@ -38,7 +39,9 @@ export function buildCapabilityReport(source: CursorSource, agents: TransformedA
   // and an entry that is not a canonical background agent is stale. A readonly background agent
   // may also be listed — that is a deliberate override, honored by transformAgent.
   const canonicalBackground = new Set(
-    source.agents.filter((agent) => agent.frontmatter.background === true).map((agent) => agent.name),
+    source.agents
+      .filter((agent) => agent.frontmatter.background === true || classifyAgentTools(agent.tools) === "readonly")
+      .map((agent) => agent.name),
   );
   const unacknowledged = source.agents
     .filter((agent) =>

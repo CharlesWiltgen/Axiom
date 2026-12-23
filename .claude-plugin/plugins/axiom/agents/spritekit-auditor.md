@@ -3,7 +3,6 @@ name: spritekit-auditor
 description: |
   Use this agent when the user wants to audit SpriteKit game code for common issues — physics bitmask issues, draw call waste, node accumulation, and action leaks.
 model: sonnet
-background: true
 color: green
 tools:
   - Glob

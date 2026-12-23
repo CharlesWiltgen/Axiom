@@ -3,7 +3,6 @@ name: grdb-performance-auditor
 description: |
   Use this agent when the user mentions GRDB performance review, slow GRDB queries, app-group database setup audit, a ValueObservation that stopped updating, or pre-release GRDB scan.
 model: sonnet
-background: true
 color: blue
 tools:
   - Glob

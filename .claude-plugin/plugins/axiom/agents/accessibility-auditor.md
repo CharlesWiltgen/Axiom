@@ -3,7 +3,6 @@ name: accessibility-auditor
 description: |
   Use this agent when the user mentions accessibility checking, App Store submission, code review, or WCAG compliance.
 model: sonnet
-background: true
 color: purple
 tools:
   - Glob

@@ -3,7 +3,6 @@ name: swiftui-nav-auditor
 description: |
   Use this agent when the user mentions SwiftUI navigation issues, deep linking problems, state restoration bugs, or navigation architecture review.
 model: sonnet
-background: true
 color: blue
 tools:
   - Glob

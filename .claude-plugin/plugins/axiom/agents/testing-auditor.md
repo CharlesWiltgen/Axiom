@@ -3,7 +3,6 @@ name: testing-auditor
 description: |
   Use this agent when the user wants to audit test quality, find flaky test patterns, speed up test execution, or prepare for Swift Testing migration.
 model: sonnet
-background: true
 color: green
 tools:
   - Glob

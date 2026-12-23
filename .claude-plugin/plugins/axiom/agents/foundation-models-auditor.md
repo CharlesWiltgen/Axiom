@@ -3,7 +3,6 @@ name: foundation-models-auditor
 description: |
   Use this agent when the user mentions Foundation Models review, on-device AI audit, LanguageModelSession issues, or @Generable/guardrail problems — including missing availability checks, manual JSON parsing, and guardrail handling.
 model: sonnet
-background: true
 color: cyan
 tools:
   - Glob

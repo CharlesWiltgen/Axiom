@@ -20,7 +20,7 @@ export const CURSOR_HOOK_EXPECTATIONS = Object.freeze({
 
 export const CURSOR_INJECTED_ROUTER = "axiom-tools";
 export const CURSOR_RELEASE_PROFILE = "full" as const;
-export const CURSOR_FORCED_FOREGROUND = new Set(["screenshot-validator"]);
+export const CURSOR_FORCED_FOREGROUND = new Set<string>();
 export const CURSOR_READONLY_TOOLS = new Set(["Glob", "Grep", "Read"]);
 export const CURSOR_ALLOWED_AGENT_TOOLS = new Set([
   "Glob",

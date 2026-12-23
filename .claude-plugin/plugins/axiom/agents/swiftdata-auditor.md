@@ -3,7 +3,6 @@ name: swiftdata-auditor
 description: |
   Use this agent when the user mentions SwiftData review, @Model issues, SwiftData migration safety, or SwiftData performance checking.
 model: sonnet
-background: true
 color: orange
 tools:
   - Glob

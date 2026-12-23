@@ -3,7 +3,6 @@ name: modernization-helper
 description: |
   Use this agent when the user wants to modernize iOS code, migrate from ObservableObject to @Observable, update @StateObject to @State, or adopt modern SwiftUI APIs.
 model: haiku
-background: true
 color: cyan
 tools:
   - Glob

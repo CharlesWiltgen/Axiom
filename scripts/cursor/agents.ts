@@ -82,7 +82,6 @@ export function transformAgent(agent: SourceAgent, profile: AgentProfile): Trans
   // `is_background: true` here while reporting foreground downstream ships inconsistent metadata.
   const releasedBackground = profile === "full"
     && authority === "readonly"
-    && sourceBackground
     && !CURSOR_FORCED_FOREGROUND.has(agent.name);
   const description = normalizeAgentDescription(agent.frontmatter.description);
   const frontmatter = profile === "full"

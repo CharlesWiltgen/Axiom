@@ -68,6 +68,10 @@ test("rewrites named agent launches but leaves article phrases alone (Axiom-d7x2
     ["before launching the agent (it has no Bash tool)", "before delegating to the subagent (it has no Bash tool)"],
     ["Xcode launches a agent", "Xcode launches a agent"],
     ["Prompts that should launch this agent:", "Prompts that should delegate to this subagent:"],
+    ["prepend it to every auditor's launch prompt verbatim", "prepend it to every auditor's delegation prompt verbatim"],
+    ["append it to concurrency-auditor's launch prompt.", "append it to concurrency-auditor's delegation prompt."],
+    ["launch the corresponding agent(s)", "delegate to the corresponding subagent(s)"],
+    ["launch the appropriate agent.", "delegate to the appropriate subagent(s)."],
   ];
   for (const [input, expected] of cases) assert.equal(rewriteCursorInvocations(input), expected, input);
 });

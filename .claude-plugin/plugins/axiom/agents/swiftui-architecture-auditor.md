@@ -3,7 +3,6 @@ name: swiftui-architecture-auditor
 description: |
   Use this agent when the user mentions SwiftUI architecture review, separation of concerns, testability issues, or "logic in view" problems.
 model: sonnet
-background: true
 color: blue
 tools:
   - Glob

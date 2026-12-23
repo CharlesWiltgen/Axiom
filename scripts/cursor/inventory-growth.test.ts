@@ -81,7 +81,7 @@ test("the capability contract still fails closed on malformed inventories", () =
 });
 
 test("policy surface stays hand-reviewed, not derived", () => {
-  assert.deepEqual([...CURSOR_FORCED_FOREGROUND], ["screenshot-validator"]);
+  assert.deepEqual([...CURSOR_FORCED_FOREGROUND], []);
   assert.equal(classifyAgentTools(["Glob", "Grep", "Read"]), "readonly");
   assert.equal(classifyAgentTools(["Bash"]), "writable");
 });

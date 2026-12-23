@@ -62,7 +62,7 @@ If no area specified → analyze project and suggest relevant audits
 
 If area argument provided ($ARGUMENTS contains an area):
 
-If $ARGUMENTS is "all" → Launch the `health-check` agent instead. This runs all relevant auditors in parallel with a unified report.
+If $ARGUMENTS is "all" → Launch the `health-check` agent instead. This runs all relevant auditors in parallel with a unified report. If auditor reports arrive after the `health-check` agent has finished, save each one in full to `scratch/health-check-{area}-{date}.md`, then update the unified report (`scratch/health-check-{date}.md`) with its findings: merge findings on the same file:line, keeping every domain tag and the highest severity, and replace that auditor's "not completed" entry. Tell the user what changed.
 
 If $ARGUMENTS is a filename (contains `.swift`, `.m`, etc.) rather than an audit area name → treat it as a scoped audit request. Acknowledge you're selecting the most relevant audit(s) for that file, then analyze the file to pick appropriate auditor(s). Don't frame this as a user error — it's a valid shorthand.
 
@@ -94,7 +94,7 @@ When running multiple audits (either user-requested or from smart suggestions):
    - energy → Timer abuse, polling, continuous location
    - iap → Unfinished transactions, missing restore, transaction verification
    - memory → Retain cycles, leaks
-   - networking → Deprecated APIs, ANR risk
+   - networking → Deprecated APIs, main-thread hangs
    - security → Hardcoded credentials, Privacy Manifests, ATS
    - siri-ai → Cold-launch dependency crashes, tools Siri can't find or use
    - testing → Flaky tests, slow CI
@@ -141,12 +141,13 @@ When running multiple audits (either user-requested or from smart suggestions):
 
 When running multiple audits (user selected 2+ areas):
 
-1. **Run the selected agents in parallel, in the foreground**: start every selected agent in the same message, and don't run them in the background. In `claude -p` and the Agent SDK the session waits only for foreground subagents, so a background agent's summary can arrive after the combined table is built.
-2. **Instruct each agent to write full results to file**:
+1. **Run the selected agents in parallel**: start every selected agent in the same message. Their results can arrive one at a time.
+2. **Save each agent's report yourself**: most audit agents have no tool for writing files, so have every agent return its report. Save each report in full as it arrives, and don't repeat it in the conversation:
    - Path: `scratch/audit-{area}-{date}.md`
    - Example: `scratch/audit-memory-2025-01-01.md`
-   - Include in agent prompt: "Write your full detailed report to {path}. Return only a summary with issue counts. Skip any files in scratch/ — these are previous audit reports, not source code."
-3. **Collect results**: wait until every agent has returned its summary. List an audit with no summary or report file as not completed, never as clean.
+   - Include in agent prompt: "Return your full detailed report, starting with the issue count for each severity. Skip any files in scratch/ — these are previous audit reports, not source code."
+   - Before you write a report, do the comparison in Regression Tracking below
+3. **Collect results**: wait until every agent has returned its report before building the table. List an audit that returned no report as not completed, never as clean.
 4. **Present combined summary table**:
    | Audit | Status | CRITICAL | HIGH | MEDIUM | LOW | File |
    |-------|--------|----------|------|--------|-----|------|
@@ -156,16 +157,15 @@ When running multiple audits (user selected 2+ areas):
 
 **Why this approach:**
 - Each audit remains fully thorough (no shortcuts)
-- Combined output doesn't exceed token limits
 - User gets quick summary + detailed files for review
 
-**Single audit**: When only one audit is requested, run it normally (foreground, full output to conversation).
+**Single audit**: When only one audit is requested, run that agent and show its full report in the conversation.
 
 ## Regression Tracking
 
-When writing results to `scratch/audit-{area}-{date}.md`:
+Before writing results to `scratch/audit-{area}-{date}.md`:
 
-1. Check for most recent previous file for that area (`scratch/audit-{area}-*.md`)
+1. Read the most recent existing file for that area (`scratch/audit-{area}-*.md`), including one from earlier today, which the new report replaces
 2. If found, include a "Regression Check" section in output comparing:
    - **New issues** (not in previous run)
    - **Fixed issues** (in previous but not current)

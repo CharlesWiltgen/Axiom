@@ -3,7 +3,6 @@ name: icloud-auditor
 description: |
   Use this agent when the user mentions iCloud sync issues, CloudKit errors, ubiquitous container problems, or asks to audit cloud sync.
 model: sonnet
-background: true
 color: cyan
 tools:
   - Glob

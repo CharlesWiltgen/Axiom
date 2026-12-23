@@ -3,7 +3,6 @@ name: concurrency-auditor
 description: |
   Use this agent when the user mentions concurrency checking, Swift 6 compliance, data race prevention, or async code review.
 model: sonnet
-background: true
 color: green
 tools:
   - Glob

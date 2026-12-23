@@ -3,7 +3,6 @@ name: memory-auditor
 description: |
   Use this agent when the user mentions memory leak prevention, code review for memory issues, or proactive leak checking — retain cycles, leaks, and Timer/observer patterns.
 model: sonnet
-background: true
 color: red
 tools:
   - Glob

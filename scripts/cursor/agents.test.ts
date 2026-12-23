@@ -43,6 +43,34 @@ const screenshotValidator: SourceAgent = {
   tools: ["Glob", "Read", "Bash"],
 };
 
+test("full profile releases a read-only agent as background without a source background key", () => {
+  const { background: _background, ...frontmatter } = readonlyAgent.frontmatter;
+  const result = transformAgent({ ...readonlyAgent, frontmatter }, "full");
+  assert.equal(result.sourceBackground, false);
+  assert.equal(result.releasedBackground, true);
+  assert.match(result.file.content, /is_background: true/);
+});
+
+test("accepts a forced-foreground entry for any read-only agent, but not for a writable one", (t) => {
+  const source = loadCursorSource(process.cwd());
+  const report = () => buildCapabilityReport(source, source.agents.map((agent) => transformAgent(agent, "full")));
+  t.after(() => CURSOR_FORCED_FOREGROUND.clear());
+  CURSOR_FORCED_FOREGROUND.add("memory-auditor");
+  assert.doesNotThrow(report);
+  CURSOR_FORCED_FOREGROUND.add("build-fixer");
+  assert.throws(report, /\(remove\): build-fixer$/);
+});
+
+test("rejects a read-only agent that explicitly asks for the foreground", () => {
+  const source = loadCursorSource(process.cwd());
+  const agents = source.agents.map((agent) => agent.name === "memory-auditor"
+    ? { ...agent, frontmatter: { ...agent.frontmatter, background: false } } : agent);
+  assert.throws(
+    () => buildCapabilityReport({ ...source, agents }, agents.map((agent) => transformAgent(agent, "full"))),
+    /asks for the foreground.*memory-auditor/,
+  );
+});
+
 test("full profile maps read-only background authority", () => {
   const result = transformAgent(readonlyAgent, "full");
   assert.equal(result.authority, "readonly");
@@ -52,7 +80,7 @@ test("full profile maps read-only background authority", () => {
   assert.match(result.file.content, /is_background: true/);
 });
 
-test("writable screenshot-validator is forced foreground", () => {
+test("a writable agent is released foreground even when its source asks for the background", () => {
   const result = transformAgent(screenshotValidator, "full");
   assert.equal(result.authority, "writable");
   assert.equal(result.releasedBackground, false);
@@ -169,6 +197,7 @@ test("preserves concrete profiling arguments in emitted MCP guidance", () => {
   const content = transformAgent(profiler, "full").file.content;
 
   assert.match(content, /axiom_xcprof_record[^\n]*preset: "cpu"[^\n]*attach: "<app>"[^\n]*timeLimit: "10s"/);
+  assert.match(content, /`axiom_xcprof_record` with `preset: "full-ios"`, `device: "<name or UDID>"`, and `attach: "<app>"`/);
   assert.match(content, /axiom_xcprof_record[^\n]*template: "SwiftUI"[^\n]*attach: "<app>"[^\n]*timeLimit: "10s"[^\n]*device: "<name or UDID>"/);
   assert.match(content, /axiom_xcprof_record[^\n]*instruments: \["Swift Tasks", "Swift Actors", "CPU Profiler"\][^\n]*attach: "<app>"[^\n]*timeLimit: "10s"/);
   // These two now come from the canonical MCP-only clients notes, which name the params.
@@ -255,8 +284,10 @@ test("rejects duplicate transformed names that omit a canonical agent", () => {
   );
 });
 
-test("forced-foreground exclusion reaches the emitted frontmatter, not just the report", () => {
-  const forced = [...CURSOR_FORCED_FOREGROUND][0];
+test("forced-foreground exclusion reaches the emitted frontmatter, not just the report", (t) => {
+  const forced = "forced-foreground-probe";
+  CURSOR_FORCED_FOREGROUND.add(forced);
+  t.after(() => CURSOR_FORCED_FOREGROUND.delete(forced));
   const transformed = transformAgent(
     {
       name: forced,

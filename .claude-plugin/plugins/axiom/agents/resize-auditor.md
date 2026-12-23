@@ -3,7 +3,6 @@ name: resize-auditor
 description: |
   Use this agent when the user mentions window resizing support, resizable-window readiness, iPhone Mirroring compatibility, iPhone Duo readiness, scene-lifecycle migration checking, or preparing an app for the 27-cycle resizing model.
 model: sonnet
-background: true
 color: blue
 tools:
   - Glob

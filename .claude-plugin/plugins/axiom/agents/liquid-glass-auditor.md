@@ -3,7 +3,6 @@ name: liquid-glass-auditor
 description: |
   Use this agent when the user mentions Liquid Glass review, iOS 26 UI updates, toolbar improvements, or visual effect migration.
 model: sonnet
-background: true
 color: cyan
 tools:
   - Glob

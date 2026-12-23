@@ -3,7 +3,6 @@ name: siri-ai-auditor
 description: |
   Use this agent when the user mentions Siri AI readiness, tool intents, or App Skills.
 model: sonnet
-background: true
 color: purple
 tools:
   - Glob

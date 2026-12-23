@@ -3,7 +3,6 @@ name: codable-auditor
 description: |
   Use this agent when the user mentions Codable review, JSON encoding/decoding issues, data serialization audit, or modernizing legacy code.
 model: sonnet
-background: true
 color: blue
 tools:
   - Glob

@@ -3,7 +3,6 @@ name: swift-performance-analyzer
 description: |
   Use this agent when the user mentions Swift performance audit, code optimization, or performance review — ARC issues, allocation patterns, and generic specialization.
 model: sonnet
-background: true
 color: orange
 tools:
   - Glob

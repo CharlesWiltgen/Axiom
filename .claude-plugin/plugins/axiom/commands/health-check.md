@@ -111,4 +111,8 @@ Assemble the prompt from whichever buckets fired:
 
 If none fired, launch with no extra blocks (existing full-audit behavior).
 
+### Reports that arrive late
+
+If auditor reports arrive after the `health-check` agent has finished, save each one in full to `scratch/health-check-{area}-{date}.md`, then update the unified report (`scratch/health-check-{date}.md`, or `scratch/health-check-diff-{date}.md` for a diff-scoped run) with its findings: merge findings on the same file:line, keeping every domain tag and the highest severity, drop findings outside the file list in a diff-scoped run, and replace that auditor's "not completed" entry. Tell the user what changed.
+
 $ARGUMENTS

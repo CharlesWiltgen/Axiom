@@ -4,7 +4,6 @@ description: |
   Use this agent when the user mentions App Store screenshot validation, screenshot review, checking screenshots before submission, or verifying screenshot dimensions and content.
 model: sonnet
 # sonnet chosen for cost/quality tradeoff; opus available for high-fidelity screenshot analysis if needed
-background: true
 color: orange
 tools:
   - Bash

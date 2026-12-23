@@ -3,7 +3,6 @@ name: database-schema-auditor
 description: |
   Use this agent when the user mentions database schema review, migration safety, GRDB migration audit, or SQLite schema checking.
 model: sonnet
-background: true
 color: orange
 tools:
   - Glob

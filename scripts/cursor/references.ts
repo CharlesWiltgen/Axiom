@@ -19,13 +19,12 @@ export const CURSOR_INVOCATION_REWRITES: ReadonlyArray<[RegExp, string]> = [
   [/\bAgent calls\b/g, "subagent delegations"],
   [/\bAgent call\b/g, "subagent delegation"],
   [/\bthe agent's launch prompt\b/gi, "the subagent delegation prompt"],
-  [/\b(?:the\s+)?auditors?['’]s? launch prompt\b/gi, "the auditor subagent delegation prompt"],
   [/\blaunch prompt\b/gi, "delegation prompt"],
   [/\bsubagent_type set to the agent name\b/g, "the matching subagent name"],
   [/\bLaunch Auditors\b/g, "Delegate to Auditor Subagents"],
   [/\blaunches specialized Axiom auditors\b/gi, "delegates to specialized Axiom auditor subagents"],
   [/\blaunch(?:es|ed|ing)? that specific audit agent\b/gi, "delegate to that specific audit subagent"],
-  [/\blaunch(?:es|ed|ing)? the (appropriate|corresponding|specific) agent(?:\(s\)|s)?\b/gi, "delegate to the $1 subagent(s)"],
+  [/\blaunch(?:es|ed|ing)? the (appropriate|corresponding|specific) agent(?:\(s\)|s\b|\b)/gi, "delegate to the $1 subagent(s)"],
   // Lowercase only: a capitalized "Launch the Agent" is Apple's run-agent heading, not delegation.
   [/\blaunching (this|that|each|the) agent\b/g, "delegating to $1 subagent"],
   [/\blaunch (this|that|each|the) agent\b/g, "delegate to $1 subagent"],
@@ -93,8 +92,8 @@ interface HostClaimRewrite {
  * silent rot into a build failure.
  */
 const HOST_CLAIM_REWRITES: ReadonlyArray<HostClaimRewrite> = [
-  { id: "health-check-foreground-claim", pattern: /Run them in the foreground, not in the background: in `claude -p` and the Agent SDK this agent waits only for foreground subagents, so a background auditor's report can arrive after Phase 3 has already run\./g, replacement: "Wait for every auditor to return its report before Phase 3." },
-  { id: "audit-foreground-claim", pattern: /and don't run them in the background\. In `claude -p` and the Agent SDK the session waits only for foreground subagents, so a background agent's summary can arrive after the combined table is built\./g, replacement: "and wait for every one to return its summary before building the combined table." },
+  { id: "health-check-foreground-claim", pattern: /Run them in the foreground \(`run_in_background: false`, if the Agent tool has that parameter\): in `claude -p` and the Agent SDK you wait only for foreground auditors, and one that outlasts you reports to the main conversation instead\. Where they run in the background anyway, as in an interactive terminal session, wait for every result before you finish\. Never finish with only word that auditors are running\. If you must finish without an auditor's result, list it in the report as not completed, and end your final message by telling the main conversation to save each late report to `scratch\/health-check-\{area\}-\{date\}\.md` and merge it into the unified report, giving that report's path and the merge rules from Phase 3\./g, replacement: "Wait for every auditor to return its report before Phase 3." },
+  { id: "health-check-phase-2-pointer", pattern: / \(Phase 2 says what to do if you must finish without one\)/g, replacement: "" },
   { id: "axui-invocation", pattern: /<!-- AXIOM_AXUI_INVOCATION_BEGIN -->[\s\S]*?<!-- AXIOM_AXUI_INVOCATION_END -->/g, replacement: CURSOR_AXUI_SETUP },
   ...WRAPPED_BINARIES.map((tool) => ({
     id: `${tool}-front-ends`,
@@ -130,7 +129,7 @@ const MCP_SCHEMA_REWRITES: ReadonlyArray<HostClaimRewrite> = [
   { id: "stdin", pattern: /^\*\*Stdin\.\*\* Both `crash` and `anonymize` accept `-` as the file argument[^\n]*$/gm, replacement: "**Pasted crashes.** The MCP tools take file paths only, with no stdin: save pasted crash text to a file first." },
   { id: "dsym-paths-flag", pattern: /setting `--dsym-paths`/g, replacement: "passing `dsymPaths`" },
   { id: "all-processes", pattern: /^- \*\*System-wide\*\* — `--all-processes --allow-all-processes`, only when there's no single target\. `--all-processes` records/gm, replacement: "- **System-wide** — `allProcesses: true` with `allowAllProcesses: true`, only when there's no single target. System-wide capture records" },
-  { id: "no-prompt", pattern: /^- Pass `--no-prompt` \(non-interactive\), and add `--device <sim UDID>` when profiling a sim\.$/gm, replacement: "- Recording is always non-interactive over MCP; pass `device: \"<sim UDID>\"` when profiling a sim." },
+  { id: "no-prompt", pattern: /^- Pass `--no-prompt` \(non-interactive\), and add `--device '<name or UDID>'` to any row whenever the target isn't this Mac, whether a physical device or a sim: without it, xcprof records on the Mac\.$/gm, replacement: "- Recording is always non-interactive over MCP; pass `device: \"<name or UDID>\"` whenever the target isn't this Mac, whether a physical device or a sim: without it, xcprof records on the Mac." },
   { id: "dry-run", pattern: /^- When unsure, add `--dry-run` first to print/gm, replacement: "- When unsure, set `dryRun: true` first to print" },
   // The note after this cell is a sentence, not a param, so renderMcpClientNotes leaves it; the env var cannot reach Cursor.
   { id: "trace-root-sandbox", pattern: /keep the capture under `XCPROF_TRACE_ROOT`/g, replacement: "leave `output` unset, or ask the user before setting `allowExternalOutput: true`" },
@@ -153,7 +152,7 @@ const MCP_WORKFLOW_REWRITES: ReadonlyArray<HostClaimRewrite> = [
   { id: "record-swiftui", pattern: /`xcprof record --template SwiftUI --attach '<app>' --time-limit 10s` \(add `--device '<name or UDID>'` for a physical device\)/g, replacement: "`axiom_xcprof_record` with `template: \"SwiftUI\"`, `attach: \"<app>\"`, and `timeLimit: \"10s\"` (add `device: \"<name or UDID>\"` for a physical device)" },
   { id: "record-concurrency", pattern: /`xcprof record --instrument 'Swift Tasks' --instrument 'Swift Actors' --instrument 'CPU Profiler' --attach '<app>' --time-limit 10s`/g, replacement: "`axiom_xcprof_record` with `instruments: [\"Swift Tasks\", \"Swift Actors\", \"CPU Profiler\"]`, `attach: \"<app>\"`, and `timeLimit: \"10s\"`" },
   { id: "record-preset-full", pattern: /`xcprof record --preset full --attach '<app>'`/g, replacement: "`axiom_xcprof_record` with `preset: \"full\"` and `attach: \"<app>\"`" },
-  { id: "preset-full-ios", pattern: /`--preset full-ios`/g, replacement: "`preset: \"full-ios\"`" },
+  { id: "record-preset-full-ios", pattern: /`xcprof record --preset full-ios --device '<name or UDID>' --attach '<app>'`/g, replacement: "`axiom_xcprof_record` with `preset: \"full-ios\"`, `device: \"<name or UDID>\"`, and `attach: \"<app>\"`" },
   { id: "launch-from-startup", pattern: /^- \*\*Launch from startup\*\*[^\n]*/gm, replacement: "- **Launch from startup** — call `axiom_xcprof_record` with `launch: [\"<app-path>\"]` and `allowLaunch: true`; add `device: \"<sim UDID>\"` for a simulator. Launch is gated, so follow the consent rule below." },
   { id: "compare-flags", pattern: /Add `--fail-on-regression` to exit 3 for CI gating, and `--dsym` to symbolicate a single build\./g, replacement: "Set `failOnRegression: true` for CI gating, and pass `dsym: \"<path>\"` to symbolicate a single build." },
 ];

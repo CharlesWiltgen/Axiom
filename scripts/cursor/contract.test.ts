@@ -87,7 +87,7 @@ const sourceHookDispositionKeys = [
   ),
 ];
 
-const sourceAgentClasses = { readonlyBackground: 0, writableBackground: 0, writableForeground: 0 };
+const sourceAgentClasses = { readonlyBackground: 0, readonlyForeground: 0, writableBackground: 0, writableForeground: 0 };
 const sourceWritableBackground: string[] = [];
 const sourceWritableForeground: string[] = [];
 for (const filename of agentFiles) {
@@ -100,9 +100,6 @@ for (const filename of agentFiles) {
   );
   const background = /^background:\s*true\s*$/m.test(content);
   const className = `${readonly ? "readonly" : "writable"}${background ? "Background" : "Foreground"}` as keyof typeof sourceAgentClasses;
-  if (className !== "readonlyBackground" && className !== "writableBackground" && className !== "writableForeground") {
-    throw new Error(`unexpected source agent class ${className}`);
-  }
   sourceAgentClasses[className]++;
   if (className === "writableBackground") sourceWritableBackground.push(filename.replace(/\.md$/, ""));
   if (className === "writableForeground") sourceWritableForeground.push(filename.replace(/\.md$/, ""));
@@ -127,11 +124,9 @@ test("canonical Cursor inventory preserves the intentional router exception", ()
 });
 
 test("every canonical agent falls into a class Cursor can release", () => {
-  // The module-scope scan throws on an unexpected class, so this asserts the classes are
-  // populated as the Cursor release rules require rather than restating that sum.
   assert.ok(
-    sourceAgentClasses.readonlyBackground > 0,
-    "read-only background agents are the class Cursor releases as background",
+    sourceAgentClasses.readonlyBackground + sourceAgentClasses.readonlyForeground > 0,
+    "read-only agents are the class Cursor releases as background, whatever their Claude Code setting",
   );
   assert.ok(
     sourceAgentClasses.writableForeground > 0,
@@ -222,7 +217,6 @@ test("hook counts and dispositions remain tied to canonical sources", () => {
 });
 
 test("released foreground policy follows source agent frontmatter", () => {
-  assert.deepEqual(sourceWritableBackground, ["screenshot-validator"]);
   const releasedWritableForeground = [
     ...sourceWritableForeground,
     ...sourceWritableBackground.filter((name) => CURSOR_FORCED_FOREGROUND.has(name)),

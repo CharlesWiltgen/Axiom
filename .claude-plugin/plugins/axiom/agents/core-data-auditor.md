@@ -3,7 +3,6 @@ name: core-data-auditor
 description: |
   Use this agent when the user mentions Core Data review, schema migration, production crashes, or data safety checking.
 model: sonnet
-background: true
 color: orange
 tools:
   - Glob

@@ -3,7 +3,6 @@ name: energy-auditor
 description: |
   Use this agent when the user mentions battery drain, energy optimization, power consumption audit, or pre-release energy check — timer abuse, polling patterns, continuous location, animation leaks, and background mode misuse.
 model: sonnet
-background: true
 color: yellow
 tools:
   - Glob

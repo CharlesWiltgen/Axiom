@@ -3,7 +3,6 @@ name: security-privacy-scanner
 description: |
   Use this agent when the user mentions security review, App Store submission prep, Privacy Manifest requirements, hardcoded credentials, or sensitive data storage.
 model: sonnet
-background: true
 color: red
 tools:
   - Glob

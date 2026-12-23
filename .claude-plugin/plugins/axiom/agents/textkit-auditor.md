@@ -3,7 +3,6 @@ name: textkit-auditor
 description: |
   Use this agent when the user mentions TextKit review, text layout issues, Writing Tools integration, or UITextView/NSTextView code review.
 model: sonnet
-background: true
 color: cyan
 tools:
   - Glob

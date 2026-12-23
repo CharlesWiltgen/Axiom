@@ -54,6 +54,6 @@ Reports are written to `scratch/health-check-{date}.md` (full audit) or `scratch
 
 ## Related
 
-- [UX Flow Auditor](/agents/ux-flow-auditor) – User journey defects (complementary — health-check includes UX flow when SwiftUI navigation is detected)
+- [UX Flow Auditor](/agents/ux-flow-auditor) – User journey defects (complementary — health-check includes UX flow when it detects navigation, tabs or modals)
 - [/axiom:health-check](/commands/health-check) – The command that launches this agent
 - Individual auditors can be run standalone for focused scans (e.g., `/axiom:audit memory`)

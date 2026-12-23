@@ -3,7 +3,6 @@ name: touch-auditor
 description: |
   Use this agent when the user mentions touch support on the Mac, touchscreen MacBook readiness, Sidecar touch, mouseDown or tracking-loop migration, or wants to audit a macOS app for touch.
 model: sonnet
-background: true
 color: blue
 tools:
   - Glob

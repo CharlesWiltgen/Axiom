@@ -3,7 +3,6 @@ name: swiftui-layout-auditor
 description: |
   Use this agent when the user mentions SwiftUI layout review, adaptive layout issues, GeometryReader problems, or multi-device layout checking.
 model: sonnet
-background: true
 color: blue
 tools:
   - Glob
