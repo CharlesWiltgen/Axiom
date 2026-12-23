@@ -78,11 +78,13 @@ about your training data.`;
  * A command's trimmed stdout, or null when it fails, is absent, prints nothing, or
  * cannot be spawned at all. execFile throws synchronously for some spawn errors
  * (EPERM, a NUL byte in env), so the call is guarded: this never rejects.
+ * The limit is a hang guard. On a loaded machine a lookup can miss a 1 s limit, and a
+ * timeout here drops the Xcode version, or names the default Xcode, for the whole session.
  */
 function output(command: string, args: string[], env: Env): Promise<string | null> {
   return new Promise((resolve) => {
     try {
-      execFile(command, args, { env, timeout: 1000, encoding: "utf8" }, (error, stdout) => {
+      execFile(command, args, { env, timeout: 3000, encoding: "utf8" }, (error, stdout) => {
         const text = stdout.trim();
         resolve(error || !text ? null : text);
       });

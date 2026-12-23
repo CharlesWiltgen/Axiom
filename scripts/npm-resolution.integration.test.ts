@@ -117,6 +117,20 @@ describe("npmInstallEnvironment", () => {
   });
 });
 
+async function assertProcessGone(pid: number) {
+  let alive = true;
+  for (let attempt = 0; attempt < 20 && alive; attempt++) {
+    try {
+      process.kill(pid, 0);
+      await delay(25);
+    } catch (error) {
+      assert.equal((error as NodeJS.ErrnoException).code, "ESRCH");
+      alive = false;
+    }
+  }
+  assert.equal(alive, false, `owned process ${pid} is still running`);
+}
+
 describe("runNpmDryRun", () => {
   it("stops a TERM-resistant npm process and its descendant at the deadline", { timeout: 10_000 }, async (t) => {
     const directory = await mkdtemp(join(tmpdir(), "axiom npm deadline "));
@@ -152,23 +166,7 @@ describe("runNpmDryRun", () => {
     );
     pids = JSON.parse(result.stdout.trim());
     assert.ok(performance.now() - start < maximumElapsedMs);
-    for (const pid of pids) {
-      let alive = true;
-      for (let attempt = 0; attempt < 20 && alive; attempt++) {
-        try {
-          process.kill(pid, 0);
-          await delay(25);
-        } catch (error) {
-          assert.equal((error as NodeJS.ErrnoException).code, "ESRCH");
-          alive = false;
-        }
-      }
-      assert.equal(
-        alive,
-        false,
-        `owned process ${pid} survived the deadline`,
-      );
-    }
+    for (const pid of pids) await assertProcessGone(pid);
   });
 
   for (const { detached, startupDelayMs } of [
@@ -402,20 +400,23 @@ describe("runNpmDryRun", () => {
     const outputLimit = 1024 * 1024;
     try {
       const executable = join(directory, "npm");
+      // Ignores the closed pipe, so only the kill can end it.
       await writeFile(
         executable,
-        `#!${process.execPath}\nprocess.stdout.write('x'.repeat(${
+        `#!${process.execPath}\nrequire('node:fs').writeFileSync('fixture-pid',String(process.pid));process.stdout.on('error',()=>{});process.stdout.write('x'.repeat(${
           outputLimit * 2
-        }));setInterval(()=>{},100);\n`,
+        }));setTimeout(()=>{},60_000);\n`,
       );
       await chmod(executable, 0o755);
       const result = await runNpmDryRun(directory, {
         env: { ...process.env, PATH: directory },
-        timeoutMs: 2000,
+        // Only a hang guard: overflow must end the run long before this.
+        timeoutMs: 30_000,
       });
       assert.equal(result.errorCode, "ENOBUFS");
       assert.ok(Buffer.byteLength(result.stdout) <= outputLimit);
       assert.equal(result.timedOut, false);
+      await assertProcessGone(Number(await readFile(join(directory, "fixture-pid"), "utf8")));
     } finally {
       await rm(directory, { recursive: true });
     }
