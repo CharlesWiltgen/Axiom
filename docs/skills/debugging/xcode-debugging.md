@@ -5,7 +5,7 @@ description: Use when encountering BUILD FAILED, test crashes, simulator hangs, 
 
 # Xcode Debugging
 
-Environment-first diagnostics for mysterious Xcode issues. Checking the build environment before debugging code turns a 30–120 minute investigation into a 2–5 minute fix.
+Environment-first diagnostics for mysterious Xcode issues. Checking the build environment before debugging code can turn a long investigation into a fix that takes a few minutes.
 
 ## When to Use
 
@@ -18,7 +18,7 @@ Use this skill when:
 - Builds fail intermittently
 - `xcodebuild` processes pile up and you suspect zombies
 
-**Core principle:** 80% of "mysterious" Xcode issues are environment problems (stale Derived Data, stuck simulators, zombie processes), not code bugs.
+**Core principle:** Many "mysterious" Xcode issues are environment problems (stale Derived Data, stuck simulators, zombie processes), not code bugs.
 
 ## Example Prompts
 
@@ -64,7 +64,7 @@ Questions you can ask your assistant that will draw from this skill:
 - Where crash logs live, and how to symbolicate them
 - Screenshot checks in the simulator after a fix
 
-### Time Cost
+### Time Cost (Estimates)
 - 2–5 minutes: environment cleanup
 - 30–120 minutes: debugging code when the problem is the environment
 
@@ -96,7 +96,7 @@ xcrun simctl erase <device-uuid>   # erases that simulator's data
 |---------|-----|
 | BUILD FAILED with no details | Delete this project's Derived Data, then rebuild |
 | Old code runs after a successful build | Delete this project's Derived Data, then rebuild |
-| "No such module" | Clean, delete this project's Derived Data, then rebuild |
+| "No such module" | Check that the target lists the package's product. If it does, clean, delete this project's Derived Data, then rebuild |
 | "Unable to boot simulator" | Shut down that simulator, then erase it |
 | Tests hang | Check `xcrun simctl list`, then reboot the simulator |
 | Abandoned build process | Inspect it, then stop that one PID |

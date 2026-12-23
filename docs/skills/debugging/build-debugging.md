@@ -28,9 +28,9 @@ Use this skill when:
 
 ## What This Skill Provides
 
-- Checks for missing modules, framework search paths and duplicate target membership
+- Checks for missing modules, framework search paths and build tasks that write the same file
 - CocoaPods lockfile and installation diagnostics, including opening the workspace rather than the project
-- SPM version conflicts, dependency graphs and package cache resets
+- SPM version conflicts, dependency graphs, and when clearing the package cache helps
 - Dependency strategies: exact versions, version ranges, forks and excluded transitive dependencies
 - Debug and Release build setting comparisons
 - Xcode 27 linker and dependency-scanning guidance

@@ -23,9 +23,9 @@ Before running a shell command containing `killall`, deleting DerivedData with `
 
 ## Core Principle
 
-**80% of "mysterious" Xcode issues are environment problems (stale Derived Data, stuck simulators, abandoned build processes), not code bugs.**
+**Many "mysterious" Xcode issues are environment problems (stale Derived Data, stuck simulators, abandoned build processes), not code bugs.**
 
-Environment cleanup takes 2-5 minutes. Code debugging for environment issues wastes 30-120 minutes.
+Typical times (estimates): environment cleanup takes 2-5 minutes; debugging code for an environment issue wastes 30-120 minutes.
 
 ## Your Mission
 

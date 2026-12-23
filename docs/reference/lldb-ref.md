@@ -35,14 +35,14 @@ Questions you can ask your assistant that will draw from this reference:
 
 ## What's Covered
 
-- **Variable inspection** – `v` / `frame variable`, `p` / `expression`, `po`, format specifiers, flags (`-d run`, `-T`, `-R`, `-D N`), `register read`
-- **Breakpoints** – `breakpoint set` by file/line, name, selector, regex, address; conditional (`-c`), ignore count (`-i`), one-shot (`-o`), breakpoint commands (logpoints), exception, symbolic; managing breakpoints; watchpoints
+- **Variable inspection** – `v` / `frame variable`, `p` / `dwim-print`, `po`, format specifiers, flags (`-d run-target`, `-T`, `-R`, `-D N`), `register read`
+- **Breakpoints** – `breakpoint set` by file/line, name, selector, regex, address; conditional (`-c`), ignore count (`-i`), one-shot (`-o true`), breakpoint commands (logpoints), exception, symbolic; managing breakpoints; watchpoints
 - **Threads and backtraces** – `bt`, `thread list`, `thread info`, `thread select`, `frame select`, `up` / `down`, `thread return`
-- **Expression evaluation** – Swift and Objective-C expressions, result variables (`$R0`, `$R1`), modifying state, UI and SwiftUI debugging expressions, runtime type information
+- **Expression evaluation** – Swift and Objective-C expressions, the result variables `expr` saves (`$R0`, `$R1`), modifying state, UI and SwiftUI debugging expressions, runtime type information
 - **Process control** – `continue`, `thread step-over` / `step-in` / `step-out`, `process interrupt`, `process attach` / `detach`
 - **Memory and images** – `memory read`, `memory find`, `image lookup`, `image list`
 - **`.lldbinit` customization** – Command aliases, type summaries, settings, per-project init files
-- **Troubleshooting LLDB itself** – "expression failed to parse", "variable not available", wrong language mode, crashing expressions, slow LLDB, breakpoints not hit
+- **Troubleshooting LLDB itself** – "expression failed to parse", "variable not available", expressions parsed in the wrong language, crashing expressions, slow LLDB, breakpoints not hit
 
 ## Key Pattern
 
@@ -50,8 +50,8 @@ Questions you can ask your assistant that will draw from this reference:
 
 ```
 v (frame variable)  → Reads memory directly. No compilation. Most reliable for Swift values.
-p (expression)      → Compiles and executes. Use for computed properties and function calls.
-po (print object)   → Calls debugDescription. Use for NSObject subclasses, NSError, collections.
+p (dwim-print)      → Reads plain variables like v, compiles anything else. Use for computed properties and function calls.
+po (print object)   → Runs the object's debugDescription. Use for NSObject subclasses, NSError, collections.
 ```
 
 ```
