@@ -2,7 +2,7 @@
 # Swift 6 Concurrency Guide
 
 **Purpose**: Progressive journey from single-threaded to concurrent Swift code
-**Swift Version**: Swift 6.4 (ships with Xcode 27; strict concurrency by default). `@concurrent` requires the Swift 6.2+ toolchain (compile-time only).
+**Swift Version**: Swift 6.4 (ships with Xcode 27). The Swift 6 language mode, where data races are errors, is opt-in for most new Xcode projects, which still start in the Swift 5 mode. A new SwiftUI Document App with storage set to None starts in Swift 6, so check the Swift Language Version build setting. `@concurrent` requires the Swift 6.2+ toolchain (compile-time only).
 
 ## When to Use This Skill
 
@@ -43,7 +43,7 @@
 
 **Prefer structured concurrency.** Use `async let` and `TaskGroup` for parallel work — they propagate cancellation and errors automatically through the task tree. Unstructured `Task {}` is for bridging sync→async boundaries (event handlers, SwiftUI `.task`). `Task.detached` is a last resort.
 
-**SwiftUI `.task` cancels on view destruction, not state change.** It cancels on the same timeline as `onDisappear` — a body re-evaluation from a `@State` change does NOT cancel it. SwiftUI does not expose the task handle, so to cancel on any other signal (a "stop" button, a network condition) you must own the `Task` yourself. See axiom-swiftui (skills/architecture.md, "`.task` Modifier Lifecycle").
+**SwiftUI `.task` cancels on view destruction, not state change.** It cancels on the same timeline as `onDisappear` — a body re-evaluation from a `@State` change does NOT cancel it. `.task(id:)` also cancels and restarts when the `id` value changes. SwiftUI does not expose the task handle, so to cancel on any other signal (a "stop" button, a network condition) you must own the `Task` yourself. See axiom-swiftui (skills/architecture.md, "`.task` Modifier Lifecycle").
 
 **GCD is a bridge pattern, not a default.** In new code, do not use `DispatchQueue`, `DispatchGroup`, `DispatchSemaphore`, or completion handlers as primary architecture. Use them only to bridge legacy APIs that don't have async alternatives yet. Isolate bridge code and keep the rest of the codebase idiomatic Swift 6.
 
@@ -68,7 +68,7 @@ Single-Threaded → Asynchronous → Concurrent → Actors
 
 ## Step 1: Single-Threaded Code (Start Here)
 
-With Main Actor Mode enabled (the default for new projects), all code runs on the **main thread** unless explicitly marked otherwise.
+With Main Actor Mode enabled (the default for new app projects), all code runs on the **main thread** unless explicitly marked otherwise.
 
 ```swift
 // ✅ Simple, single-threaded
@@ -90,17 +90,15 @@ class ImageModel {
 
 #### Main Actor Mode
 
-- Enabled by default for new projects
+- Set by Xcode's app templates. The setting's own default is `nonisolated`, which framework targets and Swift packages keep
 - All code protected by `@MainActor` unless explicitly marked otherwise
 - Access shared state safely without worrying about concurrent access
 
 #### Build Setting
 
 ```
-Build Settings → Swift Compiler — Language
-→ "Default Actor Isolation" = Main Actor
-
-Build Settings → Swift Compiler — Upcoming Features
+Build Settings → Swift Compiler — Concurrency
+→ "Default Actor Isolation" = MainActor
 → "Approachable Concurrency" = Yes
 ```
 
@@ -215,7 +213,7 @@ Main Thread Timeline:
 
 **When to use tasks**:
 - High-latency operations (network, file I/O)
-- Library APIs handle background work for you (URLSession, FileManager)
+- Async library APIs handle background work for you (URLSession). `FileManager` is synchronous and blocks the calling thread
 - Your own code stays on main thread
 
 ---
@@ -294,7 +292,7 @@ The two attributes are the most-confused pair in Swift 6 concurrency. They sound
 |----------|---------------|---------------|
 | Where does the work run? | **Always** on the cooperative pool (background) | **Wherever the caller is** (inherits caller's actor — sync always; async with `NonisolatedNonsendingByDefault`) |
 | Who decides isolation? | The callee (this function) | The caller |
-| Can it access `@MainActor` state? | Only via `await` — compiler highlights every access | Yes if caller is on `@MainActor`, no if caller is elsewhere |
+| Can it access `@MainActor` state? | Only via `await` — compiler highlights every access | Only via `await` too: a synchronous `nonisolated` function can't touch it at all, even when called from `@MainActor`. Pass values in |
 | Swift version | 6.2+ toolchain (no OS floor) | All Swift versions |
 | Typical use | CPU-bound work that must not block UI (image decode, parsing, hashing) | Library API where the caller picks the context |
 | Failure mode | Forces a context switch even when caller is already off-main (small overhead) | Silently runs UI-blocking work on main if caller is `@MainActor` |
@@ -419,7 +417,7 @@ Background Pool: [Task A] → [Task B] → [Task A resumes]
 ```
 
 **Key points**:
-- System manages thread pool size (1-2 threads on Watch, many on Mac)
+- System manages thread pool size (perhaps one or two threads on a watch, more on systems with more cores)
 - Task can resume on different thread than it started
 - You never specify which thread—system optimizes automatically
 
@@ -437,6 +435,7 @@ class ImageModel {
     var cachedImage: [URL: Image] = [:]
     let networkManager: NetworkManager = NetworkManager()  // ❌ Also @MainActor
 
+    @concurrent
     func fetchAndDisplayImage(url: URL) async throws {
         // ✅ Background work...
         let connection = await networkManager.openConnection(for: url)  // ❌ Hops to main!
@@ -444,7 +443,7 @@ class ImageModel {
         await networkManager.closeConnection(connection, for: url)  // ❌ Hops to main!
 
         let image = await decodeImage(data)
-        view.displayImage(image)
+        await view.displayImage(image)
     }
 }
 ```
@@ -476,14 +475,15 @@ actor NetworkManager {
 class ImageModel {
     let networkManager: NetworkManager = NetworkManager()
 
+    @concurrent
     func fetchAndDisplayImage(url: URL) async throws {
-        // ✅ Now runs mostly on background
+        // ✅ Now leaves the background only to display the result
         let connection = await networkManager.openConnection(for: url)
         let data = try await connection.data(from: url)
         await networkManager.closeConnection(connection, for: url)
 
         let image = await decodeImage(data)
-        view.displayImage(image)
+        await view.displayImage(image)
     }
 }
 ```
@@ -525,7 +525,12 @@ let url = URL(string: "https://swift.org")!
 Task {
     // ✅ This is a COPY of url, not the original
     // URLSession.shared.data runs on background automatically
-    let data = try await URLSession.shared.data(from: url)
+    do {
+        let (data, _) = try await URLSession.shared.data(from: url)
+        print(data.count)
+    } catch {
+        print(error)   // An unhandled throw here would be dropped (#NoUseUnstructuredThrowingTask)
+    }
 }
 
 // ✅ Original url unchanged by background task
@@ -536,15 +541,8 @@ Task {
 ### What's Sendable?
 
 ```swift
-// ✅ Basic types
-extension URL: Sendable {}
-extension String: Sendable {}
-extension Int: Sendable {}
-extension Date: Sendable {}
-
-// ✅ Collections of Sendable elements
-extension Array: Sendable where Element: Sendable {}
-extension Dictionary: Sendable where Key: Sendable, Value: Sendable {}
+// ✅ Already Sendable — URL, String, Int, Date, and Array/Dictionary of Sendable elements.
+// Don't redeclare these: "conformance ... was already stated in the type's module"
 
 // ✅ Structs/enums with Sendable storage
 struct Track: Sendable {
@@ -571,9 +569,9 @@ actor NetworkManager {}  // Implicitly Sendable (actor protects state)
 ```swift
 // ❌ Classes are NOT Sendable by default
 class MyImage {
-    var width: Int
-    var height: Int
-    var pixels: [Color]
+    var width = 0
+    var height = 0
+    var pixels: [Color] = []
 
     func scale(by factor: Double) {
         // Mutates shared state
@@ -592,14 +590,16 @@ image.scale(by: 0.5)  // ✅ Changes visible through otherImage!
 func scaleAndDisplay(imageName: String) {
     let image = loadImage(imageName)
 
-    Task {
+    // ❌ Won't compile: "passing closure as a 'sending' parameter risks causing data races"
+    Task { @concurrent in
         image.scale(by: 0.5)  // Background task modifying
     }
 
-    view.displayImage(image)  // Main thread reading
-    // ❌ DATA RACE! Both threads could touch same object!
+    view.displayImage(image)  // Main thread reading the same object
 }
 ```
+
+A plain `Task { image.scale(by: 0.5) }` here compiles and does not race: it inherits the main actor. It also scales on the main thread.
 
 #### Solution 1: Finish modifications before sending
 
@@ -684,17 +684,21 @@ Both forms run code on MainActor. Which to use depends on **how much of the clos
 Task { @MainActor in
     let model = makeModel()        // MainActor
     viewModel.apply(model)         // MainActor
-    analytics.log("applied")       // hops if analytics is on another actor
+    await analytics.log("applied") // await needed: analytics is another actor
 }
 
 // ✅ Only a couple of lines need MainActor
-Task {
-    let data = try await fetch()   // Wherever Task started
-    let parsed = parse(data)       // Same context
-    await MainActor.run {
-        viewModel.items = parsed   // Brief hop to MainActor
+Task { @concurrent in
+    do {
+        let data = try await fetch()   // Off main
+        let parsed = parse(data)       // Same context
+        await MainActor.run {
+            viewModel.items = parsed   // Brief hop to MainActor
+        }
+        persistMetrics(parsed)         // Back off main
+    } catch {
+        await show(error)
     }
-    persistMetrics(parsed)         // Back to original context
 }
 
 // ✅ Reusable @MainActor entry point
@@ -705,8 +709,12 @@ private func applyResult(_ result: ParsedResult) {
 }
 
 Task {
-    let parsed = try await fetchAndParse()
-    await applyResult(parsed)
+    do {
+        let parsed = try await fetchAndParse()
+        await applyResult(parsed)
+    } catch {
+        await show(error)
+    }
 }
 ```
 
@@ -746,9 +754,9 @@ class MusicPlayer {
 
     func startMonitoring() {
         progressTask = Task { [weak self] in  // ✅ Weak capture
-            guard let self = self else { return }
-
-            while !Task.isCancelled {
+            // Rebind on every pass. A `guard let self` above the loop would hold
+            // self strongly until the loop ends, so deinit would never run.
+            while let self, !Task.isCancelled {
                 await self.updateProgress()
             }
         }
@@ -808,7 +816,7 @@ extension StickerModel: @MainActor Exportable {
 }
 ```
 
-**When to use**: Protocol methods need specific actor context (main actor for UI, background for processing)
+**When to use**: A `@MainActor` (or other global-actor) type must satisfy a nonisolated protocol. The isolation is always a global actor. It cannot send the work to a background thread.
 
 ---
 
@@ -828,7 +836,7 @@ func process(
 }
 ```
 
-**Why `_ = isolation` is required**: Per SE-0420, Task closures only inherit isolation when a non-optional binding of an isolated parameter is captured by the closure. Without this line, the Task runs on the default executor and the non-Sendable capture is an error.
+**Why `_ = isolation` is required**: Per SE-0420, a Task closure inherits a parameter's isolation only when the closure captures the isolated parameter (or a non-optional binding of it). Without this line, the closure is nonisolated and the non-Sendable capture is an error.
 
 **When to use**: Spawning Tasks that work with non-Sendable delegate objects, fire-and-forget async work that needs access to caller's state, or bridging callback-based APIs to async streams.
 
@@ -852,7 +860,7 @@ func withTimeout<T: Sendable>(
         guard let result = try await group.next() else {
             throw TimeoutError()
         }
-        group.cancelAll()  // Cancel the loser (critical — without this it keeps running)
+        group.cancelAll()  // Cancel the loser (critical — without this the group waits for it to finish)
         return result
     }
 }
@@ -900,6 +908,8 @@ struct TrackSnapshot: Sendable {
 actor DataFetcher {
     let modelContainer: ModelContainer
 
+    init(modelContainer: ModelContainer) { self.modelContainer = modelContainer }
+
     func fetchAllTracks() async throws -> [TrackSnapshot] {
         let context = ModelContext(modelContainer)
         let descriptor = FetchDescriptor<Track>(
@@ -928,16 +938,13 @@ class TrackViewModel: ObservableObject {
 actor CoreDataFetcher {
     func fetchTracksID(genre: String) async throws -> [String] {
         let context = persistentContainer.newBackgroundContext()
-        var trackIDs: [String] = []
 
-        try await context.perform {
+        // Return the IDs from the closure. It is @Sendable, so it can't fill in a captured var.
+        return try await context.perform {
             let request = NSFetchRequest<CDTrack>(entityName: "Track")
             request.predicate = NSPredicate(format: "genre = %@", genre)
-            let results = try context.fetch(request)
-            trackIDs = results.map { $0.id }  // Extract IDs before leaving context
+            return try context.fetch(request).map { $0.id }  // Extract IDs before leaving context
         }
-
-        return trackIDs  // Lightweight, Sendable
     }
 }
 ```
@@ -971,6 +978,8 @@ actor DataImporter {
 actor DatabaseQueryExecutor {
     let dbQueue: DatabaseQueue
 
+    init(dbQueue: DatabaseQueue) { self.dbQueue = dbQueue }
+
     func fetchUserWithPosts(userId: String) async throws -> (user: User, posts: [Post]) {
         return try await dbQueue.read { db in
             let user = try User.filter(Column("id") == userId).fetchOne(db)!
@@ -994,6 +1003,7 @@ Foundation's `ProgressManager` is the modern, `Sendable` replacement for `NSProg
 ```swift
 import Foundation
 
+@available(anyAppleOS 27, *)
 func importLibrary() async throws {
     let progress = ProgressManager(totalCount: 100)
 
@@ -1004,6 +1014,7 @@ func importLibrary() async throws {
     try await rebuildIndex(reporting: indexSlice)
 }
 
+@available(anyAppleOS 27, *)
 func importFiles(reporting subprogress: consuming Subprogress) async throws {
     let progress = subprogress.start(totalCount: filePaths.count)   // child starts its own manager
     for path in filePaths {
@@ -1013,7 +1024,7 @@ func importFiles(reporting subprogress: consuming Subprogress) async throws {
 }
 ```
 
-- **Observe progress, don't poll it.** `ProgressManager` and its read-only `ProgressReporter` are both `@Observable` (the Observation framework) and `Sendable`. Hand consumers the `ProgressReporter` and read its `fractionCompleted` / `completedCount` / `totalCount` / `isFinished` / `isIndeterminate`: inside a SwiftUI `body` they auto-track; elsewhere wrap reads in `withObservationTracking`. Unlike `NSProgress` there's no KVO — observation is the mechanism.
+- **Observe progress, don't poll it.** `ProgressManager` and its read-only `ProgressReporter` both conform to `Observable` (the Observation framework) and `Sendable`. Hand consumers the `ProgressReporter` and read its `fractionCompleted` / `completedCount` / `totalCount` / `isFinished` / `isIndeterminate`: inside a SwiftUI `body` they auto-track; elsewhere wrap reads in `withObservationTracking`. Unlike `NSProgress` there's no KVO — observation is the mechanism.
 - Bridge to legacy APIs with `progress.assign(count:to: someNSProgress)`.
 - The SwiftUI document model reports read/write progress through this type — see `axiom-design (skills/app-composition.md)`.
 
@@ -1035,15 +1046,15 @@ Starting new feature?
                      └─ Is main actor contention causing slowdowns?
                         └─ YES → Extract subsystem to actor (Step 4)
 
-Error: "Main actor-isolated property accessed from nonisolated context"
+Error: "Main actor-isolated property 'x' can not be referenced from a nonisolated context"
 ├─ In delegate method?
 │  └─ Pattern 2: Value Capture Before Task
 ├─ In async function?
 │  └─ Add @MainActor or call from Task { @MainActor in }
 └─ In @concurrent function?
-   └─ Move access to caller, use await, or make nonisolated
+   └─ Move access to caller, or use await (making it nonisolated doesn't give it access)
 
-Error: "Main actor-isolated property can not be referenced from a Sendable closure"
+Error: "Main actor-isolated property 'x' can not be referenced from a Sendable closure"
 ├─ Read-only access?
 │  └─ Capture the value: { [count] in print(count) }
 ├─ Need mutation after background work?
@@ -1055,7 +1066,7 @@ Error: "Main actor-isolated property can not be referenced from a Sendable closu
 └─ Own the API?
    └─ Make closure parameter @MainActor: (_ closure: @Sendable @MainActor () -> Void)
 
-Error: "Capture of non-sendable type in @Sendable closure"
+Error: "Capture of 'x' with non-Sendable type 'T' in a '@Sendable' closure"
 ├─ Type is a struct?
 │  └─ Add `: Sendable` (all stored properties must be Sendable)
 ├─ Type is a class you own?
@@ -1063,15 +1074,17 @@ Error: "Capture of non-sendable type in @Sendable closure"
 └─ Migration staging?
    └─ @unchecked Sendable temporarily, track removal ticket
 
-Error: "Value of non-Sendable type accessed after being transferred"
-├─ Can avoid concurrent access?
-│  └─ Capture as let: Task { [myArray] in ... }
+Error: "Sending 'x' risks causing data races", or "Sending value of non-Sendable type '() async -> ()'..."
+├─ Task captures a var whose value is Sendable?
+│  └─ Capture a copy: Task { [myArray] in ... } (an array of non-Sendable elements still errors)
+├─ Non-Sendable value still used after the send?
+│  └─ Finish using it first, or send only its Sendable pieces
 ├─ Need shared mutable access?
 │  └─ Wrap in actor
 └─ Redesign possible?
    └─ Rework to avoid sharing mutable state across tasks
 
-Error: "Reference to captured var in concurrently-executing code"
+Error: "Reference to captured var 'x' in concurrently-executing code"
 ├─ Variable doesn't need to be mutable?
 │  └─ Change var to let
 ├─ Needs to stay var?
@@ -1079,7 +1092,7 @@ Error: "Reference to captured var in concurrently-executing code"
 └─ In a loop?
    └─ Create let binding inside loop body before Task
 
-Error: "Type does not conform to Sendable"
+Error: "Type 'T' does not conform to the 'Sendable' protocol"
 ├─ Enum/struct with Sendable properties?
 │  └─ Add `: Sendable`
 └─ Class?
@@ -1099,12 +1112,13 @@ Want to offload work to background?
 ## Build Settings
 
 ```
-Build Settings → Swift Compiler — Language
-→ "Default Actor Isolation" = Main Actor
-→ "Approachable Concurrency" = Yes
-
 Build Settings → Swift Compiler — Concurrency
-→ "Strict Concurrency Checking" = Complete
+→ "Default Actor Isolation" = MainActor
+→ "Approachable Concurrency" = Yes
+→ "Strict Concurrency Checking" = Complete (implied by the Swift 6 language mode)
+
+Build Settings → Swift Compiler — Language
+→ "Swift Language Version" = Swift 6 (data races become errors)
 ```
 
 **Swift Package Manager equivalent**:
@@ -1114,7 +1128,10 @@ Build Settings → Swift Compiler — Concurrency
     name: "MyTarget",
     swiftSettings: [
         .swiftLanguageMode(.v6),
-        .defaultIsolation(MainActor.self)
+        .defaultIsolation(MainActor.self),
+        // The Approachable Concurrency features that Swift 6 mode doesn't already include
+        .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
+        .enableUpcomingFeature("InferIsolatedConformances")
     ]
 )
 ```
@@ -1137,7 +1154,7 @@ The right default isolation depends on what you're building. App targets and lib
 
 **Why libraries default to nonisolated:** Library code runs in many isolation contexts — you don't know whether a client will call your API from MainActor, an actor, or a `@concurrent` function. Letting the caller decide is more flexible than imposing an isolation that callers must hop into. Foundation is the reference example: most of Foundation is nonisolated; `UndoManager` (heavily UI-focused) is `@MainActor`.
 
-**Async functions in libraries:** With `NonisolatedNonsendingByDefault` (Swift 6.2+, default for new projects), `async` library functions stay on the caller's actor by default. That's the right behavior for library APIs — the caller controls execution context.
+**Async functions in libraries:** With `NonisolatedNonsendingByDefault` (Swift 6.2+; on through Approachable Concurrency in new Xcode projects, but a Swift package must enable it in `swiftSettings`), `async` library functions stay on the caller's actor by default. That's the right behavior for library APIs — the caller controls execution context.
 
 ---
 
@@ -1171,7 +1188,7 @@ Task.detached {
 
 These are the specific rationalizations that lead to wrong choices. Each one has bitten real codebases.
 
-**"I'll just pass `priority:` to `Task.detached` to keep my user-initiated QoS."** — Wrong. `Task.detached(priority: .userInitiated)` overrides priority *only*; it still drops task-local values (logging context, tracing spans, SwiftUI environment bridges). If your codebase uses `@TaskLocal` anywhere, you'll see "missing trace ID" or "wrong user context" bugs from detached tasks. `Task { @concurrent in }` is the form that preserves both.
+**"I'll just pass `priority:` to `Task.detached` to keep my user-initiated QoS."** — Wrong. `Task.detached(priority: .userInitiated)` overrides priority *only*; it still drops task-local values (logging context, tracing spans). If your codebase uses `@TaskLocal` anywhere, you'll see "missing trace ID" or "wrong user context" bugs from detached tasks. `Task { @concurrent in }` is the form that preserves both.
 
 **"`@concurrent` doesn't actually move work off the main thread for I/O-bound async code — only for CPU-bound."** — Wrong. `@concurrent` switches the Task's executor to the global concurrent executor regardless of work type. Whether the awaited operation is I/O-bound or CPU-bound is independent. The performance characteristic *of the suspension* (when `await` yields) is separate from *where the Task body runs between awaits*. `@concurrent` controls the latter.
 
@@ -1185,11 +1202,11 @@ These are the specific rationalizations that lead to wrong choices. Each one has
 
 Three facts that surprise developers new to Swift concurrency:
 
-1. **Cancellation is cooperative.** Calling `task.cancel()` is a *request*. The task's synchronous code is NOT interrupted at any point — it continues running until it reaches a suspension point or explicitly checks `Task.isCancelled` / calls `try Task.checkCancellation()`. This is by design: a cancelled task may still need to perform atomic cleanup before unwinding.
+1. **Cancellation is cooperative.** Calling `task.cancel()` is a *request*. The task's synchronous code is NOT interrupted at any point — it continues running until it checks `Task.isCancelled`, calls `try Task.checkCancellation()`, or awaits something that responds to cancellation itself, such as `Task.sleep`. An ordinary `await` doesn't stop it. This is by design: a cancelled task may still need to perform atomic cleanup before unwinding.
 
 2. **Tasks are NOT auto-cancelled when their owning scope deinits.** If you store a `Task` as a property on a class and the class deallocates, the task keeps running. You must explicitly call `task.cancel()` in `deinit` (or some other lifecycle hook) for the cancellation to fire. The lifetime of an unstructured task is independent of the lifetime of the value that created it.
 
-3. **Memory is not released the moment `cancel()` is called.** The task and everything it captures (including `self` if captured strongly) live until the task body actually returns. If the body is busy in synchronous code or won't see the cancellation until its next suspension, the captured state persists during that window.
+3. **Memory is not released the moment `cancel()` is called.** The task and everything it captures (including `self` if captured strongly) live until the task body actually returns. If the body is busy in synchronous code or hasn't reached its next cancellation check, the captured state persists during that window.
 
 ```swift
 @MainActor
@@ -1199,25 +1216,25 @@ class Player {
     func start() {
         monitorTask = Task { [weak self] in
             while let self, !Task.isCancelled {
-                await self.tick()             // Cancellation check at the await
+                await self.tick()             // The loop condition checks for cancellation
             }
         }
     }
 
     deinit {
-        monitorTask?.cancel()                 // Required — not automatic
+        monitorTask?.cancel()                 // Cancellation is never automatic
     }
 }
 ```
 
-Without the `cancel()` call in `deinit`, the task continues running indefinitely (with `self == nil` after the weak ref is dropped, but the task body itself doesn't know to stop). The `[weak self]` capture is necessary to avoid the retain cycle but isn't sufficient to end the task on its own.
+`[weak self]` avoids the retain cycle, but on its own it doesn't end the task. Here `while let self` does: the loop stops once `self` is gone. But `self` is held strongly while `tick()` is suspended, so `deinit` can't run, or cancel anything, during that wait. To end a long wait early, call `cancel()` from an explicit `stop()` or from `onDisappear`; the wait itself must respond to cancellation. A loop that never rechecks `self`, or a `for await` over a sequence that never finishes, runs on after `self` is gone unless you cancel it, which is what `cancel()` in `deinit` is for.
 
 ## Anti-Patterns and Anti-Rationalizations
 
 | Rationalization | Why it's wrong | Do this instead |
 |---|---|---|
 | "I'll use `Task.detached` to make it background" | `Task.detached` is overkill if you only need background isolation — it also discards priority and task-local values. | Use `Task { @concurrent in }` to override only isolation. Reserve `Task.detached` for work that should run independently of the caller's priority/task-locals. |
-| "I'll add `@unchecked Sendable` to silence this" | You're hiding a data race from the compiler. It will crash in production. | Make the type genuinely Sendable (struct/enum), use an actor, or use `sending` parameter. |
+| "I'll add `@unchecked Sendable` to silence this" | You're hiding a data race from the compiler. It can crash or corrupt state in production. | Make the type genuinely Sendable (struct/enum), use an actor, or use `sending` parameter. |
 | "I'll use `nonisolated(unsafe)` to fix this" | Zero runtime protection. The compiler stops checking — data races go undetected. | Use proper isolation (`@MainActor`, actor, Mutex). Reserve for global constants only. |
 | "This async function runs on a background thread" | `async` suspends without blocking but resumes on the **same actor** for a `nonisolated async` function only with `NonisolatedNonsendingByDefault` (Swift 6.2+; new Xcode projects set `SWIFT_APPROACHABLE_CONCURRENCY = YES`, the setting's own default is NO, and SwiftPM does not enable it). A `@MainActor` async function runs on the main thread. | Use `@concurrent` to force background. Don't assume async = background. |
 | "I'll wrap this in `DispatchQueue.global().async`" | GCD queue-hopping inside structured concurrency breaks isolation guarantees and risks thread explosion. | Use `@concurrent` or extract to an actor. Keep GCD in bridge layers only. |
@@ -1280,7 +1297,7 @@ actor MyViewModel: ObservableObject {  // ❌ UI code should be @MainActor!
 // ✅ Do this
 @MainActor
 class MyViewModel: ObservableObject {
-    @Published var state: State
+    @Published var state = State()
 }
 ```
 
@@ -1373,9 +1390,10 @@ Two viable strategies. Pick one based on team capacity.
 **All-at-once.** Set `Strict Concurrency Checking = Complete`. Triage all warnings in waves. Best for small codebases or focused refactoring sprints.
 
 **Feature-by-feature.** Use `Build Settings → Swift Compiler → Upcoming Features` to enable one diagnostic category at a time. Order by impact:
-1. `GlobalConcurrency` — catches unsafe global mutable state
-2. `InferSendableFromCaptures` — finds non-Sendable closure captures
-3. `IsolatedDefaultValues` — flags isolation issues in default arguments
+1. `GlobalConcurrency` — warns about unsafe global and static variables
+2. `IsolatedDefaultValues` — gives default arguments and initial property values the isolation of the function or property they belong to
+
+`InferSendableFromCaptures` is not a diagnostic to triage: it infers `@Sendable` for method references and key paths, which removes warnings, and Approachable Concurrency already turns it on.
 
 Resolve each category's warnings before enabling the next. Best for large codebases where waves of warnings would be unmanageable.
 
@@ -1390,7 +1408,7 @@ Scan for the pattern before fixing each warning individually.
 
 ### Common Misconception
 
-You do **not** have to refactor everything into a "perfect" concurrency model before code compiles. Strict concurrency is designed for iterative adoption — fix one diagnostic category, ship, fix the next. Foundation itself has migrated target-by-target over multiple releases using exactly this approach.
+You do **not** have to refactor everything into a "perfect" concurrency model before code compiles. Strict concurrency is designed for iterative adoption — fix one diagnostic category, ship, fix the next. Apple's Foundation team describes migrating target by target with exactly this approach.
 
 ### Migration Discipline
 

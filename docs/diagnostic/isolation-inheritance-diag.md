@@ -16,8 +16,8 @@ Use when you're experiencing:
 - Crash signature `_dispatch_assert_queue_fail` in `.ips`, MetricKit, or `axsym crash` output
 - Crash signature `_swift_task_checkIsolatedSwift` or `swift_task_checkIsolated`
 - A warning-free Swift 6 build that ships clean but crashes in production
-- A build silenced with `nonisolated(unsafe)` or blanket `@MainActor` that now crashes on device
-- PhotoKit `PHPhotoLibrary.performChanges` blocks crashing when called from a `@MainActor` type
+- A build silenced with `nonisolated(unsafe)` or blanket `@MainActor` that now misbehaves or crashes on device
+- PhotoKit `PHPhotoLibrary.performChanges` blocks that change main-actor state off the main thread, with no warning and no trap
 - Combine `.map` / `.filter` / `.sink` operators crashing when the publisher emits off-main
 - `NotificationCenter.default.publisher(...).sink` crashing when notifications are posted from background threads
 - Delegate methods on `@MainActor` classes (`URLSessionDelegate` and others with background-queue callbacks) crashing on a framework callback
@@ -31,7 +31,7 @@ Use when you're experiencing:
 - "My Combine pipeline crashes when the publisher emits on a background thread"
 - "Should I use `@Sendable in` or `.receive(on:)` to fix this isolation crash?"
 - "`MainActor.assumeIsolated` is crashing — but my class is `@MainActor`, what's wrong?"
-- "My PhotoKit `performChanges` block crashes but the build has zero warnings"
+- "Is it safe to update my view model inside a PhotoKit `performChanges` block?"
 - "Xcode offers three fix-its for my `PHPhotoLibraryChangeObserver` error — which one is correct?"
 - "Is `@preconcurrency` on a conformance a real fix or does it just hide the crash?"
 - "I silenced my concurrency errors with `nonisolated(unsafe)` and now it crashes in production"
@@ -50,11 +50,13 @@ Your assistant walks through three steps.
 
 All three come from the same root cause: a closure or method inherited actor isolation from its enclosing context, then an SDK called it on a different thread. Static checking can't see through framework callbacks, so where isolation is ambiguous the compiler inserts a runtime check instead of an error. Zero warnings means the type system is satisfied, not that the runtime invariants hold.
 
+The check isn't always there. The compiler inserts it only in the Swift 6 language mode, and skips it for closures passed to a framework that was itself built in Swift 6 mode. Without the check, the same mistake is a silent data race instead of a crash.
+
 ### Step 2: Categorize the Pattern
 
 | Symptom | Pattern |
 |---------|---------|
-| Closure passed to an SDK API or Combine operator crashes (`performChanges`, `.map`, `.sink`) | Pattern 1 — Closure isolation inheritance |
+| Closure passed to a Combine operator or SDK API crashes (`.map`, `.sink`), or changes main-actor state off-main (`performChanges`) | Pattern 1 — Closure isolation inheritance |
 | Delegate method on a `@MainActor` class crashes when the framework calls it | Pattern 2 — Delegate isolation inheritance |
 | `MainActor.assumeIsolated { ... }` line in the crash trace | Pattern 3 — `assumeIsolated` misuse |
 | Precondition failure after `await` inside an actor | Pattern 4 — Actor reentrancy staleness |
@@ -67,10 +69,10 @@ Your assistant prescribes the specific fix for the pattern: an `@Sendable in` an
 
 ### Pattern 1 — Closure Isolation Inheritance
 
-A closure defined inside a `@MainActor` context inherits that isolation, and the compiler injects a runtime assertion. When the SDK calls the closure on its own queue, the assertion fires.
+A closure defined inside a `@MainActor` context inherits that isolation. For Combine and most SDK closures, the compiler injects a runtime assertion, which fires when the closure is called on another queue. PhotoKit's `performChanges` gets no assertion with the 27.3 SDK, so the block below races instead of crashing.
 
 ```swift
-// ❌ CRASHES — compiles with zero diagnostics
+// ❌ DATA RACE — compiles with zero diagnostics
 @MainActor
 final class Deleter {
     var log: [String] = []
@@ -129,13 +131,13 @@ After every `await` inside an actor method, other tasks can mutate the actor's s
 |---------|-----|------|
 | Combine `.map` crashes before `.receive(on:)` | Move `.receive(on: .main)` before `.map`, or mark the `.map` closure `@Sendable` | 1 min |
 | `NotificationCenter` `.sink` crashes when posted off-main | Add `.receive(on: DispatchQueue.main)` before `.sink` | 1 min |
-| PhotoKit `performChanges { ... }` crashes from `@MainActor` | `performChanges { @Sendable in ... }`, then mutate state after the `await` | 2 min |
+| PhotoKit `performChanges { ... }` changes `@MainActor` state | `performChanges { @Sendable in ... }`, then mutate state after the `await` | 2 min |
 | Delegate method on a `@MainActor` class crashes | `nonisolated` method + `Task { @MainActor in }` | 3 min |
 | `PHPhotoLibraryChangeObserver` conformance error | Take the `nonisolated` fix-it, never `@preconcurrency` | 3 min |
 | `assumeIsolated` crashes | Replace with `await MainActor.run { }` | 2 min |
 | Stale state after `await` in an actor | Re-check after suspension | 5 min |
 
-Silencing errors with `nonisolated(unsafe)` or blanket `@MainActor` doesn't belong in this table: it deletes the compiler's evidence and moves the failure to a production crash.
+Silencing errors with `nonisolated(unsafe)` or blanket `@MainActor` doesn't belong in this table: it deletes the compiler's evidence. `nonisolated(unsafe)` adds no runtime check, so the bug becomes a silent race, and blanket `@MainActor` moves it to a production crash.
 
 ## Testing Implication
 

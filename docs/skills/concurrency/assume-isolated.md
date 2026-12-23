@@ -11,14 +11,14 @@ description: Synchronous actor access for tests, legacy callbacks, and performan
 ## When to Use
 
 ✅ **Use this skill when**:
-- Testing MainActor code synchronously (avoiding Task overhead)
+- Testing MainActor code synchronously with a `@MainActor` test (avoiding Task overhead)
 - Legacy delegate callbacks documented to run on main thread
 - Performance-critical code avoiding async hop overhead
 - Protocol conformances where callbacks are guaranteed on specific actor
 
 ❌ **Do NOT use this skill for**:
 - Uncertain about current isolation (use `await` instead)
-- Already in async context (you have isolation)
+- Already in an async function (unavailable there; call or `await` the isolated code directly)
 - Cross-actor calls needed (use async)
 
 ## Key Patterns
@@ -70,7 +70,7 @@ extension MyClass: @preconcurrency SomeDelegate {
 
 | Aspect | `Task { @MainActor in }` | `MainActor.assumeIsolated` |
 |--------|--------------------------|---------------------------|
-| Timing | Deferred (next run loop) | Synchronous (inline) |
+| Timing | Deferred (enqueued on the main actor) | Synchronous (inline) |
 | Async support | Yes (can await) | No (sync only) |
 | Failure mode | Runs anyway | **Crashes** if wrong isolation |
 
@@ -82,4 +82,4 @@ extension MyClass: @preconcurrency SomeDelegate {
 ## Resources
 
 - **WWDC**: [Migrate your app to Swift 6 (10169)](https://developer.apple.com/videos/play/wwdc2024/10169/)
-- **Docs**: [MainActor.assumeIsolated](https://developer.apple.com/documentation/swift/mainactor/assumeisolated)
+- **Docs**: [MainActor.assumeIsolated](<https://developer.apple.com/documentation/swift/mainactor/assumeisolated(_:file:line:)>)

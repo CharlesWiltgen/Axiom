@@ -61,11 +61,11 @@ Single-Threaded → Asynchronous → Concurrent → Actors
 
 ### Error Resolution
 A decision tree for the most common compiler errors, including:
-- "Main actor-isolated property accessed from nonisolated context"
-- "Capture of non-sendable type in @Sendable closure"
-- "Value of non-Sendable type accessed after being transferred"
-- "Reference to captured var in concurrently-executing code"
-- "Type does not conform to Sendable"
+- "Main actor-isolated property 'x' can not be referenced from a nonisolated context"
+- "Capture of 'x' with non-Sendable type 'T' in a '@Sendable' closure"
+- "Sending 'x' risks causing data races"
+- "Reference to captured var 'x' in concurrently-executing code"
+- "Type 'T' does not conform to the 'Sendable' protocol"
 
 ### Build Settings and Migration
 - Main actor mode (Default Actor Isolation build setting)
