@@ -47,8 +47,8 @@ Use when:
 | Toolbar items don't appear (iOS/iPadOS) | `.toolbar` on a View not inside NavigationStack/SplitView | Move `.toolbar` to the navigation container's content, or wrap in `NavigationStack` |
 | Customization sheet has nothing to customize | Used `.toolbar { }` instead of `.toolbar(id:)` | Switch to `.toolbar(id:)` and give each `ToolbarItem` an `id:` |
 | "…requires that 'Spacer' conform to 'ToolbarContent'" compile error | `Spacer()` placed between separate `ToolbarItem`s | Use `ToolbarSpacer(.fixed)` or `ToolbarSpacer(.flexible)` (iOS and macOS only); on visionOS, tvOS and watchOS put `Spacer()` inside a `ToolbarItemGroup` |
-| Two `.primaryAction` items render side by side in the trailing group | iOS HIG: one primary action per surface | Demote one to `.secondaryAction` or `.topBarTrailing` (not on macOS) |
-| Toolbar items flicker when state changes | Conditional `if` inside `.toolbar` rebuilds the whole toolbar | Keep the item: `.disabled()` on its button, or `.hidden(_:)` on the `ToolbarItem` (from iOS/visionOS 26.4 and watchOS/tvOS 27.2; macOS always). Hiding only the view inside (`.opacity(0)`) leaves an empty glass item |
+| Two `.primaryAction` items render side by side in the trailing group | iOS HIG: one primary action per surface | Move one to `.secondaryAction`, or make the primary one stand out (see Two primary actions below). `.topBarTrailing` alone keeps both in one glass capsule |
+| Toolbar button pops or flashes empty when state changes | Conditional `if` inside `.toolbar` swaps one item for another | Keep the item: `.disabled()` on its button, or `.hidden(_:)` on the `ToolbarItem` (from iOS/visionOS 26.4 and watchOS/tvOS 27.2; macOS always). Hiding only the view inside (`.opacity(0)`) leaves an empty glass item |
 | Bottom bar doesn't appear on iOS | `.bottomBar` requires `.toolbarVisibility(.visible, for: .bottomBar)` or items present | Verify visibility AND content; bottom bar hides when empty |
 | Toolbar background ignores custom material | Set `.background` on a child View | Use `.toolbarBackground(.regularMaterial, for: .navigationBar)` instead |
 | Search field shoved into a `ToolbarItem` (a `TextField` in the bar) | Search is not toolbar content | Use `.searchable` on the nav container — see Pattern 10 |
@@ -138,7 +138,7 @@ Standard pair for modal sheets. These placements tell the system which button co
 }
 ```
 
-**Gotcha** Don't use `.topBarLeading` / `.topBarTrailing` here — the system no longer knows which button commits and which dismisses, and neither compiles on macOS, where `.confirmationAction` gets default-button styling.
+**Gotcha** Don't use `.topBarLeading` / `.topBarTrailing` here — the system no longer knows which button commits and which dismisses, and neither compiles on macOS, where `.confirmationAction` gets the accent color.
 
 ### HIG rules for sheet buttons
 
@@ -600,8 +600,8 @@ Use this table to pick the right placement. When in doubt, prefer semantic place
 | `.automatic` | ✓ | ✓ | ✓ | Let SwiftUI decide based on context |
 | `.primaryAction` | top-trailing | top-trailing | toolbar | The single most important action (Save, Done, Add) |
 | `.secondaryAction` | overflow menu | overflow menu | toolbar | Less prominent actions; collapses on small screens |
-| `.confirmationAction` | top-trailing | top-trailing | default button | Sheet's confirm button — on macOS, gets default-button styling and the Return key |
-| `.cancellationAction` | top-leading | top-leading | cancel button | Sheet's cancel button — gets Esc key |
+| `.confirmationAction` | top-trailing | top-trailing | sheet's trailing edge, accent color | Sheet's confirm button. On iOS it doesn't respond to Return; add `.keyboardShortcut(.defaultAction)` |
+| `.cancellationAction` | top-leading | top-leading | sheet's trailing edge, before confirm | Sheet's cancel button. On iOS, Esc dismisses the sheet without running this button's action; add `.keyboardShortcut(.cancelAction)` to run it |
 | `.destructiveAction` | top-trailing | top-trailing | sheet's leading edge, cautionary styling | Delete/destroy actions |
 | `.navigation` | back area | back area | navigation slot | Custom back/forward items |
 | `.topBarLeading` | top-leading | top-leading | n/a | Filters, menus, drawers |
@@ -653,7 +653,7 @@ struct DetailView: View {
 }
 ```
 
-**Why** Conditional toolbar items rebuild the entire toolbar on state change → flicker, animation glitches, dropped first responders.
+**Why** Each branch is a different item, so SwiftUI removes one and inserts the other. The button pops, or its glass empties and refills inside `withAnimation`, and any state or focus inside the old item is lost. The other toolbar items keep theirs.
 
 **Fix** Single stable item with conditional label/action:
 ```swift
@@ -675,7 +675,17 @@ struct DetailView: View {
 
 **Why** Apple HIG mandates one primary action per surface. SwiftUI renders both in the trailing group, so neither reads as the primary one.
 
-**Fix** Demote secondary actions to `.secondaryAction`, `.topBarTrailing` (not on macOS), or move to a menu under the primary action.
+**Fix** Move the other action to `.secondaryAction` or a menu. To keep both visible on iOS, move the other one to `.topBarTrailing` and make the primary one prominent, which also gives it its own glass:
+```swift
+.toolbar {
+    ToolbarItem(placement: .topBarTrailing) { Button("Share") {} }
+    ToolbarItem(placement: .primaryAction) {
+        Button("Save") {}
+            .buttonStyle(.glassProminent)
+    }
+}
+```
+Without that style, `.topBarTrailing` still shares one glass capsule with the primary action. To split the glass without prominence, put `ToolbarSpacer(.fixed, placement: .topBarTrailing)` between the two items; a spacer with no placement doesn't split them.
 
 ### ❌ Regular Spacer between separate ToolbarItems
 
@@ -733,7 +743,7 @@ Before merging toolbar code:
 | Toolbar items invisible (iOS/iPadOS) | Not inside navigation container |
 | Customization sheet empty | Missing `.toolbar(id:)` on parent |
 | `ToolbarSpacer` not recognized | Building for visionOS, tvOS or watchOS — it is unavailable there; use `ToolbarItemGroup` + Spacer fallback |
-| Items flicker on state change | Conditional `if` inside `.toolbar` |
+| Button pops or flashes empty on state change | Conditional `if` inside `.toolbar` |
 | Bottom bar empty | No items OR `.toolbarVisibility(.hidden, for: .bottomBar)` (or the older `.toolbar(.hidden, for:)`) somewhere upstream |
 | Toolbar background ignores material | Set on a child View; use `.toolbarBackground(_:for:)` |
 | Items reorder unexpectedly on macOS | User customized — use `.customizationBehavior(.disabled)` to lock |

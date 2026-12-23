@@ -637,20 +637,18 @@ Tab("Beta Features", systemImage: "flask") { BetaView() }
 
 Same pattern applies to authentication state, purchase status, and debug builds — bind `.hidden()` to any boolean condition.
 
-#### Animated Transitions
+#### Changing Tabs and Selection Together
 
-Wrap state changes in `withAnimation` for smooth tab bar layout transitions:
+When a change hides the selected tab, move `selection` to a visible tab in the same update:
 
 ```swift
 Button("Switch to Browse") {
-    withAnimation {
-        context = .browse
-        selection = .tracks  // Switch to first visible tab
-    }
+    context = .browse
+    selection = .tracks  // Switch to first visible tab
 }
-// Tab bar animates as tabs appear/disappear
-// Uses system motion curves automatically
 ```
+
+Tabs appear and disappear at once; `withAnimation` doesn't animate them (measured on iPhone with iOS 26.5 and 27.3, and on iPad with 27.3).
 
 ### 5.7 Liquid Glass Tab Features (WWDC 2025, 256)
 
@@ -698,7 +696,7 @@ TabView {
 //   NO tab has the .search role — NOT from omitting .tabViewSearchActivation.
 ```
 
-**iOS 26 morph gotcha**: `.onGeometryChange { ... }` *anywhere* in the TabView's subtree (on the body containing TabView, on TabView itself, or on any tab's content) breaks the `.search` role's morph on the **first** activation — the state write triggers a re-render during initial layout that the morph integration can't recover from. Subsequent activations work because state is cached. `.introspect(.navigationStack)` on the search tab also broke search-tab behavior in swiftui-introspect before 1.6.0, 26.3.0 and 27.2.0 (siteline/swiftui-introspect #499). Workaround: read width via `GeometryReader` *above* the TabView, or scope `.onGeometryChange` to a sibling outside the TabView's coordinate space. See `skills/nav-diag.md` Pattern 4e for full diagnosis and fixes.
+**iOS 26.0 morph gotcha** (not reproduced on 26.5 or 27.3): `.onGeometryChange { ... }` *anywhere* in the TabView's subtree (on the body containing TabView, on TabView itself, or on any tab's content) can break the `.search` role's morph on the **first** activation. Subsequent activations work. `.introspect(.navigationStack)` on the search tab also broke search-tab behavior in swiftui-introspect before 1.6.0, 26.3.0 and 27.2.0 (siteline/swiftui-introspect #499). Workaround: read width via `GeometryReader` *above* the TabView, or scope `.onGeometryChange` to a sibling outside the TabView's coordinate space. See `skills/nav-diag.md` Pattern 4e for full diagnosis and fixes.
 
 #### Dynamic Bottom Accessory
 

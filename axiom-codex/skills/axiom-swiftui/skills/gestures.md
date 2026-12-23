@@ -325,7 +325,7 @@ var body: some View {
 }
 ```
 
-**Why**: Without `.exclusively`, double-tap triggers *both* single and double tap handlers.
+**Why**: `.exclusively` puts the double tap first. In the reverse order the single tap always wins and the double tap never fires. Stacked `.onTapGesture(count: 2)` and `.onTapGesture` also fire only one handler; a double tap triggers *both* when you combine them with `.simultaneously(with:)` or `.simultaneousGesture()`.
 
 **How it works**: SwiftUI waits to see if second tap comes. If yes → double tap wins. If no → single tap wins.
 
@@ -711,24 +711,26 @@ ScrollView {
 }
 ```
 
-**Fix**: Use `.simultaneousGesture()`, not `.highPriorityGesture()`, which gives the drag even more precedence:
+**Fix**: Attach the drag to the `ScrollView` with `.simultaneousGesture()`. On a row, `.simultaneousGesture()` and `.highPriorityGesture()` block scrolling just as `.gesture()` does (measured on iOS 26.5 and 27.3, in `ScrollView` and `List`):
 
 ```swift
 ScrollView {
   ForEach(items) { item in
     ItemView(item)
-      .simultaneousGesture( // Allows both scroll and drag
-        DragGesture()
-          .onChanged { value in
-            // Only trigger if horizontal swipe
-            if abs(value.translation.width) > abs(value.translation.height) {
-              handleSwipe(value)
-            }
-          }
-      )
   }
 }
+.simultaneousGesture( // On the ScrollView, not the row: scroll and drag both run
+  DragGesture()
+    .onChanged { value in
+      // Only trigger if horizontal swipe
+      if abs(value.translation.width) > abs(value.translation.height) {
+        handleSwipe(value)
+      }
+    }
+)
 ```
+
+To swipe one row, see "Gesture Breaking ScrollView" under Troubleshooting.
 
 ---
 
@@ -948,22 +950,43 @@ NavigationLink {
 
 ### Gesture Breaking ScrollView
 
-**Use horizontal-only gesture detection**:
+A `DragGesture` on a row blocks scrolling even when its handler ignores vertical movement. Raising `minimumDistance` isn't a fix: fast flicks are still blocked.
+
+**For row actions such as delete**, use `.swipeActions` in a `List`, or in a `ScrollView` with `.swipeActionsContainer()` `OS27` (`skills/containers-ref.md`).
+
+**For a custom row swipe**, use a pan recognizer that refuses vertical drags:
 ```swift
+struct HorizontalPan: UIGestureRecognizerRepresentable {
+  let onEnded: (CGFloat) -> Void
+
+  final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+    func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+      guard let pan = recognizer as? UIPanGestureRecognizer else { return true }
+      let velocity = pan.velocity(in: pan.view)
+      return abs(velocity.x) > abs(velocity.y) // Vertical pans stay with the ScrollView
+    }
+  }
+
+  func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+  func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+    let pan = UIPanGestureRecognizer()
+    pan.delegate = context.coordinator
+    return pan
+  }
+
+  func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+    if pan.state == .ended { onEnded(pan.translation(in: pan.view).x) }
+  }
+}
+
 ScrollView {
   ForEach(items) { item in
     ItemView(item)
-      .simultaneousGesture(
-        DragGesture()
-          .onEnded { value in
-            // Only trigger on horizontal swipe
-            if abs(value.translation.width) > abs(value.translation.height) * 2 {
-              if value.translation.width < 0 {
-                deleteItem(item)
-              }
-            }
-          }
-      )
+      .gesture(HorizontalPan { width in
+        if width < -80 { deleteItem(item) } // Ignore short swipes
+      })
+      .accessibilityAction(named: "Delete") { deleteItem(item) }
   }
 }
 ```

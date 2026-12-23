@@ -77,14 +77,14 @@ var body: some View {
 **Output interpretation** (measured on iOS 27.2 and 27.3):
 ```
 MyView: @self, @identity, __count changed.
-  - One line per body call, every cause of that call comma-joined on it, and a period at the end
+  - One line per body call, its causes comma-joined, and a period at the end
 
 @self
   - The view value itself changed (the parent passed a new instance)
 
 @identity
   - The view's identity changed — its persistent state was recycled for a new instance of the same type
-  - Every view's first logged line includes it (`PrivateStateView: @self, @identity, __count changed.` at first appearance), so a reset prints the same line. It marks the state-reset symptom in Root Cause 3 only for a view that was already on screen
+  - The first logged line of a view with a dynamic property (`@State`, `@Binding`, `@Environment`…) includes it (`PrivateStateView: @self, @identity, __count changed.` at first appearance), so a reset prints the same line. A view with only plain properties never prints it: both lines read `@self changed.` It marks the state-reset symptom in Root Cause 3 only for a view that was already on screen
 
 _count  /  __count
   - A @State property changed. The name printed is the property's physical name, so an internal `@State var count` reports `_count` and `@State private var count` reports `__count`
@@ -93,7 +93,7 @@ _ext  /  _scheme  /  _model  /  _oo
   - A @Binding, @Environment, @EnvironmentObject or @StateObject property changed; each reports its own physical name
 
 \Model.value
-  - This body read an @Observable object's property that changed
+  - This body read an @Observable object's property that changed. When several properties of one object change together, only the last one written is named
 
 MyView: (no output)
   - Body not being called; view not updating at all
@@ -345,7 +345,7 @@ struct ContentView: View {
 
 #### Root Cause 5: @ViewBuilder Closure Re-Initialization
 
-**Symptom**: A child view in a `.sheet`, `.fullScreenCover`, `.popover`, or `NavigationStack` destination never shows expected loading states or animations — it always appears in the "completed" state. A callback updates parent state, and the child behaves as if data was already loaded.
+**Symptom**: A child view in a `.sheet`, `.fullScreenCover`, `.popover`, or `NavigationStack` destination jumps to its "completed" state as soon as its callback runs, skipping the states or animations meant to follow, and opens already completed the next time. A callback updates parent state, and the child behaves as if data was already loaded.
 
 **Why it happens**: Any `@ViewBuilder` closure re-evaluates when the parent body re-evaluates. If you pass parent `@State` as a child init parameter, and a callback mutates that same state, the closure re-evaluates with the new value. The child `@State` is preserved (identity-based lifetime), but init parameters are recomputed.
 
@@ -361,7 +361,7 @@ struct ContentView: View {
 // 2. Async completes → onSuccess fires → cachedResponse set
 // 3. Parent body re-evaluates → closure re-evaluates
 // 4. New ChildView(savedResponse: cachedResponse) — now non-nil
-// 5. Child takes "pre-loaded" path → animations always skipped
+// 5. A body that reads savedResponse takes the "pre-loaded" path → later states skipped
 ```
 
 **Diagnosis**: Add `let _ = Self._printChanges()` to both parent and child. If the child's init params change after its own callback fires, this is the cause.
@@ -482,11 +482,11 @@ struct ContentView: View {
 
 #### Error Type 3: Fatal error at first render
 
-**Root cause**: State initialization or a data access failed at runtime — an index past the end of an array, a force-unwrapped nil. The console names the file and the reason:
+**Root cause**: State initialization or a data access failed at runtime — an index past the end of an array, a force-unwrapped nil. In a Debug build the console names the file and the reason (an optimized build traps without printing either line):
 
 ```
 Swift/ContiguousArrayBuffer.swift:695: Fatal error: Index out of range
-main.swift:21: Fatal error: Unexpectedly found nil while unwrapping an Optional value
+MyApp/DetailView.swift:21: Fatal error: Unexpectedly found nil while unwrapping an Optional value
 ```
 
 ```swift

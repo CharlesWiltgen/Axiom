@@ -45,14 +45,14 @@ SwiftUI requires animated data to conform to `VectorArithmetic` — providing su
 
 `Int` doesn't conform to VectorArithmetic — no fractional intermediates exist between 3 and 4. SwiftUI simply snaps the value.
 
-**Solution**: Keep the animated value a `Float`/`Double` and give the *text* something to animate. A `Text` string is not an animatable attribute, so `.animation(_:value:)` on its own re-renders the body once at the final value and the number jumps:
+**Solution**: Keep the animated value a `Float`/`Double` and give the *text* something to animate. A `Text` string is not an animatable attribute, so `.animation(_:value:)` on its own re-renders the body once at the final value and cross-fades the old number into the new one:
 
 ```swift
 @State private var count: Double = 0
 // ...
 Text("\(Int(count))")
     .animation(.spring, value: count)
-    // ⚠️ Snaps 0 → 100 — no intermediate values are ever rendered
+    // ⚠️ Cross-fades "0" into "100" — no intermediate values are ever rendered
 
 Text("\(Int(count))")
     .contentTransition(.numericText(value: count))

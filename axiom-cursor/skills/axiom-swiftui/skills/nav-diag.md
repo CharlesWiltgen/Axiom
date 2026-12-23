@@ -80,7 +80,7 @@ NavigationStack {
 | onChange fires but only a yellow warning triangle appears | Value added with `path.append` has no matching navigationDestination | Pattern 5b |
 | onChange fires, view pushes, then immediate pop | View identity issue or path modification | Pattern 2a |
 | Path changes unexpectedly (not from tap) | External code modifying path | Pattern 2a |
-| Deep link path.append() doesn't navigate | Timing issue or wrong thread | Pattern 3a |
+| Deep link received but nothing is pushed | Handler returned before `path.append` (its data hasn't loaded), or wrong thread | Pattern 3a, 2d |
 | State lost on tab switch | NavigationStack shared across tabs | Pattern 4a |
 | Works first time, fails on return | View recreation issue | Pattern 2a |
 
@@ -91,7 +91,7 @@ Before changing ANY code, identify ONE of these:
 1. If link tap does nothing AND no onChange → Link outside NavigationStack, or no matching navigationDestination visible to it (read the console message, then check hierarchy, placement and type)
 2. If onChange fires but the screen is only a yellow warning triangle → Appended value has no matching navigationDestination (check registration)
 3. If pushes then immediately pops → View identity change or path reset (check @State location)
-4. If deep link fails → Timing or MainActor issue (check thread)
+4. If deep link fails → Handler returned before appending because its data hasn't loaded, or MainActor issue (check thread)
 5. If crash → Force unwrap on path decode or off-main path mutation (a missing type registration doesn't crash: the pushed screen shows a yellow warning triangle)
 
 #### If diagnostics are contradictory or unclear
@@ -139,9 +139,8 @@ Navigation problem?
 │  │  └─ Universal Links issue? → Check apple-app-site-association
 │  │
 │  ├─ URL received, path not updated?
-│  │  ├─ path.append not on MainActor? → Pattern 3a (Threading)
-│  │  ├─ Timing issue (app not ready)? → Pattern 3a (Initialization)
-│  │  └─ NavigationStack not created yet? → Pattern 3a (Lifecycle)
+│  │  ├─ path.append not on MainActor? → Pattern 2d (Threading)
+│  │  └─ Handler returned early, data not loaded yet? → Pattern 3a (Cold Start)
 │  │
 │  └─ Path updated, wrong screen shown?
 │     ├─ Wrong path order? → Pattern 3c (Path Construction)
@@ -160,7 +159,7 @@ Navigation problem?
 │  └─ Lost on rotation/size change?
 │     └─ → Pattern 6a (Layout Recreation)
 │
-├─ Search tab morph not animating on first selection (iOS 26)?
+├─ Search tab morph not animating on first selection (iOS 26.0)?
 │  └─ → Pattern 4e (Tab(role: .search) morph broken by layout observer in subtree)
 │
 ├─ NavigationSplitView issue?
@@ -478,53 +477,54 @@ From work that is already off the main actor, hop with `await router.navigate(to
 
 ---
 
-### Pattern 3a: Deep Link Threading Issue
+### Pattern 3a: Deep Link Lost on Cold Start
 
 **Time cost** 15-20 minutes
 
 #### Symptom
 - Deep link URL received (onOpenURL fires)
-- path.append called but navigation doesn't happen
+- Nothing is pushed
 - Works when app is in foreground, fails from cold start
 
 #### Diagnosis
-```swift
-// ❌ WRONG — May be called before NavigationStack exists
-.onOpenURL { url in
-    handleDeepLink(url)  // NavigationStack may not be rendered yet
-}
+The stack isn't the problem. The path is state, so a value appended before `NavigationStack` exists is pushed when the stack appears (measured on iOS 26.5 and 27.3). Don't add an `isReady` flag set in `onAppear`. Log every early return in the handler, and anything that replaces the path at launch, such as state restoration.
 
-func handleDeepLink(_ url: URL) {
-    path.append(parsedValue)  // Modifies path that doesn't exist yet
+```swift
+// ❌ WRONG — On a cold start the store is still empty, so the guard drops the link
+.onOpenURL { url in
+    guard let recipe = store.recipe(for: url) else { return }
+    path.append(recipe)
 }
 ```
 
 #### Fix
 ```swift
-// ✅ CORRECT — Defer deep link handling
+// ✅ CORRECT — Keep the link until its data has loaded
 @State private var pendingDeepLink: URL?
-@State private var isReady = false
 
 var body: some View {
     NavigationStack(path: $path) {
         RootView()
-            .onAppear {
-                isReady = true
-                if let url = pendingDeepLink {
-                    handleDeepLink(url)
-                    pendingDeepLink = nil
-                }
-            }
     }
     .onOpenURL { url in
-        if isReady {
-            handleDeepLink(url)
-        } else {
-            pendingDeepLink = url  // Queue for later
-        }
+        pendingDeepLink = url
+        openPendingDeepLink()
+    }
+    .task {
+        await store.load()
+        openPendingDeepLink()
     }
 }
+
+func openPendingDeepLink() {
+    guard store.isLoaded, let url = pendingDeepLink else { return }
+    pendingDeepLink = nil
+    guard let recipe = store.recipe(for: url) else { return }  // Unknown ID: tell the user
+    path.append(recipe)
+}
 ```
+
+The same queue works for a link that must wait for sign-in.
 
 #### Verification
 - Test deep link from cold start (app killed)
@@ -715,9 +715,11 @@ class NavigationModel: ObservableObject {
 
 ---
 
-### Pattern 4e: Tab(role: .search) Morph Broken on First Activation (iOS 26)
+### Pattern 4e: Tab(role: .search) Morph Broken on First Activation (iOS 26.0)
 
 **Time cost** 30-60 minutes (bisection-driven without this pattern)
+
+**Scope** Reproduced on iOS 26.0, not on 26.5 or 27.3, where the code below morphs correctly. Apply the fix only if you see the symptom.
 
 #### Symptom
 - On the **first** activation of the search-role tab, the search field renders as a *separate top bar* (legacy `.navigationBarDrawer` placement) instead of morphing up from the tab icon
@@ -826,7 +828,7 @@ struct ContentView: View {
 **Rule of thumb** Don't write observable state from `.onGeometryChange` for any value the TabView's structure depends on. If the read can be done once at launch, use Option C. If the value must track resize, push the observer outside the TabView's coordinate space (Option A or B).
 
 #### Why This Happens
-The `.search` role's morph is a system-owned matched-geometry choreography anchored to the TabView's coordinate space. `.onGeometryChange` fires its action during the initial layout pass, and the resulting `@State` write triggers a TabView re-render *while the morph integration is initializing*. The integration caches state from that first pass and cannot recover, so the search field never replaces the tab bar. Subsequent tab activations succeed because the cached state is then valid.
+Likely cause, not confirmed by Apple: the `.search` role's morph is a system-owned matched-geometry choreography anchored to the TabView's coordinate space. `.onGeometryChange` fires its action during the initial layout pass, and the resulting `@State` write triggers a TabView re-render *while the morph integration is initializing*. The integration caches state from that first pass and cannot recover, so the search field never replaces the tab bar. Subsequent tab activations succeed because the cached state is then valid.
 
 A different trigger with a similar symptom: `.introspect(.navigationStack)` on the search tab's `NavigationStack` broke search-tab behavior on iOS 26 ([siteline/swiftui-introspect #499](https://github.com/siteline/swiftui-introspect/issues/499)). Releases 1.6.0, 26.3.0 and 27.2.0 stopped inserting child view controllers, which was the cause. No FB number is published for the exact `.onGeometryChange` variant; the bisection was first reported by an Axiom user 2026-05-18.
 
@@ -837,7 +839,7 @@ A different trigger with a similar symptom: `.introspect(.navigationStack)` on t
 
 #### Adjacent Anti-Patterns
 Avoid these inside a `Tab(role: .search)` TabView's subtree:
-- `.onGeometryChange(...) { action that writes @State }`, until Apple confirms a fix
+- `.onGeometryChange(...) { action that writes @State }`, if you support iOS 26.0
 - `.introspect(.navigationStack, on: .iOS(.v26))` on the search tab with swiftui-introspect older than 1.6.0, 26.3.0 or 27.2.0
 
 ---
@@ -1251,8 +1253,8 @@ A link in an earlier column sets the view the detail stack displays over its roo
 | Push then immediate pop | Path recreated | @State location | 2a | 15-20 min |
 | Random unexpected pops | External path modification | Add logging | 2a | 15-20 min |
 | Works from a view, fails from a type without @MainActor | Threading issue | Check @MainActor | 2d | 10-15 min |
-| Deep link doesn't navigate | Not on MainActor | Thread check | 3a | 15-20 min |
-| Deep link from cold start fails | Timing/lifecycle | Add pendingDeepLink | 3a | 15-20 min |
+| Deep link doesn't navigate | Not on MainActor | Thread check | 2d | 15-20 min |
+| Deep link from cold start fails | Handler needs data that hasn't loaded | Log the handler's early returns | 3a | 15-20 min |
 | Deep link shows wrong screen | Path order wrong | Print path contents | 3c | 10-15 min |
 | State lost on tab switch | Shared NavigationStack | Check Tab structure | 4a | 15-20 min |
 | State lost on background | No persistence | Add SceneStorage | 4b | 20-25 min |
@@ -1321,16 +1323,15 @@ var path: NavigationPath { NavigationPath() }  // ❌ Reset every time
 - Provide fallback (empty path)
 - Consider storing IDs and resolving to objects
 
-### Mistake 5: Assuming Deep Links Work Immediately
+### Mistake 5: Assuming a Deep Link's Data Is Loaded
 
 **Problem** Deep link on cold start fails.
 
-**Why it fails** `onOpenURL` may fire before `NavigationStack` is rendered.
+**Why it fails** `onOpenURL` fires before the app's data has loaded, so the lookup returns nil and the handler gives up. The `NavigationStack` doesn't need to exist yet.
 
 #### Fix
-- Queue deep link URL
-- Process after `onAppear` of NavigationStack
-- Use `isReady` flag pattern
+- Queue the URL
+- Process it when the data it needs has loaded (Pattern 3a)
 
 ---
 

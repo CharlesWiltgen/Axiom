@@ -118,7 +118,7 @@ NavigationSplitView {
 - `searchToolbarBehavior(.minimize)` — Compact search that expands on tap; `.minimize` compiles only for iOS and visionOS
 - Search tab (`Tab(role: .search)`) — see swiftui-nav-ref Section 5.7
 
-#### Known Issue: `.onGeometryChange` breaks `Tab(role: .search)` morph on first activation
+#### Known Issue (iOS 26.0): `.onGeometryChange` breaks `Tab(role: .search)` morph on first activation
 
 **Symptom** On first activation of the search-role tab, the search field renders as a separate top bar (legacy `.navigationBarDrawer` placement) instead of morphing from the tab icon. The circular search-role icon still appears in the tab bar, so the visible failure is "two search affordances" rather than "no search." Subsequent activations render correctly.
 
@@ -136,7 +136,7 @@ NavigationSplitView {
 
 For continuous size tracking, push the observer outside the TabView's coordinate space (sibling `Color.clear`) or read from a `GeometryReader` *above* the TabView.
 
-**Status** Reproduced on iOS 26.0. Retest on later releases. See `skills/nav-diag.md` Pattern 4e for full diagnosis, all the fix options, and verification steps.
+**Status** Reproduced on iOS 26.0, not on 26.5 or 27.3. Apply the fix only if you see the symptom. See `skills/nav-diag.md` Pattern 4e for full diagnosis, all the fix options, and verification steps.
 
 ### Glass Effect for Custom Views
 

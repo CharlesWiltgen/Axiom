@@ -1454,7 +1454,7 @@ Any `@ViewBuilder` closure (`.sheet`, `.fullScreenCover`, `NavigationStack` dest
 #### Why it's wrong
 - Callback mutates parent state that the closure depends on
 - Parent re-evaluates, which re-evaluates the closure with the mutated value
-- Child silently skips loading/animation states — no crash, just wrong behavior
+- A child whose body reads that parameter jumps to its completed state when the callback fires, skipping whatever should follow, and opens already completed next time — no crash, just wrong behavior
 
 **Fixes**: (1) Don't pass the mutated state back as an init param. (2) Use a separate `@State` for the child's display logic. (3) Have the child query its own data source. See Root Cause 5 in `skills/debugging.md` for full diagnostic workflow.
 

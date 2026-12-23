@@ -153,7 +153,7 @@ MyView: _scheme changed.
 # Scenario 4: identity changed
 MyView: @self, @identity, __count changed.
 → @identity means the view's persistent state was recycled for a new instance of the same type
-→ Only for a view that already appeared: its first logged line always includes @identity, so a reset reads exactly like a first appearance — check whether the view was already on screen
+→ Only for a view that already appeared: the first logged line of a view with @State or another dynamic property includes @identity too, so a reset reads exactly like a first appearance — check whether the view was already on screen
 → Pattern D3: View identity investigation
 
 # Scenario 5: nothing logged
