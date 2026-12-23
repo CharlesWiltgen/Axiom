@@ -78,7 +78,7 @@ For cascading updates:
 ### Pattern D5: Preview Diagnostics
 
 For a preview that won't load or crashes with an unclear error:
-- Open Editor → Canvas → Diagnostics for detailed errors, missing dependencies, and initialization problems
+- Open Editor → Canvas → Show Diagnostics for detailed errors, missing dependencies, and initialization problems
 - Check `~/Library/Logs/DiagnosticReports/` for recent preview crash logs
 - Isolate the failing view with minimal previews
 

@@ -25,7 +25,7 @@ Questions you can ask your assistant that will draw from this reference:
 - "What's the full signature of `#Preview(_:traits:_:body:)`?"
 - "How do I write a `PreviewModifier` for shared expensive setup?"
 - "Where can I use `@Previewable`? Does it work in UIKit previews?"
-- "What's the difference between Live mode, Selectable mode, and Variants mode in the canvas?"
+- "What's the difference between Live, Resizable, Selectable, and Variants modes in the canvas?"
 - "How do I preview a widget with a `TimelineProvider` versus specific entries?"
 - "What's the workaround for 'Cannot preview in this file. Failed to launch' on a package target?"
 
@@ -33,13 +33,14 @@ Questions you can ask your assistant that will draw from this reference:
 
 ### `#Preview` Macro
 - Basic, named, and traits forms; full signatures
+- `arguments:` form (Xcode 27), with one preview per argument
 - Widget forms: `as:` with `timelineProvider:` or `timeline:`
 - Live Activity form: `as:`, `using:`, and `contentStates:`
 - `Preview.ViewTraits`
 
 ### `@Previewable` Macro
 - Inline `DynamicProperty` declarations at the root of a `#Preview` body, with no wrapper view
-- Root-scope rule; SwiftUI only, not UIKit or AppKit
+- Root-scope and declare-first rules; SwiftUI only, not UIKit or AppKit
 
 ### `PreviewModifier` Protocol
 - `makeSharedContext() async throws -> Context` and `body(content:context:)`
@@ -48,12 +49,12 @@ Questions you can ask your assistant that will draw from this reference:
 
 ### `PreviewTrait`
 - `.landscapeLeft`, `.landscapeRight`, `.portrait`, `.portraitUpsideDown`
-- `.sizeThatFitsLayout`, `.fixedLayout(width:height:)`, `.modifier(_:)`
+- `.sizeThatFitsLayout`, `.fixedLayout(width:height:)`, `.modifier(_:)`, `.assistiveAccess`
 - Code traits vs canvas settings
 
 ### Canvas
-- Modes: Live (default, interactive), Selectable (click an element to highlight its code), Variants (fan out one device setting)
-- Variants dimensions Apple confirms: Color Scheme and Dynamic Type; others vary by Xcode version
+- Modes: Live (default, interactive), Resizable (Xcode 27, drag to any size), Selectable (double-click an element to highlight its code), Variants (fan out one device setting)
+- Variants dimensions: Display, Color Scheme, Contrast, Control Borders, Orientation, and Dynamic Type; right-to-left needs code or a localization
 - Device Settings popover, and combining it with Variants to narrow the matrix
 - Preview Device selection
 
@@ -62,7 +63,7 @@ Questions you can ask your assistant that will draw from this reference:
 
 ### Xcode Tooling
 - Coding intelligence's "Generate a Preview"
-- `XCPreviewAgent` for framework and package targets
+- `XCPreviewAgent`, which hosts previews when the active scheme has no app that depends on the file's target
 - `LibraryContentProvider` for listing custom views and modifiers in Xcode's Library
 
 ### Known Issues
@@ -72,7 +73,7 @@ Questions you can ask your assistant that will draw from this reference:
 - `#if ENABLE_PREVIEWS` never fires; `XCODE_RUNNING_FOR_PREVIEWS` instead
 
 ### Migration from `PreviewProvider`
-- `PreviewProvider` and the `preview*` modifiers are deprecated in the iOS 27 SDK
+- `PreviewProvider` and the `preview*` modifiers are deprecated in the iOS 27 SDK, though a conformance compiles without a warning
 - Mapping: `previewDisplayName` → name argument, `previewLayout` → `.sizeThatFitsLayout` / `.fixedLayout`, `previewDevice` → canvas dropdown
 
 ## Documentation Scope
@@ -88,6 +89,6 @@ This page documents the `previews-ref` skill (in the `axiom-swiftui` suite), whi
 
 ## Resources
 
-**WWDC**: 2020-10185 (Structure your app for SwiftUI previews), 2023-10252 (Build programmatic UI with Xcode Previews), 2024-10144 (What's new in SwiftUI — `@Previewable`)
+**WWDC**: 2020-10149 (Structure your app for SwiftUI previews), 2023-10252 (Build programmatic UI with Xcode Previews), 2024-10144 (What's new in SwiftUI — `@Previewable`)
 
 **Docs**: /swiftui/preview(_:body:), /swiftui/preview(_:traits:_:body:), /swiftui/previewable(), /swiftui/previewmodifier, /swiftui/previewmodifier/makesharedcontext(), /developertoolssupport/previewtrait, /developertoolssupport/librarycontentprovider

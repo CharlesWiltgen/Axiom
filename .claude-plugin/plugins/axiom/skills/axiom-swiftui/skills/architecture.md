@@ -73,7 +73,7 @@ struct ColorExtractorView: View {
     var body: some View {
         Button("Extract Colors") {
             Task {
-                isLoading = true  // Synchronous ✅
+                isLoading = true  // ⚠️ Runs when the Task starts, after the tap handler returns
                 await extractColors()  // ⚠️ Suspension point!
                 isLoading = false  // ❌ Might happen too late
             }
@@ -85,7 +85,7 @@ struct ColorExtractorView: View {
 
 ### Solution: Use State as a Bridge
 
-"Find the boundaries between UI code that requires time-sensitive changes, and long-running async logic."
+"Finding the boundaries between UI code that requires a lot of time-sensitive changes, and long-running async logic is a great way to improve the structure of an app."
 
 ```swift
 // ✅ Correct: State bridges UI and async code
@@ -537,7 +537,7 @@ The `.task` modifier is the canonical way to attach async work to a SwiftUI view
 
 ### When `.task` cancels
 
-`.task` cancels when the **view is destroyed, or changes identity**. Specifically:
+`.task` cancels when the **view disappears, is destroyed, or changes identity**. Specifically:
 
 | Event | Does `.task` cancel? |
 |-------|----------------------|
@@ -546,6 +546,7 @@ The `.task` modifier is the canonical way to attach async work to a SwiftUI view
 | View is popped from `NavigationStack` | **Yes** — destruction |
 | Parent removes the view from its hierarchy | **Yes** — destruction |
 | Sheet/popover is dismissed | **Yes** — destruction (when the sheet view goes away) |
+| View disappears without being destroyed | **Yes** — SwiftUI cancels it "at some point after the view disappears" |
 | App backgrounds | **No** — destruction is a view-tree event, not app lifecycle |
 | `.id()` value changes, or `ForEach` identity churn | **Yes** — identity change, not destruction |
 
@@ -854,6 +855,8 @@ class SettingsViewModel {
 @Observable
 class UserProfileViewModel {
     var user: User
+
+    init(user: User) { self.user = user }
 }
 
 @Observable
@@ -1373,7 +1376,7 @@ See MVVM Mistake 2 in Part 2 above — split by concern into separate ViewModels
 
 ## ❌ Anti-Pattern 5: @AppStorage Inside @Observable
 
-`@AppStorage` inside an `@Observable` class **does not compile** — both macros claim `_theme`. Same collision for every `DynamicProperty`: `@Environment`, `@FocusState`, `@SceneStorage`, `@ScaledMetric`, `@Namespace`.
+`@AppStorage` inside an `@Observable` class **does not compile** — the property wrapper and the `@Observable` macro both synthesize `_theme`. Same collision for every `DynamicProperty`: `@Environment`, `@FocusState`, `@SceneStorage`, `@ScaledMetric`, `@Namespace`.
 
 ```swift
 // ❌ error: invalid redeclaration of synthesized property '_theme'
@@ -1880,7 +1883,7 @@ struct OrderRow: View {
 
 **WWDC**: 2025-266, 2024-10150, 2023-10149, 2023-10160
 
-**Docs**: /swiftui/managing-model-data-in-your-app, /swiftui/state-and-data-flow, /observation/observations
+**Docs**: /swiftui/managing-model-data-in-your-app, /swiftui/model-data, /observation/observations
 
 **Skills**: nav, debugging, swiftui-performance, swift-concurrency
 
@@ -1888,5 +1891,4 @@ struct OrderRow: View {
 
 ---
 
-**Platforms**: not tvOS
 **Xcode**: 26+ (see "`@State` is a macro now" for Xcode 27 build-time changes)

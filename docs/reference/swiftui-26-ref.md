@@ -93,7 +93,7 @@ Questions you can ask your assistant that will draw from this reference:
 - `DataDetector.MatchType` options from the DataDetection framework, and `String.dataDetectorMatches(_:options:)` for detection without UI
 
 ### Performance Improvements
-- Lists of 100,000+ items on macOS load 6x faster and update 16x faster, with gains on every platform
+- Lists of 100,000+ items on macOS load 6x faster and update up to 16x faster, with gains on every platform
 - Fewer dropped frames while scrolling
 - Nested `ScrollView`s with lazy stacks
 - The new SwiftUI instrument (long view body updates, platform view updates)
@@ -222,6 +222,6 @@ This page documents the `26-ref` skill (in the `axiom-swiftui` suite), the API c
 
 ## Resources
 
-**WWDC**: 2025-256, 2025-278, 2025-287, 2025-310, 2025-323, 2025-325, 2025-341
+**WWDC**: 2025-256, 2025-278, 2025-231, 2025-306, 2025-323, 2025-313, 2025-280
 
 **Docs**: /swiftui, /webkit, /charts/chart3d, /foundation/attributedstring

@@ -11,7 +11,7 @@ This reference covers:
 - **`@Previewable` macro** — Inline dynamic properties
 - **`PreviewModifier` protocol** — Shared expensive context across previews
 - **`PreviewTrait`** — `.landscapeLeft`, `.sizeThatFitsLayout`, `.fixedLayout(width:height:)`, `.modifier(_:)`
-- **Canvas modes** — Live, Selectable, Variants
+- **Canvas modes** — Live, Resizable, Selectable, Variants
 - **Variant Mode** — What it auto-varies and when to use
 - **Development Assets** — Preview-only resources without bundle bloat
 - **Known issues** — preview-target gotchas
@@ -96,9 +96,9 @@ After the name, the macro takes a variadic list of `PreviewTrait<Preview.ViewTra
 }
 ```
 
-### Signatures (DeveloperToolsSupport / SwiftUI)
+### Signatures
 
-For reference — the macros declared in `DeveloperToolsSupport` and `SwiftUI`:
+For reference — `SwiftUI` declares the view forms and `WidgetKit` the widget and Live Activity forms (`UIKit` and `AppKit` declare the view and view-controller equivalents):
 
 ```swift
 // SwiftUI views, body returns View
@@ -107,6 +107,12 @@ For reference — the macros declared in `DeveloperToolsSupport` and `SwiftUI`:
 #Preview(_ name: String? = nil,
          traits: PreviewTrait<Preview.ViewTraits>...,
          body: @escaping () -> some View)
+
+// One preview per argument, shown as a grid (Xcode 27; a macOS target needs macOS 27)
+#Preview<T>(_ name: String? = nil,
+         traits: PreviewTrait<Preview.ViewTraits>...,
+         arguments: [T],
+         body: @escaping (T) -> some View)
 
 // Widget timeline-provider variant
 #Preview(_ name: String? = nil,
@@ -132,13 +138,13 @@ Signatures are simplified — the actual macro definitions use platform conditio
 
 #### About `Preview.ViewTraits`
 
-`PreviewTrait<Preview.ViewTraits>` is the parameterized type used for view-preview traits. The generic parameter `Preview.ViewTraits` distinguishes view-preview traits (orientation, sizing, modifiers) from widget-preview traits — the type system prevents you from passing a widget trait to a view preview, and vice versa.
+`PreviewTrait<Preview.ViewTraits>` is the parameterized type used for view-preview traits. `Preview.ViewTraits` is the only trait family in the SDK, and it covers orientation, sizing and modifiers. The widget and Live Activity forms take no `traits:` argument.
 
 ---
 
 ## Widget Previews
 
-Widgets get dedicated `#Preview` forms because they need a timeline. The widget form takes the widget family as the first non-name argument, the widget closure as `widget:`, and either a `timelineProvider:` or an inline `timeline:`.
+Widgets get dedicated `#Preview` forms because they need a timeline. The widget form takes the widget family as the first non-name argument, the widget closure as `widget:`, and either a `timelineProvider:` or an inline `timeline:`. Don't preview widgets on a Mac run destination: Xcode 27.3's release notes say "macOS widget previews now fail with a clear error."
 
 ### TimelineProvider Preview
 
@@ -219,7 +225,7 @@ Tags a dynamic-property declaration at the root of a `#Preview` body so it works
 
 ### Composes with Any `DynamicProperty`
 
-`@State`, `@Binding`, `@Bindable`, `@Environment`, `@FocusState`, `@SceneStorage`, and any custom `DynamicProperty` — all work with `@Previewable`. To pass a binding to a child, use `$` as usual:
+`@State`, `@Bindable`, `@Environment`, `@FocusState`, `@SceneStorage`, `@Query`, and any custom `DynamicProperty` wrapper — all work with `@Previewable`. A bare `@Previewable @Binding var` doesn't compile, because nothing supplies its projected value. To pass a binding to a child, tag a `@State` and use `$` as usual:
 
 ```swift
 #Preview {
@@ -231,12 +237,13 @@ Tags a dynamic-property declaration at the root of a `#Preview` body so it works
 ### Constraints
 
 - **Must be at root scope** inside the `#Preview` body closure. Not in nested `if`, `for`, or function bodies.
+- **Must come first**, before any other statement in the body: "'@Previewable' items must be at the beginning of the preview block".
 - **Compile-time error** if used outside `#Preview`. Apple: "It is an error to use `@Previewable` outside of a `#Preview` body closure."
-- **SwiftUI only.** Apple: "`Previewable()` is a SwiftUI only macro and doesn't apply to UIKit or AppKit previews."
+- **SwiftUI only.** Apple: "`Previewable()` is a SwiftUI-only macro and doesn't apply to UIKit or AppKit previews."
 
 ### What `#Preview` Generates Under the Hood
 
-Per Apple's documentation: "tagged declarations become properties on the view, and all remaining statements form the view's body." Without `@Previewable`, the macro can't tell that a `@State` variable should be hoisted to the synthesized wrapper view — it would be treated as a local. The tag is the opt-in.
+Per Apple's documentation: "tagged declarations become properties on the view, and all remaining statements form the view's body." Without the tag, the `@State` variable stays a local and the macro warns: "'@State' used inline will not work unless tagged with '@Previewable'". The tag is the opt-in.
 
 ---
 
@@ -248,7 +255,7 @@ Apple's official answer for sharing expensive preview setup across multiple prev
 
 ```swift
 @MainActor protocol PreviewModifier {
-    associatedtype Context
+    associatedtype Context = Void   // omit makeSharedContext() when there is no context
     associatedtype Body: View
     typealias Content = PreviewModifierContent
 
@@ -294,7 +301,7 @@ struct SampleData: PreviewModifier {
 
 ### Canonical Example — SwiftData `ModelContainer`
 
-Apple's official docs feature this SwiftData variant — the most common real-world `PreviewModifier`:
+Apple's `PreviewModifier` documentation features this SwiftData variant:
 
 ```swift
 import SwiftData
@@ -320,11 +327,11 @@ struct SampleData: PreviewModifier {
 Notes on this form:
 - `makeSharedContext()` may drop `async` if no async work is needed — Swift's protocol-satisfaction rules allow a sync `throws` method to satisfy an `async throws` requirement.
 - `@Previewable @Query` reads from the container the modifier supplied — the modifier and `@Query` cooperate via the same `ModelContainer`.
-- `try!` on `snacks.first!` is acceptable in a preview because the modifier inserted `Snack.potatoChips`; in production code, handle empty cases explicitly.
+- The force-unwrap in `snacks.first!` is acceptable in a preview because the modifier inserted `Snack.potatoChips`; in production code, handle empty cases explicitly.
 
 ### `makeSharedContext()` is `async throws`
 
-Apple chose `async throws` because the context can legitimately come from async setup (loading sample JSON from a bundle, opening a SwiftData container, doing one-time prefetch). If your setup is synchronous, just return:
+The context can come from async or failing setup (loading sample JSON from a bundle, opening a SwiftData container, doing one-time prefetch). If your setup is synchronous, just return:
 
 ```swift
 static func makeSharedContext() async throws -> AppState {
@@ -339,7 +346,7 @@ If your setup genuinely needs async work, do it:
 ```swift
 static func makeSharedContext() async throws -> Catalog {
     let url = Bundle.main.url(forResource: "catalog", withExtension: "json")!
-    let data = try Data(contentsOf: url)
+    let (data, _) = try await URLSession.shared.data(from: url)   // file URLs work too
     return try JSONDecoder().decode(Catalog.self, from: data)
 }
 ```
@@ -374,6 +381,9 @@ The modifier is a `PreviewTrait`, so it composes with `.landscapeLeft`, `.sizeTh
 | `.sizeThatFitsLayout` | Canvas sizes to the view's ideal size (no device frame) |
 | `.fixedLayout(width:height:)` | Canvas sized to fixed dimensions |
 | `.modifier(_:)` | Apply a `PreviewModifier` to the preview |
+| `.assistiveAccess` | Assistive Access visual style (iOS and iPadOS; no effect elsewhere) |
+
+The macro ignores traits that don't apply to the current context: `.portrait` does nothing in a visionOS preview.
 
 For *device-level* options that aren't in the trait list (specific device model, dark mode, Dynamic Type size), use the canvas Device Settings popover instead — those aren't expressed as code traits.
 
@@ -386,19 +396,24 @@ For *device-level* options that aren't in the trait list (specific device model,
 | Reusable shared state | `traits: .modifier(MyModifier())` |
 | Specific device model | Canvas → Preview Device dropdown |
 | Try every Dynamic Type size | Canvas → Variants → Dynamic Type Variants |
-| Light + Dark side-by-side | Canvas → Variants → Color Scheme |
+| Light + Dark side-by-side | Canvas → Variants → Color Scheme Variants |
 
 ---
 
 ## Canvas Modes
 
-The preview canvas has three modes, switched via buttons at the bottom of the canvas.
+The preview canvas has four modes, switched via buttons in the lower-left corner of the canvas.
 
 ### Live Mode (default)
 
 - Default for new previews
 - View behaves like a real app: animations, control logic, text entry, async work all execute
 - Use for: testing interaction, animation, loading-state cycles
+
+### Resizable Mode (Xcode 27)
+
+- Drag a handle on any side of the preview, or type dimensions at the bottom of the canvas, to render at an arbitrary size
+- iOS previews; use for: breakpoints and size-class transitions without switching devices
 
 ### Selectable Mode
 
@@ -409,11 +424,11 @@ The preview canvas has three modes, switched via buttons at the bottom of the ca
 ### Variants Mode
 
 - Auto-generates multiple instances of the view varying one canvas device setting
-- Apple-confirmed dimensions (per `previewing-your-apps-interface-in-xcode`): **Color Scheme**, **Dynamic Type Variants**
-- Additional dimensions surfaced by the picker in current Xcode (orientation, layout direction) vary by version; check the canvas dropdown for the live list.
+- Menu options in Xcode 27.3 (per `interacting-with-previews-in-the-canvas`): **Display**, **Color Scheme**, **Contrast**, **Control Borders**, **Orientation**, **Dynamic Type** Variants. Display fans out a device's screens, such as the outer and inner displays of iPhone Duo
+- Layout direction isn't a variant. For right-to-left, set `.environment(\.layoutDirection, .rightToLeft)` in code, or choose a right-to-left localization in Device Settings
 - Use for: design-system audits — see every variant at once without writing N named previews
 
-Pick which device setting to fan out from the bottom of the canvas. Selecting "Color Scheme" generates Light + Dark side-by-side; "Dynamic Type Variants" generates the full size range including AX1–AX5.
+Pick which device setting to fan out from the bottom of the canvas. Selecting "Color Scheme Variants" generates Light + Dark side-by-side; "Dynamic Type Variants" generates the full size range including AX1–AX5.
 
 ---
 
@@ -424,9 +439,12 @@ The canvas Device Settings panel (icon at the bottom of the canvas) provides tog
 - **Color Scheme** — Light / Dark
 - **Orientation** — Portrait / Landscape Left / Landscape Right / Portrait Upside Down
 - **Dynamic Type** — slider across sizes including AX1–AX5
-- **Increased Contrast**, **Reduce Motion**, **Reduce Transparency** (accessibility traits)
+- **Contrast** — standard / increased, and **Control Borders** — shown / hidden (Xcode 27)
+- **Language** — one of the project's localizations (Xcode 27; hidden when the project has only one)
 
-Note from Apple: "Because variant mode shows all the values for a given device setting, you can override what variant mode displays by making further changes in Canvas Device Settings." Combine Variants Mode with Device Settings to constrain the matrix (e.g. "all Dynamic Type sizes BUT only in Dark mode").
+Reduce Motion and Reduce Transparency aren't among the canvas settings Apple lists; test those in the simulator or on a device.
+
+Combine Variants Mode with Device Settings to constrain the matrix (e.g. "all Dynamic Type sizes BUT only in Dark mode"). Apple: "To reproduce interface issues, try turning on a combination of variant and device settings."
 
 ---
 
@@ -434,13 +452,13 @@ Note from Apple: "Because variant mode shows all the values for a given device s
 
 Use the **Preview Device** pop-up at the bottom of the canvas to pick a specific device (iPhone 17 Pro, iPad Pro 13-inch, etc.) for rendering. This swaps the canvas frame to match the device.
 
-Apple's API no longer requires the old `.previewDevice("iPhone 14")` view-modifier approach — the canvas dropdown is the modern path.
+The canvas dropdown replaces the old `.previewDevice("iPhone 14")` view modifier, which a `#Preview` ignores with a warning.
 
 ---
 
 ## Development Assets
 
-Resources you want available *only* in previews and the simulator, without shipping in the App Store binary.
+Resources you want available *only* in previews and development builds, without shipping in the App Store binary.
 
 ### Setup
 
@@ -450,7 +468,7 @@ Resources you want available *only* in previews and the simulator, without shipp
 4. Click **+** in the lower-left
 5. Select the items to add and click **Add**
 
-The folder(s) you add are bundled into preview and simulator builds, and stripped from App Store submissions. Use it for:
+The files and folders you add (the `DEVELOPMENT_ASSET_PATHS` build setting) are part of development builds, and "Archive and install builds will exclude this content", so they never reach an App Store submission. Code that ships must not refer to them. Use it for:
 
 - Sample JSON / catalog files for `PreviewModifier` contexts
 - High-resolution placeholder images for design previews
@@ -462,7 +480,7 @@ App Store binary size is not affected.
 
 ## Coding Intelligence — "Generate a Preview"
 
-Xcode's coding intelligence can synthesize a `#Preview` for selected view code. Select view code and click the coding assistant icon, or Control-click a symbol and choose Show Coding Tools → Generate a Preview.
+Xcode's coding intelligence can synthesize a `#Preview` for selected view code. Open the coding tools popover — select view code and click the coding assistant button in the gutter, Control-click a symbol and choose Show Coding Tools, or press ⌥⌘0 — and click Generate a Preview.
 
 Generated previews are starting points — most need a sample-data factory before they're useful.
 
@@ -470,9 +488,9 @@ Generated previews are starting points — most need a sample-data factory befor
 
 ## Library Targets — `XCPreviewAgent`
 
-When you preview a view that lives in a framework or Swift Package, Xcode launches a process called `XCPreviewAgent` that loads your library. Crash reports referencing `XCPreviewAgent` are *your* crash — the agent is a thin shell that loads your code.
+A preview needs an executable to run in. Previews picks the first app (or widget) **in the active scheme** that depends on the file's target, so a view in a framework or Swift Package still runs inside your app while the app's scheme is active. Only when the active scheme has no such app does Xcode supply one, a process called `XCPreviewAgent` that loads your library (WWDC 2023-10252). Crash reports referencing `XCPreviewAgent` are *your* crash — the agent is a thin shell that loads your code.
 
-This is also why the Five Performance Rules (see `skills/previews.md`) put so much weight on Swift Package isolation: a `XCPreviewAgent` loading a small `Features` package starts in 2–3 seconds. The same agent loading your full app target with the full dependency graph takes far longer.
+This is why the Five Performance Rules (see `skills/previews.md`) pair Swift Package isolation with a scheme for the package: with that scheme active, Xcode builds the package and its dependencies, not the app and its full dependency graph.
 
 ---
 
@@ -502,7 +520,7 @@ struct BadgeLibrary: LibraryContentProvider {
 
 When previewing a file in a framework or package target, Xcode sometimes reports "Cannot preview in this file. Failed to launch" — even though the file compiles fine.
 
-**Workaround**: In the active scheme selector, change the run target from the framework/package target to the *app target*. Previews then resolve correctly.
+**Workaround**: In the active scheme selector, change the run target from the framework/package target to the *app target*. Previews then run in your app instead of `XCPreviewAgent`, which also gives them the app's entitlements and Info.plist keys, at the cost of building the app.
 
 ### Cache corruption
 
@@ -510,7 +528,7 @@ If a preview was working and now refuses to load with no clear error: cache corr
 
 ### `@Previewable` outside `#Preview` is a compile error
 
-If you see "`@Previewable` can only be used in a SwiftUI #Preview body closure", you've tagged a declaration that is not at the root of a `#Preview` body — usually a stored property of a view or model type. Move it to `#Preview` root scope. A `@Previewable` local inside an ordinary function body is worse than an error: the compiler doesn't expand the macro there at all, so the tag compiles silently and does nothing.
+If you see "'@Previewable' can only be used in a SwiftUI #Preview body closure", you've tagged a declaration outside any `#Preview` body — usually a stored property of a view or model type. Move it to `#Preview` root scope. (Nested inside a `#Preview`, the error is "'@Previewable' items must be at root scope in the preview block".) A `@Previewable` local inside an ordinary function body is worse than an error: the compiler doesn't expand the macro there at all, so the tag compiles silently and does nothing.
 
 ### `#if ENABLE_PREVIEWS` never fires
 
@@ -522,13 +540,13 @@ if ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1" {
 }
 ```
 
-`XCODE_RUNNING_FOR_PREVIEWS` is set to the string `"1"` during preview builds. It is community-established, not an official Apple API.
+`XCODE_RUNNING_FOR_PREVIEWS` is an environment variable, set to the string `"1"` in the running preview process, so it can't drive `#if`. It is community-established, not an official Apple API.
 
 ---
 
 ## Migration: `PreviewProvider` → `#Preview`
 
-Older codebases use the `PreviewProvider` protocol. It still works, but it is deprecated — `@available(anyAppleOS, deprecated: 27.0, message: "Use #Preview instead.")` — along with the whole `preview*` view-modifier family (`previewLayout`, `previewDevice`, `previewDisplayName`, `previewContext`, `previewInterfaceOrientation`). The warnings appear once your deployment target is iOS 27; the official documentation already directs new code to `#Preview`: "You can use this protocol to define a preview manually, but you typically use a preview macro like `Preview(_:body:)` instead."
+Older codebases use the `PreviewProvider` protocol. It still works, but it is deprecated — `@available(anyAppleOS, deprecated: 27.0, message: "Use #Preview instead.")` — along with the whole `preview*` view-modifier family (`previewLayout`, `previewDevice`, `previewDisplayName`, `previewContext`, `previewInterfaceOrientation`). Don't rely on warnings to find it: at an iOS 27 deployment target, Xcode 27.3 warns only about `previewLayout`, `previewDevice` and `previewDisplayName`. A `PreviewProvider` conformance and `previewInterfaceOrientation` compile silently, so search the project for `PreviewProvider`. The official documentation already directs new code to `#Preview`: "You can use this protocol to define a preview manually, but you typically use a preview macro like `Preview(_:body:)` instead."
 
 ### Mapping
 
@@ -571,7 +589,7 @@ struct ProductCard_Previews: PreviewProvider {
 }
 ```
 
-Migration is safe in either direction during the same Xcode session — `PreviewProvider` and `#Preview` co-exist. Existing `PreviewProvider` code keeps working, but it warns as soon as your deployment target is iOS 27, so migration is now the path of least resistance.
+Migration is safe in either direction during the same Xcode session — `PreviewProvider` and `#Preview` co-exist. Existing `PreviewProvider` code keeps working, but it is deprecated, so migrate files as you touch them.
 
 ---
 
@@ -589,6 +607,6 @@ Migration is safe in either direction during the same Xcode session — `Preview
 
 **WWDC**: 2023-10252, 2024-10144, 2020-10149
 
-**Docs**: /xcode/previewing-your-apps-interface-in-xcode, /swiftui/preview(_:body:), /swiftui/preview(_:traits:_:body:), /swiftui/previewable(), /swiftui/previewmodifier, /swiftui/previewmodifier/makesharedcontext(), /developertoolssupport/previewtrait, /developertoolssupport/librarycontentprovider
+**Docs**: /xcode/adding-previews-to-your-interface-files, /xcode/interacting-with-previews-in-the-canvas, /swiftui/preview(_:body:), /swiftui/preview(_:traits:_:body:), /swiftui/previewable(), /swiftui/previewmodifier, /swiftui/previewmodifier/makesharedcontext(), /developertoolssupport/previewtrait, /developertoolssupport/librarycontentprovider
 
 **Skills**: skills/previews.md, skills/debugging.md, skills/swiftui-performance.md, axiom-accessibility, axiom-data

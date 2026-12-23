@@ -43,12 +43,12 @@ Questions you can ask your assistant that will draw from this reference:
 - `GridItem.Size`: `.fixed`, `.flexible`, `.adaptive`
 
 ### Outlines
-- `List` with `children:`, `OutlineGroup`, `DisclosureGroup`
+- `List` with `children:`, `OutlineGroup`, `DisclosureGroup` (not watchOS or tvOS)
 
 ### Performance
 - When to use lazy containers, and caching `GridItem` arrays outside `body`
 - iOS 26 list loading and update improvements; nested lazy stacks that defer loading
-- Heavy rows: through iOS 26, neither `LazyVStack` nor `List` frees a visited row's state
+- Heavy rows: through iOS 26, `LazyVStack` and `List` keep a visited row's state until you scroll back over it
 
 ### Scroll Enhancements
 - `containerRelativeFrame`, `scrollTargetLayout`, `scrollTargetBehavior`, `scrollPosition(id:)`
@@ -63,7 +63,7 @@ Questions you can ask your assistant that will draw from this reference:
 - Anti-patterns: `[Data]` row closures, `AnyView` inspection, `PreferenceKey` for per-child config
 
 ### iOS 27 Additions
-- `reorderable()` and `reorderContainer(for:move:)` for drag-to-reorder in any container
+- `reorderable()` and `reorderContainer(for:isEnabled:move:)` for drag-to-reorder in any container
 - `swipeActionsContainer()` and the `onPresentationChanged:` swipe callback
 - `asyncImageURLSession(_:)` for a per-subtree `AsyncImage` session
 - `scrollGestureAxisLock(_:)` for diagonal panning or axis-locked scrolling (27.3, not tvOS)
@@ -74,20 +74,20 @@ This page documents the `containers-ref` skill (in the `axiom-swiftui` suite). T
 
 ## Quick Decision
 
-| Use Case | Container | iOS |
-|----------|-----------|-----|
-| Fixed views vertical/horizontal | VStack / HStack | 13+ |
-| Overlapping views | ZStack | 13+ |
-| Large scrollable list | LazyVStack / LazyHStack | 14+ |
-| Multi-column grid | LazyVGrid | 14+ |
-| Multi-row grid (horizontal) | LazyHGrid | 14+ |
-| Static grid, precise alignment | Grid | 16+ |
-| Hierarchical data (tree) | List with `children:` | 14+ |
-| Custom hierarchies | OutlineGroup | 14+ |
-| Show/hide content | DisclosureGroup | 14+ |
-| Custom container that styles its children | Group(subviews:) / ForEach(subviews:) | 18+ |
-| Custom container with sections | Group(sections:) / ForEach(sections:) | 18+ |
-| Container-specific modifier on children | ContainerValues + @Entry | 18+ |
+| Use Case | Container |
+|----------|-----------|
+| Fixed views vertical/horizontal | VStack / HStack |
+| Overlapping views | ZStack |
+| Large scrollable list | LazyVStack / LazyHStack |
+| Multi-column grid | LazyVGrid |
+| Multi-row grid (horizontal) | LazyHGrid |
+| Static grid, precise alignment | Grid |
+| Hierarchical data (tree) | List with `children:` |
+| Custom hierarchies | OutlineGroup |
+| Show/hide content | DisclosureGroup |
+| Custom container that styles its children | Group(subviews:) / ForEach(subviews:) |
+| Custom container with sections | Group(sections:) / ForEach(sections:) |
+| Container-specific modifier on children | ContainerValues + @Entry |
 
 ## When to Use Lazy
 
@@ -102,7 +102,7 @@ This page documents the `containers-ref` skill (in the `axiom-swiftui` suite). T
 
 ## Common Patterns
 
-The skill leaves `spacing:` out on purpose: omitting it gives system spacing, the right default. The photo grid is the one deliberate exception.
+The skill leaves `spacing:` out on purpose: omitting it gives system spacing, the right default. The photo grid below is a deliberate exception.
 
 ### Photo Grid
 
@@ -113,11 +113,14 @@ let columns = [GridItem(.adaptive(minimum: 100), spacing: 2)]
 ScrollView {
     LazyVGrid(columns: columns, spacing: 2) {
         ForEach(photos) { photo in
-            AsyncImage(url: photo.thumbnailURL) { image in
-                image.resizable().aspectRatio(1, contentMode: .fill)
-            } placeholder: { Color.gray }
-            .aspectRatio(1, contentMode: .fill)
-            .clipped()
+            Color.gray
+                .aspectRatio(1, contentMode: .fit)   // square cell
+                .overlay {
+                    AsyncImage(url: photo.thumbnailURL) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: { Color.gray }
+                }
+                .clipped()
         }
     }
 }

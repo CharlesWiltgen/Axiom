@@ -36,7 +36,7 @@ Questions you can ask your assistant that will draw from this reference:
 
 ### Animation Fundamentals
 - Interpolation, model values vs presentation values
-- `VectorArithmetic` and its conforming types (`CGFloat`, `Double`, `Float`, `AnimatablePair`, `EmptyAnimatableData`)
+- `VectorArithmetic` and its conforming types (`CGFloat`, `Double`, `Float`, `AnimatablePair`, `AnimatableValues`, `EmptyAnimatableData`)
 - Geometry types (`CGPoint`, `CGSize`, `Angle`) as `Animatable`, with a `VectorArithmetic` projection
 - Why `Int` can't animate; `.contentTransition(.numericText(value:))` for counters
 

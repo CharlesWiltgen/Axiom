@@ -75,7 +75,8 @@ Questions you can ask your assistant that will draw from this skill:
 flowchart TD
     A[View not updating?] --> B{Can reproduce<br/>in preview?}
     B -->|YES| C[Problem is in code]
-    B -->|NO| D[Likely cache/Xcode state<br/>See Preview Crashes]
+    B -->|Preview won't load| D[See Preview Crashes]
+    B -->|Only the app fails| K[App context: parent state,<br/>environment, navigation]
 
     C --> E{Check pattern}
     E -->|Mutated a copy?| F[Struct Mutation]
@@ -90,6 +91,7 @@ flowchart TD
     style I fill:#f8d7da
     style J fill:#f8d7da
     style D fill:#fff3cd
+    style K fill:#fff3cd
 ```
 
 ```swift

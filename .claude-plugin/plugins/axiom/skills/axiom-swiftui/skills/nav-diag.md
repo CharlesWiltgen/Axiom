@@ -3,9 +3,9 @@
 
 ## Overview
 
-**Core principle** 85% of navigation problems stem from path state management errors, view identity issues, or placement mistakes—not SwiftUI defects.
+**Core principle** Most navigation problems stem from path state management errors, view identity issues, or placement mistakes—not SwiftUI defects.
 
-SwiftUI's navigation system is used by millions of apps and handles complex navigation patterns reliably. If your navigation is failing, not responding, or behaving unexpectedly, the issue is almost always in how you're managing navigation state, not the framework itself.
+SwiftUI's navigation system handles complex navigation patterns reliably. If your navigation is failing, not responding, or behaving unexpectedly, the issue is almost always in how you're managing navigation state, not the framework itself.
 
 This skill provides systematic diagnostics to identify root causes in minutes, not hours.
 
@@ -76,8 +76,8 @@ NavigationStack {
 
 | Observation | Diagnosis | Next Step |
 |-------------|-----------|-----------|
-| onChange never fires on tap | NavigationLink not in NavigationStack hierarchy | Pattern 1a |
-| onChange fires but view doesn't push | navigationDestination not found/loaded | Pattern 1b |
+| onChange never fires on tap | NavigationLink not in NavigationStack hierarchy, or no matching navigationDestination visible to it. The console message says which | Pattern 1a (outside), 1b (lazy container) or 1c (type) |
+| onChange fires but only a yellow warning triangle appears | Value added with `path.append` has no matching navigationDestination | Pattern 5b |
 | onChange fires, view pushes, then immediate pop | View identity issue or path modification | Pattern 2a |
 | Path changes unexpectedly (not from tap) | External code modifying path | Pattern 2a |
 | Deep link path.append() doesn't navigate | Timing issue or wrong thread | Pattern 3a |
@@ -88,8 +88,8 @@ NavigationStack {
 
 Before changing ANY code, identify ONE of these:
 
-1. If link tap does nothing AND no onChange → Link outside NavigationStack (check hierarchy)
-2. If onChange fires but nothing pushes → navigationDestination not in scope (check placement)
+1. If link tap does nothing AND no onChange → Link outside NavigationStack, or no matching navigationDestination visible to it (read the console message, then check hierarchy, placement and type)
+2. If onChange fires but the screen is only a yellow warning triangle → Appended value has no matching navigationDestination (check registration)
 3. If pushes then immediately pops → View identity change or path reset (check @State location)
 4. If deep link fails → Timing or MainActor issue (check thread)
 5. If crash → Force unwrap on path decode or off-main path mutation (a missing type registration doesn't crash: the pushed screen shows a yellow warning triangle)
@@ -216,7 +216,7 @@ Before proceeding to a pattern:
 
 #### Symptom
 - Tapping NavigationLink does nothing
-- No navigation occurs and nothing crashes. Check the console: SwiftUI logs "…no matching navigationDestination declaration visible from the location of the link. The link cannot be activated." when a value-based link can't find a destination
+- No navigation occurs and nothing crashes. Check the console: SwiftUI's message for this case is "NavigationLink presenting a value must appear inside a NavigationStack, NavigationSplitView, or List with selection. Link will be disabled." If it says "…no matching navigationDestination declaration visible from the location of the link…" instead, the link can't find a destination (Pattern 1c)
 - onChange(of: path) never fires
 
 #### Diagnosis
@@ -271,7 +271,7 @@ struct ContentView: View {
 
 #### Symptom
 - NavigationLink tap does nothing OR works intermittently
-- onChange fires (path updated) but view doesn't push
+- `path.append` of the same type can show only a yellow warning triangle (Pattern 5b)
 - SwiftUI logs a runtime warning naming the modifier and type ("There's a misplaced `navigationDestination(for:destination:)` modifier for type …") and explaining that lazy containers like `List` and `LazyVStack` create child views only when needed. Search the console for "misplaced"
 
 #### Diagnosis
@@ -429,38 +429,31 @@ struct ContentView: View {
 
 #### Symptom
 - Navigation works sometimes, fails others
-- Swift 6 warnings about MainActor isolation
+- In Swift 6 mode without Approachable Concurrency, "risks causing data races" errors where a view calls the router; Swift 5 mode reports nothing unless Strict Concurrency Checking is Complete
 - Unexpected pops or state corruption
 
 #### Diagnosis
 ```swift
-// ❌ WRONG — Modifying path from background task
-func loadAndNavigate() async {
-    let recipe = await fetchRecipe()
-    path.append(recipe)  // ⚠️ Not on MainActor!
+// ❌ WRONG — No @MainActor on the class, so its async method runs off the main actor
+// unless the target's default isolation is MainActor, or it enables NonisolatedNonsendingByDefault
+// (part of Approachable Concurrency), which keeps the method on its caller's actor
+@Observable
+class Router {
+    var path = NavigationPath()
+
+    func loadAndNavigate() async {
+        let recipe = await fetchRecipe()
+        path.append(recipe)  // ⚠️ Not on MainActor!
+    }
 }
 
-// Check: Search for path.append, path.removeLast outside @MainActor context
+// Check: Search for path.append, path.removeLast in types without @MainActor.
+// Methods of a View, and a plain Task {} inside them, are already on the main actor.
 ```
 
 #### Fix
 ```swift
-// ✅ CORRECT — Ensure MainActor
-@MainActor
-func loadAndNavigate() async {
-    let recipe = await fetchRecipe()
-    path.append(recipe)  // ✅ MainActor isolated
-}
-
-// OR explicitly dispatch
-func loadAndNavigate() async {
-    let recipe = await fetchRecipe()
-    await MainActor.run {
-        path.append(recipe)
-    }
-}
-
-// ✅ BEST — Use @Observable with @MainActor
+// ✅ CORRECT — Isolate the whole class; its async methods stay on the main actor
 @Observable
 @MainActor
 class Router {
@@ -469,11 +462,18 @@ class Router {
     func navigate(to value: any Hashable) {
         path.append(value)
     }
+
+    func loadAndNavigate() async {
+        let recipe = await fetchRecipe()
+        path.append(recipe)  // ✅ MainActor isolated
+    }
 }
 ```
 
+From work that is already off the main actor, hop with `await router.navigate(to: recipe)`.
+
 #### Verification
-- No Swift 6 concurrency warnings
+- No Swift 6 concurrency errors
 - Navigation consistent regardless of timing
 
 ---
@@ -780,17 +780,7 @@ struct ContentView: View {
     }
 }
 
-// Option B: WindowGroup-level read (no per-frame observer)
-@main struct MyApp: App {
-    var body: some Scene {
-        WindowGroup {
-            ContentView()
-                .containerRelativeFrame([.horizontal])  // or measure once
-        }
-    }
-}
-
-// Option C: Move the observer onto a sibling outside the TabView
+// Option B: Move the observer onto a sibling outside the TabView
 struct AppShell: View {
     @State private var windowWidth: CGFloat = 0
     var body: some View {
@@ -804,7 +794,7 @@ struct AppShell: View {
     }
 }
 
-// Option D (recommended for one-time reads): Seed @State once at launch.
+// Option C (recommended for one-time reads): Seed @State once at launch.
 // If you only need the width to gate tab inclusion / structural decisions,
 // read it from the scene at init time instead of subscribing to a layout
 // observer. This is a structural decision, not continuous layout adaptation.
@@ -812,7 +802,7 @@ struct ContentView: View {
     @State private var windowWidth: CGFloat = {
         UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
-            .first?.screen.bounds.width ?? 0
+            .first?.effectiveGeometry.coordinateSpace.bounds.width ?? 0
     }()
 
     var body: some View {
@@ -833,23 +823,22 @@ struct ContentView: View {
 // Trade-off: width is captured once, won't track multitasking resize.
 ```
 
-**Rule of thumb** Don't write observable state from `.onGeometryChange` for any value the TabView's structure depends on. If the read can be done once at launch, use Option D. If the value must track resize, push the observer outside the TabView's coordinate space (Option A or C).
+**Rule of thumb** Don't write observable state from `.onGeometryChange` for any value the TabView's structure depends on. If the read can be done once at launch, use Option C. If the value must track resize, push the observer outside the TabView's coordinate space (Option A or B).
 
 #### Why This Happens
 The `.search` role's morph is a system-owned matched-geometry choreography anchored to the TabView's coordinate space. `.onGeometryChange` fires its action during the initial layout pass, and the resulting `@State` write triggers a TabView re-render *while the morph integration is initializing*. The integration caches state from that first pass and cannot recover, so the search field never replaces the tab bar. Subsequent tab activations succeed because the cached state is then valid.
 
-This is in the same family as the documented breakage from `.introspect(.navigationStack)` on the search tab's `NavigationStack` ([siteline/swiftui-introspect #499](https://github.com/siteline/swiftui-introspect/issues/499)) and `withAnimation` + `.onGeometryChange` interactions (Apple Forums thread 764217). No FB number is published for the exact `.onGeometryChange` variant; the bisection was first reported by an Axiom user 2026-05-18.
+A different trigger with a similar symptom: `.introspect(.navigationStack)` on the search tab's `NavigationStack` broke search-tab behavior on iOS 26 ([siteline/swiftui-introspect #499](https://github.com/siteline/swiftui-introspect/issues/499)). Releases 1.6.0, 26.3.0 and 27.2.0 stopped inserting child view controllers, which was the cause. No FB number is published for the exact `.onGeometryChange` variant; the bisection was first reported by an Axiom user 2026-05-18.
 
 #### Verification
 - Comment out the `.onGeometryChange` (or move it outside the TabView's subtree)
 - First-tap search tab → search field morphs in
-- Test on iOS 26.0 and iOS 26.1 — adjacent `tabViewBottomAccessory` AttributeGraph cycle bug was fixed in the 26.1 release, so this may also be fixed there. Retest before treating as permanent.
+- Retest on each iOS release you support before treating this as permanent
 
 #### Adjacent Anti-Patterns
-Avoid these inside a `Tab(role: .search)` TabView's subtree until Apple confirms a fix:
-- `.onGeometryChange(...) { action that writes @State }`
-- `.introspect(.navigationStack, on: .iOS(.v26))` on the search tab
-- Wrapping the TabView body in `withAnimation { ... }` for unrelated state changes
+Avoid these inside a `Tab(role: .search)` TabView's subtree:
+- `.onGeometryChange(...) { action that writes @State }`, until Apple confirms a fix
+- `.introspect(.navigationStack, on: .iOS(.v26))` on the search tab with swiftui-introspect older than 1.6.0, 26.3.0 or 27.2.0
 
 ---
 
@@ -1029,11 +1018,11 @@ You have 2 hours to provide CTO with:
 #### Step 1: Identify Pattern (30 minutes)
 
 ```swift
-// Release build with diagnostic logging
-#if DEBUG || DIAGNOSTIC
+// Release build with diagnostic logging (only the logging is conditional)
 NavigationStack(path: $path) {
     // ...
 }
+#if DEBUG || DIAGNOSTIC
 .onChange(of: path.count) { old, new in
     Analytics.log("nav_path_change", ["old": old, "new": new])
 }
@@ -1041,8 +1030,8 @@ NavigationStack(path: $path) {
 
 // Check analytics for:
 // - path.count going to 0 unexpectedly → Path recreation
-// - path.count increasing but no push → Missing destination
-// - No path changes at all → Link not firing
+// - path.count increasing but users see a yellow triangle → Appended value has no destination
+// - No path changes at all → Link outside the stack, or no matching destination visible to it
 ```
 
 #### Step 2: Cross-Reference with the Release's Changes (15 minutes)
@@ -1055,10 +1044,18 @@ NavigationStack(path: $path) {
 // Most common post-update issue:
 // Code that worked by accident now fails
 
-// Check: Any path modifications in async contexts without @MainActor?
-Task {
-    let result = await fetch()
-    path.append(result)  // ⚠️ Off-main mutation; new timing exposes it
+// Check: Any path modifications in async methods of a type without @MainActor?
+// Swift 5 mode reports nothing unless Strict Concurrency Checking is Complete; Swift 6 mode
+// rejects it. (Default isolation of MainActor makes it safe.)
+class DeepLinkHandler: ObservableObject {
+    @Published var path = NavigationPath()
+
+    func open() {
+        Task {
+            let result = await fetch()
+            path.append(result)  // ⚠️ Off-main mutation; new timing exposes it
+        }
+    }
 }
 ```
 
@@ -1069,26 +1066,25 @@ Task {
 // The previous OS's timing hid the race; the new release exposes it
 
 // ❌ Old code (worked by accident on the previous release)
-func loadAndNavigate() async {
-    let recipe = await fetchRecipe()
-    path.append(recipe)  // Race condition
+@Observable
+class Router {
+    var path = NavigationPath()
+
+    func loadAndNavigate() async {
+        let recipe = await fetchRecipe()
+        path.append(recipe)  // Race condition when this runs off the main actor (Pattern 2d)
+    }
 }
 
-// ✅ Fix: Explicit MainActor isolation
-@MainActor
-func loadAndNavigate() async {
-    let recipe = await fetchRecipe()
-    path.append(recipe)  // ✅ Safe
-}
-
-// OR: Annotate entire class
+// ✅ Fix: Isolate the class to the main actor
 @Observable
 @MainActor
 class Router {
     var path = NavigationPath()
 
-    func navigate(to value: any Hashable) {
-        path.append(value)
+    func loadAndNavigate() async {
+        let recipe = await fetchRecipe()
+        path.append(recipe)  // ✅ Safe
     }
 }
 ```
@@ -1119,7 +1115,7 @@ Timeline:
 - Fix ready: Now
 - QA validation: 1 hour
 - App Store submission: Today
-- Available to users: 24-48 hours (expedited review)
+- Available to users: after App Review (expedited review requested; Apple typically reviews at least 90% of submissions in under 48 hours)
 
 Workaround for affected users: Force quit and relaunch app
 often clears the issue temporarily.
@@ -1220,10 +1216,11 @@ NavigationSplitView uses different navigation models per size class:
 - **Compact** (iPhone, iPad slide-over): Collapses to NavigationStack, selection pushes
 
 ```swift
-// ✅ CORRECT — value-presenting link in the sidebar, destination in the detail stack
+// ✅ CORRECT — the sidebar link's value type matches the List selection (Item.ID);
+// the destination serves Item links inside the detail stack
 NavigationSplitView {
     List(items, selection: $selectedID) { item in
-        NavigationLink(item.name, value: item)
+        NavigationLink(item.name, value: item.id)
     }
 } detail: {
     NavigationStack {
@@ -1234,8 +1231,8 @@ NavigationSplitView {
     }
 }
 
-// ❌ WRONG — link value type has no navigationDestination(for:)
-// reachable from that column: the tap does nothing
+// ❌ WRONG — link value type differs from the List selection type and has no
+// navigationDestination(for:) visible to it: SwiftUI logs "The link cannot be activated."
 ```
 
 A link in an earlier column sets the view the detail stack displays over its root; a link in the same column pushes. Value-presenting links and `List(selection:)` are the supported pairing — the mistake is an unregistered value type, not the link itself.
@@ -1248,12 +1245,12 @@ A link in an earlier column sets the view the detail stack displays over its roo
 
 | Symptom | Likely Cause | First Check | Pattern | Fix Time |
 |---------|--------------|-------------|---------|----------|
-| Link tap does nothing | Link outside stack | View hierarchy | 1a | 5-10 min |
+| Link tap does nothing | Link outside stack, or no matching destination | Console message, then view hierarchy | 1a-1c | 5-15 min |
 | Intermittent navigation failure | Destination in lazy container | Destination placement | 1b | 10-15 min |
 | Works for some types, not others | Type mismatch | Print type(of:) | 1c | 10 min |
 | Push then immediate pop | Path recreated | @State location | 2a | 15-20 min |
 | Random unexpected pops | External path modification | Add logging | 2a | 15-20 min |
-| Works on MainActor, fails in Task | Threading issue | Check @MainActor | 2d | 10-15 min |
+| Works from a view, fails from a type without @MainActor | Threading issue | Check @MainActor | 2d | 10-15 min |
 | Deep link doesn't navigate | Not on MainActor | Thread check | 3a | 15-20 min |
 | Deep link from cold start fails | Timing/lifecycle | Add pendingDeepLink | 3a | 15-20 min |
 | Deep link shows wrong screen | Path order wrong | Print path contents | 3c | 10-15 min |
@@ -1350,7 +1347,7 @@ var path: NavigationPath { NavigationPath() }  // ❌ Reset every time
 
 **skills/nav-ref.md** — Complete API documentation:
 - NavigationStack, NavigationSplitView, NavigationPath full API
-- All WWDC code examples with timestamps
+- WWDC code examples with timestamps
 - Router/Coordinator patterns with testing
 - Liquid Glass navigation features (bottom search, tab bar minimization)
 

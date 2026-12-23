@@ -71,7 +71,7 @@ Questions you can ask your assistant that will draw from this reference:
 - Search scopes don't appear
 
 ### API Quick Reference
-- Every search modifier, environment value, and type, with the iOS version that introduced it
+- The main search modifiers, environment values, and types, each with its purpose
 
 ## Key Patterns
 

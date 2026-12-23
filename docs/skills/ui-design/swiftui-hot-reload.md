@@ -40,22 +40,24 @@ Questions you can ask your assistant that will draw from this skill:
 Mixing these up makes debugging miserable:
 
 - **Engine (`InjectionNext.app`)** – the current-generation injection engine, successor to the legacy `InjectionIII` and `HotReloading`. It recompiles the one file you saved and injects it into the running process through the `-interposable` linker feature.
-- **Ergonomics (the `Inject` package)** – `@ObserveInjection` and `.enableInjection()`, which make SwiftUI views re-render after an injection. The `Inject` README still calls itself a wrapper around InjectionIII; that's naming lag, and it works on InjectionNext.
+- **Ergonomics (the `Inject` package)** – `@ObserveInjection` and `.enableInjection()`, which make SwiftUI views re-render after an injection. The `Inject` README still credits InjectionIII as its engine; that's naming lag, and it works on InjectionNext.
 
 ### Setup, in Order
 
 - Launching Xcode from InjectionNext's own menu, which is how the engine hooks the build
-- The Debug-only `-Xlinker -interposable` linker flag, in both its project and Swift package forms, plus the Xcode-version gotchas (`EMIT_FRONTEND_COMMAND_LINES`, and an environment-variable workaround for a local-package linker bug)
-- The **physical-device flow**: turning on Enable Devices and selecting the code signing identity your build log shows. A signing mismatch is the most common device trap, because the injection bundle then fails to load without any error.
+- Adding the InjectionNext package to the app, so the app can connect to the engine. Its `copy_bundle.sh` build phase is the alternative, but the copied bundle loads by itself only if the app also uses `Inject` or HotSwiftUI
+- The Debug-only `-Xlinker -interposable` linker flag, in both its project and Swift package forms, plus an environment-variable workaround for an Xcode bug that ignores a local package's Debug-only setting
+- The file-watcher mode for editors such as Cursor and VS Code, which needs `EMIT_FRONTEND_COMMAND_LINES`
+- The **physical-device flow**: turning on Enable Device Injection and selecting the code signing identity your build log shows. With the wrong identity the app still connects, but each injection fails.
 - The two-line view change (`@ObserveInjection` and `.enableInjection()`), which needs no `#if DEBUG` because it compiles to a no-op in release builds
 
 ### Verifying with xclog
 
-Setup failures are silent, so confirm rather than guess. InjectionNext prints `🔥`-prefixed lines to the running app's console, which the xclog tool captures. Start xclog, edit a view, save, and watch for a `🔥 Recompiling:` line. A `🔥 ⚠️` line means your edit is bad; no `🔥` line at all means the wiring is wrong. The menu bar icon (orange for connected, green for recompiling, yellow for failed) is the human-eye fallback.
+Setup failures are silent, so confirm rather than guess. InjectionNext prints `🔥`-prefixed lines to the running app's console, which the xclog tool captures. Start xclog, edit a view, save, and watch for a `🔥 Recompiling:` line. A `🔥 ⚠️` compile failure means your edit is bad; no `🔥` line at all means the wiring is wrong. The menu bar icon (orange for connected, purple for recompiling, red for failed) is the human-eye fallback.
 
 ### The Inject-vs-Rebuild Boundary
 
-Body changes, layout, modifiers, literal values, and logic inside an existing method reload live. Adding or removing stored properties, reordering methods in a non-`final` class, changing a function signature, and adding new types or protocol conformances force a normal rebuild. Knowing the line saves you from chasing a "broken" setup that's actually working.
+Body changes, layout, modifiers, literal values, and logic inside an existing method reload live. Adding, removing, or renaming stored properties, adding or reordering methods in a non-`final` class, changing a function signature, and adding new types or protocol conformances force a normal rebuild. Knowing the line saves you from chasing a "broken" setup that's actually working.
 
 ### Gotchas and Choosing a Loop
 

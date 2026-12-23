@@ -76,8 +76,8 @@ Your assistant applies the fix pattern for your symptom:
 // Add logging to see if path changes
 .onChange(of: path.count) { old, new in
     print("📍 Path: \(old) → \(new)")
-    // If never fires: link outside NavigationStack
-    // If fires but no push: missing navigationDestination
+    // If never fires: link outside NavigationStack, or no matching navigationDestination
+    // If fires but shows a yellow triangle: appended value has no navigationDestination
 }
 ```
 

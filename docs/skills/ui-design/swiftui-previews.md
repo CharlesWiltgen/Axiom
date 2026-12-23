@@ -44,7 +44,7 @@ A view you can't preview in five lines is over-coupled, and the fix is to refact
 
 A 20-second preview compile hit 40 times a day costs about 55 hours a year per developer.
 
-1. **Isolate UI in a Swift package** – The single biggest win. Move views into a local Swift package that depends only on `SwiftUI` and `Foundation`, and preview builds drop from 20+ seconds to 2–3.
+1. **Isolate UI in a Swift package** – The single biggest win. Move views into a local Swift package that depends only on `SwiftUI` and `Foundation`, and select the package's own scheme, so a preview builds the package instead of the whole app.
 2. **Use `PreviewModifier` for shared expensive setup** – Apple's answer for sharing expensive state across previews through `makeSharedContext()`.
 3. **Pin the parent preview** – The canvas pin keeps a meaningful preview visible while you edit child views in other files.
 4. **Turn off auto-refresh for large views** – Editor → Canvas → Automatically Refresh Canvas, then refresh by hand with ⌥⌘P.
@@ -59,11 +59,11 @@ Six patterns, each matched to a situation:
 - **Pattern C** – `.environment()` injection in a single preview
 - **Pattern D** – `PreviewModifier` for repeated expensive setup
 - **Pattern E** – An in-memory SwiftData `ModelContainer`
-- **Pattern F** – Side-by-side composition with `Group` or `HStack` for comparing states
+- **Pattern F** – Side-by-side composition with `VStack` or `HStack` for comparing states
 
 ### Variant Matrix Discipline
 
-Design-system components need light and dark, every Dynamic Type size, left-to-right and right-to-left layout, and every semantic state (default, hover, selected, disabled, loading, error). The canvas's Variant Mode covers color scheme, Dynamic Type, and orientation automatically. Right-to-left needs `.environment(\.layoutDirection, .rightToLeft)`, and semantic states need a single preview with a `VStack` of each state.
+Design-system components need light and dark, every Dynamic Type size, left-to-right and right-to-left layout, and every semantic state (default, hover, selected, disabled, loading, error). The canvas's Variant Mode covers color scheme, contrast, Dynamic Type, and orientation automatically. Right-to-left needs `.environment(\.layoutDirection, .rightToLeft)`, and semantic states need a single preview with a `VStack` of each state.
 
 ### Beyond the Mac Canvas
 
@@ -72,7 +72,7 @@ Design-system components need light and dark, every Dynamic Type size, left-to-r
 
 ### When Not to Use Previews
 
-A boundary table covering `NavigationStack` roots, real network responses, `CALayer`, Metal, and camera content, real permissions, real animation timing, and the app's root scene. For these, the simulator (with debug deep links) is the better tool.
+A boundary table covering `NavigationStack` roots, real network responses, `CALayer`, Metal, and camera content, real permissions, real animation timing, and the app's root scene. Deep navigation and staging network calls belong in the simulator, with debug deep links to reach the screen. Animation timing, performance, and camera feeds need a physical device.
 
 ### Pressure Scenarios and Checklists
 
@@ -95,6 +95,6 @@ This page documents the `previews` skill (in the `axiom-swiftui` suite), which y
 
 ## Resources
 
-**WWDC**: 2020-10185, 2023-10252, 2024-10144
+**WWDC**: 2020-10149, 2023-10252, 2024-10144
 
 **Docs**: /swiftui/preview(_:body:), /swiftui/preview(_:traits:_:body:), /swiftui/previewable(), /swiftui/previewmodifier

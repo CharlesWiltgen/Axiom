@@ -3,7 +3,7 @@
 
 Stacks, grids, outlines, and scroll enhancements, through the 27 cycle.
 
-**Spacing values are not shown here on purpose.** Every stack and grid takes `spacing:` as a `CGFloat?`, and omitting it yields system spacing — the correct default. Which container to use is a layout question (this file); how much space to put between things is a design question, answered in axiom-design (skills/hig.md). The one example below that passes an explicit value (the photo grid) says why.
+**Spacing values are not shown here on purpose.** `VStack`, `HStack` and the lazy stacks and grids take `spacing:` as a `CGFloat?` (`Grid` takes `horizontalSpacing:` and `verticalSpacing:`), and omitting it yields system spacing — the correct default. Which container to use is a layout question (this file); how much space to put between things is a design question, answered in axiom-design (skills/hig.md). The examples below that pass an explicit value (the photo grids and `containerRelativeFrame`) say why.
 
 ## Quick Decision
 
@@ -67,7 +67,7 @@ Render children only when visible. Use inside ScrollView.
 
 ```swift
 ScrollView {
-    LazyVStack(spacing: 0) {
+    LazyVStack {
         ForEach(items) { item in
             ItemRow(item: item)
         }
@@ -185,6 +185,8 @@ let columns = [GridItem(.adaptive(minimum: 150))]
 
 ## Part 3: Outlines
 
+**Platforms**: not watchOS or tvOS (`List(_:children:)`, `OutlineGroup`, `DisclosureGroup` and `.listStyle(.sidebar)` are all unavailable there).
+
 ### List with Hierarchical Data
 
 ```swift
@@ -241,15 +243,20 @@ let columns = [GridItem(.adaptive(minimum: 100), spacing: 2)]
 ScrollView {
     LazyVGrid(columns: columns, spacing: 2) {
         ForEach(photos) { photo in
-            AsyncImage(url: photo.thumbnailURL) { image in
-                image.resizable().aspectRatio(1, contentMode: .fill)
-            } placeholder: { Color.gray }
-            .aspectRatio(1, contentMode: .fill)
-            .clipped()
+            Color.gray
+                .aspectRatio(1, contentMode: .fit)   // square cell
+                .overlay {
+                    AsyncImage(url: photo.thumbnailURL) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: { Color.gray }
+                }
+                .clipped()
         }
     }
 }
 ```
+
+`image.resizable().aspectRatio(1, contentMode: .fill)` would stretch a non-square photo to 1:1. Size the cell, then let the image keep its own ratio.
 
 #### AsyncImage with a custom URLSession (OS27)
 
@@ -259,7 +266,7 @@ ScrollView {
 ScrollView {
     LazyVGrid(columns: columns, spacing: 2) {
         ForEach(photos) { photo in
-            AsyncImage(url: photo.thumbnailURL) { $0.resizable() } placeholder: { Color.gray }
+            AsyncImage(url: photo.thumbnailURL) { $0.resizable().scaledToFit() } placeholder: { Color.gray }
         }
     }
 }
@@ -310,7 +317,7 @@ List(selection: $selection) {
 | Grid <50 | No | Grid |
 | Grid 50+ | Yes | LazyVGrid/LazyHGrid |
 
-**Heavy rows (images, large payloads)**: through iOS 26 neither `LazyVStack` nor `List` frees a row's state after it scrolls away — keep the weight in a bounded store above the list. See `skills/layout-ref.md` (Lazy Container Gotchas).
+**Heavy rows (images, large payloads)**: through iOS 26 neither `LazyVStack` nor `List` frees a row's state until the user scrolls back over it — keep the weight in a bounded store above the list. See `skills/layout-ref.md` (Lazy Container Gotchas).
 
 **Cache GridItem arrays** — define outside body:
 
@@ -349,11 +356,11 @@ ScrollView(.horizontal) {
 
 ### containerRelativeFrame
 
-Size views relative to scroll container.
+Size views relative to scroll container. The `count:span:` form requires `spacing:`, and it must equal the stack's own spacing or the items won't fill the container evenly.
 
 ```swift
 ScrollView(.horizontal) {
-    LazyHStack {
+    LazyHStack(spacing: 16) {
         ForEach(cards) { card in
             CardView(card: card)
                 .containerRelativeFrame(.horizontal, count: 3, span: 1, spacing: 16)
@@ -570,7 +577,7 @@ Content not wrapped in `Section` automatically forms an implicit section, so `Fo
 
 ### ContainerValues + @Entry — Container-Specific Modifiers
 
-This is how `List` implements `.listRowSeparator(.hidden)`: a modifier that's only meaningful inside a specific container. Define one in two steps.
+Gives your container modifiers like `List`'s `.listRowSeparator(.hidden)`: applied to a child, meaningful only inside that container. Define one in two steps.
 
 #### Step 1 — Declare the Value
 
@@ -615,7 +622,7 @@ Container values differ from environment values and preferences in scope:
 - **Preferences** — flows up the entire hierarchy with merging
 - **Container values** — visible only to the **immediate** container; do not escape
 
-That bounded scope is the whole point — it's why `.listRowSeparator(.hidden)` doesn't accidentally affect a `LazyVStack` higher in the tree.
+That bounded scope is the whole point — a value set for your container can't affect a container higher in the tree.
 
 ### swipeActionsContainer() — Coordinate Swipe Actions in Custom Containers (OS27)
 
@@ -653,7 +660,7 @@ MessageRow(message)
 Both `swipeActionsContainer()` and the `onPresentationChanged:` overload are `@available(iOS 27, macOS 27, watchOS 27, visionOS 27, *)`, tvOS unavailable. Swipe actions outside `List` are new in 27, so gate and fall back to `List` (which coordinates on its own) or a custom drag (see `gestures.md`):
 
 ```swift
-if #available(iOS 27, *) {
+if #available(anyAppleOS 27, *) {
     ScrollView { LazyVStack { rows } }
         .swipeActionsContainer()
 } else {
@@ -663,7 +670,7 @@ if #available(iOS 27, *) {
 
 ### reorderable() — Drag-to-Reorder in Any Container (OS27)
 
-Before OS27, drag-to-reorder meant `List` + `.onMove`. The 27 cycle adds `.reorderable()` on a `ForEach` (any `DynamicViewContent`) plus `.reorderContainer(for:move:)` on the enclosing container, so reordering works in a `VStack`, grid, or custom layout — not just `List`:
+Before OS27, drag-to-reorder meant `List` + `.onMove`. The 27 cycle adds `.reorderable()` on a `ForEach` (any `DynamicViewContent`) plus `.reorderContainer(for:isEnabled:move:)` on the enclosing container, so reordering works in a `VStack`, grid, or custom layout — not just `List`:
 
 ```swift
 @State private var photos: [Photo] = loadPhotos()
@@ -681,7 +688,7 @@ var body: some View {
 }
 ```
 
-`.reorderable()` marks the items draggable; `.reorderContainer(for:move:)` receives a `ReorderDifference` (the item IDs + destination positions) you apply to your data. The system animates the placeholder. Use `.reorderable(collectionID:)` + the `in collectionID:` overload of `reorderContainer` to move items *between* collections. (Not tvOS.)
+`.reorderable()` marks the items draggable; the `move:` closure receives a `ReorderDifference` (`sources`, the item IDs, and one `destination`: before an ID, or the end) you apply to your data. The system animates the placeholder. Use `.reorderable(collectionID:)` + the `in collectionID:` overload of `reorderContainer` to move items *between* collections. (Not tvOS.)
 
 ### Anti-Patterns
 
@@ -690,12 +697,12 @@ var body: some View {
 | Custom container takes `[Data]` and `ViewBuilder` row closure (List-style) | Take a single `@ViewBuilder var content: Content` and use `ForEach(subviews:)` — supports static, dynamic, and mixed content |
 | Using `AnyView` to inspect children | Use `Subview` proxies via `Group(subviews:)` — preserves identity and modifiers |
 | Reading per-child config via `PreferenceKey` | Use `ContainerValues` + `@Entry` — bounded scope, no merging surprises |
-| Iterating `content as? Group` to count children | Use `Group(subviews:) { $0.count }` — works for any composition, not just literal `Group` |
+| Iterating `content as? Group` to count children | Read `subviews.count` inside `Group(subviews: content) { subviews in … }` — works for any composition, not just literal `Group` |
 | Section-aware container that drops headers/footers | Always check `section.header.isEmpty` and render header chrome conditionally |
 
 ### Performance
 
-`Subview` proxies are lazy — `Group(subviews:)` and `ForEach(subviews:)` resolve children on demand. For large datasets, embed your custom container inside a `ScrollView` + `LazyVStack` (or use `LazyVStack` itself as the layout) so resolution stays incremental.
+`SubviewsCollection` constructs subviews on demand, so access only the ones you need. For large datasets, make `LazyVStack` the container's own layout, inside a `ScrollView`. Putting a container whose body is a `VStack` inside an outer `LazyVStack` doesn't help: the outer stack sees one subview and loads it whole.
 
 ---
 
@@ -703,6 +710,6 @@ var body: some View {
 
 **WWDC**: 2020-10031, 2022-10056, 2023-10148, 2024-10144, 2024-10146, 2025-256, 2026-321
 
-**Docs**: /swiftui/lazyvstack, /swiftui/lazyvgrid, /swiftui/lazyhgrid, /swiftui/grid, /swiftui/outlinegroup, /swiftui/disclosuregroup, /swiftui/group/init(subviews:transform:), /swiftui/group/init(sections:transform:), /swiftui/foreach/init(subviews:content:), /swiftui/foreach/init(sections:content:), /swiftui/subview, /swiftui/sectionconfiguration, /swiftui/containervalues, /swiftui/creating-custom-container-views, /swiftui/view/swipeactionscontainer(), /swiftui/view/asyncimageurlsession(_:), /swiftui/dynamicviewcontent/reorderable(), /swiftui/view/reordercontainer(for:move:), /swiftui/reordering-items-in-lists-stacks-grids-and-custom-layouts
+**Docs**: /swiftui/lazyvstack, /swiftui/lazyvgrid, /swiftui/lazyhgrid, /swiftui/grid, /swiftui/outlinegroup, /swiftui/disclosuregroup, /swiftui/group/init(subviews:transform:), /swiftui/group/init(sections:transform:), /swiftui/foreach/init(subviews:content:), /swiftui/foreach/init(sections:content:), /swiftui/subview, /swiftui/sectionconfiguration, /swiftui/containervalues, /swiftui/creating-custom-container-views, /swiftui/view/swipeactionscontainer(), /swiftui/view/asyncimageurlsession(_:), /swiftui/dynamicviewcontent/reorderable(), /swiftui/view/reordercontainer(for:isenabled:move:), /swiftui/reordering-items-in-lists-stacks-grids-and-custom-layouts
 
 **Skills**: skills/layout.md, skills/layout-ref.md, skills/nav.md, skills/26-ref.md

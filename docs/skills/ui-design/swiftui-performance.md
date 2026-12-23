@@ -72,7 +72,7 @@ Questions you can ask your assistant that will draw from this skill:
 - Profiling the peak, not the memory gauge, when rows rebuild on scroll-back
 
 ### iOS 26 Framework Improvements
-- Lists that load 6× faster (macOS, 100,000+ items) and update 16× faster
+- Lists that load 6× faster and update up to 16× faster (macOS, 100,000+ items)
 - Fewer dropped frames during fast scrolling
 - Lazy loading inside nested `ScrollView`s
 

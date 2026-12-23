@@ -141,7 +141,7 @@ NavigationStack(path: $path) {
 
 #### Navigation Anti-Patterns
 
-- **Never mix `navigationDestination(for:)` and `NavigationLink(destination:)`** in the same NavigationStack hierarchy — causes undefined behavior
+- **Avoid mixing `NavigationLink(destination:)` into a stack you drive with a path** — the two compose, but view-destination pushes never appear in `path`, and pushing a value while one is on the stack pops every view destination first
 - **Register `navigationDestination(for:)` once per data type** — duplicates cause the wrong view to appear. SwiftUI logs `A navigationDestination for "Type" was declared earlier on the stack. Only the destination declared closest to the root view of the stack will be used.`
 
 #### Placement rules
@@ -212,7 +212,7 @@ path.append(recipe)
 #### Codable Support
 
 ```swift
-// NavigationPath is Codable when all values are Codable
+// path.codable is nil unless every value in the path is Codable
 @State private var path = NavigationPath()
 
 // Encode
@@ -231,13 +231,11 @@ NavigationSplitView creates multi-column layouts that adapt to device size.
 
 ### 2.1 Two-Column Layout
 
-#### Basic Two-Column (WWDC 2022, 10:40)
+#### Basic Two-Column
 
 ```swift
-struct MultipleColumns: View {
+struct TwoColumns: View {
     @State private var selectedCategory: Category?
-    @State private var selectedRecipe: Recipe?
-    @StateObject private var dataModel = DataModel()
 
     var body: some View {
         NavigationSplitView {
@@ -246,17 +244,17 @@ struct MultipleColumns: View {
             }
             .navigationTitle("Categories")
         } detail: {
-            if let recipe = selectedRecipe {
-                RecipeDetail(recipe: recipe)
+            if let selectedCategory {
+                CategoryView(category: selectedCategory)
             } else {
-                Text("Select a recipe")
+                Text("Select a category")
             }
         }
     }
 }
 ```
 
-### 2.2 Three-Column Layout
+### 2.2 Three-Column Layout (WWDC 2022, 10:40)
 
 Add a `content:` closure between sidebar and detail for a middle column:
 
@@ -326,12 +324,13 @@ Selection changes automatically translate to push/pop on iPhone.
 NavigationSplitView {
     List { ... }
 } detail: {
-    DetailView()
+    ZStack {
+        // On the background view in the detail column, not on the split view
+        HeroImage()
+            .backgroundExtensionEffect()  // Mirrors and blurs content outside safe area
+    }
 }
 // Sidebar automatically gets Liquid Glass appearance on iPad/macOS
-
-// Extend content behind glass sidebar
-.backgroundExtensionEffect()  // Mirrors and blurs content outside safe area
 ```
 
 ---
@@ -383,6 +382,9 @@ struct UseSceneStorage: View {
             if let data = data {
                 navModel.jsonData = data
             }
+        }
+        .onChange(of: navModel.selectedCategory) {
+            data = navModel.jsonData
         }
         .onChange(of: navModel.recipePath) {
             data = navModel.jsonData
@@ -538,8 +540,9 @@ TabView {
 ```swift
 @AppStorage("MyTabViewCustomization")
 private var customization: TabViewCustomization
+@State private var selection: AppTab = .watchNow  // your enum: Hashable
 
-TabView {
+TabView(selection: $selection) {
     Tab("Watch Now", systemImage: "play", value: .watchNow) {
         WatchNowView()
     }
@@ -695,7 +698,7 @@ TabView {
 //   NO tab has the .search role — NOT from omitting .tabViewSearchActivation.
 ```
 
-**iOS 26 morph gotcha**: `.onGeometryChange { ... }` *anywhere* in the TabView's subtree (on the body containing TabView, on TabView itself, or on any tab's content) breaks the `.search` role's morph on the **first** activation — the state write triggers a re-render during initial layout that the morph integration can't recover from. Subsequent activations work because state is cached. Same family as `.introspect(.navigationStack)` on the search tab (siteline/swiftui-introspect #499). Workaround: read width via `GeometryReader` *above* the TabView, or scope `.onGeometryChange` to a sibling outside the TabView's coordinate space. See `skills/nav-diag.md` Pattern 4e for full diagnosis and fixes.
+**iOS 26 morph gotcha**: `.onGeometryChange { ... }` *anywhere* in the TabView's subtree (on the body containing TabView, on TabView itself, or on any tab's content) breaks the `.search` role's morph on the **first** activation — the state write triggers a re-render during initial layout that the morph integration can't recover from. Subsequent activations work because state is cached. `.introspect(.navigationStack)` on the search tab also broke search-tab behavior in swiftui-introspect before 1.6.0, 26.3.0 and 27.2.0 (siteline/swiftui-introspect #499). Workaround: read width via `GeometryReader` *above* the TabView, or scope `.onGeometryChange` to a sibling outside the TabView's coordinate space. See `skills/nav-diag.md` Pattern 4e for full diagnosis and fixes.
 
 #### Dynamic Bottom Accessory
 
@@ -719,7 +722,7 @@ Reserve `tabViewBottomAccessory` for cross-tab content (playback, status). For t
 | `.tabViewCustomization($binding)` | TabView | — | Persist user tab arrangement |
 | `.tabViewSearchActivation(_:)` | TabView | — | Control search *activation timing* in the `.search` tab (`.searchTabSelection` = activate on tab selection). Optional; not tab scoping |
 | `.tabBarMinimizeBehavior(_:)` | TabView | — | Auto-hide on scroll |
-| `.tabViewBottomAccessory(isEnabled:content:)` | TabView | 26.1+ | Dynamic content below tab bar |
+| `.tabViewBottomAccessory(isEnabled:content:)` | TabView | 26.1+ | Show or hide the accessory above the tab bar (inline when the bar is minimized) |
 | `Tab(role: .prominent)` | — | 27+ | Prominent semantic tab role (OS27); joins `.search` |
 
 ### 5.9 Prominent Tab Role — `.prominent` (OS27)
@@ -735,7 +738,7 @@ TabView {
 }
 ```
 
-`.prominent` marks a tab for elevated system treatment (`@available(anyAppleOS 27.0)` — all platforms). Apple's reference is currently terse ("the prominent role"); confirm the exact rendering against WWDC 2026-269 and the SDK before relying on a specific appearance. Like `.search`, it's a *role* you pass to `Tab(role:)`, not a style modifier.
+`.prominent` marks a tab for elevated system treatment (`@available(anyAppleOS 27.0)` — all platforms). Per the SDK's doc comment, it "provides prominent visual treatment to one of the tabs in supported tab bars": only one tab can receive it, and when no tab is `.prominent`, a `.search` tab may get the treatment by default. Like `.search`, it's a *role* you pass to `Tab(role:)`, not a style modifier.
 
 ---
 
@@ -865,6 +868,7 @@ enum AppRoute: Hashable {
 
 // Router class manages navigation
 @Observable
+@MainActor
 class Router {
     var path = NavigationPath()
 
@@ -927,7 +931,8 @@ For larger apps, extract a `Coordinator` protocol with `associatedtype Route: Ha
 ### 7.4 Testing Navigation
 
 ```swift
-// Router is easily testable
+// Router is easily testable; the tests share its main-actor isolation
+@MainActor
 func testNavigateToRecipe() {
     let router = Router()
     let recipe = Recipe(name: "Apple Pie")
@@ -937,6 +942,7 @@ func testNavigateToRecipe() {
     XCTAssertEqual(router.path.count, 1)
 }
 
+@MainActor
 func testPopToRoot() {
     let router = Router()
     router.navigate(to: .category(.desserts))

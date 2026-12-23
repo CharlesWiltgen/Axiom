@@ -115,12 +115,13 @@ layout { content }
 | Configuration | Horizontal | Vertical |
 |--------------|------------|----------|
 | Full screen (any) | `.regular` | `.regular` |
-| 70% Split View | `.regular` | `.regular` |
-| 50% Split View | `.regular` | `.regular` |
-| 33% Split View | `.compact` | `.regular` |
+| 2/3 Split View, landscape | `.regular` | `.regular` |
+| 2/3 Split View, portrait | `.compact` | `.regular` |
+| 1/2 Split View, landscape | `.regular` on 12.9- and 13-inch, `.compact` on 11-inch and smaller | `.regular` |
+| 1/3 Split View | `.compact` | `.regular` |
 | Slide Over | `.compact` | `.regular` |
 
-**Key insight:** A native iPad app goes horizontally `.compact` only at about a third of the screen: 33% Split View or Slide Over.
+**Key insight:** A native iPad app can be horizontally `.compact` at half the screen, not just in a third: only the 12.9- and 13-inch iPads stay `.regular` in a 1/2 Split View.
 
 This table covers an app under its **native** iPad idiom. An iPhone app in a resizable window, whether through iPhone Mirroring on a Mac or as an iPhone-only app on iPad, keeps the `.phone` idiom, but its size classes follow the window. A wide window reports `.regular`, and system containers adapt on their own: a popover presents as a popover once there's room, and a sidebar-adaptable tab view set to prefer a sidebar shows one. Use size class for roomy-vs-constrained decisions and geometry (`onGeometryChange`) for finer breakpoints.
 

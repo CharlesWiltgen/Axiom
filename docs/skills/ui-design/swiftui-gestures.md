@@ -71,6 +71,6 @@ This page documents the `gestures` skill (in the `axiom-swiftui` suite), which y
 
 ## Resources
 
-**WWDC**: 2019-237, 2020-10043, 2021-10018
+**WWDC**: 2021-10018
 
 **Docs**: /swiftui/composing-swiftui-gestures, /swiftui/gesturestate, /swiftui/gesture, /swiftui/hoverphase

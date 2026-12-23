@@ -60,7 +60,7 @@ SwiftUI 26 includes major performance wins that benefit all apps automatically, 
 #### Massive gains for large lists
 
 - **6x faster loading** for lists of 100,000+ items on macOS
-- **16x faster updates** for large lists
+- **Up to 16x faster updates** for the same lists
 - **Even bigger gains** for larger lists
 - Improvements benefit **all platforms** (iOS, iPadOS, watchOS, not just macOS)
 
@@ -68,12 +68,11 @@ SwiftUI 26 includes major performance wins that benefit all apps automatically, 
 List(trips) { trip in // 100k+ items
     TripRow(trip: trip)
 }
-// Loads 6x faster, updates 16x faster on macOS
+// Loads 6x faster, updates up to 16x faster on macOS
 // All platforms benefit from performance improvements
 ```
 
 #### Impact on your app
-- Large datasets (10k+ items) see noticeable improvements
 - Filtering and sorting operations complete faster
 - Real-time updates to lists are more responsive
 - Benefits apps like file browsers, contact lists, data tables
@@ -138,14 +137,12 @@ These lanes are covered in detail in the next section.
 
 ### Performance Improvement Summary
 
-#### Automatic wins (recompile only)
+#### Automatic wins (no code changes)
 - ✅ 6x faster list loading (100k+ items, macOS)
-- ✅ 16x faster list updates (macOS)
+- ✅ Up to 16x faster list updates (macOS)
 - ✅ Reduced dropped frames during scrolling
 - ✅ Improved frame scheduling on iOS/macOS
 - ✅ Nested ScrollView lazy loading optimization
-
-**No code changes required** — the improvements come with the current SDK.
 
 **Cross-reference** SwiftUI 26 Features (`skills/26-ref.md`) — Comprehensive guide to all iOS 26 SwiftUI changes
 
@@ -153,9 +150,9 @@ These lanes are covered in detail in the next section.
 
 ## Lazy Container Memory Changed in the 27 Cycle
 
-Through iOS 26, a lazy container never frees a row's state once it has been created — footprint grows with rows *visited*, not rows visible. Measured over an 800-row scroll with 100 KB per row: **+95 MB on iOS 26.5, +1.5 MB on iOS 27.0**, same binary. `List` is no better on 26 (+88 MB); it releases only when you scroll back over the region.
+Through iOS 26, a lazy container keeps a row's state after the row scrolls away, and frees it only when you scroll back over that region — so on the way down, footprint grows with rows *visited*, not rows visible. Measured over an 800-row scroll with 100 KB per row: **+95 MB on iOS 26.5, +1.5 MB on iOS 27.0**, same binary. `List` is no better on 26 (+88 MB), and it too releases only on the way back.
 
-Two consequences when you are profiling:
+Three consequences when you are profiling:
 
 - **Growing footprint while scrolling on iOS 26 is not a leak.** The memory is reachable and owned by the live container, so leak detection has nothing to report. Look for heavy payloads in per-row `@State`/`@StateObject`, not for retain cycles.
 - **A list that "forgets" on iOS 27 is the same mechanism from the other side.** Row state is destroyed once the user scrolls a few screens away, so a bug filed as "our expanded rows collapse themselves" is an eviction symptom, not a state-management bug. It arrives without a rebuild — the same source linked against the 26.5 SDK evicts identically on the 27 runtime, so already-shipped binaries change behavior on OS update.
@@ -213,11 +210,14 @@ Reading it:
 
 ### Template Contents
 
-The SwiftUI template includes three instruments:
+The SwiftUI template includes four instruments:
 
-1. **SwiftUI Instrument** (NEW) — Identifies performance issues in SwiftUI code
+1. **SwiftUI** — Identifies performance issues in SwiftUI code (OS 26 and later on every platform)
 2. **Time Profiler** — Shows CPU work samples over time
-3. **Hangs and Hitches** — Tracks app responsiveness
+3. **Hangs** — Tracks an unresponsive main thread
+4. **Hitches** — Tracks frames that miss their deadline
+
+Xcode 27.3 removed the older View Body and View Properties instruments; use SwiftUI instead.
 
 ### SwiftUI Instrument Track Lanes
 
@@ -502,6 +502,7 @@ var body: some View {
 AppKit has no `UIImage`, and a file or `Data` needn't become one: ImageIO downsamples while decoding, on every platform. `@concurrent` is what takes it off the main actor.
 
 ```swift
+import Foundation
 import ImageIO
 
 @concurrent
@@ -551,7 +552,7 @@ Headless: record the same interaction with `xcprof` and compare the view's `upda
 Even if individual updates are fast, **too many updates add up**:
 
 ```
-100 fast updates × 2ms each = 200ms total
+100 fast updates × 0.2ms each = 20ms total
 → Misses 16.67ms frame deadline
 → Hitch
 ```
@@ -622,7 +623,7 @@ struct OnOffView: View {
 
 **Selecting nodes**:
 - Click **State change node** → See backtrace of where value was updated
-- Click **View body node** → See which views updated and why
+- Click **View body node** → See its details in the inspector; its incoming arrows show what caused the update
 
 **Accessing graph**:
 1. Detail pane → Expand hierarchy to find view
@@ -635,7 +636,7 @@ struct OnOffView: View {
 ```swift
 @Observable
 class ModelData {
-    var favoritesCollection: Collection // Contains array of favorites
+    var favoritesCollection = Collection() // Your model type; contains array of favorites
 
     func isFavorite(_ landmark: Landmark) -> Bool {
         favoritesCollection.landmarks.contains(landmark) // ❌ Depends on whole array
@@ -731,8 +732,9 @@ struct LandmarkListItemView: View {
 Identity is what SwiftUI uses to decide whether a view is the *same* view between two updates. State, `onAppear`, and diffing all hang off it, so identity is not a knob you sprinkle on a hot view.
 
 **Keep it stable**:
-- Give `ForEach` one identity per element: an `Identifiable` element type, or a stable key path such as `id: \.id`. The `Range` (`.init(0..<10)`) and `Identifiable` overloads need no `id:` at all.
-- Identities that change whenever the data changes destroy and recreate the views that were meant to update — `ForEach(items.indices, id: \.self)` over a list that reorders, `id: \.self` over a value type built fresh in `body`, or a `UUID()` computed in `body` and passed to `.id()`.
+- Give `ForEach` one identity per element: an `Identifiable` element type, or a stable key path such as `id: \.id`. The `Identifiable` overload needs no `id:`, and neither does the `Range` overload when both bounds are integer literals (`ForEach(0..<10)`). `ForEach(0..<items.count)` compiles with the warning "non-constant range: argument must be an integer literal", because that overload doesn't track a range that changes: iterate the items, or pass an explicit `id:`.
+- Identities that change whenever the data changes destroy and recreate the views that were meant to update — `id: \.self` over a struct whose fields change, or a `UUID()` computed in `body` and passed to `.id()`.
+- An identity tied to position is the opposite mistake: with `ForEach(items.indices, id: \.self)` over a list that reorders, `@State` stays with the slot, not with the element that moved.
 
 **What `.id()` does**:
 - A constant `.id("stable-key")` changes nothing. The view re-runs its body exactly as often as the same view with no `.id()` at all.
@@ -807,9 +809,8 @@ struct ContentView: View {
 ```
 
 **Why it's bad**:
-- Environment change triggers checks in **all child views**
-- Scrolling = 60+ updates/second
-- Massive performance hit
+- Every change makes **each descendant that reads any environment value** check whether its value changed, and re-runs the bodies that read `scrollOffset`
+- Scrolling = 60+ updates/second, so those checks repeat on every frame
 
 **✅ Better approach**:
 ```swift
@@ -878,7 +879,7 @@ struct ContentView: View {
 When performance issues appear in production, you face competing pressures:
 - **Engineering manager**: "Fix it ASAP"
 - **VP of Product**: "Users have been complaining for hours"
-- **Deployment window**: 6 hours before next App Store review window
+- **Deployment window**: 6 hours left to submit a fix
 - **Temptation**: Quick fix (add `.compositingGroup()`, disable animation, simplify view)
 
 **The issue**: A quick fix based on a guess burns your deployment window. You ship something you cannot verify, and App Store review means you cannot take it back quickly.
@@ -888,9 +889,9 @@ When performance issues appear in production, you face competing pressures:
 If you hear ANY of these under deadline pressure, **STOP and use SwiftUI Instrument**:
 
 - ❌ **"Just add .compositingGroup()"** – Without profiling, you don't know if this helps
-- ❌ **"We can roll back if it doesn't work"** – App Store review takes 24 hours; rollback isn't fast
+- ❌ **"We can roll back if it doesn't work"** – There's no rollback: the old code ships again only as a new build through App Review, and Apple says at least 50% of submissions are reviewed within 24 hours and 90% within 48
 - ❌ **"Other apps use this pattern"** – Doesn't mean it solves YOUR specific problem
-- ❌ **"Users will accept degradation for now"** – Once shipped, you're committed for 24 hours
+- ❌ **"Users will accept degradation for now"** – Once shipped, you're committed until the next build clears review
 - ❌ **"We don't have time to profile"** – You have less time if you guess wrong
 
 ### One SwiftUI Instrument Recording (25-Minute Protocol)
@@ -918,21 +919,21 @@ Under production pressure, one good diagnostic recording beats random fixes:
 
 #### Option A: Guess and Pray
 - Time to implement: 30 min
-- Time to deploy: 20 min
-- Time to learn it failed: 24 hours (next App Store review)
-- Total delay: 24 hours minimum
-- User suffering: Continues through deployment window
+- Time to submit: 20 min, plus an App Review
+- Time to learn it failed: after users install it
+- Total delay: a second fix and a second App Review
+- User suffering: Continues through both reviews
 
 #### Option B: One SwiftUI Instrument Recording
 - Time to diagnose: 25 min
 - Time to apply targeted fix: 20 min
 - Time to verify: 5 min
-- Time to deploy: 20 min
-- Total time: 70 minutes
-- User suffering: Stopped after 2 hours instead of 26+ hours
+- Time to submit: 20 min, plus an App Review
+- Total time: 70 minutes of work
+- User suffering: Stops after one review instead of two
 
 **Time cost of being wrong**:
-- A: 24-hour delay + reputational damage + users suffering
+- A: a second review cycle + reputational damage + users suffering
 - B: 70 minutes + you know the actual problem + confidence in the fix
 
 ### Real-World Example: Tab Transition Sluggishness
@@ -949,7 +950,7 @@ Junior suggests: "Add .compositingGroup() to TabView"
 You: "Sure, let's try it"
 Result: Ships without profiling
 Outcome: Doesn't fix issue (compositing wasn't the problem)
-Next: 24 hours until next deploy window
+Next: another fix, and another App Review
 VP update: "Users still complaining"
 ```
 
@@ -961,7 +962,7 @@ VP update: "Users still complaining"
 Cause & Effect Graph shows ProductList rebuilding entire grid unnecessarily.
 Applying the dependency fix - per-item view models instead of one shared collection"
 [25 minutes to implement and test]
-"Deployed at 70 minutes. Verified with Instruments. Tab transitions now smooth."
+"Submitted at 70 minutes. Verified with Instruments. Tab transitions now smooth."
 ```
 
 ### When to Accept the Pressure (And Still be Right)
@@ -998,7 +999,7 @@ This shows:
 "SwiftUI Instrument showed ProductGridView was the bottleneck.
 Applied the dependency fix, but performance didn't improve as expected.
 Root cause is deeper than expected. Requiring architectural change.
-Shipping animation disable (.animation(nil) on TabView) as mitigation.
+Shipping animation disable (.transaction { $0.animation = nil } on TabView) as mitigation.
 Proper fix queued for next release cycle."
 ```
 
@@ -1036,18 +1037,20 @@ This is different from guessing:
 // ❌ Shared dependency
 @Observable
 class ListViewModel {
-    var items: [Item] // All views depend on whole array
+    var items: [Item] = [] // All views depend on whole array
 }
 
 // ✅ Granular dependencies
 @Observable
 class ListViewModel {
-    private(set) var itemViewModels: [Item.ID: ItemViewModel]
+    private(set) var itemViewModels: [Item.ID: ItemViewModel] = [:]
 }
 
 @Observable
 class ItemViewModel {
     var item: Item // Each view depends only on its item
+
+    init(item: Item) { self.item = item }
 }
 ```
 
@@ -1072,7 +1075,7 @@ struct MyView: View {
 // ✅ Compute in model
 @Observable
 class ViewModel {
-    var data: [Int] {
+    var data: [Int] = [] {
         didSet {
             maxValue = data.max() ?? 0 // Compute once when data changes
         }
@@ -1102,7 +1105,7 @@ struct MyView: View {
 var body: some View {
     let formatter = DateFormatter()
     formatter.dateStyle = .short
-    Text(formatter.string(from: date))
+    return Text(formatter.string(from: date))
 }
 
 // ✅ Reuse formatter
@@ -1202,8 +1205,3 @@ Problem likely elsewhere:
 3. **Careful with environment** — Don't store frequently-changing values
 4. **Profile early and often** — Use Instruments during development, not just when problems arise
 5. **Greatest takeaway**: **Ensure your view bodies update quickly and only when needed to achieve great SwiftUI performance**
-
----
-
-**Xcode**: 26+
-**Platforms**: not watchOS/tvOS

@@ -39,7 +39,7 @@ Questions you can ask your assistant that will draw from this reference:
 - Initialization with and without a path binding
 - Value-based `NavigationLink`
 - `navigationDestination(for:)` for one or several types, and where to place it
-- Anti-patterns: mixing `NavigationLink(destination:)` with `navigationDestination(for:)`, duplicate registrations
+- Pitfalls: what happens to the path when you mix `NavigationLink(destination:)` with `navigationDestination(for:)`, and duplicate registrations
 
 ### NavigationPath
 - Typed array vs type-erased `NavigationPath`
