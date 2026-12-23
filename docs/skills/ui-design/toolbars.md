@@ -78,7 +78,7 @@ Questions you can ask your assistant that will draw from this skill:
 ### Anti-Patterns Prevented
 
 - `.toolbar` on a standalone view on iOS and iPadOS, whose items silently disappear without a navigation container
-- A conditional `if` inside `.toolbar`, which rebuilds the whole toolbar on state change and causes flicker
+- A conditional `if` inside `.toolbar`, which swaps one item for another on state change, so the button pops and loses any state or focus inside it
 - Two `.primaryAction` items on one surface, which violates the HIG and leaves neither standing out
 - A regular `Spacer()` between separate `ToolbarItem`s, which isn't toolbar content and doesn't compile; use `ToolbarSpacer`
 - `id:` on items without `.toolbar(id:)` on the parent, which leaves the customization sheet empty

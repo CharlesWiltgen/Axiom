@@ -22,7 +22,7 @@ Use when you're experiencing:
 - Pushing certain types shows a yellow warning triangle instead of the destination, with no crash
 - Crash decoding restored navigation state at launch
 - Sidebar missing or a blank detail view on iPad
-- Search tab doesn't morph from its tab icon on first activation (iOS 26)
+- Search tab doesn't morph from its tab icon on first activation (iOS 26.0)
 
 ## Example Prompts
 
@@ -44,7 +44,7 @@ Your assistant guides you through three steps.
 | Link tap does nothing | Link outside the `NavigationStack`, or missing destination |
 | Works for some types, not others | Destination registered for the wrong type; for a `NavigationLink(value:)` the console logs "no matching navigationDestination", while `path.append` shows a yellow warning triangle and logs nothing |
 | Push, then immediate pop | Path recreated on every render |
-| Deep link fails on cold start | Timing or lifecycle issue |
+| Deep link fails on cold start | The link arrives before the data it needs has loaded |
 | State lost on tab switch | One `NavigationStack` shared across tabs |
 | State lost on background | No persistence mechanism |
 | Blank detail on iPad | No default detail view in a `NavigationSplitView` |
@@ -63,8 +63,8 @@ Before changing code:
 Your assistant applies the fix pattern for your symptom:
 - **Patterns 1a–1c** – Link and destination issues: link outside the stack, destination in a lazy container, type mismatch
 - **Patterns 2a and 2d** – Unexpected pops: path recreation, and path changes off the main actor
-- **Patterns 3a and 3c** – Deep linking: threading and timing, and path construction order
-- **Patterns 4a, 4b, and 4e** – Tabs and state loss: a stack shared across tabs, no persistence, and the iOS 26 search-tab morph
+- **Patterns 3a and 3c** – Deep linking: links lost on a cold start, and path construction order
+- **Patterns 4a, 4b, and 4e** – Tabs and state loss: a stack shared across tabs, no persistence, and the iOS 26.0 search-tab morph
 - **Patterns 5b and 5c** – Missing destination registration, and crashes decoding restored state
 - **Patterns 6a–6c** – `NavigationSplitView` sidebar, detail, and iPad adaptation issues
 
@@ -99,17 +99,18 @@ var body: some View {
 
 ### Deep Link Cold Start
 
+A link can arrive before your data has loaded, so the lookup finds nothing and the link is dropped. Keep the link until the data is ready. The `NavigationStack` itself doesn't need to be on screen yet.
+
 ```swift
-// Queue deep links until NavigationStack ready
 @State private var pendingDeepLink: URL?
-@State private var isReady = false
 
 .onOpenURL { url in
-    if isReady {
-        handleDeepLink(url)
-    } else {
-        pendingDeepLink = url  // Process in onAppear
-    }
+    pendingDeepLink = url
+    openPendingDeepLink()  // Does nothing until the data has loaded
+}
+.task {
+    await store.load()
+    openPendingDeepLink()
 }
 ```
 

@@ -757,7 +757,8 @@ only when we hit a real limitation."
 | Symptom | Likely Cause | Pattern |
 |---------|--------------|---------|
 | Navigation doesn't respond to taps | NavigationLink outside NavigationStack | Check hierarchy |
-| Double navigation on tap | Button wrapping NavigationLink | Remove Button wrapper |
+| Double navigation on tap | Tap gesture on a NavigationLink also appends to the path | Keep the link or the append, not both |
+| Button action or navigation doesn't run on tap | Button wrapping NavigationLink: a `List` or `Form` row runs only the button's action, elsewhere tapping the link runs only the link | Use a NavigationLink, or a Button that appends to the path |
 | State lost on tab switch | Shared NavigationStack across tabs | Pattern 4 |
 | State lost on background | No SceneStorage | Pattern 6 |
 | Deep link shows wrong screen | Path built in wrong order | Pattern 1b |

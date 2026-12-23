@@ -62,7 +62,7 @@ Questions you can ask your assistant that will draw from this reference:
 - `navigationSubtitle(_:)`, `.badge()` on toolbar items, monochrome icons, scroll edge blur
 - Bottom-aligned search fields (with the `.sidebar` placement escape hatch)
 - `searchToolbarBehavior(.minimize)`
-- Search tab with `Tab(role: .search)`, and the `.onGeometryChange` bug that breaks its morph
+- Search tab with `Tab(role: .search)`, and the iOS 26.0 `.onGeometryChange` bug that breaks its morph
 - `.glassEffect()`, `GlassEffectContainer`, `glassEffectID(_:in:)`, sheet morphing
 - Button changes: `.glass` / `.glassProminent` styles, `Button(role: .close)` / `.confirm`, `buttonSizing(_:)`, `.controlSize(.extraLarge)`
 
