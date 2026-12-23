@@ -38,7 +38,7 @@ Maps your security and privacy posture (Privacy Manifest presence, credential st
 
 ### Medium (Best Practices)
 - **Missing SSL pinning** for sensitive endpoints (payments, health, enterprise)
-- **Weak Keychain ACL** – Tokens with `.kSecAttrAccessibleAlways` or `.AfterFirstUnlock` instead of `.WhenUnlockedThisDeviceOnly`
+- **Weak Keychain ACL** – Tokens stored with `kSecAttrAccessibleAlways`, or with `kSecAttrAccessibleAfterFirstUnlock` when nothing reads them in the background, instead of `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`
 - **Unused entitlements** – Expanded attack surface (Keychain sharing, App Groups, iCloud, HealthKit claimed but not used)
 - **Missing snapshot protection** – Task switcher snapshot exposes sensitive screens
 - **Raw user IDs in analytics** – PII sent to third-party services

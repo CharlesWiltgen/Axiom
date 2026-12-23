@@ -59,9 +59,9 @@ func SecItemAdd(_ attributes: CFDictionary, _ result: UnsafeMutablePointer<CFTyp
 
 **`attributes` dictionary accepts**: Item class + item attributes + value properties + return type properties.
 
-Does NOT accept search properties (`kSecMatch*`). Providing `kSecMatchLimit` in an add query is an error.
+Does NOT support search properties (`kSecMatch*`).
 
-**`result`**: Pass `nil` if you don't need the added item back. Pass a pointer to receive the item in the format specified by `kSecReturn*` keys. Pass `nil` in most cases — requesting the result back forces an extra read.
+**`result`**: Pass `nil` if you don't need the added item back. Pass a pointer to receive the item in the format specified by `kSecReturn*` keys.
 
 ### SecItemCopyMatching
 
@@ -69,9 +69,9 @@ Does NOT accept search properties (`kSecMatch*`). Providing `kSecMatchLimit` in 
 func SecItemCopyMatching(_ query: CFDictionary, _ result: UnsafeMutablePointer<CFTypeRef?>?) -> OSStatus
 ```
 
-**`query` dictionary accepts**: Item class + item attributes + search properties + return type properties.
+**`query` dictionary accepts**: Item class + item attributes + search properties + return type properties + a reference (`kSecValueRef` or `kSecValuePersistentRef`).
 
-Does NOT accept value properties (`kSecValueData`) as search criteria.
+Does NOT accept `kSecValueData` as a search criterion.
 
 **`result`**: The type depends on which `kSecReturn*` keys are set:
 - `kSecReturnData` alone → `CFData`
@@ -79,7 +79,9 @@ Does NOT accept value properties (`kSecValueData`) as search criteria.
 - `kSecReturnRef` alone → `SecKey` / `SecCertificate` / `SecIdentity`
 - `kSecReturnPersistentRef` alone → `CFData` (persistent reference)
 - Multiple `kSecReturn*` keys → `CFDictionary` containing requested types
-- `kSecMatchLimit = kSecMatchLimitAll` → `CFArray` of the above
+- `kSecMatchLimit` above 1 or `kSecMatchLimitAll` → `CFArray` of the above
+
+For password items, `kSecReturnData` can't be combined with `kSecMatchLimitAll`: fetch attributes or persistent references first, then read each secret.
 
 ### SecItemUpdate
 
@@ -87,7 +89,7 @@ Does NOT accept value properties (`kSecValueData`) as search criteria.
 func SecItemUpdate(_ query: CFDictionary, _ attributesToUpdate: CFDictionary) -> OSStatus
 ```
 
-**`query` dictionary accepts**: Item class + item attributes + search properties. Used to find items to update.
+**`query` dictionary accepts**: Item class + item attributes + a reference (`kSecValueRef` or `kSecValuePersistentRef`). Used to find items to update; every match is updated. Leave out `kSecMatch*` (see Search Properties).
 
 **`attributesToUpdate` dictionary accepts**: Item attributes + value properties. These are applied to matched items. Does NOT accept item class or search properties.
 
@@ -99,9 +101,9 @@ Updating `kSecValueData` replaces the stored secret. Updating attributes (e.g., 
 func SecItemDelete(_ query: CFDictionary) -> OSStatus
 ```
 
-**`query` dictionary accepts**: Item class + item attributes + search properties.
+**`query` dictionary accepts**: Item class + item attributes + a reference (`kSecValueRef` or `kSecValuePersistentRef`). Leave out `kSecMatch*` (see Search Properties).
 
-On macOS, deletes ALL matching items by default (implicit `kSecMatchLimitAll`). On iOS, also deletes all matches. There is no confirmation — deletion is immediate.
+Deletes ALL matching items by default (implicit `kSecMatchLimitAll`). The macOS file-based keychain is the exception: it defaults to `kSecMatchLimitOne` and deletes a single match. There is no confirmation — deletion is immediate.
 
 ---
 
@@ -167,7 +169,7 @@ X.509 certificates. Typically managed by the system, not app code.
 
 ### kSecClassKey
 
-Cryptographic keys (RSA, EC, AES). Used for encryption, signing, key agreement.
+Cryptographic keys (RSA and EC; symmetric key types such as `kSecAttrKeyTypeAES` are macOS only). Used for encryption, signing, key agreement.
 
 | Attribute | Key | Type |
 |-----------|-----|------|
@@ -178,8 +180,8 @@ Cryptographic keys (RSA, EC, AES). Used for encryption, signing, key agreement.
 | Key Size in Bits | `kSecAttrKeySizeInBits` | `CFNumber` |
 | Effective Key Size | `kSecAttrEffectiveKeySize` | `CFNumber` |
 | Permanent | `kSecAttrIsPermanent` | `CFBoolean` |
-| Sensitive | `kSecAttrIsSensitive` | `CFBoolean` |
-| Extractable | `kSecAttrIsExtractable` | `CFBoolean` |
+| Sensitive | `kSecAttrIsSensitive` | `CFBoolean` (macOS only) |
+| Extractable | `kSecAttrIsExtractable` | `CFBoolean` (macOS only) |
 | Label | `kSecAttrLabel` | `CFString` |
 | Access Group | `kSecAttrAccessGroup` | `CFString` |
 | Synchronizable | `kSecAttrSynchronizable` | `CFBoolean` |
@@ -187,9 +189,9 @@ Cryptographic keys (RSA, EC, AES). Used for encryption, signing, key agreement.
 
 ### kSecClassIdentity
 
-A digital identity is a certificate paired with its private key. Not a distinct storage class — the system synthesizes it from a matching certificate and key. You cannot add a `kSecClassIdentity` item directly; add the certificate and key separately. Queries return an identity when both halves share the same `kSecAttrPublicKeyHash`.
+A digital identity is a certificate paired with its private key. Not a distinct storage class — the system synthesizes it from a matching certificate and key. You can add a `SecIdentity` with `kSecValueRef`, but the keychain stores its certificate and private key as separate items. Queries return an identity when the certificate's `kSecAttrPublicKeyHash` matches the private key's `kSecAttrApplicationLabel`, so adding or deleting either half can create or remove an identity.
 
-See Quinn "The Eskimo!"'s technote: "SecItem: Pitfalls and Best Practices" (forums/thread/724013) — digital identities are a virtual join, not a stored item.
+See Quinn "The Eskimo!"'s Apple Developer Forums post "SecItem: Pitfalls and Best Practices" (thread/724013) — digital identities are a virtual join, not a stored item.
 
 ---
 
@@ -200,10 +202,12 @@ Each keychain item is uniquely identified by a subset of its attributes. Adding 
 | Class | Primary Key Attributes |
 |-------|----------------------|
 | Generic Password | `kSecAttrService` + `kSecAttrAccount` + `kSecAttrAccessGroup` + `kSecAttrSynchronizable` |
-| Internet Password | `kSecAttrServer` + `kSecAttrPort` + `kSecAttrProtocol` + `kSecAttrAuthenticationType` + `kSecAttrPath` + `kSecAttrAccount` + `kSecAttrAccessGroup` + `kSecAttrSynchronizable` |
+| Internet Password | `kSecAttrServer` + `kSecAttrPort` + `kSecAttrProtocol` + `kSecAttrAuthenticationType` + `kSecAttrSecurityDomain` + `kSecAttrPath` + `kSecAttrAccount` + `kSecAttrAccessGroup` + `kSecAttrSynchronizable` |
 | Certificate | `kSecAttrCertificateType` + `kSecAttrIssuer` + `kSecAttrSerialNumber` + `kSecAttrAccessGroup` + `kSecAttrSynchronizable` |
 | Key | `kSecAttrApplicationLabel` + `kSecAttrApplicationTag` + `kSecAttrKeyType` + `kSecAttrKeySizeInBits` + `kSecAttrEffectiveKeySize` + `kSecAttrKeyClass` + `kSecAttrAccessGroup` + `kSecAttrSynchronizable` |
-| Identity | N/A (virtual join of certificate + key) |
+| Identity | Same as Certificate (virtual join of certificate + key) |
+
+`kSecAttrAccessGroup` applies on macOS only with `kSecUseDataProtectionKeychain` or `kSecAttrSynchronizable` set to `true`.
 
 **Consequence**: If you store tokens for multiple users under the same `kSecAttrService` without unique `kSecAttrAccount` values, `SecItemAdd` returns `errSecDuplicateItem` for the second user.
 
@@ -232,7 +236,7 @@ Each keychain item is uniquely identified by a subset of its attributes. Adding 
 | `kSecAttrAccessGroup` | `CFString` | All classes |
 | `kSecAttrSynchronizable` | `CFBoolean` | All classes |
 
-`kSecAttrAccessible` and `kSecAttrAccessControl` are mutually exclusive. Setting both is an error — `kSecAttrAccessControl` includes an accessibility level in its creation.
+Set `kSecAttrAccessible` or `kSecAttrAccessControl`, not both — `kSecAttrAccessControl` already includes an accessibility level. On macOS, `kSecAttrAccessible` requires the data protection keychain. Choose `kSecAttrAccessControl` at add time: `SecItemUpdate` can change an item's `kSecAttrAccessible`, but not its `kSecAttrAccessControl`.
 
 ### Token Attributes
 
@@ -255,7 +259,7 @@ Each keychain item is uniquely identified by a subset of its attributes. Adding 
 
 ## Search Properties
 
-Used in `SecItemCopyMatching`, `SecItemUpdate` (query parameter), and `SecItemDelete` queries.
+Use these in `SecItemCopyMatching` queries. Apple's documentation also allows them in `SecItemUpdate` and `SecItemDelete` queries, but its open-source implementation doesn't support them there with the data protection keychain: iOS returns `errSecParam`, and macOS drops most of them, `kSecMatchLimit` included, so a delete with `kSecMatchLimitOne` still deletes every match. Only the macOS file-based keychain uses them in those calls.
 
 | Constant | Type | Purpose |
 |----------|------|---------|
@@ -269,9 +273,12 @@ The default depends on context and is a common source of bugs:
 | Function | Default | Behavior |
 |----------|---------|----------|
 | `SecItemCopyMatching` | `kSecMatchLimitOne` | Returns first match |
-| `SecItemDelete` | All matches | Deletes every matching item |
+| `SecItemUpdate` | `kSecMatchLimitAll` | Updates every matching item |
+| `SecItemDelete` | `kSecMatchLimitAll` | Deletes every matching item |
 
-Always set `kSecMatchLimit` explicitly in `SecItemCopyMatching` to make intent clear. For `SecItemDelete`, omitting `kSecMatchLimit` deletes all matches — this is by design, not a bug.
+The macOS file-based keychain always defaults to `kSecMatchLimitOne`, including for `SecItemDelete`.
+
+Always set `kSecMatchLimit` explicitly in `SecItemCopyMatching` to make intent clear. For `SecItemDelete`, narrow the query with every primary key attribute instead of relying on a limit.
 
 ---
 
@@ -304,7 +311,7 @@ When multiple `kSecReturn*` keys are `true`, the result is a `CFDictionary` with
 - `kSecValuePersistentRef` → the persistent ref
 - Plus all attribute keys if `kSecReturnAttributes` is `true`
 
-When `kSecMatchLimitAll` is set, the result is a `CFArray` of the above.
+With `kSecMatchLimitAll` or a limit above 1, the result is a `CFArray` of the above.
 
 ---
 
@@ -320,7 +327,7 @@ Used to provide or extract values in add, query, and update dictionaries.
 
 ### Behavior Per Operation
 
-| Property | SecItemAdd | SecItemCopyMatching | SecItemUpdate |
+| Property | SecItemAdd | Query dictionary (CopyMatching, Update, Delete) | `attributesToUpdate` |
 |----------|------------|---------------------|---------------|
 | `kSecValueData` | Sets the secret | Not valid as search criteria | Replaces the secret |
 | `kSecValueRef` | Adds the referenced object | Finds by reference | Not valid |
@@ -332,21 +339,25 @@ Used to provide or extract values in add, query, and update dictionaries.
 
 Controls when keychain items are readable. Set via `kSecAttrAccessible`.
 
-| Constant | Available When | Survives Backup | Syncs via iCloud |
+| Constant | Available When | Migrates to a New Device via Backup | Can Sync via iCloud |
 |----------|---------------|-----------------|------------------|
-| `kSecAttrAccessibleWhenUnlocked` | Device unlocked | Yes | Yes (default) |
-| `kSecAttrAccessibleAfterFirstUnlock` | After first unlock until reboot | Yes | Yes |
-| `kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly` | Device unlocked + passcode set | No | No |
+| `kSecAttrAccessibleWhenUnlocked` | Device unlocked | Password-encrypted Finder or iTunes backups only | Yes |
+| `kSecAttrAccessibleAfterFirstUnlock` | After first unlock until reboot | Password-encrypted Finder or iTunes backups only | Yes |
+| `kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly` | Device unlocked + passcode set | No (never backed up) | No |
 | `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` | Device unlocked | No | No |
 | `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` | After first unlock until reboot | No | No |
 
+iCloud Backup restores the keychain only to the device it came from, so it doesn't carry a token to a new iPhone.
+
+Items sync only when `kSecAttrSynchronizable` is `true`.
+
 **Default**: `kSecAttrAccessibleWhenUnlocked` for new items.
 
-**`ThisDeviceOnly` variants**: Item is not included in encrypted backups and does not sync via iCloud Keychain. Use for device-bound secrets (biometric-gated tokens, Secure Enclave keys).
+**`ThisDeviceOnly` variants**: Item can be restored only to the device that made the backup, and does not sync via iCloud Keychain. Use for device-bound secrets (biometric-gated tokens, Secure Enclave keys).
 
 **`WhenPasscodeSetThisDeviceOnly`**: Item is deleted if the user removes their passcode. Use for secrets that must not survive passcode removal.
 
-**`AfterFirstUnlock`**: Available in the background after the user unlocks once post-reboot. Required for background fetch, push notification handlers, and background URLSession completions.
+**`AfterFirstUnlock`**: Available while locked, once the user unlocks after a reboot. Use for items read by background fetch, push notification handlers, and background URLSession completions. Still handle `errSecInteractionNotAllowed`: an app can run before first unlock.
 
 **Deprecated** (do not use): `kSecAttrAccessibleAlways`, `kSecAttrAccessibleAlwaysThisDeviceOnly`.
 
@@ -366,7 +377,7 @@ Fine-grained access control for keychain items. Created with `SecAccessControlCr
 | `.devicePasscode` | Device passcode required |
 | `.privateKeyUsage` | Required for Secure Enclave key signing operations |
 | `.applicationPassword` | App-provided password (in addition to other factors) |
-| `.companion` | Paired companion device (Apple Watch) can satisfy authentication |
+| `.companion` | Paired companion device can satisfy authentication (Apple Watch for a Mac app; Mac or Vision Pro for an iPhone app) |
 | `.or` | Combine flags with logical OR (any one satisfies) |
 | `.and` | Combine flags with logical AND (all must satisfy) |
 
@@ -418,7 +429,7 @@ Pre-evaluate biometrics with `LAContext`, then pass the context to the keychain 
 `evaluatePolicy` hands the app only a success/failure Bool — never biometric data. A Bool check is app-side logic; for a secret, store it with a `SecAccessControl` flag so the Secure Enclave enforces the authentication at read time.
 
 ```swift
-import LocalAuthentication
+@preconcurrency import LocalAuthentication  // LAContext isn't Sendable
 
 let context = LAContext()
 context.localizedReason = "Access your credentials"
@@ -453,9 +464,25 @@ context.evaluatePolicy(
 | Key | Type | Purpose |
 |-----|------|---------|
 | `kSecUseAuthenticationContext` | `LAContext` | Reuse authenticated context (avoids double prompt) |
-| `kSecUseAuthenticationUI` | `CFString` | Control UI behavior: `kSecUseAuthenticationUIAllow` (default), `kSecUseAuthenticationUIFail`, `kSecUseAuthenticationUISkip` |
+| `kSecUseAuthenticationUI` | `CFString` | `kSecUseAuthenticationUISkip` silently skips items that need authentication UI (`SecItemCopyMatching` only) |
 
-**`kSecUseAuthenticationUIFail`**: Returns `errSecInteractionNotAllowed` instead of showing the biometric prompt. Use to check if an item exists without triggering UI.
+**Suppress the prompt**: Pass a context with `interactionNotAllowed = true`. An item that needs authentication then returns `errSecInteractionNotAllowed` instead of showing UI, so you can check that it exists. This replaces `kSecUseAuthenticationUIFail` and `kSecUseAuthenticationUIAllow`, deprecated since iOS 14 and macOS 11.
+
+```swift
+let silentContext = LAContext()
+silentContext.interactionNotAllowed = true
+
+let existsQuery: [String: Any] = [
+    kSecClass as String: kSecClassGenericPassword,
+    kSecAttrService as String: "com.example.app",
+    kSecAttrAccount as String: "auth-token",
+    kSecReturnData as String: true,
+    kSecUseAuthenticationContext as String: silentContext
+]
+var ignoredResult: AnyObject?
+let existsStatus = SecItemCopyMatching(existsQuery as CFDictionary, &ignoredResult)
+let exists = existsStatus == errSecSuccess || existsStatus == errSecInteractionNotAllowed
+```
 
 ### LAPolicy Types
 
@@ -472,10 +499,10 @@ var error: NSError?
 context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
 
 switch context.biometryType {
-case .faceID:    // Face ID available
-case .touchID:   // Touch ID available
-case .opticID:   // Optic ID available (visionOS)
-case .none:      // No biometric hardware
+case .faceID: print("Face ID")
+case .touchID: print("Touch ID")
+case .opticID: print("Optic ID")  // visionOS
+case .none: print("No biometry")
 @unknown default: break
 }
 ```
@@ -504,14 +531,14 @@ Common keychain `OSStatus` values and their root causes.
 | `errSecSuccess` | 0 | Operation succeeded | — |
 | `errSecDuplicateItem` | -25299 | Item already exists | Adding with same primary key — use `SecItemUpdate` instead |
 | `errSecItemNotFound` | -25300 | No matching item | Wrong query attributes or item never stored |
-| `errSecInteractionNotAllowed` | -25308 | UI prompt blocked | Item requires auth but device locked, or `kSecUseAuthenticationUIFail` set |
+| `errSecInteractionNotAllowed` | -25308 | UI prompt blocked | Device locked and the item's key unavailable, or auth needed while `LAContext.interactionNotAllowed` is `true` |
 | `errSecAuthFailed` | -25293 | Authentication failed | Wrong password, failed biometric, or ACL denied |
-| `errSecMissingEntitlement` | -34018 | Missing keychain entitlement | App lacks `keychain-access-groups` entitlement — common in unit test targets |
-| `errSecNoSuchAttr` | -25303 | Attribute not found | Querying an attribute not valid for the item class |
+| `errSecMissingEntitlement` | -34018 | Missing keychain entitlement | No usable access group in the signed entitlements, or `kSecAttrAccessGroup` names a group the app isn't entitled to — common in unit test targets |
+| `errSecNoSuchAttr` | -25303 | Attribute not found | Using an attribute not valid for the item class (the macOS file-based keychain ignores it instead) |
 | `errSecParam` | -50 | Invalid parameter | Malformed query dictionary — check for type mismatches (e.g., String where Data expected) |
 | `errSecAllocate` | -108 | Memory allocation failed | System resource exhaustion |
 | `errSecDecode` | -26275 | Unable to decode data | Corrupted item or encoding mismatch |
-| `errSecNotAvailable` | -25291 | Keychain not available | No keychain database (rare — Simulator reset or corrupted install) |
+| `errSecNotAvailable` | -25291 | Keychain not available | No keychain is available to the process; a restart may help |
 
 ### Interpreting OSStatus in Swift
 
@@ -525,7 +552,7 @@ if status != errSecSuccess {
 
 ### -34018 on Test Targets
 
-Unit test runners (XCTest) often lack the `keychain-access-groups` entitlement. Workarounds:
+Unit test runners without a host app often have no entitled access group. Workarounds:
 1. Add a Host Application to the test target (Xcode → Test Target → General → Host Application)
 2. Use an in-memory mock for unit tests, real keychain for integration tests only
 
@@ -551,7 +578,7 @@ let query: [String: Any] = [
 ]
 ```
 
-The access group format is `$(TeamIdentifierPrefix)$(GroupIdentifier)`. Items without an explicit access group default to the app's first access group in its entitlements.
+In the entitlements file, the group is `$(AppIdentifierPrefix)com.example.shared`; in code, use the expanded string. Items without an explicit access group default to the first `keychain-access-groups` entry, or the App ID when there is none. Queries without one search all the app's groups.
 
 ### iCloud Keychain Sync
 
@@ -567,9 +594,9 @@ let query: [String: Any] = [
 ]
 ```
 
-Synchronizable items cannot use `ThisDeviceOnly` accessibility levels or `SecAccessControl`. They must use `kSecAttrAccessibleWhenUnlocked` or `kSecAttrAccessibleAfterFirstUnlock`.
+Synchronizable items cannot use `ThisDeviceOnly` accessibility levels or `SecAccessControl` authentication flags. They must use `kSecAttrAccessibleWhenUnlocked` or `kSecAttrAccessibleAfterFirstUnlock`.
 
-When querying, `kSecAttrSynchronizable` defaults to `kSecAttrSynchronizableAny` (returns both local and synced items). Set explicitly to `true` or `false` to filter.
+Queries that omit `kSecAttrSynchronizable` match only non-synchronizable items, so reading, updating, or deleting a synced item needs the key. Pass `true` for synced items only, or `kSecAttrSynchronizableAny` for both.
 
 ---
 
@@ -582,12 +609,12 @@ Apple Pay and Wallet integrations export specific certs from Keychain for server
 - **Pass Type ID Certificate** (Wallet passes; RSA): exports as `.p12`, used for PKCS #7 detached signature with WWDR Intermediate; doubles as the APNs cert for pass updates — see `axiom-payments/skills/wallet-passes.md`
 - **Order Type ID Certificate** (Wallet orders): same pattern as Pass Type ID Cert; doubles as APNs cert for order updates — see `axiom-payments/skills/wallet-orders.md`
 
-The Apple WWDR Intermediate Certificate (G6 currently) is not stored in Keychain — download from `apple.com/certificateauthority/` for inclusion in PKCS #7 `extracerts`.
+For PKCS #7 `extracerts`, include the Apple WWDR Intermediate Certificate that issued your leaf (G4 for Pass Type ID and Order Type ID certificates; check the leaf's issuer). Download it from `apple.com/certificateauthority/`.
 
 ## Resources
 
-**WWDC**: 2013-709, 2014-711, 2020-10147
+**WWDC**: 2013-709, 2014-711
 
-**Docs**: /security/keychain_services, /localauthentication, /security/secaccesscontrolcreateflags, /security/secitemadd(_:_:)
+**Docs**: /security/keychain-services, /security/item-class-keys-and-values, /security/item-attribute-keys-and-values, /localauthentication, /security/secaccesscontrolcreateflags, /security/secitemadd(_:_:)
 
 **Skills**: axiom-security (skills/code-signing-ref.md), axiom-security (skills/app-attest.md), axiom-payments

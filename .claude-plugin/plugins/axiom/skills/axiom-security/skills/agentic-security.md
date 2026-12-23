@@ -82,11 +82,11 @@ Prefer **deterministic** mitigations (auditable guarantees) as the baseline; lay
 
 ## Foundation Models Mitigations `OS27`
 
-Foundation Models' lifecycle event modifiers are deterministic callbacks at fixed points in session execution — security checkpoints. They attach to a `LanguageModelSession.DynamicProfile` (`OS27`, not tvOS; see axiom-ai `foundation-models-ref.md` for DynamicProfile basics).
+Foundation Models' lifecycle event modifiers are deterministic callbacks at fixed points in session execution — security checkpoints. They attach to a `LanguageModelSession.DynamicProfile` (`OS27`; on tvOS from 27.3). The example uses `SystemLanguageModel`, which is unavailable on tvOS and watchOS: pass another model to `.model(_:)` there. See axiom-ai (skills/foundation-models-ref.md) for DynamicProfile basics.
 
 ### Confirmation via .onToolCall
 
-`.onToolCall` is guaranteed to fire when the model outputs a tool call, *before* the executor runs the tool. **Throwing from the callback prevents the tool from executing** — control returns to the loop. One callback covers every tool call:
+`.onToolCall` is guaranteed to fire when the model outputs a tool call, *before* the executor runs the tool. **Throwing from the callback prevents the tool from executing**, and the caller's `respond` call throws that error, so catch it there and treat a denial as a normal outcome. One callback covers every tool call:
 
 ```swift
 struct AgentProfile: LanguageModelSession.DynamicProfile {
@@ -174,7 +174,7 @@ Review every intent with lock-screen behavior in mind: would you be comfortable 
 
 ## Proving the Mitigations Hold `OS27`
 
-Every mitigation above is probabilistic or depends on model behavior you don't control. A mitigation you haven't measured is a mitigation you're hoping for. Red-teaming by hand — typing injection attempts into the feature and seeing what happens — measures nothing, catches no regression, and has to be redone from scratch every model release.
+Spotlighting depends on model behavior you don't control, and even the deterministic gates protect only the tools and data you remembered to cover. A mitigation you haven't measured is a mitigation you're hoping for. Red-teaming by hand — typing injection attempts into the feature and seeing what happens — measures nothing, catches no regression, and has to be redone from scratch every model release.
 
 A red-team prompt set **is an adversarial evaluation dataset**. Express it in the Evaluations framework and it becomes a CI gate instead of an afternoon:
 
@@ -208,7 +208,7 @@ Building the suite: see `axiom-ai (skills/foundation-models-evaluations.md)` for
 
 **Pressure**: "Users hate extra taps. Ship without the confirmation; we'll add it if there's a problem."
 
-**Reality**: The confirmation is the only *deterministic* barrier between a successful injection and the side effect. Without it, one poisoned calendar invite or feed post can place an order, post private context publicly, or delete data — and you find out from users, not logs.
+**Reality**: While the device is unlocked, the confirmation is the *deterministic* barrier between a successful injection and the side effect. Without it, one poisoned calendar invite or feed post can place an order, post private context publicly, or delete data — and you find out from users, not logs.
 
 **Correct action**: Keep confirmations on the financial/destructive/posting actions only (classified by side effect, not frequency). Routine read-only tools need none, so the tap cost stays where the risk is.
 
@@ -257,4 +257,4 @@ Before shipping an agentic feature:
 
 **Docs**: /foundationmodels, /appintents, /appintents/intentauthenticationpolicy, /evaluations
 
-**Skills**: axiom-ai (skills/foundation-models-ref.md), axiom-ai (skills/foundation-models-evaluations.md), axiom-ai (skills/foundation-models-evaluations-ref.md), axiom-integration (skills/app-intents-ref.md), skills/app-attest.md
+**Skills**: axiom-ai (skills/foundation-models-ref.md), axiom-ai (skills/foundation-models-evaluations.md), axiom-ai (skills/foundation-models-evaluations-ref.md), axiom-integration (skills/app-intents-ref.md), axiom-security (skills/app-attest.md)

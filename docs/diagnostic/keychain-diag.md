@@ -9,8 +9,8 @@ Use when you're experiencing:
 - `errSecItemNotFound` (-25300) when reading items you previously stored
 - `errSecInteractionNotAllowed` (-25308) from background or locked-device access
 - Keychain items disappearing after app reinstall, device migration, or backup restore
-- Items working on device but failing in the Simulator
-- Mac Catalyst or macOS shim behavior differences from iOS
+- Keychain code that works in the Simulator but fails on a device
+- macOS file-based keychain behavior that differs from iOS
 - Biometric prompt not appearing or always failing
 - Access group configuration not sharing items between targets
 
@@ -18,7 +18,7 @@ Use when you're experiencing:
 
 - "Why am I getting errSecDuplicateItem when I save a token?"
 - "My keychain items disappear after reinstalling the app"
-- "Keychain reads work on device but fail in the Simulator"
+- "Keychain reads work in the Simulator but fail on my iPhone"
 - "errSecInteractionNotAllowed in a background task"
 - "Why can't my widget read keychain items the main app saved?"
 - "Face ID prompt never appears for my keychain item"

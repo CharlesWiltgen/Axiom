@@ -35,7 +35,7 @@ Use when you're experiencing:
 
 ## Diagnostic Workflow
 
-Code signing errors are configuration problems, never code bugs. The skill runs four mandatory diagnostic steps before any fix:
+Code signing errors are configuration problems, not bugs in your Swift code. The skill runs four mandatory diagnostic steps before any fix:
 
 1. **Check signing identities** – `security find-identity -v -p codesigning`
 2. **Decode the provisioning profile** – `security cms -D -i embedded.mobileprovision`

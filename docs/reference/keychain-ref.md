@@ -40,7 +40,7 @@ Questions you can ask your assistant that will draw from this reference:
 - Value type properties and their behavior per operation
 
 ### Access Protection
-- `kSecAttrAccessible` levels: when each is readable, whether it survives backup, and whether it syncs
+- `kSecAttrAccessible` levels: when each is readable, whether a backup can move it to a new device, and whether it can sync
 - `SecAccessControlCreateFlags`: every flag, creating access control, flag combinations
 - LocalAuthentication integration: `LAContext`, `LAPolicy`, biometry type detection, `LAError` codes
 
@@ -66,6 +66,6 @@ This page documents the `keychain-ref` skill (in the `axiom-security` suite). It
 
 ## Resources
 
-**WWDC**: 2013-709, 2014-711, 2020-10147
+**WWDC**: 2013-709, 2014-711
 
 **Docs**: /localauthentication, /security/secaccesscontrolcreateflags, /security/secitemadd(_:_:)

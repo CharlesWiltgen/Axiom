@@ -38,7 +38,7 @@ Questions you can ask your assistant that will draw from this reference:
 ### Key Agreement and Signatures
 - ECDH with Curve25519 (X25519), P256, P384, and P521
 - ECDSA with P256, P384, and P521, and EdDSA with Curve25519 (Ed25519)
-- Key representations (raw, x963, PEM, DER) and DER vs. raw signatures for cross-platform interop
+- Key representations (raw for every curve; x963, PEM, and DER for the NIST curves) and DER vs. raw signatures for cross-platform interop
 
 ### Post-Quantum Cryptography
 - ML-KEM (`MLKEM768`, `MLKEM1024`) key encapsulation, and one-time decapsulation keys (iOS 27)
@@ -59,7 +59,7 @@ Questions you can ask your assistant that will draw from this reference:
 - `CryptoKitError`, `CryptoKitASN1Error`, HPKE and KEM errors
 
 ### Swift Crypto
-- `#if canImport(CryptoKit)` imports and 1:1 API parity on other platforms, except `SecureEnclave`
+- `#if canImport(CryptoKit)` imports, what carries over to other platforms, and which swift-crypto version each API needs
 
 ## Documentation Scope
 
@@ -73,6 +73,6 @@ This page documents the `cryptokit-ref` skill (in the `axiom-security` suite), w
 
 ## Resources
 
-**WWDC**: 2019-709, 2024-10120
+**WWDC**: 2019-709, 2025-314
 
 **Docs**: /cryptokit, /cryptokit/performing-common-cryptographic-operations

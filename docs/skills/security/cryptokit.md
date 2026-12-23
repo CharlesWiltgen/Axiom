@@ -29,7 +29,7 @@ Use this skill when:
 ## What This Skill Provides
 
 - A "do you actually need CryptoKit?" decision tree that sends HTTPS, file storage, credentials, and CloudKit cases to the system frameworks first
-- The Secure Enclave key lifecycle: creation, biometric gating, constraints, and what doesn't survive a reinstall or restore
+- The Secure Enclave key lifecycle: creation, biometric gating, constraints, and what happens to a key after a reinstall, erase, or move to a new device
 - Common workflows: hashing, HMAC, AES-GCM, ECDSA signing, ECDH key agreement, and HPKE
 - A quantum-secure migration plan: the quantum-secure TLS that iOS 26 uses by default, post-quantum HPKE, ML-KEM and ML-DSA, and AES-256
 - Cross-platform interop: Swift Crypto parity, DER versus raw signatures, key export, and secp256r1 versus secp256k1

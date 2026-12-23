@@ -35,7 +35,7 @@ Signs you're making this harder or less secure than it needs to be:
 - ❌ Rolling your own crypto protocol — Timing attacks, padding oracles, nonce reuse. Unless you are a professional cryptographer, use CryptoKit's high-level APIs. Apple's security team designed them to prevent exactly these mistakes.
 - ❌ Ignoring Secure Enclave for signing keys — "Too complex" is wrong. The SE API is nearly identical to software P256. SE keys survive jailbreaks. If the key protects money, health data, or identity, SE is the correct choice at zero extra effort.
 - ❌ Using AES-128 when AES-256 costs nothing extra — Grover's algorithm halves symmetric key strength on quantum computers. AES-128 drops to 64-bit security. AES-256 drops to 128-bit — still safe. The performance difference is negligible.
-- ❌ Force-unwrapping crypto operations — `AES.GCM.open` and signature verification throw on failure. Force-unwrapping masks authentication failures and turns security errors into crashes. Always use `try`/`catch`.
+- ❌ Force-unwrapping crypto operations — `AES.GCM.open` throws on failure, and `try!` turns an authentication failure into a crash. Use `try`/`catch`. `isValidSignature` and `isValidAuthenticationCode` don't throw: they return `Bool`, so check the result.
 - ❌ Storing raw private keys in UserDefaults — Readable from device backups, accessible on jailbroken devices, visible in plaintext in the app's plist. Use Keychain for software keys, Secure Enclave for hardware-bound keys.
 - ❌ Leaving copied key material in a plain buffer — Bytes you copy into a `SymmetricKey` linger in memory, exposed to swapping or a memory dump. On iOS 27+, `SymmetricKey.init(copyingWithZeroing: inout MutableRawSpan)` copies **and zeroes the source** in one step. Below 27 there is no one-call equivalent — wipe the buffer yourself with `memset_s` (C11 Annex K, guaranteed not dead-store-eliminated); a plain loop or array fill can be optimized away, silently defeating the wipe. Also keep the buffer uniquely owned: `withUnsafeMutableBytes` on a shared copy-on-write `[UInt8]` scrubs a fresh copy and leaves the original secret intact.
 
@@ -85,7 +85,7 @@ The Secure Enclave is a hardware security module built into Apple devices. Keys 
 | Signing API requests | Yes | Key can't be extracted from device |
 | Biometric-gated decryption | Yes | SE ties key to Face ID/Touch ID |
 | End-to-end encryption key | Yes (key agreement) | Private key hardware-bound |
-| Encrypting data for another device | No | Key must be exportable |
+| Encrypting data for another device | No | You encrypt to the recipient's public key; only the recipient needs a private key |
 | Server-shared symmetric key | No | SE only does asymmetric (P256, ML-KEM, ML-DSA) |
 | Cross-device sync | No | SE keys are device-bound |
 
@@ -125,7 +125,8 @@ let publicKeyDER = seKey.publicKey.derRepresentation
 `seKey.dataRepresentation` is a **wrapped blob**, not raw key material. It contains an encrypted reference that only this specific Secure Enclave hardware can unwrap. Exporting it to another device produces an unusable blob.
 
 - **Survives**: App updates, device reboots
-- **Does NOT survive**: App reinstall, device restore, device erase, migration to new device
+- **Does NOT survive**: Device erase, migration to new device, losing the blob
+- **App reinstall**: Don't plan on either outcome. The key lasts as long as its blob, and iOS currently keeps Keychain items when an app is deleted, but Apple doesn't promise it. Handle a missing blob, and delete leftovers on first launch if they must not carry over. (App Attest keys are different: they never survive a reinstall.)
 - **Persistence**: Store `dataRepresentation` in Keychain. Restore with:
 
 ```swift
@@ -138,8 +139,8 @@ let restoredKey = try SecureEnclave.P256.Signing.PrivateKey(
 
 - **Classical**: P256 only — no Curve25519, no P384/P521. One curve, two purposes: `SecureEnclave.P256.Signing` and `SecureEnclave.P256.KeyAgreement`
 - **Post-quantum**: `SecureEnclave.MLKEM768`, `SecureEnclave.MLKEM1024`, `SecureEnclave.MLDSA65`, `SecureEnclave.MLDSA87`
-- Signing and key agreement only — no direct encryption
-- Simulator has no SE — `SecureEnclave.isAvailable` returns false. Always provide a software fallback for testing.
+- Signing, key agreement and ML-KEM decapsulation only — no direct encryption
+- Don't trust `SecureEnclave.isAvailable` in Simulator: it has returned true there, depending on the simulated platform. Use a software key under `#if targetEnvironment(simulator)`, and test SE behavior on a device.
 
 ## Common Workflows
 
@@ -149,11 +150,16 @@ let restoredKey = try SecureEnclave.P256.Signing.PrivateKey(
 import CryptoKit
 
 let data = "Hello, world".data(using: .utf8)!
-let digest = SHA256.hash(data: data)
-guard digest == SHA256.hash(data: data) else { /* tampering detected */ }
+let storedDigest = SHA256.hash(data: data)
+
+if SHA256.hash(data: data) != storedDigest {
+    // data changed since storedDigest was computed
+}
 ```
 
-Available: `SHA256`, `SHA384`, `SHA512`. Use `Insecure.MD5`/`Insecure.SHA1` only for legacy protocol compatibility, never for security.
+A bare hash catches corruption, not an attacker who can replace the data and the digest together. Use HMAC or a signature for that.
+
+Available: `SHA256`, `SHA384`, `SHA512`, `SHA3_256`, `SHA3_384`, `SHA3_512`. Use `Insecure.MD5`/`Insecure.SHA1` only for legacy protocol compatibility, never for security.
 
 ### HMAC Message Authentication
 
@@ -235,17 +241,17 @@ let decrypted = try recipient.open(ciphertext)
 
 ## Quantum-Secure Migration
 
-From WWDC 2025-314: harvest-now-decrypt-later is not theoretical. Nation-state actors are recording encrypted traffic today to decrypt with future quantum computers. Data with sensitivity beyond 10 years needs post-quantum protection now.
+From WWDC 2025-314: attackers can already be harvesting encrypted network traffic to decrypt once a powerful enough quantum computer exists, so protecting data in transit is the highest priority. Forged signatures are a future threat, because that attack needs the quantum computer first.
 
 ### Migration Priority
 
-1. **Quantum-secure TLS (automatic)** — URLSession and Network.framework use quantum-secure TLS by default. No code changes needed. iMessage uses PQ3.
+1. **Quantum-secure TLS (automatic)** — URLSession and Network.framework use quantum-secure TLS by default. No client code changes, but the server must support it too: enable it at your host or in your TLS configuration. iMessage uses PQ3.
 2. **Custom protocol encryption** — If your app uses manual ECDH + AES or custom key exchange, those channels are NOT automatically upgraded. Replace with post-quantum HPKE.
 3. **Symmetric key upgrade** — Upgrade AES-128 to AES-256. Grover's algorithm halves symmetric key strength, so 256-bit keys provide 128-bit post-quantum security.
 
 ### Post-Quantum HPKE
 
-Same HPKE API, different ciphersuite. Combines ML-KEM (quantum-safe) with X25519 (classical) for hybrid security — Apple's recommendation:
+Same HPKE API, different ciphersuite and key type. Combines ML-KEM (quantum-safe) with X25519 (classical) for hybrid security — Apple's recommendation:
 
 ```swift
 let recipientPrivate = try XWingMLKEM768X25519.PrivateKey()
@@ -287,7 +293,7 @@ Use ML-KEM for key encapsulation when building custom protocols. Use ML-DSA for 
 
 ### Swift Crypto Parity
 
-On Linux/server: `import Crypto` (apple/swift-crypto) provides the same API minus Secure Enclave and Keychain. For shared code:
+On Linux/server: `import Crypto` (apple/swift-crypto) provides most of the CryptoKit API, without Secure Enclave. Post-quantum types and SHA-3 need swift-crypto 4.0 or later. For shared code:
 
 ```swift
 #if canImport(CryptoKit)
@@ -299,7 +305,7 @@ import Crypto
 
 ### Signature Encoding Interop
 
-CryptoKit's ECDSA signatures use **raw format** (r || s concatenation, 64 bytes for P256). Most non-Apple platforms (OpenSSL, Java, .NET) expect **DER format** (ASN.1 encoded, variable length 70-72 bytes for P256).
+A CryptoKit ECDSA signature gives you both encodings: **raw** (r || s concatenation, 64 bytes for P256) and **DER** (ASN.1 encoded, variable length, typically 70-72 bytes for P256). Match what the verifier expects: OpenSSL and Java default to DER; .NET's `ECDsa`, WebCrypto and JWT (ES256) use raw.
 
 ```swift
 let signature = try privateKey.signature(for: data)
@@ -334,7 +340,7 @@ Bitcoin and Ethereum use **secp256k1** (Koblitz curve) — a different curve ent
 
 ### SE Keys and Cross-Platform
 
-Secure Enclave keys are device-bound. `dataRepresentation` is a wrapped blob that only the originating hardware can unwrap. This means SE keys enable crypto-shredding by design — destroying the device or reinstalling the app makes all SE-encrypted data permanently irrecoverable. Plan key lifecycle accordingly. Store recovery paths (server-escrowed backup keys, multi-device key distribution) if data must survive device loss.
+Secure Enclave keys are device-bound. `dataRepresentation` is a wrapped blob that only the originating hardware can unwrap. This means SE keys enable crypto-shredding by design — erasing or losing the device, or deleting the blob, makes data encrypted to that key permanently irrecoverable. Reinstalling the app is not a reliable way to destroy a key (see SE Key Lifecycle). Plan key lifecycle accordingly. Store recovery paths (server-escrowed backup keys, multi-device key distribution) if data must survive device loss.
 
 ## Anti-Rationalization
 
@@ -342,7 +348,7 @@ Secure Enclave keys are device-bound. `dataRepresentation` is a wrapped blob tha
 |-----------------|--------------|-----------|
 | "CommonCrypto works fine, no need to migrate" | Buffer overflows, no authenticated encryption, manual IV management. One wrong buffer size = silent data corruption or security vulnerability. | 2-4 hours debugging subtle encryption failures that CryptoKit prevents by design |
 | "I'll add authentication to AES-CBC later" | Without authentication, ciphertext is malleable. Attackers modify data without detection. "Later" means after the vulnerability ships. | 4-8 hours incident response when tampered data is discovered in production |
-| "Nonces don't need to be random for my use case" | Nonce reuse with AES-GCM leaks plaintext via XOR of ciphertexts. There is no use case where fixed nonces are safe with GCM. | Catastrophic — full plaintext recovery of all messages encrypted with the reused nonce |
+| "Nonces don't need to be random for my use case" | Reusing a nonce under the same key leaks the XOR of the plaintexts and lets an attacker forge messages. A fixed nonce is safe only when each key encrypts exactly one message; let CryptoKit generate it. | Catastrophic — confidentiality and authenticity are both lost for that key |
 | "Secure Enclave is overkill for this" | Software keys can be extracted from jailbroken devices and backups. SE keys cannot. If the key protects money, health data, or identity, SE is not overkill. | 0 extra development time (API is nearly identical to software P256) |
 | "Quantum computing is decades away" | Harvest-now-decrypt-later means data recorded today will be decrypted when quantum computers arrive. Apple already ships quantum-secure TLS in iOS 26. | 0 if you use iOS 26 defaults. 1-2 hours for custom protocol migration. |
 | "I'll just use my own encryption scheme" | Professional cryptographers spend years designing protocols. Timing side channels, padding oracles, nonce misuse are invisible without expert review. | Weeks to months of security audit + remediation |
@@ -382,9 +388,9 @@ Secure Enclave keys are device-bound. `dataRepresentation` is a wrapped blob tha
 
 **Reality**: Harvest-now-decrypt-later means adversaries record encrypted traffic today and decrypt it when quantum computers arrive. For ephemeral data (session tokens), classical crypto is fine. For messages with long-term sensitivity (health records, financial data, private communications), post-quantum protection is warranted now. Apple already shipped PQ3 for iMessage and quantum-secure TLS in iOS 26.
 
-**Correct action**: Use `HPKE.Ciphersuite.XWingMLKEM768X25519_SHA256_AES_GCM_256` instead of `.P256_SHA256_AES_GCM_256`. The code change is one ciphersuite constant — same API, same complexity, hybrid classical + quantum-safe protection.
+**Correct action**: Use `HPKE.Ciphersuite.XWingMLKEM768X25519_SHA256_AES_GCM_256` instead of `.P256_SHA256_AES_GCM_256`, and `XWingMLKEM768X25519.PrivateKey` as the recipient key. A P256 key with the X-Wing ciphersuite fails with `HPKE.Errors.inconsistentCiphersuiteAndKey`. The rest of the HPKE code is unchanged, and both ends must switch together.
 
-**Push-back template**: "The code change is literally one ciphersuite constant. Apple already did this for iMessage (PQ3) and iOS 26 TLS. One line of code removes the harvest-now-decrypt-later risk for data that's still sensitive in 10 years."
+**Push-back template**: "The code change is the ciphersuite and the recipient's key type. Apple already did this for iMessage (PQ3) and iOS 26 TLS. Choosing it now, before the protocol ships, removes the harvest-now-decrypt-later risk without a key migration later."
 
 ## Checklist
 
@@ -417,12 +423,12 @@ Before shipping any custom cryptography:
 - [ ] `SecureEnclave.isAvailable` checked with software fallback
 - [ ] `dataRepresentation` stored in Keychain for persistence
 - [ ] Access control flags match UX (biometric per-use vs session-based)
-- [ ] Key lifecycle documented (does not survive reinstall/restore)
+- [ ] Key lifecycle documented (device-bound; missing blob handled, leftovers after a reinstall handled)
 
 ## Resources
 
 **WWDC**: 2019-709, 2025-314
 
-**Docs**: /cryptokit, /cryptokit/secureenclave, /security/certificate_key_and_trust_services
+**Docs**: /cryptokit, /cryptokit/secureenclave, /security/protecting-keys-with-the-secure-enclave
 
 **Skills**: axiom-security (skills/cryptokit-ref.md), axiom-security (skills/keychain.md)

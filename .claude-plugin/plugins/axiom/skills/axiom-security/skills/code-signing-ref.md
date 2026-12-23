@@ -18,15 +18,15 @@ codesign -d --entitlements - MyApp.app             # Extract entitlements from b
 
 ### Certificate Types
 
-| Type | Purpose | Validity | Max Per Account |
+| Type | Purpose | Validity | Belongs to / limit |
 |------|---------|----------|-----------------|
-| Apple Development | Debug builds on registered devices | 1 year | Unlimited (per developer) |
-| Apple Distribution | App Store + TestFlight submission | 1 year | 3 per account |
-| iOS Distribution (legacy) | App Store submission (superseded by Apple Distribution) | 1 year | 3 per account |
-| iOS Development (legacy) | Debug builds (superseded by Apple Development) | 1 year | Unlimited |
-| Developer ID Application | macOS distribution outside App Store | 5 years | 5 per account |
-| Developer ID Installer | macOS package signing | 5 years | 5 per account |
-| Apple Push Services | APNs .p12 certificate auth (legacy) | 1 year | 1 per App ID |
+| Apple Development | Debug builds on registered devices | 1 year | An individual |
+| Apple Distribution | App Store, TestFlight and Ad Hoc | 1 year | The team; the number is capped, but Apple doesn't document the cap |
+| iOS Distribution (legacy) | Same, for Xcode 11 and earlier | 1 year | The team; capped |
+| iOS Development (legacy) | Debug builds, for Xcode 11 and earlier | 1 year | An individual |
+| Developer ID Application | macOS distribution outside App Store | 5 years | The team; up to 5 |
+| Developer ID Installer | macOS package signing | 5 years | The team; up to 5 |
+| Apple Push Services | APNs .p12 certificate auth | 1 year | A separate certificate for each app |
 
 ### CSR Generation
 
@@ -57,17 +57,17 @@ security find-identity -v -p codesigning
 #   2) DEF456... "Apple Distribution: Company Name (TEAMID)"
 #      2 valid identities found
 
-# Find specific certificate by name
-security find-certificate -c "Apple Distribution" login.keychain-db -p
+# Find specific certificate by name (options go before the keychain; a -p after it is ignored)
+security find-certificate -c "Apple Distribution" -p login.keychain-db
 
 # Check certificate expiration (pipe PEM output to openssl)
-security find-certificate -c "Apple Distribution" login.keychain-db -p | openssl x509 -noout -enddate
+security find-certificate -c "Apple Distribution" -p login.keychain-db | openssl x509 -noout -enddate
 ```
 
 ### Certificate Installation
 
 ```bash
-# Import .p12 into Keychain (interactive — prompts for password)
+# Import .p12 into Keychain (-P passes the .p12 password; leave it out to be prompted)
 security import certificate.p12 -k ~/Library/Keychains/login.keychain-db -P "$P12_PASSWORD" -T /usr/bin/codesign
 
 # Import .cer into Keychain
@@ -91,7 +91,7 @@ security import certificate.cer -k ~/Library/Keychains/login.keychain-db
 
 ### Profile Contents
 
-A provisioning profile (.mobileprovision) is a signed plist containing:
+A provisioning profile (`.mobileprovision`, or `.provisionprofile` on macOS) is a signed plist containing:
 
 ```
 ├── AppIDName           — App ID name
@@ -104,12 +104,13 @@ A provisioning profile (.mobileprovision) is a signed plist containing:
 │   ├── com.apple.developer.associated-domains
 │   ├── keychain-access-groups
 │   └── ...
-├── ExpirationDate      — When profile expires (1 year)
+├── ExpirationDate      — When profile expires (typically 1 year; Developer ID 18 years)
 ├── Name                — Profile name in Apple Developer Portal
 ├── ProvisionedDevices  — UDIDs (Development/Ad Hoc only)
+├── ProvisionsAllDevices — true (Enterprise/Developer ID only)
 ├── TeamIdentifier      — Team ID array
 ├── TeamName            — Team display name
-├── TimeToLive          — Days until expiration
+├── TimeToLive          — Days from creation to expiration
 ├── UUID                — Unique profile identifier
 └── Version             — Profile version (1)
 ```
@@ -139,20 +140,23 @@ security cms -D -i embedded.mobileprovision | grep -A1 "TeamIdentifier"
 ### Profile Installation Paths
 
 ```bash
-# Installed profiles (Xcode manages these)
-~/Library/MobileDevice/Provisioning Profiles/
+# Installed profiles since Xcode 16 (Xcode manages these)
+#   ~/Library/Developer/Xcode/UserData/Provisioning Profiles/
+# Before Xcode 16; Xcode still loads profiles from here
+#   ~/Library/MobileDevice/Provisioning Profiles/
 
 # List installed profiles
-ls ~/Library/MobileDevice/Provisioning\ Profiles/
+ls ~/Library/Developer/Xcode/UserData/Provisioning\ Profiles/
 
 # Decode a specific installed profile
-security cms -D -i ~/Library/MobileDevice/Provisioning\ Profiles/<UUID>.mobileprovision
+security cms -D -i ~/Library/Developer/Xcode/UserData/Provisioning\ Profiles/<UUID>.mobileprovision
 
-# Find profile embedded in app bundle
-find ~/Library/Developer/Xcode/DerivedData -name "embedded.mobileprovision" -newer . 2>/dev/null | head -5
+# Find profiles embedded in built apps, newest first
+# (macOS apps use Contents/embedded.provisionprofile)
+find ~/Library/Developer/Xcode/DerivedData -name "embedded.mobileprovision" -print0 2>/dev/null | xargs -0 ls -t | head -5
 
 # Install a profile manually (copy to managed directory)
-cp MyProfile.mobileprovision ~/Library/MobileDevice/Provisioning\ Profiles/
+cp MyProfile.mobileprovision ~/Library/Developer/Xcode/UserData/Provisioning\ Profiles/
 ```
 
 ---
@@ -202,20 +206,19 @@ cp MyProfile.mobileprovision ~/Library/MobileDevice/Provisioning\ Profiles/
 # Extract entitlements from signed app binary
 codesign -d --entitlements - /path/to/MyApp.app
 
-# Extract to file for comparison
-codesign -d --entitlements entitlements.plist /path/to/MyApp.app
+# Extract to file (without --xml, codesign writes a readable dump, not a plist)
+codesign -d --entitlements entitlements.plist --xml /path/to/MyApp.app
 
 # Compare entitlements between app and provisioning profile
-diff <(codesign -d --entitlements - MyApp.app 2>/dev/null) \
+diff <(codesign -d --entitlements - --xml MyApp.app 2>/dev/null | plutil -convert xml1 -o - -) \
      <(security cms -D -i embedded.mobileprovision | plutil -extract Entitlements xml1 -o - -)
 
 # Extract entitlements from .ipa
 unzip -o MyApp.ipa -d /tmp/ipa_contents
 codesign -d --entitlements - /tmp/ipa_contents/Payload/*.app
-
-# Verify entitlements match between build and profile
-codesign -d --entitlements - --xml MyApp.app  # XML format
 ```
+
+The profile's entitlements are an allowlist, so differences are normal: it may allow entitlements the app doesn't claim, and use wildcards such as `TEAMID.*`. The problem to look for is an entitlement the app claims that the profile doesn't allow. On macOS, App Sandbox, Hardened Runtime and `get-task-allow` entitlements don't need a profile. An app that claims App Groups also launches without one, but authorize `group.` IDs in the profile anyway, or macOS can ask users to approve access to the group container, or deny it.
 
 ---
 
@@ -231,11 +234,11 @@ security find-identity -v -p codesigning
 # -v: valid only, -p codesigning: code signing policy
 
 # Find certificate by common name
-security find-certificate -c "Apple Distribution" login.keychain-db -p
-# -c: common name substring, -p: output PEM, keychain is positional arg
+security find-certificate -c "Apple Distribution" -p login.keychain-db
+# -c: common name substring, -p: output PEM; the keychain comes last, after every option
 
-# Find certificate by SHA-1 hash
-security find-certificate -Z -a login.keychain-db | grep -B5 "ABC123"
+# Find certificate by SHA-1 hash (the hash line comes before the certificate's attributes)
+security find-certificate -Z -a login.keychain-db | grep -A20 "ABC123"
 
 # --- Import/Export ---
 
@@ -245,7 +248,7 @@ security import certificate.p12 -k login.keychain-db -P "$PASSWORD" -T /usr/bin/
 # Import .cer
 security import certificate.cer -k login.keychain-db
 
-# Export certificate to .p12
+# Export every identity in the keychain (certificates + private keys) to .p12
 security export -t identities -f pkcs12 -k login.keychain-db -P "$PASSWORD" -o exported.p12
 
 # --- Provisioning Profile Decode ---
@@ -258,18 +261,19 @@ security cms -D -i embedded.mobileprovision
 # Create temporary keychain (for CI)
 security create-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
 
-# Set as default keychain
-security default-keychain -s build.keychain
+# Show the default keychain (where new items go). Signing doesn't need it changed:
+# codesign finds identities through the search list below
+security default-keychain
 
-# Add to search list (required for codesign to find certs)
+# Add to search list (required for codesign to find certs). -s replaces the whole list
 security list-keychains -d user -s build.keychain login.keychain-db
 
 # Unlock keychain (required in CI before signing)
 security unlock-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
 
-# Set keychain lock timeout (0 = never lock during session)
-security set-keychain-settings -t 3600 -l build.keychain
-# -t: timeout in seconds, -l: lock on sleep
+# Set keychain lock timeout; make it longer than the build
+security set-keychain-settings -lut 21600 build.keychain
+# -l: lock on sleep, -u: lock after the timeout, -t: timeout in seconds (no -t means no timeout)
 
 # Allow codesign to access keys without UI prompt (critical for CI)
 security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" build.keychain
@@ -291,14 +295,16 @@ codesign -s "Apple Distribution: Company Name (TEAMID)" MyApp.app
 codesign -s "Apple Distribution" --entitlements entitlements.plist MyApp.app
 
 # Force re-sign (overwrite existing signature)
-codesign -f -s "Apple Distribution" MyApp.app
+# Pass the entitlements again: without them, -f silently drops the app's existing ones
+codesign -f -s "Apple Distribution" --entitlements entitlements.plist MyApp.app
 
 # Sign with timestamp (required for notarization)
 codesign -s "Developer ID Application" --timestamp MyApp.app
 
-# Deep sign (sign all nested code — frameworks, extensions)
-codesign --deep -s "Apple Distribution" MyApp.app
-# Warning: --deep is unreliable for complex apps. Sign each component individually.
+# Don't sign with --deep: deprecated for signing since macOS 13.
+# Sign nested code (frameworks, extensions) first, then the app that contains it
+codesign -f -s "Apple Distribution" MyApp.app/Frameworks/MyKit.framework
+codesign -f -s "Apple Distribution" --entitlements entitlements.plist MyApp.app
 
 # --- Verification ---
 
@@ -310,10 +316,10 @@ codesign --verify --deep --strict MyApp.app
 
 # Display signing information
 codesign -dv MyApp.app
-# Shows: Identifier, Format, TeamIdentifier, Signing Authority chain
+# Shows: Identifier, Format, TeamIdentifier
 
-# Display verbose signing info
-codesign -dvvv MyApp.app
+# Also show the Authority chain (which certificate signed it)
+codesign -dvv MyApp.app
 
 # Extract entitlements from signed binary
 codesign -d --entitlements - MyApp.app
@@ -322,7 +328,7 @@ codesign -d --entitlements - --xml MyApp.app  # XML format
 
 ### `openssl` Commands
 
-> **Note**: macOS ships with LibreSSL, not OpenSSL. Some `openssl pkcs12` commands may fail with "MAC verification failed" on stock macOS. Install OpenSSL via `brew install openssl` if needed, then use the full path (`/opt/homebrew/opt/openssl/bin/openssl`).
+> **Note**: `/usr/bin/openssl` on macOS is LibreSSL, not OpenSSL. If Homebrew's OpenSSL 3 or later fails to read a `.p12` with an "unsupported" RC2-40-CBC error, add `-legacy`, or use `/usr/bin/openssl`. In the other direction, macOS 14 and earlier can't import a `.p12` made by OpenSSL 3 with its default algorithms: `security import` reports "MAC verification failed during PKCS12 import (wrong password?)" even when the password is right. macOS 15 and later import it; for an older build machine, create the file with `-legacy`.
 
 ```bash
 # --- Certificate Inspection ---
@@ -371,9 +377,13 @@ openssl pkcs12 -info -in certificate.p12 -nokeys
 
 ### xcodebuild Signing Overrides
 
+A build setting on the command line applies to every target. With app extensions, set `PROVISIONING_PROFILE_SPECIFIER` per target in the project or an `.xcconfig` instead, because each needs its own profile.
+
 ```bash
-# Automatic signing
+# Automatic signing (in CI, also pass -authenticationKeyPath, -authenticationKeyID
+# and -authenticationKeyIssuerID)
 xcodebuild -scheme MyApp -configuration Release \
+  -allowProvisioningUpdates \
   CODE_SIGN_STYLE=Automatic \
   DEVELOPMENT_TEAM=YOURTEAMID
 
@@ -405,7 +415,7 @@ xcodebuild -exportArchive \
 <plist version="1.0">
 <dict>
     <key>method</key>
-    <string>app-store</string>
+    <string>app-store-connect</string>
     <key>teamID</key>
     <string>YOURTEAMID</string>
     <key>signingStyle</key>
@@ -423,7 +433,7 @@ xcodebuild -exportArchive \
 </plist>
 ```
 
-Export method values: `app-store`, `ad-hoc`, `enterprise`, `development`, `developer-id`.
+Export method values: `app-store-connect`, `release-testing` (Ad Hoc), `debugging` (development), `enterprise`, `developer-id`. The older names `app-store`, `ad-hoc` and `development` are deprecated.
 
 ---
 
@@ -434,7 +444,7 @@ Export method values: `app-store`, `ad-hoc`, `enterprise`, `development`, `devel
 ```bash
 # Initialize match (interactive — choose storage type)
 fastlane match init
-# Options: git, google_cloud, s3, azure_blob
+# Options: git, google_cloud, s3, gitlab_secure_files
 
 # Generate certificates + profiles for all types
 fastlane match development
@@ -488,30 +498,28 @@ fastlane match appstore           # Generate fresh
 ```bash
 MATCH_GIT_URL="https://github.com/your-org/certificates.git"
 MATCH_PASSWORD="encryption_password"       # Encrypts the repo
-MATCH_KEYCHAIN_NAME="fastlane_tmp"
-MATCH_KEYCHAIN_PASSWORD="keychain_password"
 MATCH_READONLY="true"                      # CI should never create certs
 FASTLANE_USER="dev@example.com"
 FASTLANE_TEAM_ID="YOURTEAMID"
 ```
+
+`setup_ci` sets `MATCH_KEYCHAIN_NAME`, `MATCH_KEYCHAIN_PASSWORD` and `MATCH_READONLY` itself. Set `MATCH_KEYCHAIN_NAME` yourself only when you also create that keychain: when it's already set, `setup_ci` skips creating one.
 
 ### CI Fastfile Example
 
 ```ruby
 # fastlane/Fastfile
 lane :release do
-  setup_ci  # Creates temporary keychain
+  setup_ci  # Creates a temporary keychain and points match at it
 
   match(
     type: "appstore",
-    readonly: true,  # Critical: never create certs in CI
-    keychain_name: "fastlane_tmp",
-    keychain_password: ""
+    readonly: true  # Critical: never create certs in CI
   )
 
   build_app(
     scheme: "MyApp",
-    export_method: "app-store"
+    export_method: "app-store-connect"
   )
 
   upload_to_app_store(skip_metadata: true, skip_screenshots: true)
@@ -540,8 +548,8 @@ security list-keychains -d user -s "$KEYCHAIN_NAME" login.keychain-db
 # 3. Unlock keychain
 security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_NAME"
 
-# 4. Prevent keychain from locking during build
-security set-keychain-settings -t 3600 -l "$KEYCHAIN_NAME"
+# 4. Keep keychain from locking during build (6 hours)
+security set-keychain-settings -lut 21600 "$KEYCHAIN_NAME"
 
 # 5. Import signing certificate
 security import "$P12_PATH" -k "$KEYCHAIN_NAME" -P "$P12_PASSWORD" \
@@ -590,15 +598,15 @@ security list-keychains -d user -s login.keychain-db
     security create-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
     security list-keychains -d user -s build.keychain login.keychain-db
     security unlock-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
-    security set-keychain-settings -t 3600 -l build.keychain
+    security set-keychain-settings -lut 21600 build.keychain
     security import certificate.p12 -k build.keychain -P "$P12_PASSWORD" \
       -T /usr/bin/codesign -T /usr/bin/security
     security set-key-partition-list -S apple-tool:,apple: -s \
       -k "$KEYCHAIN_PASSWORD" build.keychain
 
     # Install provisioning profile
-    mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
-    cp profile.mobileprovision ~/Library/MobileDevice/Provisioning\ Profiles/
+    mkdir -p ~/Library/Developer/Xcode/UserData/Provisioning\ Profiles
+    cp profile.mobileprovision ~/Library/Developer/Xcode/UserData/Provisioning\ Profiles/
 
 - name: Cleanup keychain
   if: always()
@@ -608,10 +616,9 @@ security list-keychains -d user -s login.keychain-db
 ### Xcode Cloud
 
 Xcode Cloud manages signing automatically:
-- Certificates are managed by Apple — no manual cert management needed
-- Provisioning profiles are fetched from Developer Portal
-- Configure signing in Xcode → cloud workflow settings
-- Use `ci_post_clone.sh` for custom keychain operations if needed
+- Builds use cloud signing with cloud-managed certificates — no manual cert management needed
+- The signing identity is never in a keychain, so a custom script can't sign with `codesign` and it
+- Use `ci_post_clone.sh` for other setup, such as installing a tool; custom scripts can't use `sudo`
 
 ---
 
@@ -620,11 +627,11 @@ Xcode Cloud manages signing automatically:
 | Aspect | .p8 (Token-Based) | .p12 (Certificate-Based) |
 |--------|-------|-------------|
 | Validity | Never expires (revoke to invalidate) | 1 year (must renew annually) |
-| Scope | All apps in team | Single App ID |
-| Max per team | 2 keys | 1 cert per App ID |
+| Scope | Team-scoped key: every app in the team. Topic-specific key: chosen topics. Both cover one environment, Sandbox or Production (older team keys cover both) | One app, both environments |
+| Limit | 2 team-scoped and 200 topic-specific keys per environment | A separate certificate for each app |
 | Setup complexity | Lower (one key for all apps) | Higher (per-app certificate) |
 | Server implementation | JWT token generation required | TLS client certificate |
-| Recommended | Yes (Apple's current recommendation) | Legacy (still supported) |
+| Recommended | Yes: no annual renewal, no per-app certificate | Still supported |
 
 ### .p8 Key Usage
 
@@ -634,7 +641,8 @@ Xcode Cloud manages signing automatically:
 # Payload: {"iss": "TEAM_ID", "iat": TIMESTAMP}
 # Sign with .p8 private key
 
-# JWT is valid for 1 hour — cache and refresh before expiry
+# JWT is valid for 1 hour — cache it and refresh every 20–60 minutes
+# (APNs returns an error if you change tokens more often than every 20 minutes)
 ```
 
 ### .p12 Certificate Usage
@@ -662,38 +670,40 @@ curl -v \
 | errSecItemNotFound | -25300 | Certificate/key not in searched keychains |
 | errSecDuplicateItem | -25299 | Certificate already exists in keychain |
 | errSecAuthFailed | -25293 | Wrong keychain password |
+| errSecPkcs12VerifyFailure | -25264 | Wrong .p12 password, or a .p12 made with modern algorithms on macOS 14 or earlier |
 | errSecInteractionNotAllowed | -25308 | Keychain locked, no UI available (CI without unlock) |
 | errSecMissingEntitlement | -34018 | App missing required entitlement for keychain access |
 
-### codesign Errors
+### codesign and Xcode Signing Errors
 
 | Error | Cause | Fix |
 |-------|-------|-----|
-| `No signing certificate found` | No valid identity in keychain | Import cert or check expiration |
+| `No signing certificate "…" found` (Xcode) | No valid identity of that type in keychain | Import cert or check expiration |
+| `no identity found` (codesign) | No keychain in the search list has a matching identity | Import cert, or add its keychain to the search list |
 | `ambiguous (matches ...)` | Multiple matching identities | Specify full identity name or SHA-1 hash |
-| `not valid for use in ...` | Cert type mismatch (dev vs dist) | Use correct certificate type |
 | `a sealed resource is missing or invalid` | Modified resources after signing | Re-sign after all modifications |
 | `invalid signature (code or signature have been modified)` | Binary tampered post-signing | Re-sign or rebuild |
 
 ### ITMS (App Store Upload) Errors
 
+Apple publishes no list of these codes. The meanings below come from the messages developers have reported, so read the full text of the message before you act on the code.
+
 | Code | Error | Cause | Fix |
 |------|-------|-------|-----|
-| ITMS-90035 | Invalid Signature | Wrong certificate type or expired cert | Sign with valid Apple Distribution cert |
-| ITMS-90161 | Invalid Provisioning Profile | Profile doesn't match app | Regenerate profile in Developer Portal |
-| ITMS-90046 | Invalid Code Signing Entitlements | Entitlements not in profile | Add capability in portal, regenerate profile |
-| ITMS-90056 | Missing Push Notification Entitlement | aps-environment not in profile | Enable Push Notifications capability |
-| ITMS-90174 | Missing Provisioning Profile | No profile embedded | Archive with correct signing settings |
-| ITMS-90283 | Invalid Provisioning Profile | Profile expired | Download fresh profile |
-| ITMS-90426 | Invalid Swift Support | Swift libraries not signed correctly | Use Xcode's organizer to export (not manual) |
-| ITMS-90474 | Missing Bundle Identifier | Bundle ID doesn't match profile | Align bundle ID across Xcode, portal, and profile |
-| ITMS-90478 | Invalid Team ID | Team ID mismatch | Verify DEVELOPMENT_TEAM build setting |
-| ITMS-90717 | Invalid App Store Distribution Certificate | Using Development cert for App Store | Switch to Apple Distribution certificate |
+| ITMS-90035 | Invalid Signature | Wrong certificate type, unsigned nested code, or a file changed after signing | Sign with a valid Apple Distribution cert; find the failing file with `codesign --verify --deep --strict --verbose=4` |
+| ITMS-90161 | Invalid Provisioning Profile | Not a distribution profile, or the signing certificate isn't in it | Regenerate an App Store profile in Developer Portal |
+| ITMS-90046 | Invalid Code Signing Entitlements | An entitlement, or its value, isn't supported or isn't in the profile | Correct the entitlement, or add the capability in portal and regenerate profile |
+| ITMS-90078 | Missing Push Notification Entitlement (warning) | The app or a library it links registers for push, but the signature has no `aps-environment` | Enable Push Notifications capability if the app uses push |
+| ITMS-90174 | Missing Provisioning Profile | No `embedded.mobileprovision` in the app | Archive with correct signing settings |
+| ITMS-90283 | Invalid Provisioning Profile | Entitlements or signing certificate don't match the profile | Regenerate the profile, then compare entitlements |
+| ITMS-90426 | Invalid Swift Support | The `SwiftSupport` folder is missing from the .ipa | Export with Xcode or `xcodebuild -exportArchive`, using a release version of Xcode |
+
+Not signing errors, though uploads fail with them at the same stage: ITMS-90056 (Info.plist has no `CFBundleVersion`), ITMS-90474 (iPad multitasking needs all four orientations), ITMS-90478 (a later version is already closed for new builds), ITMS-90717 (the App Store icon has an alpha channel).
 
 ## Resources
 
-**WWDC**: 2021-10204, 2022-110353
+**WWDC**: 2021-10204
 
-**Docs**: /security, /bundleresources/entitlements, /xcode/distributing-your-app
+**Docs**: /security, /bundleresources/entitlements, /xcode/distributing-your-app-for-beta-testing-and-releases, /technotes/tn3125-inside-code-signing-provisioning-profiles, /technotes/tn3161-inside-code-signing-certificates
 
 **Skills**: axiom-security (skills/code-signing.md), axiom-security (skills/code-signing-diag.md)

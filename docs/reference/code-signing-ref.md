@@ -27,7 +27,7 @@ Questions you can ask your assistant that will draw from this reference:
 ## What's Covered
 
 ### Certificates
-- Certificate types, validity, and per-account limits
+- Certificate types, validity, who owns each one, and Apple's limits
 - CSR generation
 - Inspection and installation (`security find-identity`, `find-certificate`, `import`, `export`)
 
@@ -41,7 +41,7 @@ Questions you can ask your assistant that will draw from this reference:
 
 ### Command Reference
 - `security`: identities, import and export, profile decoding, keychain management (`create-keychain`, `unlock-keychain`, `set-key-partition-list`)
-- `codesign`: signing, timestamps, deep signing, verification
+- `codesign`: signing, timestamps, signing nested code, verification
 - `openssl`: certificate inspection and .p12 handling
 
 ### Xcode and Export
@@ -72,6 +72,6 @@ This page documents the `code-signing-ref` skill (in the `axiom-security` suite)
 
 ## Resources
 
-**WWDC**: 2021-10204, 2022-110353
+**WWDC**: 2021-10204
 
 **Docs**: /security, /bundleresources/entitlements
