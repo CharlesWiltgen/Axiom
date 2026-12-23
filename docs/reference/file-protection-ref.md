@@ -21,9 +21,9 @@ iOS Data Protection provides hardware-accelerated file encryption tied to device
 
 ### .completeUnlessOpen
 - **Encrypted**: When file closed
-- **Accessible**: After first unlock, while open
+- **Accessible**: While unlocked, or while already open
 - **Use For**: Large downloads, videos
-- **Background Access**: ✅ If already open
+- **Background Access**: ✅ If already open, or to create a new file
 
 ### .completeUntilFirstUserAuthentication
 - **Encrypted**: Always
@@ -32,7 +32,7 @@ iOS Data Protection provides hardware-accelerated file encryption tied to device
 - **Background Access**: ✅ Yes
 
 ### .none
-- **Encrypted**: Never
+- **Encrypted**: Always, but the key isn't protected by the passcode
 - **Accessible**: Always
 - **Use For**: Public caches only
 - **Background Access**: ✅ Yes

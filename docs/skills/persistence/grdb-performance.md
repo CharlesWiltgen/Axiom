@@ -76,7 +76,7 @@ Questions you can ask your assistant that will draw from this skill:
 ### Query Idioms
 - Records as `Sendable` structs, not `Record` subclasses (GRDB 7+)
 - `databaseSelection` as a computed `static var` under Swift 6
-- SQL injection safety: only `?` and `:name` arguments or `execute(literal:)`
+- SQL injection safety: only `?` and `:name` arguments, or plain `\(value)` interpolation in `execute(literal:)`
 
 ### Cursors for Large Streams
 - `fetchCursor` consumption rules (the cursor must stay inside `read { ... }`)
@@ -114,8 +114,11 @@ Questions you can ask your assistant that will draw from this skill:
 ```swift
 var config = Configuration()
 config.prepareDatabase { db in
-    // On connection open: include analysis of fresh connection (0x10000 bit)
-    try db.execute(sql: "PRAGMA optimize=0x10002")
+    // On connection open: include analysis of fresh connection (0x10000 bit).
+    // A DatabasePool also runs this block on its read-only readers, where the pragma can fail.
+    if !db.configuration.readonly {
+        try db.execute(sql: "PRAGMA optimize=0x10002")
+    }
 }
 let dbQueue = try DatabaseQueue(path: dbPath, configuration: config)
 

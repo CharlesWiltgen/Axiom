@@ -174,7 +174,7 @@ digraph security {
 - App Intents authenticationPolicy and schema risk metadata
 
 **File Protection** (`skills/file-protection-ref.md`):
-- NSFileProtection levels (complete, completeUnlessOpen, afterFirstUnlock, none)
+- NSFileProtection levels (complete, completeUnlessOpen, completeUntilFirstUserAuthentication, none)
 - Hardware-accelerated encryption tied to device passcode
 - Background file access requirements
 - Keychain vs file protection comparison

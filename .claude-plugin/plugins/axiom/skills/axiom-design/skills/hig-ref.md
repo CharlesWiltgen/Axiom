@@ -393,7 +393,7 @@ VStack {
    - Highly translucent
    - No adaptive behaviors
    - **Only use for components over visually rich backgrounds** (photos, videos)
-   - Requires dimming layer for legibility
+   - Over bright content, needs a dark dimming layer beneath it for legibility
 
 **Modals & Sheets:** Sheets, alerts, and popovers automatically adopt Liquid Glass — remove custom `.presentationBackground()` or `UIBlurEffect` backgrounds. System handles material, concentric corner radius, and morphing transitions. Use elevated semantic colors for modal content backgrounds, not Liquid Glass on the sheet body.
 

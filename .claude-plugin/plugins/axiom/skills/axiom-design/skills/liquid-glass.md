@@ -105,7 +105,7 @@ Most versatile. Full adaptive effects, automatic legibility, works in any size o
 
 #### Clear Variant (Special Cases Only)
 
-Permanently more transparent, no adaptive behaviors. **Requires dimming layer** for legibility.
+Permanently more transparent, no adaptive behaviors. Over bright content, add a dark **dimming layer** (HIG: 35% opacity) beneath it for legibility. Content that is already dark enough needs none, and neither do AVKit's standard playback controls, which provide their own.
 
 **Use ONLY when ALL three conditions are met**:
 1. Element is over **media-rich content**
@@ -235,7 +235,6 @@ VStack {
 
 **System handles optimization**, but be mindful:
 - Don't animate Liquid Glass elements unnecessarily
-- Use Clear variant sparingly (requires dimming layer computation)
 - Profile with Instruments if experiencing performance issues
 
 ---
@@ -285,7 +284,7 @@ If you hear ANY of these, **STOP and reference the skill**:
 It requires THREE conditions:
 
 1. Media-rich content background
-2. Dimming layer for legibility
+2. Content that can take a dimming layer, needed wherever it's bright
 3. Bold, bright controls on top
 
 Let me show which screens meet all three..."
@@ -342,7 +341,7 @@ NavigationBar()
 
 // Clear variant (requested)
 NavigationBar()
-    .glassEffect(.clear) // Requires dimming layer below
+    .glassEffect(.clear) // Needs a dimming layer below it over bright content
 
 // Show the three-condition checklist
 // Demonstrate which screens pass/fail
@@ -424,7 +423,6 @@ When reviewing Liquid Glass implementation (your code or others'), check:
 ### 7. Performance
 - [ ] Is view hierarchy reasonably flat?
 - [ ] Are glass elements animated only when necessary?
-- [ ] Is Clear variant used sparingly?
 
 ---
 
@@ -443,7 +441,7 @@ List(landmarks) { landmark in
     ToolbarItem { Button("Add") { }.glassEffect() }
 }
 
-// ❌ Clear without dimming — poor legibility
+// ❌ Clear over bright media without dimming — poor legibility
 ZStack {
     VideoPlayer(player: player)
     PlayButton().glassEffect(.clear)

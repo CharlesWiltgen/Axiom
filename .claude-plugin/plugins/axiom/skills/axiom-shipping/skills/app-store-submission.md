@@ -653,8 +653,8 @@ IAP items require separate review. Missing or broken IAP is a top rejection caus
 - [ ] **IAP products attached to THIS version** (first submission only: App Version page → In-App Purchases section → Select → checkbox each product). After first approval, subsequent IAPs can be submitted independently.
 - [ ] IAP products submitted for review
 - [ ] Restore Purchases button visible and functional
-- [ ] Subscription terms displayed before purchase confirmation (price, period, auto-renewal)
-- [ ] **Terms of Use and Privacy Policy links visible on the purchase screen** (required by Schedule 2 of the DPLA, referenced by Guideline 3.1.2(c)). `SubscriptionStoreView` hides these buttons by default: add `.storeButton(.visible, for: .policies)` (or set a `subscriptionStorePolicyDestination`) and it fills them from ASC metadata. A custom paywall adds the links itself.
+- [ ] Subscription title, length, and full renewal price (per unit if appropriate) displayed before purchase confirmation (DPLA Schedule 2 §3.8(b))
+- [ ] **Terms of Use and Privacy Policy links visible on the purchase screen** (Schedule 2 of the DPLA, referenced by Guideline 3.1.2(c), requires them to be accessible within the app; App Store metadata must link them too). `SubscriptionStoreView` hides these buttons by default: add `.storeButton(.visible, for: .policies)` (or set a `subscriptionStorePolicyDestination`) and it fills them from ASC metadata. A custom paywall adds the links itself.
 - [ ] Free trial terms clearly communicated
 - [ ] Pricing displayed matches ASC configuration
 - [ ] No external purchase links (Guideline 3.1.1) unless eligible for entitlement
@@ -670,7 +670,7 @@ IAP items require separate review. Missing or broken IAP is a top rejection caus
 ❌ External purchase link without entitlement → Guideline 3.1.1
 ❌ IAP products not attached to submission version → Guideline 2.1 (reviewer can't see them)
 ❌ No review screenshot on IAP product → Guideline 2.1 (reviewer can't verify purchase UI)
-❌ Terms of Use / Privacy Policy missing from paywall → DPLA Schedule 2 (SubscriptionStoreView needs .storeButton(.visible, for: .policies))
+❌ Terms of Use / Privacy Policy links not accessible in the app → DPLA Schedule 2 (SubscriptionStoreView needs .storeButton(.visible, for: .policies))
 ```
 
 ---

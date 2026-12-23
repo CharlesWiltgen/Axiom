@@ -86,7 +86,7 @@ Button("Action") { }
 // 3. Bold, bright content above
 ZStack {
     VideoPlayer(player: player)
-        .overlay(.black.opacity(0.4))  // Dimming layer required
+        .overlay(.black.opacity(0.4))  // Dimming layer, needed over bright media
 
     PlayButton()
         .glassEffect(.clear)

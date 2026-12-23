@@ -43,7 +43,7 @@ Eight common submission mistakes — no device testing, a missing privacy policy
 - A review screenshot for each in-app purchase product
 - In-app purchase products attached to the version (a checkbox in App Store Connect, needed on the first submission only)
 - Terms of Use and Privacy Policy links on the paywall (`SubscriptionStoreView` shows them once you make its policy buttons visible; a custom paywall must add them by hand)
-- Subscription terms visible before purchase (price, period, auto-renewal)
+- Subscription title, length, and full renewal price visible before purchase
 
 ### Decision Tree
 A step-by-step "is my app ready?" walkthrough covering crashes, privacy manifest, privacy policy, screenshots, account deletion, Sign in with Apple, in-app purchases, encryption, EU compliance, demo credentials, age rating, and placeholder content.

@@ -108,7 +108,7 @@ NavigationStack {
 }
 ```
 
-The `.primaryAction` placement adapts across platforms (top-trailing on iOS and iPadOS, the primary toolbar slot on macOS, and the principal area on watchOS), so you don't need `#if os(...)` branches.
+The `.primaryAction` placement adapts across platforms (top-trailing on iOS and iPadOS, the primary toolbar slot on macOS, and beneath the navigation bar on watchOS, where scrolling reveals it), so you don't need `#if os(...)` branches.
 
 ## Documentation Scope
 

@@ -808,9 +808,10 @@ let overdue = try Item.where { $0.isPastDue }.fetchAll(db)
 // Direct SQL with parameter interpolation
 try #sql("SELECT * FROM items WHERE price > \(minPrice)").execute(db)
 
-// Using \(raw:) for literal values
+// A table or column name can't be bound; \(quote:) inserts it as an escaped identifier.
+// \(raw:) inserts text unescaped, so never use it for a name that comes from input.
 let tableName = "items"
-try #sql("SELECT * FROM \(raw: tableName)").execute(db)
+try #sql("SELECT * FROM \(quote: tableName)").execute(db)
 ```
 
 #### Why #sql
