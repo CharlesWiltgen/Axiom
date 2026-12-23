@@ -38,7 +38,7 @@ Questions you can ask your assistant that will draw from this skill:
 - **Cross-auditor correlation** – when a UX finding overlaps a finding from another Axiom auditor (navigation, accessibility, concurrency, or SwiftData), its severity rises to HIGH or CRITICAL
 - **Output format** – a rating table (urgency, blast radius, fix effort, return on investment) and a Navigation Reachability Score showing what percentage of screens deep links, widgets, and notifications can reach
 - **Fix effort reality check** – typical fix times (10–30 minutes for most defects), for pushing back on "that's a big change"
-- **Anti-rationalization table** – answers to seven common excuses for shipping UX defects, including "users will figure it out" and "the dismiss gesture handles it" (`fullScreenCover` has no dismiss gesture)
+- **Anti-rationalization table** – answers to seven common excuses for shipping UX defects, including "users will figure it out" and "the dismiss gesture handles it" (`fullScreenCover` has no dismiss gesture unless its content uses the zoom navigation transition)
 
 ## Documentation Scope
 

@@ -116,7 +116,7 @@ digraph accessibility {
 | "Dynamic Type just needs .scaledFont" | Scaling fonts is half of it: fixed frames, line limits and horizontal rows still clip at accessibility sizes. accessibility-diag covers both. |
 | "Color contrast looks fine to me" | Visual assessment is unreliable. WCAG ratios require measurement. accessibility-diag validates. |
 | "UX issues are just polish" | UX dead ends cause 1-star reviews. They're defects, not enhancements. |
-| "The dismiss gesture handles it" | fullScreenCover has no dismiss gesture. That's the trap. |
+| "The dismiss gesture handles it" | fullScreenCover has no dismiss gesture unless its content uses the zoom navigation transition. That's the trap. |
 
 ## Example Invocations
 

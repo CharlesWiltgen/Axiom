@@ -89,13 +89,11 @@ flowchart TD
     B -->|Yes| C["Consider permanent dark appearance<br/>.preferredColorScheme(.dark)"]
     B -->|No| D["Use system backgrounds<br/>(respects user preference)"]
 
-    C --> E["EXAMPLES:<br/>Apple Music, Photos, Clock"]
-    D --> F["systemBackground (adapts automatically)<br/>systemGroupedBackground (Settings-style)"]
+    D --> E["systemBackground (adapts automatically)<br/>systemGroupedBackground (Settings-style)"]
 
     style C fill:#1a1a2e,color:#fff
     style D fill:#d4edda
-    style E fill:#2d2d44,color:#fff
-    style F fill:#d4edda
+    style E fill:#d4edda
 ```
 
 ### Color Selection Decision Tree

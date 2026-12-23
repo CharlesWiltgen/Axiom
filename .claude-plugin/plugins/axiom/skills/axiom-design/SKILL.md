@@ -97,7 +97,7 @@ digraph design {
 **design vs media (CarPlay)**: When designing for CarPlay:
 - General iOS HIG principles (colors, typography, Liquid Glass) → **use design**
 - CarPlay-specific rules (app categories, entitlement review, template-only UI, driver distraction, per-category design rules) → **invoke axiom-media** (`skills/carplay-hig.md`)
-- CarPlay rules are stricter than iOS HIG and enforced at entitlement review, not just App Store review.
+- CarPlay is stricter than iOS HIG: a CarPlay app needs an entitlement, which Apple grants only after reviewing the request against the criteria for the app category.
 
 ## Critical Patterns
 
