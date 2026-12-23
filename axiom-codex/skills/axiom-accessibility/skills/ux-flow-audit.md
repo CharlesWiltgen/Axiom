@@ -70,7 +70,7 @@ Views with no navigation forward, no actions, and no completion state.
 Sheets or fullScreenCover without a dismiss path.
 
 **Detect**:
-- SwiftUI: `.fullScreenCover` without `@Environment(\.dismiss)` or explicit dismiss button; `.sheet` with `.interactiveDismissDisabled(true)` without alternative dismiss; alert/confirmation dialogs missing cancel actions
+- SwiftUI: `.fullScreenCover` without `@Environment(\.dismiss)` or explicit dismiss button; `.sheet` with `.interactiveDismissDisabled(…)` without alternative dismiss (read the argument: it defaults to `true`, and a condition blocks swipe-to-dismiss while it's true); an alert whose only actions commit to something (an alert gets no default cancel action). Don't flag a confirmation dialog for a missing cancel button: the system adds a standard dismiss action
 - UIKit: `present(_:animated:)` with `modalPresentationStyle = .fullScreen` where presented VC has no dismiss/close button; `isModalInPresentation = true` without alternative dismiss path
 
 **Why critical**: Users literally cannot leave the screen. The only escape is force-quitting the app.
@@ -138,7 +138,7 @@ Async operations with no feedback.
 Actions only reachable via gestures or visual cues, invisible to assistive technology.
 
 **Detect**:
-- `.onLongPressGesture` / `.swipeActions` / `DragGesture` without `.accessibilityAction` equivalent
+- `.onLongPressGesture` / `DragGesture` without `.accessibilityAction` equivalent. Don't flag `.swipeActions` on `List` rows: the system turns them into VoiceOver actions. For rows outside `List` (`swipeActionsContainer()`, `OS27`), check with VoiceOver
 - Custom controls without `.accessibilityLabel` or `.accessibilityHint`
 - Navigation that depends on color alone (e.g., "tap the green button")
 - Pull-to-refresh (`refreshable`) without VoiceOver-accessible alternative (note: `refreshable` is automatically accessible — check custom implementations)

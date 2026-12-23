@@ -25,7 +25,7 @@ Run every Glob, Grep, and Read this prompt lists. Do not reason from training da
 
 ## Files to Scan
 
-Include: `**/*.swift`, `**/Info.plist`, `**/PrivacyInfo.xcprivacy`, `**/*.entitlements`
+Include: `**/*.swift`, `**/Info.plist`, `**/PrivacyInfo.xcprivacy`, `**/*.entitlements`. For Info.plist key checks only: `**/*.plist`, `**/*.pbxproj`, `**/project.xcproj`, `**/*.xcconfig`. For Info.plist key and entitlement checks only: `**/project.yml`, `**/Project.swift`
 Skip: `*Tests.swift`, `*Previews.swift`, `*Mock*`, `*Fixture*`, `*Stub*`, `*/Pods/*`, `*/Carthage/*`, `*/.build/*`, `*/DerivedData/*`, `*/scratch/*`, `*/docs/*`, `*/.claude/*`, `*/.claude-plugin/*`
 
 ## Phase 1: Map Security & Privacy Posture
@@ -34,9 +34,11 @@ Skip: `*Tests.swift`, `*Previews.swift`, `*Mock*`, `*Fixture*`, `*Stub*`, `*/Pod
 
 ```
 Glob: **/PrivacyInfo.xcprivacy — is a manifest present?
-Glob: **/*.entitlements — what entitlements are requested?
-Glob: **/Info.plist — what usage descriptions are present?
+Glob: **/*.entitlements — what entitlements are requested? Also Read any `entitlements` section in **/project.yml (XcodeGen) and **/Project.swift (Tuist), which can generate that file
+Grep the Info.plist key files for: `UsageDescription`, `ITSAppUsesNonExemptEncryption` — which keys are declared?
 ```
+
+**Info.plist key rule**: A generated Info.plist keeps its keys in build settings (`INFOPLIST_KEY_NSCameraUsageDescription`), not in an `Info.plist` file. Wherever this prompt checks a usage description or `ITSAppUsesNonExemptEncryption`, grep the key across `*.plist`, `*.pbxproj`, `project.xcproj`, `*.xcconfig`, `project.yml` and `Project.swift`, and flag only a key found in none of them. If the project has none of those files, report the key as not found in the files searched rather than missing.
 
 Read the manifest (if present) and note: NSPrivacyAccessedAPITypes, NSPrivacyTracking, NSPrivacyTrackingDomains, NSPrivacyCollectedDataTypes.
 
@@ -65,7 +67,7 @@ Read 2-3 key files (AuthService, NetworkClient, any file importing Security) to 
 ### Output
 
 Write a brief **Security & Privacy Map** (5-10 lines) summarizing:
-- Privacy Manifest status (present / missing / partial — list declared categories)
+- Privacy Manifest status (present / missing / partial / N/A for a macOS-only target that collects no data — list declared categories)
 - Credential storage pattern (Keychain / AppStorage / UserDefaults / mixed)
 - Network surface (HTTPS-only / HTTP present / mixed)
 - Logging discipline (Logger with privacy levels / print / mixed)
@@ -83,7 +85,7 @@ Run all 7 existing detection patterns. For every grep match, use Read to verify 
 **Pattern**: API keys, secrets, or tokens in source code
 **Search**:
 - `(?i)apiKey.*=.*"[^"]+"`, `(?i)api_key.*=.*"[^"]+"`, `(?i)secret.*=.*"[^"]+"`, `(?i)token.*=.*"[^"]+"`, `(?i)password.*=.*"[^"]+"` (case-insensitive, so `clientSecret`, `accessToken` and `API_KEY` match)
-- Labeled arguments and dictionary literals: `(?i)(api[_-]?key|secret|token|password)\w*"?\s*:\s*"[^"]+"` (`Config(apiKey: "…")`, `["X-Api-Key": "…"]`), and `"Bearer [A-Za-z0-9._~+/-]{8,}"` for a literal bearer token
+- Labeled arguments and dictionary literals: `(?i)(api[_-]?key|secret|token|password)\w*"?\s*:\s*"[^"]+"` (`Config(apiKey: "…")`, `["X-Api-Key": "…"]`), and `"Bearer [A-Za-z0-9._~+/-]{8,}=*"` for a literal bearer token
 - AWS: `AKIA[0-9A-Z]{16}`
 - OpenAI: `\bsk-(proj-)?[A-Za-z0-9_-]{20,}`
 - GitHub: `ghp_[a-zA-Z0-9]{36}`, `github_pat_[A-Za-z0-9_]{22,}`
@@ -95,7 +97,7 @@ Run all 7 existing detection patterns. For every grep match, use Read to verify 
 ### 2. Missing Privacy Manifest (CRITICAL/HIGH — App Store Rejection)
 
 **Pattern**: Required Reason API used without PrivacyInfo.xcprivacy
-**Search**: Glob `**/PrivacyInfo.xcprivacy`. If missing, grep for:
+**Search**: Glob `**/PrivacyInfo.xcprivacy`. Whether or not it exists, grep for:
 - `UserDefaults`, `NSUserDefaults` → NSPrivacyAccessedAPICategoryUserDefaults
 - `(?i)creationDate`, `(?i)modificationDate`, `\b(f|l)?stat(at)?\(`, `getattrlist` → NSPrivacyAccessedAPICategoryFileTimestamp
 - `systemUptime`, `ProcessInfo.*systemUptime`, `mach_absolute_time` → NSPrivacyAccessedAPICategorySystemBootTime
@@ -103,15 +105,17 @@ Run all 7 existing detection patterns. For every grep match, use Read to verify 
 - `activeInputModes` → NSPrivacyAccessedAPICategoryActiveKeyboards
 - `UIDevice.*identifierForVendor` → tracking considerations
 
+**Verify**: Read each match to confirm it is the listed API. No manifest: report this finding. Manifest present: compare each category found with its `NSPrivacyAccessedAPITypes` entries and report an undeclared category as partial coverage (HIGH, Phase 3).
 **Issue**: App Store Connect blocks submission since May 2024
+**Note**: Apple requires the reason declarations on iOS, iPadOS, tvOS, visionOS and watchOS. Don't report this finding or an undeclared category for a target that builds only for macOS. Collected-data declarations apply on every platform: if that target's own code collects data and no manifest declares it in `NSPrivacyCollectedDataTypes`, report that as HIGH.
 **Fix**: Create PrivacyInfo.xcprivacy with declared API types and reason codes
 
 ### 3. Insecure Token Storage (HIGH/HIGH)
 
 **Pattern**: Auth tokens in @AppStorage/UserDefaults
 **Search**:
-- `(?i)@AppStorage.*token`, `(?i)@AppStorage.*key`, `(?i)@AppStorage.*secret`
-- `(?i)UserDefaults.*token`, `(?i)UserDefaults.*apiKey`, `(?i)UserDefaults.*password`
+- `(?i)@AppStorage.*token`, `(?i)@AppStorage.*key`, `(?i)@AppStorage.*secret`, `(?i)@AppStorage.*password`
+- `(?i)UserDefaults.*token`, `(?i)UserDefaults.*apiKey`, `(?i)UserDefaults.*secret`, `(?i)UserDefaults.*password`
 - `(?i)UserDefaults\.standard\.set.*token`
 
 **Issue**: UserDefaults is unencrypted — accessible via backup extraction and jailbreak
@@ -147,7 +151,7 @@ Run all 7 existing detection patterns. For every grep match, use Read to verify 
 **Pattern**: ATT API used without Info.plist key
 **Search**:
 - `ATTrackingManager`, `requestTrackingAuthorization`, `trackingAuthorizationStatus`
-- If present, check Info.plist for `NSUserTrackingUsageDescription`
+- If present, look for `NSUserTrackingUsageDescription` under the Info.plist key rule (Phase 1, Step 1)
 
 **Issue**: ATT prompt cannot display; App Store rejects; app may crash
 **Fix**: Add NSUserTrackingUsageDescription with clear, user-facing justification
@@ -169,11 +173,11 @@ Using the Security & Privacy Map from Phase 1 and your domain knowledge, check f
 
 | Question | What it detects | Why it matters |
 |----------|----------------|----------------|
-| Does every Required Reason API found in Phase 1 have a matching declaration in PrivacyInfo.xcprivacy with a valid reason code? | Partial manifest coverage | Apple rejects builds where one API is declared but others are used without declaration |
+| Does every Required Reason API found in Phase 2 (pattern 2) have a matching declaration in PrivacyInfo.xcprivacy with a valid reason code? | Partial manifest coverage | Apple rejects builds where one API is declared but others are used without declaration |
 | Are third-party SDK privacy manifests accounted for (do bundled SDKs from Pods/SPM each ship their own PrivacyInfo.xcprivacy)? | Missing SDK manifests | Since Spring 2024, common SDKs (Firebase, Alamofire, etc.) must ship manifests — missing ones trigger rejection |
-| If the app uses any CryptoKit/CommonCrypto symbols, is `ITSAppUsesNonExemptEncryption` declared in Info.plist? | Missing export compliance | App Store Connect walks you through the export compliance questionnaire on every upload |
-| Are all entitlements declared in `.entitlements` actually used in code (Keychain sharing, App Groups, iCloud, HealthKit, Camera)? | Over-broad entitlements | Unused entitlements expand attack surface and raise reviewer suspicion |
-| Are all usage descriptions (NSCameraUsageDescription, NSPhotoLibraryUsageDescription, NSLocationWhenInUseUsageDescription, etc.) present for every privacy-sensitive API actually called? | Missing descriptions | The system terminates the app (camera, microphone, photo library) or ignores the request (location's `requestWhenInUseAuthorization` does nothing) |
+| If the app uses any CryptoKit/CommonCrypto symbols, is `ITSAppUsesNonExemptEncryption` declared (Info.plist key rule, Phase 1)? | Missing export compliance | App Store Connect walks you through the export compliance questionnaire on every upload |
+| Are all entitlements found in Phase 1 Step 1 actually used in code (Keychain sharing, App Groups, iCloud, HealthKit, Camera)? | Over-broad entitlements | Unused entitlements expand attack surface and raise reviewer suspicion |
+| Are all usage descriptions (NSCameraUsageDescription, NSPhotoLibraryUsageDescription, NSLocationWhenInUseUsageDescription, etc.) present (Info.plist key rule, Phase 1) for every privacy-sensitive API actually called? | Missing descriptions | The system terminates the app (camera, microphone, photo library) or ignores the request (location's `requestWhenInUseAuthorization` does nothing) |
 | Do all network endpoints handling credentials, tokens, or user content use HTTPS (not just "most")? | Mixed-transport leak | One HTTP endpoint transmitting a token is sufficient for credential interception |
 | Is there a Keychain migration path for tokens previously stored in UserDefaults/AppStorage? | Dangling plaintext | Upgrade users still carry plaintext tokens even after the codebase moves to Keychain |
 | Does the app use `@Environment(\.scenePhase)` or UIApplication backgrounding to clear sensitive screens from snapshots? | Screen capture leak | Task switcher snapshot exposes account numbers, messages, credentials |
@@ -190,7 +194,7 @@ Bump severity for these combinations:
 |-----------|------------|-----------|----------|
 | Hardcoded API key | HTTP endpoint | Key transmitted in cleartext to attacker-observable network | CRITICAL |
 | Insecure token storage (AppStorage) | No Keychain migration path | Every upgrade user still exposed; fix is incomplete | HIGH |
-| Missing Privacy Manifest | Required Reason API in use | Guaranteed App Store Connect rejection | CRITICAL |
+| Missing Privacy Manifest | Required Reason API in use (any platform but macOS) | Guaranteed App Store Connect rejection | CRITICAL |
 | ATT API called | Missing NSUserTrackingUsageDescription | App crash + App Store rejection | CRITICAL |
 | Sensitive data in logs | Logged with `privacy: .public` (or `%{public}` in `os_log`) | Data in sysdiagnose, crash reports, visible to support tooling | HIGH |
 | Crypto in use | Missing ITSAppUsesNonExemptEncryption | Every upload stops at the export compliance questionnaire until it is answered | HIGH |
@@ -213,7 +217,7 @@ Cross-auditor overlap notes:
 | Metric | Value |
 |--------|-------|
 | Hardcoded credentials | N found |
-| Privacy Manifest status | COMPLETE / PARTIAL / MISSING (N required APIs declared, M undeclared) |
+| Privacy Manifest status | N/A (macOS-only, collects no data) / COMPLETE / PARTIAL / MISSING (N required APIs declared, M undeclared) |
 | Token storage | KEYCHAIN / APPSTORAGE / MIXED |
 | Network transport | HTTPS_ONLY / MIXED / HTTP_PRESENT |
 | Logging hygiene | REDACTED / LEAKING (N sensitive log statements) |
@@ -224,7 +228,7 @@ Cross-auditor overlap notes:
 ```
 
 Scoring:
-- **HARDENED**: 0 CRITICAL, 0 hardcoded credentials, Privacy Manifest complete, all tokens in Keychain with `.whenUnlockedThisDeviceOnly`, HTTPS everywhere, privacy-leveled logging, export compliance declared
+- **HARDENED**: 0 CRITICAL, 0 hardcoded credentials, Privacy Manifest complete or N/A, all tokens in Keychain with `.whenUnlockedThisDeviceOnly`, HTTPS everywhere, privacy-leveled logging, export compliance declared or N/A
 - **GAPS**: No CRITICAL but HIGH issues present (partial manifest coverage, one HTTP endpoint for non-auth traffic, weak Keychain ACL, missing SSL pinning on payment endpoint)
 - **VULNERABLE**: Any CRITICAL — hardcoded credentials / missing manifest / ATT without description / missing usage descriptions / tokens in plaintext + HTTP
 
@@ -264,11 +268,11 @@ Scoring:
 
 | API Category | Found in Code | Declared in Manifest | Status |
 |--------------|--------------|---------------------|--------|
-| UserDefaults | Y/N | Y/N | OK / MISSING |
-| FileTimestamp | Y/N | Y/N | OK / MISSING |
-| SystemBootTime | Y/N | Y/N | OK / MISSING |
-| DiskSpace | Y/N | Y/N | OK / MISSING |
-| ActiveKeyboards | Y/N | Y/N | OK / MISSING |
+| UserDefaults | Y/N | Y/N | OK / MISSING / N/A (macOS-only) |
+| FileTimestamp | Y/N | Y/N | OK / MISSING / N/A (macOS-only) |
+| SystemBootTime | Y/N | Y/N | OK / MISSING / N/A (macOS-only) |
+| DiskSpace | Y/N | Y/N | OK / MISSING / N/A (macOS-only) |
+| ActiveKeyboards | Y/N | Y/N | OK / MISSING / N/A (macOS-only) |
 
 ## Recommendations
 1. [Immediate — CRITICAL rejection and security risks]
@@ -292,6 +296,8 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details
 - UserDefaults storing non-sensitive preferences (theme, launch count, feature flags)
 - Logger statements with explicit `privacy: .private` or `.sensitive`, or with no privacy argument on a string or object value (redacted by default)
 - CryptoKit used only for hashing (not encryption) — still check export compliance
+- A target that builds only for macOS and declares no Required Reason APIs (Pattern 2)
+- A usage description or `ITSAppUsesNonExemptEncryption` set as an `INFOPLIST_KEY_…` build setting instead of in an Info.plist file
 - `kSecAttrAccessibleAfterFirstUnlock` for tokens that need to survive background fetch (valid trade-off)
 
 ## Related

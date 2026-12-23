@@ -105,7 +105,7 @@ From the response, extract:
 | `id` (issue) | `issue_id` |
 | `permalink` | `issue_url` |
 | `title` | `title` |
-| Issue type "App Hanging" / "App Hang" | `kind: "hang"` (else `"crash"`) |
+| Exception type containing `App Hang` (`App Hanging`, `App Hang Fully Blocked`, `App Hang Non Fully Blocked`, and their `Fatal` forms), or `MXHangDiagnostic` (MetricKit; `mechanism.type` is `mx_hang_diagnostic`) | `kind: "hang"` (else `"crash"`) |
 | `userCount` | `impact.users` |
 | `count` (events) | `impact.events` |
 | `firstSeen`, `lastSeen` | `impact.first_seen`, `impact.last_seen` |

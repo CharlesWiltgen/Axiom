@@ -84,14 +84,14 @@ Run all 8 existing detection patterns. For every grep match, use Read to verify 
 
 **Pattern**: Unnecessary weak references, gratuitous self captures
 **Search**: `weak var` where child lifetime < parent lifetime (unowned would work); `\[weak self\]` that immediately `guard let self` with no early return; closure captures of entire `self` when only one property is needed
-**Issue**: Atomic operations for weak ~2x slower than unowned; full self captures retain unnecessarily
+**Issue**: `weak` goes through a side table on every read; `unowned` avoids the side table but still does atomic reference counting; full self captures retain unnecessarily
 **Fix**: Use `unowned` when lifetime guarantees exist; capture specific properties
 
 ### 3. Unspecialized Generics (HIGH)
 
 **Pattern**: Existential types where concrete or opaque types would work
 **Search**: `any ` in function signatures, property types, and collections (`\[any `); generic functions in hot paths without `@specialized` hints for common concrete types
-**Issue**: Witness table overhead, a heap allocation for any value too large for the existential container's 3-word inline buffer, ~10x slower than specialized
+**Issue**: Witness table overhead, a heap allocation for any value too large for the existential container's 3-word inline buffer, and no static dispatch or inlining as in specialized code
 **Fix**: Use `some` instead of `any` where possible; use generic constraints instead of existential collections; add `@specialized(where T == ConcreteType)` for hot-path generics called with few concrete types
 
 ### 4. Collection Inefficiencies (MEDIUM)
@@ -105,8 +105,9 @@ Run all 8 existing detection patterns. For every grep match, use Read to verify 
 
 **Pattern**: Fine-grained actor calls in loops, async without suspension
 **Search**: `await actorMethod()` inside `for`/`while` loops; functions declared `async` (`func .*[)] async`, which also matches a synchronous function taking an `async` closure parameter, so Read to confirm the function itself is `async`; add `^\s*\)\s*async\b` for signatures wrapped across lines) that contain no `await`; actor methods accessing only immutable state (could be `nonisolated`)
-**Issue**: Each actor hop costs ~100μs; async overhead for operations that never suspend
-**Fix**: Batch actor operations, remove unnecessary async, mark immutable access as nonisolated, use `@concurrent` (Swift 6.2+) for CPU work that should run off the actor
+**Issue**: A loop pays for an actor hop, and often a suspension, on every iteration; async overhead for operations that never suspend
+**Fix**: Batch actor operations, remove `async` from functions that never await and do little work, mark immutable access as nonisolated, use `@concurrent` (Swift 6.2+) for CPU work that should run off the actor
+**Note**: Don't flag a `@concurrent` function for having no `await`: it must be `async`, and that is what runs it off the caller's actor. Don't remove `async` from a `nonisolated` async function that does significant CPU work either: without `NonisolatedNonsendingByDefault` it already runs off the caller's actor, and a synchronous version would run on it (the main thread, from UI code). With that setting it runs on the caller's actor, so the fix is to add `@concurrent`.
 
 ### 6. Large Value Types (MEDIUM)
 
@@ -135,13 +136,13 @@ Using the Performance Hotspot Map from Phase 1 and your domain knowledge, check 
 
 | Question | What it detects | Why it matters |
 |----------|----------------|----------------|
-| Are any of the Phase 2 patterns inside tight loops or data processing pipelines? | Anti-patterns amplified by iteration | An unnecessary copy in a one-shot function costs microseconds; the same copy in a loop processing 10K items costs milliseconds |
-| Are there actor calls inside loops that could be batched into a single call? | Unbatched actor access | 100 individual actor hops at 100μs each = 10ms; one batched call = 100μs total |
+| Are any of the Phase 2 patterns inside tight loops or data processing pipelines? | Anti-patterns amplified by iteration | An unnecessary copy in a one-shot function is paid once; the same copy in a loop processing 10K items is paid 10K times |
+| Are there actor calls inside loops that could be batched into a single call? | Unbatched actor access | 100 individual calls can cost 100 actor hops; one batched call costs one |
 | Are there large structs mutated inside loops (triggering COW copy per iteration)? | COW thrashing | A loop that re-shares the buffer every iteration (copy out, mutate, write back, or a copy kept elsewhere) copies it on every mutation — N full copies. A uniquely owned value copies at most once |
 | Do generic functions in hot paths get called with only 1-2 concrete types? | Missed specialization opportunity | The compiler may not specialize across module boundaries without hints |
 | Are there closures created inside loops that capture class references? | Per-iteration ARC traffic | Each closure capture increments/decrements reference counts — N iterations = 2N atomic ops |
-| Are `any` protocol types used in collections that are iterated frequently? | Existential overhead in hot path | Each element access goes through witness table — 10x slower than concrete type access |
-| Are there functions marked async that are called in synchronous contexts via Task {}? | Unnecessary async overhead | Task creation + context switch for code that could run synchronously |
+| Are `any` protocol types used in collections that are iterated frequently? | Existential overhead in hot path | Each protocol call on an element goes through the witness table, which can block inlining |
+| Are there functions marked async that never await and do little work, called in synchronous contexts via Task {}? | Unnecessary async overhead | Task creation + context switch for code that could run synchronously |
 
 For each finding, explain the context that makes it a performance problem. Require evidence from the Phase 1 map — don't flag a large struct copy in a one-shot initialization function.
 
@@ -152,11 +153,11 @@ Bump severity for these combinations:
 | Finding A | + Finding B | = Compound | Severity |
 |-----------|------------|-----------|----------|
 | Large struct copy | Inside tight loop | N copies per iteration | CRITICAL |
-| Actor hop in loop | No batching alternative | 100μs × N per loop iteration | CRITICAL |
+| Actor hop in loop | No batching alternative | An actor hop on every iteration | CRITICAL |
 | `any` protocol collection | Iterated in hot path | Witness table lookup per element per iteration | CRITICAL |
 | Weak self capture | In closure created per-loop-iteration | 2N atomic ops per loop | HIGH |
 | Missing reserveCapacity | Loop appends >100 items | ~14 reallocations for 10K items | HIGH |
-| Async function | Never awaits internally | Unnecessary Task overhead on every call | HIGH |
+| Async function doing little work (see the Pattern 5 note) | Never awaits internally | Async calling convention and a possible executor hop on every call | HIGH |
 | Large struct mutation | Buffer re-shared before each mutation (COW) | Full copy on each mutation | HIGH |
 | Unspecialized generic | Called from only 1-2 concrete types | Missed optimization in performance-critical code | MEDIUM |
 
@@ -214,7 +215,7 @@ Scoring:
 **Phase**: [2: Detection | 3: Context | 4: Compound]
 **Context**: [hot path / one-shot / loop body — from Phase 1 map]
 **Issue**: What's wrong or suboptimal
-**Impact**: Estimated cost (e.g., "~100μs × N iterations")
+**Impact**: What is paid and how often (e.g., "N actor hops per call"); give a time only if it was measured in Instruments
 **Fix**: Code example showing the fix
 **Cross-Auditor Notes**: [if overlapping with another auditor]
 
@@ -242,6 +243,7 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details
 - `any Protocol` in cold paths (configuration, setup, one-shot initialization)
 - Arrays that grow to <100 items without reserveCapacity
 - An `async` function that wraps a single `await` call (legitimate async wrapper)
+- A `@concurrent` or CPU-heavy `nonisolated` async function with no `await` (see the Pattern 5 note)
 - ContiguousArray not used when ObjC bridging is needed
 - @inlinable absent on internal (non-public) functions
 - Large structs that are created once and never copied (stored in @State, let binding)

@@ -100,6 +100,7 @@ final class StoreManager: ObservableObject {
             guard let tx = try? verification.payloadValue else { return false }
             await grantEntitlement(for: tx)
             await tx.finish()
+            await updatePurchasedProducts()  // Transaction.updates doesn't deliver this purchase
             return true
         case .userCancelled, .pending: return false
         @unknown default: return false
@@ -128,6 +129,7 @@ Button(product.displayPrice) {
 // StoreKit Views (simpler)
 StoreKit.StoreView(ids: productIDs)
 SubscriptionStoreView(groupID: "pro_tier")
+    .storeButton(.visible, for: .policies)  // Terms of Use and Privacy Policy links
 ```
 
 ## Phase 5: Subscription Management (If Applicable)

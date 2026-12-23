@@ -50,7 +50,7 @@ Grep for:
 ```
 Grep for:
   - `containerURL\(forSecurityApplicationGroupIdentifier:` — App Group container
-  - `com.apple.security.application-groups` (entitlements files via Glob `**/*.entitlements`)
+  - `com.apple.security.application-groups` (Glob `**/*.entitlements`, plus `**/project.yml` and `**/Project.swift`, which can generate them)
   - `NSFileCoordinator` near DB setup
   - `WidgetCenter`, `ActivityConfiguration`, `import ActivityKit` — process boundary indicators (widgets, Live Activities)
 ```
@@ -74,24 +74,28 @@ Run the 11 detection patterns (Pattern 8 is optional). For every grep match, use
 
 ### Pattern 1: Raw SQL with String Interpolation (CRITICAL/HIGH)
 
-**Gating**: Library == Raw GRDB or Both.
+**Gating**: Library == Raw GRDB, SQLiteData, or Both.
 **Issue**: SQL injection. Builds queries from interpolated values without parameter binding.
 **Search**:
-- `execute\(sql:.*\\\(`
-- `fetchAll\(.*sql:.*\\\(`
-- `fetchOne\(.*sql:.*\\\(`
-- `fetchCursor\(.*sql:.*\\\(`
-- `sql:\s*"""` — a multi-line SQL literal, which the single-line patterns above cannot see; Read each one and check its body for `\(`
-**Verify**: Read matching files. Exclude `execute(literal:)` — the `literal:` form safely parameterizes values via SQL interpolation. Exclude string interpolation that contains only static SQL keywords (no values).
-**Fix**: Switch to positional/named arguments: `execute(sql: "WHERE id = ?", arguments: [id])` or `execute(literal: "WHERE id = \(id)")`.
+- `sql:.*\\\(` — every one-line interpolated `sql:` argument: `execute`, `fetchAll` / `fetchOne` / `fetchSet` / `fetchCursor`, `filter(sql:)`, `SQLRequest(sql:)`, including calls wrapped over several lines
+- `sql:\s*"""` — a multi-line SQL literal, which the pattern above cannot see; Read each one and check its body for `\(`
+- `sql:\s*([a-z_]|[A-Z]\w*\.|$)` — SQL that is not a literal on the same line: a variable, property, function call or ternary, or an argument on the next line; Read where the string is built and check it for `\(` or `+`
+- `sql:.*"\s*\+` — SQL concatenated in the argument itself, `sql: "… ORDER BY " + column`
+- `sql:[^"]*"([^"\\]|\\.)+"\s*$` — a literal that ends its line; Read the next lines for a leading `+`, where swift-format puts it when it wraps a long concatenation. No `+` means plain static SQL
+- `\\\(sql:` — GRDB: `\(sql:)` splices text into a `literal:` argument or `SQL` literal unbound, while a plain `\(value)` is bound
+- `\\\(identifier:` — GRDB: `\(identifier:)` puts a name in double quotes but does not escape a `"` inside it; report it when the name comes from runtime input that is not checked first
+- `\\\(raw:` — SQLiteData: `\(raw:)` splices text into `#sql` unbound, while a plain `\(value)` is bound
+**Verify**: Read matching files. Exclude a plain `\(value)` in `execute(literal:)` — it is bound; `\(sql: value)` in the same literal is not, so report it. Exclude interpolation or concatenation that contains no runtime values, only static SQL keywords or compile-time constants, or that sits in `arguments:`. Exclude `\(raw:)` of a number — it cannot carry SQL, and DDL such as `DEFAULT \(raw: 0)` cannot hold a binding.
+**Fix**: For a value, switch to positional/named arguments: `execute(sql: "WHERE id = ?", arguments: [id])` or `execute(literal: "WHERE id = \(id)")`. Replace `\(sql: value)` in a GRDB literal with `\(value)`, and `\(raw: value)` in `#sql` with `\(bind: value)`. If the value sits inside SQL quotes, remove the quotes and bind the whole string: `LIKE \("%\(term)%")` in a GRDB literal, `LIKE \(bind: "%\(term)%")` in `#sql`.
+**Fix for a table name, column name or keyword**: never bind it — `ORDER BY ?` sorts by a constant, so the sort silently stops. Pick it from an allow-list (an enum or `switch`), or check a column name against the table: `try db.columns(in: "player").contains(where: { $0.name == name })`. Quoting does not replace that check in a GRDB literal: `\(identifier: name)` does not escape a `"` inside the name, so use it only on a name already checked. In `#sql`, `\(quote: name)` does escape the name.
 
 ### Pattern 2: Missing FK Index in Raw SQL (HIGH/MEDIUM)
 
-**Gating**: Library == Raw GRDB or Both. **Raw SQL only — skips GRDB DSL `belongsTo` (which auto-indexes; flagging it would be a false positive).**
+**Gating**: Library == Raw GRDB, SQLiteData, or Both (SQLiteData schemas are usually written in raw SQL). **Raw SQL only — skips GRDB DSL `belongsTo` (which auto-indexes; flagging it would be a false positive).**
 **Issue**: SQLite does not auto-index foreign-key columns. JOINs against unindexed FK columns scan the child table.
 **Search**:
 - `REFERENCES\s+\\?["']?\w+` — raw SQL FK declarations (the parent column list is optional in SQL, and quotes may be escaped inside a Swift string)
-**Verify**: For each match, Read the migration file. Extract the FK column name (e.g., `author_id` from `author_id INTEGER REFERENCES "author"("id")`). Grep the same file (and adjacent migration files) for `CREATE\s+(UNIQUE\s+)?INDEX.*\(\s*\\?["']?author_id` — within ±5 migrations — and for a DSL index on that column (`create\(index(On)?:`, `\.indexed\(\)`). If no index leads with that column, report.
+**Verify**: For each match, Read the migration file. Extract the FK column name (e.g., `author_id` from `author_id INTEGER REFERENCES "author"("id")`). Grep the same file (and adjacent migration files, within ±5 migrations) for `CREATE\s+(UNIQUE\s+)?INDEX` and Read each statement — `ON table(column)` is often on the next line — and for a DSL index on that column (`create\(index(On)?:`, `\.indexed\(\)`). A `PRIMARY KEY` or `UNIQUE` constraint that leads with the column also counts as an index. If no index leads with that column, report.
 **Fix**: `CREATE INDEX idx_book_author ON book(author_id);` See `axiom-data (skills/grdb-performance.md)` §6.
 **Limitation in report**: "Raw SQL FK detection only. GRDB DSL `t.belongsTo()` auto-indexes — manually review DSL-declared FKs."
 
@@ -103,8 +107,8 @@ Run the 11 detection patterns (Pattern 8 is optional). For every grep match, use
 - `DatabaseQueue\(`, `DatabasePool\(`, `defaultDatabase\(` — connection construction
 - `\.prepareDatabase\s*\{` — connection-setup blocks
 - Then grep the WHOLE codebase for `PRAGMA\s+optimize`
-**Verify**: If no `PRAGMA optimize` appears anywhere in the codebase yet a writable on-disk connection is constructed, flag — whether or not a `prepareDatabase` block exists.
-**Fix**: Add `try db.execute(sql: "PRAGMA optimize=0x10002")` on open inside `prepareDatabase`, and periodic `PRAGMA optimize` on app-background. See `axiom-data (skills/grdb-performance.md)` §4.
+**Verify**: If no `PRAGMA optimize` appears anywhere in the codebase yet a writable on-disk connection is constructed, flag — whether or not a `prepareDatabase` block exists. Also flag, as HIGH, a `PRAGMA optimize` inside `prepareDatabase` with no `db.configuration.readonly` check when the connection is a `DatabasePool` (`defaultDatabase` opens one): the block also runs on the pool's read-only reader connections, where the pragma fails with "attempt to write a readonly database" whenever it has statistics to write, so opening a reader throws intermittently.
+**Fix**: Inside `prepareDatabase`, run it on the writer only: `if !db.configuration.readonly { try db.execute(sql: "PRAGMA optimize=0x10002") }`. Add periodic `PRAGMA optimize` in a `write` on app-background. See `axiom-data (skills/grdb-performance.md)` §4.
 
 ### Pattern 4: Journal Mode Not WAL for App-Group DB (CRITICAL/HIGH)
 
@@ -129,11 +133,11 @@ Run the 11 detection patterns (Pattern 8 is optional). For every grep match, use
 
 ### Pattern 6: Prefix-Redundant Indexes in Raw SQL (MEDIUM/LOW)
 
-**Gating**: Library == Raw GRDB or Both. **Raw SQL only — skips GRDB DSL `create(index:)` cross-correlation, which would need a parser.**
+**Gating**: Library == Raw GRDB, SQLiteData, or Both. **Raw SQL only — skips GRDB DSL `create(index:)` cross-correlation, which would need a parser.**
 **Issue**: SQLite's query-planner docs: "a good rule of thumb is that your database schema should never contain two indices where one index is a prefix of the other." Wastes write time and disk.
 **Search**:
-- `CREATE\s+INDEX.*ON\s+\\?["']?\w+\\?["']?\s*\(`
-**Verify**: For each match, extract `(table, [column_list])`. Compare against every other CREATE INDEX on the same table across all migration files. Flag when one column list is a prefix of another. Never flag a shorter index that is `UNIQUE` — it enforces a constraint the longer index does not.
+- `CREATE\s+(UNIQUE\s+)?INDEX`
+**Verify**: For each match, Read the whole statement (`ON table(columns)` and `WHERE` are often on later lines) and extract `(table, [column_list], WHERE clause)`. Compare against every other CREATE INDEX on the same table across all migration files. Flag when one column list is a prefix of another. Never flag a shorter index that is `UNIQUE` — it enforces a constraint the longer index does not. Never flag when the longer index is partial (has a `WHERE` clause), unless the shorter one has the same clause — the planner cannot use a partial index for queries outside its `WHERE`, so dropping the shorter index turns them into table scans.
 **Fix**: Drop the prefix-redundant (shorter) index. See `axiom-data (skills/grdb-performance.md)` §6.
 **Limitation in report**: "Raw SQL `CREATE INDEX` only. DSL `t.create(index:)` cross-correlation not analyzed — manually review DSL indexes."
 
@@ -157,15 +161,17 @@ Run the 11 detection patterns (Pattern 8 is optional). For every grep match, use
 
 ### Pattern 9: `INSERT OR REPLACE` Used as an Upsert (HIGH/MEDIUM)
 
-**Gating**: Library == Raw GRDB or Both.
+**Gating**: Library == Raw GRDB, SQLiteData, or Both.
 **Issue**: `INSERT OR REPLACE` — and GRDB's `.replace` conflict policy — **deletes the existing row and inserts a new one**. Columns the insert doesn't supply silently reset to their defaults, `ON DELETE CASCADE` fires and takes child rows with it, the rowid changes (unless the primary key is an `INTEGER PRIMARY KEY` the insert supplies), and transaction observers never see the duplicate-row deletion (so observations go stale). Developers reach for it wanting upsert semantics and get delete-then-insert.
 **Search**:
 - `INSERT\s+OR\s+REPLACE` — raw SQL form
 - `REPLACE\s+INTO` — the shorthand alias
 - `persistenceConflictPolicy` — record-level policy declaration
 - `onConflict:\s*\.replace` — per-call conflict resolution
+- `or:\s*\.replace` — SQLiteData's deprecated `Table.insert(or: .replace)`
 **Verify**: Read matching files. For `persistenceConflictPolicy`, check whether the declared policy is `.replace` for insert (`PersistenceConflictPolicy(insert: .replace, ...)`) — other policies are not this finding. Confirm the table has either more columns than the insert supplies, or an inbound FK with `ON DELETE CASCADE`, or an observation on it; absent all three the impact is low.
-**Fix**: `try record.upsert(db)`, or `upsertAndFetch(db, updating: .noColumnUnlessSpecified)` to leave existing values alone. See `axiom-data (skills/grdb.md)` — Upsert.
+**Fix (GRDB record)**: `try record.upsert(db)`, or `upsertAndFetch(db, updating: .noColumnUnlessSpecified)` to leave existing values alone. See `axiom-data (skills/grdb.md)` — Upsert.
+**Fix (SQLiteData `@Table` type)**: it has neither instance method. Use `try Item.insert { item } onConflict: { $0.id } doUpdate: { row, excluded in row.title = excluded.title }.execute(db)`, where `onConflict:` names the primary-key or `UNIQUE` columns that collide and `doUpdate:` sets only the columns to overwrite. See `axiom-data (skills/sqlitedata.md)` — Upsert.
 **Not a finding**: code that genuinely wants delete-then-insert semantics (cache line replacement, full-row refresh where reset-to-default is correct). Say so in the report rather than flagging blindly.
 
 ### Pattern 10: Observation on a `WITHOUT ROWID` Table (HIGH/MEDIUM)
@@ -174,11 +180,11 @@ Run the 11 detection patterns (Pattern 8 is optional). For every grep match, use
 **Issue**: SQLite's update hook never fires for `WITHOUT ROWID` tables. A `ValueObservation` on such a table delivers its initial value and then **goes silent permanently** — no error, no warning, no retry. `DatabaseEventObservationStrategy` does not fix it (there is no filtered event to unfilter).
 **Search** — this detector needs correlation, run it in three steps:
 1. `WITHOUT\s+ROWID` (raw SQL), `\.withoutRowID` and `withoutRowID:\s*true` (GRDB DSL `create(table:options:)`) — collect the table names each one declares
-2. For each such table, find the record type bound to it: `databaseTableName[^"\n]*"<table>"` (stored `= "…"` or computed `{ "…" }`), `@Table\("<table>"\)`, or a type whose name matches the table by GRDB's default convention
+2. For each such table, find the record type bound to it: `databaseTableName[^"\n]*"<table>"` (stored `= "…"` or computed `{ "…" }`), `@Table\("<table>"`, or a type whose name matches the table by default convention. GRDB lower-camel-cases the type name (`Reminder` → `reminder`); a bare SQLiteData `@Table` also pluralizes it (`Reminder` → `reminders`)
 3. Grep for observation of those types or tables: `ValueObservation`, `DatabaseRegionObservation`, `@FetchAll`, `@FetchOne`, `@Query` — matching the record type name or table name
 **Verify**: Read both sides. Report only when an observation demonstrably targets a `WITHOUT ROWID` table. Also grep the writers for `notifyChanges\(in:` — if every writer to that table already calls it, the observation works and this is not a finding.
 **Fix**: Make the table a rowid table (drop `WITHOUT ROWID`), or have every writer call `try db.notifyChanges(in: <Table>.all())` inside the same write. See `axiom-data (skills/grdb-performance.md)` §7 and §10.
-**Limitation in report**: "Record-to-table binding resolved by explicit `databaseTableName` / `@Table` only. Types relying on GRDB's default naming convention are matched heuristically — verify manually."
+**Limitation in report**: "Record-to-table binding resolved by explicit `databaseTableName` / `@Table` only. Types relying on GRDB's or SQLiteData's default naming convention are matched heuristically — verify manually."
 
 ### Pattern 11: `WITHOUT ROWID` Upsert (HIGH/HIGH)
 
@@ -215,7 +221,7 @@ Using the Framework Map from Phase 1, check for what's *missing*:
 | Are FTS5 tables present? If yes, is Unicode normalization (NFC, NFKC, transliteration) applied on both index and query? | Silent search misses on Unicode | "café" matches "cafe" by default but Müller↔Mueller and ﬁ↔fi need normalization |
 | Are SQLite transactions for batch operations inside `db.write { }` or `inTransaction { }`? | Slow batch writes; non-atomic on failure | Each statement outside a transaction commits separately; 1000 inserts = 1000 commits (and 1000 syncs under rollback journaling) |
 | Are FK columns explicitly indexed (DSL `belongsTo` auto-indexes; raw SQL doesn't)? | Slow JOINs across FK relationships | Often the largest performance bug in a GRDB codebase |
-| Is `PRAGMA optimize=0x10002` applied on connection open, with periodic `PRAGMA optimize`? | Stale-statistics performance degradation | Biggest cheap perf win available |
+| Is `PRAGMA optimize=0x10002` applied when the writer connection opens, with periodic `PRAGMA optimize`? | Stale-statistics performance degradation | Biggest cheap perf win available |
 | Does any code write through the raw SQLite C API (`sqlite3_exec`, `sqlite3_step`, `db.sqliteConnection`) or from a custom `DatabaseFunction` invoked by a `SELECT`? | Writes GRDB never observes | Observations go stale silently; needs `notifyChanges(in:)` inside the write (a custom `TransactionObserver` can instead return a `databaseEventObservationStrategy` with `requiresDatabaseEventKind = false`; `ValueObservation` and `@FetchAll` cannot) |
 | Are records upserted with the default `.allColumns` strategy against tables the user also edits locally? | Server sync clobbering local edits | `.allColumns` overwrites every column the *record* encodes — adding a property silently widens the blast radius |
 
@@ -316,7 +322,7 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details.
 
 ## False Positives (Not Issues)
 
-- `execute(literal:)` with Swift string interpolation — `literal:` form safely parameterizes
+- `execute(literal:)` with plain `\(value)` interpolation — the value is bound. A runtime `\(sql: value)`, or an `\(identifier: name)` whose name was not checked first, is not exempt (Pattern 1)
 - `execute(sql:)` with interpolation that only injects static identifiers from compile-time constants (e.g., table or column names from a closed enum) — not an injection vector, though stylistically still worth flagging if user input is mixed in
 - `DatabaseQueue` for in-memory databases (`DatabaseQueue()` with no path) — used in tests, not multi-process candidates
 - `Record` subclass in non-SPM-vendored vendor code that the file-exclude list doesn't cover

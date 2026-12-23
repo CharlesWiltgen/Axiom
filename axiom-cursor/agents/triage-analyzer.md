@@ -49,7 +49,7 @@ Determine the provider from the user's request or command argument:
 2. `GET /api/0/projects/{org}/{proj}/issues/?query=is:unresolved&limit=100` — omit `statsPeriod` (the endpoint accepts only the empty value, `24h`, and `14d`; `90d`/`30d`/`7d` are rejected with 400).
 3. Follow `Link: rel="next"; results="true"` until exhausted. Log page count when done. Announce any cap you impose.
 4. Rank and cluster from the list payload (`culprit`, `count`, `userCount`, `metadata`); `culprit` can be empty on a large fraction of issues — fall back to `metadata.type` + `metadata.value`. Fetch `GET /api/0/issues/{id}/events/latest/` only for issues analyzed in depth (top families by users, every hang candidate, anything ambiguous); emit the rest as `frames_unavailable: true` minimal reports.
-5. Reverse Sentry frames (bottom-up → top-down). Set `kind: "hang"` for issue types containing `App Hang` (`App Hanging`, `App Hang Fully Blocked`, `App Hang Non Fully Blocked`, and the `Fatal` forms).
+5. Reverse Sentry frames (bottom-up → top-down). Set `kind: "hang"` for issue types containing `App Hang` (`App Hanging`, `App Hang Fully Blocked`, `App Hang Non Fully Blocked`, and the `Fatal` forms) and for `MXHangDiagnostic` (MetricKit hangs).
 
 **App Store Connect:**
 1. TestFlight builds: `beta_feedback_list_crashes`, then `beta_feedback_get_crash_log` per submission for frames.

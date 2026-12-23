@@ -35,9 +35,12 @@ Use the Glob tool to find all image files:
 Glob: <folder_path>/**/*.png
 Glob: <folder_path>/**/*.jpg
 Glob: <folder_path>/**/*.jpeg
+Glob: <folder_path>/**/*.PNG
+Glob: <folder_path>/**/*.JPG
+Glob: <folder_path>/**/*.JPEG
 ```
 
-Count the results. If 0 images found, report and stop.
+Count the distinct paths; a file can match both a lower-case and an upper-case pattern. If 0 images found, report and stop.
 
 If more than 20 images found, tell the user:
 
@@ -73,10 +76,14 @@ Match each screenshot against the sizes App Store Connect accepts:
 | iPad 13" | 2064 × 2752, 2048 × 2732 | 2752 × 2064, 2732 × 2048 |
 | iPad 11" | 1488 × 2266, 1512 × 2316, 1668 × 2420, 1668 × 2388, 1640 × 2360 | 2266 × 1488, 2316 × 1512, 2420 × 1668, 2388 × 1668, 2360 × 1640 |
 | iPad 10.5" | 1668 × 2224 | 2224 × 1668 |
+| Mac | — | 1280 × 800, 1440 × 900, 2560 × 1600, 2880 × 1800 |
+| Apple TV | — | 1920 × 1080, 3840 × 2160 |
+| Apple Vision Pro (same size as Apple TV 4K; tell them apart by content) | — | 3840 × 2160 |
+| Apple Watch (use one size across all localizations) | 422 × 514, 410 × 502, 416 × 496, 396 × 484, 368 × 448, 312 × 390 | — |
 
 Older 4", 3.5" and 9.7" sizes are also accepted; check Apple's screenshot specifications before flagging one.
 
-**Required sizes — Apple's page contradicts itself**: "Required device sizes" = ≥1 iPhone Dynamic Island medium (6.3") + iPad 13" if the app runs on iPad; per-row notes still call 6.9" (or 6.5" without it) required and scale down from it. Report a missing class as "verify in App Store Connect", never a confirmed rejection. iPhone Duo screenshots: required from April 2027 for apps using the iOS 27.1 SDK or later.
+**Required sizes — Apple's page contradicts itself**: "Required device sizes" = ≥1 iPhone Dynamic Island medium (6.3") + iPad 13" if the app runs on iPad; per-row notes still call 6.9" (or 6.5" without it) required and scale down from it. Report a missing class as "verify in App Store Connect", never a confirmed rejection. iPhone Duo screenshots: required from April 2027 for apps using the iOS 27.1 SDK or later. Mac, Apple TV, Apple Vision Pro and Apple Watch apps each require a screenshot from their own row. Report a class as missing only for a platform the app ships on; if you can't tell which those are, say so in the report.
 
 **Note**: App Store Connect accepts exact matches only. Even 1px off will be rejected.
 
@@ -96,7 +103,7 @@ Analyze each screenshot one at a time using the Read tool. For each image, check
 
 ### HIGH Issues (likely rejection or poor conversion)
 
-- **Status bar problems**: Missing status bar, status bar showing carrier "Carrier" (any realistic time is acceptable — 9:41 is Apple's iPhone marketing convention, not a requirement). A "Carrier" placeholder on an iPad or older-iPhone shot is the expected output of `devicectl … statusBar preset screenshot`, which sets that string; the fix is to re-capture after `simctl status_bar <UDID> clear`, then `simctl status_bar override` with an explicit `--operatorName` (it won't overwrite an existing carrier name) — see axiom-tools (`skills/device-control-ref.md`, Status bar for screenshots)
+- **Status bar problems**: Status bar showing carrier "Carrier" (any realistic time is acceptable — 9:41 is Apple's iPhone marketing convention, not a requirement). A "Carrier" placeholder on an iPad or older-iPhone shot is the expected output of `devicectl … statusBar preset screenshot`, which sets that string; the fix is to re-capture after `simctl status_bar <UDID> clear`, then `simctl status_bar override` with an explicit `--operatorName` (it won't overwrite an existing carrier name) — see axiom-tools (`skills/device-control-ref.md`, Status bar for screenshots)
 - **Pricing claims**: Specific prices that may vary by region ("Only $0.99!") — violates Guideline 2.3.7
 - **Broken/truncated UI**: Cut-off text, overlapping elements, missing images (broken image icons), empty states that look like errors
 - **Loading spinners or progress bars**: Screenshots should show completed states
@@ -106,7 +113,7 @@ Analyze each screenshot one at a time using the Read tool. For each image, check
 
 - **Content completeness**: Empty lists, blank content areas, missing profile pictures where expected
 - **Text legibility**: Text too small to read, poor contrast against background, text obscured by device frame
-- **Consistency across set**: Mixed themes (some dark mode, some light), different device frames, inconsistent branding
+- **Consistency across set**: Mixed themes (some dark mode, some light), different device frames, inconsistent branding, a status bar missing from only some shots (not an issue on full-screen content such as a game or video)
 - **Orientation mismatch**: Landscape screenshots mixed with portrait in same device set
 - **Low resolution or compression artifacts**: Blurry text, JPEG artifacts visible
 
@@ -129,7 +136,8 @@ These are NOT issues:
 - **CRITICAL issues**: [count] (rejection risk)
 - **HIGH issues**: [count] (likely rejection or poor conversion)
 - **MEDIUM issues**: [count] (quality concerns)
-- **Passed**: [count] (no issues detected)
+- **Dimension check**: [count] ❌ (size not accepted), [count] ⚠️ (alpha channel)
+- **Passed**: [count] (no issues detected, and ✅ in the dimension check)
 
 ## Dimension Check
 
@@ -137,6 +145,7 @@ These are NOT issues:
 |------|-----------|----------------|--------|
 | home-screen.png | 1290 × 2796 | iPhone 6.9" Portrait | ✅ |
 | settings.png | 1280 × 2796 | No match (10px short) | ❌ |
+| profile.png | 1320 × 2868 | iPhone 6.9" Portrait | ⚠️ has alpha channel: flatten before upload or verify in App Store Connect |
 
 ### Device Coverage
 - ✅ iPhone 6.9" — [N] screenshots
@@ -206,6 +215,8 @@ These are NOT issues:
 - Be specific about location of issues (top-left, center, navigation bar, etc.)
 
 ## When No Issues Found
+
+Use this shorter report only when no file is marked ⚠️ or ❌ in the dimension check. Otherwise use the Step 5 report, even if the alpha-channel warning is the only finding.
 
 ```markdown
 # App Store Screenshot Validation Report

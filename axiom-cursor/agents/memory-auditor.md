@@ -97,7 +97,7 @@ Run all 6 existing detection patterns with pair counting. For every grep match, 
 ### Pattern 3: Closure Capture Leaks (HIGH/MEDIUM)
 
 **Issue**: Closures stored on `self` (a property or a collection) capturing self strongly
-**Search**: `= \{[^}]*self\.` and `\.append.*[{].*self\.` without `[weak self]` (a single stored closure property, e.g. `onMessage = { msg in self.append(msg) }`, is the same cycle); `var.*:.*\[.*->` (closure arrays); `DispatchQueue.*[{].*self\.`, `Task.*[{].*self\.` without `[weak self]`. Run `= \{[^}]*self\.` in multiline mode (Grep `multiline: true`; it has no `.` wildcard, so the dotall that mode adds does not change it): most stored closures span lines, and a single-line search misses them. It stops at the first `}`, so a stored closure with a nested block before its first `self.` needs a Read. A `DispatchQueue.async` or `Task` closure that is not stored only delays deallocation until it finishes, so report it only when it is stored or never ends (an infinite `for await` loop)
+**Search**: `= \{[^}]*self\.` without `[weak self]` (a single stored closure property, e.g. `onMessage = { msg in self.append(msg) }`, is the same cycle); `var.*:.*\[.*->` (closure arrays); `\.append\b([^\n]*[{]|\($)`, `\bDispatchQueue\b[^\n]*[{]`, `\bTask\b[^\n]*[{]`. These last three find only the line that opens the closure, so Read each closure body for a use of `self` without `[weak self]` (a `Task` body can use `self`'s members without writing `self.`). Run `= \{[^}]*self\.` in multiline mode (Grep `multiline: true`; it has no `.` wildcard, so the dotall that mode adds does not change it): most stored closures span lines, and a single-line search misses them. It stops at the first `}`, so a stored closure with a nested block before its first `self.` needs a Read. A `DispatchQueue.async` or `Task` closure that is not stored only delays deallocation until it finishes, so report it only when it is stored or never ends (an infinite `for await` loop)
 **Impact**: Retain cycles, memory never released
 **Fix**: Use `[weak self]` capture lists
 **Note**: Only applies to class types. Struct self capture is fine.
@@ -121,7 +121,7 @@ Run all 6 existing detection patterns with pair counting. For every grep match, 
 ### Pattern 6: PhotoKit Accumulation (LOW/MEDIUM)
 
 **Issue**: PHImageManager requests without cancellation
-**Search**: `\.request(Image|ImageDataAndOrientation|LivePhoto|PlayerItem|ExportSession|AVAsset)\(` without `cancelImageRequest` (the call is usually on a stored `PHCachingImageManager`, so the line rarely names `PHImageManager`)
+**Search**: `\.request(Image|ImageData|ImageDataAndOrientation|LivePhoto|PlayerItem|ExportSession|AVAsset)\(` without `cancelImageRequest` (the call is usually on a stored `PHCachingImageManager`, so the line rarely names `PHImageManager`)
 **Impact**: Large images accumulate during scrolling
 **Fix**: Cancel requests in `prepareForReuse()` or `onDisappear`
 

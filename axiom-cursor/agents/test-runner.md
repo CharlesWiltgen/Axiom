@@ -71,6 +71,8 @@ xcrun simctl list devices -j | jq -r '.devices | to_entries[] | select(.key | co
 
 If step 1 lists a `.xcworkspace` (a CocoaPods folder has both), pass `-workspace <Name>.xcworkspace` to `xcodebuild -list -json` and to every `xcodebuild test` below: with a project in the same folder, xcodebuild uses the project unless given `-workspace`.
 
+`<SCHEME>` below is a scheme name exactly as step 2 lists it, and `<TARGET>` a test target's name. UI tests often run under the app's scheme rather than one of their own, so if the user names a target that isn't a listed scheme, use the scheme that tests it with `-only-testing:"<TARGET>"`. For a workspace, step 2 lists no targets: get them from `xcodebuild -list -json -project <Name>.xcodeproj`.
+
 Test on the simulator the user named. Otherwise use the booted one only if it is the only booted iOS simulator, and say which; with none or several, list the available ones (`xcrun simctl list devices available`) and ask. Later steps call its UUID `BOOTED_UDID`.
 
 ## Running Tests
@@ -87,10 +89,11 @@ BOOTED_UDID='REPLACE_WITH_CHOSEN_SIMULATOR_UUID'
 RUN_DIR=$(mktemp -d "${TMPDIR:-/tmp}/axiom-tests.XXXXXX")
 RESULT_PATH="$RUN_DIR/result.xcresult"
 
-# Run tests with result bundle
+# Run the UI-test target with a result bundle (without -only-testing, every test in the scheme runs)
 "$AXBUILD" xcodebuild test \
-  -scheme "<SCHEME_NAME>UITests" \
+  -scheme "<SCHEME>" \
   -destination "platform=iOS Simulator,id=$BOOTED_UDID" \
+  -only-testing:"<TARGET>" \
   -resultBundlePath "$RESULT_PATH" \
   -enableCodeCoverage YES \
   > "$RUN_DIR/report.json" 2> "$RUN_DIR/axbuild.stderr"
@@ -109,21 +112,21 @@ RUN_DIR=$(mktemp -d "${TMPDIR:-/tmp}/axiom-tests.XXXXXX")
 
 # Run a single test class
 "$AXBUILD" xcodebuild test \
-  -scheme "<SCHEME_NAME>UITests" \
+  -scheme "<SCHEME>" \
   -destination "platform=iOS Simulator,id=$BOOTED_UDID" \
   -resultBundlePath "$RUN_DIR/class.xcresult" \
   -only-testing:"<TARGET>/LoginTests"
 
 # Run a single test method
 "$AXBUILD" xcodebuild test \
-  -scheme "<SCHEME_NAME>UITests" \
+  -scheme "<SCHEME>" \
   -destination "platform=iOS Simulator,id=$BOOTED_UDID" \
   -resultBundlePath "$RUN_DIR/method.xcresult" \
   -only-testing:"<TARGET>/LoginTests/testLoginWithValidCredentials"
 
 # Skip specific tests
 "$AXBUILD" xcodebuild test \
-  -scheme "<SCHEME_NAME>UITests" \
+  -scheme "<SCHEME>" \
   -destination "platform=iOS Simulator,id=$BOOTED_UDID" \
   -resultBundlePath "$RUN_DIR/skip.xcresult" \
   -skip-testing:"<TARGET>/SlowTests"
@@ -184,7 +187,7 @@ xcrun xcresulttool export attachments \
 jq -r '.[] | .testIdentifier as $t | .attachments[] | "\($t)  \(.suggestedHumanReadableName)  ->  \(.exportedFileName)"' "$ATTACHMENTS_DIR/manifest.json"
 ```
 
-On Xcode 27.3 a failed UI test exported no screenshot (measured). It exported a screen recording (`.mp4`, which you can't read), the app's UI hierarchy if the app was still running (`App UI hierarchy for …`, a `.txt` listing every element with its type, identifier, label and frame), and, for a query that found nothing, a `Debug description for …` `.txt` with the query chain. Read those two text files; read a `.png` or `.jpeg` only if the test attached one itself.
+With the default capture format, a failed UI test on Xcode 27.3 exported no screenshot (measured; a test plan can prefer screenshots to video). It exported a screen recording (`.mp4`, which you can't read), the app's UI hierarchy if the app was still running (`App UI hierarchy for …`, a `.txt` listing every element with its type, identifier, label and frame), and, for a query that found nothing, a `Debug description for …` `.txt` with the query chain. Read those two text files and any exported `.png` or `.jpeg` (convert a `.heic` first: `sips -s format jpeg <file>.heic --out <file>.jpeg`).
 
 ### Export All Attachments
 
@@ -277,7 +280,7 @@ Provide structured test results:
 #### 1. [TestClass/testMethod]
 - **File**: [file:line]
 - **Error**: [error message]
-- **Attachments**: [paths to the UI hierarchy, debug description, or a screenshot the test attached]
+- **Attachments**: [paths to the UI hierarchy, debug description, or screenshots]
 - **Analysis**: [what likely went wrong]
 - **Suggested Fix**: [actionable fix]
 
@@ -286,7 +289,7 @@ Provide structured test results:
 
 ### Attachments Exported
 - UI hierarchies and debug descriptions: [count]
-- Screenshots the tests attached: [count]
+- Screenshots: [count]
 - Videos: [count]
 - Location: [directory path]
 
@@ -320,7 +323,7 @@ Tests complete
 1. **ALWAYS use JSON output** when parsing xcodebuild -list and simctl output
 2. **ALWAYS write each run to a new result bundle** in a fresh `mktemp -d` directory, to preserve history
 3. **Export attachments on failure** - the UI hierarchy and query descriptions are invaluable for diagnosis
-4. **Read the UI hierarchy** - and any image the test attached; you're multimodal
+4. **Read the UI hierarchy** - and any exported image; you're multimodal
 5. **Provide actionable fixes** - don't just report failures
 6. **Suggest rerun commands** - make it easy to verify fixes
 

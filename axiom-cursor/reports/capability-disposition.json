@@ -570,7 +570,7 @@
       "name": "accessibility-auditor",
       "disposition": "generated-native-subagent",
       "authority": "readonly",
-      "sourceBackground": true,
+      "sourceBackground": false,
       "releasedBackground": true,
       "sourceTools": [
         "Glob",
@@ -611,7 +611,7 @@
       "name": "camera-auditor",
       "disposition": "generated-native-subagent",
       "authority": "readonly",
-      "sourceBackground": true,
+      "sourceBackground": false,
       "releasedBackground": true,
       "sourceTools": [
         "Glob",
@@ -624,7 +624,7 @@
       "name": "codable-auditor",
       "disposition": "generated-native-subagent",
       "authority": "readonly",
-      "sourceBackground": true,
+      "sourceBackground": false,
       "releasedBackground": true,
       "sourceTools": [
         "Glob",
@@ -637,7 +637,7 @@
       "name": "concurrency-auditor",
       "disposition": "generated-native-subagent",
       "authority": "readonly",
-      "sourceBackground": true,
+      "sourceBackground": false,
       "releasedBackground": true,
       "sourceTools": [
         "Glob",
@@ -650,7 +650,7 @@
       "name": "core-data-auditor",
       "disposition": "generated-native-subagent",
       "authority": "readonly",
-      "sourceBackground": true,
+      "sourceBackground": false,
       "releasedBackground": true,
       "sourceTools": [
         "Glob",
@@ -677,7 +677,7 @@
       "name": "database-schema-auditor",
       "disposition": "generated-native-subagent",
       "authority": "readonly",
-      "sourceBackground": true,
+      "sourceBackground": false,
       "releasedBackground": true,
       "sourceTools": [
         "Glob",
@@ -690,7 +690,7 @@
       "name": "energy-auditor",
       "disposition": "generated-native-subagent",
       "authority": "readonly",
-      "sourceBackground": true,
+      "sourceBackground": false,
       "releasedBackground": true,
       "sourceTools": [
         "Glob",
@@ -703,7 +703,7 @@
       "name": "foundation-models-auditor",
       "disposition": "generated-native-subagent",
       "authority": "readonly",
-      "sourceBackground": true,
+      "sourceBackground": false,
       "releasedBackground": true,
       "sourceTools": [
         "Glob",
@@ -716,7 +716,7 @@
       "name": "grdb-performance-auditor",
       "disposition": "generated-native-subagent",
       "authority": "readonly",
-      "sourceBackground": true,
+      "sourceBackground": false,
       "releasedBackground": true,
       "sourceTools": [
         "Glob",
@@ -744,7 +744,7 @@
       "name": "iap-auditor",
       "disposition": "generated-native-subagent",
       "authority": "readonly",
-      "sourceBackground": true,
+      "sourceBackground": false,
       "releasedBackground": true,
       "sourceTools": [
         "Glob",
@@ -773,7 +773,7 @@
       "name": "icloud-auditor",
       "disposition": "generated-native-subagent",
       "authority": "readonly",
-      "sourceBackground": true,
+      "sourceBackground": false,
       "releasedBackground": true,
       "sourceTools": [
         "Glob",
@@ -786,7 +786,7 @@
       "name": "liquid-glass-auditor",
       "disposition": "generated-native-subagent",
       "authority": "readonly",
-      "sourceBackground": true,
+      "sourceBackground": false,
       "releasedBackground": true,
       "sourceTools": [
         "Glob",
@@ -799,7 +799,7 @@
       "name": "memory-auditor",
       "disposition": "generated-native-subagent",
       "authority": "readonly",
-      "sourceBackground": true,
+      "sourceBackground": false,
       "releasedBackground": true,
       "sourceTools": [
         "Glob",
@@ -812,7 +812,7 @@
       "name": "modernization-helper",
       "disposition": "generated-native-subagent",
       "authority": "readonly",
-      "sourceBackground": true,
+      "sourceBackground": false,
       "releasedBackground": true,
       "sourceTools": [
         "Glob",
@@ -825,7 +825,7 @@
       "name": "networking-auditor",
       "disposition": "generated-native-subagent",
       "authority": "readonly",
-      "sourceBackground": true,
+      "sourceBackground": false,
       "releasedBackground": true,
       "sourceTools": [
         "Glob",
@@ -852,7 +852,7 @@
       "name": "resize-auditor",
       "disposition": "generated-native-subagent",
       "authority": "readonly",
-      "sourceBackground": true,
+      "sourceBackground": false,
       "releasedBackground": true,
       "sourceTools": [
         "Glob",
@@ -865,7 +865,7 @@
       "name": "screenshot-validator",
       "disposition": "generated-native-subagent",
       "authority": "writable",
-      "sourceBackground": true,
+      "sourceBackground": false,
       "releasedBackground": false,
       "sourceTools": [
         "Bash",
@@ -878,7 +878,7 @@
       "name": "security-privacy-scanner",
       "disposition": "generated-native-subagent",
       "authority": "readonly",
-      "sourceBackground": true,
+      "sourceBackground": false,
       "releasedBackground": true,
       "sourceTools": [
         "Glob",
@@ -905,7 +905,7 @@
       "name": "siri-ai-auditor",
       "disposition": "generated-native-subagent",
       "authority": "readonly",
-      "sourceBackground": true,
+      "sourceBackground": false,
       "releasedBackground": true,
       "sourceTools": [
         "Glob",
@@ -932,7 +932,7 @@
       "name": "spritekit-auditor",
       "disposition": "generated-native-subagent",
       "authority": "readonly",
-      "sourceBackground": true,
+      "sourceBackground": false,
       "releasedBackground": true,
       "sourceTools": [
         "Glob",
@@ -945,7 +945,7 @@
       "name": "storage-auditor",
       "disposition": "generated-native-subagent",
       "authority": "readonly",
-      "sourceBackground": true,
+      "sourceBackground": false,
       "releasedBackground": true,
       "sourceTools": [
         "Glob",
@@ -958,7 +958,7 @@
       "name": "swift-performance-analyzer",
       "disposition": "generated-native-subagent",
       "authority": "readonly",
-      "sourceBackground": true,
+      "sourceBackground": false,
       "releasedBackground": true,
       "sourceTools": [
         "Glob",
@@ -984,7 +984,7 @@
       "name": "swiftdata-auditor",
       "disposition": "generated-native-subagent",
       "authority": "readonly",
-      "sourceBackground": true,
+      "sourceBackground": false,
       "releasedBackground": true,
       "sourceTools": [
         "Glob",
@@ -997,7 +997,7 @@
       "name": "swiftui-architecture-auditor",
       "disposition": "generated-native-subagent",
       "authority": "readonly",
-      "sourceBackground": true,
+      "sourceBackground": false,
       "releasedBackground": true,
       "sourceTools": [
         "Glob",
@@ -1010,7 +1010,7 @@
       "name": "swiftui-layout-auditor",
       "disposition": "generated-native-subagent",
       "authority": "readonly",
-      "sourceBackground": true,
+      "sourceBackground": false,
       "releasedBackground": true,
       "sourceTools": [
         "Glob",
@@ -1023,7 +1023,7 @@
       "name": "swiftui-nav-auditor",
       "disposition": "generated-native-subagent",
       "authority": "readonly",
-      "sourceBackground": true,
+      "sourceBackground": false,
       "releasedBackground": true,
       "sourceTools": [
         "Glob",
@@ -1036,7 +1036,7 @@
       "name": "swiftui-performance-analyzer",
       "disposition": "generated-native-subagent",
       "authority": "readonly",
-      "sourceBackground": true,
+      "sourceBackground": false,
       "releasedBackground": true,
       "sourceTools": [
         "Glob",
@@ -1091,7 +1091,7 @@
       "name": "testing-auditor",
       "disposition": "generated-native-subagent",
       "authority": "readonly",
-      "sourceBackground": true,
+      "sourceBackground": false,
       "releasedBackground": true,
       "sourceTools": [
         "Glob",
@@ -1104,7 +1104,7 @@
       "name": "textkit-auditor",
       "disposition": "generated-native-subagent",
       "authority": "readonly",
-      "sourceBackground": true,
+      "sourceBackground": false,
       "releasedBackground": true,
       "sourceTools": [
         "Glob",
@@ -1117,7 +1117,7 @@
       "name": "touch-auditor",
       "disposition": "generated-native-subagent",
       "authority": "readonly",
-      "sourceBackground": true,
+      "sourceBackground": false,
       "releasedBackground": true,
       "sourceTools": [
         "Glob",
@@ -1144,7 +1144,7 @@
       "name": "ux-flow-auditor",
       "disposition": "generated-native-subagent",
       "authority": "readonly",
-      "sourceBackground": true,
+      "sourceBackground": false,
       "releasedBackground": true,
       "sourceTools": [
         "Glob",

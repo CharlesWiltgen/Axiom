@@ -688,13 +688,15 @@ Model loading time
 // ❌ BAD - Load on user interaction
 Button("Generate") {
     Task {
-        let session = LanguageModelSession() // new session per tap, never prewarmed
+        let session = LanguageModelSession() // created at the tap, never prewarmed
         let response = try await session.respond(to: prompt) // model loads here
     }
 }
 
 // ✅ GOOD - Prewarm on init. Creating a session doesn't load the model;
 // prewarm() loads its resources ahead of the first request.
+// Reusing one session suits a multi-turn feature. For single-turn requests Apple's guidance
+// is a new session each time: create and prewarm the next one before the user acts.
 @MainActor
 final class ViewModel: ObservableObject {
     private let session = LanguageModelSession(instructions: "...")

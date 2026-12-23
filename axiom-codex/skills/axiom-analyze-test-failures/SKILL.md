@@ -17,7 +17,7 @@ Analyze the codebase to find patterns that cause flaky tests, focusing on:
 
 ## Files to Scan
 
-Include: `*Tests.swift`, `*Test.swift`, `**/*Tests/*.swift`
+Include: `**/*Tests.swift`, `**/*Test.swift`, `**/*Tests/**/*.swift`
 Skip: `*/Pods/*`, `*/Carthage/*`, `*/.build/*`, `*/DerivedData/*`, `*/scratch/*`, `*/docs/*`, `*/.claude/*`, `*/.claude-plugin/*`
 
 ## Flaky Test Patterns (Swift Testing Focus)
@@ -27,7 +27,7 @@ Skip: `*/Pods/*`, `*/Carthage/*`, `*/.build/*`, `*/DerivedData/*`, `*/scratch/*`
 **Issue**: Async work without proper waiting
 **Why flaky**: Test completes before async callback fires
 **Rule**: `confirmation` does not wait — it checks the count when its closure returns, so the operation under test must complete inside the closure. A callback that fires after the closure returns is recorded as zero confirmations.
-**Detection**: Closures/callbacks without `confirmation {}`
+**Detection**: Closures/callbacks that can run after the call that triggers them returns and that the test never waits for. A callback that resumes an awaited continuation or fulfills an XCTestExpectation the test waits on is correct without `confirmation {}`
 
 ```swift
 // ❌ FLAKY - Test may complete before callback
@@ -55,9 +55,10 @@ Skip: `*/Pods/*`, `*/Carthage/*`, `*/.build/*`, `*/DerivedData/*`, `*/scratch/*`
 
 ### Pattern 2: `@MainActor` Missing on UI Tests (CRITICAL)
 
-**Issue**: A non-isolated test calls main actor-isolated members
-**Why it fails**: Calling a main actor-isolated member from a non-isolated test is a compile error in every language mode — Swift 5 (minimal or complete checking) and Swift 6 alike — so it breaks the build rather than flaking. Construction depends on the mode: an explicit `init()` is rejected off-actor too, while Swift 6 accepts the implicit one. A runtime race is possible only when the UI-touching type is *not* isolated (an unannotated `ObservableObject`); that is the shape to flag as flaky.
-**Detection**: Tests accessing UI types without @MainActor
+**Issue**: A non-isolated test calls main actor-isolated members without `await`
+**Why it fails**: Calling a member of the project's own `@MainActor` type without `await` from a non-isolated test is a compile error in every language mode — Swift 5 (minimal or complete checking) and Swift 6 alike — so it breaks the build rather than flaking. Construction depends on the mode: an explicit `init()` is rejected off-actor too, while Swift 6 accepts the implicit one. With `await` in an async test, the call compiles and is correct.
+**What flakes instead**: UI-touching types the compiler does not enforce, used from a non-isolated Swift Testing test, which runs off the main actor. These are pre-concurrency types: UIKit and AppKit classes, subclasses of them not marked `@MainActor`, types isolated only by conforming to SwiftUI's `View`, and `@preconcurrency @MainActor` types. They compile without `await` in a synchronous test (Swift 6 only warns) and, in Swift 5 mode, in an async one (with a warning). An unannotated type (a plain `ObservableObject`) belongs here only when tests share one instance or its code calls main-thread-only API; an instance that one test creates and uses itself is fine. XCTest runs synchronous test methods on the main actor, so UI types are fine there.
+**Detection**: Tests that use UI types with neither `@MainActor` nor `await`
 
 ```swift
 // ❌ BUILD FAILURE - Main actor-isolated ViewModel used from a non-isolated test
@@ -76,8 +77,8 @@ Skip: `*/Pods/*`, `*/Carthage/*`, `*/.build/*`, `*/DerivedData/*`, `*/scratch/*`
 ### Pattern 3: Shared Mutable State in `@Suite` (HIGH)
 
 **Issue**: Static/class vars shared across parallel tests
-**Why flaky**: Tests pass individually, fail together. Swift 6 language mode no longer lets this compile — the compiler rejects a nonisolated `static var` outright (`static property 'sharedCache' is not concurrency-safe because it is nonisolated global shared mutable state`), so in Swift 6 the race reaches a test run only through `nonisolated(unsafe) static var` (the diagnostic's "disable concurrency-safety checks" note) or a `-swift-version 5` project. The diagnostic's other notes offer `let` for immutable state and `@MainActor` for actor-isolated state; a `@MainActor static var` removes the race but still carries state from one test into the next, so the fix below uses an instance property instead.
-**Detection**: `static var` in test suites
+**Why flaky**: Tests pass individually, fail together. Swift 6 language mode no longer lets this compile — the compiler rejects a nonisolated `static var` outright (`static property 'sharedCache' is not concurrency-safe because it is nonisolated global shared mutable state`), so in Swift 6 a `static var` race reaches a test run only through `nonisolated(unsafe) static var` (the diagnostic's "disable concurrency-safety checks" note) or a `-swift-version 5` project. The diagnostic's other notes offer `let` for immutable state and `@MainActor` for actor-isolated state; a `@MainActor static var` removes the race but still carries state from one test into the next, so the fix below uses an instance property instead.
+**Detection**: `static var` in test suites, or a `static let` holding a mutable class instance or a `Mutex`
 
 ```swift
 // ❌ FLAKY - Parallel tests mutate shared state
@@ -105,7 +106,7 @@ Skip: `*/Pods/*`, `*/Carthage/*`, `*/.build/*`, `*/DerivedData/*`, `*/scratch/*`
 
 **Issue**: Arbitrary waits for async completion
 **Why flaky**: CI has variable timing
-**Detection**: `Task.sleep` or `try await Task.sleep` in tests
+**Detection**: `Task.sleep`, `Thread.sleep`, `sleep()`, `usleep()` or a clock's `sleep` in tests
 
 ```swift
 // ❌ FLAKY - Timing-dependent
@@ -180,7 +181,7 @@ Use the returned `pattern_tag` to route the fix:
 | pattern_tag | Likely cause in tests |
 |---|---|
 | `swift_forced_unwrap` | Test setup returned nil from a helper (mock not primed) |
-| `swift_concurrency_violation` | Main actor-isolated code ran off the main actor and a runtime isolation check trapped: `MainActor.assumeIsolated` off main, or an isolated callback that a pre-concurrency API invoked on a background queue. Not Pattern 2, which fails to compile |
+| `swift_concurrency_violation` | Main actor-isolated code ran off the main actor and a runtime isolation check trapped: `MainActor.assumeIsolated` off main, or an isolated callback that a pre-concurrency API invoked on a background queue. Not Pattern 2's compile error, which never reaches a run |
 | `swift_fatal_error` | `preconditionFailure`/`fatalError` hit inside production code under test |
 | `bad_memory_access` | Dangling reference (often weak-var captured in a Task after deallocation) |
 | `objc_exception` | NSException thrown from framework code — check `crashed_thread` for the origin |
@@ -214,31 +215,46 @@ Skip this pattern only when no `.ips` from the app or test runner falls in the r
 
 ### Step 1: Find All Test Files
 
-Use Glob: `**/*Tests.swift`, `**/*Test.swift`
+Use Glob: `**/*Tests.swift`, `**/*Test.swift`, `**/*Tests/**/*.swift` (suites in other-named files of a test target)
 
 ### Step 2: Search for Flaky Patterns
 
 **Pattern 1 - Missing confirmation**:
 ```
 Grep: \.sink\s*[({]|completion(Handler)?\s*:|\.fetch\w*\s*(\(.*\)\s*)?\{
-# Then verify no surrounding confirmation {}; skip a match where the call is awaited or the brace opens an if/for/guard body
+Grep: \{\s*(@\w+\s+)*(\[[^\]]*\]\s*)?(\(.*\)[^{}]*|\w+(\s*,\s*\w+)*)?\s*\bin\b|\{[^}]*=\s*\$\d|\b(on[A-Z]\w*|completion\w*)\s*=\s*\{|\bTask(<[^>]*>)?(\.\w+)?\s*(\([^)]*\)\s*)?\{|\.async(After)?\s*[({]
+# Second grep: closures with parameters or a capture list, `{ x = $0 }`, `onComplete = {`, `Task {`, DispatchQueue `async`/`asyncAfter`.
+# Neither finds a trailing closure with no parameters (`loader.load { done = true }`): look for those in each test you read.
+# Then read each match and report it only if the test does not wait for the callback. Skip it when:
+# - the call is awaited, or the brace opens an if/for/guard body
+# - the closure is not a late callback: map/filter/forEach, a SwiftUI builder, `confirmation` or `withCheckedContinuation` itself
+# - the callback has already run when the triggering call returns: a stub closure the mock calls directly (read the mock: no Task or
+#   queue), or a `sink` on a subject the test itself sends to, with no operator that takes a scheduler (`receive(on:)`, `debounce`, `delay`)
+# - the callback resumes an awaited withCheckedContinuation/withCheckedThrowingContinuation
+# - the callback fulfills an XCTestExpectation the test waits on (`wait(for:)`, `waitForExpectations`, `await fulfillment(of:)`)
+# - the test awaits the Task's `.value`
+# A surrounding confirmation {} clears it only if the confirmation's body waits for the callback (see Rule in Pattern 1)
 ```
 
 **Pattern 2 - Missing @MainActor**:
 ```
 Grep: @Test\b
-# Covers @Test("name"), @Test(arguments:) and @Test on its own line; check tests that access @MainActor types
+# Covers @Test("name"), @Test(arguments:) and @Test on its own line; check tests that use UI types with neither @MainActor nor `await`
 ```
 
 **Pattern 3 - Shared mutable state**:
 ```
 Grep: (static|class) var\s+\w+\s*(:[^{=]*)?(=|$)
-# In files matching *Tests.swift; also catches `static var app: XCUIApplication!` with no initializer, skips computed `{ }` vars
+Grep: static let\b
+# In the test files from Step 1. First grep: also catches `static var app: XCUIApplication!` with no initializer, skips computed `{ }` vars.
+# It also matches `@Tag static var name: Self`, which holds no state: skip it.
+# Second grep: report only a `static let` that holds a mutable class instance or a `Mutex` whose contents a test changes
 ```
 
-**Pattern 4 - Task.sleep in tests**:
+**Pattern 4 - Fixed sleeps in tests**:
 ```
-Grep: Task\.sleep|try await Task\.sleep
+Grep: \bu?sleep\(
+# Matches Task.sleep(, Thread.sleep(, sleep(, usleep( and clock.sleep(
 ```
 
 **Pattern 5 - Missing .serialized**:
@@ -323,7 +339,7 @@ For each match:
       vm.load()  // ERROR: main actor-isolated instance method cannot be called from outside of the actor
   }
   ```
-  - **Root cause**: Calling a @MainActor type from a non-isolated test — a compile error in every language mode
+  - **Root cause**: Calling a @MainActor type's method without `await` from a non-isolated test — a compile error in every language mode
   - **Fix**: Add `@MainActor` to test function
 
 ## HIGH Issues
@@ -368,16 +384,17 @@ swift test --filter "TestName" --maximum-repetitions 100
 ## Severity Definitions
 
 **CRITICAL**: Will definitely fail
-- Missing `confirmation` for async callbacks (intermittent)
-- Missing `@MainActor` for UI tests (build failure in every language mode, not a flake)
+- Async callbacks the test never waits for (intermittent)
+- The project's own `@MainActor` types used with neither `@MainActor` nor `await` (build failure in every language mode, not a flake)
 - Test-generated crashes (`.ips` artifacts) — get the crash symbolicated (Pattern 6) before diagnosing
 
 **HIGH**: Likely to cause parallel execution failures
-- Shared mutable state (`static var`)
+- Shared mutable state (`static var`, or a `static let` holding a mutable object that tests change)
+- Pre-concurrency UI types, or an unannotated type that tests share or that calls main-thread-only API, used from a non-isolated Swift Testing test (Pattern 2, What flakes instead)
 - Order-dependent tests
 
 **MEDIUM**: May cause timing-related failures
-- `Task.sleep` for waiting
+- `Task.sleep`, `sleep()` or another fixed sleep for waiting
 - Missing `.serialized` for shared resources
 
 **LOW**: Edge case failures
@@ -387,15 +404,18 @@ swift test --filter "TestName" --maximum-repetitions 100
 ## False Positives to Avoid
 
 **Not issues**:
-- `static let` constants (immutable is fine)
-- `confirmation` already present
+- `static let` holding an immutable value (one that holds a mutable class instance or a `Mutex` is still state shared between tests)
+- A callback the test already waits for: inside a `confirmation` whose body waits for it, resuming an awaited `withCheckedContinuation`/`withCheckedThrowingContinuation`, or fulfilling an XCTestExpectation the test waits on
+- A callback that has already run when the triggering call returns: a stub's `onSave` closure the mock calls directly, or a `sink` on a subject the test itself sends to with no `receive(on:)`, `debounce` or other scheduler operator
 - Tests in a suite marked with `.serialized` (or nested in one), when no other suite touches the same resource (on a single non-parameterized `@Test` the trait has no effect)
-- `@MainActor` already present
+- `@MainActor` already present on the test or its suite, or as the test target's default isolation
+- `@MainActor` types used with `await` (`await vm.load()`) or inside `MainActor.run`: correct without `@MainActor` on the test
+- An unannotated view model (a plain `ObservableObject`) that one test creates and uses itself, unless its code calls main-thread-only API
 - One-time setup in `static var` that's read-only (in Swift 6 only as `nonisolated(unsafe)` or actor-isolated — Swift 6 rejects a plain nonisolated `static var`, see Pattern 3)
 
 **Verify before reporting**:
 - Read surrounding context
-- Check for `confirmation {}` wrapper
+- Check for a wait: `confirmation {}`, an awaited continuation, or a waited XCTestExpectation
 - Check for trait annotations
 
 ## XCTest Flaky Patterns (Legacy)
@@ -430,10 +450,10 @@ Report:
 No flaky test patterns detected.
 
 ## Verified
-- ✅ Async tests use `confirmation` properly
-- ✅ UI tests have `@MainActor` isolation
-- ✅ No shared mutable state in suites
-- ✅ No timing-dependent assertions
+- ✅ Every callback the Pattern 1 greps found is waited for or runs before its triggering call returns
+- ✅ Tests that use UI types have `@MainActor` isolation or `await`
+- ✅ No static property in a suite holds state that tests change
+- ✅ No fixed sleeps or assertions against a fresh `Date()`
 
 ## Recommendations
 - Run tests with `--maximum-repetitions 100` (Swift Testing) to verify stability

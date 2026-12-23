@@ -72,14 +72,14 @@ Run all 11 existing detection categories. For every grep match, use Read to veri
 ### 1. Dead-End Views (CRITICAL)
 
 **Pattern**: Views that are navigation destinations but have no actions, navigation, or completion state
-**Search**: Views in `.navigationDestination(for:)` or `NavigationLink(destination:)` — check if destination has any `Button`, `NavigationLink`, `.sheet`, `.fullScreenCover`, or dismiss action. UIKit: View controllers with no `IBAction`, no `addTarget`, no `pushViewController`/`present` calls
+**Search**: Views opened by `\.navigationDestination\(` (`for:`, `isPresented:`, or `item:`) or `NavigationLink\s*[({]` (a `destination:` argument or a trailing closure) — check if destination has any `Button`, `NavigationLink`, `.sheet`, `.fullScreenCover`, or dismiss action. UIKit: View controllers with no `IBAction`, no `addTarget`, no `pushViewController`/`present` calls
 **Issue**: Users land on a screen with nothing to do
 **Fix**: Add clear next action or completion path
 
 ### 2. Dismiss Traps (CRITICAL)
 
 **Pattern**: Modal presentations without escape
-**Search**: `.fullScreenCover` without `@Environment(\.dismiss)` or dismiss button; `.sheet` with `.interactiveDismissDisabled(true)` without alternative dismiss; `.alert` whose only actions commit to something (an alert gets no default cancel action). Don't flag a `.confirmationDialog` for a missing cancel button: the system adds a standard dismiss action. UIKit: `present(_:animated:)` with `.fullScreen` where presented VC has no close button; `isModalInPresentation = true` without dismiss path
+**Search**: `.fullScreenCover` without `@Environment\(\\\.dismiss\)` or dismiss button; `.sheet` with `\.interactiveDismissDisabled\(` without alternative dismiss (Read the argument: it defaults to `true`, and a condition blocks swipe-to-dismiss while it's true); `.alert` whose only actions commit to something (an alert gets no default cancel action). Don't flag a `.confirmationDialog` for a missing cancel button: the system adds a standard dismiss action. UIKit: `present\(` with `.fullScreen` where presented VC has no close button; `isModalInPresentation = true` without dismiss path
 **Issue**: Users are trapped in a modal with no way out
 **Fix**: Add dismiss button or cancel action
 
@@ -93,7 +93,7 @@ Run all 11 existing detection categories. For every grep match, use Read to veri
 ### 4. Promise-Scope Mismatch (HIGH)
 
 **Pattern**: Labels/titles that don't match content
-**Search**: `.navigationTitle(` text vs view content; `NavigationLink` label vs destination content; `TabView` tab labels vs tab content
+**Search**: `\.navigationTitle\(` text vs view content; `NavigationLink` label vs destination content; `TabView` tab labels vs tab content
 **Issue**: Users expect one thing, get another
 **Fix**: Align title/label with actual content
 
@@ -114,7 +114,7 @@ Run all 11 existing detection categories. For every grep match, use Read to veri
 ### 7. Missing Loading/Error States (HIGH)
 
 **Pattern**: Async operations without user feedback
-**Search**: `.task { }` blocks without loading state (`@State var isLoading`); `try await` without error presentation; state enums missing `.loading`/`.error` cases. UIKit: `URLSession` calls without `UIActivityIndicatorView`; completion handlers that don't update UI on error
+**Search**: `\.task\b` blocks without loading state (such as `@State\s+(private\s+)?var\s+\w*[lL]oading`, or a loading case in a state enum); `try await` without error presentation; state enums missing `.loading`/`.error` cases. UIKit: `URLSession` calls without `UIActivityIndicatorView`; completion handlers that don't update UI on error
 **Issue**: Users don't know if something is loading or broken
 **Fix**: Add loading indicator and error presentation
 

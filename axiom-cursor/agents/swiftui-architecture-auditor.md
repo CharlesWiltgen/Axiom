@@ -48,7 +48,7 @@ Grep for:
 
 ```
 Grep for:
-  - `\bTask\s*[{(]|\bTask\.(detached|immediate|init)`, `\.task\s*[({]` in files with `var body` — async work in views (covers `Task(priority:)`, `Task.immediate`, `Task.immediateDetached` and `.task(id:)`)
+  - `\bTask\s*(<[^{}]*>)?\s*[{(]|\bTask\s*(<[^{}]*>)?\.(detached|immediate|init)`, `\.task\s*[({]` in files with `var body` — async work in views (covers `Task(priority:)`, `Task.immediate`, `Task.immediateDetached` and `.task(id:)`)
   - `URLSession`, `FileManager`, `try await` in view files — side effects in views
   - `\.(filter|sorted|map)\s*[({]` in view files — data transforms in views (covers trailing closures)
 ```
@@ -87,7 +87,7 @@ Run all 5 existing detection categories. For every grep match, use Read to verif
 ### 2. Async Boundary Violations (CRITICAL)
 
 **Pattern**: `Task { }` or a `.task` body performing multi-step business logic in views
-**Search**: `\bTask\s*[{(]|\bTask\.(detached|immediate|init)` and `\.task\s*[({]` in view files — read context, check for `URLSession`, `FileManager`, `try await`, multi-step logic
+**Search**: `\bTask\s*(<[^{}]*>)?\s*[{(]|\bTask\s*(<[^{}]*>)?\.(detached|immediate|init)` and `\.task\s*[({]` in view files — read context, check for `URLSession`, `FileManager`, `try await`, multi-step logic
 **Issue**: State-as-Bridge violation, unpredictable animation timing, untestable side effects
 **Fix**: Synchronous state mutation in view, async work in model. An `await` *between* two `withAnimation` blocks is this pattern done right, not a violation — `withAnimation` takes a synchronous body, so an `await` inside one is a compile error rather than a grep target.
 

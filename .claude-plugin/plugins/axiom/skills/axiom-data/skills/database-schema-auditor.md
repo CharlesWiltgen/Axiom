@@ -76,31 +76,33 @@ Present this map in the output before proceeding.
 
 Run all 11 detection patterns. For every grep match, use Read to verify the surrounding context before reporting — grep patterns have high recall but need contextual verification.
 
+SQLite's `COLUMN` keyword is optional: `ALTER TABLE t ADD x …`, `DROP x` and `RENAME x TO y` are the same statements as the spelled-out forms. That is why Patterns 1, 3, 4 and 8 also search `ALTER\s+TABLE`: Read each hit to the end of its statement, which may run onto later lines (`ADD CONSTRAINT`, `DROP CONSTRAINT` and `RENAME TO` are not column operations).
+
 ### Pattern 1: ADD COLUMN NOT NULL Without DEFAULT (CRITICAL/HIGH)
 
 **Issue**: SQLite requires DEFAULT for NOT NULL columns added to existing tables. Without it, the migration fails with `Cannot add a NOT NULL column with default value NULL` for any table with existing rows.
-**Search**: `ADD\s+COLUMN.*NOT\s+NULL`, `add\(column:.*\.notNull\(`
-**Verify**: Read matching files; check for `DEFAULT` on the same statement (GRDB: `.defaults(to:)` or `.defaults(sql:)` on the same column).
+**Search**: `ADD\s+COLUMN`, `ALTER\s+TABLE`, `add\(column:`, `addColumn\(`
+**Verify**: Read the whole statement or call chain, which may continue on later lines (`.notNull()` often sits below `add(column:)`). Flag `NOT NULL` / `.notNull()` with no `DEFAULT` on the same column (GRDB: `.defaults(to:)` or `.defaults(sql:)`). A nullable column is not a finding.
 **Fix**: `ADD COLUMN name TEXT NOT NULL DEFAULT ''`
 
 ### Pattern 2: DROP TABLE on User Data (CRITICAL/HIGH)
 
 **Issue**: Permanently deletes all user data in that table. No undo.
-**Search**: `DROP\s+TABLE`
-**Verify**: Read matching files; determine if user data or temporary/scratch.
-**Fix**: Rename instead, or migrate data to a new table first.
+**Search**: `DROP\s+TABLE`, `drop\(table:` (GRDB's `db.drop(table:)`), `\.drop\(\s*(ifExists:|\))` (SQLite.swift's `users.drop()`)
+**Verify**: Read matching files; determine if user data or temporary/scratch. The drop in a table rebuild is not a finding when the same migration first copied every row into the replacement table (`INSERT INTO new … SELECT … FROM old`, drop, rename). It is still a finding when foreign keys are on at the drop and another table references the dropped one: `DROP TABLE` then deletes the parent rows first, so `ON DELETE CASCADE` deletes the child rows, `SET NULL` clears their keys, and with no action the drop fails. `PRAGMA foreign_keys = OFF` has no effect inside a transaction. GRDB turns foreign keys off around each `registerMigration` by default, but not with `foreignKeyChecks: .immediate` and not outside the migrator.
+**Fix**: Rename instead, or migrate data to a new table first. For a rebuild that runs with foreign keys on, turn them off before the transaction starts, run `PRAGMA foreign_key_check` before the commit, and set `PRAGMA foreign_keys = ON` again once the transaction has committed or rolled back. In GRDB, the default `foreignKeyChecks: .deferred` does all three.
 
 ### Pattern 3: DROP COLUMN (CRITICAL/HIGH)
 
 **Issue**: The column's data is gone for every user on update. SQLite also refuses DROP COLUMN for a column that is a PRIMARY KEY, carries UNIQUE, is indexed, is named in a partial index's WHERE, is used in a table-level `FOREIGN KEY`, is named in another column's or the table's CHECK, or is used in a generated column — the migration throws. A column used by a trigger or view is refused only when `PRAGMA legacy_alter_table` is off; Apple's SQLite reports it on (measured on macOS 27.3), where the drop succeeds and the trigger or view fails later with `no such column`.
-**Search**: `DROP\s+COLUMN`, `drop\(column:`
+**Search**: `DROP\s+COLUMN`, `ALTER\s+TABLE`, `drop\(column:`
 **Verify**: Read matching files; check that app code no longer reads or writes the column (grep its name in raw SQL and record types), that none of the restrictions above applies, and that no trigger or view in the schema names the column.
 **Fix**: Retire the column in code first, and drop it in a later release. When a restriction applies, rebuild the table instead: create new, copy data, drop old, rename new.
 
 ### Pattern 4: ALTER TABLE Without Idempotency Check (CRITICAL/HIGH)
 
 **Issue**: `ADD COLUMN` on a column that already exists fails with "duplicate column name". A migration registered through `DatabaseMigrator` runs at most once per identifier, so a migration never collides with itself. The real triggers are DDL executed outside the migrator on every launch, one column added by two different migrations, and stores created by an older app version with ad-hoc schema.
-**Search**: `ADD\s+COLUMN`, `addColumn`, `add\(column:`
+**Search**: `ADD\s+COLUMN`, `ALTER\s+TABLE`, `addColumn`, `add\(column:`
 **Verify**: Read matching files. Outside the migrator, check for an existence guard (`db.columns(in:)`, `PRAGMA table_info`) or a do-catch. Inside `registerMigration`, do not ask for a guard; flag only a column added by more than one migration, whose fix is removing the duplicate.
 **Fix**: Guard on introspection — `let exists = try db.columns(in: "users").contains { $0.name == "email" }`, then alter only when `exists` is false. `PRAGMA table_info` or a do-catch around the ALTER also works. There is no `addColumn(ifNotExists:)` in GRDB: `ifNotExists` is a creation-time option (`create(table:ifNotExists:)`, `TableOptions.ifNotExists`), and SQLite's ADD COLUMN has no such clause.
 
@@ -122,13 +124,13 @@ Run all 11 detection patterns. For every grep match, use Read to verify the surr
 
 **Issue**: SQLite ships with foreign keys OFF, and an app that never turns them on gets no enforcement. GRDB is not such an app — `Configuration.foreignKeysEnabled` defaults to `true` and `Database.setUp()` issues `PRAGMA foreign_keys = ON` on every connection before any `prepareDatabase` closure runs. A GRDB app that declares FKs and never writes the pragma is correct; only an explicit opt-out is a finding.
 **Search**: `PRAGMA\s+foreign_keys`, `foreignKeysEnabled`
-**Verify**: Flag `PRAGMA foreign_keys = OFF` or `foreignKeysEnabled = false`. For a raw-SQLite / SQLite.swift stack whose DDL declares `FOREIGN KEY`, flag the absence of `PRAGMA foreign_keys = ON` on the connection. Never flag a GRDB app for not writing the pragma — the pragma is already on there.
+**Verify**: Flag `PRAGMA foreign_keys = OFF` or `foreignKeysEnabled = false`, but not an `OFF` that only brackets a table rebuild and is set back to `ON` afterwards (Pattern 2). For a raw-SQLite / SQLite.swift stack whose DDL declares `FOREIGN KEY`, flag the absence of `PRAGMA foreign_keys = ON` on the connection. Never flag a GRDB app for not writing the pragma — the pragma is already on there.
 **Fix**: GRDB: delete the override, or leave `Configuration.foreignKeysEnabled` at its default `true`. Raw SQLite: issue `PRAGMA foreign_keys = ON` on every connection open.
 
 ### Pattern 8: RENAME COLUMN Without Migration Strategy (MEDIUM/MEDIUM)
 
 **Issue**: RENAME COLUMN works but doesn't update Swift code. Raw SQL using the old name silently breaks.
-**Search**: `RENAME\s+COLUMN`, `rename\(column:`
+**Search**: `RENAME\s+COLUMN`, `ALTER\s+TABLE`, `rename\(column:`
 **Verify**: Read matching files; grep the codebase for the old column name in raw SQL strings.
 **Fix**: Update all raw SQL references to the new name.
 
@@ -170,7 +172,7 @@ Using the Schema Map from Phase 1 and your domain knowledge, check for what's *m
 | Does every schema-changing migration handle existing rows (DEFAULT, NULL, backfill)? | Production-data crashes | Migration that works on empty DB crashes on a populated one |
 | Is there an upgrade path from the oldest supported app version to current? | Unreachable schema state | Users on old versions skip intermediate migrations or crash |
 | Are migrations append-only, or do later migrations modify earlier ones? (A `merging:` registration is the sanctioned exception; audit it under Pattern 11.) | Migration corruption | Modifying past migrations changes the schema for users who already ran them |
-| Is there an `eraseDatabaseOnSchemaChange = false` (or equivalent) commitment in production builds? | Accidental data wipe | The convenience flag wipes user data on dev schema mismatches |
+| Is `eraseDatabaseOnSchemaChange = true` reachable outside `#if DEBUG`? (GRDB's default is `false`, so code that never sets it is correct.) | Accidental data wipe | The convenience flag wipes user data on dev schema mismatches |
 | Are FK-constrained tables protected from `INSERT OR REPLACE`? | Cascading silent deletes | UPSERT semantics needed but REPLACE used |
 | Do batch operations live inside `db.write` / `inTransaction`? | Performance + atomicity gaps | Loops outside transactions are slow AND non-atomic on failure |
 | Are RENAME COLUMN migrations paired with a codebase grep for the old name? | Stale raw SQL references | Renamed column → broken queries that pass type-checking |

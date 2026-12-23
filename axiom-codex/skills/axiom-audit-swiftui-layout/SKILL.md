@@ -41,9 +41,9 @@ Grep for:
   - `\.frame\(width:`, `\.frame\(height:` — fixed dimensions
   - `UIScreen.main` (deprecated in iOS 26), `UIDevice.current.orientation` — whole-screen and physical-device reads
   - `.width >`, `.width <`, `.height >` — numeric breakpoints
-  - `UIRequiresFullScreen` in `*.plist`, `*.pbxproj`, and `*.xcconfig` files (the key, or the `INFOPLIST_KEY_UIRequiresFullScreen` build setting)
-  - `\.ignoresSafeArea\(` — safe-area opt-outs (read what they wrap)
-  - `\.safeAreaInset\(edge:` — edge-pinned custom content
+  - `UIRequiresFullScreen` in `*.plist`, `*.pbxproj`, `project.xcproj`, `*.xcconfig`, `project.yml`, and `Project.swift` files (the key, or the `INFOPLIST_KEY_UIRequiresFullScreen` build setting)
+  - `\.(ignoresSafeArea|edgesIgnoringSafeArea)\(` — safe-area opt-outs (read what they wrap)
+  - `\.safeArea(Inset|Bar)\(edge:` — edge-pinned custom content
 ```
 
 ### Step 3: Understand Adaptivity Strategy
@@ -82,12 +82,12 @@ Run all 12 existing detection patterns. For every grep match, use Read to verify
 **Pattern**: UIScreen.main or UIDevice.current.orientation in SwiftUI code
 **Search**: `UIDevice\.current\.orientation`, `UIScreen\.main\.bounds`, `UIScreen\.main\.nativeBounds`, `UIScreen\.main\.scale`
 **Issue**: They describe the whole screen or the physical device, not the window, so they don't account for multitasking, Stage Manager, or window resizing. `UIScreen.main` is deprecated in iOS 26. `UIDevice.current.orientation` is not deprecated, but it reports how the device is held (including `.faceUp`/`.faceDown`), not the interface, and returns `.unknown` unless device-orientation notifications are being generated.
-**Fix**: Use `GeometryReader`, `onGeometryChange`, `horizontalSizeClass`, or `ViewThatFits`
+**Fix**: Use `GeometryReader`, `onGeometryChange`, `horizontalSizeClass`, or `ViewThatFits`. For `UIScreen.main.scale`, read `@Environment(\.displayScale)` (in UIKit code, `traitCollection.displayScale`)
 
 ### 3. UIRequiresFullScreen (CRITICAL)
 
 **Pattern**: UIRequiresFullScreen set to true in Info.plist, or through the `INFOPLIST_KEY_UIRequiresFullScreen` build setting (the target's "Requires Full Screen" checkbox)
-**Search**: `UIRequiresFullScreen` in `*.plist`, `*.pbxproj`, and `*.xcconfig` files
+**Search**: `UIRequiresFullScreen` in `*.plist`, `*.pbxproj`, `project.xcproj`, `*.xcconfig`, `project.yml`, and `Project.swift` files
 **Issue**: Deprecated key (TN3192). Built with the iOS 27 SDK, it no longer opts out of resizing on iPhone or iPad — the system resizes the scene discretely instead. Fixed-canvas layouts break.
 **Fix**: Remove the key, set `windowScene.sizeRestrictions?.minimumSize` as the usable floor, and adapt layout to arbitrary scene sizes
 
@@ -144,16 +144,16 @@ Run all 12 existing detection patterns. For every grep match, use Read to verify
 ### 11. ignoresSafeArea on Interactive Content (HIGH)
 
 **Pattern**: `.ignoresSafeArea()` applied to a container whose children include controls
-**Search**: `\.ignoresSafeArea\(` — Read the modified view: flag when it wraps `Button`, `Toggle`, `TextField`, `Picker`, `Slider`, `Link`, or `NavigationLink` content rather than a background (`Color`, `Image`, a gradient, or content inside `.background { }`)
+**Search**: `\.(ignoresSafeArea|edgesIgnoringSafeArea)\(` (the second is the older, soft-deprecated spelling, which gives no compiler warning) — Read the modified view: flag when it wraps `Button`, `Toggle`, `TextField`, `Picker`, `Slider`, `Link`, or `NavigationLink` content rather than a background (`Color`, `Image`, a gradient, or content inside `.background { }`)
 **Issue**: Controls extend under the status bar, the Dynamic Island, window controls, and — on iPhone Duo — the vertical bar and the inner camera, where people can't reach them
 **Fix**: Apply `.ignoresSafeArea()` to the background only: `content.background { Color.accentColor.ignoresSafeArea() }`
 
 ### 12. Hand-Built Toolbar Rows (MEDIUM)
 
-**Pattern**: A row of bar-style action buttons (share, edit, add, filter, delete — what `.toolbar` placements exist for) pinned to an edge with `.safeAreaInset(edge:)`, `.overlay(alignment: .bottom)` / `.top`, or `VStack { Spacer(); HStack { Button… } }`, standing in for a toolbar
-**Search**: `\.safeAreaInset\(edge:`, `\.overlay\(alignment: \.(bottom|top)`, and `Spacer\(\)` plus `HStack` as two signals in the same few lines (a line-anchored `Spacer\(\)` followed by `HStack` only matches one-line formatting) — Read context: flag only rows of two or more action buttons; content controls stay out — media transport (play/pause/skip) and scrubbers, composer fields, banners
+**Pattern**: A row of bar-style action buttons (share, edit, add, filter, delete — what `.toolbar` placements exist for) pinned to an edge with `.safeAreaInset(edge:)`, `.safeAreaBar(edge:)`, `.overlay(alignment: .bottom)` / `.top`, or `VStack { Spacer(); HStack { Button… } }`, standing in for a toolbar
+**Search**: `\.safeArea(Inset|Bar)\(edge:`, `\.overlay\(alignment: \.(bottom|top)`, and `Spacer\(\)` plus `HStack` as two signals in the same few lines (a line-anchored `Spacer\(\)` followed by `HStack` only matches one-line formatting) — Read context: flag only rows of two or more action buttons; content controls stay out — media transport (play/pause/skip) and scrubbers, composer fields, banners
 **Issue**: Hand-built bars never join system overflow, priorities, or placement. On iPhone Duo they can't move to the side, and they don't avoid the fold
-**Fix**: Move the buttons into `.toolbar` with semantic placements (axiom-swiftui skills/toolbars.md, skills/iphone-duo.md); keep `.safeAreaInset` for genuinely custom accessory content
+**Fix**: Move the buttons into `.toolbar` with semantic placements (axiom-swiftui skills/toolbars.md, skills/iphone-duo.md); keep `.safeAreaInset` or `.safeAreaBar` for genuinely custom accessory content
 
 ## Phase 3: Reason About Layout Completeness
 
@@ -267,7 +267,7 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details
 - GeometryReader with `.frame()` constraint (already safe)
 - Large fixed frames for full-screen backgrounds/images (intentional)
 - `.ignoresSafeArea()` on backgrounds, full-bleed images, maps, or video players
-- `.safeAreaInset` hosting content controls — media transport (play/pause/skip), a scrubber, a text composer, or a banner — rather than action buttons
+- `.safeAreaInset` or `.safeAreaBar` hosting content controls — media transport (play/pause/skip), a scrubber, a text composer, or a banner — rather than action buttons
 
 ## Related
 

@@ -200,7 +200,7 @@ session.$activeParticipants
     .store(in: &cancellables)
 ```
 
-Rewrite that against `@Observable` or an AsyncSequence and `subtracting` returns an empty set — no crash, no warning, late joiners silently never receive state. The bug needs three participants and a late join to appear at all.
+Rewrite that against `@Observable` or an AsyncSequence and `subtracting` returns an empty set — no crash, no warning, late joiners silently never receive state. The bug appears only when someone joins after the activity has started.
 
 **`.receive(on:)` breaks it the same way, and is far likelier to appear.** Wiring this publisher into a `@MainActor` controller invites a reflexive `.receive(on: DispatchQueue.main)`, which defers the sink past the `willSet` and zeroes the delta — a one-line "cleanup" no reviewer would flag. If you would rather not depend on the timing at all, carry the previous set inside the pipeline and the hazard disappears:
 

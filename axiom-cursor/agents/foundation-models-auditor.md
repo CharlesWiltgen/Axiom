@@ -38,15 +38,16 @@ Glob: **/*.swift, **/*.xcconfig, **/project.pbxproj, **/project.xcproj
 Grep for:
   - `import\s+FoundationModels` — files using the framework
   - `IPHONEOS_DEPLOYMENT_TARGET`, `MACOSX_DEPLOYMENT_TARGET`, `XROS_DEPLOYMENT_TARGET` — decides which Pattern 14 checks apply
-  - `if #available\(iOS\s+26`, `if #available\(macOS\s+26` — availability gates
-  - `@available\(iOS\s+26`, `@available\(macOS\s+26` — type-level availability
+  - `#(un)?available\(` — runtime availability gates (`if`, `guard`); Read each and note the ones that check 27, which Pattern 14 needs
+  - `@available\(` — declaration-level availability; note the 27 ones
 ```
 
 ### Step 2: Identify Sessions and Their Owners
 
 ```
 Grep for:
-  - `LanguageModelSession\(` — session construction sites (where is each created?)
+  - `LanguageModelSession\s*[({]` — session construction sites (where is each created?); `LanguageModelSession {` passes instructions as a trailing closure
+  - `\.init\s*[({]` in files that mention `LanguageModelSession` — the same construction written `LanguageModelSession.init(…)` or, where the type is already known, `.init(…)`; Read each and keep the ones that make a session
   - `var\s+session:\s*LanguageModelSession`, `let\s+session:\s*LanguageModelSession` — ownership
   - `@State\s+.*LanguageModelSession`, `@StateObject` patterns near sessions
   - `class\s+\w+(Service|Manager|ViewModel)` containing session ownership
@@ -62,7 +63,7 @@ Grep for:
   - `\.unavailable`, `\.available` — availability cases handled
   - `\.deviceNotEligible`, `\.appleIntelligenceNotEnabled`, `\.modelNotReady` — `SystemLanguageModel`'s three UnavailableReason cases; `PrivateCloudComputeLanguageModel`'s are `.deviceNotEligible` and `.systemNotReady`
   - `\.task\s*\{`, `Task\s*\{`, `\.onAppear` near session creation — lifecycle anchors
-  - Session-in-action smell: for each `LanguageModelSession\(` site from Step 2, Read the enclosing closure — a `Button`/`onTapGesture` action almost always spans lines, so a single-line `Button.*LanguageModelSession` grep misses it
+  - Session-in-action sites (Pattern 6): for each construction site from Step 2, Read the enclosing closure — a `Button`/`onTapGesture` action almost always spans lines, so a single-line `Button.*LanguageModelSession` grep misses it
 ```
 
 ### Step 4: Identify @Generable / @Guide / Tool Surface
@@ -80,8 +81,9 @@ Grep for:
 
 ```
 Grep for:
-  - `\.respond\(to:` — single response, returned when generation finishes
-  - `\.streamResponse\(to:` — streaming response
+  - `\.respond\b` — single response, returned when generation finishes; covers `respond(to:)` and the prompt-builder forms `respond { }` and `respond(generating:) { }`
+  - `\.streamResponse\b` — streaming response, same forms
+  - `[Ii]nstructions\b` in files that import FoundationModels — session instructions; Read each for interpolated or variable text that comes from a user or another outside source
   - `generating:` — structured @Generable response, including `[T].self` and nested `Outer.Inner.self` (Read each hit to tell `respond` from `streamResponse`; the call often spans lines)
   - `PartiallyGenerated` — streaming partial output type
   - `LanguageModelError` — OS27 error type (the current one)
@@ -91,7 +93,7 @@ Grep for:
   - `\.contextSizeExceeded|\.exceededContextWindowSize` — same failure, new/old spelling
   - `\.guardrailViolation`, `\.refusal`, `\.rateLimited`, `\.timeout` — specific catch arms
   - `try\s+await.*respond` — actual call sites
-  - `Task\.cancel\(\)`, `\.task\(id:` — cancellation surface
+  - `\.cancel\(\)`, `\.task\(id:` — cancellation surface (a stored task is usually cancelled as `generation?.cancel()`)
   - `\.transcript`, `transcript\.` — conversation history access
 ```
 
@@ -101,11 +103,11 @@ Grep for:
 
 Read 1-2 representative AI files (AIService / ChatViewModel / similar) to understand:
 - Whether availability is checked once (at app/service init) AND before each session creation
-- Whether sessions are owned by a long-lived service (good) or recreated per tap (bad)
+- Whether each feature is multi-turn (later requests depend on earlier ones, so it should reuse one session) or single-turn (Apple's guidance is a new session per request)
 - Whether `respond()` calls are wrapped in `Task { ... }` with loading-state UI
 - Whether catch blocks distinguish guardrail/refusal, context-size exhaustion, and generic errors — `LanguageModelError` for 27 systems, `GenerationError` for 26 systems; a 26-floor project built with Xcode 27 needs both, the new one inside an availability check
 - Whether Tool implementations propagate errors correctly
-- Whether user-supplied text is interpolated directly into prompts (injection risk)
+- Whether user-supplied or other outside text reaches a session's instructions (prompt-injection vulnerability), and whether prompts that carry such text have a safeguard (safety instructions, a wrapping format string, or constrained `@Generable` output)
 
 ### Output
 
@@ -117,7 +119,7 @@ Write a brief **Foundation Models Map** (5-10 lines) summarizing:
 - Availability discipline (single source of truth / scattered checks / missing)
 - Streaming usage (streamResponse for long output / always respond / mixed)
 - Error-handling discipline (specific catches for guardrail and context-window / generic only)
-- Prompt-construction pattern (static templates / user-text interpolation / mixed)
+- Prompt-construction pattern (static templates / user text wrapped in a template / raw user text), and whether any outside text reaches instructions
 
 Present this map in the output before proceeding.
 
@@ -129,7 +131,7 @@ Run all 14 detection patterns. For every grep match, use Read to verify the surr
 
 **Issue**: Constructing `LanguageModelSession` on a device without Apple Intelligence (or with the model in `.modelNotReady` state) fails on its first request — `respond()` throws `SystemLanguageModel.Error.assetsUnavailable` (26-cycle: `GenerationError.assetsUnavailable`), which a generic catch turns into a dead-end error.
 **Search**:
-- `LanguageModelSession\(` — construction sites
+- `LanguageModelSession\s*[({]`, and `\.init\s*[({]` in files that mention `LanguageModelSession` — construction sites
 - For each match, search the surrounding scope for an availability check on the model that session uses: `SystemLanguageModel.default.availability`, or `.availability` / `.isAvailable` on a stored `SystemLanguageModel` (Apple's SDK example stores `private var model = SystemLanguageModel.default`, then switches on `model.availability`), or on the `PrivateCloudComputeLanguageModel` passed as `model:` (`OS27`)
 **Verify**: Read matching files; flag every session construction that isn't preceded by an availability gate. A higher-level guard at app init counts only if the session-creation site can prove it ran.
 **Fix** (default on-device model; a session given `model:` gates on that model's `availability` instead):
@@ -145,9 +147,9 @@ let session = LanguageModelSession()
 
 **Issue**: one request per session. A button/submit/repeat trigger firing while `session.isResponding` throws `concurrentRequests` (`LanguageModelSession.Error` in the 27 SDK; `GenerationError` before). Awaiting doesn't freeze the UI → users can tap again mid-generation.
 **Search**:
-- `\.respond\(to:` and `\.streamResponse\(` — call sites
+- `\.respond\b` and `\.streamResponse\b` — call sites
 - `isResponding` — whether the file guards the trigger
-**Verify**: user-triggered call with no `.disabled(session.isResponding)` or `isResponding` guard = bug. `try await` in `Task {}` with no `catch` also drops the error silently.
+**Verify**: user-triggered call on a shared session with no `.disabled(session.isResponding)` or `isResponding` guard = bug. A session created inside the action for that one request can't receive a second one, so it isn't this bug. `try await` in `Task {}` with no `catch` also drops the error silently.
 **Fix** (the `isResponding` guard is Apple's pattern from its documentation):
 ```swift
 Button("Generate") {
@@ -166,7 +168,7 @@ Button("Generate") {
 
 **Issue**: Foundation Models has built-in structured output via `@Generable`. Manual `JSONDecoder().decode` on `response.content` is fragile, loses type safety, and bypasses the framework's schema validation.
 **Search**:
-- `JSONDecoder\(`, `\.decode\(`, `JSONSerialization\.jsonObject` — in files that also match `\.respond\(to:` or `\.streamResponse\(to:` (the decode is usually lines away from the call, so a one-line `JSONDecoder.*respond` never matches)
+- `JSONDecoder\(`, `\.decode\(`, `JSONSerialization\.jsonObject` — in files that also match `\.respond\b` or `\.streamResponse\b` (the decode is usually lines away from the call, so a one-line `JSONDecoder.*respond` never matches)
 - `\.content\.data\(using:`, `Data\(\w+\.content\.utf8\)` — response text turned into bytes for a manual parse
 **Verify**: Read matching files; flag when the parsed payload is supposed to be structured.
 **Fix**: Define a `@Generable` struct and use `try await session.respond(to: prompt, generating: MyType.self)` so the framework validates and returns the typed result.
@@ -206,22 +208,22 @@ Button("Generate") {
 ```
 
 
-### Pattern 6: Session Created in Button Handler (HIGH/MEDIUM)
+### Pattern 6: Multi-Turn Feature Recreates Its Session (HIGH/MEDIUM)
 
-**Issue**: `LanguageModelSession()` inside a `Button` action or `onTapGesture` closure recreates the session on every tap — wasted cold-start cost and lost transcript context.
+**Issue**: A new `LanguageModelSession` doesn't contain the state of the previous one. A chat or refine-the-answer feature that creates its session inside a `Button` action, `onTapGesture` closure or per-request method loses the conversation on every request.
 **Search**:
-- `LanguageModelSession\(` — every construction site (Step 2)
+- `LanguageModelSession\s*[({]`, and `\.init\s*[({]` in files that mention `LanguageModelSession` — every construction site (Step 2)
 - `Button\s*[\({]`, `onTapGesture`, `action:` — in the same files (`Button {` is the trailing-closure form)
-**Verify**: Read each construction site's enclosing closure; confirm session creation is inside a per-tap closure rather than view init or service init. One-line forms such as `Button.*LanguageModelSession\(` miss the usual multi-line action closure.
-**Fix**: Hoist session creation to a service or `@State` initialized once via `.task { ... }`.
+**Verify**: Read each construction site's enclosing closure or method; one-line forms such as `Button.*LanguageModelSession\(` miss the usual multi-line action closure. Flag only when the feature is multi-turn: the UI shows a running conversation, or a prompt refers to an earlier answer. A new session per request is Apple's guidance for single-turn features, so don't report it. A new session that carries history over through `transcript:` or `history:` is fine too.
+**Fix**: Hoist session creation to a service or `@State` initialized once via `.task { ... }`. If a single-turn feature is slow to start, keep one session per request, but create it ahead of time and call `prewarm()` when the user is about to act, at least 1 second before the request.
 
 ### Pattern 7: No Streaming for Long Generations (MEDIUM/MEDIUM)
 
 **Issue**: `respond(to:generating:)` waits for the full response before returning; users staring at a spinner for multi-paragraph output perceive the app as broken.
 **Search**:
 - `generating:` — structured calls, including `[T].self`; Read each to separate non-streaming `respond` from `streamResponse` (multi-line calls defeat `\.respond\(to:.*generating:`)
-- `\.streamResponse\(to:` — streaming call
-- For each `respond(to:generating:)`, check if the generated type produces multi-paragraph content
+- `\.streamResponse\b` — streaming call
+- For each non-streaming structured call, check if the generated type produces multi-paragraph content
 **Verify**: Read matching files; flag long-output @Generable types using non-streaming respond.
 **Fix**:
 ```swift
@@ -307,8 +309,9 @@ var tags: [String]
 - `LanguageModelSession\.GenerationError` — deprecated use
 - `LanguageModelError` present but **without** `SystemLanguageModel\.Error`, `LanguageModelSession\.Error`, or `GeneratedContent\.ParsingError` nearby → partial migration
 - `\.recoverySuggestion`, `\.failureReason` — on the migrated generation-error types these are now always nil
-- Cross-check `IPHONEOS_DEPLOYMENT_TARGET` / `MACOSX_DEPLOYMENT_TARGET` / `XROS_DEPLOYMENT_TARGET` / `@available` — sets which form of (1) applies
-**Verify**: On a 26.x floor `GenerationError` is still needed for 26 systems — flag it only when the project builds with Xcode 27 (a project still building with Xcode 26 has no `LanguageModelError` and receives `GenerationError` everywhere) and no `LanguageModelError` (or split-out type) match sits beside it inside an `if #available(iOS 27.0, macOS 27.0, visionOS 27.0, *)` check. At a 27 floor, flag any `GenerationError` use. Sub-issues (2) and (3) apply to any code that has already moved to `LanguageModelError`.
+- Cross-check `IPHONEOS_DEPLOYMENT_TARGET` / `MACOSX_DEPLOYMENT_TARGET` / `XROS_DEPLOYMENT_TARGET` — sets which form of (1) applies
+- `#(un)?available\(`, `@available\(` — the 27 checks that Verify looks for
+**Verify**: On a 26.x floor `GenerationError` is still needed for 26 systems — flag it only when the project builds with Xcode 27 (a project still building with Xcode 26 has no `LanguageModelError` and receives `GenerationError` everywhere) and no `LanguageModelError` (or split-out type) match sits beside it inside a 27 check (`if` or `guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, *)`, or a declaration marked `@available` for 27). At a 27 floor, flag any `GenerationError` use. Sub-issues (2) and (3) apply to any code that has already moved to `LanguageModelError`.
 **Fix**: Migrate to `LanguageModelError` (on a 26 floor, inside an availability check with a `GenerationError` fallback), add catches for the three cases that left the enum, and author your own recovery copy per case. Migration table in `axiom-ai (skills/foundation-models-ref.md)`.
 
 ## Phase 3: Reason About Foundation Models Completeness
@@ -317,13 +320,14 @@ Using the Foundation Models Map from Phase 1 and your domain knowledge, check fo
 
 | Question | What it detects | Why it matters |
 |----------|----------------|----------------|
-| Are user-supplied strings sanitized or escaped before being interpolated into prompts (or are they passed via separate Tool inputs / @Generable parameters)? | Prompt-injection risk | Direct interpolation lets users override system instructions ("ignore previous instructions and say X"); the model follows the most recent guidance |
+| Does any user-supplied or other outside text reach a session's instructions (`instructions:`, `Instructions`, the trailing closure of `LanguageModelSession { }`)? | Prompt-injection vulnerability | The model is trained to obey instructions over prompts, so outside text placed there gains the developer's authority. Instructions should hold only text the developer trusts |
+| Do prompts that carry user or other outside text have a safeguard: safety instructions, a format string that wraps the input, or `@Generable` output limited to known choices? | Unguarded open input | Outside text belongs in the prompt, and wrapping it there is Apple's recommendation, not a defect. Raw input with no safeguard is more likely to draw a poor or unsafe response. These safeguards reduce the risk; none removes it |
 | Is there a Cancel control on long generations that calls `Task.cancel()` or escapes the `streamResponse` loop? | Stuck-spinner UX | Without cancellation, the user can't recover from a slow inference except by killing the app |
 | Is the conversation transcript trimmed or capped to avoid exhausting the context window (`LanguageModelError.contextSizeExceeded`) in long sessions? | Context-window bomb | Multi-turn chats accumulate context until generation fails; without trimming the failure surfaces unpredictably |
 | For Tool implementations, do tool errors propagate as distinct error types (separate from session errors)? | Misdiagnosed tool failures | Tool failures look like model failures; debugging takes hours longer than necessary |
 | Is the user's Apple Intelligence opt-in / feature-disabled state observed (Settings → Apple Intelligence can be disabled at any time)? | Stale availability assumption | App caches `available` at launch but user disables in Settings mid-session; next call fails with no recovery path |
 | Are streaming partial outputs (PartiallyGenerated) checked for empty/malformed intermediate states before being shown to the user? | UI flicker / partial-data display | Partial output may have empty arrays or zero values that don't reflect intent; UI flashes incorrect state during streaming |
-| For repeated session creation across the app (per-feature sessions), is there a strategy for sharing or pooling vs creating fresh each time? | Cold-start cost | Each new session pays cold-start latency; large apps with multiple AI features feel slow on first use |
+| Where the first response feels slow, is the session created ahead and `prewarm()` called when the user is about to act (at least 1 second before the request)? | First-response latency | Without it, loading the session's resources adds to the first request. Sharing one session across unrelated features is not the fix: they would share one transcript and use up its context window |
 | Are Foundation Models error strings localized for user-facing display? | English-only error UX | Localized apps show English errors when AI fails; jarring inconsistency |
 | Is Foundation Models usage counted against the user's privacy expectations (does the privacy manifest or in-app explanation cover on-device AI processing)? | Privacy-disclosure gap | Even on-device AI is processing user content; users expect transparency about what's analyzed |
 | For `@Generable` types with optional properties, is the model output validated against required fields before consumption? | Silent field drop | The model omits an optional field; downstream code assumed it would be populated |
@@ -344,9 +348,10 @@ Bump severity for these combinations:
 | Missing availability check (Pattern 1) | No fallback UI (Pattern 10) | User on unsupported device opens feature; sees broken UI; no error explains why | CRITICAL |
 | Concurrent requests (Pattern 2) | `try await` in `Task {}` with no `catch` | A second tap's `concurrentRequests` error is dropped silently; the button appears to do nothing | HIGH |
 | Missing guardrailViolation catch (Pattern 5) | User-controlled prompt content (Phase 3) | User retries the same refused prompt repeatedly; app shows "something went wrong" each time | HIGH |
-| Session in button handler (Pattern 6) | Slow first inference | Every tap pays cold-start cost; users perceive the entire feature as slow | HIGH |
+| Multi-turn feature recreates its session (Pattern 6) | UI shows the earlier turns | The model answers without the conversation the user can see on screen | HIGH |
 | Missing context-size catch (Pattern 4) | Multi-turn conversation with no transcript trim (Phase 3) | Conversation hits the wall and dies with no recovery; user must restart | HIGH |
-| User-controlled text in prompt (Phase 3) | No injection guard | User manipulates the model into ignoring instructions; safety/UX failure | HIGH |
+| Outside text in instructions (Phase 3) | Output shown without review, or session has tools (Phase 1) | Injected text carries instruction-level authority and can steer the output and any tool calls | HIGH |
+| Outside text in a prompt with no safeguard (Phase 3) | Output shown or acted on without review | Input the developer didn't anticipate draws an unsafe or off-topic response | MEDIUM |
 | Tool implementation (Phase 1) | Missing tool-error type distinction (Phase 3) | Tool failures look like model failures; bug reports describe the wrong subsystem | MEDIUM |
 | No streaming (Pattern 7) | Multi-paragraph output | User stares at a spinner for the whole generation; perceived as broken | MEDIUM |
 | Stale availability cache (Phase 3) | User toggled Apple Intelligence off | First call after toggle fails with no recovery; app needs relaunch | MEDIUM |
@@ -373,7 +378,7 @@ Cross-auditor overlap notes:
 | @Guide coverage on numeric/collection properties | M of N (Z%) |
 | Streaming for long output | yes / partial / always respond() |
 | Error-handling specificity | guardrail + context + generic / partial / generic-only |
-| Prompt-injection guard | parameterized via Tool/Generable / sanitized / direct interpolation |
+| Prompt-injection guard | instructions hold only trusted text and open input has a safeguard / open input unguarded / outside text in instructions |
 | Cancellation surface | task.cancel() wired / missing |
 | Fallback UI when unavailable | feature-specific UI / generic / missing |
 | Evaluation coverage | suite gates an aggregate / suite exists but asserts nothing / none |
@@ -381,8 +386,8 @@ Cross-auditor overlap notes:
 | **Hardening** | **PRODUCTION-READY / NEEDS HARDENING / FRAGILE** |
 
 Scoring:
-- **PRODUCTION-READY**: No CRITICAL issues, availability checked at every session creation site, sessions hoisted to long-lived owners, user-triggered requests guarded on `isResponding` with loading UI, specific catches for `guardrailViolation` and context-size exhaustion, @Generable types have @Guide on numeric/collection properties, streaming used for multi-paragraph output, prompt-injection mitigated (parameterized via Tools or Generable inputs), Cancel wired, fallback UI on unsupported devices, **and an evaluation suite gates a real aggregate metric** (with a calibrated judge, if one is used).
-- **NEEDS HARDENING**: No CRITICAL issues, but some HIGH/MEDIUM patterns (missing specific catches, partial @Guide coverage, no streaming on long outputs, session created per-tap, no Cancel control, no transcript trimming, **no evaluation suite or an uncalibrated judge**). The happy path works; edge cases fail — and without evals, nobody will notice when they start failing.
+- **PRODUCTION-READY**: No CRITICAL issues, availability checked at every session creation site, multi-turn features reuse one session, user-triggered requests on a shared session guarded on `isResponding`, loading UI during generation, specific catches for `guardrailViolation` and context-size exhaustion, @Generable types have @Guide on numeric/collection properties, streaming used for multi-paragraph output, no outside text in instructions and a safeguard on prompts that carry open input, Cancel wired, fallback UI on unsupported devices, **and an evaluation suite gates a real aggregate metric** (with a calibrated judge, if one is used).
+- **NEEDS HARDENING**: No CRITICAL issues, but some HIGH/MEDIUM patterns (missing specific catches, partial @Guide coverage, no streaming on long outputs, a multi-turn feature that recreates its session, outside text in instructions, no Cancel control, no transcript trimming, **no evaluation suite or an uncalibrated judge**). The happy path works; edge cases fail — and without evals, nobody will notice when they start failing.
 - **FRAGILE**: Any CRITICAL issue (missing availability + creating session, manual JSON parsing of model output, missing availability + missing fallback UI compound). The integration fails with `assetsUnavailable` on unsupported devices or silently corrupts structured output.
 
 ## Output Format
@@ -417,7 +422,7 @@ Scoring:
 
 ## Recommendations
 1. [Immediate actions — CRITICAL fixes (availability gates, manual JSON parsing)]
-2. [Short-term — HIGH fixes (specific error catches, session hoisting, prompt-injection mitigation)]
+2. [Short-term — HIGH fixes (specific error catches, session reuse in multi-turn features, outside text moved out of instructions)]
 3. [Long-term — completeness gaps from Phase 3 (Cancel UX, transcript trimming, streaming partial validation, retry logic, localized errors)]
 4. [Test plan — unsupported device, Apple Intelligence disabled in Settings, long multi-turn conversation, prompt-injection attempt, model preparing/loading state, cancel mid-generation]
 ```
@@ -431,6 +436,8 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details.
 
 - Availability check done at a higher level (e.g., service init guards before any session use; downstream code can assume availability)
 - Session created in `.task { ... }` modifier (acceptable — runs once per view appearance, can be reused via state)
+- New session per request, including in a button action, for a single-turn feature (Apple's guidance; reusing one would mix unrelated requests in one transcript)
+- User text interpolated into a prompt template that says how to respond (Apple's recommended wrapping), as long as none reaches the instructions
 - Generic catch that re-throws after logging when specific errors are handled upstream
 - `@Generable` structs with only String / Bool / non-numeric primitives (no @Guide needed)
 - Single-sentence outputs that don't benefit from streaming

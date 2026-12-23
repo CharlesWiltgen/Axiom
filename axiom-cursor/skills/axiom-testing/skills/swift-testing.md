@@ -352,7 +352,8 @@ For project-level scripts separating unit from UI tests:
 case "${1:-unit}" in
     unit) cd MyAppCore && swift test ;;
     ui)   xcodebuild test -workspace MyApp.xcworkspace \
-            -scheme MyApp -destination 'platform=iOS Simulator,name=iPhone 16' ;;
+            -scheme MyApp -only-testing:MyAppUITests \
+            -destination 'platform=iOS Simulator,name=iPhone 16' ;;
 esac
 ```
 
@@ -878,7 +879,7 @@ Run Script phases that declare no outputs run on every build (Xcode warns about 
 ### Before Writing Tests
 - [ ] Identify what can move to a Swift Package (pure logic)
 - [ ] Set up framework target if package isn't viable
-- [ ] Configure Host Application: None for unit tests
+- [ ] Configure Host Application: None for test targets that import only frameworks or packages (tests that import the app target don't link without the host)
 
 ### Writing Tests
 - [ ] Use `@Test` with clear display names

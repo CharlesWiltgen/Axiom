@@ -137,12 +137,9 @@ fi
 **CI/CD-Specific Fixes:**
 
 ```bash
-# For CI/CD package resolution issues: retry after clearing the shared SwiftPM cache only on failure
+# For CI/CD package resolution issues: if this fails, stop and read the error (§3 covers the shared SwiftPM cache)
 rm -rf .build/
-if ! xcodebuild -resolvePackageDependencies -scheme <ACTUAL_SCHEME_NAME>; then
-  rm -rf ~/Library/Caches/org.swift.swiftpm/
-  xcodebuild -resolvePackageDependencies -scheme <ACTUAL_SCHEME_NAME>
-fi
+xcodebuild -resolvePackageDependencies -scheme <ACTUAL_SCHEME_NAME>
 
 # For CI/CD build failures (capture to a unique result bundle; read errors per "Capture Build and Test Diagnostics")
 OUT=$(mktemp -d "${TMPDIR:-/tmp}/axiom-ci-build.XXXXXX")
@@ -256,17 +253,14 @@ rm -rf .build/
 
 ### 3. For SPM Cache Issues / "No such module" with Swift Packages
 
-If user reports "No such module" with Swift Package Manager dependencies OR packages won't resolve:
+If user reports "No such module" with Swift Package Manager dependencies OR packages won't resolve, use the block below. For "No such module", first check that the importing target lists the package product that provides the module; no cleanup fixes a missing one.
 
 ```bash
 # Remove only this project's DerivedData folder ("Scoped DerivedData removal" above)
 rm -rf .build/
 
-# Reset package resolution; clear the SwiftPM cache (shared by every project) only if it still fails
-if ! xcodebuild -resolvePackageDependencies -scheme <ACTUAL_SCHEME_NAME>; then
-  rm -rf ~/Library/Caches/org.swift.swiftpm/
-  xcodebuild -resolvePackageDependencies -scheme <ACTUAL_SCHEME_NAME>
-fi
+# Resolve packages again; if this fails, stop here and read the error
+xcodebuild -resolvePackageDependencies -scheme <ACTUAL_SCHEME_NAME>
 
 # Verify packages resolved
 xcodebuild -list
@@ -274,6 +268,13 @@ xcodebuild -list
 # Rebuild
 "$AXBUILD" xcodebuild build <WORKSPACE_OR_PROJECT_ARGS> -scheme <ACTUAL_SCHEME_NAME> \
   -destination "<ACTUAL_DESTINATION>"
+```
+
+If resolution fails with a version conflict or a corrupt `Package.resolved`, report it and recommend the `spm-conflict-resolver` agent; clearing a cache can't fix either. Only for a fetch or cache error, propose clearing the SwiftPM cache, which every project on this Mac shares, and run it only once approved (see "When to Stop and Report"):
+
+```bash
+rm -rf ~/Library/Caches/org.swift.swiftpm/
+xcodebuild -resolvePackageDependencies -scheme <ACTUAL_SCHEME_NAME>
 ```
 
 **When to use this**:
@@ -342,9 +343,9 @@ Identify issue:
 ├─ (following checks apply if directory verified)
 ↓
 ├─ Confirmed task-owned abandoned activity → Scoped, authorized cleanup (§1)
-├─ "No such module" (SPM) → Clean SPM cache + resolve packages (§3)
+├─ "No such module" (SPM) → Check the target lists the product, then resolve packages (§3)
 ├─ "No such module" (local) → Clean Derived Data + rebuild (§2)
-├─ Package resolution failures → Clean SPM cache (§3)
+├─ Package resolution failures → Read the resolver's error, then §3
 ├─ Intermittent failures → Clean Derived Data + rebuild (§2)
 ├─ Old code executing → Clean Derived Data + rebuild (§6)
 ├─ "Unable to boot simulator" → Shutdown/erase simulator (§4)
@@ -413,12 +414,12 @@ Common errors and their fixes:
 
 | Error Message | Fix | Section |
 |---------------|-----|---------|
-| `xcodebuild: error: Could not resolve package dependencies` | Wrong directory or Clean SPM cache | §0/§3 |
+| `xcodebuild: error: Could not resolve package dependencies` | Wrong directory, or read the resolver's error | §0/§3 |
 | `The workspace named "X" does not contain a scheme` | Wrong directory, verify location | §0 |
 | `BUILD FAILED` (no details) | Read the retained log or axbuild report; the real error is there. Clean this project's Derived Data (§2) only if it shows stale products | §2 |
-| `no such module '<name>'` (SPM package) | Clean SPM cache + resolve | §3 |
+| `no such module '<name>'` (SPM package) | Check the target lists the product, then resolve packages | §3 |
 | `no such module '<name>'` (local) | Clean Derived Data | §2 |
-| `Package resolution failed` | Clean SPM cache | §3 |
+| `Package resolution failed` | Read the resolver's error; clear the SwiftPM cache only for a fetch or cache error, with approval | §3 |
 | `Unable to boot the Simulator` or `Unable to boot device …` | Shut down that simulator; erase it only with approval (skip in CI/CD) | §4 |
 | `Command PhaseScriptExecution failed` | Read the failing script's output in the retained log or report; fix the script or its inputs | - |
 | `Multiple commands produce` | Check for duplicate files (manual) | - |

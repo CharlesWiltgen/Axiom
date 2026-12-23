@@ -41,16 +41,16 @@ Pass the simulator UDID you chose in step 1 itself.
 
 ### 1. Pick a target
 
-Profile the user's Mac app or a connected device: a simulator runs on the Mac's CPU, so its timings don't represent a device. Use a booted simulator only when there's neither, and say so in the report. Ask the user only when it's ambiguous.
+Profile the user's Mac app or a connected device (an idle Wi-Fi device listed offline counts): a simulator runs on the Mac's CPU, so its timings don't represent a device. Use a booted simulator only when there's neither, and say so in the report. Ask the user only when it's ambiguous.
 
 ```bash
-xcrun xctrace list devices   # the Mac and connected devices under == Devices ==, then simulators
+xcrun xctrace list devices   # the Mac and connected devices under == Devices ==, idle Wi-Fi or disconnected ones under == Devices Offline ==, then simulators
 xcrun simctl list devices booted -j | jq -r '.devices|to_entries[]|.value[]|"\(.name) (\(.udid))"'
 # <sim UDID>: one from the list above; ask the user which when more than one is booted
 xcrun simctl spawn '<sim UDID>' launchctl list 2>/dev/null | grep UIKitApplication | head -10
 ```
 
-- **SwiftUI questions** (slow views, janky scrolling, body updates, views updating too often) → a Mac app (recorded with no device) or a physical device, never a simulator: the iOS Simulator records no SwiftUI data. `SUPPORTED_PLATFORMS` in `xcodebuild -showBuildSettings -scheme <Scheme> -json` says which the app is. Pick a device under `== Devices ==`, and ask the user to connect one if needed.
+- **SwiftUI questions** (slow views, janky scrolling, body updates, views updating too often) → a Mac app (recorded with no device) or a physical device, never a simulator: the iOS Simulator records no SwiftUI data. `SUPPORTED_PLATFORMS` in `xcodebuild -showBuildSettings -scheme <Scheme> -json` says which the app is. Pick a device under `== Devices ==` or `== Devices Offline ==`. An idle Wi-Fi device is listed offline, and recording on it by name or UDID tries to wake it, so ask the user to connect one only if none is listed or the recording can't reach it.
 - App running on the Mac or a connected device → attach to it (a Mac app by its executable name; `pgrep -lx '<App>'` confirms it's running).
 - App running only in a booted sim → attach to it for CPU, memory or network, and name the simulator in the report.
 - Several candidates / no app named → ask which target.
@@ -72,7 +72,7 @@ Map the user's intent to a preset (or explicit instruments), then record. Record
 | energy / battery | `axiom_xcprof_record` with `preset: "energy"`, `attach: "<app>"`, and `timeLimit: "30s"` (iOS/iPadOS device only, so pass `device: "<name or UDID>"`; open the trace in Instruments) |
 | SwiftUI / view updates / body / janky scrolling | `axiom_xcprof_record` with `template: "SwiftUI"`, `attach: "<app>"`, and `timeLimit: "10s"` (add `device: "<name or UDID>"` for a physical device) |
 | concurrency / actors / tasks | `axiom_xcprof_record` with `instruments: ["Swift Tasks", "Swift Actors", "CPU Profiler"]`, `attach: "<app>"`, and `timeLimit: "10s"` |
-| "find everything" | `axiom_xcprof_record` with `preset: "full"` and `attach: "<app>"` (macOS) · `preset: "full-ios"` (device) |
+| "find everything" | `axiom_xcprof_record` with `preset: "full"` and `attach: "<app>"` (macOS) · `axiom_xcprof_record` with `preset: "full-ios"`, `device: "<name or UDID>"`, and `attach: "<app>"` (iOS/iPadOS device) |
 
 For SwiftUI, SwiftUI attributes only views created after the recording starts: attached to a screen that's already showing, every update reads as an unknown view and `swiftui` comes back `partial`. So have the app on another screen, tell the user what to do before you start, then start the recording and have them open the slow screen so it's built fresh (push or present it; a tab the app keeps alive stays unattributed, so launch instead) and repeat the slow interaction for the 10 s (for a tap, the same tap several times). Launching with the recording also works if the app keeps running past the time limit; it needs `allowLaunch`, so the consent gate below applies. Keep it to 10 s: `analyze` already takes 1–2 min on that, and much longer recordings exceed the MCP server's 300 s limit.
 
@@ -81,7 +81,7 @@ Targets and their gates:
 - **Attach** — `attach`, the default; no gate. Prefer it whenever the app is already running. For SwiftUI, start recording before the slow screen is built (above).
 - **Launch from startup** — call `axiom_xcprof_record` with `launch: ["<app-path>"]` and `allowLaunch: true`; add `device: "<sim UDID>"` for a simulator. Launch is gated, so follow the consent rule below.
 - **System-wide** — `allProcesses: true` with `allowAllProcesses: true`, only when there's no single target. System-wide capture records every running app's activity, so it's gated — see the consent rule below.
-- Recording is always non-interactive over MCP; pass `device: "<sim UDID>"` when profiling a sim.
+- Recording is always non-interactive over MCP; pass `device: "<name or UDID>"` whenever the target isn't this Mac, whether a physical device or a sim: without it, xcprof records on the Mac.
 - When unsure, set `dryRun: true` first to print the exact `xctrace` command without spawning anything.
 
 **Consent gate (hard rule).** `allowLaunch` and `allowAllProcesses` exist to stop exactly two things: running an arbitrary program, and recording unrelated apps (a privacy concern). Before you pass either, stop and ask the user in plain terms — name the program you'd launch, or say that system-wide capture records other apps — and wait for an explicit yes. Never add one of these flags on your own initiative: not to clear a refused recording, not as an error-recovery retry, not to save a round-trip. If the user hasn't agreed, use `attach` instead. The 60s `maxDuration` bounds every capture; don't raise it without a stated reason.
@@ -211,7 +211,7 @@ assistant: [Delegate to the `performance-profiler` subagent]
 </example>
 
 <example>
-user: "Check for memory leaks without opening Instruments"
+user: "Record a Leaks trace I can open in Instruments"
 assistant: [Delegate to the `performance-profiler` subagent]
 </example>
 

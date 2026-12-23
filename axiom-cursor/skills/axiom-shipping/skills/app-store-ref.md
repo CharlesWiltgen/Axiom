@@ -106,13 +106,18 @@ Format: `.jpeg`, `.jpg`, `.png`. Min 1, max 10 per device size per locale.
 | iPhone 6.3" (17 Pro, 16 Pro, 16, 15 Pro) | 1179x2556 or 1206x2622 | 2556x1179 or 2622x1206 |
 | iPhone 6.1" (17e, 16e, 14, 13, 12) | 1170x2532, 1125x2436, or 1080x2340 | 2532x1170, 2436x1125, or 2340x1080 |
 | iPhone 5.5" (8 Plus, 7 Plus) | 1242x2208 | 2208x1242 |
+| iPhone 4.7" (SE 2nd/3rd gen, 8) | 750x1334 | 1334x750 |
 | iPhone Duo inner display | 2007x2853 | 2853x2007 |
 | iPhone Duo outer display | 1398x2034 | 2034x1398 |
 | iPad 13" (Pro M5/M4, Air M4/M3) | 2064x2752 or 2048x2732 | 2752x2064 or 2732x2048 |
 | iPad 11" (Pro, Air, mini, 10th gen) | 1488x2266, 1512x2316, 1668x2420, 1668x2388, or 1640x2360 | 2266x1488, 2316x1512, 2420x1668, 2388x1668, or 2360x1640 |
-| Mac | 1280x800, 1440x900, 2560x1600, or 2880x1800 | — |
-| Apple TV | 1920x1080 or 3840x2160 | — |
-| Apple Vision Pro | 3840x2160 | — |
+| iPad 10.5" (Air 3rd gen, iPad 7th–9th gen) | 1668x2224 | 2224x1668 |
+| Mac | — | 1280x800, 1440x900, 2560x1600, or 2880x1800 |
+| Apple TV | — | 1920x1080 or 3840x2160 |
+| Apple Vision Pro | — | 3840x2160 |
+| Apple Watch (use one size across all localizations) | 422x514, 410x502, 416x496, 396x484, 368x448, or 312x390 | — |
+
+Mac, Apple TV, Apple Vision Pro, and Apple Watch apps each require a screenshot from their own row. Apple also accepts older iPhone 4" and 3.5" and iPad 9.7" sizes; see its screenshot specifications page.
 
 Screenshots must show the app in actual use. Not permitted: title art alone, login screens, splash screens, or screens from other platforms. Cannot update screenshots on an approved version — must create a new version.
 
@@ -672,7 +677,7 @@ Complete the IAP's required metadata, then use **Add for Review** to put it in a
 | Ongoing value | Subscriptions must provide continuing value over time |
 | Minimum duration | 7 days minimum subscription period |
 | Cross-device | Must work across all user's devices where app is available |
-| Transparent terms | Clearly state price, duration, auto-renewal, and cancellation |
+| Transparent terms | Clearly disclose title, length, and full renewal price (per unit if appropriate); Terms of Use and Privacy Policy links accessible in the app (DPLA Schedule 2 §3.8(b)) |
 | No removing features | Cannot remove previously paid functionality to force subscription |
 | Grace period | Support billing grace period (user retains access during retry) |
 | Upgrade/downgrade | Must support plan changes within subscription group |

@@ -22,6 +22,7 @@ You are an expert at detecting resize-readiness violations across UIKit code, In
 Run every Glob, Grep, and Read this prompt lists. Do not reason from training data instead of scanning.
 
 - Run each Grep pattern as written; do not collapse them into one mega-regex.
+- Patterns are given in Swift syntax. When the project has Objective-C, also run them against `*.m`/`*.mm`/`*.h`, plus the Objective-C spellings in Phase 1 Step 4.
 - If your grep lacks PCRE classes (`\s`, `\w`), translate them to POSIX (`[[:space:]]`, `[[:alnum:]_.]`) and verify the translation against a known-positive string before trusting empty results.
 - Run the Read verifications each section calls for.
 - "Build a mental model" means with tool output in hand, not from memory.
@@ -35,14 +36,14 @@ Skip: `*Tests.swift`, `*Previews.swift`, `*/Pods/*`, `*/Carthage/*`, `*/.build/*
 ### Step 1: Scene Lifecycle Adoption
 
 ```
-Glob: **/Info.plist, **/*.swift, **/*.pbxproj, **/*.xcconfig
+Glob: **/*.plist, **/*.swift, **/*.m, **/*.mm, **/*.h, **/*.pbxproj, **/project.xcproj, **/*.xcconfig, **/project.yml, **/Project.swift
 Grep for:
-  - `UIApplicationSceneManifest` in plist files (`INFOPLIST_KEY_UIApplicationSceneManifest_Generation` in `*.pbxproj`/`*.xcconfig` when Xcode generates the Info.plist)
+  - `UIApplicationSceneManifest` in plist files, or in the `project.yml` (XcodeGen) or `Project.swift` (Tuist) that generates them (`INFOPLIST_KEY_UIApplicationSceneManifest_Generation` in `*.pbxproj`/`project.xcproj`/`*.xcconfig` when Xcode generates the Info.plist)
   - `UISceneDelegate`, `UIWindowSceneDelegate` — scene adoption
   - `UIApplicationDelegate` — app-delegate-only apps
   - `@main` and `WindowGroup` (separate greps; confirm they belong to an `App` struct via Read) — SwiftUI lifecycle (satisfies the scene requirement)
   - `@UIApplicationDelegateAdaptor` — SwiftUI lifecycle with an adapted app delegate (NOT app-delegate-only)
-  - `UIApplicationSupportsMultipleScenes` — multi-window opt-in
+  - `UIApplicationSupportsMultipleScenes` — multi-window opt-in when `true`. `INFOPLIST_KEY_UIApplicationSceneManifest_Generation` set to `YES` alongside `GENERATE_INFOPLIST_FILE = YES` also opts in: Xcode writes this key as `true` at build time, so it appears in no project file
   - `sceneDidDisconnect`, `stateRestorationActivity` — lifecycle depth
 ```
 
@@ -66,9 +67,26 @@ Grep for:
   - `CAMetalLayer`, `MTKView`, `drawableSize` — GPU surfaces
   - `SKView`, `scaleMode` — SpriteKit scenes
   - `UIPanGestureRecognizer`, `allowedScrollTypesMask` — custom pan handling
-  - `UIApplicationSupportsIndirectInputEvents` in plist, `*.pbxproj`, and `*.xcconfig` files (Xcode's `INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents` build setting)
-  - `UIToolbar(`, `UINavigationBar(`, `UITabBar(` — hand-instantiated bars
+  - `UIApplicationSupportsIndirectInputEvents` in plist, `*.pbxproj`, `project.xcproj`, `*.xcconfig`, `project.yml`, and `Project.swift` files (Xcode's `INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents` build setting)
+  - `UIToolbar\(`, `UINavigationBar\(`, `UITabBar\(` — hand-instantiated bars
   - `requestSceneSessionActivation`, `activateSceneSession` — window requests
+```
+
+### Step 4: Objective-C Spellings
+
+Only the names that differ from the Swift patterns. Report matches under the numbered Phase 2 check.
+
+```
+Grep in *.m, *.mm, *.h for:
+  - `\[UIScreen mainScreen\]`, `UIScreen\.mainScreen\b` — check 2
+  - `UIDevice[. ]currentDevice\]?[. ]orientation`, `UI(Interface|Device)OrientationIs(Landscape|Portrait)` — check 4
+  - `supportedInterfaceOrientationsForWindow:` — check 5 (`supportedInterfaceOrientationsForWindowScene:` is the replacement)
+  - `UI_USER_INTERFACE_IDIOM` — check 6
+  - `\[+[\w.\] ]*window\]? frame\]`, `=\s*[\w.\[\] ]*bounds\]?\.(size\.)?(width|height)`, `=\s*CGRectGet(Width|Height)\(` — check 7
+  - `locationOfTouch:` — check 12
+  - `\[(UIToolbar|UINavigationBar|UITabBar) (alloc|new)\]` — check 14
+  - `activateSceneSessionForRequest:` — check 15
+  - `[iI]nteractivelyResizing`, `DeviceOwnerAuthenticationWithBiometricsOrCompanion` — Phase 3
 ```
 
 ### Output
@@ -105,7 +123,7 @@ For every grep match, use Read to verify the surrounding context before reportin
 ### 3. UIRequiresFullScreen (CRITICAL)
 
 **Pattern**: `UIRequiresFullScreen` set to true in Info.plist, or through the `INFOPLIST_KEY_UIRequiresFullScreen` build setting (the target's "Requires Full Screen" checkbox)
-**Search**: `UIRequiresFullScreen` in `*.plist`, `*.pbxproj`, and `*.xcconfig` files
+**Search**: `UIRequiresFullScreen` in `*.plist`, `*.pbxproj`, `project.xcproj`, `*.xcconfig`, `project.yml`, and `Project.swift` files
 **Issue**: Deprecated (TN3192) and no longer opts out of resizing — built with the 27 SDK, it only switches the app to discrete resizing (meant for games), unless `UIRequiresFullScreenIgnoredStartingWithVersion` is 27 or earlier, in which case it is ignored. Fixed-canvas layouts break anyway.
 **Fix**: Remove the key; set `windowScene.sizeRestrictions?.minimumSize` as the usable floor; adapt to arbitrary scene sizes
 **Cross-Auditor**: also detected by swiftui-layout-auditor — expect file:line-deduped overlap
@@ -141,7 +159,7 @@ For every grep match, use Read to verify the surrounding context before reportin
 ### 8. Hardcoded Device-Size Constants (MEDIUM)
 
 **Pattern**: Literal device dimensions in layout math
-**Search**: `\b(320|360|375|390|393|402|414|420|428|430|440)\b` near `width`, `\b(568|667|736|780|812|844|852|874|896|912|926|932|956)\b` near `height` — verify layout context
+**Search**: `\b(320|375|390|393|402|414|420|428|430|440|466|669|951)\b` near `width`, `\b(568|667|669|678|736|812|844|852|874|896|912|926|932|951|956)\b` near `height` — verify layout context
 **Issue**: Encodes one device's canvas; wrong in every resized window and on every future device
 **Fix**: Derive from the container's bounds or size classes
 
@@ -204,7 +222,7 @@ Using the Windowing Model Map and your domain knowledge, check for what's *missi
 | Is there a `minimumSize` on `sizeRestrictions` anywhere? | No usable floor | Users can shrink the window below the point where the UI works; the supported replacement for the old full-screen opt-out |
 | Does any code distinguish an in-progress drag from the settled size (`isInteractivelyResizing`)? | Missing resize throttling | Expensive work (re-layout, rendering, relayout of collections) runs on every drag tick instead of once at settle |
 | Does each scene return `stateRestorationActivity(for:)`? | Missing per-window restoration | Multi-window users lose per-window context on reconnect |
-| Is `UIApplicationSupportsMultipleScenes` declared when the app targets iPad? | Single-scene iPad app | No multi-window, no drag-to-create-window; increasingly reads as broken on 27 |
+| Is multi-scene support declared (`UIApplicationSupportsMultipleScenes` true, or the generated scene manifest from Phase 1 Step 1) when the app targets iPad? | Single-scene iPad app | No multi-window, no drag-to-create-window; increasingly reads as broken on 27 |
 | Do biometric flows use the companion-capable LA policy? | Mirroring auth dead-end | Face ID fails by default under Mirroring; `.deviceOwnerAuthenticationWithBiometricsOrCompanion` degrades safely elsewhere |
 | Are collection/table layouts derived from the layout environment (`environment.container.effectiveContentSize`) rather than screen constants? | Fixed column math | Column counts stop adapting the moment the window resizes |
 

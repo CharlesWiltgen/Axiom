@@ -89,12 +89,12 @@ Run all 8 existing detection categories. For every grep match, use Read to verif
 **Search**: `\.system\(size:` unless the size is an `@ScaledMetric` value (system fonts have no `relativeTo:`); `\.(bold|italic|monospaced|monospacedDigit)?[sS]ystemFont\(ofSize:` without UIFontMetrics; `UIFont\(name:` without UIFontMetrics; `\.withSize\(` without UIFontMetrics
 **Issue**: Text stays tiny when user enables larger text (WCAG 1.4.4)
 **Fix**: Use `.font(.body)`, or `@ScaledMetric(relativeTo: .body) var size = 17` with `.font(.system(size: size))`
-**Note**: Before flagging `.system(size: variable)`, check if the variable is `@ScaledMetric` — already scales
+**Note**: Before flagging `.system(size: variable)`, check if the variable is `@ScaledMetric` — already scales. macOS doesn't support Dynamic Type, so don't report native macOS code (AppKit's `NSFont`, or SwiftUI built only for macOS) in sections 2-4 or as a Phase 3 Dynamic Type gap; `UIFontMetrics` doesn't exist in AppKit
 
 ### 3. Custom Font Scaling (HIGH)
 
 **Pattern**: Custom fonts that never scale
-**Search**: `UIFont\(name:` without UIFontMetrics; `UIFont\(descriptor:` without UIFontMetrics; `fixedSize:` (SwiftUI `.custom(_:fixedSize:)`)
+**Search**: `UIFont\(name:` without UIFontMetrics; `UIFont\(descriptor:` without UIFontMetrics, unless the descriptor derives from a text style (`preferredFontDescriptor(withTextStyle:)`, or the `fontDescriptor` of a `preferredFont(forTextStyle:)` font) and the size is `0` or that descriptor's or font's own `pointSize` (already sized for the user's content size category; in a `UIFont` extension, check which fonts the callers use); `fixedSize:` (SwiftUI `.custom(_:fixedSize:)`)
 **Issue**: Custom fonts ignore Dynamic Type settings (WCAG 1.4.4)
 **Fix**: UIKit: `UIFontMetrics(forTextStyle: .body).scaledFont(for: customFont)`. SwiftUI: `.custom("FontName", size: X, relativeTo: .title2)`
 **Note**: `.custom(_:size:)` without `relativeTo:` already scales, relative to body. Report it LOW, not HIGH, and only when the font plays a different text style's role (a title or caption)
@@ -109,7 +109,7 @@ Run all 8 existing detection categories. For every grep match, use Read to verif
 ### 5. Color Contrast (HIGH)
 
 **Pattern**: Low contrast text/background combinations
-**Search**: `\.foreground(Color|Style)\((Color)?\.gray\)`, `\.foregroundStyle\((Color)?\.(secondary|tertiary)\)` on small text; custom color definitions with low contrast pairs; missing `accessibilityDifferentiateWithoutColor`
+**Search**: `\.foreground(Color|Style)\((Color)?\.gray\)`, `\.foreground(Color|Style)\((Color)?\.(secondary|tertiary)\)` on small text; custom color definitions with low contrast pairs; missing `accessibilityDifferentiateWithoutColor`
 **Issue**: Text unreadable for low vision users (WCAG 1.4.3 — 4.5:1 for text, 3:1 for large text)
 **Fix**: Use semantic colors, verify contrast ratios, add differentiation without color
 
@@ -123,7 +123,7 @@ Run all 8 existing detection categories. For every grep match, use Read to verif
 ### 7. Reduce Motion Support (MEDIUM)
 
 **Pattern**: Animations without Reduce Motion check
-**Search**: `withAnimation` without an `accessibilityReduceMotion` / `isReduceMotionEnabled` check; `\.animation\(` without motion check
+**Search**: `withAnimation`, `\.animation\(`, `[pP]haseAnimator\(`, `[kK]eyframeAnimator\(`, `UIView\.animate`, `UIViewPropertyAnimator(\(|\.runningPropertyAnimator)` without an `accessibilityReduceMotion` / `isReduceMotionEnabled` check
 **Issue**: Causes discomfort for users with vestibular disorders (WCAG 2.3.3)
 **Fix**: Read `@Environment(\.accessibilityReduceMotion)` (UIKit: `UIAccessibility.isReduceMotionEnabled`) and replace large motion with a cross-fade or no animation
 
@@ -247,6 +247,8 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details
 - Background images marked as decorative
 - `.swipeActions` on List rows — automatically exposed via VoiceOver Actions rotor
 - `.font(.system(size: variable))` where the variable is `@ScaledMetric`
+- `UIFont(descriptor:size:)` with a descriptor derived from a text style (`preferredFontDescriptor(withTextStyle:)`, or a `preferredFont(forTextStyle:)` font's `fontDescriptor`) and a size of `0` or that descriptor's or font's own `pointSize`
+- Fixed font sizes or spacing in native macOS code (`NSFont`, macOS-only SwiftUI), where Dynamic Type isn't supported
 - `Image(systemName:)` beside visible text, or hidden with `.accessibilityHidden(true)` (an icon-only `Button` is still a finding)
 - Static/singleton formatters (not in view body)
 

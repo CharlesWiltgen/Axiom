@@ -71,7 +71,7 @@ Comprehensive 9-section submission checklist. For the discipline-focused pre-fli
 
 - [ ] All IAPs configured and in "Ready to Submit" status
 - [ ] IAP screenshots uploaded
-- [ ] Subscription terms clear (price, duration, auto-renewal, cancellation)
+- [ ] Subscription terms clear (title, length, full renewal price, Terms of Use and Privacy Policy links)
 - [ ] Loot box odds displayed before purchase
 - [ ] Restore Purchases functionality working
 - [ ] No removing paid features to force new purchases

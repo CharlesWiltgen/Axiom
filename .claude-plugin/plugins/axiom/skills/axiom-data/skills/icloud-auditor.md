@@ -25,7 +25,7 @@ Skip: `*Tests.swift`, `*Previews.swift`, `*/Pods/*`, `*/Carthage/*`, `*/.build/*
 ### Step 1: Identify iCloud Subsystems
 
 ```
-Glob: **/*.swift, **/*.entitlements, **/Info.plist (excluding test/vendor paths)
+Glob: **/*.swift, **/*.entitlements, **/*.plist, **/project.yml (excluding test/vendor paths)
 Grep for:
   - `import CloudKit` — CloudKit usage
   - `CKContainer`, `CKDatabase` — CloudKit DB references
@@ -35,7 +35,8 @@ Grep for:
   - `NSFileCoordinator` — coordinated I/O on ubiquitous files
   - `NSUbiquitousKeyValueStore` — small-data KV sync
   - `cloudKitDatabase:` — SwiftData + CloudKit binding
-  - `com\.apple\.developer\.icloud-`, `com\.apple\.developer\.ubiquity-` — entitlement keys
+  - `@Model\b` — SwiftData models; they sync by default when the entitlements list a CloudKit container (Pattern 4)
+  - `com\.apple\.developer\.icloud-`, `com\.apple\.developer\.ubiquity-` — entitlement keys, in `*.entitlements` or in the `project.yml` (XcodeGen) or `Project.swift` (Tuist) that generates that file
 ```
 
 ### Step 2: Identify Account & Availability Surface
@@ -61,7 +62,7 @@ Grep for:
 
 ### Step 4: Read Key Integration Files
 
-Read 2-3 representative files (CloudKitManager / iCloud sync service / DocumentManager / any @Model with cloudKitDatabase config) to understand:
+Read 2-3 representative files (CloudKitManager / iCloud sync service / DocumentManager / any `@Model` that syncs) to understand:
 - Which CloudKit operations exist (save, fetch, modify, subscribe)
 - Where availability checks live (once at launch vs every access)
 - Whether error handling is centralized or per-call-site
@@ -75,7 +76,7 @@ Write a brief **iCloud Map** (5-10 lines) summarizing:
 - Where availability is checked (per-access / once / never)
 - Error-handling pattern (centralized / per-call / missing)
 - Account-change observation (yes / no)
-- Number of `cloudKitDatabase:` SwiftData models, if any
+- Number of SwiftData models that sync (`cloudKitDatabase:` set, or the default `.automatic` with a CloudKit entitlement), if any
 
 Present this map in the output before proceeding.
 
@@ -113,13 +114,13 @@ Run all 8 detection patterns. For every grep match, use Read to verify the surro
 
 ### Pattern 4: SwiftData + CloudKit Unsupported Features (HIGH/MEDIUM)
 
-**Issue**: A single unsupported feature on a CloudKit-bound model disables sync for the entire container, silently.
+**Issue**: A single unsupported feature on a CloudKit-bound model can keep the whole store from opening, so nothing syncs. A non-optional attribute without a default makes `ModelContainer` creation throw ("CloudKit integration requires that all attributes be optional, or have a default value set").
 **Search**:
 - `@Attribute\(.*\.unique\b`, `#Unique` — CloudKit forbids unique constraints
 - `deleteRule:\s*\.deny` — CloudKit cannot support the `.deny` delete rule
-- Required (non-optional) `@Relationship` on CloudKit-synced models
+- `@Model\b` — every model; Read its stored properties for an attribute that is neither optional nor given a default at its declaration, and for a non-optional relationship. A property whose type is another model, or a collection of them, is a relationship even without `@Relationship`
 - `cloudKitDatabase:` configuration in `ModelConfiguration`
-**Verify**: Read SwiftData model files; confirm `.unique` attributes, `#Unique` constraints, `.deny` delete rules and non-optional relationships are absent on synced models. A `ModelConfiguration` that omits `cloudKitDatabase:` still syncs: the default is `.automatic`, which uses the first CloudKit container in the entitlements. Only `cloudKitDatabase: .none` or no CloudKit entitlement rules sync out.
+**Verify**: Read SwiftData model files; confirm `.unique` attributes, `#Unique` constraints, `.deny` delete rules, non-optional attributes without a default and non-optional relationships are absent on synced models. A `ModelConfiguration` that omits `cloudKitDatabase:` still syncs: the default is `.automatic`, which uses the first CloudKit container in the entitlements. Only `cloudKitDatabase: .none` or no CloudKit entitlement rules sync out.
 **Fix**: Remove `.unique` / `#Unique` (use manual uniqueness if needed); replace `.deny` with another delete rule; make every property optional or defaulted; make every relationship optional with an inverse (to-many: `[Child]? = []`).
 
 ### Pattern 5: Missing Conflict Resolution for iCloud Drive (MEDIUM/MEDIUM)
@@ -137,8 +138,8 @@ Run all 8 detection patterns. For every grep match, use Read to verify the surro
 **Search**:
 - `CKFetchRecordZoneChangesOperation`, `CKModifyRecordsOperation`
 - Manual `serverChangeToken` plumbing
-**Verify**: Read matching files. The legacy approach is a maintenance burden, not a correctness bug.
-**Fix**: Migrate to `CKSyncEngine` with a `Configuration(database:, stateSerialization:, delegate:)` and a `CKSyncEngineDelegate` implementation.
+**Verify**: Read matching files; flag only hand-rolled sync of the private or shared database. Apple says not to use `CKSyncEngine` for the public database, so public-database code (including `CKModifyRecordsOperation`) stays on `CKDatabase` methods or operations. The legacy approach is a maintenance burden, not a correctness bug.
+**Fix**: For private or shared database sync, migrate to `CKSyncEngine` with a `Configuration(database:, stateSerialization:, delegate:)` and a `CKSyncEngineDelegate` implementation.
 
 ### Pattern 7: CKSyncEngine Change Batch Over the 250-Record Cap (HIGH/MEDIUM)
 
@@ -169,7 +170,7 @@ Using the iCloud Map from Phase 1 and your domain knowledge, check for what's *m
 | Is `ubiquityIdentityToken` checked before every iCloud Drive access (not just at launch)? | Stale availability assumption | User signs out mid-session → next access gets a `nil` container URL (a crash where it is force-unwrapped) |
 | Are all 6 critical `CKError` codes handled (`.quotaExceeded`, `.networkUnavailable`, `.serverRecordChanged`, `.notAuthenticated`, `.zoneNotFound`, `.partialFailure`)? | Incomplete error matrix | Production users hit one of the unhandled codes → silent failure or crash |
 | Does the app observe `NSUbiquityIdentityDidChange` / `CKAccountChanged` (in a `CKSyncEngine` app, handle the `.accountChange` event)? | Mid-session account changes | User switches Apple ID → stale data attributed to wrong account |
-| If extensions / widgets / Watch app share an iCloud Drive path, is every writer using `NSFileCoordinator`? | Cross-process corruption | App writes coordinated, extension writes raw → race + corruption |
+| If extensions / widgets share an iCloud Drive path with the app, is every writer using `NSFileCoordinator`? | Cross-process corruption | App writes coordinated, extension writes raw → race + corruption |
 | Are CKSubscriptions registered for push-based change notifications? | Polling instead of push | App polls every N seconds, drains battery, misses updates between polls |
 | Is `NSMetadataQuery` started/stopped at appropriate lifecycle points (not started indefinitely)? | Background CPU drain | Query runs in background even when feature is unused |
 | Is there a fallback UX when iCloud is unavailable (offline mode, local-only path)? | Hard dependency on iCloud | Sign-out / quota exceeded → app becomes unusable |
@@ -185,10 +186,10 @@ Bump severity for these combinations:
 
 | Finding A | + Finding B | = Compound | Severity |
 |-----------|------------|-----------|----------|
-| Missing NSFileCoordinator (Pattern 1) | Multi-process access (extension / widget / Watch) | Guaranteed corruption — different processes race on every concurrent write | CRITICAL |
+| Missing NSFileCoordinator (Pattern 1) | Multi-process access (extension / widget) | Guaranteed corruption — different processes race on every concurrent write | CRITICAL |
 | Missing entitlement check (Pattern 3) | iCloud Drive write path | Signed-out user's write is lost or crashes on a force-unwrapped container URL, no graceful path | CRITICAL |
 | Missing CKError handling (Pattern 2) | Automated retry loop | Silent infinite retry on `quotaExceeded` → drains user data plan and battery | HIGH |
-| SwiftData `@Attribute(.unique)` (Pattern 4) | CloudKit sync active (`cloudKitDatabase:` set, or the default `.automatic` with a CloudKit entitlement) | Sync silently disabled for the entire container | HIGH |
+| SwiftData `@Attribute(.unique)` (Pattern 4) | CloudKit sync active (`cloudKitDatabase:` set, or the default `.automatic` with a CloudKit entitlement) | The whole store can fail to open, so nothing syncs | HIGH |
 | Missing conflict resolution (Pattern 5) | Multi-device app (iPhone + iPad + Mac) | Edits accumulate conflicts over time, data loss compounds | HIGH |
 | Missing CKSubscription registration | Time-sensitive sync requirement | Updates lag by polling interval — minutes to hours visible to user | MEDIUM |
 | Missing `partialFailure` handling | Batch save of N records | One bad record poisons the whole batch, retries forever | MEDIUM |
@@ -213,9 +214,9 @@ Cross-auditor overlap notes:
 | **Health** | **SAFE / FRAGILE / DANGEROUS** |
 
 Scoring:
-- **SAFE**: No CRITICAL issues, every ubiquitous I/O is coordinated, every entry path checks availability, all 6 critical CKError codes handled (under `CKSyncEngine`, those the engine does not retry itself), account-change observed, conflict resolution present, CKSyncEngine in use.
+- **SAFE** (skip a criterion that doesn't apply, such as CKError handling in an app that makes no CloudKit calls itself): No CRITICAL issues, every ubiquitous I/O is coordinated, every entry path checks availability, all 6 critical CKError codes handled (under `CKSyncEngine`, those the engine does not retry itself), account-change observed, conflict resolution present, no hand-rolled private or shared database sync (`CKSyncEngine`, SwiftData or `NSPersistentCloudKitContainer` does it).
 - **FRAGILE**: No CRITICAL issues, but some HIGH/MEDIUM patterns (incomplete CKError handling, missing CKSubscriptions, polling pattern, legacy APIs, missing conflict UI).
-- **DANGEROUS**: Any CRITICAL issue (uncoordinated multi-process I/O, missing entitlement check on a crashing path, unique-constraint silently disabling whole-container sync).
+- **DANGEROUS**: Any CRITICAL issue (uncoordinated multi-process I/O, missing entitlement check on a crashing path), or an unsupported SwiftData feature on a synced model (Pattern 4) that can keep the whole store from opening.
 
 ## Output Format
 

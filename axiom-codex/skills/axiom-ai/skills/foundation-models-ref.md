@@ -118,7 +118,7 @@ Custom on-device models (via MLX or Core AI) and frontier server models (third-p
 **Security Consideration**:
 - **NEVER** interpolate untrusted user input into instructions
 - User input should go in prompts only
-- Prevents prompt injection attacks
+- Reduces the risk of prompt injection, but doesn't remove it
 
 ### respond(to:) Method
 

@@ -24,7 +24,7 @@ Skip: `*Tests.swift`, `*Previews.swift`, `*/Pods/*`, `*/Carthage/*`, `*/.build/*
 ### Step 1: Identify Background Activity
 
 ```
-Glob: **/*.swift, **/Info.plist (excluding test/vendor paths)
+Glob: **/*.swift, **/*.plist, **/project.yml (excluding test/vendor paths)
 Grep for:
   - `UIBackgroundModes`, `BGTaskScheduler`, `BGAppRefreshTask`, `BGProcessingTask` — background task registration
   - `beginBackgroundTask` — finite-length background execution
@@ -39,7 +39,7 @@ Grep for:
 Grep for:
   - `Timer.scheduledTimer`, `Timer.publish`, `\bTimer\((timeInterval|fire|fireAt):` — timers
   - `CADisplayLink` — display-linked updates
-  - `DispatchSourceTimer` — GCD timers
+  - `makeTimerSource`, `DispatchSourceTimer` — GCD timers
   - `Task\.sleep` — sleep-based polling (Read whether it sits in a while or for loop that issues requests)
   - Polling keywords: `refreshInterval`, `pollInterval`, `checkInterval`, `syncInterval`
 ```
@@ -69,8 +69,8 @@ Run all 8 existing detection categories. For every grep match, use Read to verif
 
 ### Pattern 1: Timer Abuse (CRITICAL)
 
-**Search**: `Timer.scheduledTimer`, `Timer.publish`, `\bTimer\((timeInterval|fire|fireAt):`
-**Verify**: Check for `\.tolerance|every:.*tolerance:` (should match timer count; Timer.publish(every:tolerance:on:in:) sets it as an argument); `([tT]imeInterval|every|interval):\s*(0?\.\d|1(\.0)?\s*/)` (high-frequency, including fractions such as 1.0 / 60.0); `repeats:\s*true` without invalidate in same class
+**Search**: `Timer.scheduledTimer`, `Timer.publish`, `\bTimer\((timeInterval|fire|fireAt):`, `makeTimerSource`
+**Verify**: Check for `\.tolerance|every:.*tolerance:` (should match timer count; Timer.publish(every:tolerance:on:in:) sets it as an argument); `([tT]imeInterval|every|interval):\s*(0?\.\d|1(\.0)?\s*/)` (high-frequency, including fractions such as 1.0 / 60.0); `repeats:\s*true` without invalidate in same class. For a `makeTimerSource` timer, Read its `schedule\(` call instead: `repeating:` is the interval (omitted or `.never` means one-shot), `leeway:` is the tolerance (0 when omitted), and `cancel()` stops it
 **Issue**: Timers without tolerance, high-frequency timers, repeating timers that don't stop
 **Impact**: CPU stays awake, 10-30% battery drain/hour
 **Fix**: Add 10% tolerance minimum, stop timers when not needed
@@ -91,14 +91,15 @@ Run all 8 existing detection categories. For every grep match, use Read to verif
 
 ### Pattern 4: Animation Leaks (HIGH)
 
-**Search**: `CADisplayLink`, `CABasicAnimation`, `withAnimation`, `UIView.animate`, `repeatForever\(`, `TimelineView\(\.animation`, `options:\s*\.repeat` — check for stop in `viewWillDisappear`/`onDisappear`; `preferredFrameRateRange` set to 120
+**Search**: `CADisplayLink`, `CABasicAnimation`, `withAnimation`, `UIView.animate`, `repeatForever\(`, `TimelineView\(\.animation`, `options:\s*\.repeat`, `(\.s|addS)ymbolEffect\(`, `[pP]haseAnimator\(`, `[kK]eyframeAnimator\(` — check for stop in `viewWillDisappear`/`onDisappear`; `preferredFrameRateRange` set to 120
+**Verify**: Read the arguments of the last three. A SwiftUI symbol effect without `value:` (`.symbolEffect(.pulse)`), a phase animator without `trigger:`, and a keyframe animator without `trigger:` or `repeating:` all run continuously by default. UIKit and AppKit's `addSymbolEffect(` has no `value:`, so judge it by effect and options: `.pulse` or `.variableColor` lasts until `removeSymbolEffect(ofType:)` or `removeAllSymbolEffects()`, while a bare `.bounce` is transitory. Not a leak: a `trigger:`; a finite repeat count, such as `.repeat(3)` or `.repeat(.periodic(3))`; a `value:` without an indefinite repeat (`.repeating`, `.repeat(.continuous)`, `.repeat(.periodic)`); an `isActive:` or `repeating:` that turns false; the `.nonRepeating` option; a `.symbolEffect` inside `\.transition\(` or `\.contentTransition\(`; an effect that holds a state, such as `.scale.up`
 **Issue**: Animations continue when view not visible, 120fps when 60fps sufficient
 **Impact**: 5-15% battery drain/hour
 **Fix**: Stop animations in viewWillDisappear/onDisappear, use appropriate frame rate
 
 ### Pattern 5: Background Mode Misuse (HIGH)
 
-**Search**: `UIBackgroundModes` in plist without matching usage; `setActive\(true` without `setActive\(false`; `BGTaskScheduler` without `setTaskCompleted`
+**Search**: `UIBackgroundModes` in a plist, `project.yml` or `Project.swift` without matching usage; `setActive\(true` without `setActive\(false`; `forTaskWithIdentifier:` (a `BGTaskScheduler` launch handler) without `setTaskCompleted` (SwiftUI's `\.backgroundTask\(` needs none: the system completes the task when the action closure returns)
 **Issue**: Background modes enabled but not used, audio session always active
 **Impact**: Background CPU heavily penalized by system
 **Fix**: Remove unused background modes, deactivate audio session when not playing
@@ -119,7 +120,7 @@ Run all 8 existing detection categories. For every grep match, use Read to verif
 
 ### Pattern 8: Disk I/O Patterns (LOW)
 
-**Search**: `\.write\((to:|contentsOf:|\s*$)` in loops; SQLite without WAL (`journal_mode`); frequent `UserDefaults` writes (`\.set(Value)?\(.*forKey:`)
+**Search**: `\.write\((to:|toFile:|contentsOf:|\s*$)` in loops; SQLite without WAL (`journal_mode`); frequent `UserDefaults` writes (`\.set(Value)?\(.*forKey:`)
 **Issue**: Frequent small writes instead of batched writes
 **Impact**: 1-5% battery drain/hour
 **Fix**: Batch writes, use WAL journaling, async I/O

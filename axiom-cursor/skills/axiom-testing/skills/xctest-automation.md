@@ -315,7 +315,8 @@ xcodebuild test \
 
 ```bash
 xcodebuild test \
-  -scheme "MyAppUITests" \
+  -scheme "MyApp" \
+  -only-testing:"MyAppUITests" \
   -destination "platform=iOS Simulator,name=iPhone 18 Pro" \
   -parallel-testing-enabled YES \
   -maximum-parallel-testing-workers 4 \
@@ -326,7 +327,8 @@ xcodebuild test \
 
 ```bash
 xcodebuild test \
-  -scheme "MyAppUITests" \
+  -scheme "MyApp" \
+  -only-testing:"MyAppUITests" \
   -destination "platform=iOS Simulator,name=iPhone 18 Pro" \
   -retry-tests-on-failure \
   -test-iterations 3 \
@@ -337,7 +339,8 @@ xcodebuild test \
 
 ```bash
 xcodebuild test \
-  -scheme "MyAppUITests" \
+  -scheme "MyApp" \
+  -only-testing:"MyAppUITests" \
   -destination "platform=iOS Simulator,name=iPhone 18 Pro" \
   -enableCodeCoverage YES \
   -resultBundlePath /tmp/results.xcresult

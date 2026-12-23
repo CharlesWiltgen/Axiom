@@ -36,8 +36,8 @@ Grep for:
 
 ```
 Grep for:
-  - `.task {`, `.task(id:` — SwiftUI task modifiers
-  - `Task {`, `Task.detached` — unstructured task creation
+  - `\.task\s*[({]` — SwiftUI task modifiers
+  - `\bTask\s*[({<]`, `\bTask\.(detached|immediate|immediateDetached)\b` — unstructured task creation (the first also matches `Task<…>` type annotations)
   - `async let` — structured child tasks
   - `TaskGroup`, `withTaskGroup`, `withThrowingTaskGroup` — structured parallel work
   - `AsyncStream`, `AsyncThrowingStream`, `for await` — async sequences
@@ -83,13 +83,13 @@ Patterns 1, 2, 6, and 7 are unaffected — the compiler has nothing to say about
 **Search**: `class.*ObservableObject` — check the matched line and the 5 lines before it for @MainActor. Also search `@Observable\b`, which usually sits on the line above `class` — check from 5 lines before the match through the `class` line for @MainActor
 **Issue**: Crashes when UI modified from background threads
 **Fix**: Add `@MainActor` to class declaration
-**Note**: `UIViewController` and `UIView` subclasses are NOT findings — both classes are `NS_SWIFT_UI_ACTOR`, so every subclass inherits `@MainActor` without an annotation. SwiftUI Views are implicitly @MainActor too. When the target sets `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` (in a package, `.defaultIsolation(MainActor.self)`), unannotated classes are already @MainActor, so skip them, except a class that inherits from a class declared `nonisolated` or conforms to a protocol refining `Sendable` (`URLSessionDelegate` and its sub-protocols, `Error`): those stay nonisolated, so still check them. A subclass of an imported Objective-C class such as `XCTestCase` is not an exception: it becomes @MainActor.
+**Note**: `UIViewController` and `UIView` subclasses are NOT findings — both classes are `NS_SWIFT_UI_ACTOR`, so every subclass inherits `@MainActor` without an annotation. SwiftUI Views are implicitly @MainActor too. When the target sets `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` (in a package, `.defaultIsolation(MainActor.self)`), unannotated classes are already @MainActor, so skip them, except a class that inherits from a class declared `nonisolated`, conforms in its own declaration (not an extension) to a protocol refining `Sendable` (`URLSessionDelegate` and its sub-protocols, `Error`), or is nested in the body of a type that is not itself @MainActor: an actor, a type declared `nonisolated` or on another global actor, or one nonisolated through these exceptions (for an actor or a type with such a conformance, nesting in an extension counts too). Those stay nonisolated, so still check them. The conformance and nesting exceptions do not apply to a type that also has a @MainActor superclass or, in its own declaration, conforms to a @MainActor protocol, directly or through a refinement: that type is @MainActor, so skip it. In such a target a top-level protocol without an isolation annotation is @MainActor even when it refines `Sendable` or `Error`, so `final class AuthService: AuthServicing` with `protocol AuthServicing: Sendable` is skipped; with `nonisolated protocol AuthServicing: Sendable` it is checked. A subclass of an imported Objective-C class such as `XCTestCase` is not an exception: it becomes @MainActor.
 **Field signal**: axsym `pattern_tag=swift_concurrency_violation` (an `EXC_BREAKPOINT` whose exception subtype names `_dispatch_assert_queue_fail`, `_swift_task_isCurrentExecutor` or `swift_task_reportUnexpectedExecutor`) is the runtime isolation check firing inside code that *is* `@MainActor`-isolated, typically a callback of a `@MainActor` type that is *not* `nonisolated` (a `@preconcurrency` conformance, an `@objc` method) and that an SDK calls on a background queue; the fix is to make it `nonisolated` and hop. See `axiom-concurrency (skills/isolation-inheritance-diag.md)`. A class missing `@MainActor` gets no compiler-inserted check, so this crash is usually not evidence for this pattern. If the user has `.ips` artifacts, run `axsym crash --format=summary <file>` and correlate the crashed frames with grep hits. This agent only reads and searches, so it cannot run `axsym crash`: ask for its output in your result, or run it yourself if you are following this procedure inline.
 
 ### 2. Unsafe Task Self Capture (HIGH/HIGH)
 
 **Pattern**: `Task { self.property }` without `[weak self]` in a class
-**Search**: `\bTask\s*(\([^)]*\))?\s*\{` (also catches `Task(priority:) {`) then check for `self.` without `[weak self]`. Also search `\bTask\s*[(<]` for `Task(priority: f()) {`, `Task(operation: {…})` and `Task<Void, Never> {`; it also matches `Task<…>` type annotations, which the Read step drops. Also search `\bTask\.(detached|immediate|immediateDetached)\b`, which neither catches
+**Search**: `\bTask\s*(\([^)]*\))?\s*\{` (also catches `Task(priority:) {`) then Read the body for a use of `self` without `[weak self]` (a `Task` body can use `self`'s members without writing `self.`). Also search `\bTask\s*[(<]` for `Task(priority: f()) {`, `Task(operation: {…})` and `Task<Void, Never> {`; it also matches `Task<…>` type annotations, which the Read step drops. Also search `\bTask\.(detached|immediate|immediateDetached)\b`, which neither catches
 **Issue**: Strong capture extends object lifetime for the Task's duration. For fire-and-forget Tasks this is temporary; for stored Tasks it's a retain cycle (see Pattern 6).
 **Fix**: Use `Task { [weak self] in ... }`
 **Note**: Only applies to class types — struct self capture is fine. For stored Tasks (`var task: Task<...>?`), Pattern 6 covers the retain cycle case specifically.
@@ -97,7 +97,7 @@ Patterns 1, 2, 6, and 7 are unaffected — the compiler has nothing to say about
 ### 3. Unsafe Delegate Callback Pattern (CRITICAL/HIGH)
 
 **Pattern**: `nonisolated func` with `Task { self.property }` inside
-**Search**: `nonisolated\b.*\bfunc\b` (also catches `nonisolated override func`) — Read context, check for Task containing `self.`. Also search `nonisolated\s+(\w+\s+)*(extension|struct|class|enum)\b`: `nonisolated` on an extension or type makes every method in it nonisolated without the keyword on the `func` line, so Read those methods
+**Search**: `nonisolated\b.*\bfunc\b` (also catches `nonisolated override func`) — Read context, check for a Task that uses `self` or its members, with or without `self.`. Also search `nonisolated\s+(\w+\s+)*(extension|struct|class|enum)\b`: `nonisolated` on an extension or type makes every method in it nonisolated without the keyword on the `func` line, so Read those methods
 **Issue**: A data race, rejected in Swift 6. In a `@MainActor` type the Task inherits the nonisolated context: "main actor-isolated property 'x' can not be mutated from a nonisolated context". In a non-Sendable type: "passing closure as a 'sending' parameter risks causing data races…", or "sending 'self' risks causing data races" for `Task { @MainActor in self.x = … }`. Not a finding: `Task { @MainActor in self.x = … }` inside a `@MainActor` type compiles, because that `self` is Sendable
 **Fix**: Capture values before Task, use captured values inside
 

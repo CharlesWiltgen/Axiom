@@ -90,10 +90,11 @@ xcrun simctl io $UDID screenshot /tmp/screenshot-$(date +%s).png
 ```bash
 # Start recording in background; keep the PID in a file, because each call starts a new shell
 MOV=/tmp/recording-$(date +%s).mov; echo "$MOV" >| /tmp/recording.path   # simctl refuses an existing file
+: >| /tmp/recording.log   # empty it first, or the check below can read the previous run's "Recording started"
 xcrun simctl io "$UDID" recordVideo "$MOV" >/dev/null 2>| /tmp/recording.log &
 echo $! >| /tmp/recording.pid
 for i in $(seq 1 20); do grep -q 'Recording started' /tmp/recording.log && break; sleep 0.5; done   # simctl prints this after the first frame
-grep -q 'Recording started' /tmp/recording.log || { cat /tmp/recording.log; echo "recording did not start"; }   # stop here
+grep -q 'Recording started' /tmp/recording.log || { cat /tmp/recording.log; kill "$(cat /tmp/recording.pid)" 2>/dev/null; echo "recording did not start"; }   # stop here (TERM: a background job can ignore INT)
 
 # ... perform test actions ...
 
@@ -187,13 +188,15 @@ xcrun devicectl device settings biometrics -d "$UDID" --disable     # restore
 ```
 Flags are `--success` / `--failure` (mutually exclusive) — **not** `--match`.
 
-**Other verified device-state primitives:**
+**Other device-state commands:**
 ```bash
 xcrun devicectl device orientation set -d "$UDID" landscapeLeft           # portrait|portraitUpsideDown|landscapeLeft|landscapeRight
 xcrun devicectl device process sendMemoryWarning -d "$UDID" --pid <pid>    # memory-pressure scenario
 ```
 
-The full verified catalog — `info displays`, `settings appearance`, `simulate location` / `statusBar`, and the `CoreDeviceError 1001` "device-only on a sim" cases — lives in `axiom-tools (skills/device-control-ref.md)`. Consult it for the complete set and exact JSON keys.
+**Orientation doesn't work on iPhone Duo**: `set` prints the new orientation without an error, but nothing rotates. On any device, confirm the rotation by checking that a screenshot's width and height swapped before reporting a landscape result.
+
+The full catalog, which marks what is verified on simulators — `info displays`, `settings appearance`, `simulate location` / `statusBar`, and the `CoreDeviceError 1001` "device-only on a sim" cases — lives in `axiom-tools (skills/device-control-ref.md)`. Consult it for the complete set and exact JSON keys.
 
 ### 10. Log Capture
 ```bash

@@ -36,7 +36,7 @@ Use when:
 → Pattern using `.toolbar(id: "...")` + `customizationBehavior` + `ToolbarSpacer(.flexible)`.
 
 #### 5. "Should I still use .navigationBarLeading?"
-→ Use `.topBarLeading` (renamed for cross-platform clarity). Same for `.navigationBarTrailing` → `.topBarTrailing`. The old names are soft-deprecated (`deprecated: 100000.0`), so the compiler doesn't warn; don't wait for a warning to migrate.
+→ Use `.topBarLeading` (the replacement, which also compiles on watchOS; neither exists on macOS). Same for `.navigationBarTrailing` → `.topBarTrailing`. The old names are soft-deprecated (`deprecated: 100000.0`), so the compiler doesn't warn; don't wait for a warning to migrate.
 
 ---
 
@@ -47,7 +47,7 @@ Use when:
 | Toolbar items don't appear | `.toolbar` on a View not inside NavigationStack/SplitView | Move `.toolbar` to the navigation container's content, or wrap in `NavigationStack` |
 | Customization sheet has nothing to customize | Used `.toolbar { }` instead of `.toolbar(id:)` | Switch to `.toolbar(id:)` and give each `ToolbarItem` an `id:` |
 | "…requires that 'Spacer' conform to 'ToolbarContent'" compile error | `Spacer()` placed between separate `ToolbarItem`s | Use `ToolbarSpacer(.fixed)` or `ToolbarSpacer(.flexible)` (iOS and macOS only); on visionOS, tvOS and watchOS put `Spacer()` inside a `ToolbarItemGroup` |
-| Two `.primaryAction` items render side by side in the trailing group | iOS HIG: one primary action per surface | Demote one to `.secondaryAction` or `.topBarTrailing` |
+| Two `.primaryAction` items render side by side in the trailing group | iOS HIG: one primary action per surface | Demote one to `.secondaryAction` or `.topBarTrailing` (not on macOS) |
 | Toolbar items flicker when state changes | Conditional `if` inside `.toolbar` rebuilds the whole toolbar | Use `.disabled()` / `.opacity()` modifiers on stable items instead |
 | Bottom bar doesn't appear on iOS | `.bottomBar` requires `.toolbar(.visible, for: .bottomBar)` or items present | Verify visibility AND content; bottom bar hides when empty |
 | Toolbar background ignores custom material | Set `.background` on a child View | Use `.toolbarBackground(.regularMaterial, for: .navigationBar)` instead |
@@ -110,7 +110,7 @@ NavigationStack {
 }
 ```
 
-**Why `.primaryAction`** Cross-platform — appears top-trailing on iOS, primary toolbar slot on macOS, principal area on watchOS. Avoids platform branching.
+**Why `.primaryAction`** Cross-platform — appears top-trailing on iOS, primary toolbar slot on macOS, beneath the navigation bar on watchOS (revealed by scrolling). Avoids platform branching.
 
 ---
 
@@ -138,7 +138,7 @@ Standard pair for modal sheets. iOS uses these placements specifically — they 
 }
 ```
 
-**Gotcha** Don't use `.topBarLeading` / `.topBarTrailing` here — you lose the platform-correct emphasis (bolded "Done" on iOS, default-button styling on macOS).
+**Gotcha** Don't use `.topBarLeading` / `.topBarTrailing` here — you lose the platform-correct emphasis (bolded "Done" on iOS), and neither compiles on macOS, where `.confirmationAction` gets default-button styling.
 
 ### HIG rules for sheet buttons
 
@@ -589,7 +589,7 @@ The `ToolbarTitleAlignment` type and the environment value exist on every platfo
 
 ## ToolbarItemPlacement Reference
 
-Use this table to pick the right placement. When in doubt, prefer semantic placements (`.primaryAction`, `.confirmationAction`) over positional ones (`.topBarTrailing`) — semantic placements adapt across platforms.
+Use this table to pick the right placement. When in doubt, prefer semantic placements (`.primaryAction`, `.confirmationAction`) over positional ones (`.topBarTrailing`) — semantic placements adapt across platforms. `n/a` means unavailable: the code doesn't compile there.
 
 | Placement | iOS | iPadOS | macOS | When to Use |
 |---|---|---|---|---|
@@ -598,10 +598,10 @@ Use this table to pick the right placement. When in doubt, prefer semantic place
 | `.secondaryAction` | overflow menu | overflow menu | toolbar | Less prominent actions; collapses on small screens |
 | `.confirmationAction` | top-trailing (bold) | top-trailing (bold) | default button | Sheet's confirm button — gets bold styling + Return key |
 | `.cancellationAction` | top-leading | top-leading | cancel button | Sheet's cancel button — gets Esc key |
-| `.destructiveAction` | varies | varies | red-tinted | Delete/destroy actions |
+| `.destructiveAction` | top-trailing | top-trailing | sheet's leading edge, cautionary styling | Delete/destroy actions |
 | `.navigation` | back area | back area | navigation slot | Custom back/forward items |
-| `.topBarLeading` | top-leading | top-leading | leading | Filters, menus, drawers |
-| `.topBarTrailing` | top-trailing | top-trailing | trailing | Secondary actions when not using `.primaryAction` |
+| `.topBarLeading` | top-leading | top-leading | n/a | Filters, menus, drawers |
+| `.topBarTrailing` | top-trailing | top-trailing | n/a | Secondary actions when not using `.primaryAction` |
 | `.topBarPinnedTrailing` (iOS27/visionOS27) | top-trailing, pinned | top-trailing, pinned | n/a | The one critical trailing action that must resist overflow — see Pattern 11 |
 | `.bottomBar` | bottom bar | bottom bar | n/a | iOS-style action bars (3+ peer actions) |
 | `.principal` | center of nav bar | center | center | Segmented controls; for a custom title prefer `.title` |
@@ -609,11 +609,11 @@ Use this table to pick the right placement. When in doubt, prefer semantic place
 | `.largeTitle` | large title area | large title area | n/a | Custom large-title view, shown only while the title is large — Pattern 14 |
 | `.largeSubtitle` | under the large title | under the large title | n/a | A control or rich status under the large title; hidden once inline — Pattern 14 |
 | `.subtitle` | inline subtitle | inline subtitle | n/a | Custom inline subtitle view — Pattern 14 |
-| `.status` | n/a | n/a | status area | macOS status info (sync indicators, etc.) |
-| `.keyboard` | above keyboard | above keyboard | n/a | Input accessory items (the API exists on macOS, but there is no software keyboard there) |
+| `.status` | center of bottom bar | center of bottom bar | center of toolbar | Informational status, not an action (sync indicators, etc.) |
+| `.keyboard` | above keyboard | above keyboard | Touch Bar | Input accessory items |
 | `.bottomOrnament` | n/a | n/a | n/a (visionOS) | visionOS bottom ornament |
 
-**Deprecated** `.navigationBarLeading` → use `.topBarLeading`. `.navigationBarTrailing` → use `.topBarTrailing`. The renames give cross-platform clarity (no "navigation bar" on macOS).
+**Deprecated** `.navigationBarLeading` → use `.topBarLeading`. `.navigationBarTrailing` → use `.topBarTrailing`. The new names also compile on watchOS; neither pair is available on macOS, so use a semantic placement there.
 
 ---
 
@@ -671,7 +671,7 @@ struct DetailView: View {
 
 **Why** Apple HIG mandates one primary action per surface. SwiftUI may collapse the second into overflow on iOS, or lay them out unpredictably.
 
-**Fix** Demote secondary actions to `.secondaryAction`, `.topBarTrailing`, or move to a menu under the primary action.
+**Fix** Demote secondary actions to `.secondaryAction`, `.topBarTrailing` (not on macOS), or move to a menu under the primary action.
 
 ### ❌ Regular Spacer between separate ToolbarItems
 

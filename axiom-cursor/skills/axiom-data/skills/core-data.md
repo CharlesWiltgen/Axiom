@@ -41,26 +41,33 @@ import CoreData
 final class CoreDataStack: Sendable {
     static let shared = CoreDataStack()
 
-    let persistentContainer: NSPersistentContainer = {
+    let persistentContainer: NSPersistentContainer
+
+    // Non-nil when the store didn't open. Check it at launch: report it and show a
+    // recovery screen instead of UI that fetches or saves. A fatalError here would
+    // crash every launch for as long as the store fails to load.
+    let loadError: (any Error)?
+
+    private init() {
         let container = NSPersistentContainer(name: "Model")
 
         // Configure for CloudKit if needed
         // container.persistentStoreDescriptions.first?.cloudKitContainerOptions =
         //     NSPersistentCloudKitContainerOptions(containerIdentifier: "iCloud.com.app")
 
-        container.loadPersistentStores { description, error in
-            if let error = error {
-                // Handle appropriately for production
-                fatalError("Failed to load store: \(error)")
-            }
+        // By default stores load synchronously, so the handler runs before this call returns
+        var loadError: (any Error)?
+        container.loadPersistentStores { _, error in
+            if let error { loadError = error }
         }
 
         // Enable automatic merging
         container.viewContext.automaticallyMergesChangesFromParent = true
         container.viewContext.mergePolicy = NSMergePolicy.mergeByPropertyObjectTrump
 
-        return container
-    }()
+        persistentContainer = container
+        self.loadError = loadError
+    }
 
     var viewContext: NSManagedObjectContext {
         persistentContainer.viewContext
@@ -78,7 +85,10 @@ final class CoreDataStack: Sendable {
 import CoreData
 
 class CloudKitStack {
-    lazy var container: NSPersistentCloudKitContainer = {
+    let container: NSPersistentCloudKitContainer
+    let loadError: (any Error)?  // Check at launch, as in CoreDataStack above
+
+    init() {
         let container = NSPersistentCloudKitContainer(name: "Model")
 
         guard let description = container.persistentStoreDescriptions.first else {
@@ -96,16 +106,16 @@ class CloudKitStack {
         description.setOption(true as NSNumber,
                              forKey: NSPersistentStoreRemoteChangeNotificationPostOptionKey)
 
+        var loadError: (any Error)?
         container.loadPersistentStores { _, error in
-            if let error = error {
-                fatalError("CloudKit store failed: \(error)")
-            }
+            if let error { loadError = error }
         }
 
         container.viewContext.automaticallyMergesChangesFromParent = true
 
-        return container
-    }()
+        self.container = container
+        self.loadError = loadError
+    }
 }
 ```
 

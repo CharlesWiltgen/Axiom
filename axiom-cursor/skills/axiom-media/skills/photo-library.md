@@ -790,7 +790,7 @@ Task {
 }
 ```
 
-**Why it matters**: Large photos (RAW, panoramas) take seconds to load. Blocking UI causes ANR.
+**Why it matters**: Large photos (RAW, panoramas) take seconds to load. Blocking the main thread that long hangs the app.
 
 ### Anti-Pattern 4: Using UIImagePickerController for Photo Selection
 

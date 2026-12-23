@@ -50,7 +50,7 @@ Grep for:
 ```
 Grep for:
   - `addChild\(`, `removeFromParent\(`, `removeAllChildren\(` — node lifecycle balance
-  - `SKAction\.run`, `(^|[^\w)\]?!])\.run\s*\{`, `\.customAction\(` — closure-capturing actions (the second pattern catches the inferred .run { } inside .sequence([...]) without matching MainActor.run { })
+  - `SKAction\.run`, `(^|[^\w)\]?!])\.run\s*[({]`, `\.customAction\(` — closure-capturing actions (the second pattern catches the inferred .run { } and .run(method) inside .sequence([...]) without matching MainActor.run { })
   - `\.repeatForever\(`, `\.repeat\(` — long-lived actions (need withKey)
   - `withKey:` — keyed actions (cancellable; the key often sits on a later line than the run call)
   - `func update\(_ `, `didEvaluateActions`, `didSimulatePhysics`, `didFinishUpdate` — game-loop hooks
@@ -138,10 +138,10 @@ Run all 8 detection patterns. For every grep match, use Read to verify the surro
 **Issue**: Strong `self` capture in action closures; `.repeatForever` without `withKey:`.
 **Impact**: Retain cycles prevent scene deallocation; previous scene's actions keep running invisibly after transition.
 **Search**:
-- `SKAction\.run`, `(^|[^\w)\]?!])\.run\s*\{` or `\.run\(\s*\{` — check for `[weak self]` (the second pattern also catches the inferred .run { } inside .sequence([...]) without matching MainActor.run { })
+- `SKAction\.run`, `(^|[^\w)\]?!])\.run\s*[({]` — check for `[weak self]` (the second pattern also catches the inferred .run { } and .run(method) inside .sequence([...]) without matching MainActor.run { })
 - `\.repeatForever\(` — check for `withKey:` parameter on `run(_:withKey:)`
 - `\.customAction\(` — check for `[weak self]`
-**Verify**: Read matching files; confirm closure body actually references `self`. Closures that don't reference self don't need `[weak self]`.
+**Verify**: Read matching files; confirm closure body actually references `self`. Closures that don't reference self don't need `[weak self]`. A reference to one of self's instance methods, such as `.run(spawnEnemy)`, has no closure body but captures self strongly.
 **Fix**: `SKAction.run { [weak self] in self?.doThing() }`; for cancellable infinite actions, `node.run(action, withKey: "spawnLoop")` so it can be `node.removeAction(forKey: "spawnLoop")`.
 
 ### Pattern 5: Coordinate Confusion (MEDIUM/MEDIUM)
@@ -149,19 +149,19 @@ Run all 8 detection patterns. For every grep match, use Read to verify the surro
 **Issue**: Using view coordinates instead of scene coordinates in touch handlers.
 **Impact**: Touch positions are Y-flipped relative to expectations; nodes appear to react in the wrong location.
 **Search**:
-- `\.location\(in:\s*(self\.)?view` — should be `in: self` (also catches touches.first?.location(in: view) and loop variables not named touch)
+- `\.location\(in:\s*(self\.)?view` — a touch should use `in: self` (also catches touches.first?.location(in: view) and loop variables not named touch); a gesture recognizer accepts only a view, so its location is correct once converted with `convertPoint(fromView:)`
 - `convertPoint\(fromView:` — verify direction is correct (view → scene, not scene → view by accident)
-**Verify**: Read matching files; in `SKScene.touchesBegan`, the correct call is `touch.location(in: self)`.
-**Fix**: `let location = touch.location(in: self)` inside an SKScene's touch handler.
+**Verify**: Read matching files; in `SKScene.touchesBegan`, the correct call is `touch.location(in: self)`. Flag a view location only when it is used as a scene point without conversion.
+**Fix**: `let location = touch.location(in: self)` inside an SKScene's touch handler; `let location = convertPoint(fromView: recognizer.location(in: view))` inside an SKScene's gesture recognizer action.
 
 ### Pattern 6: Touch Handling on Custom Nodes Without isUserInteractionEnabled (MEDIUM/MEDIUM)
 
-**Issue**: Implementing `touchesBegan` on a custom SKNode/SKSpriteNode without setting `isUserInteractionEnabled = true`.
+**Issue**: Implementing `touchesBegan` on a custom SKNode/SKSpriteNode without enabling `isUserInteractionEnabled`.
 **Impact**: Touches never reach the node; the override is silently dead code.
 **Search**:
 - `touchesBegan`, `touchesMoved`, `touchesEnded`, `touchesCancelled` overrides in classes inheriting from `SKNode`/`SKSpriteNode` (not `SKScene`)
-- For each match, verify `isUserInteractionEnabled = true` is set in `init` or `didMove`
-**Verify**: Read the class init; flag if no `isUserInteractionEnabled` assignment is present.
+- For each match, Grep `isUserInteractionEnabled` and accept any of: `= true` in the class, `= true` on the instance in the code that creates the node, or `override var isUserInteractionEnabled` with a getter that returns true
+**Verify**: Read the class and the sites that create it; flag only if none of the three is present.
 **Fix**: Set `self.isUserInteractionEnabled = true` in the node's init before any touch override matters. (SKScene defaults to true.)
 
 ### Pattern 7: Missing Object Pooling for Frequently Spawned Nodes (MEDIUM/MEDIUM)
@@ -294,7 +294,8 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details.
 - `PhysicsCategory` struct/enum definitions themselves (these are the FIX, not the problem)
 - `SKShapeNode` used only behind `#if DEBUG` for visualization
 - `[weak self]` already present in action closures
-- `isUserInteractionEnabled = true` already set on a custom-touch node
+- `isUserInteractionEnabled = true` already set on a custom-touch node, in the class or where the node is created, or an `override var isUserInteractionEnabled` that returns true
+- `convertPoint(fromView: recognizer.location(in: view))` for a gesture recognizer (the correct view-to-scene conversion)
 - Debug overlays (`showsFPS` etc.) gated behind `#if DEBUG`
 - `addChild` / `removeFromParent` count imbalance where the missing removals are TTL actions ending in `.removeFromParent()`
 - `imageNamed:` for one-off background textures (atlas overhead exceeds the benefit for a single texture)

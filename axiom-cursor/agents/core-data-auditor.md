@@ -78,7 +78,7 @@ Run all 5 existing detection categories. For every grep match, use Read to verif
 ### 1. Schema Migration Safety (CRITICAL/HIGH)
 
 **Pattern**: Missing lightweight migration options on persistent store
-**Search**: `NSPersistentStoreCoordinator`, `addPersistentStore` — check for `NSMigratePersistentStoresAutomaticallyOption` and `NSInferMappingModelAutomaticallyOption`. Also check `NSPersistentStoreDescription` for `shouldMigrateStoreAutomatically`.
+**Search**: `NSPersistentStoreCoordinator`, `addPersistentStore` — check for `NSMigratePersistentStoresAutomaticallyOption` and `NSInferMappingModelAutomaticallyOption`. Also search `shouldMigrateStoreAutomatically\s*=\s*false` and `shouldInferMappingModelAutomatically\s*=\s*false` (see Note).
 **Issue**: After a model change, every existing user's store fails to open — with migration off, "attempting to load the store produces an error" (Apple) — and that becomes a launch crash wherever the error path is `try!` or `fatalError`
 **Fix**: Add migration options to store configuration
 ```swift
@@ -88,7 +88,7 @@ let options = [
 ]
 try coordinator.addPersistentStore(ofType: NSSQLiteStoreType, configurationName: nil, at: storeURL, options: options)
 ```
-**Note**: NSPersistentContainer handles this automatically — only flag if using legacy coordinator setup
+**Note**: Only a legacy `addPersistentStore(ofType:…options:)` or `addPersistentStore(type:…options:)` call needs the option keys. `NSPersistentContainer`, and a coordinator given an `NSPersistentStoreDescription` (`addPersistentStore(with:)`), migrate automatically: both description flags default to `true`, so there only an explicit `= false` counts. On either path, flag the migrate setting (key missing or `false`) only in a project that never migrates the store itself (search `migrateStore\(`, called on an `NSMigrationManager`; the `manager:` parameter of an `NSEntityMigrationPolicy` override is not a manual migration), and the infer setting only in one that does neither that nor ships a mapping model (Glob `**/*.xcmappingmodel`)
 
 ### 2. Thread-Confinement Violations (CRITICAL/HIGH)
 
