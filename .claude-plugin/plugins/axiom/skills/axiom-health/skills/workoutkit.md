@@ -35,7 +35,7 @@ They're complementary: you can author a WorkoutKit plan for the user to run in t
 
 All core WorkoutKit types: **iOS, iPadOS, Mac Catalyst, macOS, watchOS** (not tvOS or visionOS).
 
-Unlike `HKLiveWorkoutBuilder`, WorkoutKit was cross-platform from day one — your iOS app can compose and schedule watch workouts directly without a companion watch app.
+Your iOS app can compose and schedule watch workouts directly without a companion watch app.
 
 ## Composing a Custom Workout
 
@@ -110,8 +110,9 @@ let alert = HeartRateRangeAlert(
     target: Measurement(value: 140, unit: WorkoutAlertMetric.countPerMinute)
         ... Measurement(value: 160, unit: WorkoutAlertMetric.countPerMinute)
 )
-// Or the factory (unit defaults to .countPerMinute):
-//   let alert = WorkoutAlert.heartRate(140...160)
+// Or the factory (unit defaults to .countPerMinute), written with a leading dot:
+//   WorkoutStep(goal: .distance(5, .kilometers), alert: .heartRate(140...160))
+// `WorkoutAlert.heartRate(140...160)` doesn't compile: WorkoutAlert is a protocol.
 
 let step = WorkoutStep(
     goal: .distance(5, .kilometers),
@@ -120,9 +121,9 @@ let step = WorkoutStep(
 )
 ```
 
-Other metric alerts follow the same shape — a `Measurement<UnitFrequency>` range for the range types, or the `WorkoutAlert.cadence(_:unit:)` / `.speed(_:unit:)` / `.power(_:unit:)` factories (unit is Foundation `UnitFrequency` / `UnitSpeed` / `UnitPower`, **not** HKUnit).
+Other metric alerts follow the same shape — a `Measurement` range of the matching unit type for the range alerts, or the `.cadence(_:unit:)` / `.speed(_:unit:metric:)` / `.power(_:unit:)` factories. The units are Foundation's `UnitFrequency`, `UnitSpeed` and `UnitPower`, **not** `HKUnit`. Cadence defaults to `.countPerMinute`; speed and power need a unit.
 
-Check `WorkoutAlert.supports(activity:location:)` before attaching — not every alert works with every activity (e.g., power alerts are meaningless for swimming).
+Not every alert works with every activity. Check with `CustomWorkout.supportsAlert(alert, activity: .running, location: .outdoor)` before attaching. The instance method `supports(activity:location:)` is callable only on a value typed `any WorkoutAlert`, such as `step.alert`; on a concrete type like `HeartRateRangeAlert` it doesn't compile.
 
 ## Other Workout Shapes
 
@@ -130,23 +131,23 @@ For simpler compositions, use these built-in types instead of `CustomWorkout`:
 
 ```swift
 // One goal, no intervals
-SingleGoalWorkout(
+let ride = SingleGoalWorkout(
     activity: .cycling,
     location: .outdoor,
     goal: .distance(50, .kilometers)
 )
 
 // Pacer: watch paces you against a reference time
-PacerWorkout(
+let pacer = PacerWorkout(
     activity: .running,
     location: .outdoor,
-    distance: 5.0.kilometers,
-    time: 22.0.minutes
+    distance: Measurement(value: 5, unit: .kilometers),
+    time: Measurement(value: 22, unit: .minutes)
 )
 
 // Triathlon: contiguous activities
-SwimBikeRunWorkout(
-    activities: [...],
+let triathlon = SwimBikeRunWorkout(
+    activities: [.swimming(.openWater), .cycling(.outdoor), .running(.outdoor)],
     displayName: "Sprint triathlon"
 )
 ```
@@ -199,24 +200,22 @@ await WorkoutScheduler.shared.schedule(plan, at: when)
 
 ### Schedule rules
 
-- **Max 15 scheduled workouts at a time** (WWDC 2023-10016).
-- Schedules must be within ±7 days of now.
+- **Max 15 scheduled workouts at a time** (WWDC 2023-10016). Read the limit from `WorkoutScheduler.maxAllowedScheduledWorkoutCount` rather than hardcoding it.
+- The Workout app shows only the workouts scheduled for the previous and next seven days, so one scheduled further out isn't visible yet.
 - Listing: `await WorkoutScheduler.shared.scheduledWorkouts` (returns `[ScheduledWorkoutPlan]`).
 - Removing: `await WorkoutScheduler.shared.remove(plan, at: components)` (same `DateComponents` you scheduled with) or `removeAllWorkouts()`.
 - Marking a scheduled workout complete (e.g., user did it in another way): `markComplete(_:at:)`.
 
 ## Previewing / Opening in Workout App
 
-To open a plan directly in the Workout app without scheduling:
+In a watchOS app, open a plan directly in the Workout app without scheduling (`openInWorkoutApp()` is watchOS only, and doesn't compile for iOS):
 
 ```swift
 let plan = WorkoutPlan(.custom(workout))
 try await plan.openInWorkoutApp()
 ```
 
-This is the current shipping way to preview or hand off a plan for immediate execution.
-
-In SwiftUI, `.workoutPreview(plan, isPresented: $showing)` presents the system preview sheet (not tvOS). To export a plan, read `try plan.dataRepresentation` (a throwing property, not a method); restore it with `try WorkoutPlan(from: data)`.
+From an iOS app, use the SwiftUI modifier `.workoutPreview(plan, isPresented: $showing)`, which presents the system preview sheet. Import both `SwiftUI` and `WorkoutKit`. To export a plan, read `try plan.dataRepresentation` (a throwing property, not a method); restore it with `try WorkoutPlan(from: data)`.
 
 ## Swimming Workouts
 
@@ -256,13 +255,13 @@ The user's pool length is configured when they start the workout; the watch conv
 
 | Mistake | Fix |
 |---|---|
-| Mixing up `WorkoutSession` (HealthKit) and `WorkoutPlan` (WorkoutKit) | Sessions track live in your app; plans are authored and scheduled to run in the Workout app. Different APIs, different use cases. |
+| Mixing up `HKWorkoutSession` (HealthKit) and `WorkoutPlan` (WorkoutKit) | Sessions track live in your app; plans are authored and scheduled to run in the Workout app. Different APIs, different use cases. |
 | Scheduling without checking `WorkoutScheduler.isSupported` | `isSupported` is a static member (not on `.shared`); it returns false on devices where WorkoutKit scheduling is not available. Guard on it before scheduling — `schedule(_:at:)` is async-only and does not throw, so it won't surface unsupported state for you. |
-| Scheduling more than 15 workouts | Older plans silently fall off. Track your scheduled count and remove stale plans before scheduling new ones. |
-| Scheduling beyond ±7 days | The scheduler rejects dates outside the window. Schedule closer to the time and re-schedule as needed. |
-| Attaching an alert to an incompatible activity | `WorkoutAlert.supports(activity:location:)` returns false; runtime behavior is undefined. Check before attaching. |
+| Scheduling more than 15 workouts | `schedule(_:at:)` neither throws nor returns a result, so it can't tell you the limit was reached. Compare `scheduledWorkouts.count` with `maxAllowedScheduledWorkoutCount` and remove stale plans first. |
+| Scheduling more than seven days out and expecting to see it | The Workout app shows only the previous and next seven days. Schedule closer to the time, or tell the user when the workout will appear. |
+| Attaching an alert to an incompatible activity | `CustomWorkout.supportsAlert(_:activity:location:)` returns false for that pair. Check before attaching. |
 | Using the term "pace alert" in code | The shipping API uses Speed, not Pace. `SpeedRangeAlert`, `SpeedThresholdAlert`. |
-| Assuming WWDC 2023 sample code matches the shipping API | Early WWDC samples used `BlockStep`, `WarmupStep`, `CustomWorkoutComposition` — these are superseded. Use `IntervalStep`, `WorkoutStep`, `CustomWorkout`. |
+| Assuming WWDC 2023 sample code matches the shipping API | The WWDC 2023 session used `BlockStep`, `CustomWorkoutComposition`, `WorkoutPlan.current` and `workoutPlan.save()` — none of them shipped. Use `IntervalStep`, `WorkoutStep`, `CustomWorkout`, `WorkoutScheduler`. |
 | Expecting WorkoutKit to collect sensor data into a builder | It doesn't. Only `HKLiveWorkoutBuilder` does live collection. The Workout app handles WorkoutKit plans. |
 | Forgetting WorkoutKit authorization is separate from HealthKit | Two separate permissions. Requesting HealthKit doesn't imply WorkoutKit. `requestAuthorization()` is `async` and *returns* `WorkoutScheduler.AuthorizationState` — it does not throw. |
 | Passing a `Date` to `schedule(_:at:)` / `remove(_:at:)` | Both take `DateComponents`, not `Date`. Build it with `Calendar.current.dateComponents([.year,.month,.day,.hour,.minute], from:)` so the watch resolves the local day/time. |

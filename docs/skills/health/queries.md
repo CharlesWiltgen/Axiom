@@ -47,12 +47,12 @@ Questions you can ask your assistant that will draw from this skill:
 ### Writes and Performance
 - Batch save rules and sample-granularity recommendations
 - Why samples are immutable, and how to "update" one by deleting and replacing it
-- Memory-safe query practices (always narrow by date, and set a `limit:`)
+- Memory-safe query practices (narrow by date, or set a `limit:`)
 - When to fall back to `HKAnchoredObjectQueryDescriptor` with pagination
 
 ## Key Pattern
 
-Prefer async descriptors. They replace the callback-based query classes with typed, `Sendable` variants that inherit the caller's actor context.
+Prefer async descriptors. They replace the callback-based query classes with typed `async` variants, so you use the results right where you awaited them.
 
 ```swift
 let predicate = HKSamplePredicate<HKQuantitySample>.quantitySample(

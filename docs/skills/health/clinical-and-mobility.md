@@ -33,7 +33,7 @@ Questions you can ask your assistant that will draw from this skill:
 - The `HKClinicalRecord` shape: `clinicalType`, `displayName`, `fhirResource`
 - `HKFHIRResource` properties, and defensive JSON parsing across DSTU2 and R4
 - Why `HKClinicalRecord.startDate` is the download timestamp, not the clinical event date
-- Read-only authorization through a separate permission sheet that lists the user's provider accounts
+- Read-only authorization through a separate permission sheet, and why you request it before each query
 - Two-part setup: the Clinical Health Records checkbox in Xcode, plus `NSHealthClinicalHealthRecordsShareUsageDescription`
 - The Privacy Policy URL required in App Store Connect
 - Reading records with `HKSamplePredicate.clinicalRecord(type:predicate:)`
@@ -45,7 +45,7 @@ Questions you can ask your assistant that will draw from this skill:
 - `HKAppleWalkingSteadinessClassification` (`.ok`, `.low`, `.veryLow`) and its band thresholds
 - Pairing `appleWalkingSteadinessEvent` with `HKObserverQuery` for proactive gait alerts
 - `recalibrateEstimates(sampleType:date:)` after surgery or injury, its separate entitlement, and the 14-day rebuild window
-- Setup prerequisites: the user's height in the Health app, regular Apple Watch wear, and about two weeks of data before showing trends
+- Setup prerequisites by metric: the user's height and an iPhone carried near the waist for walking metrics, and regular Apple Watch wear for the six-minute walk
 
 ### Core Motion vs. HealthKit Mobility
 - A side-by-side comparison: latency, persistence, authorization, and use case
@@ -79,6 +79,6 @@ This page documents the `clinical-and-mobility` skill (in the `axiom-health` sui
 
 ## Resources
 
-**WWDC**: 2018-229, 2021-10287 (Measure health with motion)
+**WWDC**: 2018-706 (Accessing Health Records with HealthKit), 2021-10287 (Measure health with motion)
 
 **Docs**: /healthkit/accessing-health-records, /healthkit/hkclinicaltype, /healthkit/hkclinicaltypeidentifier, /healthkit/hkclinicalrecord, /healthkit/hkfhirresource, /healthkit/hkfhirresourcetype, /healthkit/creating-a-mobility-health-app, /healthkit/hkquantitytypeidentifier/walkingspeed, /healthkit/hkquantitytypeidentifier/applewalkingsteadiness, /healthkit/hkquantitytypeidentifier/sixminutewalktestdistance, /healthkit/hkapplewalkingsteadinessclassification, /healthkit/hkhealthstore/recalibrateestimates(sampletype:date:completion:)

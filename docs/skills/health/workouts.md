@@ -52,9 +52,9 @@ Questions you can ask your assistant that will draw from this skill:
 - Reading per-activity statistics with `HKWorkoutActivity.statistics(for:)`
 
 ### Always On and Background
-- The 1 Hz maximum refresh rate when the watch is locked
-- Branching on `TimelineView`'s `mode == .lowFrequency` to show a simpler view
-- The `workout-processing` background mode required on watchOS
+- The once-per-second maximum update rate while the watch is in Always On
+- Branching on `TimelineView`'s `context.cadence` or `isLuminanceReduced` to show a simpler view
+- The background modes for live sessions: `workout-processing` on watchOS, `processing` on iPhone
 
 ### Workout Zones (OS 27)
 - Zone breakdowns attached to every finished workout (`HKWorkoutZoneGroup`, `HKWorkout.zoneGroupsByType`), readable on every platform
@@ -64,21 +64,26 @@ Questions you can ask your assistant that will draw from this skill:
 
 ## Key Pattern
 
-The end sequence is the single most load-bearing pattern in this skill. Calling `session.end()` too early loses the workout:
+The end sequence is the single most load-bearing pattern in this skill. `finishWorkout()` is what saves the workout, and `session.end()` saves nothing:
 
 ```swift
 // 1. UI event finishes the workout:
 session.stopActivity(with: .now)
 
-// 2. Session delegate reacts to .stopped:
-func workoutSession(_ session: HKWorkoutSession,
-                    didChangeTo toState: HKWorkoutSessionState,
-                    from fromState: HKWorkoutSessionState,
-                    date: Date) {
-    guard toState == .stopped, let builder = self.builder else { return }
-    Task {
-        try await builder.endCollection(at: date)
-        let finishedWorkout = try await builder.finishWorkout()
+// 2. Session delegate (a @MainActor class) reacts to .stopped:
+nonisolated func workoutSession(_ session: HKWorkoutSession,
+                                didChangeTo toState: HKWorkoutSessionState,
+                                from fromState: HKWorkoutSessionState,
+                                date: Date) {
+    guard toState == .stopped else { return }
+    Task { @MainActor in
+        guard let builder = self.builder else { return }
+        do {
+            try await builder.endCollection(at: date)
+            _ = try await builder.finishWorkout()  // Saves the HKWorkout
+        } catch {
+            // The workout was not saved. Tell the user.
+        }
         session.end()
     }
 }
@@ -96,7 +101,7 @@ This page documents the `workouts` skill (in the `axiom-health` suite). The skil
 - [WorkoutKit](/skills/health/workoutkit) – The complementary API for planned and scheduled workouts that run in the Workout app instead of your own
 - [Authorization and Privacy](/skills/health/authorization-and-privacy) – The read and write permissions workouts require, and their `Info.plist` purpose strings
 - [Queries](/skills/health/queries) – Reading completed `HKWorkout` samples after the session ends
-- [watchOS Platform Basics](/skills/watchos/platform-basics) – Watch-specific presentation (Always On, Smart Stack, background modes)
+- [watchOS Platform Basics](/skills/watchos/platform-basics) – Watch app structure and the app delegate that receives workout recovery
 - [Swift 6 Concurrency](/skills/concurrency/swift-concurrency) – Actor isolation rules for session and builder delegate callbacks
 
 ## Resources

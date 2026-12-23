@@ -13,7 +13,7 @@ Use this skill when you're:
 - Reading or writing State of Mind samples (mood, emotion, valence, labels, associations)
 - Integrating the Medications API: tracked medications, dose events, and concepts
 - Logging symptoms and associating them with medications in your own code
-- Working with the per-object authorization model unique to medications
+- Working with the per-object authorization model that medications use
 - Aggregating valence correctly across a mix of unpleasant and pleasant days
 - Logging or querying menopausal state (OS 27)
 
@@ -34,7 +34,7 @@ Questions you can ask your assistant that will draw from this skill:
 - The `HKStateOfMind` model: `kind`, `valence`, `labels`, `associations`, and the derived `valenceClassification`
 - Writing samples with the right `kind` for the time horizon (momentary vs. daily)
 - Reading with `HKSamplePredicate.stateOfMind(_:)` and association and label predicates
-- Correct valence aggregation: shift to `[0, 2]` before averaging to avoid misleading "flat" means
+- Valence aggregation: turning an average into a percentage, and why to show the range or distribution beside it
 - Declarative SwiftUI authorization with HealthKitUI's `.healthDataAccessRequest(...)`
 
 ### Medications API
@@ -43,15 +43,15 @@ Questions you can ask your assistant that will draw from this skill:
 - Reading dose events (taken, skipped, snoozed) with the `HKQuery.predicateForMedicationDoseEvent` filters
 - FHIR-style clinical codings (RxNorm) on concepts for interoperability
 
-### Per-Object Authorization (Medications Only)
-- Why medications skip the normal `requestAuthorization` sheet entirely
+### Per-Object Authorization for Medications
+- Requesting access with `requestPerObjectReadAuthorization`, because `requestAuthorization` fails for this type
 - How the Health app shows a per-app toggle inline when the user adds a new medication
 - Why denied medications are invisible to your app, so empty queries must read as "no data"
 - `HKObjectType.userAnnotatedMedicationType().requiresPerObjectAuthorization()` for branching
 
 ### Symptoms and Privacy
 - No built-in API links symptoms to medications; maintain your own RxNorm-to-symptom dictionary
-- Symptoms are ordinary `HKCategorySample` values with an intensity scale
+- Symptoms are ordinary `HKCategorySample` values, most of them using the `HKCategoryValueSeverity` scale
 - Purpose strings matter most here, because mental-health and medication data draw the most user denials and App Review scrutiny
 - Display valence as language or emoji, not raw `-1.0` to `1.0` numbers
 
@@ -62,15 +62,16 @@ Questions you can ask your assistant that will draw from this skill:
 
 ## Key Pattern
 
-Averaging raw valence values misleads users because positive and negative days cancel out. Shift to a positive range first:
+Valence runs from `-1.0` to `1.0`. To show an average as a percentage, shift it to a positive range first:
 
 ```swift
+guard !results.isEmpty else { return }                       // Avoids dividing by zero
 let adjusted = results.map { $0.valence + 1.0 }              // [0, 2]
 let averageAdjusted = adjusted.reduce(0.0, +) / Double(adjusted.count)
 let percent = Int(100.0 * averageAdjusted / 2.0)             // 0..100
 ```
 
-Without the shift, one +0.8 day and one –0.8 day average to 0, reporting "neutral" for a week that was emotionally intense.
+The shift changes the scale, not the meaning. One +0.8 day and one -0.8 day still average to 50%, which reads as neutral, so show the range or a count per classification beside the average.
 
 ## Documentation Scope
 

@@ -35,7 +35,7 @@ Questions you can ask your assistant that will draw from this skill:
 - The three roles: observer query as the wake-up signal, anchored query as the payload, sync identifiers as the de-duplicator
 
 ### HKAnchoredObjectQuery Details
-- Persisting `HKQueryAnchor` with `NSKeyedArchiver` (one anchor per type)
+- Persisting `HKQueryAnchor` with `NSKeyedArchiver` (one anchor per query)
 - The classic callback signature vs. the modern descriptor (`result(for:)` for one-shot, `results(for:)` for streaming)
 - When to use the one-shot or the streaming variant
 - A canonical delta-read implementation

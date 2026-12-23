@@ -41,15 +41,15 @@ Questions you can ask your assistant that will draw from this skill:
 - `WorkoutGoal` types: `.open`, `.time`, `.distance`, `.energy`, `.poolSwimDistanceWithTime`
 - Built-in shapes: `SingleGoalWorkout`, `PacerWorkout`, `SwimBikeRunWorkout`
 - Nine `WorkoutAlert` types for heart rate, power, cadence, and speed (the shipping API has no "pace" alert)
-- Checking alert compatibility with `WorkoutAlert.supports(activity:location:)`
-- Which names from early WWDC 2023 sample code (`BlockStep`, `WarmupStep`, `CustomWorkoutComposition`) the shipping API replaced
+- Checking alert compatibility with `CustomWorkout.supportsAlert(_:activity:location:)`
+- Which names from the WWDC 2023 session (`BlockStep`, `CustomWorkoutComposition`) the shipping API replaced
 
 ### Scheduling and Previewing
 - `WorkoutScheduler.shared` authorization, which is separate from HealthKit authorization
 - Scheduling a `WorkoutPlan` with `schedule(_:at:)`, which takes `DateComponents` rather than a `Date`
-- Scheduler limits: at most 15 scheduled plans, within ±7 days of now
+- Scheduler limits: at most 15 scheduled plans, and the Workout app shows only those in the previous and next seven days
 - Listing, removing, and marking scheduled workouts complete
-- Opening a plan immediately in the Workout app with `plan.openInWorkoutApp()`
+- Opening a plan immediately from a watchOS app with `plan.openInWorkoutApp()`
 - Previewing a plan with the SwiftUI `.workoutPreview` modifier, and exporting and restoring plans with `dataRepresentation` and `WorkoutPlan(from:)`
 
 ### Swimming Workouts
@@ -61,7 +61,7 @@ Questions you can ask your assistant that will draw from this skill:
 WorkoutKit plans and live sessions are different APIs with different purposes. You author a plan and hand it to the Workout app; a session runs inside your own app and collects sensor data directly. Conflating the two is the most common mistake.
 
 ```swift
-// WorkoutKit: author a plan, then schedule it (or open it in the Workout app)
+// WorkoutKit: author a plan, then schedule it (or, on watchOS, open it in the Workout app)
 let plan = WorkoutPlan(.custom(workout))
 // tomorrowMorning is DateComponents, not a Date; schedule(_:at:) doesn't throw
 await WorkoutScheduler.shared.schedule(plan, at: tomorrowMorning)

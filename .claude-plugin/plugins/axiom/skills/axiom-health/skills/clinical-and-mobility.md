@@ -21,7 +21,7 @@ Use when:
 This skill covers two independent features that share the suite because they're specialized and smaller:
 
 1. **Health Records** — read-only access to clinical data (FHIR) from connected healthcare providers. Distinct authorization, capability, and Info.plist key from the rest of HealthKit.
-2. **Mobility** — passive, system-generated quantity types that measure gait and walking health. Read-only (the system collects these).
+2. **Mobility** — passive, system-generated quantity types that measure gait and walking health. You mostly read these; Apple Walking Steadiness can't be written at all.
 
 ## Health Records (Clinical)
 
@@ -60,7 +60,7 @@ A sample whose value is a FHIR resource:
 - `displayName: String` — the name as shown in the Health app
 - `fhirResource: HKFHIRResource?` — the actual data
 
-**Critical gotcha:** `HKClinicalRecord.startDate` / `endDate` reflect the **download timestamp to the device**, not the clinical event date. To display "when did this happen," parse the FHIR JSON for `recordedDate`, `performedDateTime`, `onsetDateTime`, etc., depending on resource type.
+**Critical gotcha:** `HKClinicalRecord.startDate` / `endDate` reflect the **download timestamp to the device**, not the clinical event date. To display "when did this happen," parse the FHIR JSON for `recordedDate`, `performedDateTime`, `onsetDateTime`, etc., depending on resource type and FHIR version (a DSTU2 `Condition` spells it `dateRecorded`).
 
 ### `HKFHIRResource` — Parsing the Data
 
@@ -88,7 +88,7 @@ Both must be set — the standard HealthKit setup is insufficient for clinical r
 App Review enforces:
 
 - A valid **Privacy Policy URL** in App Store Connect — Apple displays this on the clinical-records permission sheet.
-- "App Review may reject inappropriate use of clinical records" — don't enable the capability speculatively.
+- "App Review may reject apps that don't use clinical record data appropriately" — don't enable the capability speculatively.
 
 ### Authorization (Read-Only)
 
@@ -101,7 +101,7 @@ store.requestAuthorization(toShare: nil, read: [allergyType, conditionType]) { s
 }
 ```
 
-The permission sheet for clinical types surfaces connected provider accounts and is distinct from the standard HealthKit sheet. The user can grant access per provider connection.
+Clinical types get their own permission sheet, separate from the standard HealthKit sheet even when you request both in one call. The user chooses which record types to share, and by default is asked again before newly downloaded records are shared, so request authorization before each query (WWDC 2018-706).
 
 ### Reading Clinical Records
 
@@ -130,7 +130,7 @@ for record in records {
 
 ## Mobility
 
-Apple Watch and iPhone collect a suite of **system-generated** walking and mobility metrics passively. Your app reads them; you cannot write them.
+Apple Watch and iPhone collect a suite of **system-generated** walking and mobility metrics passively. Your app reads them. Apple Walking Steadiness is read-only: you can't request authorization to share it. `sixMinuteWalkTestDistance` is not; you can save the result of a test performed in a clinic.
 
 ### Core Mobility Quantity Types
 
@@ -149,7 +149,7 @@ Apple Watch and iPhone collect a suite of **system-generated** walking and mobil
 
 ### Wheelchair Mode Suppresses Walking Metrics
 
-If the user has wheelchair mode enabled in Health → Health Profile, walking and stair metrics return empty. Your app must treat empty results as "not applicable for this user," not "this user has no mobility issues."
+If the user's wheelchair status is on in the Health app, the system doesn't record walking or stair metrics, so queries return empty. Your app must treat empty results as "not applicable for this user," not "this user has no mobility issues."
 
 ### Walking Steadiness Classification
 
@@ -174,7 +174,7 @@ if type.allowsRecalibrationForEstimates {
 }
 ```
 
-Requires a separate entitlement: `com.apple.developer.healthkit.recalibrate-estimates`.
+Requires a separate entitlement, `com.apple.developer.healthkit.recalibrate-estimates`, and both share and read authorization for the type. Without all of these it fails with `HKError.errorAuthorizationDenied`. The system also prompts the user to allow each recalibration.
 
 Important user-facing caveats (from WWDC 2021-10287):
 
@@ -186,9 +186,12 @@ Surface a 14-day warm-up message in your UI — don't present stale or uncertain
 
 ### Mobility App Setup Prerequisites
 
-- Walking metrics require the user to set height in the Health app (required for accurate walking-speed estimation).
-- Apple Watch Series 3 or later, worn ≥8 hours/day, ≥3 days/week, sustained ≥4 weeks.
-- Verify the user has at least two weeks of consistent `walkingSpeed` samples before displaying derived trends — per WWDC 2021-10287, that's the threshold Apple suggests for data confidence.
+Different devices record different metrics, so check the one you need:
+
+- **Walking speed, step length, asymmetry, double support, Walking Steadiness**: iPhone 8 or later carried near the waist (a pocket), walking steadily on flat ground. Speed, step length and Walking Steadiness also need the user's height set in the Health app.
+- **Six-minute walk distance**: Apple Watch Series 3 or later, worn at least 8 hours a day on 3 days a week, with the 8-hour threshold met at least 10 times over the previous 4 weeks.
+- **Stair speeds**: Apple Watch Series 5 or later.
+- If Walking Steadiness is missing, look for two weeks of consistent `walkingSpeed` samples. WWDC 2021-10287 calls that a good indicator that the user carries their iPhone enough to get a score.
 
 ## Core Motion Is a Different Framework
 
@@ -196,8 +199,8 @@ Apple has two motion-telemetry stacks and they do not bridge:
 
 | | Core Motion | HealthKit mobility |
 |---|---|---|
-| API surface | `CMMotionManager`, `CMPedometer`, `CMFallDetectionManager` | `HKQuantityType.quantityType(forIdentifier:)` with mobility identifiers |
-| Latency | Real-time (Hz range) | Days (validated, processed metrics) |
+| API surface | `CMMotionManager`, `CMPedometer`, `CMFallDetectionManager` (watchOS only) | `HKQuantityType.quantityType(forIdentifier:)` with mobility identifiers |
+| Latency | Real-time (Hz range) | Not live: 10–30 samples on a typical day for walking metrics, weekly for Walking Steadiness and six-minute walk |
 | Persistence | In-memory streams (some history for `CMPedometer`) | Health database (user-portable) |
 | Authorization | Motion & Fitness permission | HealthKit share/read |
 | Use case | Live games, rep counters, instant step feedback | Trend analysis, clinical export, gait/steadiness |
@@ -210,8 +213,8 @@ Apple has two motion-telemetry stacks and they do not bridge:
 |---|---|
 | Using `.vitalSignsRecord` (plural) | Correct symbol is `.vitalSignRecord` (singular). |
 | Treating `HKClinicalRecord.startDate` as the clinical event date | It's the download timestamp. Parse the FHIR JSON for the real date. |
-| Forgetting `NSHealthClinicalHealthRecordsShareUsageDescription` | Without this key, authorization for clinical types fails silently. It's separate from `NSHealthShareUsageDescription`. |
-| Enabling Clinical Health Records capability "just in case" | App Review rejects unused capability. Enable only when you actually read clinical data. |
+| Forgetting `NSHealthClinicalHealthRecordsShareUsageDescription` | Apple requires it for any clinical-record access, and a missing HealthKit usage key crashes the app when it requests authorization. It's separate from `NSHealthShareUsageDescription`. |
+| Enabling Clinical Health Records capability "just in case" | App Review may reject an app that enables it without using clinical data. Enable only when you actually read clinical data. |
 | Treating empty mobility queries as "user has no problems" | Wheelchair mode suppresses walking metrics; the user may simply not generate this data. Render an honest empty state. |
 | Reading `appleWalkingSteadiness` as 0–100 | It's `[0.0, 1.0]`. Multiply by 100 for display only. |
 | Skipping the Privacy Policy URL for clinical apps | App Store review rejects without one. It's displayed on the permission sheet. |

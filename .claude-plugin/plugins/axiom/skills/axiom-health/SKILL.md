@@ -19,7 +19,7 @@ license: MIT
 | `HKWorkoutSession`, `HKLiveWorkoutBuilder`, recovery, multi-device, iOS/iPadOS/watchOS workout tracking | See `skills/workouts.md` |
 | Workout zones (heart-rate/power effort bands), live + retrospective `OS27` | See `skills/workouts.md` |
 | WorkoutKit custom/planned workouts, scheduling, swimming workouts, previewing | See `skills/workoutkit.md` |
-| State of Mind, Medications API, symptom logging, menopausal state, wellbeing APIs `OS27` | See `skills/wellbeing-and-medications.md` |
+| State of Mind, Medications API, symptom logging, wellbeing APIs; menopausal state `OS27` | See `skills/wellbeing-and-medications.md` |
 | Health Records (FHIR), Mobility Health App, motion-based health | See `skills/clinical-and-mobility.md` |
 
 ## Cross-Suite Routes
@@ -84,8 +84,8 @@ digraph health {
 
 ## Resources
 
-**WWDC**: 2019-218, 2020-10182, 2020-10184, 2020-10664, 2021-10009, 2021-10287, 2022-10005, 2023-10016, 2023-10023, 2024-10084, 2024-10109, 2025-321, 2025-322
+**WWDC**: 2019-218, 2020-10182, 2020-10184, 2020-10664, 2021-10009, 2021-10287, 2022-10005, 2023-10016, 2023-10023, 2024-10084, 2024-10109, 2025-321, 2025-322, 2026-207
 
-**Docs**: /healthkit, /healthkit/about-the-healthkit-framework, /healthkit/authorizing-access-to-health-data, /healthkit/protecting-user-privacy, /healthkit/reading-data-from-healthkit, /healthkit/running-queries-with-swift-concurrency, /healthkit/executing-anchored-object-queries, /healthkit/executing-observer-queries, /healthkit/hkworkoutsession, /healthkit/hklivewobuilder, /workoutkit, /healthkit/accessing-health-records
+**Docs**: /healthkit, /healthkit/about-the-healthkit-framework, /healthkit/authorizing-access-to-health-data, /healthkit/protecting-user-privacy, /healthkit/reading-data-from-healthkit, /healthkit/running-queries-with-swift-concurrency, /healthkit/executing-anchored-object-queries, /healthkit/executing-observer-queries, /healthkit/hkworkoutsession, /healthkit/hkliveworkoutbuilder, /workoutkit, /healthkit/accessing-health-records
 
 **Skills**: axiom-watchos, axiom-concurrency, axiom-swiftui, axiom-data, axiom-security
