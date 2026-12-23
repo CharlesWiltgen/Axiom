@@ -5,7 +5,7 @@ description: CarPlay template catalog reference — all 12 templates with purpos
 
 # CarPlay Templates Reference
 
-Catalog reference for the 12 CarPlay templates that iOS renders on your app's behalf. Each entry covers the template's purpose, the app categories that can use it, the iOS version that introduced it, its key constraints, and its most important properties.
+Catalog reference for the 12 CarPlay templates that iOS renders on your app's behalf. Each entry covers the template's purpose, the app categories that can use it, its key constraints, and its most important properties.
 
 ## When to Use This Reference
 

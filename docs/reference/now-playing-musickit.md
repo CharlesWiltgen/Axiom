@@ -30,7 +30,7 @@ Questions you can ask your assistant that will draw from this reference:
 
 ## What's Covered
 
-- What `ApplicationMusicPlayer` publishes automatically (title, artist, album, artwork, duration, elapsed time, rate), and why it doesn't use your app's `MPNowPlayingInfoCenter` dictionary
+- What `ApplicationMusicPlayer` publishes automatically (title, artist, album, artwork, duration, elapsed time, rate), and why to treat it as separate from your app's `MPNowPlayingInfoCenter` dictionary
 - What is not automatic (custom metadata, remote command customization, mixed content)
 - `ApplicationMusicPlayer`, which plays for your app only, vs `SystemMusicPlayer`, which drives the Music app's own playback
 - Music authorization (the app needs `NSAppleMusicUsageDescription`, or the system terminates it), Apple Music subscription checks, the subscription offer sheet, and graceful fallback without a subscription
@@ -41,7 +41,7 @@ Questions you can ask your assistant that will draw from this reference:
 
 ## Key Insight
 
-MusicKit's `ApplicationMusicPlayer` publishes Now Playing on its own, but not through your app's `MPNowPlayingInfoCenter` dictionary. The Music playback service renders the audio out of process and publishes from there, so the service and your dictionary are two separate publishers of one Lock Screen slot, and whichever wrote last wins. You don't need to set Now Playing info for Apple Music content. Writing `nowPlayingInfo` anyway is the most common mistake: it replaces the service's metadata with a snapshot that lacks artwork and goes stale at the next track change.
+MusicKit's `ApplicationMusicPlayer` publishes Now Playing and handles remote commands on its own, with your app shown as the Now Playing app. You don't need to set Now Playing info for Apple Music content. Treat the player and your `MPNowPlayingInfoCenter` dictionary as two separate publishers of one Lock Screen slot, where whichever wrote last wins. Apple doesn't document how the two interact, so the skill marks that model as inferred. Writing `nowPlayingInfo` anyway is a common mistake: it can replace MusicKit's metadata with a snapshot that lacks artwork and goes stale at the next track change.
 
 ## Documentation Scope
 

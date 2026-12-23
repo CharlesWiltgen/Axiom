@@ -94,9 +94,10 @@ This page documents the `camera-capture-ref` skill (in the `axiom-media` suite),
 | Preset | Resolution | Use Case |
 |--------|------------|----------|
 | `.photo` | Optimal for photos | Photo capture |
-| `.high` | Highest device quality | Video recording |
-| `.medium` | VGA quality | Preview, lower storage |
-| `.low` | CIF quality | Minimal storage |
+| `.high` | High-quality video and audio (the default) | Video recording |
+| `.medium` | Medium quality; varies by device | Sharing over Wi-Fi |
+| `.low` | Low quality; varies by device | Sharing over cellular |
+| `.vga640x480` | 640×480 | Small, fixed-size video |
 | `.hd1280x720` | 720p | HD video |
 | `.hd1920x1080` | 1080p | Full HD video |
 | `.hd4K3840x2160` | 4K | Ultra HD video |

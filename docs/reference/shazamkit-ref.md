@@ -58,7 +58,7 @@ This page documents the `shazamkit-ref` skill (in the `axiom-media` suite), the 
 
 ## Related
 
-- [ShazamKit](/skills/integration/shazamkit) – which session API to use, the setup checklist, and why Shazam catalog matching silently returns nothing without the ShazamKit App Service
+- [ShazamKit](/skills/integration/shazamkit) – which session API to use, the setup checklist, and why Shazam catalog matching fails without the ShazamKit App Service
 - [Privacy UX](/skills/integration/privacy-ux) – asking for microphone access (`NSMicrophoneUsageDescription`) at the right moment
 - [Now Playing](/skills/integration/now-playing) – Lock Screen metadata and MusicKit playback when your app plays a matched song
 - [AVFoundation Reference](/reference/avfoundation-ref) – the `AVAudioEngine` capture that feeds `AVAudioPCMBuffer`s to `SHSession`

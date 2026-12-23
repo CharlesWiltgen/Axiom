@@ -26,7 +26,7 @@ let asset = AVURLAsset(
 )
 let session = try await MusicUnderstandingSession(asset: asset)
 
-// Analyze all six areas (a field stays nil when that area found nothing):
+// Analyze all six areas. Fields are optional; unwrap them even here:
 let result = try await session.analyze()
 if let bpm = result.rhythm?.beatsPerMinute {
     print("Tempo: \(bpm) bpm")
@@ -44,14 +44,14 @@ if let bpm = result.rhythm?.beatsPerMinute {
 
 Both are `@discardableResult ... async throws -> SessionResult`.
 
-- `analyze()` — requests all six areas; a field is still `nil` when that area produced no result (a beat-only or noisy clip leaves `key` nil).
+- `analyze()` — requests all six areas. Apple says every result is then available, but unwrap anyway: in the iOS 27.2 simulator it returned `key == nil` for silence and for white noise.
 - `analyze(for: Set<AnalysisType>)` — only the requested areas; **unrequested fields come back `nil`**. Use this to skip unnecessary computation.
 
 `AnalysisType` values: `.key`, `.rhythm`, `.structure`, `.pace`, `.instrumentActivity`, `.loudness`.
 
 ```swift
 let result = try await session.analyze(for: [.key, .rhythm])
-// result.key and result.rhythm are populated; result.loudness, .structure, etc. are nil.
+// Only result.key and result.rhythm were requested; result.loudness, .structure, etc. are nil.
 ```
 
 `SessionResult` fields (all optional): `key`, `rhythm`, `structure`, `pace`, `instrumentActivity`, `loudness`.
@@ -129,14 +129,19 @@ try await meter.value
 Instead of an asset, feed buffers from any `AsyncSequence` whose `Element` is `AVReadOnlyAudioPCMBuffer` and whose `Failure` is `Never`. The element is non-optional — completion is the sequence **ending**, i.e. the iterator's `next()` returns `nil` (Apple's phrasing: "send a final `nil` to signal completion"). Model it as Apple does, with a self-iterating struct:
 
 ```swift
-struct AudioProvider: AsyncSequence, AsyncIteratorProtocol {
+// `nonisolated`: the session can't use a main-actor-isolated AsyncSequence conformance,
+// which is what MainActor default isolation would give this type.
+nonisolated struct AudioProvider: AsyncSequence, AsyncIteratorProtocol {
+    var pending: ArraySlice<AVReadOnlyAudioPCMBuffer>
+
     mutating func next() async -> AVReadOnlyAudioPCMBuffer? {
-        // the next buffer, or nil once all audio has been sent
+        pending.popFirst()   // nil once all audio has been sent
     }
     func makeAsyncIterator() -> Self { self }
 }
 
-let session = MusicUnderstandingSession(audioProvider: AudioProvider())
+// buffers: [AVReadOnlyAudioPCMBuffer]
+let session = MusicUnderstandingSession(audioProvider: AudioProvider(pending: buffers[...]))
 let result = try await session.analyze()
 ```
 

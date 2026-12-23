@@ -60,14 +60,20 @@ For basic interactions, use `UIFeedbackGenerator`:
 class HapticButton: UIButton {
     let impactGenerator = UIImpactFeedbackGenerator(style: .medium)
 
-    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        super.touchesBegan(touches, with: event)
-        impactGenerator.prepare()
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        configureHaptics()
     }
 
-    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-        super.touchesEnded(touches, with: event)
-        impactGenerator.impactOccurred()
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        configureHaptics()
+    }
+
+    private func configureHaptics() {
+        // .touchUpInside, not touchesEnded: a finger that slides off triggers nothing
+        addAction(UIAction { [weak self] _ in self?.impactGenerator.prepare() }, for: .touchDown)
+        addAction(UIAction { [weak self] _ in self?.impactGenerator.impactOccurred() }, for: .touchUpInside)
     }
 }
 ```
@@ -105,7 +111,10 @@ let impactGenerator = UIImpactFeedbackGenerator(style: .medium)
 impactGenerator.impactOccurred()
 ```
 
-### Selection Change (Picker, Segmented Control)
+### Selection Change (Custom Controls)
+
+Standard pickers, switches and sliders already play system haptics, so add this only to controls you build yourself.
+
 ```swift
 let selectionGenerator = UISelectionFeedbackGenerator()
 selectionGenerator.selectionChanged()
@@ -140,30 +149,29 @@ Otherwise, stick with **UIFeedbackGenerator** for simplicity.
 - Simulator doesn't support haptics
 - iPad has no Taptic Engine; check `CHHapticEngine.capabilitiesForHardware().supportsHaptics` rather than the device model
 
-**Check**: Is the ringer/silent switch on?
-- Device must not be in silent mode (check Settings → Sounds & Haptics → System Haptics)
+**Check**: Are system haptics turned on?
+- Look in Settings → Sounds & Haptics → System Haptics
+
+**Check**: Is the phone silenced?
+- Turn silent mode off and retry; Apple asks for this when running its WWDC21 audio-haptic sample
 
 ### Engine fails to start
 
 **Solution**: Handle engine stopped/reset events:
 
 ```swift
-engine?.stoppedHandler = { reason in
-    switch reason {
-    case .audioSessionInterrupt, .applicationSuspended:
-        // The cause is still in effect, so a restart would fail —
-        // restart with the next user-initiated playback instead
-        print("Waiting for user-initiated playback to restart")
-    case .idleTimeout, .systemError:
-        self.restartEngine()
-    default:
-        break
+// Both handlers are called off the main thread, so hop to the main actor
+engine?.stoppedHandler = { @Sendable [weak self] reason in
+    Task { @MainActor in
+        // For interruptions, suspension and idle timeouts, call start() again
+        // just before the next playback instead
+        if reason == .systemError { self?.restartEngine() }
     }
 }
 
-engine?.resetHandler = {
-    print("Engine reset")
-    self.restartEngine()
+// After a reset, also recreate players and re-register custom audio
+engine?.resetHandler = { @Sendable [weak self] in
+    Task { @MainActor in self?.restartEngine() }
 }
 ```
 

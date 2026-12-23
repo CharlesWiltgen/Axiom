@@ -194,7 +194,7 @@ matching: .all(of: [.images, .not(.screenshots)])
 PhotosPicker(
     selection: $items,
     maxSelectionCount: 10,
-    selectionBehavior: .ordered,  // .default, .ordered, .continuous
+    selectionBehavior: .ordered,  // .default, .ordered, .continuous, .continuousAndOrdered
     matching: .images
 ) { ... }
 ```
@@ -204,6 +204,7 @@ PhotosPicker(
 | `.default` | Standard multi-select |
 | `.ordered` | Selection order preserved |
 | `.continuous` | Live updates as user selects |
+| `.continuousAndOrdered` | Both |
 
 ### Embedded Picker
 
@@ -454,7 +455,7 @@ PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: viewController) { iden
 
 ### Performing Changes
 
-Change blocks run on **PhotoKit's own serial queue**. `performChanges` takes a `dispatch_block_t`, which imports as non-`Sendable`, so a bare block written inside a `@MainActor` type inherits that isolation and traps at runtime. Mark the block `@Sendable` whenever the enclosing context is isolated — the snippets below and elsewhere in this file omit it only because they sit at file scope. See axiom-concurrency (skills/isolation-inheritance-diag.md).
+Change blocks run on **PhotoKit's own serial queue**. `performChanges` takes a `dispatch_block_t`, which imports as non-`Sendable`, so a bare block written inside a `@MainActor` type inherits that isolation yet runs off the main thread. Any isolated state it touches is a silent data race: with the 27.3 SDK the compiler gives no diagnostic and emits no runtime check for this block. Mark the block `@Sendable` whenever the enclosing context is isolated — the snippets below and elsewhere in this file omit it only because they sit at file scope. See axiom-concurrency (skills/isolation-inheritance-diag.md).
 
 ```swift
 // Async changes
@@ -624,9 +625,12 @@ let assets = PHAsset.fetchAssets(withLocalIdentifiers: [identifier], options: ni
 | `.photoScreenshot` | Screenshot |
 | `.photoLive` | Live Photo |
 | `.photoDepthEffect` | Portrait mode |
+| `.photoAnimation` | Animated image (GIF, animated PNG) |
+| `.spatialMedia` | Spatial photo or video |
 | `.videoStreamed` | Streamed video |
 | `.videoHighFrameRate` | Slo-mo video |
 | `.videoTimelapse` | Timelapse |
+| `.videoScreenRecording` | Screen recording |
 | `.videoCinematic` | Cinematic mode |
 
 ---
@@ -855,7 +859,8 @@ func exportedID(for resource: PHAssetResource) async throws -> CKAsset.ExportedA
 
 - `PHAssetResource.dataSize: Int?` (`OS27`) reports the resource's byte size (nil when unknown) — gate or skip oversized exports before the round-trip.
 - Requires network + a **cloud-enabled** photo library. A local-only library throws `PHPhotosError.requestNotSupportedForAsset` (3306). The call honors cancellation (`CancellationError`).
-- **Apple doc bug (27.0b)**: the doc comment says to gate on `PHAssetResource.TypeGroup.coreComponents`, which does NOT exist anywhere in the 27 SDK. Gate on `PHAssetResourceType` and handle the throw — quoting the doc verbatim yields non-compiling code.
+- An ID exists only for a resource iCloud Photos stores as its own `CKAsset`, such as the original media and adjustment renders; others throw `PHPhotosError.missingResource` (3303). `PHAssetResourceType` alone doesn't tell you, so request the ID for the specific resource and fall back to requesting its data when the call throws.
+- **Apple doc bug (27.3 SDK)**: the doc comment names `PHAssetResource.TypeGroups.coreComponents`, `.mediaDerivatives`, and `PHAssetResourceType.derivative`. None of them exists in the SDK, so code written from it doesn't compile.
 - The returned `ExportedAssetID` is device-bound and expires in days — hand it straight to `CKAsset(importing:)`; never persist or transmit it.
 
 ## Background Asset Resource Upload `OS27`
@@ -1013,9 +1018,16 @@ manager.requestExportSession(
     options: nil,
     exportPreset: AVAssetExportPresetHighestQuality
 ) { session, info in
-    session?.outputURL = outputURL
-    session?.outputFileType = .mp4
-    session?.exportAsynchronously { ... }
+    guard let session else { return }  // info[PHImageErrorKey] has the reason
+    // AVAssetExportSession isn't Sendable; don't use `session` again after handing it to the task
+    nonisolated(unsafe) let exportSession = session
+    Task {
+        do {
+            try await exportSession.export(to: outputURL, as: .mp4)
+        } catch {
+            // Handle the export error
+        }
+    }
 }
 ```
 

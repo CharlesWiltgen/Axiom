@@ -14,7 +14,7 @@ Use this reference when:
 - Migrating off the Swift-deprecated export and write calls (`exportAsynchronously`, `startWriting`, `progress`, `cancelExport`)
 - Adopting the concurrency-native sample-buffer `Receiver` pipeline
 - Adding iOS 27 resumable export or segment-based writing
-- Capturing in Apple Log or Apple Log 2, or detaching playback from system audio
+- Writing video tagged as Apple Log or Apple Log 2, or detaching playback from system audio
 - Propagating color tagging and other attachments between pixel buffers
 
 ## Example Prompts
@@ -26,7 +26,7 @@ Questions you can ask your assistant that will draw from this reference:
 - "How does resumable export work with `configureForResumableExport`?"
 - "Show me the segment-based writing flow with `AVAssetWritingPlanner`."
 - "How do I enqueue sample buffers with backpressure on the new `Receiver`?"
-- "How do I record in Apple Log 2?"
+- "How do I tag the video I write as Apple Log 2?"
 - "Why did my processed frame lose its color tagging?"
 - "How do I copy attachments from a source pixel buffer to a destination?"
 
@@ -71,7 +71,5 @@ This page documents the `avfoundation-video-ref` skill (in the `axiom-media` sui
 - [Camera Capture](/reference/camera-capture-ref) – `AVCaptureSession` setup and recording, which feeds the writer and export APIs here
 
 ## Resources
-
-**WWDC**: 2026-256
 
 **Docs**: /avfoundation/avassetexportsession, /avfoundation/avassetwriter, /avfoundation/avassetwritingplanner, /avfoundation/avsamplebuffervideorenderer

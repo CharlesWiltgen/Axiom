@@ -59,7 +59,7 @@ Questions you can ask your assistant that will draw from this skill:
 ### Image Loading
 - Custom `Transferable` types for HEIF/HEIC, which the default `Image` representation doesn't load
 - Async loading with error handling
-- Why `loadTransferable` is safe to wrap in a continuation and `PHImageManager.requestImage` is not
+- Why `PHImageManager.requestImage` must never be wrapped in a continuation
 - Progress reporting for large files
 - Downsampling with ImageIO, so a 48MP photo doesn't get your app terminated for using too much memory
 - Restricting which formats ImageIO decodes from untrusted data with `kCGImageSourceAllowableTypes` (iOS 27)

@@ -80,14 +80,14 @@ Custom catalog matching does not require the ShazamKit App Service — only Shaz
 
 ### Provisioning (Common Gotcha)
 
-Shazam catalog matching **silently fails** without the ShazamKit App Service enabled. No error, no match, no diagnostic message. Enable it in Certificates, Identifiers & Profiles before your first test — it takes 2 minutes and prevents 30+ minutes of debugging a non-bug.
+Shazam catalog matching fails without the ShazamKit App Service enabled. The failure arrives as `SHError.matchAttemptFailed` (code 202), the same code used for server trouble, so an app that ignores the error just looks like it never finds a match. Enable the service in Certificates, Identifiers & Profiles before your first test.
 
 ## Common Mistakes
 
 | Mistake | Cost | Fix |
 |---------|------|-----|
 | Using SHSession for plain song recognition | 30+ extra lines of boilerplate | Use SHManagedSession |
-| Skipping App Service for Shazam catalog | Silent matching failure, 30+ min debugging | Enable ShazamKit in App ID → App Services |
+| Skipping App Service for Shazam catalog | Every match fails with error 202, easily mistaken for a server problem | Enable ShazamKit in App ID → App Services |
 | Creating many small signatures per media | Poor accuracy, boundary overlaps | One signature per asset, use timed media items |
 | Keeping mic recording after match | Privacy violation, resource waste | Call `session.cancel()` immediately |
 | Writing to library without user opt-in | User trust violation | Always let user choose to save |

@@ -13,7 +13,7 @@ Use this reference when:
 - Adding CarPlay support to an audio app
 - Now Playing metadata doesn't appear in CarPlay
 - Custom buttons (shuffle, repeat, playback rate) aren't showing in CarPlay
-- Your app doesn't appear in the CarPlay Audio section
+- Your app doesn't appear on the CarPlay Home Screen
 - Showing live scores with the Now Playing template's sports mode
 - Debugging differences between iPhone and CarPlay Simulator behavior
 
@@ -24,7 +24,6 @@ Questions you can ask your assistant that will draw from this reference:
 - "Why doesn't my app show up in CarPlay at all?"
 - "Now Playing works on the Lock Screen, so why is it blank in CarPlay?"
 - "How do I add shuffle and repeat buttons to CarPlay?"
-- "Why do my custom buttons work on device but not in CarPlay Simulator?"
 - "What entitlements do I need for CarPlay audio?"
 - "How do I show team scores and a game clock in CarPlay's Now Playing screen?"
 - "How do I test my audio app in CarPlay on Xcode 27?"

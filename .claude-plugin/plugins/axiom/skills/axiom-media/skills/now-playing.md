@@ -76,7 +76,8 @@ let session = AVAudioSession.sharedInstance()
 print("Category: \(session.category.rawValue)")
 print("Mode: \(session.mode.rawValue)")
 print("Options: \(session.categoryOptions)")
-print("Is active: \(try? session.setActive(true))")
+// AVAudioSession has no "is active" property. Find your setActive(true) call and check that it
+// runs before playback and that its error is logged; calling it here would mask a missing one
 // Must be: .playback category, NOT .mixWithOthers option
 
 // 2. Verify background mode
@@ -175,10 +176,8 @@ Now Playing not working? (MediaPlayer path — MPNowPlayingInfoCenter / MPRemote
 │  │  └─ Missing entitlement → Pattern 6 (Add com.apple.developer.carplay-audio)
 │  ├─ Now Playing blank in CarPlay but works on iOS?
 │  │  └─ Same root cause as iOS → Check Patterns 1-4
-│  ├─ Custom buttons don't appear in CarPlay?
-│  │  └─ Wrong configuration timing → Pattern 6 (Configure at templateApplicationScene)
-│  └─ Works on device but not CarPlay simulator?
-│     └─ Debugger interference → Pattern 6 (Run without debugger)
+│  └─ Custom buttons don't appear in CarPlay?
+│     └─ Wrong configuration timing → Pattern 6 (Configure at templateApplicationScene)
 │
 └─ Using MusicKit (ApplicationMusicPlayer)?
    ├─ Now Playing shows wrong info?
@@ -470,7 +469,7 @@ class NowPlayingService {
 - No flickering when track changes
 - Artwork persists after backgrounding
 
-**For animated artwork** (full-screen Lock Screen video), see Pattern 8. Always set `MPMediaItemPropertyArtwork` (this pattern) alongside the animated keys — the system falls back to it whenever animation is suppressed.
+**For animated artwork** (full-screen Lock Screen video), see Pattern 8. Always set `MPMediaItemPropertyArtwork` (this pattern) alongside the animated keys — the system falls back to it when it can't use the animated artwork.
 
 ---
 
@@ -603,6 +602,8 @@ class NowPlayingService {
 - Want automatic publishing of playback state
 - Multiple players (Picture-in-Picture scenarios)
 
+Not available on macOS or watchOS — use Patterns 2–4 there. Don't create one for the `AVPlayer` of an `AVPlayerViewController`, which manages its own Now Playing session.
+
 ### BAD Code (Manual Approach - More Error-Prone)
 
 ```swift
@@ -708,11 +709,13 @@ class MultiPlayerService {
 ```swift
 // ❌ WRONG
 let commandCenter = MPRemoteCommandCenter.shared()
-commandCenter.playCommand.addTarget { _ in }
+commandCenter.playCommand.addTarget { _ in .success }
 
 // ✅ CORRECT
-session.remoteCommandCenter.playCommand.addTarget { _ in }
+session.remoteCommandCenter.playCommand.addTarget { _ in .success }
 ```
+
+**With automatic publishing on, don't write to `session.nowPlayingInfoCenter`** — the header says it must not be used while `automaticallyPublishesNowPlayingInfo` is `true`. Put metadata on `AVPlayerItem.nowPlayingInfo` instead.
 
 ---
 
@@ -728,7 +731,7 @@ For CarPlay-specific integration patterns, see `skills/now-playing-carplay.md`.
 
 For MusicKit-specific integration patterns and hybrid app examples, see `skills/now-playing-musickit.md`.
 
-**Key insight**: MusicKit's ApplicationMusicPlayer automatically publishes to MPNowPlayingInfoCenter. You don't need to manually update Now Playing info when playing Apple Music content.
+**Key insight**: MusicKit's ApplicationMusicPlayer reports Now Playing information and handles remote commands automatically, with your app shown as the Now Playing app. You don't need to manually update Now Playing info when playing Apple Music content. Treat it as a separate publisher that won't clear a dictionary you left in `MPNowPlayingInfoCenter`; Apple doesn't document how the two interact, so that model is inferred.
 
 ---
 
@@ -912,7 +915,6 @@ Testing: Verified with 10 track changes, zero flicker.
 | Siri skip ignores preferredIntervals | Hardcoded interval in handler | Use `event.interval` from MPSkipIntervalCommandEvent | 5 min |
 | **CarPlay**: App doesn't appear | Missing entitlement | Add `com.apple.developer.carplay-audio` to entitlements | 5 min |
 | **CarPlay**: Custom buttons don't appear | Configured at wrong time | Configure at `templateApplicationScene(_:didConnect:)` | 5 min |
-| **CarPlay**: Works on device, not simulator | Debugger attached | Run without debugger for reliable testing | 1 min |
 | **MusicKit**: Now Playing wrong | Overwriting automatic data | Don't set `nowPlayingInfo` when using ApplicationMusicPlayer | 5 min |
 | **NowPlaying** `OS27`: erratic metadata or commands | A `MediaSession` alongside `MPNowPlayingInfoCenter`/`MPRemoteCommandCenter` calls — undefined behavior per Apple | One API per process for local playback; delete the MediaPlayer calls on the 27 path | 15 min |
 
@@ -975,7 +977,6 @@ MediaPlayer path. On the NowPlaying path, Before Implementing, AVAudioSession Se
 - [ ] Custom buttons (if any) configured with CPNowPlayingButton
 - [ ] Tested in CarPlay Simulator with an iPhone
 - [ ] Tested in real vehicle (if available)
-- [ ] Tested both with and without debugger attached
 
 ---
 
@@ -1020,9 +1021,9 @@ let artwork = MPMediaItemAnimatedArtwork(
     }
 )
 
-// ❌ WRONG — Dropping static artwork when adding animated (breaks the suppressed-animation fallback)
+// ❌ WRONG — Dropping static artwork when adding animated (removes the fallback)
 nowPlayingInfo.removeValue(forKey: MPMediaItemPropertyArtwork)
-nowPlayingInfo[MPNowPlayingInfoProperty1x1AnimatedArtwork] = animatedArtwork  // ❌ No artwork when animation is suppressed
+nowPlayingInfo[MPNowPlayingInfoProperty1x1AnimatedArtwork] = animatedArtwork  // ❌ No artwork if the preview is late or its ratio is wrong
 ```
 
 ### GOOD Code
@@ -1035,7 +1036,7 @@ class AnimatedArtworkService {
     func updateNowPlaying(for track: Track, staticImage: UIImage) {
         var nowPlayingInfo = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
 
-        // Always set static artwork — the system fallback when animation is suppressed (low power, Reduce Motion, etc.)
+        // Always set static artwork — the fallback when the system can't use the animated artwork
         // @Sendable: the system calls this off the main thread (Pattern 3)
         let staticArtwork = MPMediaItemArtwork(boundsSize: staticImage.size) { @Sendable [staticImage] _ in
             staticImage
@@ -1099,13 +1100,13 @@ enum ArtworkAspect { case square, tall }
 
 **Local file URLs only.** The video handler must return a `file://` URL on disk. Download to a cache directory first, then return that path. URLs must remain valid for the lifetime of the `MPMediaItemAnimatedArtwork` in your `nowPlayingInfo` — invalidate them only when you replace or remove the artwork.
 
-**Always set static `MPMediaItemPropertyArtwork` too.** The system falls back to the preview image (and to your static `MPMediaItemArtwork`) under several conditions: low-power mode, low-data mode, high thermal level, Reduce Motion enabled, or Auto-Play Animated Images turned off.
+**Always set static `MPMediaItemPropertyArtwork` too.** The system shows it when the preview image arrives late or has the wrong aspect ratio, and on surfaces that support neither animated key. Suppressed animation is different: there the system shows the preview image (see "When Animation Is Suppressed").
 
 ### Asset Recommendations
 
 | Constraint | Why |
 |------------|-----|
-| Aspect ratio matches the key (1:1 or 3:4) | System won't crop/letterbox to fit |
+| Aspect ratio matches the key (1:1 or 3:4) | A wrong-ratio preview makes the system ignore the animated artwork and show the static one |
 | Frame rate ≤60 fps | Higher frame rates may not display |
 | Loop length <30 seconds | Apple recommends short, seamless loops |
 | Loops without visible jump or fade | Avoid noticeable seams when video repeats |
@@ -1165,9 +1166,9 @@ Prefer the async forms unless you're bridging callback-based code.
 
 `import NowPlaying` is a Swift-native alternative to the manual MediaPlayer work — building an `MPNowPlayingInfoCenter.nowPlayingInfo` dictionary by hand and registering per-command handlers on `MPRemoteCommandCenter` (Patterns 2–4). Pattern 1 still applies: `.playback` audio session and the `audio` background mode. Instead, your `@Observable` player model conforms to `MediaSessionRepresentable`, you hand it to a `MediaSession`, and the system **observes the model** — every Now Playing surface stays in sync automatically, with no manual refresh calls: Lock Screen, Control Center, Dynamic Island, StandBy, CarPlay, AirPlay-capable accessories, Apple Watch, and Now Playing on Apple TV and Vision Pro.
 
-**One API per process for local playback.** Apple's framework overview: "Don't mix the Now Playing framework with the `MPNowPlayingInfoCenter` and `MPRemoteCommandCenter` APIs from the Media Player framework for local playback. Doing so results in undefined behavior." Migrate the whole local path at once — a leftover `nowPlayingInfo` write, or an `MPRemoteCommandCenter` target added "just for CarPlay" or "just for Siri", is mixing; NowPlaying sessions already reach CarPlay and Apple Watch. Apple scopes the rule to local playback, not remote sessions. `ApplicationMusicPlayer` publishes Now Playing from a system process, outside your code, and Apple states no rule for running it beside a `MediaSession`; keep one publisher active at a time — the handoff in now-playing-musickit.md, with `session = nil` in place of clearing `nowPlayingInfo` while Apple Music plays.
+**One API per process for local playback.** Apple's framework overview: "Don't mix the Now Playing framework with the `MPNowPlayingInfoCenter` and `MPRemoteCommandCenter` APIs from the Media Player framework for local playback. Doing so results in undefined behavior." Migrate the whole local path at once — a leftover `nowPlayingInfo` write, or an `MPRemoteCommandCenter` target added "just for CarPlay" or "just for Siri", is mixing; NowPlaying sessions already reach CarPlay and Apple Watch. Apple scopes the rule to local playback, not remote sessions. `ApplicationMusicPlayer` reports Now Playing itself, and Apple states no rule for running it beside a `MediaSession`; keep one publisher active at a time — the handoff in now-playing-musickit.md, with `session = nil` in place of clearing `nowPlayingInfo` while Apple Music plays.
 
-Local path: all platforms. Remote path: iOS and iPadOS apps plus their extension — not Mac Catalyst.
+Local path: iOS, iPadOS, macOS, tvOS, visionOS and watchOS. Remote path: iOS and iPadOS apps plus their extension. **Mac Catalyst can't use either**: Apple's docs list Catalyst for the local path, but the 27.3 SDK ships no Catalyst build of the framework, so a Catalyst target stops at `no such module 'NowPlaying'`. Gate the import with `#if canImport(NowPlaying)` and keep the MediaPlayer path there.
 
 ### Local playback (the common case)
 
@@ -1282,8 +1283,8 @@ Key shapes:
 ### Session lifecycle and primacy
 
 - **`MediaSession`** is `@MainActor`, conforms to `Observable`, and is **unavailable in iOS app extensions**. Publish = create it + `requestToBecomeApplicationPrimary()`; unpublish = drop your last reference (set it to `nil`). There is no `end()` for local sessions. `MediaSession` retains its representable strongly, so a model that stores its own session forms a cycle — call `stopPublishing()` (or set `session = nil`) before discarding the model; dropping the model alone keeps both alive.
-- **Multiple sessions** — one app can run several (say a music player and a podcast player); each observes its own representable. `requestToBecomeApplicationPrimary()` picks which one represents the app; `canBecomeApplicationPrimary` reports whether it can. Observe `isApplicationPrimary` (and, on iOS/iPadOS/Mac Catalyst, `isSystemPrimary`) to reflect primacy in your UI.
-- **`requestToBecomeSystemPrimary()`** (iOS, iPadOS and Mac Catalyst apps; not extensions) requests Lock Screen / Control Center display and also makes the session app-primary; display is not guaranteed. **Your app must be in the foreground — from the background the request has no effect.** Not needed for ordinary local playback. The system-primary session should be the one your UI is prominently showing — call it when the user focuses one of several sessions, or to take over from another app.
+- **Multiple sessions** — one app can run several (say a music player and a podcast player); each observes its own representable. `requestToBecomeApplicationPrimary()` picks which one represents the app; `canBecomeApplicationPrimary` reports whether it can. Observe `isApplicationPrimary` (and, on iOS/iPadOS, `isSystemPrimary`) to reflect primacy in your UI.
+- **`requestToBecomeSystemPrimary()`** (iOS and iPadOS apps; not extensions) requests Lock Screen / Control Center display and also makes the session app-primary; display is not guaranteed. **Your app must be in the foreground — from the background the request has no effect.** Not needed for ordinary local playback. The system-primary session should be the one your UI is prominently showing — call it when the user focuses one of several sessions, or to take over from another app.
 - **Errors** — `MediaSessionError`: `.invalidState` (session can't become primary), `.sessionInvalidated`, `.internalFailure`.
 
 ### Remote / server-driven playback (iOS and iPadOS)

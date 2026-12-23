@@ -30,11 +30,13 @@ You integrate with DockKit only when you want *more* than the default: custom fr
 
 | Gotcha | Why it bites | Fix |
 |--------|--------------|-----|
-| `.docked` means **no device present** | The state names are inverted from intuition: `.docked` = stand has no phone, `.undocked` = phone is in the stand and connected | Treat `.undocked` as "ready"; gate all control on it |
+| Apple's reference swaps the `State` descriptions | The doc comments say `.docked` "doesn't contain a device". Apple's sample code and WWDC23 say the opposite: `.docked` means the iPhone is on the stand and connected | Treat `.docked` as "ready"; gate all control on it |
 | Custom motor/inference does nothing | System tracking is on by default and overrides your commands | `try await DockAccessoryManager.shared.setSystemTrackingEnabled(false)` before custom control |
-| `.cameraTCCMissing` thrown | The DockKit camera terms and conditions have not been accepted | Show an alert that guides the person through the DockKit terms-and-conditions prompt — `NSCameraUsageDescription` alone does not clear it |
+| `.cameraTCCMissing` thrown | Apple documents it as the camera "terms and conditions" not being accepted; TCC is the system's privacy-permission machinery | Check `AVCaptureDevice.authorizationStatus(for: .video)`, and show an alert saying camera access must be accepted |
 | Coordinate origin mismatch | Region of interest uses **upper-left** (display) origin; `Observation` rects use **lower-left** (Vision) origin | Keep the two coordinate spaces straight; set `.corrected` on the `CameraInformation` orientation when your coords are already in the standard unit rect |
-| Feeding `track()` too fast/slow | Observation delivery outside the valid rate window throws `.frameRateTooHigh` / `.frameRateTooLow` | Feed observations at a steady camera-pipeline rate; handle both errors |
+| Feeding `track()` too fast/slow | Only 10–30 calls per second is supported; DockKit has `.frameRateTooHigh` / `.frameRateTooLow` errors for the rest | Feed observations at a steady rate in that window; handle both errors |
+| Calling `track()` with system tracking on | Apple documents this as a fatal error, not a thrown one | Disable system tracking first |
+| Animating or calling `setOrientation` too often | `.frameRateTooHigh` | Keep to 2 calls per second or fewer |
 
 ## Part 1 — Tracking out of the box
 
@@ -53,11 +55,11 @@ func observeDock() async throws {
     // accessoryStateChanges is a throwing getter ({ get throws }) — note `try`
     for await event in try DockAccessoryManager.shared.accessoryStateChanges {
         switch event.state {
-        case .undocked:                 // phone IS in the stand and connected
+        case .docked:                   // phone is on the stand and connected
             if let accessory = event.accessory {   // event.accessory is DockAccessory?
                 await configure(accessory)
             }
-        case .docked:                   // no phone in the stand
+        case .undocked:                 // phone removed: drop the accessory reference
             break
         @unknown default:
             break
@@ -100,19 +102,19 @@ import Spatial
 func sweep(_ accessory: DockAccessory) async throws {
     try await DockAccessoryManager.shared.setSystemTrackingEnabled(false)
 
-    // Pan right at 0.2 rad/s while tilting down at 0.1 rad/s
-    try await accessory.setAngularVelocity(Vector3D(x: -0.1, y: 0.2, z: 0))
+    // Pan right at 0.2 rad/s while tilting down at 0.1 rad/s (positive pitch is down)
+    try await accessory.setAngularVelocity(Vector3D(x: 0.1, y: 0.2, z: 0))
     try await Task.sleep(for: .seconds(2))
 
     // Reverse: pan left, tilt up
-    try await accessory.setAngularVelocity(Vector3D(x: 0.1, y: -0.2, z: 0))
+    try await accessory.setAngularVelocity(Vector3D(x: -0.1, y: -0.2, z: 0))
     try await Task.sleep(for: .seconds(2))
 
     try await accessory.setAngularVelocity(Vector3D(x: 0, y: 0, z: 0)) // stop
 }
 ```
 
-For absolute or relative target positions instead of continuous velocity, use DockKit's orientation API (it takes a `Spatial.Rotation3D` target). Re-enable system tracking (`setSystemTrackingEnabled(true)`) when you want the dock to resume automatic framing.
+For absolute or relative target positions instead of continuous velocity, use `setOrientation(_:duration:relative:)`, which takes a `Spatial.Vector3D` or `Spatial.Rotation3D` in radians and returns a `Progress`. Re-enable system tracking (`setSystemTrackingEnabled(true)`) when you want the dock to resume automatic framing.
 
 ## Part 5 — Custom inference
 
@@ -160,12 +162,20 @@ Drive motion as an affordance. Built-in animations are `.yes` (nod), `.no` (shak
 ```swift
 func celebrate(_ accessory: DockAccessory) async throws {
     try await DockAccessoryManager.shared.setSystemTrackingEnabled(false)
-    try await accessory.animate(motion: DockAccessory.Animation.kapow)
+    do {
+        let progress = try await accessory.animate(motion: .kapow)
+        while !progress.isFinished && !progress.isCancelled {
+            try await Task.sleep(for: .milliseconds(100))   // throws if the task is cancelled
+        }
+    } catch {
+        try? await DockAccessoryManager.shared.setSystemTrackingEnabled(true)
+        throw error
+    }
     try await DockAccessoryManager.shared.setSystemTrackingEnabled(true)
 }
 ```
 
-The animation runs asynchronously from the stand's current position. Build custom animations with direct motor control (Part 4).
+The animation runs asynchronously from the stand's current position; the returned `Progress` tells you when it has finished. Build custom animations with direct motor control (Part 4).
 
 ## Part 7 — Button events
 
@@ -207,25 +217,25 @@ DockKit tracking in the system Camera app covers photo, panorama, and cinematic 
 
 ## Common Mistakes
 
-- Sending motor or `track()` commands before seeing `.undocked` — there is no connected accessory yet.
+- Sending motor or `track()` commands before seeing `.docked` — there is no connected accessory yet.
 - Forgetting to disable system tracking, so your custom commands are immediately overridden.
 - Confusing the two coordinate origins (region of interest = upper-left; observations = lower-left).
-- Treating `.docked` as "ready" — it is the opposite.
+- Treating `.undocked` as "ready" because the reference page says it "contains a device" — that description is swapped with `.docked`.
 - Blocking with `Thread.sleep` or GCD between motor commands; these APIs are async — use `Task.sleep`.
-- Not re-enabling system tracking after a one-shot animation or custom sequence.
+- Not re-enabling system tracking after a one-shot animation or custom sequence, including when it throws or its task is cancelled.
 - Mixing identifier types: `Observation` identifiers are `Int` (your per-frame IDs); `selectSubjects(_:)` takes the tracked subjects' `UUID` identifiers. They are not interchangeable.
 
 ## Error Handling
 
-`DockKitError` is the single error type. Map the common cases:
+`DockKitError` is the framework's error type, but some calls document "other errors" too, so keep a general `catch`. Map the common cases:
 
 | Case | Meaning / response |
 |------|--------------------|
-| `.notConnected` | Accessory not docked; wait for `.undocked` |
-| `.cameraTCCMissing` | DockKit camera terms and conditions not accepted — show an alert guiding the person through the prompt |
+| `.notConnected` | Accessory not docked; wait for `.docked` |
+| `.cameraTCCMissing` | Camera access not accepted — check camera authorization and show an alert |
 | `.notSupported` / `.notSupportedByDevice` | Feature unavailable (e.g. on macOS, or unsupported hardware); guard with platform/feature checks |
-| `.frameRateTooHigh` / `.frameRateTooLow` | Observation feed rate out of range; throttle/steady the `track()` cadence |
-| `.noSubjectFound` | `selectSubject(at:)` point didn't intersect a tracked subject |
+| `.frameRateTooHigh` / `.frameRateTooLow` | Calls too frequent (`track()`, animation, orientation) or `track()` too slow; steady the cadence |
+| `.noSubjectFound` | No subject in the video frame, such as at the `selectSubject(at:)` point |
 | `.invalidParameter` | Out-of-range value (e.g. malformed region of interest) |
 
 Wrap control calls in `do/catch` and degrade gracefully — a missing or disconnected stand should never crash the camera experience.

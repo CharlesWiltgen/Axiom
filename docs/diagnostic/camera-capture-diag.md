@@ -69,7 +69,7 @@ First, make sure you're on a real device: the Simulator has no camera hardware. 
 5. Turn On the Error Channel (do this first if the console is clean)
    ├─ Observe runtimeErrorNotification
    ├─ Observe didStopRunning, didStartRunning, and wasInterrupted
-   └─ Recover from runtime errors: the session won't restart itself
+   └─ Recover from runtime errors: the automatic restart covers interruptions, not errors
 ```
 
 A clean console doesn't mean capture is working. `AVCaptureSession` reports most runtime failures through notifications rather than thrown errors, so a session that fails while running stays black and silent unless you observe them.
@@ -86,11 +86,11 @@ The skill covers 17 diagnostic patterns. Common symptoms and their fixes:
 | Freezes on call | Interruptions | Add an interruption observer with UI feedback |
 | Wrong rotation | Rotation angle | Use `RotationCoordinator` |
 | Slow capture | Quality setting | Set `photoQualityPrioritization` to `.speed` or `.balanced` |
-| Slow launch | Launch-to-preview time | Adopt deferred start |
+| Slow launch | Launch-to-preview time | Check that deferred start covers every output the preview doesn't need |
 | Recording drops frames | `hardwareCost` and system pressure | Lower the format or frame rate; use Pro Video Storage for ProRes (iOS 27) |
 | Denied access | Permissions | Show a prompt to open Settings |
-| Random stops | Thermal state | Reduce quality and show a cooling message |
-| iPad Split View | Multitasking | Show an "unavailable in Split View" message |
+| Random stops | Thermal state | Lower the frame rate as system pressure rises, and show a cooling message if the camera pauses |
+| iPad Split View | Multitasking | Turn on multitasking camera access where it's supported; otherwise show an "unavailable in Split View" message |
 | Front camera "bug" | Mirroring | Expected: the preview mirrors and the photo doesn't (Apple's standard) |
 
 ## Documentation Scope

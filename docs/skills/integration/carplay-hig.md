@@ -5,19 +5,19 @@ description: CarPlay HIG and design discipline — app category selection, the 7
 
 # CarPlay HIG and Design Discipline
 
-CarPlay is not a second screen for your iPhone app: it is a regulated surface with hard design rules that Apple enforces during entitlement review, before your app reaches the App Store. This skill helps you pick the right app category, follow the 7 Universal Guidelines and per-category rules, and prepare a submission that passes review.
+CarPlay is not a second screen for your iPhone app: it has its own design rules, and Apple grants the entitlement only after reviewing your request against the criteria for an app category. This skill helps you pick the right app category, follow the 7 Universal Guidelines and per-category rules, and prepare your entitlement request.
 
 ## When to Use
 
 Use this skill when you're:
 
 - Deciding whether your app belongs on CarPlay at all, and if so, in which of the 11 categories
-- Requesting a CarPlay entitlement (Apple reviews design before granting the entitlement)
+- Requesting a CarPlay entitlement (Apple reviews the request before granting it)
 - Designing any CarPlay screen, flow, alert, or notification
 - Adding widgets or Live Activities to CarPlay
 - Responding to Apple feedback on a CarPlay submission
 - Reviewing an existing CarPlay implementation for HIG compliance
-- Supporting CarPlay Ultra, which requires multitouch-aware layouts
+- Supporting CarPlay Ultra, where every vehicle has multitouch that navigation apps can handle
 
 ## Example Prompts
 
@@ -27,17 +27,17 @@ Questions you can ask your assistant that will draw from this skill:
 - "Apple rejected my CarPlay entitlement request — what's the most likely cause?"
 - "Can I show message body text in a CarPlay notification?"
 - "How do I add a widget to CarPlay without making it the primary CarPlay experience?"
-- "What does CarPlay Ultra require that vanilla CarPlay doesn't?"
+- "What should my navigation app do differently in CarPlay Ultra vehicles?"
 - "I want to add a one-time setup screen to my CarPlay app. Is that OK?"
 - "How do I test my CarPlay app on Xcode 27 — do I still need the standalone CarPlay Simulator, and can I test without an iPhone?"
 
 ## What This Skill Provides
 
-- **Category selection decision tree** – picks exactly one of the 11 CarPlay categories (Audio, Communication, Driving Task, EV Charging, Fueling, Navigation, Parking, Public Safety, Quick Food Ordering, Video, Voice-Based Conversational), or an allowed pair (EV charging with fueling, audio with video), with the minimum iOS version and entitlement string for each
+- **Category selection decision tree** – picks exactly one of the 11 CarPlay categories (Audio, Communication, Driving Task, EV Charging, Fueling, Navigation, Parking, Public Safety, Quick Food Ordering, Video, Voice-Based Conversational), or a pair (EV charging with fueling, or audio with video, which a WWDC 2026 session recommends when content suits both but which you should confirm with Apple), with the minimum iOS version and entitlement string for each
 - **The 7 Universal Guidelines** – quoted verbatim from the CarPlay Developer Guide: primary purpose, never direct to iPhone, all flows possible in CarPlay, relevant to driving, no gaming or social networking, no message content, and templates as intended
-- **Per-category design rules** – for each of the 11 categories, including the no-lyrics rule for audio apps, the 9 navigation-specific rules, the refresh-rate caps for driving task apps, the simplified-ordering rule for quick-service restaurant (QSR) apps, the AirPlay requirement for video apps, and the voice-first rule for conversational apps
+- **Per-category design rules** – for each of the 11 categories, including the no-lyrics rule for audio apps, the 9 navigation-specific rules, the refresh-rate caps for driving task apps, the simplified-ordering rule for quick-service restaurant (QSR) apps, the AirPlay requirement for video apps and for audio apps that also play video, and the voice-first rule for conversational apps
 - **Red-flag table** – the ten most common "I'll just…" shortcuts that break CarPlay rules, each paired with the specific rule and its source
-- **Entitlement request flow** – what Apple reviews, why category fit is the most common rejection reason, and how to frame your description so the right reviewer signs off
+- **Entitlement request flow** – where to apply, what Apple checks your request against, and how to test your app's category fit before you apply
 - **Layout, color, icon, and per-template asset sizes** – including the 120×120 and 180×180 icon sizes, the no-black-background rule, and the screen-resolution range (748×456 to 1920×720, plus portrait 900×1200)
 - **Error handling for iPhone-locked state** – why CarPlay typically runs with iPhone locked, which storage and Keychain access becomes unavailable, and how to surface errors in CarPlay rather than on the iPhone
 - **iOS 26 additions** – widgets in CarPlay (`.systemSmall` family, `.disfavoredLocations([.carPlay], for: [.systemSmall])` for unsuitable widgets), Live Activities (`.small` activity family), CarPlay Ultra, and multitouch

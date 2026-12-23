@@ -45,7 +45,7 @@ With a custom engine you adopt `AVDelegatingPlaybackCoordinator`, which adds **n
 
 ### The custom-engine contract is four methods
 
-`AVPlaybackCoordinatorPlaybackControlDelegate` requires play, pause, seek, and buffering handlers — all sharing one overloaded Swift name, `playbackCoordinator(_:didIssue:)`. There is no rate-change callback. The coordinator holds the delegate **weakly**, so an adapter nothing else retains stops receiving commands silently.
+`AVPlaybackCoordinatorPlaybackControlDelegate` requires play, pause, seek, and buffering handlers — all sharing one overloaded Swift name, `playbackCoordinator(_:didIssue:)`. There is no separate rate-change callback: a group rate change arrives as another play command, whose `rate` you apply. The coordinator holds the delegate **weakly**, so an adapter nothing else retains stops receiving commands silently.
 
 ### A suspension you never end can hang the group
 

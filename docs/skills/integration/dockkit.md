@@ -35,11 +35,11 @@ Use this skill when you're:
 
 ### Observe dock state first
 
-`.docked` and `.undocked` are inverted from intuition: `.undocked` means the phone IS in the stand and connected. Gate all control on `.undocked` from the `accessoryStateChanges` async sequence.
+`.docked` means the phone is on the stand and connected. Gate all control on it, from the `accessoryStateChanges` async sequence. Apple's reference pages have the descriptions of `.docked` and `.undocked` swapped; its sample code and WWDC23 session use them the way the names read.
 
 ### System tracking overrides you
 
-System tracking is on by default. Disable it before any custom motor control or custom inference, or your commands are silently ignored:
+System tracking is on by default. Disable it before any custom motor control or custom inference, or your commands won't take effect:
 
 ```swift
 try await DockAccessoryManager.shared.setSystemTrackingEnabled(false)
@@ -51,8 +51,8 @@ try await DockAccessoryManager.shared.setSystemTrackingEnabled(false)
 
 ```swift
 import Spatial
-// Pan right at 0.2 rad/s while tilting down at 0.1 rad/s
-try await accessory.setAngularVelocity(Vector3D(x: -0.1, y: 0.2, z: 0))
+// Pan right at 0.2 rad/s while tilting down at 0.1 rad/s (positive pitch is down)
+try await accessory.setAngularVelocity(Vector3D(x: 0.1, y: 0.2, z: 0))
 ```
 
 ### Coordinate origins differ
@@ -67,9 +67,9 @@ The `trackingStates` async sequence exposes per-subject saliency rank, speaking 
 
 | Mistake | Cost | Fix |
 |---------|------|-----|
-| Treating `.docked` as "ready" | Commands sent with no accessory | Gate on `.undocked` |
+| Treating `.undocked` as "ready" | Commands sent with no accessory | Gate on `.docked` |
 | Leaving system tracking on | Custom control silently overridden | `setSystemTrackingEnabled(false)` first |
-| DockKit terms not accepted | `.cameraTCCMissing` thrown | Show an alert guiding the person through the DockKit terms-and-conditions prompt — `NSCameraUsageDescription` alone does not clear it |
+| Camera access not accepted | `.cameraTCCMissing` thrown | Check camera authorization and show an alert saying access must be accepted |
 | Confusing coordinate origins | Tracking drifts or inverts | Region of interest = upper-left; observations = lower-left |
 | `Thread.sleep`/GCD between commands | Blocks, fights the async API | Use `Task.sleep`; the APIs are async |
 

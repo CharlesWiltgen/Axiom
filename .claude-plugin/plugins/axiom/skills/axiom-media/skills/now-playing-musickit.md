@@ -3,17 +3,19 @@
 
 **Time cost**: 5-10 minutes
 
-**Scope**: playback, authorization, subscription, and Now Playing publishing. For *reading the user's library* — enumerating songs and playlists, library identity, `PlayParameters` availability, sync — see `skills/music-library.md`. Do not walk the library with the patterns here; a bulk MusicKit property read can wedge the framework for the life of the process.
+**Scope**: playback, authorization, subscription, and Now Playing publishing. For *reading the user's library* — enumerating songs and playlists, library identity, `PlayParameters` availability, sync — see `skills/music-library.md`. Do not walk the library with the patterns here; on a large library, a bulk MusicKit property read left every later MusicKit request unanswered for the rest of the run.
+
+**Platforms**: `ApplicationMusicPlayer` is not on watchOS, `SystemMusicPlayer` is not on watchOS or macOS, and the subscription offer sheet is iOS, iPadOS, Mac Catalyst and macOS only.
 
 ## Key Insight
 
-**`ApplicationMusicPlayer` publishes Now Playing itself — but it does NOT write your app's dictionary.** It is a client of the Music playback service, which renders the audio out of process and publishes the metadata from there. `MPNowPlayingInfoCenter.default()` holds info about **your process** ("the current application", per the header). The two are separate publishers of one Lock Screen slot.
+**`ApplicationMusicPlayer` publishes Now Playing itself — treat it as a second publisher, not as something that writes your dictionary.** Apple says the player automatically reports Now Playing information and handles remote commands, with your app shown as the Now Playing app. `MPNowPlayingInfoCenter.default()` is the dictionary *you* write. Both end up in one Lock Screen slot.
 
-That distinction is the whole skill. Get it wrong and you reason as if MusicKit will overwrite a stale dictionary you left behind. **It will not.** Whatever wrote last wins, and MusicKit publishes *asynchronously, after `play()` returns* — which is why the resulting bugs are intermittent rather than consistent.
+That distinction is the whole skill. Get it wrong and you reason as if MusicKit will clean up a stale dictionary you left behind. **Don't count on it.** Assume that whatever wrote last wins and that MusicKit may publish after `play()` returns, which is why the resulting bugs are intermittent rather than consistent.
 
 ## What's Automatic
 
-When using `ApplicationMusicPlayer`, the playback service publishes:
+When using `ApplicationMusicPlayer`, MusicKit publishes:
 - Track title, artist, album
 - Artwork (Apple's album art)
 - Duration and elapsed time
@@ -21,9 +23,9 @@ When using `ApplicationMusicPlayer`, the playback service publishes:
 
 It keeps these current across queue auto-advance, remote-control skips, and seeks — state your app never sees synchronously. A dictionary you write at `play()` time is a snapshot that goes stale at the first track change.
 
-**A paused `ApplicationMusicPlayer` still owns the slot.** It still has a current entry, so it keeps republishing. `pause()` does not hand ownership back; only `stop()` does. See Hybrid Apps.
+**Treat a paused `ApplicationMusicPlayer` as still owning the slot.** It still has a current entry and can keep republishing. `pause()` does not end playback of the entry; `stop()` does. See Hybrid Apps.
 
-Two caveats on the evidence, so you know how far to trust the model. The out-of-process split is confirmed by the header (`MPNowPlayingInfoCenter` "holds now playing info about the current application"); the paused-player-keeps-publishing behaviour is **inferred from that ownership model and from the observed symptom**, not from a documented guarantee. And whether the service republishes on its own schedule — which would make a stale dictionary self-heal at the next auto-advance — is **unestablished**. If you see a hybrid bug that "sometimes fixes itself", that is the likely reason, and the handoff rules below are correct either way.
+How far to trust this model: Apple documents only that the player reports Now Playing information and handles remote commands automatically. That it publishes separately from your `MPNowPlayingInfoCenter` dictionary, that a paused player keeps publishing, and that its updates can land after `play()` returns are **inferred from observed symptoms**, not documented guarantees. Whether it republishes on its own schedule, which would make a stale dictionary self-heal at the next auto-advance, is **unestablished**. The handoff rules below are correct either way.
 
 ## What's NOT Automatic
 
@@ -37,7 +39,7 @@ Two caveats on the evidence, so you know how far to trust the model. The out-of-
 
 ### Check Music Authorization
 
-Add `NSAppleMusicUsageDescription` to Info.plist first — without it the system terminates the app when it touches the user's music data. The App ID also needs the MusicKit App Service (see skills/music-library.md, "Authorization — Two Separate Gates").
+Add `NSAppleMusicUsageDescription` to Info.plist first — without it the system terminates the app when it touches the user's music data. The App ID also needs the MusicKit App Service for Apple Music API (catalog) requests (see skills/music-library.md, "Authorization").
 
 ```swift
 import MusicKit
@@ -83,18 +85,26 @@ func observeSubscription() {
 
 ```swift
 import MusicKit
-import StoreKit
 import SwiftUI
 
-// Present Apple Music subscription offer
-MusicSubscriptionOffer.Options(
-    messageIdentifier: .playMusic,
-    itemID: song.id
-)
+struct SubscribeButton: View {
+    let song: Song
+    @State private var showOffer = false
 
-// In SwiftUI
-.musicSubscriptionOffer(isPresented: $showOffer, options: offerOptions)
+    var body: some View {
+        Button("Listen on Apple Music") { showOffer = true }
+            .musicSubscriptionOffer(
+                isPresented: $showOffer,
+                options: MusicSubscriptionOffer.Options(
+                    messageIdentifier: .playMusic,
+                    itemID: song.id
+                )
+            )
+    }
+}
 ```
+
+Show it only when `MusicSubscription.canBecomeSubscriber` is true.
 
 ### Graceful Fallback Without Subscription
 
@@ -116,7 +126,7 @@ class MusicPlayer: ObservableObject {
                 // Full playback
                 try await play(song: song)
             } else {
-                // Preview only (30-second clips)
+                // Preview clip only, if the song has one
                 if let previewURL = song.previewAssets?.first?.url {
                     playPreview(url: previewURL)
                 }
@@ -141,10 +151,12 @@ import MusicKit
 
 @MainActor
 class MusicKitPlayer {
+    // Without nonisolated(unsafe), `await player.play()` fails to compile in Swift 6:
+    // "sending value of non-Sendable type 'ApplicationMusicPlayer' risks causing data races"
     nonisolated(unsafe) private let player = ApplicationMusicPlayer.shared
 
     func play(song: Song) async throws {
-        // ✅ Just play - MPNowPlayingInfoCenter updates automatically
+        // ✅ Just play - MusicKit publishes Now Playing itself
         player.queue = [song]
         try await player.play()
 
@@ -180,15 +192,15 @@ struct NowPlayingBar: View {
 }
 ```
 
-If you must observe imperatively, mind the timing — **`objectWillChange` fires *before* the mutation**, so reading in the same iteration returns the OLD value:
+If you must observe imperatively, mind the timing — **`objectWillChange` fires *before* the mutation**, so a `sink` that reads immediately gets the OLD value. An async loop resumes on a later turn, but nothing documents that the mutation has landed by then, so yield before you read:
 
 ```swift
 // ❌ WRONG — reads the pre-change value; the UI lags one track behind
-for await _ in player.queue.objectWillChange.values {
-    currentEntry = player.queue.currentEntry
+cancellable = player.queue.objectWillChange.sink { [weak self] in
+    self?.currentEntry = self?.player.queue.currentEntry
 }
 
-// ✅ CORRECT — yield so the mutation lands before you read
+// ✅ Read on a later turn of the main actor
 for await _ in player.queue.objectWillChange.values {
     await Task.yield()
     currentEntry = player.queue.currentEntry
@@ -227,6 +239,8 @@ player.queue = ApplicationMusicPlayer.Queue(for: songs, startingAt: songs[2])
 
 ### Queue Operations
 
+`player` here is the `nonisolated(unsafe)` property from Basic Playback; these async calls need it too.
+
 ```swift
 // Skip to next
 try await player.skipToNextEntry()
@@ -243,7 +257,8 @@ try await player.queue.insert(song, position: .tail)  // End of queue
 
 // Shuffle and repeat
 player.state.shuffleMode = .songs    // .off, .songs
-player.state.repeatMode = .all       // .none, .one, .all
+player.state.repeatMode = .all       // .one, .all
+player.state.repeatMode = MusicKit.MusicPlayer.RepeatMode.none  // a bare .none means nil here
 ```
 
 ### Observing Queue Changes
@@ -252,7 +267,7 @@ player.state.repeatMode = .all       // .none, .one, .all
 // Current track info
 if let entry = player.queue.currentEntry {
     let title = entry.title
-    let subtitle = entry.subtitle      // Artist name
+    let subtitle = entry.subtitle      // Optional; use song.artistName for the artist
     let artwork = entry.artwork         // Artwork for display
 
     // Get full Song object if needed
@@ -325,7 +340,7 @@ final class HybridPlayer {
     private func observeAVPlayer() {
         statusObservation?.cancel()
         statusObservation = Task { [weak self, avPlayer] in
-            // `options: [.new]` is load-bearing. The default is [.initial], which emits
+            // `options: [.new]` is load-bearing. The default is [.initial, .new], which emits
             // `.paused` synchronously at subscription — BEFORE play() — publishing a
             // rate-0 entry immediately after stop() instead of when playback starts.
             for await status in avPlayer.publisher(for: \.timeControlStatus, options: [.new]).values {
@@ -353,28 +368,28 @@ final class HybridPlayer {
 }
 ```
 
-**Preconditions for the AVPlayer half**, all easy to miss because MusicKit needs none of them. Miss these and you can fix the handoff perfectly and still have no Lock Screen entry for your own content:
+**Preconditions for the AVPlayer half.** Miss these and you can fix the handoff perfectly and still have no Lock Screen entry for your own content:
 
 - `AVAudioSession` category `.playback`, activated.
-- `UIBackgroundModes` → `audio` in Info.plist. MusicKit playback survives backgrounding without it; AVPlayer does not, and the Lock Screen entry vanishes with the audio.
-- **Registered `MPRemoteCommandCenter` targets.** Register once at launch and dispatch on `source` — for own content drive `AVPlayer`, for Apple Music forward to `ApplicationMusicPlayer` (usually a no-op, since the service handles its own transport).
+- `UIBackgroundModes` → `audio` in Info.plist. Both halves need it: Apple documents that `ApplicationMusicPlayer` keeps playing in the background only for an app that includes this mode.
+- **Registered `MPRemoteCommandCenter` targets.** Register once at launch and dispatch on `source`: for own content drive `AVPlayer`; for Apple Music do nothing, because MusicKit handles remote commands for its own player.
 
 **Artwork for your own files** is the other half of the artwork story below, and it is where rule 3 actually gets violated. Load embedded art with `try await asset.load(.commonMetadata)`, wrap it in `MPMediaItemArtwork`, and **re-assign the whole dictionary** — the async completion is the classic site for `var info = center.nowPlayingInfo ?? [:]`, which, if it lands after a switch, grafts your file's artwork onto Apple's title. Guard the completion on both `source` and the track id.
 
 **No periodic timer.** Write elapsed time and rate on play / pause / seek only and let the system extrapolate. A per-second timer is precisely the late writer that produces the intermittent symptom.
 
-`MPNowPlayingSession(players:)` with `automaticallyPublishesNowPlayingInfo` automates the AVPlayer side, but how it arbitrates against MusicKit's out-of-process publisher is unverified here — don't introduce it to fix a handoff bug.
+`MPNowPlayingSession(players:)` with `automaticallyPublishesNowPlayingInfo` automates the AVPlayer side, but while that is on you must not write its info center yourself, and how it arbitrates against MusicKit is unverified here — don't introduce it to fix a handoff bug.
 
 ---
 
 ## Common Mistake
 
 ```swift
-// ❌ WRONG - Overwrites MusicKit's automatic Now Playing data
-func playAppleMusicSong(_ song: Song) async throws {
+// ❌ WRONG - Competes with MusicKit's automatic Now Playing data
+func playAppleMusicSongManually(_ song: Song) async throws {
     try await ApplicationMusicPlayer.shared.play()
 
-    // ❌ This clears MusicKit's Now Playing info!
+    // ❌ A second publisher for the same slot, with no artwork or duration
     var nowPlayingInfo = [String: Any]()
     nowPlayingInfo[MPMediaItemPropertyTitle] = song.title
     MPNowPlayingInfoCenter.default().nowPlayingInfo = nowPlayingInfo
@@ -387,7 +402,7 @@ func playAppleMusicSong(_ song: Song) async throws {
 }
 ```
 
-**Why the manual write yields blank artwork.** `MusicKit.Artwork` is a **URL template**, not an image — its accessor is `url(width:height:)`, and `MPMediaItemPropertyArtwork` needs an `MPMediaItemArtwork` wrapping a real `UIImage`. A dictionary written synchronously at `play()` time therefore ships with no artwork *and* overwrites the artwork the service already had. Two symptoms, one cause.
+**Why the manual write yields blank artwork.** `MusicKit.Artwork` is a **URL template**, not an image — its accessor is `url(width:height:)`, and `MPMediaItemPropertyArtwork` needs an `MPMediaItemArtwork` wrapping a real `UIImage`. A dictionary written synchronously at `play()` time therefore ships with no artwork, and it can replace the artwork MusicKit published. Two symptoms, one cause.
 
 ## When to Use Manual Updates with MusicKit
 
@@ -399,6 +414,8 @@ Only override MPNowPlayingInfoCenter if:
 **Default**: Let MusicKit manage Now Playing automatically.
 
 ## Resources
+
+**WWDC**: 2021-10294
 
 **Docs**: /musickit, /musickit/applicationmusicplayer, /musickit/musicsubscription
 

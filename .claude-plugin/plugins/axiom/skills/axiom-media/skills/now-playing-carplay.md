@@ -124,20 +124,18 @@ See `carplay-hig.md` for the full entitlement request flow and what Apple review
 | CarPlay doesn't show app | Missing entitlement or entitlement not yet granted by Apple | Verify `com.apple.developer.carplay-audio` is in your profile; request via developer.apple.com/carplay if missing | 5 min (once approved) |
 | Now Playing blank in CarPlay | No metadata published | Same fix as Lock Screen — MediaPlayer apps populate `nowPlayingInfo` with `MPMediaItemPropertyTitle`, `…PropertyArtist`, artwork, playback rate; NowPlaying-framework apps return `content` from the `MediaSession` model | 10 min |
 | Custom buttons don't appear | Configured after `pushTemplate` | Configure at `templateApplicationScene(_:didConnect:)` | 5 min |
-| Buttons work on device, not CarPlay simulator | Debugger attachment interferes with audio session activation | Test without debugger attached (run from Xcode, detach, re-connect in CarPlay Simulator) | 1 min |
 | Album art missing | `MPMediaItemArtwork` not configured for the right size | Set artwork via `MPMediaItemArtwork(boundsSize:requestHandler:)` and return a scaled `UIImage` | 15 min |
-| Sports mode not rendering | Template still in standard mode | Set sports mode metadata via `CPNowPlayingTemplate.shared` update path | 5 min |
+| Sports mode not rendering | Template still in standard mode | Assign a `CPNowPlayingModeSports` to `CPNowPlayingTemplate.shared.nowPlayingMode`; assign a new one to update scores or the clock | 5 min |
 
 ## Testing CarPlay
 
 **CarPlay Simulator:**
 
-Includes screen sizes, dark mode signaling, and instrument cluster scenarios. Open it from Device Hub's **CarPlay Simulator** menu item, or use the standalone Mac app in *Additional Tools for Xcode* (Xcode → Open Developer Tool → More Developer Tools…, Hardware folder). Source: *CarPlay Developer Guide*, Oct 2026, p.9.
+Includes screen sizes, dark mode signaling, and instrument cluster scenarios. In Device Hub, connect and select the iPhone, then choose **CarPlay Simulator** from the **Device** menu; or use the standalone Mac app in the Hardware folder of *Additional Tools for Xcode* (developer.apple.com/download/all). Source: *CarPlay Developer Guide*, Oct 2026, p.9.
 
 Both need a physical iPhone connected to the Mac, and neither can drive a simulator (verified against Xcode 27.3). There is no device-free CarPlay display: neither Device Hub nor `simctl` offers one.
 
-1. Find your app in the Audio section
-2. Run without the debugger attached for reliable testing
+Then launch your app from the CarPlay Home Screen and work through the checklist below.
 
 **Real vehicle:**
 
@@ -145,12 +143,11 @@ Required for what only a car shows — the vehicle's own audio interruptions (su
 
 ## Verification Checklist
 
-- [ ] App appears in CarPlay Audio section (entitlement in provisioning profile)
+- [ ] App appears on the CarPlay Home Screen (entitlement in provisioning profile)
 - [ ] Now Playing shows correct title, artist, and artwork
 - [ ] Play/pause/skip buttons respond
 - [ ] Custom buttons (if any) appear and respond
 - [ ] Works when iPhone is locked (test with passcode set)
-- [ ] Tested both with and without Xcode debugger attached
 - [ ] Sports mode renders correctly (if your app uses it) — clock counts correctly, L/R slots populate
 - [ ] HIG compliance review complete — see `carplay-hig.md` expert review checklist
 
@@ -170,5 +167,5 @@ Required for what only a car shows — the vehicle's own audio interruptions (su
 
 **WWDC:**
 
-- WWDC18-213 "CarPlay Audio and Navigation Apps" — MPPlayableContent origins, now-deprecated flow
+- WWDC18-213 "CarPlay Audio and Navigation Apps" — MPPlayableContent improvements in iOS 12, now a deprecated path
 - WWDC20-10635 "Accelerate your app with CarPlay" — CarPlay framework audio app patterns

@@ -61,7 +61,7 @@ Questions you can ask your assistant that will draw from this skill:
 - Deferred processing with proxy images and background processing
 
 ### Launch Performance and Pro Recording
-- Deferred start for fast launch, with the preview up in roughly half the time (iOS 26 and later)
+- Deferred start for fast launch, which halved launch time in Apple's demo app (iOS 26 and later)
 - Automatic vs. manual deferred start, including previews rendered through a video data output
 - Pro Video Storage for deterministic ProRes file writes (iOS 27)
 

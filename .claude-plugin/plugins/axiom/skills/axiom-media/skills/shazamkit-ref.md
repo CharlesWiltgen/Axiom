@@ -39,7 +39,7 @@ func cancel()                       // Stop recording + cancel current match
 ## State (Observable)
 
 ```swift
-var state: SHManagedSession.State   // Current session state
+@MainActor var state: SHManagedSession.State   // Current session state
 ```
 
 `SHManagedSession` conforms to `Observable`. SwiftUI views refresh automatically on state changes.
@@ -76,7 +76,8 @@ init(catalog: SHCatalog)            // Matches against custom catalog
 ## Matching Methods
 
 ```swift
-func match(_ signature: SHSignature)                        // Match a complete signature
+func result(from signature: SHSignature) async -> SHSession.Result  // Match a signature, no delegate needed
+func match(_ signature: SHSignature)                        // Match a signature; result goes to delegate or `results`
 func matchStreamingBuffer(_ buffer: AVAudioPCMBuffer, at time: AVAudioTime?)  // Match streaming audio
 ```
 
@@ -97,6 +98,7 @@ var results: SHSession.Results     // AsyncSequence of SHSession.Result
 ## Audio Format Support
 
 - Most PCM format settings accepted; automatic conversion
+- Every `matchStreamingBuffer` call in a session must use the first call's format
 
 ## Multiple Matches
 
@@ -206,7 +208,13 @@ Custom property values must be valid property list types.
 class func fetch(shazamID: String, completionHandler: @escaping (SHMediaItem?, (any Error)?) -> Void)
 ```
 
-Requests a media item from the Shazam catalog by its Shazam ID.
+Requests a media item from the Shazam catalog by its Shazam ID. Also available as `try await SHMediaItem.fetch(shazamID:)`.
+
+## MusicKit Songs
+
+```swift
+func songs() async throws -> [MusicKit.Song]    // OS27; replaces the `songs` property, deprecated in 27
+```
 
 ## Subscript Access
 
@@ -274,7 +282,7 @@ init(dataRepresentation: Data) throws
 func slices(from start: TimeInterval, duration: TimeInterval, stride: TimeInterval? = nil) throws -> SHSignature.Slices
 ```
 
-Returns a sequence of signature segments of the specified duration, stepping by stride from the start offset.
+Returns a throwing `AsyncSequence` of signature segments of the specified duration, stepping by stride from the start offset. Iterate with `for try await`.
 
 ## Protocols
 
@@ -354,8 +362,10 @@ static let `default`: SHLibrary
 ```swift
 func addItems(_ items: [SHMediaItem]) async throws
 func removeItems(_ items: [SHMediaItem]) async throws
-var items: [SHMediaItem] { get }                    // Observable
+@MainActor var items: [SHMediaItem] { get }         // Observable
 ```
+
+`addItems` accepts only items with a numeric `shazamID`. Both methods are all-or-nothing: if any item fails, they throw `SHError.mediaLibrarySyncFailed` and change nothing.
 
 ## Reading Current Items (Non-UI)
 
@@ -410,8 +420,8 @@ struct SHError: Error
 
 | Code | Description |
 |------|-------------|
-| `.matchAttemptFailed` | Match attempt failed |
-| `.signatureInvalid` | Invalid signature data |
+| `.matchAttemptFailed` | 202: Shazam catalog server problem; also reported when the ShazamKit App Service isn't enabled |
+| `.signatureInvalid` | No signature could be generated from the audio, most often because the input is silent |
 
 ### Catalog Errors
 
@@ -468,9 +478,9 @@ shazam custom-catalog update \
 # Display catalog contents
 shazam custom-catalog display --input <catalog-file>
 
-# Remove/export signatures and media items
-shazam custom-catalog remove ...
-shazam custom-catalog export ...
+# Remove a signature (IDs come from display), or export everything to a directory
+shazam custom-catalog remove --input <catalog-file> --signature-id <id>
+shazam custom-catalog export --input <catalog-file> --output <directory>
 ```
 
 Run `shazam custom-catalog create --help` for CSV header-to-property mapping.
