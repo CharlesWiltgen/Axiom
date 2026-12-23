@@ -3,7 +3,9 @@
 
 Complete command reference for LLDB in Xcode. Organized by task so you can find the exact command you need.
 
-For debugging workflows and decision trees, see See axiom-build (skills/lldb.md).
+For debugging workflows and decision trees, see axiom-build (skills/lldb.md).
+
+The `# …` notes after commands below are explanations, not input. At the `(lldb)` prompt LLDB passes them to the command, which usually fails, so enter only what comes before the `#`.
 
 ---
 
@@ -19,14 +21,15 @@ Reads memory directly. No compilation. Most reliable for Swift values.
 (lldb) v self.propertyName            # Specific property
 (lldb) v localVariable                # Local variable
 (lldb) v self.array[0]               # Collection element
-(lldb) v self._showDetails            # SwiftUI @State backing store (underscore prefix)
+(lldb) v self.__showDetails           # SwiftUI @State storage, 27 SDK: private or fileprivate, with an initial value (an optional's implicit nil counts)
+(lldb) v self._showDetails            # SwiftUI @State storage: any other @State
 ```
 
 **Flags:**
 
 | Flag | Effect |
 |------|--------|
-| `-d run` | Run dynamic type resolution (slower but more accurate) |
+| `-d run-target` | Resolve dynamic types even if that means running code in the app (default: `no-run-target`) |
 | `-T` | Show types |
 | `-R` | Show raw (unformatted) output |
 | `-D N` | Limit depth of nested types to N levels |
@@ -35,9 +38,9 @@ Reads memory directly. No compilation. Most reliable for Swift values.
 
 **Limitations:** Cannot evaluate expressions, computed properties, or function calls. Use `p` for those.
 
-### `p` / `expression` (with format)
+### `p` / `dwim-print`
 
-Compiles and executes an expression. Shows formatted result.
+Reads a plain variable path directly, like `v`. Compiles and executes anything else. Shows formatted result.
 
 ```
 (lldb) p self.computedProperty
@@ -47,18 +50,18 @@ Compiles and executes an expression. Shows formatted result.
 (lldb) p (1...10).map { $0 * 2 }
 ```
 
-Result stored in numbered variables:
+`p` doesn't save its result. To reuse a value, use `expr`, which stores it in a numbered variable:
 
 ```
-(lldb) p someValue
-$R0 = 42
-(lldb) p $R0 + 10
-$R1 = 52
+(lldb) expr someValue
+(Int) $R0 = 42
+(lldb) expr $R0 + 10
+(Int) $R1 = 52
 ```
 
-### `po` / `expression --object-description`
+### `po` / `dwim-print -O`
 
-Calls `debugDescription` (or `description`) on the result.
+Runs code in the app to print `debugDescription` (or `description`). A Swift struct or enum with neither prints a dump of its fields; a Swift class with neither prints only its type name and address.
 
 ```
 (lldb) po myObject
@@ -69,7 +72,7 @@ Calls `debugDescription` (or `description`) on the result.
 
 **When `po` adds value:** Classes with `CustomDebugStringConvertible`, `NSError`, `NSNotification`, collections of objects.
 
-**When `po` fails:** Swift structs without `CustomDebugStringConvertible`, protocol-typed values (use `v` instead — it performs iterative dynamic type resolution that `po` doesn't).
+**When to use `v` instead:** Swift classes without a description, members of a protocol-typed value inside an expression that `p` or `po` has to compile, such as one with a subscript (`v` resolves the dynamic type at each step; the compiler sees only the protocol), and any value whose `po` expression fails to compile.
 
 ### `expression` (full form)
 
@@ -88,7 +91,7 @@ Full expression evaluation with all options.
 | Flag | Effect |
 |------|--------|
 | `-l objc` | Evaluate as Objective-C |
-| `-l swift` | Evaluate as Swift (default) |
+| `-l swift` | Evaluate as Swift (default in a Swift frame) |
 | `-O` | Object description (same as `po`) |
 | `-i false` | Stop on breakpoints hit during evaluation (default: ignore) |
 | `--` | Separator between flags and expression |
@@ -96,10 +99,12 @@ Full expression evaluation with all options.
 **ObjC expressions for Swift debugging:**
 
 ```
-(lldb) expr -l objc -- (void)[[[[[UIApplication sharedApplication] connectedScenes] anyObject] keyWindow] recursiveDescription]
+(lldb) expr -l objc -O -- [[[[[UIApplication sharedApplication] connectedScenes] anyObject] keyWindow] recursiveDescription]
 (lldb) expr -l objc -- (void)[CATransaction flush]
-(lldb) expr -l objc -- (int)[[UIApplication sharedApplication] _isForeground]
+(lldb) expr -l objc -- (long)[[UIApplication sharedApplication] applicationState]   # 0 active, 1 inactive, 2 background
 ```
+
+A `(void)` cast discards the result, so use `-O` when you want to see it.
 
 `-[UIApplication keyWindow]` is API_DEPRECATED(ios(2.0,13.0)); use the scene-aware `-[UIWindowScene keyWindow]` reached via `connectedScenes`.
 
@@ -146,7 +151,7 @@ Low-level register inspection:
 ### One-Shot Breakpoints
 
 ```
-(lldb) breakpoint set -f File.swift -l 42 -o             # Delete after first hit
+(lldb) breakpoint set -f File.swift -l 42 -o true        # Delete after first hit (-o needs a value)
 ```
 
 ### Breakpoint Commands (Logpoints)
@@ -172,7 +177,7 @@ Or in one line:
 ```
 (lldb) breakpoint set -E swift                            # All Swift errors
 (lldb) breakpoint set -E objc                             # All ObjC exceptions
-# Filtering by exception name requires Xcode's GUI (Edit Breakpoint → Exception field)
+(lldb) breakpoint set -E swift -O MyError                 # One Swift error type (-O is Swift only)
 ```
 
 ### Symbolic Breakpoints
@@ -200,9 +205,10 @@ Or in one line:
 Break when a variable's memory changes:
 
 ```
-(lldb) watchpoint set variable self.count                  # Watch for write
+(lldb) watchpoint set variable self.count                  # Stop when the value changes (default: modify)
+(lldb) watchpoint set variable -w write self.count         # Stop on every write, even of the same value
 (lldb) watchpoint set variable -w read_write myGlobal      # Watch for read or write
-(lldb) watchpoint set expression -- &myVariable            # Watch memory address
+(lldb) watchpoint set expression -- &myVariable            # Watch memory address (C/ObjC frames; not Swift syntax)
 (lldb) watchpoint list                                     # List all
 (lldb) watchpoint delete 1                                 # Delete watchpoint 1
 (lldb) watchpoint modify 1 -c "self.count > 10"            # Add condition
@@ -276,9 +282,11 @@ Switch to ObjC when Swift expression parser fails:
 
 ### UI Debugging Expressions
 
+`recursiveDescription` and `_autolayoutTrace` are private methods, so call them from ObjC; Swift can't see them.
+
 ```
-(lldb) expr -l objc -- (void)[[[[[UIApplication sharedApplication] connectedScenes] anyObject] keyWindow] recursiveDescription]
-(lldb) po UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap { $0.windows }.first { $0.isKeyWindow }?.rootViewController?.view.recursiveDescription()
+(lldb) expr -l objc -O -- [[[[[UIApplication sharedApplication] connectedScenes] anyObject] keyWindow] recursiveDescription]
+(lldb) expr -l objc -O -- [[[[[UIApplication sharedApplication] connectedScenes] anyObject] keyWindow] _autolayoutTrace]
 ```
 
 ### SwiftUI Debugging
@@ -350,7 +358,7 @@ Switch to ObjC when Swift expression parser fails:
 (lldb) image lookup -n myFunction                 # Find function by name
 (lldb) image lookup -rn "MyClass.*"               # Regex search
 (lldb) image list                                 # List all loaded images/frameworks
-(lldb) image list -b                              # Brief format
+(lldb) image list -b                              # File names only
 ```
 
 **Common use:** Finding which framework a crash address belongs to:
@@ -365,7 +373,7 @@ Switch to ObjC when Swift expression parser fails:
 
 ### File Location
 
-LLDB reads `~/.lldbinit` at startup. Per-project init files are also supported when configured in Xcode's scheme settings.
+LLDB in Xcode reads `~/.lldbinit-Xcode` at startup, and `~/.lldbinit` only if that file doesn't exist. Per-project init files are also supported when configured in Xcode's scheme settings.
 
 ### Useful Aliases
 
@@ -376,10 +384,10 @@ Add to `~/.lldbinit`:
 command alias flush expr -l objc -- (void)[CATransaction flush]
 
 # Print view hierarchy (scene-aware key window — UIApplication.keyWindow is deprecated since iOS 13)
-command alias views expr -l objc -- (void)[[[[[UIApplication sharedApplication] connectedScenes] anyObject] keyWindow] recursiveDescription]
+command alias views expr -l objc -O -- [[[[[UIApplication sharedApplication] connectedScenes] anyObject] keyWindow] recursiveDescription]
 
-# Print auto layout constraints (UIWindowScene.keyWindow)
-command alias constraints po [[[[[UIApplication sharedApplication] connectedScenes] anyObject] keyWindow] _autolayoutTrace]
+# Print auto layout trace (UIWindowScene.keyWindow)
+command alias constraints expr -l objc -O -- [[[[[UIApplication sharedApplication] connectedScenes] anyObject] keyWindow] _autolayoutTrace]
 ```
 
 ### Custom Type Summaries
@@ -399,9 +407,9 @@ type summary add CLLocationCoordinate2D --summary-string "${var.latitude}, ${var
 
 ### Per-Project .lldbinit
 
-In Xcode: Edit Scheme → Run → Options → "LLDB Init File" field.
+In Xcode: Edit Scheme → Run → Info → "LLDB Init File" field.
 
-Put project-specific aliases and breakpoints in a `.lldbinit` file in your project root.
+Put project-specific aliases and breakpoints in a `.lldbinit` file in your project root, then name it in that field (for example `$(SRCROOT)/.lldbinit`). LLDB doesn't load a project's file on its own.
 
 ---
 
@@ -419,26 +427,26 @@ Put project-specific aliases and breakpoints in a `.lldbinit` file in your proje
 
 ### "variable not available"
 
-**Cause:** Compiler optimized the variable out.
+**Cause:** The variable has no location at this instruction, usually because the compiler optimized it out.
 
 **Fixes:**
 1. Switch to Debug build configuration
-2. Set `-Onone` for the specific file (Build Settings → per-file compiler flags)
+2. Set the target's Optimization Level to `-Onone`, or mark the one function `@_optimize(none)` while debugging (Xcode ignores per-file compiler flags for Swift)
 3. Use `register read` to check if the value is in a register
 
-### "wrong language mode"
+### Swift Expression Parsed as Another Language
 
-**Cause:** LLDB defaults to ObjC in some contexts (especially in frameworks).
+**Cause:** LLDB parses an expression in the selected frame's language, so a Swift expression fails while a C or ObjC frame (a system framework, say) is selected.
 
-**Fix:**
+**Fix:** Select a frame in your Swift code first (`frame select N`), or set the language:
 ```
 (lldb) settings set target.language swift
 (lldb) expr -l swift -- mySwiftExpression
 ```
 
-### "expression caused a crash"
+### "The process has been returned to the state before expression evaluation"
 
-**Cause:** The expression you evaluated had a side effect that crashed.
+**Cause:** The code your expression called crashed or hit an exception. LLDB unwinds the stack, but anything the code already changed stays changed.
 
 **Fix:**
 1. Don't evaluate expressions that modify state unless you intend to
@@ -450,7 +458,7 @@ Put project-specific aliases and breakpoints in a `.lldbinit` file in your proje
 **Cause:** Usually compiling a complex expression or resolving types in a large project.
 
 **Fix:**
-1. Use `v` instead of `p`/`po` (no compilation)
+1. Use `v` instead of `po` or a `p` expression (no compilation)
 2. Reduce expression complexity
 3. If LLDB hangs during `po`, Ctrl+C to cancel and use `v` instead
 

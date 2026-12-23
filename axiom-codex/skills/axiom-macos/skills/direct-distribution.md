@@ -55,7 +55,7 @@ codesign -s "Developer ID Application" --timestamp MyApp.app
 
 ### Not stapling the notarization ticket
 
-**Why this fails**: Without stapling, Gatekeeper must contact Apple's servers to verify notarization. If the user is offline, Gatekeeper blocks the app. Stapling embeds the ticket directly in the distribution file.
+**Why this fails**: Without stapling, Gatekeeper must contact Apple's servers to verify notarization. If the user is offline, Gatekeeper might block the app. Stapling embeds the ticket directly in the distribution file.
 
 ### Leaving get-task-allow in distribution builds
 
@@ -90,12 +90,14 @@ This is the end-to-end workflow from signed code to delivered product. Complete 
     --timestamp -o runtime \
     MyApp.app/Contents/Frameworks/SomeFramework.framework
   ```
-- [ ] Sign helpers, XPC services, and extensions:
+- [ ] Sign helpers, XPC services, and extensions, each with its own entitlements file:
   ```bash
   codesign -f -s "Developer ID Application: <Name> (<TeamID>)" \
     --timestamp -o runtime \
+    --entitlements Helper.entitlements \
     MyApp.app/Contents/XPCServices/Helper.xpc
   ```
+  Omit `--entitlements` only when the component has none: re-signing without it drops the entitlements in the old signature, including App Sandbox and keychain access groups.
 - [ ] Sign the main app last, with entitlements:
   ```bash
   codesign -f -s "Developer ID Application: <Name> (<TeamID>)" \
@@ -185,7 +187,7 @@ Sign inside-out. The outer signature includes hashes of inner signatures, so sig
 | `-f` | Force re-sign | When re-signing previously signed code |
 | `--timestamp` | Secure timestamp from Apple | Developer ID (notarization requires it) |
 | `-o runtime` | Enable Hardened Runtime | Developer ID (notarization requires it) |
-| `--entitlements path` | Apply entitlements | Main executable only, never libraries |
+| `--entitlements path` | Apply entitlements | Each main executable that needs them (app, extension, XPC service, tool), never libraries |
 | `-i com.example.tool` | Set identifier | Non-bundled executables only |
 
 ### Never Use
@@ -283,7 +285,7 @@ xcrun notarytool history --keychain-profile "AC_PASSWORD"
 
 | Format | Staple-able | Notes |
 |--------|-------------|-------|
-| `.dmg` (UDIF) | Yes | Must be signed DMG |
+| `.dmg` (UDIF) | Yes | Sign it too; Apple recommends signing every container that supports it |
 | `.pkg` (flat) | Yes | Must be signed installer package |
 | `.zip` | No | Cannot staple; staple contents before zipping |
 
@@ -367,7 +369,7 @@ Sparkle is the standard auto-update framework for directly distributed macOS app
 ### Setup
 
 1. Add Sparkle via SPM:
-   - File > Add Packages > `https://github.com/sparkle-project/Sparkle`
+   - File > Add Package Dependencies > `https://github.com/sparkle-project/Sparkle`
 
 2. Generate EdDSA keys (once per project):
    ```bash
@@ -401,26 +403,25 @@ Sparkle is the standard auto-update framework for directly distributed macOS app
 
 ```swift
 import Sparkle
+import SwiftUI
 
+@MainActor  // Sparkle's updater types are main-actor isolated
 final class CheckForUpdatesViewModel: ObservableObject {
     @Published var canCheckForUpdates = false
 
-    let updater: SPUUpdater
+    private let controller = SPUStandardUpdaterController(
+        startingUpdater: true,
+        updaterDelegate: nil,
+        userDriverDelegate: nil
+    )
 
     init() {
-        let controller = SPUStandardUpdaterController(
-            startingUpdater: true,
-            updaterDelegate: nil,
-            userDriverDelegate: nil
-        )
-        self.updater = controller.updater
-
-        updater.publisher(for: \.canCheckForUpdates)
+        controller.updater.publisher(for: \.canCheckForUpdates)
             .assign(to: &$canCheckForUpdates)
     }
 
     func checkForUpdates() {
-        updater.checkForUpdates()
+        controller.updater.checkForUpdates()
     }
 }
 
@@ -482,15 +483,15 @@ struct MyApp: App {
 If you re-sign Sparkle manually (not using Xcode's Archive/Export), sign inside-out:
 
 ```bash
-codesign -f -s "$IDENTITY" -o runtime \
+codesign -f -s "$IDENTITY" --timestamp -o runtime \
   Sparkle.framework/Versions/B/XPCServices/Installer.xpc
-codesign -f -s "$IDENTITY" -o runtime --preserve-metadata=entitlements \
+codesign -f -s "$IDENTITY" --timestamp -o runtime --preserve-metadata=entitlements \
   Sparkle.framework/Versions/B/XPCServices/Downloader.xpc
-codesign -f -s "$IDENTITY" -o runtime \
+codesign -f -s "$IDENTITY" --timestamp -o runtime \
   Sparkle.framework/Versions/B/Autoupdate
-codesign -f -s "$IDENTITY" -o runtime \
+codesign -f -s "$IDENTITY" --timestamp -o runtime \
   Sparkle.framework/Versions/B/Updater.app
-codesign -f -s "$IDENTITY" -o runtime \
+codesign -f -s "$IDENTITY" --timestamp -o runtime \
   Sparkle.framework
 ```
 
@@ -522,16 +523,19 @@ syspolicy_check distribution MyApp.app
 
 ### Dangling Load Command Paths
 
-BY FAR the most common Gatekeeper failure. A Mach-O binary references a library path that does not exist at runtime.
+BY FAR the most common Gatekeeper failure. A Mach-O binary has a load command, usually an `LC_RPATH` entry, whose path does not exist at runtime.
 
-Diagnose with:
+Check every Mach-O image in the bundle, nested frameworks and dylibs included:
 
 ```bash
+# Run-path entries (otool -L does not show these)
+otool -l MyApp.app/Contents/MacOS/MyApp | grep -B 1 -A 2 LC_RPATH
+
+# Library references: look for /usr/local/lib/... or build-directory paths
 otool -L MyApp.app/Contents/MacOS/MyApp
-# Look for absolute paths like /usr/local/lib/... or build-directory paths
 ```
 
-Fix by using `install_name_tool` or `@rpath`-relative paths.
+Remove the bad entries in the build settings, or with `install_name_tool`, then re-sign.
 
 ### Unicode Normalization in Zip Archives
 
@@ -583,4 +587,4 @@ Always test from a clean download, not from your build directory. The build dire
 
 **Forum Posts** (Quinn "The Eskimo!"): Resolving Trusted Execution Problems, Resolving Gatekeeper Problems, The Care and Feeding of Developer ID, --deep Considered Harmful, Testing a Notarised Product, The Pros and Cons of Stapling, Resolving Error 65 When Stapling
 
-**Skills**: sandbox, axiom-security, axiom-shipping
+**Skills**: skills/sandbox-and-file-access.md, axiom-security, axiom-shipping

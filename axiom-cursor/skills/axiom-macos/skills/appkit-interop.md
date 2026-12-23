@@ -44,7 +44,7 @@ let panel = NSOpenPanel()
 panel.allowedContentTypes = [.png]
 panel.begin { response in ... }
 ```
-**Why this fails** SwiftUI's `.fileImporter(isPresented:allowedContentTypes:)` handles single/multi-file picking with content types and works correctly with sandbox entitlements. Drop to NSOpenPanel only when you need `canChooseDirectories`, accessory views, or `canDownloadUbiquitousContents`.
+**Why this fails** SwiftUI's `.fileImporter(isPresented:allowedContentTypes:)` handles single and multiple selection by content type, including folders (`[.directory]`). `.fileDialogURLEnabled(_:)` adds filtering by path or file name. Drop to NSOpenPanel only when you need accessory views, validation before the panel closes, or control over iCloud conflicts and downloads.
 
 ### 3. Creating a new NSHostingView on every cell reuse
 
@@ -110,11 +110,11 @@ Mixing SwiftUI and AppKit?
 
 | Need | SwiftUI equivalent | When AppKit is required |
 |------|-------------------|----------------------|
-| File picking | `.fileImporter` | Directory selection, accessory views, iCloud conflict resolution |
-| Toolbar | `.toolbar` modifier | Item validation, custom views in toolbar, overflow behavior |
+| File picking | `.fileImporter` | Accessory views, validation before the panel closes, iCloud conflict and download control |
+| Toolbar | `.toolbar`, `.toolbar(id:)` for user customization | Delegate-based item validation, centered item groups |
 | Drag destination | `.onDrop`, `Transferable` | NSDraggingDestination for legacy pasteboard types |
-| Text editing | `TextEditor` | NSTextView for rich text, custom input, TextKit 2 |
-| Menu bar | `CommandMenu`, `CommandGroup` | Dynamic menus, `NSHostingMenu`, validateMenuItem |
+| Text editing | `TextEditor` (rich text with an `AttributedString` binding) | NSTextView for custom input handling, direct TextKit 2 access |
+| Menu bar | `CommandMenu`, `CommandGroup` | Existing AppKit main menu (`NSHostingMenu`), `NSMenuDelegate`, `validateMenuItem` |
 | Responder commands | `onCommand`, `copyable` | Custom selectors not in SwiftUI's command set |
 
 ---
@@ -145,7 +145,7 @@ class HueSliderCell: NSSliderCell {
 
 Observation-tracking methods: anything called as part of `NSView.draw(_:)` (incl. `NSCell` draw methods like `drawKnob`/`drawBar`), plus `updateConstraints()`, `layout()`, `updateLayer()`, and the `NSViewController` equivalents. UIKit's list is larger (extends to `UIButton`, `UICollectionViewCell`, …) — see axiom-uikit.
 
-**Availability**: on by default for apps built against the 2026 SDKs and later.
+**Availability**: on by default on macOS 26 and later.
 
 Adopting `@Observable` first also makes later SwiftUI adoption seamless — the same model drives `NSView` drawing and SwiftUI bodies.
 
@@ -239,7 +239,7 @@ HSBColorPicker(model: model)
     .gesture(ForceClickReset(model: model))
 ```
 
-The protocol is macOS-only at macOS 26; the UIKit counterpart `UIGestureRecognizerRepresentable` is covered in axiom-uikit.
+The protocol is macOS-only; the UIKit counterpart `UIGestureRecognizerRepresentable` is covered in axiom-uikit.
 
 ---
 
@@ -377,12 +377,12 @@ struct EditorView: View {
 | `.onMoveCommand` | Arrow keys |
 | `.onExitCommand` | Escape |
 
-### Focus and Full Keyboard Navigation
+### Focus and Keyboard Navigation
 
 - Use `.focusable()` to make non-interactive SwiftUI views participate in keyboard navigation
-- Test with System Settings > Keyboard > Full Keyboard Navigation both on and off
+- Test with System Settings > Keyboard > Keyboard navigation both on and off
 - Use `@FocusState` and `.focused()` for programmatic focus control
-- Some controls are only focusable when Full Keyboard Navigation is enabled
+- Some controls are only focusable when Keyboard navigation is enabled
 
 ---
 
@@ -439,10 +439,10 @@ Pair a `MenuBarExtra(isInserted:)` binding with a Settings `Toggle` so people ca
 SwiftUI's `.toolbar` modifier covers most toolbar needs. Drop to NSToolbar when you need:
 
 - **Item validation** (`validateToolbarItem` for enabling/disabling based on state)
-- **User customization** (`allowsUserCustomization` with persistent layout)
 - **Centered item groups** (`centeredItemIdentifiers`)
 - **Custom item views** beyond what SwiftUI toolbar content supports
-- **Overflow behavior** control
+
+User customization doesn't need NSToolbar: give the toolbar and its items IDs with `.toolbar(id:)` and add `ToolbarCommands()`.
 
 ### Bridging approach
 
@@ -464,10 +464,11 @@ func toolbar(_ toolbar: NSToolbar,
 
 ### Use `.fileImporter` when
 
-- Picking files by content type (UTType)
+- Picking files by content type (UTType), or folders with `[.directory]`
 - Single or multiple file selection
 - Standard file picker UX is sufficient
-- Working within sandbox (`.fileImporter` handles entitlements automatically)
+
+In a sandboxed app, `.fileImporter` still needs a `com.apple.security.files.user-selected` entitlement, and you must call `startAccessingSecurityScopedResource()` on each returned URL and balance it with `stop` (`skills/sandbox-and-file-access.md`).
 
 ```swift
 .fileImporter(isPresented: $showPicker,
@@ -482,17 +483,17 @@ func toolbar(_ toolbar: NSToolbar,
 
 ### Use NSOpenPanel when
 
-- Selecting directories (`canChooseDirectories`)
 - Adding accessory views to the panel
 - Handling iCloud conflicts (`canResolveUbiquitousConflicts`)
 - Downloading ubiquitous content (`canDownloadUbiquitousContents`)
-- Needing panel delegate callbacks for filtering beyond UTType
+- Validating the chosen file's contents before the panel closes (delegate `panel(_:validate:)`); for filtering by path or file name, `.fileDialogURLEnabled(_:)` on `.fileImporter` is enough
 
 ```swift
 let panel = NSOpenPanel()
 panel.canChooseDirectories = true
 panel.canChooseFiles = false
-panel.allowsMultipleSelection = false
+panel.accessoryView = optionsView
+panel.isAccessoryViewDisclosed = true
 panel.begin { response in
     guard response == .OK, let url = panel.url else { return }
     handleDirectory(url)
@@ -524,10 +525,10 @@ When SwiftUI content needs to accept drops from AppKit views using legacy pasteb
 | Stale coordinator bindings | Writes to SwiftUI state ignored | Update coordinator reference in `updateNSView` |
 | Wrapping a bare `NSTextView` | No scrolling; caret jumps to top while typing | Build via `NSTextView.scrollableTextView()`; guard the `string` assignment |
 | Redundant property sets in updateNSView | Unnecessary AppKit view reloads | Compare before setting |
-| Using NSOpenPanel for basic file picks | Unnecessary complexity, sandbox issues | Use `.fileImporter` first |
+| Using NSOpenPanel for basic file picks | Unnecessary complexity | Use `.fileImporter` first |
 | Manual event forwarding | Duplicated or broken input | Let the responder chain work |
 | Missing `.focusable()` on command receivers | `onCommand` modifiers silently ignored | Add `.focusable()` to the view |
-| Forgetting Full Keyboard Navigation testing | Controls unreachable for keyboard users | Test with setting on and off |
+| Not testing with Keyboard navigation | Controls unreachable for keyboard users | Test with setting on and off |
 
 ## Resources
 

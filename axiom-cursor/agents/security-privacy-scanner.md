@@ -119,7 +119,7 @@ Run all 7 existing detection patterns. For every grep match, use Read to verify 
 - `(?i)UserDefaults\.standard\.set.*token`
 
 **Issue**: UserDefaults is unencrypted — accessible via backup extraction and jailbreak
-**Fix**: Keychain with `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`
+**Fix**: Keychain with `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`, or `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` for a token the app reads in the background
 
 ### 4. HTTP URLs / ATS Violations (HIGH/MEDIUM)
 
@@ -181,7 +181,7 @@ Using the Security & Privacy Map from Phase 1 and your domain knowledge, check f
 | Do all network endpoints handling credentials, tokens, or user content use HTTPS (not just "most")? | Mixed-transport leak | One HTTP endpoint transmitting a token is sufficient for credential interception |
 | Is there a Keychain migration path for tokens previously stored in UserDefaults/AppStorage? | Dangling plaintext | Upgrade users still carry plaintext tokens even after the codebase moves to Keychain |
 | Does the app use `@Environment(\.scenePhase)` or UIApplication backgrounding to clear sensitive screens from snapshots? | Screen capture leak | Task switcher snapshot exposes account numbers, messages, credentials |
-| Does the app use `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` for tokens (not `.kSecAttrAccessibleAlways` or `.kSecAttrAccessibleAfterFirstUnlock`)? | Weak Keychain ACL | Tokens accessible before device unlock or restorable via backup |
+| Does the app use `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` for tokens? Flag `kSecAttrAccessibleAlways` and `kSecAttrAccessibleAlwaysThisDeviceOnly` wherever they appear, but `kSecAttrAccessibleAfterFirstUnlock` only when nothing reads the token in the background | Weak Keychain ACL | `Always` tokens are readable before the first unlock, `AfterFirstUnlock` tokens while the device is locked; without `ThisDeviceOnly` they can also move to another device through an encrypted backup |
 | If the app sends analytics or crash reports, are user identifiers hashed/anonymized before leaving the device? | PII exfiltration | Third-party analytics receive raw user IDs; violates privacy nutrition label claims |
 
 Require evidence from the Phase 1 map — don't speculate without reading the code.
@@ -228,7 +228,7 @@ Cross-auditor overlap notes:
 ```
 
 Scoring:
-- **HARDENED**: 0 CRITICAL, 0 hardcoded credentials, Privacy Manifest complete or N/A, all tokens in Keychain with `.whenUnlockedThisDeviceOnly`, HTTPS everywhere, privacy-leveled logging, export compliance declared or N/A
+- **HARDENED**: 0 CRITICAL, 0 hardcoded credentials, Privacy Manifest complete or N/A, all tokens in Keychain with no weak Keychain ACL (Phase 3), HTTPS everywhere, privacy-leveled logging, export compliance declared or N/A
 - **GAPS**: No CRITICAL but HIGH issues present (partial manifest coverage, one HTTP endpoint for non-auth traffic, weak Keychain ACL, missing SSL pinning on payment endpoint)
 - **VULNERABLE**: Any CRITICAL — hardcoded credentials / missing manifest / ATT without description / missing usage descriptions / tokens in plaintext + HTTP
 

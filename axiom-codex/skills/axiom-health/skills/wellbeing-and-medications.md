@@ -6,7 +6,7 @@ Use when:
 - Reading or writing State of Mind samples (mood and emotion logging)
 - Integrating the HealthKit Medications API — concepts, tracked medications, dose events
 - Logging symptoms associated with medications
-- Understanding the per-object authorization model for medications (different from every other HealthKit type)
+- Understanding the per-object authorization model for medications (only vision prescriptions work the same way)
 
 #### Related Skills
 
@@ -17,7 +17,7 @@ Use when:
 
 ## Why Both Live Here
 
-State of Mind (mental wellbeing) and the Medications API are high-salience categories. Both can reveal mental-health, reproductive-health, HIV, or oncology diagnoses. Apple groups them together under "sensitive health data," and both demand extra care in authorization, UI, and privacy disclosures.
+State of Mind (mental wellbeing) and the Medications API are high-salience categories. Both can reveal mental-health, reproductive-health, HIV, or oncology diagnoses, so both demand extra care in authorization, UI, and privacy disclosures.
 
 ## State of Mind
 
@@ -30,7 +30,7 @@ State of Mind (mental wellbeing) and the Medications API are high-salience categ
 | `labels` | `[HKStateOfMind.Label]` | 38 emotion labels (happy, anxious, grateful, etc.) — multiple allowed |
 | `associations` | `[HKStateOfMind.Association]` | 18 life-area tags (work, family, fitness, etc.) — multiple allowed |
 
-A derived `valenceClassification: HKStateOfMind.ValenceClassification` bucket (7 cases from `veryUnpleasant` to `veryPleasant`) is available via `init(valence:)`.
+Every sample also has a derived `valenceClassification: HKStateOfMind.ValenceClassification` (7 cases from `veryUnpleasant` to `veryPleasant`). To classify a value that isn't on a sample yet, use the failable `ValenceClassification(valence:)`.
 
 ### Recording a sample
 
@@ -72,7 +72,7 @@ let results: [HKStateOfMind] = try await descriptor.result(for: store)
 
 ### Aggregating Valence Correctly
 
-**Common bug:** naively averaging valence across a mix of negative and positive values gives a misleading "average mood." Apple's canonical pattern (WWDC 2024-10109) shifts the range to `[0, 2]` first:
+To show an average as a percentage, shift the range from `[-1, 1]` to `[0, 2]` first (WWDC 2024-10109). Return early when `results` is empty, because `Int` of the resulting NaN traps:
 
 ```swift
 let adjusted = results.map { $0.valence + 1.0 }                 // [0, 2]
@@ -81,13 +81,15 @@ let averageAdjusted = totalAdjusted / Double(adjusted.count)
 let percent = Int(100.0 * averageAdjusted / 2.0)                // 0..100
 ```
 
-Without the shift, one +0.8 day and one –0.8 day average to 0 (neutral), misrepresenting two emotionally-intense days as flat.
+**The shift only changes the scale; opposite moods still cancel.** One +0.8 day and one -0.8 day average to 0 before the shift and to 50% after it, and both read as neutral for two emotionally intense days. Show the spread next to any average: the minimum and maximum, or a count per `valenceClassification`.
 
 ### SwiftUI Authorization Modifier
 
 HealthKitUI provides a declarative request modifier tied to a trigger:
 
 ```swift
+import SwiftUI
+import HealthKit
 import HealthKitUI
 
 struct MoodView: View {
@@ -183,14 +185,40 @@ Key properties:
 - `doseQuantity: Double?` — actual amount taken (a `Double` paired with `unit` below, **not** an `HKQuantity`)
 - `unit: HKUnit`
 
-## Per-Object Authorization (Medications-Specific)
+## Per-Object Authorization for Medications
 
-**This is the biggest departure from normal HealthKit.** Medications do not use the familiar per-type authorization sheet. Instead, the user authorizes your app medication-by-medication, inside the Health app.
+**This is the biggest departure from normal HealthKit.** Medications do not use the familiar per-type authorization sheet. Your app asks for the medication *type*, and the system shows a sheet listing the user's medications so they can choose which ones to share.
+
+```swift
+import SwiftUI
+import HealthKit
+import HealthKitUI
+
+struct MedicationsView: View {
+    @State private var triggerAuth = false
+    let store = HKHealthStore()
+
+    var body: some View {
+        Button("Choose medications to share") { triggerAuth = true }
+            .healthDataAccessRequest(
+                store: store,
+                objectType: HKObjectType.userAnnotatedMedicationType(),
+                trigger: triggerAuth
+            ) { result in
+                // Result<Bool, Error>: success means the request ran, not that anything was shared.
+            }
+    }
+}
+```
+
+Outside SwiftUI, and on watchOS where that modifier is unavailable, call `try await store.requestPerObjectReadAuthorization(for: HKObjectType.userAnnotatedMedicationType(), predicate: nil)`.
 
 Consequences:
 
-- You cannot request medication access via the normal `requestAuthorization` sheet — it will not appear.
-- When a user adds a new medication in Health, Apple presents a per-app toggle inline. Your app is not notified; on next query, the new medication just appears.
+- Don't pass medication types to `requestAuthorization(toShare:read:)`. It fails with `HKError.errorInvalidArgument`.
+- The sheet appears every time you request, even if the user has already answered. Query first, and request only when the user wants to change what they share.
+- Authorizing a medication also authorizes its dose events. Don't request those separately.
+- Once your app has requested access, the Health app offers a switch to share each newly added medication with it. You do nothing; the medication appears in your next query.
 - You cannot know which medications the user has but denied access to. From your app's point of view, denied medications simply do not exist.
 - Use `HKObjectType.userAnnotatedMedicationType().requiresPerObjectAuthorization()` to branch if needed (`requiresPerObjectAuthorization` is an `HKObjectType` instance method; get the type via the `HKObjectType.userAnnotatedMedicationType()` factory, not a bare `HKUserAnnotatedMedicationType()` init).
 
@@ -211,21 +239,20 @@ let symptomMap: [String: [SymptomModel]] = [
 ]
 ```
 
-Symptoms themselves are ordinary `HKCategorySample`:
+Symptoms themselves are ordinary `HKCategorySample`. Most take an `HKCategoryValueSeverity`:
 
 ```swift
-enum SymptomIntensity: Int {
-    case none = 0, mild, moderate, severe, extreme
-}
-
+let now = Date()
 let sample = HKCategorySample(
     type: HKCategoryType(.headache),
-    value: SymptomIntensity.moderate.rawValue,
-    start: .now,
-    end: .now
+    value: HKCategoryValueSeverity.moderate.rawValue,
+    start: now,
+    end: now
 )
 try await store.save(sample)
 ```
+
+**Don't save your own enum's raw values.** `HKCategoryValueSeverity` runs `.unspecified` = 0, `.notPresent` = 1, `.mild` = 2, `.moderate` = 3, `.severe` = 4. A custom `none = 0, mild, moderate…` scale compiles, but its "moderate" (2) is stored as mild. Map each UI level to an `HKCategoryValueSeverity` case. Some symptoms use another value type (`HKCategoryValuePresence`, for example); the comment beside each identifier in `HKTypeIdentifiers.h` names it.
 
 ## Reproductive Health — Menopausal State `OS27`
 
@@ -234,24 +261,27 @@ HealthKit adds a menopausal-state category (`HKCategoryTypeIdentifierMenopausalS
 ```swift
 @available(anyAppleOS 27, *)
 func logMenopausalState(_ store: HKHealthStore) async throws {
+    let date = Date()
     let sample = HKCategorySample(
         type: HKCategoryType(.menopausalState),
         value: HKCategoryValueMenopausalState.perimenopause.rawValue,
-        start: .now,
-        end: .now
+        start: date,
+        end: date
     )
     try await store.save(sample)
 }
 ```
 
-The three values are `.menopause`, `.perimenopause`, and `.none`. `HKCategoryValueMenopausalState` conforms to `HKCategoryValuePredicateProviding`, so you can filter category queries by value directly. (Note: the `HKCategoryValueVaginalBleeding` category is not new in 27 — don't gate it on `OS27`.)
+**Start and end must be the same date**, or the save fails. Passing `.now` twice gives two slightly different dates, so store the date once.
+
+The three values are `.menopause`, `.perimenopause`, and `.none`. `.none` means the person confirmed neither state; it does not mean missing data. `HKCategoryValueMenopausalState` conforms to `HKCategoryValuePredicateProviding`, so you can filter category queries by value directly. (Note: the `HKCategoryValueVaginalBleeding` category is not new in 27 — don't gate it on `OS27`.)
 
 ## Info.plist
 
-Both State of Mind and Medications require the same keys as any HealthKit feature:
+State of Mind and Medications use the same keys as any HealthKit feature:
 
-- `NSHealthShareUsageDescription`
-- `NSHealthUpdateUsageDescription`
+- `NSHealthShareUsageDescription` – reading either one
+- `NSHealthUpdateUsageDescription` – saving State of Mind or symptom samples (medications are read-only, so they don't need it)
 
 Write purpose strings that honestly describe why the app needs mental-health or medication data. These categories are the most likely to trigger user denial or App Review scrutiny.
 
@@ -259,11 +289,12 @@ Write purpose strings that honestly describe why the app needs mental-health or 
 
 | Mistake | Fix |
 |---|---|
-| Averaging raw valence across a mix of negative and positive days | Shift to `[0, 2]` by `valence + 1.0` before averaging, then rescale to `[0, 100]`. |
-| Trying to request medication access via `requestAuthorization` | Medications use per-object authorization managed inside the Health app. The normal sheet does nothing for medication types. |
+| Showing only an average across very good and very bad days | They cancel to neutral, on the raw scale and as a percentage. Show the range or a count per `valenceClassification` too. |
+| Trying to request medication access via `requestAuthorization` | It fails with `errorInvalidArgument`. Use `healthDataAccessRequest(store:objectType:…)` or `requestPerObjectReadAuthorization(for:predicate:)`. |
+| Saving a symptom with a custom enum's raw value | The scale doesn't match `HKCategoryValueSeverity`, so the wrong severity is stored. Save `HKCategoryValueSeverity` raw values. |
 | Expecting a framework API linking symptoms to medications | There isn't one. Apple's sample uses an RxNorm → symptom-list dictionary client-side. |
-| Assuming the Health app "one mood per day" rule reflects the framework | Daily mood samples can be saved multiple times per day via the API. The Health app UI shows one, but your data model can differ. |
-| Requesting every `HKStateOfMind.Label` and `.Association` up front | Request the minimum set for your feature. Broad requests feel invasive for mental-health data. |
+| Assuming one `.dailyMood` sample per day | Nothing in the API documents that limit, and other apps can write too. Handle several samples for the same day. |
+| Trying to request access per `Label` or `Association` | Authorization covers `stateOfMindType()` as a whole. Labels and associations are filters for your query, not permissions. |
 | Displaying raw valence numbers to users | Users understand emotional language, not `-0.2 to 0.8`. Map to the 7-bucket `ValenceClassification` or emoji. |
 | Failing to treat denied medication reads as "no data" | Per privacy design, denials are invisible; empty queries must render as empty states, not errors. |
 
@@ -271,6 +302,6 @@ Write purpose strings that honestly describe why the app needs mental-health or 
 
 **WWDC**: 2024-10109, 2025-321
 
-**Docs**: /healthkit/hkstateofmind, /healthkit/hkmedicationconcept, /healthkit/hkuserannotatedmedication, /healthkit/hkmedicationdoseevent, /healthkit/hkclinicalcoding, /healthkit/hkuserannotatedmedicationquerydescriptor, /healthkit/logging-symptoms-associated-with-a-medication, /healthkit/visualizing-healthkit-state-of-mind-in-visionos, /healthkit/recording-and-querying-menopausal-state, /healthkitui/healthdataaccessrequest(store:sharetypes:readtypes:trigger:completion:)
+**Docs**: /healthkit/hkstateofmind, /healthkit/hkmedicationconcept, /healthkit/hkuserannotatedmedication, /healthkit/hkmedicationdoseevent, /healthkit/hkclinicalcoding, /healthkit/hkuserannotatedmedicationquerydescriptor, /healthkit/logging-symptoms-associated-with-a-medication, /healthkit/visualizing-healthkit-state-of-mind-in-visionos, /healthkit/recording-and-querying-menopausal-state, /swiftui/view/healthdataaccessrequest(store:sharetypes:readtypes:trigger:completion:), /swiftui/view/healthdataaccessrequest(store:objecttype:predicate:trigger:completion:), /healthkit/hkhealthstore/requestperobjectreadauthorization(for:predicate:completion:)
 
 **Skills**: axiom-health (fundamentals, authorization-and-privacy, queries, sync-and-background)

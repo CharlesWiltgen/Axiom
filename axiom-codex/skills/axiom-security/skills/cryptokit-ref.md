@@ -66,9 +66,9 @@ let digest = hasher.finalize()  // SHA256Digest
 
 ### HashFunction Protocol
 
-All hash types conform to `HashFunction` with: `byteCount`, `blockByteCount`, `init()`, `update(data:)`, `update(bufferPointer:)`, `finalize()`, and `hash(data:)`.
+All hash types conform to `HashFunction` with: `blockByteCount`, `init()`, `update(data:)`, `update(bufferPointer:)`, `finalize()`, and `hash(data:)`. The concrete types also have a static `byteCount`, but the protocol doesn't: in generic code use `H.Digest.byteCount`.
 
-Digest conforms to `Sequence` (of `UInt8`), supports constant-time `==`, and converts to `Data(digest)` or `Array(digest)`. `description` returns hex string.
+Digest conforms to `Sequence` (of `UInt8`), supports constant-time `==`, and converts to `Data(digest)` or `Array(digest)`. `description` is human-readable text (swift-crypto prints `SHA256 digest: <hex>`), not bare hex; format the bytes as shown above.
 
 ---
 
@@ -82,7 +82,7 @@ let key = SymmetricKey(size: SymmetricKeySize(bitCount: 512))   // Custom size
 let key = SymmetricKey(data: existingKeyData)                   // From existing material
 
 key.bitCount                                  // Key size in bits
-key.withUnsafeBytes { bytes in /* ... */ }    // Only way to access raw bytes
+key.withUnsafeBytes { bytes in /* ... */ }    // Raw bytes; OS27 adds key.bytes (RawSpan)
 ```
 
 ### HMAC Generation and Verification
@@ -140,7 +140,7 @@ let plaintext = try AES.GCM.open(sealedBox, using: key, authenticating: associat
 For hot paths that must avoid a heap `Data` copy of the plaintext, 27 adds **in-place** AEAD over `MutableRawSpan` — encrypt/decrypt within your own buffer, no `SealedBox` allocation. Identical shape on `ChaChaPoly`.
 
 ```swift
-if #available(iOS 27, *) {
+if #available(anyAppleOS 27, *) {
     // `buffer` (MutableRawSpan) holds plaintext on entry, ciphertext on return.
     try AES.GCM.seal(inPlace: &buffer, using: key, nonce: nonce,
                      authenticating: aad, tag: &tagOut)   // seal WRITES tag (inout OutputRawSpan)
@@ -151,7 +151,7 @@ if #available(iOS 27, *) {
 
 - **Nonce-from-bytes constraints differ and look identical.** `AES.GCM.Nonce(copying:)` throws if the input is **< 12 bytes**; `ChaChaPoly.Nonce(copying:)` throws if it is **≠ 12 bytes**. Easy to swap and get wrong.
 - **`SymmetricKey.init(copyingWithZeroing: inout MutableRawSpan)` wipes the source** key material after copying — a zeroization primitive with no `Data`-based equivalent. `SymmetricKey.bytes` exposes the key as a `RawSpan`.
-- **Split availability within CryptoKit — do not blanket-gate.** `seal/open(inPlace:)`, `SymmetricKey.bytes`, `SymmetricKey.init(copyingWithZeroing:)`, the `Nonce.init(copying:)` overloads, and the HMAC/HKDF span overloads need `@available(iOS 27, *)`. But `SymmetricKey.init(copying: RawSpan)` and `HashFunction.update(bytes:)` / `.hash(bytes:)` (every SHA2/SHA3 plus `Insecure.MD5`/`SHA1`) are long-standing — **no guard**.
+- **Split availability within CryptoKit — do not blanket-gate.** `seal/open(inPlace:)`, `SymmetricKey.bytes`, `SymmetricKey.init(copyingWithZeroing:)`, the `Nonce.init(copying:)` overloads, and the HMAC/HKDF span overloads need `@available(anyAppleOS 27, *)`. But `SymmetricKey.init(copying: RawSpan)` and `HashFunction.update(bytes:)` / `.hash(bytes:)` (every SHA2/SHA3 plus `Insecure.MD5`/`SHA1`) are compiled into your app, so they build with Xcode 27 and run on OS 26 — **no guard**.
 
 ### AES-GCM SealedBox Construction
 
@@ -222,10 +222,10 @@ let privateKey = Curve25519.KeyAgreement.PrivateKey()   // Random
 let privateKey = P256.KeyAgreement.PrivateKey()          // Random
 let privateKey = P256.KeyAgreement.PrivateKey(compactRepresentable: true)
 
-// From serialized representations
+// From serialized representations (Curve25519 has only rawRepresentation)
 let privateKey = try P256.KeyAgreement.PrivateKey(rawRepresentation: rawData)
-let privateKey = try P256.KeyAgreement.PrivateKey(derRepresentation: derData)
-let privateKey = try P256.KeyAgreement.PrivateKey(pemRepresentation: pemString)
+let privateKey = try P256.KeyAgreement.PrivateKey(derRepresentation: derData)    // NIST only
+let privateKey = try P256.KeyAgreement.PrivateKey(pemRepresentation: pemString)  // NIST only
 let privateKey = try P256.KeyAgreement.PrivateKey(x963Representation: x963Data)  // NIST only
 ```
 
@@ -234,8 +234,8 @@ let privateKey = try P256.KeyAgreement.PrivateKey(x963Representation: x963Data) 
 ```swift
 let publicKey = privateKey.publicKey
 publicKey.rawRepresentation              // Data (all curves)
-publicKey.derRepresentation              // Data — SubjectPublicKeyInfo (all curves)
-publicKey.pemRepresentation              // String (all curves)
+publicKey.derRepresentation              // Data — SubjectPublicKeyInfo (NIST only)
+publicKey.pemRepresentation              // String (NIST only)
 publicKey.x963Representation             // Data — uncompressed point (NIST only)
 publicKey.compactRepresentation          // Data? (NIST only)
 publicKey.compressedRepresentation       // Data (NIST only)
@@ -283,8 +283,8 @@ let privateKey = P256.Signing.PrivateKey()
 let privateKey = Curve25519.Signing.PrivateKey()
 
 // Same representation constructors as KeyAgreement keys:
-// init(rawRepresentation:), init(derRepresentation:),
-// init(pemRepresentation:), init(x963Representation:) for NIST curves
+// init(rawRepresentation:) for all curves; init(derRepresentation:),
+// init(pemRepresentation:), init(x963Representation:) for NIST curves only
 ```
 
 ### Sign and Verify
@@ -313,13 +313,13 @@ signature.rawRepresentation  // Data — r || s concatenated
 let sig = try P256.Signing.ECDSASignature(derRepresentation: derData)
 let sig = try P256.Signing.ECDSASignature(rawRepresentation: rawData)
 
-// Curve25519 — raw bytes only (64 bytes, no DER)
-signature.rawRepresentation
+// Curve25519 — signature(for:) returns the 64 raw bytes as Data: no signature type, no DER
+let edSignature: Data = try Curve25519.Signing.PrivateKey().signature(for: data)
 ```
 
 ### Cross-Platform Encoding
 
-Use `derRepresentation` when exchanging signatures with non-CryptoKit systems (OpenSSL, Java, Go). Use `rawRepresentation` for CryptoKit-to-CryptoKit or when wire size matters (DER adds 6-8 bytes overhead).
+Match the verifier. Use `derRepresentation` for OpenSSL, Java, and Go's `ecdsa.VerifyASN1`. Use `rawRepresentation` for .NET's `ECDsa` (its default), WebCrypto, JWT (ES256), CryptoKit-to-CryptoKit, or when wire size matters (DER typically adds 6-8 bytes for P256).
 
 ---
 
@@ -364,7 +364,7 @@ publicKey.rawRepresentation                // Data
 
 // Private key
 privateKey.seedRepresentation              // Data (compact seed)
-privateKey.integrityCheckedRepresentation  // Data (seed + SHA3-256 hash)
+privateKey.integrityCheckedRepresentation  // Data (seed + hash of the public key)
 
 // Reconstruct
 let pk = try MLKEM768.PrivateKey(seedRepresentation: seedData, publicKey: publicKey)
@@ -376,7 +376,7 @@ let pk = try MLKEM768.PrivateKey(integrityCheckedRepresentation: data)
 When a KEM private key will decapsulate exactly once, `OneTimePrivateKey` is a **faster** single-use variant — Apple: "can only decapsulate once but it does so faster." `MLKEM768`, `MLKEM1024`, and `XWingMLKEM768X25519` each expose one.
 
 ```swift
-if #available(iOS 27, *) {
+if #available(anyAppleOS 27, *) {
     let privateKey = try MLKEM768.OneTimePrivateKey.generate()
     send(privateKey.publicKey)                            // sender encapsulates against this
     let shared = try privateKey.decapsulate(encapsulated) // `encapsulated: Data` from sender; consumes the key
@@ -539,7 +539,7 @@ let exported = try recipient.exportSecret(context: ctx, outputByteCount: 32)
 
 ### Additional Modes
 
-Both Sender and Recipient accept optional authentication and PSK parameters:
+With Curve25519 and NIST keys, Sender and Recipient accept optional authentication and PSK parameters. X-Wing keys support base mode only:
 
 ```swift
 // Authenticated mode — proves sender identity
@@ -561,7 +561,7 @@ var recipient = try HPKE.Recipient(
 ### HPKE Error Types
 
 ```swift
-HPKE.Errors.inconsistentParameters          // Ciphersuite/key mismatch
+HPKE.Errors.inconsistentParameters          // Sender/Recipient init parameters conflict
 HPKE.Errors.inconsistentCiphersuiteAndKey   // Key type doesn't match KEM
 HPKE.Errors.exportOnlyMode                  // Seal/open called in export-only mode
 HPKE.Errors.inconsistentPSKInputs           // PSK and PSK ID must both be provided or neither
@@ -580,7 +580,7 @@ Hardware-backed key storage. Keys never leave the Secure Enclave chip. Device-bo
 ### Availability Check
 
 ```swift
-SecureEnclave.isAvailable  // false on Simulator, true on devices with SE
+SecureEnclave.isAvailable  // whether the device supports SE access; unreliable in Simulator, so test on a device
 ```
 
 ### Supported Key Types
@@ -667,7 +667,8 @@ let macKey = HKDF<SHA256>.expand(pseudoRandomKey: prk, info: Data("mac".utf8), o
 ```swift
 CryptoKitError.incorrectKeySize          // Key size doesn't match algorithm
 CryptoKitError.incorrectParameterSize    // Parameter size invalid
-CryptoKitError.authenticationFailure     // GCM/ChaCha tag verification failed, HMAC mismatch
+CryptoKitError.authenticationFailure     // Tag verification failed (HMAC and signature checks return Bool instead)
+CryptoKitError.invalidParameter          // Parameter invalid
 CryptoKitError.underlyingCoreCryptoError(error:)  // Low-level failure
 CryptoKitError.wrapFailure              // AES key wrap failed
 CryptoKitError.unwrapFailure            // AES key unwrap failed
@@ -681,6 +682,7 @@ CryptoKitASN1Error.invalidASN1IntegerEncoding   // Bad integer encoding
 CryptoKitASN1Error.truncatedASN1Field           // Data ends prematurely
 CryptoKitASN1Error.invalidFieldIdentifier       // Unknown ASN.1 tag
 CryptoKitASN1Error.unexpectedFieldType          // Wrong ASN.1 type
+CryptoKitASN1Error.unsupportedFieldLength       // Field length encoding unsupported
 CryptoKitASN1Error.invalidObjectIdentifier      // Bad OID
 CryptoKitASN1Error.invalidPEMDocument           // PEM header/footer or Base64 invalid
 ```
@@ -716,11 +718,11 @@ import Crypto  // swift-crypto package
 
 ### API Parity
 
-Everything maps 1:1 except `SecureEnclave.*` (requires Apple hardware). Hashing, HMAC, AES-GCM, ChaChaPoly, ECDH, ECDSA/EdDSA, ML-KEM, ML-DSA, X-Wing, HPKE, HKDF, and AES Key Wrap are all available cross-platform.
+swift-crypto covers most of CryptoKit, but not `SecureEnclave.*` (requires Apple hardware). Hashing, HMAC, AES-GCM, ChaChaPoly, ECDH, ECDSA/EdDSA, ML-KEM, ML-DSA, X-Wing, HPKE, HKDF, and AES Key Wrap are all available cross-platform. The version matters: SHA-3, ML-KEM, ML-DSA and X-Wing need 4.0, and the `OS27` span and one-time-key APIs need 5.0 (Swift 6.2).
 
 ```swift
 // Package.swift
-.package(url: "https://github.com/apple/swift-crypto.git", from: "3.0.0")
+.package(url: "https://github.com/apple/swift-crypto.git", from: "5.0.0")
 // Target: .product(name: "Crypto", package: "swift-crypto")
 ```
 
@@ -728,8 +730,8 @@ Everything maps 1:1 except `SecureEnclave.*` (requires Apple hardware). Hashing,
 
 ## Resources
 
-**WWDC**: 2019-709, 2024-10120
+**WWDC**: 2019-709, 2025-314
 
-**Docs**: /cryptokit, /cryptokit/performing-common-cryptographic-operations, /security/certificate-key-and-trust-services/keys/storing-keys-in-the-secure-enclave
+**Docs**: /cryptokit, /cryptokit/performing-common-cryptographic-operations, /cryptokit/storing-cryptokit-keys-in-the-keychain, /security/protecting-keys-with-the-secure-enclave
 
 **Skills**: axiom-security (skills/cryptokit.md)

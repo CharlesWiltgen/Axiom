@@ -1303,7 +1303,7 @@ navigationController?.pushViewController(hostingController, animated: true)
 - `UIHostingController` owns the SwiftUI view's lifecycle — don't store the root view separately
 - Use `sizingOptions: .intrinsicContentSize` when embedding as a child for correct Auto Layout sizing
 - For sheets: `hostingController.modalPresentationStyle = .pageSheet` works naturally
-- SwiftUI environment doesn't bridge automatically — inject dependencies through the root view's initializer
+- Custom SwiftUI environment values don't bridge automatically — inject dependencies through the root view's initializer, or bridge the key with `UITraitBridgedEnvironmentKey`
 
 ## UIViewControllerRepresentable — UIKit Inside SwiftUI
 

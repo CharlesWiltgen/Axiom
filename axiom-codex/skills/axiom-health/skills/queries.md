@@ -23,7 +23,7 @@ Use when:
 
 ## The Query Decision
 
-HealthKit has nine query types. For most reads, you need exactly one of three:
+HealthKit has more than a dozen `HKQuery` subclasses. For most reads, you need exactly one of three:
 
 ```dot
 digraph query_decision {
@@ -55,13 +55,13 @@ The callback-based query classes (`HKSampleQuery`, `HKStatisticsQuery`, `HKStati
 |---|---|---|
 | `HKSampleQuery` | `HKSampleQueryDescriptor<Sample>` | `[Sample]` |
 | `HKStatisticsQuery` | `HKStatisticsQueryDescriptor` | `HKStatistics?` |
-| `HKStatisticsCollectionQuery` | `HKStatisticsCollectionQueryDescriptor` | `Result` (wraps `HKStatisticsCollection`) |
+| `HKStatisticsCollectionQuery` | `HKStatisticsCollectionQueryDescriptor` | `HKStatisticsCollection` (streaming `results(for:)` yields `Result`, whose `statisticsCollection` holds it) |
 
 Why descriptors win:
 - `async throws` result APIs — no completion-handler callback pyramids.
 - Automatic cleanup — one-shot descriptors need no `healthStore.stop(query)`.
 - Generic typing (`HKSampleQueryDescriptor<HKQuantitySample>`) catches wrong-type bugs at compile time.
-- `Sendable` conformance suits Swift 6 strict concurrency.
+- No escaping `@Sendable` handler, so Swift 6 needs no hop to hand results back to your actor. `HKSampleQueryDescriptor` and `HKAnchoredObjectQueryDescriptor` are also `Sendable`; the two statistics descriptors are not, so build them where you run them.
 
 ## Canonical Patterns
 
@@ -214,15 +214,15 @@ func recordBodyMass(kg: Double) async throws {
 **Save rules:**
 
 - `save(_:)` and `save(_:withCompletion:)` both accept a single `HKObject` or an `[HKObject]`. Batch when saving many — one transaction is much faster.
-- Prefer minute-or-less granularity for active data. Apple: *"Avoid samples 24+ hours long. Workouts benefit from minute-or-less granularity; daily counts work well at hourly intervals."*
+- Match sample length to the activity (*Saving data to HealthKit*): a minute or less per sample during a workout, an hour or less for data like daily step counts, and never 24 hours or longer.
 - Samples are immutable once saved. To correct a value, delete the old sample and save a new one.
-- Writes throw on authorization errors. Don't trust `authorizationStatus(for:)` — attempt the save and handle the error (see `authorization-and-privacy.md`).
+- Writes throw on authorization errors. `authorizationStatus(for:)` reports write permission only, and in a Guest User session it can say authorized when the save will fail, so always handle the save's error (see `authorization-and-privacy.md`).
 
 ## Threading
 
 > "All queries run on an anonymous background queue." — Apple, *Reading data from HealthKit*
 
-Callback-based query handlers run on private background queues. The async descriptor methods inherit the caller's actor context — if you call `try await descriptor.result(for: store)` from a `@MainActor` function, you stay on main. This is one more reason to prefer descriptors.
+Callback-based query handlers run on private background queues. With the async descriptors the query still runs off your actor, but your code resumes on it: after `try await descriptor.result(for: store)` in a `@MainActor` function you are back on main and can update UI directly. This is one more reason to prefer descriptors.
 
 ## Performance Caveat
 
@@ -230,7 +230,7 @@ Callback-based query handlers run on private background queues. The async descri
 
 Always set a `limit:` or a date-range predicate. Avoid `HKObjectQueryNoLimit` except when you know the scope is bounded (for example, samples written by your own app in a known window).
 
-For bulk processing of all historical samples, use `HKAnchoredObjectQueryDescriptor` with pagination (see `sync-and-background.md`) — not an unlimited sample query.
+For bulk processing of all historical samples, page with `HKAnchoredObjectQueryDescriptor` rather than running an unlimited sample query: pass a `limit:`, feed each result's `newAnchor` into the next descriptor, and stop when `addedSamples` and `deletedObjects` are both empty.
 
 ## Common Mistakes
 
@@ -242,8 +242,7 @@ For bulk processing of all historical samples, use `HKAnchoredObjectQueryDescrip
 | Running an unbounded `HKSampleQueryDescriptor` without a limit | Can return thousands of samples and blow memory. Always set `limit:` or predicate by date. |
 | Treating an empty result as an error | Empty can mean denied reads (by design — see `authorization-and-privacy.md`) or genuinely no data. Render an honest empty state. |
 | Forgetting to call `stop` on a callback-based collection query with `statisticsUpdateHandler` set | Long-running callback queries leak until stopped. Prefer the async `results(for:)` streaming descriptor and cancel via `Task.cancel()`. |
-| Saving samples without `HKMetadataKeyWasUserEntered` when appropriate | Apple uses this metadata for Journal-app suggestions and for source distinction. Set it for manually-entered data. |
-| Querying without a start/end predicate and hoping `limit:` saves you | `limit:` caps the returned array, but the system still scans the matching range. Always narrow with date predicates for efficiency. |
+| Saving samples without `HKMetadataKeyWasUserEntered` when appropriate | The key records whether the user typed the value in, so other apps can tell it from a sensor reading. Set it for manually-entered data. |
 
 ## Resources
 

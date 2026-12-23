@@ -43,7 +43,7 @@ Use when you have a `UIView` subclass (MKMapView, WKWebView, custom drawing view
 
 ```
 makeUIView(context:)         → Called ONCE. Create and configure the view.
-updateUIView(_:context:)     → Called on EVERY SwiftUI state change. Patch, don't recreate.
+updateUIView(_:context:)     → Called for every SwiftUI change that affects this view. Patch, don't recreate.
 dismantleUIView(_:coordinator:) → Called when removed from hierarchy. Clean up observers/timers.
 ```
 
@@ -60,11 +60,20 @@ struct MapView: UIViewRepresentable {
     }
 
     func updateUIView(_ map: MKMapView, context: Context) {
-        // ✅ Guard: only update if region actually changed
-        if map.region.center.latitude != region.center.latitude
-            || map.region.center.longitude != region.center.longitude {
+        // ✅ Guard: compare with the last value applied, not map.region. MapKit adjusts
+        // the region to fit the view, and the user moves it by panning.
+        let value = [region.center.latitude, region.center.longitude,
+                     region.span.latitudeDelta, region.span.longitudeDelta]
+        if context.coordinator.applied != value {
+            context.coordinator.applied = value
             map.setRegion(region, animated: true)
         }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    class Coordinator: NSObject, MKMapViewDelegate {
+        var applied: [Double] = []
     }
 
     static func dismantleUIView(_ map: MKMapView, coordinator: Coordinator) {
@@ -93,6 +102,7 @@ struct SearchField: UIViewRepresentable {
     }
 
     func updateUIView(_ bar: UISearchBar, context: Context) {
+        context.coordinator.parent = self  // Keep the coordinator's copy current
         bar.text = text  // SwiftUI → UIKit
     }
 
@@ -120,21 +130,21 @@ struct SearchField: UIViewRepresentable {
 
 ## Layout Property Warning
 
-SwiftUI owns the layout of representable views. **Never modify `center`, `bounds`, `frame`, or `transform`** on the wrapped UIView — this is undefined behavior per Apple documentation. SwiftUI sets these properties during its layout pass. If you need custom sizing, override `intrinsicContentSize` on the UIView or use `sizeThatFits(_:)`.
+SwiftUI owns the layout of representable views. **Never modify `center`, `bounds`, `frame`, or `transform`** on the wrapped UIView — this is undefined behavior per Apple documentation. SwiftUI sets these properties during its layout pass. If you need custom sizing, override `intrinsicContentSize` on the UIView or implement the representable's `sizeThatFits(_:uiView:context:)`.
 
 ## Coordinator Pattern
 
 The Coordinator is a reference type (`class`) that:
 1. Acts as the delegate/data source for the UIKit view
-2. Holds a reference to the parent `UIViewRepresentable` struct
+2. Holds a copy of the parent `UIViewRepresentable` struct, which goes stale unless `updateUIView` assigns `context.coordinator.parent = self`
 3. Bridges UIKit callbacks back to SwiftUI `@Binding` properties
 
 `makeCoordinator()` is **optional** — omit it when the UIKit view needs no delegate callbacks or UIKit→SwiftUI communication (e.g., a static display-only view).
 
-**Why not closures?** Closures capture `self` and create retain cycles. The Coordinator pattern gives you a stable reference type that SwiftUI manages.
+**Why not closures?** A closure set up in `makeUIView` captures that moment's copy of the struct, so it never sees later property values. The Coordinator pattern gives you a stable reference type that SwiftUI manages.
 
 ```swift
-// ❌ Closure-based: retain cycle risk, no delegate protocol support
+// ❌ The struct as target: no Objective-C selectors, no delegate protocol support
 func makeUIView(context: Context) -> UITextField {
     let field = UITextField()
     field.addTarget(self, action: #selector(textChanged), for: .editingChanged) // Won't compile — self is a struct
@@ -169,7 +179,7 @@ WrappedLabel(text: "Hello")
     .fixedSize()  // Uses intrinsicContentSize
 ```
 
-Override `sizeThatFits(_:)` for custom size proposals:
+Implement `sizeThatFits(_:uiView:context:)` for custom size proposals:
 
 ```swift
 struct WrappedLabel: UIViewRepresentable {
@@ -187,7 +197,8 @@ struct WrappedLabel: UIViewRepresentable {
 
     // Custom size proposal — SwiftUI calls this during layout
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UILabel, context: Context) -> CGSize? {
-        let width = proposal.width ?? UIView.layoutFittingCompressedSize.width
+        // No width (`.fixedSize()`) or an infinite one: use the text's natural size
+        guard let width = proposal.width, width.isFinite else { return uiView.intrinsicContentSize }
         return uiView.systemLayoutSizeFitting(
             CGSize(width: width, height: UIView.layoutFittingCompressedSize.height),
             withHorizontalFittingPriority: .required,
@@ -220,31 +231,27 @@ func updateUIView(_ table: UITableView, context: Context) {
 }
 ```
 
-Without this, navigation bar large titles won't collapse when scrolling a wrapped UIScrollView.
+Without this, UIKit searches for a scroll view to track by a heuristic. If it finds none, the large title doesn't collapse and the bar stays transparent.
 
 ## Animation Bridging
 
-Use `context.transaction.animation` to bridge SwiftUI animations into UIKit:
+Use `context.animate` to apply the current transaction's animation to UIKit changes, with the same timing as the SwiftUI side:
 
 ```swift
 func updateUIView(_ uiView: UIView, context: Context) {
-    if context.transaction.animation != nil {
-        UIView.animate(withDuration: 0.3) {
-            uiView.alpha = isVisible ? 1 : 0
-        }
-    } else {
+    context.animate {
         uiView.alpha = isVisible ? 1 : 0
     }
 }
 ```
 
-**Animation unification**: SwiftUI animations can be applied directly to UIKit views via `UIView.animate(_:)`. However, be aware of incompatibilities:
+**Animation unification**: Outside a representable, SwiftUI animations can be applied directly to UIKit views via `UIView.animate(_:changes:completion:)`. However, be aware of incompatibilities:
 
 - SwiftUI animations are **NOT backed by CAAnimation** — they use a different rendering path
 - **Incompatible with** `UIViewPropertyAnimator` and `UIView` keyframe animations
 - **Velocity retargeting**: Re-targeted SwiftUI animations carry forward velocity from interrupted animations, creating fluid transitions
 
-For comprehensive animation bridging patterns, see `/skill axiom-swiftui` (animation reference) Part 10.
+For comprehensive animation bridging patterns, see `axiom-swiftui (skills/animation-ref.md)` Parts 9–11.
 
 ---
 
@@ -277,7 +284,12 @@ struct PhotoPicker: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ picker: PHPickerViewController, context: Context) {
-        // PHPicker doesn't support updates after creation
+        // Nothing to sync here. To change the selection limit or content margins
+        // later, call picker.updatePicker(using:). PHPickerConfiguration.Update lists
+        // the settings that can change on a live picker (more fields in OS 27).
+        // deselectAssets(withIdentifiers:) and moveAsset(withIdentifier:afterAssetWithIdentifier:)
+        // change its selection, but do nothing unless the configuration was created
+        // with PHPickerConfiguration(photoLibrary:)
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -306,11 +318,13 @@ struct PhotoPicker: UIViewControllerRepresentable {
 
 ## When the Controller Presents Its Own UI
 
-Some controllers (UIImagePickerController, MFMailComposeViewController, SFSafariViewController) present their own full-screen UI. Handle dismissal through the coordinator:
+Some controllers (UIImagePickerController, MFMailComposeViewController, SFSafariViewController) are meant to be presented modally and report completion to a delegate. Handle dismissal through the coordinator:
 
 ```swift
 class Coordinator: NSObject, MFMailComposeViewControllerDelegate {
     var parent: MailComposer
+
+    init(_ parent: MailComposer) { self.parent = parent }
 
     func mailComposeController(_ controller: MFMailComposeViewController,
                                 didFinishWith result: MFMailComposeResult, error: Error?) {
@@ -333,6 +347,8 @@ struct WrappedVC: UIViewControllerRepresentable {
         vc.navigationController?.pushViewController(otherVC, animated: true) // nil
         return vc
     }
+
+    func updateUIViewController(_ vc: MyViewController, context: Context) {}
 }
 
 // ✅ Present modally instead, or use UIHostingController in a UIKit navigation flow
@@ -345,12 +361,12 @@ struct WrappedVC: UIViewControllerRepresentable {
 
 # Part 2b: UIGestureRecognizerRepresentable
 
-Use when you need a UIKit gesture recognizer in SwiftUI — for gestures that SwiftUI's native gesture API doesn't support (custom subclasses, precise UIKit gesture state machine, hit testing control).
+Use when you need a UIKit gesture recognizer in SwiftUI — for gestures that SwiftUI's native gesture API doesn't support (custom subclasses, precise UIKit gesture state machine, hit testing control). It is unavailable on visionOS, tvOS and native macOS.
 
 ## Lifecycle
 
 ```
-makeUIGestureRecognizer(context:)              → Called ONCE. Create the recognizer.
+makeUIGestureRecognizer(context:)              → Called on demand, again after each event sequence. Keep it cheap.
 handleUIGestureRecognizerAction(_:context:)    → Called when the gesture is recognized.
 updateUIGestureRecognizer(_:context:)          → Called on SwiftUI state changes.
 makeCoordinator(converter:)                    → Optional. Create coordinator for state.
@@ -434,10 +450,9 @@ let hostingController = UIHostingController(rootView: profileView)
 navigationController?.pushViewController(hostingController, animated: true)
 
 // Present modally
-let settingsView = SettingsView()
-let hostingController = UIHostingController(rootView: settingsView)
-hostingController.modalPresentationStyle = .pageSheet
-present(hostingController, animated: true)
+let settingsController = UIHostingController(rootView: SettingsView())
+settingsController.modalPresentationStyle = .pageSheet
+present(settingsController, animated: true)
 ```
 
 ## Child View Controller Embedding
@@ -460,7 +475,7 @@ NSLayoutConstraint.activate([
 hostingController.didMove(toParent: self)
 ```
 
-**`sizingOptions: .intrinsicContentSize`** makes the hosting controller report its SwiftUI content size to Auto Layout. Without this, the hosting controller's view has no intrinsic size and relies entirely on constraints.
+**`sizingOptions: .intrinsicContentSize`** makes the hosting controller's view invalidate its intrinsic content size whenever its SwiftUI content's ideal size changes. The default is the empty set: nothing tells Auto Layout that the content changed size.
 
 **`sizingOptions` cases** (`OptionSet`):
 - `.intrinsicContentSize` — auto-invalidates intrinsic content size when SwiftUI content changes
@@ -474,7 +489,7 @@ Use `sizeThatFits(in:)` to calculate the SwiftUI content's preferred size for Au
 let hostingController = UIHostingController(rootView: CompactCard(item: item))
 
 // Query preferred size for a given width constraint
-let fittingSize = hostingController.sizeThatFits(in: CGSize(width: 320, height: .infinity))
+let fittingSize = hostingController.sizeThatFits(in: CGSize(width: 320, height: CGFloat.infinity))
 // Returns the optimal CGSize for the SwiftUI content
 ```
 
@@ -482,7 +497,7 @@ This is useful when you need the hosting controller's size before adding it to t
 
 ## Environment Bridging
 
-Standard system environment values (`colorScheme`, `sizeCategory`, `locale`) bridge automatically through the UIKit trait system. Custom `@Environment` keys from a parent SwiftUI view do NOT — unless you use `UITraitBridgedEnvironmentKey`.
+Environment values that have a matching UIKit trait (`colorScheme`, `dynamicTypeSize`, `layoutDirection`) bridge automatically through the UIKit trait system. Custom `@Environment` keys from a parent SwiftUI view do NOT — unless you use `UITraitBridgedEnvironmentKey`.
 
 **Option 1: Inject explicitly** (simplest):
 
@@ -560,7 +575,7 @@ cell.contentConfiguration = UIHostingConfiguration {
 }
 .margins(.all, EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
 .minSize(width: nil, height: 44)  // Minimum tap target height
-.background(.quaternarySystemFill)  // ShapeStyle background
+.background(Color(.quaternarySystemFill))  // Takes a ShapeStyle; UIKit's semantic colors need Color(_:)
 ```
 
 **Cell clipping?** UIHostingConfiguration cells self-size. If cells are clipped, the collection view layout likely uses fixed `itemSize` — switch to `estimated` dimensions in your compositional layout so cells can grow to fit the SwiftUI content.
@@ -578,7 +593,7 @@ cell.contentConfiguration = UIHostingConfiguration {
 | Cell content in UICollectionView/UITableView | UIHostingConfiguration |
 | Full screen or navigation destination | UIHostingController |
 | Child VC in a layout | UIHostingController |
-| Overlay or decoration | UIHostingConfiguration in a supplementary view |
+| Supplementary view (header, footer, badge) | `UIHostingConfiguration { … }.makeContentView()` as a subview: `UICollectionReusableView` has no `contentConfiguration`. `UITableViewHeaderFooterView` does |
 
 ## Scroll-Tracking for Navigation Bars
 
@@ -625,11 +640,11 @@ class AppState {
 }
 ```
 
-**SwiftUI side** — standard property wrappers:
+**SwiftUI side** — a plain property is enough to observe a model that UIKit owns:
 
 ```swift
 struct ProfileView: View {
-    @State var appState: AppState  // or @Environment, @Bindable
+    let appState: AppState  // @Bindable for bindings, @Environment if injected; @State only if this view creates it
 
     var body: some View {
         Text("Welcome, \(appState.userName)")
@@ -652,6 +667,15 @@ UIKit automatically tracks `@Observable` property access in designated lifecycle
 ```swift
 class DashboardViewController: UIViewController {
     let appState: AppState
+    private let titleLabel = UILabel()
+    private let countLabel = UILabel()
+
+    init(appState: AppState) {
+        self.appState = appState
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     // Properties accessed here are auto-tracked
     override func updateProperties() {
@@ -676,11 +700,11 @@ class DashboardViewController: UIViewController {
 
 | Gotcha | Symptom | Fix |
 |--------|---------|-----|
-| Coordinator retains parent | Memory leak, views never deallocate | Coordinator stores `var parent: X` (not `let`). SwiftUI updates the parent reference on each `updateUIView` call. Don't add extra strong references. |
+| Coordinator holds a stale parent | Callbacks use old property values or closures | `parent` is a copy of a struct, and SwiftUI doesn't refresh it. Store it as `var` and set `context.coordinator.parent = self` in `updateUIView`. |
 | updateUIView called excessively | UIKit view flickers, resets scroll position, drops user input | Guard with equality checks. Compare old vs new values before applying changes. |
 | Environment doesn't cross bridge | Custom environment values are nil/default | Use `UITraitBridgedEnvironmentKey` for bidirectional bridging, or inject dependencies through initializer. System traits (color scheme, size category) bridge automatically. |
 | Large title won't collapse | Navigation bar stays expanded when scrolling wrapped UIScrollView | Call `setContentScrollView(_:)` on the content view controller (it's a UIViewController method), not on the navigation bar. |
-| UIHostingController sizing wrong | View is zero-sized or jumps after layout | Use `sizingOptions: .intrinsicContentSize`. |
+| UIHostingController sizing wrong | View is zero-sized or jumps after layout | Set `sizingOptions = .intrinsicContentSize`. |
 | Mixed navigation stacks | Unpredictable back button behavior, lost state | Don't mix UINavigationController and NavigationStack in the same flow. Migrate entire navigation subtrees. |
 | makeUIView called multiple times | View recreated unexpectedly | Ensure the `UIViewRepresentable` struct's identity is stable. Avoid putting it inside a conditional that changes identity. |
 | Coordinator not receiving callbacks | Delegate methods never fire | Set `delegate = context.coordinator` in `makeUIView`, not `updateUIView`. Verify protocol conformance. |
@@ -696,7 +720,7 @@ class DashboardViewController: UIViewController {
 | Pattern | Problem | Fix |
 |---------|---------|-----|
 | "I'll use UIViewRepresentable for the whole screen" | UIViewControllerRepresentable exists for controllers that manage their own view hierarchy, handle rotation, and participate in the responder chain | Use UIViewControllerRepresentable for UIViewControllers. UIViewRepresentable is for bare UIViews. |
-| "I don't need a coordinator, I'll use closures" | Closures capture the struct value (not reference), become stale on updates, and can't conform to delegate protocols | Use the Coordinator. It's a stable reference type that SwiftUI keeps alive and updates. |
+| "I don't need a coordinator, I'll use closures" | Closures capture the struct value (not reference), become stale on updates, and can't conform to delegate protocols | Use the Coordinator. It's a stable reference type that SwiftUI keeps alive; refresh its `parent` in `updateUIView`. |
 | "I'll rebuild the UIKit view every update" | `makeUIView` runs once. Recreating the view in `updateUIView` causes flickering, lost state, and performance issues. | Create in `makeUIView`. Patch properties in `updateUIView`. |
 | "SwiftUI environment will just work across the bridge" | Custom `@Environment` values don't cross UIKit boundaries | Use `UITraitBridgedEnvironmentKey` for bridging, or inject explicitly through initializers. System trait-based values bridge automatically. |
 | "I'll dismiss the UIKit controller directly" | Calling `dismiss(animated:)` from coordinator bypasses SwiftUI's presentation state, leaving bindings out of sync | Use `@Environment(\.dismiss)` or the `@Binding var isPresented` to let SwiftUI handle dismissal. |
@@ -708,6 +732,6 @@ class DashboardViewController: UIViewController {
 
 **WWDC**: 2019-231, 2022-10072, 2023-10149, 2024-10118, 2024-10145, 2025-243, 2025-256
 
-**Docs**: /swiftui/uiviewrepresentable, /swiftui/uiviewcontrollerrepresentable, /swiftui/uigesturerecognizerrepresentable, /uikit/uihostingcontroller, /uikit/uihostingconfiguration, /swiftui/uitraitbridgedenvironmentkey, /observation, /uikit/updating-views-automatically-with-observation-tracking-in-uikit
+**Docs**: /swiftui/uiviewrepresentable, /swiftui/uiviewcontrollerrepresentable, /swiftui/uigesturerecognizerrepresentable, /swiftui/uihostingcontroller, /swiftui/uihostingconfiguration, /swiftui/unifying-your-app-s-animations, /swiftui/uitraitbridgedenvironmentkey, /observation, /uikit/updating-views-automatically-with-observation-tracking-in-uikit
 
 **Skills**: app-composition, axiom-swiftui, camera-capture, transferable-ref, swift-concurrency

@@ -208,15 +208,15 @@ digraph security {
 
 | Thought | Reality |
 |---------|---------|
-| "I'll store the token in UserDefaults for now" | UserDefaults is a plist file readable by any process with file access. Keychain takes 10 lines. `skills/keychain.md` shows the pattern. |
+| "I'll store the token in UserDefaults for now" | UserDefaults is stored unencrypted on disk and included in device backups. Keychain takes 10 lines. `skills/keychain.md` shows the pattern. |
 | "My app doesn't need encryption" | If you store any user data at rest, iOS file protection is free. `skills/file-protection-ref.md` covers protection levels. |
 | "CommonCrypto works fine, no need to migrate" | CommonCrypto is C API with manual memory management and no compile-time safety. CryptoKit prevents buffer overflows and key misuse. |
 | "I'll just use automatic signing" | Automatic signing works until CI, team scaling, or capability changes break it. Understand manual signing before you need it. `skills/code-signing.md` covers both. |
 | "Passkeys are too new, passwords are fine" | Passkeys are phishing-resistant and supported on iOS, iPadOS, macOS, tvOS and visionOS (not watchOS), plus Android and Windows. The migration path supports both simultaneously. `skills/passkeys.md` shows combined flows. |
-| "I'll regenerate all certificates to fix this" | Regenerating revokes existing certs and breaks every teammate's build. Diagnose first. `skills/code-signing-diag.md` has the diagnostic flow. |
+| "I'll regenerate all certificates to fix this" | Starting over means revoking the old certs, which breaks signing for every teammate and CI job that uses them. Diagnose first. `skills/code-signing-diag.md` has the diagnostic flow. |
 | "App Attest is overkill for my app" | If your app has any server-verified purchase, promotion, or competitive feature, tampered clients will exploit it. `skills/app-attest.md` covers gradual rollout. |
 | "I'll use @unchecked Sendable on my crypto wrapper" | Hiding thread-safety issues from the compiler in security code is how data corruption happens. See axiom-concurrency for safe patterns. |
-| "kSecAttrAccessibleAlways is fine" | Deprecated since iOS 12. Items are accessible even when device is locked and unencrypted during backup. Use kSecAttrAccessibleAfterFirstUnlock at minimum. |
+| "kSecAttrAccessibleAlways is fine" | Deprecated since iOS 12. Items are accessible even when the device is locked. Use kSecAttrAccessibleAfterFirstUnlock at minimum. |
 | "Prompt injection won't hit our little AI feature" | Any external content reaching your model (a calendar invite, a feed post) is the attack surface, and the model picks the actions. `skills/agentic-security.md` has the threat model and the deterministic mitigations. |
 
 ## Example Invocations

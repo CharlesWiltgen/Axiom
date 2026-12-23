@@ -27,7 +27,7 @@ Stop and fix these before anything else — they are the most common causes of "
 | Symptom | Check First | Common Fix |
 |---|---|---|
 | Annotations not appearing | Coordinate values (lat/lng swapped?) | Verify coordinate, check viewFor delegate |
-| Map region jumps/loops | updateUIView guard | Add region equality check |
+| Map region jumps/loops | updateUIView guard | Compare with the last region applied or reported, not `mapView.region` (Symptom 2) |
 | Slow with many annotations | Annotation count, view reuse | Enable clustering, implement view reuse |
 | Clustering not working | clusteringIdentifier set? | Set same identifier on all views |
 | Overlays not rendering | renderer delegate method | Return correct MKOverlayRenderer subclass |
@@ -103,17 +103,15 @@ Q1: (UIViewRepresentable) Is setRegion called in updateUIView without guard?
 │   3. setRegion triggers regionDidChangeAnimated delegate
 │   4. Delegate updates SwiftUI state → back to step 1
 │
-│   Fix: Guard against unnecessary updates
-│   if mapView.region.center.latitude != region.center.latitude
-│      || mapView.region.center.longitude != region.center.longitude {
+│   Fix: Compare with the last region applied or reported, not mapView.region
+│   (MapKit adjusts the region you set, and the user changes it by panning)
+│   if context.coordinator.lastRegion != region.components {
+│       context.coordinator.lastRegion = region.components
 │       mapView.setRegion(region, animated: true)
 │   }
-│
-│   Alternative: Use a flag in coordinator
-│   coordinator.isUpdating = true
-│   mapView.setRegion(region, animated: true)
-│   coordinator.isUpdating = false
-│   // In regionDidChangeAnimated: guard !isUpdating
+│   // If regionDidChangeAnimated writes the region back to SwiftUI state, store it in
+│   // lastRegion there too. If the region only flows in, store only what you apply.
+│   // Full code, including `components`: mapkit-ref.md, Part 4
 │
 └─ NO → Check next
 

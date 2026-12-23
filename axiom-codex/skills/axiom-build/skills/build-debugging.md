@@ -3,7 +3,7 @@
 
 ## Overview
 
-Check dependencies BEFORE blaming code. **Core principle** 80% of persistent build failures are dependency resolution issues (CocoaPods, SPM, framework conflicts), not code bugs.
+Check dependencies BEFORE blaming code. **Core principle** Many persistent build failures are dependency resolution issues (CocoaPods, SPM, framework conflicts), not code bugs.
 
 ## Capture Build and Test Diagnostics
 
@@ -65,15 +65,15 @@ If you see ANY of these, suspect dependency problem:
 Build failing?
 ├─ "No such module XYZ"?
 │  ├─ After adding SPM package?
-│  │  └─ Clean build folder + reset package caches
+│  │  └─ Check the target lists the package's product → re-resolve packages, clean this project's DerivedData
 │  ├─ After pod install?
 │  │  └─ Check Podfile.lock conflicts
 │  └─ Framework not found?
 │     └─ Check FRAMEWORK_SEARCH_PATHS
 ├─ "Multiple commands produce"?
-│  └─ Duplicate files in target membership
+│  └─ Two build tasks write one path; the error names them (Issue 3)
 ├─ SPM resolution hangs?
-│  └─ Clear package caches + derived data
+│  └─ Check network and repository access; clear the SwiftPM cache only for a fetch or cache error
 └─ Version conflicts?
    └─ Use dependency resolution strategies below
 ```
@@ -82,7 +82,9 @@ Build failing?
 
 ### Issue 1: SPM Package Not Found
 
-**Symptom**: "No such module PackageName" after adding Swift Package
+**Symptom**: `no such module 'PackageName'` after adding Swift Package
+
+First check that the failing target lists the package's product (target → General → Frameworks, Libraries, and Embedded Content). A package added to the project but not to the target gives the same error, and no cleaning fixes it.
 
 **❌ WRONG**:
 ```bash
@@ -102,15 +104,20 @@ case "$PROJECT_DD" in
   *) echo "Not under the default DerivedData: '$PROJECT_DD'; inspect before deleting" ;;
 esac
 
-# Reset packages; clear the SwiftPM cache (shared by every project) only if resolution still fails
-if ! xcodebuild -resolvePackageDependencies -workspace YourApp.xcworkspace -scheme YourScheme; then
-  rm -rf ~/Library/Caches/org.swift.swiftpm
-  xcodebuild -resolvePackageDependencies -workspace YourApp.xcworkspace -scheme YourScheme
-fi
+# Resolve packages again; if this fails, stop here and read the error
+xcodebuild -resolvePackageDependencies -workspace YourApp.xcworkspace -scheme YourScheme
+```
 
+Once resolution succeeds:
+```bash
 # Clean build, captured with axbuild ("Capture Build and Test Diagnostics" above)
 "$AXBUILD" xcodebuild clean build -workspace YourApp.xcworkspace -scheme YourScheme \
   -destination "<ACTUAL_DESTINATION>"
+```
+
+If resolution fails with a version conflict, go to Issue 5: clearing a cache can't fix one. Only for a fetch or cache error, clear the SwiftPM cache by hand and resolve again. Every project on this Mac shares that cache, so ask first:
+```bash
+rm -rf ~/Library/Caches/org.swift.swiftpm
 ```
 
 ### Issue 2: CocoaPods Conflicts
@@ -120,7 +127,7 @@ fi
 **Check Podfile.lock**:
 ```bash
 # See what versions were actually installed
-cat Podfile.lock | grep -A 2 "PODS:"
+sed -n '/^PODS:/,/^$/p' Podfile.lock
 
 # Compare with Podfile requirements
 cat Podfile | grep "pod "
@@ -135,11 +142,10 @@ pod 'SwiftyJSON', '5.0.1'     # Exact version if needed
 
 **Clean reinstall**:
 ```bash
-# Remove all pods
+# Remove all pods. Keep Podfile.lock: without it, every pod can move to a newer version
 rm -rf Pods/
-rm Podfile.lock
 
-# Reinstall
+# Reinstall the locked versions
 pod install
 
 # Open workspace (not project!)
@@ -150,18 +156,17 @@ open YourApp.xcworkspace
 
 **Symptom**: "Multiple commands produce '/path/to/file'"
 
-**Cause**: Same file added to multiple targets or build phases
+**Cause**: Two build tasks write the same output path: a file is in two build phases of one target, two files copied into one bundle share a name, or two targets produce the same product. A source file compiled into two targets is fine by itself.
 
 **Fix**:
-1. Open Xcode
-2. Select file in navigator
-3. File Inspector → Target Membership
-4. Uncheck duplicate targets
-5. Or: Build Phases → Copy Bundle Resources → remove duplicates
+1. Read the notes under the error: they name the tasks and their targets
+2. Same target: Build Phases → Copy Bundle Resources (and any Copy Files or script phase) → remove the duplicate
+3. Same file name in one bundle: rename one of the files
+4. Two targets: give the products different names, or uncheck one target in File Inspector → Target Membership
 
 ### Issue 4: Framework Search Paths
 
-**Symptom**: "Framework not found" or "Linker command failed"
+**Symptom**: `ld: framework 'X' not found`, followed by "linker command failed"
 
 **Check build settings**:
 ```bash
@@ -181,29 +186,28 @@ xcodebuild -showBuildSettings -scheme YourScheme | grep FRAMEWORK_SEARCH_PATHS
 
 **See dependency graph**:
 ```bash
-# In project directory
-swift package show-dependencies
+# In package directory. The flag stops SwiftPM from rewriting Package.resolved while you look
+swift package show-dependencies --force-resolved-versions
 
 # Or see resolved versions
 cat Package.resolved
 ```
 
-**Fix conflicts**:
+**Fix conflicts**: the error names the packages and the ranges that don't overlap. Update the package whose requirement is out of date, widen your own requirement, or fork the package that won't move (Strategy 3). An `exact:` pin is one more constraint, not an override, so it can't resolve a conflict and often causes one.
 ```swift
-// Package.swift - be explicit
-.package(url: "https://github.com/owner/repo", exact: "1.2.3")  // Exact version
-.package(url: "https://github.com/owner/repo", from: "1.2.0")   // Minimum version
-.package(url: "https://github.com/owner/repo", .upToNextMajor(from: "1.0.0"))  // SemVer
+// Package.swift
+.package(url: "https://github.com/owner/repo", from: "1.2.0")      // 1.2.0 up to, not including, 2.0.0
+.package(url: "https://github.com/owner/repo", "1.2.0"..<"3.0.0")  // Also accept 2.x
 ```
 
-**Reset resolution**:
+**Re-resolve** after changing a requirement:
 ```bash
-# Clear package caches
-rm -rf .build
-rm Package.resolved
-
-# Re-resolve
 swift package resolve
+```
+
+`swift package update` moves every package to the newest version its requirements allow. Delete `Package.resolved` only when SwiftPM reports it "corrupted or malformed", and keep a copy to compare: without it, every dependency can move.
+```bash
+cp Package.resolved Package.resolved.bak && rm Package.resolved && swift package resolve
 ```
 
 ### Issue 6: `-ld_classic` Silently Ignored (Xcode 27)
@@ -234,6 +238,7 @@ pod 'SwiftyJSON', '~> 5.0.0'  # Any 5.0.x
 ```swift
 .package(url: "...", exact: "1.2.3")
 ```
+In an app, a committed `Package.resolved` already locks versions. Apple advises against `exact:` because it can cause conflicts, so save it for a version you must not leave.
 
 ### Strategy 2: Use Version Ranges
 
@@ -241,14 +246,14 @@ When you want bug fixes but not breaking changes:
 
 **CocoaPods**:
 ```ruby
-pod 'Alamofire', '~> 5.8'     # 5.8.x but not 5.9
+pod 'Alamofire', '~> 5.8'     # 5.8 up to, not including, 6.0
 pod 'SwiftyJSON', '>= 5.0', '< 6.0'  # Range
 ```
 
 **SPM**:
 ```swift
-.package(url: "...", from: "1.2.0")              // 1.2.0 and higher
-.package(url: "...", .upToNextMajor(from: "1.0.0"))  // 1.x.x but not 2.0.0
+.package(url: "...", from: "1.2.0")                  // 1.2.0 up to, not including, 2.0.0
+.package(url: "...", .upToNextMinor(from: "1.2.0"))  // 1.2.x only
 ```
 
 ### Strategy 3: Fork and Pin
@@ -259,8 +264,10 @@ When you need custom modifications:
 # Fork repo on GitHub
 # Clone your fork
 git clone https://github.com/yourname/package.git
+```
 
-# In Package.swift, use your fork
+```swift
+// In Package.swift, use your fork
 .package(url: "https://github.com/yourname/package", branch: "custom-fixes")
 ```
 
@@ -271,16 +278,15 @@ When a dependency's dependency conflicts:
 **SPM (not directly supported, use workarounds)**:
 ```swift
 // Instead of this:
-.package(url: "https://github.com/problematic/package")
+.package(url: "https://github.com/problematic/package", from: "1.0.0")
 
 // Fork it and remove the conflicting dependency from its Package.swift
 ```
 
 **CocoaPods**:
 ```ruby
-# Exclude specific subspecs
-pod 'Firebase/Core'  # Not all of Firebase
-pod 'Firebase/Analytics'
+# Install only the subspecs you need
+pod 'Firebase/Analytics'  # Not all of Firebase
 ```
 
 ## Build Configuration Issues
@@ -362,13 +368,13 @@ working build? I want to know what we're fixing."
 #### Step 2: Demand Evidence
 - "What makes you think it's a lock file issue?"
 - "What changed between our last successful build and this failure?"
-- "Can we see the actual error from App Store build vs our build?"
+- "Can we see the actual error or crash report from the build we uploaded vs our local build?"
 
 #### Step 3: Document the Gamble
 ```
 If we try "pod install":
 - Time to execute: 10 minutes
-- Time to learn it failed: 24 hours (next submission cycle)
+- Time to learn it failed: about 24 hours (next review cycle, estimate)
 - Remaining time if it fails: 6 days
 - Alternative: Spend 1-2 hours diagnosing first
 
@@ -391,7 +397,7 @@ testing before we submit."
 
 ### Real-World Example: App Store Review Blocker
 
-**Scenario** App rejected in App Store build, passes locally.
+**Scenario** The uploaded build crashes in App Review, but the app works locally. Apple reviews the binary you archived and doesn't rebuild it, so the difference is between your archive and your local build.
 
 **Senior says** "Regenerate lock file and resubmit (7 days buffer)"
 
@@ -407,9 +413,10 @@ Local build that works:
 - Derived Data: [timestamp]
 - CocoaPods version: [version]
 
-App Store build that fails:
-- Pod versions used: [from error message]
-- Build system: [App Store's environment]
+Archive that was rejected:
+- Pod versions used: [Podfile.lock at the archived commit]
+- Build system: [Xcode version and machine or CI that archived it]
+- Configuration: [Release, versus Debug locally]
 - Differences: [explicitly document]
 ```
 
@@ -480,7 +487,7 @@ Project uses both:
 - SPM (Package.swift)
 ```
 
-**Why**: Conflicts are inevitable, pick one primary manager
+**Why**: No manager sees the others' versions, so the same library can be linked twice. Pick one primary manager. For new work that's SPM: CocoaPods trunk no longer accepts new versions, and Firebase no longer publishes to it
 
 ### ❌ Not Cleaning After Dependency Changes
 ```bash
@@ -499,7 +506,7 @@ When using CocoaPods, always open .xcworkspace not .xcodeproj
 ```bash
 # CocoaPods
 pod install                    # Install dependencies
-pod update                     # Update to latest versions
+pod update                     # Update to newest versions the Podfile allows (trunk is read-only: no new releases there)
 pod update PodName             # Update specific pod
 pod outdated                   # Check for updates
 pod deintegrate                # Remove CocoaPods from project
@@ -507,13 +514,14 @@ pod deintegrate                # Remove CocoaPods from project
 # Swift Package Manager
 swift package resolve          # Resolve dependencies
 swift package update           # Update dependencies
-swift package show-dependencies # Show dependency tree
-swift package reset            # Reset package cache
+swift package show-dependencies --force-resolved-versions # Show dependency tree, leave Package.resolved alone
+swift package reset            # Delete this package's .build directory
+swift package purge-cache      # Clear the SwiftPM cache every project shares
 xcodebuild -resolvePackageDependencies  # Xcode's SPM resolve
 
 # Carthage
 carthage update                # Update dependencies
-carthage bootstrap             # Download pre-built frameworks
+carthage bootstrap             # Check out and build the versions in Cartfile.resolved
 carthage build --platform iOS  # Build for specific platform
 
 # Xcode Build
@@ -525,18 +533,18 @@ xcodebuild -showBuildSettings  # Show all build settings
 ## Real-World Impact
 
 **Before** (trial-and-error with dependencies):
-- Dependency issue: 2-4 hours debugging
+- Dependency issue: hours of debugging
 - Clean builds not run consistently
 - Version conflicts surprise team
 - CI failures from dependency mismatches
 
 **After** (systematic dependency management):
-- Dependency issue: 15-30 minutes (check lockfile → resolve)
+- Dependency issue: minutes (check lockfile → resolve)
 - Clean builds mandatory after dep changes
 - Explicit version constraints prevent surprises
 - CI matches local builds (committed lockfiles)
 
-**Key insight** Lock down dependency versions early. Flexibility causes more problems than it solves.
+**Key insight** Lock dependency versions early by committing the lockfile. It fixes every version without adding constraints that can conflict.
 
 ## Resources
 

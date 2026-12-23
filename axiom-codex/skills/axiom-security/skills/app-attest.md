@@ -29,12 +29,12 @@ Use when you need to:
 Signs you're headed for trouble:
 
 - **Validating app integrity on-device** — Modified apps control the runtime. Any local check can be patched out. Verification MUST happen server-side.
-- **Not guarding with isSupported** — DCAppAttestService crashes on unsupported devices. Always check before calling any API.
+- **Not guarding with isSupported** — On unsupported devices every call fails with `DCError.featureUnsupported`. Check first so you can report the unattested device instead of handling a failure.
 - **Blocking users when isSupported returns false** — Some legitimate devices return false. Treat as risk signal, not hard block.
 - **Reusing keys across multiple users on same device** — One key per user per device. Shared keys break account-level trust association.
 - **Enabling App Attest for all users at once** — `attestKey` calls Apple's servers. At scale, rate limiting causes failures. Gradual rollout required (WWDC 2021-10244).
 - **Using assertions for every API call** — Cryptographic cost per call. Reserve for sensitive operations (purchases, account changes), not routine fetches.
-- **Discarding key on serverUnavailable error** — Transient Apple server issue. Retry with same key. Only discard on other errors.
+- **Discarding key on serverUnavailable error** — Transient Apple server issue. Retry with the same key and the same `clientDataHash`, which preserves the device's risk metric. Only discard the key when `attestKey` fails with another error, your server rejects the attestation, or `generateAssertion` fails with `invalidKey` on a key your server already accepted (after a restore or migration, the stored key ID can outlive the key). `generateAssertion` also fails with `invalidKey` on a key that isn't attested yet: finish attesting that key instead of discarding it.
 - **Skipping counter validation on server** — Counter must be ever-increasing. Without this, replay attacks succeed.
 
 ## Three Properties Verified
@@ -51,7 +51,7 @@ App Attest proves three things about each request:
 
 ## Platform Availability
 
-App Attest is supported on all Apple platforms — **including macOS starting with macOS27** (the `DCAppAttestService` API existed on macOS before, but the service was not supported). Support also varies by app type on a given platform: Action and SSO app extensions are supported, other extension types are not. Always gate on `isSupported`, and treat a `false` from a device that should support it as a fraud signal in your risk assessment.
+App Attest is supported on all Apple platforms — **including macOS starting with macOS27** (the `DCAppAttestService` API existed on macOS before, but the service was not supported). Support also varies by app type on a given platform: Action, extensible SSO, and watchOS extensions are supported; other extension types are not, even if `isSupported` returns `true` there. Always gate on `isSupported`, and treat a `false` from a device that should support it as a fraud signal in your risk assessment.
 
 On macOS, App Attest configures each generated key with a policy requiring **Full Security mode** and **System Integrity Protection** (both Mac defaults); attestations surface that policy to your server (see the key access control row in "What the Attestation Carries" below). `DCErrorInvalidKey` can also mean the key access control policy couldn't be enforced on macOS.
 
@@ -76,7 +76,7 @@ func generateAppAttestKey(for userId: String) async throws -> String {
 }
 ```
 
-**Key lifecycle**: One key per user per device (never shared across your user population). Store `keyId` in the **Keychain**. Keys survive app updates but not reinstall, migration, or restore (including iCloud backup restore); they're per-device and don't sync across a user's devices. App Clips share identity with full app. Generate new key on sign-out.
+**Key lifecycle**: One key per user per device (never shared across your user population). Store `keyId` in the **Keychain**. Keys survive app updates but not reinstall, migration, or restore (including iCloud backup restore); they're per-device and don't sync across a user's devices. An App Clip and its full app share one identity, so store the key ID in a shared container and reuse the key. Keep each user's key across sign-out and reuse it when they return: Apple asks you to generate new keys only for new users, reinstalls, migrations and restores, because a low key count per device is what makes the fraud metric useful.
 
 ## Attestation Flow
 
@@ -93,22 +93,30 @@ digraph attestation {
 
     "Error?" [shape=diamond];
     "serverUnavailable?" [shape=diamond];
-    "Retry same key" [shape=box];
+    "Retry same key\n+ same hash" [shape=box];
     "Discard key\ngenerate new" [shape=box];
+    "Server verdict?" [shape=diamond];
+    "Keep key, resend same\nattestation + challenge" [shape=box];
 
     "Server issues\nchallenge" -> "SHA256 hash\nchallenge";
     "SHA256 hash\nchallenge" -> "attestKey API\n(Apple servers)";
     "attestKey API\n(Apple servers)" -> "Error?" ;
     "Error?" -> "Send attestation\nto your server" [label="success"];
     "Error?" -> "serverUnavailable?" [label="error"];
-    "serverUnavailable?" -> "Retry same key" [label="yes"];
+    "serverUnavailable?" -> "Retry same key\n+ same hash" [label="yes"];
     "serverUnavailable?" -> "Discard key\ngenerate new" [label="no"];
     "Send attestation\nto your server" -> "Server validates\ncertificate chain";
-    "Server validates\ncertificate chain" -> "Store public key\n+ key association";
+    "Server validates\ncertificate chain" -> "Server verdict?";
+    "Server verdict?" -> "Store public key\n+ key association" [label="valid"];
+    "Server verdict?" -> "Discard key\ngenerate new" [label="rejected"];
+    "Server verdict?" -> "Keep key, resend same\nattestation + challenge" [label="none (network, 5xx)"];
 }
 ```
 
 ```swift
+import DeviceCheck
+import CryptoKit
+
 func attestKey(userId: String) async throws {
     guard let keyId = storedKeyId(for: userId) else {
         throw AppAttestError.noKey
@@ -121,23 +129,36 @@ func attestKey(userId: String) async throws {
     let hash = Data(SHA256.hash(data: challenge))
 
     // 3. Request attestation from Apple
+    let attestation: Data
     do {
-        let attestation = try await service.attestKey(keyId, clientDataHash: hash)
-        // 4. Send attestation object to YOUR server for validation
-        try await server.verifyAttestation(attestation, keyId: keyId, challenge: challenge)
+        attestation = try await DCAppAttestService.shared.attestKey(keyId, clientDataHash: hash)
     } catch DCError.serverUnavailable {
-        // Transient — retry with SAME key later
-        scheduleAttestationRetry(keyId: keyId, userId: userId)
+        // Transient — retry later with the SAME key and the SAME challenge hash
+        scheduleAttestationRetry(keyId: keyId, challenge: challenge, userId: userId)
+        return
     } catch {
-        // Other error — key is compromised or invalid
-        // Discard and generate a new key
+        // Other error — discard the key ID. Generate a new key on the next
+        // server-initiated attempt, not in a loop here.
         clearStoredKey(for: userId)
-        try await generateAndAttestNewKey(userId: userId)
+        throw error
+    }
+
+    // 4. Send attestation object to YOUR server for validation
+    do {
+        try await server.verifyAttestation(attestation, keyId: keyId, challenge: challenge)
+    } catch AppAttestError.attestationRejected {
+        // Your server checked the attestation and refused it — discard the key ID
+        clearStoredKey(for: userId)
+        throw AppAttestError.attestationRejected
+    } catch {
+        // No verdict (network, 5xx) — keep the key, save this attestation and challenge,
+        // and resend them later. A second attestKey call on this key fails with invalidKey.
+        scheduleAttestationResend(attestation, keyId: keyId, challenge: challenge, userId: userId)
     }
 }
 ```
 
-**Challenge requirements**: Server-generated, single-use, minimum 16 bytes, short-lived (expire after minutes, not hours).
+**Challenge requirements**: Server-generated, single-use, minimum 16 bytes, short-lived. Keep a challenge valid while its `attestKey` retry or attestation resend is pending, because both must reuse it. If the first send reached your server but its response was lost, the resend is a duplicate: for the same user, key ID and challenge, return the original result instead of rejecting the used challenge.
 
 **Collection best practices** (WWDC 2026-201): your **server initiates** attestation (keeps you inside a safe requests-per-second bound); retry failures with **exponential backoff**, never hard-coded retry loops (uncontrolled spikes hit Apple's global rate limits); collect attestations **outside user flows** on a background task; and validate only on the server — a compromised app can't be trusted to validate itself.
 
@@ -147,7 +168,7 @@ The attestation object has three sections — format, attestation statement (cer
 
 | Signal | Where | Detects |
 |--------|-------|---------|
-| Relying party ID (teamId.bundleId) | Leaf certificate | Re-signing with a different team's profile |
+| Relying party ID (teamId.bundleId) | Leaf certificate; hashed in authenticator data | Re-signing with a different team's profile |
 | Key access control (ACL Blob OID) `macOS27` | Leaf certificate | Disabled Full Security mode / SIP on the Mac |
 | `extensions` — launch validation category `iOS27` | End of authenticator data (WebAuthn format) | App Store build running via an unexpected channel (e.g. TestFlight category) |
 | `extensions` — bundle version `iOS27` | End of authenticator data | Re-signed copy with a bundle version you never shipped |
@@ -159,20 +180,34 @@ Monitor these for unexpected values and feed them into your per-user risk assess
 Assertions prove ongoing request integrity. No Apple server involvement — on-device only.
 
 ```swift
-func assertRequest(payload: Data, userId: String) async throws -> Data {
+import DeviceCheck
+import CryptoKit
+
+struct ProtectedRequest: Encodable {
+    let action: String
+    let itemId: String
+    let challenge: String
+}
+
+func assertRequest(
+    action: String, itemId: String, userId: String
+) async throws -> (clientData: Data, assertion: Data) {
     guard let keyId = storedKeyId(for: userId) else {
         throw AppAttestError.noKey
     }
 
-    // Hash the payload you want to protect
-    let hash = Data(SHA256.hash(data: payload))
+    // Embed a one-time challenge from YOUR server in the data you sign
+    let challenge = try await server.fetchAssertionChallenge()
+    let clientData = try JSONEncoder().encode(
+        ProtectedRequest(action: action, itemId: itemId, challenge: challenge)
+    )
+    let hash = Data(SHA256.hash(data: clientData))
 
-    // Generate assertion (on-device, no network)
-    let assertion = try await service.generateAssertion(keyId, clientDataHash: hash)
+    // Generate assertion (on-device, no Apple round-trip)
+    let assertion = try await DCAppAttestService.shared.generateAssertion(keyId, clientDataHash: hash)
 
-    // Send assertion + original payload to server
-    // Server verifies signature and checks counter
-    return assertion
+    // Send both to the server, with clientData byte for byte as hashed
+    return (clientData, assertion)
 }
 ```
 
@@ -197,46 +232,48 @@ Your server does the actual trust verification. The app only generates cryptogra
 ### Attestation Validation (once per key)
 
 1. **Certificate chain** — Verify roots to Apple's App Attest root CA (Apple Private PKI)
-2. **Nonce** — Recompute SHA256(challenge || clientDataHash), match against credential certificate
-3. **App identity hash** — SHA256(teamId + "." + bundleId) must match your app
-4. **Counter** — Store initial value (assertions increment from here)
-5. **Key association** — Extract and store public key, associate with user account
-6. **Receipt** — Validate relying party ID, attested key, and challenge inside it; **store it** (needed for the fraud metric)
-7. **Extensions / key access control** — Check launch validation category and bundle version (`iOS27`), and the key access control property (`macOS27`) for unexpected values
+2. **Nonce** — Compute `clientDataHash` = SHA256(challenge), then SHA256(authenticatorData || clientDataHash). It must equal the octet string in the leaf certificate extension with OID `1.2.840.113635.100.8.2`
+3. **Key identity** — SHA256 of the leaf certificate's public key (X9.62 uncompressed point) and the authenticator data's `credentialId` must both equal the key ID the app sent
+4. **App identity hash** — The authenticator data's RP ID must equal SHA256(teamId + "." + bundleId). On macOS, use the signing identifier in place of the bundle ID
+5. **Counter** — Must be `0`
+6. **Environment** — `aaguid` must be `appattest` followed by seven `0x00` bytes in production. Reject development keys there
+7. **Key association** — Store the public key, associated with the user account
+8. **Receipt** — Validate relying party ID, attested key, and challenge inside it; **store it** (needed for the fraud metric)
+9. **Extensions / key access control** — Check launch validation category and bundle version (`iOS27`), for unexpected values. On `macOS27`, trust the key only if the key access control property (OID `1.2.840.113635.100.8.6`) equals the exact value Apple publishes in /devicecheck/validating-apps-that-connect-to-your-server
 
 **Key rotation tolerance**: don't reject new attestations for an existing user outright, and don't immediately invalidate their previous keys — reinstalls and device restores legitimately rotate keys. Treat the per-user attestation map as a fraud signal alongside the fraud metric. If you do reject an attestation or assertion, degrade gracefully: limited access with heightened monitoring, not a hard block without a risk assessment.
 
 ### Assertion Validation (per sensitive request)
 
-1. **Signature** — Verify using stored public key from attestation
-2. **App identity hash** — Must match attestation's hash (prevents cross-app replay)
-3. **Counter** — Must be strictly greater than last seen value (replay protection)
-4. **Client data hash** — Recompute from request payload, must match what was signed
+1. **Client data hash** — Compute SHA256 of the client data you received
+2. **Signature** — Compute the nonce SHA256(authenticatorData || clientDataHash) and verify the signature over it with the public key stored at attestation
+3. **App identity hash** — Must match your app's RP ID hash (prevents cross-app replay)
+4. **Counter** — Must be strictly greater than the last value (greater than `0` for the first assertion); store the new value
+5. **Challenge** — The challenge embedded in the client data must match the one you issued
 
-**Counter is critical**: Without strictly-increasing counter validation, replay attacks succeed indefinitely.
+**Counter and challenge are both critical**: They are the replay protection. A valid signature alone can be replayed.
 
 ## Rollout Strategy
 
-From WWDC 2021-10244: `attestKey` makes a network call to Apple's servers. Apple rate-limits these calls per app.
+`attestKey` makes a network call to Apple's servers, and Apple can throttle an app that sends too many at once. Apple's guidance:
 
-| Install Base | Recommended Ramp Time |
-|-------------|----------------------|
-| <100K DAU | Days |
-| ~1M DAU | ~1 day gradual ramp |
-| ~100M DAU | Weeks |
-| ~1B DAU | 1+ month gradual ramp |
+| Source | Limit |
+|--------|-------|
+| WWDC 2021-10244 | ~1M DAU: ramp over a day or so. ~1B DAU: a month or more |
+| /devicecheck/preparing-to-use-the-app-attest-service | Ramp evenly, at most 10 million users per day per app |
+| /devicecheck/preparing-to-use-the-app-attest-service | Fewer than 100 `attestKey` calls per second across all installs; the threshold can change, so be able to pull back |
 
 ### Gradual Enablement Pattern
 
 ```swift
 func shouldEnableAppAttest(userId: String) -> Bool {
     guard DCAppAttestService.shared.isSupported else { return false }
-    // Server controls rollout percentage — start at 1%, ramp daily
+    // Server controls rollout percentage
     return server.isAppAttestEnabled(for: userId)
 }
 ```
 
-**Rollout process**: Start at 1%. Monitor attestation success rate. If above 95%, double daily. If rate limiting errors spike, pause. Treat unattested requests as lower-trust during rollout (additional fraud signals), not blocked.
+**Rollout process**: Start with a small percentage and watch the attestation success rate. Raise it while the rate holds and you stay inside Apple's limits. If `serverUnavailable` errors spike, pause. Treat unattested requests as lower-trust during rollout (additional fraud signals), not blocked.
 
 ## DeviceCheck Integration
 
@@ -275,21 +312,21 @@ func markTrialClaimed() async throws {
 
 After attestation, redeem the stored receipt with Apple to get the fraud metric — an **approximate count of unique attested keys associated with your app on a device over the past 30 days**. It catches broker devices: a compromised device that passes attestation and generates valid attestations on behalf of modified app instances running elsewhere.
 
-**Server-side**: POST the receipt to `https://data.appattest.apple.com/v1/attestationData` (use `data-development.appattest.apple.com` for sandbox). The response is a new receipt (signature + certificate chain + payload) containing the metric in the **risk metric** field — use this new receipt for subsequent fetches. The **not before** field is the earliest you can refresh; **expiration time** is when the receipt can no longer be refreshed.
+**Server-side**: POST the Base64-encoded receipt to `https://data.appattest.apple.com/v1/attestationData` (use `data-development.appattest.apple.com` for sandbox), with an `Authorization` header holding a JWT signed by a private key that has the DeviceCheck service enabled. The response is a new receipt (signature + certificate chain + payload) containing the metric in the **risk metric** field — use this new receipt for subsequent fetches. The **not before** field is the earliest you can refresh; **expiration time** is when the receipt can no longer be refreshed.
 
-**How to use**: Most devices have 1-3 keys. High counts signal an attacker creating many fake identities — but legitimate key rotation (reinstall, device restore) also contributes. Treat it as an **investigation signal, never an outright block**: monitor, baseline per app, and flag spikes, combined with other fraud signals (velocity, behavioral analysis, attestation extensions).
+**How to use**: Expect a low number. High counts signal an attacker creating many fake identities — but legitimate key rotation (reinstall, device restore) also contributes. Treat it as an **investigation signal, never an outright block**: monitor, baseline per app, and flag spikes, combined with other fraud signals (velocity, behavioral analysis, attestation extensions).
 
 ## Anti-Rationalization Table
 
 | Rationalization | Why It Fails | What To Do Instead |
 |----------------|-------------|-------------------|
 | "We'll validate integrity on-device" | Modified apps control the runtime and can patch out any local check | All validation on your server. Device only generates crypto material. |
-| "isSupported is always true on modern devices" | Some configurations and enterprise MDM setups return false | Always guard. Handle false as risk signal, not crash. |
-| "One key per device is enough" | Multi-user devices need per-user keys for accurate account association | One key per user per device. New key on sign-out. |
+| "isSupported is always true on modern devices" | Devices without a Secure Enclave, Macs before macOS 27, and app extensions can return false | Always guard. Handle false as risk signal, not a failure. |
+| "One key per device is enough" | Multi-user devices need per-user keys for accurate account association | One key per user per device, kept across sign-out. An app without accounts uses one key per device. |
 | "We'll enable App Attest for everyone on launch day" | Apple rate-limits attestKey calls. Large install bases will see widespread failures. | Server-controlled gradual rollout. Monitor success rate. |
 | "Assert every API call for maximum security" | Secure Enclave operations have real cost. Assertion latency on every request degrades UX. | Assert sensitive operations only. Use session tokens for routine calls. |
-| "serverUnavailable means the key is bad" | It's a transient Apple server issue. Discarding the key forces re-attestation unnecessarily. | Retry with same key. Only discard on non-transient errors. |
-| "We don't need counter validation" | Without strictly-increasing counters, replay attacks succeed indefinitely. | Store counter server-side. Reject assertions with counter <= last seen. |
+| "serverUnavailable means the key is bad" | It's a transient Apple server issue. Discarding the key forces re-attestation and inflates the device's key count. | Retry with the same key and `clientDataHash`. Only discard on other `attestKey` errors, when your server rejects the attestation, or when `generateAssertion` fails with `invalidKey` on a key your server already accepted. |
+| "We don't need counter validation" | A captured assertion still has a valid signature. The counter and the one-time challenge are what stop a replay. | Store counter server-side. Reject assertions with counter <= last seen or an unknown challenge. |
 | "DeviceCheck replaces App Attest" | DeviceCheck is 2-bit state storage, not integrity verification. Different threat models. | Use both: App Attest for integrity, DeviceCheck for per-device flags. |
 
 ## Pressure Scenarios
@@ -298,7 +335,7 @@ After attestation, redeem the stored receipt with Apple to get the fraud metric 
 
 **Pressure**: "If they can't attest, they're probably running a modified app. Block them."
 
-**Reality**: `isSupported` returns false on legitimate devices (older hardware, enterprise MDM, simulator). During rollout, most users simply haven't been enrolled yet. Blocking = blocking real customers.
+**Reality**: `isSupported` can return false on legitimate devices (no Secure Enclave, Macs before macOS 27) and in app extensions. During rollout, most users simply haven't been enrolled yet. Blocking = blocking real customers.
 
 **Correct action**: Trust tiers on server. Attested = high trust. Unattested = lower trust with additional fraud signals. Never hard-block on attestation failure alone.
 
@@ -308,11 +345,11 @@ After attestation, redeem the stored receipt with Apple to get the fraud metric 
 
 **Pressure**: "We've been building this for weeks. Ship it to everyone."
 
-**Reality**: `attestKey` calls Apple's servers. Apple rate-limits per app. At 5M DAU, flipping the switch causes a thundering herd — mass failures, error floods, confused users. WWDC 2021-10244 explicitly recommends gradual rollout.
+**Reality**: `attestKey` calls Apple's servers. Apple can throttle an app that sends too many at once. At 5M DAU, flipping the switch sends a spike far above Apple's guidance of fewer than 100 calls per second, and attestations fail in bulk. WWDC 2021-10244 explicitly recommends gradual rollout.
 
-**Correct action**: Server-controlled rollout starting at 1%. At 5M DAU, expect ~1 week to full rollout.
+**Correct action**: Server-controlled rollout, starting small. Even spread evenly over a full day, 5M attestations average 58 per second, so plan on several days.
 
-**Push-back template**: "Apple rate-limits attestKey calls — their WWDC session recommends gradual rollout. I'll set up server-side percentage control starting at 1%, ramping to 100% over about a week."
+**Push-back template**: "Apple rate-limits attestKey calls — their WWDC session recommends gradual rollout. I'll set up server-side percentage control, start small, and ramp to 100% over several days."
 
 ## Checklist
 
@@ -326,20 +363,23 @@ Before shipping App Attest:
 
 **Attestation**:
 - [ ] Challenge from server is single-use, minimum 16 bytes, short-lived
-- [ ] `serverUnavailable` retries with same key
-- [ ] Other errors discard key and generate new
+- [ ] `serverUnavailable` retries with same key and same `clientDataHash`, with backoff
+- [ ] Other `attestKey` errors, and a rejection by your server, discard key and generate new on the next attempt
+- [ ] Network and 5xx errors from your server keep the key and resend the saved attestation and challenge
 - [ ] Attestation object sent to server for validation (not validated on-device)
 
 **Assertion**:
 - [ ] Used only for sensitive operations (not every API call)
-- [ ] Payload hash covers the actual request data being protected
-- [ ] Server validates signature with stored public key
+- [ ] Payload hash covers the actual request data being protected, including a one-time server challenge
+- [ ] `invalidKey` from `generateAssertion` on a key your server already accepted discards the stored key ID, then generates and attests a new key (not in a loop)
+- [ ] Server validates signature with stored public key, and the challenge
 - [ ] Server validates counter is strictly increasing
 
 **Server**:
 - [ ] Certificate chain validated against Apple's App Attest root CA
+- [ ] Nonce, key ID, and `aaguid` environment verified at attestation
 - [ ] App identity hash (teamId + bundleId) verified
-- [ ] Counter stored and checked for strict increase
+- [ ] Counter is `0` at attestation, then stored and checked for strict increase
 - [ ] Public key associated with user account
 - [ ] Receipt stored for fraud-metric redemption
 - [ ] Extensions monitored — launch validation category + bundle version (`iOS27`); key access control property (`macOS27`)
@@ -355,6 +395,6 @@ Before shipping App Attest:
 
 **WWDC**: 2021-10244, 2026-201
 
-**Docs**: /devicecheck, /devicecheck/establishing-your-app-s-integrity, /devicecheck/validating-apps-that-connect-to-your-server, /devicecheck/assessing-fraud-risk
+**Docs**: /devicecheck, /devicecheck/establishing-your-app-s-integrity, /devicecheck/validating-apps-that-connect-to-your-server, /devicecheck/preparing-to-use-the-app-attest-service, /devicecheck/assessing-fraud-risk
 
-**Skills**: axiom-security (skills/cryptokit.md), skills/agentic-security.md
+**Skills**: axiom-security (skills/cryptokit.md), axiom-security (skills/agentic-security.md)

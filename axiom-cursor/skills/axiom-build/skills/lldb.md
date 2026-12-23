@@ -80,11 +80,13 @@ This shows the stop reason. Common stop reasons:
 
 | Stop Reason | Meaning | Next Step |
 |-------------|---------|-----------|
-| `EXC_BAD_ACCESS (SIGSEGV)` | Accessed invalid memory (null pointer, dangling reference) | Check the address — `0x0` to `0x10` = nil dereference |
-| `EXC_BAD_ACCESS (SIGBUS)` | Misaligned or invalid address | Usually C interop or unsafe pointer issue |
-| `EXC_BREAKPOINT (SIGTRAP)` | Hit a trap — Swift runtime check failed | Check for `fatalError()`, `preconditionFailure()`, force-unwrap of nil, array out of bounds |
-| `EXC_CRASH (SIGABRT)` | Deliberate abort — assertion or uncaught exception | Look at "Application Specific Information" for the message |
+| `EXC_BAD_ACCESS (code=1, address=0x…)` | Accessed unmapped memory (null pointer, dangling reference) | Check the address — `0x0` to `0x10` = nil dereference |
+| `EXC_BAD_ACCESS (code=2, address=0x…)` | The address is mapped but the access isn't allowed (writing read-only memory, or running off the end of the stack) | Check `bt` for a repeating frame: runaway recursion overflows into the stack guard. Otherwise suspect C interop or an unsafe pointer |
+| `EXC_BREAKPOINT (code=…, subcode=0x…)`, or the message itself (`Fatal error: …`) | Hit a trap — Swift runtime check failed | Check for `fatalError()`, `preconditionFailure()`, force-unwrap of nil, array out of bounds |
+| `signal SIGABRT` | Deliberate abort — C assertion or uncaught exception | Read the message printed in the console just before the stop |
 | `breakpoint` | Your breakpoint was hit | Normal — inspect state |
+
+Crash reports write these differently: `EXC_BAD_ACCESS (SIGSEGV)`, `EXC_BREAKPOINT (SIGTRAP)`, `EXC_CRASH (SIGABRT)`, with the message under "Application Specific Information".
 
 ### Step 2: Get the Backtrace
 
@@ -125,7 +127,7 @@ Use `v` (not `po`) for reliable Swift value inspection. See Playbook 3 for detai
 | `EXC_BAD_ACCESS` at low address | Null dereference through an unsafe pointer, `unowned(unsafe)` reference or C/ObjC interop (a Swift `!` on nil traps as `EXC_BREAKPOINT` instead) | Find the nil source; check the pointer or reference before use |
 | `EXC_BAD_ACCESS` at high address | Use-after-free / dangling pointer | Check object lifetime, `[weak self]` |
 | `EXC_BREAKPOINT` | Swift runtime trap (bounds, unwrap, precondition) | Fix the violated precondition |
-| `SIGABRT` | Uncaught ObjC exception or `fatalError()` | Read the exception message, fix the root cause |
+| `SIGABRT` | Uncaught ObjC exception or a C `assert()`/`abort()` (Swift's `fatalError()` traps as `EXC_BREAKPOINT` instead) | Read the exception message, fix the root cause |
 
 ### Step 6: Set a Conditional Breakpoint to Catch It Earlier
 
@@ -163,7 +165,7 @@ Or the shorthand:
 
 ### Step 3: Classify Thread States
 
-Look at Thread 0 (main thread) — it processes all UI events. If it's blocked, the app is frozen.
+Look at `thread #1`, the main thread (LLDB counts from 1; crash reports call it Thread 0) — it processes all UI events. If it's blocked, the app is frozen.
 
 **Main thread blocked on synchronous wait:**
 ```
@@ -176,11 +178,14 @@ Translation: Main thread is waiting for a mutex lock. Something else holds it.
 
 **Main thread blocked on dispatch_sync:**
 ```
-frame #0: libdispatch.dylib`_dispatch_sync_f_slow
+frame #0: libsystem_kernel.dylib`__ulock_wait
 ...
-frame #3: MyApp`DataManager.fetchData()
+frame #3: libdispatch.dylib`__DISPATCH_WAIT_FOR_QUEUE__
+frame #4: libdispatch.dylib`_dispatch_sync_f_slow
+...
+frame #7: MyApp`DataManager.fetchData()
 ```
-Translation: `DispatchQueue.main.sync` called from background → classic deadlock.
+Translation: The main thread called `sync` on another queue that is still busy. Find the thread running that queue's work: if it is slow, the main thread waits it out; if it is itself waiting on the main thread (`DispatchQueue.main.sync`, say), that's a deadlock. (Calling `DispatchQueue.main.sync` *on* the main thread doesn't hang; libdispatch traps.)
 
 **Main thread busy (CPU-bound):**
 ```
@@ -191,13 +196,13 @@ Translation: Expensive work on main thread. Move to background.
 
 ### Step 4: Check for Deadlocks
 
-If two threads are both waiting on something the other holds:
+Two threads deadlock when each waits on something the other holds:
 
 ```
-(lldb) thread list
+(lldb) bt all
 ```
 
-Look for multiple threads with state `waiting` that reference each other's locks.
+LLDB has no "waiting" thread state, so read the top frames: look for several threads stopped in a wait (`__psynch_mutexwait`, `__ulock_wait`, `semaphore_wait_trap`), then use the frames below to work out which lock or queue each one holds and which it wants.
 
 ### Step 5: Inspect Specific Thread
 
@@ -215,16 +220,16 @@ Switch to another thread to inspect its state.
 
 ## Playbook 3: Swift Value Inspection
 
-**This is the core value of this skill.** Most developers abandon LLDB because `po` doesn't work reliably with Swift types. Here's what actually works.
+**This is the core value of this skill.** Developers often give up on LLDB because `po` doesn't work reliably with Swift types. Here's what actually works.
 
 ### The Four Print Commands
 
 | Command | Full Form | What It Does | Best For |
 |---------|-----------|--------------|----------|
 | `v` | `frame variable` | Reads memory directly, no compilation | Swift structs, enums, locals — **your default** |
-| `p` | `expression` (with formatter) | Compiles expression, shows formatted result | Computed properties, function calls |
-| `po` | `expression --object-description` | Calls `debugDescription` | Classes with `CustomDebugStringConvertible` |
-| `expr` | `expression` | Evaluates arbitrary code | Calling methods, modifying state |
+| `p` | `dwim-print` | Reads a plain variable path like `v`; compiles anything else | Computed properties, function calls |
+| `po` | `dwim-print -O` | Runs the value's `debugDescription` in your app | Classes with `CustomDebugStringConvertible` |
+| `expr` | `expression` | Evaluates arbitrary code, saves the result as `$R0` | Calling methods, modifying state |
 
 ### When to Use Each
 
@@ -248,7 +253,7 @@ Switch to another thread to inspect its state.
 (lldb) p someFunction()
 ```
 
-`p` compiles and executes the expression. Needed for computed properties and function calls.
+For anything beyond a plain variable path, `p` compiles and executes the expression. Needed for computed properties and function calls.
 
 **Use `po` for class descriptions:**
 
@@ -264,22 +269,22 @@ Switch to another thread to inspect its state.
 
 | What You See | Why | Fix |
 |--------------|-----|-----|
-| `<uninitialized>` | `po` failed; variable hasn't been populated by optimizer | Use `v` instead |
-| `expression failed to parse, unknown type name` | Swift expression parser can't resolve the type | Try `expr -l objc -- (id)0x12345` for ObjC objects, or use `v` |
-| `<variable not available>` | Compiler optimized it out (Release build) | Rebuild with Debug, per-file `-Onone`, or `register read` as last resort |
-| `error: Couldn't apply expression side effects` | Expression had side effects LLDB couldn't reverse | Try a simpler expression; avoid mutating state |
-| `po` shows memory address instead of value | Object doesn't conform to `CustomDebugStringConvertible` | Use `v` for raw value, or implement the protocol |
+| `<uninitialized>` | Nothing has been stored in the variable yet at this line | Step past its initialization, then inspect again |
+| `cannot find type 'X' in scope` | Swift expression parser can't resolve the type | Try `expr -l objc -- (id)0x12345` for ObjC objects, or use `v` |
+| `<variable not available>` | Compiler optimized it out (Release build) | Rebuild with Debug, set the target to `-Onone`, or `register read` as last resort |
+| `Couldn't apply expression side effects : …` | The expression ran, but LLDB couldn't read its result or changed variables back | Try a simpler expression; avoid mutating state |
+| `po` shows memory address instead of value | Object is a class with no `debugDescription` or `description` | Use `v` or `p` for its properties, or adopt `CustomDebugStringConvertible` |
 | `cannot find 'self' in scope` | Breakpoint is in a context without `self` (static, closure) | Use `v` with the explicit variable name |
-| `p` shows `$R0 = ...` but `po` crashes | Different compilation paths | Use `p` when it works; `po` adds an extra description step that can fail |
+| `p` works but `po` fails | `po` adds a description step that runs in your app and can fail | Use `p` when it works |
 
 ### Inspecting Optionals
 
 ```
 (lldb) v optionalValue
 ```
-Shows: `(String?) some = "hello"` or `(String?) none`
+Shows: `(String?) optionalValue = "hello"` or `(String?) optionalValue = nil`
 
-Don't use `po optionalValue` — it may show just `Optional("hello")` which is less useful.
+Prefer this to `po optionalValue`: it reads the value without running code in your app.
 
 ### Inspecting Collections
 
@@ -297,20 +302,26 @@ For large collections, limit output:
 
 ### Inspecting SwiftUI State
 
-SwiftUI `@State` is backed by stored properties with underscore prefix:
+For the current value, ask for the property itself:
 
 ```
-(lldb) v self._isPresented
+(lldb) p self.isPresented
+```
+
+`v` can't read it, because `@State` turns the property into a computed one. Its storage has an underscored name that depends on the declaration. Built with the 27 SDK, a `private` or `fileprivate` `@State` with an initial value gets two underscores: `@State private var isPresented = false` is stored in `__isPresented`. The implicit `nil` of an optional counts, so `@State private var selection: Item?` is stored in `__selection`. A `@State` that isn't private, or a non-optional one with no initial value, gets one underscore, such as `_items`:
+
+```
+(lldb) v self.__isPresented
 (lldb) v self._items
 ```
 
-For `@Observable` models:
+`@Observable` also makes properties computed. Add an underscore to read the storage:
 
 ```
-(lldb) v self.viewModel.propertyName
+(lldb) v self.viewModel._propertyName
 ```
 
-**Diagnosing "view doesn't update":** If a property changes (confirmed with `v`) but the SwiftUI view doesn't re-render, check which thread the mutation happens on with `bt`. `@Observable` mutations must happen on `@MainActor` for SwiftUI to observe them — mutations on a background actor won't trigger view updates. Use `Self._printChanges()` inside a view body to see which property triggered (or didn't trigger) a re-render:
+**Diagnosing "view doesn't update":** If a property changes (confirmed with `v`) but the SwiftUI view doesn't re-render, check which thread the mutation happens on with `bt`. Keep a model that views read on `@MainActor`: `@Observable` doesn't add isolation, so changing it from a background thread while a view reads it is a data race. Use `Self._printChanges()` inside a view body to see which property triggered (or didn't trigger) a re-render:
 
 ```
 (lldb) expr Self._printChanges()
@@ -326,7 +337,7 @@ Actor state is best inspected with `v`, which reads memory directly without isol
 (lldb) v actor
 ```
 
-Shows all stored properties. This works because LLDB pauses the entire process — you can read any memory regardless of actor isolation (which is a compile-time concept).
+Shows all stored properties. This works because LLDB pauses the entire process — you can read any memory regardless of actor isolation, which limits what your code may run, not what a debugger may read.
 
 ### Modifying Values at Runtime
 
@@ -340,7 +351,7 @@ Modify values without rebuilding. Useful for testing theories.
 
 ### Triggering Background Tasks (BGTaskScheduler)
 
-Background tasks never launch on their own in the simulator. With the app paused in the debugger, drive the handler by hand:
+Use a device: Simulator doesn't support background processing, so `submit(_:)` fails there with `BGTaskScheduler.Error.unavailable`. Once a request has been submitted, pause the app in the debugger and drive the handler by hand:
 
 ```
 (lldb) e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateLaunchForTaskWithIdentifier:@"com.yourapp.refresh"]
@@ -351,13 +362,13 @@ Set a breakpoint in the task handler first, run the launch command, then `contin
 
 ### Referencing Previous Results
 
-LLDB assigns result variables (`$R0`, `$R1`, etc.):
+`expr` stores each result in a variable (`$R0`, `$R1`, etc.); `p` doesn't:
 
 ```
-(lldb) p someValue
-$R0 = 42
-(lldb) p $R0 + 10
-$R1 = 52
+(lldb) expr someValue
+(Int) $R0 = 42
+(lldb) expr $R0 + 10
+(Int) $R1 = 52
 ```
 
 ---
@@ -451,7 +462,7 @@ Watchpoints are hardware-backed — limited to ~4 per process but very fast.
 Break once, then auto-delete:
 
 ```
-(lldb) breakpoint set -f MyFile.swift -l 42 -o
+(lldb) breakpoint set -f MyFile.swift -l 42 -o true
 ```
 
 ### Managing Breakpoints
@@ -470,26 +481,27 @@ Break once, then auto-delete:
 
 ### Identifying Async Frames
 
-Swift concurrency backtraces are noisy — expect `swift_task_switch`, `_dispatch_call_block_and_release`, and executor internals mixed in with your code. Don't be discouraged by 40+ frames of runtime noise. Focus on frames from YOUR module.
-
-In Swift concurrency backtraces, look for `swift-task` frames:
+Swift concurrency backtraces are noisy — expect `swift_job_run`, dispatch worker frames and executor internals below your code. Focus on frames from YOUR module, the ones prefixed with your module name (`MyApp` below):
 
 ```
 Thread 3:
 frame #0: MyApp`MyActor.doWork()
-frame #1: swift_task_switch
-frame #2: MyApp`closure #1 in ViewController.loadData()
+frame #1: MyApp`closure #1 in ViewController.loadData()
 ```
 
-The `swift_task_switch` frame indicates an async suspension point. Your code frames are the ones prefixed with your module name (`MyApp` above).
+LLDB follows the task's async context, so the callers awaiting the current function appear in `bt` even though they are suspended and not on the thread's real stack.
 
 ### Inspecting Task State
 
+A thread backtrace shows only tasks that are running now. A suspended task has no thread, so use LLDB's task commands:
+
 ```
-(lldb) thread backtrace all
+(lldb) language swift task info
+(lldb) language swift task tree
+(lldb) language swift task backtrace myTask
 ```
 
-Look for threads with `swift_task` in their frames. Each represents an active Swift task.
+`info` describes the task on the current thread. `tree` prints the parent and child tasks LLDB can find; it can miss unstructured tasks that aren't running and that no found task is waiting on. `backtrace` takes a `Task` variable or a task address and works for suspended tasks.
 
 ### Actor-Isolated Code
 
@@ -499,7 +511,7 @@ When stopped inside an actor:
 (lldb) v self
 ```
 
-Shows all actor state. This works because LLDB pauses the entire process — actor isolation is a compile-time concept, not a runtime lock (for default actors).
+Shows all actor state. This works because LLDB pauses the entire process and reads memory directly, so isolation doesn't get in its way.
 
 ### Task Group Inspection
 
@@ -510,7 +522,7 @@ When debugging task groups, break inside the group closure and inspect:
 (lldb) bt
 ```
 
-Each child task runs on its own thread. Use `bt all` to see them.
+Child tasks share a small pool of threads, so `bt all` shows only the ones running now. Use `language swift task tree` to see the suspended ones too.
 
 **Cross-reference:** For Swift concurrency patterns and fix strategies → `/skill axiom-concurrency`. For profiling async performance → `/skill axiom-concurrency`
 
@@ -529,27 +541,27 @@ Each child task runs on its own thread. Use `bt all` to see them.
 1. Build with Debug configuration but Release-like settings:
    - Optimization Level: `-O` (not `-Onone`)
    - Still include debug symbols (`DEBUG_INFORMATION_FORMAT = dwarf-with-dsym`)
-2. Enable Address Sanitizer (`-fsanitize=address`) — catches memory errors with 2-3x overhead
+2. Enable Address Sanitizer (Edit Scheme → Run → Diagnostics) — catches memory errors, at 2-3x the memory and a 2-5x slowdown
 3. Use the crash report to set breakpoints at the crash site
 4. Set exception breakpoints to catch the error before the crash:
    ```
    (lldb) breakpoint set -E swift
    (lldb) breakpoint set -E objc
    ```
-5. If variable shows `<optimized out>`, reduce optimization for that one file:
-   - Build Settings → Per-file flags → `-Onone` for the specific file
+5. If variable shows `<variable not available>`, reduce optimization where it lives:
+   - Mark the function `@_optimize(none)` while debugging, or set that module's Optimization Level to `-Onone`. Xcode ignores per-file compiler flags for Swift
 6. Last resort — read register values directly (variables live in registers before being optimized out):
    ```
    (lldb) register read
    (lldb) register read x0 x1 x2
    ```
-   On ARM64: `x0` = self, `x1`-`x7` = first 7 arguments. Check See axiom-build (skills/lldb-ref.md) Part 1 for details.
+   On ARM64, at the start of a function: a Swift method has `self` in `x20` (class instances) and its arguments from `x0` up; an ObjC method has `self` in `x0`, the selector in `x1` and its arguments from `x2` up. See axiom-build (skills/lldb-ref.md) Part 1 for more register commands.
 
 ### Scenario 2: "Just Add Print Statements"
 
 **Situation:** Developer adds `print()` calls to debug, rebuilds, runs, reads console. Repeat.
 
-**Why this fails:** Each print-debug cycle costs 3-5 minutes (edit → build → run → navigate to state → read output). An LLDB breakpoint costs 30 seconds.
+**Why this fails:** Each print-debug cycle repeats edit → build → run → navigate to state → read output, often minutes. An LLDB breakpoint needs no rebuild.
 
 **Correct approach:**
 
@@ -561,9 +573,9 @@ Each child task runs on its own thread. Use `bt all` to see them.
    - Edit breakpoint → Add Action → Log Message → Check "Auto continue"
 3. Inspect variables directly: `v self.someValue`
 4. Modify variables at runtime to test theories: `expr self.debugMode = true`
-5. **One breakpoint session replaces 5-10 print-debug cycles.**
+5. **One breakpoint session replaces several print-debug cycles.**
 
-**Time comparison** (typical control-flow debugging):
+**Time comparison** (rough estimates; the rebuild dominates):
 | Approach | Per investigation | 5 variables |
 |----------|-------------------|-------------|
 | print() statements | 3-5 min (build + run) | 15-25 min |
@@ -575,9 +587,9 @@ Each child task runs on its own thread. Use `bt all` to see them.
 
 **Situation:** Developer types `po myStruct` and gets garbage. Concludes LLDB is broken for Swift. Goes back to print debugging.
 
-**This is the #1 reason developers abandon LLDB.**
+**This is a common reason developers abandon LLDB.**
 
-**Why `po` fails with Swift structs:** `po` calls `debugDescription` which requires compiling an expression in the debugger context. For Swift structs, this compilation often fails due to missing type metadata, generics, or module resolution issues.
+**Why `po` fails:** `po` runs the value's description in your app through a compiled expression. That can fail on missing type metadata, generics, or module resolution issues. When it does work, a struct without a description prints as a field dump, and a class without one prints only its type and address.
 
 **Correct approach:**
 
@@ -595,7 +607,7 @@ Each child task runs on its own thread. Use `bt all` to see them.
    ```
    (lldb) expr -l objc -- (id)0x12345
    ```
-5. If everything fails, `v self` always works inside a method.
+5. If everything fails, use `v self` inside a method. It compiles nothing.
 
 ---
 
@@ -603,12 +615,12 @@ Each child task runs on its own thread. Use `bt all` to see them.
 
 | Anti-Pattern | Why It's Wrong | Better Alternative |
 |---|---|---|
-| `po` everything | Fails for Swift structs, enums, optionals | `v` for values, `po` only for classes |
-| Print-debug cycles | 3-5 min per cycle vs 30 sec breakpoint | Breakpoints with logpoint actions |
+| `po` everything | Runs code in the app, which can fail or have side effects | `v` for values, `po` for objects with a description |
+| Print-debug cycles | A rebuild per question; a breakpoint needs none | Breakpoints with logpoint actions |
 | "LLDB doesn't work with Swift" | It does — wrong command choice | `v` is designed for Swift values |
 | Ignoring backtraces | Jumping to guesses instead of reading the trace | `bt` first, then navigate frames |
 | Conditional breakpoints on every hit | Slows execution if condition is expensive | Use `-i` (ignore count) when possible |
-| Debugging optimized (Release) builds | Variables missing, code reordered | Debug configuration, or per-file `-Onone` |
+| Debugging optimized (Release) builds | Variables missing, code reordered | Debug configuration, or `-Onone` for the target |
 | Force-continuing past exceptions | Hides the real error | Fix the exception, don't suppress it |
 | No exception breakpoints set | Crashes land in system code, not throw site | Always add Swift Error + ObjC Exception breakpoints |
 

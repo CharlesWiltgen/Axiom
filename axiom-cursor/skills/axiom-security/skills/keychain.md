@@ -32,13 +32,13 @@ Use when you need to:
 
 Signs you're making this harder than it needs to be:
 
-- ❌ Using a keychain wrapper without understanding SecItem — Wrappers hide the 4-function model and introduce their own bugs. Quinn "The Eskimo!" explicitly warns: most wrapper issues stem from the wrapper, not the keychain. Learn the model first.
-- ❌ Storing tokens in UserDefaults or @AppStorage — These are plist files readable by anyone with device access (or a backup). Credentials belong in the keychain. No exceptions.
+- ❌ Using a keychain wrapper without understanding SecItem — Wrappers hide the 4-function model and the underlying error codes, which makes failures hard to debug. Quinn "The Eskimo!" of Apple DTS: "I recommend that you think twice before using a keychain wrapper." Learn the model first.
+- ❌ Storing tokens in UserDefaults or @AppStorage — These are unencrypted plist files, included in device backups. Credentials belong in the keychain. No exceptions.
 - ❌ Force-unwrapping SecItemCopyMatching results — The return type depends on which kSecReturn* flags you passed. A mismatch gives you a surprising type, not your data.
-- ❌ Not specifying kSecAttrAccessible — Defaults to kSecAttrAccessibleWhenUnlocked, which fails in background execution. If your app does background refresh, push processing, or VoIP, this will bite you.
+- ❌ Not specifying kSecAttrAccessible — Defaults to kSecAttrAccessibleWhenUnlocked, which fails while the device is locked. If your app does background refresh, push processing, or VoIP, this will bite you.
 - ❌ Catching errSecDuplicateItem by deleting then re-adding — This creates a race condition and destroys metadata (creation date, access control). Use SecItemUpdate instead.
-- ❌ Using kSecMatchLimitAll without understanding delete semantics — SecItemDelete has no kSecMatchLimit; it deletes ALL matching items. One careless query can wipe credentials.
-- ❌ Ignoring errSecDuplicateItem — "It worked last time" means you have a query/uniqueness mismatch. This is the #1 keychain bug.
+- ❌ Calling SecItemDelete with a broad query — It defaults to kSecMatchLimitAll and deletes ALL matching items. One careless query can wipe credentials.
+- ❌ Ignoring errSecDuplicateItem — "It worked last time" means you have a query/uniqueness mismatch.
 
 ## The 4-Function Model
 
@@ -67,20 +67,21 @@ For most iOS apps, you only need `kSecClassGenericPassword`. Internet passwords 
 
 ## Uniqueness Constraints
 
-This is where most keychain bugs originate. Each class has a **primary key** — a combination of attributes that must be unique.
+This is a major source of keychain bugs. Each class has a **primary key** — a combination of attributes that must be unique.
 
 ### Generic Password Primary Key
 
 ```
-kSecAttrService + kSecAttrAccount + kSecAttrAccessGroup
+kSecAttrService + kSecAttrAccount
+  + kSecAttrAccessGroup + kSecAttrSynchronizable
 ```
 
 ### Internet Password Primary Key
 
 ```
-kSecAttrServer + kSecAttrAccount + kSecAttrPort
+kSecAttrServer + kSecAttrAccount + kSecAttrPort + kSecAttrPath
   + kSecAttrProtocol + kSecAttrAuthenticationType + kSecAttrSecurityDomain
-  + kSecAttrAccessGroup
+  + kSecAttrAccessGroup + kSecAttrSynchronizable
 ```
 
 See axiom-security (skills/keychain-ref.md) for the full attribute breakdown per class.
@@ -89,7 +90,7 @@ See axiom-security (skills/keychain-ref.md) for the full attribute breakdown per
 
 You call SecItemCopyMatching with a query and get errSecItemNotFound. You call SecItemAdd with what you think is the same item. You get errSecDuplicateItem. How?
 
-**The query attributes don't match the uniqueness attributes.** Your copy query might search by `kSecAttrService` alone, but uniqueness is `service + account + accessGroup`. An item exists with the same service but a different account — your query misses it, but your add hits the uniqueness constraint on the combination.
+**The query attributes don't match the uniqueness attributes.** Your copy query includes an attribute outside the primary key, such as `kSecAttrLabel` or `kSecAttrGeneric`, and the stored item has a different value for it. Your query misses the item, but your add ignores that attribute when checking uniqueness and collides with it.
 
 ```swift
 // This query finds nothing (searching by service + label, but label isn't a primary key)
@@ -102,7 +103,7 @@ let copyQuery: [String: Any] = [
 // Result: errSecItemNotFound (no item has this label)
 
 // This add fails — an item with service "com.app.auth" + account "user-token"
-// already exists. The add hits the primary key (service + account + accessGroup).
+// already exists. The add hits the primary key, which doesn't include the label.
 let addQuery: [String: Any] = [
     kSecClass as String: kSecClassGenericPassword,
     kSecAttrService as String: "com.app.auth",
@@ -112,7 +113,7 @@ let addQuery: [String: Any] = [
 // Result: errSecDuplicateItem
 ```
 
-**Fix**: Always specify ALL primary key attributes in every query. For generic passwords, always include `kSecAttrService` AND `kSecAttrAccount`.
+**Fix**: Identify the item by its primary key attributes, and leave non-key attributes out of the query. For generic passwords, always include `kSecAttrService` AND `kSecAttrAccount`. If the item is synced, also pass `kSecAttrSynchronizable`: queries skip synced items by default.
 
 ### The Safe Add-or-Update Pattern
 
@@ -185,19 +186,24 @@ digraph param_blocks {
     "SecItemCopyMatching" -> "Attributes";
     "SecItemCopyMatching" -> "Search";
     "SecItemCopyMatching" -> "Return type";
+    "SecItemCopyMatching" -> "Value type" [label="refs only"];
 
     "SecItemUpdate\n(query dict)" -> "Class";
     "SecItemUpdate\n(query dict)" -> "Attributes";
-    "SecItemUpdate\n(query dict)" -> "Search";
+    "SecItemUpdate\n(query dict)" -> "Value type" [label="refs only"];
 
     "SecItemUpdate\n(attributes dict)" -> "Attributes";
-    "SecItemUpdate\n(attributes dict)" -> "Value type";
+    "SecItemUpdate\n(attributes dict)" -> "Value type" [label="kSecValueData only"];
 
     "SecItemDelete" -> "Class";
     "SecItemDelete" -> "Attributes";
-    "SecItemDelete" -> "Search";
+    "SecItemDelete" -> "Value type" [label="refs only"];
 }
 ```
+
+"Refs only" means `kSecValueRef` or `kSecValuePersistentRef`; `kSecValueData` isn't supported in a query.
+
+Apple's documentation also lists search properties for update and delete queries, but leave them out with the data protection keychain. In Apple's open-source implementation, iOS returns `errSecParam` for any `kSecMatch*` key there, and macOS drops most of them, `kSecMatchLimit` included, so `kSecMatchLimitOne` doesn't stop a delete from removing every match. The macOS file-based keychain does use them: there, updating or deleting every match takes `kSecMatchLimitAll`.
 
 ### kSecMatchLimit Defaults
 
@@ -205,12 +211,12 @@ This is a documented pitfall from Quinn's thread. The default value of `kSecMatc
 
 | Context | Default kSecMatchLimit | Behavior |
 |---|---|---|
-| SecItemCopyMatching with kSecReturnData | kSecMatchLimitOne | Returns one item |
-| SecItemCopyMatching with kSecReturnAttributes | kSecMatchLimitOne | Returns one item |
-| SecItemCopyMatching with kSecReturnRef | kSecMatchLimitOne | Returns one item |
-| SecItemDelete | No limit concept | Deletes ALL matches |
+| SecItemCopyMatching (any return type) | kSecMatchLimitOne | Returns one item |
+| SecItemUpdate | kSecMatchLimitAll | Updates ALL matches |
+| SecItemDelete | kSecMatchLimitAll | Deletes ALL matches |
+| Any call on the macOS file-based keychain | kSecMatchLimitOne | Acts on one item, even for delete |
 
-SecItemDelete has no `kSecMatchLimit` parameter. It deletes every item matching your query. If your query is broad (only `kSecClass` and `kSecAttrService`), you will delete every item for that service across all accounts.
+SecItemDelete deletes every item matching your query. If your query is broad (only `kSecClass` and `kSecAttrService`), you will delete every item for that service across all accounts. From Quinn: "This is a lesson that, once learnt, is never forgotten!"
 
 ### Return Type Determines Output Type
 
@@ -220,7 +226,7 @@ SecItemDelete has no `kSecMatchLimit` parameter. It deletes every item matching 
 | kSecReturnAttributes only | CFDictionary (item metadata) |
 | kSecReturnRef only | SecKey / SecCertificate / SecIdentity |
 | kSecReturnData + kSecReturnAttributes | CFDictionary (metadata + kSecValueData key) |
-| kSecReturnPersistentRef | CFData (persistent reference, survives keychain resets) |
+| kSecReturnPersistentRef | CFData (persistent reference; can be stored on disk or passed between processes) |
 
 Force-casting the result to the wrong type is a common crash source. Always match your cast to your return flags.
 
@@ -231,14 +237,16 @@ Force-casting the result to the wrong type is a common crash source. Always matc
 | Level | Available When | Use Case |
 |---|---|---|
 | kSecAttrAccessibleWhenUnlocked | Device unlocked | Default. UI-driven credentials |
-| kSecAttrAccessibleWhenUnlockedThisDeviceOnly | Device unlocked, no backup | High-security tokens |
+| kSecAttrAccessibleWhenUnlockedThisDeviceOnly | Device unlocked | High-security tokens |
 | kSecAttrAccessibleAfterFirstUnlock | After first unlock until reboot | Background refresh, push processing |
-| kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly | After first unlock, no backup | Background + high security |
+| kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly | After first unlock until reboot | Background + high security |
 | kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly | Passcode set + unlocked | Biometric-gated items |
+
+`ThisDeviceOnly` items never sync, and restoring a backup to a different device leaves them behind.
 
 ### The Background Execution Trap
 
-This is the single most common keychain failure in production. Your app works perfectly during normal use but fails with `errSecInteractionNotAllowed` (-25308) during background refresh.
+Your app works perfectly during normal use but fails with `errSecInteractionNotAllowed` (-25308) when background refresh runs on a locked device.
 
 **The dangerous pattern**:
 
@@ -261,9 +269,7 @@ if status != errSecSuccess {
 }
 ```
 
-From Quinn: "This is a lesson that, once learnt, is never forgotten!"
-
-The item is fine. The device is locked, so the decryption key isn't available. The developer's error handler destroys a perfectly valid credential because it misinterprets the error.
+The item is fine. The device is locked, so the decryption key isn't available, but deleting an item needs no key, so the delete succeeds. The developer's error handler destroys a perfectly valid credential because it misinterprets the error.
 
 **The fix**: Store tokens needed in background with `kSecAttrAccessibleAfterFirstUnlock`:
 
@@ -277,7 +283,7 @@ let addQuery: [String: Any] = [
 ]
 ```
 
-And never delete on `errSecInteractionNotAllowed` — it means "try again when the device is unlocked", not "this item is broken".
+And never delete on `errSecInteractionNotAllowed` — it means "try again when the device is unlocked", not "this item is broken". Keep handling it even with `AfterFirstUnlock`, because your app can run before the first unlock after a reboot.
 
 ## Access Control and Biometrics
 
@@ -295,7 +301,7 @@ guard let accessControl = SecAccessControlCreateWithFlags(
     .biometryCurrentSet,
     &error
 ) else {
-    // Handle error — usually means device has no passcode
+    // Handle error — usually an invalid flag combination
     return
 }
 
@@ -308,6 +314,7 @@ let query: [String: Any] = [
 ]
 
 let status = SecItemAdd(query as CFDictionary, nil)
+// Fails if the device has no passcode: WhenPasscodeSet items can't be stored without one
 ```
 
 ### Access Control Flag Selection
@@ -339,13 +346,13 @@ digraph acl_decision {
 | .userPresence | Biometry with passcode fallback | Most common choice — works even if biometry fails |
 | .devicePasscode | Passcode only, no biometry prompt | Accessibility-first or biometry-averse users |
 
-### LAContext for Reuse Duration
+### LAContext for Reuse
 
-By default, each keychain read prompts for biometric auth. To allow reuse within a time window:
+By default, each read of a biometric-gated item prompts for authentication. To read several items after one prompt, pass the same `LAContext` to each query:
 
 ```swift
 let context = LAContext()
-context.touchIDAuthenticationAllowableReuseDuration = 10  // seconds
+context.localizedReason = "Access your saved credentials"
 
 let query: [String: Any] = [
     kSecClass as String: kSecClassGenericPassword,
@@ -356,7 +363,9 @@ let query: [String: Any] = [
 ]
 ```
 
-After one successful biometric auth, subsequent reads within 10 seconds skip the prompt. Maximum reuse duration is `LATouchIDAuthenticationMaximumAllowableReuseDuration` (5 minutes on current hardware).
+Once the context is authenticated, queries that pass it succeed without another prompt. Call `context.invalidate()` when you're done.
+
+`touchIDAuthenticationAllowableReuseDuration` is different: it accepts a recent biometric unlock of the device's lock screen, so the user isn't prompted right after unlocking. It doesn't reuse biometric matches made inside your app. The default is 0, and the maximum is 5 minutes (`LATouchIDAuthenticationMaximumAllowableReuseDuration`).
 
 ## Sharing and Access Groups
 
@@ -365,13 +374,13 @@ After one successful biometric auth, subsequent reads within 10 seconds skip the
 | Feature | Keychain Access Groups | App Groups |
 |---|---|---|
 | Entitlement | keychain-access-groups | com.apple.security.application-groups |
-| Prefix | Team ID (auto-added) | No prefix (you control full string) |
+| Prefix | App ID prefix, usually the Team ID (Xcode adds `$(AppIdentifierPrefix)`) | None added (iOS-style IDs start with `group.`) |
 | Scope | Keychain items only | Files, UserDefaults, AND keychain |
 | Setup | Signing & Capabilities → Keychain Sharing | Signing & Capabilities → App Groups |
 
 ### How Access Groups Work
 
-Every keychain item belongs to exactly one access group. If you don't specify `kSecAttrAccessGroup`, the item goes into your app's default access group (`TEAMID.your.bundle.id`).
+Every keychain item belongs to exactly one access group. If you don't specify `kSecAttrAccessGroup`, the item goes into your app's default access group: the first `keychain-access-groups` entry, or the App ID (`TEAMID.your.bundle.id`) when there is none. Adding Keychain Sharing therefore changes where new items go. Queries without a group search all of the app's groups.
 
 To share between apps or extensions:
 
@@ -390,19 +399,24 @@ let query: [String: Any] = [
 
 ### The Team ID Prefix Trap
 
-Keychain access groups get the **Team ID** automatically prepended by the system. You write `com.app.shared` in the entitlement, the system stores it as `ABCD1234.com.app.shared`.
+You type `com.app.shared` in the Keychain Sharing capability, and Xcode writes `$(AppIdentifierPrefix)com.app.shared` to the entitlements file. It expands to `ABCD1234.com.app.shared` at build time.
 
 But `kSecAttrAccessGroup` in your code must include the prefix: `"ABCD1234.com.app.shared"`.
 
-App Groups do NOT get this prefix. If you're using an App Group for keychain sharing (via `kSecAttrAccessGroup` with a `group.` prefix), use the full string as-is.
+App Groups do NOT get this prefix. If you're using an App Group for keychain sharing (via `kSecAttrAccessGroup` with a `group.` prefix), use the full string as-is. On macOS this works only when a provisioning profile validates the app's entitlements.
 
 ### The App ID Prefix Change Trap
 
-From Quinn's pitfalls: if an app changes its App ID prefix (Team ID), it loses access to all existing keychain items. This happens when:
+If an app changes its App ID prefix, it loses access to items in its keychain access groups and its App ID group. This happens when:
 - Transferring an app between developer accounts
-- Certain legacy App ID configurations
+- Moving a legacy app from a unique App ID prefix to the Team ID
 
-There is no recovery. The items are orphaned. Plan for this in migration logic — detect the condition and prompt the user to re-authenticate.
+Items in an app group access group survive, because an app group belongs to the team, not the prefix. Plan before the change:
+1. Ship a version that moves items to an app group access group (SecItemUpdate with the new `kSecAttrAccessGroup`)
+2. Give users time to update and run it
+3. Change the prefix, or transfer the app and then transfer that app group too
+
+This doesn't work for transferring Mac apps: a Mac app that has ever used an app group can't be transferred. If the change has already shipped, consider undoing it until you have a plan; otherwise prompt the user to re-authenticate.
 
 ## Mac Keychain Differences
 
@@ -411,19 +425,20 @@ macOS has two keychain systems. Understanding the difference prevents "it works 
 ### File-Based Keychain (Legacy)
 
 The traditional macOS keychain (`~/Library/Keychains/login.keychain-db`):
-- User-visible in Keychain Access.app
-- Supports ACLs (access control lists) for per-app access
-- Items can be shared across all apps by default
+- All items visible in Keychain Access.app
+- Uses ACLs (access control lists) for per-app access: by default, only the app that created an item can use it without a confirmation dialog
 - No data protection classes
+- The only option for `launchd` daemons, for command-line tools without a provisioning profile, and for reading existing file-based items
 
 ### Data Protection Keychain (Modern)
 
 Aligned with iOS keychain behavior (from TN3137):
 - Uses data protection classes (kSecAttrAccessible)
 - Items scoped to access groups (same as iOS)
-- Required for Catalyst and SwiftUI multiplatform apps
+- The only keychain for Mac Catalyst apps and iOS apps on Mac
+- Required for iCloud Keychain, biometric protection, and Secure Enclave keys
 
-### Always Use Data Protection Keychain
+### Prefer the Data Protection Keychain
 
 ```swift
 let query: [String: Any] = [
@@ -435,24 +450,24 @@ let query: [String: Any] = [
 ]
 ```
 
-Set `kSecUseDataProtectionKeychain: true` for ALL keychain operations on macOS. This gives you consistent behavior across iOS, macOS, Catalyst, and Mac Catalyst.
+Set `kSecUseDataProtectionKeychain: true` for ALL keychain operations on macOS, except in a `launchd` daemon, in a command-line tool without a provisioning profile, or when you need existing file-based items. A command-line tool can use the data protection keychain only from inside an app-like bundle that holds the profile; otherwise calls fail with `errSecMissingEntitlement`. Other platforms ignore the key, so shared code can always set it.
 
-Without this flag on macOS, items go into the file-based keychain where:
-- Access control behaves differently (ACLs instead of data protection)
-- Sharing semantics change (any app can read by default)
-- Items appear in Keychain Access.app (user confusion)
-- Migration between file-based and data-protection keychains is one-way and manual
+Without this flag (or `kSecAttrSynchronizable: true`) on macOS, items go into the file-based keychain where:
+- Access control behaves differently (ACLs instead of access groups and data protection)
+- `kSecAttrAccessible` and `kSecAttrAccessGroup` don't apply
+- Unsupported attributes are ignored instead of failing with `errSecNoSuchAttr`
+- Moving existing items to the data protection keychain later needs migration code
 
 ## Anti-Rationalization
 
 | Rationalization | Why It Fails | Time Cost |
 |---|---|---|
-| "UserDefaults is fine for tokens, it's a private app" | Backup extraction, device access tools, and MDM profiles all read UserDefaults. The keychain is encrypted at the hardware level. | 4-8 hours for a security incident response |
+| "UserDefaults is fine for tokens, it's a private app" | UserDefaults is unencrypted on disk and included in backups. Apple says not to store sensitive information there. Keychain items are encrypted with keys the Secure Enclave protects. | 4-8 hours for a security incident response |
 | "I'll wrap it in a KeychainHelper class to simplify things" | Wrappers abstract the 4-function model, hiding uniqueness and parameter block semantics. When they break, you debug the wrapper AND the keychain. | 2-4 hours debugging a wrapper bug vs 30 min learning SecItem |
 | "Delete then re-add is simpler than update" | Destroys creation date, access control settings, and persistent references. Creates a TOCTOU race if another process reads between delete and add. | 1-2 hours debugging intermittent failures |
 | "WhenUnlocked is secure enough" | Correct for UI-driven reads. Fatal for background refresh, push processing, silent notifications. errSecInteractionNotAllowed at 3 AM with no user to unlock. | 2-6 hours diagnosing a background failure that only reproduces on locked devices |
-| "I tested it on Simulator, it works" | Simulator has no Secure Enclave, no data protection enforcement, and different keychain behavior. Biometric items always succeed. Accessibility constraints are not enforced. | 4-8 hours debugging device-only failures |
-| "errSecInteractionNotAllowed means the token is corrupted" | It means the device is locked. The token is fine. Deleting it destroys a valid credential and forces re-authentication. | 15-30 min user complaint cycle per incident |
+| "I tested it on Simulator, it works" | The Simulator supports the keychain API but doesn't try to replicate iOS's security architecture (Quinn, thread/716730). Don't trust it for lock state, biometric gating, or Secure Enclave behavior. | 4-8 hours debugging device-only failures |
+| "errSecInteractionNotAllowed means the token is corrupted" | It means the item needs an unlocked device or authentication UI. The token is fine. Deleting it destroys a valid credential and forces re-authentication. | 15-30 min user complaint cycle per incident |
 | "Access groups are too complicated, I'll use App Groups for everything" | App Groups add keychain sharing as a side effect, but the semantics differ from keychain access groups. Team ID prefix behavior is different. Mixing both creates invisible access scope bugs. | 2-4 hours debugging cross-target access failures |
 
 ## Pressure Scenarios
@@ -463,7 +478,7 @@ Without this flag on macOS, items go into the file-based keychain where:
 
 **Pressure**: "UserDefaults is faster to implement. We'll move it to keychain in the security sprint."
 
-**Reality**: Moving from UserDefaults to keychain later requires migration code (read from UserDefaults, write to keychain, delete from UserDefaults, handle partial migration). That migration itself becomes a security surface — the token exists in both locations during the transition. The "security sprint" never happens because there's always a higher-priority feature. Meanwhile, the token is in plaintext in the app's plist, included in every iCloud backup.
+**Reality**: Moving from UserDefaults to keychain later requires migration code (read from UserDefaults, write to keychain, delete from UserDefaults, handle partial migration). That migration itself becomes a security surface — the token exists in both locations during the transition. The "security sprint" never happens because there's always a higher-priority feature. Meanwhile, the token is in plaintext in the app's plist, included in every device backup.
 
 **Correct action**: Use the safe add-or-update pattern from this skill. It's 15 lines of code. The SecItem call itself is not meaningfully harder than UserDefaults — the perceived complexity comes from not understanding the model.
 
@@ -477,7 +492,7 @@ Without this flag on macOS, items go into the file-based keychain where:
 
 **Reality**: The token is not corrupted. The device is locked and `kSecAttrAccessibleWhenUnlocked` prevents access. Deleting it forces every user to re-authenticate after any background failure — which is every night when their phone locks. The actual fix is changing the accessibility level to `kSecAttrAccessibleAfterFirstUnlock`, which takes one line.
 
-**Correct action**: Change the item's accessibility to `kSecAttrAccessibleAfterFirstUnlock`. For existing items already stored with the wrong level, add a one-time migration on app launch (read, delete, re-add with correct accessibility).
+**Correct action**: Change the item's accessibility to `kSecAttrAccessibleAfterFirstUnlock`. For existing items already stored with the wrong level, add a one-time migration that runs while the device is unlocked: SecItemUpdate with the new `kSecAttrAccessible` in `attributesToUpdate`. If it fails, the old item is still there.
 
 **Push-back template**: "The token isn't corrupted — the device is locked. Deleting it forces every user to re-login every morning. The fix is one line: change the accessibility class to AfterFirstUnlock. I can also add a migration for existing users."
 
@@ -487,11 +502,11 @@ Without this flag on macOS, items go into the file-based keychain where:
 
 **Pressure**: "It has 5,000 GitHub stars and handles all the edge cases."
 
-**Reality**: Quinn documents this pattern explicitly: most keychain issues reported on Apple Developer Forums trace back to wrapper libraries, not the keychain itself. Wrappers often hardcode kSecMatchLimit, assume return types, conflate accessibility with access control, or use delete-then-add instead of update. When the wrapper breaks, you debug both the wrapper's abstraction AND the underlying SecItem call. You also inherit the wrapper's opinion about access groups, accessibility, and error handling — which may not match your requirements.
+**Reality**: Quinn recommends thinking twice before using a keychain wrapper: it obscures the underlying API, so failures are hard to debug. Wrappers can hardcode kSecMatchLimit, assume return types, conflate accessibility with access control, or use delete-then-add instead of update. When the wrapper breaks, you debug both the wrapper's abstraction AND the underlying SecItem call. You also inherit the wrapper's opinion about access groups, accessibility, and error handling — which may not match your requirements.
 
-**Correct action**: Write a thin extension or function specific to your app's needs. The safe add-or-update pattern, a read function, and a delete function cover 95% of use cases in under 50 lines.
+**Correct action**: Write a thin extension or function specific to your app's needs. The safe add-or-update pattern, a read function, and a delete function cover most apps in under 50 lines. If you do adopt a wrapper, make sure its errors include the underlying OSStatus.
 
-**Push-back template**: "Most keychain bugs on Apple's forums come from wrapper libraries, not the keychain itself. Our needs are 3 functions — save, read, delete. That's 50 lines of code we fully understand, versus a dependency that makes its own decisions about access groups and error handling."
+**Push-back template**: "The Apple DTS engineer who handles keychain questions recommends thinking twice before using a wrapper, because it hides what you need to debug. Our needs are 3 functions — save, read, delete. That's 50 lines of code we fully understand, versus a dependency that makes its own decisions about access groups and error handling."
 
 ## Checklist
 
@@ -499,9 +514,9 @@ Before shipping keychain code:
 
 **Model**:
 - [ ] Using SecItem functions directly (not a wrapper you don't understand)
-- [ ] All queries include ALL primary key attributes (service + account for generic passwords)
+- [ ] Queries for one item use its primary key attributes (service + account for generic passwords) and no others
 - [ ] Using update-then-add pattern, not delete-then-add
-- [ ] kSecMatchLimit explicitly set where needed (never relying on defaults)
+- [ ] kSecMatchLimit set explicitly in SecItemCopyMatching queries, and no kSecMatch* keys in data protection keychain update or delete queries
 
 **Data Protection**:
 - [ ] kSecAttrAccessible set explicitly on every add operation
@@ -511,16 +526,16 @@ Before shipping keychain code:
 
 **Access Control**:
 - [ ] Biometric flag matches security requirement (currentSet vs any)
-- [ ] LAContext reuse duration is appropriate (not excessively long)
+- [ ] Authenticated LAContext is reused only as long as needed, then invalidated
 - [ ] Graceful fallback if biometry is unavailable or fails
 
 **Sharing**:
-- [ ] Keychain access group entitlement matches code (including Team ID prefix)
+- [ ] Keychain access group entitlement matches code (including the App ID prefix)
 - [ ] All sharing targets have the same access group in their entitlements
-- [ ] Access group specified explicitly in queries (not relying on default)
+- [ ] Access group specified explicitly when adding shared items (not relying on default)
 
 **Mac Compatibility** (if multiplatform):
-- [ ] kSecUseDataProtectionKeychain set to true on all macOS operations
+- [ ] kSecUseDataProtectionKeychain set to true on all macOS operations (except daemons, command-line tools without a provisioning profile, and existing file-based items)
 - [ ] Tested on macOS (not just iOS)
 
 **Error Handling**:
@@ -533,8 +548,8 @@ Before shipping keychain code:
 
 **WWDC**: 2019-709
 
-**Docs**: /security/keychain_services, /security/certificate_key_and_trust_services, /technotes/tn3137-on-mac-keychains
+**Docs**: /security/keychain-services, /security/certificate-key-and-trust-services, /technotes/tn3137-on-mac-keychains, /technotes/tn3210-optimizing-your-app-for-iphone-mirroring
 
-**Apple Forums**: thread/724023 (SecItem Fundamentals), thread/724013 (SecItem Pitfalls)
+**Apple Forums**: thread/724023 (SecItem: Fundamentals), thread/724013 (SecItem: Pitfalls and Best Practices), thread/706128 (App ID Prefix Change and Keychain Access)
 
 **Skills**: axiom-security (skills/keychain-diag.md), axiom-security (skills/keychain-ref.md), axiom-security (skills/cryptokit.md), axiom-security (skills/code-signing.md), axiom-security (skills/app-attest.md)

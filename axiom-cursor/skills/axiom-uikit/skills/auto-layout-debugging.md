@@ -14,9 +14,7 @@ Use when:
 
 ## Overview
 
-**Core Principle**: Auto Layout constraint errors follow predictable patterns. Systematic debugging with proper tools identifies issues in minutes instead of hours.
-
-**Time Savings**: Typical constraint debugging without this workflow: 30-60 minutes. With systematic approach: 5-10 minutes.
+**Core Principle**: Auto Layout constraint errors follow predictable patterns. Identify the conflict with the console message, a symbolic breakpoint and the view debugger before you change any constraint.
 
 ---
 
@@ -42,8 +40,10 @@ Constraint error in console?
 
 ```
 Unable to simultaneously satisfy constraints.
-Probably at least one of the constraints in the following list you don't need.
-
+	Probably at least one of the constraints in the following list is one you don't want.
+	Try this:
+		(1) look at each constraint and try to figure out which you don't expect;
+		(2) find the code that added the unwanted constraint or constraints and fix it.
 (
     "<NSLayoutConstraint:0x7f8b9c6...  'UIView-Encapsulated-Layout-Width' ... (active)>",
     "<NSLayoutConstraint:0x7f8b9c5...  UILabel:0x7f8b9c4... .width == 300   (active)>",
@@ -53,13 +53,15 @@ Probably at least one of the constraints in the following list you don't need.
 
 Will attempt to recover by breaking constraint
 <NSLayoutConstraint:0x7f8b9c5... UILabel:0x7f8b9c4... .width == 300   (active)>
+
+Make a symbolic breakpoint at UIViewAlertForUnsatisfiableConstraints to catch this in the debugger.
 ```
 
 **Key Components**:
 1. **Memory addresses** — `0x7f8b9c4...` identifies views and constraints
 2. **Visual Format** — Human-readable constraint description
 3. **`(active)` status** — Constraint is currently enforced
-4. **Recovery action** — Which constraint system will break (usually lowest priority)
+4. **Recovery action** — Which of the conflicting constraints the system breaks. That is not necessarily the wrong one: a conflict is between required constraints, because an optional one (priority below 1000) that can't be met is skipped without an error
 
 ### System-Generated Constraints
 
@@ -97,17 +99,17 @@ Will attempt to recover by breaking constraint
 
 When breakpoint hits, console shows memory addresses like `UILabel:0x7f8b9c4...`
 
-#### Technique 1: Use %rbx Register (When Breakpoint Hits)
+#### Technique 1: Print the Breakpoint's Arguments (When Breakpoint Hits)
 
 ```lldb
-# Print all involved views and constraints
+# The constraint UIKit is about to break
 po $arg1
 
-# Or on older Xcode versions
-po $rbx
+# All the conflicting constraints
+po $arg2
 ```
 
-**Output**: NSArray containing all conflicting constraints and affected views.
+**Output**: One `NSLayoutConstraint`, then the array of every constraint in the conflict. `$arg1` and `$arg2` work on Apple silicon and Intel; `$rbx` is an Intel register and doesn't exist on arm64.
 
 #### Technique 2: Set View Background Color
 
@@ -132,15 +134,19 @@ po [[UIWindow keyWindow] _autolayoutTrace]
 expr -l objc++ -O -- [[UIWindow keyWindow] _autolayoutTrace]
 ```
 
-**Output**: Entire view hierarchy with `*` marking ambiguous layouts.
+**Output**: Entire view hierarchy, with `AMBIGUOUS LAYOUT` printed after each view whose constraints don't determine one layout.
 
 **Example**:
 ```
-*<UIView:0x7f8b9c4...>
-|   <UILabel:0x7f8b9c3...>
+•UIWindow:0x7f8b9c2...
+|   *UIView:0x7f8b9c4...
+|   |   *UILabel:0x7f8b9c3...'Name'- AMBIGUOUS LAYOUT for UILabel:0x7f8b9c3...'Name'.minX{id: 23}
+|   |   +UIImageView:0x7f8b9c5...
 ```
 
-The `*` indicates this UIView has ambiguous constraints.
+The leading symbol is not a warning. `*` marks a view with `translatesAutoresizingMaskIntoConstraints = false`, `+` a view that still translates its autoresizing mask, and `•` a view that hosts a layout engine.
+
+For one view, the public API answers the same question: `po [0x7f8b9c3... hasAmbiguousLayout]`. `exerciseAmbiguityInLayout` moves an ambiguous view to another valid position so you can see it change.
 
 #### Technique 4: Print Constraints for Specific View
 
@@ -164,8 +170,8 @@ po [0x7f8b9c4... constraintsAffectingLayoutForAxis:1]
 1. **Trigger the issue** — Navigate to screen with constraint problems
 2. **Pause execution** — Click "Debug View Hierarchy" button in debug bar (or Debug → View Debugging → Capture View Hierarchy)
 3. **Inspect 3D view** — Rotate view hierarchy to see layering
-4. **Enable "Show Constraints"** — Shows all constraints as lines
-5. **Select view** — Right panel shows all constraints affecting selected view
+4. **Select view** — The Size inspector lists the constraints affecting it
+5. **Enable "Show Constraints"** — Draws the selected view's constraints as lines
 
 **Key Features**:
 - **Show Clipped Content** — Reveals views positioned off-screen
@@ -173,8 +179,8 @@ po [0x7f8b9c4... constraintsAffectingLayoutForAxis:1]
 - **Filter Bar** — Search for specific views by class or memory address
 
 **Finding Issues**:
-- Purple constraints = satisfied
-- Orange/red constraints = conflicts
+- An ambiguous view is flagged with the issue "View has ambiguous layout."
+- Line color doesn't show conflicts: constraints are drawn in one color whether or not they were satisfied (red and orange constraints belong to Interface Builder). Use the console message to find a conflict
 - Select constraint → see both views it connects
 
 ---
@@ -223,12 +229,12 @@ widthConstraint.isActive = true
 
 **Before**:
 ```
-<UIImageView:0x7f8b9c4... (active)>
+UIImageView:0x7f8b9c4....leading
 ```
 
 **After**:
 ```
-<UIImageView:0x7f8b9c4... 'Profile Image View' (active)>
+UIImageView:0x7f8b9c4...'Profile Image View'.leading
 ```
 
 #### Programmatically
@@ -293,8 +299,10 @@ imageView.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -20)
 **❌ WRONG**:
 ```swift
 // In UITableViewCell
+contentLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 16).isActive = true
+contentLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -16).isActive = true
 contentLabel.widthAnchor.constraint(equalToConstant: 320).isActive = true
-// Conflicts with system-determined cell width
+// Requires a 352-point cell: conflicts with any other system-determined width
 ```
 
 **✅ CORRECT**:
@@ -336,7 +344,7 @@ imageView.widthAnchor.constraint(equalToConstant: 100).isActive = true
 
 ### Pattern 4: Ambiguous Layout (Missing Constraints)
 
-**Symptom**: View appears, but position shifts unexpectedly or `_autolayoutTrace` shows `*` (ambiguous).
+**Symptom**: View appears, but position shifts unexpectedly or `_autolayoutTrace` prints `AMBIGUOUS LAYOUT`.
 
 **Problem**: Not enough constraints to determine unique position/size.
 
@@ -356,9 +364,11 @@ imageView.widthAnchor.constraint(equalToConstant: 100).isActive = true
 imageView.heightAnchor.constraint(equalToConstant: 100).isActive = true
 ```
 
-**Rule**: Every view needs:
+**Rule**: Each axis needs a position and a size:
 - **Horizontal**: 2 constraints (e.g., leading + width, OR leading + trailing, OR centerX + width)
 - **Vertical**: 2 constraints (e.g., top + height, OR top + bottom, OR centerY + height)
+
+A view with an intrinsic content size (label, button, image view with an image) already supplies its size, so it needs only the position.
 
 ---
 
@@ -460,8 +470,10 @@ label.setContentHuggingPriority(.defaultHigh, for: .horizontal)
 **Compression Resistance** (resist shrinking):
 ```swift
 // Label should not truncate if possible
-label.setContentCompressionResistancePriority(.required, for: .horizontal)
+label.setContentCompressionResistancePriority(UILayoutPriority(999), for: .horizontal)
 ```
+
+Avoid `.required` here: Apple's guide recommends 999, so that a view too small for its text truncates instead of causing an unsatisfiable layout.
 
 **Common pattern**:
 ```swift
@@ -469,8 +481,7 @@ label.setContentCompressionResistancePriority(.required, for: .horizontal)
 priorityLabel.setContentHuggingPriority(.defaultHigh, for: .horizontal)
 valueLabel.setContentHuggingPriority(.defaultHigh, for: .horizontal)
 
-// Spacer fills remaining space (low hugging priority)
-spacerView.setContentHuggingPriority(.defaultLow, for: .horizontal)
+// The spacer is a plain UIView: it has no intrinsic size to hug, so it takes the remaining space
 ```
 
 ---
@@ -523,9 +534,8 @@ po [0x7f8b9c4... class]
 ### Issue: Debug View Hierarchy Shows No Constraints
 
 **Check**:
-1. Click "Show Constraints" button in debug bar (looks like constraint icon)
-2. Select specific view to see its constraints in right panel
-3. Constraints may be satisfied (purple) vs conflicting (orange/red)
+1. Select a specific view: constraints are drawn for the selection, and listed in the Size inspector
+2. Turn on "Show Constraints" in the view debugger itself; it isn't in the debug bar
 
 ---
 
@@ -553,7 +563,7 @@ po [0x7f8b9c4... class]
 
 **Wrong**: Debugging constraints by memory address.
 
-**Correct**: Always set constraint identifiers. 30 seconds now saves 30 minutes later.
+**Correct**: Always set constraint identifiers, so the console names the constraint that conflicts.
 
 ---
 
@@ -570,49 +580,32 @@ po [0x7f8b9c4... class]
 **Wrong**:
 ```swift
 imageView.frame = CGRect(x: 50, y: 50, width: 100, height: 100) // Manual frame
-imageView.widthAnchor.constraint(equalToConstant: 100).isActive = true // Auto Layout
+imageView.widthAnchor.constraint(equalToConstant: 200).isActive = true // Conflicts with the frame's width
 ```
 
 **Correct**: Choose one approach. If using Auto Layout, set `translatesAutoresizingMaskIntoConstraints = false` and let constraints determine position/size.
 
 ---
 
-## Real-World Impact
-
-**Before** (no systematic approach):
-- 30-60 minutes per constraint conflict
-- Trial-and-error constraint changes
-- Frustration from cryptic error messages
-- Breaking working constraints to fix new ones
-
-**After** (systematic debugging):
-- 5-10 minutes per constraint conflict
-- Targeted fixes with Debug View Hierarchy
-- Named constraints = instant identification
-- Symbolic breakpoint catches issues immediately
-
----
-
 ## Related Skills
 
 - For Xcode environment issues: See `axiom-build (skills/xcode-debugging.md)` skill
-- For SwiftUI layout issues: See `axiom-swiftui` (performance reference)
+- For SwiftUI layout issues: See `axiom-swiftui (skills/layout.md)`
 - For testing UI: See `axiom-testing` (ui-testing reference)
 
 ---
 
 ## Resources
 
-**Docs**: /library/archive/documentation/userexperience/conceptual/autolayoutpg/debuggingtricksandtips
+**Docs**: /library/archive/documentation/UserExperience/Conceptual/AutolayoutPG/DebuggingTricksandTips.html, /xcode/setting-breakpoints-to-pause-your-running-app
 
 ---
 
 ## Key Takeaways
 
-1. **Name everything** — Constraints and views with identifiers save hours of debugging
+1. **Name everything** — Identifiers on constraints and views make the console message readable
 2. **Use symbolic breakpoint** — Catch constraint conflicts at source, not after recovery
 3. **Debug View Hierarchy** — Visualize constraints instead of guessing
 4. **Memory address → View** — Background color technique instantly identifies mystery views
 5. **Two constraints per axis** — Avoid over-constraining (leading + trailing + width = conflict)
 6. **Priorities matter** — Use .required (1000) for must-haves, .defaultHigh (750) for preferences
-7. **Systematic wins** — Following workflow saves 30-50 minutes per conflict

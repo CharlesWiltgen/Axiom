@@ -82,7 +82,7 @@ func loadAnchor() -> HKQueryAnchor? {
 }
 ```
 
-Persist per type (`stepCount`, `heartRate`, etc.) — anchors are type-specific. Store them wherever survives app termination (UserDefaults, SwiftData, Core Data — size is tiny).
+Persist one anchor per query. An anchor marks what a query with those types and predicates has already returned, so reuse it only with the same ones. (One descriptor can cover several sample types with a single anchor.) Store anchors wherever survives app termination (UserDefaults, SwiftData, Core Data — size is tiny).
 
 **First launch:** pass `nil`. HealthKit returns all matching samples. Save the returned anchor.
 
@@ -112,7 +112,7 @@ init(
 
 The fourth parameter — `HKQueryAnchor?` — is the new anchor to persist.
 
-**Important:** `resultsHandler` fires exactly once with the initial batch. To get continuous updates without running a new query on every change, set `updateHandler` after creation — it fires for each subsequent change and delivers the same tuple.
+**Important:** `resultsHandler` fires exactly once with the initial batch. To get continuous updates without running a new query on every change, set `updateHandler` before executing the query, and pass `HKObjectQueryNoLimit` (a query with a limit can't have an update handler) — it fires for each subsequent change and delivers the same tuple.
 
 ### Modern descriptor form
 
@@ -136,6 +136,7 @@ The descriptor conforms to both `HKAsyncQuery` (one-shot) and `HKAsyncSequenceQu
 ```swift
 @MainActor
 final class StepSync {
+    static let shared = StepSync()
     let store = HKHealthStore()
 
     func fetchDelta() async throws {
@@ -178,9 +179,9 @@ var metadata: [String : Any]?
 
 **Critical warning** (verbatim from Apple):
 
-> "Deleted objects are temporary; the system may remove them from the HealthKit store at any time."
+> "Deleted objects are temporary; the system may remove them from the HealthKit store at any time to free up space."
 
-In practice, this means: if your app is offline for weeks, you may miss deletions that happened during that time. The anchor-based model tolerates this (you still see the additions you need), but if strict sync correctness matters, fall back to a full resync after a long absence.
+In practice, this means: if your app doesn't run for weeks, you may miss deletions that happened during that time. Apple's remedy is an `HKObserverQuery` registered for background delivery, whose handler runs the anchored query, so each deletion is read soon after it happens. If strict sync correctness matters, also fall back to a full resync after a long absence.
 
 **Observer queries alone do not deliver deletions.** Only anchored queries include `HKDeletedObject` instances in their results. An observer-only architecture silently accumulates tombstones in your local store.
 
@@ -202,15 +203,15 @@ init(
 typealias HKObserverQueryCompletionHandler = () -> Void
 ```
 
-Observer queries "monitor the HealthKit store and alert you to any changes to matching samples." They carry no payload — the handler fires with only a completion token.
+An observer query is long-running: it watches the HealthKit store and calls your handler whenever a matching sample is saved or deleted. It carries no payload — the handler fires with only a completion token.
 
 **The handler contract:**
 
 1. The handler receives a `HKObserverQueryCompletionHandler` closure.
 2. You **must** call that closure when you have finished processing the change (run your anchored query, persist data, whatever).
-3. HealthKit will then re-suspend your app.
+3. Calling it tells HealthKit that you received the delivery.
 
-**Three-strikes rule:** if your handler fails to call the completion handler three times in a row, HealthKit disables background delivery for your app. You then need to call `enableBackgroundDelivery` again. Always call completion, even on error paths.
+**Three-strikes rule:** if you don't call the completion handler, HealthKit keeps relaunching your app with increasing delays. After three failures to respond, it assumes your app can't receive data and stops sending background updates. Always call completion, even on error paths.
 
 **Simulator limitation:** observer-query background delivery does not work on the Simulator. Test background sync on device.
 
@@ -220,7 +221,7 @@ Background delivery lets your app wake and process changes while the user is not
 
 ### Entitlement
 
-Add `com.apple.developer.healthkit.background-delivery` (Boolean, true) to your entitlements file. Without this, `enableBackgroundDelivery` fails with an authorization-denied error — not a runtime crash, just a silent no-op.
+Add `com.apple.developer.healthkit.background-delivery` (Boolean, true) to your entitlements file. Without this, `enableBackgroundDelivery` fails with `HKError.errorAuthorizationDenied`. It doesn't crash, so the failure is invisible unless you handle the error.
 
 In Xcode: **Signing & Capabilities** → **HealthKit** → check **Background Delivery**.
 
@@ -253,7 +254,9 @@ public enum HKUpdateFrequency {
 
 **`HKCorrelationType` is not supported for background delivery** — observe the child types instead (e.g., systolic and diastolic blood pressure separately rather than the correlation).
 
-**`.immediate` on watchOS** has additional restrictions — it's only honored for heart rate, audio exposure, and a handful of other fitness types. Most types are silently capped at hourly. Don't rely on `.immediate` unless you've verified it for your specific type on watchOS.
+**The frequency is a maximum, and HealthKit caps some types at hourly without telling you.** On iOS, `stepCount` is one of them. On watchOS most types are hourly at best; `.immediate` works only for the event types `highHeartRateEvent`, `lowHeartRateEvent`, `irregularHeartRhythmEvent`, `environmentalAudioExposureEvent`, `headphoneAudioExposureEvent`, `lowCardioFitnessEvent`, `handwashingEvent` and `toothbrushingEvent`, plus `numberOfTimesFallen` and `vo2Max`. Plain `heartRate` samples are not on that list.
+
+**watchOS budget:** background deliveries share a budget with `WKApplicationRefreshBackgroundTask`: four an hour, and only while your app has a complication on the active watch face.
 
 ### Lifecycle
 
@@ -265,8 +268,11 @@ func registerBackgroundSync() async {
     let type = HKQuantityType(.stepCount)
 
     let observer = HKObserverQuery(sampleType: type, predicate: nil) { _, completionHandler, error in
+        // The SDK doesn't mark this closure @Sendable, so Swift 6 rejects capturing it in a Task.
+        // It is called exactly once, after the work finishes.
+        nonisolated(unsafe) let finish = completionHandler
         Task {
-            defer { completionHandler() }  // ALWAYS call this, even on error
+            defer { finish() }  // ALWAYS call this, even on error
             guard error == nil else { return }
             try? await StepSync.shared.fetchDelta()
         }
@@ -275,7 +281,7 @@ func registerBackgroundSync() async {
     store.execute(observer)
 
     do {
-        try await store.enableBackgroundDelivery(for: type, frequency: .immediate)
+        try await store.enableBackgroundDelivery(for: type, frequency: .hourly) // stepCount is capped at hourly
     } catch {
         // Entitlement missing, authorization denied, or correlation type — log and degrade.
     }
@@ -338,12 +344,12 @@ A common confusion is where each piece lives. Here is the decision map:
 | Re-reading the entire store on every launch | Battery drain + you never see deletions + duplicates compound. Use anchored queries with persisted `HKQueryAnchor`. |
 | Observer query without anchored query | Observer carries no payload. You know something changed but not what. Pair them. |
 | Anchored query without a persisted anchor | Same as re-reading the whole store. Persist the returned anchor. |
-| Observer query in a view's `onAppear` | Query only runs while the view is on screen. Register in `didFinishLaunchingWithOptions` or app init. |
-| Forgetting to call `HKObserverQueryCompletionHandler` | Three misses and HealthKit disables your background delivery. Always call completion, even in error paths (use `defer`). |
-| Missing `com.apple.developer.healthkit.background-delivery` entitlement | `enableBackgroundDelivery` returns an error and silently no-ops. The observer still fires when app is open; background wake-up does not happen. |
+| Observer query in a view's `onAppear` | When HealthKit launches your app in the background, the view may never appear, so the query isn't there to receive the update. Register in `didFinishLaunchingWithOptions` or app init. |
+| Forgetting to call `HKObserverQueryCompletionHandler` | After three misses HealthKit stops sending background updates. Always call completion, even in error paths (use `defer`). |
+| Missing `com.apple.developer.healthkit.background-delivery` entitlement | `enableBackgroundDelivery` fails with `errorAuthorizationDenied`; log it, because nothing else tells you. The observer still fires when app is open; background wake-up does not happen. |
 | Ignoring `[HKDeletedObject]` | Your local mirror accumulates tombstones. A user who deletes a sample in Health will still see it in your app forever. |
 | Re-saving the same logical sample without sync identifiers | Creates duplicates. Add `HKMetadataKeySyncIdentifier` and `HKMetadataKeySyncVersion`. |
-| Using `.immediate` frequency on watchOS for arbitrary types | Silently capped at hourly for most types. Test behavior for your specific type or use `.hourly` and document. |
+| Expecting `.immediate` for every type | HealthKit caps some types at hourly without an error: most types on watchOS, and `stepCount` on iOS. Design for hourly unless the type is on the watchOS `.immediate` list above. |
 | Testing background delivery on Simulator | Not supported. Test on device. |
 | Background-delivering `HKCorrelationType` | Not supported. Observe the child types instead (systolic + diastolic, not blood-pressure correlation). |
 

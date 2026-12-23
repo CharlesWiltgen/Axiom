@@ -6,12 +6,12 @@ Systematic troubleshooting for Security framework failures: uniqueness constrain
 ## Overview
 
 **Core Principle**: When keychain operations fail, the problem is usually:
-1. **Uniqueness constraint mismatch** (errSecDuplicateItem) — 25%
-2. **Query attribute confusion** (errSecItemNotFound) — 25%
-3. **Data protection / background timing** (errSecInteractionNotAllowed) — 20%
-4. **Access group / entitlement mismatch** (errSecMissingEntitlement) — 15%
-5. **Mac shim behavior differences** — 10%
-6. **Lost items after app update** (entitlement or App ID prefix change) — 5%
+1. **Uniqueness constraint mismatch** (errSecDuplicateItem)
+2. **Query attribute confusion** (errSecItemNotFound)
+3. **Data protection / background timing** (errSecInteractionNotAllowed)
+4. **Access group / entitlement mismatch** (errSecMissingEntitlement)
+5. **Mac shim behavior differences**
+6. **Lost items after app update** (entitlement or App ID prefix change)
 
 **Always dump existing items and compare attributes BEFORE changing keychain code.**
 
@@ -21,24 +21,24 @@ Symptoms that indicate keychain-specific issues:
 
 | Symptom | Likely Cause |
 |---------|--------------|
-| errSecDuplicateItem when query returned not found | Non-unique attributes in add query — uniqueness is per-class + primary key attributes, not per your full query |
-| errSecItemNotFound but item was just added | Wrong `kSecClass`, erroneous attribute narrowing query, or access group mismatch |
+| errSecDuplicateItem when query returned not found | Search query includes an attribute outside the primary key (label, generic) that the stored item doesn't match — uniqueness is per-class + primary key attributes, not per your full query |
+| errSecItemNotFound but item was just added | Wrong `kSecClass`, erroneous attribute narrowing query, access group mismatch, or a synced item (queries skip those unless you pass `kSecAttrSynchronizable`) |
 | errSecInteractionNotAllowed in background | `kSecAttrAccessibleWhenUnlocked` (default) + device locked + background execution |
-| errSecMissingEntitlement | Access group not listed in keychain-access-groups entitlement |
-| errSecNoSuchAttr | Attribute not supported for item class (e.g. `kSecAttrApplicationTag` on `kSecClassGenericPassword`) |
-| errSecAuthFailed on Mac | File-based keychain locked or timed out |
+| errSecMissingEntitlement | Access group not listed in the app's entitlements (keychain access groups, App ID, or app groups) |
+| errSecNoSuchAttr | Attribute not supported for item class (e.g. `kSecAttrApplicationTag` on `kSecClassGenericPassword`). The Mac file-based keychain ignores the attribute instead of failing |
+| errSecAuthFailed on Mac | Wrong password or failed authentication for a file-based keychain |
 | Items gone after app update | Access group or entitlement changed between versions |
 | Items gone after team change | App ID prefix changed — items keyed to old prefix are inaccessible |
-| SecItemDelete deleted everything | `kSecMatchLimit` is irrelevant for delete — it deletes ALL matching items |
-| Keychain works in simulator, fails on device | Simulator does not enforce data protection — device does |
+| SecItemDelete deleted everything | Delete removes ALL matching items (the Mac file-based keychain removes only one). Narrow the query with every primary key attribute; don't add `kSecMatchLimit` |
+| Keychain works in simulator, fails on device | Simulator doesn't replicate iOS's security architecture — reproduce on a device |
 
 ## Anti-Rationalization
 
 | Rationalization | Why It Fails | Time Cost |
 |----------------|--------------|-----------|
 | "The wrapper handles it" | Wrappers hide uniqueness constraints. When errSecDuplicateItem happens, you can't debug what you can't see. You end up reading the wrapper source. | 30+ min unwrapping the wrapper |
-| "I'll just delete and re-add" | Loses item metadata, breaks iCloud Keychain sync state, and if the delete query is broader than intended, silently deletes other items too. | 1-2 hours debugging missing credentials |
-| "UserDefaults is fine for this one token" | UserDefaults is unencrypted, backed up to iCloud, visible to MDM profiles, and readable via device backup extraction. One security audit catches it. | Hours migrating to keychain after rejection |
+| "I'll just delete and re-add" | Loses item metadata and invalidates persistent references, and if the delete query is broader than intended, silently deletes other items too. | 1-2 hours debugging missing credentials |
+| "UserDefaults is fine for this one token" | UserDefaults is stored unencrypted, included in device backups, and readable via backup extraction. One security audit catches it. | Hours migrating to keychain later |
 | "errSecItemNotFound means it's not there" | It means your query didn't match. The item may exist with different attributes than you're searching for. Dump all items to check. | 30-60 min rewriting add logic when the item already exists |
 | "I'll fix the keychain code after launch" | Keychain bugs are silent data loss. Users lose credentials after an update, can't log in, and have no recovery path. You find out from 1-star reviews. | Days of emergency patches + user trust damage |
 
@@ -52,8 +52,8 @@ Before changing keychain code, run these diagnostics:
 let query: [String: Any] = [
     kSecClass as String: kSecClassGenericPassword,
     kSecMatchLimit as String: kSecMatchLimitAll,
-    kSecReturnAttributes as String: true,
-    kSecReturnRef as String: true
+    kSecAttrSynchronizable as String: kSecAttrSynchronizableAny,  // default skips synced items
+    kSecReturnAttributes as String: true
 ]
 var result: AnyObject?
 let status = SecItemCopyMatching(query as CFDictionary, &result)
@@ -64,32 +64,36 @@ if status == errSecSuccess, let items = result as? [[String: Any]] {
 }
 ```
 
-This reveals every item of that class your app can see — including ones you forgot about.
+This reveals every item of that class your app can see — including ones you forgot about. On macOS, add `kSecUseDataProtectionKeychain: true` to dump the data protection keychain.
 
 ### Step 2: Compare Attributes Against Your Query
 
 Check each attribute in your add/update/search query against the dump output. Common mismatches:
 - `kSecAttrAccount` vs `kSecAttrService` — which one are you using for the key?
 - `kSecAttrAccessGroup` — are you specifying one that differs from the default?
-- Extra attributes narrowing the search (e.g. `kSecAttrLabel` you set on add but omit on search)
+- Extra attributes narrowing the search (e.g. a `kSecAttrLabel` in the search that the stored item doesn't have)
 
 ### Step 3: Check Accessibility Class vs Device Lock State
 
-```swift
-// In your dump, look for:
-// kSecAttrAccessible: kSecAttrAccessibleWhenUnlocked  (default — fails when locked)
-// kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlock  (survives background)
-```
+The dump prints raw values, not constant names. Look for the `pdmn` key:
+
+| `pdmn` | Constant | While locked |
+|--------|----------|--------------|
+| `ak` | `kSecAttrAccessibleWhenUnlocked` (default) | Fails |
+| `ck` | `kSecAttrAccessibleAfterFirstUnlock` | Works after the first unlock since boot |
+| `akpu` | `kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly` | Fails |
+
+A trailing `u` (`aku`, `cku`) is the `ThisDeviceOnly` variant.
 
 If the app accesses keychain in background (push notification handlers, background fetch), `WhenUnlocked` will fail on a locked device.
 
 ### Step 4: Verify Access Group Entitlements
 
 ```bash
-codesign -d --entitlements - /path/to/YourApp.app 2>&1 | grep keychain-access-groups
+codesign -d --entitlements - /path/to/YourApp.app 2>&1 | grep -A 8 -E 'keychain-access-groups|application-identifier|application-groups'
 ```
 
-The access group in your query must appear in this list. The default group is `$(AppIdentifierPrefix)$(CFBundleIdentifier)`.
+The access group in your query must appear in one of these three entitlements. The default group for new items is the first `keychain-access-groups` entry, or the App ID (`application-identifier`) when there is none.
 
 ## Decision Trees
 
@@ -100,31 +104,31 @@ digraph tree1 {
     "errSecDuplicateItem?" [shape=diamond];
     "Dump all items (Step 1)" [shape=box];
     "Item with same primary keys exists?" [shape=diamond];
-    "Same kSecAttrAccount + kSecAttrService?" [shape=diamond];
+    "Want to overwrite it?" [shape=diamond];
 
     "Use SecItemUpdate" [shape=box, label="Use SecItemUpdate instead.\nQuery with primary key attrs only.\nPass new values in attributesToUpdate."];
-    "Query-before-add" [shape=box, label="Search first, update if found:\nSecItemCopyMatching → exists?\n  yes → SecItemUpdate\n  no → SecItemAdd"];
-    "Different account/service" [shape=box, label="Your add query matches an existing\nitem on primary key attributes.\nkSecClassGenericPassword uniqueness:\n  kSecAttrAccount + kSecAttrService\n  + kSecAttrAccessGroup"];
-    "Check access group" [shape=box, label="Item exists in a different access\ngroup. Your search missed it but\nadd sees it. Specify kSecAttrAccessGroup\nexplicitly in both operations."];
+    "Update-then-add" [shape=box, label="Update first, add if missing:\nSecItemUpdate → errSecItemNotFound?\n  yes → SecItemAdd"];
+    "Different account/service" [shape=box, label="Your add matches an existing item on\nevery primary key attribute. Give the\nnew item a different kSecAttrAccount\nor kSecAttrService."];
+    "Check dump scope" [shape=box, label="The dump missed it. Check that it uses\nthe same kSecClass and the same Mac\nkeychain (kSecUseDataProtectionKeychain)\nas the add, and includes synced items."];
 
     "errSecDuplicateItem?" -> "Dump all items (Step 1)";
     "Dump all items (Step 1)" -> "Item with same primary keys exists?" [label="inspect"];
-    "Item with same primary keys exists?" -> "Same kSecAttrAccount + kSecAttrService?" [label="yes"];
-    "Item with same primary keys exists?" -> "Check access group" [label="no visible match"];
-    "Same kSecAttrAccount + kSecAttrService?" -> "Use SecItemUpdate" [label="yes, want to overwrite"];
-    "Same kSecAttrAccount + kSecAttrService?" -> "Different account/service" [label="no, different values"];
-    "Use SecItemUpdate" -> "Query-before-add" [label="prevent future duplicates"];
+    "Item with same primary keys exists?" -> "Want to overwrite it?" [label="yes"];
+    "Item with same primary keys exists?" -> "Check dump scope" [label="no visible match"];
+    "Want to overwrite it?" -> "Use SecItemUpdate" [label="yes"];
+    "Want to overwrite it?" -> "Different account/service" [label="no, need both items"];
+    "Use SecItemUpdate" -> "Update-then-add" [label="prevent future duplicates"];
 }
 ```
 
-**Uniqueness constraints by class**:
+**Uniqueness constraints by class** (every class also includes kSecAttrAccessGroup + kSecAttrSynchronizable):
 
 | Class | Primary Key Attributes |
 |-------|----------------------|
-| kSecClassGenericPassword | kSecAttrAccount + kSecAttrService + kSecAttrAccessGroup |
+| kSecClassGenericPassword | kSecAttrAccount + kSecAttrService |
 | kSecClassInternetPassword | kSecAttrAccount + kSecAttrSecurityDomain + kSecAttrServer + kSecAttrProtocol + kSecAttrAuthenticationType + kSecAttrPort + kSecAttrPath |
 | kSecClassCertificate | kSecAttrCertificateType + kSecAttrIssuer + kSecAttrSerialNumber |
-| kSecClassKey | kSecAttrKeyClass + kSecAttrKeyType + kSecAttrApplicationLabel + kSecAttrApplicationTag + kSecAttrEffectiveKeySize |
+| kSecClassKey | kSecAttrKeyClass + kSecAttrKeyType + kSecAttrApplicationLabel + kSecAttrApplicationTag + kSecAttrKeySizeInBits + kSecAttrEffectiveKeySize |
 
 ### Tree 2: errSecItemNotFound
 
@@ -136,10 +140,10 @@ digraph tree2 {
     "Correct kSecClass?" [shape=diamond];
     "Erroneous attribute?" [shape=diamond];
 
-    "Class mismatch" [shape=box, label="Wrong kSecClass in query.\nGenericPassword vs InternetPassword\nis the most common confusion.\nKeys use kSecClassKey."];
-    "Narrow query" [shape=box, label="Erroneous attribute narrows\nquery to match nothing.\nRemove attributes one at a time\nuntil item is found.\nCommon: kSecAttrLabel, kSecAttrType"];
-    "Access group" [shape=box, label="Item exists in different\naccess group than query.\nCheck kSecAttrAccessGroup\nor omit it to use default."];
-    "Data protection" [shape=box, label="Item exists but device is locked\nand item has WhenUnlocked accessibility.\nSee Tree 3."];
+    "Class mismatch" [shape=box, label="Wrong kSecClass in query.\nGenericPassword vs InternetPassword\nis a common confusion.\nKeys use kSecClassKey."];
+    "Narrow query" [shape=box, label="Erroneous attribute narrows\nquery to match nothing.\nRemove attributes one at a time\nuntil item is found.\nCommon: kSecAttrLabel, kSecAttrGeneric"];
+    "Access group" [shape=box, label="Item exists in different\naccess group than query.\nCheck kSecAttrAccessGroup, or omit\nit to search all the app's groups."];
+    "Synced or Mac keychain" [shape=box, label="Item was added with\nkSecAttrSynchronizable = true but the\nquery omits it, or was added to the\nother Mac keychain. See Tree 6.\n(A locked iOS device returns\nerrSecInteractionNotAllowed: Tree 3.)"];
     "Not added yet" [shape=box, label="Item was never successfully added.\nCheck return value of SecItemAdd\n— was it errSecSuccess?"];
 
     "errSecItemNotFound?" -> "Dump all items (Step 1)";
@@ -150,7 +154,7 @@ digraph tree2 {
     "Correct kSecClass?" -> "Erroneous attribute?" [label="yes"];
     "Erroneous attribute?" -> "Narrow query" [label="yes, extra attrs"];
     "Erroneous attribute?" -> "Access group" [label="no, attrs match"];
-    "Access group" -> "Data protection" [label="access group matches too"];
+    "Access group" -> "Synced or Mac keychain" [label="access group matches too"];
 }
 ```
 
@@ -163,9 +167,9 @@ digraph tree3 {
     "Device locked?" [shape=diamond];
     "Check accessibility" [shape=diamond];
 
-    "Change accessibility" [shape=box, label="Migrate item to\nkSecAttrAccessibleAfterFirstUnlock\nor AfterFirstUnlockThisDeviceOnly.\nRequires delete + re-add."];
-    "Timing issue" [shape=box, label="App launched in background\nbefore first unlock after reboot.\nDefer keychain access until\nUIApplication.protectedDataDidBecomeAvailable"];
-    "Delete trap" [shape=octagon, label="DANGER: Do NOT delete and re-add\njust to change accessibility.\nIf device is locked, the delete\nwill succeed but the add will FAIL\n— you lose the credential."];
+    "Change accessibility" [shape=box, label="While unlocked, SecItemUpdate the item to\nkSecAttrAccessibleAfterFirstUnlock\nor AfterFirstUnlockThisDeviceOnly.\nSet it on every new SecItemAdd.\nStill handle this error: the app can\nrun before first unlock."];
+    "Timing issue" [shape=box, label="App launched in background\nbefore first unlock after reboot.\nCancel without deleting, then retry on\nUIApplication.protectedDataDidBecomeAvailableNotification"];
+    "Delete trap" [shape=octagon, label="DANGER: Do NOT delete the item\nbecause of this error, or delete and\nre-add to change accessibility.\nDelete succeeds while locked, but an\nadd can fail with the same error\n— you lose the credential."];
     "Not data protection" [shape=box, label="On Mac: file-based keychain\nmay be locked. Check\nsecurity unlock-keychain.\nOr keychain requires user\ninteraction (SecAccessControl)."];
     "Check SecAccessControl" [shape=box, label="If using biometric protection\n(SecAccessControlCreateWithFlags),\nbackground access is impossible.\nStore a separate non-biometric\ncopy for background use."];
 
@@ -174,8 +178,8 @@ digraph tree3 {
     "Background execution?" -> "Not data protection" [label="no, foreground"];
     "Device locked?" -> "Check accessibility" [label="yes"];
     "Device locked?" -> "Check SecAccessControl" [label="no, unlocked but still fails"];
-    "Check accessibility" -> "Timing issue" [label="WhenUnlocked + after reboot"];
-    "Check accessibility" -> "Change accessibility" [label="WhenUnlocked + normal lock"];
+    "Check accessibility" -> "Timing issue" [label="AfterFirstUnlock, no unlock since boot"];
+    "Check accessibility" -> "Change accessibility" [label="WhenUnlocked"];
     "Change accessibility" -> "Delete trap" [label="WARNING"];
 }
 ```
@@ -192,7 +196,7 @@ digraph tree4 {
     "Add to entitlements" [shape=box, label="Xcode > Target >\nSigning & Capabilities >\nKeychain Sharing >\nAdd access group"];
     "Prefix mismatch" [shape=box, label="Access group must use\nApp ID prefix (Team ID or\nApp ID prefix from portal).\n$(AppIdentifierPrefix)com.your.group\nNOT just com.your.group"];
     "Shared group config" [shape=box, label="For shared keychain between apps:\n1. Same Team ID\n2. Same access group string\n3. Both apps list group in\n   Keychain Sharing capability"];
-    "Default group" [shape=box, label="If not specifying access group,\ndefault is AppIdentifierPrefix +\nbundle ID. Verify your app's\nprefix hasn't changed."];
+    "Default group" [shape=box, label="Without an access group, the default is\nthe first keychain-access-groups entry,\nelse the App ID. This error means the\nbinary has no usable group: check signing\n(unsigned build or bare test runner)."];
 
     "errSecMissingEntitlement?" -> "Using explicit access group?" [label="check query"];
     "Using explicit access group?" -> "Check entitlements (Step 4)" [label="yes"];
@@ -214,7 +218,7 @@ digraph tree5 {
     "Entitlements file changed?" [shape=diamond];
 
     "Restore access group" [shape=box, label="Add the OLD access group back\nto Keychain Sharing entitlement.\nItems are keyed to the group\nthey were created with."];
-    "Prefix migration" [shape=box, label="App ID prefix change means\nnew items are under new prefix.\nOld items are under old prefix.\nAdd both prefixes to entitlements\nor migrate items at first launch."];
+    "Prefix migration" [shape=box, label="Groups under the old prefix are no longer\naccessible, and you can't list the old\nprefix in your entitlements. If possible,\nundo the change, ship a version that moves\nitems to an app group access group, then\nchange the prefix (for a transfer, transfer\nthe app group too). Otherwise re-authenticate."];
     "Entitlement restore" [shape=box, label="If Keychain Sharing was removed,\nthe default access group changed.\nRe-add Keychain Sharing with\nthe original group name."];
     "Query change" [shape=box, label="Check if the query attributes\nchanged between versions.\nDump items (Step 1) to verify\nitems still exist under old attrs."];
 
@@ -236,19 +240,19 @@ digraph tree6 {
     "Catalyst or native?" [shape=diamond];
     "File-based keychain?" [shape=diamond];
 
-    "Shim behavior" [shape=box, label="Mac Catalyst uses iOS-style\ndata-protection keychain by default.\nkSecUseDataProtectionKeychain = true\nis automatic on Catalyst.\nFile-based keychain quirks don't apply."];
+    "Shim behavior" [shape=box, label="Mac Catalyst apps and iOS apps on Mac\nonly have the data protection keychain.\nThe system ignores\nkSecUseDataProtectionKeychain there.\nFile-based keychain quirks don't apply."];
     "Native Mac" [shape=box, label="Native macOS apps default to\nfile-based keychain unless you set\nkSecUseDataProtectionKeychain = true.\nFile-based has different:\n- kSecMatchLimit defaults\n- Locking behavior\n- Access control prompts"];
-    "Match limit" [shape=box, label="File-based keychain default:\nkSecMatchLimit = kSecMatchLimitAll\nData-protection keychain default:\nkSecMatchLimit = kSecMatchLimitOne\nAlways set explicitly."];
-    "Lock timeout" [shape=box, label="File-based keychain locks after\ntimeout (default: sleep + 5 min idle).\nerrSecAuthFailed = locked keychain.\nsecurity unlock-keychain to test."];
-    "Use data protection" [shape=box, label="For cross-platform code,\nset kSecUseDataProtectionKeychain = true\non macOS. This gives iOS-identical\nbehavior."];
+    "Match limit" [shape=box, label="File-based keychain default is always\nkSecMatchLimitOne, even for delete.\nData protection keychain default:\nOne for SecItemCopyMatching,\nAll for SecItemUpdate and SecItemDelete."];
+    "Lock timeout" [shape=box, label="File-based keychains can lock on sleep\nor after an idle timeout.\nsecurity show-keychain-info to see settings,\nsecurity unlock-keychain to test."];
+    "Use data protection" [shape=box, label="For cross-platform code,\nset kSecUseDataProtectionKeychain = true\non macOS to get iOS-style behavior.\nNot available to launchd daemons, or to\ncommand-line tools without a\nprovisioning profile."];
 
     "Mac keychain issue?" -> "Catalyst or native?" [label="check target"];
     "Catalyst or native?" -> "Shim behavior" [label="Catalyst"];
     "Catalyst or native?" -> "File-based keychain?" [label="native macOS"];
+    "File-based keychain?" -> "Native Mac" [label="not sure"];
     "File-based keychain?" -> "Match limit" [label="unexpected result count"];
-    "File-based keychain?" -> "Lock timeout" [label="errSecAuthFailed"];
-    "File-based keychain?" -> "Use data protection" [label="want iOS-identical behavior"];
-    "Shim behavior" -> "Native Mac" [label="opted out of shim"];
+    "File-based keychain?" -> "Lock timeout" [label="unlock prompt or auth error"];
+    "File-based keychain?" -> "Use data protection" [label="want iOS-style behavior"];
 }
 ```
 
@@ -261,7 +265,7 @@ digraph tree7 {
     "Common mistakes" [shape=diamond];
 
     "Tag on password" [shape=box, label="kSecAttrApplicationTag is for\nkSecClassKey only.\nFor passwords, use\nkSecAttrAccount or kSecAttrService."];
-    "Label mismatch" [shape=box, label="kSecAttrLabel behavior differs:\n- Passwords: free-form string\n- Keys: computed from key data\n- Certs: computed from subject\nSetting it may be silently ignored."];
+    "Label mismatch" [shape=box, label="kSecAttrLabel is a user-visible string.\nThe public key hash on keys is\nkSecAttrApplicationLabel, not kSecAttrLabel.\nCerts default to the subject summary; the\nMac file-based keychain ignores the\nlabel you pass with a certificate ref."];
     "Description on key" [shape=box, label="kSecAttrDescription is for\nkSecClassGenericPassword and\nkSecClassInternetPassword only.\nNot available on keys or certs."];
 
     "errSecNoSuchAttr?" -> "Check attr vs class" [label="first"];
@@ -276,21 +280,21 @@ digraph tree7 {
 
 | Symptom | Check | Fix |
 |---------|-------|-----|
-| errSecDuplicateItem | Dump items (Step 1), compare primary key attrs | Use SecItemUpdate or query-before-add pattern |
+| errSecDuplicateItem | Dump items (Step 1), compare primary key attrs | Use SecItemUpdate, then add on errSecItemNotFound |
 | errSecItemNotFound | Dump items, verify kSecClass + attributes match | Remove erroneous attributes, fix class |
-| errSecInteractionNotAllowed in background | Check kSecAttrAccessible value | Migrate to AfterFirstUnlock (delete + re-add while unlocked) |
-| errSecInteractionNotAllowed after reboot | Check if first unlock happened | Defer access until protectedDataDidBecomeAvailable |
+| errSecInteractionNotAllowed in background | Check kSecAttrAccessible value | Migrate to AfterFirstUnlock (SecItemUpdate while unlocked) |
+| errSecInteractionNotAllowed after reboot | Check if first unlock happened | Cancel without deleting; retry on protectedDataDidBecomeAvailableNotification |
 | errSecMissingEntitlement | `codesign -d --entitlements -` for access groups | Add group to Keychain Sharing capability |
 | errSecNoSuchAttr | Check attribute compatibility with item class | Use correct attribute for the class |
-| errSecAuthFailed on Mac | Check if file-based keychain is locked | `security unlock-keychain` or use data-protection keychain |
+| errSecAuthFailed on Mac | Check file-based keychain lock state and password | `security unlock-keychain` or use data-protection keychain |
 | Items gone after update | Diff entitlements between versions | Restore old access group, migrate items |
-| Items gone after team change | Check App ID prefix change | Add both prefixes to entitlements |
+| Items gone after team change | Check App ID prefix change | Migrate items to an app group access group before the change (Tree 5) |
 | Delete removed too many items | Review delete query specificity | Always specify all primary key attrs in delete query |
-| Works in simulator, fails on device | Check accessibility class | Simulator ignores data protection — test on device |
+| Works in simulator, fails on device | Check accessibility class | Test on device — Simulator doesn't replicate iOS's security architecture |
 | Inconsistent Mac vs iOS behavior | Check kSecUseDataProtectionKeychain | Set to true for consistent cross-platform behavior |
-| Query returns wrong item | Check kSecMatchLimit | Always set explicitly — defaults differ by keychain type |
+| Query returns wrong item | Check for missing primary key attrs, or unsupported attrs the Mac shim ignored | Query on all primary key attrs — SecItemCopyMatching returns one match by default |
 | Biometric item fails in background | Check SecAccessControl flags | Store separate non-biometric copy for background |
-| SecItemAdd returns errSecSuccess but search fails | Check if access groups differ between add and search | Specify kSecAttrAccessGroup explicitly in both |
+| SecItemAdd returns errSecSuccess but search fails | Check kSecAttrSynchronizable, kSecUseDataProtectionKeychain (Mac), and any kSecAttrAccessGroup in the search | Use the same values in both; omit the access group to search all the app's groups |
 
 ## Pressure Scenarios
 
@@ -302,7 +306,7 @@ digraph tree7 {
 
 **Reality**: The old item is inaccessible because the access group changed — SecItemDelete can't find it either. The "delete and re-add" approach silently does nothing. Meanwhile, the real fix is restoring the old access group in entitlements so existing items are readable again, then migrating to the new group.
 
-**Correct action**: Add the old access group back to the Keychain Sharing entitlement. On first launch, read from old group, write to new group, delete from old group. Ship as 2.1.1.
+**Correct action**: Add the old access group back to the Keychain Sharing entitlement. On first launch, move the items with one SecItemUpdate: old `kSecAttrAccessGroup` in the query, new group in `attributesToUpdate`. It moves all matches or none. Ship as 2.1.1.
 
 **Push-back template**: "The delete won't work either — the old items are under the old access group that we can no longer read. We need to add the old access group back to our entitlements so we can read and migrate those items. This is a 30-minute fix, not a redesign."
 
@@ -312,11 +316,11 @@ digraph tree7 {
 
 **Pressure**: "Just change the accessibility to AfterFirstUnlock. Quick fix."
 
-**Reality**: Changing accessibility requires deleting the old item and adding a new one with the new accessibility class. If you do this in the push handler while the device is locked, the delete succeeds (it doesn't read data) but the add fails (AfterFirstUnlock still requires first unlock, and if the device just rebooted, first unlock hasn't happened). You just deleted the user's credential.
+**Reality**: New items are a one-line change, but existing items keep the old class until you migrate them. The push handler can't do that while the device is locked: SecItemUpdate on a WhenUnlocked item fails with the same errSecInteractionNotAllowed. Delete-then-re-add there is worse: the delete succeeds because it needs no key material, the handler never read the token so it has nothing to re-add, and the user's credential is gone.
 
-**Correct action**: Change accessibility in foreground code (app launch, `protectedDataDidBecomeAvailable`). Never migrate keychain items in background execution paths.
+**Correct action**: Migrate in foreground code with SecItemUpdate, passing the new `kSecAttrAccessible` in `attributesToUpdate`. If it fails, the old item is still there. Items created with `kSecAttrAccessControl` can't be changed this way; read the value while unlocked, then re-create them. Keep handling errSecInteractionNotAllowed in the push handler, because it can run before first unlock.
 
-**Push-back template**: "We can't change accessibility in the push handler — the delete works but the re-add can fail if the device rebooted without unlocking. We need to migrate in the foreground on next app launch, and handle the push handler failure gracefully until then."
+**Push-back template**: "We can't change accessibility in the push handler — the existing token is unreadable while the phone is locked. We need to migrate in the foreground on next app launch, and handle the push handler failure gracefully until then."
 
 ### Scenario 3: "The keychain wrapper handles all this — just use it"
 
@@ -339,15 +343,15 @@ Before declaring a keychain issue fixed:
 - [ ] Checked primary key attributes for uniqueness constraints
 - [ ] Confirmed kSecAttrAccessible suits the execution context (foreground vs background)
 - [ ] Verified access group in entitlements matches query
-- [ ] Tested on device (not just simulator — simulator ignores data protection)
+- [ ] Tested on device (not just simulator — it doesn't replicate iOS's security architecture)
 - [ ] Tested after device reboot + lock for background scenarios
 - [ ] If migrating accessibility: migration runs in foreground only, never background
 - [ ] If sharing between apps: both apps have same access group in Keychain Sharing
 
 ## Resources
 
-**Docs**: /security/keychain_services, /security/keychain_services/keychain_items, /security/errSecDuplicateItem, /security/errSecItemNotFound, /security/errSecInteractionNotAllowed
+**Docs**: /security/keychain-services, /security/keychain-items, /security/errsecduplicateitem, /security/errsecitemnotfound, /security/errsecinteractionnotallowed, /technotes/tn3137-on-mac-keychains
 
-**Reference**: Quinn "The Eskimo" — SecItem Pitfalls and Best Practices (Apple Developer Forums), Keychain Items Fundamentals (Apple TN3137)
+**Apple Forums**: thread/724023 (SecItem: Fundamentals), thread/724013 (SecItem: Pitfalls and Best Practices), thread/706128 (App ID Prefix Change and Keychain Access)
 
 **Skills**: axiom-security (skills/keychain.md), axiom-security (skills/keychain-ref.md)

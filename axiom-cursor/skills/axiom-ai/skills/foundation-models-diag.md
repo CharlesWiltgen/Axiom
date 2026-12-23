@@ -3,7 +3,7 @@
 
 ## Overview
 
-Foundation Models issues manifest as context window exceeded errors, guardrail violations, slow generation, availability failures, and unexpected output. **Core principle** 80% of Foundation Models problems stem from misunderstanding model capabilities (3B parameter device-scale model, not world knowledge), context limits (8,192 tokens on the 27 on-device model, 4,096 on 26 — always read `SystemLanguageModel().contextSize`), or availability requirements—not framework bugs.
+Foundation Models issues manifest as context window exceeded errors, guardrail violations, slow generation, availability failures, and unexpected output. **Core principle** Most Foundation Models problems stem from misunderstanding model capabilities (3B parameter device-scale model, not world knowledge), context limits (8,192 tokens on the 27 on-device model, 4,096 on 26 — always read `SystemLanguageModel().contextSize`), or availability requirements—not framework bugs.
 
 ## Red Flags — Suspect Foundation Models Issue
 

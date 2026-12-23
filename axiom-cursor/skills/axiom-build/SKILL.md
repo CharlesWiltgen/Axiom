@@ -67,7 +67,7 @@ This router invokes specialized skills based on the specific issue:
 - Device Hub / predicted-vs-built issues in Xcode 27 (`OS27`)
 - Reproducing a device-only bug on a simulator (Device Hub) (`OS27`)
 
-**Why xcode-debugging first**: 90% of mysterious issues are environment, not code. Check this BEFORE debugging code.
+**Why xcode-debugging first**: Many mysterious issues are environment, not code. Check this BEFORE debugging code.
 
 **Invoke**: `skills/xcode-debugging.md`
 
@@ -135,7 +135,7 @@ This router invokes specialized skills based on the specific issue:
 - "Unable to boot simulator" error
 - Want automated environment-first diagnostics
 
-**Why build-fixer**: Autonomous agent that checks zombie processes, Derived Data, SPM cache, and simulator state before investigating code. Saves 30+ minutes on environment issues.
+**Why build-fixer**: Autonomous agent that checks zombie processes, Derived Data, SPM cache, and simulator state before investigating code.
 
 **Invoke**: Delegate to the `build-fixer` subagent or `/axiom-fix-build`
 
@@ -159,6 +159,7 @@ This router invokes specialized skills based on the specific issue:
 **Triggers**:
 - CocoaPods resolution failures
 - "Multiple commands produce" errors
+- Linker errors (framework not found, `-ld_classic` ignored in Xcode 27); duplicate symbols from packages go to spm-conflict-resolver
 - Framework version mismatches
 - Non-SPM dependency graph conflicts
 
@@ -214,6 +215,7 @@ This router invokes specialized skills based on the specific issue:
 - MXMetricPayload parsing (CPU, memory, launches, hitches)
 - MXDiagnosticPayload parsing (crashes, hangs, disk writes)
 - MXCallStackTree decoding and symbolication
+- `MetricManager`, the Swift replacement for `MXMetricManager` (`OS27`)
 - Field crash/hang collection
 - Background exit metrics
 
@@ -226,7 +228,7 @@ This router invokes specialized skills based on the specific issue:
 ### 13. Hang Diagnostics → **hang-diagnostics**
 **Triggers**:
 - App hangs or freezes
-- Main thread blocked for >1 second
+- Main thread blocked for >250 ms
 - UI unresponsive to touches
 - Xcode Organizer shows hang diagnostics
 - MXHangDiagnostic from MetricKit
@@ -306,11 +308,11 @@ This router invokes specialized skills based on the specific issue:
 
 | Thought | Reality |
 |---------|---------|
-| "I know how to fix this linker error" | Linker errors have 4+ root causes. xcode-debugging diagnoses all in 2 min. |
+| "I know how to fix this linker error" | Linker errors have several root causes. build-debugging covers missing frameworks and removed linker flags; spm-conflict-resolver covers duplicate symbols. |
 | "Let me just clean the build folder" | Clean builds mask the real issue. xcode-debugging finds the root cause. |
 | "It's just an SPM issue, I'll fix Package.swift" | SPM conflicts cascade. spm-conflict-resolver analyzes the full dependency graph. |
 | "The simulator is just slow today" | Simulator issues indicate environment corruption. xcode-debugging checks systematically. |
-| "I'll skip environment checks, it compiles locally" | Environment-first saves 30+ min. Every time. |
+| "I'll skip environment checks, it compiles locally" | The checks take a few minutes; debugging code for an environment problem can take hours. |
 | "I'll read the crash report more carefully instead of reproducing" | Crash reports show WHAT crashed, not WHY. Reproducing in LLDB with breakpoints reveals the actual state. `skills/lldb.md` has the workflow. |
 | "I know my certificate is fine, let me check the code" | Code signing errors are NEVER code bugs. 100% configuration. code-signing diagnoses with CLI in 5 min. |
 | "I can't see what the app is logging without Xcode" | xclog captures print() + os_log from the simulator. Structured JSON output with level, subsystem, category. `/axiom-console`. |
@@ -323,7 +325,7 @@ This router invokes specialized skills based on the specific issue:
 |------------|----------------|-------------------|
 | Swift 6 concurrency errors | `/skill axiom-concurrency` | Code error, not environment |
 | SwiftData migration errors | `/skill axiom-data` | Schema issue, not build environment |
-| "Sending 'self' risks data race" | `/skill axiom-concurrency` | Language error, not Xcode issue |
+| `sending 'self' risks causing data races` | `/skill axiom-concurrency` | Language error, not Xcode issue |
 | Type mismatch / compilation errors | Fix the code | These are code bugs |
 
 **axiom-build is for environment mysteries**, not code errors:
@@ -338,7 +340,7 @@ This router invokes specialized skills based on the specific issue:
 ## Example Invocations
 
 User: "My build failed with a linker error"
-→ Invoke: `skills/xcode-debugging.md` (environment-first diagnostic)
+→ Invoke: `skills/build-debugging.md` (framework search paths, linker flags); duplicate symbols → `spm-conflict-resolver` agent
 
 User: "Builds are taking 10 minutes"
 → Invoke: `skills/build-performance.md`
@@ -385,7 +387,7 @@ User: "I need to review TestFlight feedback"
 User: "How do I find crashes in App Store Connect?"
 → Invoke: See axiom-shipping (skills/app-store-connect-ref.md)
 
-User: "Where's the crash-free users metric in ASC?"
+User: "Where do I see crash counts by version in App Store Connect?"
 → Invoke: See axiom-shipping (skills/app-store-connect-ref.md)
 
 User: "How do I export crash data from App Store Connect?"

@@ -18,9 +18,9 @@ Combine remains embedded in massive production codebases — UIKit delegates, No
 
 ## When NOT to Use This Skill
 
-- Timer.publish patterns → route via `axiom-concurrency` to timer-patterns skill (dedicated timer lifecycle coverage)
-- @Observable migration from ObservableObject → use `axiom-concurrency` (modern observation)
-- UIKit ↔ SwiftUI bridging → route via `axiom-swiftui` (view wrapping, not data flow)
+- Timer.publish patterns → use `axiom-integration (skills/timer-patterns.md)` (dedicated timer lifecycle coverage)
+- @Observable migration from ObservableObject → `axiom-modernize`
+- UIKit ↔ SwiftUI bridging → see `skills/uikit-bridging.md` (view wrapping, not data flow)
 - General async/await patterns → use `axiom-concurrency`
 
 ## Example Prompts
@@ -42,8 +42,8 @@ Combine remains embedded in massive production codebases — UIKit delegates, No
 |----------|---------|-------------|-----|
 | One-shot network call | No | Yes | async/await is simpler, no cancellable management |
 | Stream of values over time | Yes | AsyncStream | Combine's operators (debounce, combineLatest) are richer |
-| Debounce/throttle user input | Yes | Awkward | Combine has built-in debounce/throttle; AsyncStream requires manual implementation |
-| Merge multiple sources | Yes | TaskGroup | Combine's merge/combineLatest handle heterogeneous streams naturally |
+| Debounce/throttle user input | Yes | Needs a package | Combine has built-in debounce/throttle; for async sequences they are in Apple's `swift-async-algorithms` package, not the standard library |
+| Merge multiple sources | Yes | TaskGroup | combineLatest and zip combine streams of different types; merge interleaves streams of one type |
 | Existing UIKit KVO/Notification | Yes | Bridge | publisher(for:) and NotificationCenter.default.publisher are idiomatic Combine |
 | New project | No | Yes | @Observable + async/await is the modern pattern |
 | Existing codebase with Combine | Maintain | Migrate incrementally | Don't rewrite working pipelines — bridge at boundaries |
@@ -83,7 +83,7 @@ AnyCancellable cancels its subscription when deallocated. If you don't store it,
 func setupPipeline() {
     publisher
         .sink { value in
-            self.handle(value)  // Never called
+            self.handle(value)  // Never called after setupPipeline() returns
         }
     // AnyCancellable returned by sink is discarded → subscription cancelled
 }
@@ -108,9 +108,10 @@ func setupPipeline() {
 `Set<AnyCancellable>` is the idiomatic choice because:
 - `store(in:)` works with both `Set` and `RangeReplaceableCollection` (including `Array`), but `Set` is conventional
 - Order doesn't matter for subscriptions
-- Prevents accidental duplicates if setup runs twice
 
-### 4 Memory Leak Patterns
+It does not deduplicate: every `sink` returns a distinct `AnyCancellable`, so running setup twice subscribes twice (see Leak 2).
+
+### Lifecycle Mistakes: 3 Leaks and 1 Early Cancellation
 
 #### Leak 1: Strong self in sink
 
@@ -130,11 +131,11 @@ publisher
     .store(in: &cancellables)
 ```
 
-#### Leak 2: Missing store(in:)
+#### Early cancellation: Missing store(in:)
 
 ```swift
-// ❌ LEAK: cancellable assigned to local var, not stored
-let cancellable = publisher.sink { handle($0) }
+// ❌ Not a leak, the opposite: cancellable assigned to a local, not stored
+let cancellable = publisher.sink { self.handle($0) }
 // cancellable deallocated at end of scope → pipeline cancelled
 
 // ✅ FIX: store in instance property
@@ -142,7 +143,7 @@ publisher.sink { [weak self] in self?.handle($0) }
     .store(in: &cancellables)
 ```
 
-#### Leak 3: Over-retained cancellables
+#### Leak 2: Over-retained cancellables
 
 ```swift
 // ❌ LEAK: cancellables set never cleared, old pipelines accumulate
@@ -152,17 +153,22 @@ func refreshData() {
         .sink { [weak self] in self?.update($0) }
         .store(in: &cancellables)
 }
+```
 
-// ✅ FIX: clear before re-subscribing
+```swift
+// ✅ FIX: give a repeated subscription its own property
+private var refreshCancellable: AnyCancellable?
+
 func refreshData() {
-    cancellables.removeAll()  // Cancel previous subscriptions
-    dataPublisher
+    // Assigning releases the previous AnyCancellable, which cancels it
+    refreshCancellable = dataPublisher
         .sink { [weak self] in self?.update($0) }
-        .store(in: &cancellables)
 }
 ```
 
-#### Leak 4: assign(to:on:) strong capture
+`cancellables.removeAll()` also stops the duplicates, but it cancels every other pipeline in the set too.
+
+#### Leak 3: assign(to:on:) strong capture
 
 `assign(to:on:)` captures the `on:` parameter **strongly**. When the target is `self`, you get a retain cycle: `self → cancellables → subscription → self`.
 
@@ -181,11 +187,12 @@ userPublisher
 ```
 
 Key difference: `assign(to: &$prop)` does NOT return an `AnyCancellable` — the subscription is managed internally and cancelled when the `@Published` property's owner deallocates. No retain cycle, no cancellable storage needed.
+
 ---
 
 ## Part 3: Essential Operators
 
-One canonical example per group. These cover 90% of real-world usage.
+One canonical example per group.
 
 ### Transform
 
@@ -203,7 +210,7 @@ searchText
     }
 ```
 
-**flatMap gotcha**: Without `.switchToLatest()` or `maxPublishers: .max(1)`, flatMap creates a new inner publisher for every upstream value. For search-as-you-type, use `map` + `switchToLatest` instead:
+**flatMap gotcha**: Without `maxPublishers: .max(1)`, flatMap keeps an inner publisher running for every upstream value, so an old result can arrive after a new one. For search-as-you-type, use `map` + `switchToLatest` instead:
 
 ```swift
 searchText
@@ -229,8 +236,8 @@ Publishers.Zip(requestA, requestB)
 
 | Operator | Fires When | Use Case |
 |----------|-----------|----------|
-| combineLatest | Any input changes | Form validation (all fields) |
-| merge | Any input produces | Combining event streams |
+| combineLatest | Any input changes, once every input has emitted | Form validation (all fields) |
+| merge | Any input produces | Combining event streams of one `Output` type |
 | zip | All inputs produce one value | Parallel requests that must complete together |
 
 ### Time-Based
@@ -281,7 +288,7 @@ publisher.retry(3)  // Retry up to 3 times before propagating error
 api.fetchData()
     .retry(3)                    // Try 3 more times on failure
     .replaceError(with: cached)  // If all retries fail, use cache
-    .sink { data in update(data) }
+    .sink { [weak self] data in self?.update(data) }
     .store(in: &cancellables)
 ```
 
@@ -314,9 +321,11 @@ $searchText
 ```swift
 class ViewModel: ObservableObject {
     @Published var count = 0
+    private var cancellables = Set<AnyCancellable>()
 
     init() {
-        $count.sink { newValue in
+        $count.sink { [weak self] newValue in
+            guard let self else { return }
             // 'newValue' is the incoming value
             // BUT self.count is still the OLD value here
             print("New: \(newValue), Current: \(self.count)")
@@ -358,27 +367,32 @@ class AppState: ObservableObject {
 }
 ```
 
-**Better fix**: Migrate to `@Observable`, which handles nested observation automatically. See `axiom-concurrency` (swift-concurrency reference) for migration patterns.
+The forwarding covers only the `Settings` instance that exists at `init`. If `settings` can be replaced, subscribe through `$settings.map(\.objectWillChange).switchToLatest()` instead.
+
+**Better fix**: Migrate to `@Observable`, which handles nested observation automatically. For a scan and migration patterns: `axiom-modernize`.
 
 ### Thread Safety Warning
 
-`@Published` is NOT thread-safe. Setting a `@Published` property from a background thread triggers `objectWillChange` off the main thread, which can crash SwiftUI views.
+`@Published` is NOT thread-safe. Setting a `@Published` property from a background thread triggers `objectWillChange` off the main thread, and SwiftUI reports the runtime issue "Publishing changes from background threads is not allowed; make sure to publish values from the main thread (via operators like receive(on:)) on model updates."
 
 **Related runtime crash class** Inside an `@MainActor` class, `.map`/`.filter`/`.sink` closures silently inherit `@MainActor` isolation. When the publisher emits off-main, the Swift 6 runtime traps with `_dispatch_assert_queue_fail` or `_swift_task_checkIsolatedSwift` — even on warning-free builds. Place `.receive(on:)` *before* any isolated operator, or mark the closure `@Sendable in`. See axiom-concurrency (skills/isolation-inheritance-diag.md) for the full pattern catalog.
 
 ```swift
-// ❌ CRASH: @Published set from background thread
+// ❌ @Published set from background thread
+// Compiles only in Swift 5 mode; Swift 6 mode rejects the Task closure
 class ViewModel: ObservableObject {
     @Published var data: [Item] = []
 
     func fetch() {
         Task {
             let items = await api.fetchItems()
-            data = items  // Background thread → crash
+            data = items  // Background thread → runtime issue, data race
         }
     }
 }
+```
 
+```swift
 // ✅ FIX: Ensure main thread
 @MainActor
 class ViewModel: ObservableObject {
@@ -402,8 +416,9 @@ class ViewModel: ObservableObject {
 Use `.values` to consume any publisher as an async sequence:
 
 ```swift
-let cancellable = notificationPublisher
-    .sink { notification in handle(notification) }
+notificationPublisher
+    .sink { [weak self] notification in self?.handle(notification) }
+    .store(in: &cancellables)
 
 // ✅ Modern equivalent using .values
 for await notification in notificationPublisher.values {
@@ -413,8 +428,7 @@ for await notification in notificationPublisher.values {
 
 **Caveats with `.values`**:
 - The `for await` loop runs indefinitely until the publisher completes or the Task is cancelled
-- Errors thrown by the publisher terminate the loop
-- Only one consumer — if two `for await` loops consume the same `.values`, behavior is undefined
+- A publisher that can fail needs `for try await`: its failure ends the loop by throwing
 
 ### async/await → Publisher
 
@@ -425,6 +439,7 @@ func fetchUser(id: String) async throws -> User { ... }
 
 // Wrap as a Combine publisher
 let userPublisher = Future<User, Error> { promise in
+    nonisolated(unsafe) let promise = promise  // Promise isn't Sendable; call it once
     Task {
         do {
             let user = try await fetchUser(id: "123")
@@ -436,11 +451,14 @@ let userPublisher = Future<User, Error> { promise in
 }
 ```
 
+Without the `nonisolated(unsafe)` copy, Swift 6 mode rejects the `Task` closure when this code isn't on a global actor.
+
 **Future executes immediately** — it runs its closure when created, not when subscribed. Wrap in `Deferred` if you need lazy execution:
 
 ```swift
 let lazyPublisher = Deferred {
     Future<User, Error> { promise in
+        nonisolated(unsafe) let promise = promise
         Task {
             do {
                 let user = try await fetchUser(id: "123")
@@ -505,8 +523,6 @@ let subject = PassthroughSubject<Int, Never>()
 subject.send(1)           // Delivered
 subject.send(completion: .finished)
 subject.send(2)           // Silently ignored — no crash, no warning
-
-// This is the most common cause of "my pipeline stopped working"
 ```
 
 **Diagnosis**: If a pipeline silently stops producing values, check whether anything upstream sent a `.finished` or `.failure` completion. Once complete, the pipeline is dead.
@@ -522,10 +538,11 @@ Most Combine publishers are **cold** — they start work when subscribed and eac
 let publisher = URLSession.shared
     .dataTaskPublisher(for: url)
     .map(\.data)
+    .replaceError(with: Data())
     .eraseToAnyPublisher()
 
-publisher.sink { cache.store($0) }.store(in: &cancellables)  // Request 1
-publisher.sink { display($0) }.store(in: &cancellables)       // Request 2
+publisher.sink { [cache] in cache.store($0) }.store(in: &cancellables)  // Request 1
+publisher.sink { [weak self] in self?.display($0) }.store(in: &cancellables)  // Request 2
 ```
 
 ### share()
@@ -537,11 +554,12 @@ publisher.sink { display($0) }.store(in: &cancellables)       // Request 2
 let publisher = URLSession.shared
     .dataTaskPublisher(for: url)
     .map(\.data)
+    .replaceError(with: Data())
     .share()
     .eraseToAnyPublisher()
 
-publisher.sink { cache.store($0) }.store(in: &cancellables)  // Triggers request
-publisher.sink { display($0) }.store(in: &cancellables)       // Shares result
+publisher.sink { [cache] in cache.store($0) }.store(in: &cancellables)  // Triggers request
+publisher.sink { [weak self] in self?.display($0) }.store(in: &cancellables)  // Shares result
 ```
 
 ### share() Gotchas
@@ -571,11 +589,11 @@ Multiple subscribers to the same expensive publisher?
 
 | Thought | Reality |
 |---------|---------|
-| "Combine is dead, just use async/await" | Combine has no deprecation notice. Thousands of production apps use it. Rewriting working pipelines wastes time and introduces bugs. Bridge incrementally instead. |
-| "I'll just use .sink everywhere" | Without `[weak self]` and proper `store(in:)`, every sink is a potential memory leak. The lifecycle rules in Part 2 prevent the top 4 leak patterns. |
-| "assign(to:on:) is fine, it's the standard API" | It captures `on:` strongly — retain cycle if target is `self`. Use `assign(to: &$prop)` instead (Part 2, Leak 4). |
+| "Combine is dead, just use async/await" | Combine has no deprecation notice. Rewriting working pipelines wastes time and introduces bugs. Bridge incrementally instead. |
+| "I'll just use .sink everywhere" | A sink that captures `self` strongly and is stored on `self` leaks; a sink that isn't stored is cancelled at once. The lifecycle rules in Part 2 prevent both. |
+| "assign(to:on:) is fine, it's the standard API" | It captures `on:` strongly — retain cycle if target is `self`. Use `assign(to: &$prop)` instead (Part 2, Leak 3). |
 | "debounce and throttle are the same thing" | debounce waits for silence; throttle emits at intervals. Using the wrong one causes either delayed responses or missed events. Part 3 has the decision table. |
-| "I know how @Published works" | @Published fires on willSet, not didSet. Nested ObservableObject doesn't propagate. Background thread access crashes. Part 4 covers all three traps. |
+| "I know how @Published works" | @Published fires on willSet, not didSet. Nested ObservableObject doesn't propagate. Setting it from a background thread is a data race SwiftUI reports at runtime. Part 4 covers all three traps. |
 | "I'll migrate everything to async/await at once" | Full rewrites of working Combine code introduce bugs and waste time. Bridge at boundaries (Part 5). Rewrite only when the pipeline needs significant changes anyway. |
 
 ---
@@ -600,7 +618,7 @@ Multiple subscribers to the same expensive publisher?
 
 **Pressure**: Time pressure. "Just tear it down and rebuild."
 
-**Expected with skill**: Diagnose before rebuilding. Check: (1) Was a completion sent upstream? (send-after-completion, Part 6). (2) Is the AnyCancellable still alive? (storage rules, Part 2). (3) Did the publisher error without handling? (replaceError / catch, Part 3). These three causes cover 90% of silent pipeline failures.
+**Expected with skill**: Diagnose before rebuilding. Check: (1) Was a completion sent upstream? (send-after-completion, Part 6). (2) Is the AnyCancellable still alive? (storage rules, Part 2). (3) Did the publisher error without handling? (replaceError / catch, Part 3).
 
 **Diagnostic checklist**:
 1. Is the `AnyCancellable` still stored? (Set not cleared, not deallocated)
@@ -608,7 +626,7 @@ Multiple subscribers to the same expensive publisher?
 3. Is there a `tryMap` or other throwing operator without error handling?
 4. Was `switchToLatest` used where the outer publisher completed?
 
-**Pushback template**: "Before rebuilding, let me check four things: cancellable lifecycle, upstream completions, unhandled errors, and switchToLatest completion. One of these is almost always the cause. It takes 5 minutes to diagnose vs 30 minutes to rebuild and test."
+**Pushback template**: "Before rebuilding, let me check four things: cancellable lifecycle, upstream completions, unhandled errors, and switchToLatest completion. If one of them is the cause, a rebuilt pipeline will stop the same way."
 
 ---
 
@@ -628,7 +646,7 @@ Multiple subscribers to the same expensive publisher?
 
 ## Resources
 
-**WWDC**: 2019-722, 2019-721, 2020-10034
+**WWDC**: 2019-722, 2019-721
 
 **Docs**: /combine, /combine/anycancellable, /combine/published
 

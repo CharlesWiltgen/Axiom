@@ -17,7 +17,7 @@ Use when:
 - Use `fundamentals.md` for the HKObjectType hierarchy and `HKHealthStore` setup
 - Use `authorization-and-privacy.md` before adding workout write access (workouts require write authorization)
 - Use `workoutkit.md` for planned/scheduled custom workouts — distinct from live sessions
-- Use `axiom-watchos` (`skills/platform-basics.md`) for watch-specific presentation concerns (Always On, Smart Stack, background mode)
+- For watch-specific presentation: Always On → `axiom-watchos (skills/design-for-watchos.md)`; Smart Stack → `axiom-watchos (skills/smart-stack-and-complications.md)`; app structure and delegates → `axiom-watchos (skills/platform-basics.md)`
 - Use `axiom-concurrency` for actor isolation around session delegates
 
 ## Two Distinct Workouts APIs
@@ -25,7 +25,7 @@ Use when:
 | API | Purpose | Notes |
 |---|---|---|
 | `HKWorkoutSession` + `HKLiveWorkoutBuilder` | Live in-progress workout — collects data from sensors, persists an `HKWorkout` at the end | Covered here |
-| `HKWorkoutBuilder` (non-live) + `finishWorkout` | Logging a historical workout (e.g., from a server or manual entry) | The `HKWorkout.init(...)` convenience initializers are **deprecated (iOS 17 / watchOS 10)** — build retrospective workouts with a non-live `HKWorkoutBuilder` (`add(_:)` samples → `finishWorkout`), not the old initializer + `save`. See `queries.md` |
+| `HKWorkoutBuilder` (non-live) + `finishWorkout` | Logging a historical workout (e.g., from a server or manual entry) | The `HKWorkout.init(...)` convenience initializers are **deprecated (iOS 17 / watchOS 10)** — build retrospective workouts with a non-live `HKWorkoutBuilder` (`beginCollection(at:)` → `addSamples(_:)` → `endCollection(at:)` → `finishWorkout()`), not the old initializer + `save` |
 | WorkoutKit | Planned or scheduled custom workouts that the Workout app executes | Covered in `workoutkit.md` |
 
 This skill covers the first path — live sessions with sensor collection.
@@ -39,7 +39,7 @@ This skill covers the first path — live sessions with sensor collection.
 | `HKWorkoutSession.startMirroringToCompanionDevice` | **watchOS only** |
 | `HKHealthStore.recoverActiveWorkoutSession` | iOS, iPadOS, watchOS (unavailable on Mac Catalyst, macOS, visionOS) |
 | Workout zones — stored (`HKWorkoutZoneGroup`, `HKWorkout.zoneGroupsByType`) | **all platforms 27** (`anyAppleOS 27`) |
-| Workout zones — live (`HKLiveWorkoutZoneUpdate`, `didUpdateWorkoutZone`) | **iOS 27+, watchOS 27+** (not macOS/visionOS) |
+| Workout zones — live (`HKLiveWorkoutZoneUpdate`, `didUpdateWorkoutZone`) | `iOS27`/`watchOS27` (not macOS/visionOS) |
 
 iPhone can **originate** a session and drive a local `HKLiveWorkoutBuilder`, not only receive one mirrored from the watch — live iPhone tracking does not need retrospective `HKWorkout(init:)` logging.
 
@@ -75,7 +75,7 @@ digraph workout_state {
 | `.stopped` | Activity halted but session not yet ended — **builder still needs to finish** |
 | `.ended` | Terminal; session is fully closed |
 
-**`.stopped` is not `.ended`.** This is the single most common bug. `stopActivity(with:)` transitions to `.stopped` — the workout sample has NOT been saved yet. You must run the end sequence below before calling `session.end()`.
+**`.stopped` is not `.ended`.** This is the single most common bug. `stopActivity(with:)` transitions to `.stopped` — the workout sample has NOT been saved yet. Run the end sequence below: finish the builder, then call `session.end()`.
 
 ## The End Sequence (Do This Exactly)
 
@@ -83,25 +83,31 @@ digraph workout_state {
 // 1. In the UI event that finishes the workout:
 session.stopActivity(with: .now)
 
-// 2. In the session delegate:
-func workoutSession(
+// 2. In the session delegate (the @MainActor controller below):
+nonisolated func workoutSession(
     _ session: HKWorkoutSession,
     didChangeTo toState: HKWorkoutSessionState,
     from fromState: HKWorkoutSessionState,
     date: Date
 ) {
-    guard toState == .stopped, let builder = self.builder else { return }
+    guard toState == .stopped else { return }
 
-    Task {
-        try await builder.endCollection(at: date)
-        let finishedWorkout = try await builder.finishWorkout()
+    Task { @MainActor in
+        guard let builder = self.builder else { return }
+        do {
+            try await builder.endCollection(at: date)
+            // Saves the HKWorkout. nil means it saved, but the device is locked and it can't be read yet.
+            let finishedWorkout = try await builder.finishWorkout()
+            print("Saved workout:", finishedWorkout?.uuid.uuidString ?? "not readable while locked")
+        } catch {
+            // The workout was NOT saved. Tell the user.
+        }
         session.end()
-        // finishedWorkout is now saved as an HKWorkout in the store.
     }
 }
 ```
 
-If you call `session.end()` before `builder.endCollection(at:) + builder.finishWorkout()`, the workout is not persisted. There is no "save-on-end" convenience.
+**`finishWorkout()` is what saves the workout; `session.end()` saves nothing.** Some Apple code (WWDC 2021-10009, the "Dividing a HealthKit workout into activities" article) calls `end()` first and finishes the builder afterward, which also saves. Prefer the order above, which Apple's current documentation uses: stopping first lets the builder collect the final metrics before you finish it.
 
 ## Canonical Session Setup
 
@@ -130,8 +136,15 @@ final class WorkoutController: NSObject {
         session.delegate = self
         builder.delegate = self
 
-        session.startActivity(with: .now)
-        Task { try await builder.beginCollection(at: .now) }
+        let start = Date()
+        session.startActivity(with: start)
+        Task {
+            do {
+                try await builder.beginCollection(at: start)
+            } catch {
+                // Collection never started, so nothing will be saved. Tell the user.
+            }
+        }
 
         self.session = session
         self.builder = builder
@@ -143,7 +156,7 @@ extension WorkoutController: HKWorkoutSessionDelegate {
         _ session: HKWorkoutSession,
         didFailWithError error: Error
     ) {
-        // Log and degrade — HKWorkoutSessionError.anotherWorkoutSessionStarted is a common one.
+        // Log and degrade — HKError.errorAnotherWorkoutSessionStarted is a common one.
     }
 
     nonisolated func workoutSession(
@@ -170,11 +183,11 @@ extension WorkoutController: HKLiveWorkoutBuilderDelegate {
 }
 ```
 
-**Delegate method isolation.** HealthKit calls these on its own queue — mark them `nonisolated` and hop to `@MainActor` inside when updating UI. See `axiom-concurrency` for the full pattern.
+**Delegate method isolation.** HealthKit calls these on its own queue — mark them `nonisolated` and hop to `@MainActor` inside before updating UI or touching the controller's own properties, including `builder`. See `axiom-concurrency` for the full pattern.
 
 ## `HKLiveWorkoutDataSource` — What Data Is Collected
 
-Data sources tell the builder which quantity types to auto-collect from sensors. Default collection depends on the activity type in the configuration (running gets heart rate + distance + energy; swimming adds stroke count and SWOLF).
+Data sources tell the builder which quantity types to auto-collect from sensors. Default collection depends on the activity type in the configuration (running gets heart rate + distance + energy; swimming adds swimming distance and stroke count). Read `typesToCollect` to see the set. It lists what the source *observes*, not what the device can measure: on iPhone and iPad it includes heart rate, which arrives only if a heart rate monitor is paired.
 
 ```swift
 let source = HKLiveWorkoutDataSource(
@@ -189,7 +202,7 @@ source.enableCollection(for: HKQuantityType(.runningPower), predicate: nil)
 source.disableCollection(for: HKQuantityType(.basalEnergyBurned))
 ```
 
-For multi-activity workouts, update the data source's `typesToCollect` when switching activities — swimming and cycling collect different types, and leaving stale types wastes sensor time.
+`typesToCollect` is read-only; change it only through `enableCollection(for:predicate:)` and `disableCollection(for:)`. In a multi-activity workout HealthKit switches the set for you when each activity begins, but only if you have never called either method. Once you have, it leaves the set alone, and you must enable and disable types yourself at every switch.
 
 ## Workout Zones `OS27`
 
@@ -200,7 +213,7 @@ A breakdown is built from four `Sendable` value types. Stored zone data reads on
 | Type | What it holds |
 |------|----------------|
 | `HKWorkoutZone` | One zone: `index` + optional `minimum`/`maximum` `HKQuantity` (the first zone is unbounded below, the last unbounded above, so one bound is nil) |
-| `HKWorkoutZoneConfiguration` | The zone set for one quantity type: `zones` (contiguous, non-overlapping, **3–9 zones**), `quantityType`, `source` (`.system`/`.user`/`.app`), `configurationType` (`.automatic`/`.manual`/`.custom`) |
+| `HKWorkoutZoneConfiguration` | The zone set for one quantity type: `zones` (contiguous, non-overlapping, **3–9 zones**), `quantityType`, `source` (`.system`/`.user`/`.app`) |
 | `HKWorkoutZoneDuration` | Time in one zone: `zone` + `duration` |
 | `HKWorkoutZoneGroup` | A workout's full breakdown for one type: `configuration` + `zoneDurations` |
 
@@ -226,7 +239,7 @@ Implement the new optional `HKLiveWorkoutBuilderDelegate` method. It fires **onl
 
 ```swift
 @available(iOS 27, watchOS 27, *)
-func workoutBuilder(
+nonisolated func workoutBuilder(
     _ builder: HKLiveWorkoutBuilder,
     didUpdateWorkoutZone zoneUpdate: HKLiveWorkoutZoneUpdate
 ) {
@@ -273,29 +286,46 @@ To read the user's preferred zones outside a builder (e.g. to preview them), use
 
 ## Recovery — Different Entry Points Per Platform
 
-Workout sessions survive app termination. If iOS force-quits your app or the app crashes mid-session, the workout continues recording on the watch's sensors, and you can reconnect to it on next launch.
+A workout session survives a crash of the app that owns it. The system relaunches the app, and `recoverActiveWorkoutSession()` returns the session with its builder in their previous state. The data source and delegates are not restored: set up all three again.
 
 ### watchOS recovery
 
 ```swift
-class ExtensionDelegate: NSObject, WKExtensionDelegate {
+import HealthKit
+import WatchKit
+
+final class AppDelegate: NSObject, WKApplicationDelegate {
+    let store = HKHealthStore()
+
     func handleActiveWorkoutRecovery() {
         Task {
             do {
-                let session = try await store.recoverActiveWorkoutSession()
-                // Reattach delegate, update UI.
+                guard let session = try await store.recoverActiveWorkoutSession() else {
+                    return // No active session to recover.
+                }
+                let builder = session.associatedWorkoutBuilder()
+                builder.dataSource = HKLiveWorkoutDataSource(
+                    healthStore: store,
+                    workoutConfiguration: session.workoutConfiguration
+                )
+                // Hand both to your workout controller, which sets the session and builder delegates.
             } catch {
-                // No active session to recover.
+                // Recovery failed. Log it.
             }
         }
     }
 }
 ```
 
+Attach the delegate with `@WKApplicationDelegateAdaptor` in a SwiftUI app.
+
 ### iOS recovery
 
 ```swift
-@UIApplicationMain
+import HealthKitUI // Adds shouldHandleActiveWorkoutRecovery to UIScene.ConnectionOptions
+import UIKit
+
+@main
 class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(
         _ application: UIApplication,
@@ -303,14 +333,16 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         options: UIScene.ConnectionOptions
     ) -> UISceneConfiguration {
         if options.shouldHandleActiveWorkoutRecovery {
-            // Configure a scene that calls recoverActiveWorkoutSession on launch.
+            // Call recoverActiveWorkoutSession() and pass the session to your workout controller.
         }
         return UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
     }
 }
 ```
 
-On both platforms, `recoverActiveWorkoutSession` throws if no session is active. Always wrap in `do/try/catch` and degrade.
+In a SwiftUI app, drop `@main` and attach the class with `@UIApplicationDelegateAdaptor`.
+
+On both platforms, `recoverActiveWorkoutSession()` returns `nil` when no session is active and throws only when recovery fails. Handle both.
 
 ## Multi-Device Mirroring
 
@@ -330,8 +362,8 @@ store.workoutSessionMirroringStartHandler = { session in
 **Constraints:**
 
 - Handler fires on a background queue; hop to `@MainActor` for UI.
-- The handler may fire multiple times during a single workout — every time the iPhone reconnects (user picks up phone, network hiccup). Handle re-entry idempotently.
-- **10-second launch budget:** if the iPhone app is backgrounded, iOS wakes it for up to 10 seconds to receive the mirror-start event. If your app doesn't register state fast enough, the mirror is missed. Register `workoutSessionMirroringStartHandler` in `application(_:didFinishLaunchingWithOptions:)`, not later.
+- The handler may fire multiple times during a single workout — if the watch and iPhone lose their connection, the watch reconnects, and each call brings a new `HKWorkoutSession` instance. Replace the old reference instead of keeping both.
+- **10-second launch budget:** if the iPhone app isn't running, iOS launches it in the background and gives it 10 seconds to start a Live Activity and receive the mirrored session. Register `workoutSessionMirroringStartHandler` in `application(_:didFinishLaunchingWithOptions:)`, not later.
 - Use `session.sendToRemoteWorkoutSession(data:)` for custom cross-device messaging during the workout (e.g., chat, coach signals).
 
 ## Multi-Activity Workouts (Triathlons)
@@ -363,19 +395,25 @@ Per-activity statistics are available via `HKWorkoutActivity.statistics(for:)` o
 
 ## Always On Considerations (watchOS)
 
-When the watch locks mid-workout, the workout view must continue to display. Apple mandates a **1 Hz maximum refresh rate** in the low-power state — one update per second, nothing finer.
+When the user lowers their wrist mid-workout, the workout view stays visible in the Always On state. There, an app with an active workout session can update **at most once per second** (WWDC 2021-10009).
 
 ```swift
+import SwiftUI
+
 struct WorkoutView: View {
+    let startDate: Date
+
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            Text(duration.formatted())
+        TimelineView(.periodic(from: startDate, by: 1)) { context in
+            Text(Duration.seconds(context.date.timeIntervalSince(startDate)), format: .time(pattern: .hourMinuteSecond))
         }
     }
 }
 ```
 
-Branch on `TimelineView`'s `mode == .lowFrequency` to show a simpler view during locked state. Avoid animation during low-frequency updates — the system won't render it anyway.
+For a paused workout use `builder.elapsedTime(at: context.date)`, which excludes paused time.
+
+To simplify the view in Always On, branch on `context.cadence` inside the `TimelineView` (hide subseconds unless it is `.live`) or on `@Environment(\.isLuminanceReduced)` elsewhere. The `.lowFrequency` mode is a different thing: a custom `TimelineSchedule` receives it in `entries(from:mode:)` and uses it to return fewer dates. Avoid animation in Always On.
 
 ## Info.plist and Entitlements
 
@@ -384,9 +422,9 @@ Branch on `TimelineView`'s `mode == .lowFrequency` to show a simpler view during
 - Xcode capability: **HealthKit** (adds `com.apple.developer.healthkit`)
 - `NSHealthShareUsageDescription` and `NSHealthUpdateUsageDescription` in Info.plist
 - For watchOS: add `WKBackgroundModes` with `workout-processing` to `Info.plist`
-- For iPhone session origination: background mode key is documented in Apple's "Building a workout app for iPhone and iPad" sample (verify against the latest sample before shipping — this key is new enough that multiple names have circulated)
+- For iPhone session origination: Apple's "Building a workout app for iPhone and iPad" sample declares `UIBackgroundModes` with `processing`. `workout-processing` is documented for watchOS only.
 
-**Mirroring iPhone app:** must include a corresponding watchOS app target in the same bundle.
+**Mirroring:** the iPhone app must be the watch app's companion. The watch target's `WKCompanionAppBundleIdentifier` names the iPhone app's bundle ID.
 
 ## Querying Workouts After the Fact
 
@@ -415,16 +453,16 @@ For per-activity statistics, iterate `workout.workoutActivities` — each `HKWor
 
 | Mistake | Fix |
 |---|---|
-| Calling `session.end()` without first running `endCollection` + `finishWorkout` | The workout is not saved. Always: `stopActivity` → wait for `.stopped` → `endCollection` → `finishWorkout` → `end`. |
+| Calling `session.end()` and never running `endCollection` + `finishWorkout` | The workout is not saved. Prefer: `stopActivity` → wait for `.stopped` → `endCollection` → `finishWorkout` → `end`. |
 | Treating `.stopped` as the terminal state | It's not. `.ended` is terminal. `.stopped` means "activity halted but builder still needs to finish." |
-| Not implementing recovery | After app termination, the session keeps running on the watch. Without `recoverActiveWorkoutSession`, users see "you don't have an active workout" even though their heart rate is still being logged. |
-| Registering `workoutSessionMirroringStartHandler` in a view's `onAppear` | The iPhone gets 10 seconds after wake to receive the mirror event. Register in app-launch code. |
+| Not implementing recovery | After a crash the system relaunches your app and offers the session back. Without `recoverActiveWorkoutSession`, the app shows no workout while the session is still active, and the user's workout never gets finished. |
+| Registering `workoutSessionMirroringStartHandler` in a view's `onAppear` | A background launch may never show that view, and the app has only 10 seconds to receive the mirrored session. Register in app-launch code. |
 | Using `@MainActor` delegate callbacks directly | HealthKit calls these on its own queue. Mark methods `nonisolated` and hop to `@MainActor` internally. |
 | Collecting all quantity types "just in case" with `HKLiveWorkoutDataSource` | Only enable types you actually display or save. Extra types waste battery. |
-| Full-screen animation during Always On | The 1 Hz refresh cap means your animation won't render smoothly anyway. Use a simplified view in the `.lowFrequency` timeline branch. |
-| Creating multiple concurrent sessions | `HKWorkoutSessionError.anotherWorkoutSessionStarted` fires and ends your session. Enforce one-at-a-time at your UI layer. |
-| Missing `workout-processing` background mode on watch | Session runs only while app is foreground. Add `WKBackgroundModes` → `workout-processing`. |
-| Hand-building an `HKWorkout(activityType:start:end:)` to "save" a live session | Those convenience initializers are deprecated (iOS 17 / watchOS 10) and produce an empty shell — no samples, route, or totals. Only the live builder's `endCollection` + `finishWorkout` persists collected data; for retrospective non-sensor logging use a non-live `HKWorkoutBuilder`. |
+| Full-screen animation during Always On | The once-per-second cap means your animation won't render smoothly anyway. Show a simplified view when `isLuminanceReduced` is true. |
+| Assuming your session can't be interrupted | Apple Watch runs one workout session at a time. If a second starts, even in another app, your delegate gets `HKError.errorAnotherWorkoutSessionStarted` and your session ends. Finish the builder there to keep the data. |
+| Missing `workout-processing` background mode on watch | Workout sessions need it to keep your app running in the background. Add `WKBackgroundModes` → `workout-processing`. |
+| Hand-building an `HKWorkout(activityType:start:end:)` to "save" a live session | Those convenience initializers are deprecated (iOS 17 / watchOS 10) and hold only the values you pass in — none of the samples, statistics or route your session collected. Only the live builder's `endCollection` + `finishWorkout` persists collected data; for retrospective non-sensor logging use a non-live `HKWorkoutBuilder`. |
 | Writing retrospective workouts and also running live sessions for the same activity | You get duplicates. Choose one path per activity. |
 | Calling `setCustomZoneConfiguration` after `beginCollection` (`OS27`) | Too late — it won't apply to that workout. Set custom zones *before* `beginCollection(at:)`. |
 | Expecting HealthKit to remember your custom zones (`OS27`) | It doesn't persist app-set zones; they live for one workout. Save and re-apply them yourself. |

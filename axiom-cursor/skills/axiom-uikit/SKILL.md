@@ -24,7 +24,7 @@ Delegate to the appropriate Cursor subagent when this router calls for a special
 | Constraint conflicts, ambiguous layout | See `skills/auto-layout-debugging.md` |
 | Views not appearing, positioned incorrectly | See `skills/auto-layout-debugging.md` |
 | CAAnimation completion handler not firing | See `skills/uikit-animation-debugging.md` |
-| Spring physics wrong on device, duration mismatch | See `skills/uikit-animation-debugging.md` |
+| Spring looks wrong, duration mismatch | See `skills/uikit-animation-debugging.md` |
 | Animation jank, CATransaction timing | See `skills/uikit-animation-debugging.md` |
 | Combine publishers, AnyCancellable lifecycle | See `skills/combine-patterns.md` |
 | @Published properties, Combine ↔ async/await | See `skills/combine-patterns.md` |
@@ -91,8 +91,8 @@ digraph uikit {
 - **Use concurrency** for pure async/await patterns, actors, Sendable
 
 **uikit vs performance**: When animations or layout cause performance issues:
-1. **Try uikit FIRST** — Most animation jank is CATransaction timing or layer state, not a profiling issue
-2. **Only use performance** if animation logic is correct but rendering is slow
+1. **Try uikit FIRST** — Rule out CATransaction timing, competing animations and layer state
+2. **Then use performance** if the animation logic is correct but frames are dropped
 
 **uikit vs axiom-data**: When @Published properties relate to data persistence:
 - **Use uikit** for Combine publisher patterns and @Published lifecycle
@@ -104,12 +104,12 @@ digraph uikit {
 |---------|---------|
 | "I'll just use UIHostingController, it's simple" | Hosting has sizing, lifecycle, and navigation edge cases. `skills/uikit-bridging.md` covers the gotchas. |
 | "Auto Layout error is just a warning, I'll ignore it" | Unsatisfied constraints cause unpredictable layout at runtime. Fix them now. |
-| "I know how CAAnimation works" | 90% of CAAnimation bugs are CATransaction timing, not Core Animation. Check `skills/uikit-animation-debugging.md`. |
+| "I know how CAAnimation works" | The traps are in the details: completion-block order, transaction duration versus `animation.duration`, unset model values. Check `skills/uikit-animation-debugging.md`. |
 | "Combine is dead, just rewrite with async/await" | Combine has no deprecation notice. Rewriting working pipelines wastes time. `skills/combine-patterns.md` covers when to migrate vs maintain. |
-| "TextKit 1 still works fine" | TextKit 1 misses Writing Tools integration and has known layout bugs Apple won't fix. See `skills/textkit-ref.md`. |
-| "I'll store cancellables in a local variable" | Local AnyCancellable deallocates immediately, killing the subscription. |
+| "TextKit 1 still works fine" | TextKit 1 views get only the limited Writing Tools experience, with rewrites shown in a panel instead of inline. See `skills/textkit-ref.md`. |
+| "I'll store cancellables in a local variable" | A local AnyCancellable is deallocated when its scope ends, which cancels the subscription. |
 | "I'll archive the PKCanvasView to save the drawing" | Archiving the view loses editability. Persist `drawing.dataRepresentation()`. See `skills/pencilkit-paperkit.md`. |
-| "My tool picker won't show, the API must be broken" | The canvas must `becomeFirstResponder()` after `setVisible(_:forFirstResponder:)`. See `skills/pencilkit-paperkit.md`. |
+| "My tool picker won't show, the API must be broken" | The canvas must be in a window and `becomeFirstResponder()` after `setVisible(_:forFirstResponder:)`. See `skills/pencilkit-paperkit.md`. |
 
 ## Example Invocations
 

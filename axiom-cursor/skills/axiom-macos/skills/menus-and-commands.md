@@ -177,12 +177,13 @@ struct FileCommands: Commands {
     @FocusedBinding(\.garden) var garden
 
     var body: some Commands {
-        // Add before the standard "New" group in the File menu
+        // Add before the standard "New" group in the File menu.
+        // WindowGroup's New Window already uses Command-N, so pick another shortcut.
         CommandGroup(before: .newItem) {
             Button("New Plant") {
                 garden?.addPlant()
             }
-            .keyboardShortcut("n", modifiers: [.command])
+            .keyboardShortcut("n", modifiers: [.command, .option])
         }
 
         // Replace the undo/redo group (if your app doesn't support undo)
@@ -206,7 +207,7 @@ struct FileCommands: Commands {
 | `.textEditing` | Edit | Text manipulation |
 | `.sidebar` | View | Sidebar visibility |
 | `.toolbar` | View | Toolbar commands |
-| `.windowList` | Window | Window management |
+| `.windowList` | Window | The list of open windows, which SwiftUI manages |
 | `.help` | Help | Help content |
 | `.appSettings` | App | Settings/preferences |
 
@@ -251,7 +252,7 @@ WindowGroup(id: "detail", for: Item.ID.self) { $itemID in
 
 ### AppKit Menu-Item Image Visibility `OS27`
 
-For AppKit-built menus: `NSMenuItem.preferredImageVisibility` (`NSMenuItem.ImageVisibility`: `.automatic` default / `.visible` / `.hidden`) declares whether an item's image should show. With `.automatic`, AppKit decides from the system configuration — and it may still override `.visible`.
+For AppKit-built menus: `NSMenuItem.preferredImageVisibility` (`NSMenuItem.ImageVisibility`: `.automatic` default / `.visible` / `.hidden`) declares whether an item's image should show. With `.automatic`, AppKit decides from the system configuration, and on macOS 27 it typically hides images. AppKit may still override `.visible`.
 
 ---
 
@@ -365,7 +366,7 @@ struct GardenCommands: Commands {
 | `.commands` on a View | Compiler error | Move to scene level (WindowGroup/Window) |
 | No `focusedSceneValue` published | Menu items always disabled | Add `.focusedSceneValue` to the publishing view |
 | Using `focusedValue` instead of `focusedSceneValue` | Menu items disable when clicking toolbar/sidebar | Switch to `focusedSceneValue` |
-| `@FocusedValue` without `@Entry` definition | Compiler error or nil values | Define the key in `extension FocusedValues` |
+| `@FocusedValue` without `@Entry` definition | Compiler error | Define the key in `extension FocusedValues` |
 | Menu title too long | Truncated in menu bar, looks cluttered | Use short, one-word titles per HIG |
 | Hiding unavailable menu items | Users can't discover what's possible | Disable items instead of hiding them per HIG |
 | Custom keyboard shortcut conflicts with system | System shortcut overridden silently | Check standard shortcuts before assigning custom ones |

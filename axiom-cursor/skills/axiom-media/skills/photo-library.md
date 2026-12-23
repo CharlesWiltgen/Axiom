@@ -315,8 +315,9 @@ config.filter = .bursts
 #### UIKit Embedded Picker
 
 ```swift
-// Configure for embedded use
-var config = PHPickerConfiguration()
+// Configure for embedded use. photoLibrary: makes the picker return asset identifiers;
+// without it, deselectAssets and moveAsset (below) do nothing
+var config = PHPickerConfiguration(photoLibrary: .shared())
 config.selection = .continuous  // Live updates instead of waiting for Add button
 // Note: `PHPickerMode.compact` (config.mode = .compact) is a `static var` in the SDK, so
 // Swift 6 language mode rejects it as shared mutable state. For a single-row picker use
@@ -341,7 +342,7 @@ picker.didMove(toParent: self)
 
 **Updating picker while displayed**:
 ```swift
-// Deselect assets by their identifiers
+// Deselect assets by their identifiers (PHPickerResult.assetIdentifier)
 picker.deselectAssets(withIdentifiers: ["assetID1", "assetID2"])
 
 // Reorder assets in selection
