@@ -40,10 +40,10 @@ Skip: `*Tests.swift`, `*Previews.swift`, `*/Pods/*`, `*/Carthage/*`, `*/.build/*
 Establish the actual project, target, configuration and SDK before making deployment-specific recommendations. Discover both `project.pbxproj` and JSON5 `project.xcproj` at any depth, excluding dependency/cache directories. Read project/target settings and included xcconfig files, including conditional keys and array values. Label structural values "declared; effective value unverified"; a first match is not an evaluated target. For effective values, the owning workflow can obtain a matching authorized Xcode settings capture using `axiom-build (skills/build-performance.md)`, "Project selection and effective settings". Do not launch Xcode under file-read-only scope. Apply target/phase file membership and synchronized-folder exception sets before assigning a source finding to a target; otherwise report it as a codebase match with target ownership unverified.
 
 ```
-Glob: **/*.swift, **/*.xcconfig, **/*.plist, **/project.pbxproj, **/project.xcproj
+Glob: **/*.swift, **/*.xcconfig, **/*.plist, **/project.pbxproj, **/project.xcproj, **/project.yml, **/Project.swift
 Grep for:
   - `IPHONEOS_DEPLOYMENT_TARGET`, `MACOSX_DEPLOYMENT_TARGET` — deployment target
-  - `UIDesignRequiresCompatibility` in `.plist` files — app-wide opt-out from the new design; read the value. A hit only as an `INFOPLIST_KEY_UIDesignRequiresCompatibility` build setting is likely inert (Xcode's build system maps no such setting into Info.plist), so report it as unconfirmed rather than as an active opt-out
+  - `UIDesignRequiresCompatibility` in `.plist` files, or among the Info.plist properties in `project.yml` or `Project.swift` — app-wide opt-out from the new design; read the value. A hit only as an `INFOPLIST_KEY_UIDesignRequiresCompatibility` build setting is likely inert (Xcode's build system maps no such setting into Info.plist), so report it as unconfirmed rather than as an active opt-out
   - `#(un)?available\((iOS|anyAppleOS)\s+26`, `#(un)?available\(macOS\s+26` — availability gates for Liquid Glass
   - `@available\((iOS|anyAppleOS)\s+26`, `@available\(macOS\s+26` — type/method-level availability
 ```
@@ -72,6 +72,7 @@ Grep for:
   - `\.glassBackgroundEffect\(` — the visionOS glass API; it doesn't exist on iOS, so count it only for visionOS targets
   - `UIGlass(Container)?Effect`, `NSGlassEffect(Container)?View` — UIKit and AppKit glass
   - `\.(glass|prominentGlass|clearGlass|prominentClearGlass)\(\)`, `(prominent)?(Clear)?[gG]lassButtonConfiguration` — UIKit glass buttons (`UIButton.Configuration` in Swift, `UIButtonConfiguration` in Objective-C; iOS and tvOS)
+  - `\.bezelStyle\s*=\s*(NSButton\.BezelStyle)?\.glass\b`, `\bNSBezelStyleGlass\b` — AppKit glass buttons (`NSButton`, Swift and Objective-C)
 ```
 
 ### Step 4: Identify Toolbar, Tab, and Search Surface
@@ -157,7 +158,7 @@ Separate groups of ordinary items with `ToolbarSpacer(.fixed)` between `ToolbarI
 - `struct\s+\w*(Card|Container|Overlay|Sheet|Gallery|Pane|Tile)\w*(<[^>]*>)?\s*:\s*View\b`
 - Verify that the view's body doesn't already include `.glassEffect`
 **Verify**: Read matching files; flag floating visible-chrome surfaces (overlays, control clusters), not text-only labels or list content. Skip purely structural containers (HStack/VStack with no visual appearance).
-**Recommendation**: Apply `.glassEffect(.regular, in: .rect(cornerRadius: 16))` for surfaces over ordinary content, or `.glassEffect(.clear, in: .rect(cornerRadius: 16))` over media, with a dimming layer such as `.background(.black.opacity(0.3))` beneath it when the media is bright. Group nearby glass elements in a `GlassEffectContainer`.
+**Recommendation**: Apply `.glassEffect(.regular, in: .rect(cornerRadius: 16))` for surfaces over ordinary content, or `.glassEffect(.clear, in: .rect(cornerRadius: 16))` over media, with a dimming layer such as `.background(.black.opacity(0.3))` beneath it when the media is bright. Don't mix Regular and Clear among one interface's custom surfaces; Phase 3 lists when Clear fits. Group nearby glass elements in a `GlassEffectContainer`.
 
 ### Pattern 4: Search Pattern Modernization (MEDIUM/MEDIUM)
 
@@ -200,7 +201,7 @@ Separate groups of ordinary items with `ToolbarSpacer(.fixed)` between `ToolbarI
 - `ZStack\(alignment:\s*\.(bottom|top)` — a scroll view and a bar stacked together
 - `\.safeAreaInset\(edge:\s*\.(bottom|top)` — insets that may hold a bar
 **Verify**: Read matching files. Flag only when the scrolling view is a `ScrollView`, `List`, or `Form` (modified directly, or a sibling in the `ZStack`) and the pinned content is a bar: a row of controls, a composer, or a filter strip spanning the width, often with its own `.background(.bar)` or material. Skip a single floating button, a badge or toast, and views that don't scroll. If the scroll content already makes room for the bar — bottom `contentMargins`, `safeAreaPadding`, or trailing padding or a spacer after the last row — report only the missing edge effect, not clipped rows.
-**Recommendation**: Ordinary actions belong in `ToolbarItem(placement: .bottomBar)` inside a `NavigationStack` (macOS and tvOS have no `.bottomBar`). System bars get shared glass, and only system bars move to the side on iPhone Duo (`axiom-swiftui (skills/iphone-duo.md)`, Vertical Bars). On iOS, a mini player above a `TabView` belongs in `.tabViewBottomAccessory`, which is iOS-only (`axiom-swiftui (skills/nav-ref.md)` 5.7). Keep `safeAreaBar`, which every platform has, for custom bars such as a message composer or a filter strip, and for bars those placements can't host on other platforms:
+**Recommendation**: Ordinary actions belong in `ToolbarItem(placement: .bottomBar)` inside a `NavigationStack` (macOS has no `.bottomBar`; on tvOS it takes effect only in a `NavigationSplitView` sidebar). System bars get shared glass, and only system bars move to the side on iPhone Duo (`axiom-swiftui (skills/iphone-duo.md)`, Vertical Bars). On iOS, a mini player above a `TabView` belongs in `.tabViewBottomAccessory`, which is iOS-only (`axiom-swiftui (skills/nav-ref.md)` 5.7). Keep `safeAreaBar`, which every platform has, for custom bars such as a message composer or a filter strip, and for bars those placements can't host on other platforms:
 ```swift
 list.safeAreaBar(edge: .bottom) { composer }
 ```
@@ -213,7 +214,7 @@ Using the Visual Treatment Map from Phase 1 and your domain knowledge, check for
 | Question | What it detects | Why it matters |
 |----------|----------------|----------------|
 | Is `UIDesignRequiresCompatibility` set to YES? | App-wide design opt-out | iOS 26 users see compatibility mode, so no adoption finding is visible to them. The system ignores the key once the app builds with the 27 SDK and runs on OS 27 (already true if the project builds with Xcode 27), so the new design goes live on OS 27 whether or not it was reviewed. See `axiom-design (skills/liquid-glass.md)`, Backward Compatibility |
-| For glass surfaces over photos/videos/maps (media-heavy contexts), is the Clear variant (`.glassEffect(.clear)`) chosen rather than Regular? | Visual muddiness over media | Regular adapts to the luminosity of the content beneath it to keep its own content legible; Clear stays more transparent, so the media shows through. Recommend Clear only where the content above it is bold and bright, with a dimming layer beneath it over bright media; dark media and AVKit's playback controls need none (`axiom-design (skills/liquid-glass.md)`, Variants). Keep Regular where the glass carries a significant amount of text |
+| For glass surfaces over photos/videos/maps (media-heavy contexts), is the Clear variant (`.glassEffect(.clear)`) chosen rather than Regular? | Visual muddiness over media | Regular adapts to the luminosity of the content beneath it to keep its own content legible; Clear stays more transparent, so the media shows through. Recommend Clear only where the content above it is bold and bright and the media can take a dimming layer, which goes beneath the glass over bright media; dark media and AVKit's playback controls need none (`axiom-design (skills/liquid-glass.md)`, Variants). Apple says never to mix the two variants, so switch an interface's custom glass surfaces together or leave them all Regular. Keep Regular where the glass carries a significant amount of text |
 | For glass adoption, has the team verified contrast against accessibility audit baseline (text-on-glass meets WCAG)? | Accessibility regression | Glass surfaces can drop text contrast below 4.5:1; readers with low vision lose readability |
 | Are nested visual surfaces flattened so only the outermost view applies glass? | Glass-on-glass mud | Stacked translucency turns into haze; the visual hierarchy reads as "everything is glass" instead of structured layers |
 | For tab-based apps, does at least one tab use `Tab(role: .search)` to take advantage of iOS 26's bottom-aligned search? | Off-platform search UX | Custom search bars feel out of place against the system's bottom-aligned search treatment |
@@ -232,7 +233,7 @@ Bump priority for these combinations:
 | Finding A | + Finding B | = Compound | Priority |
 |-----------|------------|-----------|----------|
 | `UIDesignRequiresCompatibility` = YES (Phase 3) | Any adoption opportunity (Patterns 1–8) | Hidden from iOS 26 users but shipped unreviewed on OS 27 by the first 27-SDK build (already live if the project builds with Xcode 27); finish adoption before or with that SDK move | HIGH |
-| Glass over media (Phase 3) | Regular variant chosen | Less of the media shows through than Clear allows; switch to Clear where the content above is bold and bright, with a dimming layer beneath it over bright media | MEDIUM |
+| Glass over media (Phase 3) | Regular variant chosen | Less of the media shows through than Clear allows; switch the interface's custom glass to Clear together where the content above is bold and bright and the media can take a dimming layer (needed over bright media) | MEDIUM |
 | Glass adoption (Pattern 1/3) | No accessibility re-check | Contrast may drop below WCAG 4.5:1; flag for accessibility-auditor follow-up | HIGH |
 | Multiple nested glass effects (Pattern 5) | Outer view also has glass | Mud; remove inner glass on every nested layer | HIGH |
 | Positional commit/dismiss placement (Pattern 2) | Sheet or editor with Save / Done | Primary action invisible; use `.confirmationAction` / `.cancellationAction` | MEDIUM |
@@ -253,16 +254,16 @@ Cross-auditor overlap notes:
 |--------|-------|
 | Design opt-out | `UIDesignRequiresCompatibility` absent / NO / YES (compatibility mode on 26.x; ignored on OS 27 in 27-SDK builds) |
 | Legacy effect sites | M UIBlurEffect/NSVisualEffectView/`.material` references |
-| Glass adoption sites | N `.glassEffect` calls, glass button styles, and UIKit/AppKit glass (`UIGlassEffect`, `NSGlassEffectView`, glass `UIButton.Configuration`) |
+| Glass adoption sites | N `.glassEffect` calls, glass button styles, and UIKit/AppKit glass (`UIGlassEffect`, `NSGlassEffectView`, glass `UIButton.Configuration`, `NSButton` with `bezelStyle = .glass`) |
 | Toolbar modernization | M of N sheet/editor toolbars use `.confirmationAction` / `.cancellationAction` (Z%) |
 | Search alignment | TabView with `Tab(role: .search)` / `.searchable` on a navigation container / custom search field |
-| Variant discipline | Regular by default / Clear over media where its content stays legible — followed / mixed / unaware |
+| Variant discipline | Regular by default / Clear over media where its content stays legible / custom surfaces in one interface don't mix the two — followed / mixed / unaware |
 | Nesting hygiene | No glass-on-glass / some nesting / many nested |
 | Custom bars over scrolling content | `safeAreaBar` / mixed / `safeAreaInset` or `.overlay` only / no custom bars |
 | **Adoption** | **ADOPTED / PARTIAL / NOT ADOPTED** |
 
 Scoring (adoption progress, not danger):
-- **ADOPTED**: Glass surfaces present on app chrome (toolbars, tabs, sidebars, primary containers), variant discipline followed (Regular by default, Clear over media where its content stays legible), no glass-on-glass nesting, commit and dismiss actions use semantic toolbar placements, search uses `Tab(role: .search)` or `.searchable`, custom bars over scrolling content use `safeAreaBar`, no compatibility opt-out. The app reads as a native app.
+- **ADOPTED**: Glass surfaces present on app chrome (toolbars, tabs, sidebars, primary containers), variant discipline followed (Regular by default, Clear over media where its content stays legible, custom surfaces in one interface not mixing the two), no glass-on-glass nesting, commit and dismiss actions use semantic toolbar placements, search uses `Tab(role: .search)` or `.searchable`, custom bars over scrolling content use `safeAreaBar`, no compatibility opt-out. The app reads as a native app.
 - **PARTIAL**: Some adoption (a few glass surfaces) but inconsistent — some toolbars modern and some legacy, mixed variants, some nesting. The app reads as "in transition."
 - **NOT ADOPTED**: No glass adoption (`.glassEffect`, glass button styles, or UIKit/AppKit glass), no toolbar modernization, no `Tab(role: .search)`. Custom surfaces still use materials; only system chrome has glass, which it got automatically. With `UIDesignRequiresCompatibility` = YES, iOS 26 users don't see even that.
 

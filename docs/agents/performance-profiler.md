@@ -7,7 +7,7 @@ Automated, headless performance profiling built on the `xcprof` CLI — records 
 **Natural language (automatic triggering):**
 - "Profile my app's CPU usage"
 - "Run Time Profiler on my app"
-- "Check for memory leaks without opening Instruments"
+- "Record a Leaks trace I can open in Instruments"
 - "Profile my app's launch time"
 - "Profile which SwiftUI views make my list scroll badly"
 
@@ -31,9 +31,9 @@ The agent maps your request to an `xcprof` preset (or explicit instruments):
 | User Says | Preset / Instruments | Duration |
 |-----------|----------------------|----------|
 | "CPU", "slow", "performance" | `cpu` (CPU Profiler + Hangs) | 10s |
-| "memory", "allocations", "leaks" | `memory` (Allocations + Leaks) | 30s |
+| "memory", "allocations", "leaks" | `memory` (Allocations + Leaks); recorded for you to open in Instruments, not analyzed | 30s |
 | "network", "API latency" | `network` (CPU Profiler + Hangs + Network Connections) | 20s |
-| "energy", "battery" | `energy` (Power Profiler) | 30s |
+| "energy", "battery" | `energy` (Power Profiler), on an iPhone or iPad only; recorded for you to open in Instruments, not analyzed | 30s |
 | "SwiftUI", "view updates", "janky scrolling" | SwiftUI template (SwiftUI, Time Profiler, Hangs, Hitches) | 10s |
 | "concurrency", "actors", "tasks" | Swift Tasks + Swift Actors + CPU Profiler | 10s |
 

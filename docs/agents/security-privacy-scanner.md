@@ -24,7 +24,7 @@ Maps your security and privacy posture (Privacy Manifest presence, credential st
 
 ### Critical (App Store Rejection or Credential Exposure)
 - **Hardcoded API keys** – AWS keys, OpenAI keys, GitHub tokens extractable from binary
-- **Missing Privacy Manifest** – Required Reason APIs used without declaration (App Store Connect blocks since May 2024)
+- **Missing Privacy Manifest** – Required Reason APIs used without declaration (App Store Connect blocks since May 2024; a macOS-only app doesn't need these declarations)
 - **ATT API without usage description** – Runtime crash + automatic rejection
 - **Missing usage descriptions** for privacy-sensitive APIs that are actually called (the system terminates the app, or ignores a location request)
 

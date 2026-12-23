@@ -17,7 +17,7 @@ Launches the **testing-auditor** agent to find tests that pass locally but fail 
 2. **Slow tests** – unit tests that launch a host app they don't need, logic tested in the app target instead of a Swift package, unit-style tests in the UI test target
 3. **Swift Testing migration** – `XCTestCase` patterns that would simplify under `@Test` / `@Suite` / `#expect`
 4. **Quality issues** – tests with no assertions, overly long `setUp`, force unwraps that turn a failure into a crash
-5. **Concurrency issues** – `XCTestCase` subclasses under MainActor default isolation, tests touching `@MainActor` types without isolation
+5. **Concurrency issues** – `XCTestCase` subclasses under MainActor default isolation, tests touching `@MainActor` types without isolation or `await`
 
 ## Usage
 

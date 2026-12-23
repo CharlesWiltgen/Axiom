@@ -24,7 +24,7 @@ Maps your IAP architecture (StoreKit version, product types, centralization patt
 - **Missing transaction.finish()** – Transactions stuck in queue, re-delivered every launch
 - **Missing VerificationResult checks** – Fraudulent receipts granted entitlements
 - **Missing Transaction.updates listener** – Renewals, Family Sharing, offer codes silently lost
-- **Missing restore functionality** – Guideline 3.1.1 rejection; users can't recover purchases
+- **Missing restore functionality** – Guideline 3.1.1 rejection when the app sells non-consumables or subscriptions
 
 ### High (Subscriber UX and Store Policy)
 - **Missing subscription terms display** – Guideline 3.1.2(c) rejection

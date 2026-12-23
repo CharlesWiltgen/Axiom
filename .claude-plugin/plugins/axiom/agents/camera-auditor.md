@@ -190,16 +190,17 @@ Run all 11 detection patterns. For every grep match, use Read to verify the surr
 **Search**:
 - `PHPhotoLibrary\.requestAuthorization`
 - `PHPhotoLibrary\.authorizationStatus`
-**Verify**: Read matching files; if PHPicker/PhotosPicker is the only consumer, the permission request is unnecessary.
-**Fix**: Drop the permission request when only PHPicker/PhotosPicker is in use. Request only when accessing assets directly via `PHFetchResult`.
+**Verify**: Read matching files; if PHPicker/PhotosPicker is the only consumer and nothing is saved to the library, the permission request is unnecessary.
+**Fix**: Drop the permission request when only PHPicker/PhotosPicker is in use. Request `.readWrite` only for direct asset access (`PHFetchResult`), and `.addOnly` when the app only saves its captures.
 
 ### Pattern 6: Photo Quality Prioritization Set to `.quality` (MEDIUM/LOW)
 
-**Issue**: `settings.photoQualityPrioritization = .quality` is opt-in and costs shot-to-shot time — the default is `.balanced`, so a settings object that leaves the property unset is already correct. Maximum quality is the wrong trade-off for social/messaging apps.
+**Issue**: `settings.photoQualityPrioritization = .quality` is opt-in and costs shot-to-shot time — the default is `.balanced`, so on an `AVCaptureSession` a settings object that leaves the property unset is already correct. Maximum quality is the wrong trade-off for social/messaging apps. A value above the photo output's `maxPhotoQualityPrioritization` makes `capturePhoto(with:delegate:)` raise `NSInvalidArgumentException`, which Swift cannot catch; that maximum defaults to `.balanced` on an `AVCaptureSession` and `.speed` on an `AVCaptureMultiCamSession`.
 **Search**:
-- `\.photoQualityPrioritization\s*=\s*\.quality`
-**Verify**: Read matching files; confirm the app wants maximum quality rather than the `.balanced` default.
-**Fix**: `let settings = AVCapturePhotoSettings(); settings.photoQualityPrioritization = .balanced` (or `.speed` for messaging). Only set the property to override the `.balanced` default.
+- `\.photoQualityPrioritization\s*=.*\.(quality|balanced)`
+- `\.maxPhotoQualityPrioritization\s*=`
+**Verify**: Read matching files; confirm the app wants maximum quality rather than the `.balanced` default. Then confirm the photo output's `maxPhotoQualityPrioritization` is at least the requested value, and report HIGH when it is not: `.quality` with the maximum never raised, `.balanced` on a multi-cam session with the maximum never raised, or either value above a maximum the code sets lower. Also report HIGH when either value is set on settings that request Bayer RAW, which requires `.speed` and otherwise raises the same exception. Any other `.balanced` match is correct.
+**Fix**: `let settings = AVCapturePhotoSettings(); settings.photoQualityPrioritization = .balanced` (or `.speed` for messaging, for Bayer RAW, or on a multi-cam session that keeps the default maximum). Only set the property to override the `.balanced` default. If the app does want maximum quality, set `photoOutput.maxPhotoQualityPrioritization = .quality` before starting the session.
 
 ### Pattern 7: AVAudioSession Category Mismatch (MEDIUM/MEDIUM)
 
@@ -213,20 +214,29 @@ Run all 11 detection patterns. For every grep match, use Read to verify the surr
 
 ### Pattern 8: Missing Purpose Strings (CRITICAL/HIGH)
 
-**Issue**: Capturing without `NSCameraUsageDescription` / `NSMicrophoneUsageDescription` / `NSPhotoLibraryUsageDescription` / `NSPhotoLibraryAddUsageDescription` causes immediate crash on first access AND App Review rejection (App Review rejects code that accesses a protected resource without a purpose string).
+**Issue**: Accessing the camera, microphone or photo library without that resource's purpose string causes immediate crash on first access AND App Review rejection (App Review rejects code that accesses a protected resource without a purpose string).
 **Search**:
-- Files containing `AVCaptureDevice` (camera/mic) — flag for purpose-string check
-- Files containing `PHPhotoLibrary` or saving to library (`UIImageWriteToSavedPhotosAlbum`, `PHAssetCreationRequest`)
-**Verify**: Grep for each key across `*.plist`, `*.pbxproj`, `project.xcproj`, `*.xcconfig`, `project.yml` and `Project.swift` files (a generated Info.plist carries it as an `INFOPLIST_KEY_NSCameraUsageDescription` build setting); flag only a key found in none of them. If the project has none of those files, report the key as not found in the files searched rather than missing.
-**Fix**: Add to Info.plist: `NSCameraUsageDescription`, `NSMicrophoneUsageDescription`, `NSPhotoLibraryUsageDescription` (read), `NSPhotoLibraryAddUsageDescription` (save-only).
+- `AVCaptureDevice`, `UIImagePickerController` — camera or microphone
+- `AVAudioRecorder`, `\.inputNode`, `requestRecordPermission` — microphone outside a capture session
+- `PHPhotoLibrary`, `PHAsset(Collection)?\.fetchAsset`, `PHAssetCreationRequest`, `UIImageWriteToSavedPhotosAlbum`, `UISaveVideoAtPathToSavedPhotosAlbum` — photo library
+**Verify**: Read matching files to see which resources the code uses, and check only the keys those uses need — a camera-only scanner needs no microphone or photo library key:
+- `NSCameraUsageDescription`: a `.video` capture device or access request, or `UIImagePickerController` with `.camera`
+- `NSMicrophoneUsageDescription`: an `.audio` capture device or access request, `requestRecordPermission`, `AVAudioRecorder`, an `AVAudioEngine` input node, or a `.camera` picker that records movies
+- `NSPhotoLibraryUsageDescription`: asset or album fetches, a change block that edits or deletes existing assets or creates or changes an album, or a `.readWrite` authorization request (including the deprecated `requestAuthorization` with no access level)
+- `NSPhotoLibraryAddUsageDescription`: an `.addOnly` authorization request, or the two `…ToSavedPhotosAlbum` functions
+- A change block that only creates assets (`PHAssetCreationRequest`, or `PHAssetChangeRequest.creationRequestForAsset…`) with no explicit authorization request: either photo library key
+- PHPicker/PhotosPicker: no key
+
+Grep for each needed key across `*.plist`, `*.pbxproj`, `project.xcproj`, `*.xcconfig`, `project.yml` and `Project.swift` files (a generated Info.plist carries it as an `INFOPLIST_KEY_NSCameraUsageDescription` build setting); flag only a needed key found in none of them. If the project has none of those files, report the key as not found in the files searched rather than missing.
+**Fix**: Add the missing key to Info.plist, with text that says why the app needs that resource.
 
 ### Pattern 9: Configuration Without beginConfiguration Block (LOW/MEDIUM)
 
-**Issue**: `addInput`/`addOutput` outside a `beginConfiguration`/`commitConfiguration` block can cause race conditions during reconfiguration; multiple changes don't apply atomically.
+**Issue**: `addInput`/`addOutput` outside a `beginConfiguration`/`commitConfiguration` block can cause race conditions during reconfiguration; multiple changes don't apply atomically. Adding an input or output the session can't accept raises `NSInvalidArgumentException`, which Swift cannot catch.
 **Search**:
 - `\.addInput\(`, `\.addOutput\(`, `\.removeInput\(`, `\.removeOutput\(`, `\.sessionPreset\s*=`
-**Verify**: Read matching files; check for `beginConfiguration()` earlier in the same block and `commitConfiguration()` at the end.
-**Fix**: `session.beginConfiguration(); session.addInput(input); session.addOutput(output); session.commitConfiguration()`.
+**Verify**: Read matching files; check for `beginConfiguration()` earlier in the same block and `commitConfiguration()` at the end. Report MEDIUM when an `addInput`/`addOutput` call has no `canAddInput`/`canAddOutput` check.
+**Fix**: `session.beginConfiguration(); if session.canAddInput(input) { session.addInput(input) }; if session.canAddOutput(output) { session.addOutput(output) }; session.commitConfiguration()`, and handle a refused input or output instead of ignoring it.
 
 ### Pattern 10: Synchronous Photo Loading on Main (LOW/MEDIUM)
 
@@ -281,7 +291,7 @@ Bump severity for these combinations:
 | AVAudioSession `.playback` for recording with automatic audio-session configuration off (Pattern 7) | `AVCaptureMovieFileOutput` writing video | Audio recording may fail — footage without sound uploaded to app's backend | HIGH |
 | Missing `setActive(false)` on session end (Phase 3) | Multiple capture sessions in app lifecycle | Cross-session audio interference; other apps' audio stays ducked indefinitely | MEDIUM |
 | Missing `runtimeErrorNotification` observer (Phase 3) | No restart logic | A runtime error that stops the session is never recovered; the camera stays down until the session is recreated | HIGH |
-| Concurrent session queue (Phase 3) | Multiple `addInput`/`addOutput` calls | Reconfiguration race → "Cannot add input/output" runtime error | HIGH |
+| Concurrent session queue (Phase 3) | Multiple `addInput`/`addOutput` calls | Reconfiguration race: a `canAddInput`/`canAddOutput` result can go stale before the add, which then raises `NSInvalidArgumentException` | HIGH |
 | `AVCaptureMultiCamSession` (Phase 3) | No `isMultiCamSupported` check | Multi-camera feature cannot run on hardware without multi-cam support, and there is no single-camera `AVCaptureSession` fallback | HIGH |
 | Unhandled background interruption (Phase 3) | Movie file output recording | Session interrupted mid-recording when the app backgrounds, and the app never tells the user | MEDIUM |
 | Permission denied UI (Phase 3) | No `didBecomeActiveNotification` observer | User grants in Settings, returns, still sees denial — believes feature is broken | MEDIUM |
@@ -356,7 +366,7 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details.
 ## False Positives (Not Issues)
 
 - `UIImagePickerController` with `sourceType = .camera` (still acceptable for simple capture flows)
-- `PHPhotoLibrary.requestAuthorization` paired with direct `PHFetchResult` access (necessary for non-picker access)
+- `PHPhotoLibrary.requestAuthorization` paired with direct `PHFetchResult` access (necessary for non-picker access), or `requestAuthorization(for: .addOnly)` before saving captures
 - `AVAudioSession.setCategory(.playback)` in playback-only code paths (not paired with capture)
 - `AVCaptureSession` operations on a queue named `sessionQueue` even if the explicit `sessionQueue.async {}` is hidden behind a helper method (verify the helper)
 - Permission check before showing camera (camera capture *does* need authorization, only the photo library picker doesn't)

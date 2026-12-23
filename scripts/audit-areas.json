@@ -251,7 +251,7 @@
       "docsDetects": "Deprecated APIs (SCNetworkReachability), anti-patterns",
       "docPath": "/commands/integration/audit-networking",
       "priority": "high",
-      "priorityNote": "Deprecated APIs, ANR risk"
+      "priorityNote": "Deprecated APIs, main-thread hangs"
     },
     {
       "area": "siri-ai",

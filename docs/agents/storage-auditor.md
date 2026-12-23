@@ -30,7 +30,6 @@ Scans for file storage mistakes and architectural gaps — both known anti-patte
 - **file-protection-ref** skill — FileProtectionType and encryption details
 - **storage-management-ref** skill — purging policies and URL resource values
 - **icloud-auditor** agent — overlaps on iCloud Drive containers and file coordination
-- **swiftdata-auditor** agent — overlaps on `@Attribute(.externalStorage)` blob cleanup
 - **security-privacy-scanner** agent — overlaps on sensitive data placement (tokens, credentials)
 - **database-schema-auditor** agent — overlaps on `.sqlite` file location and protection
 - **health-check** agent — includes storage-auditor in project-wide scans

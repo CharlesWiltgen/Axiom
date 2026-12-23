@@ -16,7 +16,7 @@ This is the *diagnostic* counterpart to [audit-testing](/commands/testing/audit-
 ## What It Checks
 
 1. **Missing `await confirmation`** – async work with no wait, so the test finishes before the callback fires
-2. **Missing `@MainActor`** – tests calling main-actor-isolated UI types from a non-isolated test, a build failure in every Swift language mode rather than a flake
+2. **Missing `@MainActor`** – tests calling your own `@MainActor` types from a non-isolated test without `await`, a build failure in every Swift language mode rather than a flake
 3. **Shared mutable state in a `@Suite`** – parallel tests mutating the same collection
 4. **`Task.sleep` standing in for a wait** – timing assumptions that hold on a fast machine and break in CI
 5. **Missing `.serialized` trait** – tests that cannot safely run in parallel but are not marked

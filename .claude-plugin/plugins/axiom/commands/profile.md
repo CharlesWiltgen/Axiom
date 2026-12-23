@@ -39,7 +39,7 @@ These are recorded but **not** parsed by `analyze` — open the trace in Instrum
 You can also trigger this agent by saying:
 - "Profile my app's CPU usage"
 - "Run Time Profiler on my app"
-- "Check for memory leaks"
+- "Record a Leaks trace I can open in Instruments"
 - "Profile my app's launch time"
 - "Run a headless performance trace"
 - "Profile which SwiftUI views make my list scroll badly"

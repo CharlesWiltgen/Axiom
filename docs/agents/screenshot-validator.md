@@ -23,15 +23,15 @@ Visually inspects your App Store screenshots, one at a time, and reports content
 2. **Placeholder detection** – Finds "Lorem ipsum", "TODO", "Sample", "John Doe", sample phone numbers, and example email addresses
 3. **Debug artifact scanning** – Catches "STAGING" and "DEBUG" banners, FPS overlays, console output, and Xcode debug bars
 4. **Competitor and platform check** – Flags other apps' names, brand logos, and trademarked terms (Guidelines 2.3.7 and 5.2.1), and imagery of other mobile platforms (Guideline 2.3.10)
-5. **Status bar and pricing check** – Flags a missing status bar, a "Carrier" placeholder, and region-specific prices such as "Only $0.99!", which Guideline 2.3.7 keeps out of screenshots
+5. **Status bar and pricing check** – Flags a status bar that's missing from only some of the set, a "Carrier" placeholder, and region-specific prices such as "Only $0.99!", which Guideline 2.3.7 keeps out of screenshots
 6. **UI completeness** – Detects loading spinners, permission dialogs, broken images, truncated text, and empty states that look like errors
 7. **Consistency review** – Checks for mixed light and dark themes, mismatched device frames, a device in the wrong frame, and mixed orientations within one device set
 
 ### Device Coverage Tracking
 
-The agent matches each screenshot against the sizes App Store Connect accepts (portrait shown; landscape swaps the numbers) and reports which display sizes have no screenshots:
+The agent matches each screenshot against the sizes App Store Connect accepts and reports which display sizes have no screenshots. iPhone and iPad sizes are shown in portrait; landscape swaps the numbers. The other platforms accept only the orientation shown:
 
-| Display | Portrait sizes (pixels) |
+| Display | Accepted sizes (pixels) |
 |---------|-------------------------|
 | iPhone 6.9-inch | 1260 × 2736, 1290 × 2796, 1320 × 2868 |
 | iPhone 6.5-inch | 1284 × 2778, 1242 × 2688 |
@@ -44,6 +44,10 @@ The agent matches each screenshot against the sizes App Store Connect accepts (p
 | iPad 13-inch | 2064 × 2752, 2048 × 2732 |
 | iPad 11-inch | 1488 × 2266, 1512 × 2316, 1668 × 2420, 1668 × 2388, 1640 × 2360 |
 | iPad 10.5-inch | 1668 × 2224 |
+| Mac | 1280 × 800, 1440 × 900, 2560 × 1600, 2880 × 1800 |
+| Apple TV | 1920 × 1080, 3840 × 2160 |
+| Apple Vision Pro | 3840 × 2160 |
+| Apple Watch | 422 × 514, 410 × 502, 416 × 496, 396 × 484, 368 × 448, 312 × 390 |
 
 Apple's screenshot specifications disagree with themselves about which iPhone size is required. The "Required device sizes" list asks for the 6.3-inch class (iPhone with Dynamic Island, medium display) and, for an app that runs on iPad, the 13-inch class, while the per-size notes still treat 6.9 inches (or 6.5) as the required iPhone set. The agent reports a missing class as something to verify in App Store Connect rather than a certain rejection. Starting in April 2027, Apple will also require iPhone Duo screenshots for apps using the iOS 27.1 SDK or later.
 

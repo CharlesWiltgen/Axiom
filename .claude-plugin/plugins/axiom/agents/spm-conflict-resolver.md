@@ -49,10 +49,7 @@ Read complete structured values. In JSON5, follow top-level `packages` (includin
 **Issue**: Two packages require incompatible versions of a shared dependency
 **Symptom**: `Dependencies could not be resolved because ...`
 
-**Detection**:
-```bash
-swift package resolve 2>&1 | grep -i -A20 "could not be resolved"
-```
+**Detection**: run the version-conflict block in Audit Process Step 2, which copies `Package.resolved` before it resolves.
 
 The resolver's message names the packages and the constraints that clash; read it whole. (`swift package diagnose-api-breaking-changes` is not a conflict detector: it diffs a package's API against a baseline revision you supply.)
 
@@ -135,10 +132,39 @@ let package = Package(
 )
 ```
 
-### Pattern 4: Missing Transitive Dependency (HIGH)
+### Pattern 4: Undeclared Module or Out-of-Date Package.resolved (HIGH)
 
-**Issue**: Package.resolved is stale or corrupted
-**Symptom**: the compiler's `no such module 'X'` for a dependency of a dependency
+These are two different failures: the first is a compile error, the second a resolution error.
+
+#### Undeclared module
+
+**Issue**: A target imports a module that its own `dependencies:` don't provide. Common cases are a dependency of a dependency, which your manifest must list itself, and a product whose module has a different name from the product or package
+**Symptom**: the compiler's `no such module 'X'`
+
+**Detection** (replace `X`):
+```bash
+# Which targets import the module
+grep -rnwE --include='*.swift' --exclude-dir=.build 'import( [a-z]+)? X' .
+# Which product provides it (the one whose targets: include X); compare with the importing target's dependencies.
+# For an Xcode project, run it in the SourcePackages/checkouts folder named in Pattern 2
+find . \( -name Package.swift -o -name 'Package@swift-*.swift' \) -exec grep -Hn -A4 '\.library(' {} +
+```
+
+**Resolution Strategy**: list the package in the manifest's `dependencies:` if it isn't there, then add the product to the importing target. In an Xcode project, add the product to that target instead. If the product is already there, import the module's name, not the product's. Clearing `.build` or `Package.resolved` can't fix a missing declaration.
+
+```swift
+.target(
+    name: "MyApp",
+    dependencies: [
+        .product(name: "ProductName", package: "package-identity")
+    ]
+)
+```
+
+#### Out-of-date or corrupt Package.resolved
+
+**Issue**: Package.resolved doesn't match the manifest, or can't be read
+**Symptom**: one of the resolution errors quoted below. By default SwiftPM updates an out-of-date file without an error, so that one appears only with automatic resolution disabled (`--force-resolved-versions`)
 
 **Detection**:
 ```bash
@@ -148,15 +174,11 @@ let package = Package(
 # Corrupt: "<path>/Package.resolved file is corrupted or malformed; fix or delete the file to continue"
 # Missing: "a resolved file is required when automatic dependency resolution is disabled" — run a plain `swift package resolve`
 swift package resolve --force-resolved-versions 2>&1
-
-# Verify all pins are valid
-swift package show-dependencies
 ```
 
 **Resolution Strategy**:
 ```bash
-# Re-resolve against the existing pins first
-rm -rf .build
+# Out of date or missing: update it, starting from the existing pins, then review the diff and commit it
 swift package resolve
 
 # Only if SwiftPM reports the file "corrupted or malformed": without Package.resolved the resolver picks the
@@ -224,9 +246,14 @@ cat Package.swift
 # Check resolved versions
 cat Package.resolved
 
+# Check Package.resolved before any other `swift package` or `swift build` command
+swift package resolve --force-resolved-versions
+
 # Show dependency tree
-swift package show-dependencies --format text
+swift package show-dependencies --force-resolved-versions --format text
 ```
+
+Keep `--force-resolved-versions` on every command while diagnosing: without it, `resolve`, `show-dependencies`, `build` and `test` can rewrite the developer's `Package.resolved` without saying so. If the check reports a missing, out-of-date or corrupt file (messages in Pattern 4), report that as a finding. The other commands then fail with the same error, so go to Step 2, which works on a saved copy.
 
 In an Xcode project there is no root `Package.resolved`: read `*.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` (or the `.xcworkspace`'s own `xcshareddata/swiftpm/`).
 
@@ -234,19 +261,30 @@ In an Xcode project there is no root `Package.resolved`: read `*.xcodeproj/proje
 
 **Version conflicts**:
 ```bash
-swift package resolve 2>&1 | grep -i "could not be resolved\|conflict\|incompatible"
+# A resolve that succeeds can rewrite Package.resolved, so save a copy first
+OUT=$(mktemp -d "${TMPDIR:-/tmp}/spm-resolve.XXXXXX")
+[ -f Package.resolved ] && cp Package.resolved "$OUT/Package.resolved"
+swift package resolve > "$OUT/resolve.log" 2>&1; echo "exit=$? files=$OUT"
+grep -i -A20 "could not be resolved\|conflict\|incompatible" "$OUT/resolve.log"
+if [ -f "$OUT/Package.resolved" ]; then diff "$OUT/Package.resolved" Package.resolved
+elif [ -f Package.resolved ]; then echo "Package.resolved was created"; fi
 ```
+
+If the file changed, or was created, say so in the report. Unless the update is the fix, copy the saved file back, or remove the created one, when you finish diagnosing.
 
 **Build failures**:
 ```bash
-swift build 2>&1 | head -50
+# Don't pipe the build into head: progress lines can push the error past the cut, and the exit status is lost
+LOG=$(mktemp "${TMPDIR:-/tmp}/spm-build.XXXXXX")
+swift build --force-resolved-versions > "$LOG" 2>&1; echo "exit=$? log=$LOG"
+grep -n "error:" "$LOG"
 ```
 
 ### Step 3: Analyze Dependency Graph
 
 ```bash
 # JSON format for programmatic analysis
-swift package show-dependencies --format json > deps.json
+swift package show-dependencies --force-resolved-versions --format json > deps.json
 
 # Check for shared dependencies: how many distinct packages depend on each one, at any depth
 # (the JSON repeats a shared package's subtree at every occurrence, so count unique parent-child pairs)
@@ -323,13 +361,13 @@ dependencies.
 ## Resolution Commands
 
 ```bash
-# Step 1: Clean this package's build state and re-resolve against the existing pins
+# Step 1: Clean this package's build state and re-resolve against the existing pins. If this fails, stop and read the error
 rm -rf .build
-if ! swift package resolve; then
-  # Step 2: Only if that fails, clear the SwiftPM cache (shared by every project on this Mac)
-  rm -rf ~/Library/Caches/org.swift.swiftpm
-  swift package resolve
-fi
+swift package resolve
+
+# Step 2: Only for a fetch or cache error, and only with approval, run by hand: every project on this Mac shares this cache.
+# Clearing it can't fix a version conflict or a corrupt Package.resolved
+# rm -rf ~/Library/Caches/org.swift.swiftpm && swift package resolve
 
 # Step 3: Only if SwiftPM reports Package.resolved "corrupted or malformed", run by hand: every dependency can move to its newest allowed version
 # cp Package.resolved Package.resolved.bak && rm Package.resolved && swift package resolve
@@ -357,14 +395,16 @@ MyApp
 
 After resolution:
 ```bash
-# Clean build
-rm -rf .build && swift build
+# Clean build, keeping its log
+LOG=$(mktemp "${TMPDIR:-/tmp}/spm-verify.XXXXXX")
+rm -rf .build
+swift build > "$LOG" 2>&1; echo "exit=$? log=$LOG"
+
+# Check that log for errors and warnings: a second build has nothing to compile and doesn't repeat them
+grep -n "error:\|warning:" "$LOG"
 
 # Run tests
 swift test
-
-# Check for warnings
-swift build 2>&1 | grep -i warning
 ```
 ````
 
@@ -411,7 +451,7 @@ swift package show-dependencies --format json
 # Clean build
 rm -rf .build
 
-# Reset SPM cache (nuclear option)
+# Reset SPM cache (nuclear option: every project on this Mac shares it, so get approval first)
 rm -rf ~/Library/Caches/org.swift.swiftpm
 rm -rf .build
 rm Package.resolved   # unpins every dependency; keep a copy to diff

@@ -43,16 +43,16 @@ MCP-only clients: skip this, since you can't set the server's environment; leave
 
 ### 1. Pick a target
 
-Profile the user's Mac app or a connected device: a simulator runs on the Mac's CPU, so its timings don't represent a device. Use a booted simulator only when there's neither, and say so in the report. Ask the user only when it's ambiguous.
+Profile the user's Mac app or a connected device (an idle Wi-Fi device listed offline counts): a simulator runs on the Mac's CPU, so its timings don't represent a device. Use a booted simulator only when there's neither, and say so in the report. Ask the user only when it's ambiguous.
 
 ```bash
-xcrun xctrace list devices   # the Mac and connected devices under == Devices ==, then simulators
+xcrun xctrace list devices   # the Mac and connected devices under == Devices ==, idle Wi-Fi or disconnected ones under == Devices Offline ==, then simulators
 xcrun simctl list devices booted -j | jq -r '.devices|to_entries[]|.value[]|"\(.name) (\(.udid))"'
 # <sim UDID>: one from the list above; ask the user which when more than one is booted
 xcrun simctl spawn '<sim UDID>' launchctl list 2>/dev/null | grep UIKitApplication | head -10
 ```
 
-- **SwiftUI questions** (slow views, janky scrolling, body updates, views updating too often) → a Mac app (recorded with no device) or a physical device, never a simulator: the iOS Simulator records no SwiftUI data. `SUPPORTED_PLATFORMS` in `xcodebuild -showBuildSettings -scheme <Scheme> -json` says which the app is. Pick a device under `== Devices ==` (MCP-only clients: ask the user for its name or UDID and pass `device`), and ask the user to connect one if needed.
+- **SwiftUI questions** (slow views, janky scrolling, body updates, views updating too often) → a Mac app (recorded with no device) or a physical device, never a simulator: the iOS Simulator records no SwiftUI data. `SUPPORTED_PLATFORMS` in `xcodebuild -showBuildSettings -scheme <Scheme> -json` says which the app is. Pick a device under `== Devices ==` or `== Devices Offline ==` (MCP-only clients: ask the user for its name or UDID and pass `device`). An idle Wi-Fi device is listed offline, and recording on it by name or UDID tries to wake it, so ask the user to connect one only if none is listed or the recording can't reach it.
 - App running on the Mac or a connected device → attach to it (a Mac app by its executable name; `pgrep -lx '<App>'` confirms it's running).
 - App running only in a booted sim → attach to it for CPU, memory or network, and name the simulator in the report.
 - Several candidates / no app named → ask which target.
@@ -74,9 +74,9 @@ Map the user's intent to a preset (or explicit instruments), then record. Record
 | energy / battery | `xcprof record --preset energy --attach '<app>' --time-limit 30s` (iOS/iPadOS device only, so add `--device '<name or UDID>'`; open the trace in Instruments) |
 | SwiftUI / view updates / body / janky scrolling | `xcprof record --template SwiftUI --attach '<app>' --time-limit 10s` (add `--device '<name or UDID>'` for a physical device) |
 | concurrency / actors / tasks | `xcprof record --instrument 'Swift Tasks' --instrument 'Swift Actors' --instrument 'CPU Profiler' --attach '<app>' --time-limit 10s` |
-| "find everything" | `xcprof record --preset full --attach '<app>'` (macOS) · `--preset full-ios` (device) |
+| "find everything" | `xcprof record --preset full --attach '<app>'` (macOS) · `xcprof record --preset full-ios --device '<name or UDID>' --attach '<app>'` (iOS/iPadOS device) |
 
-MCP-only clients: `axiom_xcprof_record` with the row's values as `preset` or `template`, `attach`, `timeLimit` (a string such as `"10s"`), and `device` when the row adds `--device`, and each `--instrument` as one entry of the `instruments` array.
+MCP-only clients: `axiom_xcprof_record` with the row's values as `preset` or `template`, `attach`, `timeLimit` (a string such as `"10s"`), `device` whenever the target isn't this Mac, and each `--instrument` as one entry of the `instruments` array.
 
 For SwiftUI, SwiftUI attributes only views created after the recording starts: attached to a screen that's already showing, every update reads as an unknown view and `swiftui` comes back `partial`. So have the app on another screen, tell the user what to do before you start, then start the recording and have them open the slow screen so it's built fresh (push or present it; a tab the app keeps alive stays unattributed, so launch instead) and repeat the slow interaction for the 10 s (for a tap, the same tap several times). Launching with the recording also works if the app keeps running past the time limit; it needs `--allow-launch` (MCP-only clients: `allowLaunch`), so the consent gate below applies. Keep it to 10 s: `analyze` already takes 1–2 min on that, and much longer recordings exceed the MCP server's 300 s limit.
 
@@ -85,7 +85,7 @@ Targets and their gates:
 - **Attach** — `--attach <pid|name>` (MCP-only clients: `attach`), the default; no gate. Prefer it whenever the app is already running. For SwiftUI, start recording before the slow screen is built (above).
 - **Launch from startup** — append `--allow-launch ... -- <app-path>` (add `--device <sim UDID>` for a sim, the UDID printed in step 1). `--allow-launch` makes xcprof execute an arbitrary program, so it's gated — see the consent rule below. (MCP-only clients: `axiom_xcprof_record` with `launch: ["<app-path>"]` and `allowLaunch: true`.)
 - **System-wide** — `--all-processes --allow-all-processes`, only when there's no single target. `--all-processes` records every running app's activity, so it's gated — see the consent rule below. (MCP-only clients: `axiom_xcprof_record` with `allProcesses: true` and `allowAllProcesses: true`.)
-- Pass `--no-prompt` (non-interactive), and add `--device <sim UDID>` when profiling a sim (MCP-only clients: prompts are always off; pass `device: "<sim name or UDID>"`, asking the user for it if you have no shell).
+- Pass `--no-prompt` (non-interactive), and add `--device '<name or UDID>'` to any row whenever the target isn't this Mac, whether a physical device or a sim: without it, xcprof records on the Mac (MCP-only clients: prompts are always off; pass `device: "<name or UDID>"`, asking the user for it if you have no shell).
 - When unsure, add `--dry-run` (MCP-only clients: `dryRun: true`) first to print the exact `xctrace` command without spawning anything.
 
 **Consent gate (hard rule).** `--allow-launch` (MCP-only clients: `allowLaunch`) and `--allow-all-processes` (MCP-only clients: `allowAllProcesses`) exist to stop exactly two things: running an arbitrary program, and recording unrelated apps (a privacy concern). Before you pass either, stop and ask the user in plain terms — name the program you'd launch, or say that system-wide capture records other apps — and wait for an explicit yes. Never add one of these flags on your own initiative: not to clear a refused recording, not as an error-recovery retry, not to save a round-trip. If the user hasn't agreed, use `--attach` (MCP-only clients: `attach`) instead. The 60s `--max-duration` (MCP-only clients: `maxDuration`) bounds every capture; don't raise it without a stated reason.
@@ -216,7 +216,7 @@ assistant: [Launches performance-profiler agent]
 </example>
 
 <example>
-user: "Check for memory leaks without opening Instruments"
+user: "Record a Leaks trace I can open in Instruments"
 assistant: [Launches performance-profiler agent]
 </example>
 

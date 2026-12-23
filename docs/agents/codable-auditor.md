@@ -59,6 +59,6 @@ Silent decoding bugs are the hardest production issues to catch. This agent hunt
 - **Silent failures** – `try?` and property wrapper fallbacks lose customer data without a single log line
 - **Revenue leaks** – Structs that silently drop paywall or subscription fields
 - **Future-case decode failures** – Closed String enums decoded from server-controlled values
-- **Round-trip corruption** – Encoder and decoder using different strategies on the same data format
+- **Broken round trips** – Encoder and decoder using different strategies on the same data format, so stored data fails to decode or comes back wrong
 
 A pattern-matching scan catches the obvious cases. The semantic reasoning phases catch the expensive ones you won't notice until a customer emails support.

@@ -11,7 +11,7 @@ Scan SwiftUI navigation for architecture and correctness issues (launches `swift
 ## What It Checks
 
 ### Critical Issues
-- **Deep link gaps** – Missing `.onOpenURL` or URL scheme registration
+- **Deep link gaps** – A URL scheme or universal link with no handler (`.onOpenURL`, the scene delegate in UIKit code, or the app delegate in AppKit code)
 - **Unregistered deep link destinations** – A deep link pushes a type with no matching `.navigationDestination`
 
 ### High Priority
@@ -24,7 +24,7 @@ Scan SwiftUI navigation for architecture and correctness issues (launches `swift
 - **Container usage** – Incorrect `NavigationStack` vs `NavigationSplitView` choice
 - **Tab integration** – Issues with sidebar/tab unification
 - **Coordinator patterns** – Logic scattered across views instead of centralized
-- **Deprecated NavigationLink APIs** – `isActive:` and `tag:` initializers, deprecated since iOS 16
+- **Deprecated navigation APIs** – `NavigationView`, and the `NavigationLink` initializers with `isActive:` or `tag:`
 - **Sidebar visibility** – `NavigationSplitView` with no `NavigationSplitViewVisibility` binding
 
 ## When to Use

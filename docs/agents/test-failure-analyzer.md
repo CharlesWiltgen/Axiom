@@ -20,7 +20,7 @@ Diagnoses WHY tests fail, especially intermittent/flaky failures in Swift Testin
 
 ### Critical (Will Fail)
 - **Missing `await confirmation`** – Async callback without proper waiting
-- **Missing `@MainActor`** – Tests that call main-actor UI types without `@MainActor` (a build failure in every Swift mode, not a flake)
+- **Missing `@MainActor`** – Tests that call your own `@MainActor` types without `@MainActor` or `await` (a build failure in every Swift mode, not a flake)
 - **Test-generated crashes** – A test that crashes the process; the agent reads the `.ips` crash report before the source
 
 ### High Priority (Parallel Execution Failures)

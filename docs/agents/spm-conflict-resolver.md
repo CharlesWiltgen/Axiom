@@ -32,7 +32,8 @@ The agent finds your project in either format (`project.pbxproj` or the newer `p
 ### High Priority
 
 - **Swift 6 package problems** – A dependency whose tools version is newer than your toolchain, or that fails to compile after adopting Swift 6 mode
-- **Missing transitive dependency** – Stale or corrupted Package.resolved
+- **Undeclared module** – A target imports a module without declaring the package product that provides it, which gives "no such module"
+- **Out-of-date or corrupt Package.resolved** – The file doesn't match the manifest, or SwiftPM can't read it
 
 ### Medium Priority
 

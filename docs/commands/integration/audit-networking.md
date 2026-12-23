@@ -9,7 +9,7 @@ Quick automated scan to identify deprecated networking APIs and anti-patterns in
 
 ## What It Checks
 
-### Deprecated APIs
+### Deprecated and Legacy APIs
 | Pattern | Risk | Replacement |
 |---------|------|-------------|
 | SCNetworkReachability | Race condition | NWConnection waiting state |
@@ -42,7 +42,7 @@ Quick automated scan to identify deprecated networking APIs and anti-patterns in
 ```
 === NETWORKING AUDIT RESULTS ===
 
-DEPRECATED APIs (3 issues):
+DEPRECATED AND LEGACY APIs (2 issues):
   NetworkManager.swift:45 — SCNetworkReachability
     → Replace with NWConnection waiting state
 

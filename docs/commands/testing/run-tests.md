@@ -14,7 +14,7 @@ Run XCUITests and parse results using the test-runner agent.
 2. **Run tests** – Executes xcodebuild test with proper configuration
 3. **Parse results** – Extracts structured data from .xcresult bundles
 4. **Report failures** – Shows failure messages with file:line locations
-5. **Export attachments** – Saves each failed test's attachments, such as the app's UI hierarchy, a failed query's description, a screen recording, and any screenshot the test attached
+5. **Export attachments** – Saves each failed test's attachments, such as the app's UI hierarchy, a failed query's description, a screen recording, and any screenshots
 
 ## When to Use
 

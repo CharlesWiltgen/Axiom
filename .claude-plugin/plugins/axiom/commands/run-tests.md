@@ -20,9 +20,9 @@ Runs XCUITests using the test-runner agent.
 
 ```
 /axiom:run-tests
-/axiom:run-tests MyAppUITests
-/axiom:run-tests MyAppUITests LoginTests
-/axiom:run-tests MyAppUITests LoginTests/testLoginWithValidCredentials
+/axiom:run-tests MyApp
+/axiom:run-tests MyApp MyAppUITests/LoginTests
+/axiom:run-tests MyApp MyAppUITests/LoginTests/testLoginWithValidCredentials
 ```
 
 ## Instructions

@@ -17,7 +17,7 @@ Launches the **foundation-models-auditor** agent to flag the most common mistake
 2. **Concurrent requests** – a button or action that can start a request while the session `isResponding`, which throws `concurrentRequests`
 3. **Manual JSON parsing** – `JSONDecoder` against model output where `@Generable` would give compiler-checked structure
 4. **Missing error handling** – no specific catch for `guardrailViolation` or context-size exhaustion, and a 27-cycle error migration that leaves `assetsUnavailable`, `concurrentRequests` and `decodingFailure` to the generic `catch`
-5. **Session lifecycle** – sessions created in a button handler instead of reused, and multi-turn transcripts never trimmed before the context window fills
+5. **Session lifecycle** – multi-turn features that create a new session for each request instead of reusing one, and multi-turn transcripts never trimmed before the context window fills
 6. **Evaluations** – a shipping AI feature with no evaluation suite, a model judge never calibrated against human ratings, or an evaluation that asserts nothing
 
 ## Usage

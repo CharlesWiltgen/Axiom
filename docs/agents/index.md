@@ -104,7 +104,7 @@ Agents are autonomous problem-solvers that:
 - **security-privacy-scanner** – Scans for hardcoded credentials, insecure token storage, Privacy Manifest coverage gaps (cross-referenced against Required Reason APIs actually used), ATS violations, missing ATT descriptions, missing usage descriptions, missing export compliance, weak Keychain ACLs, over-broad entitlements, and third-party SDK manifest gaps; scores security posture HARDENED/GAPS/VULNERABLE
 
 ### Testing
-- **performance-profiler** – Records and analyzes Instruments traces with the `xcprof` CLI, no Instruments GUI required (CPU, memory, network, energy, SwiftUI, Swift Tasks)
+- **performance-profiler** – Records Instruments traces with the `xcprof` CLI and analyzes CPU, hangs, network, and SwiftUI without the Instruments GUI; it also records memory, energy, and Swift Tasks traces for you to open in Instruments
 - **simulator-tester** – Automated simulator testing with visual verification (screenshots, video, location simulation, push notifications, permissions, deep links, log analysis) for closed-loop debugging
 - **test-debugger** – Closed-loop test debugging: analyzes failures, suggests fixes, and re-runs tests, up to 3 times before handing back to you
 - **test-failure-analyzer** – Diagnoses flaky tests, race conditions, and tests that pass locally but fail in CI

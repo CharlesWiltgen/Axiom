@@ -39,7 +39,7 @@ Grep for:
   - `List`, `LazyVStack`, `LazyHStack`, `LazyVGrid`, `LazyHGrid` — lazy containers
   - `ScrollView` — scroll containers
   - `ForEach` — repeated content
-  - `TabView` with `\.tabViewStyle\(\.page\)` — paged scrolling
+  - `TabView` with `\.tabViewStyle\((\.(page|verticalPage)|(Vertical)?PageTabViewStyle)\b` — paged scrolling
 ```
 
 ### Step 2: Identify View Body Complexity
@@ -121,7 +121,7 @@ Run all 11 existing detection patterns. For every grep match, use Read to verify
 ### 7. Identity Churn (MEDIUM)
 
 **Pattern**: Identity churn — an identity that changes whenever the data changes
-**Search**: `ForEach\(` with `id: \\\.self` (over the values or over `items.indices`), `\.enumerated\(\)` inside `ForEach`, a non-constant range with no `id:` (`ForEach\([^,)]*\.\.<[^,)]*[A-Za-z][^,)]*\)` and `ForEach\(\s*[\w.]+\.indices\s*\)`), or a freshly built value passed to `\.id\(` within a body — verify the identity does not change on every update
+**Search**: `ForEach\(` with `id: \\\.self` (over the values or over `items.indices`), `\.enumerated\(\)` inside `ForEach`, a non-constant range with no `id:` (`ForEach\([^,)]*\.\.<[^,)]*[A-Za-z][^,)]*\)` and `ForEach\(\s*[\w.]+\.indices\s*\)`), a computed random `id` on an `Identifiable` type (`var id\b[^={\n]*\{\s*(return\s+)?UUID\(\)`, run with Grep `multiline: true` because the getter often spans lines), or a freshly built value passed to `\.id\(` within a body — verify the identity does not change on every update
 **Issue**: A changed identity destroys the old view and creates a new one: `@State` is re-initialized, `onAppear` runs again, and the row that should have updated is rebuilt instead
 **Fix**: One stable identity per element — an `Identifiable` element type, or a stable key path such as `ForEach(items, id: \.id)`. The `Identifiable` overload and a range with a literal bound (`ForEach(0..<5)`) need no `id:` at all, so a missing `id:` is not the defect — a changing one is. A non-constant range is the exception: that overload reads only the initial range, and the compiler warns "non-constant range: argument must be an integer literal" (`ForEach(0..<items.count)`) or "non-constant range: not an integer range" (`ForEach(items.indices)`). Fix it by iterating the elements by stable identity (`ForEach(items)`, `ForEach(items, id: \.id)`); a range with `id: \.self` suits only positional content that never reorders, because index identity is the churn this pattern searches for
 
@@ -135,9 +135,9 @@ Run all 11 existing detection patterns. For every grep match, use Read to verify
 ### 9. Timer/Observer Leaks in Views (MEDIUM)
 
 **Pattern**: Timers or observers in views without cleanup
-**Search**: `Timer\.` in files with `struct.*: View` — check for `.onDisappear` cleanup
+**Search**: `\bTimer[.(]|addObserver\(` in files with `struct.*: View` — check for `.onDisappear` cleanup. `.onReceive(Timer.publish(…).autoconnect())` is not a finding: the modifier subscribes for the view and returns no token to cancel. Nor is selector-based `addObserver(self, selector:…)`, which needs no removal, or a stored `ObservationToken` (from `addObserver(of:for:…)`), whose observation ends when the token goes out of scope
 **Issue**: Memory leaks, cumulative performance degradation
-**Fix**: For a stored `Timer`, add `.onDisappear { timer?.invalidate() }`. A `Timer.publish(…).autoconnect()` publisher has no `invalidate()`; when it is consumed with `.sink`, cancel the stored `AnyCancellable` instead
+**Fix**: For a stored `Timer`, add `.onDisappear { timer?.invalidate() }`. A `Timer.publish(…).autoconnect()` publisher has no `invalidate()`; when it is consumed with `.sink`, cancel the stored `AnyCancellable` instead. For `addObserver(forName:object:queue:using:)`, store the returned token and pass it to `removeObserver(_:)`; the notification center holds the block until then
 
 ### 10. Old ObservableObject Pattern (LOW)
 
@@ -263,7 +263,7 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details
 - VStack with few items (<20)
 - Image processing awaited off the main actor (`byPreparingThumbnail`, a `@concurrent` function, a background queue). Sync work inside `.task` is not a false positive
 - File I/O through an async API (`URLSession`) or a `@concurrent` function. Sync `Data(contentsOf:)` inside `.task` still runs on the main actor
-- ForEach on Identifiable types (automatic identity)
+- ForEach on Identifiable types whose `id` stays the same for the same element. A computed `UUID()`, or a `let id = UUID()` default on values rebuilt in `body`, does not (Pattern 7)
 - ForEach over a range with a literal bound (`ForEach(0..<5)`) — no `id:` needed. A non-literal bound without `id:` is a finding (Pattern 7)
 - GeometryReader in non-scrolling, single-instance views
 

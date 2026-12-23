@@ -33,7 +33,7 @@ RUN → CAPTURE → ANALYZE → SUGGEST → FIX → VERIFY → REPORT
 
 ## Phase 1: Run Tests
 
-Test on the simulator the user named, or list them (`xcrun simctl list devices available`) and confirm one. Never take the first booted simulator: another session's may be booted. Later steps call its UUID `<UDID>`. If the project folder has a top-level `.xcworkspace` (a CocoaPods folder has both), pass `-workspace <Name>.xcworkspace` to every `xcodebuild` call in this file, `-showBuildSettings` included: with a project in the same folder, xcodebuild uses the project unless given `-workspace`.
+Test on the simulator the user named, or list them (`xcrun simctl list devices available`) and confirm one. Never take the first booted simulator: another session's may be booted. Later steps call its UUID `<UDID>`. Take `<SCHEME>` exactly as `xcodebuild -list -json` prints it: UI tests often run under the app's scheme rather than one of their own. `<TARGET>` is the test target's name. If the project folder has a top-level `.xcworkspace` (a CocoaPods folder has both), pass `-workspace <Name>.xcworkspace` to every `xcodebuild` call in this file, `-showBuildSettings` included: with a project in the same folder, xcodebuild uses the project unless given `-workspace`.
 
 ```bash
 # Inventory running builds first (exit 1 = none, 0 = listed, 2/3 = inventory failed)
@@ -49,7 +49,7 @@ touch "$RUN_DIR/start"   # the crash-report window starts here (Phase 3)
 
 # Run specific failing tests
 xcodebuild test \
-  -scheme "<SCHEME_NAME>UITests" \
+  -scheme "<SCHEME>" \
   -destination "platform=iOS Simulator,id=$UDID" \
   -resultBundlePath "$RESULT_PATH" \
   -only-testing:"<TARGET>/<TestClass>/<testMethod>" \
@@ -85,7 +85,7 @@ xcrun xcresulttool export attachments \
 jq -r '.[] | .testIdentifier as $t | .attachments[] | "\($t)  \(.suggestedHumanReadableName)  ->  \(.exportedFileName)"' "<ATTACHMENTS_DIR>/manifest.json"
 ```
 
-On Xcode 27.3 a failed UI test exported no screenshot (measured). It exported a screen recording (`.mp4`, which you can't read), the app's UI hierarchy if the app was still running (`App UI hierarchy for …`, a `.txt` listing every element with its type, identifier, label and frame), and, for a query that found nothing, a `Debug description for …` `.txt` with the query chain. Read those two text files; read a `.png` or `.jpeg` only if the test attached one itself. `xcresulttool get log --type console` printed `No console log available` for UI tests, so don't use it for the app's output.
+With the default capture format, a failed UI test on Xcode 27.3 exported no screenshot (measured; a test plan can prefer screenshots to video). It exported a screen recording (`.mp4`, which you can't read), the app's UI hierarchy if the app was still running (`App UI hierarchy for …`, a `.txt` listing every element with its type, identifier, label and frame), and, for a query that found nothing, a `Debug description for …` `.txt` with the query chain. Read those two text files and any exported `.png` or `.jpeg` (convert a `.heic` first: `sips -s format jpeg <file>.heic --out <file>.jpeg`). `xcresulttool get log --type console` printed `No console log available` for UI tests, so don't use it for the app's output.
 
 ## Phase 3: Analyze Failures
 
@@ -110,7 +110,7 @@ A `Crash Log` attachment is the test's own report: `<ATTACHMENTS_DIR>/<file>` is
 
 First check axsym's stdout for a reject. `{"error":"hang_report"}` (exit 1) is a hang: route to `axiom-performance (skills/hang-diagnostics.md)`. `{"error":"non_fatal_resource"}` (exit 1) is a non-fatal `EXC_RESOURCE` diagnostic or warning, not a crash: report it as a performance finding (`axiom-performance`) and continue with Failure Pattern Recognition. `{"error":"unsupported_format"}` (exit 2) means the file isn't a crash report: skip it and use the next match.
 
-Exit 2 with report JSON on stdout means axsym found no dSYM for the crashed process's main executable; exit 2 with only a `cannot read` message on stderr means the path is wrong or unreadable. With JSON it doesn't block triage: for `xctest-` and `<UITestTarget>-Runner-` reports the executable is Apple's, and a Debug build's default `DEBUG_INFORMATION_FORMAT=dwarf` makes no dSYM, so exit 2 is expected for both. Look for your app's and test's frames instead. The summary keeps the crashed thread's top 5, which can all be system frames (an Objective-C exception's usually are); if none of yours is there, run `axsym crash --format=standard <path-to-ips>` (MCP-only clients: `axiom_axsym_crash` with `file` and `format: "standard"`), which lists the whole crashed thread. From a simulator Debug build, the app's frames came back with symbol, file and line and no dSYM, because the crash report already carried them, written when the app crashed (measured). A frame of yours with no `symbol` needs the dSYM. Check whether the build makes one, writing to a file and never piping xcodebuild: `xcodebuild -showBuildSettings test -scheme <SCHEME_NAME>UITests -configuration Debug > "<RUN_DIR>/settings.txt"` (with `test` the UI-test target is listed too; without an action only the app's target was, measured), then `grep -E 'Build settings for action|DEBUG_INFORMATION_FORMAT' "<RUN_DIR>/settings.txt"` and read the value under each target. `dwarf` produces no `.dSYM`: rerun Phase 1 with `DEBUG_INFORMATION_FORMAT=dwarf-with-dsym` appended to `xcodebuild`, then run `axsym crash --format=summary --no-cache <new-report>` (MCP-only clients: `axiom_axsym_crash` with `file`, `format: "summary"` and `noCache: true`), because the rebuild kept the binary's UUID and axsym remembers a miss for an hour (measured). Exit 7 means the main image's dSYM matched and some others didn't, which is usually enough.
+Exit 2 with report JSON on stdout means axsym found no dSYM for the crashed process's main executable; exit 2 with only a `cannot read` message on stderr means the path is wrong or unreadable. With JSON it doesn't block triage: for `xctest-` and `<UITestTarget>-Runner-` reports the executable is Apple's, and a Debug build's default `DEBUG_INFORMATION_FORMAT=dwarf` makes no dSYM, so exit 2 is expected for both. Look for your app's and test's frames instead. The summary keeps the crashed thread's top 5, which can all be system frames (an Objective-C exception's usually are); if none of yours is there, run `axsym crash --format=standard <path-to-ips>` (MCP-only clients: `axiom_axsym_crash` with `file` and `format: "standard"`), which lists the whole crashed thread. From a simulator Debug build, the app's frames came back with symbol, file and line and no dSYM, because the crash report already carried them, written when the app crashed (measured). A frame of yours with no `symbol` needs the dSYM. Check whether the build makes one, writing to a file and never piping xcodebuild: `xcodebuild -showBuildSettings test -scheme "<SCHEME>" -configuration Debug > "<RUN_DIR>/settings.txt"` (with `test` the UI-test target is listed too; without an action only the app's target was, measured), then `grep -E 'Build settings for action|DEBUG_INFORMATION_FORMAT' "<RUN_DIR>/settings.txt"` and read the value under each target. `dwarf` produces no `.dSYM`: rerun Phase 1 with `DEBUG_INFORMATION_FORMAT=dwarf-with-dsym` appended to `xcodebuild`, then run `axsym crash --format=summary --no-cache <new-report>` (MCP-only clients: `axiom_axsym_crash` with `file`, `format: "summary"` and `noCache: true`), because the rebuild kept the binary's UUID and axsym remembers a miss for an hour (measured). Exit 7 means the main image's dSYM matched and some others didn't, which is usually enough.
 
 Feed the returned `pattern_tag` to the fix plan:
 
@@ -138,7 +138,7 @@ Feed the returned `pattern_tag` to the fix plan:
 ### Analysis Workflow
 
 ```bash
-# 1. Read the exported UI hierarchy FIRST (and any screenshot the test attached) in <ATTACHMENTS_DIR>
+# 1. Read the exported UI hierarchy FIRST (and any screenshots) in <ATTACHMENTS_DIR>
 # Confirm: does the expected element appear in the UI?
 
 # 2. Check error message
@@ -155,7 +155,7 @@ grep -E "\.swift:[0-9]+" "<RUN_DIR>/xcodebuild.log"
 
 When a test can't find a UI element, determine whether the problem is in the test or the app BEFORE suggesting fixes:
 
-1. **Check the exported UI hierarchy** (and any screenshot the test attached) — Is the expected element in it? If no `App UI hierarchy` file was exported, the app wasn't running when the test failed: check "Did the Test Crash?" and read the `Debug description for …` file, and don't conclude the element is missing.
+1. **Check the exported UI hierarchy** (and any screenshots) — Is the expected element in it? If no `App UI hierarchy` file was exported, the app wasn't running when the test failed: check "Did the Test Crash?" and read the `Debug description for …` file, and don't conclude the element is missing.
 2. **If element is NOT in the hierarchy**: Search the app source code for the element (grep for the expected text, identifier, or view name)
    - Element not in source → **App bug**: element was never implemented. Report this — do NOT rewrite test queries. Do not search for partial matches or alternative element names. The element is missing, even if the developer says the test previously passed.
    - Element in source but not rendered → **App bug**: element is in wrong view, behind a conditional, or not yet loaded. Report the specific issue. When the hierarchy shows the wrong screen, verify the test's navigation steps against what's on screen. If the test navigates correctly but the app fails to transition, this is an app navigation bug — do not add workarounds to the test.
@@ -252,7 +252,7 @@ VERIFY_PATH="$(mktemp -d "${TMPDIR:-/tmp}/axiom-verify.XXXXXX")/result.xcresult"
 touch "${VERIFY_PATH%/result.xcresult}/start"   # check this run for crashes as in Phase 3, with this directory
 echo "Verify dir: ${VERIFY_PATH%/result.xcresult}"
 xcodebuild test \
-  -scheme "<SCHEME_NAME>UITests" \
+  -scheme "<SCHEME>" \
   -destination "platform=iOS Simulator,id=<UDID>" \
   -resultBundlePath "$VERIFY_PATH" \
   -only-testing:"<TARGET>/<TestClass>/<testMethod>" \
@@ -298,10 +298,10 @@ Check result:
 ├─ Build failed → Stop and report the build failure; recommend the build-fixer agent
 ├─ Tests passed → Report success
 └─ Tests failed:
-    ├─ Check for .ips crash artifacts → symbolicate them FIRST (Phase 3: "Did the Test Crash?")
+    ├─ Export failure attachments (Phase 2; a crash report may be among them)
+    ├─ Check for .ips crash artifacts → symbolicate them before anything else (Phase 3: "Did the Test Crash?")
     │   └─ pattern_tag guides the fix
-    ├─ Export failure attachments
-    ├─ Read the exported UI hierarchy FIRST (and any screenshot the test attached)
+    ├─ No crash → read the exported UI hierarchy FIRST (and any screenshots)
     ├─ Analyze error pattern:
     │   ├─ Element not found:
     │   │   ├─ Hierarchy shows element → Fix test query/identifier
@@ -329,7 +329,7 @@ When analyzing failures, consider:
 ## Guidelines
 
 1. **Always export attachments** - The UI hierarchy and query descriptions are invaluable
-2. **Read the UI hierarchy** - And any image the test attached; you're multimodal
+2. **Read the UI hierarchy** - And any exported image; you're multimodal
 3. **One fix at a time** - Don't batch multiple changes
 4. **Verify each fix** - Re-run after each change
 5. **Get user confirmation** - Before editing code

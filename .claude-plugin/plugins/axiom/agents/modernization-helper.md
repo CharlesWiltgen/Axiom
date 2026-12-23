@@ -97,7 +97,7 @@ groupSession.$activeParticipants
     .store(in: &cancellables)  // a discarded AnyCancellable cancels the subscription at once
 ```
 
-Rewriting this against `@Observable` or an AsyncSequence makes `subtracting` return an empty set. There is no crash and no warning — late joiners silently never receive state, and the bug only appears with 3+ participants on a device that joined late. Leave Combine observation of `GroupSession` alone and say why.
+Rewriting this against `@Observable` or an AsyncSequence makes `subtracting` return an empty set. There is no crash and no warning — late joiners silently never receive state, and the bug appears only when someone joins after the activity has started. Leave Combine observation of `GroupSession` alone and say why.
 
 ### Pattern 2: @StateObject → @State (HIGH)
 
@@ -127,6 +127,8 @@ struct ContentView: View {
 ```
 
 **Note**: Only migrate after the model uses `@Observable`. If model still uses `ObservableObject`, keep `@StateObject`. Keep or add `private` (not `private(set)`) on the `@State`: under the Xcode 27 `@State` macro only a `private` or `fileprivate` default is deferred, so an internal `@State var viewModel = ContentViewModel()` runs the model's initializer on every view init, which `@StateObject` did not.
+
+**A model seeded in a custom `init`** (`_viewModel = StateObject(wrappedValue: ContentViewModel(id: id))`) has no `@State` equivalent: `StateObject` defers that expression, while `State(wrappedValue:)` builds a new model on every view init, even when the property is `private`. Use an optional `@State private var viewModel: ContentViewModel?`, created in `.task` only when it is `nil` (use `.task(id:)` instead if the model should be rebuilt when the input changes), or own the model above the view.
 
 ### Pattern 3: @ObservedObject → Direct Property or @Bindable (HIGH)
 
@@ -226,7 +228,7 @@ struct SettingsEditorView: View {
 ```
 Grep: \.onChange\(of:.*perform:
 Grep: \.onChange\(of:[^{]*\)\s*\{\s*(\[[^\]]*\]\s*)?\(?\w+(\s*:\s*[^,)]+)?\)?(\s*->\s*\w+)?\s+in\b
-Grep: \.onChange\(of:[^{]*\)\s*\{[^}$]*\$0[^}$]*\}
+Grep: \.onChange\(of:[^{]*\)\s*\{[^{}$]*\$0([^$]|\$[^1])*\}([^$]|\$[^1])*$
 ```
 
 ```swift
@@ -322,7 +324,7 @@ Grep: @StateObject|@ObservedObject|@EnvironmentObject
 ```
 Grep: onChange\(of:.*perform:
 Grep: \.onChange\(of:[^{]*\)\s*\{\s*(\[[^\]]*\]\s*)?\(?\w+(\s*:\s*[^,)]+)?\)?(\s*->\s*\w+)?\s+in\b
-Grep: \.onChange\(of:[^{]*\)\s*\{[^}$]*\$0[^}$]*\}
+Grep: \.onChange\(of:[^{]*\)\s*\{[^{}$]*\$0([^$]|\$[^1])*\}([^$]|\$[^1])*$
 ```
 
 **Completion Handlers**:
@@ -493,7 +495,9 @@ Is model a class with published properties?
 
 Is view using @StateObject?
 ├─ YES: Is the model @Observable?
-│  ├─ YES → Change to @State, keeping or adding private
+│  ├─ YES: Is the model seeded in a custom init?
+│  │  ├─ YES → Optional @State created in .task, or own it above the view (Pattern 2)
+│  │  └─ NO → Change to @State, keeping or adding private
 │  └─ NO → Keep @StateObject until model migrated
 └─ NO: Check other wrappers
 

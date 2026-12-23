@@ -6,7 +6,7 @@ Scans a Mac app for touch readiness on touch-display Macs and Sidecar iPads. It 
 
 - Finds custom gesture recognizers that can miss a terminal state, which freezes the app after a touch, and gesture debug defaults left on in release builds
 - Flags control subclasses that override `mouseDown`, which AppKit treats as a tracking loop, and container drags started from `mouseDragged`
-- Lists event-tracking loops (`nextEvent(matching:)`, `trackEvents(matching:)`) that touch only reaches through single-finger emulation
+- Lists event-tracking loops (`nextEvent(matching:)`, `trackEvents(matching:)`) that touch only reaches through mouse emulation
 - Checks gesture actions for missing `.cancelled` handling, context menus shown from `mouseDown`, and `currentEvent` reads in action methods
 - Finds hover-only actions, overlays that block controls, event interception, and small custom hit targets
 - Checks games for pointer positions built from movement deltas, which drift under touch

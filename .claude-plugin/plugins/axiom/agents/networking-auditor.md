@@ -34,7 +34,7 @@ Skip: `*Tests.swift`, `*Previews.swift`, `*/Pods/*`, `*/Carthage/*`, `*/.build/*
 ### Step 1: Identify Networking Frameworks
 
 ```
-Glob: **/*.swift, **/*.m, **/*.h (excluding test/vendor paths)
+Glob: **/*.swift, **/*.m, **/*.mm, **/*.h (excluding test/vendor paths)
 Grep for:
   - `URLSession` — HTTP/HTTPS networking
   - `NWConnection` — Network.framework
@@ -142,7 +142,7 @@ Run all 10 existing detection patterns. For every grep match, use Read to verify
 ### 9. Blocking Socket Calls (CRITICAL/HIGH)
 
 **Pattern**: BSD socket calls that block the calling thread
-**Search**: `socket\(AF_`, `(^|[^.\w])(connect|send|recv)\(`, `\bDarwin\.(connect|send|recv)\(`, `sendto\(`, `recvfrom\(` (the unqualified `connect|send|recv` form skips method calls such as `central.connect(` and `webSocket.send(`; Read each match to confirm a socket descriptor)
+**Search**: `socket\([AP]F_`, `(^|[^.\w])(connect|send|recv)\(([^:(),]+(\([^)]*\))?,|\s*$)`, `\bDarwin\.(connect|send|recv)\(`, `sendto\(`, `recvfrom\(` (the unqualified `connect|send|recv` form skips calls on a receiver such as `central.connect(`, and one-line declarations such as `func connect(to host: String)`; it still matches `send(message, completion: done)` on an implicit `self` and a declaration wrapped after `(`, so Read each match to confirm a socket descriptor)
 **Issue**: Main-thread hang; watchdog termination risk (0x8badf00d). Even a localhost `connect()` can block while the kernel schedules other work.
 **Fix**: Use NWConnection (non-blocking) or move to background queue as minimum fix
 
@@ -285,4 +285,4 @@ Explicit command: Users can also invoke this agent directly with `/axiom:audit n
 
 ## Scope
 
-Scans for deprecated networking APIs (SCNetworkReachability, CFSocket, NSStream) and anti-patterns (reachability checks, hardcoded IPs, missing error handling) - prevents App Store rejections.
+Scans for deprecated and legacy networking APIs (SCNetworkReachability, CFSocket, NSStream) and anti-patterns (reachability checks, hardcoded IPs, missing error handling) - prevents App Store rejections.
