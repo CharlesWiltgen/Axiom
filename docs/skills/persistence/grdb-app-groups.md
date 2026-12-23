@@ -62,7 +62,7 @@ Questions you can ask your assistant that will draw from this skill:
 - Why `.completeWhenUserInactive` isn't the class for widget-shared databases (Apple documents no access rule for it)
 
 ### Suspension Defense (`0xDEAD10CC`)
-- How the iOS suspension watchdog terminates an app that still holds SQLite locks
+- Why iOS terminates an app that still holds a SQLite lock when it is suspended
 - `Configuration.observesSuspensionNotifications = true`
 - Posting `Database.suspendNotification` and `resumeNotification` from the app lifecycle
 - **Suspend on entering the background, not on resigning active** – `.inactive` is transient
@@ -97,13 +97,16 @@ config.busyMode = .timeout(5)
 config.observesSuspensionNotifications = true
 
 config.prepareDatabase { db in
-    // Keep -wal and -shm files on disk so read-only processes can attach
-    var flag: CInt = 1
-    let code = withUnsafeMutablePointer(to: &flag) { ptr -> CInt in
-        sqlite3_file_control(db.sqliteConnection, nil, SQLITE_FCNTL_PERSIST_WAL, ptr)
-    }
-    guard code == SQLITE_OK else {
-        throw DatabaseError(resultCode: ResultCode(rawValue: code))
+    // Keep -wal and -shm files on disk so read-only processes can attach.
+    // The block also runs on DatabasePool's read-only readers; skip those
+    if !db.configuration.readonly {
+        var flag: CInt = 1
+        let code = withUnsafeMutablePointer(to: &flag) { ptr -> CInt in
+            sqlite3_file_control(db.sqliteConnection, nil, SQLITE_FCNTL_PERSIST_WAL, ptr)
+        }
+        guard code == SQLITE_OK else {
+            throw DatabaseError(resultCode: ResultCode(rawValue: code))
+        }
     }
     try db.execute(sql: "PRAGMA locking_mode = NORMAL")
 }
@@ -164,6 +167,6 @@ This page documents the `grdb-app-groups` skill (in the `axiom-data` suite). For
 
 ## Resources
 
-**GRDB docs**: github.com/groue/GRDB.swift, Documentation/DatabaseSharing.md
+**GRDB docs**: github.com/groue/GRDB.swift, GRDB/Documentation.docc/DatabaseSharing.md
 
 **Docs**: /xcode/configuring-app-groups, /foundation/fileprotectiontype, /foundation/nsfilecoordinator

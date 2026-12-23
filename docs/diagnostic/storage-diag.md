@@ -9,7 +9,7 @@ Systematic diagnostics for file storage issues — files disappearing, access er
 
 ## Overview
 
-90% of file storage problems stem from wrong storage location, misunderstood file protection levels, or missing backup exclusions — not iOS file system bugs.
+File storage problems usually stem from the wrong storage location, misunderstood file protection levels, or missing backup exclusions — not iOS file system bugs.
 
 ## Red Flags
 
@@ -35,7 +35,7 @@ If you see:
 ```
 Where was file stored?
 
-tmp/ → EXPECTED (purged on reboot)
+tmp/ → EXPECTED (can be purged whenever the app isn't running)
   FIX: Move to Caches/
 
 Caches/ → System purged (storage pressure)
@@ -56,7 +56,7 @@ Device locked? → Check file protection
   .complete? → Wait for unlock
   FIX: Use .completeUntilFirstUserAuthentication
 
-Background task? → .complete blocks background
+Background task? → .complete blocks it while the device is locked
   FIX: Change protection level
 ```
 

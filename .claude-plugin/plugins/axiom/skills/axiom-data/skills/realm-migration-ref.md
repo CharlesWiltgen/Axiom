@@ -680,7 +680,7 @@ class MigrationVerifier {
 
         // 4. CloudKit sync test
         try await verifyCloudKitSync()
-        print("✓ CloudKit sync working")
+        print("✓ CloudKit test record saved")
 
         // 5. Performance test
         try await verifyPerformance()
@@ -731,9 +731,13 @@ class MigrationVerifier {
         sdContext.insert(testTrack)
         try sdContext.save()
 
-        // Verify CloudKit sync initiated
-        // (Check iCloud → iPhone → Settings → iCloud for sync status)
-        print("ℹ️  Check iCloud app to verify sync initiated")
+        // save() succeeds whether or not the record reaches iCloud. The proof is an
+        // eventChangedNotification (Part 4) with type .export, an endDate and succeeded == true
+        print("ℹ️  Wait for a successful .export event to confirm the record reached iCloud")
+
+        // The record is real: until it is deleted it syncs to the user's other devices
+        // and makes the SwiftData count one higher than Realm's on the next run
+        print("ℹ️  After that event, delete track \(testTrack.id) and save")
     }
 
     private func verifyPerformance() async throws {
@@ -766,7 +770,7 @@ class MigrationVerifier {
 |-------|-------|----------|
 | Container fails to load with CloudKit enabled | CloudKit requires every attribute to be optional or have a default | Add defaults: `var title: String = ""` |
 | Relationships not synced | Missing inverse | Add `inverse: \Track.album` |
-| Sync stuck | CloudKit auth issue | Check Settings → iCloud → CloudKit |
+| Sync stuck | iCloud account unavailable, or the export is failing | Check that `CKContainer(identifier:).accountStatus()` returns `.available`, then read `event.error` (Part 4) |
 | Memory bloat during import | No chunking | Implement batch import (1000 at a time) |
 | Data loss | No backup | Keep Realm copy for 2 weeks post-migration |
 
@@ -811,8 +815,8 @@ cp "<app container>/Documents/default.realm" ~/Downloads/backup.realm
 let config = ModelConfiguration(isStoredInMemoryOnly: true)
 let container = try ModelContainer(for: Track.self, configurations: config)
 
-# 5. Verify CloudKit
-Settings → [Your Name] → iCloud → Check CloudKit status
+# 5. Verify the iCloud account (in app; should be .available)
+let status = try await CKContainer(identifier: "iCloud.com.example.MusicApp").accountStatus()
 ```
 
 ---

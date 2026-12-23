@@ -37,7 +37,7 @@ Questions you can ask your assistant that will draw from this reference:
 
 ### Sync Approaches
 - SwiftData + CloudKit: `ModelConfiguration(cloudKitDatabase:)`; private database only, no `@Attribute(.unique)`
-- CKSyncEngine: events, pending-change batches (250 records per batch), state serialization, account changes, for custom persistence such as SQLite, GRDB, or JSON
+- CKSyncEngine: private and shared databases, events, pending-change batches (250 records per batch), state serialization, account changes, for custom persistence such as SQLite, GRDB, or JSON
 - Raw CloudKit: `CKContainer`, `CKDatabase`, `CKRecord`, `CKRecordZone`, `CKAsset`, `CKModifyRecordsOperation`
 
 ### Databases and Scopes
@@ -72,7 +72,7 @@ Questions you can ask your assistant that will draw from this reference:
 - Save policies (`.ifServerRecordUnchanged`), `CKError.serverRecordChanged`, merging the server and client records
 
 ### Monitoring
-- CloudKit Console: developer notifications, telemetry (error rate, latency percentiles, bandwidth), logs
+- CloudKit Console: developer notifications, telemetry (error rate, latency, bandwidth), logs
 
 ## Key Patterns
 
@@ -80,7 +80,7 @@ Questions you can ask your assistant that will draw from this reference:
 
 ```swift
 let container = try ModelContainer(
-    for: Task.self,
+    for: TaskItem.self,
     configurations: ModelConfiguration(
         cloudKitDatabase: .private("iCloud.com.example.app")
     )

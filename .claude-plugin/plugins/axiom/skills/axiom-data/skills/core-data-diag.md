@@ -3,12 +3,12 @@
 
 ## Overview
 
-Core Data issues manifest as production crashes from schema mismatches, mysterious concurrency errors, performance degradation under load, and data corruption from unsafe migrations. **Core principle** 85% of Core Data problems stem from misunderstanding thread-confinement, schema migration requirements, and relationship query patterns—not Core Data defects.
+Core Data issues manifest as production crashes from schema mismatches, mysterious concurrency errors, performance degradation under load, and data corruption from unsafe migrations. **Core principle** Check thread-confinement, schema migration requirements, and relationship query patterns before you suspect a Core Data defect.
 
 ## Red Flags — Suspect Core Data Issue
 
 If you see ANY of these, suspect a Core Data misunderstanding, not framework breakage:
-- 🚩 **#1 root cause** Edited the existing `.xcdatamodel` in place instead of adding a new model version. Any field added/renamed/retyped this way silently rewrites v1 of the model, so the on-disk store no longer matches any version the app ships. With automatic migration off, existing devices fail with `NSCocoaErrorDomain 134100`, "The managed object model version used to open the persistent store is incompatible with the one that was used to create the persistent store." With it on (`NSPersistentContainer`'s default), an inferable change can still load, but a type change fails `134140` ("missing mapping model") and a required attribute without a model default fails `134110`. Check first: is there more than one `.xcdatamodel` inside the `.xcdatamodeld` bundle?
+- 🚩 **First cause to check** Edited the existing `.xcdatamodel` in place instead of adding a new model version. Any field added/renamed/retyped this way silently rewrites v1 of the model, so the on-disk store no longer matches any version the app ships. With automatic migration off, existing devices fail with `NSCocoaErrorDomain 134100`, "The managed object model version used to open the persistent store is incompatible with the one that was used to create the persistent store." With it on (`NSPersistentContainer`'s default), an inferable change can still load, but a type change fails `134140` ("missing mapping model") and a required attribute without a model default fails `134110`. Check first: is there more than one `.xcdatamodel` inside the `.xcdatamodeld` bundle?
 - Crash on production launch: `NSCocoaErrorDomain 134100`, `134110` or `134140` after a schema change
 - Crash message: `localizedDescription` reads "The managed object model version used to open the persistent store is incompatible with the one that was used to create the persistent store", while the `CoreData: error:` log line for the same failure ends with "The model used to open the store is incompatible with the one used to create the store"
 - Thread-confinement violation: off-queue object access — silent unless the process is launched with `-com.apple.CoreData.ConcurrencyDebug 1`, which traps in `_PFAssertSafeMultiThreadedAccess_`
@@ -16,8 +16,7 @@ If you see ANY of these, suspect a Core Data misunderstanding, not framework bre
 - SwiftData app needs complex features; considering mixing Core Data alongside
 - Schema migration works in simulator but crashes on production
 - ❌ **FORBIDDEN** "Core Data is broken, we need a different database"
-  - Core Data handles trillions of records in production apps
-  - Schema mismatches and thread errors are always developer code, not framework
+  - Schema mismatches and thread errors come from app code
   - Do not rationalize away the issue—diagnose it
 
 **Critical distinction** A simulator you reset (app deleted, device erased) starts from an empty store, so the old→new migration never runs. Real devices keep the existing store and crash immediately on schema mismatch. **MANDATORY: Test migrations on real device with real data before shipping.**
@@ -42,7 +41,7 @@ try coordinator.addPersistentStore(
 )
 ```
 
-This only works when the change is inferable (add optional, add required-with-default, remove, rename-with-renaming-identifier). It can NEVER infer an attribute type change, which fails with `134140`.
+This only works when the change is inferable (such as add optional, add required-with-default, make optional required with a default, remove, rename-with-renaming-identifier). It can NEVER infer an attribute type change, which fails with `134140`.
 
 ## Mandatory First Steps
 
@@ -93,12 +92,12 @@ print("Accessing from: \(Thread.current)")
 //   CoreData: sql: SELECT 0, t0.Z_PK FROM ZPOST t0 WHERE t0.ZAUTHOR = ?  (1 per user = N+1!)
 // Record: "N+1 found? Yes/no, how many extra queries"
 
-// 5. Check SwiftData vs. Core Data confusion
-// If using SwiftData @Model + Core Data simultaneously:
-// Error: "Store is locked" or "EXC_BAD_ACCESS"
-// = trying to access same database from both layers
-print("Using both SwiftData and Core Data on same store?")
-// Record: "Mixing SwiftData + Core Data? Yes/no"
+// 5. Check SwiftData and Core Data sharing one store
+// Supported, but both stacks must use the same URL, persistent history tracking must be
+// on in the Core Data stack (SwiftData turns it on itself; without it the store opens
+// read-only), and the two schemas must match exactly
+print("Same store in both? History tracking on? Schemas identical?")
+// Record: "Mixing SwiftData + Core Data? Yes/no, and which rule is broken"
 ```
 
 #### What this tells you
@@ -115,7 +114,7 @@ Before changing ANY code, identify ONE of these:
 1. If the error is `NSCocoaErrorDomain 134100`, `134110` or `134140` AND the store doesn't match the current model → Schema mismatch (not user error)
 2. If objects are touched off their context's queue (trap it with `-com.apple.CoreData.ConcurrencyDebug 1`) → Thread-confinement (not thread-safe design)
 3. If performance degrades with relationship access → N+1 queries (check SQL log)
-4. If SwiftData and Core Data code exist together → Conflicting data layers (architectural issue)
+4. If SwiftData and Core Data share a store and saves fail or the store migrates unexpectedly → Coexistence rule broken (history tracking off, or schemas diverged; Pattern 4a)
 5. If migration test passes but production fails → Edge case in real data (testing gap)
 
 #### If diagnostics are contradictory or unclear
@@ -146,8 +145,8 @@ Core Data problem suspected?
 │     └─ Large result set? → Pattern 3b (batch sizing)
 │
 ├─ Using both SwiftData and Core Data?
-│  └─ YES → Data layer conflict
-│     ├─ Need Core Data features SwiftData lacks? → Pattern 4a (drop to Core Data)
+│  └─ YES → Check the coexistence rules (Pattern 4a), then decide
+│     ├─ Need Core Data features SwiftData lacks? → Pattern 4a (add a Core Data stack)
 │     ├─ Already committed to SwiftData? → Pattern 4b (stay in SwiftData)
 │     └─ Unsure which to use? → Pattern 4b (decision framework)
 │
@@ -187,7 +186,7 @@ Core Data problem suspected?
 - Adding new optional field: `@NSManaged var nickname: String?`
 - Adding new required field WITH default: Create attribute with default value
 - Renaming entity or attribute: set the renaming identifier in the new model version (still lightweight)
-- Removing unused field: Just delete from model (data stays on disk, ignored)
+- Removing unused field: Delete it in the new model version. Migration discards its data, so copy out anything you still need first
 
 #### ❌ WRONG (Crashes production)
 ```swift
@@ -227,12 +226,13 @@ An `@NSManaged` property cannot carry an initial value — the model backs it, n
 #### When this works
 - Adding optional fields (always safe)
 - Adding required fields WITH default values
+- Making an optional field required, when the new version sets a default value
 - Removing fields
 - Renaming entities/attributes with a renaming identifier
 
 #### When this FAILS (don't try lightweight)
 - Changing field type (String → Int)
-- Making optional field required (data has nulls, can't convert)
+- Making optional field required with no default value (Core Data can't fill the existing nulls)
 - Complex relationship changes
 - Custom data transformations needed
 
@@ -246,13 +246,13 @@ An `@NSManaged` property cannot carry an initial value — the model backs it, n
 
 #### Use when
 - Changing field types (String → Date) — NEVER inferable, always custom
-- Making optional required (need to populate existing nulls)
+- Making optional required when one constant default won't do (existing nulls need per-row values)
 - Complex relationship restructuring
 - Custom data transformations (e.g., split "firstName lastName" into separate fields)
 
 #### Staged migration — NSStagedMigrationManager
 
-`NSStagedMigrationManager` replaces hand-authored mapping models. Express each hop between model versions as a stage: `NSLightweightMigrationStage` for inferable changes, `NSCustomMigrationStage` for code-driven transforms. Stages chain across multiple versions automatically and run inside a single transaction.
+`NSStagedMigrationManager` covers most cases that once needed a hand-authored mapping model. Express each hop between model versions as a stage: `NSLightweightMigrationStage` for inferable changes, `NSCustomMigrationStage` for code-driven transforms. The manager runs the stages in order, across as many versions as the store is behind.
 
 ```swift
 // Take each checksum from a compiled, non-editable model — reading
@@ -269,15 +269,18 @@ let stage = NSCustomMigrationStage(migratingFrom: v1, to: v2)
 stage.didMigrateHandler = { migrationManager, _ in
     // The handler receives the migration manager, not a context — the migrating
     // store is reached through its container
-    guard let context = migrationManager.container?.viewContext else { return }
-    // Backfill the new typed attribute from the renamed legacy one (see recipe below)
-    let users = try context.fetch(NSFetchRequest<NSManagedObject>(entityName: "User"))
-    let parser = ISO8601DateFormatter()
-    for user in users {
-        let legacy = user.value(forKey: "createdAt_str") as? String
-        user.setValue(legacy.flatMap(parser.date(from:)) ?? Date(), forKey: "createdAt")
+    guard let container = migrationManager.container else { return }
+    let context = container.newBackgroundContext()
+    try context.performAndWait {
+        // Backfill the new typed attribute from the renamed legacy one (see recipe below)
+        let users = try context.fetch(NSFetchRequest<NSManagedObject>(entityName: "User"))
+        let parser = ISO8601DateFormatter()
+        for user in users {
+            let legacy = user.value(forKey: "createdAt_str") as? String
+            user.setValue(legacy.flatMap(parser.date(from:)) ?? Date(), forKey: "createdAt")
+        }
+        try context.save()
     }
-    try context.save()
 }
 
 let manager = NSStagedMigrationManager([stage])
@@ -327,12 +330,12 @@ The `UserDefaults` guard makes the backfill idempotent — without it, a relaunc
 
 #### ❌ WRONG (Thread-confinement violation)
 ```swift
+let context = container.viewContext  // Main-queue context
 DispatchQueue.global().async {
-    let context = NSManagedObjectContext(concurrencyType: .mainQueueConcurrencyType)
-    let results = try! context.fetch(request)
+    let results = try! context.fetch(request)  // ❌ Off-queue access: no exception, no log
 
     DispatchQueue.main.async {
-        self.objects = results  // ❌ Off-queue access: no exception, no log
+        self.objects = results
     }
 }
 ```
@@ -361,7 +364,7 @@ backgroundContext.perform {
 
 #### Why this works
 - Background context fetches on its own private queue (safe)
-- `NSManagedObjectID` is the one Core Data value that is safe to pass between contexts
+- `NSManagedObjectID` is `Sendable`, so it can cross between contexts; a managed object can't
 - The main-queue context turns each ID back into an object on the main thread (safe)
 - No thread-confined objects crossing thread boundaries
 
@@ -394,9 +397,9 @@ let backgroundIDs = try await backgroundContext.perform {
 
 #### ❌ WRONG (Mixing Swift Concurrency with DispatchQueue)
 ```swift
-async {
+Task {
     DispatchQueue.global().async {
-        try context.fetch(request)  // ❌ Wrong thread!
+        _ = try? context.fetch(request)  // ❌ Not the context's queue!
     }
 }
 ```
@@ -414,23 +417,23 @@ async {
 let users = try context.fetch(userRequest)
 
 for user in users {
-    let posts = user.posts  // ❌ Triggers fetch for EACH user!
+    let postCount = user.posts?.count  // ❌ Triggers fetch for EACH user!
     // 1 fetch for users + N fetches for relationships = N+1 total
 }
 ```
 
 #### ✅ CORRECT (Prefetch relationships)
 ```swift
-var request = NSFetchRequest<User>(entityName: "User")
+let request = NSFetchRequest<User>(entityName: "User")
 
-// Tell Core Data to fetch relationships eagerly
-request.relationshipKeyPathsForPrefetching = ["posts", "comments"]
-// Now relationships are fetched in a single query per relationship
+// Tell Core Data to fetch the relationship eagerly (list each one the loop reads)
+request.relationshipKeyPathsForPrefetching = ["posts"]
+// Now the relationship is fetched in one query, not one per user
 
 let users = try context.fetch(request)
 
 for user in users {
-    let posts = user.posts  // ✅ INSTANT: Already fetched
+    let postCount = user.posts?.count  // ✅ INSTANT: Already fetched
     // Total: 1 fetch for users + 1 fetch for all posts = 2 queries
 }
 ```
@@ -456,7 +459,7 @@ request.returnsObjectsAsFaults = false
 #### Example: Scrolling through 100,000 users
 
 ```swift
-var request = NSFetchRequest<User>(entityName: "User")
+let request = NSFetchRequest<User>(entityName: "User")
 request.fetchBatchSize = 100  // Fetch 100 at a time
 
 // Set sort descriptor for stable pagination
@@ -481,18 +484,13 @@ for user in results {
 **Scenario** You chose SwiftData, but need features it lacks.
 
 #### SwiftData lacks
-- Complex migrations (auto-migration only)
-- Custom validation (before save)
-- Direct SQL queries
-- Advanced prefetching
-- Faulting control
+- Custom validation before save (`validateForInsert()`, `validateForUpdate()`)
+- Batch insert and batch update (`NSBatchInsertRequest`, `NSBatchUpdateRequest`); it does have batch delete, `delete(model:where:)`
+- Grouped and aggregate fetches (`propertiesToGroupBy`, `NSExpressionDescription`)
+- Faulting control (`returnsObjectsAsFaults`)
+- The public and shared CloudKit databases
 
-#### When to drop to Core Data from SwiftData
-- Need custom migrations
-- Need validation logic
-- Need complex relationship rules
-- Need raw SQL for performance
-- Need fault tolerance patterns
+SwiftData does have custom migration stages (`MigrationStage.custom`), prefetching (`relationshipKeyPathsForPrefetching`), delete rules, many-to-many relationships and `#Unique`. Neither framework runs raw SQL; for that, use GRDB or SQLiteData.
 
 #### ✅ CORRECT (Hybrid approach when necessary)
 ```swift
@@ -508,17 +506,20 @@ for user in results {
 }
 
 // Drop to Core Data for complex operations
-let backgroundContext = NSManagedObjectContext(concurrencyType: .privateQueueConcurrencyType)
-backgroundContext.parent = container.viewContext
+let backgroundContext = container.newBackgroundContext()
 
-// Fetch with Core Data, convert to SwiftData models
-// `performAndWait` is the value-returning synchronous call; `perform` returns Void
-let results = try backgroundContext.performAndWait {
-    try backgroundContext.fetch(coreDataRequest)
+// Copy plain values out inside the block: managed objects can't leave their queue
+let titles = try backgroundContext.performAndWait {
+    let request = NSFetchRequest<NSManagedObject>(entityName: "Report")
+    return try backgroundContext.fetch(request).compactMap { $0.value(forKey: "title") as? String }
 }
 ```
 
-**CRITICAL** Do NOT access the same entity from both SwiftData and Core Data simultaneously. One or the other, not both.
+**CRITICAL** Both stacks may open the same store, and the same entities, only if all of these hold:
+- Both use the same store URL
+- The Core Data description sets `NSPersistentHistoryTrackingKey` to `true`. SwiftData enables history itself; if Core Data doesn't, the store opens read-only
+- Entity names, properties and relationships are identical in both schemas. A mismatch changes the version hashes, which can trigger a migration that deletes data
+- The Swift class names differ (for example `CDTrip` for the `NSManagedObject` subclass and `Trip` for the `@Model`)
 
 **Time cost** 30-60 minutes to create bridging layer
 
@@ -528,30 +529,21 @@ let results = try backgroundContext.performAndWait {
 
 **Scenario** You're in SwiftData and wondering if you need Core Data.
 
-#### SwiftData provides 80% of Core Data functionality for modern apps
+#### SwiftData covers most of what a modern app needs
 - Type-safe models (@Model)
 - Reactive queries (@Query)
-- CloudKit sync (built-in)
-- Automatic migrations (for simple changes)
-- Proper async/await integration
+- CloudKit sync with the private database (built-in)
+- Automatic migrations for simple changes, custom stages for the rest
+- Background work through `@ModelActor`
 
 #### When SwiftData is sufficient
-- Simple schemas (users, notes, todos)
-- Minimal relationship complexity
-- CloudKit sync needed
+- You don't need anything on Pattern 4a's "SwiftData lacks" list
+- Private-database CloudKit sync, or none
 - No legacy Core Data code to maintain
 
-#### Decision: Stay in SwiftData if you can answer YES to 3+ of these
-- ✅ Simple relationships (1-to-many, not many-to-many)
-- ✅ Standard migrations (add fields, remove fields)
-- ✅ CloudKit sync beneficial
-- ✅ Type safety important
-
 #### Decision: Drop to Core Data if
-- ❌ Complex relationship rules (cascade rules, constraints)
-- ❌ Custom migrations required
-- ❌ Raw SQL needed for performance
-- ❌ Already have Core Data codebase
+- ❌ You need something on Pattern 4a's "SwiftData lacks" list
+- ❌ You already have a Core Data codebase and no reason to move it
 
 **Time cost** 0 minutes (decision only)
 
@@ -565,7 +557,7 @@ let results = try backgroundContext.performAndWait {
 
 ```swift
 // Step 1: Copy the production store
-// Download the app's container (Xcode → Devices and Simulators → Download Container)
+// Download the app's data container (Xcode 27: Device Hub → device → Apps panel)
 // and keep its Library/Application Support directory: [Model].sqlite plus -wal and -shm
 
 // Step 2: Create migration test
@@ -704,9 +696,9 @@ If you've spent >30 minutes and the Core Data issue persists:
 - `user.posts` triggers a fetch for EACH user (N+1)
 - Fix: Use relationshipKeyPathsForPrefetching or extract IDs first
 
-❌ **Mixing SwiftData and Core Data on same store**
-- Both layers can't access the same database simultaneously
-- Fix: Choose one layer, or use hybrid approach with separate entities
+❌ **Sharing a store between SwiftData and Core Data without the coexistence rules**
+- Apple supports two stacks on one store, but missing history tracking makes it read-only, and diverging schemas can trigger a migration that deletes data
+- Fix: Follow the four rules in Pattern 4a, or keep separate stores
 
 ❌ **Deploying migrations without pre-deployment testing**
 - Edge cases in production data cause crashes
@@ -756,14 +748,13 @@ Current situation:
 
 If we delete the store:
 - 10,000 users lose ALL their data on next app launch
-- Uninstall rate: 60-80% (industry standard after data loss)
+- Uninstalls: Expect many of them to leave
 - App Store reviews: Expect 1-star reviews citing data loss
 - Recovery: Impossible - data is gone permanently
 
 Safe alternative:
 - Test migration on real device with production data copy (2-4 hours)
-- Deploy migration that preserves user data
-- Uninstall rate: <5% (standard update churn)"
+- Deploy migration that preserves user data"
 ```
 
 #### Step 2: Demonstrate the Risk
@@ -776,9 +767,8 @@ Show the PM/manager what happens:
 5. Time comparison: 30 min hack vs. 2-4 hour safe migration
 
 #### Reference
-- "Users don't forgive data loss" (App Store review patterns)
-- Migration testing on real device prevents 95% of production crashes
-- Schema mismatch crashes affect 100% of existing users
+- A migration test against a copy of production data shows the crash before users see it
+- A schema mismatch fails for every user whose store predates the change, on every launch
 
 #### Step 3: Offer Compromise
 
@@ -815,7 +805,6 @@ PM decision: Delete persistent store to resolve immediately.
 
 Impact assessment:
 - 10,000 users lose ALL data permanently on next app launch
-- Expected uninstall rate: 60-80% based on data loss patterns
 - App Store review damage: High risk of 1-star reviews
 - Customer support: Expect high volume of data loss complaints
 - Recovery: Impossible - deleted data cannot be recovered
@@ -886,7 +875,6 @@ do {
 #### Result
 - Honest timeline manages expectations
 - Safe migration preserves 500K users' data
-- Uninstall rate: 3% (standard update churn)
 - App Store reviews: No data loss complaints
 
 #### Alternative if migration truly impossible
@@ -899,7 +887,7 @@ do {
 Sometimes data loss is the only option. Accept if:
 
 - [ ] Migration is genuinely impossible (tried on production data copy)
-- [ ] PM/CTO understand 60-80% expected uninstall rate
+- [ ] PM/CTO understand every affected user loses their data, and many may uninstall
 - [ ] Team commits to user communication about data loss
 - [ ] You've documented technical reasons migration failed
 
@@ -916,7 +904,7 @@ Technical details:
 Data loss decision:
 - No safe migration path exists
 - PM approved delete persistent store approach
-- Expected impact: 60-80% uninstall rate (500K → 100-200K users)
+- Expected impact: 500K users lose their data; expect uninstalls and 1-star reviews
 
 Mitigation plan:
 - Add data export feature before next schema change
@@ -948,5 +936,5 @@ This protects you and shows you exhausted safe options first.
 
 ---
 
-**Framework**: Core Data (Foundation framework)
+**Framework**: Core Data
 **Complements**: SwiftData skill (understanding relationship to Core Data)

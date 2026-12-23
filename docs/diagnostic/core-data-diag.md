@@ -17,7 +17,7 @@ Use when you're experiencing:
 - Managed objects used off their context's queue, which stays silent until you launch with `-com.apple.CoreData.ConcurrencyDebug 1`
 - An app that slowed down after you added a relationship, such as reading `user.posts` in a loop
 - High memory use when fetching a large result set
-- SwiftData and Core Data opening the same store, with "Store is locked" errors or `EXC_BAD_ACCESS`
+- SwiftData and Core Data sharing one store, where saves fail because the store opened read-only, or data disappears after an unexpected migration
 
 ## Example Prompts
 
@@ -40,7 +40,7 @@ Before changing code:
 2. Check whether the store's metadata is compatible with the app's current model (model version identifiers can't tell you, because they're empty unless you set them)
 3. Check which thread and context touch each managed object, and launch with `-com.apple.CoreData.ConcurrencyDebug 1` to trap off-queue access
 4. Launch with `-com.apple.CoreData.SQLDebug 1` and count the SQL queries each screen issues
-5. Check whether SwiftData and Core Data both open the same store
+5. If SwiftData and Core Data share a store, check that persistent history tracking is on in the Core Data stack and that the two schemas match
 
 ### Step 2: Check the Most Common Cause First
 
@@ -50,11 +50,11 @@ A Simulator that was reset starts from an empty store, so the migration never ru
 
 ### Step 3: Apply the Targeted Pattern
 
-- **Lightweight migration** – adding optional attributes, required attributes with a default in the model, removals, and renames with a renaming identifier, all in a new model version
+- **Lightweight migration** – adding optional attributes, required attributes with a default in the model, optional attributes made required with a default, removals, and renames with a renaming identifier, all in a new model version
 - **Custom migration** – `NSStagedMigrationManager` with an `NSCustomMigrationStage`, and a rename, add, and backfill recipe for attribute type changes
 - **Thread confinement** – private-queue contexts for background work, the async `perform` API, and passing IDs or values across threads instead of managed objects
 - **N+1 queries** – `relationshipKeyPathsForPrefetching` for relationships and `fetchBatchSize` for large result sets
-- **SwiftData and Core Data** – when to stay in SwiftData, when to drop to Core Data, and never touching the same entity from both
+- **SwiftData and Core Data** – when to stay in SwiftData, when to drop to Core Data, and the rules for sharing one store between them
 - **Migration testing** – a test that migrates a copy of real production data, and a checklist to finish before shipping
 
 ## Documentation Scope

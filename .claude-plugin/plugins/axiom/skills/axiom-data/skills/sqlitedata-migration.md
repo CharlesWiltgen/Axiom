@@ -10,8 +10,8 @@ When moving from SwiftData to SQLiteData pays off (large-dataset performance, Cl
 │ Should I switch from SwiftData to SQLiteData?           │
 ├─────────────────────────────────────────────────────────┤
 │                                                         │
-│  Performance problems with 10k+ records?                │
-│    YES → SQLiteData (10-50x faster for large datasets)  │
+│  Profiling shows SwiftData is the bottleneck?           │
+│    YES → SQLiteData (measure your own queries on both)  │
 │                                                         │
 │  Need CloudKit record SHARING (not just sync)?          │
 │    YES → SQLiteData (SwiftData cannot share records)    │
@@ -177,19 +177,6 @@ func shareProject(_ project: Project) async throws {
 ```
 
 **Sharing enables:** Collaborative lists, shared workspaces, family sharing, team features.
-
----
-
-## Performance Comparison
-
-| Operation | SwiftData | SQLiteData | Improvement |
-|-----------|-----------|------------|-------------|
-| Insert 50k records | ~4 minutes | ~45 seconds | **5x** |
-| Query 10k with predicate | ~2 seconds | ~50ms | **40x** |
-| Memory (10k objects) | ~80MB | ~20MB | **4x smaller** |
-| Cold launch (large DB) | ~3 seconds | ~200ms | **15x** |
-
-*Benchmarks approximate, vary by device and data shape.*
 
 ---
 

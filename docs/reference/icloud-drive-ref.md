@@ -20,15 +20,15 @@ iCloud Drive is for **file-based sync**, not structured data (use CloudKit for t
 ### Ubiquitous Containers
 
 ```swift
-// Get iCloud container URL
-func getICloudURL() -> URL? {
+// Get iCloud container URL. This can take a while, so never call it on the main thread.
+nonisolated func getICloudURL() -> URL? {
     return FileManager.default.url(
         forUbiquityContainerIdentifier: nil
     )
 }
 
-// Check if iCloud available
-if getICloudURL() != nil {
+// Check if iCloud available (cheap, safe on the main thread)
+if FileManager.default.ubiquityIdentityToken != nil {
     print("iCloud available")
 }
 ```
@@ -41,6 +41,8 @@ iCloud Container/
 └── Library/       # Hidden from user
 ```
 
+The Files app shows `Documents/` only when the `NSUbiquitousContainers` entry in your Info.plist sets `NSUbiquitousContainerIsDocumentScopePublic` to `true`.
+
 ### File Coordination (Critical)
 
 **Always use NSFileCoordinator** for iCloud files to prevent:
@@ -51,22 +53,30 @@ iCloud Container/
 ```swift
 // Coordinated read
 let coordinator = NSFileCoordinator()
+var readCoordinationError: NSError?
+var readResult: Result<Data, Error>?
 coordinator.coordinate(
     readingItemAt: url,
     options: [],
-    error: nil
+    error: &readCoordinationError
 ) { newURL in
-    let data = try? Data(contentsOf: newURL)
+    readResult = Result { try Data(contentsOf: newURL) }
 }
+if let readCoordinationError { throw readCoordinationError }
+let contents = try readResult?.get()
 
-// Coordinated write
+// Coordinated write that updates an existing file
+var coordinationError: NSError?
+var writeError: Error?
 coordinator.coordinate(
     writingItemAt: url,
-    options: .forReplacing,
-    error: nil
+    options: [],  // .forReplacing is for a new or moved item taking this one's place
+    error: &coordinationError
 ) { newURL in
-    try? data.write(to: newURL)
+    do { try data.write(to: newURL) } catch { writeError = error }
 }
+if let coordinationError { throw coordinationError }
+if let writeError { throw writeError }
 ```
 
 ## URL Resource Values
@@ -84,7 +94,7 @@ let isInICloud = values?.isUbiquitousItem ?? false
 let values = try? url.resourceValues(forKeys: [
     .ubiquitousItemDownloadingStatusKey
 ])
-// Returns: .current, .notDownloaded, .downloaded
+// Returns: .current, .notDownloaded, .downloaded (local copy exists but is stale)
 
 // Check for conflicts
 let values = try? url.resourceValues(forKeys: [
@@ -112,6 +122,8 @@ let conflicts = NSFileVersion.unresolvedConflictVersionsOfItem(
 ```
 
 ### Resolve Conflicts
+
+Replace a file, or remove its other versions, only inside a coordinated write.
 
 ```swift
 // Keep current version
@@ -156,7 +168,7 @@ NotificationCenter.default.addObserver(
 let picker = UIDocumentPickerViewController(
     forOpeningContentTypes: [.pdf, .plainText]
 )
-picker.directoryURL = getICloudURL()
+// Without a directoryURL, the picker starts in the last directory the user chose
 present(picker, animated: true)
 ```
 

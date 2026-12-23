@@ -1,6 +1,6 @@
 ---
 name: sqlitedata-migration
-description: Migration guide from SwiftData to SQLiteData — decision guide, pattern equivalents, CloudKit sharing, performance benchmarks
+description: Migration guide from SwiftData to SQLiteData — decision guide, pattern equivalents, CloudKit sharing, performance
 ---
 
 # SQLiteData Migration
@@ -15,7 +15,7 @@ Guide for migrating from SwiftData to SQLiteData, including decision framework, 
 
 ### Migrate to SQLiteData When
 - ✅ Need CloudKit record sharing (SwiftData only syncs, no sharing)
-- ✅ Have 50k+ records with performance concerns
+- ✅ Have a large dataset, and profiling shows SwiftData is the bottleneck
 - ✅ Want value types (structs) over reference types (classes)
 - ✅ Need more control over SQL queries
 - ✅ Prefer explicit over magic behavior
@@ -50,7 +50,6 @@ class Task {
 ```swift
 @Table
 struct Task: Identifiable, Sendable {
-    @Attribute(.primaryKey)
     var id: UUID
     var title: String
     var isComplete: Bool
@@ -134,11 +133,7 @@ func migrateToSQLiteData() async throws {
 
 ## Performance Comparison
 
-| Operation | SwiftData | SQLiteData |
-|-----------|-----------|------------|
-| Insert 50k | ~60s | ~30s |
-| Fetch 10k | ~2s | ~0.5s |
-| Complex query | Core Data layer | Direct SQL |
+SwiftData runs its queries through Core Data, while SQLiteData runs SQL directly and decodes rows into structs. The SQLiteData README benchmarks its fetches close to SQLite's C API, but it doesn't measure SwiftData. Time your own inserts and queries in both before you migrate for speed.
 
 ## Related Resources
 

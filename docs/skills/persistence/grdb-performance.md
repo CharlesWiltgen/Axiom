@@ -52,18 +52,18 @@ Questions you can ask your assistant that will draw from this skill:
 - WAL journaling, which cut fsync calls from 16 to 1 in Apple's WWDC 2019 measurement
 - Why the `.sqlite`, `-wal`, and `-shm` files travel together, and why copying the main file alone loses data
 - `vacuum(into:)` for consistent snapshot backups
-- Checkpoint behavior, autocheckpoint thresholds, and when to switch to `DELETE` journaling for a large bulk load
+- Checkpoint behavior, autocheckpoint thresholds, and why a large bulk load no longer needs `DELETE` journaling
 
 ### Query Planner Workflow
 - `PRAGMA optimize=0x10002` on connection open, plus periodic refreshes
 - `EXPLAIN QUERY PLAN` as the verification tool
 - What `SCAN`, `SEARCH`, and `USE TEMP B-TREE` mean, and what to do about each
-- How much slower queries run when the planner has no statistics
+- Why the planner needs statistics to choose an index well
 
 ### Index Design
 - The compound-index rule: "left to right, no skipping, stops at the first range"
 - Dropping prefix-redundant indexes
-- Partial indexes: the planner does no algebra, so the query's `WHERE` must match the index's literally
+- Partial indexes: the planner does no algebra, so the query's `WHERE` must repeat the index's terms, with two exceptions
 - Expression indexes for `LOWER()` and JSON
 - Indexing every foreign-key column (GRDB's `belongsTo` does it for you)
 
@@ -175,4 +175,4 @@ This page documents the `grdb-performance` skill (in the `axiom-data` suite): pe
 
 **GRDB docs**: github.com/groue/GRDB.swift
 
-**Third-party**: emschwartz.me/subtleties-of-sqlite-indexes (Schwartz compound-index rule), simonwillison.net/2024/May/8/modern-sqlite-generated-columns (Willison generated columns), phiresky.github.io/blog/2020/sqlite-performance-tuning (Phiresky PRAGMA tuning)
+**Third-party**: emschwartz.me/subtleties-of-sqlite-indexes/ (compound-index rule), simonwillison.net/2024/May/8/modern-sqlite-generated-columns (Willison generated columns), phiresky.github.io/blog/2020/sqlite-performance-tuning (Phiresky PRAGMA tuning)

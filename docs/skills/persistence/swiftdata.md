@@ -58,7 +58,7 @@ Questions you can ask your assistant that will draw from this skill:
 ### Swift 6 Concurrency
 - Why a `@Model` class stays nonisolated — marking it `@MainActor` is a compile error under Swift 6
 - Background work through `@ModelActor` or a background `ModelContext`
-- Diagnosing "Illegal attempt to establish a relationship between objects in different contexts"
+- Diagnosing "Illegal attempt to establish a relationship '...' between objects in different contexts"
 
 ### Class Inheritance
 - Base and subclass `@Model` patterns and type-based queries with `#Predicate`

@@ -11,7 +11,7 @@ Direct SQLite access with [GRDB.swift](https://github.com/groue/GRDB.swift), a t
 ## When to Use
 
 Use this skill when you're:
-- Writing complex SQL joins across many tables
+- Writing complex queries as raw SQL
 - Using window functions such as `ROW_NUMBER`, `RANK`, or `LAG`/`LEAD`
 - Observing queries reactively with `ValueObservation`
 - Needing full control over SQL for performance

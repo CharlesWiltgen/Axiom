@@ -13,7 +13,7 @@ Custom schema migrations for SwiftData when lightweight migration isn't enough. 
 
 Use this skill when you're:
 - Changing a property's type (`String` → `AttributedString`, `Int` → `String`)
-- Making an optional property required, which means filling in existing nil values first
+- Making an optional property required without a declared default, which means filling in existing nil values first
 - Restructuring relationships
 - Splitting or merging fields
 - Adding a unique constraint that requires deduplicating existing rows
@@ -53,7 +53,7 @@ Questions you can ask your assistant that will draw from this skill:
 
 ### Relationships
 - Preserving one-to-many relationships with cascade delete
-- Many-to-many relationships with explicit inverses and arrays on both sides
+- Many-to-many relationships, with arrays on both sides and `inverse:` on at most one
 - Prefetching relationships during migration to avoid N+1 queries
 
 ### Large Stores and Unique Constraints
@@ -62,7 +62,7 @@ Questions you can ask your assistant that will draw from this skill:
 
 ### Testing Migrations
 - A mandatory checklist: fresh install, upgrade from each previous version, a real device, relationship integrity, and record counts before and after
-- Why Simulator testing is insufficient: a rebuild starts from a fresh database, so the migration code never runs
+- Why a clean install is insufficient: it starts from a fresh database, so the migration code never runs
 - A Swift Testing pattern for migration tests
 - The SwiftData SQL debug launch argument and the common error messages
 

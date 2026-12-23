@@ -22,7 +22,7 @@ Use this skill when you're:
 
 **Core principle:** Use value types (`struct`), the `@Table` macro, and a `database.write { }` block for every mutation.
 
-Choose SQLiteData for type-safe SQLite, CloudKit sync with record sharing, large datasets (50,000+ records), and Swift 6 strict concurrency. Use SwiftData instead for simple CRUD with `@Model` classes when you don't need CloudKit record sharing, and raw GRDB for joins across four or more tables, window functions, or hand-written SQL on a profiled hot path.
+Choose SQLiteData for type-safe SQLite, CloudKit sync with record sharing, large datasets, and Swift 6 strict concurrency. Use SwiftData instead for simple CRUD with `@Model` classes when you don't need CloudKit record sharing, and raw GRDB for window functions and other SQL the query builder can't express, or hand-written SQL on a profiled hot path.
 
 ## Example Prompts
 
@@ -85,7 +85,7 @@ Questions you can ask your assistant that will draw from this skill:
 
 ### Package Traits
 - Six traits (`CasePaths`, `Tagged`, `ColumnCoding`, `LazyInitializableByDefault`, `StrictDecoding`, and `SuppressPlatformSQLiteAvailability`), plus `SQLiteDataTagged`, a deprecated alias for `Tagged`
-- The three that upstream documents as becoming default behavior in the next major release
+- The three that upstream documents as becoming default behavior in a future release
 
 ### Testing and Previews
 - `defaultDatabase()`, which provisions a temporary on-disk pool for both previews and tests

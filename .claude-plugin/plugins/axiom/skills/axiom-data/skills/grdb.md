@@ -13,8 +13,7 @@ Direct SQLite access using [GRDB.swift](https://github.com/groue/GRDB.swift) —
 ## When to Use GRDB
 
 #### Use raw GRDB when you need
-- ✅ Complex SQL joins across 4+ tables
-- ✅ Window functions (ROW_NUMBER, RANK, LAG/LEAD)
+- ✅ SQL that SQLiteData's query builder can't express, such as window functions (ROW_NUMBER, RANK, LAG/LEAD)
 - ✅ Reactive queries with ValueObservation
 - ✅ Full control over SQL for performance
 - ✅ Advanced migration logic beyond schema changes
@@ -70,8 +69,8 @@ These are real questions developers ask that this skill is designed to answer:
 import GRDB
 
 // File-based database
-let dbPath = NSSearchPathForDirectoriesInDomains(.documentDirectory, .userDomainMask, true)[0]
-let dbQueue = try DatabaseQueue(path: "\(dbPath)/db.sqlite")
+let dbPath = URL.documentsDirectory.appending(path: "db.sqlite").path
+let dbQueue = try DatabaseQueue(path: dbPath)
 
 // In-memory database, for tests
 let testQueue = try DatabaseQueue()
@@ -97,6 +96,8 @@ let dbPool = try DatabasePool(path: dbPath)
 
 ```swift
 struct Track: Codable, FetchableRecord, PersistableRecord {
+    static let databaseTableName = "tracks"  // the default would be "track"
+
     var id: String
     var title: String
     var artist: String
@@ -207,16 +208,16 @@ let refreshed = try player.upsertAndFetch(db, updating: .noColumnUnlessSpecified
 
 - Columns absent from the insert reset to their defaults — silent data loss
 - `ON DELETE CASCADE` fires, taking child rows with it
-- The rowid changes, invalidating anything holding it
+- The rowid changes (unless it is the `INTEGER PRIMARY KEY`), invalidating anything holding it
 - Transaction observers never see the duplicate-row deletion, so observations go stale
 
 Use `upsert`. Choose `.replace` only when delete-then-insert is genuinely the semantics you want.
 
 ### `WITHOUT ROWID` tables
 
-Two constraints, both covered in `skills/grdb-performance.md` §7. Upsert against a `WITHOUT ROWID` table needs **GRDB 7.11+**, and still fails on 7.11.1 when that table's primary key is `INTEGER`. Such tables are also **never observed** — a `ValueObservation` on one goes silent after its initial value. Settings and key-value stores are the common case for all three of "`WITHOUT ROWID`", "upsert target", and "observed", so check before combining them.
+Two constraints, both covered in `skills/grdb-performance.md` §7. Upsert against a `WITHOUT ROWID` table needs **GRDB 7.11+**, or **7.12+** when that table's primary key is `INTEGER`. Such tables are also **never observed** — a `ValueObservation` on one goes silent after its initial value. Settings and key-value stores are the common case for all three of "`WITHOUT ROWID`", "upsert target", and "observed", so check before combining them.
 
-The `INTEGER` failure is GRDB misclassifying the primary key, not a SQLite limit: `Database+Schema.swift` returns a rowid primary key for *any* single-column `INTEGER` primary key, so the generated `RETURNING rowid` names a column the table does not have. [PR #1879](https://github.com/groue/GRDB.swift/pull/1879) is open to fix it. The observation silence is SQLite's own: the update hook is not invoked for `WITHOUT ROWID` tables. Until those land, a write that calls `try db.notifyChanges(in: Track.all())` revives the observation.
+The observation silence is SQLite's own, and no GRDB version fixes it: the update hook is not invoked for `WITHOUT ROWID` tables. A write that calls `try db.notifyChanges(in: Track.all())` notifies the observation.
 
 ## Raw SQL Queries
 
@@ -314,9 +315,11 @@ struct TrackWithAlbum: FetchableRecord {
     }
 }
 
+// Each `select` names columns of its own table
 let request = Track
-    .joining(required: Track.belongsTo(Album.self))
-    .select(Column("title").forKey("trackTitle"), Column("album_title").forKey("albumTitle"))
+    .select(Column("title").forKey("trackTitle"))
+    .annotated(withRequired: Track.belongsTo(Album.self)
+        .select(Column("title").forKey("albumTitle")))
 
 let results = try dbQueue.read { db in
     try TrackWithAlbum.fetchAll(db, request)
@@ -494,13 +497,15 @@ migrator.registerMigration("v4_normalize_artists") { db in
         t.column("name", .text).notNull()
     }
 
-    // 2. Extract unique artists
+    // 2. Extract unique artists. GROUP BY the derived id: with SELECT DISTINCT,
+    //    "The Who" and "the who" give the same id twice and the migration fails
     try db.execute(sql: """
         INSERT INTO artists (id, name)
-        SELECT DISTINCT
+        SELECT
             lower(replace(artist, ' ', '_')) as id,
-            artist as name
+            min(artist) as name
         FROM tracks
+        GROUP BY 1
         """)
 
     // 3. Add foreign key to tracks
@@ -512,10 +517,7 @@ migrator.registerMigration("v4_normalize_artists") { db in
     // 4. Populate foreign keys
     try db.execute(sql: """
         UPDATE tracks
-        SET artistId = (
-            SELECT id FROM artists
-            WHERE artists.name = tracks.artist
-        )
+        SET artistId = lower(replace(artist, ' ', '_'))
         """)
 }
 ```
@@ -525,10 +527,12 @@ migrator.registerMigration("v4_normalize_artists") { db in
 ### Batch Writes
 
 ```swift
-try dbQueue.write { db in
-    for start in stride(from: 0, to: tracks.count, by: 500) {
-        let batch = tracks[start..<min(start + 500, tracks.count)]
-        for track in batch {
+// One write is one transaction, so chunking inside it gains nothing.
+// For a very large import, make each chunk its own write to bound the WAL
+// file and let other writers in between chunks.
+for start in stride(from: 0, to: tracks.count, by: 5_000) {
+    try dbQueue.write { db in
+        for track in tracks[start..<min(start + 5_000, tracks.count)] {
             try track.insert(db)
         }
     }
@@ -564,10 +568,12 @@ try db.create(index: "idx_tracks_unique_title", on: "tracks", columns: ["title"]
 
 ```swift
 // Analyze query performance
-let explanation = try dbQueue.read { db in
-    try String.fetchOne(db, sql: "EXPLAIN QUERY PLAN SELECT * FROM tracks WHERE artist = ?", arguments: ["Artist"])
+// The plan is one or more rows, with the text in the "detail" column
+let plan = try dbQueue.read { db in
+    try Row.fetchAll(db, sql: "EXPLAIN QUERY PLAN SELECT * FROM tracks WHERE artist = ?", arguments: ["Artist"])
+        .map { $0["detail"] as String }
 }
-print(explanation)
+print(plan.joined(separator: "\n"))
 ```
 
 ## Dropping Down from SQLiteData
@@ -605,7 +611,8 @@ let count = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM tracks")
 let rows = try Row.fetchAll(db, sql: "SELECT * FROM tracks WHERE genre = ?", arguments: ["Rock"])
 
 // Write
-try db.execute(sql: "INSERT INTO tracks VALUES (?, ?, ?)", arguments: [id, title, artist])
+try db.execute(sql: "INSERT INTO tracks (id, title, artist, duration) VALUES (?, ?, ?, ?)",
+               arguments: [id, title, artist, duration])
 
 // Insert or update in one statement
 try track.upsert(db)
@@ -617,7 +624,7 @@ try dbQueue.write { db in
 }
 
 // Observe changes
-ValueObservation.tracking { db in
+let publisher = ValueObservation.tracking { db in
     try Track.fetchAll(db)
 }.publisher(in: dbQueue)
 ```
@@ -680,8 +687,9 @@ try database.read { db in
 
 // Use EXPLAIN QUERY PLAN to understand execution:
 try database.read { db in
-    let plan = try String.fetchOne(db, sql: "EXPLAIN QUERY PLAN SELECT ...")
-    print(plan as Any)
+    for row in try Row.fetchAll(db, sql: "EXPLAIN QUERY PLAN SELECT ...") {
+        print(row["detail"] as String)
+    }
     // Look for SCAN (slow, full table) vs SEARCH (fast, indexed)
 }
 ```
@@ -706,8 +714,9 @@ try database.write { db in
 #### When using reactive queries, know the costs
 
 ```swift
-// Re-evaluates the query on any write that touches the observed table
-ValueObservation.tracking { db in
+// Re-evaluates the query on any write that touches the observed table.
+// Keep the cancellable: the observation stops when it is deallocated
+let cancellable = ValueObservation.tracking { db in
     try Track.fetchAll(db)
 }.start(in: database, onError: { _ in }, onChange: { tracks in
     // Called for every change — CPU spike!
@@ -720,7 +729,7 @@ ValueObservation.tracking { db in
 import Combine
 
 // Coalesce rapid updates (recommended)
-ValueObservation.tracking { db in
+let cancellable = ValueObservation.tracking { db in
     try Track.fetchAll(db)
 }
 .publisher(in: database)  // Combine operators live on the publisher, not the observation
@@ -732,9 +741,9 @@ ValueObservation.tracking { db in
 ```
 
 #### Decision framework
-- Small datasets (<1000 records): Use plain `.tracking`
-- Medium datasets (1-10k records): add `.removeDuplicates()` and `.debounce()` on the publisher
-- Large datasets (10k+ records): Use explicit table dependencies or predicates
+- Cheap query, infrequent writes: use plain `.tracking`
+- Bursts of writes: add `.removeDuplicates()` and `.debounce()` on the publisher. The query still re-runs on each change; only the UI updates drop
+- Expensive query: fetch less (filter, limit), or observe only the region that matters with `ValueObservation.tracking(region:_:fetch:)`
 
 ### Migration Versioning Guarantees
 
@@ -776,7 +785,7 @@ for track in manyTracks {
     try dbQueue.write { db in try track.insert(db) }  // 50k transactions!
 }
 ```
-**Fix** Single transaction with batches
+**Fix** Put the loop inside one `write`, or one `write` per chunk of a few thousand rows
 
 ### ❌ Synchronous database access on main thread
 ```swift
@@ -811,4 +820,4 @@ The write case *is* a mistake, and it's the first entry above: N inserts outside
 
 ---
 
-**Framework:** GRDB.swift 7.9+ (current 7.11.1), Swift 6.1+
+**Framework:** GRDB.swift 7.9+ (current 7.12.1), Swift 6.1+

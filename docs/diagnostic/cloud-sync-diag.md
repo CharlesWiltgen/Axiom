@@ -40,17 +40,19 @@ Your assistant starts with the setup checks: for Core Data, whether any store de
 
 ```
 Check account status first:
-  await container.accountStatus()
+  try await container.accountStatus()
   ├─ .noAccount → User not signed into iCloud
   ├─ .restricted → Parental controls or corporate restrictions
   └─ .temporarilyUnavailable → Signed in, but the account isn't ready for CloudKit; wait for .CKAccountChanged
 
 Worked from Xcode, fails in TestFlight or the App Store:
   └─ Production schema never deployed (not a quota problem)
-     → CloudKit Console → Deploy Schema to Production
+     → CloudKit Console → Deploy Schema Changes
 
 CKError handling:
-  ├─ .quotaExceeded → Prompt the user to free or buy storage
+  ├─ .quotaExceeded → Private database: prompt the user to free or buy storage
+  │                   Shared database: the owner's storage is full
+  │                   Public database: your container's storage is full
   ├─ .networkUnavailable → Queue for retry
   └─ .serverRecordChanged → Fetch the latest record first; merge only true conflicts
 ```
@@ -82,17 +84,17 @@ SwiftData not syncing:
 ## Key Diagnostic Checks
 
 ```swift
-// 1. Check iCloud availability
+// 1. Check iCloud Drive availability (not a CloudKit check)
 let token = FileManager.default.ubiquityIdentityToken
 if token == nil {
-    print("❌ Not signed into iCloud")
+    print("❌ iCloud Drive unavailable")
 }
 
 // 2. Check CloudKit account
 let status = try await CKContainer.default().accountStatus()
-// .available, .noAccount, .restricted
+// .available, .noAccount, .restricted, .temporarilyUnavailable, .couldNotDetermine
 
-// 3. Check container access
+// 3. Check iCloud Drive container access (call it off the main thread)
 if let url = FileManager.default.url(
     forUbiquityContainerIdentifier: nil
 ) {
@@ -104,7 +106,7 @@ if let url = FileManager.default.url(
 
 | Error | Cause | Fix |
 |-------|-------|-----|
-| `quotaExceeded` | The user's (private database) or your container's (public database) CloudKit storage is full | Prompt the user to free space |
+| `quotaExceeded` | The user's (private database), the zone owner's (shared database) or your container's (public database) CloudKit storage is full | Private: prompt the user to free space. Shared: tell the user the owner is out of space. Public: check your container's usage in the CloudKit Console |
 | `serverRecordChanged` | Saving a stale record, or a true concurrent edit | Fetch, modify, then save; merge records only for real multi-device conflicts |
 | `networkUnavailable` | No connection | Queue for retry |
 | `accountTemporarilyUnavailable` | The iCloud account is signed in but not ready for CloudKit (a signed-out user's account status is `.noAccount` instead, and their operations fail with `notAuthenticated`) | Keep cached data, stop enqueuing operations, and retry after `.CKAccountChanged` reports `.available` |

@@ -7,7 +7,7 @@ version: 0.9
 
 # SwiftData Migration Diagnostics
 
-Systematic troubleshooting for SwiftData migration failures: schema version mismatches, relationship errors, data loss, and migrations that pass in the Simulator but crash on a device. Most of these come from a model missing from a `VersionedSchema`, a missing relationship inverse, or an untested upgrade path, not from SwiftData itself.
+Systematic troubleshooting for SwiftData migration failures: schema version mismatches, relationship errors, data loss, and migrations that pass in the Simulator but crash on a device. Common causes are a model missing from a `VersionedSchema`, a new property without a declared default, and an untested upgrade path.
 
 ## Symptoms This Diagnoses
 
@@ -15,7 +15,7 @@ Use when you're experiencing:
 - App crashes on launch after a schema change
 - "Expected only Arrays for Relationships" error
 - "The model used to open the store is incompatible"
-- "Failed to fulfill faulting for [relationship]"
+- "CoreData could not fulfill a fault for ..."
 - Migration works in the Simulator but crashes on a device
 - Data exists before migration and is gone after
 - Relationships broken after migration (`nil` where they shouldn't be)
@@ -37,9 +37,9 @@ Your assistant guides you through three steps.
 
 | Error Message | Root Cause |
 |---------------|------------|
-| "Expected only Arrays for Relationships" | Missing inverse on many-to-many |
+| "Expected only Arrays for Relationships" | New property of the type named at the end of the message has no declared default, or `willMigrate` creates a new-version model |
 | "incompatible model" | Schema version mismatch |
-| "Failed to fulfill faulting" | Relationship not prefetched |
+| "could not fulfill a fault" | A held object's row was deleted |
 | Simulator works, device crashes | Untested migration path |
 | Data gone after migration | Transformation in `didMigrate` instead of `willMigrate` |
 
@@ -49,33 +49,40 @@ Before changing code:
 1. Verify that every model, even an unchanged one, is listed in `VersionedSchema.models`
 2. Check that the migration plan lists every schema version in order, with a stage for each transition
 3. Check that the container uses the latest schema and registers the migration plan
-4. Verify relationship inverses on both sides
-5. Enable SwiftData debug logging with the `-com.apple.coredata.swiftdata.debug 1` launch argument, and read the SQL in the console
+4. Check that new non-optional properties declare a default, and that each relationship states `inverse:` on at most one side
+5. Enable SQL logging with the `-com.apple.CoreData.SQLDebug 1` launch argument, and read the SQL in the console
 
 ### Step 3: Apply Targeted Fix
 
 Your assistant applies the matching pattern:
-- **Pattern 1** – Relationship inverse fixes
+- **Pattern 1** – Declared defaults and one-sided inverses
 - **Pattern 2** – Schema version mismatch
 - **Pattern 3** – Data loss from `willMigrate` and `didMigrate` misuse
 - **Pattern 4** – Real device testing of the upgrade path
-- **Pattern 5** – Relationship prefetching
+- **Pattern 5** – Relationship prefetching for slow migrations
 
 ## Key Diagnostic Patterns
 
-### Many-to-Many Relationships
+### New Properties
 
 ```swift
-// ❌ Missing inverse causes "Expected only Arrays"
-var tags: [Tag] = []
+// ❌ Default exists only in init, so existing rows have no value
+var summary: String
 
-// ✅ Explicit inverse, declared on both sides
+// ✅ Default is part of the schema
+var summary: String = ""
+```
+
+### Many-to-Many Relationships
+
+SwiftData discovers most inverses itself. If you state one, put it on a single side: `inverse:` on both sides doesn't compile.
+
+```swift
 // In Note:
 @Relationship(deleteRule: .nullify, inverse: \Tag.notes)
 var tags: [Tag] = []
 
 // In Tag:
-@Relationship(deleteRule: .nullify, inverse: \Note.tags)
 var notes: [Note] = []
 ```
 
@@ -89,19 +96,20 @@ enum MigrationPlan: SchemaMigrationPlan {
 }
 ```
 
-### Simulator vs Device
+### Clean Install vs Upgrade
 
-The Simulator deletes the database on each rebuild, which hides schema mismatches. A real device keeps its database and crashes immediately on a mismatch, so **always test migrations on a real device with real data before shipping**: install the old version, create data, then install the new version over it.
+A migration runs only when the app opens a store that an older version wrote. Deleting the app or erasing the Simulator removes that store, so the new build starts fresh and the migration never runs. **Always test the upgrade on a real device with realistic data before shipping**: install the old version, create data, then install the new version over it.
 
 ## Quick Reference
 
 | Error | Fix | Time |
 |-------|-----|------|
-| "Expected only Arrays" | Add `@Relationship(inverse:)` | 2 min |
+| "Expected only Arrays", new property has no declared default | Declare a default on the new property | 2 min |
+| "Expected only Arrays", `willMigrate` creates new-version models | Use new-version models only in `didMigrate` | 5 min |
 | "incompatible model" | Add the missing version to `schemas` | 2 min |
 | Crash after a schema change | Include every model in `models` | 2 min |
-| "Failed to fulfill faulting" | Add `relationshipKeyPathsForPrefetching` | 3 min |
-| Relationships `nil` after migration | Fix the `@Relationship(inverse:)` key path | 3 min |
+| "could not fulfill a fault" | Stop using the object after its delete is saved, then refetch | 5 min |
+| Relationships `nil` after migration | Add `originalName:` if renamed, or fix the `inverse:` key path | 3 min |
 | Data lost after migration | Move the logic from `didMigrate` to `willMigrate` | 5 min |
 | Device crash only | Test on a real device | 15 min |
 

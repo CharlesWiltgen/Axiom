@@ -3,9 +3,9 @@
 
 ## Overview
 
-**Core principle** 90% of file storage problems stem from choosing the wrong storage location, misunderstanding file protection levels, or missing backup exclusions—not iOS file system bugs.
+**Core principle** File storage problems usually stem from choosing the wrong storage location, misunderstanding file protection levels, or missing backup exclusions—not iOS file system bugs.
 
-The iOS file system is battle-tested across millions of apps and devices. If your files are disappearing, becoming inaccessible, or causing backup issues, the problem is almost always in storage location choice or protection configuration.
+If your files are disappearing, becoming inaccessible, or causing backup issues, the problem is almost always in storage location choice or protection configuration.
 
 ## Red Flags — Suspect File Storage Issue
 
@@ -19,13 +19,12 @@ If you see ANY of these:
 - Background tasks can't access files
 
 ❌ **FORBIDDEN** "iOS deleted my files, the file system is broken"
-- iOS file system handles billions of files daily across all apps
 - System behavior is documented and predictable
-- 99% of issues are location/protection mismatches
+- Rule out a location or protection mismatch first
 
 ### Red Flag — `isExcludedFromBackup` on user-created content = permanent data loss
 
-**NEVER set `isExcludedFromBackup = true` on anything the user created or can't get back.** Exclusion means it is NOT in iCloud/iTunes backups. If there is also no cloud sync, the data is gone forever on device replacement, restore, or "Erase All Content". Exclusion is correct ONLY for re-downloadable/regenerable content (caches, downloaded media). The reflex of "exclude it to shrink the backup" is how apps silently destroy user data.
+**NEVER set `isExcludedFromBackup = true` on anything the user created or can't get back.** Exclusion lets the system leave it out of iCloud and computer backups. If there is also no cloud sync, the data is gone forever on device replacement, restore, or "Erase All Content". Exclusion is correct ONLY for re-downloadable/regenerable content (caches, downloaded media). The reflex of "exclude it to shrink the backup" is how apps silently destroy user data.
 
 ### Red Flag — Caches are purged while your app is not running
 
@@ -91,7 +90,7 @@ func diagnoseFileState(_ url: URL) {
 Files missing? → Check where stored
 
 ├─ Disappeared after device restart
-│   ├─ Was in tmp/? → EXPECTED (tmp/ purged on reboot)
+│   ├─ Was in tmp/? → EXPECTED (the system can purge tmp/ whenever the app is not running)
 │   │   → FIX: Move to Caches/ or Application Support/
 │   │
 │   ├─ Was in Caches/? → System purged (storage pressure)
@@ -125,7 +124,7 @@ Can't access file?
 │   │   └─ .complete protection? → Wait for unlock
 │   │       → FIX: Use .completeUntilFirstUserAuthentication
 │   │
-│   └─ Background task accessing? → .complete blocks background
+│   └─ Background task accessing? → .complete blocks it while the device is locked
 │       → FIX: Change to .completeUntilFirstUserAuthentication
 │
 ├─ File exists but read returns empty/nil
@@ -211,8 +210,10 @@ func loadCachedImage(url: URL) async throws -> UIImage {
 
     // Cache miss - re-download
     let (data, _) = try await URLSession.shared.data(from: url)
-    try data.write(to: cacheURL)
-    return UIImage(data: data)!
+    // An error page is data too: decode before caching, and never force-unwrap
+    guard let image = UIImage(data: data) else { throw URLError(.cannotDecodeContentData) }
+    try data.write(to: cacheURL, options: .atomic)
+    return image
 }
 ```
 
@@ -238,7 +239,7 @@ try data.write(
 
 ### Pattern 4: Backup Bloat from Downloaded Content
 
-**Symptom**: App backup >1 GB, app rejected or users complain
+**Symptom**: App backup >1 GB, users complain
 
 **Cause**: Downloaded content in Documents/ or not marked excluded
 
@@ -305,13 +306,13 @@ try url.setResourceValues(values)
 try data.write(to: fileURL, options: .atomic)
 ```
 
-### Pattern 7: Disk-Full Crash From an Unhandled Write
+### Pattern 7: Disk-Full Failure From an Unhandled Write
 
-**Symptom**: App crashes when saving a large download on a near-full device; users on 16/32 GB devices hit it constantly.
+**Symptom**: App crashes or silently loses the file when saving a large download on a near-full device.
 
-**Cause**: `Data.write` throws `NSFileWriteOutOfSpaceError` when the volume is full. An unhandled throw becomes a crash. Pre-checking with raw `volumeAvailableCapacityKey` is also wrong — it reports too little, because it ignores space the system can reclaim by purging caches and offloaded content.
+**Cause**: `Data.write` throws `NSFileWriteOutOfSpaceError` when the volume is full. `try!` turns that into a crash and `try?` into silent data loss. Pre-checking with raw `volumeAvailableCapacityKey` is also wrong — it reports too little, because it ignores space the system can reclaim by purging caches and offloaded content.
 
-**Fix**: Check `volumeAvailableCapacityForImportantUsage` (purgeable-aware → the realistic number iOS will actually give you), AND still handle the out-of-space error, because capacity can change between check and write.
+**Fix**: For replaceable content such as downloads, check `volumeAvailableCapacityForImportantUsage` (counts purgeable space; iOS and macOS, not watchOS or tvOS), AND still handle the out-of-space error, because capacity can change between check and write. For irreplaceable content, skip the check: Apple's header says to always attempt the save and handle the failure.
 ```swift
 func canStore(bytes needed: Int64, at directory: URL) throws -> Bool {
     // Query the destination directory, not the file you have not written yet —
@@ -360,7 +361,7 @@ do {
    - Did app container path change?
    - Did we migrate data from old location?
 
-**ROOT CAUSES** (90% of cases):
+**LIKELY ROOT CAUSES**:
 - Photos in Caches/ (purged under storage pressure)
 - Photos excluded from backup + no cloud sync
 - Migration code missing after major iOS update

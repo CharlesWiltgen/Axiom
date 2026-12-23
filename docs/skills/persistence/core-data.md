@@ -5,7 +5,7 @@ Core Data stack setup, concurrency patterns, relationship modeling, and migratio
 ## When to Use
 
 - Need public CloudKit database (SwiftData is private-only)
-- Need custom migration logic
+- Need mapping models or entity migration policies
 - Maintaining existing Core Data codebase
 - Need advanced features not in SwiftData
 
@@ -13,7 +13,7 @@ Core Data stack setup, concurrency patterns, relationship modeling, and migratio
 
 ### Core Data vs SwiftData Decision
 - **SwiftData** – New apps, simpler API, Swift-native
-- **Core Data** – Features SwiftData lacks (public CloudKit database, custom migration logic), existing codebases
+- **Core Data** – Features SwiftData lacks (public CloudKit database, mapping models), existing codebases
 
 ### The Golden Rule
 **NEVER pass NSManagedObject across threads.** Pass objectID instead.
@@ -47,7 +47,7 @@ try await bgContext.perform {
 
 // Pass objectID across threads, not the object
 let userID = user.objectID
-Task.detached {
+await bgContext.perform {
     let user = bgContext.object(with: userID)
 }
 ```
@@ -59,7 +59,7 @@ Task.detached {
 | Singleton context | Concurrency crashes | Context per operation |
 | Passing objects across threads | Thread-confinement violation | Pass objectID |
 | Fetching in view body | Repeated fetches | Use @FetchRequest |
-| No merge policy | Conflicts crash | Set mergePolicy |
+| No merge policy | A conflict makes the save fail | Set mergePolicy |
 | Simulator-only testing | Hides migration issues | Test on real device |
 
 ## Migration Checklist

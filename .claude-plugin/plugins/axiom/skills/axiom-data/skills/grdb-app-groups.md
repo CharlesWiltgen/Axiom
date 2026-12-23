@@ -70,7 +70,7 @@ In `*.entitlements` for each target:
 </array>
 ```
 
-Missing this on any target produces `nil` from the container URL lookup, and the target falls back to its own sandbox — opening a different (empty) database file. This is the most common cause of "widget shows different data."
+Missing this on any iOS target produces `nil` from the container URL lookup. (On macOS the lookup returns a URL even for an invalid group.) Code that then falls back to the target's own sandbox opens a different (empty) database file. This is the most common cause of "widget shows different data."
 
 #### Container URL resolution
 
@@ -102,11 +102,11 @@ This also makes it easier to apply Data Protection to all three files in one pla
 
 #### Use `DatabasePool`, not `DatabaseQueue`
 
-`DatabasePool` is the only correct choice for multi-process sharing. It enables WAL automatically and supports concurrent reads while a writer holds the write transaction. A `DatabaseQueue` with explicit `journal_mode = WAL` is functional but serializes every operation in the current process, and the `grdb-performance-auditor` agent flags a `DatabaseQueue` used for an app-group container **without** explicit `journal_mode = WAL` in `prepareDatabase` as CRITICAL/HIGH. Use `DatabasePool`.
+`DatabasePool` is GRDB's recommended choice for multi-process sharing. It enables WAL automatically and supports concurrent reads while a writer holds the write transaction. A `DatabaseQueue` with `config.journalMode = .wal` also works, but serializes every operation in the current process. A `DatabaseQueue` on an app-group container without WAL is a defect: a write in one process locks out reads in every other. Use `DatabasePool`.
 
 #### Persistent WAL is non-negotiable
 
-iOS read-only processes (and locked-device scenarios) cannot open a database whose WAL file has been "checkpointed and unlinked" by another connection. The fix is to tell SQLite to keep the WAL file around persistently using `SQLITE_FCNTL_PERSIST_WAL`.
+A read-only connection can fail with `SQLITE_CANTOPEN` when the `-wal` and `-shm` files are missing, and SQLite may delete them when the last connection closes. The fix is to tell SQLite to keep the WAL file around persistently using `SQLITE_FCNTL_PERSIST_WAL`.
 
 ```swift
 import GRDB
@@ -120,12 +120,15 @@ config.busyMode = .timeout(5)
 
 config.prepareDatabase { db in
     // Keep -wal and -shm files on disk so read-only processes can attach.
-    var flag: CInt = 1
-    let code = withUnsafeMutablePointer(to: &flag) { ptr -> CInt in
-        sqlite3_file_control(db.sqliteConnection, nil, SQLITE_FCNTL_PERSIST_WAL, ptr)
-    }
-    guard code == SQLITE_OK else {
-        throw DatabaseError(resultCode: ResultCode(rawValue: code))
+    // The block also runs on DatabasePool's read-only readers; skip those.
+    if !db.configuration.readonly {
+        var flag: CInt = 1
+        let code = withUnsafeMutablePointer(to: &flag) { ptr -> CInt in
+            sqlite3_file_control(db.sqliteConnection, nil, SQLITE_FCNTL_PERSIST_WAL, ptr)
+        }
+        guard code == SQLITE_OK else {
+            throw DatabaseError(resultCode: ResultCode(rawValue: code))
+        }
     }
 
     // NORMAL — not EXCLUSIVE. EXCLUSIVE would lock out every other process.
@@ -135,7 +138,7 @@ config.prepareDatabase { db in
 
 #### `locking_mode = NORMAL` (never `EXCLUSIVE`)
 
-`EXCLUSIVE` is a performance optimization for single-process apps that hold the database open for their entire lifetime. It claims the lock and never releases it. A second process can still *open* the database, but its statements fail with `SQLITE_BUSY` — indefinitely, not on a timeout. For shared databases this PRAGMA is forbidden.
+`EXCLUSIVE` is a performance optimization for single-process apps that hold the database open for their entire lifetime. It claims the lock and never releases it. Every statement in a second process then fails with `SQLITE_BUSY`, and a busy timeout only delays the error. GRDB's own open fails too, because it reads the schema. For shared databases this PRAGMA is forbidden.
 
 #### `busyMode = .timeout(5)`
 
@@ -155,7 +158,7 @@ Shared DBs especially benefit from `PRAGMA optimize` discipline: widget and exte
 
 ## 4 — Data Protection
 
-iOS encrypts files in the App Group container according to a per-file Data Protection class. SQLite uses three files — `.db`, `.db-wal`, and `.db-shm` — and **all three must have the same protection class**. A mismatch produces `SQLITE_IOERR` (error code 10) when the locked-device process tries to read.
+iOS encrypts files in the App Group container according to a per-file Data Protection class. SQLite uses three files — `.db`, `.db-wal`, and `.db-shm` — and **all three must have the same protection class**, because a reader needs all of them. If any is inaccessible while the device is locked, GRDB documents `SQLITE_IOERR` (10) or `SQLITE_AUTH` (23).
 
 #### Four protection classes
 
@@ -168,7 +171,7 @@ iOS encrypts files in the App Group container according to a per-file Data Prote
 
 #### An explicit `.complete` breaks widgets
 
-The platform default is `.completeUntilFirstUserAuthentication`, so a widget reads the shared database while the device is locked, and works out of the box. `.complete` is an opt-in — per-file attributes or the Data Protection entitlement — and then the widget works only until the user auto-locks the device. From then on every query returns `SQLITE_IOERR`, the widget shows a blank state, and the user thinks the app is broken.
+The platform default is `.completeUntilFirstUserAuthentication`, so a widget reads the shared database while the device is locked, and works out of the box. `.complete` is an opt-in — per-file attributes or the Data Protection entitlement — and then the widget works only until the user auto-locks the device. From then on queries fail with `SQLITE_IOERR` or `SQLITE_AUTH`, the widget shows a blank state, and the user thinks the app is broken.
 
 #### Use `.completeUntilFirstUserAuthentication` for shared databases
 
@@ -189,7 +192,7 @@ for suffix in ["", "-wal", "-shm"] {
 
 A fifth class, `.completeWhenUserInactive` (not macOS), is declared in the SDK, but Apple documents no access rule for it. For app-group sharing with widgets, `.completeUntilFirstUserAuthentication` remains the right choice.
 
-Apply this **at first open, and again after any migration that recreates files** (e.g., a `VACUUM INTO` migration). Migrations that drop and recreate the WAL file lose the protection attribute and silently fall back to the platform default (`.completeUntilFirstUserAuthentication`), so re-apply whatever class the app requires.
+Apply this **at first open, and again after anything that recreates the files** (e.g., a `VACUUM INTO` migration): the attribute belongs to the file, not the path. GRDB also suggests protecting the dedicated directory, to cover all database files in one shot.
 
 #### `.complete` is correct for sensitive data — but then no widget access
 
@@ -199,7 +202,7 @@ If your data classification genuinely requires `.complete` (health records, fina
 
 #### What is `0xDEAD10CC`?
 
-When iOS suspends an app, the OS waits a few seconds for in-flight work to wind down. If the app is still holding a SQLite file lock when the suspension watchdog fires, iOS terminates the process. The crash log records `Termination Reason: Namespace RUNNINGBOARD, Code 0xdead10cc` ("dead lock"; some reports print the decimal `3735883980`) — the code lives in that field, not in `Exception Type`, which reads `EXC_CRASH (SIGKILL)`.
+If the app is still holding a SQLite file lock when iOS suspends it, iOS terminates the process. The crash log records `Termination Reason: Namespace RUNNINGBOARD, Code 0xdead10cc` ("dead lock"; some reports print the decimal `3735883980`) — the code lives in that field, not in `Exception Type`, which reads `EXC_CRASH (SIGKILL)`.
 
 This is invisible in development because the debugger prevents suspension. It manifests in TestFlight, App Review, and production — exactly when you can't debug it.
 
@@ -258,6 +261,8 @@ var body: some Scene {
 
 When GRDB receives `suspendNotification`, it aborts in-flight write transactions and refuses new ones, so the process is not sitting on a write lock when the OS suspends it. When it receives `resumeNotification`, it un-suspends and lets writes proceed again.
 
+If the app uses background modes, post `resumeNotification` from every background callback that uses the database, and `suspendNotification` again before the app is suspended. Otherwise background writes fail with "Database is suspended".
+
 ##### Part 3: Catch the interrupt at call sites
 
 While suspended, GRDB refuses new write transactions: `DatabaseError` with `resultCode == .SQLITE_ABORT` (4) and the message "Database is suspended", or `.SQLITE_INTERRUPT` (9) when a statement that was already running gets aborted. Reads keep being served in WAL mode (which §3 mandates); in delete-journal mode suspension blocks them too. Neither error is a failure — they mean "try again when the app is active."
@@ -278,17 +283,17 @@ do {
 
 The catch belongs on the write path first: a read issued while suspended in WAL mode succeeds rather than throwing, so a retry around it never fires.
 
-For `ValueObservation`, the publisher automatically resumes when the resume notification fires — but you must still handle the interim period in your view.
+For `ValueObservation`, suspension itself doesn't cancel an active observation: it notifies again on the first commit after the resume. An observation that reports an error has stopped, though, and nothing restarts it — start it again.
 
 #### Anti-rationalization
 
-"The app works fine in dev. We can ship it and watch the crash reports." No. Development never triggers the suspension watchdog because the debugger keeps the process alive. `0xDEAD10CC` only appears in TestFlight, App Review, and production. By the time you see crash reports, real users are affected.
+"The app works fine in dev. We can ship it and watch the crash reports." No. An app attached to the debugger is never suspended. `0xDEAD10CC` only appears without one: TestFlight, App Review, and production. By the time you see crash reports, real users are affected.
 
 This step is not negotiable. There is no "we'll add it in v1.1" — the v1.0 ship is the v1.0 crash.
 
 ## 6 — File coordination on open
 
-When two processes open the database simultaneously — for example, the app launches at the same moment a widget timeline refresh fires — they race on WAL recovery and migration. Possible outcomes: database corruption, `SQLITE_BUSY` on every operation, or two processes running the same migration twice.
+When two processes open the database simultaneously — for example, the app launches at the same moment a widget timeline refresh fires — they race on database creation and migration. Possible outcomes: `SQLITE_BUSY` during setup, or both processes attempting the same migration, where the second one throws (e.g., "table already exists").
 
 #### Wrap opens in `NSFileCoordinator`
 
@@ -296,7 +301,11 @@ When two processes open the database simultaneously — for example, the app lau
 import Foundation
 import GRDB
 
-func openSharedDatabase(at url: URL, config: Configuration) throws -> DatabasePool {
+func openSharedDatabase(
+    at url: URL,
+    config: Configuration,
+    migrator: DatabaseMigrator
+) throws -> DatabasePool {
     let coordinator = NSFileCoordinator(filePresenter: nil)
     var coordinatorError: NSError?
     var dbPool: DatabasePool?
@@ -308,7 +317,9 @@ func openSharedDatabase(at url: URL, config: Configuration) throws -> DatabasePo
         error: &coordinatorError
     ) { coordinatedURL in
         do {
-            dbPool = try DatabasePool(path: coordinatedURL.path, configuration: config)
+            let pool = try DatabasePool(path: coordinatedURL.path, configuration: config)
+            try migrator.migrate(pool)   // Inside the coordination, or migrations still race
+            dbPool = pool
         } catch {
             dbError = error
         }
@@ -331,7 +342,8 @@ coordinator.coordinate(
     options: .withoutChanges,
     error: &coordinatorError
 ) { coordinatedURL in
-    // open read-only DatabasePool
+    // open DatabasePool with config.readonly = true, then check
+    // migrator.hasCompletedMigrations before reading
 }
 ```
 
@@ -372,7 +384,7 @@ You can scope the tracked region (e.g., specific tables) to avoid posting on eve
 
 #### Reader side
 
-Subscribe via `CFNotificationCenterAddObserver` and re-fetch.
+Subscribe via `CFNotificationCenterAddObserver` and re-fetch. This works in a process that is running. A widget extension isn't continually active, so don't rely on it to receive notifications: when the app is the writer, call `WidgetCenter.shared.reloadTimelines(ofKind:)` from the app.
 
 ```swift
 let center = CFNotificationCenterGetDarwinNotifyCenter()
@@ -405,7 +417,7 @@ Even with `busy_timeout = 5000` from §3, under contention you'll still see `SQL
 
 #### Exponential backoff retry
 
-The `Sendable` constraints are load-bearing, not decoration: without them the compiler picks GRDB's *synchronous* `write`, the `await` performs no suspension (`#UnnecessaryEffectMarker`), and GRDB's asynchronous write path is never entered — the retry loop simply occupies its thread from start to finish.
+The `Sendable` constraints are load-bearing, not decoration: without them, in Swift 6 mode, the compiler picks GRDB's *synchronous* `write`, the `await` performs no suspension (`#UnnecessaryEffectMarker`), and GRDB's asynchronous write path is never entered — the retry loop simply occupies its thread from start to finish.
 
 ```swift
 import GRDB
@@ -422,7 +434,7 @@ func writeWithRetry<T: Sendable>(
             return try await dbPool.write(work)
         } catch let error as DatabaseError where error.resultCode == .SQLITE_BUSY {
             if attempt == maxAttempts - 1 { throw error }
-            try await Task.sleep(nanoseconds: delays[attempt])
+            try await Task.sleep(nanoseconds: delays[min(attempt, delays.count - 1)])
         }
     }
 
@@ -432,25 +444,25 @@ func writeWithRetry<T: Sendable>(
 
 #### After max attempts, surface to UI
 
-Beyond three retries (~750 ms total), give up gracefully. Surface a "data sync busy — try again" state to the user rather than spinning indefinitely. A widget should fall back to its last cached snapshot; the app should show a transient banner.
+After three attempts, give up gracefully: with the 5 s busy timeout from §3, that is already about 15 s of waiting. Surface a "data sync busy — try again" state to the user rather than spinning indefinitely. A widget should fall back to its last cached snapshot; the app should show a transient banner.
 
 #### Do not retry inside the write block
 
-Retrying inside a `dbPool.write { }` closure deadlocks — you'd be holding the write transaction while waiting for it. The retry must wrap the entire `write(_:)` call.
+Calling `dbPool.write` again inside a `dbPool.write { }` closure crashes with the fatal error "Database methods are not reentrant". The retry must wrap the entire `write(_:)` call.
 
 ## 9 — Anti-patterns
 
 | Anti-pattern | Symptom | Fix | Section |
 |---|---|---|---|
 | Sharing `.db` without persistent WAL | Widget process can't open the database; `SQLITE_CANTOPEN` | Set `SQLITE_FCNTL_PERSIST_WAL` in `prepareDatabase` | §3 |
-| `FileProtectionType.complete` on shared DB | Widget reads return `SQLITE_IOERR` (10) after device auto-locks | Use `.completeUntilFirstUserAuthentication` | §4 |
+| `FileProtectionType.complete` on shared DB | Widget reads fail with `SQLITE_IOERR` (10) or `SQLITE_AUTH` (23) after device auto-locks | Use `.completeUntilFirstUserAuthentication` | §4 |
 | Missing `observesSuspensionNotifications` | App killed in TestFlight/production with `0xDEAD10CC` in crash logs | Configure GRDB + wire scene lifecycle notifications | §5 |
 | `ValueObservation` for cross-process updates | Widget shows stale data forever; never refreshes when app writes | Add `DatabaseRegionObservation` + Darwin notifications | §7 |
-| `PRAGMA locking_mode = EXCLUSIVE` | Second process opens fine, then every statement fails `SQLITE_BUSY` | Use `locking_mode = NORMAL` | §3 |
-| Skipping `NSFileCoordinator` on open | Migration races on first multi-process launch; possible corruption | Wrap opens in coordinator | §6 |
-| `DatabaseQueue` instead of `DatabasePool` | All operations serialize across the whole process — widget reads block during app writes | Use `DatabasePool` | §3 |
+| `PRAGMA locking_mode = EXCLUSIVE` | Every statement in a second process, including GRDB's open, fails `SQLITE_BUSY` | Use `locking_mode = NORMAL` | §3 |
+| Skipping `NSFileCoordinator` on open | Migration races on first multi-process launch | Wrap opens and migrations in coordinator | §6 |
+| `DatabaseQueue` without WAL | Widget reads hit `SQLITE_BUSY` during app writes, and all operations in each process serialize | Use `DatabasePool` | §3 |
 | App Group entitlement on app only, not widget | Widget reads its own empty sandbox database | Add entitlement to every target | §2 |
-| Database at App Group container root | `-wal`/`-shm` sidecars collide with other shared files; protection attributes inconsistent | Use a dedicated subdirectory | §2 |
+| Database at App Group container root | `-wal`/`-shm` sidecars mix with other shared files; protection attributes inconsistent | Use a dedicated subdirectory | §2 |
 | Treating `SQLITE_BUSY` as fatal | One-time contention crashes the widget | Exponential backoff retry | §8 |
 | Treating `SQLITE_INTERRUPT` as failure | Spurious errors during app suspension | Recognize interrupt as "retry on resume" | §5 |
 | "It works in dev, ship it" | Production crashes invisible in development | Test on a real device with the debugger detached | §5 |
@@ -459,6 +471,6 @@ Retrying inside a `dbPool.write { }` closure deadlocks — you'd be holding the 
 
 ## Resources
 
-**Docs**: github.com/groue/GRDB.swift Documentation/DatabaseSharing.md, sosumi.ai/documentation/xcode/configuring-app-groups, sosumi.ai/documentation/foundation/fileprotectiontype, sosumi.ai/documentation/foundation/nsfilecoordinator
+**Docs**: github.com/groue/GRDB.swift GRDB/Documentation.docc/DatabaseSharing.md, sosumi.ai/documentation/xcode/configuring-app-groups, sosumi.ai/documentation/foundation/fileprotectiontype, sosumi.ai/documentation/foundation/nsfilecoordinator
 
 **Skills**: grdb, grdb-performance, sqlite-fts-ref, storage, icloud-drive-ref

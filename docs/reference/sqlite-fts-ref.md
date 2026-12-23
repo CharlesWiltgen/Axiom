@@ -108,9 +108,9 @@ try db.create(virtualTable: "book_ft", using: FTS5()) { t in
 extension String {
     var fts5Normalized: String {
         precomposedStringWithCompatibilityMapping              // NFKC (ligatures)
+            // For language-specific transliteration (e.g., ü→ue, ß→ss for German),
+            // apply your own replacement table here, before the diacritics are stripped.
             .applyingTransform(.stripDiacritics, reverse: false) ?? self
-        // For language-specific transliteration (e.g., ü→ue, ß→ss for German),
-        // maintain your own replacement table and apply it here.
     }
 }
 

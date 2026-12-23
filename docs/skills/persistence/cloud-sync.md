@@ -24,14 +24,16 @@ Choosing between CloudKit and iCloud Drive, implementing reliable offline-first 
 - Show sync state indicators (synced/pending/conflict/offline)
 
 ### Conflict Resolution Strategies
-1. **Last-Writer-Wins** – Simplest, accept server version
+1. **Server Wins** – Simplest, accept the server version
 2. **Merge** – Combine changes from both versions
 3. **User Choice** – Present conflict for critical data
 
 ### Three Modern Approaches (CloudKit)
-1. **SwiftData + CloudKit** – Easiest, automatic
-2. **CKSyncEngine** – Custom persistence
-3. **Raw CloudKit APIs** – Maximum control
+1. **SwiftData + CloudKit** – Easiest, automatic, private database only
+2. **CKSyncEngine** – Custom persistence, private and shared databases
+3. **Raw CloudKit APIs** – Maximum control, and the only choice of the three for the public database
+
+A Core Data app has a fourth choice: `NSPersistentCloudKitContainer` mirrors its store to CloudKit, including the public and shared databases.
 
 ## Quick Reference
 
@@ -66,5 +68,4 @@ func fetch() async throws -> [Item] {
 
 ## Resources
 
-- [WWDC 2023: Build better document-based apps](https://developer.apple.com/videos/play/wwdc2023/10034/)
 - [WWDC 2023: Meet CKSyncEngine](https://developer.apple.com/videos/play/wwdc2023/10188/)

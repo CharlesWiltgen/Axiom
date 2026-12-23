@@ -37,7 +37,7 @@ These are real questions developers ask that this skill is designed to answer:
 ❌ **NEVER modify shipped migrations** (create new one instead) — the one sanctioned rewrite is GRDB's `merging:` (see Merging Old Migrations)
 ❌ **NEVER drop a table before copying its rows** into the replacement — the rebuild order is create new → copy → drop old → rename, and it is the supported way to add NOT NULL, CHECK and FOREIGN KEY constraints
 ❌ **NEVER add NOT NULL column** without DEFAULT value
-❌ **NEVER delete columns** without retiring them in code first — `DROP COLUMN` has existed since SQLite 3.35.0, but it refuses a column that is a PRIMARY KEY, UNIQUE, indexed, named in a partial index's WHERE, used in a foreign key, named in another column's or the table's CHECK, or used in a generated column, trigger or view, and the data is gone for that release either way
+❌ **NEVER delete columns** without retiring them in code first — `DROP COLUMN` has existed since SQLite 3.35.0, but it refuses a column that is a PRIMARY KEY, UNIQUE, indexed, named in a partial index's WHERE, used in a table-level `FOREIGN KEY`, named in another column's or the table's CHECK, or used in a generated column. A trigger or view that uses the column blocks the drop only when `PRAGMA legacy_alter_table` is off; Apple's SQLite has it on, so the drop succeeds and the trigger or view fails later. The dropped data is gone either way
 
 #### If you're tempted to do any of these, STOP and use the safe patterns below.
 
@@ -136,7 +136,7 @@ func migration00X_ChangeColumnType() throws {
 
 ### Adding Foreign Key Constraint
 
-SQLite's `ALTER TABLE` has no `ADD CONSTRAINT`, so a constraint can't be attached to a column that already exists.
+SQLite's `ALTER TABLE` can't add a `FOREIGN KEY` or `UNIQUE` constraint to a column that already exists. SQLite 3.53.0 added `ADD CONSTRAINT … CHECK (…)` and `ALTER COLUMN … SET NOT NULL`, but OS 26 ships 3.51.0, so at the OS 26 floor those need the rebuild below too.
 
 **When the relationship lives in a new column, add it with its constraint.** `ADD COLUMN … REFERENCES` declares a foreign key SQLite enforces like any other, with no rebuild. With foreign keys on, SQLite requires the new column to default to NULL, so it starts with no orphans; fill it with an `UPDATE`, which the constraint then checks. Rows with no match keep `NULL`.
 
@@ -203,6 +203,7 @@ INSERT INTO new_tracks (id, album_id)
     SELECT t.id, a.id FROM tracks t LEFT JOIN albums a ON a.title = t.album_name;
 DROP TABLE tracks;
 ALTER TABLE new_tracks RENAME TO tracks;
+-- DROP TABLE also deleted the indexes and triggers on tracks: recreate them here
 PRAGMA foreign_key_check;   -- one row per violation; abort before COMMIT if any
 COMMIT;
 PRAGMA foreign_keys = ON;
@@ -210,7 +211,7 @@ PRAGMA foreign_keys = ON;
 
 Carry every column you're keeping in the `INSERT … SELECT` — whatever it leaves out is gone once `DROP TABLE` runs — and compare the row count before and after.
 
-In a GRDB `registerMigration`, run only the `CREATE` / `INSERT` / `DROP` / `ALTER … RENAME` statements. The migrator already owns the transaction, so a second `BEGIN` fails, and its default `foreignKeyChecks: .deferred` runs the migration with foreign keys off and checks them right before committing.
+In a GRDB `registerMigration`, run only the `CREATE` / `INSERT` / `DROP` / `ALTER … RENAME` statements and the index and trigger recreation. The migrator already owns the transaction, so a second `BEGIN` fails, and its default `foreignKeyChecks: .deferred` runs the migration with foreign keys off and checks them right before committing.
 
 Enforcement is a connection setting, not a schema property: `PRAGMA foreign_keys = ON`, which GRDB sets by default — `Configuration.foreignKeysEnabled` defaults to `true`. Declared but unenforced is the one outcome worth avoiding.
 
@@ -632,7 +633,7 @@ enum MyAppMigrationPlan: SchemaMigrationPlan {
 
 ## Real-World Impact
 
-**Before** Developer adds NOT NULL column → migration fails for 50% of users → emergency rollback → data inconsistency
+**Before** Developer adds NOT NULL column → migration fails for every user whose table has rows → emergency rollback → data inconsistency
 
 **After** Developer adds nullable column → tests both paths → smooth deployment → backfills data in v2
 
