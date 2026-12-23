@@ -38,7 +38,7 @@ Symptoms that indicate keychain-specific issues:
 |----------------|--------------|-----------|
 | "The wrapper handles it" | Wrappers hide uniqueness constraints. When errSecDuplicateItem happens, you can't debug what you can't see. You end up reading the wrapper source. | 30+ min unwrapping the wrapper |
 | "I'll just delete and re-add" | Loses item metadata and invalidates persistent references, and if the delete query is broader than intended, silently deletes other items too. | 1-2 hours debugging missing credentials |
-| "UserDefaults is fine for this one token" | UserDefaults is stored unencrypted, included in device backups, and readable via backup extraction. One security audit catches it. | Hours migrating to keychain later |
+| "UserDefaults is fine for this one token" | UserDefaults is a plist with no encryption beyond the device's file protection, included in device backups, and readable via backup extraction. One security audit catches it. | Hours migrating to keychain later |
 | "errSecItemNotFound means it's not there" | It means your query didn't match. The item may exist with different attributes than you're searching for. Dump all items to check. | 30-60 min rewriting add logic when the item already exists |
 | "I'll fix the keychain code after launch" | Keychain bugs are silent data loss. Users lose credentials after an update, can't log in, and have no recovery path. You find out from 1-star reviews. | Days of emergency patches + user trust damage |
 

@@ -17,10 +17,10 @@ iOS Data Protection provides hardware-accelerated file encryption tied to device
 - **Encrypted**: Always
 - **Accessible**: Only while unlocked
 - **Use For**: Sensitive data (health, financial)
-- **Background Access**: ❌ No
+- **Background Access**: Only while the device is unlocked
 
 ### .completeUnlessOpen
-- **Encrypted**: When file closed
+- **Encrypted**: Always
 - **Accessible**: While unlocked, or while already open
 - **Use For**: Large downloads, videos
 - **Background Access**: ✅ If already open, or to create a new file
@@ -28,13 +28,13 @@ iOS Data Protection provides hardware-accelerated file encryption tied to device
 ### .completeUntilFirstUserAuthentication
 - **Encrypted**: Always
 - **Accessible**: After first unlock following boot
-- **Use For**: Most app data (recommended default)
+- **Use For**: Most app data (already the default)
 - **Background Access**: ✅ Yes
 
 ### .none
 - **Encrypted**: Always, but the key isn't protected by the passcode
 - **Accessible**: Always
-- **Use For**: Public caches only
+- **Use For**: Non-sensitive files your code must read before the first unlock after a restart
 - **Background Access**: ✅ Yes
 
 ## Common Patterns
@@ -57,7 +57,7 @@ try FileManager.default.setAttributes(
 ### Handle Background Access
 
 ```swift
-// ❌ WRONG: .complete blocks background
+// ❌ WRONG: .complete files can't be opened while the device is locked
 try data.write(to: url, options: .completeFileProtection)
 // Background task fails when locked
 
@@ -73,7 +73,7 @@ try data.write(
 | Use Case | Recommended | Why |
 |----------|-------------|-----|
 | Passwords, tokens | **Keychain** | Designed for small secrets |
-| Files >1 KB | **File Protection** | Efficient for large data |
+| Large data | **File Protection** | Efficient for large data |
 | User documents | **File Protection** | Natural file storage |
 
 ## Use This Skill When

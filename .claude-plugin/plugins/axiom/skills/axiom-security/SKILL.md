@@ -89,10 +89,10 @@ digraph security {
 **security vs axiom-build**: When build fails with signing errors:
 - Code signing errors (certificate, profile, entitlement) → **use security**
 - Environment issues (Xcode version, simulator, Derived Data) → **use axiom-build**
-- If unsure, check the error message: `CODESIGN`, `ITMS-90xxx`, `errSec` → **security**
+- If unsure, check the error message: `CodeSign`, `errSec`, or a signing `ITMS-90xxx` code such as 90035, 90046 or 90161 → **security**. Many other `ITMS-90xxx` codes are Info.plist, icon or version problems → **use shipping**
 
 **security vs shipping**: When preparing for App Store:
-- Privacy manifests, submission checklists, rejections → **use shipping**
+- Privacy manifest requirements for submission, submission checklists, rejections → **use shipping** (writing the manifest → axiom-integration)
 - Code signing for distribution, certificate management → **use security**
 
 **security vs axiom-data**: When storing sensitive data:
@@ -119,7 +119,7 @@ digraph security {
 - Item class attributes, uniqueness constraint rules
 - kSecAttrAccessible levels and when each applies
 - Access control flags, biometric integration
-- Complete error code reference
+- Common `OSStatus` error codes and their causes
 
 **Keychain Diagnostics** (`skills/keychain-diag.md`):
 - errSecDuplicateItem from unexpected uniqueness constraints
@@ -207,10 +207,10 @@ digraph security {
 
 | Thought | Reality |
 |---------|---------|
-| "I'll store the token in UserDefaults for now" | UserDefaults is stored unencrypted on disk and included in device backups. Keychain takes 10 lines. `skills/keychain.md` shows the pattern. |
+| "I'll store the token in UserDefaults for now" | UserDefaults is a plist with no encryption beyond the device's file protection, and device backups include it. Keychain takes 10 lines. `skills/keychain.md` shows the pattern. |
 | "My app doesn't need encryption" | If you store any user data at rest, iOS file protection is free. `skills/file-protection-ref.md` covers protection levels. |
-| "CommonCrypto works fine, no need to migrate" | CommonCrypto is C API with manual memory management and no compile-time safety. CryptoKit prevents buffer overflows and key misuse. |
-| "I'll just use automatic signing" | Automatic signing works until CI, team scaling, or capability changes break it. Understand manual signing before you need it. `skills/code-signing.md` covers both. |
+| "CommonCrypto works fine, no need to migrate" | CommonCrypto is C API with manual memory management and no compile-time safety. CryptoKit frees you from managing raw pointers and overwrites sensitive data on deallocation. |
+| "I'll just use automatic signing" | Automatic signing handles capability changes, but Xcode picks the profile, and CI needs Xcode Cloud or an App Store Connect API key. Know when manual signing fits better before you need it. `skills/code-signing.md` covers both. |
 | "Passkeys are too new, passwords are fine" | Passkeys are phishing-resistant and supported on iOS, iPadOS, macOS, tvOS and visionOS (not watchOS), plus Android and Windows. The migration path supports both simultaneously. `skills/passkeys.md` shows combined flows. |
 | "I'll regenerate all certificates to fix this" | Starting over means revoking the old certs, which breaks signing for every teammate and CI job that uses them. Diagnose first. `skills/code-signing-diag.md` has the diagnostic flow. |
 | "App Attest is overkill for my app" | If your app has any server-verified purchase, promotion, or competitive feature, tampered clients will exploit it. `skills/app-attest.md` covers gradual rollout. |

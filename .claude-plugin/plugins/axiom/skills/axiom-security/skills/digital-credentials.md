@@ -27,8 +27,8 @@ The four roles use different frameworks, entitlements, and platforms.
 
 | You are building | API | Platforms | Entitlement |
 |---|---|---|---|
-| An app that verifies the user's ID | PassKit `PKIdentityAuthorizationController`, `VerifyIdentityWithWalletButton` | iOS, iPadOS; Apple's pages also list Mac Catalyst; compiles for Mac Catalyst and visionOS; unavailable on macOS | `com.apple.developer.in-app-identity-presentment` + `.merchant-identifiers` (granted by request) |
-| A website that verifies IDs | JavaScript `navigator.credentials.get` + your server; no Swift | Safari on iPhone, iPad, and Mac; a person can also present from another device on the same iCloud account | none in the app; Wallet requires a request-signing certificate from Apple Business Connect |
+| An app that verifies the user's ID | PassKit `PKIdentityAuthorizationController`, `VerifyIdentityWithWalletButton` | Works only on iPhone: Apple says it "returns an error if you access it on iPad". Compiles for iPadOS, Mac Catalyst and visionOS too; unavailable on macOS | `com.apple.developer.in-app-identity-presentment` + `.merchant-identifiers` (granted by request) |
+| A website that verifies IDs | JavaScript `navigator.credentials.get` + your server; no Swift | Safari on iPhone, iPad, and Mac; a person can also present from another device on the same iCloud account. Browsers on other platforms that support the API show a QR code to scan with an iPhone | none in the app; Wallet requires a request-signing certificate from Apple Business Connect |
 | An app that holds IDs and answers web requests | IdentityDocumentServices + an Identity Document Provider extension (IdentityDocumentServicesUI) | iOS, iPadOS; Apple's pages also list Mac Catalyst, and it compiles there; unavailable on macOS | `com.apple.developer.identity-document-services.document-provider.mobile-document-types`; SD-JWT VCs add `...verifiable-credential-types` `OS27` (27.3) |
 | A browser that implements the Digital Credentials API | `IdentityDocumentWebPresentmentController` + `IdentityDocumentWebPresentmentRawRequestValidator` | iOS, iPadOS, macOS; compiles for Mac Catalyst | a gating entitlement exists (`.notEntitled` means "the caller is not entitled"), but Apple's docs don't name it |
 | An app that reads an ID in person (Tap to Present ID) | ProximityReader `MobileDocumentReader` | iOS | see `axiom-payments (skills/tap-to-pay-ref.md)` |
@@ -38,7 +38,7 @@ IdentityDocumentServices is **not** the in-app Verify with Wallet API. An app as
 
 ## Red Flags
 
-- ❌ **Trusting the result on the device.** Every role hands you an encrypted or signed blob for your server. `PKIdentityDocument.encryptedData` is unreadable on device by design. A client-side "verified" flag proves nothing; the server decrypts, then checks the issuer chain, the element digests, and the device signature (§Server Verification).
+- ❌ **Trusting the result on the device.** The app, website, and browser roles all receive an encrypted blob for the verifier's server. `PKIdentityDocument.encryptedData` is unreadable on device by design. A client-side "verified" flag proves nothing; the server decrypts, then checks the issuer chain, the element digests, and the device signature (§Server Verification).
 - ❌ **Generating the nonce in the app, or reusing it.** Apple's guide says the nonce prevents "your server from using a response document more than once". Generate it on the server (at most 64 bytes, per the `PKIdentityRequest` header), bind it to the session, delete it on first use or expiry, and reject a response whose session transcript doesn't carry it.
 - ❌ **Requesting more than you need.** Ask for `age(atLeast: 21)`, not date of birth. Each element's retention intent (`willNotStore`, `mayStore(days:)`, `isRetaining`, `intent_to_retain`) is shown to the person and is a promise. Your entitlement also caps the elements you can request at all.
 - ❌ **Calling `sendResponse` before explicit consent.** A provider releases a document only after the person taps your approve button. Never call it from `onAppear`, a timer, or a cached approval.
@@ -54,7 +54,7 @@ IdentityDocumentServices is **not** the in-app Verify with Wallet API. An app as
 
 ## Verify with Wallet in Your App (PassKit)
 
-Setup, in this order: the in-app identity presentment entitlement is granted by request, per document type and per element. It is a dictionary, not a Boolean: `"com.apple.developer.in-app-identity-presentment": { "document-types": ["us-drivers-license"], "elements": ["age", "given-name", ...] }`, listing only what your request was granted, beside a `"com.apple.developer.in-app-identity-presentment.merchant-identifiers": ["merchant.com.example.identity"]` array. Then in Certificates, Identifiers & Profiles create (or reuse) a merchant ID, create an **Identity Access Certificate** for it (your server holds its private key to decrypt responses), and add the In App Identity Presentment and In App Identity Presentment Merchant IDs capabilities. The `.merchant-identifiers` entitlement is required even when the merchant ID is the one you use for Apple Pay; `com.apple.developer.in-app-payments` doesn't count. Add `NSIdentityUsageDescription` (or `NSIdentityUsageDescriptionDictionary`) to Info.plist, or every request fails; a `usageDescriptionKey` that isn't a key in that dictionary also fails the request.
+Setup, in this order: the in-app identity presentment entitlement is granted by request, per document type and per element. It is a dictionary, not a Boolean: `"com.apple.developer.in-app-identity-presentment": { "document-types": ["us-drivers-license"], "elements": ["age", "given-name", ...] }`, listing only what your request was granted, beside a `"com.apple.developer.in-app-identity-presentment.merchant-identifiers": ["merchant.com.example.identity"]` array. Then in Certificates, Identifiers & Profiles create (or reuse) a merchant ID, create an **Identity Access Certificate** for it (your server holds its private key to decrypt responses), and add the In App Identity Presentment and In App Identity Presentment Merchant IDs capabilities. The `.merchant-identifiers` entitlement is required even when the merchant ID is the one you use for Apple Pay; `com.apple.developer.in-app-payments` doesn't count. Add `NSIdentityUsageDescription` (or, from iOS 26.2, `NSIdentityUsageDescriptionDictionary`) to Info.plist, or every request fails; a `usageDescriptionKey` that isn't a key in that dictionary also fails the request.
 
 ```swift
 import PassKit
@@ -543,7 +543,7 @@ Every role ends here. Apple's docs give the in-app (PassKit) envelope exactly:
 
 - The payload is a CBOR `HPKEEnvelope` (`algorithm` `APPLE-HPKE-v1`; `params` with `mode` 0, `pkEm`, `pkRHash`, `infoHash`; `data`).
 - Build the `SessionTranscript` yourself: `[nil, nil, ["AppleIdentityPresentment_1.0", nonce, merchantId, teamID, pkRHash]]`. Check `pkRHash` equals SHA-256 of your public key and `infoHash` equals SHA-256 of the transcript before decrypting.
-- The suite is DHKEM(P-256, HKDF-SHA256), HKDF-SHA256, **AES-128-GCM**, not the AES-256 suite most HPKE examples use:
+- The suite is DHKEM(P-256, HKDF-SHA256), HKDF-SHA256, **AES-128-GCM**. CryptoKit has no preset for it (`.P256_SHA256_AES_GCM_256` is AES-256), so build the suite yourself:
 
 ```swift
 import CryptoKit
