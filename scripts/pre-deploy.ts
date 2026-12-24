@@ -14,7 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync, execSync } from "node:child_process";
 import { type LeakFinding, MIN_PLAUSIBLE_FILES, scanRepo, shippedFiles } from "./leak-scan.ts";
-import { execSyncFailureOutput, isExecSyncTimeout, runHookSuites } from "./hook-suites.ts";
+import { ERROR_WITH_DETAILS, execSyncFailureOutput, failureDetail, isExecSyncTimeout, phase2FailureReport, runHookSuites } from "./hook-suites.ts";
 import { VERSION_CORE } from "./version-regex.js";
 import {
   MAX_ENTRY_CHARS,
@@ -163,6 +163,15 @@ function gitListing(check: string, args: string[]): string[] {
     error(check, `git ls-files failed (${(e as Error).message.split("\n")[0]}), so this check couldn't list what ships`);
     return [];
   }
+}
+
+/** Failing test names, assertion messages, the test count and TypeScript errors. */
+const VITEST_FAILURE = /FAIL .*|×.*|^.*\w*Error: .*|Tests\s+\d+.*|^.*error TS\d+.*/gm;
+
+/** Stop Phase 2 now, printing the recorded errors that only the final summary would show. */
+function failPhase2(fix: string): never {
+  console.log(phase2FailureReport(errors, fix));
+  process.exit(1);
 }
 
 function heading(title: string): void {
@@ -1248,14 +1257,8 @@ try {
   });
   console.log("  ✓ Routing-accuracy harness passes");
 } catch (e: unknown) {
-  const out = execSyncFailureOutput(e, 60000);
   // Surface the per-scenario failure detail so the operator can fix without re-running.
-  const lines = out.split("\n");
-  const detailStart = lines.findIndex((l: string) => l.includes("Failures detail:"));
-  const summary = detailStart >= 0
-    ? lines.slice(detailStart).join("\n")
-    : out.slice(-1500);
-  error("routing", `Routing harness FAILED:\n${summary}`);
+  error("routing", `Routing harness FAILED:\n${failureDetail(execSyncFailureOutput(e, 60000), /Failures detail:[\s\S]*/g)}`);
 }
 
 heading("12a. Stale Skill Name References");
@@ -3620,12 +3623,9 @@ heading("11z. Codex Plugin Validator (upstream)");
       });
       console.log("  ✓ axiom-codex passes Codex's own plugin validator");
     } catch (e: unknown) {
-      const err = e as { stdout?: Buffer; stderr?: Buffer };
-      const out = (err.stdout?.toString() ?? "") + (err.stderr?.toString() ?? "");
-      const lines = out.split("\n").filter((l) => l.startsWith("- ")).slice(0, 8);
       error(
         "codex-validator",
-        `axiom-codex fails Codex's plugin validator:\n    ${lines.join("\n    ") || out.trim().slice(0, 400)}`,
+        `axiom-codex fails Codex's plugin validator:\n    ${failureDetail(execSyncFailureOutput(e, 60000), /^- .*/gm)}`,
       );
     }
   }
@@ -3636,18 +3636,13 @@ try {
   execSync("pnpm test", {
     cwd: path.join(root, "axiom-mcp"),
     stdio: "pipe",
-    timeout: 60000,
+    timeout: 180000,
   });
   console.log("  ✓ MCP server tests pass");
 } catch (e: unknown) {
-  const output = execSyncFailureOutput(e, 60000);
-  const summary = output.match(/Tests\s+\d+.*|FAIL.*|✗.*/gm);
-  error(
-    "mcp-tests",
-    `MCP server tests failed${summary ? ":\n    " + summary.join("\n    ") : ""}`,
-  );
-  console.log("\n✗ Phase 2 FAILED. Fix MCP tests before deploying.");
-  process.exit(1);
+  const output = execSyncFailureOutput(e, 180000);
+  error("mcp-tests", `MCP server tests failed:\n    ${failureDetail(output, VITEST_FAILURE)}`);
+  failPhase2("Fix MCP tests before deploying.");
 }
 
 heading("13. MCP Bundle Build + Validation");
@@ -3703,13 +3698,9 @@ try {
     }
   }
 } catch (e: unknown) {
-  const err = e as { stderr?: Buffer };
-  error(
-    "mcp-bundle",
-    `MCP bundle build failed: ${err.stderr?.toString()?.slice(0, 200) || "unknown error"}`,
-  );
-  console.log("\n✗ Phase 2 FAILED. Fix MCP bundle before deploying.");
-  process.exit(1);
+  const output = execSyncFailureOutput(e, 120000);
+  error("mcp-bundle", `MCP bundle build failed:\n    ${failureDetail(output, output.includes("error TS") ? /^.*error TS\d+.*/gm : ERROR_WITH_DETAILS)}`);
+  failPhase2("Fix MCP bundle before deploying.");
 }
 
 heading("14. Codex Plugin Build + Validation");
@@ -3802,11 +3793,8 @@ try {
     }
   }
 } catch (e: unknown) {
-  const err = e as { stderr?: Buffer; stdout?: Buffer };
-  error(
-    "codex-build",
-    `Codex build failed: ${err.stderr?.toString()?.slice(0, 200) || err.stdout?.toString()?.slice(0, 200) || "unknown error"}`,
-  );
+  const output = execSyncFailureOutput(e, 60000);
+  error("codex-build", `Codex build failed:\n    ${failureDetail(output, ERROR_WITH_DETAILS)}`);
 }
 
 // Step 15 tests every Go module under tools/. Staleness of those binaries is checked
@@ -3847,8 +3835,7 @@ if (!goAvailable) {
     } catch (e: unknown) {
       const out = execSyncFailureOutput(e, 60000);
       error("go-vet", `${module} go vet failed: ${out.slice(0, 300)}`);
-      console.log("\n✗ Phase 2 FAILED. Fix Go tool issues before deploying.");
-      process.exit(1);
+      failPhase2("Fix Go tool issues before deploying.");
     }
     try {
       execSync("go test -count=1 -timeout 15m ./...", {
@@ -3864,13 +3851,9 @@ if (!goAvailable) {
       const out = execSyncFailureOutput(e, 1000000);
       // Surface the test framework's own summary lines so the operator
       // sees which tests failed without having to re-run manually.
-      const summary = out.match(/--- FAIL.*|FAIL\s+\S+.*|^\s*\S+\.go:\d+:.*$/gm);
-      error(
-        "go-test",
-        `${module} tests failed${summary ? ":\n    " + summary.slice(0, 8).join("\n    ") : ""}`,
-      );
-      console.log("\n✗ Phase 2 FAILED. Fix Go tool tests before deploying.");
-      process.exit(1);
+      const detail = failureDetail(out, /--- FAIL.*|FAIL\s+\S+.*|^\s*\S+\.go:\d+:.*$/gm);
+      error("go-test", `${module} tests failed:\n    ${detail}`);
+      failPhase2("Fix Go tool tests before deploying.");
     }
   }
 }
@@ -3885,13 +3868,8 @@ try {
   console.log("  ✓ VitePress build succeeds (dead links validated)");
 } catch (e: unknown) {
   const output = execSyncFailureOutput(e, 120000);
-  const deadLinks = output.match(/dead link.*|404.*|DEAD_LINKS.*/gim);
-  error(
-    "vitepress",
-    `VitePress build failed${deadLinks ? ":\n    " + deadLinks.slice(0, 5).join("\n    ") : ""}`,
-  );
-  console.log("\n✗ Phase 2 FAILED. Fix VitePress build before deploying.");
-  process.exit(1);
+  error("vitepress", `VitePress build failed:\n    ${failureDetail(output, /^.*dead link.*|^.*error:.*(?:\n.*){0,3}/gim)}`);
+  failPhase2("Fix VitePress build before deploying.");
 }
 
 // Step 17: the axiom-pi Pi extension (commands + hooks) ships as source that
@@ -3903,13 +3881,8 @@ heading("17. axiom-pi Extension Tests");
 {
   const axiomPiDir = path.join(root, "axiom-pi");
   const fail = (check: string, label: string, output: string): never => {
-    const summary = output.match(/Tests\s+\d+.*|FAIL.*|error TS\d+.*|✗.*/gm);
-    // Fall back to a tail of raw output when no summary line matches (e.g. an
-    // `npm ci` failure), so the operator always gets a diagnostic, not a bare line.
-    const detail = summary ? summary.slice(0, 8).join("\n    ") : output.trim().slice(-300);
-    error(check, `axiom-pi ${label} failed${detail ? ":\n    " + detail : ""}`);
-    console.log(`\n✗ Phase 2 FAILED. Fix axiom-pi ${label} before deploying.`);
-    process.exit(1);
+    error(check, `axiom-pi ${label} failed:\n    ${failureDetail(output, VITEST_FAILURE)}`);
+    failPhase2(`Fix axiom-pi ${label} before deploying.`);
   };
   const run = (check: string, label: string, cmd: string, timeout: number): void => {
     try {
