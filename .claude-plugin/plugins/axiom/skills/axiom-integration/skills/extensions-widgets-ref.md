@@ -267,7 +267,7 @@ Precompute everything in `TimelineEntry`, keep views simple. No expensive operat
 - Use asset catalog images or SF Symbols (fast)
 - Small images from shared container are acceptable
 - `AsyncImage` does NOT work in widgets
-- Large images cause memory termination
+- Downsample images to the size you display. WidgetKit rejects an entry with an image over its pixel limit, logs `Widget archival failed due to image being too large`, and shows a placeholder. The limit applies to each image and is lower for smaller widgets: about 1.07 million pixels (1034 × 1034) for a small widget on iPhone 17
 
 ---
 
@@ -603,7 +603,7 @@ Image("myBadge")
 
 ### Container Backgrounds
 
-> **`containerBackground(for:)` is effectively required.** Every widget must declare a container background (it replaced direct `.background` use on the widget's root). If a widget neither supports a removable background nor marks its background nonremovable, the system overlays a warning message on the widget itself while you develop with Xcode.
+> **`containerBackground(for:)` is effectively required.** Every widget must declare a container background (it replaced direct `.background` use on the widget's root). Without one, a development build shows "Please adopt containerBackground API" in place of the widget's content, even with `.containerBackgroundRemovable(false)`. A build that isn't debuggable can show the content with no warning, so check a development build.
 
 ```swift
 VStack { /* content */ }
