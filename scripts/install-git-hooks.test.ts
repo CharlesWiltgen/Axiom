@@ -45,12 +45,18 @@ const STUB_BLOCK = [
   "# --- END AXIOM PLUGIN VALIDATION ---",
 ].join("\n") + "\n";
 
+const fixtureRoots: string[] = [];
+after(() => {
+  for (const root of fixtureRoots) fs.rmSync(root, { recursive: true, force: true });
+});
+
 /**
  * A throwaway checkout: the tracked block source (real or stubbed) plus an
  * optional pre-existing hook file.
  */
 function fixture(hookBody: string | null, blockSource = fs.readFileSync(TRACKED_BLOCK, "utf8")): string {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "install-git-hooks-"));
+  fixtureRoots.push(root);
   fs.mkdirSync(path.join(root, "scripts/git-hooks"), { recursive: true });
   fs.writeFileSync(path.join(root, "scripts/git-hooks/pre-commit-axiom.sh"), blockSource, { mode: 0o755 });
   fs.mkdirSync(path.join(root, ".git/hooks"), { recursive: true });

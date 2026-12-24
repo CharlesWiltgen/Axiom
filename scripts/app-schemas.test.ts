@@ -411,8 +411,9 @@ describe("declaredAvailability", () => {
 });
 
 describe("typeAvailability", () => {
-  it("names the type and the interface it read when reading fails", () => {
+  it("names the type and the interface it read when reading fails", (t) => {
     const sdk = fs.mkdtempSync(path.join(os.tmpdir(), "app-schemas-sdk-"));
+    t.after(() => fs.rmSync(sdk, { recursive: true, force: true }));
     const file = path.join(sdk, "System/Library/Frameworks/GeoToolbox.framework/Modules/GeoToolbox.swiftmodule/arm64e-apple-ios.swiftinterface");
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, "import Swift\n");

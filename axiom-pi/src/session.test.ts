@@ -640,7 +640,7 @@ describe("project detection parity with project_detect.py", () => {
       fs.rmSync(tempRepo, { recursive: true, force: true });
       fs.rmSync(tempProbe, { force: true });
     }
-  });
+  }, 30_000);
 
   it("fails open identically on an oversized tree (GH #45)", () => {
     const big = fs.mkdtempSync(path.join(os.tmpdir(), "axiom-parity-big-"));

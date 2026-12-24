@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import test, { after } from "node:test";
 import { execFileSync } from "node:child_process";
 import { ALLOW, type LeakRule, ROOT_FILES, RULES, SELF_EXEMPT, SURFACES, isObviousPlaceholderUuid, scanFile, scanRepo, shippedFiles } from "./leak-scan.ts";
 
@@ -59,8 +59,14 @@ const TEST_RULES: LeakRule[] = [
   },
 ];
 
+const fixtureRoots: string[] = [];
+after(() => {
+  for (const root of fixtureRoots) fs.rmSync(root, { recursive: true, force: true });
+});
+
 function fixture(rel: string, content: string): { root: string; file: string } {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "leak-scan-"));
+  fixtureRoots.push(root);
   const file = path.join(root, rel);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, content);

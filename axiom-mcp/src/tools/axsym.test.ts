@@ -100,7 +100,10 @@ describe('AxsymTools.listTools', () => {
   // instead of following the routing.
   it('says crash exit 1 can carry a routable reject', () => {
     const description = byName.axiom_axsym_crash.description ?? '';
-    expect(['jetsam_report', 'non_fatal_resource'].filter((e) => !description.includes(e))).toEqual([]);
+    const rejects = [...new Set(contractCases.flatMap(({ argv, exit, stdout }) =>
+      argv[0] === 'crash' && exit === 1 && stdout.value?.error ? [stdout.value.error] : []))];
+    expect(rejects).toContain('jetsam_report');
+    expect(rejects.filter((e) => !description.includes(e))).toEqual([]);
   });
 });
 
@@ -209,7 +212,7 @@ describe.runIf(onMac)('AxsymTools.callTool argv mapping', () => {
 // runs the shipped binary on it. These inputs must produce that argv, so the two can't drift.
 const contractCases = JSON.parse(readFileSync(
   join(import.meta.dirname, '../../../scripts/fixtures/axsym-contract.noindex/cases.json'), 'utf8',
-)) as { id: string; argv: string[] }[];
+)) as { id: string; argv: string[]; exit: number; stdout: { value?: { error?: string } } }[];
 const MCP_CASE_INPUTS: Record<string, [string, Record<string, unknown>]> = {
   'mcp-anonymize': ['axiom_axsym_anonymize', { file: '{FIX}/generated/ips/swift_forced_unwrap.ips', output: '{OUT}/anon.ips' }],
   'mcp-find-dsym': ['axiom_axsym_find_dsym', { uuid: '56689594-03D6-32F4-B133-F033912EE5E1', arch: 'arm64', noCache: true, noSpotlight: true, noDefaults: true, dsymPaths: '{FIX}/extra' }],
