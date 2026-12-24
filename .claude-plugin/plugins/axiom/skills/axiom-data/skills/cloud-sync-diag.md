@@ -9,7 +9,7 @@
 
 If you see ANY of these:
 - **Nothing EVER syncs, no errors, console silent** → check `cloudKitContainerOptions` FIRST on any store description you construct yourself (custom URL, named configuration, extra store). Without it that description silently behaves like a plain `NSPersistentContainer` and mirrors nothing. The container's own default description needs nothing — it is matched to the first CloudKit container in your entitlements automatically. Diagnose it before anything else.
-- **Works in dev, fails in TestFlight/App Store** → CloudKit schema not deployed to Production. Production rejects record types and fields the deployed schema doesn't have — in practice `CKError.unknownItem` for an unknown record type and `CKError.invalidArguments` for a query on a field that isn't marked queryable (the codes seen in practice; the SDK documents the rejection, not the code). Not a storage problem. Named signature — recognize it instantly, do not chase it as a quota or network bug.
+- **Works in dev, fails in TestFlight/App Store** → CloudKit schema not deployed to Production. Production rejects record types and fields the deployed schema doesn't have — `CKError.invalidArguments` when saving an undeployed type or field ("… in production schema") or querying a field that isn't marked queryable, and `CKError.unknownItem` when querying an undeployed type. Not a storage problem. Named signature — recognize it instantly, do not chase it as a quota or network bug.
 - Files/data not appearing on other devices
 - "iCloud account not available" errors
 - Persistent sync conflicts
@@ -144,8 +144,9 @@ CloudKit data not syncing?
 │
 ├─ Worked from Xcode, fails in TestFlight or the App Store?
 │   └─ NOT quotaExceeded — Production schema was never deployed
-│       1. Unknown record type → CKError.unknownItem
-│       2. Query on a field that isn't marked queryable → CKError.invalidArguments
+│       1. Save of an undeployed type or field → CKError.invalidArguments ("… in production schema")
+│       2. Query on an undeployed record type → CKError.unknownItem
+│       3. Query on a field that isn't marked queryable → CKError.invalidArguments
 │       → Fix: CloudKit Console → Deploy Schema Changes
 │
 ├─ CKError.networkUnavailable?
@@ -235,7 +236,7 @@ if error.code == .quotaExceeded, database.databaseScope == .private {
 }
 ```
 
-**Do not confuse this with an undeployed schema.** When a released build fails against a Production schema that was never deployed, the server rejects the record type or the field — `CKError.unknownItem` for an unknown record type, `CKError.invalidArguments` when querying a field that isn't marked queryable. Apple documents that Production "returns an error if you try to specify an unknown record type or try to save a record that contains unknown keys" but names no code, and never reports the rejection as `quotaExceeded`; treat those two as the codes seen in practice rather than a guarantee. The Production Crisis Scenario below covers the dev-vs-prod path.
+**Do not confuse this with an undeployed schema.** When a released build fails against a Production schema that was never deployed, the server rejects the record type or the field — `CKError.invalidArguments` when saving an undeployed type or field ("Cannot create or modify field 'X' in record 'Y' in production schema") or querying a field that isn't marked queryable, `CKError.unknownItem` when querying an undeployed type. Apple documents the code only for the field save (TN3164); treat the others as the codes seen in practice rather than a guarantee. `CKModifyRecordsOperation`'s overall result and Core Data mirroring report save errors as `CKError.partialFailure`: read `partialErrorsByItemID` for the real code. The Production Crisis Scenario below covers the dev-vs-prod path.
 
 ### CKError.serverRecordChanged
 

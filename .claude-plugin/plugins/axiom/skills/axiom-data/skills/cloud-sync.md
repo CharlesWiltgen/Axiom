@@ -337,11 +337,13 @@ func viewDidLoad() {
 
 CloudKit has **separate schemas for Development and Production**, and the production schema is never created for you. Your app in the App Store can only access the Production environment, so anything you added in Development but never deployed fails there:
 
-- An undeployed **record type** → `CKError.unknownItem`
-- An undeployed or non-queryable **field** → `CKError.invalidArguments` ("Field X is not marked queryable")
+- Querying an undeployed **record type** → `CKError.unknownItem` ("did not find record type")
+- Saving an undeployed **record type** → `CKError.invalidArguments` ("Cannot create new type X in production schema")
+- Saving an undeployed **field** → `CKError.invalidArguments` ("Cannot create or modify field 'X' in record 'Y' in production schema")
+- Querying a field the schema doesn't have, or one with no queryable index → `CKError.invalidArguments` ("Unknown field 'X'", "Field 'X' is not marked queryable")
 - A **subscription** created directly in Production → error at creation
 
-The SDK documents the rejection but not the code that carries it, so treat these as the codes seen in practice rather than a guarantee.
+Apple documents the code only for the field save (TN3164), so treat the others as the codes seen in practice rather than a guarantee. `CKModifyRecordsOperation`'s overall result and Core Data mirroring report save errors as `CKError.partialFailure`: read `partialErrorsByItemID` for the real code.
 
 ```
 ❌ Works from Xcode (Development) → hard errors in TestFlight and the App Store (Production)
