@@ -24,7 +24,7 @@ Run this command when:
 | Pattern | Severity | What it looks for |
 |---------|----------|-------------------|
 | Timer leaks | Critical | Repeating timers with no matching `invalidate()` |
-| Observer leaks | High | `addObserver` with no `removeObserver`, and Combine subscriptions whose `AnyCancellable` is never stored |
+| Observer leaks | High | Block-based `addObserver` calls whose token is never removed, and stored Combine subscriptions that capture `self` strongly |
 | Closure capture leaks | High | Closures stored in arrays or collections that capture `self` strongly, including a `[weak self]` closure nested inside an escaping closure that already holds `self` strongly |
 | Delegate cycles | Medium | Delegate properties not declared `weak` |
 | View callback leaks | Medium | View callbacks that are stored or run asynchronously and capture a class instance |
@@ -76,15 +76,15 @@ An excerpt, in the agent's report format:
 **File**: VideoPlayerViewController.swift:67
 **Phase**: 2: Detection
 **Issue**: A repeating `Timer` is scheduled in `viewDidLoad`, and nothing calls `invalidate()`
-**Impact**: Memory grows 10–30 MB per minute until the app is terminated
-**Fix**: Call `timer?.invalidate()` in `deinit`
+**Impact**: The running timer keeps its view controller alive, so every visit to the screen leaves another copy in memory
+**Fix**: Call `timer?.invalidate()` in `viewDidDisappear`. `deinit` is too late: it never runs while the timer holds the view controller
 
 ### [HIGH/MEDIUM] Observer Leaks: Observer added in init, never removed
 **File**: UserProfileViewController.swift:34
 **Phase**: 4: Compound
-**Issue**: `addObserver` in `init`, and no `removeObserver` anywhere in the class
+**Issue**: A block-based `addObserver` in `init`, and its token is never passed to `removeObserver`
 **Impact**: Multiple instances accumulate, listening redundantly
-**Fix**: Remove the observer in `deinit`, or store a Combine subscription
+**Fix**: Store the token, use `[weak self]` in the block, and remove the token in `deinit`
 ```
 
 ## Related

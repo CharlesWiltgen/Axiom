@@ -217,10 +217,10 @@ Cross-auditor overlap notes:
 | **Health** | **SAFE / HARDENING NEEDED / UNSAFE** |
 ```
 
-Scoring:
-- **SAFE**: Explicit strategies on all decoders, 0 manual JSON building, 0 `try?` decode, all camelCase structs have CodingKeys or snake-case strategy, all server-decoded enums have unknown-case handling, 0 cross-file drift
-- **HARDENING NEEDED**: Most decoders configured, rare `try?` with logging nearby, 1-2 CodingKeys gaps, no cross-file drift
-- **UNSAFE**: Manual JSON with user input, OR a persistence decoder whose date strategy differs from the encoder that wrote the data, OR silent fallbacks on payment/auth data, OR cross-file strategy drift, OR `try?` on decode without logging
+Scoring (use the first grade that applies):
+- **UNSAFE**: Any CRITICAL issue, OR manual JSON with user input, OR a persistence decoder whose date strategy differs from the encoder that wrote the data, OR silent fallbacks on payment/auth data, OR cross-file strategy drift, OR an unlogged `try?` decode of user, payment or auth data
+- **HARDENING NEEDED**: Any HIGH issue, OR any other `try?` decode that isn't a listed false positive, OR a decoder of data from outside the app with dates and no date strategy or custom decoding, or with snake_case keys that neither `CodingKeys` nor `.convertFromSnakeCase` maps, OR a server-decoded enum with no unknown-case handling, OR a MEDIUM issue that can drop or misread data (a `DateFormatter` parsing fixed-format dates with no locale, a property made optional to stop a decode error)
+- **SAFE**: None of the above
 
 ## Output Format
 

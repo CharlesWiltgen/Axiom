@@ -386,10 +386,10 @@ Cross-auditor overlap notes:
 | Judge calibration | kappa gate vs expert ratings / judge used uncalibrated / no judge |
 | **Hardening** | **PRODUCTION-READY / NEEDS HARDENING / FRAGILE** |
 
-Scoring:
-- **PRODUCTION-READY**: No CRITICAL issues, availability checked at every session creation site, multi-turn features reuse one session, user-triggered requests on a shared session guarded on `isResponding`, loading UI during generation, specific catches for `guardrailViolation` and context-size exhaustion, @Generable types have @Guide on numeric/collection properties, streaming used for multi-paragraph output, no outside text in instructions and a safeguard on prompts that carry open input, Cancel wired, fallback UI on unsupported devices, **and an evaluation suite gates a real aggregate metric** (with a calibrated judge, if one is used).
-- **NEEDS HARDENING**: No CRITICAL issues, but some HIGH/MEDIUM patterns (missing specific catches, partial @Guide coverage, no streaming on long outputs, a multi-turn feature that recreates its session, outside text in instructions, no Cancel control, no transcript trimming, **no evaluation suite or an uncalibrated judge**). The happy path works; edge cases fail — and without evals, nobody will notice when they start failing.
+Scoring (use the first grade that applies):
 - **FRAGILE**: Any CRITICAL issue (missing availability + creating session, manual JSON parsing of model output, missing availability + missing fallback UI compound). The integration fails with `assetsUnavailable` on unsupported devices or silently corrupts structured output.
+- **NEEDS HARDENING**: Any HIGH or MEDIUM issue (missing specific catches, partial @Guide coverage, no streaming on long outputs, a multi-turn feature that recreates its session, outside text in instructions, no Cancel control, no transcript trimming, **no evaluation suite or an uncalibrated judge**), or no loading or fallback UI. The happy path works; edge cases fail — and without evals, nobody will notice when they start failing.
+- **PRODUCTION-READY**: None of the above, so **an evaluation suite gates a real aggregate metric** (with a calibrated judge, if one is used).
 
 ## Output Format
 

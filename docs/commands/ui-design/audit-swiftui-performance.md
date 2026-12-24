@@ -17,7 +17,7 @@ Scan SwiftUI code for performance anti-patterns that cause frame drops (launches
 ### High Impact
 - **Image Processing** – Resizing/filtering images inside the body (should be backgrounded)
 - **Collection Dependencies** – `.contains`, `.filter`, or `.first(where:)` in the body, so the view updates when any item changes
-- **Navigation Performance** – `NavigationPath` recreated in the body, or full models passed through navigation state
+- **Navigation Performance** – `NavigationPath` recreated in the body, or large values passed through navigation state
 - **Heavy Per-Row State** – Decoded images, `Data` or large arrays in `@State` inside lazy rows — memory that grows with rows visited through iOS 26, and state that silently resets when iOS 27 evicts the row
 
 ### Medium Impact

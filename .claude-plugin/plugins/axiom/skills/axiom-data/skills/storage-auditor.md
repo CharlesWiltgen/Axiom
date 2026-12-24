@@ -192,10 +192,10 @@ Cross-auditor overlap notes:
 | UserDefaults size discipline | small scalars only / mixed / contains >1MB payloads |
 | **Health** | **SAFE / FRAGILE / DANGEROUS** |
 
-Scoring:
-- **SAFE**: No CRITICAL issues, all regenerable content excluded from backup, all sensitive data in Keychain, file-protection levels match sensitivity, App Group used where extensions need access, tmp/ is scratch-only, UserDefaults holds only small scalars.
-- **FRAGILE**: No CRITICAL issues, but some HIGH/MEDIUM patterns (missing backup exclusions on cache, default file protection on app data, large UserDefaults payloads, no cleanup on entity deletion).
-- **DANGEROUS**: Any CRITICAL issue (user data in tmp/, sensitive data in unprotected files, App Group required but missing, or compound: large files + no backup exclusion + auto-iCloud-backup).
+Scoring (use the first grade that applies):
+- **DANGEROUS**: Any CRITICAL issue (user data in tmp/), or sensitive data in files with `.none` protection.
+- **FRAGILE**: Any HIGH or MEDIUM issue (credentials in files instead of the Keychain, sensitive data at default file protection, regenerable files with no backup exclusion, an App Group an extension needs but lacks, large UserDefaults payloads), or no file cleanup on entity deletion.
+- **SAFE**: None of the above.
 
 ## Output Format
 

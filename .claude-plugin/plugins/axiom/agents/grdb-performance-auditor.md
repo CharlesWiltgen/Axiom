@@ -244,7 +244,7 @@ Bump severity for these combinations:
 | Raw SQL with string interpolation (Pattern 1) | User-controllable input in the same code path | SQL injection vector | CRITICAL |
 | Missing FK index (Pattern 2) | Grep finds a JOIN against that FK column elsewhere in non-migration code | Every such JOIN scans the child table (or builds a transient automatic index) on real user data | HIGH |
 | Missing `observesSuspensionNotifications` (Pattern 5) | Live Activity, background fetch, or watch-face widget extends the backgrounding window | More chances to hold a lock at suspension — `0xDEAD10CC` terminations in production | CRITICAL |
-| No `PRAGMA optimize` hookup (Pattern 3) | Schema with > 5 CREATE INDEX statements (countable via Pattern 6 scan) | Planner picks wrong index on real-user data distributions | HIGH |
+| No `PRAGMA optimize` hookup (Pattern 3) | A table with two or more indexes the planner could choose between, or more than about 5 indexes in the schema (rule of thumb; countable via Pattern 6 scan) | Planner picks wrong index on real-user data distributions | HIGH |
 | Missing FK index (Pattern 2) + Missing `PRAGMA optimize` (Pattern 3) | Co-occurring | Compound slowdown — query planner can't pick a usable index because none exists with current stats | HIGH |
 | `databaseSelection` as `static let` (Pattern 7) + Swift package built with Swift 6 mode | Co-occurring with `swift-tools-version: 6.0` or higher in `Package.swift` | Hard compile error blocking build | CRITICAL |
 | Observation on `WITHOUT ROWID` (Pattern 10) | That table is the app's settings or session store, i.e. its value drives UI on every launch | UI renders a stale value indefinitely with no error path | CRITICAL |
@@ -279,10 +279,10 @@ Cross-auditor overlap notes:
 | Compound severity bumps | N |
 | **Health** | **SAFE / FRAGILE / DANGEROUS** |
 
-Scoring:
-- **SAFE**: No CRITICAL issues. All gating-applicable patterns clean. `PRAGMA optimize` configured. If app-group: WAL + suspension defense both wired.
-- **FRAGILE**: No CRITICAL issues, but missing `PRAGMA optimize`, or some MEDIUM/LOW Phase-2 matches, or 1-2 Phase-3 completeness gaps.
-- **DANGEROUS**: Any CRITICAL issue — SQL interpolation in production code, missing WAL on app-group DB, missing suspension defense on app-group DB, `databaseSelection` as `static let` with Swift 6 strict concurrency, or a silent-staleness compound from Phase 4 (observation on `WITHOUT ROWID`, or `INSERT OR REPLACE` across a cascading FK).
+Scoring (use the first grade that applies):
+- **DANGEROUS**: Any CRITICAL issue — SQL interpolation in production code, missing WAL on app-group DB, `databaseSelection` as `static let` with Swift 6 strict concurrency, or a silent-staleness compound from Phase 4 (observation on `WITHOUT ROWID`, or `INSERT OR REPLACE` across a cascading FK) — or missing suspension defense on an app-group DB.
+- **FRAGILE**: Any HIGH issue, missing `PRAGMA optimize`, or a Phase 3 gap that can lose data, show stale data or stall the UI.
+- **SAFE**: None of the above. A prefix-redundant index or a `Record` subclass alone doesn't lower the grade.
 
 ## Output Format
 

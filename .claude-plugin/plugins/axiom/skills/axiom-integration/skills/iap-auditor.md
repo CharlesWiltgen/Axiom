@@ -257,10 +257,12 @@ Cross-auditor overlap notes:
 | Test coverage | PRESENT / ABSENT (IAP unit tests against .storekit file) |
 | **Health** | **READY / NEEDS WORK / NOT READY** |
 
-Scoring:
-- **READY**: 0 CRITICAL, restore + terms + odds all present, all subscription states handled, verification on every granting path, .storekit file committed
-- **NEEDS WORK**: No CRITICAL, but HIGH issues present (missing subscription terms or loot box odds, partial subscription state coverage, missing intro eligibility, missing appAccountToken when server-side validates)
+Scoring (use the first grade that applies):
 - **NOT READY**: Any CRITICAL — missing finish() / missing listener / missing verification / missing restore
+- **NEEDS WORK**: Any HIGH issue (missing subscription terms or loot box odds, partial subscription state coverage, missing intro eligibility, missing appAccountToken when server-side validates, no .storekit file)
+- **READY**: None of the above
+
+Count only what the app sells: an app with no subscriptions needs no subscription terms, one with no loot boxes needs no odds, and one that sells only consumables needs no restore.
 
 ## Output Format
 

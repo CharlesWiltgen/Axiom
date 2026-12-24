@@ -192,10 +192,10 @@ Also note overlaps with other auditors:
 | **Health** | **SOLID / FRAGILE / BROKEN** |
 ```
 
-Scoring:
-- **SOLID**: No CRITICAL issues, all destination types registered, deep links handled, state preserved, 0 deprecated APIs
-- **FRAGILE**: No CRITICAL issues, but missing state preservation, or incomplete destination registration, or some deprecated APIs
+Scoring (use the first grade that applies):
 - **BROKEN**: Any CRITICAL issues (deep link gaps), or a type collision (HIGH, but one destination never appears), or destination types pushed but never registered
+- **FRAGILE**: Any other HIGH issues (missing state preservation, no path where the app navigates in code), or deprecated navigation APIs
+- **SOLID**: None of the above. An app that declares no deep links needs no handler
 
 ## Output Format
 

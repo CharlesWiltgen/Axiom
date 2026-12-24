@@ -257,7 +257,7 @@ Also note overlaps with other auditors:
 
 Scoring:
 - **RESIZE-READY**: Scene lifecycle adopted, 0 CRITICAL issues, geometry read from scenes/bounds, rendering surfaces resize-aware, custom input Mirroring-compatible
-- **PARTIAL**: Scene lifecycle adopted but geometry/orientation/rendering findings remain — works full-screen, degrades when resized
+- **PARTIAL**: Scene lifecycle adopted and 0 CRITICAL issues, but any geometry, orientation, rendering, input or iPhone Duo finding remains — works full-screen, degrades when resized
 - **FIXED-CANVAS**: Any CRITICAL issue — the app assumes a canvas it no longer controls (or won't launch on the 27 SDK at all)
 
 ## Output Format

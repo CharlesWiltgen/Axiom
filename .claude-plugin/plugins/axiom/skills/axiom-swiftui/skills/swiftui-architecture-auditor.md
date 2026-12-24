@@ -77,7 +77,7 @@ Run all 5 existing detection categories. For every grep match, use Read to verif
 **Issue**: Untestable logic, violates separation of concerns (also hurts performance)
 **Fix**: Extract to `@Observable` model or computed property
 
-### 2. Async Boundary Violations (CRITICAL)
+### 2. Async Boundary Violations (HIGH)
 
 **Pattern**: `Task { }` or a `.task` body performing multi-step business logic in views
 **Search**: `\bTask\s*(<[^{}]*>)?\s*[{(]|\bTask\s*(<[^{}]*>)?\.(detached|immediate|init)` and `\.task\s*[({]` in view files — read context, check for `URLSession`, `FileManager`, `try await`, multi-step logic
@@ -127,7 +127,7 @@ Bump severity for these combinations:
 
 | Finding A | + Finding B | = Compound | Severity |
 |-----------|------------|-----------|----------|
-| Logic in view body | No unit tests for that logic | Untested business logic | CRITICAL |
+| Logic in view body | It decides money, access or saved data, and has no unit tests | Untested business logic | CRITICAL |
 | Async boundary violation | In critical flow (purchase, auth) | Untestable, timing-sensitive critical transaction | CRITICAL |
 | @State copying parent data | Parent updates the data | Source-of-truth bug — UI shows stale data | CRITICAL |
 | God ViewModel | Holds strong references to closures/delegates | Retain cycles across a large dependency surface | HIGH |
@@ -158,10 +158,10 @@ Also note overlaps with other auditors:
 | **Health** | **CLEAN / TANGLED / MONOLITHIC** |
 ```
 
-Scoring:
-- **CLEAN**: No CRITICAL issues, >80% logic in models, consistent architecture pattern, <3 views with business logic in body, 0 non-View SwiftUI imports
-- **TANGLED**: No CRITICAL issues, but logic split between views and models, or inconsistent patterns, or some async boundary violations
-- **MONOLITHIC**: Any CRITICAL issues, or >50% of logic in views, or no model layer, or pervasive async boundary violations
+Scoring (use the first grade that applies):
+- **MONOLITHIC**: Any CRITICAL issues, or business logic spread over several views, with most of it there or no model layer behind it
+- **TANGLED**: Any HIGH issues, or business logic in any view body, or inconsistent patterns, or a model type that uses SwiftUI for more than value types such as `Color`
+- **CLEAN**: None of the above
 
 ## Output Format
 
@@ -194,7 +194,7 @@ Scoring:
 **Cross-Auditor Notes**: [if overlapping with another auditor]
 
 ## Recommendations
-1. [Immediate actions — CRITICAL fixes (async boundaries, property wrapper bugs)]
+1. [Immediate actions — CRITICAL fixes (purchase and auth flows in views, source-of-truth bugs)]
 2. [Short-term — HIGH fixes (extract logic from views, fix testability)]
 3. [Long-term — architectural improvements from Phase 3 findings]
 4. [If performance concerns: run `/axiom:audit swiftui-performance`]

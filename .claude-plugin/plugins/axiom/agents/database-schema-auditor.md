@@ -200,12 +200,12 @@ Bump severity for these combinations:
 | FOREIGN KEY constraints declared | FK enforcement disabled | Silent integrity failure across whole schema | CRITICAL |
 | INSERT OR REPLACE | FK constraints with ON DELETE CASCADE | Silent destruction of child records on every replace | CRITICAL |
 | DROP TABLE | No data-preserving migration before it | Permanent data loss on update | CRITICAL |
-| ALTER TABLE without idempotency | DDL that runs outside the migrator | Fails on every launch after the first, not just for testers | HIGH |
+| ALTER TABLE without idempotency | DDL that runs outside the migrator | Fails on every launch after the first, not just for testers | CRITICAL |
 | FK added by table recreation | No `PRAGMA foreign_key_check` beforehand | Either the migration fails at commit or orphans land in a constrained table | HIGH |
 | Merged migration | `hasBeenSuperseded` guard that refuses to open before `migrate()` | Every user upgrading across the merge is locked out | CRITICAL |
 | RENAME COLUMN | Raw SQL strings elsewhere in codebase | Runtime SQL errors at the renamed call site | HIGH |
-| Batch insert outside transaction | Loop > 100 items | UI hang on slow disk + non-atomic on crash | MEDIUM |
-| CREATE without IF NOT EXISTS | DDL that runs outside the migrator (launch-time setup, recovery code) | Fails on every launch after the first | MEDIUM |
+| Batch insert outside transaction | Loop over more than about 100 items (rule of thumb), or over data that can grow without limit | UI hang on slow disk + non-atomic on crash | MEDIUM |
+| CREATE without IF NOT EXISTS | DDL that runs outside the migrator (launch-time setup, recovery code) | Fails on every launch after the first | HIGH |
 
 Cross-auditor overlap notes:
 - SwiftData-backed migrations → compound with `swiftdata-auditor`
@@ -224,10 +224,10 @@ Cross-auditor overlap notes:
 | Destructive operations | N DROP TABLE, M DROP COLUMN, K RENAME found |
 | **Health** | **SAFE / FRAGILE / DANGEROUS** |
 
-Scoring:
-- **SAFE**: No CRITICAL issues, no unguarded ad-hoc DDL, FK enforcement on (or no FKs declared), all batch writes transactional, zero unguarded destructive ops.
-- **FRAGILE**: No CRITICAL issues, but some MEDIUM patterns present (missing IF NOT EXISTS, RENAME without code update, batch inserts outside transactions).
-- **DANGEROUS**: Any CRITICAL issue (ADD COLUMN NOT NULL without DEFAULT, DROP on user data, FK constraints declared with enforcement disabled, INSERT OR REPLACE on FK-referenced tables).
+Scoring (use the first grade that applies):
+- **DANGEROUS**: Any CRITICAL issue (ADD COLUMN NOT NULL without DEFAULT, DROP on user data, FK constraints declared with enforcement disabled, INSERT OR REPLACE on a table whose children cascade-delete).
+- **FRAGILE**: Any HIGH or MEDIUM issue (missing IF NOT EXISTS, RENAME without code update, batch inserts outside transactions), or a Phase 3 gap that can fail or lose data on upgrade.
+- **SAFE**: None of the above.
 
 ## Output Format
 

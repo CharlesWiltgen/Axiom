@@ -13,7 +13,7 @@ Launches the **energy-auditor** agent to flag patterns that quietly burn battery
 
 ## What It Checks
 
-1. **Timer abuse** – timers without `tolerance`, high-frequency timers, and repeating timers that are never invalidated
+1. **Timer abuse** – timers without `tolerance`, timers that fire more often than their feature needs, and repeating timers that are never invalidated
 2. **Polling instead of push** – network fetches on a timer where push notifications or a discretionary `URLSession` would do
 3. **Continuous location** – `startUpdatingLocation` without `stop`, or `desiredAccuracy` set higher than the use-case needs
 4. **Animation leaks** – running animations on hidden views, infinite repeats not cancelled in `viewWillDisappear`

@@ -89,12 +89,12 @@ Run all 8 existing detection patterns. For every grep match, use Read to verify 
 **Fix**: `consuming` on a parameter the callee stores or mutates, so a caller passing its last use moves the value instead of copying it; `inout` when the caller wants the mutation back; add an `isKnownUniquelyReferenced` guard in COW mutating methods. Never flag a read-only parameter for lacking `borrowing`: that is the default and generates identical code. Initializer and setter parameters are already owned (`consuming`), so don't flag those either.
 **Note**: Only flag for large types. Small structs (2-3 fields, no collections) are fine by value.
 
-### 2. Excessive ARC Traffic (CRITICAL)
+### 2. Excessive ARC Traffic (MEDIUM, HIGH in a hot path)
 
 **Pattern**: Unnecessary weak references, gratuitous self captures
 **Search**: `weak var` where child lifetime < parent lifetime (unowned would work); `\[weak self\]` that immediately `guard let self` with no early return; closure captures of entire `self` when only one property is needed
 **Issue**: `weak` goes through a side table on every read; `unowned` avoids the side table but still does atomic reference counting; full self captures retain unnecessarily
-**Fix**: Use `unowned` when lifetime guarantees exist; capture specific properties
+**Fix**: Capture specific properties; use `unowned` only when the lifetime is guaranteed, because reading it after the object is gone crashes
 
 ### 3. Unspecialized Generics (HIGH)
 
@@ -165,7 +165,7 @@ Bump severity for these combinations:
 | Actor hop in loop | No batching alternative | An actor hop on every iteration | CRITICAL |
 | `any` protocol collection | Iterated in hot path | Witness table lookup per element per iteration | CRITICAL |
 | Weak self capture | In closure created per-loop-iteration | 2N atomic ops per loop | HIGH |
-| Missing reserveCapacity | Loop appends >100 items | ~14 reallocations for 10K items | HIGH |
+| Missing reserveCapacity | In a hot path, and the final count is known before the loop (rule of thumb: over about 100 items) | ~14 reallocations for 10K items | HIGH |
 | Async function doing little work (see the Pattern 5 note) | Never awaits internally | Async calling convention and a possible executor hop on every call | HIGH |
 | Large struct mutation | Buffer re-shared before each mutation (COW) | Full copy on each mutation | HIGH |
 | Unspecialized generic | Called from only 1-2 concrete types | Missed optimization in performance-critical code | MEDIUM |
@@ -192,10 +192,10 @@ Also note overlaps with other auditors:
 | **Health** | **OPTIMIZED / OVERHEAD / BOTTLENECKED** |
 ```
 
-Scoring:
-- **OPTIMIZED**: No CRITICAL issues, hot paths free of amplified anti-patterns, >80% appropriate ownership/ARC, no `any` in hot paths
-- **OVERHEAD**: No CRITICAL issues in hot paths, but some unnecessary copies, missing reserveCapacity, or gratuitous ARC traffic
+Scoring (use the first grade that applies):
 - **BOTTLENECKED**: Any CRITICAL issues in hot paths, or actor hops in tight loops, or large struct copies in iteration
+- **OVERHEAD**: Any other HIGH or MEDIUM issue in a hot path, such as unnecessary copies, missing reserveCapacity, or gratuitous ARC traffic
+- **OPTIMIZED**: None of the above. Findings only in cold paths don't lower the grade
 
 ## Output Format
 

@@ -287,10 +287,12 @@ Also note overlaps with other auditors:
 | **Health** | **WELL TESTED / GAPS / UNDERTESTED** |
 ```
 
-Scoring:
-- **WELL TESTED**: All critical paths tested, <3 flaky patterns, >70% module coverage, error paths covered
-- **GAPS**: Most critical paths tested, some flaky patterns or missing error coverage, or 40-70% module coverage
-- **UNDERTESTED**: Critical paths untested, or >5 flaky patterns, or <40% module coverage
+Scoring (use the first grade that applies):
+- **UNDERTESTED**: Auth, payment or persistence code (beyond simple settings) with no tests that assert anything, or most modules that contain logic have no tests (rule of thumb: under about 40% covered)
+- **GAPS**: Any CRITICAL or HIGH issue outside Category 2 (test speed), any flaky pattern, any other critical path with no tests, a critical path with no error-path tests, or a module with non-trivial logic and no tests
+- **WELL TESTED**: None of the above
+
+Name the untested paths and modules beside the grade: which ones are missing matters more than the percentage.
 
 ## Output Format
 

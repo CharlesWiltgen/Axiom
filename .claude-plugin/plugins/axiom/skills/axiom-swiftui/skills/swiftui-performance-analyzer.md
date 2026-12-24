@@ -119,9 +119,9 @@ Run all 11 existing detection patterns. For every grep match, use Read to verify
 ### 8. Navigation Performance (HIGH)
 
 **Pattern**: NavigationPath recreation or large models in navigation state
-**Search**: `NavigationPath\(\)` — verify near `var body` (recreated each update); `\.navigationDestination` passing full model objects
+**Search**: `NavigationPath\(\)` — verify near `var body` (recreated each update); `\.navigationDestination` passing large value types (ones that hold images, `Data` or big arrays; a small struct, a class or a SwiftData model is fine)
 **Issue**: Navigation hierarchy rebuilds unnecessarily, memory pressure
-**Fix**: Use stable `@State` for path, pass IDs not full models
+**Fix**: Use stable `@State` for path, pass IDs, not large values
 
 ### 9. Timer/Observer Leaks in Views (MEDIUM)
 
@@ -171,9 +171,9 @@ Bump severity for these combinations:
 |-----------|------------|-----------|----------|
 | Formatter in view body | Inside List/ForEach cell | N× per-frame cost during scrolling | CRITICAL |
 | File I/O in view body | Inside scrolling context | Main thread blocked per cell | CRITICAL |
-| Whole-collection dependency | Large dataset (>100 items) | Every mutation rebuilds entire list | CRITICAL |
+| Whole-collection dependency | Large dataset: over about 100 items (rule of thumb), or able to grow without limit, such as messages or photos | Every mutation rebuilds entire list | CRITICAL |
 | Image processing in body | No caching + scrolling context | Re-processed on every scroll-into-view | CRITICAL |
-| Missing lazy loading | >100 items in ForEach | All 100+ views created at once | HIGH |
+| Missing lazy loading | ForEach over more than about 100 items (rule of thumb), or over a collection that can grow without limit, such as messages or photos | Every view created at once | HIGH |
 | GeometryReader in cell | Deep view hierarchy | The reader's content is a function of its geometry, so each cell re-evaluates it when that geometry changes | HIGH |
 | Frequent environment change | Many child views | Every reader re-checks its value per frame | HIGH |
 | NavigationPath recreation | In view body | Navigation hierarchy rebuilt every update | HIGH |
@@ -198,10 +198,10 @@ Also note overlaps with other auditors:
 | **Health** | **SMOOTH / JANKY / BROKEN** |
 ```
 
-Scoring:
-- **SMOOTH**: No CRITICAL issues, all scrolling cells clean, >90% lazy container usage, no expensive operations in view bodies
-- **JANKY**: No CRITICAL issues in scrolling contexts, but some expensive operations in bodies or missing lazy loading
+Scoring (use the first grade that applies):
 - **BROKEN**: Any CRITICAL issues in scrolling contexts, or file I/O in view body, or formatters in List cells
+- **JANKY**: Any other CRITICAL or HIGH issue or expensive operation in a view body, except a small one in a view that rarely updates (one formatter in a settings screen), or a long list without a lazy container
+- **SMOOTH**: None of the above
 
 ## Output Format
 
