@@ -92,18 +92,16 @@ Missing a deadline isn't grounds for an appeal. Fix the cited issues, submit, th
 
 ## Quick Reference
 
-Fix times are planning estimates, not Apple figures.
-
-| Rejection Type | Likely Cause | First Check | Pattern | Typical Fix Time |
-|---|---|---|---|---|
-| Guideline 2.1 | Crashes or placeholders | Reviewer's crash log; search for placeholders | 1 | 1–3 days |
-| Guideline 2.3 | Metadata mismatch | Compare screenshots to the app | 2 | 1 day (no build) |
-| Guideline 5.1 | Privacy gaps | Policy, privacy manifest, purpose strings | 3 | 2–5 days |
-| Guideline 4.8 | Third-party login with no equivalent privacy-focused option | Look for third-party login | 4 | 3–5 days |
-| Guideline 3.x | Payment method | Review in-app purchase flows | 5 | 3–14 days |
-| Invalid Binary or failed upload | Technical gate | SDK, privacy manifest, signing | 6 | 1–2 days |
-| Guideline 1.x | Safety, content, or user-generated content | Moderation and Kids category compliance | 9 | 1–3 weeks |
-| Guideline 4.2/4.3 | Thin app or spam | Native features and uniqueness | 8 | 1–4 weeks |
+| Rejection Type | Likely Cause | First Check | Pattern |
+|---|---|---|---|
+| Guideline 2.1 | Crashes or placeholders | Reviewer's crash log; search for placeholders | 1 |
+| Guideline 2.3 | Metadata mismatch | Compare screenshots to the app (the fix needs no new build) | 2 |
+| Guideline 5.1 | Privacy gaps | Policy, privacy manifest, purpose strings | 3 |
+| Guideline 4.8 | Third-party login with no equivalent privacy-focused option | Look for third-party login | 4 |
+| Guideline 3.x | Payment method | Review in-app purchase flows | 5 |
+| Invalid Binary or failed upload | Technical gate | SDK, privacy manifest, signing | 6 |
+| Guideline 1.x | Safety, content, or user-generated content | Moderation and Kids category compliance | 9 |
+| Guideline 4.2/4.3 | Thin app or spam | Native features and uniqueness | 8 |
 
 ## Production Crisis Defense
 

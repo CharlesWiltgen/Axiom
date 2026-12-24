@@ -49,7 +49,7 @@ flowchart LR
 
 A systematic pre-flight checklist that catches the most common App Store rejection causes before you submit:
 - **Pre-Flight Checklist** – Nine categories, from build configuration and privacy to the 2025–2026 and 27-cycle requirements
-- **Anti-Patterns** – Eight common mistakes, each with its time cost and prevention
+- **Anti-Patterns** – Eight common mistakes, each with how to prevent it
 - **Decision Tree** – An "is my app ready to submit?" walkthrough
 - **Pressure Scenarios** – Deadline pressure, repeated rejections, and "just a bug fix" complacency
 
@@ -98,7 +98,7 @@ Rejection diagnosis, from the rejection message to the fix:
 - **9 Diagnostic Patterns** – App Completeness, Metadata, Privacy, Sign in with Apple, Business, Binary, Appeals, Minimum Functionality and Spam, and Safety
 - **Decision Tree** – Maps a rejection message to the right pattern
 - **Production Crisis** – A multiple-rejection scenario with an escalation protocol
-- **Quick Reference** – Typical fix time for each rejection type
+- **Quick Reference** – Likely cause and first check for each rejection type
 
 **When to use:** App Review rejected your app, your submission is blocked, or you're planning an appeal
 

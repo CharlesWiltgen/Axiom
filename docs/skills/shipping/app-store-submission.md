@@ -5,7 +5,7 @@ description: Use when preparing ANY app for App Store submission, responding to 
 
 # App Store Submission
 
-A systematic pre-flight checklist that catches the most common App Store rejection causes before you submit. A 30-minute pre-flight can save days of rejection-fix-resubmit cycles.
+A systematic pre-flight checklist that catches the most common App Store rejection causes before you submit. Running it first can save you a round of rejection, fix, and resubmission.
 
 ## When to Use
 
@@ -36,8 +36,8 @@ Questions you can ask your assistant that will draw from this skill:
 ### Pre-Flight Checklist (9 Categories)
 A mandatory checklist covering build configuration, privacy, metadata, account and authentication, App Review information, content completeness, regional compliance, the 2025–2026 requirements, and the 27-cycle requirements (launch screen, scene lifecycle, Mac availability).
 
-### Anti-Patterns with Time Costs
-Eight common submission mistakes — no device testing, a missing privacy policy, placeholder content, an ignored privacy manifest, a third-party login with no equivalent option such as Sign in with Apple, no account deletion, the wrong age rating, and missing demo credentials — each with an estimate of the days it costs and how to prevent it.
+### Anti-Patterns
+Eight common submission mistakes — no device testing, a missing privacy policy, placeholder content, an ignored privacy manifest, a third-party login with no equivalent option such as Sign in with Apple, no account deletion, the wrong age rating, and missing demo credentials — each with what goes wrong and how to prevent it.
 
 ### In-App Purchase Submission Checklist
 - A review screenshot for each in-app purchase product
@@ -56,7 +56,7 @@ Reading rejection messages, choosing a response, deciding when and how to appeal
 
 ## Key Pattern
 
-### The 30-Minute Pre-Flight
+### The Pre-Flight
 
 ```
 Before EVERY submission, run the complete checklist:
@@ -72,11 +72,7 @@ Before EVERY submission, run the complete checklist:
 9. 27 Cycle             — Launch screen key, scene lifecycle, Mac availability
 ```
 
-For example, with estimated days:
-
-**Before:** 11 days lost to three preventable problems.
-
-**After:** A 30-minute pre-flight catches all three issues, and the app is approved on its first submission.
+For example, an app with three preventable problems can go through three rounds of rejection, one per problem. The pre-flight finds all three before the first submission.
 
 ## Documentation Scope
 

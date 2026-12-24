@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 # Triage Production Crashes
 
-Launches the **triage-analyzer** agent to pull grouped production issues from the named provider, classify and cluster them, and flag suspension/idle-runloop ANR false-positives — without hiding anything.
+Launches the **triage-analyzer** agent to pull grouped production issues from the named provider, classify and cluster them, and flag likely suspension/idle-runloop noise for review — without hiding anything.
 MCP-only clients: follow the agent's instructions from `axiom_get_agent` with `agent: "triage-analyzer"`.
 
 ## Usage

@@ -76,7 +76,7 @@ A triage report has three sections, and every issue appears in one of them:
 
 ### Suspension Noise: The Common False Positive
 
-Sentry and App Store Connect both report idle-runloop hangs alongside real crashes. The shape is consistent with the system suspending an idle, backgrounded app rather than a code bug, but review it rather than dismissing it on shape alone: real watchdog-terminated hangs inside system callouts look identical, and MetricKit's hang diagnostics and watchdog-exit counts are what tell them apart. If the issue keeps growing across releases, treat it as real whatever its shape. In one real triage run, the top issue by user count was exactly this kind of likely false positive, which is why the report never hides it.
+Sentry and App Store Connect both report idle-runloop hangs alongside real crashes. The shape is consistent with the system suspending an idle, backgrounded app rather than a code bug, but review it rather than dismissing it on shape alone: real watchdog-terminated hangs inside system callouts look identical, and MetricKit's hang diagnostics and watchdog-exit counts are what tell them apart. If the issue keeps growing across releases, treat it as real whatever its shape. In one real project, the top issue by user count had this shape, was labelled noise, and turned out to be a real, growing bug, which is why the report never hides one.
 
 ## Documentation Scope
 

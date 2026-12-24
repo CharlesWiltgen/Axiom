@@ -88,7 +88,7 @@ Cap example (for very large projects): stop at 20 pages and announce the cap. Th
 
 The list response already carries what the ranking pass needs per issue: `culprit`, `count`, `userCount`, `metadata` (`function`, `type`, `value`), `firstSeen`/`lastSeen`. Cluster and rank the whole corpus from the paginated list alone — do **not** make a per-issue request for every row (100+ round trips where a handful suffice). Two caveats — the first measured on a real corpus:
 
-- **`culprit` is not universally populated** (empty on ~40% of one corpus), and `metadata.function` tends to be absent on exactly the App Hang issues. Fall back to `metadata.type` + `metadata.value`. Never present the empty-culprit set as a single family — treat it the way the family-merge step treats a `|sys:` bag: split it.
+- **`culprit` is not universally populated** (empty on 42 of 100 issues in one corpus), and `metadata.function` tends to be absent on exactly the App Hang issues. Fall back to `metadata.type` + `metadata.value`. Never present the empty-culprit set as a single family — treat it the way the family-merge step treats a `|sys:` bag: split it.
 - **`axsym triage` classifies at full confidence only with frames.** Fetch event bodies for the issues you will analyze in depth — the top families by users, every hang candidate, anything ambiguous — and emit the rest as minimal reports (`frames_unavailable: true`), which classify by exception code at reduced confidence and still appear in the report (flag-never-hide).
 
 For each issue that needs frames, fetch its most recent event:
@@ -338,7 +338,7 @@ The `cluster_key` is a mechanical, exact-signature grouping. A high-confidence k
 
 **`summary.candidate_families` counts distinct `cluster_key`s among issues with zero noise flags**, regardless of how safe those flags were. A `low`-safety flag removes an issue from that count exactly as a `high` one does, and the keys are mechanical clusters before family-merge, so the number is not an estimate of real-bug families. Never report it as "we found N real bugs."
 
-**Never omit a noise-flagged issue from the report.** Omission is the correctness failure this architecture is designed to prevent — in one real triage run the #1 issue by user count was an idle-runloop suspension false-positive. A tool that silently buried it would commit the same error inverted.
+**Never omit a noise-flagged issue from the report.** Omission is the correctness failure this architecture is designed to prevent — in one real project the #1 issue by user count had the idle-runloop shape, was labelled noise, and turned out to be a real, growing bug. A tool that silently buried it would have hidden that bug.
 
 **Standing note for `third_party_or_system_only`:** Always include this caveat when listing third-party-only issues as deprioritized: "A third-party SDK can crash on a nil or invalid value passed by app code — zero app frames on the crashed thread does not rule out an app-side root cause. Check for app code on other threads or higher in the call chain before dismissing."
 
