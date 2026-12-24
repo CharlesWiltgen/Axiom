@@ -167,7 +167,7 @@ digraph tree3 {
     "Device locked?" [shape=diamond];
     "Check accessibility" [shape=diamond];
 
-    "Change accessibility" [shape=box, label="While unlocked, SecItemUpdate the item to\nkSecAttrAccessibleAfterFirstUnlock\nor AfterFirstUnlockThisDeviceOnly.\nSet it on every new SecItemAdd.\nStill handle this error: the app can\nrun before first unlock."];
+    "Change accessibility" [shape=box, label="While unlocked, SecItemUpdate the item to\nkSecAttrAccessibleAfterFirstUnlock\nor AfterFirstUnlockThisDeviceOnly.\nNever on an item with kSecAttrAccessControl:\nthat removes its protection.\nSet it on every new SecItemAdd.\nStill handle this error: the app can\nrun before first unlock."];
     "Timing issue" [shape=box, label="App launched in background\nbefore first unlock after reboot.\nCancel without deleting, then retry on\nUIApplication.protectedDataDidBecomeAvailableNotification"];
     "Delete trap" [shape=octagon, label="DANGER: Do NOT delete the item\nbecause of this error, or delete and\nre-add to change accessibility.\nDelete succeeds while locked, but an\nadd can fail with the same error\n— you lose the credential."];
     "Not data protection" [shape=box, label="On Mac: file-based keychain\nmay be locked. Check\nsecurity unlock-keychain.\nOr keychain requires user\ninteraction (SecAccessControl)."];
@@ -282,7 +282,7 @@ digraph tree7 {
 |---------|-------|-----|
 | errSecDuplicateItem | Dump items (Step 1), compare primary key attrs | Use SecItemUpdate, then add on errSecItemNotFound |
 | errSecItemNotFound | Dump items, verify kSecClass + attributes match | Remove erroneous attributes, fix class |
-| errSecInteractionNotAllowed in background | Check kSecAttrAccessible value | Migrate to AfterFirstUnlock (SecItemUpdate while unlocked) |
+| errSecInteractionNotAllowed in background | Check kSecAttrAccessible value | Migrate to AfterFirstUnlock (SecItemUpdate while unlocked; never on an item with `kSecAttrAccessControl`) |
 | errSecInteractionNotAllowed after reboot | Check if first unlock happened | Cancel without deleting; retry on protectedDataDidBecomeAvailableNotification |
 | errSecMissingEntitlement | `codesign -d --entitlements -` for access groups | Add group to Keychain Sharing capability |
 | errSecNoSuchAttr | Check attribute compatibility with item class | Use correct attribute for the class |
@@ -318,7 +318,7 @@ digraph tree7 {
 
 **Reality**: New items are a one-line change, but existing items keep the old class until you migrate them. The push handler can't do that while the device is locked: SecItemUpdate on a WhenUnlocked item fails with the same errSecInteractionNotAllowed. Delete-then-re-add there is worse: the delete succeeds because it needs no key material, the handler never read the token so it has nothing to re-add, and the user's credential is gone.
 
-**Correct action**: Migrate in foreground code with SecItemUpdate, passing the new `kSecAttrAccessible` in `attributesToUpdate`. If it fails, the old item is still there. Items created with `kSecAttrAccessControl` can't be changed this way; read the value while unlocked, then re-create them. Keep handling errSecInteractionNotAllowed in the push handler, because it can run before first unlock.
+**Correct action**: Migrate in foreground code with SecItemUpdate, passing the new `kSecAttrAccessible` in `attributesToUpdate`. If it fails, the old item is still there. Never do this to an item created with `kSecAttrAccessControl`: the update succeeds and silently removes the biometric or passcode requirement, and a new level wouldn't help a background read anyway, because it can't ask the user (Tree 3). Keep handling errSecInteractionNotAllowed in the push handler, because it can run before first unlock.
 
 **Push-back template**: "We can't change accessibility in the push handler — the existing token is unreadable while the phone is locked. We need to migrate in the foreground on next app launch, and handle the push handler failure gracefully until then."
 
