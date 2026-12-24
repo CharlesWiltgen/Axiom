@@ -921,7 +921,7 @@ Symbolication happens in the extension at crash time (`symbolicateAddress` retur
 
 ## Resources
 
-**WWDC**: 2019-417, 2020-10081, 2021-10087, 2026-222
+**WWDC**: 2019-417, 2020-10078, 2020-10081, 2021-10087, 2026-222
 
 **Docs**: /metrickit, /metrickit/metricmanager, /statereporting, /crashreportextension, /metrickit/mxmetricmanager, /metrickit/mxdiagnosticpayload
 

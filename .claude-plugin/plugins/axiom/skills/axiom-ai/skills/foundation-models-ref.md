@@ -3,7 +3,7 @@
 
 ## Overview
 
-The Foundation Models framework provides access to Apple's on-device Large Language Model with a Swift API, and — new in the 27 cycle (`OS27`) — to a larger server-hosted model on Private Cloud Compute. This reference covers the main APIs, with code examples from WWDC 2025 and 2026.
+The Foundation Models framework provides access to Apple's on-device Large Language Model with a Swift API, and — new in the 27 cycle (`OS27`) — to a larger server-hosted model on Private Cloud Compute. This reference covers the main APIs, with code examples adapted from WWDC 2025 and 2026 to the shipping SDK.
 
 ### Model Specifications
 
@@ -59,8 +59,8 @@ let session = LanguageModelSession()
 **With Custom Instructions**:
 ```swift
 let session = LanguageModelSession(instructions: """
-    You are a friendly barista in a pixel art coffee shop.
-    Respond to the player's question concisely.
+    You are a friendly barista in a world full of pixels.
+    Respond to the player's question.
     """
 )
 ```
@@ -71,7 +71,7 @@ let session = LanguageModelSession(instructions: """
 ```swift
 let session = LanguageModelSession(
     tools: [GetWeatherTool()],
-    instructions: "Help user with weather forecasts."
+    instructions: "Help the user with weather forecasts."
 )
 ```
 
@@ -282,8 +282,6 @@ let response = try await session.respond(
 
 let person = response.content // Type-safe Person instance
 ```
-
-#### From WWDC 301:8:14
 
 **On Enums**:
 ```swift
@@ -521,16 +519,14 @@ ForEach(days.indices, id: \.self) { index in
 
 **3. Property order optimization**:
 ```swift
-// ✅ GOOD - Title first for streaming
+// ✅ GOOD - Title first for streaming, summary last for quality
 @Generable
 struct Article {
     var title: String      // Shows immediately
-    var summary: String    // Shows second
-    var fullText: String   // Shows last
+    var fullText: String   // Shows second
+    var summary: String    // Generated last, from the full text
 }
 ```
-
-#### From WWDC 286:11:00
 
 ---
 
@@ -913,8 +909,6 @@ Deprecated in 27.0 (iOS/iPadOS/macOS/visionOS). It's a deprecation, not an obsol
 | `.concurrentRequests` | **`LanguageModelSession.Error.concurrentRequests`** — left the enum |
 
 No `GenerationError` equivalent (new in 27): `.timeout`, `.unsupportedCapability`, `.unsupportedTranscriptContent`.
-
-#### From WWDC 301:3:37, 301:7:06
 
 ### Context Window Management
 

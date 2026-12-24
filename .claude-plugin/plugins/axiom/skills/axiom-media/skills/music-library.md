@@ -518,7 +518,7 @@ Real apps on iOS end up using both. That is the expected outcome, not a design s
 | "`Song.id` is a string, I can parse it" | The format differs per device: `i.…` on one, bare numeric on another. Parsing yields a lookup that fails silently, on the second device only, at restore or handoff time — which is why it survives testing. |
 | "`lastModifiedDate` is nil, so nothing changed" | Apple documents no nil conditions and it is nil in practice, with no MediaPlayer fallback — `MPMediaPlaylist` has no modification date at all. nil is "unknown", and treating it as "unchanged" means never re-syncing. |
 | "`items.count` tells me how many distinct songs are in the playlist" | Playlists contain duplicates — 184 items / 173 distinct on one measured playlist. |
-| "An empty nameless playlist means the user emptied it" | Two candidate causes, neither confirmed for Swift MusicKit: a mid-rebuild replica, or Apple's documented phantom pagination records. Mark missing, never delete — that is correct under both. |
+| "An empty nameless playlist means the user emptied it" | Two candidate causes, neither confirmed for Swift MusicKit: a mid-rebuild replica, or the phantom pagination records an Apple engineer described for the web API. Mark missing, never delete — that is correct under both. |
 | "My query returns nothing, so the API is broken" | Check authorization first. A MediaPlayer query can't throw, so a missing grant shows up only as nil or empty `items`; MusicKit can throw `MusicLibrary.Error.permissionDenied`, which a `try?` hides. Then check Sync Library. |
 
 ## Resources
