@@ -105,17 +105,17 @@ A migration runs only when the app opens a store that an older version wrote. De
 
 ## Quick Reference
 
-| Error | Fix | Time |
-|-------|-----|------|
-| 134110, "missing attribute values" | Declare a default on the new property | 2 min |
-| "Failed to cast model" | Use old-version models only in `willMigrate`, new-version ones only in `didMigrate` | 5 min |
-| `SwiftDataError.unknownSchema`, or 134504 | List every version in `schemas`, with a stage for each step | 2 min |
-| "incompatible model" | Add the missing version to `schemas` | 2 min |
-| One model's rows all gone, no error | Include every model in `models` | 2 min |
-| "could not fulfill a fault" | Stop using the object after its delete is saved, then refetch | 5 min |
-| Relationships `nil` after migration | Add `originalName:` if renamed, or fix the `inverse:` key path | 3 min |
-| Data lost after migration | Move the logic from `didMigrate` to `willMigrate` | 5 min |
-| Device crash only | Test on a real device | 15 min |
+| Error | Fix |
+|-------|-----|
+| 134110, "missing attribute values" | Declare a default on the new property |
+| "Failed to cast model" | Use old-version models only in `willMigrate`, new-version ones only in `didMigrate` |
+| `SwiftDataError.unknownSchema`, or 134504 | List every version in `schemas`, with a stage for each step |
+| "incompatible model" | Add the missing version to `schemas` |
+| One model's rows all gone, no error | Include every model in `models` |
+| "could not fulfill a fault" | Stop using the object after its delete is saved, then refetch |
+| Relationships `nil` after migration | Add `originalName:` if renamed, or fix the `inverse:` key path |
+| Data lost after migration | Move the logic from `didMigrate` to `willMigrate` |
+| Device crash only | Test on a real device |
 
 ## Documentation Scope
 

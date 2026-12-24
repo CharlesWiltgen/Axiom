@@ -5,7 +5,7 @@ description: Scan SpriteKit code for physics bitmask bugs, draw call waste, node
 
 # /axiom:audit spritekit
 
-Scan SpriteKit game code for the most common bugs that cause physics misbehavior, frame drops, and memory growth.
+Scan SpriteKit game code for common bugs that cause physics misbehavior, frame drops, and memory growth.
 
 ## What This Command Does
 

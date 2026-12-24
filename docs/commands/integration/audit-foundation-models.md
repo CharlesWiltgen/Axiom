@@ -9,7 +9,7 @@ Scan Foundation Models / Apple Intelligence integration code for issues that fai
 
 ## What This Command Does
 
-Launches the **foundation-models-auditor** agent to flag the most common mistakes when integrating on-device language models — missing availability gates, a second request started while one is running, and brittle parsing of structured output.
+Launches the **foundation-models-auditor** agent to flag common mistakes when integrating on-device language models — missing availability gates, a second request started while one is running, and brittle parsing of structured output.
 
 ## What It Checks
 

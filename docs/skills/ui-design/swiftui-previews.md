@@ -42,9 +42,9 @@ A view you can't preview in five lines is over-coupled, and the fix is to refact
 
 ### The Five Performance Rules
 
-A 20-second preview compile hit 40 times a day costs about 55 hours a year per developer.
+A slow preview delays every change you make to a view. These rules shorten the wait.
 
-1. **Isolate UI in a Swift package** – The single biggest win. Move views into a local Swift package that depends only on `SwiftUI` and `Foundation`, and select the package's own scheme, so a preview builds the package instead of the whole app.
+1. **Isolate UI in a Swift package** – Move views into a local Swift package that depends only on `SwiftUI` and `Foundation`, and select the package's own scheme, so a preview builds the package instead of the whole app.
 2. **Use `PreviewModifier` for shared expensive setup** – Apple's answer for sharing expensive state across previews through `makeSharedContext()`.
 3. **Pin the parent preview** – The canvas pin keeps a meaningful preview visible while you edit child views in other files.
 4. **Turn off auto-refresh for large views** – Editor → Canvas → Automatically Refresh Canvas, then refresh by hand with ⌥⌘P.

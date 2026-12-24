@@ -3,16 +3,16 @@
 
 ## Overview
 
-**Core principle** File storage problems usually stem from choosing the wrong storage location, misunderstanding file protection levels, or missing backup exclusions—not iOS file system bugs.
+**Core principle** Suspect the wrong storage location, a misunderstood file protection level, or a missing backup exclusion before you suspect the iOS file system.
 
-If your files are disappearing, becoming inaccessible, or causing backup issues, the problem is almost always in storage location choice or protection configuration.
+If your files are disappearing, becoming inaccessible, or causing backup issues, check storage location choice and protection configuration first.
 
 ## Red Flags — Suspect File Storage Issue
 
 If you see ANY of these:
 - Files mysteriously disappear after device restart
 - Files disappear randomly (weeks after creation)
-- App backup size unexpectedly large (>500 MB)
+- App backup size unexpectedly large
 - "File not found" after app background/foreground cycle
 - Files inaccessible when device is locked
 - Users report lost data after iOS update
@@ -139,7 +139,7 @@ Can't access file?
 ### Backup Too Large
 
 ````
-App backup > 500 MB?
+App backup larger than you expect?
 
 ├─ Check Documents directory size
 │   └─ Large files (>10 MB each)?
@@ -341,14 +341,14 @@ do {
 
 **DIAGNOSIS STEPS**:
 
-1. **Check storage location** (5 min):
+1. **Check storage location**:
    ```swift
    // Were photos in Caches/?
    let photosInCaches = path.contains("/Caches/")
    // If yes → system purged them (expected)
    ```
 
-2. **Check if backed up** (5 min):
+2. **Check if backed up**:
    ```swift
    // Check if excluded from backup
    let excluded = try? url.resourceValues(
@@ -357,7 +357,7 @@ do {
    // If excluded=true AND not synced → lost
    ```
 
-3. **Check migration path** (10 min):
+3. **Check migration path**:
    - Did app container path change?
    - Did we migrate data from old location?
 

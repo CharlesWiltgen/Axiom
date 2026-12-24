@@ -11,7 +11,7 @@ Systematic troubleshooting for failure modes across the entire payments suite. T
 
 Use when you're experiencing:
 - No payment sheet appears, `canMakePayments()` returns false unexpectedly, or `present()`/`begin()` returns silently
-- Web sheet appears but merchant validation fails — the most common single web-integration blocker after domain verification
+- Web sheet appears but merchant validation fails, even though domain verification passed
 - Sheet completes but PSP rejects authorization (decryption or production-key issues)
 - Tap to Pay button greyed, `isSupported` returns false, or the entitlement request is stuck in "Submitted" status
 - Tap to Pay never reaches `readyForTap`, or reads stop working after the app returns to the foreground
@@ -46,7 +46,7 @@ The skill organizes failure modes by symptom branch. Each branch covers the full
 | PSP rejects post-auth | Wrong CSR uploaded for Payment Processing Cert, cert not activated after creation (the two-stage workflow's second stage skipped), production vs sandbox key mismatch, `applicationData` hash doesn't match |
 | Tap to Pay entitlement stuck | Org vs individual account, distribution entitlement not re-requested, per-extension request missing, region mismatch; 7-business-day rule before opening an Apple Developer Support case |
 | Tap to Pay never `readyForTap` | `prepare()` not called on foreground (check first), PSP token expired, reader created but events stream never emits |
-| Wallet pass won't import | Missing WWDR Intermediate cert (most common), wrong or expired WWDR intermediate, manifest missing files, identifier mismatch, team mismatch, `.DS_Store` in bundle, expired cert, PEM/p12/DER format confusion, dates not ISO 8601 |
+| Wallet pass won't import | Missing, wrong or expired WWDR Intermediate cert, manifest missing files, identifier mismatch, team mismatch, `.DS_Store` in bundle, expired cert, PEM/p12/DER format confusion, dates not ISO 8601 |
 | Pass updates don't arrive | Malformed `webServiceURL`, token shorter than 16 chars, APNs cert confusion (use the Pass Type ID Cert, not a separate one), wrong push topic, updated pass not re-signed |
 | Order won't add | Wrong cert (Order Type ID Cert vs Pass Type ID Cert vs Apple Pay Merchant Cert), order package not signed, `PKPaymentOrderDetails` set via init parameter, token too short, webServiceURL returns 4xx/5xx |
 | Order updates don't arrive | Wrong APNs cert (use Order Type ID Cert), wrong push topic (= order type identifier), webServiceURL 4xx/5xx, updated package not re-signed |

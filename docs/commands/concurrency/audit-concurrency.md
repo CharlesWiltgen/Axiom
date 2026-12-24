@@ -162,18 +162,6 @@ The swift-concurrency skill provides copy-paste templates for:
 - Pattern 4: Background work with `@concurrent`
 - Patterns 5–12: isolated conformances, `#isolation` capture, task timeouts, MainActor UI code, and four data-persistence patterns (SwiftData, Core Data, GRDB)
 
-## Real-World Impact
-
-#### Before audit
-- 2–4 hours debugging mysterious crashes
-- Data races discovered in production
-- Actor isolation errors blocking Swift 6 migration
-
-#### After audit
-- 5–10 minutes to find the common concurrency issues
-- Fix most issues with ~5 lines of code
-- Smooth Swift 6 strict concurrency migration
-
 Run this command periodically to catch concurrency regressions early.
 
 ## Related

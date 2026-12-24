@@ -98,9 +98,9 @@ An `unavailable` row is also **sparsely populated**: `transportType` and `bootSt
 
 ## Developer Mode Is Not Inherited From the iPhone
 
-**Enable Developer Mode on the Apple Watch itself.** Pairing a Watch to a Developer-Mode iPhone does not enable it on the Watch. This is the single most common cause of a paired Watch that Xcode refuses to use, and nothing in the summary table names it — `devicectl` reports it only as `state.developerModeStatus`.
+**Enable Developer Mode on the Apple Watch itself.** Pairing a Watch to a Developer-Mode iPhone does not enable it on the Watch. Check it first when Xcode refuses to use a paired Watch, because nothing in the summary table names it — `devicectl` reports it only as `state.developerModeStatus`.
 
-On the Watch: **Settings → Privacy & Security → Developer Mode**, turn it on, and tap **Restart** in the alert. After the restart, tap **Turn On**, then **Trust** if it appears, and enter the passcode. Then re-read `developerModeStatus` and confirm it flipped before changing anything else. The whole fix is about two minutes, which is why it is worth ruling out before every heavier step below.
+On the Watch: **Settings → Privacy & Security → Developer Mode**, turn it on, and tap **Restart** in the alert. After the restart, tap **Turn On**, then **Trust** if it appears, and enter the passcode. Then re-read `developerModeStatus` and confirm it flipped before changing anything else. The whole fix is one setting and a restart, so rule it out before every heavier step below.
 
 The status encodes an enum as a single-key dictionary whose payload differs per case — `{"enabled":{"mode":1}}` versus `{"disabled":{}}` — so test for key presence (`"enabled" in status`) and never compare the whole value. Simulators omit the field entirely.
 
@@ -130,7 +130,7 @@ Baseline:
 - Grant **Xcode** Local Network permission (System Settings → Privacy & Security → Local Network). Watch development runs over the local network, and a denial here produces a silent, permanent `unavailable` with no error text anywhere.
 - Match Xcode to the installed OS. Testing a beta OS requires the corresponding Xcode beta — and with both installed, `xcode-select -p` decides which one is in play. A Watch on a beta watchOS will never become available under a release Xcode.
 
-**Give discovery time before escalating.** A Watch typically moves `unavailable` → `connecting` → `available` over 30–60 seconds; `devicectl` also takes a global `--timeout`. Judging the state instantly is how people talk themselves down the ladder into an unpair they never needed.
+**Give discovery time before escalating.** A Watch moves `unavailable` → `connecting` → `available`, so allow about a minute (a rule of thumb, not an Apple figure); `devicectl` also takes a global `--timeout`. Judging the state instantly is how people talk themselves down the ladder into an unpair they never needed.
 
 In Xcode 27 the entry point is **Device Hub**, which exposes pairing, device information, app installation, diagnostic reports, and sysdiagnose capture independently of your project. On earlier Xcode releases the equivalent is Devices and Simulators, or Manage Run Destinations.
 
@@ -146,7 +146,7 @@ Match the step to the layer you identified. Do not start at the bottom.
 2. Connect the iPhone by USB and reopen Device Hub.
 3. Verify Developer Mode and trust on both devices. When a trust dialog was dismissed or fails to appear, Apple recommends restarting the device.
 4. Restart the Watch and iPhone. Restart the Mac only if CoreDevice/Device Hub is still stuck.
-5. Unpair and re-pair the Watch **from Device Hub** (Control-click it in the sidebar, then Unpair). Device Hub's Unpair acts on the developer pairing only — it does not erase the consumer pairing with the iPhone. Not `devicectl device pairings unpair`, which unpairs the Watch from the iPhone. `devicectl manage unpair` is the CLI candidate, but its help says only "Unpair a manually paired device", and its effect on a Watch is not confirmed. Roughly two minutes, against 30+ for the full unpair-from-iPhone cycle people reach for by reflex. When someone insists on "just re-pair it", this is that idea done cheaply, and it belongs here rather than at step 1.
+5. Unpair and re-pair the Watch **from Device Hub** (Control-click it in the sidebar, then Unpair). Device Hub's Unpair acts on the developer pairing only — it does not erase the consumer pairing with the iPhone. Not `devicectl device pairings unpair`, which unpairs the Watch from the iPhone. `devicectl manage unpair` is the CLI candidate, but its help says only "Unpair a manually paired device", and its effect on a Watch is not confirmed. The unpair-from-iPhone cycle people reach for by reflex erases the Watch and restores it to factory settings. When someone insists on "just re-pair it", this is that idea done cheaply, and it belongs here rather than at step 1.
 6. Remove both development app installs and deploy a fresh, matching iPhone/Watch build.
 7. Retest on a simple network with VPNs, proxies, security filters, and unusual network extensions disabled, to separate an Xcode defect from machine or network configuration. A VPN's packet-filter rules can block USB device communication outright — see TN3158.
 
@@ -156,7 +156,7 @@ Match the step to the layer you identified. Do not start at the bottom.
 |---|---|
 | Delete DerivedData | Fixes stale compilation products. Device discovery and pairing are owned by CoreDevice/Device Hub, which DerivedData has nothing to do with |
 | Delete CoreDevice directories, or kill Apple daemons from a forum post | Destroys the evidence you need and typically creates a different failure state |
-| Unpair the Watch from the iPhone | A 30+ minute round trip that cannot fix a tunnel problem. Try the Device Hub unpair (step 5) first |
+| Unpair the Watch from the iPhone | Erases the Watch and restores it to factory settings, and cannot fix a tunnel problem. Try the Device Hub unpair (step 5) first |
 | Redesign `WCSession` because the debugger dropped | The tunnel and WatchConnectivity are different layers. Prove it with a no-debugger run first |
 
 One Xcode 27 workaround is worth knowing but belongs at the very bottom: when direct Watch pairing hangs at "Waiting to Pair" with no PIN, powering the companion iPhone **off** has been reported to let the Watch and Mac complete direct Device Hub pairing. This is anecdotal, and it applies to the new watchOS 27 direct-pairing path, not the normal iOS 26 USB workflow.
@@ -169,7 +169,7 @@ Before treating this as ship-stopping, note what does **not** need a working dev
 - **TestFlight as a physical smoke test.** Install the build on the phone and let the watch app install through the Watch app on iPhone. That path needs no developer pairing at all, so it works tonight even if `devicectl` never says `connected`.
 - **A paired simulator pair** exercises `WCSession` delegate wiring, payload types, and transfer-API choice well enough to validate correctness. Background *timing* there is not representative, and Simulator supports none of the queued transfers (`transferUserInfo`, `transferFile`, `transferCurrentComplicationUserInfo`) — so it proves the code shape, not the delivery.
 
-Ship the artifact, then keep diagnosing. Deadline pressure is what turns a two-minute Developer Mode fix into a 40-minute unpair.
+Ship the artifact, then keep diagnosing. Don't let a deadline turn a Developer Mode fix into an erased Watch.
 
 ## Capturing an Actionable Apple Bug Report
 

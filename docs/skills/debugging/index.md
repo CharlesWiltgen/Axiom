@@ -59,7 +59,7 @@ flowchart LR
   - *"My crash logs aren't symbolicated. How do I fix that?"*
   - *"What does EXC_BAD_ACCESS mean and how do I fix it?"*
 
-- **[Memory Debugging](/skills/debugging/memory-debugging)** – Systematic leak diagnosis with 5 patterns covering 90% of real-world issues
+- **[Memory Debugging](/skills/debugging/memory-debugging)** – Systematic leak diagnosis with a fix for each common leak pattern
   - *"My app crashes after 10-15 minutes of use with no error messages. How do I find the leak?"*
   - *"View controllers don't deallocate after dismiss. How do I find the retain cycle?"*
   - **Command** [`/axiom:audit memory`](/commands/debugging/audit-memory) for quick triage scanning

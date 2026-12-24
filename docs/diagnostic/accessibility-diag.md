@@ -5,7 +5,7 @@ description: VoiceOver, Dynamic Type, color contrast, touch targets — systemat
 
 # Accessibility Diagnostics
 
-Systematic diagnosis and repair for the accessibility issues users hit most often, from missing VoiceOver labels to text that doesn't scale. It also covers custom controls, long-form reading, video captions, resizable windows, and Assistive Access.
+Systematic diagnosis and repair for common accessibility issues, from missing VoiceOver labels to text that doesn't scale. It also covers custom controls, long-form reading, video captions, resizable windows, and Assistive Access.
 
 ## Symptoms This Diagnoses
 

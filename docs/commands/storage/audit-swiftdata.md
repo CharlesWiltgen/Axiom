@@ -9,7 +9,7 @@ Scan SwiftData code for migration safety, context misuse, and query patterns tha
 
 ## What This Command Does
 
-Launches the **swiftdata-auditor** agent to catch the most common SwiftData mistakes — models left out of a schema version, migrations that lose data, contexts that never save, and relationship loops that fan out to N+1 fetches.
+Launches the **swiftdata-auditor** agent to catch common SwiftData mistakes — models left out of a schema version, migrations that lose data, contexts that never save, and relationship loops that fan out to N+1 fetches.
 
 ## What It Checks
 

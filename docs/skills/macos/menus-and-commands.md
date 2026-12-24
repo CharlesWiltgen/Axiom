@@ -54,7 +54,7 @@ Questions you can ask your assistant that will draw from this skill:
 
 ## Key Pattern
 
-`@FocusedValue` is silently `nil` until something publishes the value. The most common bug is forgetting `.focusedSceneValue` on the view side:
+`@FocusedValue` is silently `nil` until something publishes the value. If a command stays disabled, check that the view side sets `.focusedSceneValue`:
 
 ```swift
 // View side — publishes

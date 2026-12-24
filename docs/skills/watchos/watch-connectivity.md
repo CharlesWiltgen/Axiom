@@ -37,7 +37,7 @@ Questions you can ask your assistant that will draw from this skill:
 - When `sendMessage` is appropriate (live only) versus when to switch to `transferUserInfo`
 
 ### Background Task Completion Contract
-- The single most common Watch Connectivity crash pattern — failing to complete every `WKWatchConnectivityRefreshBackgroundTask`
+- A crash to rule out early — failing to complete every `WKWatchConnectivityRefreshBackgroundTask`
 - The retain-and-complete pattern: hold every task, then complete them once the session is activated and `hasContentPending` is `false`, checking in `handle(_:)` and again whenever KVO reports a change to either property
 
 ### Complication Updates from iPhone

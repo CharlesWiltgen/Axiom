@@ -824,7 +824,7 @@ Check **Battery Usage** pane in Xcode Organizer for field data:
 | Frame rate alignment | Up to 20% battery drain |
 | Push vs poll | Radio wakes only when data changes |
 | Location accuracy reduction | Less GPS time |
-| Timer tolerance | Significant CPU savings |
+| Timer tolerance | Fewer separate CPU wakes |
 | Lazy loading | Eliminates startup CPU spikes |
 
 ## Resources

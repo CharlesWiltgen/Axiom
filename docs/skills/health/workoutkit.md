@@ -58,7 +58,7 @@ Questions you can ask your assistant that will draw from this skill:
 
 ## Key Pattern
 
-WorkoutKit plans and live sessions are different APIs with different purposes. You author a plan and hand it to the Workout app; a session runs inside your own app and collects sensor data directly. Conflating the two is the most common mistake.
+WorkoutKit plans and live sessions are different APIs with different purposes. You author a plan and hand it to the Workout app; a session runs inside your own app and collects sensor data directly. Don't use one where you need the other.
 
 ```swift
 // WorkoutKit: author a plan, then schedule it (or, on watchOS, open it in the Workout app)

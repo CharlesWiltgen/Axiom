@@ -5,7 +5,7 @@ description: Use when debugging retain cycles, memory leaks, crashes after 10+ m
 
 # Memory Debugging
 
-Systematic memory leak diagnosis with Instruments and the Memory Graph Debugger. Most leaks come from timers, observers, or subscriptions that are never stopped, and this skill shows how to find and fix them.
+Systematic memory leak diagnosis with Instruments and the Memory Graph Debugger. It covers timers, observers, and subscriptions that are never stopped, along with other common leaks, and shows how to find and fix each one.
 
 ## When to Use
 
@@ -16,8 +16,6 @@ Use this skill when:
 - Memory warnings appear repeatedly in device logs
 - Instruments shows retain cycles or leaked objects
 - View controllers don't deallocate after they're dismissed
-
-**Time investment:** Finding a leak with Instruments takes 5–15 minutes; guessing takes 45 minutes or more.
 
 ## Example Prompts
 
@@ -35,9 +33,9 @@ Questions you can ask your assistant that will draw from this skill:
 
 ### Common Leak Patterns
 
-1. **Timer leaks** (about 50% of leaks) – Repeating timers the run loop keeps alive; `[weak self]` alone doesn't stop them, so invalidate them or use a Combine timer
-2. **Observer and notification leaks** (about 25%) – Block-based observers whose token is never removed
-3. **Closure capture leaks** (about 15%) – `self` captured strongly in stored closures and callback arrays
+1. **Timer leaks** – Repeating timers the run loop keeps alive; `[weak self]` alone doesn't stop them, so invalidate them or use a Combine timer
+2. **Observer and notification leaks** – Block-based observers whose token is never removed
+3. **Closure capture leaks** – `self` captured strongly in stored closures and callback arrays
 4. **Strong reference cycles** – Objects that hold each other through closures
 5. **View and layout callback leaks** – Closures that capture view controllers, where a weak delegate would do
 6. **PhotoKit image request leaks** – `PHImageManager` requests that are never cancelled during scrolling

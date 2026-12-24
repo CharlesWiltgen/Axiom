@@ -10,7 +10,7 @@ Complete API reference for iOS timer mechanisms. For decision trees and crash pr
 ### Timer.scheduledTimer (Block-Based)
 
 ```swift
-// Most common — block-based, auto-added to current RunLoop
+// Block-based, auto-added to current RunLoop
 let timer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
     self?.updateProgress()
 }

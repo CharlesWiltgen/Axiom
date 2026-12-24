@@ -5,7 +5,7 @@ description: Use when building a sandboxed macOS app, debugging "Operation not p
 
 # macOS App Sandbox and File Access
 
-How the kernel-enforced App Sandbox works: what it restricts, why a build that works in Debug can fail in Release, and the security-scoped bookmark pattern developers most often get wrong.
+How the kernel-enforced App Sandbox works: what it restricts, why a build that works in Debug can fail in Release, and how to use security-scoped bookmarks correctly.
 
 ## When to Use
 

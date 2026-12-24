@@ -5,7 +5,7 @@ description: Schema migration crashes, thread-confinement violations, N+1 querie
 
 # Core Data Diagnostics
 
-Systematic troubleshooting for Core Data crashes after a schema change, objects used off their context's queue, slow relationship access, and Core Data mixed with SwiftData. Most problems come from thread confinement, schema migration requirements, and relationship query patterns, not from Core Data itself.
+Systematic troubleshooting for Core Data crashes after a schema change, objects used off their context's queue, slow relationship access, and Core Data mixed with SwiftData. Check thread confinement, schema migration requirements, and relationship query patterns before you suspect Core Data itself.
 
 ## Symptoms This Diagnoses
 
@@ -42,9 +42,9 @@ Before changing code:
 4. Launch with `-com.apple.CoreData.SQLDebug 1` and count the SQL queries each screen issues
 5. If SwiftData and Core Data share a store, check that persistent history tracking is on in the Core Data stack and that the two schemas match
 
-### Step 2: Check the Most Common Cause First
+### Step 2: Check the Model Version First
 
-The most common cause of an incompatible-store crash is editing the existing `.xcdatamodel` in place instead of adding a new model version. Your assistant checks for more than one model version in the `.xcdatamodeld` bundle, then confirms that automatic lightweight migration is turned on (`shouldMigrateStoreAutomatically` and `shouldInferMappingModelAutomatically`). `NSPersistentContainer` turns both on by default; a raw `NSPersistentStoreCoordinator` leaves them off, and turning them on resolves most crashes from additive changes.
+An incompatible-store crash can come from editing the existing `.xcdatamodel` in place instead of adding a new model version. Your assistant checks for more than one model version in the `.xcdatamodeld` bundle, then confirms that automatic lightweight migration is turned on (`shouldMigrateStoreAutomatically` and `shouldInferMappingModelAutomatically`). `NSPersistentContainer` turns both on by default; a raw `NSPersistentStoreCoordinator` leaves them off, and turning them on lets additive changes migrate.
 
 A Simulator that was reset starts from an empty store, so the migration never runs there. The skill has you test every migration on a device that holds real data.
 

@@ -45,7 +45,7 @@ The skill provides a decision tree to determine which type you have and which In
 
 ### Common Hang Patterns
 
-Eight before/after code patterns covering the most frequent causes:
+Eight before/after code patterns covering these causes:
 - Synchronous file I/O on main thread
 - Unfiltered notification observers
 - Expensive formatter creation in loops

@@ -358,7 +358,7 @@ The full AUG cross-reference and prohibited-categories list lives in `apple-pay-
 
 > If any other payment method appears on a page, Apple Pay must appear with at-least-equal prominence on the same page.
 
-Most common AUG violations: Apple Pay tucked under a "more options" disclosure, sized smaller than other buttons, or shown on the cart page but not the express checkout panel.
+AUG violations to look for: Apple Pay tucked under a "more options" disclosure, sized smaller than other buttons, or shown on the cart page but not the express checkout panel.
 
 ### Primary-option rule (when active card detected)
 
@@ -406,7 +406,7 @@ If you already use the SDK button at version 1.2.0+, you get scan-to-pay for fre
 
 ## Domain-Verification Debug Checklist
 
-If domain verification fails (the most common single web-integration blocker):
+If domain verification fails:
 
 - [ ] File at exact path `/.well-known/apple-developer-merchantid-domain-association.txt` (not `/apple-developer-merchantid-domain-association.txt` at root)
 - [ ] HTTPS endpoint reachable from Apple's published IP ranges (see `/applepayontheweb/setting-up-your-server`)
@@ -421,14 +421,14 @@ If verification passes but `onvalidatemerchant` still fails: check the curl comm
 
 ## Time-Pressure Triage Order (Production Down)
 
-When merchant validation breaks in production with a deadline (launch day, active outage, CEO on the bridge), the sequence below isolates the failure surface in 30 seconds and prevents panic-driven mistakes that extend the outage. Run **in this order**, not in parallel:
+When merchant validation breaks in production with a deadline (launch day, active outage, CEO on the bridge), the sequence below isolates the failure surface before anyone changes anything, and prevents panic-driven mistakes that extend the outage. Run **in this order**, not in parallel:
 
-| # | Action | Time | Why this order |
-|---|--------|------|---------------|
-| 1 | **MIG p.11 curl** against `apple-pay-gateway.apple.com` (production) or `apple-pay-gateway-cert.apple.com` (sandbox) using prod merchant identity cert + key + the EXACT `initiativeContext` your frontend sends | 30s | Tests cert + key + domain registration + outbound network + Apple-side health in one shot. Almost every other check is a subset of what this proves. |
-| 2 | If curl returns session JSON but live flow still fails: cert is fine, `initiativeContext` mismatch is the next suspect — diff the curl `initiativeContext` against the actual `validationURL` event payload. www-vs-apex, port numbers, and trailing-dot variants all silently fail. | 1 min | Curl proving the cert pair works narrows the search to context. |
-| 3 | If curl fails with TLS error: `openssl x509 -noout -dates` on the cert file, plus modulus-match against the key | 1 min | Distinguishes expiry from cert/key mismatch. |
-| 4 | If curl fails connection-reset / hang: domain-association file at `/.well-known/`, then Apple IP allowlist on egress firewall | 5 min | Connection failure = DNS / network / `.well-known` issue, not cert issue. |
+| # | Action | Why this order |
+|---|--------|---------------|
+| 1 | **MIG p.11 curl** against `apple-pay-gateway.apple.com` (production) or `apple-pay-gateway-cert.apple.com` (sandbox) using prod merchant identity cert + key + the EXACT `initiativeContext` your frontend sends | Tests cert + key + domain registration + outbound network + Apple-side health in one shot. Almost every other check is a subset of what this proves. |
+| 2 | If curl returns session JSON but live flow still fails: cert is fine, `initiativeContext` mismatch is the next suspect — diff the curl `initiativeContext` against the actual `validationURL` event payload. www-vs-apex, port numbers, and trailing-dot variants all silently fail. | Curl proving the cert pair works narrows the search to context. |
+| 3 | If curl fails with TLS error: `openssl x509 -noout -dates` on the cert file, plus modulus-match against the key | Distinguishes expiry from cert/key mismatch. |
+| 4 | If curl fails connection-reset / hang: domain-association file at `/.well-known/`, then Apple IP allowlist on egress firewall | Connection failure = DNS / network / `.well-known` issue, not cert issue. |
 
 ### Don't panic-do (named anti-actions during incidents)
 
@@ -436,7 +436,7 @@ When merchant validation breaks in production with a deadline (launch day, activ
 |-------------|----------------|
 | Re-issue the merchant identity cert before MIG p.11 curl confirms expiry | Re-issuance creates a new failure window; if cert wasn't the issue, you've made it worse |
 | Bounce app servers as the first move | Server bounces don't fix upstream Apple-side or cert issues; they trade the outage for a cold-cache spike |
-| Pre-emptively hide the button before running the 30s curl test | Curl test is faster than the deploy that would hide the button — diagnose first |
+| Pre-emptively hide the button before running the curl test | The curl test needs no deploy; hiding the button does — diagnose first |
 | Show a greyed-out Apple Pay button | The HIG says "Don't hide an Apple Pay button or make it appear unavailable" — greying out and hiding both deviate; if you must pull it during an outage, remove it as a deliberate, temporary deviation (see below) |
 
 ### AUG and incidents

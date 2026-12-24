@@ -5,7 +5,7 @@
 
 iOS app performance problems fall into distinct categories, each with a specific diagnosis tool. This skill helps you **choose the right tool**, **use it effectively**, and **interpret results correctly** under pressure.
 
-**Core principle**: Measure before optimizing. Guessing about performance wastes more time than profiling.
+**Core principle**: Measure before optimizing. A guess can send you to optimize code that isn't slow.
 
 **Related skills**: `axiom-swiftui` (performance reference — SwiftUI-specific profiling with the SwiftUI instrument), `axiom-performance (skills/memory-debugging.md)` (memory leak diagnosis)
 

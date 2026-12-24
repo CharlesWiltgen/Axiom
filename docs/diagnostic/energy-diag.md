@@ -72,12 +72,12 @@ Record Power Profiler during the action and note which subsystem spikes. A CPU s
 
 ## Quick Diagnostic Checklist
 
-### 30-Second Check
+### Before You Measure
 - Profiling over a USB cable? Power metrics read near zero; switch to wireless debugging, unplugged
 - Debug build? (Less optimized than release)
 - Low Power Mode on? (May affect measurements)
 
-### 5-Minute Check
+### Power Profiler Check
 - Which subsystem dominates? (CPU, GPU, network, or display)
 - Sustained or spiky?
 - Foreground or background?

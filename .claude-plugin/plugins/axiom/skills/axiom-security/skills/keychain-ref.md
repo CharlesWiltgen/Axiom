@@ -111,7 +111,7 @@ Deletes ALL matching items by default (implicit `kSecMatchLimitAll`). The macOS 
 
 ### kSecClassGenericPassword
 
-General-purpose secret storage. The most commonly used class.
+General-purpose secret storage.
 
 | Attribute | Key | Type |
 |-----------|-----|------|

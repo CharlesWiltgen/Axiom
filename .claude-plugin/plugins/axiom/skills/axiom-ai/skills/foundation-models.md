@@ -286,7 +286,7 @@ for try await snapshot in stream {
 
 ## Testing Availability Paths
 
-Every `.unavailable(reason:)` branch in the availability switch needs a tested fallback UI. The canonical production crisis (see `axiom-ai (skills/foundation-models-diag.md)` "Production Crisis Scenario") is shipping a feature without testing the non-AI path — 20% of users on older devices get an error wall instead of a graceful degradation.
+Every `.unavailable(reason:)` branch in the availability switch needs a tested fallback UI. The canonical production crisis (see `axiom-ai (skills/foundation-models-diag.md)` "Production Crisis Scenario") is shipping a feature without testing the non-AI path — users on devices without Apple Intelligence get an error wall instead of a graceful degradation.
 
 Xcode provides a **Simulated Apple Foundation Models Availability** override in the scheme editor that forces unavailable and quota states on an AI-capable device. Use it instead of bench-testing on a non-AI device.
 
@@ -333,7 +333,7 @@ Foundation Models support depends on the simulator/host/VM combination. In forum
 
 **Cross-references**:
 - `axiom-ai (skills/foundation-models-diag.md)` Patterns 1a/1b/1c (per-reason diagnostic when the override isn't engaged but production reports the same case)
-- `axiom-ai (skills/foundation-models-diag.md)` "Production Crisis Scenario" (the 20%-on-non-AI failure pattern this override prevents)
+- `axiom-ai (skills/foundation-models-diag.md)` "Production Crisis Scenario" (the missing-fallback failure this override catches)
 
 ---
 

@@ -78,8 +78,8 @@ Questions you can ask your assistant that will draw from this skill:
 
 ### Production Pressure
 - When to profile instead of guessing
-- A 25-minute diagnostic protocol built on one SwiftUI Instrument recording
-- The time cost of guessing versus diagnosing, and verification before shipping
+- A diagnostic protocol built on one SwiftUI Instrument recording
+- What a wrong guess costs compared with diagnosing, and verification before shipping
 
 ## Documentation Scope
 

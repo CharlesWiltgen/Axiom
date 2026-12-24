@@ -11,7 +11,7 @@ A structured index of Apple's App Review Guidelines, verified against the Octobe
 
 Use this skill when:
 - You received a rejection that cites a guideline number and need context
-- You want to check your app against the sections most often cited in rejections
+- You want to check your app against the guideline sections behind common rejections
 - You're building a sensitive-category app (Kids, medical, crypto, gambling, VPN) and need its extra documentation requirements
 - You need to know which violations carry immediate-removal risk
 - You're checking a feature against the Safety, Performance, Business, Design, or Legal sections before you build it
@@ -30,7 +30,7 @@ Questions you can ask your assistant that will draw from this skill:
 
 ## What This Skill Provides
 
-- **Section-by-section index** – Safety (1.x), Performance (2.x), Business (3.x), Design (4.x), and Legal (5.x), summarizing the guidelines most often cited
+- **Section-by-section index** – Safety (1.x), Performance (2.x), Business (3.x), Design (4.x), and Legal (5.x), summarizing the main guidelines in each
 - **Zero-tolerance flags** – the guidelines, such as 1.2, 2.3.1, 2.5.3, 4.1(b), 5.1.1(vi), and 5.1.2(i), whose violation can mean removal of the app or removal from the Apple Developer Program, called out separately so they don't get lost in the long list
 - **Common rejection causes** – the issues Apple lists as most common, with their guideline numbers; Apple doesn't rank them, but says over 40% of unresolved issues relate to 2.1, App Completeness
 - **Sensitive app types** – Kids apps with third-party ads, medical hardware, third-party content and trademarks, gambling, VPN, and real-money gaming, and regulated industries (banking, crypto, healthcare, air travel), with the documentation or legal-entity enrollment each requires

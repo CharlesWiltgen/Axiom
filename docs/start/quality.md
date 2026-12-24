@@ -8,7 +8,7 @@ Other tools give you tips. Axiom gives you guidance that holds up when you're te
 
 AI coding tools can generate plausible-sounding guidance. But plausible isn't the same as reliable. The real test is whether guidance holds up under pressure — when you're racing a deadline, when a manager says "just ship it", when you've already invested hours in the wrong approach.
 
-Axiom skills are validated against these exact scenarios. When a skill tells you to check the build environment before debugging code, it's because we've verified that skipping that step costs 30+ minutes in real-world scenarios.
+Axiom skills are validated against these exact scenarios. When a skill tells you to check the build environment before debugging code, it's because no code change fixes a problem in the environment.
 
 ## What We Test
 

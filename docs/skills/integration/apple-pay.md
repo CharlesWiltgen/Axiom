@@ -5,7 +5,7 @@ description: Native Apple Pay across iOS, iPadOS, macOS, Catalyst, visionOS, and
 
 # Apple Pay (Native Apps)
 
-Discipline-enforcing skill for native Apple Pay integration. Covers the five-actor PSP mental model, the merchant ID and Payment Processing Certificate setup, payment-request construction (one-time, recurring, automatic-reload, deferred, multi-merchant, disbursement), delegate callbacks, Catalyst's web-security model, and the most common HIG violation in shipped apps — the Apple Pay Mark used as a button.
+Discipline-enforcing skill for native Apple Pay integration. Covers the five-actor PSP mental model, the merchant ID and Payment Processing Certificate setup, payment-request construction (one-time, recurring, automatic-reload, deferred, multi-merchant, disbursement), delegate callbacks, Catalyst's web-security model, and a HIG violation to avoid: the Apple Pay Mark used as a button.
 
 ## When to Use
 
@@ -38,7 +38,7 @@ Real questions developers ask that this skill answers:
 - **Cert renewal staging** – the two-stage "create but don't activate" workflow that prevents the cutover window where Apple's servers encrypt with one key but your PSP holds another
 - **Request-type decision** – when to use `PKRecurringPaymentRequest`, `PKAutomaticReloadPaymentRequest`, `PKDeferredPaymentRequest`, `multiTokenContexts`, `PKDisbursementRequest`; the merchant token (MPAN) continuity argument for using the dedicated types
 - **Delegate-callback discipline** – respond promptly (the sheet sends no further callbacks until you call the handler), pre-auth redacted vs post-auth full contact data, error construction via `PKPaymentError` for field-specific feedback
-- **Apple Pay Mark vs Button** – the most common HIG violation in shipped apps; the Mark is signage and never tappable, the Button is API-provided and initiates payment
+- **Apple Pay Mark vs Button** – using the Mark as a button violates the HIG; the Mark is signage and never tappable, the Button is API-provided and initiates payment
 - **Sandbox vs production discipline** – sandbox transactions decline pre-fulfillment by design; production needs production keys plus activated certs; test with real cards before launch
 - **Catalyst and macOS** – web security model applies, the required `presentationWindow(for:)` delegate method, merchant validation required even in-app, static merchant validation URL (legacy per-pod hosts are no longer in Apple's allowlist)
 - **visionOS and watchOS** – Optic ID and the required `presentationWindow(for:)` on visionOS; SwiftUI `PayWithApplePayButton` plus no-shipping-picker constraint on watchOS

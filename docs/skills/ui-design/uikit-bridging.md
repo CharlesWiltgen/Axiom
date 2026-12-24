@@ -38,8 +38,8 @@ Use this skill when:
 - **UIHostingConfiguration** for SwiftUI-powered collection/table view cells with margins, min size, and background customization
 - **@Observable shared state** patterns for UIKit and SwiftUI coexistence, including UIKit automatic observation tracking
 - **Keyboard handling** in hybrid layouts with `UIKeyboardLayoutGuide`
-- **Common gotchas table** with symptoms and fixes for the most frequent issues
-- **Anti-patterns** that prevent hours of debugging
+- **Common gotchas table** with symptoms and fixes
+- **Anti-patterns** to avoid, with the pattern to use instead
 
 ## Related
 

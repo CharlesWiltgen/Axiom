@@ -5,15 +5,15 @@ Systematic troubleshooting for Vision framework issues: subjects not detected, m
 
 ## Overview
 
-**Core Principle**: When Vision doesn't work, the problem is usually:
-1. **Environment** (lighting, occlusion, edge of frame) - 30%
-2. **Confidence threshold** (ignoring low confidence data) - 25%
-3. **Orientation** (handler defaults to `.up`; rotated photos look sideways) - 15%
-4. **Threading** (blocking main thread causes frozen UI) - 15%
-5. **Coordinates** (mixing lower-left and top-left origins) - 10%
-6. **API availability** (`OS27` requests without a gate, downloadable models not yet downloaded) - 5%
+**Core Principle**: When Vision doesn't work, check these causes:
+1. **Environment** (lighting, occlusion, edge of frame)
+2. **Confidence threshold** (ignoring low confidence data)
+3. **Orientation** (handler defaults to `.up`; rotated photos look sideways)
+4. **Threading** (blocking main thread causes frozen UI)
+5. **Coordinates** (mixing lower-left and top-left origins)
+6. **API availability** (`OS27` requests without a gate, downloadable models not yet downloaded)
 
-**Always check environment, confidence, AND orientation BEFORE debugging code.** "Nothing detected" on a photo that obviously contains the subject is almost always orientation, not lighting.
+**Always check environment, confidence, AND orientation BEFORE debugging code.** "Nothing detected" on a photo that obviously contains the subject points to orientation first, not lighting.
 
 ## Red Flags
 
@@ -42,7 +42,7 @@ Before investigating code, run these diagnostics:
 
 ### Step 0: Verify Orientation
 
-The single most common cause of "nothing detected" on a photo that obviously contains the subject. Built from a `CGImage`, `CIImage` or pixel buffer, `VNImageRequestHandler` and `ImageRequestHandler` assume `.up` when you omit `orientation` (a `CIImage`'s orientation metadata is not applied). A photo shot in portrait or landscape carries EXIF rotation, so without it Vision analyzes a sideways image — and orientation-sensitive detectors (faces, text, body pose) find nothing.
+Check this first when you get "nothing detected" on a photo that obviously contains the subject. Built from a `CGImage`, `CIImage` or pixel buffer, `VNImageRequestHandler` and `ImageRequestHandler` assume `.up` when you omit `orientation` (a `CIImage`'s orientation metadata is not applied). A photo shot in portrait or landscape carries EXIF rotation, so without it Vision analyzes a sideways image — and orientation-sensitive detectors (faces, text, body pose) find nothing.
 
 ```swift
 // ❌ WRONG — handler assumes .up, ignores the photo's EXIF rotation
@@ -235,8 +235,6 @@ On watchOS (`watchOS27`) the modern Swift API is the **only** Vision API — leg
 
 **Prevention**: Check API availability in `skills/vision-ref.md` before implementing
 
-**Time to fix**: 10 min
-
 ### Pattern 1b: No Results (Nothing Detected)
 
 **Symptom**: `request.results == nil` or `results.isEmpty`
@@ -248,13 +246,13 @@ On watchOS (`watchOS27`) the modern Swift API is the **only** Vision API — leg
 UIImageWriteToSavedPhotosAlbum(debugImage, nil, nil, nil)
 
 // 2. Inspect visually
-// - Is subject too small? (< 10% of image)
+// - Is subject too small? (rule of thumb: < 10% of image)
 // - Is subject blurry?
 // - Poor contrast with background?
 ```
 
 **Common causes** (check in this order):
-- **Orientation not passed** — handler defaults to `.up`, sees a rotated photo sideways (see Step 0). Check this FIRST: it's the cheapest fix and the most common cause for camera/library photos.
+- **Orientation not passed** — handler defaults to `.up`, sees a rotated photo sideways (see Step 0). Check this FIRST: it's the cheapest thing to rule out, and camera/library photos carry EXIF rotation.
 - Subject too small (resize or crop closer)
 - Subject too blurry (increase lighting, stabilize camera)
 - Low contrast (subject same color as background)
@@ -266,8 +264,6 @@ UIImageWriteToSavedPhotosAlbum(debugImage, nil, nil, nil)
 let croppedImage = cropImage(sourceImage, to: regionOfInterest)
 let handler = VNImageRequestHandler(cgImage: croppedImage, orientation: cgOrientation)
 ```
-
-**Time to fix**: 30 min (2 min if it turns out to be orientation)
 
 ### Pattern 1c: Edge of Frame Issues
 
@@ -299,8 +295,6 @@ let paddedRect = captureRect.insetBy(dx: -20, dy: -20)
 // OR guide user with on-screen overlay
 overlayView.addSubview(guideBox)  // Visual boundary
 ```
-
-**Time to fix**: 20 min
 
 ### Pattern 2: Hand Pose Issues
 
@@ -334,8 +328,6 @@ if avgConfidence < 0.4 {
     showWarning("Rotate your hand toward the camera")
 }
 ```
-
-**Time to fix**: 45 min
 
 ### Pattern 3: Body Pose Issues
 
@@ -371,8 +363,6 @@ if let observation = request.results?.first as? VNHumanBodyPoseObservation {
 | Flowing clothing | Increase contrast or use tighter clothing |
 | Multiple people overlapping | Use person instance segmentation |
 
-**Time to fix**: 1 hour
-
 ### Pattern 4: Face Detection Issues
 
 **Symptom**: `VNDetectFaceRectanglesRequest` misses faces or returns wrong count
@@ -395,11 +385,9 @@ if let faces = request.results as? [VNFaceObservation] {
 ```
 
 **Common causes**:
-- Face < 10% of image (crop closer)
+- Face too small in the image (rule of thumb: < 10%; crop closer)
 - Profile view (use face landmarks request instead)
 - Poor lighting (increase exposure)
-
-**Time to fix**: 30 min
 
 ### Pattern 5a: UI Freezing (Main Thread)
 
@@ -407,7 +395,7 @@ if let faces = request.results as? [VNFaceObservation] {
 
 **Diagnostic** (Step 3 above confirms main thread)
 
-**Red Flag — "run it on the main thread, it's fast"**: Vision requests routinely take 200ms–1s+ on real images, and longer on older devices. `perform` is synchronous and blocks the calling thread for its full duration. A 1-second main-thread stall is a visible freeze, and a freeze a reviewer hits can be rejected as a bug under Guideline 2.1 — never run Vision on the main thread, regardless of how fast it looks on your dev device. The modern `ImageRequestHandler.perform` is `async`, which keeps this off the main actor by construction (see Modern API note).
+**Red Flag — "run it on the main thread, it's fast"**: a Vision request can take long enough to stall the UI, and longer on older devices. `perform` is synchronous and blocks the calling thread for its full duration. A 1-second main-thread stall is a visible freeze, and a freeze a reviewer hits can be rejected as a bug under Guideline 2.1 — never run Vision on the main thread, regardless of how fast it looks on your dev device. The modern `ImageRequestHandler.perform` is `async`, which keeps this off the main actor by construction (see Modern API note).
 
 **Fix**:
 
@@ -431,8 +419,6 @@ mask = try await foregroundMask(in: cgImage)
 
 A GCD version that builds the handler outside and captures it in `DispatchQueue.global().async`'s `@Sendable` closure draws a non-Sendable capture warning under Swift 6. Building the handler inside a `@concurrent` function avoids the capture and keeps the hop back to the main actor checked by the compiler. With the modern API (`GenerateForegroundInstanceMaskRequest().perform(on: cgImage)`) no wrapper is needed. Which isolation to give the surrounding code (`@concurrent` vs `nonisolated`, what crosses back to the main actor) is covered in axiom-concurrency (skills/swift-concurrency.md).
 
-**Time to fix**: 15 min
-
 ### Pattern 5b: Performance Issues (Background Thread)
 
 **Symptom**: Already on background thread but still slow / dropping frames
@@ -454,12 +440,12 @@ if elapsed > 0.2 {  // 200ms = too slow for real-time
 
 **Common causes & fixes**:
 
-| Cause | Fix | Time Saved |
+| Cause | Fix | Why It Helps |
 |-------|-----|------------|
-| `maximumHandCount` = 6 (the Revision 1 maximum) | Set to actual need (e.g., 1) | 50-70% |
-| Processing every frame | Skip frames (process every 3rd) | 66% |
-| Full-res images | Downscale to 1280x720 | 40-60% |
-| Multiple requests per frame | Batch or alternate requests | 30-50% |
+| `maximumHandCount` = 6 (the Revision 1 maximum) | Set to actual need (e.g., 1) | The pose is computed for every detected hand up to this limit |
+| Processing every frame | Skip frames (process every 3rd) | The request runs a third as often |
+| Full-res images | Downscale to 1280x720 | Less memory and less work per frame; measure the gain for your request |
+| Multiple requests per frame | Batch or alternate requests | Less work per frame |
 
 **Fix for real-time camera**:
 
@@ -474,8 +460,6 @@ let scaledImage = resizeImage(sourceImage, to: CGSize(width: 1280, height: 720))
 // OR set lower hand count
 request.maximumHandCount = 1  // Tracking one hand (default is 2)
 ```
-
-**Time to fix**: 1 hour
 
 ### Pattern 6: Coordinate Conversion
 
@@ -541,8 +525,6 @@ let rectInPixels = observation.boundingBox.toImageCoordinates(
 let imageRect = AVMakeRect(aspectRatio: image.size, insideRect: imageView.bounds)
 ```
 
-**Time to fix**: 20 min
-
 ### Pattern 7: Crowded Scenes (>4 People)
 
 **Symptom**: `VNGeneratePersonInstanceMaskRequest` misses people or combines them
@@ -581,8 +563,6 @@ if faceCount > 4 {
     showWarning("Please reduce number of people in frame (max 4)")
 }
 ```
-
-**Time to fix**: 30 min
 
 ### Pattern 8: VisionKit Specific Issues
 
@@ -623,8 +603,6 @@ let analysis = try await analyzer.analyze(image, configuration: config)
 interaction.analysis = analysis  // Required!
 interaction.preferredInteractionTypes = .imageSubject
 ```
-
-**Time to fix**: 20 min
 
 ### Pattern 9a: Text Not Detected (Image Quality)
 
@@ -670,8 +648,6 @@ for obs in request.results as? [VNRecognizedTextObservation] ?? [] {
 request.minimumTextHeight = 0  // Default: no downscaling, smallest readable text
 ```
 
-**Time to fix**: 30 min
-
 ### Pattern 9b: Wrong Characters (Language/Correction)
 
 **Symptom**: Text is detected but characters are wrong (e.g., "C001" → "COOL")
@@ -711,8 +687,6 @@ func correctSerialNumber(_ text: String) -> String {
 }
 ```
 
-**Time to fix**: 30 min
-
 ### Pattern 9c: Text Recognition Too Slow
 
 **Symptom**: Text recognition takes >500ms, real-time camera drops frames
@@ -731,12 +705,12 @@ print("Language correction: \(request.usesLanguageCorrection)")
 
 **Common causes & fixes**:
 
-| Cause | Fix | Speedup |
+| Cause | Fix | Why It Helps |
 |-------|-----|---------|
-| Using `.accurate` for real-time | Switch to `.fast` | 3-5x |
-| Language correction enabled | Disable for codes | 20-30% |
-| Full image processing | Use `regionOfInterest` | 2-4x |
-| Processing every frame | Skip frames | 50-70% |
+| Using `.accurate` for real-time | Switch to `.fast` | Faster, at the expense of accuracy |
+| Language correction enabled | Disable for codes | Correction adds processing time |
+| Full image processing | Use `regionOfInterest` | Vision reads only that part of the image |
+| Processing every frame | Skip frames | Fewer requests to run |
 
 **Fix for real-time**:
 
@@ -749,8 +723,6 @@ request.regionOfInterest = CGRect(x: 0.1, y: 0.3, width: 0.8, height: 0.4)
 frameCount += 1
 guard frameCount % 3 == 0 else { return }
 ```
-
-**Time to fix**: 30 min
 
 ### Pattern 10a: Barcode Not Detected (Symbology/Size)
 
@@ -795,8 +767,6 @@ let croppedHandler = VNImageRequestHandler(
 )
 ```
 
-**Time to fix**: 20 min
-
 ### Pattern 10b: Wrong Barcode Payload
 
 **Symptom**: Barcode detected but `payloadStringValue` is wrong or nil
@@ -819,8 +789,6 @@ if let barcode = results.first {
 | Binary barcode (not string) | Use `payloadData` instead |
 | Damaged code | Re-scan or clean barcode |
 | Wrong symbology assumed | Check actual `symbology` value |
-
-**Time to fix**: 15 min
 
 ### Pattern 11a: DataScanner Blank Screen
 
@@ -864,8 +832,6 @@ guard DataScannerViewController.isAvailable else {
 }
 ```
 
-**Time to fix**: 15 min
-
 ### Pattern 11b: DataScanner Items Not Detected
 
 **Symptom**: DataScanner shows camera but doesn't recognize items
@@ -900,8 +866,6 @@ func dataScanner(_ scanner: DataScannerViewController,
 | Camera too close/far | Adjust distance |
 | Poor lighting | Improve lighting |
 
-**Time to fix**: 20 min
-
 ### Pattern 12a: Document Edges Not Detected
 
 **Symptom**: `VNDetectDocumentSegmentationRequest` returns no results
@@ -929,8 +893,6 @@ if let observation = request.results?.first {
 | Document fills frame | Need some background visible |
 
 **Fix**: Use VNDocumentCameraViewController for guided user experience with live feedback.
-
-**Time to fix**: 15 min
 
 ### Pattern 12b: Perspective Correction Wrong
 
@@ -966,18 +928,16 @@ func scaled(_ point: CGPoint, to size: CGSize) -> CGPoint {
 }
 ```
 
-**Time to fix**: 20 min
-
 ## Production Crisis Scenario
 
 **Situation**: App Store review rejected for "app freezes when tapping analyze button"
 
-**Triage (5 min)**:
+**Triage**:
 1. Confirm Vision running on main thread → Pattern 5a
 2. Verify on older device (iPhone 12) → Freezes
 3. Check profiling: 800ms on main thread
 
-**Fix (15 min)**:
+**Fix**:
 ```swift
 @IBAction func analyzeTapped(_ sender: UIButton) {
     showLoadingIndicator()
@@ -995,27 +955,27 @@ func scaled(_ point: CGPoint, to size: CGSize) -> CGPoint {
 
 ## Quick Reference Table
 
-| Symptom | Likely Cause | First Check | Pattern | Est. Time |
-|---------|--------------|-------------|---------|-----------|
-| Nothing detected on a photo | Orientation defaults to `.up` | Step 0 (orientation) | 1b | 2 min |
-| No results | Nothing detected | Step 1 output | 1b/1c | 30 min |
-| Intermittent detection | Edge of frame | Subject position | 1c | 20 min |
-| Hand missing landmarks | Low confidence | Step 2 (confidence) | 2 | 45 min |
-| Body pose skipped | Person bent over | Body angle | 3 | 1 hour |
-| UI freezes | Main thread | Step 3 (threading) | 5a | 15 min |
-| Slow processing | Performance tuning | Request timing | 5b | 1 hour |
-| Wrong overlay position | Coordinates | Print points | 6 | 20 min |
-| Missing people (>4) | Crowded scene | Face count | 7 | 30 min |
-| VisionKit no UI | Analysis not set | Interaction state | 8 | 20 min |
-| Text not detected | Image quality | Results count | 9a | 30 min |
-| Wrong characters | Language settings | Candidates list | 9b | 30 min |
-| Text recognition slow | Recognition level | Timing | 9c | 30 min |
-| Barcode not detected | Symbology/size | Results dump | 10a | 20 min |
-| Wrong barcode payload | Damaged/binary | Payload data | 10b | 15 min |
-| DataScanner blank | Availability | isSupported/isAvailable | 11a | 15 min |
-| DataScanner no items | Data types | recognizedDataTypes | 11b | 20 min |
-| Document edges missing | Contrast/shape | Results check | 12a | 15 min |
-| Perspective wrong | Corner order | Corner positions | 12b | 20 min |
+| Symptom | Likely Cause | First Check | Pattern |
+|---------|--------------|-------------|---------|
+| Nothing detected on a photo | Orientation defaults to `.up` | Step 0 (orientation) | 1b |
+| No results | Nothing detected | Step 1 output | 1b/1c |
+| Intermittent detection | Edge of frame | Subject position | 1c |
+| Hand missing landmarks | Low confidence | Step 2 (confidence) | 2 |
+| Body pose skipped | Person bent over | Body angle | 3 |
+| UI freezes | Main thread | Step 3 (threading) | 5a |
+| Slow processing | Performance tuning | Request timing | 5b |
+| Wrong overlay position | Coordinates | Print points | 6 |
+| Missing people (>4) | Crowded scene | Face count | 7 |
+| VisionKit no UI | Analysis not set | Interaction state | 8 |
+| Text not detected | Image quality | Results count | 9a |
+| Wrong characters | Language settings | Candidates list | 9b |
+| Text recognition slow | Recognition level | Timing | 9c |
+| Barcode not detected | Symbology/size | Results dump | 10a |
+| Wrong barcode payload | Damaged/binary | Payload data | 10b |
+| DataScanner blank | Availability | isSupported/isAvailable | 11a |
+| DataScanner no items | Data types | recognizedDataTypes | 11b |
+| Document edges missing | Contrast/shape | Results check | 12a |
+| Perspective wrong | Corner order | Corner positions | 12b |
 
 ## Resources
 

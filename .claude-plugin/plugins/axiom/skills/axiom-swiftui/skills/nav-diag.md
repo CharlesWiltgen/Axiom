@@ -3,9 +3,9 @@
 
 ## Overview
 
-**Core principle** Most navigation problems stem from path state management errors, view identity issues, or placement mistakes—not SwiftUI defects.
+**Core principle** Suspect path state management, view identity, or placement mistakes before you suspect a SwiftUI defect.
 
-SwiftUI's navigation system handles complex navigation patterns reliably. If your navigation is failing, not responding, or behaving unexpectedly, the issue is almost always in how you're managing navigation state, not the framework itself.
+SwiftUI's navigation system handles complex navigation patterns reliably. If your navigation is failing, not responding, or behaving unexpectedly, check how you're managing navigation state before you blame the framework.
 
 This skill provides systematic diagnostics to identify root causes.
 
@@ -25,8 +25,8 @@ If you see ANY of these, suspect a code issue, not framework breakage:
 - ❌ **FORBIDDEN** "SwiftUI navigation is broken, let's wrap UINavigationController"
   - NavigationStack is used by Apple's own apps
   - Wrapping UIKit adds complexity and loses SwiftUI state management benefits
-  - UIKit interop has its own edge cases you'll spend weeks discovering
-  - Your issue is almost certainly path management, not framework defect
+  - UIKit interop has its own edge cases to discover and debug
+  - Check path management before you blame the framework
 
 **Critical distinction** NavigationStack behavior is deterministic. If it's not working, you're modifying state incorrectly, have view identity issues, or navigationDestination is misplaced.
 
@@ -1128,7 +1128,7 @@ Testing needed:
 
 ## Pattern 6: NavigationSplitView Platform Issues
 
-NavigationSplitView adapts automatically between compact (iPhone) and regular (iPad) size classes. Most issues arise because developers test only on iPhone, where it collapses to a NavigationStack.
+NavigationSplitView adapts automatically between compact (iPhone) and regular (iPad) size classes. Test on iPad too: on iPhone it collapses to a NavigationStack, which hides these issues.
 
 ### Pattern 6a: Sidebar/Column Not Visible
 

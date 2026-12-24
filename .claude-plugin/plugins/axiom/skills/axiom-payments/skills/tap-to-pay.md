@@ -1,6 +1,6 @@
 # Tap to Pay on iPhone — ProximityReader + PSP Onboarding
 
-**You MUST use this skill for ANY contactless payment acceptance on iPhone.** Tap to Pay on iPhone replaces external card readers — no terminals, no Bluetooth dongles. The Apple-side integration via ProximityReader is roughly half the work; **the other half is PSP onboarding**, which Apple's documentation barely mentions but which is usually where projects stall.
+**You MUST use this skill for ANY contactless payment acceptance on iPhone.** Tap to Pay on iPhone replaces external card readers — no terminals, no Bluetooth dongles. The ProximityReader integration is only part of the work; **the rest is PSP onboarding**, which Apple's documentation barely mentions. Start it early, because you can't ship without it.
 
 For card provisioning *into* Wallet (issuer / bank apps) see `wallet-extensions-ref.md` (issuer / bank scope only). For Wallet pass NFC reads at point-of-sale (loyalty cards), this skill covers them — `accepting-loyalty-passes` is part of the ProximityReader surface; the pass-side schema lives in `wallet-passes.md` § "NFC Payloads".
 
@@ -19,7 +19,7 @@ Region availability is gated. As of writing: US, UK, Australia, Canada, France, 
 
 ## The PSP-Onboarding Reality
 
-You **cannot** ship Tap to Pay without a PSP relationship. Apple's docs gloss this over; in practice, PSP integration is the actual blocker for most teams. The PSP must be a participating, **Level 3–certified** provider; Tap to Pay itself follows the PCI MPoC standard (Level 2–certified payment kernels).
+You **cannot** ship Tap to Pay without a PSP relationship. Apple's docs gloss this over, so plan the PSP integration first. The PSP must be a participating, **Level 3–certified** provider; Tap to Pay itself follows the PCI MPoC standard (Level 2–certified payment kernels).
 
 Three widely used participating PSPs — Apple's `/tap-to-pay/regions` page lists many more, per country:
 
@@ -47,7 +47,7 @@ Tap to Pay's entitlement is a **managed capability** — not a regular Xcode-pic
 | Step | Owner | What |
 |------|-------|------|
 | 1. Submit Tap to Pay request form | Org Account Holder | `developer.apple.com/contact/request/tap-to-pay-on-iphone/` — provide use case, region, PSP. **Org-level account; cannot be done from individual account.** |
-| 2. Apple review | Apple | Predefined criteria; review takes days to weeks |
+| 2. Apple review | Apple | Predefined criteria; request it early, because some requests sit for weeks (see below) |
 | 3. Receive **development entitlement** email | Apple → Account Holder | Adds the entitlement to your developer account; appears under "Additional Capabilities" for that App ID |
 | 4. Enable Tap to Pay on iPhone capability on your App ID | Account Holder | In Certificates, IDs & Profiles → your App ID → Additional Capabilities |
 | 5. Generate / refresh provisioning profile | Developer | New profile required; auto-managed signing handles this |
@@ -165,7 +165,7 @@ let session = try await reader.prepare(using: pspToken)
 
 > "**You need to perform a subsequent configuration each time your app becomes frontmost.** To minimize potential wait times, prepare the feature as soon as your app starts and immediately after each transition to the foreground." — Tap to Pay HIG
 
-Skipping `prepare()` on a foreground transition is the most common runtime bug: Apple's docs say the current session ends when your app goes into the background, so set any stored session to `nil` then and call `prepare(using:)` every time the app returns to the foreground. Wire `prepare()` into your `scenePhase == .active` handler.
+Don't skip `prepare()` on a foreground transition: Apple's docs say the current session ends when your app goes into the background, so set any stored session to `nil` then and call `prepare(using:)` every time the app returns to the foreground. Wire `prepare()` into your `scenePhase == .active` handler.
 
 `prepare(using:updateHandler:)` (legacy signature) is **deprecated**. Use `prepare(using:)` returning `PaymentCardReaderSession`, and observe the `events` async stream for progress.
 
@@ -217,7 +217,7 @@ The system displays its own success / failure animation. Your app shows the post
 
 ## Non-Payment Uses
 
-ProximityReader supports **card lookup without a charge** and **NFC pass reads independent of payment**. Both are extremely common — refund without receipt, store-card-on-file, loyalty pass scan.
+ProximityReader supports **card lookup without a charge** and **NFC pass reads independent of payment**. Uses: refund without receipt, store-card-on-file, loyalty pass scan.
 
 ### Card lookup without charging
 

@@ -43,7 +43,7 @@ Your assistant checks the likely causes in order before changing code.
 4. **Threading** – Confirm Vision isn't running on the main thread.
 5. **Symptom pattern** – Follow the decision tree to one of the skill's patterns for pose, faces, performance, coordinates, crowded scenes, VisionKit, text, barcodes, scanners, or documents.
 
-The skill estimates a fix time for each symptom. It also compares the original `VN` API with the modern Swift API, which returns typed results, runs off the main actor, and converts coordinates for you.
+The skill also compares the original `VN` API with the modern Swift API, which returns typed results, runs off the main actor, and converts coordinates for you.
 
 ## Documentation Scope
 

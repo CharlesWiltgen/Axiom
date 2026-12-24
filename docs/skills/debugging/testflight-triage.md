@@ -17,7 +17,7 @@ Use this skill when:
 - You need to review TestFlight feedback screenshots and comments
 - The crash rate spiked after a new TestFlight build
 
-**Core principle:** Understand the crash before writing any fix. Fifteen minutes of triage saves hours of debugging, while rushed guesses often miss the real problem or introduce new bugs.
+**Core principle:** Understand the crash before writing any fix. A rushed guess can miss the real problem or introduce a new bug, and testers only find out in the next build.
 
 ## Example Prompts
 

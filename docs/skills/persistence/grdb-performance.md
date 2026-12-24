@@ -109,7 +109,7 @@ Questions you can ask your assistant that will draw from this skill:
 
 ## Key Pattern
 
-### PRAGMA optimize (biggest cheap win)
+### PRAGMA optimize
 
 ```swift
 var config = Configuration()

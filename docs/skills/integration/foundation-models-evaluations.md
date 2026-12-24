@@ -35,11 +35,11 @@ Use this skill when:
 
 **Dataset design.** The four categories every suite needs — golden set, edge cases, adversarial inputs, and known failures (the regression ratchet that makes quality monotonic). Plus the numbers: how many samples to start with, when to expand, and why a well-built 100–500 sample set discriminates better than a noisy 5,000-sample one. And the trap in synthetic data: it's excellent for coverage, and bad at exactly the things you most want it for — adversarial attacks and domain expertise.
 
-**Guardrails vs the optimization target.** The distinction most teams miss, and the reason a suite can be entirely green on the day the feature is at its worst. A range check on tag count passes at 100% when the model emits the maximum every single time — passing metrics can be lying metrics.
+**Guardrails vs the optimization target.** An easy distinction to miss, and the reason a suite can be entirely green on the day the feature is at its worst. A range check on tag count passes at 100% when the model emits the maximum every single time — passing metrics can be lying metrics.
 
 **Judge calibration.** If you grade open-ended output with a model, that judge carries four measurable biases (verbosity, leniency, self-enhancement, position) and quietly disagrees with you in ways that widen as your dataset grows. The skill covers the calibration protocol: human annotators, Cohen's kappa rather than raw agreement, and a gate at 0.6 before you trust a single score. In Apple's WWDC demo, the judge's first run scored a kappa of −0.04 for relevance — no better than chance.
 
-**Trajectory evaluation.** For agentic features, why scoring only the final answer is blind to the most common bug: the right answer reached the wrong way.
+**Trajectory evaluation.** For agentic features, why scoring only the final answer is blind to the right answer reached the wrong way.
 
 **Pressure scenarios and an anti-rationalization table** for the arguments that actually come up — "no time for an eval suite", "the judge agreed with me on the ten I checked", "all our metrics are green", "scores dropped when we grew the dataset, so revert".
 
@@ -49,6 +49,6 @@ Use this skill when:
 - [foundation-models-evaluations-diag](/diagnostic/foundation-models-evaluations-diag) – for when the suite itself misbehaves. This skill helps you avoid the traps; the diagnostic helps once you've hit one (a metric reading `-1`, a pass rate that rose when you added hard samples, a green suite that measured nothing).
 - [foundation-models](/skills/integration/foundation-models) – builds the feature that this skill measures.
 - [foundation-models-adapters](/skills/integration/foundation-models-adapters) – the four-axis eval discipline for custom adapters predates this framework; on the 27 cycle, express those axes as metrics here.
-- [agentic-security](/skills/security/agentic-security) – a red-team prompt set *is* an adversarial evaluation dataset. Encoding it turns a manual afternoon into a CI gate.
+- [agentic-security](/skills/security/agentic-security) – a red-team prompt set *is* an adversarial evaluation dataset. Encoding it turns a manual check into a CI gate.
 - [swift-testing](/skills/testing/swift-testing) – Evaluations runs *inside* Swift Testing via the `.evaluates` trait; it doesn't replace it.
 - [foundation-models-auditor](/agents/foundation-models-auditor) – scans a codebase for AI features shipping with no eval suite, uncalibrated judges, and evaluations that assert nothing.

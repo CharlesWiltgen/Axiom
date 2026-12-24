@@ -359,7 +359,7 @@ Crash during or after scene transition
 
 ## Common Mistakes
 
-These mistakes cause the majority of SpriteKit issues. Check these first before diving into symptom trees.
+Check these first before diving into symptom trees.
 
 1. **Leaving default bitmasks** — `collisionBitMask` defaults to `0xFFFFFFFF` (collides with everything). Always set all three masks explicitly.
 2. **Forgetting `contactTestBitMask`** — Defaults to `0x00000000`. Contacts never fire without setting this.

@@ -82,7 +82,7 @@ flowchart TD
 | Optional properties to avoid errors | Masks structural problems, runtime crashes |
 | Duplicating partial models | Maintenance burden, sync issues |
 | Ignoring date timezone | Intermittent bugs across regions |
-| JSONSerialization for Codable types | 3x more boilerplate, error-prone |
+| JSONSerialization for Codable types | More boilerplate, error-prone |
 | No locale on DateFormatter | Parsing fails in non-US locales |
 
 ## Pressure Scenarios
@@ -93,7 +93,7 @@ The skill includes 3 real-world pressure scenarios with professional push-back t
 - Deadline pressure to ship broken error handling
 - Why you'll rationalize ("it's only 1% of requests")
 - What actually happens (silent data loss, customer complaints)
-- 5-minute proper fix
+- The proper fix
 
 ### Scenario 2: "Dates Are Intermittent, Must Be Server Bug"
 - Works in your timezone, fails for European QA
@@ -104,8 +104,8 @@ The skill includes 3 real-world pressure scenarios with professional push-back t
 ### Scenario 3: "Just Make It Optional"
 - Product pressure to ship fast
 - Why making fields optional seems easier
-- What actually happens (crashes 3 months later)
-- 10-minute investigation to find root cause
+- What actually happens (a crash long after anyone remembers the change)
+- The investigation that finds the root cause
 
 ## Code Examples
 

@@ -56,7 +56,7 @@ These are real questions developers ask that this skill is designed to answer:
 
 These are written for a hand-rolled runner (DDL inside `database.write`), which can run them more than once and so needs the existence guards. In GRDB's `registerMigration`, use the same SQL without the guards (see GRDB-Specific Patterns).
 
-### Adding Column (Most Common)
+### Adding Column
 
 ```swift
 // ✅ Safe pattern

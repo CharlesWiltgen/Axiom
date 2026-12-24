@@ -283,7 +283,7 @@ Include this reference section in every response for browsing:
 
 Axiom skills load automatically — you don't need to memorize names or commands.
 
-**Automatic triggering** (most common): Just describe your problem naturally. Claude detects which skill applies and loads it.
+**Automatic triggering**: Just describe your problem naturally. Claude detects which skill applies and loads it.
 - "My SwiftData CloudKit sync isn't working" → loads `axiom-data (skills/cloud-sync-diag.md)`
 - "I'm getting Sendable errors in Swift 6" → loads `axiom-concurrency (skills/swift-concurrency.md)`
 

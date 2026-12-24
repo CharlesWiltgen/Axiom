@@ -5,7 +5,7 @@ description: Tap to Pay on iPhone (ProximityReader) — PSP-onboarding reality, 
 
 # Tap to Pay on iPhone
 
-Discipline-enforcing skill for accepting contactless card payments on iPhone via the `ProximityReader` framework. Tap to Pay replaces external card readers — no Bluetooth dongles, no terminals — but the Apple integration is roughly half the work. The other half is PSP onboarding, which Apple's documentation barely mentions and which is usually where projects stall.
+Discipline-enforcing skill for accepting contactless card payments on iPhone via the `ProximityReader` framework. Tap to Pay replaces external card readers — no Bluetooth dongles, no terminals — but the Apple integration is only part of the work. The rest is PSP onboarding, which Apple's documentation barely mentions, so start it early.
 
 ## When to Use
 

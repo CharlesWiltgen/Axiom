@@ -1,6 +1,6 @@
 # ML Training Paths — Which One Applies
 
-"Train," "fine-tune," and "personalize" get used interchangeably, but on Apple platforms they map to six distinct toolchains — each with a different output file, runtime, and maintenance contract. Picking the wrong one routinely wastes weeks, most often by building an MLX or `.mlpackage` pipeline whose output turns out not to be loadable where you need it. This page helps you pick the right path before you build.
+"Train," "fine-tune," and "personalize" get used interchangeably, but on Apple platforms they map to six distinct toolchains — each with a different output file, runtime, and maintenance contract. Pick the wrong one, such as an MLX or `.mlpackage` pipeline, and its output may not be loadable where you need it. This page helps you pick the right path before you build.
 
 ## When to Use
 
@@ -27,7 +27,7 @@ Use this when:
 | MLX LM | `adapters.safetensors` (runs on MLX, or on other runtimes once fused, never as a Foundation Models adapter) | Research, fine-tuning experiments, running an open model yourself |
 | Server LLM fine-tune | A cloud artifact | Vendor cloud-model customization |
 
-## The Traps That Cost Weeks
+## The Traps
 
 - **MLX output is not a Foundation Models adapter** – `mlx_lm.lora` emits `adapters.safetensors`; the on-device LLM loads only `.fmadapter`. Different toolchains — MLX cannot feed `SystemLanguageModel(adapter:)`.
 - **`MLUpdateTask` is NN-spec only** – plus k-nearest-neighbors classifiers; it does not apply to ML Program (`.mlpackage`) models, which is what modern conversion produces. Decide the format before building.

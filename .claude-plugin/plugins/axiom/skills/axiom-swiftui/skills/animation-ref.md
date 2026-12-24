@@ -442,7 +442,7 @@ withAnimation {
 
 ### withAnimation
 
-The most common way to trigger an animation.
+Animates the changes made inside its closure.
 
 ```swift
 Button("Scale Up") {

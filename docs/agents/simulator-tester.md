@@ -106,8 +106,8 @@ In these examples, `<bundle-id>` is your app's bundle identifier, such as `com.e
 
 A typical visual-fix loop:
 
-- **Before** – Make the fix, rebuild, navigate five screens by hand, and check visually: about 3 minutes
-- **After** – Make the fix, rebuild, and let the agent navigate, capture, and verify: about 1 minute
+- **Before** – Make the fix, rebuild, navigate five screens by hand, and check visually
+- **After** – Make the fix, rebuild, and let the agent navigate, capture, and verify
 
 ## Related
 

@@ -5,7 +5,7 @@ description: Metal migration diagnostics — black screen, shader errors, wrong 
 
 # Metal Migration Diagnostics
 
-Systematic diagnosis for the six most common problems when porting from OpenGL or DirectX to Metal, with a decision tree and time-cost estimate for each.
+Systematic diagnosis for six problems you can hit when porting from OpenGL or DirectX to Metal, with decision trees for finding the cause.
 
 ## Symptoms This Diagnoses
 
@@ -31,18 +31,18 @@ Use when you're experiencing:
 
 ### Mandatory First Step
 
-Enable Metal validation before any debugging: in Xcode, choose Edit Scheme → Run → Diagnostics, and turn on Metal API Validation and Metal Shader Validation; GPU Frame Capture lives on the Options tab of the same Run action and is on by default when your target links Metal. Most Metal bugs produce clear validation errors, so 30 seconds of setup saves hours of blind debugging.
+Enable Metal validation before any debugging: in Xcode, choose Edit Scheme → Run → Diagnostics, and turn on Metal API Validation and Metal Shader Validation; GPU Frame Capture lives on the Options tab of the same Run action and is on by default when your target links Metal. Validation names API misuse and shader faults that otherwise show up as a black or corrupted frame or a GPU crash.
 
 ### Decision Trees
 
-| Symptom | Branches | Time Saved |
-|---------|----------|------------|
-| Black screen | 8 branches (validation errors, drawable, pipeline, draw calls, resource binding, vertex data, coordinates, clear color) | 1–4 hrs to 5–10 min |
-| Shader compilation errors | 7 branches (undeclared identifiers, texture sampling, types, constructors, attribute and buffer indices, vector conversions) | 15–30 min per shader to 2–5 min |
-| Wrong colors or coordinates | 7 branches (Y-flip, mirroring, color swap, sRGB, depth fighting, clipping, transparency) | 1–2 hrs to 5–10 min |
-| Performance regression | 8 branches (validation overhead, per-frame resource creation, per-frame pipeline state, draw calls, sync stalls, buffer updates, storage modes, Metal-specific optimizations) | Hours to 15–30 min |
-| Camera or video texture interop | API mapping, single-plane BGRA, YUV bi-planar, and `CVMetalTexture` lifetime | 1–3 hrs to minutes |
-| GPU crashes | 6 branches (released resources, GPU timeout, validation errors, missing render targets, out-of-bounds access, GPU hang) | — |
+| Symptom | Branches |
+|---------|----------|
+| Black screen | 8 branches (validation errors, drawable, pipeline, draw calls, resource binding, vertex data, coordinates, clear color) |
+| Shader compilation errors | 7 branches (undeclared identifiers, texture sampling, types, constructors, attribute and buffer indices, vector conversions) |
+| Wrong colors or coordinates | 7 branches (Y-flip, mirroring, color swap, sRGB, depth fighting, clipping, transparency) |
+| Performance regression | 8 branches (validation overhead, per-frame resource creation, per-frame pipeline state, draw calls, sync stalls, buffer updates, storage modes, Metal-specific optimizations) |
+| Camera or video texture interop | API mapping, single-plane BGRA, YUV bi-planar, and `CVMetalTexture` lifetime |
+| GPU crashes | 6 branches (released resources, GPU timeout, validation errors, missing render targets, out-of-bounds access, GPU hang) |
 
 ### Debugging Tools Quick Reference
 

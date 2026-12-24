@@ -187,7 +187,7 @@ matching: .all(of: [.images, .not(.screenshots)])
 matching: .all(of: [.images, .not(.any(of: [.screenshots, .panoramas]))])
 ```
 
-**Cost**: 15 min implementation, no permissions required
+**Permissions**: none required
 
 ### Pattern 1b: Embedded PhotosPicker
 
@@ -349,7 +349,7 @@ picker.deselectAssets(withIdentifiers: ["assetID1", "assetID2"])
 picker.moveAsset(withIdentifier: "assetID", afterAssetWithIdentifier: "otherID")
 ```
 
-**Cost**: 20 min implementation, no permissions required
+**Permissions**: none required
 
 ### Pattern 2b: Options Menu & HDR Support
 
@@ -424,7 +424,7 @@ update.searchText = PHPickerSearchText("golden retriever")
 picker.updatePicker(using: update)
 ```
 
-**Cost**: 2 min. One line to remove location metadata from every picked asset.
+One line to remove location metadata from every picked asset.
 
 ### Pattern 3: Handling Limited Library Access
 
@@ -499,8 +499,6 @@ nonisolated func photoLibraryDidChange(_ changeInstance: PHChange) {
 }
 ```
 
-**Cost**: 30 min implementation
-
 ### Pattern 4: Saving Photos to Camera Roll
 
 **Use case**: Save captured or edited photos.
@@ -532,8 +530,6 @@ func savePhotoData(_ data: Data) async throws {
     }
 }
 ```
-
-**Cost**: 15 min implementation
 
 ### Pattern 4b: Shared Albums `OS27`
 
@@ -655,8 +651,6 @@ func loadImage(
 }
 ```
 
-**Cost**: 20 min implementation
-
 ### Pattern 6: Observing Photo Library Changes
 
 **Use case**: Keep your gallery UI in sync with Photos app.
@@ -709,8 +703,6 @@ The example replaces the whole array for clarity. Three things to change for a r
 - **Don't materialize the whole library.** `result.objects(at:)` allocates every `PHAsset` up front — a large spike on a 50k-photo library (see Anti-Pattern 5). `PHFetchResult` is already a lazy random-access collection that fetches in chunks; hold it and index into it from your cell provider, or set `options.fetchLimit`.
 - **If you drive a collection view with `insertedIndexes` / `removedIndexes` / `changedIndexes`,** assign `fetchResultAfterChanges` to your stored result *before* applying those deltas, or the data source and the batch update disagree.
 - **`Task { @MainActor in }` does not guarantee ordering.** Two rapid library changes can land out of order. If you apply incremental deltas rather than replacing wholesale, serialize the hops (an `AsyncStream` consumed by one task) so they cannot interleave.
-
-**Cost**: 30 min implementation
 
 ## Anti-Patterns
 

@@ -406,7 +406,7 @@ Give the site high-resolution icons too. Without the metadata, the Passwords app
 
 ## Anti-Rationalization
 
-| Rationalization | Reality | Time Cost |
+| Rationalization | Reality | Cost |
 |----------------|---------|-----------|
 | "Passwords are fine for now" | Every password sign-in is a phishing vector, and reused passwords are what credential stuffing runs on. A passkey can't be phished or reused on another site. | Ongoing risk vs a one-time integration |
 | "We'll add passkeys later" | On the client, an AutoFill-assisted passkey request is one method and one delegate callback, on the `webcredentials` association Password AutoFill already uses. You're not saving time by deferring. | Same work later, plus a migration |

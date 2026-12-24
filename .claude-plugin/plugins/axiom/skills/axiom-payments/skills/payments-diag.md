@@ -58,7 +58,7 @@ The button does nothing, or `canMakePayments()` returns false unexpectedly, or t
 
 ## Sheet Appears But Merchant Validation Fails (Web)
 
-The sheet displays, the customer taps Apple Pay, then the sheet disappears with an error or the auth flow never completes. This is **the most common single web-integration blocker** after domain verification.
+The sheet displays, the customer taps Apple Pay, then the sheet disappears with an error or the auth flow never completes. If domain verification has already passed, check merchant validation next.
 
 ```dot
 digraph mv {
@@ -156,11 +156,11 @@ Reader appears configured but never fires the `readyForTap` event; first tap han
 
 User taps the `.pkpass` file or "Add to Apple Wallet" button — Wallet shows nothing, or shows "invalid pass," or silently fails.
 
-This is the most common single Wallet integration blocker. Nine failure modes:
+Nine failure modes, starting with the one to check first:
 
 | Failure | How to spot | Fix |
 |---------|-------------|-----|
-| **Missing WWDR Intermediate cert** in PKCS #7 `extracerts` | Most common; pass imports as "invalid" | Add `-certfile WWDR.pem` to your OpenSSL signing call (or equivalent in your library). Use **current** WWDR Intermediate from `apple.com/certificateauthority/`. |
+| **Missing WWDR Intermediate cert** in PKCS #7 `extracerts` | Pass imports as "invalid" | Add `-certfile WWDR.pem` to your OpenSSL signing call (or equivalent in your library). Use **current** WWDR Intermediate from `apple.com/certificateauthority/`. |
 | **Wrong or expired WWDR intermediate** | The original WWDR CA expired 2023-02-07; G3 expires 2030-02-20, G4 and G5 2030-12-10, G6 2036-03-19 | Include the intermediate that issued your Pass Type ID certificate (check its Issuer `OU`); check its expiry against today |
 | **`manifest.json` missing files** (must include all bundle files except `manifest.json` and `signature` themselves) | Wallet rejects with hash mismatch | Re-walk the bundle directory; SHA-1 every file; relative paths with forward slashes |
 | **`passTypeIdentifier` in `pass.json` doesn't match cert** | Wallet rejects with identity mismatch | Edit `pass.json` to match Pass Type ID Cert exactly |

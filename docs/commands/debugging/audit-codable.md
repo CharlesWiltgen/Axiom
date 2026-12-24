@@ -15,7 +15,7 @@ Scan for Codable anti-patterns and JSON serialization issues that cause silent d
 - **try? swallowing DecodingError** – Silent failures, data loss, debugging nightmares
 
 ### Medium-Severity Issues
-- **JSONSerialization instead of Codable** – Legacy pattern, 3x more boilerplate, harder to maintain
+- **JSONSerialization instead of Codable** – Legacy pattern, more boilerplate, harder to maintain
 - **Date properties without explicit strategy** – ISO 8601 dates fail to decode with the default strategy
 - **DateFormatter without locale/timezone** – Locale-dependent parsing failures
 - **Optional properties to avoid decode errors** – Masks structural problems
@@ -60,7 +60,7 @@ Scan for Codable anti-patterns and JSON serialization issues that cause silent d
 
 - **src/Legacy/OldAPI.swift:67** – JSONSerialization usage (migrate to Codable)
   **Fix**: Use modern Codable
-  **Time saved**: Reduce boilerplate by 60%
+  **Impact**: Less boilerplate, and type-checked fields
 
 ### 🟢 Low Priority (1 issue)
 - **src/Utils/Parser.swift:89** – Missing error context in catch block

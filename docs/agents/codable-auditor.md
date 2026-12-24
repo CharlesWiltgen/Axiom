@@ -29,7 +29,7 @@ Scans Swift code for Codable safety violations, architectural gaps, and semantic
 8. **Empty or Context-less Catch Blocks** (LOW) – Missing debugging information
 
 ### Completeness Reasoning (Phase 3)
-9. **Missing CodingKeys for snake_case** – The most common Codable bug; camelCase struct + snake_case API with no mapping
+9. **Missing CodingKeys for snake_case** – camelCase struct + snake_case API with no mapping
 10. **@propertyWrapper silent fallback** – Custom wrappers whose `init(from:)` uses `try?` hide silent decoding failures on fields like payment or auth
 11. **Closed enum decoded from server** – String enums without unknown-case handling fail to decode when the server adds values
 12. **Cross-file encoder/decoder drift** – Same data format encoded in one file with one strategy, decoded in another with a different one

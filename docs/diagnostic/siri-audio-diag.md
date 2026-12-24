@@ -5,7 +5,7 @@ description: Siri says "I can't play that" or "hasn't added support for that wit
 
 # Siri Audio Diagnostics
 
-Troubleshooting for audio apps whose Siri support builds but doesn't play. Most failures have one of four causes: the request took a path you didn't build, Siri never matched the request to one of your items, a cold-start process ended early, or your search didn't survive Siri's phrasing.
+Troubleshooting for audio apps whose Siri support builds but doesn't play. It checks four causes first: the request took a path you didn't build, Siri never matched the request to one of your items, a cold-start process ended early, or your search didn't survive Siri's phrasing.
 
 ## Symptoms This Diagnoses
 

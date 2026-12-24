@@ -16,7 +16,7 @@ File storage problems usually stem from the wrong storage location, misunderstoo
 If you see:
 - Files mysteriously disappear after device restart
 - Files disappear randomly (weeks later)
-- App backup size unexpectedly large (>500 MB)
+- App backup size unexpectedly large
 - "File not found" errors
 - Files inaccessible when device locked
 - Background tasks can't access files
@@ -63,7 +63,7 @@ Background task? → .complete blocks it while the device is locked
 ### Backup Too Large
 
 ```
-App backup > 500 MB?
+App backup larger than you expect?
 
 Check Documents/ size:
   Large files? → Can re-download?

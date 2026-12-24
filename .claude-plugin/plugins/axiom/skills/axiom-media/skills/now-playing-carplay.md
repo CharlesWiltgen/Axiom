@@ -3,8 +3,6 @@
 
 **Scope**: This skill covers the Now Playing template API mechanics only — configuring buttons, customizing playback controls, and sports mode metadata. For CarPlay app design principles, category selection, the 7 Universal Guidelines, entitlement review, and per-category design rules, **see `carplay-hig.md` first**.
 
-**Time cost**: 15-20 minutes if `MPNowPlayingInfoCenter` is already wired up.
-
 ## Key Insight
 
 **CarPlay reuses the same `MPNowPlayingInfoCenter` and `MPRemoteCommandCenter` as the Lock Screen and Control Center.** If your Now Playing integration works on iOS, it automatically renders in CarPlay — no CarPlay-specific metadata needed for the basic case. On 27, an app using the NowPlaying framework feeds CarPlay from its `MediaSession` the same way; never add `MPNowPlayingInfoCenter` or `MPRemoteCommandCenter` calls for CarPlay alongside it — undefined behavior.
@@ -119,13 +117,13 @@ See `carplay-hig.md` for the full entitlement request flow and what Apple review
 
 ## CarPlay-Specific Gotchas
 
-| Issue | Cause | Fix | Time |
-|---|---|---|---|
-| CarPlay doesn't show app | Missing entitlement or entitlement not yet granted by Apple | Verify `com.apple.developer.carplay-audio` is in your profile; request via developer.apple.com/carplay if missing | 5 min (once approved) |
-| Now Playing blank in CarPlay | No metadata published | Same fix as Lock Screen — MediaPlayer apps populate `nowPlayingInfo` with `MPMediaItemPropertyTitle`, `…PropertyArtist`, artwork, playback rate; NowPlaying-framework apps return `content` from the `MediaSession` model | 10 min |
-| Custom buttons don't appear | Configured after `pushTemplate` | Configure at `templateApplicationScene(_:didConnect:)` | 5 min |
-| Album art missing | `MPMediaItemArtwork` not configured for the right size | Set artwork via `MPMediaItemArtwork(boundsSize:requestHandler:)` and return a scaled `UIImage` | 15 min |
-| Sports mode not rendering | Template still in standard mode | Assign a `CPNowPlayingModeSports` to `CPNowPlayingTemplate.shared.nowPlayingMode`; assign a new one to update scores or the clock | 5 min |
+| Issue | Cause | Fix |
+|---|---|---|
+| CarPlay doesn't show app | Missing entitlement or entitlement not yet granted by Apple | Verify `com.apple.developer.carplay-audio` is in your profile; request via developer.apple.com/carplay if missing |
+| Now Playing blank in CarPlay | No metadata published | Same fix as Lock Screen — MediaPlayer apps populate `nowPlayingInfo` with `MPMediaItemPropertyTitle`, `…PropertyArtist`, artwork, playback rate; NowPlaying-framework apps return `content` from the `MediaSession` model |
+| Custom buttons don't appear | Configured after `pushTemplate` | Configure at `templateApplicationScene(_:didConnect:)` |
+| Album art missing | `MPMediaItemArtwork` not configured for the right size | Set artwork via `MPMediaItemArtwork(boundsSize:requestHandler:)` and return a scaled `UIImage` |
+| Sports mode not rendering | Template still in standard mode | Assign a `CPNowPlayingModeSports` to `CPNowPlayingTemplate.shared.nowPlayingMode`; assign a new one to update scores or the clock |
 
 ## Testing CarPlay
 

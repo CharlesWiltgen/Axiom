@@ -1,7 +1,7 @@
 
 # Siri Audio Diagnostics
 
-Symptom-first fixes for audio apps whose Siri support builds but doesn't play. Most failures are one of four things: the request took a path you didn't build, the entity was never *resolved*, a cold-start process died, or the search didn't survive Siri's phrasing. Paths, the Siri AI / classic Siri split, build order, and testing: `skills/siri-audio.md`. Types and error strings: `skills/siri-audio-ref.md`.
+Symptom-first fixes for audio apps whose Siri support builds but doesn't play. Check four causes first: the request took a path you didn't build, the entity was never *resolved*, a cold-start process died, or the search didn't survive Siri's phrasing. Paths, the Siri AI / classic Siri split, build order, and testing: `skills/siri-audio.md`. Types and error strings: `skills/siri-audio-ref.md`.
 
 ## First: Which Path Did the Request Take?
 

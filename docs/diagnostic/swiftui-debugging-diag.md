@@ -84,15 +84,15 @@ For a preview that won't load or crashes with an unclear error:
 
 ## Quick Diagnostic Table
 
-| Symptom | First Check | Pattern | Fix Time |
-|---------|-------------|---------|----------|
-| View doesn't update | `Self._printChanges()` | D1 | 10 min |
-| View updates too often | `Self._printChanges()`, then Instruments | D1 → D2 | 30 min |
-| Long body updates (performance) | Instruments (SwiftUI and Time Profiler), or `xcprof` | D2 | 30 min |
-| State resets | `.id()` modifiers and conditionals | D3 | 15 min |
-| Intermittent issues | Reproduce 30 or more times | D3 | 30 min |
-| Cascade updates | Environment modifiers | D4 | 20 min |
-| Preview crashes | Diagnostics in the Canvas menu | D5 | 10 min |
+| Symptom | First Check | Pattern |
+|---------|-------------|---------|
+| View doesn't update | `Self._printChanges()` | D1 |
+| View updates too often | `Self._printChanges()`, then Instruments | D1 → D2 |
+| Long body updates (performance) | Instruments (SwiftUI and Time Profiler), or `xcprof` | D2 |
+| State resets | `.id()` modifiers and conditionals | D3 |
+| Intermittent issues | Reproduce 30 or more times | D3 |
+| Cascade updates | Environment modifiers | D4 |
+| Preview crashes | Diagnostics in the Canvas menu | D5 |
 
 ## Documentation Scope
 

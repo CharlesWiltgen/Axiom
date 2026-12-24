@@ -53,7 +53,7 @@ result.orderDetails = orderDetails    // property; not init parameter
 completion(result)
 ```
 
-This is the most common path because it ties order tracking to the Apple Pay confirmation moment — zero extra customer interaction.
+Start with this path: it ties order tracking to the Apple Pay confirmation moment — zero extra customer interaction.
 
 ### Path 2 — `AddOrderToWalletButton` (FinanceKitUI)
 

@@ -5,7 +5,7 @@ description: Unavailable model, context exceeded, guardrail violations, slow gen
 
 # Foundation Models Diagnostics
 
-Systematic troubleshooting for Apple's Foundation Models framework: an unavailable model, context and guardrail errors, wrong or inconsistent output, slow generation, and a frozen UI. Most problems come from asking a small, device-scale model for world knowledge, from its context limit, or from availability requirements, not from framework bugs.
+Systematic troubleshooting for Apple's Foundation Models framework: an unavailable model, context and guardrail errors, wrong or inconsistent output, slow generation, and a frozen UI. Before you suspect a framework bug, check whether you are asking a small, device-scale model for world knowledge, exceeding its context limit, or missing an availability requirement.
 
 ## Symptoms This Diagnoses
 
@@ -71,7 +71,7 @@ Before changing code, your assistant checks:
 
 ## Documentation Scope
 
-This page documents the `foundation-models-diag` skill (in the `axiom-ai` suite), which your assistant loads when a Foundation Models feature fails, refuses, runs slowly, or returns wrong output. To scan your code for missing availability checks, concurrent requests on one session, and manual JSON parsing, run `/axiom:audit foundation-models`, which launches the foundation-models-auditor agent. When a guardrail blocks content you believe is legitimate, the skill hands off to the `foundation-models-guardrails` skill. The skill file also holds a quick-reference table with fix-time estimates and a worked launch incident: 20% of users see errors because their devices can't run Apple Intelligence, fixed with an availability check, a fallback UI, and Xcode's scheme override for testing the unavailable states it can simulate.
+This page documents the `foundation-models-diag` skill (in the `axiom-ai` suite), which your assistant loads when a Foundation Models feature fails, refuses, runs slowly, or returns wrong output. To scan your code for missing availability checks, concurrent requests on one session, and manual JSON parsing, run `/axiom:audit foundation-models`, which launches the foundation-models-auditor agent. When a guardrail blocks content you believe is legitimate, the skill hands off to the `foundation-models-guardrails` skill. The skill file also holds a quick-reference table and a worked launch incident: 20% of users see errors because their devices can't run Apple Intelligence, fixed with an availability check, a fallback UI, and Xcode's scheme override for testing the unavailable states it can simulate.
 
 ## Related
 

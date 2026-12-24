@@ -74,7 +74,7 @@ Questions you can ask your assistant that will draw from this skill:
 
 ## Key Pattern
 
-The most common performance bug is creating a new `NSHostingView` on every cell reuse instead of updating `rootView`:
+Don't create a new `NSHostingView` on every cell reuse. Create it once, then update `rootView`:
 
 ```swift
 class ShortcutItemView: NSCollectionViewItem {

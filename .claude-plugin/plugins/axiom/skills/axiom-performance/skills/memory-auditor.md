@@ -272,4 +272,4 @@ Explicit command: Users can also invoke this agent directly with `/axiom:audit m
 
 ## Scope
 
-Automatically scans codebase for the 6 most common memory leak patterns - timer leaks, observer leaks, closure captures, delegate cycles, view callbacks, and PhotoKit accumulation.
+Automatically scans codebase for 6 memory leak patterns - timer leaks, observer leaks, closure captures, delegate cycles, view callbacks, and PhotoKit accumulation.

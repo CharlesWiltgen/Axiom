@@ -60,7 +60,7 @@ Single-Threaded → Asynchronous → Concurrent → Actors
 - Default isolation for an app target (main actor) compared with a library (`nonisolated`)
 
 ### Error Resolution
-A decision tree for the most common compiler errors, including:
+A decision tree for common compiler errors, including:
 - "Main actor-isolated property 'x' can not be referenced from a nonisolated context"
 - "Capture of 'x' with non-Sendable type 'T' in a '@Sendable' closure"
 - "Sending 'x' risks causing data races"

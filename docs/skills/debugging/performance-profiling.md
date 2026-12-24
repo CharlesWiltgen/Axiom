@@ -18,7 +18,7 @@ Use this skill when:
 - Profiling results are confusing or contradictory
 - You want to profile before users complain
 
-**Core principle:** Measure before optimizing. Guessing wastes more time than profiling.
+**Core principle:** Measure before optimizing. A guess can send you to optimize code that isn't slow.
 
 ## Example Prompts
 

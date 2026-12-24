@@ -353,7 +353,6 @@ Don't flag `withAnimation`: it is current API, not legacy. It animates every vie
 ### ObservableObject → @Observable
 
 **Files affected**: 5
-**Estimated effort**: 2-3 hours
 
 #### Models to Migrate
 

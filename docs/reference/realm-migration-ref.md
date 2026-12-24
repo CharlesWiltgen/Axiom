@@ -49,17 +49,17 @@ Questions you can ask your assistant that will draw from this reference:
 ### CloudKit Sync
 - `ModelConfiguration(schema:cloudKitDatabase:)` in place of Realm Sync, whose API Realm 20 removed
 - Sync status from `NSPersistentCloudKitContainer` events
-- A testing and rollout timeline for the switch to CloudKit
+- A testing and rollout order for the switch to CloudKit
 
 ### Migration Scenarios
-- Small apps (under 10,000 records): all-at-once import, 1–2 weeks
-- Medium apps (100,000–1,000,000 records): chunked import with a progress UI, 3–4 weeks
-- Large apps (over 1 million records): gradual batched import with verification and a rollback plan, 6–8 weeks
+- Small apps (under 10,000 records): all-at-once import
+- Medium apps (100,000–1,000,000 records): chunked import with a progress UI
+- Large apps (over 1 million records): gradual batched import with verification and a rollback plan
 
 ### Verification and Troubleshooting
 - Record counts, spot checks, relationship integrity, CloudKit sync, and query performance
 - Common issues: CloudKit's default-value requirement, missing inverses, stuck sync, memory growth during import, and data loss without a backup
-- Success criteria, including keeping the Realm database as a backup for two weeks
+- Success criteria, including keeping the Realm database as a backup (two weeks, as a rule of thumb)
 
 ## Documentation Scope
 

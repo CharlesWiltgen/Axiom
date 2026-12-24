@@ -5,7 +5,7 @@ description: Systematic weak-strong pattern diagnosis for Objective-C block memo
 
 # Objective-C Block Retain Cycles
 
-Systematic weak-strong pattern diagnosis for Objective-C blocks that capture self. All block memory leaks fit into 4 patterns — learn them once, fix any leak in minutes.
+Systematic weak-strong pattern diagnosis for Objective-C blocks that capture self. It covers 4 patterns.
 
 ## When to Use
 

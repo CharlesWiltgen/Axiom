@@ -5,7 +5,7 @@ description: Connection timeouts, TLS failures, data that never arrives — syst
 
 # Networking Diagnostics
 
-Systematic troubleshooting for Network.framework connections that time out, fail TLS, or lose data, and for `URLSession` requests that fail after the app returns from the background. Most failures come from misread connection states, unhandled network transitions, or missing error handling, not from the framework itself.
+Systematic troubleshooting for Network.framework connections that time out, fail TLS, or lose data, and for `URLSession` requests that fail after the app returns from the background. It checks for misread connection states, unhandled network transitions, and missing error handling before suspecting the framework itself.
 
 ## Symptoms This Diagnoses
 
@@ -78,7 +78,7 @@ The skill steers away from disabling TLS, switching to raw sockets, or adding ti
 
 ## Documentation Scope
 
-This page documents the `networking-diag` skill (in the `axiom-networking` suite), which your assistant loads when a network connection fails, stalls, or loses data. To scan your code for deprecated networking APIs and anti-patterns instead, run `/axiom:audit networking`, which launches the networking-auditor agent. The skill file also holds a quick-reference table with fix-time estimates and common debugging mistakes. A worked outage follows an app update that required TLS 1.3 and broke connections for users behind servers and proxies that support only TLS 1.2, with the diagnosis steps and the status updates sent to leadership, engineering, and support.
+This page documents the `networking-diag` skill (in the `axiom-networking` suite), which your assistant loads when a network connection fails, stalls, or loses data. To scan your code for deprecated networking APIs and anti-patterns instead, run `/axiom:audit networking`, which launches the networking-auditor agent. The skill file also holds a quick-reference table and common debugging mistakes. A worked outage follows an app update that required TLS 1.3 and broke connections for users behind servers and proxies that support only TLS 1.2, with the diagnosis steps and the status updates sent to leadership, engineering, and support.
 
 ## Related
 

@@ -127,15 +127,15 @@ After every `await` inside an actor method, other tasks can mutate the actor's s
 
 ## Quick Reference
 
-| Symptom | Fix | Time |
-|---------|-----|------|
-| Combine `.map` crashes before `.receive(on:)` | Move `.receive(on: .main)` before `.map`, or mark the `.map` closure `@Sendable` | 1 min |
-| `NotificationCenter` `.sink` crashes when posted off-main | Add `.receive(on: DispatchQueue.main)` before `.sink` | 1 min |
-| PhotoKit `performChanges { ... }` changes `@MainActor` state | `performChanges { @Sendable in ... }`, then mutate state after the `await` | 2 min |
-| Delegate method on a `@MainActor` class crashes | `nonisolated` method + `Task { @MainActor in }` | 3 min |
-| `PHPhotoLibraryChangeObserver` conformance error | Take the `nonisolated` fix-it, never `@preconcurrency` | 3 min |
-| `assumeIsolated` crashes | Replace with `await MainActor.run { }` | 2 min |
-| Stale state after `await` in an actor | Re-check after suspension | 5 min |
+| Symptom | Fix |
+|---------|-----|
+| Combine `.map` crashes before `.receive(on:)` | Move `.receive(on: .main)` before `.map`, or mark the `.map` closure `@Sendable` |
+| `NotificationCenter` `.sink` crashes when posted off-main | Add `.receive(on: DispatchQueue.main)` before `.sink` |
+| PhotoKit `performChanges { ... }` changes `@MainActor` state | `performChanges { @Sendable in ... }`, then mutate state after the `await` |
+| Delegate method on a `@MainActor` class crashes | `nonisolated` method + `Task { @MainActor in }` |
+| `PHPhotoLibraryChangeObserver` conformance error | Take the `nonisolated` fix-it, never `@preconcurrency` |
+| `assumeIsolated` crashes | Replace with `await MainActor.run { }` |
+| Stale state after `await` in an actor | Re-check after suspension |
 
 Silencing errors with `nonisolated(unsafe)` or blanket `@MainActor` doesn't belong in this table: it deletes the compiler's evidence. `nonisolated(unsafe)` adds no runtime check, so the bug becomes a silent race, and blanket `@MainActor` moves it to a production crash.
 

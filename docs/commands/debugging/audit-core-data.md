@@ -6,7 +6,7 @@ allowed-tools: Glob(*.swift, *.xcdatamodeld), Grep(*)
 
 # /axiom:audit core-data
 
-Scan your Swift codebase and Core Data models for the 5 most common Core Data issues that cause production crashes and data loss.
+Scan your Swift codebase and Core Data models for 5 Core Data issues that cause production crashes and data loss.
 
 ## What This Command Checks
 
@@ -110,12 +110,12 @@ The core-data-diag skill provides:
 ## Real-World Impact
 
 #### Before audit
-- 2-5 hours debugging intermittent crashes
+- Intermittent crashes with no obvious cause
 - Data loss discovered in production
-- Migration failures affecting 500K+ users
+- Migration failures found by users
 
 #### After audit
-- 2-5 minutes to identify issues
+- A list of likely causes to check
 - Catch problems before production
 - Proactive migration testing prevents data loss
 

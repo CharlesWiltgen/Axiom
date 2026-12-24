@@ -313,22 +313,16 @@ element.waitForExistence(timeout: 100)  // ❌ Too long
 element.waitForExistence(timeout: 0.1)  // ❌ Too short
 ```
 
-**Use appropriate timeouts**:
+**Use appropriate timeouts** (rules of thumb; raise them to suit your slowest CI machine):
 - UI animations: 2-3 seconds
 - Network requests: 10 seconds
 - Complex operations: 30 seconds max
 
 ## Real-World Impact
 
-**Before** (using sleep()):
-- Test suite: 15 minutes (waiting for worst-case)
-- Flaky tests: 20% failure rate
-- CI failures: 50% require retry
+**Before** (using sleep()): every run waits for the worst case, and a run slower than your guess still fails.
 
-**After** (condition-based waiting):
-- Test suite: 5 minutes (waits only as needed)
-- Flaky tests: <2% failure rate
-- CI failures: <5% require retry
+**After** (condition-based waiting): each wait ends as soon as the condition holds, and fails only at the timeout.
 
 **Key insight** Tests finish faster AND are more reliable when waiting for actual conditions instead of guessing times.
 
@@ -1126,7 +1120,7 @@ for dest in \
 done
 ```
 
-To add a slow-network dimension, build first and throttle only the test run: `build-for-testing`, then NLC or method 2, then `test-without-building` (CI version below). ⚠️ Large device + slow network is where most failures surface.
+To add a slow-network dimension, build first and throttle only the test run: `build-for-testing`, then NLC or method 2, then `test-without-building` (CI version below). ⚠️ Throttle the large device too, so layout differences and network delays get tested together.
 
 ### Programmatic Device-Specific Testing
 
@@ -1281,7 +1275,7 @@ app.launchArguments += ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA"]  // 
 app.launch()
 ```
 
-`-NSShowNonLocalizedStrings YES` surfaces untranslated keys; `-NSShowNonLocalizableStrings YES` surfaces hardcoded ones. Run the layout-critical flows once double-length and once RTL — a layout that only broke at 30-40% longer German strings is a real regression a device-model matrix never catches.
+`-NSShowNonLocalizedStrings YES` surfaces untranslated keys; `-NSShowNonLocalizableStrings YES` surfaces hardcoded ones. Run the layout-critical flows once double-length and once RTL — a layout that breaks only when German strings run longer is a real regression a device-model matrix never catches.
 
 ---
 
@@ -1289,7 +1283,7 @@ app.launch()
 
 `devicectl` drives simulators and physical devices through one `-d <udid>` interface with a stable `--json-output`, so the same script drives a real iPhone in the dev loop and a simulator in CI with no branching. **Parse `--json-output <path>`, never stdout** — devicectl guarantees the JSON file is stable across releases; its stdout is not. CI order is unchanged at the front: simctl or `xcodebuild` boots the sim → devicectl configures it → run tests.
 
-The full reference — the tool map (Device Hub / devicectl / simctl / axui vs the Xcode-bound mcpbridge), the devicectl-vs-simctl division of labor, the verified simulator-capable subcommand matrix, and the `CoreDeviceError 1001` "device-only on a sim" cases — lives in `axiom-tools (skills/device-control-ref.md)`. The most common test use is Face ID:
+The full reference — the tool map (Device Hub / devicectl / simctl / axui vs the Xcode-bound mcpbridge), the devicectl-vs-simctl division of labor, the verified simulator-capable subcommand matrix, and the `CoreDeviceError 1001` "device-only on a sim" cases — lives in `axiom-tools (skills/device-control-ref.md)`. A typical test use is Face ID:
 
 ### Face ID in CI (verified end-to-end on a simulator)
 
@@ -1403,7 +1397,7 @@ Thread 0 Crashed:
 
 #### Step 4: Connection to Swift Concurrency Issues
 
-**Most UI test crashes are concurrency bugs** (not specific to UI testing). Reference related skills:
+**A crash during a UI test may be a concurrency bug in the app** (not specific to UI testing). Reference related skills:
 
 ```swift
 // ✅ CORRECT: UIViewController is already @MainActor-isolated, so a Task

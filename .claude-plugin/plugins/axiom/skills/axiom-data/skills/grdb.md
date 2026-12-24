@@ -665,7 +665,7 @@ If you see ANY of these symptoms:
 1. Profile with SQL tracing (`db.trace(options: .profile)`, configured on the queue)
 2. Use `EXPLAIN QUERY PLAN` to understand execution
 3. Trust GRDB's migration versioning system
-4. **Apply `PRAGMA optimize` on connection setup and periodically** — single biggest cheap perf win. See `skills/grdb-performance.md` §4 for the exact pattern.
+4. **Apply `PRAGMA optimize` on connection setup and periodically** — cheap, and it keeps the query planner's statistics current. See `skills/grdb-performance.md` §4 for the exact pattern.
 
 ### Profiling Complex Queries
 
@@ -702,12 +702,6 @@ try database.write { db in
     try db.execute(sql: "CREATE INDEX idx_plays_track_id ON plays(track_id)")
 }
 ```
-
-#### Time cost
-- Profile: 10 min (enable trace, run query, read output)
-- Understand: 5 min (interpret EXPLAIN QUERY PLAN)
-- Fix: 5 min (add index)
-- **Total: 20 minutes** (vs 30+ min blindly trying solutions)
 
 ### ValueObservation Performance
 
