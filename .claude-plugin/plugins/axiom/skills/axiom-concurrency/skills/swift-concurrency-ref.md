@@ -512,8 +512,17 @@ loop. Same for `withTaskCancellationHandler` — an `onCancel` registered *insid
 fire for an already-pending cancellation.
 
 Cancellation is masked for the duration of the region only. Once the shield exits, `Task.isCancelled`
-reads `true` again, and a structured child that outlives the region observes the cancellation
-normally — shielding a spawn does **not** permanently detach the child.
+reads `true` again.
+
+**On iOS 27.3 the shield doesn't protect child tasks.** SE-0504 says it should, but a cancel that
+arrives during the region reaches a running `async let` or task group child at once. Install the
+shield inside each child's closure.
+
+**With a deployment target below 27, `#available` is not enough.** Xcode 27.3 links the shield's
+runtime symbols strongly, so an app that uses `withTaskCancellationShield` or
+`Task.hasActiveCancellationShield` crashes at launch on iOS 26 with "Symbol not found:
+_swift_task_cancellationShieldPop" (or `_$sSct5_taskBovg`). Add `-weak-lswift_Concurrency` to Other
+Linker Flags and launch-test on iOS 26.
 
 Nesting is safe: an inner shield popping leaves the outer one installed.
 

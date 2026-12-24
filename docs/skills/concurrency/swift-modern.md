@@ -26,7 +26,7 @@ Questions you can ask your assistant that will draw from this skill:
 
 - **Modern API replacements** – 11 common outdated patterns, each with its modern equivalent and the Swift version that introduced it
 - **Modern syntax** – Shorthand optional binding, static member lookup, `if` and `switch` expressions, and why a SwiftUI file doesn't need `import UIKit`
-- **Foundation modernization** – URL APIs, `Comparable` sorting, and the `"y"` date format
+- **Foundation modernization** – URL APIs, `Comparable` sorting, and date parsing and formatting
 - **SwiftUI conveniences** – `ContentUnavailableView.search`, `LabeledContent`, and where to attach `confirmationDialog()`
 - **Swift 6.4 language features (Xcode 27)** – `anyAppleOS` availability, `weak let`, `~Sendable`, the second memberwise initializer, `@diagnose` for one declaration's warnings, and the `isTriviallyIdentical(to:)` O(1) equality fast path (SE-0494), with guidance on when it helps and when it backfires
 - **Swift 6.4 concurrency defaults** – The posture new code should start from: main actor isolation by default, handled `Task` errors, structured concurrency, and escape hatches only as temporary bridges
