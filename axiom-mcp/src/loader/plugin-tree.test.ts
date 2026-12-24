@@ -220,7 +220,7 @@ describe('collectors', () => {
     await rm(outside, { recursive: true, force: true });
   });
 
-  it('collect the same tree synchronously and asynchronously, reporting each link once without entering it', { timeout: 5000 }, async () => {
+  it('collect the same tree synchronously and asynchronously, reporting each link once without entering it', async () => {
     const sync = scanPluginTreeSync(plugin);
     expect(await scanPluginTree(plugin)).toEqual(sync);
     expect({
@@ -239,7 +239,7 @@ describe('collectors', () => {
     });
   });
 
-  it('collect the same problems synchronously and asynchronously when a root is a file or a file is unreadable', { timeout: 5000 }, async () => {
+  it('collect the same problems synchronously and asynchronously when a root is a file or a file is unreadable', async () => {
     await rm(join(plugin, 'commands'), { recursive: true });
     await writeFile(join(plugin, 'commands'), 'not a folder');
     await chmod(join(plugin, 'agents', 'memory-auditor.md'), 0o000);

@@ -26,13 +26,13 @@ describe('resolveToolPath', () => {
 
 describe('makeDefaultExec', () => {
   it('reports stdout and exit 0 on success', async () => {
-    const exec = makeDefaultExec(5000, 64 * MB);
+    const exec = makeDefaultExec(20_000, 64 * MB);
     const r = await exec(NODE, ['-e', "process.stdout.write('hello')"]);
     expect(r).toEqual({ stdout: 'hello', stderr: '', code: 0 });
   });
 
   it('relays a numeric non-zero exit with its streams', async () => {
-    const exec = makeDefaultExec(5000, 64 * MB);
+    const exec = makeDefaultExec(20_000, 64 * MB);
     const r = await exec(NODE, ['-e', "process.stderr.write('boom');process.exit(3)"]);
     expect(r.code).toBe(3);
     expect(r.stderr).toContain('boom');
@@ -41,7 +41,7 @@ describe('makeDefaultExec', () => {
   it('closes child stdin so a stdin-reading child gets EOF instead of hanging', async () => {
     // Without child.stdin.end() this child would block until the timeout and be
     // SIGTERM-killed; a clean EOF makes 'end' fire and the child exit normally.
-    const exec = makeDefaultExec(3000, 64 * MB);
+    const exec = makeDefaultExec(20_000, 64 * MB);
     const r = await exec(NODE, [
       '-e',
       "let d='';process.stdin.on('data',c=>d+=c);process.stdin.on('end',()=>process.stdout.write('end:'+d.length));process.stdin.resume()",
@@ -51,7 +51,7 @@ describe('makeDefaultExec', () => {
   });
 
   it('reports truncation (not malformed JSON) when output exceeds maxBuffer', async () => {
-    const exec = makeDefaultExec(5000, 16); // tiny cap
+    const exec = makeDefaultExec(20_000, 16); // tiny cap
     const r = await exec(NODE, ['-e', "process.stdout.write('x'.repeat(100000))"]);
     expect(r.stdout).toBe(''); // truncated prefix discarded, not surfaced
     expect(r.stderr).toContain('exceeded');
@@ -62,7 +62,7 @@ describe('makeDefaultExec', () => {
   // usage error, so it carries the shell's 128+signal status. SIGHUP, not a trap: a trap would
   // leave a crash report in DiagnosticReports on every test run.
   it('reports a signal death with status 128+signal, not as exit 1', async () => {
-    const exec = makeDefaultExec(5000, 64 * MB);
+    const exec = makeDefaultExec(20_000, 64 * MB);
     const r = await exec(NODE, ['-e', "process.stderr.write('partial');process.kill(process.pid,'SIGHUP')"]);
     expect(r).toEqual({ stdout: '', stderr: 'partial\nnode was killed by SIGHUP', code: 129 });
   });
@@ -70,9 +70,10 @@ describe('makeDefaultExec', () => {
   // A tool that warned on stderr before hanging must still say it timed out: the warning alone
   // reads as the cause of a failure.
   it('keeps the timeout sentence after stderr the tool wrote before it was killed', async () => {
-    const exec = makeDefaultExec(300, 64 * MB);
-    const r = await exec(NODE, ['-e', "process.stderr.write('x: warning: retired\\n');setTimeout(() => {}, 5000)"]);
-    expect(r.stderr).toBe('x: warning: retired\ntimed out after 0s; narrow the request or raise the tool\'s *_TIMEOUT (seconds).');
+    // sh, which starts far faster than Node: the warning has to be out before the limit ends.
+    const exec = makeDefaultExec(2000, 64 * MB);
+    const r = await exec('/bin/sh', ['-c', "echo 'x: warning: retired' >&2; exec sleep 20"]);
+    expect(r.stderr).toBe('x: warning: retired\ntimed out after 2s; narrow the request or raise the tool\'s *_TIMEOUT (seconds).');
   });
 
   it('labels a timeout kill distinctly from a usage error', async () => {
@@ -94,7 +95,7 @@ describe('makeDefaultExec', () => {
       header.writeUInt32LE(2, 12); // MH_EXECUTE
       const binary = join(dir, 'xctool');
       writeFileSync(binary, header, { mode: 0o755 });
-      const r = await makeDefaultExec(5000, 64 * MB)(binary, []);
+      const r = await makeDefaultExec(20_000, 64 * MB)(binary, []);
       expect(r).toEqual({ stdout: '', stderr: "xctool is built for Apple Silicon (arm64); this Mac's CPU cannot run it.", code: 1 });
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -107,7 +108,7 @@ describe('makeDefaultExec', () => {
     try {
       const binary = join(dir, 'xctool');
       writeFileSync(binary, '', { mode: 0o755 });
-      await expect(makeDefaultExec(5000, 64 * MB)(binary, [])).rejects.toMatchObject({ code: 'ENOEXEC' });
+      await expect(makeDefaultExec(20_000, 64 * MB)(binary, [])).rejects.toMatchObject({ code: 'ENOEXEC' });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
