@@ -36,8 +36,8 @@ export function buildCapabilityReport(source: CursorSource, agents: TransformedA
   // CURSOR_FORCED_FOREGROUND is the reviewed set of agents released foreground in Cursor.
   // Two-sided check: a writable background agent is downgraded to foreground by the authority
   // rule whether anyone decided so or not, so it must appear here to make that decision explicit;
-  // and an entry that is not a canonical background agent is stale. A readonly background agent
-  // may also be listed — that is a deliberate override, honored by transformAgent.
+  // and an entry that is neither read-only nor a canonical background agent is stale. A readonly
+  // agent may also be listed — that is a deliberate override, honored by transformAgent.
   const canonicalBackground = new Set(
     source.agents
       .filter((agent) => agent.frontmatter.background === true || classifyAgentTools(agent.tools) === "readonly")
@@ -62,7 +62,7 @@ export function buildCapabilityReport(source: CursorSource, agents: TransformedA
     }
     if (stale.length > 0) {
       problems.push(
-        `CURSOR_FORCED_FOREGROUND names that are not canonical background agents (remove): ${stale.join(", ")}`,
+        `CURSOR_FORCED_FOREGROUND names that are not read-only or background agents (remove): ${stale.join(", ")}`,
       );
     }
     throw new Error(problems.join("; "));

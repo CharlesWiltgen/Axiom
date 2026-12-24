@@ -91,8 +91,7 @@ interface HostClaimRewrite {
  * silent rot into a build failure.
  */
 const HOST_CLAIM_REWRITES: ReadonlyArray<HostClaimRewrite> = [
-  { id: "health-check-foreground-claim", pattern: /Run them in the foreground \(`run_in_background: false`, if the Agent tool has that parameter\): in `claude -p` and the Agent SDK you wait only for foreground auditors, and one that outlasts you reports to the main conversation instead\. Where they run in the background anyway, as in an interactive terminal session, wait for every result before you finish\. Never finish with only word that auditors are running\. If you must finish without an auditor's result, list it in the report as not completed, and end your final message by telling the main conversation to save each late report to `scratch\/health-check-\{area\}-\{date\}\.md` and merge it into the unified report, giving that report's path and the merge rules from Phase 3\./g, replacement: "Wait for every auditor to return its report before Phase 3." },
-  { id: "health-check-phase-2-pointer", pattern: / \(Phase 2 says what to do if you must finish without one\)/g, replacement: "" },
+  { id: "health-check-foreground-claim", pattern: /Run them in the foreground \(`run_in_background: false`, if the Agent tool has that parameter\): in `claude -p` and the Agent SDK you wait only for foreground auditors, and one that outlasts you reports to the main conversation instead\. Where they run in the background anyway, as in an interactive terminal session, wait for every result before you finish\./g, replacement: "Wait for every auditor to return its report before Phase 3." },
   { id: "axui-invocation", pattern: /<!-- AXIOM_AXUI_INVOCATION_BEGIN -->[\s\S]*?<!-- AXIOM_AXUI_INVOCATION_END -->/g, replacement: CURSOR_AXUI_SETUP },
   ...WRAPPED_BINARIES.map((tool) => ({
     id: `${tool}-front-ends`,

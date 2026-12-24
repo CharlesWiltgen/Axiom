@@ -54,11 +54,30 @@ test("full profile releases a read-only agent as background without a source bac
 test("accepts a forced-foreground entry for any read-only agent, but not for a writable one", (t) => {
   const source = loadCursorSource(process.cwd());
   const report = () => buildCapabilityReport(source, source.agents.map((agent) => transformAgent(agent, "full")));
-  t.after(() => CURSOR_FORCED_FOREGROUND.clear());
+  t.after(() => ["memory-auditor", "build-fixer"].forEach((name) => CURSOR_FORCED_FOREGROUND.delete(name)));
   CURSOR_FORCED_FOREGROUND.add("memory-auditor");
   assert.doesNotThrow(report);
   CURSOR_FORCED_FOREGROUND.add("build-fixer");
   assert.throws(report, /\(remove\): build-fixer$/);
+});
+
+test("rejects a writable background agent until its foreground release is reviewed", () => {
+  const source = loadCursorSource(process.cwd());
+  const agents = source.agents.map((agent) => agent.name === "build-fixer"
+    ? { ...agent, frontmatter: { ...agent.frontmatter, background: true } } : agent);
+  assert.throws(
+    () => buildCapabilityReport({ ...source, agents }, agents.map((agent) => transformAgent(agent, "full"))),
+    /without a reviewed decision.*build-fixer/,
+  );
+});
+
+test("the health check keeps its rules for unfinished auditors and drops only the Claude launch claim", () => {
+  const agent = loadCursorSource(process.cwd()).agents.find((candidate) => candidate.name === "health-check");
+  assert.ok(agent);
+  const { content } = transformAgent(agent, "full").file;
+  assert.doesNotMatch(content, /run_in_background|claude -p/);
+  assert.match(content, /Never finish with only word that auditors are running\. If you must finish without an auditor's result, list it in the report as not completed, and end your final message by telling the main conversation to save each late report/);
+  assert.match(content, /\(Phase 2 says what to do if you must finish without one\)/);
 });
 
 test("rejects a read-only agent that explicitly asks for the foreground", () => {
