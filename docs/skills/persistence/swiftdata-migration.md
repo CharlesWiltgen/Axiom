@@ -110,9 +110,7 @@ enum NotesMigrationPlan: SchemaMigrationPlan {
         fromVersion: NotesSchemaV1_1.self,
         toVersion: NotesSchemaV2.self,
         willMigrate: { context in
-            var descriptor = FetchDescriptor<NotesSchemaV1_1.Note>()
-            descriptor.relationshipKeyPathsForPrefetching = [\.folder, \.tags]
-            for note in try context.fetch(descriptor) {
+            for note in try context.fetch(FetchDescriptor<NotesSchemaV1_1.Note>()) {
                 note.contentNew = AttributedString(note.contentOld)
             }
             try context.save()

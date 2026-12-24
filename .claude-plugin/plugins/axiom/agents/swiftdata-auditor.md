@@ -104,8 +104,8 @@ Run all 9 detection patterns. For every grep match, use Read to verify the surro
 **Search**:
 - `@Model\b` — collect all @Model class names (Read the declaration, which may start on the next line)
 - `static\s+(var|let)\s+models\b` — collect VersionedSchema model arrays
-**Verify**: When the project defines at least one `VersionedSchema`, every @Model class must appear in at least one VersionedSchema's `models` array. Read the schema files to confirm each class is registered. A project with no `VersionedSchema` (Xcode's SwiftData app template builds `Schema([Item.self])` directly) is not a finding.
-**Fix**: Add the missing class to the appropriate VersionedSchema's models array.
+**Verify**: When the project defines at least one `VersionedSchema`, every model the app still uses must appear, by class name, in the `models` array of the newest VersionedSchema for its store. An older version's own nested copy (`SchemaV1.Note` beside `SchemaV2.Note`) is not a finding, and neither is a model removed on purpose. A model listed in an older version but missing from the newest loses its table and rows with no error, unless a listed model has a relationship to it. Read the schema files to confirm each class is registered. A project with no `VersionedSchema` (Xcode's SwiftData app template builds `Schema([Item.self])` directly) is not a finding.
+**Fix**: If the newest VersionedSchema hasn't shipped, add the missing class to its models array. If it has shipped, leave it alone and add a new version that lists the class, with a stage to reach it; stores written by an edited version no longer match the migration plan. Also list the class in each older version whose store contained it.
 
 ### Pattern 2: Many-to-Many Relationship Without Default (CRITICAL/HIGH)
 
@@ -154,7 +154,7 @@ Run all 9 detection patterns. For every grep match, use Read to verify the surro
 **Issue**: Accessing relationship properties inside loops triggers a fetch per iteration. 1000 items × 1 access = 1000 extra queries.
 **Search**: `for\s+.+?\s+in\s+.+\{` (also matches tuple patterns, `.enumerated()`, `self.items`, `try context.fetch(…)`), `\.forEach\s*\{`
 **Verify**: Read matching files; check for relationship property access inside the loop body.
-**Fix**: Set `relationshipKeyPathsForPrefetching` on the `FetchDescriptor` (`descriptor.relationshipKeyPathsForPrefetching = [\.tags]`), use `#Predicate` with relationship filtering, or batch-fetch related objects up front.
+**Fix**: If the app requires iOS 27, set `relationshipKeyPathsForPrefetching` on the `FetchDescriptor` (`descriptor.relationshipKeyPathsForPrefetching = [\.tags]`). If it supports iOS 26, where prefetching a to-one relationship adds queries, fetch the to-one objects first and keep that array alive through the loop (`axiom-data (skills/swiftdata.md)`). Or filter with `#Predicate`.
 
 ### Pattern 8: Over-Indexing (MEDIUM/LOW)
 
@@ -178,7 +178,7 @@ Using the SwiftData Map from Phase 1 and your domain knowledge, check for what's
 
 | Question | What it detects | Why it matters |
 |----------|----------------|----------------|
-| If the project defines a VersionedSchema, is every @Model class registered in at least one? | Orphan models | Models defined but unregistered crash at container init or vanish silently |
+| If the project defines a VersionedSchema, is every model the app still uses registered in the newest one? | Orphan models | Models defined but unregistered crash at container init or vanish silently |
 | Does the SchemaMigrationPlan cover the full path from oldest supported version to current? | Migration gaps | Users on intermediate versions skip stages and crash on launch |
 | Are background work paths using a context created from `ModelContainer`, not the @Environment context? | Hidden MainActor confinement | Code that "looks" backgrounded silently runs on main and races with UI |
 | If the store syncs via CloudKit, do all @Model classes meet CloudKit requirements (relationships optional, with an inverse SwiftData can infer or that the code sets before saving, attributes optional or defaulted, no `.unique` attributes or `#Unique` constraints, no `.deny` delete rule)? | Sync failures | One non-conforming model can keep the whole store from opening: a non-optional attribute without a default makes `ModelContainer` creation throw ("CloudKit integration requires that all attributes be optional, or have a default value set") |
@@ -226,7 +226,7 @@ Cross-auditor overlap notes:
 | **Health** | **SAFE / FRAGILE / DANGEROUS** |
 
 Scoring:
-- **SAFE**: No CRITICAL issues, every @Model registered in a VersionedSchema (when the project defines one), background work uses dedicated contexts, migration plan covers all supported versions, every hand-made or `@ModelActor` context saves its mutations.
+- **SAFE**: No CRITICAL issues, every model in use registered in the newest VersionedSchema (when the project defines one), background work uses dedicated contexts, migration plan covers all supported versions, every hand-made or `@ModelActor` context saves its mutations.
 - **FRAGILE**: No CRITICAL issues, but some MEDIUM patterns (over-indexing, N+1 loops, missing chunking) or completeness gaps (unmapped renames, missing sortBy).
 - **DANGEROUS**: Any CRITICAL issue (missing schema models, decode-crashing relationships, fetch in didMigrate, race + data-loss compounds).
 

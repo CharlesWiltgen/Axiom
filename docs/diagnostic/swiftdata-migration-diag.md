@@ -37,7 +37,10 @@ Your assistant guides you through three steps.
 
 | Error Message | Root Cause |
 |---------------|------------|
-| "Expected only Arrays for Relationships" | New property of the type named at the end of the message has no declared default, or `willMigrate` creates a new-version model |
+| 134110, "missing attribute values on mandatory destination attribute" | New non-optional property has no declared default |
+| "Failed to cast model" | `willMigrate` saves a new-version model, or on iOS 26 a stage fetches the wrong version's type |
+| "Expected only Arrays for Relationships" | Reported for both causes above |
+| `SwiftDataError.unknownSchema`, or 134504 | A version or stage is missing from the migration plan |
 | "incompatible model" | Schema version mismatch |
 | "could not fulfill a fault" | A held object's row was deleted |
 | Simulator works, device crashes | Untested migration path |
@@ -104,10 +107,11 @@ A migration runs only when the app opens a store that an older version wrote. De
 
 | Error | Fix | Time |
 |-------|-----|------|
-| "Expected only Arrays", new property has no declared default | Declare a default on the new property | 2 min |
-| "Expected only Arrays", `willMigrate` creates new-version models | Use new-version models only in `didMigrate` | 5 min |
+| 134110, "missing attribute values" | Declare a default on the new property | 2 min |
+| "Failed to cast model" | Use old-version models only in `willMigrate`, new-version ones only in `didMigrate` | 5 min |
+| `SwiftDataError.unknownSchema`, or 134504 | List every version in `schemas`, with a stage for each step | 2 min |
 | "incompatible model" | Add the missing version to `schemas` | 2 min |
-| Crash after a schema change | Include every model in `models` | 2 min |
+| One model's rows all gone, no error | Include every model in `models` | 2 min |
 | "could not fulfill a fault" | Stop using the object after its delete is saved, then refetch | 5 min |
 | Relationships `nil` after migration | Add `originalName:` if renamed, or fix the `inverse:` key path | 3 min |
 | Data lost after migration | Move the logic from `didMigrate` to `willMigrate` | 5 min |

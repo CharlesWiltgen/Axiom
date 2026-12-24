@@ -80,20 +80,23 @@ Questions you can ask your assistant that will draw from this skill:
 ### Preventing N+1 Queries
 
 ```swift
-// ❌ SLOW: 101 queries (1 + 100 for each album)
+// ❌ SLOW: queries for every album, inside the loop
 let tracks = try modelContext.fetch(FetchDescriptor<Track>())
 for track in tracks {
     print(track.album?.title)  // Separate query each time
 }
 
-// ✅ FAST: 2 queries total
-var descriptor = FetchDescriptor<Track>()
-descriptor.relationshipKeyPathsForPrefetching = [\.album]
-let prefetched = try modelContext.fetch(descriptor)
-for track in prefetched {
-    print(track.album?.title)  // Already loaded
+// ✅ BETTER: load the albums first, and keep them alive through the loop
+let albums = try modelContext.fetch(FetchDescriptor<Album>())
+let loadedTracks = try modelContext.fetch(FetchDescriptor<Track>())
+withExtendedLifetime(albums) {
+    for track in loadedTracks {
+        print(track.album?.title)  // Already loaded
+    }
 }
 ```
+
+If your app requires iOS 27, setting `relationshipKeyPathsForPrefetching` on the track fetch works as well. On iOS 26 it adds queries here, while loading the albums first about halves them.
 
 ## Documentation Scope
 
