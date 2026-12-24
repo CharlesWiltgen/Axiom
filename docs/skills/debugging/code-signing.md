@@ -35,7 +35,7 @@ Questions you can ask your assistant that will draw from this skill:
 - Provisioning profile patterns (Development, Ad Hoc, App Store, Enterprise)
 - Entitlements configuration, a capability-to-entitlement map, and multi-target entitlements
 - CI/CD signing setup (raw scripts, fastlane match, Xcode Cloud)
-- Four anti-patterns with wrong and right code and their time costs
+- Four anti-patterns with wrong and right code, and why each matters
 - Three pressure scenarios (disabling signing, a personal certificate for the team, committing a `.p12` to the repo)
 - A pre-archive signing checklist
 

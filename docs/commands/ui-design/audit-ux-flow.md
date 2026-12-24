@@ -24,7 +24,7 @@ Launches the **ux-flow-auditor** agent to find places where users get stuck — 
 9. **Broken data paths** – `.constant()` bindings in production, environment values never provided
 10. **Platform parity gaps** – no iPad split view, size-class adaptation or landscape layout
 
-CRITICAL and HIGH findings include an Urgency × Blast-Radius × Fix-Effort × ROI rating to help prioritize fixes.
+CRITICAL and HIGH findings are rated for urgency, blast radius (how many users they affect) and fix effort (small, medium or large), and sorted by urgency, then blast radius.
 
 ## Usage
 

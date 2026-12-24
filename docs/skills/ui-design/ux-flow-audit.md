@@ -27,7 +27,7 @@ Questions you can ask your assistant that will draw from this skill:
 - "Find missing empty states across the codebase."
 - "My fullScreenCover has no close button. Is that a UX defect?"
 - "Walk every entry point and confirm users can complete the primary task."
-- "What's the typical fix time for a buried CTA?"
+- "What's the usual fix for a buried CTA?"
 
 ## What This Skill Provides
 
@@ -36,8 +36,8 @@ Questions you can ask your assistant that will draw from this skill:
 - **Three contextual checks** – onboarding gaps, broken data paths, and platform parity gaps, flagged when they look wrong but acknowledged as possible product decisions
 - **Audit process** – six steps: map entry points, map navigation containers, trace flows, check data wiring, check platform adaptivity, and check accessibility flows
 - **Cross-auditor correlation** – when a UX finding overlaps a finding from another Axiom auditor (navigation, accessibility, concurrency, or SwiftData), its severity rises to HIGH or CRITICAL
-- **Output format** – a rating table (urgency, blast radius, fix effort, return on investment) and a Navigation Reachability Score showing what percentage of screens deep links, widgets, and notifications can reach
-- **Fix effort reality check** – typical fix times (10–30 minutes for most defects), for pushing back on "that's a big change"
+- **Output format** – a rating table (urgency, blast radius, fix effort) sorted by urgency, then blast radius, and a Navigation Reachability Score showing what percentage of screens deep links, widgets, and notifications can reach
+- **Fix effort reality check** – the usual fix for each common defect, for pushing back on "that's a big change"
 - **Anti-rationalization table** – answers to seven common excuses for shipping UX defects, including "users will figure it out" and "the dismiss gesture handles it" (`fullScreenCover` has no dismiss gesture unless its content uses the zoom navigation transition)
 
 ## Documentation Scope

@@ -22,7 +22,7 @@ Run this command when:
 
 | Pattern | Severity | What it looks for |
 |---------|----------|-------------------|
-| Missing VoiceOver labels | Critical | Buttons and images with no `accessibilityLabel` |
+| Missing VoiceOver labels | Critical in a common task, High elsewhere | Buttons and images with no `accessibilityLabel` |
 | Fixed font sizes | High | `.font(.system(size:))` and `UIFont.systemFont(ofSize:)` that don't scale with Dynamic Type |
 | Custom font scaling | High | UIKit custom fonts without `UIFontMetrics`, and SwiftUI `.custom(_:fixedSize:)` |
 | Color contrast | High | Low-contrast text, and color used as the only signal |
@@ -54,7 +54,7 @@ In Cursor and Pi the command is `/axiom-audit accessibility`. In Codex, ask for 
 The report includes:
 - An accessibility surface map: the app's screens, custom controls and gestures
 - Issue counts by severity
-- An accessibility health score of **COMPLIANT**, **GAPS**, or **NON-COMPLIANT**, with VoiceOver label coverage, Dynamic Type coverage, and violation counts for WCAG levels A, AA and AAA
+- An accessibility health score of **COMPLIANT**, **GAPS**, or **NON-COMPLIANT**, with the number of unlabeled controls and how many are in common tasks, Dynamic Type coverage, and violation counts for WCAG levels A, AA and AAA
 - Each issue with its `file:line`, WCAG guideline, impact, and a code fix
 - A testing checklist for VoiceOver, the largest text size, Reduce Motion and keyboard navigation
 
@@ -69,7 +69,7 @@ An excerpt, in the agent's report format:
 
 | Metric | Value |
 |--------|-------|
-| VoiceOver label coverage | 42 interactive elements, 41 with labels (98%) |
+| VoiceOver labels | 42 interactive elements, 1 unlabeled, 1 of those in common tasks |
 | WCAG Level A | 1 violation |
 | WCAG Level AA | 1 violation |
 | **Health** | **NON-COMPLIANT** |

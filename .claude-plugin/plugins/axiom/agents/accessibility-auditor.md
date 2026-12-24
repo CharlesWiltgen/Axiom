@@ -95,9 +95,10 @@ Present this map in the output before proceeding.
 
 Run all 8 existing detection categories. For every grep match, use Read to verify the surrounding context before reporting — grep patterns have high recall but need contextual verification.
 
-### 1. Missing VoiceOver Labels (CRITICAL)
+### 1. Missing VoiceOver Labels (CRITICAL or HIGH)
 
 **Pattern**: Interactive elements and images without accessibility labels
+**Severity**: CRITICAL in a common task (defined in Phase 5), HIGH anywhere else
 **Search**: `Image\("` and `Image\((\.|uiImage:|nsImage:)` without a `label:` argument, `accessibilityLabel` or `accessibilityHidden` in nearby lines (`Image("name")` reads its asset name, rarely a useful label); `Button` with only `systemName` without `accessibilityLabel`; `AsyncImage\(` without `accessibilityLabel` or `accessibilityHidden`; `accessibilityLabel\("(Button|Image)"\)` (generic labels)
 **Issue**: VoiceOver users can't identify or interact with elements
 **Fix**: Add descriptive `.accessibilityLabel("Add to cart")`
@@ -163,7 +164,7 @@ Using the Accessibility Surface Map from Phase 1 and your domain knowledge, chec
 | Are there flows that are completely inaccessible via VoiceOver? (gesture-only interactions without accessibility equivalents) | Inaccessible critical paths | VoiceOver users can't complete core tasks, so VoiceOver support can't be declared in Accessibility Nutrition Labels |
 | Are there screens where the only way to perform an action is via a gesture (drag, long press, pinch) with no button alternative? | Gesture-only paths | Users who can't perform gestures (motor impairments, Switch Control) are blocked |
 | Do custom-drawn views (Canvas, UIView with drawRect) expose their content to assistive technologies? | Hidden custom content | Custom rendering is invisible to VoiceOver unless manually exposed |
-| Is there a consistent accessibility pattern across the app, or do some views have labels while others don't? | Inconsistent coverage | Partial accessibility is worse than none — users start trusting VoiceOver then hit a wall |
+| Is there a consistent accessibility pattern across the app, or do some views have labels while others don't? | Inconsistent coverage | Users start trusting VoiceOver, then hit a wall |
 | Do modal flows (sheets, alerts, full-screen covers) properly manage VoiceOver focus? | Focus management gaps | VoiceOver focus stays on the background view instead of the presented modal |
 | Are there information-conveying images that are marked as decorative (accessibilityHidden)? | Over-hidden content | Meaningful images hidden from VoiceOver users lose information |
 | Does the app support the full range of Dynamic Type sizes (up to AX5) without layout breakage? | Partial Dynamic Type support | Users at accessibility text sizes get clipped/overlapping content |
@@ -197,7 +198,7 @@ Also note overlaps with other auditors:
 
 | Metric | Value |
 |--------|-------|
-| VoiceOver label coverage | N interactive elements, M with labels (Z%) |
+| VoiceOver labels | N interactive elements, M unlabeled, K of those in common tasks |
 | Dynamic Type support | Semantic fonts: N, Fixed fonts: M, Scaling coverage: Z% |
 | Gesture accessibility | N gesture-based interactions, M with accessibilityAction equivalents (Z%) |
 | WCAG Level A | N violations |
@@ -206,10 +207,10 @@ Also note overlaps with other auditors:
 | **Health** | **COMPLIANT / GAPS / NON-COMPLIANT** |
 ```
 
-Scoring:
-- **COMPLIANT**: No CRITICAL issues, 0 Level A violations, >90% VoiceOver label coverage, all gestures have accessibility equivalents
-- **GAPS**: No CRITICAL issues, but Level A or AA violations present, or 70-90% label coverage, or some gesture-only paths
-- **NON-COMPLIANT**: Any CRITICAL issues, or multiple Level A violations, or <70% label coverage, or critical flows inaccessible
+Scoring (use the first grade that applies). Common tasks are what people come to the app to do, plus first launch, sign-in, purchase and settings:
+- **NON-COMPLIANT**: Any CRITICAL issues, or multiple Level A violations, or any unlabeled control in a common task, or critical flows inaccessible
+- **GAPS**: Any Level A or AA violation, or an unlabeled control anywhere else, or some gesture-only paths
+- **COMPLIANT**: None of the above
 
 ## Output Format
 

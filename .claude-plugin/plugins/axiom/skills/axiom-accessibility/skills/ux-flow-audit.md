@@ -1,7 +1,7 @@
 
 # UX Flow Audit
 
-**UX issues are not polish — they're defects that cause support tickets, bad reviews, and user churn.**
+**UX issues are not polish — they're defects: users can't finish the task, can't get back, or can't tell what happened.**
 
 Axiom's code-level auditors check patterns. This skill checks what users actually experience: Can they complete their task? Can they get back? Do they know what's happening?
 
@@ -236,15 +236,16 @@ When findings overlap with other Axiom auditors, note the correlation and elevat
 
 ### Enhanced Rating Table (for CRITICAL and HIGH findings)
 
-| Finding | Urgency | Blast Radius | Fix Effort | ROI |
-|---------|---------|-------------|-----------|-----|
-| Dead-end after payment | Ship-blocker | All users | 30 min | Critical |
-| Missing empty state on search | Next release | Users who search | 15 min | High |
+| Finding | Urgency | Blast Radius | Fix Effort |
+|---------|---------|-------------|-----------|
+| Dead-end after payment | Ship-blocker | All users | Small |
+| Missing empty state on search | Next release | Specific flow (search) | Small |
 
 **Urgency**: Ship-blocker / Next release / Backlog
 **Blast Radius**: All users / Specific flow / Edge case
-**Fix Effort**: Time estimate for the fix
-**ROI**: Computed from urgency x blast radius / effort
+**Fix Effort**: Small (the change stays in one view) / Medium (several views or state they share) / Large (restructured navigation or data flow)
+
+Sort by Urgency, then Blast Radius. Fix Effort helps with planning; it doesn't change the order.
 
 ### Navigation Reachability Score
 
@@ -262,17 +263,17 @@ At end of audit, output:
 
 ## Fix Effort Reality Check
 
-Most UX flow defects are fast fixes. When someone says "that's a big change," check this table:
+Most UX flow defects have small fixes. When someone says "that's a big change", check this table:
 
-| Defect | Typical Fix | Time |
-|--------|------------|------|
-| Dismiss trap (no close button) | Add toolbar Cancel button + `dismiss()` | 10-15 min |
-| Missing empty state | Add `if items.isEmpty { ContentUnavailableView(...) }` | 15-20 min |
-| Buried CTA (placement change) | Move button from `.secondaryAction` to `.primaryAction` | 20-30 min |
-| Dead-end view (no forward path) | Add NavigationLink or action button | 15-30 min |
-| Missing loading state | Add `@State var isLoading` + ProgressView overlay | 15-20 min |
-| Silent error (no user feedback) | Add `.alert` presentation on catch block | 10-15 min |
-| Gesture-only action | Add `.accessibilityAction` + visible button alternative | 15-20 min |
+| Defect | Typical Fix |
+|--------|------------|
+| Dismiss trap (no close button) | Add toolbar Cancel button + `dismiss()` |
+| Missing empty state | Add `if items.isEmpty { ContentUnavailableView(...) }` |
+| Buried CTA (placement change) | Move button from `.secondaryAction` to `.primaryAction` |
+| Dead-end view (no forward path) | Add NavigationLink or action button |
+| Missing loading state | Add `@State var isLoading` + ProgressView overlay |
+| Silent error (no user feedback) | Add `.alert` presentation on catch block |
+| Gesture-only action | Add `.accessibilityAction` + visible button alternative |
 
 **The cost of NOT fixing**: A dismiss trap or dead end after payment stops every user who reaches it, and they say so in reviews and support requests. The fix is a button; the damage lasts until an update ships.
 
@@ -280,10 +281,10 @@ Most UX flow defects are fast fixes. When someone says "that's a big change," ch
 
 | Thought | Reality |
 |---------|---------|
-| "UX issues are just polish, we'll fix later" | UX dead ends cause 1-star reviews. They're defects, not enhancements. |
-| "Users will figure it out" | Users don't figure it out. They delete the app. |
+| "UX issues are just polish, we'll fix later" | A dead end stops the user from finishing the task. That's a defect, not an enhancement. |
+| "Users will figure it out" | A user who can't find the way forward is stuck, whatever the design intended. |
 | "We'll add empty states after launch" | Empty states are the FIRST thing new users see. Launching without them means launching broken. |
-| "That fix is a big design change" | Most UX fixes are placement or state changes (10-30 min). Check the Fix Effort table above. |
+| "That fix is a big design change" | Most UX fixes are placement or state changes. Check the table above. |
 | "Accessibility is a separate concern" | If VoiceOver users can't complete a flow, it's a dead end. Same defect, different user. |
 | "This screen is just temporary" | Temporary screens ship. Check them anyway. |
 | "The dismiss gesture handles it" | fullScreenCover has no dismiss gesture unless its content uses the zoom navigation transition. That's the trap. |

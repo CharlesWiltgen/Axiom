@@ -229,9 +229,13 @@ Scoring (the percentage cut-offs are house thresholds, not measured or platform-
 
 ## Enhanced Rating Table (CRITICAL and HIGH only)
 
-| Finding | Urgency | Blast Radius | Fix Effort | ROI |
-|---------|---------|-------------|-----------|-----|
-| [description] | Ship-blocker/Next release/Backlog | All users/Specific flow/Edge case | [time] | Critical/High/Medium |
+[Sort rows by Urgency, then Blast Radius. Don't estimate hours.]
+
+Fix Effort: Small = the change stays in one view, Medium = several views or state they share, Large = restructured navigation or data flow.
+
+| Finding | Urgency | Blast Radius | Fix Effort |
+|---------|---------|-------------|-----------|
+| [description] | Ship-blocker/Next release/Backlog | All users/Specific flow/Edge case | Small/Medium/Large |
 
 ## Issues by Severity
 

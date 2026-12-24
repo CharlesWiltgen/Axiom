@@ -73,21 +73,21 @@ Run all 8 existing detection categories. For every grep match, use Read to verif
 **Search**: `Timer.scheduledTimer`, `Timer.publish`, `\bTimer\((timeInterval|fire|fireAt):`, `makeTimerSource`
 **Verify**: Check for `\.tolerance|every:.*tolerance:` (should match timer count; Timer.publish(every:tolerance:on:in:) sets it as an argument); `([tT]imeInterval|every|interval):\s*(0?\.\d|1(\.0)?\s*/)` (high-frequency, including fractions such as 1.0 / 60.0); `repeats:\s*true` without invalidate in same class. For a `makeTimerSource` timer, Read its `schedule\(` call instead: `repeating:` is the interval (omitted or `.never` means one-shot), `leeway:` is the tolerance (0 when omitted), and `cancel()` stops it
 **Issue**: Timers without tolerance, high-frequency timers, repeating timers that don't stop
-**Impact**: CPU stays awake, 10-30% battery drain/hour
+**Impact**: The CPU keeps waking, and without tolerance the system has little room to group those wakes with others
 **Fix**: Add 10% tolerance minimum, stop timers when not needed
 
 ### Pattern 2: Polling Instead of Push (CRITICAL)
 
 **Search**: `refreshInterval`, `pollInterval`, `checkInterval` — timer combined with URLSession/dataTask/fetch; `Task\.sleep` inside a while or for loop that issues requests; missing `isDiscretionary` for background
 **Issue**: URLSession requests on timer, periodic refresh without user action
-**Impact**: 15-40% battery drain/hour
+**Impact**: Every request wakes the radio or keeps it powered, whether or not anything changed
 **Fix**: Convert to push notifications or use discretionary URLSession
 
 ### Pattern 3: Continuous Location (CRITICAL)
 
 **Search**: `startUpdatingLocation` vs `stopUpdatingLocation` (count mismatch); `CLLocationUpdate\.liveUpdates` loops that are never cancelled; `kCLLocationAccuracyBest` when not needed; `allowsBackgroundLocationUpdates` without clear need
 **Issue**: Location tracking that never stops, unnecessarily high accuracy
-**Impact**: 10-25% battery drain/hour
+**Impact**: Location hardware keeps drawing power until updates stop
 **Fix**: Use significant-change monitoring, reduce accuracy, stop when done
 
 ### Pattern 4: Animation Leaks (HIGH)
@@ -95,7 +95,7 @@ Run all 8 existing detection categories. For every grep match, use Read to verif
 **Search**: `CADisplayLink`, `CABasicAnimation`, `withAnimation`, `UIView.animate`, `repeatForever\(`, `TimelineView\(\.animation`, `options:\s*\.repeat`, `(\.s|addS)ymbolEffect\(`, `[pP]haseAnimator\(`, `[kK]eyframeAnimator\(` — check for stop in `viewWillDisappear`/`onDisappear`; `preferredFrameRateRange` set to 120
 **Verify**: Read the arguments of the last three. A SwiftUI symbol effect without `value:` (`.symbolEffect(.pulse)`), a phase animator without `trigger:`, and a keyframe animator without `trigger:` or `repeating:` all run continuously by default. UIKit and AppKit's `addSymbolEffect(` has no `value:`, so judge it by effect and options: `.pulse` or `.variableColor` lasts until `removeSymbolEffect(ofType:)` or `removeAllSymbolEffects()`, while a bare `.bounce` is transitory. Not a leak: a `trigger:`; a finite repeat count, such as `.repeat(3)` or `.repeat(.periodic(3))`; a `value:` without an indefinite repeat (`.repeating`, `.repeat(.continuous)`, `.repeat(.periodic)`); an `isActive:` or `repeating:` that turns false; the `.nonRepeating` option; a `.symbolEffect` inside `\.transition\(` or `\.contentTransition\(`; an effect that holds a state, such as `.scale.up`
 **Issue**: Animations continue when view not visible, 120fps when 60fps sufficient
-**Impact**: 5-15% battery drain/hour
+**Impact**: CPU and GPU keep drawing frames nobody sees, or more frames than the content needs
 **Fix**: Stop animations in viewWillDisappear/onDisappear, use appropriate frame rate
 
 ### Pattern 5: Background Mode Misuse (HIGH)
@@ -109,21 +109,21 @@ Run all 8 existing detection categories. For every grep match, use Read to verif
 
 **Search**: `URLSession.shared` without configuration; missing `waitsForConnectivity`, `allowsExpensiveNetworkAccess`; high count of separate `dataTask\(with:` or async `\.(data|bytes|upload|download)\((for|from):` calls
 **Issue**: Many small requests, no connectivity waiting, cellular without constraints
-**Impact**: 5-15% additional drain on cellular (radio stays awake 20-30s per request)
+**Impact**: The cellular radio stays powered for a while after each request, so scattered requests cost more than one batch
 **Fix**: Batch requests, use discretionary downloads, set network constraints
 
 ### Pattern 7: GPU Waste (MEDIUM)
 
 **Search**: `UIBlurEffect`, `\.blur\(`, `Material.` over dynamic content; heavy `\.shadow\(`, `\.mask\(` usage; missing `shouldRasterize` for static layers
 **Issue**: Blur over dynamic content, excessive shadows/masks, unnecessary 120fps
-**Impact**: 5-10% battery drain/hour
+**Impact**: Extra GPU work on every frame the effect has to be redrawn
 **Fix**: Simplify effects, cache rendered content, use shouldRasterize for static layers
 
 ### Pattern 8: Disk I/O Patterns (LOW)
 
 **Search**: `\.write\((to:|toFile:|contentsOf:|\s*$)` in loops; SQLite without WAL (`journal_mode`); frequent `UserDefaults` writes (`\.set(Value)?\(.*forKey:`)
 **Issue**: Frequent small writes instead of batched writes
-**Impact**: 1-5% battery drain/hour
+**Impact**: Many small writes cost more CPU and storage work than one batched write
 **Fix**: Batch writes, use WAL journaling, async I/O
 
 ## Phase 3: Reason About Energy Completeness
@@ -133,11 +133,11 @@ Using the Energy Profile Map from Phase 1 and your domain knowledge, check for *
 | Question | What it detects | Why it matters |
 |----------|----------------|----------------|
 | Are timers running when the feature they support is inactive? (e.g., refresh timer when the relevant screen isn't visible) | Timers not tied to feature lifecycle | A sync timer running while the user is on a different tab wastes 100% of that energy |
-| Is location tracking active when the user isn't on a map or location-dependent screen? | Location not tied to feature visibility | GPS radio drains 10-25%/hr even when no UI consumes the location data |
+| Is location tracking active when the user isn't on a map or location-dependent screen? | Location not tied to feature visibility | Location hardware keeps drawing power even when no UI consumes the location data |
 | Are background modes registered for features the app actually uses? | Unused background entitlements | System grants background execution time, app wastes it doing nothing |
-| Do network requests batch when possible, or does each action trigger a separate request? | Unbatched network activity | Each request keeps the cellular radio awake for 20-30 seconds |
+| Do network requests batch when possible, or does each action trigger a separate request? | Unbatched network activity | After each request the radio stays powered for a while in anticipation of more work, so scattered requests cost more than one batch |
 | Are animations or display links stopped when the view is not visible (background, covered, scrolled off)? | Animations running offscreen | GPU work for invisible content wastes 100% of its energy |
-| Does the app deactivate its audio session when not actually playing audio? | Always-active audio session | Active audio session prevents system sleep optimizations |
+| Does the app deactivate its audio session when not actually playing audio? | Always-active audio session | An audio engine left running while idle keeps the audio hardware powered |
 | Are there power-intensive operations (image processing, ML inference) that could be deferred to charging? | Missing deferral for heavy work | Heavy CPU work while on battery drains noticeably; deferring to charging costs nothing |
 | Is there a consistent pattern for starting AND stopping power-intensive features? | Asymmetric start/stop | startUpdatingLocation without stopUpdatingLocation = location runs forever |
 
@@ -154,7 +154,7 @@ Bump severity for these combinations:
 | Continuous location | In background mode | GPS drains battery even when app not visible | CRITICAL |
 | Animation leak | 120fps frame rate | Maximum GPU power draw for invisible work | CRITICAL |
 | Background mode registered | No matching feature code | System grants wasted background time | HIGH |
-| Audio session always active | App is not an audio app | Prevents system sleep optimizations | HIGH |
+| Audio session always active | App is not an audio app | Audio hardware can stay powered with nothing playing | HIGH |
 | Multiple separate network requests | No batching strategy | Cellular radio restart penalty per request | HIGH |
 | Timer running | Feature screen not visible | Energy spent on unused feature | HIGH |
 
@@ -176,14 +176,15 @@ Also note overlaps with other auditors:
 | Network efficiency | N request patterns, M batched/discretionary (Z%) |
 | Animation lifecycle | N animations/display links, M with visibility cleanup (Z%) |
 | Background modes | N registered, M with matching code (Z%) |
-| Estimated idle drain | [sum of pattern impacts] %/hour above baseline |
 | **Health** | **EFFICIENT / WASTEFUL / DRAINING** |
 ```
 
-Scoring:
-- **EFFICIENT**: No CRITICAL issues, all timers have tolerance, location starts match stops, no unnecessary background modes, estimated <2% idle drain above baseline
-- **WASTEFUL**: No CRITICAL issues, but some timers without tolerance, or unused background modes, or network batching opportunities missed
-- **DRAINING**: Any CRITICAL issues, or continuous location without stop, or polling without push alternative, or estimated >5% idle drain above baseline
+Scoring (use the first grade that applies):
+- **DRAINING**: Any CRITICAL issues, or continuous location without stop, or polling without push alternative
+- **WASTEFUL**: Any HIGH issues, or some timers without tolerance, or unused background modes, or network batching opportunities missed
+- **EFFICIENT**: None of the above
+
+Don't estimate battery percentages: code can't show them. For real numbers, record the app with Power Profiler in Instruments on an iPhone or iPad that isn't charging.
 
 ## Output Format
 
@@ -194,7 +195,7 @@ Scoring:
 [8-10 line summary from Phase 1]
 
 ## Summary
-- CRITICAL: [N] issues (estimated [X]% battery drain/hour)
+- CRITICAL: [N] issues
 - HIGH: [N] issues
 - MEDIUM: [N] issues
 - LOW: [N] issues
@@ -217,7 +218,7 @@ Scoring:
 **File**: path/to/file.swift:line
 **Phase**: [2: Detection | 3: Unnecessary Work | 4: Compound]
 **Issue**: What's wrong or unnecessary
-**Impact**: Estimated power cost (X% battery drain/hour)
+**Impact**: Which hardware stays busy (CPU, GPU, radio, location, audio, storage), and when
 **Fix**: Code example showing the fix
 **Cross-Auditor Notes**: [if overlapping with another auditor]
 
