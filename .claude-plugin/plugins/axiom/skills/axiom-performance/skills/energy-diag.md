@@ -199,7 +199,7 @@ High background battery usage?
 | Approach | Outcome |
 |----------|---------|
 | Check Info.plist + BGTask code | Finds common issues |
-| On-device Power Profiler trace | Captures real behavior |
+| On-device Power Profiler trace | Captures real behavior, but needs an hour or more of normal use: check the code first |
 | User-collected trace | Best for unreproducible issues |
 
 ---

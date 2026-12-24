@@ -44,7 +44,7 @@ Code signing errors are configuration problems, not bugs in your Swift code. The
 
 Six decision trees then map specific errors to root causes: certificate not found, profile mismatch, ITMS upload errors, Keychain issues in CI, ambiguous identity, and entitlement mismatch.
 
-Diagnose before you regenerate anything. Revoking a distribution certificate invalidates every provisioning profile that uses it, breaking signing for your whole team and every CI pipeline, while the failure may come from a single expired or mismatched component.
+Diagnose before you regenerate anything. Revoking a distribution certificate invalidates every provisioning profile that uses it, breaking signing for your whole team and every CI pipeline, while the cause is usually a single expired or mismatched component.
 
 ## Documentation Scope
 

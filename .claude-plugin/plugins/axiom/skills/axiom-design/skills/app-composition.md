@@ -385,7 +385,7 @@ struct RootView: View {
 
 ## Testability Benefit
 
-The thin-shell pattern makes tests faster. When app logic lives in a Swift Package instead of the app target, tests run with `swift test` instead of `xcodebuild test` — no simulator, no app launch.
+The thin-shell pattern makes tests faster. When app logic lives in a Swift Package instead of the app target, tests run with `swift test` instead of `xcodebuild test` — no simulator, no app launch, so a run usually takes seconds instead of tens of seconds.
 
 | Component | Location | Tested With |
 |-----------|----------|-------------|

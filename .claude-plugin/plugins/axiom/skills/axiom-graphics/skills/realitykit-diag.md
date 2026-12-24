@@ -420,6 +420,8 @@ Entities not appearing on other devices
 
 ## Symptom 8: Works in Simulator, Crashes on Device
 
+Often mistaken for a bad model file. Work through these before changing the asset.
+
 ```
 Q1: Is the crash a Metal error (MTLCommandBuffer, shader compilation)?
 ├─ YES → Simulator translates Metal calls to the Mac's GPU and exposes

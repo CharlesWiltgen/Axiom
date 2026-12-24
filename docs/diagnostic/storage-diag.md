@@ -63,7 +63,8 @@ Background task? → .complete blocks it while the device is locked
 ### Backup Too Large
 
 ```
-App backup larger than you expect?
+App backup larger than you expect? (rule of thumb: over 500 MB
+without much user-created content is suspicious)
 
 Check Documents/ size:
   Large files? → Can re-download?

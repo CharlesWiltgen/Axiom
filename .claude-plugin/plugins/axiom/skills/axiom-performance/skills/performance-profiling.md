@@ -281,7 +281,7 @@ Under "Statistics":
 **The temptation**: "Delete caching, reduce object creation, optimize data structures"
 
 **The reality**: Is 500MB actually large?
-- It depends on the device's memory limit for your app and on what's loaded (full-size images and video add up fast)
+- It depends on the device's memory limit for your app and on what's loaded (full-size images and video add up fast). A few hundred MB can be normal for a photo, video or map app; in a mostly text app it's worth investigating
 - A high but stable footprint isn't a leak; one that keeps growing might be
 
 **What to do instead**:

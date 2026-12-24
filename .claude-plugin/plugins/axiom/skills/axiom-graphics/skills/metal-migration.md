@@ -33,7 +33,7 @@ Use this skill when:
 ```
 Starting a port to Metal?
 │
-├─ Need a working demo fast?
+├─ Need a working demo in days, not weeks?
 │   ├─ OpenGL ES source? → MetalANGLE (translation layer)
 │   │   └─ Caveats: translation overhead, ES 2/3 only, no compute, dormant upstream
 │   │
@@ -90,7 +90,7 @@ MetalANGLE is dormant: its README has said "not in active development" since 202
 
 | Aspect | MetalANGLE | Native Metal |
 |--------|------------|--------------|
-| Route to a demo | Existing GL calls run after swapping the context and view | Renderer and shaders are rewritten first |
+| Route to a demo | Usually days: existing GL calls run after swapping the context and view | Usually weeks: renderer and shaders are rewritten first |
 | Runtime overhead | Translation plus on-the-fly conversions (measure your workload) | Baseline |
 | Shader changes | None | Full rewrite |
 | Compute shaders | Not supported | Full support |
@@ -112,6 +112,8 @@ MetalANGLE will NOT work if your code:
 **When to use**: Production apps, performance-critical rendering, long-term maintenance
 
 ### Phased Migration Strategy
+
+Plan in weeks, not days; Phase 2 is usually the longest.
 
 ```
 Phase 1: Abstraction Layer

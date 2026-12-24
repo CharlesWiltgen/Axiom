@@ -46,7 +46,7 @@ if SCNetworkReachabilityGetFlags(reachability, &flags) {
 let socket = socket(AF_INET, SOCK_STREAM, 0)
 connect(socket, &addr, addrlen) // Blocks main thread
 ```
-**Why this fails** Main thread hang → frozen UI → watchdog termination risk (0x8badf00d). Even a "quick" connect waits on the network.
+**Why this fails** Main thread hang → frozen UI → watchdog termination risk (0x8badf00d). Even a "quick" connect waits on the network: Apple measured the slowest 10% of TLS connections at 500 ms or more on Wi-Fi and 800 ms or more on cellular (2017).
 
 #### 3. Manual DNS resolution with getaddrinfo
 ```swift
@@ -927,7 +927,7 @@ Before shipping networking code, verify:
 - [ ] Using connection.batch for multiple UDP datagrams (NWConnection; fewer syscalls)
 - [ ] Using contentProcessed completion for send pacing (not sleep())
 - [ ] Profiled with Instruments Network template
-- [ ] Connection establishment time logged and compared with your own baseline on Wi-Fi and cellular
+- [ ] Connection establishment time logged and compared with your own baseline on Wi-Fi and cellular; investigate if it's often over about 500 ms on Wi-Fi or 800 ms on cellular
 
 ### Error Handling
 - [ ] Handling .failed state with specific error

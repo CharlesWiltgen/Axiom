@@ -136,7 +136,7 @@ Source: *Developer Guide* p.18.
 
 ## List template — `CPListTemplate`
 
-**Purpose**: Scrolling single-column table divided into sections.
+**Purpose**: Scrolling single-column table divided into sections. The default choice for browsing content, and available to every CarPlay app category.
 
 **Use when**: Presenting hierarchical content, playback queues, search results, contacts, order history.
 

@@ -39,7 +39,7 @@ Questions you can ask your assistant that will draw from this skill:
 
 ### Timeline Management
 - Spacing timeline entries, and choosing a timeline policy (`.atEnd`, `.after`, `.never`)
-- Reload budgets, and why only reloads count against them, not entries
+- Reload budgets, why only reloads count against them (not entries), and when a short burst of reloads is worth it
 - Manual reloads with `WidgetCenter`
 - When widgets actually update
 

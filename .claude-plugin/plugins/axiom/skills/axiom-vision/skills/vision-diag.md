@@ -5,7 +5,7 @@ Systematic troubleshooting for Vision framework issues: subjects not detected, m
 
 ## Overview
 
-**Core Principle**: When Vision doesn't work, check these causes:
+**Core Principle**: When Vision doesn't work, check these causes, roughly in this order:
 1. **Environment** (lighting, occlusion, edge of frame)
 2. **Confidence threshold** (ignoring low confidence data)
 3. **Orientation** (handler defaults to `.up`; rotated photos look sideways)
@@ -42,7 +42,7 @@ Before investigating code, run these diagnostics:
 
 ### Step 0: Verify Orientation
 
-Check this first when you get "nothing detected" on a photo that obviously contains the subject. Built from a `CGImage`, `CIImage` or pixel buffer, `VNImageRequestHandler` and `ImageRequestHandler` assume `.up` when you omit `orientation` (a `CIImage`'s orientation metadata is not applied). A photo shot in portrait or landscape carries EXIF rotation, so without it Vision analyzes a sideways image — and orientation-sensitive detectors (faces, text, body pose) find nothing.
+Check this first when you get "nothing detected" on a photo that obviously contains the subject. Built from a `CGImage`, `CIImage` or pixel buffer, `VNImageRequestHandler` and `ImageRequestHandler` assume `.up` when you omit `orientation` (a `CIImage`'s orientation metadata is not applied). A photo shot in portrait or landscape carries EXIF rotation, so without it Vision analyzes a sideways image, and requests that depend on orientation can find nothing. Face-rectangle detection is the exception: since revision 2 it finds faces in any orientation, so with a current revision, look for another cause of a missed face. Built from a file URL, the handler reads the EXIF orientation itself.
 
 ```swift
 // ❌ WRONG — handler assumes .up, ignores the photo's EXIF rotation
@@ -395,7 +395,7 @@ if let faces = request.results as? [VNFaceObservation] {
 
 **Diagnostic** (Step 3 above confirms main thread)
 
-**Red Flag — "run it on the main thread, it's fast"**: a Vision request can take long enough to stall the UI, and longer on older devices. `perform` is synchronous and blocks the calling thread for its full duration. A 1-second main-thread stall is a visible freeze, and a freeze a reviewer hits can be rejected as a bug under Guideline 2.1 — never run Vision on the main thread, regardless of how fast it looks on your dev device. The modern `ImageRequestHandler.perform` is `async`, which keeps this off the main actor by construction (see Modern API note).
+**Red Flag — "run it on the main thread, it's fast"**: a Vision request often takes tens to hundreds of milliseconds, against about 16 ms for a frame at 60 Hz, and longer on older devices. `perform` is synchronous and blocks the calling thread for its full duration. A 1-second main-thread stall is a visible freeze, and a freeze a reviewer hits can be rejected as a bug under Guideline 2.1 — never run Vision on the main thread, regardless of how fast it looks on your dev device. The modern `ImageRequestHandler.perform` is `async`, which keeps this off the main actor by construction (see Modern API note).
 
 **Fix**:
 
@@ -444,7 +444,7 @@ if elapsed > 0.2 {  // 200ms = too slow for real-time
 |-------|-----|------------|
 | `maximumHandCount` = 6 (the Revision 1 maximum) | Set to actual need (e.g., 1) | The pose is computed for every detected hand up to this limit |
 | Processing every frame | Skip frames (process every 3rd) | The request runs a third as often |
-| Full-res images | Downscale to 1280x720 | Less memory and less work per frame; measure the gain for your request |
+| Full-res camera frames | Capture at a lower resolution, such as 1280x720, if the subject stays large enough | Less memory and less work per frame. Don't add your own resize step: Vision already scales images, so the work is done twice |
 | Multiple requests per frame | Batch or alternate requests | Less work per frame |
 
 **Fix for real-time camera**:
@@ -454,8 +454,8 @@ if elapsed > 0.2 {  // 200ms = too slow for real-time
 frameCount += 1
 guard frameCount % 3 == 0 else { return }
 
-// OR downscale
-let scaledImage = resizeImage(sourceImage, to: CGSize(width: 1280, height: 720))
+// OR capture smaller frames (set while configuring the AVCaptureSession)
+session.sessionPreset = .hd1280x720
 
 // OR set lower hand count
 request.maximumHandCount = 1  // Tracking one hand (default is 2)
@@ -707,7 +707,7 @@ print("Language correction: \(request.usesLanguageCorrection)")
 
 | Cause | Fix | Why It Helps |
 |-------|-----|---------|
-| Using `.accurate` for real-time | Switch to `.fast` | Faster, at the expense of accuracy |
+| Using `.accurate` for real-time | Switch to `.fast` | Usually the biggest gain, at the expense of accuracy; try it first |
 | Language correction enabled | Disable for codes | Correction adds processing time |
 | Full image processing | Use `regionOfInterest` | Vision reads only that part of the image |
 | Processing every frame | Skip frames | Fewer requests to run |
@@ -979,7 +979,7 @@ func scaled(_ point: CGPoint, to size: CGSize) -> CGPoint {
 
 ## Resources
 
-**WWDC**: 2019-234, 2021-10041, 2022-10024, 2022-10025, 2025-272, 2023-10176, 2020-10653, 2026-237
+**WWDC**: 2017-506, 2018-717, 2019-234, 2021-10040, 2021-10041, 2022-10024, 2022-10025, 2025-272, 2023-10176, 2020-10653, 2026-237
 
 **Docs**: /vision, /vision/vnrecognizetextrequest, /visionkit
 

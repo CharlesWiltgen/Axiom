@@ -1,6 +1,6 @@
 # Wallet Passes — Building, Signing, Distributing, Updating
 
-**You MUST use this skill for ANY Wallet pass integration** — boarding passes, event tickets, coupons, loyalty cards, store cards, generic passes. The signing chain (PKCS #7 detached + WWDR intermediate + S/MIME signing-time + manifest hashing) is the part to get right first. A missing WWDR intermediate, a wrong key format or a stale manifest each breaks it without saying which — use a maintained server library to avoid them. For order tracking (post-purchase) see `wallet-orders.md`. For pass.json schema details see `wallet-passes-ref.md`.
+**You MUST use this skill for ANY Wallet pass integration** — boarding passes, event tickets, coupons, loyalty cards, store cards, generic passes. The signing chain (PKCS #7 detached + WWDR intermediate + S/MIME signing-time + manifest hashing) is the part to get right first. An incorrect signature is the most common reason a pass isn't added: a missing WWDR intermediate, a team identifier that doesn't match the certificate, or a manifest that doesn't match the bundle. The console log gives the reason. Use a maintained server library, such as Apple's Pass Builder (Swift, on Mac and Linux), to avoid these mistakes. For order tracking (post-purchase) see `wallet-orders.md`. For pass.json schema details see `wallet-passes-ref.md`.
 
 ## Pass Anatomy
 
@@ -388,7 +388,7 @@ Localized images go in the `.lproj` directory and override top-level files. Each
 
 | Anti-Pattern | Why it fails | Fix |
 |--------------|--------------|-----|
-| Roll-your-own pass bundling instead of a server library | PKCS #7 detached signature + WWDR + S/MIME signing-time + manifest + zip is fragile to assemble correctly; most signing failures originate here | Use a maintained server library |
+| Roll-your-own pass bundling instead of a server library | PKCS #7 detached signature + WWDR + S/MIME signing-time + manifest + zip is fragile to assemble correctly | Use a maintained server library, such as Apple's Pass Builder |
 | Forgetting WWDR Intermediate cert in PKCS #7 signature | Pass imports as "invalid" — chain doesn't verify | Pass `-certfile WWDR.pem` to OpenSSL or equivalent in your library |
 | Including `.DS_Store` in the bundle | Apple: metadata files don't belong in the manifest or the pass | `zip -r … -x "*.DS_Store"` (also catches subfolders) |
 | Embedding text in images | The thumbnail doesn't appear on Apple Watch and the strip image is cropped; text in images isn't accessible to VoiceOver | Use `pass.json` fields for text |

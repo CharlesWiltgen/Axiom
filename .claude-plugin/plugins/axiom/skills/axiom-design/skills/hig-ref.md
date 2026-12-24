@@ -984,7 +984,7 @@ Pointer-first, keyboard-centric. Dense layouts, smaller controls than iOS. Multi
 
 ### watchOS
 
-Very small display — glanceable, brief interactions. Keep navigation shallow, use the Digital Crown for vertical navigation, and put no more than two or three controls side by side. Complications and notifications may be seen more often than the app itself. Always-on display consideration.
+Very small display — glanceable, brief interactions. Use full-screen color and imagery to suit the shape of the display. Keep navigation shallow, use the Digital Crown for vertical navigation, and put no more than two or three controls side by side. Complications and notifications may be seen more often than the app itself. Always-on display consideration.
 
 **Adapting from iPad/iOS:** Replace sidebars with page-based flow. Convert swipe/pinch to Digital Crown rotation. Use opacity/spacing for hierarchy; keep the system's material backgrounds on full-screen modals (watchOS has materials and Liquid Glass). Put at-a-glance data in complications. `@State`/`@Environment` reuse well; expect to redesign the view hierarchy for the small screen.
 

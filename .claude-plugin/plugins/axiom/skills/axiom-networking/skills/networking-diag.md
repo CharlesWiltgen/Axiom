@@ -1003,7 +1003,7 @@ print(metrics.transactionMetrics.map { ($0.isReusedConnection, $0.fetchStartDate
 
 1. App uses `URLSession.shared` (no lifecycle control over pool)
 2. No invalidation on `UIApplication.didBecomeActiveNotification` / `ScenePhase.active`
-3. App was suspended long enough for the system to close its sockets
+3. App was suspended long enough for the system to close its sockets (to reproduce, run it without the debugger, which keeps the app from being suspended, and leave it in the background for at least a minute)
 
 #### Fix — Recycle-on-Resume pattern
 

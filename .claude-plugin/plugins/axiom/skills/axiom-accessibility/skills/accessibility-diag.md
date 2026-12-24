@@ -1183,7 +1183,7 @@ Button(action: addToCart) { Image(systemName: "cart.badge.plus") }
     .accessibilityLabel("Add to cart")
 ```
 
-Demo checkout with VoiceOver before/after; cite the all-common-tasks criterion. Outcome: claim true at launch, or ship without it and add it once checkout passes.
+Demo checkout with VoiceOver before/after; cite the all-common-tasks criterion. Labeling the common tasks usually takes hours, not days, so it fits the deadline. Outcome: claim true at launch, or ship without it and add it once checkout passes.
 
 #### Accepting an override
 Only if: they know which label claims are forfeited; legal/compliance signed off for your markets; decision documented; fix date committed. Record: violations, forfeited claims, blocked users/tasks, fix release.

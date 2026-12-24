@@ -70,7 +70,7 @@ Image(systemName: "cloud.rain.fill")
 // Cloud is full blue, rain drops are lighter blue
 ```
 
-**When to use**: When you want visual depth but still want the icon to feel cohesive with a single hue.
+**When to use**: When you want visual depth but still want the icon to feel cohesive with a single hue. A good first choice for polished UI with one tint color.
 
 ### Palette
 

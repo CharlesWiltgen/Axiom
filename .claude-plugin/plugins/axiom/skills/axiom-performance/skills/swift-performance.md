@@ -584,7 +584,7 @@ var sprites = InlineArray<40, Sprite>(repeating: .default)
 - Fixed size known at compile time
 - Performance-critical paths (tight loops, hot paths)
 - Want to avoid heap allocation entirely
-- Small to medium sizes: a local `InlineArray` takes stack space, and secondary threads get 512 KB by default
+- Small to medium sizes: a local `InlineArray` takes stack space, and secondary threads get 512 KB by default, so keep a local one to a few KB (rule of thumb)
 
 InlineArray needs no separate allocation (it lives wherever its owner lives), is eagerly copied (not COW), and provides `.span`/`.mutableSpan` for zero-copy access. Measure your own benchmarks for allocation/copy/mutation trade-offs vs Array.
 

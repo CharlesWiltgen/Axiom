@@ -107,7 +107,7 @@ SystemLanguageModel.Adapter.AssetError.compatibleAdapterNotFound
 
 `SystemLanguageModel.Adapter(name:)` throws it when no asset pack for a compatible identifier has been downloaded. `compatibleAdapterIdentifiers(name:)` does not detect this: it only names the identifiers the current base model accepts, and the SDK guarantees the result is non-empty on devices that support Apple Intelligence — whether or not you uploaded that variant.
 
-**Causes**:
+**Causes**. Check the device's OS first: on 27 or later it's cause 3, and no upload fixes it. Then work down the list:
 
 1. No asset pack was uploaded for the identifier this device's system model accepts
 2. Asset pack containing the matching variant has not yet downloaded (`AssetPack.Status == .downloadAvailable`)
@@ -261,7 +261,7 @@ If the key is absent, the entitlement is missing from the profile.
 
 **Fix**:
 
-1. Account Holder opens Apple Developer Account → Account → Membership → request the Foundation Models Framework Adapter Entitlement
+1. Account Holder opens Apple Developer Account → Account → Membership → request the Foundation Models Framework Adapter Entitlement. Request it well before release: Apple has to approve it, and the adapter won't load in production without it
 2. Wait for Apple to grant (timeline varies)
 3. Regenerate provisioning profiles after the entitlement is granted
 4. Re-sign the build with the updated profile

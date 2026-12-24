@@ -410,7 +410,7 @@ if let notSupported = result {
 
 - Anchor entities to detected surfaces rather than world positions for stability
 - Use plane classification (`.table`, `.floor`, `.wall`) to place content appropriately
-- Start with horizontal plane detection, then add other alignments if the design needs them
+- Start with horizontal plane detection, then add other alignments if the design needs them. Without LiDAR, walls are usually slower to appear, because a blank wall gives ARKit little to track; with LiDAR, planes appear almost at once, even on white walls
 - Test on real devices; simulator AR is limited
 - Provide visual feedback during surface detection (coaching overlay)
 
@@ -704,7 +704,7 @@ entity.playAudio(backgroundMusic)
 
 ### Entity Count
 
-Rules of thumb, not RealityKit limits; mesh complexity and per-entity work matter as much as the count. Measure on the slowest device you support:
+Rules of thumb, not RealityKit limits; mesh complexity and per-entity work matter as much as the count. For scale, Apple's 2025 visionOS demo environment stays under 200 entities and usually under 100 draw calls a frame. Measure on the slowest device you support:
 
 - **Under 100 entities**: Rarely a concern
 - **100-1000 entities**: Profile, and check the hierarchy in the RealityKit debugger for entities you didn't expect

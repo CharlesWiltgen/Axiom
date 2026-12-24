@@ -47,7 +47,7 @@ Need Combine integration?
 
 ## Part 2: RunLoop Mode Gotcha
 
-A timer added in the default run loop mode stops firing during scrolling.
+A timer added in the default run loop mode stops firing during scrolling. Check this first when a timer that drives the UI freezes now and then.
 
 ### Why It Happens
 

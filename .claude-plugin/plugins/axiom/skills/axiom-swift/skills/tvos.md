@@ -681,7 +681,7 @@ func handleMenuPress(in state: PlayerState) -> PlayerState {
 
 ### IPv6
 
-All App Store apps must support IPv6-only networks (DNS64/NAT64). Connect by host name, not by IPv4 address: an IPv4-only backend is then still reachable through DNS64/NAT64, and a hard-coded IPv4 address may not be.
+All App Store apps must support IPv6-only networks (DNS64/NAT64). Connect by host name, not by IPv4 address: an IPv4-only backend is then still reachable through DNS64/NAT64. A hard-coded IPv4 address works there only if something builds the IPv6 address for you: URLSession and CFNetwork do, and so does `getaddrinfo` when you pass it the literal. Turn on IPv6 on your server too: Apple measured faster connection setup over it.
 
 ### Device Performance Variance
 
