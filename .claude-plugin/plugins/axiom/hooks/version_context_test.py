@@ -95,7 +95,7 @@ class TestDetectToolchain(unittest.TestCase):
             self.contents, "Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk"
         )
         os.makedirs(self.sdk)
-        self.select = lambda env: os.path.join(self.contents, "Developer")
+        self.select = lambda env, timeout: os.path.join(self.contents, "Developer")
 
     def write_plist(self, path: str, value: dict) -> None:
         with open(path, "wb") as f:

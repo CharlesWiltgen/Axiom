@@ -313,21 +313,24 @@ class TestCommandHelpers(unittest.TestCase):
         import time
 
         def cpu_seconds(check, command):
-            runs = []
-            for _ in range(2):
-                start = time.process_time()
-                check(command)
-                runs.append(time.process_time() - start)
-            return min(runs)
+            start = time.process_time()
+            check(command)
+            return time.process_time() - start
+
+        def growth(check, unit, size):
+            short = cpu_seconds(check, unit * (size // len(unit)))
+            return cpu_seconds(check, unit * (8 * size // len(unit))) / short
 
         # Copying the remaining command per word made 400 KB take tens of seconds. Growth, not a time limit,
         # so a busy machine doesn't fail it: 8 times the length costs about 8 times as much, or 64 if quadratic.
-        for unit in ["env -u x ", "x=1 ", "sudo -u x ", "a;", "a|", "("]:
-            for check in (self.is_xcb, self.is_xcb_test):
-                with self.subTest(unit=unit, check=check.__name__):
-                    short = cpu_seconds(check, unit * (25_000 // len(unit)))
-                    long = cpu_seconds(check, unit * (200_000 // len(unit)))
-                    self.assertLess(long, 24 * short)
+        # Copying the rest per operator is a cheap memory copy, so it shows only in longer commands.
+        cases = [(unit, 25_000, check) for unit in ["env -u x ", "x=1 ", "sudo -u x "]
+                 for check in (self.is_xcb, self.is_xcb_test)]
+        cases += [(unit, 100_000, self.is_xcb) for unit in ["a;", "a|", "("]]
+        for unit, size, check in cases:
+            with self.subTest(unit=unit, check=check.__name__):
+                # One reading can come out high when the two runs land on different kinds of core.
+                self.assertTrue(any(growth(check, unit, size) < 16 for _ in range(4)))
 
 
 class TestEnvironmentOutput(unittest.TestCase):

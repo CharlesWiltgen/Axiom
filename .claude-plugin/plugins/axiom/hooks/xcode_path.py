@@ -17,11 +17,15 @@ from __future__ import annotations
 import os
 import plistlib
 import subprocess
+import time
 from typing import Callable, Mapping, NamedTuple, Optional
 
 DEFAULT_XCODE_PATH = "/Applications/Xcode.app"
 # Absolute, so a project's bin directory on PATH cannot stand in for it.
 XCODE_SELECT = "/usr/bin/xcode-select"
+# Shared by both lookups. A busy Mac can take over a second, and giving up names the wrong
+# Xcode for the whole session; the Cursor adapter ends the whole hook after 3.75 seconds.
+LOOKUP_SECONDS = 2.0
 IOS_SDK_SETTINGS = (
     "Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk/SDKSettings.plist"
 )
@@ -33,12 +37,12 @@ class Toolchain(NamedTuple):
     ios_sdk_version: Optional[str]
 
 
-def run_xcode_select(env: Mapping[str, str]) -> str | None:
-    """`xcode-select -p` under env, or None when it fails, is absent, or cannot be
+def run_xcode_select(env: Mapping[str, str], timeout: float) -> str | None:
+    """`xcode-select -p` under env, or None when it fails, is absent, is slow, or cannot be
     spawned (a NUL byte in env raises ValueError). Decoded as UTF-8, not the
     locale's codec, so a non-ASCII path survives an ASCII locale."""
     try:
-        out = subprocess.run([XCODE_SELECT, "-p"], env=dict(env), capture_output=True, timeout=1)
+        out = subprocess.run([XCODE_SELECT, "-p"], env=dict(env), capture_output=True, timeout=timeout)
     except (OSError, ValueError, subprocess.SubprocessError):
         return None
     path = out.stdout.decode("utf-8", "surrogateescape").strip()
@@ -56,7 +60,7 @@ def xcode_app(developer_dir: str) -> str | None:
 
 def resolve_xcode_path(
     env: Mapping[str, str],
-    xcode_select: Callable[[Mapping[str, str]], str | None] = run_xcode_select,
+    xcode_select: Callable[[Mapping[str, str], float], str | None] = run_xcode_select,
     default: str = DEFAULT_XCODE_PATH,
 ) -> str:
     explicit = env.get("AXIOM_XCODE_PATH")
@@ -65,8 +69,12 @@ def resolve_xcode_path(
     lookups = [env]
     if env.get("DEVELOPER_DIR"):
         lookups.append({k: v for k, v in env.items() if k != "DEVELOPER_DIR"})
+    deadline = time.monotonic() + LOOKUP_SECONDS
     for lookup_env in lookups:
-        developer_dir = xcode_select(lookup_env)
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        developer_dir = xcode_select(lookup_env, remaining)
         app = xcode_app(developer_dir) if developer_dir else None
         if app:
             return app
@@ -85,7 +93,7 @@ def plist_string(path: str, key: str) -> str | None:
 
 def detect_toolchain(
     env: Mapping[str, str],
-    xcode_select: Callable[[Mapping[str, str]], str | None] = run_xcode_select,
+    xcode_select: Callable[[Mapping[str, str], float], str | None] = run_xcode_select,
 ) -> Toolchain:
     """The resolved Xcode and its versions, read from plists (no xcodebuild)."""
     path = resolve_xcode_path(env, xcode_select)

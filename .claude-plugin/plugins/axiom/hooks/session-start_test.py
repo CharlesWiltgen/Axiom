@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 import version_context
@@ -441,7 +442,7 @@ class TestXcodePathResolution(unittest.TestCase):
         else the selection. Records each env it was asked about."""
         calls: list[dict] = []
 
-        def select(env):
+        def select(env, timeout):
             calls.append(dict(env))
             return with_developer_dir if env.get("DEVELOPER_DIR") else selected
 
@@ -486,6 +487,23 @@ class TestXcodePathResolution(unittest.TestCase):
         self.assertEqual(
             xcode_path.resolve_xcode_path({}, xcode_select=select), xcode_path.DEFAULT_XCODE_PATH
         )
+
+    def test_both_lookups_share_one_time_limit(self):
+        # Under about 1.5 seconds, a busy Mac gets the wrong Xcode; two full waits would outlast
+        # the Cursor adapter's limit for the whole hook.
+        for first_takes, lookups in ((0.05, 2), (xcode_path.LOOKUP_SECONDS + 0.05, 1)):
+            with self.subTest(first_takes=first_takes):
+                timeouts = []
+
+                def select(env, timeout):
+                    timeouts.append(timeout)
+                    time.sleep(first_takes)
+                    return None
+
+                xcode_path.resolve_xcode_path({"DEVELOPER_DIR": self.root}, xcode_select=select)
+                self.assertEqual(len(timeouts), lookups)
+                self.assertGreater(timeouts[0], 1.5)
+                self.assertLessEqual(timeouts[-1] + (lookups - 1) * first_takes, xcode_path.LOOKUP_SECONDS)
 
     @unittest.skipUnless(shutil.which("xcode-select"), "needs macOS xcode-select")
     def test_unspawnable_developer_dir_falls_back_to_the_selection(self):
