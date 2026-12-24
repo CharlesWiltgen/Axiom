@@ -127,7 +127,7 @@ If the user says "skip X" or "exclude X", remove that auditor from the run list.
 
 Dispatch one subagent delegation per auditor selected in Phase 1. Do not merge auditors, skip them, or run their scans inline. N selected → N subagent delegations in parallel.
 
-Issue every selected auditor's subagent delegation in the same message, so they run in parallel. Wait for every auditor to return its report before Phase 3.
+Issue every selected auditor's subagent delegation in the same message, so they run in parallel. Wait for every auditor to return its report before Phase 3. Never finish with only word that auditors are running. If you must finish without an auditor's result, list it in the report as not completed, and end your final message by telling the main conversation to save each late report to `scratch/health-check-{area}-{date}.md` and merge it into the unified report, giving that report's path and the merge rules from Phase 3.
 
 Tell each auditor to return its full report as its result, not to write a file: the auditors can't write files, so you save the reports you receive in Phase 3.
 
@@ -156,7 +156,7 @@ While auditors run, inform the user:
 
 After all auditors complete:
 
-1. Wait until every auditor launched in Phase 2 has delivered its result before proceeding.
+1. Wait until every auditor launched in Phase 2 has delivered its result before proceeding (Phase 2 says what to do if you must finish without one).
 2. Write each returned report in full to `scratch/health-check-{area}-{date}.md`: copy its text as returned, without any hand-back wrapper, and don't shorten or summarize it, because the unified report is the summary and nobody else sees the auditor's text. Here, `{area}` is the auditor name (e.g., `memory`, `accessibility`, `concurrency`) and `{date}` is today in ISO format (`YYYY-MM-DD`). List an auditor that returned no result as not completed, never as clean
 3. Parse findings in the returned reports — look for file:line references and severity levels
 4. Identify duplicate file:line references across multiple auditor reports

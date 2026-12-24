@@ -186,6 +186,8 @@ The `updating:` parameter takes `UpsertUpdateStrategy` — `.allColumns` (defaul
 | Never overwrite an existing row's values | `upsertAndFetch(db, updating: .noColumnUnlessSpecified)` |
 | Update only the columns you name | `upsertAndFetch(db, updating: .noColumnUnlessSpecified) { … }` |
 
+**The closure alone doesn't limit the update.** Without `.noColumnUnlessSpecified`, every encoded column the closure doesn't mention is overwritten. Before GRDB 7.10, which added the strategy, mark each column to keep with `.noOverwrite`.
+
 ```swift
 // Import that must not clobber locally-edited rows
 let existing = try player.upsertAndFetch(db, updating: .noColumnUnlessSpecified)

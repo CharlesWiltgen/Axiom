@@ -51,7 +51,7 @@ NavigationView {
 }
 .navigationViewStyle(.stack)
 ```
-**Why this fails** NavigationView lacks NavigationPath support, making programmatic navigation and deep linking unreliable. The SDK marks it `deprecated: 100000.0` — a soft, undated deprecation that carries no compiler warning, so nothing will tell you to migrate.
+**Why this fails** NavigationView is deprecated and lacks NavigationPath support, making programmatic navigation and deep linking unreliable. The SDK marks it `deprecated: 100000.0` — a soft, undated deprecation that carries no compiler warning, so nothing will tell you to migrate.
 
 #### 2. Using view-based NavigationLink for programmatic navigation
 ```swift
