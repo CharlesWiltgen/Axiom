@@ -348,6 +348,7 @@ struct MultiColumnView: View {
 struct GridWithDrillDown: View {
     @State private var selectedCategory: Category?
     @State private var path: [Recipe] = []
+    @State private var link: DeepLink?  // set this to navigate from code
 
     var body: some View {
         NavigationSplitView {
@@ -367,7 +368,23 @@ struct GridWithDrillDown: View {
                 }
             }
         }
+        .task(id: link) {  // a newer link cancels this one
+            guard let link else { return }
+            if selectedCategory != link.category {
+                selectedCategory = link.category
+                // The sidebar list now empties the path; push after that
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            guard !Task.isCancelled else { return }
+            if selectedCategory == link.category { path = link.path }
+            self.link = nil
+        }
     }
+}
+
+struct DeepLink: Equatable {
+    var category: Category
+    var path: [Recipe]
 }
 ```
 
@@ -375,6 +392,7 @@ struct GridWithDrillDown: View {
 - NavigationStack inside detail column
 - Grid → Detail drill-down while preserving sidebar
 - Separate path for drill-down, selection for sidebar
+- **Never set the selection and the path in the same update.** When a `List(selection:)` sidebar changes selection, SwiftUI empties the detail stack's path, so a deep link selects the category but loses the push, on iPhone and iPad. Set `link` instead. Keep the pause: with `Task.yield()` or a bare `Task`, the push is still lost when another recipe is open or links arrive close together. Apple doesn't document the timing; 100 ms worked on iPhone and iPad simulators with iOS 26.5 and 27.3
 
 ---
 
@@ -451,6 +469,7 @@ struct AdaptableApp: View {
             }
         }
         .tabViewStyle(.sidebarAdaptable)
+        .tabViewSearchActivation(.searchTabSelection)
     }
 }
 ```
@@ -458,7 +477,7 @@ struct AdaptableApp: View {
 #### Key points
 - `.tabViewStyle(.sidebarAdaptable)` enables sidebar on iPad
 - `TabSection` creates collapsible groups in sidebar
-- `Tab(role: .search)` gets special placement
+- `Tab(role: .search)` gets special placement. On iPhone with iOS 27 that takes `.tabViewSearchActivation(.searchTabSelection)` on the `TabView`; without it, it sits among the ordinary tabs. The search view needs a `NavigationStack` and `.searchable`, or no field appears. The modifier is iOS and macOS only; in code shared with tvOS or visionOS, put `#if os(iOS) || os(macOS)` around it
 
 ---
 
@@ -529,6 +548,7 @@ struct ContentView: View {
 - Store IDs, resolve to current objects
 - `@MainActor` keeps the model on the main actor, so the `Codable` conformance must be isolated with it (`: @MainActor Codable`) — a bare `: Codable` cannot satisfy the nonisolated requirements from isolated properties
 - SceneStorage for automatic scene-scoped persistence
+- In a split view with a `List(selection:)` sidebar, set the path again after the selection is restored, or it is lost (`skills/nav-ref.md` 4.1)
 - Use `compactMap` when resolving IDs to handle deleted items
 
 ---
@@ -743,6 +763,7 @@ only when we hit a real limitation."
 - [ ] onOpenURL handler present
 - [ ] Pop to root before building path
 - [ ] Path built in correct order (parent → child)
+- [ ] In a split view, path set after the sidebar selection, not with it (Pattern 3)
 - [ ] Missing data handled gracefully
 
 ### Liquid Glass and Search

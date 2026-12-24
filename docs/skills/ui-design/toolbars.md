@@ -83,7 +83,7 @@ Questions you can ask your assistant that will draw from this skill:
 - A regular `Spacer()` between separate `ToolbarItem`s, which isn't toolbar content and doesn't compile; use `ToolbarSpacer`
 - `id:` on items without `.toolbar(id:)` on the parent, which leaves the customization sheet empty
 - A custom `.background` on a child view instead of `.toolbarBackground(_:for:)`
-- Icon-only customizable or overflowing items, which need a `Label` so their menu rows have names
+- Icon-only customizable or overflowing items, which need a `Label`: without a title they're missing from the overflow menu
 
 ### Review and Troubleshooting
 

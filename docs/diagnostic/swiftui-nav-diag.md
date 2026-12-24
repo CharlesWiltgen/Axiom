@@ -66,7 +66,7 @@ Your assistant applies the fix pattern for your symptom:
 - **Patterns 3a and 3c** – Deep linking: links lost on a cold start, and path construction order
 - **Patterns 4a, 4b, and 4e** – Tabs and state loss: a stack shared across tabs, no persistence, and the iOS 26.0 search-tab morph
 - **Patterns 5b and 5c** – Missing destination registration, and crashes decoding restored state
-- **Patterns 6a–6c** – `NavigationSplitView` sidebar, detail, and iPad adaptation issues
+- **Patterns 6a–6d** – `NavigationSplitView` sidebar, detail, and iPad adaptation issues, and deep links that select a sidebar item but lose the detail push
 
 ## Key Diagnostic Patterns
 

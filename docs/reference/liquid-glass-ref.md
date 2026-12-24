@@ -102,6 +102,7 @@ TabView {
     Tab("Inbox", systemImage: "tray") { InboxView() }
     Tab(role: .search) { NavigationStack { SearchView() } }
 }
+.tabViewSearchActivation(.searchTabSelection)   // On iPhone, iOS 27 needs this to turn the tab into the search field
 ```
 
 ## Documentation Scope

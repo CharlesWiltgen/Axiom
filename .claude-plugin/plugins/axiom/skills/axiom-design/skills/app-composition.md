@@ -688,6 +688,14 @@ struct ContentView: View {
         .task {
             if let data = data {
                 navModel.jsonData = data
+                // Restoring the selection makes a sidebar List(selection:) empty the path, so set the path again after that
+                let restoredCategory = navModel.selectedCategory
+                let restoredPath = navModel.recipePath
+                try? await Task.sleep(for: .milliseconds(100))
+                // Skip this if a tap or a deep link navigated during the pause
+                if navModel.selectedCategory == restoredCategory, navModel.recipePath.isEmpty {
+                    navModel.recipePath = restoredPath
+                }
             }
             for await _ in navModel.objectWillChangeSequence {
                 data = navModel.jsonData

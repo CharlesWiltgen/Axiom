@@ -250,8 +250,9 @@ searchTextPublisher
     .store(in: &cancellables)
 
 // throttle: emit at most once per interval (scroll position)
+// Not RunLoop.main here: it holds values back until a touch scroll ends
 scrollOffsetPublisher
-    .throttle(for: .milliseconds(100), scheduler: RunLoop.main, latest: true)
+    .throttle(for: .milliseconds(100), scheduler: DispatchQueue.main, latest: true)
     .sink { [weak self] offset in self?.updateHeader(offset) }
     .store(in: &cancellables)
 ```
@@ -420,8 +421,9 @@ notificationPublisher
     .sink { [weak self] notification in self?.handle(notification) }
     .store(in: &cancellables)
 
-// ✅ Modern equivalent using .values
-for await notification in notificationPublisher.values {
+// ✅ Same loop with .values. The buffer keeps values that arrive while handle() runs
+for await notification in notificationPublisher
+    .buffer(size: 100, prefetch: .byRequest, whenFull: .dropOldest).values {
     handle(notification)
 }
 ```
@@ -429,6 +431,9 @@ for await notification in notificationPublisher.values {
 **Caveats with `.values`**:
 - The `for await` loop runs indefinitely until the publisher completes or the Task is cancelled
 - A publisher that can fail needs `for try await`: its failure ends the loop by throwing
+- It takes one value at a time and keeps none. A value sent while the loop is busy is lost: 10 sent in a row delivered 1. Put `.buffer(...)` before `.values`, as above
+- **`objectWillChange.values` crashes** when two `@Published` changes land in one turn ("Received an output without requesting demand"). Use `.buffer(size: 1, prefetch: .byRequest, whenFull: .dropOldest).values`
+- **A KVO publisher (`object.publisher(for: \.key)`) delivers no changes**, only the initial value if you asked for it. Add the buffer, or use `sink`
 
 ### async/await → Publisher
 

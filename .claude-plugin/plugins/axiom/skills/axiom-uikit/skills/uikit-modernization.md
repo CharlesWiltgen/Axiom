@@ -230,7 +230,7 @@ navigationItem.largeSubtitleView = filterButton
 | Large title | `largeTitle` | — | — | uses `title` |
 | Large subtitle | `largeSubtitle` | `largeAttributedSubtitle` | `largeSubtitleView` | falls back to the `subtitle` string |
 
-In Swift the attributed properties are `AttributedString?`. When `titleView` is non-nil, `attributedSubtitle` is ignored too. Everything except `title`/`titleView` is unavailable on tvOS, watchOS, and visionOS.
+In Swift the attributed properties are `AttributedString?`. A `titleView` replaces only the title: `attributedSubtitle` still shows below it on iOS 26.5 and 27.3, though the header says it is ignored. Everything except `title`/`titleView` is unavailable on tvOS, watchOS, and visionOS.
 
 Verified on iPhone, iOS 26.5 and 27.0:
 - **`largeSubtitleTextAttributes` is ignored.** A foreground color in it had no effect whether set on the item's appearances, the bar's, or `UINavigationBar.appearance()`; the large subtitle took `subtitleTextAttributes`, even with `largeSubtitle` set. Style it with `largeAttributedSubtitle`, and the inline bar with `attributedSubtitle`; both render their attributes. Prefer attributed strings to appearance objects anyway, since the new design asks apps to drop bar background customization.

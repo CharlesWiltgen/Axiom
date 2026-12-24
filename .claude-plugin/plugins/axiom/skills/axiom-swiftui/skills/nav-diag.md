@@ -171,8 +171,11 @@ Navigation problem?
 │  │  ├─ No default detail view? → Pattern 6b (Missing Detail)
 │  │  └─ Selection binding nil? → Pattern 6b (Selection State)
 │  │
-│  └─ Works on iPhone, broken on iPad?
-│     └─ → Pattern 6c (Platform Adaptation)
+│  ├─ Works on iPhone, broken on iPad?
+│  │  └─ → Pattern 6c (Platform Adaptation)
+│  │
+│  └─ Deep link or restored state selects the sidebar item but doesn't push the detail?
+│     └─ → Pattern 6d (Path Emptied by the Selection Change)
 │
 └─ Crash?
    ├─ EXC_BAD_ACCESS in navigation code?
@@ -681,8 +684,9 @@ struct ContentView: View {
             if let data = savedData {
                 navModel.restore(from: data)
             }
-            // Save on changes
-            for await _ in navModel.objectWillChange.values {
+            // Save on changes. Without the buffer, two changes in one turn crash the app
+            for await _ in navModel.objectWillChange
+                .buffer(size: 1, prefetch: .byRequest, whenFull: .dropOldest).values {
                 savedData = navModel.encoded()
             }
         }
@@ -1240,6 +1244,19 @@ NavigationSplitView {
 A link in an earlier column sets the view the detail stack displays over its root; a link in the same column pushes. Value-presenting links and `List(selection:)` are the supported pairing — the mistake is an unregistered value type, not the link itself.
 
 **Test on both iPhone AND iPad before shipping.** Most NavigationSplitView bugs are platform-specific.
+
+### Pattern 6d: Path Emptied by the Selection Change
+
+#### Symptom
+- A deep link, notification or restored state selects the right sidebar item, but the detail stack stays at its root
+- The path is empty right after your code set it
+- The same link works when that sidebar item is already selected
+
+#### Cause
+When the selection of a `List(selection:)` sidebar changes, SwiftUI empties the path of the `NavigationStack` in the detail column. A path set in the same update is lost, whichever is set first.
+
+#### Fix
+Set the selection, let that update finish, then set the path. `skills/nav.md` Pattern 3 has the code for deep links; `skills/nav-ref.md` 4.1 has it for state restoration.
 
 ---
 
