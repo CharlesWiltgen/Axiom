@@ -549,9 +549,9 @@ func updateMonitoredRegions(userLocation: CLLocation) async {
 
 ### Entry/Exit Timing
 
-- **Entry**: Usually within seconds to minutes
-- **Exit**: May take 3-5 minutes after leaving
-- **Accuracy depends on**: Cell towers, WiFi, GPS availability
+- **Not immediate**: Apple's guide to region monitoring says the device must cross the boundary, move a minimum distance past it, and stay there at least 20 seconds before the event is reported
+- **Typical delay**: Apple's `startMonitoring(for:)` page says to expect an entry or exit event within 3 to 5 minutes on average, if not sooner (written for older iPhones and a radius of 1 to 400 m). That is an average, not a limit, so don't promise users an alert within a set time
+- **Precision depends on**: The hardware and the location technologies available, and it drops when Wi-Fi is off
 
 ### Persistence
 

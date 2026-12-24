@@ -432,7 +432,7 @@ class MyConferenceProvider: EKVirtualConferenceProvider {
 
 **Use Universal Links** for join URLs so your app opens directly.
 
-**Syncing**: Events with virtual conference info sync to devices where your app may not be installed.
+**Syncing**: Events with virtual conference info may sync to devices where your app isn't installed.
 
 ---
 
@@ -614,7 +614,7 @@ The ordinals come from `EKError.h`, which declares `EKErrorCode` with no explici
 | EKVirtualConferenceProvider | ✓ | ✓ | ✓ | ✓ |
 | Creating location alarms (`EKAlarm.proximity`) | ✓ | ✓ | — (can't save) | ✓ |
 | Reservation classes' Swift initializers | ✓ | Catalyst only | ✓ | ✓ |
-| Schema.org markup | ✓ | ✓ (Safari/Mail) | — | — |
+| Schema.org markup (read by Mail and Safari) | ✓ | ✓ | not documented | not documented |
 
 ---
 

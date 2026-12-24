@@ -377,14 +377,16 @@ func setupRegionMonitoring() async throws {
 
 ### Location Accuracy Options
 
-| Constant | Accuracy | Battery Impact | Use Case |
-|----------|----------|----------------|----------|
-| `kCLLocationAccuracyBestForNavigation` | Highest, for navigation | Extreme | Turn-by-turn only |
-| `kCLLocationAccuracyBest` | Best available | Very High | Fitness tracking |
-| `kCLLocationAccuracyNearestTenMeters` | ~10m | High | Precise positioning |
-| `kCLLocationAccuracyHundredMeters` | ~100m | Medium | Store locators |
-| `kCLLocationAccuracyKilometer` | ~1km | Low | Weather, general |
-| `kCLLocationAccuracyThreeKilometers` | ~3km | Very Low | Regional content |
+| Constant | Accuracy | Use Case |
+|----------|----------|----------|
+| `kCLLocationAccuracyBestForNavigation` | Highest, for navigation | Turn-by-turn, only while plugged in |
+| `kCLLocationAccuracyBest` | Best available | Fitness tracking |
+| `kCLLocationAccuracyNearestTenMeters` | ~10m | Precise positioning |
+| `kCLLocationAccuracyHundredMeters` | ~100m | Store locators |
+| `kCLLocationAccuracyKilometer` | ~1km | Weather, general |
+| `kCLLocationAccuracyThreeKilometers` | ~3km | Regional content |
+
+Lower accuracy lets the system use more power-efficient hardware, so pick the lowest row that still serves the feature.
 
 ---
 

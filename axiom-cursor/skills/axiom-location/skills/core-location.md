@@ -19,7 +19,7 @@ Discipline skill for Core Location implementation decisions. Prevents common aut
 
 ---
 
-## Part 1: Anti-Patterns (with Time Costs)
+## Part 1: Anti-Patterns
 
 ### Anti-Pattern 1: Premature Always Authorization
 
@@ -38,7 +38,7 @@ CLServiceSession(authorization: .whenInUse)
 CLServiceSession(authorization: .always)
 ```
 
-**Time cost**: 15 min to fix code, but every user who denies can only re-enable in Settings = feature adoption destroyed.
+**Cost**: A user who denies can only re-enable it in Settings, so asking too early can lose the feature for good.
 
 **Why**: Users deny aggressive requests. Apple's own header says not to call `requestAlwaysAuthorization` "unless you think users will thank you for doing so" (CLLocationManager.h). Start minimal, upgrade when user understands value.
 
@@ -46,7 +46,7 @@ CLServiceSession(authorization: .always)
 
 ### Anti-Pattern 2: Continuous Updates for Geofencing
 
-**Wrong** (10x battery drain):
+**Wrong** (location runs the whole time to watch one place):
 ```swift
 for try await update in CLLocationUpdate.liveUpdates() {
     if isNearTarget(update.location) {
@@ -68,7 +68,7 @@ for try await event in await monitor.events {
 }
 ```
 
-**Time cost**: 5 min to refactor, saves 10x battery.
+**Cost**: Location stays on the whole time, where `CLMonitor` lets the system watch the boundary while your app is suspended.
 
 ---
 
@@ -95,8 +95,6 @@ for try await update in CLLocationUpdate.liveUpdates() {
     }
 }
 ```
-
-**Time cost**: 2 min to add check, saves significant battery.
 
 ---
 
@@ -127,8 +125,6 @@ for try await update in CLLocationUpdate.liveUpdates() {
 }
 ```
 
-**Time cost**: 10 min to add handling, prevents confused users.
-
 ---
 
 ### Anti-Pattern 5: Wrong Accuracy for Use Case
@@ -148,14 +144,13 @@ CLLocationUpdate.liveUpdates(.default)  // or .fitness for runners
 CLLocationUpdate.liveUpdates(.automotiveNavigation)
 ```
 
-| Use Case | Configuration | Accuracy | Battery |
-|----------|---------------|----------|---------|
-| Navigation | `.automotiveNavigation` | ~5m | Highest |
-| Fitness tracking | `.fitness` | ~10m | High |
-| Store finder | `.default` | ~10-100m | Medium |
-| Weather | `.default` | ~100m+ | Low |
+| Use Case | Configuration | Relative battery use |
+|----------|---------------|---------|
+| Navigation | `.automotiveNavigation` | Highest |
+| Fitness tracking | `.fitness` | High |
+| Store finder, weather | `.default` | Lower |
 
-**Time cost**: 1 min to change, significant battery savings.
+These are relative, not measured. Read `horizontalAccuracy` on the updates you get, and measure energy on a device.
 
 ---
 
@@ -191,8 +186,6 @@ func stopTracking() {
     locationTask = nil
 }
 ```
-
-**Time cost**: 5 min to add cancellation, stops battery drain.
 
 ---
 
@@ -230,8 +223,6 @@ for try await diag in session.diagnostics {
 }
 ```
 
-**Time cost**: 30 min to migrate, simpler code, fewer bugs.
-
 ---
 
 ### Anti-Pattern 8: Treating Reduced Accuracy as a Toggle You Control
@@ -254,7 +245,7 @@ if manager.accuracyAuthorization == .reducedAccuracy {
 
 The **user**, not you, chooses Precise vs Approximate at the auth prompt. With Approximate granted, Core Location fuzzes location to a large area, so geofencing, turn-by-turn, and any sub-kilometer feature break with no error. Check `accuracyAuthorization`, and escalate via `fullAccuracyPurposeKey` on a `CLServiceSession` or `requestTemporaryFullAccuracyAuthorization(withPurposeKey:)` only for the feature that needs it. The purpose key **must** have a matching `NSLocationTemporaryUsageDescriptionDictionary` entry in Info.plist or the request silently no-ops.
 
-**Time cost**: 10 min to add the check; without it, geofences fail for every Approximate-location user with no diagnostic.
+**Cost**: Without the check, geofences fail for every Approximate-location user with no diagnostic.
 
 ---
 

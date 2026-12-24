@@ -984,9 +984,9 @@ Pointer-first, keyboard-centric. Dense layouts, smaller controls than iOS. Multi
 
 ### watchOS
 
-Very small display — glanceable, minimal interaction. Full-bleed content, minimal padding, Digital Crown interactions, complications for watch faces. Always-on display consideration.
+Very small display — glanceable, brief interactions. Keep navigation shallow, use the Digital Crown for vertical navigation, and put no more than two or three controls side by side. Complications and notifications may be seen more often than the app itself. Always-on display consideration.
 
-**Adapting from iPad/iOS:** Replace sidebars with page-based flow. Convert swipe/pinch to Digital Crown rotation. Use opacity/spacing for hierarchy; keep the system's material backgrounds on full-screen modals (watchOS has materials and Liquid Glass). Complications replace dashboards. `@State`/`@Environment` reuse well; view hierarchy must be rewritten.
+**Adapting from iPad/iOS:** Replace sidebars with page-based flow. Convert swipe/pinch to Digital Crown rotation. Use opacity/spacing for hierarchy; keep the system's material backgrounds on full-screen modals (watchOS has materials and Liquid Glass). Put at-a-glance data in complications. `@State`/`@Environment` reuse well; expect to redesign the view hierarchy for the small screen.
 
 ### tvOS
 
@@ -996,7 +996,7 @@ Very small display — glanceable, minimal interaction. Full-bleed content, mini
 
 **TVUIKit**: tvOS-exclusive components — TVPosterView (parallax focus effects), TVDigitEntryViewController (PIN entry). SwiftUI provides the parallax focus effect itself: `.buttonStyle(.borderless)` applies it to the first image in a button's label, or apply `.hoverEffect(.highlight)` to a view inside a focusable button's label. PIN entry has no SwiftUI equivalent; bridge TVDigitEntryViewController (a view controller) with UIViewControllerRepresentable, and TVPosterView (a view) with UIViewRepresentable.
 
-**Text input**: Standard text fields trigger a fullscreen system keyboard. For better UX, use the shadow input pattern (a styled Button that opens a text-entry sheet). See `axiom-swift (skills/tvos.md)` for implementation details.
+**Text input**: Selecting a text field opens a full-screen system keyboard, with the keys in a line when people use the Siri Remote, so keep typing to a minimum and offer choices such as buttons where you can. When a field is unavoidable, consider the shadow input pattern (a styled Button that opens a text-entry sheet). See `axiom-swift (skills/tvos.md)` for implementation details.
 
 **Storage**: Every local file is purgeable — when space is low and the app is not running, the system can delete it. `UserDefaults` is the only guaranteed local persistence (Apple's archived tvOS guide: 500 KB; the SDK warns at 512 KB and terminates the process at 1 MB). See `axiom-swift (skills/tvos.md)` for data strategy.
 
@@ -1058,7 +1058,6 @@ Spatial computing with glass materials, 3D layouts, depth. Comfortable viewing d
 
 **Cultural color awareness:**
 - Colors carry culture-specific meanings
-- White represents death in some cultures, purity in others
 - Red signifies danger in some cultures, positive meanings elsewhere
 
 **Use plain language** and avoid stereotypes to facilitate smoother localization.

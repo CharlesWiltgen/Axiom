@@ -391,7 +391,7 @@ Slack message to PM + designer:
 "Design review decided to [violate HIG guidance].
 
 Important risks to monitor:
-- App Store rejection (HIG violations)
+- App Review questions under Guideline 4 (Design)
 - Accessibility issues (users with visual impairments)
 - User complaints (departure from platform norms)
 

@@ -11,12 +11,12 @@ Symptom-based troubleshooting for background task issues.
 
 Handler never called. First confirm that `register` returned `true` and `submit()` didn't throw: a missing identifier makes `register` return `false` and `submit()` throw `.notPermitted`.
 
-### Quick Diagnosis (5 minutes)
+### Quick Diagnosis
 
 ```
 Task never runs?
 │
-├─ Step 1: Check Info.plist (2 min)
+├─ Step 1: Check Info.plist
 │  ├─ BGTaskSchedulerPermittedIdentifiers contains EXACT identifier?
 │  │  └─ NO → Add identifier, rebuild
 │  ├─ UIBackgroundModes includes "fetch" or "processing"?
@@ -24,13 +24,13 @@ Task never runs?
 │  └─ Identifiers case-sensitive match code?
 │     └─ NO → Fix typo, rebuild
 │
-├─ Step 2: Check registration timing (2 min)
+├─ Step 2: Check registration timing
 │  ├─ Registered in didFinishLaunchingWithOptions?
 │  │  └─ NO → Move registration before return true
 │  └─ Registration before first submit()?
 │     └─ NO → Ensure register() precedes submit()
 │
-├─ Step 3: Check app state (1 min)
+├─ Step 3: Check app state
 │  ├─ Running in Simulator?
 │  │  └─ YES → Not supported there (submit throws .unavailable); use a device
 │  ├─ App swiped away from App Switcher?
@@ -38,20 +38,20 @@ Task never runs?
 │  └─ Background App Refresh disabled in Settings?
 │     └─ YES → Blocks processing tasks and background pushes too; enable or inform user
 │
-└─ Step 4: Check resubmission (2 min)
+└─ Step 4: Check resubmission
    └─ submit() from silent-push or other task handlers?
       └─ YES → Each replaces the pending request, so a relative earliestBeginDate
          restarts; guard with Prevent Duplicate Scheduling (Symptom 7)
 ```
 
-### Time-Cost Analysis
+### What Each Check Establishes
 
-| Approach | Time | What it establishes |
-|----------|------|---------------------|
-| Check Info.plist + registration | 5 min | Rules out the two most common causes — identifier not permitted, handler registered after launch |
-| Read the framework's console log | 15 min | How far the launch actually got: registration, submit, running task |
-| LLDB simulate launch | 5 min | Separates a broken handler from a request the system never granted |
-| Random code changes | 2+ hours | Nothing — it cannot tell the two failure sites above apart |
+| Approach | What it establishes |
+|----------|---------------------|
+| Check Info.plist + registration | Rules out the two causes to check first — identifier not permitted, handler registered after launch |
+| Read the framework's console log | How far the launch actually got: registration, submit, running task |
+| LLDB simulate launch | Separates a broken handler from a request the system never granted |
+| Random code changes | Nothing — it cannot tell the two failure sites above apart |
 
 ### LLDB Quick Test
 
@@ -71,24 +71,24 @@ If the app stops on `No launch handler registered for task with identifier …` 
 
 Handler called but work doesn't complete before termination.
 
-### Quick Diagnosis (5 minutes)
+### Quick Diagnosis
 
 ```
 Task terminates early?
 │
-├─ Step 1: Check expiration handler (1 min)
+├─ Step 1: Check expiration handler
 │  ├─ Expiration handler set FIRST in handler?
 │  │  └─ NO → Move to very first line
 │  └─ Expiration handler actually cancels work?
 │     └─ NO → Add cancellation logic
 │
-├─ Step 2: Check setTaskCompleted (2 min)
+├─ Step 2: Check setTaskCompleted
 │  ├─ Called in success path?
 │  ├─ Called in failure path?
 │  ├─ Called after expiration?
 │  └─ ANY path missing → Task never signals completion
 │
-├─ Step 3: Check work duration (2 min)
+├─ Step 3: Check work duration
 │  ├─ BGAppRefreshTask work > 30 seconds?
 │  │  └─ YES → Chunk work or use BGProcessingTask
 │  ├─ BGProcessingTask work > system limit?
@@ -169,12 +169,12 @@ Verify expiration handler runs and work stops gracefully.
 
 Download completes but `didFinishDownloadingTo` never fires.
 
-### Quick Diagnosis (5 minutes)
+### Quick Diagnosis
 
 ```
 URLSession delegate not called?
 │
-├─ Step 1: Check session configuration (2 min)
+├─ Step 1: Check session configuration
 │  ├─ Using URLSessionConfiguration.background(withIdentifier:)?
 │  │  └─ NO → Must use background config
 │  ├─ Session identifier unique?
@@ -182,7 +182,7 @@ URLSession delegate not called?
 │  └─ sessionSendsLaunchEvents = true?
 │     └─ NO → Set for app relaunch on completion
 │
-├─ Step 2: Check AppDelegate handler (2 min)
+├─ Step 2: Check AppDelegate handler
 │  ├─ handleEventsForBackgroundURLSession implemented?
 │  │  └─ NO → Required for session events
 │  ├─ Session recreated with the same identifier after a relaunch?
@@ -190,7 +190,7 @@ URLSession delegate not called?
 │  └─ Completion handler stored and called later?
 │     └─ NO → Store handler, call after events processed
 │
-├─ Step 3: Check delegate assignment (1 min)
+├─ Step 3: Check delegate assignment
 │  ├─ Session created with delegate?
 │  └─ Delegate methods nonisolated? (a nil delegateQueue calls them on a background queue)
 │
@@ -226,12 +226,12 @@ nonisolated func urlSessionDidFinishEvents(forBackgroundURLSession session: URLS
 
 Task runs with debugger but fails in release builds or for users.
 
-### Quick Diagnosis (10 minutes)
+### Quick Diagnosis
 
 ```
 Works in dev, not prod?
 │
-├─ Step 1: Check system constraints (3 min)
+├─ Step 1: Check system constraints
 │  ├─ Low Power Mode enabled?
 │  │  └─ Check ProcessInfo.isLowPowerModeEnabled
 │  ├─ Background App Refresh disabled?
@@ -239,18 +239,18 @@ Works in dev, not prod?
 │  └─ Battery critically low?
 │     └─ System pauses discretionary work
 │
-├─ Step 2: Check app state (2 min)
+├─ Step 2: Check app state
 │  ├─ App force-quit from App Switcher?
 │  │  └─ YES → No background until foreground launch
 │  └─ App recently used?
 │     └─ Rarely used apps get lower priority
 │
-├─ Step 3: Check build differences (3 min)
+├─ Step 3: Check build differences
 │  ├─ Debug vs Release optimization differences?
 │  ├─ #if DEBUG code excluding production?
 │  └─ Different bundle identifier in release?
 │
-└─ Step 4: Add production logging (2 min)
+└─ Step 4: Add production logging
    └─ Log task schedule/launch/complete to analytics
 ```
 
@@ -300,18 +300,18 @@ func handleRefresh(task: BGAppRefreshTask) {
 
 Task runs sometimes but not predictably.
 
-### Quick Diagnosis (5 minutes)
+### Quick Diagnosis
 
 ```
 Inconsistent scheduling?
 │
-├─ Step 1: Understand earliestBeginDate (2 min)
+├─ Step 1: Understand earliestBeginDate
 │  ├─ This is MINIMUM delay, not scheduled time
 │  │  └─ System runs when convenient AFTER this date
 │  └─ Set far in the future?
 │     └─ It is a floor — the system runs later, never earlier
 │
-├─ Step 2: Check scheduling pattern (2 min)
+├─ Step 2: Check scheduling pattern
 │  ├─ Does the handler reschedule as its FIRST line?
 │  │  └─ NO → Runs once, never again — fix this first
 │  ├─ Scheduling same task multiple times?
@@ -319,7 +319,7 @@ Inconsistent scheduling?
 │  └─ Scheduling in handler for continuity?
 │     └─ Required for continuous refresh
 │
-└─ Step 3: Understand system behavior (1 min)
+└─ Step 3: Understand system behavior
    ├─ BGAppRefreshTask runs based on USER patterns
    │  └─ User rarely opens app = rare runs
    ├─ BGProcessingTask runs only while the device is idle, typically charging overnight
@@ -364,12 +364,12 @@ A "send a silent push every minute" / "60s Timer" plan does NOT yield per-minute
 
 App crashes when launched by system for background task.
 
-### Quick Diagnosis (5 minutes)
+### Quick Diagnosis
 
 ```
 Crash on background launch?
 │
-├─ Step 1: Check launch initialization (2 min)
+├─ Step 1: Check launch initialization
 │  ├─ UI setup before task handler?
 │  │  └─ Background launch may not have UI context
 │  ├─ Launched before the first unlock after a restart?
@@ -378,7 +378,7 @@ Crash on background launch?
 │  └─ Force unwrapping optionals that may be nil?
 │     └─ Guard against nil in background context
 │
-├─ Step 2: Check handler safety (2 min)
+├─ Step 2: Check handler safety
 │  ├─ Trap before the handler's first line (_dispatch_assert_queue_fail)?
 │  │  └─ A @MainActor register closure called on a background queue →
 │  │     register with using: .main
@@ -387,7 +387,7 @@ Crash on background launch?
 │  └─ Handler accesses UI on non-main thread?
 │     └─ Dispatch UI work to main queue
 │
-└─ Step 3: Check data protection (1 min)
+└─ Step 3: Check data protection
    └─ Files accessible when device locked?
       └─ Processing tasks never start before the first unlock after a restart and
          typically run while locked. Reading a `.complete` file, or a closed
@@ -432,12 +432,12 @@ BGTaskScheduler.shared.register(
 
 Same task appears to run repeatedly or in parallel.
 
-### Quick Diagnosis (5 minutes)
+### Quick Diagnosis
 
 ```
 Task runs multiple times?
 │
-├─ Step 1: Check scheduling logic (2 min)
+├─ Step 1: Check scheduling logic
 │  ├─ Scheduling on every app launch?
 │  │  └─ Check getPendingTaskRequests first
 │  ├─ Scheduling in handler AND elsewhere?
@@ -446,12 +446,12 @@ Task runs multiple times?
 │  └─ Using same identifier for different purposes?
 │     └─ Use unique identifiers per task type
 │
-├─ Step 2: Check for duplicate submissions (2 min)
+├─ Step 2: Check for duplicate submissions
 │  └─ Multiple submit() calls for the same identifier?
 │     └─ Each replaces the pending request (no error). .tooManyPendingTaskRequests
 │        comes only from distinct identifiers beyond 1 refresh / 10 processing
 │
-└─ Step 3: Check handler execution (1 min)
+└─ Step 3: Check handler execution
    └─ setTaskCompleted called promptly?
       └─ NO → The app keeps running until its time is consumed, and the system may kill it
 ```
@@ -470,13 +470,13 @@ func scheduleRefreshIfNeeded() async {
 
 ## Quick Diagnostic Checklist
 
-### 30-Second Check
+### First Check
 
 - [ ] Info.plist has identifier?
 - [ ] Registration in didFinishLaunchingWithOptions?
 - [ ] App not swiped away?
 
-### 5-Minute Check
+### Second Check
 
 - [ ] Identifiers exactly match (case-sensitive)?
 - [ ] Background mode enabled (fetch/processing)?
@@ -484,7 +484,7 @@ func scheduleRefreshIfNeeded() async {
 - [ ] setTaskCompleted called in all paths?
 - [ ] Expiration handler set (and cancels work)?
 
-### 15-Minute Investigation
+### Deeper Investigation
 
 - [ ] LLDB simulate launch works on a device?
 - [ ] LLDB simulate expiration handled?

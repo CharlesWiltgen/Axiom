@@ -283,7 +283,7 @@ State of Mind and Medications use the same keys as any HealthKit feature:
 - `NSHealthShareUsageDescription` – reading either one
 - `NSHealthUpdateUsageDescription` – saving State of Mind or symptom samples (medications are read-only, so they don't need it)
 
-Write purpose strings that honestly describe why the app needs mental-health or medication data. These categories are the most likely to trigger user denial or App Review scrutiny.
+Write purpose strings that honestly describe why the app needs mental-health or medication data. App Review Guideline 5.1.3 calls health, fitness and medical data especially sensitive and adds rules for apps that use it.
 
 ## Common Mistakes
 

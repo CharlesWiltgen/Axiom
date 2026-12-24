@@ -541,13 +541,14 @@ struct DetailView: View {
 
 #### Error Type 4: Works fine locally but preview won't load
 
-**Root cause**: Xcode cache corruption. The preview process has stale information about your code.
+**Likely cause**: Xcode cache corruption. The preview process may have stale information about your code.
 
 **Diagnostic checklist**:
-- Preview worked yesterday, code hasn't changed → Likely cache
-- Restarting Xcode fixes it temporarily but returns → Definitely cache
-- Same code builds in simulator fine but preview fails → Cache
-- Multiple unrelated previews fail at once → Cache
+Each of these points to the cache, but none proves it:
+- Preview worked yesterday, code hasn't changed
+- Restarting Xcode fixes it temporarily but the failure returns
+- Same code builds in simulator fine but preview fails
+- Multiple unrelated previews fail at once
 
 **Fix it** (in order):
 1. Refresh Canvas: `Cmd+Option+P`
@@ -931,16 +932,14 @@ When you're under deadline pressure, you'll be tempted to shortcuts that hide pr
 
 **The danger**: You assume it's the cache and skip diagnosis. A stale preview cache never reaches users, but an out-of-range index or a force-unwrapped nil that crashes the preview can crash the shipped app too.
 
-**What to do instead** (5-minute protocol, total):
-1. Refresh Canvas: `Cmd+Option+P` (30 seconds)
-2. Restart Xcode (2 minutes)
-3. Clear this project's derived data: delete only this project's DerivedData folder, not all of DerivedData (scoped script: axiom-build `build-debugging`, Issue 1) (30 seconds)
-4. Rebuild: `Cmd+B` (2 minutes)
+**What to do instead**:
+1. Refresh Canvas: `Cmd+Option+P`
+2. Restart Xcode
+3. Clear this project's derived data: delete only this project's DerivedData folder, not all of DerivedData (scoped script: axiom-build `build-debugging`, Issue 1)
+4. Rebuild: `Cmd+B`
 5. Still broken? Use the dependency or initialization decision trees above
 
-**Time cost**: 5 minutes diagnosis + 2 minutes fix = **7 minutes total**
-
-**Cost of skipping**: 30 min shipping + 24 hours debug cycle = **24+ hours total**
+**Cost of skipping**: If the crash is in your code, users hit it, and the fix has to go through another submission
 
 ---
 
@@ -954,7 +953,7 @@ When you're under deadline pressure, you'll be tempted to shortcuts that hide pr
 
 **The danger**: You're treating symptoms, not diagnosing. Same view won't update in other contexts. You've just hidden the bug.
 
-**What to do instead** (2-minute diagnosis):
+**What to do instead**:
 1. Can you reproduce in a minimal preview? If the preview won't load → see Scenario 1. If only the app fails → rebuild the app's context in the preview (Step 1 above)
 2. If YES: Test each root cause in order:
    - Does the view mutate a *copy* of an @State value (a local variable, or a local copy passed as `inout`)? → Struct Mutation
@@ -976,13 +975,13 @@ When you're under deadline pressure, you'll be tempted to shortcuts that hide pr
 - "Delete DerivedData and hope cache corruption fixes it"
 - "This is unfixable, let me ship without this feature"
 
-**The danger**: You're exhausted after 2 hours of guessing. You're 17 hours from App Store submission. You're panicking. Every minute feels urgent, so you stop diagnosing and start flailing.
+**The danger**: You've been guessing for hours, submission is close, and you're panicking. Every minute feels urgent, so you stop diagnosing and start flailing.
 
-Intermittent bugs are the MOST important to diagnose correctly. One wrong guess now creates a new bug. You ship with a broken view AND a new bug. App Store rejects you. You miss launch.
+Intermittent bugs are the MOST important to diagnose correctly. A wrong guess can add a new bug, so you ship the broken view and the new one, and a crash or an obvious bug is grounds for App Review rejection.
 
-**What to do instead** (60-minute systematic diagnosis):
+**What to do instead**:
 
-**Step 1: Reproduce in preview** (15 min)
+**Step 1: Reproduce in preview**
 - Create minimal preview of just the broken view
 - Tap/interact 20 times
 - Does it fail intermittently, consistently, or never?
@@ -990,7 +989,7 @@ Intermittent bugs are the MOST important to diagnose correctly. One wrong guess 
   - **Works in preview but fails in app**: The app supplies something the preview doesn't (parent state, environment values, navigation)
   - **Can't reproduce at all**: Intermittent race condition, investigate further
 
-**Step 2: Isolate the variable** (15 min)
+**Step 2: Isolate the variable**
 - If it's intermittent in preview: Likely view recreation
   - Did the view recently move into a conditional? Remove it and test
   - Did you add `if` logic that might recreate the parent? Remove it and test
@@ -999,7 +998,7 @@ Intermittent bugs are the MOST important to diagnose correctly. One wrong guess 
   - Try on different device/simulator
   - Rule out a stale build by clearing this project's DerivedData
 
-**Step 3: Apply the specific fix** (30 min)
+**Step 3: Apply the specific fix**
 - Once you've identified view recreation: Use `.opacity()` instead of conditionals
 - Once you've traced it to a mutated copy: mutate through the `@State` property itself
 - Once you've verified it's cache: Nuke DerivedData properly
@@ -1010,15 +1009,13 @@ Intermittent bugs are the MOST important to diagnose correctly. One wrong guess 
 - Get QA to verify
 - Only ship when it's 100% reproducible (not the bug, the FIX)
 
-**Time cost**: 60 minutes diagnosis + 30 minutes fix + confidence = **submit at 9am**
+**Cost of guessing**: The original bug is still there, a new one may have joined it, and you can't tell which change did what
 
-**Cost of guessing**: 2 hours already + 3 more hours guessing + new bug introduced + crash reports post-launch + emergency patch + reputation damage = **miss launch + post-launch chaos**
-
-**The decision principle**: Intermittent bugs require SYSTEMATIC diagnosis. The slower you go in diagnosis, the faster you get to the fix. Guessing is the fastest way to disaster.
+**The decision principle**: Intermittent bugs require SYSTEMATIC diagnosis. A named root cause gives you one change to make and one thing to verify.
 
 #### Professional script for co-leads who suggest guessing
 
-> "I appreciate the suggestion. Adding @ObservedObject everywhere is treating the symptom, not the root cause. The skill says intermittent bugs create NEW bugs when we guess. I need 60 minutes for systematic diagnosis. If I can't find the root cause by then, we'll disable the feature and ship a clean v1.1. The math shows we have time—I can complete diagnosis, fix, AND verification before the deadline."
+> "I appreciate the suggestion. Adding @ObservedObject everywhere is treating the symptom, not the root cause. Guessing at an intermittent bug can add new ones. Give me a fixed block of time for systematic diagnosis. If I can't find the root cause by then, we'll disable the feature and ship without it. That leaves time to verify the build before the deadline."
 
 ---
 
@@ -1032,15 +1029,13 @@ Intermittent bugs are the MOST important to diagnose correctly. One wrong guess 
 
 **The danger**: Magic numbers break on other sizes. SafeArea ignoring is often wrong. Locking to iPhone means you ship a broken iPad experience.
 
-**What to do instead** (3-minute diagnosis):
+**What to do instead**:
 1. Run in simulator or device
 2. Use Debug View Hierarchy: Debug menu → View Debugging → Capture View Hierarchy
 3. Check: Is the problem SafeArea, ZStack ordering, or GeometryReader sizing?
 4. Use the correct pattern from the Quick Reference above
 
-**Time cost**: 3 minutes diagnosis + 5 minutes fix = **8 minutes total**
-
-**Cost of magic numbers**: Ship wrong, report 2 weeks later, debug 4 hours, patch in update = **2+ weeks delay**
+**Cost of magic numbers**: The layout breaks at the next window size, and you find out from a user report
 
 ---
 

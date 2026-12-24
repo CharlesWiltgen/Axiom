@@ -75,7 +75,7 @@ digraph workout_state {
 | `.stopped` | Activity halted but session not yet ended — **builder still needs to finish** |
 | `.ended` | Terminal; session is fully closed |
 
-**`.stopped` is not `.ended`.** This is the single most common bug. `stopActivity(with:)` transitions to `.stopped` — the workout sample has NOT been saved yet. Run the end sequence below: finish the builder, then call `session.end()`.
+**`.stopped` is not `.ended`.** `stopActivity(with:)` transitions to `.stopped` — the workout sample has NOT been saved yet. Run the end sequence below: finish the builder, then call `session.end()`.
 
 ## The End Sequence (Do This Exactly)
 

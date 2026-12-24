@@ -9,9 +9,9 @@ The `xclog`, `axsym`, and `xcprof` examples below are reference syntax, not exec
 
 Systematic pre-flight checklist that catches the most common App Store rejection causes before submission. **Core principle**: Ship once, ship right. Apple reports that over 40% of unresolved review issues relate to Guideline 2.1 (App Completeness) — crashes, placeholders, incomplete information. A disciplined pre-flight process eliminates these preventable rejections.
 
-**Key insight**: Apple rejected about 1.93 million submissions in 2024. Many rejections are not policy disagreements — they are checklist failures. A 30-minute pre-flight can save days of rejection-fix-resubmit cycles.
+**Key insight**: Apple rejected about 1.93 million submissions in 2024. Many rejections are not policy disagreements — they are checklist failures. A pre-flight catches those before they cost a rejection-fix-resubmit cycle.
 
-The day counts in this skill are estimates of a full fix-and-resubmit cycle, not Apple figures. Apple's goal is to review 90% of submissions within 48 hours, so most of the time is your own rework.
+Apple's goal is to review 90% of submissions within 48 hours, so much of a rejection cycle is your own rework.
 
 ## When to Use This Skill
 
@@ -59,15 +59,13 @@ Real questions developers ask that this skill answers:
 
 ### 1. Submitting without device testing
 
-**Time cost**: 3-7 days (rejection + fix + resubmit wait)
-
 **Symptom**: Rejection for Guideline 2.1 — App Completeness. Crashes, broken flows, or missing functionality discovered by App Review.
 
 ❌ **BAD**: Test only in Simulator, submit when build succeeds
 ```
 "It works in Simulator, ship it"
 → Rejection: App crashes on launch on iPhone 15 Pro (memory limit)
-→ 3-7 day delay
+→ Fix, new build, and another review
 ```
 
 ✅ **GOOD**: Test on physical device with latest shipping OS, exercise all user flows
@@ -96,8 +94,6 @@ axsym crash --format=summary <path-to-YourApp-ips>
 ---
 
 ### 2. Missing or inadequate privacy policy
-
-**Time cost**: 2-5 days (rejection + policy creation + resubmit)
 
 **Symptom**: Rejection for Guideline 5.1.1(i) — Data Collection and Storage. Privacy policy missing, inaccessible, or inconsistent with actual data practices.
 
@@ -128,8 +124,6 @@ Privacy Policy: "We respect your privacy" (generic, no specifics)
 
 ### 3. Placeholder content left in build
 
-**Time cost**: 3-5 days (rejection + content replacement + resubmit)
-
 **Symptom**: Rejection for Guideline 2.1 — App Completeness. Reviewers find placeholder text, empty screens, or TODO artifacts.
 
 ❌ **BAD**: Ship with development artifacts visible to users
@@ -156,8 +150,6 @@ Pre-submission content audit:
 ---
 
 ### 4. Ignoring privacy manifest
-
-**Time cost**: 1-3 days (refused upload + manifest creation + new build)
 
 **Symptom**: App Store Connect refuses the upload before human review, because of undeclared Required Reason APIs, an invalid manifest, or a listed third-party SDK without its manifest.
 
@@ -193,8 +185,6 @@ Common Required Reason APIs that need declaration — each category has several 
 
 ### 5. Third-party login without an equivalent option (Sign in with Apple)
 
-**Time cost**: 3-7 days (SIWA implementation + resubmit)
-
 **Symptom**: Rejection for Guideline 4.8. App uses a third-party or social login (Google, Facebook) for the primary account but offers no equivalent privacy-focused login such as Sign in with Apple.
 
 ❌ **BAD**: Third-party login without an equivalent option
@@ -227,8 +217,6 @@ Common Required Reason APIs that need declaration — each category has several 
 ---
 
 ### 6. No account deletion flow
-
-**Time cost**: 5-10 days (implementation + testing + resubmit)
 
 **Symptom**: Rejection for Guideline 5.1.1(v). App allows account creation but provides no way to delete the account.
 
@@ -269,8 +257,6 @@ let request = appleIDProvider.createRequest()
 
 ### 7. Wrong age rating
 
-**Time cost**: 2-4 days (re-answer questionnaire + possible content changes + resubmit)
-
 **Symptom**: Rejection for Guideline 2.3.6 — Inaccurate metadata. Age rating doesn't reflect actual app content or capabilities.
 
 ❌ **BAD**: Understate content to get lower rating
@@ -303,8 +289,6 @@ Declare honestly:
 
 ### 8. Missing demo credentials
 
-**Time cost**: 3-5 days (rejection + credential creation + resubmit wait)
-
 **Symptom**: Rejection for Guideline 2.1. Reviewer unable to test app because login is required and no test account was provided.
 
 ❌ **BAD**: App requires login, but no demo account in review notes
@@ -327,7 +311,7 @@ App Review Information:
          If 2FA is required, use code: 123456"
 
 Requirements:
-- Account must not expire during review (1-2 weeks minimum)
+- Account must not expire
 - Account must have representative data
 - Include any special setup steps
 - If hardware required, explain workarounds
@@ -474,7 +458,7 @@ Run this entire checklist before every submission. Check every item, not just th
 - [ ] Contact information (name, phone, email) provided
 - [ ] Demo account username provided (if login required)
 - [ ] Demo account password provided (if login required)
-- [ ] Demo account won't expire during review period (1-2 weeks)
+- [ ] Demo account doesn't expire
 - [ ] Demo account has representative sample data
 - [ ] Special instructions for hardware-dependent features
 - [ ] Notes explain any non-obvious features or flows
@@ -529,7 +513,7 @@ Run this entire checklist before every submission. Check every item, not just th
 - "We'll add account deletion in the next update"
 - "It passed internal testing, no need for device testing"
 
-**MANDATORY**: Run the full pre-flight checklist. Every item. Missing items risk rejection, which can cost 3-7 MORE days — far worse than the 30 minutes the checklist takes.
+**MANDATORY**: Run the full pre-flight checklist. Every item. Missing items risk rejection, and a rejection means a fix, a new submission and another review — far worse than running the checklist.
 
 If a real deadline remains after the fixes, submit first and then request an expedited review.
 
@@ -552,7 +536,7 @@ If a real deadline remains after the fixes, submit first and then request an exp
 
 Each rejection is a signal that the pre-submission process has gaps. Do not fight the feedback — absorb it and close the gaps systematically.
 
-**Communication template**: "Multiple rejections mean we have systematic gaps, not bad luck. I'm running the complete pre-flight checklist — this takes 30 minutes but prevents days of partial fixes followed by new rejections."
+**Communication template**: "Multiple rejections mean we have systematic gaps, not bad luck. I'm running the complete pre-flight checklist, so we stop making partial fixes that lead to new rejections."
 
 ---
 
@@ -571,7 +555,7 @@ Each rejection is a signal that the pre-submission process has gaps. Do not figh
 
 Run the pre-flight checklist every time. Requirements that didn't exist when your app was last reviewed may now be enforced.
 
-**Communication template**: "Even for a bug fix, App Review applies current guidelines — not the ones from when we were last approved. The privacy manifest requirement and age rating overhaul both came mid-cycle. Running the 30-minute pre-flight now prevents a surprise rejection."
+**Communication template**: "Even for a bug fix, App Review applies current guidelines — not the ones from when we were last approved. The privacy manifest requirement and age rating overhaul both came mid-cycle. Running the pre-flight now prevents a surprise rejection."
 
 ---
 
@@ -758,13 +742,11 @@ For developers submitting their first app, these are additional items often miss
 
 ## Real-World Impact
 
-An illustration, with estimated days:
+An illustration:
 
-**Before**: Developer submits without checklist → upload refused for undeclared required-reason APIs (3 days) → fixes, resubmits → rejected under 4.8 for no equivalent login option (5 days) → fixes, resubmits → rejected for placeholder content (3 days) → 11 days lost to preventable issues
+**Before**: Developer submits without checklist → upload refused for undeclared required-reason APIs → fixes, resubmits → rejected under 4.8 for no equivalent login option → fixes, resubmits → rejected for placeholder content → three rounds lost to preventable issues
 
-**After**: Developer runs 30-minute pre-flight → catches all three issues → fixes in 4 hours → approved on first submission
-
-**Key insight**: The checklist takes 30 minutes. A rejection cycle can take days.
+**After**: Developer runs the pre-flight → catches all three issues → fixes them together → one submission
 
 ---
 

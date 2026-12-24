@@ -462,15 +462,15 @@ Without this flag (or `kSecAttrSynchronizable: true`) on macOS, items go into th
 
 ## Anti-Rationalization
 
-| Rationalization | Why It Fails | Time Cost |
-|---|---|---|
-| "UserDefaults is fine for tokens, it's a private app" | UserDefaults has no encryption beyond the device's file protection and is included in backups. Apple says not to store sensitive information there. Keychain items are encrypted with keys the Secure Enclave protects. | 4-8 hours for a security incident response |
-| "I'll wrap it in a KeychainHelper class to simplify things" | Wrappers abstract the 4-function model, hiding uniqueness and parameter block semantics. When they break, you debug the wrapper AND the keychain. | 2-4 hours debugging a wrapper bug vs 30 min learning SecItem |
-| "Delete then re-add is simpler than update" | Destroys creation date, access control settings, and persistent references. Creates a TOCTOU race if another process reads between delete and add. | 1-2 hours debugging intermittent failures |
-| "WhenUnlocked is secure enough" | Correct for UI-driven reads. Fatal for background refresh, push processing, silent notifications. errSecInteractionNotAllowed at 3 AM with no user to unlock. | 2-6 hours diagnosing a background failure that only reproduces on locked devices |
-| "I tested it on Simulator, it works" | The Simulator supports the keychain API but doesn't try to replicate iOS's security architecture (Quinn, thread/716730). Don't trust it for lock state, biometric gating, or Secure Enclave behavior. | 4-8 hours debugging device-only failures |
-| "errSecInteractionNotAllowed means the token is corrupted" | It means the item needs an unlocked device or authentication UI. The token is fine. Deleting it destroys a valid credential and forces re-authentication. | 15-30 min user complaint cycle per incident |
-| "Access groups are too complicated, I'll use App Groups for everything" | App Groups add keychain sharing as a side effect, but the semantics differ from keychain access groups. Team ID prefix behavior is different. Mixing both creates invisible access scope bugs. | 2-4 hours debugging cross-target access failures |
+| Rationalization | Why It Fails |
+|---|---|
+| "UserDefaults is fine for tokens, it's a private app" | UserDefaults has no encryption beyond the device's file protection and is included in backups. Apple says not to store sensitive information there. Keychain items are encrypted with keys the Secure Enclave protects. |
+| "I'll wrap it in a KeychainHelper class to simplify things" | Wrappers abstract the 4-function model, hiding uniqueness and parameter block semantics. When they break, you debug the wrapper AND the keychain. |
+| "Delete then re-add is simpler than update" | Destroys creation date, access control settings, and persistent references. Creates a TOCTOU race if another process reads between delete and add. |
+| "WhenUnlocked is secure enough" | Correct for UI-driven reads. Fatal for background refresh, push processing, silent notifications. errSecInteractionNotAllowed at 3 AM with no user to unlock. |
+| "I tested it on Simulator, it works" | The Simulator supports the keychain API but doesn't try to replicate iOS's security architecture (Quinn, thread/716730). Don't trust it for lock state, biometric gating, or Secure Enclave behavior. |
+| "errSecInteractionNotAllowed means the token is corrupted" | It means the item needs an unlocked device or authentication UI. The token is fine. Deleting it destroys a valid credential and forces re-authentication. |
+| "Access groups are too complicated, I'll use App Groups for everything" | App Groups add keychain sharing as a side effect, but the semantics differ from keychain access groups. Team ID prefix behavior is different. Mixing both creates invisible access scope bugs. |
 
 ## Pressure Scenarios
 
@@ -482,9 +482,9 @@ Without this flag (or `kSecAttrSynchronizable: true`) on macOS, items go into th
 
 **Reality**: Moving from UserDefaults to keychain later requires migration code (read from UserDefaults, write to keychain, delete from UserDefaults, handle partial migration). That migration itself becomes a security surface — the token exists in both locations during the transition. The "security sprint" never happens because there's always a higher-priority feature. Meanwhile, the token is in plaintext in the app's plist, included in every device backup.
 
-**Correct action**: Use the safe add-or-update pattern from this skill. It's 15 lines of code. The SecItem call itself is not meaningfully harder than UserDefaults — the perceived complexity comes from not understanding the model.
+**Correct action**: Use the safe add-or-update pattern from this skill. It's one short function. The perceived complexity comes from not understanding the model, and the pattern handles that for you.
 
-**Push-back template**: "The keychain call is 15 lines, same as UserDefaults. Doing it in UserDefaults now means writing migration code later — which is actually harder. Let me write it correctly the first time."
+**Push-back template**: "The keychain call is one short function, and I have the pattern. Doing it in UserDefaults now means writing migration code later — which is actually harder. Let me write it correctly the first time."
 
 ### Scenario 2: "Delete the keychain item when we get an error"
 
@@ -506,9 +506,9 @@ Without this flag (or `kSecAttrSynchronizable: true`) on macOS, items go into th
 
 **Reality**: Quinn recommends thinking twice before using a keychain wrapper: it obscures the underlying API, so failures are hard to debug. Wrappers can hardcode kSecMatchLimit, assume return types, conflate accessibility with access control, or use delete-then-add instead of update. When the wrapper breaks, you debug both the wrapper's abstraction AND the underlying SecItem call. You also inherit the wrapper's opinion about access groups, accessibility, and error handling — which may not match your requirements.
 
-**Correct action**: Write a thin extension or function specific to your app's needs. The safe add-or-update pattern, a read function, and a delete function cover most apps in under 50 lines. If you do adopt a wrapper, make sure its errors include the underlying OSStatus.
+**Correct action**: Write a thin extension or function specific to your app's needs. The safe add-or-update pattern, a read function, and a delete function cover most apps. If you do adopt a wrapper, make sure its errors include the underlying OSStatus.
 
-**Push-back template**: "The Apple DTS engineer who handles keychain questions recommends thinking twice before using a wrapper, because it hides what you need to debug. Our needs are 3 functions — save, read, delete. That's 50 lines of code we fully understand, versus a dependency that makes its own decisions about access groups and error handling."
+**Push-back template**: "The Apple DTS engineer who handles keychain questions recommends thinking twice before using a wrapper, because it hides what you need to debug. Our needs are 3 functions — save, read, delete. That's a small amount of code we fully understand, versus a dependency that makes its own decisions about access groups and error handling."
 
 ## Checklist
 

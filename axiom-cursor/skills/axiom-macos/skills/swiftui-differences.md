@@ -411,11 +411,11 @@ macOS toolbars behave differently from iOS. They integrate with the title bar an
 WindowGroup {
     ContentView()
 }
-.windowToolbarStyle(.unified)        // Title and toolbar share the title bar (default)
+.windowToolbarStyle(.unified)        // Title and toolbar share the title bar (the default style is .automatic)
 
 // View-level -- apply to a view inside the window
 NavigationSplitView { /* ... */ }
-    .presentedWindowToolbarStyle(.unified)          // Title and toolbar share the title bar (default)
+    .presentedWindowToolbarStyle(.unified)          // Title and toolbar share the title bar
 
 NavigationSplitView { /* ... */ }
     .presentedWindowToolbarStyle(.unifiedCompact)   // Smaller toolbar height
@@ -426,7 +426,7 @@ NavigationSplitView { /* ... */ }
 
 | Style | Appearance | When to use |
 |-------|-----------|-------------|
-| `.unified` | Title bar and toolbar merged | Most apps (default) |
+| `.unified` | Title bar and toolbar merged | Most apps |
 | `.unifiedCompact` | Merged, reduced height | Utility windows, panels |
 | `.expanded` | Toolbar below title bar | Apps with many toolbar items |
 

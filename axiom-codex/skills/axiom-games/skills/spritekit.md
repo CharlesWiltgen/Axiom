@@ -215,7 +215,7 @@ override func willMove(from view: SKView) {
 
 ### Bitmask Discipline
 
-**This is the #1 source of SpriteKit bugs.** Physics bitmasks use a 32-bit system where each bit represents a category.
+Physics bitmasks use a 32-bit system where each bit represents a category. **A wrong mask fails silently**: contacts don't fire, or bodies collide that shouldn't.
 
 ```swift
 struct PhysicsCategory {
@@ -236,7 +236,7 @@ struct PhysicsCategory {
 | `collisionBitMask` | What it BOUNCES off | `0xFFFFFFFF` |
 | `contactTestBitMask` | What TRIGGERS delegate | `0x00000000` |
 
-**The default `collisionBitMask` of `0xFFFFFFFF` means everything collides with everything.** This is the most common source of unexpected physics behavior.
+**The default `collisionBitMask` of `0xFFFFFFFF` means everything collides with everything.** Set it on every body.
 
 ```swift
 // CORRECT: Explicit bitmask setup
@@ -831,7 +831,7 @@ renderer.render(
 
 ### Anti-Pattern 1: Default Bitmasks
 
-**Time cost**: 30-120 minutes debugging phantom collisions
+**Cost**: Phantom collisions
 
 ```swift
 // WRONG: Default collisionBitMask is 0xFFFFFFFF
@@ -847,7 +847,7 @@ body.contactTestBitMask = PhysicsCategory.enemy
 
 ### Anti-Pattern 2: Missing contactTestBitMask
 
-**Time cost**: 30-60 minutes wondering why didBegin never fires
+**Cost**: `didBegin` never fires, with no error
 
 ```swift
 // WRONG: contactTestBitMask defaults to 0 — no contacts ever fire
@@ -861,7 +861,7 @@ enemy.physicsBody?.categoryBitMask = PhysicsCategory.enemy
 
 ### Anti-Pattern 3: Actions on Physics Bodies
 
-**Time cost**: 1-3 hours of jittering and missed collisions
+**Cost**: Jittering and missed collisions
 
 ```swift
 // WRONG: SKAction.move overrides physics position each frame
@@ -875,13 +875,13 @@ playerNode.physicsBody?.applyForce(CGVector(dx: 100, dy: 0))
 
 ### Anti-Pattern 4: SKShapeNode for Gameplay
 
-**Time cost**: Hours diagnosing frame drops
+**Cost**: Frame drops that grow with every shape on screen
 
 Each SKShapeNode is a separate draw call that cannot be batched. 50 shape nodes = 50 draw calls, or 200 with a fill and a stroke. See the pre-render-to-texture pattern in Section 6 (SKShapeNode Trap) for the fix.
 
 ### Anti-Pattern 5: Strong Self in Action Closures
 
-**Time cost**: Memory leaks, eventual crash
+**Cost**: Memory leaks, eventual crash
 
 ```swift
 // WRONG: Strong capture in repeating action
@@ -937,14 +937,14 @@ node.run(SKAction.repeatForever(SKAction.sequence([
 
 **Wrong approach**: Randomly changing bitmask values, adding `0xFFFFFFFF` everywhere, or disabling physics
 
-**Correct approach** (2-5 minutes):
+**Correct approach**:
 1. Enable `showsPhysics` — verify bodies exist and overlap
 2. Print all three bitmasks for both bodies
 3. Verify `contactTestBitMask` on body A includes category of body B (or vice versa)
 4. Verify `physicsWorld.contactDelegate` is set
 5. Verify you're not modifying the world inside the callback
 
-**Push-back template**: "Let me run the 5-step bitmask checklist. It takes 2 minutes and covers the usual causes of missed contacts. Random changes will make it worse."
+**Push-back template**: "Let me run the 5-step bitmask checklist. It covers the usual causes of missed contacts. Random changes will make it worse."
 
 ### Scenario 2: "Frame Rate Is Fine on My Device"
 
@@ -955,11 +955,11 @@ node.run(SKAction.repeatForever(SKAction.sequence([
 **Correct approach**:
 1. Enable `showsFPS`, `showsNodeCount`, `showsDrawCount`
 2. Test on oldest supported device
-3. If >200 nodes or >30 draw calls, investigate
+3. If nodes pass ~1000 or draw calls pass ~50, investigate (rules of thumb, not SpriteKit limits; a sustained FPS dip matters more than either count)
 4. Check for SKShapeNode in gameplay
 5. Verify offscreen nodes are being removed
 
-**Push-back template**: "Performance varies by device. Let me check node count and draw calls — takes 30 seconds with debug overlays. If counts are low, we're safe to ship."
+**Push-back template**: "Performance varies by device. Let me check FPS, node count and draw calls on our oldest supported device with the debug overlays on. If the frame rate holds there, we're safe to ship."
 
 ### Scenario 3: "Just Use SKShapeNode, It's Faster to Code"
 
@@ -969,11 +969,11 @@ node.run(SKAction.repeatForever(SKAction.sequence([
 
 **Correct approach**:
 1. Check `showsDrawCount` — each SKShapeNode adds a draw call
-2. If >20 shape nodes in gameplay, pre-render to textures
+2. If gameplay uses shape nodes for more than a few objects, pre-render them to textures
 3. Use `view.texture(from:)` to convert once, reuse as SKSpriteNode
 4. Keep SKShapeNode only for debug visualization
 
-**Push-back template**: "Each SKShapeNode is a separate draw call. Converting to pre-rendered textures is a 15-minute refactor that collapses those draw calls. SKSpriteNode from atlas = 1 draw call for all of them."
+**Push-back template**: "Each SKShapeNode is a separate draw call. Converting to pre-rendered textures collapses those draw calls. SKSpriteNode from atlas = 1 draw call for all of them."
 
 ## Resources
 

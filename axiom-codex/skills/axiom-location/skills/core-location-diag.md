@@ -18,7 +18,7 @@ Symptom-based troubleshooting for Core Location issues.
 |----------|--------------|-----|
 | Requesting `.always` / `.authorizedAlways` on first launch | The prompt arrives before the user knows why, and a denial is only undone in Settings; Apple's header says not to request Always "unless you think users will thank you for doing so" | Request When In Use first, escalate to Always only when a feature needs it |
 | Using a location with `horizontalAccuracy < 0` | Coordinate is INVALID — Apple docs: "latitude and longitude are invalid" | Discard: `guard loc.horizontalAccuracy >= 0 else { continue }` before using or computing distance |
-| `horizontalAccuracy > ~100m` treated as a real position | WiFi/cell-only fix, not GPS — wrong distances | Wait for a tighter fix or surface "locating…" instead of a number |
+| `horizontalAccuracy > ~100m` treated as a real position | Probably a WiFi/cell fix, not GPS (rule of thumb) — wrong distances | Wait for a tighter fix or surface "locating…" instead of a number |
 | Deprecated `authorizationStatus()` / class method checked once at launch | Static, never reflects later grants/revocations | Read the instance `manager.authorizationStatus` inside `locationManagerDidChangeAuthorization(_:)` |
 | `CLLocationManager` held in a local var | Deallocates at end of scope; no delegate callbacks ever fire | Store the manager in a property |
 | Location services not restarted at launch | Background relaunch event is dropped — significant-change "doesn't wake the app" | Recreate manager + restart services in `didFinishLaunching` whenever the app was monitoring (persist a flag); the `launchOptions[.location]` key is deprecated in iOS 26 |
@@ -298,7 +298,7 @@ for try await update in CLLocationUpdate.liveUpdates() {
     // Never compute distance or display a position from these.
     guard location.horizontalAccuracy >= 0 else { continue }
 
-    // > ~100m is a WiFi/cell-only fix, not GPS — wrong distances
+    // > ~100m is probably a WiFi/cell fix, not GPS (rule of thumb) — wrong distances
     if location.horizontalAccuracy > 100 {
         print("Coarse fix (\(location.horizontalAccuracy)m) — waiting for GPS")
     }

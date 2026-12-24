@@ -57,7 +57,7 @@ If you see ANY of these, suspect registration or scheduling issues:
 
 **ALWAYS verify these before debugging code**:
 
-### Step 1: Verify Info.plist Configuration (2 minutes)
+### Step 1: Verify Info.plist Configuration
 
 ```xml
 <!-- Required in Info.plist -->
@@ -79,7 +79,7 @@ If you see ANY of these, suspect registration or scheduling issues:
 
 **Common mistake**: Identifier in code doesn't EXACTLY match Info.plist. Check for typos, case sensitivity.
 
-### Step 2: Verify Registration Timing (2 minutes)
+### Step 2: Verify Registration Timing
 
 Registration MUST happen before app finishes launching:
 
@@ -108,7 +108,7 @@ func someButtonTapped() {
 
 **Exception**: BGContinuedProcessingTask uses dynamic registration when user initiates the action.
 
-### Step 3: Check Console Logs (5 minutes)
+### Step 3: Check Console Logs
 
 Filter Console.app for background task events:
 
@@ -125,7 +125,7 @@ Look for:
 
 Two failures arrive as exceptions, so look in the crash log: `Launch handler for task with identifier … has already been registered` (the system kills the app on the second registration of one identifier) and `No launch handler registered for task with identifier …`.
 
-### Step 4: Verify App Not Swiped Away (1 minute)
+### Step 4: Verify App Not Swiped Away
 
 **Critical**: If user force-quits app from App Switcher, NO background tasks will run.
 
@@ -862,13 +862,8 @@ case .restricted:
 **The reality**:
 - iOS will NOT give you 30-second background intervals
 - BGAppRefreshTask runs based on USER behavior patterns, not your schedule
-- If user rarely opens app, task may run once per day or less
+- If the user rarely opens the app, the task may run rarely or not at all
 - Polling burns budget quickly — fewer total launches
-
-**Time cost comparison**:
-- Implement polling: 30 minutes (won't work as expected)
-- Understand why it doesn't work: 2-4 hours debugging
-- Implement proper push notifications: 3-4 hours
 
 **What actually works**:
 - Silent push notifications (server triggers, not polling)
@@ -926,15 +921,8 @@ case .restricted:
 **The temptation**: "Background work is a nice-to-have feature."
 
 **The reality**:
-- Users expect content to be fresh when they open the app
-- Competing apps that refresh in background feel more responsive
+- Without a refresh task, every open starts with old content and a wait
 - Adding background tasks later requires careful registration timing
-- First impression of stale content drives retention
-
-**Time cost comparison**:
-- Add BGAppRefreshTask now: 1-2 hours
-- Retrofit later with proper testing: 4-6 hours
-- Debug "why doesn't it work" issues: Additional hours
 
 **Minimum viable background**:
 ```swift
@@ -948,7 +936,7 @@ BGTaskScheduler.shared.register(
 }
 ```
 
-**Pushback template**: "Background refresh is a core expectation for [type of app]. The minimum implementation is 20 lines of code. If we ship without it and add later, we risk registration timing bugs. Let me add the scaffolding now so we can enhance it post-launch."
+**Pushback template**: "Background refresh is a core expectation for [type of app]. The minimum implementation is one registration, one handler and an Info.plist entry. If we ship without it and add later, we risk registration timing bugs. Let me add the scaffolding now so we can enhance it post-launch."
 
 ---
 
@@ -971,8 +959,6 @@ BGTaskScheduler.shared.register(
 ```
 
 **Fix**: Identifiers must EXACTLY match (case-sensitive).
-
-**Time wasted**: 2 hours debugging code logic when issue was typo.
 
 ---
 

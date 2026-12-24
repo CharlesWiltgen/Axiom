@@ -135,8 +135,8 @@ func modify(_ data: inout [UInt8]) {
 ### Performance Impact
 
 - **Eliminates implicit copies**: Compiler error instead of runtime copy
-- **Zero-cost abstraction**: Same performance as manual memory management
-- **Use when**: Type is expensive to copy (>64 bytes) and copies are rare
+- **No class overhead**: Unique ownership without the heap allocation and reference counting a class would need
+- **Use when**: Type is expensive to copy (rule of thumb: >64 bytes) and copies are rare
 
 ---
 
@@ -203,6 +203,8 @@ func process(_ store: DataStore) {
 Choosing between `struct` and `class` has significant performance implications.
 
 ### Decision Matrix
+
+The 64-byte line is a rule of thumb, not a compiler or ABI limit. If a type near it is on a hot path, compare both versions in Time Profiler.
 
 | Factor | Use Struct | Use Class |
 |--------|-----------|-----------|
@@ -582,7 +584,7 @@ var sprites = InlineArray<40, Sprite>(repeating: .default)
 - Fixed size known at compile time
 - Performance-critical paths (tight loops, hot paths)
 - Want to avoid heap allocation entirely
-- Small to medium sizes (practical limit ~1KB stack usage)
+- Small to medium sizes: a local `InlineArray` takes stack space, and secondary threads get 512 KB by default
 
 InlineArray needs no separate allocation (it lives wherever its owner lives), is eagerly copied (not COW), and provides `.span`/`.mutableSpan` for zero-copy access. Measure your own benchmarks for allocation/copy/mutation trade-offs vs Array.
 
@@ -610,7 +612,7 @@ struct Buffer {
 
 **When NOT to Use InlineArray**:
 - Dynamic sizes (use Array)
-- Large data (>1KB stack usage risky)
+- Large data in local variables, especially in recursive code (stack space is limited)
 - Frequently passed by value (use Span instead)
 - Need COW semantics (use Array)
 
@@ -1069,7 +1071,7 @@ Scope it to hot modules — these patterns are negligible in UI-level code (see 
 ## Code Review Checklist
 
 ### Memory Management
-- [ ] Large structs (>64 bytes inline) use indirect storage or are classes
+- [ ] Large structs (rule of thumb: >64 bytes inline) use indirect storage or are classes
 - [ ] COW types use `isKnownUniquelyReferenced` before mutation
 - [ ] Collections use `reserveCapacity` when size is known
 - [ ] Weak references only where needed (prefer unowned when safe)
@@ -1109,15 +1111,15 @@ Scope it to hot modules — these patterns are negligible in UI-level code (see 
 - No Time Profiler data showing hotspots
 - "Make everything faster" without targets
 
-**Time Cost Comparison**:
-- Premature optimization: 2 days of work, no measurable improvement
-- Profile-guided optimization: 2 hours profiling + 4 hours fixing actual bottleneck = 40% faster
+**Cost Comparison**:
+- Premature optimization: work spread over code that isn't the bottleneck, and no baseline to show it helped
+- Profile-guided optimization: one profiling session, then work only on the actual bottleneck, with before and after numbers
 
 **How to Push Back Professionally**:
 ```
-"I want to optimize effectively. Let me spend 30 minutes with Instruments
+"I want to optimize effectively. Let me profile with Instruments first
 to find the actual bottleneck. This prevents wasting time on code that's
-not the problem. I've seen this save days of work."
+not the problem."
 ```
 
 ### Scenario 2: "Use actors everywhere for thread safety"
@@ -1129,7 +1131,7 @@ not the problem. I've seen this save days of work."
 - Actor for synchronous-only operations
 - Async overhead in tight loops
 
-**Time Cost Comparison**:
+**Cost Comparison**:
 - Actor everywhere: an actor hop (and often a suspension) on every operation, in tight loops too
 - Appropriate isolation: hops only where shared mutable state needs them
 
@@ -1147,9 +1149,9 @@ where we need them—shared mutable state—and avoid them for pure value types.
 **Red Flags**:
 - Large functions marked `@inlinable`
 - Internal implementation details exposed
-- Binary size increases 50%
+- Binary size grows with each inlined copy
 
-**Time Cost Comparison**:
+**Cost Comparison**:
 - Inline everything: Code bloat, larger binary, exposed implementation details
 - Selective inlining: actual hotspots optimized, binary size contained
 

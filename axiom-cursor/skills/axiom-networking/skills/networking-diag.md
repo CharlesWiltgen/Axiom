@@ -3,11 +3,11 @@
 
 ## Overview
 
-**Core principle** 85% of networking problems stem from misunderstanding connection states, not handling network transitions, or improper error handling—not Network.framework defects.
+**Core principle** Check connection states, network transitions and error handling before you suspect Network.framework itself.
 
-Network.framework is battle-tested in every iOS app (powers URLSession internally), handles trillions of requests daily, and provides smart connection establishment with Happy Eyeballs, proxy evaluation, and WiFi Assist. If your connection is failing, timing out, or behaving unexpectedly, the issue is almost always in how you're using the framework, not the framework itself.
+Network.framework powers URLSession internally and provides smart connection establishment with Happy Eyeballs, proxy evaluation, and WiFi Assist. If your connection is failing, timing out, or behaving unexpectedly, look first at how you're using the framework.
 
-This skill provides systematic diagnostics to identify root causes in minutes, not hours.
+This skill provides systematic diagnostics to identify root causes.
 
 ## Red Flags — Suspect Networking Issue
 
@@ -96,7 +96,7 @@ Before changing ANY code, identify ONE of these:
 
 ## Decision Tree
 
-Use this to reach the correct diagnostic pattern in 2 minutes. Patterns 1a, 2b, 3a, 4a, 5a, 6a, 6b and 7a are written out below; for every other pattern the leaf names the cause to check, and there is no separate section.
+Use this to reach the correct diagnostic pattern. Patterns 1a, 2b, 3a, 4a, 5a, 6a, 6b and 7a are written out below; for every other pattern the leaf names the cause to check, and there is no separate section.
 
 ```
 Network problem?
@@ -232,8 +232,6 @@ Before proceeding to a pattern:
 
 ### Pattern 1a: DNS Resolution Failure
 
-**Time cost** 10-15 minutes
-
 #### Symptom
 - Connection stuck in .preparing for >5 seconds
 - Eventually fails or times out
@@ -301,8 +299,6 @@ let connection = NWConnection(
 ---
 
 ### Pattern 2b: TLS Certificate Validation Failure
-
-**Time cost** 15-20 minutes
 
 #### Symptom
 - Connection reaches .ready briefly, then .failed immediately
@@ -437,8 +433,6 @@ For NetworkConnection, validate inside `TLS().certificateValidator { metadata, t
 
 ### Pattern 3a: Message Framing Problem
 
-**Time cost** 20-30 minutes
-
 #### Symptom
 - connection.send() succeeds with no error
 - connection.receive() never returns data
@@ -554,8 +548,6 @@ func receiveMessage() {
 
 ### Pattern 4a: TCP Congestion and Buffering
 
-**Time cost** 15-25 minutes
-
 #### Symptom
 - First few sends fast, then increasingly slow
 - Latency grows from 50ms → 500ms → 2000ms over time
@@ -635,8 +627,6 @@ func sendFrames() async throws {
 ---
 
 ### Pattern 5a: IPv6-Only Cellular Network (Hardcoded IPv4)
-
-**Time cost** 10-15 minutes
 
 #### Symptom
 - Works perfectly on WiFi (dual-stack IPv4/IPv6)
@@ -748,7 +738,7 @@ You have 1 hour to provide CEO with:
 2. Fix timeline
 3. Mitigation plan
 
-#### Step 1: Establish Baseline (5 minutes)
+#### Step 1: Establish Baseline
 
 ```swift
 // Check what changed in v4.2
@@ -761,7 +751,7 @@ git diff v4.1 v4.2 -- NetworkClient.swift
 // - Updated hostname
 ```
 
-#### Step 2: Reproduce in Production Environment (10 minutes)
+#### Step 2: Reproduce in Production Environment
 
 ```swift
 // Check failure pattern:
@@ -780,7 +770,7 @@ if UserDefaults.standard.bool(forKey: "EnableNetworkLogging") {
 // Check logs for specific error code
 ```
 
-#### Step 3: Check Recent Code Changes (5 minutes)
+#### Step 3: Check Recent Code Changes
 
 ```swift
 // Found in git diff:
@@ -795,7 +785,7 @@ let parameters = NWParameters(tls: tlsOptions)
 
 **Root Cause Identified** Some users' backend infrastructure (load balancers, proxy servers) don't support TLS 1.3. v4.1 negotiated TLS 1.2, v4.2 requires TLS 1.3 → connection fails.
 
-#### Step 4: Apply Targeted Fix (15 minutes)
+#### Step 4: Apply Targeted Fix
 
 ```swift
 // Fix: Support both TLS 1.2 and TLS 1.3
@@ -805,7 +795,7 @@ sec_protocol_options_set_min_tls_protocol_version(tlsOptions.securityProtocolOpt
 let parameters = NWParameters(tls: tlsOptions)
 ```
 
-#### Step 5: Submit Hotfix (20 minutes)
+#### Step 5: Submit Hotfix
 
 ```bash
 # Build hotfix v4.2.1
@@ -816,7 +806,7 @@ let parameters = NWParameters(tls: tlsOptions)
 
 #### Professional Communication Templates
 
-#### To CEO (15 minutes after crisis starts)
+#### To CEO
 
 ```
 Found root cause: v4.2 requires TLS 1.3, but 15% of users on older infrastructure
@@ -841,7 +831,7 @@ Technical fix: Set the minimum TLS version to .TLSv12 (sec_protocol_options_set_
 This allows backward compatibility while still using TLS 1.3 where supported.
 
 Testing: Verified fix on user's network (enterprise VPN with old proxy).
-Deployment: Hotfix build in progress, ETA 30 minutes to submit.
+Deployment: Hotfix build in progress, submitting as soon as it passes.
 
 Prevention: Add TLS compatibility testing to pre-release checklist.
 ```
@@ -861,14 +851,14 @@ Ask users to update as soon as it's available.
 Updates: I'll notify you every 30 minutes.
 ```
 
-#### Time Saved
+#### Compare Approaches
 
-| Approach | Time to Resolution | User Impact |
+| Approach | Path to Resolution | User Impact |
 |----------|-------------------|-------------|
 | ❌ Panic rollback | App Review + user updates, then both again for the real fix | 10K users down until they update; v4.2 features gone until the second release |
 | ❌ "Add more retries" | Unknown (doesn't fix root cause) | Permanent 15% failure rate |
-| ❌ "Works for me" | Days of debugging wrong thing | Frustrated users, bad reviews |
-| ✅ Systematic diagnosis | About 1 hour to diagnose, fix and submit, then one App Review + user updates | 10K users down until they update, once, with the cause fixed |
+| ❌ "Works for me" | Debugging the wrong thing | Frustrated users, bad reviews |
+| ✅ Systematic diagnosis | Diagnose, fix and submit once, then one App Review + user updates | 10K users down until they update, once, with the cause fixed |
 
 #### Lessons Learned
 
@@ -884,29 +874,27 @@ Updates: I'll notify you every 30 minutes.
 
 Only patterns 1a, 2b, 3a, 4a, 5a, 6a, 6b and 7a have their own sections; for the other pattern IDs, the Likely Cause and First Check columns are the guidance.
 
-| Symptom | Likely Cause | First Check | Pattern | Fix Time |
-|---------|--------------|-------------|---------|----------|
-| Stuck in .preparing | DNS failure | `nslookup hostname` | 1a | 10-15 min |
-| .waiting immediately | No connectivity | Airplane Mode? | 1b | 5 min |
-| .failed POSIX 61 | Connection refused | Server listening? | 1c | 5-10 min |
-| .failed POSIX 50 | Network down | Check interface | 1d | 5 min |
-| TLS error -9807, -9808, -9812 to -9815, -9843 | Certificate validation | `openssl s_client` | 2b | 15-20 min |
-| Data not received | Framing problem | Packet capture | 3a | 20-30 min |
-| Partial data | Min/max bytes wrong | Check receive() params | 3b | 10 min |
-| Latency increasing | TCP congestion | contentProcessed pacing | 4a | 15-25 min |
-| High CPU | No batching | Use connection.batch | 4c | 10 min |
-| Memory growing | Connection leaks | Check [weak self] | 4d | 10-15 min |
-| Works WiFi, fails cellular | IPv6-only network | `dig AAAA hostname` | 5a | 10-15 min |
-| Works without VPN, fails with VPN | Proxy interference | Test PAC file | 5b | 20-30 min |
-| Port blocked | Firewall | Try 443 vs 8080 | 5c | 10 min |
-| HTTP URL blocked silently | ATS enforcement | Check Info.plist | 6a | 5-10 min |
-| "An SSL error has occurred" | ATS TLS requirements | Check server TLS version | 6b | 10-15 min |
+| Symptom | Likely Cause | First Check | Pattern |
+|---------|--------------|-------------|---------|
+| Stuck in .preparing | DNS failure | `nslookup hostname` | 1a |
+| .waiting immediately | No connectivity | Airplane Mode? | 1b |
+| .failed POSIX 61 | Connection refused | Server listening? | 1c |
+| .failed POSIX 50 | Network down | Check interface | 1d |
+| TLS error -9807, -9808, -9812 to -9815, -9843 | Certificate validation | `openssl s_client` | 2b |
+| Data not received | Framing problem | Packet capture | 3a |
+| Partial data | Min/max bytes wrong | Check receive() params | 3b |
+| Latency increasing | TCP congestion | contentProcessed pacing | 4a |
+| High CPU | No batching | Use connection.batch | 4c |
+| Memory growing | Connection leaks | Check [weak self] | 4d |
+| Works WiFi, fails cellular | IPv6-only network | `dig AAAA hostname` | 5a |
+| Works without VPN, fails with VPN | Proxy interference | Test PAC file | 5b |
+| Port blocked | Firewall | Try 443 vs 8080 | 5c |
+| HTTP URL blocked silently | ATS enforcement | Check Info.plist | 6a |
+| "An SSL error has occurred" | ATS TLS requirements | Check server TLS version | 6b |
 
 ---
 
 ## Pattern 6: App Transport Security (ATS) Failures
-
-**Time cost** 5-15 minutes
 
 ATS enforces HTTPS for URLSession connections by default. The request fails with -1022, which names ATS, or with a generic-looking -1200; ATS also prints a console message naming the blocked load — check the console before guessing.
 
@@ -991,8 +979,6 @@ ATS applies to **URLSession** and **WKWebView** connections. **Network.framework
 
 ### Pattern 7a: URLSession Stale Connection Pool
 
-**Time cost** 15-30 minutes
-
 #### Symptom
 - `URLError(-1005)` "The network connection was lost" — intermittent, after backgrounding
 - First request after the app returns to the foreground fails, subsequent retries succeed
@@ -1001,7 +987,7 @@ ATS applies to **URLSession** and **WKWebView** connections. **Network.framework
 
 #### Diagnosis
 
-URLSession maintains a connection pool for HTTP/2 and HTTP/1.1 keep-alive. When the app suspends, the kernel/networkd tear down idle TCP/TLS connections after ~30s, but `URLSession.shared` still holds the dead sockets. The first post-resume request grabs a stale entry, the kernel returns ECONNRESET/EPIPE, CFNetwork surfaces it as -1005. This is NOT a Network.framework issue — it's URLSession's pool not invalidating on lifecycle transitions.
+URLSession maintains a connection pool for HTTP/2 and HTTP/1.1 keep-alive. While the app is suspended, the system may reclaim the resources under its sockets, which closes the connections (Apple doesn't document when), but `URLSession.shared` still holds the dead sockets. The first post-resume request grabs a stale entry, the kernel returns ECONNRESET/EPIPE, CFNetwork surfaces it as -1005. This is NOT a Network.framework issue — it's URLSession's pool not invalidating on lifecycle transitions.
 
 #### Confirmation metric (do this before any fix)
 
@@ -1019,7 +1005,7 @@ print(metrics.transactionMetrics.map { ($0.isReusedConnection, $0.fetchStartDate
 
 1. App uses `URLSession.shared` (no lifecycle control over pool)
 2. No invalidation on `UIApplication.didBecomeActiveNotification` / `ScenePhase.active`
-3. Background duration crossed the ~30s pool-evict threshold
+3. App was suspended long enough for the system to close its sockets
 
 #### Fix — Recycle-on-Resume pattern
 
@@ -1091,7 +1077,7 @@ func urlSession(_ session: URLSession, taskIsWaitingForConnectivity task: URLSes
 
 #### Verification
 
-1. **Network Link Conditioner** + Airplane Mode toggle for 60s → return to foreground → first request must succeed. Pre-fix: ~30% -1005. Post-fix: 0%.
+1. **Network Link Conditioner** + Airplane Mode toggle for 60s → return to foreground → first request must succeed.
 2. **Charles Proxy** + observe new TCP/TLS handshake on the first post-resume request (no reused-connection log line).
 3. **URLSessionTaskMetrics**: `transactionMetrics[0].isReusedConnection == false` on first request post-resume.
 4. Run 20 background/foreground cycles per Mistake 4 — failure count drops to 0.
@@ -1100,7 +1086,7 @@ func urlSession(_ session: URLSession, taskIsWaitingForConnectivity task: URLSes
 
 - **NEVER use `URLSession.shared` for production traffic in apps that backgrounding affects** (which is almost all of them).
 - Hook session recycling to scene-phase transitions, not to timers.
-- For background-eligible work, use `URLSessionConfiguration.background(withIdentifier:)` — its pool is managed by the system and isn't subject to this bug.
+- For background-eligible work, use `URLSessionConfiguration.background(withIdentifier:)` — the system runs those transfers outside your process, so they continue while the app is suspended.
 
 ---
 
@@ -1124,7 +1110,7 @@ func urlSession(_ session: URLSession, taskIsWaitingForConnectivity task: URLSes
 
 **Problem** WiFi and cellular have different characteristics (IPv6-only, proxy configs, packet loss).
 
-**Why it fails** 40% of connection failures are network-specific. If you only test WiFi, you miss cellular issues.
+**Why it fails** If you only test WiFi, you miss cellular issues.
 
 #### Fix
 - Test on real device with WiFi OFF

@@ -859,7 +859,7 @@ Use `URLSession` or `Network.framework` to ensure IPv6 compatibility automatical
 
 Certain features require entitlements configured in Xcode and provisioning profiles:
 
-| Capability | Entitlement | Common Issues |
+| Capability | Entitlement | Check First |
 |------------|-------------|---------------|
 | Push Notifications | `aps-environment` | Certificate expiry, missing provisioning |
 | App Groups | `com.apple.security.application-groups` | Shared container ID mismatch |
@@ -899,7 +899,7 @@ Certain features require entitlements configured in Xcode and provisioning profi
 
 ### Xcode Cloud (CI/CD)
 
-Xcode Cloud is Apple's CI/CD service built into Xcode — it builds and tests in the cloud in parallel across multiple devices and OS versions, then feeds distribution to TestFlight and the App Store. Builds run on **ephemeral VMs**: source is fetched only when a build starts and discarded afterward (never stored; Apple has no access to it).
+Xcode Cloud is Apple's CI/CD service built into Xcode — it builds and tests in the cloud in parallel across multiple devices and OS versions, then feeds distribution to TestFlight and the App Store. Builds run on **ephemeral VMs**: source is fetched only when a build starts and discarded afterward (never stored).
 
 #### Onboarding
 

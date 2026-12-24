@@ -466,7 +466,7 @@ func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnota
 ```
 
 Without reuse: 1000 annotations = 1000 views in memory.
-With reuse: ~20-30 views recycled as user scrolls.
+With reuse: roughly the views on screen, recycled as the user scrolls.
 
 ---
 

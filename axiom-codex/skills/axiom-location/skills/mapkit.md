@@ -21,17 +21,17 @@ MapKit patterns and anti-patterns for iOS apps. Prevents common mistakes: using 
 
 ---
 
-## Part 1: Anti-Patterns (with Time Costs)
+## Part 1: Anti-Patterns
 
-| Anti-Pattern | Time Cost | Fix |
+| Anti-Pattern | Consequence | Fix |
 |---|---|---|
-| Using MKMapView when SwiftUI Map suffices | 2-4 hours UIViewRepresentable boilerplate | Use SwiftUI `Map {}` for standard map features |
-| Creating annotations in SwiftUI view body | UI freeze with 100+ items, view recreation on every update | Move annotations to model, use `@State` or `@Observable` |
-| No annotation view reuse (MKMapView) | Memory spikes, scroll lag with 500+ annotations | `dequeueReusableAnnotationView(withIdentifier:for:)` |
+| Using MKMapView when SwiftUI Map suffices | UIViewRepresentable boilerplate to write and maintain | Use SwiftUI `Map {}` for standard map features |
+| Creating annotations in SwiftUI view body | Annotations are recreated on every update, so large sets freeze the UI | Move annotations to model, use `@State` or `@Observable` |
+| No annotation view reuse (MKMapView) | One view per annotation: memory spikes and scroll lag as the count grows | `dequeueReusableAnnotationView(withIdentifier:for:)` |
 | `setRegion` in `updateUIView` without guard | Any unrelated state change snaps the map back over the user's pan | Compare with the last region you applied or the delegate reported, not `mapView.region` (`mapkit-ref.md`) |
 | Ignoring MapCameraPosition (SwiftUI) | Can't programmatically control camera, broken "center on user" | Bind `position` parameter to `@State var cameraPosition` |
 | Geocoding with `CLGeocoder` | Deprecation warnings from iOS 26 ("Use MapKit") | Use `MKGeocodingRequest(addressString:)` and `try await request.mapItems` |
-| Not filtering annotations to visible region | Loading all 10K annotations at once | Fetch by visible region and add only those (`mapView.annotations(in:)` only searches annotations already added) |
+| Not filtering annotations to visible region | Every annotation loads at once, however few are on screen | Fetch by visible region and add only those (`mapView.annotations(in:)` only searches annotations already added) |
 | Ignoring `resultTypes` in MKLocalSearch | Irrelevant results, slow search | Set `.resultTypes = [.pointOfInterest]` or `.address` to filter |
 
 ---
@@ -79,18 +79,21 @@ digraph {
 ### Decision Tree 2: Annotation Strategy by Count
 
 ```
-Annotation count?
-├─ < 100 → Use Marker/Annotation directly in Map {} content builder
-│   Simple, declarative, no performance concern
+Annotation count? (rules of thumb, not MapKit limits: measure scrolling on a device)
+├─ < 100 → Marker/Annotation directly in a Map {} content builder
 │
-├─ 100-1000 → Enable clustering (MKMapView only)
+├─ 100-500 → Map {} if scrolling stays smooth on a device, else MKMapView with view reuse
+│   Move to MKMapView clustering sooner if markers overlap
+│
+├─ 500-1000 → Add clustering (MKMapView only)
 │   Set .clusteringIdentifier on annotation views
 │   MKMapView: view.clusteringIdentifier = "poi"
 │
-└─ 1000+ → Server-side clustering or visible-region filtering
-    Fetch only annotations within mapView.region
-    Or pre-cluster on server, send cluster centroids
-    MKMapView with view reuse is preferred for very large datasets
+├─ > 1000 → Also filter to the visible region
+│   Fetch only annotations within mapView.region
+│
+└─ 5000+ → Also pre-cluster on the server
+    Send cluster centroids, not raw points
 ```
 
 #### Visible-Region Filtering (SwiftUI)
@@ -137,7 +140,7 @@ extension MKCoordinateRegion {
 
 #### Why Clustering Matters
 
-Without clustering at 500 annotations:
+Without clustering, on a dense map:
 - Map is unreadable (pins overlap completely)
 - Scroll/zoom lag increases with every annotation
 - Memory grows linearly with annotation count
@@ -187,13 +190,13 @@ Directions implementation:
 
 **Expected with skill**: Check the decision tree. If the app needs standard markers, annotations, camera control, user location, and shape overlays — SwiftUI Map handles all of that. Use it.
 
-**Anti-pattern without skill**: 200+ lines of UIViewRepresentable + Coordinator wrapping MKMapView, manually bridging state, implementing delegate methods for annotation views, fighting updateUIView region resets — when 20 lines of `Map {}` with content builder would have worked.
+**Anti-pattern without skill**: A UIViewRepresentable + Coordinator wrapping MKMapView, manually bridging state, implementing delegate methods for annotation views, fighting updateUIView region resets — when a short `Map {}` with content builder would have worked.
 
-**Time cost**: 2-4 hours of unnecessary boilerplate + ongoing maintenance burden.
+**Cost**: Unnecessary boilerplate + ongoing maintenance burden.
 
 **The test**: Can you list a specific feature the app needs that SwiftUI Map cannot provide? If not, use SwiftUI Map.
 
-**Variant: the wrapper is half-built and the deadline is tomorrow.** That is still the moment to switch, and it saves time. Finishing the wrapper means writing the region-sync guard, the Coordinator, selection bridging and annotation diffing, each a bug source listed in Part 1. The same screen in `Map` is markers from `ForEach` over the model, `Map(position:selection:)` with a `MapCameraPosition` for Recenter, and `UserAnnotation()` for the blue dot: about 20 lines with none of those bugs. "It's already started" and "we're out of time" are reasons to switch, not to stay. Keep the wrapper only when you can name the MKMapView-only feature the screen needs, and say which one.
+**Variant: the wrapper is half-built and the deadline is tomorrow.** That is still the moment to switch, and it saves time. Finishing the wrapper means writing the region-sync guard, the Coordinator, selection bridging and annotation diffing, each a bug source listed in Part 1. The same screen in `Map` is markers from `ForEach` over the model, `Map(position:selection:)` with a `MapCameraPosition` for Recenter, and `UserAnnotation()` for the blue dot, with none of those bugs. "It's already started" and "we're out of time" are reasons to switch, not to stay. Keep the wrapper only when you can name the MKMapView-only feature the screen needs, and say which one.
 
 ### Scenario 2: "Add All 10,000 Pins to the Map"
 
@@ -208,7 +211,7 @@ Directions implementation:
 **Implementation path**:
 1. Enable clustering (`.clusteringIdentifier`)
 2. Fetch annotations only within visible region (`.onMapCameraChange` + query)
-3. Server-side pre-clustering for datasets > 5K if possible
+3. Server-side pre-clustering for datasets of 5,000+ if possible
 
 ### Scenario 3: "Search Isn't Finding Results"
 
@@ -223,7 +226,7 @@ Directions implementation:
 
 **Anti-pattern without skill**: Adding Google Maps SDK (larger binary, API key management, billing setup) when MapKit search works correctly with proper configuration.
 
-**Time cost**: 4-8 hours adding third-party SDK vs 5 minutes configuring MapKit search.
+**Cost**: A third-party dependency to add and maintain, when setting `resultTypes` and `region` would have fixed the search.
 
 ---
 
@@ -526,7 +529,7 @@ func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnota
 
 - [ ] Map loads and displays correctly
 - [ ] Annotations appear at correct coordinates (lat/lng not swapped)
-- [ ] Clustering works with 100+ annotations
+- [ ] Clustering works with a realistic number of annotations
 - [ ] Search returns relevant results (resultTypes configured)
 - [ ] Camera position controllable programmatically
 - [ ] Memory stable when scrolling/zooming with many annotations

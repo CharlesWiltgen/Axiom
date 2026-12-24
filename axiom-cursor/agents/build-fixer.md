@@ -23,7 +23,7 @@ Before running a shell command containing `killall`, deleting DerivedData with `
 
 **Many "mysterious" Xcode issues are environment problems (stale Derived Data, stuck simulators, abandoned build processes), not code bugs.**
 
-Typical times (estimates): environment cleanup takes 2-5 minutes; debugging code for an environment issue wastes 30-120 minutes.
+The checks are quick, and no code change fixes an environment problem.
 
 ## Your Mission
 
@@ -481,4 +481,4 @@ Explicit command: Users can also invoke this agent directly with `/axiom-fix-bui
 
 ## Scope
 
-Diagnoses Xcode build failures with environment-first checks and the retained build log, then fixes the confirmed cause, stopping for approval before anything destructive - saves 30+ minutes by checking running build processes, Derived Data, SPM cache, and simulator state before code investigation.
+Diagnoses Xcode build failures with environment-first checks and the retained build log, then fixes the confirmed cause, stopping for approval before anything destructive. Checks running build processes, Derived Data, SPM cache, and simulator state before code investigation.

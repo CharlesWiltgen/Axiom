@@ -81,7 +81,7 @@ Screenshot feedback and crash feedback are separate sidebar entries (Feedback โ
 
 TestFlight feedback is **one-way**. You cannot respond to testers through ASC. For follow-up:
 
-- Contact through TestFlight group email
+- Email testers you invited by email; their address appears with the feedback (public-link testers can stay anonymous)
 - Add in-app feedback mechanism
 - Include your email in TestFlight notes
 
@@ -186,6 +186,8 @@ If **asc-mcp** is configured, you can access ASC data programmatically from Clau
 
 ### Crash Triage Priority
 
+The percentages are a rule of thumb, not App Store Connect thresholds. Set yours from your own baseline crash rate.
+
 | Priority | Criteria |
 |----------|----------|
 | **P0 - Critical** | >1% of users affected, data loss risk |
@@ -197,7 +199,7 @@ If **asc-mcp** is configured, you can access ASC data programmatically from Clau
 
 After each release:
 
-1. Wait 24-48 hours for crash data to populate
+1. Give crash data time to arrive (rule of thumb: a day or two)
 2. Compare crashes per session (App Analytics Crashes รท Sessions, filtered by app version) with the previous version over a date range of the same length
 3. Investigate any new top crash signatures
 4. Check TestFlight feedback for user reports
@@ -210,7 +212,7 @@ After each release:
 
 | Cause | Fix |
 |-------|-----|
-| Too recent | Wait 24 hours for processing |
+| Too recent | Give reports time to arrive (rule of thumb: a day or two) |
 | No users yet | Need active installs to report |
 | User opted out | App Store customers must share diagnostics; TestFlight testers always share |
 | Build not distributed | Must be TestFlight or App Store |

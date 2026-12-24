@@ -94,22 +94,22 @@ One of the profile's SHA-1 hashes must match the keychain's (`openssl` prints it
 digraph signing_decision {
     "New project or\nsmall team?" [shape=diamond];
     "CI/CD pipeline?" [shape=diamond];
-    "Multiple targets\nwith different profiles?" [shape=diamond];
-    "Team > 3 developers?" [shape=diamond];
+    "Need to choose the cert or\nprofile for each target?" [shape=diamond];
+    "Can CI use cloud signing?\n(Xcode Cloud, an Admin API key, or\nan Xcode account with access)" [shape=diamond];
 
     "Automatic Signing" [shape=box, label="Use Automatic Signing\nXcode manages everything"];
     "Manual + match" [shape=box, label="Use Manual Signing\n+ fastlane match"];
     "Manual Signing" [shape=box, label="Use Manual Signing\nspecify profiles explicitly"];
-    "Automatic + overrides" [shape=box, label="Use Automatic Signing\nwith xcodebuild overrides\nfor CI"];
+    "Automatic + overrides" [shape=box, label="Use Automatic Signing\nin Xcode; cloud signing in CI"];
 
-    "New project or\nsmall team?" -> "CI/CD pipeline?" [label="no, larger team"];
-    "New project or\nsmall team?" -> "Automatic Signing" [label="yes, solo/2-3 devs"];
-    "CI/CD pipeline?" -> "Team > 3 developers?" [label="yes, have CI"];
-    "CI/CD pipeline?" -> "Multiple targets\nwith different profiles?" [label="no CI"];
-    "Team > 3 developers?" -> "Manual + match" [label="yes"];
-    "Team > 3 developers?" -> "Automatic + overrides" [label="no, small team + CI"];
-    "Multiple targets\nwith different profiles?" -> "Manual Signing" [label="yes"];
-    "Multiple targets\nwith different profiles?" -> "Automatic Signing" [label="no"];
+    "CI/CD pipeline?" -> "Can CI use cloud signing?\n(Xcode Cloud, an Admin API key, or\nan Xcode account with access)" [label="yes"];
+    "CI/CD pipeline?" -> "New project or\nsmall team?" [label="no"];
+    "Can CI use cloud signing?\n(Xcode Cloud, an Admin API key, or\nan Xcode account with access)" -> "Automatic + overrides" [label="yes"];
+    "Can CI use cloud signing?\n(Xcode Cloud, an Admin API key, or\nan Xcode account with access)" -> "Manual + match" [label="no"];
+    "New project or\nsmall team?" -> "Automatic Signing" [label="yes"];
+    "New project or\nsmall team?" -> "Need to choose the cert or\nprofile for each target?" [label="no"];
+    "Need to choose the cert or\nprofile for each target?" -> "Manual Signing" [label="yes"];
+    "Need to choose the cert or\nprofile for each target?" -> "Automatic Signing" [label="no"];
 }
 ```
 
@@ -128,15 +128,16 @@ Xcode → Target → Signing & Capabilities → ✓ Automatically manage signing
 - Generates provisioning profiles that match your capabilities
 - Regenerates profiles when you add/remove capabilities
 - Registers devices when you connect them
-- Signs for distribution with a cloud-managed certificate when there's no local one, so nobody has to share a private key. Admins and the Account Holder can do this by default; a Developer needs access to cloud-managed distribution certificates in App Store Connect
+- Signs for distribution with a cloud-managed certificate when there's no local one, so nobody has to share a private key. Admins and the Account Holder can do this by default for App Store Connect distribution; an App Manager or Developer needs access to cloud-managed distribution certificates in App Store Connect. Cloud-managed Developer ID certificates need a separate permission, even for an Admin
 
 **Limitations**:
-- CI needs Xcode Cloud, or `xcodebuild -allowProvisioningUpdates` with an App Store Connect API key (`-authenticationKeyPath`, `-authenticationKeyID`, `-authenticationKeyIssuerID`)
+- CI needs Xcode Cloud, or `xcodebuild -allowProvisioningUpdates` with an App Store Connect API key (`-authenticationKeyPath`, `-authenticationKeyID`, `-authenticationKeyIssuerID`) or an account signed in to Xcode on the build machine. Pass the same flags to `-exportArchive`, which does the distribution signing
+- For distribution, use a team API key with the Admin role: developers report that App Manager and Developer keys fail with "Cloud signing permission error", and a key can't be given the separate access a user can. An Admin key can also manage users, so if CI can't hold one, use manual signing. Don't count on an API key for Developer ID
 - You don't choose the profile; Xcode does
 
 ### Manual Signing
 
-**Best for**: Teams, CI/CD pipelines, apps with multiple targets/extensions.
+**Best for**: CI that can't use cloud signing, and apps where you need to choose the certificate and profile for each target.
 
 You explicitly specify which certificate and profile to use.
 
@@ -325,7 +326,7 @@ Slack: "Hey, here's the distribution cert 📎 cert.p12, password is Company123"
 
 **Right**: Use fastlane match (encrypted git repo), or Xcode's automatic signing with each person signed in to the team with their own Apple Account; Xcode shares cloud-managed certificates across the team.
 
-**Why it matters**: .p12 files shared in chat create security risks (credentials in chat history), version confusion (which cert is current?), and single-point-of-failure (if the sender's cert expires or is revoked). Time cost: 1-2 hours per team member when the shared cert breaks.
+**Why it matters**: .p12 files shared in chat create security risks (credentials in chat history), version confusion (which cert is current?), and single-point-of-failure (if the sender's cert expires or is revoked). When the shared cert breaks, it breaks for everyone who imported it.
 
 ### Anti-Pattern 2: Committing Secrets to Git
 
@@ -358,7 +359,7 @@ CODE_SIGNING_ALLOWED = NO
 
 **Right**: Diagnose the actual signing error with the mandatory diagnostic steps.
 
-**Why it matters**: With code signing disabled, Simulator builds work and a device build may compile, but it can't be installed on a device, exported for distribution, or uploaded. The problem is deferred to a point where it's harder to debug and closer to a deadline. Time cost: the original issue plus 30+ minutes of export/upload debugging.
+**Why it matters**: With code signing disabled, Simulator builds work and a device build may compile, but it can't be installed on a device, exported for distribution, or uploaded. The problem is deferred to a point where it's harder to debug and closer to a deadline.
 
 ### Anti-Pattern 4: Using One Person's Identity for Team/CI
 
@@ -369,12 +370,12 @@ security import ~/your-identity.p12 ...
 CODE_SIGN_IDENTITY = "Apple Distribution: Company Name (TEAMID)"
 ```
 
-**Right**: Keep the team's distribution certificate and its private key in fastlane match, or use cloud signing with an App Store Connect API key:
+**Right**: Keep the team's distribution certificate and its private key in fastlane match, or use cloud signing with an Admin App Store Connect API key:
 ```ruby
 match(type: "appstore", readonly: true)
 ```
 
-**Why it matters**: The distribution certificate belongs to the team, but it's useless without its private key. When the only person who has the key leaves or changes machines, nobody can renew CI or sign a release without making a new certificate and new profiles. Time cost: 2-4 hours of emergency cert rotation when the person is unavailable.
+**Why it matters**: The distribution certificate belongs to the team, but it's useless without its private key. When the only person who has the key leaves or changes machines, nobody can renew CI or sign a release without making a new certificate and new profiles.
 
 ## Pressure Scenarios
 
@@ -384,11 +385,11 @@ match(type: "appstore", readonly: true)
 
 **Pressure**: "We don't need signing for testing, just disable it and we'll fix it after release."
 
-**Reality**: You can't submit to TestFlight or the App Store without valid code signing. Disabling it now defers a blocking issue to the most time-pressured moment — the actual submission. The diagnostic steps take 5-10 minutes and will identify the root cause.
+**Reality**: You can't submit to TestFlight or the App Store without valid code signing. Disabling it now defers a blocking issue to the most time-pressured moment — the actual submission. The diagnostic steps identify which component is wrong.
 
 **Correct action**: Run Steps 1-4 from Mandatory First Steps. Most signing issues are a single expired or mismatched component.
 
-**Push-back template**: "We can't submit to TestFlight or the App Store without valid signing. The diagnostic takes 5 minutes and will tell us exactly what's wrong. Disabling it now means we'll hit the same blocker during submission with even less time."
+**Push-back template**: "We can't submit to TestFlight or the App Store without valid signing. The diagnostic steps will tell us which component is wrong. Disabling it now means we'll hit the same blocker during submission with even less time."
 
 ### Scenario 2: "Use my personal certificate for the team build"
 
@@ -396,11 +397,11 @@ match(type: "appstore", readonly: true)
 
 **Pressure**: "I have a working cert, just use mine for now."
 
-**Reality**: An Apple Development certificate can't sign a distribution build at all. A distribution identity that only one person holds creates a single point of failure: when that person is unavailable or leaves, nobody else has the private key, and the team has to replace the certificate anyway. The proper fix (renewing the team cert) takes the same amount of time.
+**Reality**: An Apple Development certificate can't sign a distribution build at all. A distribution identity that only one person holds creates a single point of failure: when that person is unavailable or leaves, nobody else has the private key, and the team has to replace the certificate anyway. The proper fix (renewing the team cert) avoids that.
 
 **Correct action**: Renew the team's distribution certificate in Apple Developer Portal. Update CI secrets. Regenerate provisioning profiles with the new cert.
 
-**Push-back template**: "Your cert would work short-term, but it makes you a single point of failure for all builds. Renewing the team cert takes the same 10 minutes and doesn't create a dependency on one person."
+**Push-back template**: "Your cert would work short-term, but it makes you a single point of failure for all builds. Renewing the team cert fixes CI and doesn't create a dependency on one person."
 
 ### Scenario 3: "Commit the .p12 to the repo so CI has it"
 

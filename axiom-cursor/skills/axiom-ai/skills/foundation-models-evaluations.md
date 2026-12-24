@@ -73,7 +73,7 @@ digraph edd {
 
 ### ❌ Trusting a model judge you haven't calibrated
 
-**Why it fails**: The judge follows *your words*, not your intent, and it carries four measurable biases (below). An uncalibrated judge produces confident noise. In Apple's own sample the *starting* alignment was **kappa = −0.037** — worse than chance.
+**Why it fails**: The judge follows *your words*, not your intent, and it carries four measurable biases (below). An uncalibrated judge produces confident noise. In Apple's WWDC demo the *starting* alignment was **kappa −0.04** for relevance and 0.05 for usefulness — no better than chance.
 
 **Instead**: Calibrate before you trust. Cohen's kappa against expert ratings, gated at **> 0.6**.
 
@@ -265,7 +265,7 @@ A model judge applies a subjective, human-style judgment consistently across you
 
 ### Write rubrics as observable features, not gradients
 
-The single most common rubric defect: levels that differ only in **degree**. A judge cannot reliably tell "excellent quality" from "good quality". It *can* tell "all key points addressed with supporting evidence" from "most key points addressed but missing supporting detail".
+The rubric defect to check for first: levels that differ only in **degree**. A judge cannot reliably tell "excellent quality" from "good quality". It *can* tell "all key points addressed with supporting evidence" from "most key points addressed but missing supporting detail".
 
 - **Describe features, not feelings.** "Perfect AABBA rhyme, strong meter, surprising punchline" is actionable. "Excellent limerick" is not.
 - **Make adjacent levels distinguishable** — two independent reviewers should agree on the 3-vs-4 boundary. If two levels blur, merge them or sharpen them.
@@ -334,14 +334,16 @@ func aggregateMetrics(using aggregator: inout MetricsAggregator) {
 #expect(result.aggregateValue(.standardDeviation(of: relevance.metric)) > 0.3)
 ```
 
+The 0.3 floor is a rule of thumb for a 1–4 scale, not an Apple figure: set yours from the spread your judge shows on samples you know differ in quality.
+
 Four things that will silently ruin this:
 
-- **Use quadratic-weighted kappa on an ordinal scale.** Plain Cohen's kappa is for *nominal* categories — it punishes a 3-vs-4 disagreement exactly as hard as a 1-vs-4, which systematically understates a judge that's directionally right, and pushes you to over-tune. Weighted kappa costs the same to write.
+- **Use quadratic-weighted kappa on an ordinal scale.** Plain Cohen's kappa is for *nominal* categories — it punishes a 3-vs-4 disagreement exactly as hard as a 1-vs-4, which systematically understates a judge that's directionally right, and pushes you to over-tune. Apple's sample uses plain Cohen's kappa, which is where the 0.6 bar comes from; weighted kappa costs the same to write.
 - **`scoringMode: .discrete` is mandatory here.** Kappa needs discrete categories; `.continuous` makes it meaningless.
 - **The `[Double]` excludes `.ignore`d samples**, so aligning it positionally with your expert array — which Apple's own sample does — misaligns the vectors the moment one sample is ignored, and yields a garbage kappa that still looks plausible. Guarantee every calibration sample scores.
 - **`aggregateValue` returns -1 on a label typo.** That fails a `> 0.6` gate looking exactly like a quality problem rather than a wiring bug. Share the label string as a constant.
 
-Expect to *fail* this on the first run. Apple's own sample starts at kappa = **−0.037**, worse than chance, while looking entirely reasonable.
+Expect to *fail* this on the first run. Apple's WWDC demo does: its first run scores −0.04 for relevance and 0.05 for usefulness, while the judge's average scores look entirely reasonable.
 
 ### The escape hatch — and you must take it rather than fake it
 
@@ -445,7 +447,7 @@ If you synthesize tool-eval samples, the generator **does not know your tools ex
 
 `subject(from:)` must call the **real** service, not a copy of its prompt. If you evaluate a duplicate, you are measuring a thing you don't ship, and every conclusion you draw is about the wrong artifact.
 
-(Practical consequence: `Evaluations.framework` links into **test targets** — a non-test target needs the testing search paths, see `axiom-ai (skills/foundation-models-evaluations-ref.md)` — so that service has to be reachable from your test target. If the feature is currently inlined in a view or view model, extracting it is the first thing to do — a 30-minute job that becomes a two-hour job if you discover it the afternoon before you ship.)
+(Practical consequence: `Evaluations.framework` links into **test targets** — a non-test target needs the testing search paths, see `axiom-ai (skills/foundation-models-evaluations-ref.md)` — so that service has to be reachable from your test target. If the feature is currently inlined in a view or view model, extracting it is the first thing to do, not something to discover the afternoon before you ship.)
 
 ---
 
@@ -483,7 +485,7 @@ That is one long afternoon and it is the difference between shipping with a numb
 
 **Trigger**: A model judge about to grade thousands of samples after an informal agreement check.
 
-**Reality**: Your data skews toward decent output, so your ratings skew high, so a judge that *always* scores high looks perfectly aligned on ten samples. That is exactly the judge that drifts hardest as the dataset grows, and every number downstream of it is noise with a decimal point. Apple's own sample judge started at kappa = −0.037 — worse than chance — while looking entirely reasonable.
+**Reality**: Your data skews toward decent output, so your ratings skew high, so a judge that *always* scores high looks perfectly aligned on ten samples. That is exactly the judge that drifts hardest as the dataset grows, and every number downstream of it is noise with a decimal point. The judge in Apple's WWDC demo averaged 3.7 out of 4 for relevance on its first run, with a kappa of −0.04.
 
 **Correct action**: 2–3 annotators, 20–50 responses, Cohen's kappa (not raw agreement), gate at 0.6, and fix the judge by adding app context, sharpening dimensions, and adding a *few* worked examples.
 

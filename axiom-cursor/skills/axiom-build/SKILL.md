@@ -279,7 +279,7 @@ This router invokes specialized skills based on the specific issue:
 - Setting up CI/CD code signing (GitHub Actions, fastlane match)
 - Certificate expired or revoked
 
-**Why code-signing**: Code signing errors are NEVER code bugs — they are 100% configuration (certificates, profiles, entitlements, keychains). Diagnosing with CLI tools takes 5 minutes vs hours of guessing.
+**Why code-signing**: Code signing errors don't come from your Swift code. They come from configuration: certificates, profiles, entitlements, keychains, or a build phase that changes the bundle after signing. CLI tools show which one.
 
 **Invoke**: See axiom-security (skills/code-signing.md) (workflows) or See axiom-security (skills/code-signing-diag.md) (troubleshooting)
 
@@ -312,9 +312,9 @@ This router invokes specialized skills based on the specific issue:
 | "Let me just clean the build folder" | Clean builds mask the real issue. xcode-debugging finds the root cause. |
 | "It's just an SPM issue, I'll fix Package.swift" | SPM conflicts cascade. spm-conflict-resolver analyzes the full dependency graph. |
 | "The simulator is just slow today" | Simulator issues indicate environment corruption. xcode-debugging checks systematically. |
-| "I'll skip environment checks, it compiles locally" | The checks take a few minutes; debugging code for an environment problem can take hours. |
+| "I'll skip environment checks, it compiles locally" | The checks are quick, and no code change fixes an environment problem. |
 | "I'll read the crash report more carefully instead of reproducing" | Crash reports show WHAT crashed, not WHY. Reproducing in LLDB with breakpoints reveals the actual state. `skills/lldb.md` has the workflow. |
-| "I know my certificate is fine, let me check the code" | Code signing errors are NEVER code bugs. 100% configuration. code-signing diagnoses with CLI in 5 min. |
+| "I know my certificate is fine, let me check the code" | Code signing errors come from configuration, not your Swift code. code-signing shows which part with CLI tools. |
 | "I can't see what the app is logging without Xcode" | xclog captures print() + os_log from the simulator. Structured JSON output with level, subsystem, category. `/axiom-console`. |
 
 ## When NOT to Use (Conflict Resolution)

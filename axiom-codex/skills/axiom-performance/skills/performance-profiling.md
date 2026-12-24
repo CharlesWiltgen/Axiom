@@ -183,9 +183,7 @@ MyViewController.viewDidLoad() – 500ms (40% of total)
    - 500ms on main thread = UI stall, user sees it
    - Under 16ms on main thread per frame = smooth UI (60fps; under 8ms at 120Hz)
 
-**Time cost**: 5 min (read results) + 2 min (drill down) = **7 minutes to understand**
-
-**Cost of guessing**: 2 hours optimizing wrong function + 1 hour realizing it didn't help + back to square one = **3+ hours wasted**
+**Cost of guessing**: you optimize the wrong function, find it didn't help, and are back to square one.
 
 ---
 
@@ -225,10 +223,10 @@ Under "Statistics":
 - Sort by "Persistent" (objects still alive)
 - Look for surprisingly large object counts:
   ```
-  UIImage: 500 instances (300MB) – Should be <50 for normal app
-  NSString: 50000 instances – Should be <1000
-  CustomDataModel: 10000 instances – Should be <100
+  UIImage: 500 instances (300MB) – how many images are on screen?
+  CustomDataModel: 10000 instances – how many rows did you load?
   ```
+- Compare each count with what the current screen needs; there is no universal limit
 
 ### Common Mistakes & Fixes
 
@@ -283,10 +281,8 @@ Under "Statistics":
 **The temptation**: "Delete caching, reduce object creation, optimize data structures"
 
 **The reality**: Is 500MB actually large?
-- iPhone 14 Pro has 6GB RAM
-- Instagram uses 400-600MB on load
-- Photos app uses 500MB+ when browsing large library
-- 500MB might be completely normal
+- It depends on the device's memory limit for your app and on what's loaded (full-size images and video add up fast)
+- A high but stable footprint isn't a leak; one that keeps growing might be
 
 **What to do instead**:
 
@@ -313,9 +309,7 @@ Under "Statistics":
    - Return to app (from background)
    - Check memory at each step
 
-**Time cost**: 5 min (launch Allocations) + 3 min (record app usage) + 2 min (analyze) = **10 minutes**
-
-**Cost of guessing**: Delete caching to "reduce memory" → app reloads data every screen → slower app → users complain → revert changes = **2+ hours wasted**
+**Cost of guessing**: Delete caching to "reduce memory" → app reloads data every screen → slower app → users complain → revert changes
 
 ---
 
@@ -441,7 +435,7 @@ let allTracks = try context.fetch(request)  // Just references
 
 **The temptation**: "The schema is wrong, I need to restructure everything"
 
-**The reality**: 99% of "slow Core Data" is due to:
+**The reality**: Rule these out before you blame the schema:
 - ❌ Missing indexes
 - ❌ N+1 query problem
 - ❌ Fetching too much data at once
@@ -451,30 +445,28 @@ Redesigning the schema is the LAST thing to try.
 
 **What to do instead**:
 
-1. **Enable SQL debugging** (2 min)
+1. **Enable SQL debugging**
    - Add `-com.apple.CoreData.SQLDebug 1` launch argument
    - Watch what queries execute
 
-2. **Look for N+1 pattern** (3 min)
+2. **Look for N+1 pattern**
    - Fetching 100 objects, then individual queries for related data?
    - Add relationship prefetching
 
-3. **Add indexes if needed** (5 min)
+3. **Add indexes if needed**
    - `@NSManaged var artist: String` with frequent filtering?
    - Add a fetch index on `artist` in the model editor (`NSFetchIndexDescription`); in SwiftData, `#Index<Track>([\.artist])`
 
-4. **Test improvement** (2 min)
+4. **Test improvement**
    - Re-run the same action
    - Compare query count and total time
    - If 10x faster, you're done
    - If still slow, go to step 5
 
-5. **Only THEN consider schema changes** (30+ min)
-   - But you probably won't get here
+5. **Only THEN consider schema changes**
+   - Only if the query log and indexes don't explain the time
 
-**Time cost**: 12 minutes to diagnose + fix = **12 minutes**
-
-**Cost of schema redesign**: 8 hours design + 4 hours migration + 2 hours testing + 1 hour rollback = **15 hours total**
+**Cost of schema redesign**: a new design, a migration to write and test, and existing users' data at risk, all for a problem an index might have fixed.
 
 ---
 
@@ -664,8 +656,6 @@ func cacheHit(for key: String) {
    - If range is 150-280ms, assume 280ms is real
    - Optimize for worst case
 
-**Time cost**: 10 min (run profiler 3x) + 2 min (interpret) = **12 minutes**
-
 **Cost of ignoring variance**: Miss intermittent performance issue → users see occasional freezes → bad reviews
 
 ---
@@ -707,9 +697,7 @@ Action: Optimize JSON decoding (not memory)
    - Normal memory: No user impact
    - → Fix JSON parsing
 
-**Time cost**: 5 min (analyze both results) = **5 minutes**
-
-**Cost of fixing wrong problem**: Spend 4 hours optimizing memory that's fine → no improvement to user experience
+**Cost of fixing wrong problem**: Optimize memory that's fine → no improvement to user experience
 
 ---
 
@@ -722,32 +710,28 @@ Action: Optimize JSON decoding (not memory)
 - "I don't have time to profile properly, ship as-is"
 - "One quick run will tell me if it's fine"
 
-**The reality**: Profiling takes 15-20 minutes total. That's 1% of your remaining time.
+**The reality**: You need one recording of the critical path, not a full audit. That fits in the time you have.
 
 **What to do instead**:
 
-1. **Profile the critical path** (3 min)
+1. **Profile the critical path**
    - What users do most (load list, scroll, search)
    - Not the entire app, just the slow part
 
-2. **Record one proper run** (5 min)
+2. **Record one proper run**
    - Cold cache first time
    - Warm cache second time
    - Use warm cache results
 
-3. **Interpret quickly** (5 min)
+3. **Interpret quickly**
    - Time Profiler: Any >100ms on main thread? (If no, fine)
    - Allocations: Any memory growing? (If no, fine)
 
-4. **Ship with confidence** (2 min)
+4. **Ship with confidence**
    - If results are acceptable, ship
-   - If not, you have 90 minutes to fix or delay
+   - If not, you know before the deadline and can fix or delay
 
-**Time cost**: 15 min profiling + 5 min analysis = **20 minutes**
-
-**Cost of not profiling**: Ship with unknown performance → Users hit slowness → Bad reviews → Emergency hotfix 2 weeks later
-
-**Math**: 20 minutes of profiling now << 2+ weeks of post-launch support
+**Cost of not profiling**: Ship with unknown performance → Users hit slowness → Bad reviews → Emergency hotfix
 
 ---
 

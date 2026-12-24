@@ -47,13 +47,11 @@ Need Combine integration?
 
 ## Part 2: RunLoop Mode Gotcha
 
-Timer stops firing during scrolling. This is the single most common timer bug in iOS development.
+A timer added in the default run loop mode stops firing during scrolling.
 
 ### Why It Happens
 
 `Timer.scheduledTimer` adds the timer to the current RunLoop in `.default` mode. When the user scrolls (UIScrollView, SwiftUI ScrollView, List), the RunLoop switches to `.tracking` mode. The timer doesn't fire in `.tracking` mode because it was only registered for `.default`.
-
-**Time cost**: Timer mysteriously stops during scroll → 30+ min debugging if you don't know about RunLoop modes.
 
 ### ❌ Broken — Timer stops during scrolling
 
@@ -444,10 +442,10 @@ A plain non-`Sendable` class can't use this block: the compiler rejects the hand
 
 ## Part 6: Anti-Patterns
 
-| Anti-Pattern | Time Cost | Fix |
+| Anti-Pattern | Consequence | Fix |
 |---|---|---|
-| Timer in `.default` RunLoop mode | 30+ min debugging scroll freeze | Use `.common` mode |
-| No state tracking on DispatchSourceTimer | libdispatch trap (EXC_BREAKPOINT on arm64), hours to diagnose | Use SafeDispatchTimer wrapper |
+| Timer in `.default` RunLoop mode | Timer stops while the user scrolls | Use `.common` mode |
+| No state tracking on DispatchSourceTimer | libdispatch trap (EXC_BREAKPOINT on arm64) | Use SafeDispatchTimer wrapper |
 | Releasing a suspended source (including after `cancel()`) | Production crash — `Release of a suspended object` | `resume()` before the last reference goes away |
 | Timer on `.global()` queue | Race conditions with the rest of your code | Dedicated serial queue |
 | Force-unwrapping timer | Crash if timer already cancelled | Optional check or state enum |
@@ -469,9 +467,9 @@ A plain non-`Sendable` class can't use this block: the compiler rejects the hand
 
 **Expected with skill**: Choose Timer for simple UI updates — but add it to `.common` RunLoop mode so it survives scrolling. Only reach for DispatchSourceTimer when you need precision, background execution, or a custom queue.
 
-**Anti-pattern without skill**: Using `Timer.scheduledTimer` with default `.default` mode → timer stops during scrolling → user reports "progress bar freezes when I scroll" → 30+ min debugging.
+**Anti-pattern without skill**: Using `Timer.scheduledTimer` with default `.default` mode → timer stops during scrolling → user reports "progress bar freezes when I scroll".
 
-**Pushback template**: "Timer is the right choice for a UI update, but we need to add it to `.common` RunLoop mode. Without that, the timer stops every time the user scrolls. It's a 2-line change that prevents a guaranteed bug report."
+**Pushback template**: "Timer is the right choice for a UI update, but we need to add it to `.common` RunLoop mode. Without that, the timer stops every time the user scrolls. It's a small change that prevents a bug users will see."
 
 ---
 
@@ -485,7 +483,7 @@ A plain non-`Sendable` class can't use this block: the compiler rejects the hand
 
 **Anti-pattern without skill**: Shipping without fix → crash count grows with user count → App Review can reject under Guideline 2.1 if a reviewer hits it.
 
-**Pushback template**: "This crash is deterministic — it happens every time the timer is in a specific state. The 'intermittent' part is just the timing of when that state occurs. SafeDispatchTimer is a drop-in replacement that eliminates all 4 crash patterns. It's a 15-minute fix that prevents a production crash."
+**Pushback template**: "This crash is deterministic — it happens every time the timer is in a specific state. The 'intermittent' part is just the timing of when that state occurs. SafeDispatchTimer is a drop-in replacement that eliminates all 4 crash patterns. Adopting it prevents a production crash."
 
 ---
 

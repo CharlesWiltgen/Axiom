@@ -11,7 +11,7 @@ Systematic App Store rejection diagnosis and remediation. 9 diagnostic patterns 
 
 **Core principle** Most App Store rejections fall into well-known categories. Reading the rejection message carefully and mapping to the correct guideline prevents fixing the wrong thing and getting rejected again for the same reason.
 
-Skimming the rejection message, assuming the cause, and "fixing" something that wasn't the problem costs a full review cycle each time. This skill provides systematic diagnosis from rejection message to targeted fix. Fix times in this file are planning estimates, not Apple figures.
+Skimming the rejection message, assuming the cause, and "fixing" something that wasn't the problem costs a full review cycle each time. This skill provides systematic diagnosis from rejection message to targeted fix.
 
 ## Red Flags — Suspect Submission Issue
 
@@ -164,8 +164,6 @@ Before proceeding to a pattern:
 
 ### Pattern 1: Guideline 2.1 — App Completeness
 
-**Time cost** 3-7 days per rejection cycle (estimate: fix, resubmit, and re-review)
-
 #### First step for crash rejections — get the reviewer's log, do not guess
 
 When the rejection is a crash, the reviewer's actual crash log is the diagnosis. Pull it before forming any theory:
@@ -249,7 +247,7 @@ Text("Welcome to YourApp. Get started by creating your first project.")
 
 ### Pattern 2: Guideline 2.3 — Metadata Issues
 
-**Time cost** 1-3 days (metadata fix, no build needed)
+**Scope** Metadata fix, no new build needed
 
 #### Symptom
 - "Metadata Rejected" — no code change required
@@ -300,7 +298,7 @@ Update metadata directly in App Store Connect, then reply to App Review's messag
 
 ### Pattern 3: Guideline 5.1 — Privacy Violations
 
-**Time cost** 3-10 days (code + manifest + policy changes)
+**Scope** Code, manifest and policy changes
 
 #### Symptom
 - Rejection citing privacy policy, data collection, purpose strings, or tracking
@@ -420,8 +418,6 @@ func requestTrackingPermission() {
 
 ### Pattern 4: Guideline 4.8 — Missing Sign in with Apple
 
-**Time cost** 3-7 days (implementation + resubmit)
-
 #### Symptom
 - Rejection citing Guideline 4.8
 - App has third-party login but no Sign in with Apple (SIWA)
@@ -521,7 +517,7 @@ func checkCredentialState() {
 
 ### Pattern 5: Guideline 3.x — Business/Monetization
 
-**Time cost** 3-14 days (may require architectural changes)
+**Scope** May require architectural changes
 
 #### Symptom
 - Rejection citing business guidelines
@@ -623,7 +619,7 @@ struct LootBoxView: View {
 
 ### Pattern 6: Invalid Binary or Failed Upload — Technical Gates
 
-**Time cost** 1-3 days (build configuration fix)
+**Scope** Build configuration fix
 
 #### Symptom
 - "Invalid Binary" status with no specific guideline
@@ -660,7 +656,8 @@ security cms -D -i embedded.mobileprovision 2>/dev/null | grep -A1 ExpirationDat
 
 # 5. Check for private API usage
 # Xcode: Product → Archive → Distribute App → Validate App
-# This catches most private API issues before submission
+# This runs Apple's initial automated checks before upload; a pass doesn't rule out a
+# private API rejection
 ```
 
 #### Fix
@@ -709,8 +706,6 @@ security cms -D -i embedded.mobileprovision 2>/dev/null | grep -A1 ExpirationDat
 ---
 
 ### Pattern 7: Appeal Process
-
-**Time to resolve** 3-14 days
 
 #### When to use
 - You genuinely believe the reviewer misunderstood your app
@@ -800,7 +795,7 @@ If appeal is denied:
 
 > Patterns 8-9 address subjective rejections where the fix is demonstrating value or compliance, not changing code.
 
-**Time to resolve** 1-4 weeks (requires app changes, not just metadata)
+**Scope** Requires app changes, not just metadata
 
 #### What each guideline covers
 
@@ -843,12 +838,12 @@ Is the rejection valid? (be honest)
       Include: feature list, screenshots of each major screen, video demo
 ```
 
-#### Evidence checklist — what satisfies reviewers
+#### Evidence checklist
 
 **For 4.2 (Minimum Functionality)** — demonstrate native value:
 
 ```
-Features that prove native value:
+Examples of native value (not a list Apple publishes):
 ☐ Offline functionality (data available without network)
 ☐ Push notifications with meaningful triggers
 ☐ Device API usage (camera, location, sensors, HealthKit)
@@ -908,7 +903,7 @@ Demo credentials: [username] / [password]"
 
 ### Pattern 9: Guideline 1.x — Safety: Content / UGC / Kids
 
-**Time to resolve** 1-3 weeks (requires moderation infrastructure or content changes)
+**Scope** Requires moderation infrastructure or content changes
 
 #### What each guideline covers
 
@@ -1042,22 +1037,22 @@ Privacy policy updated at [URL].
 - Test the block flow: block a user, verify their content is hidden immediately
 - For Kids: tap every link and purchase path and confirm each sits behind the parental gate
 - For Kids: run `grep -rlia "firebase\|facebook\|google\|admob" YourApp.app` on the built bundle, adding the names of any other SDKs you use; it lists matching files, embedded frameworks included (keep `-a`: some greps skip binaries without it)
-- Have someone unfamiliar with the app try to find the report/block buttons — if they can't find them in 5 seconds, they're not prominent enough
+- Have someone unfamiliar with the app try to find the report/block buttons — if they have to hunt, make them more prominent
 
 ---
 
 ## Quick Reference Table
 
-| Rejection Type | Likely Cause | First Check | Pattern | Typical Fix Time |
-|---|---|---|---|---|
-| Guideline 2.1 | Crashes/placeholders | Test on device, search placeholders | 1 | 1-3 days |
-| Guideline 2.3 | Metadata mismatch | Compare screenshots to app | 2 | 1 day (no build) |
-| Guideline 5.1 | Privacy gaps | Check policy + manifest + purpose strings | 3 | 2-5 days |
-| Guideline 4.8 | No equivalent private login option | Check for third-party login | 4 | 3-5 days |
-| Guideline 3.x | Payment method | Review IAP flows | 5 | 3-14 days |
-| Invalid Binary / Failed upload | Technical gate | Check SDK, manifest, signing | 6 | 1-2 days |
-| Guideline 1.x | Safety/content/UGC | Check UGC moderation + Kids compliance | 9 | 1-3 weeks |
-| Guideline 4.2/4.3 | Thin app/spam | Audit native features + app uniqueness | 8 | 1-4 weeks |
+| Rejection Type | Likely Cause | First Check | Pattern |
+|---|---|---|---|
+| Guideline 2.1 | Crashes/placeholders | Test on device, search placeholders | 1 |
+| Guideline 2.3 | Metadata mismatch | Compare screenshots to app (fix needs no new build) | 2 |
+| Guideline 5.1 | Privacy gaps | Check policy + manifest + purpose strings | 3 |
+| Guideline 4.8 | No equivalent private login option | Check for third-party login | 4 |
+| Guideline 3.x | Payment method | Review IAP flows | 5 |
+| Invalid Binary / Failed upload | Technical gate | Check SDK, manifest, signing | 6 |
+| Guideline 1.x | Safety/content/UGC | Check UGC moderation + Kids compliance | 9 |
+| Guideline 4.2/4.3 | Thin app/spam | Audit native features + app uniqueness | 8 |
 
 **Under deadline pressure?** Fix the cited issues, submit, then request expedited review (developer.apple.com/contact/app-store/?topic=expedite; granted as availability and demand allow). Never resubmit unchanged — Apple says it delays review and results in the same outcome (Pattern 7).
 
@@ -1204,7 +1199,7 @@ Run through this BEFORE every App Store submission to prevent rejections:
 ```
 App Completeness (2.1):
 ☐ Tested on latest shipping iOS version on physical device
-☐ Tested on at least 2 device sizes (iPhone SE, iPhone Pro Max), and on an iPad if the app runs on iPad (reviewers often test there)
+☐ Tested on at least 2 device sizes (iPhone SE, iPhone Pro Max), and on an iPad if the app runs on iPad
 ☐ No placeholder text (search: Lorem, TODO, FIXME, placeholder, sample)
 ☐ All URLs resolve (support URL, privacy policy, in-app links)
 ☐ Demo credentials provided if login required (non-expiring)

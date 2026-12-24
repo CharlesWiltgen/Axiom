@@ -7,7 +7,7 @@
 
 SwiftUI's navigation system handles complex navigation patterns reliably. If your navigation is failing, not responding, or behaving unexpectedly, the issue is almost always in how you're managing navigation state, not the framework itself.
 
-This skill provides systematic diagnostics to identify root causes in minutes, not hours.
+This skill provides systematic diagnostics to identify root causes.
 
 ## Red Flags — Suspect Navigation Issue
 
@@ -102,7 +102,7 @@ Before changing ANY code, identify ONE of these:
 
 ## Decision Tree
 
-Use this to reach the correct diagnostic pattern in 2 minutes:
+Use this to reach the correct diagnostic pattern:
 
 ```
 Navigation problem?
@@ -214,8 +214,6 @@ Before proceeding to a pattern:
 
 ### Pattern 1a: NavigationLink Outside NavigationStack
 
-**Time cost** 5-10 minutes
-
 #### Symptom
 - Tapping NavigationLink does nothing
 - No navigation occurs and nothing crashes. Check the console: SwiftUI's message for this case is "NavigationLink presenting a value must appear inside a NavigationStack, NavigationSplitView, or List with selection. Link will be disabled." If it says "…no matching navigationDestination declaration visible from the location of the link…" instead, the link can't find a destination (Pattern 1c)
@@ -269,8 +267,6 @@ struct ContentView: View {
 
 ### Pattern 1b: navigationDestination in Lazy Container
 
-**Time cost** 10-15 minutes
-
 #### Symptom
 - NavigationLink tap does nothing OR works intermittently
 - `path.append` of the same type can show only a yellow warning triangle (Pattern 5b)
@@ -314,8 +310,6 @@ ScrollView {
 
 ### Pattern 1c: Type Registration Mismatch
 
-**Time cost** 10 minutes
-
 #### Symptom
 - Navigation tap does nothing
 - No matching navigationDestination for the value type
@@ -358,8 +352,6 @@ NavigationLink(recipe.name, value: recipe.id)  // Recipe.ID
 ---
 
 ### Pattern 2a: NavigationPath Recreated Every Render
-
-**Time cost** 15-20 minutes
 
 #### Symptom
 - Navigation pushes then immediately pops back
@@ -427,8 +419,6 @@ struct ContentView: View {
 
 ### Pattern 2d: Path Modified Off MainActor
 
-**Time cost** 10-15 minutes
-
 #### Symptom
 - Navigation works sometimes, fails others
 - In Swift 6 mode without Approachable Concurrency, "risks causing data races" errors where a view calls the router; Swift 5 mode reports nothing unless Strict Concurrency Checking is Complete
@@ -481,8 +471,6 @@ From work that is already off the main actor, hop with `await router.navigate(to
 ---
 
 ### Pattern 3a: Deep Link Lost on Cold Start
-
-**Time cost** 15-20 minutes
 
 #### Symptom
 - Deep link URL received (onOpenURL fires)
@@ -538,8 +526,6 @@ The same queue works for a link that must wait for sign-in.
 
 ### Pattern 3c: Deep Link Path Construction Order
 
-**Time cost** 10-15 minutes
-
 #### Symptom
 - Deep link navigates but to wrong screen
 - Shows intermediate screen instead of final destination
@@ -585,8 +571,6 @@ path = newPath
 ---
 
 ### Pattern 4a: Shared NavigationStack Across Tabs
-
-**Time cost** 15-20 minutes
 
 #### Symptom
 - Navigate in Tab A, switch to Tab B
@@ -654,8 +638,6 @@ struct HomeTab: View {
 
 ### Pattern 4b: No State Persistence on Background
 
-**Time cost** 15-20 minutes
-
 #### Symptom
 - Navigate to screen, background app
 - Kill app or wait for system to terminate
@@ -720,8 +702,6 @@ class NavigationModel: ObservableObject {
 ---
 
 ### Pattern 4e: Tab(role: .search) Morph Broken on First Activation (iOS 26.0)
-
-**Time cost** 30-60 minutes (bisection-driven without this pattern)
 
 **Scope** Reproduced on iOS 26.0, not on 26.5 or 27.3, where the code below morphs correctly. Apply the fix only if you see the symptom.
 
@@ -850,8 +830,6 @@ Avoid these inside a `Tab(role: .search)` TabView's subtree:
 
 ### Pattern 5b: Missing navigationDestination Registration
 
-**Time cost** 10-15 minutes
-
 #### Symptom
 - `path.append` of an unregistered type pushes a screen showing only a yellow warning triangle, with no crash
 - A `NavigationLink(value:)` for an unregistered type does nothing, and SwiftUI logs "A NavigationLink is presenting a value of type … but there is no matching navigationDestination declaration visible from the location of the link. The link cannot be activated."
@@ -908,8 +886,6 @@ enum AppRoute: Hashable {
 ---
 
 ### Pattern 5c: State Restoration Decode Crash
-
-**Time cost** 15-20 minutes
 
 #### Symptom
 - Crash on app launch
@@ -994,12 +970,12 @@ class NavigationModel: ObservableObject, Codable {
 #### Rationalization traps (DO NOT fall into these)
 
 1. *"It's an iOS bug, wait for Apple to fix"*
-   - If 80% of users work fine, it's not iOS
-   - Apple's apps use same NavigationStack
-   - Your code has an edge case exposed by iOS changes
+   - Most users on the new release aren't affected, so look for what's different in your code first
+   - An iOS update often exposes an edge case in app code
+   - Even if it is an iOS bug, your users need a workaround now
 
 2. *"Let's wrap UINavigationController"*
-   - 2-3 week rewrite
+   - A rewrite in the middle of an outage
    - Lose SwiftUI state management
    - UIKit has its own changes in the new release
    - Doesn't address root cause
@@ -1021,7 +997,7 @@ You have 2 hours to provide CTO with:
 2. Fix timeline
 3. Workaround for affected users
 
-#### Step 1: Identify Pattern (30 minutes)
+#### Step 1: Identify Pattern
 
 ```swift
 // Release build with diagnostic logging (only the logging is conditional)
@@ -1040,14 +1016,14 @@ NavigationStack(path: $path) {
 // - No path changes at all → Link outside the stack, or no matching destination visible to it
 ```
 
-#### Step 2: Cross-Reference with the Release's Changes (15 minutes)
+#### Step 2: Cross-Reference with the Release's Changes
 
 ```swift
 // OS changes that expose latent navigation bugs:
 // 1. Different update and lifecycle timing
 // 2. Changes to view identity in TabView
 
-// Most common post-update issue:
+// Typical post-update issue:
 // Code that worked by accident now fails
 
 // Check: Any path modifications in async methods of a type without @MainActor?
@@ -1065,7 +1041,7 @@ class DeepLinkHandler: ObservableObject {
 }
 ```
 
-#### Step 3: Apply Targeted Fix (30 minutes)
+#### Step 3: Apply Targeted Fix
 
 ```swift
 // Root cause found: NavigationPath modified from async context
@@ -1095,7 +1071,7 @@ class Router {
 }
 ```
 
-#### Step 4: Validate and Deploy (45 minutes)
+#### Step 4: Validate and Deploy
 
 ```swift
 // 1. Test on the previous iOS release — still works
@@ -1109,7 +1085,7 @@ class Router {
 
 #### Professional Communication Templates
 
-#### To CTO (45 minutes after starting)
+#### To CTO
 ```
 Root cause identified: Navigation code wasn't properly isolated
 to the main thread. The new iOS release's timing exposes the race.
@@ -1119,12 +1095,12 @@ Already tested on the previous iOS release (no regression) and the new one (fixe
 
 Timeline:
 - Fix ready: Now
-- QA validation: 1 hour
+- QA validation: [your estimate]
 - App Store submission: Today
 - Available to users: after App Review (expedited review requested; Apple typically reviews at least 90% of submissions in under 48 hours)
 
-Workaround for affected users: Force quit and relaunch app
-often clears the issue temporarily.
+Workaround for affected users: Force quitting and relaunching the
+app may clear the issue until it happens again.
 ```
 
 #### To Engineering Team
@@ -1151,8 +1127,6 @@ Testing needed:
 ---
 
 ## Pattern 6: NavigationSplitView Platform Issues
-
-**Time cost** 10-20 minutes
 
 NavigationSplitView adapts automatically between compact (iPhone) and regular (iPad) size classes. Most issues arise because developers test only on iPhone, where it collapses to a NavigationStack.
 
@@ -1262,24 +1236,24 @@ Set the selection, let that update finish, then set the path. `skills/nav.md` Pa
 
 ## Quick Reference Table
 
-| Symptom | Likely Cause | First Check | Pattern | Fix Time |
-|---------|--------------|-------------|---------|----------|
-| Link tap does nothing | Link outside stack, or no matching destination | Console message, then view hierarchy | 1a-1c | 5-15 min |
-| Intermittent navigation failure | Destination in lazy container | Destination placement | 1b | 10-15 min |
-| Works for some types, not others | Type mismatch | Print type(of:) | 1c | 10 min |
-| Push then immediate pop | Path recreated | @State location | 2a | 15-20 min |
-| Random unexpected pops | External path modification | Add logging | 2a | 15-20 min |
-| Works from a view, fails from a type without @MainActor | Threading issue | Check @MainActor | 2d | 10-15 min |
-| Deep link doesn't navigate | Not on MainActor | Thread check | 2d | 15-20 min |
-| Deep link from cold start fails | Handler needs data that hasn't loaded | Log the handler's early returns | 3a | 15-20 min |
-| Deep link shows wrong screen | Path order wrong | Print path contents | 3c | 10-15 min |
-| State lost on tab switch | Shared NavigationStack | Check Tab structure | 4a | 15-20 min |
-| State lost on background | No persistence | Add SceneStorage | 4b | 20-25 min |
-| Crash on launch (decode) | Force unwrap decode | Error handling | 5c | 15-20 min |
-| Pushed screen shows a yellow warning triangle (no crash) | Missing registration | List all types | 5b | 10-15 min |
-| Sidebar missing on iPad | columnVisibility | Check binding | 6a | 10-15 min |
-| Blank detail on iPad | No default detail | Add ContentUnavailableView | 6b | 10 min |
-| Works iPhone, broken iPad | Platform adaptation | Test both size classes | 6c | 15-20 min |
+| Symptom | Likely Cause | First Check | Pattern |
+|---------|--------------|-------------|---------|
+| Link tap does nothing | Link outside stack, or no matching destination | Console message, then view hierarchy | 1a-1c |
+| Intermittent navigation failure | Destination in lazy container | Destination placement | 1b |
+| Works for some types, not others | Type mismatch | Print type(of:) | 1c |
+| Push then immediate pop | Path recreated | @State location | 2a |
+| Random unexpected pops | External path modification | Add logging | 2a |
+| Works from a view, fails from a type without @MainActor | Threading issue | Check @MainActor | 2d |
+| Deep link doesn't navigate | Not on MainActor | Thread check | 2d |
+| Deep link from cold start fails | Handler needs data that hasn't loaded | Log the handler's early returns | 3a |
+| Deep link shows wrong screen | Path order wrong | Print path contents | 3c |
+| State lost on tab switch | Shared NavigationStack | Check Tab structure | 4a |
+| State lost on background | No persistence | Add SceneStorage | 4b |
+| Crash on launch (decode) | Force unwrap decode | Error handling | 5c |
+| Pushed screen shows a yellow warning triangle (no crash) | Missing registration | List all types | 5b |
+| Sidebar missing on iPad | columnVisibility | Check binding | 6a |
+| Blank detail on iPad | No default detail | Add ContentUnavailableView | 6b |
+| Works iPhone, broken iPad | Platform adaptation | Test both size classes | 6c |
 
 ---
 

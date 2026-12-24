@@ -344,12 +344,12 @@ These feel safe because they come from experience. **But if the diagnosis is wro
 
 ### Red Flags — STOP Before Acting
 
-If you hear ANY of these, pause 5 minutes before executing:
+If you hear ANY of these, pause before executing:
 
 - ❌ **"This smells like..."** (pattern-matching, not diagnosis)
 - ❌ **"Just..."** (underestimating complexity)
 - ❌ **"This usually fixes it"** (worked once ≠ works always)
-- ❌ **"You have plenty of time"** (overconfidence about 24-hour turnaround)
+- ❌ **"You have plenty of time"** (App Review typically takes under 48 hours for at least 90% of submissions, but not for all of them)
 - ❌ **"This is safe"** (regenerating lock files CAN break things)
 
 **Your brain under pressure** Trusts these phrases because they sound confident. Doesn't ask "but do they have evidence THIS is the root cause?"
@@ -361,7 +361,7 @@ When someone senior suggests a fix under time pressure:
 #### Step 1: Ask (Don't argue)
 ```
 "I understand the pressure. Before we regenerate lock files,
-can we spend 5 minutes comparing the broken build to our
+can we compare the broken build to our
 working build? I want to know what we're fixing."
 ```
 
@@ -373,19 +373,18 @@ working build? I want to know what we're fixing."
 #### Step 3: Document the Gamble
 ```
 If we try "pod install":
-- Time to execute: 10 minutes
-- Time to learn it failed: about 24 hours (next review cycle, estimate)
-- Remaining time if it fails: 6 days
-- Alternative: Spend 1-2 hours diagnosing first
+- When we learn it failed: after another App Review cycle
+- Time left before the deadline if it fails: [fill in]
+- Alternative: diagnose before resubmitting
 
-Cost of being wrong with quick fix: High
-Cost of spending 1 hour on diagnosis: Low
+Cost of being wrong with quick fix: a whole review cycle
+Cost of diagnosing first: the time to compare two builds
 ```
 
 #### Step 4: Push Back Professionally
 ```
-"I want to move fast too. A 1-hour diagnosis now means we
-won't waste another 24-hour cycle. Let's document what we're
+"I want to move fast too. Diagnosing now means we
+won't waste another review cycle. Let's document what we're
 testing before we submit."
 ```
 
@@ -402,8 +401,8 @@ testing before we submit."
 **Senior says** "Regenerate lock file and resubmit (7 days buffer)"
 
 #### What you do
-1. ❌ WRONG: Execute immediately, fail after 24 hours, now 6 days left
-2. ✅ RIGHT: Spend 1 hour comparing builds first
+1. ❌ WRONG: Execute immediately, and find out it failed after another review cycle
+2. ✅ RIGHT: Compare the two builds first
 
 #### Comparison checklist
 ```
@@ -424,7 +423,7 @@ Archive that was rejected:
 - If versions match: Lock file isn't the issue. Skip the quick fix.
 - If versions differ: Now you understand what to fix.
 
-**Time saved** 24 hours of wasted iteration.
+**What it saves** A review cycle spent on a guess.
 
 ### When to Trust Quick Fixes (Rare)
 
@@ -433,7 +432,7 @@ Quick fixes are safe ONLY when:
 - [ ] You've seen this EXACT error before (not "similar")
 - [ ] You know the root cause (not "this usually works")
 - [ ] You can reproduce it locally (so you know if fix worked)
-- [ ] You have >48 hours buffer (so failure costs less)
+- [ ] You have time for another review cycle if it fails
 - [ ] You documented the fix in case you need to explain it later
 
 #### In production crises, NONE of these are usually true.
@@ -533,13 +532,13 @@ xcodebuild -showBuildSettings  # Show all build settings
 ## Real-World Impact
 
 **Before** (trial-and-error with dependencies):
-- Dependency issue: hours of debugging
+- Dependency issue: guess, change, rebuild, repeat
 - Clean builds not run consistently
 - Version conflicts surprise team
 - CI failures from dependency mismatches
 
 **After** (systematic dependency management):
-- Dependency issue: minutes (check lockfile → resolve)
+- Dependency issue: check lockfile → resolve
 - Clean builds mandatory after dep changes
 - Explicit version constraints prevent surprises
 - CI matches local builds (committed lockfiles)

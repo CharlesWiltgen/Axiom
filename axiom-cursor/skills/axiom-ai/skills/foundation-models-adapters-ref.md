@@ -45,7 +45,7 @@ Use this reference when:
 
 - **Mac**: Apple Silicon (M1 or later) with **≥32 GB unified memory**. Mac Studio and Mac Pro recommended for longer training runs.
 - **Linux GPU**: CUDA-capable machine; specific GPU memory requirements depend on adapter rank and batch size. Apple's docs do not pin a minimum.
-- **Storage**: ≥100 GB free for toolkit assets, dataset, checkpoints, and exported adapter packs.
+- **Storage**: leave room for toolkit assets, the dataset, every checkpoint, and exported adapter packs.
 
 ### Software requirements
 
@@ -174,9 +174,9 @@ python -m examples.train_adapter \
 |------|------|-------|
 | `--train-data` | path | JSONL file of training conversations |
 | `--eval-data` | path | JSONL file of held-out eval conversations (optional but strongly recommended) |
-| `--epochs` | int | Typical range: 2-5. More epochs increase overfitting risk on small datasets. |
+| `--epochs` | int | Apple's example uses 5; more epochs increase overfitting risk on small datasets, so watch the eval loss. |
 | `--learning-rate` | float | Apple's example uses `1e-3`; tune per use case |
-| `--batch-size` | int | Limited by GPU memory; 4-16 on 32 GB Macs |
+| `--batch-size` | int | Limited by memory; Apple's example uses 4. Lower it if training runs out of memory. |
 | `--checkpoint-dir` | path | Where periodic checkpoints are written |
 
 ### LoRA architecture
@@ -329,7 +329,6 @@ Required for **deployment** of apps that load custom adapters. Training and loca
 1. Account Holder (not just any team member) requests the entitlement from Apple via the developer portal
 2. Apple reviews the request and grants the entitlement to the Account Holder's team
 3. Provisioning profiles for apps that load adapters must include the entitlement
-4. App Review verifies the entitlement is wired correctly
 
 **Entitlement key**:
 
@@ -338,7 +337,7 @@ Required for **deployment** of apps that load custom adapters. Training and loca
 <true/>
 ```
 
-Without the entitlement, the runtime `SystemLanguageModel.Adapter` initializers throw at app launch on production builds.
+Because local testing works without it, a missing entitlement first shows up in a distributed build: see `axiom-ai (skills/foundation-models-adapters-diag.md)` Pattern 4.
 
 ---
 

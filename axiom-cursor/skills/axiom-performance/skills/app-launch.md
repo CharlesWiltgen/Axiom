@@ -8,7 +8,7 @@ This skill owns the launch-specific workflow. It cross-links — does not duplic
 
 | Symptom | This skill applies |
 |---|---|
-| App takes >1 s (new device) or >2 s (old device) to show its first screen | Yes |
+| App takes noticeably longer than ~400 ms (the launch animation) to show its first screen | Yes |
 | Launch is fine on your phone, slow on users' older phones | Yes — measure on the oldest supported device |
 | First screen appears but is frozen for a moment before it responds | Yes — Phase 3 / extended launch |
 | Xcode Organizer "Launches" pane flags a regression | Yes |
@@ -95,7 +95,7 @@ digraph decide {
 
 You do **not** need a full Instruments pass to start — a code-review pass of the launch path is a legitimate first move:
 
-- **One App Launch trace for the pre-main split.** `DYLD_PRINT_STATISTICS` no longer exists (current dyld, including iOS 26's, does not recognize it, so setting it prints nothing); read pre-main from the App Launch template's lanes or the `dyld Activity` instrument instead. If pre-main is small (~100–200 ms), the problem is your code (Phase 2/3) — go to the next bullet. If it's large, the cause is framework count and/or `+load` work — that's usually *not* a safe same-night fix (file it for the next release) so pivot to Phase 2 anyway for the quick win.
+- **One App Launch trace for the pre-main split.** `DYLD_PRINT_STATISTICS` no longer exists (current dyld, including iOS 26's, does not recognize it, so setting it prints nothing); read pre-main from the App Launch template's lanes or the `dyld Activity` instrument instead. If pre-main is small (near the ~100 ms of fixed system work), the problem is your code (Phase 2/3) — go to the next bullet. If it's large, the cause is framework count and/or `+load` work — that's usually *not* a safe same-night fix (file it for the next release) so pivot to Phase 2 anyway for the quick win.
 - **Read the launch path directly:** `application(_:didFinishLaunchingWithOptions:)` / `scene(_:willConnectTo:options:)` / `App.init()` / `App.body` / root `viewDidLoad` / first `View.body`. Walk the "Fixes by Phase → Phase 2" list below as a checklist — analytics/SDK init, synchronous network, `SELECT *` at launch, `ModelContainer`/`@Query` setup, heavy view hierarchy, priority inversions.
 - **Bisect on a real device:** comment out SDK initializers one at a time, re-running the `XCTApplicationLaunchMetric` test after each.
 - **Verify the win** with the `XCTApplicationLaunchMetric` test (below), ideally on a real device — minutes, not an Instruments session.
@@ -112,7 +112,7 @@ Field devices are noisy; an unstable baseline tells you nothing. Before you meas
 - **Use fixed mock data sets** — ideally one small and one large; load only what the first screen needs.
 - **Pick a device set and stick to it** — include your oldest supported device; performance characteristics differ wildly from the newest.
 - **Measure warm launches** for consistency; measure cold launches separately when that's the case you care about.
-- **Profiling ≠ measuring.** Instruments adds overhead (a 6 ms phase can show 149 ms under the profiler). Profile to *find* the work; use `XCTApplicationLaunchMetric` to *measure* the real number.
+- **Profiling ≠ measuring.** Instruments adds overhead (in Apple's launch demo, a phase that used 6 ms of CPU time took 149 ms of wall-clock time under the profiler). Profile to *find* the work; use `XCTApplicationLaunchMetric` to *measure* the real number.
 
 ## Tools
 
@@ -207,7 +207,7 @@ Mergeable-library gotchas:
 ### Phase 2 — main → first frame
 
 - **Defer everything not needed for the first frame** out of `didFinishLaunchingWithOptions` / `scene(_:willConnectTo:)` / `App.init` / `App.body` / root `viewDidLoad` / first `View.body`: analytics SDK init, network sync (→ background queue or `BGTask`), non-view services (persistence, location) → init on first use.
-- **Load only first-screen data.** A table view shows ~10–20 cells; load those synchronously, fetch the rest in the background and update when done. Don't `SELECT *` at launch.
+- **Load only first-screen data.** A table view shows only the cells that fit on screen; load those synchronously, fetch the rest in the background and update when done. Don't `SELECT *` at launch.
 - **Watch SwiftData/Core Data stack cost.** Building a `ModelContainer` (or a Core Data stack) in `App.init()` and a `@Query` / `FetchRequest` on the root view both run on the launch path — keep store setup off the critical path where you can (migrations especially), scope `@Query` predicates/`fetchLimit` to what the first screen shows, and load the rest after first frame.
 - **Get GCD priorities right.** A user-interactive main thread waiting on a background-QoS queue is a priority inversion — it stalls launch. Use the correct concurrency primitive so priority propagates; offload heavy main-actor work (cross-link `axiom-concurrency`).
 - **Simplify the first view hierarchy** — flatten views, fewer Auto Layout constraints, lazily load views not visible at launch, avoid unnecessary custom `draw(_:)`.
@@ -220,7 +220,7 @@ Mergeable-library gotchas:
 
 ## Push-Notification Launch
 
-A notification tap is a launch entry path that arrives with a deep-link/action payload. Targets: **tap → first pixel ≈ 200 ms**, **tap → interactive content ≈ 1 s**.
+A notification tap is a launch entry path that arrives with a deep-link/action payload. The target is the same as for any launch: first frame within ~400 ms, interactive when the launch animation ends.
 
 - **Don't do heavy work in `UNUserNotificationCenterDelegate` handlers** (`didReceive`) — they run on the launch path. Resolve the deep link to a route, then render; defer network/database fetches until after the first pixel.
 - **Cache deep-link routing data** so resolving a payload to a destination is cheap.

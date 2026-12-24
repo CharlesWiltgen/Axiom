@@ -174,17 +174,18 @@ No new files, no YAML — markdown in, markdown out. The `scratch/` directory IS
 For CRITICAL and HIGH findings, agents should include an enhanced rating table:
 
 ```markdown
-| Finding | Urgency | Blast Radius | Fix Effort | ROI |
-|---------|---------|-------------|-----------|-----|
-| Dead-end after payment | Ship-blocker | All users | 30 min | Critical |
-| Missing empty state | Next release | Users who search | 15 min | High |
+| Finding | Urgency | Blast Radius | Fix Effort |
+|---------|---------|-------------|-----------|
+| Dead-end after payment | Ship-blocker | All users | Small |
+| Missing empty state | Next release | Specific flow (search) | Small |
 ```
 
 **Columns**:
 - **Urgency**: Ship-blocker / Next release / Backlog
 - **Blast Radius**: All users / Specific flow / Edge case
-- **Fix Effort**: Time estimate for the fix
-- **ROI**: Computed from urgency x blast radius / effort
+- **Fix Effort**: Small (the change stays in one view) / Medium (several views or state they share) / Large (restructured navigation or data flow)
+
+Sort by Urgency, then Blast Radius. Fix Effort helps with planning; it doesn't change the order.
 
 Individual agents adopt this format incrementally — no requirement to update all agents at once. The `ux-flow-auditor` uses this format natively. When updating other agents, prioritize those with high-stakes findings: `security-privacy-scanner`, `core-data-auditor`, `database-schema-auditor`, `concurrency-auditor`.
 

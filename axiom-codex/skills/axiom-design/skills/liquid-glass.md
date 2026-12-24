@@ -317,7 +317,7 @@ we'll need an expedited follow-up. I'm flagging this proactively."
 - You're offering a solution that preserves their vision in hero sections
 - You're documenting the decision (protects you post-launch)
 
-### Real-World Example: App Store Launch Blocker (36-Hour Deadline)
+### Example: App Store Launch Blocker (36-Hour Deadline)
 
 #### Scenario
 - 36 hours to launch
@@ -342,12 +342,6 @@ NavigationBar()
 // Demonstrate which screens pass/fail
 // Offer: Clear in hero sections, Regular elsewhere
 ```
-
-#### Result
-- 30-minute compromise demo
-- 90 minutes to implement changes
-- Launch on schedule with optimal legibility
-- No post-launch accessibility complaints
 
 ### When to Accept the Design Decision (Even If You Disagree)
 

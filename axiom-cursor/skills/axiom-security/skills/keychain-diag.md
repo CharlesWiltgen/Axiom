@@ -34,13 +34,13 @@ Symptoms that indicate keychain-specific issues:
 
 ## Anti-Rationalization
 
-| Rationalization | Why It Fails | Time Cost |
-|----------------|--------------|-----------|
-| "The wrapper handles it" | Wrappers hide uniqueness constraints. When errSecDuplicateItem happens, you can't debug what you can't see. You end up reading the wrapper source. | 30+ min unwrapping the wrapper |
-| "I'll just delete and re-add" | Loses item metadata and invalidates persistent references, and if the delete query is broader than intended, silently deletes other items too. | 1-2 hours debugging missing credentials |
-| "UserDefaults is fine for this one token" | UserDefaults is a plist with no encryption beyond the device's file protection, included in device backups, and readable via backup extraction. One security audit catches it. | Hours migrating to keychain later |
-| "errSecItemNotFound means it's not there" | It means your query didn't match. The item may exist with different attributes than you're searching for. Dump all items to check. | 30-60 min rewriting add logic when the item already exists |
-| "I'll fix the keychain code after launch" | Keychain bugs are silent data loss. Users lose credentials after an update, can't log in, and have no recovery path. You find out from 1-star reviews. | Days of emergency patches + user trust damage |
+| Rationalization | Why It Fails |
+|----------------|--------------|
+| "The wrapper handles it" | Wrappers hide uniqueness constraints. When errSecDuplicateItem happens, you can't debug what you can't see. You end up reading the wrapper source. |
+| "I'll just delete and re-add" | Loses item metadata and invalidates persistent references, and if the delete query is broader than intended, silently deletes other items too. |
+| "UserDefaults is fine for this one token" | UserDefaults is a plist with no encryption beyond the device's file protection, included in device backups, and readable via backup extraction. One security audit catches it. |
+| "errSecItemNotFound means it's not there" | It means your query didn't match. The item may exist with different attributes than you're searching for. Dump all items to check. |
+| "I'll fix the keychain code after launch" | Keychain bugs are silent data loss. Users lose credentials after an update, can't log in, and can't fix it themselves. A later update can restore access to items stranded in an old access group, but not items your code deleted. |
 
 ## Mandatory First Steps
 
@@ -308,7 +308,7 @@ digraph tree7 {
 
 **Correct action**: Add the old access group back to the Keychain Sharing entitlement. On first launch, move the items with one SecItemUpdate: old `kSecAttrAccessGroup` in the query, new group in `attributesToUpdate`. It moves all matches or none. Ship as 2.1.1.
 
-**Push-back template**: "The delete won't work either — the old items are under the old access group that we can no longer read. We need to add the old access group back to our entitlements so we can read and migrate those items. This is a 30-minute fix, not a redesign."
+**Push-back template**: "The delete won't work either — the old items are under the old access group that we can no longer read. We need to add the old access group back to our entitlements so we can read and migrate those items. This is an entitlement change and one update call, not a redesign."
 
 ### Scenario 2: "errSecInteractionNotAllowed in push handler — just change to AfterFirstUnlock"
 
@@ -332,7 +332,7 @@ digraph tree7 {
 
 **Correct action**: Dump all items (Step 1) to see what exists. Compare the wrapper's query attributes against the item class uniqueness constraints table. Fix the wrapper configuration to query on primary key attributes.
 
-**Push-back template**: "The wrapper works correctly — it's our configuration that doesn't match the keychain's uniqueness constraints. Let me dump the existing items and compare against our query. This is a 10-minute diagnosis."
+**Push-back template**: "The wrapper works correctly — it's our configuration that doesn't match the keychain's uniqueness constraints. Let me dump the existing items and compare against our query. That will show which attribute is wrong."
 
 ## Checklist
 

@@ -40,7 +40,7 @@ If you're experiencing ANY of these, add debug deep links:
 - ❌ "Automated tests can't reach the error state without complex setup"
 
 **Debugging inefficiency**:
-- ❌ "I make a fix, rebuild, manually navigate, check — takes 3 minutes per iteration"
+- ❌ "I make a fix, rebuild, manually navigate, check — every single time"
 - ❌ "Can't visually verify fixes because Claude Code can't navigate there"
 
 **Solution**: Add debug deep links that let you (and Claude Code) jump directly to any screen with any state configuration.
@@ -518,7 +518,7 @@ Before using debug deep links in automated workflows:
 **Scenario**: You're debugging a recipe app layout issue in the editor screen.
 
 **Before** (manual testing):
-1. Build app → 30 seconds
+1. Build app
 2. Launch simulator
 3. Tap "Recipes" → wait for load
 4. Scroll to recipe #42
@@ -526,17 +526,14 @@ Before using debug deep links in automated workflows:
 6. Tap "Edit"
 7. Check if layout is fixed
 8. Make change, rebuild → repeat from step 1
-**Total**: 2-3 minutes per iteration
 
 **After** (with debug deep links):
-1. Build app → 30 seconds
+1. Build app
 2. Run: `xcrun simctl openurl $UDID "debug://recipe-edit?id=42"`
 3. Run: `axiom-validate-screenshots`
 4. Claude analyzes screenshot and confirms layout fix
 5. Make change if needed, rebuild → repeat from step 2
-**Total**: 45 seconds per iteration
-
-**Time savings**: 60-75% faster iteration with visual verification
+The rebuild costs the same either way. The taps and waits between the build and the check are gone, and the check no longer needs a person.
 
 ---
 
@@ -659,7 +656,7 @@ xcrun simctl io $UDID screenshot login-error.png
 
 Debug deep links enable:
 - **Closed-loop debugging** with visual verification
-- **60-75% faster iteration** on visual fixes
+- **Faster iteration** on visual fixes, with no manual navigation
 - **Automated testing** without manual navigation
 - **Screenshot automation** for any app state
 

@@ -36,17 +36,17 @@ Symptoms that indicate code signing–specific issues:
 
 ## Anti-Rationalization
 
-| Rationalization | Why It Fails | Time Cost |
-|----------------|--------------|-----------|
-| "Certificate was fine yesterday" | Certificates expire and get revoked. Changing an App ID or certificate in the portal marks the profiles that use it Invalid. Always re-verify. | 30-60 min debugging build settings when cert expired overnight |
-| "Let me regenerate everything" | Starting over means revoking the old certificates, breaking other team members and CI. Diagnose first. | 2-4 hours + broken teammates + CI pipeline down |
-| "I'll reset my keychain" | Destroys ALL stored credentials (SSH keys, saved passwords, other certs). Diagnose the specific cert. | 1-2 hours restoring all credentials |
-| "Just disable code signing for now" | An unsigned build can't be installed on a device or uploaded. You'll hit the same issue later with less time. | Wasted time plus the original problem remains |
-| "It's an Xcode bug, let me reinstall" | Code signing is configuration, not an Xcode bug. Reinstalling doesn't change your certificates or profiles. | 2-4 hours reinstalling Xcode while the config stays broken |
-| "I'll use the wildcard profile" | A wildcard App ID can't enable capabilities that need an explicit App ID, such as push. Those apps need a profile for their own App ID. | 30+ min discovering missing capabilities |
-| "CI worked before, nothing changed on our side" | Certificates and most provisioning profiles expire after about a year, someone else on the team may have revoked the cert, and CI runner images change under you. | Hours of "but we didn't change anything" while the cert is expired |
-| "Let me check the code first" | Code signing errors don't come from your Swift code. They come from configuration — certificates, profiles, entitlements, keychains, or a build phase that changes the bundle after signing. | Hours debugging working code while the profile is expired |
-| "Set build.keychain as default" | codesign finds identities through the search list, not the default keychain. `security default-keychain -s build.keychain` only sends new items to a keychain you're about to delete. Use `list-keychains -d user -s build.keychain login.keychain-db`, and keep the login keychain in it: `-s` replaces the whole list, so leaving it out hides saved passwords and other credentials. | 30+ min restoring the default keychain or search list |
+| Rationalization | Why It Fails |
+|----------------|--------------|
+| "Certificate was fine yesterday" | Certificates expire and get revoked. Changing an App ID or certificate in the portal marks the profiles that use it Invalid. Always re-verify. |
+| "Let me regenerate everything" | Starting over means revoking the old certificates, breaking other team members and CI. Diagnose first. |
+| "I'll reset my keychain" | Destroys ALL stored credentials (SSH keys, saved passwords, other certs). Diagnose the specific cert. |
+| "Just disable code signing for now" | An unsigned build can't be installed on a device or uploaded. You'll hit the same issue later with less time. |
+| "It's an Xcode bug, let me reinstall" | Code signing is configuration, not an Xcode bug. Reinstalling doesn't change your certificates or profiles. |
+| "I'll use the wildcard profile" | A wildcard App ID can't enable capabilities that need an explicit App ID, such as push. Those apps need a profile for their own App ID. |
+| "CI worked before, nothing changed on our side" | Certificates and most provisioning profiles expire after about a year, someone else on the team may have revoked the cert, and CI runner images change under you. |
+| "Let me check the code first" | Code signing errors don't come from your Swift code. They come from configuration — certificates, profiles, entitlements, keychains, or a build phase that changes the bundle after signing. |
+| "Set build.keychain as default" | codesign finds identities through the search list, not the default keychain. `security default-keychain -s build.keychain` only sends new items to a keychain you're about to delete. Use `list-keychains -d user -s build.keychain login.keychain-db`, and keep the login keychain in it: `-s` replaces the whole list, so leaving it out hides saved passwords and other credentials. |
 
 ## Mandatory First Steps
 
@@ -292,7 +292,7 @@ digraph tree6 {
 
 **Pressure**: "It'll only take 5 minutes to regenerate everything."
 
-**Reality**: Revoking a distribution certificate invalidates ALL provisioning profiles that use it — across ALL team members and CI systems. Every developer needs new certificates. Every CI pipeline breaks. Every profile needs regeneration. The "5 minute fix" becomes a 2-4 hour team-wide outage.
+**Reality**: Revoking a distribution certificate invalidates ALL provisioning profiles that use it — across ALL team members and CI systems. Every developer needs new certificates. Every CI pipeline breaks. Every profile needs regeneration. The "5 minute fix" becomes a team-wide outage until every machine and pipeline has the new identity.
 
 **Correct action**: Diagnose the specific issue with Steps 1-4. Most signing failures are a single expired or mismatched component, not a systemic problem.
 
@@ -308,7 +308,7 @@ digraph tree6 {
 
 **Correct action**: Run Steps 1-2 to verify certificates and profiles are still valid. Check if Xcode's automatic signing is selecting a different profile. With manual signing, try Xcode → Settings → Accounts → Download Manual Profiles. Clean build folder.
 
-**Push-back template**: "Xcode updates don't change our certificates or profiles. Let me check what Xcode's automatic signing is selecting now — it's likely picking a different profile than before. A 5-minute check will tell us exactly what changed."
+**Push-back template**: "Xcode updates don't change our certificates or profiles. Let me check what Xcode's automatic signing is selecting now — it's likely picking a different profile than before. That check will tell us exactly what changed."
 
 ### Scenario 3: "The archive failed, let me re-archive — it's probably corruption"
 
@@ -323,7 +323,7 @@ digraph tree6 {
 2. Check ExportOptions.plist method matches intent (`app-store-connect`, `release-testing`, etc.)
 3. Verify the profile specified in ExportOptions exists and isn't expired
 
-**Push-back template**: "Re-archiving with the same settings will produce the same result. Let me check what's actually in the archive — it takes 30 seconds with codesign -dvv and shows whether the cert, profile or export method is wrong."
+**Push-back template**: "Re-archiving with the same settings will produce the same result. Let me check what's actually in the archive — codesign -dvv shows whether the cert, profile or export method is wrong."
 
 ## Checklist
 

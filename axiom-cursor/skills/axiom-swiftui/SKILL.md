@@ -82,7 +82,7 @@ These topics are part of the broader iOS UI domain but live in separate suites:
 ## Conflict Resolution
 
 **axiom-swiftui vs axiom-performance**: When UI is slow (e.g., "SwiftUI List slow"):
-1. **Try axiom-swiftui FIRST** — Domain-specific fixes (LazyVStack, view identity, @State optimization) often solve UI performance in 5 minutes
+1. **Try axiom-swiftui FIRST** — Domain-specific fixes (LazyVStack, view identity, @State optimization) often solve UI performance problems
 2. **Only use axiom-performance** if domain fixes don't help — Profiling takes longer and may confirm what domain knowledge already knows
 3. **The user asks to profile or measure** → profile now: `skills/swiftui-performance.md` (Headless section) or the `performance-profiler` agent
 
@@ -134,14 +134,14 @@ digraph swiftui {
 | Thought | Reality |
 |---------|---------|
 | "Simple SwiftUI layout, no need" | Layouts break in window sizes nobody tested. `skills/layout.md` has the 6 anti-patterns to avoid. |
-| "I know how NavigationStack works" | Navigation has state restoration, deep linking, and identity traps. `skills/nav.md` prevents 2-hour debugging. |
-| "It's just a view not updating" | View update failures have 5 common root causes. `skills/debugging.md` diagnoses in 5 min. |
+| "I know how NavigationStack works" | Navigation has state restoration, deep linking, and identity traps. `skills/nav.md` covers them. |
+| "It's just a view not updating" | View update failures have 5 common root causes. `skills/debugging.md` works through them. |
 | "I'll just add .animation()" | Animation issues compound. `skills/animation-ref.md` has the correct patterns. |
 | "No architecture needed" | Even small features benefit from separation. `skills/architecture.md` prevents refactoring debt. |
 | "I know .searchable" | Search has 6 gotchas. `skills/search-ref.md` covers all of them. |
 | "I'll just add a Done button" | A sheet with Done but no Cancel or Back breaks the HIG (updated 2026-03-24). `.cancellationAction` / `.confirmationAction` produce HIG-correct placement automatically — `skills/toolbars.md` Pattern 2 has the rules. |
 | "A sheet is a sheet, nothing to configure" | Detents, compact adaptation, background interaction, and sheet sizing decide how it behaves across window shapes. `skills/presentations.md` covers the adaptation traps (landscape sheets silently become full-screen covers). |
-| "Previews are slow forever, I'll just use the simulator" | Five concrete fixes in `skills/previews.md`. Rule 4 (auto-refresh off) takes 30 seconds. |
+| "Previews are slow forever, I'll just use the simulator" | Five concrete fixes in `skills/previews.md`. Rule 4 (auto-refresh off) is one setting. |
 | "`@State` is lazy in Xcode 27, I read the release notes" | Only when the property is `private`/`fileprivate` — any wider access silently keeps the old eager behavior. `skills/architecture.md` has the gate, the three TN3211 breaks, and the one that compiles and is wrong at runtime. |
 | "I'll just write a wrapper view for `@State` in this preview" | `@Previewable @State` eliminates that boilerplate. `skills/previews-ref.md` has the macro signature. |
 | "I'll just rebuild and relaunch every time" | Hot reload edits the running app in place, state preserved. `skills/hot-reload.md` has the InjectionNext + Inject setup and the verify-via-`xclog` loop. |

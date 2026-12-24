@@ -24,7 +24,7 @@ Use this skill when:
 
 ❌ "Skip validation layer during development" — Metal API Validation catches incorrect Metal API calls with clear messages
 
-❌ "Worry about coordinate systems later" — Y-flip and NDC differences cause the most debugging time
+❌ "Worry about coordinate systems later" — Y-flip and NDC differences render upside down, mirrored or depth-clipped output with no error
 
 ❌ "Performance will be the same or better automatically" — Metal requires explicit optimization; naive ports can be slower
 
@@ -33,7 +33,7 @@ Use this skill when:
 ```
 Starting a port to Metal?
 │
-├─ Need working demo in <1 week?
+├─ Need a working demo fast?
 │   ├─ OpenGL ES source? → MetalANGLE (translation layer)
 │   │   └─ Caveats: translation overhead, ES 2/3 only, no compute, dormant upstream
 │   │
@@ -90,13 +90,13 @@ MetalANGLE is dormant: its README has said "not in active development" since 202
 
 | Aspect | MetalANGLE | Native Metal |
 |--------|------------|--------------|
-| Time to demo | Hours | Days-weeks |
+| Route to a demo | Existing GL calls run after swapping the context and view | Renderer and shaders are rewritten first |
 | Runtime overhead | Translation plus on-the-fly conversions (measure your workload) | Baseline |
 | Shader changes | None | Full rewrite |
 | Compute shaders | Not supported | Full support |
 | Future-proof | Translation debt | Apple-recommended |
-| Debugging | GL tools only | GPU Frame Capture |
-| Thermal/battery | Higher | Optimizable |
+| Debugging | A GPU capture shows the translator's Metal calls, not your GL calls | GPU Frame Capture shows your own calls |
+| Thermal/battery | Pays for the translation (measure on device) | Yours to optimize |
 
 ### When MetalANGLE Fails
 
@@ -114,20 +114,20 @@ MetalANGLE will NOT work if your code:
 ### Phased Migration Strategy
 
 ```
-Phase 1: Abstraction Layer (1-2 weeks)
+Phase 1: Abstraction Layer
 ├─ Create renderer interface hiding GL/Metal specifics
 ├─ Keep GL implementation as reference
 ├─ Define clear boundaries: setup, resources, draw, present
 └─ Validate abstraction with existing tests
 
-Phase 2: Metal Backend (2-4 weeks)
+Phase 2: Metal Backend
 ├─ Implement Metal renderer behind same interface
 ├─ Convert shaders GLSL → MSL (use metal-migration-ref)
 ├─ Run GL and Metal side-by-side for visual diff
 ├─ GPU Frame Capture for debugging
 └─ Milestone: Feature parity, visual match
 
-Phase 3: Optimization (1-2 weeks)
+Phase 3: Optimization
 ├─ Remove abstraction overhead where it hurts
 ├─ Use Metal-specific features (argument buffers, indirect)
 ├─ Profile with Metal System Trace
@@ -334,7 +334,7 @@ encoder.endEncoding()
 // Nothing persists — next encoder starts fresh
 ```
 
-**Time cost**: 30-60 min debugging "why did my texture disappear" vs 2 min understanding the model upfront.
+**Symptom**: a texture or buffer that was bound in one encoder is missing in the next.
 
 ### Anti-Pattern 2: Ignoring Coordinate System Differences
 
@@ -381,7 +381,7 @@ let options: [MTKTextureLoader.Option: Any] = [
 let texture = try textureLoader.newTexture(URL: url, options: options)
 ```
 
-**Time cost**: 2-4 hours debugging "upside down" or "mirrored" rendering vs 5 min reading this pattern.
+**Symptom**: upside-down or mirrored rendering, with no error to point at the cause.
 
 ### Anti-Pattern 3: No Validation Layer During Development
 
@@ -399,7 +399,7 @@ Edit Scheme → Run → Options
   GPU Frame Capture: Automatically (the default when the target links Metal)
 ```
 
-**Time cost**: Hours debugging silent corruption vs immediate error messages with call stacks.
+**Symptom**: silent corruption, where validation would give an error message with a call stack.
 
 ### Anti-Pattern 4: Single Buffer Without Synchronization
 
@@ -438,7 +438,7 @@ class TripleBufferedRenderer {
 }
 ```
 
-**Time cost**: Hours debugging intermittent visual glitches vs 15 min implementing triple buffering.
+**Symptom**: intermittent visual glitches, because the CPU overwrites a buffer the GPU is still reading.
 
 ## Pressure Scenarios
 
@@ -456,7 +456,7 @@ class TripleBufferedRenderer {
 - Battery/thermal complaints from users
 
 **Response template**:
-> "MetalANGLE is viable for the demo milestone. For production, I recommend a 3-week buffer to implement native Metal for the render loop. This removes the translation overhead and the dependency on a dormant library. Can we scope the MVP to fewer visual effects to hit the deadline with native Metal?"
+> "MetalANGLE is viable for the demo milestone. For production, I recommend adding time to implement native Metal for the render loop. This removes the translation overhead and the dependency on a dormant library. Can we scope the MVP to fewer visual effects to hit the deadline with native Metal?"
 
 ### Scenario 2: "Port All Shaders This Sprint"
 
@@ -471,7 +471,7 @@ class TripleBufferedRenderer {
 - Bugs compound — broken shader A masks broken shader B
 
 **Response template**:
-> "Shader conversion requires visual validation, not just compilation. I can convert 10-15 shaders/week with confidence. For 50 shaders: (1) Prioritize by usage — convert the 10 most-used first, (2) Automate mappings — type conversions, boilerplate, (3) Parallel validation — run GL and Metal side-by-side. Realistic timeline: 4-5 weeks for full conversion with quality."
+> "Shader conversion requires visual validation, not just compilation. I'll convert the first few and use their real pace to estimate the rest. For 50 shaders: (1) Prioritize by usage — convert the 10 most-used first, (2) Automate mappings — type conversions, boilerplate, (3) Parallel validation — run GL and Metal side-by-side. I'll have a timeline for the full set once the first batch is validated."
 
 ### Scenario 3: "We Don't Need GPU Frame Capture"
 
@@ -486,7 +486,7 @@ class TripleBufferedRenderer {
 - Metal validation errors need call stack context
 
 **Response template**:
-> "GPU Frame Capture is the only way to inspect shader variables, see intermediate textures, and understand GPU timing. It takes 30 seconds to capture a frame. Without it, shader debugging is 10x slower — you're guessing instead of observing."
+> "GPU Frame Capture lets us inspect shader variables, see intermediate textures, and understand GPU timing. We can capture a frame from Xcode's debug bar. Without it, we're guessing instead of observing."
 
 ## Pre-Migration Checklist
 

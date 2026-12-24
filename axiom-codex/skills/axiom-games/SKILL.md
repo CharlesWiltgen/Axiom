@@ -139,7 +139,7 @@ Scores: PERFORMANT / DEGRADED / UNPLAYABLE
 - Delta time with spiral-of-death clamping
 
 **SpriteKit diagnostics** (`skills/spritekit-diag.md`):
-- 5-step bitmask checklist (2 min vs 30-120 min guessing)
+- 5-step bitmask checklist
 - Debug overlays as mandatory first diagnostic step
 - Tunneling prevention flowchart
 - Memory growth diagnosis via `showsNodeCount` trending
@@ -156,14 +156,14 @@ Scores: PERFORMANT / DEGRADED / UNPLAYABLE
 
 | Thought | Reality |
 |---------|---------|
-| "SpriteKit is simple, I don't need a skill" | Physics bitmasks default to 0xFFFFFFFF and cause phantom collisions. The bitmask checklist catches this in 2 min. |
+| "SpriteKit is simple, I don't need a skill" | Physics bitmasks default to 0xFFFFFFFF and cause phantom collisions. The bitmask checklist catches this. |
 | "I'll just use SKShapeNode, it's quick" | SKShapeNodes can't be batched. 50 of them = 50 draw calls, or 200 with a fill and a stroke. spritekit.md has the pre-render-to-texture pattern. |
-| "I can figure out the coordinate system" | SpriteKit uses bottom-left origin (opposite of UIKit). Anchor points add another layer. spritekit-diag.md Symptom 6 resolves in 5 min. |
+| "I can figure out the coordinate system" | SpriteKit uses bottom-left origin (opposite of UIKit). Anchor points add another layer. spritekit-diag.md Symptom 6 covers it. |
 | "Physics is straightforward" | Three different bitmask properties, modification rules inside callbacks, and tunneling edge cases. spritekit.md Section 3 covers all gotchas. |
 | "The performance is fine on my device" | Performance varies dramatically across devices. spritekit.md Section 6 has the debug overlay checklist. |
 | "SceneKit is fine for our new project" | SceneKit is soft-deprecated iOS 26. No new features, only critical bug fixes. axiom-graphics (skills/scenekit.md) has the migration decision tree. |
 | "ECS is overkill for a simple 3D app" | You're already using ECS — Entity + ModelComponent. axiom-graphics (skills/realitykit.md) shows how to scale from simple to complex. |
-| "I don't need collision shapes for taps" | RealityKit gestures require CollisionComponent. axiom-graphics (skills/realitykit-diag.md) diagnoses this in 2 min vs 30 min guessing. |
+| "I don't need collision shapes for taps" | RealityKit gestures require CollisionComponent. axiom-graphics (skills/realitykit-diag.md) diagnoses this. |
 | "I'll overlay UIButtons for touch controls" | TouchController renders in your Metal pass and surfaces as a GCController — existing controller logic just works. UIButton overlays mean a second input path and per-frame UIKit cost. game-input.md Section 2. |
 | "Touch controls = put every controller button on screen" | A 1:1 mapping clutters the play area and demands 3+ fingers. game-input.md Section 5 has the redesign patterns (context icons, hide unused, collapse combos). |
 | "Games are fullscreen — resizability doesn't apply to me" | At 27 every app resizes, iPhone included. `UIRequiresFullScreen` only gets a game discrete snap-resizing, not a fixed canvas. axiom-uikit (skills/uikit-modernization.md) has the scene-geometry and minimum-size patterns. |

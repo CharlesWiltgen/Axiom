@@ -194,8 +194,6 @@ Need coordinator abstraction?
 
 **When**: Simple push/pop navigation, all destinations same type
 
-**Time cost**: 5-10 min
-
 ```swift
 struct RecipeList: View {
     @State private var path: [Recipe] = []
@@ -233,8 +231,6 @@ struct RecipeList: View {
 ## Pattern 1b: NavigationStack with Deep Linking
 
 **When**: Multiple destination types, URL-based deep linking
-
-**Time cost**: 15-20 min
 
 ```swift
 struct ContentView: View {
@@ -298,8 +294,6 @@ struct ContentView: View {
 
 **When**: Multi-column layout where detail shows selected item
 
-**Time cost**: 10-15 min
-
 ```swift
 struct MultiColumnView: View {
     @State private var selectedCategory: Category?
@@ -341,8 +335,6 @@ struct MultiColumnView: View {
 ## Pattern 3: NavigationSplitView with Stack in Detail
 
 **When**: Multi-column with drill-down capability in detail
-
-**Time cost**: 20-25 min
 
 ```swift
 struct GridWithDrillDown: View {
@@ -400,8 +392,6 @@ struct DeepLink: Equatable {
 
 **When**: Tab-based app where each tab has its own navigation
 
-**Time cost**: 15-20 min
-
 ```swift
 struct TabBasedApp: View {
     var body: some View {
@@ -441,8 +431,6 @@ struct TabBasedApp: View {
 ## Pattern 5: Sidebar-Adaptable TabView
 
 **When**: Tab bar on iPhone, sidebar on iPad
-
-**Time cost**: 20-25 min
 
 ```swift
 struct AdaptableApp: View {
@@ -484,8 +472,6 @@ struct AdaptableApp: View {
 ## Pattern 6: State Restoration
 
 **When**: Preserve navigation state across app launches
-
-**Time cost**: 25-30 min
 
 ```swift
 @MainActor @Observable
@@ -556,8 +542,6 @@ struct ContentView: View {
 ## Pattern 7: Router/Coordinator
 
 **When**: Complex navigation logic, need testability
-
-**Time cost**: 30-45 min
 
 ```swift
 enum AppRoute: Hashable {
@@ -675,19 +659,19 @@ If you hear ANY of these, **STOP and evaluate**:
 
 - 🚩 **"Let's build a full coordinator layer before any views"** → Usually YAGNI
 - 🚩 **"We need a navigation architecture that handles anything"** → Scope creep
-- 🚩 **"Instagram/TikTok does it this way"** → They have 100+ engineers
+- 🚩 **"Instagram/TikTok does it this way"** → Their needs aren't yours; list your own flows first
 
-### Time Cost Comparison
+### Compare the Options
 
 #### Option A: Over-Engineered Coordinator
-- Time to build coordinator layer: 3-5 days
-- Time to maintain and debug: Ongoing
-- Time when requirements change: Significant refactor
+- Up front: build the whole coordinator layer before any screen ships
+- Ongoing: maintain and debug a layer the built-in API already covers
+- When requirements change: refactor the layer
 
 #### Option B: Built-in Navigation + Simple Router
-- Time to implement Pattern 4 (TabView + NavigationStack): 2-3 hours
-- Time to add Router if needed: 1-2 hours
-- Time when requirements change: Incremental additions
+- Up front: Pattern 4 (TabView + NavigationStack)
+- Later: add a Router only if you need one
+- When requirements change: incremental additions
 
 ### How to Push Back Professionally
 
@@ -718,7 +702,7 @@ Without a coordinator layer."
 #### Step 3: Offer Incremental Path
 ```
 "If we find NavigationPath insufficient, we can add a Router
-(Pattern 7) later. It's 30-45 minutes of work.
+(Pattern 7) later, without redoing these screens.
 
 But let's start with the simpler solution and add complexity
 only when we hit a real limitation."
@@ -729,19 +713,17 @@ only when we hit a real limitation."
 #### Scenario
 - PM: "We need deep linking for the campaign launch in 2 days"
 - Lead: "Let's build a proper coordinator first"
-- Time available: 16 working hours
 
 #### Wrong approach
-- 8 hours: Build coordinator infrastructure
-- 4 hours: Debug coordinator edge cases
-- 4 hours: Rush deep linking on broken foundation
-- Result: Buggy, deadline missed
+- Build coordinator infrastructure
+- Debug coordinator edge cases
+- Rush deep linking, the only part the campaign needs, into whatever time is left
 
 #### Correct approach
-- 2 hours: Implement Pattern 1b (NavigationStack with deep linking)
-- 1 hour: Test all deep link URLs
-- 1 hour: Add SceneStorage restoration (Pattern 6)
-- Result: Working deep links in 4 hours, 12 hours for polish/testing
+- Implement Pattern 1b (NavigationStack with deep linking)
+- Test all deep link URLs
+- Add SceneStorage restoration (Pattern 6)
+- Spend the remaining time on polish and testing
 
 ---
 

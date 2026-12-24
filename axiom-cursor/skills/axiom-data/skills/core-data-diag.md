@@ -132,7 +132,7 @@ Core Data problem suspected?
 │     ├─ Edited the .xcdatamodel in place? → Add a NEW model version first
 │     ├─ Add new required field / remove / rename? → Pattern 1a (lightweight migration)
 │     ├─ Change an attribute type? → Pattern 1b (rename → add → backfill recipe)
-│     └─ Don't know how to fix? → See "When You're Stuck After 30 Minutes"
+│     └─ Don't know how to fix? → See "When You're Stuck"
 │
 ├─ Crash: object accessed off its context's queue?
 │  └─ YES → Thread-confinement violated
@@ -236,8 +236,6 @@ An `@NSManaged` property cannot carry an initial value — the model backs it, n
 - Complex relationship changes
 - Custom data transformations needed
 
-**Time cost** 5-10 minutes for lightweight migration setup
-
 ---
 
 ### Pattern 1b: Custom Migration (Complex Schema Changes)
@@ -320,8 +318,6 @@ The `UserDefaults` guard makes the backfill idempotent — without it, a relaunc
 - Verify data integrity after migration (spot checks)
 - Create rollback plan if migration fails
 
-**Time cost** 30-60 minutes per migration + testing
-
 ---
 
 ### Pattern 2a: Async Context for Background Fetching
@@ -368,8 +364,6 @@ backgroundContext.perform {
 - The main-queue context turns each ID back into an object on the main thread (safe)
 - No thread-confined objects crossing thread boundaries
 
-**Time cost** 10 minutes to restructure
-
 ---
 
 ### Pattern 2b: Structured Concurrency (async/await with Core Data)
@@ -403,8 +397,6 @@ Task {
     }
 }
 ```
-
-**Time cost** 5 minutes to convert from DispatchQueue to async/await
 
 ---
 
@@ -448,8 +440,6 @@ request.fetchBatchSize = 100
 request.returnsObjectsAsFaults = false
 ```
 
-**Time cost** 2-5 minutes to add prefetching
-
 ---
 
 ### Pattern 3b: Fetch Batch Sizing
@@ -474,8 +464,6 @@ for user in results {
     // Auto-pagination, minimal memory usage
 }
 ```
-
-**Time cost** 3 minutes to tune batch size
 
 ---
 
@@ -521,8 +509,6 @@ let titles = try backgroundContext.performAndWait {
 - Entity names, properties and relationships are identical in both schemas. A mismatch changes the version hashes, which can trigger a migration that deletes data
 - The Swift class names differ (for example `CDTrip` for the `NSManagedObject` subclass and `Trip` for the `@Model`)
 
-**Time cost** 30-60 minutes to create bridging layer
-
 ---
 
 ### Pattern 4b: Stay in SwiftData (Recommended for New Projects)
@@ -544,8 +530,6 @@ let titles = try backgroundContext.performAndWait {
 #### Decision: Drop to Core Data if
 - ❌ You need something on Pattern 4a's "SwiftData lacks" list
 - ❌ You already have a Core Data codebase and no reason to move it
-
-**Time cost** 0 minutes (decision only)
 
 ---
 
@@ -598,8 +582,6 @@ let titles = try backgroundContext.performAndWait {
 - ✅ ALWAYS check relationships loaded correctly
 - ✅ ALWAYS have rollback plan documented
 
-**Time cost** 15-30 minutes to create migration test
-
 ---
 
 ### Pattern 5b: Pre-Deployment Verification Checklist
@@ -621,8 +603,6 @@ let titles = try backgroundContext.performAndWait {
 - Go back, fix the issue, re-test
 - One "NO" = data loss risk
 
-**Time cost** 5 minutes checklist
-
 ---
 
 ## Quick Reference Table
@@ -641,12 +621,12 @@ let titles = try backgroundContext.performAndWait {
 
 ---
 
-## When You're Stuck After 30 Minutes
+## When You're Stuck
 
-If you've spent >30 minutes and the Core Data issue persists:
+If the first matching pattern didn't fix the Core Data issue:
 
 #### STOP. You either
-1. Skipped mandatory diagnostics (most common)
+1. Skipped mandatory diagnostics (check this first)
 2. Misidentified the actual problem
 3. Applied wrong pattern for your symptom
 4. Haven't tested on real device/real data
@@ -665,16 +645,7 @@ If you've spent >30 minutes and the Core Data issue persists:
 
 #### If ALL boxes are checked and still broken
 - You need a custom migration stage (`NSCustomMigrationStage`), not covered by basic patterns
-- Time cost: 60-90 minutes for complex migration
 - Ask: "What data transformation is actually needed?" and implement it in the stage's handlers
-
-#### Time cost transparency
-- Pattern 1 (lightweight migration): 5-10 minutes
-- Pattern 1 (heavy migration with custom policy): 60-90 minutes
-- Pattern 2 (concurrency): 5-10 minutes
-- Pattern 3 (prefetching): 2-5 minutes
-- Pattern 4 (bridging): 30-60 minutes
-- Pattern 5 (testing): 15-30 minutes
 
 ---
 
@@ -749,11 +720,11 @@ Current situation:
 If we delete the store:
 - 10,000 users lose ALL their data on next app launch
 - Uninstalls: Expect many of them to leave
-- App Store reviews: Expect 1-star reviews citing data loss
+- App Store reviews: Expect reviews citing data loss
 - Recovery: Impossible - data is gone permanently
 
 Safe alternative:
-- Test migration on real device with production data copy (2-4 hours)
+- Test migration on real device with production data copy
 - Deploy migration that preserves user data"
 ```
 
@@ -764,7 +735,7 @@ Show the PM/manager what happens:
 2. Run proposed "quick fix" (delete store)
 3. Show: All user data gone permanently
 4. Show alternative: Safe migration preserving data
-5. Time comparison: 30 min hack vs. 2-4 hour safe migration
+5. State the trade: the hack ships sooner, and its data loss is permanent
 
 #### Reference
 - A migration test against a copy of production data shows the crash before users see it
@@ -775,11 +746,11 @@ Show the PM/manager what happens:
 ```
 "I can get us through this crisis while protecting user data:
 
-#### Fast track (4 hours total)
-1. Copy production database from TestFlight user (30 min)
-2. Write and test migration on real device copy (2 hours)
-3. Submit build with tested migration (30 min)
-4. Monitor first 100 updates for crashes (1 hour)
+#### Fast track
+1. Copy production database from TestFlight user
+2. Write and test migration on real device copy
+3. Submit build with tested migration
+4. Monitor first 100 updates for crashes
 
 #### Fallback if migration fails
 - Have "delete store" build ready as Plan B
@@ -789,7 +760,7 @@ Show the PM/manager what happens:
 This approach:
 - Tries safe path first (protects user data)
 - Has emergency fallback (if migration impossible)
-- Honest timeline (4 hours vs. "just delete it" 30 min)"
+- Honest timeline: [your estimate]"
 ```
 
 #### Step 4: Document the Decision
@@ -805,11 +776,11 @@ PM decision: Delete persistent store to resolve immediately.
 
 Impact assessment:
 - 10,000 users lose ALL data permanently on next app launch
-- App Store review damage: High risk of 1-star reviews
+- App Store review damage: High risk of negative reviews
 - Customer support: Expect high volume of data loss complaints
 - Recovery: Impossible - deleted data cannot be recovered
 
-Alternative proposed (4-hour safe migration) was declined due to urgency.
+Alternative proposed (safe migration) was declined due to urgency.
 
 I'm flagging this decision proactively so we can:
 1. Prepare support team for data loss complaints
@@ -846,7 +817,7 @@ try! coordinator.addPersistentStore(ofType: NSSQLiteStoreType,
                                     at: storeURL,
                                     options: nil)
 
-// ✅ CORRECT - Safe lightweight migration (4-hour timeline)
+// ✅ CORRECT - Safe lightweight migration
 let options = [
     NSMigratePersistentStoresAutomaticallyOption: true,
     NSInferMappingModelAutomaticallyOption: true
@@ -867,15 +838,8 @@ do {
 #### In the meeting, show
 1. Schema version mismatch causing crash
 2. Lightweight migration can fix automatically
-3. Testing on production database copy (2 hours)
-4. Time comparison: 2 hours (safe) vs. immediate (data loss)
-
-**Time estimate** 4 hours total (2 hours migration testing, 2 hours build/deploy)
-
-#### Result
-- Honest timeline manages expectations
-- Safe migration preserves 500K users' data
-- App Store reviews: No data loss complaints
+3. The migration running on a production database copy
+4. The trade: a tested migration ships later than a delete, and keeps 500,000 users' data
 
 #### Alternative if migration truly impossible
 - Document why migration failed
@@ -894,7 +858,7 @@ Sometimes data loss is the only option. Accept if:
 #### Document in Slack
 
 ```
-"Production crisis: Migration failed on production data copy after 4-hour testing.
+"Production crisis: Migration failed on production data copy.
 
 Technical details:
 - Attempted lightweight migration: Failed with [error]
@@ -904,7 +868,7 @@ Technical details:
 Data loss decision:
 - No safe migration path exists
 - PM approved delete persistent store approach
-- Expected impact: 500K users lose their data; expect uninstalls and 1-star reviews
+- Expected impact: 500K users lose their data; expect uninstalls and negative reviews
 
 Mitigation plan:
 - Add data export feature before next schema change
@@ -919,20 +883,20 @@ This protects you and shows you exhausted safe options first.
 
 ## Real-World Impact
 
-**Before** Core Data debugging 3-8 hours per issue
+**Before** Guessing at Core Data issues
 - Crashes in production (schema mismatch)
 - Performance gradually degrades (N+1 queries)
 - Thread errors in background operations
 - Data corruption from unsafe migrations
 - Customer trust damaged
 
-**After** 30 minutes to 2 hours with systematic diagnosis
-- Identify problem type with diagnostics (5 min)
-- Apply correct pattern (5-10 min)
-- Test on real device (varies)
+**After** Systematic diagnosis
+- Identify problem type with diagnostics
+- Apply correct pattern
+- Test on real device
 - Deploy with confidence
 
-**Key insight** Core Data has well-established patterns for every common issue. The problem is developers don't know which pattern applies to their symptom.
+**Key insight** Core Data has well-established patterns for its common issues. The hard part is matching the symptom to the pattern.
 
 ---
 

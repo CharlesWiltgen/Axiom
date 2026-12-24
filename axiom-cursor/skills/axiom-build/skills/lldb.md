@@ -561,7 +561,7 @@ Child tasks share a small pool of threads, so `bt all` shows only the ones runni
 
 **Situation:** Developer adds `print()` calls to debug, rebuilds, runs, reads console. Repeat.
 
-**Why this fails:** Each print-debug cycle repeats edit → build → run → navigate to state → read output, often minutes. An LLDB breakpoint needs no rebuild.
+**Why this fails:** Each print-debug cycle repeats edit → build → run → navigate to state → read output. An LLDB breakpoint needs no rebuild.
 
 **Correct approach:**
 
@@ -575,19 +575,11 @@ Child tasks share a small pool of threads, so `bt all` shows only the ones runni
 4. Modify variables at runtime to test theories: `expr self.debugMode = true`
 5. **One breakpoint session replaces several print-debug cycles.**
 
-**Time comparison** (rough estimates; the rebuild dominates):
-| Approach | Per investigation | 5 variables |
-|----------|-------------------|-------------|
-| print() statements | 3-5 min (build + run) | 15-25 min |
-| LLDB breakpoint | 30 sec (set + inspect) | 2.5 min |
-
 **Exception:** In tight loops (thousands of hits/sec), logpoints add per-hit overhead. Use `-i` to skip to the iteration you care about, or use a temporary `print()` for that specific loop.
 
 ### Scenario 3: "po Doesn't Work So LLDB Is Broken"
 
 **Situation:** Developer types `po myStruct` and gets garbage. Concludes LLDB is broken for Swift. Goes back to print debugging.
-
-**This is a common reason developers abandon LLDB.**
 
 **Why `po` fails:** `po` runs the value's description in your app through a compiled expression. That can fail on missing type metadata, generics, or module resolution issues. When it does work, a struct without a description prints as a field dump, and a class without one prints only its type and address.
 

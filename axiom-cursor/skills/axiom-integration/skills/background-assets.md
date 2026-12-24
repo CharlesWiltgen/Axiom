@@ -60,7 +60,7 @@ If you see ANY of these, you're heading toward either an oversized IPA, a brittl
 
 Before writing any Background Assets code, complete these:
 
-### Step 1: Decide if Background Assets is the right channel (5 minutes)
+### Step 1: Decide if Background Assets is the right channel
 
 | Asset profile | Channel |
 |---------------|---------|
@@ -74,7 +74,7 @@ Before writing any Background Assets code, complete these:
 
 Asset packs can be updated without a new app build, on Apple's hosting or yours, so shipping assets more often than the app is a supported use. Live data that changes by the day or per user isn't.
 
-### Step 2: Decide Apple-hosted vs server-hosted (5 minutes)
+### Step 2: Decide Apple-hosted vs server-hosted
 
 | Concern | Apple-hosted | Server-hosted |
 |---------|--------------|----------------|
@@ -89,7 +89,7 @@ Asset packs can be updated without a new app build, on Apple's hosting or yours,
 
 **Default recommendation**: Apple-hosted unless you have a specific reason for server-hosted. For Foundation Models adapters specifically, either works, but Apple-hosted lets you reuse the included 200 GB quota and avoid running your own CDN.
 
-### Step 3: Configure Info.plist correctly (2 minutes)
+### Step 3: Configure Info.plist correctly
 
 For **managed Apple-hosted** asset packs (the common new-app case):
 
@@ -360,16 +360,12 @@ The mock server runs HTTPS only — plain HTTP is not supported by the framework
 - The app bundle has a size limit of its own (4 GB on most platforms)
 - For Foundation Models adapters specifically, Apple says adapters shouldn't ship in the main bundle, because they make the app too big to install
 
-**Time cost comparison**:
-- Bundle 500 MB now, switch to Background Assets in 6 months: 1-2 day migration plus user re-download
-- Background Assets up front: 4-6 hours total (extension boilerplate + manifest + app-side glue)
-
 **What actually works**:
 - Bundle only what's needed for first-launch UX
 - Anything else: Background Assets with the policy that matches when it's needed
 - For Foundation Models adapters: always Background Assets, always `onDemand`
 
-**Pushback template**: "Bundling skips the extension wiring once, but every new user waits for the whole bundle before opening the app, and every asset change is an app submission. For Foundation Models adapters, Apple advises against it outright. The four hours to wire up Background Assets pay off at the first asset update."
+**Pushback template**: "Bundling skips the extension wiring once, but every new user waits for the whole bundle before opening the app, and every asset change is an app submission. For Foundation Models adapters, Apple advises against it outright. Wiring up Background Assets pays off at the first asset update."
 
 ---
 
@@ -383,10 +379,6 @@ The mock server runs HTTPS only — plain HTTP is not supported by the framework
 - For server-hosted asset packs, you'd be implementing what `ManagedDownloaderExtension` already provides
 - For Apple-hosted asset packs, you can't even reach Apple's CDN with URLSession — the asset packs are not addressable URLs you can fetch directly
 - Background URLSession can't start until someone opens the app; the Background Assets extension runs at install, at update, and periodically in between
-
-**Time cost comparison**:
-- URLSession path: 2-3 days to ship something that approximates Background Assets badly
-- Background Assets: 4-6 hours total
 
 **What actually works**:
 - Use Background Assets for asset delivery

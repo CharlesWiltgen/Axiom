@@ -355,7 +355,7 @@ Apple documents the code only for the field save (TN3164), so treat the others a
    3. Verify on a TestFlight build, which runs against Production
 ```
 
-**Time cost of skipping**: 3-7 days (rejection cycle + debugging "why does it work from Xcode but not in TestFlight?").
+**Cost of skipping**: The app works from Xcode, and everything that uses the undeployed types and fields fails for every TestFlight and App Store user until you deploy the schema.
 
 ### 4. No Retry Logic
 
@@ -484,6 +484,8 @@ This cap is a server-side limit (applies on every OS version), not new-in-27 API
 
 ### Performance Guidelines
 
+The sizes are rules of thumb, not CloudKit limits. Time the initial sync on a device with a realistic dataset, and move down a row if it's too slow.
+
 | Dataset Size | Strategy | Notes |
 |-------------|----------|-------|
 | < 1,000 records | Default CKSyncEngine | Works out of the box |
@@ -501,7 +503,7 @@ This cap is a server-side limit (applies on every OS version), not new-in-27 API
 
 **Risk**: Users WILL edit on multiple devices. Data WILL be lost silently.
 
-**Response**: "Minimum viable conflict handling takes 2 hours. Silent data loss costs users and generates 1-star reviews."
+**Response**: "Conflict handling has to be in v1. Without it, edits from a second device are overwritten silently, and nobody can recover them afterward."
 
 ### Scenario 2: "Sync on app launch is enough"
 

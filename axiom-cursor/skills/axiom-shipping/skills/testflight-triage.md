@@ -20,7 +20,7 @@ The rest of this skill covers the Organizer-centric workflow, common crash patte
 
 ## Overview
 
-Systematic workflow for investigating TestFlight crashes and reviewing beta feedback using Xcode Organizer. **Core principle:** Understand the crash before writing any fix — 15 minutes of triage prevents hours of debugging.
+Systematic workflow for investigating TestFlight crashes and reviewing beta feedback using Xcode Organizer. **Core principle:** Understand the crash before writing any fix.
 
 ## Red Flags — Use This Skill When
 
@@ -286,7 +286,7 @@ Thread 0 Crashed:
 
 #### Statically linked SPM packages are invisible by name
 
-A Swift package linked into the app binary surfaces frames attributed to the **app's** binary, carrying the **package's source filenames**. Grepping a report — or a whole corpus — for the package or library name finds nothing even when its frames dominate. Measured over 370 `.crash` logs from a GRDB-backed app: `GRDB` hit 0 logs, `sqlite3` only 80 (just the stalls inside `libsqlite3.dylib`), while the package's source filenames found the real set (`Database.swift` 132, `SerializedDatabase.swift` 130, `Statement.swift` 88). To test a report for a vendored package's involvement, grep its **source filenames**. Absence of the library name is not evidence of absence.
+A Swift package linked into the app binary surfaces frames attributed to the **app's** binary, carrying the **package's source filenames**. Grepping a report — or a whole corpus — for the package or library name finds nothing even when its frames dominate. Measured over 370 `.crash` logs from a GRDB-backed app: `GRDB` hit 0 logs and `sqlite3` only the stalls inside `libsqlite3.dylib`, while the package's source filenames (`Database.swift`, `SerializedDatabase.swift`, `Statement.swift`) found the real set. To test a report for a vendored package's involvement, grep its **source filenames**. Absence of the library name is not evidence of absence.
 
 ### Example: Interpreting a Real Crash
 
@@ -522,14 +522,14 @@ Each `.xccrashpoint` bundle is one Organizer signature and can hold many `.crash
 find ~/Library/Developer/Xcode/Products/<bundle-id>/Crashes/Points -name '*.crash'
 ```
 
-**Do not scope the search to the `-Any-Any` filter directories.** Bundles are organized by version filter, and a meaningful fraction carry only version-pinned filters (e.g. `…-0.8.76-Any`) with no `-Any-Any` at all — measured on one corpus, 17 of 71 bundles had none, and the narrowed glob returned 249 logs where the plain `find` found 370. Enumerate every filter directory.
+**Do not scope the search to the `-Any-Any` filter directories.** Bundles are organized by version filter, and a meaningful fraction carry only version-pinned filters (e.g. `…-0.8.76-Any`) with no `-Any-Any` at all — measured on one corpus, 17 of 71 bundles had none, so the narrowed glob silently missed all their logs. Enumerate every filter directory.
 
 There is no raw-`.crash`-corpus input to `axsym triage` (that subcommand takes NormalizedReport JSONL from an aggregator). Corpus triage here is two steps: **cluster by the crashed thread** — extract each log's `Thread N Crashed:` stack and group logs whose crashing stacks match — then run `axsym crash` on one representative log per group for symbolication and pattern classification.
 
 Two Organizer traps make signature-level triage unreliable:
 
 1. **Signature names come from an arbitrary non-crashing thread.** One bug fans out into many unrelated-looking signatures — on one real release, most signatures were a single bug (identical crashing stacks, one exception type), carrying names that implicated subsystems with no involvement at all. Triage by diffing the stack of the thread marked `Thread N Crashed:`, never by the signature name.
-2. **Per-version device counts hide cross-version history.** A signature showing "1 device" for the selected version held 27 logs spanning 12 releases once the bundle was opened. Open the bundle before judging reach.
+2. **Per-version device counts hide cross-version history.** A signature showing "1 device" for the selected version can hold logs from many releases. Open the bundle before judging reach.
 
 Also: a crash-looping install re-lands reports across capture sites, so summing per-signature `deviceCount` overstates reach — treat the sum as an upper bound.
 
@@ -714,7 +714,7 @@ If feedback is unclear and the tester is reachable:
 6. If possible, reproduce locally
 7. Fix the verified cause, not a guess
 
-**Why this matters:** Rushed guesses often introduce new bugs or miss the real issue. 15 minutes of proper triage prevents hours of misdirected debugging.
+**Why this matters:** Rushed guesses often introduce new bugs or miss the real issue.
 
 ### Scenario 3: "Crash report is symbolicated but I still don't understand it"
 

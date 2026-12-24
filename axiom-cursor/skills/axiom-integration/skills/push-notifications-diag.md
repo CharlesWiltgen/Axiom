@@ -38,20 +38,20 @@ Symptoms that indicate push-specific issues:
 
 ## Anti-Rationalization
 
-| Rationalization | Why It Fails | Time Cost |
-|----------------|--------------|-----------|
-| "It worked yesterday, so entitlements are fine" | Provisioning profiles get regenerated during signing changes. Always re-verify. | 30-60 min debugging code when the profile lost push capability |
-| "The server says their payload is fine" | Entitlement and token problems are client-side; verify them independently with curl before accepting the server's word. | 1-2 hours of finger-pointing before someone checks |
-| "I'll skip token verification, the error is clearly in the payload" | A wrong-environment token fails with 400 BadDeviceToken however valid the payload is. | 30+ min debugging valid payloads sent to invalid tokens |
-| "Focus mode doesn't matter, we use default interruption level" | Default (`active`) is filtered by Focus. `time-sensitive` and communication notifications can break through if the user allows it; `critical` always does. | Hours adding code workarounds for a payload-level fix |
-| "Silent push is reliable, we use it for sync" | The system throttles by current conditions (Apple: don't send more than two or three an hour) and doesn't wake force-quit apps. It's a hint, not a guarantee. | Architecture rework when silent push can't sustain real-time sync |
-| "Service extension is set up, so rich notifications should work" | Extension needs mutable-content and an `alert` dictionary in the payload, AND completing within about 30s. | 30+ min when any one of the three prerequisites is missing |
-| "FCM handles everything, I don't need to understand APNs" | FCM wraps APNs. Token type confusion, missing p8 key upload, and swizzling conflicts are all APNs-level problems. | Hours debugging FCM when the issue is APNs configuration |
-| "I'll test on Simulator first" | On Apple Silicon/T2 the Simulator registers and receives APNs sandbox pushes, but `simctl push` delivers only app notifications — VoIP, complication and other push types still need a device. | A test cycle spent discovering which Simulator limits are real |
-| "Let me rewrite the notification handler" | Configuration — entitlements, tokens, environment — is what to verify first; Steps 1-4 are cheap and decisive. | Hours rewriting working code while the config stays broken |
-| "This worked on the last iOS, the bug must be in our code" | An active Focus, a changed authorization status or an unsuitable interruption level stops notifications with no bug in your code. | Debugging code when the fix is a payload or Settings change |
-| "Just send the push 50 times so it gets through" | An online device can stack 50 banners; for an offline one APNs keeps only one notification per app. Too many sends to one device return 429 TooManyRequests, and APNs may treat the burst as a denial-of-service attack and block your server temporarily. Reliable delivery is a header problem, not a volume problem — use apns-expiration for store-and-forward and apns-collapse-id to replace, not stack. | Annoyed users and a blocked server; the real fix was two headers |
-| "Push is flaky, just poll the server every minute" | The system suspends a backgrounded app, so a one-minute poll stops when the user leaves, and it wastes battery and server load while it runs. APNs already does store-and-forward to offline devices via apns-expiration. | Battery drain and infra cost for a problem APNs solves for free |
+| Rationalization | Why It Fails |
+|----------------|--------------|
+| "It worked yesterday, so entitlements are fine" | Provisioning profiles get regenerated during signing changes. Always re-verify. |
+| "The server says their payload is fine" | Entitlement and token problems are client-side; verify them independently with curl before accepting the server's word. |
+| "I'll skip token verification, the error is clearly in the payload" | A wrong-environment token fails with 400 BadDeviceToken however valid the payload is. |
+| "Focus mode doesn't matter, we use default interruption level" | Default (`active`) is filtered by Focus. `time-sensitive` and communication notifications can break through if the user allows it; `critical` always does. |
+| "Silent push is reliable, we use it for sync" | The system throttles by current conditions (Apple: don't send more than two or three an hour) and doesn't wake force-quit apps. It's a hint, not a guarantee. |
+| "Service extension is set up, so rich notifications should work" | Extension needs mutable-content and an `alert` dictionary in the payload, AND completing within about 30s. |
+| "FCM handles everything, I don't need to understand APNs" | FCM wraps APNs. Token type confusion, missing p8 key upload, and swizzling conflicts are all APNs-level problems. |
+| "I'll test on Simulator first" | On Apple Silicon/T2 the Simulator registers and receives APNs sandbox pushes, but `simctl push` delivers only app notifications — VoIP, complication and other push types still need a device. |
+| "Let me rewrite the notification handler" | Configuration — entitlements, tokens, environment — is what to verify first; Steps 1-4 are cheap and decisive. |
+| "This worked on the last iOS, the bug must be in our code" | An active Focus, a changed authorization status or an unsuitable interruption level stops notifications with no bug in your code. |
+| "Just send the push 50 times so it gets through" | An online device can stack 50 banners; for an offline one APNs keeps only one notification per app. Too many sends to one device return 429 TooManyRequests, and APNs may treat the burst as a denial-of-service attack and block your server temporarily. Reliable delivery is a header problem, not a volume problem — use apns-expiration for store-and-forward and apns-collapse-id to replace, not stack. |
+| "Push is flaky, just poll the server every minute" | The system suspends a backgrounded app, so a one-minute poll stops when the user leaves, and it wastes battery and server load while it runs. APNs already does store-and-forward to offline devices via apns-expiration. |
 
 ## Mandatory First Steps
 
@@ -552,7 +552,7 @@ func messaging(_ messaging: Messaging, didReceiveRegistration installationId: St
 
 **Correct action**: Run all 4 mandatory diagnostic steps before touching code. Share the curl test (Step 3) results with the server team — this objectively proves which side has the issue.
 
-**Push-back template**: "Let me verify the client-side chain first — I can share the curl results in 5 minutes so we both know exactly where the failure is."
+**Push-back template**: "Let me verify the client-side chain first — I'll share the curl results so we both know exactly where the failure is."
 
 ### Scenario 2: "Notifications stopped after iOS update, ship a fix today"
 

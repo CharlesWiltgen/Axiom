@@ -3,7 +3,7 @@
 
 ## Overview
 
-Foundation Models issues manifest as context window exceeded errors, guardrail violations, slow generation, availability failures, and unexpected output. **Core principle** Most Foundation Models problems stem from misunderstanding model capabilities (small device-scale model, not world knowledge), context limits (4K tokens on 26, 4K or 8K on 27 depending on the device and OS version — always read `SystemLanguageModel.default.contextSize`), or availability requirements—not framework bugs.
+Foundation Models issues manifest as context window exceeded errors, guardrail violations, slow generation, availability failures, and unexpected output. **Core principle** Before suspecting a framework bug, check model capabilities (small device-scale model, not world knowledge), context limits (4K tokens on 26, 4K or 8K on 27 depending on the device and OS version — always read `SystemLanguageModel.default.contextSize`), and availability requirements.
 
 ## Red Flags — Suspect Foundation Models Issue
 
@@ -235,8 +235,6 @@ struct AIFeatureView: View {
 }
 ```
 
-**Time cost**: 5-10 minutes to add UI
-
 ---
 
 ### Pattern 1b: Model Not Ready
@@ -263,8 +261,6 @@ case .unavailable:
     EmptyView()
 }
 ```
-
-**Time cost**: 5 minutes
 
 ---
 
@@ -298,8 +294,6 @@ case .unavailable:
     EmptyView()
 }
 ```
-
-**Time cost**: 10 minutes
 
 ---
 
@@ -349,8 +343,6 @@ func condensedSession(from previous: LanguageModelSession) -> LanguageModelSessi
 }
 ```
 
-**Time cost**: 15-20 minutes to implement condensing
-
 ---
 
 ### Pattern 2b: Guardrail Violation
@@ -378,8 +370,6 @@ do {
 ```
 
 **If the violation is on content you believe is legitimate** (news summarization, faithful transformation, a real place name), don't reflexively flip to `permissiveContentTransformations`. The decision — is this block correct or over-restrictive, is permissive appropriate, how do you prove it's safe — lives in `axiom-ai (skills/foundation-models-guardrails.md)`.
-
-**Time cost**: 5-10 minutes
 
 ---
 
@@ -414,8 +404,6 @@ do {
     print("Please use English or another supported language")
 }
 ```
-
-**Time cost**: 10 minutes
 
 ---
 
@@ -496,8 +484,6 @@ do {
 }
 ```
 
-**Time cost**: 10-15 minutes
-
 ---
 
 ### Pattern 3a: Hallucinated Output (Wrong Use Case)
@@ -543,8 +529,6 @@ struct GetFactTool: Tool {
 }
 ```
 
-**Time cost**: 20-30 minutes to implement tool OR switch to appropriate AI
-
 ---
 
 ### Pattern 3b: Wrong Structure (Not Using @Generable)
@@ -578,8 +562,6 @@ let response = try await session.respond(
 )
 // response.content is type-safe Person, guaranteed structure
 ```
-
-**Time cost**: 10 minutes to convert to @Generable
 
 ---
 
@@ -630,8 +612,6 @@ let response = try await session.respond(to: "What's the weather in Tokyo?")
 // Uses real weather data
 ```
 
-**Time cost**: 20-30 minutes to implement tool
-
 ---
 
 ### Pattern 3d: Inconsistent Output (Sampling)
@@ -671,8 +651,6 @@ let response = try await session.respond(
 )
 // Most diverse output the documented range allows
 ```
-
-**Time cost**: 2-5 minutes
 
 ---
 
@@ -714,7 +692,6 @@ final class ViewModel: ObservableObject {
 }
 ```
 
-**Time cost**: 10 minutes
 **Latency saved**: the model load time on the first request — measure it with the Foundation Models instrument
 
 ---
@@ -760,7 +737,6 @@ for try await snapshot in stream {
 // User sees the destination first, then days progressively
 ```
 
-**Time cost**: 15-20 minutes
 **Perceived latency**: time to the first snapshot instead of the full generation
 
 ---
@@ -791,7 +767,6 @@ let second = try await session.respond(
 )
 ```
 
-**Time cost**: 2 minutes
 **Tokens saved**: the size of the schema on each request, which Apple says can be hundreds of tokens
 
 ---
@@ -829,8 +804,6 @@ for day in 1...7 {
 }
 // More requests can take longer in total, but each task is simpler and results arrive progressively
 ```
-
-**Time cost**: 20-30 minutes
 
 ---
 
@@ -883,7 +856,6 @@ nonisolated static func expensiveParse(_ text: String) -> String {
 }
 ```
 
-**Time cost**: 5 minutes
 **UX improvement**: The UI stays responsive during generation
 
 ---
@@ -924,8 +896,6 @@ let personSchema = DynamicGenerationSchema(
 )
 let schema = try GenerationSchema(root: personSchema, dependencies: [])
 ```
-
-**Time cost**: 10-15 minutes to switch to dynamic schema in Playgrounds; not applicable in Xcode (use Xcode instead).
 
 ---
 
@@ -970,7 +940,7 @@ let treeSchema = DynamicGenerationSchema(
 let schema = try GenerationSchema(root: treeSchema, dependencies: [])
 ```
 
-**Time cost**: Nothing to change on a release OS; 20-30 minutes to convert a type to a dynamic schema.
+**Scope**: Nothing to change on a release OS.
 
 ---
 
@@ -1012,8 +982,6 @@ let schema = try GenerationSchema(
     dependencies: [answerSchema]
 )
 ```
-
-**Time cost**: 5-10 minutes once the missing reference is identified.
 
 ---
 
@@ -1059,7 +1027,7 @@ let schema = try GenerationSchema(
 
 ### MANDATORY Protocol
 
-#### Phase 1: Identify (5 minutes)
+#### Phase 1: Identify
 
 ```swift
 // Check error distribution
@@ -1087,7 +1055,7 @@ case .unavailable(let reason):
 
 ---
 
-#### Phase 2: Confirm (5 minutes)
+#### Phase 2: Confirm
 
 ```swift
 // Check which devices affected
@@ -1102,7 +1070,7 @@ case .unavailable(let reason):
 
 ---
 
-#### Phase 3: Device Requirements (5 minutes)
+#### Phase 3: Device Requirements
 
 Verify:
 - Apple Intelligence requires iPhone 15 Pro or later
@@ -1114,7 +1082,7 @@ Verify:
 
 ---
 
-#### Phase 4: Implement Fix (15 minutes)
+#### Phase 4: Implement Fix
 
 ```swift
 // ✅ Add availability check + graceful UI
@@ -1154,14 +1122,14 @@ struct AIFeatureView: View {
 
 ---
 
-#### Phase 5: Deploy (20 minutes)
+#### Phase 5: Deploy
 
-1. Test on multiple devices (15 min)
+1. Test on multiple devices
    - iPhone 15 Pro: ✅ Shows AI feature
    - iPhone 14: ✅ Shows graceful message
    - iPad Pro M1: ✅ Shows AI feature
 
-2. Submit hotfix build (5 min)
+2. Submit hotfix build
 
 ---
 
@@ -1177,9 +1145,8 @@ The AI feature requires Apple Intelligence (iPhone 15 Pro+).
 Fix: Added availability check with graceful fallback UI.
 
 Timeline:
-- Hotfix ready: Now
-- TestFlight: 10 minutes
-- App Store submission: 30 minutes
+- Hotfix: ready, going to TestFlight now
+- App Store submission: today, after the TestFlight check
 - Review: requesting expedited (Apple typically reviews at least 90% of submissions in under 48 hours)
 
 Impact mitigation:
@@ -1200,11 +1167,11 @@ Post-mortem items:
 4. Add analytics for availability status
 ```
 
-### Time Saved
+### What Each Path Costs
 
-- **Panic path (disable/rollback)**: 2 hours of meetings + lost work
-- **Proper diagnosis**: 45 minutes root cause → fix → deploy
-- **Prevention via Xcode scheme override**: zero — the test loop is part of normal development if the team knows the override exists. See `axiom-ai (skills/foundation-models.md)` "Testing Availability Paths".
+- **Panic path (disable/rollback)**: lost work, and the cause is still there
+- **Proper diagnosis**: one fix and one review
+- **Prevention via Xcode scheme override**: no crisis — the test loop is part of normal development if the team knows the override exists. See `axiom-ai (skills/foundation-models.md)` "Testing Availability Paths".
 
 ### What We Learned
 
@@ -1217,26 +1184,26 @@ Post-mortem items:
 
 ## Quick Reference Table
 
-| Symptom | Cause | Check | Pattern | Time |
-|---------|-------|-------|---------|------|
-| Won't start | .unavailable(.deviceNotEligible) | SystemLanguageModel.default.availability | 1a | 5 min |
-| Model not ready | .unavailable(.modelNotReady) | Still downloading — retry later | 1b | 5 min |
-| Not opted in | .unavailable(.appleIntelligenceNotEnabled) | Settings check (26 only) | 1c | 10 min |
-| Context exceeded | > `contextSize` | Transcript length | 2a | 15 min |
-| Guardrail error | Content policy | User input type | 2b | 10 min |
-| Language error | Unsupported language | supportsLocale() | 2c | 10 min |
-| Hallucinated output | Wrong use case | Task type check | 3a | 20 min |
-| Wrong structure | No @Generable | Manual parsing? | 3b | 10 min |
-| Missing data | No tool | External data needed? | 3c | 30 min |
-| Inconsistent | Random sampling | Need deterministic? | 3d | 5 min |
-| Initial delay | Model loading | First request slow? | 4a | 10 min |
-| Long wait | No streaming | Long generation? | 4b | 20 min |
-| Schema overhead | Re-inserting schema | Subsequent requests? | 4c | 2 min |
-| Complex prompt | Too much at once | Many goals in one prompt? | 4d | 30 min |
-| UI frozen | Main-actor work around generation | Hangs instrument | 5a | 5 min |
-| `@Generable` macro not found | Macro plugin missing in Swift Playgrounds | Xcode vs Playgrounds? | 6a | 15 min |
-| `SchemaAugmentor.swift:209` crash | Early 26 beta bug with recursive types | OS build? | 6b | 30 min |
-| `SchemaError.undefinedReferences` | Missing schema in `dependencies:` | All `referenceTo:` names declared? | 6c | 10 min |
+| Symptom | Cause | Check | Pattern |
+|---------|-------|-------|---------|
+| Won't start | .unavailable(.deviceNotEligible) | SystemLanguageModel.default.availability | 1a |
+| Model not ready | .unavailable(.modelNotReady) | Still downloading — retry later | 1b |
+| Not opted in | .unavailable(.appleIntelligenceNotEnabled) | Settings check (26 only) | 1c |
+| Context exceeded | > `contextSize` | Transcript length | 2a |
+| Guardrail error | Content policy | User input type | 2b |
+| Language error | Unsupported language | supportsLocale() | 2c |
+| Hallucinated output | Wrong use case | Task type check | 3a |
+| Wrong structure | No @Generable | Manual parsing? | 3b |
+| Missing data | No tool | External data needed? | 3c |
+| Inconsistent | Random sampling | Need deterministic? | 3d |
+| Initial delay | Model loading | First request slow? | 4a |
+| Long wait | No streaming | Long generation? | 4b |
+| Schema overhead | Re-inserting schema | Subsequent requests? | 4c |
+| Complex prompt | Too much at once | Many goals in one prompt? | 4d |
+| UI frozen | Main-actor work around generation | Hangs instrument | 5a |
+| `@Generable` macro not found | Macro plugin missing in Swift Playgrounds | Xcode vs Playgrounds? | 6a |
+| `SchemaAugmentor.swift:209` crash | Early 26 beta bug with recursive types | OS build? | 6b |
+| `SchemaError.undefinedReferences` | Missing schema in `dependencies:` | All `referenceTo:` names declared? | 6c |
 
 ---
 

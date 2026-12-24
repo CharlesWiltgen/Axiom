@@ -1169,7 +1169,7 @@ Typical asks: skip VoiceOver labels ("messy"), lock font sizes, lower contrast f
 - Fonts fixed but frame clips → `lineLimit(nil)` + `.fixedSize(horizontal: false, vertical: true)`; reflow HStack → VStack on `dynamicTypeSize.isAccessibilitySize`.
 
 #### Push-back sequence
-1. **Stakes**: forfeited label claims (VoiceOver, Larger Text…); WCAG 2.1 AA failure (basis of the EAA via EN 301 549; what US courts and DOJ look to under the ADA). Asks: labels on all interactive elements, Dynamic Type unlocked, 4.5:1 text / 3:1 UI, 44x44pt button hit regions.
+1. **Stakes**: forfeited label claims (VoiceOver, Larger Text…); WCAG AA failure (EU: EN 301 549 is the technical standard behind the EAA. V3.2.1 uses WCAG 2.1 AA; V4.1.1, published September 2026, uses 2.2 AA but gives no presumption of conformity until the EU's Official Journal cites it, so check its status and aim for 2.2. US: DOJ's ADA rule for state and local government websites and apps names WCAG 2.1 AA; private companies' apps are named in ADA suits too). Asks: labels on all interactive elements, Dynamic Type unlocked, 4.5:1 text / 3:1 UI, 44x44pt button hit regions.
 2. **Demo**: VoiceOver on device ("Button" announcements), largest text size (clipping), Accessibility Inspector audit (contrast), targets <44pt.
 3. **Compromise, no visual change**: programmatic labels; adaptive layouts (HIG); small color shifts to 4.5:1 that keep the brand; larger hit areas at the same visual size.
 4. **If overruled, record in writing**: the violations decided (e.g. fixed fonts, 38pt buttons, 3.8:1 text), the WCAG AA failure, label claims forfeited (Apple plans to require answers on every submission), legal exposure per market, users/tasks blocked.
@@ -1187,7 +1187,7 @@ Button(action: addToCart) { Image(systemName: "cart.badge.plus") }
     .accessibilityLabel("Add to cart")
 ```
 
-Demo checkout with VoiceOver before/after; cite the all-common-tasks criterion. ~2-4 h to audit and label the common tasks. Outcome: claim true at launch, or ship without it and add it once checkout passes.
+Demo checkout with VoiceOver before/after; cite the all-common-tasks criterion. Outcome: claim true at launch, or ship without it and add it once checkout passes.
 
 #### Accepting an override
 Only if: they know which label claims are forfeited; legal/compliance signed off for your markets; decision documented; fix date committed. Record: violations, forfeited claims, blocked users/tasks, fix release.

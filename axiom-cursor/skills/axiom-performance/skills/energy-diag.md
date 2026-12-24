@@ -36,7 +36,7 @@ Users or you notice your app consuming significant battery.
 ```
 App at top of Battery Settings?
 │
-├─ Step 1: Run Power Profiler (15 min)
+├─ Step 1: Run Power Profiler
 │  ├─ CPU Power Impact high?
 │  │  ├─ Continuous? → Timer leak or polling loop
 │  │  │  └─ Fix: Check timers, add tolerance, convert to push
@@ -57,7 +57,7 @@ App at top of Battery Settings?
 │  │
 │  └─ Display Power Impact high?
 │     └─ Light backgrounds on OLED?
-│        └─ Fix: Implement Dark Mode (up to 70% savings)
+│        └─ Fix: Implement Dark Mode (up to 70% less display power)
 │
 └─ Step 2: Check background section in Battery Settings
    ├─ High background time?
@@ -72,15 +72,7 @@ App at top of Battery Settings?
       └─ Issue is in foreground usage → Focus on CPU/GPU fixes above
 ```
 
-### Time-Cost Analysis
-
-| Approach | Time | Accuracy |
-|----------|------|----------|
-| Run Power Profiler, identify subsystem | 15-20 min | High |
-| Guess and optimize random areas | 4+ hours | Low |
-| Read all code looking for issues | 2+ hours | Medium |
-
-**Recommendation**: Always use Power Profiler first. It costs 15 minutes but guarantees you optimize the right subsystem.
+**Recommendation**: Always use Power Profiler first. It shows which subsystem draws the power; guessing or reading all the code doesn't.
 
 ---
 
@@ -132,13 +124,13 @@ Device gets hot during app use?
       └─ Fix: Complete tasks faster, use requiresExternalPower
 ```
 
-### Time-Cost Analysis
+### Compare Approaches
 
-| Approach | Time | Outcome |
-|----------|------|---------|
-| Power Profiler + Time Profiler | 20-30 min | Identifies exact cause |
-| Check code for obvious issues | 1-2 hours | May miss non-obvious causes |
-| Wait for user complaints | N/A | Reputation damage |
+| Approach | Outcome |
+|----------|---------|
+| Power Profiler + Time Profiler | Shows the subsystem, then the function |
+| Check code for obvious issues | May miss non-obvious causes |
+| Wait for user complaints | Reputation damage |
 
 ---
 
@@ -202,13 +194,13 @@ High background battery usage?
 | Polling from background | Network lane at intervals | Push notifications |
 | BGTask too long | CPU sustained | Faster completion |
 
-### Time-Cost Analysis
+### Compare Approaches
 
-| Approach | Time | Outcome |
-|----------|------|---------|
-| Check Info.plist + BGTask code | 30 min | Finds common issues |
-| On-device Power Profiler trace | 1-2 hours (real usage) | Captures real behavior |
-| User-collected trace | Variable | Best for unreproducible issues |
+| Approach | Outcome |
+|----------|---------|
+| Check Info.plist + BGTask code | Finds common issues |
+| On-device Power Profiler trace | Captures real behavior |
+| User-collected trace | Best for unreproducible issues |
 
 ---
 
@@ -254,13 +246,13 @@ High battery drain on cellular only?
       └─ Fix: Reduce payload sizes, defer non-essential transfers
 ```
 
-### Time-Cost Analysis
+### Compare Approaches
 
-| Approach | Time | Outcome |
-|----------|------|---------|
-| Review URLSession configs | 15 min | Quick wins |
-| Add discretionary flags | 30 min | Significant savings |
-| Convert poll to push | 2-4 hours | Largest impact |
+| Approach | Outcome |
+|----------|---------|
+| Review URLSession configs | Quick wins |
+| Add discretionary flags | The system picks a better time for the transfer |
+| Convert poll to push | The radio wakes only when there is new data |
 
 ---
 
@@ -323,13 +315,13 @@ Energy spike during specific action?
       └─ Fix: Don't modify brightness, let system control
 ```
 
-### Time-Cost Analysis
+### Compare Approaches
 
-| Approach | Time | Outcome |
-|----------|------|---------|
-| Power Profiler during action | 5-10 min | Identifies subsystem |
-| Time Profiler for CPU details | 10-15 min | Identifies function |
-| Code review without profiling | 1+ hours | May miss actual cause |
+| Approach | Outcome |
+|----------|---------|
+| Power Profiler during action | Identifies subsystem |
+| Time Profiler for CPU details | Identifies function |
+| Code review without profiling | May miss actual cause |
 
 ---
 
@@ -355,17 +347,17 @@ Use this when you need fast answers:
 
 ### Common Quick Fixes
 
-| Finding | Quick Fix | Time |
-|---------|-----------|------|
-| Timer without tolerance | Add `.tolerance = 0.1` | 1 min |
-| VStack with large ForEach | Change to LazyVStack | 1 min |
-| allowsExpensiveNetworkAccess = true | Set to false | 1 min |
-| Missing stopUpdatingLocation | Add stop call | 2 min |
-| No Dark Mode | Add asset variants | 30 min |
-| Audio session always active | Add setActive(false) | 5 min |
-| Polling on a timer (e.g. every 5s) | Convert to push — the radio then wakes only when there is new data | 2-4 hours |
-| Background push waking the radio | Send `apns-priority: 5` so the system batches/coalesces delivery | server-side |
-| Off-screen CADisplayLink at high fps | Pause it when off-screen; cap visible secondary animations with `preferredFrameRateRange` | 5 min |
+| Finding | Quick Fix |
+|---------|-----------|
+| Timer without tolerance | Add `.tolerance = 0.1` |
+| VStack with large ForEach | Change to LazyVStack |
+| allowsExpensiveNetworkAccess = true | Set to false |
+| Missing stopUpdatingLocation | Add stop call |
+| No Dark Mode | Add asset variants |
+| Audio session always active | Add setActive(false) |
+| Polling on a timer (e.g. every 5s) | Convert to push — the radio then wakes only when there is new data |
+| Background push waking the radio | Send `apns-priority: 5` so the system batches/coalesces delivery (server-side change) |
+| Off-screen CADisplayLink at high fps | Pause it when off-screen; cap visible secondary animations with `preferredFrameRateRange` |
 
 ---
 

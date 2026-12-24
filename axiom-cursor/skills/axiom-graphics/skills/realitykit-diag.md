@@ -1,7 +1,7 @@
 
 # RealityKit Diagnostics
 
-Systematic diagnosis for common RealityKit issues with time-cost annotations.
+Systematic diagnosis for common RealityKit issues.
 
 ## When to Use This Diagnostic Skill
 
@@ -35,8 +35,6 @@ Stop and check these before reaching for any other fix. Each is the root cause o
 
 ## Mandatory First Step: Enable Debug Visualization
 
-**Time cost**: 10 seconds vs hours of blind debugging
-
 ```swift
 // In your ARView setup
 #if DEBUG
@@ -56,8 +54,6 @@ If you can't see collision shapes, your `CollisionComponent` is missing or misco
 ---
 
 ## Symptom 1: Entity Not Visible
-
-**Time saved**: 30-60 min → 2-5 min
 
 ```
 Entity added but nothing appears
@@ -125,8 +121,6 @@ func diagnoseVisibility(_ entity: Entity) {
 
 ## Symptom 2: Anchor Not Tracking
 
-**Time saved**: 20-45 min → 3-5 min
-
 ```
 AR content not appearing or floating
 │
@@ -169,8 +163,6 @@ AR content not appearing or floating
 ---
 
 ## Symptom 3: Gesture Not Responding
-
-**Time saved**: 15-30 min → 2-3 min
 
 ```
 Tap/drag on entity does nothing
@@ -227,8 +219,6 @@ func diagnoseGesture(_ entity: Entity) {
 
 ## Symptom 4: Performance Problems
 
-**Time saved**: 1-3 hours → 10-20 min
-
 ```
 Frame rate dropping or stuttering
 │
@@ -281,8 +271,6 @@ Frame rate dropping or stuttering
 
 ## Symptom 5: Material Looks Wrong
 
-**Time saved**: 15-45 min → 5-10 min
-
 ```
 Colors, lighting, or textures look incorrect
 │
@@ -328,8 +316,6 @@ Colors, lighting, or textures look incorrect
 
 ## Symptom 6: Physics Not Working
 
-**Time saved**: 20-40 min → 5-10 min
-
 ```
 Objects pass through each other or don't collide
 │
@@ -366,8 +352,6 @@ Objects pass through each other or don't collide
 
 ## Symptom 7: Multiplayer Sync Issues
 
-**Time saved**: 30-60 min → 10-15 min
-
 ```
 Entities not appearing on other devices
 │
@@ -399,44 +383,42 @@ Entities not appearing on other devices
 
 ## Common Mistakes
 
-| Mistake | Time Cost | Fix |
-|---------|-----------|-----|
-| No CollisionComponent on interactive entity | 15-30 min | `entity.generateCollisionShapes(recursive: true)` |
-| Missing InputTargetComponent on visionOS | 10-20 min | Add `InputTargetComponent()` |
-| Gesture on wrong view (not RealityView) | 10-15 min | Attach `.gesture()` to `RealityView` |
-| Entity scale wrong for USD model | 15-30 min | Check units: meters vs centimeters |
-| No lighting in non-AR scene | 10-20 min | Add `DirectionalLightComponent` |
-| Storing entity refs in System | 30-60 min | Query with `EntityQuery` each frame |
-| Components not registered | 10-15 min | Call `registerComponent()` in app init |
-| Systems not registered | 10-15 min | Call `registerSystem()` before scene load |
-| Physics across different anchors | 20-40 min | Put interacting entities under same anchor |
-| Calling generateCollisionShapes every frame | Performance degradation | Call once during setup |
-| Soft shadows not appearing despite `lightSize` `OS27` | 10-20 min | `Shadow.quality` must be `.medium` or `.high` — `.low` always renders hard shadows |
-| Treating `computePath` nil and empty alike `OS27` | 10-15 min | nil = no valid path exists; empty array = already at destination |
-| `import RealityCoreRenderer` / `ShaderGraph` / `RealityCoreDeformation` / `RealityCoreTextureProcessing` `OS27` | 5-10 min | Hard compile error ("implementation detail of 'RealityKit'"). Use `import RealityKit`. Note `import ComputeGraph` **is** correct — it is a real framework |
-| Autocompleted `LowLevelMesh` where `LowLevelMeshResource` was meant (or the reverse) `OS27` | 20-40 min | Near-identical names, unrelated APIs. `LowLevelMesh` feeds a `MeshResource` (`MeshResource(from:)`) on an entity's `ModelComponent`; the 27 `*Resource` types belong to the standalone renderer, which has no entities |
-| `try graph.validate()` on a `ShaderGraph` `OS27` | 5-10 min | `validate()` returns `Bool`, not throws. Ignoring the result accepts a broken graph silently |
+| Mistake | Fix |
+|---------|-----|
+| No CollisionComponent on interactive entity | `entity.generateCollisionShapes(recursive: true)` |
+| Missing InputTargetComponent on visionOS | Add `InputTargetComponent()` |
+| Gesture on wrong view (not RealityView) | Attach `.gesture()` to `RealityView` |
+| Entity scale wrong for USD model | Check units: meters vs centimeters |
+| No lighting in non-AR scene | Add `DirectionalLightComponent` |
+| Storing entity refs in System | Query with `EntityQuery` each frame |
+| Components not registered | Call `registerComponent()` in app init |
+| Systems not registered | Call `registerSystem()` before scene load |
+| Physics across different anchors | Put interacting entities under same anchor |
+| Calling generateCollisionShapes every frame (slows every frame) | Call once during setup |
+| Soft shadows not appearing despite `lightSize` `OS27` | `Shadow.quality` must be `.medium` or `.high` — `.low` always renders hard shadows |
+| Treating `computePath` nil and empty alike `OS27` | nil = no valid path exists; empty array = already at destination |
+| `import RealityCoreRenderer` / `ShaderGraph` / `RealityCoreDeformation` / `RealityCoreTextureProcessing` `OS27` | Hard compile error ("implementation detail of 'RealityKit'"). Use `import RealityKit`. Note `import ComputeGraph` **is** correct — it is a real framework |
+| Autocompleted `LowLevelMesh` where `LowLevelMeshResource` was meant (or the reverse) `OS27` | Near-identical names, unrelated APIs. `LowLevelMesh` feeds a `MeshResource` (`MeshResource(from:)`) on an entity's `ModelComponent`; the 27 `*Resource` types belong to the standalone renderer, which has no entities |
+| `try graph.validate()` on a `ShaderGraph` `OS27` | `validate()` returns `Bool`, not throws. Ignoring the result accepts a broken graph silently |
 
 ---
 
 ## Diagnostic Quick Reference
 
-| Symptom | First Check | Time Saved |
-|---------|-------------|------------|
-| Not visible | Has ModelComponent? Scale > 0? Async load resolved before add? | 30-60 min |
-| No gesture response | `.showPhysics` shows a shape? (no shape = no CollisionComponent) | 15-30 min |
-| Not tracking | Anchor type matches environment? | 20-45 min |
-| Frame drops | `.showStatistics`: CPU or GPU limited? Draw calls? | 1-3 hours |
-| Renders black / too dark | Material `baseColor` and textures? (iOS lights non-AR scenes by default) | 15-45 min |
-| No collision | Same anchor? Both have CollisionComponent? `.dynamic`+`.static`? | 20-40 min |
-| No sync | `synchronizationService` assigned? Codable? | 30-60 min |
-| Sim OK, device crash | Metal features? Texture format? | 15-30 min |
+| Symptom | First Check |
+|---------|-------------|
+| Not visible | Has ModelComponent? Scale > 0? Async load resolved before add? |
+| No gesture response | `.showPhysics` shows a shape? (no shape = no CollisionComponent) |
+| Not tracking | Anchor type matches environment? |
+| Frame drops | `.showStatistics`: CPU or GPU limited? Draw calls? |
+| Renders black / too dark | Material `baseColor` and textures? (iOS lights non-AR scenes by default) |
+| No collision | Same anchor? Both have CollisionComponent? `.dynamic`+`.static`? |
+| No sync | `synchronizationService` assigned? Codable? |
+| Sim OK, device crash | Metal features? Texture format? |
 
 ---
 
 ## Symptom 8: Works in Simulator, Crashes on Device
-
-**Time cost**: 15-30 min (often misdiagnosed as model issue)
 
 ```
 Q1: Is the crash a Metal error (MTLCommandBuffer, shader compilation)?
@@ -451,7 +433,7 @@ Q1: Is the crash a Metal error (MTLCommandBuffer, shader compilation)?
 └─ NO → Check next
 
 Q2: Is it an out-of-memory crash?
-├─ YES → Simulator has more RAM available
+├─ YES → Simulator runs in the Mac's memory, so it doesn't show the device's limit
 │   Common: Large USDZ files with uncompressed textures
 │   Fix: Compress textures, reduce polygon count, use LOD
 │   Estimate: uncompressed bytes = channels × width × height × 4/3,

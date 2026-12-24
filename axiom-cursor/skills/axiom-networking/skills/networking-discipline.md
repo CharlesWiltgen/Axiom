@@ -46,7 +46,7 @@ if SCNetworkReachabilityGetFlags(reachability, &flags) {
 let socket = socket(AF_INET, SOCK_STREAM, 0)
 connect(socket, &addr, addrlen) // Blocks main thread
 ```
-**Why this fails** Main thread hang → frozen UI → watchdog termination risk (0x8badf00d). Even "quick" connects take 200-500ms.
+**Why this fails** Main thread hang → frozen UI → watchdog termination risk (0x8badf00d). Even a "quick" connect waits on the network.
 
 #### 3. Manual DNS resolution with getaddrinfo
 ```swift
@@ -102,7 +102,7 @@ Task {
 // No viabilityUpdateHandler, no betterPathUpdateHandler
 // User walks out of building → connection dies
 ```
-**Why this fails** Modern apps must handle network changes gracefully. 40% of connection failures happen during network transitions.
+**Why this fails** The connection is tied to the path it started on. Without these handlers, the app never learns that the path died or that a better one is available.
 
 ---
 
@@ -153,7 +153,7 @@ URLSession.shared.dataTask(with: url) { ... } // ✅ Correct for HTTP
 
 ## Decision Tree
 
-Use this to select the correct pattern in 2 minutes:
+Use this to select the correct pattern:
 
 ```
 Need networking?
@@ -167,43 +167,35 @@ Need networking?
 │  └─ YES → NetworkConnection path (async/await)
 │     ├─ TCP with TLS security?
 │     │  └─ Pattern 1a: NetworkConnection + TLS
-│     │     Time: 10-15 minutes
 │     │
 │     ├─ UDP for gaming/streaming?
 │     │  └─ Pattern 1b: NetworkConnection + UDP
-│     │     Time: 10-15 minutes
 │     │
 │     ├─ Need message boundaries (framing)?
 │     │  └─ Pattern 1c: TLV Framing
 │     │     Type-Length-Value for mixed message types
-│     │     Time: 15-20 minutes
 │     │
 │     └─ Send/receive Codable objects directly?
 │        └─ Pattern 1d: Coder Protocol
 │           No manual JSON encoding needed
-│           Time: 10-15 minutes
 │
 └─ Existing NWConnection code or need completion handlers?
    └─ YES → NWConnection path (callbacks)
       ├─ TCP with TLS security?
       │  └─ Pattern 2a: NWConnection + TLS
       │     stateUpdateHandler, completion-based send/receive
-      │     Time: 15-20 minutes
       │
       ├─ UDP streaming with batching?
       │  └─ Pattern 2b: NWConnection + UDP Batch
       │     connection.batch to coalesce sends into fewer syscalls
-      │     Time: 10-15 minutes
       │
       ├─ Listening for incoming connections?
       │  └─ Pattern 2c: NWListener
       │     Accept inbound connections, newConnectionHandler
-      │     Time: 20-25 minutes
       │
       └─ Network discovery (Bonjour)?
          └─ Pattern 2d: NWBrowser
             Discover services on local network
-            Time: 25-30 minutes
 ```
 
 #### Quick selection guide
@@ -220,8 +212,6 @@ Need networking?
 ### Pattern 1a: NetworkConnection with TLS
 
 **Use when** Need reliable TCP with TLS security, want async/await
-
-**Time cost** 10-15 minutes
 
 #### ❌ BAD: Manual DNS, Blocking Socket
 ```swift
@@ -312,8 +302,6 @@ let connection = NetworkConnection(
 
 **Use when** Need UDP datagrams for gaming or real-time streaming, want async/await
 
-**Time cost** 10-15 minutes
-
 #### ❌ BAD: Blocking UDP Socket
 ```swift
 // WRONG — Don't do this
@@ -377,8 +365,6 @@ public func sendMultipleUpdates(_ updates: [Data]) async throws {
 ### Pattern 1c: TLV Framing
 
 **Use when** Need message boundaries on stream protocols (TCP/TLS), have mixed message types, want type-safe message handling
-
-**Time cost** 15-20 minutes
 
 **Background** Stream protocols (TCP/TLS) don't preserve message boundaries. If you send 3 chunks, receiver might get them 1 byte at a time, or all at once. TLV (Type-Length-Value) solves this by encoding each message with its type and length.
 
@@ -463,8 +449,6 @@ public func receiveWithTLV() async throws {
 ### Pattern 1d: Coder Protocol
 
 **Use when** Sending/receiving Codable types, want to eliminate JSON boilerplate, need type-safe message handling
-
-**Time cost** 10-15 minutes
 
 **Background** Most apps manually encode Codable types to JSON, send bytes, receive bytes, decode JSON. Coder protocol eliminates this boilerplate by handling serialization automatically.
 
@@ -693,12 +677,7 @@ connection.start(queue: .main)
 
 *The correct fix is to handle the waiting state properly, which Network.framework provides. This will actually solve the cellular failures because the framework will automatically retry when network becomes available (e.g., user walks out of elevator, WiFi returns).*
 
-*Implementation time: 15 minutes to add waiting state handler vs 2-4 hours debugging reachability race conditions. The waiting state approach is both faster AND more reliable."*
-
-#### Time saved
-- **Reachability approach** 30 min to implement + 2-4 hours debugging race conditions + potential App Store rejection = 3-5 hours total
-- **Waiting state approach** 15 minutes to implement + 0 hours debugging = 15 minutes total
-- **Savings** 2.5-4.5 hours + avoiding App Store review issues
+*Adding a waiting state handler is a small change, and it leaves us no reachability race conditions to debug."*
 
 #### Actual root cause of 15% cellular failures
 
@@ -724,7 +703,7 @@ Your app has 1-star reviews: "App freezes for 5-10 seconds randomly." After inve
 
 #### Why this fails
 
-1. **Even localhost can block** If the app has many threads, the kernel may schedule other work before returning from connect(). Even 50-100ms is visible to users as a stutter.
+1. **Even localhost can block** If the app has many threads, the kernel may schedule other work before returning from connect(). Any wait longer than a frame can show as a stutter.
 
 2. **Watchdog termination** The system watchdog terminates apps that block the main thread for a significant time (crash code 0x8badf00d). This explains "random" crashes.
 
@@ -782,15 +761,14 @@ DispatchQueue.global(qos: .userInitiated).async {
 
 *"I understand this code has been stable for 8 years. However, a blocking call on the main thread is exactly what the watchdog terminates apps for (crash code 0x8badf00d), and Apple lists synchronous networking as the first cause. That's the "random" freeze in our reviews.*
 
-*The fix doesn't require a 3-week refactor. I can wrap the existing socket code in a background queue dispatch in 30 minutes. Or, I can replace it with NWConnection (non-blocking) in 45 minutes, which also eliminates the socket management code entirely.*
+*The fix doesn't require a 3-week refactor. I can wrap the existing socket code in a background queue dispatch. Or, I can replace it with NWConnection (non-blocking), which also eliminates the socket management code entirely.*
 
 *Neither approach requires touching other parts of the codebase. We can ship 2.0 on schedule AND fix the watchdog crashes."*
 
-#### Time saved
-- **Leave it alone** 0 hours upfront + 4-8 hours chasing watchdog crash reports + user churn from 1-star reviews
-- **Background queue fix** 30 minutes = main thread safe
-- **NWConnection fix** 45 minutes = main thread safe + eliminates socket management
-- **Savings** 3-7 hours + avoiding watchdog terminations (0x8badf00d)
+#### Compare approaches
+- **Leave it alone** Watchdog terminations (0x8badf00d) and 1-star reviews continue
+- **Background queue fix** Main thread safe
+- **NWConnection fix** Main thread safe + eliminates socket management
 
 ---
 
@@ -860,11 +838,9 @@ func sendPosition(_ position: PlayerPosition) {
 
 | Aspect | WebSocket (TCP) | UDP |
 |--------|----------------|-----|
-| Latency (typical) | 50-150ms | 10-30ms |
 | Head-of-line blocking | Yes (old data blocks new) | No |
 | Connection setup | TCP + TLS + HTTP upgrade handshakes, once per connection | 0 round trips |
 | Packet loss handling | Blocks until retransmit | Continues with next packet |
-| Bandwidth (20 updates/sec) | ~40 KB/s | ~20 KB/s |
 | Best for | Chat, API calls | Gaming, streaming |
 
 #### Professional push-back template
@@ -898,10 +874,9 @@ func sendPosition(_ position: PlayerPosition) {
 - API calls over persistent connection
 - Live notifications/updates
 
-#### Time saved
-- **WebSocket approach** 2 days implementation + 1-2 weeks debugging stutter/lag issues + potential rewrite = 3-4 weeks
-- **UDP approach** 2 days implementation + smooth gameplay = 2 days
-- **Savings** 2-3 weeks + better user experience
+#### Compare approaches
+- **WebSocket approach** Stutter whenever a packet is lost, and a possible rewrite to fix it
+- **UDP approach** A lost update is replaced by the next one
 
 ---
 
@@ -952,7 +927,7 @@ Before shipping networking code, verify:
 - [ ] Using connection.batch for multiple UDP datagrams (NWConnection; fewer syscalls)
 - [ ] Using contentProcessed completion for send pacing (not sleep())
 - [ ] Profiled with Instruments Network template
-- [ ] Connection establishment < 500ms (check with logging)
+- [ ] Connection establishment time logged and compared with your own baseline on Wi-Fi and cellular
 
 ### Error Handling
 - [ ] Handling .failed state with specific error
@@ -981,28 +956,26 @@ Before shipping networking code, verify:
 - Smoother gameplay (more CPU for rendering)
 - Cooler device (less thermal throttling)
 
-### Smart Connection Establishment: 50% Faster
+### Smart Connection Establishment
 
 #### Traditional approach
-1. Call getaddrinfo (100-300ms DNS lookup)
-2. Try first IPv6 address, wait 5 seconds for timeout
+1. Call getaddrinfo and wait for every address
+2. Try first IPv6 address, wait for it to time out
 3. Try IPv4 address, finally connects
 
 #### Network.framework (Happy Eyeballs)
 1. Start DNS lookup in background
 2. As soon as first address arrives, try connecting
-3. Start second connection attempt 50ms later
+3. If it hasn't connected after a short delay (RFC 8305 recommends 250 ms), start a second attempt
 4. Use whichever connects first
 
-**Result** 50% faster connection establishment in dual-stack environments (measured by Apple)
+**Result** Users with a broken IPv6 or IPv4 path don't wait out a timeout before the working one is tried
 
-### Proper State Handling: 10x Crash Reduction
+### Proper State Handling
 
-**Customer report** App crash rate dropped from 5% → 0.5% after implementing waiting state handler.
+**Before** App shows "Connection failed" when there is no network, so users force-quit it.
 
-**Before** App showed "Connection failed" when no network, users force-quit app → crash report.
-
-**After** App showed "Waiting for network" and automatically retried when WiFi returned → users saw seamless reconnection.
+**After** App shows "Waiting for network" and connects automatically when WiFi returns.
 
 ---
 
