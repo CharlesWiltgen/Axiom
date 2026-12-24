@@ -725,7 +725,7 @@ To check phrase matching without a device, in any locale, use Xcode's **Product 
 
 **If shortcut doesn't appear in Spotlight:**
 - Launch the app once: a shortcut whose phrases all have a parameter isn't shown before that
-- Check Settings → Search → [Your App] → Show App in Search. For suggestions before typing, Settings → Search → Suggest App Shortcuts
+- Check Settings → Search → [Your App] → Show App in Search
 
 ---
 

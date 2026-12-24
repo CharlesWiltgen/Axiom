@@ -982,7 +982,8 @@ UserDefaults.standard.set(value, forKey: "setting")
 |------|-----------|
 | **WWDC 2023** | Privacy manifests announced |
 | **March 13, 2024** | App Store Connect emails developers about undeclared Required Reason APIs |
-| **May 1, 2024** | App Store Connect rejects uploads with undeclared Required Reason APIs, and new or updated apps that newly add a listed third-party SDK without its privacy manifest (plus a signature for binary dependencies) |
+| **May 1, 2024** | App Store Connect rejects uploads with undeclared Required Reason APIs |
+| **February 12, 2025** | New apps, and updates that add a listed third-party SDK, need that SDK's valid privacy manifest (plus a signature for binary dependencies) |
 
 ---
 

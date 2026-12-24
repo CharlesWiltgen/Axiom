@@ -309,7 +309,7 @@ end
 ### Xcode Cloud
 
 Xcode Cloud handles signing automatically:
-- No certificate management needed — it signs with cloud-managed certificates, and the identity is never in a keychain
+- No certificate management needed — it signs with cloud-managed certificates, whose private keys stay in the cloud, so `codesign` in a custom script can't use them
 - Configure in Xcode → Product → Xcode Cloud → Manage Workflows
 - Use `ci_post_clone.sh` for custom setup, such as installing a tool
 - Distribution signing is handled during the "Archive" action
