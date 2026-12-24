@@ -829,6 +829,8 @@ let description = NSPersistentStoreDescription(url: sharedStoreURL)
 container.persistentStoreDescriptions = [description]
 ```
 
+If the app syncs this store with CloudKit, let only the app mirror it: `axiom-data (skills/cloud-sync-diag.md)` has the options the extension needs.
+
 ## IPC Communication
 
 - **Background URL Session** — Set `config.sharedContainerIdentifier` to your App Group ID for downloads accessible by extensions
@@ -1045,7 +1047,7 @@ let entries = (0..<100).map { offset in
 
 **SwiftData in Widgets**:
 - Create `ModelContainer` in widget with same schema as main app
-- Use shared App Groups container: `ModelConfiguration(url: containerURL)`
+- Use shared App Groups container: `ModelConfiguration(url: containerURL, cloudKitDatabase: .none)`. The default, `.automatic`, makes a widget with a CloudKit entitlement sync the store too; let only the app sync it
 - Keep the timeline provider read-only; only an interactive widget's intent writes, and it must finish the save before `perform()` returns
 - Main app calls `WidgetCenter.shared.reloadAllTimelines()` after writes
 

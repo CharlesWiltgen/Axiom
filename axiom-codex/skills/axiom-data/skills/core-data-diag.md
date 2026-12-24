@@ -166,7 +166,7 @@ Core Data problem suspected?
 1. **Always start with Mandatory First Steps** — Identify the actual problem
 2. **Run decision tree** — Narrow to specific pattern
 3. **Apply ONE pattern** — Don't combine patterns
-4. **Test on real device** — Simulator hides issues
+4. **Test on real device** — Install over the old version; a fresh install never migrates
 5. **Verify with migration test** — Before deploying
 
 #### FORBIDDEN
@@ -590,7 +590,7 @@ let titles = try backgroundContext.performAndWait {
 
 - [ ] Did you create a new .xcdatamodel version? (Not just editing the existing one)
 - [ ] Does the new version have a mapping model if needed?
-- [ ] Did you test migration with real production data? (Not simulator)
+- [ ] Did you test migration with real production data, installing over the old version? (Not an empty store)
 - [ ] Did you verify 5+ specific records migrated correctly?
 - [ ] Did you check relationships loaded?
 - [ ] Did you test on real device (oldest supported)?
@@ -637,7 +637,7 @@ If the first matching pattern didn't fix the Core Data issue:
 - [ ] I ran all Mandatory First Steps diagnostics
 - [ ] I identified the problem type (schema, concurrency, performance, bridging, testing)
 - [ ] I checked Core Data SQL debug logs (`-com.apple.CoreData.SQLDebug 1`), and enabled `-com.apple.CoreData.ConcurrencyDebug 1` before blaming threads
-- [ ] I tested on real device with real data (not simulator)
+- [ ] I tested on real device with real data, installed over the old version
 - [ ] I applied the FIRST matching pattern from Decision Tree
 - [ ] I created a migration test if schema changed
 - [ ] I verified at least 3 specific records migrated correctly
@@ -651,9 +651,9 @@ If the first matching pattern didn't fix the Core Data issue:
 
 ## Common Mistakes
 
-❌ **Testing migration in simulator only**
-- A reset simulator starts from an empty store, hiding schema mismatches
-- Fix: ALWAYS test on real device or with production database copy
+❌ **Testing migration on a fresh install**
+- A reset simulator or a newly installed app starts from an empty store, hiding schema mismatches
+- Fix: ALWAYS install over the old version, with a copy of a production database
 
 ❌ **Assuming default values protect against data loss**
 - A model default fills existing rows during migration, but with one constant for every row — it can't derive a per-row value

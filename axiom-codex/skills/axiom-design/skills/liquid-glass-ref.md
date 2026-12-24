@@ -72,7 +72,7 @@ NavigationStack {
 
 ```swift
 // ❌ Custom backgrounds interfere with Liquid Glass
-NavigationView { }
+NavigationStack { }
     .background(Color.blue.opacity(0.5)) // Breaks Liquid Glass effects
     .toolbar {
         ToolbarItem {

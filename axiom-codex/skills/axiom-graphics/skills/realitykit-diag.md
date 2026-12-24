@@ -25,10 +25,10 @@ Stop and check these before reaching for any other fix. Each is the root cause o
 | Red flag | What it means | Fix |
 |----------|---------------|-----|
 | Debugging gestures/physics without `.showPhysics` on first | You're guessing blind. No visible shape = no `CollisionComponent`, full stop | Enable debug visualization, fix collision, *then* debug input/physics |
-| Model renders solid black or too dark in a non-AR scene | On iOS the cause isn't a missing light: a non-AR `ARView` or `RealityView` supplies a default image-based light | Black: check the material's `baseColor` and textures. Too dark: add a `DirectionalLightComponent`, or an `ImageBasedLightComponent` (IBL) on a light entity plus an `ImageBasedLightReceiverComponent(imageBasedLight:)` on each entity it should light (the IBL lights only receivers). No pre-baked IBL asset? On `OS27` generate one at runtime with `SkyboxGenerator` + `ImageBasedLightTextureGenerator` (realitykit-ref Part 10) |
+| Model renders solid black or too dark in a non-AR scene | Solid black is a material problem, not a missing light. A plain window needs no light of its own: iOS gives a non-AR `ARView` or `RealityView` a default image-based light, and visionOS uses the surroundings plus a system one | Black: check each material's `baseColor` and textures, and that the edited `ModelComponent` was assigned back. Then check `metallic` (1.0 shows mostly reflections) and any custom IBL you set, since it replaces the default. Don't add a light. Too dark: add a `DirectionalLightComponent`, or an `ImageBasedLightComponent` (IBL) on a light entity plus an `ImageBasedLightReceiverComponent(imageBasedLight:)` on each entity it should light (the IBL lights only receivers). No pre-baked IBL asset? On `OS27` generate one at runtime with `SkyboxGenerator` + `ImageBasedLightTextureGenerator` (realitykit-ref Part 10) |
 | Two entities won't collide / object won't fall onto floor | By default, bodies and colliders only interact within the *same anchor*; or you have two `.static` bodies | Same anchor + `.dynamic` (the faller) vs `.static` (the floor). Two `.static` never collide |
 | Custom System "does nothing" | It was never registered, so RealityKit never calls its `update(context:)`, with no warning | `registerComponent()` / `registerSystem()` in app init, before any scene loads |
-| Component edits don't stick | Components are value types; mutating a fetched copy is a no-op | Read-modify-write: fetch, mutate, assign back to `entity.components[...]` |
+| Component edits don't stick | Components are value types; mutating a fetched copy is a no-op | Read-modify-write: fetch, mutate, assign back to `entity.components[...]`. Editing in place, `entity.components[T.self]?.property = value`, writes back by itself |
 | Entity stops responding to a System | You stored an `Entity` reference that got removed; updates still land on it, out of the scene, with no error | Never cache entities in a System — re-run the `EntityQuery` every frame |
 
 ---
@@ -277,6 +277,7 @@ Colors, lighting, or textures look incorrect
 ├─ Is the scene too dark, or models solid black?
 │   ├─ AR sessions apply real-world lighting. On iOS a non-AR ARView or
 │   │    RealityView supplies a default image-based light, so PBR is lit too.
+│   │    visionOS lights PBR from the surroundings plus a system IBL.
 │   ├─ Solid black → check baseColor and textures before the lighting
 │   └─ Too dark or flat → add a DirectionalLightComponent for a simple
 │        key light, or an ImageBasedLightComponent (IBL) for realistic
@@ -389,7 +390,7 @@ Entities not appearing on other devices
 | Missing InputTargetComponent on visionOS | Add `InputTargetComponent()` |
 | Gesture on wrong view (not RealityView) | Attach `.gesture()` to `RealityView` |
 | Entity scale wrong for USD model | Check units: meters vs centimeters |
-| No lighting in non-AR scene | Add `DirectionalLightComponent` |
+| Adding lights to fix a solid black model | Check `baseColor` and textures first; iOS and visionOS already light PBR materials. Add `DirectionalLightComponent` only when the scene is too dark or flat |
 | Storing entity refs in System | Query with `EntityQuery` each frame |
 | Components not registered | Call `registerComponent()` in app init |
 | Systems not registered | Call `registerSystem()` before scene load |
@@ -411,7 +412,7 @@ Entities not appearing on other devices
 | No gesture response | `.showPhysics` shows a shape? (no shape = no CollisionComponent) |
 | Not tracking | Anchor type matches environment? |
 | Frame drops | `.showStatistics`: CPU or GPU limited? Draw calls? |
-| Renders black / too dark | Material `baseColor` and textures? (iOS lights non-AR scenes by default) |
+| Renders black / too dark | Material `baseColor` and textures? (iOS and visionOS light PBR by default, so black isn't a missing light) |
 | No collision | Same anchor? Both have CollisionComponent? `.dynamic`+`.static`? |
 | No sync | `synchronizationService` assigned? Codable? |
 | Sim OK, device crash | Metal features? Texture format? |

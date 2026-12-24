@@ -27,7 +27,7 @@ Which persistence framework?
 If ANY of these appear, STOP:
 
 - ❌ "Access managed objects on any thread" — Thread-confinement violation
-- ❌ "Skip migration testing on real device" — Simulator hides schema issues
+- ❌ "Skip the upgrade test" — A migration runs only when the app opens a store the old version wrote. A fresh install never runs it, on Simulator or device
 - ❌ "Use a singleton context everywhere" — Leads to concurrency crashes
 - ❌ "Force lightweight migration always" — Complex changes need staged migration or a mapping model
 - ❌ "Fetch in view body" — Use @FetchRequest or observe in view model
@@ -319,7 +319,7 @@ Try `NSStagedMigrationManager` first: it breaks the change into lightweight stag
 
 **MANDATORY before shipping**:
 
-1. ✓ Test on REAL DEVICE with a copy of production data (a reset simulator starts from an empty store, so the upgrade path never runs)
+1. ✓ Use a copy of production data, and finish on a REAL DEVICE (steps 2–3 run the migration on a simulator too, but a reset simulator starts from an empty store, so the upgrade path never runs)
 2. ✓ Install old version, create data
 3. ✓ Install new version over it
 4. ✓ Verify all data accessible
@@ -406,7 +406,7 @@ context.automaticallyMergesChangesFromParent = true
 
 **Risk**: A reset simulator starts from an empty store, so the old→new migration never runs. Real devices keep the existing store, and it fails to load on a mismatch the migration can't bridge.
 
-**Response**: "MANDATORY: Test on real device with real data. An empty simulator store never runs the migration, so it can't show us this crash."
+**Response**: "MANDATORY: Install the old version, add data, install the new version over it, then repeat on a real device with a copy of real data. An empty store never runs the migration, so it can't show us this crash."
 
 ## tvOS
 

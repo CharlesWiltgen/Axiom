@@ -536,7 +536,7 @@ If the first matching pattern didn't fix the migration issue:
 - [ ] I ran all Mandatory First Steps diagnostics
 - [ ] I identified the problem type (relationship, schema mismatch, data loss, testing gap)
 - [ ] I enabled SQL logging and examined the output
-- [ ] I tested on real device with real data (not simulator)
+- [ ] I tested on real device with real data, installed over the old version
 - [ ] I applied the FIRST matching pattern from Decision Tree
 - [ ] I verified all models included in VersionedSchema
 - [ ] I checked relationship inverse declarations
