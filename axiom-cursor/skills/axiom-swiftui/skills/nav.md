@@ -664,12 +664,12 @@ If you hear ANY of these, **STOP and evaluate**:
 ### Compare the Options
 
 #### Option A: Over-Engineered Coordinator
-- Up front: build the whole coordinator layer before any screen ships
+- Up front: usually days, to build the whole coordinator layer before any screen ships
 - Ongoing: maintain and debug a layer the built-in API already covers
 - When requirements change: refactor the layer
 
 #### Option B: Built-in Navigation + Simple Router
-- Up front: Pattern 4 (TabView + NavigationStack)
+- Up front: usually hours, for Pattern 4 (TabView + NavigationStack)
 - Later: add a Router only if you need one
 - When requirements change: incremental additions
 

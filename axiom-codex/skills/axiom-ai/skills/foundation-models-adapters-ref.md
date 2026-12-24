@@ -45,7 +45,7 @@ Use this reference when:
 
 - **Mac**: Apple Silicon (M1 or later) with **≥32 GB unified memory**. Mac Studio and Mac Pro recommended for longer training runs.
 - **Linux GPU**: CUDA-capable machine; specific GPU memory requirements depend on adapter rank and batch size. Apple's docs do not pin a minimum.
-- **Storage**: leave room for toolkit assets, the dataset, every checkpoint, and exported adapter packs.
+- **Storage**: leave about 100 GB free (rule of thumb) for toolkit assets, the dataset, every checkpoint, and exported adapter packs.
 
 ### Software requirements
 

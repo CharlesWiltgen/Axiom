@@ -201,10 +201,10 @@ Also note overlaps with other auditors:
 | **Health** | **SMOOTH / ROUGH EDGES / BROKEN JOURNEYS** |
 ```
 
-Scoring (the percentage cut-offs are house thresholds, not measured or platform-derived):
-- **SMOOTH**: No CRITICAL issues, all critical flows complete, >80% state handling coverage, all modals have dismiss paths
-- **ROUGH EDGES**: No CRITICAL issues, most critical flows complete, some missing states or entry point validation gaps
-- **BROKEN JOURNEYS**: Any CRITICAL issues (dead ends, dismiss traps), or critical flows incomplete, or <50% state handling
+Scoring (use the first grade that applies):
+- **BROKEN JOURNEYS**: Any CRITICAL issues (dead ends, dismiss traps), or any critical flow incomplete, or most data-dependent views missing a loading, empty or error state they need
+- **ROUGH EDGES**: Any HIGH issues, or a control wired to nothing (Pattern 10), or any needed state or entry point validation missing
+- **SMOOTH**: None of the above
 
 ## Output Format
 
@@ -260,6 +260,7 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details
 ## False Positives (Not Issues)
 
 - Views intentionally designed as static informational screens (About, Legal, Licenses)
+- Detail screens people only read, such as an article or a receipt, when Back or a close control works
 - `.fullScreenCover` with dismiss handled by parent view callback
 - Empty states handled by a shared container/wrapper view
 - Deep links not implemented by design choice (documented)

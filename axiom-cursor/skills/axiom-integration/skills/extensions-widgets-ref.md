@@ -236,10 +236,11 @@ A `Timeline`'s entries are **pre-rendered snapshots, not refetch points.** The s
 ## Performance & Budget Quick Reference
 
 ### Timeline Refresh Budget
-- **Daily budget**: 40-70 refreshes/day; Apple's calibration: "a daily budget typically includes from 40 to 70 refreshes. This rate roughly translates to widget reloads every 15 to 60 minutes"
+- **Daily budget**: 40-70 refreshes/day; Apple's calibration: "a daily budget typically includes from 40 to 70 refreshes. This rate roughly translates to widget reloads every 15 to 60 minutes". That is for a widget the user views often, and works out to about every 15 to 30 minutes across waking hours
 - **Budget-exempt** (Apple's enumerated cases, "Keeping a widget up to date"): the containing app is in the foreground; the app has an active audio or navigation session; the app is the current Now Playing app, as reported by `MPNowPlayingInfoCenter`; the widget performs an app intent; the widget performs an animation; the system locale changes; Dynamic Type or Accessibility settings change
 - **~2/hour** — ~48 reloads/day, inside the typical budget
-- **Aggressive** (12x/hour) — 288 requests/day, enough to spend a 40-70 budget in 4-6 hours
+- **Aggressive** (12x/hour) — 288 requests/day, enough to spend a 40-70 budget in roughly 3-6 hours. Use it only for a burst, such as a live game on a widget that is idle the rest of the day
+- **Every minute or so** — valid only for very narrow windows of time; too many of these starve the widget of reloads later
 - Reload on significant data changes and time-based events. Avoid speculative or cosmetic reloads.
 
 ```swift
@@ -1059,7 +1060,7 @@ let entries = (0..<100).map { offset in
 
 ## Resources
 
-**WWDC**: 2025-278, 2024-10157, 2024-10098, 2023-10028, 2023-10184, 2023-10185, 2026-277
+**WWDC**: 2021-10048, 2025-278, 2024-10157, 2024-10098, 2023-10028, 2023-10184, 2023-10185, 2026-277
 
 **Docs**: /widgetkit, /widgetkit/widgetfamily/systemextralargeportrait, /appintents
 

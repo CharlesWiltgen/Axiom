@@ -358,6 +358,7 @@ The mock server runs HTTPS only — plain HTTP is not supported by the framework
 - Nobody can open the app until the whole bundle has downloaded, and App Store Connect warns when a variant passes the 200 MB over-the-air limit
 - Changing one asset means resubmitting the whole app; an asset pack can be updated on its own
 - The app bundle has a size limit of its own (4 GB on most platforms)
+- Moving to Background Assets later means the same wiring then, and existing users download content they already had in the bundle
 - For Foundation Models adapters specifically, Apple says adapters shouldn't ship in the main bundle, because they make the app too big to install
 
 **What actually works**:

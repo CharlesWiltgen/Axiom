@@ -947,7 +947,7 @@ let request = VNDetectHumanBodyPoseRequest()
 
 **Pressure**: "We need perfect bounds, let's train a model."
 
-**Reality**: Training requires a labeled dataset and ongoing maintenance, and still won't generalize to new objects. Built-in Vision APIs + hand pose solve it without training.
+**Reality**: Training requires a labeled dataset (start with about 30 annotated images per class and expect to need hundreds, so usually weeks of work) and ongoing maintenance, and still won't generalize to new objects. Built-in Vision APIs + hand pose solve it without training.
 
 **Correct action**:
 1. Explain Pattern 1 (combine subject mask + hand pose)

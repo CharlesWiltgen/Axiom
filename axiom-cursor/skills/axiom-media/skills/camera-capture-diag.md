@@ -179,7 +179,7 @@ Camera not working as expected?
 │  └─ Front camera "wrong" → See Pattern 10 (mirroring expected)
 │
 ├─ Capture too slow?
-│  ├─ Long delay → See Pattern 11 (quality prioritization)
+│  ├─ Long delay (about a second or more) → See Pattern 11 (quality prioritization)
 │  └─ Slight delay → See Pattern 12 (deferred processing)
 │
 ├─ Launch too slow (preview late)?
@@ -496,7 +496,7 @@ Don't rebuild the image with `UIImage(cgImage:scale:orientation: .upMirrored)`: 
 
 ### Pattern 11: Slow Capture (Quality Priority)
 
-**Symptom**: Photo capture is slow
+**Symptom**: Photo capture is slow, often a second or more per photo
 
 **Root cause**: `photoQualityPrioritization = .quality` requested in `AVCapturePhotoSettings` (the default is `.balanced`)
 

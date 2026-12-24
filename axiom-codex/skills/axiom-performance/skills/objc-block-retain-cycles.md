@@ -3,7 +3,7 @@
 
 ## Overview
 
-When a block captures `self` and is stored on that same object (directly or indirectly through an operation/request), you create a circular reference: self → block → self. **Core principle** Suspect a missing or incorrectly applied weak-strong pattern before you suspect an Apple framework bug.
+When a block captures `self` and is stored on that same object (directly or indirectly through an operation/request), you create a circular reference: self → block → self. **Core principle** Suspect a missing or incorrectly applied weak-strong pattern before you suspect an Apple framework bug. Leaks usually come from the project's own code, even when the leaked type belongs to a system framework.
 
 ## Red Flags — Suspect Block Retain Cycle
 

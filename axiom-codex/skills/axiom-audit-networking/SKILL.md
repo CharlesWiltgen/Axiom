@@ -194,10 +194,12 @@ Cross-auditor overlap notes:
 | **Health** | **MODERN / NEEDS MIGRATION / LEGACY** |
 ```
 
-Scoring:
-- **MODERN**: 0 deprecated/legacy APIs, 0 CRITICAL anti-patterns, >80% transition coverage, 100% TLS for sensitive data
-- **NEEDS MIGRATION**: <=2 deprecated/legacy APIs with migration comments, no CRITICAL anti-patterns, some transition gaps
-- **LEGACY**: >2 deprecated/legacy APIs, OR any CRITICAL anti-patterns, OR blocking sockets, OR missing TLS for sensitive data
+Scoring (use the first grade that applies):
+- **LEGACY**: Any CRITICAL issues, OR blocking sockets, OR missing TLS for sensitive data, OR deprecated/legacy APIs carrying most of the app's networking
+- **NEEDS MIGRATION**: Any HIGH issues, OR any other deprecated/legacy API, OR any long-lived `NWConnection` or `NetworkConnection` that ignores viability/path changes, OR a hardcoded IP address used to connect, OR a callback that keeps its connection alive
+- **MODERN**: None of the above
+
+If the app has no networking code, say so and give no grade.
 
 ## Output Format
 

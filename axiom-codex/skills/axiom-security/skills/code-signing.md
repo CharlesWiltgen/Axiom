@@ -401,7 +401,7 @@ match(type: "appstore", readonly: true)
 
 **Correct action**: Renew the team's distribution certificate in Apple Developer Portal. Update CI secrets. Regenerate provisioning profiles with the new cert.
 
-**Push-back template**: "Your cert would work short-term, but it makes you a single point of failure for all builds. Renewing the team cert fixes CI and doesn't create a dependency on one person."
+**Push-back template**: "Your cert would work short-term, but it makes you a single point of failure for all builds. Renewing the team cert is about the same work, fixes CI, and doesn't create a dependency on one person."
 
 ### Scenario 3: "Commit the .p12 to the repo so CI has it"
 

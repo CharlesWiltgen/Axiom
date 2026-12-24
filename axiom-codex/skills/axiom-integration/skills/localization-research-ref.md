@@ -269,7 +269,7 @@ You probably don't need a TMS when:
 | **Phrase** | Native | Yes |
 | **SimpleLocalize** | Native | Yes |
 
-Compare their pricing, API and glossary features on your own project. All four import `.xcstrings` directly (no conversion step). State handling differs: Phrase, for example, maps states to its own and back on export. Xcode's serialized `state` values are `new`, `needs_review`, `translated` and `machine_translated`; staleness is a separate `extractionState` (`stale`), not a `state`. Verify with your chosen tool's current docs before committing to a round-trip workflow.
+Where to start: Crowdin for open source (free for public projects), Lokalise when CI and API automation matter most, Phrase when a managed glossary does, SimpleLocalize for a small app that needs less. Check current pricing. All four import `.xcstrings` directly (no conversion step). State handling differs: Phrase, for example, maps states to its own and back on export. Xcode's serialized `state` values are `new`, `needs_review`, `translated` and `machine_translated`; staleness is a separate `extractionState` (`stale`), not a `state`. Verify with your chosen tool's current docs before committing to a round-trip workflow.
 
 ### Round-Trip Workflow
 

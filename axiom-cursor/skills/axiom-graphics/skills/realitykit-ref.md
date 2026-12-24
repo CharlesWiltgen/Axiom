@@ -148,6 +148,8 @@ let component = CollisionComponent(
 | `.generateConvex(from:)` | Convex hull from mesh | Keep the vertex count small; more vertices hurt performance |
 | `.generateStaticMesh(from:)` | Exact mesh | Preprocessing takes significant time on large meshes; `.static` bodies only, and not for triggers |
 
+For the best simulation performance, use a primitive (box, sphere, capsule) whenever one fits. When none does, use a relatively simple convex hull.
+
 ### PhysicsBodyComponent
 
 ```swift
@@ -1038,7 +1040,7 @@ Availability: macOS/macCatalyst/iOS/visionOS/tvOS 27, with no `unavailable` clau
 
 ## Resources
 
-**WWDC**: 2019-603, 2019-605, 2021-10074, 2023-10080, 2024-10103, 2024-10153, 2026-279
+**WWDC**: 2019-603, 2019-605, 2019-610, 2021-10074, 2023-10080, 2024-10103, 2024-10153, 2026-279
 
 **Docs**: /realitykit, /realitykit/entity, /realitykit/component, /realitykit/system, /realitykit/realityview, /realitykit/model3d, /realitykit/modelentity, /realitykit/anchorentity, /realitykit/physicallybasedmaterial, /computegraph
 

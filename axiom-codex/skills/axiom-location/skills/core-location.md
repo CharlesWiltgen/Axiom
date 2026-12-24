@@ -68,7 +68,7 @@ for try await event in await monitor.events {
 }
 ```
 
-**Cost**: Location stays on the whole time, where `CLMonitor` lets the system watch the boundary while your app is suspended.
+**Cost**: Location stays on the whole time (it can drain the battery in a few hours), where `CLMonitor` lets the system watch the boundary while your app is suspended.
 
 ---
 

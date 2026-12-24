@@ -215,7 +215,7 @@ override func willMove(from view: SKView) {
 
 ### Bitmask Discipline
 
-Physics bitmasks use a 32-bit system where each bit represents a category. **A wrong mask fails silently**: contacts don't fire, or bodies collide that shouldn't.
+Physics bitmasks use a 32-bit system where each bit represents a category. **A wrong mask fails silently**: contacts don't fire, or bodies collide that shouldn't. Check the masks first when either happens.
 
 ```swift
 struct PhysicsCategory {

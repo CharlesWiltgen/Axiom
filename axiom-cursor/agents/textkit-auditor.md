@@ -254,10 +254,10 @@ Cross-auditor overlap notes:
 | SwiftUI wrapper hygiene | TextKit 2 properties forwarded / dropped / N/A |
 | **Health** | **MODERN / MIXED / LEGACY** |
 
-Scoring:
-- **MODERN**: No CRITICAL issues, all text views on TextKit 2 with `textLayoutManager`, no glyph APIs, Writing Tools behavior and result options stated where the defaults don't fit, `isWritingToolsActive` checked at every programmatic mutation, NSRange↔NSTextRange conversion explicit at boundaries, fallback detected (nil check or AppKit notification).
-- **MIXED**: Some TextKit 2 surface but TextKit 1 fallback paths fire silently, Writing Tools intent unstated where the defaults don't fit, measurement code that treats a glyph as a character, so it "works" for English but breaks on complex scripts, range types mixed without explicit conversion.
+Scoring (use the first grade that applies):
 - **LEGACY**: TextKit 1 only or majority TextKit 1 (`NSLayoutManager` direct usage, glyph APIs throughout, no Writing Tools wiring, no fallback detection). The inline Writing Tools experience is unavailable to users; code that treats a glyph as a character breaks layout in complex scripts.
+- **MIXED**: Any CRITICAL or HIGH issue in an app that is mostly TextKit 2 (a TextKit 1 fallback that fires silently, measurement code that treats a glyph as a character, range types mixed without explicit conversion), or Writing Tools intent unstated where the defaults don't fit, or a programmatic mutation with no `isWritingToolsActive` check.
+- **MODERN**: None of the above.
 
 ## Output Format
 

@@ -1275,7 +1275,7 @@ app.launchArguments += ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_SA"]  // 
 app.launch()
 ```
 
-`-NSShowNonLocalizedStrings YES` surfaces untranslated keys; `-NSShowNonLocalizableStrings YES` surfaces hardcoded ones. Run the layout-critical flows once double-length and once RTL — a layout that breaks only when German strings run longer is a real regression a device-model matrix never catches.
+`-NSShowNonLocalizedStrings YES` surfaces untranslated keys; `-NSShowNonLocalizableStrings YES` surfaces hardcoded ones. Run the layout-critical flows once double-length and once RTL — a layout that breaks only when German strings run longer, often by about a third, is a real regression a device-model matrix never catches.
 
 ---
 
@@ -1397,7 +1397,7 @@ Thread 0 Crashed:
 
 #### Step 4: Connection to Swift Concurrency Issues
 
-**A crash during a UI test may be a concurrency bug in the app** (not specific to UI testing). Reference related skills:
+**When the app crashes during a UI test, read its crash log and check early for a concurrency bug in the app** (not specific to UI testing). Reference related skills:
 
 ```swift
 // ✅ CORRECT: UIViewController is already @MainActor-isolated, so a Task

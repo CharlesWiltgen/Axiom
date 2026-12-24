@@ -86,11 +86,11 @@ Patterns 1, 2, 6, and 7 are unaffected — the compiler has nothing to say about
 **Note**: `UIViewController` and `UIView` subclasses are NOT findings — both classes are `NS_SWIFT_UI_ACTOR`, so every subclass inherits `@MainActor` without an annotation. SwiftUI Views are implicitly @MainActor too. When the target sets `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` (in a package, `.defaultIsolation(MainActor.self)`), unannotated classes are already @MainActor, so skip them, except a class that inherits from a class declared `nonisolated`, conforms in its own declaration (not an extension) to a protocol refining `Sendable` (`URLSessionDelegate` and its sub-protocols, `Error`), or is nested in the body of a type that is not itself @MainActor: an actor, a type declared `nonisolated` or on another global actor, or one nonisolated through these exceptions (for an actor or a type with such a conformance, nesting in an extension counts too). Those stay nonisolated, so still check them. The conformance and nesting exceptions do not apply to a type that also has a @MainActor superclass or, in its own declaration, conforms to a @MainActor protocol, directly or through a refinement: that type is @MainActor, so skip it. In such a target a top-level protocol without an isolation annotation is @MainActor even when it refines `Sendable` or `Error`, so `final class AuthService: AuthServicing` with `protocol AuthServicing: Sendable` is skipped; with `nonisolated protocol AuthServicing: Sendable` it is checked. A subclass of an imported Objective-C class such as `XCTestCase` is not an exception: it becomes @MainActor.
 **Field signal**: axsym `pattern_tag=swift_concurrency_violation` (an `EXC_BREAKPOINT` whose exception subtype names `_dispatch_assert_queue_fail`, `_swift_task_isCurrentExecutor` or `swift_task_reportUnexpectedExecutor`) is the runtime isolation check firing inside code that *is* `@MainActor`-isolated, typically a callback of a `@MainActor` type that is *not* `nonisolated` (a `@preconcurrency` conformance, an `@objc` method) and that an SDK calls on a background queue; the fix is to make it `nonisolated` and hop. See `axiom-concurrency (skills/isolation-inheritance-diag.md)`. A class missing `@MainActor` gets no compiler-inserted check, so this crash is usually not evidence for this pattern. If the user has `.ips` artifacts, run `axsym crash --format=summary <file>` and correlate the crashed frames with grep hits. This agent only reads and searches, so it cannot run `axsym crash`: ask for its output in your result, or run it yourself if you are following this procedure inline.
 
-### 2. Unsafe Task Self Capture (HIGH/HIGH)
+### 2. Unsafe Task Self Capture (HIGH when the Task is stored or long-running, otherwise LOW)
 
 **Pattern**: `Task { self.property }` without `[weak self]` in a class
 **Search**: `\bTask\s*(\([^)]*\))?\s*\{` (also catches `Task(priority:) {`) then Read the body for a use of `self` without `[weak self]` (a `Task` body can use `self`'s members without writing `self.`). Also search `\bTask\s*[(<]` for `Task(priority: f()) {`, `Task(operation: {…})` and `Task<Void, Never> {`; it also matches `Task<…>` type annotations, which the Read step drops. Also search `\bTask\.(detached|immediate|immediateDetached)\b`, which neither catches
-**Issue**: Strong capture extends object lifetime for the Task's duration. For fire-and-forget Tasks this is temporary; for stored Tasks it's a retain cycle (see Pattern 6).
+**Issue**: Strong capture extends object lifetime for the Task's duration. A Task that loops, polls or iterates an endless `AsyncSequence` can keep the object alive for good; a stored one is a retain cycle until it finishes (see Pattern 6). In a short fire-and-forget Task the capture ends with the Task, so it's only worth a mention.
 **Fix**: Use `Task { [weak self] in ... }`
 **Note**: Only applies to class types — struct self capture is fine. For stored Tasks (`var task: Task<...>?`), Pattern 6 covers the retain cycle case specifically.
 
@@ -190,10 +190,10 @@ Also note overlaps with other auditors:
 | **Readiness** | **READY / NEEDS WORK / NOT READY** |
 ```
 
-Scoring:
-- **READY**: No CRITICAL issues, <3 HIGH issues, >80% isolation coverage, 0 escape hatches
-- **NEEDS WORK**: No CRITICAL issues, some HIGH issues, or escape hatches with migration comments
-- **NOT READY**: Any CRITICAL issues, or escape hatches without migration plan
+Scoring (use the first grade that applies):
+- **NOT READY**: Any CRITICAL issues
+- **NEEDS WORK**: Any HIGH issues, or an escape hatch with no comment saying why it is safe or when it goes, or anything the Swift 6 language mode reports as an error (Pattern 5)
+- **READY**: None of the above. This is what a source scan found; only a build in the Swift 6 language mode confirms it
 
 ## Output Format
 

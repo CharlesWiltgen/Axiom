@@ -39,7 +39,7 @@ Memory issues manifest as crashes after prolonged use. **Core principle** Check 
 
 **What this tells you**: Flat = not a leak. Linear growth = classic leak. Spike then flat = normal cache. Spikes stacking = compound leak.
 
-**Why diagnostics first**: Instruments and the Memory Graph Debugger show which object leaks and what holds it. Guessing changes code without telling you either.
+**Why diagnostics first**: Instruments and the Memory Graph Debugger show which object leaks and what holds it, usually in well under an hour. Guessing changes code without telling you either.
 
 ## Detecting Leaks — Step by Step
 
@@ -344,7 +344,7 @@ Profile with the Allocations template, repeat action 10 times. Flat = not a leak
 
 Memory Graph Debugger → purple/red circles → click → read retain cycle chain.
 
-Common locations: Timers, Notifications/KVO, Closures in collections, Delegate cycles.
+Common locations, in the order to check: Timers, Notifications/KVO, Closures in collections, Delegate cycles.
 
 ### Phase 3: Fix and Verify
 

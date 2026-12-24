@@ -156,7 +156,7 @@ Reader appears configured but never fires the `readyForTap` event; first tap han
 
 User taps the `.pkpass` file or "Add to Apple Wallet" button — Wallet shows nothing, or shows "invalid pass," or silently fails.
 
-Nine failure modes, starting with the one to check first:
+Check the signature first: an incorrect one is the most common reason a pass isn't added. Read the console log for the reason, then look for a missing WWDR intermediate, a team identifier that doesn't match the signing certificate, or a `manifest.json` that doesn't match the bundle. Nine failure modes:
 
 | Failure | How to spot | Fix |
 |---------|-------------|-----|

@@ -176,10 +176,12 @@ Also note overlaps with other auditors:
 | **Health** | **CLEAN / NEEDS ATTENTION / LEAKING** |
 ```
 
-Scoring:
-- **CLEAN**: No CRITICAL issues, all resource pairs match, >90% cleanup coverage, 0 unbounded collections
-- **NEEDS ATTENTION**: No CRITICAL issues, some mismatched pairs or <90% cleanup coverage
+Scoring (use the first grade that applies):
 - **LEAKING**: Any CRITICAL issues, or multiple unmatched resource pairs, or unbounded growth in long-lived objects
+- **NEEDS ATTENTION**: Any HIGH issues, or any retain cycle, unmatched resource pair, or resource with no cleanup
+- **CLEAN**: None of the above
+
+A listed false positive or a selector-based observer is not an unmatched pair or a resource with no cleanup.
 
 ## Output Format
 

@@ -287,10 +287,10 @@ Cross-auditor overlap notes:
 | Modern picker | PHPicker/PhotosPicker / mixed / UIImagePickerController for library |
 | **Health** | **RELIABLE / FRAGILE / BROKEN** |
 
-Scoring:
-- **RELIABLE**: No CRITICAL issues, all session work on a dedicated serial queue, full interruption coverage (camera + audio + runtime error), `RotationCoordinator` for rotation, AVAudioSession deactivated on end, permission UX handles denial-then-grant, modern picker for photo selection.
-- **FRAGILE**: No CRITICAL issues, but some HIGH/MEDIUM patterns (deprecated videoOrientation, missing `setActive(false)`, partial interruption coverage). Camera works in the happy path but fails on phone-call interruption or rotation lock.
+Scoring (use the first grade that applies):
 - **BROKEN**: Any CRITICAL issue (main-thread session start blocking UI, missing purpose strings).
+- **FRAGILE**: Any HIGH issue (deprecated videoOrientation, partial interruption coverage), or a MEDIUM one that can stop or spoil a capture, leave other apps' audio ducked, or strand someone who denied permission.
+- **RELIABLE**: None of the above.
 
 ## Output Format
 

@@ -14,7 +14,7 @@
 If your app still uses Realm Sync:
 - ⚠️ Sync is gone — it cannot run alongside a replacement, because there is no service left to sync with
 - ✅ SwiftData with CloudKit is the recommended replacement
-- ⏰ The shutdown date has passed, so set the schedule by how many models you have, how much data, and how much testing it needs
+- ⏰ The shutdown date has passed, so set the schedule by how many models you have, how much data, and how much testing it needs. Plan in weeks, not days, even for a small app: the sync testing and staged rollout take longer than the code
 
 **This guide** provides everything needed for successful migration.
 

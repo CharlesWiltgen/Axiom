@@ -399,7 +399,7 @@ Previews are not always the right tool. Recognize the boundary:
 **What to do instead**:
 1. Apply Rule 4 first (Disable auto-refresh)
 2. Apply Rule 5 (Guard SDK init — a cheap thing to rule out when "previews take forever")
-3. Apply Rule 1 (Extract a Swift Package and preview with its scheme — one-time work)
+3. Apply Rule 1 (Extract a Swift Package and preview with its scheme — one-time work, usually an hour or two for the first views)
 
 **The trade**: one-time setup work vs. giving up previews and the variant audits they make possible.
 

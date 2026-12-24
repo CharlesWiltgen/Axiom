@@ -238,7 +238,7 @@ func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) ->
 }
 ```
 
-**Why it's bad**: This is *fake* freshness, and the budget reasoning is subtler than it looks. All 60 entries come from one fetch, so they show the **same** stale value — entries are pre-rendered snapshots, not refetch points, and only **reloads** (each `getTimeline()` call) count against the 40-70/day budget. With `.atEnd`, this timeline is actually ~1 reload/hour (within budget), though Apple asks for entries at least about 5 minutes apart. The real trap is the next instinct: making the value *actually* update every minute with a policy of `.after` one minute from now. That asks for ~1,440 reloads/day against a budget of 40-70, and WidgetKit enforces a minimum interval between reloads, so most of them never happen.
+**Why it's bad**: This is *fake* freshness, and the budget reasoning is subtler than it looks. All 60 entries come from one fetch, so they show the **same** stale value — entries are pre-rendered snapshots, not refetch points, and only **reloads** (each `getTimeline()` call) count against the 40-70/day budget. With `.atEnd`, this timeline is actually ~1 reload/hour (within budget), though Apple asks for entries at least about 5 minutes apart. The real trap is the next instinct: making the value *actually* update every minute with a policy of `.after` one minute from now. That asks for ~1,440 reloads/day against a budget of 40-70, and WidgetKit enforces a minimum interval between reloads, so most of them never happen. A reload date a minute or so away works only for very narrow windows of time, and it starves the widget of reloads later.
 
 ### ✅ GOOD Code
 
@@ -258,9 +258,9 @@ func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) ->
 ```
 
 **Guidelines**:
-- Plan on a reload every 15-60 minutes, which is what Apple's typical daily budget works out to
-- For time-sensitive data (stocks, sports), spend reloads while the data changes, such as market hours or a live game, and none while it can't. Only a reload brings a new value, and entries belong at least about 5 minutes apart
-- Use `.atEnd` policy for automatic reload
+- For steady updates, plan on a reload every 15-60 minutes. A widget the user views often can manage about every 15-30 minutes across waking hours
+- For time-sensitive data (stocks, sports), spend the budget in bursts: a sports widget can sit idle, then reload often before, during and after a game. Every 5-15 minutes is fine inside such a window (a rule of thumb), but not all day: it uses up the 40-70 in hours. Only a reload brings a new value, and entries belong at least about 5 minutes apart
+- Use `.atEnd` when the timeline is a series of entries that stay accurate to the end. Use `.after(date)` for data that changes unpredictably (stocks, weather, news), with a date before the current entries go stale
 - Let system decide optimal refresh based on user engagement
 
 ---
@@ -379,7 +379,8 @@ Widget/Extension Issue?
 │  │  └─ Intent-driven (interactive) widget? → .never is correct;
 │  │     system auto-reloads after perform(), app reloads on data change
 │  ├─ Budget exhausted? (too frequent reloads)
-│  │  └─ Increase interval between reloads (15-60 min)
+│  │  └─ Increase interval between reloads (15-60 min); keep faster
+│  │     reloads to short windows, such as a live game
 │  └─ Manual reload
 │     └─ WidgetCenter.shared.reloadAllTimelines()
 │
@@ -706,5 +707,7 @@ Before shipping widgets:
 ---
 
 ## Resources
+
+**WWDC**: 2021-10048
 
 **Skills**: skills/extensions-widgets-ref.md, skills/push-notifications.md, skills/push-notifications-ref.md, skills/background-processing.md

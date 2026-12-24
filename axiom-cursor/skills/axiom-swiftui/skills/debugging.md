@@ -544,6 +544,8 @@ struct DetailView: View {
 **Likely cause**: Xcode cache corruption. The preview process may have stale information about your code.
 
 **Diagnostic checklist**:
+Look for a crash report first: a crash in your code also stops a preview from loading. When a package has no app, Xcode previews it in a process called `XCPreviewAgent`, so look for a report under that name.
+
 Each of these points to the cache, but none proves it:
 - Preview worked yesterday, code hasn't changed
 - Restarting Xcode fixes it temporarily but the failure returns

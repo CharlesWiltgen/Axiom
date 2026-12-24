@@ -69,7 +69,7 @@ digraph edd {
 
 **Why it fails**: Five good results tell you nothing about the five hundred that fail. It produces no number, no dataset, and no gate, so the next prompt tweak or model release silently undoes your work and you learn about it from App Store reviews.
 
-**Instead**: Whatever you were about to eyeball, write down as 10–20 samples with expected values. That's your golden set.
+**Instead**: Whatever you were about to eyeball, write down as 10–20 samples with expected values. That's your golden set, and it's usually an afternoon's work or less.
 
 ### ❌ Trusting a model judge you haven't calibrated
 

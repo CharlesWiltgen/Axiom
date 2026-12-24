@@ -149,9 +149,9 @@ Run all 9 detection patterns. For every grep match, use Read to verify the surro
 
 ### Pattern 8: Over-Indexing (MEDIUM/LOW)
 
-**Issue**: Each index slows writes and grows storage. 5+ indexes on one model degrades insert-heavy workloads.
+**Issue**: Each index slows writes and grows storage. 5+ indexes on one model (rule of thumb) degrades insert-heavy workloads.
 **Search**: `#Index<` — freestanding index macro declarations
-**Verify**: A model can hold only one `#Index` (a second fails to compile: "#Index can only be used once per PersistentModel"), so count the arguments inside it — each array, or each `.binary(…)`/`.rtree(…)`, is one index. Flag models with 5+.
+**Verify**: A model can hold only one `#Index` (a second fails to compile: "#Index can only be used once per PersistentModel"), so count the arguments inside it — each array, or each `.binary(…)`/`.rtree(…)`, is one index. Flag models with 5+, and any index on a property that no fetch or `@Query` filters or sorts by.
 **Fix**: Index only properties used in predicates and sort descriptors. 2-3 per model is typical. Each array argument is one index — `#Index<Track>([\.genre], [\.releaseDate])` declares two, `#Index<Track>([\.genre, \.releaseDate])` declares one compound index.
 
 ### Pattern 9: Batch Insert Without Chunking (MEDIUM/MEDIUM)
@@ -193,8 +193,8 @@ Bump severity for these combinations:
 | Over-indexing (Pattern 8) | Insert-heavy model (loop with .insert) | Each insert pays N index updates → batch import slows with every index | HIGH |
 | N+1 in loop (Pattern 7) | List/ForEach view binding | UI freeze AND high CPU — user sees both jank and battery drain | HIGH |
 | Updating both sides (Pattern 6) | @Relationship array | Duplicate entries grow the array on every set | HIGH |
-| Fetch in didMigrate (Pattern 3) | Multi-stage migration plan | Failure compounds — migration partially succeeds before crashing | HIGH |
-| Batch insert without chunking (Pattern 9) | Background context with @Environment leak (Pattern 4) | Memory spike on a thread that may also race with UI | MEDIUM |
+| Fetch in didMigrate (Pattern 3) | Multi-stage migration plan | Failure compounds — migration partially succeeds before crashing | CRITICAL |
+| Batch insert without chunking (Pattern 9) | Background context with @Environment leak (Pattern 4) | Memory spike on a thread that may also race with UI | HIGH |
 
 Cross-auditor overlap notes:
 - Mixed Core Data + SwiftData → compound with `core-data-auditor`
@@ -216,10 +216,10 @@ Cross-auditor overlap notes:
 | Indexes per model | M indexes (arguments to `#Index`) across N models |
 | **Health** | **SAFE / FRAGILE / DANGEROUS** |
 
-Scoring:
-- **SAFE**: No CRITICAL issues, every model in use registered in the newest VersionedSchema (when the project defines one), background work uses dedicated contexts, migration plan covers all supported versions, every hand-made or `@ModelActor` context saves its mutations.
-- **FRAGILE**: No CRITICAL issues, but some MEDIUM patterns (over-indexing, N+1 loops, missing chunking) or completeness gaps (unmapped renames, missing sortBy).
-- **DANGEROUS**: Any CRITICAL issue (missing schema models, decode-crashing relationships, fetch in didMigrate, race + data-loss compounds).
+Scoring (use the first grade that applies):
+- **DANGEROUS**: Any CRITICAL issue (missing schema models, decode-crashing relationships, fetch in didMigrate, race + data-loss compounds), or a model CloudKit rejects in a store that syncs.
+- **FRAGILE**: Any HIGH issue, or a MEDIUM one other than extra indexes (N+1 loops, missing chunking), or a completeness gap (a supported version the migration plan skips, unmapped renames, missing sortBy).
+- **SAFE**: None of the above.
 
 ## Output Format
 

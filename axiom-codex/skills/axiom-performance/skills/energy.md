@@ -580,9 +580,9 @@ For app-level reactions outside a view hierarchy, observe the typed notification
 **The temptation**: "Push notifications are complex. Polling is simpler."
 
 **The reality**:
-- Polling every 5 seconds: the radio stays up for a while after each request, so it gets **little or no time to power down**
+- Polling every 5 seconds: the cellular radio can stay up for as long as 10 seconds after the last byte, and each request restarts that wait, so it may **never get to power down**
 - Push notifications: Radio active **only when data changes**
-- Users can see your app at the top of Battery Settings
+- Users can see your app at the top of Battery Settings, blame it in an App Store review, or delete the app without telling you
 
 **Pushback template**: "Push takes more setup than polling, but polling keeps waking the radio whether or not anything changed, and Battery Settings shows users who is responsible. Push costs us the setup once."
 
@@ -593,7 +593,7 @@ For app-level reactions outside a view hierarchy, observe the typed notification
 **The temptation**: "Users expect accurate location. Let's use `kCLLocationAccuracyBest`."
 
 **The reality**:
-- `kCLLocationAccuracyBest`: the most power-hungry location hardware, kept running
+- `kCLLocationAccuracyBest`: the most power-hungry location hardware, kept running. Apple says a continuous session can drain the battery in a few hours
 - `kCLLocationAccuracyHundredMeters`: enough for store locators, weather and most "near me" features
 - Location icon in status bar = users checking Battery Settings
 

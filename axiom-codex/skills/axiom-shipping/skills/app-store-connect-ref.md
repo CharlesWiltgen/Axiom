@@ -199,7 +199,7 @@ The percentages are a rule of thumb, not App Store Connect thresholds. Set yours
 
 After each release:
 
-1. Give crash data time to arrive (rule of thumb: a day or two)
+1. Give crash data time to arrive: Apple says TestFlight crashes reach the Xcode Organizer within minutes, and other reports can lag by up to a day when you first distribute the app
 2. Compare crashes per session (App Analytics Crashes ÷ Sessions, filtered by app version) with the previous version over a date range of the same length
 3. Investigate any new top crash signatures
 4. Check TestFlight feedback for user reports
@@ -212,7 +212,7 @@ After each release:
 
 | Cause | Fix |
 |-------|-----|
-| Too recent | Give reports time to arrive (rule of thumb: a day or two) |
+| Too recent | Wait up to a day after you first distribute the app; TestFlight crashes arrive within minutes |
 | No users yet | Need active installs to report |
 | User opted out | App Store customers must share diagnostics; TestFlight testers always share |
 | Build not distributed | Must be TestFlight or App Store |

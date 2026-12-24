@@ -161,7 +161,7 @@ Requires `isReachable == true` on both sides. Reply handler must return quickly 
 
 ## Always Complete Every Background Task
 
-**An incomplete background task can crash the app.** watchOS wakes the app for `WKWatchConnectivityRefreshBackgroundTask` to deliver queued transfers. If the app fails to call `setTaskCompletedWithSnapshot(_:)` on every task, the background-time budget drains — and the next time it runs out, the app crashes.
+**An incomplete background task can crash the app.** Rule this out first when the app crashes after a Watch Connectivity wake. watchOS wakes the app for `WKWatchConnectivityRefreshBackgroundTask` to deliver queued transfers. If the app fails to call `setTaskCompletedWithSnapshot(_:)` on every task, the background-time budget drains — and the next time it runs out, the app crashes.
 
 The correct shape: retain the tasks in an array, complete them when (a) your handler is done, (b) `activationState` settles to `.activated`, and (c) `hasContentPending` becomes `false`:
 

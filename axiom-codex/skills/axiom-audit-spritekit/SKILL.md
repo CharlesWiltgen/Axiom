@@ -114,7 +114,7 @@ Run all 8 detection patterns. For every grep match, use Read to verify the surro
 ### Pattern 2: Draw Call Waste (HIGH/MEDIUM)
 
 **Issue**: `SKShapeNode` for gameplay sprites, gameplay textures outside any texture atlas.
-**Impact**: Each `SKShapeNode` costs one to four draw calls and can't be batched, so draw calls grow with every shape on screen.
+**Impact**: Each `SKShapeNode` costs one to four draw calls and can't be batched, so draw calls grow with every shape on screen; more than about 50 in a frame is a batching problem (rule of thumb).
 **Search**:
 - `SKShapeNode\(` — check whether used for gameplay (not just debug)
 - `SKTextureAtlas`, `\.atlas`, plus the Step 4 atlas Glob (`.spriteatlas`, `.atlas` folders) — should exist for games with many sprites
@@ -242,10 +242,10 @@ Cross-auditor overlap notes:
 | Time-step clamping | present / missing |
 | **Health** | **PERFORMANT / DEGRADED / UNPLAYABLE** |
 
-Scoring:
-- **PERFORMANT**: No CRITICAL issues, named PhysicsCategory constants on every body, balanced add/remove with cleanup paths, `[weak self]` in all action closures, gameplay textures atlased, debug overlays gated `#if DEBUG`, hot spawns pooled, time-step clamped.
-- **DEGRADED**: No CRITICAL issues, but some HIGH/MEDIUM patterns (SKShapeNode in gameplay, missing pooling on burst spawns, occasional strong-self captures, missing atlas, no time-step clamp). Game runs but jank is noticeable on older devices or after long sessions.
-- **UNPLAYABLE**: Any CRITICAL issue (default bitmask compounding with active contact delegate, leaked scene with running infinite actions).
+Scoring (use the first grade that applies):
+- **UNPLAYABLE**: Any CRITICAL issue that breaks contacts or collisions or leaks a running scene (default bitmask compounding with active contact delegate, leaked scene with running infinite actions).
+- **DEGRADED**: Any other CRITICAL, HIGH or MEDIUM issue (SKShapeNode in gameplay, missing pooling on burst spawns, strong-self captures, missing atlas, no time-step clamp, debug overlays in release builds). A correct bitmask that only lacks a named constant doesn't count.
+- **PERFORMANT**: None of the above.
 
 ## Output Format
 

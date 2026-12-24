@@ -408,7 +408,7 @@ let width = UIScreen.main.bounds.width
 if width > 700 { useWideLayout() }
 ```
 
-**Why it fails:** In multitasking, your app may have only part of the screen.
+**Why it fails:** In multitasking, your app may have only half or a third of the screen, or a window the user has resized to any width.
 
 **Fix:** Read your view's actual container size.
 

@@ -735,7 +735,7 @@ Show the PM/manager what happens:
 2. Run proposed "quick fix" (delete store)
 3. Show: All user data gone permanently
 4. Show alternative: Safe migration preserving data
-5. State the trade: the hack ships sooner, and its data loss is permanent
+5. State the trade: the hack ships a few hours sooner, and its data loss is permanent
 
 #### Reference
 - A migration test against a copy of production data shows the crash before users see it
@@ -760,7 +760,7 @@ Show the PM/manager what happens:
 This approach:
 - Tries safe path first (protects user data)
 - Has emergency fallback (if migration impossible)
-- Honest timeline: [your estimate]"
+- Honest timeline: [your estimate; usually hours, not days, if lightweight migration covers the change]"
 ```
 
 #### Step 4: Document the Decision

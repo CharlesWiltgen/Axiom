@@ -361,7 +361,7 @@ A common confusion is where each piece lives. Here is the decision map:
 - **"Run the read less often."** Ships. Battery improves. But now your UI shows stale data, and changes from the Health app can lag by hours.
 - **"Use background delivery."** Better. But without anchors, every wake still re-reads everything. And without deletion handling, you accumulate tombstones indefinitely.
 
-**Correct fix**:
+**Correct fix** (about a day's work, so don't promise it for tonight):
 
 1. Introduce `HKQueryAnchor` persistence for each type you sync.
 2. Replace the startup full-read with `HKAnchoredObjectQueryDescriptor.result(for:)` using the persisted anchor.

@@ -139,7 +139,8 @@ Can't access file?
 ### Backup Too Large
 
 ````
-App backup larger than you expect?
+App backup larger than you expect? (rule of thumb: over 500 MB
+without much user-created content is suspicious)
 
 ├─ Check Documents directory size
 │   └─ Large files (>10 MB each)?

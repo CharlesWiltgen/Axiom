@@ -1525,7 +1525,7 @@ A model or ViewModel up front, then the feature, then tests that run without Swi
 > "I understand Friday is the deadline. Let me show you what each option costs us."
 
 **Step 2**: Compare the options
-> "Logic in the view can only be checked by hand, every time we touch it. Extracting it is some extra work up front, and it makes the tests possible at all."
+> "Logic in the view can only be checked by hand, every time we touch it. Extracting it from one view is usually an hour or less of extra work up front, and it makes the tests possible at all."
 
 **Step 3**: Offer the compromise
 > "If we're truly out of time, I can extract the riskiest logic now and mark the rest as tech debt with a ticket. But let's not skip extraction entirely."
@@ -1573,7 +1573,7 @@ Ask these questions:
 ### How to Push Back
 
 #### If arguing FOR TCA
-> "I understand TCA feels heavy. But we're building a banking app. The TestStore gives us exhaustive testing that catches bugs before production. The learning curve is worth it for an app we'll maintain for years."
+> "I understand TCA feels heavy. But we're building a banking app. The TestStore gives us exhaustive testing that catches bugs before production. The learning curve, usually a couple of weeks, is worth it for an app we'll maintain for years."
 
 #### If arguing AGAINST TCA
 > "I agree TCA is powerful, but we're prototyping features weekly. The boilerplate will slow us down. Let's use @Observable now and migrate to TCA if we prove the features are worth building."

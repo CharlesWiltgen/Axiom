@@ -207,7 +207,7 @@ Mergeable-library gotchas:
 ### Phase 2 — main → first frame
 
 - **Defer everything not needed for the first frame** out of `didFinishLaunchingWithOptions` / `scene(_:willConnectTo:)` / `App.init` / `App.body` / root `viewDidLoad` / first `View.body`: analytics SDK init, network sync (→ background queue or `BGTask`), non-view services (persistence, location) → init on first use.
-- **Load only first-screen data.** A table view shows only the cells that fit on screen; load those synchronously, fetch the rest in the background and update when done. Don't `SELECT *` at launch.
+- **Load only first-screen data.** A table view shows only the cells that fit on screen, often 10–15 rows; load about the first 20 synchronously, fetch the rest in the background and update when done. Don't `SELECT *` at launch.
 - **Watch SwiftData/Core Data stack cost.** Building a `ModelContainer` (or a Core Data stack) in `App.init()` and a `@Query` / `FetchRequest` on the root view both run on the launch path — keep store setup off the critical path where you can (migrations especially), scope `@Query` predicates/`fetchLimit` to what the first screen shows, and load the rest after first frame.
 - **Get GCD priorities right.** A user-interactive main thread waiting on a background-QoS queue is a priority inversion — it stalls launch. Use the correct concurrency primitive so priority propagates; offload heavy main-actor work (cross-link `axiom-concurrency`).
 - **Simplify the first view hierarchy** — flatten views, fewer Auto Layout constraints, lazily load views not visible at launch, avoid unnecessary custom `draw(_:)`.

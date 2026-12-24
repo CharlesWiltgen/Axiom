@@ -199,7 +199,7 @@ let groupItemTime = coordinator.expectedItemTime(atHostTime: CMClockGetTime(CMCl
 
 The header calls this out specifically for ending a `.stallRecovery` suspension — but it is also your **drift probe**, and it costs no network traffic. Sample it on a slow timer to compare where you are against where the group expects you to be.
 
-Startup sync is not the whole job. Each device's audio clock runs at its own rate, and a 50 ppm difference accumulates 12 ms over a four-minute track. Two remedies, and the right one depends on your product: a fractional rate trim (cancelling 50 ppm takes 0.005%, under a tenth of a cent of pitch) nulls it continuously but **is resampling** — forbidden if you claim bit-perfect output. Otherwise re-anchor at gapless track boundaries, which bounds the error to one track's drift with no DSP, and accept one discontinuity inside any single item long enough to drift audibly.
+Startup sync is not the whole job. Each device's audio clock runs at its own rate, and a 50 ppm difference accumulates 12 ms over a four-minute track. Two remedies, and the right one depends on your product: a fractional rate trim (cancelling 50 ppm takes 0.005%, under a tenth of a cent of pitch; keep any trim within about ±0.3%, or 5 cents, so listeners don't notice it) nulls it continuously but **is resampling** — forbidden if you claim bit-perfect output. Otherwise re-anchor at gapless track boundaries, which bounds the error to one track's drift with no DSP, and accept one discontinuity inside any single item long enough to drift audibly.
 
 ## Swift 6 isolation
 
@@ -237,7 +237,7 @@ So for SharePlay with a custom engine, `coordinateWithSession` is the only path.
 - [ ] Scrub on one device — `.userIsChangingCurrentTime`, then group follows the commit
 - [ ] Track change — every device transitions itself (`transitionToItem` doesn't change anyone else's queue), stale commands ignored
 - [ ] Rate change (0.5×, 2×) propagates
-- [ ] Mid-session route change — AirPods connect during playback
+- [ ] Mid-session route change — AirPods connect during playback (check this first when devices drift apart after starting in sync)
 - [ ] Long session — still in sync at minute 40, not just at start
 - [ ] App backgrounds and returns without losing coordination
 - [ ] Content unavailable on one account — `.coordinatedPlaybackNotPossible`, group not blocked forever

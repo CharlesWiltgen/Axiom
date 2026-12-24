@@ -685,7 +685,7 @@ Sometimes managers are right to push for speed. Accept the pressure IF:
 
 If pressured to skip diagnostics:
 
-> "I understand the urgency. If we guess and we're wrong, users wait through a second App Store review for the real fix. The diagnostic protocol shows us which view causes the freeze, and we check the fix in Instruments before we submit it with an expedited review request. That gives us the best chance of fixing this in one review."
+> "I understand the urgency. If we guess and we're wrong, users wait through a second App Store review for the real fix. The diagnostic protocol usually takes an hour or two. It shows us which view causes the freeze, and we check the fix in Instruments before we submit it with an expedited review request. That gives us the best chance of fixing this in one review."
 
 ---
 

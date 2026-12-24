@@ -61,7 +61,7 @@ If any rung cannot be described as "tried and failed because X," that rung is no
 
 | Item | Cost |
 |------|------|
-| Initial adapter (toolkit 26.0.0) | dataset, training and the four-axis eval |
+| Initial adapter (toolkit 26.0.0) | dataset, training and the four-axis eval: plan in weeks, not days |
 | Re-run four-axis eval suite per retrain on new data | per retrain |
 | Dataset extension for new behaviors | as needed |
 | Background Assets delivery integration | one-time |
@@ -326,11 +326,11 @@ Concrete diagnostic prompts to send back:
 3. Is the model getting actual restaurant data via a `getRestaurantDetails` tool, or hallucinating from prompt context alone?
 4. Has `SystemLanguageModel(useCase: .contentTagging)` been tried for entity-level extraction?
 
-"Summaries feel generic" can come from the prompt, the output schema or missing tool context, which rungs 1-3 address. Training without those documented failures means building a dataset, an eval suite and a delivery path for a problem a prompt change may fix.
+"Summaries feel generic" can come from the prompt, the output schema or missing tool context, which rungs 1-3 address. Training without those documented failures means weeks spent on a dataset, an eval suite and a delivery path for a problem a prompt change may fix in a day.
 
 **Pushback template** (to deliver to the requester):
 
-> Apple's explicit guidance is to exhaust prompt engineering, `@Generable`, and tool calling before adapter training. Let's work the four-rung ladder against the actual quality complaints first. If the gap survives, we'll have a documented case for adapter work and the eval data to know what "better" looks like. Otherwise we avoid training an adapter that stops loading as users move to 27.
+> Apple's explicit guidance is to exhaust prompt engineering, `@Generable`, and tool calling before adapter training. Let's work the four-rung ladder against the actual quality complaints first, which usually takes about a day. If the gap survives, we'll have a documented case for adapter work and the eval data to know what "better" looks like. Otherwise we avoid training an adapter that stops loading as users move to 27.
 
 ---
 

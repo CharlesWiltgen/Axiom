@@ -1195,7 +1195,7 @@ Run through this BEFORE every App Store submission to prevent rejections:
 ```
 App Completeness (2.1):
 ☐ Tested on latest shipping iOS version on physical device
-☐ Tested on at least 2 device sizes (iPhone SE, iPhone Pro Max), and on an iPad if the app runs on iPad
+☐ Tested on at least 2 device sizes (iPhone SE, iPhone Pro Max), and on an iPad, even if the app is iPhone-only (App Review often tests on one)
 ☐ No placeholder text (search: Lorem, TODO, FIXME, placeholder, sample)
 ☐ All URLs resolve (support URL, privacy policy, in-app links)
 ☐ Demo credentials provided if login required (non-expiring)

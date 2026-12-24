@@ -398,7 +398,7 @@ func renderer(_ renderer: SCNSceneRenderer,
 
 ### Anti-Pattern 1: Starting New Projects in SceneKit
 
-**Cost**: Rework when you eventually must migrate
+**Cost**: Rework when you eventually must migrate, often weeks of it for a large app, so don't leave it until a deadline
 
 SceneKit is deprecated. New projects should use RealityKit from the start, even if the learning curve is steeper initially.
 

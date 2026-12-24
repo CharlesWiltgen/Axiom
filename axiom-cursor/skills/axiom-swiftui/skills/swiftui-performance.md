@@ -900,7 +900,7 @@ If you hear ANY of these under deadline pressure, **STOP and use SwiftUI Instrum
 
 ### One SwiftUI Instrument Recording
 
-Under production pressure, one good diagnostic recording beats random fixes:
+Under production pressure, one good diagnostic recording beats random fixes. It usually takes under an hour, and a wrong guess costs another App Review:
 
 **The recording**:
 - Build in Release mode

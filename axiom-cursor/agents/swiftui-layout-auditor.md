@@ -130,7 +130,7 @@ Run all 12 existing detection patterns. For every grep match, use Read to verify
 ### 8. Large Fixed Frames (300+ px) (MEDIUM)
 
 **Pattern**: .frame with width or height of 300 or more
-**Search**: `\.frame\([^)]*\b(width|height):\s*\d{3,}` (either argument position; a call wrapped after `.frame(` needs Step 2's inventory and a Read) — the pattern matches any 3+ digit value, so 120 is flagged alongside 320; read the number, the rule is about values >= 300
+**Search**: `\.frame\([^)]*\b(width|height):\s*\d{3,}` (either argument position; a call wrapped after `.frame(` needs Step 2's inventory and a Read) — the pattern matches any 3+ digit value, so 120 is flagged alongside 320; read the number, the rule is about values >= 300, a rule of thumb for frames that come close to filling an iPhone or overflow a narrow iPad window
 **Issue**: Fixed frames near the window width clip in narrow windows (the narrowest supported iPhone, iPhone SE 2nd generation and later, is 375pt wide at its default display setting) and waste space on larger ones
 **Fix**: Use `.frame(maxWidth:)`, `containerRelativeFrame`, or flexible layouts
 
@@ -191,8 +191,8 @@ Bump severity for these combinations:
 | Large fixed frame (>300pt) | No size class checking | Clips in any window narrower than the frame (iPad Split View, resized windows) | HIGH |
 | Hardcoded breakpoints | Different values in different files | Inconsistent adaptation thresholds | HIGH |
 | Nested GeometryReaders | In frequently visited screen | Confusing layout on the most-seen view | HIGH |
-| No size class usage | iPad target in deployment info | iPad users get phone-style layout | HIGH |
-| Size class as orientation proxy | iPhone Pro Max user | Wrong layout in landscape on large iPhone | MEDIUM |
+| No adaptation of any kind (size class, `ViewThatFits`, `AnyLayout`, split view, or flexible `List`, `Form` or stacks) | iPad target in deployment info | iPad users get phone-style layout | HIGH |
+| Size class as orientation proxy | iPhone Pro Max user | Wrong layout in landscape on large iPhone | HIGH |
 
 Also note overlaps with other auditors:
 - UIScreen.main / UIRequiresFullScreen → co-detected by resize-auditor (UIKit/plist/scene-manifest side; run both on mixed codebases, dedupe by file:line)
@@ -217,10 +217,10 @@ Also note overlaps with other auditors:
 | **Health** | **ADAPTIVE / RIGID / BROKEN** |
 ```
 
-Scoring:
-- **ADAPTIVE**: No CRITICAL issues, size class or ViewThatFits used for adaptation, no screen/device API reads driving layout, no identity-losing conditional stacks, supports multitasking
-- **RIGID**: No CRITICAL issues, but missing adaptivity (no size class usage), or some fixed dimensions that risk clipping, or conditional stacks without AnyLayout
+Scoring (use the first grade that applies):
 - **BROKEN**: Any CRITICAL issues (GeometryReader in stacks, screen/device APIs, UIRequiresFullScreen), or layouts that clip on common device sizes
+- **RIGID**: Any HIGH issues, or fixed dimensions or breakpoints that risk clipping, or a layout that can't adapt to a narrow or wide window
+- **ADAPTIVE**: None of the above. A `List`, `Form` or flexible stack that resizes by itself needs no size class
 
 ## Output Format
 

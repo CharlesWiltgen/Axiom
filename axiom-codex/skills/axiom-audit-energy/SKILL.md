@@ -67,11 +67,12 @@ Present this map in the output before proceeding.
 
 Run all 8 existing detection categories. For every grep match, use Read to verify the surrounding context before reporting — grep patterns have high recall but need contextual verification.
 
-### Pattern 1: Timer Abuse (CRITICAL)
+### Pattern 1: Timer Abuse (CRITICAL, HIGH or MEDIUM)
 
 **Search**: `Timer.scheduledTimer`, `Timer.publish`, `\bTimer\((timeInterval|fire|fireAt):`, `makeTimerSource`
 **Verify**: Check for `\.tolerance|every:.*tolerance:` (should match timer count; Timer.publish(every:tolerance:on:in:) sets it as an argument); `([tT]imeInterval|every|interval):\s*(0?\.\d|1(\.0)?\s*/)` (high-frequency, including fractions such as 1.0 / 60.0); `repeats:\s*true` without invalidate in same class. For a `makeTimerSource` timer, Read its `schedule\(` call instead: `repeating:` is the interval (omitted or `.never` means one-shot), `leeway:` is the tolerance (0 when omitted), and `cancel()` stops it
-**Issue**: Timers without tolerance, high-frequency timers, repeating timers that don't stop
+**Issue**: Timers without tolerance, timers that fire more often than their feature needs, repeating timers that don't stop
+**Severity**: MEDIUM when the only fault is missing tolerance; HIGH when the timer keeps running after its feature stops needing it, or fires more often than the feature needs; CRITICAL when it does either at an interval under 1 second. A sub-second interval is a candidate to check, not a fault by itself: a visible game or animation can need one
 **Impact**: The CPU keeps waking, and without tolerance the system has little room to group those wakes with others
 **Fix**: Add 10% tolerance minimum, stop timers when not needed
 
@@ -86,7 +87,7 @@ Run all 8 existing detection categories. For every grep match, use Read to verif
 
 **Search**: `startUpdatingLocation` vs `stopUpdatingLocation` (count mismatch); `CLLocationUpdate\.liveUpdates` loops that are never cancelled; `kCLLocationAccuracyBest` when not needed; `allowsBackgroundLocationUpdates` without clear need
 **Issue**: Location tracking that never stops, unnecessarily high accuracy
-**Impact**: Location hardware keeps drawing power until updates stop
+**Impact**: Location hardware keeps drawing power until updates stop; Apple says a continuous session can drain the battery in a few hours
 **Fix**: Use significant-change monitoring, reduce accuracy, stop when done
 
 ### Pattern 4: Animation Leaks (HIGH)
@@ -108,7 +109,7 @@ Run all 8 existing detection categories. For every grep match, use Read to verif
 
 **Search**: `URLSession.shared` without configuration; missing `waitsForConnectivity`, `allowsExpensiveNetworkAccess`; high count of separate `dataTask\(with:` or async `\.(data|bytes|upload|download)\((for|from):` calls
 **Issue**: Many small requests, no connectivity waiting, cellular without constraints
-**Impact**: The cellular radio stays powered for a while after each request, so scattered requests cost more than one batch
+**Impact**: The cellular radio can stay powered for up to 10 seconds after each request, so scattered requests cost more than one batch
 **Fix**: Batch requests, use discretionary downloads, set network constraints
 
 ### Pattern 7: GPU Waste (MEDIUM)
@@ -134,7 +135,7 @@ Using the Energy Profile Map from Phase 1 and your domain knowledge, check for *
 | Are timers running when the feature they support is inactive? (e.g., refresh timer when the relevant screen isn't visible) | Timers not tied to feature lifecycle | A sync timer running while the user is on a different tab spends energy on data nobody is looking at |
 | Is location tracking active when the user isn't on a map or location-dependent screen? | Location not tied to feature visibility | Location hardware keeps drawing power even when no UI consumes the location data |
 | Are background modes registered for features the app actually uses? | Unused background entitlements | System grants background execution time, app wastes it doing nothing |
-| Do network requests batch when possible, or does each action trigger a separate request? | Unbatched network activity | After each request the radio stays powered for a while in anticipation of more work, so scattered requests cost more than one batch |
+| Do network requests batch when possible, or does each action trigger a separate request? | Unbatched network activity | After each request the cellular radio can stay powered for up to 10 seconds in anticipation of more work, so scattered requests cost more than one batch |
 | Are animations or display links stopped when the view is not visible (background, covered, scrolled off)? | Animations running offscreen | GPU work for content nobody can see is wasted energy |
 | Does the app deactivate its audio session when not actually playing audio? | Always-active audio session | An audio engine left running while idle keeps the audio hardware powered |
 | Are there power-intensive operations (image processing, ML inference) that could be deferred to charging? | Missing deferral for heavy work | Heavy CPU work while on battery drains noticeably; deferring to charging costs nothing |
@@ -148,7 +149,7 @@ Bump severity for these combinations:
 
 | Finding A | + Finding B | = Compound | Severity |
 |-----------|------------|-----------|----------|
-| Timer without tolerance | High frequency (<1s interval) | CPU never sleeps | CRITICAL |
+| Repeating timer | Interval under 1s, and it keeps firing while its feature is idle or off screen | CPU gets little chance to sleep | CRITICAL |
 | Polling network requests | On cellular without constraints | Radio stays permanently awake | CRITICAL |
 | Continuous location | In background mode | GPS drains battery even when app not visible | CRITICAL |
 | Animation leak | 120fps frame rate | Maximum GPU power draw for invisible work | CRITICAL |
@@ -180,7 +181,7 @@ Also note overlaps with other auditors:
 
 Scoring (use the first grade that applies):
 - **DRAINING**: Any CRITICAL issues, or continuous location without stop, or polling without push alternative
-- **WASTEFUL**: Any HIGH issues, or some timers without tolerance, or unused background modes, or network batching opportunities missed
+- **WASTEFUL**: Any HIGH issues, or several repeating timers without tolerance, or unused background modes, or network batching opportunities missed
 - **EFFICIENT**: None of the above
 
 Don't estimate battery percentages: code can't show them. For real numbers, record the app with Power Profiler in Instruments on an iPhone or iPad that isn't charging.
@@ -235,7 +236,7 @@ If >100 total issues: Summarize by category, show only CRITICAL/HIGH details
 
 ## False Positives (Not Issues)
 
-- Timers with tolerance already set
+- Timers with tolerance set that stop when their feature does and fire no more often than it needs
 - One-shot timers (`repeats: false`)
 - Location with appropriate distanceFilter set
 - Push notification handlers (not polling)

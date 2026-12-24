@@ -220,10 +220,12 @@ Cross-auditor overlap notes:
 | Sync engine | CKSyncEngine / legacy / hand-rolled |
 | **Health** | **SAFE / FRAGILE / DANGEROUS** |
 
-Scoring:
-- **SAFE** (skip a criterion that doesn't apply, such as CKError handling in an app that makes no CloudKit calls itself): No CRITICAL issues, every ubiquitous I/O is coordinated, every entry path checks availability, all 6 critical CKError codes handled (under `CKSyncEngine`, those the engine does not retry itself), account-change observed, conflict resolution present, no hand-rolled private or shared database sync (`CKSyncEngine`, SwiftData or `NSPersistentCloudKitContainer` does it).
-- **FRAGILE**: No CRITICAL issues, but some HIGH/MEDIUM patterns (incomplete CKError handling, missing CKSubscriptions, polling pattern, legacy APIs, missing conflict UI).
+Scoring (use the first grade that applies):
 - **DANGEROUS**: Any CRITICAL issue (uncoordinated multi-process I/O, missing entitlement check on a crashing path), or an unsupported SwiftData feature on a synced model (Pattern 4) that can keep the whole store from opening.
+- **FRAGILE**: Any HIGH or MEDIUM issue (an entry path with no availability check, incomplete CKError handling, missing CKSubscriptions, polling pattern, legacy APIs, missing conflict resolution), or account changes not observed, or hand-rolled private or shared database sync that `CKSyncEngine`, SwiftData or `NSPersistentCloudKitContainer` would do.
+- **SAFE**: None of the above.
+
+Skip a criterion that doesn't apply, such as CKError handling in an app that makes no CloudKit calls itself. Under `CKSyncEngine`, count only the errors the engine does not retry itself.
 
 ## Output Format
 

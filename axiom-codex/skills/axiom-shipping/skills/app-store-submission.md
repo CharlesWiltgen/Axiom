@@ -402,7 +402,7 @@ Run this entire checklist before every submission. Check every item, not just th
 - [ ] Built with the SDK Apple requires (iOS 26 SDK or later, required since April 28, 2026)
 - [ ] Launch screen declared if building with the iOS 27 SDK or later — Info.plist must contain one of `UILaunchScreen`, `UILaunchStoryboardName`, `UILaunchScreens`, `UILaunchStoryboards`; App Store Connect validates at upload, iPhone AND iPad apps, App Store and alternative marketplaces alike (TN3208)
 - [ ] `ITSAppUsesNonExemptEncryption` set in Info.plist (`NO` if the app only uses encryption built into Apple's OS, such as HTTPS through URLSession)
-- [ ] App tested on physical device with latest shipping iOS version
+- [ ] App tested on physical device with latest shipping iOS version, and on an iPad even if it's iPhone-only (Guideline 2.4.1 expects it to run there, and App Review often tests on one)
 - [ ] App works over IPv6-only network (Guideline 2.5.5)
 - [ ] No private/undocumented API usage
 - [ ] No references to pre-release/beta OS features unless targeting that OS

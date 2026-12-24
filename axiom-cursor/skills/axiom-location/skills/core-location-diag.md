@@ -435,6 +435,7 @@ Q5: What does lastEvent show?
 │   Wait for determination, or check if monitoring is working
 │
 ├─ state: .satisfied → Inside region, waiting for exit
+│   Just left? Wait several minutes before calling it broken: Apple's average is 3 to 5 minutes
 │
 ├─ state: .unsatisfied → Outside region, waiting for entry
 │

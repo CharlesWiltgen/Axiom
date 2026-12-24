@@ -38,7 +38,7 @@ If you see ANY of these, suspect environment not code:
 - "Build succeeds but old code executes"
 - "Build sometimes succeeds, sometimes fails" (intermittent failures)
 - "Simulator stuck at splash screen" or "Unable to install app"
-- xcodebuild processes left over from builds that should have finished
+- xcodebuild processes left over from builds that should have finished (rule of thumb: running for over 30 minutes with no build you can account for)
 
 ## Mandatory First Steps
 

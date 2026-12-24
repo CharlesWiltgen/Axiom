@@ -252,10 +252,10 @@ Cross-auditor overlap notes:
 | Custom bars over scrolling content | `safeAreaBar` / mixed / `safeAreaInset` or `.overlay` only / no custom bars |
 | **Adoption** | **ADOPTED / PARTIAL / NOT ADOPTED** |
 
-Scoring (adoption progress, not danger):
-- **ADOPTED**: Glass surfaces present on app chrome (toolbars, tabs, sidebars, primary containers), variant discipline followed (Regular by default, Clear over media where its content stays legible, custom surfaces in one interface not mixing the two), no glass-on-glass nesting, commit and dismiss actions use semantic toolbar placements, search uses `Tab(role: .search)` or `.searchable`, custom bars over scrolling content use `safeAreaBar`, no compatibility opt-out. The app reads as a native app.
-- **PARTIAL**: Some adoption (a few glass surfaces) but inconsistent — some toolbars modern and some legacy, mixed variants, some nesting. The app reads as "in transition."
-- **NOT ADOPTED**: No glass adoption (`.glassEffect`, glass button styles, or UIKit/AppKit glass), no toolbar modernization, no `Tab(role: .search)`. Custom surfaces still use materials; only system chrome has glass, which it got automatically. With `UIDesignRequiresCompatibility` = YES, iOS 26 users don't see even that.
+Scoring (adoption progress, not danger; use the first grade that applies):
+- **NOT ADOPTED**: No glass in the app's own code (`.glassEffect`, glass button styles, or UIKit/AppKit glass), and either its custom floating surfaces or bars still use materials, or `UIDesignRequiresCompatibility` = YES. System chrome gets glass automatically, but with the opt-out iOS 26 users don't see even that.
+- **PARTIAL**: Any other finding above LOW, or the opt-out in an app that does use glass: some toolbars modern and some legacy, mixed variants, glass on glass, a hand-pinned bar over scrolling content. The missing accessibility re-check is a reminder and doesn't count.
+- **ADOPTED**: None of the above. An app built only from standard bars, lists and controls belongs here: the system gives it glass.
 
 ## Output Format
 

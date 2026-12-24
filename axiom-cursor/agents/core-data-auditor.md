@@ -198,10 +198,10 @@ Cross-auditor overlap notes:
 | **Health** | **PRODUCTION READY / NEEDS HARDENING / UNSAFE** |
 ```
 
-Scoring:
-- **PRODUCTION READY**: Migration configured, >90% of private-queue context operations wrapped in perform/performAndWait, no try!, no unguarded store deletion, merge policy set
-- **NEEDS HARDENING**: Migration configured, some perform gaps or missing batch size, no CRITICAL issues
-- **UNSAFE**: Missing migration options, OR thread-confinement violations, OR try! on persistence operations, OR unguarded store deletion
+Scoring (use the first grade that applies):
+- **UNSAFE**: Any CRITICAL issues, OR a store added by hand with no migration options (Pattern 1; `NSPersistentContainer` sets them itself), OR any fetch, insert, delete, save or object access on a private-queue context outside perform/performAndWait (one is enough to crash or corrupt data; setting the context's own properties is thread-safe), OR try! on persistence operations, OR unguarded store deletion
+- **NEEDS HARDENING**: Any HIGH issues, or missing batch size on a large fetch, or background contexts with no merge policy and no handling of save conflicts
+- **PRODUCTION READY**: None of the above
 
 ## Output Format
 

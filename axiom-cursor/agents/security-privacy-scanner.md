@@ -146,7 +146,7 @@ Run all 7 existing detection patterns. For every grep match, use Read to verify 
 **Issue**: Logs visible via Console.app, sysdiagnose; included in crash reports
 **Fix**: Remove, redact, or use `Logger` with `privacy: .private` / `.sensitive`
 
-### 6. Missing ATT Usage Description (HIGH/HIGH — App Store Rejection)
+### 6. Missing ATT Usage Description (CRITICAL/HIGH — App Store Rejection)
 
 **Pattern**: ATT API used without Info.plist key
 **Search**:
@@ -227,10 +227,10 @@ Cross-auditor overlap notes:
 | **Posture** | **HARDENED / GAPS / VULNERABLE** |
 ```
 
-Scoring:
-- **HARDENED**: 0 CRITICAL, 0 hardcoded credentials, Privacy Manifest complete or N/A, all tokens in Keychain with no weak Keychain ACL (Phase 3), HTTPS everywhere, privacy-leveled logging, export compliance declared or N/A
-- **GAPS**: No CRITICAL but HIGH issues present (partial manifest coverage, one HTTP endpoint for non-auth traffic, weak Keychain ACL, missing SSL pinning on payment endpoint)
+Scoring (use the first grade that applies):
 - **VULNERABLE**: Any CRITICAL — hardcoded credentials / missing manifest / ATT without description / missing usage descriptions / tokens in plaintext + HTTP
+- **GAPS**: Any HIGH issue (tokens outside the Keychain, partial manifest coverage, one HTTP endpoint for non-auth traffic, export compliance undeclared), or sensitive data in logs, a weak Keychain ACL, or missing SSL pinning on a payment endpoint
+- **HARDENED**: None of the above
 
 ## Output Format
 
