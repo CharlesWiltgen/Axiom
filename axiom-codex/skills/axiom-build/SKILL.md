@@ -282,7 +282,7 @@ This router invokes specialized skills based on the specific issue:
 - Setting up CI/CD code signing (GitHub Actions, fastlane match)
 - Certificate expired or revoked
 
-**Why code-signing**: Code signing errors don't come from your Swift code. They come from configuration: certificates, profiles, entitlements, keychains, or a build phase that changes the bundle after signing. CLI tools show which one.
+**Why code-signing**: Code signing errors don't come from your Swift code. They come from configuration: certificates, profiles, entitlements, keychains, a Run Script phase that changes signed content, or a step that changes the app after the build. CLI tools show which one.
 
 **Invoke**: See axiom-security (skills/code-signing.md) (workflows) or See axiom-security (skills/code-signing-diag.md) (troubleshooting)
 

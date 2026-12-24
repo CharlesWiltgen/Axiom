@@ -293,6 +293,8 @@ while remaining > 0 {
 - Length: UInt32 (message size, automatic)
 - Value: Message bytes
 
+Both header fields are big-endian, so "hello" with type 7 goes out as `00 00 00 07 00 00 00 05 68 65 6c 6c 6f`. Those defaults were captured on macOS 27.3; Apple documents neither the widths nor the byte order, so before you write a parser for a server that isn't built on Network.framework, capture one message and check. For a protocol with smaller fields, set the widths: `TLV(type: UInt16.self, length: UInt8.self) { TCP() }`.
+
 #### Example: GameMessage with TLV (WWDC 11:06, 11:24, 11:53)
 
 ```swift

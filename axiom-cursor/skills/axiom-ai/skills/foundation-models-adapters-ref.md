@@ -49,8 +49,8 @@ Use this reference when:
 
 ### Software requirements
 
-- **Python**: use **3.11**. Apple's stated requirement is "Python 3.11 or later", and its setup commands create a 3.11 environment.
-- **Apple Developer Program membership**: required for toolkit download. Sign in to the developer site, accept the toolkit license, then download.
+- **Python**: use **3.11** (3.12 also works), not 3.13 or later. Apple says "Python 3.11 or later", but toolkit 26.0.0 pins `coremltools==8.3.0`, whose prebuilt packages stop at Python 3.12; on 3.13+ the install succeeds and the export fails.
+- **Apple Developer Program membership**: required for toolkit download. Apple's public toolkit page now redirects to its Apple Intelligence overview (checked December 2026), so sign in to the developer site and confirm you can still get toolkit 26.0.0 before planning a new adapter; without a copy, use rungs 1–4 of the Approach Triage.
 
 ### Environment setup
 
@@ -73,6 +73,7 @@ The toolkit ships model assets used during training. The license is explicit: *"
 
 ```
 foundation-models-adapter-toolkit-26.0.0/
+├── assets/                # Base model, draft model and tokenizer used for training (over 12 GB)
 ├── examples/              # User-editable training scripts
 │   ├── train_adapter.py
 │   ├── train_draft_model.py
@@ -81,6 +82,7 @@ foundation-models-adapter-toolkit-26.0.0/
 ├── export/                # SEALED — do not modify
 │   └── export_fmadapter.py
 ├── requirements.txt
+├── Schema.md              # Full dataset schema, including tool calling
 └── README.md
 ```
 
@@ -189,9 +191,9 @@ Target modules (per Apple's 2024 tech report): attention `W_q`, `W_v`, `W_k`, `W
 
 ### Checkpoint discipline
 
-The trainer writes checkpoints periodically to `--checkpoint-dir`. Conventions:
+The trainer writes `adapter-epoch{N}.pt` checkpoints to `--checkpoint-dir` and finishes with `adapter-final.pt`; the draft-model trainer finishes with `draft-model-final.pt`. Developers using 26.0.0 report that it keeps only the best few epochs by eval loss plus the final one, so copy out any other checkpoint you want. Conventions:
 
-- **Retain every checkpoint** for shipped-adapter training runs; required for rollback and ablation
+- **Retain the checkpoints** of shipped-adapter training runs; required for rollback and ablation
 - **Tag checkpoints with run config** in the filename or a sibling JSON (`run_001_lr1e3_e5_b4.pt`)
 - **Do not delete intermediate checkpoints** until the final adapter passes all four eval axes; earlier checkpoints sometimes generalize better
 
@@ -207,7 +209,7 @@ For latency-sensitive features, the toolkit can also train a smaller draft model
 
 ```bash
 python -m examples.train_draft_model \
-    --checkpoint checkpoints/run_001/step_5000.pt \
+    --checkpoint checkpoints/run_001/adapter-final.pt \
     --train-data path/to/train.jsonl \
     --eval-data path/to/eval.jsonl \
     --epochs 5 \
@@ -218,9 +220,9 @@ python -m examples.train_draft_model \
 
 ### Compilation rate limit
 
-When loaded at runtime, the draft model is compiled into a device-specific form. On non-macOS platforms, the system enforces **three draft model compilations per app per day**. Hitting this limit returns an error on subsequent compilation attempts; the previously compiled draft model continues to work.
+When loaded at runtime, the draft model is compiled into a device-specific form. On non-macOS platforms, the system enforces **three draft model compilations per app per day**. Past the limit the adapter still works, only slower. The framework's own message reads "Exceeded rate limit (3 per day, per app) for compiling adapters. Generating content using this adapter may not run at the optimal speed until the adapter is compiled."
 
-**Implication**: do not regenerate / recompile draft models on every app launch. Cache the compiled form and reuse it across sessions.
+**Implication**: treat an error from `compile()` as lost speed, not a lost feature: log it and use the adapter anyway. The framework saves the compiled draft model and a later `compile()` returns immediately; there is no API to save or load it yourself.
 
 ---
 
@@ -231,17 +233,17 @@ When loaded at runtime, the draft model is compiled into a device-specific form.
 ```bash
 python -m examples.generate \
     --prompt "Summarize this restaurant review: ..." \
-    --checkpoint checkpoints/run_001/step_5000.pt \
-    --draft-checkpoint checkpoints/draft_001/step_3000.pt
+    --checkpoint checkpoints/run_001/adapter-final.pt \
+    --draft-checkpoint checkpoints/draft_001/draft-model-final.pt
 ```
 
 | Flag | Notes |
 |------|-------|
-| `--prompt` | The prompt to run |
-| `--checkpoint` | Path to a trained adapter checkpoint; omit it to run the base model |
+| `--prompt` | The prompt to run, or a path to a `.jsonl` file of prompts in the training format, without the assistant turn |
+| `--checkpoint` | Path to a trained adapter checkpoint (`.pt`, not an exported `.fmadapter`); omit it to run the base model |
 | `--draft-checkpoint` | Only if you trained a draft model |
 
-Apple documents only this single-prompt form. To generate predictions for a whole eval set, extend the user-editable `examples/generate.py` (or the notebook) to loop over `eval.jsonl` and save the outputs.
+Apple's page shows only the single-prompt form, but developers using 26.0.0 pass a `.jsonl` file to `--prompt` to run a whole eval set (training format, with each final assistant turn removed); redirect the output to a file. The script runs the base model bundled with the toolkit, so it can't show how the adapter behaves on a particular OS release. For that, run the eval set in the app on a device.
 
 ### Four-axis eval requirement
 
@@ -279,7 +281,7 @@ Per Apple's 2025 tech report, locale eval is grouped as:
 | English-outside-US | British, Australian, Indian, Canadian English |
 | PFIGSCJK | Portuguese, French, Italian, German, Spanish, Chinese-Simplified, Japanese, Korean |
 
-If the app ships in any non-US locale, run eval against the corresponding group. The base model supports 16 languages; the adapter's interaction with each is untested unless explicitly evaluated.
+If the app ships in any non-US locale, run eval against the corresponding group. On 26 the system model supports 16 languages, counting Simplified and Traditional Chinese separately (read `SystemLanguageModel.default.supportedLanguages` for the device's list); the adapter's behavior in each is untested unless you evaluate it.
 
 ### Hard rule
 
@@ -293,8 +295,8 @@ If any axis regresses against the base-model baseline, do not ship the adapter. 
 
 ```bash
 python -m export.export_fmadapter \
-    --checkpoint checkpoints/run_001/step_5000.pt \
-    --draft-checkpoint checkpoints/draft_001/step_3000.pt \
+    --checkpoint checkpoints/run_001/adapter-final.pt \
+    --draft-checkpoint checkpoints/draft_001/draft-model-final.pt \
     --adapter-name my_summarizer \
     --output-dir exports/
 ```
@@ -306,16 +308,16 @@ python -m export.export_fmadapter \
 | `--adapter-name` | Identifier used at runtime; **underscores only**, no hyphens |
 | `--output-dir` | Where the resulting `.fmadapter` package is written |
 
-### Adapter name regex
+### Adapter name rule
 
-The runtime identifier regex is `/fmadapter-\w+-\w+/` — the `\w+` matches word characters (alphanumeric + underscore) but **not hyphens**. The framework constructs the full identifier as `fmadapter-{name}-{variant}`; if your `--adapter-name` contains a hyphen, the resulting identifier has three hyphens, the regex matches only the first `\w+` between hyphens, and the adapter fails to load with `SystemLanguageModel.Adapter.AssetError.invalidAdapterName`.
+Use only letters, digits and underscores. The full identifier is `fmadapter-{name}-{variant}`, Apple supports only identifiers that match `/fmadapter-\w+-\w+/`, and the export tool refuses a name with any other character. At runtime a hyphenated name can surface as `compatibleAdapterNotFound` as well as `invalidAdapterName`, so check the name before you chase a missing pack.
 
 ✅ Valid: `my_summarizer`, `restaurant_summary_v2`, `tagger_v1`
 ❌ Invalid: `my-summarizer`, `restaurant-summary`, `tagger-v1`
 
 ### Output
 
-The export step produces a `{adapter-name}.fmadapter` package — a structured directory containing the LoRA weight deltas, optional draft model, and metadata pinning the base-model version. Don't upload it directly: archive it into an asset pack with `xcrun ba-package`, then upload the `.aar` to App Store Connect (Apple-hosted) or your CDN (server-hosted). See [Build-time](#build-time), step 6.
+The export step produces a `{adapter-name}.fmadapter` package — a structured directory containing the LoRA weight deltas, optional draft model, and metadata pinning the base-model version. Don't upload it directly: archive it into an asset pack with `xcrun ba-package foundation-models package`, then upload the `.aar` to App Store Connect (Apple-hosted) or your CDN (server-hosted). See [Build-time](#build-time), step 6.
 
 ---
 
@@ -326,7 +328,7 @@ The export step produces a `{adapter-name}.fmadapter` package — a structured d
 Required for **deployment** of apps that load custom adapters. Training and local testing do not require the entitlement.
 
 **Acquisition flow**:
-1. Account Holder (not just any team member) requests the entitlement from Apple via the developer portal
+1. Account Holder (not just any team member) requests it: Certificates, Identifiers & Profiles → Identifiers → the App ID → **Capability Requests**. The same tab shows the request's status
 2. Apple reviews the request and grants the entitlement to the Account Holder's team
 3. Provisioning profiles for apps that load adapters must include the entitlement
 
@@ -376,9 +378,11 @@ Loads the adapter by name from a Background Assets-delivered asset pack. The fra
 
 **Throws**:
 - `AssetError.compatibleAdapterNotFound` — no variant matches the device's base-model version
-- `AssetError.invalidAdapterName` — name violates the `/fmadapter-\w+-\w+/` regex
+- `AssetError.invalidAdapterName` — the name has a character the framework doesn't accept; use letters, digits and underscores
 - `AssetError.invalidAsset` — asset pack files are corrupted or malformed
 - Underlying I/O errors if the asset pack is not locally available
+
+**Not in the Simulator**: the 26 framework rejects adapters there ("Foundation Models adapters are not supported in simulators."). Test on a device or a Mac.
 
 ### init(fileURL:)
 
@@ -471,7 +475,7 @@ Each case carries a `Context` value with diagnostic detail; check `errorDescript
 | Case | Meaning | Diagnosis path |
 |------|---------|----------------|
 | `compatibleAdapterNotFound` | No adapter variant matches the current base-model version | Upload the 26.0.0 pack for the identifier `compatibleAdapterIdentifiers(name:)` returns if it is missing, and verify it was approved and downloaded; on a system model 26.0.0 doesn't cover, fall back to the base model |
-| `invalidAdapterName` | Adapter name violates `/fmadapter-\w+-\w+/` regex (typically contains a hyphen) | Re-export with underscores in `--adapter-name` |
+| `invalidAdapterName` | The name has a character other than letters, digits and underscores | Re-export with underscores in `--adapter-name` |
 | `invalidAsset` | Asset pack files are corrupted or schema-incompatible | Restore an unmodified `export/` folder, re-export with toolkit 26.0.0 and re-upload; an adapter a removed beta toolkit (0.1.0, 0.2.0) trained must be retrained with 26.0.0 (diag Pattern 3) |
 
 For the broader error space (`ManagedBackgroundAssetsError`, `BAErrorCode`), see `axiom-integration (skills/background-assets-ref.md)`. For diagnostic flows that combine adapter errors with their root causes, see `axiom-ai (skills/foundation-models-adapters-diag.md)`.
@@ -526,13 +530,13 @@ No toolkit exists for 27, so there is no per-OS retrain path: the adapter's reac
 
 ### Adapter asset pack naming convention
 
-Apple recommends asset pack IDs of the form `fmadapter-{name}-{variant}` where `variant` encodes the base-model version (e.g., `fmadapter-my_summarizer-base26_0`). The framework uses the variant suffix to disambiguate at lookup time.
+The asset pack ID must be the adapter's own identifier: copy `adapterIdentifier` from the exported package's `metadata.json`. It has the form `fmadapter-{name}-{variant}`. The toolkit writes `variant` from its base model's signature (a beta toolkit's was `9799725`), so don't make one up or copy one from an example: `compatibleAdapterIdentifiers(name:)` returns the full identifier, and a pack under another ID is never matched.
 
 With 26.0.0 the only toolkit, a logical adapter has one variant:
 
 | Asset pack ID | Trained against | Used by |
 |---------------|------------------|---------|
-| `fmadapter-my_summarizer-base26_0` | toolkit 26.0.0 | Devices on the 26 releases whose system model accepts it |
+| `fmadapter-my_summarizer-{variant}` | toolkit 26.0.0 | Devices on the 26 releases whose system model accepts it |
 
 The runtime resolves `compatibleAdapterIdentifiers(name: "my_summarizer")` to the appropriate ID for the device's current base model.
 
@@ -558,7 +562,7 @@ python -m examples.train_adapter \
 
 # 3. (Optional) Train draft model for speculative decoding
 python -m examples.train_draft_model \
-    --checkpoint checkpoints/summarizer_v1/step_5000.pt \
+    --checkpoint checkpoints/summarizer_v1/adapter-final.pt \
     --train-data data/train.jsonl \
     --eval-data data/eval.jsonl \
     --epochs 5 \
@@ -566,32 +570,34 @@ python -m examples.train_draft_model \
     --batch-size 4 \
     --checkpoint-dir checkpoints/summarizer_v1_draft
 
-# 4. Evaluate (single prompt; loop over eval.jsonl in examples/generate.py for a full run)
+# 4. Evaluate (--prompt also takes a .jsonl file for a full run)
 python -m examples.generate \
     --prompt "Summarize this restaurant review: ..." \
-    --checkpoint checkpoints/summarizer_v1/step_5000.pt \
-    --draft-checkpoint checkpoints/summarizer_v1_draft/step_3000.pt
+    --checkpoint checkpoints/summarizer_v1/adapter-final.pt \
+    --draft-checkpoint checkpoints/summarizer_v1_draft/draft-model-final.pt
 # Compute quantitative metrics, human grading, larger-model grading, safety,
 # locale-specific eval against the collected outputs. See "Evaluation" section.
 
 # 5. Export
 python -m export.export_fmadapter \
-    --checkpoint checkpoints/summarizer_v1/step_5000.pt \
-    --draft-checkpoint checkpoints/summarizer_v1_draft/step_3000.pt \
+    --checkpoint checkpoints/summarizer_v1/adapter-final.pt \
+    --draft-checkpoint checkpoints/summarizer_v1_draft/draft-model-final.pt \
     --adapter-name my_summarizer \
     --output-dir exports/
 
 # 6. Package for Background Assets delivery
-# See axiom-integration (skills/background-assets.md) for xcrun ba-package usage:
-xcrun ba-package template -o Manifest.json
-# Edit Manifest.json:
-# {
-#   "assetPackID": "fmadapter-my_summarizer-base26_0",
-#   "downloadPolicy": {"onDemand": {}},
-#   "fileSelectors": [{"directory": "exports/my_summarizer.fmadapter"}],
-#   "platforms": []
-# }
-xcrun ba-package Manifest.json -o my_summarizer.aar
+# Use the adapter subcommand (the one the toolkit calls), not a hand-written manifest:
+# it puts the .fmadapter at the top of the pack. A developer whose generic pack uploaded
+# but never downloaded fixed it by switching to this command.
+ADAPTER_ID=$(plutil -extract adapterIdentifier raw exports/my_summarizer.fmadapter/metadata.json)
+xcrun ba-package foundation-models package \
+    --asset-pack-id "$ADAPTER_ID" \
+    --platforms iOS --on-demand \
+    --adapter-path exports/my_summarizer.fmadapter \
+    -o my_summarizer.aar
+# --platforms: list every platform you ship on (iOS macOS visionOS).
+# Upload rejected with ITMS-91140? An older ba-package wrote "onDemand": null in the
+# manifest; Xcode 27.3's writes {}, so package with that.
 
 # 7. Upload to App Store Connect (Apple-hosted) or push to CDN (server-hosted)
 ```
@@ -634,7 +640,12 @@ final class AdapterLifecycle {
 
             // Load and use.
             let adapter = try SystemLanguageModel.Adapter(name: name)
-            try await adapter.compile()
+            do {
+                try await adapter.compile()
+            } catch {
+                // The draft model only adds speed, so keep the adapter without it.
+                print("Draft model for \(name) not compiled: \(error)")
+            }
             let model = SystemLanguageModel(adapter: adapter)
             return LanguageModelSession(model: model)
         } catch {

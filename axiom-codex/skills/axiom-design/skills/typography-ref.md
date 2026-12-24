@@ -375,9 +375,21 @@ font-family: ui-serif; /* New York */
 font-family: ui-monospace; /* SF Mono */
 ```
 
-**Legacy:**
+**Original spelling:**
 ```css
-font-family: -apple-system; /* deprecated, use system-ui */
+font-family: -apple-system, system-ui; /* same font; system-ui is the standard name */
+```
+
+`-apple-system` still works, so existing CSS needs no change.
+
+**Dynamic Type in web content** (web views and Safari on iOS): use `-apple-system-body` with the `font` shorthand, which sets the size as well as the family; `system-ui` alone doesn't follow the user's text size. Size the other styles in `em` so they scale with it (`rem` follows `html`, so it scales only if you set the keyword there). On the Mac the keyword gives 13px text, so if Mac users see the page too, limit it to iPhone and iPad as below.
+
+```css
+body { font: 1rem system-ui; }
+@supports (-webkit-touch-callout: none) { /* iPhone and iPad */
+  body { font: -apple-system-body; }
+}
+h1 { font-size: 1.6em; }
 ```
 
 ## Code Examples

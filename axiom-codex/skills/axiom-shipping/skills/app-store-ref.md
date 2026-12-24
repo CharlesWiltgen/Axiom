@@ -144,7 +144,7 @@ More than half of the screenshots for each device must show the app in actual us
 | Format (iOS, iPadOS, macOS, watchOS) | Layered Icon Composer file (recommended) or a flattened bitmap such as PNG |
 | Format (tvOS, visionOS) | Layered image stack (tvOS: 2–5 layers) |
 | Color space | sRGB, Gray Gamma 2.2, or Display P3 (Display P3 not on visionOS) |
-| Transparency | Background must be opaque and full-bleed; foreground layers may vary opacity |
+| Transparency | Background must be opaque and full-bleed; foreground layers may vary opacity. The large icon can't have an alpha channel, even a fully opaque one: upload fails with ITMS-90717 (`sips -g hasAlpha icon.png` must say `no`). If an Icon Composer icon hits it, check the PNG Xcode puts in the built app: it can have an alpha channel when no layer does. Developers report that turning off blur, or hiding layers one at a time to find one larger than the canvas, cleared it, though not for everyone |
 | Rounded corners | Not allowed (system applies the mask) |
 | Content | Must be appropriate for 4+ rating regardless of app's actual rating |
 
@@ -307,7 +307,7 @@ This produces a PDF summarizing privacy manifests from your app and all embedded
 - IP address collection must be declared (as location, device ID, or diagnostics)
 - Web view data collection must be declared
 - You are responsible for ALL data collected by third-party SDKs in your app
-- Some SDKs default to tracking unless explicitly disabled — creates unintentional tracking
+- Some SDKs collect tracking data unless you turn it off. Meta's does: event logging and advertiser-ID collection both default to on; set `FacebookAutoLogAppEventsEnabled` and `FacebookAdvertiserIDCollectionEnabled` to `false` in Info.plist, then after consent set `Settings.shared.isAutoLogAppEventsEnabled` and `isAdvertiserIDCollectionEnabled` to `true` in code. Check each SDK's own defaults
 - Fingerprinting is NEVER allowed, regardless of ATT permission
 - Since May 1, 2024, App Store Connect doesn't accept uploads for iOS, iPadOS, tvOS, visionOS, or watchOS that use a required-reason API without declaring it (no human review; macOS apps are exempt)
 

@@ -3,9 +3,9 @@
 
 Systematic diagnosis and resolution of app hangs. A hang occurs when the main thread is busy or blocked long enough that the app stops responding to user input; most of Apple's tools report it once the main run loop is unresponsive for more than 250 ms.
 
-## Why axsym rejected my hang .ips
+## axsym and hang reports
 
-axsym's `crash` subcommand explicitly rejects `.ips` files of type `hang` because hang analysis has a different workflow from crash analysis. If axsym returned `{"error":"hang_report"}` (bug_type=298), you're in the right place — this skill is the authoritative path for hang diagnosis. See `axiom-tools (skills/axsym-ref.md)` for the crash-focused workflow.
+axsym's `crash` subcommand analyzes crashes and doesn't recognize hang reports, so use this skill for a hang. An `.ips` that axsym answers with `{"error":"jetsam_report"}` is a memory kill, not a hang: go to `memory-debugging.md`. See `axiom-tools (skills/axsym-ref.md)` for the crash-focused workflow.
 
 ## Red Flags — Check This Skill When
 
@@ -34,7 +34,7 @@ User taps → Main thread busy/blocked → Event queued → >250 ms delay → HA
 | Issue | Duration | User Experience | Tool |
 |-------|----------|-----------------|------|
 | **Hang** | >250 ms | App frozen, unresponsive | Time Profiler, System Trace |
-| **Hitch** | 1-3 frames (16-50ms) | Animation stutters | Animation Hitches instrument |
+| **Hitch** | A frame appears later than expected, by one refresh or many | Scrolling or animation stutters | Animation Hitches instrument |
 | **Lag** | 100-250 ms | Feels slow but responsive | Time Profiler |
 
 **This skill covers hangs.** For hitches, see `axiom-swiftui` (performance reference). For general lag, see `axiom-performance (skills/performance-profiling.md)`.
@@ -487,7 +487,7 @@ A sysdiagnose captured after the app recovers or relaunches shows nothing useful
 
 ### Analytics Data .ips reports
 
-The same Settings > Analytics Data list holds `.ips` reports users can share directly: crashes, watchdog kills (`0x8badf00d`), and hang reports. An empty list is no signal (see Watchdog Terminations above).
+The same Settings > Analytics Data list holds `.ips` reports users can share directly: crashes, watchdog kills (`0x8badf00d`), hang reports, and `JetsamEvent` reports, which are memory kills, not hangs. An empty list is no signal (see Watchdog Terminations above).
 
 **Prefer MetricKit for ongoing capture** — MXHangDiagnostic needs no user action at all; see the MetricKit section above and `axiom-performance (skills/metrickit-ref.md)`.
 

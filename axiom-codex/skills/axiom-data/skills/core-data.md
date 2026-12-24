@@ -410,9 +410,9 @@ context.automaticallyMergesChangesFromParent = true
 
 ## tvOS
 
-**CoreData + CloudKit is dangerous on tvOS.** CloudKit metadata causes significant space inflation in the local store, and no tvOS directory is dependable once your app is not running — the system can delete Application Support, Caches and tmp alike. The inflated store plus purgeable storage is a worst-case combination.
+**A local-only Core Data store loses data on tvOS.** No tvOS directory is dependable once your app is not running — the system can delete Application Support, Caches and tmp alike. With `NSPersistentCloudKitContainer`, records already uploaded survive in iCloud and a deleted store re-syncs in full on the next launch, so show a loading state and don't treat an empty store as a new user. Changes not yet uploaded, or saved with no iCloud account signed in, are lost with the store. Sync metadata (the `ANSCKRECORDMETADATA` table) can also make the store many times larger: one developer reported 4.5 MB growing to 67 MB for 15,000 records.
 
-**Recommendation**: Use SQLiteData with CloudKit SyncEngine instead for tvOS data persistence. See axiom-swift (skills/tvos.md) for full tvOS storage constraints.
+**Recommendation**: For a new tvOS app, use SQLiteData with CloudKit SyncEngine. An app already on Core Data can stay there with CloudKit sync on. See axiom-swift (skills/tvos.md) for full tvOS storage constraints.
 
 ## Related Skills
 

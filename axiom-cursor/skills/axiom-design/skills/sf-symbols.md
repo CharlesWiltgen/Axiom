@@ -428,11 +428,11 @@ To enable Draw animations on custom symbols, annotate paths in the SF Symbols ap
    - **End point** (closed circle): Where drawing ends
    - **Corner point** (diamond): Sharp direction changes
    - **Bidirectional point**: Enables center-outward drawing
-   - **Attachment point**: Connects non-drawing decorative elements
+   - **Attachment**: Drag a decorative path (an arrowhead) onto a guide point so it travels with the drawing
 4. **Minimum**: Two guide points per path (start and end)
 5. **Test** using the Preview panel in SF Symbols app
 
-**Option-drag** guide points for precise placement. Use context menus to configure direction and end caps.
+Annotate the Regular weight first (the only one where you can add points), then check Ultralight and Black. Hold **Option** and drag to move one side of a guide point without the other. Use a point's context menu to make it a corner or an end.
 
 ---
 

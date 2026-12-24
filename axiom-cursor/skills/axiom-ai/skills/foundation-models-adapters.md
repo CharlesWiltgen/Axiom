@@ -33,7 +33,7 @@ If any of these appear, surface the corresponding rule before proceeding:
 | "We need an adapter to fix X" without documented rung-1-4 failures | Work the Approach Triage first; document each rung's specific failure |
 | "The adapter covers every user" | Each `.fmadapter` pins to the system model it was trained against; Apple marks toolkit 26.0.0 not compatible with 27 and later, so devices on 27+ get the base model |
 | Multi-paragraph system prompts in training data | Adapter learns the verbose preamble at inference time, eating context window on every request |
-| `--adapter-name` contains a hyphen | Runtime regex `/fmadapter-\w+-\w+/` rejects hyphens; use underscores |
+| `--adapter-name` contains a hyphen | Apple supports only identifiers matching `/fmadapter-\w+-\w+/`; use letters, digits and underscores |
 | Bundling `.fmadapter` in the app bundle | Apple advises against it — ~160 MB per adapter bloats the install; ship via Background Assets `onDemand` |
 | Plan counts on retraining for the next OS | No toolkit ships for 27; the adapter cannot be retrained for a later system model, so a base-model fallback or a feature refusal must cover it there |
 | Toolkit `export/` folder modified | Compatibility breaks at runtime; toolkit explicitly forbids modification |
@@ -75,7 +75,7 @@ If neither path is funded, the feature errors for each user who moves to 27. Pla
 |-------------|-------|
 | Training Mac | Apple Silicon, ≥32 GB unified memory |
 | Alternative | Linux GPU machine |
-| Python | **3.11** — Apple states "3.11 or later" and its setup creates a 3.11 environment |
+| Python | **3.11** (3.12 also works). Not 3.13 or later: the toolkit's pinned `coremltools` has no build for it, and export fails |
 | Toolkit access | Apple Developer Program membership |
 | Deployment entitlement | `com.apple.developer.foundation-model-adapter` (Account Holder request; not needed for local training) |
 
@@ -298,12 +298,12 @@ Speculative decoding pays off when the *acceptance rate* is high and completions
 
 #### The compilation rate limit (this is the trap)
 
-Apple rate-limits adapter compilation: *"the framework... rate-limits the compilation process on all platforms, excluding macOS, to three draft model compilations per-app, per-day."* The limit applies to **`SystemLanguageModel.Adapter.compile()`**, and what it counts is **draft-model** compilations — the draft model being an *optional* component a custom adapter may ship for speculative decoding. So an `Adapter.compile()` for an adapter that includes a draft model consumes one of the three slots. It's a **runtime, on-device** compile step, not enforced on macOS. Three per app per day is a hard ceiling on iOS/iPadOS/visionOS. Design around it:
+Apple rate-limits adapter compilation: *"the framework... rate-limits the compilation process on all platforms, excluding macOS, to three draft model compilations per-app, per-day."* The limit applies to **`SystemLanguageModel.Adapter.compile()`**, and what it counts is **draft-model** compilations — the draft model being an *optional* component a custom adapter may ship for speculative decoding. So an `Adapter.compile()` for an adapter that includes a draft model consumes one of the three slots. It's a **runtime, on-device** compile step, not enforced on macOS. Design around it:
 
-- **Cache the compiled draft model across launches.** Never recompile speculatively or "to be safe." A recompile-on-every-launch bug silently burns the daily quota and then fails.
+- **Past the limit the adapter still works, only slower.** Catch an error from `compile()`, log it and create the session anyway; falling back to the base model there throws away the adapter for nothing.
+- **The framework saves the compiled draft model**, and a later `compile()` for the same adapter returns immediately. There is no API to save or load it yourself.
 - **The first compilation is the user's first AI invocation cost.** It is not instant — surface progress, don't block the UI on it.
-- **Switching adapters mid-session triggers a second compilation.** If the user can change the active adapter, each switch can eat another slot in the daily three.
-- Once the three are spent in a 24-hour window, further draft-model compilations fail until the window resets — see `foundation-models-adapters-diag.md` Pattern 10.
+- **Each adapter with a draft model needs its own compilation.** If the user can change the active adapter, or you test several exports in a day, each one can use another of the three. Diagnosis: `foundation-models-adapters-diag.md` Pattern 10.
 
 #### Eval implication
 
@@ -360,7 +360,7 @@ Outcome of shipping the adapter with no fallback:
 
 **Required response**: surface the non-English regression risk; require eval for at least the locale groups the install base actually uses.
 
-The base model supports 16 languages including the PFIGSCJK group. Training against English-only data does not remove non-English capability — it leaves it untested. Possible outcomes per non-English input:
+On 26 the system model supports 16 languages, counting Simplified and Traditional Chinese separately, and including the PFIGSCJK group. Training against English-only data does not remove non-English capability — it leaves it untested. Possible outcomes per non-English input:
 
 - Quality regression vs base model
 - Mixed-language output
@@ -419,7 +419,8 @@ Without per-locale eval, none of these are measurable until App Store reviews su
 
 ### Delivery (cross-reference)
 
-- [ ] `onDemand` download policy (never `essential` or `prefetch`)
+- [ ] `onDemand` download policy, or another policy only with a `shouldDownload(_:)` that skips packs this device's system model can't load
+- [ ] Packaged with `xcrun ba-package foundation-models package`, pack ID equal to `adapterIdentifier` in the package's `metadata.json`
 - [ ] One asset pack per base-model variant
 - [ ] Apple-hosted vs server-hosted decision per `axiom-integration (skills/background-assets.md)`
 - [ ] Downloader extension and CDN requests only fetch adapter packs — Background Assets forbids using it to collect/transmit user or device identifiers or for advertising/ad measurement

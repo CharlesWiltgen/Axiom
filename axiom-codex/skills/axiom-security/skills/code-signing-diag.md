@@ -45,7 +45,7 @@ Symptoms that indicate code signing–specific issues:
 | "It's an Xcode bug, let me reinstall" | Code signing is configuration, not an Xcode bug. Reinstalling doesn't change your certificates or profiles. |
 | "I'll use the wildcard profile" | A wildcard App ID can't enable capabilities that need an explicit App ID, such as push. Those apps need a profile for their own App ID. |
 | "CI worked before, nothing changed on our side" | Certificates and most provisioning profiles expire after about a year, someone else on the team may have revoked the cert, and CI runner images change under you. |
-| "Let me check the code first" | Code signing errors don't come from your Swift code. They come from configuration — certificates, profiles, entitlements, keychains, or a build phase that changes the bundle after signing. |
+| "Let me check the code first" | Code signing errors don't come from your Swift code. They come from configuration — certificates, profiles, entitlements, keychains, a Run Script phase that changes signed content, or a step that changes the app after the build. (A script that edits the app's own files is safe in a clean build but can break the seal in an incremental one: `code-signing-ref.md`, codesign and Xcode Signing Errors.) |
 | "Set build.keychain as default" | codesign finds identities through the search list, not the default keychain. `security default-keychain -s build.keychain` only sends new items to a keychain you're about to delete. Use `list-keychains -d user -s build.keychain login.keychain-db`, and keep the login keychain in it: `-s` replaces the whole list, so leaving it out hides saved passwords and other credentials. |
 
 ## Mandatory First Steps

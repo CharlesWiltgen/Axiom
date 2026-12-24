@@ -667,9 +667,9 @@ struct FavoriteButton: View {
 Custom symbols are SVG files with specific layer annotations:
 
 1. **Export from design tool** as SVG
-2. **Import into SF Symbols app** (File > Import)
-3. **Set template type**: Monochrome, Hierarchical, Multicolor, or Variable Color
-4. **Annotate layers** for rendering modes:
+2. **Drag the SVG into the SF Symbols app**
+3. **Annotate each rendering mode you support** (Monochrome, Hierarchical, Palette, Multicolor), plus Variable Color if the symbol shows a level
+4. **Assign layers** for Hierarchical:
    - **Primary** layer: Full opacity in Hierarchical
    - **Secondary** layer: Reduced opacity in Hierarchical
    - **Tertiary** layer: Most reduced opacity in Hierarchical
@@ -689,12 +689,13 @@ To enable Draw animations on custom symbols:
 | Start | Open circle | Where drawing begins |
 | End | Closed circle | Where drawing ends |
 | Corner | Diamond | Sharp direction change |
-| Bidirectional | Double arrow | Center-outward drawing |
-| Attachment | Link icon | Non-drawing decorative connection |
+| Bidirectional | Arrows on both sides of the start point | Center-outward drawing; place the start point mid-path |
+| Attachment | None of its own: drag the decorative path (an arrowhead) onto a placed guide point | Decoration that travels with the drawing |
 
 4. **Minimum**: 2 guide points per path (start + end)
-5. **Option-drag** for precise placement
-6. Test in Preview panel across all weights
+5. Annotate the **Regular** weight first: it is the only one where you can add points. Then check Ultralight and Black, using the guide point numbers to confirm each point sits on the matching part of the path
+6. Where the two sides of a guide point need to move separately, hold **Option** and drag one side. Set corner and end styles from a point's context menu
+7. Test in the Preview panel across all weights
 
 ### Weight Interpolation
 

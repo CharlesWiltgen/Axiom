@@ -279,7 +279,9 @@ The decryption key never belongs on the device. Most merchants pass the encrypte
 
 Steps 11–13 happen out-of-band over the merchant-controlled network path. Steps 7–9 are the trust boundary — Apple's public key is what protects the card data in transit between Wallet and the PSP.
 
-## Apple Pay Later API (WWDC23, US-only)
+## Apple Pay Later API (service discontinued)
+
+Apple stopped offering new Apple Pay Later loans in June 2024. These symbols remain in the SDK without a deprecation, so use this section to recognize and remove them, not to adopt them. For installment promotion, use `ApplePayMerchandisingView` below.
 
 | Type | Purpose |
 |------|---------|
@@ -289,7 +291,7 @@ Steps 11–13 happen out-of-band over the merchant-controlled network path. Step
 
 The C function `PKPayLaterValidateAmount` in `PKPayLaterValidator.h` is `NS_REFINED_FOR_SWIFT` — calling it by that name from Swift fails with `cannot find 'PKPayLaterValidateAmount' in scope`. The PassKit overlay's `PKPayLater.validate(amount:currency:)` is the Swift entry point.
 
-Mark `.unavailable` for prohibited categories (subscriptions, recurring items, gift cards). The `PKPayLaterView` / `PayLaterView` is the Pay Later merchandising widget you place on product / cart pages to indicate "Pay Later available" *before* checkout.
+Leaving `applePayLaterAvailability` in existing requests is harmless. Remove `PKPayLaterView` / `PayLaterView` from product and cart pages: they promote a loan customers can't get.
 
 ## ApplePayMerchandisingView `OS27`
 

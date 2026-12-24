@@ -245,7 +245,7 @@ Hang events do not carry an `exception` or `termination` block — those fields 
 
 **Key points:**
 
-- `kind` is `"crash"` or `"hang"`. The `triage` subcommand accepts both; `axsym crash` continues to reject hangs.
+- `kind` is `"crash"` or `"hang"`. The `triage` subcommand accepts both; `axsym crash` reads crashes only.
 - `crashed_thread` is the `index` value of the crashed thread — 0 for main thread. This is not an array position; the adapter resolves it.
 - Thread objects carry no `name` field. The main thread is identified by `index: 0`; Sentry thread names are not mapped.
 - `in_app` per frame is the primary app-vs-system signal. It comes from Sentry's `inApp`. Do not derive it from image-name substrings when the provider already supplies it.

@@ -326,7 +326,7 @@ On relaunch, recreate sessions immediately in `didFinishLaunchingWithOptions`.
 | Value | Description |
 |-------|-------------|
 | `.fullAccuracy` | Precise location |
-| `.reducedAccuracy` | Approximate (~5km), updates every 15-20 min |
+| `.reducedAccuracy` | Approximate: usually within 1–20 km of the real position, typically about 5 km (less in a city, more in the country), updated every 15–20 min. Enough for the city, not for distance or arrival |
 
 ### Required Info.plist Keys
 
@@ -467,13 +467,13 @@ class LocationManager: NSObject, CLLocationManagerDelegate {
 
 | Constant | Accuracy | Battery Impact |
 |----------|----------|----------------|
-| `kCLLocationAccuracyBestForNavigation` | ~5m | Highest |
-| `kCLLocationAccuracyBest` | ~10m | Very High |
+| `kCLLocationAccuracyBestForNavigation` | As Best, plus extra sensor data; Apple says to use it only while plugged in | Highest |
+| `kCLLocationAccuracyBest` | Best available: with GPS outdoors about 5–10 m (rule of thumb), worse indoors and between tall buildings. Not guaranteed, so check `horizontalAccuracy` | Very High |
 | `kCLLocationAccuracyNearestTenMeters` | ~10m | High |
 | `kCLLocationAccuracyHundredMeters` | ~100m | Medium |
 | `kCLLocationAccuracyKilometer` | ~1km | Low |
 | `kCLLocationAccuracyThreeKilometers` | ~3km | Very Low |
-| `kCLLocationAccuracyReduced` | ~5km | Lowest |
+| `kCLLocationAccuracyReduced` | Typically ~5 km (1–20 km) | Lowest |
 
 ### Legacy Region Monitoring
 
@@ -683,9 +683,11 @@ func address(for location: CLLocation) async throws -> (full: String, city: Stri
 ### Geocoding Rate Limits
 
 - **One request at a time** — check `isLoading` and `cancel()` an in-flight request before starting another
-- **Apple rate-limits per app** — send at most one request per user action
+- **Apple rate-limits per app** — send at most one request per user action. Too many in a short time and requests start failing (`MKError.loadingThrottled`): stop and retry later, not in a loop
 - **Cache results** — Don't re-geocode the same address/coordinate
-- **Batch carefully** — Add delays between sequential geocode requests
+- **Following a moving user** — geocode only after they've moved a significant distance and a reasonable time has passed, typically at most once a minute
+- **In the background** — don't start a request when nobody will see the result right away
+- **Long lists** — geocode a row when it's shown, or store coordinates with the data, rather than looping over the list
 
 ---
 

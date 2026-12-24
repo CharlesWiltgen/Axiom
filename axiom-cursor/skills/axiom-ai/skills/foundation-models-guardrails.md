@@ -91,12 +91,12 @@ You cannot author a custom guardrail, so your safety work is **evaluation**, not
 1. **Build a red-team prompt set** covering your real use cases plus deliberate stress: nonsensical input, sensitive content, controversial topics, vague/ambiguous input, and prompt-injection attempts.
 2. **Test the unhappy path** — prompts you hope will work prove little. Measure what the feature does on the prompts you fear.
 3. **Compare default vs permissive** on the same set: what does permissive newly allow, and is each newly-allowed case acceptable for your feature?
-4. **Cover your locales** — guardrail behavior varies by language; an English-only safety eval ships unmeasured behavior in other locales (see `axiom-ai (skills/foundation-models-adapters.md)` Pattern 2 locale grouping).
+4. **Cover your locales** — Apple says the guardrails may fail to flag sensitive content in an unsupported language, especially a short prompt, and such a prompt might not throw an unsupported-language error either. An English-only safety eval ships unmeasured behavior in other locales, so include short prompts in languages you don't support (see `axiom-ai (skills/foundation-models-adapters.md)` Pattern 2 locale grouping).
 5. **Re-run on every model or prompt change.** The base model updates with the OS; a permissive choice that was safe at 26.0 must be re-validated.
 
 ## Adapter interaction
 
-Custom adapter training can **erode the base model's guardrails on topics adjacent to the training data**, even with default guardrails set. This is exactly why the four-axis eval in `axiom-ai (skills/foundation-models-adapters.md)` Pattern 2 makes **safety a blocking axis** — re-run your red-team set against the *trained adapter*, not just the base model. Combining a custom adapter with permissive mode compounds the risk; eval both together.
+Treat custom adapter training as able to **weaken the model's safe behavior, first on topics near the training data**, even with default guardrails set. Apple publishes no measurements, but tells you to evaluate your adapter for AI safety. This is why the four-axis eval in `axiom-ai (skills/foundation-models-adapters.md)` Pattern 2 makes **safety a blocking axis** — re-run your red-team set against the *trained adapter*, not just the base model. Combining a custom adapter with permissive mode compounds the risk; eval both together.
 
 ## Anti-Rationalization
 

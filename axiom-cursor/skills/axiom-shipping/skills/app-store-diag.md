@@ -632,7 +632,7 @@ struct LootBoxView: View {
 2. Privacy manifest (PrivacyInfo.xcprivacy) missing or invalid
 3. Export compliance questions unanswered ("Missing Compliance"; not a rejection, but the build can't move forward)
 4. Invalid signing or provisioning profile
-5. Missing required Info.plist keys, such as a launch screen key when built with the iOS 27 SDK (TN3208)
+5. Missing required Info.plist keys, such as a launch screen key when built with the iOS 27 SDK (`ITMS-90870: Missing launch screen`, TN3208)
 6. App uses private APIs (2.5.1), or a Mac App Store app uses deprecated technologies (2.4.5(viii))
 7. App exceeds the maximum size (4 GB uncompressed on iOS and iPadOS); move large assets to Background Assets, since on-demand resources are deprecated in the 27 SDKs
 

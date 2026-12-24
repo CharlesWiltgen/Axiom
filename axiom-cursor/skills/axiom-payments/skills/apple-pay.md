@@ -1,6 +1,6 @@
 # Apple Pay — Native Apps (iOS / iPadOS / macOS / Catalyst / visionOS / watchOS)
 
-**You MUST use this skill for ANY native Apple Pay integration.** The core operational document is the **Apple Pay Merchant Integration Guide** (MIG) — most of this skill cites it directly. For website integration use `apple-pay-web.md`. For the IAP boundary, see `apple-pay-vs-iap.md`.
+**You MUST use this skill for ANY native Apple Pay integration.** The core operational document is the **Apple Pay Merchant Integration Guide** (MIG, public PDF: developer.apple.com/apple-pay/Apple-Pay-Merchant-Integration-Guide.pdf) — most of this skill cites it directly. For website integration use `apple-pay-web.md`. For the IAP boundary, see `apple-pay-vs-iap.md`.
 
 ## The Five-Actor Mental Model (MIG p.5)
 
@@ -87,11 +87,13 @@ Apple Pay has dedicated request types for non-one-time scenarios. **You cannot s
 
 Use these instead of rolling your own subscription billing. Without `PKRecurringPaymentRequest`, you lose merchant-token continuity — every device swap or card replacement breaks the subscription.
 
-### Apple Pay Later (US-only, WWDC23)
+### Apple Pay Later (discontinued)
 
-WWDC23 introduced two complementary surfaces for Apple Pay Later:
+Apple stopped offering new Apple Pay Later loans in June 2024, and the U.S. was its only market. Don't add it to new work, and take its widget off existing product pages: it promotes a loan customers can't get. The API is still in the SDK and isn't marked deprecated, so the compiler won't warn you. To promote pay-later offers from payment partners, use the SwiftUI `ApplePayMerchandisingView` `OS27`.
 
-- **Pre-checkout merchandising** via `PKPayLaterView` (UIKit) / `PayLaterView` (SwiftUI). Place on product / cart pages to indicate "Pay Later available" *before* the customer initiates checkout. Gate display with `await PKPayLater.validate(amount:currency:)`, which returns a `Bool`. The validator and both views are unavailable on macOS, Mac Catalyst, tvOS and watchOS. The underlying C function `PKPayLaterValidateAmount` is refined for Swift and can't be called by that name. The separate SwiftUI `ApplePayMerchandisingView` `OS27` is iOS/iPadOS-only; see `apple-pay-ref.md`.
+What existing code may contain:
+
+- **Pre-checkout merchandising** via `PKPayLaterView` (UIKit) / `PayLaterView` (SwiftUI), gated with `await PKPayLater.validate(amount:currency:)`, which returns a `Bool`. The validator and both views are unavailable on macOS, Mac Catalyst, tvOS and watchOS. The underlying C function `PKPayLaterValidateAmount` is refined for Swift and can't be called by that name. `ApplePayMerchandisingView` is iOS/iPadOS-only; see `apple-pay-ref.md`.
 - **Per-request gating** via `applePayLaterAvailability` (available on iOS, macOS, watchOS and visionOS; not deprecated). When you set it, `.unavailable` requires an associated `Reason`:
 
 ```swift
@@ -99,7 +101,7 @@ request.applePayLaterAvailability = .unavailable(.itemIneligible)
 // or .unavailable(.recurringTransaction) for subscription-style requests
 ```
 
-Use `.unavailable` for prohibited transaction types (subscriptions, recurring items, gift cards). Apple Pay Later is **folded into the existing payment request** — it's not a separate flow.
+Existing uses are harmless; new payment requests don't need it.
 
 ### Multi-merchant in one sheet (`PKPaymentTokenContext`, WWDC22)
 

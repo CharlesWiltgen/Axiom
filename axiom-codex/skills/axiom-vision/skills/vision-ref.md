@@ -49,57 +49,64 @@ let handler = VNImageRequestHandler(cgImage: image)
 try handler.perform([request1, request2])  // Multiple requests, one image
 ```
 
-**Initialize with**: `CGImage`, `CIImage`, `CVPixelBuffer`, `Data`, or `URL`
+**Initialize with**: `CGImage`, `CIImage`, `CVPixelBuffer`, `CMSampleBuffer`, `Data`, or `URL`
 
 **Rule**: One handler per image. Reusing a handler with a different image is unsupported.
 
 ### VNSequenceRequestHandler
 
-Analyzes a **sequence of frames** (video, camera feed). Initialize empty, pass each frame to `perform()`. Keeps the state that stateful and tracking requests build up between frames.
+Analyzes a **sequence of frames** (video, camera feed). Initialize empty, pass each frame to `perform()`. Tracking requests need it: it caches their state from frame to frame.
 
 ```swift
 let sequenceHandler = VNSequenceRequestHandler()
 
 // In your camera/video frame callback:
 func processFrame(_ pixelBuffer: CVPixelBuffer) throws {
-    try sequenceHandler.perform([request], on: pixelBuffer)
+    try sequenceHandler.perform([trackingRequest], on: pixelBuffer)
+    // Seed the next frame with this frame's result
+    if let tracked = trackingRequest.results?.first as? VNDetectedObjectObservation {
+        trackingRequest.inputObservation = tracked
+    }
 }
 ```
 
-**Rule**: Create once, reuse across frames. The handler tracks state between calls.
+**Rule**: Create once, reuse across frames. Releasing it ends the tracking sequence.
 
 ### When to Use Which
 
 | Use Case | Handler |
 |----------|---------|
 | Single photo or screenshot | `VNImageRequestHandler` |
-| Stateful or tracking request across video frames | `VNSequenceRequestHandler` |
+| Tracking an object or rectangle across video frames | One `VNSequenceRequestHandler` |
+| Stateful request across video frames (trajectories, person segmentation) | Either; reuse the **request** |
 | Per-frame request on video (2D body or hand pose) | `VNImageRequestHandler` per frame |
 | One-off analysis of a CVPixelBuffer | `VNImageRequestHandler` |
 
 ### Requests That Carry State Across Frames
 
-Only these requests build state from frame to frame, so they need one `VNSequenceRequestHandler` reused across the sequence:
-- `VNStatefulRequest` subclasses — `VNGeneratePersonSegmentationRequest` (may reuse previous masks for temporal stability), `VNDetectHumanBodyPose3DRequest`, `VNDetectTrajectoriesRequest`, `VNTrackOpticalFlowRequest`, and the `VNTrack…ImageRegistrationRequest` pair
-- Tracking requests (`VNTrackingRequest` subclasses) — `VNTrackObjectRequest`, `VNTrackRectangleRequest`
+Only these requests build state from frame to frame, and they keep it in different places:
+- **In the request**: `VNStatefulRequest` subclasses — `VNGeneratePersonSegmentationRequest` (may reuse previous masks for temporal stability; Apple describes this for the `.fast` level), `VNDetectHumanBodyPose3DRequest`, `VNDetectTrajectoriesRequest`, `VNTrackOpticalFlowRequest`, and the `VNTrack…ImageRegistrationRequest` pair. Create one request and perform it on every frame, with either handler. The Swift equivalents are classes and are reused the same way.
+- **In the handler**: `VNTrackingRequest` subclasses — `VNTrackObjectRequest`, `VNTrackRectangleRequest`. Reuse one `VNSequenceRequestHandler`. The Swift API has no sequence handler: `TrackObjectRequest` and `TrackRectangleRequest` are stateful classes too, so create one per tracked object and perform it on every frame.
+
+Trajectory detection also needs timestamps, so pass it `CMSampleBuffer`s; a plain pixel buffer throws `VNErrorTimeStampNotFound`.
 
 2D body pose, hand pose, person instance masks and document segmentation are plain `VNImageBasedRequest`s with no inter-frame state. Apple runs `VNDetectHumanBodyPoseRequest` on camera frames with a `VNImageRequestHandler` per frame (WWDC 2020-10043).
 
 ### Common Mistake
 
-Creating a new `VNImageRequestHandler` per video frame for a stateful request discards the state it builds: person segmentation loses its temporal stability, and trajectories and tracking never accumulate.
+Creating a stateful request inside the frame callback discards the state it builds: person segmentation loses its temporal stability, and trajectories are never found.
 
 ```swift
-// Wrong — the stateful request starts over every frame
-func processFrame(_ buffer: CVPixelBuffer) throws {
-    let handler = VNImageRequestHandler(cvPixelBuffer: buffer)
-    try handler.perform([segmentationRequest])
+// Wrong — a new request starts over every frame
+func processFrame(_ buffer: CMSampleBuffer) throws {
+    let request = VNGeneratePersonSegmentationRequest()
+    try VNImageRequestHandler(cmSampleBuffer: buffer).perform([request])
 }
 
-// Right — maintains inter-frame state
-let sequenceHandler = VNSequenceRequestHandler()
-func processFrame(_ buffer: CVPixelBuffer) throws {
-    try sequenceHandler.perform([segmentationRequest], on: buffer)
+// Right — one request for the whole sequence; a new image handler per frame is fine
+let segmentationRequest = VNGeneratePersonSegmentationRequest()
+func processFrame(_ buffer: CMSampleBuffer) throws {
+    try VNImageRequestHandler(cmSampleBuffer: buffer).perform([segmentationRequest])
 }
 ```
 
@@ -123,7 +130,7 @@ guard let observation = try await handler.perform(GenerateForegroundInstanceMask
 
 **allInstances**: `IndexSet` containing all foreground instance indices (excludes background 0)
 
-**allInstancesMask**: `PixelBufferObservation` holding the UInt8 label buffer (0 = background, 1+ = instance indices). Read a single label with `pixel(at:)` (takes a `NormalizedPoint`, returns `Float`) or scan the whole buffer — pre-27 via `withUnsafePointer(_:)`; on 27 via the new `pixelBuffer` property (`CVReadOnlyPixelBuffer`, `OS27`) and `pixelBuffer.withUnsafeBuffer`, which deprecates `withUnsafePointer`. There is no mutable `CVPixelBuffer` accessor.
+**allInstancesMask**: `PixelBufferObservation` holding the UInt8 label buffer (0 = background, 1+ = instance indices). Read a single label with `pixel(at:)` (takes a `NormalizedPoint`, returns `Float`) or scan the whole buffer — on 27 via the new `pixelBuffer` property (`CVReadOnlyPixelBuffer`, `OS27`) and `pixelBuffer.withUnsafeBuffer`; on 26 via `withUnsafePointer(_:)`, which the 27 SDK deprecates for every deployment target, so expect a warning. There is no mutable `CVPixelBuffer` accessor.
 
 **instanceAtPoint(_:)**: Takes a `NormalizedPoint` and returns the `IndexSet` of instances at that point. Modern `InstanceMaskObservation` only. (For raw label lookup you can instead use `allInstancesMask.pixel(at:)` — see below.)
 
@@ -181,7 +188,7 @@ let croppedImage = try observation.generateMaskedImage(
 
 #### Instance Mask Hit Testing
 
-The simplest path is `instanceAtPoint(_:)`, which maps a `NormalizedPoint` straight to an `IndexSet`. To read the raw label yourself, the `allInstancesMask` (`PixelBufferObservation`) gives you `pixel(at:)` for a single point; for whole-buffer scans use `withUnsafePointer(_:)` pre-27, or `pixelBuffer.withUnsafeBuffer` on 27 (`pixelBuffer` is the `OS27` read-only buffer accessor; `withUnsafePointer` is deprecated in 27 and renamed to it).
+The simplest path is `instanceAtPoint(_:)`, which maps a `NormalizedPoint` straight to an `IndexSet`. To read the raw label yourself, the `allInstancesMask` (`PixelBufferObservation`) gives you `pixel(at:)` for a single point; for whole-buffer scans use `withUnsafePointer(_:)` pre-27, or `pixelBuffer.withUnsafeBuffer` on 27 (`pixelBuffer` is the `OS27` read-only buffer accessor).
 
 ```swift
 let labelMask = observation.allInstancesMask  // PixelBufferObservation
@@ -218,6 +225,9 @@ imageView.addInteraction(interaction)
 **Interaction types**:
 - `.automatic`: Subject lifting + Live Text + data detectors
 - `.imageSubject`: Subject lifting only (no interactive text)
+- `.automaticTextOnly`: Live Text + data detectors, without subject lifting
+
+Subject lifting becomes available after the image has been on screen for a few seconds, separately from `analyze(_:configuration:)`. In a view other than `UIImageView`, return the image's normalized rect from the delegate's `contentsRect(for:)`, or highlights won't line up.
 
 ### ImageAnalysisOverlayView (macOS)
 
@@ -290,10 +300,10 @@ Returns single mask containing **all people** in image:
 
 ```swift
 let request = VNGeneratePersonSegmentationRequest()
-// Configure quality level if needed
+// qualityLevel defaults to .accurate (photos); use .balanced or .fast for video
 try handler.perform([request])
 
-guard let observation = request.results?.first as? VNPixelBufferObservation else {
+guard let observation = request.results?.first else {
     return
 }
 
@@ -355,6 +365,7 @@ Seed initializers (each takes an optional trailing `Revision` argument):
 - `qualityLevel` — `.fast` / `.balanced` / `.accurate`
 - Result is `PixelBufferObservation?` — pixels in the mask belong to the selected object
 - Coordinates are normalized (0–1) with **lower-left origin** — the same conversion gotchas as every Vision request
+- Refinement points are limited: 13 in total after a point or scribble seed (a seed point counts), 11 after a box. Past the limit the `add…Point` methods throw
 - Scribble/lasso strokes must be at least **1% of the image width** wide; thinner strokes degrade results
 
 ### Model Download (DownloadableAssetsRequest)
@@ -376,7 +387,7 @@ case .error(let error):
 }
 ```
 
-Performing without the model downloaded fails; the legacy `VNError` domain adds `VNErrorResourceUnavailable` and `VNErrorResourceCorrupted` codes in 27 for asset failures. Check `assetStatus` before the first perform.
+Performing without the model downloaded fails. The legacy `VNError` domain adds `VNErrorResourceUnavailable` and `VNErrorResourceCorrupted` in 27, but the Swift API can throw an opaque error instead, so check `assetStatus` before the first perform rather than matching on the error.
 
 ## Hand Pose Detection
 
@@ -391,12 +402,14 @@ request.maximumHandCount = 2  // Default: 2, increase if needed
 let handler = VNImageRequestHandler(cgImage: image)
 try handler.perform([request])
 
-for observation in request.results as? [VNHumanHandPoseObservation] ?? [] {
+for observation in request.results ?? [] {
     // Process each hand
 }
 ```
 
-**Performance note**: `maximumHandCount` affects latency. Pose computed only for hands ≤ maximum. Set to lowest acceptable value.
+**Performance note**: `maximumHandCount` affects latency. Pose computed only for the largest hands in the image, up to the maximum. Set to lowest acceptable value.
+
+**Create ML classifiers**: the hand model in the 26 releases places joints differently from the earlier one. Retrain a hand pose or hand action classifier that was trained on the older output.
 
 ### Hand Landmarks (21 points)
 
@@ -479,10 +492,12 @@ Detects **19 body landmarks** (2D normalized coordinates):
 let request = VNDetectHumanBodyPoseRequest()
 try handler.perform([request])
 
-for observation in request.results as? [VNHumanBodyPoseObservation] ?? [] {
+for observation in request.results ?? [] {
     // Process each person
 }
 ```
+
+**Body and hands together**: the Swift `DetectHumanBodyPoseRequest` also detects hands (`detectsHands`, on by default) and returns them as `leftHand` and `rightHand` on each observation. Set it to `false` if you need only the body.
 
 ### Body Landmarks (19 points)
 
@@ -530,13 +545,13 @@ let leftWrist = try observation.recognizedPoint(.leftWrist)
 
 ### VNDetectHumanBodyPose3DRequest (3D)
 
-Returns **3D skeleton with 17 joints** in meters (real-world coordinates):
+Returns **3D skeleton with 17 joints** in meters (real-world coordinates), for the most prominent person only:
 
 ```swift
 let request = VNDetectHumanBodyPose3DRequest()
 try handler.perform([request])
 
-guard let observation = request.results?.first as? VNHumanBodyPose3DObservation else {
+guard let observation = request.results?.first else {
     return
 }
 
@@ -551,8 +566,8 @@ let localPosition = leftWrist.localPosition  // Relative to parent joint
 #### 3D Observation Properties
 
 **bodyHeight**: Estimated height in meters
-- With depth data: Measured height
-- Without depth data: Reference height (1.8m)
+- With LiDAR depth: Measured height
+- Otherwise: Reference height (1.8m), not a measurement of this person
 
 **heightEstimation**: `.measured` or `.reference`
 
@@ -610,7 +625,7 @@ Detects face bounding boxes:
 let request = VNDetectFaceRectanglesRequest()
 try handler.perform([request])
 
-for observation in request.results as? [VNFaceObservation] ?? [] {
+for observation in request.results ?? [] {
     let faceBounds = observation.boundingBox  // Normalized rect
 }
 ```
@@ -623,7 +638,7 @@ Detects face with detailed landmarks:
 let request = VNDetectFaceLandmarksRequest()
 try handler.perform([request])
 
-for observation in request.results as? [VNFaceObservation] ?? [] {
+for observation in request.results ?? [] {
     if let landmarks = observation.landmarks {
         let leftEye = landmarks.leftEye
         let nose = landmarks.nose
@@ -632,24 +647,25 @@ for observation in request.results as? [VNFaceObservation] ?? [] {
 }
 ```
 
-**Revisions**: Revision 3 is current and the default. Revisions 1–3 all produce the 65-point constellation; Revision 3 adds the 76-point one (`request.constellation = .constellation76Points`). Revision 1 is deprecated.
+**Revisions**: For the `VN` class, Revision 3 is current and the default (the Swift `DetectFaceLandmarksRequest` goes to `.revision4`, `OS27`). Revisions 1–3 all produce the 65-point constellation; Revision 3 adds the 76-point one (`request.constellation = .constellation76Points`). Revision 1 is deprecated.
 
 ## Person Detection
 
 ### VNDetectHumanRectanglesRequest
 
-Detects human bounding boxes (torso detection):
+Detects human bounding boxes. `upperBodyOnly` defaults to `true`; set it to `false` for the full body:
 
 ```swift
 let request = VNDetectHumanRectanglesRequest()
+request.upperBodyOnly = false  // Default: true (upper body only)
 try handler.perform([request])
 
-for observation in request.results as? [VNHumanObservation] ?? [] {
+for observation in request.results ?? [] {
     let humanBounds = observation.boundingBox  // Normalized rect
 }
 ```
 
-**Use case**: Faster than pose detection when you only need location
+**Use case**: You need to know where people are, not their joints
 
 ## CoreImage Integration
 
@@ -671,7 +687,7 @@ let maskImage = CIImage(cvPixelBuffer: visionMask)
 
 // 3. Apply filter
 let filter = CIFilter(name: "CIBlendWithMask")!
-filter.setValue(sourceImage, forKey: kCIInputImageKey)
+filter.setValue(CIImage(cgImage: sourceImage), forKey: kCIInputImageKey)  // a CGImage here crashes
 filter.setValue(maskImage, forKey: kCIInputMaskImageKey)
 filter.setValue(newBackground, forKey: kCIInputBackgroundImageKey)
 
@@ -702,7 +718,7 @@ request.usesLanguageCorrection = true
 let handler = VNImageRequestHandler(cgImage: image)
 try handler.perform([request])
 
-for observation in request.results as? [VNRecognizedTextObservation] ?? [] {
+for observation in request.results ?? [] {
     // Get top candidates
     let candidates = observation.topCandidates(3)
     let bestText = candidates.first?.string ?? ""
@@ -716,7 +732,7 @@ for observation in request.results as? [VNRecognizedTextObservation] ?? [] {
 | `.fast` | Real-time | Good | Camera feed, large text, signs |
 | `.accurate` | Slower | Excellent | Documents, receipts, handwriting |
 
-**Fast path**: Character-by-character recognition (Neural Network → Character Detection)
+**Fast path**: Character-by-character recognition (finds characters, then reads them with a small model). Latin-script languages only
 
 **Accurate path**: Full-line ML recognition (Neural Network → Line/Word Recognition)
 
@@ -725,10 +741,10 @@ for observation in request.results as? [VNRecognizedTextObservation] ?? [] {
 | Property | Type | Description |
 |----------|------|-------------|
 | `recognitionLevel` | `VNRequestTextRecognitionLevel` | `.fast` or `.accurate` |
-| `recognitionLanguages` | `[String]` | BCP 47 language codes, order = priority |
-| `usesLanguageCorrection` | `Bool` | Use language model for correction |
-| `customWords` | `[String]` | Domain-specific vocabulary |
-| `automaticallyDetectsLanguage` | `Bool` | Auto-detect language |
+| `recognitionLanguages` | `[String]` | Language identifiers such as `en-US`, order = priority |
+| `usesLanguageCorrection` | `Bool` | Use language model for correction (default `true`) |
+| `customWords` | `[String]` | Domain-specific vocabulary; ignored when `usesLanguageCorrection` is `false` |
+| `automaticallyDetectsLanguage` | `Bool` | Auto-detect language (default `false`; set `recognitionLanguages` instead when you know them) |
 | `minimumTextHeight` | `Float` | Min text height as fraction of image (0-1) |
 | `revision` | `Int` | API version (affects supported languages) |
 
@@ -743,7 +759,7 @@ let languages = try request.supportedRecognitionLanguages()
 
 **Language correction**: Improves accuracy but takes processing time. Disable for codes/serial numbers.
 
-**Custom words**: Add domain-specific vocabulary for better recognition (medical terms, product codes).
+**Custom words**: Add domain-specific vocabulary for better recognition (medical terms, product names). They work through language correction, so keep it on; Chinese supports neither.
 
 #### VNRecognizedTextObservation
 
@@ -782,7 +798,7 @@ request.symbologies = [.qr, .ean13, .code128]  // Specific codes
 let handler = VNImageRequestHandler(cgImage: image)
 try handler.perform([request])
 
-for barcode in request.results as? [VNBarcodeObservation] ?? [] {
+for barcode in request.results ?? [] {
     let payload = barcode.payloadStringValue
     let type = barcode.symbology
     let bounds = barcode.boundingBox
@@ -815,7 +831,7 @@ for barcode in request.results as? [VNBarcodeObservation] ?? [] {
 
 #### Revisions
 
-`VNDetectBarcodesRequestRevision4` is current and is the default when you link the current SDK: more symbologies, better accuracy, supplemental payloads and inverted-color codes; observations may fall outside image bounds. Revisions 1 and 2 are deprecated; don't pin them.
+`VNDetectBarcodesRequestRevision4` is current and is the default when you link the current SDK: more symbologies, better accuracy, supplemental payloads and inverted-color codes; observations may fall outside image bounds. Revisions 1 and 2 are deprecated; don't pin them. Because every request's default follows the SDK, a new Xcode can change results; if you depend on stable output, set `revision` explicitly, as Apple recommends.
 
 #### VNBarcodeObservation
 
@@ -838,7 +854,7 @@ Camera-based live scanner with built-in UI for text and barcodes.
 
 ```swift
 // Hardware support
-DataScannerViewController.isSupported
+DataScannerViewController.isSupported  // A12 Bionic or later
 
 // Runtime availability (camera access, parental controls)
 DataScannerViewController.isAvailable
@@ -852,7 +868,7 @@ import VisionKit
 let dataTypes: Set<DataScannerViewController.RecognizedDataType> = [
     .barcode(symbologies: [.qr, .ean13]),
     .text(textContentType: .URL),  // Or nil for all text
-    // .text(languages: ["ja"])  // Filter by language
+    // .text(languages: ["ja"])  // Hint, not a filter
 ]
 
 let scanner = DataScannerViewController(
@@ -867,9 +883,11 @@ let scanner = DataScannerViewController(
 
 scanner.delegate = self
 present(scanner, animated: true) {
-    try? scanner.startScanning()
+    do { try scanner.startScanning() } catch { print("Scanning failed to start: \(error)") }
 }
 ```
+
+**Defaults**: `.balanced`, high frame rate, pinch to zoom and guidance on; `recognizesMultipleItems` and `isHighlightingEnabled` off.
 
 #### RecognizedDataType
 
@@ -877,7 +895,7 @@ present(scanner, animated: true) {
 |------|-------------|
 | `.barcode(symbologies:)` | Specific barcode types |
 | `.text()` | All text |
-| `.text(languages:)` | Text filtered by language |
+| `.text(languages:)` | All text, with these languages as a hint; it still recognizes the others. Default: the user's preferred languages |
 | `.text(textContentType:)` | Text filtered by type (URL, phone, email) |
 
 #### Delegate Protocol
@@ -904,26 +922,22 @@ protocol DataScannerViewControllerDelegate {
 }
 ```
 
+Every method has a default implementation, so implement only the ones you need. There is also `dataScannerDidZoom(_:)`.
+
 #### RecognizedItem
 
 ```swift
-enum RecognizedItem {
-    case text(RecognizedItem.Text)
-    case barcode(RecognizedItem.Barcode)
+func describe(_ item: RecognizedItem) {
+    print(item.id)              // Same item, same id, from frame to frame
+    print(item.bounds.topLeft)  // Four corners in view coordinates, not a CGRect
 
-    var id: UUID { get }
-    var bounds: RecognizedItem.Bounds { get }
-}
-
-// Text item
-struct Text {
-    let transcript: String
-}
-
-// Barcode item
-struct Barcode {
-    let payloadStringValue: String?
-    let observation: VNBarcodeObservation
+    switch item {
+    case .text(let text):
+        print(text.transcript, text.observation.confidence)  // VNRecognizedTextObservation
+    case .barcode(let barcode):
+        print(barcode.payloadStringValue ?? "", barcode.observation.symbology)  // VNBarcodeObservation
+    @unknown default: break
+    }
 }
 ```
 
@@ -955,6 +969,7 @@ Document scanning with automatic edge detection, perspective correction, and lig
 ```swift
 import VisionKit
 
+guard VNDocumentCameraViewController.isSupported else { return }
 let camera = VNDocumentCameraViewController()
 camera.delegate = self
 present(camera, animated: true)
@@ -974,6 +989,8 @@ protocol VNDocumentCameraViewControllerDelegate {
 }
 ```
 
+Dismiss the camera yourself in all three callbacks.
+
 The protocol is not `@MainActor`, so under Swift 6 a `@MainActor` view controller conforms with `@preconcurrency VNDocumentCameraViewControllerDelegate`, or with the compiler-checked isolated conformance `@MainActor VNDocumentCameraViewControllerDelegate`.
 
 #### VNDocumentCameraScan
@@ -991,7 +1008,7 @@ func documentCameraViewController(_ controller: VNDocumentCameraViewController,
 
     for i in 0..<scan.pageCount {
         let pageImage = scan.imageOfPage(at: i)
-        // Process with VNRecognizeTextRequest
+        // Recognize text off the main actor: vision-framework.md, Pattern 12
     }
 }
 ```
@@ -1007,7 +1024,7 @@ let request = VNDetectDocumentSegmentationRequest()
 let handler = VNImageRequestHandler(ciImage: image)
 try handler.perform([request])
 
-guard let observation = request.results?.first as? VNRectangleObservation else {
+guard let observation = request.results?.first else {
     return  // No document found
 }
 
@@ -1044,10 +1061,12 @@ guard let document = observations.first?.document else {
 ```
 DocumentObservation
 └── document: DocumentObservation.Container
+    ├── title: Container.Text?
     ├── text: Container.Text
     ├── paragraphs: [Container.Text]
     ├── tables: [Container.Table]
-    └── lists: [Container.List]
+    ├── lists: [Container.List]
+    └── barcodes: [BarcodeObservation]
 ```
 
 #### Table Extraction
@@ -1090,7 +1109,7 @@ for data in document.text.detectedData {
 Container.Text
 ├── transcript: String
 ├── lines: [RecognizedTextObservation]
-├── words: [RecognizedTextObservation]?
+├── words: [RecognizedTextObservation]?  (nil for Chinese, Japanese, Korean, Thai)
 └── detectedData: [DataDetectorMatch]
 ```
 
@@ -1129,7 +1148,7 @@ The core object the system provides to describe what the user is looking at.
 | `labels` | `[String]` | Classification labels for the detected item |
 | `pixelBuffer` | `CVReadOnlyPixelBuffer?` | Visual data of the detected item |
 
-Use labels for fast keyword matching against your content catalog. Use the pixel buffer for image-similarity search when labels are insufficient.
+Use labels for fast keyword matching against your content catalog. They are general `en_US` terms such as "building", never the item's name, aren't translated or expanded with synonyms, and can change over time. Use the pixel buffer for image-similarity search when you need the specific item.
 
 ### Matching by Image Similarity (Feature Prints)
 
@@ -1153,7 +1172,7 @@ Filter by a maximum distance, sort ascending, and cap the result count — retur
 
 ### IntentValueQuery
 
-The entry point for Visual Intelligence to communicate with your app. Implement `values(for:)` to receive search requests and return matching entities.
+The entry point for Visual Intelligence to communicate with your app. Implement `values(for:)` to receive search requests and return matching entities. An app can have only one `IntentValueQuery` that takes a `SemanticContentDescriptor`; to return several entity types, use `@UnionValue` (below).
 
 ```swift
 struct LandmarkIntentValueQuery: IntentValueQuery {
@@ -1161,7 +1180,8 @@ struct LandmarkIntentValueQuery: IntentValueQuery {
 
     func values(for input: SemanticContentDescriptor) async throws -> [LandmarkEntity] {
         if !input.labels.isEmpty {
-            return try await modelData.search(matching: input.labels)
+            let matches = try await modelData.search(matching: input.labels)
+            if !matches.isEmpty { return matches }  // else fall back to the image
         }
         guard let pixelBuffer = input.pixelBuffer else { return [] }
         return try await modelData.search(matching: pixelBuffer)
@@ -1190,6 +1210,9 @@ struct LandmarkEntity: AppEntity {
     var id: String
     var name: String
     var location: String
+    var thumbnailImageName: String
+
+    static let defaultQuery = LandmarkEntityQuery()  // your EntityQuery
 
     static var typeDisplayRepresentation: TypeDisplayRepresentation {
         TypeDisplayRepresentation(
@@ -1262,8 +1285,8 @@ Observe store-change notifications (e.g. `.EKEventStoreChanged`) so entries crea
 
 ### Best Practices
 
-- **Return results quickly** — Visual Intelligence expects low-latency responses. Limit the count to the most relevant results; returning an empty array is fine
-- **Prefer labels first** — Label matching is faster than pixel buffer analysis. Fall back to pixel buffer when labels are empty or insufficient
+- **Return results quickly** — Visual Intelligence expects low-latency responses. Limit the count to the most relevant results (Apple suggests the first hundred when there are several hundred); returning an empty array is fine
+- **Prefer labels first** — Label matching is faster than pixel buffer analysis. Fall back to pixel buffer when labels are empty, match nothing, or are too general to pick out the item
 - **Serve thumbnail-sized images** — the results sheet shows ~3 lines of text + a thumbnail in a two-column layout; a single result's image spans the full sheet width
 - **Reuse your existing `OpenIntent`** — if you already have one for the entity, Visual Intelligence uses it; don't write a separate one
 - **Keep `perform()` lightweight** — it runs as your app comes to the foreground; navigate first, defer heavy loading until the view appears
@@ -1351,7 +1374,7 @@ Both tools accept optional `init(name:description:)` overrides. On watchOS, `Bar
 |-----|---------|
 | `VNDetectFaceRectanglesRequest` | Face bounding boxes |
 | `VNDetectFaceLandmarksRequest` | Face with detailed landmarks |
-| `VNDetectHumanRectanglesRequest` | Human torso bounding boxes |
+| `VNDetectHumanRectanglesRequest` | Human bounding boxes (upper body by default) |
 
 ### Text & Barcode
 
@@ -1392,7 +1415,7 @@ Both tools accept optional `init(name:description:)` overrides. On watchOS, `Bar
 
 ## Sensitive Content Analysis (`SensitiveContentAnalysis` framework)
 
-A **separate framework** from Vision (and VisionKit), but the same job family — `SensitiveContentAnalysis` (**not watchOS/tvOS**) flags nudity, gore, and violence in images and video. It runs only when the user has the system **Sensitive Content Warning** / **Communication Safety** setting on: check `analysisPolicy` first, and treat `.disabled` as "feature off," not an error. **Requires the `com.apple.developer.sensitivecontentanalysis.client` entitlement** (Sensitive Content Analysis capability; not available to Enterprise or free accounts) — without it, analysis silently never returns a positive result.
+A **separate framework** from Vision (and VisionKit), but the same job family — `SensitiveContentAnalysis` (**not watchOS/tvOS**) flags nudity, gore, and violence in images and video. It runs only when the user has the system **Sensitive Content Warning** / **Communication Safety** setting on: check `analysisPolicy` first, and treat `.disabled` as "feature off", not an error. It is also `.disabled` when the entitlement below is missing, so rule that out if it never changes. **Requires the `com.apple.developer.sensitivecontentanalysis.client` entitlement** (Sensitive Content Analysis capability; not available to Enterprise or free accounts) — without it, analysis silently never returns a positive result.
 
 ```swift
 import SensitiveContentAnalysis
@@ -1413,6 +1436,7 @@ if result.isSensitive {
 | Member | Availability | Notes |
 |--------|--------------|-------|
 | `SCSensitivityAnalyzer` | not watchOS/tvOS | `analyzeImage(_:)` / `analyzeImage(at:)`; video via `videoAnalysis(forFileAt:)` → `VideoAnalysisHandler.hasSensitiveContent()` |
+| `SCVideoStreamAnalyzer` | iPhone and iPad only | Live calls: one analyzer per incoming or outgoing stream. Its initializer throws when both system settings are off |
 | `analysisPolicy` | not watchOS/tvOS | `SCSensitivityAnalysisPolicy`: `.disabled` / `.simpleInterventions` / `.descriptiveInterventions` |
 | `SCSensitivityAnalysis.isSensitive` | not watchOS/tvOS | Boolean — *any* sensitive content |
 | `SCSensitivityAnalysis.detectedTypes` | `OS27` (not watchOS/tvOS) | `Set<SCSensitivityAnalysis.ContentType>` — which categories |
@@ -1457,7 +1481,7 @@ The analyzer call is ~3 lines; shipping it well is not. The surface area that ma
 
 ## Resources
 
-**WWDC**: 2019-234, 2021-10041, 2022-10024, 2022-10025, 2025-272, 2023-10176, 2023-111241, 2023-10048, 2020-10653, 2020-10043, 2020-10099, 2026-237, 2026-297
+**WWDC**: 2018-716, 2019-222, 2019-234, 2021-10040, 2021-10041, 2022-10024, 2022-10025, 2025-272, 2022-10026, 2023-10176, 2023-111241, 2023-10048, 2024-10163, 2020-10653, 2020-10043, 2020-10099, 2026-237, 2026-297
 
 **Docs**: /vision, /visionkit, /visualintelligence, /visualintelligence/semanticcontentdescriptor, /visualintelligence/integrating-your-app-with-visual-intelligence, /vision/generateiterativesegmentationrequest, /vision/vnrecognizetextrequest, /vision/vndetectbarcodesrequest, /sensitivecontentanalysis
 

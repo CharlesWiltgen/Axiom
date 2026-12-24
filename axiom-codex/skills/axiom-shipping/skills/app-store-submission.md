@@ -112,7 +112,7 @@ Privacy Policy: "We respect your privacy" (generic, no specifics)
    - How to request deletion
 ```
 
-**Three-way consistency**: Apple compares (a) your app's actual behavior, (b) your privacy policy content, and (c) your Privacy Nutrition Labels in ASC. All three must agree. If any of these three disagree, you risk a rejection: 5.1.1(i) covers the policy, and 2.3 requires accurate privacy information in your metadata. Check each SDK's documentation for its privacy manifest and data collection disclosure — your app's total data collection is your code PLUS all SDK data collection.
+**Three-way consistency**: Keep (a) your app's actual behavior, (b) your privacy policy, and (c) your Privacy Nutrition Labels in App Store Connect in agreement. If any two disagree, you risk a rejection: 5.1.1(i) covers the policy, and 2.3 requires accurate privacy information in your metadata. Check each SDK's documentation for its privacy manifest and data collection disclosure — your app's total data collection is your code PLUS all SDK data collection.
 
 **Why it works**: Guideline 5.1.1(i) requires privacy policy accessible BOTH in ASC metadata AND within the app. The policy must specifically describe your app's data practices, not a generic template.
 
@@ -138,7 +138,7 @@ Pre-submission content audit:
 - [ ] No "Coming Soon" or "Under Construction" screens
 - [ ] All buttons perform their intended action
 - [ ] Default/empty states have proper messaging
-- [ ] App icon is final and meets the platform's spec (iOS: 1024x1024, opaque background)
+- [ ] App icon is final and meets the platform's spec (iOS: 1024x1024, opaque background, no alpha channel)
 ```
 
 **Why it works**: Guideline 2.1(a) says to remove placeholder text, empty websites, and other temporary content before you submit. Assume a reviewer can reach any screen, menu, or button, including states you consider edge cases.
@@ -147,7 +147,7 @@ Pre-submission content audit:
 
 ### 4. Ignoring privacy manifest
 
-**Symptom**: App Store Connect refuses the upload before human review, because of undeclared Required Reason APIs, an invalid manifest, or a listed third-party SDK without its manifest.
+**Symptom**: App Store Connect refuses the upload before human review, because of undeclared Required Reason APIs, an invalid manifest, or a listed third-party SDK without its manifest. A missing declaration arrives as an email with `ITMS-91053: Missing API declaration`, which names the file and the API category.
 
 ❌ **BAD**: No privacy manifest, or missing Required Reason API declarations
 ```
@@ -400,7 +400,7 @@ Run this entire checklist before every submission. Check every item, not just th
 ### 1. Build Configuration
 
 - [ ] Built with the SDK Apple requires (iOS 26 SDK or later, required since April 28, 2026)
-- [ ] Launch screen declared if building with the iOS 27 SDK or later — Info.plist must contain one of `UILaunchScreen`, `UILaunchStoryboardName`, `UILaunchScreens`, `UILaunchStoryboards`; App Store Connect validates at upload, iPhone AND iPad apps, App Store and alternative marketplaces alike (TN3208)
+- [ ] Launch screen declared if building with the iOS 27 SDK or later — Info.plist must contain one of `UILaunchScreen`, `UILaunchStoryboardName`, `UILaunchScreens`, `UILaunchStoryboards`; App Store Connect validates at upload, iPhone AND iPad apps, App Store and alternative marketplaces alike (TN3208; the error is `ITMS-90870: Missing launch screen`)
 - [ ] `ITSAppUsesNonExemptEncryption` set in Info.plist (`NO` if the app only uses encryption built into Apple's OS, such as HTTPS through URLSession)
 - [ ] App tested on physical device with latest shipping iOS version, and on an iPad even if it's iPhone-only (Guideline 2.4.1 expects it to run there, and App Review often tests on one)
 - [ ] App works over IPv6-only network (Guideline 2.5.5)
@@ -465,7 +465,7 @@ Run this entire checklist before every submission. Check every item, not just th
 - [ ] No placeholder text (lorem ipsum, TODO, "Coming Soon")
 - [ ] No broken links or dead-end screens
 - [ ] All images are production assets (no stock watermarks)
-- [ ] App icon meets the platform's spec (iOS: 1024x1024, opaque background, no rounded corners)
+- [ ] App icon meets the platform's spec (iOS: 1024x1024, opaque background, no alpha channel, no rounded corners)
 - [ ] All tabs/screens have functional content
 - [ ] Error states and empty states have proper messaging
 - [ ] Onboarding/tutorial flows complete and accurate

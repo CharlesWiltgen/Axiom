@@ -132,7 +132,11 @@ mask = try await foregroundMask(in: image)
 
 ### 3. Choose the Right Request Handler
 
-Running a stateful or tracking request across video frames (`VNStatefulRequest` subclasses such as `VNGeneratePersonSegmentationRequest` and `VNDetectTrajectoriesRequest`, or `VNTrackObjectRequest`)? Use one `VNSequenceRequestHandler`, which keeps the state those requests build up between frames. For single images, and for per-frame requests such as 2D body or hand pose, use `VNImageRequestHandler`. See `skills/vision-ref.md` for full comparison and code examples.
+- **Tracking an object or rectangle across frames** (`VNTrackObjectRequest`, `VNTrackRectangleRequest`): one `VNSequenceRequestHandler`, reused for the whole sequence. It holds the tracking state. The Swift API has no sequence handler; there, reuse one `TrackObjectRequest` or `TrackRectangleRequest`.
+- **Stateful requests** (`VNStatefulRequest` subclasses such as `VNGeneratePersonSegmentationRequest` and `VNDetectTrajectoriesRequest`): the state is in the request, so create one **request** and reuse it for every frame. Either handler works.
+- **Everything else**, including single images and 2D body or hand pose on video: a `VNImageRequestHandler` per image.
+
+See `skills/vision-ref.md` for full comparison and code examples.
 
 ### 4. Verify Platform Availability
 
@@ -153,10 +157,11 @@ Running a stateful or tracking request across video frames (`VNStatefulRequest` 
 
 ```swift
 // 1. Get subject instance mask (modern async Vision API)
+// Assumes an upright image; otherwise pass `orientation:` to both handlers
 let handler = ImageRequestHandler(sourceImage)
 
 guard let subjectObservation = try await handler.perform(GenerateForegroundInstanceMaskRequest()) else {
-    fatalError("No subject detected")
+    return nil  // an ordinary outcome, not a programmer error
 }
 
 // 2. Get hand pose landmarks (legacy request shown; DetectHumanHandPoseRequest is the modern equivalent)
@@ -165,7 +170,7 @@ handRequest.maximumHandCount = 2
 let poseHandler = VNImageRequestHandler(cgImage: sourceImage)
 try poseHandler.perform([handRequest])
 
-guard let handObservation = handRequest.results?.first as? VNHumanHandPoseObservation else {
+guard let handObservation = handRequest.results?.first else {
     // No hand detected - use full subject mask
     let mask = try subjectObservation.generateScaledMask(
         for: subjectObservation.allInstances,
@@ -330,7 +335,8 @@ if tapped.isEmpty {
 let labelMask = observation.allInstancesMask
 let label = labelMask.pixel(at: tapPoint)  // Float; 0 = background
 
-// Or scan every label byte via the unsafe pointer:
+// Or scan every label byte via the unsafe pointer. The 27 SDK deprecates this call for
+// every deployment target; on 27, use labelMask.pixelBuffer.withUnsafeBuffer
 labelMask.withUnsafePointer { raw in
     let first = raw.load(fromByteOffset: 0, as: UInt8.self)
     _ = first
@@ -347,7 +353,7 @@ request.maximumHandCount = 1
 
 try handler.perform([request])
 
-guard let observation = request.results?.first as? VNHumanHandPoseObservation else {
+guard let observation = request.results?.first else {
     return
 }
 
@@ -431,11 +437,12 @@ var poseObservations: [VNHumanBodyPoseObservation] = []
 let request = VNDetectHumanBodyPoseRequest()
 try handler.perform([request])
 
-if let observation = request.results?.first as? VNHumanBodyPoseObservation {
+if let observation = request.results?.first {
     poseObservations.append(observation)
 }
 
-// 2. When you have 60 frames of poses, build the input the Create ML model was trained on:
+// 2. When you have the model's prediction window (60 frames here: 2 s at 30 fps, set in training),
+//    build the input the Create ML model was trained on:
 //    keypointsMultiArray() is [1, 3, joints] per frame (x, y, confidence; missing joints are 0),
 //    so concatenating 60 of them on axis 0 gives [60, 3, joints]. Don't index recognizedPoints(.all):
 //    dictionary order is unspecified, so joint columns would not line up with training.
@@ -448,6 +455,7 @@ if poseObservations.count == 60 {
     let output = try actionClassifier.prediction(input: input)
 
     let action = output.label  // "jumping_jacks", "squats", etc.
+    poseObservations.removeAll()  // start the next window
 }
 ```
 
@@ -535,7 +543,7 @@ request.usesLanguageCorrection = true  // Helps accuracy
 let handler = VNImageRequestHandler(cgImage: image)
 try handler.perform([request])
 
-guard let observations = request.results as? [VNRecognizedTextObservation] else {
+guard let observations = request.results else {
     return
 }
 
@@ -562,7 +570,7 @@ for observation in observations {
 **Language tips**:
 - Order matters: first language determines ML model for accurate path
 - Use `automaticallyDetectsLanguage = true` only when language unknown
-- Query `supportedRecognitionLanguages` for current revision
+- `.fast` reads only some Latin-script languages; Chinese, Japanese, Korean and others need `.accurate`. Query `supportedRecognitionLanguages()` on the configured request
 
 ### Pattern 10: Barcode/QR Code Detection
 
@@ -575,7 +583,7 @@ request.symbologies = [.qr, .ean13]  // Specify only what you need!
 let handler = VNImageRequestHandler(cgImage: image)
 try handler.perform([request])
 
-guard let observations = request.results as? [VNBarcodeObservation] else {
+guard let observations = request.results else {
     return
 }
 
@@ -625,7 +633,7 @@ let scanner = DataScannerViewController(
 
 scanner.delegate = self
 present(scanner, animated: true) {
-    try? scanner.startScanning()
+    do { try scanner.startScanning() } catch { print("Scanning failed to start: \(error)") }
 }
 ```
 
@@ -665,8 +673,10 @@ for await items in scanner.recognizedItems {
 **Use case**: Scan paper documents with automatic edge detection and perspective correction.
 
 ```swift
+import Vision
 import VisionKit
 
+guard VNDocumentCameraViewController.isSupported else { return }
 let documentCamera = VNDocumentCameraViewController()
 documentCamera.delegate = self
 present(documentCamera, animated: true)
@@ -678,15 +688,32 @@ func documentCameraViewController(_ controller: VNDocumentCameraViewController,
                                    didFinishWith scan: VNDocumentCameraScan) {
     controller.dismiss(animated: true)
 
-    // Process each page
-    for pageIndex in 0..<scan.pageCount {
-        let image = scan.imageOfPage(at: pageIndex)
-
-        // Now run text recognition on the corrected image
-        let handler = VNImageRequestHandler(cgImage: image.cgImage!)
-        let textRequest = VNRecognizeTextRequest()
-        try? handler.perform([textRequest])
+    // Recognize text on each corrected page. The async API keeps the work off the main actor
+    Task {
+        do {
+            for pageIndex in 0..<scan.pageCount {
+                let image = scan.imageOfPage(at: pageIndex)
+                guard let page = image.cgImage else { continue }
+                // cgImage drops the orientation, so pass it (initializer: vision-diag.md, Step 0)
+                let lines = try await RecognizeTextRequest()
+                    .perform(on: page, orientation: CGImagePropertyOrientation(image.imageOrientation))
+                print(lines.compactMap { $0.topCandidates(1).first?.string })
+            }
+        } catch {
+            print("Text recognition failed: \(error)")
+        }
     }
+}
+
+// The camera doesn't dismiss itself: do it on cancel and failure too
+func documentCameraViewControllerDidCancel(_ controller: VNDocumentCameraViewController) {
+    controller.dismiss(animated: true)
+}
+
+func documentCameraViewController(_ controller: VNDocumentCameraViewController,
+                                   didFailWithError error: Error) {
+    print("Document camera failed: \(error)")
+    controller.dismiss(animated: true)
 }
 ```
 
@@ -699,8 +726,7 @@ let request = VNDetectDocumentSegmentationRequest()
 let handler = VNImageRequestHandler(ciImage: inputImage)
 try handler.perform([request])
 
-guard let observation = request.results?.first,
-      let document = observation as? VNRectangleObservation else {
+guard let document = request.results?.first else {
     return
 }
 
@@ -726,7 +752,7 @@ let correctedImage = inputImage
 
 **VNDetectDocumentSegmentationRequest vs VNDetectRectanglesRequest**:
 - Document: ML-based, trained on documents, handles non-rectangles, returns one document
-- Rectangle: Edge-based, finds any quadrilateral, CPU-only; returns one by default (set `maximumObservations = 0` for all)
+- Rectangle: Edge-based, finds any quadrilateral, CPU-only; returns one by default (set `maximumObservations = 0` for all) and skips any smaller than 20% of the image's shorter side (lower `minimumSize`)
 
 ### Pattern 14: Structured Document Extraction
 
@@ -766,9 +792,9 @@ for data in allDetectedData {
 ```
 
 **Document hierarchy**:
-- Document → containers (text, tables, lists, barcodes)
+- Document → a container (title, text, paragraphs, tables, lists, barcodes)
 - Table → rows → cells → content
-- Content (a container) → text (transcript, lines, words, detectedData), paragraphs
+- Content (a container) → text (transcript, lines, words, detectedData), paragraphs. `words` is `nil` for Chinese, Japanese, Korean and Thai
 
 ### Pattern 15: Real-time Phone Number Scanner
 
@@ -779,35 +805,44 @@ for data in allDetectedData {
 let textRequest = VNRecognizeTextRequest { request, error in
     guard let observations = request.results as? [VNRecognizedTextObservation] else { return }
 
-    for observation in observations {
-        guard let candidate = observation.topCandidates(1).first else { continue }
-
-        // Use domain knowledge to filter
-        if let phoneNumber = self.extractPhoneNumber(from: candidate.string) {
-            self.stringTracker.add(phoneNumber)
-        }
+    // Use domain knowledge to filter
+    let numbers = observations.compactMap { observation in
+        observation.topCandidates(1).first.flatMap { self.extractPhoneNumber(from: $0.string) }
     }
 
-    // Build evidence over frames
+    // Build evidence over frames: Apple's sample waits for 10 sightings; tune it
+    self.stringTracker.update(with: Set(numbers))
     if let stableNumber = self.stringTracker.getStableString(threshold: 10) {
         self.foundPhoneNumber(stableNumber)
+        self.stringTracker.reset(stableNumber)  // or it reports again on every frame
     }
 }
 
 textRequest.recognitionLevel = .fast  // Real-time
 textRequest.usesLanguageCorrection = false  // Codes, not natural text
-textRequest.regionOfInterest = guidanceBox  // Crop to user's focus area
+textRequest.regionOfInterest = guidanceBox  // Crop to user's focus area; boxes become relative to it
 
 // 2. String tracker for stability
 class StringTracker {
-    private var seenStrings: [String: Int] = [:]
+    private var frame = 0
+    private var seen: [String: (count: Int, lastFrame: Int)] = [:]
 
-    func add(_ string: String) {
-        seenStrings[string, default: 0] += 1
+    // Call once per frame, even when nothing was read. Results flicker, so one missed frame
+    // doesn't reset a count; a string unseen for more than 30 frames (about 1 s) is forgotten
+    func update(with strings: Set<String>) {
+        frame += 1
+        for string in strings {
+            seen[string] = (count: (seen[string]?.count ?? 0) + 1, lastFrame: frame)
+        }
+        seen = seen.filter { frame - $0.value.lastFrame <= 30 }
     }
 
     func getStableString(threshold: Int) -> String? {
-        seenStrings.first { $0.value >= threshold }?.key
+        seen.filter { $0.value.count >= threshold }.max { $0.value.count < $1.value.count }?.key
+    }
+
+    func reset(_ string: String) {
+        seen[string] = nil
     }
 }
 ```
@@ -1002,7 +1037,7 @@ Before shipping Vision features:
 
 ## Resources
 
-**WWDC**: 2019-234, 2021-10041, 2022-10024, 2022-10025, 2025-272, 2023-10176, 2023-111241, 2020-10653, 2026-237
+**WWDC**: 2018-716, 2019-234, 2020-10099, 2021-10040, 2021-10041, 2022-10024, 2022-10025, 2025-272, 2023-10176, 2023-111241, 2020-10653, 2026-237
 
 **Docs**: /vision, /visionkit, /vision/vnrecognizetextrequest, /vision/vndetectbarcodesrequest, /vision/generateiterativesegmentationrequest
 

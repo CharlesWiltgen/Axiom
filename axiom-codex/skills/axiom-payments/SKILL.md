@@ -219,7 +219,7 @@ User: "Implementing card provisioning for our bank's iOS app"
 
 **Tech Talks**: 111381 (Apple Pay on the Web), 110336 (Implementing Apple Pay Orders)
 
-**MIG**: Apple Pay Merchant Integration Guide (2026 edition) — operational spine, cited throughout this suite
+**MIG**: Apple Pay Merchant Integration Guide (March 2026, public PDF at developer.apple.com/apple-pay/Apple-Pay-Merchant-Integration-Guide.pdf) — operational spine, cited throughout this suite
 
 **Docs**: /passkit, /applepayontheweb, /proximityreader, /walletpasses, /design/human-interface-guidelines/apple-pay, /design/human-interface-guidelines/wallet, /apple-pay/acceptable-use-guidelines-for-websites
 

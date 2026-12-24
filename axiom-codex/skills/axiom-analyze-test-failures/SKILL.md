@@ -170,7 +170,7 @@ Skip: `*/Pods/*`, `*/Carthage/*`, `*/.build/*`, `*/DerivedData/*`, `*/scratch/*`
 ls -lt ~/Library/Logs/DiagnosticReports | grep -E ' (<App>|<UITestTarget>-Runner|xctest|swiftpm-testing-helper)-[0-9]{4}-[^ ]*\.ips$' | head -5
 
 # Full triage in one call (reads pattern_tag, crashed-thread frames, dSYM matches). A reject on stdout is not a
-# crash: hang_report -> hang diagnostics; non_fatal_resource -> axiom-performance; unsupported_format -> not a report.
+# crash: jetsam_report -> follow its routing (jetsam.killed without the app: not this failure; no killed: unreadable, conclude nothing); non_fatal_resource -> axiom-performance; unsupported_format -> not a report.
 # Exit 2 is expected for xctest, UI-test runner and swiftpm-testing-helper reports (their executable is Apple's)
 # and for a Debug build's app report (Debug's default dwarf format makes no dSYM). Read the frames.
 axsym crash --format=summary <path-to-ips>

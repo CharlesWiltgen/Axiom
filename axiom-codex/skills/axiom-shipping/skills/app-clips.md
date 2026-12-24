@@ -54,7 +54,7 @@ Three entitlements wire the clip to its parent:
 - **App Clip target** — `com.apple.developer.parent-application-identifiers` listing the full app's App ID, and `com.apple.developer.on-demand-install-capable`.
 - **Full app target** — `com.apple.developer.associated-appclip-app-identifiers`, which Xcode adds automatically when you archive.
 
-If these don't line up, App Store Connect won't recognize the pairing and TestFlight/review will fail. See `skills/app-clips-ref.md` for the exact key/value shapes.
+Xcode normally writes all of these. If you sign or edit entitlements yourself, check both sides on the archived build with `codesign -d --entitlements - <path>.app`; the identifiers must name each other. See `skills/app-clips-ref.md` for the exact key/value shapes.
 
 ## Part 3 — Invocations (and how they cap your size)
 
@@ -67,7 +67,7 @@ Design the invocation strategy *before* you architect the clip — it sets your 
 
 ## Part 4 — Associated domains and AASA
 
-Add an **Associated Domains** entitlement with an `appclips:` prefix entry (`appclips:example.com`). Serve an `apple-app-site-association` (AASA) file at `https://example.com/.well-known/apple-app-site-association` with an `appclips` section whose `apps` array lists your App Clip's app ID (URL patterns belong to `applinks`, not `appclips`). The file must be valid JSON served over HTTPS with no redirects, and your server must respond to Apple's `AASA-Bot` user agent (and CFNetwork). The system verifies this file before it permits an invocation from your website, so a 404 or a redirect here is one reason "the App Clip link does nothing".
+Add an **Associated Domains** entitlement with an `appclips:` prefix entry (`appclips:example.com`). Serve an `apple-app-site-association` (AASA) file at `https://example.com/.well-known/apple-app-site-association` with an `appclips` section whose `apps` array lists your App Clip's app ID (URL patterns belong to `applinks`, not `appclips`). The file must be valid JSON served over HTTPS with no redirects, and your server must respond to Apple's `AASA-Bot` user agent (and CFNetwork). The system verifies this file before it permits an invocation from your website, so a 404 or a redirect here is one reason "the App Clip link does nothing". The domain must match exactly: `www.example.com` and `example.com` are separate entries, each with its own file. To see what Apple's servers think, open the App Clip's section in App Store Connect and choose **View Status**, then **Load Debug Status**. The default `appclip.apple.com` link needs no server, so if that works and yours doesn't, suspect the domain setup, or an App Clip experience missing for that URL.
 
 ## Part 5 — App Store Connect launch experiences
 

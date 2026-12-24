@@ -730,7 +730,7 @@ Upload your .p8 APNs authentication key to Firebase Console → Project Settings
 
 ### 4. Silent Push Payload Size
 
-With FCM's HTTP v1 API, set `content-available` yourself in `apns.payload.aps`. FCM may add extra fields to the payload. Monitor total size to avoid exceeding the 4KB limit.
+With FCM's HTTP v1 API, set `content-available` yourself in `apns.payload.aps`. FCM adds its own top-level keys beside `aps`, such as `gcm.message_id` and `google.c.…`: they count toward the 4KB limit, and your parser must ignore keys it doesn't know.
 
 ## Anti-Patterns
 

@@ -629,7 +629,7 @@ func sendFrames() async throws {
 #### Symptom
 - Works perfectly on WiFi (dual-stack IPv4/IPv6)
 - Fails 100% of time on cellular (IPv6-only)
-- Works on some carriers (T-Mobile), fails on others (Verizon)
+- Works on some carriers, fails on others
 - Logs show "Host unreachable" or POSIX error 65 (EHOSTUNREACH)
 
 #### Diagnosis
@@ -639,13 +639,15 @@ dig AAAA example.com
 
 # Check if device is on IPv6-only network
 # Settings → WiFi/Cellular → (i) → IP Address
-# If starts with "2001:" or "fe80:" → IPv6
-# If "192.168" or "10." → IPv4
-
-# Test with IPv6-only simulator
-# Xcode → Devices → (device) → Use as Development Target
-# Settings → Developer → Networking → DNS64/NAT64
+# IPv6-only: a global IPv6 address (starts with 2 or 3) and no IPv4 address,
+# or only a 192.0.0.x one, which the device can give itself on a NAT64 network
+# "fe80:" proves nothing: it is link-local and appears on IPv4 networks too
 ```
+
+Reproduce it with a Mac that shares its connection as an IPv6-only NAT64 network (the Mac must get its own internet over something other than Wi-Fi):
+1. Open the Internet Sharing settings on the Mac. Apple's setup guide holds Option while opening Sharing to reveal the NAT64 option
+2. Select **Create NAT64 Network**, share over Wi-Fi, and turn sharing on
+3. Join that Wi-Fi network from the device, turn off cellular, and run the app
 
 #### Common causes
 1. Hardcoded IPv4 address ("192.168.1.1")
@@ -685,7 +687,7 @@ let connection = NWConnection(
 #### Verification
 - Test on real device with cellular (disable WiFi)
 - Test with multiple carriers (Verizon, AT&T, T-Mobile)
-- Enable DNS64/NAT64 in developer settings
+- Run the app on a device joined to a Mac's NAT64 network (steps above); App Review requires apps to work on IPv6-only networks
 - Run `dig AAAA your-hostname.com` to verify IPv6 record exists
 
 ---

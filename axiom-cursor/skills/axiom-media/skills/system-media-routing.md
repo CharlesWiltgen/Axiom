@@ -5,7 +5,7 @@
 
 Historically iOS exposed only **one** native streaming protocol (AirPlay); supporting Chromecast etc. meant bundling each vendor's SDK and your own cast button. AVSystemRouting replaces that with **one Apple API**: the protocol is supplied by a system **route provider**, and your app drives playback through a uniform interface.
 
-> **Availability is narrow and in flux.** This capability is reported to be driven by the EU Digital Markets Act, so it is **likely region-gated (EU)**. Treat third-party routes as *may or may not be present*: always `#available`-gate, and keep your existing AirPlay / in-app cast path as the fallback. Confirm regional + provider availability before relying on it.
+> **A route exists only where a vendor's media device extension is installed.** Treat third-party routes as *may or may not be present*: always `#available`-gate, check `supportedExtensionAvailable` at runtime, and keep your existing AirPlay / in-app cast path as the fallback. Apple's docs state no region limit; press reports before iOS 27 was announced said it might be EU-only, so don't tell users it works in, or is limited to, any region you haven't tested.
 
 ## When to Use
 
@@ -261,7 +261,7 @@ these in order:
 1. **Your Info.plist keys are missing** (see above). Check this first: it is the only cause you control.
 2. No matching media device extension is installed — Apple does not implement Chromecast; the *vendor*
    ships the extension. Dropping a per-vendor cast SDK is contingent on that extension actually existing.
-3. Region gating (reported EU/DMA-driven).
+3. Region. Apple documents no limit, so suspect this only after ruling out 1 and 2.
 
 ## Resources
 

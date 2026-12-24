@@ -86,7 +86,8 @@ nonisolated func personalize(modelAt compiledModelURL: URL, with userData: any M
 This is the single most important fact about on-device personalization: if your pipeline converts a PyTorch/TF model the modern way, you get an `.mlpackage` that **cannot** be personalized with `MLUpdateTask`. Surface it on day one:
 
 - Modern conversion (`coremltools.convert` → `.mlpackage`) → **no `MLUpdateTask`**.
-- On-device personalization required → you must build/convert to an **NN-spec** model and call `make_updatable()` — accepting NN-spec's constraints and legacy status.
+- On-device personalization required → build/convert to an **NN-spec** model and call `make_updatable()`, accepting NN-spec's constraints and legacy status.
+- Want to keep the ML Program → make a **pipeline**: the ML Program first, then a small neural network (or k-NN) holding only the updatable part. Apple's coremltools guide recommends this for personalizing an ML Program.
 
 ### When `MLUpdateTask` is still the right tool
 

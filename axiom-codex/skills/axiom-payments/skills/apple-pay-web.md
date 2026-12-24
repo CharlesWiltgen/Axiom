@@ -69,7 +69,7 @@ Two JavaScript APIs accept Apple Pay on the web. Both are supported; pick by bro
 | **Apple Pay JS** (`ApplePaySession`) | Safari (Mac, iOS, iPadOS, visionOS); third-party browsers through the Apple Pay JS SDK (WWDC24) | Established, full feature surface, Apple-controlled. Pick this when you want maximum feature parity with new Apple Pay capabilities at launch. |
 | **W3C Payment Request API** (`PaymentRequest`) | Cross-browser W3C API; Safari, plus third-party browsers via the Apple Pay JS SDK | Pick for a single cross-browser payment API. |
 
-You can support both — many large merchants do, choosing dynamically based on the browser. Apple's recommended migration path is toward Payment Request API for portability, but Apple Pay JS remains supported.
+You can support both — many large merchants do, choosing dynamically based on the browser. Apple encourages moving to Payment Request, but Apple Pay JS remains supported. Not every browser supports Payment Request, so check for it before you rely on it.
 
 **Platform limits.** Inside an iOS app, show Apple Pay web pages in `SFSafariViewController` (it supports Apple Pay). In China, neither API is available in macOS Safari. A Mac authorizes with Touch ID or a nearby Apple Pay-capable iPhone or Apple Watch. Some regions' regulations require specific configuration (/passkit/complying-with-regional-regulations).
 

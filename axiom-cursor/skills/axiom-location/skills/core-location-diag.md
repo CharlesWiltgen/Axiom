@@ -332,7 +332,7 @@ Q2: What is horizontalAccuracy on locations?
 │   If need better: Use .automotiveNavigation or .otherNavigation config
 │
 └─ < 10m → Good GPS accuracy
-    Note: .automotiveNavigation can achieve ~5m
+    Note: about 5 m is typical for a phone under open sky, so a config change won't gain much
 
 Q3: What LiveConfiguration are you using?
 ├─ .default or none → System manages, may prioritize battery

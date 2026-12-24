@@ -53,7 +53,7 @@ Not all terminations produce crash reports. Check for:
 
 1. **Jetsam reports** — System killed app due to memory pressure
    - No crash report: the Organizer's Terminations pane counts these under Memory Limit or Memory Pressure, and the device keeps a JSON jetsam event report
-   - In that report, the `reason` key (`per-process-limit`, `vm-pageshortage`) says why; `rpages` × `pageSize` is the footprint
+   - In that report, the `reason` key (`per-process-limit`, `vm-pageshortage`) says why; `rpages` × `pageSize` is the footprint; `axsym crash <file>` prints both
 2. **Watchdog termination** — Main thread blocked too long
    - Termination code `0x8badf00d` ("ate bad food")
    - At launch (`scene-create`; Apple's example allowance is ~20 s) or when a blocked main thread stops UI updates (`scene-update`); a background task that runs out of time is a different code, `0x2182bad2`
@@ -436,7 +436,7 @@ The **Terminations Organizer** (separate from Crashes) shows trends of app termi
 ### Check for Jetsam
 
 1. Organizer → Select app → Terminations → Memory Limit and Memory Pressure, for the trend
-2. For one kill, read the device's jetsam event report (JSON, no backtraces) — its `reason` key says why the system jettisoned the app
+2. For one kill, read the device's jetsam event report (JSON, no backtraces) with `axsym crash <file>` — the app's `reason` says why the system jettisoned it
 
 ### Check for Background Termination
 
@@ -515,6 +515,8 @@ Everything the Organizer shows also lives on disk, and the on-disk form supports
 ```
 ~/Library/Developer/Xcode/Products/<bundle-id>/Crashes/Points/*.xccrashpoint
 ```
+
+Apple doesn't document this folder. If it isn't there, Control-click a crash in the Organizer and choose **Show in Finder**, which reveals that crash's `.xccrashpoint`.
 
 Each `.xccrashpoint` bundle is one Organizer signature and can hold many `.crash` logs. `axsym` accepts a single `.xccrashpoint` directly; for the corpus, collect the raw logs:
 
@@ -647,7 +649,7 @@ Apps → [App] → TestFlight → Feedback (Screenshots or Crashes)
 
 ### Limitations
 
-- **No direct reply** — TestFlight doesn't support responding to feedback
+- **No direct reply** — App Store Connect has no reply button. Feedback from a tester you invited by email shows their address, so write to them; a public-link tester is anonymous unless they gave one
 - **Screenshots only** — No video recordings
 - **Limited context** — Users often don't explain what they were trying to do
 
@@ -689,7 +691,7 @@ If feedback is unclear and the tester is reachable:
 **Correct approach:**
 
 1. Verify they're on TestFlight (not App Store, not dev build)
-2. Confirm they've consented to share diagnostics (Settings → Privacy & Security → Analytics & Improvements)
+2. Don't blame their analytics setting: TestFlight collects crash logs automatically and testers can't opt out. Check that you're looking at the right build and platform, and that the crash is recent (App Store Connect keeps them for 120 days)
 3. Check for jetsam reports (kills without crash reports)
 4. Check crash reports for their specific device/OS combination
 5. Ask for specific reproduction steps

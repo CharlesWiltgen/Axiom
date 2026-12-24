@@ -170,7 +170,7 @@ For the full "which path applies to me?" disambiguation (decision tree, the thre
 - HIG disclosure for adapter-enhanced features
 
 **Adapter toolkit & runtime API** → `skills/foundation-models-adapters-ref.md`
-- Python toolkit setup (3.11 or later, 32 GB Apple Silicon Mac or Linux GPU)
+- Python toolkit setup (Python 3.11 or 3.12, 32 GB Apple Silicon Mac or Linux GPU)
 - Dataset JSONL schema (chat-turn + tool-calling extension)
 - `examples.train_adapter`, `examples.train_draft_model`, `examples.generate`, `export.export_fmadapter`
 - `SystemLanguageModel.Adapter` runtime API and `AssetError` cases
@@ -181,7 +181,7 @@ For the full "which path applies to me?" disambiguation (decision tree, the thre
 - `compatibleAdapterNotFound`, `invalidAdapterName`, `invalidAsset`
 - Tool calls don't fire from adapter
 - Adapter consumes context window with trivial prompts
-- Accuracy drops after OS update (FB18924722)
+- Accuracy drops after OS update
 - `coremltools.libmilstoragepython` missing on export
 
 **Automated scanning** → `axiom-audit-foundation-models`

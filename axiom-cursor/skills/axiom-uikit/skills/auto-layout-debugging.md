@@ -114,10 +114,11 @@ po $arg2
 #### Technique 2: Set View Background Color
 
 ```lldb
-# Set background color on suspected view
-expr ((UIView *)0x7f8b9c4...).backgroundColor = [UIColor redColor]
+# Set background color on suspected view (-l objc: a Swift frame rejects this syntax without it)
+expr -l objc -- (void)[(UIView *)0x7f8b9c4... setBackgroundColor:[UIColor redColor]]
 
-# Continue execution to see which view turned red
+# Show it while still paused, or continue
+expr -l objc -- (void)[CATransaction flush]
 ```
 
 **Result**: Visually identifies which view corresponds to memory address.
@@ -146,16 +147,16 @@ expr -l objc++ -O -- [[UIWindow keyWindow] _autolayoutTrace]
 
 The leading symbol is not a warning. `*` marks a view with `translatesAutoresizingMaskIntoConstraints = false`, `+` a view that still translates its autoresizing mask, and `•` a view that hosts a layout engine.
 
-For one view, the public API answers the same question: `po [0x7f8b9c3... hasAmbiguousLayout]`. `exerciseAmbiguityInLayout` moves an ambiguous view to another valid position so you can see it change.
+For one view, the public API answers the same question: `expr -l objc -O -- (BOOL)[0x7f8b9c3... hasAmbiguousLayout]`. `exerciseAmbiguityInLayout` moves an ambiguous view to another valid position so you can see it change.
 
 #### Technique 4: Print Constraints for Specific View
 
 ```lldb
 # Horizontal constraints (axis: 0)
-po [0x7f8b9c4... constraintsAffectingLayoutForAxis:0]
+expr -l objc -O -- [0x7f8b9c4... constraintsAffectingLayoutForAxis:0]
 
 # Vertical constraints (axis: 1)
-po [0x7f8b9c4... constraintsAffectingLayoutForAxis:1]
+expr -l objc -O -- [0x7f8b9c4... constraintsAffectingLayoutForAxis:1]
 ```
 
 **Output**: All constraints affecting that view's layout.
@@ -515,18 +516,18 @@ imageView.transform = CGAffineTransform(rotationAngle: .pi / 4) // 45° rotation
 
 **Solution 1**: Use background color technique
 ```lldb
-expr ((UIView *)0x7f8b9c4...).backgroundColor = [UIColor redColor]
+expr -l objc -- (void)[(UIView *)0x7f8b9c4... setBackgroundColor:[UIColor redColor]]
 continue
 ```
 
 **Solution 2**: Print recursive description
 ```lldb
-po [0x7f8b9c4... recursiveDescription]
+expr -l objc -O -- [0x7f8b9c4... recursiveDescription]
 ```
 
 **Solution 3**: Check view's class
 ```lldb
-po [0x7f8b9c4... class]
+expr -l objc -O -- [0x7f8b9c4... class]
 ```
 
 ---

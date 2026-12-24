@@ -374,7 +374,7 @@ Secure Enclave keys are device-bound. `dataRepresentation` is a wrapped blob tha
 
 **Pressure**: "Android doesn't have a Secure Enclave equivalent with the same guarantees. Let's keep it simple and consistent across platforms."
 
-**Reality**: Android has hardware-backed Keystore (StrongBox) with similar guarantees. Even if the Android side uses software keys, that doesn't mean the iOS side should. SE protection is free on iOS — the API is nearly identical to software P256. Use SE on iOS, hardware Keystore on Android, software fallback where hardware is unavailable.
+**Reality**: Android Keystore keeps keys in secure hardware too: the Trusted Execution Environment on most devices, or StrongBox, a separate secure element that only some devices have (check `FEATURE_STRONGBOX_KEYSTORE`). Both do ECDSA P-256, the curve the Secure Enclave uses. Even if the Android side uses software keys, that doesn't mean the iOS side should. SE protection is free on iOS — the API is nearly identical to software P256. Use SE on iOS, hardware Keystore on Android, software fallback where hardware is unavailable.
 
 **Correct action**: Use `SecureEnclave.P256.Signing.PrivateKey` with a fallback to `P256.Signing.PrivateKey`. The public key and signature formats are identical — the server doesn't know or care which generated them.
 

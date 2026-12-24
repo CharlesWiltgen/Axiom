@@ -97,6 +97,6 @@ Do not confuse this with `CGPoint` / `CGRect` / `CGSize` / `CGVector` / `CGAffin
 
 ## Resources
 
-**Docs**: /coregraphics/cgtonemapping, /coregraphics/cgcontext, /colorsync
+**Docs**: /coregraphics/cgtonemapping, /coregraphics/cgcontext, /colorsync, /colorsync/headroom-adaptive-gain-curve (the info dictionary's keys and structure)
 
 **Skills**: axiom-graphics (skills/display-performance.md), axiom-media (skills/photo-library.md), axiom-media (skills/avfoundation-video-ref.md)

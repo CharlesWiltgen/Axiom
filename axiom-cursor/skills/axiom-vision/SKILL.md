@@ -75,7 +75,7 @@ digraph vision {
 **Diagnostics** (`skills/vision-diag.md`):
 - Subject detection failures (edge of frame, lighting)
 - Landmark tracking issues (confidence thresholds)
-- Performance optimization (frame skipping, downscaling)
+- Performance optimization (frame skipping, capture resolution, batching requests)
 - Coordinate conversion (lower-left vs top-left origin)
 - Text recognition failures (language, contrast)
 - Barcode detection issues (symbology, size, glare)

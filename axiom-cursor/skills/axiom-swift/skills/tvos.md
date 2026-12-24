@@ -314,7 +314,7 @@ From Apple's (now-retired) App Programming Guide for tvOS: "Every app developed 
 
 | Directory | Exists? | Persistent? |
 |-----------|---------|-------------|
-| Documents | Yes | No — purgeable like every other local directory |
+| Documents | Yes, but don't use it: Apple says uses of `.documentDirectory` fail with a runtime error on tvOS (WWDC 2023) and to use `.cachesDirectory`. Developers report that writes succeed in the Simulator and fail only on an Apple TV | No |
 | Application Support | Yes — but you must create it | No — system can delete when app is not running |
 | Caches | Yes | No — system deletes under storage pressure |
 | tmp | Yes | No |
@@ -360,8 +360,8 @@ func loadData() async throws -> [Item] {
 | Solution | tvOS Viability | Notes |
 |----------|---------------|-------|
 | SQLiteData + CloudKit SyncEngine | Recommended | iCloud is persistent; local is just cache |
-| SwiftData + CloudKit | Works, but fragile | The local store is purgeable; ModelContainer must be configured for CloudKit from day one — adding sync later requires migration; system database deletion triggers full re-sync on next launch |
-| CoreData + CloudKit | Dangerous | Space inflation from CloudKit metadata |
+| SwiftData + CloudKit | Works only with iCloud as the source of truth | The local store is a purgeable cache. A deleted one re-syncs in full on the next launch: show a loading state, and don't treat an empty store as a new user. Changes not yet uploaded, or saved with no iCloud account signed in, exist only in that store and are lost with it, so tell a signed-out user their data isn't safe. Sync metadata can make the store many times larger (one developer: 4.5 MB to 67 MB for 15,000 records), so test the re-sync with realistic data. CloudKit limits the model (no unique constraints, optional relationships, no `.deny` delete rule), so design for it from the start |
+| CoreData + CloudKit | Works only with iCloud as the source of truth | Same purge, data-loss, store-size and model limits as SwiftData + CloudKit, which syncs through the same `NSPersistentCloudKitContainer`. Keep it if the app already uses that; don't pick it for a new app |
 | Local-only GRDB/SQLite | Unreliable | The system can delete the database file while the app isn't running |
 | NSUbiquitousKeyValueStore | Good for small data | 1 MB limit, key-value only |
 | Background Assets | Good for read-only assets | The system downloads and updates asset packs but doesn't remove them while the app is installed; call `AssetPackManager.shared.remove(assetPackWithID:)` when done with one. Replaces on-demand resources, deprecated in tvOS 27 |

@@ -124,20 +124,20 @@ Most "it worked, then everything broke" payment failures trace to one of these. 
 
 Submitted the Tap to Pay entitlement request, weeks have passed, no response.
 
-This is a known issue in Apple's intake flow. Resolution path:
+Apple publishes no turnaround time, and developers report waits of weeks. Resolution path:
 
-1. **Wait 7 business days** before escalating
-2. **Open an Apple Developer Support case** (not a Feedback Assistant ticket — the support case at `developer.apple.com/contact/topic/select`)
-3. Reference the original request submission date and the entitlement key (`com.apple.developer.proximity-reader.payment.acceptance`)
-4. **Quinn the Eskimo's "Determining if an entitlement is real"** forum post is the canonical Apple-channel guidance for managed-capability mental model — confirm yes, this entitlement is real
+1. **Check the status**: Certificates, Identifiers & Profiles → Identifiers → your App ID → **Capability Requests**
+2. **Reply to Apple's confirmation email** and ask for the status. If that email never came, submit the request again (Apple DTS advice on the forums)
+3. **Open an Apple Developer Support case** at `developer.apple.com/contact/topic/select` with the request date, Team ID, bundle ID and entitlement key (`com.apple.developer.proximity-reader.payment.acceptance`).
+4. **Check that you use that exact key.** `com.apple.developer.proximity-reader.tap-to-pay` is not an entitlement, and no approval will make it work
 
-There is **no self-service path** to escalate. Plan release timelines with this delay buffer.
+Apple documents no way to speed up the review, so don't promise a release date that depends on it.
 
 ### Common entitlement gotchas
 
 - **Submitted from individual account**: Tap to Pay requires an org-level Apple Developer account; resubmit from the org's Account Holder login
 - **Distribution entitlement not re-requested**: development entitlement allows local builds + sideloading, but TestFlight + App Store requires the *distribution* entitlement (separate request, reply to the original email when ready for distribution)
-- **Extension bundle not requested**: each extension bundle requires a separate request; main app approval doesn't extend
+- **Extension not covered**: an extension signs with its own App ID, so check that the capability appears on that App ID too; if not, ask Apple to add its bundle ID
 - **Region mismatch**: requested for region X, deployed in region Y — entitlement is region-bounded for some PSPs
 
 ## Tap to Pay Never `readyForTap`
