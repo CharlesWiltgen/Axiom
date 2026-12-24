@@ -33,7 +33,7 @@ Real questions developers ask that this skill answers:
 ## What This Skill Provides
 
 - **Decision discipline** – the rules for when adapter training is justified vs. when rungs 1-4 of the Approach Triage will solve the problem at a fraction of the cost
-- **Maintenance-contract framing** – initial 1-2 weeks, four-axis eval per retrain on new data, per-locale eval, Background Assets integration, and a funded base-model fallback or feature-refusal path, because toolkit 26.0.0 is the last and no adapter can be retrained for 27
+- **Maintenance-contract framing** – the initial training, four-axis eval per retrain on new data, per-locale eval, Background Assets integration, and a funded base-model fallback or feature-refusal path, because toolkit 26.0.0 is the last and no adapter can be retrained for 27
 - **Hardware and entitlements** – 32 GB Apple Silicon Mac or Linux GPU; Python 3.11 (Apple's setup uses 3.11); Apple Developer Program for toolkit; `com.apple.developer.foundation-model-adapter` entitlement for deployment
 - **Fallback strategy** – base-model fallback vs feature refusal wherever the adapter doesn't load; rejection of an adapter with neither
 - **Dataset construction discipline** – sample volumes (100-1k basic, 5k+ complex); short consistent system messages; no verbose preambles

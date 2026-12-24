@@ -5,7 +5,7 @@ description: Wallet passes — boarding passes, event tickets (including iOS 18 
 
 # Wallet Passes
 
-Discipline-enforcing skill for building, signing, distributing, and updating Apple Wallet passes. The signing chain (PKCS #7 detached + WWDR Intermediate + S/MIME signing-time + manifest hashing) is the most long-lived and confusing part of the entire payments suite. Most teams burn 4-8 hours debugging signing on first integration. Use a maintained server library and skip most of it.
+Discipline-enforcing skill for building, signing, distributing, and updating Apple Wallet passes. The signing chain (PKCS #7 detached + WWDR Intermediate + S/MIME signing-time + manifest hashing) is the part to get right first, because one mistake in it makes the whole pass invalid. Use a maintained server library and skip most of it.
 
 ## When to Use
 

@@ -107,7 +107,7 @@ SystemLanguageModel.Adapter.AssetError.compatibleAdapterNotFound
 
 `SystemLanguageModel.Adapter(name:)` throws it when no asset pack for a compatible identifier has been downloaded. `compatibleAdapterIdentifiers(name:)` does not detect this: it only names the identifiers the current base model accepts, and the SDK guarantees the result is non-empty on devices that support Apple Intelligence — whether or not you uploaded that variant.
 
-**Causes** (most common first):
+**Causes**:
 
 1. No asset pack was uploaded for the identifier this device's system model accepts
 2. Asset pack containing the matching variant has not yet downloaded (`AssetPack.Status == .downloadAvailable`)
@@ -153,7 +153,7 @@ try await AssetPackManager.shared.ensureLocalAvailability(of: pack, requireLates
 let adapter = try SystemLanguageModel.Adapter(name: name)
 ```
 
-**Time cost**: 10 minutes to add the fallback path. There is no retrain path for a system model 26.0.0 doesn't cover.
+There is no retrain path for a system model 26.0.0 doesn't cover.
 
 ---
 
@@ -196,7 +196,7 @@ Re-upload the asset pack with the new ID. Update Swift call sites to use the und
 ✅ Valid: `my_summarizer`, `restaurant_summary_v2`
 ❌ Invalid: `my-summarizer`, `restaurant-summary`
 
-**Time cost**: 30 minutes (re-export + re-upload + Swift edit). Not a retrain.
+This is a re-export, not a retrain.
 
 ---
 
@@ -212,7 +212,7 @@ The asset pack downloaded successfully but the framework rejects it at load time
 
 **Causes**:
 
-1. Toolkit `export/` folder was modified (most common — see `axiom-ai (skills/foundation-models-adapters-ref.md)`)
+1. Toolkit `export/` folder was modified (check this first — see `axiom-ai (skills/foundation-models-adapters-ref.md)`)
 2. Adapter trained with a removed beta toolkit (0.1.0 or 0.2.0) instead of 26.0.0
 3. Asset pack files corrupted in upload pipeline
 4. Adapter package missing required metadata files
@@ -231,7 +231,7 @@ diff -r toolkit-26.0.0/export/ working-toolkit/export/
 3. Re-upload the asset pack
 4. If a beta toolkit trained it, retrain with 26.0.0. No toolkit exists for 27 and later, so fall back to the base model there
 
-**Time cost**: 1-4 hours depending on cause (re-export only) or weeks (retrain with 26.0.0).
+Only cause 2 needs a retrain; the others need a re-export or a re-upload.
 
 ---
 
@@ -265,8 +265,6 @@ If the key is absent, the entitlement is missing from the profile.
 2. Wait for Apple to grant (timeline varies)
 3. Regenerate provisioning profiles after the entitlement is granted
 4. Re-sign the build with the updated profile
-
-**Time cost**: Apple's review (hours to days) + minutes to re-sign.
 
 ---
 
@@ -315,7 +313,7 @@ Common missing pieces:
 Inspect training JSONL for assistant turns:
 
 ```bash
-jq -c '.messages[] | select(.role == "assistant" and .tool_calls != null)' train.jsonl | head -5
+jq -c '.[] | select(.role == "assistant" and .tool_calls != null)' train.jsonl | head -5
 ```
 
 Each match should have the full shape:
@@ -340,36 +338,32 @@ Each match should have the full shape:
 
 Regenerate training JSONL with complete tool-call schema (see `axiom-ai (skills/foundation-models-adapters-ref.md)` "Tool-calling schema extension"). Retrain. Re-evaluate. Re-export. Re-upload.
 
-**Time cost**: days (full retrain cycle).
-
 ---
 
 ### Pattern 7: Adapter Over-Consumes Context Window
 
 **Symptom**:
 
-Trivial user prompts (a few words) consume 30-90% of the 4096-token context window. Multi-turn conversations throw `LanguageModelSession.GenerationError.exceededContextWindowSize` after only 2-3 turns. (The 26-cycle spelling is correct here: the adapter runtime is obsoleted in 27.0, so an adapter-using app is on a 26.x floor, where `LanguageModelError` — iOS 27+ — is not available.)
+Trivial user prompts (a few words) consume a large share of the 4096-token context window (one developer reported about 90% after a single simple prompt). Multi-turn conversations throw `LanguageModelSession.GenerationError.exceededContextWindowSize` after only a few turns. (The 26-cycle spelling is correct here: the adapter runtime is obsoleted in 27.0, so an adapter-using app is on a 26.x floor, where `LanguageModelError` — iOS 27+ — is not available.)
 
 **Cause**:
 
-Training data used multi-paragraph system prompts. The adapter learns to expect verbose preamble at inference time and behaves as if it's present even when the runtime caller omits it. The internal tokenizer state effectively reserves space for the learned verbose context.
+Most likely, training data that used multi-paragraph system prompts: the adapter learns to expect verbose preamble at inference time and behaves as if it's present even when the runtime caller omits it. Apple hasn't documented the mechanism, so compare token use with and without the adapter before you retrain.
 
 **Diagnosis**:
 
 ```bash
 # Check system-message length distribution across training samples
-jq '.messages[] | select(.role == "system") | .content | length' train.jsonl | sort -n | uniq -c
+jq '.[] | select(.role == "system") | .content | length' train.jsonl | sort -n | uniq -c
 ```
 
-If median system-message length exceeds ~200 characters, this pattern is likely.
+If median system-message length exceeds ~200 characters (a rule of thumb, not an Apple limit), this pattern is likely.
 
 **Fix**:
 
-1. Rewrite training JSONL with short, consistent system messages (≤100 characters, ideally a single sentence)
+1. Rewrite training JSONL with short, consistent system messages (ideally a single sentence)
 2. Retrain
 3. Re-evaluate token efficiency: `Transcript` is a `RandomAccessCollection` of `Transcript.Entry` (iterate it directly — there is no `.entries` property). On iOS 26.4+ measure its size with `SystemLanguageModel.default.tokenCount(for: Array(transcript))` (`tokenCount(for:)` is a `SystemLanguageModel` method, not a `LanguageModelSession` one), which accepts `some Collection<Transcript.Entry>`; capture this for a representative single-turn baseline and compare against the previous adapter's measurements
-
-**Time cost**: days (dataset rewrite + retrain).
 
 ---
 
@@ -410,8 +404,6 @@ python -m examples.generate \
 2. If the adapter no longer meets the bar there, route that OS to the base-model fallback or a feature refusal
 
 Toolkit 26.0.0 is Apple's last release and is not compatible with 27 and later, so there is no newer toolkit to retrain against.
-
-**Time cost**: hours (re-run the eval, gate the feature).
 
 ---
 
@@ -458,7 +450,7 @@ pip install -r requirements.txt
 
 Training and evaluation can run on Linux GPU machines; **export must run on Apple Silicon Mac**.
 
-**Time cost**: 15-30 minutes (recreate environment, re-run export only — no retrain).
+Recreate the environment and re-run the export only; no retrain is needed.
 
 ---
 
@@ -490,7 +482,7 @@ macOS never reproduces because the limit excludes it — which is exactly why th
 - Remove any speculative/defensive recompilation. Recompile only when the adapter (and therefore its draft model) actually changes.
 - If the feature legitimately needs more than three distinct draft models per day (e.g. frequent adapter switching), reconsider whether a draft model is the right latency strategy for that flow — see `foundation-models-adapters.md` Pattern 5.
 
-**Time cost**: hours (add caching, remove redundant compilation). The 24-hour window resets on its own; no retrain or re-export needed.
+The 24-hour window resets on its own; no retrain or re-export needed.
 
 ---
 
@@ -510,18 +502,18 @@ These are not adapter-specific — they affect any `@Generable` usage. Apply the
 
 ## Quick Reference
 
-| Symptom | Cause | Pattern | Time to fix |
+| Symptom | Cause | Pattern | What the fix takes |
 |---------|-------|---------|-------------|
-| `compatibleAdapterNotFound` at runtime | No matching variant for current base-model | 1 | 10 min fallback (no retrain path past 26.0.0) |
-| `invalidAdapterName` at load | Hyphen in adapter name | 2 | 30 min re-export |
-| `invalidAsset` at load | Modified `export/` or corrupted pack | 3 | 1-4 hr re-export / weeks retrain |
+| `compatibleAdapterNotFound` at runtime | No matching variant for current base-model | 1 | Base-model fallback (no retrain path past 26.0.0) |
+| `invalidAdapterName` at load | Hyphen in adapter name | 2 | Re-export and re-upload |
+| `invalidAsset` at load | Modified `export/` or corrupted pack | 3 | Re-export, or retrain if a beta toolkit trained it |
 | Production-only load failure | Missing entitlement | 4 | Apple review + re-sign |
 | Background Assets download fails | See axiom-integration | 5 | Varies |
-| Tool calls don't fire from adapter | Training data missing `tool_calls` schema | 6 | Days (retrain) |
-| Trivial prompts eat context window | Verbose system prompts in training data | 7 | Days (rewrite + retrain) |
-| Accuracy drops after OS update | Silent base-model change (FB18924722) | 8 | Hours (re-eval, fall back) |
-| `coremltools.libmilstoragepython` missing | Python other than 3.11, or Linux export | 9 | 15-30 min |
-| Draft model stops speeding up inference (not macOS) | Draft-model compilation rate-limited (3/app/day); not cached | 10 | Hours (add caching) |
+| Tool calls don't fire from adapter | Training data missing `tool_calls` schema | 6 | Retrain |
+| Trivial prompts eat context window | Verbose system prompts in training data | 7 | Rewrite the training data and retrain |
+| Accuracy drops after OS update | Silent base-model change (FB18924722) | 8 | Re-run the eval, fall back |
+| `coremltools.libmilstoragepython` missing | Python other than 3.11, or Linux export | 9 | Recreate the environment, re-export |
+| Draft model stops speeding up inference (not macOS) | Draft-model compilation rate-limited (3/app/day); not cached | 10 | Add caching |
 | `@Generable` Playgrounds / recursive / undefined refs | General macro issues | foundation-models-diag.md 6a/6b/6c | See cross-ref |
 
 ---

@@ -17,7 +17,7 @@ Use when you're experiencing any of these:
 - `SystemLanguageModel.Adapter.AssetError.invalidAdapterName` at load (typically caused by a hyphen in the adapter name violating the runtime regex `/fmadapter-\w+-\w+/`)
 - `SystemLanguageModel.Adapter.AssetError.invalidAsset` (corrupted or schema-incompatible asset pack)
 - The trained adapter loads, but tool calls never fire even though the prompt clearly requires them (works on the base model, fails on the adapter)
-- Trivial user prompts consume 30-90% of the context window; multi-turn conversations exceed `exceededContextWindowSize` after 2-3 turns
+- Trivial user prompts consume a large share of the context window; multi-turn conversations exceed `exceededContextWindowSize` after a few turns
 - Adapter accuracy drops noticeably after an OS update that changes the system model (e.g., 26.3 → 26.4), with no code change
 - `ModuleNotFoundError: coremltools.libmilstoragepython` during `python -m export.export_fmadapter` on a developer Mac
 - A draft model stops speeding up inference after a few launches on iPhone, iPad or Vision Pro (never on macOS)
@@ -39,7 +39,7 @@ Questions developers ask that this diagnostic answers:
 
 ## Diagnostic Workflow
 
-The skill provides ten numbered diagnostic patterns, each with symptom, causes, diagnosis steps, fix, and a time-cost estimate.
+The skill provides ten numbered diagnostic patterns, each with symptom, causes, diagnosis steps, and fix.
 
 | # | Pattern | Headline cause |
 |---|---------|----------------|

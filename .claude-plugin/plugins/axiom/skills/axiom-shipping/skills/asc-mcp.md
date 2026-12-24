@@ -123,7 +123,7 @@ No `--workers` flag → all 35 workers, 502 tools, ~60K tokens of schema when th
 ```
 
 - **Step 0**: needs `build_uploads` in `--workers`; file path must be absolute. Or upload from Xcode or Xcode Cloud.
-- **Step 2**: processing typically takes 5–30 min, longer at peak → poll `builds_get_processing_status` (non-blocking). Missing encryption answer → `builds_update_encryption(build_id, uses_non_exempt_encryption: false)` or `ITSAppUsesNonExemptEncryption` in Info.plist. `builds_check_readiness` doesn't judge version-level submission readiness.
+- **Step 2**: Apple publishes no processing time → poll `builds_get_processing_status` (non-blocking), and contact Apple if it stays in processing for more than 24 hours. Missing encryption answer → `builds_update_encryption(build_id, uses_non_exempt_encryption: false)` or `ITSAppUsesNonExemptEncryption` in Info.plist. `builds_check_readiness` doesn't judge version-level submission readiness.
 - **Step 5**: `attachment_file_id` is rejected → `review_attachments_upload` after review details exist.
 - **Step 7**: wraps the Review Submissions API (create → add item → confirm). Partial failure returns `submission_id` + `recovery_tools` → `app_versions_cancel_review(review_submission_id)` before retrying. Cancel takes the submission ID, not the version ID.
 - **Step 8**: the version must be in `PENDING_DEVELOPER_RELEASE`. Without `confirm_version_string` the tool returns an error naming the exact string.
@@ -165,7 +165,7 @@ No `--workers` flag → all 35 workers, 502 tools, ~60K tokens of schema when th
 ```
 
 - One response per review; a new response replaces the old one (users see "Developer Response")
-- Respond to negative reviews within 24–48 hours, professionally, with specific help
+- Respond to negative reviews promptly, professionally, with specific help
 
 ## Workflow: TestFlight Feedback and Crash Triage
 
