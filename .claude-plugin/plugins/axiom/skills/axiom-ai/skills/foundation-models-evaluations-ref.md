@@ -278,7 +278,7 @@ public struct MetricsAggregator {
 }
 ```
 
-`custom(of:label:)` hands you `[Double]` — that metric's scores across all samples — and you return one number. This is the hook for any statistic the framework doesn't ship, notably **Cohen's kappa** for judge calibration.
+`custom(of:label:)` hands you `[Double]` — that metric's scores — and you return one number. It runs even when there are no scores: you get `[]`, and your return value is reported instead of `-1`. For `[]`, return a finite value that your gate rejects (`saveJSON` throws on infinity). This is the hook for any statistic the framework doesn't ship, notably **Cohen's kappa** for judge calibration.
 
 ```swift
 func aggregateMetrics(using aggregator: inout MetricsAggregator) {
@@ -457,14 +457,15 @@ extension Collection where Element == EvaluationResult {
 
 `saveJSON(to:)` takes a **directory** and returns the file URL it chose, naming the file `<evaluationID>-<resultID>.xcevalresult`. `loadJSON(from:)` takes a **file** URL and is static.
 
-⚠️ **JSON persistence is lossy, and the typed API traps on a reloaded result.** After `saveJSON` → `loadJSON` (or `init(jsonData:)` / `loadJSONLines`), *every* column comes back typed as `String`. Calling `aggregateValue(_:)`, `groupedSummary`, `detailed[metric:]`, or `detailed[someResultColumn]` on a reloaded result is an **uncatchable trap (SIGABRT)**, not a thrown error:
+⚠️ **JSON persistence is lossy, and some typed reads trap on a reloaded result.** After `saveJSON` → `loadJSON` (or `init(jsonData:)` / `loadJSONLines`) in Xcode 27.3, metric and aggregate columns keep their types, so `aggregateValue(_:)`, `groupedSummary`, and `detailed[metric:]` work. The input, response, expected and error columns come back as `String`, each cell holding the JSON text of the original value. Reading any column as the wrong type is an **uncatchable trap (SIGABRT)**, not a thrown error. `detailed[evaluation.inputColumn]` does it:
 
 ```
 Could not cast value of type 'TabularData.Column<Swift.String>' (0x…)
-                          to 'TabularData.Column<Evaluations.AggregateMetric>' (0x…).
+                          to 'TabularData.Column<Evaluations.ModelSample<Swift.String>>' (0x…).
 ```
 
-On a reloaded result, only `resultID`, `evaluationID`, `evaluationInfo`, `startTime`, `endTime`, `duration`, and `errors` are safe (`errors` loads as `.clean` from a file that carries no `runErrors`); cells must be read as `String` (each holds the JSON text of the original value). **The typed inspection API works only on the in-memory result returned by `run()`.** This looks like a beta defect — for now, do cross-run comparison in **Xcode's Compare view**, not by reloading persisted results in code.
+- **The error-column gate above always passes on a reloaded result**, even when samples failed, because those columns are no longer the types it asks for. Use `#expect(!result.errors.hasFailures)` (`errors` loads as `.clean` from a file that carries no `runErrors`).
+- Check `containsColumn(name, Type.self)` before you read any column. If a metric column isn't `Metric`, use the in-memory result from `run()` or **Xcode's Compare view**.
 
 ## Model-as-judge (open-ended output)
 

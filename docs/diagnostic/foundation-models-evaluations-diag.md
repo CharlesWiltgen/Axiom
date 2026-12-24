@@ -40,7 +40,7 @@ Use when you're experiencing:
 
 The mandatory first check asserts that no sample silently vanished (`SubjectInferenceError`) and no evaluator silently died (`EvaluatorErrors`), then confirms the number you're about to gate on isn't the framework's not-found sentinel. Only then does the score mean anything.
 
-From there the skill maps each symptom to a verified cause: samples laundered out of the denominator by a throwing subject, metric columns that look perfectly healthy but aggregate to nothing because a throw was recorded rather than raised, lossy JSON persistence that makes the typed API trap, a judge hiding in the middle of an odd-numbered scale, score vectors misaligned by excluded samples, and nondeterminism you can pin on the subject but that the evaluator API doesn't pin on the judge.
+From there the skill maps each symptom to a verified cause: samples laundered out of the denominator by a throwing subject, metric columns that look perfectly healthy but aggregate to nothing because a throw was recorded rather than raised, lossy JSON persistence that makes some typed reads trap, a judge hiding in the middle of an odd-numbered scale, score vectors misaligned by excluded samples, and nondeterminism you can pin on the subject but that the evaluator API doesn't pin on the judge.
 
 ## Related
 
