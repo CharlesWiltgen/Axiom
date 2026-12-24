@@ -60,13 +60,13 @@ await bgContext.perform {
 | Passing objects across threads | Thread-confinement violation | Pass objectID |
 | Fetching in view body | Repeated fetches | Use @FetchRequest |
 | No merge policy | A conflict makes the save fail | Set mergePolicy |
-| Simulator-only testing | Hides migration issues | Test on real device |
+| Testing only on a fresh install | The migration never runs | Install the new version over the old one |
 
 ## Migration Checklist
 
 **MANDATORY before shipping schema changes**:
 
-1. ✓ Test on REAL DEVICE (simulator hides issues)
+1. ✓ Use a copy of production data, and finish on a real device
 2. ✓ Install old version, create data
 3. ✓ Install new version over it
 4. ✓ Verify all data accessible

@@ -56,7 +56,7 @@ Use when you're experiencing:
 | No CollisionComponent on interactive entity | `entity.generateCollisionShapes(recursive: true)` |
 | Missing InputTargetComponent on visionOS | Add `InputTargetComponent()` |
 | Gesture on wrong view (not RealityView) | Attach `.gesture()` to `RealityView` |
-| No lighting in non-AR scene | Add `DirectionalLightComponent` |
+| Adding lights to fix a solid black model | Check `baseColor` and textures first; add `DirectionalLightComponent` only when the scene is too dark or flat |
 | Components/Systems not registered | Call `registerComponent()` / `registerSystem()` at launch |
 | Physics across different anchors | Put interacting entities under same anchor |
 | Soft shadows not appearing despite `lightSize` (iOS 27) | `Shadow.quality` must be `.medium` or `.high` — `.low` always renders hard shadows |
