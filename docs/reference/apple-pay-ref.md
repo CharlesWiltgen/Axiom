@@ -47,7 +47,7 @@ Questions developers ask that this reference answers:
 - **Payment token format** – JSON shape of `paymentData`, EC_v1 (AES-256-GCM) vs RSA_v1 (AES-128-GCM), 16-null-byte IV with no AAD, six-step verification and decryption sequence
 - **Decrypted payment-data shape** – `applicationPrimaryAccountNumber` (DPAN), `applicationExpirationDate`, `currencyCode`, `transactionAmount`, `paymentDataType`, multi-token `authenticationResponses`
 - **In-app sequence diagram** – the 17-step flow from button tap to result animation
-- **Apple Pay Later API** (WWDC23, US-only) – `PKPayLater.validate(amount:currency:)`, `PKPayLaterView`/`PayLaterView`, `applePayLaterAvailability`
+- **Apple Pay Later API** (Apple ended the service in June 2024; covered so you can recognize and remove it) – `PKPayLater.validate(amount:currency:)`, `PKPayLaterView`/`PayLaterView`, `applePayLaterAvailability`
 - **`ApplePayMerchandisingView`** (new in iOS 27, iOS and iPadOS only) – a separate pre-checkout view for Pay Later promotional information from payment partners, configured by amount, currency, merchant region and partner list; no region restriction is documented
 - **watchOS** – SwiftUI `PayWithApplePayButton` (legacy `WKInterfacePaymentButton`), no shipping picker, short summary items, no coupon or multi-token support
 - **visionOS** – the iOS payment-sheet API plus the required `presentationWindow(for:)` delegate method; Optic ID modality; `ApplePayMerchandisingView` unavailable

@@ -180,7 +180,7 @@ digraph background_assets {
 | `prefetch` | Starts during install, may continue after | Doesn't block install | First-session features beyond the first launch |
 | `onDemand` | Only when your code calls `ensureLocalAvailability(of:)` | None | Optional content, FM adapters, level packs |
 
-**For Foundation Models adapters**: use `onDemand`. An `essential` or `prefetch` adapter pack downloads on every device, including those whose system model can't load it, unless the extension's `shouldDownload(_:)` filters against `compatibleAdapterIdentifiers(name:)`.
+**For Foundation Models adapters**: use `onDemand`. An `essential` or `prefetch` adapter pack downloads on every device, including those whose system model can't load it, unless the extension's `shouldDownload(_:)` filters against `compatibleAdapterIdentifiers(name:)`. Package it with `xcrun ba-package foundation-models package`, not a hand-written manifest (`axiom-ai (skills/foundation-models-adapters-ref.md)`, Build-time).
 
 ---
 

@@ -440,7 +440,7 @@ public func receiveWithTLV() async throws {
 - Value: Actual message bytes
 
 #### Performance characteristics
-- Minimal overhead: 8 bytes per message (type + length)
+- Minimal overhead: 8 bytes per message by default (type + length). To talk to a non-Apple peer, or to use smaller fields, see TLV Framing in `network-framework-ref.md`
 - No manual parsing: Framework handles framing
 - Type-safe: Compiler catches message type errors
 

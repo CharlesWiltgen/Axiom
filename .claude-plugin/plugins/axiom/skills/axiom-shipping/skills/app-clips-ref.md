@@ -88,7 +88,7 @@ Capabilities an App Clip lacks or has only in limited form:
 - **No background execution** — no `BGTaskScheduler`, no Background Modes, no background URLSession, no background Bluetooth.
 - **Ephemeral notifications are opt-in** — set `NSAppClipRequestEphemeralUserNotification` to `true` in the `NSAppClip` Info.plist dictionary (default `NO`) for up to 8 hours per launch; for multi-day functionality you can explicitly request standard notification permission.
 - **No persistent identity** — device name and `identifierForVendor` both return an empty string.
-- **No ATT / SKAdNetwork** — no App Tracking Transparency, no attribution kit.
+- **No ATT / SKAdNetwork** — an App Clip can't request tracking authorization, and SKAdNetwork calls from its code have no effect. Apple's AdAttributionKit docs don't mention App Clips, so don't count on attribution from one; measure in the full app.
 - **Restricted frameworks** — App Intents, HealthKit, HomeKit, Contacts, EventKit, Core Motion, MediaPlayer, PhotoKit, Speech, Nearby Interaction, and others are unavailable at runtime; verify a framework's App Clip availability before depending on it.
 - **No standalone submission** — always submitted embedded in the full app.
 - **Not on the Home screen, not user-managed** — the system removes an App Clip after a period of inactivity, so its container is not durable storage.

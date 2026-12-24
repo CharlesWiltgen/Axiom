@@ -26,7 +26,7 @@ Three widely used participating PSPs — Apple's `/tap-to-pay/regions` page list
 | PSP | Region availability | SDK / framework | Capability flag |
 |-----|---------------------|-----------------|------------------|
 | **Stripe Terminal** | US, UK, Australia, Canada, FR, IT, NL, DE, CZ, IE, FI, ES, NZ + more | Stripe Terminal SDK (iOS) | Tap to Pay enabled on Stripe account, processor-side certification |
-| **Adyen** | US, UK, AU, CA, EU markets | Adyen Mobile SDK iOS | Tap to Pay license added to Adyen merchant account |
+| **Adyen** | US, UK, AU, CA, EU markets | Adyen's Mobile solution for iOS (docs.adyen.com/point-of-sale/mobile-ios) | Contract addendum and pricing through your Adyen contact; Adyen has you request Apple's entitlement separately for TEST and LIVE |
 | **Square** | US, UK, IE + more | Square Mobile Payments SDK | Tap to Pay capability enabled on Square seller account |
 
 **Each PSP's SDK runs on top of ProximityReader** (or wraps it). You typically choose one PSP, get their SDK working with their backend, and let them handle the certification details for the regions they cover. Multi-PSP setups are unusual and add operational complexity (separate token issuance, separate failure paths).
@@ -42,7 +42,7 @@ PSP-side onboarding usually requires:
 
 ## Entitlement Workflow — Quinn the Eskimo's Mental Model
 
-Tap to Pay's entitlement is a **managed capability** — not a regular Xcode-pickable capability. The mental model is documented authoritatively by Apple DTS engineer Quinn the Eskimo's "Determining if an entitlement is real" forum post: managed capabilities are gated by Apple-side review and don't appear in Xcode's capability picker.
+Tap to Pay's entitlement is a **managed capability**: Apple has to approve it. Until then it isn't offered in Xcode's Signing & Capabilities tab; once granted, you can add it there or on the App ID. If a key you found in a blog post or in generated code never becomes available, it may not exist: Apple DTS engineer Quinn the Eskimo's "Determining if an entitlement is real" forum post shows how to check. The only real key here is `com.apple.developer.proximity-reader.payment.acceptance`; `com.apple.developer.proximity-reader.tap-to-pay` is not an entitlement.
 
 | Step | Owner | What |
 |------|-------|------|
@@ -53,22 +53,22 @@ Tap to Pay's entitlement is a **managed capability** — not a regular Xcode-pic
 | 5. Generate / refresh provisioning profile | Developer | New profile required; auto-managed signing handles this |
 | 6. Add `com.apple.developer.proximity-reader.payment.acceptance = true` to entitlements file | Developer | XML Boolean key in `your_project.entitlements` |
 | 7. Build, test on device | Developer | Cannot test in Simulator |
-| 8. **Re-request distribution entitlement** | Org Account Holder | Reply to the original email — TestFlight + App Store submission requires the *distribution* entitlement, separate from dev |
+| 8. **Re-request distribution entitlement** | Org Account Holder | Reply to the original email — TestFlight + App Store submission requires the *distribution* entitlement, separate from dev. Have videos ready of the new-user, existing-user and checkout flows, filmed with a second device because the Tap to Pay screens don't show in a screen recording; payment providers say Apple asks for them |
 | 9. Submit for App Review | Developer | App Review checks Tap to Pay flow against HIG + marketing guidelines |
 
 ### Common entitlement failure: "Submitted" with no response
 
-A persistent forum-corpus pattern: the Tap to Pay entitlement request sits in "Submitted" status for weeks with no email or response. This is a known issue in Apple's intake flow. Resolution path:
+Developers report requests that sit in "Submitted" for weeks. Apple publishes no turnaround time; Adyen tells its merchants that approval for live use can take up to several weeks. What to do:
 
-1. Wait 7 business days
-2. Open an Apple Developer Support case (not a Feedback Assistant ticket — the support case)
-3. Reference the original request submission date and the entitlement key
+1. Check the status: Certificates, Identifiers & Profiles → Identifiers → your App ID → **Capability Requests**
+2. Reply to Apple's confirmation email and ask for the status. If that email never came, submit the request again (Apple DTS advice on the forums)
+3. Still nothing: open an Apple Developer Support case with the request date, Team ID, bundle ID and entitlement key.
 
-There is no self-service path to escalate. Plan your release timeline with this delay buffer.
+Request it at the start of the project, and don't promise a release date that depends on it.
 
-### Extension bundles need separate requests
+### Extensions have their own App ID
 
-If your app uses extensions (widgets, Siri intents, etc.) that also need Tap to Pay, **each extension bundle requires a separate entitlement request**. Main app approval doesn't extend. This is undocumented and surprises teams late in development.
+If your app uses extensions (widgets, Siri intents, etc.) that also need Tap to Pay, don't assume the main app's approval covers them. Each extension signs with its own App ID, and Apple approves managed capabilities for an App ID or for the whole team. Name every bundle ID in the request, then check that the capability appears on each App ID.
 
 ## Configure Xcode
 
@@ -213,7 +213,7 @@ The system displays its own success / failure animation. Your app shows the post
 | **Result display** | Wait for PSP authorization (can take seconds); show clear success / failure UI |
 | **Decline reasons** | Display PSP-provided reason ("insufficient funds", "fraud suspicion", "wrong PIN") in plain language |
 | **SCA PIN request** | In SCA regions the issuing bank can request a PIN after receiving the transaction; show PIN entry (`capturePIN(using:cardReaderTransactionID:)`) instead of the result |
-| **Offline PIN markets** | Markets requiring offline PIN entry (UK, parts of EU) need PSP fallback to a payment-link or chip-card path |
+| **Offline PIN markets** | Some cards accept a PIN only through a chip reader, so the read is declined (Stripe reports `offline_pin_required`; it names the UK, Canada and Finland). Ask for another card or a phone wallet, or send a payment link; some PSPs add a PIN fallback |
 
 ## Non-Payment Uses
 
@@ -227,7 +227,7 @@ Use `session.readPaymentCard(_:)` with a `PaymentCardVerificationRequest(currenc
 - Look up a previous purchase by card identifier (refund without receipt)
 - Verify a card matches a saved one (refund verification)
 
-This bills as a non-payment read; PSP charges differ.
+Ask your PSP whether and how it charges for reads without a payment.
 
 ### Loyalty / NFC pass reads from Wallet
 
@@ -241,7 +241,7 @@ For the loyalty pass schema (`pass.json` `nfc` block), see `wallet-passes.md` §
 
 ### HIG: never label non-payment actions "Tap to Pay"
 
-> Use generic labels — **"Look Up"**, **"Verify"**, **"Refund"**, **"Store Card"** — for non-payment uses. **Never label non-payment actions as "Tap to Pay" — that's an HIG violation and a known App Review rejection trigger.**
+> Use generic labels — **"Look Up"**, **"Verify"**, **"Refund"**, **"Store Card"** — for non-payment uses. **Never label non-payment actions as "Tap to Pay"**: the HIG forbids it, and App Review checks Tap to Pay flows against the HIG.
 
 ## Tap to Present ID (WWDC23) — Brief Cross-Reference
 
@@ -265,10 +265,10 @@ These rules apply to App Store listings, in-app onboarding, and external marketi
 
 | Anti-Pattern | Why it fails | Fix |
 |--------------|--------------|-----|
-| Treating ProximityReader entitlement like a regular capability | Won't appear in Xcode's capability picker; managed-only | Submit Tap to Pay request form, wait for approval, then add via Additional Capabilities |
+| Treating ProximityReader entitlement like a regular capability | Not offered in Xcode until Apple approves it | Submit Tap to Pay request form, wait for approval, then add it in Signing & Capabilities or on the App ID |
 | Skipping `prepare()` on app foregrounding | The session ended when the app went to the background | Call `prepare(using:)` in `scenePhase == .active` |
 | Building a custom "tap your card here" UI | System provides this UI; custom violates HIG and App Review | Let `readPaymentCard(_:)` present the system sheet |
-| Using "Tap to Pay" label for refund / lookup actions | HIG violation, rejection trigger | Use generic labels (Look Up, Verify, Refund, Store Card) |
+| Using "Tap to Pay" label for refund / lookup actions | HIG violation | Use generic labels (Look Up, Verify, Refund, Store Card) |
 | Including the Apple logo in the Tap to Pay button | HIG violation | Plain text label or wave-3-right icon, no logo |
 | Roll-your-own T&C sheet | The system T&C is the only Apple-approved acceptance flow | Use `linkAccount(using:)` |
 | Hard-coding PSP-specific UI assumptions | Couples to one PSP; breaks if you switch | Use ProximityReader events; PSP SDK overlays sit on top |
@@ -295,7 +295,7 @@ These rules apply to App Store listings, in-app onboarding, and external marketi
 - [ ] Provisioning profile refreshed
 - [ ] `.entitlements` file contains `com.apple.developer.proximity-reader.payment.acceptance = true`
 - [ ] **Distribution entitlement re-requested** before TestFlight or App Store submission
-- [ ] Each extension bundle has its own entitlement request submitted
+- [ ] Any extension that reads cards is named in the request, and its App ID shows the capability
 
 ## HIG-Compliance Checklist
 

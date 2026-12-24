@@ -96,7 +96,7 @@ When the breakpoint fires, print the constraint UIKit is about to break (`$arg1`
 ```text
 (lldb) po $arg1
 (lldb) po $arg2
-(lldb) expr ((UIView *)0x7f8b9c4...).backgroundColor = [UIColor redColor]
+(lldb) expr -l objc -- (void)[(UIView *)0x7f8b9c4... setBackgroundColor:[UIColor redColor]]
 (lldb) continue
 ```
 

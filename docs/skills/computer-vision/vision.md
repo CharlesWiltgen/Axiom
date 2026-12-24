@@ -43,7 +43,7 @@ Questions you can ask your assistant that will draw from this skill:
 
 ### Setting Up
 - Running Vision off the main thread, because requests can block it long enough to freeze your interface
-- `VNImageRequestHandler` for single images and per-frame requests, `VNSequenceRequestHandler` for stateful and tracking requests across video frames
+- `VNImageRequestHandler` for single images and per-frame requests, `VNSequenceRequestHandler` for tracking across video frames, and why a stateful request must be reused rather than recreated
 
 ### Patterns
 - Subject lifting with VisionKit, instance masks, tap-to-select, and excluding a hand from an object

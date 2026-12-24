@@ -122,8 +122,11 @@ Create or edit `.vscode/mcp.json`:
 ### Gemini CLI
 
 ```bash
-gemini mcp add xcode -- xcrun mcpbridge
+gemini mcp add xcode xcrun mcpbridge          # this project
+gemini mcp add -s user xcode xcrun mcpbridge  # all projects
 ```
+
+No `--` before `xcrun`, unlike the `claude` and `codex` commands: Gemini CLI rejects it (`Not enough non-option arguments`).
 
 ## Step 3: Verify Connection
 
@@ -360,8 +363,9 @@ Agents you launch *in* Xcode — the coding assistant, or one started with `run-
 ```
 ~/Library/Developer/Xcode/CodingAssistant/ClaudeAgentConfig   # Claude
 ~/Library/Developer/Xcode/CodingAssistant/codex               # Codex
-~/Library/Developer/Xcode/CodingAssistant/gemini              # Gemini
 ```
+
+For Gemini, look for the folder before writing to it: Apple's page listed `CodingAssistant/gemini` in June 2026 and no longer does.
 
 **Permissions** — Intelligence settings → **Agents → Permissions**. Add command-line tools under *Allowed Commands*; revoke tools under *Allowed Tools*. Anything you previously granted in the coding assistant appears here.
 

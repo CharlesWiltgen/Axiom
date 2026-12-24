@@ -318,7 +318,10 @@ For zip distribution: staple the `.app` first, then create the zip with `ditto`.
 
 Skip Apple's `killall trustd` / `/Library/Keychains/crls/valid.sqlite3` workaround: it applies only to error -68 on macOS 10.13. See the `stapler` man page for exit codes.
 
-If stapling reports error 65, see Quinn's "Resolving Error 65 When Stapling" forum post.
+If stapling fails with error 65, run `xcrun stapler staple -v <item>` and read which of two common problems it reports (Apple DTS, "Resolving Error 65 When Stapling"):
+
+- **No ticket for this file** (`Record not found`, `Could not find base64 encoded ticket`): the file isn't the one that was notarized. In `xcrun notarytool log <submission-id>`, `status` must be `Accepted`, `sha256` must match `shasum -a 256` of the file being stapled, and the item's `CDHash` from `codesign -d -vvv <item>` must appear in `ticketContents`. Re-signing or rebuilding after notarization changes the hash: staple exactly what you submitted, or notarize again.
+- **Ticket found but not valid** (`Could not validate ticket`): usually this Mac has custom trust settings on an Apple certificate, even "Always Trust". `security dump-trust-settings` and `security dump-trust-settings -d` list them; in Keychain Access, set the Apple root and intermediate certificates back to "Use System Defaults".
 
 ---
 

@@ -30,7 +30,6 @@ export const CURSOR_INVOCATION_REWRITES: ReadonlyArray<[RegExp, string]> = [
   [/\blaunch (this|that|each|the) agent\b/g, "delegate to $1 subagent"],
   [/\bLaunch (that|each) agent\b/g, "Delegate to $1 subagent"],
   [/\bauditors were launched\b/gi, "auditors were delegated to"],
-  [/\bAskUserQuestion tool\b/g, "ask the user directly"],
   // Cursor documents no Skill tool (cursor.com/docs/agent/tools); skills load by reading files.
   [/\b(?:using|via|with) the Skill tool\b/g, "by reading its `SKILL.md`"],
 ];

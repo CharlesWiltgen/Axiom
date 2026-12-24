@@ -44,7 +44,7 @@ The skill organizes failure modes by symptom branch. Each branch covers the full
 | No payment sheet appears | Capability not enabled, profile stale, domain not verified, third-party browser using CSS button instead of JS SDK |
 | Web merchant validation fails | Domain not verified, wrong cert type (Merchant Identity vs Payment Processing), cert expired, validation called from browser, session inspected/modified, sandbox vs production endpoint mismatch |
 | PSP rejects post-auth | Wrong CSR uploaded for Payment Processing Cert, cert not activated after creation (the two-stage workflow's second stage skipped), production vs sandbox key mismatch, `applicationData` hash doesn't match |
-| Tap to Pay entitlement stuck | Org vs individual account, distribution entitlement not re-requested, per-extension request missing, region mismatch; 7-business-day rule before opening an Apple Developer Support case |
+| Tap to Pay entitlement stuck | Org vs individual account, distribution entitlement not re-requested, extension App ID without the capability, region mismatch; checking the request's status, then replying to Apple's email, then a Developer Support case |
 | Tap to Pay never `readyForTap` | `prepare()` not called on foreground (check first), PSP token expired, reader created but events stream never emits |
 | Wallet pass won't import | Missing, wrong or expired WWDR Intermediate cert, manifest missing files, identifier mismatch, team mismatch, `.DS_Store` in bundle, expired cert, PEM/p12/DER format confusion, dates not ISO 8601 |
 | Pass updates don't arrive | Malformed `webServiceURL`, token shorter than 16 chars, APNs cert confusion (use the Pass Type ID Cert, not a separate one), wrong push topic, updated pass not re-signed |

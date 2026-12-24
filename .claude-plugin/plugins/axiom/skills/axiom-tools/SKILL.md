@@ -122,7 +122,7 @@ Examples:
 
 ## Backward Compatibility
 
-- Direct skill invocation still works: `/skill axiom-concurrency`
+- `/skill axiom-concurrency` in these pages means: load that skill by name, however your harness does it
 - Commands work unchanged: `/axiom:fix-build`, `/axiom:audit accessibility`
 - Agents work via routing or direct command invocation
 
@@ -131,7 +131,7 @@ Examples:
 Skip Axiom skills for:
 - Non-iOS/Swift projects (Android, web, backend)
 - Generic programming questions unrelated to Apple platforms
-- Questions about Claude Code itself (use claude-code-guide skill)
+- Questions about Claude Code itself (in Claude Code, use the `claude-code-guide` agent)
 
 But when in doubt for iOS/Swift work: **check first, decide later.**
 <!-- AXIOM_SESSION_START_END -->

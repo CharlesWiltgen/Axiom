@@ -34,7 +34,7 @@ Real questions developers ask that this skill answers:
 
 - **Decision discipline** – the rules for when adapter training is justified vs. when rungs 1-4 of the Approach Triage will solve the problem at a fraction of the cost
 - **Maintenance-contract framing** – the initial training, four-axis eval per retrain on new data, per-locale eval, Background Assets integration, and a funded base-model fallback or feature-refusal path, because toolkit 26.0.0 is the last and no adapter can be retrained for 27
-- **Hardware and entitlements** – 32 GB Apple Silicon Mac or Linux GPU; Python 3.11 (Apple's setup uses 3.11); Apple Developer Program for toolkit; `com.apple.developer.foundation-model-adapter` entitlement for deployment
+- **Hardware and entitlements** – 32 GB Apple Silicon Mac or Linux GPU; Python 3.11 or 3.12; Apple Developer Program for toolkit; `com.apple.developer.foundation-model-adapter` entitlement for deployment
 - **Fallback strategy** – base-model fallback vs feature refusal wherever the adapter doesn't load; rejection of an adapter with neither
 - **Dataset construction discipline** – sample volumes (100-1k basic, 5k+ complex); short consistent system messages; no verbose preambles
 - **Four-axis eval requirement** – quantitative, human grading, larger-model grading, safety; PFIGSCJK locale grouping (Portuguese, French, Italian, German, Spanish, Chinese-Simplified, Japanese, Korean)
@@ -46,7 +46,7 @@ Real questions developers ask that this skill answers:
 
 - [Foundation Models](foundation-models) – base framework; work the Approach Triage (rungs 1-4) here before reaching for adapter training
 - [Foundation Models Adapters Reference](/reference/foundation-models-adapters-ref) – toolkit setup, dataset JSONL schema, training/eval/export CLIs, full `SystemLanguageModel.Adapter` API, `AssetError` cases, compatibility matrix, entitlement flow
-- [Foundation Models Adapters Diagnostics](/diagnostic/foundation-models-adapters-diag) – adapter-specific failure modes (`compatibleAdapterNotFound`, hyphen-name regex violation, tool calls silent from adapter, context-window over-consumption, accuracy drops after OS update, `coremltools.libmilstoragepython` missing)
-- [Background Assets](background-assets) – delivery half: Apple-hosted vs server-hosted asset packs, `xcrun ba-package`, the `onDemand` policy adapters require
+- [Foundation Models Adapters Diagnostics](/diagnostic/foundation-models-adapters-diag) – adapter-specific failure modes (`compatibleAdapterNotFound`, unsupported hyphen in the adapter name, tool calls silent from adapter, context-window over-consumption, accuracy drops after OS update, `coremltools.libmilstoragepython` missing)
+- [Background Assets](background-assets) – delivery half: Apple-hosted vs server-hosted asset packs, `xcrun ba-package`, and why adapters use the `onDemand` policy
 - [Foundation Models](foundation-models) Approach Triage section — the deflection ladder developers should work through before deciding to train
 - [foundation-models-auditor agent](/agents/foundation-models-auditor) – automated scanning for Foundation Models anti-patterns

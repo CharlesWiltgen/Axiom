@@ -789,7 +789,7 @@ All 17 cases, with the four the table below expands in bold:
 ```swift
 public enum SystemLanguageModel.Adapter.AssetError: Error, LocalizedError, Sendable {
     case compatibleAdapterNotFound(_:)  // No adapter variant matches current base model
-    case invalidAdapterName(_:)          // Adapter name violates the /fmadapter-\w+-\w+/ regex
+    case invalidAdapterName(_:)          // Adapter name has an unsupported character (use letters, digits, underscores)
     case invalidAsset(_:)                // Asset pack files are malformed
 }
 ```
@@ -802,7 +802,7 @@ The `AssetError` cases each carry a `Context` value; check `errorDescription` fo
 
 ### xcrun ba-package
 
-Authors and packages asset packs. Ships with Xcode on macOS; Apple also offers Managed Background Assets Developer Tools for Linux, which don't support localized packs.
+Authors and packages asset packs. Ships with Xcode on macOS; Apple also offers Managed Background Assets Developer Tools for Linux, which don't support localized packs, and announced a Windows version at WWDC 2025 (look on the developer site's Downloads page). For a Foundation Models adapter, use `xcrun ba-package foundation-models package` (see `axiom-ai (skills/foundation-models-adapters-ref.md)`).
 
 ```bash
 # Generate a manifest template

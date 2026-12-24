@@ -380,8 +380,9 @@ You want the model to do task X better.
         base-model fallback or a feature refusal
       - Custom evaluation methodology required (quantitative metrics +
         human or larger-model grading + safety eval, locale-specific)
-      - Apple Developer Program toolkit download + entitlement request
-        for deployment
+      - A copy of toolkit 26.0.0 (Apple's download page now redirects
+        away; confirm you can get it) + entitlement request for
+        deployment
       → Do not start here. Verify steps 1-4 first. Adapter training
         is the highest-cost, lowest-iteration-velocity option in this
         ladder. When you've genuinely reached this rung, see
@@ -862,7 +863,7 @@ for i in 1...100 {
 
 **Exact sizing for Instructions** (iOS 26.4+): `try await SystemLanguageModel.default.tokenCount(for: instructions)`. Use this before composing a session so verbose instructions don't silently consume the budget.
 
-**Estimation fallback** for prompts, transcripts, and pre-26.4 targets: ~3 characters per token in English; more for PFIGSCJK languages. See `axiom-ai (skills/foundation-models-ref.md)` "Token Sizing and Context Size".
+**Estimation fallback** for prompts, transcripts, and pre-26.4 targets: 3–4 characters per token in English and other Latin-alphabet languages, about 1 in Chinese, Japanese and Korean. See `axiom-ai (skills/foundation-models-ref.md)` "Token Sizing and Context Size".
 
 **Rough calculation** (English, ~3 characters per token):
 - 4K window ≈ 12,000 characters, or 2,000-3,000 words total

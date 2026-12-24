@@ -35,8 +35,8 @@ Real questions developers ask that this skill answers:
 
 - **What Tap to Pay actually is** – supported payment types (contactless card, Apple Pay, other digital wallets, NFC loyalty passes), hardware floor (iPhone XS+), region gating
 - **The PSP-onboarding reality** – three widely used participating PSPs (Apple lists many more per region), the per-region certification and account-flag requirements, the in-writing PSP confirmation rule before spending engineering time; the PSP must be Level 3 certified, and Tap to Pay follows the PCI MPoC standard
-- **Managed-entitlement workflow** – the nine-step flow from request form to App Review, the Quinn-the-Eskimo mental model for managed capabilities, dev vs distribution entitlement (each requested separately), per-extension-bundle requests
-- **"Submitted" stuck pattern** – the 7-business-day escalation rule and the Apple Developer Support case path (not Feedback Assistant)
+- **Managed-entitlement workflow** – the nine-step flow from request form to App Review, the Quinn-the-Eskimo mental model for managed capabilities, dev vs distribution entitlement (each requested separately), checking that each extension's App ID has the capability
+- **"Submitted" stuck pattern** – where to see the request's status, and how to escalate to Apple Developer Support
 - **Merchant onboarding flow** – `isSupported`, `isAccountLinked`, `linkAccount(using:)`, `relinkAccount(using:)`; the PSP-issued token at runtime; never roll your own T&C sheet
 - **HIG: always offer the button** – even during configuration, with determinate or indeterminate progress; never hide the button while configuration is in progress
 - **PaymentCardReader lifecycle** – `prepare(using:)` on launch AND on every foregrounding (the most-violated invariant); `events` async stream observation; `returnReadResultImmediately` to get the result before the checkmark animation finishes

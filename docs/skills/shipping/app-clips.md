@@ -49,7 +49,7 @@ The App Clip bundle ID uses the full app's bundle ID as its prefix (Xcode's temp
 
 ### App Clip links need a correct AASA
 
-Add an `appclips:` Associated Domain and serve an `apple-app-site-association` file with an `appclips` key. The system verifies this file before it permits an invocation from your website, so a 404 or redirect here is one reason "the link does nothing".
+Add an `appclips:` Associated Domain and serve an `apple-app-site-association` file with an `appclips` key. The system verifies this file before it permits an invocation from your website, so a 404 or redirect here is one reason "the link does nothing". In App Store Connect, **View Status** and then **Load Debug Status** show whether Apple could validate your domain.
 
 ### Plan for no persistent identity
 

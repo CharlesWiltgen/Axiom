@@ -96,7 +96,7 @@ struct ProductDetailView: View {
 
 ## The Five Performance Rules
 
-Slow previews are a tax on every iteration of every view. The rules below are how heavy preview users (per community signal from r/SwiftUI/1ta4qq5, May 2026) survive.
+Slow previews are a tax on every iteration of every view. The rules below keep them fast.
 
 ### Rule 1: Isolate UI in a Swift Package
 

@@ -681,7 +681,7 @@ curl -v \
 | `No signing certificate "…" found` (Xcode) | No valid identity of that type in keychain | Import cert or check expiration |
 | `no identity found` (codesign) | No keychain in the search list has a matching identity | Import cert, or add its keychain to the search list |
 | `ambiguous (matches ...)` | Multiple matching identities | Specify full identity name or SHA-1 hash |
-| `a sealed resource is missing or invalid` | Modified resources after signing | Re-sign after all modifications |
+| `a sealed resource is missing or invalid` | A file changed after its bundle was signed. Xcode signs embedded frameworks when it copies them, so a later Run Script phase that edits one breaks it, and the build still succeeds. It signs the app after all build phases, but an incremental build can re-run a script without signing the app again: a script that writes a new value into the app each time (a timestamp, a commit hash) passes a clean build and breaks the next one. A scheme post-action or a CI step after the build breaks the app's own seal | The error names the file. Move the change into the framework's own target, or re-sign the framework in that script, then let Xcode sign the app. For a script that writes into the app, have it write its own file and list that file under the phase's Output Files, so Xcode signs again when it changes |
 | `invalid signature (code or signature have been modified)` | Binary tampered post-signing | Re-sign or rebuild |
 
 ### ITMS (App Store Upload) Errors

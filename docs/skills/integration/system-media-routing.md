@@ -9,8 +9,8 @@ apple_platforms: iOS 27+
 
 `import AVSystemRouting` is a new iOS 27 framework (iOS only — no macOS/visionOS/tvOS/watchOS/Mac Catalyst) that lets a media app route playback to **non-AirPlay system routes** — third-party casting targets such as Google Cast / Chromecast and DLNA — surfaced in the same system route picker and Control Center as AirPlay. Instead of bundling a per-vendor cast SDK, your app adopts one Apple API and drives playback through a uniform interface.
 
-::: warning Availability is narrow and in flux
-Reportedly driven by the EU Digital Markets Act, this capability is **likely region-gated (EU)**. Treat third-party routes as *may or may not be present*: always `#available`-gate and keep your existing AirPlay / in-app cast path as the fallback.
+::: warning Routes depend on the vendor
+A third-party route exists only where the vendor's media device extension is installed. Treat these routes as *may or may not be present*: always `#available`-gate, check `supportedExtensionAvailable` at runtime, and keep your existing AirPlay / in-app cast path as the fallback. Apple's documentation states no region limit, though press reports before iOS 27 was announced said the feature might be limited to the EU.
 :::
 
 ## When to Use

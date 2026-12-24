@@ -513,7 +513,7 @@ The container directories all exist — `Documents/`, `Library/Application Suppo
 
 | Directory | tvOS Behavior |
 |-----------|--------------|
-| Documents | Exists, but is not a persistence guarantee — treat as purgeable |
+| Documents | Exists, but don't use it: Apple says uses of `.documentDirectory` fail with a runtime error on tvOS (WWDC 2023) and to use Caches |
 | Application Support | Exists, but you must create it and it is not a persistence guarantee |
 | Caches | May be deleted when space is low and the app is not running |
 | tmp | May be deleted when the app is not running |

@@ -13,7 +13,7 @@ Before running a build or test, read `axiom-build` for axbuild capture and the s
 
 ## Step 1: Ask Questions
 
-Use the AskUserQuestion tool to gather context:
+Ask with your harness's question tool if it has one; otherwise ask in plain text, one question at a time:
 
 ### Question 1: Current Focus
 

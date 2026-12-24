@@ -461,7 +461,7 @@ scene.rootNode.addChildNode(batch.flattenedClone())
 geometry.levelsOfDetail = [SCNLevelOfDetail(geometry: lowPoly, screenSpaceRadius: 20)]
 ```
 
-**Rule**: If >50 static objects, identical or not, flatten them with `SCNNode.flattenedClone()` to reduce draw calls; use SCNParticleSystem for particle-like effects.
+**Rule of thumb**: past about 50 static objects, identical or not, or whenever the draw-call count in `showsStatistics` is high, flatten them with `SCNNode.flattenedClone()` to reduce draw calls; use SCNParticleSystem for particle-like effects.
 
 ---
 
@@ -484,7 +484,7 @@ Should you migrate to RealityKit?
 │   └─ YES, but needs new features → Migrate incrementally (new features in RealityKit).
 │
 ├─ Is performance a concern?
-│   └─ YES → RealityKit is optimized for Apple Silicon with Metal-first rendering.
+│   └─ YES → Profile first. Fix draw calls, geometry and texture size in SceneKit if those are the cause. Migrate if they aren't: SceneKit is in maintenance mode and gets no more optimizations.
 │
 └─ Is the app in maintenance mode?
     └─ YES → Keep SceneKit until critical. Critical bug fixes will continue.
