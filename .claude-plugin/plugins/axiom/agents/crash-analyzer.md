@@ -47,7 +47,7 @@ The exit code narrows the triage path:
 | Exit | Meaning | Next step |
 |---|---|---|
 | 0 | All images matched | Read `pattern_tag`; go straight to fix guidance |
-| 1 | Usage error, a hang report (`"error":"hang_report"`), or a non-fatal EXC_RESOURCE report (`"error":"non_fatal_resource"`) on stdout | Check the `error` key: route hangs to hang-diagnostics and CPU/wakeups warnings to `axiom-performance`; otherwise fix the invocation (MCP-only clients: `axsym failed (exit 1): timed out…` is the server's time limit, not a usage error; treat it as exit 6, retrying with `dsymPaths` and `noDefaults: true` when you know where the dSYMs live, else `noDefaults: true`) |
+| 1 | Usage error, a memory-kill report (`"error":"jetsam_report"`), or a non-fatal EXC_RESOURCE report (`"error":"non_fatal_resource"`) on stdout | Check the `error` key: route `jetsam_report` as described under Memory-kill reports below, and CPU/wakeups warnings to `axiom-performance`; otherwise fix the invocation (MCP-only clients: `axsym failed (exit 1): timed out…` is the server's time limit, not a usage error; treat it as exit 6, retrying with `dsymPaths` and `noDefaults: true` when you know where the dSYMs live, else `noDefaults: true`) |
 | 2 | Main dSYM missing, input not found/unreadable, or unsupported input (`"error":"unsupported_format"` or `"empty_bundle"` on stdout) | Check the `error` key first; for a missing dSYM, locate the archive or set `AXSYM_DSYM_PATHS` to where it lives (MCP-only clients: `axiom_axsym_crash` with `file` and `dsymPaths`) |
 | 3 | Main UUID mismatch | Different build than the archive on disk — `axsym find-dsym <uuid>` (MCP-only clients: `axiom_axsym_find_dsym` with `uuid`) |
 | 4 | Main arch mismatch | Pass `--arch` (MCP-only clients: `arch`) to `axsym find-dsym` (arm64 vs arm64e) |
@@ -60,7 +60,7 @@ The exit code narrows the triage path:
 **Stdin.** Both `crash` and `anonymize` accept `-` as the file argument to read from stdin — useful when the user pastes a crash inline (save to a tmp file or pipe directly).
 MCP-only clients: there is no stdin; save pasted crash text to a file and pass its absolute path as `file`.
 
-**Hang rejection.** `crash` exits 1 and writes `{"tool":"axsym","version":"...","error":"hang_report","message":"...","input":"...","routing":"..."}` to stdout when the input is a hang (`bug_type=298`). Watch for the `"error":"hang_report"` key on stdout, not a stderr message — and redirect the user to hang-diagnostics instead of proceeding.
+**Memory-kill reports.** On Apple's JetsamEvent `.ips` (`bug_type=298`), `crash` exits 1 and writes `"error":"jetsam_report"` to stdout, not stderr, with a `jetsam` object. `jetsam.killed` lists each process the system ended. If the app or one of its extensions is there, report its `reason` and whichever of `memory_bytes` and `peak_memory_bytes` it has. For `per-process-limit` (its own limit) or `vm-pageshortage` (system pressure), redirect to memory-debugging; `vnode-limit` and `fc-thrashing` are system-wide file shortages the app may not have caused; `highwater` is a system process over its expected memory; `jettisoned` gives no specific reason. If it isn't there, this event didn't end the app: say so and look for its crash report. If `killed` is missing, the process list couldn't be read: conclude nothing and ask for the whole file.
 
 If axsym is still absent and no `axiom_axsym_crash` MCP tool is available (older Axiom install): fall back to legacy manual parsing. Note to user: "axsym not found — using legacy parsing." Read the `.ips` JSON, extract `exception.type`, `exception.subtype`, `termination.code`, and crashed-thread frames by hand, then classify using the pattern table below.
 
@@ -85,7 +85,7 @@ If axsym is still absent and no `axiom_axsym_crash` MCP tool is available (older
 | `background_task_expired` | Despite the tag name, 0xBAADCA11: the app didn't report a CallKit call in response to a PushKit VoIP push | Find the PushKit delegate path that returns without calling `CXProvider.reportNewIncomingCall` (or LiveCommunicationKit's `reportNewIncomingConversation`); with the metadata delegate (from 26.4; `didReceiveIncomingVoIPPushWith:metadata:`), only pushes whose `mustReport` is true need a call |
 | `data_protection_violation` | File or SQLite lock held across suspension (0xdead10cc) | Release locks before suspension: request background time for the write (`beginBackgroundTask`), or for GRDB set `observesSuspensionNotifications` |
 | `code_signing_killed` | Despite the tag name, 0xc51bad0X is a watchOS background-task kill, not code signing: 01 used too much CPU, 02 ran out of time, 03 ran out of time on a busy system | Reduce the background task's work and CPU; 0xc51bad03 points at system load rather than an app defect |
-| `jetsam_oom` | System killed for memory pressure | Check memory high-water marks via Instruments; look for leaks, cache growth, image/media buffering |
+| `jetsam_oom` | Killed for memory: the app's own limit, or system memory pressure | Check memory high-water marks via Instruments; look for leaks, cache growth, image/media buffering |
 | `cpu_resource_fatal` | Exceeded CPU/wakeups budget | Profile for spin loops, excessive timer wakeups, background CPU work |
 | `main_thread_checker_violation` | UIKit/AppKit API called off main thread | Search for background-thread UI updates; wrap with `DispatchQueue.main.async` or `@MainActor` |
 | `swiftui_update_loop` | Runaway SwiftUI update graph | Look for `@State` toggles inside `body`, bindings that mutate state they depend on |
@@ -178,7 +178,8 @@ Exit 6 is environmental, not a bug in the crash file — don't ask the user for 
 ## When to Escalate
 
 Report to user and stop if:
-- axsym stdout contains `"error":"hang_report"` (exit 1) — the input is a hang, not a crash; redirect to hang-diagnostics skill for single-hang investigation, or `triage-analyzer` for corpus/aggregate hang analysis
+- axsym stdout contains `"error":"jetsam_report"` (exit 1) — follow Memory-kill reports above; redirect to memory-debugging only for a memory `reason` on the app or its extension
+- The input is a hang, not a crash — axsym doesn't recognize hang reports; redirect to hang-diagnostics skill for single-hang investigation, or `triage-analyzer` for corpus/aggregate hang analysis
 - axsym stdout contains `"error":"non_fatal_resource"` (exit 1) — a CPU or wakeups warning, not a crash; redirect to `axiom-performance`
 - Exit code is non-zero *and* the pattern tag is `unclassified` — the rule engine gave up; raw output is the best the tool can do
 - Crash file is truncated or unparseable — ask for a complete file
@@ -191,8 +192,8 @@ Report to user and stop if:
 - `axiom-shipping (skills/production-triage.md)` — Sentry/ASC corpus triage (multiple grouped issues)
 - `triage-analyzer` agent — Corpus/aggregate crash and hang triage (Sentry, ASC) — use this when the user has many grouped issues, not a single crash file
 - `axiom-performance (skills/metrickit-ref.md)` — MetricKit pipeline documentation
-- `axiom-performance (skills/hang-diagnostics.md)` — For `bug_type=298` hangs (axsym rejects these); for aggregate hang corpus use triage-analyzer
-- `axiom-performance (skills/memory-debugging.md)` — For `jetsam_oom` follow-up
+- `axiom-performance (skills/hang-diagnostics.md)` — For hangs, which axsym doesn't recognize; for aggregate hang corpus use triage-analyzer
+- `axiom-performance (skills/memory-debugging.md)` — For `jetsam_oom` and `jetsam_report` follow-up
 - `axiom-concurrency` — For `swift_concurrency_violation` and `main_thread_checker_violation` follow-up
 - `axiom-build (skills/xcode-debugging.md)` — For build/environment issues
 

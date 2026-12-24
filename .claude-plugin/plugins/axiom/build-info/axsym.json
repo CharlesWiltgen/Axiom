@@ -1,23 +1,24 @@
 {
   "schema": 1,
   "inputs": {
-    ".private/src/axsym/Makefile": "36ae79b2bf0c2aac00d41d4e41b9aa7fcd996e0aed1a2e80236bc135341079f2",
-    ".private/src/axsym/Package.swift": "2f3ceb7580ee3b62e0ee1071f77327c392c4665da73dbfa3dcb51b71406b2529",
-    ".private/src/axsym/Sources/AxSymCore/Anonymize.swift": "12eb0a4643b92d2fcba5fc6794a53c72a2d1efd109f9a2172c9059f5cef00a36",
+    ".private/src/axsym/Makefile": "05d275f1eae46c9d98218af6cfdc86c86493154653e2b624cc9ab2d407ed990f",
+    ".private/src/axsym/Package.swift": "6dbc1ade85f8af96a7b1a097a72bc2b1feb87089fa7fbc963f3c0420ea0186fb",
+    ".private/src/axsym/Sources/AxSymCore/Anonymize.swift": "fb9e03e69fbe075888768153f5f93aa3461a52e8ae64e5da957225f06e2b302c",
     ".private/src/axsym/Sources/AxSymCore/CLI.swift": "db7ecc0ed1dd198495ce2ca06ee712e03d716f868c597c76591dbb39cb1d3cc9",
     ".private/src/axsym/Sources/AxSymCore/Categorize.swift": "dc4fb446ad1b1e5a78f8756a67929922ca2a1db2f836e19783e8de6109e24019",
-    ".private/src/axsym/Sources/AxSymCore/Commands.swift": "6cb2ebdb2547dc977694ec94becd14162a0d7629f03ad91ce02f2f8234cce7b5",
+    ".private/src/axsym/Sources/AxSymCore/Commands.swift": "6a665a5d0a04274151ff152493ff3804daaec1f7712c14e6c80b744aac1c8900",
     ".private/src/axsym/Sources/AxSymCore/CrashText.swift": "9ed68e90dad724ad55a294ab0a3184e8986db6d0381a96155b0811030811b4b8",
     ".private/src/axsym/Sources/AxSymCore/Discovery.swift": "410ca1e0cfe8fed3ba4c3c2902446ce3eda9a013a23671c1db6f9568d4057580",
     ".private/src/axsym/Sources/AxSymCore/DsymCache.swift": "0826f5ceace1618f013cabdc30dd18689824cc48a55aa74a596b91a3ec8c2b55",
-    ".private/src/axsym/Sources/AxSymCore/DsymCommands.swift": "a27c67c7491975195eb0ca518f5394f03c8eeccba78cf4b7604a1f05abd923f5",
+    ".private/src/axsym/Sources/AxSymCore/DsymCommands.swift": "06ff407b6112b18eebbdcb2e1f86a7ed91e4ace673e9e2386fdfbda85a5ae559",
     ".private/src/axsym/Sources/AxSymCore/DsymOutput.swift": "263e6d702113ec512e43cb95af07f352d53d79076cee278806c8949b57fc68b8",
     ".private/src/axsym/Sources/AxSymCore/FileIO.swift": "280ebe86aaf440e61bcef74f66e6f1d39856f3cf0b4bdfb77f1e7d11b9030dd0",
     ".private/src/axsym/Sources/AxSymCore/Flags.swift": "18644bde62911b13d579a5c577678fdbe8a47c9967afc7f0248153be23286ca7",
     ".private/src/axsym/Sources/AxSymCore/GoJSON.swift": "7e880e8f5e663e9f54b328592193208b0d9427cae26c8608ab748d6673c6508b",
     ".private/src/axsym/Sources/AxSymCore/GoText.swift": "c4fd592ba0c145af14328f8d55b0920fe8bf9b2744e4ed4d0785e0a1a97549c7",
     ".private/src/axsym/Sources/AxSymCore/Host.swift": "d679097f23a281fd735e2f3f706917053234e6eb23c4581946d8968d699f0bc5",
-    ".private/src/axsym/Sources/AxSymCore/IPS.swift": "4bee7cf15e774e29262757ea23fa32531d467f8a41763841edd7860eba7a2adb",
+    ".private/src/axsym/Sources/AxSymCore/IPS.swift": "bd5c3791e9a9ba5a1001474c8fae3278ad93cd18b4084844e0988bbe44e862b1",
+    ".private/src/axsym/Sources/AxSymCore/Jetsam.swift": "d381813605771f802a63f0bd2b77bfc8a3e3b66bd6de3dbb34ae76bf30fd41cb",
     ".private/src/axsym/Sources/AxSymCore/MachO.swift": "20c54e26c94df2b3f86ed7f8479b7be352d84f81f96989a8280c173c1674f7eb",
     ".private/src/axsym/Sources/AxSymCore/MetricKit.swift": "4b4613546f454122cb03e57ba8361be7722f53ccdfd51c9f79695cca99e65690",
     ".private/src/axsym/Sources/AxSymCore/Model.swift": "0cb84723568d4b231275bb28a9bbd41df0756756834a55080f48b4b0c4fbde6d",
@@ -33,6 +34,6 @@
     ".private/src/axsym/Sources/AxSymCore/Xccrashpoint.swift": "e9103472a975974296e5931dc7d00ff3dd5f211023bcf2a9dcb103343b78182a",
     ".private/src/axsym/Sources/axsym/main.swift": "240518c7114fb948b432099161099a40d4bcae68748fc2f81bf83ad23f2fdbf2"
   },
-  "binary": "a390ac83bd6f4594b3a8ca9a1f8e2046aaf00206cae362db263ab56773a7a847",
-  "commit": "91f9fa5b07033f2312ec9c4e34eaac587713d8e1"
+  "binary": "4ce53f48bc5559c66b2eb0441604c2151fcb42f46a3eb0899a9e013d39aed306",
+  "commit": "6a6bfeed89af95c7293ef49faaadea2fd4dcbeb6"
 }

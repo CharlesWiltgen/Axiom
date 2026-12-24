@@ -406,12 +406,15 @@
     "kind": "json",
     "mode": "0o644",
     "value": {
-     "error": "hang_report",
+     "error": "jetsam_report",
      "input": "$FIX/generated/ips/hang.ips",
-     "message": "Crash file is a hang report (bug_type=298); this tool analyzes crashes, not hangs.",
-     "routing": "Use Apple's 'Hangs' instrument or a hang-report analyzer instead.",
+     "message": "JetsamEvent report: the system ended a process to free memory or another resource. It holds no backtraces to symbolicate.",
+     "routing": "The process list couldn't be read, so this can't say what the system ended. The file may be cut short: get the whole .ips from the device.",
      "tool": "axsym",
-     "version": "<tool-version>"
+     "version": "<tool-version>",
+     "jetsam": {
+      "os_version": "iPhone OS 27.3 (24D60)"
+     }
     }
    }
   }
@@ -431,10 +434,54 @@
   "stdout": {
    "kind": "json",
    "value": {
-    "error": "hang_report",
+    "error": "jetsam_report",
     "input": "$FIX/generated/ips/hang.ips",
-    "message": "Crash file is a hang report (bug_type=298); this tool analyzes crashes, not hangs.",
-    "routing": "Use Apple's 'Hangs' instrument or a hang-report analyzer instead.",
+    "message": "JetsamEvent report: the system ended a process to free memory or another resource. It holds no backtraces to symbolicate.",
+    "routing": "The process list couldn't be read, so this can't say what the system ended. The file may be cut short: get the whole .ips from the device.",
+    "tool": "axsym",
+    "version": "<tool-version>",
+    "jetsam": {
+     "os_version": "iPhone OS 27.3 (24D60)"
+    }
+   }
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "crash-jetsam",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "{FIX}/generated/misc/jetsam_event.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 1,
+  "stdout": {
+   "kind": "json",
+   "value": {
+    "error": "jetsam_report",
+    "input": "$FIX/generated/misc/jetsam_event.ips",
+    "jetsam": {
+     "killed": [
+      {
+       "memory_bytes": 1520467968,
+       "name": "Fixture",
+       "peak_memory_bytes": 1520467968,
+       "reason": "per-process-limit",
+       "states": [
+        "frontmost"
+       ]
+      }
+     ],
+     "largest_process": "Fixture",
+     "os_version": "iPhone OS 27.3 (24D60)"
+    },
+    "message": "JetsamEvent report: the system ended a process to free memory or another resource. It holds no backtraces to symbolicate.",
+    "routing": "Look for your app and its extensions in jetsam.killed. reason per-process-limit: the process crossed its own memory limit; vm-pageshortage: the system ran short of memory. For either, look into its memory use. highwater: a system process went over its expected memory. jettisoned: the system gave no specific reason. vnode-limit (too many open files) and fc-thrashing (heavy use of memory-mapped files) are system-wide, so your app may not be the cause. If neither your app nor an extension is in jetsam.killed, this event didn't end your app, so look for its crash report.",
     "tool": "axsym",
     "version": "<tool-version>"
    }
@@ -442,6 +489,54 @@
   "stderr_nonempty": false,
   "stderr_tokens": [],
   "files": {}
+ },
+ {
+  "id": "crash-jetsam-output",
+  "argv": [
+   "crash",
+   "--no-spotlight",
+   "--output",
+   "{OUT}/jetsam.json",
+   "{FIX}/generated/misc/jetsam_event.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 1,
+  "stdout": {
+   "kind": "empty"
+  },
+  "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {
+   "$OUT/jetsam.json": {
+    "kind": "json",
+    "mode": "0o644",
+    "value": {
+     "error": "jetsam_report",
+     "input": "$FIX/generated/misc/jetsam_event.ips",
+     "jetsam": {
+      "killed": [
+       {
+        "memory_bytes": 1520467968,
+        "name": "Fixture",
+        "peak_memory_bytes": 1520467968,
+        "reason": "per-process-limit",
+        "states": [
+         "frontmost"
+        ]
+       }
+      ],
+      "largest_process": "Fixture",
+      "os_version": "iPhone OS 27.3 (24D60)"
+     },
+     "message": "JetsamEvent report: the system ended a process to free memory or another resource. It holds no backtraces to symbolicate.",
+     "routing": "Look for your app and its extensions in jetsam.killed. reason per-process-limit: the process crossed its own memory limit; vm-pageshortage: the system ran short of memory. For either, look into its memory use. highwater: a system process went over its expected memory. jettisoned: the system gave no specific reason. vnode-limit (too many open files) and fc-thrashing (heavy use of memory-mapped files) are system-wide, so your app may not be the cause. If neither your app nor an extension is in jetsam.killed, this event didn't end your app, so look for its crash report.",
+     "tool": "axsym",
+     "version": "<tool-version>"
+    }
+   }
+  }
  },
  {
   "id": "crash-metrickit-deep",
@@ -1588,12 +1683,15 @@
   "stdout": {
    "kind": "json",
    "value": {
-    "error": "hang_report",
+    "error": "jetsam_report",
     "input": "$FIX/generated/ips/hang.ips",
-    "message": "Crash file is a hang report (bug_type=298); this tool analyzes crashes, not hangs.",
-    "routing": "Use Apple's 'Hangs' instrument or a hang-report analyzer instead.",
+    "message": "JetsamEvent report: the system ended a process to free memory or another resource. It holds no backtraces to symbolicate.",
+    "routing": "The process list couldn't be read, so this can't say what the system ended. The file may be cut short: get the whole .ips from the device.",
     "tool": "axsym",
-    "version": "<tool-version>"
+    "version": "<tool-version>",
+    "jetsam": {
+     "os_version": "iPhone OS 27.3 (24D60)"
+    }
    }
   },
   "stderr_nonempty": false,
@@ -4007,12 +4105,15 @@
   "stdout": {
    "kind": "json",
    "value": {
-    "error": "hang_report",
+    "error": "jetsam_report",
     "input": "$FIX/generated/ips/hang.ips",
-    "message": "Crash file is a hang report (bug_type=298); this tool analyzes crashes, not hangs.",
-    "routing": "Use Apple's 'Hangs' instrument or a hang-report analyzer instead.",
+    "message": "JetsamEvent report: the system ended a process to free memory or another resource. It holds no backtraces to symbolicate.",
+    "routing": "The process list couldn't be read, so this can't say what the system ended. The file may be cut short: get the whole .ips from the device.",
     "tool": "axsym",
-    "version": "<tool-version>"
+    "version": "<tool-version>",
+    "jetsam": {
+     "os_version": "iPhone OS 27.3 (24D60)"
+    }
    }
   },
   "stderr_nonempty": false,
@@ -5655,6 +5756,43 @@
    }
   },
   "stderr_nonempty": false,
+  "stderr_tokens": [],
+  "files": {}
+ },
+ {
+  "id": "verify-jetsam",
+  "argv": [
+   "verify",
+   "--no-spotlight",
+   "{FIX}/generated/misc/jetsam_event.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 2,
+  "stdout": {
+   "kind": "empty"
+  },
+  "stderr_nonempty": true,
+  "stderr_tokens": [
+   "$FIX/generated/misc/jetsam_event.ips"
+  ],
+  "files": {}
+ },
+ {
+  "id": "anonymize-jetsam",
+  "argv": [
+   "anonymize",
+   "{FIX}/generated/misc/jetsam_event.ips"
+  ],
+  "env": {},
+  "env_raw": {},
+  "home": "fixture",
+  "exit": 5,
+  "stdout": {
+   "kind": "empty"
+  },
+  "stderr_nonempty": true,
   "stderr_tokens": [],
   "files": {}
  }

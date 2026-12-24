@@ -95,12 +95,12 @@ describe('AxsymTools.listTools', () => {
     expect(byName.axiom_axsym_crash.description).toContain('a status above 128 means axsym was killed by a signal (128 + the signal number)');
   });
 
-  // crash exits 1 with a JSON reject for hangs and non-fatal EXC_RESOURCE
+  // crash exits 1 with a JSON reject for memory kills and non-fatal EXC_RESOURCE
   // reports; a description that calls exit 1 usage-only invites a retry
   // instead of following the routing.
   it('says crash exit 1 can carry a routable reject', () => {
     const description = byName.axiom_axsym_crash.description ?? '';
-    expect(['hang_report', 'non_fatal_resource'].filter((e) => !description.includes(e))).toEqual([]);
+    expect(['jetsam_report', 'non_fatal_resource'].filter((e) => !description.includes(e))).toEqual([]);
   });
 });
 

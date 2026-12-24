@@ -50,7 +50,7 @@ const binary = process.env.AXSYM_CONTRACT_BINARY ??
   path.join(import.meta.dirname, "../.claude-plugin/plugins/axiom/tools/axsym");
 const cases = parseExact(fs.readFileSync(path.join(contract, "cases.json"), "utf8")) as ContractCase[];
 // Update with a re-export that changes the count, so an empty or truncated export can't pass.
-const exportedCases = 77;
+const exportedCases = 81;
 // oracle/run.py's FIXTURE_MTIME: axsym treats broken DWARF changed in the last minute as mid-write.
 const fixtureMtime = 1765000000;
 const emptyDirs = ["cwd/Carthage/Build/iOS", "cwd/Pods", "home/Downloads", "home/Library/Caches"];

@@ -1,0 +1,40 @@
+{"bug_type":"298","timestamp":"2026-12-09 10:30:00.00 -0800","os_version":"iPhone OS 27.3 (24D60)","roots_installed":0,"incident_id":"00000000-0000-0000-0000-000000000000"}
+{
+  "build": "iPhone OS 27.3 (24D60)",
+  "product": "iPhone17,1",
+  "incident": "00000000-0000-0000-0000-000000000000",
+  "date": "2026-12-09 10:30:00.00 -0800",
+  "bug_type": "298",
+  "memoryStatus": {
+    "compressorSize": 31190,
+    "pageSize": 16384
+  },
+  "largestProcess": "Fixture",
+  "processes": [
+    {
+      "uuid": "56689594-03d6-32f4-b133-f033912ee5e1",
+      "states": [
+        "frontmost"
+      ],
+      "lifetimeMax": 92802,
+      "purgeable": 0,
+      "coalition": 68,
+      "rpages": 92802,
+      "reason": "per-process-limit",
+      "name": "Fixture",
+      "pid": 812
+    },
+    {
+      "uuid": "11223344-5566-7788-99aa-bbccddeeff00",
+      "states": [
+        "daemon"
+      ],
+      "lifetimeMax": 2100,
+      "purgeable": 0,
+      "coalition": 31,
+      "rpages": 1800,
+      "name": "backboardd",
+      "pid": 68
+    }
+  ]
+}
