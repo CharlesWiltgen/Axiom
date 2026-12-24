@@ -197,7 +197,7 @@ Bump severity for these combinations:
 Also note overlaps with other auditors:
 - UIScreen.main / UIRequiresFullScreen → co-detected by resize-auditor (UIKit/plist/scene-manifest side; run both on mixed codebases, dedupe by file:line)
 - Non-lazy ForEach → compound with swiftui-performance-analyzer (launch lag)
-- GeometryReader in List cells → compound with swiftui-performance-analyzer (double layout pass)
+- GeometryReader in List cells → compound with swiftui-performance-analyzer (reader content re-evaluated per cell)
 - Fixed dimensions + Dynamic Type → compound with accessibility-auditor (text clipping)
 - Missing adaptivity + iPad → compound with ux-flow-auditor (broken user journey on iPad)
 

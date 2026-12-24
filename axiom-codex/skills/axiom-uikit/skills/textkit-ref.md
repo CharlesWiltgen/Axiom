@@ -86,7 +86,7 @@ TextKit 2 uses MVC pattern with new classes optimized for correctness, safety, a
 ### 1. Correctness — No Glyph APIs
 
 From WWDC 2021:
-> "TextKit 2 abstracts away glyph handling to provide a consistent experience for international text."
+> "We've abstracted away glyph handling to provide a consistent experience for international text."
 
 **Why no glyphs?**
 
@@ -228,7 +228,7 @@ textLayoutManager.enumerateTextLayoutFragments(
 Happens when you access `.layoutManager` property.
 
 **Warning (WWDC 2022):**
-> "Accessing textView.layoutManager triggers TK1 fallback"
+> "The number one reason for a text view to enter compatibility mode is accessing the text view's layoutManager property."
 
 **Once fallback occurs:**
 - No automatic way back to TextKit 2
@@ -494,7 +494,7 @@ func convertInteractionPoint(_ point: CGPoint,
 ### Basic Integration (TextKit 2 Required)
 
 From WWDC 2024:
-> "UITextView or NSTextView has to use TextKit 2 to support the full Writing Tools experience. If using TextKit 1, you will get a limited experience that just shows rewritten results in a panel."
+> "UITextView or NSTextView has to use TextKit 2 to support the full Writing Tools experience. If you are using TextKit 1, you will get a limited experience that just shows rewritten results in a panel."
 
 **Free for native text views:**
 ```swift

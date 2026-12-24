@@ -414,6 +414,4 @@ AXe uses private APIs - ensure you're running on a Mac with Xcode installed and 
 
 **GitHub**: https://github.com/cameroncooke/AXe
 
-**Related**: xcsentinel (build orchestration)
-
 **Skills**: axiom-testing

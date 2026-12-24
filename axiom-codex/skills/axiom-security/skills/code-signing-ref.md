@@ -617,7 +617,7 @@ security list-keychains -d user -s login.keychain-db
 
 Xcode Cloud manages signing automatically:
 - Builds use cloud signing with cloud-managed certificates — no manual cert management needed
-- The signing identity is never in a keychain, so a custom script can't sign with `codesign` and it
+- Cloud signing keeps the private key in the cloud and signs through a web service, while `codesign` uses only identities in a local keychain, so don't plan on a custom script signing with the cloud-managed certificate
 - Use `ci_post_clone.sh` for other setup, such as installing a tool; custom scripts can't use `sudo`
 
 ---

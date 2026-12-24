@@ -575,7 +575,7 @@ Profiling LLM/agentic features built on FoundationModels: the improved Foundatio
 
 Four additions (WWDC 2026-258):
 - **Redesigned Overview** — diagnostics and metrics on one screen, highest-impact issues first
-- **Storage metric** — your app's footprint broken into documents, data, and binary size (binary size affects cellular download and launch time); **hitches metric** — animation hitches beyond scrolling (SwiftUI, Liquid Glass), where the old scrolling-only metric missed choppy animations. MetricKit 27 reports the same storage and hitch dimensions in-app (`metrickit-ref` Part 1)
+- **Storage metric** — your app's footprint broken into documents, data, and binary size (binary size affects cellular download and launch time); **hitches metric** — animation hitches beyond scrolling (SwiftUI, Liquid Glass), where the old scrolling-only metric missed choppy animations. MetricKit 27 also reports storage and animation hitches in-app, but splits storage differently: binary, data, cache and clone sizes, on iOS only (`metrickit-ref` Part 1)
 - **Metric Goals** — last year's launch-time recommendations expanded to hang rate, disk writes, battery, storage, and hitches; calibrated against technically similar apps and your own historical baselines
 - **Generate Recommendations** — agentic guided analysis: the agent works through the diagnostic data with you to find the regression cause and propose fixes
 

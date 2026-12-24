@@ -555,7 +555,7 @@ let person = response.content // Type-safe Person instance!
 4. Framework parses output into Swift type
 5. **Guaranteed structural correctness** — No hallucinated keys, no parsing errors
 
-"Constrained decoding masks out invalid tokens. Model can only pick tokens valid according to schema."
+Constrained decoding masks out invalid tokens, so the model can only pick tokens that are valid according to the schema.
 
 ### Supported Types
 
@@ -595,7 +595,7 @@ struct Itinerary {
 }
 ```
 
-"You may find model produces best summaries when they're last property."
+Apple's advice: "you may find that the model produces the best summaries when they're the last property in the struct."
 
 **Why**: Later properties can reference earlier ones. Put most important properties first for streaming.
 
@@ -820,7 +820,7 @@ See `axiom-ai (skills/foundation-models-ref.md)` for `Tool` protocol reference, 
 8. Model generates final response using tool output
 ```
 
-"Model decides autonomously when and how often to call tools. Can call multiple tools per request, even in parallel."
+The model decides autonomously when and how often to call tools. It can call multiple tools per request, even in parallel.
 
 ### Tool Calling Guarantees
 

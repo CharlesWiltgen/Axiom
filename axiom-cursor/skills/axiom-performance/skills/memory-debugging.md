@@ -501,7 +501,7 @@ xcrun xctrace record --instrument 'Leaks' --attach 'MyApp' --time-limit 30s --ou
 
 ## Resources
 
-**WWDC**: 2021-10180, 2018-416
+**WWDC**: 2021-10180, 2020-10078, 2018-416
 
 **Docs**: /xcode/gathering-information-about-memory-use, /metrickit/mxbackgroundexitdata
 

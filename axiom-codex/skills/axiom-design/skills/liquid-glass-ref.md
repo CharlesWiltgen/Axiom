@@ -521,7 +521,7 @@ There are no material-named variants (no `.thin`/`.thick`); `tint`/`interactive`
 
 ### Combining and Morphing Custom Liquid Glass Effects
 
-Wrap multiple `.glassEffect()` views in `GlassEffectContainer(spacing:) { }` to optimize rendering, enable fluid morphing between glass shapes, and reduce compositor overhead. Use for nearby glass elements, morphing animations, and performance-critical interfaces.
+Wrap multiple `.glassEffect()` views in `GlassEffectContainer(spacing:) { }` to enable fluid morphing between glass shapes and improve rendering performance: the group needs only one sampling pass. Use for nearby glass elements, morphing animations, and performance-critical interfaces.
 
 Morphing between glass shapes uses a shared namespace:
 

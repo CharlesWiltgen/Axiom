@@ -224,7 +224,7 @@ guard PaymentCardReader.isSupported else {
 
 **Docs**: /proximityreader, /proximityreader/paymentcardreader, /proximityreader/paymentcardreadersession, /proximityreader/paymentcardreader/event, /proximityreader/paymentcardreader/token, /proximityreader/paymentcardreader/options-swift.struct, /proximityreader/setting-up-the-entitlement-for-tap-to-pay-on-iphone, /proximityreader/adding-support-for-tap-to-pay-on-iphone-to-your-app, /proximityreader/accepting-loyalty-passes-from-wallet
 
-**WWDC**: 2022-10041 (Tap to Pay on iPhone introduction), 2023-10114 (Tap to Present ID, MobileDocumentReader)
+**WWDC**: 2022-10041 (Tap to Pay on iPhone overview), 2023-10114 (Tap to Present ID, MobileDocumentReader)
 
 **HIG**: /design/human-interface-guidelines/tap-to-pay-on-iphone
 

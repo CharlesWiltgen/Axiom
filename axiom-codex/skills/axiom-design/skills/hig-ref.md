@@ -389,7 +389,7 @@ VStack {
    - **Only use for components over visually rich backgrounds** (photos, videos)
    - Over bright content, needs a dark dimming layer beneath it for legibility
 
-**Modals & Sheets:** Sheets, alerts, and popovers automatically adopt Liquid Glass — remove custom `.presentationBackground()` or `UIBlurEffect` backgrounds. System handles material, concentric corner radius, and morphing transitions. Don't add your own Liquid Glass to the sheet body. Where content inside the modal needs a background, use the semantic background colors: in Dark Mode they switch from base to elevated in a modal by themselves.
+**Modals & Sheets:** Sheets, alerts, and popovers automatically adopt Liquid Glass — remove custom `.presentationBackground()` or `UIBlurEffect` backgrounds. The system handles the material and corner radius, and menus, alerts, popovers and dialogs morph out of the glass control that presents them. For a sheet to morph out of its button, make the presenting toolbar item the source of a navigation zoom transition and the sheet content its destination. Don't add your own Liquid Glass to the sheet body. Where content inside the modal needs a background, use the semantic background colors: in Dark Mode they switch from base to elevated in a modal by themselves.
 
 **Sheet button placement (HIG, updated 2026-03-24):**
 - Always pair a confirmation button (Done) with Cancel — or with Back when the sheet is mid-flow. Never ship a solo Done; it implies completion is the only exit.

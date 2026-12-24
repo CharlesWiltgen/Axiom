@@ -129,7 +129,7 @@ Async operations with no feedback.
 - Both: Network calls without timeout or retry UI
 - Both: `catch` blocks that only `print`/log in `#if DEBUG` with no user-visible feedback — the user sees the operation silently fail
 
-**Focus on network/write operations**: Skip loading indicators for fast local reads (GRDB queries, UserDefaults, cached data) that complete in under 100ms — adding spinners to these creates visual flicker. Focus on network calls, database writes, and any operation that can meaningfully fail.
+**Focus on network/write operations**: Skip loading indicators for fast local reads (GRDB queries, UserDefaults, cached data) that finish before anyone notices a wait — a spinner there only flickers. Focus on network calls, database writes, and any operation that can meaningfully fail.
 
 **Scan systematically**: When you find a silent-error pattern in one file (e.g., `catch { print(...) }` without user feedback), scan ALL similar files for the same pattern. A single catch-block issue usually indicates a codebase-wide habit.
 
@@ -152,7 +152,7 @@ First-launch flow that's incomplete or overwhelming.
 **Detect**:
 - No `@AppStorage`-gated onboarding check
 - Onboarding flow without skip/later option
-- More than 5 onboarding screens
+- Onboarding that isn't brief (rule of thumb, not an Apple limit: more than 5 screens)
 - Onboarding that requires account creation before showing app value
 
 ### 10. Broken Data Paths (MEDIUM)

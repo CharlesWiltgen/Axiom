@@ -425,6 +425,6 @@ struct RecipeView: View {
 
 ## Resources
 
-**WWDC**: 2020-10175, 2021-10061, 2022-110381, 2023-10058, 2025-280
+**WWDC**: 2020-10175, 2021-10061, 2022-10090, 2022-110381, 2023-10058, 2025-280
 
 **Docs**: /uikit/uifontdescriptor, /uikit/uifontmetrics, /swiftui/font

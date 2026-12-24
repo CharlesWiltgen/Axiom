@@ -319,7 +319,7 @@ These rules apply to App Store listings, in-app onboarding, and external marketi
 
 **Entitlement Request Form**: /contact/request/tap-to-pay-on-iphone (Account Holder login required)
 
-**WWDC**: 2022-10041 (Tap to Pay on iPhone introduced), 2023-10114 (Tap to Present ID context), 2024-10108
+**WWDC**: 2022-10041 (Tap to Pay on iPhone overview), 2023-10114 (Tap to Present ID context), 2024-10108
 
 **Apple-channel authority on managed entitlements**: Quinn the Eskimo (Apple DTS), "Determining if an entitlement is real" — Apple Developer Forums
 

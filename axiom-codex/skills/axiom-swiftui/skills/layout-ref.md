@@ -714,7 +714,7 @@ VStack(spacing: 0) {
 
 ### Why It Matters
 
-Hand-rolling safe area math with a `GeometryReader` is verbose, forces an extra layout pass, and is easy to get wrong (one forgotten edge). `.safeAreaPadding()` is declarative, safe-area-aware by construction, type-safe per edge, and adds no layout pass.
+Hand-rolling safe area math with a `GeometryReader` is verbose and easy to get wrong (one forgotten edge). `.safeAreaPadding()` is declarative, safe-area-aware by construction, and type-safe per edge.
 
 **Real-world impact**: it is `.ignoresSafeArea()` — on a scrolling container, or on a view holding controls, rather than on a background — that puts content under the Dynamic Island (top), over the home indicator (bottom), and into the rounded corners.
 
