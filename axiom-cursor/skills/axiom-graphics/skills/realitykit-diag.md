@@ -25,11 +25,11 @@ Stop and check these before reaching for any other fix. Each is the root cause o
 | Red flag | What it means | Fix |
 |----------|---------------|-----|
 | Debugging gestures/physics without `.showPhysics` on first | You're guessing blind. No visible shape = no `CollisionComponent`, full stop | Enable debug visualization, fix collision, *then* debug input/physics |
-| Model renders solid black or invisibly dark in a non-AR scene | PBR materials have no light to reflect. AR applies real-world lighting automatically; non-AR does not | Add an `ImageBasedLightComponent` (IBL) to a light entity plus an `ImageBasedLightReceiverComponent(imageBasedLight:)` on each entity it should light (the IBL lights only receivers), or a `DirectionalLightComponent` — non-AR scenes are unlit by default. No pre-baked IBL asset? On `OS27` generate one at runtime with `SkyboxGenerator` + `ImageBasedLightTextureGenerator` (realitykit-ref Part 10) |
+| Model renders solid black or too dark in a non-AR scene | On iOS the cause isn't a missing light: a non-AR `ARView` or `RealityView` supplies a default image-based light | Black: check the material's `baseColor` and textures. Too dark: add a `DirectionalLightComponent`, or an `ImageBasedLightComponent` (IBL) on a light entity plus an `ImageBasedLightReceiverComponent(imageBasedLight:)` on each entity it should light (the IBL lights only receivers). No pre-baked IBL asset? On `OS27` generate one at runtime with `SkyboxGenerator` + `ImageBasedLightTextureGenerator` (realitykit-ref Part 10) |
 | Two entities won't collide / object won't fall onto floor | By default, bodies and colliders only interact within the *same anchor*; or you have two `.static` bodies | Same anchor + `.dynamic` (the faller) vs `.static` (the floor). Two `.static` never collide |
-| Custom component or System "does nothing" | It was never registered, so RealityKit silently ignores it | `registerComponent()` / `registerSystem()` in app init, before any scene loads |
+| Custom System "does nothing" | It was never registered, so RealityKit never calls its `update(context:)`, with no warning | `registerComponent()` / `registerSystem()` in app init, before any scene loads |
 | Component edits don't stick | Components are value types; mutating a fetched copy is a no-op | Read-modify-write: fetch, mutate, assign back to `entity.components[...]` |
-| Intermittent crash / stale entity in a System | You stored an `Entity` reference that got removed | Never cache entities in a System — re-run the `EntityQuery` every frame |
+| Entity stops responding to a System | You stored an `Entity` reference that got removed; updates still land on it, out of the scene, with no error | Never cache entities in a System — re-run the `EntityQuery` every frame |
 
 ---
 
@@ -287,14 +287,13 @@ Frame rate dropping or stuttering
 Colors, lighting, or textures look incorrect
 │
 ├─ Is the scene too dark, or models solid black?
-│   └─ AR vs non-AR is the rule:
-│        AR sessions apply real-world lighting automatically.
-│        Non-AR (RealityView with no AR, macOS, previews) is UNLIT —
-│        PBR has nothing to reflect, so it renders black.
-│        Fix: add an ImageBasedLightComponent (IBL) for realistic
+│   ├─ AR sessions apply real-world lighting. On iOS a non-AR ARView or
+│   │    RealityView supplies a default image-based light, so PBR is lit too.
+│   ├─ Solid black → check baseColor and textures before the lighting
+│   └─ Too dark or flat → add a DirectionalLightComponent for a simple
+│        key light, or an ImageBasedLightComponent (IBL) for realistic
 │        reflections, plus an ImageBasedLightReceiverComponent on each
-│        entity it should light, or a DirectionalLightComponent for a
-│        simple key light.
+│        entity it should light.
 │
 ├─ Is the baseColor set?
 │   └─ CHECK → PhysicallyBasedMaterial defaults to white
@@ -407,7 +406,7 @@ Entities not appearing on other devices
 | Gesture on wrong view (not RealityView) | 10-15 min | Attach `.gesture()` to `RealityView` |
 | Entity scale wrong for USD model | 15-30 min | Check units: meters vs centimeters |
 | No lighting in non-AR scene | 10-20 min | Add `DirectionalLightComponent` |
-| Storing entity refs in System | 30-60 min crash debugging | Query with `EntityQuery` each frame |
+| Storing entity refs in System | 30-60 min | Query with `EntityQuery` each frame |
 | Components not registered | 10-15 min | Call `registerComponent()` in app init |
 | Systems not registered | 10-15 min | Call `registerSystem()` before scene load |
 | Physics across different anchors | 20-40 min | Put interacting entities under same anchor |
@@ -428,7 +427,7 @@ Entities not appearing on other devices
 | No gesture response | `.showPhysics` shows a shape? (no shape = no CollisionComponent) | 15-30 min |
 | Not tracking | Anchor type matches environment? | 20-45 min |
 | Frame drops | `.showStatistics`: CPU or GPU limited? Draw calls? | 1-3 hours |
-| Renders black / too dark | Non-AR scene with no light? (AR lights automatically) | 15-45 min |
+| Renders black / too dark | Material `baseColor` and textures? (iOS lights non-AR scenes by default) | 15-45 min |
 | No collision | Same anchor? Both have CollisionComponent? `.dynamic`+`.static`? | 20-40 min |
 | No sync | `synchronizationService` assigned? Codable? | 30-60 min |
 | Sim OK, device crash | Metal features? Texture format? | 15-30 min |

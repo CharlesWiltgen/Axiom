@@ -193,7 +193,7 @@ Image(systemName: "star.fill")
 // Continuous repeat
 .symbolEffect(.pulse, options: .repeat(.continuous), isActive: true)
 
-// Non-repeating (for indefinite effects, run once then hold)
+// Non-repeating: breathe and pulse run one cycle, then return to rest
 .symbolEffect(.breathe, options: .nonRepeating, isActive: true)
 
 // Combined

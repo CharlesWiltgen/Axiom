@@ -105,6 +105,8 @@ final class StoreManager: ObservableObject {
             await grantEntitlement(for: tx)
             await tx.finish()
             await updatePurchasedProducts()  // Transaction.updates doesn't deliver this purchase
+            // currentEntitlements can still lack it, so add it from the verified transaction
+            if tx.productType != .consumable { purchasedProductIDs.insert(tx.productID) }
             return true
         case .userCancelled, .pending: return false
         @unknown default: return false

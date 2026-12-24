@@ -200,8 +200,10 @@ cancellable = player.queue.objectWillChange.sink { [weak self] in
     self?.currentEntry = self?.player.queue.currentEntry
 }
 
-// ✅ Read on a later turn of the main actor
-for await _ in player.queue.objectWillChange.values {
+// ✅ Read on a later turn of the main actor. The buffer keeps a change that
+// arrives while the loop is busy
+for await _ in player.queue.objectWillChange
+    .buffer(size: 1, prefetch: .byRequest, whenFull: .dropOldest).values {
     await Task.yield()
     currentEntry = player.queue.currentEntry
 }
@@ -343,7 +345,9 @@ final class HybridPlayer {
             // `options: [.new]` is load-bearing. The default is [.initial, .new], which emits
             // `.paused` synchronously at subscription — BEFORE play() — publishing a
             // rate-0 entry immediately after stop() instead of when playback starts.
-            for await status in avPlayer.publisher(for: \.timeControlStatus, options: [.new]).values {
+            // So is the buffer: without it a KVO publisher delivers no changes to `.values`.
+            for await status in avPlayer.publisher(for: \.timeControlStatus, options: [.new])
+                .buffer(size: 16, prefetch: .byRequest, whenFull: .dropOldest).values {
                 guard let self, !Task.isCancelled else { return }
                 switch status {
                 case .playing: publish(rate: 1)
@@ -376,7 +380,7 @@ final class HybridPlayer {
 
 **Artwork for your own files** is the other half of the artwork story below, and it is where rule 3 actually gets violated. Load embedded art with `try await asset.load(.commonMetadata)`, wrap it in `MPMediaItemArtwork`, and **re-assign the whole dictionary** — the async completion is the classic site for `var info = center.nowPlayingInfo ?? [:]`, which, if it lands after a switch, grafts your file's artwork onto Apple's title. Guard the completion on both `source` and the track id.
 
-**No periodic timer.** Write elapsed time and rate on play / pause / seek only and let the system extrapolate. A per-second timer is precisely the late writer that produces the intermittent symptom.
+**No periodic timer.** Write elapsed time and rate on play / pause / seek only and let the system extrapolate. The observer above covers play, pause and the end of the item; after a seek or a speed change, call `publish(rate:)` yourself. A per-second timer is precisely the late writer that produces the intermittent symptom.
 
 `MPNowPlayingSession(players:)` with `automaticallyPublishesNowPlayingInfo` automates the AVPlayer side, but while that is on you must not write its info center yourself, and how it arbitrates against MusicKit is unverified here — don't introduce it to fix a handoff bug.
 

@@ -29,8 +29,10 @@ If you see ANY of these, suspect a migration configuration problem:
 ```swift
 // 1. Identify the crash/issue type
 // Screenshot the crash message and note:
-//   - "Expected only Arrays" = new property without a declared default, or a new-version
-//     model created in willMigrate (note the trailing type name)
+//   - 134110 "missing attribute values" = new property without a declared default
+//   - "Failed to cast model" = a stage used the wrong version's models
+//   - "Expected only Arrays" = check both of the above
+//   - unknownSchema or 134504 = a version or stage is missing from the plan
 //   - "incompatible model" = schema version mismatch
 //   - "could not fulfill a fault" = a held object's row was deleted
 //   - Simulator works, device crashes = untested migration path
@@ -95,6 +97,9 @@ final class Note {
 
 #### What this tells you
 
+- **134110 "missing attribute values on mandatory destination attribute"** → Pattern 1a
+- **"Failed to cast model"** → Pattern 3a
+- **`SwiftDataError.unknownSchema` or 134504** → Pattern 2a
 - **"Expected only Arrays for Relationships"** → Proceed to Pattern 3 if `willMigrate` creates new-version models, otherwise Pattern 1 (declared defaults, one-sided inverse)
 - **"incompatible model"** → Proceed to Pattern 2 (schema version mismatch)
 - **Missing models in VersionedSchema** → List every model in each version's `models` (step 3 above)
@@ -105,7 +110,7 @@ final class Note {
 
 Before changing ANY code, identify ONE of these:
 
-1. If error is "Expected only Arrays" AND the trailing type matches a property added in the new version → New-version model created in `willMigrate` (check this first; it can hit optional properties too), or missing declared default
+1. If the console shows 134110 → Missing declared default on the attribute it names. If "Failed to cast model" → A stage used the wrong version's models. If "Expected only Arrays" → Check both
 2. If error mentions "incompatible" AND schema versions don't match → Version mismatch
 3. If models are missing from VersionedSchema → Incomplete schema snapshot
 4. If simulator succeeds but device fails → Untested migration path
@@ -186,8 +191,8 @@ See patterns below for specific fixes.
 
 ```
 SwiftData migration problem suspected?
-├─ Error: "Expected only Arrays for Relationships"?
-│  └─ YES → SwiftData cannot fill or read a property of the type named at the end of the message
+├─ Error: 134110, "Failed to cast model" or "Expected only Arrays for Relationships"?
+│  └─ YES → SwiftData cannot fill a property, or a stage used the wrong version's models
 │     ├─ New-version model created in willMigrate? → Pattern 3a (use new models only in didMigrate)
 │     └─ New non-optional property, default only in init? → Pattern 1a (declare its default on the property)
 │
@@ -199,6 +204,8 @@ SwiftData migration problem suspected?
 │
 ├─ Migration runs but data missing?
 │  └─ YES → Data loss during migration
+│     ├─ All rows of one model gone? → Model missing from the new version's `models` (its table was dropped)
+│     ├─ `didMigrate` failed once? → It never runs again; repair the rows after the container opens
 │     ├─ Used didMigrate to access old models? → Pattern 3a (use willMigrate)
 │     ├─ Forgot to save in willMigrate? → Pattern 3a (add context.save() in willMigrate)
 │     └─ Custom migration logic wrong? → Pattern 3a (transform in willMigrate)
@@ -220,9 +227,11 @@ SwiftData migration problem suspected?
 
 ## Common Patterns
 
-### Pattern 1a: Fix "Expected only Arrays for Relationships"
+### Pattern 1a: New Property Without a Declared Default
 
-**PRINCIPLE** The full message ends in a type name, such as `Expected only Arrays for Relationships - String`. Despite the wording, start with a property of that type added in the new schema version: the crash has been reported on the Apple Developer Forums when its default existed only in `init`, which migration never calls. If the property is optional or already has a default, check whether `willMigrate` creates new-version models (Pattern 3a).
+**PRINCIPLE** Migration never calls `init`, so a default that exists only there can't fill existing rows. `ModelContainer` throws `SwiftDataError`, and the old rows stay intact. On iOS 26 the thrown error doesn't say why; read the `CoreData: error:` lines in the console, which name the entity and attribute with 134110, "Validation error missing attribute values on mandatory destination attribute".
+
+Apple Developer Forums posts report "Expected only Arrays for Relationships - String" for this mistake, and for new-version models created in `willMigrate` (Pattern 3a). Neither gave that text on iOS 26.5 or 27.3; if you see it, check both.
 
 #### ❌ WRONG (Existing rows have no value for `summary`)
 ```swift
@@ -285,7 +294,7 @@ final class Tag {
 
 **PRINCIPLE** Migration plan's schemas array must include ALL versions in order.
 
-#### ❌ WRONG (Missing version causes crash)
+#### ❌ WRONG (`ModelContainer` throws `SwiftDataError.unknownSchema`)
 ```swift
 enum MigrationPlan: SchemaMigrationPlan {
     static var schemas: [any VersionedSchema.Type] {
@@ -319,7 +328,7 @@ enum MigrationPlan: SchemaMigrationPlan {
 
 **PRINCIPLE** Old models only accessible in willMigrate, new models only in didMigrate.
 
-Creating a new-version model in `willMigrate`, such as `SchemaV2.Note(...)`, has been reported on the Apple Developer Forums to crash with "Expected only Arrays for Relationships", on an optional new property too. If building the new value needs old data, use a two-stage migration (`skills/swiftdata-migration.md`).
+Inserting and saving a new-version model in `willMigrate`, such as `SchemaV2.Note(...)`, fails, usually by crashing with "Failed to cast model", even when every new property is optional. If building the new value needs old data, use a two-stage migration (`skills/swiftdata-migration.md`).
 
 #### ❌ WRONG (Tries to access old models in didMigrate)
 ```swift
@@ -328,7 +337,8 @@ static let migrate = MigrationStage.custom(
     toVersion: SchemaV2.self,
     willMigrate: nil,
     didMigrate: { context in
-        // ❌ CRASH: SchemaV1.Note doesn't exist here
+        // ❌ Crashes on iOS 26 ("Failed to cast model"). iOS 27 returns rows, but a
+        // property V2 dropped reads nil, or crashes if it isn't optional
         let oldNotes = try context.fetch(FetchDescriptor<SchemaV1.Note>())
 
         // Data lost because transformation never ran
@@ -436,7 +446,7 @@ import Testing
 
 ### Pattern 5a: Relationship Prefetching for Slow Migrations
 
-**PRINCIPLE** Prefetch relationships the stage reads for every object. This is a speed fix, not a repair for `nil` relationships: without it, each access can cost its own query.
+**PRINCIPLE** Prefetch relationships the stage reads for every object. This is a speed fix, not a repair for `nil` relationships: without it, each access can cost its own query. It works on iOS 27. On iOS 26.5, prefetching a to-one relationship only adds queries, and a many-to-many helps only when many rows share the same objects (`skills/swiftdata-migration.md`, Pattern 4).
 
 #### ❌ SLOW (One fault per note)
 ```swift
@@ -488,13 +498,15 @@ static let migrate = MigrationStage.custom(
 
 | Error Message | Root Cause | Fix | Time |
 |--------------|------------|-----|------|
-| "Expected only Arrays for Relationships - String" (or another type) | New property of that type has no declared default | Declare the default on the property, or make it optional | 2 min |
-| Same error, and `willMigrate` creates new-version models | New models are not available in `willMigrate`; optional properties can fail too | Use new models only in `didMigrate` (Pattern 3a) | 5 min |
+| 134110 "missing attribute values on mandatory destination attribute" | New non-optional property has no declared default, or an optional became required while rows hold `nil` | Declare the default on the property, or make it optional | 2 min |
+| "Failed to cast model" | New-version model saved in `willMigrate`, or on iOS 26 a fetch of the wrong version's type | Old models in `willMigrate`, new models in `didMigrate` (Pattern 3a) | 5 min |
+| "Expected only Arrays for Relationships - String" (or another type) | Reported for both causes above | Check both | 5 min |
+| `SwiftDataError.unknownSchema`, or 134504 | Version or stage missing from the plan | List every version, with a stage for each step (Pattern 2a) | 2 min |
 | "circular reference resolving attached macro 'Relationship'" | `inverse:` on both sides | Keep `inverse:` on one side | 2 min |
 | "The model used to open the store is incompatible" | Schema version mismatch | Add missing version to `schemas` array | 2 min |
 | "CoreData could not fulfill a fault for ..." | A held object's row was deleted | Stop using the object after its delete is saved; refetch | 5 min |
-| Migration slow with relationships | One fault per object | Add `relationshipKeyPathsForPrefetching` | 3 min |
-| App crashes after schema change | Missing model in VersionedSchema | Include ALL models in `models` array | 2 min |
+| Migration slow with relationships | One fault per object | Add `relationshipKeyPathsForPrefetching` (on iOS 26, see Pattern 5a first) | 3 min |
+| One model's rows all gone, no error | Model missing from the new version's `models` | Include ALL models in `models` array | 2 min |
 | Data lost after migration | Transformation in wrong closure | Move logic from didMigrate to willMigrate | 5 min |
 | Simulator works, device crashes | Untested migration path | Test on real device with real data | 15 min |
 | Relationships nil after migration | Relationship renamed, or inverse key path wrong | Add `originalName:`, or fix the `inverse:` key path | 3 min |

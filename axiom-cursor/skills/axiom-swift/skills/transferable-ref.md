@@ -48,12 +48,12 @@ Your model type...
 | Error / Symptom | Cause | Fix |
 |-----------------|-------|-----|
 | "Type does not conform to Transferable" | Missing `transferRepresentation` | Add `static var transferRepresentation: some TransferRepresentation` |
-| Drop works in-app but not across apps | Custom UTType not declared in Info.plist | Add `UTExportedTypeDeclarations` entry |
+| An app that accepts a general type such as `.data` ignores your custom type | Custom UTType not declared in Info.plist | Add `UTExportedTypeDeclarations` entry |
 | Receiver always gets plain text instead of rich type | ProxyRepresentation listed before CodableRepresentation | Reorder: richest representation first |
 | FileRepresentation crashes with "file not found" | Receiver didn't copy file before sandbox extension expired | Copy to app storage in the importing closure |
 | PasteButton always disabled | Pasteboard doesn't contain matching Transferable type | Check UTType conformance; verify the pasted data matches |
 | ShareLink shows generic preview | No `SharePreview` provided or image isn't `Transferable` | Supply explicit `SharePreview` with title and image |
-| `.dropDestination` closure never fires | Wrong payload type or view has zero hit-test area | Verify `for:` type matches dragged content; add `.frame()` or `.contentShape()` |
+| `.dropDestination` closure never fires | Wrong payload type, or a clear view, which isn't hit-tested | Verify `for:` type matches dragged content; add `.contentShape(Rectangle())` |
 
 ### Built-in Transferable Types
 
@@ -370,7 +370,7 @@ Color.clear
 
 The action receives a `DropSession` (location, phase, item count) and returns nothing. To highlight the target, read `session.phase` in `.onDropSessionUpdated { session in … }` (iOS and visionOS 27; no gate needed on macOS). The older `dropDestination(for:action:isTargeted:)`, whose action takes a `CGPoint` and returns `Bool`, is marked for deprecation in favor of this form; on iOS 26 it is still the only `dropDestination` form with an `isTargeted:` callback.
 
-**Multiple item types** — use an enum wrapper conforming to `Transferable` rather than stacking `.dropDestination` modifiers (stacking may cause only the outermost handler to fire):
+**Multiple item types** — use an enum wrapper conforming to `Transferable` rather than stacking `.dropDestination` modifiers (only the innermost receives drops, and a type it doesn't accept isn't passed to the outer ones):
 
 ```swift
 enum DroppableItem: Transferable {
@@ -420,7 +420,7 @@ List(items) { item in
 }
 ```
 
-The validator closure runs before the action — return an empty array to prevent the paste.
+The validator runs before the action, which receives the array it returns. Apple documents that an empty array skips the action, but on iOS 27.3 the action still runs, with the empty array, so don't index into it unchecked.
 
 **Cut support:**
 
@@ -504,7 +504,7 @@ extension UTType {
 </array>
 ```
 
-**Both are required.** The Swift declaration alone makes it compile, but cross-app transfers silently fail without the Info.plist entry.
+**Add both.** With the Swift declaration alone, only a receiver that asks for exactly this identifier gets the item. The system doesn't know that it conforms to `public.data`, so an app that accepts a broader type silently ignores it.
 
 ### Imported vs Exported Types
 
@@ -646,24 +646,23 @@ static var transferRepresentation: some TransferRepresentation {
 ### Custom UTType Without Info.plist
 
 If you declare `UTType(exportedAs: "com.myapp.type")` in Swift but forget the Info.plist entry:
-- In-app transfers work (same process recognizes the type)
-- Cross-app transfers silently fail (other apps can't resolve the type)
-
-This is the most common "works in development, fails in production" issue.
+- Paste and drag work, in your app and between apps, when the receiver asks for `com.myapp.type` itself
+- An app that accepts a broader type, such as `.data`, silently ignores the item, because the system doesn't know what your type conforms to
 
 ### Drop Target Hit Testing
 
-`.dropDestination` requires the view to have a non-zero frame for hit testing. If drops aren't registering:
+`.dropDestination` receives drops only where the view is hit-testable, and clear content isn't, whatever its size. If drops aren't registering:
 
 ```swift
-// WRONG — Color.clear has zero intrinsic size
-Color.clear
-    .dropDestination(for: Image.self) { ... }
-
-// RIGHT — give it a frame
+// WRONG — a frame alone doesn't make clear content hit-testable
 Color.clear
     .frame(width: 200, height: 200)
-    .contentShape(Rectangle())  // ensure full area is hit-testable
+    .dropDestination(for: Image.self) { ... }
+
+// RIGHT — the content shape makes the whole frame a target
+Color.clear
+    .frame(width: 200, height: 200)
+    .contentShape(Rectangle())
     .dropDestination(for: Image.self) { ... }
 ```
 

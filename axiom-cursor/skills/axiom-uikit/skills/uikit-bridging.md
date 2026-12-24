@@ -210,7 +210,7 @@ struct WrappedLabel: UIViewRepresentable {
 
 ## Scroll-Tracking Navigation Bars
 
-When wrapping a UIScrollView subclass, tell the navigation bar which scroll view to track for large title collapse:
+When a wrapped UIScrollView subclass isn't the first view on its screen (a horizontal filter strip sits above it, say), tell the navigation bar which scroll view to track for large title collapse:
 
 ```swift
 func makeUIView(context: Context) -> UITableView {
@@ -219,19 +219,23 @@ func makeUIView(context: Context) -> UITableView {
 }
 
 func updateUIView(_ table: UITableView, context: Context) {
-    // Tell the nearest content view controller to track this scroll view
-    // for inline/large title transitions. setContentScrollView is declared on
-    // UIViewController — call it on the visible content controller,
-    // NOT on the navigation bar.
-    if let navController = sequence(first: table as UIResponder, next: \.next)
-        .compactMap({ $0 as? UINavigationController }).first,
-       let contentController = navController.topViewController {
-        contentController.setContentScrollView(table)
+    // Wait a turn: on the first call the table has no navigation controller yet,
+    // and there may be no second call.
+    DispatchQueue.main.async {
+        // Tell the nearest content view controller to track this scroll view
+        // for inline/large title transitions. setContentScrollView is declared on
+        // UIViewController — call it on the visible content controller,
+        // NOT on the navigation bar.
+        if let navController = sequence(first: table as UIResponder, next: \.next)
+            .compactMap({ $0 as? UINavigationController }).first,
+           let contentController = navController.topViewController {
+            contentController.setContentScrollView(table)
+        }
     }
 }
 ```
 
-Without this, UIKit searches for a scroll view to track by a heuristic. If it finds none, the large title doesn't collapse and the bar stays transparent.
+Without this, UIKit searches for a scroll view to track by a heuristic. If it finds none, or the wrong one, the large title doesn't collapse.
 
 ## Animation Bridging
 
@@ -333,7 +337,7 @@ class Coordinator: NSObject, MFMailComposeViewControllerDelegate {
 }
 ```
 
-**Don't** call `controller.dismiss(animated:)` directly from the coordinator — let SwiftUI's `@Environment(\.dismiss)` or the binding that controls presentation handle it.
+**Prefer** SwiftUI's `@Environment(\.dismiss)`, or the binding that controls presentation. `controller.dismiss(animated:)` also closes a sheet or cover, and SwiftUI then resets the binding. But it does nothing when the view was pushed onto a `NavigationStack`, and closes only the child when the controller is presenting one.
 
 ## Presentation Context
 
@@ -497,7 +501,7 @@ This is useful when you need the hosting controller's size before adding it to t
 
 ## Environment Bridging
 
-Environment values that have a matching UIKit trait (`colorScheme`, `dynamicTypeSize`, `layoutDirection`) bridge automatically through the UIKit trait system. Custom `@Environment` keys from a parent SwiftUI view do NOT — unless you use `UITraitBridgedEnvironmentKey`.
+Environment values that have a matching UIKit trait (`colorScheme`, `dynamicTypeSize`, `layoutDirection`) bridge automatically through the UIKit trait system. Custom `@Environment` keys and `@Observable` models reach a `UIHostingController` or `UIHostingConfiguration` only when it sits inside a representable, below the SwiftUI view that set them. They don't reach UIKit code, or a hosting controller that UIKit presents or owns: use one of these.
 
 **Option 1: Inject explicitly** (simplest):
 
@@ -578,7 +582,7 @@ cell.contentConfiguration = UIHostingConfiguration {
 .background(Color(.quaternarySystemFill))  // Takes a ShapeStyle; UIKit's semantic colors need Color(_:)
 ```
 
-**Cell clipping?** UIHostingConfiguration cells self-size. If cells are clipped, the collection view layout likely uses fixed `itemSize` — switch to `estimated` dimensions in your compositional layout so cells can grow to fit the SwiftUI content.
+**Text truncated, or content spilling over the next cell?** UIHostingConfiguration cells self-size and don't clip, so the layout likely fixes their height (`itemSize`, `.absolute`). Use an `.estimated` height in a compositional layout so cells can grow to fit the SwiftUI content.
 
 #### Advantages over full UIHostingController
 - No child view controller management
@@ -597,20 +601,27 @@ cell.contentConfiguration = UIHostingConfiguration {
 
 ## Scroll-Tracking for Navigation Bars
 
-When a UIHostingController contains a scroll view and is pushed onto a UINavigationController, large title collapse may not work. Use `setContentScrollView`:
+A pushed UIHostingController usually needs no setup: the large title collapses when its `List`, `Form` or `ScrollView` scrolls. It stays large when UIKit tracks the wrong view, as with a horizontal `ScrollView` stacked above a `List` (iOS 26.5 and 27.3). Put that strip in the list's `.safeAreaInset(edge: .top)`, or name the scroll view yourself. SwiftUI's is never a direct subview, so search the whole tree:
 
 ```swift
-let hostingController = UIHostingController(rootView: ScrollableListView())
+@MainActor
+func tallScrollView(in view: UIView) -> UIScrollView? {
+    if let scrollView = view as? UIScrollView,
+       scrollView.contentSize.height > scrollView.bounds.height { return scrollView }
+    for subview in view.subviews {
+        if let found = tallScrollView(in: subview) { return found }
+    }
+    return nil
+}
 
-// After pushing, tell the content view controller to track the scroll view.
-// setContentScrollView is declared on UIViewController — call it on
-// the hosting controller, NOT on the navigation bar.
-if let scrollView = hostingController.view.subviews.compactMap({ $0 as? UIScrollView }).first {
-    hostingController.setContentScrollView(scrollView)
+// In a UIHostingController subclass
+override func viewDidAppear(_ animated: Bool) {
+    super.viewDidAppear(animated)  // SwiftUI has laid out its content by now
+    if let scrollView = tallScrollView(in: view) {
+        setContentScrollView(scrollView)
+    }
 }
 ```
-
-This is a common issue when embedding SwiftUI `List` or `ScrollView` in UIKit navigation.
 
 ## Keyboard Handling in Hybrid Layouts
 
@@ -702,7 +713,7 @@ class DashboardViewController: UIViewController {
 |--------|---------|-----|
 | Coordinator holds a stale parent | Callbacks use old property values or closures | `parent` is a copy of a struct, and SwiftUI doesn't refresh it. Store it as `var` and set `context.coordinator.parent = self` in `updateUIView`. |
 | updateUIView called excessively | UIKit view flickers, resets scroll position, drops user input | Guard with equality checks. Compare old vs new values before applying changes. |
-| Environment doesn't cross bridge | Custom environment values are nil/default | Use `UITraitBridgedEnvironmentKey` for bidirectional bridging, or inject dependencies through initializer. System traits (color scheme, size category) bridge automatically. |
+| Environment doesn't cross bridge | Custom environment values are nil/default in a hosting controller that UIKit presents or owns | Inject dependencies through the initializer, or use `UITraitBridgedEnvironmentKey` and set its trait on the hosting controller. System traits (color scheme, size category) bridge automatically. |
 | Large title won't collapse | Navigation bar stays expanded when scrolling wrapped UIScrollView | Call `setContentScrollView(_:)` on the content view controller (it's a UIViewController method), not on the navigation bar. |
 | UIHostingController sizing wrong | View is zero-sized or jumps after layout | Set `sizingOptions = .intrinsicContentSize`. |
 | Mixed navigation stacks | Unpredictable back button behavior, lost state | Don't mix UINavigationController and NavigationStack in the same flow. Migrate entire navigation subtrees. |
@@ -722,8 +733,8 @@ class DashboardViewController: UIViewController {
 | "I'll use UIViewRepresentable for the whole screen" | UIViewControllerRepresentable exists for controllers that manage their own view hierarchy, handle rotation, and participate in the responder chain | Use UIViewControllerRepresentable for UIViewControllers. UIViewRepresentable is for bare UIViews. |
 | "I don't need a coordinator, I'll use closures" | Closures capture the struct value (not reference), become stale on updates, and can't conform to delegate protocols | Use the Coordinator. It's a stable reference type that SwiftUI keeps alive; refresh its `parent` in `updateUIView`. |
 | "I'll rebuild the UIKit view every update" | `makeUIView` runs once. Recreating the view in `updateUIView` causes flickering, lost state, and performance issues. | Create in `makeUIView`. Patch properties in `updateUIView`. |
-| "SwiftUI environment will just work across the bridge" | Custom `@Environment` values don't cross UIKit boundaries | Use `UITraitBridgedEnvironmentKey` for bridging, or inject explicitly through initializers. System trait-based values bridge automatically. |
-| "I'll dismiss the UIKit controller directly" | Calling `dismiss(animated:)` from coordinator bypasses SwiftUI's presentation state, leaving bindings out of sync | Use `@Environment(\.dismiss)` or the `@Binding var isPresented` to let SwiftUI handle dismissal. |
+| "SwiftUI environment will just work across the bridge" | Custom `@Environment` values don't reach UIKit code, or a hosting controller that UIKit presents or owns | Use `UITraitBridgedEnvironmentKey` for bridging, or inject explicitly through initializers. System trait-based values bridge automatically. |
+| "I'll dismiss the UIKit controller directly" | `dismiss(animated:)` does nothing in a `NavigationStack` push, and closes only the child if the controller is presenting one | Use `@Environment(\.dismiss)` or the `@Binding var isPresented` to let SwiftUI handle dismissal. |
 | "I'll skip dismantleUIView, it'll clean up automatically" | Timers, observers, and KVO registrations on the UIView leak | Implement `dismantleUIView` (static method) for any cleanup that `deinit` alone won't handle. |
 
 ---

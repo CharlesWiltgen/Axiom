@@ -52,7 +52,7 @@ Use when:
 | Bottom bar doesn't appear on iOS | `.bottomBar` requires `.toolbarVisibility(.visible, for: .bottomBar)` or items present | Verify visibility AND content; bottom bar hides when empty |
 | Toolbar background ignores custom material | Set `.background` on a child View | Use `.toolbarBackground(.regularMaterial, for: .navigationBar)` instead |
 | Search field shoved into a `ToolbarItem` (a `TextField` in the bar) | Search is not toolbar content | Use `.searchable` on the nav container — see Pattern 10 |
-| Customizable item looks broken in the Edit Toolbar sheet | Text-only or icon-only `Button` | Give every customizable item a `Label` (text + SF Symbol) — see Pattern 6 |
+| Customizable item has no name in the Edit Toolbar sheet | Icon-only `Button` | Give every customizable item a `Label` (text + SF Symbol) — see Pattern 6 |
 
 ---
 
@@ -174,9 +174,7 @@ Use separate `ToolbarItem`s when each needs different placement or independent v
         .pickerStyle(.segmented)
     }
     ToolbarItem(placement: .primaryAction) {
-        Button { create() } label: {
-            Image(systemName: "plus")
-        }
+        Button("Create", systemImage: "plus") { create() }
     }
 }
 ```
@@ -190,11 +188,11 @@ Use `ToolbarItemGroup` when 2+ items share placement AND should be treated as a 
 ```swift
 .toolbar {
     ToolbarItemGroup(placement: .bottomBar) {
-        Button { share() } label: { Image(systemName: "square.and.arrow.up") }
+        Button("Share", systemImage: "square.and.arrow.up") { share() }
         Spacer()
-        Button { archive() } label: { Image(systemName: "archivebox") }
+        Button("Archive", systemImage: "archivebox") { archive() }
         Spacer()
-        Button { delete() } label: { Image(systemName: "trash") }
+        Button("Delete", systemImage: "trash") { delete() }
             .tint(.red)
     }
 }
@@ -239,7 +237,7 @@ Lets users rearrange, add, and remove toolbar items via a customization sheet. R
 ```swift
 .toolbar(id: "browser") {
     ToolbarItem(id: "back", placement: .navigation) {
-        Button { goBack() } label: { Image(systemName: "chevron.left") }
+        Button("Back", systemImage: "chevron.left") { goBack() }
     }
     .customizationBehavior(.disabled)  // Always present, not removable
 
@@ -248,7 +246,7 @@ Lets users rearrange, add, and remove toolbar items via a customization sheet. R
     }
 
     ToolbarItem(id: "bookmarks", placement: .secondaryAction) {
-        Button { showBookmarks() } label: { Image(systemName: "book") }
+        Button("Bookmarks", systemImage: "book") { showBookmarks() }
     }
     .defaultCustomization(.hidden)  // Available but hidden by default
 }
@@ -265,7 +263,7 @@ Lets users rearrange, add, and remove toolbar items via a customization sheet. R
 - The customization UI is system-provided; you don't build or present your own
 - What each item may do is set by `.customizationBehavior(_:)` and `.defaultCustomization(_:options:)`
 
-**Give every customizable item a `Label` (text + SF Symbol), not a text-only or icon-only `Button`** — the customization sheet and overflow menu render the label, and a bare title or lone glyph reads as broken there.
+**Give every customizable item a `Label` (text + SF Symbol), not an icon-only `Button`** — without a title, an item has no caption in the customization sheet and is missing from the overflow menu.
 
 **User customization is iPadOS and macOS only.** On iPhone a `.toolbar(id:)` toolbar displays but can't be customized; if "long-press to rearrange/hide" is a hard iPhone requirement, build the reordering UI yourself and drive the bar's buttons from a persisted order array.
 
@@ -424,7 +422,7 @@ A trailing placement that pins the item to the trailing edge so it resists colla
 ```swift
 .toolbar {
     ToolbarItem(placement: .topBarPinnedTrailing) {
-        Button { startCall() } label: { Image(systemName: "phone") }
+        Button("Call", systemImage: "phone") { startCall() }
     }
 }
 ```
@@ -433,7 +431,7 @@ iOS and visionOS only (same `#if os` rule); on those, "top bar" is the navigatio
 
 **How the three fit together** Rank ordinary items with `.visibilityPriority`, reserve `.topBarPinnedTrailing` for the one control that must never leave the bar, and use `ToolbarOverflowMenu` for actions that belong in the menu from the start.
 
-**Overflowed items need names** An item that collapses into the overflow menu renders as a menu row. Build items with `Label` (or set `accessibilityLabel`) — an icon-only `Image` button that was legible in the bar becomes a nameless menu row, and VoiceOver falls back to the SF Symbol's derived name at best. Any item that *can* overflow must carry text.
+**Overflowed items need a title** An item that collapses into the overflow menu becomes a menu row built from its title. A button whose label is only an `Image` is **left out of the menu**, so its action can't be reached, and `accessibilityLabel` doesn't bring it back. Build every item that *can* overflow with `Button("Title", systemImage:)` or a `Label`; the bar still shows only the icon.
 
 **iPhone Duo** The same priorities govern the vertical bar along the side of iPhone Duo, which overflows most on the outer display in landscape — see skills/iphone-duo.md (Vertical Bars).
 
@@ -527,8 +525,8 @@ Verified on iPhone, iOS 26.5 and 27.0:
 - **Styling** — `.subtitle` and `.largeSubtitle` content is not restyled to match the system subtitle; plain `Text` renders at body size. Set `.font` and `.foregroundStyle` yourself.
 
 Rules:
-- Keep `.navigationTitle` set when a `.title` or `.largeTitle` item replaces it; the system uses it as the accessibility label when navigating back.
-- On iPadOS, sidebar and inspector titles default to inline in regular width, so `.largeSubtitle` content does not appear there. Use `.subtitle`, or request `.toolbarTitleDisplayMode(.large)`.
+- Keep `.navigationTitle` set when a `.title` or `.largeTitle` item replaces it; it names this screen on the next one: in the back button's accessibility label on iOS 26, and in the menu that touching and holding the button opens.
+- On iPadOS, sidebar and inspector titles default to inline in regular width, so `.largeSubtitle` content does not appear there. Use `.subtitle`, or request `.toolbarTitleDisplayMode(.large)`, which on iOS 27 has no effect on a `NavigationSplitView` sidebar.
 - The four placements are iOS, iPadOS, and Mac Catalyst only. `navigationSubtitle` exists on iPhone, iPad, Mac Catalyst, and macOS (axiom-macos (skills/windows.md)); neither exists on tvOS, watchOS, or visionOS.
 - Subtitles need the new design: nothing renders in the compatibility mode `UIDesignRequiresCompatibility` requests. The key applies on iOS 26.x, and on iOS 27 only for apps still built with the 26 SDK (axiom-design (skills/liquid-glass.md)). An app without the key needs no fallback. A 27-SDK app that keeps the key uses `navigationSubtitle` only under `#available(iOS 27, *)` and the fallback on 26.x; a 26-SDK app with the key uses the fallback on every OS. The fallback is a `.principal` stack:
 

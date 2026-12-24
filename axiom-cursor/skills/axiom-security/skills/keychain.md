@@ -145,6 +145,8 @@ func saveToKeychain(service: String, account: String, data: Data) -> OSStatus {
 
 This is safer than delete-then-add because it preserves item metadata and avoids race conditions.
 
+Set `kSecAttrAccessible` in `addQuery`, not in `attributes`. Updating it, even to the level the item already has, silently removes the biometric or passcode requirement of an item created with `kSecAttrAccessControl`.
+
 ## Parameter Block Anatomy
 
 Every SecItem function takes a dictionary. That dictionary contains properties from 5 groups, but which groups are valid depends on which function you're calling.
@@ -492,7 +494,7 @@ Without this flag (or `kSecAttrSynchronizable: true`) on macOS, items go into th
 
 **Reality**: The token is not corrupted. The device is locked and `kSecAttrAccessibleWhenUnlocked` prevents access. Deleting it forces every user to re-authenticate after any background failure — which is every night when their phone locks. The actual fix is changing the accessibility level to `kSecAttrAccessibleAfterFirstUnlock`, which takes one line.
 
-**Correct action**: Change the item's accessibility to `kSecAttrAccessibleAfterFirstUnlock`. For existing items already stored with the wrong level, add a one-time migration that runs while the device is unlocked: SecItemUpdate with the new `kSecAttrAccessible` in `attributesToUpdate`. If it fails, the old item is still there.
+**Correct action**: Change the item's accessibility to `kSecAttrAccessibleAfterFirstUnlock`. For existing items already stored with the wrong level, add a one-time migration that runs while the device is unlocked: SecItemUpdate with the new `kSecAttrAccessible` in `attributesToUpdate`. If it fails, the old item is still there. Leave out items created with `kSecAttrAccessControl`: that update silently removes their biometric or passcode requirement.
 
 **Push-back template**: "The token isn't corrupted — the device is locked. Deleting it forces every user to re-login every morning. The fix is one line: change the accessibility class to AfterFirstUnlock. I can also add a migration for existing users."
 

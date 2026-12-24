@@ -289,6 +289,8 @@ NavigationSplitView {
 }
 ```
 
+Changing `selectedCategory` empties `path`, so code that sets both in one update loses the push. For deep links, see `skills/nav.md` Pattern 3.
+
 ### 2.4 Column Visibility
 
 ```swift
@@ -381,6 +383,14 @@ struct UseSceneStorage: View {
             // Restore on appear
             if let data = data {
                 navModel.jsonData = data
+                // Restoring the selection makes the list empty the path, so set the path again after that
+                let restoredCategory = navModel.selectedCategory
+                let restoredPath = navModel.recipePath
+                try? await Task.sleep(for: .milliseconds(100))
+                // Skip this if a tap or a deep link navigated during the pause
+                if navModel.selectedCategory == restoredCategory, navModel.recipePath.isEmpty {
+                    navModel.recipePath = restoredPath
+                }
             }
         }
         .onChange(of: navModel.selectedCategory) {
@@ -477,9 +487,9 @@ Tab(role: .search) {
 }
 ```
 
-Both are correct and shippable; **neither is "wrong," leaks, nor mis-scopes.** The tab→search-field morph comes from `Tab(role: .search)` itself, not from where `.searchable` sits, so both patterns morph. In both, the search-role tab's contents must be wrapped in `NavigationStack` for the field to render.
+Both are correct and shippable; **neither is "wrong", leaks, nor mis-scopes.** In both, the search-role tab's contents must be wrapped in `NavigationStack` for the field to render, and on iPhone the tab morphs into the search field; on iOS 27 only with `.tabViewSearchActivation(.searchTabSelection)`, so keep that modifier on the `TabView` in Pattern B too.
 
-**What `.tabViewSearchActivation(.searchTabSelection)` actually does** (*optional*): it controls search *activation timing*, not tab scoping. Per Apple, "by default, search is only activated and deactivated by the user" (they tap the field); `.searchTabSelection` instead activates search when the user *selects* the search tab. It is **not** required for the morph, and omitting it does **not** spread search across tabs. The "applies to all tabs, resetting search state as the selected tab changes" behavior (from the `TabRole.search` docs) is the fallback for when **no** tab has the `.search` role at all — once a search-role tab exists, search is scoped to it with `.searchable` in *either* position.
+**What `.tabViewSearchActivation(.searchTabSelection)` actually does**: it controls search *activation timing*, not tab scoping. Per Apple, "by default, search is only activated and deactivated by the user" (they tap the field); `.searchTabSelection` instead activates search when the user *selects* the search tab. On iOS 26 it's optional: without it the tab still becomes a field, not yet focused. **On iPhone with iOS 27, add it**: without it the search tab sits among the ordinary tabs and its field stays hidden until the person pulls the list down. Omitting it does **not** spread search across tabs. The "applies to all tabs, resetting search state as the selected tab changes" behavior (from the `TabRole.search` docs) is the fallback for when **no** tab has the `.search` role at all — once a search-role tab exists, search is scoped to it with `.searchable` in *either* position.
 
 For foundational `.searchable` patterns (suggestions, scopes, tokens, programmatic control), see `skills/search-ref.md`.
 
@@ -531,9 +541,10 @@ TabView {
     }
 }
 .tabViewStyle(.sidebarAdaptable)
+.tabViewSearchActivation(.searchTabSelection)
 ```
 
-`TabSection` creates sidebar groups. `.sidebarAdaptable` enables sidebar on iPad, tab bar on iPhone. Search tab with `.search` role gets special placement.
+`TabSection` creates sidebar groups. `.sidebarAdaptable` enables sidebar on iPad, tab bar on iPhone. The `.search` role gives the search tab special placement; on iPhone with iOS 27 that takes `.tabViewSearchActivation(.searchTabSelection)` (5.1). That modifier is iOS and macOS only; in code shared with tvOS or visionOS, put `#if os(iOS) || os(macOS)` around it.
 
 ### 5.4 Tab Customization (WWDC 2024, 10:45)
 
@@ -686,12 +697,11 @@ TabView {
 .searchable(text: $searchText)
 .tabViewSearchActivation(.searchTabSelection)
 // Pattern A (above) = Apple's tabViewSearchActivation doc example.
-// Pattern B (equally valid, nilcoalescing/community): drop both trailing modifiers
-//   and put .searchable on the NavigationStack INSIDE the .search Tab instead.
-// Both morph into the search field — the morph comes from Tab(role: .search), not
-//   from where .searchable sits. NavigationStack wrapper required in BOTH.
-// .tabViewSearchActivation(.searchTabSelection): OPTIONAL, controls activation TIMING
-//   (activate on tab selection vs. only when the user taps the field). Not tab scoping.
+// Pattern B (equally valid, nilcoalescing/community): put .searchable on the
+//   NavigationStack INSIDE the .search Tab instead; keep .tabViewSearchActivation.
+// NavigationStack wrapper required in BOTH.
+// .tabViewSearchActivation(.searchTabSelection): search activates when the tab is selected.
+//   Optional on iOS 26; on iOS 27 an iPhone needs it to morph the tab into the field. Not tab scoping.
 // The "search applies to ALL tabs, resetting on tab change" behavior happens only when
 //   NO tab has the .search role — NOT from omitting .tabViewSearchActivation.
 ```
@@ -718,7 +728,7 @@ Reserve `tabViewBottomAccessory` for cross-tab content (playback, status). For t
 | `.hidden(_:)` | Tab | — | Programmatic visibility with state preservation |
 | `.tabViewStyle(.sidebarAdaptable)` | TabView | — | Sidebar on iPad, tabs on iPhone |
 | `.tabViewCustomization($binding)` | TabView | — | Persist user tab arrangement |
-| `.tabViewSearchActivation(_:)` | TabView | — | Control search *activation timing* in the `.search` tab (`.searchTabSelection` = activate on tab selection). Optional; not tab scoping |
+| `.tabViewSearchActivation(_:)` | TabView | — | Control search *activation timing* in the `.search` tab (`.searchTabSelection` = activate on tab selection). Needed for the morph on iPhone with iOS 27; not tab scoping |
 | `.tabBarMinimizeBehavior(_:)` | TabView | — | Auto-hide on scroll |
 | `.tabViewBottomAccessory(isEnabled:content:)` | TabView | 26.1+ | Show or hide the accessory above the tab bar (inline when the bar is minimized) |
 | `Tab(role: .prominent)` | — | 27+ | Prominent semantic tab role (OS27); joins `.search` |
@@ -812,9 +822,9 @@ Other presentations also flow smoothly out of Liquid Glass controls — menus, a
 
 ### 6.6 Toolbar Morphing Transitions
 
-SwiftUI automatically morphs toolbars during NavigationStack push/pop when each destination view declares its own `.toolbar {}`. Items with matching `toolbar(id:)` and `ToolbarItem(id:)` IDs stay stable during the transition (no bounce), while unmatched items animate in/out.
+SwiftUI automatically morphs toolbars during NavigationStack push/pop when each destination view declares its own `.toolbar {}`. Items with matching `toolbar(id:)` and `ToolbarItem(id:)` IDs stay still during the transition when both bars hold the same items; when another item comes or goes, a matching item can blur too.
 
-**Key rule**: Attach `.toolbar {}` to individual views inside NavigationStack, not to NavigationStack itself. Otherwise there is nothing to morph between.
+**Key rule**: Attach `.toolbar {}` to individual views inside NavigationStack, not to NavigationStack itself, where the items don't appear.
 
 See `skills/26-ref.md` skill for complete toolbar morphing API including DefaultToolbarItem, `toolbar(id:)` stable items, ToolbarSpacer patterns, and troubleshooting.
 

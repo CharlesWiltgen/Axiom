@@ -78,7 +78,8 @@ static let migrateV1toV2 = MigrationStage.custom(
         let v2Notes = try context.fetch(FetchDescriptor<SchemaV2.Note>())
 
         // ❌ CANNOT access: SchemaV1 models
-        // SchemaV1.Note is gone
+        // iOS 26 crashes on the fetch. iOS 27 returns rows, but a property V2 dropped
+        // reads nil (or crashes if it isn't optional), so its data is already lost
     }
 )
 ```
@@ -295,12 +296,8 @@ enum NotesMigrationPlan: SchemaMigrationPlan {
         toVersion: NotesSchemaV2.self,
         willMigrate: { context in
             // Transform data while we still have access to V1.1 models
-            var fetchDesc = FetchDescriptor<NotesSchemaV1_1.Note>()
-
-            // Prefetch relationships to preserve them
-            fetchDesc.relationshipKeyPathsForPrefetching = [\.folder, \.tags]
-
-            let notes = try context.fetch(fetchDesc)
+            // Relationships carry over by themselves
+            let notes = try context.fetch(FetchDescriptor<NotesSchemaV1_1.Note>())
 
             for note in notes {
                 // Faithful plain-text preservation. Do NOT use AttributedString(markdown:)
@@ -465,7 +462,7 @@ final class Tag {
 
 ### Pattern 4: Relationship Prefetching During Migration
 
-**Use when** Migrating models with relationships to avoid N+1 queries
+**Use when** The stage reads relationships for every row. Relationships migrate without it, so don't prefetch ones the stage never reads
 
 ```swift
 static let migrateV1toV2 = MigrationStage.custom(
@@ -482,10 +479,9 @@ static let migrateV1toV2 = MigrationStage.custom(
 
         let notes = try context.fetch(fetchDesc)
 
-        // Relationships are already loaded - no N+1
         for note in notes {
-            let folderName = note.folder?.name  // ✅ Already in memory
-            let tagCount = note.tags.count  // ✅ Already in memory
+            let folderName = note.folder?.name  // In memory on iOS 27; still a query on 26
+            let tagCount = note.tags.count
         }
 
         try context.save()
@@ -496,19 +492,12 @@ static let migrateV1toV2 = MigrationStage.custom(
 
 #### Performance Impact
 
-```
-Without prefetching:
-- 1 query to fetch notes
-- N queries to fetch each note's folder
-- N queries to fetch each note's tags
-= 1 + N + N queries
+On iOS 27.3, prefetching both takes 7 SELECTs however many notes there are; without it, 4N + 2 when each note has its own folder and tags.
 
-With prefetching:
-- 1 query to fetch notes
-- 1 query to fetch all folders
-- 1 query to fetch all tags
-= 3 queries total
-```
+On iOS 26.5 it can cost more than it saves:
+- To-one (`\.folder`): don't prefetch. It only adds queries (50 notes with their own folders: 151 without, 202 with)
+- One-to-many (an album's tracks): prefetching helps (100 albums in an ordinary fetch: 201 without, 102 with)
+- Many-to-many (`\.tags`): prefetch only when many rows share the same objects (40 notes sharing 4 tags: 41 without, 7 with; 50 notes with 2 tags each of their own: 51 without, 103 with)
 
 ---
 
@@ -813,7 +802,7 @@ enum SchemaV1: VersionedSchema {
 }
 ```
 
-**Why** Each VersionedSchema is a complete snapshot of the data model, not a diff.
+**Why** Each VersionedSchema is a complete snapshot of the data model, not a diff. Leave a model out of the new version and, unless a listed model has a relationship to it, migration drops its table and every row in it. Nothing is thrown; the only sign is a console line, "Persistent History … has to be truncated due to the following entities being removed".
 
 ---
 
@@ -825,7 +814,7 @@ static let migrate = MigrationStage.custom(
     toVersion: SchemaV2.self,
     willMigrate: nil,
     didMigrate: { context in
-        // ❌ CRASH: SchemaV1.Note doesn't exist here
+        // ❌ Crashes on iOS 26. iOS 27 returns rows without the data V2 dropped
         let oldNotes = try context.fetch(FetchDescriptor<SchemaV1.Note>())
     }
 )
@@ -908,6 +897,8 @@ willMigrate: { context in
 
 A custom stage runs at app launch on the user's device. An unbounded `fetch` of a production-sized store can exhaust memory and crash *mid-migration*. The next launch attempts the same migration, so the app can crash on every launch.
 
+Changes `willMigrate` saved before failing are kept, so its code must be safe to run twice. A failure in `didMigrate` is **not** retried: the store is already at the new version, and the next launch opens it without running `didMigrate` again. Do essential work in `willMigrate`, or check for unfinished rows after the container opens.
+
 ```swift
 // ✅ CORRECT: page through in batches, save per batch
 willMigrate: { context in
@@ -919,7 +910,6 @@ willMigrate: { context in
         var desc = FetchDescriptor<SchemaV1_1.Note>(sortBy: [SortDescriptor(\.id)])
         desc.fetchLimit = batchSize
         desc.fetchOffset = offset
-        desc.relationshipKeyPathsForPrefetching = [\.folder, \.tags]
         let batch = try context.fetch(desc)
         for note in batch { note.contentNew = AttributedString(note.contentOld) }
         try context.save()           // flush this page before fetching the next
@@ -973,11 +963,13 @@ CoreData: sql: ALTER TABLE ZNOTE ADD COLUMN ZCONTENT VARCHAR
 
 | Error | Likely Cause | Fix |
 |-------|--------------|-----|
-| "Expected only Arrays for Relationships - `<type>`" | Often a property of that type added in the new version whose default is only in `init` | Declare the default on the property, or make it optional |
-| Same error, though the property is optional or has a declared default | `willMigrate` creates a new-version model | Create new-version models only in `didMigrate`; if they need old data, use two stages (Pattern 2) |
+| 134110 "missing attribute values on mandatory destination attribute" | New non-optional property whose default is only in `init`, or an optional made required while rows hold `nil` | Declare the default on the property, or make it optional |
+| "Failed to cast model" | `willMigrate` saves a new-version model, or on iOS 26 a fetch of the wrong version's type | Create new-version models only in `didMigrate`; if they need old data, use two stages (Pattern 2) |
+| "Expected only Arrays for Relationships - `<type>`" | Reported on the Apple Developer Forums for both causes above; neither gave this text on iOS 26.5 or 27.3 | Check both |
+| `SwiftDataError.unknownSchema`, or 134504 "unknown … model version" | A version missing from `schemas`, or a missing stage | List every shipped version, with a stage for each step |
 | "The model used to open the store is incompatible" | Schema version mismatch | Verify migration plan schemas array |
 | "CoreData could not fulfill a fault for ..." | A held object's row was deleted | Drop references to deleted objects and re-fetch |
-| App crashes on launch after schema change | Missing model in VersionedSchema | Include ALL models |
+| A model's rows are all gone, no error | Model missing from the new version's `models` | Include ALL models |
 
 ---
 

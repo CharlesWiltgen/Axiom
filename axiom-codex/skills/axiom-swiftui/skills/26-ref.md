@@ -63,7 +63,7 @@ Items in a `ToolbarItemGroup` share a single glass background "pill". `ToolbarIt
 
 #### Toolbar Morphing
 
-Attach `.toolbar {}` to individual views inside NavigationStack (not to NavigationStack itself). iOS 26 morphs between per-view toolbars during push/pop. Use `toolbar(id:)` with matching `ToolbarItem(id:)` across screens for items that should stay stable (no bounce):
+Attach `.toolbar {}` to individual views inside NavigationStack (not to NavigationStack itself). iOS 26 morphs between per-view toolbars during push/pop. Use `toolbar(id:)` with matching `ToolbarItem(id:)` across screens to keep items still. That works when both bars hold the same items; when one comes or goes, as "filter" does here, a matching item can still blur:
 
 ```swift
 // MailboxList
@@ -72,14 +72,14 @@ Attach `.toolbar {}` to individual views inside NavigationStack (not to Navigati
     ToolbarSpacer(.flexible, placement: .bottomBar)
     ToolbarItem(id: "compose", placement: .bottomBar) { Button("New Message") { } }
 }
-// MessageList — "filter" absent (animates out), "compose" stays stable
+// MessageList — "filter" absent (animates out)
 .toolbar(id: "main") {
     ToolbarSpacer(.flexible, placement: .bottomBar)
     ToolbarItem(id: "compose", placement: .bottomBar) { Button("New Message") { } }
 }
 ```
 
-**#1 gotcha**: Toolbar on NavigationStack = nothing to morph between.
+**#1 gotcha**: A toolbar on the NavigationStack itself shows no items.
 
 #### DefaultToolbarItem
 
@@ -1388,7 +1388,7 @@ Apps must support resizable windows on iPad.
 | Drag delete not working | Enable `.dragConfiguration(allowDelete: true)` AND observe `.onDragSessionUpdated` — macOS only; iOS has no `.delete` drop operation |
 | SliderTickContentForEach won't compile | Iterate over numeric values (`chapters.map(\.time)`), not custom structs — see Slider section |
 | Toolbar not morphing during navigation | Move `.toolbar {}` from NavigationStack to each view inside it — see Liquid Glass section |
-| `.toolbarBackground` on TabView ignored | Known buggy/no-op at the TabView level on iOS 26. Apply `toolbarBackground`/`toolbarBackgroundVisibility`/`toolbarColorScheme` for `.tabBar` on each Tab's content instead. (Separate from the wrong-glass-variant cold-start bug, which no modifier fixes — see `axiom-design (skills/liquid-glass.md)` Known iOS 26 Limitations.) |
+| `.toolbarBackground` for `.tabBar` ignored | It has no effect on the iPhone's floating tab bar, on the TabView or on a tab's content. Use `.toolbarColorScheme(_:for: .tabBar)` on each tab's content (on the TabView it does nothing) and `.tint(_:)` on the TabView for the selected item. (Separate from the wrong-glass-variant cold-start bug, which no modifier fixes — see `axiom-design (skills/liquid-glass.md)` Known iOS 26 Limitations.) |
 
 ---
 

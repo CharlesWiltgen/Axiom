@@ -236,7 +236,9 @@ Each keychain item is uniquely identified by a subset of its attributes. Adding 
 | `kSecAttrAccessGroup` | `CFString` | All classes |
 | `kSecAttrSynchronizable` | `CFBoolean` | All classes |
 
-Set `kSecAttrAccessible` or `kSecAttrAccessControl`, not both — `kSecAttrAccessControl` already includes an accessibility level. On macOS, `kSecAttrAccessible` requires the data protection keychain. Choose `kSecAttrAccessControl` at add time: `SecItemUpdate` can change an item's `kSecAttrAccessible`, but not its `kSecAttrAccessControl`.
+Set `kSecAttrAccessible` or `kSecAttrAccessControl`, not both — `kSecAttrAccessControl` already includes an accessibility level. On macOS, `kSecAttrAccessible` requires the data protection keychain.
+
+⚠️ **Never update `kSecAttrAccessible` on an item created with `kSecAttrAccessControl`.** `SecItemUpdate` returns success and replaces the whole access control, so the biometric or passcode requirement is gone, even when the level is the same. To change the level and keep the protection, pass a new `kSecAttrAccessControl` with the same flags and the new level, without `kSecAttrAccessible` (both together return `errSecParam`). It is one step, so if it fails the old item is still there; delete-then-add can lose the secret. Run it in the foreground, because the user may have to authenticate.
 
 ### Token Attributes
 

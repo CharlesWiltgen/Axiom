@@ -685,7 +685,7 @@ Before shipping widgets:
 ## Pre-Release
 - ☐ App Groups entitlement in BOTH targets (app + extension)
 - ☐ Shared UserDefaults uses `suiteName` (not `.standard`)
-- ☐ `.containerBackground(for: .widget)` on every widget view (without it the system overlays a warning on the widget during development; a nonremovable background loses StandBy / iPad Lock Screen placement)
+- ☐ `.containerBackground(for: .widget)` on every widget view (without it a development build shows a warning in place of the widget's content; a nonremovable background loses StandBy / iPad Lock Screen placement)
 - ☐ Timeline entries ≥ 5 minutes apart (Apple's documented minimum spacing; entries don't use the reload budget)
 - ☐ No network calls in widget views (only in TimelineProvider)
 - ☐ Control Center controls use ControlValueProvider for async data

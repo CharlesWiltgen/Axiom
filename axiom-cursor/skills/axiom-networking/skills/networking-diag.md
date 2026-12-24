@@ -375,22 +375,23 @@ let connection = NWConnection(host: "dev-server.example.com", port: 443, using: 
 
 #### For pinning — pick ONE API, never mix them
 
-`sec_protocol_metadata_copy_peer_public_key(_:)` returns a `dispatch_data_t` of the raw public key, NOT a `SecCertificate`. Passing it to `SecCertificateCopyData(_:)` (which requires a `SecCertificateRef`) is a type error. Choose public-key pinning OR certificate pinning, not a hybrid of the two.
+`sec_protocol_metadata_copy_peer_public_key(_:)` returns a `dispatch_data_t` holding the key as DER SubjectPublicKeyInfo (SPKI), NOT a `SecCertificate`. Passing it to `SecCertificateCopyData(_:)` (which requires a `SecCertificateRef`) is a type error. Choose public-key pinning OR certificate pinning, not a hybrid of the two.
 
-#### Option A — Public-key pinning (compare raw public-key bytes, not an SPKI structure)
+#### Option A — Public-key pinning (compare DER SPKI bytes)
 ```swift
 let tlsOptions = NWProtocolTLS.Options()
 
 sec_protocol_options_set_verify_block(
     tlsOptions.securityProtocolOptions,
     { (metadata, trust, complete) in
-        // peer public key is a dispatch_data_t of raw key bytes
+        // DER SPKI, not the shorter key SecKeyCopyExternalRepresentation returns
         guard let peerKey = sec_protocol_metadata_copy_peer_public_key(metadata) else {
             complete(false)
             return
         }
         let peerKeyData = peerKey as AnyObject as! Data  // dispatch_data_t bridges to Data
-        let pinnedKeyData = Data(/* your pinned raw public-key bytes */)
+        // openssl x509 -in cert.pem -pubkey -noout | openssl pkey -pubin -outform DER
+        let pinnedKeyData = Data(/* your pinned SPKI bytes */)
 
         complete(peerKeyData == pinnedKeyData)  // never call SecCertificateCopyData on a key
     },
@@ -1139,7 +1140,8 @@ func urlSession(_ session: URLSession, taskIsWaitingForConnectivity task: URLSes
 
 #### Fix
 ```swift
-if case .failed(let error) = state {
+switch state {
+case .waiting(let error), .failed(let error):  // a refused connection arrives as .waiting
     let posixError = (error as NSError).code
     switch posixError {
     case 61: // ECONNREFUSED
@@ -1151,6 +1153,8 @@ if case .failed(let error) = state {
     default:
         print("Connection failed: \(error)")
     }
+default:
+    break
 }
 ```
 

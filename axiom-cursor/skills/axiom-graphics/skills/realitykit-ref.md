@@ -797,7 +797,7 @@ It ships on tvOS too, unlike cloth.
 
 ### Runtime Skybox and IBL Generation (`OS27`, not watchOS)
 
-Elsewhere the guidance for a model that renders black is "add an image-based light," followed by `EnvironmentResource(named:)` loading a **pre-baked** asset. This is how you *produce* one at runtime, in Metal, from an equirectangular HDR.
+Your own image-based light usually comes from `EnvironmentResource(named:)`, which loads a **pre-baked** asset. This is how you *produce* one at runtime, in Metal, from an equirectangular HDR.
 
 | Type | Purpose |
 |---|---|

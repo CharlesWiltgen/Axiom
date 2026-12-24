@@ -100,7 +100,7 @@ func neuralEngineAvailable() -> Bool {
 | `prediction(from: [String: MLTensor]) async throws -> [String: MLTensor]` | all inputs/outputs must be multiarrays |
 | `prediction(from: [String: MLTensor], using:) async throws` | stateful tensor form |
 
-`MLPredictionOptions.outputBackings`: `[featureName: CVPixelBuffer | MLMultiArray]` preallocated outputs; Core ML may ignore them (unknown name, unsupported model, batch mode) → compare output object identity to check; page-aligned `MLMultiArray` / IOSurface-backed pixel buffers perform best.
+`MLPredictionOptions.outputBackings`: `[featureName: CVPixelBuffer | MLMultiArray]` preallocated outputs. An unknown feature name, a wrong shape or a batch prediction throws (iOS 26.5 and 27.3), although Apple's header says the backing is ignored. Core ML may still not use a valid one → compare output object identity to check; page-aligned `MLMultiArray` / IOSurface-backed pixel buffers perform best.
 
 ### State
 

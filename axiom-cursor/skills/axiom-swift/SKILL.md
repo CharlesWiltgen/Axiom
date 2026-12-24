@@ -132,7 +132,7 @@ digraph swift {
 | "I'll just use the same code as iOS for tvOS" | tvOS can purge every local file (only `UserDefaults` persists, and the app is terminated if it reaches 1 MB), has no WebView, and has a dual focus system and two generations of remote hardware. It compiles fine and fails at runtime. |
 | "Debug deep links are overkill" | Manual navigation costs 2-3 minutes per iteration. Deep links cut it to 45 seconds. Over a debugging session, that's hours saved. |
 | "CGFloat is what SwiftUI uses" | Swift 5.5+ has implicit Double-CGFloat bridging. Use Double everywhere except optionals, inout, and ObjC-bridged APIs. |
-| "I'll add the Info.plist entry later" | Custom UTTypes work in-app without Info.plist but silently fail cross-app. This is the #1 "works in dev, fails in prod" Transferable issue. |
+| "I'll add the Info.plist entry later" | Without it, the custom UTType works only where the receiver asks for that exact type; an app that accepts a broader type, such as `.data`, silently ignores the item. |
 | "FormatStyle is too verbose" | `val.formatted(.number.precision(.fractionLength(2)))` is type-safe and localized. `String(format:)` is neither. |
 
 ## Example Invocations

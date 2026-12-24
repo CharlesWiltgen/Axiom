@@ -477,7 +477,7 @@ Don't hardcode shadows or fixed opacity. Embrace adaptive behavior — test acro
 **Check**:
 1. Are you using solid fills on glass? (Remove, use tinting)
 2. Is Increased Contrast enabled? (Expected behavior)
-3. Is custom shape too complex? (Simplify geometry)
+3. Does the shape have sharp corners? (Glass shows creases at them; round them)
 
 ### Dark Mode Issues
 
@@ -528,7 +528,7 @@ Documented platform behaviors with no reliable fix from user code as of iOS 26.0
 
 **Symptom**: The floating tab-bar or nav-bar pill renders in the darker scroll-edge variant on cold start, after a navigation pop-back, or after a tab switch — then snaps to the correct lighter variant only after a ~1pt physical scroll triggers an appearance-state transition. Most visible against bright, saturated backgrounds (e.g. a teal `#129487`); effectively imperceptible in dark mode.
 
-**Status**: Documented on iOS 26.0; no reliable fix from user code as of iOS 26.0/26.1. The new SwiftUI floating pill resists both `.toolbarBackground` and `UIAppearance` overrides.
+**Status**: Documented on iOS 26.0; no reliable fix from user code as of iOS 26.0/26.1. On iOS 26.5 only the tab-switch case remains, intermittently, and the pill then looks brighter than normal, not darker; iOS 27.3 doesn't show the problem. The new SwiftUI floating pill resists both `.toolbarBackground` and `UIAppearance` overrides.
 
 **Workarounds** (tradeoffs, not fixes):
 - Match the launch-screen color to your app background — papers over the cold-start flash only; does nothing for the pop-back or tab-switch cases.
@@ -536,7 +536,7 @@ Documented platform behaviors with no reliable fix from user code as of iOS 26.0
 
 **Do not reach for `UITabBar.appearance()`**: `UITabBar.appearance().standardAppearance` was the long-standing escape hatch for forcing SwiftUI `TabView` bar appearance. On iOS 26's floating pill this bridge is unreliable — the new render path does not consistently honor the proxy — so it is a dead end here, not a workaround.
 
-Distinct (fixable) issue — don't conflate the two: `.toolbarBackground(_:for: .tabBar)` applied *at the TabView level* is a no-op; apply it on each Tab's content instead (see `axiom-swiftui (skills/26-ref.md)`). That placement fix controls the bar's background/color — it does **not** correct the wrong-glass-variant bug above, which no modifier fixes.
+`.toolbarBackground(_:for: .tabBar)` doesn't color the floating tab bar on iPhone (iOS 26.5 and 27.3), whether it is on the TabView or on a tab's content. `.toolbarColorScheme(_:for: .tabBar)` on each tab's content does change the bar, and `.tint(_:)` on the TabView colors the selected item. Neither fixes the wrong-variant bug above.
 
 ---
 

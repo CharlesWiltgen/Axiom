@@ -138,11 +138,10 @@ Which font weight should I use?
 - Tertiary: `tertiarySystemBackground` - Grouping within secondary
 
 ```swift
-// ✅ Standard list. A List draws its own background, so hide that
-// before a custom one can show
+// ✅ Standard list. A plain List shows a custom background as is; an inset
+// grouped List or a Form also needs .scrollContentBackground(.hidden)
 List { Text("Item") }
     .listStyle(.plain)
-    .scrollContentBackground(.hidden)
     .background(Color(uiColor: .systemBackground))
 
 // ✅ Grouped list (Settings style): the list supplies the grouped background

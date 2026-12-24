@@ -255,9 +255,9 @@ An `@NSManaged` property cannot carry an initial value — the model backs it, n
 `NSStagedMigrationManager` covers most cases that once needed a hand-authored mapping model. Express each hop between model versions as a stage: `NSLightweightMigrationStage` for inferable changes, `NSCustomMigrationStage` for code-driven transforms. The manager runs the stages in order, across as many versions as the store is behind.
 
 ```swift
-// Take each checksum from a compiled, non-editable model — reading
-// `versionChecksum` on a model that is still editable logs "unstable version
-// checksum" and the value is not guaranteed
+// Take each checksum from the compiled model, unmodified. Reading it logs "unstable
+// version checksum" because a freshly loaded model still counts as editable; the
+// value still matches the one `momc` prints
 let momd = Bundle.main.url(forResource: "Model", withExtension: "momd")!
 let modelV1 = NSManagedObjectModel(contentsOf: momd.appendingPathComponent("Model.mom"))!
 let modelV2 = NSManagedObjectModel(contentsOf: momd.appendingPathComponent("Model 2.mom"))!

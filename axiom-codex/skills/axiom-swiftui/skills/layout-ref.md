@@ -1043,7 +1043,7 @@ HStack(alignment: .firstTextBaseline) {
 
 The closure receives `ViewDimensions`: read existing guides (`d[.leading]`, `d[.firstTextBaseline]`, `d[VerticalAlignment.center]`) plus `d.width`/`d.height`, and return the offset (in the view's own coordinates) where *this view's* guide should sit. Only the modified view moves — siblings keep their defaults.
 
-**Gotcha:** the modifier only participates in the alignment the container is actually using. `.alignmentGuide(.leading) { ... }` inside `HStack(alignment: .top)` does nothing *in that stack* — `HStack` aligns vertically; leading/trailing guides matter in `VStack`/`ZStack`. (An outer `.leading`-aligned container still picks the explicit guide up — explicit guides propagate upward through nesting.)
+**Gotcha:** the modifier only participates in the alignment the container is actually using. `.alignmentGuide(.leading) { ... }` inside `HStack(alignment: .top)` does nothing *in that stack* — `HStack` aligns vertically; leading/trailing guides matter in `VStack`/`ZStack`. (An outer `.leading`-aligned container doesn't see it either: a stack replaces the built-in edge and center guides along its own axis, so an `HStack` hides a child's `.leading` and a `VStack` its `.top`. Custom alignments and text baselines pass through.)
 
 ### Custom Alignments
 
@@ -1094,7 +1094,7 @@ HStack {
 }
 ```
 
-- Without `layoutPriority`, an HStack gives each same-priority child an equal share of the space *remaining*, and hands back what a child doesn't need — so the last child keeps its ideal size while the first absorbs the shortfall. With the label first, that is the label you care about truncating while a timestamp keeps its full width (measured in a 120-point row: the timestamp kept all 43 of its points, the title truncated to 69). Priority is relative among siblings; `1` vs the default `0` is all it takes.
+- Without `layoutPriority`, an HStack gives each same-priority child an equal share of the space *remaining*, and hands back what a child doesn't need. A child that fits its share keeps its ideal width and the longer one absorbs the shortfall, in either order: in a 120-point row a short timestamp keeps its full width while the title you care about truncates. Priority is relative among siblings; `1` vs the default `0` is all it takes.
 - `.middle` truncation is for identifiers whose ends both matter (paths, URLs, account numbers). `.head` is for values where the tail matters ("…/Invoices/March").
 - `minimumScaleFactor` trades legibility for fit — use small reductions and never as a substitute for supporting Dynamic Type: if accessibility text sizes routinely trigger scaling, the layout needs a different arrangement (see skills/layout.md Pattern 2), not smaller text.
 

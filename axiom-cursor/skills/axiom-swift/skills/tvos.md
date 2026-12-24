@@ -164,7 +164,7 @@ struct ContentView: View {
 
 ### Default Focusable Elements
 
-UIButton, UITextField, UITableViewCell, and UICollectionViewCell are focusable by default. Custom views need `canBecomeFocused` (UIKit) or `.focusable()` (SwiftUI). The top-left item receives initial focus at launch.
+UIButton, UITextField, UITableViewCell, and UICollectionViewCell are focusable by default. Custom views need `canBecomeFocused` (UIKit) or `.focusable()` (SwiftUI). At launch, focus goes to the item nearest the top-left corner, which can be one low on the left rather than one at the top right; in a `TabView` the tab bar gets it. Choose it yourself with `.defaultFocus` or `preferredFocusEnvironments`.
 
 ### Common Focus Gotchas
 

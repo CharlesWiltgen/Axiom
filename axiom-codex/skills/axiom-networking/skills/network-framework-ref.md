@@ -1044,7 +1044,7 @@ let connection = NWConnection(host: "example.com", port: 443, using: parameters)
 
 ```swift
 // Certificate pinning: evaluate the chain, then compare the leaf certificate.
-// (sec_protocol_metadata_copy_peer_public_key returns raw key bytes, not a SecCertificate.)
+// (sec_protocol_metadata_copy_peer_public_key returns the key as DER SPKI, not a SecCertificate.)
 let tlsOptions = NWProtocolTLS.Options()
 
 sec_protocol_options_set_verify_block(

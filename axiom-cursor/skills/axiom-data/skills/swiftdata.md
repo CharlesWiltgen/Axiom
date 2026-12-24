@@ -64,7 +64,7 @@ These are real questions developers ask that this skill is designed to answer:
 → The skill covers performance patterns, batch fetching, limiting queries, and chunked imports that bound memory
 
 #### 9. "My app loads 100 tasks with relationships, and displaying them is slow. I think it's N+1 queries."
-→ The skill shows how to identify N+1 problems without prefetching, provides prefetching pattern, and shows 100x performance improvement
+→ The skill shows how to identify N+1 problems without prefetching, and what to do about them on iOS 26 and iOS 27
 
 #### 10. "I'm importing 1 million records from an API. What's the best way to batch them without running out of memory?"
 → The skill shows chunk-based importing with periodic saves and one context per chunk, plus batch operation optimization
@@ -1005,26 +1005,36 @@ var descriptor = FetchDescriptor<Track>()
 descriptor.relationshipKeyPathsForPrefetching = [\.album]  // Eager load album
 
 let tracks = try modelContext.fetch(descriptor)
-// No N+1 queries - albums already loaded
+// iOS 27: albums already loaded. iOS 26: each one still loads on access
 ```
 
-**CRITICAL** Without prefetching, accessing `track.album.title` in a loop triggers individual queries for EACH track:
+**CRITICAL** Without this, accessing `track.album.title` in a loop triggers separate queries for EACH album. On iOS 26.5, prefetching a to-one relationship like this one adds queries instead of removing them. If the app supports iOS 26, fetch the albums first:
 
 ```swift
-// ❌ SLOW: N+1 queries (1 fetch tracks + 100 fetch albums)
+// ❌ SLOW: queries for every album, inside the loop
 let tracks = try modelContext.fetch(FetchDescriptor<Track>())
 for track in tracks {
-    print(track.album?.title)  // 100 separate queries!
+    print(track.album?.title)
 }
 
-// ✅ FAST: 2 queries total (1 fetch tracks + 1 fetch all albums)
-var descriptor = FetchDescriptor<Track>()
-descriptor.relationshipKeyPathsForPrefetching = [\.album]
-let prefetched = try modelContext.fetch(descriptor)
-for track in prefetched {
-    print(track.album?.title)  // Already loaded
+// ✅ BETTER: load the albums, and keep them alive through the loop
+let albums = try modelContext.fetch(FetchDescriptor<Album>())
+let loadedTracks = try modelContext.fetch(FetchDescriptor<Track>())
+withExtendedLifetime(albums) {
+    for track in loadedTracks {
+        print(track.album?.title)  // Already loaded
+    }
 }
 ```
+
+SELECTs for 100 tracks on 100 albums:
+
+| OS | Plain loop | Prefetch `\.album` | Albums first |
+|----|------------|--------------------|--------------|
+| iOS 27.3 | 201 | 3 | 3 |
+| iOS 26.5 | 201 | 302 | 102 |
+
+The 100 queries left on iOS 26.5 look up each album's `tracks`, the other side of the relationship. If the albums aren't held, they are released and load again. Counts depend on the model, so launch with `-com.apple.CoreData.SQLDebug 1` and count your own.
 
 ### Faulting (Lazy Loading)
 
@@ -1041,7 +1051,7 @@ let albumTitle = track.album?.title
 #### Use faulting strategically
 - ✅ Good when you access relationships in only 10-20% of cases
 - ✅ Good for large relationship graphs you partially use
-- ❌ Bad when you access relationships in loops → use prefetching instead
+- ❌ Bad when you access relationships in loops → load the related objects first (see above)
 
 ### Batch Operations (Performance for Large Datasets)
 

@@ -272,10 +272,10 @@ inboxItem.badge = .count(7)            // a symbol-only item that still shows th
 
 #### What your styling survives
 
-- **System items ignore your styling.** In the vertical bar a system `Toggle` or `Button` item ignores `.foregroundStyle` and `.opacity`; a `Toggle` shows "on" as a lit disc. `.contextMenu` on a system `Toggle` item does nothing (measured on the 27.1 Duo simulator).
+- **System items ignore most styling.** In the vertical bar a system `Toggle` or `Button` item ignores `.foregroundStyle` and `.opacity`, though `.tint` colors a `Button`'s or `Menu`'s icon; a `Toggle` shows "on" as a lit disc. `.contextMenu` on a system `Toggle` item does nothing (measured on the 27.1 Duo simulator).
 - **A custom view keeps it (measured).** Opt the item in with `.axisBehavior(.verticalPreferred)` and its own `.foregroundStyle`, `.opacity`, and `.contextMenu` all work in the bar — the route for on/off/unavailable states the system rendering can't show.
 - **`Menu(primaryAction:)` shows no on/off state** in the bar (reported, not re-measured).
-- **The overflow menu shows each item's title and icon**, taken from its `Label`, but **no on/off state and no context menu** (reported). If state matters once an item overflows, put it in the title ("Repeat One").
+- **The overflow menu shows each item's title and icon**, taken from its `Label`, and a checkmark on a `Toggle` that's on, but **no context menu**. A button whose label is only an `Image` is missing. If any other state matters once an item overflows, put it in the title ("Repeat One").
 
 #### Plan for overflow
 
@@ -617,10 +617,10 @@ final class CameraViewController: UIViewController {
       hinge.angle = 0                    // closed; .pi is fully open
   }
   ```
-- **Outside a UI test and Xcode's MCP `DeviceInteractionSynthesize` (whose command list includes setting the hinge angle; not measured), poses are Device Hub-only.** No `simctl` or `devicectl` command opens, closes, or folds the simulator or reads the hinge angle, and `devicectl device orientation set` prints success and changes nothing on the Duo (measured closed; reported open). Check the window size after every pose change: closing from open-landscape has been reported landing in closed-portrait one time and closed-landscape another.
+- **Outside a UI test and Xcode's MCP `DeviceInteractionSynthesize` (whose command list includes setting the hinge angle; not measured), set poses in Device Hub.** No `simctl` or `devicectl` command opens, closes, or folds the simulator or reads the hinge angle, and `devicectl device orientation set` prints success and changes nothing on the Duo (measured closed; reported open). Check the window size after every pose change: closing from open-landscape has been reported landing in closed-portrait one time and closed-landscape another.
 - **Screenshots default to the inner display**, which is black while the device is closed — for `simctl io … screenshot` and `devicectl device capture` alike. Capture the outer display by name: axiom-tools (skills/device-control-ref.md, Display masks and multi-display devices).
 - **Name closed poses by the hinge**, never by "turned left/right". Closed and upright, the hinge is the left edge, the camera and status bar sit top-right, and the vertical bar runs down the trailing edge (`toolbarVerticalEdge == .trailing`, measured). With the hinge along the bottom the camera is top-left and the bar moves to the leading edge; hinge along the top puts the camera bottom-right and the bar trailing (reported). The bar follows the camera's edge.
-- **Synthetic taps** — use an axui touch action and verify the bar's intended response. A tap receipt can succeed even when the item did not react. See axiom-tools (skills/axui-ref.md). The bar's overflow (⋯) button did not open with a synthetic tap or a 0.2–1.0 s hold in the closed pose (measured); test overflowed actions in a pose with room for them.
+- **Synthetic taps** — use an axui touch action and verify the bar's intended response. A tap receipt can succeed even when the item did not react. See axiom-tools (skills/axui-ref.md). If tapping the bar's overflow (⋯) button shows nothing, check that the overflowed items have titles: with none, no menu opens.
 - **App Resizability** — Xcode's app-modernization agent skill, "App Resizability", covers SwiftUI and iPhone Duo (111461 9:15). See axiom-uikit (skills/uikit-modernization.md).
 
 ## Pressure Scenarios

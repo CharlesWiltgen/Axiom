@@ -22,7 +22,7 @@ Use this reference when:
 |------|---------|----------|-------------------|
 | `SKNode` | Container, grouping | N/A | Zero rendering cost |
 | `SKSpriteNode` | Textured sprites | Yes (same atlas) | Primary gameplay node |
-| `SKShapeNode` | Vector paths | **No** | 1 draw call each — avoid in gameplay |
+| `SKShapeNode` | Vector paths | **No** | 1–4 draw calls each — avoid in gameplay |
 | `SKLabelNode` | Text rendering | No | 1 draw call each |
 | `SKEmitterNode` | Particle systems | N/A | GPU-bound, limit birth rate |
 | `SKCameraNode` | Viewport control | N/A | Attach HUD as children |
@@ -113,7 +113,7 @@ body.isDynamic = true               // Responds to forces
 body.affectedByGravity = true       // Subject to world gravity
 body.allowsRotation = true          // Can rotate from physics
 body.pinned = false                 // Pinned to parent position
-body.usesPreciseCollisionDetection = false  // For fast objects
+body.usesPreciseCollisionDetection = false  // true for fast objects that hit movable bodies
 
 // Motion (read/write)
 body.velocity = CGVector(dx: 100, dy: 0)

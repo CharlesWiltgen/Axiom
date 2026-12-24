@@ -363,8 +363,12 @@ extension StoreManager {
             // CRITICAL: Finish transaction
             await transaction.finish()
 
-            // Update state
+            // Update state. currentEntitlements can still lack a purchase made
+            // a moment ago, so add it from the verified transaction
             await updatePurchasedProducts()
+            if transaction.productType != .consumable {
+                purchasedProductIDs.insert(transaction.productID)
+            }
 
             return true
 
@@ -810,22 +814,23 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct StoreKitConfigurationTests {
-    @Test func premiumPurchaseIsEntitled() async throws {
+    @Test func premiumPurchaseIsVerified() async throws {
         let session = try SKTestSession(configurationFileNamed: "Products")
         session.resetToDefaultState()
         session.clearTransactions()
         session.disableDialogs = true
 
-        try await session.buyProduct(identifier: "com.yourapp.premium")
-
-        var entitled: Set<String> = []
-        for await result in Transaction.currentEntitlements {
-            entitled.insert(try result.payloadValue.productID)
+        let product = try #require(try await Product.products(for: ["com.yourapp.premium"]).first)
+        guard case .success(let verification) = try await product.purchase() else {
+            Issue.record("The purchase didn't succeed")
+            return
         }
-        #expect(entitled == ["com.yourapp.premium"])
+        #expect(try verification.payloadValue.productID == "com.yourapp.premium")
     }
 }
 ```
+
+Check the transaction the purchase returns. `Transaction.currentEntitlements` can lag it (by about a second on iOS 26.5), so a test that reads entitlements must poll with a deadline, not read once.
 
 ---
 

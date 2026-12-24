@@ -326,14 +326,16 @@ bullet.physicsBody = SKPhysicsBody(circleOfRadius: 5)
 
 ### Tunneling Prevention
 
-Fast-moving objects can pass through thin walls. Fix:
+Fast-moving objects can pass through other bodies. Fix:
 
 ```swift
-// Enable precise collision detection for fast objects
+// Needed when the target can move (isDynamic = true); setting it on either body is enough.
+// Static bodies and edges get the precise check without it.
 bullet.physicsBody?.usesPreciseCollisionDetection = true
 
-// Make walls thick enough (at least as wide as fastest object moves per frame)
-// At 60fps, an object at velocity 600pt/s moves 10pt/frame
+// When three or more fast bodies hit in the same frame, even on different walls, some get
+// through, flag or not. Then make walls at least as thick as the fastest object moves per
+// frame: at 60fps, an object at velocity 600pt/s moves 10pt/frame
 ```
 
 ### Forces vs Impulses
@@ -569,10 +571,10 @@ SKTextureAtlas.preloadTextureAtlases([atlas]) {
 
 ### SKShapeNode Trap
 
-**SKShapeNode generates one draw call per instance.** It cannot be batched. Use it for prototyping and debug visualization only.
+**SKShapeNode cannot be batched.** Each one costs one draw call when only stroked, three when only filled, four with both. Use it for prototyping and debug visualization only.
 
 ```swift
-// WRONG: 100 SKShapeNodes = 100 draw calls
+// WRONG: 100 SKShapeNodes = 100 draw calls, or 400 with a fill and a stroke
 for _ in 0..<100 {
     let dot = SKShapeNode(circleOfRadius: 5)
     addChild(dot)
@@ -875,7 +877,7 @@ playerNode.physicsBody?.applyForce(CGVector(dx: 100, dy: 0))
 
 **Time cost**: Hours diagnosing frame drops
 
-Each SKShapeNode is a separate draw call that cannot be batched. 50 shape nodes = 50 draw calls. See the pre-render-to-texture pattern in Section 6 (SKShapeNode Trap) for the fix.
+Each SKShapeNode is a separate draw call that cannot be batched. 50 shape nodes = 50 draw calls, or 200 with a fill and a stroke. See the pre-render-to-texture pattern in Section 6 (SKShapeNode Trap) for the fix.
 
 ### Anti-Pattern 5: Strong Self in Action Closures
 
@@ -905,7 +907,7 @@ node.run(SKAction.repeatForever(SKAction.sequence([
 - [ ] Bodies needing contact detection have `contactTestBitMask` set
 - [ ] `physicsWorld.contactDelegate` is assigned
 - [ ] No world modifications inside `didBegin`/`didEnd` callbacks
-- [ ] Fast objects use `usesPreciseCollisionDetection`
+- [ ] Fast objects that hit movable bodies use `usesPreciseCollisionDetection`
 
 ### Actions
 - [ ] No `SKAction.move`/`rotate` on physics-controlled nodes

@@ -20,7 +20,7 @@ Claude frequently generates outdated Swift patterns from its training data. This
 | `String(format: "%.2f", val)` | `val.formatted(.number.precision(.fractionLength(2)))` | 5.5 | Type-safe, localized |
 | `localizedCaseInsensitiveContains()` | `localizedStandardContains()` | 5.0 | Also diacritic-insensitive (case- and diacritic-insensitive, locale-aware) |
 | `"\(firstName) \(lastName)"` | `PersonNameComponents` with `.formatted()` | 5.5 | Respects locale name ordering |
-| `"yyyy-MM-dd"` with DateFormatter | `try Date(string, strategy: .iso8601)` | 5.5 | Modern parsing (throws); use "y" not "yyyy" for display |
+| `"yyyy-MM-dd"` with DateFormatter | `try Date(string, strategy: .iso8601)` | 5.5 | Modern parsing (throws); for display use `.formatted()` |
 | `contains()` on user input | `localizedStandardContains()` | 5.0 | Required for correct text search/filtering |
 
 ## Modern Syntax
@@ -39,7 +39,7 @@ Claude frequently generates outdated Swift patterns from its training data. This
 | `FileManager.default.urls(for: .documentDirectory, ...)` | `URL.documentsDirectory` | 5.7 |
 | `url.appendingPathComponent("file")` | `url.appending(path: "file")` | 5.7 |
 | `books.sorted { $0.author < $1.author }` (repeated) | Conform to `Comparable`, call `.sorted()` | — |
-| `"yyyy"` in date format for display | `"y"` — correct in all calendar systems | — |
+| `"yyyy"` or `"y"` in date format for display | `date.formatted(.dateTime.year())` | 5.5 |
 
 ## SwiftUI Convenience APIs Claude Misses
 

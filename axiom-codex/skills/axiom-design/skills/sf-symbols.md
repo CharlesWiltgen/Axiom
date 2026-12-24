@@ -103,8 +103,8 @@ Image(systemName: "cloud.rain.fill")
 
 | Mistake | Impact | Fix |
 |---------|--------|-----|
-| Using `.foregroundColor()` with Multicolor | Overrides Apple's colors | Remove foreground color modifier |
-| Setting Palette with only 1 color | SwiftUI derives the other layers' styles from it, so it reads like Hierarchical | Provide colors for each layer |
+| Using `.foregroundColor()` with Multicolor | Colors only layers with no fixed color of their own; in many symbols nothing changes | Use Palette to choose the colors |
+| Setting Palette with only 1 color | Every layer gets that color, so it looks like Monochrome | Provide colors for each layer |
 | Assuming all symbols support Multicolor | Fallback to Monochrome | Check first — scriptable, see below |
 | Using Hierarchical when layers need distinct meanings | Colors don't carry semantic intent | Use Palette instead |
 
@@ -442,7 +442,7 @@ To enable Draw animations on custom symbols, annotate paths in the SF Symbols ap
 
 | Pattern | Problem | Fix |
 |---------|---------|-----|
-| Palette with 1 color | Other layers' styles are derived from it, so it reads like Hierarchical | Use Hierarchical, or provide a color per layer |
+| Palette with 1 color | Every layer gets that color, so it looks like Monochrome | Use Hierarchical, or provide a color per layer |
 | Multicolor for branded icons | Can't customize Apple's fixed colors | Use Palette with brand colors |
 | Hardcoded `.foregroundColor(.blue)` | Ignores Dark Mode, Dynamic Type, accessibility | Use `.foregroundStyle()` with semantic colors |
 | Hierarchical for status indicators | Layers don't carry distinct meaning | Use Palette with semantic colors |
@@ -510,7 +510,7 @@ Image(systemName: isFavorite ? "star.fill" : "star")
 1. **Check rendering mode** — If you set `.foregroundStyle` but see only one color, you may need `.symbolRenderingMode(.palette)` or `.hierarchical`
 2. **Check `.tint` vs `.foregroundStyle`** — In UIKit, `tintColor` affects Monochrome and Hierarchical. For Palette, use `UIImage.SymbolConfiguration(paletteColors:)`
 3. **Check Multicolor support** — Not all symbols have Multicolor variants. Unsupported symbols fall back to Monochrome. Confirm without the GUI: `sfsymbols search --match-style exactName --json <name>` lists the supported modes as its `availability` keys
-4. **Check environment** — `.foregroundStyle` from a parent view may override your rendering mode. Apply `.symbolRenderingMode()` directly on the Image
+4. **Check environment** — With no rendering mode set, a `.foregroundStyle` with two or more styles, even on a parent view, gives the Palette look. Set `.symbolRenderingMode()`; a parent's `.foregroundStyle` never overrides it
 
 ### Custom Symbol Weight Mismatch
 

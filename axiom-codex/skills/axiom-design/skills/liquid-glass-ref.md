@@ -96,9 +96,13 @@ NavigationView { }
 Liquid Glass adapts to: Reduce Transparency (frostier), Increase Contrast (black/white borders), Reduce Motion (no elastic animations). Verify legibility maintained under each setting and that custom elements provide fallback experiences. For detailed accessibility testing workflows, see `axiom-design (skills/liquid-glass.md)` discipline skill.
 
 ```swift
-app.launchArguments += ["-UIAccessibilityIsReduceTransparencyEnabled", "1",
-    "-UIAccessibilityButtonShapesEnabled", "1", "-UIAccessibilityIsReduceMotionEnabled", "1"]
+// In a UI test. The value must be the literal <true/>: "1" and "YES" do nothing.
+app.launchArguments += ["-EnhancedBackgroundContrastEnabled", "<true/>",  // Reduce Transparency
+    "-DarkenSystemColors", "<true/>",                                    // Increase Contrast
+    "-ReduceMotionEnabled", "<true/>", "-ButtonShapesEnabled", "<true/>"]
 ```
+
+These preference keys aren't documented by Apple, so have the app confirm the setting took (`UIAccessibility.isReduceTransparencyEnabled` and the like). Arguments named after the UIKit properties, such as `-UIAccessibilityIsReduceMotionEnabled`, have no effect.
 
 ### Avoid Overusing Liquid Glass
 
@@ -487,7 +491,7 @@ ZStack {
 }
 ```
 
-**Common issue**: Glass elements can clip or lose their effect at scroll view bounds. Use `.clipped()` on the scroll content (not the glass element) and ensure glass elements are outside the scroll view's hierarchy, not inside it.
+**Common issue**: A glass element inside a scroll view is cut off at the scroll view's edge, like any other view. To keep it whole, put it outside the scroll view (in an overlay, say), or add `.scrollClipDisabled()` to the scroll view.
 
 ### UIBlurEffect Migration Mapping
 

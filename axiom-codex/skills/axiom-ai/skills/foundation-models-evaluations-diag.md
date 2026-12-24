@@ -246,20 +246,19 @@ func quality() throws { /* … */ }
 
 ### Pattern 5: SIGABRT Right After `loadJSON`
 
-**Symptom**: The process aborts — not throws — on `aggregateValue`, `groupedSummary`, or `detailed[metric:]` (SIGABRT, exit 134):
+**Symptom**: The process aborts — not throws — when you read a column of a reloaded result (SIGABRT, exit 134):
 ```
 Could not cast value of type 'TabularData.Column<Swift.String>' (0x…)
-                          to 'TabularData.Column<Evaluations.AggregateMetric>' (0x…).
+                          to 'TabularData.Column<Evaluations.ModelSample<Swift.String>>' (0x…).
 ```
-`aggregateValue` and `groupedSummary` name `Column<Evaluations.AggregateMetric>`; `detailed[metric:]` names `Column<Evaluations.Metric>`. Same cause.
 
-**Cause**: **JSON persistence is lossy.** After `saveJSON` → `loadJSON` (or `init(jsonData:)` / `loadJSONLines`), *every* column comes back typed as `String`. The typed inspection API then hard-casts and **traps uncatchably**.
+**Cause**: **JSON persistence is lossy.** After `saveJSON` → `loadJSON` (or `init(jsonData:)` / `loadJSONLines`) in Xcode 27.3, the input, response, expected and error columns come back typed as `String`. A typed read hard-casts and **traps uncatchably**. Metric columns keep their type, so reading one as `String` traps too.
 
-**Fix**: The typed API works **only on the in-memory result returned by `run()`**. On a reloaded result, only `resultID`, `evaluationID`, `evaluationInfo`, `startTime`, `endTime`, `duration`, and `errors` are safe (`errors` loads as `.clean` from a file that carries no `runErrors`); read cells as `String` (each holds the JSON text of the original value).
+**Fix**: On a reloaded result, use `aggregateValue`, `detailed[metric:]`, and `errors`. Read the other columns as `String` (each cell holds the JSON text of the original value), after checking `containsColumn(name, String.self)`. If the message names `Column<Evaluations.AggregateMetric>` or `Column<Evaluations.Metric>`, the metric columns were reloaded as `String` as well: use the in-memory result from `run()` instead.
 
-For cross-run comparison, use **Xcode's Compare view**, not reloaded results in code. Label runs with `info:` so they're identifiable.
+**Don't reuse the wiring gate here.** On a reloaded result, the typed `containsColumn` checks for `SubjectInferenceError` and `EvaluatorErrors` return `false` even when samples failed. Assert `!result.errors.hasFailures` instead (`errors` loads as `.clean` from a file that carries no `runErrors`).
 
-This looks like a beta defect. Do not build a trend-tracking harness on `loadJSON` until it's fixed.
+For cross-run comparison by eye, use **Xcode's Compare view**. Label runs with `info:` so they're identifiable.
 
 ---
 
@@ -367,7 +366,7 @@ Four errors specific to this framework:
 | Metric reads exactly `-1` | 2 — label mismatch, or 3 |
 | Tool metrics read `-1` (column present!), suite green | 3 — missing transcript / no expectations / unregistered aggregate |
 | CI green, model unavailable | 4 — empty denominator |
-| SIGABRT after `loadJSON` | 5 — lossy reload, typed API traps |
+| SIGABRT after `loadJSON` | 5 — lossy reload, some typed reads trap |
 | Judge scores everything the same | 6 — odd scale / vague levels / bundled dimension |
 | Kappa negative or nonsensical | 7 — uncalibrated judge, or positional misalignment |
 | Scores swing run to run | 8 — subject not greedy; judge sampling not pinned |

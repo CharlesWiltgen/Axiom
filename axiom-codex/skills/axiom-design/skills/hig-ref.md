@@ -60,11 +60,10 @@ Background colors come in two sets — **ungrouped** (standard lists) and **grou
 `.systemBackground` is pure white in Light Mode and pure black in Dark Mode (its base color).
 
 ```swift
-// Standard list → ungrouped background. A List draws its own background,
-// so hide that before a custom one can show
+// Standard list → ungrouped background. A plain List shows a custom background
+// as is; an inset grouped List or a Form also needs .scrollContentBackground(.hidden)
 List { Text("Item") }
     .listStyle(.plain)
-    .scrollContentBackground(.hidden)
     .background(Color(uiColor: .systemBackground))
 
 // Settings-style list → grouped backgrounds

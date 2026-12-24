@@ -1022,7 +1022,7 @@ A VoiceOver user navigates a data table by structure, not by eye. SwiftUI `Table
 
 ### Toolbar Overflow Loses Names
 
-Items that collapse into the toolbar's overflow ("…") menu render as menu rows. An icon-only item becomes a nameless row — unusable visually *and* silent under VoiceOver. Every toolbar item that can overflow needs a `Label` or `accessibilityLabel` (see axiom-swiftui (skills/toolbars.md) Pattern 11).
+Items that collapse into the toolbar's overflow ("…") menu render as menu rows. A button whose label is only an `Image` is left out of the menu, so nobody can reach it, with or without VoiceOver. Every toolbar item that can overflow needs a title: `Button("Title", systemImage:)` or a `Label`; `accessibilityLabel` isn't enough (see axiom-swiftui (skills/toolbars.md) Pattern 11).
 
 ### Button Shapes (Show Borders)
 
@@ -1056,7 +1056,7 @@ UIKit: set `showsLargeContentViewer = true` and `largeContentTitle`/`largeConten
 Section 5 covers focus basics; FKA (Settings → Accessibility → Keyboards) and Switch Control both drive the app through the **accessibility element tree**, which raises the bar beyond Tab order:
 
 - Custom actionable views need `isAccessibilityElement = true` plus a proper trait (`.button`) — without the trait, FKA and Switch Control may not offer them as stops at all. `accessibilityRespondsToUserInteraction` disambiguates elements that carry a label but shouldn't be focus stops (or vice versa).
-- Gesture-only functionality (swipe rows, drag handles, pinch) must also exist as `accessibilityCustomActions` — Switch Control surfaces them in its action menu, which is the supported path for a switch user to reach a swipe action.
+- Gesture-only functionality (custom swipes, drag handles, pinch) must also exist as `accessibilityCustomActions` — Switch Control surfaces them in its action menu. SwiftUI's `.swipeActions` already become custom actions; don't add them twice.
 - Depth test: with FKA on, complete your app's three core flows end-to-end using only Tab/arrows/Space. Then repeat with Switch Control auto-scanning. Reachable-but-not-activatable elements and unreachable modal content are the two classic failures.
 
 ---

@@ -156,7 +156,7 @@ Separate groups of ordinary items with `ToolbarSpacer(.fixed)` between `ToolbarI
 **Search**:
 - `TabView` with no `role:\s*\.search` in any of its `Tab`s
 **Verify**: Read matching files; flag only when the app has a search-as-primary-action pattern.
-**Recommendation**: Dedicate one tab with `Tab(role: .search)`.
+**Recommendation**: Dedicate one tab with `Tab(role: .search)`, and add `.tabViewSearchActivation(.searchTabSelection)` to the `TabView`; without it, an iPhone with iOS 27 shows it as an ordinary tab.
 
 ### Pattern 5: Glass-on-Glass Layering (MEDIUM/HIGH)
 

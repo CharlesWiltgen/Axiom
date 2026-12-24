@@ -184,17 +184,16 @@ func testLoginWithValidCredentials() throws {
 ```swift
 // Clear and type
 let textField = app.textFields["emailTextField"]
-textField.tap()
-textField.clearText()  // Custom extension
+textField.clearText()  // Custom extension; does its own tapping, so don't tap first
 textField.typeText("new@email.com")
 
-// Extension to clear text
+// Extension to clear a single-line field
 extension XCUIElement {
     func clearText() {
-        guard let stringValue = value as? String else { return }
-        tap()
-        let deleteString = String(repeating: XCUIKeyboardKey.delete.rawValue, count: stringValue.count)
-        typeText(deleteString)
+        // Three taps select the whole line. After one tap the caret can sit
+        // mid-text, and delete leaves everything behind it
+        tap(withNumberOfTaps: 3, numberOfTouches: 1)
+        typeText(XCUIKeyboardKey.delete.rawValue)
     }
 }
 ```
