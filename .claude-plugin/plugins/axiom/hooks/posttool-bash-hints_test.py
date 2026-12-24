@@ -312,14 +312,22 @@ class TestCommandHelpers(unittest.TestCase):
     def test_long_commands_of_wrappers_assignments_and_operators_stay_linear(self):
         import time
 
-        # ~400 KB each; copying the remaining command per word made these take tens of seconds.
+        def cpu_seconds(check, command):
+            runs = []
+            for _ in range(2):
+                start = time.process_time()
+                check(command)
+                runs.append(time.process_time() - start)
+            return min(runs)
+
+        # Copying the remaining command per word made 400 KB take tens of seconds. Growth, not a time limit,
+        # so a busy machine doesn't fail it: 8 times the length costs about 8 times as much, or 64 if quadratic.
         for unit in ["env -u x ", "x=1 ", "sudo -u x ", "a;", "a|", "("]:
-            command = unit * (400_000 // len(unit) + 1)
             for check in (self.is_xcb, self.is_xcb_test):
                 with self.subTest(unit=unit, check=check.__name__):
-                    start = time.monotonic()
-                    check(command)
-                    self.assertLess(time.monotonic() - start, 2.0)
+                    short = cpu_seconds(check, unit * (25_000 // len(unit)))
+                    long = cpu_seconds(check, unit * (200_000 // len(unit)))
+                    self.assertLess(long, 24 * short)
 
 
 class TestEnvironmentOutput(unittest.TestCase):
